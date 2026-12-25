@@ -115,10 +115,11 @@ export const HEADS: Readonly<Record<NameType, ReadonlySet<ConceptId>>> = {
   person: new Set(),
   dynasty: new Set(words('clan people hall')),
   realm: new Set(words('land home hall people coast island plain steppe')),
-  faith: new Set(words('light oath song watch law gate hand eye dream dawn road')),
+  // A faith and a faction share no head, so that nobody takes the one for the other.
+  faith: new Set(words('light oath song law eye dream dawn road')),
   god: new Set(words('mother father king queen lord warden light eye hand')),
   shard: new Set(words('shard heart eye star light')),
-  faction: new Set(words('oath clan hand watch hall law shield gate people spear')),
+  faction: new Set(words('clan hand watch hall shield gate people spear')),
   war: new Set(words('battle winter storm oath')),
   battle: new Set(words(`battle ${LAND_HEADS} bridge gate wall hall`)),
   plague: new Set(words('winter shadow dust dream')),
@@ -140,10 +141,10 @@ export const NEUTRAL_HEADS: Readonly<Record<NameType, Weighted>> = {
   person: [],
   dynasty: weigh('clan:1'),
   realm: weigh('land:3 home:1 hall:0.6'),
-  faith: weigh('light:2 oath:2 song:2 watch:1 law:2 road:2 gate:1 hand:2 eye:1 dream:1 dawn:1'),
+  faith: weigh('light:1 oath:1 song:2 law:1 road:3 eye:1 dream:1 dawn:2'),
   god: weigh('mother:2 father:2 king:1 queen:1 lord:1 warden:1 light:1 eye:1 hand:1'),
   shard: weigh('shard:4 heart:2 eye:1 star:1'),
-  faction: weigh('oath:3 hand:2 watch:2 law:1 shield:2 hall:1 clan:1 gate:0.5 spear:1'),
+  faction: weigh('hand:1 watch:2 shield:2 hall:1 clan:1 gate:0.5 spear:1'),
   war: weigh('battle:1'),
   battle: weigh('battle:1'),
   plague: weigh('winter:1 shadow:1 dust:1'),
@@ -319,7 +320,7 @@ const PAIRS = `gold:coast ice:land green:land oak:land ox:ford salt:lake black:f
   white:child black:child new:people sun:people fair:people white:shield
   white:mother black:mother holy:father holy:mother holy:oath stone:hand wet:people dry:people
   lonely:mountain misty:mountain iron:hill black:land black:gate white:tower dark:tower gray:harbor
-  wind:farm snow:mouth ice:mouth grave:coast grave:mouth
+  old:hand watch:hand wind:farm snow:mouth ice:mouth grave:coast grave:mouth
   white:queen black:queen white:oath burnt:king burnt:mother burnt:father little:king`;
 
 const code = (a: number, b: number): number => (a < b ? a * 1000 + b : b * 1000 + a);

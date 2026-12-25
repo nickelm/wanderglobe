@@ -629,7 +629,10 @@ function name(sim: Sim, blocs: Bloc[], total: number): Faction[] {
       language: sim.tongue(f.culture),
       year: sim.year,
       reason: { event: e.id },
-      licensed: [...words, ...nameWords(sim, f, stance, learned)],
+      licensed: sim.unlike(
+        factions.slice(0, factions.indexOf(f)).map((x) => x.name),
+        [...words, ...nameWords(sim, f, stance, learned)],
+      ),
       show: 'english',
     }).id;
   }

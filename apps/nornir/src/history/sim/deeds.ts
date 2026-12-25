@@ -7,6 +7,7 @@
 import { counted } from '../chronicle/prose';
 import { ramp } from '../maths';
 import type { Aspect, Cause, EntityRef } from '../record/types';
+import { burialForm } from './burials';
 import { draw } from './state';
 import type { Sim } from './state';
 
@@ -35,6 +36,8 @@ interface Deed {
   change: string;
   /** How it is told where it went badly: what they tried, and where they fell. */
   loss?: { text: string; where: string };
+  /** It could only be done then: nobody finishes it later. */
+  once?: true;
 }
 
 /** A being and how it is dealt with (P-054, P-055): most by arms, some by manners. */
@@ -187,7 +190,7 @@ function record(sim: Sim, ring: Uint8Array, d: Deed): void {
     claimants: [],
     what,
   });
-  if (lost) losses(sim).push({ deed: d, event: e.id, year: sim.year });
+  if (lost && !d.once) losses(sim).push({ deed: d, event: e.id, year: sim.year });
 }
 
 /** Companies that were lost and not yet followed: the trouble is still there. */
@@ -343,35 +346,46 @@ function dead(sim: Sim): Deed | null {
   };
 }
 
+/** What a högbo's grave is called, by the form it was given, and how one is with him there. */
+const GRAVES = {
+  mound: { grave: 'mound', at: 'in', went: 'into' },
+  chamber: { grave: 'tomb', at: 'in', went: 'into' },
+  cairn: { grave: 'cairn', at: 'by', went: 'to' },
+} as const;
+const graveOf = (burial: string): (typeof GRAVES)[keyof typeof GRAVES] | undefined =>
+  (GRAVES as Partial<Record<string, (typeof GRAVES)[keyof typeof GRAVES]>>)[
+    burialForm(burial).word
+  ];
+
 /** A lord in a mound who will not lie still, and can be spoken with. */
 function mound(sim: Sim): Deed | null {
   const r = sim.rng('deeds');
   const tombs = sim.monuments.filter((m) => {
     if (m.form !== 'tomb' || sim.people[m.region] < 60) return false;
-    const { burial } = sim.cultures[sim.realms[m.realm].rec.culture].rec;
     const ago = sim.year - sim.events[m.event].year;
-    return ago >= 40 && ago <= 600 && /mounds|chambers|cairn/.test(burial);
+    return ago >= 40 && ago <= 600 && graveOf(m.burial) !== undefined;
   });
   if (tombs.length === 0) return null;
   const m = r.pick(tombs);
   const seat = seatIn(sim, m.region);
   if (seat < 0) return null;
   const lord = `{person/${m.person}}`;
+  const { grave, at, went } = graveOf(m.burial)!;
   return {
     region: m.region,
     settlement: seat,
     because: [{ event: m.event, how: `${lord} lay there in state, and had become a högbo` }],
     text: r.pick([
-      `sat a night in the mound of ${lord} and spoke with the högbo until it agreed to lie still`,
-      `carried back to the mound of ${lord} what had been stolen from it, and the högbo lay down again`,
+      `sat a night ${at} the ${grave} of ${lord} and spoke with the högbo until it agreed to lie still`,
+      `carried back to the ${grave} of ${lord} what had been stolen from it, and the högbo lay down again`,
     ]),
-    what: `quieted the högbo of the mound of ${lord}`,
-    change: 'could graze its cattle by the mound again',
+    what: `quieted the högbo of the ${grave} of ${lord}`,
+    change: `could graze its cattle by the ${grave} again`,
     danger: 24 + Math.min(16, m.height),
     weight: 0.13,
     loss: {
-      text: `went into the mound of ${lord} by night`,
-      where: `in the mound of ${lord}`,
+      text: `went ${went} the ${grave} of ${lord} by night`,
+      where: `${at} the ${grave} of ${lord}`,
     },
   };
 }
@@ -449,6 +463,7 @@ function war(sim: Sim): Deed | null {
     danger: 18 + r.int(16),
     weight: 0.12,
     loss: { text: tried, where },
+    once: true,
   };
 }
 

@@ -298,21 +298,23 @@ export function harvests(sim: Sim): void {
     }
 }
 
+/** No word and no kind that would give a sickness of Earth its name: no black death, no scarlet fever. */
 const PLAGUE_WORDS: ConceptId[] = [
-  'red',
   'gray',
-  'black',
-  'white',
-  'winter',
   'dust',
   'shadow',
   'quiet',
-  'cold',
   'golden',
+  'ash',
+  'thorn',
+  'misty',
+  'rain',
+  'salt',
+  'amber',
 ];
 const PLAGUE_KINDS = [
   'the {0} Fever',
-  'the {0} Death',
+  'the {0} Wasting',
   'the {0} Sickness',
   'the {0} Cough',
   'the {0} Plague',
@@ -455,7 +457,7 @@ function visit(sim: Sim, p: Plague): void {
       `{person/${ruler}} of {realm/${live.id}} died of {event/${p.event}}`,
       {
         who: [
-          ['slain', `person/${ruler}`],
+          ['dead', `person/${ruler}`],
           ['realm', `realm/${live.id}`],
         ],
         because: [{ event: p.event, how: 'the sickness spared no house' }],

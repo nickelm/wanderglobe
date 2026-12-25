@@ -5,6 +5,7 @@
  */
 import type { Rng } from '@nickelm/wanderglobe/core';
 import type { ConceptId } from '../../naming/types';
+import { counted } from '../chronicle/prose';
 import { clamp, ramp } from '../maths';
 import type { Aspect, Cause, Craft, PeopleKind, Traits } from '../record/types';
 import { CRAFTS } from '../record/types';
@@ -76,7 +77,7 @@ export interface Bent {
   axis: keyof Traits;
   /** How far it has moved since the culture was born. */
   by: number;
-  /** What it has made them, in a word: "fervent", "less thrifty". */
+  /** What it has made them, in a word or two: "fervent", "less thrifty". */
   word: string;
   shard: number;
   /** The shard's last stirring, or its fall, and what it did, as a cause. */
@@ -170,19 +171,12 @@ export function valuesOf(t: Traits): string[] {
 /** Each axis in a word, for much of it and for little. */
 const CHARACTER: Record<keyof Traits, [high: string, low: string]> = {
   zeal: ['fervent', 'easygoing'],
-  insularity: ['closed', 'hospitable'],
+  insularity: ['wary of strangers', 'hospitable'],
   martial: ['warlike', 'peaceable'],
-  trade: ['trading', 'thrifty'],
+  trade: ['fond of a bargain', 'thrifty'],
   piety: ['pious', 'irreverent'],
   openness: ['curious', 'tradition-bound'],
 };
-
-/** A culture in one word, for sentences: "warlike", "pious". */
-export function characterOf(t: Traits): string {
-  return AXES.map((k) => ({ word: CHARACTER[k][t[k] > 0 ? 0 : 1], by: Math.abs(t[k]) })).sort(
-    (a, b) => b.by - a.by || (a.word < b.word ? -1 : 1),
-  )[0].word;
-}
 
 const STONE_WORDS: Partial<Record<RockName, string>> = {
   granite: 'gray granite in great blocks',
@@ -385,7 +379,7 @@ export function foundSchools(sim: Sim): void {
 function teach(sim: Sim, c: LiveCulture, shard: number, region: number, seat: number): void {
   const s = sim.shards[shard];
   const days = Math.max(1, Math.round(s.far[region] / 30));
-  const because = `{settlement/${seat}} lies ${days} ${days === 1 ? 'day' : 'days'} from {shard/${shard}}`;
+  const because = `{settlement/${seat}} lies ${counted(days, 'day')} from {shard/${shard}}`;
   c.rec.school = { shard, because };
   const e = sim.emit(
     'school-founded',

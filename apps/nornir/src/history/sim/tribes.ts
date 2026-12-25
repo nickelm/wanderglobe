@@ -15,6 +15,8 @@ export const TRIBE_TUNING = {
   regions: 3,
   /** Years a wrong is held against the grandchildren of those who did it. */
   grudge: 150,
+  /** Years after their realm's end in which others may still come for their land. */
+  fresh: 25,
 } as const;
 
 export function gatherTribes(sim: Sim, factions: readonly Faction[]): Tribe[] {
@@ -100,6 +102,7 @@ function mainFaith(sim: Sim, regions: readonly number[]): number {
 
 /** Why nobody rules them: the realm that did is gone from there, or none ever came. */
 function originOf(sim: Sim, home: number): Cause[] {
+  const lord = nearestLord(sim, home);
   const log = sim.ownerLog.done();
   let last = -1;
   for (let k = 0; k < log.region.length; k++)
@@ -107,7 +110,12 @@ function originOf(sim: Sim, home: number): Cause[] {
   if (last >= 0)
     return [
       { event: sim.lastOwnerEvent[home], how: `{realm/${last}} had ruled there until then` },
-      { fact: 'nobody who came after had the reach to rule them' },
+      {
+        fact:
+          sim.year - sim.events[sim.lastOwnerEvent[home]].year <= TRIBE_TUNING.fresh
+            ? 'no other lord has come for the land yet'
+            : lord,
+      },
     ];
   const seat = sim.seatOf(home);
   return [
@@ -117,8 +125,22 @@ function originOf(sim: Sim, home: number): Cause[] {
           event: sim.cultures[sim.culture[home]].rec.bornEvent,
           how: `they came of the {culture/${sim.culture[home]}}`,
         },
-    { fact: 'no realm had ever ruled their home' },
+    { fact: `no realm had ever ruled their home; ${lord}` },
   ];
+}
+
+/** How far the next crown is, in words. */
+function nearestLord(sim: Sim, home: number): string {
+  const far = sim.land.reach([home]);
+  let best = -1;
+  for (const live of sim.living)
+    if (best < 0 || far[live.capitalRegion] < far[sim.realms[best].capitalRegion]) best = live.id;
+  if (best < 0 || far[sim.realms[best].capitalRegion] === Infinity)
+    return 'no road or ship leads from there to any crown';
+  const live = sim.realms[best];
+  const days = Math.max(1, Math.round(far[live.capitalRegion] / 30));
+  const so = days > 3 ? 'its arm does not reach so far' : 'it has not come for their land';
+  return `the nearest crown is that of {realm/${best}}, ${counted(days, 'day')} away, and ${so}`;
 }
 
 function stancesOf(

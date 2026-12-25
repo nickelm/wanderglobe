@@ -9,6 +9,7 @@ import {
 import {
   concept,
   CONCEPTS,
+  HEADS,
   NEUTRAL_HEADS,
   NEUTRAL_MODIFIERS,
   type Weighted,
@@ -286,6 +287,13 @@ describe('the names', () => {
         'lonely',
       ]).toContain(id);
     }
+  });
+
+  it('head no faith as a faction', () => {
+    const heads = (type: 'faith' | 'faction') =>
+      new Set([...HEADS[type], ...NEUTRAL_HEADS[type].map(([id]) => id)]);
+    const faiths = heads('faith');
+    expect([...heads('faction')].filter((id) => faiths.has(id))).toEqual([]);
   });
 
   it('take a qualifier only if it is true', () => {

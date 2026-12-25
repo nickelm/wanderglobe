@@ -269,6 +269,8 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
   checkRealms(record, say);
   checkLand(record, say);
   checkCrowns(record, say);
+
+  checkReasons(record, say);
   return wrong;
 }
 
@@ -546,3 +548,63 @@ function checkCrowns(record: HistoryRecord, say: (text: string) => void): void {
       if (at < grown) say(`realm ${r.id} is ruled by a child alone from ${at} to ${grown}`);
     }
 }
+
+/** Kinds that leave many dead, and so can rouse a shard. */
+const DEADLY = new Set<HistoryEvent['kind']>([
+  'plague',
+  'famine',
+  'eruption',
+  'corruption',
+  'battle',
+  'siege',
+  'settlement-sacked',
+]);
+
+/** Sicknesses, stirrings, declines, temples and deeds: each for a reason of its own time and kind. */
+function checkReasons(record: HistoryRecord, say: (text: string) => void): void {
+  const { events, names, persons } = record;
+  const temples = new Set<string>();
+  for (const e of events) {
+    const at = `event ${e.id} (${e.kind}, ${e.year})`;
+    if (e.kind === 'plague' && /Black|White|Red |Scarlet|Yellow|Death/.test(names[e.name!].text))
+      say(`${at} is named like a sickness of Earth`);
+    const temple = e.kind === 'monument' && /a temple to the \{(faith\/\d+)\}/.exec(e.text);
+    if (temple) {
+      const key = `${e.region} ${temple[1]}`;
+      if (temples.has(key)) say(`${at} raises a second temple to ${temple[1]} in one district`);
+      temples.add(key);
+    }
+    for (const w of e.who)
+      if (w.role === 'slain' && !persons[splitRef(w.ref)[1]].death.startsWith('slain'))
+        say(`${at}: ${w.ref} was not slain`);
+    for (const c of e.because) {
+      if (!('event' in c)) continue;
+      const cause = events[c.event];
+      if (/^a shard wakes where many die/.test(c.how) && !DEADLY.has(cause.kind))
+        say(`${at} is a stirring for a ${cause.kind}`);
+      // A plague may take 24 years to come.
+      if (e.kind === 'settlement-declines' && e.year - cause.year > 125)
+        say(`${at} is blamed on what was ${e.year - cause.year} years before`);
+      if (e.kind === 'settlement-refounded' && c.how.endsWith(`empty since ${e.year}`))
+        say(`${at} comes back in the year of the leaving`);
+      if (/^others had tried/.test(c.how) && cause.because.some((x) => /^the war had/.test(how(x))))
+        say(`${at} finishes a deed of a war`);
+    }
+  }
+  for (const s of record.settlements)
+    s.states.forEach((x, k) => {
+      if (x.state !== 'declining') return;
+      const until = s.states[k + 1]?.year ?? record.endYear + 1;
+      let least = Infinity;
+      for (const p of s.people) {
+        if (p.year < x.year || p.year >= until) continue;
+        if (p.people > 1.5 * least) say(`settlement ${s.id} grows in ${p.year} while it declines`);
+        least = Math.min(least, p.people);
+      }
+    });
+  for (const t of record.traces)
+    if (t.kind === 'ruin' && !/; it was left because |\} plundered it/.test(t.text))
+      say(`trace ${t.id} (ruin) does not say why it was left`);
+}
+
+const how = (c: HistoryEvent['because'][number]): string => ('fact' in c ? c.fact : c.how);

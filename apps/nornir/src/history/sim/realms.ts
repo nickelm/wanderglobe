@@ -417,7 +417,8 @@ export function succeed(sim: Sim, live: LiveRealm, slain: HistoryEvent | null): 
     return;
   }
   if (heir < 0 && inherit(sim, live, old, because, told, died)) return;
-  if (heir < 0 && r.chance(0.45)) {
+  // No cousin turns up for a house whose end was told earlier this year, in another realm.
+  if (heir < 0 && sim.dynasties[was.rec.dynasty].died < 0 && r.chance(0.45)) {
     const next = makePerson(sim, {
       culture: rec.culture,
       age: 20 + r.int(30),

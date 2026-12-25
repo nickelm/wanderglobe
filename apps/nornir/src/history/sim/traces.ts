@@ -90,7 +90,7 @@ export function leaveTraces(sim: Sim): Trace[] {
       kind: 'ruin',
       template: 'the Ruins of {0}',
       base: sim.settlementName(s.rec.id),
-      text: `{settlement/${s.rec.id}}, built by the {culture/${s.rec.culture}} in ${stone}, ${stoodWords(s.rec)}`,
+      text: `{settlement/${s.rec.id}}, built by the {culture/${s.rec.culture}} in ${stone}, ${stoodWords(s.rec)}${leftWords(sim, last.event)}`,
       edit: (state) => ({
         call: 'addRuin',
         radius,
@@ -223,7 +223,7 @@ export function leaveTraces(sim: Sim): Trace[] {
         ? grave.sign
           ? `${grave.sign} for {person/${m.person}}, who was laid to rest ${m.burial}`
           : `{person/${m.person}} was laid to rest here ${m.burial}`
-        : `{person/${m.person}} of {realm/${m.realm}} had it raised`,
+        : `{person/${m.person}} of {realm/${m.realm}} had ${m.what} raised here`,
       edit: (state) =>
         tomb
           ? grave.edit(m.height, state)
@@ -299,7 +299,7 @@ export function leaveTraces(sim: Sim): Trace[] {
     const { rec } = shard;
     rec.events.forEach((id, k) => {
       const e = sim.events[id];
-      const power = k === 0 ? 1.6 : (e.effects.find((x) => x.text === 'stirred')?.amount ?? 1);
+      const power = k === 0 ? 1.6 : (shard.surges.get(id) ?? 1);
       add({
         kind: 'scar',
         region: rec.region,
@@ -369,6 +369,17 @@ function stoodWords(s: Settlement): string {
   return spells > 1
     ? `was lived in for ${counted(years, 'year')}, in ${counted(spells, 'spell')}`
     : `stood ${counted(years, 'year')}`;
+}
+
+/** Why a place was left, from the event that emptied it. */
+function leftWords(sim: Sim, event: number): string {
+  const e = sim.events[event];
+  if (e.kind === 'settlement-sacked') {
+    const by = e.who.find((w) => w.role === 'attacker')!.ref;
+    return `; {${by}} plundered it, and nobody lived there after`;
+  }
+  const [why] = e.because;
+  return `; it was left because ${'fact' in why ? why.fact : why.how}`;
 }
 
 /** A place beside a region's seat or `start`, a little toward a neighbor, the same for the same key. */
