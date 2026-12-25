@@ -63,7 +63,7 @@ function promises(ground: CoarseGround, c: number): PotentialCave[] {
   let soluble = 0;
   let rock: RockName = 'limestone';
   let thickest = 0;
-  let above = 0;
+  let above = ground.cover(c);
   for (const { rock: r, thickness } of layers) {
     const s = SOLUBLE[r] ?? 0;
     if (s > 0) {
@@ -71,7 +71,7 @@ function promises(ground: CoarseGround, c: number): PotentialCave[] {
       if (thickness > thickest) [rock, thickest] = [r, thickness];
     } else if (soluble === 0) above += thickness;
   }
-  const drop = ramp(near, 6, 60);
+  const drop = ramp(near, 36, 360);
   const karst = ramp(soluble, 15, 90) * (0.15 + 0.85 * wet) * (0.2 + 0.8 * drop);
   if (karst > 0 && above < 40)
     out.push({
@@ -92,22 +92,23 @@ function promises(ground: CoarseGround, c: number): PotentialCave[] {
       cell: c,
       kind: 'lava tube',
       rock: 'basalt',
-      length: 500 + 3500 * ramp(near, 5, 60),
+      length: 500 + 3500 * ramp(near, 30, 360),
       levels: 1,
       overhead: 8,
       water: 0.1,
     });
 
-  // Sea caves: a cliff of jointed rock on the open shore.
+  // Sea caves: a cliff of jointed rock on the open sea, bare for the most part.
   const hard = CLIFF[layers[0]?.rock ?? 'none'] ?? 0;
-  if (hard > 0 && ground.isCoast(c) && m.height[c] > 14)
+  const cliff = ground.finished(c);
+  if (hard > 0 && cliff > 45 && ground.cover(c) < cliff / 4 && ground.seaBeside(c).length > 0)
     out.push({
       cell: c,
       kind: 'sea cave',
       rock: layers[0].rock,
       length: 60 + 240 * hard,
       levels: 1,
-      overhead: m.height[c] / 2,
+      overhead: cliff / 2,
       water: 0.5,
     });
   return out;
@@ -121,7 +122,7 @@ const worth = (x: PotentialCave): number =>
     ? x.length / 6000
     : x.kind === 'lava tube'
       ? 0.15 + x.length / 5000
-      : (0.55 * x.length) / 300 + 0.25 * ramp(x.overhead, 7, 40);
+      : (0.55 * x.length) / 300 + 0.25 * ramp(x.overhead, 20, 120);
 
 /** The caves of a world, some way apart, the most promising first; then in the order of their cells. */
 export function potentialCaves(ground: CoarseGround): PotentialCave[] {

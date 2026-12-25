@@ -58,11 +58,7 @@ export const ROCKS = [
 export type RockName = (typeof ROCKS)[number];
 export const FIRST_COVER = 16;
 
-/** `Rock`, lithology.ts: the byte's ten rocks, by the `RockKind` each stands for (`LEGACY_ROCK`). */
-export const LITHOLOGY_OF_ROCK: readonly number[] = [
-  0, 1, 1, 2, 2, 1, 5, 3, 4, 5, 5, 4, 6, 7, 2, 3, 0, 8, 9, 7, 0,
-];
-/** What to call each of the byte's rocks where the column names none of its kind. */
+/** What to call each of the lithology byte's ten rocks (`Rock`, lithology.ts) where a world has no record of its geology. */
 export const ROCK_OF_LITHOLOGY: readonly number[] = [0, 1, 3, 7, 8, 9, 12, 13, 17, 18];
 
 export const PROVINCES = [

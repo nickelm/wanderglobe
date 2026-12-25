@@ -13,6 +13,7 @@ import {
 } from '../src/history';
 import { createNaming } from '../src/naming';
 import { Land } from '../src/history/sim/land';
+import { findHome, foundPeoples, settleHomelands } from '../src/history/sim/peoples';
 import { Sim } from '../src/history/sim/state';
 import { DWELLS, outside, roomsOf } from '../src/history/sim/under';
 
@@ -44,15 +45,22 @@ describe('the land under the ground', () => {
   });
 
   it('digs deeper with people and years, slower in granite than in tuff', () => {
-    const rooms = (dug: number, rock = 'sandstone', cave = 0): number =>
-      roomsOf({ dwelling: 'hall', dug, rock, cave }).levels;
+    const rooms = (dug: number, rock = 'sandstone', cave = 0, deep = 200): number =>
+      roomsOf({ dwelling: 'hall', dug, rock, cave, deep }).levels;
     expect(rooms(0)).toBe(1);
     expect(rooms(500 * 2500)).toBeGreaterThan(rooms(500 * 500));
     expect(rooms(5000 * 2500)).toBeGreaterThan(rooms(500 * 2500));
     expect(rooms(1000 * 1000, 'granite')).toBeLessThan(rooms(1000 * 1000, 'tuff'));
     expect(rooms(0, 'limestone', 4)).toBeGreaterThan(1);
-    expect(roomsOf({ dwelling: 'bank', dug: 1e9, rock: 'loess', cave: 0 }).levels).toBe(3);
-    expect(roomsOf({ dwelling: 'above', dug: 1e9, rock: 'loess', cave: 0 }).depth).toBe(0);
+    expect(roomsOf({ dwelling: 'bank', dug: 1e9, rock: 'loess', cave: 0, deep: 60 }).levels).toBe(
+      3,
+    );
+    // Never deeper than the rock stands and the sea lies.
+    expect(rooms(1e9, 'sandstone', 0, 60)).toBe(5);
+    expect(rooms(1e9, 'sandstone', 0, 4)).toBe(1);
+    expect(roomsOf({ dwelling: 'above', dug: 1e9, rock: 'loess', cave: 0, deep: 60 }).depth).toBe(
+      0,
+    );
   });
 
   it('leaves a few over the ground, and nobody of a village over itself', () => {
@@ -61,6 +69,37 @@ describe('the land under the ground', () => {
       expect(outside(dwelling, 0.1, 0)).toBeGreaterThan(0);
       expect(outside(dwelling, 1, 1)).toBeLessThan(0.35);
     }
+  });
+});
+
+describe('what a hall buys and suffers', () => {
+  it('asks again what the land round it carries after a work has changed it', () => {
+    const sim = new Sim(land, createNaming('bread'), 'bread', 3000);
+    foundPeoples(sim, findHome(sim));
+    settleHomelands(sim, sim.emit('sundering', -1, 'It broke', { because: [{ fact: 'so' }] }).id);
+    const hall = sim.cultures.find((c) => c.rec.people === 'dvärgar')!.rec.homeland;
+    const [{ to }] = sim.ground.ways[hall].filter((w) => !w.bySea);
+    const farmers = sim.cultures.find((c) => c.rec.people === 'människor')!.rec.id;
+    for (let i = 0; i < land.count; i++) if (i !== hall) sim.people[i] = 0;
+    sim.people[to] = 2000;
+    sim.setCulture(to, farmers, 0);
+    const bread = (people: number): number => {
+      sim.ground.feed(1, to, people - land.naturalCapacity[to]);
+      for (let k = 0; k < 60; k++) sim.under.buy();
+      return sim.under.bread[hall];
+    };
+    expect(bread(0)).toBeLessThan(1);
+    const some = bread(2000);
+    expect(some).toBeGreaterThan(5);
+    expect(bread(6000)).toBeGreaterThan(2.5 * some);
+  });
+
+  it('lays its hunger on the halls and not on the farms beside them', () => {
+    const sim = new Sim(land, createNaming('blows'), 'blows', 3000);
+    sim.strike(3, 0, 'no grain had come', 0.5, 'hall');
+    sim.strike(3, 1, 'armies had passed', 0.4);
+    expect(sim.blowsOn(3, 'hall').map((b) => b.event)).toEqual([0, 1]);
+    expect(sim.blowsOn(3, 'above').map((b) => b.event)).toEqual([1]);
   });
 });
 
@@ -73,8 +112,11 @@ describe('peoples under the ground in a history of seed 1983', () => {
   it('has all five kinds, and those who dig live below', () => {
     const s = statsOf(record, snapshot);
     for (const kind of PEOPLES) expect(s.kinds[kind], kind).toBeGreaterThan(0.002);
-    expect(s.under.dvärgar.share).toBeGreaterThan(0.7);
-    expect(s.under.vättar.share).toBeGreaterThan(0.7);
+    // Dvärgar by those counted in halls that have a name.
+    expect(s.under.dvärgar.named).toBeGreaterThan(0.7);
+    // Of the vättar most live alone beneath some farm, and how many of those are inside is a rule
+    // of `peopleUnder`; a history shows only that they have dwellings all over the land.
+    expect(s.under.vättar.settlements).toBeGreaterThan(50);
     expect(s.kinds.dvärgar).toBeLessThan(0.25);
     expect(s.relief!.dvärgar).toBeGreaterThan(2 * s.relief!.land);
   });
@@ -85,6 +127,27 @@ describe('peoples under the ground in a history of seed 1983', () => {
       const site = land.sites[s.region].find((x) => x.place === s.place)!;
       expect(site.dwelling).toBe(DWELLS[record.cultures[s.culture].people]);
       expect(s.cave).toBe(places.cave[s.place]);
+    }
+  });
+
+  it('says who lives in a hall and who in the village over it', () => {
+    const { settlements } = settlementPlan(record, snapshot);
+    let shared = 0;
+    for (const s of settlements) {
+      const { people } = record.cultures[s.culture];
+      expect(DWELLS[people], `settlement ${s.id}`).toBe(DWELLS[record.cultures[s.builders].people]);
+      if (record.regions.minority[record.settlements[s.id].region] === s.culture) shared++;
+    }
+    expect(shared).toBeGreaterThan(0);
+  });
+
+  it('puts wheels by rivers and shipwrights in ports', () => {
+    const wheels = record.events.filter((e) => e.kind === 'craft');
+    expect(wheels.length).toBeGreaterThan(5);
+    for (const e of wheels) {
+      const site = land.sites[e.region].find((x) => x.place === record.settlements[e.settlement!].place)!; // prettier-ignore
+      if (/ wheel in the river /.test(e.text)) expect(site.river).toBe(true);
+      if (/^Shipwrights /.test(e.text)) expect(site.port).toBe(true);
     }
   });
 
@@ -111,9 +174,11 @@ describe('peoples under the ground in a history of seed 1983', () => {
   it('knows what each cave was for, and why', () => {
     const c = new Chronicle(record);
     const uses = record.caves.flatMap((x) => x.uses);
-    expect(new Set(uses.map((u) => u.use))).toEqual(
-      new Set(['home', 'shrine', 'refuge', 'burial', 'lair']),
-    );
+    // Burial is for peoples whose own custom it is, and not every history has one near a cave.
+    for (const use of ['home', 'shrine', 'refuge', 'lair'] as const)
+      expect(uses.some((u) => u.use === use), use).toBe(true); // prettier-ignore
+    for (const u of uses.filter((x) => x.use === 'burial'))
+      expect(record.cultures[Number(u.by!.split('/')[1])].burial).toMatch(/caves/);
     for (const x of record.caves) {
       expect(x.region).toBe(snapshot.caves.region[x.cave]);
       expect(nameOf(record, `cave/${x.cave}`)).not.toBe('?');

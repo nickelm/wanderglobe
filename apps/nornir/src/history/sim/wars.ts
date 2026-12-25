@@ -11,6 +11,7 @@ import { counted } from '../chronicle/prose';
 import { bentBy } from './culture';
 import { die, earn, GROWN, lives, makePerson } from './persons';
 import {
+  greatestTown,
   conquering,
   crowding,
   endRealm,
@@ -23,6 +24,7 @@ import {
   throneClaim,
   wonBy,
 } from './realms';
+import type { Dwelling } from './land';
 import { lostWords } from './shards';
 import type { LiveRealm, Relation, Sim } from './state';
 import { STRAIT, TICK } from './state';
@@ -720,7 +722,7 @@ function march(sim: Sim, w: LiveWar): void {
   const text = siege
     ? won
       ? `{person/${ca}} of ${A} took {settlement/${seat}} from ${B} after ${r.pick(['a month', 'three months', 'a winter', 'half a year'])}${slain ? `, and {person/${cb}}, who had held it, was slain` : ''}`
-      : `{person/${cb}} held {settlement/${seat}} for ${B}${slain ? `; {person/${ca}} was slain before the walls, and ${camp}` : `, and ${camp}`}`
+      : `{person/${cb}} held {settlement/${seat}} for ${B}${slain ? `; {person/${ca}} was slain ${BEFORE[sim.settlements[seat].site.dwelling]}, and ${camp}` : `, and ${camp}`}`
     : won
       ? `${said}, {person/${ca}} of ${A} beat {person/${cb}} of ${B}${tail}`
       : `${said}, {person/${cb}} of ${B} threw back {person/${ca}} of ${A}${tail}`;
@@ -849,6 +851,18 @@ function commander(sim: Sim, w: LiveWar, side: Side, live: LiveRealm): number {
   return made.id;
 }
 
+/** What a siege stands before, and what a sack leaves, by how the people of a place live. */
+const BEFORE: Readonly<Record<Dwelling, string>> = {
+  above: 'before the walls',
+  hall: 'before the gate',
+  bank: 'on the hill over it',
+};
+const PLUNDERED: Readonly<Record<Dwelling, string>> = {
+  above: 'was plundered and its walls thrown down',
+  hall: 'was plundered, its gate broken and its halls black with smoke',
+  bank: 'was plundered and its doors broken in',
+};
+
 function sack(
   sim: Sim,
   w: LiveWar,
@@ -867,7 +881,7 @@ function sack(
   const e = sim.emit(
     'settlement-sacked',
     region,
-    `{settlement/${seat}} was plundered and its walls thrown down; ${lostWords(lost)} fled or died` +
+    `{settlement/${seat}} ${PLUNDERED[s.site.dwelling]}; ${lostWords(lost)} fled or died` +
       (gone ? ', and it was left empty' : ''),
     {
       who: [
@@ -951,12 +965,7 @@ function conquer(by: LiveRealm, from: LiveRealm, n: number, event: number): void
 
 /** A court that lost its capital goes to the greatest town it has left. */
 function flee(sim: Sim, foe: LiveRealm, e: HistoryEvent): void {
-  let best = -1;
-  for (const i of foe.regions) {
-    const seat = sim.seatOf(i);
-    if (seat >= 0 && (best < 0 || sim.settlements[seat].people > sim.settlements[best].people))
-      best = seat;
-  }
+  const best = greatestTown(sim, foe);
   if (best < 0) return;
   const old = foe.capital;
   foe.capital = best;

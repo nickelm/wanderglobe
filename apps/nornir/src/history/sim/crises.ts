@@ -362,7 +362,8 @@ function breakOut(sim: Sim): void {
     wave = next;
   }
   if (visits.length < 12) return;
-  const seat = sim.seatOf(at);
+  const port = sim.ground.harbor[at] > 0.4 ? sim.portIn(at) : -1;
+  const seat = port >= 0 ? port : sim.seatOf(at);
   const id = sim.events.length;
   const fresh = PLAGUE_KINDS.filter((k) => !sim.usedPlagues.has(k));
   const template = r.pick(fresh.length > 0 ? fresh : PLAGUE_KINDS);
@@ -385,7 +386,7 @@ function breakOut(sim: Sim): void {
   const e = sim.emit('plague', at, text(lost), {
     who: seat >= 0 ? [['place', `settlement/${seat}`]] : [],
     because: [
-      sim.ground.harbor[at] > 0.4
+      port >= 0
         ? { fact: 'it came with a ship, and ships went on from there' }
         : { fact: 'many lived close there, and the roads met' },
     ],
@@ -434,7 +435,7 @@ function visit(sim: Sim, p: Plague): void {
     const { region, share } = p.visits[p.next];
     count(sim, p, sim.events[p.event], region, sim.people[region] * share);
     sim.people[region] *= 1 - share;
-    sim.strike(region, p.event, `{event/${p.event}} had emptied the houses`, 0.35 + share);
+    sim.strike(region, p.event, `{event/${p.event}} had emptied house after house`, 0.35 + share);
     const realm = sim.owner[region];
     if (realm < 0) continue;
     p.struck.set(realm, (p.struck.get(realm) ?? 0) + 1);

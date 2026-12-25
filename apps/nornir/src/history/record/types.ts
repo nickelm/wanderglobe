@@ -58,6 +58,7 @@ export type EventKind =
   | 'settlement-abandoned'
   | 'settlement-sacked'
   | 'settlement-refounded'
+  | 'hall-deepened'
   | 'cave-used'
   | 'cave-left'
   // realms

@@ -10,9 +10,10 @@ import { clamp, ramp } from '../maths';
 import type { Aspect, Cause, Craft, PeopleKind, Traits } from '../record/types';
 import { CRAFTS } from '../record/types';
 import type { BiomeName, RockName } from '../snapshot/tables';
-import type { Land } from './land';
+import type { Land, Site } from './land';
 import type { LiveCulture, Sim } from './state';
 import { draw } from './state';
+import { DWELLS } from './under';
 
 const AXES = ['zeal', 'insularity', 'martial', 'trade', 'piety', 'openness'] as const;
 
@@ -339,7 +340,7 @@ export function buildingOf(sim: Sim, r: Rng, home: number, people: PeopleKind): 
 
 /** Words that are true of a people: where they live and what they are like. */
 export function peopleConcepts(sim: Sim, home: number, t: Traits): [ConceptId, number][] {
-  const out: [ConceptId, number][] = sim.land
+  const out: [ConceptId, number][] = sim.ground
     .concepts(home)
     .filter(([c]) => !['village', 'farm', 'home', 'hall'].includes(c))
     .map(([c, w]) => [c, w * 0.6]);
@@ -406,8 +407,9 @@ interface Trade {
   /** Least people in the town, and the first year anyone could. */
   town: number;
   from: number;
-  /** What must be true of the region. */
+  /** What must be true of the region, and of the town. */
   where: (sim: Sim, region: number) => boolean;
+  at?: (sim: Sim, site: Site) => boolean;
   /** The sentence, and the fact that let them. */
   text: (people: string, town: string) => string;
   fact: (town: string, c: LiveCulture, stone: string) => string;
@@ -419,6 +421,7 @@ const TRADES: Record<Craft, Trade> = {
     town: 600,
     from: 300,
     where: (sim, i) => sim.land.s.regions.river[i] > 5,
+    at: (_, site) => site.river,
     text: (people, town) =>
       `The ${people} set a wheel in the river at ${town} and let the water grind their grain`,
     fact: (town) => `${town} had many to feed and a river that does not fail`,
@@ -447,6 +450,7 @@ const TRADES: Record<Craft, Trade> = {
     town: 600,
     from: 700,
     where: (sim, i) => sim.ground.harbor[i] > 0.4,
+    at: (sim, site) => sim.ground.isPort(site),
     text: (people, town) =>
       `Shipwrights of the ${people} at ${town} built a ship to sail for weeks out of sight of land`,
     fact: (town) => `${town} has a good harbor and lives by it`,
@@ -477,11 +481,16 @@ export function learnCrafts(sim: Sim): void {
   const best = sim.cultures.map(() => CRAFTS.map(() => -1));
   for (let i = 0; i < land.count; i++) {
     const c = sim.culture[i];
-    const seat = c < 0 ? -1 : sim.seatOf(i);
-    if (seat < 0) continue;
-    const { people } = sim.settlements[seat];
+    if (c < 0) continue;
+    const own = DWELLS[sim.cultures[c].rec.people];
     CRAFTS.forEach((craft, k) => {
-      if (people < TRADES[craft].town || !TRADES[craft].where(sim, i)) return;
+      const { at, town, where } = TRADES[craft];
+      if (!where(sim, i)) return;
+      // Whose craft it becomes are the people of the land, not those who live beneath them.
+      const seat = sim.seatOf(i, (s) => s.site.dwelling === own && (!at || at(sim, s.site)));
+      if (seat < 0) return;
+      const { people } = sim.settlements[seat];
+      if (people < town) return;
       if (best[c][k] < 0 || people > sim.settlements[best[c][k]].people) best[c][k] = seat;
     });
   }

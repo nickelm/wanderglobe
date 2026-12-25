@@ -71,16 +71,21 @@ function checkSites(s: Readonly<HistorySnapshot>): void {
   const marshes = (at: number): boolean =>
     ['wetland', 'mangrove', 'ice sheet'].includes(tables.BIOMES[s.grid.biome[at]]);
   const cellOf = nearestCell(s);
+  const { neighbors8, centers } = new CubeGrid(s.grid.n);
+  const around = (c: number): number[] => [...neighbors8.subarray(c * 8, c * 8 + 8)].filter((x) => x >= 0); // prettier-ignore
+  const wide = seaCells(s, around);
   for (let i = 0; i < p.count; i++) {
     expect(p.overhead[i] > 0, `place ${i}`).toBe(under[i]);
+    expect(p.deep[i] > 0, `place ${i}`).toBe(under[i]);
     expect(p.bedrock[i]).toBeLessThan(tables.FIRST_COVER);
     expect(p.cave[i]).toBeLessThan(caves.count);
     if (p.cave[i] >= 0) expect(caves.region[p.cave[i]]).toBe(p.region[i]);
     if (!under[i]) continue;
     // Nobody digs in marsh or on a flood plain.
     expect(p.flags[i] & tables.PLACE_RIVER, `place ${i}`).toBe(0);
-    expect(marshes(cellOf(p.dir, i)), `place ${i}`).toBe(false);
-    if (PLACE_KINDS[p.kind[i]] === 'mountain hall') expect(p.overhead[i]).toBeGreaterThan(70);
+    expect(marshes(cellOf(p.dir, i, p.region[i])), `place ${i}`).toBe(false);
+    if (PLACE_KINDS[p.kind[i]] === 'mountain hall')
+      expect(p.overhead[i]).toBeGreaterThanOrEqual(400);
   }
   const share = (of: (typeof PLACE_KINDS)[number]): number =>
     new Set(p.region.filter((_, i) => PLACE_KINDS[p.kind[i]] === of)).size / r.count;
@@ -95,14 +100,23 @@ function checkSites(s: Readonly<HistorySnapshot>): void {
     expect(caves.length[i]).toBeGreaterThan(0);
     expect(caves.levels[i]).toBeGreaterThan(0);
     const sea = CAVE_KINDS[caves.kind[i]] === 'sea cave';
-    if (sea) expect(r.coast[caves.region[i]]).toBeGreaterThan(0);
+    if (!sea) continue;
+    // On the shore of a sea, never of a pond, and in rock that is not buried in loose ground.
+    const at = cellOf(caves.dir, i, caves.region[i]);
+    expect(around(at).some((c) => wide.has(c)), `sea cave ${i}`).toBe(true); // prettier-ignore
+    expect(caves.rock[i]).toBeLessThan(tables.FIRST_COVER);
   }
 
   for (let i = 0; i < necks.count; i++) {
     expect(necks.regions[i * NECK_WIDTH]).toBeGreaterThanOrEqual(0);
     expect(necks.length[i]).toBeLessThan(40e3);
-    expect(necks.top[i]).toBeLessThan(90);
+    expect(necks.top[i]).toBeLessThan(120);
     if (necks.detour[i] >= 0) expect(necks.detour[i]).toBeGreaterThan(200e3);
+    // Its two shores lie apart, as far as its line is long or nearer, and each by a sea.
+    const [from, to] = [necks.from, necks.to].map((x) => x.subarray(i * 3, i * 3 + 3));
+    const apart = s.source.radius * Math.hypot(from[0] - to[0], from[1] - to[1], from[2] - to[2]);
+    expect(apart, `neck ${i}`).toBeGreaterThan(4e3);
+    expect(apart, `neck ${i}`).toBeLessThan(necks.length[i] * 1.001);
     // Each mouth looks out on some coast, the nearest first.
     for (const [coasts, ways] of [
       [necks.fromCoasts, necks.fromDistance],
@@ -119,14 +133,47 @@ function checkSites(s: Readonly<HistorySnapshot>): void {
   for (let i = 0; i < dams.count; i++) {
     expect(dams.height[i]).toBeGreaterThanOrEqual(10);
     expect(dams.height[i]).toBeLessThanOrEqual(60);
-    expect(dams.water[i]).toBeGreaterThan(0);
     expect(dams.above[i * DAM_REACH]).toBe(dams.region[i]);
     expect(dams.below[i * DAM_REACH]).toBe(dams.region[i]);
+    // High ground on both banks: two neighbors well over the river that face each other across it.
+    const at = cellOf(dams.dir, i, dams.region[i]);
+    const over = around(at).filter((c) => s.grid.height[c] - s.grid.height[at] >= 8);
+    const across = over.some((a) =>
+      over.some((b) => Math.hypot(...[0, 1, 2].map((k) => centers[a * 3 + k] - centers[b * 3 + k])) * s.source.radius > 5e3),
+    ); // prettier-ignore
+    expect(across, `dam ${i}`).toBe(true);
   }
+  // How far the water stands follows from the fall of each river, and is no fallback of the grid.
+  expect(Math.min(...dams.water)).toBeGreaterThan(0);
+  expect(Math.max(...dams.water)).toBeLessThan(80e3);
+  expect(new Set(Array.from(dams.water, (x) => Math.round(x))).size).toBeGreaterThan(
+    0.8 * dams.count,
+  );
+}
+
+/** The sea cells of waters of at least 400 cells. */
+function seaCells(s: Readonly<HistorySnapshot>, around: (c: number) => number[]): Set<number> {
+  const out = new Set<number>();
+  const seen = new Uint8Array(s.grid.region.length);
+  for (let c = 0; c < seen.length; c++) {
+    if (s.grid.region[c] >= 0 || seen[c]) continue;
+    const water = [c];
+    seen[c] = 1;
+    for (let k = 0; k < water.length; k++)
+      for (const nb of around(water[k]))
+        if (s.grid.region[nb] < 0 && !seen[nb]) {
+          seen[nb] = 1;
+          water.push(nb);
+        }
+    if (water.length >= 400) water.forEach((x) => out.add(x));
+  }
+  return out;
 }
 
 /** The cell of the grid a direction of a table lies in, by its region's cells. */
-function nearestCell(s: Readonly<HistorySnapshot>): (dirs: Float32Array, i: number) => number {
+function nearestCell(
+  s: Readonly<HistorySnapshot>,
+): (dirs: Float32Array, i: number, region: number) => number {
   const { centers } = new CubeGrid(s.grid.n);
   const cells = new Map<number, number[]>();
   s.grid.region.forEach((q, c) => {
@@ -134,10 +181,10 @@ function nearestCell(s: Readonly<HistorySnapshot>): (dirs: Float32Array, i: numb
     if (list) list.push(c);
     else cells.set(q, [c]);
   });
-  return (dirs, i) => {
+  return (dirs, i, region) => {
     let best = -1;
     let most = -2;
-    for (const c of cells.get(s.places.region[i])!) {
+    for (const c of cells.get(region)!) {
       const dot =
         centers[c * 3] * dirs[i * 3] +
         centers[c * 3 + 1] * dirs[i * 3 + 1] +

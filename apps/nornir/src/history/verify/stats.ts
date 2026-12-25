@@ -35,8 +35,10 @@ export interface HistoryStats {
   /** The share each kind has of the people today, minorities counted. */
   kinds: Record<PeopleKind, number>;
   /**
-   * Of the dvärgar and of the vättar, how many live under the ground, how many of those in a
-   * settlement with a name; and the settlements they have there.
+   * Of the dvärgar and of the vättar, how many live under the ground (`share`), and how many are
+   * counted inside a settlement with a name (`named`); and the settlements they have there. `share`
+   * is not found out by the history: it follows from the rule that few live over a door and that
+   * of the vättar without a named dwelling 85% have a room under some farm (`peopleUnder`).
    */
   under: Record<'dvärgar' | 'vättar', { share: number; named: number; settlements: number }>;
   /** Levels of the halls that stand, sorted. */

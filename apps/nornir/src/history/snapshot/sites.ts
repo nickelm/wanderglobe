@@ -1,7 +1,8 @@
 /**
  * Possible sites that no peoples have touched yet: slopes to dig a hall into, banks to dig a dwelling
- * under, necks of land between two seas, and valleys that could hold a dam. Facts of the coarse
- * ground (cells of about 6 km), so each is a candidate that the fine ground may still refuse.
+ * under, necks of land between two seas, and valleys that could hold a dam. They are found on the
+ * coarse ground (cells of about 6 km, before erosion). Every height here is an estimate of the finished
+ * ground's (`CoarseGround.finished`), so each site is a candidate that the engine must confirm.
  */
 import { MinHeap } from '@nickelm/wanderglobe/core';
 import { clamp01, ramp } from '../maths';
@@ -14,26 +15,25 @@ import { ROCKS } from './tables';
 
 export const SITE_TUNING = {
   /** Least rise within two cells (m) of a mountain that has room for a hall, and most halls a region. */
-  hall: 150,
+  hall: 800,
   halls: 3,
   /** Rise near a bank or low hill to dig under (m), the least habitable ground round it, and most a region. */
-  hill: [6, 70],
+  hill: [30, 200],
   farmed: 0.12,
   hills: 5,
   /** A river of this size (m³/s) floods the ground beside it. */
   stream: 8,
   /** A neck: most cells of land and most height (m) on its line, least way round by sea (m), and least distance between two. */
   neck: 4,
-  low: 90,
+  low: 120,
   detour: 230e3,
   necksApart: 60e3,
-  /** Smallest sea with coasts worth joining, in cells. */
-  sea: 400,
   /** How far a neck's mouths look out (m). */
   outlook: 250e3,
-  /** Rivers that could be dammed (m³/s), the tallest dam (m; the engine's `DAM_TUNING.tallest`) and least distance between two. */
+  /** Rivers that could be dammed (m³/s), least and greatest height of a dam (m; the engine's `DAM_TUNING.tallest`), its share of the lower slope, and least distance between two. */
   dammed: [15, 3000],
-  tallest: 60,
+  dam: [20, 60],
+  slope: 0.25,
   damsApart: 40e3,
 } as const;
 
@@ -70,9 +70,22 @@ export interface UnderSite {
   kind: PlaceKind;
   quality: number;
   overhead: number;
+  deep: number;
   /** Index into the caves, −1 for none. */
   cave: number;
 }
+
+/** How far down from a door people could dig (m): in rock that stands, and not below the sea. */
+function deepOf(ground: CoarseGround, c: number): number {
+  let firm = 0;
+  for (const { rock, thickness } of ground.layers(c, DEEPEST)) {
+    if (!STANDS[rock] && firm > 0) break;
+    firm += thickness;
+  }
+  return Math.max(0, Math.min(firm, ground.finished(c)));
+}
+/** Deeper than any people digs (m). */
+const DEEPEST = 200;
 
 /** Halls, dwellings and caves to live in, a few in every region that has any, clear of `taken` cells. */
 export function underSites(
@@ -96,14 +109,14 @@ export function underSites(
       const fields = habitable[c] / 255;
       const rise = ground.rise(c, 2);
       const stands = STANDS[ROCKS[ground.bedrock[c]]] ?? 0;
-      const common = { cell: c, region, cave };
+      const common = { cell: c, region, cave, deep: deepOf(ground, c) };
       if (rise >= T.hall && stands > 0)
         halls.push({
           ...common,
           kind: 'mountain hall',
           overhead: rise / 2,
           quality: clamp01(
-            stands * (0.25 + 0.45 * ramp(rise, 100, 450) + 0.3 * fields) + (cave >= 0 ? 0.25 : 0),
+            stands * (0.25 + 0.45 * ramp(rise, 500, 2500) + 0.3 * fields) + (cave >= 0 ? 0.25 : 0),
           ),
         });
       const near = ground.rise(c, 1);
@@ -136,7 +149,10 @@ export function underSites(
   return out;
 }
 
-/** Cells of sea within reach of one by ship, with the way (m); ice slows it. */
+/**
+ * Cells of sea within reach of one by ship, with the length of the way there (m). A ship goes round
+ * the ice where it can: a way through it counts for four when one is chosen, and once in its length.
+ */
 function sail(
   ground: CoarseGround,
   from: number,
@@ -144,6 +160,7 @@ function sail(
   until?: ReadonlySet<number>,
 ): Map<number, number> {
   const best = new Map([[from, 0]]);
+  const length = new Map([[from, 0]]);
   const done = new Set<number>();
   const heap = new MinHeap();
   heap.push(0, from);
@@ -156,13 +173,15 @@ function sail(
     const d = best.get(c)!;
     for (const nb of ground.neighbors(c)) {
       if (ground.isLand(nb) || done.has(nb)) continue;
-      const next = d + ground.between(c, nb) * (ground.biome(nb) === 'sea ice' ? 4 : 1);
+      const step = ground.between(c, nb);
+      const next = d + step * (ground.biome(nb) === 'sea ice' ? 4 : 1);
       if (next > limit || next >= (best.get(nb) ?? Infinity)) continue;
       best.set(nb, next);
+      length.set(nb, length.get(c)! + step);
       heap.push(next, nb);
     }
   }
-  return best;
+  return length;
 }
 
 /** The coasts a ship reaches first from a shore, `skip` left out. */
@@ -180,39 +199,17 @@ function coastsNear(
   return [...first].sort((a, b) => a[1] - b[1] || a[0] - b[0]).slice(0, NECK_COASTS);
 }
 
-/** Labels each sea cell with its body of water, and says how large each is. */
-function seas(ground: CoarseGround): { of: Int32Array; size: number[] } {
-  const n = ground.grid.cellCount;
-  const of = new Int32Array(n).fill(-1);
-  const size: number[] = [];
-  for (let c = 0; c < n; c++) {
-    if (ground.isLand(c) || of[c] >= 0) continue;
-    const queue = [c];
-    of[c] = size.length;
-    for (let i = 0; i < queue.length; i++)
-      for (const nb of ground.neighbors(queue[i]))
-        if (!ground.isLand(nb) && of[nb] < 0) {
-          of[nb] = size.length;
-          queue.push(nb);
-        }
-    size.push(queue.length);
-  }
-  return { of, size };
-}
-
 const padded = (list: readonly number[], width: number): number[] =>
   Array.from({ length: width }, (_, k) => list[k] ?? -1);
 
 export function necksOf(ground: CoarseGround): SnapshotNecks {
   const T = SITE_TUNING;
   const { m, region } = ground;
-  const { of, size } = seas(ground);
-  /** A sea cell beside a shore cell, −1 where only a pond touches it. */
-  const water = (c: number): number =>
-    ground.neighbors(c).find((nb) => !ground.isLand(nb) && size[of[nb]] >= T.sea) ?? -1;
+  const { of } = ground.seas;
+  const height = new Map(ground.landCells.map((c) => [c, ground.finished(c)]));
   const shore = new Map<number, number>();
   for (const c of ground.landCells) {
-    const w = m.height[c] < T.low ? water(c) : -1;
+    const w = height.get(c)! < T.low ? (ground.seaBeside(c)[0] ?? -1) : -1;
     if (w >= 0) shore.set(c, w);
   }
 
@@ -234,7 +231,7 @@ export function necksOf(ground: CoarseGround): SnapshotNecks {
       const next: number[] = [];
       for (const c of ring)
         for (const nb of ground.neighbors(c)) {
-          if (!ground.isLand(nb) || came.has(nb) || m.height[nb] >= T.low) continue;
+          if (!ground.isLand(nb) || came.has(nb) || height.get(nb)! >= T.low) continue;
           came.set(nb, c);
           next.push(nb);
           if (nb > start && shore.has(nb)) ends.push(nb);
@@ -242,9 +239,7 @@ export function necksOf(ground: CoarseGround): SnapshotNecks {
       ring = next;
     }
     // A single cell of land between two waters is the narrowest neck of all.
-    const opposite = ground
-      .neighbors(start)
-      .filter((nb) => !ground.isLand(nb) && size[of[nb]] >= T.sea && nb !== sea);
+    const opposite = ground.seaBeside(start).filter((nb) => nb !== sea);
     const local = sail(ground, sea, 10 * ground.cellSize);
     const targets = new Map<number, number>();
     for (const w of opposite) if (!local.has(w)) targets.set(w, start);
@@ -261,9 +256,10 @@ export function necksOf(ground: CoarseGround): SnapshotNecks {
       if (detour >= 0 && detour < T.detour) continue;
       const cells = [end];
       while (came.get(cells[0])! >= 0) cells.unshift(came.get(cells[0])!);
-      let length = ground.cellSize;
+      // From shore to shore: each lies halfway between the last cell of land and its water.
+      let length = (ground.between(sea, cells[0]) + ground.between(end, w)) / 2;
       for (let k = 1; k < cells.length; k++) length += ground.between(cells[k - 1], cells[k]);
-      const top = Math.max(...cells.map((c) => m.height[c]));
+      const top = Math.max(...cells.map((c) => height.get(c)!));
       const gain = detour < 0 ? 1 : ramp(detour, 100e3, 1200e3);
       lines.push({
         cells,
@@ -271,7 +267,7 @@ export function necksOf(ground: CoarseGround): SnapshotNecks {
         length,
         top,
         detour,
-        score: (0.3 + gain) / ((length / ground.cellSize) * (1 + top / 40)),
+        score: (0.3 + gain) / ((length / ground.cellSize) * (1 + top / 120)),
       });
     }
   }
@@ -286,7 +282,7 @@ export function necksOf(ground: CoarseGround): SnapshotNecks {
     kept.map((l, k) => coastsNear(ground, l.seas[side], new Set(across[k]))),
   );
   const shoreDir = (l: Line, side: 0 | 1): number[] =>
-    ground.dir(side === 0 ? l.cells[0] : l.cells[l.cells.length - 1]);
+    ground.midway(side === 0 ? l.cells[0] : l.cells[l.cells.length - 1], l.seas[side]);
   const regionsOf = (list: [number, number][][]): Int16Array =>
     Int16Array.from(list.flatMap((x) => padded(x.map((y) => y[0]), NECK_COASTS))); // prettier-ignore
   const waysOf = (list: [number, number][][]): Float32Array =>
@@ -310,27 +306,26 @@ export function necksOf(ground: CoarseGround): SnapshotNecks {
 export function damSites(ground: CoarseGround): SnapshotDams {
   const T = SITE_TUNING;
   const { m, region } = ground;
-  const rivers = ground.landCells.filter((c) => m.discharge[c] >= T.dammed[0]);
-  const down = new Map(rivers.map((c) => [c, ground.downstream(c)]));
-  /** The largest river that flows into a cell. */
+  const down = new Map(ground.landCells.map((c) => [c, ground.downstream(c)]));
+  /** The largest stream that flows into a cell, however small. */
   const up = new Map<number, number>();
   for (const [c, d] of down)
     if (d >= 0 && (!up.has(d) || m.discharge[c] > m.discharge[up.get(d)!])) up.set(d, c);
+  /** How far the finished ground of a cell stands over that of another (m), as it is round the other. */
+  const over = (a: number, c: number): number => (m.height[a] - m.height[c]) * ground.gain(c);
 
   const found: { c: number; height: number; score: number }[] = [];
-  for (const c of rivers) {
-    if (m.discharge[c] > T.dammed[1] || ground.isCoast(c) || m.lakeDepth[c] > 0) continue;
-    const course = new Set([down.get(c)!, up.get(c) ?? -1]);
-    // The two slopes: the lower of the best pair of cells that face each other over the river.
-    const sides = ground.neighbors(c).filter((nb) => !course.has(nb) && ground.isLand(nb));
-    let wall = 0;
-    for (const a of sides)
-      for (const b of sides) {
-        if (a >= b || ground.between(a, b) < 1.7 * ground.cellSize) continue;
-        wall = Math.max(wall, Math.min(m.height[a], m.height[b]) - m.height[c]);
-      }
-    const height = Math.min(T.tallest, 0.5 * wall);
-    if (height < 10) continue;
+  for (const c of ground.landCells) {
+    if (m.discharge[c] < T.dammed[0] || m.discharge[c] > T.dammed[1]) continue;
+    if (ground.isCoast(c) || m.lakeDepth[c] > 0 || down.get(c)! < 0) continue;
+    // The two slopes: the highest ground on each bank.
+    const wall = [0, 0];
+    for (const nb of ground.neighbors(c)) {
+      const bank = ground.bank(nb, c, up.get(c) ?? -1, down.get(c)!);
+      if (bank >= 0) wall[bank] = Math.max(wall[bank], over(nb, c));
+    }
+    const height = Math.min(T.dam[1], T.slope * Math.min(...wall));
+    if (height < T.dam[0]) continue;
     found.push({
       c,
       height,
@@ -343,47 +338,52 @@ export function damSites(ground: CoarseGround): SnapshotDams {
     if (kept.every((k) => ground.between(k.c, x.c) >= T.damsApart)) kept.push(x);
   kept.sort((a, b) => a.c - b.c);
 
-  /** The regions along a river from a cell, its own first, while `go` says so; and how far that was. */
-  const along = (
-    from: number,
-    next: (c: number) => number,
-    go: (c: number, way: number) => boolean,
-  ): [regions: number[], way: number] => {
-    const out: number[] = [];
-    let way = 0;
-    for (let c = from, k = 0; k < 200; k++) {
-      if (!out.includes(region[c])) out.push(region[c]);
-      const to = next(c);
-      if (to < 0 || !go(to, way)) break;
+  /** The regions along a river from a cell, its own first, for so far (m). */
+  const along = (from: number, next: ReadonlyMap<number, number>, far: number): number[] => {
+    const out = [region[from]];
+    for (let c = from, way = 0, k = 0; k < 200; k++) {
+      const to = next.get(c) ?? -1;
+      if (to < 0) break;
+      // The next cell's ground begins halfway to it.
+      if (way + ground.between(c, to) / 2 >= far) break;
       way += ground.between(c, to);
+      if (!out.includes(region[to])) out.push(region[to]);
       c = to;
     }
-    return [out, way];
+    return out;
   };
-  const above = kept.map(({ c, height }) => {
-    const [regions, way] = along(
-      c,
-      (x) => up.get(x) ?? -1,
-      (x) => m.height[x] < m.height[c] + height,
-    );
-    return { regions, way: Math.max(way, 0.5 * ground.cellSize) };
-  });
-  const below = kept.map(({ c }) => {
-    const [regions] = along(
-      c,
-      (x) => down.get(x) ?? -1,
-      (_, way) => way < 160e3,
-    );
-    return regions;
-  });
+  /** How far up its river a dam's water stands (m): to where the bed is as high as the dam. */
+  const reach = (c: number, height: number): number => {
+    // A river that rises in the dam's own cell falls there about as it does below it.
+    if (!up.has(c)) {
+      const fall = Math.max(height, -over(down.get(c)!, c));
+      return (ground.between(c, down.get(c)!) * height) / fall / 2;
+    }
+    let way = 0;
+    let bed = 0;
+    for (let at = c, k = 0; k < 200; k++) {
+      const to = up.get(at) ?? -1;
+      if (to < 0) return way;
+      const step = ground.between(at, to);
+      const next = Math.max(bed, over(to, c));
+      if (next >= height) return way + (step * (height - bed)) / (next - bed);
+      way += step;
+      bed = next;
+      at = to;
+    }
+    return way;
+  };
+  const water = kept.map(({ c, height }) => reach(c, height));
+  const above = kept.map(({ c }, k) => along(c, up, water[k]));
+  const below = kept.map(({ c }) => along(c, down, 160e3));
   return {
     count: kept.length,
     dir: Float32Array.from(kept.flatMap(({ c }) => ground.dir(c))),
     region: Int16Array.from(kept, ({ c }) => region[c]),
     river: Float32Array.from(kept, ({ c }) => m.discharge[c]),
     height: Float32Array.from(kept, (x) => x.height),
-    water: Float32Array.from(above, (x) => x.way),
-    above: Int16Array.from(above.flatMap((x) => padded(x.regions, DAM_REACH))),
+    water: Float32Array.from(water),
+    above: Int16Array.from(above.flatMap((x) => padded(x, DAM_REACH))),
     below: Int16Array.from(below.flatMap((x) => padded(x, DAM_REACH))),
   };
 }

@@ -104,11 +104,14 @@ export class UnderLand {
     return this.can[DWELLS[kind]][region] === 1;
   }
 
-  /** What a hall has to sell, 0..1. */
+  /**
+   * What a hall has to sell, 0..1: metal by how much ore there is, salt, marble; and a little cut
+   * stone and smiths' work, which every hall has.
+   */
   private wares(region: number): number {
-    const goods = this.sim.ground.goods(region);
-    const has = (good: string): number => (goods.includes(good) ? 1 : 0);
-    return clamp01(0.3 + 0.5 * has('ore') + 0.4 * has('salt') + 0.3 * has('marble'));
+    const { ore, salt } = this.sim.land.s.regions;
+    const marble = this.sim.ground.goods(region).includes('marble') ? 0.3 : 0;
+    return clamp01(0.15 + 0.7 * ore[region] + 0.4 * salt[region] + marble);
   }
 
   /** The farmland within a few days of each region with room for halls, by the ways as they are. */
@@ -123,7 +126,7 @@ export class UnderLand {
       const far = ground.reach([i], UNDER_TUNING.carts, undefined, 1, came);
       const out: Supplier[] = [];
       for (let j = 0; j < land.count; j++) {
-        if (j === i || far[j] === Infinity || ground.capacity[j] < UNDER_TUNING.farmers) continue;
+        if (j === i || far[j] === Infinity) continue;
         const path = [j];
         for (let at = j; came[at] !== i;) path.push((at = came[at]));
         out.push({ region: j, path });
@@ -155,7 +158,9 @@ export class UnderLand {
       const wars = own >= 0 ? sim.realms[own].wars : null;
       const stops = new Map<number, number>();
       const list = this.suppliers[i].filter(({ region, path }) => {
-        if (sim.people[region] < T.farmers || sim.shareOf(region, 'hall') > 0.5) return false;
+        // What a district carries changes with the works on it, and so is asked anew each time.
+        if (sim.ground.capacity[region] < T.farmers || sim.people[region] < T.farmers) return false;
+        if (sim.shareOf(region, 'hall') > 0.5) return false;
         for (const at of path) {
           if (sim.corruption[at] > 0.5) return false;
           if (!wars || wars.size === 0) continue;
@@ -220,7 +225,7 @@ export class UnderLand {
     const e = sim.emit(
       'famine',
       i,
-      `No carts of grain came up to {settlement/${seat}}, and there was hunger in the halls`,
+      sim.rng('hall hunger').pick(HUNGER).replace('{at}', `{settlement/${seat}}`),
       {
         who: [
           ['place', `settlement/${seat}`],
@@ -242,9 +247,18 @@ export class UnderLand {
         war,
       },
     );
-    sim.strike(i, e.id, 'no grain had come up to the halls', 0.5);
+    // The farms outside have their own harvest: this is the halls' trouble alone.
+    sim.strike(i, e.id, 'no grain had come up to the halls', 0.5, 'hall');
   }
 }
+
+/** How it is told that a war starved a hall. */
+const HUNGER = [
+  'No carts of grain came up to {at}, and there was hunger in the halls',
+  'The granaries of {at} were swept bare, and the halls lived on fungus and blind fish',
+  'The road to {at} was closed, and by spring there was bread there for the children only',
+  'The bakers of {at} let their fires go out one after another, for want of flour',
+] as const;
 
 // ---- Rooms under the ground ----
 
@@ -260,6 +274,9 @@ const HARD: Readonly<Record<string, number>> = {
   tuff: 0.6,
 };
 
+/** From one floor of a hall to the next (m). */
+const LEVEL = 11;
+
 export interface Rooms {
   levels: number;
   /** From the door down to the lowest floor (m). */
@@ -273,15 +290,21 @@ export function roomsOf(o: {
   rock: string;
   /** Levels of the cave it began in, 0 for none. */
   cave: number;
+  /** How far down from the door the rock stands and is dry (m). */
+  deep: number;
 }): Rooms {
   if (o.dwelling === 'above') return { levels: 0, depth: 0 };
   const hard = HARD[o.rock] ?? 1;
   if (o.dwelling === 'bank') {
-    const levels = Math.min(3, 1 + Math.floor(Math.sqrt(o.dug / 450_000)));
+    const room = Math.max(1, Math.floor((o.deep - 1) / 3));
+    const levels = Math.min(3, room, 1 + Math.floor(Math.sqrt(o.dug / 450_000)));
     return { levels, depth: 1 + 3 * levels };
   }
-  const levels = Math.min(14, 1 + Math.floor(Math.sqrt(o.dug / (90_000 * hard)) + o.cave / 2));
-  return { levels, depth: 11 * levels };
+  // Past the rock that stands and the height of the sea they dig along the mountain, not down.
+  const room = Math.max(1, Math.floor(o.deep / LEVEL));
+  const dug = 1 + Math.floor(Math.sqrt(o.dug / (90_000 * hard)) + o.cave / 2);
+  const levels = Math.min(14, room, dug);
+  return { levels, depth: LEVEL * levels };
 }
 
 /**
