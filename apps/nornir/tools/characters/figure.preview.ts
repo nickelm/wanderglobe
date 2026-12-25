@@ -8,7 +8,7 @@
  * heads.back, heads.far and eyes are the ones to look at after a change to the textures of hair,
  * brows and eyes; bear, bear.head, bear.furs, bear.far, bear.acts, bear.fight and bear.levels a
  * shape's, bear.sizes, bear.huge, bear.huge.far, bear.small, bear.blades and bear.wild.troll at the
- * sizes of those who take it, wolf and boar the same, and shapes and shapes.far all of them
+ * sizes of those who take it, wolf, boar and stag the same, and shapes and shapes.far all of them
  * (`figureShapes.ts`); W and H the size; SIZE=touch the textures of a touch screen, SURFACE=512 the
  * surfaces at that size; DRAFT=1 the shapes that `beasts.preview.ts` made last instead of the
  * committed ones; OUT another folder.

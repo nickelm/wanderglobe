@@ -225,7 +225,12 @@ export function namedSheets(look: Look): Record<string, Sheet> {
     ...Object.fromEntries(
       SHAPES.flatMap((s) => {
         const beast = { frame: s.frame, appearance: inShape(s) };
-        const whole = { size: 1.25 * s.made, center: [0, 0.5 * s.made, 0] as const };
+        // The stag's antlers stand over it, a third of its height.
+        const over = s.id === 'stag' ? 1.3 : 1;
+        const whole = {
+          size: 1.25 * over * s.made,
+          center: [0, 0.5 * over * s.made, 0] as const,
+        };
         const turns = [0, 0.7, 1.57, 2.4, 3.14];
         const cells: Partial<Cell>[] = [
           ...turns.map((yaw) => ({ yaw, clip: 'Idle_Loop' })),
@@ -236,7 +241,7 @@ export function namedSheets(look: Look): Record<string, Sheet> {
           { yaw: 0.6, clip: 'Crouch_Idle_Loop' },
         ];
         // The boar's snout is half as long again.
-        const long = s.id === 'boar' ? 1.3 : 1;
+        const long = s.id === 'boar' ? 1.3 : over;
         const head = { size: 0.62 * long * (s.made / 2.3), bone: 'Head' };
         return [
           [
@@ -265,7 +270,7 @@ export function namedSheets(look: Look): Record<string, Sheet> {
                 { yaw: 0.5, clip: 'Idle_Loop' },
                 { yaw: 0.5, clip: 'Sword_Cut', at: 0.4 },
                 { yaw: 2.7, clip: 'Idle_Loop' },
-              ].map((c) => ({ ...beast, ...whole, size: 1.12 * s.made, ...c })),
+              ].map((c) => ({ ...beast, ...whole, size: 1.12 * over * s.made, ...c })),
               660,
               760,
             ),
