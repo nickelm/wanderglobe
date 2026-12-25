@@ -70,7 +70,8 @@ import { INDOOR, shelter } from './infra/tunnelLight';
 import { OpeningLayer } from './infra/openingLayer';
 import { InteriorClear } from './infra/portalCells';
 import type { MouthView } from './infra/portalCells';
-import type { InfraScene } from './infra/infraScene';
+import type { InfraScene, WalkedLine } from './infra/infraScene';
+import { WalkTiles } from './infra/walkTiles';
 import { PostPipeline } from './post/postPipeline';
 import { WorldSceneSettings } from './sceneSettings';
 import { sceneLayers } from './sceneLayers';
@@ -499,6 +500,28 @@ export class WorldScene {
     this.groundCover.setInfrastructure(scene);
     this.grass.setInfrastructure(scene);
     this.openings.setSites(scene?.openingSites ?? [], this.orbit.radius);
+  }
+
+  /**
+   * Takes lines walked after the world was shown into the view (the trails up the peaks,
+   * WP-2.124a): their paint, and trees, cover, grass and fields that keep off them. Only what a
+   * line reaches is built again, so call it at a cut, never while the player looks on. True where
+   * the tables had no room and the world was set again, which drops every tile.
+   */
+  addWalks(lines: readonly WalkedLine[]): boolean {
+    const world = this.terrain.currentWorld;
+    const infra = world?.infra;
+    if (!infra || lines.length === 0) return false;
+    const first = infra.addWalks(lines);
+    const near = new WalkTiles(infra.pathSegments, first, infra.radius);
+    world.farmland?.addPaths(infra.pathSegments, first);
+    const again = !this.terrain.addWalks(first, near);
+    if (again) this.terrain.setWorld(world);
+    this.forest.dropNear(near);
+    this.groundCover.dropNear(near);
+    this.grass.setInfrastructure(infra);
+    if (world.farmland) this.fieldBoundaries.clear();
+    return again;
   }
 
   /** The chase camera's layered ground over the drawn surface, while the world has interiors. */

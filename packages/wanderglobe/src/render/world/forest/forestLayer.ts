@@ -62,6 +62,7 @@ import { instanceExtent, instanceSphere } from '../instanceBounds';
 import type { InstanceExtent } from '../instanceBounds';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords';
 import type { InfraScene } from '../infra/infraScene';
+import type { WalkTiles } from '../infra/walkTiles';
 import { habitabilityAt } from '../../common/habitabilityTexture';
 import type { WorldSeed } from '../../../core/rng';
 import { tileForDirection, tileKeyString, TILE_TEXELS } from '../../../core/tiles';
@@ -1092,6 +1093,16 @@ export class ForestLayer {
     this.crownSpacing = crownSpacing;
     this.openSpacing = openSpacing;
     this.clear();
+  }
+
+  /** Drops the trees of the tiles a walk added to the world reaches; they are placed anew. */
+  dropNear(walks: WalkTiles): void {
+    for (const key of this.building.keys()) if (walks.touchesPart(key)) this.building.delete(key);
+    for (const [key, tile] of this.tiles)
+      if (walks.touchesPart(key)) {
+        this.dispose(tile);
+        this.tiles.delete(key);
+      }
   }
 
   /** Drops all trees (world change). */

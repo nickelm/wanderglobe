@@ -344,6 +344,15 @@ export class RiverTables {
     }
   }
 
+  /** The fine list of tile number `tile`; `setFineRange` names another in its place. */
+  fineRange(tile: number): RiverRange {
+    return this.fine.get(tile) ?? NONE;
+  }
+
+  setFineRange(tile: number, range: RiverRange): void {
+    this.fine.set(tile, range);
+  }
+
   /** The list of segments a mesh of tile `t` draws. */
   rangeFor(t: TileKey): RiverRange {
     const fineAt = deepestAtMost(this.fineLevels, t.level);

@@ -138,8 +138,9 @@ import {
 import { PROFILE_RANGE, PROFILE_REACH } from '../infra/roadProfile';
 import { shareTables, takeOpenings, TunnelTables } from '../infra/tunnelTables';
 import { ExposedRoads } from '../infra/exposureTables';
-import { PathTables } from '../infra/pathTables';
-import { segmentAttribute } from '../infra/roadShading';
+import { PathTables, WALK_ROOM } from '../infra/pathTables';
+import { listAttribute, segmentAttribute, uploadSpan } from '../infra/roadShading';
+import type { WalkTiles } from '../infra/walkTiles';
 import { OPENING, OPENING_KIND } from '../../../world/edits/openings';
 import { bumpNormal, exaggeratedNormal } from './facets';
 import { FURLONG_TABLE, FURLONG_TABLE_VEC4S, FurlongTable } from './furlongTable';
@@ -326,6 +327,9 @@ interface SlotEntry {
    */
   ranges: number[];
 }
+
+/** Where a slot's `ranges` hold the paths'. */
+const PATH_RANGE = 8;
 
 /** The shared grid's state for a world (WP-2.13c). */
 interface CutState {
@@ -2018,11 +2022,45 @@ export class TerrainRenderer {
     const bound = this.pathAll ?? tables;
     const changed = takeOpenings(tables, bound);
     if (changed) {
-      const attr = segmentAttribute(bound);
-      attr.clearUpdateRanges();
-      attr.addUpdateRange(changed.start, changed.count);
-      attr.needsUpdate = true;
+      uploadSpan(segmentAttribute(bound), changed.start, changed.count);
     }
+  }
+
+  /**
+   * Draws the path segments the world's roads' scene got from `first` on (`InfraScene.addWalks`,
+   * WP-2.124a) without setting the world again: a walk changes no ground, so the tiles keep their
+   * meshes and take the longer lists, and only those whose canopy shell the walk lowers build
+   * again. False, with nothing changed, where the tables have no room: the caller sets the world.
+   */
+  addWalks(first: number, near: WalkTiles): boolean {
+    const w = this.world;
+    const lines = w?.infra?.pathSegments;
+    if (!w || !lines || !this.pathAll) return false;
+    const spans = this.pathAll.append(lines, first, w.radius);
+    if (!spans) return false;
+    uploadSpan(segmentAttribute(this.pathAll), spans.segments.start, spans.segments.count);
+    uploadSpan(listAttribute(this.pathAll), spans.lists.start, spans.lists.count);
+    const lowered = (t: TileKey) =>
+      this.lanesFor(t) && near.touches(t, vertexSpacing(t.level, w.radius) / 2 + 2);
+    for (const { tile, value } of [...this.slots.values()]) {
+      if (lowered(tile)) this.slots.delete(tile);
+      else {
+        const r = this.pathAll.rangeFor(tile);
+        value.ranges.splice(PATH_RANGE, 2, r.start, r.count);
+      }
+    }
+    for (const { tile, value } of [...this.meshes.values()]) {
+      if (lowered(tile)) {
+        this.visible.delete(value);
+        this.meshes.delete(tile);
+        continue;
+      }
+      const r = this.pathAll.rangeFor(tile);
+      value.userData.pathStart = r.start;
+      value.userData.pathCount = r.count;
+    }
+    this.furlongs?.refresh();
+    return true;
   }
 
   /** The current world (null before one is set). */
@@ -2167,7 +2205,9 @@ export class TerrainRenderer {
     this.tunnels =
       mouths && mouths.count > 0 ? new TunnelTables(roadBase, mouths, world.radius) : null;
     this.pathAll =
-      this.paths && roadBase ? new PathTables(this.paths, this.tunnels ?? roadBase) : null;
+      this.paths && roadBase
+        ? new PathTables(this.paths, this.tunnels ?? roadBase, WALK_ROOM)
+        : null;
     const merged = this.pathAll ?? this.tunnels ?? this.exposed;
     if (merged) for (const t of [this.tunnels, this.exposed, this.roads]) shareTables(merged, t);
     // The world's own exposure block is read there too: 29 MB on seed 1983.

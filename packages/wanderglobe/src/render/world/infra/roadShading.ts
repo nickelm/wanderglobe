@@ -102,6 +102,31 @@ export function segmentAttribute(tables: SegmentBuffers): StorageBufferAttribute
   return a;
 }
 
+const listAttributes = new WeakMap<object, StorageBufferAttribute>();
+
+/** The storage attribute of `tables`' lists (made on first use), one for every material too. */
+export function listAttribute(tables: SegmentBuffers): StorageBufferAttribute {
+  let a = listAttributes.get(tables);
+  if (!a) listAttributes.set(tables, (a = new StorageBufferAttribute(tables.lists, 1)));
+  return a;
+}
+
+/**
+ * Uploads `count` values of `a` from `start` on with the next draw. Spans asked for since the last
+ * one stay in line: the openings and the walks share the segments' attribute.
+ */
+export function uploadSpan(a: StorageBufferAttribute, start: number, count: number): void {
+  if (count <= 0) return;
+  const end = start + count;
+  const over = a.updateRanges.find((r) => r.start <= end && start <= r.start + r.count);
+  if (over) {
+    const to = Math.max(end, over.start + over.count);
+    over.start = Math.min(start, over.start);
+    over.count = to - over.start;
+  } else a.addUpdateRange(start, count);
+  a.needsUpdate = true;
+}
+
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
 type V4 = Node<'vec4'>;
@@ -177,14 +202,10 @@ export class RoadShading {
     /** Where the banks' exposure lies in the segments (WP-2.95b), if they carry it. */
     private readonly layout: ExposureLayout | null = null,
   ) {
-    const segs = tables?.segments ?? new Float32Array(8);
-    const lists = tables?.lists ?? new Uint32Array(1);
-    this.segments = storage(
-      tables ? segmentAttribute(tables) : new StorageBufferAttribute(segs, 4),
-      'vec4',
-      segs.length / 4,
-    ).toReadOnly();
-    this.lists = storage(new StorageBufferAttribute(lists, 1), 'uint', lists.length).toReadOnly();
+    const segs = tables ? segmentAttribute(tables) : new StorageBufferAttribute(2, 4);
+    const lists = tables ? listAttribute(tables) : new StorageBufferAttribute(1, 1);
+    this.segments = storage(segs, 'vec4', segs.count).toReadOnly();
+    this.lists = storage(lists, 'uint', lists.count).toReadOnly();
   }
 
   /**
