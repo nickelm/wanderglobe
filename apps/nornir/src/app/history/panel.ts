@@ -13,13 +13,17 @@ import {
   sizeOf,
 } from '../../history/record/timeline';
 import type {
+  CaveUse,
   Cause,
   Deed,
   Effect,
   EntityRef,
   HistoryEvent,
+  Settlement,
   Traits,
 } from '../../history/record/types';
+import { CAVE_KINDS } from '../../history/snapshot/format';
+import type { PlaceKind } from '../../history/snapshot/format';
 import { BIOMES, PROVINCES, ROCKS } from '../../history/snapshot/tables';
 import { about, cap, count, h, plural, svg } from './dom';
 import type { Child } from './dom';
@@ -848,6 +852,8 @@ export class Panel {
         return this.deed(id);
       case 'feature':
         return this.feature(id, events);
+      case 'cave':
+        return this.cave(id, events);
       default:
         return [h('p', {}, 'Nothing is written of this.')];
     }
@@ -1039,8 +1045,9 @@ export class Panel {
           'Today',
           s.states[s.states.length - 1].state === 'ruined'
             ? 'Nobody lives there.'
-            : `It still stands, ${s.kind === 'open ground' ? 'on open ground' : `by its ${s.kind}`}.`,
+            : `It still stands, ${standsWhere(s.kind)}.`,
         ],
+        ...(s.under ? this.below(s) : []),
         [
           'Left behind',
           traces.length > 0 &&
@@ -1657,6 +1664,10 @@ export class Panel {
     }));
     const t = model.timeline;
     const tribe = record.tribes.find((x) => x.regions.includes(id));
+    const below =
+      record.regions.under[(record.regions.sampleYears.length - 1) * model.regions + id];
+    const share = record.regions.minority[id] >= 0 ? record.regions.minorityShare[id] / 255 : 0;
+    const caves = record.caves.filter((c) => c.region === id);
     return [
       this.header(`region/${id}`, 'Region', `${count(s.area[id])} km² of ${BIOMES[s.biome[id]]}`),
       this.live((year) => {
@@ -1692,6 +1703,22 @@ export class Panel {
           ],
         ],
         ['Home of', tribe !== undefined && this.link(`tribe/${tribe.id}`)],
+        ['Under the ground', below >= 1 && `about ${about(below)} people live there today`],
+        [
+          'Beside them',
+          share >= 0.02 && [
+            this.link(`culture/${record.regions.minority[id]}`),
+            `, ${Math.max(1, Math.round(100 * share))} in a hundred today`,
+          ],
+        ],
+        [
+          'Caves',
+          caves.length > 0 &&
+            this.names(
+              caves.map((c) => `cave/${c.cave}` as EntityRef),
+              model.end,
+            ),
+        ],
         ['Could feed', `${about(record.regions.capacity[id])} people`],
         [
           'Named lands',
@@ -1872,6 +1899,61 @@ export class Panel {
     ];
   }
 
+  /** What a settlement has under the ground. */
+  private below(s: Settlement): [string, Child][] {
+    const ruined = s.states[s.states.length - 1].state === 'ruined';
+    const names = ['first', ...s.digs.slice(1).map((d) => `${d.levels}${ordinal(d.levels)}`)];
+    return [
+      ['Under the ground', `${plural(s.levels, 'level')}, the lowest ${count(s.depth)} m down`],
+      ['Cave', s.cave >= 0 && this.link(`cave/${s.cave}`)],
+      ['Over the ground', !ruined && s.above > 0 && `about ${about(s.above)} of its people`],
+      [
+        'Dug',
+        s.digs.length > 1 &&
+          h(
+            'ul',
+            { class: 'forms' },
+            s.digs.map((d, k) =>
+              h('li', {}, h('span', { class: 'year' }, d.year), `${names[k]} level`),
+            ),
+          ),
+      ],
+    ];
+  }
+
+  private cave(id: number, events: HistoryEvent[]): HTMLElement[] {
+    const { model } = this;
+    const c = model.cave(id);
+    const s = model.snapshot.caves;
+    if (!c) return [h('p', {}, 'Nothing is written of this.')];
+    return [
+      this.header(`cave/${id}`, cap(CAVE_KINDS[s.kind[id]]), `named ${c.names[0].year}`),
+      this.facts([
+        ['Rock', ROCKS[s.rock[id]]],
+        ['Passages', `about ${about(s.length[id])} m on ${plural(s.levels[id], 'level')}`],
+        ['Region', this.link(`region/${c.region}`)],
+        [
+          'Today',
+          c.uses[c.uses.length - 1].to < 0
+            ? USE_WORDS[c.uses[c.uses.length - 1].use]
+            : 'Nobody uses it.',
+        ],
+      ]),
+      this.section(
+        'What it was for',
+        this.list(
+          c.uses.map((u) => [
+            h('span', { class: 'years' }, `${u.from}–${u.to < 0 ? 'today' : u.to}`),
+            cap(USE_WORDS[u.use]),
+            u.by ? [', ', this.link(u.by, u.from)] : u.being ? `, of ${u.being}` : null,
+          ]),
+          'uses',
+        ),
+      ),
+      this.events(events),
+    ].filter((x): x is HTMLElement => x instanceof HTMLElement);
+  }
+
   private feature(id: number, events: HistoryEvent[]): HTMLElement[] {
     const { model } = this;
     const f = model.snapshot.features.find((x) => x.id === id);
@@ -1907,6 +1989,26 @@ export class Panel {
     ].filter((x): x is HTMLElement => x instanceof HTMLElement);
   }
 }
+
+const USE_WORDS: Readonly<Record<CaveUse, string>> = {
+  home: 'a home',
+  shrine: 'a shrine',
+  refuge: 'a refuge',
+  burial: 'a place for the dead',
+  lair: 'a lair',
+};
+/** Where a settlement stands, to stand after "It still stands, ". */
+export const standsWhere = (kind: PlaceKind): string =>
+  kind === 'open ground'
+    ? 'on open ground'
+    : kind === 'mountain hall'
+      ? 'inside its mountain'
+      : kind === 'low hill'
+        ? 'under its hill'
+        : kind === 'cave'
+          ? 'in its cave'
+          : `by its ${kind}`;
+const ordinal = (n: number): string => (n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
 
 /** People lost, to be summed over districts. */
 const isToll = (x: Effect): boolean => x.what === 'lost' && x.text === 'people';

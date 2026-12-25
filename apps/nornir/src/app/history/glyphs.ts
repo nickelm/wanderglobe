@@ -229,12 +229,19 @@ export function drawTrace(g: Ctx, x: number, y: number, kind: TraceKind, theme: 
       case 'mine':
       case 'crypt':
       case 'hall':
+      case 'dwelling':
       case 'cistern':
         // The mouth of a gallery.
         g.moveTo(x - 3, y + 3);
         g.lineTo(x - 3, y - 2.6);
         g.lineTo(x + 3, y - 2.6);
         g.lineTo(x + 3, y + 3);
+        break;
+      case 'cave':
+        // The arch of its mouth.
+        g.moveTo(x - 3.6, y + 3);
+        g.arc(x, y + 0.6, 3.6, Math.PI, 0);
+        g.lineTo(x + 3.6, y + 3);
         break;
       default:
         g.moveTo(x - 4, y);
