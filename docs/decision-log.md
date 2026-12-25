@@ -7182,7 +7182,12 @@ Forty fights of each over eight seeds, all won where no share is given but one o
 
 **Decided** 2026-12-25 (Niklas: "Accept P-058 with your recommendations"). Holds as recommended.
 
-<<<<<<< HEAD
+### D-1056 · 2026-12-25 · holds · Mesa country follows the trails
+
+**Question.** Which package after the trails makes the rock of the world most visible? **Recommendation.** WP-2.155, the big forms' frame and mesa country, right after WP-2.124a: cliffs, mesas and skylines whose place the rock decides (D-960). It stops at three frames for Niklas's eye. The footpaths laid after the start (WP-2.174a and b), the ledges (WP-2.124b) and the cut at a cube face's edge (WP-2.168) each come one package later. This amends the order of D-962 and P-058.
+
+**Decided** 2026-12-25 (Niklas: "Yes, right after. Thanks!"). Holds as recommended.
+
 ### D-1147 · 2026-12-25 · holds · Seven classes from four bases
 
 **Decision** (Niklas, 2026-12-25): "Melee classes are the tank (s/s or dw or 2h/polearm), light tank. Caster with and without pet. Cleric/priest. Archer or assassin. DAoC has a good setup." Seven classes, then, each a place that a culture may fill in its own way: tank and light tank (the bärsärk is its first class, D-1031), mage and summoner, priest, archer and assassin. Read as four base classes: melee, caster, priest, rogue. This widens D-053's trinity, which stays the first to be built. The sources, the kits and the order are in P-003; the classes belong to phase 5, and the design document's Section 12 changes when P-003 is accepted. What the word leaves open is D-1148 to D-1152.
@@ -7206,10 +7211,3 @@ Forty fights of each over eight seeds, all won where no share is given but one o
 ### D-1152 · 2026-12-25 · open · Charisma and empathy without a class
 
 **Question** (P-003, Open 5). None of the seven lives by charisma or empathy, two of the eight attributes (D-1037); in the original they are the skald's and the druid's. **Recommendation:** keep them, and add a skald and a priest of nature later as the first hybrids.
-=======
-### D-1056 · 2026-12-25 · holds · Mesa country follows the trails
-
-**Question.** Which package after the trails makes the rock of the world most visible? **Recommendation.** WP-2.155, the big forms' frame and mesa country, right after WP-2.124a: cliffs, mesas and skylines whose place the rock decides (D-960). It stops at three frames for Niklas's eye. The footpaths laid after the start (WP-2.174a and b), the ledges (WP-2.124b) and the cut at a cube face's edge (WP-2.168) each come one package later. This amends the order of D-962 and P-058.
-
-**Decided** 2026-12-25 (Niklas: "Yes, right after. Thanks!"). Holds as recommended.
->>>>>>> origin/main
