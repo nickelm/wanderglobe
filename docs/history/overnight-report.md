@@ -184,6 +184,7 @@ Three of them need your answer most, because later work rests on them:
 
 **Not verified**
 
+- The full test suite passes (3,094 tests) and the site builds. Another 235 tests were skipped, most of them because this machine has no GPU.
 - No trace was placed or drawn, so sizes such as a ruin's radius are guesses.
 - The names were read by reviewers in samples, not in full. A real place name or a rude word that is missing from the lists can get through; "Ayako", a real given name, did in one sample.
 - The five-letter words that look like famous names are blocked only if listed, since a looser rule would refuse about 15% of all short names.
