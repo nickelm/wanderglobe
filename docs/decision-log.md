@@ -6907,11 +6907,11 @@ Niklas's brief of 2026-12-24: build a thin, end-to-end historian for Nornir on s
 
 ### D-1108 · 2026-12-25 · holds (awaits review) · Only the engine's settlements stand today
 
-**Decision.** Early settlements also use old sites: hilltops, fords and coves the engine left empty. All of them are abandoned by the present, each with a cause, and nearly every settlement of the engine is founded by then. **Rationale.** The player's world has the engine's towns and no others, and ruins need places of their own.
+**Decision.** Early settlements also use old sites: hilltops, fords and coves the engine left empty. All of them are abandoned by the present, each with a cause, and nearly every settlement of the engine is founded by then. They empty one by one from about year 1100, mostly after a blow, and ground given up for good (a dry well, a silted cove) is never settled again. **Rationale.** The player's world has the engine's towns and no others, and ruins need places of their own.
 
 ### D-1109 · 2026-12-25 · holds (awaits review) · Factions: three to five, by patron shard
 
-**Decision.** Realms join blocs by the pull of the shards (P-030), shared faith and past dealings. Small blocs join the one they like best; a bloc under 15% wins realms over; the pair that likes each other least is always hostile. A realm with over 40% of the people is divided among the blocs by district. **Rationale.** P-027 and D-218 need three to five sides of playable size and at least one war. The rule guarantees both without steering the 3,000 years before.
+**Decision.** Realms join blocs by the pull of the shards (P-030), shared faith and past dealings. Small blocs join the one they like best; a bloc under 15% wins realms over; the pair that likes each other least is always hostile. A realm with over 40% of the people is divided among the blocs by district. Patrons are assigned together, so that no two blocs stand for one shard while another is free, and opposed aspects (fire and ice, storm and stone, deep and sand) dislike each other. **Rationale.** P-027 and D-218 need three to five sides of playable size and at least one war. The rule guarantees both without steering the 3,000 years before.
 
 ### D-1110 · 2026-12-25 · holds (awaits review) · Unclaimed deeds carry a level range
 
@@ -6919,7 +6919,7 @@ Niklas's brief of 2026-12-24: build a thin, end-to-end historian for Nornir on s
 
 ### D-1111 · 2026-12-25 · holds (awaits review) · Traces are proposals in the edit stack's words
 
-**Decision.** Each ruin, mine, battlefield, tomb, monument, road and scar has a position, builder, age, state, cause and a proposed call (`addRuin`, `addMound`, `addRoad` and so on) with sizes. Nothing calls them. **Rationale.** The brief asks for proposals, and P-047 gives the engine the edits. The names are the historian's; whoever applies them maps them to the edit stack.
+**Decision.** Each ruin, mine, battlefield, tomb, monument, road and scar has a position, builder, age, state, cause and a proposed call (`addRuin`, `addMound`, `addRoad`, `addUnderground` and so on) with sizes. A road names its two towns, the stretches to lay and the stretches that today's roads already cover. Crypts, halls and cisterns lie under ruins (D-115). Nothing calls them. **Rationale.** The brief asks for proposals, and P-047 gives the engine the edits. The names are the historian's; whoever applies them maps them to the edit stack.
 
 ### D-1112 · 2026-12-25 · holds (awaits review) · A person keeps the name given at birth
 
@@ -6928,3 +6928,19 @@ Niklas's brief of 2026-12-24: build a thin, end-to-end historian for Nornir on s
 ### D-1113 · 2026-12-25 · holds (awaits review) · The report lives in `docs/history/`
 
 **Decision.** The brief names `docs/history/overnight-report.md`; it stands at the repository's root as `docs/water/` does. The simulation is in `apps/nornir/src/history/`, the naming system in `apps/nornir/src/naming/`, since a different game on the same world would bring its own peoples and words (Rule 16).
+
+### D-1114 · 2026-12-25 · holds (awaits review) · Every history has a temper, and now and then a conqueror
+
+**Decision.** Each history draws once how given it is to war, sickness, hard weather, stirring shards, cohesion and zeal, and how many peoples and faiths it can hold. Now and then a young ruler of a middling realm is a conqueror: stronger, farther-reaching, and followed by heirs who seldom hold what was won. **Rationale.** Before, 24 seeds gave 24 histories with nearly the same totals. Now wars range from under 300 to over 700, and a few realms grow large and break within a lifetime of their founder's death. **Limit.** The ranges are tuning values, set by eye.
+
+### D-1115 · 2026-12-25 · holds (awaits review) · Tribes are derived at the present
+
+**Decision.** Where three or more neighboring peopled districts belong to no realm in year 3000, they form a tribe (D-1015), with a name, a home, a past taken from its districts' events, and a stance toward each faction. **Rationale.** The game needs them today, and simulating them through 3,000 years would add a second kind of realm. **Limit.** No tribe has a history of its own before the present.
+
+### D-1116 · 2026-12-25 · holds (awaits review) · Peoples learn five crafts
+
+**Decision.** A people can learn watermills, masonry arches, deep mining, ocean ships and black powder, alone or faster from a trade partner; powder stays with two peoples at most and comes late (D-209). Only arches change anything so far: without them a people builds none. **Rationale.** The smallest version that lets two peoples differ in what they know.
+
+### D-1117 · 2026-12-25 · holds (awaits review) · A faith's stance has effects, and its schisms teach something new
+
+**Decision.** Prayer to a shard makes it stir more often, warding makes it stir less, and a realm whose faith shuns a shard fights no war to hold it. A schism takes a first tenet that no living faith teaches, and may pass a history's number of faiths by three. **Rationale.** In the first version the stance was a label, and most schisms of the land's faiths repeated their parent's teaching.
