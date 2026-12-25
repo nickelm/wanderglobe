@@ -9,6 +9,7 @@
 import { clamp01, ramp } from '../maths';
 import type { PeopleKind } from '../record/types';
 import type { Dwelling } from './land';
+import { hungry } from './halls';
 import type { Sim } from './state';
 
 /** How each people lives. */
@@ -42,7 +43,7 @@ export const UNDER_TUNING = {
   /** The share of a mixed district that shifts in a tick toward what each of its peoples can live on. */
   shift: 0.02,
   /** What vättar are of a district of others, once they have a home there. */
-  lodgers: 0.16,
+  lodgers: 0.24,
 } as const;
 
 interface Supplier {
@@ -58,6 +59,10 @@ export class UnderLand {
   readonly can: Readonly<Record<Dwelling, Uint8Array>>;
   /** People fed in the halls of a region by bread they bought. */
   readonly bread: Float32Array;
+  /** Regions whose halls live on a vein that has grown thin. */
+  readonly poor = new Set<number>();
+  /** The districts each hall's bread comes from this year, and how many people each feeds there. */
+  readonly eats = new Map<number, { region: number; people: number }[]>();
   private suppliers: Supplier[][] = [];
   private surveyed = -1;
 
@@ -111,7 +116,8 @@ export class UnderLand {
   private wares(region: number): number {
     const { ore, salt } = this.sim.land.s.regions;
     const marble = this.sim.ground.goods(region).includes('marble') ? 0.3 : 0;
-    return clamp01(0.15 + 0.7 * ore[region] + 0.4 * salt[region] + marble);
+    const vein = this.poor.has(region) ? 0.15 : 0.7;
+    return clamp01(0.15 + vein * ore[region] + 0.4 * salt[region] + marble);
   }
 
   /** The farmland within a few days of each region with room for halls, by the ways as they are. */
@@ -176,14 +182,19 @@ export class UnderLand {
       open.set(i, list);
       for (const { region } of list) asked[region] += wares.get(i)!;
     }
+    this.eats.clear();
     for (const i of halls) {
       let to = 0;
+      const from: { region: number; people: number }[] = [];
       for (const { region } of open.get(i)!) {
         const harvest = sim.ground.capacity[region] * sim.skill * sim.harvest[region];
-        to +=
+        const people =
           (T.sold * harvest * (1 - 0.6 * sim.waste[region]) * wares.get(i)!) /
           Math.max(1, asked[region]);
+        to += people;
+        from.push({ region, people });
       }
+      this.eats.set(i, from);
       const was = bread[i];
       bread[i] += (to - was) * (to > was ? T.more : T.less);
       this.hunger(i, was, cut.get(i)!);
@@ -249,6 +260,7 @@ export class UnderLand {
     );
     // The farms outside have their own harvest: this is the halls' trouble alone.
     sim.strike(i, e.id, 'no grain had come up to the halls', 0.5, 'hall');
+    hungry(sim, seat, e.id);
   }
 }
 

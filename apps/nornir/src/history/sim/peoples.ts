@@ -4,12 +4,14 @@
  */
 import type { Rng } from '@nickelm/wanderglobe/core';
 import type { PaletteId, Takeover } from '../../naming/types';
+import { closeRoads } from './deepRoads';
+import { barred, digsOn, freedBy, hallAgain, hasDark, isDeep, light } from './halls';
 import { PALETTES_OF_RING } from '../../naming/types';
 import { clamp01, lerp, ramp } from '../maths';
 import { PEOPLES } from '../record/types';
 import type { Cause, PeopleKind, Settlement } from '../record/types';
 import { sizeOf } from '../record/timeline';
-import { counted } from '../chronicle/prose';
+import { counted, thousands } from '../chronicle/prose';
 import {
   buildingOf,
   burialOf,
@@ -429,7 +431,7 @@ export function growPeoples(sim: Sim): void {
   const arrivals: { from: number; to: number; count: number }[] = [];
   /** How many a region would feed if some of a kind came to it; none where they cannot live. */
   const roomFor = (to: number, kind: PeopleKind): number => {
-    if (!sim.under.suits(to, kind)) return 0;
+    if (!sim.under.suits(to, kind) || (kind === 'dvärgar' && barred(sim, to))) return 0;
     const there = sim.kindIn(to);
     if (there === undefined || there === kind) return sim.carries(to, kind);
     // Those who are there already eat too; who digs has room beneath them.
@@ -488,7 +490,7 @@ function trek(sim: Sim, full: Float64Array, seaReach: number): void {
     const at = draw(
       r,
       Array.from(far, (d, j) => {
-        if (j === i || d === Infinity || !under.can.hall[j]) return 0;
+        if (j === i || d === Infinity || !under.can.hall[j] || barred(sim, j)) return 0;
         const there = sim.kindIn(j);
         // A mountain that has its people already, or whose folk just moved in, is not empty rock.
         if (sim.shareOf(j, 'hall') > 0.02) return 0;
@@ -509,8 +511,15 @@ function trek(sim: Sim, full: Float64Array, seaReach: number): void {
 }
 
 /** People of one region come to live in another. */
-function arrive(sim: Sim, from: number, to: number, count: number): void {
-  const culture = sim.culture[from];
+export function arrive(
+  sim: Sim,
+  from: number,
+  to: number,
+  count: number,
+  culture = sim.culture[from],
+  /** Why they dig beneath the people of `to`, for a band that comes to live there under the ground. */
+  beneath?: Cause[],
+): void {
   const was = sim.people[to];
   sim.people[to] = was + count;
   if (sim.culture[to] < 0) {
@@ -540,11 +549,14 @@ function arrive(sim: Sim, from: number, to: number, count: number): void {
     sim.minorityShare[to] *= was / (was + count);
     return;
   }
-  addMinority(sim, to, culture, count / (was + count));
+  if (beneath && !lodges(sim, to) && sim.minority[to] !== culture)
+    [sim.minority[to], sim.minorityShare[to]] = [culture, count / (was + count)];
+  else addMinority(sim, to, culture, count / (was + count));
+  if (beneath) settle(sim, to, beneath, culture, from);
 }
 
 /** Whether the minority of a region has a home of its own there, under the ground beside the others. */
-function lodges(sim: Sim, region: number): boolean {
+export function lodges(sim: Sim, region: number): boolean {
   const m = sim.minority[region];
   if (m < 0 || sim.culture[region] < 0) return false;
   const own = DWELLS[sim.cultures[m].rec.people];
@@ -974,6 +986,7 @@ export function settle(
 ): number {
   const r = sim.rng('settling');
   const dwelling = DWELLS[sim.cultures[settlers].rec.people];
+  if (dwelling === 'hall' && barred(sim, region)) return 0;
   const sites = sim.land.sitesOf(region, dwelling);
   const stands = new Set(sim.standing[region].map((id) => sim.settlements[id].site));
   const late = sim.year / sim.end;
@@ -1071,12 +1084,14 @@ const AGAIN: Readonly<Record<Dwelling, readonly [long: string, short: string]>> 
   bank: ['dug out the old rooms', 'swept the empty rooms'],
 };
 
-function refound(sim: Sim, id: number, settlers: number, because: Cause[]): number {
+export function refound(sim: Sim, id: number, settlers: number, because: Cause[]): number {
   const s = sim.settlements[id];
   const { region } = s.rec;
   const left = lastState(s);
   const long = sim.year - left.year > 90;
   const words = AGAIN[s.site.dwelling];
+  // Where something was driven out of it in living memory, that is why.
+  const free = freedBy(sim, id);
   const e = sim.emit(
     'settlement-refounded',
     region,
@@ -1086,8 +1101,11 @@ function refound(sim: Sim, id: number, settlers: number, because: Cause[]): numb
     {
       who: [['founder', `culture/${settlers}`]],
       because: [
-        ...because,
-        { event: left.event, how: `the place had stood empty since ${left.year}` },
+        ...(free ? [free] : because),
+        {
+          event: left.event,
+          how: `${free ? 'nobody had lived there' : 'the place had stood empty'} since ${left.year}`,
+        },
       ],
       effects: [{ what: 'founded', ref: `settlement/${id}`, text: 'again' }],
       weight: 0.12,
@@ -1095,6 +1113,7 @@ function refound(sim: Sim, id: number, settlers: number, because: Cause[]): numb
     },
   );
   setState(sim, s, 'thriving', e.id);
+  hallAgain(sim, id, e.id);
   makeHome(sim, s, settlers, e);
   sim.ruined[region].splice(sim.ruined[region].indexOf(id), 1);
   joinIn(sim, region, id);
@@ -1146,13 +1165,14 @@ export function ruin(sim: Sim, id: number, event: number): void {
   sim.standing[region].splice(sim.standing[region].indexOf(id), 1);
   sim.ruined[region].push(id);
   sim.names.freeze(sim.settlementName(id), sim.year);
+  closeRoads(sim, id, event);
 }
 
 /** The last people of a region are gone. */
-function empty(sim: Sim, region: number): void {
+export function empty(sim: Sim, region: number, event = -1): void {
   const because = sim.causesOf(sim.blows[region], 3);
   if (because.length === 0) because.push({ fact: 'the land no longer fed those who were left' });
-  let last = -1;
+  let last = event;
   for (const id of [...sim.standing[region]]) last = abandon(sim, id, because, 0.15);
   if (last < 0) {
     const culture = `culture/${sim.culture[region]}` as const;
@@ -1201,7 +1221,7 @@ export function abandon(sim: Sim, id: number, because: readonly Cause[], weight 
 
 const sizeWords = (n: number): string => {
   const x = n >= 10_000 ? Math.round(n / 1000) * 1000 : Math.round(n / 100) * 100;
-  return `${String(x).replace(/\B(?=(\d{3})+$)/g, ',')} people`;
+  return `${thousands(x)} people`;
 };
 
 /**
@@ -1284,8 +1304,9 @@ function dig(sim: Sim, s: LiveSettlement, years: number): void {
     cave: cave?.kind === 'karst cave' ? cave.levels : 0,
     deep: sim.land.deepOf(site),
   });
-  if (levels <= rec.levels) return;
-  if (years > 0 && DEEPER.some((x) => rec.levels < x && levels >= x)) deepen(sim, s, levels);
+  if (levels <= rec.levels || (years > 0 && !digsOn(sim, s))) return;
+  if (years > 0 && (hasDark(sim, s) || DEEPER.some((x) => rec.levels < x && levels >= x)))
+    deepen(sim, s, levels);
   [rec.levels, rec.depth] = [levels, depth];
   rec.digs.push({ year: sim.year, levels });
 }
@@ -1305,7 +1326,9 @@ function deepen(sim: Sim, s: LiveSettlement, levels: number): void {
       : salt[region] > 0.3
         ? [`The people of ${at} cut a ${ordinal(levels)} level, down to white salt`, 'every hall in the mountain and many outside it asked for salt']
         : [`The people of ${at} cut a ${ordinal(levels)} level under the oldest halls`, sim.rng('deeper').pick([
-            `${counted(Math.round(s.people / 100) * 100, 'soul')} lived there by then`,
+            s.people >= 800
+              ? `${thousands(Math.round(s.people / 100) * 100)} souls lived there by then`
+              : 'the young had no halls of their own, and wanted some',
             'there was no room left for another forge on the levels above',
             'the storerooms were full, and the children slept in the galleries',
             'the rock was sound there and dry, and the masons wanted work',
@@ -1318,9 +1341,10 @@ function deepen(sim: Sim, s: LiveSettlement, levels: number): void {
     settlement: id,
   });
   s.rec.events.push(e.id);
+  light(sim, s, e.id);
 }
-const ordinal = (n: number): string =>
-  ({ 4: 'fourth', 5: 'fifth', 6: 'sixth', 7: 'seventh', 8: 'eighth', 9: 'ninth', 10: 'tenth', 11: 'eleventh', 12: 'twelfth', 13: 'thirteenth', 14: 'fourteenth' })[n] ?? `${n}th`; // prettier-ignore
+export const ordinal = (n: number): string =>
+  ({ 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', 5: 'fifth', 6: 'sixth', 7: 'seventh', 8: 'eighth', 9: 'ninth', 10: 'tenth', 11: 'eleventh', 12: 'twelfth', 13: 'thirteenth', 14: 'fourteenth' })[n] ?? `${n}th`; // prettier-ignore
 
 /** People of a region who live under the ground today. */
 export function peopleUnder(sim: Sim, region: number): number {
@@ -1455,6 +1479,7 @@ function spread(sim: Sim, i: number, dwelling: Dwelling, r: Rng): void {
     const least = list
       .filter((id) => !isCapital(sim, id))
       .reduce((a, b) => (sim.settlements[b].people < sim.settlements[a].people ? b : a));
+    if (isDeep(sim.settlements[least])) return;
     const most = list.reduce((a, b) =>
       sim.settlements[b].people > sim.settlements[a].people ? b : a,
     );
@@ -1491,17 +1516,20 @@ export function growSettlements(sim: Sim): void {
     for (const id of [...sim.standing[i]]) {
       const s = sim.settlements[id];
       // Nobody gives up a place they have just built, a seat, or the only one there is.
-      if (sim.year - lastState(s).year < 40 || isCapital(sim, id)) continue;
+      if (sim.year - lastState(s).year < 40 || isCapital(sim, id) || isDeep(s)) continue;
       const beside = sim.standingOf(i, s.site.dwelling);
       if (beside.length < 2) continue;
-      const hit = sim.causesOf(sim.blowsOn(i, s.site.dwelling), 1, 0.3);
       const firm =
         (s.people > 1000 ? 4 : s.people > 400 ? 2 : 1) *
         (0.5 + 2 * land.quality(s.site)) *
         (s.site.dwelling === 'hall' ? 2 : 1);
       const [first, last] = FASHION[s.site.kind] ?? [1, 1];
       const rate = TICK / (T.lasts * firm * lerp(first, last, late));
-      if (!r.chance(rate * (hit.length > 0 ? T.struck : 1))) continue;
+      // What has struck it is looked up only where it could decide.
+      const roll = r.nextFloat();
+      if (roll >= rate * T.struck) continue;
+      const hit = sim.causesOf(sim.blowsOn(i, s.site.dwelling), 1, 0.3);
+      if (roll >= rate * (hit.length > 0 ? T.struck : 1)) continue;
       const to = beside.reduce(
         (a, b) =>
           b !== id && (a < 0 || sim.settlements[b].people > sim.settlements[a].people) ? b : a,
@@ -1529,18 +1557,25 @@ function markSize(sim: Sim, id: number): void {
   const region = s.rec.region;
   // Only what has struck it since it was as large as that can have made it smaller. Where nothing
   // has in a lifetime, its people have moved about as people do, and its size is what it is now.
-  const why = sim
-    .blowsOn(region, s.site.dwelling)
-    .filter((b) => b.year > s.best.year || b.event >= s.best.events)
-    .filter((b) => sim.year - b.year <= PEOPLE_TUNING.told)
-    .sort((a, b) => b.force - a.force || b.event - a.event)
-    .slice(0, 2)
-    .map((b): Cause => ({ event: b.event, how: b.how }));
-  if (s.state === 'thriving' && why.length === 0) measure(sim, s);
+  const thriving = s.state === 'thriving';
+  const hits = thriving
+    ? sim
+        .blowsOn(region, s.site.dwelling)
+        .filter(
+          (b) =>
+            (b.year > s.best.year || b.event >= s.best.events) &&
+            sim.year - b.year <= PEOPLE_TUNING.told,
+        )
+    : [];
+  if (thriving && hits.length === 0) measure(sim, s);
   if (s.state === 'declining' && s.people < 0.97 * s.least.people)
     s.least = { people: s.people, year: sim.year };
   const over = s.state === 'declining' ? recovery(sim, s) : null;
-  if (s.state === 'thriving' && s.best.people >= 800 && s.people < 0.6 * s.best.people) {
+  if (thriving && s.best.people >= 800 && s.people < 0.6 * s.best.people) {
+    const why = hits
+      .sort((a, b) => b.force - a.force || b.event - a.event)
+      .slice(0, 2)
+      .map((b): Cause => ({ event: b.event, how: b.how }));
     const e = sim.emit(
       'settlement-declines',
       region,

@@ -15,7 +15,7 @@ import type { Language, Name, NameId } from '../../naming/types';
 import type { PlaceKind } from '../snapshot/format';
 
 export const RECORD_FORMAT = 'nornir-history';
-export const RECORD_VERSION = 3;
+export const RECORD_VERSION = 4;
 
 export type EntityKind =
   | 'region'
@@ -60,6 +60,21 @@ export type EventKind =
   | 'settlement-sacked'
   | 'settlement-refounded'
   | 'hall-deepened'
+  // halls in trouble, and what became of them
+  | 'hall-warned' // water, cracks, a thin vein: a level lost, or the first sign of a fall
+  | 'hall-mended'
+  | 'hall-besieged' // how it ended is a 'siege'
+  | 'hall-holds' // the fields were lost, and the hall under them kept its lord
+  | 'hall-falls'
+  | 'hall-sealed'
+  | 'hall-held' // something moved into a fallen hall
+  | 'hall-wastes' // and came out of it
+  | 'hall-retaken'
+  | 'deep-road'
+  | 'deep-road-closed'
+  // rule below
+  | 'tenancy-begins'
+  | 'tenancy-ends'
   | 'cave-used'
   | 'cave-left'
   // realms
@@ -301,6 +316,126 @@ export interface CaveHistory {
   }[];
 }
 
+// ---- Halls that had troubles (D-1144) ----
+
+/** A floor of a hall: as it was cut; under water; filled with rock; without lights since fewer live there. */
+export type FloorState = 'open' | 'drowned' | 'collapsed' | 'dark';
+export type GateKind = 'gate' | 'second mouth' | 'deep road';
+export type GateState = 'open' | 'broken' | 'sealed';
+/** Water rose, the rock came down, it was dug for more than it bore, or by arms, sickness, an empty vein. */
+export const FALL_CAUSES = ['water', 'collapse', 'greed', 'siege', 'plague', 'vein'] as const;
+export type FallCause = (typeof FALL_CAUSES)[number];
+/** What lives in fallen halls (P-054). A gruvrå keeps a mine and harms nobody who greets her. */
+export const HALL_BEINGS = ['draugar', 'lindorm', 'drake', 'jättar', 'rövare', 'gruvrå'] as const;
+export type HallBeing = (typeof HALL_BEINGS)[number];
+/** The gate was broken, bread ran out, a way round it was found, or the army went home. */
+export const SIEGE_ENDS = ['gate', 'hunger', 'second mouth', 'lifted'] as const;
+export type SiegeEnd = (typeof SIEGE_ENDS)[number];
+
+export interface HallSiege {
+  /** The war it was part of, and who lay before the gate and who held it. */
+  war: number;
+  attacker: number;
+  defender: number;
+  from: number;
+  event: number;
+  /** −1 while it lasts. */
+  to: number;
+  end: number;
+  outcome: '' | SiegeEnd;
+}
+
+export interface HallHolder {
+  being: HallBeing;
+  /** In words: "a lindorm", "some forty draugar". */
+  words: string;
+  /** The floors it keeps to, the first and the last, counted from the gate. */
+  levels: [from: number, to: number];
+  from: number;
+  event: number;
+  /** −1 while it is there. */
+  to: number;
+  end: number;
+  /** Who ended it: a realm, or a deed of nobody's; none while it is there or where it went by itself. */
+  by?: EntityRef;
+  /** Those who went in after it and failed, by event. */
+  tries: number[];
+}
+
+export interface HallFall {
+  cause: FallCause;
+  year: number;
+  event: number;
+  /** Events that had foretold it, the first sign first. */
+  signs: number[];
+  /** How deep the hall was, those who died and those who got away. */
+  levels: number;
+  dead: number;
+  fled: number;
+  /** What was left behind, and on which floor. */
+  left: { what: string; level: number }[];
+  /** What has lived there since, in order; empty where nothing has. */
+  holders: HallHolder[];
+  /** When dvärgar lived there again, −1 while they do not. */
+  again: number;
+}
+
+/**
+ * The troubles of a hall, for those that had any: which of its floors were lost and when, what became
+ * of its ways in, who besieged it, how it fell, and what has lived there since.
+ */
+export interface HallHistory {
+  settlement: number;
+  /** Changes of its floors, the first counted from the gate as 1; a floor nobody names is open. */
+  floors: { year: number; event: number; level: number; state: FloorState }[];
+  gates: {
+    kind: GateKind;
+    /** The snapshot's cave a second mouth comes out in, and the deep road an end of which this is. */
+    cave?: number;
+    road?: number;
+    states: { year: number; event: number; state: GateState; by?: EntityRef }[];
+  }[];
+  sieges: HallSiege[];
+  falls: HallFall[];
+}
+
+/** A road under a pass between two halls of one realm. */
+export interface DeepRoad {
+  id: number;
+  realm: number;
+  culture: number;
+  /** The two halls, and their districts. */
+  ends: [number, number];
+  regions: [number, number];
+  /** Meters under the mountain. */
+  length: number;
+  made: number;
+  event: number;
+  /** When it was closed for good, and by which event; −1 while it is walked. */
+  closed: number;
+  closedEvent: number;
+}
+
+export type TenancyEnd = 'doors shut' | 'driven out' | 'gone over' | 'land lost' | 'left';
+
+/** What a people that lives beneath the fields of a realm of others agreed with it (D-1145). */
+export interface Tenancy {
+  id: number;
+  realm: number;
+  culture: number;
+  dwelling: 'hall' | 'bank';
+  /** What it gave: "kept the drains under the fields open". */
+  pays: string;
+  /** The districts it held for, each from the year it came under it. */
+  regions: { region: number; from: number }[];
+  from: number;
+  event: number;
+  /** −1 while it holds. */
+  to: number;
+  end: number;
+  how: '' | TenancyEnd;
+}
+
 export type Government = 'chiefdom' | 'kingdom' | 'league' | 'theocracy' | 'empire';
 
 export interface Realm {
@@ -370,6 +505,8 @@ export interface War {
   events: number[];
   outcome: string;
   dead: number;
+  /** Set where it was fought for what a hall lives on: the valley that feeds it, or a vein. */
+  over?: 'valley' | 'vein';
 }
 
 export type TreatyKind = 'alliance' | 'trade' | 'homage' | 'peace';
@@ -506,6 +643,13 @@ export type ProposedEdit =
       levels?: number;
       /** The snapshot's cave it opens into. */
       cave?: number;
+      /** What became of floors that are not open, the first counted from the gate as 1; left out where all are. */
+      floors?: { level: number; state: FloorState }[];
+      /** Its ways in, and whether they are open; left out for a hall that never had trouble. */
+      gates?: { kind: GateKind; state: GateState; cave?: number; to?: number }[];
+      /** What lives in it today, on which floors, for a hall that has fallen; and why it fell. */
+      holder?: { being: HallBeing; name: string; levels: [from: number, to: number] };
+      fell?: FallCause;
     };
 
 export interface Trace {
@@ -620,7 +764,13 @@ export interface GreatWork {
  * A change a work made to what the land allows, or took back: the only way capacity, ways and ports
  * ever change. Replayed from the first, they give the land of any year.
  */
-export type LandChange = { year: number; event: number; work: number } & (
+export type LandChange = {
+  year: number;
+  event: number;
+  /** The work that made it, −1 for a deep road's. */
+  work: number;
+  road?: number;
+} & (
   | {
       what: 'capacity';
       region: number;
@@ -731,6 +881,13 @@ export interface RegionHistory {
   owner: ChangeLog;
   culture: ChangeLog;
   faith: ChangeLog;
+  /**
+   * The stratum below: in districts where a people has its halls or dwellings beneath the fields of
+   * another people, or of another realm, who lives beneath, who rules them, and what they believe.
+   * −1 in `culture` where there is no such stratum, in `owner` for people without a lord. Where the
+   * people beneath are the most of the district, `below.culture` equals `culture`.
+   */
+  below: { owner: ChangeLog; culture: ChangeLog; faith: ChangeLog };
   /** Years of the samples below, then regions × samples, sample by sample. */
   sampleYears: Int16Array;
   /** People. */
@@ -790,6 +947,9 @@ export interface HistoryRecord {
   features: FeatureNames[];
   caves: CaveHistory[];
   works: GreatWork[];
+  halls: HallHistory[];
+  deepRoads: DeepRoad[];
+  tenancies: Tenancy[];
   ages: Age[];
   regions: RegionHistory;
 }

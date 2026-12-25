@@ -8,7 +8,10 @@ import { counted, splitRef } from '../chronicle/prose';
 import { ramp } from '../maths';
 import type {
   CaveHistory,
+  FallCause,
+  FloorState,
   GreatWork,
+  HallHistory,
   ProposedEdit,
   Settlement,
   Trace,
@@ -16,6 +19,8 @@ import type {
   TraceState,
 } from '../record/types';
 import { burialForm } from './burials';
+import { floorsOf } from './halls';
+import { ordinal } from './peoples';
 import { outside } from './under';
 import type { LiveWork } from './greatWorks';
 import { beside, between } from './spots';
@@ -105,7 +110,7 @@ export function leaveTraces(sim: Sim): Trace[] {
         template: 'the Ruins of {0}',
         base: sim.settlementName(s.rec.id),
         text: s.rec.under
-          ? `The houses of {settlement/${s.rec.id}} that stood ${s.site.dwelling === 'hall' ? 'outside the gate' : 'on the hill'}, built by the {culture/${s.rec.culture}} in ${stone}${leftWords(sim, last.event)}`
+          ? `The ${s.site.dwelling === 'hall' ? 'village outside the gate' : 'yard on the hill over the rooms'} of {settlement/${s.rec.id}}, built by the {culture/${s.rec.culture}} in ${stone}${leftWords(sim, last.event)}`
           : `{settlement/${s.rec.id}}, built by the {culture/${s.rec.culture}} in ${stone}, ${stoodWords(s.rec)}${leftWords(sim, last.event)}`,
         edit: (state) => ({
           call: 'addRuin',
@@ -516,13 +521,18 @@ function rooms(
   const cave = rec.cave >= 0 ? `, begun in {cave/${rec.cave}}` : '';
   const stands = common.left < 0;
   const people = sim.cultures[rec.culture].rec.people;
+  const h = sim.halls.get(rec.id)?.rec;
+  const fell = h?.falls.at(-1);
+  const lies = fell && fell.again < 0 ? fell : undefined;
+  const holder = lies?.holders.at(-1);
+  const eachFloor = floorsOf(h, rec.levels);
   return {
     ...common,
     kind: hall ? 'hall' : 'dwelling',
     template: hall ? 'the Halls of {0}' : 'the Rooms of {0}',
     base: sim.settlementName(rec.id),
     text: hall
-      ? `The ${people} of ${what} ${stands ? 'live here in' : 'cut'} halls on ${floors} into the ${sim.land.rockOf(s.site)}${cave}`
+      ? `The ${people} of ${what} ${stands ? 'live here in' : 'cut'} halls on ${floors} into the ${sim.land.rockOf(s.site)}${cave}${h ? hallWords(sim, h, rec.levels) : ''}`
       : `The ${people} of ${what} ${stands ? 'live' : 'lived'} here in rooms on ${floors} under the hill${cave}`,
     edit: () => ({
       call: 'addUnderground',
@@ -532,8 +542,97 @@ function rooms(
       radius: Math.round(5 + Math.sqrt((4 * rec.peak) / rec.levels)),
       levels: rec.levels,
       ...(rec.cave >= 0 ? { cave: rec.cave } : {}),
+      ...(eachFloor.some((f) => f !== 'open')
+        ? {
+            floors: eachFloor.flatMap((state, k) =>
+              state === 'open' ? [] : [{ level: k + 1, state }],
+            ),
+          }
+        : {}),
+      ...(h
+        ? {
+            gates: h.gates.map((g) => ({
+              kind: g.kind,
+              state: g.states[g.states.length - 1].state,
+              ...(g.cave === undefined ? {} : { cave: g.cave }),
+              ...(g.road === undefined
+                ? {}
+                : { to: sim.deepRoads[g.road].ends.find((x) => x !== rec.id)! }),
+            })),
+          }
+        : {}),
+      ...(lies ? { fell: lies.cause } : {}),
+      ...(holder && holder.to < 0
+        ? { holder: { being: holder.being, name: holder.words, levels: holder.levels } }
+        : {}),
     }),
   };
+}
+
+const FELL: Readonly<Record<FallCause, string>> = {
+  water: 'the water took them',
+  collapse: 'the roof came down',
+  greed: 'they were lost to their own riches',
+  siege: 'an army left them dark',
+  plague: 'a sickness emptied them',
+  vein: 'the vein ran out',
+};
+
+/** What a hall's floors and gates are like today, how it fell, and what lives in it. */
+function hallWords(sim: Sim, h: HallHistory, levels: number): string {
+  const floors = floorsOf(h, levels);
+  const out: string[] = [];
+  const which = (state: FloorState): string => {
+    const list = floors.flatMap((f, k) => (f === state ? [k + 1] : []));
+    if (list.length === 0) return '';
+    if (list.length === levels) return 'every level is';
+    const names = list.map(ordinal);
+    const run = list.length > 2 && list.at(-1)! - list[0] === list.length - 1;
+    return run
+      ? `the ${names[0]} to the ${names.at(-1)} level are`
+      : names.length > 1
+        ? `the ${names.slice(0, -1).join(', ')} and ${names.at(-1)} levels are`
+        : `the ${names[0]} level is`;
+  };
+  const fell = h.falls.at(-1);
+  if (fell && fell.again < 0) out.push(`${FELL[fell.cause]} in ${fell.year}`);
+  for (const [state, words] of [
+    ['drowned', 'under water'],
+    ['collapsed', 'full of rock'],
+    ['dark', 'dark'],
+  ] as const)
+    if (which(state)) out.push(`${which(state)} ${words}`);
+  for (const g of h.gates) {
+    const { state, by, year } = g.states[g.states.length - 1];
+    if (g.kind === 'gate' && state === 'sealed')
+      out.push(`${by ? `{${by}}` : 'its people'} walled up the gate in ${year}`);
+    if (g.kind === 'gate' && state === 'broken') out.push('the gate is broken');
+    if (g.kind === 'second mouth')
+      out.push(
+        g.cave === undefined
+          ? 'an air shaft leads in on the far side of the mountain'
+          : `there is a second way in through ${sim.caves.has(g.cave) ? `{cave/${g.cave}}` : 'a cave'}`,
+      );
+    if (g.kind === 'deep road') {
+      const to = sim.deepRoads[g.road!].ends.find((x) => x !== h.settlement)!;
+      out.push(
+        state === 'sealed'
+          ? `the deep road to {settlement/${to}} was walled up in ${year}`
+          : `a deep road leads to {settlement/${to}}`,
+      );
+    }
+  }
+  if (fell && fell.again < 0) {
+    const x = fell.holders.at(-1);
+    if (x && x.to < 0) {
+      const [a, b] = x.levels;
+      out.push(
+        `${x.words} ${/^(a|an) /.test(x.words) ? 'has' : 'have'} had ${a === b ? `the ${ordinal(a)} level` : `the ${ordinal(a)} to the ${ordinal(b)} level`} since ${x.from}`,
+      );
+    } else if (x) out.push(`nothing has lived there since ${x.to}`);
+    else out.push('nothing is known to live there');
+  }
+  return out.length > 0 ? `; ${out.join('; ')}` : '';
 }
 
 /** What a cave was, in order: "a refuge from 312 to 320, then the lair of a lindorm since 2950". */

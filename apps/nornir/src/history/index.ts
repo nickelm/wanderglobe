@@ -17,7 +17,13 @@ export * from './chronicle/prose';
 export { worldGiven } from './given';
 export { HISTORY_VERSION, historyKey } from './version';
 export { settlementPlan } from './plan';
-export type { PlannedRoad, PlannedSettlement, SettlementPlan } from './plan';
+export type {
+  PlannedDeepRoad,
+  PlannedDungeon,
+  PlannedRoad,
+  PlannedSettlement,
+  SettlementPlan,
+} from './plan';
 export * from './record/timeline';
 export { writeTrace, WRITER_TUNING } from './writer/writer';
 export type { RoadLine, Stone, Written } from './writer/writer';

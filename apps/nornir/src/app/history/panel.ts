@@ -24,8 +24,12 @@ import type {
   Deed,
   Effect,
   EntityRef,
+  FallCause,
+  FloorState,
+  HallHistory,
   HistoryEvent,
   Settlement,
+  SiegeEnd,
   Traits,
   WorkKind,
 } from '../../history/record/types';
@@ -54,6 +58,27 @@ export interface PanelHooks {
   /** An address that opens the page at an entity. */
   href(ref: EntityRef): string;
 }
+
+const FLOOR_WORDS: Readonly<Record<FloorState, string>> = {
+  open: 'open',
+  drowned: 'under water',
+  collapsed: 'full of rock',
+  dark: 'dark',
+};
+const FALL_WORDS: Readonly<Record<FallCause, string>> = {
+  water: 'water',
+  collapse: 'the weight of the rock',
+  greed: 'its own riches',
+  siege: 'an army',
+  plague: 'a sickness',
+  vein: 'an empty vein',
+};
+const SIEGE_WORDS: Readonly<Record<SiegeEnd, string>> = {
+  gate: 'the gate was broken',
+  hunger: 'it was starved out',
+  'second mouth': 'taken by a second way in',
+  lifted: 'the army went home',
+};
 
 /** Events listed before the reader asks for more. */
 const FIRST = 40;
@@ -876,6 +901,8 @@ export class Panel {
     const vassals = record.realms.filter((x) => x.overlords.some((o) => o.realm === id));
     const wars = record.wars.filter((w) => w.attackers.includes(id) || w.defenders.includes(id));
     const pacts = record.treaties.filter((t) => t.parties.includes(id) && t.kind !== 'peace');
+    const tenants = record.tenancies.filter((x) => x.realm === id);
+    const roads = record.deepRoads.filter((x) => x.realm === id);
     return [
       this.header(
         `realm/${id}`,
@@ -941,6 +968,30 @@ export class Panel {
               vassals.map((v) => `realm/${v.id}` as EntityRef),
               model.end,
             ),
+        ],
+        [
+          'Beneath its fields',
+          tenants.length > 0 &&
+            tenants
+              .slice(-6)
+              .map((x, i) => [
+                i > 0 ? h('br') : null,
+                this.link(`culture/${x.culture}`, x.from),
+                ` ${x.pays}, `,
+                this.link(`event/${x.event}`, x.from, this.span(x.from, x.to)),
+              ]),
+        ],
+        [
+          'Deep roads',
+          roads.length > 0 &&
+            roads.map((x, i) => [
+              i > 0 ? h('br') : null,
+              this.link(`settlement/${x.ends[0]}`, x.made),
+              ' to ',
+              this.link(`settlement/${x.ends[1]}`, x.made),
+              `, ${count(x.length / 1000)} km, `,
+              this.link(`event/${x.event}`, x.made, this.span(x.made, x.closed)),
+            ]),
         ],
         ['Born of', r.bornEvent >= 0 && this.brief(r.bornEvent)],
         ['Ended', r.endEvent >= 0 && this.brief(r.endEvent)],
@@ -1015,6 +1066,8 @@ export class Panel {
     const now = settlementPeopleAt(s, model.end);
     const traces = record.traces.filter((t) => t.settlement === id);
     const capitals = record.realms.filter((r) => r.capitals.some((c) => c.settlement === id));
+    const hall = record.halls.find((x) => x.settlement === id);
+    const fall = hall?.falls.find((f) => f.again < 0);
     const points = [
       ...s.people.map((p) => ({ year: p.year, value: p.people })),
       { year: model.end, value: now },
@@ -1022,7 +1075,7 @@ export class Panel {
     return [
       this.header(
         `settlement/${id}`,
-        ruined ? 'Ruin' : cap(sizeOf(now)),
+        ruined ? (fall ? 'Fallen hall' : 'Ruin') : cap(sizeOf(now)),
         ruined ? `${s.founded} – ${last.year}, a ruin since` : `founded ${s.founded}`,
       ),
       this.live((year) => {
@@ -1032,9 +1085,12 @@ export class Panel {
         const owner = model.at(year).owner[s.region];
         return [
           state === 'ruined'
-            ? 'a ruin'
+            ? (hall?.falls.some((f) => f.year <= year && (f.again < 0 || f.again > year)) && 'a fallen hall') || 'a ruin' // prettier-ignore
             : `${sizeOf(people) === 'city' ? 'a city' : `a ${sizeOf(people)}`}, ${state}, of ${about(people)} people`,
           owner >= 0 ? [', in ', this.link(`realm/${owner}`, year)] : ', under no realm',
+          ...(hall?.falls.flatMap((f) => f.holders) ?? [])
+            .filter((x) => x.from <= year && (x.to < 0 || x.to > year))
+            .map((x) => `, held by ${x.words}`),
           '.',
         ];
       }),
@@ -1053,10 +1109,11 @@ export class Panel {
         [
           'Today',
           s.states[s.states.length - 1].state === 'ruined'
-            ? 'Nobody lives there.'
+            ? (fall?.holders.some((x) => x.to < 0) && `${cap(fall.holders.at(-1)!.words)} live${/^(a|an) /.test(fall.holders.at(-1)!.words) ? 's' : ''} there.`) || 'Nobody lives there.' // prettier-ignore
             : `It still stands, ${standsWhere(s.kind)}.`,
         ],
         ...(s.under ? this.below(s) : []),
+        ...(hall ? this.troubles(hall) : []),
         [
           'Left behind',
           traces.length > 0 &&
@@ -1077,6 +1134,23 @@ export class Panel {
             ]),
             'changes',
             5,
+          ),
+        ),
+      hall !== undefined && hall.falls.length > 0 && this.falls(hall),
+      hall !== undefined &&
+        hall.sieges.length > 0 &&
+        this.section(
+          'Sieges',
+          this.list(
+            hall.sieges.map((x) => [
+              h('span', { class: 'years' }, this.span(x.from, x.to)),
+              this.link(`realm/${x.attacker}`, x.from),
+              ' against ',
+              this.link(`realm/${x.defender}`, x.from),
+              h('span', { class: 'soft' }, `, ${x.outcome ? SIEGE_WORDS[x.outcome] : 'not over'}`),
+            ]),
+            'sieges',
+            4,
           ),
         ),
       this.events(events),
@@ -1687,6 +1761,8 @@ export class Panel {
       record.regions.under[(record.regions.sampleYears.length - 1) * model.regions + id];
     const share = record.regions.minority[id] >= 0 ? record.regions.minorityShare[id] / 255 : 0;
     const caves = record.caves.filter((c) => c.region === id);
+    const beneath = t.beneath(id);
+    const terms = record.tenancies.filter((x) => x.regions.some((y) => y.region === id)).slice(-4);
     return [
       this.header(`region/${id}`, 'Region', `${count(s.area[id])} km² of ${BIOMES[s.biome[id]]}`),
       this.live((year) => {
@@ -1731,6 +1807,28 @@ export class Panel {
           ],
         ],
         [
+          'Beneath the fields',
+          beneath.culture >= 0 && [
+            this.link(`culture/${beneath.culture}`),
+            beneath.owner < 0
+              ? ', under no realm'
+              : [', under ', this.link(`realm/${beneath.owner}`)],
+            beneath.faith < 0 ? null : [', of the ', this.link(`faith/${beneath.faith}`)],
+          ],
+        ],
+        [
+          'Terms',
+          terms.length > 0 &&
+            terms.map((x, i) => [
+              i > 0 ? h('br') : null,
+              this.link(`culture/${x.culture}`, x.from),
+              ' with ',
+              this.link(`realm/${x.realm}`, x.from),
+              `: they ${x.pays}, `,
+              this.link(`event/${x.event}`, x.from, this.span(x.from, x.to)),
+            ]),
+        ],
+        [
           'Caves',
           caves.length > 0 &&
             this.names(
@@ -1751,6 +1849,12 @@ export class Panel {
       this.strip('Who held it', t.owner.changesOf(id), 'realm', (r) => this.hooks.realmColor(r)),
       this.strip('Who lived there', t.culture.changesOf(id), 'culture', (c) =>
         this.hooks.familyColor('cultures', c),
+      ),
+      this.strip('Who lived beneath the fields', t.below.culture.changesOf(id), 'culture', (c) =>
+        this.hooks.familyColor('cultures', c),
+      ),
+      this.strip('Whose those beneath were', t.below.owner.changesOf(id), 'realm', (r) =>
+        this.hooks.realmColor(r),
       ),
       this.strip('What they believed', t.faith.changesOf(id), 'faith', (f) =>
         this.hooks.familyColor('faiths', f),
@@ -1940,6 +2044,96 @@ export class Panel {
     ];
   }
 
+  /** Which floors of a hall are lost today, and what its ways in are like. */
+  private troubles(x: HallHistory): [string, Child][] {
+    const { record } = this.model;
+    const { levels } = record.settlements[x.settlement];
+    const lost = Array.from({ length: levels }, (_, k) =>
+      x.floors.findLast((f) => f.level === k + 1),
+    ).filter((f) => f !== undefined && f.state !== 'open');
+    return [
+      [
+        'Lost levels',
+        lost.length > 0 &&
+          h(
+            'ul',
+            { class: 'forms' },
+            lost.map((f) =>
+              h(
+                'li',
+                {},
+                `the ${f!.level}${ordinal(f!.level)} ${FLOOR_WORDS[f!.state]} since `,
+                this.link(`event/${f!.event}`, f!.year, String(f!.year)),
+              ),
+            ),
+          ),
+      ],
+      [
+        'Ways in',
+        h(
+          'ul',
+          { class: 'forms' },
+          x.gates.map((g) => {
+            const now = g.states[g.states.length - 1];
+            const road = g.road === undefined ? undefined : record.deepRoads[g.road];
+            return h(
+              'li',
+              {},
+              g.kind === 'gate' ? 'the gate' : `a ${g.kind}`,
+              g.cave === undefined
+                ? null
+                : record.caves.some((c) => c.cave === g.cave)
+                  ? [' through ', this.link(`cave/${g.cave}`)]
+                  : ' through a cave',
+              road && [
+                ' to ',
+                this.link(`settlement/${road.ends.find((e) => e !== x.settlement)!}`),
+              ],
+              `, ${now.state}`,
+              now.by === undefined ? null : [' by ', this.link(now.by, now.year)],
+              ' ',
+              this.link(`event/${now.event}`, now.year, `since ${now.year}`),
+            );
+          }),
+        ),
+      ],
+    ];
+  }
+
+  /** How a hall fell, each time, what was left in it, and what has lived there since. */
+  private falls(x: HallHistory): HTMLElement {
+    return this.section(
+      x.falls.length === 1 ? 'Its fall' : `It fell ${x.falls.length} times`,
+      ...x.falls.map((f) =>
+        this.facts([
+          ['Fell', this.brief(f.event)],
+          ['By', FALL_WORDS[f.cause]],
+          ['Foretold', f.signs.length > 0 && f.signs.map((e, i) => [i > 0 ? h('br') : null, this.brief(e)])], // prettier-ignore
+          ['Lost', `${count(f.dead)} dead, ${count(f.fled)} fled`],
+          [
+            'Left there',
+            f.left.map((l, i) => [
+              i > 0 ? h('br') : null,
+              this.sentence(l.what, f.year, false),
+              h('span', { class: 'soft' }, ` on the ${l.level}${ordinal(l.level)} level`),
+            ]),
+          ],
+          [
+            'Held by',
+            f.holders.length > 0 &&
+              f.holders.map((o, i) => [
+                i > 0 ? h('br') : null,
+                `${o.words}, on level${o.levels[0] === o.levels[1] ? ` ${o.levels[0]}` : `s ${o.levels[0]} to ${o.levels[1]}`}, `,
+                this.link(`event/${o.event}`, o.from, this.span(o.from, o.to)),
+                o.by === undefined ? null : [', until ', this.link(o.by, o.to)],
+              ]),
+          ],
+          ['Lived in again', f.again >= 0 && String(f.again)],
+        ]),
+      ),
+    );
+  }
+
   private cave(id: number, events: HistoryEvent[]): HTMLElement[] {
     const { model } = this;
     const c = model.cave(id);
@@ -2115,7 +2309,7 @@ export const standsWhere = (kind: PlaceKind): string =>
         : kind === 'cave'
           ? 'in its cave'
           : `by its ${kind}`;
-const ordinal = (n: number): string => (n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
+const ordinal = (n: number): string => (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
 
 /** People lost, to be summed over districts. */
 const isToll = (x: Effect): boolean => x.what === 'lost' && x.text === 'people';

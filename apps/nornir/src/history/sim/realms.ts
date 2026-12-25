@@ -3,6 +3,7 @@
  * parent to child, trade, marry and swear to each other, and how they tire, split and fall.
  */
 import type { NameId } from '../../naming/types';
+import { countBelow, lordGone } from './below';
 import { clamp, clamp01, ramp } from '../maths';
 import type { Cause, Government, HistoryEvent, TreatyKind } from '../record/types';
 import { counted } from '../chronicle/prose';
@@ -745,6 +746,7 @@ export function endRealm(sim: Sim, live: LiveRealm, event: number): void {
   leaveOffice(sim, live);
   live.rec.died = sim.year;
   live.rec.endEvent = event;
+  lordGone(sim, live.id, event);
   sim.living = sim.living.filter((x) => x !== live);
   closeWars(sim, live);
   if (live.overlord >= 0) setOverlord(sim, live, -1);
@@ -780,6 +782,7 @@ export function surveyBorders(sim: Sim): void {
         live.neighbors.set(b, (live.neighbors.get(b) ?? 0) + 1);
     }
   }
+  countBelow(sim);
 }
 
 /** Unclaimed land beside a realm comes under it, as far as its capital can rule. */
@@ -1025,14 +1028,17 @@ export function greatestTown(sim: Sim, live: LiveRealm): number {
   return best;
 }
 
-function newCapital(sim: Sim, live: LiveRealm): boolean {
+export function newCapital(sim: Sim, live: LiveRealm): boolean {
   const best = greatestTown(sim, live);
   if (best < 0 || sim.settlements[best].people < 60) return false;
   const from = live.capital;
   moveCapital(sim, live, best, [
     {
       event: sim.settlements[from].rec.states[sim.settlements[from].rec.states.length - 1].event,
-      how: `{settlement/${from}} was lost`,
+      how:
+        sim.settlements[from].state === 'ruined'
+          ? `nobody lived in {settlement/${from}} any more`
+          : `{settlement/${from}} was lost`,
     },
   ]);
   return true;

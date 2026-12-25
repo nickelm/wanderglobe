@@ -67,6 +67,23 @@ export function drawRuin(g: Ctx, x: number, y: number, theme: Theme, r = 2.6): v
   }
 }
 
+/** Something lives in a fallen hall: a gate round the ruin, with nobody's door in it. */
+export function drawHeld(g: Ctx, x: number, y: number, theme: Theme, r = 6): void {
+  for (const [color, width] of [
+    [css(theme.halo, 0.85), 3.4],
+    [css(theme.war), 1.4],
+  ] as const) {
+    g.beginPath();
+    g.moveTo(x - r, y + r * 0.8);
+    g.lineTo(x - r, y - r * 0.2);
+    g.arc(x, y - r * 0.2, r, Math.PI, 0);
+    g.lineTo(x + r, y + r * 0.8);
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.stroke();
+  }
+}
+
 /** Crossed blades; a siege stands them before a wall. */
 export function drawFight(
   g: Ctx,

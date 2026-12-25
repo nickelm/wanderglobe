@@ -137,8 +137,10 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
 
   // ---- The maps ----
   const maps = { owner: realms, culture: cultures, faith: faiths } as const;
-  for (const key of ['owner', 'culture', 'faith'] as const) {
-    const log = record.regions[key];
+  const { below } = record.regions;
+  for (const [key, log] of (['owner', 'culture', 'faith'] as const).flatMap(
+    (k) => [[k, record.regions[k]], [k, below[k]]] as const, // prettier-ignore
+  )) {
     const now = new Int16Array(record.regions.capacity.length).fill(-1);
     for (let i = 0; i < log.year.length; i++) {
       const v = log.value[i];
@@ -159,7 +161,7 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
 
   // ---- Traces ----
   const cause: Partial<Record<string, readonly string[]>> = {
-    ruin: ['settlement-abandoned', 'settlement-sacked'],
+    ruin: ['settlement-abandoned', 'settlement-sacked', 'hall-falls'],
     battlefield: ['battle'],
     scar: ['shard-fall', 'corruption'],
   };
@@ -296,6 +298,8 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
   checkRealms(record, say);
   checkLand(record, say);
   checkUnder(record, say);
+  checkBelow(record, say);
+  checkHalls(record, say);
   checkCrowns(record, say);
 
   checkReasons(record, say);
@@ -399,6 +403,19 @@ const CHANGES = new Set<HistoryEvent['kind']>([
   'settlement-sacked',
   'settlement-refounded',
   'hall-deepened',
+  'hall-warned',
+  'hall-mended',
+  'hall-besieged',
+  'hall-holds',
+  'hall-falls',
+  'hall-sealed',
+  'hall-held',
+  'hall-wastes',
+  'hall-retaken',
+  'deep-road',
+  'deep-road-closed',
+  'tenancy-begins',
+  'tenancy-ends',
   'cave-used',
   'cave-left',
   'monument',
@@ -586,6 +603,145 @@ function checkUnder(record: HistoryRecord, say: (text: string) => void): void {
         say(`${at} is ${u.use} of nobody`);
     });
   }
+}
+
+/** The people beneath the fields of others: who they are, whose they are, and what they agreed. */
+function checkBelow(record: HistoryRecord, say: (text: string) => void): void {
+  const { events, realms, cultures, regions, tenancies } = record;
+  const n = regions.capacity.length;
+  const at = (log: HistoryRecord['regions']['owner']): Int16Array =>
+    new RegionMap(log, n).at(record.endYear, new Int16Array(n));
+  const [culture, owner, faith] = [at(regions.below.culture), at(regions.below.owner), at(regions.below.faith)]; // prettier-ignore
+  const above = at(regions.culture);
+  for (let r = 0; r < n; r++) {
+    if (culture[r] < 0) {
+      if (owner[r] >= 0 || faith[r] >= 0) say(`region ${r} has a lord below and nobody there`);
+      continue;
+    }
+    if (!(cultures[culture[r]].people in DIGS)) say(`region ${r} has ${cultures[culture[r]].people} beneath it`); // prettier-ignore
+    if (![above[r], regions.minority[r]].includes(culture[r]))
+      say(`region ${r} has culture ${culture[r]} beneath it, which does not live there`);
+  }
+  tenancies.forEach((t, i) => {
+    const at = `tenancy ${i}`;
+    const realm = realms[t.realm];
+    if (t.id !== i) say(`${at} has id ${t.id}`);
+    if (!(cultures[t.culture].people in DIGS)) say(`${at} is of people who do not dig`);
+    if (cultures[realm.culture].people === cultures[t.culture].people)
+      say(`${at} is with a lord of their own kind`);
+    const [a, b] = [events[t.event], events[t.end]];
+    if (a?.kind !== 'tenancy-begins' || a.year !== t.from) say(`${at} begins by no event`);
+    if (t.from < realm.born || (realm.died >= 0 && (t.to < 0 || t.to > realm.died)))
+      say(`${at} is with a realm that was not there`);
+    if (t.to < 0 !== t.end < 0 || t.to < 0 !== (t.how === '')) say(`${at} ends halfway`);
+    if (t.to >= 0 && (t.to < t.from || b?.year !== t.to)) say(`${at} ends by no event`);
+    if (t.to < 0 && cultures[t.culture].died >= 0) say(`${at} is of people who are gone`);
+    if (!t.pays || t.regions.length === 0) say(`${at} is about nothing`);
+    if (t.regions.some((x) => x.from < t.from || (t.to >= 0 && x.from > t.to)))
+      say(`${at} takes in a district when it does not hold`);
+  });
+}
+
+/** Halls in trouble: every floor, gate, siege, fall and holder by an event of its year, in order. */
+function checkHalls(record: HistoryRecord, say: (text: string) => void): void {
+  const { events, settlements, cultures, realms, wars, deepRoads } = record;
+  const by = new Map(record.halls.map((h) => [h.settlement, h]));
+  if (by.size !== record.halls.length) say('a hall has two histories');
+  const dated = (at: string, what: string, x: { year: number; event: number }): void => {
+    if (events[x.event]?.year !== x.year) say(`${at} has ${what} by an event of another year`);
+  };
+  for (const h of record.halls) {
+    const s = settlements[h.settlement];
+    const at = `hall ${h.settlement}`;
+    if (!s.under || cultures[s.culture].people !== 'dvärgar') say(`${at} is no hall`);
+    h.floors.forEach((f, k) => {
+      dated(at, `floor ${f.level} ${f.state}`, f);
+      if (f.level < 1 || f.level > s.levels) say(`${at} has no floor ${f.level}`);
+      if (k > 0 && f.event < h.floors[k - 1].event) say(`${at} tells its floors out of order`);
+    });
+    if (h.gates[0]?.kind !== 'gate') say(`${at} has no gate`);
+    for (const g of h.gates) {
+      if (g.states.length === 0) say(`${at} has a ${g.kind} of no state`);
+      g.states.forEach((x, k) => {
+        dated(at, `a ${g.kind} ${x.state}`, x);
+        if (k > 0 && (x.event < g.states[k - 1].event || x.state === g.states[k - 1].state))
+          say(`${at} tells its ${g.kind} out of order`);
+      });
+      if (g.kind === 'deep road' && !deepRoads[g.road ?? -1]?.ends.includes(h.settlement))
+        say(`${at} has the end of no deep road`);
+    }
+    h.sieges.forEach((x, k) => {
+      const [a, b] = [events[x.event], events[x.end]];
+      if (a.kind !== 'hall-besieged' || a.year !== x.from) say(`${at} is besieged by no event`);
+      if (a.war !== x.war || !wars[x.war]?.events.includes(x.event)) say(`${at} is besieged in no war`); // prettier-ignore
+      if (realms[x.attacker].born > x.from || realms[x.defender].born > x.from)
+        say(`${at} is besieged by nobody`);
+      if (x.to < 0 !== (x.outcome === '') || (x.to >= 0 && (b?.year !== x.to || x.to < x.from)))
+        say(`${at} has a siege without an end`);
+      if (x.to < 0 && wars[x.war].end >= 0) say(`${at} is besieged after the war`);
+      if (x.outcome !== '' && x.outcome !== 'lifted' && b.kind !== 'siege') say(`${at} is taken by a ${b.kind}`); // prettier-ignore
+      if (k > 0 && !(h.sieges[k - 1].to >= 0 && h.sieges[k - 1].to <= x.from)) say(`${at} is besieged twice at once`); // prettier-ignore
+    });
+    h.falls.forEach((f, k) => {
+      const e = events[f.event];
+      if (e.kind !== 'hall-falls' || e.year !== f.year) say(`${at} falls by no event`);
+      if (e.because.length !== 1) say(`${at} falls for ${e.because.length} causes`);
+      if (!s.states.some((x) => x.event === f.event && x.state === 'ruined')) say(`${at} falls and stands`); // prettier-ignore
+      if (f.signs.some((x) => events[x].kind !== 'hall-warned' || x >= f.event)) say(`${at} falls after no sign`); // prettier-ignore
+      if ((['water', 'collapse', 'greed', 'vein'] as const).includes(f.cause as 'water') && f.signs.length === 0) say(`${at} falls without a sign`); // prettier-ignore
+      if (f.dead < 0 || f.fled < 0 || f.levels < 1 || f.levels > s.levels) say(`${at} loses ${f.dead}`); // prettier-ignore
+      if (f.left.length === 0 || f.left.some((x) => !x.what || x.level < 1 || x.level > f.levels)) say(`${at} leaves nothing on no floor`); // prettier-ignore
+      const next = h.falls[k + 1]?.year ?? Infinity;
+      if (f.again >= 0 ? f.again < f.year || f.again > next : next < Infinity) say(`${at} falls twice without standing`); // prettier-ignore
+      if (f.again < 0 !== (s.states.at(-1)!.event === f.event)) say(`${at} is ${f.again < 0 ? 'not ' : ''}lived in again`); // prettier-ignore
+      let free = f.year;
+      f.holders.forEach((x, j) => {
+        const been = `${at}, held by ${x.words}`;
+        if (events[x.event]?.year !== x.from || x.from < free) say(`${been}, is taken by no event`);
+        if (x.to < 0 !== x.end < 0 || (x.to >= 0 && (events[x.end].year !== x.to || x.to < x.from))) say(`${been}, is freed by no event`); // prettier-ignore
+        if (x.to < 0 && (f.again >= 0 || j < f.holders.length - 1)) say(`${been}, is held by others too`); // prettier-ignore
+        const [a, b] = x.levels;
+        if (a < 1 || b < a || b > s.levels) say(`${been}, is held on floors ${a} to ${b}`);
+        for (let n = a; n <= b; n++) {
+          const state = h.floors.findLast((y) => y.level === n && y.event <= x.event)?.state;
+          if (state === 'drowned' || state === 'collapsed') say(`${been}, is held on floor ${n}, which is ${state}`); // prettier-ignore
+        }
+        if (x.tries.some((t) => events[t].kind !== 'deed' || events[t].year < x.from || (x.to >= 0 && events[t].year > x.to))) say(`${been}, is tried by nobody`); // prettier-ignore
+        free = x.to;
+      });
+    });
+  }
+  // The ground says today what the history says.
+  for (const t of record.traces) {
+    if (t.kind !== 'hall' || t.edit.call !== 'addUnderground') continue;
+    const h = by.get(t.settlement);
+    const { levels } = settlements[t.settlement];
+    const f = h?.falls.at(-1);
+    const lies = f && f.again < 0 ? f : undefined;
+    const x = lies?.holders.at(-1);
+    if (t.edit.fell !== lies?.cause) say(`trace ${t.id} (hall) fell by ${t.edit.fell}`);
+    if ((t.edit.holder?.name ?? '') !== (x && x.to < 0 ? x.words : ''))
+      say(`trace ${t.id} (hall) is held by ${t.edit.holder?.name}`);
+    if (t.edit.gates?.length !== h?.gates.length) say(`trace ${t.id} (hall) has lost a gate`);
+    for (let n = 1; n <= levels; n++) {
+      const now = h?.floors.findLast((y) => y.level === n)?.state ?? 'open';
+      if ((t.edit.floors?.find((y) => y.level === n)?.state ?? 'open') !== now)
+        say(`trace ${t.id} (hall) has floor ${n} otherwise than ${now}`);
+    }
+  }
+  for (const s of settlements)
+    for (const x of s.states)
+      if (events[x.event].kind === 'hall-falls' && !by.get(s.id)?.falls.some((f) => f.event === x.event)) say(`settlement ${s.id} falls and has no history`); // prettier-ignore
+  deepRoads.forEach((x, i) => {
+    const at = `deep road ${i}`;
+    if (x.id !== i || x.ends[0] === x.ends[1] || !(x.length > 0)) say(`${at} is no road`);
+    if (events[x.event].kind !== 'deep-road' || events[x.event].year !== x.made) say(`${at} is made by no event`); // prettier-ignore
+    if (x.closed >= 0 && (events[x.closedEvent]?.year !== x.closed || x.closed < x.made)) say(`${at} is closed by no event`); // prettier-ignore
+    x.ends.forEach((id, k) => {
+      if (settlements[id].region !== x.regions[k]) say(`${at} ends elsewhere`);
+      if (x.closed < 0 && settlements[id].states.at(-1)!.state === 'ruined') say(`${at} is walked to a ruin`); // prettier-ignore
+    });
+  });
 }
 
 /** The regions a realm holds at the end. */
@@ -842,13 +998,16 @@ function checkChanges(record: HistoryRecord, say: (text: string) => void): void 
   const feeds = new Map<string, number>();
   const ways = new Map<string, number>();
   const ports = new Map<string, number>();
+  /** Deep roads that are open. */
+  const walked = new Set<number>();
   let last = -1;
   changes.forEach((c, k) => {
     const at = `change ${k} (${c.what}, ${c.year})`;
-    const w = record.works[c.work];
-    if (!w) return say(`${at} is by no work`);
     if (c.event < last) say(`${at} is out of order`);
     last = c.event;
+    if (c.road !== undefined) return checkRoad(c, at);
+    const w = record.works[c.work];
+    if (!w) return say(`${at} is by no work`);
     if (c.event !== w.finishedEvent && c.event !== w.endedEvent)
       say(`${at} is not by an event of work ${c.work}`); // prettier-ignore
     else if (record.events[c.event].year !== c.year) say(`${at} is of another year than its event`);
@@ -868,6 +1027,19 @@ function checkChanges(record: HistoryRecord, say: (text: string) => void): void 
     if (n < 0 || n > 1) say(`${at} is ${c.open ? 'opened twice' : 'closed and was not open'}`);
     map.set(key, n);
   });
+  /** A deep road opens one way when it is made, and closes it once. */
+  function checkRoad(c: (typeof changes)[number], at: string): void {
+    const x = record.deepRoads[c.road!];
+    if (!x || c.what !== 'way' || c.work !== -1) return say(`${at} is by no deep road`);
+    if (c.event !== (c.open ? x.event : x.closedEvent) || c.year !== (c.open ? x.made : x.closed))
+      say(`${at} is not by an event of deep road ${c.road}`);
+    if (![c.a, c.b].every((r) => x.regions.includes(r))) say(`${at} goes elsewhere`);
+    if (walked.has(x.id) === c.open) say(`${at} is ${c.open ? 'opened twice' : 'closed twice'}`);
+    if (c.open) walked.add(x.id);
+    else walked.delete(x.id);
+  }
+  for (const x of record.deepRoads)
+    if (walked.has(x.id) !== x.closed < 0) say(`deep road ${x.id} is not as the land has it`);
   const sum = Float64Array.from(capacity);
   for (const [key, people] of feeds) sum[Number(key.split('/')[0])] += people;
   for (let r = 0; r < sum.length; r++)

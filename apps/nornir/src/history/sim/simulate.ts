@@ -11,11 +11,14 @@ import type { HistoryOptions, HistoryRecord } from '../record/types';
 import { RECORD_FORMAT, RECORD_VERSION } from '../record/types';
 import type { HistorySnapshot } from '../snapshot/format';
 import { tellAges } from './ages';
+import { countStrata, nestle, tend } from './below';
 import { useCaves } from './caves';
 import { befall, harvests } from './crises';
 import { driftCultures, foundSchools, learnCrafts } from './culture';
+import { digRoads } from './deepRoads';
 import { doDeeds } from './deeds';
 import { formFactions } from './factions';
+import { keep, trouble } from './halls';
 import { stockNames } from './gazetteer';
 import { considerWorks, labor, wear } from './greatWorks';
 import { moveFaiths, raiseCults } from './faiths';
@@ -115,13 +118,18 @@ export function simulateHistory(
       harvests(sim);
       sim.under.buy();
       growPeoples(sim);
+      nestle(sim);
+      trouble(sim);
+      keep(sim);
       growSettlements(sim);
+      digRoads(sim);
       raiseChiefs(sim);
       surveyBorders(sim);
       spreadRealms(sim);
       weighRealms(sim);
       strainRealms(sim);
       surveyBorders(sim);
+      tend(sim);
       raiseCrowns(sim);
       dealWithNeighbors(sim);
       if (year < end) beginWars(sim);
@@ -147,6 +155,7 @@ export function simulateHistory(
   }
   sim.year = end;
 
+  countStrata(sim);
   surveyBorders(sim);
   countAbove(sim);
   const factions = formFactions(sim);
@@ -184,11 +193,19 @@ export function simulateHistory(
     features: sim.features,
     caves: [...sim.caves.values()].sort((a, b) => a.cave - b.cave),
     works: sim.works.map((x) => x.rec),
+    halls: [...sim.halls.values()].map((x) => x.rec).sort((a, b) => a.settlement - b.settlement),
+    deepRoads: sim.deepRoads,
+    tenancies: sim.tenancies,
     ages,
     regions: {
       owner: sim.ownerLog.done(),
       culture: sim.cultureLog.done(),
       faith: sim.faithLog.done(),
+      below: {
+        owner: sim.belowLog.owner.done(),
+        culture: sim.belowLog.culture.done(),
+        faith: sim.belowLog.faith.done(),
+      },
       sampleYears: Int16Array.from(sampleYears),
       people: Uint32Array.from(people),
       under: Uint32Array.from(under),
