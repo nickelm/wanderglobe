@@ -6,8 +6,8 @@
  * `tools/out/traces/`.
  *
  * Env: OUT= another folder; STYLES=strike,hamstring,secondWind,critical,
- * criticalStrike,auto,swift (critical is a plain blow in the bear's shape, swift one in the
- * wolf's); PEOPLE=manniska,…;
+ * criticalStrike,auto,swift,swiftStrike (critical is a plain blow in the bear's shape, swift one in
+ * the wolf's); RULE=swing the styles go with the swing (WP-2.173); PEOPLE=manniska,…;
  * ARMS=sword,mace.axe,greatsword,staff,bow,none; LIGHT=day,night; CAM=side,chase (behind the
  * fighter, as the page has it); FPS=60 the page's frames; W and H a tile's size; SIZE=full the
  * textures of a desk screen; AT=0.05,0.2 other moments (s after the blow lands, or the use);
@@ -68,7 +68,10 @@ const MOMENTS: Record<string, number[]> = {
   criticalStrike: [-0.02, 0.05, 0.12, 0.25, 0.42],
   auto: [-0.05, 0, 0.07, 0.17, 0.3],
   swift: [-0.02, 0.03, 0.07, 0.13, 0.22],
+  swiftStrike: [-0.02, 0.03, 0.07, 0.17, 0.3],
 };
+/** At once, or with the swing. */
+const RULE = env.RULE === 'swing' ? 'swing' : 'atOnce';
 const ON = { x: -70, y: -66 };
 
 it('draws the traces of the styles', async () => {
@@ -109,11 +112,11 @@ it('draws the traces of the styles', async () => {
 
   /** Two who fight: `n` pairs side by side. */
   const open = async (people: string, arms: string, style: string, n = 1) => {
-    const combat = new Combat({ seed: 1983, attempt: 1 });
+    const combat = new Combat({ seed: 1983, attempt: 1, styles: RULE });
     const traces = new FightTraces(combat);
     scene.add(traces.traces.group);
     const critical = style.startsWith('critical');
-    const swift = style === 'swift';
+    const swift = style.startsWith('swift');
     // Without a record of the wolf the person strikes as one, as the page has it.
     const shape = critical ? shapeNamed('bear') : swift ? shapeNamed('wolf') : null;
     const base = changed(defaultPlayer(), { people });
@@ -146,7 +149,11 @@ it('draws the traces of the styles', async () => {
       } as typeof spec);
       combat.pose(id, feet, deg * DEG);
       const actor = traces.actor(id);
-      if (swift && !id.startsWith('other')) actor.hamn = 'wolf';
+      if (shape && !id.startsWith('other')) {
+        // As the shape's clock and the page have it: every hit a critical one, with the shape's mark.
+        combat.get(id).critical = true;
+        actor.hamn = shape.id;
+      }
       return { id, f, feet, acts: new CombatDrive({ id }), actor };
     };
     let tall = 1.8;
@@ -172,8 +179,6 @@ it('draws the traces of the styles', async () => {
         combat.step(dt);
         events.length = 0;
         events.push(...combat.drain());
-        if (critical)
-          for (const e of events) if (e.type === 'hit') Object.assign(e, { critical: true });
         traces.frame(dt, events);
         for (const o of all) {
           for (const e of events) o.acts.take(e, o.f.drive, combat.time);
@@ -259,7 +264,7 @@ it('draws the traces of the styles', async () => {
           const p = await open(people, a, style);
           const blow = style !== 'secondWind';
           const ability: AbilityId | null =
-            style === 'criticalStrike'
+            style === 'criticalStrike' || style === 'swiftStrike'
               ? 'strike'
               : style === 'strike' || style === 'hamstring'
                 ? style
@@ -291,7 +296,7 @@ it('draws the traces of the styles', async () => {
         }
         for (const [l, t] of tiles) {
           const wide = t.length / rows.length;
-          const name = `${style}-${people}-${l}${cam === 'side' ? '' : `-${cam}`}${FPS === 60 ? '' : `-${FPS}fps`}`;
+          const name = `${style}${RULE === 'swing' ? '-swing' : ''}-${people}-${l}${cam === 'side' ? '' : `-${cam}`}${FPS === 60 ? '' : `-${FPS}fps`}`;
           await sharp({
             create: { width: wide * W, height: rows.length * H, channels: 3, background: '#000' },
           })

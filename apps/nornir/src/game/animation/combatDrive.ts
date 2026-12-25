@@ -62,7 +62,7 @@ export class CombatDrive {
         });
         break;
       case 'miss':
-        // A blow that is stepped out of still swings; one broken off stops.
+        // A blow at one who is dead by then still swings; one broken off stops.
         if (e.reason === 'interrupted') drive.events.push({ type: 'interrupt' });
         break;
       case 'use':
@@ -84,6 +84,7 @@ export class CombatDrive {
         drive.events.push({ type: 'revive' });
         break;
       case 'target':
+      case 'held':
       case 'slow':
       case 'slowEnd':
       case 'heal':

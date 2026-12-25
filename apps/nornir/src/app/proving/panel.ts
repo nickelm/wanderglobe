@@ -3,9 +3,11 @@
  * times a second, in the shell's panel style (dark translucent, white monospaced text, amber for
  * what needs the eye). Speed, the ground's slope over the footprint, whether the body is on foot,
  * sliding, in the air or swimming and what refused or turned it, the water's depth, the last
- * landing, and the frame's cost.
+ * landing, the player's swing to a hundredth (the fight's frame has what makes it), and the frame's
+ * cost.
  */
 import type { CharacterController } from '../../game/character/controller';
+import { panelButton } from './rows';
 
 export interface FrameStats {
   fps: number;
@@ -15,6 +17,8 @@ export interface FrameStats {
   wolves?: string;
   /** The other foes' two lines (WP-2.161): how many and what they do; the time they take. */
   foes?: { doing: string; time: string };
+  /** The player's swing (WP-2.172): the time from one to the next (s) and the damage a second. */
+  swing: { every: number; perSecond: number };
 }
 
 export class ProvingPanel {
@@ -35,13 +39,10 @@ export class ProvingPanel {
     const title = document.createElement('div');
     title.className = 'pg-title';
     title.textContent = 'Proving ground';
-    const toggle = document.createElement('button');
-    this.toggle = toggle;
-    toggle.type = 'button';
-    toggle.textContent = '–';
-    toggle.title = 'Show or hide the readout';
-    toggle.addEventListener('click', () => (this.open = Boolean(this.body.hidden)));
-    title.appendChild(toggle);
+    this.toggle = panelButton('–', 'Show or hide the readout', () => {
+      this.open = Boolean(this.body.hidden);
+    });
+    title.appendChild(this.toggle);
     this.body = document.createElement('pre');
     const note = document.createElement('div');
     this.note = note;
@@ -96,6 +97,7 @@ export class ProvingPanel {
       `water   ${water}`,
       `landing ${fall}`,
       `feet    ${(c.height - this.base).toFixed(2)} m`,
+      `swing   ${stats.swing.every.toFixed(2)} s, ${stats.swing.perSecond.toFixed(1)} a second`,
       `frame   ${stats.fps.toFixed(0)} fps, ${(stats.triangles / 1000).toFixed(1)}k tris, ×${stats.pixelRatio.toFixed(2)}`,
     ];
     if (stats.wolves) lines.push(`vargar  ${stats.wolves}`);

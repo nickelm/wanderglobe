@@ -1,0 +1,27 @@
+/**
+ * The rules of attributes and swings (WP-2.172; P-057, D-1037, D-1038), headless and pure: their
+ * numbers in one table (`numbers.ts`), the swing and the blow (`swing.ts`), and a swing taken apart
+ * for an interface (`explain.ts`). They know no fighter, no foe and no item but by the id of its type.
+ */
+export { ATTRIBUTE_IDS, attributesOf, PEOPLE_ATTRIBUTES, RULES, SPREAD, WEAPONS } from './numbers';
+export type { AttributeId, Attributes, WeaponRule, WeaponTypeId } from './numbers';
+export {
+  attributeFactor,
+  attributeFor,
+  attributeShare,
+  criticalFactor,
+  hasted,
+  isWeapon,
+  meanBlow,
+  quicknessFactor,
+  speedOf,
+  styleDamage,
+  styleVigor,
+  swingTime,
+  weaponDamage,
+  weaponSeconds,
+  weaponSwing,
+} from './swing';
+export type { StyleRule, SwingMade, SwingSpec } from './swing';
+export { explainSwing } from './explain';
+export type { SwingAccount, SwingMood } from './explain';

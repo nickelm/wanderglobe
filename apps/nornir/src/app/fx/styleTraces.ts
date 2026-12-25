@@ -6,14 +6,13 @@
  * - **Behind the edge.** A fighter's `TraceActor` goes along with its figure (`HeldWatcher`): from
  *   a style's wind-up on it keeps where the drawn weapon's edge is at every pose, after the weapon
  *   was turned clear of the body, and asks for more poses than the frames give where the arm is
- *   fast. The trace begins with the blow's forward part (`stroke.ts`), in the clip's time, and so
+ *   fast. The trace begins with the blow's forward part (`strokeOf`), in the clip's time, and so
  *   does not depend on how long the wind-up is. It is left in the world, not carried along.
  * - **Whichever weapon.** A blade from its middle to its tip, the head of an axe, both ends of a
  *   staff, both hands where both strike, a fist, and an arrow on its way.
  * - **Where it lands** (`burst`), what stays at the legs of the slowed (`wisp`), what goes round
- *   the user (`sign`), and the claws of a critical hit beside the weapon's own path, one after the
- *   other where both hands strike; or, thinner and sooner gone, the mark of a shape whose every
- *   hit has one (`shapeMark`).
+ *   the user (`sign`), and the mark of the shape a hit landed in (`shapeMark`: the bear's claws, the
+ *   wolf's thin streaks) beside the weapon's own path, one after the other where both hands strike.
  * - **The cost.** Two draws for a whole scene, none while nothing is in the air, and nothing made
  *   after the constructor. Both materials are drawn unseen in the first frames, so that no shader
  *   is compiled in a fight.
@@ -25,8 +24,15 @@ import { Group } from 'three/webgpu';
 import type { Quaternion } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { placeCameraRelative } from '@nickelm/wanderglobe/render';
-import type { AnimClip } from '../../game/animation';
-import { clawColors, CRITICAL_TRACE, shapeMark, STYLE_TRACES, traceOf } from '../../game/combat';
+import { strokeOf } from '../../game/animation';
+import type { AnimClip, Stroke } from '../../game/animation';
+import {
+  CRITICAL_COLORS,
+  CRITICAL_TRACE,
+  shapeMark,
+  STYLE_TRACES,
+  traceOf,
+} from '../../game/combat';
 import type {
   AttackId,
   ClawTrace,
@@ -43,8 +49,6 @@ import { edgesOf } from './edges';
 import type { Edge } from './edges';
 import { Motes } from './motes';
 import { Ribbons, TracePalette } from './ribbons';
-import { strokeOf } from './stroke';
-import type { Stroke } from './stroke';
 
 export const TRACE_TUNING = {
   /**
@@ -240,7 +244,7 @@ export class TraceActor implements HeldWatcher {
   }
 
   /**
-   * The blow under way was a critical hit, or landed in a shape with a mark: claws beside each hand
+   * The blow under way landed in a shape with a mark, or was a critical hit: claws beside each hand
    * that strikes, the second hand's as it comes down itself. Whether there is a blow to have them.
    */
   claw(strokes: ClawTrace, colors: TraceColors): boolean {
@@ -287,7 +291,7 @@ export class TraceActor implements HeldWatcher {
 
   /** The rules announce a blow that lands at `at` (the traces' clock). */
   announce(trace: StyleTrace | null, at: number): void {
-    // A plain blow is followed only in a shape: it may turn out critical (D-1029), or be marked.
+    // A plain blow is followed only in a shape: its hits have a mark there.
     if (!trace?.edge && !this.shape && !this.hamn) return;
     this.announced.trace = trace;
     this.announced.at = at;
@@ -589,9 +593,8 @@ export class StyleTraces {
     // Every color is known before the first fight.
     for (const { edge, burst, wisp, sign } of Object.values(STYLE_TRACES))
       for (const c of [edge, burst, wisp, sign]) if (c) this.palette.index(c.colors);
-    this.palette.index(clawColors(null));
-    this.palette.index(clawColors('bear'));
-    this.palette.index(shapeMark('wolf')!.colors);
+    this.palette.index(CRITICAL_COLORS);
+    for (const id of ['bear', 'wolf']) this.palette.index(shapeMark(id)!.colors);
   }
 
   /** The part of a fighter in it; the same one until it is released. */
@@ -718,12 +721,11 @@ export class StyleTraces {
       }
       case 'hit':
         this.lands(e.id, e.target, e.ability);
-        // As a bear every hit is a critical one (D-1034); as a wolf none is, and each has its mark.
-        if (e.critical) this.claw(e.id, e.target);
-        else this.mark(e.id);
+        this.mark(e.id, e.target, e.critical === true);
         break;
       case 'slow':
-        this.lands(e.id, e.target, 'hamstring');
+        // One that goes with the swing has landed as a hit already.
+        if (!e.hit) this.lands(e.id, e.target, 'hamstring');
         this.wisp(e.target, STYLE_TRACES.hamstring);
         break;
       case 'slowEnd':
@@ -874,31 +876,28 @@ export class StyleTraces {
     return lasts;
   }
 
-  /** The claws of a critical hit, beside the way the weapon came. */
-  private claw(by: string, on: string): void {
+  /**
+   * The mark beside the way the weapon came: of the shape the hit landed in, else a critical hit's.
+   * The rules' shape alone counts: one that is only drawn as a wolf strikes no faster, and the mark
+   * says that one does.
+   */
+  private mark(by: string, on: string, critical: boolean): void {
     const actor = this.actors.get(by);
-    const colors = clawColors(actor?.shape ?? null);
-    if (!actor?.claw(CRITICAL_TRACE, colors)) return;
+    if (!actor) return;
+    const own = shapeMark(actor.hamn);
+    if (!own && !critical) return;
+    const { strokes, colors } = own ?? { strokes: CRITICAL_TRACE, colors: CRITICAL_COLORS };
+    if (!actor.claw(strokes, colors) || strokes.sparks === 0) return;
     const struck = this.bodyOf(on);
     if (!struck) return;
     const { a } = this;
     a.copy(struck.feet)
       .sub(this.anchor)
       .addScaled(struck.up, 0.62 * struck.height);
-    for (let i = 0; i < CRITICAL_TRACE.sparks; i++) {
+    for (let i = 0; i < strokes.sparks; i++) {
       const v = () => (this.roll() - 0.5) * 7;
       this.motes.add('spark', colors, this.time, 0.3, a.x, a.y, a.z, v(), v(), v(), 0.045);
     }
-  }
-
-  /**
-   * The mark of a shape beside the way of a blow that landed in it. The rules' shape alone counts:
-   * one that is only drawn as a wolf strikes no faster, and the mark says that one does.
-   */
-  private mark(by: string): void {
-    const actor = this.actors.get(by);
-    const mark = actor && shapeMark(actor.hamn);
-    if (mark) actor.claw(mark.strokes, mark.colors);
   }
 
   private wisp(id: string, trace: StyleTrace): void {

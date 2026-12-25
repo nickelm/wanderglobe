@@ -132,7 +132,7 @@ export const FOE_KINDS: readonly FoeKind[] = [
       },
       {
         id: 'rage',
-        text: 'Raging, it strikes faster and every hit is a critical one; it does not flee, and every blow hurts it more.',
+        text: 'Raging, it strikes harder and every hit is a critical one; it does not flee, and every blow hurts it more.',
       },
       {
         id: 'shape',
@@ -166,7 +166,7 @@ export const FOE_KINDS: readonly FoeKind[] = [
       },
       {
         id: 'rage',
-        text: 'Its blows come twice as fast then, no heavier, and each shows as long before it lands.',
+        text: 'Its blows come half again as often then, each a critical one.',
       },
       { id: 'spent', text: 'After the rage it is spent: slow, and still easily hurt.' },
     ],
@@ -184,7 +184,7 @@ export const FOE_KINDS: readonly FoeKind[] = [
         id: 'night',
         text: 'A draug walks at night and inside its ruin; by day it lies still unless you come close.',
       },
-      { id: 'slow', text: 'It is strong and slow: step out of its blow.' },
+      { id: 'slow', text: 'It is strong and slow: whoever runs leaves it behind.' },
       { id: 'fade', text: 'It never flees, and fades when it falls.' },
       { id: 'burial', text: 'Sword, law or a proper burial ends a draug.' },
     ],
@@ -218,7 +218,7 @@ export const FOE_KINDS: readonly FoeKind[] = [
       { id: 'shout', text: 'The first to see you shouts, and the others near it come.' },
       {
         id: 'blow',
-        text: 'A rövare plants its feet to strike: step back out of its reach and the blow misses.',
+        text: 'A blow once begun lands, wherever you go: a rövare that swings at you comes after you.',
       },
       {
         id: 'human',
@@ -238,7 +238,7 @@ export const FOE_KINDS: readonly FoeKind[] = [
       },
       {
         id: 'troll',
-        text: 'A troll never flees, but it is slow to turn: run to stay at its back, and it seldom strikes you.',
+        text: 'A troll never flees. It is slow to turn, and strikes once it has come round to you.',
       },
     ],
   },

@@ -139,10 +139,10 @@ Tab-target and stick-and-face, as D-054 decided (D-706), deliberately minimal an
 
 - **Targets.** Tab cycles hostile targets in a 90° cone ahead within 40 m, nearest first; a click selects; Escape clears. A target out of sight for 5 s is dropped.
 - **Facing and range.** Every attack needs the target in the front 180° and within reach: 3.5 m between the capsules' surfaces for melee. Out of arc or range, the ability does not fire and the interface says why.
-- **Auto-attack.** A swing every 2.4 s while a target is selected, faced and in reach.
+- **Auto-attack.** A swing every 2.4 s while a target is selected, faced and in reach. (Since WP-2.172 the weapon and quickness set the time, 3.53 s for a sword: P-057, D-707.)
 - **Global cooldown.** 1.5 s.
 - **Resource.** Vigor: 100 at most, 10 a second back. Simpler than rage to tune, and it never punishes the player for avoiding a fight.
-- **Abilities.** _Strike_ (35 vigor, weapon damage plus 60%); _Hamstring cut_ (25 vigor, the target slowed by half for 8 s: it ends a flight and lets the player break off); _Second wind_ (no vigor, a 45 s cooldown, 30% of the health back over 6 s).
+- **Abilities.** _Strike_ (35 vigor, weapon damage plus 60%; since WP-2.172 the same 35 points as 4.1 s of the weapon's damage a second); _Hamstring cut_ (25 vigor, the target slowed by half for 8 s: it ends a flight and lets the player break off); _Second wind_ (no vigor, a 45 s cooldown, 30% of the health back over 6 s).
 - **Health.** The player's 200; back at 2% a second after 6 s without damage. No levels, loot or inventory.
 
 ### 6. Wolves
@@ -158,7 +158,7 @@ One mob type in packs of two to four (D-708). The rules are headless; each wolf 
 | Flee            | Under 20% health, toward home; returns after 20 s if the pack still fights                                                                                       |
 | Leash           | 60 m from where the chase began or 100 m from home: back home, health restored, ignoring the player on the way                                                   |
 
-A wolf has 70 health. Two wolves are a fair fight, four a dangerous one, as intended. The model is a CC0 quadruped with walk, run, bite, hit and death clips (D-709), Quaternius's animal packs first if one fits; a death leaves no body (D-169's spirit, Rule 15): the wolf topples and fades.
+A wolf has 70 health (65 since D-1065, 2026-12-25). Two wolves are a fair fight, four a dangerous one, as intended. The model is a CC0 quadruped with walk, run, bite, hit and death clips (D-709), Quaternius's animal packs first if one fits; a death leaves no body (D-169's spirit, Rule 15): the wolf topples and fades.
 
 ### 7. The pacing director
 
@@ -276,7 +276,7 @@ Phase 3 needs none of the slice to start, and none of its packages depends on it
 ## Open questions
 
 1. **The day's length.** The slice runs at 1× and places the start before dusk. Does the playtest argue for D-159's compressed day (b) instead, so a session sees dusk without the start trick?
-2. **Combat's feel.** Should later combat feel more action-oriented? Section 13 and D-054 say tab-target; the recommendation (D-716) keeps the rules tab-target and puts feel into timing, hit-stop, telegraphed lunges a sidestep can avoid for reduced damage, and the animation. Reopen after the playtest of WP-2.132.
+2. **Combat's feel.** Should later combat feel more action-oriented? Section 13 and D-054 say tab-target; the recommendation (D-716) keeps the rules tab-target and puts feel into timing, hit-stop, telegraphed lunges a sidestep can avoid for reduced damage, and the animation. Reopen after the playtest of WP-2.132. _Note, 2026-12-25:_ no lunge is sidestepped. Niklas: "We're not doing an action rpg, so dodging is not manual just like swings are not" (D-1066). The rest of D-716 holds.
 3. **The asset rule's reach.** Nornir loads CC0 meshes (D-698). Does that stay a game-side exception, or does P-020's toy rig return when generated peoples need generated bodies (phase 3's cultures)?
 4. **The slope limit's numbers.** 40°, 46° and the 0.35 m step are guesses until the walkability field shows how much of seed 1983's upland they close.
 5. **Wolves at night.** Failure at nightfall is abrupt. An alternative: night is allowed and the wolves grow bolder and more numerous, so dusk is pressure rather than a wall.

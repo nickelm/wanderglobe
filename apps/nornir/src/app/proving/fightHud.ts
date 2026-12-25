@@ -3,21 +3,37 @@
  * slice's own interface, the fight is shown in the shell's panel style (dark translucent, white
  * monospaced text, amber for what needs the eye, square corners).
  *
- * - **Frames.** The player's health and vigor, and _In combat_ while it lasts; the target's name,
+ * - **Frames.** The player's health and vigor, _In combat_ while it lasts, how often it swings and
+ *   how hard, and what makes the swing (`swingText.ts`, WP-2.172); the target's name,
  *   health, its mood where its kind has one (a bärsärk roaring, an ulvhedin howling, raging or
- *   spent, WP-2.161), distance, what the auto-attack waits for, a slow and its seconds, and whether
- *   it fights back. The × clears the target, as Escape does.
+ *   spent, WP-2.161), distance, what the auto-attack waits for, a slow and its seconds, whether
+ *   it fights back, and its swing while something hastens it, slows it or gives it strength. The ×
+ *   clears the target, as Escape does.
+ * - **The next blow.** Several seconds lie between two: a thin line over the bar fills until the
+ *   weapon may swing again, and is bright where it then will, dull where the target is out of reach,
+ *   behind or not there. Where styles go with the swing (WP-2.173) it is pale for a plain blow and
+ *   thicker and of the held style's color for that one, and hatched where the blow waits.
  * - **The bar.** _Strike_ (1), _Hamstring cut_ (2), _Second wind_ (3) and _Target_ (Tab), each
  *   a button for the mouse and the thumb: its cost, the cooldown sweeping down over it with its
- *   seconds, dimmed while vigor is short, red while the target is out of reach or behind.
+ *   seconds, dimmed while vigor is short, red while the target is out of reach or behind. A style
+ *   that goes with the swing asks for neither target nor cooldown: its button is dim where the vigor
+ *   will not suffice by the next swing, its cost is that of the swing it would go with, by weapon and
+ *   haste, and while it is held it has a thick border in its color and a word, _next_, _waits_ or
+ *   _short_ (`styleText.ts`).
  * - **Refusals.** Every refusal's reason, in the middle of the view, fading after two seconds.
- * - **Numbers.** Damage, heals, a slow and a miss float up from the head of whoever took them. A
- *   critical hit's is larger and of a color of its own, whoever landed it (D-1029).
+ * - **Numbers.** Damage, heals and a slow float up from the head of whoever took them. A
+ *   critical hit's is larger and of a color of its own, whoever landed it (D-1029). A hit that a
+ *   style went with is one number, with the style's part in small under it (_Strike +46_), or that
+ *   it slowed.
  * - **A fall.** _You have fallen_ and a _Rise_ button.
  */
 import type { Vec3d } from '@nickelm/wanderglobe/core';
-import { ABILITY_IDS } from '../../game/combat';
-import type { AbilityId, Combat, CombatEvent, SwingState } from '../../game/combat';
+import { ABILITY_IDS, isStyle } from '../../game/combat';
+import type { AbilityId, Combat, CombatEvent, Fighter, SwingState } from '../../game/combat';
+import { abilityLook, hitWords, styleColor, swingLook } from './styleText';
+import { swingsOtherwise, swingWords } from './swingText';
+import type { AbilityLook } from './styleText';
+import type { SwingWords } from './swingText';
 
 export interface HudActions {
   ability(a: AbilityId): void;
@@ -33,7 +49,12 @@ interface Float {
   el: HTMLDivElement;
   id: string;
   born: number;
+  /** How far the next one over it is moved up (px). */
+  tall: number;
 }
+
+/** What a number takes of the height as another comes over it (px): plain, critical, a line under it. */
+const FLOAT_TALL = { plain: 18, critical: 32, part: 13 };
 
 const FLOAT_LIFE = 1.1;
 const REFUSAL_LIFE = 2;
@@ -55,23 +76,34 @@ export class FightHud {
   readonly el: HTMLDivElement;
   /** Every refusal shown, oldest first, for the browser tools (`?dev`). */
   readonly refusalLog: { time: number; action: string; reason: string; text: string }[] = [];
-  /** The last hits, oldest first, for the browser tools (`?dev`): who, whom, how much, critical. */
+  /**
+   * The last hits, oldest first, for the browser tools (`?dev`): who, whom, how much, critical, what
+   * of it was a style's that went with the swing, and all of it in words.
+   */
   readonly hitLog: {
     time: number;
     id: string;
     target: string;
     amount: number;
     critical: boolean;
+    style?: number;
+    text: string;
   }[] = [];
   /** What a fighter's host says of its mood, for the target's line; null for nothing to say. */
   moodOf: ((id: string) => string | null) | null = null;
+  /** Whether the player's hands are empty: they strike as the plain weapon does. */
+  bare = false;
   private readonly playerHealth: Bar;
   private readonly playerVigor: Bar;
   private readonly combatFlag: HTMLDivElement;
+  private readonly playerSwing: SwingLines;
+  private readonly swingLine: HTMLDivElement;
+  private readonly swingFill: HTMLDivElement;
   private readonly targetFrame: HTMLDivElement;
   private readonly targetName: HTMLDivElement;
   private readonly targetHealth: Bar;
   private readonly targetLine: HTMLDivElement;
+  private readonly targetSwing: SwingLines;
   private readonly buttons = new Map<AbilityId, AbilityButton>();
   private readonly refusal: HTMLDivElement;
   private refusalAt = -Infinity;
@@ -97,7 +129,8 @@ export class FightHud {
     meName.appendChild(this.combatFlag);
     this.playerHealth = new Bar('pg-health');
     this.playerVigor = new Bar('pg-vigor');
-    me.append(meName, this.playerHealth.el, this.playerVigor.el);
+    this.playerSwing = new SwingLines();
+    me.append(meName, this.playerHealth.el, this.playerVigor.el, ...this.playerSwing.lines);
 
     this.targetFrame = div('pg-unit pg-target');
     const head = div('pg-unit-name');
@@ -114,22 +147,26 @@ export class FightHud {
     head.append(this.targetName, close);
     this.targetHealth = new Bar('pg-health pg-foe');
     this.targetLine = div('pg-unit-line');
-    this.targetFrame.append(head, this.targetHealth.el, this.targetLine);
+    this.targetSwing = new SwingLines();
+    this.targetFrame.append(head, this.targetHealth.el, this.targetLine, ...this.targetSwing.lines);
     this.targetFrame.hidden = true;
     frames.append(me, this.targetFrame);
 
     const bar = div('pg-bar');
     ABILITY_IDS.forEach((id, i) => {
-      const a = combat.n.abilities[id];
-      const b = new AbilityButton(String(i + 1), a.name, a.vigor > 0 ? `${a.vigor}` : '', () =>
-        actions.ability(id),
-      );
+      const { name } = combat.n.abilities[id];
+      const b = new AbilityButton(String(i + 1), name, () => actions.ability(id));
+      if (isStyle(id)) b.el.style.setProperty('--pg-style', styleColor(id));
       this.buttons.set(id, b);
       bar.appendChild(b.el);
     });
-    const tab = new AbilityButton('Tab', 'Target', '', () => actions.tab());
+    const tab = new AbilityButton('Tab', 'Target', () => actions.tab());
     tab.el.classList.add('pg-tab');
     bar.appendChild(tab.el);
+    this.swingLine = div('pg-swing');
+    this.swingFill = div('pg-swing-fill');
+    this.swingLine.append(this.swingFill);
+    bar.appendChild(this.swingLine);
 
     this.refusal = div('pg-refusal');
     this.floatLayer = div('pg-floats');
@@ -174,8 +211,16 @@ export class FightHud {
           const { time, id, target, amount } = e;
           const critical = e.critical === true;
           const kind = target === this.playerId ? 'hurt' : 'dealt';
-          this.float(target, `${amount}`, critical ? `${kind} pg-critical` : kind, now);
-          this.hitLog.push({ time, id, target, amount, critical });
+          const w = hitWords(e, this.combat);
+          this.float(
+            target,
+            w.amount,
+            critical ? `${kind} pg-critical` : kind,
+            now,
+            w.part,
+            w.color,
+          );
+          this.hitLog.push({ time, id, target, amount, critical, style: e.style, text: w.log });
           if (this.hitLog.length > HIT_LOG) this.hitLog.shift();
           break;
         }
@@ -186,10 +231,9 @@ export class FightHud {
           if (e.amount >= 0.5) this.float(e.target, `+${Math.round(e.amount)}`, 'heal', now);
           break;
         case 'slow':
-          this.float(e.target, 'Slowed', 'slow', now);
-          break;
-        case 'miss':
-          if (e.reason === 'evaded') this.float(e.target, 'Missed', 'miss', now);
+          // The cut that goes with the swing says so under its own number.
+          if (e.hit) this.under(e.target, 'Slowed', styleColor('hamstring'));
+          else this.float(e.target, 'Slowed', 'slow', now);
           break;
       }
     }
@@ -203,6 +247,13 @@ export class FightHud {
     this.playerVigor.set(me.vigor, c.n.vigor.max);
     this.combatFlag.textContent = me.inCombat ? 'in combat' : '';
     this.fallen.hidden = !me.dead;
+    this.playerSwing.show(c, me, this.bare);
+    this.swingFill.style.transform = `scaleX(${c.swingShare(this.playerId).toFixed(3)})`;
+    const line = swingLook(c, this.playerId);
+    this.swingLine.classList.toggle('pg-on', line.goes);
+    this.swingLine.classList.toggle('pg-trial', line.trial);
+    this.swingLine.classList.toggle('pg-with', line.color !== null);
+    if (line.color) this.swingLine.style.setProperty('--pg-style', line.color);
 
     const t = me.target === null ? null : c.get(me.target);
     this.targetFrame.hidden = t === null;
@@ -219,23 +270,14 @@ export class FightHud {
       if (slow > 0) parts.push(`slowed ${Math.ceil(slow)} s`);
       if (t.target === this.playerId && !t.dead) parts.push('fights back');
       setText(this.targetLine, parts.join(' · '));
+      this.targetSwing.show(c, !t.dead && swingsOtherwise(t) ? t : null);
     }
 
     for (const [id, b] of this.buttons) {
-      const r = c.check(this.playerId, id);
       const left = c.cooldown(this.playerId, id);
       const total = Math.max(c.n.globalCooldown, c.n.abilities[id].cooldown);
       b.cooldown(left, left > c.n.globalCooldown ? c.n.abilities[id].cooldown : total);
-      const reason = r?.reason;
-      b.el.classList.toggle('pg-short', reason === 'vigor' || reason === 'dead');
-      b.el.classList.toggle(
-        'pg-out',
-        reason === 'range' ||
-          reason === 'facing' ||
-          reason === 'noTarget' ||
-          reason === 'targetDead' ||
-          reason === 'sight',
-      );
+      b.show(abilityLook(c, this.playerId, id, b.key));
     }
 
     const age = now - this.refusalAt;
@@ -269,15 +311,63 @@ export class FightHud {
     }
   }
 
-  private float(id: string, text: string, kind: string, now: number): void {
+  /** `part`: a line in small under the text, in `color`. */
+  private float(
+    id: string,
+    text: string,
+    kind: string,
+    now: number,
+    part = '',
+    color: string | null = null,
+  ): void {
     const el = div(`pg-float pg-${kind}`);
     el.textContent = text;
     // Numbers that come together stack a little.
-    const same = this.floats.filter((f) => f.id === id && now - f.born < 0.3).length;
-    el.style.marginTop = `${-18 * same}px`;
+    let over = 0;
+    for (const f of this.floats) if (f.id === id && now - f.born < 0.3) over += f.tall;
+    el.style.marginTop = `${-over}px`;
     this.floatLayer.appendChild(el);
-    this.floats.push({ el, id, born: now });
+    const tall = kind.includes('critical') ? FLOAT_TALL.critical : FLOAT_TALL.plain;
+    this.floats.push({ el, id, born: now, tall });
+    if (part) this.under(id, part, color);
     while (this.floats.length > 24) this.floats.shift()!.el.remove();
+  }
+
+  /** Puts a line in small under the last number of a fighter. */
+  private under(id: string, text: string, color: string | null): void {
+    const f = this.floats.findLast((x) => x.id === id);
+    if (!f) return;
+    const line = div('pg-part');
+    line.textContent = text;
+    if (color) line.style.color = color;
+    f.el.appendChild(line);
+    f.tall += FLOAT_TALL.part;
+  }
+}
+
+/** A line that breaks between its facts alone: a range and a number's name stay in one piece. */
+const whole = (text: string): string =>
+  text.replaceAll('–', '\u2060–\u2060').replace(/ (?=[−+\d]|s\b)/g, '\u00a0');
+
+/** A fighter's swing and what makes it, in two lines, written anew when something of it changes. */
+class SwingLines {
+  readonly lines = [
+    div('pg-unit-line pg-swings'),
+    div('pg-unit-line pg-swings pg-swing-made'),
+  ] as const;
+  private readonly last: unknown[] = [];
+
+  /** Of nobody, there are no lines. */
+  show(c: Combat, f: Fighter | null, bare = false): void {
+    const [swing, made] = this.lines;
+    const now = f ? [f.id, f.spec.swing, f.haste + f.swift, f.might, f.critical, bare] : [null];
+    if (now.length === this.last.length && now.every((x, i) => x === this.last[i])) return;
+    this.last.splice(0, this.last.length, ...now);
+    const words: SwingWords = f ? swingWords(c.explain(f.id), bare) : { swing: '', made: '' };
+    swing.textContent = whole(words.swing);
+    made.textContent = whole(words.made);
+    swing.hidden = words.swing === '';
+    made.hidden = words.made === '';
   }
 }
 
@@ -307,9 +397,15 @@ class AbilityButton {
   readonly el: HTMLButtonElement;
   private readonly sweep: HTMLDivElement;
   private readonly secs: HTMLDivElement;
+  private readonly badge: HTMLDivElement;
+  private readonly cost: HTMLDivElement;
   private lastSecs = '';
 
-  constructor(key: string, name: string, cost: string, act: () => void) {
+  constructor(
+    readonly key: string,
+    name: string,
+    act: () => void,
+  ) {
     this.el = document.createElement('button');
     this.el.type = 'button';
     this.el.className = 'pg-ability';
@@ -317,15 +413,28 @@ class AbilityButton {
     k.textContent = key;
     const n = div('pg-name');
     n.textContent = name;
-    const c = div('pg-cost');
-    c.textContent = cost;
+    this.cost = div('pg-cost');
     this.sweep = div('pg-sweep');
     this.secs = div('pg-secs');
-    this.el.append(this.sweep, k, n, c, this.secs);
+    this.badge = div('pg-badge');
+    this.el.append(this.sweep, k, n, this.cost, this.secs, this.badge);
     this.el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       act();
     });
+  }
+
+  show(look: Readonly<AbilityLook>): void {
+    const { classList } = this.el;
+    classList.toggle('pg-short', look.short);
+    classList.toggle('pg-out', look.out);
+    classList.toggle('pg-held', look.held);
+    setText(this.badge, look.badge);
+    setText(this.cost, look.cost);
+    if (this.el.title !== look.title) this.el.title = look.title;
+    const pressed = String(look.held);
+    if (this.el.getAttribute('aria-pressed') !== pressed)
+      this.el.setAttribute('aria-pressed', pressed);
   }
 
   /** `left` seconds of a cooldown of `total` seconds. */

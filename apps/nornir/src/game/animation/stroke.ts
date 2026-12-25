@@ -2,11 +2,19 @@
  * When a blow goes forward (WP-2.166): from the clip alone, once. A blow draws the weapon back,
  * holds it there and lets it go; the trace is of the last. The moment is where the tip, followed
  * back from the blow's landing, was last nearly at rest, in the clip's own time, so that it holds
- * whatever the length of the wind-up the rules give it.
+ * whatever the length of the wind-up the rules give it. The animator lengthens a wind-up by what
+ * is before that moment and never by the stroke (`gatheredAt`, WP-2.172).
  */
-import { createModelPose, createPose, createProportions } from '../../game/animation';
-import { forwardKinematics, sampleClip } from '../../game/animation';
-import type { AnimClip, Rig } from '../../game/animation';
+import type { AnimClip } from './clip';
+import { rotate } from './math';
+import {
+  createModelPose,
+  createPose,
+  createProportions,
+  forwardKinematics,
+  sampleClip,
+} from './pose';
+import type { Rig } from './rig';
 
 export const STROKE = {
   /** The clip is read this finely (1/s). */
@@ -21,6 +29,8 @@ export const STROKE = {
   through: 0.3,
   /** Where the tip is taken, from the hand along the haft (m). */
   tip: 0.7,
+  /** The weapon is gathered this long before it goes forward (s): the last of the drawing back. */
+  gathered: 0.04,
 } as const;
 
 /** The forward part of a blow, in its clip's time (s). */
@@ -45,8 +55,18 @@ export function strokeOf(
 ): Stroke {
   let of = known.get(clip);
   if (!of) known.set(clip, (of = new Map()));
-  const have = of.get(bone);
-  if (have) return have;
+  let stroke = of.get(bone);
+  if (!stroke) of.set(bone, (stroke = measure(clip, rig, bone, axis, lands)));
+  return stroke;
+}
+
+function measure(
+  clip: AnimClip,
+  rig: Rig,
+  bone: number,
+  axis: readonly number[],
+  lands: number,
+): Stroke {
   const S = STROKE;
   const pose = createPose(rig);
   const model = createModelPose(rig);
@@ -84,7 +104,38 @@ export function strokeOf(
   while (from > 0 && speed[from] > S.rest * speed[peak]) from--;
   let to = Math.max(0, peak);
   while (to < n - 1 && (speed[to] > S.rest * speed[peak] || at(to) < lands)) to++;
-  const stroke = { from: at(from), lands, to: at(to) };
-  of.set(bone, stroke);
-  return stroke;
+  return { from: at(from), lands, to: at(to) };
+}
+
+/** The way a haft lies in the hand `bone`, from its little finger to its index, in its frame. */
+function gripIn(rig: Rig, left: boolean): readonly number[] {
+  const r = rig.role;
+  const [hand, index, pinky] = left
+    ? [r.handL, r.index1L, r.pinky1L]
+    : [r.handR, r.index1R, r.pinky1R];
+  if (index < 0 || pinky < 0) return [0, 1, 0];
+  const { restModelT: t, restModelR: q } = rig;
+  const way = [0, 1, 2].map((k) => t[index * 3 + k] - t[pinky * 3 + k]);
+  const long = Math.hypot(way[0], way[1], way[2]) || 1;
+  const out = [0, 0, 0];
+  const back = [-q[hand * 4], -q[hand * 4 + 1], -q[hand * 4 + 2], q[hand * 4 + 3]];
+  rotate(out, 0, back, 0, way[0] / long, way[1] / long, way[2] / long);
+  return out;
+}
+
+const gathered = new WeakMap<AnimClip, number>();
+
+/**
+ * Up to when a blow that lands at `lands` is drawn back (s of the clip): the pose that a wind-up
+ * longer than the clip's own is held in. Its stroke, from there to the landing, is as recorded.
+ */
+export function gatheredAt(clip: AnimClip, rig: Rig, lands: number): number {
+  let at = gathered.get(clip);
+  if (at === undefined) {
+    const left = clip.markers.strikes === 'left';
+    const bone = left ? rig.role.handL : rig.role.handR;
+    const { from } = measure(clip, rig, bone, gripIn(rig, left), lands);
+    gathered.set(clip, (at = Math.max(0, from - STROKE.gathered)));
+  }
+  return at;
 }

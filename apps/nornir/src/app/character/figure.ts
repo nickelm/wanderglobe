@@ -715,6 +715,7 @@ export class CharacterFigure {
       const people = bodyById(look.people)!;
       this.body.setProportions(bodyProportions(rig, look, people, measures));
       this.body.carriage = carriageOf(rig, people);
+      this.body.restless = shapeById(look.people) !== null;
     }
     this.measure(look);
     const { rig } = this.body;
@@ -785,6 +786,7 @@ export class CharacterFigure {
     return new CharacterAnimator(this.clipsFor(frame, look), {
       proportions: bodyProportions(rig, look, people, measures),
       stagger: this.options.stagger ?? 0,
+      restless: shapeById(look.people) !== null,
       ...(carriage ? { carriage } : {}),
     });
   }

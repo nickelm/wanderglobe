@@ -1,6 +1,6 @@
 # P-056: The bärsärk and its shapes
 
-Status: in build order (WP-2.164 to WP-2.166 done; WP-2.169 the wolf awaits sign-off; WP-2.170 and WP-2.171 the boar and the stag; the class waits for phase 5)
+Status: in build order (WP-2.164 to WP-2.166 and WP-2.169, the wolf, done; WP-2.170 and WP-2.171 the boar and the stag; the class waits for phase 5)
 Date: 2026-12-24
 Origin: Niklas, 2026-12-24: "I like the DAoC berserker; dual wield and goes into bear mode. We could have schools of berserk: wolf, bear, stag, etc. I don't like the shield bite."
 Phase: 2 (the foe), 5 (a class of the player's)
@@ -32,6 +32,8 @@ The three first keep to D-916 (each being true to its own sources). The word for
 | Varghamn  | Fast, stronger with others of its shape near; howls them closer | Little armor, weak alone      |
 | Galthamn  | A charge in a straight line that knocks down                    | A charge that misses costs it |
 | Hjorthamn | Long leaps, breaks out of a ring, reach by its antlers          | Light blows, must keep moving |
+
+_Note, 2026-12-25:_ by D-1066 no blow is stepped out of once it has begun, and so a charge goes to its target and does not miss. What it costs the galt instead is to be settled in WP-2.170.
 
 **What is drawn.** (a) A beast on two legs that keeps its weapons, on the present rig: every clip, blow and weapon works, and a new shape is a head, a coat and a tail over the same body. (b) The animal on four legs: the wolf is there, the CC0 animal pack has a stag and no bear or boar, and nothing can hold a weapon. (c) A person in the animal's skin with its head for a hood, and no change of shape.
 

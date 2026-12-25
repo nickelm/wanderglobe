@@ -3,22 +3,25 @@
  * with their numbers in one table, the events their host draws, and the refusals' words.
  */
 export { Combat, Fighter } from './combat';
-export type { CombatOptions, FighterSpec, Side, SwingSpec, SwingState } from './combat';
-export { NO_GIFT, SHAPE_GIFTS, SHAPE_RULE, ShapeClock } from './shapeClock';
+export type { CombatOptions, FighterSpec, Side, StyleAccount, SwingState } from './combat';
+export { playerSwing } from './weapon';
+export type { SwingAccount, SwingSpec } from '../rules';
+export { IN_SHAPE, NO_SHAPE, SHAPE_GIFTS, SHAPE_RULE, ShapeClock } from './shapeClock';
 export type { ShapeGift, ShapeRule } from './shapeClock';
 export { querySight, SIGHT } from './sight';
 export { refusalText } from './events';
 export type {
   CombatAction,
   CombatEvent,
+  HeldHow,
   MissReason,
   Refusal,
   RefusalReason,
   TargetHow,
 } from './events';
-export { ABILITY_IDS, COMBAT } from './numbers';
-export type { AbilityId, AttackId, CombatNumbers } from './numbers';
-export { clawColors, CRITICAL_TRACE, shapeMark, STYLE_TRACES, traceOf } from './traces';
+export { ABILITY_IDS, COMBAT, isStyle } from './numbers';
+export type { AbilityId, AttackId, CombatNumbers, StyleId, StyleMode } from './numbers';
+export { CRITICAL_COLORS, CRITICAL_TRACE, shapeMark, STYLE_TRACES, traceOf } from './traces';
 export type {
   ClawTrace,
   EdgeTrace,

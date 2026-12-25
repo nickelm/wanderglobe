@@ -6,6 +6,8 @@
  * hands: they push out what the off hand holds, and an off-hand piece pushes them out. A second
  * one-handed weapon goes in the off hand only beside a one-handed main weapon.
  */
+import { isWeapon } from '../rules';
+import type { WeaponTypeId } from '../rules';
 import { itemType, partFitsPeople, slotFitsPeople } from './catalog';
 import type { ItemType, PartCatalog, Wearer } from './catalog';
 import { BODY_REGIONS, EQUIPMENT_VERSION, SLOTS } from './types';
@@ -175,6 +177,16 @@ export function socketedItems(equipment: Equipment): { slot: Slot; item: Item; s
     out.push({ slot: 'offHand', item: offHand, socket: OFF_HAND_SOCKETS[off][at] });
   if (back) out.push({ slot: 'back', item: back, socket: BACK_SOCKET });
   return out;
+}
+
+/**
+ * The weapons in the hands, the main one's first, by the ids that the rules of swing and blow know
+ * them by (`../rules`): none, one, or one in each. A shield, a tome and an orb are no weapons, and a
+ * sheathed weapon counts, for whoever strikes draws it.
+ */
+export function heldWeapons(equipment: Equipment): WeaponTypeId[] {
+  const { mainHand, offHand } = equipment.items;
+  return [mainHand, offHand].flatMap((i) => (i && isWeapon(i.type) ? [i.type] : []));
 }
 
 /** The weapon class that animates the body; `unarmed` with empty hands or a sheathed weapon. */

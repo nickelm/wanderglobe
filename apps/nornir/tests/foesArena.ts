@@ -8,7 +8,7 @@
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { CharacterController, CHARACTER_TUNING } from '../src/game/character/controller';
 import { Combat } from '../src/game/combat';
-import type { CombatEvent, CombatNumbers, Fighter } from '../src/game/combat';
+import type { CombatEvent, CombatNumbers, Fighter, StyleId, StyleMode } from '../src/game/combat';
 import { Foes } from '../src/game/foes';
 import type { FOES } from '../src/game/foes';
 import type { Foe, FoeEvent, FoeKindId, FoeOverlay, SpawnOptions } from '../src/game/foes';
@@ -35,6 +35,8 @@ export interface FoesArenaOptions {
   combat?: CombatNumbers;
   /** The foes' table, for a test of its own; `FOES` if left out. */
   numbers?: typeof FOES;
+  /** When the player's styles strike; at once if left out. */
+  styles?: StyleMode;
 }
 
 /** Anything that stands on a controller: a foe, a wolf. */
@@ -46,7 +48,7 @@ export function foesArena(layout: ProvingLayout = testLayout(), opts: FoesArenaO
   const seed = opts.seed ?? 1983;
   const attempt = opts.attempt ?? 1;
   const ground = new ProvingGround(layout);
-  const combat = new Combat({ seed, attempt, ...(opts.combat ? { numbers: opts.combat } : {}) });
+  const combat = new Combat({ seed, attempt, numbers: opts.combat, styles: opts.styles });
   combat.add(combat.playerSpec());
   const field = opts.obstacles ? provingObstacles(ground) : null;
   if (field && opts.followed) {
@@ -195,17 +197,14 @@ interface Hostile extends Stander {
  * A simple scripted player (the wolves' `fightBack`, over foes and wolves alike): it stands its
  * ground, takes the nearest living hostile as its target and faces it, uses _Second wind_ under
  * 45% health, _Hamstring cut_ on a fleeing one in reach, and _Strike_ whenever vigor allows; the
- * auto-attack runs throughout. With `dodge`, it steps back out of every blow it sees coming whose
- * wind-up is `dodge` s or longer, `react` s after the wind-up began (at once if left out, which
- * no person does); with `pursue`, it runs after a target that flees.
+ * auto-attack runs throughout. Where styles go with the swing it holds them as it would strike with
+ * them, and lets none go. With `pursue` it runs after a target that flees; with `away` it backs
+ * away from its target all the time, and strikes whenever it may.
  */
 export function fightBack(
   a: FoesArena,
-  opts: { dodge?: number; react?: number; pursue?: boolean } = {},
+  opts: { pursue?: boolean; away?: boolean } = {},
 ): () => void {
-  /** The blows it steps back from: from when, and until they land (s). */
-  let backs: { from: number; to: number }[] = [];
-  let seen = 0;
   return () => {
     const c = a.combat;
     const me = a.player;
@@ -236,19 +235,9 @@ export function fightBack(
     const p = a.at();
     const q = a.at(target);
     a.pc.heading = Math.atan2(q.x - p.x, q.y - p.y);
-    if (opts.dodge !== undefined) {
-      // A blow coming whose wind-up is long enough to read: back out of it at a run.
-      for (; seen < a.events.length; seen++) {
-        const e = a.events[seen];
-        if (e.type === 'windup' && e.target === 'player' && e.duration >= opts.dodge)
-          backs.push({ from: e.time + (opts.react ?? 0), to: e.time + e.duration });
-      }
-      backs = backs.filter((b) => c.time < b.to);
-      if (backs.some((b) => c.time >= b.from)) {
-        a.pc.input.forward = -1;
-        a.pc.input.run = true;
-        return;
-      }
+    if (opts.away && target.state !== 'flee') {
+      a.pc.input.forward = -1;
+      a.pc.input.run = true;
     }
     if (c.distance(me, target.fighter) > c.n.melee.reach) {
       if (opts.pursue && target.state === 'flee') {
@@ -259,9 +248,11 @@ export function fightBack(
     }
     if (me.health < 0.45 * me.spec.health && c.check('player', 'secondWind') === null)
       c.use('player', 'secondWind');
-    else if (target.state === 'flee' && c.check('player', 'hamstring') === null)
-      c.use('player', 'hamstring');
-    else if (c.check('player', 'strike') === null) c.use('player', 'strike');
+    else {
+      const style = (s: StyleId) =>
+        me.held === s || (c.check('player', s) === null && c.use('player', s));
+      if (!(target.state === 'flee' && style('hamstring'))) style('strike');
+    }
   };
 }
 
@@ -290,18 +281,19 @@ export function scriptedFight(
   seed: number,
   attempt: number,
   opts: {
-    dodge?: number;
-    react?: number;
     pursue?: boolean;
+    away?: boolean;
     limit?: number;
     night?: boolean;
     off?: number;
     /** The foes' table, for a test of its own. */
     numbers?: typeof FOES;
+    /** When the player's styles strike; at once if left out. */
+    styles?: StyleMode;
   } = {},
 ): FightResult {
-  const { numbers } = opts;
-  const a = foesArena(testLayout(), { seed, attempt, ...(numbers ? { numbers } : {}) });
+  const { numbers, styles } = opts;
+  const a = foesArena(testLayout(), { seed, attempt, numbers, styles });
   a.foes.night = opts.night ?? false;
   a.place(0, 0, 0);
   a.spawn(kind, 0, opts.off ?? 12, spawn);
@@ -338,4 +330,34 @@ export function scriptedFight(
     killed: a.events.filter((e) => e.type === 'death' && e.id.startsWith('foe-')).length,
     fled: a.foeEvents.filter((e) => e.type === 'state' && e.state === 'flee').length,
   };
+}
+
+/**
+ * A fight to the end against a pack of `n` vargar 12 m off, a jättevarg above them if `leader`, by
+ * the same scripted player as the foes' (`scriptedFight`): with `pursue` it runs after a varg that
+ * flees, as most who play do, and is bitten by the others meanwhile. The wolves' own script
+ * (`wolvesArena.ts`) stands and heals until the last of them comes back.
+ */
+export function scriptedPack(
+  n: number,
+  seed: number,
+  attempt: number,
+  opts: { leader?: boolean; pursue?: boolean; away?: boolean; styles?: StyleMode } = {},
+): { won: boolean; time: number; health: number; lowest: number; bites: number } {
+  const a = foesArena(testLayout(), { seed, attempt, styles: opts.styles });
+  a.place(0, 0, 0);
+  a.wolves.spawn(a.ground.direction(0, 12), n, { leader: opts.leader ?? false });
+  const script = fightBack(a, opts);
+  let lowest = a.player.health;
+  const each = () => {
+    script();
+    lowest = Math.min(lowest, a.player.health);
+  };
+  const t0 = a.runUntil(5, () => a.wolves.all.some((w) => w.fighting), each);
+  const over = () =>
+    a.player.dead ||
+    a.wolves.all.every((w) => w.removed || !w.alive || w.state === 'rest' || w.state === 'return');
+  const t = t0 + a.runUntil(120, over, each);
+  const bites = a.events.filter((e) => e.type === 'hit' && e.target === 'player').length;
+  return { won: !a.player.dead, time: t, health: a.player.health, lowest, bites };
 }

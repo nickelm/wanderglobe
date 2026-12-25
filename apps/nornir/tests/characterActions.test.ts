@@ -301,6 +301,7 @@ describe('the real rules', () => {
         .scale(ground.radius + ground.elevation);
       combat.pose('player', near, 180 * DEG);
       combat.select('player', dummies[0].spec.id);
+      combat.get(dummies[0].spec.id).health = 1e6; // it stands through the test
       const acts = new CombatDrive({ id: 'player' });
       const [hits, swings]: number[][] = [[], []];
       for (let n = 0; n < 9 * rate; n++) {
@@ -463,6 +464,8 @@ describe('a weapon in each hand', () => {
       return items && [items.mainHand?.type, items.offHand?.type];
     };
     expect(types('dual')).toEqual(['axe', 'axe']);
+    // One of one hand's that no start has, alone too: the fastest weapon there is (D-1068).
+    for (const one of ['dagger', 'mace']) expect(types(one), one).toEqual([one, undefined]);
     expect(types('sword.dagger')).toEqual(['sword', 'dagger']);
     expect(types('dagger.mace')).toEqual(['dagger', 'mace']);
     for (const not of ['sword.maul', 'sword.', 'sword.axe.mace', 'shield.sword', 'x.y'])

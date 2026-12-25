@@ -4,8 +4,8 @@
  * proving grounds of each test's own pieces, beside the wolves' (`wolves.test.ts`). Rest and
  * patrol round the home; aggro by distance, day and night, and line of sight; the shout and the
  * group's assist; the chase's speed, a player who outruns it and Hamstring cut's slow; the blow,
- * its wind-up and the step out of it; the slots side by side; the refuges where the chase ends;
- * the flight past the home and the return; the leash and reset; death and removal; the troll's
+ * its wind-up and that a foe turns with its target and follows it meanwhile; the slots side by side;
+ * the refuges where the chase ends; the flight past the home and the return; the leash and reset; death and removal; the troll's
  * body, its blow, its slow turn and that it never flees; the overlays' seam; the save rule's
  * count; a fight replayed from its seed; the scripted fights; the dozen at its spots on the
  * proving ground; and the cost of twelve, the mixed dozen and twelve rövare.
@@ -15,6 +15,7 @@ import { bodyCapsule } from '../src/game/character/appearance';
 import { peopleById } from '../src/game/character/peoples';
 import { FOE_OVERLAYS, foeKind, FOES } from '../src/game/foes';
 import type { Foe, FoeOverlay, FoeState } from '../src/game/foes';
+import { attributesOf, swingTime, WEAPONS } from '../src/game/rules';
 import { PROVING_DOZEN, PROVING_LAYOUT, provingFoeCount } from '../src/game/proving';
 import { fightState, saveRefusal } from '../src/game/save';
 import { DEG, DT, fightBack, foesArena, scriptedFight, testLayout } from './foesArena';
@@ -22,6 +23,8 @@ import type { FoesArena } from './foesArena';
 
 const ROVARE = FOES.variants.rovare;
 const TROLL = FOES.variants['rovare.troll'];
+/** From one blow of a troll's maul to the next (s). */
+const TROLL_SWING = swingTime(WEAPONS.maul.speed, attributesOf('troll').quickness);
 
 const hitsOnPlayer = (a: FoesArena) =>
   a.events.filter(
@@ -257,80 +260,97 @@ describe('foes: the chase and the blow', () => {
     expect(hitsOnPlayer(a)).toHaveLength(0);
   });
 
-  it('strike every 2.2 s for 14 to 18 after a 0.5 s wind-up, within 1.8 m', () => {
+  it('strike as their weapons have it after a 0.5 s wind-up, 1.4 m from their target', () => {
     const a = foesArena();
     a.place(0, 0, 0);
-    a.spawn('rovare', 0, 12, { count: 1 });
-    a.run(14);
+    const [one] = a.spawn('rovare', 0, 12, { count: 1 }).foes;
+    // What is drawn for it: a sword, an axe or a mace, or a dagger (`rules.test.ts`).
+    const { interval, damage, made } = one.fighter.spec.swing!;
+    expect(interval).toBeCloseTo(0.98 * WEAPONS[made!.weapons[0]].speed, 9);
+    a.run(20);
     const blows = hitsOnPlayer(a);
     expect(blows.length).toBeGreaterThan(4);
     for (const b of blows) {
-      expect(b.amount).toBeGreaterThanOrEqual(14);
-      expect(b.amount).toBeLessThanOrEqual(18);
+      expect(b.amount).toBeGreaterThanOrEqual(Math.round(damage[0]));
+      expect(b.amount).toBeLessThanOrEqual(Math.round(damage[1]));
     }
     const times = blows.map((b) => b.time);
-    for (let i = 1; i < times.length; i++) expect(times[i] - times[i - 1]).toBeCloseTo(2.2, 1);
+    for (let i = 1; i < times.length; i++) expect(times[i] - times[i - 1]).toBeCloseTo(interval, 1);
     const w = a.events.find((e) => e.type === 'windup' && e.id === blows[0].id);
     expect(w && w.type === 'windup' ? w.duration : 0).toBe(0.5);
-    // It stands 0.4 m inside its reach, between the bodies' surfaces, facing the player.
+    // It stands well inside its reach, facing the player.
     const [f] = a.foes.all;
     const gap = a.combat.distance(f.fighter, a.player);
-    expect(gap).toBeLessThanOrEqual(ROVARE.swing.reach);
-    expect(gap).toBeGreaterThan(ROVARE.swing.reach - ROVARE.slot.inside - ROVARE.slot.hold - 0.1);
+    expect(ROVARE.stand).toBe(1.4);
+    expect(Math.abs(gap - ROVARE.stand)).toBeLessThan(ROVARE.slot.hold + 0.1);
     expect(a.combat.offFacing(f.fighter, a.player)).toBeLessThan(10 * DEG);
   });
 
-  it('plant their feet for the wind-up, and miss a player who steps beyond reach and a meter', () => {
-    /** The player backs off at its backpedal from the blow's announcement; what the blow did. */
-    const blow = (people: string, backOff: boolean) => {
+  it('begin a blow from as far as the player may, and close in as it comes', () => {
+    for (const people of ['human', 'dvarg', 'alv', 'vatte', 'troll']) {
+      const a = foesArena();
+      a.place(0, 0, 0);
+      const [f] = a.spawn('rovare', 0, 12, { count: 1, people }).foes;
+      const gap = () => a.combat.distance(f.fighter, a.player);
+      a.runUntil(10, () => a.events.some((e) => e.type === 'windup' && e.id === f.id));
+      expect(f.n.swing.reach, people).toBe(a.combat.n.melee.reach);
+      expect(gap(), people).toBeGreaterThan(f.n.swing.reach - 0.35);
+      a.runUntil(2, () => hitsOnPlayer(a).length > 0);
+      // Where it stands to fight, or as good as there.
+      expect(gap(), people).toBeLessThan(f.n.stand + 0.6);
+      a.run(1);
+      expect(Math.abs(gap() - f.n.stand), people).toBeLessThan(f.n.slot.hold + 0.05);
+    }
+  });
+
+  it('stand for the wind-up, turning with their target, and follow one that goes off', () => {
+    /** What the second blow did, the player moving as `way` has it from the announcement on. */
+    const blow = (people: string, way: 'stand' | 'round' | 'off') => {
       const a = foesArena();
       a.place(0, 0, 0);
       const [f] = a.spawn('rovare', 0, 12, { count: 1, people }).foes;
       const windups = () => a.events.filter((e) => e.type === 'windup' && e.id === f.id);
-      a.runUntil(10, () => windups().length > 0);
-      expect(windups()).toHaveLength(1);
-      expect(a.foes.planted(f)).toBe(true);
+      a.runUntil(15, () => windups().length > 1);
+      expect(windups()).toHaveLength(2);
+      expect(a.foes.striking(f)).toBe(true);
       const stood = a.at(f);
       const heading = f.controller.heading;
-      const gap = a.combat.distance(f.fighter, a.player);
       a.run(f.n.swing.windup - 2 * DT, () => {
-        if (backOff) a.pc.input.forward = -1;
+        const [p, q] = [a.at(), a.at(f)];
+        const from = (Math.atan2(p.x - q.x, p.y - q.y) * 180) / Math.PI;
+        if (way === 'off') a.runToward(from);
+        if (way === 'round') {
+          a.pc.heading = (from + 90) * DEG;
+          a.pc.input.forward = 1;
+          a.pc.input.run = false;
+        }
       });
-      // Planted: it neither followed nor turned while its blow was under way.
-      expect(a.foes.planted(f)).toBe(true);
-      expect(Math.hypot(a.at(f).x - stood.x, a.at(f).y - stood.y)).toBeLessThan(0.4);
-      expect(f.controller.heading).toBeCloseTo(heading, 5);
+      expect(a.foes.striking(f)).toBe(true);
+      const off = a.combat.offFacing(f.fighter, a.player);
+      const moved = Math.hypot(a.at(f).x - stood.x, a.at(f).y - stood.y);
       a.run(4 * DT);
-      expect(a.foes.planted(f)).toBe(false);
-      const missed = a.events.filter((e) => e.type === 'miss' && e.id === f.id);
-      return {
-        gap,
-        after: a.combat.distance(f.fighter, a.player),
-        hits: hitsOnPlayer(a).length,
-        missed,
-        a,
-        f,
-      };
+      expect(a.foes.striking(f)).toBe(false);
+      // Whatever the player did, the blow landed, and it was the one.
+      expect(hitsOnPlayer(a)).toHaveLength(2);
+      expect(a.events.filter((e) => e.type === 'miss' && e.id === f.id)).toEqual([]);
+      const turned = Math.abs(Math.sin((f.controller.heading - heading) / 2)) * 2;
+      return { off, moved, turned, gap: a.combat.distance(f.fighter, a.player) };
     };
-    // A människa's blow: 1.8 m and the meter of slack, left by 1.4 m of backpedal in its 0.5 s.
-    const stood = blow('human', false);
-    expect(stood.hits).toBe(1);
-    const stepped = blow('human', true);
-    expect(stepped.gap).toBeLessThanOrEqual(ROVARE.swing.reach);
-    expect(stepped.after).toBeGreaterThan(ROVARE.swing.reach + 1);
-    expect(stepped.hits).toBe(0);
-    expect(stepped.missed).toMatchObject([{ target: 'player', reason: 'evaded' }]);
-    expect(stepped.a.player.health).toBe(stepped.a.player.spec.health);
-    // After the miss it follows again.
-    stepped.a.run(1, () => stepped.a.stand());
-    expect(stepped.a.combat.distance(stepped.f.fighter, stepped.a.player)).toBeLessThanOrEqual(
-      ROVARE.swing.reach,
-    );
-    // A troll's: 2.6 m and the meter, in its 0.8 s.
-    const troll = blow('troll', true);
-    expect(troll.after).toBeGreaterThan(TROLL.swing.reach + 1);
-    expect(troll.hits).toBe(0);
-    expect(troll.missed).toMatchObject([{ reason: 'evaded' }]);
+    for (const people of ['human', 'troll']) {
+      const { stand } = FOES.variants[people === 'human' ? 'rovare' : 'rovare.troll'];
+      // At its place the foe stands, and turns with one who walks round it.
+      const stood = blow(people, 'stand');
+      expect(stood.moved, people).toBeLessThan(0.4);
+      const round = blow(people, 'round');
+      expect(round.moved, people).toBeLessThan(0.6);
+      expect(round.turned, people).toBeGreaterThan(5 * DEG);
+      expect(round.off, people).toBeLessThan(12 * DEG);
+      // From one who goes off it does not stay behind: it goes after them, as in the chase, and faces them as it strikes.
+      const off = blow(people, 'off');
+      expect(off.gap, people).toBeGreaterThan(stand + 0.8);
+      expect(off.moved, people).toBeGreaterThan(1.2);
+      expect(off.off, people).toBeLessThan(5 * DEG);
+    }
   });
 
   it('stand side by side before the player rather than stacking', () => {
@@ -404,7 +424,8 @@ describe('foes: refuges', () => {
         },
       ]),
     );
-    a.place(0, 21.5, 0);
+    // Back from its edge, which is at 23 m: there they neither see nor reach the player.
+    a.place(0, 20, 0);
     expect(a.feetOver()).toBeCloseTo(3, 3);
     const group = a.spawn('rovare', 0, 32, { count: 2 });
     let highest = 0;
@@ -435,6 +456,59 @@ describe('foes: refuges', () => {
     expect(standoff / n).toBeLessThan(7);
     expect(gone).toBeLessThan(45);
     expect(a.foes.hunting('player')).toBe(0);
+  });
+
+  it('fight one who stands at a ledge’s edge as that one fights them, and nobody back from it', () => {
+    const ledge = {
+      kind: 'ledge',
+      x: 0,
+      y: 20,
+      heading: 0,
+      size: 6,
+      height: 3,
+      rampWidth: 3,
+      rampAngle: 0.5236,
+    } as const;
+    /** The blows of 10 s below a player `back` m from the edge, theirs and the player's. */
+    const below = (back: number) => {
+      const a = foesArena(testLayout([ledge]));
+      a.place(0, 23 - back, 0);
+      const [f] = a.spawn('rovare', 0, 32, { count: 1 }).foes;
+      a.runUntil(10, () => f.state === 'chase' && a.combat.distance(f.fighter, a.player) < 3.4);
+      a.combat.select('player', f.id);
+      a.run(10, () => {
+        a.player.health = a.player.spec.health;
+        f.fighter.health = f.fighter.spec.health;
+      });
+      expect(a.feetOver(f)).toBeLessThan(0.4);
+      const of = (id: string) => a.events.filter((e) => e.type === 'hit' && e.id === id).length;
+      return [of(f.id), of('player')];
+    };
+    const [theirs, mine] = below(0.5);
+    expect(theirs).toBeGreaterThan(1);
+    expect(mine).toBeGreaterThan(1);
+    // Two steps back the edge hides each from the other.
+    expect(below(2.5)).toEqual([0, 0]);
+  });
+
+  it('neither flee nor go home from below a refuge before a blow has landed', () => {
+    for (const leaves of ['flee', 'return'] as const) {
+      const a = foesArena();
+      a.place(0, 0, 0);
+      const [f] = a.spawn('rovare', 0, 12, { count: 1 }).foes;
+      a.runUntil(10, () => a.events.some((e) => e.type === 'windup' && e.id === f.id));
+      // As one is that was struck at as it circled, by a player who came down to it.
+      a.foes.setState(f, 'held');
+      f.retryAt = Infinity;
+      f.heldAnchor.copy(a.player.feet);
+      if (leaves === 'flee') a.combat.hurt(f.id, 0.8 * f.fighter.spec.health, 'player');
+      else a.foes.goHome(f.group);
+      a.run(0.3);
+      expect(f.state).toBe('held');
+      a.run(0.3);
+      expect(hitsOnPlayer(a)).toHaveLength(1);
+      expect(f.state).toBe(leaves);
+    }
   });
 
   it('climb what the player climbs: up a 40° ramp, and not up one of 46°', () => {
@@ -753,30 +827,31 @@ describe('foes: the troll that robs', () => {
     });
   });
 
-  it('chases at 6 m/s and strikes every 3 s for 30 to 38 after a 0.8 s wind-up, within 2.6 m', () => {
+  it('chases at 6 m/s and strikes every 5.7 s for 53 to 75 after a 0.8 s wind-up, 2.2 m from its target', () => {
     const a = foesArena();
     a.place(0, 0, 0);
     const [f] = a.spawn('rovare', 0, 15, { people: 'troll' }).foes;
     let top = 0;
-    a.run(20, () => {
+    a.run(32, () => {
       top = Math.max(top, f.speed);
       // The player is kept on its feet to count the blows.
-      if (a.player.health < 60) a.player.health = a.player.spec.health;
+      if (a.player.health < 100) a.player.health = a.player.spec.health;
     });
     expect(top).toBeGreaterThan(5.9);
     expect(top).toBeLessThanOrEqual(6.01);
     const blows = hitsOnPlayer(a);
     expect(blows.length).toBeGreaterThan(3);
     for (const b of blows) {
-      expect(b.amount).toBeGreaterThanOrEqual(30);
-      expect(b.amount).toBeLessThanOrEqual(38);
+      expect(b.amount).toBeGreaterThanOrEqual(53);
+      expect(b.amount).toBeLessThanOrEqual(75);
     }
     for (let i = 1; i < blows.length; i++)
-      expect(blows[i].time - blows[i - 1].time).toBeCloseTo(3, 1);
+      expect(blows[i].time - blows[i - 1].time).toBeCloseTo(5.5 * 1.03, 1);
     const w = a.events.find((e) => e.type === 'windup' && e.id === f.id);
     expect(w && w.type === 'windup' ? w.duration : 0).toBe(0.8);
     const gap = a.combat.distance(f.fighter, a.player);
-    expect(gap).toBeLessThanOrEqual(TROLL.swing.reach);
+    expect(TROLL.stand).toBe(2.2);
+    expect(Math.abs(gap - TROLL.stand)).toBeLessThan(TROLL.slot.hold + 0.1);
     expect(gap).toBeGreaterThan(1.8);
   });
 
@@ -798,13 +873,14 @@ describe('foes: the troll that robs', () => {
       const a = foesArena();
       a.place(0, 0, 0);
       const [f] = a.spawn('rovare', 0, 12, { count: 1, people }).foes;
-      // In reach, its first blow landed: one under way would keep its feet planted.
+      // In reach, its first blow landed.
       a.runUntil(10, () => hitsOnPlayer(a).length > 0);
       a.run(DT);
-      // Behind its back, as far off as it stood in front.
+      // Behind its back, as far off as it stood in front, and a hand to one side: straight behind,
+      // which side a människa goes round by is a toss, and it may turn the other way meanwhile.
       const p = a.at(f);
       const q = a.at();
-      a.place(2 * p.x - q.x, 2 * p.y - q.y, 180);
+      a.place(2 * p.x - q.x + 0.1, 2 * p.y - q.y, 180);
       a.run(DT);
       expect(a.combat.offFacing(f.fighter, a.player)).toBeGreaterThan(170 * DEG);
       const windups = a.events.filter((e) => e.type === 'windup' && e.id === f.id).length;
@@ -826,12 +902,12 @@ describe('foes: the troll that robs', () => {
     expect(troll).toBeGreaterThan(2 * human);
   });
 
-  it('strikes one who stands or walks round it on time, and seldom one who keeps at its back', () => {
+  it('strikes one who stands or walks round it on time, one who runs round it four times in five, and seldom one who keeps at its back', () => {
     /** How the player moves, 3 m from the troll's middle: `round` one way, `behind` to its back. */
     type Way = 'stand' | 'walk round' | 'run round' | 'step behind' | 'keep behind';
     const fights = 6;
-    /** Six fights of 30 s: the share landed of the blows it has time for, and their harm. */
-    const landed = (way: Way, numbers = FOES) => {
+    /** Six fights of ten swings: the share landed of the blows it has time for, and their harm (points a second). */
+    const landed = (way: Way, numbers = FOES, every = TROLL_SWING) => {
       let blows = 0;
       let harm = 0;
       for (let k = 1; k <= fights; k++) {
@@ -866,7 +942,7 @@ describe('foes: the troll that robs', () => {
         };
         a.runUntil(8, () => f.state === 'chase' && a.apart(f) < 4.2, move);
         const from = a.combat.time;
-        a.run(30, move);
+        a.run(10 * every, move);
         for (const b of hitsOnPlayer(a))
           if (b.time > from) {
             blows++;
@@ -874,21 +950,26 @@ describe('foes: the troll that robs', () => {
           }
       }
       return {
-        share: blows / ((fights * 30) / TROLL.swing.interval),
-        harm: Math.round(harm / fights),
+        share: blows / (fights * 10),
+        harm: +(harm / (fights * 10 * every)).toFixed(1),
       };
     };
-    // As it was: 3 rad/s, and back round the player to the side it came from.
+    // As it was: 3 rad/s, back round the player to the side it came from, and a blow every 3 s.
     const was = {
       ...FOES,
       variants: {
         ...FOES.variants,
-        'rovare.troll': { ...TROLL, turnRate: 3, slot: { ...TROLL.slot, keeps: false } },
+        'rovare.troll': {
+          ...TROLL,
+          turnRate: 3,
+          slot: { ...TROLL.slot, keeps: false },
+          blow: { interval: 3, damage: [30, 38] as const },
+        },
       },
-    };
+    } as unknown as typeof FOES;
     const ways: Way[] = ['stand', 'walk round', 'run round', 'step behind', 'keep behind'];
     const table = Object.fromEntries(
-      ways.map((w) => [w, { before: landed(w, was), now: landed(w) }]),
+      ways.map((w) => [w, { before: landed(w, was, 3), now: landed(w) }]),
     );
     console.table(
       Object.fromEntries(
@@ -903,12 +984,15 @@ describe('foes: the troll that robs', () => {
     );
     // Who stands loses as much as before; to walk round it, or to stop once behind it, gains
     // nothing: it has come round before its next blow is due.
-    expect(table.stand.now).toEqual(table.stand.before);
+    expect(table.stand.before.share).toBeCloseTo(1, 1);
+    expect(Math.abs(table.stand.now.harm / table.stand.before.harm - 1)).toBeLessThan(0.05);
     expect(table.stand.now.share).toBeCloseTo(1, 1);
     expect(table['walk round'].now.share).toBeGreaterThan(0.95);
     expect(table['step behind'].now.share).toBeGreaterThan(0.95);
-    // Before, no way of moving round it was worth anything; now its back is the place to be.
+    // To run circles round it does not save one either: it meets them on its other side. Only who
+    // runs so as to stay at its back is seldom in the arc ahead of it as a swing is due (D-1066).
     for (const w of ways) expect(table[w].before.share, w).toBeGreaterThan(0.95);
+    expect(table['run round'].now.share).toBeGreaterThan(0.7);
     expect(table['run round'].now.share).toBeLessThan(0.95);
     expect(table['keep behind'].now.share).toBeLessThan(0.25);
   });
@@ -931,7 +1015,7 @@ describe('foes: the overlays’ seam', () => {
       if (f.state !== 'dormant') return false;
       (f.own as { woken: boolean }).woken = true;
       f.pace = 1.2;
-      f.fighter.haste = 2;
+      f.fighter.haste = 0.5;
       foes.telegraph(f, 'rise', 1);
       foes.setMood(f, 'rage');
       foes.engage(f, by);
@@ -1130,7 +1214,7 @@ describe('foes: determinism and the fights', () => {
     expect(two).toEqual(three.slice(0, 2).map((x) => x[0]));
   });
 
-  it('make one rövare an easy fight, three a costly one, and the troll one to step out of', () => {
+  it('make one rövare an easy fight, and three or a troll a costly one', () => {
     const rows: Record<string, unknown> = {};
     const fights = (
       label: string,
@@ -1149,7 +1233,6 @@ describe('foes: determinism and the fights', () => {
         health: mean((r) => r.health),
         lowest: Math.min(...all.map((r) => r.lowest)),
         blows: mean((r) => r.blows),
-        misses: mean((r) => r.misses),
         killed: mean((r) => r.killed),
         fled: mean((r) => r.fled),
       };
@@ -1159,8 +1242,7 @@ describe('foes: determinism and the fights', () => {
     const one = fights('one rövare', { count: 1 });
     const two = fights('two rövare', { count: 2 });
     const three = fights('three rövare', { count: 3 });
-    const troll = fights('a troll, standing', { people: 'troll' });
-    const stepped = fights('a troll, stepping out', { people: 'troll' }, { dodge: 0.75 });
+    const troll = fights('a troll', { people: 'troll' });
     console.table(rows);
     expect(one.won).toBe(one.of);
     expect(one.killed).toBe(1);
@@ -1170,11 +1252,10 @@ describe('foes: determinism and the fights', () => {
     expect(two.health).toBeLessThan(one.health - 20);
     expect(three.health).toBeLessThan(two.health - 20);
     expect(three.lowest).toBeLessThan(100);
-    // The troll's blows are the kind to leave: stepped out of, they all but miss.
-    expect(troll.blows).toBeGreaterThan(2);
-    expect(stepped.won).toBe(stepped.of);
-    expect(stepped.blows).toBeLessThan(troll.blows / 2);
-    expect(stepped.misses).toBeGreaterThan(2);
+    // Two blows of the troll's maul do what three of a rövare's did.
+    expect(troll.blows).toBeGreaterThan(1.9);
+    expect(troll.health).toBeLessThan(120);
+    expect(troll.won).toBeGreaterThanOrEqual(troll.of - 1);
   });
 });
 
@@ -1248,8 +1329,9 @@ describe('foes: cost', () => {
       else a.spawn(s.kind, x, y, { count: s.count, people: s.people, ruin: s.ruin });
     });
     expect(a.foes.all.length + a.wolves.all.length).toBe(12);
+    // Heavy blows that land in the same step are together over its 200.
     const keepUp = () => {
-      if (a.player.health < 100) a.player.health = a.player.spec.health;
+      a.player.health = 1e6;
     };
     // Warm up into the fight: the howl, the shouts and the draugar's rise; the player stands
     // and does not fight back.
@@ -1307,8 +1389,9 @@ describe('foes: cost', () => {
       [0, -14],
     ])
       a.spawn('rovare', x, y, { people: 'troll' });
+    // Heavy blows that land in the same step are together over its 200.
     const keepUp = () => {
-      if (a.player.health < 100) a.player.health = a.player.spec.health;
+      a.player.health = 1e6;
     };
     // Warm up into the chase; the player stands and does not fight back.
     a.run(2, keepUp);

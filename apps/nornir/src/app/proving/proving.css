@@ -32,6 +32,10 @@ body {
   top: calc(8px + env(safe-area-inset-top));
   left: calc(8px + env(safe-area-inset-left));
   max-width: min(360px, calc(100vw - 16px));
+  /* Longer than the screen is high, it scrolls. */
+  max-height: calc(100dvh - 16px);
+  overflow: hidden auto;
+  touch-action: pan-y;
   background: rgb(16 18 20);
   color: #f2f2f2;
   font:
@@ -43,6 +47,11 @@ body {
   box-sizing: border-box;
   z-index: 20;
   pointer-events: auto;
+}
+
+/* On a touch screen it ends over the abilities, for one held upright, and scrolls from there. */
+.pg-panel-touch {
+  max-height: calc(100dvh - 276px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 }
 
 .pg-title {
@@ -92,9 +101,15 @@ body {
   border-color: #ffb347;
 }
 
-/* The foes' row on a phone, folded: its label alone, a button. */
+/* A row on a phone, folded: its label alone, a button. */
 .pg-folded > :not(:first-child) {
   display: none;
+}
+
+/* Two folded rows that follow each other share a line. */
+.pg-folded {
+  display: inline-flex;
+  margin-right: 6px;
 }
 
 .pg-wolves button:active {
@@ -118,11 +133,12 @@ body {
   white-space: normal;
 }
 
-/* The free camera's line and the toggles' notices (WP-2.121): bottom center, over the ability bar. */
+/* The free camera's line and the toggles' notices (WP-2.121): bottom center, over the ability bar and
+   the line of the swing. */
 .pg-line {
   position: fixed;
   left: 50%;
-  bottom: calc(76px + env(safe-area-inset-bottom));
+  bottom: calc(94px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   max-width: calc(100vw - 32px);
   background: rgb(0 0 0 / 0.62);
@@ -133,7 +149,7 @@ body {
     Consolas,
     monospace;
   padding: 4px 10px;
-  z-index: 20;
+  z-index: 22;
   pointer-events: none;
   overflow-wrap: anywhere;
 }
@@ -153,6 +169,10 @@ body {
   .pg-panel {
     font-size: 11px;
     padding: 6px 8px;
+  }
+  /* Beside the abilities and over the stick. */
+  .pg-panel-touch {
+    max-height: calc(100dvh - 138px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
   .pg-help {
     display: none;
@@ -187,13 +207,12 @@ body {
  * The fight's interim interface (WP-2.126, D-713), in the same panel style: the player's and the
  * target's frames at the top (centered on a wide screen, a column at the top right on a narrow
  * one), the abilities' bar at the bottom (on a touch screen, at the right over Jump, for the right
- * thumb), refusals in amber in the middle, the numbers floating over the heads.
+ * thumb), refusals in amber in the middle, the numbers floating over the heads. The readout, which
+ * on a phone reaches into the middle, lies over the frames and the bar and under the numbers, the
+ * refusals and the box of a fall; a notice lies over them all.
  */
 .pg-fight {
-  position: fixed;
-  inset: 0;
   pointer-events: none;
-  z-index: 19;
   color: #f2f2f2;
   font:
     12px/1.3 ui-monospace,
@@ -211,6 +230,7 @@ body {
   display: flex;
   gap: 8px;
   align-items: flex-start;
+  z-index: 19;
 }
 
 .pg-unit {
@@ -294,6 +314,61 @@ body {
   text-overflow: ellipsis;
 }
 
+/* The swing and what makes it (WP-2.172): nothing of either is cut off. */
+.pg-swings {
+  white-space: normal;
+}
+
+.pg-swing-made {
+  margin-top: 1px;
+  color: #a9b2ba;
+}
+
+/* How far it is to the next blow: a line over the bar, over the view and in no button's way. */
+.pg-swing {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -11px;
+  height: 5px;
+  background: rgb(0 0 0 / 0.62);
+  outline: 1px solid rgb(255 255 255 / 0.3);
+  pointer-events: none;
+}
+
+.pg-swing-fill {
+  height: 100%;
+  background: #8e959b;
+  transform-origin: left;
+}
+
+.pg-swing.pg-on .pg-swing-fill {
+  background: #ffb347;
+}
+
+/* Styles with the swing (WP-2.173): pale for a plain blow; a held style's is thicker and in its
+   color; hatched where the blow waits for its target. */
+.pg-swing.pg-trial.pg-on .pg-swing-fill {
+  background: #f2f2f2;
+}
+
+.pg-swing.pg-trial .pg-swing-fill {
+  background: repeating-linear-gradient(90deg, #aab1b7 0 6px, transparent 6px 10px);
+}
+
+.pg-swing.pg-with {
+  top: -14px;
+  height: 8px;
+}
+
+.pg-swing.pg-with .pg-swing-fill {
+  background: repeating-linear-gradient(90deg, var(--pg-style) 0 6px, transparent 6px 10px);
+}
+
+.pg-swing.pg-with.pg-on .pg-swing-fill {
+  background: var(--pg-style);
+}
+
 .pg-bar {
   position: fixed;
   bottom: calc(16px + env(safe-area-inset-bottom));
@@ -302,6 +377,7 @@ body {
   display: flex;
   gap: 6px;
   pointer-events: auto;
+  z-index: 19;
 }
 
 .pg-ability {
@@ -374,6 +450,29 @@ body {
   color: #f0b2a5;
 }
 
+/* A style held for the next swing: a thick border in its color, drawn within so that nothing moves,
+   and a word on the same color, which says so without it. */
+.pg-ability.pg-held {
+  border-color: var(--pg-style);
+  box-shadow: inset 0 0 0 3px var(--pg-style);
+}
+
+.pg-badge {
+  position: absolute;
+  right: 0;
+  top: 0;
+  padding: 1px 6px 2px;
+  background: var(--pg-style);
+  color: #101214;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.pg-badge:empty {
+  display: none;
+}
+
 .pg-refusal {
   position: fixed;
   top: 26%;
@@ -389,11 +488,13 @@ body {
   font-weight: 600;
   text-align: center;
   opacity: 0;
+  z-index: 21;
 }
 
 .pg-floats {
   position: fixed;
   inset: 0;
+  z-index: 21;
   overflow: hidden;
 }
 
@@ -403,6 +504,7 @@ body {
   top: 0;
   font-size: 17px;
   font-weight: 700;
+  text-align: center;
   white-space: nowrap;
   text-shadow:
     0 0 3px #000,
@@ -413,6 +515,12 @@ body {
 .pg-float.pg-critical {
   color: #ffc21a;
   font-size: 30px;
+}
+
+/* The style's part of a hit, under its number. */
+.pg-part {
+  font-size: 13px;
+  line-height: 1;
 }
 
 .pg-dealt {
@@ -431,10 +539,6 @@ body {
   color: #a9cdf5;
 }
 
-.pg-miss {
-  color: #c0c6cc;
-}
-
 .pg-fallen {
   position: fixed;
   top: 42%;
@@ -445,6 +549,12 @@ body {
   font-size: 16px;
   text-align: center;
   pointer-events: auto;
+  z-index: 21;
+}
+
+/* Under the notice of the fall. */
+.pg-fight-touch .pg-fallen {
+  top: 53%;
 }
 
 .pg-fallen[hidden] {
@@ -503,7 +613,6 @@ body {
   }
   .pg-panel {
     max-width: calc(50vw - 20px);
-    overflow: hidden;
   }
   .pg-wolves {
     gap: 4px;
@@ -512,14 +621,41 @@ body {
     min-width: 26px;
     padding: 0 4px;
   }
+  /* In one line on a phone held upright. */
+  .pg-styles {
+    gap: 3px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 389px) {
+  .pg-styles {
+    font-size: 10px;
+  }
 }
 
 @media (max-height: 480px) {
   .pg-fight-touch .pg-bar {
     bottom: calc(162px + env(safe-area-inset-bottom));
   }
+  .pg-wolves {
+    margin-top: 4px;
+  }
   .pg-unit {
     padding: 4px 6px;
+  }
+  /* Between the top and the abilities there is room for one frame, so the two stand side by side,
+     and what makes the swing is left to the screen held upright. */
+  .pg-fight-touch .pg-frames {
+    width: min(440px, calc(50vw - 8px));
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+  .pg-fight-touch .pg-unit {
+    max-width: 217px;
+  }
+  .pg-fight-touch .pg-swing-made {
+    display: none;
   }
   .pg-meter {
     height: 14px;
