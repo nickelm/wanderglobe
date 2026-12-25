@@ -1,12 +1,14 @@
 /**
  * What the past left on the ground and under it: ruins, battlefields, tombs, old roads, monuments,
- * scars and mines, halls and dwellings, those lived in too, and caves that were used, each as a proposed change to the terrain with its place, age, builder and cause. The
+ * scars and mines, halls and dwellings, those lived in too, caves that were used, and the great works,
+ * done or not, each as a proposed change to the terrain with its place, age, builder and cause. The
  * record proposes; the edit writer of P-047 is what will one day apply them.
  */
 import { counted, splitRef } from '../chronicle/prose';
 import { ramp } from '../maths';
 import type {
   CaveHistory,
+  GreatWork,
   ProposedEdit,
   Settlement,
   Trace,
@@ -15,6 +17,9 @@ import type {
 } from '../record/types';
 import { burialForm } from './burials';
 import { outside } from './under';
+import type { LiveWork } from './greatWorks';
+import { beside, between } from './spots';
+import type { Dir } from './spots';
 import { again } from './wars';
 import type { LiveSettlement, Sim } from './state';
 
@@ -23,16 +28,6 @@ export const TRACE_TUNING = {
   ruin: 90,
   fallen: 250,
 } as const;
-
-type Dir = [number, number, number];
-
-function between(a: Dir, b: Dir, t: number): Dir {
-  const x = a[0] + (b[0] - a[0]) * t;
-  const y = a[1] + (b[1] - a[1]) * t;
-  const z = a[2] + (b[2] - a[2]) * t;
-  const n = Math.sqrt(x * x + y * y + z * z);
-  return [x / n, y / n, z / n];
-}
 
 /** How a work looks after so many years, in this climate. */
 function weathering(sim: Sim, region: number, age: number, kept: boolean): TraceState {
@@ -375,6 +370,36 @@ export function leaveTraces(sim: Sim): Trace[] {
     });
   });
 
+  for (const w of sim.works) {
+    const { rec } = w;
+    // Where a later work took up an older one, the ground shows the later.
+    if (sim.works.some((x) => x.rec.after === rec.id)) continue;
+    const kept = rec.fate === 'building' || (rec.fate === 'standing' && !w.left);
+    const e = rec.endedEvent >= 0 ? rec.endedEvent : rec.finishedEvent;
+    const left = kept ? -1 : rec.ended >= 0 ? rec.ended : (w.left?.year ?? rec.finished);
+    rec.trace = out.length;
+    out.push({
+      id: out.length,
+      kind: rec.kind === 'mound' ? 'tomb' : rec.kind,
+      name: rec.name,
+      region: rec.region,
+      dir: [...rec.dir],
+      made: rec.begun,
+      left,
+      age: sim.end - (left >= 0 ? left : rec.begun),
+      culture: rec.culture,
+      realm: rec.realm,
+      person: rec.person >= 0 ? rec.person : rec.builders[0].person,
+      settlement: -1,
+      cause: e >= 0 ? e : rec.begunEvent,
+      origin: rec.begunEvent,
+      stone: sim.cultures[rec.culture].rec.stone,
+      state: weathering(sim, rec.region, sim.end - Math.max(left, 0), kept),
+      edit: editOf(sim, w, weathering(sim, rec.region, sim.end - Math.max(left, 0), kept)),
+      text: workWords(rec),
+    });
+  }
+
   for (const shard of sim.shards) {
     const { rec } = shard;
     rec.events.forEach((id, k) => {
@@ -409,6 +434,71 @@ export function leaveTraces(sim: Sim): Trace[] {
     });
   }
   return out;
+}
+
+/** What a work asks of the ground, as much of it as was ever made. */
+function editOf(sim: Sim, w: LiveWork, state: TraceState): ProposedEdit {
+  const { rec, plan } = w;
+  const built = Math.round(100 * Math.min(1, rec.done / rec.need)) / 100;
+  const { length, height } = rec;
+  const line = [...rec.line];
+  switch (rec.kind) {
+    case 'canal':
+      return { call: 'addCanal', neck: rec.neck, line, length, width: 22, depth: height, built, state }; // prettier-ignore
+    case 'dam':
+      return { call: 'addDam', dam: rec.dam, height, built, holds: rec.fate === 'standing', state };
+    case 'wall':
+      return {
+        call: 'addWall',
+        line,
+        out: sim.land.dir(plan.bars![plan.bars!.length >> 1][1]),
+        length,
+        height,
+        ditch: Math.round(height * 5) / 10,
+        built,
+        state,
+      };
+    case 'mound':
+      // A heap half done is as wide as it was laid out, and lower.
+      return {
+        call: 'addMound',
+        height: Math.max(2, Math.round(height * built)),
+        radius: length,
+        state,
+        kerb: true,
+        ...(plan.steps ? { steps: plan.steps } : {}),
+      };
+    case 'causeway':
+      return { call: 'addCauseway', line, length, width: 9, built, state };
+    case 'terraces':
+      return { call: 'addTerraces', radius: length, step: height, built, state };
+    case 'drain':
+      return { call: 'addDrains', radius: length, spacing: 120, depth: height, built, state };
+  }
+}
+
+const WORK_WORDS: Readonly<Record<GreatWork['kind'], string>> = {
+  canal: 'A canal for ships',
+  dam: 'A dam',
+  wall: 'A wall and its ditch',
+  mound: 'A great mound',
+  causeway: 'A causeway',
+  terraces: 'Steps of field',
+  drain: 'Ditches through the marsh',
+};
+function workWords(rec: GreatWork): string {
+  const by = `{person/${rec.builders[0].person}} of {realm/${rec.realm}}`;
+  const what = `${WORK_WORDS[rec.kind]}${rec.person >= 0 ? ` for {person/${rec.person}}` : ''}, begun by ${by} in ${rec.begun}`;
+  switch (rec.fate) {
+    case 'building':
+      return `${what} and not yet done`;
+    case 'given up':
+      return `${what} and never finished; the work stopped in ${rec.ended}`;
+    case 'standing':
+      return `${what} and done in ${rec.finished}`;
+    case 'failed':
+      return `${what}, done in ${rec.finished} and lost in ${rec.ended}`;
+  }
 }
 
 type Made = Omit<Trace, 'id' | 'name' | 'age' | 'state' | 'edit'>;
@@ -506,22 +596,4 @@ function leftWords(sim: Sim, event: number): string {
   }
   const [why] = e.because;
   return `; it was left because ${'fact' in why ? why.fact : why.how}`;
-}
-
-/** A place beside a region's seat or `start`, a little toward a neighbor, the same for the same key. */
-function beside(
-  sim: Sim,
-  region: number,
-  key: string,
-  start = sim.land.dir(region),
-  near = 0.06,
-  far = 0.3,
-): Dir {
-  const all = sim.ground.ways[region];
-  const ways = all.filter((w) => !w.bySea);
-  if (all.length === 0) return start;
-  const r = sim.rng('beside').fork(key);
-  // On an islet, a step toward the far shore and no farther.
-  const t = r.range(near, far) * (ways.length > 0 ? 1 : 0.1);
-  return between(start, sim.land.dir(r.pick(ways.length > 0 ? ways : all).to), t);
 }

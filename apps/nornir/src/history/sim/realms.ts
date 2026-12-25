@@ -7,6 +7,7 @@ import { clamp, clamp01, ramp } from '../maths';
 import type { Cause, Government, HistoryEvent, TreatyKind } from '../record/types';
 import { counted } from '../chronicle/prose';
 import { apart, bentBy, bentCause } from './culture';
+import { broughtTogether, joinBy, joining } from './greatWorks';
 import { closeWars } from './wars';
 import {
   beginRegency,
@@ -122,6 +123,8 @@ export function foundRealm(sim: Sim, o: NewRealm): LiveRealm | null {
     blows: [],
     lastWar: sim.year,
     lastWork: sim.year,
+    lastGreat: sim.year - 40,
+    hands: 0,
     neighbors: new Map(),
     conquered: new Map(),
     goods: [],
@@ -761,14 +764,19 @@ export function surveyBorders(sim: Sim): void {
     live.neighbors.clear();
     live.people = 0;
   }
+  sim.joined.clear();
   for (let i = 0; i < sim.land.count; i++) {
     const a = sim.owner[i];
     if (a < 0) continue;
     const live = sim.realms[a];
     live.people += sim.people[i];
-    for (const w of sim.ground.ways[i]) {
+    const ways = sim.ground.ways[i];
+    for (const w of ways) {
       const b = sim.owner[w.to];
-      if (b >= 0 && b !== a && (!w.bySea || w.cost < STRAIT))
+      if (b < 0 || b === a || (w.bySea && w.cost >= STRAIT)) continue;
+      if (w.work >= 0) joinBy(sim, a, b, w.work);
+      // Two districts that a work joins beside the land's own way touch once.
+      if (w.work < 0 || ways.find((x) => x.to === w.to && (!x.bySea || x.cost < STRAIT)) === w)
         live.neighbors.set(b, (live.neighbors.get(b) ?? 0) + 1);
     }
   }
@@ -1517,7 +1525,9 @@ function trade(sim: Sim, a: LiveRealm, b: LiveRealm, rel: Relation, u: number): 
   if (!gives || !takes) return;
   const ta = sim.cultures[a.rec.culture].rec.traits.trade;
   const tb = sim.cultures[b.rec.culture].rec.traits.trade;
-  if (u > 0.06 * (1 + 0.8 * (ta + tb))) return;
+  // Those whose ships or carts a work has brought to each other find a bargain sooner.
+  const joined = sim.joined.size > 0 && joining(sim, a.id, b.id) !== null;
+  if (u > 0.06 * (1 + 0.8 * (ta + tb)) * (joined ? 2 : 1)) return;
   const e = sim.emit(
     'trade',
     a.capitalRegion,
@@ -1528,6 +1538,7 @@ function trade(sim: Sim, a: LiveRealm, b: LiveRealm, rel: Relation, u: number): 
         ['party', `realm/${b.id}`],
       ],
       because: [
+        ...broughtTogether(sim, a.id, b.id),
         {
           fact: `{realm/${a.id}} was rich in ${gives} and {realm/${b.id}} in ${takes}`,
         },

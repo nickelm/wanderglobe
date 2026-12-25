@@ -159,9 +159,11 @@ describe('the land as works leave it', () => {
 
   it('is the only one the stages ask', () => {
     // The record keeps the capacity of the land without works; everything else asks for today's.
+    // `workSites.ts` is part of the land's survey: where a canal or a causeway could go follows from
+    // the ways there are without one.
     const dir = join(import.meta.dirname, '../src/history/sim');
     for (const file of readdirSync(dir)) {
-      if (file === 'land.ts' || file === 'workedLand.ts') continue;
+      if (['land.ts', 'workedLand.ts', 'workSites.ts'].includes(file)) continue;
       const code = readFileSync(join(dir, file), 'utf8').replace(
         /capacity: Float32Array\.from\(land\.naturalCapacity\)/,
         '',

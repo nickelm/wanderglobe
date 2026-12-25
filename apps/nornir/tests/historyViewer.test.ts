@@ -339,6 +339,7 @@ describe('the model', () => {
     endYear: 100,
     names: [],
     treaties: [],
+    works: [],
     ages: [],
     traces: [],
     persons: [],
