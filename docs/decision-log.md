@@ -6868,3 +6868,63 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 **Question** (WP-2.167 (d)). A stream that falls down a great wall shows a row of bumps beside it, at the first great cliff of WP-2.167 more strongly than before. When are they fixed? **Recommendation.** With the waterfalls.
 
 **Decided** 2026-12-24 (Niklas: "Yes sign off on 2.167 with these recommendations."). Holds as recommended.
+
+## The overnight history session (2026-12-25)
+
+Niklas's brief of 2026-12-24: build a thin, end-to-end historian for Nornir on seed 1983; choose where the brief is ambiguous, record it here and continue. The entries D-1100 onward are the session's choices. They hold on the branch `claude/quirky-noether-jmjqxs` and **await Niklas's review**. The brief forbids pushing to `main`, so the ids were not reserved there (D-133); the block starts well above the ids in use, and the branch renumbers at the merge if another session took them. `docs/history/overnight-report.md` has the results. No package number was taken: the historian has none until Niklas gives it one.
+
+### D-1100 · 2026-12-25 · holds (awaits review) · The historian reads a snapshot, never the engine's world
+
+**Decision.** `apps/nornir/src/history/snapshot/` turns the engine's coarse pass into one JSON file with a format version, the generator's version and a digest. The simulation takes this file, reads it only, and imports nothing else of the engine but `core`'s random streams. Seed 1983's snapshot lies in `apps/nornir/assets/history/` and the viewer fetches it. **Rationale.** The brief asks for it, and rivers are being carved at the same time. A new world needs one command (`tools/history/snapshot.preview.ts`) and no change to the code. **Consequence.** What the terrain stages add after the coarse pass reaches the historian only through the world graph.
+
+### D-1101 · 2026-12-25 · holds (awaits review) · The coarse cell is a district of about 600 km²
+
+**Decision.** Districts grow over the 128² cube grid from seats spread over the land, and rivers and ridges make growth expensive, so their borders tend to run along both. Seed 1983 has 1,565. Realms, peoples, faiths and corruption hold whole districts; settlements are points in them. **Rationale.** At this size a realm's border follows the land, and 3,000 years take seconds. **Alternative.** The engine's zones: they exist for the player's path and vary too much in size.
+
+### D-1102 · 2026-12-25 · holds (awaits review) · Ore and salt are estimates
+
+**Decision.** The snapshot spreads ore by seeded noise weighted by the rock, and takes salt from evaporite rock, dry coasts and the graph's salt flats. **Rationale.** The contract exports no ore, trade and war need it, and the engine was off limits. **Recommendation.** Take them from the geology record once the contract carries them.
+
+### D-1103 · 2026-12-25 · holds (awaits review) · History and naming have their own exact mathematics
+
+**Decision.** `src/history/maths.ts` and the naming system use only `Math.sqrt`, `floor` and their kind, and compute the few functions they need. A test scans the source for the rest. **Rationale.** Rule 5 asks for the same world on every machine; `core` has `exact.ts` but does not export it. **Recommendation.** Export it from `@nickelm/wanderglobe/core` and delete `maths.ts`.
+
+### D-1104 · 2026-12-25 · holds (awaits review) · A history has its own seed
+
+**Decision.** `simulateHistory(snapshot, { seed })` defaults to the world's seed and takes another. **Rationale.** The soak needs many histories on one snapshot. In the game one world has one history.
+
+### D-1105 · 2026-12-25 · holds (awaits review) · Year 0 is the sundering, the present is year 3000
+
+**Decision.** Rulers, campaigns, crises and deeds pass by the year; people, borders, trade and unrest every 5 years; culture, faith and language every 25. **Rationale.** People live by the year and populations do not. A slower clock for the slow layers costs nothing the viewer can show.
+
+### D-1106 · 2026-12-25 · holds (awaits review) · Causes are remembered blows
+
+**Decision.** When something happens to a district or a realm, both remember the event, a sentence that says how it hurt, and a force that fades. Later stages act on these memories and cite the strongest as causes. A cause is an earlier event or a stated fact ("nobody else ruled there"). **Rationale.** The cause the chronicle gives is then the quantity the rule used, not a story added afterwards. **Limit.** Where chance alone decided, the record cites the condition that made the chance possible.
+
+### D-1107 · 2026-12-25 · holds (awaits review) · What the land carries
+
+**Decision.** Half of a district's capacity comes from its own land (climate, water, soil, coast) and half from the engine's settlement pattern; the whole is 1.3 times the engine's population. **Rationale.** The land alone would put people where the engine draws no towns; the engine alone would make the past a copy of the present.
+
+### D-1108 · 2026-12-25 · holds (awaits review) · Only the engine's settlements stand today
+
+**Decision.** Early settlements also use old sites: hilltops, fords and coves the engine left empty. All of them are abandoned by the present, each with a cause, and nearly every settlement of the engine is founded by then. **Rationale.** The player's world has the engine's towns and no others, and ruins need places of their own.
+
+### D-1109 · 2026-12-25 · holds (awaits review) · Factions: three to five, by patron shard
+
+**Decision.** Realms join blocs by the pull of the shards (P-030), shared faith and past dealings. Small blocs join the one they like best; a bloc under 15% wins realms over; the pair that likes each other least is always hostile. A realm with over 40% of the people is divided among the blocs by district. **Rationale.** P-027 and D-218 need three to five sides of playable size and at least one war. The rule guarantees both without steering the 3,000 years before.
+
+### D-1110 · 2026-12-25 · holds (awaits review) · Unclaimed deeds carry a level range
+
+**Decision.** A deed has a kind, a place, a year, a company size, a reason and a range of levels within 1 to 60. The chronicle lists those that fit a hero and lets one claim them. **Rationale.** D-162 lets heroes have a past; the level cap of P-027 bounds it.
+
+### D-1111 · 2026-12-25 · holds (awaits review) · Traces are proposals in the edit stack's words
+
+**Decision.** Each ruin, mine, battlefield, tomb, monument, road and scar has a position, builder, age, state, cause and a proposed call (`addRuin`, `addMound`, `addRoad` and so on) with sizes. Nothing calls them. **Rationale.** The brief asks for proposals, and P-047 gives the engine the edits. The names are the historian's; whoever applies them maps them to the edit stack.
+
+### D-1112 · 2026-12-25 · holds (awaits review) · A person keeps the name given at birth
+
+**Decision.** Place names wear down as speech changes and pass to conquerors in a new form. Names of persons freeze at birth. **Rationale.** Without it, a queen who lived across a sound change had two names in one story.
+
+### D-1113 · 2026-12-25 · holds (awaits review) · The report lives in `docs/history/`
+
+**Decision.** The brief names `docs/history/overnight-report.md`; it stands at the repository's root as `docs/water/` does. The simulation is in `apps/nornir/src/history/`, the naming system in `apps/nornir/src/naming/`, since a different game on the same world would bring its own peoples and words (Rule 16).
