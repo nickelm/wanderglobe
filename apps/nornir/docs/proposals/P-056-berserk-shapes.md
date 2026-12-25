@@ -61,4 +61,4 @@ Niklas, 2026-12-24:
 
 - The order after the bear is wolf, boar, stag; and a hamn is a path the player chooses and may change by a respec (D-1035).
 
-**Open** for P-003: at which level the path is chosen, and what a respec costs and where it is done.
+**Answered by P-003** (2026-12-25): the player chooses the class and its hamn at level 5, at a trainer (D-1149), and may respec everything, free, once in seven days at a trainer in a town (D-1150).
