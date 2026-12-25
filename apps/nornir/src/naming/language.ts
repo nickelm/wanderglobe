@@ -66,6 +66,14 @@ export interface LawException {
   why: 'taboo' | 'unsayable';
 }
 
+/** A language's words as they stood until a law changed them. */
+interface Past {
+  until: number;
+  free: string[];
+  stem: string[];
+  affixes: Record<AffixRole, readonly string[]>;
+}
+
 export class Tongue {
   readonly palette: Palette;
   died = -1;
@@ -78,15 +86,18 @@ export class Tongue {
   linkNoun: string;
   laws: (SoundLaw & { id: string })[] = [];
   exceptions: LawException[] = [];
+  /** A whole year, so that a law and a name of one year never disagree. */
   nextLaw: number;
-  draws = 0;
-  refused: Record<string, number> = {};
+  /** One object, so that a view of a past year (`at`) counts here too. */
+  readonly tally: { draws: number; refused: Record<string, number> } = { draws: 0, refused: {} };
+  private past: Past[] = [];
   private slots: Readonly<Record<Slot, Table>>;
   private readonly lawRng: Rng;
   private drawn = 0;
 
   constructor(
     readonly id: LanguageId,
+    readonly key: string,
     readonly rng: Rng,
     palette: PaletteId,
     readonly ring: number,
@@ -113,17 +124,18 @@ export class Tongue {
       this.linkAdjective = r.pick(p.linkAdjective);
       this.linkNoun = r.pick(p.linkNoun);
       this.coinLexicon();
-      this.nextLaw = born + this.lawRng.range(120, 300);
+      this.nextLaw = Math.ceil(born + this.lawRng.range(120, 300));
     } else {
+      const then = parent.at(born);
       this.slots = parent.slots;
-      this.affixes = { ...parent.affixes };
+      this.affixes = { ...then.affixes };
       this.linkAdjective = parent.linkAdjective;
       this.linkNoun = parent.linkNoun;
-      this.free = [...parent.free];
-      this.stem = [...parent.stem];
-      this.laws = [...parent.laws];
+      this.free = [...then.free];
+      this.stem = [...then.stem];
+      this.laws = [...then.laws];
       // Two peoples part, and their speech soon follows.
-      this.nextLaw = born + this.lawRng.range(30, 160);
+      this.nextLaw = Math.ceil(born + this.lawRng.range(30, 160));
     }
   }
 
@@ -132,14 +144,39 @@ export class Tongue {
     return this.parent === null ? this : this.parent.family;
   }
 
+  /** The language as it was spoken in a year: itself, or a view with the words of that time. */
+  at(year: number): Tongue {
+    const then = this.past.find((p) => p.until > year);
+    if (then === undefined) return this;
+    const view = Object.create(this) as Tongue;
+    view.free = then.free;
+    view.stem = then.stem;
+    view.affixes = then.affixes;
+    view.laws = this.laws.filter((l) => l.year <= year);
+    return view;
+  }
+
+  /** Takes back the laws after a year. */
+  rewind(year: number): void {
+    const then = this.at(year);
+    [this.free, this.stem, this.affixes, this.laws] = [
+      then.free,
+      then.stem,
+      then.affixes,
+      then.laws,
+    ];
+    this.past = this.past.filter((p) => p.until <= year);
+  }
+
   count(why: string | null): void {
-    this.draws++;
+    this.tally.draws++;
     if (why !== null) this.note(why);
   }
 
   /** Something the report should say that was no draw. */
   note(why: string): void {
-    this.refused[why] = (this.refused[why] ?? 0) + 1;
+    const { refused } = this.tally;
+    refused[why] = (refused[why] ?? 0) + 1;
   }
 
   spell(phon: string): string {
@@ -148,14 +185,15 @@ export class Tongue {
 
   private coinLexicon(): void {
     const taken = new Set<string>();
-    const echo = this.palette.id === 'norse' ? (this.ring === 0 ? 0.92 : 0.4) : 0;
+    const echo = this.palette.id === 'norse' ? (this.ring === 0 ? 0.75 : 0.35) : 0;
     const echoes = this.rng.fork('echoes');
     // The echoes first, so that no coined root takes their place.
     for (const c of CONCEPTS) {
       const word = ECHOES[c.id];
       if (echo === 0 || word === undefined || !echoes.chance(echo)) continue;
-      this.free[c.index] = this.stem[c.index] = word;
-      taken.add(fold(this.spell(word)));
+      const variant = echoes.pick(word.split(' '));
+      this.free[c.index] = this.stem[c.index] = variant;
+      taken.add(fold(this.spell(variant)));
     }
     for (const c of CONCEPTS) {
       if (this.free[c.index] !== undefined) continue;
@@ -296,8 +334,8 @@ export class Tongue {
 
   /** The law due next takes hold: every root and affix changes by it. Null if none would do. */
   change(): Law | null {
-    const year = Math.floor(this.nextLaw);
-    this.nextLaw += this.lawRng.range(200, 350);
+    const year = this.nextLaw;
+    this.nextLaw += Math.ceil(this.lawRng.range(200, 350));
     const r = this.lawRng.fork(`${this.drawn++}`);
     const known = new Set(this.laws.map((l) => l.id));
     const spared = SPARED[this.palette.id];
@@ -317,6 +355,10 @@ export class Tongue {
     }
     if (found.length === 0) return null;
     const l = weighted(r, found);
+    this.past.push({ until: year, free: this.free, stem: this.stem, affixes: this.affixes });
+    this.free = [...this.free];
+    this.stem = [...this.stem];
+    this.affixes = { ...this.affixes };
     this.apply(l);
     this.laws.push({ id: l.id, year, text: l.text });
     return l;

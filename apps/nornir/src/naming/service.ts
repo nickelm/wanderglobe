@@ -1,25 +1,31 @@
 /**
  * The naming service (P-053, Section 5): it holds a history's languages and the names coined in them,
- * and lets both change with the years. Every draw comes from a stream of its language and entity,
- * so what one entity is called depends on another only where the two would share a name.
+ * and lets both change with the years. Every draw comes from a stream of its language and entity, so
+ * what one entity is called depends on others only through its scope: the names already there refuse
+ * a text they hold and, for a village's first draws, one a letter away. Whoever asks first wins.
+ *
+ * A request may be dated before the clock. It is answered with the language of its year, and the
+ * name then wears as it would have.
  */
 import { rng, type Rng, type WorldSeed } from '@nickelm/wanderglobe/core';
 import {
+  affixable,
   canModify,
   concept,
   goTogether,
   HEADS,
+  leadsPerson,
   mayWish,
   NEUTRAL_HEADS,
   NEUTRAL_MODIFIERS,
   PERSON_CONCEPTS,
   PERSON_HEADS,
+  suits,
 } from './concepts';
 import type { ConceptId } from './conceptIds';
 import {
   affixed,
   compoundOf,
-  founderOf,
   mishear,
   morpheme,
   ownedBy,
@@ -29,13 +35,14 @@ import {
   type Draft,
   type Tree,
 } from './drafts';
-import { lower, ordinal, ordinalGloss, title, translateCompound } from './english';
+import { again, flat, glossTemplate, lower, title, translateCompound, type Slot } from './english';
 import { fold, morphemeRefusal, nativeRefusal } from './filter';
 import { Tongue, weighted, type AffixRole } from './language';
-import { applyLaw, type Law } from './laws';
+import { applyLaw, LAWS, type Law } from './laws';
 import {
   capital,
   clip,
+  knotted,
   MAX_LETTERS,
   MAX_SYLLABLES,
   MIN_LETTERS,
@@ -65,6 +72,8 @@ type Drawable = readonly (readonly [ConceptId, number])[];
 interface Entry {
   name: Mutable<Name>;
   words: string[];
+  /** The words from each year they changed in. */
+  steps: { year: number; words: string[] }[];
   main: number;
   tree: Tree;
   scope: string | null;
@@ -73,6 +82,8 @@ interface Entry {
   worn: boolean;
   /** For a composed name, the first name in it. */
   first: NameId;
+  /** Added to tell the name from another: "Lower". */
+  qualifier?: ConceptId;
 }
 
 interface Scope {
@@ -81,9 +92,10 @@ interface Scope {
   near: Map<string, number>;
 }
 
-/** Draws before a name may have a qualifier or two modifiers, and before the search gives up. */
+/** Draws before a name takes a second modifier more freely, before it always does, and in all. */
 const PATIENCE = 6;
-const LAST_DRAW = 300;
+const CROWDED = 20;
+const LAST_DRAW = 80;
 
 const SAMPLES: readonly ConceptId[] = [
   'river', 'stone', 'old', 'new', 'forest', 'mountain', 'sea', 'king', 'wolf', 'fire', 'home', 'ford',
@@ -97,10 +109,17 @@ const PLACES: ReadonlySet<NameType> = new Set([
   'settlement', 'river', 'lake', 'sea', 'mountain', 'land', 'wood', 'ruin', 'monument',
 ]); // prettier-ignore
 const VILLAGE_LIKE: ReadonlySet<NameType> = new Set(['settlement', 'ruin']);
-const QUALIFIERS: Drawable = [
-  ['high', 3], ['low', 3], ['old', 2], ['new', 3], ['great', 2], ['little', 3], ['far', 1.5],
+/** Qualifiers one name's license denies another: no Upper village where the land is low. */
+const OPPOSITE: Partial<Record<ConceptId, ConceptId>> = {
+  high: 'low', low: 'high', old: 'new', new: 'old', great: 'little', little: 'great', dry: 'wet', wet: 'dry',
+  cold: 'warm', warm: 'cold', broad: 'narrow', narrow: 'broad', dark: 'bright', bright: 'dark',
+}; // prettier-ignore
+/** What anybody may call a thing of theirs, for a scope that has used up all else. */
+const PRAISE: Drawable = [
+  ['fair', 1], ['quiet', 1], ['beloved', 1], ['hidden', 1], ['bright', 1], ['golden', 1], ['free', 1],
+  ['holy', 1], ['brave', 1], ['wise', 1], ['strong', 1], ['faithful', 1], ['swift', 1],
 ]; // prettier-ignore
-const QUALIFIER_WORDS: Partial<Record<ConceptId, string>> = { high: 'upper', low: 'lower' };
+const LAW_OF: ReadonlyMap<string, Law> = new Map(LAWS.map((l) => [l.id, l]));
 const ONE_OF: Partial<Record<NameType, number>> = {
   river: 0.35, lake: 0.2, sea: 0.25, mountain: 0.12, land: 0.1, wood: 0.12, settlement: 0.03, ruin: 0.03,
 }; // prettier-ignore
@@ -121,6 +140,8 @@ export class Naming implements NamingService {
   private readonly root: Rng;
   /** The year of the next sound law anywhere, so that a year without one costs nothing. */
   private nextLaw = Infinity;
+  /** The latest year any call has named. */
+  private clock = -Infinity;
 
   constructor(seed: WorldSeed) {
     this.root = rng(seed, 'naming');
@@ -130,15 +151,25 @@ export class Naming implements NamingService {
 
   found(o: { key: string; palette: PaletteId; ring: number; year: number }): LanguageId {
     this.advance(o.year);
-    const stream = this.root.fork(`language/${o.key}`);
-    return this.enter(new Tongue(this.tongues.length, stream, o.palette, o.ring, null, o.year));
+    const stream = this.root.fork(`language/${this.fresh(o.key)}`);
+    return this.enter(
+      new Tongue(this.tongues.length, o.key, stream, o.palette, o.ring, null, o.year),
+    );
   }
 
   split(parent: LanguageId, o: { key: string; year: number }): LanguageId {
     this.advance(o.year);
-    const p = this.tongue(parent);
-    const stream = this.root.fork(`language/${o.key}`);
-    return this.enter(new Tongue(this.tongues.length, stream, p.palette.id, p.ring, p, o.year));
+    const p = this.spoken(parent, o.year);
+    const stream = this.root.fork(`language/${this.fresh(o.key)}`);
+    return this.enter(
+      new Tongue(this.tongues.length, o.key, stream, p.palette.id, p.ring, p, o.year),
+    );
+  }
+
+  /** A key seeds a language's words and names, so no two may share one. */
+  private fresh(key: string): string {
+    if (this.tongues.some((t) => t.key === key)) throw new RangeError(`Two languages keyed ${key}`);
+    return key;
   }
 
   private enter(t: Tongue): LanguageId {
@@ -159,6 +190,8 @@ export class Naming implements NamingService {
     });
     this.show(t);
     this.nextLaw = Math.min(this.nextLaw, t.nextLaw);
+    // One founded in the past has laws to catch up with.
+    this.advance(this.clock);
     return t.id;
   }
 
@@ -168,7 +201,7 @@ export class Naming implements NamingService {
     const left = [...LABELS];
     let last = capital(t.spell(t.free[0]));
     while (left.length > 0) {
-      const id = left.splice(r.int(Math.min(left.length, 5)), 1)[0];
+      const id = left.splice(r.int(left.length), 1)[0];
       for (const phon of [
         t.attach(t.free[concept(id).index], t.affixes.people[0]),
         t.free[concept(id).index],
@@ -197,12 +230,22 @@ export class Naming implements NamingService {
     return t;
   }
 
+  /** A language that still had speakers in a year. */
+  private spoken(id: LanguageId, year: number): Tongue {
+    const t = this.tongue(id);
+    if (t.died >= 0 && year > t.died) {
+      throw new RangeError(`${t.label} died in ${t.died}: it gives no names in ${year}`);
+    }
+    return t;
+  }
+
   advance(year: number): void {
+    this.clock = Math.max(this.clock, year);
     while (this.nextLaw <= year) {
       // The laws of all languages act in the order of their years.
       const t = this.tongues.find((x) => x.died < 0 && x.nextLaw === this.nextLaw);
       if (t !== undefined) {
-        const at = Math.floor(t.nextLaw);
+        const at = t.nextLaw;
         const law = t.change();
         if (law !== null) {
           this.wear(t, law, at);
@@ -221,6 +264,10 @@ export class Naming implements NamingService {
     const t = this.tongue(language);
     if (t.died >= 0) return;
     t.died = year;
+    if (t.laws.some((l) => l.year > year)) {
+      for (const id of this.living[language]) this.stop(this.entries[id], year);
+      t.rewind(year);
+    }
     this.living[language] = [];
     this.show(t);
   }
@@ -248,8 +295,8 @@ export class Naming implements NamingService {
     return {
       languages: this.tongues.map((t) => ({
         language: t.id,
-        draws: t.draws,
-        refused: { ...t.refused },
+        draws: t.tally.draws,
+        refused: { ...t.tally.refused },
       })),
     };
   }
@@ -258,48 +305,59 @@ export class Naming implements NamingService {
 
   /** One law on every living name of a language. */
   private wear(t: Tongue, law: Law, year: number): void {
-    const still: NameId[] = [];
-    for (const id of this.living[t.id]) {
-      const e = this.entries[id];
-      if (!e.worn) continue;
-      still.push(id);
-      const words = e.words.map((w) => tidy(applyLaw(law, w)));
-      if (words.every((w, i) => w === e.words[i])) continue;
-      const native = this.nativeOf(t, words);
-      if (native === e.name.native) {
-        e.words = words;
-        continue;
-      }
+    this.living[t.id] = this.living[t.id].filter((id) => this.entries[id].worn);
+    for (const id of this.living[t.id]) this.wearOne(t, this.entries[id], law, year);
+  }
+
+  private wearOne(t: Tongue, e: Entry, law: Law, year: number): void {
+    const words = e.words.map((w) => tidy(applyLaw(law, w)));
+    if (words.every((w, i) => w === e.words[i])) return;
+    const native = this.nativeOf(t, words);
+    if (native !== e.name.native) {
       // A name that would grind down to nothing, turn ugly or turn into another keeps its form.
       const why = this.formRefusal(t, words);
-      if (why !== null) {
-        t.note(`kept/${why}`);
-        continue;
+      if (why !== null) return t.note(`kept/${why}`);
+      if (!e.english) {
+        const text = textOf(e.name.type, native);
+        if (!this.rename(e, text)) return t.note('kept/taken');
+        (e.name.forms as { year: number; text: string }[]).push({ year, text });
       }
-      const text = e.english ? e.name.text : textOf(e.name.type, native);
-      if (!e.english && e.scope !== null) {
-        const scope = this.scope(e.scope);
-        const holder = scope.texts.get(text.toLowerCase());
-        if (holder !== undefined && holder !== id) {
-          t.note('kept/taken');
-          continue;
-        }
-        this.leave(scope, e);
-        e.name.text = text;
-        this.join(scope, e);
-      }
-      e.words = words;
-      e.name.native = native;
-      if (e.english) continue;
-      e.name.text = text;
-      (e.name.forms as { year: number; text: string }[]).push({ year, text });
     }
-    this.living[t.id] = still;
+    e.words = words;
+    e.name.native = native;
+    e.steps.push({ year, words });
+  }
+
+  /** Gives a name another text in its scope, unless a different name has that one. */
+  private rename(e: Entry, text: string): boolean {
+    const scope = e.scope === null ? null : this.scope(e.scope);
+    const holder = scope?.texts.get(text.toLowerCase());
+    if (holder !== undefined && holder !== e.name.id) return false;
+    if (scope !== null) this.leave(scope, e);
+    e.name.text = text;
+    if (scope !== null) this.join(scope, e);
+    return true;
   }
 
   freeze(name: NameId, year: number): void {
     this.advance(year);
-    this.entry(name).worn = false;
+    this.stop(this.entry(name), year);
+  }
+
+  /** A name's wear ends in a year; what laws after it did is taken back. */
+  private stop(e: Entry, year: number): void {
+    if (!e.worn) return;
+    e.worn = false;
+    const last = e.steps.findLastIndex((x) => x.year <= year);
+    const kept = Math.max(last, 0) + 1;
+    if (kept === e.steps.length) return;
+    const forms = e.name.forms.filter((f, i) => i === 0 || f.year <= year);
+    const t = this.tongue(e.name.language);
+    if (!e.english && !this.rename(e, forms[forms.length - 1].text)) return t.note('kept/taken');
+    e.name.forms = forms;
+    e.steps.length = kept;
+    e.words = e.steps[kept - 1].words;
+    e.name.native = this.nativeOf(t, e.words);
   }
 
   formAt(name: NameId, year: number): string {
@@ -307,6 +365,10 @@ export class Naming implements NamingService {
     let text = forms[0].text;
     for (const f of forms) if (f.year <= year) text = f.text;
     return text;
+  }
+
+  private wordsAt(e: Entry, year: number): string[] {
+    return (e.steps.findLast((x) => x.year <= year) ?? e.steps[0] ?? e).words;
   }
 
   private entry(id: NameId): Entry {
@@ -349,6 +411,7 @@ export class Naming implements NamingService {
 
   coin(q: CoinRequest): Name {
     this.advance(q.year);
+    this.spoken(q.language, q.year);
     return this.register(q, this.search(q));
   }
 
@@ -356,10 +419,11 @@ export class Naming implements NamingService {
     q: CoinRequest,
     from?: { draft: (n: number) => Draft | null; draws: number },
   ): Draft & { attempt: number } {
-    const t = this.tongue(q.language);
-    const r = this.root.fork(`name/${t.id}/${q.type}/${q.entity}/${this.namesOf(q.entity)}`);
+    const t = this.tongue(q.language).at(q.year);
+    const r = this.root.fork(`name/${t.key}/${q.type}/${q.entity}/${this.namesOf(q.entity)}`);
     const scope = q.type === 'person' ? null : this.scope(q.scope ?? 'world');
-    const english = q.show === 'english';
+    // A place takes a qualifier soon, as villages do; other things once their own words run out.
+    const patience = PLACES.has(q.type) || q.after !== undefined ? PATIENCE : CROWDED;
     let spare: Draft | null = null;
     const first = from?.draws ?? 0;
     for (let n = 0; n < LAST_DRAW; n++) {
@@ -368,67 +432,150 @@ export class Naming implements NamingService {
       const why = this.formRefusal(t, d.words, d.morphemes);
       t.count(why);
       if (why !== null) continue;
-      if (scope === null || this.isFree(scope, t, q, d, n < PATIENCE)) return { ...d, attempt: n };
+      if (scope === null) return { ...d, attempt: n };
+      const held = this.holderOf(scope, t, q, d);
+      // A name taken over was as near to its neighbors before.
+      const early = n >= first && n < PATIENCE;
+      if (held === undefined && !(early && this.isNear(scope, t, q, d))) {
+        return { ...d, attempt: n };
+      }
       t.note('taken');
-      if (n >= 2 && (PLACES.has(q.type) || n > 30)) {
-        const other = this.qualify(t, q, r, d, scope);
+      // Three words are too many for a village, while there is another way.
+      if (held !== undefined && n >= patience && (d.words.length === 1 || n >= CROWDED)) {
+        const other = this.qualify(t, q, r, d, scope, held);
         if (other !== null) return { ...other, attempt: n };
       }
-      if (spare === null || english) spare = d;
+      spare ??= d;
     }
-    // No scope is so full in practice; a name that repeats is better than none.
-    return { ...(spare ?? this.plain(t, q)), attempt: LAST_DRAW };
+    return { ...this.crowded(t, q, r, scope, spare ?? this.plain(t, q)), attempt: LAST_DRAW };
   }
 
-  /** How many names an entity has had: its next draws are new ones. */
-  private readonly named = new Map<string, number>();
+  /** No scope is so full in practice: two qualifiers of any praise, or a name that repeats. */
+  private crowded(t: Tongue, q: CoinRequest, r: Rng, scope: Scope | null, d: Draft): Draft {
+    const held = scope === null ? undefined : this.holderOf(scope, t, q, d);
+    if (scope === null || held === undefined) return d;
+    for (const [id] of this.qualifiersOf(q, d, held, PRAISE)) {
+      const once = this.qualified(t, q, d, id);
+      if (this.formRefusal(t, once.words) !== null) continue;
+      const twice = this.qualify(t, q, r, once, scope, held, PRAISE);
+      if (twice !== null) return twice;
+    }
+    t.note('repeated');
+    return d;
+  }
+
+  /** How many names an entity has had, so that its next draws are new ones, and since when. */
+  private readonly named = new Map<string, { count: number; since: number }>();
   private namesOf(entity: string): number {
-    return this.named.get(entity) ?? 0;
+    return this.named.get(entity)?.count ?? 0;
   }
 
-  private isFree(scope: Scope, t: Tongue, q: CoinRequest, d: Draft, strict: boolean): boolean {
-    const text = this.shown(t, q, d).toLowerCase();
-    if (scope.texts.has(text)) return false;
-    if (!strict || q.show === 'english' || !VILLAGE_LIKE.has(q.type)) return true;
-    for (const f of oneLess(text)) if (scope.near.has(f)) return false;
-    return true;
+  private holderOf(scope: Scope, t: Tongue, q: CoinRequest, d: Draft): NameId | undefined {
+    return scope.texts.get(this.shown(t, q, d).toLowerCase());
+  }
+
+  /** Whether a village's name is a letter away from another's. */
+  private isNear(scope: Scope, t: Tongue, q: CoinRequest, d: Draft): boolean {
+    if (q.show === 'english' || !VILLAGE_LIKE.has(q.type)) return false;
+    return oneLess(this.shown(t, q, d).toLowerCase()).some((f) => scope.near.has(f));
   }
 
   private shown(t: Tongue, q: CoinRequest, d: Draft): string {
     return q.show === 'english' ? d.translation : textOf(q.type, this.nativeOf(t, d.words));
   }
 
-  /** The village by the old ford is there already, so this one is Lower. */
-  private qualify(t: Tongue, q: CoinRequest, r: Rng, d: Draft, scope: Scope): Draft | null {
-    const left = QUALIFIERS.filter(
-      ([id]) =>
-        uses(d.tree).every((c) => goTogether(c, id)) &&
-        (PLACES.has(q.type) || (id !== 'high' && id !== 'low' && id !== 'far')),
-    );
+  /** The village by the old ford is there already, so this one, on low land, is Lower. */
+  private qualify(
+    t: Tongue,
+    q: CoinRequest,
+    r: Rng,
+    d: Draft,
+    scope: Scope,
+    held: NameId,
+    more: Drawable = [],
+  ): Draft | null {
+    const left = [...this.qualifiersOf(q, d, held, more)];
     while (left.length > 0) {
       const id = weighted(r, left);
       left.splice(
         left.findIndex((x) => x[0] === id),
         1,
       );
-      const word = t.free[concept(id).index];
-      const english = QUALIFIER_WORDS[id] ?? concept(id).modifier;
-      const before = t.palette.order === 'modifier';
-      const bare = d.translation.replace(/^the /, '');
-      const out: Draft = {
-        ...d,
-        words: before ? [word, ...d.words] : [...d.words, word],
-        main: before ? 1 : 0,
-        gloss: before ? `${english} + ${d.gloss}` : `${d.gloss} + ${english}`,
-        translation: `${bare === d.translation ? '' : 'the '}${title(english)} ${bare}`,
-        pattern: before ? `qualifier+${d.pattern}` : `${d.pattern}+qualifier`,
-        qualifier: id,
-        morphemes: before ? [morpheme(t, id), ...d.morphemes] : [...d.morphemes, morpheme(t, id)],
-      };
-      if (word.length < 2 || this.formRefusal(t, out.words) !== null) continue;
-      if (this.isFree(scope, t, q, out, false)) return out;
+      const out = this.qualified(t, q, d, id);
+      if (this.formRefusal(t, out.words) !== null) continue;
+      if (this.holderOf(scope, t, q, out) === undefined) return out;
     }
     return null;
+  }
+
+  /**
+   * What may tell a name from its namesake and is true: what the request licenses, what nobody can
+   * call false, and New or Old by which of the two is the younger.
+   */
+  private qualifiersOf(q: CoinRequest, d: Draft, held: NameId, more: Drawable = []): Drawable {
+    const own = (q.licensed ?? []).filter(([id, w]) => w > 0 && canModify(id));
+    const licensed = new Set(own.map(([id]) => id));
+    const total = own.reduce((s, [, w]) => s + w, 0) || 4;
+    const mine = this.named.get(q.entity)?.since ?? q.year;
+    const theirs = this.named.get(this.entry(held).name.entity)?.since ?? mine;
+    const age: Drawable =
+      mine > theirs ? [['new', total * 0.3]] : mine < theirs ? [['old', total * 0.3]] : [];
+    const wrong = mine > theirs ? 'old' : 'new';
+    // One thing tells one word apart: "the Iron High Place", but not "the Iron Stone Home".
+    const lone = d.tree.kind === 'single' || d.tree.kind === 'affixed';
+    const pool = [
+      ...own.map(([id, w]) => [id, rank(id) === 0 ? w : lone ? w * 0.3 : 0] as const),
+      ...age,
+      // A house may take a beast or an arm for its own: "the Wolf House of Lare".
+      ...NEUTRAL_MODIFIERS[q.type].map(
+        ([id, w]) => [id, rank(id) === 0 || q.type === 'dynasty' ? w * 0.4 : 0] as const,
+      ),
+      ...more,
+    ];
+    const seen = new Set<ConceptId>([...uses(d.tree), ...(d.qualifier ? [d.qualifier] : [])]);
+    const taken = new Set<ConceptId>();
+    return pool.filter(([id, w]) => {
+      const opposite = OPPOSITE[id];
+      const fits =
+        w > 0 &&
+        id !== wrong &&
+        !taken.has(id) &&
+        !(opposite !== undefined && licensed.has(opposite)) &&
+        [...seen].every((c) => goTogether(c, id)) &&
+        (d.tree.kind !== 'compound' || suits(id, d.tree.head, q.type));
+      if (fits) taken.add(id);
+      return fits;
+    });
+  }
+
+  private qualified(t: Tongue, q: CoinRequest, d: Draft, id: ConceptId): Draft {
+    const word = t.free[concept(id).index];
+    const house = q.type === 'dynasty';
+    const english = house
+      ? id === 'new'
+        ? 'younger'
+        : id === 'old'
+          ? 'elder'
+          : concept(id).modifier
+      : id === 'high'
+        ? 'upper'
+        : id === 'low'
+          ? 'lower'
+          : concept(id).modifier;
+    const before = t.palette.order === 'modifier';
+    // "The Younger House of Lare": the children themselves were not the younger ones.
+    const said = house ? d.translation.replace('the Children of ', 'the House of ') : d.translation;
+    const bare = said.replace(/^the /, '');
+    return {
+      ...d,
+      words: before ? [word, ...d.words] : [...d.words, word],
+      main: (d.main ?? 0) + (before ? 1 : 0),
+      gloss: before ? `${english} + ${d.gloss}` : `${d.gloss} + ${english}`,
+      translation: `${bare === said ? '' : 'the '}${title(english)} ${bare}`,
+      pattern: before ? `qualifier+${d.pattern}` : `${d.pattern}+qualifier`,
+      qualifier: id,
+      morphemes: before ? [morpheme(t, id), ...d.morphemes] : [...d.morphemes, morpheme(t, id)],
+    };
   }
 
   /** The last resort: one root of the language that passes the filter. */
@@ -450,10 +597,9 @@ export class Naming implements NamingService {
   ): string | null {
     for (const w of words) {
       const s = t.spell(w);
-      if (words.length === 1 && s.length < MIN_LETTERS) return 'length';
-      if (s.length > MAX_LETTERS || syllables(w) > MAX_SYLLABLES) return 'length';
-      if (/([a-z])\1\1/.test(s) || !sayable(w, t.palette.seams.stops)) return 'sound';
-      if (words.length > 1 && s.length < MIN_LETTERS) continue;
+      if (s.length < MIN_LETTERS || s.length > MAX_LETTERS || syllables(w) > MAX_SYLLABLES)
+        return 'length';
+      if (/([a-z])\1\1/.test(s) || !sayable(w, t.palette.seams.stops) || knotted(w)) return 'sound';
       const why = nativeRefusal(s, t.palette.id);
       if (why !== null) return why;
     }
@@ -480,21 +626,28 @@ export class Naming implements NamingService {
     const role = AFFIXED[q.type];
     if (q.type === 'people' || q.type === 'dynasty') {
       // One trait and the suffix; a second trait once the plain ones are taken.
-      if (n < PATIENCE || r.chance(0.3)) return affixed(t, weighted(r, modifiers), role!, q.type);
-      return this.compound(t, r, q, heads, modifiers, 1);
+      if (n < PATIENCE || r.chance(0.3)) return this.trait(t, r, modifiers, role!, q.type);
+      return this.compound(t, r, q, heads, modifiers, n < CROWDED ? 1 : 2);
     }
     const x = r.nextFloat();
     const one = ONE_OF[q.type] ?? 0;
     if (x < one * 0.4) return single(t, weighted(r, heads), q.type);
     if (role !== undefined && (x < one || r.chance(t.palette.affixed))) {
-      return affixed(t, weighted(r, modifiers), role, q.type);
+      return this.trait(t, r, modifiers, role, q.type);
     }
-    const founders = q.licensed === undefined || q.licensed.length < 3 ? 0.3 : 0.05;
-    if (VILLAGE_LIKE.has(q.type) && r.chance(n < PATIENCE ? founders : 0.4)) {
-      return this.founder(t, r, heads);
-    }
-    const two = r.chance(n < PATIENCE ? t.palette.three : 0.35) ? 2 : 1;
+    const two = r.chance(n < PATIENCE ? t.palette.three : n < CROWDED ? 0.35 : 0.8) ? 2 : 1;
     return this.compound(t, r, q, heads, modifiers, two);
+  }
+
+  private trait(
+    t: Tongue,
+    r: Rng,
+    modifiers: Drawable,
+    role: AffixRole,
+    type: NameType,
+  ): Draft | null {
+    const fit = modifiers.filter(([id]) => affixable(id, type));
+    return fit.length === 0 ? null : affixed(t, weighted(r, fit), role, type);
   }
 
   /** The heads a request licenses, and those its type does. */
@@ -533,6 +686,7 @@ export class Naming implements NamingService {
       const fit = modifiers.filter(
         ([id]) =>
           goTogether(id, head) &&
+          suits(id, head, q.type) &&
           (mayWish(id, head) || own.has(id)) &&
           // Two things in a row, "the Ford Oak Home", are no English.
           chosen.every((c) => goTogether(id, c) && rank(c) + rank(id) < 2),
@@ -550,9 +704,10 @@ export class Naming implements NamingService {
     const own = (q.licensed ?? []).filter(([id, w]) => w > 0 && canModify(id));
     const pool: Drawable = own.length > 0 && r.chance(0.5) ? own : PERSON_CONCEPTS;
     const parts = [weighted(r, pool)];
+    const two = r.chance(t.palette.twoPartPersons) && leadsPerson(parts[0]);
     const sex = q.sex ?? (r.chance(0.5) ? 'f' : 'm');
     const role = sex === 'f' ? 'female' : 'male';
-    if (r.chance(t.palette.twoPartPersons)) {
+    if (two) {
       const fit = PERSON_HEADS.filter(([id]) => goTogether(id, parts[0]));
       const d = personOf(t, [parts[0], weighted(r, fit)], role, r);
       // Two wishes make a name only if it can be called across a yard.
@@ -571,7 +726,7 @@ export class Naming implements NamingService {
   ): Draft | null {
     const role =
       q.sex === 'f' ? 'female' : q.sex === 'm' ? 'male' : r.chance(0.5) ? 'female' : 'male';
-    if (r.chance(n < PATIENCE ? 0.55 : 0.3)) {
+    if (r.chance(n < PATIENCE ? 0.55 : n < CROWDED ? 0.3 : 0)) {
       const id = weighted(r, modifiers);
       return {
         ...single(t, id, q.type),
@@ -587,30 +742,23 @@ export class Naming implements NamingService {
       q,
       heads.filter(([id]) => !wrong.includes(id)),
       modifiers,
-      n < 20 ? 1 : 2,
+      n < CROWDED ? 1 : 2,
     );
-  }
-
-  private founder(t: Tongue, r: Rng, heads: Drawable): Draft {
-    const parts = [weighted(r, PERSON_CONCEPTS)];
-    const role = r.chance(0.4) ? 'female' : 'male';
-    const head = weighted(r, heads);
-    return founderOf(t, parts, role, head, r);
   }
 
   /** A name built on another's: a founder's, a people's, a town's. */
   private after(t: Tongue, q: CoinRequest, r: Rng, n: number): Draft | null {
     const base = this.solid(q.after!);
     const role = q.type === 'dynasty' || q.type === 'people' ? AFFIXED[q.type]! : null;
-    if (role !== null) return this.afterOf(t, q.type, base, null, role, n);
+    if (role !== null) return this.afterOf(t, q, base, null, role, n);
     if (q.type === 'person') {
       // A child named for another: the same wish, under its own ending.
       const parts = uses(base.tree);
       if (parts.length === 0 || n > 3) return this.person(t, q, r);
       return personOf(t, [parts[0]], q.sex === 'f' ? 'female' : 'male', r);
     }
-    if (q.type === 'realm' && r.chance(0.5)) return this.afterOf(t, q.type, base, null, 'place');
-    return this.afterOf(t, q.type, base, weighted(r, this.headsOf(q)), null);
+    if (q.type === 'realm' && r.chance(0.5)) return this.afterOf(t, q, base, null, 'place');
+    return this.afterOf(t, q, base, weighted(r, this.headsOf(q)), null);
   }
 
   /** The name itself, or the first one inside a composed name. */
@@ -622,31 +770,33 @@ export class Naming implements NamingService {
 
   private afterOf(
     t: Tongue,
-    type: NameType,
+    { type, year }: { type: NameType; year: number },
     base: Entry,
     head: ConceptId | null,
     role: AffixRole | null,
     n = 0,
   ): Draft {
     const own = base.name.language === t.id;
-    const whole = base.words[base.main] ?? '';
+    const whole = this.wordsAt(base, year)[base.main] ?? '';
     const who = own ? whole : t.fit(whole);
     // The word under a person's or a people's ending, for when the whole runs long.
-    const root = uses(base.tree)[0];
-    const source = this.tongue(base.name.language);
-    const cut =
-      root === undefined || base.name.from !== undefined ? who : source.stem[concept(root).index];
-    const short = own || cut === who ? cut : t.fit(cut);
-    const name = base.name.text;
-    const known = base.name.gloss.length <= 40 ? ` (${base.name.gloss})` : '';
+    const source = this.tongue(base.name.language).at(year);
+    const roots = (base.name.from === undefined ? uses(base.tree) : []).map((id) => {
+      const root = source.stem[concept(id).index];
+      return own ? root : t.fit(root);
+    });
+    const short = roots[0] ?? who;
+    const name = this.formAt(base.name.id, year);
+    const known = base.name.gloss.length <= 40 ? ` (${flat(base.name.gloss)})` : '';
     const parts: readonly Morpheme[] = base.name.morphemes;
     if (head === null) {
-      const affix = t.affixes[role!][n % t.affixes[role!].length];
+      // Each draw another suffix, and after those another part of the name.
+      const affixes = t.affixes[role!];
+      const affix = affixes[n % affixes.length];
       const bases = base.name.type === 'people' ? [short, who] : [who, short, clip(short)];
-      const words = bases.map((b) => t.attach(b, affix));
-      const word =
-        words.find((w) => t.spell(w).length <= 10 && syllables(w) <= MAX_SYLLABLES) ??
-        words[words.length - 1];
+      const words = [...new Set([...bases, ...roots.slice(1)].map((b) => t.attach(b, affix)))];
+      const fit = words.filter((w) => t.spell(w).length <= 10 && syllables(w) <= MAX_SYLLABLES);
+      const word = fit[Math.floor(n / affixes.length) % fit.length] ?? words[words.length - 1];
       const is =
         type === 'dynasty'
           ? base.name.type === 'person'
@@ -682,43 +832,52 @@ export class Naming implements NamingService {
 
   private register(q: CoinRequest, d: Draft & { attempt: number }, from?: Name['from']): Name {
     const t = this.tongue(q.language);
-    const native = this.nativeOf(t, d.words);
     const text = this.shown(t, q, d);
-    const name: Mutable<Name> = {
-      id: this.names.length,
-      entity: q.entity,
-      type: q.type,
-      text,
-      native,
-      gloss: d.gloss,
-      translation: d.translation,
-      language: t.id,
-      year: q.year,
-      morphemes: d.morphemes,
-      reason: q.reason,
-      pattern: d.pattern,
-      ...(from === undefined ? {} : { from }),
-      attempt: d.attempt,
-      forms: [{ year: q.year, text }],
-    };
     return this.keep({
-      name,
+      name: {
+        id: this.names.length,
+        entity: q.entity,
+        type: q.type,
+        text,
+        native: this.nativeOf(t, d.words),
+        gloss: d.gloss,
+        translation: d.translation,
+        language: t.id,
+        year: q.year,
+        morphemes: d.morphemes,
+        reason: q.reason,
+        pattern: d.pattern,
+        ...(from === undefined ? {} : { from }),
+        attempt: d.attempt,
+        forms: [{ year: q.year, text }],
+      },
       words: d.words,
+      steps: [{ year: q.year, words: d.words }],
       main: d.main ?? 0,
       tree: d.tree,
       scope: q.type === 'person' ? null : (q.scope ?? 'world'),
       english: q.show === 'english',
-      worn: t.died < 0,
+      worn: true,
       first: -1,
+      ...(d.qualifier === undefined ? {} : { qualifier: d.qualifier }),
     });
   }
 
   private keep(e: Entry): Name {
+    const { id, entity, year } = e.name;
     this.names.push(e.name);
     this.entries.push(e);
-    this.named.set(e.name.entity, this.namesOf(e.name.entity) + 1);
-    if (e.worn) this.living[e.name.language].push(e.name.id);
+    const had = this.named.get(entity);
+    this.named.set(entity, {
+      count: (had?.count ?? 0) + 1,
+      since: Math.min(had?.since ?? year, year),
+    });
     if (e.scope !== null) this.join(this.scope(e.scope), e);
+    if (!e.worn) return e.name;
+    const t = this.tongue(e.name.language);
+    // A name given in the past has worn since.
+    for (const l of t.laws) if (l.year > year) this.wearOne(t, e, LAW_OF.get(l.id)!, l.year);
+    if (t.died < 0) this.living[t.id].push(id);
     return e.name;
   }
 
@@ -726,49 +885,45 @@ export class Naming implements NamingService {
 
   compose(q: ComposeRequest): Name {
     this.advance(q.year);
-    const t = this.tongue(q.language);
+    const t = this.spoken(q.language, q.year).at(q.year);
     const morphemes: Morpheme[] = [];
     let first = -1;
     const texts: string[] = [];
-    const glosses: string[] = [];
-    // A native name follows its meaning in brackets, at the end if the slot is not the last word.
-    const asides: string[] = [];
-    for (const [i, p] of q.parts.entries()) {
+    const slots: (Slot | string)[] = [];
+    for (const p of q.parts) {
       if ('name' in p) {
         const e = this.entry(p.name);
         if (first < 0) first = p.name;
-        texts.push(e.name.text);
-        const { said, named } = explain(e);
-        const last = q.template.trimEnd().endsWith(`{${i}}`);
-        glosses.push(last && named !== '' ? `${said} (${named})` : said);
-        if (!last && named !== '') asides.push(named);
+        const text = this.formAt(p.name, q.year);
+        texts.push(text);
+        slots.push(explain(e, text));
         morphemes.push(...e.name.morphemes);
       } else if ('concept' in p) {
         const c = concept(p.concept);
         const word = p.as === 'modifier' ? c.modifier : p.as === 'plural' ? c.plural : c.noun;
         texts.push(title(word));
-        glosses.push(word);
+        slots.push(word);
         morphemes.push(morpheme(t, p.concept));
       } else {
         texts.push(p.text);
-        glosses.push(p.gloss);
+        slots.push(p.gloss === '' ? lower(p.text) : p.gloss);
       }
     }
-    const fill = (template: string, parts: readonly string[]): string =>
-      template
-        .replace(/\{(\d+)\}/g, (all, i: string) => parts[Number(i)] ?? all)
-        .replace(/\bthe the\b/gi, 'the');
-    const base = fill(q.template, texts);
-    const bare = fill(lower(q.template).replace(/^the /, ''), glosses);
-    const about = asides.length === 0 ? bare : `${bare} (${asides.join(', ')})`;
-    let text = base;
-    let gloss = about;
-    if (q.scope !== undefined) {
-      const { texts: used } = this.scope(q.scope);
-      for (let n = 2; used.has(text.toLowerCase()); n++) {
-        text = ordinal(base, n);
-        gloss = ordinalGloss(about, n);
-      }
+    let text = q.template
+      .replace(/\{(\d+)\}/g, (all, i: string) => {
+        if (texts[Number(i)]) return texts[Number(i)];
+        throw new RangeError(`${q.entity}: nothing for ${all} of "${q.template}"`);
+      })
+      .replace(/\bthe the\b/gi, 'the');
+    let gloss = glossTemplate(q.template, slots);
+    if (text.trim() === '') throw new RangeError(`${q.entity}: an empty name`);
+    // The same realm may take its old style again; another's becomes the second.
+    const { texts: used } = this.scope(q.scope ?? 'world');
+    for (;;) {
+      const held = used.get(text.toLowerCase());
+      if (held === undefined || this.entry(held).name.entity === q.entity) break;
+      text = again(text);
+      gloss = again(gloss);
     }
     return this.keep({
       name: {
@@ -777,7 +932,7 @@ export class Naming implements NamingService {
         type: q.type,
         text,
         native: text,
-        gloss: gloss === '' ? lower(text) : gloss,
+        gloss,
         translation: text,
         language: t.id,
         year: q.year,
@@ -788,9 +943,10 @@ export class Naming implements NamingService {
         forms: [{ year: q.year, text }],
       },
       words: [],
+      steps: [],
       main: 0,
       tree: { kind: 'composed' },
-      scope: q.scope ?? null,
+      scope: q.scope ?? 'world',
       english: true,
       worn: false,
       first,
@@ -801,21 +957,29 @@ export class Naming implements NamingService {
 
   takeover(q: TakeoverRequest): Name {
     this.advance(q.year);
+    const t = this.spoken(q.language, q.year).at(q.year);
     const old = this.entry(q.from);
     if (old.name.entity === q.entity) {
       // The old name goes out of use with this one: it changes no more, and its form is free.
-      old.worn = false;
+      this.stop(old, q.year);
       if (old.scope !== null) this.leave(this.scope(old.scope), old);
     }
-    const t = this.tongue(q.language);
     const e = this.solid(q.from);
-    const r = this.root.fork(`takeover/${t.id}/${q.entity}/${this.namesOf(q.entity)}`);
+    const r = this.root.fork(`takeover/${t.key}/${q.entity}/${this.namesOf(q.entity)}`);
     let heard: { modifier: ConceptId; head: ConceptId }[] | null = null;
     const draft = (n: number): Draft | null => {
-      if (q.how === 'adopted') return this.adopted(t, e, n);
-      if (q.how === 'translated') return this.translated(t, q, e, n, r);
+      if (q.how === 'adopted') return this.adopted(t, e, q.year, n);
+      if (q.how === 'translated') {
+        const own = this.translated(t, q, e, n, r);
+        return own === null || e.qualifier === undefined
+          ? own
+          : this.qualified(t, q, own, e.qualifier);
+      }
       if (q.how === 'reinterpreted') {
-        heard ??= e.words.length === 0 ? [] : mishear(t, q.type, t.fit(e.words[e.main]), e.tree);
+        heard ??=
+          e.words.length === 0
+            ? []
+            : mishear(t, q.type, t.fit(this.wordsAt(e, q.year)[e.main]), e.tree);
         const own = heard[n];
         return own === undefined ? null : compoundOf(t, [own.modifier], own.head, q);
       }
@@ -828,12 +992,12 @@ export class Naming implements NamingService {
     return this.register(q, d, { name: q.from, how });
   }
 
-  private adopted(t: Tongue, e: Entry, n: number): Draft | null {
+  private adopted(t: Tongue, e: Entry, year: number, n: number): Draft | null {
     if (n > 1 || e.words.length === 0) return null;
-    const words =
-      n === 0
-        ? e.words.map((w) => t.fit(w))
-        : [t.attach(t.fit(e.words[e.main]), t.affixes.place[0])];
+    // Speakers of the same tongue find nothing to put right.
+    const say = (w: string): string => (e.name.language === t.id ? w : t.fit(w));
+    const heard = this.wordsAt(e, year).map(say);
+    const words = n === 0 ? heard : [t.attach(heard[e.main], t.affixes.place[0])];
     const main = n === 0 ? e.main : 0;
     return {
       words,
@@ -843,6 +1007,7 @@ export class Naming implements NamingService {
       pattern: 'adopted',
       tree: e.tree,
       morphemes: [...e.name.morphemes],
+      ...(e.qualifier === undefined ? {} : { qualifier: e.qualifier }),
     };
   }
 
@@ -859,8 +1024,7 @@ export class Naming implements NamingService {
     if (tree.kind === 'single') return single(t, tree.concept, q.type);
     if (tree.kind === 'affixed') return affixed(t, tree.concept, tree.role, q.type);
     if (tree.kind === 'after')
-      return this.afterOf(t, q.type, this.entry(tree.base), tree.head, tree.role);
-    if (tree.kind === 'founder') return founderOf(t, tree.parts, tree.role, tree.head, r);
+      return this.afterOf(t, q, this.entry(tree.base), tree.head, tree.role);
     if (tree.kind === 'person') return personOf(t, tree.parts, tree.role, r);
     return null;
   }
@@ -876,24 +1040,32 @@ function textOf(type: NameType, native: string): string {
   return native;
 }
 
-/** A name inside another's gloss: "the old ford" and "Garress", or "Hreska" and "wolf + gift". */
-function explain(e: Entry): { said: string; named: string } {
+/** A name inside another's gloss, as it was said then: "the old ford" and "Garress". */
+function explain(e: Entry, text: string): Slot {
   const { name, tree } = e;
-  if (tree.kind === 'composed')
-    return { said: name.gloss.length > 60 ? name.text : name.gloss, named: '' };
+  const bare = text.replace(/^the /, '');
+  if (tree.kind === 'composed') {
+    const article = text === bare ? '' : 'the ';
+    const said = name.gloss.length > 60 ? text : article + name.gloss;
+    return { said, aside: '', name: bare, means: flat(name.gloss) };
+  }
+  const means = flat(name.gloss);
   const byName =
     name.type === 'person' ||
     name.type === 'people' ||
     name.type === 'dynasty' ||
     name.type === 'god';
-  if (byName || tree.kind === 'after' || tree.kind === 'founder') {
-    return { said: name.type === 'people' ? `the ${name.text}` : name.text, named: name.gloss };
+  if (byName || tree.kind === 'after') {
+    return { said: name.type === 'people' ? `the ${text}` : text, aside: means, name: bare, means };
   }
-  const said =
-    tree.kind === 'compound' && !name.pattern.includes('qualifier')
+  const said = lower(
+    tree.kind === 'compound' && e.qualifier === undefined
       ? translateCompound(tree.modifiers, tree.head, name.type, true)
-      : name.translation;
-  return { said: lower(said), named: e.english ? '' : name.text };
+      : name.translation,
+  );
+  return e.english
+    ? { said, aside: '', name: lower(bare), means: '' }
+    : { said, aside: text, name: bare, means: said };
 }
 
 /** A text and every text with one letter less. */

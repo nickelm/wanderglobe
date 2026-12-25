@@ -93,7 +93,7 @@ export const PALETTES: Readonly<Record<PaletteId, Palette>> = {
     note: 'Leans on the Finnic north: no b, d, g or f, long vowels and long consonants, vowel harmony, words that end in vowels, suffixes for places.',
     exclusions: 'No figures or verse of the runo tradition, no words of its rites; none of the common Finnish place-name heads.',
     onsets: 'k6 l4 m3 n3 p4 r3 s4 t4 v4 h4 y3',
-    vowels: 'a5 e3 i4 o3 u3 Y2 aa2 uo1 ei1 ai2 oi1 ie1 ui1 oo1',
+    vowels: 'a5 e3 i4 o3 u3 Y2 aa2 uo1 ei1 ai2 oi1 ie1 ui1',
     weak: 'a6 i3 o2 e1 u2',
     middles: 'l3 r3 m2 n2 s2 v2 h2 kk2 ll3 tt2 nn2 mm1 pp1 rv2 lm2 nk2 st2 ht2 rt1 lk1 hk1 ls1 rn1',
     codas: 'n1 s1',
@@ -349,7 +349,7 @@ export const PALETTES: Readonly<Record<PaletteId, Palette>> = {
     people: list('ek im oz'),
     dynasty: list('aks en'),
     genitive: list('- i'),
-    female: list('i en ay'),
+    female: list('i en ai'),
     male: list('- ok un ez'),
     seams: { bridge: '', glide: '', stops: true },
     spelling: { rules: [[/ks/g, 'x'], [/X/g, 'kh']] },
@@ -362,15 +362,16 @@ export const PALETTES: Readonly<Record<PaletteId, Palette>> = {
 /**
  * The echo morphemes of the home palette (D-982): words that rhyme with Germanic ones without being
  * them, so that an English speaker half hears what a place is. All are invented; the first four
- * are the proposal's own.
+ * are the proposal's own. Where several stand, a language draws one, so that home is not called
+ * the same in every world.
  */
 export const ECHOES: Readonly<Partial<Record<ConceptId, string>>> = {
   stone: 'kess', marsh: 'moor', old: 'gar', ford: 'ress',
-  river: 'strem', stream: 'brekk', lake: 'vaan', sea: 'hauv', bay: 'vigg', harbor: 'hamm',
-  island: 'eil', mountain: 'skarn', hill: 'holl', ridge: 'torv', valley: 'Tael', plain: 'velt',
-  forest: 'skoT', grove: 'lunn', field: 'fald', meadow: 'maeT', cape: 'noss', cave: 'hool',
-  home: 'heem', farm: 'tunn', village: 'grenn', town: 'staw', hall: 'sall', fort: 'hald',
-  tower: 'Turn', wall: 'vaal', bridge: 'bregg', road: 'vaeg', new: 'nev', high: 'hev',
+  river: 'strem strumm', stream: 'brekk', lake: 'vaan vaur', sea: 'hauv', bay: 'vigg', harbor: 'hamm',
+  island: 'eil', mountain: 'skarn', hill: 'holl hilm', ridge: 'torv', valley: 'Tael dael', plain: 'velt flann',
+  forest: 'skoT wuld', grove: 'lunn', field: 'fald', meadow: 'maeT', cape: 'noss', cave: 'hool',
+  home: 'heem hoem', farm: 'tunn tegg', village: 'grenn Tarp', town: 'staw', hall: 'sall hael', fort: 'hald',
+  tower: 'Turn', wall: 'vaal', bridge: 'bregg', road: 'vaeg', new: 'nev nyv', high: 'hev',
   red: 'ros', white: 'viT', black: 'svarg', cold: 'kel', winter: 'vinT', iron: 'eirn',
-  wolf: 'ulg', king: 'kenn', oak: 'aik', watch: 'varn', snow: 'snev', storm: 'sturn',
+  wolf: 'ulg', king: 'kenn', oak: 'aik', watch: 'varn', snow: 'snev snuv', storm: 'sturn',
 }; // prettier-ignore

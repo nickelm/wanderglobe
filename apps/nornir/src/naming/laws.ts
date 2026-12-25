@@ -99,7 +99,7 @@ export const LAWS: readonly Law[] = [
   law('m-v', 1.5, 'm becomes v between vowels', [new RegExp(`(?<=${V})m(?=${V})`, 'g'), 'v']),
   law('breaking', 2, 'e becomes ie in a first syllable before one consonant',
     [new RegExp(`(?<=^[^aeiouYy])e(?=[lrnmtdksvg](?:${V}|$))`), 'ie']),
-  law('breaking-o', 1.5, 'o becomes ua in a first syllable before l, r and n',
+  law('breaking-o', 0.7, 'o becomes ua in a first syllable before l, r and n',
     [/(?<=^[^aeiouYw])o(?=[lrn])/, 'ua']),
   law('w-v', 1.5, 'w becomes v', [/w/g, 'v']),
   law('v-w', 1, 'v becomes w before a vowel at the start of a word', [new RegExp(`^v(?=${V})`), 'w']),

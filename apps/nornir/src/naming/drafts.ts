@@ -4,11 +4,19 @@
  * meaning or knows what other names there are; `service.ts` does.
  */
 import type { Rng } from '@nickelm/wanderglobe/core';
-import { canModify, concept, goTogether, HEADS } from './concepts';
+import { canModify, concept, goTogether, HEADS, suits } from './concepts';
 import { CONCEPT_IDS, type ConceptId } from './conceptIds';
 import { glossAffixed, title, translateCompound } from './english';
 import { unlikeness, type AffixRole, type Tongue } from './language';
-import { capital, clip, MAX_LETTERS, MAX_SYLLABLES, MIN_LETTERS, syllables, tidy } from './sounds';
+import {
+  clip,
+  JOINED_LETTERS,
+  knotted,
+  MAX_SYLLABLES,
+  MIN_LETTERS,
+  syllables,
+  tidy,
+} from './sounds';
 import type { Morpheme, NameId, NameType } from './types';
 
 /** The types whose English may run its words together where the name leads with its native form. */
@@ -21,8 +29,6 @@ export type Tree =
   | { kind: 'affixed'; concept: ConceptId; role: AffixRole }
   | { kind: 'person'; parts: readonly ConceptId[]; role: 'female' | 'male' }
   | { kind: 'after'; base: NameId; head: ConceptId | null; role: AffixRole | null }
-  /** A founder nobody recorded: a given name, and what he or she built. */
-  | { kind: 'founder'; parts: readonly ConceptId[]; role: 'female' | 'male'; head: ConceptId }
   | { kind: 'composed' };
 
 export interface Draft {
@@ -48,8 +54,6 @@ export function uses(tree: Tree): readonly ConceptId[] {
       return [tree.concept];
     case 'person':
       return tree.parts;
-    case 'founder':
-      return [...tree.parts, tree.head];
     case 'after':
       return tree.head === null ? [] : [tree.head];
     default:
@@ -72,8 +76,10 @@ export function compoundOf(
   const label = (id: ConceptId): string =>
     id === head ? 'head' : concept(id).kind === 'quality' ? 'quality' : 'thing';
   let words = [t.compound(modifiers, head)];
-  if (t.spell(words[0]).length > MAX_LETTERS || syllables(words[0]) > MAX_SYLLABLES) {
-    // Too long to say in one breath, it is written as two words where each can stand alone.
+  const heavy = (w: string): boolean =>
+    t.spell(w).length > JOINED_LETTERS || syllables(w) > MAX_SYLLABLES || knotted(w);
+  if (heavy(words[0])) {
+    // Too much to say in one breath, it is written as two words where each can stand alone.
     const outer = modifiers[0];
     const rest = modifiers.slice(1);
     const core = rest.length > 0 ? t.compound(rest, head) : t.free[concept(head).index];
@@ -97,7 +103,9 @@ export function single(t: Tongue, id: ConceptId, type: NameType): Draft {
     words: [t.free[concept(id).index]],
     gloss: id,
     translation: title(
-      `the ${concept(id).modifier}${concept(id).kind === 'quality' ? ' one' : ''}`,
+      concept(id).kind === 'quality'
+        ? `the ${concept(id).modifier} one`
+        : `the ${concept(id).noun}`,
     ),
     pattern: HEADS[type].has(id) ? 'head' : 'trait',
     tree: { kind: 'single', concept: id },
@@ -147,25 +155,6 @@ export function personOf(
   };
 }
 
-export function founderOf(
-  t: Tongue,
-  parts: readonly ConceptId[],
-  role: 'female' | 'male',
-  head: ConceptId,
-  r: Rng,
-): Draft {
-  const p = personOf(t, parts, role, r);
-  const who = capital(t.spell(p.words[0]));
-  return {
-    ...ownedBy(t, p.words[0], t.stem[concept(parts[0]).index], head),
-    gloss: `${who}'s ${concept(head).noun} (${p.gloss})`,
-    translation: title(`${who}'s ${concept(head).noun}`),
-    pattern: 'founder+head',
-    tree: { kind: 'founder', parts, role, head },
-    morphemes: [...p.morphemes, morpheme(t, head)],
-  };
-}
-
 /** "Hreska's hall" as a word, or as two if it runs long. */
 export function ownedBy(
   t: Tongue,
@@ -183,7 +172,10 @@ export function ownedBy(
       : t.seam(t.attach(t.stem[h], genitive), t.lenite(base));
     if (fits(word)) return { words: [tidy(word)] };
   }
-  return { words: first ? [t.attach(who, genitive), t.free[h]] : [t.free[h], who] };
+  if (!first) return { words: [t.free[h], who] };
+  // A long name stands before the house as it is, without its ending.
+  const owner = [who, short].map((w) => t.attach(w, genitive)).find(fits) ?? who;
+  return { words: [owner, t.free[h]] };
 }
 
 /**
@@ -213,7 +205,8 @@ export function mishear(
     const modifiers = nearest(modifierForms, forModifier);
     for (const h of nearest(headForms, forHead)) {
       for (const m of modifiers) {
-        if (!goTogether(m.id, h.id) || (before.has(m.id) && before.has(h.id))) continue;
+        if (!goTogether(m.id, h.id) || !suits(m.id, h.id, type)) continue;
+        if (before.has(m.id) && before.has(h.id)) continue;
         const cost = h.cost * forHead.length + m.cost * forModifier.length;
         found.push({ cost, modifier: m.id, head: h.id });
       }

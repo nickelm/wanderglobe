@@ -5,10 +5,10 @@
  * Two folds bring spellings of one sound together: the soft one maps letters (c, k and q; ph and f;
  * y and i; w and v; z and s; x to ks), the full one also counts a doubled letter once.
  */
-import { LISTS, paletteExclusions, type ListId } from './lists';
+import { ANYWHERE, ENGLISH, LEADING, LISTS, paletteExclusions, type ListId } from './lists';
 import type { PaletteId } from './types';
 
-export type Refusal = ListId | 'palette';
+export type Refusal = ListId | 'palette' | 'english';
 
 const SOFT: readonly (readonly [RegExp, string])[] = [
   [/ph/g, 'f'],
@@ -122,6 +122,15 @@ const rawInside = new SubstringSet(long);
 const softInside = new SubstringSet(long.map(softFold));
 const fullInside = new SubstringSet(long.map(fold).filter((w) => w.length >= SUBSTRING_FROM));
 
+/** Three-letter stems too ugly to stand anywhere, or at the head of a word: "tsex", "Huyek". */
+const shortAnywhere = new RegExp(ANYWHERE.join('|'));
+const shortLeading = new RegExp(`^(?:${LEADING.join('|')})`);
+/** Read as spelled, but for x, which says ks. */
+const shortStem = (word: string): boolean => {
+  const w = word.includes('x') ? word.replace(/x/g, 'ks') : word;
+  return shortAnywhere.test(w) || shortLeading.test(w);
+};
+
 const nearOffensive = new NearSet();
 nearOffensive.add(
   offensive.map(fold).filter((w) => w.length >= NEAR_FROM),
@@ -147,6 +156,8 @@ for (const id of ['offensive', 'places', 'persons', 'myth', 'franchise', 'common
     if (!whole.has(f)) whole.set(f, id);
   }
 }
+/** English words, matched as spelled: nearly any sound is like some English word. */
+const english = new Set(ENGLISH);
 const uglyMorphemes = new Set(offensive.map(fold));
 
 const ofPalette = new Map<PaletteId, ReadonlySet<string>>();
@@ -165,6 +176,7 @@ export function wordRefusal(word: string, palette?: PaletteId): Refusal | null {
   const full = fold(word);
   const listed = whole.get(full);
   if (listed !== undefined) return listed;
+  if (shortStem(word)) return 'offensive';
   if (rawInside.within(word) || softInside.within(soft) || fullInside.within(full)) {
     return 'offensive';
   }
@@ -173,6 +185,7 @@ export function wordRefusal(word: string, palette?: PaletteId): Refusal | null {
   for (const e of LISTS.endings) {
     if (word.length > e.length + 1 && word.endsWith(e)) return 'endings';
   }
+  if (english.has(word)) return 'english';
   if (palette !== undefined && exclusions(palette).has(full)) return 'palette';
   return null;
 }
@@ -180,7 +193,7 @@ export function wordRefusal(word: string, palette?: PaletteId): Refusal | null {
 /** Why a morpheme may not be used, or null: the offensive ones, whole or near. */
 export function morphemeRefusal(morpheme: string): Refusal | null {
   const f = fold(morpheme);
-  return uglyMorphemes.has(f) ? 'offensive' : nearOffensive.near(f);
+  return uglyMorphemes.has(f) || shortStem(morpheme) ? 'offensive' : nearOffensive.near(f);
 }
 
 /** Why a root may not enter a language: it must do both as a morpheme and alone. */

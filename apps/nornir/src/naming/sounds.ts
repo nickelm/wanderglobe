@@ -102,7 +102,7 @@ function easyPair(pair: string, stops: boolean): boolean {
   if (a === 'm' && /[kgdtTrSX]/.test(b)) return false;
   if (SONORANTS.has(a)) return pair !== 'lr' && pair !== 'rw' && pair !== 'mw';
   if (FRICATIVES.has(a) && FRICATIVES.has(b)) return pair === 'sv' || pair === 'Sv';
-  if (FRICATIVES.has(a) && STOPS.has(b)) return 'sSfX'.includes(a) && 'ptk'.includes(b);
+  if (FRICATIVES.has(a) && STOPS.has(b)) return 'sSf'.includes(a) && 'ptk'.includes(b);
   if (STOPS.has(a) && FRICATIVES.has(b))
     return pair === 'ks' || pair === 'ps' || pair === 'ts' || pair === 'dz' || b === 'v';
   if (b === 'n' || b === 'm') return !(a === 'b' || a === 'p' || a === 'd' || a === 't');
@@ -176,8 +176,21 @@ export function sayable(phon: string, stops: boolean): boolean {
   return true;
 }
 
+const HARD = /[SCZXGT]/g;
+const HISSING = /[sSzZC](?!$)/g;
+const THROATY = /[XG]/g;
+const DOUBLED = /(.)\1/g;
+/** Whether a word has more sh, ch, zh, kh, gh and th than a player can keep apart. */
+export function knotted(phon: string): boolean {
+  const w = phon.replace(DOUBLED, '$1');
+  const count = (kind: RegExp): number => w.match(kind)?.length ?? 0;
+  return count(HARD) >= 3 || count(HISSING) >= 3 || (count(THROATY) >= 2 && w.length > 5);
+}
+
 export const MIN_LETTERS = 3;
-export const MAX_LETTERS = 12;
+export const MAX_LETTERS = 11;
+/** A compound longer than this is written as two words. */
+export const JOINED_LETTERS = 10;
 export const MAX_SYLLABLES = 4;
 
 /** A word called short: its first syllable and the vowel after, "Sunio" as "Suni". */

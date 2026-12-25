@@ -154,16 +154,18 @@ export const NEUTRAL_HEADS: Readonly<Record<NameType, Weighted>> = {
 
 /** Modifiers nobody can call false: a wish or a feeling, not a fact of the land. */
 export const NEUTRAL_MODIFIERS: Readonly<Record<NameType, Weighted>> = {
-  settlement: weigh('fair peace beloved hope luck guest friend quiet joy clan'),
+  settlement: weigh('fair peace beloved hope luck guest friend quiet joy clan free laughter song'),
   river: weigh('old:2 long:2 quiet far great'),
   lake: weigh('old quiet deep:2 fair'),
-  sea: weigh('great:2 broad:2 deep:2 far'),
+  sea: weigh('great:2 broad:2 deep:2 far old quiet'),
   mountain: weigh('high:3 great:2 old steep lonely'),
   land: weigh('fair:2 broad:2 old far beloved free'),
   wood: weigh('old:2 deep:2 dark:2 quiet great'),
-  people: weigh('free fair old brave first strong'),
+  people: weigh('free fair old brave first strong wise swift faithful'),
   person: [],
-  dynasty: weigh('oath spear sword shield eagle wolf stag brave golden wise'),
+  dynasty: weigh(
+    'oath spear sword shield eagle wolf stag brave golden wise strong faithful bright',
+  ),
   realm: weigh('free:2 fair great broad oath'),
   faith: weigh('quiet:2 hidden:2 first:2 holy bright last old faithful'),
   god: weigh('first bright hidden quiet great star dawn wise'),
@@ -214,10 +216,42 @@ export const PLACE_WORD: Readonly<Partial<Record<NameType, string>>> = {
 
 /** What people build and own, on which a wish may stand; "Hopemarsh" would promise too much. */
 const OWNED = new Set(words('home hall farm village town market land people clan'));
-const WISHES = new Set(words('hope luck joy peace guest friend clan beloved'));
+const WISHES = new Set(words('hope luck joy peace guest friend clan beloved laughter song'));
+/** What people do, not what land does: "Lawgorge" is no place even where a law was given. */
+const SOCIAL = new Set(words('law oath exile victory'));
+/** Nouns that make no vow, relic or company: "the Law Light", "the Honey Shield". */
+const PLAIN = new Set(
+  words(`law oath exile victory battle hope gift field farm village town market clan hall mill mine
+    quarry bridge ship honey barley wine apple flax goat ox bee hare clay`),
+);
+const VOWED: ReadonlySet<NameType> = new Set(['faith', 'faction', 'shard', 'age', 'plague']);
+/** Whether a modifier makes sense on a head in a name of a type, licensed or not. */
+export const suits = (modifier: ConceptId, head: ConceptId, type: NameType): boolean =>
+  VOWED.has(type) ? !PLAIN.has(modifier) : !SOCIAL.has(modifier) || !LANDFORMS.has(head);
+
 /** Whether a modifier that nobody licensed may go on a head. */
 export const mayWish = (modifier: ConceptId, head: ConceptId): boolean =>
   OWNED.has(head) || !WISHES.has(modifier);
+
+const LANDFORMS = new Set(words(LAND_HEADS));
+
+/** What a trait's suffix would only say again: "the High Height", "the Water by the River". */
+const TAUTOLOGY: Readonly<Partial<Record<NameType, ReadonlySet<ConceptId>>>> = {
+  settlement: new Set(words('home farm village town hall sky')),
+  ruin: new Set(words('home farm village town hall sky')),
+  mountain: new Set([...HEADS.mountain, 'high' as const]),
+  river: new Set([...HEADS.river, ...words('lake sea bay marsh spring ford wet')]),
+  lake: new Set([...HEADS.lake, ...words('river stream sea bay marsh wet')]),
+  sea: new Set([...HEADS.sea, ...words('river lake harbor island cape wet')]),
+  wood: HEADS.wood,
+  land: new Set(words('home')),
+  realm: new Set(words('home hall')),
+  dynasty: HEADS.dynasty,
+  people: HEADS.people,
+};
+/** Whether a trait and the suffix of a type say more than the type alone. */
+export const affixable = (id: ConceptId, type: NameType): boolean =>
+  TAUTOLOGY[type]?.has(id) !== true;
 
 /** Features there is one of at a place: "place by the harbor", but "place of wolves". */
 const FEATURES = new Set(words(`${LAND_HEADS} ${WORK_HEADS} land sky`));
@@ -226,6 +260,9 @@ export const isFeature = (id: ConceptId): boolean => FEATURES.has(id) && id !== 
 /** Modifiers that do not go on a place: parts of the body and bare kin. */
 const NO_MODIFIER = new Set(words('hand heart eye son daughter child people land home'));
 export const canModify = (id: ConceptId): boolean => !NO_MODIFIER.has(id);
+/** Whether a wish can come first in a given name: "Gift of the Bear", but not "Guest's Bear". */
+export const leadsPerson = (id: ConceptId): boolean =>
+  id !== 'gift' && !concept(id).modifier.endsWith("'s");
 
 /** Families of near-synonyms and opposites: two of one family in a name say too little or nothing. */
 const FAMILIES: readonly (readonly ConceptId[])[] = [
@@ -257,6 +294,7 @@ const FAMILIES: readonly (readonly ConceptId[])[] = [
   words('son daughter child mother father clan people king queen'),
   words('friend stranger guest'),
   words('oath faithful law'),
+  words('god mother father king queen lord warden'),
   words('peace battle victory quiet laughter song thunder'),
   words('joy laughter luck hope gift'),
   words('spear sword shield'),
@@ -280,6 +318,8 @@ const PAIRS = `gold:coast ice:land green:land oak:land ox:ford salt:lake black:f
   long:island ice:king night:watch shield:wall star:light sun:light moon:light sword:law
   white:child black:child new:people sun:people fair:people white:shield
   white:mother black:mother holy:father holy:mother holy:oath stone:hand wet:people dry:people
+  lonely:mountain misty:mountain iron:hill black:land black:gate white:tower dark:tower gray:harbor
+  wind:farm snow:mouth ice:mouth grave:coast grave:mouth
   white:queen black:queen white:oath burnt:king burnt:mother burnt:father little:king`;
 
 const code = (a: number, b: number): number => (a < b ? a * 1000 + b : b * 1000 + a);
