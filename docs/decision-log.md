@@ -7281,3 +7281,41 @@ A stun lengthens the fight by about its own length and lets in up to one blow mo
 **Question** (P-003, Open 5). None of the seven lives by charisma or empathy, two of the eight attributes (D-1037); in the original they are the skald's and the druid's. **Recommendation:** keep them, and add a skald and a priest of nature later as the first hybrids.
 
 **Decided** 2026-12-25 (Niklas: "Agree with your recommendations for the classes"). Holds as recommended.
+
+## Decisions on P-067, footpaths that crisscross the land
+
+### D-1220 · 2026-12-25 · holds · The tracks lie on the ground without earthworks
+
+**Question** (P-067 (1)). May the tracks to hamlets and small villages lie on the ground as footpaths do? D-495 allows them 4 m of cut and 2 m of fill, and an edit to the ground cannot be laid late (P-058, stage 7). **Recommendation.** Yes: a class of their own, two worn ruts at a cart's width, laid late by WP-2.174b's queue, with bends where the ground is steep, fords through small streams and the footbridge kit over wider water. Amends D-495 and D-503 for tracks, and takes the tracks out of WP-2.5 (D-140).
+
+**Decided** 2026-12-25 (Niklas: "Accept P-067 with your recommendations"). Holds as recommended.
+
+### D-1221 · 2026-12-25 · holds · The dense path net is made per cell near the player
+
+**Question** (P-067 (2)). Should the dense net be made per cell near the player and stay out of the world graph? **Recommendation.** Yes. A cell is a level-6 tile; paths pass between cells at gates chosen from the shared edge alone, so a cell depends on no other and any order of visits gives the same net. The graph keeps everything that quests, trade and history plan with (Rule 9); the game asks for nearby paths through the world queries, and no challenge depends on one. The trails up the peaks do not read cells.
+
+**Decided** 2026-12-25 (Niklas: "Accept P-067 with your recommendations"). Holds as recommended.
+
+### D-1222 · 2026-12-25 · holds · P-016's path densities stay the target
+
+**Question** (P-067 (3)). Are P-016's densities still right: about 1.0 km per km² for all classes together in settled lowland, 0.8 in forest and hills, 0.15 in high mountains and deserts? **Recommendation.** Yes. Niklas judges them on WP-2.192's four plans, and they change there if they must.
+
+**Decided** 2026-12-25 (Niklas: "Accept P-067 with your recommendations"). Holds as recommended.
+
+### D-1223 · 2026-12-25 · holds · Paths may lead to the land's unnamed places
+
+**Question** (P-067 (4)). D-581 grows paths only to what the world holds. May they lead to a view, a hilltop, a saddle, a waterfall, a clearing or a shore that has no name and no place in the graph? **Recommendation.** Yes: those places exist. D-581 holds for the ones that do not yet, such as springs, shrines, farmsteads and dens.
+
+**Decided** 2026-12-25 (Niklas: "Accept P-067 with your recommendations"). Holds as recommended.
+
+### D-1224 · 2026-12-25 · holds · The map leaves the dense net out
+
+**Question** (P-067 (5)). Should the map show the paths of the cells? **Recommendation.** Not the globe's map, where they would be gray noise. The small map in the corner shows those near the player.
+
+**Decided** 2026-12-25 (Niklas: "Accept P-067 with your recommendations"). Holds as recommended.
+
+### D-1225 · 2026-12-25 · holds · When the dense footpaths come
+
+**Question** (P-067 (6)). Where do the four packages stand in the world track's order? **Recommendation.** WP-2.191, the tracks, right after WP-2.174b, whose queue it uses; WP-2.192 to WP-2.194, the net, after WP-2.124b and WP-2.168. The trails and mesa country stay first.
+
+**Decided** 2026-12-25 (Niklas: "Accept P-067 with your recommendations"). Holds as recommended.
