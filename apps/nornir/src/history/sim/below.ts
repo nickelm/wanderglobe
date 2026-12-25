@@ -229,7 +229,9 @@ function enter(sim: Sim, tenancy: number, i: number): void {
 }
 
 function close(sim: Sim, t: Tenancy, how: TenancyEnd, event: number): void {
-  [t.to, t.end, t.how] = [sim.year, event, how];
+  // They ended when it happened, not when a lord noticed.
+  [t.to, t.end, t.how] = [sim.events[event].year, event, how];
+  for (const x of t.regions) x.from = Math.min(x.from, t.to);
   sim.below.forEach((s, i) => {
     if (s?.tenancy !== t.id) return;
     s.tenancy = -1;

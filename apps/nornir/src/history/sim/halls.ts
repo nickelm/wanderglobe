@@ -28,7 +28,6 @@ import type {
   HallHolder,
 } from '../record/types';
 import { companyDeed } from './deeds';
-import { closeRoads } from './deepRoads';
 import { arrive, empty, ordinal, refound, ruin } from './peoples';
 import { lives } from './persons';
 import { newCapital } from './realms';
@@ -73,6 +72,10 @@ export interface LiveHall {
   rec: HallHistory;
   trouble: Trouble | null;
 }
+
+/** A hall large enough that it is not left like a village: one of the six causes ends it. */
+export const isDeep = (s: LiveSettlement): boolean =>
+  s.site.dwelling === 'hall' && s.rec.levels >= HALLS_TUNING.levels && s.rec.peak >= 300;
 
 // ---- The record of one hall ----
 
@@ -511,7 +514,6 @@ export function fall(sim: Sim, id: number, cause: FallCause, o: Fall): number {
   sim.strike(region, e.id, `{settlement/${id}} had fallen`, 0.5, 'hall');
   if (realm >= 0)
     sim.strikeRealm(sim.realms[realm], e.id, `{settlement/${id}} had been lost`, seat ? 0.7 : 0.35);
-  closeRoads(sim, id, e.id);
   ruin(sim, id, e.id);
   flee(sim, region, folk, dead, fled, e.id);
   if (seat && sim.realms[realm].rec.died < 0) newCapital(sim, sim.realms[realm]);

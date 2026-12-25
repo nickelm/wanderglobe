@@ -1003,7 +1003,7 @@ function encamp(
 
 /** The siege is over because the war is, or because one side is no longer there. */
 function lift(sim: Sim, w: LiveWar, h: HallCamp, event: number): void {
-  [h.rec.to, h.rec.end, h.rec.outcome] = [sim.year, event, 'lifted'];
+  [h.rec.to, h.rec.end, h.rec.outcome] = [sim.events[event].year, event, 'lifted'];
   sim.settlements[h.seat].rec.events.push(event);
   w.hall = null;
 }

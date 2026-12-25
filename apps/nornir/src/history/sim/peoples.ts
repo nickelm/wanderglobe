@@ -4,7 +4,8 @@
  */
 import type { Rng } from '@nickelm/wanderglobe/core';
 import type { PaletteId, Takeover } from '../../naming/types';
-import { barred, hallAgain } from './halls';
+import { closeRoads } from './deepRoads';
+import { barred, hallAgain, isDeep } from './halls';
 import { PALETTES_OF_RING } from '../../naming/types';
 import { clamp01, lerp, ramp } from '../maths';
 import { PEOPLES } from '../record/types';
@@ -1159,6 +1160,7 @@ export function ruin(sim: Sim, id: number, event: number): void {
   sim.standing[region].splice(sim.standing[region].indexOf(id), 1);
   sim.ruined[region].push(id);
   sim.names.freeze(sim.settlementName(id), sim.year);
+  closeRoads(sim, id, event);
 }
 
 /** The last people of a region are gone. */
@@ -1468,6 +1470,7 @@ function spread(sim: Sim, i: number, dwelling: Dwelling, r: Rng): void {
     const least = list
       .filter((id) => !isCapital(sim, id))
       .reduce((a, b) => (sim.settlements[b].people < sim.settlements[a].people ? b : a));
+    if (isDeep(sim.settlements[least])) return;
     const most = list.reduce((a, b) =>
       sim.settlements[b].people > sim.settlements[a].people ? b : a,
     );
@@ -1504,7 +1507,7 @@ export function growSettlements(sim: Sim): void {
     for (const id of [...sim.standing[i]]) {
       const s = sim.settlements[id];
       // Nobody gives up a place they have just built, a seat, or the only one there is.
-      if (sim.year - lastState(s).year < 40 || isCapital(sim, id)) continue;
+      if (sim.year - lastState(s).year < 40 || isCapital(sim, id) || isDeep(s)) continue;
       const beside = sim.standingOf(i, s.site.dwelling);
       if (beside.length < 2) continue;
       const hit = sim.causesOf(sim.blowsOn(i, s.site.dwelling), 1, 0.3);
