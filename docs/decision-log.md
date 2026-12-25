@@ -3537,13 +3537,15 @@ Niklas, 2026-12-13, at WP-2.108's sign-off: the road tree rows go entirely (the 
 
 **Why.** A path to nothing is worse than no path: growing footpaths to targets that do not exist would either invent the targets ahead of the director that owns them or leave the network pretending. The deferral keeps WP-2.6 to the machinery whose value does not depend on which destinations exist — the classes, the growth, the marks, the fords — and leaves the destinations to the layer that will steer them.
 
-### D-582 · 2026-12-14 · holds · The paths' fine routing runs eagerly at world build
+### D-582 · 2026-12-14 · superseded · The paths' fine routing runs eagerly at world build
 
 **Decision** (Niklas, 2026-12-14, at part B's sign-off — eager, as recommended; the question came from his preference for fine detail in the planning and routing of the polyline). The fine routing of the seed's path links runs eagerly at world build, alongside the roads: one code path, one stored record. The map's path layer (part E) then draws every line without a per-view routing pass, the world's paths stand the moment the build ends, and the alignment workers the roads already use spread the minutes; `ALIGNMENT_VERSION` bumps once, when the eager record lands (part C of the package).
 
 **Why.** On demand would save the minutes only to spend them at the first map view — and twice, once for the map and once for the world view — with a per-world cache to keep anyway. Eager keeps one code path and one record.
 
 **Measured** (seed 1983, `tools/pathsAlign.preview.ts`). The seed holds 6,814 path links (4,579 footpath, 2,235 trail) over 22,649 km; routing them all plans at about 12.9 ms/km for footpaths and 10.0 ms/km for trails — near 4.2 min on one core, less spread over the workers — and stores about 22 MB (20.8 pts/km footpath, 34.6–47.5 trail; 206k and 440k points). Every sampled link routed cleanly: no forced pieces, none unrouted, none falling back to the chord, no tight geometry (73 links, 285 km). The roads' own plans are byte-identical before and after the class-keyed change (`plans-*.v8`, SHA-256). Crossings are priced against the river index only — the drawn rivers, `minDischarge` 20, roughly 18 m and wider — so a ford enters the record only there; the headwater streams below the index's cut are waded without a record, and the marks layer should draw them so.
+
+**Superseded 2026-12-25 by D-1118:** footpaths and trails are laid after the start, nearest first; the world stays the same and the wait for it gets shorter (P-058). Until WP-2.174b lands, the code lays the footpaths before the start as decided here.
 
 ### D-583 · 2026-12-14 · open · A crossing's water surface disagrees with the carved ground
 
@@ -7131,3 +7133,45 @@ Measured again under the cost of D-1068, every figure is the same: the scripted 
 Forty fights of each over eight seeds, all won where no share is given but one of the forty against four vargar at 10. A varg's 65 health is about what a sword's blow and a style of 10 a second do together, 56 to 79, so the packs turn on whether that one hit fells it.
 
 **Options:** 10 a second, and longer fights; 13, with which they last 7% longer than today and leave 2 points of health more on average; or 10 with less health to the foes, which would change today's rule too. **Recommended:** 13 for the first play, so that the two rules are compared in fights of one length. The damage a second over a long fight is then 22, 14% over today's.
+
+### D-1118 · 2026-12-25 · holds · Footpaths and trails are laid after the start, nearest first
+
+**Question** (P-058 (1)). May footpaths and trails be laid nearest first, in place of D-582's eager build? **Recommendation.** Yes. One queue holds the links that remain; the place the player picks goes first, and the queue run to its end is the eager build. The finished record must equal the eager one byte for byte, held by a test that lays a seed in several orders. Supersedes D-582.
+
+**Decided** 2026-12-25 (Niklas: "Accept P-058 with your recommendations"). Holds as recommended.
+
+### D-1119 · 2026-12-25 · holds · The trails up the peaks are laid on demand from the start
+
+**Question** (P-058 (2)). Should WP-2.124a ship its trails on demand? **Recommendation.** Yes. The opening keeps the pairs of village and peak in the graph and lays no trail. The trails within 20 km of the picked place are laid behind the walk, those farther away when the player goes there, and each is stored by its pair. A trail waits until every road and footpath its searches may read is laid, and it reads no other trail.
+
+**Decided** 2026-12-25 (Niklas: "Accept P-058 with your recommendations"). Holds as recommended.
+
+### D-1120 · 2026-12-25 · holds · The map draws a footpath not yet laid as a straight dash
+
+**Question** (P-058 (3)). May the map show straight dashes for footpaths not yet laid? **Recommendation.** Yes. Trails up the peaks stay off the map until they are laid, since one can stray 5 km from the line between its ends.
+
+**Decided** 2026-12-25 (Niklas: "Accept P-058 with your recommendations"). Holds as recommended.
+
+### D-1121 · 2026-12-25 · holds · Paths go on being laid behind the walk on a computer; on a phone only under the map
+
+**Question** (P-058 (4)). Should the rest be laid while the player walks? **Recommendation.** On a computer yes, with one worker; on a phone only while the map is open, until a walk there has been measured.
+
+**Decided** 2026-12-25 (Niklas: "Accept P-058 with your recommendations"). Holds as recommended.
+
+### D-1122 · 2026-12-25 · holds · The road banks change once, with WP-2.174
+
+**Question** (P-058 (5)). A road's banks draw their randomness from its number among roads and paths together, so the roads must be numbered first. When may the banks change? **Recommendation.** With WP-2.174a, so that WP-2.124a stays reviewable; `GENERATOR_VERSION` goes up then.
+
+**Decided** 2026-12-25 (Niklas: "Accept P-058 with your recommendations"). Holds as recommended.
+
+### D-1123 · 2026-12-25 · holds · Whether the map opens before the roads waits for the timings
+
+**Question** (P-058 (6)). Should the map open before the roads are done? **Recommendation.** Decide after WP-2.174a's timings. It shortens the blank wait only; the walk would begin no sooner.
+
+**Decided** 2026-12-25 (Niklas: "Accept P-058 with your recommendations"). Holds as recommended.
+
+### D-1124 · 2026-12-25 · holds · Roads by region wait
+
+**Question** (P-058 (7)). When are roads by region worth their packages? **Recommendation.** Not yet. They need streams released during play, an edit stack held per tile and towns that wait for their roads. Shorten the scenes first, if the timings show how, and take up the roads if the wait still bothers Niklas then or a phone still fails among them.
+
+**Decided** 2026-12-25 (Niklas: "Accept P-058 with your recommendations"). Holds as recommended.
