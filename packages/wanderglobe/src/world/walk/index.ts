@@ -27,6 +27,11 @@ export type { WalkLine } from './refine';
 export type { WalkGait, WayBlock } from './way';
 export { nearWay } from './near';
 export type { NearWay } from './near';
+/** The trails up the named peaks (WP-2.124), and the limits they are laid under. */
+export { PATH_LIMITS } from './lay';
+export type { TrailBlock, TrailFail } from './lay';
+export { layPeakTrails } from './trails';
+export type { LaidTrail, PeakTrailsAsk, PeakTrailsStats } from './trails';
 export {
   loadWalkField,
   packWalkField,

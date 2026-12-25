@@ -423,10 +423,14 @@
   type GroundCoverKind
   type GroundRead
   type GroundSource
+  type LaidTrail
   type NearWay
   ObstacleField
   type ObstacleSource
+  PATH_LIMITS
   PHASE_ANGLES
+  type PeakTrailsAsk
+  type PeakTrailsStats
   type PhaseAngles
   type PhaseEvent
   type PutSolid
@@ -449,6 +453,8 @@
   type SurfaceAnswer
   type ThunderEvent
   type TileGroundOptions
+  type TrailBlock
+  type TrailFail
   WALK_FIELD
   WATER_CLASS
   type WalkAnswer
@@ -485,6 +491,7 @@
   groundOf
   horizonDip
   inBlock
+  layPeakTrails
   loadWalkField
   nearWay
   packWalkField

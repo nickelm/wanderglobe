@@ -17,6 +17,7 @@ import { TerrainEdits } from '../edits/terrainEdits';
 import { fineReliefOf } from '../fineRelief';
 import type { FineRelief } from '../fineRelief';
 import type { GeologyRecord } from '../geology/record';
+import { Biome, TileCover } from '../biomes';
 import type { TileData } from '../gpu/tileSynth';
 import { builtUpRadius } from '../graph/urban';
 import { PROFILE_GROUND_LEVEL } from '../networks/fineGround';
@@ -42,6 +43,16 @@ export const WALK_GROUND = {
   river: 5,
   bank: 14,
 } as const;
+
+/** The biomes and covers without soil: ice, bare rock and gravel, and the rock over the tree line. */
+const BARE: ReadonlySet<number> = new Set([
+  Biome.SeaIce,
+  Biome.IceSheet,
+  Biome.Alpine,
+  Biome.RockyDesert,
+  Biome.RedRockDesert,
+  TileCover.Gravel,
+]);
 
 /** What the fine relief and the towns are read from: the same for every tile of a world. */
 export interface WalkWorldData {
@@ -240,6 +251,10 @@ export function walkGround(
       for (const t of towns) if (t.c.dot(d) > t.cos) return WALK_GROUND.town;
       const m = ground.material!(d);
       return m === null ? 0 : ((m >>> 24) / 255) * tree;
+    },
+    soil(d) {
+      const m = ground.material!(d);
+      return m !== null && !BARE.has(m & 0xff);
     },
     finer(d) {
       const k = kindAt(d);

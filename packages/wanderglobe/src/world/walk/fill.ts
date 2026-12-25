@@ -26,6 +26,8 @@ export interface WalkGround extends Pick<BodyGround, 'height' | 'waterLevel'> {
   blocked?(d: Readonly<Vec3d>): number;
   /** Whether the cell at `d` is read closer (`FINER`). */
   finer?(d: Readonly<Vec3d>): number;
+  /** Whether soil covers the ground at `d`, not rock, ice or gravel. */
+  soil?(d: Readonly<Vec3d>): boolean;
 }
 
 /** A place as a walker finds it. */
