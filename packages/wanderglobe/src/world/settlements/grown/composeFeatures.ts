@@ -553,6 +553,7 @@ function hang(d: Draft, w: Walls, f: Features): void {
     const grow = d.rule.interior ? 1.35 : 1;
     const s0 = door.s + side * (wide / 2 + 0.45);
     const s = Math.max(0.35, Math.min(run.length - 0.35, s0));
+    const porch = d.rule.porch === 'none' ? 0 : d.part(porchId(d)).info.size[2];
     const top = under(d, door, info.size[2] * grow) - 0.1;
     const y = Math.min(top, 3.4) - info.size[1] * grow;
     let out = run.out;
@@ -560,7 +561,7 @@ function hang(d: Draft, w: Walls, f: Features): void {
     if (y >= 1.7) k = d.put(id, onRun(run, s, y, 0.05), facing(out), [grow, grow, grow], r);
     else {
       // Under low eaves or beside a deep porch the sign has a post of its own, and faces the street.
-      const off = Math.max(d.shape.roof.rule.eaves + 0.45, deep + 0.2);
+      const off = Math.max(d.shape.roof.rule.eaves + 0.45, porch + 0.2);
       const ground = door.anchor.ground;
       const tall = 1.85 + info.size[1] * grow;
       const at = onRun(run, s, 0, off);

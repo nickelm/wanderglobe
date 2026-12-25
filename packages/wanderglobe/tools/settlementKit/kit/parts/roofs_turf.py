@@ -104,7 +104,6 @@ def turf_eave(b):
     # Grass hangs over the log.
     for x, n in ((-0.98, 3), (-0.52, 2), (-0.2, 3), (0.42, 3), (0.86, 2)):
         blades(b, x + r.uniform(-0.06, 0.06), T + 0.02, -r.uniform(0.12, 0.17), r, n, 0.16, r.uniform(-0.09, -0.05))
-    blades(b, 0.1, T + 0.04, -0.62, r, 2, 0.18, 0.02)
 
 
 @part("turf-field", "shell", (BAY, T, STRIP), (60, 8, 2), tile=True, pose="roof:36")
@@ -118,10 +117,6 @@ def turf_field(b):
         return
     # No courses here: the strip's edge is only one more lump.
     sods(b, [(-LAP - 0.02, T - 0.02, 0.85, 0.5), (0.03, T + 0.035, 1.05, 1), (0.5, T + 0.03, 1.0, 1), (STRIP + TAIL, T - 0.02, 0.97, 0)], 4)
-    r = b.rng("tufts")
-    for k in range(6):
-        x = -1.0 + 2.0 * ((k * 0.618 + 0.1) % 1.0)
-        blades(b, x, T + 0.03, -(0.2 + 0.9 * k / 5), r, 2 + k % 2, 0.19, 0.02)
 
 
 @part("turf-ridge", "shell", (BAY, APEX + 0.2, 1.0), (60, 12, 4), tile=True, pose="ridge")

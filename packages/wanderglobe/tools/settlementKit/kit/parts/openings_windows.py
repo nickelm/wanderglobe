@@ -84,7 +84,7 @@ def window_shuttered(b):
         shutter(b, s, half, 0.0, 0.98, f"sh{s}")
 
 
-@part("window-row", "detail", (2.3, 1.2, 0.3), (260, 54, 6), opening=(1.94, 1.1))
+@part("window-row", "detail", (2.3, 1.2, 0.3), (260, 60, 6), opening=(1.94, 1.1))
 def window_row(b):
     """Three round-headed lights under one bowed lintel, with a trough of herbs on the sill."""
     w, spring, crown = 0.29, 0.86, 1.1

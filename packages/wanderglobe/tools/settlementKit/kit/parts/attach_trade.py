@@ -68,8 +68,8 @@ def shop_counter(b):
         g = b.plank(f"up{i}", 1.0)
         e = 1 + (r.uniform(-0.05, 0.03) if b.lod == 0 else 0)
         t = r.uniform(0.88, 1.1)
-        q = 0.012 if b.lod == 0 else 0
-        rows = [[at(a, e, 0.0), at(c, e, 0.0)], [at(a + q, e, 0.05), at(c - q, e, 0.05)], [at(a + q, -0.04, 0.05), at(c - q, -0.04, 0.05)]]
+        # Edge to edge: a gap would show the dark under the boards as a black slit.
+        rows = [[at(a, e, 0.0), at(c, e, 0.0)], [at(a, e, 0.05), at(c, e, 0.05)], [at(a, -0.04, 0.05), at(c, -0.04, 0.05)]]
         b.grid(rows, "paint", (lambda i, j, p, g=g: g((0.0, 0.05, 1.0)[i], j)) if b.lod == 0 else (lambda i, j, p: (p[2], p[0])), t, 30)
     b.poly([at(-1.13, 0, 0.0), at(1.13, 0, 0.0), at(1.13, 0.98, 0.0), at(-1.13, 0.98, 0.0)], "paint", lambda p: (p[2], p[0]), 0.6)
     if b.lod == 0:
@@ -136,7 +136,7 @@ def lamp_house(b, y, half, tall, roof, post_w=0.085):
         ring([(e, top - 0.03), (e * 0.45, top + roof * 0.5), (0.0, top + roof + 0.1)], "shingle")
 
 
-@part("lantern-post", "prop", (0.6, 2.75, 0.6), (170, 40, 8), ground=0.0, pose="ground", anchors={"lamp": (0.03, 2.13, 0.0)}, solids=[solid((0, 1.0, 0), (0.12, 1.0, 0.12))])
+@part("lantern-post", "prop", (0.6, 2.75, 0.6), (170, 40, 10), ground=0.0, pose="ground", anchors={"lamp": (0.03, 2.13, 0.0)}, solids=[solid((0, 1.0, 0), (0.12, 1.0, 0.12))])
 def lantern_post(b):
     """A crooked post that carries a little house for its light, on a collar of stones."""
     top = 1.95
@@ -173,7 +173,7 @@ def smoothish(t):
     return t * t * (3 - 2 * t)
 
 
-@part("ridge-lantern", "detail", (0.8, 1.4, 0.8), (150, 40, 8), pose="ridge", anchors={"lamp": (0, 0.68, 0)})
+@part("ridge-lantern", "detail", (0.8, 1.4, 0.8), (150, 40, 14), pose="ridge", anchors={"lamp": (0, 0.68, 0)})
 def ridge_lantern(b):
     """The shrine's light: a saddle over the ridge, and on it a small house that is never dark."""
     if b.lod == 2:

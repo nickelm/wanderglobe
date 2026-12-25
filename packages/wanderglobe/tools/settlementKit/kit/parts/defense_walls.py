@@ -36,8 +36,8 @@ def town_wall_bay(b):
         # Great stones at the foot, then single ones wherever the masons had them.
         b.grid([[(x, y, 1.18) for x in (-H7, H7)] for y in (DEEP, 0.05)], "stone", skin, 0.7)
         stone_faces(b, BAY7, [(0.0, 0.66, [-2.75, -1.6, -0.2, 1.05, 2.3])], lambda x, y, h: (x, y, 1.13 - 0.05 * y + h), "foot", 0.1, 0.09, 0.95, 0.1, 0.02, 0.05)
-        spots = [(-2.5, 1.2, 0.95, 0.46), (0.9, 1.5, 1.1, 0.42), (-0.9, 2.4, 0.8, 0.5), (2.55, 2.7, 0.9, 0.42), (-2.2, 3.6, 0.85, 0.44), (0.7, 3.9, 0.9, 0.4), (2.3, 4.6, 0.75, 0.4)]
-        proud_stones(b, spots, lambda x, y, h: (x, y, mix(1.08, 0.98, (y - 0.6) / 4.8) + h), "front", 0.085, 0.98)
+        spots = [(-2.5, 1.05), (-1.9, 1.35), (0.9, 1.65), (1.5, 1.35), (-0.9, 2.55), (2.3, 2.85), (2.7, 2.55), (-2.2, 3.75), (-1.6, 3.45), (0.7, 4.05), (2.3, 4.65), (-0.6, 4.95)]
+        proud_stones(b, spots, lambda x, y, h: (x, y, mix(1.08, 0.98, (y - 0.6) / 4.8) + h), lambda x, y: (x + H7, y, 1), "front", 0.05, 0.98)
         # A ledge throws the rain clear of the wall.
         b.grid([[(x, y, z) for x in xs] for y, z in ((5.33, 0.98), (5.42, 1.12), (5.58, 1.13), (5.66, 0.99))], "stone", lambda i, j, p: (p[0] + H7, 0.02 + 0.08 * i), lambda x, y, z: 1.1 if y > 5.5 else 0.86, 40)
     # The parapet, its top between the merlons worn smooth.
@@ -83,8 +83,8 @@ def town_wall_bay(b):
     stick(b, path if b.lod == 0 else path[::2], 0.12, 0.13, "board", n=b.pick(4, 3, 3), caps=(False, False), key="rail", tone=1.05)
     if b.lod == 0:
         stick(b, [(-H7, 6.26, -1.05), (H7, 6.26, -1.05)], 0.09, 0.11, "board", caps=(False, False), key="rail2", tone=0.9)
-        proud_stones(b, [(-2.3, 1.0, 1.0, 0.46), (0.5, 2.1, 0.9, 0.42), (2.4, 1.3, 0.85, 0.44), (-1.2, 3.4, 0.8, 0.42), (1.9, 3.6, 0.95, 0.4)],
-                     lambda x, y, h: (-x, y, -mix(0.93, 0.82, y / 5.5) - h), "back", 0.08, 0.98)
+        proud_stones(b, [(-2.3, 1.05), (0.5, 2.25), (2.4, 1.35), (-1.2, 3.45), (1.9, 3.75)],
+                     lambda x, y, h: (-x, y, -mix(0.93, 0.82, y / 5.5) - h), lambda x, y: (H7 - x, y, -1), "back", 0.05, 0.98)
 
 
 def carton_stone(b, at, size, drop):
@@ -102,7 +102,7 @@ GALLERY = 7.65
 SIDES = ((0.0, 1), (math.pi / 2, 0), (math.pi, 1), (-math.pi / 2, 0))
 
 
-@part("town-wall-tower", "prop", (7.0, 11.0, 7.0), (760, 180, 40), ground=0.0, pose="ground", anchors={"door": (2.62, WALK, 0)},
+@part("town-wall-tower", "prop", (7.0, 11.0, 7.0), (1150, 180, 40), ground=0.0, pose="ground", anchors={"door": (2.62, WALK, 0)},
       solids=[solid((0, 5.0, 0), (2.75, 6.0, 2.75))])
 def town_wall_tower(b):
     """A stout stone foot with a timber lookout as broad as a house on it, under one low roof.
@@ -134,10 +134,10 @@ def town_wall_tower(b):
                     with b.at((h - c / 2, yy, h - c / 2), ry=math.pi / 4 + r.uniform(-0.05, 0.05), rx=0.0):
                         hewn(b, (0, 0, -0.18), (c * 1.42 * r.uniform(0.75, 1.0), 0.62, 0.58), "stone", f"quoin{q}{k}b", 0.07, 0.025, 1.0, bottom=False)
         for q, (turn, door) in enumerate(SIDES):
-            spots = [[(-0.9, 1.7, 1.0, 0.45), (0.8, 2.9, 0.9, 0.42), (-0.6, 4.6, 0.95, 0.44), (1.0, 5.9, 0.8, 0.4)],
-                     [(0.6, 1.5, 0.95, 0.46), (-0.9, 3.0, 0.85, 0.42), (0.5, 4.4, 0.9, 0.4)]][0 if door else 1]
+            spots = [[(-0.9, 1.7), (-0.4, 1.4), (0.8, 2.9), (0.9, 2.3), (-0.8, 4.7), (0.9, 5.9)],
+                     [(0.6, 1.5), (-0.9, 3.0), (-0.5, 2.7), (0.5, 4.4)]][0 if door else 1]
             with b.at(ry=turn):
-                proud_stones(b, spots, lambda x, y, h: (x, y, half(y) + h), f"s{q}", 0.09, 0.98)
+                proud_stones(b, spots, lambda x, y, h: (x, y, half(y) + h), lambda x, y: (x + 1.2, y, 1), f"s{q}", 0.05, 0.98)
     for q, (turn, front) in enumerate(SIDES):
         with b.at(ry=turn):
             z = 2.57
@@ -224,7 +224,7 @@ def opening(b, x, y, w, h, z, key, lintel=0.14):
 
 # ---- The gate -------------------------------------------------------------------------------------
 
-@part("town-gate", "prop", (9.0, 10.0, 6.0), (1100, 280, 60), ground=0.0, pose="ground", opening=(3.6, 4.2),
+@part("town-gate", "prop", (9.0, 10.0, 6.0), (1400, 280, 64), ground=0.0, pose="ground", opening=(3.6, 4.2),
       anchors={"lamp": (-2.62, 3.0, 3.42), "lamp2": (2.62, 3.0, 3.42), "door": (0, 0, 0)},
       solids=[solid((-3.15, 4.5, 0), (1.35, 5.5, 2.75)), solid((3.15, 4.5, 0), (1.35, 5.5, 2.75)), solid((0, 7.2, 0), (1.8, 2.9, 2.75)),
               solid((-3.4, 2.0, 2.95), (0.85, 3.0, 0.4)), solid((3.4, 2.0, 2.95), (0.85, 3.0, 0.4))])
@@ -260,12 +260,12 @@ def town_gate(b):
     if b.lod == 0:
         voussoirs(b, arch, D)
         for f, count in ((1, 0), (-1, 1)):
-            spots = [(-3.0, 3.6, 0.9, 0.44), (2.35, 4.35, 0.8, 0.42), (-2.45, 4.5, 0.85, 0.4), (-1.2, 4.75, 0.8, 0.4), (1.35, 4.82, 0.9, 0.36)] if f > 0 else \
-                    [(-3.4, 1.2, 1.0, 0.48), (3.2, 0.6, 1.1, 0.5), (3.6, 2.6, 0.9, 0.44), (-2.9, 3.3, 0.9, 0.42), (2.8, 4.3, 0.9, 0.42), (-0.9, 4.7, 0.9, 0.4)]
-            proud_stones(b, spots, lambda x, y, h, f=f: (f * x, y, f * (zf(y) + h)), f"wall{f}", 0.08)
+            spots = [(-3.0, 3.75), (2.35, 4.35), (-2.45, 4.65), (-1.2, 4.95), (1.35, 4.95)] if f > 0 else \
+                    [(-3.4, 1.35), (3.2, 0.75), (3.6, 2.85), (-2.9, 3.45), (2.8, 4.35), (-0.9, 4.95)]
+            proud_stones(b, spots, lambda x, y, h, f=f: (f * x, y, f * (zf(y) + h)), lambda x, y, f=f: (f * x + 4.8, y, f), f"wall{f}", 0.05)
         for s in (-1, 1):
             with b.at(ry=s * math.pi / 2):
-                proud_stones(b, [(1.9, 0.5, 1.0, 0.5), (-1.8, 1.7, 0.95, 0.45), (1.7, 3.6, 0.9, 0.42)], lambda x, y, h: (x, y, W + h), f"side{s}", 0.08)
+                proud_stones(b, [(1.9, 0.75), (1.4, 0.45), (-1.8, 1.95), (1.7, 3.75), (0.2, 2.85)], lambda x, y, h: (x, y, W + h), lambda x, y, s=s: (3 - s * x, y, -s), f"side{s}", 0.05)
     # Buttresses hold the arch from the field's side; their caps shed the rain.
     for s in (-1, 1):
         x = s * 3.4
@@ -286,8 +286,8 @@ def town_gate(b):
             e = [(x + q * w, *a[1:]), (x + q * w, a[1] + 0.15, a[2] + 0.07), (x + q * w, c[1] + 0.16, c[2]), (x + q * w, *c[1:])]
             b.poly(e if q < 0 else e[::-1], "stone", lambda p: (p[2], p[1]), 0.9)
         if b.lod == 0:
-            proud_stones(b, [(x + 0.1 * s, 0.1, 1.25, 0.62), (x - 0.15 * s, 1.15, 0.9, 0.48), (x + 0.12 * s, 2.35, 0.95, 0.46), (x - 0.05, 3.45, 1.0, 0.46)],
-                         lambda px, y, h: (px, y, lerp_table([(q[0], q[2]) for q in prof], y) + h), f"butt{s}", 0.08)
+            proud_stones(b, [(x - 0.2, 0.45), (x + 0.2, 0.75), (x, 1.95), (x + 0.1, 2.85), (x - 0.1, 3.75)],
+                         lambda px, y, h: (px, y, lerp_table([(q[0], q[2]) for q in prof], y) + h), lambda px, y, x=x, prof=prof: (0.7 + lerp_table([(q[0], q[1]) for q in prof], y) + px - x, y, 1), f"butt{s}", 0.045)
     wardens_room(b, W, T)
     if b.lod == 0:
         for s in (-1, 1):

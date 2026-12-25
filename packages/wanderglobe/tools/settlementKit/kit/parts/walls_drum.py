@@ -6,7 +6,7 @@ The grammar lays the stone below the floor; the straw over it is roofs_cone.py.
 
 import math
 
-from ..lib import basket_arch, mix, painted_block, part, smooth, solid, span
+from ..lib import basket_arch, block_on, mix, part, smooth, solid, span
 
 R, HIGH = 3.6, 3.7
 STEP = math.radians(36)
@@ -71,7 +71,7 @@ def window(b, k):
         b.poly([(-HALFW, y - m, d - 0.006), (HALFW, y - m, d - 0.006), (HALFW, y + m, d - 0.006), (-HALFW, y + m, d - 0.006)], "post", lambda p: g(p[0] + HALFW, 0.5), 1.0)
 
 
-@part("bay-drum", "shell", (2 * R, HIGH, R), (420, 110, 28), anchors={"lamp": (0, 2.9, R + 0.25)},
+@part("bay-drum", "shell", (2 * R, HIGH, R), (450, 110, 28), anchors={"lamp": (0, 2.9, R + 0.25)},
       solids=[solid((0, HIGH / 2, 0.65), (3.5, HIGH / 2, 0.65)), solid((0, HIGH / 2, 1.9), (2.75, HIGH / 2, 0.6)), solid((0, HIGH / 2, 3.0), (1.75, HIGH / 2, 0.55))])
 def bay_drum(b):
     n = b.pick(20, 10, 5)
@@ -113,22 +113,11 @@ def bay_drum(b):
             elif not end:
                 b.grid([[(-0.11, y, R + 0.05), (0.11, y, R + 0.05)] for y in (1.0, HIGH - 0.2)], "post", lambda i, j, p, g=g: g(p[1] - 1, j), 0.97)
     if b.lod == 0:
-        # Two boulders shoulder out of the foot.
-        r = b.rng("boulders")
-        for a, wide, y0, y1 in ((-0.72, 0.66, 0.04, 0.6), (0.4, 0.62, 0.24, 0.8)):
-            with b.at((0, 0, 0), ry=a):
-                h = wide / 2
-                out = [(-h, y0), (h * 0.8, y0), (h, mix(y0, y1, 0.55)), (h * 0.45, y1), (-h * 0.75, y1)]
-                mx, my = 0.0, (y0 + y1) / 2
-                pts = [(mix(mx, x, 0.68), mix(my, y, 0.68), R + 0.17 + r.uniform(-0.01, 0.015)) for x, y in out]
-                u0, u1, v0 = painted_block(r)
-                uv = lambda p: (mix(u0, u1, p[0] / wide + 0.5), v0 + 0.03 + 0.24 * (p[1] - y0) / (y1 - y0))
-                verts = pts + [(x, y, R + 0.06) for x, y in out]
-                tris, groups = [(0, 1, 2), (0, 2, 3), (0, 3, 4)], [0, 0, 0]
-                for i in range(5):
-                    j = (i + 1) % 5
-                    tris += [(5 + i, 5 + j, j), (5 + i, j, i)]
-                    groups += [i + 1, i + 1]
-                m = len(b.islands)
-                b.add(verts, tris, [uv(v) for v in verts], "stone", r.uniform(1.0, 1.16), 70, groups=groups)
-                b.islands[m].tones[5:] *= 0.55
+        # A few stones shoulder out of the foot, each on its painted block (`ring` lays u = R a + 6).
+        for a, y in ((-1.2, 0.15), (-0.72, 0.45), (-0.35, 0.15), (0.1, 0.45), (0.42, 0.15), (0.8, 0.45), (1.15, 0.15)):
+            u0, u1, y0, y1 = block_on(R * a + 6, y)
+            at = (u0 + u1) / 2 - 6
+            with b.at((0, 0, 0), ry=at / R):
+                h = (u1 - u0) / 2
+                b.stones([[(-h, y0), (h, y0), (h, y1), (-h, y1)]], lambda x, y, d: (x, y, math.sqrt(R * R - x * x) + 0.1 + d), height=0.04, inset=0.035,
+                         joint=-0.03, key=f"foot{a}", uv0=(at + 6, 0.0))

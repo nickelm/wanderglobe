@@ -100,7 +100,7 @@ def chimney_twin(b):
         b.poly(ring(c, t, 0.44, 0.42)[:3], "stone")
 
 
-@part("forge-hood", "shell", (2.4, 3.6, 1.8), (260, 64, 16), ground=0.0, anchors={"smoke": (0.05, 3.7, 0.7), "lamp": (0.0, 1.05, 1.15)},
+@part("forge-hood", "shell", (2.4, 3.6, 1.8), (260, 76, 16), ground=0.0, anchors={"smoke": (0.05, 3.7, 0.7), "lamp": (0.0, 1.05, 1.15)},
       solids=[solid((0, 0.9, 0.86), (1.22, 0.9, 0.86)), solid((0, 2.7, 0.62), (0.75, 0.9, 0.6))])
 def forge_hood(b):
     """The smith's hearth against the wall: two stone cheeks, a low arch, the fire, and a hood that

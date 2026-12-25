@@ -79,7 +79,7 @@ def well_roofed(b):
         stick(b, [(-0.16, 0.24, 0), (0.0, 0.36, 0), (0.16, 0.24, 0)], 0.045, slot="iron", n=3, caps=(False, False), key="bail", up=(0, 0, 1))
 
 
-@part("market-stall", "prop", (3.0, 2.8, 2.2), (320, 80, 14), ground=0.0, pose="ground", anchors={"lamp": (-1.2, 1.95, 0.75)},
+@part("market-stall", "prop", (3.0, 2.8, 2.2), (340, 80, 14), ground=0.0, pose="ground", anchors={"lamp": (-1.2, 1.95, 0.75)},
       solids=[solid((0, 0.45, 0.45), (1.4, 0.45, 0.42)), solid((-1.32, 1.2, -0.8), (0.09, 1.2, 0.09)), solid((1.32, 1.2, -0.8), (0.09, 1.2, 0.09))])
 def market_stall(b):
     """A striped cloth sags between four poles over a counter of planks. Customers stand at +z."""

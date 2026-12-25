@@ -74,7 +74,7 @@ A shingle roof follows the same recipe with its own `drop` in the manifest; slat
 
 ## Openings
 
-Doors and windows are **proud frames over a solid wall**: no bay has a hole. The leaf stands 7.8 cm and the panes 4.5 cm out, clear of a bay's sill beam and boards. Place them at z = 0 on the wall line, a door at y = 0 of the floor, a window with its sill 0.9 m up. Every wall bay keeps |x| < 0.55 free of posts and braces between y = 0.8 and 2.05, so the middle of a bay always takes a small window. A door may cover braces: its frame stands over them.
+Doors and windows are **proud frames over a solid wall**: no bay has a hole. The leaf stands 7.8 cm and the panes 4.5 cm out, clear of a bay's sill beam and boards. Place them at z = 0 on the wall line, a door at y = 0 of the floor, a window with its sill 0.9 m up. Every wall bay keeps |x| < 0.55 free of posts and braces between y = 0.8 and 2.05, so the middle of a bay always takes a small window. A door may cover braces: its frame stands over them. Raised stones stay under 6 cm, lower than a leaf, and each lies on a whole painted block (`rubble`, `proud_stones`, `block_on`): a stone that crosses the painted joints looks stuck on.
 
 The one exception is the inn's enterable door: `wall-open-bay` has a true opening of 1.9 × 3.35 m with finished reveals 0.3 m deep, and `door-great` is made so that its leaves can be left out (`door-great` closed; `door-great-open` is the frame alone with its leaves turned in).
 
@@ -96,107 +96,107 @@ Then look at it: `build.py --only <id> --sheet … --tones … --lods`. Is it re
 
 ## Parts
 
-Ids are kebab-case and shared with `src/world/settlements/grown/grammarParts.ts`, which gives sizes. **Bold** parts exist. Budgets are LOD 0 / 1 / 2.
+Ids are kebab-case and shared with `src/world/settlements/grown/grammarParts.ts`, which gives sizes. Budgets are LOD 0 / 1 / 2.
 
 ### Group A: walls, bases, roofs
 
-| Module    | Part                  | Size (m)          | Budget     | Notes                                                                                       |
-| --------- | --------------------- | ----------------- | ---------- | ------------------------------------------------------------------------------------------- |
-| `bases`   | **plinth-bay**        | 2.4 × 0.6 × 0.45  | 60/12/4    |                                                                                             |
-|           | **plinth-corner**     | 0.6 × 0.6 × 0.6   | 48/14/6    |                                                                                             |
-|           | plinth-tall-bay       | 2.4 × 2.4 × 0.5   | 110/20/4   | exposed lower story; tiles upward                                                           |
-|           | undercroft-door-bay   | 2.4 × 2.4 × 0.6   | 190/50/8   | the same with a low arched door                                                             |
-| `walls`   | **wall-board-bay**    | 2.4 × 2.5 × 0.22  | 70/12/2    |                                                                                             |
-|           | **wall-plaster-bay**  | 2.4 × 2.5 × 0.22  | 90/18/2    | two bent blades: the kit's own figure                                                       |
-|           | wall-log-bay          | 2.4 × 2.5 × 0.3   | 110/14/2   | round logs, slot `board`; ends flush                                                        |
-|           | wall-stone-bay        | 2.4 × 2.5 × 0.4   | 110/18/4   | rubble, few stones modeled                                                                  |
-|           | wall-half-bay         | 1.2 × 2.5 × 0.22  | 44/8/2     | boards                                                                                      |
-|           | wall-upper-bay        | 2.4 × 2.2 × 0.22  | 90/16/2    | plaster, a lighter frame than below                                                         |
-|           | wall-open-bay         | 2.4 × 3.7 × 0.3   | 130/30/8   | true opening 1.9 × 3.35                                                                     |
-|           | **corner-post**       | 0.32 × 2.5 × 0.32 | 40/12/4    |                                                                                             |
-|           | jetty-beam-bay        | 2.4 × 0.35 × 0.55 | 70/16/4    | beam ends under an upper story; y = 0 at its underside, z from the lower wall line outward  |
-|           | bracket-carved        | 0.2 × 0.7 × 0.5   | 44/12/4    |                                                                                             |
-|           | **gable-field**       | 6 × 3.6 × 0.22    | 130/30/4   |                                                                                             |
-|           | gable-wave-board      | 1.2 of slope      | 48/12/4    | carved in one long wave; lies on the verge line as a verge does, below the roll             |
-|           | bay-drum              | 7.2 × 3.7 × 3.6   | 420/110/28 | half round, open to −z; origin at the round's center on the wall line                       |
-| `thatch`  | **thatch-eave**       | 2.4 × 1.2         | 110/22/4   |                                                                                             |
-|           | **thatch-field**      | 2.4 × 1.2         | 70/10/2    |                                                                                             |
-|           | **thatch-ridge**      | 2.4               | 90/18/4    |                                                                                             |
-|           | **thatch-ridge-end**  | 0.66              | 90/26/8    |                                                                                             |
-|           | **thatch-verge**      | 0.42 × 1.2        | 90/18/4    |                                                                                             |
-|           | **thatch-verge-foot** | 0.42 × 1.2        | 110/24/6   |                                                                                             |
-|           | thatch-hip-cone       | r 4.4 × 4.2       | 360/90/24  | half cone over `bay-drum`, eave as `thatch-eave`; origin at the drum's center, y = wall top |
-| `shingle` | shingle-eave          | 2.4 × 1.2         | 90/14/4    | bell-cast gentler (10°); anchor `wall`                                                      |
-|           | shingle-field         | 2.4 × 1.2         | 60/8/2     | also slate                                                                                  |
-|           | shingle-ridge         | 2.4               | 60/12/4    | two boards and pegs; closes its own ends                                                    |
-|           | shingle-verge         | 0.3 × 1.2         | 70/14/4    | barge board, slot `board`                                                                   |
-|           | shingle-verge-foot    | 0.3 × 1.2         | 70/14/4    | anchor `wall`                                                                               |
-| `turf`    | turf-eave             | 2.4 × 1.2         | 110/20/4   | a birch log holds the sods; anchor `wall`                                                   |
-|           | turf-field            | 2.4 × 1.2         | 60/8/2     |                                                                                             |
-|           | turf-ridge            | 2.4               | 60/12/4    | a soft hump; closes its own ends                                                            |
-|           | turf-verge            | 0.36 × 1.2        | 80/16/4    | edge log, slot `post`                                                                       |
-|           | turf-verge-foot       | 0.36 × 1.2        | 80/16/4    | anchor `wall`                                                                               |
-| `dormers` | dormer-gabled         | 1.6 × 1.8 × 1.9   | 260/64/14  | stands upright on the slope; origin at its sill's middle, goes 1.9 m back into the roof     |
-|           | dormer-eyebrow        | 2.4 × 0.9 × 1.4   | 240/60/12  | the thatch swells over a low window                                                         |
-|           | lean-to-bay           | 2.4 × 2.2 × 2.4   | 220/54/12  | open front on posts, own roof; from the wall line outward                                   |
+| Module          | Part                | Size (m)          | Budget     | Notes                                                                                       |
+| --------------- | ------------------- | ----------------- | ---------- | ------------------------------------------------------------------------------------------- |
+| `bases`         | plinth-bay          | 2.4 × 0.6 × 0.45  | 60/12/4    |                                                                                             |
+| `bases`         | plinth-corner       | 0.6 × 0.6 × 0.6   | 48/14/6    |                                                                                             |
+| `walls_bases`   | plinth-tall-bay     | 2.4 × 2.4 × 0.5   | 110/20/4   | exposed lower story; tiles upward                                                           |
+| `walls_bases`   | undercroft-door-bay | 2.4 × 2.4 × 0.6   | 190/50/8   | the same with a low arched door                                                             |
+| `walls`         | wall-board-bay      | 2.4 × 2.5 × 0.22  | 70/12/2    |                                                                                             |
+| `walls`         | wall-plaster-bay    | 2.4 × 2.5 × 0.22  | 90/18/2    | two bent blades: the kit's own figure                                                       |
+| `walls_bays`    | wall-log-bay        | 2.4 × 2.5 × 0.3   | 110/14/2   | round logs, slot `board`; ends flush                                                        |
+| `walls_bays`    | wall-stone-bay      | 2.4 × 2.5 × 0.4   | 110/18/4   | rubble, few stones modeled                                                                  |
+| `walls_bays`    | wall-half-bay       | 1.2 × 2.5 × 0.22  | 44/8/2     | boards                                                                                      |
+| `walls_bays`    | wall-upper-bay      | 2.4 × 2.2 × 0.22  | 90/16/2    | plaster, a lighter frame than below                                                         |
+| `walls_bays`    | wall-open-bay       | 2.4 × 3.7 × 0.3   | 130/30/8   | true opening 1.9 × 3.35                                                                     |
+| `walls`         | corner-post         | 0.32 × 2.5 × 0.32 | 40/12/4    |                                                                                             |
+| `walls_bays`    | jetty-beam-bay      | 2.4 × 0.35 × 0.55 | 70/16/4    | beam ends under an upper story; y = 0 at its underside, z from the lower wall line outward  |
+| `walls_bays`    | bracket-carved      | 0.2 × 0.7 × 0.5   | 44/12/4    |                                                                                             |
+| `walls`         | gable-field         | 6 × 3.6 × 0.22    | 130/30/4   |                                                                                             |
+| `walls_bays`    | gable-wave-board    | 1.2 of slope      | 48/12/4    | carved in one long wave; lies on the verge line as a verge does, below the roll             |
+| `walls_drum`    | bay-drum            | 7.2 × 3.7 × 3.6   | 450/110/28 | half round, open to −z; origin at the round's center on the wall line                       |
+| `thatch`        | thatch-eave         | 2.4 × 1.2         | 110/22/4   |                                                                                             |
+| `thatch`        | thatch-field        | 2.4 × 1.2         | 70/10/2    |                                                                                             |
+| `thatch`        | thatch-ridge        | 2.4               | 90/18/4    |                                                                                             |
+| `thatch`        | thatch-ridge-end    | 0.66              | 90/26/8    |                                                                                             |
+| `thatch`        | thatch-verge        | 0.42 × 1.2        | 90/18/4    |                                                                                             |
+| `thatch`        | thatch-verge-foot   | 0.42 × 1.2        | 110/24/6   |                                                                                             |
+| `roofs_cone`    | thatch-hip-cone     | r 4.4 × 4.2       | 360/90/24  | half cone over `bay-drum`, eave as `thatch-eave`; origin at the drum's center, y = wall top |
+| `roofs_shingle` | shingle-eave        | 2.4 × 1.2         | 90/14/4    | bell-cast gentler (10°); anchor `wall`                                                      |
+| `roofs_shingle` | shingle-field       | 2.4 × 1.2         | 60/8/2     | also slate                                                                                  |
+| `roofs_shingle` | shingle-ridge       | 2.4               | 60/12/4    | two boards and pegs; closes its own ends                                                    |
+| `roofs_shingle` | shingle-verge       | 0.3 × 1.2         | 70/14/4    | barge board, slot `board`                                                                   |
+| `roofs_shingle` | shingle-verge-foot  | 0.3 × 1.2         | 70/14/4    | anchor `wall`                                                                               |
+| `roofs_turf`    | turf-eave           | 2.4 × 1.2         | 110/20/4   | a birch log holds the sods; anchor `wall`                                                   |
+| `roofs_turf`    | turf-field          | 2.4 × 1.2         | 60/8/2     |                                                                                             |
+| `roofs_turf`    | turf-ridge          | 2.4               | 60/12/4    | a soft hump; closes its own ends                                                            |
+| `roofs_turf`    | turf-verge          | 0.36 × 1.2        | 80/16/4    | edge log, slot `post`                                                                       |
+| `roofs_turf`    | turf-verge-foot     | 0.36 × 1.2        | 80/16/4    | anchor `wall`                                                                               |
+| `roofs_dormers` | dormer-gabled       | 1.6 × 1.8 × 1.9   | 260/64/14  | stands upright on the slope; origin at its sill's middle, goes 1.9 m back into the roof     |
+| `roofs_dormers` | dormer-eyebrow      | 2.4 × 0.9 × 1.4   | 240/60/12  | the thatch swells over a low window                                                         |
+| `roofs_dormers` | lean-to-bay         | 2.4 × 2.2 × 2.4   | 220/54/12  | open front on posts, own roof; from the wall line outward                                   |
 
 ### Group B: openings and attachments
 
-| Module     | Part               | Size (m)          | Budget     | Notes                                                                                                                                                                                                                                                                                           |
-| ---------- | ------------------ | ----------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `doors`    | **door-basket**    | 1.66 × 2.4 × 0.35 | 220/50/6   | opening 1.1 × 2.1; anchor `lamp`                                                                                                                                                                                                                                                                |
-|            | door-great         | 2.5 × 3.65 × 0.5  | 420/100/10 | two leaves, opening 1.9 × 3.35                                                                                                                                                                                                                                                                  |
-|            | door-great-open    | 2.5 × 3.65 × 0.5  | 420/100/10 | the same frame, leaves turned in against the reveals                                                                                                                                                                                                                                            |
-|            | door-barn          | 2.8 × 2.6 × 0.3   | 200/44/6   | opening 2.4 × 2.4                                                                                                                                                                                                                                                                               |
-|            | door-plain         | 1.1 × 2.0 × 0.2   | 90/20/4    | opening 0.9 × 1.9, slot `board`                                                                                                                                                                                                                                                                 |
-| `windows`  | **window-small**   | 0.9 × 0.9 × 0.25  | 120/26/4   |                                                                                                                                                                                                                                                                                                 |
-|            | window-shuttered   | 1.7 × 1.1 × 0.3   | 190/40/6   | shutters slot `paint`                                                                                                                                                                                                                                                                           |
-|            | window-row         | 2.3 × 1.2 × 0.3   | 260/54/6   | three lights under one lintel                                                                                                                                                                                                                                                                   |
-| `porches`  | porch-small        | 2.0 × 2.6 × 1.4   | 280/70/16  | from the wall line outward; clears `door-basket`                                                                                                                                                                                                                                                |
-|            | porch-wide         | 4.8 × 3.9 × 2.2   | 520/130/28 | clears `door-great`; bench; anchors `lamp`, `lamp2`                                                                                                                                                                                                                                             |
-|            | stoop-steps        | 1.6 × 0.4 × 0.7   | 48/20/6    | two risers; solids of kind `step`                                                                                                                                                                                                                                                               |
-|            | stair-outside      | 1.2 × 3.3 × 4.0   | 340/90/16  | timber, rises 2.4 m along −x to +x                                                                                                                                                                                                                                                              |
-| `chimneys` | **chimney-rubble** | 1.1 × 2.7 × 0.9   | 220/60/14  | anchor `smoke`                                                                                                                                                                                                                                                                                  |
-|            | chimney-twin       | 1.8 × 3.5 × 1.1   | 320/80/18  | two flues on one stack; anchor `smoke`                                                                                                                                                                                                                                                          |
-|            | forge-hood         | 2.4 × 3.6 × 1.8   | 260/64/16  | anchors `smoke`, `lamp` (the embers)                                                                                                                                                                                                                                                            |
-| `trade`    | shop-counter       | 2.4 × 2.5 × 1.0   | 260/60/10  | fold-down counter under a propped shutter                                                                                                                                                                                                                                                       |
-|            | sign-bracket       | 0.12 × 0.9 × 1.0  | 120/30/6   | bracket and blank board, seen from both sides; anchor `sign`                                                                                                                                                                                                                                    |
-|            | sign-`<trade>`     | 0.14 × 0.9 × 1.0  | 180/44/6   | the same with a raised pictogram: ale (jar with a wave), iron (horn and flame), flour (sheaf), bread (loaf with three cuts), meat (ham), cloth (folded cloth), leather (boot sole), barrels (split hoop), pots (jug), salt-and-spice (bowl), candles (three candles), remedies (leaf in a bowl) |
-|            | lantern-bracket    | 0.4 × 0.6 × 0.5   | 130/30/4   | anchor `lamp`                                                                                                                                                                                                                                                                                   |
-|            | lantern-post       | 0.5 × 2.7 × 0.5   | 170/40/8   | freestanding; anchor `lamp`                                                                                                                                                                                                                                                                     |
-|            | ridge-lantern      | 0.8 × 1.3 × 0.8   | 150/40/8   | the shrine's, on the ridge; anchor `lamp`                                                                                                                                                                                                                                                       |
-|            | mill-wheel         | 4.2 × 4.2 × 1.0   | 460/110/24 | origin at the axle, on the wall line                                                                                                                                                                                                                                                            |
-|            | sack-hoist         | 0.8 × 1.0 × 1.6   | 110/28/6   | a beam, a rope and a sack, over a mill's loft                                                                                                                                                                                                                                                   |
+| Module             | Part             | Size (m)          | Budget     | Notes                                                                                                                                                                                                                                                                                           |
+| ------------------ | ---------------- | ----------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `doors`            | door-basket      | 1.66 × 2.4 × 0.35 | 220/50/6   | opening 1.1 × 2.1; anchor `lamp`                                                                                                                                                                                                                                                                |
+| `openings_doors`   | door-great       | 2.5 × 3.65 × 0.5  | 420/100/10 | two leaves, opening 1.9 × 3.35                                                                                                                                                                                                                                                                  |
+| `openings_doors`   | door-great-open  | 2.5 × 3.65 × 0.5  | 420/100/10 | the same frame, leaves turned in against the reveals                                                                                                                                                                                                                                            |
+| `openings_doors`   | door-barn        | 2.8 × 2.6 × 0.3   | 200/44/6   | opening 2.4 × 2.4                                                                                                                                                                                                                                                                               |
+| `openings_doors`   | door-plain       | 1.1 × 2.0 × 0.2   | 90/20/4    | opening 0.9 × 1.9, slot `board`                                                                                                                                                                                                                                                                 |
+| `windows`          | window-small     | 0.9 × 0.9 × 0.25  | 120/26/4   |                                                                                                                                                                                                                                                                                                 |
+| `openings_windows` | window-shuttered | 1.7 × 1.1 × 0.3   | 190/40/6   | shutters slot `paint`                                                                                                                                                                                                                                                                           |
+| `openings_windows` | window-row       | 2.3 × 1.2 × 0.3   | 260/60/6   | three lights under one lintel                                                                                                                                                                                                                                                                   |
+| `attach_porches`   | porch-small      | 2.0 × 2.6 × 1.4   | 280/70/16  | from the wall line outward; clears `door-basket`                                                                                                                                                                                                                                                |
+| `attach_porches`   | porch-wide       | 4.8 × 3.9 × 2.2   | 520/130/28 | clears `door-great`; bench; anchors `lamp`, `lamp2`                                                                                                                                                                                                                                             |
+| `attach_porches`   | stoop-steps      | 1.6 × 0.4 × 0.7   | 48/20/6    | two risers; solids of kind `step`                                                                                                                                                                                                                                                               |
+| `attach_porches`   | stair-outside    | 1.2 × 3.3 × 4.0   | 340/90/16  | timber, rises 2.4 m along −x to +x                                                                                                                                                                                                                                                              |
+| `chimneys`         | chimney-rubble   | 1.1 × 2.7 × 0.9   | 220/60/14  | anchor `smoke`                                                                                                                                                                                                                                                                                  |
+| `attach_chimneys`  | chimney-twin     | 1.8 × 3.5 × 1.1   | 320/80/18  | two flues on one stack; anchor `smoke`                                                                                                                                                                                                                                                          |
+| `attach_chimneys`  | forge-hood       | 2.4 × 3.6 × 1.8   | 260/76/16  | anchors `smoke`, `lamp` (the embers)                                                                                                                                                                                                                                                            |
+| `attach_trade`     | shop-counter     | 2.4 × 2.5 × 1.0   | 260/60/10  | fold-down counter under a propped shutter                                                                                                                                                                                                                                                       |
+| `attach_signs`     | sign-bracket     | 0.12 × 0.9 × 1.0  | 120/30/6   | bracket and blank board, seen from both sides; anchor `sign`                                                                                                                                                                                                                                    |
+| `attach_signs`     | sign-`<trade>`   | 0.14 × 0.9 × 1.0  | 180/44/6   | the same with a raised pictogram: ale (jar with a wave), iron (horn and flame), flour (sheaf), bread (loaf with three cuts), meat (ham), cloth (folded cloth), leather (boot sole), barrels (split hoop), pots (jug), salt-and-spice (bowl), candles (three candles), remedies (leaf in a bowl) |
+| `attach_trade`     | lantern-bracket  | 0.4 × 0.6 × 0.5   | 130/30/4   | anchor `lamp`                                                                                                                                                                                                                                                                                   |
+| `attach_trade`     | lantern-post     | 0.5 × 2.7 × 0.5   | 170/40/10  | freestanding; anchor `lamp`                                                                                                                                                                                                                                                                     |
+| `attach_trade`     | ridge-lantern    | 0.8 × 1.3 × 0.8   | 150/40/14  | the shrine's, on the ridge; anchor `lamp`                                                                                                                                                                                                                                                       |
+| `attach_mill`      | mill-wheel       | 4.2 × 4.2 × 1.0   | 460/110/24 | origin at the axle, on the wall line                                                                                                                                                                                                                                                            |
+| `attach_mill`      | sack-hoist       | 0.8 × 1.0 × 1.6   | 110/28/6   | a beam, a rope and a sack, over a mill's loft                                                                                                                                                                                                                                                   |
 
 ### Group C: props and defenses
 
-| Module     | Part             | Size (m)         | Budget      | Notes                                                                  |
-| ---------- | ---------------- | ---------------- | ----------- | ---------------------------------------------------------------------- |
-| `fences`   | **fence-wattle** | 2.4 × 1.05       | 130/24/4    | both sides                                                             |
-|            | fence-rail       | 2.4 × 1.0        | 80/24/4     | split rails on leaning stakes                                          |
-|            | fence-board      | 2.4 × 1.7        | 100/20/4    | a privacy fence of uneven boards                                       |
-|            | garden-gate      | 1.2 × 1.3        | 110/26/4    |                                                                        |
-| `masonry`  | yard-wall        | 2.4 × 1.2 × 0.5  | 90/18/6     | dry stone, both sides                                                  |
-|            | retaining-wall   | 2.4 × 1.2 × 0.6  | 80/16/4     | one face; stacks upward; its top at y = 1.2                            |
-|            | wall-coping      | 2.4 × 0.25 × 0.7 | 60/16/4     | crowns both                                                            |
-|            | step-flight      | 2.4 × 0.9 × 1.6  | 96/36/8     | five risers of 0.18, treads 0.32; origin at the foot, climbs toward −z |
-| `defenses` | town-wall-bay    | 7.2 × 7.5 × 2.2  | 420/110/20  | walk and parapet; seen from both sides                                 |
-|            | town-wall-tower  | 7 × 11 × 7       | 760/180/40  |                                                                        |
-|            | town-gate        | 9 × 10 × 6       | 1100/280/60 | passage 3.6 × 4.2                                                      |
-|            | palisade-bay     | 2.4 × 3.2        | 160/36/6    |                                                                        |
-|            | palisade-gate    | 4.8 × 4.2        | 300/70/14   | passage 3.2 × 3.4                                                      |
-| `market`   | well-roofed      | 2.6 × 3.0 × 2.6  | 380/90/20   |                                                                        |
-|            | market-stall     | 3.0 × 2.8 × 2.2  | 320/80/14   | awning slot `canvas`; goods                                            |
-|            | handcart         | 2.6 × 1.3 × 1.3  | 360/90/16   |                                                                        |
-|            | notice-board     | 1.6 × 2.1 × 0.4  | 120/30/6    | blank sheets, no letters                                               |
-|            | bench            | 1.8 × 0.5 × 0.45 | 60/16/4     |                                                                        |
-|            | trough           | 2.0 × 0.6 × 0.7  | 90/24/6     | a hollowed log                                                         |
-| `yard`     | woodpile         | 2.0 × 1.2 × 0.7  | 200/40/8    | stands against a wall                                                  |
-|            | laundry-line     | 4.0 × 1.9        | 150/40/6    | three cloths, both sides                                               |
-|            | barrels          | 1.4 × 1.0 × 1.2  | 260/60/10   | two barrels, a crate, sacks                                            |
-|            | haystack         | 2.8 × 2.6 × 2.8  | 140/36/8    | round, on a pole                                                       |
-|            | beehives         | 1.8 × 1.0 × 0.6  | 160/40/8    | three straw skeps on a plank                                           |
-|            | rowboat          | 1.4 × 0.7 × 4.2  | 260/64/12   | its bow toward +z                                                      |
-|            | pier-bay         | 2.4 × 1.0 × 2.4  | 180/44/8    | deck at y = 0, posts to −2.5; bays chain in x                          |
+| Module             | Part            | Size (m)         | Budget      | Notes                                                                  |
+| ------------------ | --------------- | ---------------- | ----------- | ---------------------------------------------------------------------- |
+| `fences`           | fence-wattle    | 2.4 × 1.05       | 130/24/4    | both sides                                                             |
+| `props_fences`     | fence-rail      | 2.4 × 1.0        | 80/24/6     | split rails on leaning stakes                                          |
+| `props_fences`     | fence-board     | 2.4 × 1.7        | 100/20/4    | a privacy fence of uneven boards                                       |
+| `props_fences`     | garden-gate     | 1.2 × 1.3        | 110/26/4    |                                                                        |
+| `props_masonry`    | yard-wall       | 2.4 × 1.2 × 0.5  | 100/18/6    | dry stone, both sides                                                  |
+| `props_masonry`    | retaining-wall  | 2.4 × 1.2 × 0.6  | 80/16/4     | one face; stacks upward; its top at y = 1.2                            |
+| `props_masonry`    | wall-coping     | 2.4 × 0.25 × 0.7 | 60/16/4     | crowns both                                                            |
+| `props_masonry`    | step-flight     | 2.4 × 0.9 × 1.6  | 96/36/8     | five risers of 0.18, treads 0.32; origin at the foot, climbs toward −z |
+| `defense_walls`    | town-wall-bay   | 7.2 × 7.5 × 2.2  | 420/110/20  | walk and parapet; seen from both sides                                 |
+| `defense_walls`    | town-wall-tower | 7 × 11 × 7       | 1150/180/40 |                                                                        |
+| `defense_walls`    | town-gate       | 9 × 10 × 6       | 1400/280/64 | passage 3.6 × 4.2                                                      |
+| `defense_palisade` | palisade-bay    | 2.4 × 3.2        | 160/36/6    |                                                                        |
+| `defense_palisade` | palisade-gate   | 4.8 × 4.2        | 300/70/14   | passage 3.2 × 3.4                                                      |
+| `props_market`     | well-roofed     | 2.6 × 3.0 × 2.6  | 380/90/20   |                                                                        |
+| `props_market`     | market-stall    | 3.0 × 2.8 × 2.2  | 340/80/14   | awning slot `canvas`; goods                                            |
+| `props_market`     | handcart        | 2.6 × 1.3 × 1.3  | 360/90/16   |                                                                        |
+| `props_market`     | notice-board    | 1.6 × 2.1 × 0.4  | 120/30/6    | blank sheets, no letters                                               |
+| `props_market`     | bench           | 1.8 × 0.5 × 0.45 | 60/16/4     |                                                                        |
+| `props_market`     | trough          | 2.0 × 0.6 × 0.7  | 90/24/6     | a hollowed log                                                         |
+| `props_yard`       | woodpile        | 2.0 × 1.2 × 0.7  | 200/40/8    | stands against a wall                                                  |
+| `props_yard`       | laundry-line    | 4.0 × 1.9        | 150/40/6    | three cloths, both sides                                               |
+| `props_yard`       | barrels         | 1.4 × 1.0 × 1.2  | 260/60/10   | two barrels, a crate, sacks                                            |
+| `props_yard`       | haystack        | 2.8 × 2.6 × 2.8  | 140/36/8    | round, on a pole                                                       |
+| `props_yard`       | beehives        | 1.8 × 1.0 × 0.6  | 160/40/8    | three straw skeps on a plank                                           |
+| `props_yard`       | rowboat         | 1.4 × 0.7 × 4.2  | 260/64/12   | its bow toward +z                                                      |
+| `props_yard`       | pier-bay        | 2.4 × 1.0 × 2.4  | 180/44/8    | deck at y = 0, posts to −2.5; bays chain in x                          |
 
 Trees, hedges and flowers are the engine's own (`tree-*`, `field-hedge`).

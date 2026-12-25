@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from ..lib import mix, painted_block, section
+from ..lib import block_on, mix, painted_block, section
 
 STRAW = 0.32  # one painted course of straw (m)
 
@@ -396,13 +396,20 @@ def cut_corners(hx, hz, c, y, center=(0.0, 0.0)):
     return [(x0 + x, y, z0 + z) for x, z in ((-hx + c, hz), (hx - c, hz), (hx, hz - c), (hx, -hz + c), (hx - c, -hz), (-hx + c, -hz), (-hx, -hz + c), (-hx, hz - c))]
 
 
-def proud_stones(b, spots, place, key="proud", height=0.07, tone=1.0):
-    """Single big stones that stand out of a painted wall: (x, y, w, h) by their lower middle."""
-    for k, (x, y, w, h) in enumerate(spots):
-        r = b.rng(f"{key}{k}")
-        q = lambda: r.uniform(-0.03, 0.03)
-        cell = [(x - w / 2 + q(), y + q()), (x + w / 2 + q(), y + q()), (x + w / 2 + q(), y + h + q()), (x - w / 2 + q(), y + h + q())]
-        b.stones([cell], place, height=height, inset=0.06, joint=-0.05, key=f"{key}{k}s", whole=True, tone=tone)
+def proud_stones(b, spots, place, skin, key="proud", height=0.05, tone=1.0):
+    """Stones that stand out of a painted wall. `spots` are points (x, y) of the face and
+    `skin(x, y)` gives the texture's (u, v) there and the way u runs (1 or -1), so that each stone
+    lies on the painted one under it."""
+    done = set()
+    for x, y in spots:
+        u, v, way = skin(x, y)
+        u0, u1, v0, v1 = block_on(u, v)
+        if (u0, v0) in done:
+            continue
+        done.add((u0, v0))
+        a, c = sorted((x + way * (u0 - u), x + way * (u1 - u)))
+        lo, hi = y + v0 - v, y + v1 - v
+        b.stones([[(a, lo), (c, lo), (c, hi), (a, hi)]], place, height=height, inset=0.04, joint=-0.03, key=f"{key}{x}.{y}", whole=True, tone=tone)
 
 
 def shingled(b, ring_at, n, thick=0.1, slot="shingle", tone=1.0, skip=()):

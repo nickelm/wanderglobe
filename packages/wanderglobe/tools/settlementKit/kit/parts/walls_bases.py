@@ -7,7 +7,7 @@ stone never crosses y = 2.4. The middle of the tall bay stays flat for a small w
 import math
 
 from ..lib import BAY, basket_arch, mix, painted_block, part, smooth, solid, span
-from .walls_shared import HALF, block_at, rough_face, rubble, window_quiet
+from .walls_shared import HALF, rough_face, rubble, window_quiet
 
 TALL = 2.4
 
@@ -26,11 +26,9 @@ def plinth_tall_bay(b):
         return
     quiet = lambda x, y: window_quiet(x, y, 1.05, 2.1)
     rough_face(b, (0.0, 0.8, 1.6, TALL), span(-HALF, HALF, 4), 0.008, "face", 0.045, damp, quiet)
-    # The heaviest stones lie lowest.
-    rubble(b, [
-        (-1.17, -0.62, 0.0, 0.6), (-0.6, 0.0, 0.0, 0.6), (0.52, 1.1, 0.0, 0.6), (0.02, 0.5, 0.0, 0.52),
-        (-1.13, -0.6, 0.9, 1.5), block_at(7, 0)[:1] + (-0.35, 2.1, 2.4), (0.68, 1.15, 1.2, 1.8), block_at(2, 0),
-    ], "stones", 0.02, height=0.075, inset=0.075)
+    # Most of them lie low.
+    rubble(b, [(-0.9, 0.15), (-0.2, 0.15), (0.6, 0.15), (-0.5, 0.45), (0.3, 0.45), (0.9, 0.45), (-0.8, 0.75), (0.7, 0.75),
+               (-0.9, 1.35), (0.9, 1.05), (0.8, 1.65), (-0.7, 1.95), (0.1, 2.25)], "stones", 0.02)
     b.grid([[(x, TALL, 0.03) for x in span(-HALF, HALF, 4)], [(x, TALL, -0.12) for x in span(-HALF, HALF, 4)]], "stone", lambda i, j, p: (p[0] + HALF, 0.05 - p[2]), 0.9)
 
 
@@ -88,7 +86,7 @@ def undercroft_door_bay(b):
         for y0, y1, w in ((0.0, 0.5, 0.36 if s > 0 else 0.28), (0.5, 0.92, 0.26 if s > 0 else 0.38), (0.92, D_SPRING, 0.34 if s > 0 else 0.27)):
             x0, x1 = sorted((s * D_HALF, s * (D_HALF + w)))
             stone(b, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], ((x0 + x1) / 2, (y0 + y1) / 2), face, 0.09 + r.uniform(-0.015, 0.02), 0.05, r)
-    rubble(b, [(-1.18, -0.93, 0.62, 0.9), (0.72, 1.16, 1.8, 2.36), (-1.1, -0.7, 2.1, 2.4)], "stones", 0.02, height=0.07)
+    rubble(b, [(-1.0, 1.95), (0.9, 1.95), (-0.6, 2.25), (0.5, 2.25), (1.0, 2.25)], "stones", 0.03)
 
 
 def np_(p):

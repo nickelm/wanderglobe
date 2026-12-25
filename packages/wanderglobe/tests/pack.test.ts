@@ -18,7 +18,7 @@ const manifest = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8')) as 
 
 /** What the tarball may hold: the `files` allowlist and what npm always adds. */
 const ALLOWED =
-  /^(dist\/|assets\/fonts\/|README\.md$|LICENSE$|THIRD_PARTY\.md$|CHANGELOG\.md$|package\.json$)/;
+  /^(dist\/|assets\/fonts\/|assets\/kits\/|README\.md$|LICENSE$|THIRD_PARTY\.md$|CHANGELOG\.md$|package\.json$)/;
 
 let files: string[] = [];
 

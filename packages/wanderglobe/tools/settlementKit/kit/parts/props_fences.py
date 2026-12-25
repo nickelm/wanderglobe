@@ -10,7 +10,7 @@ from .props_common import plate, spike, stick
 HALF = BAY / 2
 
 
-@part("fence-rail", "prop", (BAY, 1.0, 0.3), (80, 24, 4), tile=True, ground=0.0, pose="ground",
+@part("fence-rail", "prop", (BAY, 1.0, 0.3), (80, 24, 6), tile=True, ground=0.0, pose="ground",
       solids=[solid((0, 0.45, 0), (HALF, 0.45, 0.1))])
 def fence_rail(b):
     """Split rails that pass each other at two leaning stakes; at the module's joints they meet."""

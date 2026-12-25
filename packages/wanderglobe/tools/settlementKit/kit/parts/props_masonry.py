@@ -14,7 +14,7 @@ def ends(b, prof, tone, back=None):
         b.poly(pts[::-1] if s > 0 else pts, "stone", lambda p: (p[2] + 0.6, p[1] + 0.45), tone * 0.9)
 
 
-@part("yard-wall", "prop", (BAY, 1.2, 0.5), (90, 18, 6), tile=True, ground=0.0, pose="ground",
+@part("yard-wall", "prop", (BAY, 1.2, 0.5), (100, 18, 6), tile=True, ground=0.0, pose="ground",
       solids=[solid((0, 0.6, 0), (HALF, 0.6, 0.27))])
 def yard_wall(b):
     """A field wall, thick at the foot, seen from both sides. Its top is laid with flat stones."""

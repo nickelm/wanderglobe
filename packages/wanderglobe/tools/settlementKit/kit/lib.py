@@ -119,6 +119,19 @@ def painted_blocks(row):
     return sorted(out)
 
 
+def block_on(u, v):
+    """The painted stone under a point of a stone face, whole: (u0, u1, v0, v1) in the texture's
+    meters. A raised stone that keeps to it reads as laid in its course and not as stuck on."""
+    row = math.floor(v / 0.3)
+    xs = painted_blocks(row)
+    base = math.floor((u - xs[0]) / BAY) * BAY
+    xs = [base + x for x in xs] + [base + xs[0] + BAY]
+    for a, c in zip(xs, xs[1:]):
+        if a <= u < c:
+            return a, c, row * 0.3, row * 0.3 + 0.3
+    return xs[-2], xs[-1], row * 0.3, row * 0.3 + 0.3
+
+
 def painted_block(r, wide=0.6):
     """One whole painted stone at least `wide` m across: (u0, u1, v0), joints left out. Give a big
     modeled stone this patch, so that no painted joint crosses it."""

@@ -7,9 +7,12 @@ import traceback
 
 # Family modules by author group (README.md lists their parts).
 GROUPS = {
-    "A": ["walls", "bases", "thatch", "shingle", "turf", "dormers"],
-    "B": ["doors", "windows", "porches", "chimneys", "trade"],
-    "C": ["fences", "masonry", "defenses", "market", "yard"],
+    "A": ["bases", "walls", "walls_bases", "walls_bays", "walls_drum", "thatch",
+          "roofs_shingle", "roofs_turf", "roofs_cone", "roofs_dormers"],
+    "B": ["doors", "windows", "openings_doors", "openings_windows", "chimneys",
+          "attach_chimneys", "attach_porches", "attach_trade", "attach_signs", "attach_mill"],
+    "C": ["fences", "props_fences", "props_masonry", "props_market", "props_yard",
+          "defense_palisade", "defense_walls"],
 }
 
 
