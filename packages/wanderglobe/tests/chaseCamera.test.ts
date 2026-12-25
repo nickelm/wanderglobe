@@ -90,6 +90,16 @@ describe('the walker’s chase camera', () => {
     for (const c of [low, dry]) for (let k = 0; k < 120; k++) c.update(1 / 60);
     expect(heightOf(low) + 2.5).toBeCloseTo(heightOf(dry), 5);
     expect(low.height).toBeCloseTo(dry.height, 5);
+    // The same against the layered ground.
+    for (const [c, floor] of [
+      [camera(-2.5), -2.5],
+      [camera(), 0],
+    ] as const) {
+      c.lowest = -4.5;
+      c.layersAt = () => ({ floor, ceiling: Infinity });
+      for (let k = 0; k < 120; k++) c.update(1 / 60);
+      expect(heightOf(c) - floor).toBeCloseTo(heightOf(dry), 5);
+    }
     const high = camera(2);
     high.lowest = -4.5;
     high.look(0, -1000, 0.005);

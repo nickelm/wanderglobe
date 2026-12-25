@@ -15,9 +15,10 @@ import { KinematicBody } from '../src/world/body';
 import type { ChannelSource } from '../src/world/edits';
 import { groundOf, WorldQuery } from '../src/world/query';
 import type { QueryTide } from '../src/world/query';
-import { TIDE_TUNING, tideLevel, tidePhase, TideWave } from '../src/world/water/tides';
+import { TIDE_TUNING, tideLevel, tidePhase, tideShare, TideWave } from '../src/world/water/tides';
+import { ChannelType } from '../src/world/water/types';
 import { NO_WATER } from '../src/world/water/waterData';
-import { SAMPLE_RADIUS as R, samplePoint } from './helpers/channels';
+import { sampleChannels, SAMPLE_RADIUS as R, samplePoint } from './helpers/channels';
 import { at as tileAt, builtAt, input, RANGE } from './waterSheets';
 
 const here = samplePoint(2600, -900);
@@ -198,6 +199,41 @@ describe('the queries under the tide', () => {
     expect(q.water(samplePoint(-1800, 0))!.kind).toBeNull();
   });
 
+  it('leave a lake by the sea as it is, however low it lies', () => {
+    const sea = { now: () => clock.t, coast: { tidalRange: () => RANGE, heightAt: () => -1 } };
+    // A lake 0.6 m over the sea, its bed over and under the sea's level.
+    for (const bed of [0.2, -1]) {
+      const q = new WorldQuery({
+        radius: R,
+        ground: groundOf(
+          () => bed,
+          () => 0.6,
+        ),
+        tide: sea,
+      });
+      for (clock.t of [LOW, HIGH])
+        expect(q.water(here)).toMatchObject({ kind: 'lake', surface: 0.6, bed });
+    }
+  });
+
+  it('read the range where they are asked', () => {
+    const along = (d: Readonly<Vec3d>) => 4 + (Math.asin(d.y) * R - Math.asin(here.y) * R) / 1000;
+    const q = new WorldQuery({
+      radius: R,
+      ground: groundOf(
+        () => -20,
+        () => 0,
+      ),
+      tide: { now: () => HIGH, coast: { tidalRange: along, heightAt: () => -20 } },
+    });
+    for (let y = -1500; y <= 1500; y += 100) {
+      const p = samplePoint(2600, -900 + y);
+      const level = 0.5 * along(p) * tidePhase(p, HIGH);
+      expect(q.seaLevel(p)).toBeCloseTo(level, 3);
+      expect(q.water(p)!.surface).toBeCloseTo(level, 3);
+    }
+  });
+
   it('answer as ever without a tide, at mean tide, and without a coast', () => {
     // A moment at which the tide crosses the mean.
     let t = LOW;
@@ -253,5 +289,135 @@ describe('the queries under the tide', () => {
     const m = new KinematicBody(R, mean.body, spec);
     m.place(sea);
     expect(m.height).toBe(0);
+  });
+});
+
+describe('the queries under the tide, far up a river', () => {
+  /** A river 60 m wide and 3 m deep at y = 0, from x = 0 to 1200, its level falling to 0.4 m. */
+  const levelAt = (x: number) => 1 - x / 2000;
+  const { source } = sampleChannels([
+    {
+      at: (s) => [s, 0],
+      length: 1200,
+      step: 60,
+      width: 60,
+      depth: 3,
+      bank: 1,
+      level: levelAt,
+      type: ChannelType.Distributary,
+    },
+  ]);
+  const x0 = samplePoint(0, 0);
+  const plan = (d: Readonly<Vec3d>): [number, number] => [
+    (Math.atan2(d.x, d.z) - Math.atan2(x0.x, x0.z)) * R * Math.cos((20 * Math.PI) / 180),
+    (Math.asin(d.y) - Math.asin(x0.y)) * R,
+  ];
+  const high = RANGE / 2;
+  /** The queries over ground `h(x, y)`, the open sea out of reach. */
+  const upRiver = (h: (x: number, y: number) => number, rivers: ChannelSource | null = source) => {
+    const ground = (d: Readonly<Vec3d>) => h(...plan(d));
+    return new WorldQuery({
+      radius: R,
+      ground: groundOf(ground, (d) => (ground(d) <= 0 ? 0 : null)),
+      rivers,
+      tide: { now: () => clock.t, coast: { tidalRange: () => RANGE, heightAt: () => 5 } },
+    });
+  };
+
+  it('flood the bank beside a channel to its own level, and no farther', () => {
+    const q = upRiver(() => 0.85);
+    clock.t = HIGH;
+    for (const [x, y] of [
+      [600, 45],
+      [600, -45],
+      [900, 40],
+    ] as const) {
+      const p = samplePoint(x, y);
+      const mean = levelAt(x);
+      const level = mean + high * tideShare(mean, RANGE) * tidePhase(p, HIGH);
+      const a = q.water(p)!;
+      expect(a.kind).toBe('river');
+      expect(a.surface).toBeCloseTo(level, 3);
+      // The river takes less of the tide than the sea does.
+      expect(level).toBeLessThan(mean + high * tidePhase(p, HIGH) - 0.3);
+    }
+    expect(q.water(samplePoint(600, 60))!.kind).toBeNull();
+    expect(q.water(samplePoint(600, 1000))!.kind).toBeNull();
+    clock.t = LOW;
+    expect(q.water(samplePoint(600, 45))!.kind).toBeNull();
+  });
+
+  it('keep the river over a bed under the sea’s level, but where the sea has drowned it', () => {
+    const p = samplePoint(600, 0);
+    clock.t = LOW;
+    for (let k = 0, hi = LOW + 7 * HOUR; k < 60; k++) {
+      const m = (clock.t + hi) / 2;
+      if (tidePhase(p, m) < 0) clock.t = m;
+      else hi = m;
+    }
+    const river = upRiver(() => -2).water(p)!;
+    expect(river.kind).toBe('river');
+    expect(river.surface).toBeCloseTo(levelAt(600), 2);
+    // Deeper than the river's own bed ever is.
+    const drowned = upRiver(() => -8).water(p)!;
+    expect(drowned.kind).toBe('sea');
+    expect(drowned.surface).toBeCloseTo(0, 2);
+    // Past the end of its last reach the sea takes over.
+    const past = upRiver(() => -2).water(samplePoint(1210, 0))!;
+    expect(past.kind).toBe('sea');
+    expect(past.surface).toBeCloseTo(0, 2);
+  });
+
+  it('take the channels a source lists later', () => {
+    const { source: planned } = source;
+    const late = { era: 0 };
+    const growing = {
+      segments: planned.segments,
+      extra: planned.extra,
+      get era() {
+        return late.era;
+      },
+      forTile: () => (late.era === 0 ? [] : planned.forTile({ face: 0, level: 0, x: 0, y: 0 }, 0)),
+    };
+    const q = upRiver(() => 0.85, { ...growing, source: growing } as unknown as ChannelSource);
+    clock.t = HIGH;
+    expect(q.water(samplePoint(600, 45))!.kind).toBeNull();
+    late.era = 1;
+    expect(q.water(samplePoint(600, 45))!.kind).toBe('river');
+  });
+
+  it('flood low ground beside water at the sea’s level, as the drawn sheet does', () => {
+    // A flat under the sea's level south of y = −200, low ground north of it, and a dry hollow.
+    const h = (_: number, y: number) =>
+      y < -200 ? -0.15 : y < -150 ? 0.2 : Math.abs(y - 1000) < 40 ? 0.2 : 2.6;
+    const q = upRiver(h, null);
+    const level = high * tidePhase(here, HIGH);
+    clock.t = HIGH;
+    expect(q.water(samplePoint(600, -205))!.surface).toBeCloseTo(level, 1);
+    for (const y of [-199, -194, -186]) {
+      const a = q.water(samplePoint(600, y))!;
+      expect(a.kind).toBe('sea');
+      expect(a.surface).toBeCloseTo(q.seaLevel(samplePoint(600, y)), 9);
+    }
+    // The sheet runs on for 18 m, and never into a hollow that borders no water.
+    expect(q.water(samplePoint(600, -170))!.kind).toBeNull();
+    expect(q.water(samplePoint(600, 1000))!.kind).toBeNull();
+    clock.t = LOW;
+    expect(q.water(samplePoint(600, -199))!.kind).toBeNull();
+  });
+
+  it('ask again for the water beside dry ground until the finest ground is in', () => {
+    let fine = false;
+    const flat = (d: Readonly<Vec3d>) => (fine && plan(d)[1] < -200 ? -0.15 : 0.2);
+    const wet = (d: Readonly<Vec3d>) => (flat(d) <= 0 ? 0 : null);
+    const q = new WorldQuery({
+      radius: R,
+      ground: { read: (d, out) => groundOf(flat, wet, fine ? 12 : 9).read(d, out) },
+      tide: { now: () => HIGH, coast: { tidalRange: () => RANGE, heightAt: () => 5 } },
+    });
+    const p = samplePoint(600, -194);
+    expect(q.water(p)!.kind).toBeNull();
+    fine = true;
+    expect(q.water(p)!.kind).toBe('sea');
   });
 });

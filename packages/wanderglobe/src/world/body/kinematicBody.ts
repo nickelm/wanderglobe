@@ -163,6 +163,8 @@ export type BodyGate = (to: Readonly<Vec3d>, floor: number) => boolean;
 
 /** A body's radius against obstacles where its spec names none (m). */
 export const BODY_RADIUS = 0.35;
+/** A floor that rises no more than this along a move is level (rise over run): a river's surface. */
+const LEVEL = 0.01;
 
 const next = new Vec3d();
 const probe = new Vec3d();
@@ -205,6 +207,12 @@ export class KinematicBody {
   private readonly slid: BodySlide = { move: new Vec3d(), contact: null };
   private readonly under: BodySupport = { floor: -Infinity, slope: 0, ceiling: Infinity };
   private readonly merged: BodyColumn = { floor: 0, ceiling: 0 };
+  /**
+   * How tall the body is where it stands (m): its height, or the room under a deck that the rising
+   * water, or a set clock, has lifted its head into. It then moves as one that tall would, so it
+   * gets out from under the deck and never farther up into it.
+   */
+  private tall = 0;
   /** The slope of the obstacle the last column's floor lies on, NaN where it is the ground's. */
   private carried = NaN;
   private readonly gradient: BodySlope = { slope: 0, down: new Vec3d() };
@@ -290,7 +298,7 @@ export class KinematicBody {
   private capsule(): BodyShape {
     const s = this.shape;
     s.radius = this.spec.radius ?? BODY_RADIUS;
-    s.height = this.spec.height;
+    s.height = this.tall;
     s.step = this.spec.step;
     return s;
   }
@@ -366,6 +374,7 @@ export class KinematicBody {
       return r;
     }
     const s = this.spec;
+    this.tall = s.height;
     // In the rock (the ground rose past the feet): onto the floor over them, before moving.
     r.lifted = this.unbury();
     if (this.obstacles) r.pushed = this.free();
@@ -448,7 +457,7 @@ export class KinematicBody {
     const s = this.spec;
     const c = this.column(next, this.height, s.step + far * s.climb);
     if (c === null || c.floor === -Infinity) return 0;
-    if (c.ceiling - Math.max(c.floor, this.height) < s.height) return 0;
+    if (c.ceiling - Math.max(c.floor, this.height) < this.tall) return 0;
     if (this.gate && !this.gate(next, c.floor)) return 0;
     this.spot.copy(next);
     return far;
@@ -483,7 +492,11 @@ export class KinematicBody {
    */
   private unbury(): boolean {
     const c = this.column(this.spot, this.height, this.spec.step);
-    if (c === null || c.floor > -Infinity) return false;
+    if (c === null) return false;
+    if (c.floor > -Infinity) {
+      this.tall = Math.min(this.spec.height, c.ceiling - this.height);
+      return false;
+    }
     const g = this.floorAbove(this.spot, this.height);
     if (g === null) return false;
     this.height = g;
@@ -503,7 +516,12 @@ export class KinematicBody {
     if (c.floor === -Infinity) return 'wall';
     const g = c.floor;
     // No room for the body under the ceiling.
-    if (c.ceiling - Math.max(g, this.height) < s.height) return 'ceiling';
+    const room = c.ceiling - Math.max(g, this.height);
+    if (this.tall < s.height) {
+      // Its head is in a deck already: on along the level, but up neither a bank nor the deck.
+      const up = g - this.height > LEVEL * dist;
+      if (up && (room < this.tall || !Number.isNaN(this.carried))) return 'ceiling';
+    } else if (room < s.height) return 'ceiling';
     if (this.gate && !this.gate(to, g)) return 'gate';
     // In the air the feet pass over anything below them and stop at anything above.
     if (!this.onGround) return g <= this.height + s.step ? null : 'ledge';

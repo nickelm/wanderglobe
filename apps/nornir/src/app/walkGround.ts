@@ -38,6 +38,8 @@ const CLEAR_RINGS = [8, 11, 14, 18, 22, 26, 5] as const;
 const LATE_REACH = 3;
 /** The room it wants about it (m), on ground no steeper than this (rise over run), and dry. */
 const CLEAR = { radius: 1.2, height: 2.2, stand: 0.4, wade: 0.05 } as const;
+/** The same for a body that is down: the tide comes in round it and does not move it. */
+const STAYS = { ...CLEAR, wade: Infinity } as const;
 
 /** The view's parts it reads (`WorldScene`). */
 export interface WalkView {
@@ -126,8 +128,8 @@ export class WalkGround {
       orbit: OrbitParams;
       calendar: WorldCalendar;
       weather: WorldEventsOptions['weather'];
-      /** The world's clock, which the tide follows; without it the sea keeps its mean level. */
-      now?: () => WorldTime;
+      /** The world's clock, which the tide follows; with null the sea keeps its mean level. */
+      now: (() => WorldTime) | null;
     },
     /** The height over the sea by the global grid (m), for where no tile is in yet. */
     grid: ((d: Readonly<Vec3d>) => number | null) | null = null,
@@ -197,7 +199,11 @@ export class WalkGround {
       const { query } = this;
       if (!query) return false;
       if (body.spot.distanceTo(p.dir) * query.radius > LATE_REACH) this.pending = null;
-      else if (this.clearPlace(p.dir, p.heading) !== p.dir) this.set(body);
+      else if (
+        query.walkable(p.dir, STAYS)?.ok === false &&
+        this.clearPlace(p.dir, p.heading) !== p.dir
+      )
+        this.set(body);
       return false;
     }
     const ready = this.ready(p.dir);

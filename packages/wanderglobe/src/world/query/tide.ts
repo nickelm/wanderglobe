@@ -3,18 +3,21 @@
  * the mean water of a column moved to a time. The sea and the water that stands within the tide's
  * reach up the rivers move by `tideMove`, as the drawn water does; lakes and the rivers above it
  * stay. Where the level comes to lie under the bed the column is dry ground, and dry ground
- * under the level is under water where the tide gets to it: within 1.5 km of the sea, or beside a
- * channel that carries the tide, the rule `waterCells` marks the intertidal ground by. A river whose
- * bed is cut below the sea's level, which the ground alone answers for as sea, stands at its own.
+ * under the level is under water where the tide gets to it: within 1.5 km of the sea, beside a
+ * channel that carries the tide, or beside other water at the sea's level, as the drawn sheet runs
+ * on from the water it borders. A river whose bed is cut below the sea's level, which the ground
+ * alone answers for as sea, stands at its own.
  *
  * A query asks many times a frame, so what a place's tide needs is kept: the range per tile, the
- * channels near it, and whether the sea is near per point of a lattice 24 m wide. Ground and water
- * over the highest tide are told by their height alone.
+ * channels near it, whether the sea is near per point of a lattice 24 m wide, and whether such
+ * water lies beside the dry ground per point of one 3 m wide. Ground and water over the highest
+ * tide are told by their height alone.
  */
 import type { OrbitParams, WorldCalendar } from '../../core/calendar';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../core/coords';
 import type { CubeFaceUv } from '../../core/coords';
 import * as exact from '../../core/exact';
+import { MAX_TILE_LEVEL } from '../../core/tiles';
 import type { WorldTime } from '../../core/units';
 import { Vec3d } from '../../core/vec3d';
 import { RIVER_SEGMENT_FIELDS } from '../riverIndex';
@@ -23,6 +26,8 @@ import type { SectionSource } from '../water/channelSection';
 import { segmentDistance } from '../water/segmentBins';
 import { HIGHEST_TIDE, tideMove, tideShare, TideWave } from '../water/tides';
 import { EX, EX_FLAGS, EXTRA_FIELDS } from '../water/types';
+import { newGroundRead } from './ground';
+import type { GroundSource } from './ground';
 
 /** The coast a tide is read from (`water/coast.ts`). */
 export interface TideCoast {
@@ -62,8 +67,10 @@ const TILES = 1 << LIST_LEVEL;
 const NODES = 1 << 15;
 const SEA_NEAR = 1500;
 const KEPT_NODES = 8192;
-/** Dry ground this near a channel's edge (m) takes its level, as the drawn water does. */
+/** Dry ground this near a channel's edge or the sea's (m) takes its level, as the drawn water does. */
 const BESIDE = 18;
+/** The points per face edge at which water beside the dry ground is looked for: 3 m, a facet. */
+const FINE = 1 << 18;
 /**
  * Numbers per channel: its start, its run, 1 / length², the widths' half, their most, the levels,
  * and how deep under its level the sea may lie before it has drowned the channel.
@@ -81,6 +88,8 @@ export class TideWater {
   private readonly wave: TideWave;
   private readonly tiles = new Map<number, TideTile>();
   private readonly near = new Map<number, boolean>();
+  private readonly shores = new Map<number, boolean>();
+  private readonly read = newGroundRead();
   private readonly uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
   private readonly p = new Vec3d();
   private readonly q = new Vec3d();
@@ -91,6 +100,8 @@ export class TideWater {
     private readonly coast: TideCoast,
     private readonly source: SectionSource | null,
     private readonly radius: number,
+    /** Reads the drawn ground with its water at the mean level. */
+    private readonly ground: GroundSource['read'],
   ) {
     this.wave = new TideWave(tide.orbit, tide.calendar);
   }
@@ -132,7 +143,7 @@ export class TideWater {
     }
   }
 
-  /** Dry ground at high tide: under the sea, or under the channel beside it. */
+  /** Dry ground at high tide: under the sea, or under the water beside it. */
   private flood(d: Readonly<Vec3d>, c: TideColumn, phase: number): void {
     const g = c.floor;
     const tile = this.tile(d);
@@ -153,6 +164,11 @@ export class TideWater {
         level = l;
         kind = beside > 0 ? 'river' : 'sea';
       }
+    }
+    // Far up a river lie wide flats under the sea's level, past its channel's edge.
+    if (kind === null && beside < high && sea > g && this.shore(d)) {
+      level = sea;
+      kind = 'sea';
     }
     if (kind === null) return;
     c.kind = kind;
@@ -324,5 +340,38 @@ export class TideWater {
     if (this.near.size >= KEPT_NODES) this.near.clear();
     this.near.set(key, near);
     return near;
+  }
+
+  /** Whether water at the sea's level stands within `BESIDE` of the dry ground at `d`. */
+  private shore(d: Readonly<Vec3d>): boolean {
+    const { face, u, v } = directionToCubeFace(d, this.uv);
+    const x = Math.min(FINE - 1, Math.floor(u * FINE));
+    const y = Math.min(FINE - 1, Math.floor(v * FINE));
+    const key = (face * FINE + x) * FINE + y;
+    let wet = this.shores.get(key);
+    if (wet !== undefined) return wet;
+    wet = false;
+    const c = cubeFaceUvToDirection(face, (x + 0.5) / FINE, (y + 0.5) / FINE, this.p);
+    const side = new Vec3d(c.y, c.z, c.x).cross(c).normalize();
+    const up = side.clone().cross(c);
+    const { q, read } = this;
+    // Coarser ground, or none yet, is asked again when the finest is in.
+    let sure = true;
+    for (let k = 0; k < 24 && !wet; k++) {
+      const r = (BESIDE / 3) * (1 + (k >> 3));
+      const a = (Math.PI / 4) * (k + 0.5 * (k >> 3));
+      q.copy(c)
+        .addScaled(side, (r * exact.cos(a)) / this.radius)
+        .addScaled(up, (r * exact.sin(a)) / this.radius)
+        .normalize();
+      const known = this.ground(q, read);
+      if (!known || read.level < MAX_TILE_LEVEL) sure = false;
+      wet = known && read.water !== null && read.water <= 0;
+    }
+    if (sure) {
+      if (this.shores.size >= KEPT_NODES) this.shores.clear();
+      this.shores.set(key, wet);
+    }
+    return wet;
   }
 }

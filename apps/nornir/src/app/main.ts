@@ -861,11 +861,10 @@ async function main(): Promise<void> {
     walk.put(walker, dir, heading, feet, clear);
     trouble?.reset();
   };
+  /** The character's feet, or the sea's level where it swims under it (m). */
+  const standHeight = () => Math.max(walk.seaAt(walker.spot), walker.body.height);
   /** Where the world's events are watched from: the character's eyes. */
-  const eventPlace = () => ({
-    dir: walker.spot,
-    height: Math.max(0, walker.body.height) + hero.body.eye,
-  });
+  const eventPlace = () => ({ dir: walker.spot, height: standHeight() + hero.body.eye });
   /** The view the map was opened from (WP-2.88): its mark follows that camera or the walker. */
   let mapFrom: 'fly' | 'walk' | null = null;
   /**
@@ -2274,7 +2273,7 @@ async function main(): Promise<void> {
       challenge.frame(
         dt,
         gameTime,
-        { spot: walker.spot, feet: walker.body.height, eye: hero.body.eye },
+        { spot: walker.spot, feet: standHeight(), eye: hero.body.eye },
         headingOf(globe.chase.eye, globe.chase.forward),
         viewParams.mode === 'walk',
       );
