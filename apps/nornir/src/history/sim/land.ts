@@ -48,6 +48,8 @@ export const LAND_TUNING = {
   fullness: 1.3,
   /** Share of the capacity that follows the engine's settlements; the rest follows the land. */
   engineShare: 0.5,
+  /** People a square kilometer of the best land carries where the engine settles nobody. */
+  bare: 6,
   /** Cost of taking ship (km) and of a kilometer at sea against one on foot. */
   embark: 18,
   sea: 0.55,
@@ -169,10 +171,15 @@ export class Land {
       sumLand += land[i];
       sumEngine += r.people[i];
     }
-    const total = sumEngine * LAND_TUNING.fullness;
-    const share = LAND_TUNING.engineShare;
+    const total = sumEngine > 0 ? sumEngine * LAND_TUNING.fullness : sumLand * LAND_TUNING.bare;
+    // Land nobody settles today, or that bears nothing, is told by the other of the two alone.
+    const share = sumEngine <= 0 ? 0 : sumLand <= 0 ? 1 : LAND_TUNING.engineShare;
     return Float32Array.from(land, (x, i) =>
-      Math.round(total * ((x / sumLand) * (1 - share) + (r.people[i] / sumEngine) * share)),
+      Math.round(
+        total *
+          ((x / Math.max(1e-9, sumLand)) * (1 - share) +
+            (r.people[i] / Math.max(1e-9, sumEngine)) * share),
+      ),
     );
   }
 

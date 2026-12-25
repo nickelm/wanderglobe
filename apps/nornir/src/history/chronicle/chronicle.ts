@@ -201,6 +201,7 @@ export class Chronicle {
       event: r.events.length,
       trace: r.traces.length,
       faction: r.factions.length,
+      tribe: r.tribes.length,
       deed: r.deeds.length,
     };
     if (kind === 'feature') return r.features.some((f) => f.feature === id);

@@ -1,4 +1,5 @@
 /** The ages of the world, told from the present: what began each, and what it is called for. */
+import { counted } from '../chronicle/prose';
 import type { Age, HistoryEvent } from '../record/types';
 import type { Sim } from './state';
 
@@ -56,7 +57,10 @@ export function tellAges(sim: Sim): Age[] {
       name: nameAge(sim, e, k),
       from: e.year,
       to,
-      text: `It began when: ${e.text}. In it ${born} realms were founded, ${fell} ended, and ${wars} wars were fought`,
+      text:
+        `It began ${k === 0 ? 'with the sundering' : `in ${e.year}`}: ${e.text.replace(/^[A-Z](?=[a-z]* )/, (c) => c.toLowerCase())}. ` +
+        `${out.length + 1 < all.length ? 'Before the next' : 'Since then'}, ${counted(born, 'realm')} ${born === 1 ? 'was' : 'were'} founded, ` +
+        `${counted(fell, 'realm')} ended, and ${counted(wars, 'war')} ${wars === 1 ? 'was' : 'were'} fought`,
     });
   });
   return out;

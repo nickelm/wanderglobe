@@ -118,6 +118,8 @@ export interface LiveSettlement {
   noted: number;
   /** The realm that held it when it was left, −1 for none. */
   under: number;
+  /** Why its ground was given up for good; '' while people may come back to it. */
+  spent: string;
 }
 
 export interface LiveCulture {
@@ -265,7 +267,7 @@ export class Sim {
   readonly monuments: Monument[] = [];
   readonly roads: Road[] = [];
   /** Where each battle was fought: the name of the place, and the side the attacker came from. */
-  readonly fields = new Map<number, { place: NameId; from: number }>();
+  readonly fields = new Map<number, { place: NameId; from: number; culture: number }>();
   /** Cults not yet broken. */
   cults: { region: number; settlement: number; shard: number; event: number; year: number }[] = [];
   /** Words plagues have been named by, so that no two share one while there are others. */
@@ -403,7 +405,7 @@ export class Sim {
 
   /** What the region can carry this year. */
   carries(region: number): number {
-    const skill = 0.5 + 0.5 * clamp01(this.year / 2400);
+    const skill = 0.5 + 0.5 * clamp01(this.year / (0.8 * this.end));
     return (
       this.land.capacity[region] *
       skill *

@@ -30,6 +30,7 @@ export type EntityKind =
   | 'event'
   | 'trace'
   | 'faction'
+  | 'tribe'
   | 'deed'
   | 'feature';
 export type EntityRef = `${EntityKind}/${number}`;
@@ -51,6 +52,7 @@ export type EventKind =
   | 'culture-fades'
   | 'settlement-founded'
   | 'settlement-grows'
+  | 'settlement-declines'
   | 'settlement-abandoned'
   | 'settlement-sacked'
   | 'settlement-refounded'
@@ -89,7 +91,8 @@ export type EventKind =
   | 'road-built'
   // unnamed adventurers
   | 'deed'
-  | 'faction-formed';
+  | 'faction-formed'
+  | 'tribe-named';
 
 /** A cause: an earlier event, or a fact that no one did. `how` completes "because …". */
 export type Cause = { event: number; how: string } | { fact: string };
@@ -101,6 +104,8 @@ export interface Effect {
   /** People, regions or a level, as the text says. */
   amount?: number;
   text?: string;
+  /** The year it came about, where that is later than the event: a plague on its way. */
+  year?: number;
 }
 
 /** Who took part, and as what: 'attacker', 'victor', 'ruler', 'founder', 'slain', 'place'. */
@@ -309,7 +314,18 @@ export interface Treaty {
   goods?: [string, string];
 }
 
-export type TraceKind = 'ruin' | 'battlefield' | 'tomb' | 'road' | 'monument' | 'scar' | 'mine';
+export type TraceKind =
+  | 'ruin'
+  | 'battlefield'
+  | 'tomb'
+  | 'road'
+  | 'monument'
+  | 'scar'
+  // under the ground (D-115)
+  | 'mine'
+  | 'crypt'
+  | 'hall'
+  | 'cistern';
 export type TraceState = 'standing' | 'weathered' | 'broken' | 'overgrown' | 'buried';
 
 /**
@@ -319,11 +335,29 @@ export type TraceState = 'standing' | 'weathered' | 'broken' | 'overgrown' | 'bu
  */
 export type ProposedEdit =
   | { call: 'addRuin'; radius: number; walls: number; state: TraceState }
-  | { call: 'addRoad'; line: number[]; width: number; state: TraceState }
+  | {
+      call: 'addRoad';
+      class: 'road' | 'track';
+      /**
+       * Waypoints from town to town for the engine's aligner, xyz interleaved: the stretches to
+       * lay, and those where a road runs already (today's, or one an earlier trace asks for), which
+       * ask nothing of the ground.
+       */
+      legs: number[][];
+      kept: number[][];
+      width: number;
+      state: TraceState;
+    }
   | { call: 'addMonument'; form: string; height: number; radius: number; state: TraceState }
   | { call: 'addMound'; height: number; radius: number }
   | { call: 'addScar'; aspect: Aspect; radius: number; depth: number }
-  | { call: 'addMine'; depth: number; radius: number };
+  | { call: 'addMine'; depth: number; radius: number }
+  | {
+      call: 'addUnderground';
+      form: 'crypt' | 'hall' | 'cistern' | 'cave';
+      depth: number;
+      radius: number;
+    };
 
 export interface Trace {
   id: number;
@@ -392,6 +426,30 @@ export interface Faction {
   text: string;
 }
 
+/** People no realm rules today: outside the factions, with a home and a past (D-1015). */
+export interface Tribe {
+  id: number;
+  name: NameId;
+  kind: PeopleKind;
+  culture: number;
+  faith: number;
+  /** The region they are told from, and all they live in. */
+  home: number;
+  regions: number[];
+  people: number;
+  /** How they came to live without a lord. */
+  origin: Cause[];
+  event: number;
+  /** How they meet each faction beside them; `event` is what they remember it for. */
+  stances: {
+    faction: number;
+    stance: 'hostile' | 'wary' | 'friendly';
+    because: string;
+    event?: number;
+  }[];
+  text: string;
+}
+
 /** Changes of one value per region, by year: the value holds until the next change. */
 export interface ChangeLog {
   year: Int16Array;
@@ -451,6 +509,7 @@ export interface HistoryRecord {
   wars: War[];
   treaties: Treaty[];
   factions: Faction[];
+  tribes: Tribe[];
   traces: Trace[];
   deeds: Deed[];
   features: FeatureNames[];
@@ -462,7 +521,7 @@ export interface HistoryRecord {
 export interface HistoryOptions {
   /** Seeds the history; the world's own seed by default. */
   seed?: string | number;
-  /** The present year. */
+  /** The present year, 3000 by default; at least 1500 for the land to fill. */
   years?: number;
   /** Called now and then with 0..1. */
   onProgress?: (fraction: number, year: number) => void;

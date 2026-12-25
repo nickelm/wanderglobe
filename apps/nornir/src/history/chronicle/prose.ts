@@ -43,6 +43,8 @@ export function nameIdOf(record: HistoryRecord, ref: string, year = record.endYe
       return record.wars[id]?.name ?? -1;
     case 'faction':
       return record.factions[id]?.name ?? -1;
+    case 'tribe':
+      return record.tribes[id]?.name ?? -1;
     case 'trace':
       return record.traces[id]?.name ?? -1;
     case 'event':
@@ -84,7 +86,11 @@ export function placeOf(record: HistoryRecord, region: number, year: number): st
     if (lastAt(s.states, year)?.state === 'ruined') ruin ||= name;
     else if (people > most) [best, most] = [name, people];
   }
-  return best ? `the country of ${best}` : ruin ? `the empty country round ${ruin}` : 'the wilds';
+  return best
+    ? `the country of ${best}`
+    : ruin
+      ? `the country round the ruins of ${ruin}`
+      : 'the wilds';
 }
 
 const byRegion = new WeakMap<HistoryRecord, HistoryRecord['settlements'][]>();

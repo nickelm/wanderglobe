@@ -3,8 +3,10 @@
  * mines, each as a proposed change to the terrain with its place, age, builder and cause. The
  * record proposes; the edit writer of P-047 is what will one day apply them.
  */
+import { counted } from '../chronicle/prose';
 import { ramp } from '../maths';
-import type { ProposedEdit, Trace, TraceKind, TraceState } from '../record/types';
+import type { ProposedEdit, Settlement, Trace, TraceKind, TraceState } from '../record/types';
+import { burialForm } from './burials';
 import { again } from './wars';
 import type { Sim } from './state';
 
@@ -88,7 +90,7 @@ export function leaveTraces(sim: Sim): Trace[] {
       kind: 'ruin',
       template: 'the Ruins of {0}',
       base: sim.settlementName(s.rec.id),
-      text: `{settlement/${s.rec.id}}, built by the {culture/${s.rec.culture}} in ${stone}, stood ${last.year - first.year} years`,
+      text: `{settlement/${s.rec.id}}, built by the {culture/${s.rec.culture}} in ${stone}, ${stoodWords(s.rec)}`,
       edit: (state) => ({
         call: 'addRuin',
         radius,
@@ -99,7 +101,7 @@ export function leaveTraces(sim: Sim): Trace[] {
     if (ore > 0.5 && s.rec.peak >= 250)
       add({
         ...common,
-        dir: between(s.rec.dir, land.dir(s.rec.region), 0.35),
+        dir: beside(sim, s.rec.region, `${last.event}/mine`, s.rec.dir),
         kind: 'mine',
         template: 'the Mines of {0}',
         base: sim.settlementName(s.rec.id),
@@ -110,6 +112,53 @@ export function leaveTraces(sim: Sim): Trace[] {
           radius: Math.round(3 + ore * 4),
         }),
       });
+    const below = (
+      kind: 'crypt' | 'hall' | 'cistern',
+      template: string,
+      text: string,
+      depth: number,
+      wide: number,
+    ): void =>
+      add({
+        ...common,
+        dir: beside(sim, s.rec.region, `${last.event}/${kind}`, s.rec.dir, 0.02, 0.07),
+        kind,
+        template,
+        base: sim.settlementName(s.rec.id),
+        text,
+        edit: () => ({
+          call: 'addUnderground',
+          form: kind,
+          depth,
+          radius: Math.round(wide * Math.sqrt(s.rec.peak)),
+        }),
+      });
+    const { people, burial } = sim.cultures[s.rec.culture].rec;
+    const what = `{settlement/${s.rec.id}}`;
+    if (people === 'dvärgar' && s.rec.peak >= 300 && land.ruggedness(s.rec.region) > 0.6)
+      below(
+        'hall',
+        'the Halls under {0}',
+        `The dvärgar of ${what} cut halls into the rock here, and lived in them as much as above`,
+        40,
+        1.2,
+      );
+    if (land.isDry(s.rec.region) && s.rec.peak >= 500)
+      below(
+        'cistern',
+        'the Cisterns of {0}',
+        `The people of ${what} kept the water of the wet years here, for the dry`,
+        12,
+        0.5,
+      );
+    if (burialForm(burial).word === 'chamber' && s.rec.peak >= 400)
+      below(
+        'crypt',
+        'the Crypts of {0}',
+        `The families of ${what} laid their dead here ${burial}`,
+        9,
+        0.4,
+      );
   }
 
   for (const [id, field] of sim.fields) {
@@ -123,7 +172,7 @@ export function leaveTraces(sim: Sim): Trace[] {
       dir: between(land.dir(e.region), land.dir(field.from), 0.33),
       made: e.year,
       left: e.year,
-      culture: sim.realms[attacker].rec.culture,
+      culture: field.culture,
       realm: attacker,
       person: -1,
       settlement: -1,
@@ -146,8 +195,9 @@ export function leaveTraces(sim: Sim): Trace[] {
     const realm = sim.realms[m.realm].rec;
     const gone = realm.died >= 0;
     const tomb = m.form === 'tomb';
+    const grave = burialForm(m.burial);
     const forms = {
-      tomb: 'the Tomb of {0}',
+      tomb: grave.name,
       pillar: 'the Pillar of {0}',
       arch: 'the Arch of {0}',
       stones: 'the Stones of {0}',
@@ -157,24 +207,26 @@ export function leaveTraces(sim: Sim): Trace[] {
     add({
       kind: tomb ? 'tomb' : 'monument',
       region: m.region,
-      dir: beside(sim, m.region, m.event),
+      dir: beside(sim, m.region, String(m.event)),
       made: e.year,
       left: gone ? realm.died : -1,
-      culture: realm.culture,
+      culture: m.culture,
       realm: m.realm,
       person: m.person,
       settlement: -1,
       cause: gone ? realm.endEvent : m.event,
       origin: m.event,
-      stone: sim.cultures[realm.culture].rec.stone,
+      stone: sim.cultures[m.culture].rec.stone,
       template: forms[m.form],
       base: tomb ? sim.persons[m.person].rec.name : seat ? sim.realms[m.realm].country : 0,
       text: tomb
-        ? `{person/${m.person}} was laid to rest here ${sim.cultures[realm.culture].rec.burial}`
+        ? grave.sign
+          ? `${grave.sign} for {person/${m.person}}, who was laid to rest ${m.burial}`
+          : `{person/${m.person}} was laid to rest here ${m.burial}`
         : `{person/${m.person}} of {realm/${m.realm}} had it raised`,
       edit: (state) =>
         tomb
-          ? { call: 'addMound', height: Math.round(m.height), radius: Math.round(m.height * 2.4) }
+          ? grave.edit(m.height, state)
           : {
               call: 'addMonument',
               form: m.form,
@@ -187,16 +239,32 @@ export function leaveTraces(sim: Sim): Trace[] {
     });
   }
 
+  /** Stretches a road of the past has asked for already, by their two regions. */
+  const laid = new Set<number>();
   for (const road of sim.roads) {
     // Where most of it runs beside a road of today, people still walk it.
-    let kept = 0;
+    let today = 0;
+    const legs: number[][] = [];
+    const kept: number[][] = [];
+    const point = (k: number): Dir =>
+      k === 0
+        ? sim.settlements[road.ends[0]].rec.dir
+        : k === road.path.length - 1
+          ? sim.settlements[road.ends[1]].rec.dir
+          : land.dir(road.path[k]);
+    let runs: number[][] | null = null;
     for (let k = 1; k < road.path.length; k++) {
       const way = land.ways[road.path[k - 1]].find((w) => w.to === road.path[k] && !w.bySea)!;
-      if (land.s.edges.road[way.edge] > 0) kept++;
+      const engine = land.s.edges.road[way.edge] > 0;
+      if (engine) today++;
+      const into = engine || laid.has(way.edge) ? kept : legs;
+      laid.add(way.edge);
+      if (into !== runs) into.push([...point(k - 1)]);
+      runs = into;
+      into[into.length - 1].push(...point(k));
     }
     const realm = sim.realms[road.realm].rec;
-    const used = kept >= (road.path.length - 1) * 0.6 || realm.died < 0;
-    const line = road.path.flatMap((i) => land.dir(i));
+    const used = today >= (road.path.length - 1) * 0.6 || realm.died < 0;
     const mid = road.path[road.path.length >> 1];
     add({
       kind: 'road',
@@ -204,19 +272,26 @@ export function leaveTraces(sim: Sim): Trace[] {
       dir: land.dir(mid),
       made: road.year,
       left: used ? -1 : realm.died,
-      culture: realm.culture,
+      culture: road.culture,
       realm: road.realm,
       person: -1,
       settlement: -1,
       cause: used ? road.event : realm.endEvent,
       origin: road.event,
-      stone: sim.cultures[realm.culture].rec.stone,
+      stone: sim.cultures[road.culture].rec.stone,
       template: used ? 'the {0} Road' : 'the Old {0} Road',
       base: sim.realms[road.realm].country,
       text: used
         ? `{realm/${road.realm}} laid it, and it is walked to this day`
         : `{realm/${road.realm}} laid it, and nobody mended it once {realm/${road.realm}} was gone`,
-      edit: (state) => ({ call: 'addRoad', line, width: used ? 5 : 3.5, state }),
+      edit: (state) => ({
+        call: 'addRoad',
+        class: used ? 'road' : 'track',
+        legs,
+        kept,
+        width: used ? 5 : 3.5,
+        state,
+      }),
     });
   }
 
@@ -228,7 +303,7 @@ export function leaveTraces(sim: Sim): Trace[] {
       add({
         kind: 'scar',
         region: rec.region,
-        dir: k === 0 ? [...rec.dir] : beside(sim, rec.region, id),
+        dir: k === 0 ? [...rec.dir] : beside(sim, rec.region, String(id)),
         made: e.year,
         left: e.year,
         culture: -1,
@@ -263,7 +338,7 @@ const holderAt = (keepers: { year: number; realm: number }[], year: number): num
 };
 
 const nameType = (kind: TraceKind): 'ruin' | 'monument' | 'battle' | 'land' =>
-  kind === 'ruin' || kind === 'mine'
+  ['ruin', 'mine', 'crypt', 'hall', 'cistern'].includes(kind)
     ? 'ruin'
     : kind === 'battlefield'
       ? 'battle'
@@ -281,10 +356,35 @@ function nearestCulture(sim: Sim, region: number): number {
   return best;
 }
 
-/** A place near a region's seat, a little toward one of its neighbors, the same for the same event. */
-function beside(sim: Sim, region: number, event: number): Dir {
-  const ways = sim.land.ways[region].filter((w) => !w.bySea);
-  if (ways.length === 0) return sim.land.dir(region);
-  const r = sim.rng('beside').fork(String(event));
-  return between(sim.land.dir(region), sim.land.dir(r.pick(ways).to), r.range(0.06, 0.3));
+/** How long people lived in a ruin, the years it stood empty left out. */
+function stoodWords(s: Settlement): string {
+  let years = 0;
+  let spells = 0;
+  s.states.forEach((x, k) => {
+    if (x.state === 'ruined') return;
+    years += s.states[k + 1].year - x.year;
+    if (k === 0 || s.states[k - 1].state === 'ruined') spells++;
+  });
+  if (years < 1) return 'stood less than a year';
+  return spells > 1
+    ? `was lived in for ${counted(years, 'year')}, in ${counted(spells, 'spell')}`
+    : `stood ${counted(years, 'year')}`;
+}
+
+/** A place beside a region's seat or `start`, a little toward a neighbor, the same for the same key. */
+function beside(
+  sim: Sim,
+  region: number,
+  key: string,
+  start = sim.land.dir(region),
+  near = 0.06,
+  far = 0.3,
+): Dir {
+  const all = sim.land.ways[region];
+  const ways = all.filter((w) => !w.bySea);
+  if (all.length === 0) return start;
+  const r = sim.rng('beside').fork(key);
+  // On an islet, a step toward the far shore and no farther.
+  const t = r.range(near, far) * (ways.length > 0 ? 1 : 0.1);
+  return between(start, sim.land.dir(r.pick(ways.length > 0 ? ways : all).to), t);
 }
