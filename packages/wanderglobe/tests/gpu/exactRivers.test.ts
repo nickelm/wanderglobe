@@ -1,7 +1,8 @@
 /**
  * From the seed to the rivers on a small world, by the stages the app runs (D-1010): the global
- * pass, the ground before the water, the water plan and the peaks. The constants are the same on
- * every GPU and in every JavaScript engine; they move with the generator.
+ * pass, the ground before the water, the water plan, the peaks and the villages paired with them.
+ * The constants are the same on every GPU and in every JavaScript engine; they move with the
+ * generator.
  */
 import { describe, expect, it } from 'vitest';
 import { globalMapSampler } from '../../src/world/edits/samplers';
@@ -11,6 +12,7 @@ import { buildGlobalWorld } from '../../src/world/globalPipeline';
 import { GpuContext } from '../../src/world/gpu/gpuContext';
 import { TileSynthesizer, tileSettlements } from '../../src/world/gpu/tileSynth';
 import { sitedWonders, tileWonders, wonderWet } from '../../src/world/gpu/tileWonders';
+import { pairGround, peakTrails } from '../../src/world/graph/peakTrails';
 import { DEFAULT_PLANET_PARAMS } from '../../src/world/params';
 import { fingerprintOf, riverFingerprint } from '../../src/world/water/fingerprint';
 import { waterOnGraph } from '../../src/world/water/onGraph';
@@ -19,7 +21,11 @@ import { buildWorld } from '../../src/world/worldBuild';
 import { zoneSettlements } from '../../src/world/zones';
 import { testGpu } from './device';
 
-const EXPECTED = { rivers: 'af5c055592a9b1c8', graph: 'bb769de27ea75fa2' };
+const EXPECTED = {
+  rivers: 'af5c055592a9b1c8',
+  graph: 'bb769de27ea75fa2',
+  pairs: '066719b0019f61d7',
+};
 
 const gpu = await testGpu();
 
@@ -36,7 +42,7 @@ describe.skipIf(!gpu)('a world from its seed to its rivers (GPU)', () => {
     const settlements = tileSettlements(graph.settlements);
     const ground = globalMapSampler(global.height, global.n);
     const wonders = tileWonders(sitedWonders(graph, params.radius, ground, wonderWet(global)));
-    const { water, synth } = await riverTerrain(
+    const { water, synth, drawn } = await riverTerrain(
       global,
       params,
       (index, planned) => {
@@ -71,7 +77,10 @@ describe.skipIf(!gpu)('a world from its seed to its rivers (GPU)', () => {
     waterOnGraph(graph, water, world.maps.discharge);
     await peaksOnTiles(graph, synth, params.radius);
     expect(water!.plan.pool.all.data.length).toBeGreaterThan(10_000);
-    expect({ rivers: riverFingerprint(water!), graph: fingerprintOf(graph) }).toEqual(EXPECTED);
+    const made = { rivers: riverFingerprint(water!), graph: fingerprintOf(graph) };
+    const trails = peakTrails(graph, pairGround(drawn!, global), params.radius);
+    expect(trails.count).toBeGreaterThan(0);
+    expect({ ...made, pairs: fingerprintOf([trails, graph.paths]) }).toEqual(EXPECTED);
     global.grid.dispose();
     // A minute on Mesa's software GPU, over ten on SwiftShader.
   }, 2_400_000);

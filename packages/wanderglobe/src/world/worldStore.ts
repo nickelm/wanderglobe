@@ -24,7 +24,10 @@ import type { PlanetParams } from './params';
 import type { World } from './pipeline';
 
 /**
- * Bump whenever generation output changes, so cached worlds are regenerated. 41: the
+ * Bump whenever generation output changes, so cached worlds are regenerated. 42: the world graph
+ * says which village's trail leads to which named peak (WP-2.124, `graph/peakTrails.ts`), its links
+ * at the end of the paths; the physical world, the rest of the graph and the roads' record are
+ * unchanged. 41: the
  * tiles read the global grid by a spline that is continuous with its slope (WP-2.167, D-1051), where
  * a clamp had left straight cuts on the grid's lines beside great steps, and a diagonal lake's share
  * of the ground is continuous on them too: the drawn ground changes between the cells' centers, and
@@ -98,7 +101,7 @@ import type { World } from './pipeline';
  * both a branch (D-457) and WP-2.87 on main (the named relief), so worlds cached at either
  * 19 regenerate.
  */
-export const GENERATOR_VERSION = 41;
+export const GENERATOR_VERSION = 42;
 
 /**
  * The database and its version (tools/browser/page.mjs opens the same). Version 1 had the

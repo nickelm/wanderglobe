@@ -34,6 +34,8 @@ import { waterOnGraph } from '../water/onGraph';
 import { riverFingerprint } from '../water/fingerprint';
 import { riverTerrain } from '../water/worldRivers';
 import { finalReliefOf, peaksOnTiles } from '../geography/finalRelief';
+import { pairGround, peakTrails } from '../graph/peakTrails';
+import type { DrawnGround } from '../water/drawnGround';
 import { zoneSettlements } from '../zones';
 import { buildGlobalWorld, GlobalPassCancelled, restoreGlobalWorld } from '../globalPipeline';
 import type { GlobalWorld } from '../globalPipeline';
@@ -307,6 +309,8 @@ type Terrain = {
   /** The water plan whose streams the build lets go between its batches; null without one. */
   plan: WaterIndex | null;
   mark: RiverMark | null;
+  /** The drawn ground before the water, which the peaks' pairs read; null without a plan. */
+  drawn: DrawnGround | null;
 };
 
 /**
@@ -497,6 +501,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       wonders,
       plan: rivers.water,
       mark,
+      drawn: rivers.drawn,
     };
   };
   /**
@@ -1023,6 +1028,10 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     stage: `named peaks on the tiles (${relief.peaks.length})`,
     ms: performance.now() - peaks0,
   });
+  // Which village's trail leads to which peak, now that the peaks stand still (WP-2.124).
+  timed('trails to the named peaks: the pairs', () =>
+    peakTrails(map.graph, terrain.drawn && pairGround(terrain.drawn, global), params.radius),
+  );
   if (cancelled()) {
     global.grid.dispose();
     return null;
