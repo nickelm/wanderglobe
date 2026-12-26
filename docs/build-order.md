@@ -3659,17 +3659,17 @@ Nornir, after WP-2.203 (D-1240; Niklas, 2026-12-26: "make the level cap 50"). _F
 
 ### WP-2.199 Large weapons
 
-Nornir, after WP-2.204 (D-1219). _Files:_ `apps/nornir/src/app/character/figure.ts`, `tools/characters/figure.preview.ts`.
+Nornir, after WP-2.204 (D-1219). _Files:_ `apps/nornir/src/app/character/large.ts`, `merge.ts`, `plan.ts`, `tools/characters/figure.preview.ts`.
 
 **Done when:** what a character holds is drawn at the size Niklas chose, by its kind, in the hand and on the body, for every people and in every shape; no rule changes by it; the hands, the sheaths, the snouts and the traces are looked at and what is wrong is put right; tests; `npm run check` passes.
 
-**Under way (2026-12-26).** A thing is scaled about its grip by the factor of its kind (`HELD_LARGE`), all 1 until the size is chosen. The pictures to choose from: `VIEWS=large.shield.ready` and its like in `figure.preview.ts`, four sizes side by side. Times the real size:
+**Built (2026-12-26).** The third of four sizes, by the kind of thing (`HELD_LARGE`), times life size: one-handed 1.65, two-handed 1.55, shield and focus 1.35, bow 1.25, staff 1.2.
 
-| Size    | One-handed | Two-handed | Shield | Focus | Bow  | Staff |
-| ------- | ---------- | ---------- | ------ | ----- | ---- | ----- |
-| Large   | 1.35       | 1.3        | 1.2    | 1.2   | 1.15 | 1.1   |
-| Larger  | 1.65       | 1.55       | 1.35   | 1.35  | 1.25 | 1.2   |
-| Largest | 2          | 1.85       | 1.55   | 1.5   | 1.4  | 1.3   |
+- **It grows from the grip on.** The grip, the pommel and the butt stay as they are, and a blade, a head or a bow's limb has its full size from 0.2 m out (`enlarge`). Scaled whole, a sword's pommel went into the belly and the fingers of the beasts no longer closed. A shield grows broader and no thicker, a tome and an orb whole.
+- **The mesh is built so** (`merge.ts`), so that the sheaths, what lies on the ground and the traces go by what is drawn.
+- **A troll's** one-handed things, 1.6 times life size already, grow half as much.
+- **Known.** A long sword grazes the hip for two frames as it is drawn (66 mm on a dvärg); a troll's two axe heads rest in each other where its guard crosses them; a mace brushes a stag's antlers for a frame. The tests hold them at that.
+- **Look at it** with `VIEWS=armed.ready.1,armed.ready.2,armed.strike.1,armed.strike.2,armed.back.1,armed.back.2,armed.guard`.
 
 ## Phase 2 polish — later
 
