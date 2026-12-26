@@ -266,7 +266,7 @@ describe('foe numbers: one table', () => {
       n.speed.chase,
     ];
     const at = (health: number, windup: number, stand: number) =>
-      ['lightTank', 60, health, 23.5, windup, stand, 120, 7.5] as const;
+      ['lightTank', 30, health, 23.5, windup, stand, 120, 7.5] as const;
     const PEOPLES_ROWS = {
       '': at(595, 0.5, 1.4),
       '.dvarg': at(648, 0.7, 1.3),
@@ -280,11 +280,11 @@ describe('foe numbers: one table', () => {
     );
     expect(Object.fromEntries(rows.map(([id, n]) => [id, line(n)]))).toEqual({
       ...Object.fromEntries(fighters),
-      huskarl: ['tank', 60, 606, 24.5, 0.5, 1.4, 120, 7.5],
-      'huskarl.dvarg': ['tank', 60, 658, 24.5, 0.7, 1.3, 120, 7.5],
-      'huskarl.alv': ['tank', 60, 553, 24.5, 0.4, 1.8, 120, 7.5],
-      'huskarl.vatte': ['tank', 60, 579, 24.5, 0.45, 1, 120, 7.5],
-      'huskarl.troll': ['tank', 60, 632, 24.5, 0.8, 2.2, 120, 7.5],
+      huskarl: ['tank', 30, 606, 24.5, 0.5, 1.4, 120, 7.5],
+      'huskarl.dvarg': ['tank', 30, 658, 24.5, 0.7, 1.3, 120, 7.5],
+      'huskarl.alv': ['tank', 30, 553, 24.5, 0.4, 1.8, 120, 7.5],
+      'huskarl.vatte': ['tank', 30, 579, 24.5, 0.45, 1, 120, 7.5],
+      'huskarl.troll': ['tank', 30, 632, 24.5, 0.8, 2.2, 120, 7.5],
       draug: [null, null, 780, 22.5, 1, 2, 150, 3.2],
       bjara: [null, null, 54, 9, 15, 1.5, 0.4, 0.2, 120, 7.5],
     });

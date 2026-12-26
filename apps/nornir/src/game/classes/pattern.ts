@@ -7,11 +7,10 @@
  * numbers and the rules behind them come with part C; the shield's line, which has ranks of its own,
  * comes with it too, and the hidden strikes with hiding (part J).
  */
-import { LEVELS } from './levels';
 import type { LineId } from './lines';
 
-/** The ranks of the sixteen, the original's 1 to 50 doubled (D-1201); the first is there at once. */
-export const STYLE_RANKS = [1, 4, 8, 12, 16, 20, 24, 30, 36, 42, 50, 58, 68, 78, 88, 100] as const;
+/** The ranks of the sixteen, the original's; the first is there at once. */
+export const STYLE_RANKS = [1, 2, 4, 6, 8, 10, 12, 15, 18, 21, 25, 29, 34, 39, 44, 50] as const;
 
 /**
  * When a style can be used: at any time, from a place about the foe, after one's own defense, or
@@ -178,7 +177,7 @@ export function patternProblems({ places }: StyleLine): string[] {
     slowSwing: 0,
   };
   places.forEach(({ opens, does }, i) => {
-    const rank = (STYLE_RANKS[i] ?? Infinity) / LEVELS.perOriginal;
+    const rank = STYLE_RANKS[i] ?? Infinity;
     if (typeof opens === 'number') {
       counted.after++;
       if (!Number.isInteger(opens) || opens < 0 || opens >= i)

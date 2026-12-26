@@ -60,7 +60,7 @@ export function armedWith(
       {
         stream: rng(SEED, 'nornir-proving').fork(path),
         style: deriveStyle(SEED, 'proving'),
-        level: 20,
+        level: 10,
         type,
         people,
       },

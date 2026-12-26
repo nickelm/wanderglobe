@@ -8,7 +8,7 @@
  * within 25 m; a chase at 11 m/s within a leash of 150 m from the chase's start; flee under 20%
  * and back after 20 s if the pack still fights; a climb to 35°, a step of 0.25 m, no jump, no
  * swimming.
- * WP-2.203 has health and bites times three, the original's points, for a wolf of level 60; one of
+ * WP-2.203 has health and bites times three, the original's points, for a wolf of level 30; one of
  * another level has its share of them (`shareAt`, `../classes`).
  * The rest (the bite's reach and wind-up, the speeds off the chase, the slots, the held wolf's
  * standoff and the give-up) are this package's own, listed as open questions in its handover.

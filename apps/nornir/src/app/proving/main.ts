@@ -23,7 +23,7 @@
  * changes it from the next swing on.
  *
  * The class (WP-2.195, P-066): the panel's row _Class_ has the player one of the seven at a level
- * from 20 to 100. Health and blows follow from class, level and people, as the foes' do.
+ * from 10 to 50. Health and blows follow from class, level and people, as the foes' do.
  *
  * Styles with the swing (WP-2.173, D-1067), a rule on trial beside today's: the panel's row _Styles_
  * or `?styles=swing`. 1 and 2 then hold _Strike_ or _Hamstring cut_ for the next swing, the same
@@ -82,9 +82,9 @@
  * and `?night=1` starts after sunset; `?shape=bear`, `?shape=stag` or `?shape=wolf.black` draws the
  * character in a shape (P-056), in a coat after a dot, to look at: it moves and fights as before,
  * so its hits have no shape's mark; `?styles=swing` has the styles go with the swing and
- * `?styles=once` strike at once, as without it; `?class=tank` and `?level=80` make the player one of
- * that class (`CLASS_IDS`) and level, a bärsärk of 60 without them, and are not saved; `?foelevel=14`
- * has every foe and varg of that level, 60 without it (D-1238); `?fresh` begins a new attempt instead of resuming
+ * `?styles=once` strike at once, as without it; `?class=tank` and `?level=40` make the player one of
+ * that class (`CLASS_IDS`) and level, a bärsärk of 30 without them, and are not saved; `?foelevel=7`
+ * has every foe and varg of that level, 30 without it (D-1238); `?fresh` begins a new attempt instead of resuming
  * the last (so do `?at=`, `?wolves=`, `?foes=`, `?night=` and the wardrobe's `?people=`, `?frame=`,
  * `?weapon=` and `?armor=`, which a resume would undo); `?timescale=k` runs the page's clock at k
  * times real time (0 stops it); `?wolf=blocky` draws the blocky stand-in instead of Quaternius's

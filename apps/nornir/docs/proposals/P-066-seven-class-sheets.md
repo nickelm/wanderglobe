@@ -7,7 +7,7 @@ Phase: 5 (the classes), 2 (what the proving ground has of them already)
 
 ## Question
 
-P-003 says which seven classes there are. What does each of them do from level 1 to 100, how do the seven differ, and in which order do we build the parts they share?
+P-003 says which seven classes there are. What does each of them do from level 1 to 50, how do the seven differ, and in which order do we build the parts they share?
 
 ## How it became piecemeal
 
@@ -48,11 +48,11 @@ Two lines differ in where these stand, and that is what gives a weapon its chara
 
 **The two casters differ clearly.** Long bolts and bursts on the ground belong to the mages without a pet: Runemaster, Wizard and Eldritch have both, and Spiritmaster, Cabalist and Enchanter have neither. The pet casters have the pet and spells to mend and strengthen it, and two of the three drain life.
 
-**Two lines, one line.** A level gives points equal to the level times the class's figure, and rank _n_ costs _n_ points. A figure of 2 therefore fills two lines to the top and a figure of 1 fills one, for 50 levels as for 100. The class's figure is the number of things it can be best at.
+**Two lines, one line.** A level gives points equal to the level times the class's figure, and rank _n_ costs _n_ points. A figure of 2 therefore fills two lines to the top and a figure of 1 fills one, for any number of levels. The class's figure is the number of things it can be best at.
 
 ## Common rules
 
-- **Levels.** Nornir has 100 levels, the original 50. A rank or level of the original is doubled (rank 42 becomes 84). The class itself comes at 5 (D-1149), and what the model has by its level 5 comes with it.
+- **Levels.** Nornir has the original's 50 levels, and every rank and level of the original holds as it stands (D-1240, 2026-12-26; before that ours were 100 and each was doubled, D-1201). The class itself comes at 5 (D-1149), and what the model has by its level 5 comes with it.
 - **Weapon lines go by weapon.** In Midgard one training in axes serves the axe in one hand and the great axe in both ([players][road]). A huskarl can then change from shield to great axe without paying twice. P-003 had lines by hands (one-handed, two-handed).
 - **The spear is the polearm.** Midgard has none; its two-handed spear is the [Hunter's][hu], and Hibernia's is the Hero's. One spear line serves the huskarl and the bågskytt.
 
@@ -113,17 +113,17 @@ Levels are ours; the original's stand in parentheses. "Unknown" marks what no so
 - **Lines:** shield; sword, axe or hammer; spear; parry. Two of them can be full: the players' usual tank has 50 in the long weapon and 42 in the shield ([Armsman][ar]).
 - **Weak to:** magic, and whoever stays out of reach.
 
-| Level                                        | Comes                                                                         |
-| -------------------------------------------- | ----------------------------------------------------------------------------- |
-| 5                                            | The class, mail, the spear, the shield line                                   |
-| Shield 6 (3)                                 | A stun of 2 s at any time; longer ones after a block, from the side or behind |
-| Shield 10, 20, 30 (5, 10, 15, [players][gd]) | Guard: blocks for a friend beside it, better by rank                          |
-| 20 (10)                                      | The large shield: blocks three attackers                                      |
-| 22, 40, 54 (11, 20, 27, [Armsman][a7])       | Protect: takes the foes' attention off a friend                               |
-| 24 (12)                                      | Intercept: takes the next blow meant for a friend                             |
-| 30 (15)                                      | Plate                                                                         |
-| 30, 50, 70, 90 (15, 25, 35, 45, [Hero][hg])  | The hjorthamn                                                                 |
-| Shield 82, 84, 100 (41, 42, 50)              | A sweep at all around; the stun of 9 s at any time; one of 10 s after a block |
+| Level                            | Comes                                                                         |
+| -------------------------------- | ----------------------------------------------------------------------------- |
+| 5                                | The class, mail, the spear, the shield line                                   |
+| Shield 3                         | A stun of 2 s at any time; longer ones after a block, from the side or behind |
+| Shield 5, 10, 15 ([players][gd]) | Guard: blocks for a friend beside it, better by rank                          |
+| 10                               | The large shield: blocks three attackers                                      |
+| 11, 20, 27 ([Armsman][a7])       | Protect: takes the foes' attention off a friend                               |
+| 12                               | Intercept: takes the next blow meant for a friend                             |
+| 15                               | Plate                                                                         |
+| 15, 25, 35, 45 ([Hero][hg])      | The hjorthamn                                                                 |
+| Shield 41, 42, 50                | A sweep at all around; the stun of 9 s at any time; one of 10 s after a block |
 
 - **Departs:** the spear (Niklas's list, D-1147), plate (the Armsman's), the stag (the Hero's, D-1205).
 
@@ -134,12 +134,12 @@ Levels are ours; the original's stand in parentheses. "Unknown" marks what no so
 - **Lines:** two weapons; sword, axe or hammer; parry. A quarter of blocks and evasions fail against two weapons ([maker][g21]).
 - **Weak to:** being held at a distance; anything that strikes it in its rage.
 
-| Level                                         | Comes                                                                                       |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| 5                                             | The class, two weapons, the hamn and its rage (björn, varg or galt)                         |
-| 14, 26, 40 (7, 13, 20, [Berserker][b23])      | Evasion, three ranks                                                                        |
-| 20 (10)                                       | Protect, the first rank only                                                                |
-| 60, 70, 80, 90, 100 (30 to 50, [1.121][p121]) | Charge: a run of 15 s that nothing roots, stuns or snares; every 15 min, at last every 90 s |
+| Level                              | Comes                                                                                       |
+| ---------------------------------- | ------------------------------------------------------------------------------------------- |
+| 5                                  | The class, two weapons, the hamn and its rage (björn, varg or galt)                         |
+| 7, 13, 20 ([Berserker][b23])       | Evasion, three ranks                                                                        |
+| 10                                 | Protect, the first rank only                                                                |
+| 30, 35, 40, 45, 50 ([1.121][p121]) | Charge: a run of 15 s that nothing roots, stuns or snares; every 15 min, at last every 90 s |
 
 - **Departs:** the choice of three hamnar with a gift each (D-1034), their clock of 30 s in 5 min (D-1029), the galt's charge at one target (D-1070).
 
@@ -150,18 +150,18 @@ Levels are ours; the original's stand in parentheses. "Unknown" marks what no so
 - **Lines:** strikes, binding, bolts and bursts. One can be full.
 - **Weak to:** whoever reaches it.
 
-| Level              | Comes                                                                                        |
-| ------------------ | -------------------------------------------------------------------------------------------- |
-| 1                  | A strike (2.6 s to cast); 2: a strike that slows by 35% for 30 s                             |
-| 4 (2)              | A burst at the target; its own armor                                                         |
-| 5                  | The class; the bolt: a quarter farther than a strike, a third to a half stronger, every 20 s |
-| 6 (3)              | Root, 9 s, at the end 73 s                                                                   |
-| 10 to 90 (5 to 45) | The group travels at 126%, at the end 156%                                                   |
-| 16 (8), 22 (11)    | Confusion; dulls a foe's sight                                                               |
-| 38 (19)            | A burst on a place on the ground                                                             |
-| 52 (26)            | A ward over the group that turns single blows                                                |
-| 60, 82 (30, 41)    | Takes 5%, then 10% less from blows                                                           |
-| Unknown            | _Quick Cast_: one spell that nothing interrupts                                              |
+| Level   | Comes                                                                                        |
+| ------- | -------------------------------------------------------------------------------------------- |
+| 1       | A strike (2.6 s to cast); a strike that slows by 35% for 30 s                                |
+| 2       | A burst at the target; its own armor                                                         |
+| 5       | The class; the bolt: a quarter farther than a strike, a third to a half stronger, every 20 s |
+| 3       | Root, 9 s, at the end 73 s                                                                   |
+| 5 to 45 | The group travels at 126%, at the end 156%                                                   |
+| 8, 11   | Confusion; dulls a foe's sight                                                               |
+| 19      | A burst on a place on the ground                                                             |
+| 26      | A ward over the group that turns single blows                                                |
+| 30, 41  | Takes 5%, then 10% less from blows                                                           |
+| Unknown | _Quick Cast_: one spell that nothing interrupts                                              |
 
 - **Departs:** intelligence in place of the Runemaster's piety (P-003); the schools of the shards in place of rune types (P-030).
 
@@ -172,16 +172,16 @@ Levels are ours; the original's stand in parentheses. "Unknown" marks what no so
 - **Lines:** the companion, draining, binding.
 - **Weak to:** losing the companion; a new one takes 6 s to call.
 
-| Level                          | Comes                                                                                                       |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| 1                              | A strike, a curse on strength                                                                               |
-| 5                              | The class; the companion, at 88% of its caller's level, until it falls                                      |
-| 5 (1, 2)                       | Draining: 70% of the damage comes back as health, at the end 90%; sleep for one foe, and for those round it |
-| 12 (6)                         | Mends the companion; strengthens it from 5 on                                                               |
-| 14, 24, 40, 64 (7, 12, 20, 32) | The companion's later forms: stuns, strikes harder, drains, wards itself ([players][road])                  |
-| 14, 16 (7, 8)                  | A slower swing for a foe; a burst round itself                                                              |
-| 22 (11)                        | Gives a friend its own health                                                                               |
-| 42 (21)                        | Sleep for a crowd at a distance                                                                             |
+| Level         | Comes                                                                                                       |
+| ------------- | ----------------------------------------------------------------------------------------------------------- |
+| 1             | A strike, a curse on strength                                                                               |
+| 5             | The class; the companion, at 88% of its caller's level, until it falls                                      |
+| 5             | Draining: 70% of the damage comes back as health, at the end 90%; sleep for one foe, and for those round it |
+| 6             | Mends the companion; strengthens it from 5 on                                                               |
+| 7, 12, 20, 32 | The companion's later forms: stuns, strikes harder, drains, wards itself ([players][road])                  |
+| 7, 8          | A slower swing for a foe; a burst round itself                                                              |
+| 11            | Gives a friend its own health                                                                               |
+| 21            | Sleep for a crowd at a distance                                                                             |
 
 - **Departs:** intelligence (P-003); the companion is a being of its school (P-030). P-003 gave it "a weaker bolt"; no pet caster of the original has one, and draining takes its place.
 
@@ -192,15 +192,15 @@ Levels are ours; the original's stand in parentheses. "Unknown" marks what no so
 - **Lines:** healing, strengthening, and _frid_, the peace a gode upheld at the thing: sleep, stun, a slower swing, a foe that forgets whom it hated.
 - **Weak to:** being alone. The Healer has almost no damage; its strengthening line lets it hit harder with the hammer, and that has to be enough.
 
-| Level                           | Comes                                                                             |
-| ------------------------------- | --------------------------------------------------------------------------------- |
-| 1                               | A small heal; 8 (4), 10 (5), 20 (10): larger ones                                 |
-| 5                               | The class; sleep for one foe, 16 s, at the end 70 s; a stun, 6 s, at the end 11 s |
-| 12 (6)                          | Sleep for a crowd                                                                 |
-| 20, 30, 48, 80 (10, 15, 24, 40) | Raises the fallen, at first with a tenth of their health, at last with all        |
-| 24 (12), 42 (21)                | An instant heal every 10 min; one for the group every 15                          |
-| 32 (16)                         | Heals the group                                                                   |
-| 36 (18)                         | The group swings faster for 20 s                                                  |
+| Level          | Comes                                                                             |
+| -------------- | --------------------------------------------------------------------------------- |
+| 1              | A small heal; 4, 5, 10: larger ones                                               |
+| 5              | The class; sleep for one foe, 16 s, at the end 70 s; a stun, 6 s, at the end 11 s |
+| 6              | Sleep for a crowd                                                                 |
+| 10, 15, 24, 40 | Raises the fallen, at first with a tenth of their health, at last with all        |
+| 12, 21         | An instant heal every 10 min; one for the group every 15                          |
+| 16             | Heals the group                                                                   |
+| 18             | The group swings faster for 20 s                                                  |
 
 - **Departs:** nothing. The Healer's group speed is left to the runristare.
 
@@ -211,14 +211,14 @@ Levels are ours; the original's stand in parentheses. "Unknown" marks what no so
 - **Lines:** bow, spear, the wolf (beastcraft), stealth.
 - **Weak to:** two foes at once; blows interrupt its shots.
 
-| Level   | Comes                                                                        |
-| ------- | ---------------------------------------------------------------------------- |
-| 1       | The bow: a plain shot; a long one from 4 (2)                                 |
-| 5       | The class; the spear; the wolf, at 80% of its master's level, at the end 90% |
-| 10 (5)  | The shot from hiding, two thirds stronger than the plain one                 |
-| 10 (5)  | A volley on an area                                                          |
-| 18 (9)  | A burst of running, 20 s, at the end 50 s, every 10 min                      |
-| 60 (30) | Better evasion ([Hunter][h27])                                               |
+| Level | Comes                                                                        |
+| ----- | ---------------------------------------------------------------------------- |
+| 1     | The bow: a plain shot; a long one from 2                                     |
+| 5     | The class; the spear; the wolf, at 80% of its master's level, at the end 90% |
+| 5     | The shot from hiding, two thirds stronger than the plain one                 |
+| 5     | A volley on an area                                                          |
+| 9     | A burst of running, 20 s, at the end 50 s, every 10 min                      |
+| 30    | Better evasion ([Hunter][h27])                                               |
 
 - **Departs:** nothing. Its shots cost vigor and are cast like spells, as today's rules have it.
 
@@ -233,9 +233,9 @@ Levels are ours; the original's stand in parentheses. "Unknown" marks what no so
 | -------------------- | ------------------------------------------------------------------------------------ |
 | 1                    | Stealth                                                                              |
 | 5                    | The class; the blow from behind and unseen, which stuns for 2 s; two weapons; poison |
-| 20 (10)              | The same, stronger, 3 s                                                              |
-| 42, 68 (21, 34)      | The blow from the front, unseen; the one after it, which stuns for 7 s               |
-| 50 (25)              | Climbs walls ([players][st])                                                         |
+| 10                   | The same, stronger, 3 s                                                              |
+| 21, 34               | The blow from the front, unseen; the one after it, which stuns for 7 s               |
+| 25                   | Climbs walls ([players][st])                                                         |
 | Up to a seventh rank | Evasion; its levels are unknown                                                      |
 
 - **Departs:** nothing.
@@ -246,7 +246,7 @@ Levels are ours; the original's stand in parentheses. "Unknown" marks what no so
 
 **In the original** every Hero has it, from level 15, and it raises health by 20, 30, 40 and 50% with rank, once in 30 minutes; the sources give it 30 or 60 s ([guide][hg]).
 
-**Recommended:** every huskarl has it from level 30 at these figures, for 30 s. It leaves the bärsärk's choice, and it brings no critical hits, since those are the rage's. A tank that is hard to kill for half a minute does more of what a tank is for; speed would do nothing for one who stands before a foe. The body that is nearly finished stays, with a shield in its hand.
+**Recommended:** every huskarl has it from level 15 at these figures, for 30 s. It leaves the bärsärk's choice, and it brings no critical hits, since those are the rage's. A tank that is hard to kill for half a minute does more of what a tank is for; speed would do nothing for one who stands before a foe. The body that is nearly finished stays, with a shield in its hand.
 
 **The foe.** The hjortbärsärk was made to give the speed a use. In its place a foe huskarl bears the stag: a shield or a two-handed weapon, no rage, and the shape when it is badly hurt.
 

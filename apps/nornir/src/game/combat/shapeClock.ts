@@ -35,13 +35,13 @@ export const STAG_RULE: ShapeRule = { lasts: 30, every: 1800 };
 
 /**
  * What the stag multiplies a huskarl's full health by, from which level on: the original's four
- * ranks at twice its levels (D-1201, D-1205). Whoever has no level has the first.
+ * ranks at its levels (D-1205, D-1240). Whoever has no level has the first.
  */
 export const STAG_HEALTH = [
-  { level: 30, hale: 1.2 },
-  { level: 50, hale: 1.3 },
-  { level: 70, hale: 1.4 },
-  { level: 90, hale: 1.5 },
+  { level: 15, hale: 1.2 },
+  { level: 25, hale: 1.3 },
+  { level: 35, hale: 1.4 },
+  { level: 45, hale: 1.5 },
 ] as const;
 
 /** What a gift may be: the fighter's own fields that a shape lays its figure on. */

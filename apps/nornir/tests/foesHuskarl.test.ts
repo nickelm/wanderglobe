@@ -42,7 +42,7 @@ describe('huskarl: the stag', () => {
     a.runUntil(1, () => f.shape !== null, keepUp(H.below));
     expect(a.foes.time - f.moodSince).toBeLessThan(0.05);
     expect(f.shape).toEqual(f.hamn);
-    // By its level: 30% at 60.
+    // By its level: 30% at 30.
     const { hale } = shapeGift('stag', f.n.level);
     expect(hale).toBe(1.3);
     expect(f.fighter.health).toBeCloseTo((H.below + hale! - 1) * full, 6);

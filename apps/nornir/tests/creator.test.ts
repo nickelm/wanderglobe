@@ -289,7 +289,7 @@ describe('the creator', () => {
         {
           stream: rng(1983, 'nornir-test').fork(people.id),
           style: deriveStyle(1983, 'test'),
-          level: 20,
+          level: 10,
           weight: 'mail',
           people,
         },

@@ -12,7 +12,6 @@ export {
   healthAt,
   LEVELS,
   lineCost,
-  originalLevel,
   pointsAt,
   rankCost,
   weaponPerSecond,

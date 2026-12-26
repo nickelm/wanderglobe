@@ -11,7 +11,7 @@ import { panelButton } from './rows';
 type Trained = Pick<Build, 'class' | 'level'>;
 
 /** The levels the button goes through. */
-const STEPS = [20, 40, 60, 80, 100] as const;
+const STEPS = [10, 20, 30, 40, 50] as const;
 
 /** The class and level an address asks for; the plain ones for what it does not name or misspells. */
 export function classOf(query: URLSearchParams): Trained {

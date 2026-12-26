@@ -11,7 +11,7 @@ const SEEDS = [1983, 7, 4242, 11, 99, 5, 42, 777];
 const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
 type Kind = 'rovare' | 'barsark' | 'ulvhedin' | 'galtbarsark' | 'huskarl' | 'draug';
 
-/** The scripted player against `count` of a row (a kind and a people), all of level 60: forty fights. */
+/** The scripted player against `count` of a row (a kind and a people), all of level 30: forty fights. */
 function fights(id: string, opts: { away?: boolean } = {}, count = 1) {
   const [kind, people] = id.split(' ') as [Kind, string?];
   const rs = SEEDS.flatMap((seed) =>

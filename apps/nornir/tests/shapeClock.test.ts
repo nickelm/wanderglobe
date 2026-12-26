@@ -43,10 +43,10 @@ describe('the clock of a shape', () => {
       expect(critical, s.id).toBe(s.id === 'stag' ? false : undefined);
     }
     expect(STAG_HEALTH.map((r) => [r.level, r.hale])).toEqual([
-      [30, 1.2],
-      [50, 1.3],
-      [70, 1.4],
-      [90, 1.5],
+      [15, 1.2],
+      [25, 1.3],
+      [35, 1.4],
+      [45, 1.5],
     ]);
   });
 

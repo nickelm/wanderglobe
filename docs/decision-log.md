@@ -155,7 +155,7 @@ Levels 1 to 5, mild climate, gentle slopes, a river, a small settlement, room fo
 
 ### D-034 · 2026-11-26 · holds · Level bands rise with road distance from the start, in zone-sized steps
 
-Distance is the shortest path along the road network on each continent; the curve is steep near home and flattens farther out, so the starting continent holds roughly the first half of the levels, other continents the higher bands and most shards, and the first sea crossing is a chapter break. Mobs far below the player's level are gray. Cap 100 (D-052); the curve's shape is open (P-002). (Section 9.)
+Distance is the shortest path along the road network on each continent; the curve is steep near home and flattens farther out, so the starting continent holds roughly the first half of the levels, other continents the higher bands and most shards, and the first sea crossing is a chapter break. Mobs far below the player's level are gray. Cap 50 (D-1240); the curve's shape is open (P-002). (Section 9.)
 
 ### D-035 · 2026-11-26 · holds · Travel and knowledge expand in steps
 
@@ -250,9 +250,11 @@ Brought forward 2026-12-18 by D-713 for the slice's four elements (compass ribbo
 
 Niklas's answers of 2026-11-26 to the proposal stubs; each proposal records the same decision.
 
-### D-052 · 2026-11-26 · holds · Level cap 100
+### D-052 · 2026-11-26 · superseded · Level cap 100
 
 Tentative: the cap is 100 and the curve's shape is decided in phase 4 against plots of level over road distance on real seeds. P-002.
+
+**Superseded** 2026-12-26 by D-1240: the cap is 50. That the curve's shape is decided in phase 4 holds.
 
 ### D-053 · 2026-11-26 · holds · A classic trinity of classes to start
 

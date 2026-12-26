@@ -318,14 +318,14 @@ describe('the proving ground’s foes: the host', () => {
   it('starts foes of the level the place has by then, and leaves those that stand', () => {
     const p = page();
     p.foes.put({ kind: 'huskarl', people: 'vatte', count: 1 });
-    p.foes.level = 14;
+    p.foes.level = 7;
     p.foes.put({ kind: 'rovare', people: 'troll', count: 1 });
     p.foes.put({ kind: 'draug', count: 1 });
     const levels = () => p.foes.rules.all.map((f) => f.fighter.spec.level);
-    expect(levels()).toEqual([60, 14, 14]);
+    expect(levels()).toEqual([30, 7, 7]);
     // The page's reset keeps each group's own.
     p.foes.reset();
-    expect(levels()).toEqual([60, 14, 14]);
+    expect(levels()).toEqual([30, 7, 7]);
   });
 
   it('replaces only the kind that is put again; the others keep their fight', () => {

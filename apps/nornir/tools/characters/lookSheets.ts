@@ -51,7 +51,7 @@ function outfit(
   const style = deriveStyle(SEED, `look/${key}`);
   const stream = rng(SEED, `look/outfit/${key}`);
   const people = PEOPLES.find((p) => p.id === wearer);
-  const request = { stream, level: 40, style, weight, weapon, people };
+  const request = { stream, level: 20, style, weight, weapon, people };
   return generateOutfit(request, look.catalog(), names).equipment;
 }
 
@@ -62,7 +62,7 @@ function holding(look: Look, type: string, drawn: boolean): Equipment {
   const [item] = [0, 1, 2, 3, 4, 5]
     .flatMap((i) => {
       const stream = rng(SEED, `look/hold/${type}/${i}`);
-      const request = { stream, level: 50, style: deriveStyle(SEED, 'look/hold'), type };
+      const request = { stream, level: 25, style: deriveStyle(SEED, 'look/hold'), type };
       return generateItem(request, look.catalog(), names) ?? [];
     })
     .sort((p, q) => q.parts.length - p.parts.length);
