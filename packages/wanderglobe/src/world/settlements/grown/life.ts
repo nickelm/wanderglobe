@@ -16,6 +16,8 @@ import type { HeightAt } from './levels';
 import { arcs, footprint, onLine } from './lines';
 import type { Footprint } from './lines';
 import { between, inside, Room, Taken } from './room';
+import { practiceYards } from './practiceYards';
+import type { Yard } from './practiceYards';
 import type { StylePack } from './stylePack';
 import type { GrownPlan, House, Plot, Prop } from './types';
 
@@ -99,7 +101,8 @@ class Life {
       const s = exact.sin(h.angle);
       // The record's own rectangles, and what the grammar made of them.
       const main = footprint(h.x, h.y, h.angle, h.halfLength, h.halfWidth);
-      room.take(Taken.House, main);
+      // A work bay and the yard beside it are kept clear, and walked over.
+      room.take(b.bay ? Taken.Path : Taken.House, main);
       for (const p of b.footprint) {
         const x = 0.5 * (p[0]! + p[4]!);
         const z = 0.5 * (p[1]! + p[5]!);
@@ -497,6 +500,12 @@ function lean(l: Life, part: string, h: House, sides: readonly number[], r: Rng)
 function households(l: Life, homes: readonly (number | undefined)[], r: Rng): void {
   const g = l.plan.grown;
   const orchard = l.o.pack.plants?.orchard ?? ['broadleaf'];
+  // Without a square the news hangs by the inn, or by the shrine or the smithy.
+  if (!l.props.some((p) => p.part === 'notice-board'))
+    for (const type of ['inn', 'hall', 'shrine', 'smithy']) {
+      const h = g.houses.find((q) => q.type === type && l.o.builds[g.houses.indexOf(q)]!.lit > 0);
+      if (h && lean(l, 'notice-board', h, [0, 1, 3], r.fork('board'))) break;
+    }
   g.houses.forEach((h, k) => {
     const own = r.fork(`${k}`);
     const plot = g.plots[h.plot];
@@ -519,19 +528,21 @@ function households(l: Life, homes: readonly (number | undefined)[], r: Rng): vo
       return;
     }
     const chance = (id: string, by = 1) => own.nextFloat() < l.rate(id) * by;
+    // A smith's work bay stays open to the street.
+    const { bay } = l.o.builds[k]!;
     const craft = ['workshop', 'smithy', 'storehouse', 'mill', 'barn'].includes(h.type);
     const farm = h.type === 'farmhouse' || h.type === 'barn';
     if (chance('woodpile', craft || farm ? 1 : 0.8))
       lean(l, 'woodpile', h, own.nextFloat() < 0.5 ? [1, 3, 2] : [3, 1, 2], own);
     if (chance('barrel', h.type === 'inn' ? 3 : craft || h.type === 'shop' ? 1.6 : 0.5))
       lean(l, 'barrels', h, h.type === 'inn' || h.type === 'shop' ? [0, 1, 3] : [1, 3, 2, 0], own);
-    if (chance('bench', h.type === 'inn' ? 4 : 1)) lean(l, 'bench', h, [0], own);
+    if (chance('bench', h.type === 'inn' ? 4 : 1) && !bay) lean(l, 'bench', h, [0], own);
     if (h.type === 'inn') {
       lean(l, 'bench', h, [0, 1, 3], own);
       lean(l, 'trough', h, [0, 1, 3], own);
     }
     if ((h.type === 'smithy' || h.type === 'barn') && own.nextFloat() < 0.8)
-      lean(l, 'trough', h, [0, 1, 3], own);
+      lean(l, 'trough', h, bay ? [1, 3] : [0, 1, 3], own);
     // A little green by the door.
     if (own.nextFloat() < 0.5 && !craft)
       lean(l, own.nextFloat() < 0.5 ? 'plant:flowers-violet' : 'plant:flowers-yellow', h, [0], own);
@@ -691,6 +702,21 @@ function square(l: Life, plot: Plot, r: Rng): void {
     }
     return true;
   };
+  // The board by the founding way's mouth, before the stalls take the ground, and room to read it.
+  for (let k = 0; k < 24; k++) {
+    const o = onLine(
+      [...ring, ring[0]!, ring[1]!],
+      arcs([...ring, ring[0]!, ring[1]!]),
+      (k / 24) * 4 * size,
+    );
+    const x = o.x + 0.12 * (cx - o.x);
+    const y = o.y + 0.12 * (cy - o.y);
+    const d = exact.hypot(o.x - cx, o.y - cy) || 1;
+    const [nx, ny] = [(o.x - cx) / d, (o.y - cy) / d];
+    if (!l.put('notice-board', x, y, facing(nx, ny), r, { gap: 0.4 })) continue;
+    l.room.take(Taken.Path, between(x, y, x + 1.9 * nx, y + 1.9 * ny, 0.6));
+    break;
+  }
   if (market) {
     let left = Math.min(26, Math.round((l.rate('stall') * area) / 700));
     const row = 5.6;
@@ -744,18 +770,7 @@ function square(l: Life, plot: Plot, r: Rng): void {
     );
     i++;
   }
-  // The board by the founding way's mouth, and a trough by the well.
-  for (let k = 0; k < 24; k++) {
-    const o = onLine(
-      [...ring, ring[0]!, ring[1]!],
-      arcs([...ring, ring[0]!, ring[1]!]),
-      (k / 24) * 4 * size,
-    );
-    const x = o.x + 0.12 * (cx - o.x);
-    const y = o.y + 0.12 * (cy - o.y);
-    const d = exact.hypot(o.x - cx, o.y - cy) || 1;
-    if (l.put('notice-board', x, y, facing((o.x - cx) / d, (o.y - cy) / d), r, { gap: 0.4 })) break;
-  }
+  // A trough by the well.
   if (well)
     for (let k = 0; k < 8; k++) {
       const b = r.range(0, 2 * Math.PI);
@@ -922,6 +937,7 @@ export interface LifeOutput {
   props: Prop[];
   lanterns: number[];
   hearths: number[];
+  yards: Yard[];
   /** What stands where, for the ways on foot. */
   room: Room;
 }
@@ -940,6 +956,10 @@ export function bringLife(o: LifeInput): LifeOutput {
   g.plots.forEach((p, k) => {
     if (p.use === 'market' || p.use === 'green') square(l, p, o.rng.fork(`square${k}`));
   });
+  const yards = practiceYards(
+    { plan: o.plan, room: l.room, ground: o.ground, put: l.put.bind(l) },
+    o.rng.fork('yards'),
+  );
   crowns(l, o.rng.fork('crowns'));
   enclose(l, homes, o.rng.fork('fences'));
   streets(l, o.rng.fork('streets'));
@@ -962,5 +982,5 @@ export function bringLife(o: LifeInput): LifeOutput {
       for (const q of b.lamps) l.lanterns.push(...at(q));
     }
   });
-  return { props: l.props, lanterns: l.lanterns, hearths, room: l.room };
+  return { props: l.props, lanterns: l.lanterns, hearths, yards, room: l.room };
 }

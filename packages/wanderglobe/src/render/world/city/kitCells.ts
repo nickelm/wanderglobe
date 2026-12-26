@@ -131,6 +131,8 @@ export interface HouseShape {
   late?: number;
   /** 0..1. */
   soot: number;
+  /** What its masonry stands under (build frame); absent, the record's rectangle. */
+  base?: { x0: number; x1: number; z0: number; z1: number };
   moss: number;
   /** The room one can enter, and what lights it. */
   room?: LitRoom | null;
@@ -375,7 +377,7 @@ export class CellJob {
       writer.add(piece, basis, dress);
       yield;
     }
-    for (const m of foundation(house, FOUNDATION[level])) writer.add(m, basis, dress);
+    for (const m of foundation(house, FOUNDATION[level], shape.base)) writer.add(m, basis, dress);
     if (level === Level.Far) return;
     for (const d of shape.details) {
       const own = d.tint ? { ...dress, colors: slotColors({ ...shape.colors, ...d.tint }) } : dress;
@@ -600,7 +602,7 @@ function stoneColors(hex: string, value: number): SlotColors {
  * The masonry under a house, down past the lowest ground at its walls: boxes a little inside the
  * walls, so that they show only where the ground falls away or a coarser terrain mesh lies lower.
  */
-export function foundation(house: House, depth: number): KitMesh[] {
+export function foundation(house: House, depth: number, base?: HouseShape['base']): KitMesh[] {
   const inset = 0.08;
   const top = -0.06;
   const low = Math.min(0, house.lowZ - house.floorZ) - depth;
@@ -610,7 +612,13 @@ export function foundation(house: House, depth: number): KitMesh[] {
       [u + hu - inset, top, -v + hv - inset],
       'stone',
     );
-  const out = [under(0, 0, house.halfLength, house.halfWidth)];
+  const b = base ?? {
+    x0: -house.halfLength,
+    x1: house.halfLength,
+    z0: -house.halfWidth,
+    z1: house.halfWidth,
+  };
+  const out = [under((b.x0 + b.x1) / 2, -(b.z0 + b.z1) / 2, (b.x1 - b.x0) / 2, (b.z1 - b.z0) / 2)];
   // The wing's ridge stands at right angles to the house's.
   const w = house.wing;
   if (w)

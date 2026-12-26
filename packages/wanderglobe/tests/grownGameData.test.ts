@@ -65,11 +65,13 @@ describe.each(sites)('the ways and places of %s', (_, make) => {
     expect(structuredClone(game)).toEqual(game);
   });
 
-  it('let a body into the inn alone', () => {
+  it('let a body into the inns and the guild hall alone', () => {
     const open = g.doors.filter((d) => d.enters);
-    expect(open.length).toBeLessThanOrEqual(1 + g.houses.filter((h) => h.type === 'inn').length);
-    for (const d of open) expect(g.houses[d.house]!.type).toBe('inn');
-    if (g.houses.some((h) => h.type === 'inn')) expect(open.length).toBeGreaterThan(0);
+    for (const d of open) expect(['inn', 'guildhall']).toContain(g.houses[d.house]!.type);
+    // One door to each that stands.
+    const rooms = g.houses.filter((h) => h.type === 'inn' || h.type === 'guildhall');
+    expect(new Set(open.map((d) => d.house)).size).toBe(open.length);
+    expect(open.length).toBe(rooms.length);
   });
 
   it('name shops by what they sell, and stand people on free ground', () => {
@@ -89,6 +91,48 @@ describe.each(sites)('the ways and places of %s', (_, make) => {
           Math.abs(c * dx + z * dy) < h.halfLength && Math.abs(-z * dx + c * dy) < h.halfWidth;
         expect(inside).toBe(false);
       }
+  });
+
+  it('offer places on the walking net, each stood before and faced', () => {
+    const { nodes, links } = g.walk;
+    // What hangs together with the first street's node.
+    const next: number[][] = Array.from({ length: nodes.length / 3 }, () => []);
+    for (let i = 0; i < links.length; i += 2) {
+      next[links[i]!]!.push(links[i + 1]!);
+      next[links[i + 1]!]!.push(links[i]!);
+    }
+    const seen = new Set([0]);
+    for (const k of seen) for (const n of next[k]!) seen.add(n);
+    expect(new Set(g.places.map((p) => p.id)).size).toBe(g.places.length);
+    for (const p of g.places) {
+      expect(seen.has(p.node), `${p.id} hangs apart`).toBe(true);
+      const at = [0, 1, 2].map((i) => nodes[3 * p.node + i]!);
+      expect(Math.hypot(at[0]! - p.x, at[1]! - p.y), p.id).toBeLessThan(0.01);
+      expect(Math.abs(at[2]! - p.z), p.id).toBeLessThan(0.05);
+      if (!p.keeper) continue;
+      const [dx, dy] = [p.keeper.x - p.x, p.keeper.y - p.y];
+      expect(Math.hypot(dx, dy), p.id).toBeLessThan(5);
+      expect(dx * Math.cos(p.facing) + dy * Math.sin(p.facing), p.id).toBeGreaterThan(0);
+      expect(dx * Math.cos(p.keeper.facing) + dy * Math.sin(p.keeper.facing), p.id).toBeLessThan(0);
+    }
+    const has = (kind: string) => g.places.filter((p) => p.kind === kind).length;
+    const sound = (type: string) =>
+      g.houses.filter(
+        (h) => h.type === type && !['burnt', 'ruined', 'abandoned'].includes(h.state),
+      );
+    expect(has('forge')).toBe(sound('smithy').length);
+    expect(has('bar')).toBe(sound('inn').length);
+    expect(has('stall')).toBe(g.props.filter((p) => p.part === 'market-stall').length);
+    if (sound('smithy').length) expect(has('practice yard')).toBeGreaterThan(0);
+    if (sound('guildhall').length)
+      for (const kind of ['high seat', 'sparring floor', 'racks', 'notice board'])
+        expect(
+          g.places.some((p) => p.kind === kind && p.inside),
+          kind,
+        ).toBe(true);
+    // Equal seeds, equal places.
+    const again = growSettlement(site.input, site.patch, SEED, NORTH) as GrownPlan;
+    expect(again.grown.places).toEqual(g.places);
   });
 
   it('mark squares and greens as places to walk, counterclockwise', () => {

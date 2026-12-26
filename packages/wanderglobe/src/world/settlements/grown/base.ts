@@ -163,6 +163,7 @@ const KINDS: Record<HouseType, BuildingKind> = {
   mill: BuildingKind.Workshop,
   shrine: BuildingKind.Landmark,
   hall: BuildingKind.Civic,
+  guildhall: BuildingKind.Civic,
   storehouse: BuildingKind.Warehouse,
   gatehouse: BuildingKind.Civic,
 };
@@ -218,20 +219,21 @@ export function landmarksOf(t: Town, houses: readonly House[]): Landmark[] {
   const out: Landmark[] = [];
   let shrines = 0;
   houses.forEach((h, building) => {
-    if (h.type !== 'shrine' && h.type !== 'hall') return;
-    const kind =
-      h.type === 'hall'
-        ? LandmarkKind.Hall
-        : shrines++ === 0 && t.peak >= 8000
-          ? LandmarkKind.GreatTemple
-          : LandmarkKind.Temple;
+    const hall = h.type === 'hall' || h.type === 'guildhall';
+    if (h.type !== 'shrine' && !hall) return;
+    const kind = hall
+      ? LandmarkKind.Hall
+      : shrines++ === 0 && t.peak >= 8000
+        ? LandmarkKind.GreatTemple
+        : LandmarkKind.Temple;
     out.push({
       kind,
       x: h.x,
       y: h.y,
       size: Math.max(h.halfLength, h.halfWidth),
-      height: (h.type === 'hall' ? 11 : 9) + 2 * (h.stories - 1),
-      name: h.name ?? (h.type === 'hall' ? 'the Hall' : 'the Shrine'),
+      height: (hall ? 11 : 9) + 2 * (h.stories - 1),
+      name:
+        h.name ?? (h.type === 'guildhall' ? 'the Guild Hall' : hall ? 'the Hall' : 'the Shrine'),
       building,
     });
   });

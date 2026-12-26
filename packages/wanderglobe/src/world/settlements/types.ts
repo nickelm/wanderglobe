@@ -208,6 +208,8 @@ export interface SettlementInput {
   brooks?: { points: number[]; halfWidth: number }[];
   coasts: Polyline[];
   port: boolean;
+  /** What a city is known for, a good no neighboring city shares (`specialties.ts`). */
+  specialty?: string;
   /** Sites to realize as specific complexes; none by default. */
   anchors?: SiteAnchor[];
   ground: SettlementGround;

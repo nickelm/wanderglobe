@@ -5,12 +5,15 @@
  *   SITES=69,480 ALIGNMENTS=<record> GROWN_SITES=<folder> \
  *   npx vitest run --config vitest.tools.config.ts tools/grownSites.preview.ts --disable-console-intercept
  *
+ * `SITES=towns` keeps every city and town, `SITES=towns/0/4` the first of four parts of them.
  * `SEED` (1983), `TERRACES=0` leaves the terraced fields out, `DRAW=1` also draws each patch
  * hillshaded, its water blue and its outline red (`<index>.png`).
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
+import { neighborCities } from '../src/world/settlements/specialties';
+import { TOWN_POPULATION } from '../src/world/settlements/tiers';
 import { testGpu } from '../tests/gpu/device';
 import type { GrownSite } from './grownSites';
 import { readSite, sitesDir, siteWorld, writeSite } from './grownSites';
@@ -65,7 +68,21 @@ it('keeps the sites', async () => {
     terraces: process.env.TERRACES !== '0',
   });
   lap(`world with ${w.edits.count} edits`);
-  for (const i of (process.env.SITES ?? SITES).split(',').map(Number)) {
+  const { population } = w.built.graph.settlements;
+  const goods = w.settlements.specialties;
+  console.log(goods.map((q, i) => `${i} ${w.built.graph.settlements.names[i]}: ${q}`).join('\n'));
+  const alike = neighborCities(w.built.graph).some((n, i) => n.some((j) => goods[j] === goods[i]));
+  if (alike) throw new Error('neighboring cities known for one good');
+  // Every city and town, or one part of them: `towns`, `towns/0/4`.
+  const [towns, part, of] = (process.env.SITES ?? '').split('/');
+  const sites =
+    towns === 'towns'
+      ? Array.from(population.keys()).filter(
+          (i) => population[i]! >= TOWN_POPULATION && i % Number(of ?? 1) === Number(part ?? 0),
+        )
+      : (process.env.SITES ?? SITES).split(',').map(Number);
+  lap(`${sites.length} sites, ${goods.length} cities`);
+  for (const i of sites) {
     const t = performance.now();
     const s = await readSite(w, i);
     writeSite(s);

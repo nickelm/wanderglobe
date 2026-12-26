@@ -11,7 +11,7 @@ import { baysOf, facing, onRun, OUT, runOf, UP, type Draft, type Run } from './c
 import { onSlope, spansOf, type Roofs } from './composeRoof';
 import { free, porchId, standing, type MainDoor, type Walls } from './composeWalls';
 import { PORCH_ROOM } from './stylePack';
-import { SIDES } from './grammarMasses';
+import { SIDES, type LeanTo } from './grammarMasses';
 import { cross, quatMul, quatOfAxes, rotate, turn, type Quat } from './warp';
 
 /** Points on parts that later follow the bend: a placement and a point in its frame. */
@@ -469,9 +469,41 @@ function ramp(d: Draft, run: Run, s: number, width: number, front: number): void
     );
 }
 
+/** The forge in its open bay: hood, anvil, the smith's place and what is for sale. */
+function workBay(d: Draft, l: LeanTo, r: Rng, f: Features): void {
+  const run = runOf(d.shape.main.levels[0]!, 'front');
+  const foot = -d.shape.front;
+  const hood = d.part('forge-hood').info;
+  // The fire stands at the house's corner, the anvil toward the door.
+  const corner = l.from < run.length - l.to;
+  const way = corner ? 1 : -1;
+  const s0 = corner ? l.from : l.to;
+  const fire = s0 + way * (hood.size[0] / 2 + 0.12);
+  // Its stack clears the eaves of the house by a meter and a half.
+  const tall = (d.rule.ground - foot + 1.5) / hood.size[1];
+  const k = d.onWall('forge-hood', run, fire, foot, { height: tall * hood.size[1] }, r);
+  partSolids(d, k, 'forge');
+  f.smokes.push({ part: k, at: hood.anchors.smoke ?? [0, hood.size[1], hood.size[2] / 2] });
+  const stand = (id: string, s: number, off: number) => {
+    const p = d.part(id);
+    if (!p.real) return;
+    const i = d.onWall(id, run, s, foot, { off }, r);
+    partSolids(d, i, id);
+  };
+  const anvil = s0 + way * (hood.size[0] + 0.95);
+  stand('anvil', anvil, 1.55);
+  const last = corner ? l.to : l.from;
+  if (Math.abs(last - s0) > hood.size[0] + 1.9) stand('armor-stand', last - way * 0.5, 0.5);
+  const at = (s: number, off: number): V3 => onRun(run, s, foot, off);
+  const back: V3 = [-run.out[0], 0, -run.out[2]];
+  d.stands.push({ what: 'forge', at: at(anvil, 0.75), facing: run.out });
+  d.stands.push({ what: 'forge front', at: at(anvil, l.depth + 0.8), facing: back });
+}
+
 /** The forge's stone hood against a gable, whose chimney it is. */
 function forge(d: Draft, w: Walls, r: Rng, f: Features): void {
   const { info } = d.part('forge-hood');
+  if (d.shape.leanTo?.side === 'front') return workBay(d, d.shape.leanTo, r, f);
   const at =
     place(w, info.size[0], 3, ['left', 'right']) ?? place(w, info.size[0], 3, ['back', 'front']);
   if (!at) return;
@@ -489,6 +521,10 @@ function forge(d: Draft, w: Walls, r: Rng, f: Features): void {
       -d.shape.drop - 0.5,
       info.size[1] - d.shape.front,
     );
+  const { run } = at.piece;
+  const spot = (off: number): V3 => onRun(run, at.s, -d.shape.front, info.size[2] + off);
+  d.stands.push({ what: 'forge', at: spot(0.6), facing: run.out });
+  d.stands.push({ what: 'forge front', at: spot(2.1), facing: [-run.out[0], 0, -run.out[2]] });
   f.smokes.push({ part: k, at: info.anchors.smoke ?? [0, info.size[1], info.size[2] / 2] });
 }
 

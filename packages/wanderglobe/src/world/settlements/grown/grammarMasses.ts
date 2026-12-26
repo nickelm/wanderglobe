@@ -221,6 +221,32 @@ function cutBay(
   return null;
 }
 
+/** A work bay's depth (m), the least of its length, and the front the door needs beside it. */
+const BAY_DEPTH = 2.6;
+const BAY_LEAST = 4.2;
+const BESIDE_BAY = 2.9;
+
+/** The bay on the street where a craftsman works in view, at one end of the front. */
+function workBay(
+  house: House,
+  foot: Rect,
+  rule: HouseRule,
+  ridge: 'x' | 'z',
+  sides: Record<Side, SideUse>,
+  wing: (Rect & { side: Side }) | null,
+  end: number,
+): LeanTo | null {
+  if (!rule.workBay || ridge !== 'x' || sides.front !== 'free' || wing) return null;
+  // One steps from the street to the anvil, and from there to the floor.
+  if (house.floorZ - (house.frontZ ?? house.floorZ - rule.plinth) > 0.9) return null;
+  const wide = sizeAcross(foot, 'front');
+  const long = Math.min(rule.workBay, wide - BESIDE_BAY);
+  if (long < BAY_LEAST || sizeAlong(foot, 'front') - BAY_DEPTH < LEAST) return null;
+  cut(foot, 'front', BAY_DEPTH);
+  const from = end ? wide - long - 0.1 : 0.1;
+  return { side: 'front', from, to: from + long, depth: BAY_DEPTH, height: rule.ground - 0.28 };
+}
+
 function cutLeanTo(
   house: House,
   foot: Rect,
@@ -235,9 +261,11 @@ function cutLeanTo(
   const depth = r.range(1.9, 2.4);
   const first = r.int(2);
   const back = r.chance(0.35);
+  const open = workBay(house, foot, rule, ridge, sides, wing, first);
+  if (open) return open;
   // On falling ground it would stand on stilts.
   if (!wanted || house.floorZ - house.lowZ > 1) return null;
-  // Against a gable, or behind the house where it is deep enough; never against the street.
+  // Against a gable, or behind the house where it is deep enough; only a work bay is on the street.
   const behind: Side[] = ridge === 'x' ? ['back'] : [];
   const gables = [ends[first]!, ends[1 - first]!].filter((s) => s !== 'front');
   const flanks: Side[] = ridge === 'z' ? ['left', 'right'] : [];

@@ -4,26 +4,22 @@
  * inn's door, up the stair and out again.
  */
 import { describe, expect, it } from 'vitest';
-import { Vec3d } from '../src/core/vec3d';
 import { rng } from '../src/core/rng';
 import northKit from '../src/data/settlements/medieval-north.kit.json';
 import { KIT_SLOTS } from '../src/render/common/kit/kitGlb';
-import { KinematicBody } from '../src/world/body';
-import { localFrame } from '../src/world/edits/frame';
 import { RockKind } from '../src/world/geology/rocks';
-import { inBlock, ObstacleField, solidBox, type Solid } from '../src/world/query';
 import { composeHouse } from '../src/world/settlements/grown/compose';
 import { houseBoxes, meshHouse } from '../src/world/settlements/grown/composeMesh';
 import { SLOTS, type HouseBuild, type V3 } from '../src/world/settlements/grown/composeTypes';
 import { partOf } from '../src/world/settlements/grown/grammarParts';
 import type { KitManifest } from '../src/world/settlements/grown/kitManifest';
 import { PACKS } from '../src/world/settlements/grown/packs';
-import { houseSolids } from '../src/world/settlements/grown/solids';
 import type { StylePack } from '../src/world/settlements/grown/stylePack';
 import type { House, HouseState, HouseType } from '../src/world/settlements/grown/types';
 import { validatePack } from '../src/world/settlements/grown/validate';
 import { rotate } from '../src/world/settlements/grown/warp';
 import { sampleHouse } from '../tools/grownHouseSamples';
+import { walkRoom } from '../tools/grownRoomWalk';
 
 const north = PACKS['medieval-north']!;
 const modern = PACKS['modern']!;
@@ -270,7 +266,7 @@ describe('meshHouse', () => {
       });
       // The far shell is a few dozen triangles.
       expect(sizes[2]).toBeGreaterThan(8);
-      expect(sizes[2], type).toBeLessThan(type === 'inn' ? 420 : type === 'hall' ? 320 : 200);
+      expect(sizes[2], type).toBeLessThan(type === 'inn' ? 420 : /hall$/.test(type) ? 320 : 200);
     }
   });
 
@@ -283,112 +279,17 @@ describe('meshHouse', () => {
   });
 });
 
-/** A body as Nornir's: 1.8 m high, 0.35 m round, climbing steps of 0.35 m. */
-const SPEC = {
-  height: 1.8,
-  radius: 0.35,
-  footprint: 0.12,
-  step: 0.35,
-  stepDown: 0.3,
-  climb: (40 * Math.PI) / 180,
-  probe: 0.3,
-  stand: (46 * Math.PI) / 180,
-  gravity: 24,
-};
-
-describe('the inn', () => {
-  const R = 1e6;
-  const c = new Vec3d(0.3, 0.4, 0.86).normalize();
-  const { east, north: up } = localFrame(c);
-  const dir = (x: number, y: number) =>
-    c
-      .clone()
-      .addScaled(east, x / R)
-      .addScaled(up, y / R)
-      .normalize();
-
-  it.each([0, 1, 2, 3, 4, 5, 6, 7])('is entered, climbed and left again (%i)', (seed) => {
+describe('the rooms', () => {
+  it.each(
+    ['inn', 'guildhall'].flatMap((t) =>
+      [0, 1, 2, 3, 4, 5, 6, 7].map((i): [HouseType, number] => [t as HouseType, i]),
+    ),
+  )('of the %s are entered, climbed and left again (%i)', (type, seed) => {
     const slope = seed % 3 === 2 ? 2.4 : 0;
-    const house = { ...sampleHouse(north, 'inn', seed, { slope }), angle: seed * 0.8 };
+    const house = { ...sampleHouse(north, type, seed, { slope }), angle: seed * 0.8 };
     const b = composeHouse(house, north, kit, RockKind.Granite);
-    const inside = b.interior!;
-    expect(inside).not.toBeNull();
-    const door = b.doors.find((q) => q.open)!;
-    expect(door.width).toBeGreaterThanOrEqual(1.9);
-    expect(door.height).toBeGreaterThanOrEqual(3.3);
-    const list: Solid[] = houseSolids(house, b).map((s) => {
-      const at = dir(s.x, s.y);
-      const long = dir(s.x + Math.cos(s.angle), s.y + Math.sin(s.angle))
-        .sub(at)
-        .normalize();
-      return solidBox(s.what, s.cls, at, long, s.halfLength, s.halfWidth, s.base, s.top);
-    });
-    const field = new ObstacleField({
-      radius: R,
-      sources: [
-        {
-          version: () => 1,
-          build: (key, put) => {
-            const mine = inBlock(key);
-            for (const s of list) if (mine(s.at)) put(s);
-            return true;
-          },
-        },
-      ],
-    });
-    // The build frame's x and z on the plan.
-    const [cos, sin] = [Math.cos(house.angle), Math.sin(house.angle)];
-    const spot = (x: number, z: number) =>
-      dir(house.x + cos * x + sin * z, house.y + sin * x - cos * z);
-    const ground = { height: () => house.frontZ! };
-    const body = new KinematicBody(R, ground, SPEC);
-    body.obstacles = field;
-    field.follow(body);
-    const front = door.at[2] + 7;
-    body.place(spot(door.at[0], front));
-    field.settle();
-    const trail: string[] = [];
-    const go = (what: string, x: number, z: number, y: number, slack = 0.35) => {
-      const to = spot(x, z);
-      let contact = '';
-      for (let i = 0; i < 900; i++) {
-        const way = to.clone().sub(body.spot);
-        const long = way.length() * R;
-        if (long < 0.05) break;
-        const step = body.step(way.scale(Math.min(1, 0.045 / long) * R), 1 / 60);
-        if (step.contact) contact = step.contact.what;
-      }
-      const left = to.distanceTo(body.spot) * R;
-      const h = body.height - house.floorZ;
-      trail.push(`${what}: ${left.toFixed(2)} m short at ${h.toFixed(2)} m (${contact})`);
-      expect(left, trail.join('\n')).toBeLessThan(0.1);
-      expect(Math.abs(h - y), trail.join('\n')).toBeLessThan(slack);
-    };
-    const { rooms, spots } = inside;
-    const stairs = inside.solids.filter((s) => s.what === 'stair');
-    const foot = stairs[0]!;
-    const top = stairs[stairs.length - 1]!;
-    const landing = spots.find((s) => s.what === 'landing')!;
-    const before = Math.sign(foot.x - top.x) * 0.75;
-    go('threshold', door.at[0], door.at[2] - 1, 0);
-    go('to the stair', foot.x + before, foot.z + 1.4, 0);
-    go('the foot', foot.x + before, foot.z, 0);
-    go('the head', top.x - before * 0.9, top.z, landing.at[1]);
-    go('the landing', landing.at[0], landing.at[2], landing.at[1]);
-    expect(landing.at[1]).toBeGreaterThan(2.8);
-    // A jump under the ceiling: no head in the roof.
-    expect(rooms[0]!.max[1] - landing.at[1]).toBeGreaterThanOrEqual(3.3);
-    go('back', top.x - before * 0.9, top.z, landing.at[1]);
-    go('down', foot.x + before, foot.z, 0);
-    go('to the hall', foot.x + before, foot.z + 1.4, 0);
-    go('to the door', door.at[0], door.at[2] - 1, 0);
-    go('out', door.at[0], front, house.frontZ! - house.floorZ, 0.1);
-    // The walls hold: a body that runs at the side wall stays inside.
-    body.place(spot(door.at[0], door.at[2] - 2), house.floorZ + 0.1);
-    for (let i = 0; i < 400; i++)
-      body.step(spot(0, -40).sub(body.spot).normalize().scale(0.06), 1 / 60);
-    const p = body.spot.clone().sub(dir(house.x, house.y));
-    const v = Math.abs(p.dot(up) * R * cos - p.dot(east) * R * sin);
-    expect(v).toBeLessThan(house.halfWidth);
+    expect(b.interior).not.toBeNull();
+    const kinds = walkRoom(house, b);
+    expect(kinds).toContain(type === 'inn' ? 'bar' : 'sparring floor');
   });
 });

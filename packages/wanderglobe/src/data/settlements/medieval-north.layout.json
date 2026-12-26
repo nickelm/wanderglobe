@@ -159,6 +159,12 @@
     },
     "services": [
       {
+        "type": "guildhall",
+        "trade": null,
+        "per": 40000,
+        "from": 1000
+      },
+      {
         "type": "shrine",
         "trade": null,
         "per": 6000,
@@ -186,7 +192,8 @@
         "type": "hall",
         "trade": null,
         "per": 20000,
-        "from": 320
+        "from": 320,
+        "to": 1000
       },
       {
         "type": "shop",

@@ -189,6 +189,7 @@ export function grammarModeler(manifest: KitManifest | null): HouseModeler {
       soot: house.state === 'burnt' ? 0.5 : house.state === 'scorched' ? 0.25 : 0,
       moss: Math.max(left, age * 0.3),
       room: build.interior,
+      base: build.base,
     };
   };
 }

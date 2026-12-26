@@ -21,6 +21,7 @@ const TYPES = new Set([
   'mill',
   'shrine',
   'hall',
+  'guildhall',
   'storehouse',
   'gatehouse',
 ]);

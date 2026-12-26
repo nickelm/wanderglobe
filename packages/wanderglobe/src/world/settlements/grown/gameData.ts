@@ -12,7 +12,9 @@ import type { HeightAt } from './levels';
 import { footprint } from './lines';
 import { Taken } from './room';
 import type { Room } from './room';
-import type { Door, GrownPlan, House, Prop, Shop, Spawn, WalkNet } from './types';
+import { placesOf } from './places';
+import type { Yard } from './practiceYards';
+import type { Door, GrownPlan, House, Place, Prop, Shop, Spawn, WalkNet } from './types';
 
 const WALK = {
   /** Nodes along a street stand at least this far apart, junctions aside (m). */
@@ -45,6 +47,15 @@ const SHOPS: Readonly<Record<string, string>> = {
   'salt and spice': 'grocer',
   candles: 'chandler',
   remedies: 'healer',
+  ships: 'shipwright',
+  glass: 'glazier',
+  books: 'bookbinder',
+  furs: 'furrier',
+  bows: 'bowyer',
+  jewels: 'goldsmith',
+  'carved stone': 'mason',
+  dyes: 'dyer',
+  saddles: 'saddler',
 };
 
 /** What stands on a shop's shelves beside its own trade. */
@@ -62,12 +73,22 @@ const GOODS: Readonly<Record<string, string[]>> = {
   grocer: ['salt', 'spice'],
   chandler: ['candles', 'rope'],
   healer: ['remedies', 'herbs'],
+  shipwright: ['boats', 'oars'],
+  glazier: ['glass', 'lamps'],
+  bookbinder: ['books', 'maps'],
+  furrier: ['furs', 'cloaks'],
+  bowyer: ['bows', 'arrows'],
+  goldsmith: ['jewels', 'rings'],
+  mason: ['carved stone'],
+  dyer: ['dyes'],
+  saddler: ['saddles', 'harness'],
 };
 
 export interface GameData {
   doors: Door[];
   shops: Shop[];
   spawns: Spawn[];
+  places: Place[];
   walk: WalkNet;
 }
 
@@ -78,6 +99,7 @@ export interface GameDataInput {
   room: Room;
   /** The props `room` knows by index; fences among them may become gates. */
   props: Prop[];
+  yards: readonly Yard[];
   /** Whether the kit has a garden gate. */
   gates: boolean;
   rng: Rng;
@@ -115,18 +137,35 @@ class Net {
     );
   }
 
-  /** Joins a node to the street beside it, where it comes nearest. */
-  join(k: number, r: number): boolean {
+  /** The street nearest to a point within `r` m: its ends' nodes, and where along it. */
+  private beside(x: number, y: number, r: number): [number, number, number] | null {
     const p = this.nodes;
-    const [x, y] = [p[3 * k]!, p[3 * k + 1]!];
     let least = r;
     let found: [number, number, number] | null = null;
     this.ways.near(x, y, r, ([a, b]) => {
       const { d, t } = segDist(x, y, p[3 * a]!, p[3 * a + 1]!, p[3 * b]!, p[3 * b + 1]!);
       if (d < least - 1e-9) [least, found] = [d, [a, b, t]];
     });
+    return found;
+  }
+
+  nearest(x: number, y: number, r: number): [number, number] | null {
+    const p = this.nodes;
+    const q = this.beside(x, y, r);
+    if (!q) return null;
+    const [a, b, t] = q;
+    return [
+      p[3 * a]! + (p[3 * b]! - p[3 * a]!) * t,
+      p[3 * a + 1]! + (p[3 * b + 1]! - p[3 * a + 1]!) * t,
+    ];
+  }
+
+  /** Joins a node to the street beside it, where it comes nearest. */
+  join(k: number, r: number): boolean {
+    const p = this.nodes;
+    const found = this.beside(p[3 * k]!, p[3 * k + 1]!, r);
     if (!found) return false;
-    const [a, b, t] = found as [number, number, number];
+    const [a, b, t] = found;
     const mid = (i: number): number => p[3 * a + i]! + (p[3 * b + i]! - p[3 * a + i]!) * t;
     const on = this.node(mid(0), mid(1), mid(2));
     this.link(on, a);
@@ -390,6 +429,8 @@ export function gameData(o: GameDataInput): GameData {
   };
 
   const frontDoor: (Door | undefined)[] = [];
+  /** The node on the step of each open door that a way leads to. */
+  const steps: (number | undefined)[] = [];
   g.houses.forEach((h, k) => {
     const b = builds[k]!;
     const c = exact.cos(h.angle);
@@ -434,6 +475,7 @@ export function gameData(o: GameDataInput): GameData {
         if (props[q]!.part !== 'garden-gate') openBay(props[q]!, ground);
       }
       let last = net.node(x + ox * 0.75, y + oy * 0.75);
+      if (door.enters) steps[k] = last;
       for (let q = 0; q < way.points.length; q += 2) {
         const n = net.node(way.points[q]!, way.points[q + 1]!);
         net.link(last, n);
@@ -444,7 +486,21 @@ export function gameData(o: GameDataInput): GameData {
     shopOf(plan, h, k, frontDoor[k], shops);
   });
 
-  places(o, frontDoor, spawn);
+  people(o, frontDoor, spawn);
+  const places = placesOf({
+    plan,
+    builds,
+    props,
+    yards: o.yards,
+    net: {
+      ground,
+      clear: (x, y) => stands(o.room, x, y),
+      reach: (x, y) => reach(o, net, grid, x, y),
+      node: (x, y, z) => net.node(x, y, z),
+      link: (a, b) => net.link(a, b),
+      step: (k) => steps[k] ?? null,
+    },
+  });
   const areas: WalkNet['areas'] = [];
   for (const p of g.plots) {
     const kind =
@@ -458,8 +514,34 @@ export function gameData(o: GameDataInput): GameData {
     doors,
     shops,
     spawns,
+    places,
     walk: { nodes: new Float32Array(net.nodes), links: new Uint32Array(net.links), areas },
   };
+}
+
+/** Whether someone can stand at a point: dry, and nothing in the way. */
+const stands = (room: Room, x: number, y: number): boolean =>
+  room.dry(x, y) && !room.meets(footprint(x, y, 0, 0.3, 0.3), 0, BLOCKS | Taken.Fence);
+
+/** A node at a point in the open, and the way from it to the nearest street; null without one. */
+function reach(o: GameDataInput, net: Net, grid: Grid, x: number, y: number): number | null {
+  const near = net.nearest(x, y, 60);
+  if (!near) return null;
+  const d = exact.hypot(near[0] - x, near[1] - y);
+  const [ox, oy] = d > 1e-6 ? [(near[0] - x) / d, (near[1] - y) / d] : [1, 0];
+  let way: ReturnType<typeof wayFrom> = null;
+  for (const body of [WALK.body, WALK.slim])
+    way ??= wayFrom(o, { x, y, ox, oy }, [...near, ...near], 0, 0, body, grid);
+  if (!way) return null;
+  for (const q of way.gates) if (o.props[q]!.part !== 'garden-gate') openBay(o.props[q]!, o.ground);
+  const first = net.node(x, y);
+  let last = first;
+  for (let q = 0; q < way.points.length; q += 2) {
+    const n = net.node(way.points[q]!, way.points[q + 1]!);
+    net.link(last, n);
+    last = n;
+  }
+  return net.join(last, 24) ? first : null;
 }
 
 function reversed(p: Poly): Poly {
@@ -489,15 +571,14 @@ function shopOf(plan: GrownPlan, h: House, k: number, door: Door | undefined, ou
 }
 
 /** Where someone may stand: who arrives, who sells, who lives there. */
-function places(
+function people(
   o: GameDataInput,
   frontDoor: readonly (Door | undefined)[],
   spawn: (kind: Spawn['kind'], x: number, y: number, facing: number, id: string) => void,
 ): void {
   const { plan, props, room, rng: r } = o;
   const g = plan.grown;
-  const clear = (x: number, y: number): boolean =>
-    room.dry(x, y) && !room.meets(footprint(x, y, 0, 0.3, 0.3), 0, BLOCKS | Taken.Fence);
+  const clear = (x: number, y: number): boolean => stands(room, x, y);
   const { x: fx, y: fy } = g.founded;
   // Who comes by road stands at the edge, looking in.
   let far = 0;
@@ -552,10 +633,16 @@ function places(
       [1.5, -1.1],
       [2.4, 0.9],
       [2.4, 0],
+      [4, 0.9],
+      [4, 0],
     ] as const) {
       const x = d.x + d.outX * out - d.outY * side;
       const y = d.y + d.outY * out + d.outX * side;
       if (!clear(x, y)) continue;
+      // Before the work bay, not in it.
+      const [dx, dy] = [x - h.x, y - h.y];
+      const v = Math.abs(dx * exact.sin(h.angle) - dy * exact.cos(h.angle));
+      if (o.builds[k]!.bay && v < h.halfWidth + 0.3) continue;
       spawn(h.type === 'inn' ? 'inn' : 'person', x, y, facing, `house/${k}`);
       break;
     }

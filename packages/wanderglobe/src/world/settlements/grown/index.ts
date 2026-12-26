@@ -278,6 +278,7 @@ export function growSettlement(
     grown: {
       pack: pack.id,
       past,
+      specialty: input.specialty ?? null,
       eras: eras.map((e) => ({ year: e.year, people: e.people, event: e.event?.text ?? null })),
       founded: { x: t.site.x, y: t.site.y },
       streets: beds.list.map((b, k): GrownStreet => {
@@ -304,6 +305,7 @@ export function growSettlement(
       doors: [],
       shops: [],
       spawns: [],
+      places: [],
       walk: { nodes: new Float32Array(0), links: new Uint32Array(0), areas: [] },
       hearths: [],
       lanterns: [],
@@ -332,6 +334,7 @@ export function growSettlement(
     ground,
     room: life.room,
     props: life.props,
+    yards: life.yards,
     gates: kitId(kit, 'garden-gate') !== null,
     rng: own.fork('places'),
   });

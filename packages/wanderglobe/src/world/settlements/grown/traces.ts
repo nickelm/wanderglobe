@@ -63,7 +63,7 @@ function burn(t: Town, year: number, ago: number, share: number, r: Rng): void {
     .sort((a, b) => a.d - b.d || a.l.index - b.l.index)
     .slice(0, n);
   for (const { l } of reached) {
-    const stone = l.claim?.type === 'shrine' || l.claim?.type === 'hall';
+    const stone = ['shrine', 'hall', 'guildhall'].includes(l.claim?.type ?? '');
     if (ago < YEARS.bare && !stone) {
       if (r.chance(0.4) && !l.claim) l.use = 'burnt';
       else l.scar = r.chance(0.55) ? 'burnt' : 'rebuilt';

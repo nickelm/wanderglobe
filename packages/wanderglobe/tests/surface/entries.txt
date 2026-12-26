@@ -510,8 +510,10 @@
   type FoundingKind
   type GameBuilding
   type GameDoor
+  type GamePlace
   type GameShop
   type GameSpawn
+  type GameStand
   type GroundPatch
   type GrowOptions
   type GrownDetail
@@ -522,6 +524,8 @@
   PACKS
   type PackedPlan
   type PastEventKind
+  type PlaceKind
+  SPECIALTIES
   type SettlementExport
   type SettlementGame
   type SettlementInput
@@ -535,6 +539,7 @@
   growSettlement
   packForStyle
   settlementGame
+  specialtiesOf
 @nickelm/wanderglobe/profiles
   DEVICE_PROFILE
   ENGINE_MODULES

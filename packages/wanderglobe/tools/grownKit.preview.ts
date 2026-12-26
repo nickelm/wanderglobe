@@ -18,6 +18,7 @@ import { basename, dirname, join } from 'node:path';
 import { it } from 'vitest';
 import { GROWN_RANGES } from '../src/render/world/city/kitCells';
 import { defaultPast, growSettlement } from '../src/world/settlements/grown';
+import { composeHouse } from '../src/world/settlements/grown/compose';
 import { patchHeight } from '../src/world/settlements/grown/groundPatch';
 import { PACKS } from '../src/world/settlements/grown/packs';
 import type { GrownPlan, Prop } from '../src/world/settlements/grown/types';
@@ -104,6 +105,114 @@ function siteShots(plan: GrownPlan, ground: (x: number, y: number) => number): t
   if (breach) more.breach = before(breach, 26, 2.5);
   if (hurt) more.burnt = along(hurt, 16);
   if (empty) more.empty = along(empty, 14);
+  // The guild hall from the street and from within, and a smithy at its forge.
+  const guild = plan.grown.houses.find((h) => h.type === 'guildhall');
+  const smithy = plan.grown.houses.find((h) => h.type === 'smithy' && h.state === 'sound');
+  const spot = (
+    h: GrownPlan['grown']['houses'][number],
+    x: number,
+    z: number,
+  ): [number, number] => {
+    const [c, s] = [Math.cos(h.angle), Math.sin(h.angle)];
+    return [h.x + c * x + s * z, h.y + s * x - c * z];
+  };
+  /** Before a house, where no other stands in the way. */
+  const clearOf = (h: GrownPlan['grown']['houses'][number]): [number, number] => {
+    for (const out of [15, 12, 10, 8])
+      for (const side of [9, -9, 14, -14, 5, -5, 0]) {
+        const [x, y] = spot(h, side, h.halfWidth + out);
+        const [ex, ey] = spot(h, 0, h.halfWidth);
+        const shut = plan.grown.houses.some((q) => {
+          if (q === h) return false;
+          for (let t = 0; t <= 1; t += 0.05) {
+            const [dx, dy] = [x + (ex - x) * t - q.x, y + (ey - y) * t - q.y];
+            const [c, s] = [Math.cos(q.angle), Math.sin(q.angle)];
+            if (
+              Math.abs(c * dx + s * dy) < q.halfLength + 1 &&
+              Math.abs(c * dy - s * dx) < q.halfWidth + 1
+            )
+              return true;
+          }
+          return false;
+        });
+        if (!shut) return [x, y];
+      }
+    return spot(h, 0, h.halfWidth + 8);
+  };
+  // A place from behind whoever comes to it.
+  for (const [name, kind] of [
+    ['yard', 'practice yard'],
+    ['board', 'notice board'],
+    ['stall', 'stall'],
+  ] as const) {
+    const back = kind === 'practice yard' ? 6.5 : 4.5;
+    const eyes = plan.grown.places
+      .filter((p) => p.kind === kind && !p.inside)
+      .flatMap((q) =>
+        [0.5, -0.5, 0, 0.9, -0.9].map((turn) => {
+          const a = q.facing + turn;
+          return { q, from: [q.x - back * Math.cos(a), q.y - back * Math.sin(a)] as const };
+        }),
+      );
+    // Not from inside a house.
+    const eye = eyes.find(
+      ({ from: [x, y] }) =>
+        !plan.grown.houses.some((h) => {
+          const [c, s] = [Math.cos(h.angle), Math.sin(h.angle)];
+          const [dx, dy] = [x - h.x, y - h.y];
+          return (
+            Math.abs(c * dx + s * dy) < h.halfLength + 1 &&
+            Math.abs(c * dy - s * dx) < h.halfWidth + 1
+          );
+        }),
+    );
+    if (!eye) continue;
+    const { q, from } = eye;
+    const to = [q.x + 1.6 * Math.cos(q.facing), q.y + 1.6 * Math.sin(q.facing)] as const;
+    more[name] = { sun: [42, 215], from: [...from, 2.6], to: [...to, 1.1], fov: 58 };
+  }
+  if (guild) {
+    // The room's own spots, on whichever side the hearth lies.
+    const spots = composeHouse(
+      guild,
+      PACKS['medieval-north']!,
+      readKit('medieval-north')?.manifest ?? null,
+      plan.grown.past.stone,
+    ).interior?.spots;
+    const of = (what: string) => spots?.find((q) => q.what === what)?.at ?? [0, 0, 0];
+    const up = guild.floorZ - ground(...spot(guild, 0, 0));
+    const entry = of('entry');
+    const seat = of('high seat');
+    const racks = of('racks');
+    const way = Math.sign(racks[0]! - seat[0]!);
+    Object.assign(more, {
+      guild: {
+        sun: [42, 215],
+        from: [...clearOf(guild), 2.2],
+        to: [...spot(guild, 0, 0), 3.6],
+        fov: 66,
+      },
+      guildroom: {
+        sun: [42, 215],
+        from: [...spot(guild, entry[0]! + way * 0.6, entry[2]! - 0.3), up + 1.8],
+        to: [...spot(guild, seat[0]!, seat[2]! - 0.5), up + 1.2],
+        fov: 68,
+      },
+      guilddais: {
+        sun: [42, 215],
+        from: [...spot(guild, seat[0]! + way * 1.6, seat[2]! + 1.6), up + 2.1],
+        to: [...spot(guild, racks[0]!, racks[2]!), up + 1.1],
+        fov: 68,
+      },
+    });
+  }
+  if (smithy)
+    more.smithy = {
+      sun: [42, 215],
+      from: [...spot(smithy, 1.5, smithy.halfWidth + 8), 1.8],
+      to: [...spot(smithy, 0, smithy.halfWidth - 1), 1.7],
+      fov: 60,
+    };
   if (inn) {
     const [c, s] = [Math.cos(inn.angle), Math.sin(inn.angle)];
     const f = inn.halfWidth + 15;

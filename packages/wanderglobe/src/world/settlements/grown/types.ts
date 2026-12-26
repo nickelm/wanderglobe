@@ -170,6 +170,7 @@ export type HouseType =
   | 'mill'
   | 'shrine'
   | 'hall'
+  | 'guildhall'
   | 'storehouse'
   | 'gatehouse';
 
@@ -307,6 +308,41 @@ export interface Spawn {
   facing: number;
 }
 
+/** Where someone stands, and which way they look (rad, counterclockwise from east). */
+export interface Stand {
+  x: number;
+  y: number;
+  z: number;
+  facing: number;
+}
+
+export type PlaceKind =
+  | 'notice board'
+  | 'forge'
+  | 'stall'
+  | 'practice yard'
+  | 'gate'
+  | 'shrine'
+  | 'bar'
+  | 'high seat'
+  | 'sparring floor'
+  | 'racks'
+  | 'practice post';
+
+/** Something one comes to (WP-2.203): stood before at (x, y), looking at it. */
+export interface Place extends Stand {
+  id: string;
+  kind: PlaceKind;
+  /** Where who keeps it stands, facing those who come; null where nobody does. */
+  keeper: Stand | null;
+  /** The house it belongs to, or null in the open. */
+  house: number | null;
+  /** Within the house, behind its open door. */
+  inside: boolean;
+  /** Its node of the walking net. */
+  node: number;
+}
+
 /** The walkable network: nodes on streets, squares, stairs and doorsteps, with their links. */
 export interface WalkNet {
   /** x, y, z per node. */
@@ -333,6 +369,8 @@ export interface GrownDetail {
   /** The style pack's id. */
   pack: string;
   past: SettlementPast;
+  /** What a city is known for among its neighbors (`specialties.ts`), a good; null elsewhere. */
+  specialty: string | null;
   /** The eras it grew in: the year each ended and the people it then had. */
   eras: { year: number; people: number; event: string | null }[];
   /** Where it was founded (local m): the first paths' meeting point. */
@@ -348,6 +386,7 @@ export interface GrownDetail {
   doors: Door[];
   shops: Shop[];
   spawns: Spawn[];
+  places: Place[];
   walk: WalkNet;
   /** Hearths that smoke: x, y, z of each chimney's mouth. */
   hearths: number[];

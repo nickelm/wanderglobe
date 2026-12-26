@@ -7,6 +7,7 @@ import * as exact from '../../../core/exact';
 import type { Rng } from '../../../core/rng';
 import { pointInPoly, SpatialHash } from '../geom';
 import { footprint, footprintCorners, footprintsMeet } from './lines';
+import { mergeLots } from './lots';
 import type { Footprint } from './lines';
 import { Land } from './net';
 import { PORCH_ROOM } from './stylePack';
@@ -136,7 +137,9 @@ function typeFor(t: Town, lot: Lot, r: Rng): HouseType {
 /** Builds on every lot: the claimed ones first, then row by row. */
 export function buildHouses(t: Town, past: SettlementPast): Built {
   const b = new Built(t);
-  const lots = t.lots.filter((l) => !l.gone && l.use === 'house');
+  buildGuildHall(t, b, past);
+  const built = new Set(b.drafts.map((d) => d.lot));
+  const lots = t.lots.filter((l) => !l.gone && l.use === 'house' && !built.has(l));
   const order = [
     ...lots.filter((l) => l.claim),
     ...lots
@@ -157,6 +160,39 @@ export function buildHouses(t: Town, past: SettlementPast): Built {
   return b;
 }
 
+/**
+ * The guild hall before all else, since every town has one: where its lot turns out too tight, on
+ * the next lots toward the edge that have the room.
+ */
+function buildGuildHall(t: Town, b: Built, past: SettlementPast): void {
+  const first = t.lots.find((l) => !l.gone && l.claim?.type === 'guildhall');
+  if (!first) return;
+  const on = (lot: Lot): boolean => {
+    const d = buildOn(t, b, lot, 'guildhall', past, t.rng.houses.fork(`lot-${lot.index}`));
+    if (d && 2 * d.house.halfLength >= HALL.length) b.add(d);
+    else return false;
+    return true;
+  };
+  if (on(first)) return;
+  const others = t.lots
+    .filter((l) => !l.gone && !l.claim && l.use === 'house' && l.depth >= HALL.depth)
+    .sort((p, q) => p.net - q.net || p.index - q.index);
+  for (const l of others) {
+    if (l.gone) continue;
+    const lot = mergeLots(t, l, HALL.front, HALL.depth, 6);
+    if (!lot) continue;
+    lot.claim = first.claim;
+    if (on(lot)) {
+      first.claim = null;
+      return;
+    }
+    lot.claim = null;
+  }
+}
+
+/** The least hall with a room to walk into, and the lot it is sought on (m). */
+const HALL = { length: 20, front: 23.5, depth: 17 };
+
 /** Barns and sheds behind the houses, clear of the walls between levels. */
 export function buildYards(
   t: Town,
@@ -174,7 +210,7 @@ const inRow = (t: Town, lot: Lot): boolean =>
   t.pack.layout.plots[lot.kind].gap[1] < 0.3 && !(lot.claim && isGreat(lot.claim.type));
 
 const isGreat = (type: HouseType): boolean =>
-  type === 'inn' || type === 'hall' || type === 'shrine' || type === 'mill';
+  type === 'inn' || type === 'hall' || type === 'guildhall' || type === 'shrine' || type === 'mill';
 
 function buildOn(
   t: Town,

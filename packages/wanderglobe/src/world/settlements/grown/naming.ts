@@ -46,11 +46,22 @@ const MAKERS: Record<string, string> = {
   'salt and spice': 'Salt',
   grain: 'Granary',
   flour: 'Mill',
+  ale: 'Brewer',
+  ships: 'Shipwright',
+  glass: 'Glazier',
+  books: 'Bookbinder',
+  furs: 'Furrier',
+  bows: 'Bowyer',
+  jewels: 'Goldsmith',
+  'carved stone': 'Mason',
+  dyes: 'Dyer',
+  saddles: 'Saddler',
 };
 
 const BY_TYPE: Partial<Record<HouseType, [string, number]>> = {
   shrine: ['Shrine', 6],
   hall: ['Hall', 5],
+  guildhall: ['Guild Hall', 5],
   mill: ['Mill', 7],
   smithy: ['Smithy', 3],
 };

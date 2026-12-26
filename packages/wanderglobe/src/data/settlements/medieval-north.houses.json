@@ -348,10 +348,10 @@
       "interior": "common room"
     },
     "smithy": {
-      "length": [8.4, 9.6],
-      "width": [6, 7.2],
+      "length": [10.2, 11.4],
+      "width": [7.4, 8.2],
       "stories": [1, 1],
-      "ground": 2.8,
+      "ground": 3.2,
       "upper": 2.2,
       "plinth": 0.4,
       "ridge": "along",
@@ -380,7 +380,8 @@
       "extras": ["forge", "sign"],
       "windows": 0.5,
       "lit": 0.5,
-      "lowerDoor": "undercroft-door-bay"
+      "lowerDoor": "undercroft-door-bay",
+      "workBay": 5.4
     },
     "mill": {
       "length": [8.4, 9.6],
@@ -495,6 +496,47 @@
       "lit": 0.6,
       "late": 0.6,
       "lowerDoor": "door-barn"
+    },
+    "guildhall": {
+      "length": [21.6, 25.2],
+      "width": [9.6, 9.6],
+      "stories": [2, 2],
+      "ground": 3.7,
+      "upper": 2.3,
+      "plinth": 0.75,
+      "ridge": "along",
+      "roof": [
+        ["shingle", 0.55],
+        ["slate", 1]
+      ],
+      "walls": [
+        {
+          "part": "stone",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "wide",
+      "leanTo": 0,
+      "chimneys": [2, 2],
+      "door": "door-great",
+      "window": "window-shuttered",
+      "extras": ["sign", "ridge lamp"],
+      "hip": 0,
+      "windows": 0.9,
+      "lit": 0.7,
+      "late": 0.4,
+      "upperWalls": [
+        {
+          "part": "board",
+          "weight": 1
+        }
+      ],
+      "lowerDoor": "undercroft-door-bay",
+      "upperWindow": "window-shuttered",
+      "interior": "guild hall"
     },
     "storehouse": {
       "length": [8.4, 14.4],

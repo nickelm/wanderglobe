@@ -70,6 +70,8 @@ export interface HouseRule {
   dormers: Range;
   porch: 'none' | 'small' | 'wide';
   leanTo: number;
+  /** Length (m) of an open work bay on the street under a lean-to roof; absent, none. */
+  workBay?: number;
   chimneys: Range;
   /** Part ids. */
   door: string;
@@ -96,7 +98,7 @@ export interface HouseRule {
   /** An exposed lower story's door: a wall bay that has one, or a door set on a plain bay. */
   lowerDoor?: string;
   /** What a body finds inside; absent, nobody enters. */
-  interior?: 'common room';
+  interior?: 'common room' | 'guild hall';
 }
 
 export type RoofMaterial = 'thatch' | 'shingle' | 'turf' | 'slate';
@@ -147,7 +149,14 @@ export interface StylePack {
     /** What stands on a quarter's plots, with weights. */
     mix: Record<QuarterKind, Partial<Record<HouseType, number>>>;
     /** One of each per so many people; the first from the least size named. */
-    services: { type: HouseType; trade: string | null; per: number; from: number }[];
+    /** A building per so many people, from a population on and, with `to`, below another. */
+    services: {
+      type: HouseType;
+      trade: string | null;
+      per: number;
+      from: number;
+      to?: number;
+    }[];
   };
   levels: {
     /** Highest step between neighboring benches before a second wall (m). */

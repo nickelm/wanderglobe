@@ -278,5 +278,14 @@ function tradesOf(
   out.sort((a, b) => b.weight - a.weight || (a.good < b.good ? -1 : 1));
   const kept = out.slice(0, 5);
   const sum = kept.reduce((s, t) => s + t.weight, 0);
-  return kept.map((t) => ({ good: t.good, weight: t.weight / sum }));
+  const trades = kept.map((t) => ({ good: t.good, weight: t.weight / sum }));
+  // A city lives first by what it is known for.
+  const known = input.specialty;
+  if (!known) return trades;
+  return [
+    { good: known, weight: 0.35 },
+    ...trades
+      .filter((t) => t.good !== known)
+      .map((t) => ({ good: t.good, weight: 0.65 * t.weight })),
+  ];
 }

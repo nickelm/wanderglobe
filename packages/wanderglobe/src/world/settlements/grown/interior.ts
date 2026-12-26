@@ -1,14 +1,16 @@
 /**
- * The common room of an enterable house (P-065, stage 4): a hall open to the roof, a hearth at
- * one end, a bar under a gallery at the other, tables and benches, and a stair along the back
- * wall up to the gallery. Built in code from plain chunky boxes tinted by the house's own slots,
+ * The rooms of the enterable houses (P-065, stage 4, and WP-2.203). The inn's common room: a hall
+ * open to the roof, a hearth at one end, a bar under a gallery at the other, tables and benches,
+ * and a stair along the back wall up to the gallery. The guild hall: a dais before the hearth with
+ * the great chair, a sparring floor in the middle, racks and practice posts under the gallery.
+ * Built in code from plain chunky boxes tinted by the house's own slots,
  * inside the walls that `composeWalls.ts` put up; `solids` holds what a body meets, so that what
  * is seen and what is stood on come from the same numbers. The straight build frame, meters.
  */
 import * as exact from '../../../core/exact';
 import type { Rng } from '../../../core/rng';
 import { toward } from './composeColors';
-import { onRun, runOf, type Draft, type Run } from './composeDraft';
+import { facing, onRun, runOf, type Draft, type Run } from './composeDraft';
 import type { MainDoor } from './composeWalls';
 import {
   BOTH,
@@ -17,6 +19,7 @@ import {
   type Face,
   type HouseSolid,
   type Interior,
+  type PartPlacement,
   type V3,
 } from './composeTypes';
 import { rectOf, SIDES, type Rect, type Side } from './grammarMasses';
@@ -41,11 +44,15 @@ class Room {
   readonly solids: HouseSolid[] = [];
   readonly lights: Interior['lights'] = [];
   readonly spots: Interior['spots'] = [];
+  readonly parts: PartPlacement[] = [];
   /** Where the long walls have windows: build-frame x from, to. */
   readonly lightsOn: { front: [number, number][]; back: [number, number][] } = {
     front: [],
     back: [],
   };
+
+  /** The room's cross-section above its lowest wall head, as z and y: up one slope and down. */
+  gable: [number, number][] = [];
 
   constructor(readonly d: Draft) {}
 
@@ -87,6 +94,36 @@ class Room {
     });
   }
 
+  /** A kit part on the floor at (x, z), its front toward `out`; false where the kit has none. */
+  part(id: string, x: number, y: number, z: number, out: V3, seed: Rng): boolean {
+    const p = this.d.part(id);
+    if (!p.real) return false;
+    this.parts.push({
+      part: p.id,
+      cls: p.info.class,
+      at: [x, y, z],
+      turn: facing(out),
+      scale: [1, 1, 1],
+      seed: seed.nextUint32(),
+      lods: BOTH,
+    });
+    // A quarter turn swaps the box's sides.
+    const across = Math.abs(out[0]) > 0.5;
+    for (const s of p.info.solids ?? []) {
+      const [u, h, v] = s.at;
+      const cx = x + (across ? out[0] * v : out[2] * u);
+      const cz = z + (across ? -out[0] * u : out[2] * v);
+      const [hx, hz] = across ? [s.half[2], s.half[0]] : [s.half[0], s.half[2]];
+      this.solid(
+        id,
+        'block',
+        [cx - hx, y + h - s.half[1], cz - hz],
+        [cx + hx, y + h + s.half[1], cz + hz],
+      );
+    }
+    return true;
+  }
+
   /** A box that is also met. */
   piece(what: string, slot: Slot, lo: V3, hi: V3, o: Parameters<Room['box']>[4] = {}): void {
     this.box(what, slot, lo, hi, o);
@@ -109,8 +146,10 @@ export function composeInterior(d: Draft, door: MainDoor, warp: WarpParams): Int
     z1: ground.z1 - WALL,
   };
   const doorX = door.anchor.at[0];
-  // The gallery lies at the end farther from the door, the hearth at the other.
-  const g = inner.x1 - doorX >= doorX - inner.x0 ? 1 : -1;
+  // An inn's gallery lies at the end farther from the door, the hearth at the other; in a guild
+  // hall one comes in under the gallery's edge and has the length of the hall before one.
+  const guild = d.rule.interior === 'guild hall';
+  const g = inner.x1 - doorX >= doorX - inner.x0 !== guild ? 1 : -1;
   const hearthX = g > 0 ? inner.x0 : inner.x1;
   const second = main.levels[1];
   const risers = second ? Math.ceil(second.y0 / RISER) : 0;
@@ -124,21 +163,30 @@ export function composeInterior(d: Draft, door: MainDoor, warp: WarpParams): Int
 
   windows(room, main.levels, inner);
   shell(room, door, inner, ground, upper);
-  hearth(room, at, inner, r);
-  if (gallery) {
-    stair(room, at, inner, edge, second.y0, risers);
-    landing(room, at, inner, edge, long, second.y0, r);
+  if (guild) {
+    if (gallery) {
+      stair(room, at, inner, edge, second.y0, risers);
+      landing(room, at, inner, edge, long, second.y0, r, 2);
+    }
+    guildHall(room, at, inner, door, gallery ? edge : long * 0.62, long, gallery ? run : 0, r);
+  } else {
+    hearth(room, at, inner, r);
+    if (gallery) {
+      stair(room, at, inner, edge, second.y0, risers);
+      landing(room, at, inner, edge, long, second.y0, r);
+    }
+    const barFrom = gallery ? edge : long - Math.min(4.5, long * 0.35);
+    bar(room, at, inner, barFrom, long, r);
+    tables(room, at, inner, doorAt, door.width, gallery ? edge : barFrom, long, r);
+    lamps(room, at, inner, gallery ? edge : barFrom, long, gallery ? second.y0 : 0);
+    hangings(room, at, inner);
   }
-  const barFrom = gallery ? edge : long - Math.min(4.5, long * 0.35);
-  bar(room, at, inner, barFrom, long, r);
-  tables(room, at, inner, doorAt, door.width, gallery ? edge : barFrom, long, r);
-  lamps(room, at, inner, gallery ? edge : barFrom, long, gallery ? second.y0 : 0);
   room.spots.push({ what: 'entry', at: [doorX, 0, inner.z1 - 0.9], facing: [0, 0, -1] });
-  hangings(room, at, inner);
   warm(room);
   return {
     faces: room.faces,
     boxes: room.boxes,
+    parts: room.parts,
     lights: room.lights.map((l) => ({
       ...l,
       at: warpPoint(warp, l.at[0], l.at[1], l.at[2], [0, 0, 0]),
@@ -253,18 +301,20 @@ function shell(room: Room, door: MainDoor, inner: Rect, ground: Rect, upper: Rec
   wall('front', dx - w, dx + w, h, head, 'plaster', 0.7);
   // The gable ends above the wall heads.
   const low = Math.min(head, back);
-  if (flat - low > 0.05)
+  if (flat - low > 0.05) {
+    room.gable = [
+      [z1, low],
+      [z0, low],
+      [z0, back],
+      [zb, flat],
+      [zf, flat],
+      [z1, head],
+    ];
     for (const x of [x0, x1]) {
-      const p: V3[] = [
-        [x, low, z1],
-        [x, low, z0],
-        [x, back, z0],
-        [x, flat, zb],
-        [x, flat, zf],
-        [x, head, z1],
-      ];
+      const p = room.gable.map(([z, y]): V3 => [x, y, z]);
       room.face(x === x0 ? p : p.reverse(), 'plaster', 0.68, { cut: 0 });
     }
+  }
   // The door's reveal through the wall's thickness.
   const zo = ground.z1 - (d.part('wall-open-bay').real ? 0.28 : 0);
   room.face(
@@ -400,7 +450,7 @@ function walls(room: Room, door: MainDoor, g: Rect, flat: number): void {
 }
 
 /** The great hearth against the end wall, its breast narrowing up into the roof. */
-function hearth(room: Room, at: (s: number) => number, inner: Rect, r: Rng): void {
+function hearth(room: Room, at: (s: number) => number, inner: Rect, r: Rng, base = 0): void {
   const z = (inner.z0 + inner.z1) / 2 + r.range(0, 0.5);
   const flat = ceilingOf(room);
   const w = 1.45;
@@ -415,33 +465,44 @@ function hearth(room: Room, at: (s: number) => number, inner: Rect, r: Rng): voi
     z0: number,
     z1: number,
     p = o,
-  ) => room.box(what, slot, [at(s0), y0, z + z0], [at(s1), y1, z + z1], p);
+  ) => room.box(what, slot, [at(s0), base + y0, z + z0], [at(s1), base + y1, z + z1], p);
   slab('hearthstone', 'stone', 0, 1.75, 0, 0.1, -w - 0.15, w + 0.15);
   slab('jamb', 'stone', 0, 1.05, 0.1, 1.55, -w, -w + 0.5);
   slab('jamb', 'stone', 0, 1.05, 0.1, 1.55, w - 0.5, w);
   slab('mantel', 'post', 0, 1.2, 1.55, 1.9, -w - 0.12, w + 0.12, { shade: 0.95, chamfer: 0.05 });
   slab('breast', 'stone', 0, 0.95, 1.9, 2.75, -w + 0.1, w - 0.1);
   slab('breast', 'stone', 0, 0.8, 2.75, 3.6, -w + 0.35, w - 0.35);
-  slab('breast', 'stone', 0, 0.65, 3.6, flat, -w + 0.6, w - 0.6);
+  slab('breast', 'stone', 0, 0.65, 3.6, flat - base, -w + 0.6, w - 0.6);
   // The fire: a sooty back, logs, and embers.
   slab('fireback', 'iron', 0, 0.06, 0.1, 1.55, -w + 0.5, w - 0.5, { shade: 0.5, chamfer: 0 });
   for (const [k, dz] of [-0.35, 0.05, 0.4].entries())
-    room.box('log', 'post', [at(0.35), 0.12, z + dz - 0.1], [at(0.95), 0.32, z + dz + 0.1], {
-      shade: 0.5,
-      turn: turn(1, 0.25 - k * 0.22),
-    });
-  room.box('ember', 'pane', [at(0.3), 0.1, z - 0.5], [at(0.9), 0.2, z + 0.5], {
+    room.box(
+      'log',
+      'post',
+      [at(0.35), base + 0.12, z + dz - 0.1],
+      [at(0.95), base + 0.32, z + dz + 0.1],
+      {
+        shade: 0.5,
+        turn: turn(1, 0.25 - k * 0.22),
+      },
+    );
+  room.box('ember', 'pane', [at(0.3), base + 0.1, z - 0.5], [at(0.9), base + 0.2, z + 0.5], {
     shade: 1.6,
     tint: '#FF9A3C',
     chamfer: 0.04,
   });
-  room.solid('hearthstone', 'step', [at(0), -0.5, z - w - 0.15], [at(1.75), 0.1, z + w + 0.15]);
-  room.solid('hearth', 'block', [at(0), -0.5, z - w], [at(1.05), 1.9, z + w]);
-  room.solid('breast', 'block', [at(0), 1.9, z - w + 0.1], [at(0.95), flat, z + w - 0.1]);
-  room.lights.push({ at: [at(1.1), 0.75, z], kind: 'hearth', strength: 1 });
+  room.solid(
+    'hearthstone',
+    'step',
+    [at(0), -0.5, z - w - 0.15],
+    [at(1.75), base + 0.1, z + w + 0.15],
+  );
+  room.solid('hearth', 'block', [at(0), -0.5, z - w], [at(1.05), base + 1.9, z + w]);
+  room.solid('breast', 'block', [at(0), base + 1.9, z - w + 0.1], [at(0.95), flat, z + w - 0.1]);
+  room.lights.push({ at: [at(1.1), base + 0.75, z], kind: 'hearth', strength: 1 });
   room.spots.push({
     what: 'hearth',
-    at: [at(2.4), 0, z],
+    at: [at(2.4), base, z],
     facing: [Math.sign(at(0) - at(1)), 0, 0],
   });
 }
@@ -533,6 +594,7 @@ function landing(
   long: number,
   y: number,
   r: Rng,
+  rooms = 0,
 ): void {
   const { z0, z1 } = inner;
   room.box('gallery', 'board', [at(edge), y - SLAB, z0], [at(long), y, z1], {
@@ -586,9 +648,18 @@ function landing(
   const flat = ceilingOf(room);
   const x = at(edge + depth);
   const x2 = at(edge + depth + 0.16);
-  room.box('partition', 'plaster', [x, y, z0], [x2, flat, z1], { shade: 0.7, chamfer: 0 });
+  // Under the slopes it narrows as the gable ends do.
+  const top = Math.max(y + 0.1, room.gable[0]?.[1] ?? flat);
+  room.box('partition', 'plaster', [x, y, z0], [x2, top, z1], { shade: 0.7, chamfer: 0 });
+  if (room.gable.length)
+    room.face(
+      room.gable.map(([z, h]): V3 => [x, Math.max(h, top), z]),
+      'plaster',
+      0.7,
+      { cut: 0, both: true },
+    );
   room.solid('partition', 'block', [x, y, z0], [x2, flat, z1]);
-  const doors = z1 - z0 > 7 ? 3 : 2;
+  const doors = rooms || (z1 - z0 > 7 ? 3 : 2);
   const near = at(edge + depth - 0.05);
   for (let i = 0; i < doors; i++) {
     const z = z0 + ((i + 0.5) * (z1 - z0)) / doors + r.range(-0.15, 0.15);
@@ -821,6 +892,177 @@ function lamps(
     { shade: 1.5, chamfer: 0.03 },
   );
   room.lights.push({ at: [at((edge + long) / 2), low + 0.1, z], kind: 'lamp', strength: 0.7 });
+}
+
+/** The dais's height: one step a body takes (m), and how far it reaches from the end wall. */
+const DAIS = 0.3;
+const DAIS_DEPTH = 4.5;
+
+/**
+ * The guild hall: whoever leads the place sits on a dais with the fire behind, learners spar on a
+ * straw floor before it, and the racks, the practice posts and the trainer's place lie under the
+ * gallery. `edge` is where the gallery begins, `run` the stair's length before it.
+ */
+function guildHall(
+  room: Room,
+  at: (s: number) => number,
+  inner: Rect,
+  door: MainDoor,
+  edge: number,
+  long: number,
+  run: number,
+  r: Rng,
+): void {
+  const { z0, z1 } = inner;
+  const zm = (z0 + z1) / 2;
+  /** Along the room from the hearth, and back. */
+  const away: V3 = [Math.sign(at(1) - at(0)), 0, 0];
+  const home: V3 = [-away[0], 0, 0];
+  hearth(room, at, inner, r, DAIS);
+
+  // The dais: boards behind a heavy beam.
+  room.box('dais', 'board', [at(0), 0, z0], [at(DAIS_DEPTH - 0.12), DAIS, z1], {
+    shade: 0.72,
+    chamfer: 0,
+  });
+  room.box('sill', 'post', [at(DAIS_DEPTH - 0.16), 0, z0], [at(DAIS_DEPTH), DAIS + 0.015, z1], {
+    shade: 0.95,
+    chamfer: 0.03,
+  });
+  room.solid('dais', 'step', [at(0), -0.5, z0], [at(DAIS_DEPTH), DAIS, z1]);
+  const chair = 2.55;
+  room.part('great-chair', at(chair), DAIS, zm, away, r);
+  room.spots.push({ what: 'high seat', at: [at(chair + 0.05), DAIS + 0.55, zm], facing: away });
+  // A table beside the chair for the rolls and the strongbox, and a bench on its other side.
+  const tz = zm - 2.5;
+  room.piece(
+    'table',
+    'board',
+    [at(2.1), DAIS + 0.72, tz - 0.45],
+    [at(3.9), DAIS + 0.82, tz + 0.45],
+    {
+      shade: 1,
+    },
+  );
+  room.solid('table', 'block', [at(2.1), DAIS, tz - 0.45], [at(3.9), DAIS + 0.82, tz + 0.45]);
+  for (const s of [2.4, 3.6])
+    room.box(
+      'trestle',
+      'post',
+      [at(s - 0.08), DAIS, tz - 0.3],
+      [at(s + 0.08), DAIS + 0.72, tz + 0.3],
+      {
+        shade: 0.7,
+      },
+    );
+  for (const [k, s] of [2.45, 2.8, 3.05].entries())
+    room.box(
+      'roll',
+      'canvas',
+      [at(s - 0.05), DAIS + 0.82, tz - 0.25 + 0.1 * k],
+      [at(s + 0.05), DAIS + 0.9, tz + 0.15 + 0.05 * k],
+      { shade: 1, chamfer: 0.03, lods: NEAR },
+    );
+  room.box(
+    'strongbox',
+    'iron',
+    [at(3.35), DAIS + 0.82, tz - 0.2],
+    [at(3.75), DAIS + 1.06, tz + 0.1],
+    {
+      shade: 1.1,
+      chamfer: 0.03,
+    },
+  );
+  room.spots.push({ what: 'dais', at: [at(DAIS_DEPTH + 1), 0, zm], facing: home });
+
+  // The sparring floor: canvas over straw, framed flush with the boards, clear of the stair.
+  const near = DAIS_DEPTH + 1.5;
+  const far = Math.min(near + 6.4, edge - 0.9);
+  const back = run > 0 && far > edge - run - 0.7 ? z0 + STAIR + 1 : z0 + 0.9;
+  const front = z1 - 1.15;
+  const c: V3 = [at((near + far) / 2), 0, (back + front) / 2];
+  room.box('mat', 'canvas', [at(near), 0, back], [at(far), 0.035, front], {
+    shade: 0.72,
+    chamfer: 0,
+    tint: '#B49A6A',
+  });
+  const frame = { shade: 0.8, chamfer: 0.015 };
+  for (const z of [back, front])
+    room.box(
+      'frame',
+      'post',
+      [at(near - 0.09), 0, z - 0.09],
+      [at(far + 0.09), 0.05, z + 0.09],
+      frame,
+    );
+  for (const s of [near, far])
+    room.box('frame', 'post', [at(s - 0.09), 0, back], [at(s + 0.09), 0.05, front], frame);
+  // The ring on it, a rope laid in a circle.
+  const ring = Math.min(far - near, front - back) / 2 - 0.45;
+  for (let i = 0; i < 16; i++) {
+    const a = (Math.PI * 2 * i) / 16;
+    room.boxes.push({
+      what: 'rope',
+      slot: 'cloth',
+      at: [c[0] + exact.cos(a) * ring, 0.05, c[2] + exact.sin(a) * ring],
+      half: [ring * 0.2, 0.025, 0.05],
+      turn: turn(1, Math.PI / 2 - a),
+      lods: BOTH,
+      shade: 0.8,
+      chamfer: 0,
+      tint: '#7C3E32',
+    });
+  }
+  room.spots.push({ what: 'sparring floor', at: c, facing: [0, 0, 1] });
+
+  // Under the gallery: racks along the end wall, posts to strike at, the trainer beside them.
+  const racks = z1 - z0 > 6.5 ? [zm - 2.3, zm + 0.2] : [zm - 0.8];
+  for (const z of racks) room.part('weapon-rack', at(long - 0.35), 0, z, home, r);
+  room.part('armor-stand', at(long - 0.7), 0, z1 - 1.5, home, r);
+  const deep = long - edge;
+  const doorS = Math.abs(door.anchor.at[0] - at(0));
+  // Between the floor and the door where there is room, else under the gallery.
+  const open = doorS - door.width / 2 - far > 2.4;
+  const posts = open ? [zm + 0.1, zm + 2.2] : deep > 5.5 ? [zm - 2.2, zm + 1.6] : [];
+  const ps = open ? far + 1.3 : edge + deep * 0.42;
+  for (const z of posts) {
+    room.part('practice-post', at(ps), 0, z, home, r);
+    room.spots.push({ what: 'practice post', at: [at(ps - 1.3), 0, z], facing: away });
+  }
+  room.spots.push({ what: 'racks', at: [at(long - 1.9), 0, zm - 0.3], facing: home });
+
+  // Benches along the front wall for those who watch, and the board beside the door.
+  const dx = door.anchor.at[0];
+  const w = door.width / 2 + 0.7;
+  const bench = (a: number, b: number) => {
+    const [lo, hi] = a < b ? [a, b] : [b, a];
+    if (hi - lo < 1.2) return;
+    room.piece('bench', 'board', [lo, 0.38, z1 - 0.55], [hi, 0.48, z1 - 0.15], { shade: 0.9 });
+    room.solid('bench', 'block', [lo, 0, z1 - 0.55], [hi, 0.48, z1 - 0.15]);
+    for (const x of [lo + 0.25, hi - 0.25])
+      room.box('leg', 'post', [x - 0.06, 0, z1 - 0.5], [x + 0.06, 0.38, z1 - 0.2], {
+        shade: 0.65,
+        chamfer: 0,
+      });
+    room.spots.push({ what: 'seat', at: [(lo + hi) / 2, 0.48, z1 - 0.35], facing: [0, 0, -1] });
+  };
+  bench(at(DAIS_DEPTH + 0.5), dx - away[0] * w);
+  const board = dx + away[0] * (w + 0.75);
+  if (room.part('notice-board', board, 0, z1 - 0.32, [0, 0, -1], r))
+    room.spots.push({ what: 'notice board', at: [board, 0, z1 - 1.5], facing: [0, 0, 1] });
+
+  // Light: a ring of candles over the floor, lanterns under the gallery.
+  lamps(room, at, inner, edge, long, run > 0 ? room.d.shape.main.levels[1]!.y0 : 0);
+  // Long cloths on the end wall on both sides of the fire, and down the back wall.
+  const cloth = (lo: V3, hi: V3, tint: string) =>
+    room.box('hanging', 'cloth', lo, hi, { shade: 0.75, tint, chamfer: 0 });
+  for (const k of [-1, 1]) {
+    const z = zm + k * 2.9;
+    cloth([at(0.02), 1.6, z - 0.55], [at(0.08), 4.4, z + 0.55], k < 0 ? '#5F7480' : '#8C4636');
+    room.box('hanging', 'post', [at(0.02), 4.38, z - 0.65], [at(0.12), 4.48, z + 0.65], {
+      chamfer: 0,
+    });
+  }
 }
 
 /** A rug before the fire and cloths on the end wall beside the chimney's breast. */

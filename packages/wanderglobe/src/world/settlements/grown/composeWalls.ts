@@ -432,6 +432,13 @@ function mainDoor(d: Draft, pieces: WallPiece[]): MainDoor | null {
       near = Math.abs(b.at - s);
       s = b.at;
     }
+  // Beside a work bay on the street.
+  const work = d.shape.leanTo;
+  if (work?.side === 'front' && p.mass === d.shape.main) {
+    const [a, b] = work.from > p.run.length - work.to ? [0, work.from] : [work.to, p.run.length];
+    s = (a + b) / 2;
+    near = 0;
+  }
   if (near === Infinity) s = Math.max(half, Math.min(p.run.length - half, s));
   const [ow, oh] = info.opening ?? [info.size[0] * 0.7, info.size[1] * 0.88];
   const fit = Math.min(1, (p.level.h - 0.02) / info.size[1], (p.run.length - 0.2) / info.size[0]);

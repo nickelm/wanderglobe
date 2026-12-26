@@ -146,6 +146,8 @@ export interface Interior {
   /** Faces and furniture, drawn only near the door or inside. */
   faces: Face[];
   boxes: BoxPiece[];
+  /** Kit parts that stand in it: racks, a great chair, practice posts. */
+  parts: PartPlacement[];
   /** Warm lights: hearth, candles, lanterns (bent). */
   lights: { at: V3; kind: 'hearth' | 'lamp'; strength: number }[];
   /** The rooms' boxes, for indoor light and dry air: min, max in the straight frame. */
@@ -153,7 +155,28 @@ export interface Interior {
   /** What a body meets inside, in the straight frame (y is up). */
   solids: HouseSolid[];
   /** Places to stand or sit, for a game: before the bar, at a table, by the hearth, upstairs. */
-  spots: { what: 'bar' | 'keeper' | 'seat' | 'hearth' | 'landing' | 'entry'; at: V3; facing: V3 }[];
+  spots: InteriorSpot[];
+}
+
+/** A place to stand or sit in a room, named by what is there. */
+export interface InteriorSpot {
+  what:
+    | 'bar'
+    | 'keeper'
+    | 'seat'
+    | 'hearth'
+    | 'landing'
+    | 'entry'
+    /** The great chair on the dais, and the floor before the dais. */
+    | 'high seat'
+    | 'dais'
+    /** The middle of the sparring floor, and the place beside the racks that looks on to it. */
+    | 'sparring floor'
+    | 'racks'
+    | 'practice post'
+    | 'notice board';
+  at: V3;
+  facing: V3;
 }
 
 /** A collision box in the build frame: `solid.ts`'s terms, before it stands on the planet. */
@@ -167,6 +190,13 @@ export interface HouseSolid {
   halfZ: number;
   base: number;
   top: number;
+}
+
+/** A place at a house's front: the smith's by the anvil, and the customer's before it. */
+export interface HouseStand {
+  what: 'forge' | 'forge front';
+  at: V3;
+  facing: V3;
 }
 
 export interface HouseBuild {
@@ -192,6 +222,12 @@ export interface HouseBuild {
   masses: MassBox[];
   /** What stands before or beside the walls as a body meets it: porches, steps, posts, lean-tos. */
   outside: HouseSolid[];
+  /** What masonry stands under: the record's rectangle less a lean-to (build frame). */
+  base: { x0: number; x1: number; z0: number; z1: number };
+  /** Whether its front is open under a lean-to, for the street to look into. */
+  bay: boolean;
+  /** Places outside where someone stands at work, in the straight frame. */
+  stands: HouseStand[];
   /** Soot on it: none at `from`, full at `to` (build-frame x), and a share over all of it. */
   soot: { from: number; to: number; amount: number; all: number } | null;
   /** Under the ground floor to the lowest ground (m, ≥ 0). */

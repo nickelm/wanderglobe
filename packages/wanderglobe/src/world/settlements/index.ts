@@ -14,8 +14,10 @@ export { settlementGame } from './grown/exports';
 export type {
   GameBuilding,
   GameDoor,
+  GamePlace,
   GameShop,
   GameSpawn,
+  GameStand,
   SettlementGame,
   Spot,
 } from './grown/exports';
@@ -30,8 +32,10 @@ export type {
   HouseState,
   HouseType,
   PastEventKind,
+  PlaceKind,
   SettlementPast,
 } from './grown/types';
 export type { PackedPlan } from './pack';
+export { SPECIALTIES, specialtiesOf } from './specialties';
 export { Style, Tier } from './types';
 export type { SettlementInput } from './types';

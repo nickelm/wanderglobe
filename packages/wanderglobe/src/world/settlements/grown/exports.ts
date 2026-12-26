@@ -10,7 +10,7 @@
 import * as exact from '../../../core/exact';
 import { SettlementFrame } from '../frame';
 import type { SettlementPlan } from '../types';
-import type { GrownPlan, HouseType, Spawn, WalkNet } from './types';
+import type { GrownPlan, HouseType, PlaceKind, Spawn, Stand, WalkNet } from './types';
 
 /** A unit direction and the height over the sphere (m). */
 export interface Spot {
@@ -57,17 +57,35 @@ export interface GameSpawn extends Spot {
   heading: number;
 }
 
+export interface GameStand extends Spot {
+  heading: number;
+}
+
+/** Something one comes to: where they stand before it, and where who keeps it stands. */
+export interface GamePlace extends GameStand {
+  id: string;
+  kind: PlaceKind;
+  building: string | null;
+  inside: boolean;
+  keeper: GameStand | null;
+  /** Its node in `walk`. */
+  node: number;
+}
+
 /** What a game is told of a grown settlement. */
 export interface SettlementGame {
   key: string;
   name: string;
   center: Spot['direction'];
+  /** What the city is known for among its neighbors, a good; null for smaller places. */
+  specialty: string | null;
   founded: { year: number; kind: string; because: string };
   events: { year: number; kind: string; text: string }[];
   buildings: GameBuilding[];
   doors: GameDoor[];
   shops: GameShop[];
   spawns: GameSpawn[];
+  places: GamePlace[];
   streets: { id: string; name: string; reason: string; role: string }[];
   quarters: { kind: string; name: string }[];
   walk: {
@@ -92,6 +110,11 @@ export function settlementGame(
   };
   // The plan's angles run counterclockwise from east, a heading clockwise from north.
   const heading = (east: number, north: number) => exact.atan2(east, north);
+  const stand = (s: Stand): GameStand => ({
+    direction: at(s.x, s.y),
+    height: s.z,
+    heading: heading(exact.cos(s.facing), exact.sin(s.facing)),
+  });
   const nodes = new Float64Array((g.walk.nodes.length / 3) * 4);
   for (let i = 0, o = 0; i < g.walk.nodes.length; i += 3, o += 4) {
     nodes.set(at(g.walk.nodes[i]!, g.walk.nodes[i + 1]!), o);
@@ -101,6 +124,7 @@ export function settlementGame(
     key: plan.key,
     name: plan.name,
     center: [plan.center[0], plan.center[1], plan.center[2]],
+    specialty: g.specialty,
     founded: { year: g.past.founded, kind: g.past.founding, because: g.past.because },
     events: g.past.events.map((e) => ({ year: e.year, kind: e.kind, text: e.text })),
     buildings: g.houses.map((h) => ({
@@ -134,12 +158,15 @@ export function settlementGame(
       goods: [...s.goods],
       name: s.name,
     })),
-    spawns: g.spawns.map((s) => ({
-      id: s.id,
-      kind: s.kind,
-      direction: at(s.x, s.y),
-      height: s.z,
-      heading: heading(exact.cos(s.facing), exact.sin(s.facing)),
+    spawns: g.spawns.map((s) => ({ id: s.id, kind: s.kind, ...stand(s) })),
+    places: g.places.map((p) => ({
+      id: p.id,
+      kind: p.kind,
+      ...stand(p),
+      building: p.house === null ? null : g.houses[p.house]!.id,
+      inside: p.inside,
+      keeper: p.keeper && stand(p.keeper),
+      node: p.node,
     })),
     streets: g.streets.map((s) => ({ id: s.id, name: s.name, reason: s.reason, role: s.role })),
     quarters: g.quarters.map((q) => ({ kind: q.kind, name: q.name })),

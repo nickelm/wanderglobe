@@ -3,7 +3,7 @@
  * plan colored by era in `tools/out/grown/`, and a line of measures. Env: `PATCHES` a folder of
  * `<n>.json` + `<n>.bin` (tools/grownSites.preview.ts), `SITES=23,88`, `PACK`, `ZOOM=x,y,half`,
  * `SIZE` (px), `SCARS=1` adds a late fire, siege and decline, `NAMES=1` lists streets, quarters and
- * inns with their reasons, `NOERAS=1` leaves the era pictures out, `LOW=1` lists
+ * inns with their reasons, `PLACES=1` marks what it offers, `NOERAS=1` leaves the era pictures out, `LOW=1` lists
  * the houses on the tallest lower stories.
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -83,7 +83,10 @@ it('draws the grown plans', () => {
       for (const h of g.houses) if (h.name) console.log(`  ${h.type} ${h.name}: ${h.reason}`);
     }
     const at = zoom ? '-zoom' : '';
-    writeFileSync(`${OUT}/${id}${tag}${at}.png`, drawPlan(plan, s.patch, { view, size }));
+    writeFileSync(
+      `${OUT}/${id}${tag}${at}.png`,
+      drawPlan(plan, s.patch, { view, size, places: !!process.env.PLACES }),
+    );
     if (!process.env.NOERAS)
       writeFileSync(
         `${OUT}/${id}${tag}${at}-eras.png`,

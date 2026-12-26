@@ -60,6 +60,9 @@ export function composeHouse(
     footprint: footprints(shape),
     masses: masses(d),
     outside: d.outside,
+    stands: d.stands,
+    base: baseOf(house, shape),
+    bay: shape.leanTo?.side === 'front',
     soot: sootOf(house),
     drop: shape.drop,
     lit: standing(d) && house.state !== 'abandoned' ? (rule.lit ?? 0.35) : 0,
@@ -69,6 +72,22 @@ export function composeHouse(
   if (rule.interior && standing(d) && walls.door)
     build.interior = composeInterior(d, walls.door, warp);
   return build;
+}
+
+/** The house's rectangle without the ground under a lean-to, which stands on posts. */
+function baseOf(house: House, shape: Shape): HouseBuild['base'] {
+  const b = {
+    x0: -house.halfLength,
+    x1: house.halfLength,
+    z0: -house.halfWidth,
+    z1: house.halfWidth,
+  };
+  const l = shape.leanTo;
+  if (l?.side === 'front') b.z1 -= l.depth;
+  else if (l?.side === 'back') b.z0 += l.depth;
+  else if (l?.side === 'right') b.x1 -= l.depth;
+  else if (l) b.x0 += l.depth;
+  return b;
 }
 
 /** Where a rigid part stands on the bent house: its own frame's origin and rotation. */

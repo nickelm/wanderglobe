@@ -229,9 +229,15 @@ export function row(t: Town, way: number, side: 0 | 1): Lot[] {
 
 /**
  * Joins a lot with those beside it until its front is `front` m wide, the back as deep as the
- * shallowest. Returns the new lot, or null if the row has no such run.
+ * shallowest. Returns the new lot, or null if the row has no such run of `most` lots or fewer.
  */
-export function mergeLots(t: Town, lot: Lot, front: number, depth: number): Lot | null {
+export function mergeLots(
+  t: Town,
+  lot: Lot,
+  front: number,
+  depth: number,
+  most = 4,
+): Lot | null {
   if (lot.a1 - lot.a0 >= front && lot.depth >= depth) return lot;
   const line = row(t, lot.way, lot.side);
   let i = line.indexOf(lot);
@@ -250,7 +256,7 @@ export function mergeLots(t: Town, lot: Lot, front: number, depth: number): Lot 
     const widthOf = (q: Lot): number => q.a1 - q.a0;
     if (r && (!l || widthOf(line[j + 1]!) <= widthOf(line[i - 1]!))) j++;
     else i--;
-    if (j - i > 3) return null;
+    if (j - i >= most) return null;
   }
   if (i === j) return lot;
   const run = line.slice(i, j + 1);

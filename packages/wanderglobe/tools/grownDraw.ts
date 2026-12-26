@@ -4,7 +4,13 @@
  * and its state. `tools/grownPlans.preview.ts` writes the pictures.
  */
 import { polyArea } from '../src/world/settlements/geom';
-import type { GroundPatch, GrownPlan, House, Prop } from '../src/world/settlements/grown/types';
+import type {
+  GroundPatch,
+  GrownPlan,
+  House,
+  Prop,
+  PlaceKind,
+} from '../src/world/settlements/grown/types';
 import { patchHeight, patchWater } from '../src/world/settlements/grown/groundPatch';
 import { Canvas } from './cityDraw';
 import { encodePng } from './png';
@@ -19,7 +25,7 @@ export interface View {
 /** A canvas over the plane, drawn at twice the size and halved, so that thin lines read. */
 export class PlanSheet {
   private readonly c: Canvas;
-  private readonly s: number;
+  readonly s: number;
   constructor(
     readonly view: View,
     readonly size: number,
@@ -214,10 +220,22 @@ function drawProp(d: PlanSheet, p: Prop): void {
 }
 
 /** Draws a plan; `eras` colors plots and houses by when they came. */
+/** What a settlement offers, a color to each kind of place (`PLACES=1` in grownPlans.preview.ts). */
+export const PLACE_COLORS: Partial<Record<PlaceKind, number>> = {
+  'notice board': 0xffffff,
+  forge: 0xe03020,
+  stall: 0xffa020,
+  'practice yard': 0x2050e0,
+  gate: 0x202020,
+  shrine: 0xb040d0,
+  bar: 0xffe030,
+  'high seat': 0x20c0c0,
+};
+
 export function drawPlan(
   plan: GrownPlan,
   patch: GroundPatch,
-  o: { view?: View; size?: number; eras?: boolean } = {},
+  o: { view?: View; size?: number; eras?: boolean; places?: boolean } = {},
 ): Buffer {
   const d = new PlanSheet(o.view ?? viewOf(plan), o.size ?? 1200);
   const g = plan.grown;
@@ -281,5 +299,21 @@ export function drawPlan(
     if (!o.eras) d.disk(g.lanterns[i]!, g.lanterns[i + 1]!, 0.3, 0xffd040);
   for (const l of plan.landmarks) if (l.building < 0) d.disk(l.x, l.y, 1.4, 0x2050c0);
   d.disk(g.founded.x, g.founded.y, 1.2, 0xd02020);
+  if (o.places) {
+    const r = 8 / d.s;
+    // The shops and workshops of what the city is known for.
+    for (const h of g.houses)
+      if (g.specialty && h.trade === g.specialty) {
+        d.disk(h.x, h.y, 1.25 * r, 0x101010);
+        d.disk(h.x, h.y, 0.95 * r, 0x30c040);
+      }
+    for (const p of g.places) {
+      const color = PLACE_COLORS[p.kind];
+      if (color === undefined) continue;
+      const small = p.kind === 'stall' ? 0.6 : 1;
+      d.disk(p.x, p.y, 1.25 * small * r, 0x101010);
+      d.disk(p.x, p.y, 0.95 * small * r, color);
+    }
+  }
   return d.png();
 }

@@ -9,6 +9,7 @@ import { Land } from './net';
 import { nearestOn, onLine, resample, sq } from './lines';
 import { mergeLots } from './lots';
 import { leastWay, worn } from './paths';
+import { SPECIALTIES } from '../specialties';
 import { apart, layWay, pathRule } from './streets';
 import { PORCH_ROOM } from './stylePack';
 import type { StylePack } from './stylePack';
@@ -41,6 +42,7 @@ function suits(t: Town, l: Lot, type: HouseType, far: number): number {
         1 + 2 * ring + near + 0.05 * (t.ground.height(x, y) - t.ground.height(t.site.x, t.site.y))
       );
     case 'hall':
+    case 'guildhall':
       return 1 + 2.4 * ring + near + 0.03 * front;
     case 'inn': {
       // Where the road comes in: the first lots of an arm, or on the square beside its mouth.
@@ -69,20 +71,41 @@ function suits(t: Town, l: Lot, type: HouseType, far: number): number {
   }
 }
 
+interface Wish {
+  type: HouseType;
+  trade: string | null;
+  k: number;
+  /** One of the houses of what the city is known for. */
+  known?: boolean;
+}
+
 /** Gives every service the pack asks for its lot. */
 export function claimServices(t: Town, past: SettlementPast): void {
   const people = t.input.population;
   const homes = t.lots.filter((l) => !l.gone && l.use === 'house');
   if (!homes.length) return;
   const far = homes.map((l) => l.net).sort((a, b) => a - b)[Math.floor(homes.length * 0.9)]!;
-  const list = t.pack.layout.services
-    .filter((s) => people >= s.from && t.pack.houses[s.type])
-    .flatMap((s) => {
+  const list: Wish[] = t.pack.layout.services
+    .filter((s) => people >= s.from && people < (s.to ?? Infinity) && t.pack.houses[s.type])
+    .flatMap((s): Wish[] => {
       const n = Math.max(1, Math.min(14, Math.floor((people / s.per) * (0.7 + 0.6 * past.wealth))));
       return Array.from({ length: n }, (_, k) => ({ ...s, k }));
     })
     // The first of each before the second of any.
     .sort((a, b) => a.k - b.k);
+  // What the city is known for: a street of its houses, once the first of everything has its lot.
+  const known = SPECIALTIES.find((s) => s.good === t.input.specialty);
+  if (known && t.pack.houses[known.house]) {
+    const n = Math.max(3, Math.min(7, Math.round(people / 3500)));
+    const first = list.findIndex((s) => s.k > 0);
+    const own = Array.from({ length: n }, (_, k) => ({
+      type: known.house,
+      trade: known.good,
+      k,
+      known: true,
+    }));
+    list.splice(first < 0 ? list.length : first, 0, ...own);
+  }
   /** What the ranking asks of every lot, found once. */
   const facts = new Map<Lot, { x: number; y: number; out: boolean }>();
   const factsOf = (l: Lot): { x: number; y: number; out: boolean } => {
@@ -94,6 +117,8 @@ export function claimServices(t: Town, past: SettlementPast): void {
     }
     return f;
   };
+  /** How far two of a kind keep apart (m): farther in a city, whose every quarter wants its own. */
+  const spread = Math.max(160, 0.33 * far);
   const placed = new Map<string, { x: number; y: number }[]>();
   for (const s of list) {
     if (s.type === 'mill') {
@@ -101,7 +126,7 @@ export function claimServices(t: Town, past: SettlementPast): void {
       continue;
     }
     const need = needs(t.pack, s.type);
-    const key = `${s.type}/${s.trade ?? ''}`;
+    const key = `${s.type}/${s.trade ?? ''}${s.known ? '/known' : ''}`;
     const others = placed.get(key) ?? [];
     const ranked = t.lots
       .filter((l) => !l.gone && !l.claim && l.use === 'house' && l.depth >= need.depth)
@@ -109,15 +134,19 @@ export function claimServices(t: Town, past: SettlementPast): void {
         const { x, y, out } = factsOf(l);
         let v = suits(t, l, s.type, far);
         // A second of the kind serves another part of the town.
-        for (const o of others)
-          v -= 2.6 * Math.max(0, 1 - Math.sqrt(sq(o.x - x) + sq(o.y - y)) / 160);
+        // The houses of one craft stand together.
+        const gone = others[0] ? Math.sqrt(sq(others[0].x - x) + sq(others[0].y - y)) : 0;
+        if (s.known) v -= gone / 25;
+        else
+          for (const o of others)
+            v -= 2.6 * Math.max(0, 1 - Math.sqrt(sq(o.x - x) + sq(o.y - y)) / spread);
         if (out) v -= s.type === 'inn' && s.k === 1 ? -1 : 0.8;
         v += 0.35 * t.ground.noise.noise(x / 9, y / 9, s.k + 0.5);
         return { l, v, x, y };
       })
       .sort((a, b) => b.v - a.v || a.l.index - b.l.index);
-    for (const c of ranked.slice(0, 24)) {
-      const lot = mergeLots(t, c.l, need.front, need.depth);
+    for (const c of ranked.slice(0, s.type === 'guildhall' ? undefined : 24)) {
+      const lot = mergeLots(t, c.l, need.front, need.depth, s.type === 'guildhall' ? 6 : 4);
       if (!lot) continue;
       lot.claim = { type: s.type, trade: s.trade };
       placed.set(key, [...others, { x: c.x, y: c.y }]);

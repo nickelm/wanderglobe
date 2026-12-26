@@ -286,8 +286,8 @@ export function meshHouse(
   const w = new Writer();
   const bit = 1 << lod;
   const colors = SLOTS.map((s) => rgbOf(b.colors[s]));
-  for (const p of b.parts) {
-    if (p.cls !== 'shell' && o.details === false) continue;
+  const part = (p: PartPlacement, details = o.details): void => {
+    if (p.cls !== 'shell' && details === false) return;
     const tints = p.tint
       ? SLOTS.map((s, i) => (p.tint![s] ? rgbOf(p.tint![s]) : colors[i]!))
       : colors;
@@ -295,27 +295,30 @@ export function meshHouse(
     if (lod >= 2) {
       const far = farDetail(p, o.kit ?? null);
       if (far) emit(w, b, far, tints, hash, true);
-      continue;
+      return;
     }
-    if (!(p.lods & bit)) continue;
+    if (!(p.lods & bit)) return;
     const g = geometryOf(p.part, lod);
-    if (g === null) continue;
+    if (g === null) return;
     const geometry = g ?? fallbackPart(p.part);
     if (p.cls !== 'shell') {
       // A door or a chimney turns with the house and stays square.
       const at = warpRigid(b.warp, p.at, p.turn, p.about);
       emit(w, b, loosen(geometry, { ...p, at: at.at, turn: at.turn }), tints, hash, false);
-      continue;
+      return;
     }
     let m = loosen(geometry, p);
     for (const c of p.clip ?? []) m = cutBy(m, b.clips[c]!.n, b.clips[c]!.d);
     emit(w, b, m, tints, hash, true);
-  }
+  };
+  for (const p of b.parts) part(p);
   for (const f of b.faces) if (f.lods & bit) emitFace(w, b, f, colors);
   for (const x of b.boxes) if (x.lods & bit) emitBox(w, b, x, colors, lod);
   if (o.interior && b.interior) {
     for (const f of b.interior.faces) if (f.lods & bit) emitFace(w, b, f, colors);
     for (const x of b.interior.boxes) if (x.lods & bit) emitBox(w, b, x, colors, lod);
+    // What stands in a room is merged with it.
+    for (const p of b.interior.parts) part(p, true);
   }
   return w.finish();
 }
