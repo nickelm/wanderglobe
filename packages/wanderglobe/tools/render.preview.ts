@@ -302,7 +302,8 @@ import type { DeformOperator, DeformPin } from '../src/world/edits/deform';
 import { DEFORM_SAMPLES, deformSample } from '../src/world/edits/deformStress';
 import type { DeformSample } from '../src/world/edits/deformStress';
 import { settlementInput, settlementWorld } from '../src/world/settlements/fromGraph';
-import type { SettlementWorld } from '../src/world/settlements/fromGraph';
+import { shoreTiles, shoreWater } from '../src/world/settlements/shore';
+import type { SettlementWorld, WorldGround } from '../src/world/settlements/fromGraph';
 import { SettlementFrame } from '../src/world/settlements/frame';
 import { planSettlement } from '../src/world/settlements/plan';
 import { segDist } from '../src/world/settlements/geom';
@@ -2660,8 +2661,9 @@ function greenStation(
   i: number,
   seed: WorldSeed,
   radius: number,
+  water: WorldGround['water'],
 ): { point: Vec3d; facing: number } | null {
-  const input = settlementInput(sw, i);
+  const input = settlementInput(sw, i, [], water);
   const plan = planSettlement(input, seed, { radius });
   let best: [number, number] | null = null;
   for (const b of plan.blocks) {
@@ -2711,8 +2713,9 @@ function gateStation(
   seed: WorldSeed,
   radius: number,
   gate: { back: number; aim: 'gate' | 'center' },
+  water: WorldGround['water'],
 ): { point: Vec3d; facing: number; gate: [number, number] } | null {
-  const input = settlementInput(sw, i);
+  const input = settlementInput(sw, i, [], water);
   const plan = planSettlement(input, seed, { radius });
   const ring = Math.max(plan.coreRadius, 1);
   const roads = [...input.arterials].sort((a, b) => a.roadClass - b.roadClass);
@@ -3568,6 +3571,7 @@ it('renders preview views', async () => {
     height: global.height,
     lake: global.finish.drainage.lakeDepth,
     n: global.n,
+    freeboard: (i, keys) => synth.freeboard(keys, synth.highWater(i)),
     biomeOf: (i) => built.world.maps.biome[built.graph.settlements.cells[i]!] ?? 0,
     rivers: riverIndex.segments,
     ...(riverIndex instanceof WaterIndex
@@ -5095,9 +5099,13 @@ it('renders preview views', async () => {
           si = i;
         }
       }
+      const shore = await shoreTiles(gateWorld, si, (i, keys) =>
+        synth.freeboard(keys, synth.highWater(i)),
+      );
+      const water = shore ? shoreWater(shore) : undefined;
       gateView = v.gate
-        ? gateStation(gateWorld, si, built.seed, params.radius, v.gate)
-        : greenStation(gateWorld, si, built.seed, params.radius);
+        ? gateStation(gateWorld, si, built.seed, params.radius, v.gate, water)
+        : greenStation(gateWorld, si, built.seed, params.radius, water);
       if (!gateView) {
         console.log(`${v.name}: no road leaves the ring of settlement ${si}; skipped`);
         continue;

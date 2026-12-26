@@ -49,6 +49,7 @@ import { RiverIndex } from '../src/world/riverIndex';
 import { SettlementFrame } from '../src/world/settlements/frame';
 import { CITY_POPULATION } from '../src/world/settlements/tiers';
 import { settlementInput, settlementWorld } from '../src/world/settlements/fromGraph';
+import { shoreTiles, shoreWater } from '../src/world/settlements/shore';
 import { BUILDING_FIELDS, packPlan } from '../src/world/settlements/pack';
 import type { PackedPlan } from '../src/world/settlements/pack';
 import { planSettlement } from '../src/world/settlements/plan';
@@ -591,8 +592,12 @@ it(
         if (walled && !order.includes(walled[0])) order.push(walled[0]);
         if (benchIndex >= 0) order.unshift(benchIndex);
         for (const i of order) {
+          const shore = await shoreTiles(sw, i, (s, keys) =>
+            synth.freeboard(keys, synth.highWater(s)),
+          );
+          const water = shore ? shoreWater(shore) : undefined;
           const plan = packPlan(
-            planSettlement(settlementInput(sw, i), built.seed, {
+            planSettlement(settlementInput(sw, i, [], water), built.seed, {
               radius: R,
               fieldSeed: canopySeed(built.seed),
             }),

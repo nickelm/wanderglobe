@@ -74,6 +74,7 @@ import { Biome, TileCover } from '../biomes';
 import { BasinCell } from '../drainage';
 import { emptyWaterBlock } from '../water/tileWater';
 import { FORESHORE, foreshoreWgsl, tideWords } from '../water/foreshore';
+import { Coast } from '../water/coast';
 import type { TileWater } from '../water/tileWater';
 import type { BareTile } from '../water/drawnGround';
 import { poolsWgsl } from '../water/poolsWgsl';
@@ -98,6 +99,8 @@ import { buildStampGates, stampLayout } from '../graph/landforms';
 import { landformStampsWgsl, stampsRise } from './landformStamps';
 import { exactKernel, prepareExact } from './exact/exactKernel';
 import { exactFloats } from './exact/exactF32';
+import { directionToCubeFace } from '../../core/coords';
+import type { CubeFaceUv } from '../../core/coords';
 import type { SettlementList } from '../graph/graph';
 import { builtUpRadius } from '../graph/urban';
 import type { PageJob, PageSummary, TilePagePool, TileSamplePool } from './tilePages';
@@ -502,6 +505,72 @@ export const LANDFORM_STAMPS_GENERATOR_21: Partial<typeof TILE_SYNTH_TUNING> = {
 /** Deepest level with baked tiles (about 48 m samples at R = 500 km). */
 export const MAX_BAKED_LEVEL = 6;
 
+/**
+ * The shore of a settlement. The kernel's ragged coast and its skerries move the shoreline by
+ * hundreds of meters, which would stand streets in the water; in a settlement's fold they sink no
+ * land under the sea, so the shore there is the global grid's own or farther out, and the land
+ * behind it stands over high water. High ground keeps its shape.
+ */
+export const SHORE_HOLD = {
+  /** The hold is whole out to this many built-up radii; it ends with the fold (`settlementFold`). */
+  whole: 1.15,
+  /** The ground's least height over the mean sea: half the tidal range and this much (m). */
+  over: 0.5,
+  /** From the shoreline the ground rises to that height over this width (m) of its own slope. */
+  bank: 60,
+  /** Land under the least height keeps this share of its own, so that it is no table. */
+  own: 0.3,
+  /** Land keeps its height up to this many least heights when the ragged coast or the skerries would sink it, */
+  keep: 4,
+  /** and this share of what it has above that. */
+  above: 0.15,
+  /** The sea floor off the held shore falls at most this many times as fast as it would. */
+  drop: 4,
+  /** Only a settlement whose fold the sea of the global grid comes this near (cells) is held. */
+  near: 7,
+};
+
+/** Which settlements the global grid's sea comes near, by `SHORE_HOLD.near`. */
+function shoresNear(
+  settlements: readonly TileSettlement[],
+  height: Float32Array,
+  n: number,
+  radius: number,
+  fold: readonly [number, number],
+): boolean[] {
+  const cell = ((Math.PI / 2) * radius) / n;
+  const step = (1.5 * cell) / radius;
+  const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
+  const c = new Vec3d();
+  const east = new Vec3d();
+  const north = new Vec3d();
+  const d = new Vec3d();
+  return settlements.map((s) => {
+    c.set(s.dir[0], s.dir[1], s.dir[2]);
+    // Any two directions across the center: which way they point does not matter.
+    if (Math.abs(c.y) < 0.9) east.set(c.z, 0, -c.x).normalize();
+    else east.set(0, -c.z, c.y).normalize();
+    north.set(
+      c.y * east.z - c.z * east.y,
+      c.z * east.x - c.x * east.z,
+      c.x * east.y - c.y * east.x,
+    );
+    const m = Math.ceil(((s.radius * (1 + fold[1]) + fold[0]) / cell + SHORE_HOLD.near) / 1.5);
+    for (let y = -m; y <= m; y++)
+      for (let x = -m; x <= m; x++) {
+        d.copy(c)
+          .addScaled(east, x * step)
+          .addScaled(north, y * step)
+          .normalize();
+        directionToCubeFace(d, uv);
+        const i = Math.min(n - 1, Math.floor(uv.u * n));
+        const j = Math.min(n - 1, Math.floor(uv.v * n));
+        if (height[(uv.face * n + j) * n + i]! <= 0) return true;
+      }
+    return false;
+  });
+}
+
 /** Lake level of a sample with no lake nearby. */
 export const NO_LAKE = -1e30;
 /** The same, in the half-float global table. */
@@ -699,29 +768,38 @@ export interface TileSynthOptions {
   /**
    * Villages, towns and cities, whose ground the hill country leaves at the global grid's
    * height (WP-2.41: they sit in the folds of the hills, on the ground their plans were made
-   * for); absent: none. `tileSettlements` makes them from the graph's list.
+   * for); absent: none. `tileSettlements` makes them from the graph's list. Every settlement's
+   * shore, the hamlets' too, is held over high water (`SHORE_HOLD`).
    */
   settlements?: readonly TileSettlement[];
 }
 
-/** A settlement the tile kernel's hill country keeps level (WP-2.41). */
+/** A settlement the tile kernel's hill country keeps level (WP-2.41), and its shore dry. */
 export interface TileSettlement {
   /** Unit direction of its center. */
   dir: readonly [number, number, number];
   /** Built-up radius (m). */
   radius: number;
+  /** A hamlet: its shore is held dry, but the hills and all else stay round it as they are. */
+  hamlet?: true;
 }
 
-/** The graph's villages, towns and cities as the tile kernel's level ground (WP-2.41). */
+/**
+ * The graph's settlements for the tile kernel, in the graph's order: villages, towns and cities,
+ * whose ground lies level (WP-2.41), then the hamlets.
+ */
 export function tileSettlements(list: SettlementList): TileSettlement[] {
-  const out: TileSettlement[] = [];
-  const n = settlementsAtLeast(list, VILLAGE_MIN_POPULATION);
-  for (let i = 0; i < n; i++)
-    out.push({
-      dir: [list.points[i * 3]!, list.points[i * 3 + 1]!, list.points[i * 3 + 2]!],
-      radius: builtUpRadius(list.population[i]!),
-    });
-  return out;
+  const villages = settlementsAtLeast(list, VILLAGE_MIN_POPULATION);
+  return Array.from(list.population, (population, i) => ({
+    dir: [list.points[i * 3]!, list.points[i * 3 + 1]!, list.points[i * 3 + 2]!],
+    radius: builtUpRadius(population),
+    ...(i < villages ? {} : { hamlet: true as const }),
+  }));
+}
+
+/** The settlements but the hamlets: those whose folds the hills, the stamps and the pools leave. */
+export function levelSettlements(list: readonly TileSettlement[]): TileSettlement[] {
+  return list.filter((s) => !s.hamlet);
 }
 
 /** A natural wonder shaped by the tile kernel. */
@@ -856,6 +934,8 @@ const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
 interface BareLevel {
   /** The sample spacing (m) there. */
   spacing: number;
+  /** Writes how high the ground stands over the water there (`TileSynthesizer.freeboard`). */
+  freeboard?: true;
 }
 
 /**
@@ -887,6 +967,38 @@ fn ${name}On(p: Spot${word ?? ''}) -> ${type} {
   let uv = p.uv;
 `,
 )}`;
+}
+
+/** WGSL for `shoreHold(d, tile)`, where and at what height the settlements' shores are held. */
+function shoreHoldWgsl(t: typeof TILE_SYNTH_TUNING, R: number): string {
+  return /* wgsl */ `
+// The folds of the settlements near the sea, hamlets too, in which the shore is held (x),
+// and the height the ground is held at there (m, y): where two meet, the mean by their folds.
+fn shoreHold(d: vec3f, tile: Tile) -> vec2f {
+  var fold = 0.0;
+  var sum = vec2f(0.0);
+  for (var k = 0u; k < (tile.settleCount >> 16u); k++) {
+    let o = (tile.settleStart + k) * SEG_FIELDS;
+    let r = segs[o + 3u];
+    if (segs[o + 4u] <= 0.0) { continue; }
+    let v = d - vec3f(segs[o], segs[o + 1u], segs[o + 2u]);
+    let far = (r * ${f(1 + t.settlementFold[1])} + ${f(t.settlementFold[0])}) * ${1.001 / R};
+    if (dot(v, v) > far * far) { continue; }
+    let w = 1.0 - smoothstep(r * ${f(SHORE_HOLD.whole)}, r * ${f(1 + t.settlementFold[1])} + ${f(t.settlementFold[0])}, length(v) * R);
+    fold = max(fold, w);
+    sum += vec2f(w * segs[o + 4u], w);
+  }
+  return vec2f(fold, sum.x / max(sum.y, 1e-6));
+}
+
+// How low the ragged coast and the skerries may take ground of height h where the shore is held at
+// \`least\`: low land not at all, high land most of the way, the sea floor in proportion.
+fn heldLow(h: f32, least: f32) -> f32 {
+  if (h < 0.0) { return ${f(SHORE_HOLD.drop)} * h; }
+  let top = ${f(SHORE_HOLD.keep)} * least;
+  return min(h, top) + ${f(SHORE_HOLD.above)} * max(h - top, 0.0);
+}
+`;
 }
 
 /**
@@ -924,10 +1036,11 @@ var<private> mrHillGain: f32 = 0.0;
 var<private> mrSwellAmp: f32 = 0.0;`
       : ''
   }
-// The settlements' folds: 1 within a built-up radius, fading to 0 over the fold's margin.
+// The folds of the settlements but the hamlets, which come last: 1 within a built-up radius,
+// fading to 0 over the fold's margin.
 fn settlementFold(d: vec3f, tile: Tile) -> f32 {
   var fold = 0.0;
-  for (var k = 0u; k < tile.settleCount; k++) {
+  for (var k = 0u; k < (tile.settleCount & 0xffffu); k++) {
     let o = (tile.settleStart + k) * SEG_FIELDS;
     let r = segs[o + 3u];
     ${
@@ -1135,8 +1248,8 @@ export class TileSynthesizer {
   readonly drawing: () => GPUComputePipeline;
   /** The kernel's text; for `bare`, the ground without water on the tiles of one level. */
   private readonly source: (bare: BareLevel | null) => string;
-  /** The bare kernels' texts, by level. */
-  private readonly bareTexts = new Map<number, string>();
+  /** The bare kernels' texts, by level, and the freeboard's. */
+  private readonly bareTexts = new Map<string, string>();
   /** The global cells' words before the tide's bits, until a plan brings them (water/foreshore.ts). */
   private words: Uint32Array | null = null;
   /** The rivers, and the plan's reaches; whether the kernel was built for a plan and its pools. */
@@ -1154,6 +1267,12 @@ export class TileSynthesizer {
   private readonly firstWavelength: number;
   /** The settlements whose ground the kernels fold level. */
   readonly settlements: readonly TileSettlement[];
+  /** High water (m over the mean sea) at each: half the tidal range. */
+  private readonly highWaters: Float32Array;
+  /** The height (m) their shores are held at: `SHORE_HOLD.over` over high water, 0 far from the sea. */
+  private readonly shoreHeights: Float32Array;
+  /** Those the kernels read: all but the hamlets far from the sea. */
+  private readonly folds: readonly number[];
   /** The geological record whose columns the strata words name (null without the remap). */
   readonly geology: GeologyRecord | null;
 
@@ -1170,6 +1289,20 @@ export class TileSynthesizer {
     const R = opts.radius;
     this.firstWavelength = (t.firstOctaveCells * ((Math.PI / 2) * R)) / grid.n;
     this.settlements = opts.settlements ?? [];
+    if (this.settlements.some((s, i, l) => l[i - 1]?.hamlet && !s.hamlet))
+      throw new RangeError('The hamlets come last in the settlements');
+    // The sea's own field, from the global grid alone: the plan's tide (water/foreshore.ts) comes
+    // later than the bare ground, which holds the shore at the same height.
+    const sea = this.settlements.length > 0 ? new Coast(opts.height, grid.n, R, opts.seed) : null;
+    const at = new Vec3d();
+    this.highWaters = Float32Array.from(
+      this.settlements,
+      ({ dir }) => 0.5 * sea!.tidalRange(at.set(dir[0], dir[1], dir[2])),
+    );
+    const near = shoresNear(this.settlements, opts.height, grid.n, R, t.settlementFold);
+    this.shoreHeights = this.highWaters.map((h, i) => (near[i] ? h + SHORE_HOLD.over : 0));
+    // An inland hamlet asks nothing of the kernel.
+    this.folds = this.settlements.flatMap((s, i) => (s.hamlet && !near[i] ? [] : [i]));
 
     const r = rng(opts.seed, 'tiles');
     // The noise tables, then the layered rock's warp and its record (WP-2.71): one buffer, since
@@ -1234,7 +1367,7 @@ export class TileSynthesizer {
           lakeDepth: opts.lakeDepth,
           lithology: opts.lithology,
           province: opts.province,
-          settlements: this.settlements,
+          settlements: levelSettlements(this.settlements),
           iceSheetKettles: pools,
         })
       : null;
@@ -1344,7 +1477,8 @@ struct Tile { face: i32, level: i32, x: i32, y: i32, segStart: u32, segCount: u3
   // The water plan's block (water/tileWater.ts) and its pools' (water/pools.ts): their first words
   // in segs.
   water: u32, pools: u32,
-  // 1 where the coast has its foreshore: with the plan's tide (water/foreshore.ts).
+  // 1 where the coast has its foreshore: with the plan's tide (water/foreshore.ts). For a tile's
+  // freeboard, high water (m), as the bits of an f32.
   tide: u32 };
 @group(0) @binding(0) var<storage, read> perm: array<u32>;
 @group(0) @binding(1) var<storage, read> gHeight: array<f32>;
@@ -1509,6 +1643,7 @@ fn gully(q: vec3f, t: vec3f, salt: u32${only(', more: bool')}) -> vec2f {
   return vec2f(sum, dsum) / max(wsum, 1e-6);
 }
 
+${shoreHoldWgsl(t, R)}
 ${t.hillRelief > 0 ? hillCountryWgsl(t, R, bare) : ''}
 ${micro ? microReliefWgsl(R) : ''}
 ${
@@ -2145,6 +2280,8 @@ ${
   // about coastShift m (scaled by the local slope): headlands, coves, inlets and
   // offshore rocks. Not in lakes.
   var beachW = 0.0;
+  // How far a settlement holds its shore here, and at what height.
+  let hold = shoreHold(d, tile);
 ${drawn(`  var rockyShore = 0.0;`)}${
         drawnWater && t.foreshore > 0
           ? `
@@ -2175,7 +2312,18 @@ ${
       cl *= 0.47;
       ca *= 0.6;
     }
-    h += amp * cnoise * coastW;
+    let ragged = amp * cnoise * coastW;
+    if (hold.x > 0.0 && ragged < 0.0) {
+      // Where a settlement holds its shore, the noise takes land no lower than \`low\`, and the sea
+      // floor falls from the same shoreline.
+      let low = heldLow(h, hold.y);
+      let k = min(0.5 * abs(h), 1.0) + 0.01;
+      let sunk = h + ragged;
+      let u = clamp(0.5 + 0.5 * (sunk - low) / k, 0.0, 1.0);
+      h = mix(sunk, mix(low, sunk, u) + k * u * (1.0 - u), hold.x);
+    } else {
+      h += ragged;
+    }
 
     // Coastal profile: headlands are cut into cliffs and sand fills the
     // coves between them. A monotone map of the height near sea level, so the
@@ -2222,7 +2370,7 @@ ${
         let s = ${f(FORESHORE.slope)} * cslope * pow(clamp(0.5 * tide.x / hb, 0.01, 1.0), 1.0 - 1.0 / p);
         foreshoreK = foreshoreSlope(tide, s);
         tideRange = tide.x;
-        ${t.hillRelief > 0 ? 'foreshore *= 1.0 - settlementFold(d, tile);' : ''}
+        foreshore *= 1.0 - hold.x;
       }
     }
 `
@@ -2330,7 +2478,7 @@ ${drawn(`
     // The sea floor shoals toward the shore whatever its depth; land is flattened.
     let floor = select(base * ${f(t.skerryShelf)}, -${f(t.skerrySeaDepth)} * (1.0 - masks.z) - 4.0, base <= 0.0);
     let shelf = floor + ${f(t.skerryHeight)} * knob;
-    h = mix(h, shelf, skerry);
+    h = mix(h, mix(shelf, max(shelf, heldLow(h, hold.y)), hold.x), skerry);
 ${drawn(`    // New islands are bare, ice-polished rock, with pines on the higher knobs.
     if (h > 0.0 && biomeOut <= ${Biome.SeaIce}u) {
       biomeOut = ${Biome.Alpine}u;
@@ -2371,6 +2519,17 @@ ${
 ${drawn(`    reefed = w;
     if (h > 0.0) { biomeOut = ${Biome.HotDesert}u; forest = 0.0; }
 `)}  }
+  // A settlement's ground lies over high water: from the shoreline of the global grid it rises by
+  // a bank to the least height, and lower land than that keeps a share of its own.
+  if (hold.x > 0.0 && base > 0.0 && base < 40.0 && lakeLevel < NO_LAKE * 0.5) {
+    let rise = smoothstep(0.0, max(0.05, ${f(SHORE_HOLD.bank)} * globalSlope), base);
+    let least = rise * hold.y + ${f(SHORE_HOLD.own)} * min(base, 3.0 * hold.y);
+    // The greater of the two, rounded where they meet.
+    let k = 0.5 * rise + 0.01;
+    let u = clamp(0.5 + 0.5 * (h - least) / k, 0.0, 1.0);
+    let held = mix(least, h, u) + k * u * (1.0 - u);
+    h = mix(h, held, hold.x);
+  }
 
 ${
   drawnWater
@@ -2496,7 +2655,7 @@ ${patches}`)}    // Not on skerry coasts, whose low ground is ice-polished rock.
     // Low coasts are flat enough at three times the slope a floodplain needs.
     let flatHere = select(flatW, 1.0 - smoothstep(3.0 * ${f(t.marshSlope[0])}, 3.0 * ${f(t.marshSlope[1])}, globalSlope), salt > 0.5);
     let marsh = smoothstep(0.0, 0.45, wetClimate * flatHere * patches * near${drawn(' * (1.0 - riverCover)')}
-      * (1.0 - smoothstep(0.0, 0.2, skerry)));
+      * (1.0 - smoothstep(0.0, 0.2, skerry)) * (1.0 - hold.x));
     if (marsh > 0.0 && water > NO_LAKE * 0.5${only(` && (word & 0xffu) != ${Biome.IceSheet}u`)}) {
       var pool = 0.0;
       var pl = ${f(t.marshPool)};
@@ -2513,7 +2672,7 @@ ${patches}`)}    // Not on skerry coasts, whose low ground is ice-polished rock.
       // Ground below the table elsewhere in the marsh's reach (a carved bank) is raised
       // just above it first, so only the pools' noise makes water.
       h = mix(max(h, water + 0.4), ground, smoothstep(0.0, 0.25, marsh));
-${drawn(`      lakeOut = water;
+${bare?.freeboard ? '      lakeOut = water;\n' : ''}${drawn(`      lakeOut = water;
       if (marsh > 0.2) {
         biomeOut = ${TileCover.Marsh}u;
         // Reeds and sedge, a few trees; mangroves on warm coasts.
@@ -2549,7 +2708,9 @@ ${
           : ''
       }${
         bare
-          ? '  outSample[slot] = h;'
+          ? bare.freeboard
+            ? '  outSample[slot] = min(h - bitcast<f32>(tile.tide), h - lakeOut);'
+            : '  outSample[slot] = h;'
           : `  // River banks: ground just outside a channel and within about a
   // meter and a half of its water is a bar, sand on lowland rivers and gravel on steep
   // or glacial ones, in patches that alternate along and across the river (point
@@ -2607,8 +2768,7 @@ ${
    * reaches none of its samples, so neighboring tiles agree on the samples they share.
    */
   private settlementsForTile(k: TileKey): number[] {
-    const list = this.settlements;
-    if (list.length === 0 || this.tuning.hillRelief === 0) return [];
+    if (this.folds.length === 0) return [];
     const [m0, m1] = this.tuning.settlementFold;
     const c = tileSampleDirection(k, TILE_TEXELS / 2, TILE_TEXELS / 2);
     let capCos = 1;
@@ -2625,13 +2785,31 @@ ${
     const cap = exact.acos(Math.min(1, capCos));
     const R = this.opts.radius;
     const out: number[] = [];
-    list.forEach((st, i) => {
+    for (const i of this.folds) {
+      const st = this.settlements[i]!;
       const reach = (st.radius * (1 + m1) + m0) / R;
       const dot = c.x * st.dir[0] + c.y * st.dir[1] + c.z * st.dir[2];
       // A little slack over the cap: the kernel's distances are float32.
       if (exact.acos(Math.min(1, dot)) <= cap + reach + 200 / R) out.push(i);
-    });
+    }
     return out;
+  }
+
+  /** A tile's settlements as the kernels count them: those that level the hills, then all of them. */
+  private settleCounts(ids: readonly number[]): number {
+    const hamlet = ids.findIndex((i) => this.settlements[i]!.hamlet);
+    return (hamlet < 0 ? ids.length : hamlet) | (ids.length << 16);
+  }
+
+  /** A settlement's record in `segs`. */
+  private settleRecord(id: number): number[] {
+    const { dir, radius } = this.settlements[id]!;
+    return [dir[0], dir[1], dir[2], radius, this.shoreHeights[id]!];
+  }
+
+  /** High water (m over the mean sea) at settlement `id`. */
+  highWater(id: number): number {
+    return this.highWaters[id]!;
   }
 
   /** Detail octaves at a level (0 at and above the global grid's resolution). */
@@ -2691,11 +2869,13 @@ ${
   }
 
   /** The WGSL of the bare ground's kernel on the tiles of a level, before the exact rewrite. */
-  bareWgsl(level: number): string {
-    let text = this.bareTexts.get(level);
+  bareWgsl(level: number, freeboard = false): string {
+    const key = `${level}${freeboard ? ' freeboard' : ''}`;
+    let text = this.bareTexts.get(key);
     if (!text) {
-      text = this.source({ spacing: sampleSpacing(level, this.opts.radius) });
-      this.bareTexts.set(level, text);
+      const spacing = sampleSpacing(level, this.opts.radius);
+      text = this.source(freeboard ? { spacing, freeboard } : { spacing });
+      this.bareTexts.set(key, text);
     }
     return text;
   }
@@ -2707,6 +2887,24 @@ ${
    * the GPU raised an error meanwhile. `inexact` runs the text as it is, for comparison.
    */
   async bare(keys: readonly TileKey[], inexact = false): Promise<BareTile[]> {
+    return this.exactHeights(keys, null, inexact);
+  }
+
+  /**
+   * How high (m) the ground of `bare` stands over the water that is drawn on it: over the sea at
+   * `high` m, over a lake or a marsh's pool at its own level; 0 and less is under water. The same
+   * kernel's text, so that what asks where the land is dry (the settlements' planner) sees the
+   * shore that is drawn; exact too. The rivers and the plan's ponds are not in it.
+   */
+  async freeboard(keys: readonly TileKey[], high: number): Promise<BareTile[]> {
+    return this.exactHeights(keys, high, false);
+  }
+
+  private async exactHeights(
+    keys: readonly TileKey[],
+    high: number | null,
+    inexact: boolean,
+  ): Promise<BareTile[]> {
     if (keys.length === 0) return [];
     const gpu = this.grid.gpu;
     const since = gpu.mark();
@@ -2716,13 +2914,14 @@ ${
     for (const level of new Set(keys.map((k) => k.level))) {
       if (level > MAX_BAKED_LEVEL) throw new RangeError(`Level ${level} > ${MAX_BAKED_LEVEL}`);
       const all = keys.flatMap((k, i) => (k.level === level ? [i] : []));
-      const code = this.bareWgsl(level);
+      const code = this.bareWgsl(level, high !== null);
       const kernel = inexact ? gpu.kernel(code) : exactKernel(gpu, code);
       for (let first = 0; first < all.length; first += most) {
         const at = all.slice(first, first + most);
         const batch = this.dispatchBare(
           kernel,
           at.map((i) => keys[i]!),
+          high ?? 0,
         );
         const heights = new Float32Array(await gpu.read(batch));
         batch.destroy();
@@ -2736,23 +2935,27 @@ ${
   }
 
   /** Records a bare kernel for `keys` and returns its output, TILE_STRIDE² f32 per tile (caller destroys). */
-  private dispatchBare(kernel: GPUComputePipeline, keys: readonly TileKey[]): GPUBuffer {
+  private dispatchBare(
+    kernel: GPUComputePipeline,
+    keys: readonly TileKey[],
+    high: number,
+  ): GPUBuffer {
     const gpu = this.grid.gpu;
     const tileWords = new Int32Array(keys.length * TILE_WORDS);
     const settled = keys.map((k) => this.settlementsForTile(k));
     const count = settled.reduce((s, ids) => s + ids.length, 0);
     const segData = new Float32Array(Math.max(1, count) * RIVER_SEGMENT_FIELDS);
+    const highBits = new Int32Array(exactFloats(new Float32Array([high])).buffer)[0]!;
     let at = 0;
     keys.forEach((k, slot) => {
       const w = slot * TILE_WORDS;
       tileWords.set([k.face, k.level, k.x, k.y], w);
       tileWords[w + 6] = this.octavesAt(k.level);
       tileWords[w + 9] = at;
-      tileWords[w + 10] = settled[slot]!.length;
-      for (const id of settled[slot]!) {
-        const st = this.settlements[id]!;
-        segData.set([...st.dir, st.radius], at++ * RIVER_SEGMENT_FIELDS);
-      }
+      tileWords[w + 10] = this.settleCounts(settled[slot]!);
+      tileWords[w + 13] = highBits;
+      for (const id of settled[slot]!)
+        segData.set(this.settleRecord(id), at++ * RIVER_SEGMENT_FIELDS);
     });
     const tilesBuf = gpu.storageFrom(tileWords, 'tiles.bareParams');
     const segBuf = gpu.storageFrom(exactFloats(segData), 'tiles.bareFolds');
@@ -2897,7 +3100,7 @@ ${
     let settleAt = deltaAt;
     settleIds.forEach((ids, slot) => {
       tileWords[slot * TILE_WORDS + 9] = settleAt;
-      tileWords[slot * TILE_WORDS + 10] = ids.length;
+      tileWords[slot * TILE_WORDS + 10] = this.settleCounts(ids);
       settleAt += ids.length;
     });
     // The water plan's blocks last: a table of bins and the reaches' records, per tile.
@@ -2942,8 +3145,7 @@ ${
 
     for (const ids of settleIds) {
       for (const id of ids) {
-        const st = this.settlements[id]!;
-        segData.set([st.dir[0], st.dir[1], st.dir[2], st.radius], at * RIVER_SEGMENT_FIELDS);
+        segData.set(this.settleRecord(id), at * RIVER_SEGMENT_FIELDS);
         at++;
       }
     }

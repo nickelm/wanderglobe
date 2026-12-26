@@ -8,7 +8,14 @@
  * SwiftShader takes over 8 GB to compile the drawing kernel, so what compares with it runs elsewhere.
  */
 import { afterAll, describe, expect, it } from 'vitest';
-import { tileForDirection, tileKeyString, TILE_STRIDE } from '../../src/core/tiles';
+import {
+  tileForDirection,
+  tileKeyString,
+  tileSampleDirection,
+  tileSampleIndex,
+  TILE_STRIDE,
+  TILE_TEXELS,
+} from '../../src/core/tiles';
 import type { TileKey } from '../../src/core/tiles';
 import { Vec3d } from '../../src/core/vec3d';
 import { Biome } from '../../src/world/biomes';
@@ -24,10 +31,11 @@ import { DEFAULT_PLANET_PARAMS } from '../../src/world/params';
 import { generateWorld } from '../../src/world/pipeline';
 import { RiverIndex } from '../../src/world/riverIndex';
 import { cellCenterDirection } from '../../src/world/rivers';
+import { splineMapSampler } from '../../src/world/water/ground';
 import { fingerprintOf } from '../../src/world/water/fingerprint';
 import { testGpu } from './device';
 
-const FINGERPRINTS = { 3: '145181d70b40a18a', 6: 'acd66877c4c4f9a0' };
+const FINGERPRINTS = { 3: '145181d70b40a18a', 6: 'acd66877c4c4f9a0', shores: '572a48bb3fd45e46' };
 
 const gpu = await testGpu();
 const own: ExactMode = gpu ? await prepareExact(gpu) : 'guarded';
@@ -77,13 +85,26 @@ describe.skipIf(!gpu)('the bare ground (GPU)', async () => {
       })
     : [];
   const settlements: TileSettlement[] = g
-    ? [3, 40, 90].map((nth) => {
-        const d = at(cell(kinds.plain!, nth));
-        return { dir: [d.x, d.y, d.z], radius: 900 };
-      })
+    ? [
+        ...[3, 40, 90].map((nth) => {
+          const d = at(cell(kinds.plain!, nth));
+          return { dir: [d.x, d.y, d.z] as const, radius: 900 };
+        }),
+        // On the shore: two towns and two hamlets, which come last.
+        ...[4, 11, 17, 23].map((nth, i) => {
+          const d = at(cell(kinds['low coast']!, nth));
+          const dir = [d.x, d.y, d.z] as const;
+          return i < 2 ? { dir, radius: 900 } : { dir, radius: 85, hamlet: true as const };
+        }),
+      ]
     : [];
+  const shores = settlements.slice(3);
 
-  const make = (tuning?: Partial<typeof TILE_SYNTH_TUNING>, rock = true) =>
+  const make = (
+    tuning?: Partial<typeof TILE_SYNTH_TUNING>,
+    rock = true,
+    settled: readonly TileSettlement[] = settlements,
+  ) =>
     new TileSynthesizer(g!.grid, {
       seed: params.seed,
       reliefScale: params.reliefScale,
@@ -102,10 +123,12 @@ describe.skipIf(!gpu)('the bare ground (GPU)', async () => {
       index: new RiverIndex(g!.finish.rivers, { height: g!.height, radius: params.radius }),
       water: 'planned',
       wonders,
-      settlements,
+      settlements: settled,
       tuning,
     });
   const synth = g ? make() : null;
+  // Without the settlements of the shore, whose tiles have a fingerprint of their own.
+  const inland = g ? make(undefined, true, settlements.slice(0, 3)) : null;
 
   /** The tiles of a level round every kind of ground, the wonders and the settlements. */
   const tiles = (level: number): TileKey[] => {
@@ -183,6 +206,78 @@ describe.skipIf(!gpu)('the bare ground (GPU)', async () => {
     300_000,
   );
 
+  it.skipIf(swift)(
+    'gives the height over the water that is drawn, bit for bit',
+    async () => {
+      const high = 0.75;
+      const keys = tiles(6);
+      let wet = 0;
+      let lakes = 0;
+      let differ = 0;
+      for (let i = 0; i < keys.length; i += 8) {
+        const some = keys.slice(i, i + 8);
+        const drawn = await synth!.dry(some, true);
+        (await synth!.freeboard(some, high)).forEach(({ height }, k) => {
+          const { height: h, lake } = drawn[k]!;
+          height.forEach((z, q) => {
+            if (z <= 0) wet++;
+            if (z <= 0 && h[q]! > high) lakes++;
+            const over = Math.min(Math.fround(h[q]! - high), Math.fround(h[q]! - lake[q]!));
+            if (z !== over) differ++;
+          });
+        });
+      }
+      expect(differ).toBe(0);
+      expect(wet).toBeGreaterThan(1000);
+      expect(lakes).toBeGreaterThan(100);
+    },
+    600_000,
+  );
+
+  it("holds a settlement's shore over high water, and builds no wall at its edge", async () => {
+    const wild = make(undefined, true, []);
+    const globalAt = splineMapSampler(g!.height, N);
+    let raised = 0;
+    for (const [k, s] of shores.entries()) {
+      const id = 3 + k;
+      const c = new Vec3d(...s.dir);
+      const key = tileForDirection(c, 6);
+      const [held] = await synth!.bare([key]);
+      const [was] = await wild.bare([key]);
+      const least = synth!.highWater(id);
+      let land = 0;
+      let dry = 0;
+      let rise = 0;
+      for (let j = 0; j < TILE_TEXELS; j++)
+        for (let i = 0; i < TILE_TEXELS; i++) {
+          const d = tileSampleDirection(key, i, j);
+          const far = d.distanceTo(c) * params.radius;
+          const q = tileSampleIndex(i, j);
+          const h = held!.height[q]!;
+          if (far > 1.6 * s.radius + 360) {
+            // Out of the folds nothing moves.
+            if (
+              settlements.every(
+                (o) => new Vec3d(...o.dir).distanceTo(d) * params.radius > 1.6 * o.radius + 360,
+              )
+            )
+              expect(h).toBe(was!.height[q]);
+            continue;
+          }
+          raised = Math.max(raised, h - was!.height[q]!);
+          rise = Math.max(rise, h - held!.height[tileSampleIndex(i + 1, j)]!);
+          if (far > s.radius) continue;
+          // The land of the global grid, off its shoreline.
+          if (globalAt(d) < 3) continue;
+          land++;
+          if (h > least) dry++;
+        }
+      if (land > 0) expect(dry / land, `settlement ${id}`).toBe(1);
+      expect(rise, `settlement ${id}`).toBeLessThan(60);
+    }
+    expect(raised).toBeGreaterThan(1);
+  }, 300_000);
+
   it('leaves out what the tiles of a level cannot draw', () => {
     const wide = synth!.bareWgsl(3);
     const fine = synth!.bareWgsl(6);
@@ -201,13 +296,12 @@ describe.skipIf(!gpu)('the bare ground (GPU)', async () => {
     }
   }, 300_000);
 
-  /** The first tiles of a level in one array. */
-  const heights = async (level: number, count: number, inexact = false) => {
-    const keys = tiles(level).slice(0, count);
+  /** The tiles' heights in one array. */
+  const heights = async (s: TileSynthesizer, keys: readonly TileKey[], inexact = false) => {
     const size = TILE_STRIDE * TILE_STRIDE;
     const out = new Float32Array(keys.length * size);
     for (let i = 0; i < keys.length; i += 4)
-      (await synth!.bare(keys.slice(i, i + 4), inexact)).forEach((t, k) =>
+      (await s.bare(keys.slice(i, i + 4), inexact)).forEach((t, k) =>
         out.set(t.height, (i + k) * size),
       );
     return out;
@@ -215,21 +309,25 @@ describe.skipIf(!gpu)('the bare ground (GPU)', async () => {
 
   it('has the fingerprints of every GPU in its exact form', async () => {
     const prints: Record<string, string> = {};
-    for (const level of [3, 6]) {
-      const exact = await heights(level, 24);
-      prints[level] = fingerprintOf(exact);
+    for (const [name, s, keys] of [
+      ['3', inland!, tiles(3).slice(0, 24)],
+      ['6', inland!, tiles(6).slice(0, 24)],
+      ['shores', synth!, shores.map((t) => tileForDirection(new Vec3d(...t.dir), 6))],
+    ] as const) {
+      const exact = await heights(s, keys);
+      prints[name] = fingerprintOf(exact);
       // The ground of the plain kernel, but for its rounding.
-      const plain = await heights(level, 24, true);
+      const plain = await heights(s, keys, true);
       const offs = exact.map((h, q) => Math.abs(h - plain[q]!)).sort();
-      expect(offs[Math.floor(0.9 * offs.length)], `level ${level}`).toBeLessThan(2);
+      expect(offs[Math.floor(0.9 * offs.length)], name).toBeLessThan(2);
     }
     expect(prints).toEqual(FINGERPRINTS);
   }, 600_000);
 
   it('has them in integers too', async () => {
-    const guarded = fingerprintOf(await heights(3, 4));
+    const guarded = fingerprintOf(await heights(synth!, tiles(3).slice(0, 4)));
     await prepareExact(gpu!, 'integer');
-    const integer = fingerprintOf(await heights(3, 4));
+    const integer = fingerprintOf(await heights(synth!, tiles(3).slice(0, 4)));
     await prepareExact(gpu!, own);
     expect(integer).toBe(guarded);
   }, 600_000);
