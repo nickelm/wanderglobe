@@ -6,6 +6,8 @@ import type { WorldSeed } from '../core/rng';
 import { Vec3d } from '../core/vec3d';
 import { globalMapSampler } from '../world/edits/samplers';
 import { SettlementFrame } from '../world/settlements/frame';
+import { growSettlement } from '../world/settlements/grown';
+import { packForStyle } from '../world/settlements/grown/packs';
 import { chunkField, FieldIndex, packedBuffers, packPlan } from '../world/settlements/pack';
 import { planSettlement } from '../world/settlements/plan';
 import type { SettlementGround } from '../world/settlements/types';
@@ -37,8 +39,14 @@ export class CityCore {
       if (msg.type === 'plan') {
         const t0 = performance.now();
         const input = { ...msg.input, ground: this.ground(msg.input.center) };
+        const pack = msg.patch ? packForStyle(input.style) : null;
         const plan = packPlan(
-          planSettlement(input, this.seed, { radius: this.radius, fieldSeed: this.fieldSeed }),
+          pack
+            ? growSettlement(input, msg.patch!, this.seed, pack, {
+                radius: this.radius,
+                ...(msg.past ? { past: msg.past } : {}),
+              })
+            : planSettlement(input, this.seed, { radius: this.radius, fieldSeed: this.fieldSeed }),
         );
         this.indices.delete(plan.key);
         this.indices.set(plan.key, new FieldIndex(plan));

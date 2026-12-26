@@ -49,6 +49,7 @@ const GROUND_COLOR: Record<number, number> = {
   [Ground.Gravel]: 0xa89f8e,
   [Ground.Green]: 0x7fa860,
   [Ground.Cemetery]: 0x8a9a78,
+  [Ground.Croft]: 0xa9c088,
 };
 
 function drawPlan(plan: SettlementPlan, extent: number, file: string, size = 1400): void {

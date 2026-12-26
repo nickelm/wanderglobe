@@ -1055,8 +1055,9 @@ function decodeWidth(wa: F, wb: F, t: F): { signed: F; halfWidth: F; code: F } {
  * Light lists in three tiers, so coarse meshes loop over few lights:
  * per face (level 0) only lights of at least TIER_RADIUS[0], per level-1
  * tile (levels 1–2) those of at least TIER_RADIUS[1], per level-3 tile
- * (levels 3 and finer) every light. Villages below a tier show there through
- * the rural glow instead.
+ * (levels 3 to 5) every light. Villages below a tier show there through
+ * the rural glow instead. Per level-6 tile (levels 6 and finer) every light again, and the
+ * hamlets' ground (`BUILT_HAMLET`, P-065), whose thousands would burden a coarser list.
  */
 /** Dark shoulders along wide concrete: width (m), least width on screen (px). */
 export const SHOULDER_WIDTH = 12;
@@ -1064,7 +1065,7 @@ export const SHOULDER_PIXELS = 2;
 /** Concrete half-widths (m) above this get shoulders: wide paved yards, not lanes. */
 export const SHOULDER_MIN_HALF = 15;
 
-export const LIGHT_LEVELS = [0, 1, 3] as const;
+export const LIGHT_LEVELS = [0, 1, 3, 6] as const;
 /**
  * The widest the edge noise makes a built-up patch: a disk's radius times up to 1.25, an
  * outline's up to 1.1 (`LightShading.sample`'s `wobble` and the outline's factor).
@@ -1072,7 +1073,7 @@ export const LIGHT_LEVELS = [0, 1, 3] as const;
 const LIGHT_WOBBLE_MAX = 1.25;
 const LIGHT_OUTLINE_NOISE_MAX = 1.1;
 export const LIGHT_LEVEL = 1;
-const TIER_RADIUS = [5000, 2000, 0];
+const TIER_RADIUS = [5000, 2000, 0, 0];
 
 export class LightTables {
   /** Two vec4 per light: (direction, radius), (intensity, built-up radius, kind, extra). */
@@ -1092,13 +1093,21 @@ export class LightTables {
   readonly reach: Float32Array;
   private readonly ranges = new Map<string, RiverRange>();
 
-  constructor(lights: Float32Array, radius: number, outlines?: Float32Array, info?: Float32Array) {
+  constructor(
+    towns: Float32Array,
+    radius: number,
+    outlines?: Float32Array,
+    info?: Float32Array,
+    hamlets: Float32Array = new Float32Array(0),
+  ) {
+    const lights = new Float32Array(towns.length + hamlets.length);
+    lights.set(towns);
+    lights.set(hamlets, towns.length);
+    const firstHamlet = towns.length / 8;
     this.lights = lights.length ? lights : new Float32Array(8);
     this.outlines = outlines?.length ? outlines : new Float32Array(1);
-    this.info =
-      info && info.length === (this.lights.length / 8) * 4
-        ? info
-        : new Float32Array((this.lights.length / 8) * 4);
+    this.info = new Float32Array((this.lights.length / 8) * 4);
+    if (info && info.length === (towns.length / 8) * 4) this.info.set(info);
     const count = lights.length / 8;
     this.reach = new Float32Array(Math.max(1, count));
     for (let i = 0; i < count; i++) {
@@ -1122,17 +1131,20 @@ export class LightTables {
       const { east, north } = localFrame(p);
       LIGHT_LEVELS.forEach((level, tier) => {
         if (r < TIER_RADIUS[tier]!) return;
-        const keys = new Set<string>();
-        for (let k = -1; k < 8; k++) {
-          q.copy(p);
-          if (k >= 0) {
-            const a = (k / 8) * 2 * Math.PI;
-            q.addScaled(east, reach * Math.cos(a))
-              .addScaled(north, reach * Math.sin(a))
+        if (i >= firstHamlet && tier < LIGHT_LEVELS.length - 1) return;
+        const keys = new Set<string>([tileKeyString(tileForDirection(p, level))]);
+        // Rings no farther apart than half the tier's least tile, so none inside is missed.
+        const rings = Math.ceil(reach / (0.35 / (1 << level)));
+        for (let ring = 1; ring <= rings; ring++)
+          for (let k = 0; k < 8 * ring; k++) {
+            const a = (k / (8 * ring)) * 2 * Math.PI;
+            const at = (reach * ring) / rings;
+            q.copy(p)
+              .addScaled(east, at * Math.cos(a))
+              .addScaled(north, at * Math.sin(a))
               .normalize();
+            keys.add(tileKeyString(tileForDirection(q, level)));
           }
-          keys.add(tileKeyString(tileForDirection(q, level)));
-        }
         for (const key of keys) {
           let l = byTile.get(key);
           if (!l) byTile.set(key, (l = []));
@@ -1353,7 +1365,7 @@ export class LightShading {
     count: F,
     footprint: F,
     edgeNoise: F,
-    planned?: { city: CityGround; keep: F } | null,
+    planned?: { city: CityGround; keep: F; near: F } | null,
     /** 0 turns the reach test off, so every light in the list is evaluated (the benchmark's). */
     reachTest: F = float(1) as F,
   ): V4 {
@@ -1418,8 +1430,12 @@ export class LightShading {
             : float(1);
           const settled = select(b.z.lessThan(1.5), mix(halo, points, c).mul(own), float(1));
           total.addAssign(b.x.mul(x.mul(x)).mul(scale.mul(scale).mul(0.7).add(0.3)).mul(settled));
+          // A hamlet's disc shows its plan near the camera, and nothing without one.
+          const hamlet = planned
+            ? planned.city.planned(id).mul(planned.near)
+            : (float(0) as unknown as F);
           If(b.z.lessThan(0.5), () => {
-            town.assign(max(town, c));
+            town.assign(max(town, c.mul(select(b.z.greaterThan(0.1), hamlet, float(1)))));
           }).ElseIf(b.z.lessThan(1.5), () => {
             industry.assign(max(industry, c));
           });

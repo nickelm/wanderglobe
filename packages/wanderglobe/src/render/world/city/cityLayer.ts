@@ -36,11 +36,13 @@ import {
   attribute,
   min,
   clamp,
+  Discard,
   dot,
   float,
   floor,
   fract,
   Fn,
+  If,
   length,
   mix,
   modelWorldMatrix,
@@ -77,14 +79,18 @@ import { BUILDING_FIELDS, CHUNK, MASK_CELL, maskBuilt } from '../../../world/set
 import type { TownPlace } from '../../../world/obstacles';
 import type { PackedPlan } from '../../../world/settlements/pack';
 import { Ground, STREET_HALF_WIDTH, StreetKind } from '../../../world/settlements/types';
+import { groundContext, groundOperators } from '../../../world/settlements/grown/groundOps';
+import { kitOf, packForStyle } from '../../../world/settlements/grown/packs';
+import type { GroundPatch, SettlementPast } from '../../../world/settlements/grown/types';
 import { pointInPoly, segDist } from '../../../world/settlements/geom';
-import type { SiteAnchor } from '../../../world/settlements/types';
+import type { SettlementInput, SiteAnchor } from '../../../world/settlements/types';
 import { hamletStart } from '../../../world/graph/graph';
 import type { WorldGraph } from '../../../world/graph/graph';
 import type { FromCityWorker, ToCityWorker } from '../../../workers/cityProtocol';
 import { CityCore } from '../../../workers/cityCore';
 import { LIGHT_KINDS, lightPointMaterial, lightQuad } from '../infra/lightPoints';
 import { nightFactor } from '../infra/roadShading';
+import { solarHour, windowsAwake } from './nightHours';
 import type { EffectsSystem } from '../effects/effectsSystem';
 import type { PlanetLighting } from '../lighting/planetLighting';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
@@ -102,6 +108,10 @@ import {
   writeWallTower,
 } from './cityMesh';
 import type { GroundAt } from './cityMesh';
+import { screenDither } from '../forest/impostorMaterial';
+import type { GrownLayer } from './grownLayer';
+import { GROWN_RANGES } from './kitCells';
+import { SitePatchSampler } from './sitePatch';
 import { castShadows } from '../lighting/objectShadow';
 import { workerFromBase } from '../../../core/assets';
 import { GROUND_PROFILE } from '../../../profiles/ground';
@@ -144,6 +154,8 @@ export interface CityWorld {
   roads?: { points: Float64Array; roadClass: number }[];
   /** Sites a game layer asks settlement i to realize (a works, a depot). */
   anchorsOf?: (i: number) => SiteAnchor[];
+  /** What a historian knows of settlement i, for a grown one (P-065); without it, its own stub. */
+  pastOf?: (i: number) => SettlementPast | undefined;
 }
 
 interface Chunk {
@@ -185,6 +197,10 @@ interface PlanState {
   plumesDirty: boolean;
   coverage: Float32Array | null;
   ruin: Uint8Array | null;
+  /** The ground a grown plan was made on, until its own ground is laid. */
+  patch: GroundPatch | null;
+  /** The drawn ground's reader a grown plan's paving asks, and whether it has lacked a tile. */
+  paved: { at: GroundAt; missed: boolean; since: number } | null;
   lastUsed: number;
 }
 
@@ -271,13 +287,31 @@ export function anchorsFromSites(
 }
 
 /** Light record index of each settlement in an InfraScene's light tables (sites are in record order). */
-export function recordsOf(sites: readonly { key: string }[]): (i: number) => number {
+export function recordsOf(
+  sites: readonly { key: string }[],
+  hamlets?: { first: number; record: number; count: number },
+): (i: number) => number {
   const map = new Map<number, number>();
   sites.forEach((s, k) => {
     if (s.key.startsWith('town-')) map.set(Number(s.key.slice(5)), k);
   });
-  return (i) => map.get(i) ?? -1;
+  return (i) =>
+    map.get(i) ??
+    (hamlets && i >= hamlets.first && i < hamlets.first + hamlets.count
+      ? hamlets.record + i - hamlets.first
+      : -1);
 }
+
+/** Where a world's hamlets have their ground's records (P-065): after its lights. */
+export const hamletRecords = (infra: {
+  lights: Float32Array;
+  hamlets: Float32Array;
+  firstHamlet: number;
+}): { first: number; record: number; count: number } => ({
+  first: infra.firstHamlet,
+  record: infra.lights.length / 8,
+  count: infra.hamlets.length / 8,
+});
 
 export class CityLayer {
   readonly group = new Group();
@@ -295,6 +329,14 @@ export class CityLayer {
    * keeps the triangle count in the same range.
    */
   zoom = 1;
+  /**
+   * Draws the settlements that grew (P-065) as far as its range; null, or without terrain edits to
+   * lay their ground, every settlement comes from the ward planner.
+   */
+  grown: GrownLayer | null = null;
+  private readonly patches: SitePatchSampler;
+  /** The kit is loaded with the first settlement that needs it. */
+  private kitAsked = false;
   /** The world view's shared build budget (WP-2.12a); null: one of its own, `buildBudgetMs`. */
   builds: BuildScheduler | null = null;
   private readonly ownBuilds = new BuildScheduler();
@@ -325,6 +367,7 @@ export class CityLayer {
   private lastGround: unknown = null;
   /** Settlements to plan when the worker is idle (the world map's cities). */
   private prefetchQueue: number[] = [];
+  private pumpSoon: ReturnType<typeof setTimeout> | null = null;
   private pumpTimer: ReturnType<typeof setInterval> | null = null;
   /** Called with each plan as it arrives (the world map draws cities from blocks). */
   onPlan: ((i: number, plan: PackedPlan) => void) | null = null;
@@ -338,6 +381,7 @@ export class CityLayer {
     private readonly terrain: TerrainRenderer,
     private readonly lighting: PlanetLighting,
   ) {
+    this.patches = new SitePatchSampler(terrain);
     this.material = this.buildMaterial();
     this.lightMaterial = lightPointMaterial(
       lighting,
@@ -356,6 +400,7 @@ export class CityLayer {
     this.planner?.dispose();
     this.world = world;
     this.planner = null;
+    this.patches.cancel();
     this.sw = null;
     if (!world) return;
     const height = globalMapSampler(world.height, world.n);
@@ -412,11 +457,58 @@ export class CityLayer {
       const i = this.prefetchQueue.shift()!;
       if (this.plans.has(i) || this.delivered.has(i)) continue;
       const input = settlementInput(this.sw, i, this.world!.anchorsOf?.(i) ?? []);
-      const { ground: _g, ...rest } = input;
-      this.plans.set(i, this.emptyState(i, input.center));
-      this.planner.send({ type: 'plan', id: this.nextId++, input: rest });
+      // One that grows waits for its ground, while the settlements near the eye do not.
+      if (this.grows(input) && this.wanting) {
+        this.prefetchQueue.push(i);
+        return;
+      }
+      if (!this.request(i, input, 12, 1)) {
+        this.prefetchQueue.unshift(i);
+        this.terrain.serveRequests();
+        // Reading the ground goes on in small steps.
+        if (!this.pumpSoon)
+          this.pumpSoon = setTimeout(() => {
+            this.pumpSoon = null;
+            this.pump();
+          }, 50);
+      }
       return;
     }
+  }
+
+  /** Whether a settlement is grown (P-065) or laid out in wards. */
+  private grows(input: Pick<SettlementInput, 'style'>): boolean {
+    return this.grown !== null && this.terrain.edits !== null && packForStyle(input.style) !== null;
+  }
+
+  /**
+   * Sends a settlement to the planner. One that grows needs the drawn ground under it first: false
+   * while `budgetMs` a call has not read it all.
+   */
+  private request(i: number, input: SettlementInput, budgetMs: number, priority: number): boolean {
+    let patch: GroundPatch | null = null;
+    if (this.grows(input)) {
+      const pack = packForStyle(input.style)!;
+      if (pack.kit && !this.kitAsked) {
+        this.kitAsked = true;
+        void this.grown!.useKit(pack.kit, kitOf(pack));
+      }
+      patch = this.patches.sample(input, budgetMs, priority);
+      if (!patch) return false;
+    }
+    const { ground: _g, ...rest } = input;
+    const p = this.emptyState(i, input.center);
+    p.patch = patch;
+    this.plans.set(i, p);
+    const past = this.world!.pastOf?.(i);
+    this.planner!.send({
+      type: 'plan',
+      id: this.nextId++,
+      input: rest,
+      ...(patch ? { patch } : {}),
+      ...(past ? { past } : {}),
+    });
+    return true;
   }
 
   /** How near (m) the camera must come for settlement i to be planned. */
@@ -445,6 +537,8 @@ export class CityLayer {
       plumesDirty: false,
       coverage: null,
       ruin: null,
+      patch: null,
+      paved: null,
       lastUsed: this.frame,
     };
   }
@@ -452,6 +546,7 @@ export class CityLayer {
   /** Lighting level of settlement `i`: 1 lit, 0.4 dimmed, 0 blacked out (for a game layer). */
   setLighting(i: number, level: number): void {
     this.levels.set(i, Math.max(0, Math.min(1, level)));
+    this.grown?.setLighting(i, level);
     const p = this.plans.get(i);
     if (p) {
       p.lightKey = '';
@@ -466,6 +561,12 @@ export class CityLayer {
     p.ruin ??= new Uint8Array(p.plan.buildings.length / BUILDING_FIELDS);
     if (b < 0 || b >= p.ruin.length) return false;
     p.ruin[b] = state;
+    if (p.plan.grown)
+      this.grown?.setRuin(
+        i,
+        b,
+        state === Ruin.Ruined ? 'ruined' : state === Ruin.Damaged ? 'scorched' : null,
+      );
     const o = b * BUILDING_FIELDS;
     const key = this.chunkKey(
       p,
@@ -545,7 +646,7 @@ export class CityLayer {
    * The painterly study's grass mask (WP-2.49): for directions within `reach` m of `center`,
    * how much grass a planned town lets grow there, 0..1: none on its streets, buildings and
    * standing landmarks, a little in courtyards and yards, all of it on gardens and its natural
-   * ground, and TOWN_GREEN on greens, TOWN_PARK on parks (grass there whatever the cell's forest
+   * ground, and TOWN_GREEN on greens and crofts, TOWN_PARK on parks (grass there whatever the cell's forest
    * or fields). Null where no plan reaches.
    */
   grassTester(center: Readonly<Vec3d>, reach: number): ((d: Readonly<Vec3d>) => number) | null {
@@ -566,11 +667,13 @@ export class CityLayer {
       const streets: [number, number, number, number, number][] = [];
       const { streetPoints: sp, streetOffsets: so, streetKinds: sk } = plan;
       for (let s = 0; s < sk.length; s++) {
-        const half = STREET_HALF_WIDTH[sk[s]!] ?? 3;
+        const half = plan.grown?.grown.streets[s]?.halfWidth ?? STREET_HALF_WIDTH[sk[s]!] ?? 3;
+        // Blades lean, and the carpet's nodes stand about a meter apart.
+        const margin = plan.grown ? 1.5 : 0.6;
         for (let k = so[s]!; k + 3 < so[s + 1]!; k += 2) {
           const [ax, ay, bx, by] = [sp[k]!, sp[k + 1]!, sp[k + 2]!, sp[k + 3]!];
           if (near((ax + bx) / 2, (ay + by) / 2, Math.hypot(bx - ax, by - ay) / 2 + half))
-            streets.push([ax, ay, bx, by, half + 0.6]);
+            streets.push([ax, ay, bx, by, half + margin]);
         }
       }
       const blocks: [Float32Array, number][] = [];
@@ -600,7 +703,7 @@ export class CityLayer {
         for (const l of marks) if (Math.hypot(x - l.x, y - l.y) < l.size + 0.8) return 0;
         for (const [pts, ground] of blocks)
           if (pointInPoly(x, y, pts))
-            return ground === Ground.Green
+            return ground === Ground.Green || ground === Ground.Croft
               ? TOWN_GREEN
               : ground === Ground.Park
                 ? TOWN_PARK
@@ -724,6 +827,7 @@ export class CityLayer {
 
   private attachPlan(p: PlanState, plan: PackedPlan): void {
     p.plan = plan;
+    this.layGround(p, plan);
     if (
       this.lastEye &&
       this.lastEye
@@ -812,12 +916,62 @@ export class CityLayer {
     if (this.siteRuin.size) this.applySiteRuin(p);
   }
 
+  /**
+   * Lays a grown settlement's ground (its terraces, streets and pads join the terrain's edits, once)
+   * and hands it to the layer that draws it near. One planned for the map alone keeps its ground
+   * for when the eye comes near.
+   */
+  private layGround(p: PlanState, plan: PackedPlan): void {
+    const { grown } = this;
+    const { edits } = this.terrain;
+    if (!plan.grown || !grown || !edits || !this.world) return;
+    const R = this.world.radius;
+    const eye = this.lastEye?.clone().normalize();
+    const away = eye ? Math.acos(Math.min(1, eye.dot(new Vec3d(...plan.center)))) * R : Infinity;
+    if (away > this.planRange(p.index) + RELEASE) return;
+    if (!edits.hasSettlement(plan.key)) {
+      const [x0, y0, x1, y1] = plan.bounds;
+      const reach = Math.hypot(Math.max(-x0, x1), Math.max(-y0, y1)) + 40;
+      const ops = groundOperators(plan.grown, p.frame, {
+        ref: p.index,
+        radius: R,
+        context: groundContext(edits, p.frame, reach),
+        patch: p.patch,
+      });
+      this.terrain.refreshGround(edits.adoptSettlement(plan.key, ops) ?? []);
+    }
+    p.patch = null;
+    const paved = { at: this.groundAt(p), missed: false, since: this.frame };
+    p.paved = paved;
+    grown.setPlan(p.index, p.frame, plan.grown, (x, y) => {
+      const h = paved.at(x, y);
+      if (h === null) paved.missed = true;
+      return h;
+    });
+    grown.setLighting(p.index, this.levels.get(p.index) ?? 1);
+  }
+
+  /** Paving laid where a tile's data was missing is laid again, once it may have come. */
+  private repave(p: PlanState): void {
+    if (!p.paved?.missed || this.frame - p.paved.since < 60) return;
+    p.paved.at = this.groundAt(p);
+    p.paved.missed = false;
+    p.paved.since = this.frame;
+    this.grown?.groundChanged(p.index);
+  }
+
+  /** Settlements near the eye wait for the ground they grow on. */
+  private wanting = false;
+
   /** Builds and places the settlements around `eye`. */
   private lastEye: Vec3d | null = null;
+  /** The share of the windows still lit at the eye's hour (nightHours.ts). */
+  private awake = 1;
 
   update(eye: Readonly<Vec3d>, heightAboveGround: number, view?: CullView): void {
     this.frame++;
     this.lastEye = new Vec3d(eye.x, eye.y, eye.z);
+    this.awake = windowsAwake(solarHour(eye, this.lighting.sunDirection.value));
     const world = this.world;
     const opts = this.terrain.meshOptions();
     const ground = this.terrain.cityGround;
@@ -843,6 +997,7 @@ export class CityLayer {
     this.group.visible = show;
     this.planner?.poll(this.buildBudgetMs);
     if (!show || !this.sw) {
+      this.wanting = false;
       this.pump();
       return;
     }
@@ -857,15 +1012,19 @@ export class CityLayer {
       if (d < this.planRange(i)) near.push({ i, d });
     }
     near.sort((a, b) => a.d - b.d);
+    this.wanting = false;
     for (const { i } of near) {
       let p = this.plans.get(i);
       if (!p) {
-        if (this.planner && this.planner.inFlight > 0) continue;
+        if (!this.planner || this.planner.inFlight > 0) continue;
+        // One settlement's ground is read at a time, the nearest first.
+        if (this.wanting) continue;
         const input = settlementInput(this.sw, i, this.world!.anchorsOf?.(i) ?? []);
-        const { ground: _g, ...rest } = input;
-        p = this.emptyState(i, input.center);
-        this.plans.set(i, p);
-        this.planner?.send({ type: 'plan', id: this.nextId++, input: rest });
+        if (!this.request(i, input, this.planner.async ? 3 : 200, 1e5)) {
+          this.wanting = true;
+          continue;
+        }
+        p = this.plans.get(i)!;
       }
       p.lastUsed = this.frame;
     }
@@ -911,11 +1070,14 @@ export class CityLayer {
       }
       const prismChunks: Chunk[] = [];
       const lit: Chunk[] = [];
+      this.repave(p);
+      // Where the grown layer stands, the boxes begin at its range's end.
+      const from = p.plan.grown && this.grown?.covers(i) ? this.grown.ranges.far : 0;
       for (const [key, c] of p.chunks) {
         // A zoomed sensor (a targeting pod) sees detail as if `zoom` times nearer.
         const d = (eye.distanceTo(c.center) - CHUNK * 0.7) / this.zoom;
         const lod: Lod =
-          d < this.kitRange
+          d < this.kitRange && !p.plan.grown
             ? Lod.Kit
             : d < this.boxRange
               ? Lod.Box
@@ -941,7 +1103,8 @@ export class CityLayer {
         }
         if (c.field >= 0) this.fieldClock[c.field] = this.frame;
         if (lod === Lod.Prism) prismChunks.push(c);
-        if (lod === Lod.Box || lod === Lod.Kit) lit.push(c);
+        // Near by, a grown settlement has its own lanterns.
+        if ((lod === Lod.Box || lod === Lod.Kit) && !p.plan.grown) lit.push(c);
         if (lod !== c.lod || c.dirty) {
           if (lod === Lod.Box || lod === Lod.Kit) {
             if (!lease.next()) {
@@ -967,6 +1130,7 @@ export class CityLayer {
           // The cull sphere at the chunk's ground, not the sea: on high ground a sphere at
           // sea level left the frustum while the buildings were still in view.
           const ud = c.mesh.userData;
+          ud.from = from;
           const ex = this.terrain.exaggerationUniform.value;
           const lift = (((ud.groundLo as number) + (ud.groundHi as number)) / 2) * ex;
           const cull = c.center
@@ -1002,6 +1166,7 @@ export class CityLayer {
         }
       }
       if (p.prisms) {
+        p.prisms.userData.from = from;
         placeCameraRelative(p.prisms, p.prisms.userData.origin as Vec3d, eye);
         p.prisms.visible = (p.prisms.userData.triangles as number) > 0;
         draws++;
@@ -1041,7 +1206,7 @@ export class CityLayer {
     this.stats.chunks = chunks;
     this.stats.triangles = triangles;
     this.stats.draws = draws;
-    this.stats.pending = pending + (this.planner?.inFlight ?? 0);
+    this.stats.pending = pending + (this.planner?.inFlight ?? 0) + (this.grown?.stats.pending ?? 0);
   }
 
   private dropSlot(p: PlanState): void {
@@ -1065,6 +1230,7 @@ export class CityLayer {
     this.dropMesh(p.prisms);
     this.dropMesh(p.lights);
     for (const k of p.plumeKeys ?? []) this.effects?.remove(k);
+    this.grown?.removePlan(p.index);
     this.plans.delete(p.index);
   }
 
@@ -1189,7 +1355,8 @@ export class CityLayer {
     const mesh = new Mesh(geo, this.material);
     mesh.frustumCulled = false;
     mesh.visible = false;
-    castShadows(mesh, 'buildings');
+    // A grown settlement's own shells cast near the eye, where the boxes are not drawn.
+    if (!p.plan?.grown) castShadows(mesh, 'buildings');
     const up = origin.clone().normalize();
     mesh.userData.up = new Vector3(up.x, up.y, up.z);
     mesh.userData.triangles = g.triangles;
@@ -1348,7 +1515,10 @@ export class CityLayer {
       ({ object }) => (object?.userData.up as Vector3 | undefined) ?? new Vector3(0, 1, 0),
     );
     const level = uniform(1).onObjectUpdate(
-      ({ object }) => (object?.userData.level as number | undefined) ?? 1,
+      ({ object }) => ((object?.userData.level as number | undefined) ?? 1) * this.awake,
+    );
+    const from = uniform(0).onObjectUpdate(
+      ({ object }) => (object?.userData.from as number | undefined) ?? 0,
     );
     const apIn = varyingProperty('vec3', 'vCityInscatter');
     const apTr = varyingProperty('vec3', 'vCityTransmittance');
@@ -1373,6 +1543,13 @@ export class CityLayer {
         .mul(soften(float(1) as F, soft.w as F))
         .toVar();
       const dist = length(positionWorld);
+      // The pixels the grown layer's far shells let go (kitMaterial.ts's `applyBand`).
+      If(from.greaterThan(0), () => {
+        const enter = smoothstep(from.sub(GROWN_RANGES.farFade), from, dist);
+        If(screenDither(0).greaterThanEqual(enter), () => {
+          Discard();
+        });
+      });
       // Window bands: 3 m floors, 3.2 m bays; panes in the middle of each.
       const u = wall.x;
       const v = wall.y;
@@ -1434,6 +1611,7 @@ export class CityLayer {
 
   dispose(): void {
     if (this.pumpTimer) clearInterval(this.pumpTimer);
+    if (this.pumpSoon) clearTimeout(this.pumpSoon);
     this.clear();
     this.planner?.dispose();
     this.material.dispose();
