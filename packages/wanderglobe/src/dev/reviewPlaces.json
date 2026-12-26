@@ -693,7 +693,7 @@
       "package": "WP-2.162",
       "date": "2026-12-26",
       "name": "shore towns: Chaishat on its island",
-      "look": "The village stands on its own island in the bay; before generator 42 its houses stood in the water.",
+      "look": "The village stands on its own island in the bay, with a few houses on the shore across the strait; before generator 42 its houses stood in the water.",
       "cam": "44.802610,-39.793356,300.00,0.00,-15.00,50.0",
       "view": "cam"
     },
@@ -711,7 +711,7 @@
       "package": "WP-2.162",
       "date": "2026-12-26",
       "name": "shore towns: Giosrevo and its coves",
-      "look": "Two coves lie before the town, at the bottom of the view and at the left, and its warehouses stand on the side toward them.",
+      "look": "Two coves lie before the town, at the bottom of the view and at the left. The town grows on a rise behind them; it is a port, but has no harbor yet (WP-2.201).",
       "cam": "-53.090105,-156.889094,480.00,0.00,-15.00,50.0",
       "view": "cam"
     },
@@ -719,8 +719,8 @@
       "seed": "1983",
       "package": "WP-2.162",
       "date": "2026-12-26",
-      "name": "shore towns: Krakoz at the head of its bay",
-      "look": "A port city whose bay reaches up to it, with a warehouse quarter toward the water. Quays and jetties follow in WP-2.201.",
+      "name": "shore towns: Krakoz above its bay",
+      "look": "A port city on the river that runs into the bay. It has one quay, on the river; quays and jetties on the bay follow in WP-2.201.",
       "cam": "29.125227,-163.515811,320.00,180.00,-14.00,50.0",
       "view": "cam"
     },

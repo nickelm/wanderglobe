@@ -440,7 +440,9 @@ export function firstStreets(t: Town): void {
     const most = pathRule(t).maxGrade;
     const line = bedMiss(g, free, most, ROAD_SHIFT) > bedMiss(g, p, most, ROAD_SHIFT) ? p : free;
     const role = people >= TOWNLY ? 'main' : 'street';
-    if (addArm(t, line, role, 'road')) angles.push(b);
+    // A track the graph leads over a bay ends at its shore, as the roads do.
+    const dry = dryTail(t, line);
+    if (dry.length > 8 && addArm(t, dry, role, 'road')) angles.push(b);
   }
   waterways(t);
 }
