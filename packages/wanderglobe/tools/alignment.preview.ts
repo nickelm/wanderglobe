@@ -8,7 +8,7 @@
  *
  * Env: SEED (1983), GRES (512), LIMIT (tasks, default all), FROM (first task),
  * NEAR=lat,lon,km (only links with an anchor that
- * close), ROWS=1 (a line per link), SAVE=path (writes the record with
+ * close; several places apart by semicolons), ROWS=1 (a line per link), SAVE=path (writes the record with
  * v8.serialize, for `ALIGNMENTS=path` in tools/render.preview.ts), LOAD=path
  * (measures a saved record instead of aligning: no GPU, no tiles),
  * PATHS=1 (aligns the footpaths and game trails with the roads, WP-2.6 part C:
@@ -100,12 +100,13 @@ it('aligns the network of a world', async () => {
   const R = params.radius;
   let tasks = linkTasks(built.graph, R, { paths: env.PATHS === '1' });
   if (env.NEAR) {
-    const [lat, lon, km] = env.NEAR.split(',').map(Number) as [number, number, number];
-    const c = latLonToDirection(lat * DEG, lon * DEG);
-    const cos = Math.cos((km * 1000) / R);
-    tasks = tasks.filter((t) => {
-      for (let i = 0; i < t.anchors.length; i += 3)
-        if (t.anchors[i]! * c.x + t.anchors[i + 1]! * c.y + t.anchors[i + 2]! * c.z >= cos)
+    const near = env.NEAR.split(';').map((q) => {
+      const [lat, lon, km] = q.split(',').map(Number) as [number, number, number];
+      return { c: latLonToDirection(lat * DEG, lon * DEG), cos: Math.cos((km * 1000) / R) };
+    });
+    tasks = tasks.filter(({ anchors: a }) => {
+      for (let i = 0; i < a.length; i += 3)
+        if (near.some(({ c, cos }) => a[i]! * c.x + a[i + 1]! * c.y + a[i + 2]! * c.z >= cos))
           return true;
       return false;
     });

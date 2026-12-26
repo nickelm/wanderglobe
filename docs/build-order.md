@@ -3758,6 +3758,7 @@ _Done when_: every city and town of seed 1983 has its guild hall, entered on foo
 
 - **a. Memory**: under the device profile a world's cities are not planned as it opens (`mapCitiesAhead`), so the map has a city's outline until the camera has been near; the settlement planner's worker is ended after 2 s without work (`plannerRest`) and started again for the next settlement. In both profiles the worker keeps a plan's streets and blocks, no longer its houses and props. D-1255.
 - **b. Rooms**: the stair of an inn or a guild hall is 1.75 m wide (it was 1.35 m), its lowest two treads are open to the side, no stool stands before the bar's middle, and a guild hall's front post stands clear of the board. D-1256.
+- **c. Review places** find their door, room or street in the settlement's own plan once it is laid out (`town` in `reviewPlaces.json`, `src/dev/townStops.ts`). A plan follows its ground, rivers and roads, so the water stage's new world had moved Taunmath's guild hall 78 m from its place's coordinates.
 
 _Done when_: Taunmath opens on Niklas's phone, and a body 3.2 m high and 1.55 m across walks up the stair and to every place of eight inns and eight guild halls (`tests/grownHouses.test.ts`).
 
