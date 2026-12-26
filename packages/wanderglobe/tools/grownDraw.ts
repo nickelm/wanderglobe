@@ -11,6 +11,7 @@ import type {
   Prop,
   PlaceKind,
 } from '../src/world/settlements/grown/types';
+import { footprint, footprintCorners } from '../src/world/settlements/grown/lines';
 import { patchHeight, patchWater } from '../src/world/settlements/grown/groundPatch';
 import { Canvas } from './cityDraw';
 import { encodePng } from './png';
@@ -293,6 +294,18 @@ export function drawPlan(
     if (h.state === 'scorched' || h.state === 'burnt') d.disk(h.x, h.y, 1.4, 0x101010);
     if (h.state === 'abandoned' || h.state === 'ruined') d.disk(h.x, h.y, 1.2, 0xe8e8e8);
     if (h.state === 'new') d.disk(h.x, h.y, 0.9, 0x60e060);
+  }
+  const works = g.harbor ?? g.piles;
+  if (works) {
+    for (const k of works.decks)
+      d.fill(
+        footprintCorners(footprint(k.x, k.y, k.angle, k.halfLength, k.halfWidth)),
+        0x9b7b52,
+        1,
+      );
+    for (const q of works.slopes) d.line([q.x0, q.y0, q.x1, q.y1], 2 * q.halfWidth, 0x5a3010);
+    for (const b of works.boats) d.disk(b.x, b.y, 1.2 * b.scale, 0x3a2a1c);
+    for (const c of works.cranes ?? []) d.disk(c.x, c.y, 1.4, 0xc02020);
   }
   if (!o.eras) for (const p of g.props) drawProp(d, p);
   for (let i = 0; i < g.lanterns.length; i += 3)

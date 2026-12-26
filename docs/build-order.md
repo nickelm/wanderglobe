@@ -3814,9 +3814,23 @@ World track (P-068, D-1250 to D-1252). The first pile village: Salreiberg on see
 
 World track, after WP-2.200 (D-1251, D-1252). Quays and jetties for ports on the sea or a lake, and the founding of ports at their water: many are founded inland or as crossroads today, and few have a waterfront.
 
+**Status 2026-12-26: signed off** on headless evidence. `src/world/settlements/grown/harbor/` finds the shore (`site.ts`), lays the quay's street (`index.ts`) and builds the wharf, jetties, steps, boats and cranes (`works.ts`) and what stands on them (`goods.ts`) with WP-2.200's deck kit. No settlement moves; a port gets a harbor where its shore lies within 1.35 built-up radii. On seed 1983, 7 of 20 grown ports have one, on seed 4, 7 of 41. Before, 5 and 6 had a quay and a house within 150 m of the sea, and 1 and 3 had piers. The largest, Dvoprylinsk of seed 4 (55,400 people), has a quay of 196 m with five jetties of up to 85 m, in 9,136 triangles near, 4,644 at middle distance and 2,860 from afar, at most four draws with its boats. The recorded plans of 478 settlements of seed 1983 and 297 of seed 4 are unchanged but for those 14. Left: ports whose shore lies farther (WP-2.202 founds them at their water), the ward planner's ports, and a real GPU and a phone, which are not measured.
+
 ### WP-2.202 The other pile villages, and the move to dry land
 
-World track, after WP-2.201 (D-1250). The other pile villages, the settlements in deep or open water moved to dry land, and the ends of their roads. The black wedges on cliffs beside tall falls go with it (D-1253), so that both share one `GENERATOR_VERSION`. The graph's and the contract's digests move, with Niklas's approval of 2026-12-26 for the move of settlements.
+World track, after WP-2.201 (D-1250). The other pile villages, the settlements in deep or open water moved to dry land, and the ends of their roads. The black wedges on cliffs beside tall falls go with it (D-1253), so that both share one `GENERATOR_VERSION`. The graph's and the contract's digests move, with Niklas's approval of 2026-12-26 for the move of settlements. Ports whose shore lies out of their reach are founded at their water, so that they get a harbor (D-1259).
+
+### WP-2.209 Earthen courts: the houses
+
+World track, after WP-2.202 (P-069, D-1263, D-1264). The first half of the earthen kit in `tools/settlementKit/`, a second GLB in `assets/kits/`, and what the house grammar lacks: courts, roof terraces and domes. _Done when_ Niklas approves the look from pictures of a street of houses on a stage, before any town is planned with it, and the northern houses are the same byte for byte.
+
+### WP-2.210 Earthen courts: the towns
+
+World track, after WP-2.209. Lanes, a market, granaries and walls; the pack serves the Arid and Mediterranean styles. _Done when_ a hamlet, a village, a town and a city of it stand on seeds 3 and 4, every door can be reached, and northern plans are unchanged.
+
+### WP-2.211 Style regions and mixed borders
+
+World track, after WP-2.210 (D-1265 to D-1267). 8 to 14 regions a world, each with the kit its climate asks for, and border settlements with whole houses of the neighbor's kit. Fields follow the style, so the package measures whether a stored map moves. _Done when_ no settlement differs from its region without a reason and a walk across a border shows the change over several villages.
 
 ## Phase 2 polish — later
 

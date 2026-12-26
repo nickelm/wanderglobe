@@ -8,6 +8,7 @@ import { pointInPoly, polyArea, segIntersect } from '../geom';
 import type { Poly } from '../geom';
 import { TowerShape } from '../types';
 import type { TownWall, WallGate, WallSection, WallTower } from '../types';
+import { atHarbor } from './harbor/site';
 import { arcs, hull, nearestOn, onLine, relax, resample } from './lines';
 import type { OnLine } from './lines';
 import { Land } from './net';
@@ -163,7 +164,14 @@ export function wallTown(t: Town, stone: boolean): void {
   }
   const closed = [...ring, ring[0]!, ring[1]!];
   closeLanes(t, closed, half);
-  t.net.paintLine(closed, half, Land.Band, -1);
+  // A town is open to its harbor: the wall ends on both sides of it.
+  if (!t.harbor) t.net.paintLine(closed, half, Land.Band, -1);
+  else
+    for (let i = 0; i + 3 < closed.length; i += 2) {
+      const piece = closed.slice(i, i + 4);
+      if (!atHarbor(t.harbor, 0.5 * (piece[0]! + piece[2]!), 0.5 * (piece[1]! + piece[3]!)))
+        t.net.paintLine(piece, half, Land.Band, -1);
+    }
   // Whoever lived where the wall runs moved within.
   for (const l of t.lots) if (!l.gone && underWall(t, l)) l.gone = true;
   t.walls.push({ ring, era: t.era, year: t.year, stone, standing: true });
@@ -184,7 +192,8 @@ function closeLanes(t: Town, line: readonly number[], half: number): void {
     t.lots.filter((l) => !l.gone && l.way === w.index && l.a0 > b).length +
     3 * net.joints.filter((j) => j.i === w.index && j.a > b).length;
   const lanes = crossed
-    .filter((c) => c.w.kind !== 'road' && c.at.length === 1)
+    .filter((c) => c.w.kind !== 'road' && c.w.level === undefined && c.at.length === 1)
+    .filter((c) => !atHarbor(t.harbor, ...pointOn(c.w, c.at[0]!.b)))
     .filter((c) => pointInPoly(c.w.points[0]!, c.w.points[1]!, line))
     .map((c) => ({ w: c.w, b: c.at[0]!.b, n: beyond(c.w, c.at[0]!.b) }))
     .sort((p, q) => q.n - p.n || p.w.index - q.w.index);
@@ -218,6 +227,11 @@ function closeLanes(t: Town, line: readonly number[], half: number): void {
   }
   const lost = new Set(net.ways.filter((w) => !seen.has(w.index)).map((w) => w.index));
   if (lost.size) removeWays(t, lost);
+}
+
+function pointOn(w: Way, a: number): [number, number] {
+  const o = onLine(w.points, w.arc, a);
+  return [o.x, o.y];
 }
 
 /** The street that keeps an old wall's line, where nothing else took the ground. */
@@ -300,6 +314,7 @@ export function townWall(t: Town, marks: readonly WallMark[] = []): TownWall | n
     for (const x of crossingsOf(w, line, s)) {
       if (gates.some((g) => gapOn(g.a, x.a, L) < 18)) continue;
       const o = onLine(w.points, w.arc, x.b);
+      if (atHarbor(t.harbor, o.x, o.y)) continue;
       const big = w.kind === 'road';
       const half = wall.stone ? (big ? 5.1 : 4.3) : big ? 3.1 : 2.5;
       const bearing = compass(exact.atan2(o.y - t.site.y, o.x - t.site.x));
@@ -326,7 +341,11 @@ export function townWall(t: Town, marks: readonly WallMark[] = []): TownWall | n
   const open: boolean[] = [];
   for (let k = 0; k < n; k++) {
     const o = onLine(line, s, (k * L) / n);
-    open.push(t.ground.shore(o.x, o.y) < 2 || t.ground.slope(o.x, o.y) > 0.7);
+    open.push(
+      t.ground.shore(o.x, o.y) < 2 ||
+        t.ground.slope(o.x, o.y) > 0.7 ||
+        atHarbor(t.harbor, o.x, o.y),
+    );
   }
   // A scrap of bank between two waters is not worth a wall.
   const scrap = Math.ceil(90 / (L / n));
