@@ -3126,6 +3126,36 @@ Engine, on WP-2.123, WP-2.6's parts E and F, WP-2.64c and WP-2.135. For every na
 
 **Done when:** on the four seeds every named peak within 15 km of a village has a walkable route to its top or to a shoulder 100 m under it, and the report lists any that do not with the reason; no stored path point is unwalkable under D-700's limits on the drawn ground, or it is listed; low renders show goat paths zigzagging up a scree slope and a footpath reaching a shoulder; the paths' routing time on the G14 against D-582's figures.
 
+**Split** 2026-12-25 (P-058, D-1118 to D-1124).
+
+- **WP-2.124a, the trails.** One trail from a village to each named peak, on the ground as it is. They are laid while the player is in the world, those near the player first, and not when the world opens (D-1119).
+- **WP-2.124b, the ledges.** Where a mountain cannot be climbed as it is, small ledges are cut into it for the trail. It follows WP-2.174b.
+
+**Handover of WP-2.124a** (2026-12-26, branch `claude/vigilant-bohr-26kl2c`).
+
+**What the player gets.** Every named peak with a village within 15 km has a trail from that village, and a walker can follow all but a few of them to the top. The trails near a place picked on the map, and near the player on the way, are laid in the background, one at a time, and kept with the world. The map shows a trail as soon as it is laid. The world view shows new trails only when the map closes or the player jumps, so that none appears in front of the player. On a phone they are laid only while the map is open (D-1121). The places list has a kind "peak trail". A jump to one waits, with "Laying the trail up Mount Petio…" on the camera's line, until that trail is there; if it cannot be laid the player goes there anyway.
+
+**How it looks.** On soil a trail is a footpath; on rock, scree and steep ground it is a goat path, 0.6 m wide. Its line wanders and its width comes and goes. On a slope feet have cut a tread nearly level across, with a darker bank above it and loose ground below, so a zigzag shows from across a valley. It takes its color from the ground it crosses. This is paint and light only: the ground keeps its height. All footpaths and game trails changed with it, not only those up the peaks. On the map a peak's trail is a dark dash with a pale edge, which reads on dark rock, where the thin brown of the footpaths was lost.
+
+**Measured** (the four seeds laid anew in full, without roads, three workers, this machine):
+
+| Seed | Trails | To the top | To a shoulder | Short | Length | Core-seconds | Sharp turns | Places a walker does not pass |
+| ---- | ------ | ---------- | ------------- | ----- | ------ | ------------ | ----------- | ----------------------------- |
+| 1983 | 47     | 45         | 1             | 1     | 437 km | 180          | 8           | 53, on 2 trails               |
+| 4    | 44     | 43         | 0             | 1     | 453 km | 202          | 39          | 42, on 2 trails               |
+| 7    | 51     | 49         | 1             | 1     | 525 km | 358          | 20          | 75, on 5 trails               |
+| 27   | 54     | 51         | 0             | 3     | 538 km | 286          | 17          | 31, on 3 trails               |
+
+A sharp turn is one of 90° or more at a radius under 1 m. The six short trails are Mount Kaarlost (seed 1983) and Mount Gomok (4), where the search stopped at its count and there may be a way it did not find, and Mount Laan (7), Mount Daal, Mount Krefu and Mount Teler (27), where the slope shuts the way. A body that walked every trail up and down was held 4 to 22 times a seed going up on the trails without such a place, and at most twice coming down. The trails near one place take 7 to 10 s on one worker; taking them into the view takes 24 to 34 ms. The new paint costs nothing that can be measured here: 3.1 and 3.3 s a frame on the software GPU, against 3.5 and 3.2 s before it, at the hairpins of Mount Petio.
+
+**To look at.** Eight places in the places list under WP-2.124a, on seeds 4 and 1983: `VIEWS=peaktrails` draws the same poses (`tools/bench/peakTrails.json`), at noon and under a low sun, and `TRAILS_DRAWN=0` draws them without the trails.
+
+**What still looks wrong.** On gray gravel seen at a low angle a goat path is hard to follow. Hairpins and bends keep some corners when seen from 150 m and more. Where a trail crosses a road's bank it nearly disappears.
+
+**Not verified.** The app in a browser: the wait and the jump, the trails joining the view, the workers and the store there. The time to lay a trail and the cost of a frame on the G14 and on a phone.
+
+**Open questions** (recommendations). (a) **One place a trail.** The places list has one place for each trail, at the stretch that climbs and winds most, and not one each for foot, hairpins and end. Keep it: the list is long already, and the trail leads to the others. (b) **All footpaths wear the new look.** They changed with the trails, since two kinds of path side by side would look like a fault. Keep. (c) **The six short trails and the 12 with places a walker does not pass.** They end or stay as they are, and `peakTrailOf` gives the reason. Leave them to WP-2.124b, whose ledges are for such mountains. (d) **The corners of the line.** Rounding them more would cut hairpins on slopes where only the sharp turn holds a walker. Leave the line, and look at it in play first.
+
 ### WP-2.174 Footpaths laid after the start
 
 World track, after WP-2.155 (P-058, D-1118 to D-1124, D-1056). Two parts.
