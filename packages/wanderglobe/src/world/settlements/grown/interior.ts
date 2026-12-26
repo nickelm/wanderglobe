@@ -31,7 +31,11 @@ const WALL = 0.32;
 /** Stair: a riser at most, and a tread (m). */
 const RISER = 0.19;
 const TREAD = 0.29;
-const STAIR = 1.35;
+/** Wide enough for a troll, 1.55 m across. */
+const STAIR = 1.75;
+/** The stair's foot from the hearth's wall, and the treads a body mounts from the side too. */
+const FOOT = 2.1;
+const OPEN = 2;
 /** The upper floor's slab and the beams under it (m). */
 const SLAB = 0.22;
 const BEAM = 0.07;
@@ -157,7 +161,7 @@ export function composeInterior(d: Draft, door: MainDoor, warp: WarpParams): Int
   const long = inner.x1 - inner.x0;
   const doorAt = Math.abs(doorX - hearthX);
   // Where the gallery begins, from the hearth's wall: past the door and past the stair's foot.
-  const edge = Math.max(doorAt + door.width / 2 + 0.45, run + 1.5);
+  const edge = Math.max(doorAt + door.width / 2 + 0.45, run + FOOT);
   const gallery = second !== undefined && long - edge >= 3 && inner.z1 - inner.z0 > 5;
   const at = (s: number) => hearthX + g * s;
 
@@ -543,29 +547,37 @@ function stair(
   }
   // Boards close the stair's side; a newel and a rail lead up.
   const foot = edge - n * TREAD;
+  const first = foot + OPEN * TREAD;
+  const low = (OPEN * top) / n;
   const side: V3[] = [
     [at(foot), 0, z1 - 0.02],
     [at(edge), 0, z1 - 0.02],
     [at(edge), top - 0.2, z1 - 0.02],
   ];
   room.face(at(1) > at(0) ? side : side.reverse(), 'board', 0.66, { cut: 0 });
-  room.piece('newel', 'post', [at(foot - 0.02), 0, z1 - 0.04], [at(foot + 0.16), 1.25, z1 + 0.14], {
-    shade: 0.85,
-  });
-  const run = n * TREAD;
-  const long = exact.hypot(run, top);
-  const lean = exact.atan2(top, run) * (at(1) > at(0) ? 1 : -1);
+  room.piece(
+    'newel',
+    'post',
+    [at(first - 0.02), 0, z1 - 0.04],
+    [at(first + 0.16), low + 1.25, z1 + 0.14],
+    {
+      shade: 0.85,
+    },
+  );
+  const run = edge - first;
+  const long = exact.hypot(run, top - low);
+  const lean = exact.atan2(top - low, run) * (at(1) > at(0) ? 1 : -1);
   room.boxes.push({
     what: 'rail',
     slot: 'post',
-    at: [at(foot + run / 2), top / 2 + 1.05, z1 + 0.05],
+    at: [at(first + run / 2), (low + top) / 2 + 1.05, z1 + 0.05],
     half: [long / 2, 0.06, 0.055],
     turn: turn(2, lean),
     lods: BOTH,
     shade: 0.9,
     chamfer: 0.02,
   });
-  for (let i = 2; i < n; i += 3) {
+  for (let i = OPEN + 1; i < n; i += 3) {
     const s = foot + (i + 0.5) * TREAD;
     const y = ((i + 1) * top) / n;
     room.box(
@@ -620,8 +632,8 @@ function landing(
       { shade: 0.6, chamfer: 0 },
     );
   }
-  // Two posts carry the edge.
-  for (const t of [0.36, 0.72]) {
+  // Two posts carry the edge; a guild hall's leave the board by the door free.
+  for (const t of rooms ? [0.2, 0.55] : [0.36, 0.72]) {
     const z = z0 + STAIR + (z1 - z0 - STAIR) * t;
     room.piece('post', 'post', [at(edge), 0, z - 0.14], [at(edge + 0.28), y - SLAB, z + 0.14], {
       shade: 0.85,
@@ -755,6 +767,8 @@ function bar(
   const stools = Math.floor((b - a - 1.6) / 1.1);
   for (let i = 0; i < stools; i++) {
     const z = a + 1.6 + (i + 0.5) * 1.1;
+    // Room for a troll between them.
+    if (Math.abs(z - mid) < 1.05) continue;
     room.piece('stool', 'post', [at(s - 0.72), 0, z - 0.19], [at(s - 0.34), 0.62, z + 0.19], {
       shade: 0.85,
       chamfer: 0.06,

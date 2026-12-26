@@ -118,6 +118,8 @@ describe('the memory budget (WP-2.153)', () => {
       mapMeshMiB: 120,
       mapTownTexels: 2048,
       buildWorkers: 8,
+      mapCitiesAhead: true,
+      plannerRest: Infinity,
       trailWorkers: 1,
     });
     expect(SHADOW_SIZE).toBe(2048);
@@ -128,8 +130,10 @@ describe('the memory budget (WP-2.153)', () => {
     const { memory, tileMemoryMiB, ...rest } = DEVICE_PROFILE.budgets;
     const { memory: ground, tileMemoryMiB: groundTiles, ...groundRest } = GROUND_PROFILE.budgets;
     for (const k of Object.keys(ground) as (keyof typeof ground)[])
-      if (k !== 'terrainYields') expect(memory[k], k).toBeLessThan(ground[k]);
+      if (k !== 'terrainYields' && k !== 'mapCitiesAhead')
+        expect(memory[k], k).toBeLessThan(ground[k]);
     expect(memory.terrainYields).toBe(true);
+    expect(memory.mapCitiesAhead).toBe(false);
     expect(tileMemoryMiB).toBeLessThan(groundTiles);
     expect(rest).toEqual(groundRest);
     expect(DEVICE_PROFILE.layers).toEqual(GROUND_PROFILE.layers);

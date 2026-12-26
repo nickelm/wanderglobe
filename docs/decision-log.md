@@ -7782,6 +7782,24 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-26 (Niklas: "Yes, merge to main, and fix the wedges later as you recommend"). Holds as recommended.
 
+## Settlements on a phone (2026-12-26)
+
+### D-1255 · 2026-12-26 · holds · A phone plans no city ahead
+
+**Question** (WP-2.208). The map draws a city from its blocks once the city is planned, and asked for every city as a world opened. Growing five of them added some 450 MiB to the process in Node, and Niklas's iPhone reset at Taunmath before anything was drawn. What gives way on a phone?
+
+**The code today.** Under the device profile no city is planned ahead, and the planner's worker ends after 2 s without work, since only that returns its memory; the next settlement starts another. The map shows a city's outline until the camera has been near it. The drawn ranges of a settlement stay as on a desktop: the town takes 2 MiB more graphics memory than a hamlet. **Recommendation.** As built; shorter ranges only if the phone still resets.
+
+**Decided** 2026-12-26 (Niklas: "Signing off on WP-2.208, merge the branch into main. I agree with your decisions as built."). Holds as built.
+
+### D-1256 · 2026-12-26 · holds · Rooms fit the tallest people
+
+**Question** (WP-2.208). A troll is 2.6 to 3.2 m high and up to 1.55 m across; the stairs were 1.35 m wide and furniture closed the way to the bar. Do rooms fit every people, or do trolls stay outside? **Recommendation.** Every inn and guild hall fits the tallest, as built: a stair of 1.75 m, a clear foot, and a way to every place of business. Seats, and other houses once they open, may stay too small for them.
+
+**Decided** 2026-12-26 (Niklas: "Signing off on WP-2.208, merge the branch into main. I agree with your decisions as built."). Holds as built.
+
+## Pile villages (2026-12-26)
+
 ### D-1258 · 2026-12-26 · holds · How the first pile village is built
 
 **Question** (WP-2.200). P-068 leaves these choices to the build. **What the code does** (`src/world/settlements/grown/piles/`, `src/world/structures/piles.ts`):

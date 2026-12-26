@@ -465,6 +465,8 @@ export class WorldScene {
     // setter's product may differ from the caches' first in the last bit).
     if (b.tileMemoryMiB !== DEFAULT_TILE_MEMORY_MIB) this.terrain.budgetMiB = b.tileMemoryMiB;
     this.terrain.pools = b.memory;
+    this.cities.citiesAhead = b.memory.mapCitiesAhead;
+    this.cities.plannerRest = b.memory.plannerRest;
     this.terrain.prefetch.bubble = b.prefetch.bubble;
     this.terrain.prefetch.aheadSeconds = b.prefetch.aheadSeconds;
     this.builds.budgetMs = b.buildBudgetMs;
