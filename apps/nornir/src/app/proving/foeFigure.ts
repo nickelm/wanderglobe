@@ -454,7 +454,7 @@ export class FoeFigure implements FoeView {
 
   /** Where the target's chest is, in the figure's own frame; null where it has none. */
   private gaze(foe: Foe): ActorDrive['lookAt'] {
-    const id = foe.group.target;
+    const id = foe.fighter.target ?? foe.group.target;
     const t = id !== null && foe.fighting ? this.stage.combat.fighters.get(id) : undefined;
     if (!t || t.dead) return null;
     const { feet, side, up, ahead, look } = this;

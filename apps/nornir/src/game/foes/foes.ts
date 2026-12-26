@@ -160,6 +160,11 @@ export interface SpawnOptions {
   level?: number;
   /** The radius (m) round the home that is the group's ruin (the draug's); none if left out. */
   ruin?: number;
+  /**
+   * The fighter whose friends they are (WP-2.198): on the player's side, they go with it and fight
+   * what it fights. Foes to everybody on that side if left out.
+   */
+  friendOf?: string;
 }
 
 /** A group: its home, its foes, and the fight it is in. */
@@ -186,6 +191,8 @@ export class FoeGroup {
     /** The radius (m) round the home that is its ruin, null for none. */
     readonly ruin: number | null,
     readonly rolls: Rng,
+    /** Whose friends they are, null for foes. */
+    readonly friendOf: string | null = null,
   ) {}
 
   /** Whether any of its foes is fighting (`Foe.fighting`). */
@@ -309,6 +316,12 @@ export class Foe {
     return this.controller.walked;
   }
 }
+
+/**
+ * A friend goes along once its leader is `go` m off, until it is `stay` m from it; it stands to a foe
+ * `side` round from its leader (rad), and helps against what is within `helps` m.
+ */
+const FRIEND = { go: 4.5, stay: 2.5, side: Math.PI / 2, helps: 30 } as const;
 
 // Scratch, so a step allocates no vectors.
 const d = new Vec3d();
@@ -466,6 +479,7 @@ export class Foes {
       size,
       opts.ruin ?? null,
       rolls,
+      opts.friendOf ?? null,
     );
     const top =
       Math.max(n.speed.chase, n.speed.walk, n.speed.back, n.speed.flee, n.speed.circle) *
@@ -481,7 +495,7 @@ export class Foes {
         id: fid,
         name: kindLabel(k),
         level: n.level ?? PLAIN.level,
-        side: 'hostile',
+        side: opts.friendOf === undefined ? 'hostile' : 'player',
         health: n.health,
         radius: capsule.radius,
         height: capsule.height,
@@ -546,7 +560,13 @@ export class Foes {
     this.placed.push({
       kind,
       home: group.home.clone(),
-      opts: { count: size, people: people?.id, ruin: opts.ruin, level: opts.level },
+      opts: {
+        count: size,
+        people: people?.id,
+        ruin: opts.ruin,
+        level: opts.level,
+        ...(opts.friendOf === undefined ? {} : { friendOf: opts.friendOf }),
+      },
     });
     return group;
   }
@@ -567,25 +587,39 @@ export class Foes {
     const { mixed, peoples } = foeKind(kind);
     const all = mixed && people === undefined;
     const of = people ?? peoples?.[0];
-    this.dismissThose((k, who) => k === kind && (all || who === of));
+    this.dismissThose((k, who, _of, friend) => !friend && k === kind && (all || who === of));
   }
 
   /** The same for the groups of `kind` whose home is the place `home`, whatever their people. */
   dismissAt(kind: FoeKindId, home: Readonly<Vec3d>): void {
     const at = home.clone().normalize();
-    this.dismissThose((k, _who, of) => k === kind && of.distanceTo(at) * this.radius < 1);
+    this.dismissThose(
+      (k, _who, of, friend) => !friend && k === kind && of.distanceTo(at) * this.radius < 1,
+    );
+  }
+
+  /** Takes the friends of a fighter out of the fight and the scene. */
+  dismissFriends(of: string): void {
+    this.dismissThose((_kind, _who, _home, friend) => friend === of);
   }
 
   private dismissThose(
-    those: (kind: FoeKindId, people: string | undefined, home: Readonly<Vec3d>) => boolean,
+    those: (
+      kind: FoeKindId,
+      people: string | undefined,
+      home: Readonly<Vec3d>,
+      friendOf: string | null,
+    ) => boolean,
   ): void {
     for (let i = this.groups.length - 1; i >= 0; i--) {
       const g = this.groups[i];
-      if (!those(g.kind.id, g.people?.id, g.home)) continue;
+      if (!those(g.kind.id, g.people?.id, g.home, g.friendOf)) continue;
       for (const f of g.foes) this.remove(f);
       this.groups.splice(i, 1);
     }
-    this.placed = this.placed.filter((p) => !those(p.kind, p.opts.people, p.home));
+    this.placed = this.placed.filter(
+      (p) => !those(p.kind, p.opts.people, p.home, p.opts.friendOf ?? null),
+    );
   }
 
   /**
@@ -608,11 +642,12 @@ export class Foes {
     return Math.max(0, this.quietUntil - this.time);
   }
 
-  /** How many foes hunt `player`: in their group's fight, the group's target it (the save rule). */
+  /** How many foes hunt `player`: in their group's fight, it the group's target or theirs (the save rule). */
   hunting(player: string): number {
     let n = 0;
     for (const g of this.groups)
-      if (g.target === player) for (const f of g.foes) if (!f.removed && f.fighting) n++;
+      for (const f of g.foes)
+        if (!f.removed && f.fighting && (g.target === player || f.fighter.target === player)) n++;
     return n;
   }
 
@@ -675,15 +710,18 @@ export class Foes {
           // It stands and does nothing, and that is no chase without progress.
           f.bestAt = now;
           this.halt(f, dt);
-        } else if (!overlay?.step?.(f, dt, this)) this.base(f, dt);
+        } else if (group.friendOf !== null) this.accompany(f, group.friendOf, dt);
+        else if (!overlay?.step?.(f, dt, this)) this.base(f, dt);
+        this.turnOn(f);
         if (f.state === 'held') held = true;
         if (!f.removed) this.pose(f);
       }
       if (held) group.heldTotal += dt;
       // The leash, a fallen target and a group held too long take the group home.
       if (group.target !== null) {
-        const t = this.combat.fighters.get(group.target);
-        let home = !t || t.dead;
+        // One who fell leaves the fight to whoever else has angered them.
+        if (!this.living(group.target)) group.target = this.nextOf(group) ?? group.target;
+        let home = !this.living(group.target);
         for (const f of group.foes) {
           if (home) break;
           if (!f.fighting) continue;
@@ -700,6 +738,87 @@ export class Foes {
     // Groups whose foes have all left.
     for (let i = this.groups.length - 1; i >= 0; i--)
       if (this.groups[i].foes.every((f) => f.removed)) this.groups.splice(i, 1);
+  }
+
+  // --- Whom they attack (WP-2.198) ----------------------------------------------------------
+
+  private living(id: string | null): Fighter | null {
+    const t = id === null ? undefined : this.combat.fighters.get(id);
+    return t && !t.dead ? t : null;
+  }
+
+  /** Whom the foe is after: whoever has angered it most, or else its group's target; alive. */
+  private preyOf(f: Foe): Fighter | null {
+    return this.living(this.combat.angriest(f.id)) ?? this.living(f.group.target);
+  }
+
+  /** Whom those of the group that fight are angriest at, for when its target has fallen. */
+  private nextOf(group: FoeGroup): string | null {
+    for (const f of group.foes) {
+      const next = f.removed || !f.fighting ? null : this.combat.angriest(f.id);
+      if (next !== null) return next;
+    }
+    return null;
+  }
+
+  /** A chasing foe turns on whoever has angered it more than its target, between its blows. */
+  private turnOn(f: Foe): void {
+    if (f.state !== 'chase' && f.state !== 'held') return;
+    if (f.fighter.target === null || f.fighter.charging || this.striking(f)) return;
+    const next = this.combat.angriest(f.id);
+    if (next === null || next === f.fighter.target) return;
+    this.combat.engage(f.id, next);
+    this.startChase(f);
+  }
+
+  // --- A friend (WP-2.198) ------------------------------------------------------------------
+
+  /** One step of a friend of `leader`: it fights what they fight, else goes along a few steps off. */
+  private accompany(f: Foe, leader: string, dt: number): void {
+    const { go, stay, side } = FRIEND;
+    const lead = this.combat.fighters.get(leader);
+    if (!lead) return this.halt(f, dt);
+    const { chase } = f.n.speed;
+    const pace = f.fighter.speedFactor(this.combat.time);
+    const t = this.foeOf(f, lead);
+    this.combat.engage(f.id, t?.id ?? null);
+    this.setState(f, t ? 'chase' : 'rest');
+    if (!t) {
+      const { e, nn, dist } = this.toward(f, lead.feet);
+      f.hasGoal = dist > (f.hasGoal ? stay : go);
+      if (!f.hasGoal) return this.halt(f, dt);
+      // As fast as its leader goes, and a little faster to catch up.
+      const keeps = Math.min(f.top, Math.max(chase, 1.1 * lead.velocity.length()));
+      this.drive(f, e / dist, nn / dist, Math.min(keeps, (dist - stay + 0.5) * 2) * pace, dt);
+      return;
+    }
+    // To the foe's side, seen from the leader, so that the two do not stand in one place.
+    const { e, nn, dist } = this.toward(f, t.feet);
+    const l = this.toward(f, lead.feet);
+    const a = Math.atan2(l.e - e, l.nn - nn) + side;
+    const ring = t.spec.radius + f.fighter.spec.radius + f.n.stand;
+    const se = e + Math.sin(a) * ring;
+    const sn = nn + Math.cos(a) * ring;
+    const sd = Math.hypot(se, sn);
+    const reach = this.combat.distance(f.fighter, t) <= f.n.swing.reach;
+    if (reach || dist < ring * 2) this.face(f, t);
+    if (sd < f.n.slot.hold || (reach && this.striking(f))) return this.halt(f, dt);
+    this.drive(f, se / sd, sn / sd, Math.min(chase, Math.max(1.5, sd * 4)) * pace, dt, reach);
+  }
+
+  /** What a friend fights: its leader's target in a fight, or the nearest that is after either. */
+  private foeOf(f: Foe, lead: Fighter): Fighter | null {
+    const own = this.living(lead.target);
+    if (own && lead.inCombat && this.combat.hostile(f.fighter, own)) return own;
+    let best: Fighter | null = null;
+    let near: number = FRIEND.helps;
+    for (const o of this.combat.fighters.values()) {
+      if (o.dead || !this.combat.hostile(f.fighter, o)) continue;
+      if (o.target !== f.id && o.target !== lead.id) continue;
+      const dist = o.feet.distanceTo(f.fighter.feet);
+      if (dist < near) [best, near] = [o, dist];
+    }
+    return best;
   }
 
   /** The base machine's step of a living foe. */
@@ -880,8 +999,8 @@ export class Foes {
     const now = this.time;
     if (now - f.fleeSince >= n.flee.for) {
       const group = f.group;
-      const t = group.target === null ? null : this.combat.fighters.get(group.target);
-      if (group.fighting && t && !t.dead) {
+      const t = this.preyOf(f);
+      if (group.fighting && t) {
         this.combat.engage(f.id, t.id);
         this.startChase(f);
       } else this.startReturn(f);
@@ -936,8 +1055,8 @@ export class Foes {
    * range it keeps to it (it knows where the player went), else it goes home.
    */
   private lostTarget(f: Foe): void {
-    const t = f.group.target === null ? null : this.combat.fighters.get(f.group.target);
-    if (t && !t.dead && t.feet.distanceTo(f.fighter.feet) <= f.n.aggro.night) {
+    const t = this.preyOf(f);
+    if (t && t.feet.distanceTo(f.fighter.feet) <= f.n.aggro.night) {
       this.combat.engage(f.id, t.id);
       return;
     }
@@ -1114,8 +1233,8 @@ export class Foes {
     f.blockedAt = -Infinity;
     f.pauseUntil = 0;
     if (f.foughtSince === -Infinity) f.foughtSince = this.time;
-    if (f.group.target !== null && f.fighter.target !== f.group.target)
-      this.combat.engage(f.id, f.group.target);
+    const prey = f.group.target === null ? null : (this.preyOf(f)?.id ?? f.group.target);
+    if (prey !== null && f.fighter.target !== prey) this.combat.engage(f.id, prey);
     this.setState(f, 'chase');
   }
 
@@ -1179,7 +1298,8 @@ export class Foes {
     let k = 0;
     let engaged = 0;
     for (const o of f.group.foes) {
-      if (!o.fighting) continue;
+      // Those at another target have their places there.
+      if (!o.fighting || (o.fighter.target ?? f.fighter.target) !== f.fighter.target) continue;
       if (o === f) k = engaged;
       engaged++;
     }

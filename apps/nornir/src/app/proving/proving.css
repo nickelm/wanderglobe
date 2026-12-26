@@ -547,6 +547,16 @@ body {
   color: #a9cdf5;
 }
 
+.pg-other {
+  color: #cfd3da;
+  font-size: 13px;
+}
+
+.pg-friend {
+  margin-top: 3px;
+  color: #a8e6a0;
+}
+
 .pg-bleed {
   color: #e58a7a;
   font-size: 14px;

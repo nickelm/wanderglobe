@@ -89,8 +89,8 @@ import {
   weaponSeconds,
 } from '../rules';
 import type { Avoided, Guard, SwingAccount, SwingSpec } from '../rules';
-import { PLAIN } from '../classes';
-import type { LineStyle, LineStyleId } from '../classes';
+import { CARES, PLAIN } from '../classes';
+import type { Care, LineStyle, LineStyleId } from '../classes';
 import { refusalText } from './events';
 import type {
   ChargeEnd,
@@ -145,6 +145,8 @@ export interface FighterSpec {
   guard?: Guard;
   /** The styles of its lines it may use (WP-2.197). */
   styles?: readonly LineStyle[];
+  /** The ranks it has of guarding, protecting and stepping in for a friend (WP-2.198). */
+  cares?: Readonly<Record<Care, number>>;
   /** Takes whoever hits it as its target (the dummy that strikes back). */
   retaliates?: boolean;
   /** Seconds from its fall until it stands again at full health; left out, it waits for `revive`. */
@@ -195,6 +197,11 @@ export class Fighter {
   gcdUntil = 0;
   /** The style that goes with its next swing, where styles do (`Combat.styles`). */
   held: HeldStyle | null = null;
+  /** How angry it is, and at whom (points). */
+  readonly anger = new Map<string, number>();
+  /** Whom it guards, protects and will step in for, and when it may step in again (s). */
+  readonly cares: Record<Care, string | null> = { guard: null, protect: null, intercept: null };
+  interceptAt = -Infinity;
   /** Its last defense, and against whom: it opens what answers it until its next swing. */
   defended: { how: 'block' | 'parry' | 'evade'; from: string } | null = null;
   /** The line's style that landed with its last swing, and on whom: it opens what follows it. */
@@ -420,12 +427,16 @@ export class Combat {
     const f = this.get(id);
     f.health = f.spec.health;
     f.wound = null;
+    f.anger.clear();
   }
 
-  /** Gives a fighter the styles it may use; one that is held and no longer there is let go. */
-  teach(id: string, styles: readonly LineStyle[]): void {
+  /** Gives a fighter the styles and the cares it may use; one that is held and no longer there is let go. */
+  teach(id: string, styles: readonly LineStyle[], cares?: Readonly<Record<Care, number>>): void {
     const f = this.get(id);
     f.spec.styles = styles;
+    f.spec.cares = cares;
+    for (const care of CARES)
+      if (!cares?.[care] || (care === 'guard' && !f.spec.guard?.block)) this.leaveOff(f, care);
     if (f.held?.includes('.') && !this.lineStyle(f, f.held)) this.hold(f, null, 'mode');
   }
 
@@ -567,6 +578,103 @@ export class Combat {
     return true;
   }
 
+  // --- Anger, and care for a friend (WP-2.198) ------------------------------------------------
+
+  /**
+   * Whom a fighter is angriest at, of the living it is hostile to; its own target where two draw
+   * even. Null where nobody has angered it.
+   */
+  angriest(id: string): string | null {
+    const f = this.get(id);
+    let best: string | null = null;
+    let most = 0;
+    for (const [who, points] of f.anger) {
+      const g = this.fighters.get(who);
+      if (!g || g.dead || points < most || (points === most && who !== f.target)) continue;
+      best = who;
+      most = points;
+    }
+    return best;
+  }
+
+  /** `by` angers `f` by so many points; one who protects `by` near it takes a share of them. */
+  private anger(f: Fighter, by: Fighter, points: number): void {
+    if (points <= 0 || !this.hostile(f, by)) return;
+    const { reach, shares } = this.n.care.protect;
+    const add = (who: string, n: number) => f.anger.set(who, (f.anger.get(who) ?? 0) + n);
+    const p = this.carer('protect', by, reach);
+    const share = p ? shares[Math.min(shares.length, p.spec.cares?.protect ?? 1) - 1] : 0;
+    if (p) add(p.id, points * share);
+    add(by.id, points * (1 - share));
+  }
+
+  /** Who cares so for `friend`, awake and within `reach` m of it. */
+  private carer(care: Care, friend: Fighter, reach: number): Fighter | null {
+    for (const g of this.fighters.values())
+      if (g.cares[care] === friend.id && !g.dead && !g.stunned(this.time))
+        if (this.distance(g, friend) <= reach) return g;
+    return null;
+  }
+
+  /** Why a fighter may not begin to care so for `friend`, or null; it may always leave off. */
+  checkCare(id: string, care: Care, friend: string | null): Refusal | null {
+    const f = this.get(id);
+    if (f.dead) return { reason: 'dead' };
+    if (f.stunned(this.time)) return { reason: 'stunned' };
+    if (!f.spec.cares?.[care]) return { reason: 'notLearned' };
+    const g = friend === null ? undefined : this.fighters.get(friend);
+    if (!g || g === f || g.dead || this.hostile(f, g)) return { reason: 'noFriend' };
+    if (f.cares[care] === friend) return null;
+    if (care === 'guard' && !f.spec.guard?.block) return { reason: 'noShield' };
+    const wait = f.interceptAt - this.time;
+    if (care === 'intercept' && wait > EPS) return { reason: 'cooldown', value: wait };
+    if (this.distance(f, g) > this.n.care[care].reach) return { reason: 'friendFar' };
+    return null;
+  }
+
+  /**
+   * Guards, protects or steps in for `friend` from now, one friend at a time for each; or leaves off
+   * where it does so already. False, with a `refused` event, if it may not.
+   */
+  care(id: string, care: Care, friend: string | null): boolean {
+    const f = this.get(id);
+    const r = this.checkCare(id, care, friend);
+    if (r) return this.refuse(f, care, r);
+    this.leaveOff(f, care, f.cares[care] === friend ? null : friend);
+    return true;
+  }
+
+  /** Off with a care, or on to another friend. */
+  private leaveOff(f: Fighter, care: Care, to: string | null = null): void {
+    const was = f.cares[care];
+    if (was === to) return;
+    f.cares[care] = to;
+    const told = { type: 'care', time: this.time, id: f.id, care } as const;
+    if (was !== null) this.emit({ ...told, friend: was, on: false });
+    if (to !== null) this.emit({ ...told, friend: to, on: true });
+  }
+
+  /** One who fell or left: nobody is angry at it, it at nobody, and no care is left on either side. */
+  private forget(f: Fighter): void {
+    f.anger.clear();
+    for (const g of this.fighters.values()) {
+      g.anger.delete(f.id);
+      for (const care of CARES) if (g === f || g.cares[care] === f.id) this.leaveOff(g, care);
+    }
+  }
+
+  /** Whose shield stops a blow meant for its friend: it has to have the striker before it. */
+  private guardOver({ from, to, swing }: Blow): Fighter | null {
+    const { reach, rank } = this.n.care.guard;
+    const g = this.luck && this.carer('guard', to, reach);
+    const guard = g?.spec.guard;
+    if (!g || g.unguarded || !guard?.block) return null;
+    if (this.offFacing(g, from) > DEFENSE.arc / 2 + EPS) return null;
+    if (!this.meets(g, from, guard.block.attackers)) return null;
+    const chance = blockChance(guard, swing.made) + rank * (g.spec.cares?.guard ?? 0);
+    return this.luck!.nextFloat() < Math.min(DEFENSE.block.most, chance) ? g : null;
+  }
+
   /** Escape: no target. */
   clear(id: string): void {
     const f = this.get(id);
@@ -595,6 +703,7 @@ export class Combat {
     this.stopCharge(f, 'broken');
     for (let i = this.blows.length - 1; i >= 0; i--)
       if (this.blows[i].from === f || this.blows[i].to === f) this.blows.splice(i, 1);
+    this.forget(f);
     this.fighters.delete(id);
     for (const g of this.fighters.values()) if (g.target === id) this.setTarget(g, null, 'gone');
   }
@@ -681,7 +790,7 @@ export class Combat {
     const worth = (s: LineStyle) =>
       s.rank + (s.does?.kind === 'stun' && to && this.stunnable(to) ? 100 * s.does.lasts : 0);
     for (const s of f.spec.styles ?? []) {
-      // One that turns a foe's anger away adds no damage, and foes have no anger yet (part D).
+      // One that turns a foe's anger away adds no damage, and does nothing else since the original’s patch 1.125d.
       if (slotOf(s) !== slot || s.does?.kind === 'calm') continue;
       if ((!best || worth(s) > worth(best)) && this.opens(id, s)) best = s;
     }
@@ -1076,7 +1185,8 @@ export class Combat {
 
   /** A blow at the end of its wind-up: it lands, unless one of the two is dead by then. */
   private land(b: Blow): void {
-    const { from, to, ability, swing, style } = b;
+    const { from, ability, swing, style } = b;
+    let { to } = b;
     if (from.dead || to.dead) {
       this.emit({
         type: 'miss',
@@ -1097,6 +1207,30 @@ export class Combat {
       const both = { time: this.time, id: from.id, target: to.id };
       this.emit({ type: 'miss', ...both, ability, reason: avoided });
       return;
+    }
+    const guard = this.guardOver(b);
+    if (guard) {
+      if (style) from.vigor = Math.max(0, from.vigor - style.vigor);
+      guard.defended = { how: 'block', from: from.id };
+      this.fought(from, guard);
+      const both = { time: this.time, id: from.id, target: to.id };
+      this.emit({ type: 'miss', ...both, ability, reason: 'blocked', by: guard.id });
+      return;
+    }
+    const stepsIn = this.carer('intercept', to, this.n.care.intercept.reach);
+    if (stepsIn) {
+      // The blow is on it from here, as if it had been meant for it, and it does not defend itself.
+      stepsIn.interceptAt = this.time + this.n.care.intercept.wait;
+      this.leaveOff(stepsIn, 'intercept');
+      this.emit({
+        type: 'intercept',
+        time: this.time,
+        id: stepsIn.id,
+        friend: to.id,
+        from: from.id,
+      });
+      to = stepsIn;
+      this.fought(from, to);
     }
     if (ability === 'hamstring' && !style) {
       this.slow(from, to);
@@ -1131,6 +1265,7 @@ export class Combat {
     );
     if (line) {
       from.landed = { style: line.id, on: to.id };
+      if (line.does?.kind === 'taunt' && !to.dead) this.anger(to, from, this.n.anger.taunt);
       if (!to.dead) this.affect(from, to, line, ability);
     } else if (style && ability === 'hamstring' && !to.dead) this.slow(from, to, true);
   }
@@ -1270,6 +1405,8 @@ export class Combat {
     line?: LineStyleId,
   ): void {
     to.health = Math.max(0, to.health - amount);
+    const angers = by === null ? undefined : this.fighters.get(by);
+    if (angers) this.anger(to, angers, amount);
     if (by !== null && ability)
       this.emit({
         type: 'hit',
@@ -1293,6 +1430,7 @@ export class Combat {
     f.slowUntil = -Infinity;
     f.slowFactor = 1;
     this.clean(f);
+    this.forget(f);
     this.interrupt((b) => b.from === f);
     this.emit({ type: 'death', time: this.time, id: f.id, by });
     this.stopCharge(f, 'broken');

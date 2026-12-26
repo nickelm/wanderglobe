@@ -51,7 +51,7 @@ export class CombatDrive {
       drive.events.push({ type: 'hit', x: from.x, z: from.z, severity });
       return;
     }
-    if (e.type === 'miss' && e.target === id && isAvoided(e.reason)) {
+    if (e.type === 'miss' && (e.by ?? e.target) === id && isAvoided(e.reason)) {
       // Weapon or shield goes up to meet it, or the body gives way; one that misses moves nobody.
       if (e.reason === 'parried' || e.reason === 'blocked')
         drive.events.push({ type: 'block', on: true, lasts: MEETS });
