@@ -9,6 +9,7 @@
  */
 import type { Poly } from '../geom';
 import type { RockKind } from '../../geology/rocks';
+import type { PileWork } from '../../structures/piles';
 import type { SettlementPlan } from '../types';
 
 // ---- The past (stage 7): what a historian gives, or the engine's own stub ----------------------
@@ -88,13 +89,15 @@ export interface GroundPatch {
   height: Float32Array;
   /** 1 on the sea, a lake or a river's channel. */
   water: Uint8Array;
+  /** The highest water there (m over the mean sea), where a settlement stands on piles in it. */
+  highWater?: number;
 }
 
 // ---- Layout ------------------------------------------------------------------------------------
 
 /** What a street is, widest first; the style pack gives widths, grades and surfaces. */
 export type StreetRole = 'main' | 'street' | 'lane' | 'alley' | 'path' | 'steps';
-export type Surface = 'cobble' | 'dirt' | 'flags' | 'steps' | 'grass';
+export type Surface = 'cobble' | 'dirt' | 'flags' | 'steps' | 'grass' | 'planks';
 
 /** One street, parallel to `SettlementPlan.streets`. */
 export interface GrownStreet {
@@ -208,6 +211,11 @@ export interface House {
   lowZ: number;
   /** Finished ground before the main door (m), set by the layout; absent, the pack's plinth height under the floor. */
   frontZ?: number;
+  /**
+   * How deep its foot goes on under `lowZ` (m): the deck a house on piles stands on is no thicker.
+   * Absent, as deep into the ground as every slope needs.
+   */
+  footing?: number;
   /** The side whose ground lies lowest, where an exposed lower story has its door; absent, the back. */
   lowSide?: 'front' | 'back' | 'left' | 'right';
   /** Stories above the ground floor's level, the attic not counted. */
@@ -397,6 +405,17 @@ export interface GrownDetail {
   wallMarks?: WallMark[];
   /** The lines of older walls, taken down since. */
   oldWalls?: { ring: Poly; year: number }[];
+  /** The decks a settlement on piles stands on (P-068); none on land. */
+  piles?: PileVillage;
+}
+
+/** What a settlement over the water has in place of streets and ground. */
+export interface PileVillage extends PileWork {
+  /** The highest and the lowest water there (m over the mean sea). */
+  highWater: number;
+  lowWater: number;
+  /** Boats afloat at their landings: they ride the tide (`z` is their height over its level). */
+  boats: Prop[];
 }
 
 /** A plan made by the grown generator. */

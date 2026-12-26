@@ -7767,3 +7767,16 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (WP-2.162). Black wedges stand on cliffs beside tall falls, where the gorge's cut stops at a flat plane at the fall's foot (`water/channelSection.ts`; read from the code, not yet tested). The cure changes the ground, so every world regenerates. Now or later? **Recommendation.** With WP-2.202, which needs a new world version anyway.
 
 **Decided** 2026-12-26 (Niklas: "Yes, merge to main, and fix the wedges later as you recommend"). Holds as recommended.
+
+### D-1258 · 2026-12-26 · open · How the first pile village is built
+
+**Question** (WP-2.200). P-068 leaves these choices to the build. **What the code does** (`src/world/settlements/grown/piles/`, `src/world/structures/piles.ts`):
+
+- Rails stand on the walkways and the hall's platform. The houses' platforms, their gangways and the landings are open, so one can fall in there; five landings with steps and the shore lead out again.
+- There is no smithy, since nobody keeps a forge on planks. Other villages have one.
+- The founding reason is written for the place: "Fishers drove the first piles here, over a shoal too far out to walk to at low water." Its past has no sieges, floods or road events.
+- Walkways are named for what stands on them ("the Long Walk", "Inn Walk"), and the inn as every other inn.
+- Beyond 600 m its houses keep their far shells, out to 12 km, since the city layer's boxes have plinths that reach for the ground.
+- Boats follow the drawn tide; the solid a body meets does not move and spans low to high water.
+
+**Recommendation.** As built. The harbors (WP-2.201) use the same decks, so a change to rails or steps is best made before them.

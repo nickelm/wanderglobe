@@ -29,6 +29,8 @@ import { commonsOf } from './commons';
 import { patchWater } from './groundPatch';
 import { kitOf } from './packs';
 import { defaultPast } from './past';
+import { growOnPiles } from './piles';
+import { pileSite } from './piles/sites';
 import { layQuarters } from './quarters';
 import { townWall, wallTown } from './ramparts';
 import { claimServices, growGardens } from './services';
@@ -196,6 +198,7 @@ export function growSettlement(
   pack: StylePack,
   opts: GrowOptions = {},
 ): GrownPlan {
+  if (pileSite(input)) return growOnPiles(input, patch, seed, pack, told(opts.past, input));
   const past = told(opts.past, input) ?? defaultPast(input, patch, seed);
   const { town: t, eras } = growTown(input, patch, seed, pack, past);
   tidyStreets(t);
