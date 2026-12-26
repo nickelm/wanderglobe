@@ -3591,7 +3591,7 @@ Nornir, after WP-2.171 (P-066, part A; D-1200 to D-1204, D-1215, D-1216). _Files
 
 **Done when:** each of the seven classes and four bases is a sheet in one table; levels, points, lines and attributes follow the original's formulas on 100 levels; tests check that every written style line follows the pattern and that a class's points reach what its sheet promises; no foe of a people has a health or a damage of its own, but what class, level and attributes give; the proving ground plays any class at any level; the fights are measured again; tests; `npm run check` passes.
 
-**Built 2026-12-26 (`claude/dazzling-bohr-upjos0`), waits for sign-off.**
+**Built and signed off 2026-12-26** (`claude/dazzling-bohr-upjos0`; Niklas: "I sign off so we can proceed").
 
 - **The sheets** (`src/game/classes/sheets.ts`): for each class its base, model, role, one thing, growing attributes, health value, points, damage table, armor by level, lines, abilities with their levels or ranks, and departures. An ability names the part of P-066 that builds its rule; two are built, the bärsärk's hamn and the huskarl's stag. What no source gave is marked `ours`.
 - **Levels** (`levels.ts`): two of ours are one of the original's. The first attribute grows by 45, the second by 23 and the third by 15 over all levels. A weapon does 1.2 + 0.3 a level of the original; health is 20 + level × class value × constitution / 250. A huskarl of 100 of the människor has 385.
