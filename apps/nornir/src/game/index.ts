@@ -16,7 +16,8 @@
  * ground controller onto the engine's `KinematicBody` in WP-2.115); proving/, the proving ground,
  * a test level whose ground answers the body's `BodyGround` (WP-2.143, D-813), and its
  * training dummies; rules/, the attributes and Dark Age of Camelot's formulas for a swing and a blow
- * (WP-2.172), pure functions over one table; combat/, the minimal combat rules (WP-2.126, D-707, D-710, D-716): targeting,
+ * (WP-2.172), pure functions over one table; classes/, the seven classes as data and what class, level
+ * and people make of a fighter (WP-2.195, P-066); combat/, the minimal combat rules (WP-2.126, D-707, D-710, D-716): targeting,
  * auto-attack, the global cooldown, vigor, three abilities, regeneration and death, their numbers
  * in one table (combat/numbers.ts), rolls from rng(seed, "nornir-combat").fork(attempt), and
  * events the page reads; wolves/, the wolves' pack rules (WP-2.127, D-708): rest, aggro, the
@@ -25,10 +26,9 @@
  * foes/, the first foes of P-054 (WP-2.161): the kinds as data with their Swedish names in four
  * forms, their numbers in one table, and the rules of the foes on two legs over the same combat
  * (rest, alert, chase, held, flee, return, dead), the rövare of all five peoples on the base machine
- * and a kind's own rules as an overlay (the bärsärk's roar, rage and spent, the ulvhedin's, and the
- * galtbärsärk's with its charge;
- * the draug dormant in its ruin, rising, and walking by night; the bjära that roams, flees, watches and
- * bites when cornered), decisions from rng(seed, "nornir-foes");
+ * and a kind's own rules as an overlay (the bärsärk's roar, rage and spent, the ulvhedin's, the
+ * galtbärsärk's with its charge and the huskarl's that turns into a stag; the draug dormant in its ruin,
+ * rising, and walking by night; the bjära that roams, flees, watches and bites when cornered), decisions from rng(seed, "nornir-foes");
  * save/, the save's versioned game field and the rules of saving (WP-2.130, D-712): no save in a
  * fight, one slot per attempt overwritten at the fall, the autosave every 60 s and at success and
  * failure, and the quiet after a load; challenge/, the attempt (WP-2.125a, D-694 to D-696): the

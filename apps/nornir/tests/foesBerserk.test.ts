@@ -202,12 +202,12 @@ describe('bärsärk: the rage', () => {
     });
   });
 
-  it('takes one and a half times every blow: 32.3 lands as 48, raging and spent', () => {
+  it('takes one and a half times every blow: 97 lands as 145, raging and spent', () => {
     const { a, f, keepUp } = fight({ combat: EVEN });
     a.combat.select('player', f.id);
     const [W] = playerSwing([], null, EVEN).damage;
-    // Kept at 120, so that no blow of 48 takes it under the quarter at which it would flee.
-    a.runUntil(60, () => f.mood === 'calm' && moods(a).length > 0, keepUp(120));
+    // Kept at 360, so that no blow of 145 takes it under the quarter at which it would flee.
+    a.runUntil(60, () => f.mood === 'calm' && moods(a).length > 0, keepUp(360));
     const roused = moodAt(a, 'rouse');
     const rage = moodAt(a, 'rage');
     const spent = moodAt(a, 'spent');
@@ -220,10 +220,10 @@ describe('bärsärk: the rage', () => {
     for (const x of amounts(roused, rage)) expect(x).toBe(Math.round(W * RAGE.guard));
     expect(amounts(rage, spent).length).toBeGreaterThanOrEqual(4);
     expect(new Set(amounts(rage, spent))).toEqual(new Set([Math.round(W * RAGE.taken)]));
-    expect([Math.round(W), Math.round(W * RAGE.taken)]).toEqual([32, 48]);
+    expect([Math.round(W), Math.round(W * RAGE.taken)]).toEqual([97, 145]);
     expect(amounts(spent, calm).length).toBeGreaterThanOrEqual(2);
     expect(new Set(amounts(spent, calm))).toEqual(new Set([Math.round(W * RAGE.spent.taken)]));
-    a.run(6, keepUp(120));
+    a.run(6, keepUp(360));
     expect(amounts(calm, Infinity).length).toBeGreaterThanOrEqual(1);
     expect(new Set(amounts(calm, Infinity))).toEqual(new Set([Math.round(W)]));
   });
@@ -232,17 +232,17 @@ describe('bärsärk: the rage', () => {
     expect(RAGE.guard).toBe(0.5);
     const { a, f, keepUp } = fight({ combat: EVEN });
     a.combat.select('player', f.id);
-    a.runUntil(15, () => f.mood === 'rouse', keepUp(100));
+    a.runUntil(15, () => f.mood === 'rouse', keepUp(300));
     expect(f.fighter.taken).toBe(0.5);
     // A Strike lands on the roaring bärsärk within its 1.6 s.
     expect(a.combat.use('player', 'strike')).toBe(true);
-    a.runUntil(3, () => f.mood === 'rage', keepUp(100));
+    a.runUntil(3, () => f.mood === 'rage', keepUp(300));
     expect(f.fighter.taken).toBe(RAGE.taken);
     const struck = hitsBy(a, 'player').filter((h) => h.target === f.id && h.ability === 'strike');
     expect(struck).toHaveLength(1);
     expect(struck[0].time).toBeLessThan(moodAt(a, 'rage'));
-    // Half of 35.1.
-    expect(struck[0].amount).toBe(18);
+    // Half of 105.4.
+    expect(struck[0].amount).toBe(53);
   });
 
   it('shows its rage to a player who keeps striking: longer than before, and in every fight', () => {
@@ -272,23 +272,22 @@ describe('bärsärk: the rage', () => {
       most: +Math.max(...xs.map((x) => x.raged)).toFixed(1),
       blows: +mean(xs.map((x) => x.blows)).toFixed(1),
     });
-    const before = row(seen(150, 1));
-    const guarded = row(seen(150, RAGE.guard));
+    const before = row(seen(450, 1));
+    const guarded = row(seen(450, RAGE.guard));
     const now = row(seen(ROW.health, RAGE.guard));
     console.table({
-      '150 health, no guard': before,
-      '150 health, half': guarded,
+      '450 health, no guard': before,
+      '450 health, half': guarded,
       'as it is': now,
     });
     expect(guarded.raged).toBeGreaterThan(before.raged);
-    // The guard and the health were set for a player's blow of 22 every 2.4 s, when it raged for
-    // 4.2 s here. One of 32 every 3.5 s falls just after the roar, and most fights end with it:
-    // what the health still gives is that the shortest rage is longer. With 235 in place of 215 it
-    // rages about as long as it did (D-1065).
+    // The guard was set for a player's blow of 66 every 2.4 s. One of 97 every 3.5 s falls just after
+    // the roar: what the health gives is that the shortest rage is longer. Its health is what its
+    // level gives it, 595, and no longer a figure of its own (D-1216).
     expect(now.raged).toBeGreaterThanOrEqual(guarded.raged);
     expect(now.least).toBeGreaterThan(2 * guarded.least);
-    expect(now.most).toBeGreaterThan(2 * guarded.most);
-    expect(now.least).toBeGreaterThan(2.5);
+    expect(now.most).toBeGreaterThan(1.5 * guarded.most);
+    expect(now.least).toBeGreaterThan(1.2);
     expect(now.blows).toBeGreaterThan(0.75);
   });
 
@@ -451,7 +450,7 @@ describe('bärsärk: spent, and calm again', () => {
     });
     expect(f.pace).toBe(1.25);
     // The player falls: the bärsärk goes home.
-    a.combat.hurt('player', 500);
+    a.combat.hurt('player', 1e4);
     a.run(0.1);
     expect(f.state).toBe('return');
     expect(f.mood).toBe('calm');
@@ -464,9 +463,9 @@ describe('bärsärk: spent, and calm again', () => {
     a.runUntil(330, () => f.mood === 'rage', keepUp(ROW.health));
     expect(f.mood).toBe('rage');
     expect(a.combat.time).toBeGreaterThan(back);
-    a.combat.hurt(f.id, 50, 'player');
+    a.combat.hurt(f.id, 150, 'player');
     // Fifty points land as they are from outside the fight's blows; the rest fells it.
-    a.combat.hurt(f.id, 500, 'player');
+    a.combat.hurt(f.id, 1e4, 'player');
     a.run(0.05);
     expect(f.state).toBe('dead');
     expect(f.mood).toBe('calm');
@@ -505,24 +504,21 @@ describe('bärsärk: spent, and calm again', () => {
     // One falls to a player who keeps striking through its roar, before its rage has cost much.
     expect(one.every((r) => r.won && r.killed === 1 && r.fled === 0)).toBe(true);
     expect(mean(one.map((r) => r.time))).toBeLessThan(10);
-    // Two: the second rages on the player while the first is fought. With 235 health in place of
-    // 215 each, and a reach as long as the player's, they win two fights in five (D-1065).
-    expect(two.filter((r) => r.won).length).toBeGreaterThanOrEqual(8);
+    // Two of one's own level, the second raging while the first is fought, are more than one player
+    // can stand against: it wins one fight in twenty, and fells the first in most (WP-2.195).
+    expect(two.filter((r) => r.won).length).toBeLessThanOrEqual(5);
+    expect(mean(two.map((r) => r.killed))).toBeGreaterThan(0.5);
     expect(mean(two.map((r) => r.blows))).toBeGreaterThan(2 * mean(one.map((r) => r.blows)));
     expect(mean(two.map((r) => r.lowest))).toBeLessThan(mean(one.map((r) => r.lowest)) - 30);
   });
 
-  it('is a fight that can be won against one of any people, though a troll’s wins as often as not', () => {
-    const lost = (people: string) => {
+  it('is a fight that is won against one of any people at the player’s level', () => {
+    for (const people of ['human', 'dvarg', 'alv', 'vatte', 'troll']) {
       const rs = Array.from({ length: 20 }, (_, k) =>
         scriptedFight('barsark', { people, count: 1 }, 1983, k + 1, { pursue: true }),
       );
-      return rs.filter((r) => !r.won).length / rs.length;
-    };
-    // One who strikes on beats every one but the troll, whom it beats about every other time.
-    for (const p of ['human', 'dvarg', 'alv', 'vatte']) expect(lost(p), p).toBe(0);
-    expect(lost('troll')).toBeGreaterThan(0.1);
-    expect(lost('troll')).toBeLessThan(0.7);
+      expect(rs.filter((r) => !r.won).length, people).toBeLessThanOrEqual(1);
+    }
   });
 
   describe('the shape', () => {
@@ -580,14 +576,14 @@ describe('bärsärk: spent, and calm again', () => {
       const early = fight();
       early.a.runUntil(15, () => early.f.mood === 'rouse', early.keepUp(ROW.health));
       early.a.run(RAGE.turn / 2);
-      early.a.combat.hurt(early.f.id, 999, 'player');
+      early.a.combat.hurt(early.f.id, 1e4, 'player');
       early.a.run(2);
       expect(early.f.state).toBe('dead');
       expect(shapes(early.a)).toEqual([]);
 
       const late = fight();
       late.a.runUntil(15, () => late.f.mood === 'rage', late.keepUp(ROW.health));
-      late.a.combat.hurt(late.f.id, 999, 'player');
+      late.a.combat.hurt(late.f.id, 1e4, 'player');
       late.a.run(0.05);
       expect(late.f.shape).toBeNull();
       expect(shapes(late.a).map((e) => e.shape?.id ?? null)).toEqual(['bear', null]);

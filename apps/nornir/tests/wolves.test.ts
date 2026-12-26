@@ -173,15 +173,15 @@ describe('wolves: chase, bite and spread', () => {
     expect(caught).toBeLessThan(13.5);
   });
 
-  it('bite every 1.8 s for 9 to 13 after a 0.5 s wind-up, within 1 m', () => {
+  it('bite every 1.8 s for 27 to 39 after a 0.5 s wind-up, within 1 m', () => {
     const a = arena(testLayout());
     a.place(0, 0, 0);
     a.spawn(0, 12, 2);
     a.run(12);
     const bites = a.events.filter((e) => e.type === 'hit' && e.target === 'player');
     expect(bites.length).toBeGreaterThan(6);
-    for (const b of bites) if (b.type === 'hit') expect(b.amount).toBeGreaterThanOrEqual(9);
-    for (const b of bites) if (b.type === 'hit') expect(b.amount).toBeLessThanOrEqual(13);
+    for (const b of bites) if (b.type === 'hit') expect(b.amount).toBeGreaterThanOrEqual(27);
+    for (const b of bites) if (b.type === 'hit') expect(b.amount).toBeLessThanOrEqual(39);
     const one = bites.filter((b) => b.id === bites[0].id).map((b) => b.time);
     for (let i = 1; i < one.length; i++) expect(one[i] - one[i - 1]).toBeCloseTo(1.8, 1);
     const w = a.events.find((e) => e.type === 'windup' && e.id === bites[0].id);
@@ -424,7 +424,7 @@ describe('wolves: flee, leash and death', () => {
     const pack = a.spawn(0, 14, 2);
     const [w, other] = pack.wolves;
     a.runUntil(5, () => w.state === 'chase');
-    a.combat.hurt(w.id, 57, 'player');
+    a.combat.hurt(w.id, 171, 'player');
     a.run(0.02);
     expect(w.state).toBe('flee');
     expect(w.fighter.target).toBeNull();
@@ -445,8 +445,8 @@ describe('wolves: flee, leash and death', () => {
     const pack = a.spawn(0, 14, 2);
     const [w, other] = pack.wolves;
     a.runUntil(5, () => w.state === 'chase');
-    a.combat.hurt(w.id, 57, 'player');
-    a.combat.hurt(other.id, 70, 'player');
+    a.combat.hurt(w.id, 171, 'player');
+    a.combat.hurt(other.id, 210, 'player');
     a.run(0.02);
     expect(w.state).toBe('flee');
     a.runUntil(25, () => w.state !== 'flee');
@@ -508,7 +508,7 @@ describe('wolves: flee, leash and death', () => {
     const w = pack.wolves[0];
     a.runUntil(5, () => w.fighting);
     a.combat.select('player', w.id);
-    a.combat.hurt(w.id, 70, 'player');
+    a.combat.hurt(w.id, 210, 'player');
     a.run(0.02);
     expect(w.state).toBe('dead');
     a.run(2.85);
@@ -617,8 +617,8 @@ describe('wolves: the jättevarg', () => {
     expect(lead.id).toBe('wolf-0-lead');
     expect(lead.fighter.name).toBe('Jättevarg');
     expect(others(pack).every((w) => w.fighter.name === 'Varg')).toBe(true);
-    expect(lead.fighter.spec.health).toBe(220);
-    expect(lead.fighter.health).toBe(220);
+    expect(lead.fighter.spec.health).toBe(660);
+    expect(lead.fighter.health).toBe(660);
     expect(lead.fighter.spec.radius).toBe(0.7);
     expect(lead.fighter.spec.height).toBe(1.5);
     expect(lead.n).toBe(JATTEVARG);
@@ -797,7 +797,7 @@ describe('wolves: the jättevarg', () => {
     expect(stateEvents(a, lead.id)).toEqual(['howl', 'chase']);
   });
 
-  it('bites every 2.4 s for 18 to 24 after a 0.7 s wind-up, within 1.6 m, at 10 m/s on the way', () => {
+  it('bites every 2.4 s for 54 to 72 after a 0.7 s wind-up, within 1.6 m, at 10 m/s on the way', () => {
     const { a, pack, lead } = led(2);
     a.runUntil(3, () => lead.state === 'howl');
     for (const w of others(pack)) a.combat.hurt(w.id, WOLVES.health, 'player');
@@ -810,8 +810,8 @@ describe('wolves: the jättevarg', () => {
     const bites = a.events.filter((e) => e.type === 'hit' && e.target === 'player');
     expect(bites.length).toBeGreaterThanOrEqual(5);
     expect(bites.every((b) => b.id === lead.id)).toBe(true);
-    for (const b of bites) if (b.type === 'hit') expect(b.amount).toBeGreaterThanOrEqual(18);
-    for (const b of bites) if (b.type === 'hit') expect(b.amount).toBeLessThanOrEqual(24);
+    for (const b of bites) if (b.type === 'hit') expect(b.amount).toBeGreaterThanOrEqual(54);
+    for (const b of bites) if (b.type === 'hit') expect(b.amount).toBeLessThanOrEqual(72);
     const times = bites.map((b) => b.time);
     for (let i = 1; i < times.length; i++) expect(times[i] - times[i - 1]).toBeCloseTo(2.4, 1);
     const w = a.events.find((e) => e.type === 'windup' && e.id === lead.id);
@@ -828,11 +828,11 @@ describe('wolves: the jättevarg', () => {
     a.combat.hurt(pack.wolves[0].id, WOLVES.health, 'player');
     a.runUntil(3, () => a.combat.distance(lead.fighter, a.player) <= JATTEVARG.bite.reach);
     // A tenth of its health left, where a varg under a fifth would run.
-    a.combat.hurt(lead.id, 198, 'player');
-    expect(lead.fighter.health).toBe(22);
+    a.combat.hurt(lead.id, 594, 'player');
+    expect(lead.fighter.health).toBe(66);
     a.run(4, () => {
       // Out of the fight's regeneration's way: the health stays low.
-      if (!lead.fighter.dead) lead.fighter.health = Math.min(lead.fighter.health, 22);
+      if (!lead.fighter.dead) lead.fighter.health = Math.min(lead.fighter.health, 66);
     });
     expect(lead.state).toBe('chase');
     expect(lead.fighter.target).toBe('player');
@@ -849,7 +849,7 @@ describe('wolves: the jättevarg', () => {
     const wolves = others(pack);
     expect(wolves.every((w) => w.state === 'chase')).toBe(true);
     // One was already running for its den, under a fifth of its health.
-    a.combat.hurt(wolves[2].id, 57, 'player');
+    a.combat.hurt(wolves[2].id, 171, 'player');
     a.run(0.5);
     expect(wolves[2].state).toBe('flee');
     a.combat.hurt(lead.id, JATTEVARG.health, 'player');
@@ -935,7 +935,7 @@ describe('wolves: the jättevarg', () => {
     );
     // The scripted player wins most of them and is brought under half its health in each.
     expect(rows.filter((x) => x.won).length).toBeGreaterThanOrEqual(4);
-    expect(rows.every((x) => x.lowest < 100)).toBe(true);
+    expect(rows.every((x) => x.lowest < 300)).toBe(true);
     expect(rows.every((x) => !x.won || x.led)).toBe(true);
   });
 });

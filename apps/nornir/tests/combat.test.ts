@@ -167,7 +167,7 @@ describe('combat: facing and reach', () => {
 });
 
 describe('combat: timers and vigor', () => {
-  it('swings every 3.53 s, each blow landing 0.35 s after its wind-up, for 32 within a sixth', () => {
+  it('swings every 3.53 s, each blow landing 0.35 s after its wind-up, for 97 within a sixth', () => {
     // The timer is ready from the start: the first wind-up comes with the first step.
     const a = arena();
     a.place(...NEAR_STRAW);
@@ -182,8 +182,8 @@ describe('combat: timers and vigor', () => {
     expect(winds.map((e) => +e.time.toFixed(3))).toEqual([0.008, 3.533, 7.058, 10.592]);
     expect(hits.map((e) => +e.time.toFixed(3))).toEqual([0.358, 3.883, 7.408]);
     for (const h of hits) {
-      expect(h.amount).toBeGreaterThanOrEqual(27);
-      expect(h.amount).toBeLessThanOrEqual(38);
+      expect(h.amount).toBeGreaterThanOrEqual(81);
+      expect(h.amount).toBeLessThanOrEqual(113);
     }
   });
 
@@ -299,7 +299,7 @@ describe('combat: timers and vigor', () => {
 });
 
 describe('combat: abilities', () => {
-  it('Strike deals 35 within a sixth after its wind-up', () => {
+  it('Strike deals 105 within a sixth after its wind-up', () => {
     const a = arena();
     a.place(...NEAR_STRAW);
     a.combat.select('player', STRAW);
@@ -313,8 +313,8 @@ describe('combat: abilities', () => {
       (e): e is Extract<CombatEvent, { type: 'hit' }> => e.type === 'hit' && e.ability === 'strike',
     )!;
     expect(hit.time).toBeCloseTo(0.3, 2);
-    expect(hit.amount).toBeGreaterThanOrEqual(Math.round((1.6 * 22 * 5) / 6));
-    expect(hit.amount).toBeLessThanOrEqual(Math.round((1.6 * 22 * 7) / 6));
+    expect(hit.amount).toBeGreaterThanOrEqual(Math.round((1.6 * 66 * 5) / 6));
+    expect(hit.amount).toBeLessThanOrEqual(Math.round((1.6 * 66 * 7) / 6));
   });
 
   it('Hamstring cut deals nothing and slows the target by half for 8 s', () => {
@@ -333,7 +333,7 @@ describe('combat: abilities', () => {
       factor: 0.5,
       duration: 8,
     });
-    expect(straw.health).toBe(70);
+    expect(straw.health).toBe(210);
     a.run(7.9);
     expect(straw.speedFactor(a.combat.time)).toBe(0.5);
     a.run(0.1);
@@ -343,14 +343,14 @@ describe('combat: abilities', () => {
 
   it('Second wind gives back 30% of the health over 6 s and waits 45 s', () => {
     const a = arena();
-    a.combat.hurt('player', 100);
+    a.combat.hurt('player', 300);
     expect(a.combat.use('player', 'secondWind')).toBe(true);
     a.run(6.01);
     const heals = a.take().filter((e) => e.type === 'heal');
     expect(heals.length).toBe(6);
-    expect(heals.reduce((s, e) => s + (e as { amount: number }).amount, 0)).toBeCloseTo(60, 6);
+    expect(heals.reduce((s, e) => s + (e as { amount: number }).amount, 0)).toBeCloseTo(180, 6);
     // The heal, and a few hundredths of the regeneration that starts 6 s after the damage.
-    expect(a.player.health).toBeCloseTo(160, 0);
+    expect(a.player.health).toBeCloseTo(480, -0.5);
     expect(a.combat.use('player', 'secondWind')).toBe(false);
     expect(refusals(a.take()).at(-1)).toMatchObject({
       reason: 'cooldown',
@@ -366,16 +366,16 @@ describe('combat: abilities', () => {
 describe('combat: health and death', () => {
   it('regenerates 2% a second once 6 s have passed without damage', () => {
     const a = arena();
-    a.combat.hurt('player', 100);
+    a.combat.hurt('player', 300);
     a.run(1);
     expect(a.player.inCombat).toBe(true);
     a.run(4.99);
-    expect(a.player.health).toBe(100);
+    expect(a.player.health).toBe(300);
     a.run(10.01);
     expect(a.player.inCombat).toBe(false);
-    expect(a.player.health).toBeCloseTo(140, 0);
+    expect(a.player.health).toBeCloseTo(420, -0.5);
     a.run(60);
-    expect(a.player.health).toBe(200);
+    expect(a.player.health).toBe(600);
     const flags = a.take().filter((e) => e.type === 'combat');
     expect(flags.map((e) => (e as { on: boolean }).on)).toEqual([true, false]);
   });
@@ -399,11 +399,11 @@ describe('combat: health and death', () => {
   it('pauses regeneration while the player keeps hitting', () => {
     const a = arena();
     a.place(...NEAR_STRAW);
-    a.combat.hurt('player', 50);
+    a.combat.hurt('player', 150);
     a.combat.select('player', TIMBER); // out of reach: no blows
     a.run(8);
-    expect(a.player.health).toBeGreaterThan(150);
-    a.combat.hurt('player', 50);
+    expect(a.player.health).toBeGreaterThan(450);
+    a.combat.hurt('player', 150);
     a.combat.select('player', STRAW); // in reach: a blow every 3.5 s
     a.run(8);
     expect(a.player.health).toBeLessThan(a.player.spec.health);
@@ -414,7 +414,7 @@ describe('combat: health and death', () => {
     const a = arena();
     a.place(...NEAR_STRAW);
     a.combat.select('player', STRAW);
-    a.combat.hurt('player', 250);
+    a.combat.hurt('player', 750);
     expect(a.player.dead).toBe(true);
     expect(a.player.health).toBe(0);
     expect(a.player.target).toBe(null);
@@ -424,7 +424,7 @@ describe('combat: health and death', () => {
     a.run(30);
     expect(a.player.health).toBe(0);
     a.combat.revive('player');
-    expect(a.player).toMatchObject({ dead: false, health: 200, vigor: 100 });
+    expect(a.player).toMatchObject({ dead: false, health: 600, vigor: 100 });
   });
 
   it('takes no blow begun before it stood up anew, wherever it stands then, and strikes none', () => {
@@ -451,7 +451,7 @@ describe('combat: health and death', () => {
     a.events.length = 0;
     a.run(3);
     expect(a.take().filter((e) => e.type === 'hit' || e.type === 'windup')).toEqual([]);
-    expect(a.player).toMatchObject({ health: 200, inCombat: false });
+    expect(a.player).toMatchObject({ health: 600, inCombat: false });
     expect(a.combat.get(SPARRING).health).toBe(health);
   });
 
@@ -468,7 +468,7 @@ describe('combat: health and death', () => {
     const bites = ev.filter(
       (e): e is Extract<CombatEvent, { type: 'hit' }> => e.type === 'hit' && e.id === SPARRING,
     );
-    for (const b of bites) expect(b.amount >= 9 && b.amount <= 13).toBe(true);
+    for (const b of bites) expect(b.amount >= 27 && b.amount <= 39).toBe(true);
     const winds = ev.filter((e) => e.type === 'windup' && e.id === SPARRING);
     expect(winds[1].time - winds[0].time).toBeCloseTo(1.8, 6);
     expect(winds.at(-1)!.time - winds[0].time).toBeCloseTo(1.8 * (winds.length - 1), 6);
@@ -482,13 +482,13 @@ describe('combat: health and death', () => {
 
   it('a dummy falls at zero and stands again 5 s later at full health', () => {
     const a = arena();
-    a.combat.hurt(STRAW, 70);
+    a.combat.hurt(STRAW, 210);
     const straw = a.combat.get(STRAW);
     expect(straw.dead).toBe(true);
     a.run(4.99);
     expect(straw.dead).toBe(true);
     a.run(0.02);
-    expect(straw).toMatchObject({ dead: false, health: 70 });
+    expect(straw).toMatchObject({ dead: false, health: 210 });
     expect(a.take().map((e) => e.type)).toEqual(['death', 'revive']);
   });
 });
@@ -514,7 +514,7 @@ describe('combat: wind-ups and rolls', () => {
     expect(ev.some((e) => e.type === 'miss')).toBe(false);
     // The auto-attack does not start out of reach.
     expect(ev.filter((e) => e.type === 'windup')).toHaveLength(1);
-    expect(a.combat.get(STRAW).health).toBeLessThan(70);
+    expect(a.combat.get(STRAW).health).toBeLessThan(210);
   });
 
   it('lands the sparring dummy’s blow on a player who runs from it, and begins none out of reach', () => {
@@ -547,7 +547,7 @@ describe('combat: wind-ups and rolls', () => {
       a.combat.select('player', SPARRING);
       a.run(40, () => {
         if (a.combat.check('player', 'strike') === null) a.combat.use('player', 'strike');
-        if (a.player.health < 120 && a.combat.check('player', 'secondWind') === null)
+        if (a.player.health < 360 && a.combat.check('player', 'secondWind') === null)
           a.combat.use('player', 'secondWind');
       });
       return a.take();
@@ -657,7 +657,7 @@ describe("combat: a fighter's own multipliers", () => {
   });
 });
 
-/** The time to kill a 70-health dummy from the first action (s), per mix, over attempts. */
+/** The time to kill a 210-health dummy from the first action (s), per mix, over attempts. */
 function timeToKill(mix: string, attempt: number): number {
   const a = arena(attempt);
   a.place(...NEAR_STRAW);
@@ -684,7 +684,7 @@ const MIXES = [
 ];
 
 describe('combat: time to kill', () => {
-  it("kills a 70-health dummy in about D-707's times", () => {
+  it("kills a 210-health dummy in about D-707's times", () => {
     const table: Record<string, { mean: number; min: number; max: number }> = {};
     for (const mix of MIXES) {
       const t = Array.from({ length: 40 }, (_, k) => timeToKill(mix, k + 1));
@@ -701,12 +701,12 @@ describe('combat: time to kill', () => {
     expect(table.auto.max).toBeCloseTo(7.41, 1);
     // With Strike from full vigor: two Strikes and a blow, inside two seconds.
     expect(table['auto + strike'].max).toBeLessThan(4.5);
-    // From empty vigor the pace is D-707's 19 a second: 70 / 19 = 3.7 s, give or take a blow.
+    // From empty vigor the pace is three times D-707's 19 a second: 210 / 57 = 3.7 s, give or take a blow.
     expect(table['auto + strike, empty vigor'].mean).toBeGreaterThan(3);
     expect(table['auto + strike, empty vigor'].mean).toBeLessThan(6);
-    // D-707's 22 every 2.4 s, whatever the speed of the weapon.
+    // Three times D-707's 22 every 2.4 s, whatever the speed of the weapon.
     const { damage, interval } = playerSwing();
-    expect((damage[0] + damage[1]) / 2 / interval).toBeCloseTo(22 / 2.4, 2);
+    expect((damage[0] + damage[1]) / 2 / interval).toBeCloseTo(66 / 2.4, 1);
   });
 });
 
@@ -724,7 +724,7 @@ describe('combat: the proving ground', () => {
         ground.groundAt(x, y)!,
         6,
       );
-      expect(d.spec.health).toBe(70);
+      expect(d.spec.health).toBe(210);
     }
     expect(() =>
       parseLayout({

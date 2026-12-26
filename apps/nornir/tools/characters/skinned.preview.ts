@@ -248,6 +248,7 @@ async function writeFrame(packs: string, frame: BodyFrame, rig: ReturnType<typeo
   return { records, covers, lines, images, beasts };
 }
 
+// Ten minutes and more with four beasts, on a machine that others use too.
 it('writes the skinned meshes', async () => {
   const packs = packsFolder();
   const rigs = await canonicalRigs(packs);
@@ -290,4 +291,4 @@ it('writes the skinned meshes', async () => {
       '\n',
   );
   console.log(frames.flatMap((f) => f.lines).join('\n'));
-});
+}, 2_400_000);

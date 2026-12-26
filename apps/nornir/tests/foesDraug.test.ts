@@ -74,11 +74,11 @@ describe('draug: dormant', () => {
     expect(states(a, group.foes[0])).toEqual(['rest>dormant']);
   });
 
-  it('has the row’s body and name: a draug of 260 health, on a människa’s frame', () => {
+  it('has the row’s body and name: a draug of 780 health, on a människa’s frame', () => {
     const a = foesArena();
     a.place(0, -100, 0);
     const [f] = a.spawn('draug', 0, 0, { ruin: 12 }).foes;
-    expect(f.fighter.spec).toMatchObject({ name: 'Draug', side: 'hostile', health: 260 });
+    expect(f.fighter.spec).toMatchObject({ name: 'Draug', side: 'hostile', health: 780 });
     expect(f.fighter.spec.regen).toBe(0.05);
     expect(f.people?.id).toBe('human');
     expect(f.group.ruin).toBe(12);
@@ -206,7 +206,7 @@ describe('draug: strong and slow', () => {
     expect(a.foes.flat(f, f.group.home)).toBeGreaterThan(DRAUG.dayLeash + 10);
   });
 
-  it('strikes every 4.6 s for 35 to 49 with its greatsword, after a 1 s wind-up, 2 m from its target', () => {
+  it('strikes every 4.6 s for 104 to 146 with its greatsword, after a 1 s wind-up, 2 m from its target', () => {
     const { a, f } = approach(false, 20);
     a.run(28, keepUp(a));
     const { made, interval } = f.fighter.spec.swing!;
@@ -219,8 +219,8 @@ describe('draug: strong and slow', () => {
       expect(mine[i].time - mine[i - 1].time).toBeCloseTo(interval, 1);
     const blows = hitsBy(a, f).map((h) => h.amount);
     expect(blows.length).toBeGreaterThanOrEqual(5);
-    expect(Math.min(...blows)).toBeGreaterThanOrEqual(35);
-    expect(Math.max(...blows)).toBeLessThanOrEqual(49);
+    expect(Math.min(...blows)).toBeGreaterThanOrEqual(104);
+    expect(Math.max(...blows)).toBeLessThanOrEqual(146);
     expect(ROW.stand).toBe(2);
     expect(Math.abs(a.combat.distance(f.fighter, a.player) - ROW.stand)).toBeLessThan(0.45);
   });
@@ -228,12 +228,12 @@ describe('draug: strong and slow', () => {
   it('never flees, at a tenth of its health', () => {
     const { a, f } = approach(false, 20);
     a.runUntil(3, () => f.state === 'chase');
-    a.combat.hurt(f.id, 234, 'player');
-    expect(f.fighter.health).toBe(26);
+    a.combat.hurt(f.id, 702, 'player');
+    expect(f.fighter.health).toBe(78);
     a.run(6, () => {
       keepUp(a)();
       // Kept from the regeneration's reach and from falling: at a tenth throughout.
-      f.fighter.health = 26;
+      f.fighter.health = 78;
     });
     expect(f.state).toBe('chase');
     expect(states(a, f)).not.toContain('chase>flee');
@@ -263,9 +263,9 @@ describe('draug: strong and slow', () => {
   it('costs the player who fells one two blows or three', () => {
     const one = fights('one draug', 1, { off: 7 });
     expect(one.rs.every((r) => r.won && r.killed === 1 && r.fled === 0)).toBe(true);
-    // Of 35 to 49 each.
+    // Of 104 to 146 each.
     expect(one.blows).toBeGreaterThanOrEqual(2);
-    expect(one.lowest).toBeLessThan(0.65 * 200);
+    expect(one.lowest).toBeLessThan(0.65 * 600);
   });
 
   it('fells the player with another at night', () => {
@@ -388,7 +388,7 @@ describe('draug: falling, and the save rule', () => {
     const { a, f } = approach(false, 20);
     a.runUntil(3, () => f.state === 'chase');
     a.combat.select('player', f.id);
-    a.combat.hurt(f.id, 260, 'player');
+    a.combat.hurt(f.id, 780, 'player');
     a.run(2 * STEP);
     expect(f.state).toBe('dead');
     const fell = a.combat.time;
@@ -417,7 +417,7 @@ describe('draug: falling, and the save rule', () => {
     // A blow from outside the fight puts nobody in combat: the rising draug alone refuses it.
     expect(fightState(a.combat, 'player', a.wolves, [a.foes])).toMatchObject({ hunted: 1 });
     expect(refusal()).toBe('You cannot save while foes hunt you');
-    a.combat.hurt('player', 500);
+    a.combat.hurt('player', 1e4);
     a.run(0.1);
     expect(a.foes.hunting('player')).toBe(0);
   });
