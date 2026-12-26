@@ -344,6 +344,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.175, D-1125: `claude/vigilant-bohr-26kl2c`, spares for the paths laid after the start (P-058), 2026-12-25.
 - D-1226 to D-1231: `claude/vigilant-bohr-26kl2c`, spares for the dense footpaths (P-067), 2026-12-25.
 - WP-2.196 to WP-2.199, D-1242 to D-1249: `claude/dazzling-bohr-upjos0`, parts A to D of the classes (P-066) and the large weapons (D-1219), 2026-12-26.
+- WP-2.204 to WP-2.206: `claude/dazzling-bohr-upjos0`, the level cap of 50 (D-1240) and two spare, 2026-12-26.
 - P-068, D-1250 to D-1254, WP-2.200 to WP-2.202: `ccr-53dac411-bt2g4y`, towns on the water (pile villages) and harbor towns, 2026-12-26.
 
 ## Known Gaps
