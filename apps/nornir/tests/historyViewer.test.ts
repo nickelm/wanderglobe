@@ -3,7 +3,7 @@ import { CubeGrid } from '@nickelm/wanderglobe/core';
 import type { Box, LabelRequest } from '../src/app/history/labels';
 import { overlaps, placeLabels, splitName } from '../src/app/history/labels';
 import { buildMesh } from '../src/app/history/mesh';
-import { effectWords, eventWord, Model, traceAge } from '../src/app/history/model';
+import { editWords, effectWords, eventWord, Model, traceAge } from '../src/app/history/model';
 import { contrast, factionFill, mix, realmFill, themeOf, toLab } from '../src/app/history/palette';
 import type { Dir } from '../src/app/history/projection';
 import { bestCenter, dirOf, latLonOf, Projection } from '../src/app/history/projection';
@@ -13,6 +13,7 @@ import type {
   EntityRef,
   HistoryEvent,
   HistoryRecord,
+  ProposedEdit,
   Trace,
 } from '../src/history/record/types';
 import type { HistorySnapshot } from '../src/history/snapshot/format';
@@ -300,6 +301,42 @@ describe('what an event did, in words', () => {
     expect(traceAge({ made: 555, left: 810, age: 2190 } as Trace)).toBe('left 2,190 years ago');
     expect(traceAge({ made: 801, left: 801, age: 2199 } as Trace)).toBe('2,199 years old');
     expect(traceAge({ made: 2000, left: -1, age: 1000 } as Trace)).toBe('1,000 years old');
+  });
+});
+
+describe('what a trace asks of the ground, in words', () => {
+  const record = { caves: [{ cave: 229 }] } as unknown as HistoryRecord;
+  const words = (edit: ProposedEdit): string => editWords(record, edit);
+
+  it('names floors, gates, holders and caves, and gives lengths in meters only to lengths', () => {
+    expect(
+      words({
+        call: 'addUnderground',
+        form: 'hall',
+        depth: 66,
+        radius: 40,
+        levels: 6,
+        cave: 229,
+        floors: [{ level: 6, state: 'drowned' }],
+        gates: [
+          { kind: 'gate', state: 'broken' },
+          { kind: 'second mouth', state: 'open', cave: 3 },
+          { kind: 'deep road', state: 'sealed', to: 12 },
+        ],
+        holder: { being: 'lindorm', name: 'a lindorm', levels: [1, 5] },
+        fell: 'greed',
+      }),
+    ).toBe(
+      'hall, depth 66 m, radius 40 m, 6 levels, opening into {cave/229}, the 6th level under water, ' +
+        'the gate broken, a second mouth through a cave open, a deep road to {settlement/12} sealed, ' +
+        'a lindorm on the 1st to the 5th level, fallen by its own riches',
+    );
+    expect(words({ call: 'addRoad', class: 'road', ends: [3, 4], legs: [[]], kept: [], width: 5, state: 'standing' })).toMatch(/^road, from \{settlement\/3\} to \{settlement\/4\}/); // prettier-ignore
+  });
+
+  it('never prints an object', () => {
+    const wall: ProposedEdit = { call: 'addWall', line: [1, 0, 0, 0, 1, 0], out: [0, 0, 1], length: 9000, height: 6, ditch: 3, built: 0.5, state: 'broken' }; // prettier-ignore
+    expect(words(wall)).toBe('line of 2 points, facing outward, length 9,000 m, height 6 m, ditch 3 m, built 50%, broken'); // prettier-ignore
   });
 });
 
