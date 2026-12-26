@@ -1133,6 +1133,45 @@
         "hour": 12
       },
       "view": "cam"
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.155",
+      "date": "2026-12-26",
+      "name": "mesa country: from the road",
+      "look": "Buttes stand over the road: a red sandstone cap with creased walls on a gray shale skirt. Look at the outlines against the sky and the foot of the skirts. Only with ?bigForms=1 in the address; without it the plain is bare.",
+      "cam": "-16.476230,-75.869520,47.00,78.08,4.42,55.0",
+      "clock": {
+        "day": 100,
+        "hour": 16.6
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.155",
+      "date": "2026-12-26",
+      "name": "mesa country: from 300 m",
+      "look": "A train of buttes off the mesa behind them, no two alike. Look for repeated outlines, straight edges and seams in the sand. Only with ?bigForms=1 in the address; without it the plain is bare.",
+      "cam": "-16.451100,-75.456480,345.00,239.81,-2.69,55.0",
+      "clock": {
+        "day": 100,
+        "hour": 7.4
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.155",
+      "date": "2026-12-26",
+      "name": "mesa country: from 3 km",
+      "look": "The whole east half: mesas, their outliers along the retreat, and fins on the joints. Steps in the nearest walls are the mesh at this distance. Only with ?bigForms=1 in the address; without it the plain is bare.",
+      "cam": "-16.346980,-76.419040,3045.00,117.80,-29.41,42.0",
+      "clock": {
+        "day": 100,
+        "hour": 16.6
+      },
+      "view": "cam"
     }
   ]
 }

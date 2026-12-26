@@ -2995,6 +2995,14 @@ World track, after WP-2.124a (P-052, D-960 to D-965, D-1056). The rule is D-960'
 
 **Done when:** in mesa country a wall stands within 1 km of at least 25% of the road samples and the skyline reaches 10° on at least 30%; roads and villages keep clear of every wall; about one mesa in three has a way up that a body can walk; the detail kernel's cost per tile rises by at most a tenth; frames from standing height, 300 m and 3 km on three seeds; Niklas signs off the look. `GENERATOR_VERSION` rises, and the contract's height and graph digests come to Niklas with before and after (D-964).
 
+**Stage 1 built (2026-12-26), waiting for Niklas's eye:** one mesa country on seed 4, behind `?bigForms=1` (`BIG_FORMS=1` in the tools), off by default. With the switch off the tiles, the kernels' text, the contract's digests and `GENERATOR_VERSION` are as they were (tested).
+
+- **Placement** (`src/world/forms/bigForms.ts`): at most 8 countries a world and 48 forms in each, where a flat hard bed lies over a soft one in dry country and the plain has been worn through the hard bed. Mesas first, then fins along the joints, then trains of buttes in the direction the edge retreats. They keep clear of roads, rivers and settlements.
+- **Shape** (`formShape.ts`): a coarse surface in the level-6 tiles, a sharp one in the detail kernel and its CPU twin, which agree within a centimeter. The coarse one lies under the sharp one.
+- **Cost:** a tile without a form pays nothing; a tile with one takes 1.8 to 2.6 times as long in the detail kernel on lavapipe, over the target of a tenth.
+- **Open, with recommendations:** the per-tile cost (measure on a graphics card before more work on it); the records' place in the world graph (`BigForm` and `FormCountry` there and in the contract, once the look is approved); whether the forms become the default (yes, with a new `GENERATOR_VERSION`); the dark green of shadowed sand at a low sun (the light's, a package of its own).
+- **Left for the next stage:** three seeds, the road and skyline targets, the way up a mesa (D-965), the boldness reading, storing alignments made with the forms.
+
 ### WP-2.156 Openings in the forest
 
 World track, after WP-2.155 (P-052, D-966). Along roads, tracks and footpaths the canopy thins to parkland on the side that faces a big form, a lake or a range, over 100 to 400 m, with soft edges.
