@@ -504,7 +504,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 
 ## Next: Phase 3, History Simulation
 
-**A first historian exists on a branch** (2026-12-25, `claude/quirky-noether-jmjqxs`, D-1100 to D-1117, D-1126 to D-1130, D-1140 to D-1146 and D-1153 to D-1162): a thin version of every layer from the world snapshot to the viewer (`/history.html`), built without a package number, WP-3.1 lands it. Niklas reviewed it on 2026-12-25 and asked for vättar in every history, allied factions and towns decided by the history; all three are in. One ruin, one mound and one old road of seed 1983 stand in the terrain, in pictures only. `docs/history/land-and-halls-report.md` has the latest results, `towns-and-traces-report.md` the second report, and `overnight-report.md` the first version.
+**A first historian exists on a branch** (2026-12-25, `claude/quirky-noether-jmjqxs`, D-1100 to D-1117, D-1126 to D-1130, D-1140 to D-1146 and D-1153 to D-1165): a thin version of every layer from the world snapshot to the viewer (`/history.html`), built without a package number, WP-3.1 lands it. Niklas reviewed it on 2026-12-25 and asked for vättar in every history, allied factions and towns decided by the history; all three are in. One ruin, one mound and one old road of seed 1983 stand in the terrain, in pictures only. `docs/history/land-and-halls-report.md` has the latest results, `towns-and-traces-report.md` the second report, and `overnight-report.md` the first version.
 
 - [x] **D-1130, P-059** how the engine takes a history's towns, roads and names: accepted 2026-12-25 with its contract change, built on the branch and off by default (D-1141). It merges after WP-2.124a and WP-2.174, which edit the same files.
 - [ ] **P-060, D-1142** the bounds within which great works may shape the land.
@@ -513,7 +513,8 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [ ] **D-1157** the rock function in the contract. A recommendation stands with it.
 - [x] **D-1160** the order of phase 3's packages, approved 2026-12-26: WP-3.1 to WP-3.9 (`docs/build-order.md`).
 - [ ] **WP-3.1** the historian on `main`: waits for WP-2.124a and WP-2.174.
-- [ ] **WP-3.2** ten worlds: in progress.
+- [ ] **WP-3.2** ten worlds: built, awaits review (`docs/history/ten-worlds.md`, D-1163 to D-1165; D-1164 open).
+- [ ] The engine's `geography/shape.ts` line 166 takes `acos` without a lower clamp at −1, so an ocean round the globe gets a NaN extent (world 22): a fix for the world track; the snapshot guards itself meanwhile.
 - [ ] **D-1129** the writer that turns traces into terrain edits: awaits review.
 
 From `docs/design.md`, Section 15. Starts when phase 2 closes, after the geology core and the discussion of water (D-387); phase 2's polish block runs alongside it, with WP-2.5, WP-2.7, WP-2.8, WP-2.57, WP-2.66 and WP-2.77 done before phase 4: peoples, cultures, factions, religions, wars and ruins over simulated millennia, with a readable history record and a naming system (D-046; P-053). The naming system opens it, before the culture layer (P-053.1 to P-053.7, D-978). The sundering is history's first event. P-027 follows with the headless population prototype, which gates the later adventurer work (D-165), and adds the playable factions, a record that accepts events and claimable deeds during play, and the population field at world scale. P-030 and P-031 bring the sundering and the shards' schools into it, factions that form round the shards, and cultural drift in a history that may run long; the dependencies are at the end of `docs/build-order.md`. P-026's thresholds, monument layer, kit and works in the history record open it.

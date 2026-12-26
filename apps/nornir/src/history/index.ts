@@ -31,7 +31,7 @@ export type { Ground } from './writer/site';
 export * from './record/types';
 export { simulateHistory } from './sim/simulate';
 export { checkRecord } from './verify/check';
-export { drift, driftOf } from './verify/drift';
+export { drift, driftOf, driftOfLargest } from './verify/drift';
 export type { Drift } from './verify/drift';
 export { empireReport, empiresOf } from './chronicle/empires';
 export type { EmpireArc } from './chronicle/empires';

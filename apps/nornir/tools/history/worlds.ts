@@ -20,6 +20,7 @@ import {
   CRITERIA,
   decodeSnapshot,
   driftOf,
+  driftOfLargest,
   empireReport,
   encodeSnapshot,
   judgeWorld,
@@ -38,6 +39,8 @@ interface Judged {
   history: string;
   verdicts: Record<Criterion, Verdict>;
   drifts: Drift[];
+  /** The drift of each faction's largest culture, which nothing chose by its drift. */
+  largest: number[];
   flags: string[];
   ms: number;
 }
@@ -76,6 +79,7 @@ export function soakWorlds(worlds: readonly string[]): void {
           history,
           verdicts,
           drifts: driftOf(record),
+          largest: driftOfLargest(record),
           flags: stats.flags,
           ms,
         };
@@ -107,8 +111,9 @@ export function soakWorlds(worlds: readonly string[]): void {
 function table(runs: readonly Judged[]): string {
   const row = (cells: readonly (string | number)[]): string => `| ${cells.join(' | ')} |`;
   const drifts = runs.flatMap((r) => r.drifts);
+  const largest = runs.flatMap((r) => r.largest);
   return [
-    `${runs.length} histories on ${new Set(runs.map((r) => r.world)).size} worlds; ${runs.filter((r) => CRITERIA.every((c) => r.verdicts[c].passes)).length} pass every criterion; ${drifts.filter((d) => d.by > 0).length} of ${drifts.length} factions drifted toward their patron.`,
+    `${runs.length} histories on ${new Set(runs.map((r) => r.world)).size} worlds; ${runs.filter((r) => CRITERIA.every((c) => r.verdicts[c].passes)).length} pass every criterion; ${drifts.filter((d) => d.by > 0).length} of ${drifts.length} factions drifted toward their patron, by their leading culture; ${largest.filter((d) => d > 0).length} by their largest.`,
     '',
     row(['World', 'History', ...CRITERIA, 'Flags', 'Seconds']),
     row(Array.from({ length: CRITERIA.length + 4 }, () => '---')),

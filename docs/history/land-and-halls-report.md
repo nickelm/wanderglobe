@@ -2,6 +2,8 @@
 
 Third report on the historian, 2026-12-26, seed 1983, branch `claude/quirky-noether-jmjqxs`. It follows [the second report](towns-and-traces-report.md) and Niklas's answer to it: the land sets the terms for the history, and the history changes the land.
 
+The numbers, maps and stories here are of history version 6. WP-3.2 changed the histories on the same day ([the ten worlds](ten-worlds.md)), so that Urmunk and the rest have other fates in version 7.
+
 ## What is new
 
 - **The history settles the world.** With `?history=1` the game builds the land, tells its history on it, and gives the engine the towns, roads and names that remain. Without the switch every world is as before.
