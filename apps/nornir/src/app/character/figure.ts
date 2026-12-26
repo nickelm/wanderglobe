@@ -31,7 +31,7 @@ import {
 } from '../../game/character/shapes';
 import type { FigureShape } from '../../game/character/shapes';
 import { emptyEquipment, itemType } from '../../game/items';
-import type { Equipment, Item, OffHandClass, WeaponClass } from '../../game/items';
+import type { Equipment } from '../../game/items';
 import { clearOfBody, limbsOf, pointsOf } from './abody';
 import type { Limbs } from './abody';
 import { endsOf, layOnGround } from './aground';
@@ -65,8 +65,6 @@ export interface FigureOptions {
   shape?: FigureShape | null;
   /** The leather that a people's own hide, the troll's kilt, is dyed; null for its own color. */
   kilt?: string | null;
-  /** How many times their real size the things it holds are drawn; `HELD_LARGE` by default. */
-  large?: HeldLarge;
 }
 
 export type FigureEvent =
@@ -99,19 +97,6 @@ export interface FigureStats {
   buildMs: number;
   swapMs: number;
 }
-
-/** How many times its real size a thing in the hand is drawn, by its kind. */
-export type HeldLarge = Readonly<Record<WeaponClass | OffHandClass, number>>;
-
-/** For the eye alone: no reach, speed or damage changes by it (D-1219). */
-export const HELD_LARGE: HeldLarge = {
-  oneHanded: 1,
-  twoHanded: 1,
-  bow: 1,
-  staff: 1,
-  shield: 1,
-  focus: 1,
-};
 
 export const FIGURE_TUNING = {
   /** The next level's mesh from here on, in body heights from the camera. */
@@ -757,13 +742,9 @@ export class CharacterFigure {
       );
       made = bodyFor(rig, people, measures);
     }
-    const large = this.options.large ?? HELD_LARGE;
-    const hang = (socket: SocketFrame, item: Item): Hang => {
+    const hang = (socket: SocketFrame): Hang => {
       const matrix = Float32Array.from(socketMatrix(socket));
-      const type = itemType(item.type);
-      const kind = type?.weaponClass ?? type?.offHandClass;
-      const size = kind ? scale * large[kind] : scale;
-      for (let i = 0; i < 12; i++) matrix[i] *= size;
+      for (let i = 0; i < 12; i++) matrix[i] *= scale;
       const bone = rig.index(socket.bone);
       const reach = socket.bone.startsWith('hand') ? held.hand : held.trunk;
       const at = socket.position.map((v, k) =>
@@ -780,8 +761,8 @@ export class CharacterFigure {
       other: h.slot === 'offHand',
       clear: itemType(h.item.type)?.offHandClass !== 'shield',
       turned: new Float32Array(3),
-      drawn: hang(h.drawn, h.item),
-      sheathed: hang(h.sheathed, h.item),
+      drawn: hang(h.drawn),
+      sheathed: hang(h.sheathed),
     }));
   }
 

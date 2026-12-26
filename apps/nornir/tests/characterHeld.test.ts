@@ -50,15 +50,21 @@ describe('what is held', () => {
         const who = `${id} ${frame}, ${weapons}`;
         for (const r of depths) {
           const what = `${who}, ${r.hand}, ${r.doing}: ${r.bone}`;
-          // 34 mm at the most as measured, in the thumb a troll draws past; nothing in the legs.
-          expect(r.depth, what).toBeLessThan(0.045);
-          expect(r.legs, what).toBeLessThan(0.025);
-          expect(r.long, what).toBe(0);
+          // Nothing in the legs. Only a sword at the size it is drawn (D-1219) grazes the hip on its way
+          // out and back, for two frames: 66 mm on the dvärg, the shortest in the leg.
+          const passing = weapons === 'swords' && /draw|sheathe/.test(r.doing);
+          expect(r.depth, what).toBeLessThan(passing ? 0.075 : 0.045);
+          expect(r.legs, what).toBeLessThan(passing ? 0.075 : 0.025);
+          if (passing) expect(r.long, what).toBeLessThan(0.05);
+          else expect(r.long, what).toBe(0);
         }
         for (const p of pairs) {
           expect(p.passes, `${who}, ${p.doing}, at ${p.passed} s`).toBe(0);
           // A graze is a few frames; they were in each other for as long as a guard was held.
-          expect(p.stretch, `${who}, ${p.doing}`).toBeLessThan(0.06);
+          // But a troll's axes, whose heads are the largest, rest on each other where its guard crosses
+          // them and as it draws breath for the roar.
+          const rests = id === 'troll' && weapons === 'axes' && /block|breath/.test(p.doing);
+          expect(p.stretch, `${who}, ${p.doing}`).toBeLessThan(rests ? 0.4 : 0.06);
         }
         // The set and the roar, and each blow that takes over while the weapons are thrust up.
         expect(pairs.length).toBeGreaterThan(20);

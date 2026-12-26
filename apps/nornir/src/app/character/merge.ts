@@ -9,6 +9,7 @@ import type { LibraryMesh, MeshLibrary } from './library';
 import { STRING_MIDDLE } from './bow';
 import { SWING_ENTRIES, swingShare } from './cloak';
 import { LEVELS } from './plan';
+import { enlarge } from './large';
 import type { BuiltCharacter, BuiltLevel, MeshPiece, MeshPlan } from './plan';
 
 interface Part {
@@ -77,7 +78,7 @@ export function buildLevel(plan: MeshPlan, library: MeshLibrary, level: number):
     const { build } = mesh;
     const heavy = build ? piece.build : 0;
     const m = piece.rigid?.matrix;
-    const { entry = 0, middle = entry } = piece.rigid ?? {};
+    const { entry = 0, middle = entry, large } = piece.rigid ?? {};
     for (let i = 0; i < mesh.vertices; i++) {
       if (map[i] < 0) continue;
       const v = base + map[i];
@@ -96,7 +97,7 @@ export function buildLevel(plan: MeshPlan, library: MeshLibrary, level: number):
         nz += heavy * build.normal[i * 3 + 2];
       }
       if (m) {
-        // Turned and moved, never scaled: the normal takes the same turn.
+        // Turned and moved, and the normal takes the same turn; growing hardly changes it.
         [x, y, z] = [
           m[0] * x + m[4] * y + m[8] * z + m[12],
           m[1] * x + m[5] * y + m[9] * z + m[13],
@@ -107,6 +108,11 @@ export function buildLevel(plan: MeshPlan, library: MeshLibrary, level: number):
           m[1] * nx + m[5] * ny + m[9] * nz,
           m[2] * nx + m[6] * ny + m[10] * nz,
         ];
+        if (large) {
+          [point[0], point[1], point[2]] = [x, y, z];
+          enlarge(large, point);
+          [x, y, z] = point;
+        }
       }
       out.position[v * 3] = x;
       out.position[v * 3 + 1] = y;
@@ -150,6 +156,7 @@ export function buildLevel(plan: MeshPlan, library: MeshLibrary, level: number):
   return out;
 }
 
+const point: [number, number, number] = [0, 0, 0];
 const share = new Array<number>(SWING_ENTRIES).fill(0);
 const kept = new Float64Array(256);
 
