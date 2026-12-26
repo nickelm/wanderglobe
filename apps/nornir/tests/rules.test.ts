@@ -398,15 +398,16 @@ describe('every fighter there is', () => {
           expect(foeWeapons(foeKind(id), people, stream)).toEqual(weapons);
           expect(weapons.length).toBeGreaterThan(0);
           if (id === 'ulvhedin') expect(weapons).not.toContain('axe');
+          if (id === 'galtbarsark') expect(weapons).toEqual(['mace', 'mace']);
           seen++;
         }
       }
-    expect(seen).toBe(60 * (5 + 5 + 5 + 1));
+    expect(seen).toBe(60 * (5 + 5 + 5 + 5 + 1));
   });
 
   it('is never under 1.5 s, in any mood', () => {
     const third = SHAPE_GIFTS.wolf.swift!;
-    for (const id of ['rovare', 'barsark', 'ulvhedin', 'draug', 'bjara'] as const) {
+    for (const id of ['rovare', 'barsark', 'ulvhedin', 'galtbarsark', 'draug', 'bjara'] as const) {
       const kind = foeKind(id);
       for (const pid of kind.peoples ?? ['human']) {
         const people = peopleById(pid)!;

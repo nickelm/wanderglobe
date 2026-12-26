@@ -4,11 +4,11 @@
  * monospaced text, amber for what needs the eye, square corners).
  *
  * - **Frames.** The player's health and vigor, _In combat_ while it lasts, how often it swings and
- *   how hard, and what makes the swing (`swingText.ts`, WP-2.172); the target's name,
- *   health, its mood where its kind has one (a bärsärk roaring, an ulvhedin howling, raging or
- *   spent, WP-2.161), distance, what the auto-attack waits for, a slow and its seconds, whether
- *   it fights back, and its swing while something hastens it, slows it or gives it strength. The ×
- *   clears the target, as Escape does.
+ *   how hard, and what makes the swing (`swingText.ts`, WP-2.172); the target's name, health, its
+ *   mood where its kind has one (a bärsärk roaring, an ulvhedin howling, a galtbärsärk charging,
+ *   raging or spent, WP-2.161), distance, what the auto-attack waits for, a slow and its seconds,
+ *   whether it fights back, and its swing while something hastens it, slows it or gives it
+ *   strength. The × clears the target, as Escape does.
  * - **The next blow.** Several seconds lie between two: a thin line over the bar fills until the
  *   weapon may swing again, and is bright where it then will, dull where the target is out of reach,
  *   behind or not there. Where styles go with the swing (WP-2.173) it is pale for a plain blow and
@@ -234,6 +234,11 @@ export class FightHud {
           // The cut that goes with the swing says so under its own number.
           if (e.hit) this.under(e.target, 'Slowed', styleColor('hamstring'));
           else this.float(e.target, 'Slowed', 'slow', now);
+          break;
+        case 'immune':
+          // Whoever charges is not slowed (D-1070): said where the slow would have been.
+          if (e.hit) this.under(e.target, 'Immune', null);
+          else this.float(e.target, 'Immune', 'slow', now);
           break;
       }
     }

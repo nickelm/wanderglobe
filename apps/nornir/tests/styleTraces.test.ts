@@ -13,6 +13,8 @@ import { PlayerFigure } from '../src/app/character/player';
 import { changed } from '../src/app/character/wardrobe';
 import { EdgePath, KEPT } from '../src/app/fx/edgePath';
 import { edgesOf } from '../src/app/fx/edges';
+import type { Ribbons } from '../src/app/fx/ribbons';
+import { TuskMarks } from '../src/app/fx/shapeTraces';
 import { StyleTraces, TRACE_TUNING } from '../src/app/fx/styleTraces';
 import type { TraceBody } from '../src/app/fx/styleTraces';
 import { armedWith } from '../src/app/proving/armory';
@@ -22,6 +24,7 @@ import { defaultPlayer } from '../src/game/character/player';
 import { shapeNamed } from '../src/game/character/shapes';
 import {
   ABILITY_IDS,
+  CHARGE_TRACE,
   CRITICAL_COLORS,
   Combat,
   CRITICAL_TRACE,
@@ -170,7 +173,8 @@ describe('the table', () => {
     }
     // The mark of a hit is drawn on whoever was struck.
     noBlood(CRITICAL_COLORS);
-    for (const shape of ['bear', 'wolf']) noBlood(shapeMark(shape)!.colors);
+    for (const shape of ['bear', 'wolf', 'boar']) noBlood(shapeMark(shape)!.colors);
+    noBlood(CHARGE_TRACE.colors);
     expect(colors.size).toBe(ABILITY_IDS.length);
     const { strike, hamstring } = STYLE_TRACES;
     expect(strike.edge!.width).toBeGreaterThan(1.5 * hamstring.edge!.width);
@@ -184,7 +188,8 @@ describe('the table', () => {
     expect(shapeMark('bear')!.strokes).toBe(CRITICAL_TRACE);
     expect(shapeMark('bear')!.colors).not.toEqual(CRITICAL_COLORS);
     expect(shapeMark(null)).toBeNull();
-    const { strokes, colors } = shapeMark('wolf')!;
+    const { colors } = shapeMark('wolf')!;
+    const strokes = shapeMark('wolf')!.strokes!;
     expect(strokes.claws).toBeLessThanOrEqual(2);
     expect(strokes.line).toBeLessThan(0.4 * CRITICAL_TRACE.line);
     for (const { edge } of Object.values(STYLE_TRACES))
@@ -420,6 +425,97 @@ describe('a trace', () => {
       expect(p.triangles).toBe(0);
       p.figure.dispose();
     }
+  });
+
+  it('has two tusks on whoever a boar hit, up from below, told from every other mark', async () => {
+    const { tusks, strokes, colors } = shapeMark('boar')!;
+    expect(strokes).toBeUndefined();
+    for (const other of [CRITICAL_COLORS, shapeMark('bear')!.colors, shapeMark('wolf')!.colors])
+      expect(colors.body).not.toBe(other.body);
+    for (const style of ['auto', 'strike'] as const) {
+      const p = await page('manniska', 'mace.axe', { style });
+      p.actor.hamn = 'boar';
+      p.blow(60, 0.3);
+      const before = p.triangles;
+      p.frame(1 / 60, [p.hit()]);
+      for (let i = 0; i < 6; i++) p.frame(1 / 60);
+      expect(p.traces.tusks.count).toBe(1);
+      expect(p.traces.strands.filter((s) => s.claws)).toEqual([]);
+      expect(p.triangles).toBeGreaterThan(before + 40);
+      expect(p.traces.group.children).toHaveLength(2);
+      for (let i = 0; i < 60 * tusks!.life; i++) p.frame(1 / 60);
+      expect(p.traces.tusks.count).toBe(0);
+      for (let i = 0; i < 90; i++) p.frame(1 / 60);
+      expect(p.triangles).toBe(0);
+      p.figure.dispose();
+    }
+  });
+
+  it('has tusks no smaller than whoever is struck, and they go along with one who runs', () => {
+    const { tusks, colors } = shapeMark('boar')!;
+    const up = new Vec3d(0, 1, 0);
+    const body = (x: number, height: number) => ({
+      feet: new Vec3d(x, 0, 0),
+      up,
+      radius: 0.35,
+      height,
+    });
+    /** Where the bands lie by `now`: along x, toward the striker, and to the side. */
+    const laid = (marks: TuskMarks, now: number, on: ReturnType<typeof body> | null) => {
+      const [xs, zs]: number[][] = [[], []];
+      const ribbons = {
+        band: () => {},
+        line: (x: number, _: number, z: number) => (xs.push(x), zs.push(z)),
+      } as unknown as Ribbons;
+      marks.lay(ribbons, new Vec3d(), now, () => on);
+      return { x: Math.min(...xs), wide: Math.max(...zs) - Math.min(...zs) };
+    };
+    const wide = (from: number, on: number) => {
+      const marks = new TuskMarks();
+      const struck = body(0, on);
+      marks.strike(tusks!, colors, 'me', struck, body(2, from), 0);
+      return laid(marks, 0.2, struck).wide;
+    };
+    // A vätte's reach out past a människa on both sides, as a människa's do; a troll's are larger.
+    expect(wide(0.95, 1.8)).toBeCloseTo(wide(1.8, 1.8), 6);
+    expect(wide(0.95, 1.8)).toBeGreaterThan(2 * 0.35 + 0.1);
+    expect(wide(3, 1.8)).toBeGreaterThan(1.5 * wide(1.8, 1.8));
+
+    const marks = new TuskMarks();
+    const runner = body(0, 1.8);
+    marks.strike(tusks!, colors, 'me', runner, body(2, 1.8), 0);
+    const { x } = laid(marks, 0.1, runner);
+    runner.feet.x = -2;
+    expect(laid(marks, 0.3, runner).x).toBeCloseTo(x - 2, 6);
+    // One who is gone leaves it where it was last.
+    expect(laid(marks, 0.35, null).x).toBeCloseTo(x - 2, 6);
+  });
+
+  it('is behind one that charges, for as long as a point of it lasts', async () => {
+    const p = await page('manniska', 'mace.axe', { style: 'auto' });
+    const at = (type: string, more: object) =>
+      ({ type, time: p.now, id: 'other', target: 'me', ...more }) as CombatEvent;
+    const { feet } = p.bodies.get('other')!;
+    const go = (steps: number, events: readonly CombatEvent[] = []) => {
+      for (let i = 0; i < steps; i++) {
+        feet.x += 25 / 60;
+        p.frame(1 / 60, i === 0 ? events : []);
+      }
+    };
+    go(5);
+    expect(p.triangles).toBe(0);
+    go(20, [at('charge', { distance: 15, speed: 25 })]);
+    expect(p.traces.charges.busy).toBe(true);
+    const full = p.triangles;
+    expect(full).toBeGreaterThan(60);
+    // Short: no longer than what its longest line lasts, however far it charges.
+    go(60);
+    expect(p.triangles).toBeLessThan(1.3 * full);
+    p.frame(1 / 60, [at('chargeEnd', { how: 'arrived' })]);
+    for (let i = 0; i < 60 * CHARGE_TRACE.life + 2; i++) p.frame(1 / 60);
+    expect(p.traces.charges.busy).toBe(false);
+    expect(p.triangles).toBe(0);
+    p.figure.dispose();
   });
 
   it('has claws in gold for a critical hit that no shape has a part in', async () => {

@@ -107,6 +107,9 @@ export interface People {
   posture: Partial<Record<BoneRole, readonly [number, number, number]>>;
   /** What is added to it while it roars, in the same measures. */
   cry?: Partial<Record<BoneRole, readonly [number, number, number]>>;
+  /** What is added while it charges (D-1070): the trunk's and the head's, and the arms' as long as no
+   * blow has them. */
+  rush?: Partial<Record<BoneRole, readonly [number, number, number]>>;
   surface: {
     /** `fur` is a shape's (`shapes.ts`), no people's. */
     kind: 'skin' | 'bark' | 'fur';
