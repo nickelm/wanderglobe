@@ -28,6 +28,8 @@
  * - **A fall.** _You have fallen_ and a _Rise_ button.
  */
 import type { Vec3d } from '@nickelm/wanderglobe/core';
+import { CARES } from '../../game/classes';
+import type { Care } from '../../game/classes';
 import { ABILITY_IDS, isAvoided, isStyle, STYLE_SLOTS } from '../../game/combat';
 import { CLASSES } from '../../game/classes';
 import type { Build } from '../../game/classes';
@@ -57,6 +59,8 @@ export interface HudActions {
   ability(a: AbilityId): void;
   /** The style that a slot of the lines' offers, or that is held in it. */
   slot(s: StyleSlot): void;
+  /** Guards, protects or steps in for the friend, or leaves off. */
+  care(c: Care): void;
   tab(): void;
   clear(): void;
   rise(): void;
@@ -80,6 +84,16 @@ const FLOAT_LIFE = 1.1;
 const REFUSAL_LIFE = 2;
 /** How many hits the log keeps. */
 const HIT_LOG = 200;
+const CARE_NAMES: Readonly<Record<Care, string>> = {
+  guard: 'Guard',
+  protect: 'Protect',
+  intercept: 'Step in',
+};
+const CARE_TITLES: Readonly<Record<Care, string>> = {
+  guard: 'Your shield blocks for your friend too, while you stand beside it',
+  protect: 'A share of the anger your friend draws is yours',
+  intercept: 'The next blow that would land on your friend beside you lands on you',
+};
 const STUNNED = '#ffe08a';
 const WOUND = '#e58a7a';
 /** What floats up from one that a blow did nothing to. */
@@ -136,6 +150,10 @@ export class FightHud {
   private readonly targetSwing: SwingLines;
   private readonly buttons = new Map<AbilityId, AbilityButton>();
   private readonly slots = new Map<StyleSlot, AbilityButton>();
+  private readonly cares = new Map<Care, AbilityButton>();
+  /** The friend at the player's side (WP-2.198), if there is one. */
+  friend: string | null = null;
+  private readonly friendLine = div('pg-friend');
   private readonly refusal: HTMLDivElement;
   private refusalAt = -Infinity;
   private readonly fallen: HTMLDivElement;
@@ -161,7 +179,13 @@ export class FightHud {
     this.playerHealth = new Bar('pg-health');
     this.playerVigor = new Bar('pg-vigor');
     this.playerSwing = new SwingLines();
-    me.append(meName, this.playerHealth.el, this.playerVigor.el, ...this.playerSwing.lines);
+    me.append(
+      meName,
+      this.playerHealth.el,
+      this.playerVigor.el,
+      ...this.playerSwing.lines,
+      this.friendLine,
+    );
 
     this.targetFrame = div('pg-unit pg-target');
     const head = div('pg-unit-name');
@@ -194,6 +218,11 @@ export class FightHud {
       const b = new AbilityButton(String(i + 1), name, () => actions.ability(id));
       if (isStyle(id)) b.el.style.setProperty('--pg-style', styleColor(id));
       this.buttons.set(id, b);
+      bar.appendChild(b.el);
+    });
+    CARES.forEach((care, i) => {
+      const b = new AbilityButton(String(i + 6), CARE_NAMES[care], () => actions.care(care));
+      this.cares.set(care, b);
       bar.appendChild(b.el);
     });
     const tab = new AbilityButton('Tab', 'Target', () => actions.tab());
@@ -246,7 +275,7 @@ export class FightHud {
         case 'hit': {
           const { time, id, target, amount } = e;
           const critical = e.critical === true;
-          const kind = target === this.playerId ? 'hurt' : 'dealt';
+          const kind = target === this.playerId ? 'hurt' : id === this.playerId ? 'dealt' : 'other';
           const w = hitWords(e, this.combat);
           this.float(
             target,
@@ -261,7 +290,7 @@ export class FightHud {
           break;
         }
         case 'miss':
-          if (isAvoided(e.reason)) this.float(e.target, AVOIDED[e.reason], 'avoid', now);
+          if (isAvoided(e.reason)) this.float(e.by ?? e.target, AVOIDED[e.reason], 'avoid', now);
           break;
         case 'fall':
           this.float(e.id, `${e.amount}`, 'hurt', now);
@@ -273,6 +302,9 @@ export class FightHud {
           // The cut that goes with the swing says so under its own number.
           if (e.hit) this.under(e.target, 'Slowed', styleColor('hamstring'));
           else this.float(e.target, 'Slowed', 'slow', now);
+          break;
+        case 'intercept':
+          this.float(e.id, 'Steps in', 'avoid', now);
           break;
         case 'stun':
           this.under(e.target, `Stunned ${e.duration} s`, STUNNED);
@@ -336,6 +368,8 @@ export class FightHud {
       lasts('bleeds', t.wound?.until ?? 0);
       lasts('dulled', t.sluggishUntil);
       if (t.target === this.playerId && !t.dead) parts.push('fights back');
+      else if (t.target !== null && t.target === this.friend && !t.dead)
+        parts.unshift('on your friend');
       setText(this.targetLine, parts.join(' · '));
       this.targetSwing.show(
         c,
@@ -346,6 +380,30 @@ export class FightHud {
       );
     }
 
+    const friend = this.friend === null ? undefined : c.fighters.get(this.friend);
+    this.friendLine.hidden = !friend;
+    if (friend)
+      setText(
+        this.friendLine,
+        friend.dead
+          ? 'Friend: fallen'
+          : `Friend: ${friend.name} ${Math.ceil((100 * friend.health) / friend.full)}%`,
+      );
+    for (const [care, b] of this.cares) {
+      b.el.hidden = !friend || !me.spec.cares?.[care];
+      if (b.el.hidden) continue;
+      const on = me.cares[care] !== null;
+      const no = on ? null : c.checkCare(this.playerId, care, friend!.id);
+      b.show({
+        cost: '',
+        held: on,
+        badge: '',
+        short: no !== null,
+        out: no?.reason === 'friendFar',
+        title: `${CARE_TITLES[care]} (${b.key})`,
+      });
+      if (care === 'intercept') b.cooldown(me.interceptAt - c.time, c.n.care.intercept.wait);
+    }
     const lines = c.styles === 'lines';
     for (const [slot, b] of this.slots) {
       b.el.hidden = !lines;
