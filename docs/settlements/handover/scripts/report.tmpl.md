@@ -87,11 +87,17 @@ A village grows in about 1 s, a town in 1.5 to 3 s and a city in 4 to 8 s, in a 
 
 ## The same seed, the same settlement
 
-Tests grow a plan twice and compare it whole, and compare the worker's plan with the main thread's. The generator uses the engine's own sines and powers (`core/exact.ts`), as the rest of the world does, so that every browser gives the same plan. I did not compare engines for the settlements.
+Tests grow a plan twice and compare it whole, and compare the worker's plan with the main thread's. The generator uses the engine's own sines and powers (`core/exact.ts`), as the rest of the world does, so that every browser gives the same plan. In Chromium the built app loaded the kit, and its worker grew Bradrei with the same buildings, bit for bit, as Node. I did not compare Firefox or Safari.
+
+## Checks
+
+- 3,299 tests pass on the CPU, with the type check, the lint and the production build. CI is green.
+- 34 GPU tests around the settlements, the ground, the grass and the scene pass on the software renderer. I did not run the rest of the GPU tests.
+- The two failures I found on the way were in my own tests: one drew from 3 km up instead of 300 m, the other held the triangle limit named above.
 
 ## Weak points
 
-1. **The frame rate is unknown** until someone runs it on a GPU.
+1. **Nobody has walked a settlement in the browser yet.** Chromium ran out of this machine's memory (13 GB) while it planned the world's terraces, before any settlement. The pictures come from the same scene, drawn by the render tool. The frame rate is unknown for the same reason.
 2. **The camera inside the inn is untested.** The body walks in; how the chase camera behaves in the room has to be seen in the game.
 3. **Lanes on steep cross slopes have jagged edges.** The bench of a narrow lane is finer than the terrain's 6 m samples. Thorfek shows it best.
 4. **Village streets in gorges are steep,** up to about 20%. The rule allows it where no gentler way exists.
