@@ -55,13 +55,20 @@ export class TrailFollower {
     trails.onLaid(onMap);
     view.onFrame = (eye) => this.viewFrame(eye);
     map.onFrame = () => this.mapFrame();
-    this.ready = trails.restore();
+    // The trails of earlier visits are there from the first frame after they are read, even where a
+    // visit starts in the walk and frames were drawn meanwhile.
+    this.ready = trails.restore().then(() => this.cut());
+  }
+
+  /** Makes the view's next frame a cut: the player is about to be somewhere else. */
+  cut(): void {
+    this.eye = null;
   }
 
   /**
-   * Lays the trail up `peak` for a player on the way there, before all others, and makes the view's
-   * next frame a cut, so the trail is there when the player is. `wait` is called where it is not
-   * laid yet. Null where the peak has no trail or it could not be laid.
+   * Lays the trail up `peak` for a player on the way there, before all others; `cut` brings it into
+   * the view when the player goes. `wait` is called where it is not laid yet. Null where the peak has
+   * no trail or it could not be laid.
    */
   async arrive(peak: number, wait?: () => void): Promise<LaidTrail | null> {
     if (this.trails.peek(peak) === undefined) wait?.();
@@ -69,8 +76,6 @@ export class TrailFollower {
       return await this.trails.trail(peak);
     } catch {
       return null;
-    } finally {
-      this.eye = null;
     }
   }
 

@@ -644,12 +644,21 @@ async function main(): Promise<void> {
       if (viewParams.mode !== 'fly') freeLine.hidden = true;
     }, 2000);
   };
+  /** The way to a place: one that shows a trail up a peak waits until it is laid, unless the player goes elsewhere. */
+  const trip = new PlaceTrip(
+    () => engine.trailFollower,
+    (line) => {
+      notice(line);
+      free.announce(line, 2);
+    },
+  );
   /** Whether T moved the character while the camera was free: the way back starts afresh. */
   let teleported = false;
   /** A camera from the URL (`cam=`, a copied view), taken once the walk has started. */
   let pendingCam = query.get('mode') === 'fly' ? parseCam(query.get('cam')) : null;
   /** Leaves the free camera: glides back to the character's camera, or cuts if it is far. */
   const returnToCharacter = () => {
+    trip.cancel();
     const ch = globe.chase;
     if (teleported) {
       // The character moved: its camera starts behind it as on a new walk.
@@ -679,6 +688,7 @@ async function main(): Promise<void> {
 
   const narrowWindow = () => window.matchMedia('(max-width: 640px)').matches;
   const setMode = (mode: AppMode) => {
+    trip.cancel();
     const was = viewParams.mode;
     if (mode === was) return;
     viewParams.mode = mode;
@@ -853,6 +863,7 @@ async function main(): Promise<void> {
   });
   /** Puts the character down once the ground there is ready (WP-2.122); the log starts over. */
   const putWalker = (dir: Readonly<Vec3d>, heading: number, feet?: number, clear?: boolean) => {
+    trip.cancel();
     walk.put(walker, dir, heading, feet, clear);
     trouble?.reset();
   };
@@ -1088,6 +1099,7 @@ async function main(): Promise<void> {
     void withCharacter(() => {
       void (async () => {
         if (!shown || !globe.terrainReady) return;
+        trip.cancel();
         const { play } = challenge;
         if (!play.attempt) {
           const slot = slotOf(shown.key);
@@ -1289,14 +1301,6 @@ async function main(): Promise<void> {
     if (p) goToPlace(p);
     else notice('No such place in this world (?goto=)');
   };
-  /** The way to a place: one that shows a trail up a peak waits until it is laid. */
-  const trip = new PlaceTrip(
-    () => engine.trailFollower,
-    (line) => {
-      notice(line);
-      free.announce(line, 2);
-    },
-  );
   /** Jumps the free camera to a place's view. */
   const goToPlace = (p: Place) => {
     if (!globe.terrainReady) return;

@@ -74,6 +74,7 @@ function stage() {
     went,
     shown,
     go: (p: Place) => trip.to(p, (q) => went.push(q)),
+    leave: () => trip.cancel(),
     stand: (x: number) => view.onFrame!(at(x, 0).scale(R + 2)),
     lay: async (k: number, t: LaidTrail | null) => {
       if (t) laid.set(k, t);
@@ -155,6 +156,58 @@ describe('the way to a place', () => {
     s.go(place(5));
     await s.close();
     expect(s.went).toHaveLength(1);
+  });
+});
+
+describe('a wait for a trail', () => {
+  afterEach(() => void vi.useRealTimers());
+
+  it('ends when the player goes elsewhere, and says no more', async () => {
+    vi.useFakeTimers();
+    const s = stage();
+    // The trails of earlier visits are read first.
+    await vi.advanceTimersByTimeAsync(0);
+    s.stand(0);
+    s.go(place(3));
+    s.leave();
+    await vi.advanceTimersByTimeAsync(PlaceTrip.longest * 2);
+    expect(s.said).toHaveLength(1);
+    await s.lay(3, windingTrail(3));
+    expect(s.went).toEqual([]);
+    // The player stands where they went, looking on: the trail waits for the next cut.
+    s.stand(100);
+    expect(s.shown).toEqual([]);
+  });
+
+  it('brings no trail into the sight of a player who still waits for a newer place', async () => {
+    vi.useFakeTimers();
+    const s = stage();
+    // The trails of earlier visits are read first.
+    await vi.advanceTimersByTimeAsync(0);
+    s.stand(0);
+    s.go(place(3));
+    s.go(place(4));
+    await s.lay(3, windingTrail(3));
+    s.stand(100);
+    expect(s.shown).toEqual([]);
+    await s.lay(4, windingTrail(4));
+    s.stand(200);
+    expect(s.shown).toEqual([3, 4]);
+  });
+
+  it('has an end: the player goes without the trail, once', async () => {
+    vi.useFakeTimers();
+    const s = stage();
+    s.go(place(3));
+    await vi.advanceTimersByTimeAsync(PlaceTrip.longest - 1);
+    expect(s.went).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(s.went.map((p) => p.peak)).toEqual([3]);
+    const said = s.said.length;
+    await s.lay(3, windingTrail(3));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(s.went).toHaveLength(1);
+    expect(s.said).toHaveLength(said);
   });
 });
 

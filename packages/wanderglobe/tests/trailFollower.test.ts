@@ -12,7 +12,7 @@ import { at, R } from './madeWorld';
 
 const trail = (peak: number, under = 0) => ({ peak, under }) as LaidTrail;
 
-function stage(workers = 1) {
+function stage(workers = 1, stored: LaidTrail[] = []) {
   const asked: Vec3d[] = [];
   const laid: LaidTrail[] = [];
   const told: ((t: LaidTrail) => void)[] = [];
@@ -22,7 +22,7 @@ function stage(workers = 1) {
     laid: () => [...laid],
     onLaid: (f: (t: LaidTrail) => void) => told.push(f),
     near: (d: Vec3d) => asked.push(d),
-    restore: () => Promise.resolve(),
+    restore: () => Promise.resolve().then(() => void laid.push(...stored)),
     dispose: () => void (over = true),
   };
   const cuts: number[][] = [];
@@ -75,6 +75,19 @@ describe('the trails as the player goes about', () => {
     s.look();
     s.stand(9000);
     expect(s.cuts).toEqual([[1], [2], [3]]);
+  });
+
+  it('of earlier visits are there once read, where frames were drawn before', async () => {
+    const s = stage(1, [trail(7)]);
+    // The visit starts in the walk: the first frame comes before the store has answered.
+    s.stand(0);
+    expect(s.cuts).toEqual([]);
+    await s.f.ready;
+    s.stand(1);
+    expect(s.cuts).toEqual([[7]]);
+    s.lay(trail(8));
+    s.stand(2);
+    expect(s.cuts).toHaveLength(1);
   });
 
   it('leave out one that ends far under its peak, on the map too', () => {
