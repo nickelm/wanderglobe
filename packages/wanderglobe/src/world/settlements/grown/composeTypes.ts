@@ -10,7 +10,7 @@
  * Shell parts and faces stand straight here; `composeMesh.ts` bends them by `warp`. Anchors and
  * doors are given bent already.
  */
-import type { HouseState, HouseType } from './types';
+import type { House, HouseState, HouseType } from './types';
 import type { PartClass } from './kitManifest';
 import type { RoofMaterial, Slot } from './stylePack';
 import type { Quat, V3, WarpParams } from './warp';
@@ -40,6 +40,8 @@ export type Tints = Partial<Record<Slot, string>>;
 
 /** How far a house's hidden stone foot goes on into the ground under its lowest corner (m). */
 export const SKIRT = 1.6;
+/** The same for one house: on a deck its foot ends within the planks (`House.footing`). */
+export const skirtOf = (house: Pick<House, 'footing'>): number => house.footing ?? SKIRT;
 
 /** Which levels of detail a piece is drawn at: bit n for LOD n. */
 export const NEAR = 1;

@@ -224,7 +224,7 @@ export function sortCells(plan: GrownPlan, level: Level): Map<string, CellConten
       if (PAVED.has(s.surface)) trace('streets', k, plan.streets[k]!.points, s.z);
     });
     g.walk.areas.forEach((a, k) => {
-      if (a.kind !== 'square' && a.kind !== 'quay') return;
+      if (g.piles || (a.kind !== 'square' && a.kind !== 'quay')) return;
       const xs = a.outline.filter((_, i) => i % 2 === 0);
       const ys = a.outline.filter((_, i) => i % 2 === 1);
       for (let i = Math.floor(Math.min(...xs) / size); i * size <= Math.max(...xs); i++)
@@ -605,7 +605,7 @@ function stoneColors(hex: string, value: number): SlotColors {
 export function foundation(house: House, depth: number, base?: HouseShape['base']): KitMesh[] {
   const inset = 0.08;
   const top = -0.06;
-  const low = Math.min(0, house.lowZ - house.floorZ) - depth;
+  const low = Math.min(0, house.lowZ - house.floorZ) - (house.footing ?? depth);
   const under = (u: number, v: number, hu: number, hv: number) =>
     boxMesh(
       [u - hu + inset, low, -v - hv + inset],

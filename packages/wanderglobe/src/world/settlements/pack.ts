@@ -270,6 +270,8 @@ export function packPlan(p: SettlementPlan): PackedPlan {
       for (let k = 0; k + 1 < sc.points.length; k += 2) grow(sc.points[k]!, sc.points[k + 1]!);
     for (const g of p.wall.gates) grow(g.x, g.y);
   }
+  const grown = (p as Partial<GrownPlan>).grown;
+  for (const d of grown?.piles?.decks ?? []) grow(d.x, d.y);
   if (!(x0 < x1)) [x0, y0, x1, y1] = [-1, -1, 1, 1];
   const packed = {
     key: p.key,
@@ -292,10 +294,17 @@ export function packPlan(p: SettlementPlan): PackedPlan {
     pads: p.pads,
     bounds: [x0, y0, x1, y1] as [number, number, number, number],
   };
-  const grown = (p as Partial<GrownPlan>).grown;
   return {
     ...packed,
     ...builtMask(packed),
+    // Decks are no ground: their walkways keep the woods off, and paint nothing on the terrain.
+    ...(grown?.piles
+      ? {
+          streetPoints: new Float32Array(0),
+          streetOffsets: new Uint32Array(1),
+          streetKinds: new Uint8Array(0),
+        }
+      : {}),
     ...(grown ? { grown: { ...p, grown, buildings: [], blocks: [], parcels: [] } } : {}),
   };
 }

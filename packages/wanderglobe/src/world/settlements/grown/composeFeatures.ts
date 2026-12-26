@@ -6,7 +6,7 @@
  */
 import * as exact from '../../../core/exact';
 import type { Rng } from '../../../core/rng';
-import { NEAR, SKIRT, type DoorAnchor, type SignAnchor, type V3 } from './composeTypes';
+import { NEAR, skirtOf, type DoorAnchor, type SignAnchor, type V3 } from './composeTypes';
 import { baysOf, facing, onRun, OUT, runOf, UP, type Draft, type Run } from './composeDraft';
 import { onSlope, spansOf, type Roofs } from './composeRoof';
 import { free, porchId, standing, type MainDoor, type Walls } from './composeWalls';
@@ -188,7 +188,7 @@ function roundBay(d: Draft): void {
   };
   for (let i = 0; i < n; i++) {
     const [a, b] = [p(i, 0), p(i + 1, 0)];
-    const y0 = -drop - SKIRT;
+    const y0 = -drop - skirtOf(d.house);
     d.face([a[0], y0, a[2], b[0], y0, b[2], b[0], 0.02, b[2], a[0], 0.02, a[2]], 'stone', {
       cut: 0,
       shade: 0.9,
@@ -213,7 +213,7 @@ function roundBay(d: Draft): void {
       z: bay.z + out[2] * c,
       halfX: w ? s : o,
       halfZ: w ? o : s,
-      base: -drop - SKIRT,
+      base: -drop - skirtOf(d.house),
       top: bay.height + 0.4,
     });
   }

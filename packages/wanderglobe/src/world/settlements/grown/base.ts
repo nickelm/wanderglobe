@@ -173,7 +173,7 @@ const hex = (s: string | undefined, other: number): number =>
 
 /** A house as the ward planner's box: walls to the eaves, a gable roof, the pack's own colors. */
 export function buildingOf(
-  t: Town,
+  t: Pick<Town, 'pack'>,
   h: House,
   parcel: number,
   block: number,

@@ -3744,7 +3744,7 @@ Nornir, after WP-2.196 (P-066, part C). _Files:_ `apps/nornir/src/game/classes/s
 
 **Done when:** the five weapon lines and the shield's have styles with names, openings and effects; a style may be held only while its opening is there (a place about the foe, one's own block, parry or evade, the style before it); a style may wound, slow the swing, snare or stun, and a stun leaves its immunity; a class has those of its lines, by its level and by what it holds; the page offers them on a keyboard and a phone; tests; `npm run check` passes.
 
-**Built 2026-12-26, waits for sign-off.** D-1248 and D-1249 are open.
+**Built and signed off 2026-12-26** (Niklas: "Accept as recommended, merge to main and proceed with part D"). D-1248 and D-1249 hold.
 
 - **The data.** Ninety styles: sixteen a weapon line at D-1204's ranks, ten for the shield. Lengths and strengths by rank are the original's, read off its pages of 24 classes; the names are ours.
 - **The rules.** They go with the swing. A style is checked as it is chosen and again as the swing begins; if its opening is gone by then, a plain blow goes and costs nothing. Who is stunned neither moves, strikes nor defends itself, and cannot be stunned again for five times as long.
@@ -3783,6 +3783,8 @@ _Done when_: every city and town of seed 1983 has its guild hall, entered on foo
 ### WP-2.200 A town on the water: Salreiberg
 
 World track (P-068, D-1250 to D-1252). The first pile village: Salreiberg on seed 1983 stands on piles over the water, with walkways between its houses, a landing and boats that lie still. Its kit serves the harbors after it. `packages/wanderglobe/docs/proposals/P-068-towns-on-the-water.md` has the design.
+
+**Status 2026-12-26: signed off** by Niklas on headless evidence. The proposal counted on the ward planner; Salreiberg grows since WP-2.190, so its plan is one of the grown planner's (`src/world/settlements/grown/piles/`), on decks that know no settlement (`src/world/structures/piles.ts`, for WP-2.201 too), drawn by `src/render/world/city/pileWorks.ts`. 30 houses with the hall, 473 m of walkway from the shore and 554 m of side walkways, five landings with steps, ten rowing boats and three net racks. The tests are `tests/pileVillage.test.ts`. A phone's frame rate there is not measured.
 
 ### WP-2.201 Harbors for shore ports
 
