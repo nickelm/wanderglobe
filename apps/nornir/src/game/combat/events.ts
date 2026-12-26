@@ -35,7 +35,7 @@ export type RefusalReason =
   | 'noShield';
 
 /** An action the player asks for: an ability, Tab, or a selection. */
-export type CombatAction = AbilityId | LineStyleId | Care | 'tab' | 'select';
+export type CombatAction = AbilityId | LineStyleId | Care | 'surge' | 'tab' | 'select';
 
 /** What may be held for the next swing: one of the two styles, or one of a line's. */
 export type HeldStyle = StyleId | LineStyleId;
@@ -156,6 +156,8 @@ export type CombatEvent =
       hit?: true;
     }
   | { type: 'slowEnd'; time: number; id: string }
+  /** Its _Charge_ begins or is over (WP-2.205): it runs faster, and nothing holds it. */
+  | { type: 'surge'; time: number; id: string; on: boolean; duration: number }
   /** It cares for a friend from now, or no longer (WP-2.198). */
   | { type: 'care'; time: number; id: string; care: Care; friend: string; on: boolean }
   /** It took a blow of `from` that was meant for `friend`: the `hit` comes next, on it. */
@@ -264,5 +266,7 @@ export function refusalText(r: Refusal, action: CombatAction): string {
 function actionName(a: CombatAction): string {
   if (a === 'tab') return 'Tab';
   if (a === 'select') return 'Selection';
+  if (a === 'surge') return 'Charge';
+  if (a === 'guard' || a === 'protect' || a === 'intercept') return a[0].toUpperCase() + a.slice(1);
   return a in COMBAT.abilities ? COMBAT.abilities[a as AbilityId].name : 'The style';
 }

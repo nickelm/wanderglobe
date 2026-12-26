@@ -50,6 +50,8 @@ const SLICE_BINDINGS: readonly [Binding, Action][] = [
   [{ key: 'Numpad7' }, 'ability7'],
   [{ key: 'Digit8' }, 'ability8'],
   [{ key: 'Numpad8' }, 'ability8'],
+  [{ key: 'Digit9' }, 'ability9'],
+  [{ key: 'Numpad9' }, 'ability9'],
 ];
 
 class FakeDocument extends EventTarget {

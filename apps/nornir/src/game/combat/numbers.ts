@@ -164,6 +164,18 @@ export const COMBAT = {
     stride: 0.2,
   },
   /**
+   * The bärsärk's _Charge_ (WP-2.205, D-1207): a run that nothing holds or slows. Its length and
+   * its waits by rank are the original's (patch 1.108), which calls its speed the third; ours is the
+   * third of a skald's songs there (D-1274).
+   */
+  surge: {
+    /** How long it lasts (s), and how many times as fast one runs. */
+    lasts: 15,
+    speed: 1.74,
+    /** From one to the next, by rank (s). */
+    waits: [900, 600, 300, 180, 90],
+  },
+  /**
    * The training dummy (WP-2.126, D-813): three times the 70 health D-708 gave a wolf, so a kill measures
    * D-707's time-to-kill; it falls and rises again. A dummy marked `strikesBack` in the layout
    * hits back with a wolf's bite, so death, regeneration and _Second wind_ can be tried.

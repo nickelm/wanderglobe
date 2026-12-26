@@ -59,6 +59,8 @@ export interface HudActions {
   ability(a: AbilityId): void;
   /** The style that a slot of the lines' offers, or that is held in it. */
   slot(s: StyleSlot): void;
+  /** Begins the bärsärk's _Charge_. */
+  surge(): void;
   /** Guards, protects or steps in for the friend, or leaves off. */
   care(c: Care): void;
   tab(): void;
@@ -150,6 +152,7 @@ export class FightHud {
   private readonly targetSwing: SwingLines;
   private readonly buttons = new Map<AbilityId, AbilityButton>();
   private readonly slots = new Map<StyleSlot, AbilityButton>();
+  private readonly surge: AbilityButton;
   private readonly cares = new Map<Care, AbilityButton>();
   /** The friend at the player's side (WP-2.198), if there is one. */
   friend: string | null = null;
@@ -225,6 +228,8 @@ export class FightHud {
       this.cares.set(care, b);
       bar.appendChild(b.el);
     });
+    this.surge = new AbilityButton('9', 'Charge', () => actions.surge());
+    bar.appendChild(this.surge.el);
     const tab = new AbilityButton('Tab', 'Target', () => actions.tab());
     tab.el.classList.add('pg-tab');
     bar.appendChild(tab.el);
@@ -403,6 +408,22 @@ export class FightHud {
         title: `${CARE_TITLES[care]} (${b.key})`,
       });
       if (care === 'intercept') b.cooldown(me.interceptAt - c.time, c.n.care.intercept.wait);
+    }
+    this.surge.el.hidden = !me.spec.surge;
+    if (me.spec.surge) {
+      const { lasts, speed } = c.n.surge;
+      const left = me.surging === null ? 0 : me.surging - c.time;
+      this.surge.show({
+        cost: '',
+        held: left > 0,
+        badge: '',
+        short: left <= 0 && c.checkSurge(this.playerId) !== null,
+        out: false,
+        title: `You run ${Math.round(100 * (speed - 1))}% faster for ${lasts} s, and nothing slows or stuns you (9)`,
+      });
+      // What is left of the run first, then the wait.
+      if (left > 0) this.surge.cooldown(left, lasts);
+      else this.surge.cooldown(me.surgeAt - c.time, c.surgeWait(this.playerId));
     }
     const lines = c.styles === 'lines';
     for (const [slot, b] of this.slots) {

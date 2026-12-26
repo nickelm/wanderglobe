@@ -36,5 +36,5 @@ export { armorWorn, evasionAt, guardOf, heaviestAt, ranksAt } from './guard';
 export type { Worn } from './guard';
 export { GROWTH, LINE_STYLES, stylesOf } from './styles';
 export type { LineStyle, LineStyleId, StyleEffect, StyleLineId, StyleOpening } from './styles';
-export { CARES, caresAt } from './guard';
+export { CARES, caresAt, surgeAt } from './guard';
 export type { Care } from './guard';

@@ -7618,6 +7618,10 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decided** (Niklas, 2026-12-26): "Eventually we will want to have parties of at least one, and likely controllable with simple pet window. Guard, protect, intercept are the DAoC skills here for tanks." The player will have a party of at least one companion, most likely commanded from a simple pet window. When it comes is open; part I of P-066, companions with three stances, is where its commands would start, and the proving ground's friend (D-1272) stands in until then. The three cares keep the original's names: _Guard_, _Protect_, _Intercept_.
 
+### D-1274 · 2026-12-26 · open · How fast the bärsärk's Charge is
+
+**Question** (WP-2.205). The original's rule (patch 1.108) is "unbreakable speed 3 for 15 second duration", with immunity to roots, stuns, snares and mesmerizing, and a wait of 15, 10, 5, 3 or 1.5 minutes by rank. How much _speed 3_ is, we found nowhere in so many words. **Today** 74% faster, 15.7 m/s in place of 9: the third of a skald's speed songs, which a search's extract of the class library lists as 144, 159, 174, 189 and 204%; the page itself we could not open. A foe on foot runs 7.5 m/s and a varg 11. **Recommendation:** as built, and correct it if the page says otherwise.
+
 ## Decisions on P-067, footpaths that crisscross the land
 
 ### D-1220 · 2026-12-25 · holds · The tracks lie on the ground without earthworks

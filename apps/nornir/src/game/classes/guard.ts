@@ -58,6 +58,10 @@ export function caresAt({ class: id, level }: Build): Record<Care, number> {
   return { guard: rank('guard'), protect: rank('protect'), intercept: rank('intercept') };
 }
 
+/** The rank a class has of _Charge_ by a level, 0 for none (WP-2.205). */
+export const surgeAt = ({ class: id, level }: Build): number =>
+  CLASSES[id].abilities.find((a) => a.id === 'charge')?.at.filter((l) => l <= level).length ?? 0;
+
 /** The heaviest armor a class may wear by a level. */
 export const heaviestAt = ({ class: id, level }: Build): ArmorId =>
   CLASSES[id].armor.findLast(([from]) => level >= from)?.[1] ?? 'cloth';
