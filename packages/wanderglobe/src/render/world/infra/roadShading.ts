@@ -153,10 +153,6 @@ export class RoadStyle {
  * are drawn as roads are beyond 3 km — a path is a discovery, not a signpost).
  */
 export const PATH_FADE = [1.4, 3.0] as const;
-/** A trail's breaks: noise cells of this size (m) along the ground, the noise above
- * `PATH_BREAK` (in −1..1) stays drawn — a faint, broken streak, not a line. */
-export const PATH_CELL = 6;
-export const PATH_BREAK = -0.3;
 
 /**
  * The camera's eye split into whole meters (`high`, exact in float32 at a planet's radius) and
@@ -227,11 +223,9 @@ export class RoadShading {
     return Fn(() => {
       const p = normalize(planetPosition);
       const fp = max(footprint, 0.05);
-      // The paths' subtlety (WP-2.6, P-016), found once and applied per path segment below:
-      // a mark fades out as a pixel outgrows it, and a trail's is broken — noise on the
-      // ground closes it every few meters, a deer path rather than a drawn line.
+      // A path's mark fades out as a pixel outgrows it (WP-2.6, P-016). How it is worn into the
+      // ground is `pathTread`'s.
       const pathFade = float(1).sub(smoothstep(PATH_FADE[0], PATH_FADE[1], fp));
-      const trailGate = step(PATH_BREAK, periodicValueNoise(p.mul(this.radius), PATH_CELL));
       const cover = float(0).toVar();
       const concrete = float(0).toVar();
       const shoulder = float(0).toVar();
@@ -252,11 +246,9 @@ export class RoadShading {
         const { signed, halfWidth, code: packed } = decodeWidth(a.w, b.w, t);
         const steps = floor(packed.div(SURFACE_CODES));
         const code = packed.sub(steps.mul(SURFACE_CODES));
-        // A path's mark (a decoded code of 3 or 4): faded by the footprint, a trail's broken
-        // by the gate. A road's code is 0 to 2, whatever fill its code carries above it.
-        const isPath = step(2.5, code);
-        const isTrail = step(3.5, code);
-        const mark = mix(mix(float(1), pathFade, isPath), pathFade.mul(trailGate), isTrail);
+        // A path's mark (a decoded code of 3 or 4) is faded by the footprint. A road's code is 0
+        // to 2, whatever fill its code carries above it.
+        const mark = mix(float(1), pathFade, step(2.5, code));
         if (bank) {
           // A causeway's fill bank: beyond the formation's edge, out to the fill's run (and
           // the fade), on a facet that faces away from the road and slopes like a bank.

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { Vec3d } from '../src/core/vec3d';
-import { buildTrailOverlays } from '../src/render/map/infra/pathModel';
+import { buildTrailOverlays, PEAK_TRAIL_STYLE } from '../src/render/map/infra/pathModel';
 import { TrailFollower } from '../src/render/trailFollower';
 import type { TrailMap, TrailView } from '../src/render/trailFollower';
 import type { LaidTrail, PeakTrailLayer } from '../src/world/walk';
@@ -140,6 +140,9 @@ describe('the trails as the player goes about', () => {
     );
     expect(lines).toHaveLength(1);
     expect(lines[0]!.bands).toEqual(['region']);
+    // A casing keeps it legible on dark rock.
+    expect(lines[0]!.style).toBe(PEAK_TRAIL_STYLE);
+    expect(PEAK_TRAIL_STYLE.casing).toBeGreaterThan(0);
     expect([...lines[0]!.points.slice(0, 3)]).toEqual([...points.slice(0, 3)]);
     // It lies at the trail's own heights all along, 100 m to the point.
     const on = [...lines[0]!.heights!];

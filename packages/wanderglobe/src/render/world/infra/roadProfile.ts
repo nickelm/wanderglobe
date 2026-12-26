@@ -2,8 +2,8 @@
  * The road profile (P-022, WP-2.30): what a road looks like across and along it, near the
  * camera, as a table per surface. The terrain shader draws it (`roadProfile` in
  * roadShading.ts) from the signed distance across the road and the distance along it; the
- * ground cover keeps to it on the CPU (`profileKeepsOff`). Footpaths and trails (WP-2.6) take
- * an entry of their own here and the same two functions.
+ * ground cover keeps to it on the CPU (`profileKeepsOff`). Footpaths and trails (WP-2.6) have
+ * an entry here, which the ground cover keeps to; the terrain draws them by `pathTread.ts`.
  *
  * Across a road, from its center line outward (`docs/visual-style.md`, Part I, Roads):
  *

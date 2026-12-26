@@ -128,11 +128,27 @@ export interface TrailLine {
   readonly heights: Float32Array;
 }
 
+/**
+ * The ink of a trail up a peak (WP-2.124a). It climbs over dark rock and over snow, where the
+ * footpaths' thin brown is lost on the one or the other: a darker brown in a soft pale casing reads
+ * on both.
+ */
+export const PEAK_TRAIL_STYLE: LineStyle = {
+  color: 0x6b3f28,
+  width: 1.1,
+  casing: 0.9,
+  casingOpacity: 0.6,
+  dash: 6,
+  duty: 0.65,
+  roundEnds: false,
+  teeth: null,
+};
+
 /** A trail's points on the map lie no farther apart (m): as near as the relief's vertices. */
 const TRAIL_STEP = 380;
 
 /**
- * The trails up the peaks as map lines, in the footpaths' style. Each lies at its own heights: the
+ * The trails up the peaks as map lines (`PEAK_TRAIL_STYLE`). Each lies at its own heights: the
  * heights of the coarse cells, on which the other lines lie, run far under a mountain's slopes.
  */
 export function buildTrailOverlays(trails: readonly TrailLine[], radius: number): PathOverlays {
@@ -156,6 +172,7 @@ export function buildTrailOverlays(trails: readonly TrailLine[], radius: number)
     };
     return {
       ...line,
+      style: PEAK_TRAIL_STYLE,
       heights: Float32Array.from({ length: line.points.length / 3 }, (_, i) => near(i)),
     };
   });
