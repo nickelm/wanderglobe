@@ -81,7 +81,7 @@ import type { EngineProfile } from '../../profiles/profile';
 import type { WeatherView } from '../../world/weather/frame';
 import { HIGHEST_TIDE, tidePhase } from '../../world/water/tides';
 import { plannedCoast } from '../../world/query/tide';
-import { paintedSea } from './water/seaLevel';
+import { FloodReach, paintedSea } from './water/seaLevel';
 
 export type WorldCameraMode = 'observer' | 'free' | 'chase';
 
@@ -519,16 +519,23 @@ export class WorldScene {
 
   /**
    * Moves the painted sea with the tide under `eye` (docs/water/water-surface.md), for a view that
-   * draws no surface of its own over it: the app calls it each frame on phones and tablets.
-   * `tide` is a share of half the range (−1 to 1) in place of the time's.
+   * draws no surface of its own over it: the app calls it each frame on phones and tablets. At high
+   * tide the paint covers the low ground by the sea too. `tide` is a share of half the range (−1 to
+   * 1) in place of the time's.
    */
   paintTide(eye: Readonly<Vec3d>, tide?: number): void {
     const d = this.scratch.copy(eye).normalize();
     const phase = tide ?? tidePhase(d, this.gameTime, this.planetOrbit, this.calendar);
-    const sea = paintedSea(plannedCoast(this.terrain.currentWorld?.rivers), d, phase);
-    this.terrain.water.low.set(sea);
+    const world = this.terrain.currentWorld;
+    const coast = plannedCoast(world?.rivers);
+    const sea = paintedSea(coast, d, phase);
+    if (coast && world && this.floodReach?.coast !== coast)
+      this.floodReach = new FloodReach(coast, world.radius);
+    this.terrain.water.low.set(sea, this.floodReach ?? undefined);
     this.lighting.atmosphere.sky.seaDrop = sea?.drop ?? 0;
   }
+
+  private floodReach: FloodReach | null = null;
 
   /** The chase camera's layered ground over the drawn surface, while the world has interiors. */
   private chaseLayers(): ((d: Readonly<Vec3d>, h: number) => GroundColumn | null) | null {

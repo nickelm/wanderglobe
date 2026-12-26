@@ -20,7 +20,7 @@ import { tidePhase } from '../../../../world/water/tides';
 import { WaterIndex } from '../../../../world/water/waterIndex';
 import { placeCameraRelative } from '../../../common/cameraRelative';
 import type { TerrainWorld } from '../../terrain/terrainRenderer';
-import { seaDrop } from '../seaLevel';
+import { FloodReach, paintedSea, seaDrop } from '../seaLevel';
 import type { WorldScene } from '../../worldScene';
 import { coarseGround, dataTilesUnder, SheetGround, standingWaterUnder } from './sheetGround';
 import { canCut, cutSheet, plainSheetWorld } from './sheetCut';
@@ -107,6 +107,12 @@ const under = new Vec3d();
 /** How soon a tile's data is asked for. */
 const priorityOf = (t: SheetTile): number => 100 / (1 + t.distance / 1000);
 
+/**
+ * At high tide the painted sea stands in for the sheets after a jump of the eye by more than the
+ * first distance (m), until all the tiles nearer than the second are built.
+ */
+const STAND_IN = { jump: 1000, near: 1000 };
+
 /** The highest tide anywhere (m): ground below it may flood. */
 const HIGHEST_TIDE = 4.5;
 
@@ -139,6 +145,9 @@ export class WaterSurface {
   private told: Pick<TerrainWorld, 'rivers' | 'edits' | 'fineRelief'> | null = null;
   private frame = 0;
   private last = Number.NaN;
+  private standIn = true;
+  private readonly eyeWas = new Vec3d();
+  private flood: FloodReach | null = null;
 
   constructor(
     private readonly view: Scene,
@@ -187,7 +196,9 @@ export class WaterSurface {
     const u = this.look.uniforms;
     const tide = (u.tide.value = this.tide ?? tideUnder(eye, view));
     // The terrain's painted sea makes way for a surface that sinks.
-    this.lower(seaDrop(this.input!.coast, under.copy(eye).normalize(), world.radius, tide));
+    if (eye.distanceTo(this.eyeWas) > STAND_IN.jump) this.standIn = true;
+    this.eyeWas.copy(eye);
+    this.setPaint(under.copy(eye).normalize(), world.radius, tide);
     const passed = Number.isFinite(this.last) ? Math.max(0, (now - this.last) / 1000) : 0;
     if (!view.paused) u.clock.value += Math.min(0.1, passed);
     // A page out of sight draws no frames: its time away counts as one short wait.
@@ -203,6 +214,7 @@ export class WaterSurface {
     this.build(this.inTurn(wanted, eye, world.radius), now, away);
     this.place(wanted, eye);
     this.evict();
+    this.standIn &&= wanted.some((t) => t.distance < STAND_IN.near && !this.entries.has(t.id));
   }
 
   /** The tiles in the order they are built: near ones first, those behind the camera last. */
@@ -445,10 +457,23 @@ export class WaterSurface {
   clear(): void {
     for (const e of this.entries.values()) this.drop(e);
     this.entries.clear();
+    this.standIn = true;
     this.current = null;
     this.wet.clear();
     this.own.clear();
     this.workers?.forget();
+  }
+
+  /** The painted sea for a tide: out of the sheets' way, or in their place until they are built. */
+  private setPaint(d: Readonly<Vec3d>, radius: number, tide: number): void {
+    const coast = this.input!.coast;
+    if (!this.standIn || !(tide > 0) || !coast) {
+      this.lower(seaDrop(coast, d, radius, tide));
+      return;
+    }
+    if (this.flood?.coast !== coast) this.flood = new FloodReach(coast, radius);
+    this.view.terrain.water.low.set(paintedSea(coast, d, tide), this.flood);
+    this.view.lighting.atmosphere.sky.seaDrop = 0;
   }
 
   /** Sinks the terrain's painted sea, and the horizon the sky reaches down to. */

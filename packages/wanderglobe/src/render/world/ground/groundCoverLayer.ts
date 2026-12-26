@@ -565,15 +565,19 @@ export class GroundCoverLayer {
     const ax = t0.mul(ca).add(t1.mul(sa));
     const az = t0.mul(sa).sub(t1.mul(ca));
     const local = attribute('position', 'vec3');
-    // At low tide the painted sea sinks to its bed (`LowSea`), and what stands on it with it.
+    // At low tide the painted sea sinks to its bed (`LowSea`), and what stands on it with it. At
+    // high tide the sea closes over it.
     const mean = base.add(disp.mul(ex));
     const shown = dot(disp, up) as F;
     const foot = mean.sub(
       up.mul(
-        low.sink(
-          shown,
-          shown.sub(depth) as F,
-          length(modelWorldMatrix.mul(vec4(mean, 1)).xyz) as F,
+        max(
+          low.sink(
+            shown,
+            shown.sub(depth) as F,
+            length(modelWorldMatrix.mul(vec4(mean, 1)).xyz) as F,
+          ),
+          0,
         ),
       ),
     );

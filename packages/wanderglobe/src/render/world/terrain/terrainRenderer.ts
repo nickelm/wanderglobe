@@ -112,6 +112,7 @@ import { RiverTables, SEGMENT_CODE_STRIDE } from '../../common/water/riverTables
 import { FACE, PlannedShading, SEDIMENT } from '../../common/water/plannedShading';
 import { WaterTables } from '../../common/water/waterTables';
 import type { WaterTableStats } from '../../common/water/waterTables';
+import { boundStep, LOW_SEA } from '../water/seaLevel';
 import { WAVE_PERIOD, WaterShading } from '../water/waterShading';
 import type { RiverIndex } from '../../../world/riverIndex';
 import { CHANNEL_SECTION } from '../../../world/water/channelSection';
@@ -306,6 +307,21 @@ const FLAT = {
   wetSand: 0.52,
   mud: [0.125, 0.103, 0.075] as const,
 };
+/** The painted sea over the ground at high tide (`LowSea.flood`). */
+const FLOOD = {
+  /** Water that stands over the mean sea is sea where the flood is this much higher (m). */
+  over: 0.4,
+  /**
+   * The slope its surf is drawn for: the way to its shore is its depth over this, which ends the
+   * surf (`WaterShading.foamWidth`) where the water is about 60 cm deep, as on the drawn sheet.
+   */
+  slope: 0.007,
+  /** The surf's lines go over to that way as the sea rises to this (m). */
+  surf: 0.3,
+  /** The share of wet sand in the color of the ground it covers, and from which height (m) up. */
+  wet: 0.7,
+  ground: [-0.4, 0.2] as const,
+} as const;
 /**
  * The terrain's pools on the GPU, from the profile (`MemoryBudget`, WP-2.153): the shared grid's
  * slots, the baked tiles' pages and the tiles' full samples for the detail kernel.
@@ -1210,7 +1226,19 @@ export class TerrainRenderer {
       const at = L.at(positionWorld, normal, undefined, this.bandShade);
       const bed = inputs.color;
       // Rivers draw on land only: skip their loop out at sea.
-      const offshore = rawHeight.lessThan(heightWidth.negate());
+      // Its height over the painted sea: at high tide the sea covers low ground too (`LowSea.flood`),
+      // but not water that stands higher than it.
+      const flood = inputs.flood
+        .mul(
+          select(
+            lakeDepth.greaterThan(0),
+            clamp(inputs.flood.sub(rawHeight.add(lakeDepth)).div(FLOOD.over), 0, 1),
+            1,
+          ),
+        )
+        .toVar();
+      const overSea = rawHeight.sub(flood).toVar();
+      const offshore = overSea.lessThan(heightWidth.negate());
       // The ground's rise per meter, from the smooth normal: the rivers' natural banks keep to
       // level ground (WP-2.135).
       const upness = max(dot(normal, radial), 0.05);
@@ -1270,6 +1298,7 @@ export class TerrainRenderer {
       const river = riverCover.x;
       const unpooled = step(lakeDepth, 0);
       const dry = step(0.5, rawHeight)
+        .mul(step(0, overSea))
         .mul(reach ? max(unpooled, reach.channel) : unpooled)
         .mul(this.land.enabled)
         .toVar();
@@ -1596,7 +1625,7 @@ export class TerrainRenderer {
       const pooled = clamp(lakeDepth.div(0.5), 0, 1);
       const standing = max(
         reach ? pooled.mul(float(1).sub(reach.channel)) : pooled,
-        clamp(rawHeight.negate().div(0.5), 0, 1),
+        clamp(overSea.negate().div(0.5), 0, 1),
       );
       const running = float(1).sub(standing).toVar();
       const steepWater = smoothstep(0.3, 0.75, facetSteep);
@@ -1678,12 +1707,16 @@ export class TerrainRenderer {
             .mul(float(1).sub(clamp(max(river, lakeDepth.div(0.1)), 0, 1))),
         );
       });
+      // What high tide covers shows through it as wet ground, not in a meadow's green.
+      const flooded = smoothstep(FLOOD.ground[0], FLOOD.ground[1], rawHeight)
+        .mul(clamp(flood.div(FLOOD.surf), 0, 1))
+        .mul(FLOOD.wet);
       const surfaceWater = this.water.shade({
         albedo: shoreAlbedo as unknown as typeof normal,
-        bed,
+        bed: mix(bed, vec3(...SEDIMENT.sand).mul(FLAT.wetSand), flooded) as typeof bed,
         temperature: this.land.surfaceTemperature(climateHere, rawHeight, radial),
         normal: micro.normal,
-        height: rawHeight.add(ebb) as typeof rawHeight,
+        height: overSea.add(ebb) as typeof rawHeight,
         elevation: length(planet).sub(radius).div(max(exaggeration, 1e-3)),
         lake: lakeDepth,
         ...(lakeWidth && { lakeWidth }),
@@ -1699,7 +1732,11 @@ export class TerrainRenderer {
               sheltered: reach.within,
             }
           : {}),
-        shore: surfaceAttr.z,
+        shore: mix(
+          surfaceAttr.z,
+          overSea.negate().div(FLOOD.slope),
+          smoothstep(0, FLOOD.surf, flood),
+        ) as typeof rawHeight,
         up: radial,
         relative: positionWorld,
         wavePosition: wrapped,
@@ -2604,7 +2641,11 @@ export class TerrainRenderer {
       this.visible.clear();
       return;
     }
-    const v: LodView = { ...view, exaggeration: this.exaggeration };
+    const v: LodView = {
+      ...view,
+      exaggeration: this.exaggeration,
+      sunk: boundStep(this.water.low.sunk) * this.exaggeration,
+    };
     this.roadEye.set(view.eye);
     this.lastEye.copy(view.eye);
     // The furlongs round the eye's ground point, while it is low enough to see them.
@@ -2632,7 +2673,7 @@ export class TerrainRenderer {
       const mesh = this.meshes.peek(t);
       if (!mesh) return null;
       const u = mesh.userData as { minHeight: number; maxHeight: number };
-      return [this.lowest(u.minHeight) * x, Math.max(0, u.maxHeight) * x];
+      return [this.lowest(u.minHeight) * x, this.highest(u.maxHeight) * x];
     };
     const nodeError = (t: TileKey) => this.nodeError(t);
     let sel = selectTiles(v, ready, this.selectionLod, heightRange, nodeError);
@@ -2828,9 +2869,17 @@ export class TerrainRenderer {
     return [lo * x, (hi + 0.1 * (hi - lo) + 20) * x];
   }
 
-  /** A tile's lowest drawn point (m): the sea's level, or how far it has sunk at low tide. */
+  /**
+   * A tile's lowest drawn point (m): the sea's level, or how far it has sunk at low tide. In steps
+   * (`boundStep`): the bounds are kept per tile, and would be made anew each frame of an ebb.
+   */
   private lowest(minHeight: number): number {
-    return minHeight > 0 ? minHeight : -this.water.low.sunk;
+    return minHeight > 0 ? minHeight : -boundStep(this.water.low.sunk);
+  }
+
+  /** A tile's highest drawn point (m): the ground's, or the painted sea's at high tide. */
+  private highest(maxHeight: number): number {
+    return Math.max(boundStep(this.water.low.risen), maxHeight);
   }
 
   /** Whether the data a mesh of t reads is cached, without marking it used. */
@@ -3525,6 +3574,8 @@ export class TerrainRenderer {
     const attr = buffers.instances;
     const a = attr.array as Float32Array;
     const per = INSTANCE_VEC4S * 4;
+    const { flood, risen } = this.water.low;
+    const radius = this.world?.radius ?? 0;
     let k = 0;
     for (const leaf of leaves) {
       if (k >= MAX_INSTANCES) break;
@@ -3533,7 +3584,16 @@ export class TerrainRenderer {
       const o = k * per;
       const t = leaf.tile;
       const coarser = leaf.coarser.reduce((m, x, i) => m | ((x ? 1 : 0) << i), 0);
-      a.set([t.face, t.level, t.x, t.y, e.slot, leaf.morph, coarser, 0], o);
+      // The tide's rise ends some way off: tiles past it need not ask where it gets to.
+      const near = LOW_SEA.range[1] + TILE_SEGMENTS * vertexSpacing(t.level, radius);
+      const wet =
+        flood &&
+        risen > 0 &&
+        e.minHeight < risen &&
+        e.origin.distanceTo(this.lastEye) < near + risen
+          ? flood.tile(t)
+          : 0;
+      a.set([t.face, t.level, t.x, t.y, e.slot, leaf.morph, coarser, wet], o);
       a.set(leaf.edges, o + 8);
       a.set(leaf.corners, o + 12);
       a.set(e.ranges, o + 16);
@@ -3554,7 +3614,7 @@ export class TerrainRenderer {
     const ready = (t: TileKey) => this.slots.has(t);
     const heightRange = (t: TileKey): [number, number] | null => {
       const e = this.slots.peek(t);
-      return e ? [this.lowest(e.minHeight) * x, Math.max(0, e.maxHeight) * x] : null;
+      return e ? [this.lowest(e.minHeight) * x, this.highest(e.maxHeight) * x] : null;
     };
     const nodeError = (t: TileKey) => this.nodeError(t);
     this.lodCut.rate = this.geomorph ? MORPH_RATE : Infinity;

@@ -77,6 +77,7 @@ import {
 import { TILE_SEGMENTS } from '../../common/terrain/quadtree';
 import { STRATA_S_BITS, STRATA_SCALE } from '../../../world/gpu/tileSynth';
 import { FAN_RUBBLE } from './landShading';
+import { FLOOD_BITS } from '../water/seaLevel';
 import type { LowSea } from '../water/seaLevel';
 
 const STRATA_S_MASK = 2 ** STRATA_S_BITS - 1;
@@ -125,6 +126,8 @@ export interface TerrainInputs {
   morph: F;
   /** A small, precise coordinate for periodic shading (the planet position modulo the period). */
   wrapped: V3;
+  /** The level (m over the mean sea) up to which the painted sea covers the ground (`FloodReach`). */
+  flood: F;
   riverStart: F;
   riverCount: F;
   /** The spacing (m) of a tile's vertices where they may carry a river's channel, else 0. */
@@ -224,6 +227,8 @@ export function meshInputs(prefix: string, low?: LowSea): TerrainInputs {
     tile: tile as unknown as V4,
     morph: morph as unknown as F,
     wrapped: wrapOrigin.add(local) as V3,
+    // A mesh per tile (CDLOD=0) keeps its dry ground dry at high tide.
+    flood: float(0) as F,
     riverStart: objectUniform('riverStart') as F,
     riverCount: objectUniform('riverCount') as F,
     riverSpacing: objectUniform('riverSpacing') as F,
@@ -304,8 +309,9 @@ export interface CutBuffers {
  * the parent's, and morphed as the heights are, so tiles that share a vertex agree on it as they
  * do on the heights. `wrapped` stays on the unlifted ground. With `low`, vertices under water sink
  * toward their bed at low tide (`LowSea.sink`), each by its own height and depth, which a tile and
- * its parent share at sea: the bed there is the data's alone. With `rubble`, the ground's color
- * goes over to a talus fan's tone (`RockPaint.rubble`) where one lies.
+ * its parent share at sea: the bed there is the data's alone. At high tide low ground the sea gets to
+ * rises to the sea's level (`LowSea.risenAt`, `FloodReach`). With `rubble`, the ground's color goes
+ * over to a talus fan's tone (`RockPaint.rubble`) where one lies.
  */
 export function cutInputs(
   prefix: string,
@@ -355,7 +361,8 @@ export function cutInputs(
     const local = cutLocal(c.x, c.y, c.z, n, vec2(anchor.x, anchor.y)) as unknown as V3;
     return { at: rel.xyz.add(local) as V3, dir: cutDir(c.x, c.y, c.z, n) as unknown as V3 };
   };
-  const wrapped = varyingProperty('vec3', `${prefix}Wrapped`) as V3;
+  // The wrapped coordinate, and the flood's level: a pipeline has 16 locations between stages.
+  const wrappedFlood = varyingProperty('vec4', `${prefix}Wrapped`) as V4;
   const vec = (k: number) => vec3(here(k), here(k + 1), here(k + 2));
   // The smooth normals (CUT_NORMALS; WP-2.42): the vertex's own, morphed toward the parent
   // surface's as the position is, the parent's at the two even vertices the morph target lies
@@ -502,8 +509,21 @@ export function cutInputs(
       const bGround = b.at.add(b.dir.mul(shownAt(vb).mul(exaggeration)));
       const ground = mix(aGround.add(bGround).mul(0.5), ownGround, morphAt) as V3;
       // The position relative to the tile's face's anchor, plus the anchor's wave origin.
-      wrapped.assign(origin.add(ground.sub(rel)));
-      if (!lift && !low) return ground;
+      const wrapped = origin.add(ground.sub(rel));
+      if (!lift && !low) {
+        wrappedFlood.assign(vec4(wrapped, 0));
+        return ground;
+      }
+      // The sea's level at high tide over a grid vertex, by the share of it that gets there: even
+      // between the tile's corners.
+      const packed = int(meta.w);
+      const corner = (k: number) =>
+        float(packed.shiftRight(int(FLOOD_BITS * k)).bitAnd(int(2 ** FLOOD_BITS - 1)));
+      const floodAt = (gi: I, gj: I, at: V3): F => {
+        const [x, y] = [float(gi).div(S), float(gj).div(S)];
+        const share = mix(mix(corner(0), corner(1), x), mix(corner(2), corner(3), x), y);
+        return low!.risenAt(length(at) as F).mul(share.div(16)) as F;
+      };
       // The lift at a grid point, less what it sinks by at low tide: its own data, or the parent's
       // at an even vertex.
       const colorAt = (v: I) =>
@@ -512,7 +532,7 @@ export function cutInputs(
           datum(v, CUT_LAYOUT.color + 1),
           datum(v, CUT_LAYOUT.color + 2),
         ) as V3;
-      const liftAt = (v: I, at: V3, dir: V3, height: F, parent: number): F => {
+      const liftAt = (v: I, at: V3, dir: V3, height: F, parent: number, flood: F): F => {
         const rise = lift
           ? lift({
               at,
@@ -530,15 +550,22 @@ export function cutInputs(
           : (float(0) as F);
         if (!low) return rise;
         const [shown, raw] = [datum(v, CUT_LAYOUT.shown), datum(v, CUT_LAYOUT.surface)];
-        return rise.sub(low.sink(shown, raw, length(at) as F)) as F;
+        const moved = rise.sub(low.sink(shown, raw, length(at) as F));
+        const over = max(moved, flood.sub(height.mul(exaggeration)));
+        return select(flood.greaterThan(0), over, moved) as F;
       };
-      const ownLift = liftAt(vid, ownGround as V3, own.dir, here(CUT_LAYOUT.shown), 0);
+      const none = float(0) as F;
+      const ownFlood = low ? floodAt(i, j, ownGround as V3).toVar() : none;
+      wrappedFlood.assign(vec4(wrapped, ownFlood));
+      const ownLift = liftAt(vid, ownGround as V3, own.dir, here(CUT_LAYOUT.shown), 0, ownFlood);
       // The parent's lifts only while the vertex morphs; the same sums as the unlifted heights'.
       const la = float(0).toVar();
       const lb = float(0).toVar();
       If(morphAt.lessThan(1), () => {
-        la.assign(liftAt(va, aGround as V3, a.dir, shownAt(va), 1));
-        lb.assign(liftAt(vb, bGround as V3, b.dir, shownAt(vb), 1));
+        const floodA = low ? floodAt(src.x, src.y, aGround as V3) : none;
+        const floodB = low ? floodAt(src.z, src.w, bGround as V3) : none;
+        la.assign(liftAt(va, aGround as V3, a.dir, shownAt(va), 1, floodA));
+        lb.assign(liftAt(vb, bGround as V3, b.dir, shownAt(vb), 1, floodB));
       });
       const parent = aGround
         .add(a.dir.mul(la))
@@ -566,7 +593,8 @@ export function cutInputs(
     contact: vec2(morphCode.z, colorCode.w) as unknown as Node<'vec2'>,
     tile: flat(key, 'Tile'),
     morph: morphCode.x as F,
-    wrapped,
+    wrapped: wrappedFlood.xyz as V3,
+    flood: wrappedFlood.w as F,
     // Two flat vec4s, not eight scalars: a pipeline has 16 locations between its stages.
     riverStart: rangesA.x as F,
     riverCount: rangesA.y as F,

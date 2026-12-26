@@ -518,6 +518,44 @@ describe('the layer with a worker', () => {
     });
   }, 60_000);
 
+  it('lets the painted sea stand in at high tide until the sheets round the eye are built', () => {
+    few(() => {
+      const worker = new HereWorker();
+      const { layer, view } = layerOver({ startWorker: () => worker, budgetMs: Infinity });
+      const { low } = view.terrain.water;
+      const half = 0.5 * input.coast!.tidalRange(w.crossed);
+      layer.tide = 1;
+      layer.update(eye(), 0);
+      expect(layer.stats.pending).toBeGreaterThan(0);
+      expect(low.risen).toBeCloseTo(half, 9);
+      expect(low.flood).not.toBeNull();
+      expect(view.lighting.atmosphere.sky.seaDrop).toBe(0);
+      // Low tide needs none: the paint is out of the way at once.
+      layer.tide = -1;
+      layer.update(eye(), 0);
+      expect(low.sunk).toBeGreaterThan(half);
+      expect(low.flood).toBeNull();
+      layer.tide = 1;
+      layer.update(eye(), 0);
+      for (let i = 0; layer.stats.pending > 0; i++) {
+        expect(i).toBeLessThan(200);
+        expect(low.risen).toBeCloseTo(half, 9);
+        worker.step();
+        layer.update(eye(), 0);
+      }
+      layer.update(eye(), 0);
+      expect([low.risen, low.flood]).toEqual([0, null]);
+      // A jump to where no sheet is yet.
+      const far = w.river(0.8);
+      const there = far.clone().scale(w.radius + w.ground(far) + 40);
+      expect(there.distanceTo(eye())).toBeGreaterThan(1000);
+      layer.update(there, 0);
+      expect(low.risen).toBeGreaterThan(0);
+      layer.dispose();
+      expect(low.risen).toBe(0);
+    });
+  }, 120_000);
+
   it('stays on this thread where no worker starts', () => {
     // Node has no `Worker`: what the render preview does.
     expect(typeof Worker).toBe('undefined');

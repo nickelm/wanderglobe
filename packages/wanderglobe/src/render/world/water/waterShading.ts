@@ -209,8 +209,8 @@ export interface WaterInputs {
   height: F;
   /**
    * Height of the drawn surface above sea level (m, true scale). Sea is drawn only
-   * where it is near 0: a triangle from a flattened sea vertex up a cliff interpolates
-   * a negative raw height partway up the wall.
+   * where it is near 0, or near the level the tide has raised it to (`LowSea`): a triangle
+   * from a flattened sea vertex up a cliff interpolates a negative raw height partway up the wall.
    */
   elevation?: F;
   /** Signed lake depth (m): positive under a lake. */
@@ -346,7 +346,7 @@ export class WaterShading {
       const at = i.light ?? L.at(i.relative);
       const fw = max(fwidth(i.height), 1e-3);
       const sea = smoothstep(fw.negate(), fw, i.height.negate())
-        .mul(i.elevation ? float(1).sub(smoothstep(1, 3, i.elevation)) : float(1))
+        .mul(i.elevation ? this.low.gate(i.elevation) : float(1))
         .mul(this.enabled)
         .toVar();
       const lfw = i.lakeWidth ?? max(fwidth(i.lake), 1e-3);

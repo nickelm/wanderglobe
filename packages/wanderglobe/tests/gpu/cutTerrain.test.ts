@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { CubeGrid } from '../../src/core/cubeGrid';
 import { DEG, KM } from '../../src/core/units';
 import { Vec3d } from '../../src/core/vec3d';
+import { FloodReach } from '../../src/render/world/water/seaLevel';
 import { WorldScene } from '../../src/render/world/worldScene';
 import { finishWorld } from '../../src/world/finishWorld';
 import { buildGlobalWorld } from '../../src/world/globalPipeline';
@@ -158,6 +159,26 @@ describe.skipIf(!gpu)('the CDLOD terrain on Dawn', () => {
     const byMeshes = await seas();
     setWorld(true);
     const byCut = await seas();
+    // At high tide the sea covers the low ground it gets to: its own vertices rise to the level.
+    const high = async (flood?: FloodReach) => {
+      low.set({ drop: 0, high: 6, rise: 6 }, flood);
+      await frames(4);
+      return head.readRgb();
+    };
+    const risen = await high();
+    const flooded = await high(new FloodReach({ heightAt: () => -1 }, params.radius, Infinity));
+    low.set(null);
+    await frames(4);
+    expect(differs(byCut.mean, await head.readRgb())).toBeLessThan(0.005);
+    let bluer = 0;
+    let redder = 0;
+    for (let q = 0; q < risen.length; q += 3) {
+      const by = flooded[q + 2]! - flooded[q]! - (risen[q + 2]! - risen[q]!);
+      if (by > 8) bluer++;
+      if (by < -8) redder++;
+    }
+    expect(bluer / (risen.length / 3)).toBeGreaterThan(0.002);
+    expect(bluer).toBeGreaterThan(4 * redder);
     expect(gpu!.errors).toEqual([]);
     for (const { mean, ebb, back } of [byCut, byMeshes]) {
       expect(differs(mean, ebb)).toBeGreaterThan(0.02);
