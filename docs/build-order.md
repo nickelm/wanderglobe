@@ -3622,7 +3622,7 @@ Nornir, after WP-2.195, from Niklas's word at its sign-off (D-1238, D-1239). _Fi
 
 **Done when:** health at every class and level is what the original's calculator gives; with all that items and spells may add, the last level comes to about 2,500 for a tank and 1,500 for a mage; every kind of foe may be spawned at any level; the fights last about as long as they did; tests; `npm run check` passes.
 
-**Built 2026-12-26 (`claude/dazzling-bohr-upjos0`), waits for sign-off.**
+**Built and signed off 2026-12-26** (`claude/dazzling-bohr-upjos0`; Niklas: "Yes, merge to main, and make the level cap 50").
 
 - **Health** (`healthAt`): the formula of WP-2.195 left out 150 of constitution. A huskarl of the last level has 1,144 in place of 385, a runristare 608. A test holds it to 14 values read from the players' calculator, and another to the endgame's 2,457 and 1,452.
 - **The scale of points.** Every figure in points went up three times with it: the plain player's 600 health and weapon, _Strike_, the dummies, a varg's 195 health and bites of 27 to 39, a jättevarg's 660, a draug's 780, a bjära's 54.

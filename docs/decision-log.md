@@ -7345,11 +7345,13 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
 
-### D-1201 · 2026-12-25 · holds · Fifty levels become a hundred
+### D-1201 · 2026-12-25 · superseded · Fifty levels become a hundred
 
 **Question** (P-066). The original has 50 levels, Nornir 100. **Recommendation:** double every rank and level of the original; the class itself stays at 5 (D-1149). A level gives its own number times the class's figure in points, and rank n costs n, so a figure of 2 fills two lines with either count.
 
 **Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+**Superseded** 2026-12-26 by D-1240: the cap is 50, so the original's ranks and levels hold as they stand.
 
 ### D-1202 · 2026-12-25 · holds · A base class is a shared library
 
@@ -7514,9 +7516,11 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Question** (Niklas, 2026-12-26): "there are DAoC rules for how much health per con (which rises with level depending on class iirc); again, a caster at level 50 has around 1.5k health, a tank has 2.5k or so (with full spellcrafted armor)", "trolls are like 400 strength at 50", "we might scale this to level 100 (so you end up at the same numbers)". **Found.** WP-2.195 had the formula wrong. The [table's page](https://varnarok.games/dark-age-of-camelot/resources/class-hit-point-table) writes 20 + level × class value × constitution / 250, which gives a Warrior of 50 without items 385. The [players' calculator](https://daoctools.net/calculators/starting-stats) gives an Armsman 1,144. Read at 14 classes, levels and constitutions, it is 20 + level × value × (**150** + constitution) / 250, rounded down, with 1% more for a heavy tank for each level over 40; of one's own constitution a point under 50 counts double and one over 50 only with the next, and items and spells count whole. **The endgame** at the original's 50: items add up to 75 to an attribute and 200 health ([caps](https://camelot.allakhazam.com/wiki/DAoC_Race,_Resistances,_Classes_and_Stat_Cap_Formulas)), the two kinds of spells 62 and 93 ([buffs](https://daoctools.net/calculators/buff-cap)). With all of it a huskarl has 2,457 health, a runristare 1,452 and a troll 375 strength, before the points one places at birth: Niklas's figures. **Decision.** These are what our last level comes to, whichever that is (D-1240). Items and spells are not built; without them a huskarl of the last level has 1,144 and a runristare 608.
 
-### D-1240 · 2026-12-26 · open · Fifty levels or a hundred?
+### D-1240 · 2026-12-26 · holds · Fifty levels or a hundred?
 
 **Question** (Niklas, 2026-12-26): "maybe level 50 is a better level limit?" **Today** 100, "tentatively" (D-052), with two levels to one of the original's (D-1201); `design.md`, Section 9, says "around 100; the exact cap ... remain[s] open". **For 50:** every rank, level and figure of the original holds as it stands, and nobody has to halve or double; each level brings something, where at 100 every other one brings less; half as many bands to fill with zones, items and quests; the endgame's figures are the same. **For 100:** a level comes twice as often. **What it would change:** D-052 and D-1201; one figure in the classes' table (`perOriginal`) with the ranks and levels written in the sheets; the items' last level; Section 9 of `design.md` ("The level cap is 50; the shape of the curve remains open."); P-027's ten bands, of five levels each. Nothing saved holds a class or a level; an item saved above level 50 would come down to it. **Recommendation:** 50, now, before parts B to D write more ranks.
+
+**Decided** 2026-12-26 (Niklas: "make the level cap 50"). Holds as recommended: 50. Supersedes D-052's cap and D-1201.
 
 ### D-1241 · 2026-12-26 · open · What a beast's level is worth
 
