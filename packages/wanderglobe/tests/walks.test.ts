@@ -106,6 +106,62 @@ describe('lines walked after the world was shown', () => {
     expect(data[first * 8 + 6]!).toBeLessThan(data[(first + 1) * 8 + 6]!);
   });
 
+  it('round the bends of a goat path, whose paint keeps an even width where bends are close', () => {
+    const paint = (corners: [number, number][], soft: 0 | 1) => {
+      const scene = sceneOf([pathOf(old, FOOT)]);
+      const dirs = corners.map(([x, y]) => at(x, 7000 + y));
+      const first = scene.addWalks([
+        { points: flat(dirs), soft: new Uint8Array(corners.length).fill(soft) },
+      ]);
+      const { data, count } = scene.pathSegments;
+      const chords = Array.from({ length: count - first }, (_, k) => {
+        const s = (first + k) * 8;
+        const end = (o: number) => new Vec3d(data[s + o]!, data[s + o + 1]!, data[s + o + 2]!);
+        return { a: end(0), b: end(3), wide: [data[s + 6]!, data[s + 7]!] };
+      });
+      const turns = chords.slice(1).map((c, k) => {
+        const [u, v] = [chords[k]!, c].map((q) => q.b.clone().sub(q.a).normalize());
+        return Math.acos(Math.min(1, u!.dot(v!)));
+      });
+      return { dirs, chords, sharpest: Math.max(...turns) };
+    };
+    const corner: [number, number][] = [
+      [0, 0],
+      [60, 0],
+      [60, 60],
+    ];
+    const goat = paint(corner, 0);
+    expect(goat.sharpest).toBeLessThan((21 * Math.PI) / 180);
+    // From end to end without a gap, the walked corner within the worn ground.
+    expect(goat.chords[0]!.a.distanceTo(goat.dirs[0]!) * R).toBeLessThan(1e-3);
+    expect(goat.chords.at(-1)!.b.distanceTo(goat.dirs[2]!) * R).toBeLessThan(1e-3);
+    goat.chords.slice(1).forEach((c, k) => {
+      expect(c.a.distanceTo(goat.chords[k]!.b)).toBe(0);
+      expect(c.wide[0]).toBe(goat.chords[k]!.wide[1]);
+    });
+    const widths = goat.chords.flatMap((c) => c.wide);
+    const [narrow, most] = [Math.min(...widths), Math.max(...widths)];
+    expect(goat.chords[0]!.wide[0]).toBe(narrow);
+    expect(most).toBeGreaterThan(narrow);
+    const near = Math.min(...goat.chords.map((c) => c.a.distanceTo(goat.dirs[1]!) * R));
+    expect(near).toBeGreaterThan(0.3);
+    expect(near).toBeLessThan(most / 2 + 0.15);
+    // A footpath keeps the line it was given.
+    expect(paint(corner, 1).chords).toHaveLength(2);
+    // Two bends 5 m apart: both round, and one width all along, never a wide block.
+    const close = paint(
+      [
+        [0, 0],
+        [60, 0],
+        [60, 5],
+        [120, 5],
+      ],
+      0,
+    );
+    expect(close.sharpest).toBeLessThan((21 * Math.PI) / 180);
+    expect(new Set(close.chords.flatMap((c) => c.wide)).size).toBe(1);
+  });
+
   it('are listed under the tiles they reach as tables made anew list them', () => {
     const { scene, first } = late();
     const all = scene.pathSegments;
