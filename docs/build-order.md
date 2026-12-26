@@ -3657,6 +3657,20 @@ Nornir, after WP-2.203 (D-1240; Niklas, 2026-12-26: "make the level cap 50"). _F
 - **The page.** The level buttons go from 10 to 50; a bärsärk of 30 is the default.
 - **P-027's** ten bands are of five levels each.
 
+### WP-2.199 Large weapons
+
+Nornir, after WP-2.204 (D-1219). _Files:_ `apps/nornir/src/app/character/figure.ts`, `tools/characters/figure.preview.ts`.
+
+**Done when:** what a character holds is drawn at the size Niklas chose, by its kind, in the hand and on the body, for every people and in every shape; no rule changes by it; the hands, the sheaths, the snouts and the traces are looked at and what is wrong is put right; tests; `npm run check` passes.
+
+**Under way (2026-12-26).** A thing is scaled about its grip by the factor of its kind (`HELD_LARGE`), all 1 until the size is chosen. The pictures to choose from: `VIEWS=large.shield.ready` and its like in `figure.preview.ts`, four sizes side by side. Times the real size:
+
+| Size    | One-handed | Two-handed | Shield | Focus | Bow  | Staff |
+| ------- | ---------- | ---------- | ------ | ----- | ---- | ----- |
+| Large   | 1.35       | 1.3        | 1.2    | 1.2   | 1.15 | 1.1   |
+| Larger  | 1.65       | 1.55       | 1.35   | 1.35  | 1.25 | 1.2   |
+| Largest | 2          | 1.85       | 1.55   | 1.5   | 1.4  | 1.3   |
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).
