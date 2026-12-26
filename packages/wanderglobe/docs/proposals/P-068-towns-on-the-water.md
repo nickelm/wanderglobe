@@ -1,6 +1,6 @@
 # P-068: Towns on the water
 
-Status: prioritized
+Status: in build order
 Date: 2026-12-25
 Origin: Niklas, 2026-12-25: "We could also have towns that stand on jetties/docks, like Laketown in The Hobbit." and "Yes, write the proposal for towns on jetties"
 Phase: 2, closing; boats that sail, 8

@@ -7687,3 +7687,9 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (P-068). In which order do its packages come? **Recommendation.** The first pile village, Salreiberg (WP-2.200), whose kit the harbors use; then quays and jetties for shore ports (WP-2.201); then the other pile villages, the settlements that move to dry land and the road ends (WP-2.202).
 
 **Decided** 2026-12-26 (Niklas: "Yes, build the harbor quays and jetties right after Salreiberg"). Holds as recommended.
+
+### D-1253 · 2026-12-26 · holds · The black wedges beside tall falls wait for the move of settlements
+
+**Question** (WP-2.162). Black wedges stand on cliffs beside tall falls, where the gorge's cut stops at a flat plane at the fall's foot (`water/channelSection.ts`; read from the code, not yet tested). The cure changes the ground, so every world regenerates. Now or later? **Recommendation.** With WP-2.202, which needs a new world version anyway.
+
+**Decided** 2026-12-26 (Niklas: "Yes, merge to main, and fix the wedges later as you recommend"). Holds as recommended.

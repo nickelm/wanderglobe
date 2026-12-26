@@ -3091,6 +3091,10 @@ World track, by Niklas's brief of 2026-12-23: rivers, streams, lakes and coasts 
 - A waterfall reads as one curtain, without the dark patch and the flat edge.
 - Seven review places stand before the older 23, which were laid out again on generator 41. A review place can set the world's clock (`clock`), so that a coast opens at low or at high tide.
 
+**Steps 2 and 3, and generator 42** (2026-12-26). Mist, spray and rainbows at the falls (`docs/water/waterfall-mist.md`); breaking waves, ripples from wind and rain, and reflections of banks and trees (`docs/water/water-surface.md`). The ground has no bumps beside steep streams, and the shore towns stand on dry ground and keep their coves (D-1055, D-1251).
+
+**Signed off** by Niklas 2026-12-26 on headless evidence ("Yes, merge to main, and fix the wedges later as you recommend").
+
 **Open.** The frame time on a real GPU, and the surface judged in motion there. The painted water is still shaded under it. The mirror shows only what is on the screen, and the waves do not bend toward the shore. Whether phones draw it waits for the measurement.
 
 ### WP-2.167 The straight cuts in the ground
@@ -3711,6 +3715,18 @@ _Done when_: every door is reachable on foot, no buildings overlap, grade and st
 Who stands there, and what they sell, repair, teach or ask, is the game track's (phases 6 and 7).
 
 _Done when_: every city and town of seed 1983 has its guild hall, entered on foot by the kinematic body; every place is reachable on the walk net; no two neighboring cities share a specialty; equal seeds give equal places; `docs/settlements/report.md` shows the hall, an open smithy and one city's places on its plan.
+
+### WP-2.200 A town on the water: Salreiberg
+
+World track (P-068, D-1250 to D-1252). The first pile village: Salreiberg on seed 1983 stands on piles over the water, with walkways between its houses, a landing and boats that lie still. Its kit serves the harbors after it. `packages/wanderglobe/docs/proposals/P-068-towns-on-the-water.md` has the design.
+
+### WP-2.201 Harbors for shore ports
+
+World track, after WP-2.200 (D-1251, D-1252). Quays and jetties for ports on the sea or a lake, and the founding of ports at their water: many are founded inland or as crossroads today, and few have a waterfront.
+
+### WP-2.202 The other pile villages, and the move to dry land
+
+World track, after WP-2.201 (D-1250). The other pile villages, the settlements in deep or open water moved to dry land, and the ends of their roads. The black wedges on cliffs beside tall falls go with it (D-1253), so that both share one `GENERATOR_VERSION`. The graph's and the contract's digests move, with Niklas's approval of 2026-12-26 for the move of settlements.
 
 ## Phase 2 polish — later
 
