@@ -271,13 +271,12 @@ All are in `docs/decision-log.md`, dated 2026-12-23, and await your review. Thei
 **Faults of stage 9's water surface** (as of 2026-12-25; [water-surface.md](water-surface.md) lists its limits in full)
 
 - Its cost on a GPU is unknown. The painted water is still shaded under it.
-- At the foot of a wide fall a few dark teeth remain, where the terrain mesh's facets show.
+- At the foot of a wide fall a few dark teeth remain, and black wedges stand on the cliffs beside it. By reading the code, not yet by a test: the gorge's cut stops at a flat plane across the river where the fall's foot begins (`channelSection.ts`), so the ground there is a wall one triangle wide. A cure would change the ground.
 - The shoreline of ponds and rivers can differ from the painted one by up to a cell (1.5 m near the camera).
-- Pale squares with hard edges, about a cell wide, stand at steep banks and beside the low bars of rapids (39.355273, −63.709288 looking south; −16.702541, −48.813887 looking east).
-- At high tide the flooded sand beside a delta's arms changes from clear to murky along a straight line, and the arms' trees stand in the sea (`?goto=review:5`).
+- At high tide the trees along a delta's arms stand in the sea (`?goto=review:5`), and a faint line is left in the flooded sand's color beside them.
 - Channels under about five cells wide stay painted. Banks and trees have no reflections, and wind and rain draw no ripples.
 
-Gone since that night: the main thread's work on each tile (0.1 to 0.2 s, now 2 to 3 ms beside a worker), the 36 texture reads per pixel, the strips of rock and the dark patch in a wide fall, and a sea that did not sink at low tide.
+Gone since that night: the main thread's work on each tile (0.1 to 0.2 s, now 2 to 3 ms beside a worker), the 36 texture reads per pixel, the strips of rock and the dark patch in a wide fall, a sea that did not sink at low tide, the pale squares at steep banks and bars, and the edge between clear and murky water on flooded sand.
 
 **Left out**
 

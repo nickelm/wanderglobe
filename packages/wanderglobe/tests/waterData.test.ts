@@ -370,6 +370,30 @@ describe('the water’s cells', () => {
     expect(c.depth[low]!).toBeCloseTo(-0.5, 1);
     expect([...c.range]).toEqual([3, 3, 3, 3]);
   });
+
+  it('give ground the tide floods the sediment of the water beside it, without a step', () => {
+    // Cells of 3 and 12 m know of the shore 36 and 144 m off; the flat is wider than either.
+    for (const level of [9, 11]) {
+      const c = cellsOf(at(2550, -700, level));
+      const { stride: W } = c;
+      let steps = 0;
+      let muddy = 0;
+      for (let q = 0; q < W * W - W; q++)
+        for (const o of [q + 1, q + W]) {
+          if (o % W === 0 || c.kind[q] !== WaterKind.Intertidal) continue;
+          const other = c.kind[o];
+          if (other !== WaterKind.Intertidal && other !== WaterKind.Sea) continue;
+          steps++;
+          if (sedimentOf(c.turbidity[q]!) > 60) muddy++;
+          // The river's own banks fade within a few cells.
+          const near = Math.max(c.shore[q]!, c.shore[o]!) > -20;
+          if (near && other === WaterKind.Intertidal) continue;
+          expect(Math.abs(c.turbidity[q]! - c.turbidity[o]!)).toBeLessThan(0.05);
+        }
+      expect(steps).toBeGreaterThan(500);
+      expect(muddy).toBeGreaterThan(100);
+    }
+  });
 });
 
 describe('the packed layers', () => {

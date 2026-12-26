@@ -51,6 +51,10 @@ export const SHEET = {
   open: 4,
   /** Most horizontal meters the shoreline moves per meter of tide: the flattest shore's. */
   flattest: 1000,
+  /** The tide lifts no water whose half range (m) is less. */
+  calm: 0.05,
+  /** What the terrain's mesh has so much (m) over a line between two cells gets a vertex there. */
+  missed: 0.02,
 };
 
 /** Floats per vertex of each attribute. */
@@ -99,6 +103,32 @@ export interface FaceGround {
   /** Points per side, and the place of the cells' first one along each. */
   width: number;
   off: number;
+}
+
+/**
+ * The terrain's mesh itself: a vertex at the corner of every second cell. Between four cells its
+ * water can come to a point that none of them sees.
+ */
+export interface MeshGround {
+  /** The height the mesh draws at its vertices (m), and the water's depth there, less than 0 on land. */
+  shown: ArrayLike<number>;
+  water: ArrayLike<number>;
+  /** Vertices per side, and the place of the cells' first one among those the mesh is known for. */
+  corners: number;
+  off: number;
+}
+
+/** What the mesh has at cell (i, j) of a lattice that starts at its first cell. */
+function meshAt(f: ArrayLike<number>, corners: number, i: number, j: number): number {
+  const x = (i + 0.5) / 2;
+  const y = (j + 0.5) / 2;
+  const [a, b] = [Math.min(corners - 2, Math.floor(x)), Math.min(corners - 2, Math.floor(y))];
+  const [u, v] = [x - a, y - b];
+  const o = b * corners + a;
+  // Its two triangles between four vertices part along (0, 0)–(1, 1).
+  const side = u >= v ? f[o + 1]! : f[o + corners]!;
+  const [least, most] = u >= v ? [v, u] : [u, v];
+  return (1 - most) * f[o]! + (most - least) * side + least * f[o + corners + 1]!;
 }
 
 /** Which cells near water stand on a face (`SHEET.steep`), 1 or 0. */
@@ -257,7 +287,10 @@ const wrap = (x: number) => ((x % SHEET.period) + SHEET.period) % SHEET.period;
  * The sheet over `cells`; null where the tile holds no water. `shown` is the height (m) the
  * terrain draws at each cell, water included: the sheet never lies under it where it is wet.
  * `open` is `openShore`'s; without it all shores are open. `halves` holds the channel's half-width
- * (m) at the cells of a fall's face, 0 elsewhere.
+ * (m) at the cells of a fall's face, 0 elsewhere. With `mesh` the sheet takes more vertices halfway
+ * between cells where the terrain's mesh has water that the cells round it miss, or a ridge that
+ * stands higher than they do: without them a river's painted water shows beside the corners of its
+ * banks and bars.
  */
 export function buildSheet(
   cells: WaterCells,
@@ -265,6 +298,7 @@ export function buildSheet(
   shown?: ArrayLike<number>,
   open?: ArrayLike<number>,
   halves?: ArrayLike<number>,
+  mesh?: MeshGround,
 ): SheetMesh | null {
   const { key: k, size: n, stride: W } = cells;
   const count = W * W;
@@ -327,6 +361,15 @@ export function buildSheet(
     }
   if (!wet) return null;
 
+  // Heights: the water's level, at least what the terrain shows of it. The ground beside takes the
+  // same rule where no tide lifts the sheet: the shoreline lies between a wet and a dry vertex.
+  const height = new Float64Array(count);
+  for (let q = 0; q < count; q++) {
+    height[q] = level[q]!;
+    if (shown && (cells.surface[q] !== NO_WATER || (known[q]! > 0 && amplitude[q]! < SHEET.calm)))
+      height[q] = Math.max(height[q]!, shown[q]!);
+  }
+
   // The triangles, over the cells' own square and half a cell round it.
   const slot = new Int32Array(count).fill(-1);
   const used: number[] = [];
@@ -338,8 +381,75 @@ export function buildSheet(
     }
     return slot[q]!;
   };
+  // A vertex halfway between cells, numbered from −1 down until the cells' own are counted; 0 where
+  // there is none.
+  const halfway: { parents: readonly number[]; depth: number; height: number }[] = [];
+  /** What the mesh has `i`, `j` cells on from cell `q`. */
+  const meshBy = (f: ArrayLike<number>, q: number, i: number, j: number): number =>
+    meshAt(f, mesh!.corners, (q % W) + mesh!.off + i, Math.floor(q / W) + mesh!.off + j);
+  /** Whether the sheet beside the water takes the ground's height here: only where no tide lifts it. */
+  const climbs = (parents: readonly number[]) => parents.every((o) => amplitude[o]! < SHEET.calm);
+  /** The vertex between `parents`, `i`, `j` cells on from the first. */
+  const between = (parents: readonly number[], i: number, j: number): number => {
+    if (parents.some((o) => cells.kind[o] === WaterKind.Wash || halves?.[o])) return 0;
+    if (!parents.some((o) => known[o]! > 0 && !far(o))) return 0;
+    parents.forEach(vertex);
+    const [depth, high] = [mesh!.water, mesh!.shown].map((f) => meshBy(f, parents[0]!, i, j));
+    halfway.push({ parents, depth: depth!, height: depth! > 0 || climbs(parents) ? high! : 0 });
+    return -halfway.length;
+  };
+  /**
+   * Whether a straight line from cell `a` to cell `b` runs under what the mesh has halfway, `i`,
+   * `j` cells on from `a`: under its water where one of them is dry, or under its height, where a
+   * ridge runs down from a bank into the water and would stand out of the sheet.
+   */
+  const misses = (a: number, b: number, i: number, j: number): boolean =>
+    (Math.min(cells.depth[a]!, cells.depth[b]!) <= 0 &&
+      meshBy(mesh!.water, a, i, j) > 0.5 * (cells.depth[a]! + cells.depth[b]!) + SHEET.missed) ||
+    (climbs([a, b]) &&
+      meshBy(mesh!.shown, a, i, j) > 0.5 * (height[a]! + height[b]!) + SHEET.missed);
+  // Two quads share an edge and its vertex, which either's water asks for.
+  const edges = new Map<number, number>();
+  const edge = (a: number, b: number): number => {
+    const across = b === a + 1;
+    const id = 2 * a + (across ? 0 : 1);
+    let v = edges.get(id);
+    if (v === undefined) {
+      const [i, j] = across ? [0.5, 0] : [0, 0.5];
+      const wet =
+        cells.depth[a]! > 0 ||
+        cells.depth[b]! > 0 ||
+        meshBy(mesh!.water, a, i, j) > 0 ||
+        meshBy(mesh!.water, a, i + j, i + j) > 0 ||
+        meshBy(mesh!.water, a, i - j, j - i) > 0;
+      v = wet && misses(a, b, i, j) ? between([a, b], i, j) : 0;
+      edges.set(id, v);
+    }
+    return v;
+  };
+  // Out in the water nothing is missed, nor far from any.
+  const plain = (q: number) => cells.depth[q]! > 0 && height[q]! < level[q]! + 0.5 * SHEET.missed;
+  const beside = (a: number, b: number, c: number, d: number) =>
+    (known[a]! > 0 || known[b]! > 0 || known[c]! > 0 || known[d]! > 0) &&
+    !(plain(a) && plain(b) && plain(c) && plain(d));
   const quad = (q: number, step: number) => {
     const [a, b, c, d] = [q, q + step, q + step * (W + 1), q + step * W] as const;
+    if (mesh && step === 1 && beside(a, b, c, d)) {
+      const middles = [edge(a, b), edge(b, c), edge(d, c), edge(a, d)];
+      const wet =
+        [a, b, c, d].some((o) => cells.depth[o]! > 0) || meshBy(mesh.water, a, 0.5, 0.5) > 0;
+      const center =
+        middles.some((v) => v < 0) || (wet && misses(a, c, 0.5, 0.5))
+          ? between([a, b, c, d], 0.5, 0.5)
+          : 0;
+      if (center < 0) {
+        const rim = [a, b, c, d].flatMap((o, r) =>
+          middles[r]! < 0 ? [vertex(o), middles[r]!] : [vertex(o)],
+        );
+        rim.forEach((v, r) => index.push(v, rim[(r + 1) % rim.length]!, center));
+        return;
+      }
+    }
     if (draws[a] || draws[b] || draws[c]) index.push(vertex(a), vertex(b), vertex(c));
     if (draws[a] || draws[c] || draws[d]) index.push(vertex(a), vertex(c), vertex(d));
   };
@@ -363,14 +473,6 @@ export function buildSheet(
     for (let i = border - 1; i < border + n; i++) if (!merged[j * W + i]) quad(j * W + i, 1);
   if (index.length === 0) return null;
 
-  // Heights: the water's level, at least what the terrain shows of it. The ground beside takes the
-  // same rule where no tide lifts the sheet: the shoreline lies between a wet and a dry vertex.
-  const height = new Float64Array(count);
-  for (let q = 0; q < count; q++) {
-    height[q] = level[q]!;
-    if (shown && (cells.surface[q] !== NO_WATER || (known[q]! > 0 && amplitude[q]! < 0.05)))
-      height[q] = Math.max(height[q]!, shown[q]!);
-  }
   const middle = cellDirection(k, n, n / 2 - 0.5, n / 2 - 0.5);
   let mean = 0;
   for (const q of used) mean += height[q]! / used.length;
@@ -378,7 +480,8 @@ export function buildSheet(
 
   const { dualS, dualT } = faceAxes(k, n, radius);
 
-  const V = used.length;
+  const own = used.length;
+  const V = own + halfway.length;
   const attributes = Object.fromEntries(
     Object.entries(SHEET_ATTRIBUTES).map(([name, size]) => [name, new Float32Array(V * size)]),
   ) as Record<SheetAttribute, Float32Array>;
@@ -392,7 +495,7 @@ export function buildSheet(
   const d = new Vec3d();
   const east = new Vec3d();
   let reach2 = 0;
-  for (let v = 0; v < V; v++) {
+  for (let v = 0; v < own; v++) {
     const q = used[v]!;
     const i = q % W;
     const j = (q - i) / W;
@@ -458,12 +561,51 @@ export function buildSheet(
       4 * v,
     );
   }
+  /** The mean flow of the water round cell `q`: the dry cells' own is none. */
+  const flowBy = (q: number): [number, number] => {
+    const { flow } = attributes;
+    const [i, j] = [q % W, Math.floor(q / W)];
+    let [fs, ft, count] = [0, 0, 0];
+    for (let b = Math.max(0, j - SHEET.spread); b <= Math.min(W - 1, j + SHEET.spread); b++)
+      for (let a = Math.max(0, i - SHEET.spread); a <= Math.min(W - 1, i + SHEET.spread); a++) {
+        const o = 4 * slot[b * W + a]!;
+        if (o < 0 || (flow[o] === 0 && flow[o + 1] === 0)) continue;
+        fs += flow[o]!;
+        ft += flow[o + 1]!;
+        count++;
+      }
+    return count > 0 ? [fs / count, ft / count] : [0, 0];
+  };
+  // Those between take the mean of the cells they lie between, but the mesh's own depth and height.
+  halfway.forEach(({ parents, depth, height: shows }, h) => {
+    const v = own + h;
+    const near = parents.filter((o) => !far(o));
+    for (const [name, size] of Object.entries(SHEET_ATTRIBUTES) as [SheetAttribute, number][]) {
+      const from = name === 'position' || name === 'place' ? parents : near;
+      for (let c = 0; c < size; c++) {
+        let sum = 0;
+        for (const o of from) sum += attributes[name][size * slot[o]! + c]!;
+        attributes[name][size * v + c] = sum / from.length;
+      }
+    }
+    const { position, normal, water } = attributes;
+    d.set(position[3 * v]!, position[3 * v + 1]!, position[3 * v + 2]!).add(origin);
+    const surface = near.reduce((a, o) => a + level[o]!, 0) / near.length;
+    d.scale((radius + Math.max(surface, shows)) / d.length()).sub(origin);
+    position.set([d.x, d.y, d.z], 3 * v);
+    d.set(normal[3 * v]!, normal[3 * v + 1]!, normal[3 * v + 2]!).normalize();
+    normal.set([d.x, d.y, d.z], 3 * v);
+    water[4 * v] = depth;
+    if (!(depth > 0)) return;
+    water[4 * v + 1] = Math.max(0, water[4 * v + 1]!);
+    attributes.flow.set(flowBy(parents[0]!), 4 * v);
+  });
   return {
     key: k,
     origin,
     vertices: V,
     attributes,
-    index: Uint32Array.from(index),
+    index: Uint32Array.from(index, (v) => (v < 0 ? own - v - 1 : v)),
     dualS,
     dualT,
     cell,

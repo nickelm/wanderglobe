@@ -60,7 +60,7 @@ Everything is a pure function of the place and the cells' size. Nothing depends 
 | 0.62      | 410   | A muddy lowland river, a big delta's plume near the mouth |
 | 0.82      | 1,360 | A dry country's river in flood; 5% carry more             |
 
-Rivers fed by ice carry up to 150 mg/l of rock flour more. Where the tide's range is over 1 to 3 m, an estuary carries up to 160 mg/l more, and the shallows by a coast up to 12 mg/l per meter of range.
+Rivers fed by ice carry up to 150 mg/l of rock flour more. Where the tide's range is over 1 to 3 m, an estuary carries up to 160 mg/l more, and the shallows by a coast up to 12 mg/l per meter of range. Ground that the tide floods has what the sea has at a depth of 0 there, plumes included, and within 18 m of a channel takes on the channel's own.
 
 **Shore** is the distance to the edge itself, not to the nearest wet cell: it is found as the crossing between cells, or from the channel's own edge where the cells are too coarse for it. It is smooth over a tile's border.
 

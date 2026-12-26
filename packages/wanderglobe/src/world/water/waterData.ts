@@ -73,6 +73,8 @@ export const WATER_DATA = {
   /** Sediment (mg/l) the tide keeps up: in an estuary, and over the shallows per meter of range. */
   estuary: 160,
   shallows: 12,
+  /** Over so many meters from a channel, ground the tide floods has the channel's sediment. */
+  banks: 18,
   /** A mouth's plume fades over this many meters per root of its flood (m³/s). */
   plume: 45,
   /** The sediment (mg/l) `turbidity` counts from and the one at which it is 1. */
@@ -333,6 +335,8 @@ class Work {
   readonly north: Float32Array;
   readonly turb: Float32Array;
   readonly silt: Float32Array;
+  /** The sediment of the tide's water over ground it may flood. */
+  readonly tidal: Float32Array;
   readonly kind: Uint8Array;
   readonly near2: Float64Array;
   readonly nearest: Int32Array;
@@ -349,6 +353,7 @@ class Work {
     this.north = make();
     this.turb = make();
     this.silt = make();
+    this.tidal = make();
     this.kind = new Uint8Array(n);
     this.near2 = new Float64Array(n);
     this.nearest = new Int32Array(n);
@@ -692,6 +697,47 @@ function mouthsNear(k: TileKey, n: number, input: WaterDataInput, cell: number):
   return out;
 }
 
+/** What a mouth's plume adds, longer ahead of it (`ahead`, m) than beside it, `far` m from it. */
+function plumeOf(m: Float64Array, o: number, far: number, ahead: number): number {
+  const e = (far * 1.2 - 0.45 * ahead) / m[o + MO.reach]!;
+  if (e >= 4) return 0;
+  const fade = 1 - e / 4;
+  return m[o + MO.silt]! * exact.exp(-e) * fade * fade;
+}
+
+/**
+ * The sediment over ground the tide may flood, at (x, y, z) of radius 1: the sea's at a depth of
+ * 0, as it is at the edge of the mean tide's water, whichever cells that lies in.
+ */
+function floodSilt(
+  m: Float64Array,
+  mouths: readonly number[],
+  R: number,
+  range: number,
+  x: number,
+  y: number,
+  z: number,
+): number {
+  let silt = WATER_DATA.sea + WATER_DATA.shallows * range;
+  let most = silt;
+  for (const o of mouths) {
+    if (Math.abs(m[o + MO.level]!) > 1) continue;
+    const px = (x - m[o]!) * R;
+    const py = (y - m[o + 1]!) * R;
+    const pz = (z - m[o + 2]!) * R;
+    const far = Math.sqrt(px * px + py * py + pz * pz);
+    if (far >= 5.4 * m[o + MO.reach]!) continue;
+    const mud = plumeOf(m, o, far, px * m[o + MO.tx]! + py * m[o + MO.ty]! + pz * m[o + MO.tz]!);
+    silt += mud;
+    if (mud > 0) most = Math.max(most, m[o + MO.silt]!);
+  }
+  return Math.min(silt, most);
+}
+
+/** Ground the highest tide covers, though its water may lie farther off than the shore's cap. */
+const floods = (g: number, nodes: Nodes, c: number): boolean =>
+  g < 4.5 && g >= 0 && g < 0.5 * nodes.at(NODE.range, c) && nodes.at(NODE.sea, c) > 0;
+
 /** What each cell of the working square holds: `kind`, `level`, the flow, `turb` and `silt`. */
 function readWater(
   input: WaterDataInput,
@@ -882,14 +928,9 @@ function readWater(
         const run = 12 * half;
         if (far >= Math.max(5.4 * reach, run)) continue;
         const ahead = px * m[o + MO.tx]! + py * m[o + MO.ty]! + pz * m[o + MO.tz]!;
-        // The plume: longer ahead of the mouth than beside it.
-        const e = (far * 1.2 - 0.45 * ahead) / reach;
-        if (e < 4) {
-          const mud = m[o + MO.silt]!;
-          const fade = 1 - e / 4;
-          silt += mud * exact.exp(-e) * fade * fade;
-          if (mud > most) most = mud;
-        }
+        const mud = plumeOf(m, o, far, ahead);
+        silt += mud;
+        if (mud > 0) most = Math.max(most, m[o + MO.silt]!);
         // The jet: the river's own water runs on, widening and slowing.
         if (ahead > 0 && ahead < run) {
           const wide = half + 0.12 * ahead;
@@ -915,6 +956,10 @@ function readWater(
     w.north[c] = north;
     w.turb[c] = turb;
     w.silt[c] = silt;
+    w.tidal[c] =
+      !isWet(kind) && floods(g, nodes, c)
+        ? floodSilt(m, mouths, R, nodes.at(NODE.range, c), x, y, z)
+        : 0;
   }
 }
 
@@ -1282,14 +1327,14 @@ function finish(
           level === NO_WATER
             ? -s.dryDepth
             : -Math.max(g - level, 0.005 + 0.05 * Math.min(2, shore));
-        // Ground the highest tide covers, though its water may lie farther off than `cap`.
-        if (g < 4.5 && g >= 0 && g < 0.5 * nodes.at(NODE.range, c) && nodes.at(NODE.sea, c) > 0) {
+        if (floods(g, nodes, c)) {
           kind = WaterKind.Intertidal;
           if (level === NO_WATER || level > g) {
             level = 0;
             depth = Math.min(-1e-3, -g);
           }
-          if (piece === NONE) silt = s.sea + s.shallows * nodes.at(NODE.range, c);
+          const own = piece === NONE ? 0 : 1 - smoothstep(0, s.banks, shore);
+          silt = w.tidal[c]! + (silt - w.tidal[c]!) * own;
         }
         depth = Math.max(-s.dryDepth, depth);
         shore = -shore;

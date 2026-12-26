@@ -47,7 +47,7 @@ export function sheetOver(g: SheetGround, input: WaterDataInput, ms: SheetTimes)
   const falls = fallWater(g.key, g.n, cells.border, input, steep);
   drapeFaces(cells, input.radius, drawn, steep, falls);
   const open = openShore(g.key, g.n, cells.border, input);
-  const sheet = buildSheet(cells, input.radius, shown, open, falls.half);
+  const sheet = buildSheet(cells, input.radius, shown, open, falls.half, g.mesh(off));
   ms.cells += t1 - t0;
   ms.mesh += performance.now() - t1;
   return sheet;

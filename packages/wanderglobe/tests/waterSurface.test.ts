@@ -261,6 +261,97 @@ describe('the water’s surface', () => {
     expect(cells.surface[bank]).toBe(NO_WATER);
   });
 
+  it('covers the water that comes to a point between four cells, and the ridges that run into it', () => {
+    // A river over the first columns, and beside it a bank whose mesh has low vertices of its own.
+    const k = at(-1000, 1300, 12);
+    const cells = waterCells(k, 32, input);
+    const { stride: W } = cells;
+    const corners = W / 2 + 2;
+    const off = 1;
+    const place = (o: number) => [o % corners, Math.floor(o / corners)] as const;
+    const depth = Float64Array.from({ length: corners ** 2 }, (_, o) => {
+      const [a, b] = place(o);
+      return a < 6 ? 1 : a < 8 && (a + b) % 3 === 0 ? 0.3 : -0.9;
+    });
+    // The mesh at cell (i, j), which may lie between two.
+    const rise = depth.map((d) => Math.max(0, -d));
+    const mesh = (f: ArrayLike<number>, i: number, j: number) => {
+      const [x, y] = [(i + off + 0.5) / 2, (j + off + 0.5) / 2];
+      const [a, b] = [Math.floor(x), Math.floor(y)];
+      const [u, v] = [x - a, y - b];
+      const [p, r] = [b * corners + a, (b + 1) * corners + a];
+      return u >= v
+        ? (1 - u) * f[p]! + (u - v) * f[p + 1]! + v * f[r + 1]!
+        : (1 - v) * f[p]! + (v - u) * f[r]! + u * f[r + 1]!;
+    };
+    const shown = new Float64Array(W * W);
+    for (let q = 0; q < W * W; q++) {
+      const [i, j] = [q % W, Math.floor(q / W)];
+      const d = mesh(depth, i, j);
+      cells.kind[q] = d > 0 ? WaterKind.River : WaterKind.Dry;
+      cells.level[q] = 100;
+      cells.surface[q] = d > 0 ? 100 : NO_WATER;
+      cells.depth[q] = d;
+      cells.flowEast[q] = d > 0 ? 1 : 0;
+      shown[q] = 100 + mesh(rise, i, j);
+    }
+    const ground = { shown: rise.map((h) => 100 + h), water: depth, corners, off };
+    /** The points with water on the mesh, and those of them where the sheet has none. */
+    const missed = (s: SheetMesh) => {
+      const { place: at, water, flow, position } = s.attributes;
+      const step = 0.125;
+      const seen = new Map<string, [number, number]>();
+      const tall = Array.from({ length: s.vertices }, (_, v) =>
+        new Vec3d(position[3 * v]!, position[3 * v + 1]!, position[3 * v + 2]!)
+          .add(s.origin)
+          .length(),
+      );
+      for (let t = 0; t < s.index.length; t += 3) {
+        const v = [0, 1, 2].map((c) => s.index[t + c]!);
+        const [x, y] = [2, 3].map((c) => v.map((o) => at[4 * o + c]! * 32 - 0.5)) as [
+          number[],
+          number[],
+        ];
+        const area = (x[1]! - x[0]!) * (y[2]! - y[0]!) - (x[2]! - x[0]!) * (y[1]! - y[0]!);
+        expect(area).toBeGreaterThan(0);
+        for (let j = Math.ceil(Math.min(...y) / step); j * step <= Math.max(...y); j++)
+          for (let i = Math.ceil(Math.min(...x) / step); i * step <= Math.max(...x); i++) {
+            const w = [0, 1, 2].map((c) => {
+              const [m, n] = [(c + 1) % 3, (c + 2) % 3];
+              return (
+                ((x[m]! - i * step) * (y[n]! - j * step) -
+                  (x[n]! - i * step) * (y[m]! - j * step)) /
+                area
+              );
+            });
+            if (Math.min(...w) < -1e-4) continue;
+            const of = (f: (o: number) => number) =>
+              w.reduce((sum, share, c) => sum + share * f(v[c]!), 0);
+            seen.set(`${i},${j}`, [of((o) => water[4 * o]!), of((o) => tall[o]!) - R - 100]);
+          }
+      }
+      let [points, dry, under] = [0, 0, 0];
+      for (let j = 0; j <= 31 / step; j++)
+        for (let i = 0; i <= 31 / step; i++) {
+          if (!(mesh(depth, i * step + 1, j * step + 1) > 0.02)) continue;
+          points++;
+          const [depths, high] = seen.get(`${i},${j}`) ?? [-1, -1];
+          if (!(depths > 0)) dry++;
+          if (high < mesh(rise, i * step + 1, j * step + 1) - 0.03) under++;
+        }
+      for (const f of [position, water, flow]) expect(f.every(Number.isFinite)).toBe(true);
+      return { points, dry, under };
+    };
+    const without = missed(buildSheet(cells, R, shown)!);
+    const sheet = buildSheet(cells, R, shown, undefined, undefined, ground)!;
+    const covered = missed(sheet);
+    expect(without.dry).toBeGreaterThan(100);
+    expect(covered.points).toBe(without.points);
+    expect(covered.dry).toBe(0);
+    expect(without.under).toBeGreaterThan(100);
+    expect(covered.under).toBe(0);
+  });
+
   it('draws a fall by the water that is shown, whiter toward the foot and straight down', () => {
     const { cells, W, ground, falls } = fallAt(12, 18, 40);
     drapeFaces(cells, R, ground, steepCells(cells, R, ground), falls);

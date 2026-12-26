@@ -19,6 +19,7 @@ import {
   surfaceSampler,
 } from '../../../common/terrain/tileMesh';
 import type { MeshOptions } from '../../../common/terrain/tileMesh';
+import type { MeshGround } from './sheetMesh';
 import { REACH } from './sheetReach';
 import type { CoarseGround, SheetReach } from './sheetReach';
 
@@ -105,6 +106,8 @@ export class SheetGround {
   private readonly cornerGround: Float64Array;
   private readonly cornerPainted: Float64Array;
   private readonly cornerShown: Float64Array;
+  /** The depth of any water over the ground at the mesh's vertices (m), less than 0 on land. */
+  private readonly cornerWater: Float64Array;
   private row = 0;
   private filled = false;
   private readonly samplers = new Map<string, Samplers>();
@@ -129,6 +132,12 @@ export class SheetGround {
     this.cornerGround = new Float64Array(this.corners ** 2);
     this.cornerShown = new Float64Array(this.corners ** 2);
     this.cornerPainted = new Float64Array(this.corners ** 2);
+    this.cornerWater = new Float64Array(this.corners ** 2);
+  }
+
+  /** The terrain's mesh over this square, for `buildSheet`; `off` is the first cell's place in it. */
+  mesh(off: number): MeshGround {
+    return { shown: this.cornerShown, water: this.cornerWater, corners: this.corners, off };
   }
 
   get done(): boolean {
@@ -169,7 +178,9 @@ export class SheetGround {
     const c = b * this.corners + a;
     const g = (this.cornerGround[c] = full ? s.ground(sx, sy, d) : s.coarse(sx, sy));
     const river = full ? s.ground.river() : -Infinity;
-    this.cornerShown[c] = Math.max(0, g, s.lake(sx, sy), river);
+    const water = Math.max(0, s.lake(sx, sy), river);
+    this.cornerShown[c] = Math.max(g, water);
+    this.cornerWater[c] = Math.max(-LAKE_DRY, water - g);
     this.cornerPainted[c] = Math.max(-LAKE_DRY, river - g);
     return true;
   }
