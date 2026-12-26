@@ -3649,7 +3649,7 @@ Nornir, after WP-2.203 (D-1240; Niklas, 2026-12-26: "make the level cap 50"). _F
 
 **Done when:** the last level is 50 everywhere; every rank and level written in the sheets is the original's; nothing changes in a fight between two of the same former level; `design.md` and the proposals say so; tests; `npm run check` passes.
 
-**Built 2026-12-26 (`claude/dazzling-bohr-upjos0`), waits for sign-off.**
+**Built and signed off 2026-12-26** (`claude/dazzling-bohr-upjos0`; Niklas: "Merge to main. Agree with your recos. Size 3 is good.").
 
 - **One level is one of the original's.** `perOriginal` and `originalLevel` are gone. Level 30 is what 60 was, so every figure of the fights in WP-2.203's table holds, now at level 30.
 - **The sheets** have the original's levels and ranks: styles at 1, 2, 4, 6, 8, 10, 12, 15, 18, 21, 25, 29, 34, 39, 44 and 50, the stag at 15, 25, 35 and 45, plate at 15, the charge from 30. The class still comes at 5. Our own levels (the helare's mail, the lönnmördare's evasion) are halved: 10; and 5, 8, 13, 20, 28, 35 and 43. The runristare's slowing strike is at 1, as the Runemaster's is.
