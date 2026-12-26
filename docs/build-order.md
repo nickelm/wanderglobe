@@ -3782,6 +3782,18 @@ World track, after WP-2.200 (D-1251, D-1252). Quays and jetties for ports on the
 
 World track, after WP-2.201 (D-1250). The other pile villages, the settlements in deep or open water moved to dry land, and the ends of their roads. The black wedges on cliffs beside tall falls go with it (D-1253), so that both share one `GENERATOR_VERSION`. The graph's and the contract's digests move, with Niklas's approval of 2026-12-26 for the move of settlements.
 
+### WP-2.209 Earthen courts: the houses
+
+World track, after WP-2.202 (P-069, D-1263, D-1264). The first half of the earthen kit in `tools/settlementKit/`, a second GLB in `assets/kits/`, and what the house grammar lacks: courts, roof terraces and domes. _Done when_ Niklas approves the look from pictures of a street of houses on a stage, before any town is planned with it, and the northern houses are the same byte for byte.
+
+### WP-2.210 Earthen courts: the towns
+
+World track, after WP-2.209. Lanes, a market, granaries and walls; the pack serves the Arid and Mediterranean styles. _Done when_ a hamlet, a village, a town and a city of it stand on seeds 3 and 4, every door can be reached, and northern plans are unchanged.
+
+### WP-2.211 Style regions and mixed borders
+
+World track, after WP-2.210 (D-1265 to D-1267). 8 to 14 regions a world, each with the kit its climate asks for, and border settlements with whole houses of the neighbor's kit. Fields follow the style, so the package measures whether a stored map moves. _Done when_ no settlement differs from its region without a reason and a walk across a border shows the change over several villages.
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).

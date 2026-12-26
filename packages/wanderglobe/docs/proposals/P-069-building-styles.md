@@ -1,6 +1,6 @@
 # P-069: Building styles of other peoples
 
-Status: open
+Status: in build order
 Date: 2026-12-26
 Origin: Niklas, 2026-12-26: "Let's consider villages and cities that are not western. African, Asian, etc? At some point we need these kits too." and "We could see mixes of styles on boundary areas."
 Phase: 2, closing, for the first kit and the rule; 3 and on for the others
@@ -110,4 +110,4 @@ These come after the harbors (WP-2.201) and the other pile villages (WP-2.202).
 
 ## Decision
 
-Open.
+Niklas, 2026-12-26: "Yes, these five kits are good. earthen is next with the new rule. Climate does decide a style. And names follow building style. And whole houses is good." All five questions are settled as recommended (D-1263 to D-1267). The first three packages are WP-2.209, WP-2.210 and WP-2.211.

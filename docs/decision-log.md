@@ -728,6 +728,8 @@ Built in WP-2.4b and c (2026-12-02): the built-up radius is 10 m × √populatio
 
 **Decision** (Niklas, 2026-12-02). As recommended: the five interim styles stay as built until the history simulation owns cultures (D-046).
 
+**Amended** 2026-12-26 by D-1264: new kits and a region rule come before history.
+
 ### D-172 · 2026-12-02 · holds · Hamlets are placed with the reach before WP-2.4
 
 **Question.** D-142 shrinks the built-up radius (a village from 500 m to 200–316 m, towns under 2,500 people from 500 m to 316–500 m). The graph keeps hamlets 2 km beyond a larger settlement's built-up radius, so the new radius would let hamlets come up to 300 m nearer villages and small towns, which changes the graph's hamlets and with them the tracks, the parishes, the zones' merge and the benchmark's walk. **Today** (WP-2.4b) the placement keeps 10 m × √population from 500 m (`placementRadius`, `src/world/graph/urban.ts`): the graph's settlements are those WP-2.3 measured against D-067, and only the urban extents, the plans and the world view take the new radius. **Options.** (a) As built. (b) Place with the built-up radius and measure D-067's densities again (`tools/density.preview.ts`). **Recommendation.** (a); revisit with the zone tier (WP-2.5), which places farmsteads round villages and hamlets.
@@ -6560,6 +6562,8 @@ Niklas's brief of 2026-12-23 and the proposal written from it (`apps/nornir/docs
 
 **Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
 
+**Amended** 2026-12-26 by D-1266: names follow the building style, in every ring.
+
 ### D-992 · 2026-12-23 · holds · Names stand still during play and shift in a new age
 
 **Question** (P-053, open questions 9 and 10). Do languages keep changing while the player plays, and do cultures have scripts of their own? **Recommendation.** Sound laws do not run within a game; a new age (D-212) runs them again over its centuries. A place may still be renamed by an event in play. Scripts on gates and gravestones are a visual question and stay parked.
@@ -7798,3 +7802,23 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 ### D-1262 · 2026-12-26 · open · What a harbor changes in its town
 
 **Question.** May a harbor change the town behind it? **As built.** The town wall stands open at the harbor. Lots near the quay fill early, so the fourteen towns with a harbor have a new shape; every other plan is the same byte for byte. The ports of the older ward planner get no jetties: they lack the ground patch, the tide's level and the quay's line, and would need a package of their own. **Recommendation.** Hold, and leave the ward ports to the kits that replace that planner (P-069).
+
+### D-1263 · 2026-12-26 · holds · Five building kits for other peoples, and their order
+
+**Decision** (Niklas, 2026-12-26: "Yes, these five kits are good. earthen is next with the new rule."). The styles beyond the northern one are five kits, defined by material, climate and the way people live round them, in this order: earthen courts, raised timber, tiled halls, round homesteads, steppe camps (P-069). The Mediterranean style is a variant of the earthen kit. Each kit's data names the traditions it draws on; no shrine, mask, script or sacred form is copied (D-974). **Rationale.** 69% of the settlements of five seeds look northern, while about half of all stand in savanna or the wet tropics.
+
+### D-1264 · 2026-12-26 · holds · The earthen kit and the region rule come before the history simulation
+
+**Decision** (Niklas, 2026-12-26, as in D-1263). The earthen kit (WP-2.209, WP-2.210) and the region rule (WP-2.211) come in phase 2. This amends D-171, which kept the interim styles until history owns cultures. **Rationale.** History will hand over its own regions through the same interface, and the kits and the border code stay.
+
+### D-1265 · 2026-12-26 · holds · Climate decides a region's style
+
+**Decision** (Niklas, 2026-12-26: "Climate does decide a style"). A world has 8 to 14 style regions of neighboring settlements. Each takes the kit that suits the climate most of its people live in; distance from the home seat (D-981) only chooses between kits the climate allows. No settlement leaves its region's kit because of its own climate.
+
+### D-1266 · 2026-12-26 · holds · Names follow the building style
+
+**Decision** (Niklas, 2026-12-26: "And names follow building style"). A people's name palette is chosen with its kit. This amends D-991: a far ring may have a tradition behind its names, and it is the one behind its houses. D-974's limits hold: sound and theme, never gods, heroes or stories. **Consequences.** The engine gives each region its kit; the naming packages of phase 3 (P-053) read it.
+
+### D-1267 · 2026-12-26 · holds · Where two styles meet, whole houses mix
+
+**Decision** (Niklas, 2026-12-26: "And whole houses is good"). A border settlement keeps the plan of its own style, and a share of its houses comes from the neighbor's kit: about half at the border, none 15 km inside. They stand together as a quarter in a town and among the others in a village. Houses that blend two styles come later, for the pairs that meet most.
