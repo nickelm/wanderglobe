@@ -81,8 +81,8 @@
  * one without; `?foes=dozen` for the mixed dozen)
  * and `?night=1` starts after sunset; `?shape=bear`, `?shape=stag` or `?shape=wolf.black` draws the
  * character in a shape (P-056), in a coat after a dot, to look at: it moves and fights as before,
- * so its hits have no shape's mark; `?styles=swing` has the styles go with the swing and
- * `?styles=once` strike at once, as without it; `?class=tank` and `?level=40` make the player one of
+ * so its hits have no shape's mark; `?styles=swing` and `?styles=once` have the slice’s two
+ * styles, with the swing or at once, in place of the lines’ (WP-2.197); `?class=tank` and `?level=40` make the player one of
  * that class (`CLASS_IDS`) and level, a bärsärk of 30 without them, and are not saved; `?foelevel=7`
  * has every foe and varg of that level, 30 without it (D-1238); `?fresh` begins a new attempt instead of resuming
  * the last (so do `?at=`, `?wolves=`, `?foes=`, `?night=` and the wardrobe's `?people=`, `?frame=`,

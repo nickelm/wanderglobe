@@ -375,15 +375,23 @@ body {
   left: 50%;
   transform: translateX(-50%);
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 16px);
   pointer-events: auto;
   z-index: 19;
+}
+
+.pg-ability[hidden] {
+  display: none;
 }
 
 .pg-ability {
   position: relative;
   width: 76px;
-  height: 58px;
+  height: 66px;
   padding: 4px 5px;
   box-sizing: border-box;
   overflow: hidden;
@@ -539,6 +547,11 @@ body {
   color: #a9cdf5;
 }
 
+.pg-bleed {
+  color: #e58a7a;
+  font-size: 14px;
+}
+
 .pg-avoid {
   color: #d9d4c6;
   font-size: 15px;
@@ -584,11 +597,13 @@ body {
   right: calc(20px + env(safe-area-inset-right));
   transform: none;
   bottom: calc(188px + env(safe-area-inset-bottom));
+  justify-content: flex-end;
+  max-width: 210px;
 }
 
 .pg-fight-touch .pg-ability {
   width: 66px;
-  height: 58px;
+  height: 66px;
 }
 
 .pg-fight-touch .pg-name {

@@ -13,7 +13,7 @@ Three things to know first:
 ## To look at it
 
 - `npm run dev`.
-- The Places list (L) has six stops under WP-2.207, `?goto=review:0` to `?goto=review:5`: the guild hall's door and room, an open smithy, a practice yard, a notice board and a city's specialty quarter. The thirteen of WP-2.190 follow, `?goto=review:6` to `?goto=review:18`.
+- The Places list (L) has six stops under WP-2.207, `?goto=review:0` to `?goto=review:5`: the guild hall's door and room, an open smithy, a practice yard, a notice board and a city's specialty quarter. The camera first stands near, and moves to the spot once the settlement is laid out: a new world version moves its houses, so a place finds its door in the plan (WP-2.208). The thirteen of WP-2.190 follow, `?goto=review:6` to `?goto=review:18`.
 
 ## Ten settlements
 
@@ -112,7 +112,7 @@ One of the two boards in a town hangs in the guild hall. Hamlets may have a forg
 
 **Each city is known for one good:** Pevaina for ships, Naurd for saddles, Krakoz for iron, Eroa for salt and spice, Voskornby for cloth and Krenstad for books. With six cities on this seed, none shares its good with another. Three to seven houses that make it stand together, and in Naurd they gave Saddlers' Side its name.
 
-**The check.** Seed 1983 has 71 cities and towns. In 68, a test walks the game's body into the guild hall, up to the gallery and out again, and finds every place on the walking net. The other three, Eroa, Rewime and Waurailo, lie wholly in open sea and get no houses at all. That is a fault of the world graph, not of this package; P-068, on another branch, deals with it.
+**The check.** Seed 1983 has 71 cities and towns. In 68, a test walks the game's body into the guild hall, up to the gallery and out again, and finds every place on the walking net. A body of a troll's size (3.2 m high, 1.55 m across) makes the same round in the halls and inns tested since (WP-2.208). The other three, Eroa, Rewime and Waurailo, lie wholly in open sea and get no houses at all. That is a fault of the world graph, not of this package; P-068, on another branch, deals with it.
 
 ## What was built
 
@@ -193,7 +193,7 @@ Homes go dark one after another between 20:30 and 00:30, and inns, gates and shr
 
 ## Weak points
 
-1. **Nobody has walked a settlement in the browser yet.** Chromium ran out of this machine's memory (13 GB) while it planned the world's terraces, before any settlement. The pictures come from the same scene, drawn by the render tool. The frame rate is unknown for the same reason.
+1. **A town has not been seen on a phone yet.** Niklas walked Teikest on his iPhone on 2026-12-26 ("It looks awesome"); Taunmath reset the page before it was drawn. WP-2.208 takes away what probably did it, the growing of every city at the start. The pictures here come from the render tool, and no frame rate is measured.
 2. **The camera inside the inn is untested.** The body walks in; how the chase camera behaves in the room has to be seen in the game.
 3. **Lanes on steep cross slopes have jagged edges.** The bench of a narrow lane is finer than the terrain's 6 m samples. Thorfek shows it best.
 4. **Village streets in gorges are steep,** up to about 20%. The rule allows it where no gentler way exists.
@@ -203,7 +203,7 @@ Homes go dark one after another between 20:30 and 00:30, and inns, gates and shr
 8. **Trees come from the style pack,** not from the climate.
 9. **Abandoned houses read weakly.** Moss and dark panes are not enough from across the street.
 10. **Shop counters reach up to 1 m into the street.**
-11. **Cities on the world map fill in more slowly** after a world opens, since each now takes seconds to grow.
+11. **Cities on the world map fill in more slowly** after a world opens, since each now takes seconds to grow. On a phone they stay outlines until the camera has been near (D-1255).
 12. **The benches join the ground when a settlement is planned.** Whatever asks for the ground there earlier gets it without them.
 13. **Only the inn and the guild hall have interiors.** The camera in the guild hall is untested too.
 14. **Lantern light casts no shadows,** so it passes through a wall within 11 m. Its cost on a graphics card is not measured.

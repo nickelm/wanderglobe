@@ -1,12 +1,12 @@
 {
-  "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). An entry may set the clock: day (whole days since the world began) and local hour. See src/dev/reviewPlaces.ts.",
+  "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). town names what it shows in a grown settlement, found in its plan (townStops.ts). An entry may set the clock: day (whole days since the world began) and local hour. See src/dev/reviewPlaces.ts.",
   "places": [
     {
       "seed": "1983",
       "package": "WP-2.207",
       "date": "2026-12-26",
       "name": "the guild hall's door, Taunmath",
-      "look": "Walk in, round the sparring floor to the dais, up the stair and out again. Watch how the camera follows inside.",
+      "look": "Walk in, round the sparring floor to the dais, up the stair and out again. Watch how the camera follows inside. A troll fits (WP-2.208).",
       "eye": {
         "lat": -20.838196,
         "lon": -52.383114,
@@ -14,7 +14,8 @@
         "heading": 241.58,
         "pitch": 2.0
       },
-      "view": "guild-door"
+      "view": "guild-door",
+      "town": "guildhall door"
     },
     {
       "seed": "1983",
@@ -23,7 +24,8 @@
       "name": "the guild hall's room, Taunmath",
       "look": "The dais with the high seat at one end, racks and practice posts at the other. Look for gaps and for light that leaks through a wall.",
       "cam": "-20.838665,-52.384041,921.34,308.03,-3.00,65.0",
-      "view": "guild-room"
+      "view": "guild-room",
+      "town": "guildhall room"
     },
     {
       "seed": "1983",
@@ -38,7 +40,8 @@
         "heading": 181.82,
         "pitch": 2.0
       },
-      "view": "smithy"
+      "view": "smithy",
+      "town": "smithy"
     },
     {
       "seed": "1983",
@@ -53,7 +56,8 @@
         "heading": 174.01,
         "pitch": 2.0
       },
-      "view": "practice-yard"
+      "view": "practice-yard",
+      "town": "practice yard"
     },
     {
       "seed": "1983",
@@ -68,7 +72,8 @@
         "heading": 302.57,
         "pitch": 2.0
       },
-      "view": "notice-board"
+      "view": "notice-board",
+      "town": "notice board"
     },
     {
       "seed": "1983",
@@ -83,7 +88,8 @@
         "heading": 295.48,
         "pitch": 2.0
       },
-      "view": "specialty"
+      "view": "specialty",
+      "town": "specialty"
     },
     {
       "seed": "1983",
@@ -98,7 +104,8 @@
         "heading": 241.58,
         "pitch": 2.0
       },
-      "view": "inn-door"
+      "view": "inn-door",
+      "town": "inn door"
     },
     {
       "seed": "1983",
@@ -107,7 +114,8 @@
       "name": "the inn's common room, Taunmath",
       "look": "The hearth and the lamps light the room. Look for light that leaks through a wall and for gaps where the walls lean.",
       "cam": "-20.8390132,-52.3838670,921.52,308.47,-3.00,65.0",
-      "view": "inn-room"
+      "view": "inn-room",
+      "town": "inn room"
     },
     {
       "seed": "1983",
@@ -122,7 +130,8 @@
         "heading": 47.55,
         "pitch": 1.72
       },
-      "view": "street-69-taunmath"
+      "view": "street-69-taunmath",
+      "town": "street"
     },
     {
       "seed": "1983",
@@ -152,7 +161,8 @@
         "heading": 194.94,
         "pitch": 1.72
       },
-      "view": "street-23-grauvuth"
+      "view": "street-23-grauvuth",
+      "town": "street"
     },
     {
       "seed": "1983",
@@ -167,7 +177,8 @@
         "heading": 343.56,
         "pitch": 1.72
       },
-      "view": "street-2-krakoz"
+      "view": "street-2-krakoz",
+      "town": "street"
     },
     {
       "seed": "1983",
@@ -182,7 +193,8 @@
         "heading": 213.66,
         "pitch": 1.72
       },
-      "view": "street-386-bedeirstad"
+      "view": "street-386-bedeirstad",
+      "town": "street"
     },
     {
       "seed": "1983",
@@ -197,7 +209,8 @@
         "heading": 90.39,
         "pitch": 1.72
       },
-      "view": "street-881-bonvurn"
+      "view": "street-881-bonvurn",
+      "town": "street"
     },
     {
       "seed": "1983",
@@ -212,7 +225,8 @@
         "heading": 61.46,
         "pitch": 1.72
       },
-      "view": "street-12691-thorfek"
+      "view": "street-12691-thorfek",
+      "town": "street"
     },
     {
       "seed": "1983",
@@ -227,7 +241,8 @@
         "heading": 254.34,
         "pitch": 1.72
       },
-      "view": "street-3154-teikest"
+      "view": "street-3154-teikest",
+      "town": "street"
     },
     {
       "seed": "1983",
@@ -242,7 +257,8 @@
         "heading": 201.12,
         "pitch": 1.72
       },
-      "view": "street-5-krenstad"
+      "view": "street-5-krenstad",
+      "town": "street"
     },
     {
       "seed": "1983",
@@ -257,7 +273,8 @@
         "heading": 284.06,
         "pitch": 1.72
       },
-      "view": "street-840-krunness"
+      "view": "street-840-krunness",
+      "town": "street"
     },
     {
       "seed": "1983",
@@ -272,7 +289,8 @@
         "heading": 254.82,
         "pitch": 1.72
       },
-      "view": "street-480-bradrei"
+      "view": "street-480-bradrei",
+      "town": "street"
     },
     {
       "seed": "4",

@@ -7042,7 +7042,7 @@ An ulvhedin is the bärsärk of its people with 1.05 times the health, as D-1036
 
 **Open, with a recommendation.** One who runs so as to stay behind a troll, which turns at 2 rad/s, takes one blow in ten, where running round it one way takes eight and walking all. Shall that be closed too? **Recommended:** after the first play. It is the troll's own weakness, and it asks for running all the time.
 
-### D-1067 · 2026-12-25 · open · How a style goes with the swing
+### D-1067 · 2026-12-25 · holds · How a style goes with the swing
 
 **Question** (WP-2.173, D-1038). Which of the two rules of the styles stays, and are the parts of the new one that no source gave right? Open until Niklas has played both. The direction is his (2026-12-24: "Just DAoC."; 2026-12-25: swings are not manual, D-1066).
 
@@ -7064,6 +7064,8 @@ _Second wind_ goes off at once with its own cooldown and the global one, which n
 **On the page** the panel's row _Styles_ or `?styles=swing` turns it on. A style's button shows what it costs with the weapon and the haste of now. The held one's is lit in the color of its trace and says _next_, _waits_ or _short_, the line of the swing takes that color, and the hit is one number with the style's part under it.
 
 **Niklas's to choose** after playing both: which rule stays; whether a style stays held when its target is lost or changed (4), where the other way would be to let it go. What a style costs and how much _Strike_ adds are decided (D-1068, D-1069). **Recommended:** the swing, as the original has it, with the style kept.
+
+**Decided** 2026-12-26 with D-1249 (Niklas: "Accept as recommended"): the swing, with a held style kept. The other rule and the two styles of the slice go once he has played the lines.
 
 [gb]: https://www.darkageofcamelot.com/article/friday-grab-bag-04302021
 [cd]: https://varnarok.games/dark-age-of-camelot/resources/class-damage-potential
@@ -7580,6 +7582,18 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decided** (Niklas, 2026-12-26): "Light tanks have advanced evade; from all directions. But assassins have evade 7, whereas light tanks only have evade 3 iirc. No parry or [block] from behind." A bärsärk evades a blow from any side with its three ranks; a lönnmördare, with seven, and a bågskytt only one from before. Nobody parries or blocks one from behind. We found no source for the level at which the advanced evasion comes; ours is that of the first rank, 7. In its shape a bärsärk loses it with the rest. It tells most against a pack: a jättevarg with three vargar is beaten in 93 of 100 scripted fights in place of 82.
 
+### D-1248 · 2026-12-26 · holds · What the styles do
+
+**Question** (P-066, part C; WP-2.197). Which figures do the styles take where the original's pages give none? **From the original:** the damage of a wound at each tick (8 to 32 by rank) and its 20 s; a swing 16 to 34% longer for 20 s; a snare to 60% of the speed for 11 to 23 s; a stun of 3 to 9 s, and the shield's of 2 to 10 s; no second stun for five times as long. **Ours today:** (1) A wound costs its points every 4 s, five times in all; the worse of two bleeds. (2) From the front is within 45° of the foe's facing, from behind beyond 135°, the sides between. (3) The original says only _low_, _medium_ or _high_ for what a style adds: 26, 39 and 58 points for each second of the swing, with _Strike_'s own 39 for _medium_. (4) A defense opens what answers it until one's next swing begins. (5) The names, in English as _Strike_ is. **Recommendation:** keep all five, and correct the first two if a source is found.
+
+**Decided** 2026-12-26 (Niklas: "Accept as recommended, merge to main and proceed with part D"). Holds as recommended.
+
+### D-1249 · 2026-12-26 · holds · How the player picks a style
+
+**Question** (WP-2.197). The original gives every style a place of its own on the bar; a huskarl of 30 would have some twenty. **Today** four buttons, one for each kind of opening, show the style that is open now: a stun first while it would take, else the one learned last. The lines are the page's default, and the slice's two rules (D-1067) stay behind the switch. A weapon has the rank of its class's best weapon line until the player spends points (D-1244). **Recommendation:** keep the four buttons for the proving ground, with a bar of the player's own choosing in phase 5; and close D-1067 for the swing, retiring _Strike_ and _Hamstring cut_ with their switch once the lines have been played.
+
+**Decided** 2026-12-26 (Niklas: "Accept as recommended, merge to main and proceed with part D"). Holds as recommended.
+
 ## Decisions on P-067, footpaths that crisscross the land
 
 ### D-1220 · 2026-12-25 · holds · The tracks lie on the ground without earthworks
@@ -7771,6 +7785,24 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (WP-2.162). Black wedges stand on cliffs beside tall falls, where the gorge's cut stops at a flat plane at the fall's foot (`water/channelSection.ts`; read from the code, not yet tested). The cure changes the ground, so every world regenerates. Now or later? **Recommendation.** With WP-2.202, which needs a new world version anyway.
 
 **Decided** 2026-12-26 (Niklas: "Yes, merge to main, and fix the wedges later as you recommend"). Holds as recommended.
+
+## Settlements on a phone (2026-12-26)
+
+### D-1255 · 2026-12-26 · holds · A phone plans no city ahead
+
+**Question** (WP-2.208). The map draws a city from its blocks once the city is planned, and asked for every city as a world opened. Growing five of them added some 450 MiB to the process in Node, and Niklas's iPhone reset at Taunmath before anything was drawn. What gives way on a phone?
+
+**The code today.** Under the device profile no city is planned ahead, and the planner's worker ends after 2 s without work, since only that returns its memory; the next settlement starts another. The map shows a city's outline until the camera has been near it. The drawn ranges of a settlement stay as on a desktop: the town takes 2 MiB more graphics memory than a hamlet. **Recommendation.** As built; shorter ranges only if the phone still resets.
+
+**Decided** 2026-12-26 (Niklas: "Signing off on WP-2.208, merge the branch into main. I agree with your decisions as built."). Holds as built.
+
+### D-1256 · 2026-12-26 · holds · Rooms fit the tallest people
+
+**Question** (WP-2.208). A troll is 2.6 to 3.2 m high and up to 1.55 m across; the stairs were 1.35 m wide and furniture closed the way to the bar. Do rooms fit every people, or do trolls stay outside? **Recommendation.** Every inn and guild hall fits the tallest, as built: a stair of 1.75 m, a clear foot, and a way to every place of business. Seats, and other houses once they open, may stay too small for them.
+
+**Decided** 2026-12-26 (Niklas: "Signing off on WP-2.208, merge the branch into main. I agree with your decisions as built."). Holds as built.
+
+## Pile villages (2026-12-26)
 
 ### D-1258 · 2026-12-26 · holds · How the first pile village is built
 

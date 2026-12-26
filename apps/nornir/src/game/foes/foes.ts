@@ -671,6 +671,10 @@ export class Foes {
         if (f.state === 'dead') {
           this.halt(f, dt);
           if (now - f.diedAt >= f.n.gone) this.remove(f);
+        } else if (f.fighter.stunned(this.combat.time)) {
+          // It stands and does nothing, and that is no chase without progress.
+          f.bestAt = now;
+          this.halt(f, dt);
         } else if (!overlay?.step?.(f, dt, this)) this.base(f, dt);
         if (f.state === 'held') held = true;
         if (!f.removed) this.pose(f);
@@ -896,7 +900,7 @@ export class Foes {
     const blocked = f.controller.last.blocked !== null && f.speed < 0.05 && this.time - f.since > 1;
     if (dist < n.rest.arrive * 4 || blocked) {
       // Home: full health, resting again.
-      f.fighter.health = f.fighter.spec.health;
+      this.combat.mend(f.id);
       f.hasGoal = false;
       f.pauseUntil = this.time + f.rolls.range(n.rest.pause[0], n.rest.pause[1]);
       // Calm a while before it looks for the player again, so a give-up is one.
