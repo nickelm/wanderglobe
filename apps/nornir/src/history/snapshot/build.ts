@@ -581,7 +581,9 @@ function featuresOf(world: PhysicalWorld, grid: CubeGrid, region: Int16Array): S
       ...(kind === 'wonder' ? { wonder: WONDERS[f.measure[id]] } : {}),
       dir,
       importance: f.importance[id],
-      extent: f.extent[id],
+      // An ocean that reaches the point opposite its own middle has no extent there (acos below −1):
+      // the cap that holds it is the whole globe. A file could not hold the NaN.
+      extent: Number.isNaN(f.extent[id]) ? Math.PI * world.graph.radius : f.extent[id],
       height: f.height[id],
       // A river's regions in order from its first point; the rest by number.
       regions: kind === 'river' ? touched : touched.sort((a, b) => a - b),
