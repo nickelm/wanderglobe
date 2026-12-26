@@ -1016,7 +1016,7 @@ function snowlineViews(seed: string): PreviewView[] {
         weather: 'clear',
         sunElevation: 8 * DEG,
         sunSide: true,
-        sunSideAngle: 105 * DEG,
+        sunSideAngle: 60 * DEG,
         pose: v.pose,
       },
     ]);
@@ -3010,7 +3010,7 @@ it('renders preview views', async () => {
                 weather: 'clear',
                 sunElevation: 8 * DEG,
                 sunSide: true,
-                sunSideAngle: 105 * DEG,
+                sunSideAngle: 60 * DEG,
                 bridge,
               },
             ];
