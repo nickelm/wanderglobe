@@ -13,7 +13,8 @@
  *        EX exaggeration (1, the world view's true scale), EDITS=0 leaves the terrain edits out (files get -unedited), CARVE=0 keeps the plain banks (no carving by the ground, WP-2.95a), SETTLE=1 bakes the settle pass round the seams (off by default),
  *        BUDGET=device draws the world view and the map under the device profile (WP-2.153),
  *        WATER_SURFACE=1 draws the water's own surface (docs/water/water-surface.md), WATER_TIDE=-1..1
- *          its tide; WATER_FILM=frames,fps[,from,to] also each view's water in motion while all else
+ *          its tide, WATER_WIND=<m/s>[,<deg toward>] and WATER_RAIN=0..1 its wind and rain in place
+ *          of the weather's, WATER_OFF=waves,ripples,rings,mirror without these; WATER_FILM=frames,fps[,from,to] also each view's water in motion while all else
  *          stands still, a PNG per frame (WATER_TIDE=1,-1 lets the tide run out over the film),
  *        PERF=n times n more frames per view once loaded: ms per frame until the GPU is
  *          done, CPU in scene.render and its parts, terrain loop lengths, draw statistics
@@ -270,6 +271,7 @@ import type { DebugMark } from '../src/world/networks/editsDebug';
 import type { TunnelRecord } from '../src/world/networks/tunnels';
 import { EditsTwin, squareAround } from './editsTwin';
 import { attachWaterSurface } from '../src/render/world/water/surface/waterSurface';
+import type { WaterSurface } from '../src/render/world/water/surface/waterSurface';
 import { attachWaterfallMist } from '../src/render/world/water/mist/waterfallMist';
 import { settleAround } from './settleBake';
 import { fineReliefOf, parseFineScales } from '../src/world/fineRelief';
@@ -3235,6 +3237,13 @@ it('renders preview views', async () => {
     process.env.WATER_SURFACE === '1' ? attachWaterSurface(scene, { budgetMs: Infinity }) : null;
   const waterTides = process.env.WATER_TIDE?.split(',').map(Number) ?? [];
   if (waterSurface && waterTides.length > 0) waterSurface.tide = waterTides[0]!;
+  // WATER_WIND=<m/s>[,<degrees it blows toward>] ripples the water by another wind than the weather's;
+  // WATER_RAIN=0..1 rings it by another rain, without the drops in the air (RAIN has both).
+  const waterWind = process.env.WATER_WIND?.split(',').map(Number) ?? null;
+  if (waterSurface && process.env.WATER_RAIN) waterSurface.rain = Number(process.env.WATER_RAIN);
+  // WATER_OFF=waves,ripples,rings,mirror leaves parts of the water's look out.
+  for (const part of env('WATER_OFF', '').split(',').filter(Boolean))
+    if (waterSurface) waterSurface.strengths[part as keyof WaterSurface['strengths']].value = 0;
   // WATER_FILM: `from` and `to` pick some of the film's frames, to render it in parts.
   const waterFilm = waterSurface ? (process.env.WATER_FILM?.split(',').map(Number) ?? null) : null;
   /** The surface's clock (ms), 0 but in a film, and the eye it was last drawn from. */
@@ -5495,6 +5504,13 @@ it('renders preview views', async () => {
       const placed = scene.beforeDraw as ((eye: Vec3d) => void) | null;
       scene.beforeDraw = (eye) => {
         placed?.(eye);
+        if (waterWind) {
+          const [speed = 0, toward = 90] = waterWind;
+          const { east, north } = localFrame(eye.clone().normalize());
+          waterSurface.wind = east
+            .scale(speed * Math.sin(toward * DEG))
+            .addScaled(north, speed * Math.cos(toward * DEG));
+        }
         // At time 0 in every frame but a film's, so that a still is the same each time.
         waterSurface.update(waterEye.copy(eye), waterClock);
       };

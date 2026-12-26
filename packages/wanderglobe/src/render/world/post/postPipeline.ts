@@ -464,6 +464,24 @@ export class PostPipeline {
     })() as F;
   }
 
+  /**
+   * Depth along the view's axis (m) of the surface at screen uv (0..1, v down), `SKY_DISTANCE` for
+   * sky: for overlay materials that look about in the finished scene. Fragment stage only.
+   */
+  viewDepthAt(uv: V2): F {
+    const depth = this.depthAt(this.pixelOf(uv));
+    return select(depth.greaterThan(0), this.rays.viewDepth(depth), float(SKY_DISTANCE)) as F;
+  }
+
+  /** The finished scene's radiance at screen uv, without the clouds and the fog before it; the same. */
+  colorAt(uv: V2): V3 {
+    return fetch(this.sceneTarget.texture, this.pixelOf(uv)).rgb as V3;
+  }
+
+  private pixelOf(uv: V2): IV2 {
+    return clampTexel(ivec2(floor(uv.mul(this.fullSize))), ivec2(this.fullSize).sub(1) as IV2);
+  }
+
   /** Everything in the air, evaluated at low resolution; null for none. */
   get volumetrics(): VolumetricSource | null {
     return this.source;

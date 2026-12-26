@@ -746,6 +746,115 @@
       "seed": "1983",
       "package": "WP-2.162",
       "date": "2026-12-26",
+      "name": "waves: surf on a low beach",
+      "look": "Rows of waves rise, break white and run up the sand, which stays wet behind them. The height follows the open sea before the beach and the wind. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "cam": "17.741344,-97.090421,8.00,135.00,-13.00,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 145,
+        "hour": 15
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-26",
+      "name": "waves: a beach at eye height",
+      "look": "The run-up at your feet: look for steps or gaps along its edge, and for whether the rhythm feels right. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "cam": "29.205998,-155.554338,2.40,52.50,-6.00,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 145,
+        "hour": 15
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-26",
+      "name": "waves: the same beach from above",
+      "look": "The rows bend round the shore from 60 m up. A small white tick may stand where the shore turns sharply. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "cam": "29.207189,-155.560490,60.00,62.50,-24.00,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 145,
+        "hour": 15
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-26",
+      "name": "waves: a sheltered bay",
+      "look": "Hardly any surf, since little open water lies before the bay. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "cam": "8.268598,141.929279,2.60,23.60,-6.00,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 145,
+        "hour": 15
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-26",
+      "name": "reflections: a lake with trees",
+      "look": "The far bank and its trees stand in the water. Wind breaks them up; rain draws rings. Only what is on the screen is mirrored. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "eye": {
+        "lat": 14.094109,
+        "lon": -57.423119,
+        "height": 1.7,
+        "heading": 118,
+        "pitch": -4
+      },
+      "view": "cam",
+      "clock": {
+        "day": 145,
+        "hour": 11
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-26",
+      "name": "reflections: a calm river",
+      "look": "The trees of both banks stand in slow water. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "eye": {
+        "lat": -31.876131,
+        "lon": -178.329737,
+        "height": 1.7,
+        "heading": 0.1,
+        "pitch": -5
+      },
+      "view": "cam",
+      "clock": {
+        "day": 145,
+        "hour": 11
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-26",
+      "name": "reflections: a fast river has none",
+      "look": "White water runs here, so nothing is mirrored. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "eye": {
+        "lat": 26.134237,
+        "lon": -87.96195,
+        "height": 1.7,
+        "heading": 0,
+        "pitch": -8
+      },
+      "view": "cam",
+      "clock": {
+        "day": 145,
+        "hour": 11
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-26",
       "name": "steep streams without the row of bumps",
       "look": "Two streams run down a great wall. The rows of bumps beside them are gone (D-1055); fine teeth and a dark gully remain.",
       "cam": "-55.950601,-148.483289,1250.00,285.60,11.00,50.0",

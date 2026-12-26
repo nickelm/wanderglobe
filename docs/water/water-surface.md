@@ -4,11 +4,11 @@ The terrain draws the world's water as paint: its fragments shade the sea, the l
 
 ## The switch
 
-| Where            | How                                                                                                                                                                                                                    |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The app          | on where the first pointer is no finger (`drawsWaterSurface`); `?waterSurface=1` turns it on anywhere, `?waterSurface=0` off                                                                                           |
-| Headless renders | `WATER_SURFACE=1` with `tools/render.preview.ts`; `WATER_TIDE=-1` to `1` sets the tide as a share of half its range, in place of the time's own; without `WATER_SURFACE` it moves the painted sea, as a phone draws it |
-| Another program  | `attachWaterSurface(view)` from `@nickelm/wanderglobe/render`, `update(eye)` in `WorldScene.beforeDraw` before each frame, and `dispose()` before the scene's                                                          |
+| Where            | How                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The app          | on where the first pointer is no finger (`drawsWaterSurface`); `?waterSurface=1` turns it on anywhere, `?waterSurface=0` off                                                                                                                                                                                                                                                                                      |
+| Headless renders | `WATER_SURFACE=1` with `tools/render.preview.ts`; `WATER_TIDE=-1` to `1` sets the tide as a share of half its range, in place of the time's own; without `WATER_SURFACE` it moves the painted sea, as a phone draws it. `WATER_WIND=<m/s>[,<degrees it blows toward>]` and `WATER_RAIN=0` to `1` set the water's wind and rain in place of the weather's, `WATER_OFF=waves,ripples,rings,mirror` leaves these out |
+| Another program  | `attachWaterSurface(view)` from `@nickelm/wanderglobe/render`, `update(eye)` in `WorldScene.beforeDraw` before each frame, and `dispose()` before the scene's                                                                                                                                                                                                                                                     |
 
 Without the switch no object is made, no tile is built and no draw is added: the crater lake of seed 1983 renders to the same bytes as before the layer existed.
 
@@ -46,6 +46,34 @@ The sheet stands 3 cm over the painted water and is moved toward the eye along t
 - **Shores** of the sea and of lakes carry a foam line that comes and goes in about ten seconds, and a fainter one it left behind. Foam is matt: it takes none of the mirrored sky and keeps its own light, so it stays white from low over the water. The line follows the tide: where the tide has moved the shore, the distance to it is the depth over the bed's slope. It is never thinner than two pixels and pales instead. It keeps to water less than about 60 cm deep. Rivers and their mouths have none, out to a little more than half a channel's width past its banks (`openShore`).
 - **Swell** at sea is five waves of 45 to 135 m that lift the sheet by up to 0.4 m. They fade out in water shallower than 9 m, in rivers and beyond 1.6 km, where only their shading is left.
 
+## Waves on the shore
+
+Rows of waves roll in on the sea's shores (`breakers.ts`). They are a function of the clock and of how far off the shore a place lies, in both stages of the sheet's shader, and read no texture.
+
+- **The way to the shore** (`shoreFields` in `shoreField.ts`). The cells know the shore 18 m off at most, so the sheet's worker measures the distance again out to 120 m, on a 12 m lattice that is the same for all tiles, from the terrain's data: to the shore at low, at mean and at high water. The shader goes between the three with the tide, so the rows follow the tide's own shoreline.
+- **How strong they are** comes from the coast (`WaveReach`): the open water in 16 directions, in the units of `Coast.waveHeight`, whose first step of 12 km would take a bay for the open sea. The steps here begin at 120 m. A row is 0.17 m high per meter of the coast's waves, 0.75 m at most, 70% of it in calm air and more in a wind.
+- **A row** follows the last after 6.5 s. It is 8.5 m long at the shore and 0.16 m longer for each meter farther out, rises between 112 and 45 m off it, and never stands higher than 0.7 of the water's depth. From 0.3 of the depth on it breaks: its front turns steep and white, and the foam behind it opens into lace. Before that its front lets some light through. Rows are numbered, and the number gives each its own strength, along 90 to 140 m stretches of the shore. Between two rows every height is 0, so nothing jumps where the number changes.
+- **On the beach** each row runs up as a tongue, 6 m far at most on flat sand, and drains before the next. The sand it leaves stays dark until the next one comes. The mesh leaves room for it up to 0.4 m over the highest tide, also where the cells know no water any more, three cells past the last that do, so that the tongue ends softly at high tide as at low.
+- **From afar** the mesh carries the rows' height only within 90 to 240 m of the eye, and their shading ends where a pixel is a third as long as a row. Sheets coarser than level 9 have none.
+- **None** break on rivers and their mouths, on lakes or on ponds. Lakes and the most sheltered shores keep the foam line that comes and goes.
+
+## Ripples and rain
+
+`ripples.ts`, by the weather at the camera:
+
+- **The wind** sets how rough the water's skin is, from nearly smooth in calm air to its most at 11 m/s, more so at sea and less on rivers, whose current makes ripples of its own. The patches of gust and lull make it stronger and weaker from place to place. The strokes on standing water lie across the wind, and in calm air they are faint. From 8 m/s crests break white out at sea.
+- **Rain** draws rings: two lattices of cells, 0.5 and 0.8 m wide, with at most one ring each, that widens and fades within 0.85 s. How many cells have one follows the rain. Their crests are a little lighter than the water, since from most angles their slopes alone would hardly show. They are gone where a pixel is 13 cm wide, and leave a rougher skin. At the quality governor's low level there are none.
+
+The clock is never multiplied by the wind, which would make every pattern jump as the wind turns. The strokes drift with it over one of their cycles at most, so a change in the wind moves them by a few decimeters while they fade anyway.
+
+## Banks and trees in the water
+
+`mirror.ts` draws the sheets within 700 m once more, in the post pipeline's overlay, when the scene is finished. From each fragment it follows the mirrored line of sight over the picture, 18 steps and 4 halvings, until the line runs behind something the picture shows, and lays that color over the water. The strength follows the angle, as the sky's does. Ripples turn the line, and wind, rain, white water and breaking waves take the mirror away; calm lakes, smooth rivers and sheltered bays keep it. White water tells rapids from a smooth river, not the speed: on seed 1983 three quarters of the rivers' length have hardly any (under 0.02) at a mean speed of up to 2 m/s, and a wide reach with 5 to 7 m/s in its middle still looks smooth at 0.25 to 0.45. So the mirror fades from 0.4 of white water to none at 0.7, where the rapids begin (`MIRROR.white`), and only slowly with the current, from 5 to 11 m/s (`MIRROR.current`). What a current does before that is to break the mirror: it turns the line by 0.01 more per m/s, up to 0.04 (`MIRROR.shear`).
+
+It was chosen over a mirrored second view of the scene, which would draw the terrain, forests and towns again for a single level of water while rivers and lakes stand at many, and over a dark band painted from the bank's height, which has no trees in it. The price is that only what the picture shows can be mirrored: the reflection fades at the picture's rim, and a crown above it is missing in the water. The mirror needs the pipeline and is off at the governor's low level.
+
+Each part has a strength to set, 1 as painted and 0 for none: `WaterSurface.strengths` (`waves`, `ripples`, `rings`, `mirror`).
+
 ## Tides
 
 The tide is one number for the frame, `tidePhase` at the camera, times half the range and the share of it that reaches a place (`tideShare`). At high tide the sheet rises, and the foreshore goes under. At low tide it sinks, and the terrain gives way to it:
@@ -75,15 +103,17 @@ Measured in the headless renders of seed 1983 on a machine without a GPU, four c
 | Telling the worker the world, once                    | 2.5 MB, about 70 ms                                                                                                                    |
 | Sheets and triangles in view, a river from any height | 67 to 89 sheets, 0.14 to 0.24 M triangles, one draw each                                                                               |
 | The same, over an estuary at eye height               | 137 sheets, 1.9 M triangles (2.6 M on a flat coast): water less than 8 m deep all round                                                |
-| Vertex data                                           | 88 bytes a vertex: 1.5 MB for a tile full of shallow water, the most                                                                   |
+| Vertex data                                           | 104 bytes a vertex: 1.8 MB for a tile full of shallow water, the most                                                                  |
 | Kept                                                  | 160 tiles, the longest unused dropped first                                                                                            |
 
-The worker's and the main thread's times were taken apart from each other in Node. In Chromium, with a real worker over a small test planet, the main thread's frames cost about the same: 2.2 ms on average and 11 ms at most. A new view fills nearest tiles first; until then the painted water shows. The cost on a GPU is not measured. The fragment shader reads the brushwork's two textures at most 16 times near the eye, 12 where the small strokes have faded, 6 to 8 where the middle ones have, and 2 to 4 where a pixel covers 20 m. The two take 6 MB with their mipmaps, and 0.2 to 0.3 s to make when the layer is attached.
+The worker's and the main thread's times were taken apart from each other in Node. In Chromium, with a real worker over a small test planet, the main thread's frames cost about the same: 2.2 ms on average and 11 ms at most. A new view fills nearest tiles first; until then the painted water shows. The cost on a GPU is not measured. The fragment shader reads the brushwork's two textures at most 16 times near the eye, 12 where the small strokes have faded, 6 to 8 where the middle ones have, and 2 to 4 where a pixel covers 20 m. The waves, ripples and rings add no read to that. The mirror reads the brushwork twice, the picture's depth at most 24 times and its color 4 times, on the water within 650 m where it can show. On the software renderer at 960 × 540 the three parts together took a frame over a beach from 1.66 to 1.87 s, and left a lake's and a river's within the runs' own scatter of a tenth. The waves add 7 ms to a beach tile in the worker, and 1.4 ms to the main thread at most, once per tile. The two take 6 MB with their mipmaps, and 0.2 to 0.3 s to make when the layer is attached.
 
 ## Limits
 
 - The painted water is still shaded under the sheet.
-- The sheet's shadows and reflections are the painted water's: none of trees or banks, and no ripples from the wind or the rain.
+- The sheet's shadows are the painted water's: none of trees or banks. What the mirror cannot see is missing in it, and clouds and the fog's own light are not in it.
+- The rows of waves come in along the shore everywhere: they do not bend round a headland or fan out in a bay, and where the shore turns sharply they meet in a seam. On a flat coast with bars they break over the bars.
+- The wind and the rain are those at the camera, for all the water in view.
 - A channel narrower than about five cells fades out of the sheet and stays paint.
 - Trees and grass at the water's edge stand on the ground as drawn at mean tide, and so do the obstacles a walker meets: a stone on a bared flat is drawn up to the sea's drop under the one that blocks.
 - The terrain's tiles are culled at the horizon of the sunken sea (`LodView.sunk`, in steps of 25 cm), so an eye under the mean sea on a bared flat sees out to it. Far away, where nothing sinks, that keeps a few tiles more than are seen.

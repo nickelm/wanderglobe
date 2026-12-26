@@ -20,6 +20,7 @@ import {
   CutSource,
   plainSheetData,
   plainSheetWorld,
+  mayHaveWaves,
 } from '../src/render/world/water/surface/sheetCut';
 import {
   coarseGround,
@@ -30,6 +31,8 @@ import { sheetBuffers, sheetOver, SheetWorkshop } from '../src/render/world/wate
 import type { SheetMesh } from '../src/render/world/water/surface/sheetMesh';
 import { sheetReach } from '../src/render/world/water/surface/sheetReach';
 import { SHEET_LOD } from '../src/render/world/water/surface/sheetTiles';
+import { WaveReach } from '../src/render/world/water/surface/shoreField';
+import { dataTileFor } from '../src/render/common/terrain/tileMesh';
 import { SHEET_WORKER } from '../src/render/world/water/surface/sheetWorkers';
 import type {
   FromSheetWorker,
@@ -77,12 +80,17 @@ const terrain = () => ({
 });
 
 /** A tile's sheet as the main thread builds it. */
-function here(k: TileKey, of = input): SheetMesh | null {
+function here(k: TileKey, of = input, strength: Float32Array | null = null): SheetMesh | null {
   const reach = sheetReach(k, N, of, coarseGround(k, terrain()));
   const ground = new SheetGround(k, N, terrain(), () => w.opts, reach);
   ground.read(Infinity);
   expect(ground.done).toBe(true);
-  return sheetOver(ground, of, { ground: 0, cells: 0, mesh: 0 });
+  return sheetOver(
+    ground,
+    of,
+    { ground: 0, cells: 0, mesh: 0 },
+    { coarse: coarseGround(k, terrain()), strength },
+  );
 }
 
 function workshop(): SheetWorkshop {
@@ -92,8 +100,13 @@ function workshop(): SheetWorkshop {
 }
 
 /** And as a worker does, from copies of what it is sent. */
-function there(k: TileKey, shop: SheetWorkshop, of = input): SheetMesh | null {
-  const { cut, tiles } = cutSheet(k, N, of, w.opts, terrain())!;
+function there(
+  k: TileKey,
+  shop: SheetWorkshop,
+  of = input,
+  waves: WaveReach | null = null,
+): SheetMesh | null {
+  const { cut, tiles } = cutSheet(k, N, of, w.opts, terrain(), 1, waves)!;
   for (const [id, data] of tiles) shop.hold(structuredClone(plainSheetData(id, data, w.edits)));
   const { sheet } = shop.build(structuredClone(cut));
   return sheet && structuredClone(sheet, { transfer: sheetBuffers(sheet) });
@@ -165,6 +178,27 @@ describe('a sheet built from a cut of the world', () => {
     // The pond tells in the sheet: without it these would pass on a cut that forgot it.
     expect(bytes(a.attributes.water).equals(bytes(here(k)!.attributes.water))).toBe(false);
     same(a, there(k, workshop(), ponded)!, 'a pond');
+  }, 60_000);
+
+  it('and where waves run in on a beach', () => {
+    const waves = new WaveReach(input.coast!, w.radius);
+    const shop = workshop();
+    for (const level of [9, 10, 11]) {
+      const k = tileForDirection(places['a river’s mouth']!, level);
+      const under = tilesUnder(k, N).map((o) => w.tile(dataTileFor(o)));
+      expect(mayHaveWaves(k, under)).toBe(true);
+      const a = here(k, input, waves.tile(k))!;
+      same(a, there(k, shop, input, waves)!, `waves ${level}`);
+      const strongest = a.attributes.waves.reduce(
+        (m, v, i) => (i % 4 === 3 ? Math.max(m, v) : m),
+        0,
+      );
+      expect(strongest, `${level}`).toBeGreaterThan(0.05);
+    }
+    // None from afar, nor inland.
+    expect(mayHaveWaves(tileForDirection(places['a river’s mouth']!, 8), [])).toBe(false);
+    const lake = tileForDirection(places['a lake']!, 10);
+    expect(cutSheet(lake, N, input, w.opts, terrain(), 1, waves)!.cut.waves).toBeNull();
   }, 60_000);
 
   it('and where the lattice runs over the edge of a cube face', () => {
@@ -330,6 +364,10 @@ describe('the layer with a worker', () => {
       gameTime: 0,
       planetOrbit: EARTH_ORBIT,
       calendar: { startDay: 0, startTimeOfDay: 0 },
+      weatherState: { wind: { value: { x: 3, y: 0, z: 4 } }, rain: { value: 0 } },
+      volumetrics: { quality: 'high' },
+      pipeline: null,
+      postEnabled: false,
       terrainReady: true,
       useTiles: true,
       paused: true,

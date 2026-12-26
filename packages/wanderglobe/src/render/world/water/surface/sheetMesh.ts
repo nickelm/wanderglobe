@@ -55,6 +55,8 @@ export const SHEET = {
   calm: 0.05,
   /** What the terrain's mesh has so much (m) over a line between two cells gets a vertex there. */
   missed: 0.02,
+  /** The run-up on a beach (m of height) over the highest tide that the mesh leaves room for. */
+  washed: 0.4,
 };
 
 /** Floats per vertex of each attribute. */
@@ -72,6 +74,11 @@ export const SHEET_ATTRIBUTES = {
    * share of the shore that is the open water's and not a channel's.
    */
   tide: 4,
+  /**
+   * Off the shore at low, at mean and at high water (m, positive at sea), and the coast's own waves
+   * (m), 0 where none break.
+   */
+  waves: 4,
 } as const;
 export type SheetAttribute = keyof typeof SHEET_ATTRIBUTES;
 
@@ -92,6 +99,14 @@ export interface SheetMesh {
   cell: number;
   /** Farthest vertex from the origin (m), with the highest tide and the waves. */
   reach: number;
+}
+
+/** The sea's waves at a tile's cells (`shoreField.ts`). */
+export interface SheetWaves {
+  /** Per cell the distance (m) to the shore at low, mean and high water. */
+  distance: ArrayLike<number>;
+  /** The waves (m) at the tile's corners: (0, 0), (1, 0), (0, 1), (1, 1) in (u, v). */
+  strength: ArrayLike<number>;
 }
 
 /** What the terrain draws under a tile's cells, on a lattice that may reach past them. */
@@ -290,7 +305,7 @@ const wrap = (x: number) => ((x % SHEET.period) + SHEET.period) % SHEET.period;
  * (m) at the cells of a fall's face, 0 elsewhere. With `mesh` the sheet takes more vertices halfway
  * between cells where the terrain's mesh has water that the cells round it miss, or a ridge that
  * stands higher than they do: without them a river's painted water shows beside the corners of its
- * banks and bars.
+ * banks and bars. `waves` are the sea's; without them none break.
  */
 export function buildSheet(
   cells: WaterCells,
@@ -299,6 +314,7 @@ export function buildSheet(
   open?: ArrayLike<number>,
   halves?: ArrayLike<number>,
   mesh?: MeshGround,
+  waves?: SheetWaves | null,
 ): SheetMesh | null {
   const { key: k, size: n, stride: W } = cells;
   const count = W * W;
@@ -345,21 +361,38 @@ export function buildSheet(
 
   // Half the range the tide moves each cell's water by.
   const amplitude = new Float32Array(count);
-  const [r00, r10, r01, r11] = cells.range as unknown as [number, number, number, number];
+  const even = (f: ArrayLike<number>, u: number, v: number) =>
+    (f[0]! * (1 - u) + f[1]! * u) * (1 - v) + (f[2]! * (1 - u) + f[3]! * u) * v;
   let wet = false;
   const draws = new Uint8Array(count);
+  /** Ground past the highest tide that a wave's tongue may still reach. */
+  const beach = new Uint8Array(count);
   for (let j = 0, q = 0; j < W; j++)
     for (let i = 0; i < W; i++, q++) {
       const u = (i - cells.border + 0.5) / n;
       const v = (j - cells.border + 0.5) / n;
-      const range = (r00 * (1 - u) + r10 * u) * (1 - v) + (r01 * (1 - u) + r11 * u) * v;
+      const range = even(cells.range, u, v);
       amplitude[q] = 0.5 * Math.max(0, range) * tideShare(level[q]!, range) * (1 - still[q]!);
-      if (!far(q) && cells.depth[q]! + amplitude[q]! > -SHEET.beyond) {
+      if (far(q)) {
+        // The cells know no water here, but the sea's is beside it.
+        if (waves && shown && known[q] && sea[q]! > 0.5)
+          beach[q] = draws[q] = depths[q]! + amplitude[q]! > -SHEET.washed ? 1 : 0;
+        continue;
+      }
+      const over = cells.depth[q]! + amplitude[q]!;
+      if (over > -SHEET.beyond) {
         draws[q] = 1;
         wet = true;
+      } else if (waves && over > -SHEET.washed && Math.abs(level[q]!) < 0.05) {
+        // A beach over the highest tide, where the waves still run up.
+        draws[q] = 1;
+        if (!known[q]) sea[q] = 1;
       }
     }
   if (!wet) return null;
+
+  /** Ground without a depth under the water beside it. */
+  const bare = (q: number) => far(q) && !beach[q];
 
   // Heights: the water's level, at least what the terrain shows of it. The ground beside takes the
   // same rule where no tide lifts the sheet: the shoreline lies between a wet and a dry vertex.
@@ -546,10 +579,10 @@ export function buildSheet(
     attributes.place.set([s0 + ci * cell, t0 + cj * cell, ci / n, cj / n], 4 * v);
     // Where the water's level is known on one side alone, from that side.
     const rise = (o: number, m: number, row: number): number => {
-      const [a, b] = [far(o) ? q : o, far(m) ? q : m];
+      const [a, b] = [bare(o) ? q : o, bare(m) ? q : m];
       return a === b ? 0 : (depths[a]! - depths[b]!) / (((a - b) / row) * cell);
     };
-    const slope = far(q) ? 0 : Math.hypot(rise(e, w, 1), rise(u, s, W));
+    const slope = bare(q) ? 0 : Math.hypot(rise(e, w, 1), rise(u, s, W));
     const run = 1 / Math.max(slope, 1 / SHEET.flattest);
     attributes.tide.set(
       [
@@ -560,6 +593,14 @@ export function buildSheet(
       ],
       4 * v,
     );
+    if (waves) {
+      const { distance: far3 } = waves;
+      const strength = Math.max(0, even(waves.strength, ci / n, cj / n));
+      attributes.waves.set(
+        [far3[3 * q]!, far3[3 * q + 1]!, far3[3 * q + 2]!, strength * (open?.[q] ?? 1)],
+        4 * v,
+      );
+    }
   }
   /** The mean flow of the water round cell `q`: the dry cells' own is none. */
   const flowBy = (q: number): [number, number] => {

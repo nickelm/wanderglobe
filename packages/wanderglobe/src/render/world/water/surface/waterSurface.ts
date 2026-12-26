@@ -11,6 +11,7 @@
  * the ground is one that cannot be cut, the sheets are built here, a few milliseconds per frame.
  */
 import { BufferAttribute, BufferGeometry, Group, Mesh, Sphere, Vector3 } from 'three/webgpu';
+import type { MeshBasicNodeMaterial, Node } from 'three/webgpu';
 import type { TileKey } from '../../../../core/tiles';
 import { parentTile, parseTileKey, tileKeyString } from '../../../../core/tiles';
 import { Vec3d } from '../../../../core/vec3d';
@@ -21,20 +22,32 @@ import { WaterIndex } from '../../../../world/water/waterIndex';
 import { placeCameraRelative } from '../../../common/cameraRelative';
 import type { TerrainWorld } from '../../terrain/terrainRenderer';
 import { FloodReach, paintedSea, seaDrop } from '../seaLevel';
+import type { PostPipeline } from '../../post/postPipeline';
+import { dustExtinction } from '../../weather/weatherState';
 import type { WorldScene } from '../../worldScene';
-import { coarseGround, dataTilesUnder, SheetGround, standingWaterUnder } from './sheetGround';
-import { canCut, cutSheet, plainSheetWorld } from './sheetCut';
+import {
+  coarseGround,
+  dataTilesUnder,
+  SheetGround,
+  standingWaterUnder,
+  tilesUnder,
+} from './sheetGround';
+import { canCut, cutSheet, mayHaveWaves, plainSheetWorld } from './sheetCut';
 import { sheetOver } from './sheetJob';
+import type { SheetSea } from './sheetJob';
+import { MIRROR, mirrorMaterial, mirrorUniforms } from './mirror';
 import { sheetMaterial } from './sheetMaterial';
 import type { SheetMaterial } from './sheetMaterial';
 import { channelsNear, sheetReach } from './sheetReach';
 import { SHEET_ATTRIBUTES } from './sheetMesh';
 import type { SheetAttribute, SheetMesh } from './sheetMesh';
 import { SHEET_LOD, sheetTiles } from './sheetTiles';
+import { WaveReach } from './shoreField';
 import type { SheetTile } from './sheetTiles';
 import { SheetWorkers, startSheetWorker } from './sheetWorkers';
 import type { SheetWorker } from './sheetWorkers';
-import { dropMesh } from '../../../common/dropMesh';
+import { dropMesh, forgetMesh } from '../../../common/dropMesh';
+import { dataTileFor } from '../../../common/terrain/tileMesh';
 import type { MeshOptions } from '../../../common/terrain/tileMesh';
 
 export interface WaterSurfaceOptions {
@@ -57,6 +70,8 @@ export interface WaterSurfaceStats {
   /** Sheets drawn, and their triangles. */
   drawn: number;
   triangles: number;
+  /** Sheets drawn a second time, for what is mirrored in them. */
+  mirrored: number;
   /**
    * Tiles built so far, with water or without, and the time they took (ms), on whichever thread:
    * ground, cells, mesh.
@@ -72,6 +87,8 @@ interface Entry {
   key: TileKey;
   /** Null where the tile holds no water. */
   mesh: Mesh | null;
+  /** The same mesh in the pipeline's overlay (`mirror.ts`), once the eye has been near. */
+  mirror: Mesh | null;
   origin: Vec3d | null;
   used: number;
 }
@@ -90,6 +107,10 @@ type Scene = Pick<
   | 'terrainReady'
   | 'useTiles'
   | 'paused'
+  | 'weatherState'
+  | 'pipeline'
+  | 'postEnabled'
+  | 'volumetrics'
 >;
 
 /**
@@ -118,23 +139,39 @@ const HIGHEST_TIDE = 4.5;
 
 export class WaterSurface {
   readonly group = new Group();
+  /** The sheets near the eye again, in the post pipeline's overlay. */
+  readonly mirrors = new Group();
   readonly stats: WaterSurfaceStats = {
     pending: 0,
     drawn: 0,
     triangles: 0,
+    mirrored: 0,
     built: 0,
     ms: { ground: 0, cells: 0, mesh: 0 },
     cut: 0,
     cutMs: 0,
   };
+  /** A wind (m/s, world axes) and a rain (0 to 1) to draw in place of the weather's. */
+  wind: Readonly<Vec3d> | null = null;
+  rain: number | null = null;
+  /** How strong the parts of the look are drawn, 1 as painted, 0 not at all. */
+  get strengths(): Record<'waves' | 'ripples' | 'rings' | 'mirror', { value: number }> {
+    const { waves, ripples, rings } = this.look.uniforms;
+    return { waves, ripples, rings, mirror: this.mirrorLook.strength };
+  }
   /** The tide to draw as a share of half its range, instead of the time's (−1 to 1). */
   tide: number | null = null;
   budgetMs: number;
   private readonly kept: number;
   private readonly look: SheetMaterial;
+  private readonly mirrorLook = mirrorUniforms();
+  /** The mirror's material, and the pipeline whose picture it reads. */
+  private mirror: { material: MeshBasicNodeMaterial; of: PostPipeline } | null = null;
   private readonly entries = new Map<string, Entry>();
   private input: WaterDataInput | null = null;
   private index: WaterIndex | null = null;
+  /** The sea's waves along this world's coasts. */
+  private waves: WaveReach | null = null;
   private current: { id: string; ground: SheetGround } | null = null;
   /** Tiles found to hold water, perhaps, and those a worker could not build. */
   private readonly wet = new Set<string>();
@@ -166,6 +203,7 @@ export class WaterSurface {
       climate: view.climate,
     });
     this.group.name = 'water surface';
+    this.mirrors.name = 'water mirror';
     view.scene.add(this.group);
   }
 
@@ -179,6 +217,8 @@ export class WaterSurface {
       this.clear();
       this.index = index;
       this.input = index && world ? waterDataInput(index, world.radius, () => 0) : null;
+      const coast = this.input?.coast;
+      this.waves = coast && world ? new WaveReach(coast, world.radius) : null;
     }
     const shown =
       this.input !== null &&
@@ -186,7 +226,8 @@ export class WaterSurface {
       view.useTiles &&
       view.terrain.exaggerationUniform.value === 1;
     this.group.visible = shown;
-    this.stats.drawn = this.stats.triangles = this.stats.pending = 0;
+    this.stats.drawn = this.stats.triangles = this.stats.mirrored = this.stats.pending = 0;
+    this.mirrors.visible = false;
     if (!shown || !world) {
       this.lower(null);
       return;
@@ -195,6 +236,11 @@ export class WaterSurface {
 
     const u = this.look.uniforms;
     const tide = (u.tide.value = this.tide ?? tideUnder(eye, view));
+    const state = view.weatherState;
+    const wind = this.wind ?? state.wind.value;
+    u.wind.value.set(wind.x, wind.y, wind.z);
+    u.windSpeed.value = u.wind.value.length();
+    u.rain.value = view.volumetrics.quality === 'low' ? 0 : (this.rain ?? state.rain.value);
     // The terrain's painted sea makes way for a surface that sinks.
     if (eye.distanceTo(this.eyeWas) > STAND_IN.jump) this.standIn = true;
     this.eyeWas.copy(eye);
@@ -213,6 +259,7 @@ export class WaterSurface {
     if (away) this.take(away);
     this.build(this.inTurn(wanted, eye, world.radius), now, away);
     this.place(wanted, eye);
+    this.reflect(wanted, eye);
     this.evict();
     this.standIn &&= wanted.some((t) => t.distance < STAND_IN.near && !this.entries.has(t.id));
   }
@@ -323,17 +370,28 @@ export class WaterSurface {
         left = false;
         continue;
       }
-      this.keep(t, sheetOver(g, input, stats.ms));
+      this.keep(t, sheetOver(g, input, stats.ms, this.seaOver(t.key)));
       this.current = null;
       left = performance.now() < until;
     }
+  }
+
+  /** What the waves in a tile built on this thread are made from. */
+  private seaOver(k: TileKey): SheetSea {
+    const { terrain } = this.view;
+    const under = tilesUnder(k, SHEET_LOD.size).flatMap((o) => {
+      const data = terrain.dataTile(dataTileFor(o));
+      return data ? [data] : [];
+    });
+    const strength = this.waves && mayHaveWaves(k, under) ? this.waves.tile(k) : null;
+    return { coarse: coarseGround(k, terrain), strength };
   }
 
   /** Cuts a tile out of the world and gives it to a worker. */
   private send(t: SheetTile, input: WaterDataInput, opts: MeshOptions, away: SheetWorkers): void {
     const t0 = performance.now();
     const { terrain } = this.view;
-    const part = cutSheet(t.key, SHEET_LOD.size, input, opts, terrain, priorityOf(t));
+    const part = cutSheet(t.key, SHEET_LOD.size, input, opts, terrain, priorityOf(t), this.waves);
     if (!part) return;
     away.give(t.id, part, opts.edits ?? null);
     this.stats.cut++;
@@ -390,6 +448,7 @@ export class WaterSurface {
     this.entries.set(t.id, {
       key: parseTileKey(t.id),
       mesh,
+      mirror: null,
       origin: sheet?.origin ?? null,
       used: this.frame,
     });
@@ -438,6 +497,66 @@ export class WaterSurface {
     }
   }
 
+  /**
+   * Draws the sheets shown near the eye again in the pipeline's overlay, for the banks and trees
+   * mirrored in them. None without a pipeline, at a low quality or from high up.
+   */
+  private reflect(wanted: readonly SheetTile[], eye: Readonly<Vec3d>): void {
+    const { view, mirrors } = this;
+    const pipeline = view.postEnabled ? view.pipeline : null;
+    for (const o of mirrors.children) o.visible = false;
+    if (!pipeline || view.volumetrics.quality === 'low' || !(this.mirrorLook.strength.value > 0))
+      return;
+    if (this.mirror?.of !== pipeline) {
+      this.dropMirrors();
+      const { clock, rain } = this.look.uniforms as { clock: unknown; rain: unknown };
+      this.mirror = {
+        material: mirrorMaterial(
+          this.look.shared,
+          rain as Node<'float'>,
+          clock as Node<'float'>,
+          this.mirrorLook,
+          pipeline,
+        ),
+        of: pipeline,
+      };
+    }
+    const state = view.weatherState;
+    this.mirrorLook.murk.value = state.fog.value + dustExtinction(state.dust.value);
+    for (const t of wanted) {
+      if (t.distance > MIRROR.range) continue;
+      const e = this.entries.get(t.id);
+      if (!e?.mesh?.visible || !e.origin) continue;
+      if (!e.mirror) {
+        e.mirror = new Mesh(e.mesh.geometry, this.mirror.material);
+        e.mirror.userData = e.mesh.userData;
+        // Under the waterfalls' mist, the rain and the snow.
+        e.mirror.renderOrder = -2;
+        mirrors.add(e.mirror);
+      }
+      placeCameraRelative(e.mirror, e.origin, eye);
+      e.mirror.visible = true;
+      this.stats.mirrored++;
+    }
+    if (this.stats.mirrored === 0) return;
+    if (mirrors.parent !== pipeline.overlay) pipeline.overlay.add(mirrors);
+    mirrors.visible = true;
+  }
+
+  private dropMirrors(): void {
+    for (const e of this.entries.values()) this.dropMirror(e);
+    this.mirrors.removeFromParent();
+    this.mirror?.material.dispose();
+    this.mirror = null;
+  }
+
+  private dropMirror(e: Entry): void {
+    if (!e.mirror) return;
+    e.mirror.removeFromParent();
+    forgetMesh(e.mirror);
+    e.mirror = null;
+  }
+
   /** Drops the tiles unused longest, over the number kept. */
   private evict(): void {
     if (this.entries.size <= this.kept) return;
@@ -450,6 +569,7 @@ export class WaterSurface {
   }
 
   private drop(e: Entry): void {
+    this.dropMirror(e);
     if (e.mesh) dropMesh(e.mesh);
   }
 
@@ -484,6 +604,7 @@ export class WaterSurface {
 
   dispose(): void {
     this.clear();
+    this.dropMirrors();
     this.workers?.dispose();
     this.workers = null;
     this.view.scene.remove(this.group);

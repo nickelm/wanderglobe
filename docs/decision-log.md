@@ -6692,6 +6692,8 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 **Followed up** 2026-12-26 (Niklas, 2026-12-25: "Continue with waterfall mist and rainbows after this"). Mist, spray and a rainbow stand at every fall of the plan, a second layer that comes with this one (`?waterMist=1` or `0`; `src/render/world/water/mist/`, `docs/water/waterfall-mist.md`). The cloud's height follows the cube root of the falling water's power, and the bow stands where the sun is low behind the viewer. It is drawn as thin cards with the water's own brushwork, not as the solid puffs of smoke and steam; the style guide says so.
 
+**Followed up** 2026-12-26 (Niklas, 2026-12-25: "Then continue with breaking waves, ripples and reflections after that"). Rows of waves come in to the shore, break and run up the sand, as high as the open water before it and the wind allow, and they follow the tide (`breakers.ts`, `shoreField.ts`); wind roughens the surface and rain rings it (`ripples.ts`); smooth water mirrors the banks and trees on the screen, and white water does not (`mirror.ts`). `docs/water/water-surface.md` describes them.
+
 ### D-1010 · 2026-12-23 · holds · The water plan is made in a worker, and may differ in its last bits between browsers
 
 **Decision** `openWorld` makes the plan in a worker, which hands the finished index over as plain arrays; without workers the main thread makes it. The plan is equal in every bit to one made in place. It uses the language's `sin`, `cos`, `exp`, `log` and powers, as the rest of the generator does, although engines round them differently in the last bit and the migration of meanders amplifies the difference: Node 22 and Chromium 159 give seed 1983 plans with a different number of segments.

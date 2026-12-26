@@ -19,6 +19,8 @@ import { coarseGround, SheetGround } from './sheetGround';
 import { buildSheet, drapeFaces, steepCells } from './sheetMesh';
 import type { SheetMesh } from './sheetMesh';
 import { fallWater, openShore, sheetReach } from './sheetReach';
+import type { CoarseGround } from './sheetReach';
+import { shoreFields } from './shoreField';
 
 /** What the parts of a tile's building took (ms). */
 export interface SheetTimes {
@@ -27,8 +29,20 @@ export interface SheetTimes {
   mesh: number;
 }
 
+/** What a tile's waves are made from: the terrain's data, and the sea's strength at its corners. */
+export interface SheetSea {
+  coarse: CoarseGround;
+  /** Null where no waves break. */
+  strength: ArrayLike<number> | null;
+}
+
 /** The sheet over ground read in full; null where no water stands. Adds its time to `ms`. */
-export function sheetOver(g: SheetGround, input: WaterDataInput, ms: SheetTimes): SheetMesh | null {
+export function sheetOver(
+  g: SheetGround,
+  input: WaterDataInput,
+  ms: SheetTimes,
+  sea?: SheetSea,
+): SheetMesh | null {
   const t0 = performance.now();
   let a = 0;
   let b = 0;
@@ -47,7 +61,11 @@ export function sheetOver(g: SheetGround, input: WaterDataInput, ms: SheetTimes)
   const falls = fallWater(g.key, g.n, cells.border, input, steep);
   drapeFaces(cells, input.radius, drawn, steep, falls);
   const open = openShore(g.key, g.n, cells.border, input);
-  const sheet = buildSheet(cells, input.radius, shown, open, falls.half, g.mesh(off));
+  const strength = sea?.strength;
+  const fields =
+    strength && shoreFields(g.key, g.n, cells.border, input.radius, sea.coarse, cells.range);
+  const waves = fields && { distance: fields.distance, strength };
+  const sheet = buildSheet(cells, input.radius, shown, open, falls.half, g.mesh(off), waves);
   ms.cells += t1 - t0;
   ms.mesh += performance.now() - t1;
   return sheet;
@@ -124,10 +142,11 @@ export class SheetWorkshop {
       nodes: cut.nodes,
     };
     const { key, n } = cut;
-    const reach = sheetReach(key, n, input, coarseGround(key, terrain));
+    const coarse = coarseGround(key, terrain);
+    const reach = sheetReach(key, n, input, coarse);
     const ground = new SheetGround(key, n, terrain, opts, reach);
     ground.read(Infinity);
     const ms = { ground: performance.now() - t0, cells: 0, mesh: 0 };
-    return { sheet: sheetOver(ground, input, ms), ms };
+    return { sheet: sheetOver(ground, input, ms, { coarse, strength: cut.waves }), ms };
   }
 }

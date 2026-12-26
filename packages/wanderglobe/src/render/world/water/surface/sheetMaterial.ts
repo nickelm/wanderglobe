@@ -16,7 +16,7 @@
  * from outside, as WGSL asks.
  */
 import { DoubleSide, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
-import type { Node } from 'three/webgpu';
+import type { Node, Texture } from 'three/webgpu';
 import {
   abs,
   atan,
@@ -61,7 +61,22 @@ import type { LandShading } from '../../terrain/landShading';
 import { shallowDepth } from '../waterShading';
 import type { WaterShading } from '../waterShading';
 import { lowShare } from '../seaLevel';
+import {
+  BREAKERS,
+  rowFoamNode,
+  rowHeightNode,
+  rowInNode,
+  rowLengthNode,
+  rowOf,
+  rowPhaseNode,
+  rowShapeNode,
+  rowStrengthNode,
+  runUpMostNode,
+  runUpShapeNode,
+  tongueStrengthNode,
+} from './breakers';
 import { brushTexture, STROKES, strokeTexture } from './brushTexture';
+import { RAIN_RINGS, rainRingsNode, RIPPLES, rippleSlopeNode } from './ripples';
 import { SHEET } from './sheetMesh';
 import { SHEET_LOD } from './sheetTiles';
 
@@ -110,6 +125,13 @@ export const SURFACE_LOOK = {
   gaps: [0.27, 0.02] as const,
   /** The brightest the sun's glint gets, over the sunlight on a white surface. */
   glint: 0.22,
+  /** The light that comes through a row of waves before it breaks: added to the water's color. */
+  through: [0.03, 0.13, 0.115] as const,
+  /** What a tongue of water leaves on the beach: its color and its cover while it is fresh. */
+  washed: [0.05, 0.045, 0.035] as const,
+  washedCover: 0.34,
+  /** The strokes' contrast on standing water: without wind, and in a full one. */
+  contrast: [0.6, 1.3] as const,
   /** At low tide a channel keeps at least this share of its depth: the river still runs in it. */
   kept: 0.35,
 };
@@ -185,12 +207,55 @@ export interface SheetUniforms {
   tide: { value: number };
   /** Seconds the water has moved for. */
   clock: { value: number };
+  /** The wind over the water (m/s, world axes), and its speed. */
+  wind: { value: Vector3 };
+  windSpeed: { value: number };
+  /** The rain's intensity, 0 to 1. */
+  rain: { value: number };
+  /** How strong each part is drawn, 1 as painted, 0 not at all: waves, wind's ripples, rain's rings. */
+  waves: { value: number };
+  ripples: { value: number };
+  rings: { value: number };
 }
 
 export interface SheetMaterial {
   material: MeshBasicNodeMaterial;
   uniforms: SheetUniforms;
+  /** What another material over the same meshes needs to lie where this one does (`mirror.ts`). */
+  shared: SheetShared;
   dispose(): void;
+}
+
+export interface SheetShared {
+  /** Where the sheet stands at a vertex, camera-relative (m); for a vertex stage. */
+  stand(): SheetStand;
+  tide: V4;
+  water: V4;
+  flow: V4;
+  place: V4;
+  dualS: V3;
+  dualT: V3;
+  brush: Texture;
+  /** The wind's work on the water, 0 to 1. */
+  breeze: F;
+}
+
+/** A vertex of the sheet as it stands now. */
+export interface SheetStand {
+  /** Its attribute, its place before it is moved, and where it stands (m from the eye). */
+  at: V3;
+  rel: V3;
+  p: V3;
+  up: V3;
+  /** The planet-centered place (m). */
+  planet: V3;
+  /** What the tide moves the water by (m). */
+  moved: F;
+  /**
+   * The waves: meters off the tide's shore, the rows' height at the break (m), what they lift the
+   * water by here (m), and the most their tongues climb (m).
+   */
+  wave: V4;
 }
 
 /** What the material reads of the scene it is drawn in. */
@@ -206,6 +271,11 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
   const look = SURFACE_LOOK;
   const tide = uniform(0);
   const clock = uniform(0);
+  const wind = uniform(new Vector3());
+  const windSpeed = uniform(0);
+  const rain = uniform(0);
+  const [wavesOn, ripplesOn, ringsOn] = [uniform(1), uniform(1), uniform(1)];
+  const breeze = smoothstep(RIPPLES.wind[0], RIPPLES.wind[1], windSpeed) as F;
   const brush = brushTexture();
   const strokeLayers = strokeTexture();
   const dual = (name: 'dualS' | 'dualT') =>
@@ -224,6 +294,7 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
   const flowAt = attribute('flow', 'vec4') as V4;
   const placeAt = attribute('place', 'vec4') as V4;
   const tideAt = attribute('tide', 'vec4') as V4;
+  const wavesAt = attribute('waves', 'vec4') as V4;
 
   const m = new MeshBasicNodeMaterial({ side: DoubleSide, transparent: true, depthWrite: true });
   m.name = 'water surface';
@@ -232,13 +303,15 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
   const temperature = varyingProperty('float', 'vWaterTemperature');
   /** How far the tide has moved the water's level (m). */
   const moved = varyingProperty('float', 'vWaterMoved') as F;
+  /** `SheetStand.wave`. */
+  const wave = varyingProperty('vec4', 'vWaterWave') as V4;
 
   const swellPhase = (w: Swell, st: V2) => {
     const { ks, kt, omega } = swellWave(w);
     return st.x.mul(ks).add(st.y.mul(kt)).sub(clock.mul(omega)).add(w.phase);
   };
 
-  m.positionNode = Fn(() => {
+  const stand = (): SheetStand => {
     const at = attribute('position', 'vec3') as V3;
     const rel = modelWorldMatrix.mul(vec4(at, 1)).xyz.toVar();
     const planet = rel.add(L.eye).toVar();
@@ -252,13 +325,51 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       .toVar();
     const running = max(ebb, max(waterAt.x, 0).mul(look.kept - 1));
     ebb.assign(mix(running, ebb, clamp(tideAt.w, 0, 1)));
-    moved.assign(max(tide.mul(tideAt.x), 0).add(ebb));
+    const lifted = max(tide.mul(tideAt.x), 0).add(ebb).toVar();
     const swell = float(SWELL_HEIGHT).toVar();
     for (const w of SWELLS) swell.addAssign(sin(swellPhase(w, placeAt.xy as V2)).mul(w.height));
     const open = flowAt.z
       .mul(smoothstep(SWELL_DEPTH[0], SWELL_DEPTH[1], waterAt.x.add(ebb)))
       .mul(float(1).sub(smoothstep(SWELL_NEAR[0], SWELL_NEAR[1], far)));
-    const rise = moved.add(swell.mul(open)).add(look.lift);
+    // The rows of waves, where they are high enough in the picture to show their height, and the
+    // tongue that runs up the beach.
+    const off = mix(wavesAt.y, tide.lessThan(0).select(wavesAt.x, wavesAt.z), abs(tide)).toVar();
+    const high = rowHeightNode(wavesAt.w as F, windSpeed as F)
+      .mul(wavesOn)
+      .toVar();
+    const run = max(wavesAt.z.sub(wavesAt.x), 0).div(max(tideAt.x.mul(2), 0.1));
+    const climb = runUpMostNode(high as F, max(run, 8) as F).toVar();
+    const lift = float(0).toVar();
+    const ground = waterAt.x.add(lifted).toVar();
+    const climbs = float(0).toVar();
+    If(high.greaterThan(0.005), () => {
+      const at0 = placeAt.xy as V2;
+      const { row, u } = rowOf(rowPhaseNode(off as F, at0, clock as F).toVar() as F);
+      const number = row.toVar() as F;
+      const tongue = rowOf(rowPhaseNode(float(0) as F, at0, clock as F).toVar() as F);
+      const last = tongue.row.toVar() as F;
+      const strength = rowStrengthNode(number, placeAt.xy as V2).toVar() as F;
+      const here = rowInNode(high.mul(strength) as F, ground as F, off as F).height;
+      const raised = float(1).sub(smoothstep(BREAKERS.raised[0], BREAKERS.raised[1], far));
+      const near = float(1).sub(smoothstep(BREAKERS.shallows[0], BREAKERS.shallows[1], off));
+      const part = u.toVar() as F;
+      lift.assign(
+        here
+          .mul(rowShapeNode(part, float(BREAKERS.meshFront) as F).shape)
+          .mul(raised)
+          .add(
+            climb
+              .mul(tongueStrengthNode(rowStrengthNode(last, at0), last, at0))
+              .mul(runUpShapeNode(tongue.u.toVar() as F))
+              .mul(near),
+          ),
+      );
+      // On the beach the sheet lies on the sand as far as a tongue gets, to leave it wet, and for
+      // the ground's rise over a cell and a half beyond: a triangle that ended lower would run into
+      // the sand and cut the film in steps.
+      climbs.assign(min(ground.negate(), climb.add(0.05).add(cell.mul(1.5).div(max(tideAt.y, 1)))));
+    });
+    const rise = lifted.add(max(swell.mul(open).add(lift), climbs)).add(look.lift);
     // On a fall's face the terrain's coarser triangles stand out by up to a cell or two: the sheet
     // is moved before them along the line of sight, which leaves its place in the picture alone.
     const upright = max(dot(normalize(attribute('normal', 'vec3') as V3), up), 0);
@@ -266,7 +377,21 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     const p = rel
       .add(up.mul(rise))
       .mul(float(1 - look.pull).sub(min(face.div(max(far, 1)), 0.3)))
-      .toVar();
+      .toVar() as unknown as V3;
+    return {
+      at,
+      rel: rel as unknown as V3,
+      p,
+      up,
+      planet: planet as unknown as V3,
+      moved: lifted as F,
+      wave: vec4(off, high, lift, climb) as V4,
+    };
+  };
+  m.positionNode = Fn(() => {
+    const { at, rel, p, up, planet, ...now } = stand();
+    moved.assign(now.moved);
+    wave.assign(now.wave);
     const ap = L.atmosphere.aerialPerspective(p as unknown as V3, 10, true);
     apIn.assign(ap.inscatter);
     apTr.assign(ap.transmittance);
@@ -367,7 +492,9 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     const speed = length(flow).toVar();
     const turbulence = clamp(waterAt.z, 0, 1).toVar();
     const turbidity = clamp(waterAt.w, 0, 1).toVar();
-    const depth = waterAt.x.add(moved).toVar();
+    /** The water's depth between the waves, and with them. */
+    const resting = waterAt.x.add(moved).toVar();
+    const depth = resting.add(wave.z).toVar();
     // The water's edge fades over 7 cm of depth, but on a flat beach over no more than 2 m. It
     // fades on the land's side: on the water's the painted water would show as a rim.
     const edge = max(fwidth(depth), min(float(1.6).div(tideAt.y), 0.07));
@@ -378,7 +505,7 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     const shore = mix(
       waterAt.y,
       depth.mul(tideAt.y),
-      smoothstep(0.5, 3, abs(moved.mul(tideAt.y))),
+      max(smoothstep(0.5, 3, abs(moved.mul(tideAt.y))), smoothstep(0, 0.04, wave.y)),
     ).toVar();
     const shorePixel = max(fwidth(shore), 1e-3).toVar();
 
@@ -387,7 +514,39 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     const given = float(1).sub(
       smoothstep(0.6 * SHEET_LOD.range, 0.95 * SHEET_LOD.range, length(relative)),
     );
-    const alpha = covered
+    // The rows of waves: this place's part of one, and the sand a tongue has left wet.
+    const breaking = smoothstep(0.01, 0.06, wave.y).toVar();
+    const phase = rowPhaseNode(wave.x as F, st, clock as F).toVar() as F;
+    const offX = dFdx(wave.x).toVar();
+    const offY = dFdy(wave.x).toVar();
+    const washed = float(0).toVar();
+    const { row, u: ofRow } = rowOf(phase);
+    const rowNumber = row.toVar() as F;
+    const u = ofRow.toVar() as F;
+    const strength = rowStrengthNode(rowNumber, st).toVar() as F;
+    const tongue = rowOf(rowPhaseNode(float(0) as F, st, clock as F).toVar() as F);
+    const tongueNumber = tongue.row.toVar() as F;
+    const ofTongue = tongue.u.toVar() as F;
+    const tongueStrong = rowStrengthNode(tongueNumber, st).toVar() as F;
+    If(breaking.greaterThan(0).and(resting.lessThan(0)), () => {
+      const z = resting.negate();
+      const reached = (n: F, s: F) => {
+        const most = wave.w.mul(tongueStrengthNode(s, n, st)).toVar();
+        return float(1).sub(smoothstep(most.mul(0.75), most.add(1e-3), z)) as F;
+      };
+      const last = tongueNumber.sub(1).toVar() as F;
+      const run = float(1).sub(ofTongue);
+      washed.assign(
+        max(
+          reached(tongueNumber, tongueStrong)
+            .mul(smoothstep(BREAKERS.up * 0.6, BREAKERS.up, ofTongue))
+            .mul(run.mul(0.5).add(0.5)),
+          reached(last, rowStrengthNode(last, st)).mul(run).mul(0.5),
+        ).mul(breaking),
+      );
+    });
+    const film = washed.mul(look.washedCover).toVar();
+    const alpha = max(covered, film)
       .mul(clamp(tideAt.z, 0, 1))
       .mul(given)
       .mul(float(1).sub(frozen))
@@ -412,14 +571,23 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     // The brushwork. Running water draws its strokes along the flow, standing water across the
     // wind, as its small waves lie.
     const standing = sea.add(still);
-    const drift = vec2(0.34, 0.14).mul(sea.mul(1.6).add(still.mul(0.5)));
+    // The wind along the texture's axes; without any the strokes lie as they always did.
+    const blown = vec2(dot(wind, dualS), dot(wind, dualT)).toVar();
+    const windy = smoothstep(0.3, 1.5, length(blown)).toVar();
+    const downwind = blown.div(max(length(blown), 1e-3)).toVar();
+    const lie = vec2(downwind.y.negate(), downwind.x).toVar();
+    // Strokes have no direction: the end of them nearer the calm air's.
+    lie.mulAssign(dot(lie, vec2(-0.38, 0.92)).lessThan(0).select(-1, 1));
+    const drift = mix(vec2(0.34, 0.14), downwind.mul(0.37), windy).mul(
+      sea.mul(1.6).add(still.mul(0.5)).mul(breeze.mul(1.1).add(0.55)),
+    );
     const velocity = flow
       .mul(min(float(4).div(max(speed, 0.01)), 1))
       .mul(falling.mul(1.5).add(1))
       .add(drift)
       .toVar() as unknown as V2;
     const along = normalize(
-      flow.add(vec2(-0.38, 0.92).mul(standing.mul(0.12))).add(vec2(1e-4, 0)),
+      flow.add(mix(vec2(-0.38, 0.92), lie, windy).mul(standing.mul(0.12))).add(vec2(1e-4, 0)),
     ).toVar() as unknown as V2;
     const heading = atan(along.y, along.x).div(Math.PI).toVar() as F;
     // Close to the eye a third, smaller brush breaks the fine strokes up. A layer is read only
@@ -466,10 +634,12 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     const band = firm(mix(broad.w, gusts, afar.mul(0.8)) as F, 2.4).toVar();
 
     // Ripples: the slopes of the brushwork and, at sea, of the swell.
-    const ripple = float(0.07)
+    const pocked = rain.mul(ringsOn).toVar();
+    const ripple = rippleSlopeNode(breeze, sea as F, still as F, gusts)
+      .mul(ripplesOn)
+      .add(pocked.mul(RAIN_RINGS.rough))
       .add(clamp(speed.mul(0.05), 0, 0.12))
       .add(turbulence.mul(0.3))
-      .add(sea.mul(0.05))
       .toVar();
     const slopes = fine.yz
       .mul(ripple.mul(3.2))
@@ -490,6 +660,44 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
           vec2(ks, kt).mul(cos(swellPhase(w, st)).mul(w.height).mul(swelling).mul(seen)),
         );
       }
+    });
+    // The rows' own slopes. The way off the shore comes from the distance's change over the picture.
+    const front = float(0.3).toVar();
+    const broken = float(0).toVar();
+    const rowSeen = float(0).toVar();
+    const face = float(0).toVar();
+    const det = across[0].x.mul(across[1].y).sub(across[0].y.mul(across[1].x));
+    const seaward = vec2(
+      offX.mul(across[1].y).sub(offY.mul(across[0].y)),
+      offY.mul(across[0].x).sub(offX.mul(across[1].x)),
+    )
+      .mul(det.lessThan(0).select(-1, 1))
+      .toVar();
+    If(breaking.greaterThan(0), () => {
+      const long = rowLengthNode(wave.x as F).toVar();
+      rowSeen.assign(
+        breaking.mul(
+          float(1).sub(smoothstep(BREAKERS.seen[0], BREAKERS.seen[1], footprint.div(long))),
+        ),
+      );
+      const here = rowInNode(wave.y.mul(strength) as F, resting as F, wave.x as F);
+      broken.assign(here.broken);
+      front.assign(mix(float(BREAKERS.front[0]), float(BREAKERS.front[1]), broken));
+      const { slope: leans } = rowShapeNode(u, front as F);
+      const lean = here.height.mul(leans).div(long).toVar();
+      slopes.addAssign(
+        seaward.div(max(length(seaward), 1e-9)).mul(clamp(lean, -0.45, 0.7).mul(rowSeen)),
+      );
+      // The front that rises toward the shore lets the light through until it breaks.
+      face.assign(smoothstep(0.03, 0.22, lean).mul(float(1).sub(broken)).mul(rowSeen));
+    });
+    const ringed = float(0).toVar();
+    If(pocked.greaterThan(0.005).and(footprint.lessThan(RAIN_RINGS.seen[1])), () => {
+      const rings = rainRingsNode(st, clock as F, pocked as F, footprint)
+        .mul(float(1).sub(smoothstep(RAIN_RINGS.seen[0], RAIN_RINGS.seen[1], footprint)))
+        .toVar();
+      slopes.addAssign(rings.xy);
+      ringed.assign(rings.z);
     });
     const normal = normalize(
       geometry.sub(dualS.mul(slopes.x)).sub(dualT.mul(slopes.y)),
@@ -566,19 +774,24 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       .mul(look.wet)
       .toVar() as unknown as V3;
 
+    // Without wind the strokes on standing water are faint.
+    const quiet = mix(float(look.contrast[0]), float(look.contrast[1]), breeze).toVar();
     // Strokes of a lighter and a darker mix of the water's own color.
     const strokeTone = fineTone
       .sub(0.5)
       .mul(0.3)
       .add(broadTone.sub(0.5).mul(0.55))
       .mul(mix(float(1), float(0.45), smoothstep(1, 5, footprint)))
+      .mul(mix(float(1), quiet, standing))
       .toVar();
     const painted = mix(mix(deep, bed, through), load, clouded).toVar() as unknown as V3;
     const body = mix(
       painted,
       painted.mul(strokeTone.add(1)).add(vec3(...look.tint).mul(max(strokeTone, 0))),
       smoothstep(0.1, 0.9, depth),
-    ).toVar() as unknown as V3;
+    )
+      .add(vec3(...look.through).mul(face))
+      .toVar() as unknown as V3;
 
     // White water: streaks along the flow, closing over a fall's face.
     const churn = max(pow(turbulence, 0.9), falling).toVar();
@@ -601,6 +814,8 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       .add(still.mul(0.3))
       .mul(clamp(tideAt.w, 0, 1))
       .mul(float(1).sub(smoothstep(0.05, 0.3, speed)))
+      // Where rows of waves break, they bring their own foam.
+      .mul(float(1).sub(breaking))
       // On a steep bed the line stays where the water is shallow.
       .mul(float(1).sub(smoothstep(0.35, 0.9, depth)))
       .toVar();
@@ -626,7 +841,51 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
         .mul(0.45);
       surf.mulAssign(max(line, left).mul(clamp(reach.div(shorePixel).mul(1.5), 0, 1)));
     });
-    const foam = clamp(max(white, surf), 0, 1).toVar();
+    const rows = float(0).toVar();
+    If(breaking.greaterThan(0), () => {
+      const tone = fineTone.mul(0.65).add(broadTone.mul(0.35)).toVar() as F;
+      rows.assign(rowFoamNode(u, front as F, broken as F, strength, tone).mul(rowSeen));
+      // The tongue's rim: whole while it climbs, lace as it drains.
+      const rim = float(1).sub(smoothstep(0.25, 1, shore.div(max(shorePixel.mul(2), 1.1))));
+      const drains = smoothstep(BREAKERS.up * 0.7, 1, ofTongue);
+      const fresh = smoothstep(0, 0.14, ofTongue).mul(float(1).sub(smoothstep(0.7, 1, ofTongue)));
+      const lace = smoothstep(drains.mul(0.4).add(0.12), drains.mul(0.4).add(0.42), tone);
+      // In water a few centimeters deep the lace goes with the row that has just passed.
+      const passed = smoothstep(0.12, 0.4, u)
+        .mul(float(1).sub(smoothstep(0.55, 0.95, u)))
+        .mul(0.55);
+      // (By the way to the shore first: two tiles' depths can differ by a few centimeters.)
+      const thin = float(1)
+        .sub(smoothstep(1, 9, wave.x))
+        .mul(float(1).sub(smoothstep(0.08, 0.5, depth)));
+      const edge = rim
+        .mul(clamp(float(2.2).div(shorePixel.mul(2)), 0, 1))
+        .mul(lace.mul(0.7).add(0.3))
+        .mul(tongueStrong.mul(0.75).add(0.25))
+        .mul(fresh);
+      const water = thin
+        .mul(passed)
+        .mul(lace)
+        .mul(smoothstep(0.15, 0.5, strength));
+      rows.assign(
+        max(
+          rows,
+          max(edge, water)
+            .mul(breaking)
+            .mul(clamp(tideAt.w, 0, 1)),
+        ),
+      );
+    });
+    // In a strong wind crests break out at sea.
+    const caps = smoothstep(RIPPLES.caps[0], RIPPLES.caps[1], windSpeed)
+      .mul(ripplesOn)
+      .mul(sea)
+      .mul(smoothstep(1.5, 4, depth))
+      .toVar();
+    caps.mulAssign(
+      smoothstep(0.76, 0.92, band.mul(0.45).add(fineTone.mul(0.4)).add(gusts.mul(0.8)).add(0.12)),
+    );
+    const foam = clamp(max(max(white, caps.mul(0.8)), max(max(surf, rows), ringed)), 0, 1).toVar();
     const foamColor = mix(
       vec3(...look.foamShade),
       vec3(...look.foam),
@@ -648,7 +907,13 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     const sky = water
       .mirroredSky(normal, v, up, at)
       .mul(fresnel)
-      .mul(fineTone.mul(0.3).add(broadTone.mul(0.5)).add(0.6));
+      .mul(
+        mix(
+          float(1),
+          fineTone.mul(0.3).add(broadTone.mul(0.5)).add(0.6),
+          mix(float(1), quiet, standing),
+        ),
+      );
     const sun = L.sunDirection;
     const half = normalize(v.add(sun));
     const nDotL = max(dot(normal, sun), 0);
@@ -682,12 +947,38 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       .toVar();
     const wet = matt.mul(float(1).sub(fresnel.mul(mirror))).add(sky.add(glint).mul(mirror));
 
-    return vec4(L.applyAerial(wet as unknown as V3, apIn as V3, apTr as V3), alpha);
+    // Past the water's edge lies the film a tongue has left, nowhere on the water itself.
+    const drawn = wet.toVar();
+    If(film.greaterThan(0), () => {
+      const sand = L.shadeDiffuse(vec3(...look.washed) as V3, up, relative, at, RAMP.lambert);
+      drawn.assign(mix(sand, wet, clamp(covered.div(max(film, 1e-3)), 0, 1)));
+    });
+    return vec4(L.applyAerial(drawn as unknown as V3, apIn as V3, apTr as V3), alpha);
   })();
 
   return {
     material: m,
-    uniforms: { tide, clock },
+    uniforms: {
+      tide,
+      clock,
+      wind,
+      windSpeed,
+      rain,
+      waves: wavesOn,
+      ripples: ripplesOn,
+      rings: ringsOn,
+    },
+    shared: {
+      stand,
+      tide: tideAt,
+      water: waterAt,
+      flow: flowAt,
+      place: placeAt,
+      dualS,
+      dualT,
+      brush,
+      breeze,
+    },
     dispose() {
       m.dispose();
       brush.dispose();

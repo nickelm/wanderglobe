@@ -3091,7 +3091,7 @@ World track, by Niklas's brief of 2026-12-23: rivers, streams, lakes and coasts 
 - A waterfall reads as one curtain, without the dark patch and the flat edge.
 - Seven review places stand before the older 23, which were laid out again on generator 41. A review place can set the world's clock (`clock`), so that a coast opens at low or at high tide.
 
-**Open.** The frame time on a real GPU, and the surface judged in motion there. The painted water is still shaded under it. Reflections of banks and trees and ripples from wind and rain are missing. Whether phones draw it waits for the measurement.
+**Open.** The frame time on a real GPU, and the surface judged in motion there. The painted water is still shaded under it. The mirror shows only what is on the screen, and the waves do not bend toward the shore. Whether phones draw it waits for the measurement.
 
 ### WP-2.167 The straight cuts in the ground
 
