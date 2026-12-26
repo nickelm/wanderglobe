@@ -855,7 +855,7 @@
       "package": "WP-2.162",
       "date": "2026-12-26",
       "name": "shore towns: Giosrevo and its coves",
-      "look": "Two coves lie before the town, at the bottom of the view and at the left. The town grows on a rise behind them; it is a port, but has no harbor yet (WP-2.201).",
+      "look": "Two coves lie before the town, at the bottom of the view and at the left. The town grows on a rise behind them; since WP-2.201 its streets come down to a harbor on the cove.",
       "cam": "-53.090105,-156.889094,480.00,0.00,-15.00,50.0",
       "view": "cam"
     },
@@ -864,7 +864,7 @@
       "package": "WP-2.162",
       "date": "2026-12-26",
       "name": "shore towns: Krakoz above its bay",
-      "look": "A port city on the river that runs into the bay. It has one quay, on the river; quays and jetties on the bay follow in WP-2.201.",
+      "look": "A port city on the river that runs into the bay. It has a quay on the river and, since WP-2.201, a harbor on the bay.",
       "cam": "29.125227,-163.515811,320.00,180.00,-14.00,50.0",
       "view": "cam"
     },
@@ -873,7 +873,7 @@
       "package": "WP-2.162",
       "date": "2026-12-26",
       "name": "shore towns: Pevaina, the largest port",
-      "look": "The tidal channel runs along the city's wall. Its warehouses stand beside the channel, 400 m from the open sea; quays and jetties follow in WP-2.201.",
+      "look": "The tidal channel runs along the city's wall. Its warehouses stand beside the channel, 400 m from the open sea. It has no jetties: the older town planner draws it (D-1262).",
       "cam": "12.565325,74.414463,380.00,270.00,-14.00,50.0",
       "view": "cam"
     },
