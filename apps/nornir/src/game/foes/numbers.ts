@@ -1,46 +1,44 @@
 /**
  * The foes' numbers (WP-2.161, P-054), in one table as `COMBAT` and `WOLVES` are, so they are
  * tuned in one place. SI throughout (Rule 1): meters, seconds, radians; health is points. Every
- * figure is a tuning value, proposed by this package and Niklas's to confirm in play.
+ * figure is a tuning value, but for health and damage.
  *
  * A row (`FoeNumbers`) is one variant: a kind, or a kind on one of its peoples' bodies. The
  * varg's and the jättevarg's numbers are the wolves' (`../wolves/numbers.ts`).
  *
- * One with weapons has its damage a second and its wind-up here; the blow and the time from one to
- * the next follow from the weapons in its hands and its people's attributes (`../rules`, WP-2.172).
- * They stand here for the weapons that most of the row carry:
+ * One of a people has a class and a level, and its health and damage a second follow from them and its
+ * people's attributes (`foeBuild`, D-1216), as the player's do: no row has a figure of its own. The
+ * blow and the time from one to the next follow from the weapons in its hands (`../rules`, WP-2.172).
+ * The draug and the bjära are of no class, and theirs are here.
  *
- * | Variant           | Health | A second | With            | Blow     | Every  | Wind-up | Stands | Chase   |
- * | ----------------- | ------ | -------- | --------------- | -------- | ------ | ------- | ------ | ------- |
- * | rövare, människa  | 110    | 6.8      | a sword         | 21 to 30 | 3.53 s | 0.5 s   | 1.4 m  | 7.5 m/s |
- * | rövare, dvärg     | 180    | 7.5      | an axe          | 25 to 35 | 3.80 s | 0.7 s   | 1.3 m  | 6.0 m/s |
- * | rövare, alv       | 95     | 7.1      | a sword         | 21 to 29 | 3.42 s | 0.4 s   | 1.8 m  | 8.6 m/s |
- * | rövare, vätte     | 40     | 3.3      | a dagger        | 6 to 9   | 2.30 s | 0.45 s  | 1.0 m  | 7.1 m/s |
- * | rövare, troll     | 280    | 8.3      | a maul          | 53 to 75 | 5.67 s | 0.8 s   | 2.2 m  | 6.0 m/s |
- * | bärsärk, människa | 235    | 6.4      | two axes        | 21 to 30 | 3.72 s | 0.5 s   | 1.4 m  | 7.5 m/s |
- * | bärsärk, dvärg    | 350    | 6.6      | two axes        | 22 to 31 | 3.80 s | 0.7 s   | 1.3 m  | 6.0 m/s |
- * | bärsärk, alv      | 185    | 5.1      | two axes        | 16 to 22 | 3.61 s | 0.4 s   | 1.8 m  | 8.6 m/s |
- * | bärsärk, vätte    | 80     | 2.4      | two axes        | 8 to 11  | 3.65 s | 0.45 s  | 1.0 m  | 7.1 m/s |
- * | bärsärk, troll    | 380    | 8.2      | two axes        | 32 to 44 | 3.91 s | 0.8 s   | 2.2 m  | 6.0 m/s |
- * | ulvhedin          | as the bärsärk of its people, with 1.05 times its health (245, 370, 195, 85 and 400) and   |
- * |                   | damage a second (6.7, 6.9, 5.4, 2.5 and 8.6); most with a sword and a dagger, a människa's |
- * |                   | 17 to 24 every 2.94 s                                                                      |
- * | galtbärsärk       | as the bärsärk of its people, with 1.35 times its health (315, 475, 250, 110 and 515),    |
- * |                   | 1.05 times its damage a second (6.7, 6.9, 5.4, 2.5 and 8.6) and two maces; it rages from   |
- * |                   | the first and charges at 25 m/s (`COMBAT.charge`)                                          |
- * | draug             | 260    | 7.5      | a greatsword    | 35 to 49 | 4.61 s | 1.0 s   | 2.0 m  | 3.2 m/s |
- * | bjära             | 18     | its bite |                 | 3 to 5   | 1.5 s  | 0.4 s   | 0.2 m  | 7.5 m/s |
+ * No kind has a level (D-1238): the place a group is spawned at gives it one, any it likes, and a row
+ * is at the plain one (`PLAIN`, 30) until then. `atLevel` makes a row of another level of it.
+ *
+ * | At level 30                | Class     | Health                              | A second | Wind-up |
+ * | -------------------------- | --------- | ----------------------------------- | -------- | ------- |
+ * | rövare, bärsärk, ulvhedin, | lightTank | 595, dvärg 648, alv 542, vätte 569, | 23.5     | 0.5 s   |
+ * | galtbärsärk                |           | troll 621                           |          |         |
+ * | huskarl                    | tank      | 606, dvärg 658, alv 553, vätte 579, | 24.5     | 0.5 s   |
+ * |                            |           | troll 632                           |          |         |
+ * | draug                      |           | 780                                 | 22.5     | 1.0 s   |
+ * | bjära                      |           | 54                                  | its bite | 0.4 s   |
+ *
+ * A dvärg winds up for 0.7 s, an alv for 0.4 s, a vätte for 0.45 s and a troll for 0.8 s, whatever the
+ * kind.
  *
  * _Stands_ is how far from its target a foe stands to fight, between the bodies. It begins a blow at
  * 3.5 m, as the player does (the bjära, with its teeth, at 0.6 m), and closes in as the blow comes. A
  * wind-up is the drawing's time from the start of a swing to the hit: nobody steps out of a blow
  * (D-1066).
  *
- * Against the player's 200 health, 9 m/s run and about 19 damage a second (`COMBAT`): a människa
- * rövare falls in about 6 s, a dvärg in 7, an alv in 6, a vätte in 2 and a troll in 13; a player
- * who runs gets away from all of them but one that rages, and from no blow that has begun.
+ * Every people moves alike (D-1214): what tells one from another is its attributes and how it stands
+ * and winds up.
+ *
+ * How long each lasts against a player of level 30, and what it costs: `foesBalance.test.ts`.
  */
-import { COMBAT, SHAPE_RULE } from '../combat';
+import { COMBAT, SHAPE_RULE, STAG_RULE } from '../combat';
+import { build, buildPerSecond, PLAIN, shareAt } from '../classes';
+import type { ClassId } from '../classes';
 import type { ArmorWeight, OffHandClass, WeaponClass } from '../items';
 import type { FoeKindId } from './kinds';
 
@@ -76,8 +74,23 @@ export interface TeethBlow {
   damage: readonly [number, number];
 }
 
+/**
+ * What a member of a people is (D-1216): its class and level, and from them and its people's
+ * attributes its health and damage a second, by the rule the player goes by (`build`).
+ */
+export interface FoeBuild {
+  class: ClassId;
+  level: number;
+  health: number;
+  blow: WeaponBlow;
+}
+
 /** One variant's numbers. */
 export interface FoeNumbers {
+  /** Of one of a people; left out for a being that is none's (the draug, the bjära). */
+  class?: ClassId;
+  /** The level the numbers are for; the plain one (`PLAIN`) when left out. */
+  level?: number;
   health: number;
   /** Health back each second out of combat, as a share of the most. */
   regen: number;
@@ -164,10 +177,8 @@ export interface FoeNumbers {
 }
 
 /** What every two-legged foe shares unless its row says otherwise: a människa's body. */
-const TWO_LEGGED: FoeNumbers = {
-  health: 110,
+const TWO_LEGGED: Omit<FoeNumbers, 'health' | 'blow'> = {
   regen: 0.02,
-  blow: { perSecond: 6.8 },
   swing: { windup: 0.5, arc: 120 * DEG, reach: REACH },
   stand: 1.4,
   group: { min: 1, max: 3, usual: 2, home: 8, assist: 20 },
@@ -213,40 +224,64 @@ export type FoeVariant =
   | 'galtbarsark.alv'
   | 'galtbarsark.vatte'
   | 'galtbarsark.troll'
+  | 'huskarl'
+  | 'huskarl.dvarg'
+  | 'huskarl.alv'
+  | 'huskarl.vatte'
+  | 'huskarl.troll'
   | 'draug'
   | 'bjara';
+
+/** The numbers a class, a level and a people give; nothing else about a people counts (D-1216). */
+export function foeBuild(of: ClassId, level: number, people: string): FoeBuild {
+  const b = { class: of, level, people };
+  return {
+    class: of,
+    level,
+    health: build(b).health,
+    blow: { perSecond: buildPerSecond(b, ['sword']) },
+  };
+}
+
+/** A row's numbers for a group of `level`: by its class and people, or its share of the table's. */
+export function atLevel(row: FoeNumbers, level: number, people?: string): FoeNumbers {
+  if (row.class && people) return { ...row, ...foeBuild(row.class, level, people) };
+  const share = shareAt(level);
+  const { blow } = row;
+  return {
+    ...row,
+    level,
+    health: Math.round(row.health * share.health),
+    blow:
+      'interval' in blow
+        ? { ...blow, damage: [blow.damage[0] * share.blow, blow.damage[1] * share.blow] }
+        : { perSecond: blow.perSecond * share.blow },
+  };
+}
 
 /** The bärsärkar, a row a people. */
 const BARSARKAR = {
   /**
-   * A raging människa with a weapon in each hand; its roar, rage and spent are `rage` below. Its
-   * health, 2.1 times its rövare's, leaves it some rage to show. Its damage a second is a little
-   * under its rövare's, for its rage has more than made up for it by the first blow that lands
-   * (D-1065).
+   * A raging människa with a weapon in each hand; its roar, rage and spent are `rage` below.
    */
   barsark: {
     ...TWO_LEGGED,
-    health: 235,
-    blow: { perSecond: 6.4 },
+    ...foeBuild(PLAIN.class, PLAIN.level, 'human'),
     swing: { windup: 0.5, arc: 120 * DEG, reach: REACH },
     stand: 1.4,
     group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
     gear: { weapon: 'oneHanded', offHand: 'oneHanded', weight: 'leather', wear: 0.3 },
   },
   /**
-   * The bärsärkar of the other peoples (D-1029): each has 1.95 times the health of its people's
-   * rövare, in leather with a weapon in each hand. How it moves, reaches, turns and winds up is
-   * its people's. The troll alone has less health than that: see its row.
+   * The bärsärkar of the other peoples (D-1029), in leather with a weapon in each hand. How each
+   * reaches, turns and winds up is its people's.
    */
   'barsark.dvarg': {
     ...TWO_LEGGED,
-    health: 350,
-    blow: { perSecond: 6.6 },
+    ...foeBuild(PLAIN.class, PLAIN.level, 'dvarg'),
     swing: { windup: 0.7, arc: 120 * DEG, reach: REACH },
     stand: 1.3,
     group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
-    speed: { chase: 6, walk: 2, back: 2, flee: 6, circle: 2.4 },
-    accel: 7,
     turnRate: 5,
     body: { climb: 40 * DEG, step: 0.3, stepDown: 0.3, probe: 0.6, footprint: 0.5, wade: 0.7 },
     flee: { below: 0, for: 0, far: 0 },
@@ -254,14 +289,11 @@ const BARSARKAR = {
   },
   'barsark.alv': {
     ...TWO_LEGGED,
-    health: 185,
-    blow: { perSecond: 5.1 },
+    ...foeBuild(PLAIN.class, PLAIN.level, 'alv'),
     swing: { windup: 0.4, arc: 120 * DEG, reach: REACH },
     stand: 1.8,
     group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
     aggro: { day: 20, night: 26, every: 0.2 },
-    speed: { chase: 8.6, walk: 2.8, back: 2.8, flee: 8.6, circle: 3.5 },
-    accel: 14,
     turnRate: 11,
     body: { climb: 40 * DEG, step: 0.4, stepDown: 0.35, probe: 0.6, footprint: 0.5, wade: 1.05 },
     flee: { below: 0.4, for: 4, far: 12 },
@@ -269,32 +301,21 @@ const BARSARKAR = {
   },
   'barsark.vatte': {
     ...TWO_LEGGED,
-    health: 80,
-    blow: { perSecond: 2.4 },
+    ...foeBuild(PLAIN.class, PLAIN.level, 'vatte'),
     swing: { windup: 0.45, arc: 120 * DEG, reach: REACH },
     stand: 1,
     group: { min: 1, max: 4, usual: 2, home: 8, assist: 20 },
-    speed: { chase: 7.1, walk: 2.4, back: 2.4, flee: 7.1, circle: 2.8 },
-    accel: 12,
     turnRate: 10,
     body: { climb: 40 * DEG, step: 0.25, stepDown: 0.3, probe: 0.4, footprint: 0.3, wade: 0.55 },
     flee: { below: 0.4, for: 8, far: 20 },
     gear: { weapon: 'oneHanded', offHand: 'oneHanded', weight: 'leather', wear: 0.6 },
   },
-  /**
-   * By the others' rule it would have 545 health, and whoever stands before it would lose every
-   * time: its critical hits are 52 to 133, one every 3.9 s. With 380 one who stands wins about half
-   * of the fights and is all but dead after them.
-   */
   'barsark.troll': {
     ...TWO_LEGGED,
-    health: 380,
-    blow: { perSecond: 8.2 },
+    ...foeBuild(PLAIN.class, PLAIN.level, 'troll'),
     swing: { windup: 0.8, arc: 120 * DEG, reach: REACH },
     stand: 2.2,
     group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
-    speed: { chase: 6, walk: 2, back: 2, flee: 6, circle: 2.4 },
-    accel: 6,
     turnRate: 2,
     slot: STAYS,
     body: { climb: 40 * DEG, step: 0.55, stepDown: 0.5, probe: 0.9, footprint: 0.8, wade: 1.5 },
@@ -303,45 +324,32 @@ const BARSARKAR = {
   },
 } satisfies Partial<Record<FoeVariant, FoeNumbers>>;
 
-/**
- * An ulvhedin against a bärsärk of its people: a twentieth more health, so that all five are about
- * as hard as their bärsärkar (D-1036), and since WP-2.172 a twentieth more damage a second, for the
- * sword and dagger that most have are the lighter pair, and the bear's few heavy hits fell a player
- * more often than as much in many (D-1065).
- */
-const ULVHEDIN = { health: 1.05, blow: 1.05 };
+type BarsarkRow = FoeNumbers & FoeBuild;
 
 /**
- * The ulvhednar (WP-2.169), by one rule from the bärsärkar: each is its people's bärsärk, wind-up,
- * pace, reach and all, with `ULVHEDIN.health` times the health, to the nearest 5, and
- * `ULVHEDIN.blow` times the damage a second, to the nearest tenth. What else sets them apart is
+ * The ulvhednar (WP-2.169): each is its people's bärsärk in every number. What sets them apart is
  * their weapons and their shapes' gifts (`SHAPE_GIFTS`).
  */
-const ulvhedin = (barsark: FoeNumbers & { blow: WeaponBlow }): FoeNumbers => ({
-  ...barsark,
-  health: 5 * Math.round((barsark.health * ULVHEDIN.health) / 5),
-  blow: { perSecond: Math.round(10 * barsark.blow.perSecond * ULVHEDIN.blow) / 10 },
-});
+const ulvhedin = (barsark: BarsarkRow): FoeNumbers => ({ ...barsark });
+
+/** The galtbärsärkar (WP-2.170): each is its people's bärsärk, and is roused at once. */
+const galtbarsark = (barsark: BarsarkRow): FoeNumbers => ({ ...barsark, atOnce: true });
 
 /**
- * A galtbärsärk's health and damage a second against those of a bärsärk of its people, so that for
- * one who stands and strikes with styles at once it is about as hard; with the swing the människa's
- * and the alv's cost about 30 of 200 health more (D-1071). It rages from the first blow to the
- * last, and each hurts it half as much again; the bärsärk is calm until it is hurt and then strikes
- * half again as hard. The charge weighs nothing in such a fight.
+ * The huskarlar (WP-2.171, D-1206): each moves, reaches and winds up as its people's bärsärk does,
+ * at the same level and of the tank's class. It never flees, and it is in mail; a troll, whom none
+ * fits, in hides. The row has the shield; about half have a two-handed weapon in its place (`arms`
+ * in `looks.ts`). Until there are blocks (P-066, part B) a shield does nothing.
  */
-const GALTBARSARK = { health: 1.35, blow: 1.05 };
-
-/**
- * The galtbärsärkar (WP-2.170), by one rule from the bärsärkar: each is its people's bärsärk,
- * wind-up, pace, reach and all, with `GALTBARSARK.health` times the health, to the nearest 5, and
- * `GALTBARSARK.blow` times the damage a second, to a tenth, and is roused at once.
- */
-const galtbarsark = (barsark: FoeNumbers & { blow: WeaponBlow }): FoeNumbers => ({
+const huskarl = (
+  barsark: BarsarkRow,
+  people: string,
+  weight: ArmorWeight = 'mail',
+): FoeNumbers => ({
   ...barsark,
-  health: 5 * Math.round((barsark.health * GALTBARSARK.health) / 5),
-  blow: { perSecond: Math.round(10 * barsark.blow.perSecond * GALTBARSARK.blow) / 10 },
-  atOnce: true,
+  ...foeBuild('tank', barsark.level, people),
+  flee: { below: 0, for: 0, far: 0 },
+  gear: { weapon: 'oneHanded', offHand: 'shield', weight, wear: 0.2 },
 });
 
 export const FOES = {
@@ -354,79 +362,65 @@ export const FOES = {
   burst: 1.5,
   variants: {
     /** A människa who robs, in twos and threes, with a one-handed weapon. */
-    rovare: TWO_LEGGED,
+    rovare: { ...TWO_LEGGED, ...foeBuild(PLAIN.class, PLAIN.level, 'human') },
     /**
-     * A dvärg who robs: in mail behind a shield, with an axe, one or two of them. It takes long to
-     * fell, stands where it stands and never flees; it is slow to come and slower to turn than a
+     * A dvärg who robs: in mail behind a shield, with an axe, one or two of them. It takes longer
+     * to fell, stands where it stands and never flees; it is slow to come and slower to turn than a
      * människa, and its heavy blow is slow to fall.
      */
     'rovare.dvarg': {
       ...TWO_LEGGED,
-      health: 180,
-      blow: { perSecond: 7.5 },
+      ...foeBuild(PLAIN.class, PLAIN.level, 'dvarg'),
       swing: { windup: 0.7, arc: 120 * DEG, reach: REACH },
       stand: 1.3,
       group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
-      speed: { chase: 6, walk: 2, back: 2, flee: 6, circle: 2.4 },
-      accel: 7,
       turnRate: 5,
       body: { climb: 40 * DEG, step: 0.3, stepDown: 0.3, probe: 0.6, footprint: 0.5, wade: 0.7 },
       flee: { below: 0, for: 0, far: 0 },
       gear: { weapon: 'oneHanded', type: 'axe', offHand: 'shield', weight: 'mail', wear: 0.3 },
     },
     /**
-     * An alv who robs: in leather with a sword, in pairs. It is nearly as fast as the player's run,
+     * An alv who robs: in leather with a sword, in pairs. It
      * sees farther than the others and stands farther off than a människa, strikes sooner than the
      * others with the same sword, and gives ground at 40% of its health, to come back soon.
      */
     'rovare.alv': {
       ...TWO_LEGGED,
-      health: 95,
-      blow: { perSecond: 7.1 },
+      ...foeBuild(PLAIN.class, PLAIN.level, 'alv'),
       swing: { windup: 0.4, arc: 120 * DEG, reach: REACH },
       stand: 1.8,
       aggro: { day: 20, night: 26, every: 0.2 },
-      speed: { chase: 8.6, walk: 2.8, back: 2.8, flee: 8.6, circle: 3.5 },
-      accel: 14,
       turnRate: 11,
       body: { climb: 40 * DEG, step: 0.4, stepDown: 0.35, probe: 0.6, footprint: 0.5, wade: 1.05 },
       flee: { below: 0.4, for: 4, far: 12 },
       gear: { weapon: 'oneHanded', type: 'sword', offHand: 'none', weight: 'leather', wear: 0.2 },
     },
     /**
-     * A vätte who robs: weak alone, in worn-out leather with a knife, so there are four or five to
-     * a band, and they stand all round whom they rob. Its speeds are the människa's by the vätte's
-     * gait (0.95).
+     * A vätte who robs, in worn-out leather with a knife. A band may be of five, who stand all round
+     * whom they rob.
      */
     'rovare.vatte': {
       ...TWO_LEGGED,
-      health: 40,
-      blow: { perSecond: 3.3 },
+      ...foeBuild(PLAIN.class, PLAIN.level, 'vatte'),
       swing: { windup: 0.45, arc: 120 * DEG, reach: REACH },
       stand: 1,
-      group: { min: 1, max: 5, usual: 4, home: 8, assist: 20 },
-      speed: { chase: 7.1, walk: 2.4, back: 2.4, flee: 7.1, circle: 2.8 },
-      accel: 12,
+      group: { min: 1, max: 5, usual: 2, home: 8, assist: 20 },
       turnRate: 10,
       body: { climb: 40 * DEG, step: 0.25, stepDown: 0.3, probe: 0.4, footprint: 0.3, wade: 0.55 },
       flee: { below: 0.4, for: 8, far: 20 },
       gear: { weapon: 'oneHanded', type: 'dagger', offHand: 'none', weight: 'leather', wear: 0.8 },
     },
     /**
-     * A troll who robs: alone, a two-handed club, 0.7 by 2.9 m. Its speeds are the människa's by
-     * the troll's gait (0.8); it never flees. It is slow to turn, slower than a player who runs
+     * A troll who robs: alone, a two-handed club, 0.7 by 2.9 m. It never flees. It is slow to turn, slower than a player who runs
      * goes round it (2 rad/s at 4.5 m, 3 at 3 m), and alone it turns where it stands, so that its
      * blows wait until it has come round.
      */
     'rovare.troll': {
       ...TWO_LEGGED,
-      health: 280,
-      blow: { perSecond: 8.3 },
+      ...foeBuild(PLAIN.class, PLAIN.level, 'troll'),
       swing: { windup: 0.8, arc: 120 * DEG, reach: REACH },
       stand: 2.2,
       group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
-      speed: { chase: 6, walk: 2, back: 2, flee: 6, circle: 2.4 },
-      accel: 6,
       turnRate: 2,
       slot: STAYS,
       body: { climb: 40 * DEG, step: 0.55, stepDown: 0.5, probe: 0.9, footprint: 0.8, wade: 1.5 },
@@ -444,12 +438,17 @@ export const FOES = {
     'galtbarsark.alv': galtbarsark(BARSARKAR['barsark.alv']),
     'galtbarsark.vatte': galtbarsark(BARSARKAR['barsark.vatte']),
     'galtbarsark.troll': galtbarsark(BARSARKAR['barsark.troll']),
+    huskarl: huskarl(BARSARKAR.barsark, 'human'),
+    'huskarl.dvarg': huskarl(BARSARKAR['barsark.dvarg'], 'dvarg'),
+    'huskarl.alv': huskarl(BARSARKAR['barsark.alv'], 'alv'),
+    'huskarl.vatte': huskarl(BARSARKAR['barsark.vatte'], 'vatte'),
+    'huskarl.troll': huskarl(BARSARKAR['barsark.troll'], 'troll', 'leather'),
     /** The dead who will not lie still: strong and slow; its day and night are `draug` below. */
     draug: {
       ...TWO_LEGGED,
-      health: 260,
+      health: 780,
       regen: 0.05,
-      blow: { perSecond: 7.5 },
+      blow: { perSecond: 22.5 },
       swing: { windup: 1, arc: 150 * DEG, reach: REACH },
       stand: 2,
       group: { min: 1, max: 3, usual: 1, home: 6, assist: 20 },
@@ -464,9 +463,9 @@ export const FOES = {
     /** A hare of yarn that flees more than it fights; its own rules are `bjara` below. */
     bjara: {
       ...TWO_LEGGED,
-      health: 18,
+      health: 54,
       capsule: { radius: 0.2, height: 0.4 },
-      blow: { interval: 1.5, damage: [3, 5] },
+      blow: { interval: 1.5, damage: [9, 15] },
       swing: { windup: 0.4, arc: 120 * DEG, reach: 0.6 },
       stand: 0.2,
       group: { min: 1, max: 1, usual: 1, home: 12, assist: 0 },
@@ -499,6 +498,11 @@ export const FOES = {
     taken: 1.5,
     spent: { for: 6, speed: 0.6, haste: -1 / 3, taken: 1.5 },
   },
+  /**
+   * The huskarl's stag (`huskarl.ts`): at or under `below` of its own health in a fight it bellows,
+   * and `turn` s later it is in its shape, for as long and as seldom as `shape` has it.
+   */
+  huskarl: { below: 0.35, turn: 0.7, shape: STAG_RULE },
   /**
    * The draug's day and night: dormant in its ruin, by day it wakes only for a player within
    * `wake` m (the row's `aggro.day`), takes `rise` s to stand (the telegraph) and keeps within

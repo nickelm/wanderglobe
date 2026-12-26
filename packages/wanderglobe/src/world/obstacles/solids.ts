@@ -24,6 +24,7 @@ import type { Placement } from '../structures/bridges';
 import { ROPE } from '../structures/bridges';
 import type { BridgeRecord } from '../structures/bridgeRecords';
 import { PAVING, pavedKerb, pavedStations } from '../structures/paving';
+import { grownSolids } from './grownSolids';
 import { modelBox, modelShapes } from './shapes';
 import type { ModelShape } from './shapes';
 import { box, round } from './solid';
@@ -517,6 +518,10 @@ export function townSolids(
   const way = (a: number): Vec3d =>
     new Vec3d(0, 0, 0).addScaled(east, exact.cos(a)).addScaled(north, exact.sin(a));
   const near = (x: number, y: number, r: number) => exact.hypot(x - at.x, y - at.y) <= at.reach + r;
+  if (plan.grown) {
+    grownSolids(plan.grown, near, dir, way, put, mine);
+    return true;
+  }
   const down = OBSTACLE.townFoot;
   for (const c of collidersOf(plan)) {
     if (!near(c.x, c.y, 0) || !mine(dir(c.x, c.y))) continue;

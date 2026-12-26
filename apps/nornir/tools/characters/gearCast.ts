@@ -71,7 +71,7 @@ export function gearCast(n: number, styles = STYLES.length): GearCast[] {
       weapon,
       offHand,
       rarity: RARITIES[Math.floor(i / 4) % 5],
-      level: 5 + ((i * 17) % 60),
+      level: 3 + Math.floor(((i * 17) % 60) / 2),
     };
   });
 }

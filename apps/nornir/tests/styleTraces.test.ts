@@ -173,7 +173,7 @@ describe('the table', () => {
     }
     // The mark of a hit is drawn on whoever was struck.
     noBlood(CRITICAL_COLORS);
-    for (const shape of ['bear', 'wolf', 'boar']) noBlood(shapeMark(shape)!.colors);
+    for (const shape of ['bear', 'wolf', 'boar', 'stag']) noBlood(shapeMark(shape)!.colors);
     noBlood(CHARGE_TRACE.colors);
     expect(colors.size).toBe(ABILITY_IDS.length);
     const { strike, hamstring } = STYLE_TRACES;

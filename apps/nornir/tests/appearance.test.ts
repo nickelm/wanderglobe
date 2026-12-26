@@ -84,11 +84,12 @@ describe('the peoples', () => {
     }
   });
 
-  it('has a troll: huge, slow, of long strides, long-armed, stooped', () => {
+  it('has a troll: huge, of long strides, long-armed, stooped', () => {
     expect([troll.height.min, troll.height.max]).toEqual([2.6, 3.2]);
     expect(troll.surface.kind).toBe('bark');
     expect(troll.surface.moss).toBeGreaterThan(0);
-    expect(troll.gait.speed).toBeLessThan(1);
+    // It is as fast as anybody (D-1214).
+    for (const p of PEOPLES) expect(p.gait.speed, p.id).toBe(1);
     expect(strideFactor(troll)).toBeGreaterThan(1.3);
     expect(troll.posture.spine![0]).toBeGreaterThan(0);
     // The clips' legs are left alone, so its feet stay where they set them.

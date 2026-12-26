@@ -414,7 +414,9 @@ describe('settlement generator', () => {
   it('imports nothing of the renderer, the app or the workers', () => {
     const dir = join(__dirname, '../src/world/settlements');
     const banned = /from '(\.\.\/)+(render|app|workers|sandbox|viewer)\b|\/weather\//;
-    for (const f of readdirSync(dir)) {
+    // The grown planner's folder too.
+    const files = readdirSync(dir, { recursive: true, encoding: 'utf8' });
+    for (const f of files.filter((q) => q.endsWith('.ts'))) {
       const imports = readFileSync(join(dir, f), 'utf8')
         .split('\n')
         .filter((l) => /^import|^} from|^export .* from/.test(l));

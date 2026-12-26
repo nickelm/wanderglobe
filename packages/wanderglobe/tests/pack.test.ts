@@ -18,7 +18,7 @@ const manifest = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8')) as 
 
 /** What the tarball may hold: the `files` allowlist and what npm always adds. */
 const ALLOWED =
-  /^(dist\/|assets\/fonts\/|README\.md$|LICENSE$|THIRD_PARTY\.md$|CHANGELOG\.md$|package\.json$)/;
+  /^(dist\/|assets\/fonts\/|assets\/kits\/|README\.md$|LICENSE$|THIRD_PARTY\.md$|CHANGELOG\.md$|package\.json$)/;
 
 let files: string[] = [];
 
@@ -109,7 +109,7 @@ describe('the package', () => {
 
   it('imports the built entries that need no GPU or page in plain Node', () => {
     // Outside Vitest's transform: Node's own ESM loader reads dist/ as a consumer's would.
-    const urls = ['contract', 'core', 'edits', 'body', 'query'].map(
+    const urls = ['contract', 'core', 'edits', 'body', 'query', 'settlements'].map(
       (e) =>
         pathToFileURL(
           join(pkg, 'dist', manifest.exports[`./${e}`]!.default!.slice('./dist/'.length)),

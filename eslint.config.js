@@ -51,7 +51,7 @@ const NO_ENGINE_PATHS = {
  */
 const ENGINE_ENTRIES_ONLY = {
   regex:
-    '^@nickelm/wanderglobe(?!(/(contract|core|world|edits|body|query|profiles|render|weather|reference|dev|dev/viewer|dev/sandbox|dev/style\\.css|testing/[A-Za-z0-9_]+))?$)(/.*)?$',
+    '^@nickelm/wanderglobe(?!(/(contract|core|world|edits|body|query|settlements|profiles|render|weather|reference|dev|dev/viewer|dev/sandbox|dev/style\\.css|testing/[A-Za-z0-9_]+))?$)(/.*)?$',
   message:
     'Import Wanderglobe through its documented entries only (packages/wanderglobe/README.md): no deep path; a missing name goes on an entry.',
 };
@@ -85,9 +85,9 @@ const WORLD_THROUGH_CONTRACT = {
  * moves no bodies and asks no ground.
  */
 const GAME_THROUGH_CONTRACT = {
-  regex: '^@nickelm/wanderglobe(?!/(contract|edits|core|body|query)$)(/.*)?$',
+  regex: '^@nickelm/wanderglobe(?!/(contract|edits|core|body|query|settlements)$)(/.*)?$',
   message:
-    'Read the world through @nickelm/wanderglobe/contract (the graph and the height function), /edits, /core, /body and /query; add a missing fact to the graph builder and the contract.',
+    'Read the world through @nickelm/wanderglobe/contract (the graph and the height function), /edits, /core, /body, /query and /settlements; add a missing fact to the graph builder and the contract.',
 };
 const GRAPHICS_PACKAGES = [
   { name: 'three/webgpu', message: 'Headless layers must not depend on the renderer.' },

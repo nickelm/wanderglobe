@@ -104,7 +104,7 @@ it('draws the gear', async () => {
             weight,
             weapon: 'oneHanded',
             offHand: 'shield',
-            level: 40,
+            level: 20,
             rarity,
           }),
           label: rarity,
@@ -122,7 +122,7 @@ it('draws the gear', async () => {
         weight,
         weapon: 'twoHanded',
         offHand: 'none',
-        level: 40,
+        level: 20,
         rarity: 'rare',
       });
       const like = (wear: number, trim: TrimId) => ({
@@ -170,7 +170,7 @@ it('draws the gear', async () => {
           weight: (['cloth', 'leather', 'mail', 'plate'] as const)[i % 4],
           weapon,
           offHand,
-          level: 40,
+          level: 20,
           rarity: 'epic',
         }),
         label: `${weapon} ${offHand}`,

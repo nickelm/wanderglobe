@@ -155,7 +155,7 @@ Levels 1 to 5, mild climate, gentle slopes, a river, a small settlement, room fo
 
 ### D-034 · 2026-11-26 · holds · Level bands rise with road distance from the start, in zone-sized steps
 
-Distance is the shortest path along the road network on each continent; the curve is steep near home and flattens farther out, so the starting continent holds roughly the first half of the levels, other continents the higher bands and most shards, and the first sea crossing is a chapter break. Mobs far below the player's level are gray. Cap 100 (D-052); the curve's shape is open (P-002). (Section 9.)
+Distance is the shortest path along the road network on each continent; the curve is steep near home and flattens farther out, so the starting continent holds roughly the first half of the levels, other continents the higher bands and most shards, and the first sea crossing is a chapter break. Mobs far below the player's level are gray. Cap 50 (D-1240); the curve's shape is open (P-002). (Section 9.)
 
 ### D-035 · 2026-11-26 · holds · Travel and knowledge expand in steps
 
@@ -250,9 +250,11 @@ Brought forward 2026-12-18 by D-713 for the slice's four elements (compass ribbo
 
 Niklas's answers of 2026-11-26 to the proposal stubs; each proposal records the same decision.
 
-### D-052 · 2026-11-26 · holds · Level cap 100
+### D-052 · 2026-11-26 · superseded · Level cap 100
 
 Tentative: the cap is 100 and the curve's shape is decided in phase 4 against plots of level over road distance on real seeds. P-002.
+
+**Superseded** 2026-12-26 by D-1240: the cap is 50. That the curve's shape is decided in phase 4 holds.
 
 ### D-053 · 2026-11-26 · holds · A classic trinity of classes to start
 
@@ -6196,7 +6198,9 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Decided** 2026-12-23 (Niklas: "Agree with your recommendations for D-903 to D-925"): as recommended.
 
-### D-918 · 2026-12-23 · holds · A troll moves at 0.8 of a man's speed; the small peoples keep his
+### D-918 · 2026-12-23 · superseded · A troll moves at 0.8 of a man's speed; the small peoples keep his
+
+_Superseded by D-1214, 2026-12-25: every people moves as fast as a människa._ Its size of step, capsule and camera stand.
 
 **Question** (WP-2.148). The brief asks for a slow troll. It walks at 2.0 and runs at 7.2 m/s, starts and stops more slowly, jumps lower and steps higher, with a capsule and a camera of its size. The hill people keep 2.5 and 9 m/s, and the river people 0.95 of them, so that a small people is no handicap. A body of a man's size keeps WP-2.122's numbers exactly. **Recommendation.** Keep, and judge it in play.
 
@@ -6817,7 +6821,7 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 ### D-1034 · 2026-12-24 · holds · What each shape is good at, and the brandish
 
-**Decision** (Niklas, 2026-12-24): "Stag would maybe be more speed? Bear strength (crits), wolf may be swing speed, galt is charge, and stag is movement speed while turned?" Each hamn has one gift, on the one rule of time (D-1029): the bear strikes critical hits, the wolf swings faster, the boar charges, the stag moves faster while turned. So the stag is in, as our own invention, and critical hits are the bear's, no longer every shape's. The numbers wait for the shapes themselves. And: "When transforming to [bear], brandish weapons to the sky (just visual, don't slow auto-swing)": the weapons are thrust up as the shape is taken, by the drawing alone, and a blow that is due is neither delayed nor hidden by it. The names stand ("Names are good"), and the stylized, leaf-like fur is accepted. The two questions it left open, the order after the bear and whether a hamn is for good, are answered in D-1035. **Amended** the same day by D-1040: critical hits belong to the rage of every path, and the bear's gift is a heavier blow.
+**Decision** (Niklas, 2026-12-24): "Stag would maybe be more speed? Bear strength (crits), wolf may be swing speed, galt is charge, and stag is movement speed while turned?" Each hamn has one gift, on the one rule of time (D-1029): the bear strikes critical hits, the wolf swings faster, the boar charges, the stag moves faster while turned. So the stag is in, as our own invention, and critical hits are the bear's, no longer every shape's. The numbers wait for the shapes themselves. And: "When transforming to [bear], brandish weapons to the sky (just visual, don't slow auto-swing)": the weapons are thrust up as the shape is taken, by the drawing alone, and a blow that is due is neither delayed nor hidden by it. The names stand ("Names are good"), and the stylized, leaf-like fur is accepted. The two questions it left open, the order after the bear and whether a hamn is for good, are answered in D-1035. **Amended** the same day by D-1040: critical hits belong to the rage of every path, and the bear's gift is a heavier blow. **Amended** again 2026-12-25 by D-1205: the stag is the huskarl's and gives health, neither speed nor critical hits; the bärsärk's shapes are the bear, the wolf and the boar.
 
 ### D-1035 · 2026-12-24 · holds · A hamn is a path one chooses, and may choose anew
 
@@ -7208,6 +7212,59 @@ A stun lengthens the fight by about its own length and lets in up to one blow mo
 
 **Decided** (Niklas, 2026-12-25: "I'm signing off on your recommendations. Please continue."). Both stay.
 
+### D-1132 · 2026-12-25 · superseded · The stag's gift: 1.3 times the speed, and nothing else
+
+_Superseded by D-1205, 2026-12-25 (P-066):_ the stag is the huskarl's and gives health, as the original's does.
+
+**Question** (WP-2.171, D-1034). Niklas, 2026-12-24: "stag is movement speed while turned?" How much, and is speed all of it? **The code today:** in the hjorthamn a fighter moves at 1.3 times whatever its speed would be (`SHAPE_GIFTS.stag`, `Fighter.fleet`). A slow still holds it: a hamstring cut leaves it half of the 1.3. The critical hits are every shape's (D-1040).
+
+**Where 1.3 comes from.** It is Dark Age of Camelot's sprint: "Sprinting gives you a 30% bonus to your current velocity" ([Grab Bag, 2007-11-02](https://www.darkageofcamelot.com/grab-bag-november-2-2007/)) and "The normal player sprint speed is 130% of this value" ([Grab Bag, 2008-02-29](https://www.darkageofcamelot.com/grab-bag-february-29-2008/)). A sprint costs the original's player endurance; the stag has it free for its 30 s.
+
+**The original has a stag.** P-056 calls the stag our own invention, and as Norse lore it is. Camelot itself has one: its Hero of Hibernia can "morph into a large, intimidating stag, which gives a short burst of health" ([class page](https://www.darkageofcamelot.com/class-library-hero/)). The [Hero Guide](https://camelot.allakhazam.com/Hero_Guide.html) gives 20, 30, 40 or 50% more hit points by rank, once in 30 minutes, and no speed. Niklas chose speed before this was found.
+
+**Recommended:** speed alone. Each shape then keeps one gift, and the four stay apart: strength, haste, a charge, pace. Health in place of it, or a fifth more beside it, is a line in the table if Niklas wants the original's.
+
+**For the player** nothing moves by it yet: nobody but a foe takes a shape by the rules before the class arrives in phase 5, and the character controller then has to read `Fighter.speedFactor`.
+
+### D-1133 · 2026-12-25 · superseded · The hjortbärsärk bears the stag, and one who runs rouses it
+
+_Superseded by D-1206, 2026-12-25 (P-066):_ a foe huskarl bears it.
+
+**Question** (WP-2.171). Who bears the hjorthamn, and how does it fight? **The code today:** a foe kind of its own, `hjortbarsark`, of all five peoples, with the rage, the roar, the rest and the rule of time of the bärsärk. Speed is worth nothing against one who stands, so two things let it use its gift. It is roused as a bärsärk is, hurt or after 10 s, **and also as its target gets 3 m farther off than it has been in this chase**; and its leash is 150 m, where the others' is 100. It is told from the others before it changes by an oxblood or umber hide, clothes of heather, pine and chalk, and a sword in one hand and an axe in the other.
+
+**Its numbers.** 1.1 times the health of its people's bärsärk and 1.2 times its damage a second: about as hard for one who stands and strikes. Eighty fights of each over eight seeds, all won where no share is given; seconds and health left of 200:
+
+| One foe       | Styles at once: bärsärk | hjortbärsärk     | With the swing: bärsärk | hjortbärsärk     |
+| ------------- | ----------------------- | ---------------- | ----------------------- | ---------------- |
+| människa      | 9.2 s, 115 left         | 10.0 s, 118 left | 9.4 s, 149 left         | 10.1 s, 132 left |
+| dvärg         | 13.5 s, 85 left         | 14.8 s, 89 left  | 13.5 s, 95 left         | 15.1 s, 89 left  |
+| alv           | 6.5 s, 142 left         | 6.7 s, 144 left  | 7.5 s, 170 left         | 8.7 s, 158 left  |
+| vätte         | 4.0 s, 191 left         | 5.1 s, 189 left  | 4.6 s, 194 left         | 5.7 s, 190 left  |
+| troll         | 13.7 s, wins 63%        | 15.8 s, wins 63% | 14.2 s, wins 43%        | 16.3 s, wins 60% |
+| two människor | 17.0 s, wins 57%        | 18.0 s, wins 46% | 17.2 s, wins 85%        | 18.1 s, wins 70% |
+
+The share is the player's.
+
+**Who escapes.** The chase in its rage is 12.2 m/s for a människa, 14.0 for an alv, 11.5 for a vätte and 9.7 for a dvärg and a troll; the player runs at 9. The roar takes 1.6 s and gives a runner its start, so nobody is caught at once:
+
+| One who runs at 9 m/s                | människa           | alv   | vätte | dvärg, troll |
+| ------------------------------------ | ------------------ | ----- | ----- | ------------ |
+| as soon as it is seen, 8 m off       | caught after 123 m | 137 m | 141 m | not caught   |
+| from a fight of 3 s                  | caught after 99 m  | 42 m  | 23 m  | not caught   |
+| as the first, with a cut in the rage | escapes            |       |       |              |
+
+The människa's bärsärk catches none of these runners. With a leash of 100 m nearly all of them reached its end first, which is why it is 150. A dvärg and a troll gain about 0.7 m/s and would need a longer way than any leash gives.
+
+**The name** is provisional: hjortbärsärk, hjortbärsärkar, hjortbärsärken, hjortbärsärkarna, after the galtbärsärk.
+
+**Recommended:** all of it as built. The lesson it teaches is the opposite of the others': do not run from this one, or cut its legs first.
+
+### D-1134 · 2026-12-25 · holds · The stag has a body and a texture set of its own
+
+**Question** (WP-2.171). Does the hjorthamn get a mesh and textures of its own, as the wolf and the boar have, or a recolored body of another beast? **The code today:** its own. Antlers, long legs and a narrow muzzle come from no other beast's body. Near it has 14,406 triangles, in the middle 5,312, far 1,388, about as many as the boar; the files are 205 KB for the meshes and 305 KB for the textures. One more texture set is 11.2 MB on a desktop's GPU and 2.8 MB on a touch screen by the figure in `tools/characters/README.md`, not measured. **What it can hold:** sword and shield, and one or two one-handed weapons, clear the antlers in every stance and blow. A two-handed weapon grazes the right antler by 1 to 2 cm for 0.07 s in the wind-up of its third blow, which a clip of its own would cure. About half of the huskarlar have one. **Recommendation:** keep the body, and leave the graze until play shows it.
+
+**Decided** 2026-12-26 (Niklas: "I sign off ... stag fits well"). Holds as recommended.
+
 ### D-1118 · 2026-12-25 · holds · Footpaths and trails are laid after the start, nearest first
 
 **Question** (P-058 (1)). May footpaths and trails be laid nearest first, in place of D-582's eager build? **Recommendation.** Yes. One queue holds the links that remain; the place the player picks goes first, and the queue run to its end is the eager build. The finished record must equal the eager one byte for byte, held by a test that lays a seed in several orders. Supersedes D-582.
@@ -7280,6 +7337,8 @@ A stun lengthens the fight by about its own length and lets in up to one blow mo
 
 ### D-1151 · 2026-12-25 · holds · The classes' names
 
+_Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the besvärjare, the priest the helare._
+
 **Question** (P-003, Open 4). **Recommendation:** huskarl (tank), bärsärk (light tank), galdrare (mage), sejdare (summoner), gode or gydja (priest), bågskytt (archer), lönnmördare (assassin); the bases kämpe, trollkunnig, läkekunnig and smygare.
 
 **Decided** 2026-12-25 (Niklas: "Agree with your recommendations for the classes"). Holds as recommended.
@@ -7289,6 +7348,197 @@ A stun lengthens the fight by about its own length and lets in up to one blow mo
 **Question** (P-003, Open 5). None of the seven lives by charisma or empathy, two of the eight attributes (D-1037); in the original they are the skald's and the druid's. **Recommendation:** keep them, and add a skald and a priest of nature later as the first hybrids.
 
 **Decided** 2026-12-25 (Niklas: "Agree with your recommendations for the classes"). Holds as recommended.
+
+### D-1200 · 2026-12-25 · holds · How classes are designed
+
+**Question** (P-066). Niklas, 2026-12-25: "we are a bit piecemeal with the class design. Let's be deliberate and methodical." **The code today:** four shapes for the bärsärk and nothing for the other six classes. **Recommendation:** each class has one class of Dark Age of Camelot as its model, Midgard's where the realms differ; one sheet with the same fields for all seven; departures from the model only by a decision; every job in a group borne by somebody; shared parts built once. Models: Warrior, Berserker, Runemaster, Spiritmaster, Healer, Hunter, Shadowblade.
+
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1201 · 2026-12-25 · superseded · Fifty levels become a hundred
+
+**Question** (P-066). The original has 50 levels, Nornir 100. **Recommendation:** double every rank and level of the original; the class itself stays at 5 (D-1149). A level gives its own number times the class's figure in points, and rank n costs n, so a figure of 2 fills two lines with either count.
+
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+**Superseded** 2026-12-26 by D-1240: the cap is 50, so the original's ranks and levels hold as they stand.
+
+### D-1202 · 2026-12-25 · holds · A base class is a shared library
+
+**Question** (P-066). What is a base class beyond the first four levels? In the original, classes of one base share whole lists: the Runemaster's and the Spiritmaster's 56 spells of _Darkness_ and _Suppression_ are the same ([one](https://www.darkageofcamelot.com/class-library-runemaster/), [other](https://www.darkageofcamelot.com/class-library-spiritmaster/)). **Recommendation:** the base owns the lines its classes share, and a class adds its own.
+
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1203 · 2026-12-25 · holds · Weapon lines by weapon
+
+**Question** (P-066). P-003 has lines by hands: one-handed, two-handed with polearms. Midgard has them by weapon, and one training serves both sizes. **Recommendation:** sword, axe and hammer, each for one hand and for two; the spear, always for two, is the tank's polearm and the archer's weapon. This amends P-003's table of lines.
+
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1204 · 2026-12-25 · holds · The pattern of a style line
+
+**Question** (P-066). The original's 18 weapon lines learn a style at the same sixteen ranks and share out openings, follow-ups, taunts, stuns and snares in the same way (counted in P-066). **Recommendation:** every line of ours fills these sixteen places, with names of our own, and a test holds it to the pattern.
+
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1205 · 2026-12-25 · holds · The stag is the huskarl's and gives health
+
+**Question** (P-066). Niklas, 2026-12-25: "Stag form is good for heroes, yes. I guess we keep that." Read as the original's Hero, the tank of Hibernia. **The code today:** the stag is a fourth hamn of the bärsärk's rule, with 1.3 times the speed (D-1132). **Recommendation:** every huskarl has it from level 30, for 30 s in 30 min, with 20, 30, 40 and 50% more health at levels 30, 50, 70 and 90, as the [Hero](https://camelot.allakhazam.com/Hero_Guide.html) has at 15 to 45; no speed and no critical hits. Would replace D-1132 and amend D-1034.
+
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1206 · 2026-12-25 · holds · Which foe bears the stag
+
+**Question** (P-066). **The code today:** the hjortbärsärk, roused by one who runs (D-1133), made to give the speed a use. **Recommendation:** a foe huskarl in its place, with a shield or a two-handed weapon, no rage, and the shape when it is badly hurt. Would replace D-1133.
+
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1207 · 2026-12-25 · holds · Charge for every bärsärk
+
+**Question** (P-066). In the original all four light tanks have [Charge](https://www.darkageofcamelot.com/1121-live-patch-notes/) at 30 to 50: 15 s of running that nothing holds, every 15 min and at last every 90 s. **The code today:** only the galt has a charge, at one target (D-1070). **Recommendation:** every bärsärk has the original's from 60 to 100; the galt keeps its own from 5 as its gift; the hamnar are three, björn, varg and galt.
+
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1208 · 2026-12-25 · holds · The priest's third line is frid
+
+**Question** (P-066). P-003 gives the priest healing, strengthening and wards, and no class of the seven holds a crowd. The Healer's third line is Pacification: sleep, stuns, a slower swing, forgetting. **Recommendation:** that, as _frid_, the peace a gode upheld at the thing; wards go to strengthening.
+
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1209 · 2026-12-25 · holds · The summoner drains and has no bolt
+
+**Question** (P-066). P-003 gives the summoner a weaker bolt. No caster with a lasting pet has one in the original; the Spiritmaster and the Cabalist drain life. **Recommendation:** draining and curses beside the companion.
+
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1210 · 2026-12-25 · holds · The archer has a wolf
+
+**Question** (P-066). The realms' archers differ: the Hunter has a wolf and a spear, the Scout a shield, the Ranger two weapons. P-003 left it open. **Recommendation:** the Hunter's, by D-1200; the companion's code serves the summoner and the archer.
+
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1211 · 2026-12-25 · holds · The order, and what begins now
+
+**Question** (P-066). **Recommendation:** parts A to D of P-066 (classes as data, block, parry and evade, conditions and effects of styles, whom a foe attacks and guard) now, on the proving ground, as the combat rules were; they finish the huskarl and the bärsärk. Casting and what follows in phase 5: gode, galdrare, sejdare, bågskytt, lönnmördare.
+
+**Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
+
+### D-1212 · 2026-12-25 · holds · Runristare, besvärjare, helare
+
+**Question** (Niklas, 2026-12-25): "Galdare and Sejdare are not good. Other ideas from magic: runkarvare or trollkarl or spåmästare? Helare or læknir." D-1151 had galdrare, sejdare and gode. **Recommendation:** _runristare_ for the mage, the established word for one who carves runes; _besvärjare_ for the summoner, one who calls spirits by incantation; _helare_ for the priest, which needs no form for a woman. _Trollkarl_ would read as one of the trolls and names a man alone; _spåmästare_ sees the future, which neither class does, and is kept for a later seer.
+
+**Decided** 2026-12-25 (Niklas: "I agree with your recommendations"). Holds as recommended.
+
+### D-1213 · 2026-12-25 · holds · The huskarl that is met: when it turns, and how hard it is
+
+**Question** (WP-2.171, D-1205, D-1206). When is a huskarl "badly hurt", what does it do otherwise, and how strong is it? **The code today:**
+
+- **It turns** at 35% of its health, 0.7 s after it bellows, and fights on meanwhile: no blow of its own is delayed. It stands unwarded in that time, unlike a bärsärk that roars.
+- **The health** comes at once: a fifth of its full health on top of what it has left. After 30 s it keeps what it has, up to its own full health. The pages we read say how much health the original's stag gives and not what becomes of it afterward.
+- **It never flees**, wears mail (a troll hides, for no mail fits it), and has a shield with a sword, an axe or a mace (55%), or a greatsword, a greataxe or a maul. A shield does nothing until part B of P-066 brings the block.
+- **How hard it is** follows from D-1215 and no number of its own: its people's bärsärk's health, and 23/22 of its damage a second. Eighty fights of each over eight seeds; seconds, health left of 200, and the share won where it is not all:
+
+| One foe  | Styles at once: bärsärk | huskarl               | With the swing: bärsärk | huskarl               |
+| -------- | ----------------------- | --------------------- | ----------------------- | --------------------- |
+| människa | 9.2 s, 115 left         | 12.3 s, 111 left      | 9.4 s, 149 left         | 12.8 s, 108 left      |
+| dvärg    | 13.3 s, 85 left         | 19.5 s, 89 left       | 13.3 s, 95 left         | 19.9 s, 92 left       |
+| alv      | 6.6 s, 142 left         | 9.3 s, 147 left       | 7.6 s, 170 left         | 10.0 s, 144 left      |
+| vätte    | 4.0 s, 191 left         | 3.9 s, 188 left       | 4.5 s, 194 left         | 4.5 s, 193 left       |
+| troll    | 13.5 s, 30 left (63%)   | 20.6 s, 40 left (88%) | 14.0 s, 17 left (42%)   | 20.7 s, 36 left (81%) |
+
+**Recommendation:** as built, and measured again once part B gives its shield a use.
+
+**Decided** 2026-12-26 (Niklas: "I sign off ... stag fits well"). Holds as recommended.
+
+### D-1214 · 2026-12-25 · holds · Every people moves alike
+
+**Decision** (Niklas, 2026-12-25): "Movement speed should be the same, honestly; I can't stand running slow." Every people walks at 2.5, runs at 9 and swims at 4 m/s, and starts, stops and jumps alike; D-918's 0.8 for the troll and 0.95 for the vätte are gone. A troll's step stays higher, for its legs are longer. The foes of every people chase at a människa's 7.5 m/s and get going like it (they had 6 to 8.6). **What follows.** A blow begun lands less far off from one who runs, a troll's at 4.3 m between the bodies where it was up to 5.7; a troll no longer falls behind one who backs away from it. It still turns slowly, at 2 rad/s, which D-1066 leaves open.
+
+### D-1215 · 2026-12-25 · holds · A class strikes by the original's damage table
+
+**Decision** (Niklas, 2026-12-25): "warriors/huskarls ... are on a specific dmg table according to DAoC; more dmg than the others." P-066 had left the table out. A class has a factor for its weapons, and all else equal the blows of two classes are as their factors ([class damage potential](https://varnarok.games/dark-age-of-camelot/resources/class-damage-potential)): huskarl 23, which no other class of Midgard has; bärsärk 22; bågskytt 22 with the bow and 19 with sword, axe and spear; lönnmördare 18 with sword and axe; a mage 14 with a staff and 5 with any other weapon; the skald, should there be one, 19. Each class's sheet has its table (`CLASSES`, WP-2.195), and every fighter with a class goes by it. The health factor (P-003) is another table; huskarl and bärsärk share 22 there.
+
+### D-1216 · 2026-12-25 · holds · A people is its attributes, and nothing more
+
+**Decision** (Niklas, 2026-12-25): "there is nothing magic about a troll or vatte; they just have more or less strength, so their base damage is different." What a people adds to a fight comes from its attributes alone (`PEOPLE_ATTRIBUTES`): strength for the blow, constitution for health, quickness for the swing, dexterity for defense. **Today** that holds for the player. The foes' rows still give each people health and damage by hand: a vätte that robs has 40 health and a troll 280, where constitution would set them at 50 to 70. **When.** Part A of P-066 gives every fighter a class, a level and attributes, and the rows then follow from these: a band of vättar is weak by its level and not by its people. Until then the rows of the signed-off kinds stay; the huskarl's own exception for the troll is gone. **Built** with WP-2.195, 2026-12-26 (levels: D-1232).
+
+### D-1217 · 2026-12-25 · holds · A class of music: the skald
+
+**Question** (Niklas, 2026-12-25): "do we need a music class, like a bard or skald or minstrel?" The original has one a realm: the Bard, a healer with instruments who also quiets crowds; the Minstrel, half a rogue, who charms a beast; and the Skald, a fighter in chain whose songs quicken the group's run, heal between fights and add damage, and whose shouts wound and snare ([Skald](https://www.darkageofcamelot.com/class-library-skald/)). D-1152 put a skald after the seven. **Recommendation:** yes, the skald, as the eighth class. It is Midgard's (D-1200); it gives charisma a use, which no class of the seven has; and its song of travel helps a whole group, while the runristare's is one of many runes. Kämpe is its base, health 19 and damage 19, chain, a weapon with parry, one song at a time. It heals little and holds no foe, so it takes no other class's one thing. Its sheet is written with P-066's phase-5 parts, after the seven; parts A to D need nothing for it but that a class can sing while it fights.
+
+**Decided** 2026-12-26 (Niklas: "Skald is great"). Holds as recommended.
+
+### D-1218 · 2026-12-25 · holds · Huskarl or hirdman
+
+**Question** (Niklas, 2026-12-25): "warriors/huskarls (could also be hirdman)". Both are a lord's sworn men: the _huskarl_ one of his house, the _hirdman_ one of his _hird_, his retinue. **Recommendation:** huskarl stays the class. Hirdman goes to people in the world: the guards of a town's or a keep's lord, whatever their class.
+
+**Decided** 2026-12-26 (Niklas: "Nice about huskarl"). Holds as recommended.
+
+### D-1219 · 2026-12-26 · holds · Weapons are comically large
+
+**Decision** (Niklas, 2026-12-26): "Weapons should be comically large." What people hold is drawn far over its real size, as in the theme-park games Nornir follows; it is for the eye alone, and no reach, speed or damage changes by it. **Today** a sword, an axe or a shield is about life size, and 1.6 times that in a troll's hand. How much larger, and what that asks of the grips, the sheaths, the beasts' snouts and the traces, is WP-2.199's; it comes with pictures of several sizes to choose from.
+
+**The size** (Niklas, 2026-12-26): "Size 3 is good." Times life size: one-handed weapons 1.65, two-handed 1.55, shields and what else the off hand holds 1.35, bows 1.25, staves 1.2.
+
+## Decisions of WP-2.195, the classes as data
+
+### D-1232 · 2026-12-26 · superseded · Of which level are the foes of the proving ground?
+
+**Question.** Class, level and people give a foe its health and damage (D-1216), so a level has to be chosen for each. **Today** the player is a bärsärk of 60, whose 202 health and blows of 27 to 38 are what the player had before; whoever wears a hamn is of 60 too, the rövare of 40, and the vättar's bands of 14 (rövare), 20 (in a hamn) and 30 (huskarl, for the stag comes at 30). A troll and a människa of one kind are of one level. **What follows.** The troll loses much of what it had by hand: a rövare of 152 health in place of 280, a bärsärk of 229 in place of 380, and it no longer wins half of its fights. **Recommendation:** keep these. Where a troll should be a danger, the director or the page gives it a higher level.
+
+**Decided** 2026-12-26 (Niklas: "otherwise I agree with recommendations"). Superseded the same day by D-1238: no kind of foe is tied to a level.
+
+### D-1233 · 2026-12-26 · holds · What stands for armor until part B
+
+**Question.** The original divides a blow by the armor and the level of whoever is struck. There is no armor yet. **Today** one figure stands for it, 0.7665 (`LEVELS.through`), chosen so that a bärsärk of 60 strikes as hard as the player did (D-707); it is the same for every level and class. **What follows.** A foe ten levels lower is easier by its weapon and health alone, less than the original has it. **Recommendation:** keep it until part B, which replaces it.
+
+**Decided** 2026-12-26 (Niklas: "otherwise I agree with recommendations"). Holds as recommended.
+
+### D-1234 · 2026-12-26 · holds · The hamnar are no longer weighed against each other
+
+**Question.** D-1036, D-1065 and D-1071 gave the ulvhedin 1.05 and the galtbärsärk 1.35 times the health so that each was as hard as a bärsärk. D-1216 leaves no room for such figures, and they are gone. **Today,** at one level, a människa bärsärk leaves the player 91 of 200 health, an ulvhedin 127 and a galtbärsärk 143: the boar rages from the first blow, is hurt half as much again all the while, and falls in 5.5 s. **Recommendation:** leave it until parts B and C, which change every one of these fights. If the boar is still the weakest then, its gift is changed and not its health.
+
+**Decided** 2026-12-26 (Niklas: "otherwise I agree with recommendations"). Holds as recommended.
+
+### D-1235 · 2026-12-26 · holds · The characters of the five weapon lines
+
+**Question.** A line is sixteen places after the pattern (D-1204), and what gives a weapon its character is where they stand. **Today** (`classes/pattern.ts`): the sword answers a parry and leaves bleeding wounds; the axe strikes from behind and the side, with the heaviest chains; the hammer strikes from the front, stuns and slows the swing; the spear snares from every side; two weapons answer an evasion with quick chains. Nothing of it is played yet. **Recommendation:** accept them as the start of part C, which names the styles and gives them their numbers.
+
+**Decided** 2026-12-26 (Niklas: "otherwise I agree with recommendations"). Holds as recommended.
+
+### D-1236 · 2026-12-26 · holds · What no source gave the sheets
+
+**Question.** Some figures had to be ours. **Today:** the helare strikes with a hammer at 18, for the table has none for the Healer; its armor is cloth, leather from 5 and mail from 20; the lönnmördare evades from 5, 15, 25, 40, 55, 70 and 85; _Quick Cast_ comes with the class at 5; the points of the first four levels count at the class's own figure, so that nobody loses by them. **Recommendation:** keep them; each is marked in the sheet or here, and is looked at again as its part is built.
+
+**Decided** 2026-12-26 (Niklas: "otherwise I agree with recommendations"). Holds as recommended.
+
+### D-1237 · 2026-12-26 · holds · Backing away from two who roar
+
+**Question.** Against two bärsärkar of the player's level one who stands wins 1 fight in 20, and one who walks backward the whole time about 13: each stops to roar, falls behind, and comes on alone. Against one it saves up to a fifth of the player's health at some levels and nothing at others. Before WP-2.195 it made no difference with two (D-1066). **Recommendation:** leave it now. To pull a pair apart is a player's skill in the original too. Part C, with its snares, and part D, whom a foe attacks, are the place to look again.
+
+**Decided** 2026-12-26 (Niklas: "otherwise I agree with recommendations"). Holds as recommended.
+
+## Decisions of WP-2.203, the original's health and foes of any level
+
+### D-1238 · 2026-12-26 · holds · No kind of foe is tied to a level
+
+**Question** (WP-2.195). The foes' rows had levels: rövare 40, those in a hamn 60, vättar 14 to 30. **Decision** (Niklas, 2026-12-26): "as for rövare and vättar, I don't see how they are restricted to level ranges; don't we just have mob families that are generated as needed for whatever level range the zone we are in needs? Camps should make sense according to historian, but you could have a gnoll robber at L14 or a wild troll bruiser at L8." A kind is a family; the place a group is spawned at gives it a level, any it likes, whatever its people. Who camps where follows from the history (phase 3), and of which level from the zone (phase 4). **In the code** `SpawnOptions.level` and `PackOptions.level`, for every kind, the vargar, the draug and the bjära too; the proving ground has one level for all it starts. Supersedes the levels of D-1232.
+
+### D-1239 · 2026-12-26 · holds · Health is the original's, and its endgame is the measure
+
+**Question** (Niklas, 2026-12-26): "there are DAoC rules for how much health per con (which rises with level depending on class iirc); again, a caster at level 50 has around 1.5k health, a tank has 2.5k or so (with full spellcrafted armor)", "trolls are like 400 strength at 50", "we might scale this to level 100 (so you end up at the same numbers)". **Found.** WP-2.195 had the formula wrong. The [table's page](https://varnarok.games/dark-age-of-camelot/resources/class-hit-point-table) writes 20 + level × class value × constitution / 250, which gives a Warrior of 50 without items 385. The [players' calculator](https://daoctools.net/calculators/starting-stats) gives an Armsman 1,144. Read at 14 classes, levels and constitutions, it is 20 + level × value × (**150** + constitution) / 250, rounded down, with 1% more for a heavy tank for each level over 40; of one's own constitution a point under 50 counts double and one over 50 only with the next, and items and spells count whole. **The endgame** at the original's 50: items add up to 75 to an attribute and 200 health ([caps](https://camelot.allakhazam.com/wiki/DAoC_Race,_Resistances,_Classes_and_Stat_Cap_Formulas)), the two kinds of spells 62 and 93 ([buffs](https://daoctools.net/calculators/buff-cap)). With all of it a huskarl has 2,457 health, a runristare 1,452 and a troll 375 strength, before the points one places at birth: Niklas's figures. **Decision.** These are what our last level comes to, whichever that is (D-1240). Items and spells are not built; without them a huskarl of the last level has 1,144 and a runristare 608.
+
+### D-1240 · 2026-12-26 · holds · Fifty levels or a hundred?
+
+**Question** (Niklas, 2026-12-26): "maybe level 50 is a better level limit?" **Today** 100, "tentatively" (D-052), with two levels to one of the original's (D-1201); `design.md`, Section 9, says "around 100; the exact cap ... remain[s] open". **For 50:** every rank, level and figure of the original holds as it stands, and nobody has to halve or double; each level brings something, where at 100 every other one brings less; half as many bands to fill with zones, items and quests; the endgame's figures are the same. **For 100:** a level comes twice as often. **What it would change:** D-052 and D-1201; one figure in the classes' table (`perOriginal`) with the ranks and levels written in the sheets; the items' last level; Section 9 of `design.md` ("The level cap is 50; the shape of the curve remains open."); P-027's ten bands, of five levels each. Nothing saved holds a class or a level; an item saved above level 50 would come down to it. **Recommendation:** 50, now, before parts B to D write more ranks.
+
+**Decided** 2026-12-26 (Niklas: "make the level cap 50"). Holds as recommended: 50. Supersedes D-052's cap and D-1201.
+
+### D-1241 · 2026-12-26 · holds · What a beast's level is worth
+
+**Question.** A varg, a draug and a bjära have no class, and the original publishes no formula for its monsters. **Today** their tables give health and blow at level 30, and at another level the share of them that a bärsärk of the människor has at that level of its own (`shareAt`), so that a varg is as hard for one of its level at 7 as at 30. Styles grow with the weapon in the same way. **Recommendation:** keep it.
+
+**Decided** 2026-12-26 (Niklas: "Agree with your recos."). Holds as recommended.
 
 ## Decisions on P-067, footpaths that crisscross the land
 
@@ -7327,6 +7577,94 @@ A stun lengthens the fight by about its own length and lets in up to one blow mo
 **Question** (P-067 (6)). Where do the four packages stand in the world track's order? **Recommendation.** WP-2.191, the tracks, right after WP-2.174b, whose queue it uses; WP-2.192 to WP-2.194, the net, after WP-2.124b and WP-2.168. The trails and mesa country stay first.
 
 **Decided** 2026-12-25 (Niklas: "Accept P-067 with your recommendations"). Holds as recommended.
+
+## The grown settlements (2026-12-25)
+
+Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). The brief decides the architecture, the stages and the look; the entries below are what it left open. He signed the package off on 2026-12-26, and WP-2.207 (D-1183, D-1184, D-1186 to D-1189) the same day. WP-2.207 was WP-2.203 on its branch, a number `main` took first.
+
+### D-1170 · 2026-12-25 · holds · A settlement kit made by Blender scripts ships in the engine
+
+**Decision.** The engine loads one GLB per style pack from `assets/kits/`, made by Python scripts in `tools/settlementKit/` that Blender runs headless. This amends D-014 and D-698 for the settlement kit alone; every other engine model stays a JSON spec. The parts carry geometry, material slots and vertex colors, and no image textures. **Rationale.** The brief asks for Blender and for committed GLBs. The scripts keep the parts generated and reviewable as text, which was D-014's reason. By Rule 16's test another game on this world would want its towns, so the kit is the engine's.
+
+### D-1171 · 2026-12-25 · holds · `medieval-north` serves the Nordic and Western styles
+
+**Decision.** Settlements of `Style.Nordic` and `Style.Western` use the grown generator with `medieval-north`. Mediterranean, Arid and Tropical keep today's planner and look. **Rationale.** No city on seed 1983 is Nordic, and the brief wants a city. The two styles cover 97% of its settlements. `Style` itself does not change (D-171), so the historian's mapping stays valid. **Cost.** Western cities in a savanna get thatch and turf until the south has a pack.
+
+### D-1172 · 2026-12-25 · holds · Settlement ground joins the live edit stack
+
+**Decision.** `EditStack.adopt` adds a settlement's operators when its plan arrives, and the terrain rebuilds only the tiles they reach, drawing the old ones meanwhile. Plans read the ground without any settlement's edits, so the order of arrival cannot matter. **Rationale.** Planning 2,934 settlements at world open would need some 2,900 fine tiles first, minutes on this machine. Planning only a chosen few would make the ground depend on the list. **Limit.** A reader far from the camera sees the ground without a settlement's edits until that settlement is planned.
+
+### D-1173 · 2026-12-25 · holds · Steps are parts that stand on a ramp
+
+**Decision.** The edits lay a smooth ramp under a flight of steps, and the kit's steps stand on it. This is D-505's option (b). **Rationale.** The terrain mesh is 3 m at its finest and cannot draw a tread.
+
+### D-1174 · 2026-12-25 · holds · Retaining walls stay low
+
+**Decision.** A retaining wall is at most 2.5 m high; a greater drop takes two walls or a house with a lower story. **Rationale.** D-745 switched the road kit's walls off because they read as dark monoliths.
+
+### D-1175 · 2026-12-25 · holds · The engine makes a past where no historian gives one
+
+**Decision.** `SettlementPast` is an optional input. Without it the engine derives one from the site and the seed, on its own random stream. It follows the record on `claude/quirky-noether-jmjqxs` field by field, and adds wealth, trades and fires. It is on neither the world graph nor `/contract` (D-601, D-680). **Rationale.** The historian is not on `main`, and a game without a history still needs towns.
+
+### D-1176 · 2026-12-25 · holds · `SettlementPast` joins the contract
+
+**Question.** P-047 says the historian's record types join `/contract` when its writer arrives. Should `SettlementPast` go with them? **Today.** It is exported beside the generator. **Recommendation.** Yes, when the historian merges, in one commit with its `WorldGiven`.
+
+**Decision** (Niklas, 2026-12-26). Yes. **Consequences.** `/contract` exports the types `SettlementPast`, `PastEvent`, `PastEventKind` and `FoundingKind`, and `RockKind`, which names the building stone. They join now, ahead of the historian's merge, since its code may import the engine through the contract only. `tests/contract.test.ts` pins their shape; the digests and `GENERATOR_VERSION` did not move.
+
+### D-1177 · 2026-12-25 · holds · The `modern` pack is a test fixture
+
+**Decision.** `modern` lays a grid of gray boxes and is reachable from tests and tools only. **Rationale.** The brief asks for it as a proof of the interface; D-043 and D-171 keep modern content out of every world.
+
+### D-1178 · 2026-12-25 · holds · Streets and inns get plain English names from facts of the plan
+
+**Decision.** "Ford Street", "Steep Steps", "the Lame Heron": words come from the pack's lists and from what stands there, never from syllables, and each name carries its reason and a stable key. **Rationale.** P-053 wants every name to have provenance, and lets the game's names lie over the engine's by key.
+
+### D-1179 · 2026-12-25 · holds · The ids of this package are reserved on its branch
+
+**Decision.** P-065, WP-2.190 and D-1170 to D-1199 stand in `TODO.md` on `claude/determined-shannon-sj1739` alone. **Rationale.** D-133 reserves by a push to `main`; the brief says never to push there. The numbers leave a gap above every id in use on 2026-12-25.
+
+### D-1180 · 2026-12-25 · holds · The settlements get an entry of their own
+
+**Decision.** `@nickelm/wanderglobe/settlements` publishes the generator, the packs, the past's type and `settlementGame`: doors, shops, spawn points, the walking net, names and events on the planet. Nornir's `game` and `app` may import it; `history` may not. **Rationale.** Rule 14 lets the game layer read the generator's plain exports, and until now no entry carried them. The contract stays as it is (D-680).
+
+### D-1181 · 2026-12-25 · holds · Planted trees follow the local summer
+
+**Decision.** A settlement's trees turn by the surface temperature, raised where the warmest month stays under 14 °C, so they are green at midsummer everywhere and still turn in their fall. The forest keeps its rule. **Rationale.** In Grauvuth, at 43° north, every orchard stood red in midsummer; people plant what bears leaves where they live.
+
+### D-1182 · 2026-12-25 · holds · The map's cities grow too
+
+**Decision.** The cities planned ahead for the world map are grown on the drawn ground like any other, one at a time in the worker, and the settlements near the player go first. **Rationale.** A city drawn from the ward planner on the map would not match the town a traveler finds. **Cost.** A city takes about five seconds in the worker, against a fraction of a second before, so the map fills in more slowly after a world opens.
+
+### D-1183 · 2026-12-25 · holds · Guild halls get interiors
+
+**Question.** Do guild halls get interiors, as the inns have? (Niklas, 2026-12-25: "Eventually at least the town inns and maybe guild halls (training halls) should have interiors"). The inns have theirs in WP-2.190. **Recommendation.** Yes, as a package of its own after this one's sign-off. **What the code has.** A house type with an `interior` rule in its pack gets an open door, a room, its solids and an `enters` id in the game data (`grown/interior.ts`); the one room written is the inn's common room, and there is no guild hall type yet. **What it takes.** A type `guildhall` in the pack with its trade or calling, a rule for which settlements have one, and a second room: a sparring floor, racks, a dais for the trainer, a gallery. **Decision** (Niklas, 2026-12-26). Yes, together with D-1184, as WP-2.207, after WP-2.190's sign-off.
+
+### D-1184 · 2026-12-26 · holds · What a settlement offers an adventurer, and where
+
+**Question** (Niklas, 2026-12-26). Cities should have a purpose, so quest givers, merchants, trainers and smiths are spread throughout. His ideas: trainers in the guild hall or in open stalls and houses round the city; the mayor in the guild hall; quests on the notice boards; repairs, armor and weapons at open smithies; merchants at market stalls. **Today.** The plan has the places: shops with a type and goods, a seller's place behind each stall, squares, gates, doors, quarters, and a notice board on the square that is a prop only. Nobody stands there and nothing says who trains or gives quests. **Recommendation.** The engine names places by what they are (a forge, a notice board, a training yard, a hall's dais); the game's director gives them roles. Every village has an inn, a board, a smith and one trainer; a town has the common trainers; a city has them all, each trade in the quarter that fits it, and a specialty from its founding reason and trades that no neighbor has. The guild hall seats the mayor and the master trainer, who point to the others. **Decision** (Niklas, 2026-12-26). Yes, as recommended. **Consequences.** WP-2.207 builds the engine's part; who stands at a place, what they sell, teach and ask, is the game track's.
+
+### D-1185 · 2026-12-26 · holds · Windows go dark at bedtime, lanterns burn all night and light the street
+
+**Decision** (Niklas, 2026-12-26: "Turn off during the darkest hours? Street lamps and lanterns should probably stay lit"; approved before WP-2.190's sign-off). The windows' lighting level is the settlement's times a share that falls from 20:30 to 00:30, local solar time, to 8% and rises from 4:30 to 7:00 (`city/nightHours.ts`). A house's rule may stay up `late`: inns, gatehouses, shrines and, a little, halls. Lanterns follow the settlement's level alone, and the 16 nearest the eye light what is round them, within 11 m and mostly below their hoods (`city/lanternLights.ts`). **Rationale.** The pane's stored threshold already says at which level it lights, so an hour costs one factor and no rebuild. The light joins `PlanetLighting.localLight`, which every lit surface reads, and casts no shadows: it passes through a wall within its reach.
+
+### D-1186 · 2026-12-26 · holds · A city's specialty comes from the world graph
+
+**Decision.** Each city is known for one of 17 goods, chosen by how well the good suits the city's port, coast, river, terrain and latitude, and its four nearest cities never share it (`settlements/specialties.ts`). The largest city chooses first. **Departs from D-1184,** which named the founding reason and the trades: a settlement learns those only when it is planned, and a city would have to plan its neighbors to differ from them. The graph's facts are known at once and cost nothing. The specialty then heads the city's trades, so its past and its shops agree with it.
+
+### D-1187 · 2026-12-26 · holds · A place is two stands and a node, and its kind says what it is
+
+**Decision.** A place in the game data has a stand for who comes, a stand for who keeps it where there is one, a node of the walking net, and a kind such as `forge` or `practice yard`; no kind names a role of the game (D-1184). An id is made of the kind and a count, so the same seed gives the same ids. **Consequence.** An id lasts as long as the generator's output does; a save that holds one needs care when the generator changes.
+
+### D-1188 · 2026-12-26 · holds · Practice yards by smithies and gates
+
+**Decision.** Outdoor trainers get a small yard with a straw butt, a rack and a post: up to two by smithies and up to two inside gates. The shrine and the guild hall need none. **Rationale.** The place has to be seen from the street for a player to find it without a map marker.
+
+### D-1189 · 2026-12-26 · holds · The guild hall gets the first choice of ground
+
+**Decision.** A town's guild hall is built before the houses round it and may join up to six lots; where a lot will not hold it, further lots are tried. A hall is at least 20 m long, since the body could not pass the dais in a shorter one. **Consequence.** The hall can stand a street away from the square.
+
+## Towns on the water (2026-12-26)
 
 ### D-1250 · 2026-12-26 · holds · Towns on the water: which, and where the others go
 

@@ -5,6 +5,7 @@
  * clock and a weather preset. It mirrors the setup of tools/render.preview.ts without that
  * tool's switches; folding the two into one module is a follow-up.
  */
+import { readKit } from './grownKit.scene';
 import { roadExposure } from '../src/world/edits/exposure';
 import { RENDER_DETAIL } from '../src/render/common/terrain/tileMesh';
 import { defaultEpoch, seasonPhase, sunDirection, withLocalTime } from '../src/core/calendar';
@@ -16,7 +17,7 @@ import { GROUND_PROFILE } from '../src/profiles';
 import type { EngineProfile } from '../src/profiles';
 import { sitedWonders, tileWonders, wonderWet } from '../src/world/gpu/tileWonders';
 import { makeZoneShift } from '../src/render/common/zoneLook';
-import { recordsOf } from '../src/render/world/city/cityLayer';
+import { recordsOf, hamletRecords } from '../src/render/world/city/cityLayer';
 import { InfraScene } from '../src/render/world/infra/infraScene';
 import { farmlandOf } from '../src/render/world/terrain/furlongTable';
 import { WorldScene } from '../src/render/world/worldScene';
@@ -237,6 +238,8 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     scene.bridges.setAlignments(alignments, { road: built.graph.bridges });
     scene.tunnels.setAlignments(alignments, params.seed);
   }
+  // The kit from the disk: Node does not fetch a file.
+  scene.grown.readKit = async (id) => readKit(id)?.kit ?? null;
   scene.cities.setWorld({
     graph: built.graph,
     radius: params.radius,
@@ -245,9 +248,10 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     lake: global.finish.drainage.lakeDepth,
     n: global.n,
     freeboard: (i, keys) => synth.freeboard(keys, synth.highWater(i)),
+    highWater: (i) => synth.highWater(i),
     biomeOf: (i) => built.world.maps.biome[built.graph.settlements.cells[i]!] ?? 0,
     rivers: riverIndex.segments,
-    recordOf: recordsOf(infra.sites),
+    recordOf: recordsOf(infra.sites, hamletRecords(infra)),
     roads: infra.roadLines,
   });
   scene.terrainReady = true;

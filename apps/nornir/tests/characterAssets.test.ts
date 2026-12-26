@@ -87,8 +87,8 @@ const MOST: readonly (readonly [RegExp, number])[] = [
   // A shape: the body made to be shared, and what is the bear's.
   [/^skins\/beast\.masculine/, 80],
   [/^skins\/bear\.masculine/, 160],
-  // The wolf's and the boar's, each with a body of its own.
-  [/^skins\/(wolf|boar)\.masculine/, 235],
+  // The wolf's, the boar's and the stag's, each with a body of its own.
+  [/^skins\/(wolf|boar|stag)\.masculine/, 235],
   [/^skins\//, 80],
   [/^rigid\//, 70],
   [/^clips\/base/, 150],
@@ -128,9 +128,14 @@ const OWN_TRIANGLES: Record<string, readonly number[]> = {
   'boar.coat': [6200, 2150, 430],
   // Its crest stands in five rows, and is a ribbon from afar.
   'boar.ruff': [2600, 850, 180],
+  'stag.body': [4000, 1750, 620],
+  'stag.head': [3900, 1250, 400],
+  'stag.coat': [6200, 2150, 430],
+  // Its antlers are in it, eleven points of them.
+  'stag.ruff': [2600, 900, 180],
 };
-/** The texture sets of the shapes: one made to be shared, and one of its own for the wolf and the boar. */
-const BEAST_SETS = new Set(['beast', 'wolf', 'boar']);
+/** The texture sets of the shapes: one made to be shared, and one of its own for the wolf, the boar and the stag. */
+const BEAST_SETS = new Set(['beast', 'wolf', 'boar', 'stag']);
 /** The frames of the peoples that a part is for. */
 const framesFor = (peoples: readonly string[] | null | undefined): BodyFrame[] =>
   BODY_FRAMES.filter((f) =>
@@ -391,6 +396,7 @@ describe('the head', () => {
       'peasant',
       'props',
       'ranger',
+      'stag',
       'troll',
       'wolf',
     ]);
@@ -562,7 +568,7 @@ describe('what a character may ask for', () => {
         for (let i = 0; i < 6; i++) {
           const key = `${id}/${weight}/${weapon}/${i}`;
           const { equipment, missing } = generateOutfit(
-            { stream: rng(7, key), level: 40, style: deriveStyle(7, id), people, weight, weapon },
+            { stream: rng(7, key), level: 20, style: deriveStyle(7, id), people, weight, weapon },
             catalog,
             names,
           );
@@ -611,7 +617,7 @@ describe('what a character may ask for', () => {
       for (let i = 0; i < 12; i++) {
         const stream = rng(7, `held/${type.id}/${i}`);
         const item = generateItem(
-          { stream, level: 50, style: deriveStyle(7, 'held'), type: type.id },
+          { stream, level: 25, style: deriveStyle(7, 'held'), type: type.id },
           catalog,
           names,
         )!;
@@ -660,7 +666,7 @@ describe('what a character may ask for', () => {
       'sabatons',
     ]);
     for (let i = 0; i < 400; i++) {
-      const request = { stream: rng(7, `less/${i}`), level: 40, style: deriveStyle(7, 'less') };
+      const request = { stream: rng(7, `less/${i}`), level: 20, style: deriveStyle(7, 'less') };
       const item = generateItem(request, less, names)!;
       expect(gone.has(item.type)).toBe(false);
       const { equipment, missing } = generateOutfit({ ...request, weight: 'plate' }, less, names);
@@ -669,12 +675,12 @@ describe('what a character may ask for', () => {
       expect(missing).toEqual([]);
       expect(itemType(equipment.items.chest!.type)!.armorWeight).toBe('mail');
     }
-    const archer = { stream: rng(7, 'archer'), level: 40, style: deriveStyle(7, 'less') };
+    const archer = { stream: rng(7, 'archer'), level: 20, style: deriveStyle(7, 'less') };
     expect(generateOutfit({ ...archer, weapon: 'bow' }, less, names).missing).toEqual(['mainHand']);
     for (const type of gone)
       expect(
         generateItem(
-          { stream: rng(7, 'gone'), level: 40, style: deriveStyle(7, 'less'), type },
+          { stream: rng(7, 'gone'), level: 20, style: deriveStyle(7, 'less'), type },
           less,
           names,
         ),

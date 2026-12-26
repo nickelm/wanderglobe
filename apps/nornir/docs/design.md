@@ -99,7 +99,7 @@ Coziness comes from set dressing as much as from biome. A harsh desert becomes w
 
 Level ranges rise with travel distance from the start, measured as the shortest path along the road network on each continent rather than straight-line distance. Difficulty rises in zone-sized steps, so each zone has a clear level band. The curve rises steeply near home and flattens farther out, so the starting continent covers roughly the first half of the levels. Other continents hold the higher bands and most of the shards, and the first sea crossing acts as a chapter break. The scarred lands round the shards, and the strongholds where rivals keep the shards they claimed, are high-level and endgame zones.
 
-Mobs far below the player's level appear gray and pose no threat. The level cap is around 100; the exact cap and the shape of the curve remain open.
+Mobs far below the player's level appear gray and pose no threat. The level cap is 50; the shape of the curve remains open.
 
 ## 10. Travel and Knowledge
 

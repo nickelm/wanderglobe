@@ -5,9 +5,9 @@
  * P-054's table (section 3); what a player can learn about it are the rules its package built.
  * The individuals (which draug, whose farm) are generated.
  *
- * The ids are plain letters. The eight here are the first zone's: the varg and the jättevarg, whose
- * rules are the wolves' (`../wolves`), and the bärsärk, the ulvhedin, the galtbärsärk, the draug,
- * the bjära and the rövare, whose rules are `Foes` (`foes.ts`).
+ * The ids are plain letters. The nine here are the first zone's: the varg and the jättevarg, whose
+ * rules are the wolves' (`../wolves`), and the bärsärk, the ulvhedin, the galtbärsärk, the
+ * huskarl, the draug, the bjära and the rövare, whose rules are `Foes` (`foes.ts`).
  *
  * **Rövare.** Trolls are a people, so no monster is called a troll (P-054, section 2). No people
  * is hostile by birth, and any of them has members who rob (Niklas, 2026-12-24: "All races should
@@ -43,6 +43,7 @@ export const FOE_KIND_IDS = [
   'barsark',
   'ulvhedin',
   'galtbarsark',
+  'huskarl',
   'draug',
   'bjara',
   'rovare',
@@ -202,6 +203,34 @@ export const FOE_KINDS: readonly FoeKind[] = [
       },
       { id: 'near', text: 'It does not charge at one who stands close, nor at one on a ledge.' },
       { id: 'spent', text: 'After the rage it is spent: slow, and still easily hurt.' },
+    ],
+  },
+  {
+    // The tank among the classes (P-066, D-1206), whose shape is the stag's. A huskarl was a lord's
+    // sworn guard; whose it is, and why it is hostile, is the world's to say.
+    id: 'huskarl',
+    name: utrum('huskarl', 'huskarlar', 'huskarlen', 'huskarlarna'),
+    being: 'people',
+    peoples: ['human', 'dvarg', 'alv', 'vatte', 'troll'],
+    mixed: true,
+    body: 'humanoid',
+    lands: ['roads', 'camps', 'border forts'],
+    role: ['ordinary', 'elite'],
+    learn: [
+      {
+        id: 'arms',
+        text: 'A huskarl wears mail and has a shield, or a sword, an axe or a hammer for both hands.',
+      },
+      {
+        id: 'steady',
+        text: 'It neither rages nor flees: it strikes as hard at the end as it did at first.',
+      },
+      { id: 'hide', text: 'It has a dark red or a brown hide down its back, the coat of a stag.' },
+      {
+        id: 'shape',
+        text: 'Badly hurt, it turns into a stag of its own height, with a fifth more health for half a minute.',
+      },
+      { id: 'once', text: 'It turns only once in half an hour.' },
     ],
   },
   {

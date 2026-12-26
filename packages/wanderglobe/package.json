@@ -47,6 +47,11 @@
       "types": "./dist/world/query/index.d.ts",
       "default": "./dist/world/query/index.js"
     },
+    "./settlements": {
+      "wanderglobe:source": "./src/world/settlements/index.ts",
+      "types": "./dist/world/settlements/index.d.ts",
+      "default": "./dist/world/settlements/index.js"
+    },
     "./profiles": {
       "wanderglobe:source": "./src/profiles/index.ts",
       "types": "./dist/profiles/index.d.ts",

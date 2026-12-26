@@ -129,6 +129,8 @@ export interface LandInputs {
   fan?: F;
   /** The world graph's habitability, 0..1: farmland lies on settled land. */
   settled?: F;
+  /** How much of a settlement's ground lies here, 0..1: its banks are turfed (`TURFED`, P-065). */
+  turfed?: F;
   /** The point on the sea-level sphere (m) for the field it lies in; default `up` times the radius. */
   fieldPoint?: V3;
   /** Distance from the camera (m): snow's finer patches fade with it (WP-2.45). */
@@ -378,6 +380,12 @@ export const FAN_RUBBLE = {
   cover: [0.35, 0.9],
 } as const;
 
+/**
+ * Banks inside a settlement (P-065): earth and turf up to a slope (tan) of `cliff[0]`, read by the
+ * covers as no steeper than `steep`; from `cliff[1]` on the rock shows as elsewhere.
+ */
+export const TURFED = { steep: 0.4, cliff: [1.4, 2.2] as [number, number] };
+
 /** What a hollow keeps of its slope's exposure to the sun. */
 const openToSun = (hollow: F): F => float(1).sub(max(hollow, 0).mul(SNOW_HOLLOW.shade)) as F;
 
@@ -567,6 +575,9 @@ export const FOREST_FLOOR = {
   /** Sun flecks: from and to on the noise (−1..1) of 4 m cells, and their lift of the albedo. */
   fleck: { cell: 4, from: 0.35, to: 0.6, lift: 0.9 },
 } as const;
+
+/** The least warmth of a planted tree's summer (°C; `LandShading.plantedTemperature`). */
+const PLANTED_SUMMER = 14;
 
 export class LandShading {
   /** 1 applies rock, snow, seasons and detail; 0 in debug color modes. */
@@ -819,6 +830,19 @@ export class LandShading {
     const hemisphere = clamp(up.y.mul(20), -1, 1);
     const seasonal = cos(this.seasonPhase.sub(WARMEST_PHASE).mul(2 * Math.PI)).mul(hemisphere);
     return mean.add(climate.y.mul(seasonal)).add(this.temperatureOffset) as F;
+  }
+
+  /**
+   * The temperature (°C) a planted tree's leaves follow: the surface's, raised where the local
+   * summer stays under `PLANTED_SUMMER`, so that an orchard in cold land is green at midsummer
+   * and turns with its own fall.
+   */
+  plantedTemperature(climate: V4, height: F, up: V3): F {
+    const hRef = earthElevationNode(height, climate.w, this.reliefScale);
+    const warmest = climate.x.sub(hRef.mul(LAPSE_RATE)).add(climate.y);
+    return this.surfaceTemperature(climate, height, up).add(
+      max(float(PLANTED_SUMMER).sub(warmest), 0),
+    ) as F;
   }
 
   /**
@@ -1346,6 +1370,11 @@ export class LandShading {
     // steeper than its triangles draw it (WP-2.95b, D-589 (c)).
     const ex = i.exposure;
     const steep = (ex ? max(length(i.slope), ex.steep) : length(i.slope)).toVar();
+    // A settlement's people turf the banks they cut; only cliffs stay bare.
+    const turfed = (
+      i.turfed ? i.turfed.mul(smoothstep(TURFED.cliff[1], TURFED.cliff[0], steep)) : float(0)
+    ).toVar();
+    steep.assign(mix(steep, min(steep, TURFED.steep), turfed));
     // Fresh banks (WP-2.95b): how much of a cut or a fill shows its own ground.
     const bank = (ex ? max(ex.cut, ex.fill) : float(0)).toVar();
 
@@ -1630,7 +1659,7 @@ export class LandShading {
         // A fill of the cover's soil is made ground, never rock (P-042).
         .mul(ex ? float(1).sub(ex.fill.mul(float(1).sub(ex.rubble))) : float(1)),
       // A cut's face under its rockhead is bare rock, whatever the climate (WP-2.95b).
-      max(knobRock, ex ? ex.rock : float(0)),
+      max(knobRock, ex ? ex.rock.mul(float(1).sub(turfed)) : float(0)),
     ).toVar();
     // Of it, what no rubble covers: the color takes the rubble over the whole of it, or the soil
     // would show in a strip along the fan's edge.

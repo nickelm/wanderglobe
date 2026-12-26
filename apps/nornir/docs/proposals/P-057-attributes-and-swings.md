@@ -67,7 +67,7 @@ It takes the swing as it is after haste. So haste makes a style come more often 
 
 **Magic** ([casting][ca], [spells][nk]). Casting time × (1 − (dexterity − 60) / 600), never under 40%. Damage × (1 + the caster's attribute / 200).
 
-**Health** ([hit points][hp]). 20 + level × class value × constitution / 250; the value is 14 for a mage, 18 for a healer, 19 for a paladin or skald, 22 for a warrior or berserker.
+**Health** ([hit points][hp]). 20 + level × class value × (150 + constitution) / 250 (put right by D-1239, for the page leaves the 150 out); the value is 14 for a mage, 18 for a healer, 19 for a paladin or skald, 22 for a warrior or berserker.
 
 **The berserker's rage.** Every hit a critical one, all parrying and evading lost ([the maker][be], [berserker][zb]); 30 s, 7 minutes from use to use ([Uthgard][bk]). A dwarf turns into a smaller bear than the others, as our dvärg does.
 
@@ -100,7 +100,7 @@ Peoples start with the original's values where it has the same kind of people:
 | Troll    | 100 | 70  | 35  | 35  | 60  | 60  | 60  | 60  | troll  |
 | Vätte    | 50  | 50  | 70  | 70  | 60  | 60  | 60  | 60  | kobold |
 
-Every row adds up to 480. The bärsärk's attributes are strength, dexterity and constitution, in this order. Nornir has 100 levels where the original has 50, so growth over all levels needs its own look in phase 5.
+Every row adds up to 480. The bärsärk's attributes are strength, dexterity and constitution, in this order. Nornir has the original's 50 levels (D-1240).
 
 ### The swing, and slower weapons
 

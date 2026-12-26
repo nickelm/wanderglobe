@@ -630,10 +630,10 @@ describe('foes: flee, leash and death', () => {
 
   it('flee under 25% past the camp, away from the player, and come back after 12 s', () => {
     const { a, f, other } = fight();
-    a.combat.hurt(f.id, 80, 'player');
+    a.combat.hurt(f.id, 0.74 * ROVARE.health, 'player');
     a.run(0.02);
     expect(f.state).toBe('chase');
-    a.combat.hurt(f.id, 3, 'player');
+    a.combat.hurt(f.id, 0.02 * ROVARE.health, 'player');
     a.run(0.02);
     expect(f.state).toBe('flee');
     expect(f.fighter.target).toBeNull();
@@ -661,8 +661,8 @@ describe('foes: flee, leash and death', () => {
 
   it('go home after fleeing when the group no longer fights, and rest at full health', () => {
     const { a, f, other } = fight();
-    a.combat.hurt(f.id, 90, 'player');
-    a.combat.hurt(other.id, 110, 'player');
+    a.combat.hurt(f.id, 0.8 * ROVARE.health, 'player');
+    a.combat.hurt(other.id, ROVARE.health, 'player');
     a.run(0.02);
     expect(f.state).toBe('flee');
     expect(other.state).toBe('dead');
@@ -720,7 +720,7 @@ describe('foes: flee, leash and death', () => {
   it('look for the player again 10 s after coming home', () => {
     const { a, group, f, other } = fight();
     // The player falls; the group goes home, 14 m off and in sight.
-    a.combat.hurt('player', 500);
+    a.combat.hurt('player', 1e4);
     a.run(0.1);
     // One that has not left its place yet is home at once.
     expect(group.foes.every((x) => x.state === 'return' || x.state === 'rest')).toBe(true);
@@ -737,7 +737,7 @@ describe('foes: flee, leash and death', () => {
   it('die, and leave the fight 3 s later, clearing the selection', () => {
     const { a, f } = fight();
     a.combat.select('player', f.id);
-    a.combat.hurt(f.id, 110, 'player');
+    a.combat.hurt(f.id, ROVARE.health, 'player');
     a.run(0.02);
     expect(f.state).toBe('dead');
     expect(f.alive).toBe(false);
@@ -757,7 +757,7 @@ describe('foes: flee, leash and death', () => {
   it('clear and reset: every group again at its home, resting at full strength', () => {
     const { a, f } = fight();
     a.spawn('rovare', 40, 60, { people: 'troll' });
-    a.combat.hurt(f.id, 110, 'player');
+    a.combat.hurt(f.id, ROVARE.health, 'player');
     a.run(1);
     a.foes.reset();
     const all = a.foes.all;
@@ -768,7 +768,7 @@ describe('foes: flee, leash and death', () => {
     ]);
     expect(a.apart(all[2]) - Math.hypot(40, 60)).toBeLessThan(1);
     // A group fallen to the last foe and gone from the scene comes back too.
-    a.combat.hurt(all[2].id, 500, 'player');
+    a.combat.hurt(all[2].id, 1e4, 'player');
     a.run(TROLL.gone + 0.2);
     expect(a.foes.groups).toHaveLength(1);
     a.foes.reset();
@@ -796,8 +796,8 @@ describe('foes: flee, leash and death', () => {
     expect(a.foes.all.map((x) => x.variant)).toEqual(['draug', 'draug']);
     expect(draug.removed).toBe(false);
     // What was dismissed does not come back with the reset; a fallen group of another kind does.
-    a.combat.hurt(a.foes.all[0].id, 999, 'player');
-    a.combat.hurt(a.foes.all[1].id, 999, 'player');
+    a.combat.hurt(a.foes.all[0].id, 1e4, 'player');
+    a.combat.hurt(a.foes.all[1].id, 1e4, 'player');
     a.run(FOES.variants.draug.gone + 0.2);
     expect(a.foes.groups).toHaveLength(0);
     a.foes.reset();
@@ -827,7 +827,7 @@ describe('foes: the troll that robs', () => {
     });
   });
 
-  it('chases at 6 m/s and strikes every 5.7 s for 53 to 75 after a 0.8 s wind-up, 2.2 m from its target', () => {
+  it('chases at 7.5 m/s and strikes every 5.7 s as hard as its maul after a 0.8 s wind-up, 2.2 m from its target', () => {
     const a = foesArena();
     a.place(0, 0, 0);
     const [f] = a.spawn('rovare', 0, 15, { people: 'troll' }).foes;
@@ -837,13 +837,15 @@ describe('foes: the troll that robs', () => {
       // The player is kept on its feet to count the blows.
       if (a.player.health < 100) a.player.health = a.player.spec.health;
     });
-    expect(top).toBeGreaterThan(5.9);
-    expect(top).toBeLessThanOrEqual(6.01);
+    expect(top).toBeGreaterThan(7.4);
+    expect(top).toBeLessThanOrEqual(7.51);
     const blows = hitsOnPlayer(a);
     expect(blows.length).toBeGreaterThan(3);
+    const [least, most] = f.fighter.spec.swing!.damage;
+    expect([Math.round(least), Math.round(most)]).toEqual([163, 229]);
     for (const b of blows) {
-      expect(b.amount).toBeGreaterThanOrEqual(53);
-      expect(b.amount).toBeLessThanOrEqual(75);
+      expect(b.amount).toBeGreaterThanOrEqual(Math.round(least));
+      expect(b.amount).toBeLessThanOrEqual(Math.round(most));
     }
     for (let i = 1; i < blows.length; i++)
       expect(blows[i].time - blows[i - 1].time).toBeCloseTo(5.5 * 1.03, 1);
@@ -982,16 +984,16 @@ describe('foes: the troll that robs', () => {
         }),
       ),
     );
-    // Who stands loses as much as before; to walk round it, or to stop once behind it, gains
+    // To walk round it, or to stop once behind it, gains
     // nothing: it has come round before its next blow is due.
     expect(table.stand.before.share).toBeCloseTo(1, 1);
-    expect(Math.abs(table.stand.now.harm / table.stand.before.harm - 1)).toBeLessThan(0.05);
     expect(table.stand.now.share).toBeCloseTo(1, 1);
     expect(table['walk round'].now.share).toBeGreaterThan(0.95);
     expect(table['step behind'].now.share).toBeGreaterThan(0.95);
-    // To run circles round it does not save one either: it meets them on its other side. Only who
+    // To run circles round it saves one a blow in five: it meets them on its other side. Only who
     // runs so as to stay at its back is seldom in the arc ahead of it as a swing is due (D-1066).
-    for (const w of ways) expect(table[w].before.share, w).toBeGreaterThan(0.95);
+    for (const w of ways)
+      expect(table[w].before.share, w).toBeGreaterThan(w === 'run round' ? 0.7 : 0.95);
     expect(table['run round'].now.share).toBeGreaterThan(0.7);
     expect(table['run round'].now.share).toBeLessThan(0.95);
     expect(table['keep behind'].now.share).toBeLessThan(0.25);
@@ -1104,6 +1106,7 @@ describe('foes: the overlays’ seam', () => {
       'bjara',
       'draug',
       'galtbarsark',
+      'huskarl',
       'ulvhedin',
     ]);
   });
@@ -1140,10 +1143,10 @@ describe('foes: beside the wolves, and the save rule', () => {
     expect(saveRefusal(state())).toBe('You cannot save while foes hunt you');
     expect(a.foes.hunting('someone else')).toBe(0);
     // The dead do not hunt, and a group gone home does not.
-    a.combat.hurt(group.foes[0].id, 200, 'player');
+    a.combat.hurt(group.foes[0].id, 1e4, 'player');
     a.run(0.1);
     expect(a.foes.hunting('player')).toBe(1);
-    a.combat.hurt('player', 500);
+    a.combat.hurt('player', 1e4);
     a.run(0.1);
     expect(a.foes.hunting('player')).toBe(0);
   });
@@ -1220,7 +1223,7 @@ describe('foes: determinism and the fights', () => {
     expect(two).toEqual(three.slice(0, 2).map((x) => x[0]));
   });
 
-  it('make one rövare an easy fight, and three or a troll a costly one', () => {
+  it('make one rövare or troll of level 20 an easy fight for one of 30, and three a costly one', () => {
     const rows: Record<string, unknown> = {};
     const fights = (
       label: string,
@@ -1228,7 +1231,7 @@ describe('foes: determinism and the fights', () => {
       opts: Parameters<typeof scriptedFight>[4] = {},
     ) => {
       const all = Array.from({ length: 20 }, (_, k) =>
-        scriptedFight('rovare', spawn, 1983, k + 1, { pursue: true, ...opts }),
+        scriptedFight('rovare', { level: 20, ...spawn }, 1983, k + 1, { pursue: true, ...opts }),
       );
       const mean = (pick: (r: (typeof all)[number]) => number) =>
         Math.round((all.reduce((s, r) => s + pick(r), 0) / all.length) * 10) / 10;
@@ -1252,16 +1255,16 @@ describe('foes: determinism and the fights', () => {
     console.table(rows);
     expect(one.won).toBe(one.of);
     expect(one.killed).toBe(1);
-    expect(one.health).toBeGreaterThan(150);
+    expect(one.health).toBeGreaterThan(450);
     // Each one more costs the player more of its health; three take over half of it.
     expect(two.won).toBeGreaterThanOrEqual(two.of - 2);
-    expect(two.health).toBeLessThan(one.health - 20);
-    expect(three.health).toBeLessThan(two.health - 20);
-    expect(three.lowest).toBeLessThan(100);
-    // Two blows of the troll's maul do what three of a rövare's did.
-    expect(troll.blows).toBeGreaterThan(1.9);
-    expect(troll.health).toBeLessThan(120);
-    expect(troll.won).toBeGreaterThanOrEqual(troll.of - 1);
+    expect(two.health).toBeLessThan(one.health - 60);
+    expect(three.health).toBeLessThan(two.health - 60);
+    expect(three.lowest).toBeLessThan(300);
+    // A troll of the same level is a rövare with more strength and health, and no more (D-1216).
+    expect(troll.won).toBe(troll.of);
+    expect(troll.health).toBeLessThan(one.health - 30);
+    expect(troll.health).toBeGreaterThan(two.health);
   });
 });
 

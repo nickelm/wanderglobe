@@ -668,8 +668,8 @@ export function surfaceSampler(
   const scale = 2 ** (src.key.level - t.level);
   const lambdas = renderDetailOctaves(level, opts.radius);
   const R = opts.radius;
-  // A parent coarser than the channels' sections draws none of them.
-  const grade = opts.edits?.forTile(t, level >= CHANNEL_SECTION.minLevel) ?? null;
+  // A parent coarser than the channels' sections draws none of them, nor the operators finer than it.
+  const grade = opts.edits?.forTile(t, level >= CHANNEL_SECTION.minLevel, level) ?? null;
   // Layer 0 (WP-2.101a): the data and the render detail read where the ground came from; the
   // parent's page (a coarser surface at or above the finest bake) stays unmoved, as the kernel
   // reads it.

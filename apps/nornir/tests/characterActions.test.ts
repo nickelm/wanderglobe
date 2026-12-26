@@ -52,7 +52,7 @@ async function armed(
   const { equipment } = generateOutfit(
     {
       stream: rng(SEED, `acts/outfit/${people}/${key}`),
-      level: 30,
+      level: 15,
       style: deriveStyle(SEED, `acts/${key}`),
       weapon,
       ...(offHand ? { offHand } : {}),

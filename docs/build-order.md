@@ -3577,6 +3577,141 @@ Nornir, after WP-2.173 (P-056, D-1034, D-1035). The galthamn: a wild boar on two
 - **Not verified.** A real GPU: the frame time of the change and the dust, and of the boar's own texture layer (11.2 MB on a desktop, 2.8 on a touch screen, kept until the page closes). The charge at 60 frames a second, as an eye sees it: it was judged from stills a twentieth of a second apart. The engine's own tests were not run on this branch, which changes nothing of the engine's. Known faults: the mouth is still in the roar, as the bear's (D-1033); for the last tenth of a second a charge at the player is partly behind the player's own figure.
 - **Decided at the sign-off:** the bearer and its name stand (D-1071), the body stays (D-1072), no stun on arrival (D-1131), and one charge each time the shape is taken (D-1070).
 
+### WP-2.171 The huskarl and its stag
+
+Nornir, after WP-2.170 (P-056, P-066, D-1205, D-1206). Begun as the bärsärk's fourth shape, with speed for its gift; P-066 gave the stag to the huskarl, the tank, as the original has it. _Files:_ `apps/nornir/tools/characters/beasts/`, `src/game/character/shapes.ts`, `src/game/combat/`, `src/game/foes/`, `src/app/proving/`.
+
+**Done when:** the shape reads as a stag at 30 m and is not taken for the bear, the wolf or the boar beside it; it gives health by its own rule and nothing else; a foe huskarl of every people bears it, with a shield or a two-handed weapon, and does not rage; the fights of the others are as they were; nobody downloads it who meets no stag; frames beside a människa and the other three; tests; `npm run check` passes.
+
+**Built 2026-12-25 (`claude/dazzling-bohr-upjos0`), signed off 2026-12-26** (Niklas: "I sign off; push and merge to main. Skald is great, stag fits well."), on headless evidence.
+
+- **The stag** (`tools/characters/beasts/stag.ts`, `stagCoat.ts`): 14,406 triangles near, 5,312 at the middle distance, 1,388 far; four coats (red, brown, gray, pale); 205 KB of meshes and 305 KB of textures, a body and a texture set of its own (D-1134). Antlers, long legs and a narrow muzzle are its marks.
+- **Its gift** (D-1205; `src/game/combat/shapeClock.ts`): a fifth more of the full health at once, for 30 s, once in 1800 s (`STAG_RULE`). No critical hits and no speed. `STAG_HEALTH` has the original's four ranks at levels 30, 50, 70 and 90; nobody has a level yet, so the first stands. The speed of D-1132 is out of the code. Tests: `shapeClock.test.ts`.
+- **The huskarl** (D-1206, D-1213; `src/game/foes/huskarl.ts`): of five peoples, in mail with a helmet and a stag's hide on its back, with a shield and a one-handed weapon or with a two-handed one. It takes the hjortbärsärk's place. At 35% of its health it bellows, and 0.7 s later it is the stag; it fights on through the change. It does not rage, is not spent and never flees. Tests: `foesHuskarl.test.ts`.
+- **How hard it strikes** (D-1215): by the original's damage table, 23 to the bärsärk's 22 (`CLASS_DAMAGE`, `src/game/rules/numbers.ts`), with the bärsärk's health. No number of its own is tuned, for a troll neither.
+- **Everybody moves alike** (D-1214, in place of D-918): the troll and the vätte walk, run, swim, start, stop and jump as a människa does, and the foes of every people chase at 7.5 m/s. The fights of a människa are event for event as they were; the other peoples' changed with their pace.
+- **As drawn.** The dust, the fur and the thrust of the weapons are the bärsärk's; where a blow is due, the thrust gives way to it. Five thin violet strokes, an antler's tines, mark its hits (`MARKS.stag`).
+- **A shield on a cloak** (`src/app/character/stow.ts`) lies on it. It leaned as far out as a long weapon and hung in the air behind the back; the huskarl is the first who always wears both.
+- **The page.** The huskarl's button, and one a people; `?foes=huskarl`, `.dvarg`, `.alv`, `.vatte`, `.troll`; `?shape=stag`. The words beside its health are _bellows_ and _as a stag_, and its health bar has the stag's health in it.
+- **To look at.** `/proving.html?foes=huskarl`, `?foes=huskarl.troll`; `/gallery.html?shape=stag`, `?shape=none,bear,wolf,boar,stag`. `SHOTS=stagfight,many … tools/characters/foes.preview.ts` films the change and draws eight huskarlar in a row; `STYLES=tine,tineStrike … tools/characters/traces.preview.ts` the mark.
+- **Tried in the page.** In Chromium on software graphics, a människa at 1280 × 720 and a troll at 390 × 844 fought from the first blow through the bellow and the change to the fall without an error. The bar went from 47 of 235 to 94 of 282 as it turned (a troll's from 110 of 420 to 194 of 504), and its hits were not critical. The stag's three files are fetched where a huskarl is placed and not before.
+- **Not verified.** A real GPU: the frame time of the change, and the memory of the stag's own texture layer. A phone. The change at 60 frames a second, as an eye sees it. The engine's GPU tests were not run on this branch, which changes nothing of the engine's.
+- **Known faults.** A two-handed weapon grazes the right antler by 1 to 2 cm for 0.07 s in the wind-up of the third blow. The antlers sink into the ground when it falls. A shield does nothing yet: the block is part B of P-066.
+
+### WP-2.195 The classes as data
+
+Nornir, after WP-2.171 (P-066, part A; D-1200 to D-1204, D-1215, D-1216). _Files:_ `apps/nornir/src/game/classes/`, `src/game/foes/`, `src/game/combat/`, `src/app/proving/`.
+
+**Done when:** each of the seven classes and four bases is a sheet in one table; levels, points, lines and attributes follow the original's formulas on 100 levels; tests check that every written style line follows the pattern and that a class's points reach what its sheet promises; no foe of a people has a health or a damage of its own, but what class, level and attributes give; the proving ground plays any class at any level; the fights are measured again; tests; `npm run check` passes.
+
+**Built and signed off 2026-12-26** (`claude/dazzling-bohr-upjos0`; Niklas: "I sign off so we can proceed").
+
+- **The sheets** (`src/game/classes/sheets.ts`): for each class its base, model, role, one thing, growing attributes, health value, points, damage table, armor by level, lines, abilities with their levels or ranks, and departures. An ability names the part of P-066 that builds its rule; two are built, the bärsärk's hamn and the huskarl's stag. What no source gave is marked `ours`.
+- **Levels** (`levels.ts`): two of ours are one of the original's. The first attribute grows by 45, the second by 23 and the third by 15 over all levels. A weapon does 1.2 + 0.3 a level of the original; health is 20 + level × class value × constitution / 250. A huskarl of 100 of the människor has 385. (Wrong; put right in WP-2.203, D-1239.)
+- **Points:** a level gives the level times the class's figure, and rank _n_ costs _n_. A bärsärk's fill two lines exactly, a lönnmördare's 2.8.
+- **Lines** (`lines.ts`, `pattern.ts`): twenty, weapon lines by weapon (D-1203). The five of the kämpe's weapons (sword, axe, hammer, spear, two weapons) have their sixteen places filled by when a style opens and what it does (D-1235). Names, damage and rules come with part C, and so does the shield's line, whose ranks differ.
+- **The foes** (D-1216; `foes/numbers.ts`): each has a class and a level, and the figures of its own are gone, the ulvhedin's 1.05 and the galtbärsärk's 1.35 too. Rövare are of level 40, those in a hamn 60; vättar 14, 20 and, a huskarl, 30. A group may be spawned at any level (`SpawnOptions.level`). The draug and the bjära are of no people and keep theirs.
+- **The stag** grows with its bearer's level (`shapeGift`): 30% at 60. A huskarl under 30 has none.
+- **The page.** The panel's row _Class_ has two buttons, class and level (20 to 100); `?class=` (`tank`, `lightTank`, `mage`, `summoner`, `priest`, `archer`, `assassin`) and `?level=` say the same. The player's frame names both. They set health and blows; the abilities wait for their parts. A bärsärk of 60 is the default, as strong as the player was (202 health, blows of 27 to 38).
+- **The fights,** 40 each against a player of 60 who stands and strikes with styles at once; seconds, and health left of 200:
+
+| Foe         | människa | dvärg    | alv      | vätte    | troll     |
+| ----------- | -------- | -------- | -------- | -------- | --------- |
+| rövare      | 6.3, 177 | 6.3, 163 | 6.1, 179 | 2.3, 200 | 5.8, 155  |
+| bärsärk     | 7.8, 91  | 9.7, 89  | 5.8, 168 | 2.9, 195 | 8.8, 75   |
+| ulvhedin    | 6.8, 127 | 9.7, 93  | 5.8, 133 | 2.9, 195 | 8.8, 84   |
+| galtbärsärk | 5.5, 143 | 6.3, 115 | 4.2, 147 | 2.3, 200 | 5.8, 135  |
+| huskarl     | 11.9, 90 | 15.4, 85 | 6.6, 145 | 5.1, 176 | 13.2, 101 |
+
+- All were won. A raging troll won about half before; two bärsärkar together now win 19 of 20.
+- **To look at.** `/proving.html`, the row _Class_: a huskarl of 100 and a runristare of 20 against the same `?foes=barsark.troll`.
+- **Tried in the page.** In Chromium on software graphics, at 390 × 844 and 1280 × 720, both buttons and the change of people, without an error.
+- **Not verified.** A real GPU and a phone. The other classes in a fight: only the bärsärk's was measured, for the rest have nothing yet to fight with but the auto-attack.
+- **Known gaps.** The class and level are not saved. A level's difference tells in the weapon and the health alone until armor comes (part B). The points cannot be spent yet, so a two-handed weapon has no bonus from training.
+
+### WP-2.203 The original's health, and foes of any level
+
+Nornir, after WP-2.195, from Niklas's word at its sign-off (D-1238, D-1239). _Files:_ `apps/nornir/src/game/classes/`, `combat/`, `foes/`, `wolves/`, `src/app/proving/`.
+
+**Done when:** health at every class and level is what the original's calculator gives; with all that items and spells may add, the last level comes to about 2,500 for a tank and 1,500 for a mage; every kind of foe may be spawned at any level; the fights last about as long as they did; tests; `npm run check` passes.
+
+**Built and signed off 2026-12-26** (`claude/dazzling-bohr-upjos0`; Niklas: "Yes, merge to main, and make the level cap 50").
+
+- **Health** (`healthAt`): the formula of WP-2.195 left out 150 of constitution. A huskarl of the last level has 1,144 in place of 385, a runristare 608. A test holds it to 14 values read from the players' calculator, and another to the endgame's 2,457 and 1,452.
+- **The scale of points.** Every figure in points went up three times with it: the plain player's 600 health and weapon, _Strike_, the dummies, a varg's 195 health and bites of 27 to 39, a jättevarg's 660, a draug's 780, a bjära's 54.
+- **Levels.** No kind has one of its own. `level` when a group or a pack is spawned holds for all in it; the beasts and the dead have their share by D-1241. What a style adds grows with the weapon.
+- **The peoples are closer.** Constitution now tells far less between them: at 60 an alv has 542, a troll 621 and a dvärg 648 in place of 149, 229 and 255. A rövare's band of vättar is two by default, as it may be of the player's level; it was four or five of level 14.
+- **The page.** The row _Foes_ has a button, level 20 to 100, for the foes and vargar started from then on; `?foelevel=` takes any level. The target's frame shows the level beside the name.
+- **The fights,** 40 each, player and foe of 60, as in WP-2.195; seconds, and health left of 600:
+
+| Foe         | människa  | dvärg     | alv      | vätte    | troll     |
+| ----------- | --------- | --------- | -------- | -------- | --------- |
+| rövare      | 10.3, 414 | 9.0, 394  | 9.0, 508 | 9.6, 480 | 8.5, 271  |
+| bärsärk     | 7.8, 273  | 7.5, 261  | 7.0, 330 | 7.6, 287 | 6.9, 205  |
+| ulvhedin    | 6.8, 381  | 7.4, 349  | 6.6, 400 | 6.7, 389 | 6.9, 343  |
+| galtbärsärk | 5.4, 428  | 5.7, 428  | 5.3, 440 | 5.3, 434 | 5.6, 404  |
+| huskarl     | 10.0, 308 | 12.4, 274 | 9.4, 323 | 9.8, 296 | 11.8, 284 |
+
+- All were won. The rövare are of 60 here and were of 40. The packs of vargar are as hard as they were.
+- **To look at.** `/proving.html?level=20&foelevel=8&foes=rovare.troll`, a wild troll of 8; then the _Level_ button of the row _Foes_ and the same troll at 100.
+- **Known gaps.** A level's difference tells in health and weapon alone: nobody misses a foe far above them, until part B. A group that stands keeps its level when the button changes. The level is not saved.
+
+### WP-2.204 Fifty levels
+
+Nornir, after WP-2.203 (D-1240; Niklas, 2026-12-26: "make the level cap 50"). _Files:_ `apps/nornir/src/game/classes/`, `combat/`, `foes/`, `items/`, `src/app/proving/`, `docs/`.
+
+**Done when:** the last level is 50 everywhere; every rank and level written in the sheets is the original's; nothing changes in a fight between two of the same former level; `design.md` and the proposals say so; tests; `npm run check` passes.
+
+**Built and signed off 2026-12-26** (`claude/dazzling-bohr-upjos0`; Niklas: "Merge to main. Agree with your recos. Size 3 is good.").
+
+- **One level is one of the original's.** `perOriginal` and `originalLevel` are gone. Level 30 is what 60 was, so every figure of the fights in WP-2.203's table holds, now at level 30.
+- **The sheets** have the original's levels and ranks: styles at 1, 2, 4, 6, 8, 10, 12, 15, 18, 21, 25, 29, 34, 39, 44 and 50, the stag at 15, 25, 35 and 45, plate at 15, the charge from 30. The class still comes at 5. Our own levels (the helare's mail, the lönnmördare's evasion) are halved: 10; and 5, 8, 13, 20, 28, 35 and 43. The runristare's slowing strike is at 1, as the Runemaster's is.
+- **Items** end at 50 too: epic ones from 10, legendary ones from 20, rare ones from 3, with twice the growth a level. A saved item above 50 is read as one of 50.
+- **The page.** The level buttons go from 10 to 50; a bärsärk of 30 is the default.
+- **P-027's** ten bands are of five levels each.
+
+### WP-2.199 Large weapons
+
+Nornir, after WP-2.204 (D-1219). _Files:_ `apps/nornir/src/app/character/figure.ts`, `tools/characters/figure.preview.ts`.
+
+**Done when:** what a character holds is drawn at the size Niklas chose, by its kind, in the hand and on the body, for every people and in every shape; no rule changes by it; the hands, the sheaths, the snouts and the traces are looked at and what is wrong is put right; tests; `npm run check` passes.
+
+**Under way (2026-12-26).** A thing is scaled about its grip by the factor of its kind (`HELD_LARGE`), all 1 until the size is chosen. The pictures to choose from: `VIEWS=large.shield.ready` and its like in `figure.preview.ts`, four sizes side by side. Times the real size:
+
+| Size    | One-handed | Two-handed | Shield | Focus | Bow  | Staff |
+| ------- | ---------- | ---------- | ------ | ----- | ---- | ----- |
+| Large   | 1.35       | 1.3        | 1.2    | 1.2   | 1.15 | 1.1   |
+| Larger  | 1.65       | 1.55       | 1.35   | 1.35  | 1.25 | 1.2   |
+| Largest | 2          | 1.85       | 1.55   | 1.5   | 1.4  | 1.3   |
+
+### WP-2.190 Grown settlements
+
+**Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
+
+- **a. Kit**: about 60 parts with three LODs, a manifest and a contact sheet (`tools/settlementKit/`, `assets/kits/`).
+- **b. Growth**: founding reason, first paths, streets and plots by era (`src/world/settlements/grown/`).
+- **c. Slopes**: benches, retaining walls, steps and exposed lower stories through the edit stack (`EditStack.adopt`).
+- **d. Buildings**: a grammar per type, the warp, the kit's renderer, the `modern` stub.
+- **e. Life**: greens, markets, gardens, hedges, fences, orchards, trees, woodpiles, laundry, lanterns.
+- **f. Sizes**: hamlet to city, districts, walls and gates.
+- **g. History**: `SettlementPast`, its stub, and the traces of fires, sieges and booms.
+- **h. Game data**: doors, shops, spawn points, walkable net, names; one enterable inn.
+
+_Done when_: every door is reachable on foot, no buildings overlap, grade and step limits hold, equal seeds give equal plans, and `docs/settlements/report.md` shows ten settlements of seed 1983 at street level, from a rooftop and as a vista, with their counts and weak points.
+
+### WP-2.207 What a settlement offers an adventurer
+
+**Status 2026-12-26: signed off** (`docs/settlements/report.md`, _What a settlement offers_; WP-2.203 on its branch; D-1183, D-1184, D-1186 to D-1189). Scope, on the world track: the places a game's director fills, named by what they are and never by a rule of the game.
+
+- **a. Guild hall**: the house type `guildhall` with a room one can enter: a sparring floor, racks, a dais for the mayor and a place for the master trainer, a gallery. Every city and town has one; a village's hall keeps its place without a room.
+- **b. Smithies** open to the street, with the forge and the smith's place in view.
+- **c. Places** in the game data, each with an id, a stand and a facing: notice boards, forges, training places by kind (a yard by the smithy, the gate, the shrine, the hall), stalls for traveling merchants.
+- **d. Purpose**: which services a settlement has by its size, each in the quarter that fits it, and a city's specialty from its founding reason and trades, that no neighboring city shares.
+
+Who stands there, and what they sell, repair, teach or ask, is the game track's (phases 6 and 7).
+
+_Done when_: every city and town of seed 1983 has its guild hall, entered on foot by the kinematic body; every place is reachable on the walk net; no two neighboring cities share a specialty; equal seeds give equal places; `docs/settlements/report.md` shows the hall, an open smithy and one city's places on its plan.
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).

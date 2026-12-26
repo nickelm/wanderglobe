@@ -31,6 +31,11 @@
  * - **Earth**: a floor's trampled earth: soil in broad clouds, fine grit, sparse pale pebbles.
  * - **Sett**: a paved apron: courses of dressed setts along the road, staggered, dark joints,
  *   worn crowns.
+ * - **Shingle**: split wooden shakes in rows `row` m deep down the slope, of varied width and
+ *   length, each its own weathered tone, the grain down it, dark gaps and a ragged dark lip
+ *   (P-065).
+ * - **Turf**: a sod roof's grass seen from outside: tufts leaning down the slope, dark between
+ *   them, some gone to straw (P-065).
  *
  * Deterministic: pure hash noise from fixed salts, the same kit in every world. Pure: no DOM, no
  * GPU; it runs in `materialKit.worker.ts` in the browser and in process in Node.
@@ -50,6 +55,8 @@ export const MATERIAL = {
   gravel: 7,
   earth: 8,
   sett: 9,
+  shingle: 10,
+  turf: 11,
   /** Not layers: the bore's own rock, which the tunnel's shader reads by kitRock alone (D-384), and none. */
   bore: 254,
   none: 255,
@@ -70,6 +77,8 @@ export const MATERIAL_KIT = {
     { kind: 'gravel', meters: 0.8 },
     { kind: 'earth', meters: 1.6 },
     { kind: 'sett', meters: 1.2 },
+    { kind: 'shingle', meters: 1.6 },
+    { kind: 'turf', meters: 1.6 },
   ],
 } as const;
 
@@ -116,6 +125,20 @@ export const MATERIAL_LOOK = {
     dome: 0.05,
     wander: 0.008,
   },
+  /** The grown settlements' roofs (P-065). */
+  shingle: {
+    row: 0.2,
+    blocks: [10, 14] as const,
+    gap: 0.007,
+    gapDark: 0.45,
+    lip: 0.03,
+    lipDark: 0.5,
+    ragged: 0.035,
+    spread: 0.2,
+    grain: 0.1,
+    warm: 0.06,
+  },
+  turf: { tuft: 0.1, hollow: 0.42, blade: 0.014, bladeSpread: 0.2, straw: 0.3, cloud: 0.16 },
 } as const;
 
 /** The kit's level-0 data. */
@@ -450,6 +473,60 @@ function sett(u: number, v: number, S: number): Texel {
   return [t * (1 + warm), t, t * (1 - warm * 1.3), 1];
 }
 
+/** Split shakes: rows down the slope, each shake its own width, tone and foot. */
+function shingle(u: number, v: number, S: number): Texel {
+  const L = MATERIAL_LOOK.shingle;
+  const rows = cells(S, L.row);
+  const h = S / rows;
+  // A shake's foot hangs lower or higher than its row's: the row is found at the shake's own v.
+  const starts = (row: number) => blockStarts(wrap(row, rows), S, L.blocks[0], L.blocks[1], 229);
+  const near = Math.floor(v / h);
+  let row = near;
+  let hit = inBlock(u, starts(near), S);
+  let id = hash2(wrap(near, rows), hit.k, 233);
+  let foot = near * h + unit(hash2(id, 1, 233)) * L.ragged;
+  if (v < foot) {
+    // Under this shake's foot: the one a row below shows.
+    row = near - 1;
+    hit = inBlock(u, starts(row), S);
+    id = hash2(wrap(row, rows), hit.k, 233);
+    foot = row * h + unit(hash2(id, 1, 233)) * L.ragged;
+  }
+  // Where the next row's foot hangs over this one, for the shade under it.
+  const over = inBlock(u, starts(row + 1), S);
+  const overId = hash2(wrap(row + 1, rows), over.k, 233);
+  const head = (row + 1) * h + unit(hash2(overId, 1, 233)) * L.ragged;
+  const tone = 1 + (unit(hash2(id, 2, 233)) - 0.5) * 2 * L.spread;
+  const warm = (unit(hash2(id, 3, 233)) - 0.5) * 2 * L.warm;
+  const gap = 1 - (1 - L.gapDark) * smooth(L.gap, L.gap * 0.3, hit.edge);
+  const lip = 1 - (1 - L.lipDark) * smooth(L.lip, 0, head - v);
+  // The worn foot catches the light.
+  const edge = 1 + 0.16 * smooth(0.03, 0, v - foot);
+  const grain =
+    tiled(u, v, S, 0.009, 239, 0.4) * L.grain + tiled(u, v, S, 0.05, 241, 0.8) * L.grain * 0.5;
+  const t = (tone + grain) * gap * lip * edge;
+  return [t * (1 + warm), t, t * (1 - warm), 1];
+}
+
+/** A sod roof: grass hanging down the slope in locks, dark hollows between them, some straw. */
+function turf(u: number, v: number, S: number): Texel {
+  const L = MATERIAL_LOOK.turf;
+  // The locks waver across the slope as they hang, so no blade runs straight down.
+  const bend = tiled(u, v, S, 0.22, 251) * 0.035 + tiled(u, v, S, 0.09, 257) * 0.012;
+  const w = u + bend;
+  const locks = tiled(w, v, S, L.tuft, 263, L.tuft * 1.5);
+  const strands = tiled(w, v, S, L.tuft * 0.36, 269, L.tuft * 1.1);
+  const blades = tiled(w, v, S, L.blade, 277, 0.11);
+  // Where locks and strands both fall back, one looks between them to the shaded sod.
+  const depth = locks * 0.6 + strands * 0.4;
+  const hollow = 1 - L.hollow * smooth(-0.05, -0.6, depth);
+  const tip = 1 + 0.2 * smooth(0.15, 0.6, strands + blades * 0.3);
+  const cloud = fbm(u, v, S, 0.8, 271, 2) * L.cloud;
+  const straw = L.straw * smooth(0.25, 0.7, tiled(w, v, S, 0.05, 281, 0.2) + locks * 0.3);
+  const t = (1 + blades * L.bladeSpread + cloud) * hollow * tip;
+  return [t * (1 + straw * 1.4), t * (1 + straw * 0.5), t * (1 - straw * 0.2), 1];
+}
+
 const BAKERS: ((u: number, v: number, S: number) => Texel)[] = [
   plaster,
   stone,
@@ -461,12 +538,14 @@ const BAKERS: ((u: number, v: number, S: number) => Texel)[] = [
   gravel,
   earth,
   sett,
+  shingle,
+  turf,
 ];
 
 const byte = (x: number) => Math.min(255, Math.max(0, Math.round(x)));
 
 /**
- * One layer's texels (RGBA8) and its mean tone. The five built materials' tone is scaled to a
+ * One layer's texels (RGBA8) and its mean tone. The built materials' and the floors' tone is scaled to a
  * mean of 1 and stored over MATERIAL_TONE_MAX; rock stores its value that way (G, B and A as
  * 0..1); end grain its own channels (R the tone over MATERIAL_TONE_MAX, G, B, A 0..1).
  */
