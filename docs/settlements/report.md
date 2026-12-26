@@ -1,6 +1,6 @@
 # Report: grown settlements
 
-WP-2.190, P-065. Session of 2026-12-25, seed 1983, branch `claude/determined-shannon-sj1739`. Nothing went to `main`.
+WP-2.190 (signed off 2026-12-26) and WP-2.203 (built 2026-12-26, awaits review), P-065. Seed 1983, branch `claude/determined-shannon-sj1739`. Nothing went to `main`.
 
 All eight stages are built. A settlement now starts with a reason to stand where it stands, grows in eras on the drawn ground, and keeps the marks of its history. Nordic and Western settlements use the new style; the others look as before.
 
@@ -8,12 +8,12 @@ Three things to know first:
 
 - **Nobody has measured the frame rate on a GPU.** Every picture here comes from a software renderer on four cores. Draw calls and triangles are counted: a town's street takes about 75 draws and 600,000 triangles. The frame rate itself needs your machine (`npm run bench`).
 - **Your stored world is unchanged.** `GENERATOR_VERSION` stays at 41 and the contract's digests did not move. A settlement is planned when you come near it.
-- **All decisions are taken** (2026-12-26). `SettlementPast` joined the contract (D-1176). Guild halls with interiors (D-1183) and places for trainers, quests and smiths (D-1184) are the next package, WP-2.203.
+- **All decisions are taken** (2026-12-26). `SettlementPast` joined the contract (D-1176). Guild halls with interiors (D-1183) and places for trainers, quests and smiths (D-1184) are built as WP-2.203, below. Four choices made on the way await your review: D-1186 to D-1189.
 
 ## To look at it
 
 - `git switch claude/determined-shannon-sj1739`, then `npm run dev`.
-- The Places list (L) has thirteen stops under WP-2.190, reached as `?goto=review:0` to `?goto=review:12`. The first two are the inn's doorstep and its common room.
+- The Places list (L) has six stops under WP-2.203, `?goto=review:0` to `?goto=review:5`: the guild hall's door and room, an open smithy, a practice yard, a notice board and a city's specialty quarter. The thirteen of WP-2.190 follow, `?goto=review:6` to `?goto=review:18`.
 
 ## Ten settlements
 
@@ -61,7 +61,7 @@ Each picture shows the street at eye height, the view over the roofs and the vis
 
 ## The parts
 
-**The kit** has 100 parts, each with levels of detail, made by Python scripts in Blender (`packages/wanderglobe/tools/settlementKit/`). The file weighs 2.7 MB.
+**The kit** has 106 parts, each with levels of detail, made by Python scripts in Blender (`packages/wanderglobe/tools/settlementKit/`). The file weighs 2.7 MB.
 
 ![Contact sheet of the kit](images/kit-contact-sheet.webp)
 
@@ -91,7 +91,32 @@ Each picture shows the street at eye height, the view over the roofs and the vis
 
 ![Breach, palisade, town wall and inn](images/walls-breach-palisade-town-inn.webp)
 
+## What a settlement offers
+
+![A guild hall, its room from the dais, an open smithy and a practice yard](images/guildhall-smithy-yard.webp)
+
+**The guild hall** stands near the square of every town and city. Its room has a sparring floor, racks, practice posts, a dais with the high seat for a mayor or master trainer, and a gallery up a stair. **Smithies** open to the street under a lean-to, with the forge, an anvil and an armor stand in view.
+
+**Places** are what the game's director fills. Each has an id, a stand and facing for the player, one for whoever keeps it, and a node of the walking net. The engine says what a place is and leaves open who stands there. The plan of Krenstad shows them:
+
+![Krenstad with its places](images/places-krenstad.webp)
+
+| Size                         | Checked | Guild hall | Inns | Forges | Notice boards | Stalls | Practice yards |
+| ---------------------------- | ------- | ---------- | ---- | ------ | ------------- | ------ | -------------- |
+| City, 10,000 people and more | 5       | 1          | 7–14 | 7–14   | 2             | 15–26  | 2–4            |
+| Town, 3,000 to 10,000        | 19      | 1          | 2–6  | 2–7    | 2             | 8–19   | 4              |
+| Town, under 3,000            | 44      | 1          | 1    | 1      | 2             | 1–16   | 1–3            |
+| Village                      | 5       | none       | 1    | 1      | 1             | 0–8    | 0–1            |
+
+One of the two boards in a town hangs in the guild hall. Hamlets may have a forge and a shrine, or nothing: Thorfek, with 17 people, offers no place at all.
+
+**Each city is known for one good:** Pevaina for ships, Naurd for saddles, Krakoz for iron, Eroa for salt and spice, Voskornby for cloth and Krenstad for books. With six cities on this seed, none shares its good with another. Three to seven houses that make it stand together, and in Naurd they gave Saddlers' Side its name.
+
+**The check.** Seed 1983 has 71 cities and towns. In 68, a test walks the game's body into the guild hall, up to the gallery and out again, and finds every place on the walking net. The other three, Eroa, Rewime and Waurailo, lie wholly in open sea and get no houses at all. That is a fault of the world graph, not of this package; P-068, on another branch, deals with it.
+
 ## What was built
+
+The figures in this section and the next are from WP-2.190. The guild hall and the smithies have since changed the counts slightly.
 
 | Settlement | Kind                | People | Founded at  | Buildings | Of them homes | Streets | Flights of steps | Retaining walls | Steepest street | Tallest exposed lower story |
 | ---------- | ------------------- | ------ | ----------- | --------- | ------------- | ------- | ---------------- | --------------- | --------------- | --------------------------- |
@@ -156,7 +181,7 @@ Tests grow a plan twice and compare it whole, and compare the worker's plan with
 
 ## Checks
 
-- 3,299 tests pass on the CPU, with the type check, the lint and the production build. CI is green.
+- 3,324 tests pass on the CPU, with the type check, the lint and the production build. CI is green.
 - 34 GPU tests around the settlements, the ground, the grass and the scene pass on the software renderer. I did not run the rest of the GPU tests.
 - The two failures I found on the way were in my own tests: one drew from 3 km up instead of 300 m, the other held the triangle limit named above.
 
@@ -180,6 +205,8 @@ Homes go dark one after another between 20:30 and 00:30, and inns, gates and shr
 10. **Shop counters reach up to 1 m into the street.**
 11. **Cities on the world map fill in more slowly** after a world opens, since each now takes seconds to grow.
 12. **The benches join the ground when a settlement is planned.** Whatever asks for the ground there earlier gets it without them.
-13. **Only the inn has an interior.**
+13. **Only the inn and the guild hall have interiors.** The camera in the guild hall is untested too.
 14. **Lantern light casts no shadows,** so it passes through a wall within 11 m. Its cost on a graphics card is not measured.
 15. **The historian is a stub.** The engine makes a past from the seed and the world graph; the historian's record can replace it through the same interface.
+16. **The three cities and towns in open sea** (Eroa, Rewime, Waurailo) are empty until P-068 is merged.
+17. **A place's id holds only as long as the generator does.** A change to the generator may number places anew (D-1187).
