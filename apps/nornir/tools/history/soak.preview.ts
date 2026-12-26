@@ -7,6 +7,16 @@
  * `SNAPSHOT` (a file; seed 1983's otherwise), `TWICE=1` runs each seed again and compares, `OUT`.
  * Each seed leaves `tools/out/history/<world>/<seed>.json`; every process then writes the table and
  * the distributions of all seeds found there to `soak.md`.
+ *
+ * With a list of worlds it judges each by the criteria of WP-3.2 (`verify/worlds.ts`) instead:
+ *
+ *   WORLDS=1,2,3 PART=1/2 npx vitest run --config apps/nornir/vitest.tools.config.ts tools/history/soak.preview.ts
+ *
+ * `SEEDS` is then how many histories to tell on each: 1 is the world's own, the one a player gets,
+ * and those after it are `history-1`, `history-2` … The snapshot of a world is built once, about 16 s,
+ * into `CACHE` (`tools/out/history/snapshots`), under a name with the versions it depends on. `OUT` is
+ * `tools/out/history/worlds`: `<world>.<history>.json`, `empires-<world>.md` and the table `worlds.md`.
+ * `KEEP=1` lets the run pass when a criterion fails, for a count of failures.
  */
 import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -25,7 +35,9 @@ import {
   statsOf,
   WORK_KINDS,
 } from '../../src/history';
+import { soakWorlds } from './worlds';
 
+const worlds = process.env.WORLDS?.split(',').filter((w) => w !== '');
 const file = resolve(
   process.env.SNAPSHOT ?? join(import.meta.dirname, '../../assets/history/snapshot-1983.json'),
 );
@@ -50,7 +62,9 @@ interface Run {
   ms: number;
 }
 
-describe('histories', () => {
+describe.runIf(worlds)('worlds', () => soakWorlds(worlds ?? []));
+
+describe.skipIf(worlds)('histories', () => {
   it.each(seeds.filter((_, i) => i % parts === part - 1))('%s holds', (seed) => {
     const t0 = performance.now();
     const record = simulateHistory(snapshot, { seed });

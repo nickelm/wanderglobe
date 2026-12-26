@@ -42,7 +42,7 @@ export function makeTraits(sim: Sim, r: Rng, people: PeopleKind, home: number): 
 }
 
 /** What long years by a shard do to a people (D-206), per unit of corruption and century. */
-const BENDS: Record<Aspect, Partial<Traits>> = {
+export const BENDS: Record<Aspect, Partial<Traits>> = {
   fire: { zeal: 0.22 },
   ice: { insularity: 0.22, openness: -0.08 },
   storm: { martial: 0.22 },
