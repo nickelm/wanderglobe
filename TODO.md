@@ -336,6 +336,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1057 to D-1064: `claude/vigilant-bohr-26kl2c`, spares for the paths up the slopes (WP-2.124), 2026-12-24.
 - WP-2.175, D-1125: `claude/vigilant-bohr-26kl2c`, spares for the paths laid after the start (P-058), 2026-12-25.
 - D-1226 to D-1231: `claude/vigilant-bohr-26kl2c`, spares for the dense footpaths (P-067), 2026-12-25.
+- WP-2.195 to WP-2.199, D-1232 to D-1249: `claude/dazzling-bohr-upjos0`, parts A to D of the classes (P-066) and the large weapons (D-1219), 2026-12-26.
 
 ## Known Gaps
 
