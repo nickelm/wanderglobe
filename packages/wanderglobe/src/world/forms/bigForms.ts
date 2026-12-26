@@ -46,9 +46,13 @@ import type { FormShape } from './formShape';
 export const MESA_COUNTRY = {
   /** Countries per world, and forms per country, at most. */
   countries: 8,
-  forms: 40,
+  forms: 48,
   /** Centers of two countries at least this far apart. */
   spacing: 45_000,
+  /** Sites compared by their washes: so many, so far apart; and what a meter of wash costs one. */
+  looked: 60,
+  lookedSpacing: 8000,
+  wash: 0.05,
   /** A country's radius. */
   radius: [5000, 9000] as [number, number],
   /** The share of its cells that must carry forms. */
@@ -240,15 +244,31 @@ function siteCountries(
         if (radius < M.radius[0]) continue;
         found.push({ cell, radius, score: radius * (kept / all) - 4 * (hi - lo) });
       }
-  found.sort((a, b) => b.score - a.score || a.cell - b.cell);
-  const out: { cell: number; radius: number; at: Vec3d }[] = [];
-  for (const f of found) {
-    if (out.length >= M.countries) break;
-    const at = cellCenterDirection(n, f.cell);
-    if (out.some((o) => o.at.distanceTo(at) * R < M.spacing)) continue;
-    out.push({ cell: f.cell, radius: f.radius, at });
+  // The best of each neighborhood, then those by the room their washes leave.
+  const apart = (count: number, spacing: number) => {
+    found.sort((a, b) => b.score - a.score || a.cell - b.cell);
+    const out: (typeof found)[number][] = [];
+    const at: Vec3d[] = [];
+    for (const f of found) {
+      if (out.length >= count) break;
+      const d = cellCenterDirection(n, f.cell);
+      if (at.some((o) => o.distanceTo(d) * R < spacing)) continue;
+      out.push(f);
+      at.push(d);
+    }
+    return out;
+  };
+  const near = apart(M.looked, M.lookedSpacing);
+  for (const f of near) {
+    const c = input.channels(cellCenterDirection(n, f.cell), f.radius);
+    let wash = 0;
+    for (let k = 0; k + 6 < c.length; k += 7)
+      wash +=
+        R * new Vec3d(c[k], c[k + 1], c[k + 2]).distanceTo(new Vec3d(c[k + 3], c[k + 4], c[k + 5]));
+    f.score -= M.wash * wash;
   }
-  return out;
+  found.splice(0, found.length, ...near);
+  return apart(M.countries, M.spacing);
 }
 
 /** The face's frame at a direction: samples of level 6 and meters along u, and across it. */
@@ -315,7 +335,7 @@ function toSegment(x: number, y: number, [ax, ay, bx, by]: Keep): number {
 /** A mesa's or a butte's outline: lobes and cusped bays, a little longer along the joints. */
 function roundOutline(r: Rng, radius: number, joint: number, bays: number): Float32Array {
   const n = Math.min(48, Math.max(14, Math.round((2 * Math.PI * radius) / 95)));
-  const long = r.range(1.05, 1.5);
+  const long = radius < 80 ? r.range(1.3, 2.2) : r.range(1.05, 1.6);
   const lobes = [2, 3].map((k) => ({ k, a: r.range(0.04, 0.11), p: r.range(0, 2 * Math.PI) }));
   // Bays: heads of canyons cut into the scarp, promontories between them.
   const cuts = Array.from({ length: bays }, (_, i) => ({
@@ -327,7 +347,7 @@ function roundOutline(r: Rng, radius: number, joint: number, bays: number): Floa
   const out = new Float32Array(2 * n);
   for (let k = 0; k < n; k++) {
     const a = ((k + r.range(-0.22, 0.22)) / n) * 2 * Math.PI;
-    let s = 1 + r.range(-0.045, 0.045);
+    let s = 1 + r.range(-0.07, 0.07);
     for (const l of lobes) s += l.a * exact.sin(l.k * a + l.p);
     for (const b of cuts) {
       let w = a - b.at - spin;
@@ -439,8 +459,14 @@ export async function placeBigForms(input: BigFormsInput): Promise<BigForms> {
   const root = rng(input.seed, 'big-forms');
   const countries: FormCountry[] = [];
   const forms: BigForm[] = [];
-  for (const [index, site] of sites.entries()) {
-    const made = await country(input, rocks, site, root.fork(`country-${index}`), countries.length);
+  for (const site of sites) {
+    const made = await country(
+      input,
+      rocks,
+      site,
+      root.fork(`country-${site.cell}`),
+      countries.length,
+    );
     if (!made) continue;
     countries.push(made.country);
     forms.push(...made.forms);
@@ -541,6 +567,7 @@ async function country(
     keep.push([...p, ...p, M.settlement + input.settlementRadius(k)]);
   }
 
+  const probe = newRockSample();
   const forms: (BigForm & { x: number; y: number; set: number })[] = [];
   /** Adds a form at (x, y) if the ground, the water, the roads and the other forms allow it. */
   const add = (
@@ -549,7 +576,10 @@ async function country(
     y: number,
     outline: Float32Array,
     set: number,
-    part: Pick<FormShape, 'benchWidth' | 'flute' | 'tier' | 'setback' | 'round' | 'crest'> & {
+    part: Pick<
+      FormShape,
+      'benchWidth' | 'run' | 'flute' | 'tier' | 'setback' | 'round' | 'crest'
+    > & {
       /** The rim's height as a share of the country's. */
       height: number;
     },
@@ -578,6 +608,11 @@ async function country(
         least = Math.min(least, d);
         most = Math.max(most, d);
       }
+    // On the country's own rock alone: another domain's beds would show in the wall.
+    for (let k = 0; k <= n; k++) {
+      const [px, py] = k < n ? [outline[2 * k]!, outline[2 * k + 1]!] : [0, 0];
+      if (rocks.sample(frame.point(x + px, y + py), h, probe).domain !== rock.domain) return false;
+    }
     if (!(least > 18) || most > M.worn[1] + 45) return false;
     const drop = (drop0 + most) / 2;
     const slope = (0.6 * drop) / FORM_SHAPE.skirt;
@@ -637,6 +672,7 @@ async function country(
         setback: part.setback,
         round: part.round,
         crest: part.crest,
+        run: part.run,
         slope,
         tail,
         outline,
@@ -666,46 +702,11 @@ async function country(
         setback: r.range(60, 130),
         round: 10,
         crest: 3,
+        run: 1,
       })
     )
       mesas.push({ x, y, r: size });
   }
-  // Their outliers, up the dip, ever smaller.
-  for (const m of mesas)
-    for (let train = 0; train < 3; train++) {
-      const heading = retreat + Math.PI + (train - 1) * r.range(0.45, 0.95) + r.range(-0.2, 0.2);
-      let [x, y] = [m.x, m.y];
-      let from = m.r * 1.25;
-      let size = r.range(210, 330);
-      for (let k = 0; k < 4; k++) {
-        const step = from + size * 1.3 + r.range(330, 760);
-        const [dx, dy] = polar(heading + r.range(-0.3, 0.3), step);
-        const spire = size < 85;
-        const done = add(
-          'butte',
-          x + dx,
-          y + dy,
-          roundOutline(r, size, joint, size > 150 ? 2 : 0),
-          sets++,
-          {
-            height: spire ? r.range(0.78, 0.95) : r.range(0.93, 1),
-            benchWidth: spire ? 3 : r.range(5, 13),
-            flute: spire ? 0.55 : 0.9,
-            tier: 0,
-            setback: 0,
-            round: spire ? 12 : 10,
-            crest: spire ? 6 : 4,
-          },
-        );
-        if (done) {
-          x += dx;
-          y += dy;
-          from = size * 1.2;
-        } else from += 250;
-        size *= r.range(0.5, 0.72);
-        if (size < 42) break;
-      }
-    }
   // Fins: blades between close joints, in sets beside the mesas.
   let fins = 0;
   for (let t = 0; t < 30 && fins < 3 && mesas.length > 0; t++) {
@@ -733,12 +734,67 @@ async function country(
           setback: 0,
           round: 15,
           crest: 20,
+          run: 0.75,
         })
       )
         made++;
     }
     if (made > 0) fins++;
   }
+  // Their outliers, up the dip, ever smaller.
+  for (const m of mesas)
+    for (let train = 0; train < 3; train++) {
+      const heading = retreat + Math.PI + (train - 1) * r.range(0.45, 0.95) + r.range(-0.2, 0.2);
+      let [x, y] = [m.x, m.y];
+      let from = m.r * 1.25;
+      let size = r.range(120, 290);
+      for (let k = 0; k < 4; k++) {
+        const step = from + size * 1.3 + r.range(200, 700) + (r.nextFloat() < 0.3 ? 600 : 0);
+        const [dx, dy] = polar(heading + r.range(-0.6, 0.6), step);
+        const spire = size < 80;
+        const set = sets++;
+        const done = add(
+          'butte',
+          x + dx,
+          y + dy,
+          roundOutline(r, size, joint, size > 110 ? 2 : 0),
+          set,
+          {
+            height: spire ? r.range(0.78, 0.95) : r.range(0.93, 1),
+            benchWidth: spire ? 6 : r.range(5, 13),
+            flute: spire ? 0.55 : 0.9,
+            tier: !spire && r.nextFloat() < 0.6 ? r.range(14, 34) : 0,
+            setback: r.range(18, 40),
+            round: spire ? 12 : 9,
+            crest: spire ? 6 : 8,
+            run: spire ? 0.65 : 0.85,
+          },
+        );
+        if (done) {
+          // A pillar the joints have cut from its end stands by some.
+          if (!spire && r.nextFloat() < 0.65) {
+            const side = joint + (r.nextFloat() < 0.5 ? 0 : Math.PI) + r.range(-0.5, 0.5);
+            const small = r.range(20, 38);
+            const [px, py] = polar(side, size * 1.25 + small + r.range(45, 90));
+            add('butte', x + dx + px, y + dy + py, roundOutline(r, small, joint, 0), set, {
+              height: r.range(0.72, 0.97),
+              benchWidth: 5,
+              flute: 0.6,
+              tier: 0,
+              setback: 0,
+              round: 12,
+              crest: 6,
+              run: 0.6,
+            });
+          }
+          x += dx;
+          y += dy;
+          from = size * 1.2;
+        } else from += 250;
+        size *= r.range(0.45, 1.05);
+        if (size < 38) break;
+      }
+    }
   if (forms.length === 0) return null;
   return {
     country: {

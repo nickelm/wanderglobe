@@ -99,6 +99,7 @@ import { buildStampGates, stampLayout } from '../graph/landforms';
 import { landformStampsWgsl, stampsRise } from './landformStamps';
 import { exactKernel, prepareExact } from './exact/exactKernel';
 import type { BigForms } from '../forms/bigForms';
+import { FORM_SHAPE } from '../forms/formShape';
 import { raiseForms } from './tileForms';
 import { exactFloats } from './exact/exactF32';
 import { directionToCubeFace } from '../../core/coords';
@@ -3223,6 +3224,8 @@ ${
         if (h > hi) hi = h;
       }
       const forms = key.level === MAX_BAKED_LEVEL ? this.forms?.forTile(key) : null;
+      // What is drawn stands over the samples there: caps by their relief, tiers and crests.
+      if (forms) hi += FORM_SHAPE.coarseCap + 45;
       return {
         key,
         height,

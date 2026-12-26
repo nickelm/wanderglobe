@@ -40,21 +40,24 @@ export const FORM_SHAPE = {
   /** The apron ends at this many times its length, then falls by the square over this (m). */
   apronLength: 2.4,
   dive: 1200,
-  /** Buttresses and recesses of the wall: the amplitude, and the noise's cells. */
-  flute: [9, 5, 2.4] as const,
+  /** Buttresses of the wall with creases between them, and fine flutes: amplitude and cells. */
+  flute: [22, 12, 2.4] as const,
   fluteCell: [105, 41, 16] as const,
   /** Joints: clefts this deep, along the zero lines of a noise of this cell, this share wide. */
-  joint: 11,
-  jointCell: 62,
-  jointWidth: 0.13,
+  joint: 12,
+  jointCell: 74,
+  jointWidth: 0.24,
+  /** The beds of the wall stand out and in: how far (m of height) and their spacing. */
+  bed: 2,
+  bedStep: 29,
   /** Cones of rubble against the wall: their height over the contact, more or less. */
   cone: [16, 24] as const,
   /** Gullies down the skirt: how far they cut in, the noise's cells. */
   gully: 17,
   gullyCell: [58, 23] as const,
   /** Ledges in the skirt: amplitude and spacing up the slope. */
-  ledge: [3.1, 0.9] as const,
-  ledgeStep: [27, 10.7] as const,
+  ledge: 2.1,
+  ledgeStep: 31,
   /** The coarse surface: drawn in from the walls, its walls' rise per meter, its cap lowered. */
   inset: 60,
   coarseWall: 3,
@@ -89,6 +92,7 @@ const W = {
   crest: 20,
   slope: 21,
   tail: 22,
+  run: 23,
 } as const;
 
 /** A form as the shape reads it, on its cube face. */
@@ -121,6 +125,8 @@ export interface FormShape {
   /** The rim's rounding (m) and how much the crest rises and falls (m). */
   round: number;
   crest: number;
+  /** The walls' run, times `FORM_SHAPE`'s: less on a spire, whose wall stands steeper. */
+  run: number;
   /** The skirt keeps its slope this far out (m) and eases over this length (m). */
   slope: number;
   tail: number;
@@ -163,6 +169,7 @@ export function packForms(forms: readonly FormShape[], ox: number, oy: number): 
     out[o + W.crest] = f.crest;
     out[o + W.slope] = f.slope;
     out[o + W.tail] = f.tail;
+    out[o + W.run] = f.run;
     out.set(f.outline, at);
     at += f.outline.length;
   });
@@ -269,23 +276,31 @@ export function fallReach(drop: number, slope: number, tail: number): number {
   return x;
 }
 
+/** A wall's height with its beds standing out and in. */
+const bedded = (z: number) => z + S.bed * wave(z / S.bedStep);
+
 /** The drawn surface of the form at word `o` of `w`, at local meters (x, y) (m over the sea). */
 function formAt(w: Float32Array, o: number, x: number, y: number): number {
   outline(w, o, x, y);
   const { d, x: mx, y: my } = near;
   const seed = w[o + W.seed]!;
   const flute = w[o + W.flute]!;
+  const crease = (cell: number, k: number) => 0.3 - Math.abs(noise(mx / cell, my / cell, seed + k));
   const cut =
-    S.flute[0] * noise(mx / S.fluteCell[0], my / S.fluteCell[0], seed) +
-    S.flute[1] * noise(mx / S.fluteCell[1], my / S.fluteCell[1], seed + 1) +
+    S.flute[0] * crease(S.fluteCell[0], 0) +
+    S.flute[1] * crease(S.fluteCell[1], 1) +
     S.flute[2] * noise(mx / S.fluteCell[2], my / S.fluteCell[2], seed + 2);
   const crack = Math.abs(noise(mx / S.jointCell, my / S.jointCell, seed + 3));
   const d1 = d + flute * (cut + S.joint * (1 - step3(0, S.jointWidth, crack)));
+  // The skirt lies against the walls without their joints, which stay clefts in the rock.
+  const d0 = d + flute * cut;
   // The cap and the upper wall.
   const round = w[o + W.round]!;
   const wide = noise(x / 170, y / 170, seed + 4);
   const rim = w[o + W.rim]! + w[o + W.crest]! * wide;
   const tier = w[o + W.tier]!;
+  const upper = S.upperRun * w[o + W.run]!;
+  const lower = S.lowerRun * w[o + W.run]!;
   let z = rim;
   if (d1 < 0) {
     const t = Math.max(0, 1 + d1 / round);
@@ -295,24 +310,26 @@ function formAt(w: Float32Array, o: number, x: number, y: number): number {
       const back = d1 + w[o + W.setback]! * (1 + 0.6 * wide);
       z = Math.max(z, rim + Math.min(tier, -1.3 * back) + 1.5 * wide);
     }
-  } else z += -round * 0.5 - d1 / S.upperRun;
+  } else z = bedded(rim - round * 0.5 - d1 / upper);
   // The bench and the lower wall.
   const ledge = noise(mx / 150, my / 150, seed + 6);
-  const d2 = d1 - w[o + W.benchWidth]! * Math.max(0, 1 + 2.2 * ledge);
+  const step = w[o + W.benchWidth]! * Math.max(0, 1 + 2.2 * ledge);
+  const d2 = d1 - step;
   const bench = w[o + W.bench]!;
-  z = Math.max(z, bench - (d2 < 0 ? 0.12 * Math.max(d2, -60) : d2 / S.lowerRun));
+  z = Math.max(z, d2 < 0 ? bench - 0.12 * Math.max(d2, -60) : bedded(bench - d2 / lower));
   // The skirt.
   const gully =
     noise(mx / S.gullyCell[0], my / S.gullyCell[0], seed + 7) +
     0.4 * noise(mx / S.gullyCell[1], my / S.gullyCell[1], seed + 8);
-  const foot = d2 - bench * S.lowerRun;
+  const foot = d0 - step - bench * lower;
   const run = foot + S.gully * step3(-20, 90, foot) * gully;
   const cone = S.cone[0] + S.cone[1] * noise(mx / 74, my / 74, seed + 9);
   let k = cone - Math.max(-24, fall(run, w[o + W.slope]!, w[o + W.tail]!));
   const bare = step3(-0.25, 0.3, noise(mx / 130, my / 130, seed + 10)) * step3(0, 40, foot);
   k +=
     bare *
-    (S.ledge[0] * wave(k / S.ledgeStep[0]) + S.ledge[1] * wave(k / S.ledgeStep[1])) *
+    S.ledge *
+    wave(k / S.ledgeStep) *
     step3(
       5,
       60,
@@ -541,17 +558,21 @@ fn fmWave(x: f32) -> f32 {
   let t = 2.0 * (x - floor(x)) - 1.0;
   return 4.0 * t * (1.0 - abs(t));
 }
+fn fmBedded(z: f32) -> f32 { return z + ${f(S.bed)} * fmWave(z / ${f(S.bedStep)}); }
 fn fmForm(b: u32, o: u32, p: vec2f) -> f32 {
   let at = fmOutline(b, o, p);
   let m = at.m;
   let seed = u32(${w('seed')});
-  let cut = ${f(S.flute[0])} * ${n2('m', S.fluteCell[0], 0)} + ${f(S.flute[1])} * ${n2('m', S.fluteCell[1], 1)} + ${f(S.flute[2])} * ${n2('m', S.fluteCell[2], 2)};
+  let cut = ${f(S.flute[0])} * (0.3 - abs(${n2('m', S.fluteCell[0], 0)})) + ${f(S.flute[1])} * (0.3 - abs(${n2('m', S.fluteCell[1], 1)})) + ${f(S.flute[2])} * ${n2('m', S.fluteCell[2], 2)};
   let crack = abs(${n2('m', S.jointCell, 3)});
   let d1 = at.d + ${w('flute')} * (cut + ${f(S.joint)} * (1.0 - fmStep(0.0, ${f(S.jointWidth)}, crack)));
+  let d0 = at.d + ${w('flute')} * cut;
   let round1 = ${w('round')};
   let wide = ${n2('p', 170, 4)};
   let rim = ${w('rim')} + ${w('crest')} * wide;
   let tier = ${w('tier')};
+  let upper = ${f(S.upperRun)} * ${w('run')};
+  let lower = ${f(S.lowerRun)} * ${w('run')};
   var z = rim;
   if (d1 < 0.0) {
     let t = max(0.0, 1.0 + d1 / round1);
@@ -561,19 +582,20 @@ fn fmForm(b: u32, o: u32, p: vec2f) -> f32 {
       let back = d1 + ${w('setback')} * (1.0 + 0.6 * wide);
       z = max(z, rim + min(tier, -1.3 * back) + 1.5 * wide);
     }
-  } else { z += -round1 * 0.5 - d1 / ${f(S.upperRun)}; }
-  let d2 = d1 - ${w('benchWidth')} * max(0.0, 1.0 + 2.2 * ${n2('m', 150, 6)});
+  } else { z = fmBedded(rim - round1 * 0.5 - d1 / upper); }
+  let step1 = ${w('benchWidth')} * max(0.0, 1.0 + 2.2 * ${n2('m', 150, 6)});
+  let d2 = d1 - step1;
   let bench = ${w('bench')};
-  z = max(z, bench - select(d2 / ${f(S.lowerRun)}, 0.12 * max(d2, -60.0), d2 < 0.0));
+  z = max(z, select(fmBedded(bench - d2 / lower), bench - 0.12 * max(d2, -60.0), d2 < 0.0));
   let gully = ${n2('m', S.gullyCell[0], 7)} + 0.4 * ${n2('m', S.gullyCell[1], 8)};
-  let foot = d2 - bench * ${f(S.lowerRun)};
+  let foot = d0 - step1 - bench * lower;
   let run = foot + ${f(S.gully)} * fmStep(-20.0, 90.0, foot) * gully;
   let cone = ${f(S.cone[0])} + ${f(S.cone[1])} * ${n2('m', 74, 9)};
   let slope = ${w('slope')};
   let tail = ${w('tail')};
   let k0 = cone - max(-24.0, fmFall(run, slope, tail));
   let bare = fmStep(-0.25, 0.3, ${n2('m', 130, 10)}) * fmStep(0.0, 40.0, foot);
-  let k1 = k0 + bare * (${f(S.ledge[0])} * fmWave(k0 / ${f(S.ledgeStep[0])}) + ${f(S.ledge[1])} * fmWave(k0 / ${f(S.ledgeStep[1])}))
+  let k1 = k0 + bare * ${f(S.ledge)} * fmWave(k0 / ${f(S.ledgeStep)})
     * fmStep(5.0, 60.0, fmFall(run + 60.0, slope, tail) - fmFall(run - 60.0, slope, tail));
   z = max(z, k1);
   return z + ${w('contact')} + ${w('gx')} * p.x + ${w('gy')} * p.y;
