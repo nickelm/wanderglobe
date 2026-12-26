@@ -349,7 +349,8 @@ function reclaim(sim: Sim, h: LiveHall, s: LiveSettlement, r: Rng): void {
   const { id, region, levels } = s.rec;
   if (s.state === 'declining' || s.people < 200) return;
   const floors = floorsOf(h.rec, levels);
-  const wet = floors.includes('drowned');
+  // From above: nobody carries rock or water out of a floor that lies under another lost one.
+  const wet = floors.find((f) => f === 'drowned' || f === 'collapsed') === 'drowned';
   if ((!wet && !floors.includes('collapsed')) || !r.chance(wet ? 0.035 : 0.02)) return;
   const level = wet ? floors.indexOf('drowned') + 1 : floors.indexOf('collapsed') + 1;
   const at = `{settlement/${id}}`;
@@ -517,7 +518,10 @@ function collapseOf(sim: Sim, s: LiveSettlement, t: Trouble): void {
         `Rock fell for a day and a night in ${at}, and when the dust had come out of the gate its people came after it and stayed out`,
         `The mountain settled on ${at}: the ${ordinal(from)} level went first, and nobody trusted the others again`,
       ]);
-      fall(sim, id, 'collapse', { ...common, text, dead: r.range(0.08, 0.35), floors: down(Math.max(1, Math.round(levels * r.range(0.25, 0.55))), 'collapsed', from) });
+      const dead = r.range(0.08, 0.35);
+      // What lay under the rock went with it: nobody comes there again but through what fell.
+      const top = Math.max(2, from - Math.max(1, Math.round(levels * r.range(0.25, 0.55))) + 1);
+      fall(sim, id, 'collapse', { ...common, text, dead, floors: down(levels - top + 1, 'collapsed') });
       return;
     }
     case 'vein': {
@@ -543,7 +547,7 @@ function collapseOf(sim: Sim, s: LiveSettlement, t: Trouble): void {
         return;
       }
       const text = `The pillars of ${at} had been cut too thin, and one evening the lower halls closed like a book`;
-      fall(sim, id, 'greed', { ...common, text, dead: r.range(0.15, 0.4), floors: down(Math.max(2, Math.round(levels * 0.5)), 'collapsed') });
+      fall(sim, id, 'greed', { ...common, text, dead: r.range(0.15, 0.4), floors: down(Math.min(levels - 1, Math.max(2, Math.round(levels * 0.5))), 'collapsed') });
     }
   }
 } // prettier-ignore
@@ -881,18 +885,11 @@ function comer(sim: Sim, id: number, f: HallFall): HallBeing {
   return list[draw(sim.rng('halls/tenants'), list.map((x) => x[1]))][0];
 } // prettier-ignore
 
-/** The dry and open floors, for whoever wants to live there: the first and the last, null where there are none. */
+/** The floors one can walk to from the gate, for whoever wants to live there: the first and the last, null where there are none. */
 function rooms(h: LiveHall, levels: number): [number, number] | null {
   const f = floorsOf(h.rec, levels);
-  let best: [number, number] | null = null;
-  for (let a = 0; a < levels; a++) {
-    if (f[a] === 'drowned' || f[a] === 'collapsed') continue;
-    let b = a;
-    while (b + 1 < levels && f[b + 1] !== 'drowned' && f[b + 1] !== 'collapsed') b++;
-    if (!best || b - a > best[1] - best[0]) best = [a + 1, b + 1];
-    a = b;
-  }
-  return best;
+  const lost = f.findIndex((x) => x === 'drowned' || x === 'collapsed');
+  return lost === 0 ? null : [1, lost < 0 ? levels : lost];
 }
 
 /** Something takes a fallen hall. With `event` it was the fall itself. */
@@ -956,6 +953,8 @@ export function keep(sim: Sim): void {
       continue;
     }
     if (x.being !== 'gruvrå') spoil(sim, id, h, x);
+    // Nobody goes in the year the gate is walled up.
+    if (h.rec.gates[0].states.at(-1)!.year === sim.year) continue;
     dare(sim, id, h, f, x);
   }
 } // prettier-ignore

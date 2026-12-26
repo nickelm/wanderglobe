@@ -14,7 +14,7 @@ const NTH = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'sevent
 export function checkDepths(record: HistoryRecord, say: Say): void {
   const past = new Past(record);
   checkArms(record, say);
-  checkSieges(record, past, say);
+  checkSieges(record, say);
   checkHolders(record, say);
   checkTerms(record, past, say);
   checkDigging(record, past, say);
@@ -91,7 +91,7 @@ const firstCause = (record: HistoryRecord, event: number): number => {
 };
 
 /** Sieges: what is said of the hall is so, and the camp leaves for a reason that has to do with it. */
-function checkSieges(record: HistoryRecord, past: Past, say: Say): void {
+function checkSieges(record: HistoryRecord, say: Say): void {
   const { events, settlements, realms } = record;
   const below = new Set(record.regions.below.owner.event.map((e, i) => e * 65536 + record.regions.below.owner.region[i])); // prettier-ignore
   for (const h of record.halls) {
@@ -126,13 +126,12 @@ function checkSieges(record: HistoryRecord, past: Past, say: Say): void {
         if (!('fact' in c)) continue;
         if (c.fact.startsWith('the last army that ran at that gate') && !h.sieges.some((x) => x.event < id))
           say(`${at} remembers an army in ${events[id].year}, and none had come`);
-        if (/one way in that anybody knew/.test(c.fact) && [...gates('deep road', id), ...gates('second mouth', id)].includes('open'))
+        if (/one way in that anybody knew/.test(c.fact) && (gates('deep road', id).includes('open') || h.gates.some((g) => g.kind === 'second mouth' && g.states[0].event < id)))
           say(`${at} has one way in in ${events[id].year}, and another`);
         if (/levels? behind the gate, and stores on every one$/.test(c.fact) && lost(id) > 0)
           say(`${at} has stores on floors it has lost in ${events[id].year}`);
       } // prettier-ignore
   }
-  void past;
 }
 
 /** Floors, treasuries and what lives in fallen halls: each where it was said to be, and in by an open gate. */
@@ -152,6 +151,15 @@ function checkHolders(record: HistoryRecord, say: Say): void {
       if (now.state === 'sealed') say(`${at} is entered in ${events[event].year} through a walled gate by ${what}`); // prettier-ignore
       else if (!/\bwall/.test(events[event].text)) say(`${at} is entered in ${events[event].year} by ${what}, and nobody says how the wall in its gate went`); // prettier-ignore
     };
+    // Nobody goes through a fall of rock: what lies under one is lost with it.
+    const floors = Array<string>(s.levels).fill('open');
+    h.floors.forEach((f, k) => {
+      floors[f.level - 1] = f.state;
+      if (h.floors[k + 1]?.event === f.event) return;
+      const rock = floors.indexOf('collapsed');
+      const open = floors.slice(0, s.digs.findLast((d) => d.year <= f.year)?.levels ?? 1).indexOf('open', rock);
+      if (rock >= 0 && open >= 0) say(`${at} has floor ${open + 1} open under floor ${rock + 1}, full of rock, in ${f.year}`);
+    }); // prettier-ignore
     let before = -1;
     for (const f of h.falls) {
       const { text } = events[f.event];
@@ -292,6 +300,9 @@ function checkMade(record: HistoryRecord, say: Say): void {
   for (const ids of points.values())
     for (let k = 1; k < ids.length; k++) if (works[ids[k]].after !== ids[k - 1]) pairs.add(`${ids[k - 1]} and ${ids[k]}`); // prettier-ignore
   for (const p of pairs) say(`work ${p} are two walls on one line`);
+  for (const w of works)
+    if (w.kind === 'wall' && w.after >= 0 && !events[w.begunEvent].because.some((c) => 'event' in c && c.event === works[w.after].endedEvent))
+      say(`work ${w.id} takes up work ${w.after}, and nobody says so`); // prettier-ignore
   for (const t of traces) {
     if (/(^|[^e] )\{culture\/\d+\}/.test(t.text)) say(`trace ${t.id} names a people like a person`);
     if (t.kind === 'hall' && !t.text.includes(`into the ${t.stone}`)) say(`trace ${t.id} (hall) is of ${t.stone} and cut into something else`); // prettier-ignore

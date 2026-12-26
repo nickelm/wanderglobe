@@ -543,6 +543,8 @@ function turnFaith(sim: Sim, i: number, s: Stratum): void {
 
 /** A realm is gone: those beneath who were its own have no lord until another comes to them. */
 export function lordGone(sim: Sim, realm: number, event: number): void {
+  // Terms whose last district had gone before it were over by then.
+  lapse(sim);
   for (const t of sim.tenancies)
     if (t.to < 0 && t.realm === realm) close(sim, t, 'land lost', event);
   sim.below.forEach((s, i) => {

@@ -968,7 +968,7 @@ function encamp(
   const h = hallOf(sim, seat);
   const before = h.rec.sieges.length;
   const mouth = h.rec.gates.find((g) => g.kind === 'second mouth');
-  // An army came in by it once: those within have walled it up since.
+  // An army came in by it the last time: those within wall it up before this one finds it.
   const found = mouth?.states.at(-1)!.state === 'open';
   const turn = (ways: readonly string[]): string => ways[(seat + before) % ways.length];
   const e = sim.emit(
@@ -1000,7 +1000,7 @@ function encamp(
             : {
                 fact: turn([
                   `the gate of ${at} is ${counted(3, 'door')}, one behind the other, and rock on every other side`,
-                  `there were ${counted(levels, 'level')} behind that gate, and ${mouth ? 'the second mouth had been walled up' : roadsOf(sim, seat).length > 0 ? 'a deep road under the last of them' : 'one way in that anybody knew'}`,
+                  `there were ${counted(levels, 'level')} behind that gate, and ${mouth && !found ? 'the second mouth had been walled up' : roadsOf(sim, seat).length > 0 ? 'a deep road under the last of them' : found ? 'no second way in any more' : 'one way in that anybody knew'}`,
                   'no ladder is long enough for a mountain',
                   'the road up to the gate was wide enough for one cart',
                   ...(before > 0
@@ -1012,7 +1012,7 @@ function encamp(
           ? [
               {
                 event: mouth!.states.at(-1)!.event,
-                how: 'an army had come in by the second mouth, and it had been walled up since',
+                how: 'an army had come in by the second mouth, and this time it was walled up',
               },
             ]
           : []),

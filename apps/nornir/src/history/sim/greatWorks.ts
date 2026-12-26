@@ -252,8 +252,8 @@ const older = (sim: Sim, fits: (w: GreatWork) => boolean): LiveWork | undefined 
   sim.works.findLast((w) => fits(w.rec));
 
 /** What is said of a site where one tried before. */
-function before(sim: Sim, w: LiveWork | undefined): Cause[] {
-  if (!w || !recent(sim, w.rec.endedEvent, 400)) return [];
+function before(sim: Sim, w: LiveWork | undefined, years = 400): Cause[] {
+  if (!w || !recent(sim, w.rec.endedEvent, years)) return [];
   const lay = w.rec.fate === 'given up' ? 'lay unfinished there' : 'had once served there';
   return [{ event: w.rec.endedEvent, how: `${said(w)} ${lay}` }];
 }
@@ -556,7 +556,8 @@ function wall(sim: Sim, live: LiveRealm): Plan | null {
     need: line.km * 16 * height,
     because: [
       ...events.map((event, k) => ({ event, how: how(event, k) })),
-      ...before(sim, sim.works[line.after]),
+      // Whoever builds along an older wall sees it, however old it is.
+      ...before(sim, sim.works[line.after], Infinity),
     ],
     want: 1.6,
     name: sim.claimText(`wall/${sim.names.names[named].text}`)
