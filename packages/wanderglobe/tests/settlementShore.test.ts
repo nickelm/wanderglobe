@@ -31,6 +31,7 @@ function world(population: number, height: number): SettlementWorld {
     },
     radius: R,
     styles: new Uint8Array(1),
+    specialties: [],
     biomes: new Uint8Array(1),
     rivers: null,
     ground: { height: () => height },
