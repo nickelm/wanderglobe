@@ -13,7 +13,9 @@
  * `EntityLayer` (`WorldScene.entities`) in an `entityMaterial`, posed by an `EntitySkeleton`
  * (WP-2.120, P-051); the ramp's classes (`RAMP`) and a tunnel's light at a figure (`IndoorLight`)
  * are here for its materials. The water's own surface over the terrain's painted water, behind the
- * caller's flag, is `attachWaterSurface` (docs/water/water-surface.md).
+ * caller's flag, is `attachWaterSurface` (docs/water/water-surface.md), and the mist, spray and
+ * rainbows at the waterfalls, behind a flag of their own, `attachWaterfallMist`
+ * (docs/water/waterfall-mist.md).
  */
 export { WorldScene } from './world/worldScene';
 export type { WorldCameraMode } from './world/worldScene';
@@ -66,6 +68,8 @@ export type { RenderScaleSetting } from './common/renderScale';
 export { QualityGovernor } from './common/qualityGovernor';
 export { attachWaterSurface, WaterSurface } from './world/water/surface/waterSurface';
 export type { WaterSurfaceOptions, WaterSurfaceStats } from './world/water/surface/waterSurface';
+export { attachWaterfallMist, WaterfallMist } from './world/water/mist/waterfallMist';
+export type { WaterfallMistStats } from './world/water/mist/waterfallMist';
 export type { BuildScheduler } from './common/buildScheduler';
 export type { ViewMode } from './common/globeMesh';
 export type { TileViewMode } from './common/terrain/tileMesh';

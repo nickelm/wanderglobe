@@ -1,6 +1,6 @@
 # The water's surface
 
-The terrain draws the world's water as paint: its fragments shade the sea, the lakes and the rivers on the ground's own mesh. This layer draws the water a second time, as a surface of its own over the painted one, from the cells of `water-data.md`. In the app it is on by default on computers and off on phones and tablets; everywhere else it is off unless asked for. The code is in `packages/wanderglobe/src/render/world/water/surface/`; nothing else in the renderer knows of it, but the terrain's painted sea has a level that this layer lowers at low tide (`water/seaLevel.ts`), and that `WorldScene.paintTide` moves where the layer is not drawn.
+The terrain draws the world's water as paint: its fragments shade the sea, the lakes and the rivers on the ground's own mesh. This layer draws the water a second time, as a surface of its own over the painted one, from the cells of `water-data.md`. In the app it is on by default on computers and off on phones and tablets; everywhere else it is off unless asked for. The mist at the waterfalls is a layer of its own (`waterfall-mist.md`). The code is in `packages/wanderglobe/src/render/world/water/surface/`; nothing else in the renderer knows of it, but the terrain's painted sea has a level that this layer lowers at low tide (`water/seaLevel.ts`), and that `WorldScene.paintTide` moves where the layer is not drawn.
 
 ## The switch
 

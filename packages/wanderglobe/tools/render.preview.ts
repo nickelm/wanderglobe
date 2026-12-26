@@ -269,6 +269,7 @@ import type { DebugMark } from '../src/world/networks/editsDebug';
 import type { TunnelRecord } from '../src/world/networks/tunnels';
 import { EditsTwin, squareAround } from './editsTwin';
 import { attachWaterSurface } from '../src/render/world/water/surface/waterSurface';
+import { attachWaterfallMist } from '../src/render/world/water/mist/waterfallMist';
 import { settleAround } from './settleBake';
 import { fineReliefOf, parseFineScales } from '../src/world/fineRelief';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
@@ -3238,6 +3239,10 @@ it('renders preview views', async () => {
   /** The surface's clock (ms), 0 but in a film, and the eye it was last drawn from. */
   let waterClock = 0;
   const waterEye = new Vec3d();
+  // WATER_MIST=1 draws the waterfalls' mist (docs/water/waterfall-mist.md), as the app's
+  // ?waterMist=1, at MIST_TIME seconds of its clock (default 40) in every frame.
+  const waterMist = process.env.WATER_MIST === '1' ? attachWaterfallMist(scene) : null;
+  if (waterMist) waterMist.clock = Number(process.env.MIST_TIME ?? 40);
   // WP-2.110a (P-046, Section 1): DEPTHPASS=1 writes each still's depth and sky mask beside
   // it — the art loop's measurement — the same frame drawn once more by tools/artloop/depth.ts
   // with every material's color replaced by its packed view depth.
@@ -5496,6 +5501,13 @@ it('renders preview views', async () => {
         scene.paintTide(eye, waterTides[0]!);
       };
     }
+    if (waterMist) {
+      const placed = scene.beforeDraw as ((eye: Vec3d) => void) | null;
+      scene.beforeDraw = (eye) => {
+        placed?.(eye);
+        waterMist.update(eye, 0);
+      };
+    }
     scene.volumetrics.reset();
     scene.clouds.enabled.value = process.env.CLOUDS === '0' ? 0 : 1;
     // RIVERS=x sets how strongly sub-pixel rivers are drawn (0 = their true pixel fraction).
@@ -6236,6 +6248,7 @@ it('renders preview views', async () => {
         for (let f = 0; f < to; f++) {
           // The clock takes at most 0.1 s per frame, which every rate from 10 on stays under.
           waterClock += 1000 / fps;
+          if (waterMist) waterMist.clock += 1 / fps;
           if (tide0 !== undefined)
             waterSurface.tide = tide0 + ((tide1! - tide0) * f) / Math.max(1, frames - 1);
           if (f < from) {
@@ -6251,6 +6264,22 @@ it('renders preview views', async () => {
         }
         const each = (performance.now() - f0) / Math.max(1, to - from);
         console.log(`  ${v.name}: film frames ${from} to ${to}, ${each.toFixed(0)} ms each`);
+      }
+      if (waterMist) {
+        const s = waterMist.stats;
+        console.log(
+          `  waterfall mist: ${s.drawn} of ${s.near} falls near, ${s.cards} cards, ${s.ms.toFixed(2)} ms`,
+        );
+        // MIST_FRAMES=40.2,40.4: the view again at these seconds of the mist's clock.
+        const kept = waterMist.clock;
+        for (const at of env('MIST_FRAMES', '').split(',').filter(Boolean)) {
+          waterMist.clock = Number(at);
+          scene.render(0);
+          await gpu.finish();
+          const name = file.replace(/\.png$/, `-t${at}.png`);
+          writeFileSync(name, encodePng(width, height, await head.readRgb()));
+        }
+        waterMist.clock = kept;
       }
       if (process.env.REVIEW) writeReviewPlace(String(seed), v.name, scene.observer);
       // WP-2.110a: the still's depth and sky mask beside it, so a shot's image and its

@@ -22,7 +22,9 @@
  * (the walk's touch controls without a touch screen; ?touch=0 hides them), ?device=1|0 (the device
  * budget, WP-2.153: smaller pools and targets, on by itself on a phone or a tablet,
  * `deviceBudget.ts`), ?waterSurface=1|0 (the water's own surface over the painted water, on by
- * itself on a computer), ?memory (what the page has asked of the GPU, in a corner).
+ * itself on a computer), ?waterMist=1|0 (the waterfalls' mist, spray and rainbows, drawn with that
+ * surface unless the switch says otherwise), ?memory (what the page has asked of the GPU, in a
+ * corner).
  */
 import '@nickelm/wanderglobe/dev/style.css';
 import './app.css';
@@ -50,6 +52,7 @@ import {
 import type { WorldCalendar, OrbitParams, WorldTime } from '@nickelm/wanderglobe/core';
 import type { HeightService } from '@nickelm/wanderglobe/edits';
 import {
+  attachWaterfallMist,
   attachWaterSurface,
   describeAdapter,
   isSoftwareAdapter,
@@ -452,6 +455,11 @@ async function main(): Promise<void> {
   // default on a computer, off on a phone or a tablet; ?waterSurface=1|0 says otherwise.
   const waterSurface = drawsWaterSurface(query.get('waterSurface'), onDevice)
     ? attachWaterSurface(globe)
+    : null;
+  // The waterfalls' mist, spray and rainbows (docs/water/waterfall-mist.md): with that surface;
+  // ?waterMist=1|0 says otherwise.
+  const waterMist = drawsWaterSurface(query.get('waterMist') ?? query.get('waterSurface'), onDevice)
+    ? attachWaterfallMist(globe)
     : null;
   // WP-2.78: ?shadows=off draws no objects' shadows; ?shadows=trees,buildings,cover,walker
   // lets the kinds listed cast (all by default).
@@ -2313,6 +2321,13 @@ async function main(): Promise<void> {
         globe.beforeDraw = (eye) => {
           figures(eye);
           globe.paintTide(eye);
+        };
+      }
+      if (waterMist) {
+        const placed = globe.beforeDraw;
+        globe.beforeDraw = (eye) => {
+          placed(eye);
+          waterMist.update(eye);
         };
       }
     } else globe.beforeDraw = null;
