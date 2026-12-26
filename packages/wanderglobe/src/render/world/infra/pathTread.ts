@@ -151,7 +151,7 @@ export function pathTread(i: TreadInput): TreadOutput {
     .mul(cut)
     .mul(tread)
     .sub(down.mul(TREAD.bankRise).mul(bank))
-    .div(max(tread.add(bank), 1e-4));
+    .div(max(tread.add(bank).add(spill), 1e-4));
   const normal = i.normal.sub(i.across.mul(tilt)).normalize();
   const shade = grain.mul(TREAD.grain).add(1);
   return { tread, bank, spill, shade, normal } as unknown as TreadOutput;

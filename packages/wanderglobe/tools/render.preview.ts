@@ -1134,7 +1134,7 @@ function peakTrailViews(seed: string, map: boolean): PreviewView[] {
       const of = { ...base, weather: 'clear' as const, day: s.day, pose, trail: s.peak };
       const side = { sunSide: true, sunSideAngle: 105 * DEG };
       const low = {
-        sunElevation: 12 * DEG,
+        sunElevation: (s.low ?? 12) * DEG,
         ...(s.morning === undefined ? side : { morning: s.morning }),
       };
       return [

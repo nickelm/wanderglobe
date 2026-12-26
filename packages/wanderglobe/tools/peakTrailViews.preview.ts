@@ -47,6 +47,8 @@ export interface TrailScene {
   day: number;
   /** Its low sun is the morning's (true) or the evening's; else the one more from the side. */
   morning?: boolean;
+  /** Its low sun's elevation (deg, 12): higher in a gully that no low sun reaches. */
+  low?: number;
   /** The eye (degrees; m over the drawn ground) of a view, or the map's center, altitude (m) and heading. */
   pose?: { lat: number; lon: number; heading: number; pitch: number; height: number };
   map?: { lat: number; lon: number; altitude: number; heading: number };
