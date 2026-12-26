@@ -88,7 +88,7 @@ export const PROVING_DOZEN: readonly ProvingFoeSpot[] = [
 export const PROVING_ROVARE: readonly ProvingFoeSpot[] = [
   { kind: 'rovare', people: 'dvarg', count: 2, ...S.quarry, label: 'quarry' },
   { kind: 'rovare', people: 'alv', count: 2, ...S.grove, label: 'grove' },
-  { kind: 'rovare', people: 'vatte', count: 5, ...S.lane, label: 'lane' },
+  { kind: 'rovare', people: 'vatte', count: 2, ...S.lane, label: 'lane' },
 ];
 
 /** The bärsärkar of the peoples that the dozen leaves out: whoever asks for just one gets the road. */

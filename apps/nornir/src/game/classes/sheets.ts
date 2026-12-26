@@ -64,6 +64,8 @@ export interface ClassSheet {
   grows: readonly [AttributeId, AttributeId, AttributeId];
   /** The value in the health formula. */
   health: number;
+  /** A heavy tank: 1% more health for each of the original's levels over 40, its Scars of Battle. */
+  heavy?: true;
   /** Training points a level, by the level. */
   points: number;
   damage: DamageTable;
@@ -132,6 +134,7 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
     thing: 'Guards a friend; the longest stun',
     grows: ['strength', 'constitution', 'dexterity'],
     health: 22,
+    heavy: true,
     points: 2,
     damage: { with: { ...melee(23), staff: 22 }, other: 5 },
     armor: [

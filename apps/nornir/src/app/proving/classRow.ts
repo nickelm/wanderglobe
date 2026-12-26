@@ -16,11 +16,16 @@ const STEPS = [20, 40, 60, 80, 100] as const;
 /** The class and level an address asks for; the plain ones for what it does not name or misspells. */
 export function classOf(query: URLSearchParams): Trained {
   const id = query.get('class') as ClassId;
-  const level = Math.round(Number(query.get('level')));
   return {
     class: CLASS_IDS.includes(id) ? id : PLAIN_CLASS.class,
-    level: level >= 1 && level <= LEVELS.most ? level : PLAIN_CLASS.level,
+    level: levelOf(query.get('level')),
   };
+}
+
+/** The level a text names; the plain one for none, or for what is no level. */
+export function levelOf(text: string | null): number {
+  const level = Math.round(Number(text));
+  return level >= 1 && level <= LEVELS.most ? level : PLAIN_CLASS.level;
 }
 
 export const nextClass = (id: ClassId): ClassId =>

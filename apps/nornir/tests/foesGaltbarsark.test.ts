@@ -124,7 +124,7 @@ describe('galtbärsärk: the opening', () => {
     // Hurt as it is, it does not roar again before its five minutes are over; then it does at once.
     a.run(230, () => {
       a.player.health = a.player.spec.health;
-      f.fighter.health = 100;
+      f.fighter.health = 300;
     });
     expect(told(a, 'charge')).toHaveLength(1);
     expect(a.foeEvents.filter((e) => e.type === 'telegraph')).toHaveLength(1);
@@ -197,8 +197,8 @@ describe('galtbärsärk: the charge', () => {
       a.runUntil(3, charging, keepUp);
       const from = a.combat.time;
       const left = f.fighter.health;
-      if (meanwhile) a.combat.hurt(f.id, 30, 'player');
-      expect(f.fighter.health).toBe(meanwhile ? left - 30 : left);
+      if (meanwhile) a.combat.hurt(f.id, 90, 'player');
+      expect(f.fighter.health).toBe(meanwhile ? left - 90 : left);
       expect(f.fighter.speedFactor(a.combat.time)).toBe(1);
       a.runUntil(3, () => !charging());
       const took = a.combat.time - from;
@@ -488,13 +488,13 @@ describe('galtbärsärk and bärsärk: how hard each is', () => {
     'is won every time, and no galtbärsärk costs much more than a bärsärk: %s',
     (styles) => {
       // At one level they have one health and one damage a second (D-1216). The boar, hurt half as
-      // much again from the first blow, falls sooner, and costs the player up to 60 of 200 less.
+      // much again from the first blow, falls sooner, and costs the player up to 180 of 600 less.
       const table: Record<string, ReturnType<typeof fights>> = {};
       for (const people of PEOPLES) {
         const bear = (table[`barsark ${people}`] = fights('barsark', people, styles));
         const boar = (table[`galtbarsark ${people}`] = fights('galtbarsark', people, styles));
-        expect(bear.left - boar.left, people).toBeLessThan(35);
-        expect(bear.left - boar.left, people).toBeGreaterThan(-75);
+        expect(bear.left - boar.left, people).toBeLessThan(105);
+        expect(bear.left - boar.left, people).toBeGreaterThan(-200);
         expect(Math.min(boar.won, bear.won), people).toBeGreaterThanOrEqual(78);
         expect(boar.time, people).toBeLessThan(bear.time + 1);
       }

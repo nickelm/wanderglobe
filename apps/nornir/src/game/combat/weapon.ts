@@ -4,7 +4,7 @@
  * knows what is in its hands (`heldWeapons`, `../items`) makes the swing and hands it to
  * `Combat.wield`.
  */
-import { build, buildPerSecond } from '../classes';
+import { build, buildPerSecond, shareAt } from '../classes';
 import type { Build } from '../classes';
 import { attributesOf, weaponSwing } from '../rules';
 import type { SwingSpec, WeaponTypeId } from '../rules';
@@ -45,6 +45,7 @@ export function classSwing(
       weapons: held,
       attributes: build(of).attributes,
       perSecond: buildPerSecond(of, held),
+      styles: shareAt(of.level).blow,
     },
     { windup, arc: numbers.melee.arc, spread },
   );

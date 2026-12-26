@@ -23,7 +23,7 @@ import { Vector3 } from 'three/webgpu';
 import type { PerspectiveCamera } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import type { ObstacleField } from '@nickelm/wanderglobe/query';
-import { build } from '../../game/classes';
+import { build, PLAIN } from '../../game/classes';
 import type { Build } from '../../game/classes';
 import { classSwing, Combat } from '../../game/combat';
 import type { AbilityId, CombatEvent, StyleMode } from '../../game/combat';
@@ -42,7 +42,7 @@ import type { ProvingPlayer } from './player';
 export const PLAYER = 'player';
 
 /** What the player is unless the page says otherwise: the equal of the foes that wear a hamn. */
-export const PLAIN_CLASS: Pick<Build, 'class' | 'level'> = { class: 'lightTank', level: 60 };
+export const PLAIN_CLASS: Pick<Build, 'class' | 'level'> = PLAIN;
 
 /** Pressing a click or a tap counts within this of a dummy's drawn axis (px), or its width if wider. */
 export const PICK_MARGIN = 28;

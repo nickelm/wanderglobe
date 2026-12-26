@@ -18,13 +18,18 @@ export const LEVELS = {
   /** A weapon's damage a second for one of a level (points): base + growth × the original's level. */
   weapon: { base: 1.2, growth: 0.3 },
   /**
-   * The share of a blow that gets through to an enemy of any level and armor, until armor has its
-   * rules (P-066, part B). Ours: with it a bärsärk of level 60 of the människor strikes as hard as
-   * the player did before there were classes (D-707, `COMBAT.weapon`).
+   * What stands in for the original's attribute against armor until armor has its rules (P-066, part
+   * B): the same for every enemy. Ours: with it a fight between two of a level lasts as long as it
+   * did before health was the original's (WP-2.203).
    */
-  through: 0.7665,
-  /** Health (points): base + the original's level × the class's value × constitution / `per`. */
-  health: { base: 20, per: 250 },
+  against: 2.3,
+  /**
+   * Health (points): `base` + the original's level × the class's value × (`body` + constitution) /
+   * `per` (D-1239). Of the constitution one has without items and spells, a point under 50 counts
+   * double, and one over 50 only with the next; what items and spells add counts whole. A heavy
+   * tank has 1% more for each of the original's levels over `heavy`.
+   */
+  health: { base: 20, body: 150, per: 250, heavy: 40 },
 } as const;
 
 /** The original's level, in halves too, of one of ours. */
@@ -56,11 +61,29 @@ export function grown(start: Attributes, grows: readonly AttributeId[], level: n
 export const weaponPerSecond = (level: number): number =>
   LEVELS.weapon.base + LEVELS.weapon.growth * originalLevel(level);
 
-/** Health at a level, to a whole point. */
-export const healthAt = (level: number, value: number, constitution: number): number =>
-  Math.round(
-    LEVELS.health.base + (originalLevel(level) * value * constitution) / LEVELS.health.per,
-  );
+/** What one has beyond its own constitution: `heavy` a tank, `added` by items and spells, `items` health. */
+export interface HealthWith {
+  heavy?: boolean;
+  /** Constitution from items and spells (points). */
+  added?: number;
+  /** Health from items (points). */
+  items?: number;
+}
+
+/** Health at a level, in whole points as the original's: rounded down at each step. */
+export function healthAt(
+  level: number,
+  value: number,
+  constitution: number,
+  { heavy = false, added = 0, items = 0 }: HealthWith = {},
+): number {
+  const { base, body, per, heavy: from } = LEVELS.health;
+  const l = originalLevel(level);
+  const own = constitution < 50 ? 2 * constitution - 50 : 2 * Math.floor(constitution / 2);
+  const health = Math.floor(base + (l * value * (body + own + added)) / per + 1e-9);
+  const percent = heavy ? Math.max(0, Math.floor(l) - from) : 0;
+  return Math.floor((health * (100 + percent)) / 100 + 1e-9) + items;
+}
 
 /** What rank `n` of a line costs beyond the rank before it. */
 export const rankCost = (rank: number): number => rank;

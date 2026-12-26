@@ -17,6 +17,7 @@ import {
   patternProblems,
   pointsAt,
   rankCost,
+  shareAt,
   STYLE_LINES,
   STYLE_RANKS,
   WEAPON_LINE,
@@ -42,10 +43,46 @@ describe('the levels', () => {
   });
 
   it('give the original’s weapon and health at twice its level', () => {
-    // 16.2 a second at its 50, and 20 + 50 × 22 × 83 / 250 for a Warrior who began with 60.
+    // 16.2 a second at its 50.
     expect(weaponPerSecond(100)).toBeCloseTo(16.2, 9);
-    expect(healthAt(100, 22, 83)).toBe(385);
-    expect(build({ class: 'tank', level: 100 }).health).toBe(385);
+    expect(build({ class: 'tank', level: 100 }).health).toBe(1144);
+  });
+
+  it('give the health its players’ calculator gives, by class, level and constitution', () => {
+    // The original's level, the class's value, its own constitution, whether a heavy tank, health:
+    // daoctools.net/calculators/starting-stats, read on 2026-12-26.
+    const read: [number, number, number, boolean, number][] = [
+      [50, 22, 83, true, 1144],
+      [45, 22, 80, true, 976],
+      [40, 22, 78, true, 822],
+      [10, 22, 63, true, 206],
+      [1, 22, 60, true, 38],
+      [50, 22, 68, true, 1076],
+      [5, 22, 45, true, 103],
+      [50, 22, 93, true, 1192],
+      [50, 22, 75, false, 1005],
+      [50, 18, 83, false, 855],
+      [50, 19, 105, false, 985],
+      [50, 14, 60, false, 608],
+      [50, 14, 45, false, 552],
+      [20, 14, 45, false, 232],
+    ];
+    for (const [l, value, con, heavy, health] of read)
+      expect(healthAt(2 * l, value, con, { heavy }), `${l} ${value} ${con}`).toBe(health);
+    // Items and spells: each point whole.
+    expect(healthAt(100, 22, 83, { heavy: true, added: 200 })).toBe(2112);
+    expect(healthAt(100, 14, 45, { added: 100 })).toBe(832);
+  });
+
+  it('come to 2,500 for a tank and 1,500 for a mage with all that items and spells may give', () => {
+    // The caps at the original's 50: 75 of an attribute and 200 health from items, 62 and 93 of an
+    // attribute from the two kinds of spells (D-1239).
+    const full = { added: 75 + 62 + 93, items: 200 };
+    expect(healthAt(100, 22, 83, { heavy: true, ...full })).toBe(2457);
+    expect(healthAt(100, 14, 60, full)).toBe(1452);
+    // And a troll's strength to 375, before what it was born with beyond its people's.
+    const { strength } = build({ class: 'tank', level: 100, people: 'troll' }).attributes;
+    expect(strength + full.added).toBe(375);
   });
 
   it('cost a rank its own number, and a figure of 1 fills one line at the last level', () => {
@@ -183,7 +220,7 @@ describe('a fighter', () => {
   it('keeps its share of health as its class changes, and the dead stay dead', () => {
     const c = new Combat({ seed: 1, attempt: 1 });
     const f = c.add(c.playerSpec());
-    f.health = 100;
+    f.health = 300;
     c.endow('player', 300);
     expect([f.health, f.spec.health]).toEqual([150, 300]);
     f.health = 0;
@@ -201,7 +238,6 @@ describe('a fighter', () => {
     expect(old.fighter.spec.swing!.made!.perSecond).toBe(
       foeBuild('lightTank', 90, 'alv').blow.perSecond,
     );
-    expect(() => a.spawn('draug', 80, 80, { level: 50 })).toThrow(/no level/);
     const [young] = a.spawn('huskarl', 0, 12, { people: 'human', count: 1, level: 20 }).foes;
     a.run(15, () => {
       a.player.health = a.player.spec.health;
@@ -209,6 +245,35 @@ describe('a fighter', () => {
     });
     expect(young.fighting).toBe(true);
     expect([young.shape, young.mood]).toEqual([null, 'calm']);
+  });
+
+  it('is of any level its place says, whatever its kind and people (D-1238)', () => {
+    const a = foesArena();
+    a.place(0, -200, 0);
+    for (const [kind, people] of [
+      ['rovare', 'troll'],
+      ['huskarl', 'vatte'],
+      ['draug', undefined],
+      ['bjara', undefined],
+    ] as const) {
+      const of = (level?: number) => a.spawn(kind, 0, 60, { people, count: 1, level }).foes[0];
+      const [young, plain, set, old] = [of(8), of(), of(60), of(100)].map((f) => f.fighter.spec);
+      expect([young.level, plain.level, old.level], kind).toEqual([8, 60, 100]);
+      expect([set.health, set.swing!.damage], kind).toEqual([plain.health, plain.swing!.damage]);
+      expect(young.health, kind).toBeLessThan(plain.health / 3);
+      expect(old.health, kind).toBeGreaterThan(1.5 * plain.health);
+      expect(young.swing!.damage[1], kind).toBeLessThan(plain.swing!.damage[0]);
+    }
+    const [wolf] = a.wolves.spawn(a.ground.direction(0, 60), 2, { level: 8 }).wolves;
+    expect(wolf.fighter.spec).toMatchObject({ level: 8, health: 30 });
+    expect(shareAt(60)).toEqual({ health: 1, blow: 1 });
+    expect(() => a.spawn('draug', 0, 60, { level: 0 })).toThrow(RangeError);
+  });
+
+  it('has styles that grow with the weapon', () => {
+    const adds = (level: number) => classSwing(['sword'], { class: 'tank', level }).made!.styles!;
+    expect(adds(60)).toBe(1);
+    expect(adds(100)).toBeCloseTo(weaponPerSecond(100) / weaponPerSecond(60), 9);
   });
 
   it('has a stag that grows with its level', () => {

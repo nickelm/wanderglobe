@@ -211,13 +211,13 @@ describe('the blow', () => {
 });
 
 describe('the player’s swing', () => {
-  it('is a plain person’s sword at 22 every 2.4 s, in blows of 32 every 3.53 s', () => {
+  it('is a plain person’s sword at 66 every 2.4 s, in blows of 97 every 3.53 s', () => {
     const s = playerSwing();
     expect(s).toEqual(playerSwing(['sword'], 'human'));
     expect(s.interval).toBeCloseTo(3.528, 9);
     const blow = (s.damage[0] + s.damage[1]) / 2;
-    expect(blow).toBeCloseTo(32.33, 1);
-    expect(blow / s.interval).toBeCloseTo(22 / 2.4, 2);
+    expect(blow).toBeCloseTo(96.96, 1);
+    expect(blow / s.interval).toBeCloseTo(66 / 2.4, 1);
     expect(s).toMatchObject({ windup: COMBAT.weapon.windup, arc: COMBAT.melee.arc });
   });
 
@@ -232,7 +232,7 @@ describe('the player’s swing', () => {
   it('gives Strike as much as it had, whatever the weapon', () => {
     const { seconds } = COMBAT.abilities.strike;
     for (const w of TYPES)
-      expect(weaponSeconds(playerSwing([w], 'human'), seconds), w).toBeCloseTo(1.6 * 22, 0);
+      expect(weaponSeconds(playerSwing([w], 'human'), seconds), w).toBeCloseTo(1.6 * 66, -0.5);
     // Of one without a weapon it is what it does in that time.
     expect(weaponSeconds({ interval: 2, damage: [9, 11], ...HOW }, 4)).toBe(20);
   });
@@ -304,12 +304,12 @@ const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
 describe('the combat’s rolls', () => {
   it('spread a blow evenly over its sixth, and Strike as wide', () => {
     const { auto, strike, hits, account } = strikes(1, null, 4000, true);
-    expect(account.blow).toEqual([27, 38]);
-    expect([Math.min(...auto), Math.max(...auto)]).toEqual([27, 38]);
-    expect(mean(auto)).toBeCloseTo(32.3, 0);
-    expect(mean(strike)).toBeCloseTo(35.1, 0);
-    expect(Math.min(...strike)).toBeGreaterThanOrEqual(29);
-    expect(Math.max(...strike)).toBeLessThanOrEqual(41);
+    expect(account.blow).toEqual([81, 113]);
+    expect([Math.min(...auto), Math.max(...auto)]).toEqual([81, 113]);
+    expect(mean(auto)).toBeCloseTo(97, -0.5);
+    expect(mean(strike)).toBeCloseTo(105.4, -0.5);
+    expect(Math.min(...strike)).toBeGreaterThanOrEqual(87);
+    expect(Math.max(...strike)).toBeLessThanOrEqual(123);
     expect(hits.some((h) => 'critical' in h)).toBe(false);
   });
 
@@ -325,9 +325,9 @@ describe('the combat’s rolls', () => {
       // The whole of the range is there, evenly.
       expect(Math.min(...auto)).toBeLessThan(1.2 * lo * might);
       expect(Math.max(...auto)).toBeGreaterThan(1.9 * hi * might);
-      expect(mean(auto) / (32.33 * might)).toBeCloseTo(1.55, 1);
+      expect(mean(auto) / (96.96 * might)).toBeCloseTo(1.55, 1);
       // The bear's strength is its weapon's: an ability has the critical hit's part and no more.
-      expect(mean(strike) / 35.1).toBeCloseTo(1.55, 1);
+      expect(mean(strike) / 105.4).toBeCloseTo(1.55, 1);
       expect(hits).toEqual(strikes(1, shape, 4000, true).hits);
     }
     const some = (attempt: number) => strikes(attempt, 'bear', 60).auto;

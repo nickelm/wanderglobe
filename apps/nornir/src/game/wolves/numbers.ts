@@ -8,6 +8,8 @@
  * within 25 m; a chase at 11 m/s within a leash of 150 m from the chase's start; flee under 20%
  * and back after 20 s if the pack still fights; a climb to 35°, a step of 0.25 m, no jump, no
  * swimming.
+ * WP-2.203 has health and bites times three, the original's points, for a wolf of level 60; one of
+ * another level has its share of them (`shareAt`, `../classes`).
  * The rest (the bite's reach and wind-up, the speeds off the chase, the slots, the held wolf's
  * standoff and the give-up) are this package's own, listed as open questions in its handover.
  */
@@ -18,18 +20,18 @@ export const WOLVES = {
   /** The body against a varg's own: 1.9 m from nose to tail's tip, 0.96 m to the ears. */
   size: 1,
   /** A wolf's health (D-708, D-1065), and its health back each second out of combat (the player's 2%). */
-  health: 65,
+  health: 195,
   regen: 0.02,
   /** The capsule the combat rules measure (m): a wolf's body, lower than a person's. */
   radius: 0.4,
   height: 0.9,
   /**
-   * The bite (D-708: every 1.8 s for 9 to 13), begun at a target in the front 120° within 1 m
+   * The bite (D-708: every 1.8 s, thrice 9 to 13), begun at a target in the front 120° within 1 m
    * between the bodies; it lands its wind-up later, wherever the target is by then (D-1066).
    */
   bite: {
     interval: 1.8,
-    damage: [9, 13] as readonly [number, number],
+    damage: [27, 39] as readonly [number, number],
     windup: 0.5,
     arc: 120 * DEG,
     reach: 1,
@@ -96,8 +98,8 @@ export type WolfNumbers = typeof WOLVES;
 
 /**
  * The jättevarg's numbers (WP-2.161, P-054): the wolf made larger, one above a pack. A wolf's
- * table with its own body, bite and pace; what it does not name is the varg's. 220 health; a
- * bite every 2.4 s for 18 to 24 after a wind-up of 0.7 s, within 1.6 m between the bodies; a
+ * table with its own body, bite and pace; what it does not name is the varg's. 660 health; a
+ * bite every 2.4 s for 54 to 72 after a wind-up of 0.7 s, within 1.6 m between the bodies; a
  * chase at 10 m/s, 1 m/s slower than a varg and 1 m/s faster than the player's run; a body 1.8
  * times a varg's (3.4 m long, about 1.7 m to the ears) in a capsule of 0.7 by 1.5 m, with the
  * step, the footprint and the wade of its longer legs. It stands farther from its target than a
@@ -107,12 +109,12 @@ export type WolfNumbers = typeof WOLVES;
 export const JATTEVARG: WolfNumbers = {
   ...WOLVES,
   size: 1.8,
-  health: 220,
+  health: 660,
   radius: 0.7,
   height: 1.5,
   bite: {
     interval: 2.4,
-    damage: [18, 24],
+    damage: [54, 72],
     windup: 0.7,
     arc: 120 * DEG,
     reach: 1.6,

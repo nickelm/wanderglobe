@@ -17,6 +17,7 @@ export {
   rankCost,
   weaponPerSecond,
 } from './levels';
+export type { HealthWith } from './levels';
 export { BASE_IDS, BASES, CLASS_IDS, CLASSES } from './sheets';
 export type {
   BaseId,
@@ -30,5 +31,5 @@ export type {
 } from './sheets';
 export { patternProblems, STYLE_LINES, STYLE_RANKS } from './pattern';
 export type { Effect, Opening, StyleLine, StylePlace } from './pattern';
-export { build, buildPerSecond, classFactor } from './build';
+export { build, buildPerSecond, classFactor, PLAIN, shareAt } from './build';
 export type { Build, Built } from './build';

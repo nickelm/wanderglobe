@@ -25,11 +25,30 @@ export function build({ class: id, level, people }: Build): Built {
   checkLevel(level);
   const sheet = CLASSES[id];
   const attributes = grown(attributesOf(people), sheet.grows, level);
-  return { attributes, health: healthAt(level, sheet.health, attributes.constitution) };
+  const { heavy } = sheet;
+  return { attributes, health: healthAt(level, sheet.health, attributes.constitution, { heavy }) };
 }
 
 /** The class whose blow with its own weapons is the measure of the others': 22 in the table. */
 const PLAIN_DAMAGE = CLASSES.lightTank.damage.with.sword!;
+
+/**
+ * The one the figures in points of the tables are for: those of the beasts, the dead and the styles,
+ * which have no class. Ours, as `COMBAT.player` and its weapon are.
+ */
+export const PLAIN = { class: 'lightTank', level: 60 } as const satisfies Build;
+
+/**
+ * What a figure of the tables is at a level, as a share (D-1238): health and blows grow for a wolf as
+ * they do for a bärsärk of the människor, so that the two are as well matched at every level.
+ */
+export function shareAt(level: number): { health: number; blow: number } {
+  checkLevel(level);
+  return {
+    health: build({ ...PLAIN, level }).health / build(PLAIN).health,
+    blow: weaponPerSecond(level) / weaponPerSecond(PLAIN.level),
+  };
+}
 
 /** How hard a class strikes with a weapon against how hard a bärsärk does with an axe. */
 export function classFactor(id: ClassId, weapon: WeaponTypeId): number {
@@ -47,5 +66,5 @@ export function buildPerSecond(
 ): number {
   checkLevel(level);
   const factor = weapons.reduce((sum, w) => sum + classFactor(id, w), 0) / weapons.length;
-  return weaponPerSecond(level) * LEVELS.through * factor;
+  return weaponPerSecond(level) * LEVELS.against * factor;
 }

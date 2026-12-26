@@ -265,31 +265,28 @@ describe('foe numbers: one table', () => {
       Math.round(n.swing.arc / DEG),
       n.speed.chase,
     ];
-    const BARSARKAR = {
-      '': ['lightTank', 60, 202, 7.8, 0.5, 1.4, 120, 7.5],
-      '.dvarg': ['lightTank', 60, 255, 7.8, 0.7, 1.3, 120, 7.5],
-      '.alv': ['lightTank', 60, 149, 7.8, 0.4, 1.8, 120, 7.5],
-      '.vatte': ['lightTank', 20, 66, 3.2, 0.45, 1, 120, 7.5],
-      '.troll': ['lightTank', 60, 229, 7.8, 0.8, 2.2, 120, 7.5],
+    const at = (health: number, windup: number, stand: number) =>
+      ['lightTank', 60, health, 23.5, windup, stand, 120, 7.5] as const;
+    const PEOPLES_ROWS = {
+      '': at(595, 0.5, 1.4),
+      '.dvarg': at(648, 0.7, 1.3),
+      '.alv': at(542, 0.4, 1.8),
+      '.vatte': at(569, 0.45, 1),
+      '.troll': at(621, 0.8, 2.2),
     };
-    // The three in a hamn that rages differ in it alone.
-    const raging = ['barsark', 'ulvhedin', 'galtbarsark'].flatMap((k) =>
-      Object.entries(BARSARKAR).map(([p, l]) => [k + p, l]),
+    // The rövare and the three in a hamn that rages are of one class: at one level they are alike.
+    const fighters = ['rovare', 'barsark', 'ulvhedin', 'galtbarsark'].flatMap((k) =>
+      Object.entries(PEOPLES_ROWS).map(([p, l]) => [k + p, l]),
     );
     expect(Object.fromEntries(rows.map(([id, n]) => [id, line(n)]))).toEqual({
-      rovare: ['lightTank', 40, 134, 5.5, 0.5, 1.4, 120, 7.5],
-      'rovare.dvarg': ['lightTank', 40, 170, 5.5, 0.7, 1.3, 120, 7.5],
-      'rovare.alv': ['lightTank', 40, 99, 5.5, 0.4, 1.8, 120, 7.5],
-      'rovare.vatte': ['lightTank', 14, 51, 2.5, 0.45, 1, 120, 7.5],
-      'rovare.troll': ['lightTank', 40, 152, 5.5, 0.8, 2.2, 120, 7.5],
-      ...Object.fromEntries(raging),
-      huskarl: ['tank', 60, 213, 8.2, 0.5, 1.4, 120, 7.5],
-      'huskarl.dvarg': ['tank', 60, 266, 8.2, 0.7, 1.3, 120, 7.5],
-      'huskarl.alv': ['tank', 60, 160, 8.2, 0.4, 1.8, 120, 7.5],
-      'huskarl.vatte': ['tank', 30, 93, 4.6, 0.45, 1, 120, 7.5],
-      'huskarl.troll': ['tank', 60, 239, 8.2, 0.8, 2.2, 120, 7.5],
-      draug: [null, null, 260, 7.5, 1, 2, 150, 3.2],
-      bjara: [null, null, 18, 3, 5, 1.5, 0.4, 0.2, 120, 7.5],
+      ...Object.fromEntries(fighters),
+      huskarl: ['tank', 60, 606, 24.5, 0.5, 1.4, 120, 7.5],
+      'huskarl.dvarg': ['tank', 60, 658, 24.5, 0.7, 1.3, 120, 7.5],
+      'huskarl.alv': ['tank', 60, 553, 24.5, 0.4, 1.8, 120, 7.5],
+      'huskarl.vatte': ['tank', 60, 579, 24.5, 0.45, 1, 120, 7.5],
+      'huskarl.troll': ['tank', 60, 632, 24.5, 0.8, 2.2, 120, 7.5],
+      draug: [null, null, 780, 22.5, 1, 2, 150, 3.2],
+      bjara: [null, null, 54, 9, 15, 1.5, 0.4, 0.2, 120, 7.5],
     });
     for (const [id, n] of rows) {
       if (!n.class) continue;
@@ -313,14 +310,14 @@ describe('foe numbers: one table', () => {
       'huskarl.troll',
     ]);
     // A bärsärk is to its people's rövare what the människa is to hers: as it moves, sees, reaches
-    // and winds up, it is of its people, and farther along.
+    // and winds up, it is of its people. Neither has a level of its own (D-1238).
     for (const p of ['', '.dvarg', '.alv', '.vatte', '.troll'] as const) {
       const n: FoeNumbers = FOES.variants[`barsark${p}`];
       const robber: FoeNumbers = FOES.variants[`rovare${p}`];
       for (const k of ['speed', 'accel', 'turnRate', 'body', 'aggro', 'flee', 'slot'] as const)
         expect(n[k], `${p} ${k}`).toEqual(robber[k]);
       expect(n.swing, `${p} swing`).toEqual(robber.swing);
-      expect(n.level!, p).toBeGreaterThan(robber.level!);
+      expect(n.level, p).toBe(robber.level);
       // An ulvhedin is its people's bärsärk in every number, and a galtbärsärk but for when it is
       // roused.
       expect(FOES.variants[`ulvhedin${p}`], p).toEqual(n);
@@ -350,7 +347,7 @@ describe('foe numbers: one table', () => {
     };
     expect(more('rovare.dvarg')).toEqual([5, 0, 0, 0, 1, 1, 2]);
     expect(more('rovare.alv')).toEqual([11, 0.4, 4, 12, 1, 2, 3]);
-    expect(more('rovare.vatte')).toEqual([10, 0.4, 8, 20, 1, 4, 5]);
+    expect(more('rovare.vatte')).toEqual([10, 0.4, 8, 20, 1, 2, 5]);
     expect([
       FOES.variants['rovare.alv'].aggro.day,
       FOES.variants['rovare.alv'].aggro.night,

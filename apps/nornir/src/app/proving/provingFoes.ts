@@ -38,6 +38,7 @@ import {
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { localFrame } from '@nickelm/wanderglobe/edits';
 import { placeCameraRelative } from '@nickelm/wanderglobe/render';
+import { PLAIN } from '../../game/classes';
 import type { Combat, CombatEvent } from '../../game/combat';
 import { foeKind, Foes, FOES, isFoeKind } from '../../game/foes';
 import type { Foe, FoeKindId, FoeObstacles } from '../../game/foes';
@@ -288,6 +289,9 @@ export class ProvingFoes implements SceneExtra {
     this.rules.night = on;
   }
 
+  /** The level of the groups spawned from now on (D-1238): this place's. */
+  level: number = PLAIN.level;
+
   /**
    * Puts a kind's group at its spot of the proving ground, or where the ask says, in place of
    * that kind's groups on those bodies; the others stay as they are. One of a kind that may be of
@@ -314,7 +318,7 @@ export class ProvingFoes implements SceneExtra {
   ): void {
     // A draug's ruin is as wide as the proving ground's, wherever it is put.
     const ruin = kind === 'draug' ? PROVING_FOE_SPOTS.ruin.radius : undefined;
-    this.rules.spawn(kind, this.ground.direction(x, y), { ...opts, ruin });
+    this.rules.spawn(kind, this.ground.direction(x, y), { ...opts, ruin, level: this.level });
     this.sync();
   }
 
