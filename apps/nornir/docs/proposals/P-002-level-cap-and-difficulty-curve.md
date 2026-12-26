@@ -26,3 +26,5 @@ None yet. Prototype the band assignment on a few seeds in phase 4 and plot level
 ## Decision
 
 2026-11-26, Niklas: level cap 100, tentatively; the curve's shape is decided in phase 4. Decision log D-052.
+
+2026-12-26, Niklas: "make the level cap 50". The curve's shape stays for phase 4. Decision log D-1240.

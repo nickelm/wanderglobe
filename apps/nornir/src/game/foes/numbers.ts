@@ -12,9 +12,9 @@
  * The draug and the bjära are of no class, and theirs are here.
  *
  * No kind has a level (D-1238): the place a group is spawned at gives it one, any it likes, and a row
- * is at the plain one (`PLAIN`, 60) until then. `atLevel` makes a row of another level of it.
+ * is at the plain one (`PLAIN`, 30) until then. `atLevel` makes a row of another level of it.
  *
- * | At level 60                | Class     | Health                              | A second | Wind-up |
+ * | At level 30                | Class     | Health                              | A second | Wind-up |
  * | -------------------------- | --------- | ----------------------------------- | -------- | ------- |
  * | rövare, bärsärk, ulvhedin, | lightTank | 595, dvärg 648, alv 542, vätte 569, | 23.5     | 0.5 s   |
  * | galtbärsärk                |           | troll 621                           |          |         |
@@ -34,7 +34,7 @@
  * Every people moves alike (D-1214): what tells one from another is its attributes and how it stands
  * and winds up.
  *
- * How long each lasts against a player of level 60, and what it costs: `foesBalance.test.ts`.
+ * How long each lasts against a player of level 30, and what it costs: `foesBalance.test.ts`.
  */
 import { COMBAT, SHAPE_RULE, STAG_RULE } from '../combat';
 import { build, buildPerSecond, PLAIN, shareAt } from '../classes';

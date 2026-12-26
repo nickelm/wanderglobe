@@ -100,7 +100,7 @@ Peoples start with the original's values where it has the same kind of people:
 | Troll    | 100 | 70  | 35  | 35  | 60  | 60  | 60  | 60  | troll  |
 | Vätte    | 50  | 50  | 70  | 70  | 60  | 60  | 60  | 60  | kobold |
 
-Every row adds up to 480. The bärsärk's attributes are strength, dexterity and constitution, in this order. Nornir has 100 levels where the original has 50, so growth over all levels needs its own look in phase 5.
+Every row adds up to 480. The bärsärk's attributes are strength, dexterity and constitution, in this order. Nornir has the original's 50 levels (D-1240).
 
 ### The swing, and slower weapons
 

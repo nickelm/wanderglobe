@@ -1,7 +1,7 @@
 /**
  * The seven classes and their four bases as data (P-066, D-1200 to D-1217): one sheet each, the same
- * fields for all. What the model of a class has, ours has, with the original's ranks and levels
- * doubled (D-1201); `departs` lists what does not follow it, with the decision that allows it.
+ * fields for all. What the model of a class has, ours has, at the original's ranks and levels
+ * (D-1240); `departs` lists what does not follow it, with the decision that allows it.
  *
  * An ability says which part of P-066 builds its rule (`part`), or `built`. Those of a part still to
  * come do nothing yet; they stand here so that the whole of a class can be read and checked.
@@ -64,7 +64,7 @@ export interface ClassSheet {
   grows: readonly [AttributeId, AttributeId, AttributeId];
   /** The value in the health formula. */
   health: number;
-  /** A heavy tank: 1% more health for each of the original's levels over 40, its Scars of Battle. */
+  /** A heavy tank: 1% more health for each level over 40, its Scars of Battle. */
   heavy?: true;
   /** Training points a level, by the level. */
   points: number;
@@ -140,18 +140,18 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
     armor: [
       [1, 'leather'],
       [5, 'mail'],
-      [30, 'plate'],
+      [15, 'plate'],
     ],
     lines: ['sword', 'axe', 'hammer', 'parry', 'spear', 'shield'],
-    reaches: { spear: 100, shield: 84 },
+    reaches: { spear: 50, shield: 42 },
     abilities: [
-      ability('guard', 'D', [10, 20, 30], 'Blocks blows meant for a friend beside it', {
+      ability('guard', 'D', [5, 10, 15], 'Blocks blows meant for a friend beside it', {
         line: 'shield',
       }),
-      ability('largeShield', 'B', [20], 'A shield that blocks three attackers'),
-      ability('protect', 'D', [22, 40, 54], 'Takes the foes’ attention off a friend'),
-      ability('intercept', 'D', [24], 'Takes the next blow meant for a friend'),
-      ability('stag', 'built', [30, 50, 70, 90], 'The hjorthamn: 20 to 50% more health for 30 s'),
+      ability('largeShield', 'B', [10], 'A shield that blocks three attackers'),
+      ability('protect', 'D', [11, 20, 27], 'Takes the foes’ attention off a friend'),
+      ability('intercept', 'D', [12], 'Takes the next blow meant for a friend'),
+      ability('stag', 'built', [15, 25, 35, 45], 'The hjorthamn: 20 to 50% more health for 30 s'),
     ],
     departs: [
       'the spear (D-1147)',
@@ -172,12 +172,12 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
     damage: { with: { ...melee(22), staff: 22 }, other: 5 },
     armor: [[1, 'leather']],
     lines: ['sword', 'axe', 'hammer', 'parry', 'twoWeapons'],
-    reaches: { twoWeapons: 100, axe: 100 },
+    reaches: { twoWeapons: 50, axe: 50 },
     abilities: [
       ability('hamn', 'built', [5], 'Björn, varg or galt: every hit a critical one for 30 s'),
-      ability('evasion', 'B', [14, 26, 40], 'Evades blows from before'),
-      ability('protect', 'D', [20], 'Takes the foes’ attention off a friend'),
-      ability('charge', 'C', [60, 70, 80, 90, 100], 'A run of 15 s that nothing holds or slows'),
+      ability('evasion', 'B', [7, 13, 20], 'Evades blows from before'),
+      ability('protect', 'D', [10], 'Takes the foes’ attention off a friend'),
+      ability('charge', 'C', [30, 35, 40, 45, 50], 'A run of 15 s that nothing holds or slows'),
     ],
     departs: [
       'three hamnar with a gift each (D-1034)',
@@ -198,26 +198,26 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
     damage: CASTER_DAMAGE,
     armor: [[1, 'cloth']],
     lines: ['strikes', 'binding', 'bolts'],
-    reaches: { bolts: 100 },
+    reaches: { bolts: 50 },
     abilities: [
       ability('strike', 'E', [1], 'A strike of 2.6 s', { line: 'strikes' }),
-      ability('slowingStrike', 'E', [2], 'A strike that slows by 35% for 30 s', {
+      ability('slowingStrike', 'E', [1], 'A strike that slows by 35% for 30 s', {
         line: 'strikes',
       }),
-      ability('burst', 'H', [4], 'A burst at the target', { line: 'bolts' }),
-      ability('ownArmor', 'E', [4], 'Armor for itself', { line: 'binding' }),
+      ability('burst', 'H', [2], 'A burst at the target', { line: 'bolts' }),
+      ability('ownArmor', 'E', [2], 'Armor for itself', { line: 'binding' }),
       ability('bolt', 'H', [5], 'A bolt a quarter farther than a strike, every 20 s', {
         line: 'bolts',
       }),
-      ability('root', 'G', [6], 'Holds a foe where it stands', { line: 'binding' }),
-      ability('travel', 'E', [10, 90], 'The group travels at 126 to 156%'),
-      ability('confusion', 'G', [16], 'Confuses a foe', { line: 'binding' }),
-      ability('dullSight', 'G', [22], 'Dulls a foe’s sight', { line: 'binding' }),
-      ability('groundBurst', 'H', [38], 'A burst on a place on the ground', { line: 'bolts' }),
-      ability('ward', 'E', [52], 'A ward over the group that turns single blows', {
+      ability('root', 'G', [3], 'Holds a foe where it stands', { line: 'binding' }),
+      ability('travel', 'E', [5, 45], 'The group travels at 126 to 156%'),
+      ability('confusion', 'G', [8], 'Confuses a foe', { line: 'binding' }),
+      ability('dullSight', 'G', [11], 'Dulls a foe’s sight', { line: 'binding' }),
+      ability('groundBurst', 'H', [19], 'A burst on a place on the ground', { line: 'bolts' }),
+      ability('ward', 'E', [26], 'A ward over the group that turns single blows', {
         line: 'binding',
       }),
-      ability('hardened', 'E', [60, 82], 'Takes 5%, then 10% less from blows'),
+      ability('hardened', 'E', [30, 41], 'Takes 5%, then 10% less from blows'),
       ability('quickCast', 'E', [LEVELS.classAt], 'One spell that nothing interrupts', {
         ours: true,
       }),
@@ -237,7 +237,7 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
     damage: CASTER_DAMAGE,
     armor: [[1, 'cloth']],
     lines: ['strikes', 'binding', 'companion', 'draining'],
-    reaches: { companion: 100 },
+    reaches: { companion: 50 },
     abilities: [
       ability('strike', 'E', [1], 'A strike of 2.6 s', { line: 'strikes' }),
       ability('weaken', 'E', [1], 'A curse on strength', { line: 'binding' }),
@@ -245,16 +245,16 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
       ability('drain', 'E', [5], '70 to 90% of the damage comes back as health', {
         line: 'draining',
       }),
-      ability('sleep', 'G', [5, 42], 'Sleep for one foe and those round it, at last for a crowd', {
+      ability('sleep', 'G', [5, 21], 'Sleep for one foe and those round it, at last for a crowd', {
         line: 'binding',
       }),
-      ability('mendCompanion', 'I', [12], 'Mends the companion', { line: 'companion' }),
-      ability('companionForms', 'I', [14, 24, 40, 64], 'The companion’s later forms', {
+      ability('mendCompanion', 'I', [6], 'Mends the companion', { line: 'companion' }),
+      ability('companionForms', 'I', [7, 12, 20, 32], 'The companion’s later forms', {
         line: 'companion',
       }),
-      ability('slowSwing', 'E', [14], 'A slower swing for a foe', { line: 'binding' }),
-      ability('burstRound', 'H', [16], 'A burst round itself', { line: 'draining' }),
-      ability('giveHealth', 'F', [22], 'Gives a friend its own health', { line: 'draining' }),
+      ability('slowSwing', 'E', [7], 'A slower swing for a foe', { line: 'binding' }),
+      ability('burstRound', 'H', [8], 'A burst round itself', { line: 'draining' }),
+      ability('giveHealth', 'F', [11], 'Gives a friend its own health', { line: 'draining' }),
       ability('quickCast', 'E', [LEVELS.classAt], 'One spell that nothing interrupts', {
         ours: true,
       }),
@@ -277,20 +277,20 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
     armor: [
       [1, 'cloth'],
       [5, 'leather'],
-      [20, 'mail'],
+      [10, 'mail'],
     ],
     lines: ['healing', 'strengthening', 'frid'],
-    reaches: { healing: 100 },
+    reaches: { healing: 50 },
     abilities: [
-      ability('heal', 'F', [1, 8, 10, 20], 'Heals a friend', { line: 'healing' }),
-      ability('sleep', 'G', [5, 12], 'Sleep for one foe, then for a crowd', { line: 'frid' }),
+      ability('heal', 'F', [1, 4, 5, 10], 'Heals a friend', { line: 'healing' }),
+      ability('sleep', 'G', [5, 6], 'Sleep for one foe, then for a crowd', { line: 'frid' }),
       ability('stun', 'G', [5], 'A stun of 6 s, at the end 11', { line: 'frid' }),
-      ability('raise', 'F', [20, 30, 48, 80], 'Raises the fallen', { line: 'healing' }),
-      ability('instantHeal', 'F', [24, 42], 'An instant heal, then one for the group', {
+      ability('raise', 'F', [10, 15, 24, 40], 'Raises the fallen', { line: 'healing' }),
+      ability('instantHeal', 'F', [12, 21], 'An instant heal, then one for the group', {
         line: 'healing',
       }),
-      ability('groupHeal', 'F', [32], 'Heals the group', { line: 'healing' }),
-      ability('groupHaste', 'F', [36], 'The group swings faster for 20 s', { line: 'frid' }),
+      ability('groupHeal', 'F', [16], 'Heals the group', { line: 'healing' }),
+      ability('groupHaste', 'F', [18], 'The group swings faster for 20 s', { line: 'frid' }),
     ],
     departs: [],
   },
@@ -310,16 +310,16 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
     },
     armor: [[1, 'leather']],
     lines: ['sword', 'stealth', 'bow', 'spear', 'beasts'],
-    reaches: { bow: 100, spear: 100 },
+    reaches: { bow: 50, spear: 50 },
     abilities: [
-      ability('shot', 'E', [1, 4], 'A plain shot, then a long one', { line: 'bow' }),
+      ability('shot', 'E', [1, 2], 'A plain shot, then a long one', { line: 'bow' }),
       ability('wolf', 'I', [5], 'A wolf at 80 to 90% of its master’s level'),
-      ability('hiddenShot', 'J', [10], 'The shot from hiding, two thirds stronger', {
+      ability('hiddenShot', 'J', [5], 'The shot from hiding, two thirds stronger', {
         line: 'bow',
       }),
-      ability('volley', 'H', [10], 'A volley on an area', { line: 'bow' }),
-      ability('burstOfRunning', 'E', [18], 'Runs faster for 20 to 50 s'),
-      ability('evasion', 'B', [60], 'Evades blows from before'),
+      ability('volley', 'H', [5], 'A volley on an area', { line: 'bow' }),
+      ability('burstOfRunning', 'E', [9], 'Runs faster for 20 to 50 s'),
+      ability('evasion', 'B', [30], 'Evades blows from before'),
     ],
     departs: [],
   },
@@ -339,18 +339,18 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
     },
     armor: [[1, 'leather']],
     lines: ['sword', 'axe', 'stealth', 'hiddenStrike', 'twoWeapons', 'poison'],
-    reaches: { hiddenStrike: 100, twoWeapons: 100, stealth: 60, poison: 60 },
+    reaches: { hiddenStrike: 50, twoWeapons: 50, stealth: 30, poison: 30 },
     abilities: [
       ability('hide', 'J', [1], 'Goes unseen', { line: 'stealth' }),
-      ability('fromBehind', 'J', [5, 20], 'The blow from behind and unseen, which stuns', {
+      ability('fromBehind', 'J', [5, 10], 'The blow from behind and unseen, which stuns', {
         line: 'hiddenStrike',
       }),
       ability('poison', 'K', [5], 'Poison on a blade', { line: 'poison' }),
-      ability('fromBefore', 'J', [42, 68], 'The blow from the front, unseen, and the one after', {
+      ability('fromBefore', 'J', [21, 34], 'The blow from the front, unseen, and the one after', {
         line: 'hiddenStrike',
       }),
-      ability('climb', 'J', [50], 'Climbs walls', { line: 'stealth' }),
-      ability('evasion', 'B', [5, 15, 25, 40, 55, 70, 85], 'Evades blows from before', {
+      ability('climb', 'J', [25], 'Climbs walls', { line: 'stealth' }),
+      ability('evasion', 'B', [5, 8, 13, 20, 28, 35, 43], 'Evades blows from before', {
         ours: true,
       }),
     ],

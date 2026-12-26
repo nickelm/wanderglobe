@@ -3643,6 +3643,34 @@ Nornir, after WP-2.195, from Niklas's word at its sign-off (D-1238, D-1239). _Fi
 - **To look at.** `/proving.html?level=20&foelevel=8&foes=rovare.troll`, a wild troll of 8; then the _Level_ button of the row _Foes_ and the same troll at 100.
 - **Known gaps.** A level's difference tells in health and weapon alone: nobody misses a foe far above them, until part B. A group that stands keeps its level when the button changes. The level is not saved.
 
+### WP-2.204 Fifty levels
+
+Nornir, after WP-2.203 (D-1240; Niklas, 2026-12-26: "make the level cap 50"). _Files:_ `apps/nornir/src/game/classes/`, `combat/`, `foes/`, `items/`, `src/app/proving/`, `docs/`.
+
+**Done when:** the last level is 50 everywhere; every rank and level written in the sheets is the original's; nothing changes in a fight between two of the same former level; `design.md` and the proposals say so; tests; `npm run check` passes.
+
+**Built and signed off 2026-12-26** (`claude/dazzling-bohr-upjos0`; Niklas: "Merge to main. Agree with your recos. Size 3 is good.").
+
+- **One level is one of the original's.** `perOriginal` and `originalLevel` are gone. Level 30 is what 60 was, so every figure of the fights in WP-2.203's table holds, now at level 30.
+- **The sheets** have the original's levels and ranks: styles at 1, 2, 4, 6, 8, 10, 12, 15, 18, 21, 25, 29, 34, 39, 44 and 50, the stag at 15, 25, 35 and 45, plate at 15, the charge from 30. The class still comes at 5. Our own levels (the helare's mail, the lönnmördare's evasion) are halved: 10; and 5, 8, 13, 20, 28, 35 and 43. The runristare's slowing strike is at 1, as the Runemaster's is.
+- **Items** end at 50 too: epic ones from 10, legendary ones from 20, rare ones from 3, with twice the growth a level. A saved item above 50 is read as one of 50.
+- **The page.** The level buttons go from 10 to 50; a bärsärk of 30 is the default.
+- **P-027's** ten bands are of five levels each.
+
+### WP-2.199 Large weapons
+
+Nornir, after WP-2.204 (D-1219). _Files:_ `apps/nornir/src/app/character/figure.ts`, `tools/characters/figure.preview.ts`.
+
+**Done when:** what a character holds is drawn at the size Niklas chose, by its kind, in the hand and on the body, for every people and in every shape; no rule changes by it; the hands, the sheaths, the snouts and the traces are looked at and what is wrong is put right; tests; `npm run check` passes.
+
+**Under way (2026-12-26).** A thing is scaled about its grip by the factor of its kind (`HELD_LARGE`), all 1 until the size is chosen. The pictures to choose from: `VIEWS=large.shield.ready` and its like in `figure.preview.ts`, four sizes side by side. Times the real size:
+
+| Size    | One-handed | Two-handed | Shield | Focus | Bow  | Staff |
+| ------- | ---------- | ---------- | ------ | ----- | ---- | ----- |
+| Large   | 1.35       | 1.3        | 1.2    | 1.2   | 1.15 | 1.1   |
+| Larger  | 1.65       | 1.55       | 1.35   | 1.35  | 1.25 | 1.2   |
+| Largest | 2          | 1.85       | 1.55   | 1.5   | 1.4  | 1.3   |
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).

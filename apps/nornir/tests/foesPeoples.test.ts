@@ -291,7 +291,7 @@ describe('the rövare of every people: determinism and the characters', () => {
 
   it('are what their rows are for, against the scripted player', () => {
     const rows: Record<string, unknown> = {};
-    const fights = (label: string, people: string, count: number, level = 40) => {
+    const fights = (label: string, people: string, count: number, level = 20) => {
       const all = Array.from({ length: 10 }, (_, k) =>
         scriptedFight('rovare', { people, count, level }, SEED, k + 1, { pursue: true }),
       );
@@ -312,9 +312,9 @@ describe('the rövare of every people: determinism and the characters', () => {
     const dvarg = fights('a dvärg', 'dvarg', 1);
     const dvargar = fights('two dvärgar', 'dvarg', 2);
     const alver = fights('two alver', 'alv', 2);
-    const vatte = fights('a vätte of 14', 'vatte', 1, 14);
-    const four = fights('four vättar of 14', 'vatte', 4, 14);
-    const five = fights('five vättar of 14', 'vatte', 5, 14);
+    const vatte = fights('a vätte of 7', 'vatte', 1, 7);
+    const four = fights('four vättar of 7', 'vatte', 4, 7);
+    const five = fights('five vättar of 7', 'vatte', 5, 7);
     console.table(rows);
     // Each can be beaten, one more of them always costs more.
     for (const r of [dvarg, dvargar, alver, vatte, four, five]) expect(r.won).toBe(r.of);

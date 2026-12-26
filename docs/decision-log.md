@@ -155,7 +155,7 @@ Levels 1 to 5, mild climate, gentle slopes, a river, a small settlement, room fo
 
 ### D-034 · 2026-11-26 · holds · Level bands rise with road distance from the start, in zone-sized steps
 
-Distance is the shortest path along the road network on each continent; the curve is steep near home and flattens farther out, so the starting continent holds roughly the first half of the levels, other continents the higher bands and most shards, and the first sea crossing is a chapter break. Mobs far below the player's level are gray. Cap 100 (D-052); the curve's shape is open (P-002). (Section 9.)
+Distance is the shortest path along the road network on each continent; the curve is steep near home and flattens farther out, so the starting continent holds roughly the first half of the levels, other continents the higher bands and most shards, and the first sea crossing is a chapter break. Mobs far below the player's level are gray. Cap 50 (D-1240); the curve's shape is open (P-002). (Section 9.)
 
 ### D-035 · 2026-11-26 · holds · Travel and knowledge expand in steps
 
@@ -250,9 +250,11 @@ Brought forward 2026-12-18 by D-713 for the slice's four elements (compass ribbo
 
 Niklas's answers of 2026-11-26 to the proposal stubs; each proposal records the same decision.
 
-### D-052 · 2026-11-26 · holds · Level cap 100
+### D-052 · 2026-11-26 · superseded · Level cap 100
 
 Tentative: the cap is 100 and the curve's shape is decided in phase 4 against plots of level over road distance on real seeds. P-002.
+
+**Superseded** 2026-12-26 by D-1240: the cap is 50. That the curve's shape is decided in phase 4 holds.
 
 ### D-053 · 2026-11-26 · holds · A classic trinity of classes to start
 
@@ -7468,6 +7470,8 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decision** (Niklas, 2026-12-26): "Weapons should be comically large." What people hold is drawn far over its real size, as in the theme-park games Nornir follows; it is for the eye alone, and no reach, speed or damage changes by it. **Today** a sword, an axe or a shield is about life size, and 1.6 times that in a troll's hand. How much larger, and what that asks of the grips, the sheaths, the beasts' snouts and the traces, is WP-2.199's; it comes with pictures of several sizes to choose from.
 
+**The size** (Niklas, 2026-12-26): "Size 3 is good." Times life size: one-handed weapons 1.65, two-handed 1.55, shields and what else the off hand holds 1.35, bows 1.25, staves 1.2.
+
 ## Decisions of WP-2.195, the classes as data
 
 ### D-1232 · 2026-12-26 · superseded · Of which level are the foes of the proving ground?
@@ -7522,9 +7526,11 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decided** 2026-12-26 (Niklas: "make the level cap 50"). Holds as recommended: 50. Supersedes D-052's cap and D-1201.
 
-### D-1241 · 2026-12-26 · open · What a beast's level is worth
+### D-1241 · 2026-12-26 · holds · What a beast's level is worth
 
-**Question.** A varg, a draug and a bjära have no class, and the original publishes no formula for its monsters. **Today** their tables give health and blow at level 60, and at another level the share of them that a bärsärk of the människor has at that level of its own (`shareAt`), so that a varg is as hard for one of its level at 14 as at 60. Styles grow with the weapon in the same way. **Recommendation:** keep it.
+**Question.** A varg, a draug and a bjära have no class, and the original publishes no formula for its monsters. **Today** their tables give health and blow at level 30, and at another level the share of them that a bärsärk of the människor has at that level of its own (`shareAt`), so that a varg is as hard for one of its level at 7 as at 30. Styles grow with the weapon in the same way. **Recommendation:** keep it.
+
+**Decided** 2026-12-26 (Niklas: "Agree with your recos."). Holds as recommended.
 
 ## Decisions on P-067, footpaths that crisscross the land
 

@@ -3,7 +3,7 @@
  * tuned in one place. SI throughout (Rule 1): seconds, meters, radians; health and vigor are
  * points. Every figure is a tuning value, chosen for feel and checked in play (WP-2.132).
  *
- * Points are the original's at its level 30, our 60 (WP-2.203, D-1239): three times D-707's, health
+ * Points are the original's at level 30 (WP-2.203, D-1239): three times D-707's, health
  * and damage alike. The player's damage a second at full tilt is about 57: a sword's blow of 97 every
  * 3.5 s and a _Strike_ of 105 every 3.5 s, as fast as 10 vigor a second pays its 35. Against a wolf's
  * 195 health that is 3.4 s a wolf.

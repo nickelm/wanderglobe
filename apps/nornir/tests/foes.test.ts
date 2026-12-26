@@ -1223,7 +1223,7 @@ describe('foes: determinism and the fights', () => {
     expect(two).toEqual(three.slice(0, 2).map((x) => x[0]));
   });
 
-  it('make one rövare or troll of level 40 an easy fight for one of 60, and three a costly one', () => {
+  it('make one rövare or troll of level 20 an easy fight for one of 30, and three a costly one', () => {
     const rows: Record<string, unknown> = {};
     const fights = (
       label: string,
@@ -1231,7 +1231,7 @@ describe('foes: determinism and the fights', () => {
       opts: Parameters<typeof scriptedFight>[4] = {},
     ) => {
       const all = Array.from({ length: 20 }, (_, k) =>
-        scriptedFight('rovare', { level: 40, ...spawn }, 1983, k + 1, { pursue: true, ...opts }),
+        scriptedFight('rovare', { level: 20, ...spawn }, 1983, k + 1, { pursue: true, ...opts }),
       );
       const mean = (pick: (r: (typeof all)[number]) => number) =>
         Math.round((all.reduce((s, r) => s + pick(r), 0) / all.length) * 10) / 10;

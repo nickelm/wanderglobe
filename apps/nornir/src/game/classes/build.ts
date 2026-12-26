@@ -36,7 +36,7 @@ const PLAIN_DAMAGE = CLASSES.lightTank.damage.with.sword!;
  * The one the figures in points of the tables are for: those of the beasts, the dead and the styles,
  * which have no class. Ours, as `COMBAT.player` and its weapon are.
  */
-export const PLAIN = { class: 'lightTank', level: 60 } as const satisfies Build;
+export const PLAIN = { class: 'lightTank', level: 30 } as const satisfies Build;
 
 /**
  * What a figure of the tables is at a level, as a share (D-1238): health and blows grow for a wolf as

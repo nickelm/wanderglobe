@@ -568,7 +568,7 @@ describe('what a character may ask for', () => {
         for (let i = 0; i < 6; i++) {
           const key = `${id}/${weight}/${weapon}/${i}`;
           const { equipment, missing } = generateOutfit(
-            { stream: rng(7, key), level: 40, style: deriveStyle(7, id), people, weight, weapon },
+            { stream: rng(7, key), level: 20, style: deriveStyle(7, id), people, weight, weapon },
             catalog,
             names,
           );
@@ -617,7 +617,7 @@ describe('what a character may ask for', () => {
       for (let i = 0; i < 12; i++) {
         const stream = rng(7, `held/${type.id}/${i}`);
         const item = generateItem(
-          { stream, level: 50, style: deriveStyle(7, 'held'), type: type.id },
+          { stream, level: 25, style: deriveStyle(7, 'held'), type: type.id },
           catalog,
           names,
         )!;
@@ -666,7 +666,7 @@ describe('what a character may ask for', () => {
       'sabatons',
     ]);
     for (let i = 0; i < 400; i++) {
-      const request = { stream: rng(7, `less/${i}`), level: 40, style: deriveStyle(7, 'less') };
+      const request = { stream: rng(7, `less/${i}`), level: 20, style: deriveStyle(7, 'less') };
       const item = generateItem(request, less, names)!;
       expect(gone.has(item.type)).toBe(false);
       const { equipment, missing } = generateOutfit({ ...request, weight: 'plate' }, less, names);
@@ -675,12 +675,12 @@ describe('what a character may ask for', () => {
       expect(missing).toEqual([]);
       expect(itemType(equipment.items.chest!.type)!.armorWeight).toBe('mail');
     }
-    const archer = { stream: rng(7, 'archer'), level: 40, style: deriveStyle(7, 'less') };
+    const archer = { stream: rng(7, 'archer'), level: 20, style: deriveStyle(7, 'less') };
     expect(generateOutfit({ ...archer, weapon: 'bow' }, less, names).missing).toEqual(['mainHand']);
     for (const type of gone)
       expect(
         generateItem(
-          { stream: rng(7, 'gone'), level: 40, style: deriveStyle(7, 'less'), type },
+          { stream: rng(7, 'gone'), level: 20, style: deriveStyle(7, 'less'), type },
           less,
           names,
         ),
