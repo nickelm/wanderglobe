@@ -704,7 +704,10 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
       const teethColor = linear(s.teeth?.color ?? s.color);
       const band = bandMask(l.bands);
       const casing = linear(s.casingColor ?? CASING_COLOR);
-      const h = Array.from({ length: n }, (_, i) => heightAt(polylinePoint(l.points, i)));
+      const h = Array.from(
+        { length: n },
+        (_, i) => l.heights?.[i] ?? heightAt(polylinePoint(l.points, i)),
+      );
       let dist = 0;
       for (let i = 0; i + 1 < n; i++, k++) {
         const p = polylinePoint(l.points, i);

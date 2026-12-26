@@ -2,7 +2,7 @@
  * A cached world with everything a walkability field reads of it (WP-2.123): the named peaks on
  * the final ground, the water plan, the roads and paths of the region alone (aligned here, on one
  * thread, and kept beside the tools' worlds), the terraces (kept too) and the edits as `openWorld`
- * makes them.
+ * makes them. The pairs of the peaks' trails are in its graph (WP-2.124).
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,6 +20,7 @@ import { finalReliefOf, peaksOnTiles } from '../src/world/geography/finalRelief'
 import type { GlobalWorld } from '../src/world/globalPipeline';
 import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
 import type { TileData } from '../src/world/gpu/tileSynth';
+import { pairGround, peakTrails } from '../src/world/graph/peakTrails';
 import { sitedWonders, tileWonders, wonderWet } from '../src/world/gpu/tileWonders';
 import {
   ALIGNMENT_VERSION,
@@ -58,6 +59,7 @@ import type { BuiltWorld } from '../src/world/worldBuild';
 import { worldKey } from '../src/world/worldStore';
 import { testGpu } from '../tests/gpu/device';
 import { keptGround } from './keptGround';
+import { keptWater } from './keptWater';
 import { previewWorld } from './previewWorld';
 
 /** What a file kept, its vectors made vectors again. */
@@ -83,9 +85,15 @@ export interface WalkabilityWorld {
   tiles(keys: TileKey[]): Promise<TileData[]>;
   /** The world opened with the roads within `reach` m of `center`. */
   open(center: Readonly<Vec3d>, reach: number): Promise<WalkedWorld>;
+  /** The world without roads, paths and terraces: its channels and dams alone. */
+  bare(): WalkedWorld;
 }
 
-export async function walkabilityWorld(seed: string): Promise<WalkabilityWorld> {
+/** `kept` takes the water plan and the peaks' tops from an earlier run (`keptWater.ts`). */
+export async function walkabilityWorld(
+  seed: string,
+  { kept: keep = false }: { kept?: boolean } = {},
+): Promise<WalkabilityWorld> {
   const gpu = await testGpu();
   if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
@@ -102,7 +110,10 @@ export async function walkabilityWorld(seed: string): Promise<WalkabilityWorld> 
     wonderWet(global),
   );
   const settlements = tileSettlements(built.graph.settlements);
-  const { index, water, synth } = await riverTerrain(
+  const key = worldKey(params, COARSE_RESOLUTION, gres);
+  const early = keep ? keptWater(key) : null;
+  const finished = early?.water() ?? null;
+  const { index, water, version, synth, drawn } = await riverTerrain(
     global,
     params,
     (rivers, planned) =>
@@ -128,11 +139,19 @@ export async function walkabilityWorld(seed: string): Promise<WalkabilityWorld> 
         wonders: tileWonders(wonders),
         settlements,
       }),
-    { settlements, ...keptGround(params.seed, global.n) },
+    {
+      settlements,
+      ...keptGround(params.seed, global.n),
+      elsewhere: () => Promise.resolve(finished),
+    },
   );
+  if (water && !finished) early?.keepWater(water.finished());
   waterOnGraph(built.graph, water, world.maps.discharge);
-  await peaksOnTiles(built.graph, synth, R);
-  const key = worldKey(params, COARSE_RESOLUTION, gres);
+  if (!early?.peaks(built.graph.features)) {
+    await peaksOnTiles(built.graph, synth, R);
+    early?.keepPeaks(built.graph.features);
+  }
+  peakTrails(built.graph, drawn && pairGround(drawn, global), R);
   const tiles = (keys: TileKey[]) => {
     water?.trimStreams(BUILD_STREAMS);
     return synth.generate(keys);
@@ -227,19 +246,28 @@ export async function walkabilityWorld(seed: string): Promise<WalkabilityWorld> 
     writeFileSync(file, serialize(flights));
     return flights;
   };
+  const world0 = {
+    params,
+    tectonic: world,
+    graphWorld: built,
+    global,
+    riverIndex: index,
+    water,
+    synth,
+  };
+  const dams = damWalls(water?.places ?? [], R);
+  const bare = (): WalkedWorld => ({
+    ...world0,
+    alignments: null,
+    edits: terrainEditsFor({ radius: R, channels: index, operators: dams }),
+  });
   const open = async (center: Readonly<Vec3d>, reach: number): Promise<WalkedWorld> => {
-    const al = await alignments(center, reach);
+    const al = { ...(await alignments(center, reach)), water: version };
     const terraces = await terracesOf(al, kept('terraces', center, reach));
     water?.trimStreams(0, BUILD_STREAMS);
     const tunnels = tunnelRecords(al);
     return {
-      params,
-      tectonic: world,
-      graphWorld: built,
-      global,
-      riverIndex: index,
-      water,
-      synth,
+      ...world0,
       alignments: al,
       edits: terrainEditsFor({
         radius: R,
@@ -249,9 +277,9 @@ export async function walkabilityWorld(seed: string): Promise<WalkabilityWorld> 
         mouths: mouthTerraform(al),
         bores: boreHolds(tunnels),
         interiors: tunnelInteriors(tunnels, R),
-        operators: damWalls(water?.places ?? [], R),
+        operators: dams,
       }),
     };
   };
-  return { params, key, built, global, index, water, tiles, open };
+  return { params, key, built, global, index, water, tiles, open, bare };
 }

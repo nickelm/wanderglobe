@@ -57,6 +57,7 @@ import {
   storage,
   uint,
   uniform,
+  vec2,
   vec3,
   vec4,
 } from 'three/tsl';
@@ -102,6 +103,31 @@ export function segmentAttribute(tables: SegmentBuffers): StorageBufferAttribute
   return a;
 }
 
+const listAttributes = new WeakMap<object, StorageBufferAttribute>();
+
+/** The storage attribute of `tables`' lists (made on first use), one for every material too. */
+export function listAttribute(tables: SegmentBuffers): StorageBufferAttribute {
+  let a = listAttributes.get(tables);
+  if (!a) listAttributes.set(tables, (a = new StorageBufferAttribute(tables.lists, 1)));
+  return a;
+}
+
+/**
+ * Uploads `count` values of `a` from `start` on with the next draw. Spans asked for since the last
+ * one stay in line: the openings and the walks share the segments' attribute.
+ */
+export function uploadSpan(a: StorageBufferAttribute, start: number, count: number): void {
+  if (count <= 0) return;
+  const end = start + count;
+  const over = a.updateRanges.find((r) => r.start <= end && start <= r.start + r.count);
+  if (over) {
+    const to = Math.max(end, over.start + over.count);
+    over.start = Math.min(start, over.start);
+    over.count = to - over.start;
+  } else a.addUpdateRange(start, count);
+  a.needsUpdate = true;
+}
+
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
 type V4 = Node<'vec4'>;
@@ -128,10 +154,9 @@ export class RoadStyle {
  * are drawn as roads are beyond 3 km — a path is a discovery, not a signpost).
  */
 export const PATH_FADE = [1.4, 3.0] as const;
-/** A trail's breaks: noise cells of this size (m) along the ground, the noise above
- * `PATH_BREAK` (in −1..1) stays drawn — a faint, broken streak, not a line. */
-export const PATH_CELL = 6;
-export const PATH_BREAK = -0.3;
+
+/** How far from a segment's end a path's tread begins to turn toward the next one (m). */
+const PATH_TURN = 1.5;
 
 /**
  * The camera's eye split into whole meters (`high`, exact in float32 at a planet's radius) and
@@ -177,14 +202,45 @@ export class RoadShading {
     /** Where the banks' exposure lies in the segments (WP-2.95b), if they carry it. */
     private readonly layout: ExposureLayout | null = null,
   ) {
-    const segs = tables?.segments ?? new Float32Array(8);
-    const lists = tables?.lists ?? new Uint32Array(1);
-    this.segments = storage(
-      tables ? segmentAttribute(tables) : new StorageBufferAttribute(segs, 4),
-      'vec4',
-      segs.length / 4,
-    ).toReadOnly();
-    this.lists = storage(new StorageBufferAttribute(lists, 1), 'uint', lists.length).toReadOnly();
+    const segs = tables ? segmentAttribute(tables) : new StorageBufferAttribute(2, 4);
+    const lists = tables ? listAttribute(tables) : new StorageBufferAttribute(1, 1);
+    this.segments = storage(segs, 'vec4', segs.count).toReadOnly();
+    this.lists = storage(lists, 'uint', lists.count).toReadOnly();
+  }
+
+  /**
+   * The path segment whose edge is nearest a planet-centered position, and how far off it is (m,
+   * negative inside): all a tread asks of the paths, for much less than `coverage` costs a segment.
+   * Id −1 where the gate fails, where the paths are not drawn and past `PATH_FADE`.
+   */
+  nearestPath(
+    planetPosition: V3,
+    start: F,
+    count: F,
+    footprint: F,
+    gate: Node<'bool'>,
+  ): { id: Node<'int'>; gap: F } {
+    const found = Fn(() => {
+      const p = normalize(planetPosition);
+      const nearest = vec2(-1, 1e9).toVar();
+      const first = int(start);
+      const run = gate.and(this.style.enabled.greaterThan(0)).and(footprint.lessThan(PATH_FADE[1]));
+      Loop({ start: int(0), end: select(run, int(count), int(0)), type: 'int' }, ({ i }) => {
+        const id = this.lists.element(first.add(i)).toInt().toVar();
+        const a = this.segments.element(id.mul(2)).toVar();
+        const b = this.segments.element(id.mul(2).add(1)).toVar();
+        const ab = b.xyz.sub(a.xyz).toVar();
+        const off = p.sub(a.xyz).toVar();
+        const t = clamp(dot(off, ab).div(max(dot(ab, ab), 1e-20)), 0, 1).toVar();
+        const { halfWidth } = decodeWidth(a.w, b.w, t);
+        const gap = length(off.sub(ab.mul(t)))
+          .mul(this.radius)
+          .sub(halfWidth);
+        nearest.assign(select(gap.lessThan(nearest.y), vec2(id.toFloat(), gap), nearest));
+      });
+      return nearest;
+    })().toVar();
+    return { id: found.x.toInt(), gap: found.y } as unknown as { id: Node<'int'>; gap: F };
   }
 
   /**
@@ -206,11 +262,9 @@ export class RoadShading {
     return Fn(() => {
       const p = normalize(planetPosition);
       const fp = max(footprint, 0.05);
-      // The paths' subtlety (WP-2.6, P-016), found once and applied per path segment below:
-      // a mark fades out as a pixel outgrows it, and a trail's is broken — noise on the
-      // ground closes it every few meters, a deer path rather than a drawn line.
+      // A path's mark fades out as a pixel outgrows it (WP-2.6, P-016). How it is worn into the
+      // ground is `pathTread`'s.
       const pathFade = float(1).sub(smoothstep(PATH_FADE[0], PATH_FADE[1], fp));
-      const trailGate = step(PATH_BREAK, periodicValueNoise(p.mul(this.radius), PATH_CELL));
       const cover = float(0).toVar();
       const concrete = float(0).toVar();
       const shoulder = float(0).toVar();
@@ -231,11 +285,9 @@ export class RoadShading {
         const { signed, halfWidth, code: packed } = decodeWidth(a.w, b.w, t);
         const steps = floor(packed.div(SURFACE_CODES));
         const code = packed.sub(steps.mul(SURFACE_CODES));
-        // A path's mark (a decoded code of 3 or 4): faded by the footprint, a trail's broken
-        // by the gate. A road's code is 0 to 2, whatever fill its code carries above it.
-        const isPath = step(2.5, code);
-        const isTrail = step(3.5, code);
-        const mark = mix(mix(float(1), pathFade, isPath), pathFade.mul(trailGate), isTrail);
+        // A path's mark (a decoded code of 3 or 4) is faded by the footprint. A road's code is 0
+        // to 2, whatever fill its code carries above it.
+        const mark = mix(float(1), pathFade, step(2.5, code));
         if (bank) {
           // A causeway's fill bank: beyond the formation's edge, out to the fill's run (and
           // the fade), on a facet that faces away from the road and slopes like a bank.
@@ -444,6 +496,65 @@ export class RoadShading {
     const steps = floor(packed.div(SURFACE_CODES));
     const code = packed.sub(steps.mul(SURFACE_CODES));
     return { x, along, halfWidth: halfWidth.toVar(), code: code.toVar(), dir, across };
+  }
+
+  /**
+   * The frame of path segment `id` for its tread: `frame`, with `x` measured from the segment's end
+   * for a place past it, the way from the path's line to the place (`from`, m, horizontal), and
+   * `across` turned at its ends toward its neighbors in the walk, so that it turns through a bend
+   * without a step. Paths' segments lie in the order they are walked.
+   */
+  pathFrame(
+    relative: V3,
+    up: V3,
+    eye: RoadEye,
+    id: Node<'int'>,
+  ): { x: F; halfWidth: F; code: F; across: V3; from: V3 } {
+    const f = this.frame(relative, up, eye, id);
+    const end = (i: Node<'int'>, k: number) => this.segments.element(i.mul(2).add(k)).xyz as V3;
+    const flat = (v: V3) => v.sub(up.mul(dot(v, up))) as V3;
+    const [a, b] = [end(id, 0).toVar(), end(id, 1).toVar()];
+    const len = length(flat(b.sub(a) as V3)).mul(this.radius);
+    const past = f.along.sub(clamp(f.along, 0, len)).toVar();
+    const from = f.across.mul(f.x).add(f.dir.mul(past)).toVar();
+    const x = select(
+      abs(past).greaterThan(0),
+      length(from).mul(select(f.x.lessThan(0), float(-1), float(1))),
+      f.x,
+    ).toVar();
+    // Half the turn is taken at the end itself, less up to `PATH_TURN` m from it.
+    const over = min(len.mul(0.5), PATH_TURN);
+    const dir = f.dir.toVar();
+    const back = f.along.greaterThan(len.mul(0.5)).toVar();
+    const near = clamp(
+      float(1).sub(max(select(back, len.sub(f.along), f.along), 0).div(over)),
+      0,
+      1,
+    ).toVar();
+    If(near.greaterThan(0), () => {
+      const last = int(this.segments.bufferCount / 2 - 1);
+      const beside = id.add(select(back, int(1), int(-1)) as Node<'int'>).toVar();
+      const there = beside.greaterThanEqual(0).and(beside.lessThanEqual(last));
+      const other = select(there, beside, id) as Node<'int'>;
+      const [p, q] = [end(other, 0).toVar(), end(other, 1).toVar()];
+      const gap = select(back, length(p.sub(b)), length(q.sub(a)));
+      const way = flat(q.sub(p) as V3).toVar();
+      If(gap.lessThanEqual(0).and(other.notEqual(id)), () => {
+        dir.addAssign(
+          way
+            .div(max(length(way), 1e-12))
+            .sub(f.dir)
+            .mul(near.mul(0.5)),
+        );
+      });
+    });
+    return {
+      x,
+      halfWidth: f.halfWidth,
+      code: f.code,
+      across: normalize(cross(up, dir)).toVar(),
+      from,
+    } as unknown as { x: F; halfWidth: F; code: F; across: V3; from: V3 };
   }
 
   /**

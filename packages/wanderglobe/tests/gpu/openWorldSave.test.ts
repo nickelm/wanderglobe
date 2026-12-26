@@ -99,5 +99,17 @@ describe.skipIf(!gpu)('a world is saved before its scenes', () => {
     expect(dry!.graphWorld.graph.water).toEqual([]);
     expect(dry!.graphWorld.graph.crossings).toEqual(coarse.crossings);
     expect(dry!.graphWorld.graph.bridges).toEqual(coarse.bridges);
+
+    // The trails' pairs are made anew at every opening (WP-2.124): what an earlier visit stored on
+    // other ground, or none, does not stay.
+    const pairs = graph.peakTrails!;
+    expect(pairs.count).toBeGreaterThan(0);
+    const kept = (await next.load(w!.key))!;
+    kept.map!.graph.peakTrails!.settlement.fill(0);
+    await next.save(kept);
+    const anew = await openWorld(options(next, again.client));
+    expect(anew!.fromCache).toBe(true);
+    expect(anew!.graphWorld.graph.peakTrails).toEqual(pairs);
+    expect(anew!.graphWorld.graph.paths).toEqual(graph.paths);
   }, 300_000);
 });

@@ -248,4 +248,16 @@ describe('GameStore', () => {
     expect(await new WorldStore(factory, [NOTES]).keys()).toEqual(['w']);
     expect((await notes.get('n'))!.text).toBe('late');
   });
+
+  it('gains the stores of two connections that open in the same moment', async () => {
+    const factory = new IDBFactory();
+    const worlds = new WorldStore(factory);
+    await worlds.keys();
+    const notes = new GameStore<Note>(NOTES, factory);
+    const marks = new GameStore<Note>({ ...NOTES, name: 'marks' }, factory);
+    const note = { id: 'n', text: 'both', at: [0, 0, 0] } as Note;
+    await Promise.all([notes.put(note), marks.put(note)]);
+    expect((await notes.get('n'))!.text).toBe('both');
+    expect((await marks.get('n'))!.text).toBe('both');
+  });
 });

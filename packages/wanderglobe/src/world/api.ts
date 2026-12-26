@@ -41,6 +41,8 @@ export type {
 /** The walkability field of an opened world and the workers that build it (`buildWalkField`, `/query`). */
 export { walkHostOf } from './open/walkHost';
 export type { WalkedWorld } from './open/walkHost';
+/** The trails up the peaks laid on demand (`OpenedWorld.trails` is one), over a world a tool opened. */
+export { trailLayerOf } from './open/worldTrails';
 export { WalkWorkers } from '../workers/walkPool';
 export type { Alignments } from './networks/alignments';
 export type { OrganicSwitches } from './networks/organicRoads';

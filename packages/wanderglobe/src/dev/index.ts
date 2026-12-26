@@ -14,6 +14,7 @@ export * from './atmosphereSettings';
 export * from './editsDebugView';
 export * from './frameTimeOverlay';
 export * from './places';
+export * from './placeTrip';
 export * from './reviewPlaces';
 export * from './bench/adapter';
 export * from './bench/benchStats';

@@ -12,7 +12,9 @@ import { WorldQuery } from '../src/world/query';
 import type { RiverSegments } from '../src/world/riverIndex';
 import { EX, EXTRA_FIELDS } from '../src/world/water/types';
 import { segmentDistance, tileCap } from '../src/world/water/segmentBins';
+import { SettlementFrame } from '../src/world/settlements/frame';
 import { FINER } from '../src/world/walk';
+import { newWalkSample, sampleWalk } from '../src/world/walk/fill';
 import { plainGround, walkGround } from '../src/world/walk/ground';
 
 const R = 500_000;
@@ -32,7 +34,7 @@ const tileOf = (key: TileKey) => {
     key,
     height,
     material: new Uint32Array(n * n).fill(((200 << 24) | 4) >>> 0),
-    lake: new Float32Array(n * n).fill(-1e9),
+    lake: new Float32Array(n * n).fill(-1e30),
     minHeight: 300,
     maxHeight: 500,
   };
@@ -171,6 +173,51 @@ describe('the ground of some tiles, cut from the world', () => {
     expect(edited).toBeGreaterThan(20);
     expect(wet).toBeGreaterThan(5);
     expect(sent.height(far)).toBeNull();
+  });
+
+  it('reads the same ground by places of a plane', () => {
+    const m = at(0, 0);
+    const frame = new SettlementFrame([m.x, m.y, m.z], R);
+    const plane = sent.plane!(frame);
+    const walk = newWalkSample();
+    let dry = 0;
+    let wet = 0;
+    for (const [cx, cy] of [
+      [0, 1200],
+      [200, 300],
+      [-900, 1100],
+      [700, -2000],
+      [2000, 1330],
+    ] as const)
+      for (let i = 0; i < 300; i++) {
+        const [x, y] = [cx + ((i * 37.3) % 190) - 95, cy + ((i * 53.7) % 210) - 105];
+        const d = new Vec3d(...frame.toSphere(x, y));
+        const h = plane.height(x, y);
+        const [cornerX, cornerY] = [Math.floor(x / 8) * 8, Math.floor(y / 8) * 8];
+        const most = plane.steepest(cornerX, cornerY, 8);
+        // Where water may stand the ground itself is asked, for the whole square about it too.
+        if (Number.isNaN(h)) {
+          expect(most).toBe(Infinity);
+          if (sent.waterLevel!(d) !== null) wet++;
+          continue;
+        }
+        dry++;
+        expect(sent.waterLevel!(d)).toBeNull();
+        expect(Math.abs(h - sent.height(d)!)).toBeLessThan(2e-3);
+        sampleWalk(sent, d, R, 0.5, walk);
+        const slope = plane.slope(x, y, 0.5);
+        expect(Math.abs(slope - walk.slope)).toBeLessThan(5e-3);
+        // No facet by the place is steeper than the square's steepest.
+        expect(slope).toBeLessThanOrEqual(most * Math.SQRT2 + 1e-9);
+      }
+    expect(dry).toBeGreaterThan(900);
+    expect(wet).toBeGreaterThan(10);
+    // The river's depth along its middle, and none far from it.
+    const river = (x: number) => 1200 + (x / 3000) * 200;
+    const on = at(300, river(300));
+    const [px, py] = frame.toPlane(on.x, on.y, on.z);
+    expect(plane.deepNear(px, py, 10)).toBeCloseTo(2, 3);
+    expect(plane.deepNear(px, py + 60, 10)).toBe(0);
   });
 
   it('says where to look closer and what trees and houses take', () => {

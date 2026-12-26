@@ -75,7 +75,15 @@ import { placeCameraRelative } from '../../common/cameraRelative';
 import { BuildScheduler, layerLease } from '../../common/buildScheduler';
 import { cubeFaceUvToDirection as cubeCenter, directionToCubeFace } from '../../../core/coords';
 import type { CubeFaceUv } from '../../../core/coords';
-import { MAX_TILE_LEVEL, TILE_TEXELS, tileForDirection, tileKeyString } from '../../../core/tiles';
+import {
+  MAX_TILE_LEVEL,
+  parseTileKey,
+  TILE_TEXELS,
+  tileForDirection,
+  tileKeyString,
+} from '../../../core/tiles';
+import { FIELD_CELL } from '../../../world/canopy';
+import type { WalkTiles } from '../infra/walkTiles';
 import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import { NO_LAKE } from '../../../world/gpu/tileSynth';
@@ -1247,6 +1255,17 @@ export class FieldBoundaryLayer {
     mesh.frustumCulled = false;
     this.group.add(mesh);
     this.faceMesh = mesh;
+  }
+
+  /** Drops the chunks with a field that a walk added to the world may cross; they are built anew. */
+  dropNear(walks: WalkTiles): void {
+    this.job = null;
+    this.cells.clear();
+    for (const [key, b] of this.chunks)
+      if (walks.touches(parseTileKey(key), FIELD_CELL)) {
+        this.drop(key, b);
+        this.settled = false;
+      }
   }
 
   clear(): void {
