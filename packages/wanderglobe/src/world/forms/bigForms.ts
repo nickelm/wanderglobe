@@ -75,8 +75,8 @@ export const MESA_COUNTRY = {
   road: 60,
   settlement: 500,
   /** Tiles under a wall draw finer (`BigForms.error`): per meter of spacing, this far out (m). */
-  error: 8,
-  wallMargin: 120,
+  error: 4,
+  wallMargin: 60,
 };
 const M = MESA_COUNTRY;
 

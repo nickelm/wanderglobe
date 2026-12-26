@@ -56,8 +56,8 @@ export const FORM_SHAPE = {
   gully: 17,
   gullyCell: [58, 23] as const,
   /** Ledges in the skirt: amplitude and spacing up the slope. */
-  ledge: 2.1,
-  ledgeStep: 31,
+  ledge: 3.2,
+  ledgeStep: 58,
   /** Beds of uneven thickness: the ledges moved by this share of their spacing, over this (m). */
   ledgeWarp: 0.4,
   ledgeWarpStep: 113,

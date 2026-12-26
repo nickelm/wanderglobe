@@ -26,6 +26,9 @@ import {
   renderDetailOctaves,
 } from '../../src/render/common/terrain/tileMesh';
 import { finishWorld } from '../../src/world/finishWorld';
+import { fineReliefOf } from '../../src/world/fineRelief';
+import { globalMapSampler } from '../../src/world/edits';
+import { bedSlopeTable } from '../../src/world/geology/layeredRock';
 import { BigForms } from '../../src/world/forms/bigForms';
 import type { BigForm } from '../../src/world/forms/bigForms';
 import { withCoarseForms } from '../../src/world/forms/formShape';
@@ -62,7 +65,7 @@ describe.skipIf(!gpu)('the big forms on the GPU and the CPU (GPU)', async () => 
       forest: g.finish.forest,
       treeline: g.finish.treeline,
       lithology: g.finish.lithology,
-      geology: g.geology,
+      geology: g.geology!,
       province: g.finish.province,
       basinCell: g.finish.drainage.basinCell,
       basinLevel: g.finish.drainage.basinLevel,
@@ -143,6 +146,7 @@ describe.skipIf(!gpu)('the big forms on the GPU and the CPU (GPU)', async () => 
       [form(tx * 256 + 1.7, v, 260, 0.85), form(tx * 256 + 12.3, v + 9, 30, 0.6)],
     );
     return {
+      world,
       g,
       synth,
       forms,
@@ -207,13 +211,23 @@ describe.skipIf(!gpu)('the big forms on the GPU and the CPU (GPU)', async () => 
   }, 300_000);
 
   it('draws the walls alike on both, within a centimeter, at levels 6 to 12', async () => {
-    const { g, synth, forms, pages, pool } = w!;
+    const { world, g, synth, forms, pages, pool } = w!;
     await synth.setForms(forms);
+    const fine = fineReliefOf({
+      seed: params.seed,
+      radius: R,
+      geology: g.geology,
+      maps: world.maps,
+      mapsN: world.info.resolution,
+      settlements: { points: new Float64Array(0), population: new Float32Array(0) },
+    });
     const o: DetailOptions = {
       radius: R,
       reliefScale: params.reliefScale,
       detail,
       forms,
+      fineRelief: fine,
+      anchorGround: globalMapSampler(g.height, g.n),
       octaves: (level) => renderDetailOctaves(level, R).length,
       geology: g.geology,
     };
@@ -225,6 +239,8 @@ describe.skipIf(!gpu)('the big forms on the GPU and the CPU (GPU)', async () => 
         [260, 40],
         [-150, 170],
         [420, 0],
+        // The open ground beyond the forms, in their data tile: its own small relief whole.
+        [1700, 0],
       ] as const) {
         const dir = cubeFaceUvToDirection(
           forms.forms[0]!.face,
@@ -249,6 +265,8 @@ describe.skipIf(!gpu)('the big forms on the GPU and the CPU (GPU)', async () => 
             detail,
             lakeShore: true,
             edits: null,
+            fineRelief: fine,
+            bedSlopes: { table: bedSlopeTable(g.geology!), radius: R },
           },
         );
         const cpu = packCutVertices(mesh);

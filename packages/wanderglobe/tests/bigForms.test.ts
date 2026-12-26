@@ -7,7 +7,9 @@ import { describe, expect, it } from 'vitest';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../src/core/coords';
 import { TILE_STRIDE, TILE_TEXELS } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
+import { DEFAULT_LOD, selectTiles } from '../src/render/common/terrain/quadtree';
 import { Biome } from '../src/world/biomes';
+import { GROUND_PROFILE } from '../src/profiles/ground';
 import { MESA_COUNTRY, placeBigForms } from '../src/world/forms/bigForms';
 import type { BigForms, BigFormsInput } from '../src/world/forms/bigForms';
 import { formsKeep, formsWithin, withCoarseForms, withForms } from '../src/world/forms/formShape';
@@ -153,6 +155,45 @@ describe('the big forms', () => {
       if (!w) continue;
       const raised = withForms(w, 60, x - key.x * 256, y - key.y * 256) - 60;
       expect(raised).toBeLessThan(4);
+    }
+  });
+
+  it('leaves the pool of the terrain meshes room, from 300 m and 3 km over a country', async () => {
+    const forms = await placed;
+    const { at, radius } = forms.countries[0]!;
+    const east = new Vec3d(0, 1, 0).cross(at).normalize();
+    for (const [height, tilt] of [
+      [300, 0.05],
+      [3000, 0.5],
+    ] as const) {
+      const eye = at
+        .clone()
+        .scale(R + 60 + height)
+        .addScaled(east, -radius);
+      const forward = east.clone().scale(Math.cos(tilt)).addScaled(at, -Math.sin(tilt));
+      const north = at.clone().cross(east);
+      const view = {
+        eye,
+        forward,
+        up: north.cross(forward).normalize().scale(1),
+        fovY: 0.8,
+        aspect: 16 / 9,
+        viewportHeight: 1080,
+        radius: R,
+        exaggeration: 1,
+        maxHeight: 500,
+      };
+      if (view.up.dot(at) < 0) view.up.scale(-1);
+      const s = selectTiles(
+        view,
+        () => true,
+        DEFAULT_LOD,
+        () => null,
+        (t) => forms.error(t),
+      );
+      const needed = s.draw.length + s.keep.length;
+      console.log(`the cut from ${height} m: ${s.draw.length} drawn, ${needed} held`);
+      expect(needed).toBeLessThan(GROUND_PROFILE.budgets.memory.terrainSlots / 2);
     }
   });
 
