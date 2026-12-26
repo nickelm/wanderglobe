@@ -3542,7 +3542,7 @@ Nornir, after WP-2.170 (P-056, P-066, D-1205, D-1206). Begun as the bärsärk's 
 
 **Done when:** the shape reads as a stag at 30 m and is not taken for the bear, the wolf or the boar beside it; it gives health by its own rule and nothing else; a foe huskarl of every people bears it, with a shield or a two-handed weapon, and does not rage; the fights of the others are as they were; nobody downloads it who meets no stag; frames beside a människa and the other three; tests; `npm run check` passes.
 
-**Built 2026-12-25 (`claude/dazzling-bohr-upjos0`), waits for sign-off.**
+**Built 2026-12-25 (`claude/dazzling-bohr-upjos0`), signed off 2026-12-26** (Niklas: "I sign off; push and merge to main. Skald is great, stag fits well."), on headless evidence.
 
 - **The stag** (`tools/characters/beasts/stag.ts`, `stagCoat.ts`): 14,406 triangles near, 5,312 at the middle distance, 1,388 far; four coats (red, brown, gray, pale); 205 KB of meshes and 305 KB of textures, a body and a texture set of its own (D-1134). Antlers, long legs and a narrow muzzle are its marks.
 - **Its gift** (D-1205; `src/game/combat/shapeClock.ts`): a fifth more of the full health at once, for 30 s, once in 1800 s (`STAG_RULE`). No critical hits and no speed. `STAG_HEALTH` has the original's four ranks at levels 30, 50, 70 and 90; nobody has a level yet, so the first stands. The speed of D-1132 is out of the code. Tests: `shapeClock.test.ts`.

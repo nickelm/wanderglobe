@@ -7249,9 +7249,11 @@ The människa's bärsärk catches none of these runners. With a leash of 100 m n
 
 **Recommended:** all of it as built. The lesson it teaches is the opposite of the others': do not run from this one, or cut its legs first.
 
-### D-1134 · 2026-12-25 · open · The stag has a body and a texture set of its own
+### D-1134 · 2026-12-25 · holds · The stag has a body and a texture set of its own
 
 **Question** (WP-2.171). Does the hjorthamn get a mesh and textures of its own, as the wolf and the boar have, or a recolored body of another beast? **The code today:** its own. Antlers, long legs and a narrow muzzle come from no other beast's body. Near it has 14,406 triangles, in the middle 5,312, far 1,388, about as many as the boar; the files are 205 KB for the meshes and 305 KB for the textures. One more texture set is 11.2 MB on a desktop's GPU and 2.8 MB on a touch screen by the figure in `tools/characters/README.md`, not measured. **What it can hold:** sword and shield, and one or two one-handed weapons, clear the antlers in every stance and blow. A two-handed weapon grazes the right antler by 1 to 2 cm for 0.07 s in the wind-up of its third blow, which a clip of its own would cure. About half of the huskarlar have one. **Recommendation:** keep the body, and leave the graze until play shows it.
+
+**Decided** 2026-12-26 (Niklas: "I sign off ... stag fits well"). Holds as recommended.
 
 ### D-1118 · 2026-12-25 · holds · Footpaths and trails are laid after the start, nearest first
 
@@ -7415,7 +7417,7 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decided** 2026-12-25 (Niklas: "I agree with your recommendations"). Holds as recommended.
 
-### D-1213 · 2026-12-25 · open · The huskarl that is met: when it turns, and how hard it is
+### D-1213 · 2026-12-25 · holds · The huskarl that is met: when it turns, and how hard it is
 
 **Question** (WP-2.171, D-1205, D-1206). When is a huskarl "badly hurt", what does it do otherwise, and how strong is it? **The code today:**
 
@@ -7434,6 +7436,8 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Recommendation:** as built, and measured again once part B gives its shield a use.
 
+**Decided** 2026-12-26 (Niklas: "I sign off ... stag fits well"). Holds as recommended.
+
 ### D-1214 · 2026-12-25 · holds · Every people moves alike
 
 **Decision** (Niklas, 2026-12-25): "Movement speed should be the same, honestly; I can't stand running slow." Every people walks at 2.5, runs at 9 and swims at 4 m/s, and starts, stops and jumps alike; D-918's 0.8 for the troll and 0.95 for the vätte are gone. A troll's step stays higher, for its legs are longer. The foes of every people chase at a människa's 7.5 m/s and get going like it (they had 6 to 8.6). **What follows.** A blow begun lands less far off from one who runs, a troll's at 4.3 m between the bodies where it was up to 5.7; a troll no longer falls behind one who backs away from it. It still turns slowly, at 2 rad/s, which D-1066 leaves open.
@@ -7446,10 +7450,18 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decision** (Niklas, 2026-12-25): "there is nothing magic about a troll or vatte; they just have more or less strength, so their base damage is different." What a people adds to a fight comes from its attributes alone (`PEOPLE_ATTRIBUTES`): strength for the blow, constitution for health, quickness for the swing, dexterity for defense. **Today** that holds for the player. The foes' rows still give each people health and damage by hand: a vätte that robs has 40 health and a troll 280, where constitution would set them at 50 to 70. **When.** Part A of P-066 gives every fighter a class, a level and attributes, and the rows then follow from these: a band of vättar is weak by its level and not by its people. Until then the rows of the signed-off kinds stay; the huskarl's own exception for the troll is gone.
 
-### D-1217 · 2026-12-25 · open · A class of music: the skald
+### D-1217 · 2026-12-25 · holds · A class of music: the skald
 
 **Question** (Niklas, 2026-12-25): "do we need a music class, like a bard or skald or minstrel?" The original has one a realm: the Bard, a healer with instruments who also quiets crowds; the Minstrel, half a rogue, who charms a beast; and the Skald, a fighter in chain whose songs quicken the group's run, heal between fights and add damage, and whose shouts wound and snare ([Skald](https://www.darkageofcamelot.com/class-library-skald/)). D-1152 put a skald after the seven. **Recommendation:** yes, the skald, as the eighth class. It is Midgard's (D-1200); it gives charisma a use, which no class of the seven has; and its song of travel helps a whole group, while the runristare's is one of many runes. Kämpe is its base, health 19 and damage 19, chain, a weapon with parry, one song at a time. It heals little and holds no foe, so it takes no other class's one thing. Its sheet is written with P-066's phase-5 parts, after the seven; parts A to D need nothing for it but that a class can sing while it fights.
 
-### D-1218 · 2026-12-25 · open · Huskarl or hirdman
+**Decided** 2026-12-26 (Niklas: "Skald is great"). Holds as recommended.
+
+### D-1218 · 2026-12-25 · holds · Huskarl or hirdman
 
 **Question** (Niklas, 2026-12-25): "warriors/huskarls (could also be hirdman)". Both are a lord's sworn men: the _huskarl_ one of his house, the _hirdman_ one of his _hird_, his retinue. **Recommendation:** huskarl stays the class. Hirdman goes to people in the world: the guards of a town's or a keep's lord, whatever their class.
+
+**Decided** 2026-12-26 (Niklas: "Nice about huskarl"). Holds as recommended.
+
+### D-1219 · 2026-12-26 · holds · Weapons are comically large
+
+**Decision** (Niklas, 2026-12-26): "Weapons should be comically large." What people hold is drawn far over its real size, as in the theme-park games Nornir follows; it is for the eye alone, and no reach, speed or damage changes by it. **Today** a sword, an axe or a shield is about life size, and 1.6 times that in a troll's hand. How much larger, and what that asks of the grips, the sheaths, the beasts' snouts and the traces, is WP-2.199's; it comes with pictures of several sizes to choose from.
