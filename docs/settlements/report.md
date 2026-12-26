@@ -8,7 +8,7 @@ Three things to know first:
 
 - **Nobody has measured the frame rate on a GPU.** Every picture here comes from a software renderer on four cores. Draw calls and triangles are counted: a town's street takes about 75 draws and 600,000 triangles. The frame rate itself needs your machine (`npm run bench`).
 - **Your stored world is unchanged.** `GENERATOR_VERSION` stays at 41 and the contract's digests did not move. A settlement is planned when you come near it.
-- **Two decisions are open:** whether `SettlementPast` joins the contract (D-1176) and whether guild halls get interiors (D-1183). Both recommend yes.
+- **One decision is open:** whether guild halls get interiors (D-1183); I recommend yes. `SettlementPast` joined the contract on 2026-12-26 (D-1176).
 
 ## To look at it
 

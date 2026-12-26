@@ -8,7 +8,7 @@ Read in this order: `docs/proposals/settlements.md` (P-065, the design), D-1170 
 
 All eight stages are built and wired into the app; the package awaits Niklas's review. `docs/settlements/report.md` has the results and the weak points, `TODO.md` the open decisions.
 
-What a next session may take up: the frame rate on a GPU, the camera inside the inn, and D-1176 and D-1183 once they are decided.
+What a next session may take up: the frame rate on a GPU, the camera inside the inn, and D-1183 once it is decided.
 
 ## Rebuilding the tools on a new machine
 

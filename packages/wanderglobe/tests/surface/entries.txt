@@ -9,12 +9,17 @@
   type BuiltWorld
   COARSE_RESOLUTION
   DEFAULT_PLANET_PARAMS
+  type FoundingKind
   GENERATOR_VERSION
   GroundLayers
   HeightService
   LayeredGround
   NO_INTERIORS
+  type PastEvent
+  type PastEventKind
   type PlanetParams
+  RockKind
+  type SettlementPast
   Vec3d
   type WorldGraph
   type WorldGraphInput

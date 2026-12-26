@@ -7212,9 +7212,11 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decision.** `SettlementPast` is an optional input. Without it the engine derives one from the site and the seed, on its own random stream. It follows the record on `claude/quirky-noether-jmjqxs` field by field, and adds wealth, trades and fires. It is on neither the world graph nor `/contract` (D-601, D-680). **Rationale.** The historian is not on `main`, and a game without a history still needs towns.
 
-### D-1176 · 2026-12-25 · open · Does `SettlementPast` join the contract?
+### D-1176 · 2026-12-25 · holds · `SettlementPast` joins the contract
 
 **Question.** P-047 says the historian's record types join `/contract` when its writer arrives. Should `SettlementPast` go with them? **Today.** It is exported beside the generator. **Recommendation.** Yes, when the historian merges, in one commit with its `WorldGiven`.
+
+**Decision** (Niklas, 2026-12-26). Yes. **Consequences.** `/contract` exports the types `SettlementPast`, `PastEvent`, `PastEventKind` and `FoundingKind`, and `RockKind`, which names the building stone. They join now, ahead of the historian's merge, since its code may import the engine through the contract only. `tests/contract.test.ts` pins their shape; the digests and `GENERATOR_VERSION` did not move.
 
 ### D-1177 · 2026-12-25 · holds (awaits review) · The `modern` pack is a test fixture
 
@@ -7243,3 +7245,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 ### D-1183 · 2026-12-25 · open · Interiors for guild halls
 
 **Question.** Do guild halls get interiors, as the inns have? (Niklas, 2026-12-25: "Eventually at least the town inns and maybe guild halls (training halls) should have interiors"). The inns have theirs in WP-2.190. **Recommendation.** Yes, as a package of its own after this one's sign-off. **What the code has.** A house type with an `interior` rule in its pack gets an open door, a room, its solids and an `enters` id in the game data (`grown/interior.ts`); the one room written is the inn's common room, and there is no guild hall type yet. **What it takes.** A type `guildhall` in the pack with its trade or calling, a rule for which settlements have one, and a second room: a sparring floor, racks, a dais for the trainer, a gallery.
+
+### D-1184 · 2026-12-26 · open · What a settlement offers an adventurer, and where
+
+**Question** (Niklas, 2026-12-26). Cities should have a purpose, so quest givers, merchants, trainers and smiths are spread throughout. His ideas: trainers in the guild hall or in open stalls and houses round the city; the mayor in the guild hall; quests on the notice boards; repairs, armor and weapons at open smithies; merchants at market stalls. **Today.** The plan has the places: shops with a type and goods, a seller's place behind each stall, squares, gates, doors, quarters, and a notice board on the square that is a prop only. Nobody stands there and nothing says who trains or gives quests. **Recommendation.** The engine names places by what they are (a forge, a notice board, a training yard, a hall's dais); the game's director gives them roles. Every village has an inn, a board, a smith and one trainer; a town has the common trainers; a city has them all, each trade in the quarter that fits it, and a specialty from its founding reason and trades that no neighbor has. The guild hall seats the mayor and the master trainer, who point to the others.
