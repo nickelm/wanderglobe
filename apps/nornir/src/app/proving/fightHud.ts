@@ -271,7 +271,8 @@ export class FightHud {
     const t = me.target === null ? null : c.get(me.target);
     this.targetFrame.hidden = t === null;
     if (t) {
-      this.targetName.textContent = t.name;
+      const { level } = t.spec;
+      this.targetName.textContent = level === undefined ? t.name : `${t.name} ${level}`;
       this.targetHealth.set(t.health, t.full);
       // The mood first: the line is cut short where it runs out of the frame.
       const mood = t.dead ? null : this.moodOf?.(t.id);

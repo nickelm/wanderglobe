@@ -83,7 +83,8 @@
  * character in a shape (P-056), in a coat after a dot, to look at: it moves and fights as before,
  * so its hits have no shape's mark; `?styles=swing` has the styles go with the swing and
  * `?styles=once` strike at once, as without it; `?class=tank` and `?level=80` make the player one of
- * that class (`CLASS_IDS`) and level, a bärsärk of 60 without them, and are not saved; `?fresh` begins a new attempt instead of resuming
+ * that class (`CLASS_IDS`) and level, a bärsärk of 60 without them, and are not saved; `?foelevel=14`
+ * has every foe and varg of that level, 60 without it (D-1238); `?fresh` begins a new attempt instead of resuming
  * the last (so do `?at=`, `?wolves=`, `?foes=`, `?night=` and the wardrobe's `?people=`, `?frame=`,
  * `?weapon=` and `?armor=`, which a resume would undo); `?timescale=k` runs the page's clock at k
  * times real time (0 stops it); `?wolf=blocky` draws the blocky stand-in instead of Quaternius's
@@ -113,7 +114,7 @@ import { ProvingPanel } from './panel';
 import { ProvingPlayer } from './player';
 import { actionRows } from './actions';
 import { panelButton, rowLabel } from './rows';
-import { classOf, classRow } from './classRow';
+import { classOf, classRow, levelOf, nextLevel } from './classRow';
 import { styleRow } from './styleRow';
 import { abilityHelp, abilityHelpTouch, stylesOf, withStyles } from './styleText';
 import { peopleById } from '../../game/character/peoples';
@@ -402,6 +403,21 @@ async function start(): Promise<void> {
         : `${n} ${n === 1 ? name.singular : name.plural}`,
     );
   }
+  // The place's level, for every kind alike (D-1238): the groups started from now on have it.
+  const setFoeLevel = (level: number) => {
+    foes.level = wolves.level = level;
+  };
+  setFoeLevel(levelOf(query.get('foelevel')));
+  foeRow.appendChild(
+    panelButton(
+      `Level ${foes.level}`,
+      'The next level for foes and vargar you start from now on',
+      (b) => {
+        setFoeLevel(nextLevel(foes.level));
+        b.textContent = `Level ${foes.level}`;
+      },
+    ),
+  );
   foeButton('12', 'The mixed dozen, each kind at its spot', () => start(dozenAsks()));
   foeButton('×', 'No foes', () => {
     foes.clear();

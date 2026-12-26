@@ -3594,7 +3594,7 @@ Nornir, after WP-2.171 (P-066, part A; D-1200 to D-1204, D-1215, D-1216). _Files
 **Built and signed off 2026-12-26** (`claude/dazzling-bohr-upjos0`; Niklas: "I sign off so we can proceed").
 
 - **The sheets** (`src/game/classes/sheets.ts`): for each class its base, model, role, one thing, growing attributes, health value, points, damage table, armor by level, lines, abilities with their levels or ranks, and departures. An ability names the part of P-066 that builds its rule; two are built, the bärsärk's hamn and the huskarl's stag. What no source gave is marked `ours`.
-- **Levels** (`levels.ts`): two of ours are one of the original's. The first attribute grows by 45, the second by 23 and the third by 15 over all levels. A weapon does 1.2 + 0.3 a level of the original; health is 20 + level × class value × constitution / 250. A huskarl of 100 of the människor has 385.
+- **Levels** (`levels.ts`): two of ours are one of the original's. The first attribute grows by 45, the second by 23 and the third by 15 over all levels. A weapon does 1.2 + 0.3 a level of the original; health is 20 + level × class value × constitution / 250. A huskarl of 100 of the människor has 385. (Wrong; put right in WP-2.203, D-1239.)
 - **Points:** a level gives the level times the class's figure, and rank _n_ costs _n_. A bärsärk's fill two lines exactly, a lönnmördare's 2.8.
 - **Lines** (`lines.ts`, `pattern.ts`): twenty, weapon lines by weapon (D-1203). The five of the kämpe's weapons (sword, axe, hammer, spear, two weapons) have their sixteen places filled by when a style opens and what it does (D-1235). Names, damage and rules come with part C, and so does the shield's line, whose ranks differ.
 - **The foes** (D-1216; `foes/numbers.ts`): each has a class and a level, and the figures of its own are gone, the ulvhedin's 1.05 and the galtbärsärk's 1.35 too. Rövare are of level 40, those in a hamn 60; vättar 14, 20 and, a huskarl, 30. A group may be spawned at any level (`SpawnOptions.level`). The draug and the bjära are of no people and keep theirs.
@@ -3615,6 +3615,33 @@ Nornir, after WP-2.171 (P-066, part A; D-1200 to D-1204, D-1215, D-1216). _Files
 - **Tried in the page.** In Chromium on software graphics, at 390 × 844 and 1280 × 720, both buttons and the change of people, without an error.
 - **Not verified.** A real GPU and a phone. The other classes in a fight: only the bärsärk's was measured, for the rest have nothing yet to fight with but the auto-attack.
 - **Known gaps.** The class and level are not saved. A level's difference tells in the weapon and the health alone until armor comes (part B). The points cannot be spent yet, so a two-handed weapon has no bonus from training.
+
+### WP-2.203 The original's health, and foes of any level
+
+Nornir, after WP-2.195, from Niklas's word at its sign-off (D-1238, D-1239). _Files:_ `apps/nornir/src/game/classes/`, `combat/`, `foes/`, `wolves/`, `src/app/proving/`.
+
+**Done when:** health at every class and level is what the original's calculator gives; with all that items and spells may add, the last level comes to about 2,500 for a tank and 1,500 for a mage; every kind of foe may be spawned at any level; the fights last about as long as they did; tests; `npm run check` passes.
+
+**Built 2026-12-26 (`claude/dazzling-bohr-upjos0`), waits for sign-off.**
+
+- **Health** (`healthAt`): the formula of WP-2.195 left out 150 of constitution. A huskarl of the last level has 1,144 in place of 385, a runristare 608. A test holds it to 14 values read from the players' calculator, and another to the endgame's 2,457 and 1,452.
+- **The scale of points.** Every figure in points went up three times with it: the plain player's 600 health and weapon, _Strike_, the dummies, a varg's 195 health and bites of 27 to 39, a jättevarg's 660, a draug's 780, a bjära's 54.
+- **Levels.** No kind has one of its own. `level` when a group or a pack is spawned holds for all in it; the beasts and the dead have their share by D-1241. What a style adds grows with the weapon.
+- **The peoples are closer.** Constitution now tells far less between them: at 60 an alv has 542, a troll 621 and a dvärg 648 in place of 149, 229 and 255. A rövare's band of vättar is two by default, as it may be of the player's level; it was four or five of level 14.
+- **The page.** The row _Foes_ has a button, level 20 to 100, for the foes and vargar started from then on; `?foelevel=` takes any level. The target's frame shows the level beside the name.
+- **The fights,** 40 each, player and foe of 60, as in WP-2.195; seconds, and health left of 600:
+
+| Foe         | människa  | dvärg     | alv      | vätte    | troll     |
+| ----------- | --------- | --------- | -------- | -------- | --------- |
+| rövare      | 10.3, 414 | 9.0, 394  | 9.0, 508 | 9.6, 480 | 8.5, 271  |
+| bärsärk     | 7.8, 273  | 7.5, 261  | 7.0, 330 | 7.6, 287 | 6.9, 205  |
+| ulvhedin    | 6.8, 381  | 7.4, 349  | 6.6, 400 | 6.7, 389 | 6.9, 343  |
+| galtbärsärk | 5.4, 428  | 5.7, 428  | 5.3, 440 | 5.3, 434 | 5.6, 404  |
+| huskarl     | 10.0, 308 | 12.4, 274 | 9.4, 323 | 9.8, 296 | 11.8, 284 |
+
+- All were won. The rövare are of 60 here and were of 40. The packs of vargar are as hard as they were.
+- **To look at.** `/proving.html?level=20&foelevel=8&foes=rovare.troll`, a wild troll of 8; then the _Level_ button of the row _Foes_ and the same troll at 100.
+- **Known gaps.** A level's difference tells in health and weapon alone: nobody misses a foe far above them, until part B. A group that stands keeps its level when the button changes. The level is not saved.
 
 ## Phase 2 polish — later
 

@@ -85,6 +85,8 @@ export type Side = 'player' | 'hostile';
 export interface FighterSpec {
   id: string;
   name: string;
+  /** Its level, for whoever tells of it; the rules read none. */
+  level?: number;
   side: Side;
   health: number;
   /** The capsule (m). */
@@ -782,7 +784,8 @@ export class Combat {
 
   /** What a style adds (points) to a blow of `swing` that takes `every` s; `spread` is its draw. */
   private styleAdds(style: StyleId, swing: SwingSpec, every: number, spread: number): number {
-    return styleDamage(this.n.abilities[style], every, attributeShare(swing) * spread);
+    const share = attributeShare(swing) * (swing.made?.styles ?? 1);
+    return styleDamage(this.n.abilities[style], every, share * spread);
   }
 
   /** The vigor a style costs (points) with a swing that takes `every` s. */

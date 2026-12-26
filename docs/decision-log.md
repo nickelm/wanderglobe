@@ -7468,11 +7468,11 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 ## Decisions of WP-2.195, the classes as data
 
-### D-1232 · 2026-12-26 · holds · Of which level are the foes of the proving ground?
+### D-1232 · 2026-12-26 · superseded · Of which level are the foes of the proving ground?
 
 **Question.** Class, level and people give a foe its health and damage (D-1216), so a level has to be chosen for each. **Today** the player is a bärsärk of 60, whose 202 health and blows of 27 to 38 are what the player had before; whoever wears a hamn is of 60 too, the rövare of 40, and the vättar's bands of 14 (rövare), 20 (in a hamn) and 30 (huskarl, for the stag comes at 30). A troll and a människa of one kind are of one level. **What follows.** The troll loses much of what it had by hand: a rövare of 152 health in place of 280, a bärsärk of 229 in place of 380, and it no longer wins half of its fights. **Recommendation:** keep these. Where a troll should be a danger, the director or the page gives it a higher level.
 
-**Decided** 2026-12-26 (Niklas: "otherwise I agree with recommendations"). Holds as the proving ground’s levels only: no kind of foe is tied to a level (D-1238).
+**Decided** 2026-12-26 (Niklas: "otherwise I agree with recommendations"). Superseded the same day by D-1238: no kind of foe is tied to a level.
 
 ### D-1233 · 2026-12-26 · holds · What stands for armor until part B
 
@@ -7503,6 +7503,24 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 **Question.** Against two bärsärkar of the player's level one who stands wins 1 fight in 20, and one who walks backward the whole time about 13: each stops to roar, falls behind, and comes on alone. Against one it saves up to a fifth of the player's health at some levels and nothing at others. Before WP-2.195 it made no difference with two (D-1066). **Recommendation:** leave it now. To pull a pair apart is a player's skill in the original too. Part C, with its snares, and part D, whom a foe attacks, are the place to look again.
 
 **Decided** 2026-12-26 (Niklas: "otherwise I agree with recommendations"). Holds as recommended.
+
+## Decisions of WP-2.203, the original's health and foes of any level
+
+### D-1238 · 2026-12-26 · holds · No kind of foe is tied to a level
+
+**Question** (WP-2.195). The foes' rows had levels: rövare 40, those in a hamn 60, vättar 14 to 30. **Decision** (Niklas, 2026-12-26): "as for rövare and vättar, I don't see how they are restricted to level ranges; don't we just have mob families that are generated as needed for whatever level range the zone we are in needs? Camps should make sense according to historian, but you could have a gnoll robber at L14 or a wild troll bruiser at L8." A kind is a family; the place a group is spawned at gives it a level, any it likes, whatever its people. Who camps where follows from the history (phase 3), and of which level from the zone (phase 4). **In the code** `SpawnOptions.level` and `PackOptions.level`, for every kind, the vargar, the draug and the bjära too; the proving ground has one level for all it starts. Supersedes the levels of D-1232.
+
+### D-1239 · 2026-12-26 · holds · Health is the original's, and its endgame is the measure
+
+**Question** (Niklas, 2026-12-26): "there are DAoC rules for how much health per con (which rises with level depending on class iirc); again, a caster at level 50 has around 1.5k health, a tank has 2.5k or so (with full spellcrafted armor)", "trolls are like 400 strength at 50", "we might scale this to level 100 (so you end up at the same numbers)". **Found.** WP-2.195 had the formula wrong. The [table's page](https://varnarok.games/dark-age-of-camelot/resources/class-hit-point-table) writes 20 + level × class value × constitution / 250, which gives a Warrior of 50 without items 385. The [players' calculator](https://daoctools.net/calculators/starting-stats) gives an Armsman 1,144. Read at 14 classes, levels and constitutions, it is 20 + level × value × (**150** + constitution) / 250, rounded down, with 1% more for a heavy tank for each level over 40; of one's own constitution a point under 50 counts double and one over 50 only with the next, and items and spells count whole. **The endgame** at the original's 50: items add up to 75 to an attribute and 200 health ([caps](https://camelot.allakhazam.com/wiki/DAoC_Race,_Resistances,_Classes_and_Stat_Cap_Formulas)), the two kinds of spells 62 and 93 ([buffs](https://daoctools.net/calculators/buff-cap)). With all of it a huskarl has 2,457 health, a runristare 1,452 and a troll 375 strength, before the points one places at birth: Niklas's figures. **Decision.** These are what our last level comes to, whichever that is (D-1240). Items and spells are not built; without them a huskarl of the last level has 1,144 and a runristare 608.
+
+### D-1240 · 2026-12-26 · open · Fifty levels or a hundred?
+
+**Question** (Niklas, 2026-12-26): "maybe level 50 is a better level limit?" **Today** 100, "tentatively" (D-052), with two levels to one of the original's (D-1201); `design.md`, Section 9, says "around 100; the exact cap ... remain[s] open". **For 50:** every rank, level and figure of the original holds as it stands, and nobody has to halve or double; each level brings something, where at 100 every other one brings less; half as many bands to fill with zones, items and quests; the endgame's figures are the same. **For 100:** a level comes twice as often. **What it would change:** D-052 and D-1201; one figure in the classes' table (`perOriginal`) with the ranks and levels written in the sheets; the items' last level; Section 9 of `design.md` ("The level cap is 50; the shape of the curve remains open."); P-027's ten bands, of five levels each. Nothing saved holds a class or a level; an item saved above level 50 would come down to it. **Recommendation:** 50, now, before parts B to D write more ranks.
+
+### D-1241 · 2026-12-26 · open · What a beast's level is worth
+
+**Question.** A varg, a draug and a bjära have no class, and the original publishes no formula for its monsters. **Today** their tables give health and blow at level 60, and at another level the share of them that a bärsärk of the människor has at that level of its own (`shareAt`), so that a varg is as hard for one of its level at 14 as at 60. Styles grow with the weapon in the same way. **Recommendation:** keep it.
 
 ## Decisions on P-067, footpaths that crisscross the land
 

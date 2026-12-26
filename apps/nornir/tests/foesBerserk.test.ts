@@ -202,12 +202,12 @@ describe('bärsärk: the rage', () => {
     });
   });
 
-  it('takes one and a half times every blow: 32.3 lands as 48, raging and spent', () => {
+  it('takes one and a half times every blow: 97 lands as 145, raging and spent', () => {
     const { a, f, keepUp } = fight({ combat: EVEN });
     a.combat.select('player', f.id);
     const [W] = playerSwing([], null, EVEN).damage;
-    // Kept at 120, so that no blow of 48 takes it under the quarter at which it would flee.
-    a.runUntil(60, () => f.mood === 'calm' && moods(a).length > 0, keepUp(120));
+    // Kept at 360, so that no blow of 145 takes it under the quarter at which it would flee.
+    a.runUntil(60, () => f.mood === 'calm' && moods(a).length > 0, keepUp(360));
     const roused = moodAt(a, 'rouse');
     const rage = moodAt(a, 'rage');
     const spent = moodAt(a, 'spent');
@@ -220,10 +220,10 @@ describe('bärsärk: the rage', () => {
     for (const x of amounts(roused, rage)) expect(x).toBe(Math.round(W * RAGE.guard));
     expect(amounts(rage, spent).length).toBeGreaterThanOrEqual(4);
     expect(new Set(amounts(rage, spent))).toEqual(new Set([Math.round(W * RAGE.taken)]));
-    expect([Math.round(W), Math.round(W * RAGE.taken)]).toEqual([32, 48]);
+    expect([Math.round(W), Math.round(W * RAGE.taken)]).toEqual([97, 145]);
     expect(amounts(spent, calm).length).toBeGreaterThanOrEqual(2);
     expect(new Set(amounts(spent, calm))).toEqual(new Set([Math.round(W * RAGE.spent.taken)]));
-    a.run(6, keepUp(120));
+    a.run(6, keepUp(360));
     expect(amounts(calm, Infinity).length).toBeGreaterThanOrEqual(1);
     expect(new Set(amounts(calm, Infinity))).toEqual(new Set([Math.round(W)]));
   });
@@ -232,17 +232,17 @@ describe('bärsärk: the rage', () => {
     expect(RAGE.guard).toBe(0.5);
     const { a, f, keepUp } = fight({ combat: EVEN });
     a.combat.select('player', f.id);
-    a.runUntil(15, () => f.mood === 'rouse', keepUp(100));
+    a.runUntil(15, () => f.mood === 'rouse', keepUp(300));
     expect(f.fighter.taken).toBe(0.5);
     // A Strike lands on the roaring bärsärk within its 1.6 s.
     expect(a.combat.use('player', 'strike')).toBe(true);
-    a.runUntil(3, () => f.mood === 'rage', keepUp(100));
+    a.runUntil(3, () => f.mood === 'rage', keepUp(300));
     expect(f.fighter.taken).toBe(RAGE.taken);
     const struck = hitsBy(a, 'player').filter((h) => h.target === f.id && h.ability === 'strike');
     expect(struck).toHaveLength(1);
     expect(struck[0].time).toBeLessThan(moodAt(a, 'rage'));
-    // Half of 35.1.
-    expect(struck[0].amount).toBe(18);
+    // Half of 105.4.
+    expect(struck[0].amount).toBe(53);
   });
 
   it('shows its rage to a player who keeps striking: longer than before, and in every fight', () => {
@@ -272,18 +272,18 @@ describe('bärsärk: the rage', () => {
       most: +Math.max(...xs.map((x) => x.raged)).toFixed(1),
       blows: +mean(xs.map((x) => x.blows)).toFixed(1),
     });
-    const before = row(seen(150, 1));
-    const guarded = row(seen(150, RAGE.guard));
+    const before = row(seen(450, 1));
+    const guarded = row(seen(450, RAGE.guard));
     const now = row(seen(ROW.health, RAGE.guard));
     console.table({
-      '150 health, no guard': before,
-      '150 health, half': guarded,
+      '450 health, no guard': before,
+      '450 health, half': guarded,
       'as it is': now,
     });
     expect(guarded.raged).toBeGreaterThan(before.raged);
-    // The guard was set for a player's blow of 22 every 2.4 s. One of 32 every 3.5 s falls just after
+    // The guard was set for a player's blow of 66 every 2.4 s. One of 97 every 3.5 s falls just after
     // the roar: what the health gives is that the shortest rage is longer. Its health is what its
-    // level gives it, 202, and no longer a figure of its own (D-1216).
+    // level gives it, 595, and no longer a figure of its own (D-1216).
     expect(now.raged).toBeGreaterThanOrEqual(guarded.raged);
     expect(now.least).toBeGreaterThan(2 * guarded.least);
     expect(now.most).toBeGreaterThan(1.5 * guarded.most);
@@ -450,7 +450,7 @@ describe('bärsärk: spent, and calm again', () => {
     });
     expect(f.pace).toBe(1.25);
     // The player falls: the bärsärk goes home.
-    a.combat.hurt('player', 500);
+    a.combat.hurt('player', 1e4);
     a.run(0.1);
     expect(f.state).toBe('return');
     expect(f.mood).toBe('calm');
@@ -463,9 +463,9 @@ describe('bärsärk: spent, and calm again', () => {
     a.runUntil(330, () => f.mood === 'rage', keepUp(ROW.health));
     expect(f.mood).toBe('rage');
     expect(a.combat.time).toBeGreaterThan(back);
-    a.combat.hurt(f.id, 50, 'player');
+    a.combat.hurt(f.id, 150, 'player');
     // Fifty points land as they are from outside the fight's blows; the rest fells it.
-    a.combat.hurt(f.id, 500, 'player');
+    a.combat.hurt(f.id, 1e4, 'player');
     a.run(0.05);
     expect(f.state).toBe('dead');
     expect(f.mood).toBe('calm');
@@ -576,14 +576,14 @@ describe('bärsärk: spent, and calm again', () => {
       const early = fight();
       early.a.runUntil(15, () => early.f.mood === 'rouse', early.keepUp(ROW.health));
       early.a.run(RAGE.turn / 2);
-      early.a.combat.hurt(early.f.id, 999, 'player');
+      early.a.combat.hurt(early.f.id, 1e4, 'player');
       early.a.run(2);
       expect(early.f.state).toBe('dead');
       expect(shapes(early.a)).toEqual([]);
 
       const late = fight();
       late.a.runUntil(15, () => late.f.mood === 'rage', late.keepUp(ROW.health));
-      late.a.combat.hurt(late.f.id, 999, 'player');
+      late.a.combat.hurt(late.f.id, 1e4, 'player');
       late.a.run(0.05);
       expect(late.f.shape).toBeNull();
       expect(shapes(late.a).map((e) => e.shape?.id ?? null)).toEqual(['bear', null]);

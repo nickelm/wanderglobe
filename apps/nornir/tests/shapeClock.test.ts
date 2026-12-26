@@ -188,12 +188,12 @@ describe('critical hits', () => {
     c.select('foe', 'player');
     const amounts = (ability: string) =>
       hits.filter((h) => h.id === 'player' && h.ability === ability).map((h) => h.amount);
-    // Without a spread: the blow, and Strike's 35.
+    // Without a spread: the blow, and Strike's 105.
     const [W] = playerSwing([], null, EVEN).damage;
     run(8);
     expect(hits.every((h) => !('critical' in h))).toBe(true);
     expect(new Set(amounts('auto'))).toEqual(new Set([Math.round(W)]));
-    expect(new Set(amounts('strike'))).toEqual(new Set([35]));
+    expect(new Set(amounts('strike'))).toEqual(new Set([105]));
     expect(shape.take(c.time, 'bear')).toBe(true);
     run(8);
     const own = hits.filter((h) => h.id === 'player');
@@ -202,7 +202,7 @@ describe('critical hits', () => {
     // A tenth to the whole of the blow on top; the bear's strength is in the weapon's alone.
     for (const [ability, blow] of [
       ['auto', 1.5 * W],
-      ['strike', 35.14],
+      ['strike', 105.37],
     ] as const) {
       const got = amounts(ability);
       expect(Math.min(...got), ability).toBeGreaterThanOrEqual(Math.round(blow * 1.1));

@@ -71,14 +71,14 @@ import type { CharacterGround, CharacterTuning } from '../character/controller';
 import { peopleById } from '../character/peoples';
 import type { People } from '../character/peoples';
 import type { Combat, CombatEvent, Fighter, FighterSpec } from '../combat';
-import { build } from '../classes';
+import { build, PLAIN } from '../classes';
 import { attributesOf, weaponSwing } from '../rules';
 import type { SwingSpec, WeaponTypeId } from '../rules';
 import type { FoeEvent, FoeMood, FoeState } from './events';
 import { foeKind, kindLabel } from './kinds';
 import type { FoeKind, FoeKindId } from './kinds';
 import { foeAppearance, foeShape, foeWeapons } from './looks';
-import { FOES, foeBuild, foeVariant } from './numbers';
+import { atLevel, FOES, foeVariant } from './numbers';
 import type { FoeNumbers, FoeVariant } from './numbers';
 import { FOE_OVERLAYS } from './overlays';
 import { along, drive, offset, toward, towardDir, turnTo } from './steer';
@@ -156,7 +156,7 @@ export interface SpawnOptions {
   count?: number;
   /** The people of their bodies, one of the kind's; left out, its usual one or a drawn one. */
   people?: string;
-  /** Their level, for a kind that has a class; the row's if left out. */
+  /** Their level, the place's to say (D-1238); the tables' own if left out. */
   level?: number;
   /** The radius (m) round the home that is the group's ruin (the draug's); none if left out. */
   ruin?: number;
@@ -434,11 +434,7 @@ export class Foes {
     if (k.peoples && !people) throw new Error(`foes: no people ${String(peopleId)}`);
     const variant = foeVariant(kind, people?.id, usual);
     const row: FoeNumbers = this.numbers.variants[variant];
-    if (opts.level && !(row.class && people)) throw new Error(`foes: ${variant} has no level`);
-    const n: FoeNumbers =
-      opts.level && row.class && people
-        ? { ...row, ...foeBuild(row.class, opts.level, people.id) }
-        : row;
+    const n: FoeNumbers = opts.level === undefined ? row : atLevel(row, opts.level, people?.id);
     const size = Math.max(
       n.group.min,
       Math.min(n.group.max, Math.round(opts.count ?? n.group.usual)),
@@ -465,6 +461,7 @@ export class Foes {
       const spec: FighterSpec = {
         id: fid,
         name: kindLabel(k),
+        level: n.level ?? PLAIN.level,
         side: 'hostile',
         health: n.health,
         radius: capsule.radius,
@@ -529,7 +526,7 @@ export class Foes {
     this.placed.push({
       kind,
       home: group.home.clone(),
-      opts: { count: size, people: people?.id, ruin: opts.ruin },
+      opts: { count: size, people: people?.id, ruin: opts.ruin, level: opts.level },
     });
     return group;
   }

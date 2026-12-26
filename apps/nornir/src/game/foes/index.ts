@@ -11,7 +11,7 @@
 export { FOE_KIND_IDS, FOE_KINDS, foeKind, isFoeKind, kindLabel } from './kinds';
 export type { FoeKind, FoeKindId, Gender, KindLore, KindName } from './kinds';
 export type { FoeEvent, FoeMood, FoeState } from './events';
-export { foeBuild, FOES, foeVariant } from './numbers';
+export { atLevel, foeBuild, FOES, foeVariant } from './numbers';
 export type { FoeBuild, FoeGear, FoeNumbers, FoeVariant, TeethBlow, WeaponBlow } from './numbers';
 export { Foe, FoeGroup, Foes, foeSwing } from './foes';
 export type { FoeActivity, FoeObstacles, FoeOverlay, FoesOptions, SpawnOptions } from './foes';

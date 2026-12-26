@@ -21,6 +21,7 @@ import { Group, Matrix4, Vector3 } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { localFrame } from '@nickelm/wanderglobe/edits';
 import { placeCameraRelative } from '@nickelm/wanderglobe/render';
+import { PLAIN } from '../../game/classes';
 import type { Combat, CombatEvent } from '../../game/combat';
 import type { DenPiece, ProvingGround } from '../../game/proving';
 import { Wolves } from '../../game/wolves';
@@ -99,6 +100,9 @@ export class ProvingWolves implements SceneExtra {
     this.den = (ground.layout.pieces.find((p) => p.kind === 'den') as DenPiece | undefined) ?? null;
   }
 
+  /** The level of the packs spawned from now on (D-1238): this place's. */
+  level: number = PLAIN.level;
+
   /** A pack of `n` at the den, replacing those there; with `leader`, a jättevarg above it. */
   spawn(n: number, opts: { leader?: boolean } = {}): void {
     if (!this.den) return;
@@ -108,7 +112,7 @@ export class ProvingWolves implements SceneExtra {
 
   /** A pack of `n` resting at local (x, y) of the proving ground, beside any others. */
   spawnAt(x: number, y: number, n: number, opts: { leader?: boolean } = {}): void {
-    this.rules.spawn(this.ground.direction(x, y), n, { leader: opts.leader });
+    this.rules.spawn(this.ground.direction(x, y), n, { leader: opts.leader, level: this.level });
     this.sync();
   }
 
