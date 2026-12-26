@@ -1164,6 +1164,8 @@ export class CityLayer {
         pending++;
         continue;
       }
+      // A village on piles stands in the water at every distance: the grown layer draws it all.
+      if (p.plan.grown?.grown.piles) continue;
       const prismChunks: Chunk[] = [];
       const lit: Chunk[] = [];
       this.repave(p);

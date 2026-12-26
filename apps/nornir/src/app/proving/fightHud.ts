@@ -28,17 +28,35 @@
  * - **A fall.** _You have fallen_ and a _Rise_ button.
  */
 import type { Vec3d } from '@nickelm/wanderglobe/core';
-import { ABILITY_IDS, isStyle } from '../../game/combat';
+import { ABILITY_IDS, isAvoided, isStyle, STYLE_SLOTS } from '../../game/combat';
 import { CLASSES } from '../../game/classes';
 import type { Build } from '../../game/classes';
-import type { AbilityId, Combat, CombatEvent, Fighter, SwingState } from '../../game/combat';
-import { abilityLook, hitWords, styleColor, swingLook } from './styleText';
+import type {
+  AbilityId,
+  Avoided,
+  Combat,
+  CombatEvent,
+  Fighter,
+  StyleSlot,
+  SwingState,
+} from '../../game/combat';
+import {
+  abilityLook,
+  heldColor,
+  hitWords,
+  SLOT_NAMES,
+  slotLook,
+  styleColor,
+  swingLook,
+} from './styleText';
 import { swingsOtherwise, swingWords } from './swingText';
 import type { AbilityLook } from './styleText';
 import type { SwingWords } from './swingText';
 
 export interface HudActions {
   ability(a: AbilityId): void;
+  /** The style that a slot of the lines' offers, or that is held in it. */
+  slot(s: StyleSlot): void;
   tab(): void;
   clear(): void;
   rise(): void;
@@ -62,6 +80,15 @@ const FLOAT_LIFE = 1.1;
 const REFUSAL_LIFE = 2;
 /** How many hits the log keeps. */
 const HIT_LOG = 200;
+const STUNNED = '#ffe08a';
+const WOUND = '#e58a7a';
+/** What floats up from one that a blow did nothing to. */
+const AVOIDED: Readonly<Record<Avoided, string>> = {
+  evaded: 'Evaded',
+  parried: 'Parried',
+  blocked: 'Blocked',
+  missed: 'Missed',
+};
 
 const SWING_WORDS: Record<SwingState, string> = {
   swinging: 'attacking',
@@ -108,6 +135,7 @@ export class FightHud {
   private readonly targetLine: HTMLDivElement;
   private readonly targetSwing: SwingLines;
   private readonly buttons = new Map<AbilityId, AbilityButton>();
+  private readonly slots = new Map<StyleSlot, AbilityButton>();
   private readonly refusal: HTMLDivElement;
   private refusalAt = -Infinity;
   private readonly fallen: HTMLDivElement;
@@ -156,6 +184,11 @@ export class FightHud {
     frames.append(me, this.targetFrame);
 
     const bar = div('pg-bar');
+    STYLE_SLOTS.forEach((slot, i) => {
+      const b = new AbilityButton(String(i + 1), SLOT_NAMES[slot], () => actions.slot(slot));
+      this.slots.set(slot, b);
+      bar.appendChild(b.el);
+    });
     ABILITY_IDS.forEach((id, i) => {
       const { name } = combat.n.abilities[id];
       const b = new AbilityButton(String(i + 1), name, () => actions.ability(id));
@@ -227,6 +260,9 @@ export class FightHud {
           if (this.hitLog.length > HIT_LOG) this.hitLog.shift();
           break;
         }
+        case 'miss':
+          if (isAvoided(e.reason)) this.float(e.target, AVOIDED[e.reason], 'avoid', now);
+          break;
         case 'fall':
           this.float(e.id, `${e.amount}`, 'hurt', now);
           break;
@@ -237,6 +273,18 @@ export class FightHud {
           // The cut that goes with the swing says so under its own number.
           if (e.hit) this.under(e.target, 'Slowed', styleColor('hamstring'));
           else this.float(e.target, 'Slowed', 'slow', now);
+          break;
+        case 'stun':
+          this.under(e.target, `Stunned ${e.duration} s`, STUNNED);
+          break;
+        case 'wound':
+          this.under(e.target, 'Bleeds', WOUND);
+          break;
+        case 'slowSwing':
+          this.under(e.target, `Swings ${Math.round(100 * e.share)}% slower`, null);
+          break;
+        case 'bleed':
+          this.float(e.target, `${e.amount}`, 'bleed', now);
           break;
         case 'immune':
           // Whoever charges is not slowed (D-1070): said where the slow would have been.
@@ -277,17 +325,39 @@ export class FightHud {
       // The mood first: the line is cut short where it runs out of the frame.
       const mood = t.dead ? null : this.moodOf?.(t.id);
       const parts = mood ? [mood] : [];
+      const lasts = (what: string, until: number) => {
+        if (until > c.time) parts.push(`${what} ${Math.ceil(until - c.time)} s`);
+      };
+      lasts('stunned', t.stunUntil);
       parts.push(`${c.distance(me, t).toFixed(1)} m`);
       const s = SWING_WORDS[c.swingState(this.playerId)];
       if (s) parts.push(s);
-      const slow = t.slowUntil - c.time;
-      if (slow > 0) parts.push(`slowed ${Math.ceil(slow)} s`);
+      lasts('slowed', t.slowUntil);
+      lasts('bleeds', t.wound?.until ?? 0);
+      lasts('dulled', t.sluggishUntil);
       if (t.target === this.playerId && !t.dead) parts.push('fights back');
       setText(this.targetLine, parts.join(' · '));
-      this.targetSwing.show(c, !t.dead && swingsOtherwise(t) ? t : null);
+      this.targetSwing.show(
+        c,
+        !t.dead &&
+          swingsOtherwise({ haste: c.hasteOf(t), swift: 0, might: t.might, critical: t.critical })
+          ? t
+          : null,
+      );
     }
 
+    const lines = c.styles === 'lines';
+    for (const [slot, b] of this.slots) {
+      b.el.hidden = !lines;
+      if (!lines) continue;
+      const look = slotLook(c, this.playerId, slot, b.key);
+      b.name = look.name;
+      if (look.style) b.el.style.setProperty('--pg-style', heldColor(look.style.id));
+      b.show(look);
+    }
     for (const [id, b] of this.buttons) {
+      b.el.hidden = lines && isStyle(id);
+      if (id === 'secondWind') b.key = lines ? '5' : '3';
       const left = c.cooldown(this.playerId, id);
       const total = Math.max(c.n.globalCooldown, c.n.abilities[id].cooldown);
       b.cooldown(left, left > c.n.globalCooldown ? c.n.abilities[id].cooldown : total);
@@ -374,7 +444,7 @@ class SwingLines {
   /** Of nobody, there are no lines. */
   show(c: Combat, f: Fighter | null, bare = false): void {
     const [swing, made] = this.lines;
-    const now = f ? [f.id, f.spec.swing, f.haste + f.swift, f.might, f.critical, bare] : [null];
+    const now = f ? [f.id, f.spec.swing, c.hasteOf(f), f.might, f.critical, bare] : [null];
     if (now.length === this.last.length && now.every((x, i) => x === this.last[i])) return;
     this.last.splice(0, this.last.length, ...now);
     const words: SwingWords = f ? swingWords(c.explain(f.id), bare) : { swing: '', made: '' };
@@ -415,27 +485,41 @@ class AbilityButton {
   private readonly cost: HTMLDivElement;
   private lastSecs = '';
 
+  private readonly keyEl = div('pg-key');
+  private readonly nameEl = div('pg-name');
+
   constructor(
-    readonly key: string,
+    private at: string,
     name: string,
     act: () => void,
   ) {
     this.el = document.createElement('button');
     this.el.type = 'button';
     this.el.className = 'pg-ability';
-    const k = div('pg-key');
-    k.textContent = key;
-    const n = div('pg-name');
-    n.textContent = name;
+    this.keyEl.textContent = at;
+    this.nameEl.textContent = name;
     this.cost = div('pg-cost');
     this.sweep = div('pg-sweep');
     this.secs = div('pg-secs');
     this.badge = div('pg-badge');
-    this.el.append(this.sweep, k, n, this.cost, this.secs, this.badge);
+    this.el.append(this.sweep, this.keyEl, this.nameEl, this.cost, this.secs, this.badge);
     this.el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       act();
     });
+  }
+
+  get key(): string {
+    return this.at;
+  }
+
+  set key(k: string) {
+    this.at = k;
+    setText(this.keyEl, k);
+  }
+
+  set name(n: string) {
+    setText(this.nameEl, n);
   }
 
   show(look: Readonly<AbilityLook>): void {

@@ -45,7 +45,7 @@ export const STAG_HEALTH = [
 ] as const;
 
 /** What a gift may be: the fighter's own fields that a shape lays its figure on. */
-type Shaped = Pick<Fighter, 'critical' | 'might' | 'swift' | 'charges' | 'hale'>;
+type Shaped = Pick<Fighter, 'critical' | 'might' | 'swift' | 'charges' | 'hale' | 'unguarded'>;
 export type ShapeGift = Readonly<Partial<Shaped>>;
 /** What the clock has to do with of a fighter: what a shape lays on it, and its health. */
 export type ShapeBearer = Shaped & { health: number; readonly spec: { readonly health: number } };
@@ -57,10 +57,15 @@ export const NO_SHAPE: Readonly<Shaped> = {
   swift: 0,
   charges: 0,
   hale: 1,
+  unguarded: false,
 };
 
-/** What a shape gives whoever is in it unless its row says otherwise: the original's critical hits. */
-export const IN_SHAPE: Readonly<Pick<Fighter, 'critical'>> = { critical: true };
+/** What a shape gives whoever is in it unless its row says otherwise: the original's critical hits, and no
+ * evading, parrying or blocking (P-057). */
+export const IN_SHAPE: Readonly<Pick<Fighter, 'critical' | 'unguarded'>> = {
+  critical: true,
+  unguarded: true,
+};
 
 /**
  * What each shape is good at, by its id (`../character/shapes.ts`): the bear's weapon strikes half
@@ -77,7 +82,7 @@ export const SHAPE_GIFTS: Readonly<Record<string, ShapeGift>> = {
   bear: { might: 1.5 },
   wolf: { swift: 1 / 3 },
   boar: { charges: 1 },
-  stag: { critical: false, hale: STAG_HEALTH[0].hale },
+  stag: { critical: false, unguarded: false, hale: STAG_HEALTH[0].hale },
 };
 
 /**

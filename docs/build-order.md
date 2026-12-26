@@ -3724,6 +3724,34 @@ Nornir, after WP-2.204 (D-1219). _Files:_ `apps/nornir/src/app/character/large.t
 - **Known.** A long sword grazes the hip for two frames as it is drawn (66 mm on a dvärg); a troll's two axe heads rest in each other where its guard crosses them; a mace brushes a stag's antlers for a frame. The tests hold them at that.
 - **Look at it** with `VIEWS=armed.ready.1,armed.ready.2,armed.strike.1,armed.strike.2,armed.back.1,armed.back.2,armed.guard`.
 
+### WP-2.196 Block, parry, evade and armor
+
+Nornir, after WP-2.199 (P-066, part B). _Files:_ `apps/nornir/src/game/rules/defense.ts`, `classes/guard.ts`, `combat/`, `foes/`, `wolves/`, `animation/`, `src/app/proving/`.
+
+**Done when:** a blow is evaded, parried, blocked or missed by the original's chances, and one that lands is lighter for armor; class, level, people, weapon, shield and armor decide it, for the player and for foes alike; a bärsärk in its shape has no guard; the page says what came of a blow and the figure moves for it; what the sources do not say is written down; tests; `npm run check` passes.
+
+**Built and signed off 2026-12-26** (Niklas: "Accept as recommended, proceed."). D-1242 to D-1247 hold; the last, that a bärsärk evades from every side, came with the sign-off.
+
+- **The rules** are pure functions with one table (`DEFENSE`, `ARMOR`). `Combat` asks them as a blow lands. Their dice are a stream of their own, so the damage rolls draw as before. A dummy has no guard: every blow lands on it.
+- **At level 30**, a huskarl with a shield parries 14% and blocks 18%; a bärsärk evades 16% and parries 7%; a lönnmördare evades 27%.
+- **On the page** _Evaded_, _Parried_, _Blocked_ or _Missed_ rises from whoever was struck at. The guard goes up for 0.4 s for a parry and a block; for an evasion the body flinches, since no clip of a dodge exists.
+- **Pace.** The fights of the balance table last 1.7 times as long on average. The bärsärk of 30 wins 85 to 100% of them, two bärsärkar at once 18%.
+- **Known gaps.** The styles that follow a defense are part C. A bow's shot is avoided as a blow is.
+
+### WP-2.197 Styles that need an opening
+
+Nornir, after WP-2.196 (P-066, part C). _Files:_ `apps/nornir/src/game/classes/styles.ts`, `combat/`, `foes/`, `wolves/`, `animation/`, `src/app/proving/`, `src/app/input/`.
+
+**Done when:** the five weapon lines and the shield's have styles with names, openings and effects; a style may be held only while its opening is there (a place about the foe, one's own block, parry or evade, the style before it); a style may wound, slow the swing, snare or stun, and a stun leaves its immunity; a class has those of its lines, by its level and by what it holds; the page offers them on a keyboard and a phone; tests; `npm run check` passes.
+
+**Built and signed off 2026-12-26** (Niklas: "Accept as recommended, merge to main and proceed with part D"). D-1248 and D-1249 hold.
+
+- **The data.** Ninety styles: sixteen a weapon line at D-1204's ranks, ten for the shield. Lengths and strengths by rank are the original's, read off its pages of 24 classes; the names are ours.
+- **The rules.** They go with the swing. A style is checked as it is chosen and again as the swing begins; if its opening is gone by then, a plain blow goes and costs nothing. Who is stunned neither moves, strikes nor defends itself, and cannot be stunned again for five times as long.
+- **On the page** four buttons (keys 1 to 4: any time, by place, after a defense, after a style) each show the style that is open now; _Second wind_ is on 5. The row _Styles_ has _Lines_, the default, beside the slice's two rules.
+- **Pace.** From the front, against a rövare, a bärsärk or a huskarl of 30, a fight takes as long as with _Strike_ held for every swing, within 6%, for a tank and a light tank.
+- **Known gaps.** Foes have no styles, so nothing stuns the player yet. A taunt adds its damage and draws no anger, and what calms a foe is not offered, until part D. The shield's sweep at 41 waits for what strikes many (part H). What the original's styles add to or take from the chances to hit and to defend is left out: its pages give words for it, and no numbers. The bärsärk's _Charge_ from level 30 is WP-2.205.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
@@ -3765,6 +3793,8 @@ _Done when_: Taunmath opens on Niklas's phone, and a body 3.2 m high and 1.55 m 
 ### WP-2.200 A town on the water: Salreiberg
 
 World track (P-068, D-1250 to D-1252). The first pile village: Salreiberg on seed 1983 stands on piles over the water, with walkways between its houses, a landing and boats that lie still. Its kit serves the harbors after it. `packages/wanderglobe/docs/proposals/P-068-towns-on-the-water.md` has the design.
+
+**Status 2026-12-26: signed off** by Niklas on headless evidence. The proposal counted on the ward planner; Salreiberg grows since WP-2.190, so its plan is one of the grown planner's (`src/world/settlements/grown/piles/`), on decks that know no settlement (`src/world/structures/piles.ts`, for WP-2.201 too), drawn by `src/render/world/city/pileWorks.ts`. 30 houses with the hall, 473 m of walkway from the shore and 554 m of side walkways, five landings with steps, ten rowing boats and three net racks. The tests are `tests/pileVillage.test.ts`. A phone's frame rate there is not measured.
 
 ### WP-2.201 Harbors for shore ports
 

@@ -495,7 +495,6 @@ export const FOES = {
     guard: 0.5,
     shape: SHAPE_RULE,
     speed: 1.25,
-    taken: 1.5,
     spent: { for: 6, speed: 0.6, haste: -1 / 3, taken: 1.5 },
   },
   /**

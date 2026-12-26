@@ -342,6 +342,7 @@ export class Wolves {
         radius: n.radius,
         height: n.height,
         regen: n.regen,
+        guard: { armor: { weight: 'leather', level } },
         swing: {
           ...n.bite,
           damage: [n.bite.damage[0] * share.blow, n.bite.damage[1] * share.blow],
@@ -469,34 +470,39 @@ export class Wolves {
           if (w.leader) this.rout(pack, w);
           else pack.fallen++;
         }
-        switch (w.state) {
-          case 'rest':
-            this.rest(w, dt);
-            break;
-          case 'howl':
-            this.howl(w);
-            break;
-          case 'chase':
-            this.chase(w, dt);
-            break;
-          case 'held':
-            held = true;
-            this.held(w, dt);
-            break;
-          case 'hold':
-            this.hold(w, dt);
-            break;
-          case 'flee':
-            this.flee(w, dt);
-            break;
-          case 'return':
-            this.goBack(w, dt);
-            break;
-          case 'dead':
-            this.drive(w, 0, 0, 0, dt);
-            if (now - w.diedAt >= w.n.gone) this.removeWolf(w);
-            break;
-        }
+        const stunned = w.state !== 'dead' && w.fighter.stunned(this.combat.time);
+        if (stunned) {
+          w.bestAt = now;
+          this.drive(w, 0, 0, 0, dt);
+        } else
+          switch (w.state) {
+            case 'rest':
+              this.rest(w, dt);
+              break;
+            case 'howl':
+              this.howl(w);
+              break;
+            case 'chase':
+              this.chase(w, dt);
+              break;
+            case 'held':
+              held = true;
+              this.held(w, dt);
+              break;
+            case 'hold':
+              this.hold(w, dt);
+              break;
+            case 'flee':
+              this.flee(w, dt);
+              break;
+            case 'return':
+              this.goBack(w, dt);
+              break;
+            case 'dead':
+              this.drive(w, 0, 0, 0, dt);
+              if (now - w.diedAt >= w.n.gone) this.removeWolf(w);
+              break;
+          }
         if (!w.removed) this.pose(w);
       }
       if (held) pack.heldTotal += dt;
@@ -745,7 +751,7 @@ export class Wolves {
     const blocked = w.controller.last.blocked !== null && w.speed < 0.05 && this.time - w.since > 1;
     if (dist < n.rest.arrive * 4 || blocked) {
       // Home: full health, resting again.
-      w.fighter.health = w.fighter.spec.health;
+      this.combat.mend(w.id);
       w.hasGoal = false;
       w.pauseUntil = this.time + w.rolls.range(n.rest.pause[0], n.rest.pause[1]);
       // Calm a while before it looks for the player again, so a give-up is one.

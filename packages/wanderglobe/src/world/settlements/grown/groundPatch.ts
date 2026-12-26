@@ -42,6 +42,7 @@ import { dataGradient, dataHeight, drawnDetailOctaves, renderDetailBands } from 
 import type { DetailBands } from '../../tileSurface';
 import { SettlementFrame } from '../frame';
 import { Tier } from '../types';
+import { pileSite } from './piles/sites';
 import type { GroundPatch } from './types';
 
 export const PATCH = {
@@ -59,7 +60,7 @@ export const PATCH = {
 };
 
 /** Where a patch lies: its south-west node, spacing and nodes (`GroundPatch` without its data). */
-export type PatchArea = Pick<GroundPatch, 'x0' | 'y0' | 'cell' | 'nx' | 'ny'>;
+export type PatchArea = Pick<GroundPatch, 'x0' | 'y0' | 'cell' | 'nx' | 'ny' | 'highWater'>;
 
 /** The patch of a settlement of `tier` whose outline reaches `radius` m: a square about its center. */
 export function patchArea(tier: Tier, radius: number): PatchArea {
@@ -68,8 +69,12 @@ export function patchArea(tier: Tier, radius: number): PatchArea {
   return { x0: -n * cell, y0: -n * cell, cell, nx: 2 * n + 1, ny: 2 * n + 1 };
 }
 
-/** The patch a settlement's input asks for. */
-export function patchAreaOf(input: { tier: Tier; outline: ArrayLike<number> }): PatchArea {
+/** The patch a settlement's input asks for; one on piles (P-068) reads on to its shore. */
+export function patchAreaOf(
+  input: { tier: Tier; outline: ArrayLike<number> } & Parameters<typeof pileSite>[0],
+): PatchArea {
+  const site = pileSite(input);
+  if (site) return { ...patchArea(input.tier, site.reach - PATCH.margin), highWater: 0 };
   let r = 0;
   for (let i = 0; i < input.outline.length; i++) r = Math.max(r, input.outline[i]!);
   return patchArea(input.tier, r);
@@ -153,6 +158,7 @@ export class PatchFiller {
   ) {
     const n = area.nx * area.ny;
     this.patch = { ...area, height: new Float32Array(n), water: new Uint8Array(n) };
+    if (area.highWater !== undefined) this.patch.highWater = host.highWater ?? 0;
     this.frame = new SettlementFrame(center, host.radius);
     this.noise = renderDetailNoise(host.seed);
     this.octaves = drawnDetailOctaves(host.radius);

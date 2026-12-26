@@ -576,6 +576,7 @@ export class WorldScene {
   paintTide(eye: Readonly<Vec3d>, tide?: number): void {
     const d = this.scratch.copy(eye).normalize();
     const phase = tide ?? tidePhase(d, this.gameTime, this.planetOrbit, this.calendar);
+    this.drawnTide = phase;
     const world = this.terrain.currentWorld;
     const coast = plannedCoast(world?.rivers);
     const sea = paintedSea(coast, d, phase);
@@ -586,6 +587,12 @@ export class WorldScene {
   }
 
   private floodReach: FloodReach | null = null;
+
+  /**
+   * The tide as the sea is drawn, painted or as a surface: a share of half the range (−1 to 1), set
+   * by whichever draws it. Boats lie on it.
+   */
+  drawnTide = 0;
 
   /** The chase camera's layered ground over the drawn surface, while the world has interiors. */
   private chaseLayers(): ((d: Readonly<Vec3d>, h: number) => GroundColumn | null) | null {
@@ -835,6 +842,7 @@ export class WorldScene {
       this.cities.enabled = this.structures.enabled && this.citiesOn && this.cities.hasWorld;
       this.structures.towns = !this.cities.enabled;
       this.structures.update(o.eye, aboveGround, cull);
+      this.grown.tide = this.drawnTide;
       this.grown.update(o.eye, aboveGround, cull);
       this.cities.update(o.eye, aboveGround, cull);
       this.bridges.update(o.eye, aboveGround);

@@ -113,6 +113,12 @@ Every settlement is planned on demand, in a worker, when the camera comes near (
 - **A city's specialty** (`specialties.ts`, D-1186). Each city is known for one good that none of its nearest cities shares, chosen from the world graph's facts, the largest city first. Three to seven of its houses make or sell it, side by side.
 - **Packs.** A pack is two JSON files, `src/data/settlements/<id>.layout.json` and `<id>.houses.json`, and a kit. `modern` is a gray-box test fixture that no style chooses (D-1177).
 
+**A village on piles** (WP-2.200, P-068, D-1250; `src/world/settlements/grown/piles/`). The settlements of `PILE_SITES` (`sites.ts`), which are Salreiberg of seed 1983 alone, stand in shallow calm water and get another plan from the same planner. They are known by key and place, so no other world's settlement is taken for one, and every other plan is as it was. A walkway leaves the nearest shore (a piece of land of at least 2 ha), about 470 m from the middle, and leads out to the platform of the hall; side walkways leave that platform to both sides and on out to sea, and two more leave the main one 95 m before it. The houses come from the pack's grammar, each on a platform of its own with a gangway to its walkway, the hall, the inn, the shrine and the shops nearest to the middle. There is no smithy: nobody keeps a forge on planks. The walkways' ends are landings with steps down into the water and rowing boats beside them, which lie still until phase 8.
+
+- **Deck height.** The lowest deck's top is 1.5 m over the highest tide (1.63 m over the mean sea at Salreiberg), so a swimmer passes below. The steps go down to 1.35 m under the lowest tide, or into the bed.
+- **Decks** (`src/world/structures/piles.ts`) know no settlement: level rectangles on bents of piles, ramps, steps, rails and net racks as plain records, with the timbers to draw and the solids a body meets. Decks that meet lap by 2 cm in height. The bed is only read: piles are models that stand in it (D-124), the plan lays no ground and paints none, so the edit stack knows nothing of the village.
+- **The rest is a grown settlement's**: streets (the walkways, their surface `planks`), plots, doors, shops, places and the walking net, with the decks as their ground. Nothing grows on them: the furniture is woodpiles, barrels, benches, laundry and the like, with a lantern every 30 m.
+
 A city takes four to five seconds to grow in the worker, a village about one.
 
 ## Water

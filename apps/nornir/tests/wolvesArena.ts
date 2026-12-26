@@ -42,7 +42,7 @@ export function arena(layout: ProvingLayout, opts: ArenaOptions = {}) {
   const seed = opts.seed ?? 1983;
   const attempt = opts.attempt ?? 1;
   const ground = new ProvingGround(layout);
-  const combat = new Combat({ seed, attempt });
+  const combat = new Combat({ seed, attempt, chances: false });
   combat.add(combat.playerSpec());
   const field = opts.obstacles ? provingObstacles(ground) : null;
   if (field && opts.followed) {
