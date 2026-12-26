@@ -2997,9 +2997,9 @@ World track, after WP-2.124a (P-052, D-960 to D-965, D-1056). The rule is D-960'
 
 **Stage 1 built (2026-12-26), waiting for Niklas's eye:** one mesa country on seed 4, behind `?bigForms=1` (`BIG_FORMS=1` in the tools), off by default. With the switch off the tiles, the kernels' text, the contract's digests and `GENERATOR_VERSION` are as they were (tested).
 
-- **Placement** (`src/world/forms/bigForms.ts`): at most 8 countries a world and 48 forms in each, where a flat hard bed lies over a soft one in dry country and the plain has been worn through the hard bed. Mesas first, then fins along the joints, then trains of buttes in the direction the edge retreats. They keep clear of roads, rivers and settlements.
+- **Placement** (`src/world/forms/bigForms.ts`): at most 8 countries a world and 48 forms in each, where a flat hard bed lies over a soft one in dry country and the plain has been worn through the hard bed. Mesas first, then fins along the joints, then trains of buttes in the direction the edge retreats. They keep clear of roads, rivers and settlements. Seed 4 has 7 countries with 28 mesas, 206 buttes and 95 fins; in the country of the frames they stand 280 to 370 m over the plain.
 - **Shape** (`formShape.ts`): a coarse surface in the level-6 tiles, a sharp one in the detail kernel and its CPU twin, which agree within a centimeter. The coarse one lies under the sharp one.
-- **Cost:** a tile without a form pays nothing; a tile with one takes 1.8 to 2.6 times as long in the detail kernel on lavapipe, over the target of a tenth.
+- **Cost:** in the detail kernel on lavapipe a tile on form-free data takes 1.04 to 1.10 times as long, a tile whose data has forms 2.0 to 2.7 times, over the target of a tenth. Placing the forms takes 19 s once per world there.
 - **Open, with recommendations:** the per-tile cost (measure on a graphics card before more work on it); the records' place in the world graph (`BigForm` and `FormCountry` there and in the contract, once the look is approved); whether the forms become the default (yes, with a new `GENERATOR_VERSION`); the dark green of shadowed sand at a low sun (the light's, a package of its own).
 - **Left for the next stage:** three seeds, the road and skyline targets, the way up a mesa (D-965), the boldness reading, storing alignments made with the forms.
 
