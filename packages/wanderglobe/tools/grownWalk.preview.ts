@@ -1,0 +1,37 @@
+/**
+ * Walks the recorded sites' plans (P-065): the doors no body can reach, and the network's health.
+ *
+ *   SITES=386,840 GROWN_SITES=<dir> npx vitest run --config vitest.tools.config.ts tools/grownWalk.preview.ts
+ */
+import { it } from 'vitest';
+import { growSettlement } from '../src/world/settlements/grown';
+import { PACKS } from '../src/world/settlements/grown/packs';
+import { loadSite } from './grownSites';
+import { walkPlan } from './grownWalk';
+
+it('walks the plans', () => {
+  const pack = PACKS['medieval-north']!;
+  for (const id of (process.env.SITES ?? '386').split(',')) {
+    const s = loadSite(Number(id), process.env.GROWN_SITES);
+    const t0 = performance.now();
+    const plan = growSettlement(s.input, s.patch, s.seed, pack);
+    const ms = performance.now() - t0;
+    const w = walkPlan(plan, s.patch, pack);
+    const g = plan.grown;
+    console.log(
+      `${id} ${plan.name}: ${g.doors.length} doors, ${w.shut.length} shut, ${(100 * w.joined).toFixed(1)}% joined, ` +
+        `${w.crossed} of ${g.walk.links.length / 2} links blocked; ${g.shops.length} shops, ${g.spawns.length} spawns, ` +
+        `${g.props.filter((p) => p.part === 'garden-gate').length} garden gates, ${g.props.length} props; ${ms.toFixed(0)} ms`,
+    );
+    for (const [what, list] of [
+      ['shut', w.shut],
+      ['apart', w.apart],
+    ] as const)
+      for (const d of list.slice(0, Number(process.env.LIST ?? 5))) {
+        const h = g.houses[d.house]!;
+        console.log(
+          `  ${what}: ${h.type} ${h.state} ${d.main ? 'front' : 'other'} at ${d.x.toFixed(1)}, ${d.y.toFixed(1)}, door ${d.z.toFixed(2)}, floor ${h.floorZ.toFixed(2)}`,
+        );
+      }
+  }
+});

@@ -12,7 +12,8 @@ import {
 } from '../../src/world/edits/gpuEdits';
 import { TerrainEdits } from '../../src/world/edits/terrainEdits';
 import { tileForDirection } from '../../src/core/tiles';
-import { sampleChannels, samplePoint, SAMPLE_RADIUS } from '../helpers/channels';
+import { sampleChannels, samplePoint, SAMPLE_RADIUS, SAMPLE_RIVERS } from '../helpers/channels';
+import { ChannelType, EX_FLAGS } from '../../src/world/water/types';
 import { testGpu } from './device';
 
 const gpu = await testGpu();
@@ -37,9 +38,24 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
 }
 `;
 
+/** Reaches of a stream down a wall, whose banks run on into the next one's; the last river's fall does not. */
+const steep = {
+  at: (s: number): [number, number] => [300 + 25 * Math.sin(s / 130), -2300 + s],
+  length: 1200,
+  step: 28,
+  width: 4,
+  depth: 0.4,
+  bank: 0.5,
+  level: (s: number) => 760 - 0.8 * s,
+  type: ChannelType.Cascade,
+  cut: 2,
+  white: 1,
+  flags: EX_FLAGS.stream | EX_FLAGS.runsUp | EX_FLAGS.runsDown,
+};
+
 describe.skipIf(!gpu)('the channels in the kernels', () => {
   it('gives the CPU’s ground and water, in both walks', async () => {
-    const { source, points, ground } = sampleChannels();
+    const { source, points, ground } = sampleChannels([...SAMPLE_RIVERS, steep]);
     const edits = new TerrainEdits({ radius: R, channels: source });
     const a = samplePoint(0, -300);
     const g0 = 300;

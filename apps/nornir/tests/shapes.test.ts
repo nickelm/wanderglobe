@@ -33,6 +33,7 @@ describe('the shapes', () => {
       ['bear', 'björnhamn', 'björn'],
       ['wolf', 'varghamn', 'varg'],
       ['boar', 'galthamn', 'galt'],
+      ['stag', 'hjorthamn', 'hjort'],
     ]);
     for (const s of SHAPES) {
       expect('height' in s).toBe(false);
@@ -76,6 +77,7 @@ describe('the shapes', () => {
     expect(coats('bear')).toEqual(['brown', 'black', 'gray', 'pale']);
     expect(coats('wolf')).toEqual(['gray', 'black', 'brown', 'pale']);
     expect(coats('boar')).toEqual(['black', 'rust', 'gray', 'pale']);
+    expect(coats('stag')).toEqual(['red', 'brown', 'gray', 'pale']);
     for (const s of SHAPES) {
       s.furs.forEach((f, i) => expect(inShape(s, f.id).skin.index).toBe(i));
       expect(inShape(s).skin.index).toBe(0);
@@ -90,7 +92,8 @@ describe('the shapes', () => {
     expect(shapeNamed('bear.black')).toEqual({ id: 'bear', fur: 'black' });
     expect(shapeNamed('wolf.pale')).toEqual({ id: 'wolf', fur: 'pale' });
     expect(shapeNamed('boar.rust')).toEqual({ id: 'boar', fur: 'rust' });
-    for (const no of ['', 'human', 'stag', '.black']) expect(shapeNamed(no), no).toBeNull();
+    expect(shapeNamed('stag.red')).toEqual({ id: 'stag', fur: 'red' });
+    for (const no of ['', 'human', 'moose', '.black']) expect(shapeNamed(no), no).toBeNull();
   });
 
   it('leave what is in the hands to be seen and nothing else, drawn or not', () => {

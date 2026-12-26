@@ -985,8 +985,9 @@ export function pushLine(
   radius: number,
   phase: number,
   flags = 0,
+  beyond: LineEnds = [NaN, NaN],
 ): void {
-  pushPoints(pool, { L, keep: neededPoints(L, radius), phase }, flags);
+  pushPoints(pool, { L, keep: neededPoints(L, radius), phase }, flags, beyond, radius);
 }
 
 /** The columns of a line that decide which of its points it needs. */
@@ -1074,13 +1075,56 @@ interface Cut {
   phase: number;
 }
 
+/** The share of a stream reach's slope its neighbor must have for the banks' level to run on past their node. */
+const RUN_LIKE = 0.6;
+
+/**
+ * How steeply (m/m) a stream falls before its line's first point and past its last, NaN where it
+ * runs no farther.
+ */
+export type LineEnds = readonly [number, number];
+
 /** Writes the segments between the points a line needs. */
-function pushPoints(pool: SegmentPool, { L, keep, phase }: Cut, flags = 0): void {
+function pushPoints(
+  pool: SegmentPool,
+  { L, keep, phase }: Cut,
+  flags = 0,
+  beyond: LineEnds = [NaN, NaN],
+  radius = 1,
+): void {
+  const from = pool.all.count;
   let last = 0;
   for (let q = 1; q < keep.length; q++) {
     if (!keep[q]) continue;
     pushSegment(pool, L, last * LP_FIELDS, q * LP_FIELDS, phase, flags);
     last = q;
+  }
+  if ((flags & EX_FLAGS.stream) !== 0) markRuns(pool, from, beyond, radius);
+}
+
+/**
+ * Marks the segments of a stream's line, from `from` to the pool's end, whose neighbor falls at
+ * least `RUN_LIKE` times as steeply (`EX_FLAGS.runsUp`, `runsDown`). The face of a dam's step, or
+ * of a fall, never runs on.
+ */
+function markRuns(pool: SegmentPool, from: number, beyond: LineEnds, radius: number): void {
+  const { count, data: d } = pool.all;
+  const falls = [beyond[0]];
+  for (let s = from; s < count; s++) {
+    const o = s * RIVER_SEGMENT_FIELDS;
+    const run = hypot3(d[o + 3]! - d[o]!, d[o + 4]! - d[o + 1]!, d[o + 5]! - d[o + 2]!);
+    falls.push((d[o + 10]! - d[o + 11]!) / Math.max(run * radius, 1e-6));
+  }
+  falls.push(beyond[1]);
+  for (let s = from; s < count; s++) {
+    const i = s - from + 1;
+    const x = s * EXTRA_FIELDS + EX.type;
+    const type = pool.extra[x]!;
+    if ((type & EX_FLAGS.fall) !== 0) continue;
+    const least = RUN_LIKE * falls[i]!;
+    const up = falls[i - 1]! >= least ? EX_FLAGS.runsUp : 0;
+    const down = falls[i + 1]! >= least ? EX_FLAGS.runsDown : 0;
+    pool.extra[x] = type | up | down;
   }
 }
 

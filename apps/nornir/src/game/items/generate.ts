@@ -122,7 +122,7 @@ const WEAPON_DAMAGE: Readonly<Record<WeaponClass, number>> = {
 
 /** Placeholder stats: a level and rarity curve for the interface to show, not a balance. */
 function placeholderStats(type: ItemType, level: number, rarity: Rarity): StatBlock {
-  const grow = RARITY[rarity].power * (1 + 0.12 * (level - 1));
+  const grow = RARITY[rarity].power * (1 + 0.24 * (level - 1));
   const points = (x: number): number => Math.max(1, Math.round(x * grow));
   const stats: StatBlock = {};
   const share = ARMOR_SHARE[type.slot];

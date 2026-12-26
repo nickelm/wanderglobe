@@ -344,7 +344,8 @@ export class WaterTables {
     const X = EXTRA_FIELDS;
     const R = this.radius;
     const typeOf = (s: number) => e[s * X + EX.type]!;
-    const mask = mixed ? ~15 : ~0;
+    // What a stream's reach runs on into is the ground's alone.
+    const mask = ~((mixed ? 15 : 0) | EX_FLAGS.runsUp | EX_FLAGS.runsDown);
     const same = (s: number) => (typeOf(s) & mask) === (typeOf(s - 1) & mask);
     for (let s = from; s < to;) {
       if ((typeOf(s) & EX_FLAGS.drowned) !== 0) {

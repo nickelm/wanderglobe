@@ -3080,6 +3080,23 @@ Twenty ways per seed between places drawn at random, 4 to 10 km apart: 20, 20, 1
 
 **Signed off** 2026-12-24 (Niklas: "Agree with your recommendations. Merge to main please!"); its open questions (a) to (h) hold as D-1044 to D-1051. Owed: a region within a minute on the G14, and a build in a browser.
 
+### WP-2.162 The water stage
+
+World track, by Niklas's brief of 2026-12-23: rivers, streams, lakes and coasts that carve the terrain. It takes in WP-2.65 and most of WP-2.106. Built in nine stages on seed 1983, merged on 2026-12-24 (D-993 to D-1012); `docs/water/overnight-report.md` has the pictures, the numbers and the open points.
+
+**The water's surface, step 1** (2026-12-25, `docs/water/water-surface.md`). Stage 9's surface is on by default on computers; phones and tablets keep the painted water, and `?waterSurface=1` or `0` overrides either.
+
+- A worker builds the sheets, byte for byte the main thread's, which stays as the fallback. The shader reads its brushwork at most 16 times a pixel instead of 36.
+- At low tide the drawn sea sinks and the terrain's own bed shows as wet flats.
+- A waterfall reads as one curtain, without the dark patch and the flat edge.
+- Seven review places stand before the older 23, which were laid out again on generator 41. A review place can set the world's clock (`clock`), so that a coast opens at low or at high tide.
+
+**Steps 2 and 3, and generator 42** (2026-12-26). Mist, spray and rainbows at the falls (`docs/water/waterfall-mist.md`); breaking waves, ripples from wind and rain, and reflections of banks and trees (`docs/water/water-surface.md`). The ground has no bumps beside steep streams, and the shore towns stand on dry ground and keep their coves (D-1055, D-1251).
+
+**Signed off** by Niklas 2026-12-26 on headless evidence ("Yes, merge to main, and fix the wedges later as you recommend").
+
+**Open.** The frame time on a real GPU, and the surface judged in motion there. The painted water is still shaded under it. The mirror shows only what is on the screen, and the waves do not bend toward the shore. Whether phones draw it waits for the measurement.
+
 ### WP-2.167 The straight cuts in the ground
 
 World track, after WP-2.123 and before WP-2.124 (D-1051). Beside great escarpments the generated ground has straight steps of about 40 m within 50 m, several hundred meters long, on the lines between two cells of the 1.5 km global grid: on seed 1983 at (0.39543, −0.16587, −0.90340) and on seed 4 near Mount Petio. The raw data tile has them before any edit, so the cause lies in the tile kernel or the maps it reads. Find it, cure it there and in the CPU twin, and keep the great cliffs as high and as sharp as they are. With it, the built dams: `damWalls` and the retaining walls share the operator kind `wall` and count apart, so `editsExcerpt` can look a dam up among the retaining walls and break a tunnel portal's seam.
@@ -3130,6 +3147,40 @@ Engine, on WP-2.123, WP-2.6's parts E and F, WP-2.64c and WP-2.135. For every na
 
 **Done when:** on the four seeds every named peak within 15 km of a village has a walkable route to its top or to a shoulder 100 m under it, and the report lists any that do not with the reason; no stored path point is unwalkable under D-700's limits on the drawn ground, or it is listed; low renders show goat paths zigzagging up a scree slope and a footpath reaching a shoulder; the paths' routing time on the G14 against D-582's figures.
 
+**Split** 2026-12-25 (P-058, D-1118 to D-1124).
+
+- **WP-2.124a, the trails.** One trail from a village to each named peak, on the ground as it is. They are laid while the player is in the world, those near the player first, and not when the world opens (D-1119).
+- **WP-2.124b, the ledges.** Where a mountain cannot be climbed as it is, small ledges are cut into it for the trail. It follows WP-2.174b.
+
+**Handover of WP-2.124a** (2026-12-26, branch `claude/vigilant-bohr-26kl2c`).
+
+**What the player gets.** Every named peak with a village within 15 km has a trail from that village, and a walker can follow all but a few of them to the top. The trails near a place picked on the map, and near the player on the way, are laid in the background, one at a time, and kept with the world. The map shows a trail as soon as it is laid. The world view shows new trails only when the map closes or the player jumps, so that none appears in front of the player. On a phone they are laid only while the map is open (D-1121). The places list has a kind "peak trail". A jump to one waits, with "Laying the trail up Mount Petio…" on the camera's line, until that trail is there; if it cannot be laid, or is not there after two minutes, the player goes there anyway. The wait ends when the player goes elsewhere: a walk, a save, the map or a challenge.
+
+**How it looks.** On soil a trail is a footpath; on rock, scree and steep ground it is a goat path, 0.6 m wide. Its line wanders and its width comes and goes. On a slope feet have cut a tread nearly level across, with a soft, darker bank above it and loose ground below. On dark rock the tread is paler than the rock, on pale rock browner and darker, and the light on it cannot cancel that difference, under a low sun either. The edges are smooth, and the paint of a goat path up a peak rounds the bends of its line; the line a walker follows is unchanged. This is paint and light only: the ground keeps its height. All footpaths and game trails changed with it, not only those up the peaks. On the map a peak's trail is a dark dash with a pale edge, which reads on dark rock, where the thin brown of the footpaths was lost.
+
+**Measured** (the four seeds laid anew in full, without roads, three workers, this machine):
+
+| Seed | Trails | To the top | To a shoulder | Short | Length | Core-seconds | Sharp turns | Places a walker does not pass |
+| ---- | ------ | ---------- | ------------- | ----- | ------ | ------------ | ----------- | ----------------------------- |
+| 1983 | 47     | 45         | 1             | 1     | 437 km | 180          | 8           | 53, on 2 trails               |
+| 4    | 44     | 43         | 0             | 1     | 453 km | 202          | 39          | 42, on 2 trails               |
+| 7    | 51     | 49         | 1             | 1     | 525 km | 358          | 20          | 75, on 5 trails               |
+| 27   | 54     | 51         | 0             | 3     | 538 km | 286          | 17          | 31, on 3 trails               |
+
+A sharp turn is one of 90° or more at a radius under 1 m. The six short trails are Mount Kaarlost (seed 1983) and Mount Gomok (4), where the search stopped at its count and there may be a way it did not find, and Mount Laan (7), Mount Daal, Mount Krefu and Mount Teler (27), where the slope shuts the way. A body that walked every trail up and down was held 4 to 22 times a seed going up on the trails without such a place, and at most twice coming down. A jump to one trail waits as long as that trail takes on one worker: 46 s for Mount Petio, 40 s for Mount Nosunli, 61 s for Mount Krostaast. Brought into the view in a wood beside Kyklivets (seed 1983, two trails), they take 58 ms and the first frame after it 59 ms; before the review's change that was 28 ms and 291 ms, 206 ms of it grass. Over the 50 frames after it the main thread works 4.8 s, against 9.3 s before and 2.9 s in 50 frames without a change. Of 73,457 trees at least 43,519 stood in each of those frames (26,339 before), of 96 chunks of ground cover 86 (none before) and of 83 of field boundaries 69 (none before). Once everything has grown, the picture is the same to the pixel as after setting the world anew; the 2 to 3% that differed in an earlier comparison was grass that had not finished growing. A frame at the hairpins of Mount Petio, 1280 × 704, takes 2.97 and 2.73 s on the software GPU, against 3.55 and 3.68 s before the look was changed, measured in turn: the ground now asks only for the nearest path, which costs less for each piece of path than the roads' full reckoning. The first version of the rounded bends took 5.1 s, from the many short pieces they added.
+
+**To look at.** Nine places in the places list under WP-2.124a, on seeds 4 and 1983: `VIEWS=peaktrails` draws the same poses (`tools/bench/peakTrails.json`), at noon and under a lower sun, and one of the map; `TRAILS_DRAWN=0` draws them without the trails.
+
+**What still looks wrong.** On the mid-gray scree of Mount Petio, 170 m off, the path is only a little paler than the rock (158, 148, 139 against 150, 143, 138 in the picture). On the pale face of Mount Vekrur it reads as a thin line from afar, and folds of the ground hide long stretches of it. In the shade of a low sun it is faint. Hairpins seen flat along the slope still end in a point, since the line turns there within 1 m. Where a trail crosses a road's gray bank it nearly disappears.
+
+**With the grown settlements** (P-065, merged from `main` 2026-12-26). A trail leaves its village as before, and the village grows without knowing of it. At Nigur (seed 1983) the trail passes a fence closely and stops a few meters short of the nearest lane; in another village a house may stand on one. The renderer rebuilds tiles both for a settlement's new ground and for a new trail: the trail's wait until the settlement's are in place. No test covers the two at once.
+
+**Not verified.** The app in a browser: the wait and the jump, the trails joining the view, the workers and the store there. The time to lay a trail and the cost of a frame on the G14 and on a phone.
+
+**Open questions** (recommendations). (a) **One place a trail.** The places list has one place for each trail, at the stretch that climbs and winds most, and not one each for foot, hairpins and end. Keep it: the list is long already, and the trail leads to the others. (b) **All footpaths wear the new look.** They changed with the trails, since two kinds of path side by side would look like a fault. Keep. (c) **The six short trails and the 12 with places a walker does not pass.** They end or stay as they are, and `peakTrailOf` gives the reason. Leave them to WP-2.124b, whose ledges are for such mountains. (d) **The corners of the line.** The paint now rounds them, up to 0.6 m inside the line the walker's path follows. Rounding the line itself would cut hairpins on slopes where only the sharp turn holds a walker, and would lay every trail anew. Keep the line and the rounded paint. (e) **The contract's type.** `WorldGraph` gains an optional `peakTrails`, the pairs of village and peak. The digests did not move. Approve it. (f) **Steep and unfinished trails.** A goat path may climb at up to 70% for a few percent of its length, and a trail that ends more than 300 m under its peak is kept in the record but not drawn. Keep both. (g) **Trails and grown villages.** A village could lead a lane to each path that reaches it and keep its houses off the line. Do this in WP-2.191, for the hamlets' tracks and the peak trails together.
+
+**Signed off** 2026-12-26 on headless evidence (Niklas: "Sign off WP-2.124a with your recommendations and merge to main"); the open questions hold as D-1057 to D-1063. `GENERATOR_VERSION` 43, since the water stage took 42 the same day.
+
 ### WP-2.174 Footpaths laid after the start
 
 World track, after WP-2.155 (P-058, D-1118 to D-1124, D-1056). Two parts.
@@ -3142,6 +3193,8 @@ World track, after WP-2.155 (P-058, D-1118 to D-1124, D-1056). Two parts.
 ### WP-2.191 The tracks on the ground
 
 World track, after WP-2.174b (P-067, D-1220). The 13,704 tracks of seed 1983 link hamlets and small villages to the roads but are only straight lines in the graph. They join WP-2.174b's queue as a class of their own and are drawn as two worn ruts that follow the ground without cutting it, with fords, footbridges and a way into the settlement. The map draws the laid line in place of the dash. WP-2.5 keeps the rest of the zone tier.
+
+It also joins the grown villages to their paths (D-1063): a lane leads to each track and peak trail that reaches a village, and houses stay off the line.
 
 **Done when:** every hamlet that has a track can be walked to on it; late equals eager, byte for byte; Niklas has seen frames of a hamlet's track in farmland, in forest and on a slope; `npm run check` passes.
 
@@ -3563,6 +3616,153 @@ Nornir, after WP-2.173 (P-056, D-1034, D-1035). The galthamn: a wild boar on two
 - **To look at.** `/proving.html?foes=galtbarsark`, `?foes=galtbarsark.troll`, `?foes=barsark,ulvhedin,galtbarsark`; `/gallery.html?shape=boar`, `?shape=boar.rust`, `?shape=none,bear,wolf,boar`. `SHOTS=charge … tools/characters/foes.preview.ts` films the opening three ways (from beside, as the player sees it, close by), `KIND=galtbarsark SHOTS=shape,hamnfight,brandish,blows,beside` the rest; `STYLES=critical,swift,tusk,tuskStrike … tools/characters/traces.preview.ts` the marks; `VIEWS=boar,shapes,shapes.far … tools/characters/figure.preview.ts` the stills.
 - **Not verified.** A real GPU: the frame time of the change and the dust, and of the boar's own texture layer (11.2 MB on a desktop, 2.8 on a touch screen, kept until the page closes). The charge at 60 frames a second, as an eye sees it: it was judged from stills a twentieth of a second apart. The engine's own tests were not run on this branch, which changes nothing of the engine's. Known faults: the mouth is still in the roar, as the bear's (D-1033); for the last tenth of a second a charge at the player is partly behind the player's own figure.
 - **Decided at the sign-off:** the bearer and its name stand (D-1071), the body stays (D-1072), no stun on arrival (D-1131), and one charge each time the shape is taken (D-1070).
+
+### WP-2.171 The huskarl and its stag
+
+Nornir, after WP-2.170 (P-056, P-066, D-1205, D-1206). Begun as the bärsärk's fourth shape, with speed for its gift; P-066 gave the stag to the huskarl, the tank, as the original has it. _Files:_ `apps/nornir/tools/characters/beasts/`, `src/game/character/shapes.ts`, `src/game/combat/`, `src/game/foes/`, `src/app/proving/`.
+
+**Done when:** the shape reads as a stag at 30 m and is not taken for the bear, the wolf or the boar beside it; it gives health by its own rule and nothing else; a foe huskarl of every people bears it, with a shield or a two-handed weapon, and does not rage; the fights of the others are as they were; nobody downloads it who meets no stag; frames beside a människa and the other three; tests; `npm run check` passes.
+
+**Built 2026-12-25 (`claude/dazzling-bohr-upjos0`), signed off 2026-12-26** (Niklas: "I sign off; push and merge to main. Skald is great, stag fits well."), on headless evidence.
+
+- **The stag** (`tools/characters/beasts/stag.ts`, `stagCoat.ts`): 14,406 triangles near, 5,312 at the middle distance, 1,388 far; four coats (red, brown, gray, pale); 205 KB of meshes and 305 KB of textures, a body and a texture set of its own (D-1134). Antlers, long legs and a narrow muzzle are its marks.
+- **Its gift** (D-1205; `src/game/combat/shapeClock.ts`): a fifth more of the full health at once, for 30 s, once in 1800 s (`STAG_RULE`). No critical hits and no speed. `STAG_HEALTH` has the original's four ranks at levels 30, 50, 70 and 90; nobody has a level yet, so the first stands. The speed of D-1132 is out of the code. Tests: `shapeClock.test.ts`.
+- **The huskarl** (D-1206, D-1213; `src/game/foes/huskarl.ts`): of five peoples, in mail with a helmet and a stag's hide on its back, with a shield and a one-handed weapon or with a two-handed one. It takes the hjortbärsärk's place. At 35% of its health it bellows, and 0.7 s later it is the stag; it fights on through the change. It does not rage, is not spent and never flees. Tests: `foesHuskarl.test.ts`.
+- **How hard it strikes** (D-1215): by the original's damage table, 23 to the bärsärk's 22 (`CLASS_DAMAGE`, `src/game/rules/numbers.ts`), with the bärsärk's health. No number of its own is tuned, for a troll neither.
+- **Everybody moves alike** (D-1214, in place of D-918): the troll and the vätte walk, run, swim, start, stop and jump as a människa does, and the foes of every people chase at 7.5 m/s. The fights of a människa are event for event as they were; the other peoples' changed with their pace.
+- **As drawn.** The dust, the fur and the thrust of the weapons are the bärsärk's; where a blow is due, the thrust gives way to it. Five thin violet strokes, an antler's tines, mark its hits (`MARKS.stag`).
+- **A shield on a cloak** (`src/app/character/stow.ts`) lies on it. It leaned as far out as a long weapon and hung in the air behind the back; the huskarl is the first who always wears both.
+- **The page.** The huskarl's button, and one a people; `?foes=huskarl`, `.dvarg`, `.alv`, `.vatte`, `.troll`; `?shape=stag`. The words beside its health are _bellows_ and _as a stag_, and its health bar has the stag's health in it.
+- **To look at.** `/proving.html?foes=huskarl`, `?foes=huskarl.troll`; `/gallery.html?shape=stag`, `?shape=none,bear,wolf,boar,stag`. `SHOTS=stagfight,many … tools/characters/foes.preview.ts` films the change and draws eight huskarlar in a row; `STYLES=tine,tineStrike … tools/characters/traces.preview.ts` the mark.
+- **Tried in the page.** In Chromium on software graphics, a människa at 1280 × 720 and a troll at 390 × 844 fought from the first blow through the bellow and the change to the fall without an error. The bar went from 47 of 235 to 94 of 282 as it turned (a troll's from 110 of 420 to 194 of 504), and its hits were not critical. The stag's three files are fetched where a huskarl is placed and not before.
+- **Not verified.** A real GPU: the frame time of the change, and the memory of the stag's own texture layer. A phone. The change at 60 frames a second, as an eye sees it. The engine's GPU tests were not run on this branch, which changes nothing of the engine's.
+- **Known faults.** A two-handed weapon grazes the right antler by 1 to 2 cm for 0.07 s in the wind-up of the third blow. The antlers sink into the ground when it falls. A shield does nothing yet: the block is part B of P-066.
+
+### WP-2.195 The classes as data
+
+Nornir, after WP-2.171 (P-066, part A; D-1200 to D-1204, D-1215, D-1216). _Files:_ `apps/nornir/src/game/classes/`, `src/game/foes/`, `src/game/combat/`, `src/app/proving/`.
+
+**Done when:** each of the seven classes and four bases is a sheet in one table; levels, points, lines and attributes follow the original's formulas on 100 levels; tests check that every written style line follows the pattern and that a class's points reach what its sheet promises; no foe of a people has a health or a damage of its own, but what class, level and attributes give; the proving ground plays any class at any level; the fights are measured again; tests; `npm run check` passes.
+
+**Built and signed off 2026-12-26** (`claude/dazzling-bohr-upjos0`; Niklas: "I sign off so we can proceed").
+
+- **The sheets** (`src/game/classes/sheets.ts`): for each class its base, model, role, one thing, growing attributes, health value, points, damage table, armor by level, lines, abilities with their levels or ranks, and departures. An ability names the part of P-066 that builds its rule; two are built, the bärsärk's hamn and the huskarl's stag. What no source gave is marked `ours`.
+- **Levels** (`levels.ts`): two of ours are one of the original's. The first attribute grows by 45, the second by 23 and the third by 15 over all levels. A weapon does 1.2 + 0.3 a level of the original; health is 20 + level × class value × constitution / 250. A huskarl of 100 of the människor has 385. (Wrong; put right in WP-2.203, D-1239.)
+- **Points:** a level gives the level times the class's figure, and rank _n_ costs _n_. A bärsärk's fill two lines exactly, a lönnmördare's 2.8.
+- **Lines** (`lines.ts`, `pattern.ts`): twenty, weapon lines by weapon (D-1203). The five of the kämpe's weapons (sword, axe, hammer, spear, two weapons) have their sixteen places filled by when a style opens and what it does (D-1235). Names, damage and rules come with part C, and so does the shield's line, whose ranks differ.
+- **The foes** (D-1216; `foes/numbers.ts`): each has a class and a level, and the figures of its own are gone, the ulvhedin's 1.05 and the galtbärsärk's 1.35 too. Rövare are of level 40, those in a hamn 60; vättar 14, 20 and, a huskarl, 30. A group may be spawned at any level (`SpawnOptions.level`). The draug and the bjära are of no people and keep theirs.
+- **The stag** grows with its bearer's level (`shapeGift`): 30% at 60. A huskarl under 30 has none.
+- **The page.** The panel's row _Class_ has two buttons, class and level (20 to 100); `?class=` (`tank`, `lightTank`, `mage`, `summoner`, `priest`, `archer`, `assassin`) and `?level=` say the same. The player's frame names both. They set health and blows; the abilities wait for their parts. A bärsärk of 60 is the default, as strong as the player was (202 health, blows of 27 to 38).
+- **The fights,** 40 each against a player of 60 who stands and strikes with styles at once; seconds, and health left of 200:
+
+| Foe         | människa | dvärg    | alv      | vätte    | troll     |
+| ----------- | -------- | -------- | -------- | -------- | --------- |
+| rövare      | 6.3, 177 | 6.3, 163 | 6.1, 179 | 2.3, 200 | 5.8, 155  |
+| bärsärk     | 7.8, 91  | 9.7, 89  | 5.8, 168 | 2.9, 195 | 8.8, 75   |
+| ulvhedin    | 6.8, 127 | 9.7, 93  | 5.8, 133 | 2.9, 195 | 8.8, 84   |
+| galtbärsärk | 5.5, 143 | 6.3, 115 | 4.2, 147 | 2.3, 200 | 5.8, 135  |
+| huskarl     | 11.9, 90 | 15.4, 85 | 6.6, 145 | 5.1, 176 | 13.2, 101 |
+
+- All were won. A raging troll won about half before; two bärsärkar together now win 19 of 20.
+- **To look at.** `/proving.html`, the row _Class_: a huskarl of 100 and a runristare of 20 against the same `?foes=barsark.troll`.
+- **Tried in the page.** In Chromium on software graphics, at 390 × 844 and 1280 × 720, both buttons and the change of people, without an error.
+- **Not verified.** A real GPU and a phone. The other classes in a fight: only the bärsärk's was measured, for the rest have nothing yet to fight with but the auto-attack.
+- **Known gaps.** The class and level are not saved. A level's difference tells in the weapon and the health alone until armor comes (part B). The points cannot be spent yet, so a two-handed weapon has no bonus from training.
+
+### WP-2.203 The original's health, and foes of any level
+
+Nornir, after WP-2.195, from Niklas's word at its sign-off (D-1238, D-1239). _Files:_ `apps/nornir/src/game/classes/`, `combat/`, `foes/`, `wolves/`, `src/app/proving/`.
+
+**Done when:** health at every class and level is what the original's calculator gives; with all that items and spells may add, the last level comes to about 2,500 for a tank and 1,500 for a mage; every kind of foe may be spawned at any level; the fights last about as long as they did; tests; `npm run check` passes.
+
+**Built and signed off 2026-12-26** (`claude/dazzling-bohr-upjos0`; Niklas: "Yes, merge to main, and make the level cap 50").
+
+- **Health** (`healthAt`): the formula of WP-2.195 left out 150 of constitution. A huskarl of the last level has 1,144 in place of 385, a runristare 608. A test holds it to 14 values read from the players' calculator, and another to the endgame's 2,457 and 1,452.
+- **The scale of points.** Every figure in points went up three times with it: the plain player's 600 health and weapon, _Strike_, the dummies, a varg's 195 health and bites of 27 to 39, a jättevarg's 660, a draug's 780, a bjära's 54.
+- **Levels.** No kind has one of its own. `level` when a group or a pack is spawned holds for all in it; the beasts and the dead have their share by D-1241. What a style adds grows with the weapon.
+- **The peoples are closer.** Constitution now tells far less between them: at 60 an alv has 542, a troll 621 and a dvärg 648 in place of 149, 229 and 255. A rövare's band of vättar is two by default, as it may be of the player's level; it was four or five of level 14.
+- **The page.** The row _Foes_ has a button, level 20 to 100, for the foes and vargar started from then on; `?foelevel=` takes any level. The target's frame shows the level beside the name.
+- **The fights,** 40 each, player and foe of 60, as in WP-2.195; seconds, and health left of 600:
+
+| Foe         | människa  | dvärg     | alv      | vätte    | troll     |
+| ----------- | --------- | --------- | -------- | -------- | --------- |
+| rövare      | 10.3, 414 | 9.0, 394  | 9.0, 508 | 9.6, 480 | 8.5, 271  |
+| bärsärk     | 7.8, 273  | 7.5, 261  | 7.0, 330 | 7.6, 287 | 6.9, 205  |
+| ulvhedin    | 6.8, 381  | 7.4, 349  | 6.6, 400 | 6.7, 389 | 6.9, 343  |
+| galtbärsärk | 5.4, 428  | 5.7, 428  | 5.3, 440 | 5.3, 434 | 5.6, 404  |
+| huskarl     | 10.0, 308 | 12.4, 274 | 9.4, 323 | 9.8, 296 | 11.8, 284 |
+
+- All were won. The rövare are of 60 here and were of 40. The packs of vargar are as hard as they were.
+- **To look at.** `/proving.html?level=20&foelevel=8&foes=rovare.troll`, a wild troll of 8; then the _Level_ button of the row _Foes_ and the same troll at 100.
+- **Known gaps.** A level's difference tells in health and weapon alone: nobody misses a foe far above them, until part B. A group that stands keeps its level when the button changes. The level is not saved.
+
+### WP-2.204 Fifty levels
+
+Nornir, after WP-2.203 (D-1240; Niklas, 2026-12-26: "make the level cap 50"). _Files:_ `apps/nornir/src/game/classes/`, `combat/`, `foes/`, `items/`, `src/app/proving/`, `docs/`.
+
+**Done when:** the last level is 50 everywhere; every rank and level written in the sheets is the original's; nothing changes in a fight between two of the same former level; `design.md` and the proposals say so; tests; `npm run check` passes.
+
+**Built and signed off 2026-12-26** (`claude/dazzling-bohr-upjos0`; Niklas: "Merge to main. Agree with your recos. Size 3 is good.").
+
+- **One level is one of the original's.** `perOriginal` and `originalLevel` are gone. Level 30 is what 60 was, so every figure of the fights in WP-2.203's table holds, now at level 30.
+- **The sheets** have the original's levels and ranks: styles at 1, 2, 4, 6, 8, 10, 12, 15, 18, 21, 25, 29, 34, 39, 44 and 50, the stag at 15, 25, 35 and 45, plate at 15, the charge from 30. The class still comes at 5. Our own levels (the helare's mail, the lönnmördare's evasion) are halved: 10; and 5, 8, 13, 20, 28, 35 and 43. The runristare's slowing strike is at 1, as the Runemaster's is.
+- **Items** end at 50 too: epic ones from 10, legendary ones from 20, rare ones from 3, with twice the growth a level. A saved item above 50 is read as one of 50.
+- **The page.** The level buttons go from 10 to 50; a bärsärk of 30 is the default.
+- **P-027's** ten bands are of five levels each.
+
+### WP-2.199 Large weapons
+
+Nornir, after WP-2.204 (D-1219). _Files:_ `apps/nornir/src/app/character/large.ts`, `merge.ts`, `plan.ts`, `tools/characters/figure.preview.ts`.
+
+**Done when:** what a character holds is drawn at the size Niklas chose, by its kind, in the hand and on the body, for every people and in every shape; no rule changes by it; the hands, the sheaths, the snouts and the traces are looked at and what is wrong is put right; tests; `npm run check` passes.
+
+**Built and signed off (2026-12-26).** The third of four sizes, by the kind of thing (`HELD_LARGE`), times life size: one-handed 1.65, two-handed 1.55, shield and focus 1.35, bow 1.25, staff 1.2.
+
+- **It grows from the grip on.** The grip, the pommel and the butt stay as they are, and a blade, a head or a bow's limb has its full size from 0.2 m out (`enlarge`). Scaled whole, a sword's pommel went into the belly and the fingers of the beasts no longer closed. A shield grows broader and no thicker, a tome and an orb whole.
+- **The mesh is built so** (`merge.ts`), so that the sheaths, what lies on the ground and the traces go by what is drawn.
+- **A troll's** one-handed things, 1.6 times life size already, grow half as much.
+- **Known.** A long sword grazes the hip for two frames as it is drawn (66 mm on a dvärg); a troll's two axe heads rest in each other where its guard crosses them; a mace brushes a stag's antlers for a frame. The tests hold them at that.
+- **Look at it** with `VIEWS=armed.ready.1,armed.ready.2,armed.strike.1,armed.strike.2,armed.back.1,armed.back.2,armed.guard`.
+
+### WP-2.190 Grown settlements
+
+**Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
+
+- **a. Kit**: about 60 parts with three LODs, a manifest and a contact sheet (`tools/settlementKit/`, `assets/kits/`).
+- **b. Growth**: founding reason, first paths, streets and plots by era (`src/world/settlements/grown/`).
+- **c. Slopes**: benches, retaining walls, steps and exposed lower stories through the edit stack (`EditStack.adopt`).
+- **d. Buildings**: a grammar per type, the warp, the kit's renderer, the `modern` stub.
+- **e. Life**: greens, markets, gardens, hedges, fences, orchards, trees, woodpiles, laundry, lanterns.
+- **f. Sizes**: hamlet to city, districts, walls and gates.
+- **g. History**: `SettlementPast`, its stub, and the traces of fires, sieges and booms.
+- **h. Game data**: doors, shops, spawn points, walkable net, names; one enterable inn.
+
+_Done when_: every door is reachable on foot, no buildings overlap, grade and step limits hold, equal seeds give equal plans, and `docs/settlements/report.md` shows ten settlements of seed 1983 at street level, from a rooftop and as a vista, with their counts and weak points.
+
+### WP-2.207 What a settlement offers an adventurer
+
+**Status 2026-12-26: signed off** (`docs/settlements/report.md`, _What a settlement offers_; WP-2.203 on its branch; D-1183, D-1184, D-1186 to D-1189). Scope, on the world track: the places a game's director fills, named by what they are and never by a rule of the game.
+
+- **a. Guild hall**: the house type `guildhall` with a room one can enter: a sparring floor, racks, a dais for the mayor and a place for the master trainer, a gallery. Every city and town has one; a village's hall keeps its place without a room.
+- **b. Smithies** open to the street, with the forge and the smith's place in view.
+- **c. Places** in the game data, each with an id, a stand and a facing: notice boards, forges, training places by kind (a yard by the smithy, the gate, the shrine, the hall), stalls for traveling merchants.
+- **d. Purpose**: which services a settlement has by its size, each in the quarter that fits it, and a city's specialty from its founding reason and trades, that no neighboring city shares.
+
+Who stands there, and what they sell, repair, teach or ask, is the game track's (phases 6 and 7).
+
+_Done when_: every city and town of seed 1983 has its guild hall, entered on foot by the kinematic body; every place is reachable on the walk net; no two neighboring cities share a specialty; equal seeds give equal places; `docs/settlements/report.md` shows the hall, an open smithy and one city's places on its plan.
+
+### WP-2.200 A town on the water: Salreiberg
+
+World track (P-068, D-1250 to D-1252). The first pile village: Salreiberg on seed 1983 stands on piles over the water, with walkways between its houses, a landing and boats that lie still. Its kit serves the harbors after it. `packages/wanderglobe/docs/proposals/P-068-towns-on-the-water.md` has the design.
+
+### WP-2.201 Harbors for shore ports
+
+World track, after WP-2.200 (D-1251, D-1252). Quays and jetties for ports on the sea or a lake, and the founding of ports at their water: many are founded inland or as crossroads today, and few have a waterfront.
+
+### WP-2.202 The other pile villages, and the move to dry land
+
+World track, after WP-2.201 (D-1250). The other pile villages, the settlements in deep or open water moved to dry land, and the ends of their roads. The black wedges on cliffs beside tall falls go with it (D-1253), so that both share one `GENERATOR_VERSION`. The graph's and the contract's digests move, with Niklas's approval of 2026-12-26 for the move of settlements.
 
 ## Phase 2 polish — later
 

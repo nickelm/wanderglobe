@@ -1,7 +1,7 @@
 /** Where the device budget applies, and the memory readout's lines (WP-2.153). */
 import { describe, expect, it } from 'vitest';
 import { GpuMemoryMeter } from '@nickelm/wanderglobe/dev';
-import { deviceBudget, memoryLines } from '../src/app/deviceBudget';
+import { deviceBudget, drawsWaterSurface, memoryLines } from '../src/app/deviceBudget';
 
 describe('deviceBudget', () => {
   const phone = { coarsePointer: true, touchPoints: 5 };
@@ -18,6 +18,30 @@ describe('deviceBudget', () => {
     expect(deviceBudget('1', desktop)).toBe(true);
     expect(deviceBudget('', desktop)).toBe(true);
     expect(deviceBudget('0', phone)).toBe(false);
+  });
+});
+
+describe('drawsWaterSurface', () => {
+  const phone = { coarsePointer: true, touchPoints: 5 };
+  const desktop = { coarsePointer: false, touchPoints: 0 };
+  const touchLaptop = { coarsePointer: false, touchPoints: 10 };
+  const byItself = (d: typeof phone) => drawsWaterSurface(null, deviceBudget(null, d));
+
+  it('is on by itself on a computer, with a touch screen or without, and off on a phone', () => {
+    expect(byItself(desktop)).toBe(true);
+    expect(byItself(touchLaptop)).toBe(true);
+    expect(byItself(phone)).toBe(false);
+  });
+
+  it('is off by itself where the device budget is forced on', () => {
+    expect(drawsWaterSurface(null, deviceBudget('1', desktop))).toBe(false);
+  });
+
+  it('follows the switch on any machine', () => {
+    for (const onDevice of [true, false]) {
+      expect(drawsWaterSurface('1', onDevice)).toBe(true);
+      expect(drawsWaterSurface('0', onDevice)).toBe(false);
+    }
   });
 });
 

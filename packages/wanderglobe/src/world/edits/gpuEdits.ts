@@ -58,6 +58,7 @@ import {
   OP_GEOMETRY,
   DETAIL,
   OP_DETAIL,
+  OP_MIN_LEVEL,
   OP_HEAD,
   OP_PARAMS,
   OP_SHAPE,
@@ -150,6 +151,11 @@ fn eSmooth(a: f32, b: f32, x: f32) -> f32 {
   let t = clamp((x - a) / (b - a), 0.0, 1.0);
   return t * t * (3.0 - 2.0 * t);
 }
+// The level whose surface is asked for: every level, but round the calls for a tile's parent,
+// which leaves out the operators finer than it (EditOperator.minLevel; a tile's own are packed
+// without them).
+const E_ALL = 1000.0;
+var<private> eLevel: f32 = E_ALL;
 // The high band of the ground at the point the edits are asked at (editHeight's hi, WP-2.102).
 var<private> eHi: f32 = 0.0;
 // The operator's detail retention at signed distance sd and station s (stack.ts's retentionAt).
@@ -444,6 +450,7 @@ fn eShape(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
 }
 fn eOp(p: vec3f, e: f32, base: f32, o: u32) -> EOut {
   eTally(1u);
+  if (jf(o + ${OP_MIN_LEVEL}u) > eLevel) { return EOut(0.0, 0.0, 0.0, 0.0, 0.0); }
   // The packed operator's bounding sphere (packAnchorEdits): beyond it, it adds nothing.
   if (length(p - eVec(o + E_BOUND)) > jf(o + E_BOUND + 3u)) { return EOut(0.0, 0.0, 0.0, 0.0, 0.0); }
   if (jf(o) == ${f(FOOTPRINT_CODE.spline)}) { return eSpline(p, e, base, o); }

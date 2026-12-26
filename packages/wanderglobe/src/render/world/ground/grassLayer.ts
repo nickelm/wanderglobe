@@ -109,6 +109,7 @@ import { CARPET_WATER, groundFacts, groundRootNode, ROOT_INPUTS } from './ground
 import { coverClass } from '../infra/roadProfile';
 import type { CoverClass } from '../infra/roadProfile';
 import type { InfraScene } from '../infra/infraScene';
+import type { WalkTiles } from '../infra/walkTiles';
 import type { PlanetLighting } from '../lighting/planetLighting';
 import { periodicValueNoise } from '../terrain/landShading';
 import { paintWeights } from '../terrain/paintedGround';
@@ -163,6 +164,8 @@ export const GRASS_TREATMENTS: Readonly<
 
 /** The field's lattice (m) and how far the eye moves before the patch shifts (m). */
 const FIELD_CELL = 1;
+/** How far from a path's line the carpet keeps off it at most (m). */
+const WALK_REACH = 2;
 const FIELD_STEP = 4;
 /** The field's CPU time a frame (ms), and how often the whole patch is computed again (s). */
 export const FIELD_BUDGET_MS = 2;
@@ -385,6 +388,8 @@ export class GrassLayer {
     town: ((d: Readonly<Vec3d>) => number) | null;
   } | null = null;
   private refreshIn = FIELD_REFRESH;
+  /** What grows has changed (a settlement planned): the refresh starts over at the center. */
+  private startOver = false;
   private rootsIn = 0;
   private missingIn = 0;
   private dirty = false;
@@ -434,6 +439,17 @@ export class GrassLayer {
   setInfrastructure(scene: InfraScene | null): void {
     this.infra = scene;
     this.field = null;
+  }
+
+  /**
+   * Looks again at the carpet's nodes near the lines a walk added to the world, on the budget of the
+   * frames to come; the rest stands as it is.
+   */
+  dropNear(walks: WalkTiles): void {
+    const f = this.field;
+    if (!f) return;
+    const near = walks.nodes(f.face, f.scale, f.i0, f.j0, f.n, WALK_REACH / FIELD_CELL);
+    if (near.size > 0) this.requeue(f, (k) => near.has(k));
   }
 
   /** Builds and places the carpet round `eye`. Call once per frame after the terrain. */
@@ -495,6 +511,8 @@ export class GrassLayer {
     if (this.refreshIn <= 0) {
       // Towns planned and data tiles arrived since: the whole patch again, in the background.
       this.refreshIn = FIELD_REFRESH;
+      if (this.startOver) f.next = f.queue.length;
+      this.startOver = false;
       this.requeue(f, () => true);
     } else if (this.missingIn <= 0 && f.next >= f.queue.length) {
       this.missingIn = 0.5;
@@ -539,6 +557,12 @@ export class GrassLayer {
     this.stats.triangles =
       (this.clumps?.visible ? this.stats.clumps * BLADES * SEGMENTS * 2 : 0) +
       (this.shells?.visible ? this.stats.shellTriangles : 0);
+  }
+
+  /** The ground or what stands on it has changed: the patch is computed again, in the background. */
+  refresh(): void {
+    this.refreshIn = 0;
+    this.startOver = true;
   }
 
   private updateAir(ground: Vec3d, anchor: Vec3d, R: number, dt: number, a?: CoverAir): void {

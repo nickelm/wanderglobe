@@ -95,7 +95,7 @@ export interface WaterIndexOptions {
   streams?: boolean;
   /** False leaves the ponds, crater lakes and hot springs out. */
   pools?: boolean;
-  /** Villages, towns and cities with their built-up radius (m), as `tileSettlements` gives them: no crater or hot spring stands in their folds. */
+  /** Villages, towns and cities with their built-up radius (m), as `tileSettlements` gives them: no crater or hot spring stands in their folds. Its hamlets are passed over. */
   settlements?: readonly KeepOut[];
   /** The ground the terrain draws (`drawnGround.ts`); without it the plan reads the global grid's. */
   drawn?: DrawnGround | null;
@@ -199,7 +199,7 @@ export class WaterIndex extends RiverIndex {
         pool,
         this.bins,
         streams,
-        options.settlements ?? [],
+        (options.settlements ?? []).filter((s) => !s.hamlet),
         salt,
       );
     streams?.settle();

@@ -36,7 +36,7 @@ const catalog = stubPartCatalog();
 const style = deriveStyle(SEED, 'stub-culture');
 const names = phonemeNameSource(SEED, 'stub-culture');
 const draw = (key: string, more: Partial<ItemRequest> = {}): Item | null =>
-  generateItem({ stream: gearStream(SEED, key), level: 50, style, ...more }, catalog, names);
+  generateItem({ stream: gearStream(SEED, key), level: 25, style, ...more }, catalog, names);
 /** The stub without its lists of peoples: every ban is the people's own. */
 const bare = partCatalog(catalog.parts.map((p) => ({ ...p, peoples: undefined })));
 const small = { id: 'stub-small' };
@@ -59,7 +59,7 @@ describe('generated items', () => {
     ]);
     const seen = new Set<string>();
     for (let i = 0; i < 60; i++) {
-      const more = { level: 50, style, type: 'shield', rarity: 'legendary' } as const;
+      const more = { level: 25, style, type: 'shield', rarity: 'legendary' } as const;
       const item = generateItem({ stream: gearStream(SEED, `hoop/${i}`), ...more }, parts, names)!;
       seen.add(item.parts.join());
       expect(itemProblems(item, parts)).toEqual([]);
@@ -70,17 +70,17 @@ describe('generated items', () => {
   });
 
   const many = Array.from({ length: 1500 }, (_, i) =>
-    draw(`many/${i}`, { level: 1 + (i % 100), people: i % 2 ? small : undefined }),
+    draw(`many/${i}`, { level: 1 + (i % 50), people: i % 2 ? small : undefined }),
   ) as Item[];
 
   it('are the same for the same stream, however far it has run', () => {
     const a = draw('one');
     const used = gearStream(SEED, 'one');
     for (let i = 0; i < 7; i++) used.nextFloat();
-    expect(generateItem({ stream: used, level: 50, style }, catalog, names)).toEqual(a);
+    expect(generateItem({ stream: used, level: 25, style }, catalog, names)).toEqual(a);
     expect(draw('two')).not.toEqual(a);
     expect(
-      generateItem({ stream: gearStream(4, 'one'), level: 50, style }, catalog, names),
+      generateItem({ stream: gearStream(4, 'one'), level: 25, style }, catalog, names),
     ).not.toEqual(a);
   });
 
@@ -88,7 +88,7 @@ describe('generated items', () => {
     const turned = partCatalog([...catalog.parts].reverse());
     for (let i = 0; i < 30; i++) {
       const stream = gearStream(SEED, `order/${i}`);
-      expect(generateItem({ stream, level: 50, style }, turned, names)).toEqual(draw(`order/${i}`));
+      expect(generateItem({ stream, level: 25, style }, turned, names)).toEqual(draw(`order/${i}`));
     }
   });
 
@@ -159,7 +159,7 @@ describe('rarity', () => {
   };
 
   it('follows the table over many draws', () => {
-    const n = count(100);
+    const n = count(50);
     const total = RARITIES.reduce((s, x) => s + RARITY[x].weight, 0);
     for (const x of RARITIES) {
       const p = RARITY[x].weight / total;
@@ -169,7 +169,7 @@ describe('rarity', () => {
   });
 
   it('keeps the high tiers from low levels', () => {
-    const n = count(4);
+    const n = count(2);
     expect([n.rare, n.epic, n.legendary]).toEqual([0, 0, 0]);
     expect(n.uncommon).toBeGreaterThan(0);
     for (const level of [0, -5]) expect(RARITIES).toContain(rollRarity(gearStream(1, 'a'), level));
@@ -254,7 +254,7 @@ describe('materials and styles', () => {
 
 describe('outfits', () => {
   const outfit = (key: string, more: Partial<Parameters<typeof generateOutfit>[0]> = {}) =>
-    generateOutfit({ stream: gearStream(SEED, key), level: 30, style, ...more }, catalog, names);
+    generateOutfit({ stream: gearStream(SEED, key), level: 15, style, ...more }, catalog, names);
 
   it('are deterministic, valid and round-trip', () => {
     for (let i = 0; i < 150; i++) {
@@ -296,7 +296,7 @@ describe('outfits', () => {
       );
     const arm = (types: string[], i: number, more = {}) =>
       generateOutfit(
-        { stream: gearStream(SEED, `arm/${i}`), level: 30, style, ...more },
+        { stream: gearStream(SEED, `arm/${i}`), level: 15, style, ...more },
         has(types),
         names,
       );
@@ -328,7 +328,7 @@ describe('the peoples of the character system', () => {
     for (const people of PEOPLES) {
       for (let i = 0; i < 20; i++) {
         const { equipment } = generateOutfit(
-          { stream: gearStream(SEED, `people/${i}`), level: 30, style, people },
+          { stream: gearStream(SEED, `people/${i}`), level: 15, style, people },
           bare,
           names,
         );

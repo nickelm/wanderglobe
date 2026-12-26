@@ -6,8 +6,12 @@ import type { WorldSeed } from '../core/rng';
 import { Vec3d } from '../core/vec3d';
 import { globalMapSampler } from '../world/edits/samplers';
 import { SettlementFrame } from '../world/settlements/frame';
+import { growSettlement } from '../world/settlements/grown';
+import { packForStyle } from '../world/settlements/grown/packs';
 import { chunkField, FieldIndex, packedBuffers, packPlan } from '../world/settlements/pack';
 import { planSettlement } from '../world/settlements/plan';
+import { shoreWater } from '../world/settlements/shore';
+import type { ShoreTile } from '../world/settlements/shore';
 import type { SettlementGround } from '../world/settlements/types';
 import type { FromCityWorker, ToCityWorker } from './cityProtocol';
 
@@ -36,9 +40,15 @@ export class CityCore {
       }
       if (msg.type === 'plan') {
         const t0 = performance.now();
-        const input = { ...msg.input, ground: this.ground(msg.input.center) };
+        const input = { ...msg.input, ground: this.ground(msg.input.center, msg.shore) };
+        const pack = msg.patch ? packForStyle(input.style) : null;
         const plan = packPlan(
-          planSettlement(input, this.seed, { radius: this.radius, fieldSeed: this.fieldSeed }),
+          pack
+            ? growSettlement(input, msg.patch!, this.seed, pack, {
+                radius: this.radius,
+                ...(msg.past ? { past: msg.past } : {}),
+              })
+            : planSettlement(input, this.seed, { radius: this.radius, fieldSeed: this.fieldSeed }),
         );
         this.indices.delete(plan.key);
         this.indices.set(plan.key, new FieldIndex(plan));
@@ -70,7 +80,10 @@ export class CityCore {
     }
   }
 
-  private ground(center: [number, number, number]): SettlementGround {
+  private ground(
+    center: [number, number, number],
+    shore: readonly ShoreTile[] | null,
+  ): SettlementGround {
     const frame = new SettlementFrame(center, this.radius);
     const d = new Vec3d();
     const tmp: [number, number, number] = [0, 0, 0];
@@ -80,11 +93,12 @@ export class CityCore {
     };
     const height = this.height!;
     const lake = this.lake!;
+    const drawn = shore && shoreWater(shore);
     return {
       height: (x, y) => height(at(x, y)),
       water: (x, y) => {
         const p = at(x, y);
-        return height(p) <= 0 || lake(p) > 0.5;
+        return drawn ? drawn(p) : height(p) <= 0 || lake(p) > 0.5;
       },
     };
   }

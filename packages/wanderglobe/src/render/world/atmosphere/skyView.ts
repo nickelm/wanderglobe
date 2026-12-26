@@ -259,6 +259,13 @@ export class SkyView {
   private readonly side = uniform(new Vector3(0, 0, 1));
   /** Zenith angle of the sea-level horizon, and the angle from there to the nadir. */
   private readonly horizon = uniform(new Vector2(Math.PI / 2, Math.PI / 2));
+  /**
+   * How far the sea is drawn under its level (m; `LowSea`, at low tide), 0 or more. Its horizon lies
+   * lower than the air's ground does then, and the sky reaches down to it.
+   */
+  seaDrop = 0;
+  /** The angle between the two horizons, 0 without a drop. */
+  private readonly horizonDip = uniform(0);
 
   // What the bake reads: set when a bake is due.
   private readonly bakeRadius = uniform(1);
@@ -351,6 +358,8 @@ export class SkyView {
     this.side.value.crossVectors(up, toSun);
     const { horizon, below } = skyViewHorizon(P, r);
     this.horizon.value.set(horizon, below);
+    const sunk = { ...P, groundRadius: P.groundRadius - this.seaDrop };
+    this.horizonDip.value = this.seaDrop > 0 ? skyViewHorizon(sunk, r).horizon - horizon : 0;
     this.marchBlend.value = this.forceMarch ? 1 : marchBlendAt(r - P.groundRadius);
     if (this.marchBlend.value >= 1) return false;
 
@@ -532,7 +541,14 @@ export class SkyView {
     const y = dot(rd, this.up);
     const x = dot(rd, this.toSun);
     const z = dot(rd, this.side);
-    const zenith = acos(clamp(y, -1, 1));
+    const angle = acos(clamp(y, -1, 1));
+    const under = angle.sub(this.horizon.x);
+    const zenith = select(
+      under.greaterThan(0).and(under.lessThan(this.horizonDip)),
+      // The table's last row over the horizon: on the horizon itself half of it is the ground's.
+      this.horizon.x.mul(1 - 1 / (SKY_VIEW_HEIGHT - 1) ** 2),
+      angle,
+    );
     const above = step(zenith, this.horizon.x);
     const upper = float(0.5).mul(
       float(1).sub(sqrt(max(float(1).sub(zenith.div(this.horizon.x)), 0))),

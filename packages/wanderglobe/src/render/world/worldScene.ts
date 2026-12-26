@@ -21,7 +21,7 @@ import {
   Scene,
   Vector2,
 } from 'three/webgpu';
-import type { WebGPURenderer } from 'three/webgpu';
+import type { Node, WebGPURenderer } from 'three/webgpu';
 import { placePlanetCentered } from '../common/cameraRelative';
 import { BuildScheduler } from '../common/buildScheduler';
 import { bufferAdopter } from '../common/adoptBuffer';
@@ -58,7 +58,9 @@ import { TerrainRenderer } from './terrain/terrainRenderer';
 import { MotionEstimate } from '../common/terrain/prefetch';
 import { OrbitCamera, attachOrbitInput } from '../common/orbitCamera';
 import { CityLayer } from './city/cityLayer';
+import { GrownLayer } from './city/grownLayer';
 import { EffectsSystem } from './effects/effectsSystem';
+import { LanternLights } from './city/lanternLights';
 import { FlashLights } from './effects/flashLights';
 import { StructureLayer } from './infra/structureLayer';
 import { SceneObstacles } from './sceneObstacles';
@@ -70,7 +72,8 @@ import { INDOOR, shelter } from './infra/tunnelLight';
 import { OpeningLayer } from './infra/openingLayer';
 import { InteriorClear } from './infra/portalCells';
 import type { MouthView } from './infra/portalCells';
-import type { InfraScene } from './infra/infraScene';
+import type { InfraScene, WalkedLine } from './infra/infraScene';
+import { WalkTiles } from './infra/walkTiles';
 import { PostPipeline } from './post/postPipeline';
 import { WorldSceneSettings } from './sceneSettings';
 import { sceneLayers } from './sceneLayers';
@@ -79,6 +82,9 @@ import { DEFAULT_TILE_MEMORY_MIB } from '../common/terrain/terrainBudget';
 import { GROUND_PROFILE } from '../../profiles/ground';
 import type { EngineProfile } from '../../profiles/profile';
 import type { WeatherView } from '../../world/weather/frame';
+import { HIGHEST_TIDE, tidePhase } from '../../world/water/tides';
+import { plannedCoast } from '../../world/query/tide';
+import { FloodReach, paintedSea } from './water/seaLevel';
 
 export type WorldCameraMode = 'observer' | 'free' | 'chase';
 
@@ -173,6 +179,7 @@ export class WorldScene {
   readonly structures: StructureLayer;
   /** Settlements drawn from their plans. */
   readonly cities: CityLayer;
+  readonly grown: GrownLayer;
   /**
    * The one main-thread build budget the terrain, trees, ground cover, buildings and
    * settlements share each frame (WP-2.12a, D-094).
@@ -267,6 +274,8 @@ export class WorldScene {
   readonly effects: EffectsSystem;
   /** The explosions' flash lights, which light every surface. */
   readonly flashLights = new FlashLights();
+  /** The street lanterns' light round the eye, fed by the grown settlements. */
+  readonly lanternLights = new LanternLights();
   private readonly effectsWind = new Vec3d();
   /**
    * Lightning: flashes, the bolt and thunder (weather/lightning.ts). The app sets its `seed`
@@ -285,6 +294,8 @@ export class WorldScene {
    * frames, which load tiles and compile shaders, and stops sounds that were on their way.
    */
   onCut: (() => void) | null = null;
+  /** Called with the eye (planet-centered, m) on every frame, before the layers are updated. */
+  onFrame: ((eye: Readonly<Vec3d>) => void) | null = null;
   /**
    * True while the game clock stands still (set by the app): the weather's animation, the
    * particles and the lightning hold, while the camera still moves.
@@ -313,8 +324,10 @@ export class WorldScene {
     this.observer = new ObserverCamera(options.radius);
     this.chase = new ChaseCamera(options.radius);
     this.lighting = new PlanetLighting(options.radius);
-    // The explosions' flashes light every surface: hooked before lit materials are built.
-    this.lighting.localLight = (relative) => this.flashLights.at(relative);
+    // The explosions' flashes and the lanterns light every surface: hooked before lit materials
+    // are built.
+    this.lighting.localLight = (relative) =>
+      this.flashLights.at(relative).add(this.lanternLights.at(relative)) as Node<'vec3'>;
     // Clouds first: their shadow hook must be in place before lit materials are built.
     this.clouds = new CloudLayer(options.radius, this.lighting, this.weather);
     this.lighting.sunVisibility = (p) => this.clouds.shadow(p);
@@ -343,6 +356,15 @@ export class WorldScene {
     this.grass = new GrassLayer(this.terrain, this.lighting);
     this.structures = new StructureLayer(this.terrain, this.lighting);
     this.cities = new CityLayer(this.terrain, this.lighting);
+    // The settlements that grew, near the eye; the city layer's boxes take over farther out (P-065).
+    this.grown = new GrownLayer(
+      this.lighting,
+      { land: this.terrain.land, climate: this.climate },
+      this.terrain.exaggerationUniform,
+    );
+    this.cities.grown = this.grown;
+    this.cities.group.add(this.grown.group);
+    this.grown.lanternLights = this.lanternLights;
     this.fieldBoundaries = new FieldBoundaryLayer(this.terrain, this.lighting);
     for (const layer of [
       this.terrain,
@@ -350,6 +372,7 @@ export class WorldScene {
       this.groundCover,
       this.structures,
       this.cities,
+      this.grown,
       this.fieldBoundaries,
     ])
       layer.builds = this.builds;
@@ -357,7 +380,12 @@ export class WorldScene {
     const cityBuilt = (d: Readonly<Vec3d>) => (this.cities.enabled ? this.cities.builtAt(d) : null);
     this.forest.cityBuilt = cityBuilt;
     this.terrain.cityBuilt = cityBuilt;
-    this.cities.onNearPlan = () => this.forest.clear();
+    this.groundCover.cityBuilt = cityBuilt;
+    this.cities.onNearPlan = () => {
+      this.forest.clear();
+      this.groundCover.clear();
+      this.grass.refresh();
+    };
     this.grass.townGrass = (c, reach) =>
       this.cities.enabled ? this.cities.grassTester(c, reach) : null;
     this.bridges = new BridgeLayer(this.terrain, this.lighting);
@@ -391,6 +419,7 @@ export class WorldScene {
     this.effects.groundAt = (d) =>
       this.useTiles && this.terrainReady ? this.terrain.displayHeightAt(d) : 0;
     this.cities.effects = this.effects;
+    this.grown.effects = this.effects;
     this.scene.add(this.effects.group);
 
     // Scene lights serve only the M1 grid mesh (a debug view); the terrain lights itself.
@@ -501,16 +530,67 @@ export class WorldScene {
     this.openings.setSites(scene?.openingSites ?? [], this.orbit.radius);
   }
 
+  /**
+   * Takes lines walked after the world was shown into the view (the trails up the peaks,
+   * WP-2.124a): their paint, and trees, cover, grass and fields that keep off them. Only what a
+   * line reaches is built again, so call it at a cut, never while the player looks on. True where
+   * the tables had no room and the world was set again, which drops every tile.
+   */
+  addWalks(lines: readonly WalkedLine[]): boolean {
+    const world = this.terrain.currentWorld;
+    const infra = world?.infra;
+    if (!infra || lines.length === 0) return false;
+    const first = infra.addWalks(lines);
+    const near = new WalkTiles(infra.pathSegments, first, infra.radius);
+    world.farmland?.addPaths(infra.pathSegments, first);
+    const again = !this.terrain.addWalks(first, near);
+    if (again) this.terrain.setWorld(world);
+    this.forest.dropNear(near);
+    this.groundCover.dropNear(near);
+    this.grass.dropNear(near);
+    if (world.farmland) this.fieldBoundaries.dropNear(near);
+    return again;
+  }
+
+  /**
+   * The surface at a direction where the tide moves the water or bares the bed (m), else null: the
+   * cameras keep over it. The app gives it from its world queries; without it the sea stands at 0.
+   */
+  tideSurface: ((d: Readonly<Vec3d>) => number | null) | null = null;
+
+  /** The drawn surface with its snow (WP-2.47), or the water's at the tide's level. */
+  private cameraGround(d: Readonly<Vec3d>): number | null {
+    const g = this.terrain.drawnSurfaceAt(d);
+    if (g === null || !this.tideSurface || g > HIGHEST_TIDE) return g;
+    return this.tideSurface(d) ?? g;
+  }
+
+  /**
+   * Moves the painted sea with the tide under `eye` (docs/water/water-surface.md), for a view that
+   * draws no surface of its own over it: the app calls it each frame on phones and tablets. At high
+   * tide the paint covers the low ground by the sea too. `tide` is a share of half the range (−1 to
+   * 1) in place of the time's.
+   */
+  paintTide(eye: Readonly<Vec3d>, tide?: number): void {
+    const d = this.scratch.copy(eye).normalize();
+    const phase = tide ?? tidePhase(d, this.gameTime, this.planetOrbit, this.calendar);
+    const world = this.terrain.currentWorld;
+    const coast = plannedCoast(world?.rivers);
+    const sea = paintedSea(coast, d, phase);
+    if (coast && world && this.floodReach?.coast !== coast)
+      this.floodReach = new FloodReach(coast, world.radius);
+    this.terrain.water.low.set(sea, this.floodReach ?? undefined);
+    this.lighting.atmosphere.sky.seaDrop = sea?.drop ?? 0;
+  }
+
+  private floodReach: FloodReach | null = null;
+
   /** The chase camera's layered ground over the drawn surface, while the world has interiors. */
   private chaseLayers(): ((d: Readonly<Vec3d>, h: number) => GroundColumn | null) | null {
     const layers = this.terrain.edits?.layers ?? null;
     if (!layers || layers.empty) return null;
     if (this.chaseGround?.layers !== layers)
-      this.chaseGround = new LayeredGround(
-        layers,
-        (d) => this.terrain.drawnSurfaceAt(d),
-        PULL_INSET,
-      );
+      this.chaseGround = new LayeredGround(layers, (d) => this.cameraGround(d), PULL_INSET);
     const ground = this.chaseGround;
     return (d, h) => ground.at(d, h);
   }
@@ -558,7 +638,8 @@ export class WorldScene {
       ch.terrainMaxHeight = this.globe.maxDisplayedHeight;
       // The drawn surface with its snow (WP-2.47), so the eye never sinks into the snow; and the
       // layered ground over it, so the boom shortens against a tunnel's arch and walls (D-111).
-      ch.groundAt = tiles ? (d) => this.terrain.drawnSurfaceAt(d) : null;
+      ch.groundAt = tiles ? (d) => this.cameraGround(d) : null;
+      ch.lowest = this.tideSurface ? -HIGHEST_TIDE : 0;
       ch.layersAt = tiles ? this.chaseLayers() : null;
       ch.update(dt);
       this.camera.fov = ch.fov / DEG;
@@ -572,12 +653,12 @@ export class WorldScene {
       // does not pin a fine tile under the eye.
       const stand = this.observerGround;
       ob.groundAt = stand
-        ? (d) => stand(d) ?? this.terrain.drawnSurfaceAt(d)
+        ? (d) => stand(d) ?? this.cameraGround(d)
         : tiles
           ? (d) =>
               ob.height > OBSERVER_FINE_GROUND_HEIGHT
                 ? this.terrain.displayHeightAt(d)
-                : this.terrain.drawnSurfaceAt(d)
+                : this.cameraGround(d)
           : null;
       // The layered ground over the same surface (D-443): the eye flies a bore's void —
       // its floor, its crown, its walls — instead of clamping to the terrain's height.
@@ -604,6 +685,7 @@ export class WorldScene {
       aboveGround = fc.altitude - Math.max(0, fc.groundHeight ?? 0);
     }
 
+    if (this.terrainReady) this.onFrame?.(o.eye);
     // Camera at the origin, oriented from float64 vectors.
     this.camera.position.set(0, 0, 0);
     this.camera.up.set(o.up.x, o.up.y, o.up.z);
@@ -699,6 +781,7 @@ export class WorldScene {
     this.terrain.micro.setCamera(aboveGround);
     this.globe.group.visible = !tiles;
     this.terrain.group.visible = tiles;
+    if (!tiles) this.lanternLights.finish(0);
     if (tiles) {
       this.builds.beginFrame();
       // The interiors first: what they draw plugs the terrain's openings this frame (D-110).
@@ -750,6 +833,7 @@ export class WorldScene {
       this.cities.enabled = this.structures.enabled && this.citiesOn && this.cities.hasWorld;
       this.structures.towns = !this.cities.enabled;
       this.structures.update(o.eye, aboveGround, cull);
+      this.grown.update(o.eye, aboveGround, cull);
       this.cities.update(o.eye, aboveGround, cull);
       this.bridges.update(o.eye, aboveGround);
       this.obstacleHost.update();
@@ -950,6 +1034,7 @@ export class WorldScene {
     this.grass.dispose();
     this.structures.dispose();
     this.cities.dispose();
+    this.grown.dispose();
     this.bridges.dispose();
     this.fieldBoundaries.dispose();
     this.tunnels.dispose();

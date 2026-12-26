@@ -62,7 +62,7 @@ import { Style, Tier } from '../src/world/settlements/types';
 import { pavedFloor } from '../src/render/world/infra/tunnelKit';
 import { pavedKerb } from '../src/world/structures/paving';
 import { BLOCK_LEVEL } from '../src/world/obstacles/field';
-import { topAt } from '../src/world/obstacles/solid';
+import { box, topAt } from '../src/world/obstacles/solid';
 import type { PlanPoint } from '../src/world/obstacles/solid';
 import { FORD, placeBridge } from '../src/world/structures/bridges';
 import type { BridgeLine, BridgeStyle } from '../src/world/structures/bridges';
@@ -740,6 +740,103 @@ describe('the placed lists as sources (made ground)', () => {
     expect(placed).toBeGreaterThan(1000);
     expect(solids.length).toBe(placed);
     expect(new Set(solids.map((s) => `${s.at.x},${s.at.y},${s.at.z}`)).size).toBe(placed);
+  });
+});
+
+describe('a body that the rising water lifts under a deck', () => {
+  // A deck 3 m wide along x with a rail on each side, 0.6 m thick, its underside `under` m high.
+  const deck = (under: number, put: PutSolid) => {
+    const put1 = (
+      what: string,
+      cls: 'step' | 'block',
+      y: number,
+      half: number,
+      b: number,
+      t: number,
+    ) =>
+      put(box(what, cls, at(0, y), frame.toSphere(1, y).sub(at(0, y)).normalize(), 12, half, b, t));
+    put1('bridge', 'step', 0, 1.5, under, under + 0.6);
+    for (const y of [-1.6, 1.6]) put1('rail', 'block', y, 0.1, under + 0.6, under + 1.6);
+    // A post under its edge.
+    put(round('post', 'block', at(4, 1.6), 0.2, -3, under));
+  };
+  /** Afloat, its feet at `water.feet`, over a bank that rises to the east. */
+  const afloat = (under: number, x = 0, y = 0) => {
+    const water = { feet: under - 1.9 };
+    const bank = (e: number) => 0.25 * (e - 6);
+    const field = fieldOf((put) => deck(under, put));
+    const b = bodyOn(
+      flat((e) => Math.max(water.feet, bank(e))),
+      field,
+      x,
+      y,
+      water.feet,
+    );
+    const rise = (feet: number) => {
+      while (water.feet < feet) {
+        water.feet = Math.min(feet, water.feet + 0.01);
+        b.step(new Vec3d(), 1 / 60);
+      }
+    };
+    return { b, water, rise };
+  };
+
+  it('swims out from under it, past its rails, but not through its posts', () => {
+    for (const room of [1.6, 0.8, 0.1])
+      for (const [x, y] of [
+        [0, 6],
+        [0, -6],
+        [2, 5],
+      ] as const) {
+        const { b, rise } = afloat(2);
+        rise(2 - room);
+        expect(b.height).toBeCloseTo(2 - room, 9);
+        expect(xy(b.spot)[1]).toBeCloseTo(0, 6);
+        expect(walkTo(b, x, y, 400)).toBeLessThan(0.11);
+        expect(b.headroom()).toBe(Infinity);
+        // Out again, it is as tall as ever: the deck's side holds it.
+        walkTo(b, x, 0, 400);
+        expect(Math.abs(xy(b.spot)[1])).toBeGreaterThan(1.5 + RADIUS - 0.02);
+      }
+    const { b, rise } = afloat(2, 4, 0);
+    rise(1.2);
+    let met = false;
+    for (let k = 0; k < 100; k++) met ||= toward(b, 4, 6).contact?.what === 'post';
+    expect(met).toBe(true);
+  });
+
+  it('is not lifted into the deck by a jump, nor climbs into it up the bank', () => {
+    const { b, rise } = afloat(2);
+    rise(1);
+    b.jump(6);
+    for (let k = 0; k < 60; k++) {
+      b.step(new Vec3d(), 1 / 60);
+      expect(b.height).toBeLessThan(1.01);
+    }
+    let last = b.last.blocked;
+    for (let k = 0; k < 600; k++) {
+      last = toward(b, 14, 0).blocked;
+      expect(b.height).toBeLessThan(1.05);
+    }
+    expect(last).toBe('ceiling');
+    expect(xy(b.spot)[0]).toBeGreaterThan(9);
+    // Back over the level it is free.
+    expect(walkTo(b, 0, 0, 600)).toBeLessThan(0.11);
+  });
+
+  it('does not walk in under a deck that is too low for it', () => {
+    const { b } = afloat(2, 0, 4);
+    b.obstacles = null;
+    b.ground.layers = (d, feet, reach) => {
+      const g = b.ground.height(d)!;
+      const low = Math.abs(xy(d)[1]) < 1.5;
+      return g <= feet + reach
+        ? { floor: g, ceiling: low ? g + 1.7 : Infinity }
+        : { floor: -Infinity, ceiling: -Infinity };
+    };
+    for (let k = 0; k < 200; k++) toward(b, 0, 0);
+    expect(b.last.blocked).toBe('ceiling');
+    expect(xy(b.spot)[1]).toBeGreaterThan(1.49);
   });
 });
 

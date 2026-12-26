@@ -301,10 +301,10 @@ describe('the proving ground’s foes: the host', () => {
       ['human', 2],
       ['dvarg', 2],
       ['alv', 2],
-      ['vatte', 5],
+      ['vatte', 2],
       ['troll', 1],
     ]);
-    expect(p.foes.entries.size).toBe(12);
+    expect(p.foes.entries.size).toBe(9);
     p.foes.put({ kind: 'rovare', people: 'vatte', count: 4 });
     expect(by()).toEqual([
       ['human', 2],
@@ -313,6 +313,19 @@ describe('the proving ground’s foes: the host', () => {
       ['troll', 1],
       ['vatte', 4],
     ]);
+  });
+
+  it('starts foes of the level the place has by then, and leaves those that stand', () => {
+    const p = page();
+    p.foes.put({ kind: 'huskarl', people: 'vatte', count: 1 });
+    p.foes.level = 7;
+    p.foes.put({ kind: 'rovare', people: 'troll', count: 1 });
+    p.foes.put({ kind: 'draug', count: 1 });
+    const levels = () => p.foes.rules.all.map((f) => f.fighter.spec.level);
+    expect(levels()).toEqual([30, 7, 7]);
+    // The page's reset keeps each group's own.
+    p.foes.reset();
+    expect(levels()).toEqual([30, 7, 7]);
   });
 
   it('replaces only the kind that is put again; the others keep their fight', () => {

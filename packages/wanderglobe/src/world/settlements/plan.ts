@@ -117,7 +117,7 @@ class Context {
   wallDropped = 0;
   /** The ground's water on a 10 m lattice, and the lines the districts measure to. */
   private readonly wet: Lattice<boolean>;
-  readonly lineSets: { water: LineSet; arterials: LineSet };
+  readonly lineSets: { water: LineSet; shore: LineSet; arterials: LineSet };
   private streetSet: LineSet | null = null;
 
   constructor(
@@ -132,6 +132,7 @@ class Context {
     this.wet = new Lattice(10, (x, y) => input.ground.water(x, y));
     this.lineSets = {
       water: new LineSet([...input.rivers, ...input.coasts], 250),
+      shore: new LineSet(input.coasts, 250),
       arterials: new LineSet(input.arterials, 250),
     };
     for (const [lines, hash] of [
@@ -714,6 +715,8 @@ function planOrganic(ctx: Context): void {
       cy,
       share: ctx.share(cx, cy),
       water: ctx.distTo(ctx.lineSets.water, cx, cy),
+      shore: input.port ? edgeDistance(ctx, ctx.lineSets.shore, poly) : 2000,
+      center: exact.hypot(cx, cy),
       arterial: ctx.distTo(ctx.lineSets.arterials, cx, cy),
       slope,
       area: polyArea(poly),
@@ -796,6 +799,20 @@ function planOrganic(ctx: Context): void {
   if (village) addVillageLandmarks(ctx, squareAt);
   else addTownLandmarks(ctx, squareAt);
   finishBlocks(ctx);
+}
+
+/** Distance (m) from a block's edge, at its corners and halfway between them, to the lines. */
+function edgeDistance(ctx: Context, lines: LineSet, p: Poly): number {
+  let d = Infinity;
+  for (let i = 0; i < p.length; i += 2) {
+    const j = (i + 2) % p.length;
+    d = Math.min(
+      d,
+      ctx.distTo(lines, p[i]!, p[i + 1]!),
+      ctx.distTo(lines, (p[i]! + p[j]!) / 2, (p[i + 1]! + p[j + 1]!) / 2),
+    );
+  }
+  return d;
 }
 
 function longestEdge(p: Poly): [number, number, number, number] {

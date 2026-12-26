@@ -264,8 +264,8 @@ export const SHAPE_SHOTS: Record<string, Shot> = {
     host: 'world',
     cast: [0, 1, 2, 3].flatMap(() => [MAN, ...EACH]),
     doing: [180, 90, 0, 135].flatMap((facing) => [MAN, ...EACH].map(() => ({ facing }))),
-    view: { eye: [0, 1.9, -19], at: [0, 1.15, 0], fov: 23, sun: NOON },
-    step: 1.25,
+    view: { eye: [0, 1.9, -23], at: [0, 1.15, 0], fov: 22, sun: NOON },
+    step: 1.22,
   },
   // By their outlines alone.
   'shapes.far': {

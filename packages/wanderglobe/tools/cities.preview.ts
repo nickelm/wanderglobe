@@ -10,7 +10,8 @@
  * TOWNS (sample per seed, 12), VILLAGES (12), HAMLETS (12), DRAW (number of plans to draw
  * per tier, 1), OUT (tools/out), REPORT=path writes the Markdown metrics,
  * ONLY=city|town|village|hamlet. Each plan reports its grid order (`PlanMetrics.gridOrder`:
- * 1 for a street grid; the tensor-field plans before WP-2.4 scored 0.5–1).
+ * 1 for a street grid; the tensor-field plans before WP-2.4 scored 0.5–1). The shores are the coarse
+ * grid's, as no GPU draws them here; the app's plans read the drawn ones (`settlements/shore.ts`).
  */
 import { CITY_POPULATION, TOWN_POPULATION } from '../src/world/settlements/tiers';
 import { VILLAGE_MIN_POPULATION } from '../src/world/graph/graph';
@@ -49,6 +50,7 @@ const GROUND_COLOR: Record<number, number> = {
   [Ground.Gravel]: 0xa89f8e,
   [Ground.Green]: 0x7fa860,
   [Ground.Cemetery]: 0x8a9a78,
+  [Ground.Croft]: 0xa9c088,
 };
 
 function drawPlan(plan: SettlementPlan, extent: number, file: string, size = 1400): void {

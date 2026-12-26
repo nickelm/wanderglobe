@@ -8,8 +8,9 @@ import type { CubeFaceUv } from '../../../../core/coords';
 import type { TileKey } from '../../../../core/tiles';
 import { Vec3d } from '../../../../core/vec3d';
 import { RIVER_SEGMENT_FIELDS } from '../../../../world/riverIndex';
-import { CHANNEL_SECTION } from '../../../../world/water/channelSection';
+import { CHANNEL_SECTION, raggedEdge } from '../../../../world/water/channelSection';
 import { segmentDistance, tileCap } from '../../../../world/water/segmentBins';
+import { EX, EX_FLAGS, EXTRA_FIELDS } from '../../../../world/water/types';
 import { cellDirection, WATER_DATA } from '../../../../world/water/waterData';
 import type { WaterDataInput } from '../../../../world/water/waterData';
 
@@ -64,6 +65,14 @@ export function channelsNear(
   });
 }
 
+/** How far from a tile, `n` cells of `cell` m wide, `sheetReach` asks `channelsNear` (m). */
+export const reachMargin = (cell: number): number => WATER_DATA.pad * cell;
+/** How far from its middle it asks for ponds (m). */
+export const reachPonds = (n: number, cell: number): number =>
+  0.75 * (n + 2 * WATER_DATA.pad) * cell;
+/** How far from a tile `openShore` asks `channelsNear` (m). */
+export const SHORE_MARGIN = 0.5 * CHANNEL_SECTION.widest + 12;
+
 /** The blocks of tile `k`'s `(n + 2·pad)²` cells that channels, ponds, lakes or the sea reach. */
 export function sheetReach(
   k: TileKey,
@@ -102,7 +111,7 @@ export function sheetReach(
       }
   };
 
-  const ids = channelsNear(k, input, pad * cell);
+  const ids = channelsNear(k, input, reachMargin(cell));
   const { data } = input.source.segments;
   const d = new Vec3d();
   for (const s of ids) {
@@ -112,7 +121,7 @@ export function sheetReach(
     mark(ax, ay, bx, by, cells(HALF * Math.max(data[o + 6]!, data[o + 7]!) + REACH.beside));
   }
   const middle = cellDirection(k, n, n / 2, n / 2);
-  for (const p of input.pools?.(middle, 0.75 * width * cell) ?? []) {
+  for (const p of input.pools?.(middle, reachPonds(n, cell)) ?? []) {
     const [x, y] = place(d.set(...p.point).normalize());
     mark(x, y, x, y, cells(1.2 * p.radius + REACH.beside));
   }
@@ -154,7 +163,7 @@ export function openShore(
   input: Pick<WaterDataInput, 'radius' | 'source'>,
 ): Float32Array {
   const { radius } = input;
-  const ids = channelsNear(k, input, 0.5 * CHANNEL_SECTION.widest + 12);
+  const ids = channelsNear(k, input, SHORE_MARGIN);
   const W = n + 2 * border;
   if (ids.length === 0) return new Float32Array(W * W).fill(1);
   const { data } = input.source.segments;
@@ -209,5 +218,107 @@ export function openShore(
       const hi = share[o + m]! + (share[o + m + 1]! - share[o + m]!) * (x - a);
       out[q] = lo + (hi - lo) * (y - b);
     }
+  return out;
+}
+
+/** How the channels lie on the cells of a face. */
+export interface FallWater {
+  /** Distance past the nearest channel's edge (m), negative within it; far off where none is. */
+  past: Float32Array;
+  /** That channel's half-width (m), 0 where no fall is near. */
+  half: Float32Array;
+  /** The lip's and the foot's level (m) of the fall that reaches the cell; `upper` under `lower`: none. */
+  upper: Float32Array;
+  lower: Float32Array;
+}
+/** A fall whose edge lies within this (m) of a cell reaches it, and within this many cells. */
+const BESIDE_FALL = [6, 2.5] as const;
+/** To each side of a fall its rivers' water comes down within this many of its half-widths. */
+const BROADER = 2.5;
+/** Water that falls more than this (m/m) along its channel is a fall, whatever the plan calls it. */
+const FALLING = 1;
+
+/**
+ * The channels on the cells marked in `steep` of tile `k`, `border` cells round it included, by the
+ * edge the terrain paints a fall to: the distance to the channel's line against its ragged
+ * half-width, whatever the ground does.
+ */
+export function fallWater(
+  k: TileKey,
+  n: number,
+  border: number,
+  input: Pick<WaterDataInput, 'radius' | 'source'>,
+  steep: ArrayLike<number>,
+): FallWater {
+  const { radius, source } = input;
+  const W = n + 2 * border;
+  const count = W * W;
+  const out: FallWater = {
+    past: new Float32Array(count).fill(1e6),
+    half: new Float32Array(count),
+    upper: new Float32Array(count).fill(-1e6),
+    lower: new Float32Array(count).fill(1e6),
+  };
+  let any = false;
+  for (let q = 0; q < count && !any; q++) any = steep[q] === 1;
+  if (!any) return out;
+  const cell = ((Math.PI / 2) * radius) / (n * 2 ** k.level);
+  const ids = channelsNear(k, input, reachMargin(cell));
+  // Read after the listing, which may build streams.
+  const { data } = source.segments;
+  const { extra } = source;
+  const falls = ids.map((s) => {
+    const o = s * RIVER_SEGMENT_FIELDS;
+    if ((extra[s * EXTRA_FIELDS + EX.type]! & EX_FLAGS.fall) !== 0) return true;
+    const [x, y, z] = [0, 1, 2].map((a) => data[o + 3 + a]! - data[o + a]!) as [
+      number,
+      number,
+      number,
+    ];
+    const run = Math.sqrt(x * x + y * y + z * z) * radius;
+    return Math.abs(data[o + 10]! - data[o + 11]!) > FALLING * run;
+  });
+  if (!falls.includes(true)) return out;
+  const beside = Math.max(BESIDE_FALL[0], BESIDE_FALL[1] * cell);
+  const d = new Vec3d();
+  for (let q = 0; q < count; q++) {
+    if (!steep[q]) continue;
+    cellDirection(k, n, (q % W) - border, Math.floor(q / W) - border, d);
+    for (let l = 0; l < ids.length; l++) {
+      const s = ids[l]!;
+      const o = s * RIVER_SEGMENT_FIELDS;
+      const e = s * EXTRA_FIELDS;
+      if ((extra[e + EX.type]! & EX_FLAGS.dry) !== 0) continue;
+      const ux = data[o + 3]! - data[o]!;
+      const uy = data[o + 4]! - data[o + 1]!;
+      const uz = data[o + 5]! - data[o + 2]!;
+      const px = d.x - data[o]!;
+      const py = d.y - data[o + 1]!;
+      const pz = d.z - data[o + 2]!;
+      const long = Math.max(ux * ux + uy * uy + uz * uz, 1e-30);
+      const along = (px * ux + py * uy + pz * uz) / long;
+      const t = Math.min(1, Math.max(0, along));
+      const far = Math.sqrt((px - t * ux) ** 2 + (py - t * uy) ** 2 + (pz - t * uz) ** 2) * radius;
+      const line = 0.5 * (data[o + 6]! + (data[o + 7]! - data[o + 6]!) * t);
+      const least = far - 1.2 * line;
+      // The reaches above and below a fall can be wider than the plan's fall between them, and
+      // their water comes down beside it, on a face that need not stand square to its line.
+      const ahead = Math.abs(along - t) * Math.sqrt(long) * radius;
+      const over = falls[l] && far <= BROADER * line && ahead <= beside + 0.5 * far;
+      if (least > beside && least > out.past[q]! && !over) continue;
+      const turns = extra[e + EX.turnsA]! + (extra[e + EX.turnsB]! - extra[e + EX.turnsA]!) * t;
+      const half = line * raggedEdge(turns, extra[e + EX.phase]!);
+      const past = far - half;
+      if (past < out.past[q]!) {
+        out.past[q] = past;
+        out.half[q] = half;
+      }
+      if (!falls[l] || (past > beside && !over)) continue;
+      out.upper[q] = Math.max(out.upper[q]!, data[o + 10]!, data[o + 11]!);
+      out.lower[q] = Math.min(out.lower[q]!, data[o + 10]!, data[o + 11]!);
+    }
+    // The same in every tile, whether it knows of another fall or not.
+    if (out.upper[q]! < out.lower[q]!) out.half[q] = 0;
+  }
   return out;
 }

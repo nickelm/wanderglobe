@@ -7,7 +7,7 @@ export const PEOPLE_WORDS: Readonly<Record<string, string>> = {
   dvarg: 'Short and broad, heavy of bone.',
   alv: 'Tall and narrow, with long limbs.',
   vatte: 'The smallest, with big ears and quick hands.',
-  troll: 'Huge and slow, with bark for skin and moss on its back.',
+  troll: 'Huge and strong, with bark for skin and moss on its back.',
 };
 
 export const FRAME_WORDS = { masculine: 'Masculine', feminine: 'Feminine' } as const;

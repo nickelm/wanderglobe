@@ -43,6 +43,8 @@ export interface SwingMade {
   readonly attributes: Attributes;
   /** The weapons' damage a second, before speed, hands and attribute weigh in. */
   readonly perSecond: number;
+  /** What its bearer's level makes of what a style adds; 1 when left out. */
+  readonly styles?: number;
 }
 
 /** Whether an item type's id is a weapon the rules know. */

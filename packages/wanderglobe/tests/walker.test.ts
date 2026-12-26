@@ -49,4 +49,23 @@ describe('the walker', () => {
     w.pose(1, target());
     expect(w.renderHeading).toBeCloseTo(w.heading, 9);
   });
+
+  it('is drawn on the ground a tide bares, and over a sea it swims in', () => {
+    const t = target();
+    const over = (w: Walker) => {
+      w.pose(1, t);
+      return [w.renderBase, t.pos.length() - R - 1.62, w.feet().length() - R];
+    };
+    const w = new Walker(R);
+    w.body.place(start, 0);
+    w.groundAt = () => -2;
+    for (let k = 0; k < 240; k++) w.step(1 / 120);
+    expect(w.body.height).toBe(-2);
+    // The mean sea by default, whatever the ground.
+    for (const h of over(w)) expect(h).toBeCloseTo(0, 6);
+    w.seaAt = () => -Infinity;
+    for (const h of over(w)) expect(h).toBeCloseTo(-2, 6);
+    w.seaAt = () => 1.5;
+    for (const h of over(w)) expect(h).toBeCloseTo(1.5, 6);
+  });
 });

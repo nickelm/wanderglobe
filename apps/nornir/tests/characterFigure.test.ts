@@ -74,7 +74,7 @@ function outfit(
   return generateOutfit(
     {
       stream: rng(SEED, `test/outfit/${people}/${key}`),
-      level: 30,
+      level: 15,
       style: deriveStyle(SEED, `test/${key}`),
       weapon,
       ...(weight ? { weight } : {}),

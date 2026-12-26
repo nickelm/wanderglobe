@@ -1,0 +1,544 @@
+/**
+ * The materials of the grown settlements (P-065): one for the merged shells of a cell's houses
+ * and one for instanced parts and trees. Both read the same packed vertex (28 bytes in five
+ * buffers, within WebGPU's eight) and share one shading, so a part looks the same whether it was
+ * merged or not.
+ *
+ * - **Vertex.** `position` (m, about the cell's origin, or the part frame), `kitNormal` (its w
+ *   marks a pane: 0 none, about 0.5 a window, 1 a lantern), `kitColor` (the square root of the
+ *   linear color, 8 bits; w the tint group of an instanced part), `kitUv` (m across the face and
+ *   up it, over `UV_SPAN`) and `kitId` (painted material, the pane's share of the lighting level at
+ *   which it lights, soot, moss; bytes over 255).
+ * - **Color.** The tinted color times the painted material's tone (`materialTone`), darkened by
+ *   soot, greened by moss where water stays, wet in rain and white on faces that look up where
+ *   the ground is white (`KitWeather`).
+ * - **Panes** are warm by day: oiled hide in amber, with a little light from the room. After dusk
+ *   those whose share lies under the settlement's lighting level glow.
+ * - **Light.** The buildings' ramp (`RAMP.ground`), and the lit ground's light thrown back up on
+ *   walls and eaves, so that the side turned from the sun keeps its color.
+ * - **Bands.** Every mesh carries the distances over which it fades in and out
+ *   (`KitMeshState.band`); two levels that share a stretch of distance draw complementary pixels
+ *   of one screen-space dither.
+ * - **Shadow.** `castShadowPositionNode` moves vertices only: no air, no bands, so a level casts
+ *   for the nearer level that stands in for it (grownLayer.ts).
+ */
+import { DoubleSide, MeshBasicNodeMaterial, Vector4 } from 'three/webgpu';
+import type { Node, Object3D } from 'three/webgpu';
+import {
+  abs,
+  attribute,
+  clamp,
+  cross,
+  Discard,
+  dot,
+  float,
+  floor,
+  Fn,
+  If,
+  int,
+  length,
+  max,
+  mix,
+  modelWorldMatrix,
+  mod,
+  normalize,
+  positionWorld,
+  select,
+  sin,
+  smoothstep,
+  step,
+  uniform,
+  uniformArray,
+  varying,
+  varyingProperty,
+  vec2,
+  vec3,
+  vec4,
+} from 'three/tsl';
+import type { ClimateTexture } from '../../common/climateTexture';
+import { UV_SPAN } from '../../common/kit/cellMesh';
+import { materialTone } from '../../common/models/materialPaint';
+import { canopyLight } from '../forest/canopyPaint';
+import { foliage } from '../forest/foliage';
+import { leafTone, leanedNormal, pixelFootprint } from '../forest/forestPaint';
+import { screenDither } from '../forest/impostorMaterial';
+import { nightFactor } from '../infra/roadShading';
+import { CROWN_RECEIVE } from '../lighting/objectShadow';
+import { RAMP } from '../lighting/planetLighting';
+import type { PlanetLighting } from '../lighting/planetLighting';
+import type { LandShading } from '../terrain/landShading';
+import type { RoomLight } from './roomLight';
+
+type F = Node<'float'>;
+type V2 = Node<'vec2'>;
+type V3 = Node<'vec3'>;
+type V4 = Node<'vec4'>;
+
+/** Tuning of the look (linear colors, shares and strengths). */
+export const KIT_LOOK = {
+  /** A window's light after dusk, and the day's light from the room behind it. */
+  glow: [1, 0.4, 0.1] as const,
+  window: 0.7,
+  lantern: 2,
+  room: 0.16,
+  /** The unlit panes' own light at night: dark, but not a hole. */
+  ember: 0.012,
+  /** What is left of an unlit pane's own color at night: a dark opening in a pale wall. */
+  dark: 0.35,
+  soot: [0.018, 0.015, 0.013] as const,
+  moss: [0.1, 0.14, 0.045] as const,
+  /** The ground's albedo that throws light back up, and how much of it reaches a wall. */
+  bounceAlbedo: [0.2, 0.18, 0.13] as const,
+  bounce: 0.75,
+  /** The least share of the sun's light on a face turned from it, as the forest's trunks have. */
+  fill: 0.2,
+} as const;
+
+/** Snow, rain and the season at a place, from the terrain's own rules (`landWeather`). */
+export interface KitWeather {
+  /** Snow lying on level surfaces, 0..1, at unit `up` and `height` (m over the sphere). */
+  snow(up: V3, height: F): F;
+  snowColor: V3;
+  wet(albedo: V3): V3;
+  /** The temperature (°C) that turns a planted tree's leaves. */
+  leaves(up: V3, height: F): F;
+}
+
+/** The weather the terrain shows: the same snow line, wetness and season. */
+export function landWeather(land: LandShading, climate: ClimateTexture): KitWeather {
+  const temperature = (up: V3, height: F) =>
+    land.surfaceTemperature(climate.sample(up), height, up);
+  return {
+    snow: (up, height) =>
+      land.snowCover(
+        temperature(up, height).add(land.snowLineShift({ up })) as F,
+        float(0) as F,
+        climate.sample(up).z as F,
+      ),
+    snowColor: land.snowColor as unknown as V3,
+    wet: (albedo) => land.wet(albedo),
+    leaves: (up, height) => land.plantedTemperature(climate.sample(up), height, up),
+  };
+}
+
+/** What a mesh of these materials carries in `userData.kit`. */
+export interface KitMeshState {
+  /** Fades in from x to y and out from z to w (m from the eye). */
+  band: Vector4;
+  /** The settlement's lighting level, 0..1 (shells; instances have it in their slot). */
+  level: number;
+}
+
+/** A band that draws at every distance. */
+export const ALWAYS = () => new Vector4(-2, -1, 1e8, 2e8);
+
+const OPEN = ALWAYS();
+const stateOf = (o: Object3D | null): KitMeshState | undefined =>
+  (o?.userData as { kit?: KitMeshState } | undefined)?.kit;
+
+/** The band of the mesh being drawn. */
+function bandUniform(): V4 {
+  return uniform(OPEN.clone()).onObjectUpdate(
+    ({ object }) => stateOf(object as Object3D | null)?.band ?? OPEN,
+  ) as unknown as V4;
+}
+
+/** Drops the pixels of a fragment at `dist` that another level draws. */
+function applyBand(band: V4, dist: F): void {
+  const n = screenDither(0).toVar();
+  const enter = smoothstep(band.x, band.y, dist);
+  const leave = smoothstep(band.z, band.w, dist);
+  If(n.greaterThanEqual(enter).or(n.lessThan(leave)), () => {
+    Discard();
+  });
+}
+
+/** A smooth blotch, −1..1, over a face's coordinates (m), its own in each house. */
+function blotch(uv: V2, seed: F): F {
+  const a = uv.x.mul(1.7).add(seed.mul(41));
+  const b = uv.y.mul(1.9).add(seed.mul(17));
+  return sin(a.add(sin(b.mul(1.3)).mul(1.6)))
+    .mul(sin(b.add(sin(a.mul(0.7)).mul(1.8))))
+    .add(sin(a.mul(3.1).add(b.mul(2.3))).mul(0.35))
+    .div(1.35) as F;
+}
+
+/** What both materials hand to the shading. */
+interface Surface {
+  color: V3;
+  normal: V3;
+  uv: V2;
+  /** Material, the pane's lighting share, soot, moss. */
+  id: V4;
+  pane: F;
+  snow: F;
+  /** The settlement's lighting level. */
+  level: F;
+  inscatter: V3;
+  transmittance: V3;
+}
+
+/** The lit surface of a built part. Call it in the fragment stage, in uniform control flow. */
+function shadeBuilt(
+  L: PlanetLighting,
+  weather: KitWeather | null,
+  s: Surface,
+  room: RoomLight | null,
+): V3 {
+  const relative = positionWorld as unknown as V3;
+  const at = L.at(relative, s.normal);
+  const up = at.up;
+  const facing = dot(s.normal, up).toVar();
+  const isPane = step(0.25, s.pane).toVar();
+  const seed = s.id.y;
+  const spots = blotch(s.uv, seed).toVar();
+  const tone = materialTone(s.id.x.mul(255) as F, s.uv);
+  let albedo = s.color.mul(tone) as V3;
+  // Moss creeps over what looks up and over the foot of stone, in patches.
+  const mossy = s.id.w
+    .mul(smoothstep(-0.15, 0.75, facing).mul(0.75).add(0.25))
+    .mul(smoothstep(float(0.75).sub(s.id.w.mul(1.1)), 1.0, spots.mul(0.5).add(0.5)));
+  albedo = mix(albedo, vec3(...KIT_LOOK.moss).mul(tone), clamp(mossy, 0, 0.9)) as V3;
+  const sooty = s.id.z.mul(smoothstep(-0.9, 0.5, spots.add(s.id.z.mul(1.4)).sub(0.7)));
+  albedo = mix(albedo, vec3(...KIT_LOOK.soot).add(albedo.mul(0.06)), clamp(sooty, 0, 0.97)) as V3;
+  if (weather) {
+    albedo = weather.wet(albedo);
+    const lies = s.snow.mul(smoothstep(0.28, 0.55, facing.add(spots.mul(0.06))));
+    albedo = mix(albedo, weather.snowColor, lies.mul(0.95).mul(float(1).sub(isPane))) as V3;
+  }
+  // The room's own light by day; at night the lit panes, and a trace in the others.
+  const night = nightFactor(up, L.sunDirection as unknown as V3);
+  const lantern = step(0.75, s.pane);
+  const lit = step(s.id.y, s.level.mul(0.999)).mul(step(0.001, s.level));
+  const share = float(1).sub(s.id.z);
+  const strength = mix(float(KIT_LOOK.window), float(KIT_LOOK.lantern), lantern);
+  const after = night.mul(mix(float(KIT_LOOK.ember), strength, lit));
+  // Brighter in the pane's middle, where the hearth shows through.
+  const glow = vec3(...KIT_LOOK.glow)
+    .mul(s.color.mul(0.6).add(0.4))
+    .mul(after)
+    .mul(share)
+    .mul(isPane);
+  const behind = s.color.mul(at.sky).mul(KIT_LOOK.room).mul(isPane).mul(share);
+  // The ground below throws the light it takes back up, more on eaves than on walls.
+  const ground = L.shadeDiffuse(
+    vec3(...KIT_LOOK.bounceAlbedo) as V3,
+    up,
+    relative,
+    at,
+    RAMP.ground,
+  );
+  const bounce = albedo.mul(ground).mul(float(0.5).sub(facing.mul(0.5)).mul(KIT_LOOK.bounce));
+  albedo = albedo.mul(mix(float(1), float(KIT_LOOK.dark), night.mul(isPane))) as V3;
+  const lightOn = L.shadeDiffuse(albedo, s.normal, relative, at, RAMP.ground);
+  // Dark timber turned from the sun stays timber: light from the walls across the street.
+  const least = facing.mul(0.225).add(0.775).mul(KIT_LOOK.fill);
+  const fill = albedo
+    .mul(at.sunlight)
+    .mul(max(least.sub(max(dot(s.normal, L.sunDirection), 0)), 0));
+  const outside = lightOn.add(fill).add(bounce) as V3;
+  const inside = room?.shade(relative, s.normal);
+  const taken = inside
+    ? (outside.mul(inside.outdoors).add(albedo.mul(inside.warm)) as V3)
+    : outside;
+  return L.applyAerial(taken.add(glow).add(behind) as V3, s.inscatter, s.transmittance);
+}
+
+/** Per-vertex snow and the air between a vertex and the eye, into varyings. */
+function vertexAir(L: PlanetLighting, weather: KitWeather | null, prefix: string) {
+  const inscatter = varyingProperty('vec3', `v${prefix}Inscatter`);
+  const transmittance = varyingProperty('vec3', `v${prefix}Transmittance`);
+  const snow = varyingProperty('float', `v${prefix}Snow`);
+  return {
+    inscatter: inscatter as V3,
+    transmittance: transmittance as V3,
+    snow: snow as F,
+    assign(relative: V3) {
+      const ap = L.atmosphere.aerialPerspective(relative, 6, true);
+      inscatter.assign(ap.inscatter);
+      transmittance.assign(ap.transmittance);
+      const p = L.planetPosition(relative);
+      const r = length(p);
+      snow.assign(weather ? weather.snow(p.div(r) as V3, r.sub(L.radius) as F) : float(0));
+    },
+  };
+}
+
+/**
+ * The merged shells' material. With `ground`, for paving and steps on the terrain: drawn a little
+ * toward the eye, and lifted with distance, where the terrain's mesh is coarser than the ground
+ * the paving was laid on.
+ */
+export function shellMaterial(
+  L: PlanetLighting,
+  weather: KitWeather | null,
+  ground = false,
+  room: RoomLight | null = null,
+): MeshBasicNodeMaterial {
+  const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+  m.name = ground ? 'kitGround' : 'kitShell';
+  if (ground) {
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = -2;
+    m.polygonOffsetUnits = -4;
+  }
+  const band = bandUniform();
+  const level = uniform(1).onObjectUpdate(
+    ({ object }) => stateOf(object as Object3D | null)?.level ?? 1,
+  );
+  const air = vertexAir(L, weather, ground ? 'KitGround' : 'KitShell');
+  const local = attribute('position', 'vec3') as V3;
+  m.positionNode = Fn(() => {
+    const relative = modelWorldMatrix.mul(vec4(local, 1)).xyz as V3;
+    air.assign(relative);
+    if (!ground) return local;
+    const up = normalize(L.planetPosition(relative));
+    return local.add(up.mul(clamp(length(relative).sub(30).mul(0.0012), 0, 0.25)));
+  })();
+  m.castShadowPositionNode = local;
+  const packed = attribute('kitNormal', 'vec4') as V4;
+  const vNormal = varying(packed, 'vKitNormal') as V4;
+  const raw = attribute('kitColor', 'vec4') as V4;
+  const vColor = varying(raw.xyz.mul(raw.xyz), 'vKitColor') as V3;
+  const vUv = varying(attribute('kitUv', 'vec2').mul(UV_SPAN), 'vKitUv') as V2;
+  const vId = varying(attribute('kitId', 'vec4'), 'vKitId') as V4;
+  m.colorNode = Fn(() => {
+    applyBand(band, length(positionWorld) as F);
+    return shadeBuilt(
+      L,
+      weather,
+      {
+        color: vColor,
+        normal: normalize(vNormal.xyz) as V3,
+        uv: vUv,
+        id: vId,
+        pane: vNormal.w as F,
+        snow: air.snow,
+        level: level as unknown as F,
+        inscatter: air.inscatter,
+        transmittance: air.transmittance,
+      },
+      room,
+    );
+  })();
+  return m;
+}
+
+// ---- Instances ---------------------------------------------------------------------------------
+
+/** Slots of an instanced material's offsets: cells that hold instances at a time. */
+export const KIT_SLOT_COUNT = 384;
+
+/**
+ * An instance's floats: position about its cell's origin (3), slot; rotation from the part frame
+ * to the planet's axes (quaternion, 4); scale (3), rise over run along the part's x; the three
+ * tint groups and the state, each three bytes in a float; the distance it is drawn to, how deep
+ * its foot goes under its own height, the share of its panes that light, and how late they burn.
+ */
+export const KIT_INSTANCE = {
+  stride: 20,
+  slotAt: 3,
+  fields: [
+    { name: 'iAt', size: 4, at: 0 },
+    { name: 'iTurn', size: 4, at: 4 },
+    { name: 'iSize', size: 4, at: 8 },
+    { name: 'iTint', size: 4, at: 12 },
+    { name: 'iMore', size: 4, at: 16 },
+  ],
+} as const;
+
+/** The largest color an instanced part's vertex holds: wear may lighten a tint a little. */
+export const PART_COLOR_MAX = 1.6;
+
+/** Three bytes as one float, exact. */
+export function pack3(a: number, b: number, c: number): number {
+  const q = (v: number) => Math.min(255, Math.max(0, Math.round(v * 255)));
+  return q(a) * 65536 + q(b) * 256 + q(c);
+}
+/** A linear color as `pack3` of its square roots, as the vertex colors are kept. */
+export function packColor(c: readonly number[]): number {
+  return pack3(Math.sqrt(c[0]!), Math.sqrt(c[1]!), Math.sqrt(c[2]!));
+}
+const unpack3 = (v: F): V3 =>
+  vec3(floor(v.div(65536)), mod(floor(v.div(256)), 256), mod(v, 256)).div(255) as V3;
+const unpackColor = (v: F): V3 => {
+  const c = unpack3(v);
+  return c.mul(c) as V3;
+};
+
+const turned = (q: V4, v: V3): V3 =>
+  v.add(cross(q.xyz, cross(q.xyz, v).add(v.mul(q.w))).mul(2)) as V3;
+
+/** The offsets of the instanced materials' cells from the eye, and their lighting (w; under 0 hidden). */
+export class KitSlots {
+  readonly values = Array.from({ length: KIT_SLOT_COUNT }, () => new Vector4(0, 0, 0, -1));
+  readonly node = uniformArray(this.values, 'vec4');
+  private readonly free = Array.from({ length: KIT_SLOT_COUNT }, (_, i) => KIT_SLOT_COUNT - 1 - i);
+
+  /** A slot, hidden until its offset is set, or −1 when none is left. */
+  take(): number {
+    const s = this.free.pop() ?? -1;
+    if (s >= 0) this.values[s]!.set(0, 0, 0, -1);
+    return s;
+  }
+
+  give(slot: number): void {
+    if (slot < 0) return;
+    this.values[slot]!.set(0, 0, 0, -1);
+    this.free.push(slot);
+  }
+
+  get used(): number {
+    return KIT_SLOT_COUNT - this.free.length;
+  }
+}
+
+/** The instance transform, shared by the drawn and the shadow's vertex. */
+function instanceNodes(slots: KitSlots) {
+  const iAt = attribute('iAt', 'vec4') as V4;
+  const q = attribute('iTurn', 'vec4') as V4;
+  const size = attribute('iSize', 'vec4') as V4;
+  const more = attribute('iMore', 'vec4') as V4;
+  const slot = slots.node.element(int(max(iAt.w, 0))) as unknown as V4;
+  const local = attribute('position', 'vec3') as V3;
+  const center = slot.xyz.add(iAt.xyz) as V3;
+  const place = (): V3 => {
+    const p = local.mul(size.xyz);
+    // Along the part's x the ground rises: the part is sheared up it, its foot sunk under it.
+    const sunk = select(local.y.lessThan(0.05), more.y, float(0));
+    const sheared = vec3(p.x, p.y.add(p.x.mul(size.w)).sub(sunk), p.z);
+    return center.add(turned(q, sheared as V3)) as V3;
+  };
+  // Zeroed instances have no size; hidden cells a negative level; far ones lie past their reach.
+  const shown = (reach: F): Node<'bool'> =>
+    abs(size.x)
+      .greaterThan(0)
+      .and(slot.w.greaterThanEqual(0))
+      .and(length(center).lessThan(reach)) as unknown as Node<'bool'>;
+  return { iAt, q, size, more, slot, local, center, place, shown };
+}
+
+export type InstanceFamily = 'built' | 'tree';
+
+/** The instanced parts' material, or, as `tree`, the trees', hedges' and plants'. */
+export function instanceMaterial(
+  L: PlanetLighting,
+  weather: KitWeather | null,
+  slots: KitSlots,
+  family: InstanceFamily = 'built',
+  room: RoomLight | null = null,
+): MeshBasicNodeMaterial {
+  const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+  m.name = family === 'tree' ? 'kitTree' : 'kitPart';
+  const band = bandUniform();
+  const air = vertexAir(L, weather, family === 'tree' ? 'KitTree' : 'KitPart');
+  const I = instanceNodes(slots);
+  const tint = attribute('iTint', 'vec4') as V4;
+  m.positionNode = Fn(() => {
+    const p = I.place().toVar();
+    air.assign(p as V3);
+    return select(I.shown(I.more.x as F), p, I.center);
+  })();
+  // Shadows reach 120 m; the band is the drawn frame's alone.
+  m.castShadowPositionNode = Fn(() =>
+    select(I.shown(I.more.x as F), I.place(), I.center),
+  )() as unknown as Node;
+  const packed = attribute('kitNormal', 'vec4') as V4;
+  // A normal goes by the inverse of the scale and of the shear.
+  const n0 = packed.xyz.div(select(I.size.x.equal(0), vec3(1), I.size.xyz));
+  const sheared = vec3(n0.x.sub(n0.y.mul(I.size.w)), n0.y, n0.z) as V3;
+  const vNormal = varying(
+    vec4(turned(I.q, normalize(sheared) as V3), packed.w),
+    'vPartNormal',
+  ) as V4;
+  const raw = attribute('kitColor', 'vec4') as V4;
+  const group = raw.w.mul(3);
+  const own = select(
+    group.lessThan(0.5),
+    vec3(1),
+    select(
+      group.lessThan(1.5),
+      unpackColor(tint.x as F),
+      select(group.lessThan(2.5), unpackColor(tint.y as F), unpackColor(tint.z as F)),
+    ),
+  );
+  const vColor = varying(raw.xyz.mul(raw.xyz).mul(PART_COLOR_MAX).mul(own), 'vPartColor') as V3;
+  const state = unpack3(tint.w as F);
+  const id0 = attribute('kitId', 'vec4') as V4;
+  // The level at which the pane lights (`paneThreshold`): its own hash over the share of panes
+  // that do, less in a house that stays up late.
+  const least = state.x.div(max(I.more.z, 0.004)) as F;
+  const threshold = select(least.lessThan(1), least.mul(I.more.w), float(1));
+  const lantern = packed.w.greaterThan(0.75);
+  const vId = varying(
+    vec4(id0.x, select(lantern, float(0), threshold), state.y, state.z),
+    'vPartId',
+  ) as V4;
+  const vUv = varying(attribute('kitUv', 'vec2').mul(UV_SPAN), 'vPartUv') as V2;
+  const vLocal = varying(vec4(I.local.mul(I.size.xyz), I.slot.w), 'vPartLocal') as V4;
+  const vSeed = varying(vec2(state.x, 0), 'vPartSeed') as V2;
+  m.colorNode = Fn(() => {
+    applyBand(band, length(positionWorld) as F);
+    const normal = normalize(vNormal.xyz) as V3;
+    if (family === 'tree') {
+      const seed = vSeed.x as F;
+      const crown = clamp(vColor.y.sub(vColor.x).mul(20), 0, 1).toVar() as unknown as F;
+      const footprint = pixelFootprint(length(positionWorld) as F);
+      const leaf = leafTone(vLocal.xyz as V3, footprint, seed.mul(6.28) as F);
+      const relative = positionWorld as unknown as V3;
+      const up = normalize(L.planetPosition(relative)) as V3;
+      let albedo = vColor.mul(mix(float(1), leaf.tone, crown)) as V3;
+      if (weather) {
+        const p = L.planetPosition(relative);
+        const t = weather.leaves(up, length(p).sub(L.radius) as F);
+        const value = clamp(dot(vColor, vec3(0.2126, 0.7152, 0.0722)).div(0.09), 0.35, 1.8);
+        albedo = mix(
+          albedo,
+          foliage(albedo, t, seed.mul(0.9) as F, value as F),
+          crown.mul(vId.z.greaterThan(0.5).select(float(0), float(1))),
+        ) as V3;
+        albedo = weather.wet(albedo);
+        const lies = air.snow.mul(smoothstep(0.05, 0.4, dot(normal, up)));
+        albedo = mix(albedo, weather.snowColor, lies.mul(crown).mul(0.95)) as V3;
+      }
+      // The leaf clusters' domes, in the planet's axes: a tree's lean reads the same from any side.
+      const n = leanedNormal(
+        normal,
+        leaf.lean.mul(crown) as V3,
+        vec3(1, 0, 0) as V3,
+        vec3(0, 1, 0) as V3,
+        vec3(0, 0, 1) as V3,
+      );
+      const at = L.at(relative, n, mix(float(1), CROWN_RECEIVE, crown) as F);
+      const lit = canopyLight(
+        L,
+        albedo,
+        n,
+        relative,
+        at,
+        normalize(positionWorld.negate()) as V3,
+        0.25,
+        leaf.s,
+        crown,
+      );
+      return L.applyAerial(lit, air.inscatter, air.transmittance);
+    }
+    return shadeBuilt(
+      L,
+      weather,
+      {
+        color: vColor,
+        normal,
+        uv: vUv,
+        id: vId,
+        pane: vNormal.w as F,
+        snow: air.snow,
+        level: max(vLocal.w, 0) as F,
+        inscatter: air.inscatter,
+        transmittance: air.transmittance,
+      },
+      room,
+    );
+  })();
+  return m;
+}

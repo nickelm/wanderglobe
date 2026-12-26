@@ -7,6 +7,7 @@ import type { TileKey } from '../src/core/tiles';
 import type { Vec3d } from '../src/core/vec3d';
 import { buildSheet } from '../src/render/world/water/surface/sheetMesh';
 import type { SheetMesh } from '../src/render/world/water/surface/sheetMesh';
+import { shoreFields } from '../src/render/world/water/surface/shoreField';
 import { TerrainEdits } from '../src/world/edits/terrainEdits';
 import { ChannelType } from '../src/world/water/types';
 import {
@@ -92,4 +93,19 @@ export function builtAt(k: TileKey): Built {
   let b = made.get(id);
   if (!b) made.set(id, (b = build(k)));
   return b;
+}
+
+/**
+ * The tile with waves running in, on an open coast of `strength` m; its shore is the sample's, on
+ * the fields' own lattice.
+ */
+export function buildOnCoast(k: TileKey, strength: number, n = 64): SheetMesh | null {
+  const { cells, shown } = build(k, n);
+  const range = [RANGE, RANGE, RANGE, RANGE];
+  const fields = shoreFields(k, n, cells.border, R, { height: ground }, range);
+  const waves = fields && {
+    distance: fields.distance,
+    strength: Array(4).fill(strength) as number[],
+  };
+  return buildSheet(cells, R, shown, undefined, undefined, undefined, waves);
 }

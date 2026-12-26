@@ -356,3 +356,47 @@ describe('horizon range', () => {
     }
   });
 });
+
+describe('the horizon of a sea sunk by the ebb', () => {
+  const up = new Vec3d(0.3, 0.55, 0.78).normalize();
+  const north = new Vec3d(0, 1, 0).addScaled(up, -up.y).normalize();
+  const sunk = 1.5;
+  /** A view from `h` m over the mean sea, over open water sunk by 1.43 m. */
+  const over = (h: number, by: number | undefined): LodView => ({
+    ...viewAt(500),
+    eye: up.clone().scale(R + h),
+    forward: north,
+    up,
+    ...(by === undefined ? {} : { sunk: by }),
+  });
+  const select = (v: LodView) => selectTiles(v, always, DEFAULT_LOD, () => [-(v.sunk ?? 0), 0]);
+  const reaches = (v: LodView, m: number) => {
+    const d = up
+      .clone()
+      .scale(Math.cos(m / R))
+      .addScaled(north, Math.sin(m / R));
+    return select(v).draw.some((x) => tileAngularDistance(tileQuad(x.tile), d) === 0);
+  };
+
+  it('draws the sea out to its horizon, from under the mean sea as from over it', () => {
+    for (const h of [-0.9, -0.4, -0.01, 0, 0.01, 0.1, 0.6, 1.1]) {
+      const v = over(h, sunk);
+      const eye = h + 1.43;
+      // The drawn sea's horizon lies nearer than the bounds', which are rounded outward.
+      const horizon = Math.sqrt(2 * R * eye);
+      for (let m = 10; m < horizon; m += 40) expect(reaches(v, m), `${h} m, ${m} m`).toBe(true);
+      // And no more than that: a few tiles, not the whole planet's.
+      expect(select(v).draw.length, `${h} m`).toBeLessThan(60);
+      expect(selectionRange(v)).toBeLessThan(6000 + Math.sqrt(2 * R * 1500) * 1.2);
+    }
+  });
+
+  it('is the mean sea’s where nothing has sunk', () => {
+    for (const h of [0.5, 2, 40, 3000]) {
+      expect(horizonRange(over(h, 0))).toBe(horizonRange(over(h, undefined)));
+      const [a, b] = [select(over(h, 0)), select(over(h, undefined))];
+      expect(a.draw).toEqual(b.draw);
+      expect(a.keep).toEqual(b.keep);
+    }
+  });
+});

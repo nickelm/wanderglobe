@@ -53,6 +53,7 @@ import type { CharacterGround, CharacterTuning } from '../character/controller';
 import type { BodyObstacles, KinematicBody } from '@nickelm/wanderglobe/body';
 import type { Combat, CombatEvent, Fighter, FighterSpec } from '../combat';
 import { along } from '../foes/steer';
+import { PLAIN, shareAt } from '../classes';
 import { JATTEVARG, LEADER, WOLVES } from './numbers';
 import type { LeaderNumbers, WolfNumbers } from './numbers';
 
@@ -222,6 +223,14 @@ function frameAt(p: Readonly<Vec3d>): void {
   north.copy(p).cross(east);
 }
 
+/** What a pack is spawned with. */
+export interface PackOptions {
+  /** With a jättevarg above it. */
+  leader?: boolean;
+  /** The level of all of them, the place's to say (D-1238); the tables' own when left out. */
+  level?: number;
+}
+
 export class Wolves {
   /** The wolves' numbers, and the pack's. */
   readonly n: WolfNumbers;
@@ -248,7 +257,7 @@ export class Wolves {
   private packCount = 0;
   private events: WolfEvent[] = [];
   /** What was spawned since the last clear, for the reset: a pack that fell whole too. */
-  private placed: { home: Vec3d; size: number; leader: boolean }[] = [];
+  private placed: { home: Vec3d; size: number; opts: PackOptions }[] = [];
 
   constructor(opts: WolvesOptions) {
     this.n = opts.numbers ?? WOLVES;
@@ -313,9 +322,11 @@ export class Wolves {
    * as fighters of the combat rules, ids `wolf-<pack>-<n>`; with `leader`, a jättevarg above
    * them, sitting at the den, the last of the pack's wolves, id `wolf-<pack>-lead`.
    */
-  spawn(home: Readonly<Vec3d>, count: number, opts: { leader?: boolean } = {}): WolfPack {
+  spawn(home: Readonly<Vec3d>, count: number, opts: PackOptions = {}): WolfPack {
     const size = Math.max(this.n.pack.min, Math.min(this.n.pack.max, Math.round(count)));
     const id = this.packCount++;
+    const { level = PLAIN.level } = opts;
+    const share = shareAt(level);
     const pack = new WolfPack(id, home.clone().normalize(), size, this.rolls.fork(String(id)));
     for (let i = 0; i < size + (opts.leader ? 1 : 0); i++) {
       // The leader comes after the wolves and draws from its own fork, so theirs are as before.
@@ -325,12 +336,16 @@ export class Wolves {
       const spec: FighterSpec = {
         id: wid,
         name: lead ? 'Jättevarg' : 'Varg',
+        level,
         side: 'hostile',
-        health: n.health,
+        health: Math.round(n.health * share.health),
         radius: n.radius,
         height: n.height,
         regen: n.regen,
-        swing: { ...n.bite, damage: n.bite.damage },
+        swing: {
+          ...n.bite,
+          damage: [n.bite.damage[0] * share.blow, n.bite.damage[1] * share.blow],
+        },
       };
       const fighter = this.combat.add(spec);
       const r = pack.rolls.fork(lead ? 'leader' : String(i));
@@ -364,7 +379,7 @@ export class Wolves {
       this.emit({ type: 'spawn', time: this.time, id: wid, pack: id });
     }
     this.packs.push(pack);
-    this.placed.push({ home: pack.home.clone(), size, leader: opts.leader ?? false });
+    this.placed.push({ home: pack.home.clone(), size, opts });
     return pack;
   }
 
@@ -377,7 +392,7 @@ export class Wolves {
 
   /** Whether a jättevarg's pack was spawned since the last clear, fallen by now or not. */
   get led(): boolean {
-    return this.placed.some((p) => p.leader);
+    return this.placed.some((p) => p.opts.leader);
   }
 
   /**
@@ -387,7 +402,7 @@ export class Wolves {
   reset(): void {
     const { placed } = this;
     this.clear();
-    for (const den of placed) this.spawn(den.home, den.size, { leader: den.leader });
+    for (const den of placed) this.spawn(den.home, den.size, den.opts);
   }
 
   /** No resting wolf looks for the player for `seconds` from now (the quiet after a load). */

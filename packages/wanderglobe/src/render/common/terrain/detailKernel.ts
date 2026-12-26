@@ -275,9 +275,11 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
       parentShown = max(max(0.0, graded(p, vec2f(bitcast<f32>(e.x), 0.0), a, rv)), bitcast<f32>(e.y));
     } else {
       eBare = level == ${CHANNEL_SECTION.minLevel};
+      eLevel = f32(level) - 1.0;
       let hp = graded(p, detailed(h0, relief, job[H_PARENT_OCTAVES], a, pm), a, rv);
       parentShown = max(max(0.0, hp), max(still, eWater));
       eBare = false;
+      eLevel = E_ALL;
     }
   }
 
@@ -357,6 +359,7 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
       octaves = job[H_PARENT_OCTAVES];
     }
     eBare = w == 1 && level == ${CHANNEL_SECTION.minLevel};
+    if (w == 1) { eLevel = f32(level) - 1.0; }
     var hs = array<f32, 4>();
     for (var k = 0; k < 4; k++) {
       let ox = select(select(0, d, k == 1), -d, k == 0);
@@ -370,6 +373,7 @@ const SURFACE_WGSL = /* wgsl */ `  let rv = resAt(c.x, c.y, c.z, n);
     if (w == 0) { nOwn = nn; } else { nParent = nn; }
   }
   eBare = false;
+  eLevel = E_ALL;
 
 `;
 
@@ -437,9 +441,11 @@ const FINE_SURFACE_WGSL = /* wgsl */ `  // Tangents and meters per tile sample f
       parentShown = max(max(0.0, graded(p, vec2f(bitcast<f32>(e.x), 0.0), a, rv)), bitcast<f32>(e.y));
     } else {
       eBare = level == ${CHANNEL_SECTION.minLevel};
+      eLevel = f32(level) - 1.0;
       let hp = graded(p, withFine(detailed(h0, relief, job[H_PARENT_OCTAVES], a, pm), fine.par.x, low.par.x), a, rv);
       parentShown = max(max(0.0, hp), max(still, eWater));
       eBare = false;
+      eLevel = E_ALL;
     }
   }
 
@@ -509,6 +515,7 @@ const FINE_SURFACE_WGSL = /* wgsl */ `  // Tangents and meters per tile sample f
       stamp = low.par;
     }
     eBare = w == 1 && level == ${CHANNEL_SECTION.minLevel};
+    if (w == 1) { eLevel = f32(level) - 1.0; }
     var hs = array<f32, 4>();
     for (var k = 0; k < 4; k++) {
       let ox = select(select(0, d, k == 1), -d, k == 0);
@@ -528,6 +535,7 @@ const FINE_SURFACE_WGSL = /* wgsl */ `  // Tangents and meters per tile sample f
     if (w == 0) { nOwn = nn; } else { nParent = nn; }
   }
   eBare = false;
+  eLevel = E_ALL;
 
 `;
 
@@ -643,6 +651,7 @@ const FLAT_SURFACE_WGSL = /* wgsl */ `
     if (asked && edits && (cover || !(hin <= 0.0))) {
       // The parent of the first level with the channels' sections draws none.
       eBare = level == ${CHANNEL_SECTION.minLevel} && (q == 1u || q >= 10u);
+      eLevel = select(E_ALL, f32(level) - 1.0, q == 1u || (q >= 10u && !cover));
       let e = editsOf(an);
       res = editWalk(pt, hin, hiq, e, cover);
       if (!cover) {
@@ -850,6 +859,7 @@ const FINE_FLAT_SURFACE_WGSL = /* wgsl */ `
     if (asked && edits && (cover || !(hin <= 0.0))) {
       // The parent of the first level with the channels' sections draws none.
       eBare = level == ${CHANNEL_SECTION.minLevel} && (q == 1u || q >= 10u);
+      eLevel = select(E_ALL, f32(level) - 1.0, q == 1u || (q >= 10u && !cover));
       let e = editsOf(an);
       res = editWalk(pt, hin + lift, hiq, e, cover);
       if (!cover) {

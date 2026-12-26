@@ -2,7 +2,7 @@
  * A foe on two legs as the page draws it (WP-2.161): a member of its people in its kind's gear
  * (`foeAppearance`, `foeOutfit`), drawn by the character system (`CharacterFigure`, P-051) on
  * the surface the page's characters share, and moved by the foe's rules: the bärsärk, the
- * ulvhedin, the galtbärsärk, the draug and the rövare of every people.
+ * ulvhedin, the galtbärsärk, the huskarl, the draug and the rövare of every people.
  *
  * - **Before the figure is there**, and if its files never come, a plain box of the body's size
  *   stands in: it takes the fall and fades as the figure would.
@@ -13,13 +13,13 @@
  *   blow taken flinches and flashes, the fall topples. A foe that has seen its target draws its
  *   weapon, and puts it away when it goes home; its head follows the target.
  * - **The bärsärk's roar**, which is the ulvhedin's howl and the galtbärsärk's too (the rules'
- *   `rouse`), lasts as long as
- *   they say: the clip is made for it (`Rage_Roar`), at its fullest from 0.5 s; then both
+ *   `rouse`), lasts as long as they say, and a huskarl's bellow, in which it fights on, as long as no
+ *   blow is due: the clip is made for it (`Rage_Roar`), at its fullest from 0.5 s; then both
  *   weapons are thrust to the sky, and are up at 1.1 s, as the dust thins on the beast, until the
  *   **rage** begins, whose first blow takes over from there. It is for the eye alone: no blow waits
  *   for it. While the clip is not there, it cheers and trembles.
- * - **Its shape** (`shapeTwin.ts`, P-056). In the roar it goes into its shape, a bear, a wolf or a
- *   boar with the same two weapons, in a swirl of dust and fur, and out of it as it is spent, goes
+ * - **Its shape** (`shapeTwin.ts`, P-056). In the roar it goes into its shape, a bear, a wolf, a
+ *   boar or a stag with the same weapons, in a swirl of dust and fur, and out of it as it is spent, goes
  *   home or falls. The beast is made with the person, long before it is wanted, so its files are
  *   fetched where such a foe is placed and nowhere else. Where they do not come, or the shape has
  *   no record (`shapeById`), the person rages as it is and glows faintly.
@@ -286,7 +286,8 @@ export class FoeFigure implements FoeView {
         if (e.what === 'rouse') {
           d.events.push({ type: 'frenzy', phase: 'roar' });
           this.roaring = true;
-          this.stirIn = FOES.rage.turn - SWIRL.thick;
+          this.stirIn =
+            FOES[this.foe.kind.id === 'huskarl' ? 'huskarl' : 'rage'].turn - SWIRL.thick;
         }
         break;
       case 'mood':
@@ -294,7 +295,8 @@ export class FoeFigure implements FoeView {
         if (e.from === 'rouse') {
           this.roaring = false;
           this.stirIn = Infinity;
-          if (!this.raging) this.twin?.calm();
+          // Broken off: a huskarl is calm again too, but in its shape.
+          if (!this.raging && !this.turned) this.twin?.calm();
         }
         break;
       case 'shape':

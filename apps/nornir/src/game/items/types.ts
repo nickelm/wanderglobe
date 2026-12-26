@@ -12,8 +12,8 @@ export const ITEM_VERSION = 1;
 export const EQUIPMENT_VERSION = 1;
 export const STYLE_VERSION = 1;
 
-/** The design's nominal level cap (design.md, Section 9): levels run from 1 to this. */
-export const MAX_ITEM_LEVEL = 100;
+/** The design's level cap (design.md, Section 9): levels run from 1 to this. */
+export const MAX_ITEM_LEVEL = 50;
 
 /** Where a piece is worn or held; one item each. */
 export const SLOTS = [
@@ -129,7 +129,7 @@ export const RARITY: Readonly<Record<Rarity, RarityInfo>> = {
     label: 'Rare',
     color: '#6794bd',
     weight: 10,
-    minLevel: 5,
+    minLevel: 3,
     ornament: 0.6,
     trim: 0.75,
     maxWear: 0.4,
@@ -139,7 +139,7 @@ export const RARITY: Readonly<Record<Rarity, RarityInfo>> = {
     label: 'Epic',
     color: '#9877b8',
     weight: 3.2,
-    minLevel: 20,
+    minLevel: 10,
     ornament: 0.85,
     trim: 1,
     maxWear: 0.25,
@@ -149,7 +149,7 @@ export const RARITY: Readonly<Record<Rarity, RarityInfo>> = {
     label: 'Legendary',
     color: '#d39a4a',
     weight: 0.8,
-    minLevel: 40,
+    minLevel: 20,
     ornament: 1,
     trim: 1,
     maxWear: 0.15,

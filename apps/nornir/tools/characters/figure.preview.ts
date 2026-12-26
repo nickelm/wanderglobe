@@ -4,11 +4,12 @@
  * to `tools/out/figures/`.
  *
  * Env: VIEWS=noon,peoples,low,shade,back,face,close,far,bare,troll,walk,effects,run,runBack,plain
+ * and armed.ready, armed.strike and armed.back (.1 and .2) for how large what is held is drawn,
  * and skins or faces at .noon, .dusk or .night for some of them (all by default); heads,
  * heads.back, heads.far and eyes are the ones to look at after a change to the textures of hair,
  * brows and eyes; bear, bear.head, bear.furs, bear.far, bear.acts, bear.fight and bear.levels a
  * shape's, bear.sizes, bear.huge, bear.huge.far, bear.small, bear.blades and bear.wild.troll at the
- * sizes of those who take it, wolf and boar the same, and shapes and shapes.far all of them
+ * sizes of those who take it, wolf, boar and stag the same, and shapes and shapes.far all of them
  * (`figureShapes.ts`); W and H the size; SIZE=touch the textures of a touch screen, SURFACE=512 the
  * surfaces at that size; DRAFT=1 the shapes that `beasts.preview.ts` made last instead of the
  * committed ones; OUT another folder.
@@ -221,6 +222,41 @@ const front = (h: number, d: number, fov: number): Omit<View, 'sun'> => ({
   fov,
 });
 
+/** What each kind of held thing looks like at the size it is drawn (D-1219), at the ready and stowed. */
+const ARMED: Cast[] = (
+  [
+    ['human', { weapon: 'oneHanded', offHand: 'shield', weight: 'mail', key: 'large/shield' }],
+    ['human', { foe: { kind: 'barsark' }, key: 'large/axes' }],
+    ['human', { weapon: 'twoHanded', weight: 'leather', key: 'large/b' }],
+    ['human', { weapon: 'twoHanded', weight: 'plate', key: 'large/great' }],
+    ['human', { weapon: 'bow', weight: 'leather', key: 'large/bow' }],
+    ['human', { weapon: 'staff', weight: 'cloth', key: 'large/staff' }],
+    ['vatte', { weapon: 'oneHanded', offHand: 'shield', weight: 'leather', key: 'large/vatte' }],
+    ['dvarg', { weapon: 'twoHanded', weight: 'mail', key: 'large/dvarg' }],
+    ['human', { foe: { kind: 'ulvhedin', shaped: true }, key: 'large/wolf' }],
+    ['troll', { weapon: 'twoHanded', weight: 'leather', key: 'large/troll' }],
+  ] as [string, Partial<Cast>][]
+).map(([people, more]) => ({ people, frame: 'masculine', ...more }));
+const ARMED_SHOTS: Record<string, Shot> = Object.fromEntries(
+  [ARMED.slice(0, 5), ARMED.slice(5)].flatMap((cast, half) =>
+    (['ready', 'strike', 'back'] as const).map((how): [string, Shot] => [
+      `armed.${how}.${half + 1}`,
+      {
+        host: 'world',
+        cast: cast.map((c) => ({ ...c, drawn: how !== 'back' })),
+        doing: cast.map((): Doing =>
+          how === 'strike'
+            ? { told: [{ type: 'attack', windup: 0.35, variant: 1 }], after: 0.4 }
+            : {},
+        ),
+        view: { eye: [0, 2, -14], at: [0, 1.35, 0], fov: 14, sun: NOON },
+        facing: how === 'back' ? 25 : 200,
+        step: 2.1,
+      },
+    ]),
+  ),
+);
+
 const SHOTS: Record<string, Shot> = {
   noon: { host: 'world', cast: TOWN, view: { ...front(1.6, 9, 27), sun: NOON } },
   peoples: {
@@ -304,6 +340,21 @@ const SHOTS: Record<string, Shot> = {
     facing: 30,
     step: 1.5,
     speed: 9,
+  },
+  ...ARMED_SHOTS,
+  'armed.guard': {
+    host: 'world',
+    cast: ['human', 'dvarg', 'alv', 'troll'].map((people) => ({
+      people,
+      frame: 'masculine',
+      drawn: true,
+      foe: { kind: 'barsark', people },
+      key: 'large/guard',
+    })),
+    doing: [0, 1, 2, 3].map((): Doing => ({ told: [{ type: 'block', on: true }], after: 0.7 })),
+    view: { eye: [0, 2, -11], at: [0, 1.35, 0], fov: 16, sun: NOON },
+    facing: 200,
+    step: 2.1,
   },
   plain: { host: 'plain', cast: TOWN, view: { ...front(1.6, 9, 27), sun: NOON } },
 };

@@ -9,7 +9,8 @@
  *   towns and cities, the rest detached houses; villages are detached throughout.
  * - A few wards are parks, greens and churchyards, more of them on steep ground.
  * - Workshops and their yards (the crafts quarter) by the water and the roads at the
- *   edge; a port's quays and warehouses on the water nearest the center.
+ *   edge; a port's quays and warehouses on the shore of the sea or a lake (`QUAY`), or on a
+ *   river's bank where no block has one.
  */
 import type { Rng } from '../../core/rng';
 import { WardState } from './oldCore';
@@ -23,6 +24,10 @@ export interface BlockContext {
   /** Distances (m) to the nearest water and arterial. */
   water: number;
   arterial: number;
+  /** Distance (m) from the block's own edge to the shore of the sea or a lake. */
+  shore: number;
+  /** Distance (m) to the settlement's center. */
+  center: number;
   slope: number;
   area: number;
   /** The state of the ward the block lies in. */
@@ -31,6 +36,16 @@ export interface BlockContext {
   beyondRing: number;
   radial: number;
 }
+
+/** Where a port's quays lie: on the shore first, and not far from the center. */
+const QUAY = {
+  /** The most (m) between a quay block's edge and the shore. */
+  shore: 120,
+  /** A meter from the center counts as this many from the shore. */
+  center: 0.2,
+  /** Without such a block: the most (m) between a block's middle and any water. */
+  water: 160,
+};
 
 /** Share of suburb blocks that become terraced rows, by style. */
 const TERRACED: readonly number[] = [0.5, 0.6, 0.15, 0.3, 0.2];
@@ -45,16 +60,7 @@ export function assignDistricts(
   const out: District[] = blocks.map(() => District.Detached);
   const city = tier === Tier.City;
   const village = tier === Tier.Village;
-  // Ports: water-side blocks of a port settlement, nearest the center first.
-  const quay = port
-    ? blocks
-        .map((b, i) => ({ b, i }))
-        .filter((x) => x.b.water < 160 && x.b.ward !== WardState.Square)
-        .sort((a, b) => a.b.share - b.b.share || a.i - b.i)
-        .slice(0, city ? 5 : village ? 1 : 2)
-        .map((x) => x.i)
-    : [];
-  const ports = new Set(quay);
+  const ports = new Set(port ? quays(blocks, city ? 5 : village ? 1 : 2) : []);
   blocks.forEach((b, i) => {
     const u = r.nextFloat();
     const v = r.nextFloat();
@@ -86,6 +92,17 @@ export function assignDistricts(
       .forEach((x) => (out[x.i] = District.Crafts));
   }
   return out;
+}
+
+/** The indices of a port's `count` quay blocks. */
+function quays(blocks: readonly BlockContext[], count: number): number[] {
+  const all = blocks.map((b, i) => ({ b, i })).filter((x) => x.b.ward !== WardState.Square);
+  const far = (b: BlockContext) => b.shore + QUAY.center * b.center;
+  const shore = all.filter((x) => x.b.shore < QUAY.shore);
+  const best = shore.length
+    ? shore.sort((a, b) => far(a.b) - far(b.b) || a.i - b.i)
+    : all.filter((x) => x.b.water < QUAY.water).sort((a, b) => a.b.share - b.b.share || a.i - b.i);
+  return best.slice(0, count).map((x) => x.i);
 }
 
 /** The ground between a district's buildings. */

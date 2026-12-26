@@ -27,7 +27,7 @@ const style = deriveStyle(7, 'c');
 const names = phonemeNameSource(7, 'c');
 let n = 0;
 const make = (type: string): Item =>
-  generateItem({ stream: gearStream(7, `e/${n++}`), level: 10, type, style }, catalog, names)!;
+  generateItem({ stream: gearStream(7, `e/${n++}`), level: 5, type, style }, catalog, names)!;
 const wear = (e: Equipment, item: Item, o?: EquipOptions): { e: Equipment; off: Item[] } => {
   const r = equip(e, item, o);
   if (!r.ok) throw new Error(r.reason);

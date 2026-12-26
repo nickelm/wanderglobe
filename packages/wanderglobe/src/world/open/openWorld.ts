@@ -7,7 +7,8 @@
  * pool, the terraces, the one height function's edits (corridors, berms, mouths, bores,
  * interiors, layer 0's samples), the tunnel portals' seams, the settle pass, the build's cheap
  * checks, the timing report and the cache. A game calls it once per world; `Engine.openWorld`
- * calls it and shows the world in the view and the map.
+ * calls it and shows the world in the view and the map. The trails up the peaks are laid later, on
+ * demand (`OpenedWorld.trails`, WP-2.124a).
  *
  * The order, the stages and their timings are the shell's of WP-2.116 exactly; the hooks are
  * where the shell drew its build screen, its status line and its scenes.
@@ -36,6 +37,9 @@ import { riverTerrain } from '../water/worldRivers';
 import { finalReliefOf, peaksOnTiles } from '../geography/finalRelief';
 import type { WorldGiven } from '../graph/given';
 import { nameZones } from '../names/country';
+import { pairGround, peakTrails } from '../graph/peakTrails';
+import type { WorldGraph } from '../graph/graph';
+import type { DrawnGround } from '../water/drawnGround';
 import { zoneSettlements } from '../zones';
 import { buildGlobalWorld, GlobalPassCancelled, restoreGlobalWorld } from '../globalPipeline';
 import type { GlobalWorld } from '../globalPipeline';
@@ -83,7 +87,9 @@ import { bakeSeams, SEAM_BAKE, SeamBakeCancelled } from '../networks/seamBake';
 import type { SeamBakeStats, StoredSeams } from '../networks/seamBake';
 import { decodeSeams, encodeSeams } from '../edits/seams';
 import type { Seam } from '../edits/seams';
+import type { PeakTrailLayer } from '../walk/trailLayer';
 import { saveFirst } from './saveFirst';
+import { trailLayerOf } from './worldTrails';
 import { AlignmentPool } from '../../workers/alignmentPool';
 import { endWaterWorkers, planInWorker } from '../../workers/waterClient';
 import { GenerationCancelled } from '../../workers/worldgenClient';
@@ -105,6 +111,8 @@ export interface WorldSwitches {
   water: boolean;
   /** The organic roads' parts (WP-2.104a, D-726): `?organic=`, `?roadWobble=`, `?roadUndulation=`, `?roadCamber=`, `?roadWidth=`. */
   organic: OrganicSwitches;
+  /** `?trails=0`: no trails up the peaks are laid (WP-2.124a); the pairs stay in the graph. */
+  trails: boolean;
   /** `?terraces=0`: no terraces planned (WP-2.64b). */
   terraces: boolean;
   /** `?carve=0`: the roads' banks as plain runs, not carved from the geology record (WP-2.95a). */
@@ -149,6 +157,7 @@ export function worldSwitches(get: (name: string) => string | null): WorldSwitch
     organic: organicSwitches((k) =>
       get(k === 'all' ? 'organic' : 'road' + k[0]!.toUpperCase() + k.slice(1)),
     ),
+    trails: get('trails') !== '0',
     terraces: get('terraces') !== '0',
     carve: get('carve') !== '0',
     berms: bermsWanted(get('berms')),
@@ -197,6 +206,8 @@ export interface OpenedWorld {
   edits: TerrainEdits;
   /** The tunnel portals' seams. */
   seams: readonly Seam[];
+  /** The trails up the peaks, laid on demand; null with `trails` off or where none can be laid. */
+  trails: PeakTrailLayer | null;
   /** Whether the world came from the cache. */
   fromCache: boolean;
 }
@@ -293,6 +304,23 @@ export function endAlignmentWorkers(): void {
   endWaterWorkers();
 }
 
+/** Whether the roads' ground is the default's; a record tells its wobble itself. */
+const organicUsual = (organic: OrganicSwitches): boolean =>
+  (['undulation', 'camber', 'width'] as const).every((k) => organic[k] === ORGANIC_SWITCHES[k]);
+
+/**
+ * Whether the ground is the one every visit has, for which trails are stored (WP-2.124a): not where a
+ * switch or one of the `dams` changed it.
+ */
+export const usualGround = (sw: WorldSwitches, dams = 0): boolean =>
+  organicUsual(sw.organic) &&
+  sw.carve &&
+  sw.terraces &&
+  !sw.berms &&
+  !sw.retainingWalls &&
+  !tileTuningOff(sw.tileOff) &&
+  dams === 0;
+
 /** The tile kernel's switches among the benchmark's ?benchOff layers (WP-2.62, WP-2.63). */
 function tileTuningOff(off: readonly string[]) {
   if (!off.includes('microRelief') && !off.includes('stamps')) return undefined;
@@ -315,6 +343,8 @@ type Terrain = {
   /** The water plan whose streams the build lets go between its batches; null without one. */
   plan: WaterIndex | null;
   mark: RiverMark | null;
+  /** The drawn ground before the water, which the peaks' pairs read; null without a plan. */
+  drawn: DrawnGround | null;
 };
 
 /**
@@ -505,6 +535,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       wonders,
       plan: rivers.water,
       mark,
+      drawn: rivers.drawn,
     };
   };
   /**
@@ -782,7 +813,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       RETAIN.enabled ||
       // The stored seams were traced over the terraces (WP-2.64b): without them, trace anew.
       !TERRACE_PLAN.enabled ||
-      (['undulation', 'camber', 'width'] as const).some((k) => organic[k] !== ORGANIC_SWITCHES[k]);
+      !organicUsual(organic);
     let seams: Seam[];
     let store: StoredSeams | null = null;
     if (
@@ -851,24 +882,29 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     edits: TerrainEdits,
     seams: readonly Seam[],
     fromCache: boolean,
-  ): OpenedWorld => ({
-    key,
-    params,
-    tectonicN: resolution,
-    globalN,
-    tectonic,
-    graphWorld,
-    global,
-    riverIndex: terrain.riverIndex,
-    rivers: terrain.mark,
-    water: terrain.plan,
-    synth: terrain.synth,
-    wonders: terrain.wonders,
-    alignments,
-    edits,
-    seams,
-    fromCache,
-  });
+  ): OpenedWorld => {
+    const world = {
+      key,
+      params,
+      tectonicN: resolution,
+      globalN,
+      tectonic,
+      graphWorld,
+      global,
+      riverIndex: terrain.riverIndex,
+      rivers: terrain.mark,
+      water: terrain.plan,
+      synth: terrain.synth,
+      wonders: terrain.wonders,
+      alignments,
+      edits,
+      seams,
+      fromCache,
+    };
+    const usual = usualGround(sw, options.dams?.length ?? 0);
+    const trails = sw.trails ? trailLayerOf(world, { store: usual ? store : null }) : null;
+    return { ...world, trails };
+  };
 
   const { history } = options;
   const key = worldKey(params, resolution, globalN, undefined, history?.key);
@@ -896,6 +932,16 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       laps.push({ stage, ms: performance.now() - s0 });
     }
   };
+  /**
+   * Which village's trail leads to which peak (WP-2.124), once the peaks stand still. A stored world
+   * gets its pairs anew too, as it gets its water (`waterOnGraph`): a visit with `?water=0`, which
+   * has no drawn ground, stores each peak's nearest village.
+   */
+  const pairTrails = (graph: WorldGraph, terrain: Terrain, global: GlobalWorld): void => {
+    timed('trails to the named peaks: the pairs', () =>
+      peakTrails(graph, terrain.drawn && pairGround(terrain.drawn, global), params.radius),
+    );
+  };
   /** Writes the world's record and waits for it (`saveFirst`), timed for the report. */
   const keep = async (record: StoredWorld): Promise<void> => {
     step('saving');
@@ -922,6 +968,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       terrainOf(restored, params, graphWorld, stored.tectonic, planning(0, 0)),
     );
     releaseExact(gpu);
+    pairTrails(graphWorld.graph, terrain, restored);
     if (cancelled()) return null;
     phaseDone(0, "loaded from the browser's world cache");
     const current =
@@ -1050,6 +1097,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     stage: `named peaks on the tiles (${relief.peaks.length})`,
     ms: performance.now() - peaks0,
   });
+  pairTrails(map.graph, terrain, global);
   if (cancelled()) {
     global.grid.dispose();
     return null;

@@ -208,8 +208,13 @@ describe('things that hang', () => {
     const over = (depth: number, worn: Equipment['items']) =>
       moved(stowed(rig, back, 'back', shield, { offHand: shield, ...worn }, () => depth));
     const { out, lean } = STOW_TUNING.cloak;
-    const on = stowed(rig, back, 'back', shield, { offHand: shield, cloak }, () => 0);
+    const long = type('greatsword', 'mainHand');
+    const on = stowed(rig, back, 'back', long, { mainHand: long, cloak }, () => 0);
     expect(2 * Math.acos(on.rotation[3])).toBeCloseTo(lean, 3);
+    // A shield is hollow: it leans less, or it would hang in the air behind the back.
+    const disc = stowed(rig, back, 'back', shield, { offHand: shield, cloak }, () => 0);
+    expect(2 * Math.acos(disc.rotation[3])).toBeCloseTo(STOW_TUNING.shieldOnCloak.lean, 3);
+    expect(STOW_TUNING.shieldOnCloak.lean).toBeLessThan(lean);
     // Leaning about the shoulders moves it less than what it stands off by.
     expect(moved(on)).toBeGreaterThan(0.7 * out);
     expect(Math.min(out, lean)).toBeGreaterThan(0.01);

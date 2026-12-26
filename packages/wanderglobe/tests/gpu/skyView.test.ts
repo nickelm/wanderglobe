@@ -113,6 +113,40 @@ describe.skipIf(!gpu)('sky-view LUT (TSL on Dawn)', () => {
     }
   }, 240_000);
 
+  it('reaches down to the horizon of a sea at low tide, and is as it was without one', async () => {
+    const lighting = new PlanetLighting();
+    const air = lighting.atmosphere;
+    const head = await headlessRenderer(gpu!.device, 64, 64);
+    // From an eye 2.6 m up: the horizon lies 0.185° down, and 0.239° over a sea 1.75 m lower.
+    const views = [-0.1, -0.18, -0.2, -0.235, -0.26, -1];
+    const dirs = new Float32Array(views.flatMap((e) => [...local(e, 90), 0]));
+    const input = instancedArray(dirs, 'vec4');
+    const output = instancedArray(views.length, 'vec4');
+    const kernel = Fn(() => {
+      output
+        .element(instanceIndex)
+        .assign(vec4(air.skyRadiance(input.element(instanceIndex).xyz), 1));
+    })().compute(views.length);
+    const drawn = async (seaDrop: number) => {
+      air.sky.seaDrop = seaDrop;
+      lighting.update(new Vec3d(0, PLANET_RADIUS + 2.6, 0), new Vec3d(...local(40, 0)));
+      air.bakeSky(head.renderer);
+      await head.renderer.computeAsync(kernel);
+      const out = new Float32Array(await head.renderer.getArrayBufferAsync(output.value));
+      return views.map((_, i) => out[4 * i + 1]!);
+    };
+    const mean = await drawn(0);
+    const ebb = await drawn(1.75);
+    const back = await drawn(0);
+    head.dispose();
+    expect(gpu!.errors).toEqual([]);
+    expect(back).toEqual(mean);
+    // Under the air's own horizon the sky is dark; between the two it is now the horizon's.
+    expect(mean[2]!).toBeLessThan(0.5 * mean[1]!);
+    for (const i of [2, 3]) expect(Math.abs(ebb[i]! / mean[1]! - 1)).toBeLessThan(0.05);
+    for (const i of [0, 1, 4, 5]) expect(ebb[i]).toBe(mean[i]);
+  }, 120_000);
+
   it('is smooth at the horizon and around the sun: no texel structure', async () => {
     const lighting = new PlanetLighting();
     lighting.twilightAdaptation = false;

@@ -5,6 +5,7 @@
  * clock and a weather preset. It mirrors the setup of tools/render.preview.ts without that
  * tool's switches; folding the two into one module is a follow-up.
  */
+import { readKit } from './grownKit.scene';
 import { roadExposure } from '../src/world/edits/exposure';
 import { RENDER_DETAIL } from '../src/render/common/terrain/tileMesh';
 import { defaultEpoch, seasonPhase, sunDirection, withLocalTime } from '../src/core/calendar';
@@ -16,7 +17,7 @@ import { GROUND_PROFILE } from '../src/profiles';
 import type { EngineProfile } from '../src/profiles';
 import { sitedWonders, tileWonders, wonderWet } from '../src/world/gpu/tileWonders';
 import { makeZoneShift } from '../src/render/common/zoneLook';
-import { recordsOf } from '../src/render/world/city/cityLayer';
+import { recordsOf, hamletRecords } from '../src/render/world/city/cityLayer';
 import { InfraScene } from '../src/render/world/infra/infraScene';
 import { farmlandOf } from '../src/render/world/terrain/furlongTable';
 import { WorldScene } from '../src/render/world/worldScene';
@@ -39,6 +40,8 @@ import { RiverIndex } from '../src/world/riverIndex';
 import { buildWeatherClimate, meanGround } from '../src/world/weather/climate';
 import { WeatherView } from '../src/world/weather/frame';
 import { WeatherGrid } from '../src/world/weather/grid';
+import { trailDrawn } from '../src/world/walk';
+import type { LaidTrail } from '../src/world/walk';
 import { WeatherModel } from '../src/world/weather/model';
 import { applyPreset } from '../src/world/weather/presets';
 import type { WeatherPreset } from '../src/world/weather/presets';
@@ -78,6 +81,8 @@ export interface BenchSceneOptions {
    * them the roads lie on the graph's lines and there are no tunnels.
    */
   alignments?: Alignments | null;
+  /** Trails up the peaks the world has from the start (`trailsNear.ts`). */
+  trails?: readonly LaidTrail[];
   /** The view's profile (the ground profile by default). */
   profile?: EngineProfile;
 }
@@ -93,6 +98,7 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
   );
   const alignments = o.alignments ?? null;
   const infra = new InfraScene(built.graph, params.radius, alignments);
+  if (o.trails) infra.addWalks(o.trails.filter(trailDrawn));
   // Four samples, as the app (`antialias: true`).
   const head = await headlessRenderer(gpu.device, o.width, o.height, 4);
   const scene = new WorldScene(head.renderer, {
@@ -237,6 +243,8 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     scene.bridges.setAlignments(alignments, { road: built.graph.bridges });
     scene.tunnels.setAlignments(alignments, params.seed);
   }
+  // The kit from the disk: Node does not fetch a file.
+  scene.grown.readKit = async (id) => readKit(id)?.kit ?? null;
   scene.cities.setWorld({
     graph: built.graph,
     radius: params.radius,
@@ -244,9 +252,11 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     height: global.height,
     lake: global.finish.drainage.lakeDepth,
     n: global.n,
+    freeboard: (i, keys) => synth.freeboard(keys, synth.highWater(i)),
+    highWater: (i) => synth.highWater(i),
     biomeOf: (i) => built.world.maps.biome[built.graph.settlements.cells[i]!] ?? 0,
     rivers: riverIndex.segments,
-    recordOf: recordsOf(infra.sites),
+    recordOf: recordsOf(infra.sites, hamletRecords(infra)),
     roads: infra.roadLines,
   });
   scene.terrainReady = true;

@@ -185,7 +185,7 @@ export function cast(
   const { equipment } = generateOutfit(
     {
       stream: rng(SEED, `figure/outfit/${key}`),
-      level: 20 + ((i * 17) % 40),
+      level: 10 + Math.floor(((i * 17) % 40) / 2),
       style: deriveStyle(SEED, `figure/${key}`),
       weapon: c.weapon ?? 'none',
       ...(c.offHand ? { offHand: c.offHand } : {}),

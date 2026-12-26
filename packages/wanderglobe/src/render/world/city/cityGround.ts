@@ -80,6 +80,7 @@ const GROUND_HEX: Record<number, number> = {
   [Ground.Gravel]: 0x8a8172,
   [Ground.Green]: 0x7fa860,
   [Ground.Cemetery]: 0x7e8c6a,
+  [Ground.Croft]: 0x7c9558,
 };
 
 /**
@@ -422,6 +423,7 @@ export class CityGround {
                   .or(g.equal(int(Ground.Garden)))
                   .or(g.equal(int(Ground.Park)))
                   .or(g.equal(int(Ground.Green)))
+                  .or(g.equal(int(Ground.Croft)))
                   .or(g.equal(int(Ground.Cemetery)));
                 const flags = g.equal(int(Ground.Square)).or(g.equal(int(Ground.Paving)));
                 const blockGrass = select(green, float(1), float(0));

@@ -48,7 +48,8 @@
  * What another kind adds is an overlay (`FoeOverlay`), registered in `overlays.ts`: hooks before
  * each step, at a sighting, at a blow, at the flight and at every change of state, over the methods
  * of `Foes` marked as the overlays'. The bärsärk, the ulvhedin and the galtbärsärk roar, rage and
- * are spent, and the last charges (`berserk.ts`); the draug lies dormant in its ruin, rises, and
+ * are spent, and the last charges (`berserk.ts`); the huskarl, badly hurt, turns into a stag
+ * (`huskarl.ts`); the draug lies dormant in its ruin, rises, and
  * walks by night (`draug.ts`); the bjära roams, flees, watches and bites when cornered
  * (`bjara.ts`).
  *
@@ -70,13 +71,14 @@ import type { CharacterGround, CharacterTuning } from '../character/controller';
 import { peopleById } from '../character/peoples';
 import type { People } from '../character/peoples';
 import type { Combat, CombatEvent, Fighter, FighterSpec } from '../combat';
+import { build, PLAIN } from '../classes';
 import { attributesOf, weaponSwing } from '../rules';
 import type { SwingSpec, WeaponTypeId } from '../rules';
 import type { FoeEvent, FoeMood, FoeState } from './events';
 import { foeKind, kindLabel } from './kinds';
 import type { FoeKind, FoeKindId } from './kinds';
 import { foeAppearance, foeShape, foeWeapons } from './looks';
-import { FOES, foeVariant } from './numbers';
+import { atLevel, FOES, foeVariant } from './numbers';
 import type { FoeNumbers, FoeVariant } from './numbers';
 import { FOE_OVERLAYS } from './overlays';
 import { along, drive, offset, toward, towardDir, turnTo } from './steer';
@@ -154,6 +156,8 @@ export interface SpawnOptions {
   count?: number;
   /** The people of their bodies, one of the kind's; left out, its usual one or a drawn one. */
   people?: string;
+  /** Their level, the place's to say (D-1238); the tables' own if left out. */
+  level?: number;
   /** The radius (m) round the home that is the group's ruin (the draug's); none if left out. */
   ruin?: number;
 }
@@ -323,7 +327,12 @@ export function foeSwing(
   if ('interval' in blow) return { ...blow, ...swing };
   if (weapons.length === 0) throw new Error('foes: a weapon’s blow without a weapon');
   const { perSecond } = blow;
-  return weaponSwing({ weapons, attributes: attributesOf(people?.id), perSecond }, swing);
+  const { class: of, level } = n;
+  const attributes =
+    of && level
+      ? build({ class: of, level, people: people?.id }).attributes
+      : attributesOf(people?.id);
+  return weaponSwing({ weapons, attributes, perSecond }, swing);
 }
 
 /** The body's tuning from a row and a capsule: the player's own rules, without jump or swim. */
@@ -424,7 +433,8 @@ export class Foes {
     const people = k.peoples ? peopleById(peopleId!) : null;
     if (k.peoples && !people) throw new Error(`foes: no people ${String(peopleId)}`);
     const variant = foeVariant(kind, people?.id, usual);
-    const n: FoeNumbers = this.numbers.variants[variant];
+    const row: FoeNumbers = this.numbers.variants[variant];
+    const n: FoeNumbers = opts.level === undefined ? row : atLevel(row, opts.level, people?.id);
     const size = Math.max(
       n.group.min,
       Math.min(n.group.max, Math.round(opts.count ?? n.group.usual)),
@@ -451,6 +461,7 @@ export class Foes {
       const spec: FighterSpec = {
         id: fid,
         name: kindLabel(k),
+        level: n.level ?? PLAIN.level,
         side: 'hostile',
         health: n.health,
         radius: capsule.radius,
@@ -515,7 +526,7 @@ export class Foes {
     this.placed.push({
       kind,
       home: group.home.clone(),
-      opts: { count: size, people: people?.id, ruin: opts.ruin },
+      opts: { count: size, people: people?.id, ruin: opts.ruin, level: opts.level },
     });
     return group;
   }

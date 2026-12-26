@@ -157,6 +157,8 @@ export interface ImpostorDeps {
   climate: ClimateTexture;
   land: LandShading;
   exaggeration: F;
+  /** Trees people planted: their leaves follow the local summer (`plantedTemperature`). */
+  planted?: boolean;
 }
 
 export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
@@ -397,11 +399,13 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
     const raw = plain.mul(paintMul).toVar();
     const sample = climate.sample(tUp as V3);
     const t = land.surfaceTemperature(sample, vMisc.x as F, tUp as V3);
+    // Planted trees keep to their own summer; the snow keeps to the ground's.
+    const leafT = d.planted ? land.plantedTemperature(sample, vMisc.x as F, tUp as V3) : t;
     const turns = vFall.x.mul(step(0, shade));
     const value = clamp(dot(raw, vec3(...LUMA)).div(max(vFall.z, 1e-4)), 0.35, 1.8);
     let albedo: V3 = mix(
       raw,
-      foliage(raw as V3, t, vFall.y as F, value as F),
+      foliage(raw as V3, leafT, vFall.y as F, value as F),
       crown.mul(turns),
     ) as V3;
     const snow = land

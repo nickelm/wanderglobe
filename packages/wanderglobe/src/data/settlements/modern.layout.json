@@ -1,0 +1,190 @@
+{
+  "id": "modern",
+  "layout": {
+    "plan": "grid",
+    "streets": {
+      "main": {
+        "halfWidth": 4,
+        "maxGrade": 0.12,
+        "surface": "cobble",
+        "cobbled": [1, 1]
+      },
+      "street": {
+        "halfWidth": 3.2,
+        "maxGrade": 0.12,
+        "surface": "cobble",
+        "cobbled": [1, 1]
+      },
+      "lane": {
+        "halfWidth": 2.6,
+        "maxGrade": 0.12,
+        "surface": "cobble",
+        "cobbled": [1, 1]
+      },
+      "alley": {
+        "halfWidth": 1.5,
+        "maxGrade": 0.14,
+        "surface": "cobble",
+        "cobbled": [1, 1]
+      },
+      "path": {
+        "halfWidth": 1,
+        "maxGrade": 0.2,
+        "surface": "dirt",
+        "cobbled": [0, 0]
+      },
+      "steps": {
+        "halfWidth": 1.6,
+        "maxGrade": 0.6,
+        "surface": "steps",
+        "cobbled": [0, 0]
+      }
+    },
+    "climb": 0.4,
+    "contour": 0,
+    "spacing": [64, 72],
+    "household": 5,
+    "plots": {
+      "heart": {
+        "frontage": [12, 16],
+        "depth": [24, 28],
+        "setback": [1, 1],
+        "gap": [1, 1]
+      },
+      "market": {
+        "frontage": [12, 16],
+        "depth": [24, 28],
+        "setback": [0, 0],
+        "gap": [0, 0]
+      },
+      "craft": {
+        "frontage": [16, 22],
+        "depth": [24, 28],
+        "setback": [2, 2],
+        "gap": [2, 2]
+      },
+      "harbor": {
+        "frontage": [16, 22],
+        "depth": [20, 28],
+        "setback": [1, 1],
+        "gap": [2, 2]
+      },
+      "mill": {
+        "frontage": [18, 24],
+        "depth": [24, 28],
+        "setback": [2, 2],
+        "gap": [3, 3]
+      },
+      "homes": {
+        "frontage": [14, 18],
+        "depth": [24, 28],
+        "setback": [3, 3],
+        "gap": [3, 3]
+      },
+      "farms": {
+        "frontage": [18, 24],
+        "depth": [26, 30],
+        "setback": [4, 4],
+        "gap": [4, 4]
+      },
+      "high": {
+        "frontage": [18, 24],
+        "depth": [26, 30],
+        "setback": [4, 4],
+        "gap": [4, 4]
+      },
+      "suburb": {
+        "frontage": [16, 20],
+        "depth": [24, 28],
+        "setback": [3, 3],
+        "gap": [3, 3]
+      }
+    },
+    "mix": {
+      "heart": {
+        "shop": 1,
+        "townhouse": 2
+      },
+      "market": {
+        "shop": 1,
+        "townhouse": 2
+      },
+      "craft": {
+        "townhouse": 1,
+        "cottage": 2
+      },
+      "harbor": {
+        "townhouse": 1,
+        "cottage": 2
+      },
+      "mill": {
+        "townhouse": 1,
+        "cottage": 2
+      },
+      "homes": {
+        "townhouse": 1,
+        "cottage": 2
+      },
+      "farms": {
+        "townhouse": 1,
+        "cottage": 2
+      },
+      "high": {
+        "townhouse": 1,
+        "cottage": 2
+      },
+      "suburb": {
+        "townhouse": 1,
+        "cottage": 2
+      }
+    },
+    "services": [
+      {
+        "type": "hall",
+        "trade": null,
+        "per": 20000,
+        "from": 300
+      },
+      {
+        "type": "inn",
+        "trade": "ale",
+        "per": 2000,
+        "from": 90
+      },
+      {
+        "type": "shop",
+        "trade": "bread",
+        "per": 900,
+        "from": 200
+      }
+    ]
+  },
+  "levels": {
+    "step": 2.4,
+    "from": 0.7,
+    "riser": 0.17,
+    "tread": 0.3
+  },
+  "defenses": {
+    "palisade": 1000000000.0,
+    "wall": 1000000000.0,
+    "height": 6,
+    "thickness": 2,
+    "towerSpacing": 60
+  },
+  "life": {},
+  "names": {
+    "signs": {
+      "adjectives": ["North", "South", "East", "West", "Old", "New"],
+      "things": ["Rooms", "House", "Corner", "Yard", "Court"]
+    },
+    "streets": {
+      "main": ["Avenue"],
+      "street": ["Street"],
+      "lane": ["Street"],
+      "alley": ["Alley"],
+      "path": ["Path"],
+      "steps": ["Steps"]
+    }
+  }
+}

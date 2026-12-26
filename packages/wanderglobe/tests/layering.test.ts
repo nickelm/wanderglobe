@@ -71,6 +71,10 @@ const IMPORTS: [string, string, boolean][] = [
   [`${N}/src/game/combat/x.ts`, '@nickelm/wanderglobe/query', true],
   [`${N}/src/game/combat/x.ts`, '@nickelm/wanderglobe/query/worldQuery', false],
   [`${N}/src/app/x.ts`, '@nickelm/wanderglobe/query', true],
+  [`${N}/src/app/x.ts`, '@nickelm/wanderglobe/settlements', true],
+  [`${N}/src/app/x.ts`, '@nickelm/wanderglobe/settlements/plan', false],
+  [`${N}/src/game/director/x.ts`, '@nickelm/wanderglobe/settlements', true],
+  [`${N}/src/history/x.ts`, '@nickelm/wanderglobe/settlements', false],
   // which are headless: no renderer, no profile under them
   [`${E}/src/world/query/x.ts`, '../../render/world/terrain/drawnGround', false],
   [`${E}/src/world/query/x.ts`, '../../profiles/ground', false],

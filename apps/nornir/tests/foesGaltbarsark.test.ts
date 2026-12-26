@@ -124,7 +124,7 @@ describe('galtbärsärk: the opening', () => {
     // Hurt as it is, it does not roar again before its five minutes are over; then it does at once.
     a.run(230, () => {
       a.player.health = a.player.spec.health;
-      f.fighter.health = 100;
+      f.fighter.health = 300;
     });
     expect(told(a, 'charge')).toHaveLength(1);
     expect(a.foeEvents.filter((e) => e.type === 'telegraph')).toHaveLength(1);
@@ -197,8 +197,8 @@ describe('galtbärsärk: the charge', () => {
       a.runUntil(3, charging, keepUp);
       const from = a.combat.time;
       const left = f.fighter.health;
-      if (meanwhile) a.combat.hurt(f.id, 30, 'player');
-      expect(f.fighter.health).toBe(meanwhile ? left - 30 : left);
+      if (meanwhile) a.combat.hurt(f.id, 90, 'player');
+      expect(f.fighter.health).toBe(meanwhile ? left - 90 : left);
       expect(f.fighter.speedFactor(a.combat.time)).toBe(1);
       a.runUntil(3, () => !charging());
       const took = a.combat.time - from;
@@ -485,24 +485,18 @@ describe('galtbärsärk and bärsärk: how hard each is', () => {
   };
 
   it.each(['atOnce', 'swing'] as const)(
-    'costs one who stands and strikes about the same, but for two with the swing: %s',
+    'is won every time, and no galtbärsärk costs much more than a bärsärk: %s',
     (styles) => {
-      // With the swing the människa's and the alv's cost the player about 30 of its 200 more (D-1071).
-      const dearer = (people: string) =>
-        styles === 'swing' && (people === 'human' || people === 'alv');
+      // At one level they have one health and one damage a second (D-1216). The boar, hurt half as
+      // much again from the first blow, falls sooner, and costs the player up to 180 of 600 less.
       const table: Record<string, ReturnType<typeof fights>> = {};
       for (const people of PEOPLES) {
         const bear = (table[`barsark ${people}`] = fights('barsark', people, styles));
         const boar = (table[`galtbarsark ${people}`] = fights('galtbarsark', people, styles));
-        const more = bear.left - boar.left;
-        if (dearer(people)) {
-          expect(more, people).toBeGreaterThan(20);
-          expect(more, people).toBeLessThan(45);
-        } else expect(Math.abs(more), people).toBeLessThan(25);
-        expect(Math.abs(boar.won - bear.won), people).toBeLessThanOrEqual(
-          people === 'troll' ? 16 : 0,
-        );
-        expect(Math.abs(boar.time - bear.time), people).toBeLessThan(2);
+        expect(bear.left - boar.left, people).toBeLessThan(105);
+        expect(bear.left - boar.left, people).toBeGreaterThan(-200);
+        expect(Math.min(boar.won, bear.won), people).toBeGreaterThanOrEqual(78);
+        expect(boar.time, people).toBeLessThan(bear.time + 1);
       }
       console.table(table);
     },

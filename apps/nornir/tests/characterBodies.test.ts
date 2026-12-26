@@ -21,6 +21,7 @@ import { plainBody, shapedBody } from '../tools/characters/checksBodies';
 import { moveSlidesOf } from '../tools/characters/checksFeet';
 import { heldGrips } from '../tools/characters/checksGrip';
 import {
+  antlersHit,
   armsInHead,
   heldDepths,
   heldFound,
@@ -89,6 +90,9 @@ describe('a beast on two legs', () => {
     ['boar', 'vatte', 0.95],
     ['boar', 'human', 1.75],
     ['boar', 'troll', 3.2],
+    ['stag', 'vatte', 0.95],
+    ['stag', 'human', 1.75],
+    ['stag', 'troll', 3.2],
   ])(
     'keeps what a bärsärk swings out of its belly and its legs: a %s, %s, %f m',
     async (shape, people, tall) => {
@@ -143,6 +147,9 @@ describe('a beast on two legs', () => {
     ['boar', 'vatte', 0.95],
     ['boar', 'human', 1.75],
     ['boar', 'troll', 3.2],
+    ['stag', 'vatte', 0.95],
+    ['stag', 'human', 1.75],
+    ['stag', 'troll', 3.2],
   ])(
     'keeps two weapons out of its arms and its head, as a bärsärk fights, and of each other: a %s, %s, %f m',
     async (shape, people, tall) => {
@@ -153,8 +160,8 @@ describe('a beast on two legs', () => {
         for (const h of depths) {
           const what = `${weapon}, ${h.hand}, ${h.doing}, ${h.at.toFixed(2)} s, ${h.bone}`;
           // It changes with them in its hands. Only one drawn to look at in the shape takes them from
-          // its hips, across a trunk twice as thick as what the clip was made on: 0.25 on the largest.
-          const most = /draw|sheathe/.test(h.doing) ? 0.2 : 0.045;
+          // its hips, across a trunk twice as thick as what the clip was made on: 0.31 on the largest (D-1219).
+          const most = /draw|sheathe/.test(h.doing) ? 0.23 : 0.045;
           expect(h.depth, what).toBeLessThan(most * fur);
           // The weapons go up past its head and come down into a blow past it. Two places are known
           // where they do not: the breath before the roar, 0.24 on the largest, which is the
@@ -190,6 +197,28 @@ describe('a beast on two legs', () => {
       }
     },
     60_000,
+  );
+
+  it.each([
+    ['vatte', 0.95],
+    ['troll', 3.2],
+  ])(
+    'keeps its antlers off its weapons, its arms and its back, as a stag: %s, %f m',
+    async (people, tall) => {
+      const who = shapedBody('stag', people, tall);
+      // With two weapons in the roar and in each blow out of it as well, which only they have.
+      for (const weapon of ['shielded', 'axes', 'swords'] as const)
+        expect(await antlersHit(assets, library, who, weapon), weapon).toEqual([]);
+      // The broad head of a mace, at the size it is drawn (D-1219), brushes them for a frame.
+      for (const h of await antlersHit(assets, library, who, 'mace'))
+        expect(h.touch, `mace, ${h.doing}`).toBeLessThan(0.02);
+      // A long haft goes over the middle of the head as its third blow is drawn back, where no
+      // antlers have room: a known fault, for a moment and nowhere else.
+      const long = await antlersHit(assets, library, who, 'twoHanded');
+      expect(long.map((h) => h.doing)).toEqual(['attack 3']);
+      expect(long[0].touch).toBeLessThan(0.1);
+    },
+    240_000,
   );
 
   it.each([
@@ -249,7 +278,7 @@ describe('a beast on two legs', () => {
     60_000,
   );
 
-  it('howls as a wolf, its muzzle to the sky, and roars as a bear and a boar', () => {
+  it('howls as a wolf, its muzzle to the sky, and roars as a bear, a boar and a stag', () => {
     /** How far up the head looks 1.1 s into the roar, and where it has ended (degrees). */
     const looksUp = (id: string): number[] => {
       const { actor, drive, run } = body(shapeBody(shapeById(id)!));
@@ -277,6 +306,10 @@ describe('a beast on two legs', () => {
     expect(bear).toBeLessThan(35);
     expect(boar).toBeLessThan(35);
     expect(boar).toBeGreaterThan(5);
+    // A stag bells with its muzzle up, but no farther than its antlers have room behind it.
+    const [stag] = looksUp('stag');
+    expect(stag).toBeGreaterThan(20);
+    expect(stag).toBeLessThan(35);
   });
 
   it.each(SHAPES)('stands on its feet with its eyes where its record has them: a $id', (shape) => {

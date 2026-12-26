@@ -430,11 +430,10 @@ describe("the body's size", () => {
     expect(down - axis).toBeLessThan(0.98 * (rig.fov / 2));
   });
 
-  it('makes a troll slower and heavier, and its camera stand back', () => {
+  it('moves a troll as it does a man, and makes its camera stand back', () => {
     const b = body('troll');
-    expect(b.tuning.run).toBeLessThan(CHARACTER_TUNING.run);
-    expect(b.tuning.accel).toBeLessThan(CHARACTER_TUNING.accel);
-    expect(b.tuning.jumpHeight).toBeLessThan(CHARACTER_TUNING.jumpHeight);
+    for (const k of ['walk', 'run', 'swim', 'accel', 'jumpHeight'] as const)
+      expect(b.tuning[k], k).toBe(CHARACTER_TUNING[k]);
     expect(b.tuning.bodyHeight).toBeGreaterThan(2.3);
     expect(rigFor(PROVING_RIG, b).distance).toBeGreaterThan(PROVING_RIG.distance * 1.3);
   });

@@ -275,6 +275,30 @@ export interface FineReliefOptions {
   seed?: WorldSeed;
 }
 
+/** A `FineRelief` as plain data for another thread (`FineRelief.plain`, `fineReliefFrom`). */
+export interface PlainFineRelief {
+  radius: number;
+  /** The noise's permutation. */
+  noise: Uint8Array;
+  geology: GeologyRecord | null;
+  wind: { east: Float32Array; north: Float32Array; n: number } | null;
+  calm: CalmSite[];
+  seed: WorldSeed | null;
+}
+
+/** The band of another thread's `plain`, equal to it in every value at scales of 1. */
+export function fineReliefFrom(p: PlainFineRelief): FineRelief {
+  return new FineRelief({
+    radius: p.radius,
+    noise: Noise3.of(p.noise),
+    geology: p.geology,
+    wind: p.wind,
+    // A copy from another thread has lost its vectors' class.
+    calm: p.calm.map((c) => ({ ...c, dir: new Vec3d(c.dir.x, c.dir.y, c.dir.z) })),
+    seed: p.seed ?? undefined,
+  });
+}
+
 /** The band at a point: its height (m) and rise per meter along the face's u and v, and the kinds. */
 export interface FineSample {
   h: number;
@@ -336,6 +360,7 @@ export class FineRelief {
   /** The gullies and talus fans (WP-2.15a). */
   readonly stamps: FineStamps | null;
   private readonly geology: GeologyRecord | null;
+  private readonly seed: WorldSeed | null;
   private readonly errors = new WeakMap<Float32Array, Map<string, number>>();
   private scaled: FineScales = FINE_SCALE_ONE;
   private tuned: FineHeights = fineHeights(FINE_SCALE_ONE);
@@ -348,6 +373,7 @@ export class FineRelief {
     this.calm = o.calm ?? [];
     const g = o.geology ?? null;
     this.geology = g;
+    this.seed = o.seed ?? null;
     this.domains = g?.domainCount ?? 0;
     this.table = buildTable(g);
     this.stamps = o.seed === undefined ? null : new FineStamps(this, o.seed);
@@ -363,6 +389,18 @@ export class FineRelief {
         else this.buckets.set(key, [i]);
       }
     });
+  }
+
+  /** What the band is made of, for another thread; the wind only at the corners it is read at. */
+  plain(): PlainFineRelief {
+    return {
+      radius: this.radius,
+      noise: this.noise.permutation as Uint8Array,
+      geology: this.geology && ownArrays(this.geology),
+      wind: this.wind ? ownArrays(windAtCorners(this.wind)) : null,
+      calm: [...this.calm],
+      seed: this.seed,
+    };
   }
 
   /** The kinds' heights under the scales, which the CPU's reader and the kernel's text take. */
@@ -598,6 +636,38 @@ export function fineReliefOf(o: {
     calm: [...settlementCalm(o.settlements), ...portalCalm(o.tunnels ?? [])],
     seed: o.seed,
   });
+}
+
+/**
+ * A record whose arrays each have a buffer of their own: one that is a view of a stored world's
+ * buffer would take all of that along to another thread.
+ */
+function ownArrays<T extends object>(record: T): T {
+  const own = (v: unknown) =>
+    ArrayBuffer.isView(v) && v.byteLength < v.buffer.byteLength ? (v as Float32Array).slice() : v;
+  return Object.fromEntries(Object.entries(record).map(([k, v]) => [k, own(v)])) as T;
+}
+
+/**
+ * The cells of a wind that `windAtCorner` reads, as a wind of its own: on a grid of
+ * `FINE_WIND_CELLS` + 1 per face edge the corner (x, y) reads cell (x, y).
+ */
+function windAtCorners(w: NonNullable<FineReliefOptions['wind']>): typeof w {
+  const n = FINE_WIND_CELLS + 1;
+  if (w.n <= n) return w;
+  const at = Int32Array.from({ length: n }, (_, x) =>
+    Math.min(w.n - 1, Math.floor((x / FINE_WIND_CELLS) * w.n)),
+  );
+  const east = new Float32Array(6 * n * n);
+  const north = new Float32Array(6 * n * n);
+  for (let face = 0, c = 0; face < 6; face++)
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++, c++) {
+        const from = (face * w.n + at[y]!) * w.n + at[x]!;
+        east[c] = w.east[from]!;
+        north[c] = w.north[from]!;
+      }
+  return { east, north, n };
 }
 
 /** What the band reads of a data tile. */

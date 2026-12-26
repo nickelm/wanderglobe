@@ -23,7 +23,9 @@ import { Vector3 } from 'three/webgpu';
 import type { PerspectiveCamera } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import type { ObstacleField } from '@nickelm/wanderglobe/query';
-import { Combat, playerSwing } from '../../game/combat';
+import { build, PLAIN } from '../../game/classes';
+import type { Build } from '../../game/classes';
+import { classSwing, Combat } from '../../game/combat';
 import type { AbilityId, CombatEvent, StyleMode } from '../../game/combat';
 import { addProvingDummies, provingObstacles, provingSight } from '../../game/proving';
 import type { ProvingDummy, ProvingGround } from '../../game/proving';
@@ -38,6 +40,9 @@ import { FightView } from './fightView';
 import type { ProvingPlayer } from './player';
 
 export const PLAYER = 'player';
+
+/** What the player is unless the page says otherwise: the equal of the foes that wear a hamn. */
+export const PLAIN_CLASS: Pick<Build, 'class' | 'level'> = PLAIN;
 
 /** Pressing a click or a tap counts within this of a dummy's drawn axis (px), or its width if wider. */
 export const PICK_MARGIN = 28;
@@ -108,14 +113,34 @@ export class ProvingFight {
     );
   }
 
+  /** Of what class and level the player is (WP-2.195), until a character has its own. */
+  private of: Pick<Build, 'class' | 'level'> = PLAIN_CLASS;
+  private character: PlayerCharacter | null = null;
+
   /**
-   * The player swings what this character holds, by its people's quickness and strength (WP-2.172):
-   * told of it at the start and at every change, in the middle of a fight too.
+   * The player swings what this character holds, by its people's quickness and strength (WP-2.172),
+   * and has the health of its class, level and people: told of it at the start and at every change,
+   * in the middle of a fight too.
    */
-  arm({ appearance, equipment }: PlayerCharacter): void {
+  arm(character: PlayerCharacter): void {
+    this.character = character;
+    const { appearance, equipment } = character;
     const held = heldWeapons(equipment);
-    this.combat.wield(PLAYER, playerSwing(held, appearance.people));
+    const of = { ...this.of, people: appearance.people };
+    this.combat.wield(PLAYER, classSwing(held, of));
+    this.combat.endow(PLAYER, build(of).health);
     this.hud.bare = held.length === 0;
+    this.hud.setClass(of);
+  }
+
+  get playerClass(): Pick<Build, 'class' | 'level'> {
+    return this.of;
+  }
+
+  /** Makes the player one of another class or level. */
+  train(of: Pick<Build, 'class' | 'level'>): void {
+    this.of = of;
+    if (this.character) this.arm(this.character);
   }
 
   get playerDead(): boolean {

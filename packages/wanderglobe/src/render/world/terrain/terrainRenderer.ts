@@ -71,6 +71,7 @@ import {
 } from 'three/tsl';
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { BuildScheduler, layerLease } from '../../common/buildScheduler';
+import type { BuildLease } from '../../common/buildScheduler';
 import { directionToCubeFace } from '../../../core/coords';
 import type { CubeFace, CubeFaceUv } from '../../../core/coords';
 import { Noise3 } from '../../../core/noise';
@@ -109,9 +110,10 @@ import { ClimateTexture } from '../../common/climateTexture';
 import { PlanetLighting, RAMP } from '../lighting/planetLighting';
 import { RiverShading, RiverStyle } from '../../common/water/riverShading';
 import { RiverTables, SEGMENT_CODE_STRIDE } from '../../common/water/riverTables';
-import { FACE, PlannedShading } from '../../common/water/plannedShading';
+import { FACE, PlannedShading, SEDIMENT } from '../../common/water/plannedShading';
 import { WaterTables } from '../../common/water/waterTables';
 import type { WaterTableStats } from '../../common/water/waterTables';
+import { boundStep, LOW_SEA } from '../water/seaLevel';
 import { WAVE_PERIOD, WaterShading } from '../water/waterShading';
 import type { RiverIndex } from '../../../world/riverIndex';
 import { CHANNEL_SECTION } from '../../../world/water/channelSection';
@@ -123,23 +125,27 @@ import type { TerrainEdits } from '../../../world/edits';
 import { habitabilityAt, HabitabilityTexture } from '../../common/habitabilityTexture';
 import { srgbToLinear } from '../../common/palette';
 import { localFrame } from '../../../world/edits/frame';
+import { EDIT_MIN_LEVEL, STACK_INDEX_LEVEL } from '../../../world/edits/stack';
 import { CityGround } from '../city/cityGround';
 import {
   LightShading,
   LightTables,
   masonry,
   nightFactor,
+  PATH_FADE,
   RoadEye,
   roadProfile,
   RoadShading,
   RoadStyle,
   ruralSpeckle,
 } from '../infra/roadShading';
+import { pathTread, TREAD_REACH } from '../infra/pathTread';
 import { PROFILE_RANGE, PROFILE_REACH } from '../infra/roadProfile';
 import { shareTables, takeOpenings, TunnelTables } from '../infra/tunnelTables';
 import { ExposedRoads } from '../infra/exposureTables';
-import { PathTables } from '../infra/pathTables';
-import { segmentAttribute } from '../infra/roadShading';
+import { PathTables, WALK_ROOM } from '../infra/pathTables';
+import { listAttribute, segmentAttribute, uploadSpan } from '../infra/roadShading';
+import type { WalkTiles } from '../infra/walkTiles';
 import { OPENING, OPENING_KIND } from '../../../world/edits/openings';
 import { bumpNormal, exaggeratedNormal } from './facets';
 import { FURLONG_TABLE, FURLONG_TABLE_VEC4S, FurlongTable } from './furlongTable';
@@ -219,6 +225,39 @@ import { dropMesh, forgetMesh } from '../../common/dropMesh';
 /** 32-bit words per slot of the shared grid's pool. */
 const SLOT_WORDS = CUT_VERTICES * CUT_VERTEX_WORDS;
 
+/**
+ * A path's paint: the factors on the soil under a footpath and a goat path and on the ground of the
+ * bank over a tread; on rock the share of `PATH_PAINT_DUST` (linear) and the factor on both; in snow
+ * the factor on it. Tuning values.
+ */
+const PATH_PAINT = {
+  footpath: 1,
+  goat: 1.05,
+  bank: 0.9,
+  dust: 0.6,
+  rock: 1.3,
+  /** How near the ground's color (linear) lies to its soil's where the soil is bare. */
+  bare: [0.03, 0.09] as const,
+  /** From this green on a rock is pale and its paths are darker than it, by `paleRock`. */
+  pale: [0.24, 0.29] as const,
+  paleRock: 0.42,
+  /** How many times as bright as its rock a path is at most: on basalt dust alone is chalk. */
+  most: 2.4,
+  snow: 0.7,
+};
+/**
+ * The light on a path as shares of the light on the ground beside it, from the least to the most. A
+ * level tread takes more sun than its slope, or less, which can cancel the difference its paint makes:
+ * so on pale rock, whose paths are darker, the tread is never lit brighter than the rock, and elsewhere
+ * never much darker. The bank, which turns from the sun, keeps most of the light.
+ */
+const PATH_LIGHT = {
+  tread: [0.92, 1.7] as const,
+  pale: [0.7, 1] as const,
+  bank: [0.78, 1.1] as const,
+};
+const PATH_PAINT_DUST = vec3(0.36, 0.3, 0.22);
+
 /** GGX roughness of puddles on roads: still water, nearly a mirror. */
 const PUDDLE_ROUGHNESS = 0.06;
 /** A planet coordinate modulo the wave period, in float64. */
@@ -296,6 +335,31 @@ interface PageEntry {
 
 /** Tiles per synthesis batch. */
 const BATCH = 8;
+/** The ground the sea leaves at low tide, by its height over the mean sea (m). */
+const FLAT = {
+  /** Where the wet ground begins, and from where it is wet all over. */
+  dry: [0.12, -0.3] as const,
+  /** Where its mud begins, and from where mud is most of it. */
+  muddy: [-0.3, -2.5] as const,
+  /** Wet sand over dry; the mud (linear albedo). */
+  wetSand: 0.52,
+  mud: [0.125, 0.103, 0.075] as const,
+};
+/** The painted sea over the ground at high tide (`LowSea.flood`). */
+const FLOOD = {
+  /** Water that stands over the mean sea is sea where the flood is this much higher (m). */
+  over: 0.4,
+  /**
+   * The slope its surf is drawn for: the way to its shore is its depth over this, which ends the
+   * surf (`WaterShading.foamWidth`) where the water is about 60 cm deep, as on the drawn sheet.
+   */
+  slope: 0.007,
+  /** The surf's lines go over to that way as the sea rises to this (m). */
+  surf: 0.3,
+  /** The share of wet sand in the color of the ground it covers, and from which height (m) up. */
+  wet: 0.7,
+  ground: [-0.4, 0.2] as const,
+} as const;
 /**
  * The terrain's pools on the GPU, from the profile (`MemoryBudget`, WP-2.153): the shared grid's
  * slots, the baked tiles' pages and the tiles' full samples for the detail kernel.
@@ -325,7 +389,14 @@ interface SlotEntry {
    * spacing for planned rivers (`riverSpacing`).
    */
   ranges: number[];
+  /** The edit stack's operators when it was built, or when none of those since reached it. */
+  operators: number;
+  /** Whether an operator reached it since: drawn only until its new slot is built. */
+  stale: boolean;
 }
+
+/** Where a slot's `ranges` hold the paths'. */
+const PATH_RANGE = 8;
 
 /** The shared grid's state for a world (WP-2.13c). */
 interface CutState {
@@ -746,6 +817,14 @@ export class TerrainRenderer {
     this.planned?.release(e.tile);
     this.cut?.free.push(e.value.slot);
   });
+  /**
+   * New ground under the drawn tiles (`refreshGround`): the operators the stack held before it,
+   * null while none is on its way. The tiles in view keep their old slots until each has its
+   * new one in `fresh`, then all change places in one frame, so no seam opens between an old
+   * tile and a new one.
+   */
+  private refreshFrom: number | null = null;
+  private readonly fresh = new Map<string, { tile: TileKey; entry: SlotEntry }>();
   /** The shared grid's draws: the terrain, the canopy shell and the depth pre-pass. */
   private readonly cutIndexAttr = new BufferAttribute(cutIndex(), 1);
   private readonly cutPositionAttr = new BufferAttribute(new Float32Array(CUT_VERTICES * 3), 3);
@@ -789,6 +868,11 @@ export class TerrainRenderer {
     this.cutMouth = mesh(mouthGrid, this.mouthMaterial);
     this.cutMouthDepth = mesh(mouthGrid, this.mouthDepthMaterial);
     this.cutMouthDepth.renderOrder = -1;
+  }
+
+  /** Loads the tiles asked for while the world view stands still (the map's cities, P-065). */
+  serveRequests(): void {
+    this.loadBatch();
   }
 
   /**
@@ -909,6 +993,95 @@ export class TerrainRenderer {
     const stamps = data ? w!.fineRelief!.stampError(data, t, vertexSpacing(t.level, w!.radius)) : 0;
     const most = Math.max(terraces, stamps);
     return most > 0 ? Math.max(e ?? 0, most) : e;
+  }
+
+  /**
+   * New ground from the edits (`TerrainEdits.adoptSettlement`), under the level-6 tiles it
+   * returned. Readers of the finest ground (`displaySurfaceAt`, the drawn ground) take it at
+   * once; the tiles it reaches are built anew within the frames' build budget, each drawn as it
+   * was until then. Tiles out of use are let go, and every other tile stays as it is.
+   */
+  refreshGround(tiles: readonly TileKey[]): void {
+    const stack = this.world?.edits?.stack;
+    if (!stack || tiles.length === 0) return;
+    // Which tiles the edits reach is looked up again: a tile of the baked levels may have gone
+    // from its page to the detail kernel.
+    this.pagedCache.clear();
+    const touched = new Set(tiles.map(tileKeyString));
+    const under = (t: TileKey): boolean => {
+      if (t.level < EDIT_MIN_LEVEL) return false;
+      const up = t.level - STACK_INDEX_LEVEL;
+      if (up < 0)
+        return tiles.some((k) => k.face === t.face && k.x >> 1 === t.x && k.y >> 1 === t.y);
+      return touched.has(tileKeyString(tileKey(t.face, STACK_INDEX_LEVEL, t.x >> up, t.y >> up)));
+    };
+    const count = stack.operatorCount;
+    // The cut's slots: those of its tiles stay until their new ones are built, the others go.
+    for (const [key, f] of this.fresh)
+      if (under(f.tile) && stack.reachedSince(f.tile, f.entry.operators)) this.dropFresh(key);
+    for (const { tile, value: slot } of [...this.slots.values()]) {
+      if (!under(tile)) continue;
+      if (!stack.reachedSince(tile, slot.operators)) slot.operators = count;
+      else if (this.lodCut.node(tile)) {
+        slot.stale = true;
+        this.refreshFrom = Math.min(this.refreshFrom ?? Infinity, slot.operators);
+      } else this.slots.delete(tile);
+    }
+    // The meshes of the view without the cut.
+    for (const { tile, value: mesh } of [...this.meshes.values()]) {
+      if (!under(tile) || !stack.reachedSince(tile, mesh.userData.operators as number)) continue;
+      if (this.visible.has(mesh)) mesh.userData.stale = true;
+      else this.meshes.delete(tile);
+    }
+  }
+
+  /** Whether tiles are still drawn on the ground before the last `refreshGround`. */
+  get refreshing(): boolean {
+    return this.refreshFrom !== null;
+  }
+
+  private dropFresh(key: string): void {
+    const f = this.fresh.get(key);
+    if (!f) return;
+    this.fresh.delete(key);
+    this.planned?.release(f.tile);
+    this.cut?.free.push(f.entry.slot);
+  }
+
+  private dropAllFresh(): void {
+    for (const key of [...this.fresh.keys()]) this.dropFresh(key);
+    this.refreshFrom = null;
+  }
+
+  /**
+   * Builds the new slots of the cut's tiles that `refreshGround` left behind, and puts them in
+   * place once every one of them has its own.
+   */
+  private refreshSlots(lease: BuildLease, c: CutState): void {
+    if (this.refreshFrom === null) return;
+    let left = 0;
+    for (const { key, tile, value: slot } of [...this.slots.values()]) {
+      if (!slot.stale) continue;
+      if (!this.lodCut.node(tile)) {
+        this.slots.delete(tile);
+        continue;
+      }
+      if (this.fresh.has(key)) continue;
+      left++;
+      if (!this.canBuild(tile)) this.requestData(tile, 2 * this.lod.sseThreshold);
+      else if (lease.next() && this.buildSlot(tile, c, true)) left--;
+    }
+    // A pool without room for both: what is ready goes in now, seams and all.
+    if (left > 0 && c.free.length > 0) return;
+    for (const { tile, entry } of this.fresh.values()) this.slots.set(tile, entry, SLOT_BYTES);
+    this.fresh.clear();
+    if (left === 0) this.refreshFrom = null;
+  }
+
+  /** Whether a tile not built yet waits for the drawn ones behind it (`refreshGround`). */
+  private waitsForFresh(t: TileKey): boolean {
+    const stack = this.world?.edits?.stack;
+    return this.refreshFrom !== null && !!stack && stack.reachedSince(t, this.refreshFrom);
   }
 
   /** Whether tile t's mesh is built on the GPU from pages: levels ≤ 6 without edits, in the biome view. */
@@ -1049,6 +1222,7 @@ export class TerrainRenderer {
             shell ? this.cut.shellBuffers : holes ? this.cut.mouthBuffers : this.cut.buffers,
             radius,
             lift,
+            this.water.low,
             shell
               ? undefined
               : (code, unit, aridity) =>
@@ -1059,7 +1233,7 @@ export class TerrainRenderer {
                     this.land.rockColor as unknown as TslNode<'vec3'>,
                   ),
           )
-        : meshInputs(prefix);
+        : meshInputs(prefix, this.water.low);
     const inputs = inputsFor('vTerrain');
     // Unlit material: the color node computes radiance itself.
     // Every tile triangle and skirt faces out (buildTileIndex), so it can draw single-sided.
@@ -1199,7 +1373,19 @@ export class TerrainRenderer {
       const at = L.at(positionWorld, normal, undefined, this.bandShade);
       const bed = inputs.color;
       // Rivers draw on land only: skip their loop out at sea.
-      const offshore = rawHeight.lessThan(heightWidth.negate());
+      // Its height over the painted sea: at high tide the sea covers low ground too (`LowSea.flood`),
+      // but not water that stands higher than it.
+      const flood = inputs.flood
+        .mul(
+          select(
+            lakeDepth.greaterThan(0),
+            clamp(inputs.flood.sub(rawHeight.add(lakeDepth)).div(FLOOD.over), 0, 1),
+            1,
+          ),
+        )
+        .toVar();
+      const overSea = rawHeight.sub(flood).toVar();
+      const offshore = overSea.lessThan(heightWidth.negate());
       // The ground's rise per meter, from the smooth normal: the rivers' natural banks keep to
       // level ground (WP-2.135).
       const upness = max(dot(normal, radial), 0.05);
@@ -1259,6 +1445,7 @@ export class TerrainRenderer {
       const river = riverCover.x;
       const unpooled = step(lakeDepth, 0);
       const dry = step(0.5, rawHeight)
+        .mul(step(0, overSea))
         .mul(reach ? max(unpooled, reach.channel) : unpooled)
         .mul(this.land.enabled)
         .toVar();
@@ -1269,7 +1456,15 @@ export class TerrainRenderer {
       // Planned towns light themselves out to the prisms' range: their disk glows on the
       // ground only beyond it, so near the camera the ground stays dark.
       const city = this.cityGround;
-      const planned = city ? { city, keep: smoothstep(10_000, 14_000, distance) } : null;
+      const planned = city
+        ? {
+            city,
+            keep: smoothstep(10_000, 14_000, distance),
+            near: float(1).sub(
+              smoothstep(lights.groundRange.mul(0.8), lights.groundRange, distance),
+            ),
+          }
+        : null;
       const built = vec4(0).toVar();
       If(isDry.and(lightCount.greaterThan(0)).and(this.parts.lights.greaterThan(0.5)), () => {
         built.assign(
@@ -1342,6 +1537,7 @@ export class TerrainRenderer {
           fieldPoint: normalize(planet).mul(radius),
           distance,
           exposure,
+          turfed: builtCover,
         });
         ground.albedo.assign(g.albedo);
         ground.snow.assign(g.snow);
@@ -1403,16 +1599,8 @@ export class TerrainRenderer {
       // Micro-facets on bare dry land near a low camera: water,
       // towns and the canopy keep the smooth normal, and roads draw over them.
       // Roads and pavement over dry land and rivers (a road over a river reads as a bridge).
-      // The paths' marks (WP-2.6): their own coverage, ungated — a ford's streak shows
-      // through the water below full strength, where the roads' isDry gate would close it.
-      // The path whose edge is nearest, for its profile.
-      const pathNear = { id: int(-1).toVar(), gap: float(1e9).toVar() };
-      const pathed = roads
-        .coverage(planet, pathStart, pathCount, footprint, undefined, undefined, pathNear)
-        .toVar();
-      // Whose profile a fragment takes: the nearer edge's, a path's worn streak beside a
-      // road's formation. Beyond the profile's reach both gaps stay large and neither runs.
-      const pathWin = select(pathNear.gap.lessThan(near.gap), float(1), float(0)).toVar();
+      // Of the paths only the one whose edge is nearest is wanted, for its tread.
+      const pathNear = roads.nearestPath(planet, pathStart, pathCount, footprint, isDry);
       // The road profile near the camera (WP-2.30, P-022): ruts, a median, a crown, the packed
       // track, worn and grass verges, potholes, puddles after rain and setts, on the road whose
       // edge is nearest; faded out by PROFILE_RANGE, beyond which roads are drawn as before.
@@ -1428,35 +1616,64 @@ export class TerrainRenderer {
         this.roadStyle.profile
           .greaterThan(0)
           .and(isDry)
-          .and(min(near.gap, pathNear.gap).lessThan(PROFILE_REACH))
+          .and(near.gap.lessThan(PROFILE_REACH))
           .and(distance.lessThan(PROFILE_RANGE[1])),
         () => {
-          // The nearer edge's profile: a path's worn streak where the path is the nearer,
-          // the road's formation where the road is.
-          const draw = (frame: ReturnType<typeof roads.frame>) => {
-            const o = roadProfile({
-              ...frame,
-              up: radial,
-              wrapped,
-              footprint,
-              distance,
-              wetness: this.land.wetness,
-            });
-            prof.on.assign(
-              float(1)
-                .sub(smoothstep(PROFILE_RANGE[0], PROFILE_RANGE[1], distance))
-                .mul(this.roadStyle.profile)
-                .mul(this.roadStyle.enabled),
-            );
-            prof.road.assign(o.road);
-            prof.grass.assign(o.grass);
-            prof.shade.assign(o.shade);
-            prof.gradient.assign(o.gradient);
-            prof.water.assign(o.water);
-          };
-          If(pathNear.gap.lessThan(near.gap), () =>
-            draw(roads.frame(positionWorld, radial, this.roadEye, pathNear.id)),
-          ).Else(() => draw(roads.frame(positionWorld, radial, this.roadEye, near.id)));
+          const o = roadProfile({
+            ...roads.frame(positionWorld, radial, this.roadEye, near.id),
+            up: radial,
+            wrapped,
+            footprint,
+            distance,
+            wetness: this.land.wetness,
+          });
+          prof.on.assign(
+            float(1)
+              .sub(smoothstep(PROFILE_RANGE[0], PROFILE_RANGE[1], distance))
+              .mul(this.roadStyle.profile)
+              .mul(this.roadStyle.enabled),
+          );
+          prof.road.assign(o.road);
+          prof.grass.assign(o.grass);
+          prof.shade.assign(o.shade);
+          prof.gradient.assign(o.gradient);
+          prof.water.assign(o.water);
+        },
+      );
+      // A path as feet wear it into the ground (WP-2.124a): its tread, the bank over it and what is
+      // spilt below, as far as the paths are drawn; on a road there is none, though a trail runs
+      // along it.
+      const worn = {
+        tread: float(0).toVar(),
+        bank: float(0).toVar(),
+        spill: float(0).toVar(),
+        shade: float(1).toVar(),
+        goat: float(0).toVar(),
+        normal: vec3(normal).toVar(),
+      };
+      If(
+        isDry
+          .and(pathNear.gap.lessThan(footprint.mul(0.5).add(TREAD_REACH)))
+          .and(footprint.lessThan(PATH_FADE[1])),
+        () => {
+          const frame = roads.pathFrame(positionWorld, radial, this.roadEye, pathNear.id);
+          worn.goat.assign(step(3.5, frame.code));
+          const t = pathTread({
+            ...frame,
+            goat: worn.goat,
+            up: radial,
+            normal,
+            wrapped,
+            footprint,
+          });
+          const fade = float(1)
+            .sub(smoothstep(PATH_FADE[0], PATH_FADE[1], footprint))
+            .mul(this.roadStyle.enabled);
+          worn.tread.assign(t.tread.mul(fade));
+          worn.bank.assign(t.bank.mul(fade));
+          worn.spill.assign(t.spill.mul(fade));
+          worn.shade.assign(t.shade);
+          worn.normal.assign(t.normal);
         },
       );
       const faced = causeway.face.mul(float(1).sub(snow)).mul(float(1).sub(canopy)).toVar();
@@ -1585,7 +1802,7 @@ export class TerrainRenderer {
       const pooled = clamp(lakeDepth.div(0.5), 0, 1);
       const standing = max(
         reach ? pooled.mul(float(1).sub(reach.channel)) : pooled,
-        clamp(rawHeight.negate().div(0.5), 0, 1),
+        clamp(overSea.negate().div(0.5), 0, 1),
       );
       const running = float(1).sub(standing).toVar();
       const steepWater = smoothstep(0.3, 0.75, facetSteep);
@@ -1626,12 +1843,57 @@ export class TerrainRenderer {
         sunTint: mix(vec3(1), vec3(...RAMP.snow.sunTint!), snowShare),
         sunGain: mix(float(1), float(RAMP.snow.sunGain!), snowShare),
       };
+      // At low tide the painted sea lies lower (`LowSea`), and the ground it leaves is wet sand,
+      // farther down more and more mud, with the sky in its pools.
+      const ebb = this.water.low.ebb(distance).toVar();
+      const shoreAlbedo = vec3(landAlbedo).toVar();
+      const shoreSky = vec3(0).toVar();
+      If(ebb.greaterThan(0).and(rawHeight.lessThan(FLAT.dry[0])), () => {
+        const wet = smoothstep(FLAT.dry[0], FLAT.dry[1], rawHeight).toVar();
+        // Every patch of tone fades out where a pixel is too wide to show it.
+        const patch = (cell: number) =>
+          periodicValueNoise(wrapped, cell).mul(
+            float(1).sub(smoothstep(cell / 6, cell / 2, footprint)),
+          );
+        const broad = patch(32).toVar();
+        const tone = patch(8).mul(0.6).add(broad.mul(0.4)).toVar();
+        const muddy = clamp(
+          smoothstep(FLAT.muddy[0], FLAT.muddy[1], rawHeight).add(broad.mul(0.35)),
+          0,
+          0.85,
+        );
+        const pools = smoothstep(0.1, 0.55, broad.add(tone.mul(0.4)))
+          .mul(0.6)
+          .add(0.12)
+          .toVar();
+        const flat = mix(vec3(...SEDIMENT.sand).mul(FLAT.wetSand), vec3(...FLAT.mud), muddy)
+          .mul(tone.mul(0.16).add(1))
+          .mul(float(1).sub(pools.mul(0.35)));
+        shoreAlbedo.assign(mix(shoreAlbedo, flat, wet));
+        const v = normalize(positionWorld).negate();
+        const fresnel = float(0.02).add(
+          float(0.98).mul(pow(clamp(float(1).sub(dot(radial, v)), 0, 1), 5)),
+        );
+        shoreSky.assign(
+          this.water
+            .mirroredSky(radial, v, radial, at)
+            .mul(fresnel)
+            .mul(pools)
+            .mul(wet)
+            .mul(clamp(rawHeight.add(ebb).div(heightWidth), 0, 1))
+            .mul(float(1).sub(clamp(max(river, lakeDepth.div(0.1)), 0, 1))),
+        );
+      });
+      // What high tide covers shows through it as wet ground, not in a meadow's green.
+      const flooded = smoothstep(FLOOD.ground[0], FLOOD.ground[1], rawHeight)
+        .mul(clamp(flood.div(FLOOD.surf), 0, 1))
+        .mul(FLOOD.wet);
       const surfaceWater = this.water.shade({
-        albedo: landAlbedo as unknown as typeof normal,
-        bed,
+        albedo: shoreAlbedo as unknown as typeof normal,
+        bed: mix(bed, vec3(...SEDIMENT.sand).mul(FLAT.wetSand), flooded) as typeof bed,
         temperature: this.land.surfaceTemperature(climateHere, rawHeight, radial),
         normal: micro.normal,
-        height: rawHeight,
+        height: overSea.add(ebb) as typeof rawHeight,
         elevation: length(planet).sub(radius).div(max(exaggeration, 1e-3)),
         lake: lakeDepth,
         ...(lakeWidth && { lakeWidth }),
@@ -1647,7 +1909,11 @@ export class TerrainRenderer {
               sheltered: reach.within,
             }
           : {}),
-        shore: surfaceAttr.z,
+        shore: mix(
+          surfaceAttr.z,
+          overSea.negate().div(FLOOD.slope),
+          smoothstep(0, FLOOD.surf, flood),
+        ) as typeof rawHeight,
         up: radial,
         relative: positionWorld,
         wavePosition: wrapped,
@@ -1696,21 +1962,63 @@ export class TerrainRenderer {
         paint.gradient.mul(roadPaint) as typeof normal,
       );
       const roadRadiance = L.shadeDiffuse(roadAlbedo, roadNormal, positionWorld, at).toVar();
-      // The paths' paint (WP-2.6, P-016): worn earth — the soil of the ground a path crosses,
-      // trodden bare and a touch darker; a trail's streak is the same tone at a lower cover
-      // (the broken gate in its coverage), not another color. The profile's shade and tilt
-      // apply where the path is the nearer edge, and the ground's painted ramp with them.
-      const pathCode = pathed.w;
-      const pathAlbedo = this.land.wet(
-        soil
-          .mul(mix(float(0.92), float(0.97), step(3.5, pathCode)))
-          .mul(mix(float(1), prof.shade, prof.on.mul(pathWin)))
-          .mul(paint.albedo) as unknown as typeof normal,
+      // The paths' paint (WP-2.6, P-016; WP-2.124a): worn earth where a path crosses soil, trodden
+      // bare; on rock and scree the rock's own color under the dust of feet, paler than dark rock and
+      // darker than pale; in snow the snow, packed. The bank shows the ground freshly cut, the spill is loose.
+      const wornSoil = soil.mul(mix(float(PATH_PAINT.footpath), float(PATH_PAINT.goat), worn.goat));
+      const pale = smoothstep(...PATH_PAINT.pale, ground.albedo.y);
+      const wornRock = min(
+        mix(ground.albedo, PATH_PAINT_DUST, PATH_PAINT.dust).mul(
+          mix(float(PATH_PAINT.rock), float(PATH_PAINT.paleRock), pale),
+        ),
+        ground.albedo.mul(PATH_PAINT.most),
       );
-      const pathNormal = normalize(
-        normal.sub(prof.gradient.mul(prof.on.mul(pathWin))),
-      ) as typeof normal;
-      const pathRadiance = L.shadeDiffuse(pathAlbedo, pathNormal, positionWorld, at).toVar();
+      // Bare soil, such as gravel, is trodden as rock is: in its own color no path would show on it.
+      const bareSoil = float(1).sub(
+        smoothstep(PATH_PAINT.bare[0], PATH_PAINT.bare[1], length(soil.sub(ground.albedo))),
+      );
+      const onRock = max(clamp(ground.rock, 0, 1), bareSoil).toVar();
+      const trodden = mix(
+        mix(wornSoil, wornRock, onRock),
+        ground.albedo.mul(PATH_PAINT.snow),
+        clamp(snow, 0, 1),
+      )
+        .mul(worn.shade)
+        .toVar();
+      const pathShare = clamp(worn.tread.add(worn.bank).add(worn.spill), 0, 1).toVar();
+      const pathAlbedo = this.land.wet(
+        mix(
+          trodden,
+          mix(ground.albedo, trodden, 0.35).mul(PATH_PAINT.bank),
+          worn.bank.div(max(worn.bank.add(worn.tread), 1e-4)),
+        ).mul(paint.albedo) as unknown as typeof normal,
+      );
+      // The tread's light is held within its shares by turning its normal back toward the ground's.
+      const relief = paint.gradient.mul(0.6) as typeof normal;
+      const bankShare = worn.bank.div(max(worn.bank.add(worn.tread), 1e-4));
+      const [least, most] = [0, 1].map((k) =>
+        mix(
+          mix(float(PATH_LIGHT.tread[k]!), float(PATH_LIGHT.pale[k]!), pale.mul(onRock)),
+          float(PATH_LIGHT.bank[k]!),
+          bankShare,
+        ),
+      );
+      const sunBeside = max(dot(normal, L.sunDirection), 0).toVar();
+      const sunny = max(dot(worn.normal, L.sunDirection), 0).toVar();
+      const held = clamp(sunny, sunBeside.mul(least!), sunBeside.mul(most!));
+      const turned = select(
+        abs(sunny.sub(sunBeside)).lessThan(1e-3),
+        float(1),
+        clamp(held.sub(sunBeside).div(sunny.sub(sunBeside)), 0, 1),
+      );
+      const pathNormal = bumpNormal(
+        normalize(mix(normal, worn.normal, turned)) as typeof normal,
+        relief,
+      );
+      const pathRadiance = vec3(0).toVar();
+      If(pathShare.greaterThan(0), () => {
+        pathRadiance.assign(L.shadeDiffuse(pathAlbedo, pathNormal, positionWorld, at));
+      });
       // Puddles after rain: wet mud under a mirror of the sky, with the sun's glint.
       If(prof.water.mul(prof.on).greaterThan(0), () => {
         const v = normalize(positionWorld).negate();
@@ -1745,8 +2053,8 @@ export class TerrainRenderer {
       // The road's share: the profile's near the camera, the plain coverage beyond. The
       // paths' share goes under the roads' and stops at the water (WP-2.135): trodden earth
       // is not drawn over a stream or a lake — a ford's stones mark the way across.
-      const roadCover = mix(paved.x, prof.road, prof.on.mul(float(1).sub(pathWin)));
-      const pathCover = mix(pathed.x, prof.road, prof.on.mul(pathWin));
+      const roadCover = mix(paved.x, prof.road, prof.on);
+      const pathCover = pathShare.mul(smoothstep(-0.3, 0, near.gap));
       const wade = clamp(max(river, standing), 0, 1);
       const withPaths = mix(surface, pathRadiance, pathCover.mul(float(1).sub(wade)));
       const withRoads = mix(withPaths, roadRadiance, roadCover.mul(dry));
@@ -1845,6 +2153,7 @@ export class TerrainRenderer {
       const lit = withShoulders
         .add(vec3(1, 0.7, 0.38).mul(glow))
         .add(shine)
+        .add(shoreSky)
         .toVar();
       If(this.debugCover.greaterThan(0.5), () => {
         const covers = vec3(ground.rock, snow, max(ground.snowy.sub(snow), 0));
@@ -2018,10 +2327,66 @@ export class TerrainRenderer {
     const bound = this.pathAll ?? tables;
     const changed = takeOpenings(tables, bound);
     if (changed) {
-      const attr = segmentAttribute(bound);
-      attr.clearUpdateRanges();
-      attr.addUpdateRange(changed.start, changed.count);
-      attr.needsUpdate = true;
+      uploadSpan(segmentAttribute(bound), changed.start, changed.count);
+    }
+  }
+
+  /**
+   * Draws the path segments the world's roads' scene got from `first` on (`InfraScene.addWalks`,
+   * WP-2.124a) without setting the world again: a walk changes no ground, so the tiles keep their
+   * meshes and take the longer lists, and only those whose canopy shell the walk lowers build
+   * again, each drawn as it was until then. False, with nothing changed, where the tables have no room: the caller sets the world.
+   */
+  addWalks(first: number, near: WalkTiles): boolean {
+    const w = this.world;
+    const lines = w?.infra?.pathSegments;
+    if (!w || !lines || !this.pathAll) return false;
+    const spans = this.pathAll.append(lines, first, w.radius);
+    if (!spans) return false;
+    uploadSpan(segmentAttribute(this.pathAll), spans.segments.start, spans.segments.count);
+    uploadSpan(listAttribute(this.pathAll), spans.lists.start, spans.lists.count);
+    const lowered = (t: TileKey) =>
+      this.lanesFor(t) && near.touches(t, vertexSpacing(t.level, w.radius) / 2 + 2);
+    for (const { key, tile, value } of this.slots.values()) {
+      const r = this.pathAll.rangeFor(tile);
+      value.ranges.splice(PATH_RANGE, 2, r.start, r.count);
+      if (lowered(tile)) this.stale.add(key);
+    }
+    // Slots built for new ground that wait to take their place (`refreshGround`) read the lists too.
+    for (const [key, { tile, entry }] of this.fresh) {
+      const r = this.pathAll.rangeFor(tile);
+      entry.ranges.splice(PATH_RANGE, 2, r.start, r.count);
+      if (lowered(tile)) this.stale.add(key);
+    }
+    for (const { key, tile, value } of this.meshes.values()) {
+      const r = this.pathAll.rangeFor(tile);
+      value.userData.pathStart = r.start;
+      value.userData.pathCount = r.count;
+      if (lowered(tile)) this.stale.add(key);
+    }
+    this.furlongs?.refresh();
+    return true;
+  }
+
+  /** The tiles whose shell a walk lowered since they were built (their keys). */
+  private readonly stale = new Set<string>();
+
+  /** Builds those of `tiles` that are there and that a walk made stale, within the frame's budget. */
+  private renew(
+    tiles: readonly TileKey[],
+    there: (t: TileKey) => boolean,
+    lease: { next(): boolean },
+    build: (t: TileKey) => boolean,
+  ): void {
+    // Tiles on their way to new ground all change place at once (`refreshSlots`): one built here
+    // meanwhile would open a seam, and its waiting slot would then take its place without the walk.
+    if (this.stale.size === 0 || this.refreshing) return;
+    for (const t of tiles) {
+      const key = tileKeyString(t);
+      if (!this.stale.has(key) || !there(t)) continue;
+      // After the tiles that are missing altogether.
+      if (!this.canBuild(t)) this.requestData(t, 0);
+      else if (lease.next() && build(t)) this.stale.delete(key);
     }
   }
 
@@ -2167,7 +2532,9 @@ export class TerrainRenderer {
     this.tunnels =
       mouths && mouths.count > 0 ? new TunnelTables(roadBase, mouths, world.radius) : null;
     this.pathAll =
-      this.paths && roadBase ? new PathTables(this.paths, this.tunnels ?? roadBase) : null;
+      this.paths && roadBase
+        ? new PathTables(this.paths, this.tunnels ?? roadBase, WALK_ROOM)
+        : null;
     const merged = this.pathAll ?? this.tunnels ?? this.exposed;
     if (merged) for (const t of [this.tunnels, this.exposed, this.roads]) shareTables(merged, t);
     // The world's own exposure block is read there too: 29 MB on seed 1983.
@@ -2183,12 +2550,13 @@ export class TerrainRenderer {
           world.radius,
           world.infra.outlines,
           world.infra.townInfo,
+          world.infra.hamlets,
         )
       : null;
     // The planned towns' ground, one buffer set per world.
     this.cityGround = world?.infra
       ? new CityGround(
-          world.infra.lights.length / 8,
+          (world.infra.lights.length + world.infra.hamlets.length) / 8,
           world.radius,
           world.farmland ? FURLONG_TABLE_VEC4S : 0,
         )
@@ -2204,7 +2572,9 @@ export class TerrainRenderer {
       this.mouthMaterial,
       this.mouthDepthMaterial,
     ];
+    this.dropAllFresh();
     this.slots.clear();
+    this.stale.clear();
     this.lodCut.reset();
     this.disposeCut();
     // The shared grid (WP-2.13c) needs its buffers before the materials that read them.
@@ -2351,6 +2721,7 @@ export class TerrainRenderer {
   private dropMeshes(): void {
     this.meshes.clear();
     this.visible.clear();
+    this.dropAllFresh();
     this.slots.clear();
     this.lodCut.reset();
   }
@@ -2517,6 +2888,7 @@ export class TerrainRenderer {
     const light = this.lights?.rangeFor(t);
     mesh.userData.lightStart = light?.start ?? 0;
     mesh.userData.lightCount = light?.count ?? 0;
+    mesh.userData.operators = this.world?.edits?.stack.operatorCount ?? 0;
     mesh.visible = false;
     this.group.add(mesh);
     this.meshes.set(t, mesh, MESH_TILE_BYTES);
@@ -2551,7 +2923,11 @@ export class TerrainRenderer {
       this.visible.clear();
       return;
     }
-    const v: LodView = { ...view, exaggeration: this.exaggeration };
+    const v: LodView = {
+      ...view,
+      exaggeration: this.exaggeration,
+      sunk: boundStep(this.water.low.sunk) * this.exaggeration,
+    };
     this.roadEye.set(view.eye);
     this.lastEye.copy(view.eye);
     // The furlongs round the eye's ground point, while it is low enough to see them.
@@ -2579,7 +2955,7 @@ export class TerrainRenderer {
       const mesh = this.meshes.peek(t);
       if (!mesh) return null;
       const u = mesh.userData as { minHeight: number; maxHeight: number };
-      return [Math.max(0, u.minHeight) * x, Math.max(0, u.maxHeight) * x];
+      return [this.lowest(u.minHeight) * x, this.highest(u.maxHeight) * x];
     };
     const nodeError = (t: TileKey) => this.nodeError(t);
     let sel = selectTiles(v, ready, this.selectionLod, heightRange, nodeError);
@@ -2596,6 +2972,16 @@ export class TerrainRenderer {
         this.requestData(w.tile, w.priority);
       }
     }
+    // The meshes that `refreshGround` left behind.
+    for (const mesh of [...this.visible]) {
+      if (!mesh.userData.stale) continue;
+      const q = mesh.userData.tile as Vector4;
+      const t = tileKey(q.x as CubeFace, q.y, q.z, q.w);
+      if (this.meshes.peek(t) !== mesh) continue;
+      if (!this.canBuild(t)) this.requestData(t, 2 * this.lod.sseThreshold);
+      else if (lease.next() && this.buildMesh(t)) built++;
+    }
+    this.renew(sel.keep, ready, lease, (t) => this.buildMesh(t) !== null);
     lease.close();
     if (built > 0) sel = selectTiles(v, ready, this.selectionLod, heightRange, nodeError);
     let waiting = 0;
@@ -2773,6 +3159,19 @@ export class TerrainRenderer {
     const hi = Math.max(0, d.maxHeight);
     const x = this.exaggeration;
     return [lo * x, (hi + 0.1 * (hi - lo) + 20) * x];
+  }
+
+  /**
+   * A tile's lowest drawn point (m): the sea's level, or how far it has sunk at low tide. In steps
+   * (`boundStep`): the bounds are kept per tile, and would be made anew each frame of an ebb.
+   */
+  private lowest(minHeight: number): number {
+    return minHeight > 0 ? minHeight : -boundStep(this.water.low.sunk);
+  }
+
+  /** A tile's highest drawn point (m): the ground's, or the painted sea's at high tide. */
+  private highest(maxHeight: number): number {
+    return Math.max(boundStep(this.water.low.risen), maxHeight);
   }
 
   /** Whether the data a mesh of t reads is cached, without marking it used. */
@@ -3093,11 +3492,13 @@ export class TerrainRenderer {
   private readonly plainSurfaces = new Map<string, { data: TileData; at: SurfaceSampler }>();
   /**
    * Changes when the furlongs' lift does (WP-2.64a): the lift is in the facets, so what keeps them
-   * follows the furlongs' table and the exaggeration, and the fine relief's scales (D-895).
+   * follows the furlongs' table and the exaggeration, and the fine relief's scales (D-895); and
+   * when a settlement's ground joins the edits (`TerrainEdits.version`).
    */
   get liftVersion(): number {
     const band = (this.world?.fineRelief?.version ?? 0) * 1e12;
-    return band + (this.furlongs ? this.furlongs.version * 1e6 + this.exaggeration : 0);
+    const settled = (this.world?.edits?.version ?? 0) * 1e6;
+    return band + settled + (this.furlongs ? this.furlongs.version * 1e6 + this.exaggeration : 0);
   }
   /** The finest tiles' facet samplers the walker and the cameras stood on lately (displaySurfaceAt). */
   private readonly facets = new Map<
@@ -3300,11 +3701,14 @@ export class TerrainRenderer {
     this.cutDrawnPrevious = [];
   }
 
-  /** Builds tile t's slot: from pages or by the detail kernel on the GPU, or on the CPU and uploaded. */
-  private buildSlot(t: TileKey, c: CutState): boolean {
+  /**
+   * Builds tile t's slot: from pages or by the detail kernel on the GPU, or on the CPU and
+   * uploaded; with `wait` it joins `fresh` instead of the drawn slots.
+   */
+  private buildSlot(t: TileKey, c: CutState, wait = false): boolean {
     const w = this.world;
     if (!w || c.free.length === 0) return false;
-    let entry: Omit<SlotEntry, 'slot' | 'origin' | 'ranges'>;
+    let entry: Pick<SlotEntry, 'minHeight' | 'maxHeight' | 'forestMax'>;
     let write: (slot: number) => void;
     if (this.detailed(t)) {
       const src = this.detailSources(t);
@@ -3346,11 +3750,9 @@ export class TerrainRenderer {
             lanes,
           )
           .then((sum) => {
-            const e = this.slots.peek(t);
-            if (!e || e.slot !== slot || this.cut !== c) return;
-            e.minHeight = sum.minHeight;
-            e.maxHeight = sum.maxHeight;
-            e.forestMax = sum.forestMax;
+            made.minHeight = sum.minHeight;
+            made.maxHeight = sum.maxHeight;
+            made.forestMax = sum.forestMax;
           });
       };
       this.stats.detailMeshes++;
@@ -3387,28 +3789,28 @@ export class TerrainRenderer {
       this.stats.cpuMeshes++;
     }
     const slot = c.free.pop()!;
-    write(slot);
     const range = (r: { start: number; count: number } | null | undefined) => [
       r?.start ?? 0,
       r?.count ?? 0,
     ];
-    this.slots.set(
-      t,
-      {
-        ...entry,
-        slot,
-        origin: tileSampleDirection(t, TILE_TEXELS / 2, TILE_TEXELS / 2).scale(w.radius),
-        ranges: [
-          ...range(this.planned ? this.planned.acquire(t) : this.rivers?.rangeFor(t)),
-          ...range(this.roads?.rangeFor(t)),
-          ...range(this.tunnels?.rangeFor(t)),
-          ...range(this.lights?.rangeFor(t)),
-          ...range(this.pathAll?.rangeFor(t)),
-          this.riverSpacing(t),
-        ],
-      },
-      SLOT_BYTES,
-    );
+    const made: SlotEntry = {
+      ...entry,
+      slot,
+      operators: w.edits?.stack.operatorCount ?? 0,
+      stale: false,
+      origin: tileSampleDirection(t, TILE_TEXELS / 2, TILE_TEXELS / 2).scale(w.radius),
+      ranges: [
+        ...range(this.planned ? this.planned.acquire(t) : this.rivers?.rangeFor(t)),
+        ...range(this.roads?.rangeFor(t)),
+        ...range(this.tunnels?.rangeFor(t)),
+        ...range(this.lights?.rangeFor(t)),
+        ...range(this.pathAll?.rangeFor(t)),
+        this.riverSpacing(t),
+      ],
+    };
+    write(slot);
+    if (wait) this.fresh.set(tileKeyString(t), { tile: t, entry: made });
+    else this.slots.set(t, made, SLOT_BYTES);
     return true;
   }
 
@@ -3467,6 +3869,8 @@ export class TerrainRenderer {
     const attr = buffers.instances;
     const a = attr.array as Float32Array;
     const per = INSTANCE_VEC4S * 4;
+    const { flood, risen } = this.water.low;
+    const radius = this.world?.radius ?? 0;
     let k = 0;
     for (const leaf of leaves) {
       if (k >= MAX_INSTANCES) break;
@@ -3475,7 +3879,16 @@ export class TerrainRenderer {
       const o = k * per;
       const t = leaf.tile;
       const coarser = leaf.coarser.reduce((m, x, i) => m | ((x ? 1 : 0) << i), 0);
-      a.set([t.face, t.level, t.x, t.y, e.slot, leaf.morph, coarser, 0], o);
+      // The tide's rise ends some way off: tiles past it need not ask where it gets to.
+      const near = LOW_SEA.range[1] + TILE_SEGMENTS * vertexSpacing(t.level, radius);
+      const wet =
+        flood &&
+        risen > 0 &&
+        e.minHeight < risen &&
+        e.origin.distanceTo(this.lastEye) < near + risen
+          ? flood.tile(t)
+          : 0;
+      a.set([t.face, t.level, t.x, t.y, e.slot, leaf.morph, coarser, wet], o);
       a.set(leaf.edges, o + 8);
       a.set(leaf.corners, o + 12);
       a.set(e.ranges, o + 16);
@@ -3496,7 +3909,7 @@ export class TerrainRenderer {
     const ready = (t: TileKey) => this.slots.has(t);
     const heightRange = (t: TileKey): [number, number] | null => {
       const e = this.slots.peek(t);
-      return e ? [Math.max(0, e.minHeight) * x, Math.max(0, e.maxHeight) * x] : null;
+      return e ? [this.lowest(e.minHeight) * x, this.highest(e.maxHeight) * x] : null;
     };
     const nodeError = (t: TileKey) => this.nodeError(t);
     this.lodCut.rate = this.geomorph ? MORPH_RATE : Infinity;
@@ -3506,15 +3919,17 @@ export class TerrainRenderer {
     // Build wanted slots whose data is cached, best first, within the frame's build budget.
     const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'terrain');
     let waiting = 0;
+    this.refreshSlots(lease, c);
     for (const w of [...r.wanted].sort((a, b) => b.priority - a.priority)) {
-      if (this.slots.has(w.tile)) continue;
+      if (this.slots.has(w.tile) || this.fresh.has(tileKeyString(w.tile))) continue;
       if (this.canBuild(w.tile)) {
-        if (lease.next()) this.buildSlot(w.tile, c);
+        if (lease.next()) this.buildSlot(w.tile, c, this.waitsForFresh(w.tile));
       } else {
         this.requestData(w.tile, w.priority);
         waiting++;
       }
     }
+    this.renew(r.keep, ready, lease, (t) => this.buildSlot(t, c));
     lease.close();
     this.requestPrefetch(v, view.velocity ?? null, heightRange);
     for (const k of r.keep) this.slots.get(k);
@@ -3522,7 +3937,7 @@ export class TerrainRenderer {
       // A small pool: the tiles that wait for their siblings stay, and the selection coarsens
       // where the cut outgrows it.
       for (const h of r.held) this.slots.get(h);
-      const needed = r.keep.length + r.held.length + r.wanted.length;
+      const needed = r.keep.length + r.held.length + r.wanted.length + this.fresh.size;
       this.fit = fitSelection(this.fit, needed, c.capacity - 2 * BATCH);
     }
     // The roots' slots, before anything can be drawn.
@@ -3561,6 +3976,8 @@ export class TerrainRenderer {
     this.queue.beginFrame();
     this.pageQueue.beginFrame();
     this.sampleQueue.beginFrame();
+    // The slots that wait take room of the pool too.
+    this.slots.budgetBytes = (c.capacity - 2 * BATCH - this.fresh.size) * SLOT_BYTES;
     this.slots.evict();
     this.pages.evict();
     this.sampleTiles.evict();

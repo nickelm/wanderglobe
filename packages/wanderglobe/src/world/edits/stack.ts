@@ -236,8 +236,12 @@ export interface EditOperator {
       | 'berm'
       | 'wall'
       | 'dam'
-      | 'terrace';
+      | 'terrace'
+      | 'settlement';
     ref: number;
+    /** A settlement's operators (`ref` its index): its own number for each, which with `ref`
+     * orders those of one priority (`EditStack.adopt`), so no order of arrival is ever read. */
+    part?: number;
   };
   footprint: Footprint;
   target: Target;
@@ -258,6 +262,10 @@ export interface EditOperator {
   age?: number;
   /** A profile spline's detail retention (`Retention`, P-043, D-535, WP-2.102); none keeps 0. */
   retain?: Retention;
+  /** The coarsest tile level that draws it (0 by default, every level the stack edits): what is
+   * finer than a level's vertices drops out of its tiles. Point queries always read it. From 8
+   * on: the levels drawn from the baked pages have no parent of their own to leave it out of. */
+  minLevel?: number;
 }
 
 /**
@@ -340,6 +348,12 @@ export const BED = { fade: 3, near: 1, top: 16 };
 export const EDIT_MIN_LEVEL = 5;
 /** The level of the baked lists (D-500). */
 export const STACK_INDEX_LEVEL = 6;
+/**
+ * The level of the lists a point query reads where a settlement's operators lie (P-065): 390 m
+ * across, a few hundred pieces in a dense town where its level-6 tile lists thousands. Elsewhere
+ * a point reads its level-6 tile's list.
+ */
+export const STACK_POINT_LEVEL = 11;
 /** Longest spline segment (m): longer ones are split, so a chord sags at most L² / 8R. */
 export const SPLINE_MAX_SEGMENT = 500;
 
@@ -409,13 +423,14 @@ export const MOUND_FLANKS = (() => {
  * shoulder's organic shape (SHAPE_WORDS values, organic.ts's `shapeRecord`: crest, toe, round,
  * run noise, run wavelength, warp, warp wavelength, edge, edge wavelength, three phases, the age's
  * run factor, the plain ends' stations and the fade before a mouth; the run wavelength 0 for
- * none), and its detail retention (six values at OP_DETAIL, `retentionAt`); then OP_PARAMS target values: plane z, tilt along, tilt across / offset delta / cone z,
+ * none), its detail retention (six values at OP_DETAIL, `retentionAt`) and the coarsest level that
+ * draws it (OP_MIN_LEVEL); then OP_PARAMS target values: plane z, tilt along, tilt across / offset delta / cone z,
  * flat, across, along, back, ahead; then, for the footprints other than splines, OP_GEOMETRY
  * values: the center (unit direction), the frame's along and
  * across unit tangents, four shape values (polygon: corner radius; disc: radius, radius
  * along; capsule: length, radius), then the polygon's ring.
  */
-export const OP_HEAD = 18 + SHAPE_WORDS + 6;
+export const OP_HEAD = 18 + SHAPE_WORDS + 7;
 /** Where an operator's organic shape starts in its record (WP-2.94a). */
 export const OP_SHAPE = 18;
 /**
@@ -423,6 +438,8 @@ export const OP_SHAPE = 18;
  * the pinned stations from and to, the fade's inner and outer distance (all 0 for none).
  */
 export const OP_DETAIL = 18 + SHAPE_WORDS;
+/** Where the coarsest tile level that draws it stands (P-065); 0 for every level. */
+export const OP_MIN_LEVEL = 18 + SHAPE_WORDS + 6;
 export const OP_PARAMS = 6;
 export const OP_GEOMETRY = 13;
 
@@ -573,23 +590,28 @@ export interface BakedStack {
 /** The word of a spline segment that holds its operator's number. */
 const SEG_OP = 20;
 
-/** The operators, baked: fixed records, a segment table and the per-tile lists. */
+/**
+ * The operators, baked: fixed records, a segment table and the per-tile lists. `adopt` adds
+ * operators later (P-065): the tables grow at their ends, so an operator keeps its number and a
+ * piece its id, and the lists of the tiles reached are merged in stack order. The tables are the
+ * class's to replace; a reader takes them afresh from the stack.
+ */
 export class EditStack {
   readonly radius: number;
   /** The operators' records, in stack order (`opAt` gives each one's start). */
-  readonly ops: Float64Array;
-  readonly opAt: Int32Array;
-  readonly opLayer: Uint8Array;
+  ops: Float64Array;
+  opAt: Int32Array;
+  opLayer: Uint8Array;
   /** How far beyond its core an operator can act (m): its reach, catch and medial band. */
-  readonly opReach: Float64Array;
-  readonly opSource: readonly EditOperator['source'][];
+  opReach: Float64Array;
+  opSource: readonly EditOperator['source'][];
   /** Spline segments (SEG_FIELDS each), in stack order. */
-  readonly seg: Float64Array;
+  seg: Float64Array;
   /** Per piece: its operator and its segment (−1 for operators other than splines). */
-  readonly pieceOp: Int32Array;
-  readonly pieceSeg: Int32Array;
+  pieceOp: Int32Array;
+  pieceSeg: Int32Array;
   /** Per piece: a bounding cap's center (unit direction) and angular radius. */
-  private readonly pieceCap: Float64Array;
+  private pieceCap: Float64Array;
   private readonly index = new Map<string, Int32Array>();
   readonly channels: ChannelSource | null;
   /** The planned channels whose sections `carve` draws; null where the world has none. */
@@ -617,13 +639,24 @@ export class EditStack {
       this.pieceOp = operators.pieceOp;
       this.pieceSeg = operators.pieceSeg;
       this.pieceCap = operators.pieceCap;
-      for (const [key, list] of operators.index) this.index.set(key, list);
+      for (const [key, list] of operators.index) {
+        this.index.set(key, list);
+        if (list.some((p) => this.settled(this.pieceOp[p]!))) this.dense.add(key);
+      }
+      this.leveled = this.opAt.some((o) => this.ops[o + OP_MIN_LEVEL]! > 0);
       return;
     }
-    // Stack order: by layer, then priority, then as given (a stable sort).
+    // Stack order: by layer, then priority, the settlements' last by their own numbers, then as
+    // given (a stable sort).
     const order = operators
       .map((op, i) => ({ op, i }))
-      .sort((a, b) => a.op.layer - b.op.layer || a.op.priority - b.op.priority || a.i - b.i)
+      .sort(
+        (a, b) =>
+          a.op.layer - b.op.layer ||
+          a.op.priority - b.op.priority ||
+          compareSources(a.op.source, b.op.source) ||
+          a.i - b.i,
+      )
       .map((x) => x.op);
     const ops: number[] = [];
     const opAt: number[] = [];
@@ -649,7 +682,154 @@ export class EditStack {
     this.pieceOp = Int32Array.from(pieceOp);
     this.pieceSeg = Int32Array.from(pieceSeg);
     this.pieceCap = Float64Array.from(caps);
-    this.buildIndex();
+    this.leveled = operators.some((op) => (op.minLevel ?? 0) > 0);
+    this.buildIndex(0);
+  }
+
+  /** Whether any operator has a `minLevel`. */
+  private leveled = false;
+  /** The level-6 tiles whose points read finer lists (`STACK_POINT_LEVEL`), and those lists. */
+  private readonly dense = new Set<string>();
+  private readonly points = new Map<string, Int32Array>();
+  /** The lists without the settlements' pieces, by the list (`baseOf`). */
+  private readonly bases = new WeakMap<Int32Array, Int32Array>();
+
+  /**
+   * Adds operators to the built stack (P-065): their records at the tables' ends, their pieces
+   * merged into the lists of the level-6 tiles they reach. The ground is then what a stack built
+   * with all of them gives, bit for bit, whatever the order of the adoptions, as long as each
+   * settlement operator's (`ref`, `part`) is its own: ties of layer and priority are settled by
+   * those. Returns the level-6 tiles whose lists changed; every other tile keeps its list.
+   */
+  adopt(operators: readonly EditOperator[]): TileKey[] {
+    if (operators.length === 0) return [];
+    for (const op of operators) {
+      validateOperator(op);
+      if (op.source.kind !== 'settlement' || op.source.part === undefined)
+        throw new Error('edit stack: only numbered settlement operators are adopted');
+    }
+    const order = [...operators].sort(
+      (a, b) => a.layer - b.layer || a.priority - b.priority || compareSources(a.source, b.source),
+    );
+    const op0 = this.opAt.length;
+    const word0 = this.ops.length;
+    const seg0 = this.seg.length / SEG_FIELDS;
+    const piece0 = this.pieceOp.length;
+    const ops: number[] = [];
+    const opAt: number[] = [];
+    const reach: number[] = [];
+    const seg: number[] = [];
+    const pieceOp: number[] = [];
+    const pieceSeg: number[] = [];
+    const caps: number[] = [];
+    order.forEach((op, i) => {
+      opAt.push(word0 + ops.length);
+      reach.push(this.record(op, ops, seg, op0 + i, pieceOp, pieceSeg, caps));
+    });
+    this.ops = grown(this.ops, ops, Float64Array);
+    this.opAt = grown(this.opAt, opAt, Int32Array);
+    this.opLayer = grown(
+      this.opLayer,
+      order.map((o) => o.layer),
+      Uint8Array,
+    );
+    this.opReach = grown(this.opReach, reach, Float64Array);
+    this.opSource = [...this.opSource, ...order.map((o) => o.source)];
+    this.seg = grown(this.seg, seg, Float64Array);
+    this.pieceOp = grown(this.pieceOp, pieceOp, Int32Array);
+    this.pieceSeg = grown(
+      this.pieceSeg,
+      pieceSeg.map((s) => (s < 0 ? s : seg0 + s)),
+      Int32Array,
+    );
+    this.pieceCap = grown(this.pieceCap, caps, Float64Array);
+    this.leveled ||= operators.some((op) => (op.minLevel ?? 0) > 0);
+    this.points.clear();
+    this.noteAdoption(op0, piece0);
+    return this.buildIndex(piece0);
+  }
+
+  /** Whether operator `op` is a settlement's: the ground a settlement is planned on leaves it out. */
+  private settled(op: number): boolean {
+    return this.opSource[op]!.kind === 'settlement';
+  }
+
+  /** Stack order between two pieces: their operators' order, then along the operator. */
+  private readonly comparePieces = (p: number, q: number): number => {
+    const a = this.pieceOp[p]!;
+    const b = this.pieceOp[q]!;
+    if (a === b) return p - q;
+    return (
+      this.opLayer[a]! - this.opLayer[b]! ||
+      this.ops[this.opAt[a]! + 2]! - this.ops[this.opAt[b]! + 2]! ||
+      compareSources(this.opSource[a]!, this.opSource[b]!) ||
+      a - b
+    );
+  };
+
+  /** A list without the settlements' pieces; the list itself where it holds none. */
+  baseOf(pieces: Int32Array): Int32Array {
+    let base = this.bases.get(pieces);
+    if (!base) {
+      base = pieces.filter((p) => !this.settled(this.pieceOp[p]!));
+      if (base.length === pieces.length) base = pieces;
+      this.bases.set(pieces, base);
+    }
+    return base;
+  }
+
+  /**
+   * Whether an operator adopted since the stack held `since` of them reaches tile `t` and is drawn
+   * at its level: a mesh built then is out of date.
+   */
+  reachedSince(t: TileKey, since: number): boolean {
+    if (since >= this.opAt.length) return false;
+    const { c, angle } = tileCap(t);
+    // By the chord, which is never longer than the arc: a hair more than the lists' own test.
+    const meets = (x: number, y: number, z: number, cap: number) => {
+      const far = angle + cap;
+      return 2 - 2 * (c.x * x + c.y * y + c.z * z) <= far * far;
+    };
+    for (const a of this.adoptions) {
+      if (a.op + a.count <= since || !meets(a.center.x, a.center.y, a.center.z, a.angle)) continue;
+      for (let p = a.piece; p < a.piece + a.pieces; p++) {
+        const op = this.pieceOp[p]!;
+        if (op < since || this.ops[this.opAt[op]! + OP_MIN_LEVEL]! > t.level) continue;
+        const o = 4 * p;
+        const cap = this.pieceCap;
+        if (meets(cap[o]!, cap[o + 1]!, cap[o + 2]!, cap[o + 3]!)) return true;
+      }
+    }
+    return false;
+  }
+
+  /** Every adoption's operators and pieces, and a cap round them all (`reachedSince`). */
+  private readonly adoptions: {
+    op: number;
+    count: number;
+    piece: number;
+    pieces: number;
+    center: Vec3d;
+    angle: number;
+  }[] = [];
+
+  /** Notes the operators from `op` and the pieces from `piece` on as one adoption. */
+  private noteAdoption(op: number, piece: number): void {
+    const cap = this.pieceCap;
+    const center = new Vec3d();
+    for (let o = 4 * piece; o < cap.length; o += 4) {
+      center.x += cap[o]!;
+      center.y += cap[o + 1]!;
+      center.z += cap[o + 2]!;
+    }
+    center.normalize();
+    let angle = 0;
+    for (let o = 4 * piece; o < cap.length; o += 4) {
+      const dot = center.x * cap[o]! + center.y * cap[o + 1]! + center.z * cap[o + 2]!;
+      angle = Math.max(angle, exact.acos(Math.min(1, dot)) + cap[o + 3]!);
+    }
+    const [count, pieces] = [this.opAt.length - op, this.pieceOp.length - piece];
+    this.adoptions.push({ op, count, piece, pieces, center, angle });
   }
 
   /**
@@ -659,11 +839,11 @@ export class EditStack {
   bakedFor(keys: readonly TileKey[]): BakedStack {
     const lists = keys.map((k): [string, Int32Array] => {
       if (k.level !== STACK_INDEX_LEVEL) throw new Error('bakedFor: level-6 tiles only');
-      return [tileKeyString(k), this.piecesForTile(k)];
+      return [tileKeyString(k), this.index.get(tileKeyString(k)) ?? EMPTY];
     });
-    const pieces = [...new Set(lists.flatMap(([, l]) => [...l]))].sort((a, b) => a - b);
+    const pieces = [...new Set(lists.flatMap(([, l]) => [...l]))].sort(this.comparePieces);
     const pieceNo = new Map(pieces.map((p, i) => [p, i]));
-    const ops = [...new Set(pieces.map((p) => this.pieceOp[p]!))].sort((a, b) => a - b);
+    const ops = [...new Set(pieces.map((p) => this.pieceOp[p]!))];
     const opNo = new Map(ops.map((o, i) => [o, i]));
     const segs = [...new Set(pieces.map((p) => this.pieceSeg[p]!))]
       .filter((s) => s >= 0)
@@ -755,6 +935,7 @@ export class EditStack {
             op.retain.fade[1],
           ]
         : [0, 0, 0, 0, 0, 0]),
+      op.minLevel ?? 0,
     ];
     const params = [0, 0, 0, 0, 0, 0];
     if (t.kind === 'plane') params.splice(0, 3, t.z, t.tilt?.[0] ?? 0, t.tilt?.[1] ?? 0);
@@ -969,14 +1150,17 @@ export class EditStack {
     return reach;
   }
 
-  /** The per-tile lists at STACK_INDEX_LEVEL: every piece whose cap meets a tile's cap. */
-  private buildIndex(): void {
+  /**
+   * The per-tile lists at STACK_INDEX_LEVEL: every piece whose cap meets a tile's cap, for the
+   * pieces from `from` on, merged into the lists at hand. Returns the tiles reached.
+   */
+  private buildIndex(from: number): TileKey[] {
     const n = this.pieceOp.length;
-    const lists = new Map<string, number[]>();
+    const lists = new Map<string, { tile: TileKey; list: number[] }>();
     const capOf = new Map<string, { c: Vec3d; angle: number }>();
     const d = new Vec3d();
     const L = STACK_INDEX_LEVEL;
-    for (let p = 0; p < n; p++) {
+    for (let p = from; p < n; p++) {
       d.set(this.pieceCap[p * 4]!, this.pieceCap[p * 4 + 1]!, this.pieceCap[p * 4 + 2]!);
       const angle = this.pieceCap[p * 4 + 3]!;
       const home = tileForDirection(d, L);
@@ -989,15 +1173,22 @@ export class EditStack {
           if (!cap) capOf.set(key, (cap = tileCap(k)));
           const between = exact.acos(Math.min(1, cap.c.dot(d)));
           if (between > cap.angle + angle) continue;
-          let list = lists.get(key);
-          if (!list) lists.set(key, (list = []));
-          if (list[list.length - 1] !== p) list.push(p);
+          let entry = lists.get(key);
+          if (!entry) lists.set(key, (entry = { tile: k, list: [] }));
+          if (entry.list[entry.list.length - 1] !== p) entry.list.push(p);
         }
     }
-    for (const [key, list] of lists) this.index.set(key, Int32Array.from(list));
+    for (const [key, { list }] of lists) {
+      const old = this.index.get(key);
+      // The new pieces are in stack order among themselves: one merge with the old list.
+      this.index.set(key, old ? merged(old, list, this.comparePieces) : Int32Array.from(list));
+      if (list.some((p) => this.settled(this.pieceOp[p]!))) this.dense.add(key);
+    }
+    return [...lists.values()].map((e) => e.tile);
   }
 
-  /** The pieces that reach tile `t` (any level from EDIT_MIN_LEVEL), in stack order. */
+  /** The pieces that reach tile `t` (any level from EDIT_MIN_LEVEL) and that its level draws, in
+   * stack order. */
   piecesForTile(t: TileKey): Int32Array {
     if (this.pieceOp.length === 0 || t.level < EDIT_MIN_LEVEL) return EMPTY;
     if (t.level < STACK_INDEX_LEVEL) {
@@ -1009,23 +1200,46 @@ export class EditStack {
         } else for (const c of childTiles(k)) under(c);
       };
       under(t);
-      return this.filterByCap(Int32Array.from([...seen].sort((a, b) => a - b)), t);
+      return this.drawnAt(
+        t.level,
+        this.filterByCap(Int32Array.from([...seen].sort(this.comparePieces)), t),
+      );
     }
     const shift = t.level - STACK_INDEX_LEVEL;
     const anc = tileKey(t.face, STACK_INDEX_LEVEL, t.x >> shift, t.y >> shift);
     const list = this.index.get(tileKeyString(anc)) ?? EMPTY;
-    return shift === 0 ? list : this.filterByCap(list, t);
+    return this.drawnAt(t.level, shift === 0 ? list : this.filterByCap(list, t));
   }
 
-  /** The level-6 tile of a point (whose lists a point query reads). */
+  /** The pieces of a list whose operators level `level` draws (`EditOperator.minLevel`). */
+  drawnAt(level: number, list: Int32Array): Int32Array {
+    if (!this.leveled) return list;
+    const out = list.filter((p) => this.ops[this.opAt[this.pieceOp[p]!]! + OP_MIN_LEVEL]! <= level);
+    return out.length === list.length ? list : out;
+  }
+
+  /** The tile whose lists a point query reads: its level-6 tile, or a finer one in a settlement. */
   tileAt(dir: Readonly<Vec3d>): TileKey {
-    return tileForDirection(dir, STACK_INDEX_LEVEL);
+    const t = tileForDirection(dir, STACK_INDEX_LEVEL);
+    return this.dense.has(tileKeyString(t)) ? tileForDirection(dir, STACK_POINT_LEVEL) : t;
   }
 
-  /** The pieces of a point's level-6 tile (what a point query evaluates). */
+  /** The pieces of a point's tile (`tileAt`), what a point query evaluates: of every level. */
   piecesAt(dir: Readonly<Vec3d>): Int32Array {
     if (this.pieceOp.length === 0) return EMPTY;
-    return this.index.get(tileKeyString(tileForDirection(dir, STACK_INDEX_LEVEL))) ?? EMPTY;
+    const home = tileKeyString(tileForDirection(dir, STACK_INDEX_LEVEL));
+    const list = this.index.get(home) ?? EMPTY;
+    if (!this.dense.has(home)) return list;
+    const t = tileForDirection(dir, STACK_POINT_LEVEL);
+    const key = tileKeyString(t);
+    let near = this.points.get(key);
+    if (!near) {
+      if (this.points.size >= 4096) this.points.clear();
+      // An array of its own: readers keep what they find for a tile by its list.
+      near = this.filterByCap(list, t);
+      this.points.set(key, (near = near === list ? list.slice() : near));
+    }
+    return near;
   }
 
   private filterByCap(list: Int32Array, t: TileKey): Int32Array {
@@ -1568,6 +1782,46 @@ export class EditStack {
 
 const EMPTY = new Int32Array(0);
 
+/** Ties of layer and priority: a settlement's operator after every other, by its own numbers. */
+function compareSources(a: EditOperator['source'], b: EditOperator['source']): number {
+  const sa = a.kind === 'settlement';
+  if (sa !== (b.kind === 'settlement')) return sa ? 1 : -1;
+  return sa ? a.ref - b.ref || (a.part ?? 0) - (b.part ?? 0) : 0;
+}
+
+/** `old` followed by `more`, in the room behind `old` where its buffer has it, else in a larger one. */
+function grown<T extends Float64Array | Int32Array | Uint8Array>(
+  old: T,
+  more: ArrayLike<number>,
+  Kind: new (buffer: ArrayBuffer, offset: number, length: number) => T,
+): T {
+  const n = old.length + more.length;
+  const size = old.BYTES_PER_ELEMENT;
+  let out: T;
+  if (old.byteOffset === 0 && old.buffer.byteLength >= n * size)
+    out = new Kind(old.buffer as ArrayBuffer, 0, n);
+  else {
+    out = new Kind(new ArrayBuffer(Math.ceil(1.5 * n) * size), 0, n);
+    out.set(old);
+  }
+  out.set(more, old.length);
+  return out;
+}
+
+/** Two lists in the order of `cmp` as one. */
+function merged(
+  a: ArrayLike<number>,
+  b: ArrayLike<number>,
+  cmp: (p: number, q: number) => number,
+): Int32Array {
+  const out = new Int32Array(a.length + b.length);
+  let i = 0;
+  let j = 0;
+  for (let k = 0; k < out.length; k++)
+    out[k] = j >= b.length || (i < a.length && cmp(a[i]!, b[j]!) <= 0) ? a[i++]! : b[j++]!;
+  return out;
+}
+
 /** The weight of the falloff at signed distance `sd`. */
 /**
  * The organic road's lift (m) over a profile's candidate (WP-2.104a, organic.ts): the undulation
@@ -1761,6 +2015,9 @@ function polygonDistance(
 
 /** Throws unless the operator is well formed. */
 export function validateOperator(op: EditOperator): void {
+  const level = op.minLevel ?? 0;
+  if (level !== 0 && !(level >= 8))
+    throw new Error("edit stack: an operator's minLevel is 0 or at least 8");
   if (!(op.falloff.outer >= op.falloff.inner)) throw new Error('edit stack: falloff outer < inner');
   if (op.layer === LAYER.protection) throw new Error('edit stack: protection is the channels');
   if (

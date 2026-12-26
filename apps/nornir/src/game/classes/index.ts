@@ -1,0 +1,34 @@
+/**
+ * The classes as data (WP-2.195; P-066, part A), headless and pure: the lines a class trains
+ * (`lines.ts`), the sheets of the seven and their four bases (`sheets.ts`), the pattern of a style
+ * line (`pattern.ts`), what a level is worth (`levels.ts`), and the fighter that class, level and
+ * people make (`build.ts`).
+ */
+export { LINE_IDS, LINES, WEAPON_LINE } from './lines';
+export type { LineId, LineKind } from './lines';
+export {
+  growthAt,
+  grown,
+  healthAt,
+  LEVELS,
+  lineCost,
+  pointsAt,
+  rankCost,
+  weaponPerSecond,
+} from './levels';
+export type { HealthWith } from './levels';
+export { BASE_IDS, BASES, CLASS_IDS, CLASSES } from './sheets';
+export type {
+  BaseId,
+  BaseSheet,
+  ClassAbility,
+  ClassId,
+  ClassName,
+  ClassSheet,
+  DamageTable,
+  Part,
+} from './sheets';
+export { patternProblems, STYLE_LINES, STYLE_RANKS } from './pattern';
+export type { Effect, Opening, StyleLine, StylePlace } from './pattern';
+export { build, buildPerSecond, classFactor, PLAIN, shareAt } from './build';
+export type { Build, Built } from './build';

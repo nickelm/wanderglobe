@@ -1,0 +1,332 @@
+/**
+ * The settlement kit headless (P-065): the kit's parts on a sheet, and a small town of the
+ * grammar's houses on a plain, under the engine's own light, to PNGs.
+ *
+ *   npx vitest run --config vitest.tools.config.ts tools/grownKit.preview.ts
+ *   env: SHOTS (all: sheet,row,close,ground,low,shade,night,vista,smoke), W × H (960 × 544), POST=0,
+ *        KIT=0 (boxes only), PARTS=a,b (the sheet's parts),
+ *        SITE=<dir>/<n> (a recorded site of tools/grownSites.preview.ts: grows it and shoots its main
+ *        street, `street`, `streetnight` in the evening, `streetmidnight`, and `far` in place of the stage town),
+ *        SCARS=1 (a late fire, siege and decline), also `gate`, `breach`, `burnt`, `empty` and `inn`,
+ *        EYES=name:x,y,up,x,y,up;… (more views, named in SHOTS), OUT (tools/out/kit)
+ *
+ * Each shot prints the layer's draws and triangles, in view and in the shadow pass. On a software
+ * adapter only the counts mean anything.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { it } from 'vitest';
+import { GROWN_RANGES } from '../src/render/world/city/kitCells';
+import { defaultPast, growSettlement } from '../src/world/settlements/grown';
+import { composeHouse } from '../src/world/settlements/grown/compose';
+import { patchHeight } from '../src/world/settlements/grown/groundPatch';
+import { PACKS } from '../src/world/settlements/grown/packs';
+import type { GrownPlan, Prop } from '../src/world/settlements/grown/types';
+import { testGpu } from '../tests/gpu/device';
+import { headlessRenderer } from '../tests/gpu/renderer';
+import { KitStage, planOfParts, readKit, record, roll, stageTown } from './grownKit.scene';
+import { scarred } from './grownScars';
+import { loadSite } from './grownSites';
+import { encodePng } from './png';
+
+const W = Number(process.env.W ?? 960);
+const H = Number(process.env.H ?? 544);
+const OUT = process.env.OUT ?? join(import.meta.dirname, 'out', 'kit');
+
+interface Shot {
+  sun: [number, number];
+  from: [number, number, number];
+  to: [number, number, number];
+  fov?: number;
+  /** Seconds to run before the frame, for the smoke. */
+  run?: number;
+}
+const TOWN: Record<string, Shot> = {
+  row: { sun: [42, 215], from: [-52, 1.5, 1.7], to: [0, 3, 3.4], fov: 60 },
+  close: { sun: [42, 215], from: [-36, 0, 1.7], to: [-28, 9, 2.4], fov: 55 },
+  ground: { sun: [42, 215], from: [-36, 0, 3], to: [-35, 0.4, 0], fov: 60 },
+  low: { sun: [7, 262], from: [-52, 1.5, 1.7], to: [0, 3, 3.4], fov: 60 },
+  shade: { sun: [35, 20], from: [-36, 0, 1.7], to: [-26, 9, 2.6], fov: 60 },
+  night: { sun: [-12, 280], from: [-52, 1.5, 1.7], to: [0, 3, 3.4], fov: 60 },
+  vista: { sun: [30, 235], from: [-260, -210, 60], to: [0, 0, 4], fov: 45 },
+  smoke: { sun: [30, 235], from: [-90, -80, 26], to: [0, 0, 6], fov: 50, run: 14 },
+};
+
+/** A settlement grown on a recorded site, on ground a little under the site's own. */
+function grownSite(path: string) {
+  const s = loadSite(Number(basename(path)), dirname(path));
+  const past = defaultPast(s.input, s.patch, s.seed);
+  const plan = growSettlement(s.input, s.patch, s.seed, PACKS['medieval-north']!, {
+    past: process.env.SCARS ? scarred(past) : past,
+  });
+  return { plan, ground: (x: number, y: number) => patchHeight(s.patch, x, y) - 0.3 };
+}
+
+/** Views down a plan's longest main street from a third of its way, and from outside. */
+function siteShots(plan: GrownPlan, ground: (x: number, y: number) => number): typeof TOWN {
+  const long = (k: number) => {
+    const p = plan.streets[k]!.points;
+    let l = 0;
+    for (let i = 2; i < p.length; i += 2) l += Math.hypot(p[i]! - p[i - 2]!, p[i + 1]! - p[i - 1]!);
+    return plan.grown.streets[k]!.role === 'main' ? l : l * 0.3;
+  };
+  const best = plan.streets.map((_, k) => k).sort((a, b) => long(b) - long(a))[0]!;
+  const p = plan.streets[best]!.points;
+  const z = plan.grown.streets[best]!.z;
+  const k = Math.floor(p.length / 6);
+  const n = Math.min(p.length / 2 - 1, k + 4);
+  const at = (i: number, up: number): [number, number, number] => [
+    p[i * 2]!,
+    p[i * 2 + 1]!,
+    z[i]! + up - ground(p[i * 2]!, p[i * 2 + 1]!),
+  ];
+  const view = { from: at(k, 1.7), to: at(n, 2.5), fov: 60 };
+  /** From outside a point of the wall, looking in at it. */
+  const before = (q: { x: number; y: number }, far: number, up: number, high = 3) => {
+    const d = Math.hypot(q.x, q.y) || 1;
+    const [ux, uy] = [q.x / d, q.y / d];
+    const from = [q.x + far * (ux - 0.35 * uy), q.y + far * (uy + 0.35 * ux), up];
+    return { sun: [42, 215], from, to: [q.x, q.y, high], fov: 60 } as Shot;
+  };
+  // From the street before a house, along the row.
+  const along = (h: { x: number; y: number; angle: number; halfWidth: number }, back: number) => {
+    const [c, s] = [Math.cos(h.angle), Math.sin(h.angle)];
+    const f = h.halfWidth + 5;
+    const from = [h.x + s * f - back * c, h.y - c * f - back * s, 1.9];
+    return { sun: [42, 215], from, to: [h.x + 4 * c, h.y + 4 * s, 2.4], fov: 60 } as Shot;
+  };
+  const hurt = plan.grown.houses.find((h) => h.state === 'burnt');
+  const empty = plan.grown.houses.find((h) => h.state === 'abandoned');
+  const inn = plan.grown.houses.find((h) => h.type === 'inn');
+  const more: typeof TOWN = {};
+  const gate = plan.wall?.gates.find((g) => g.road) ?? plan.wall?.gates[0];
+  if (gate) more.gate = before(gate, 26, 1.7);
+  const breach = plan.grown.wallMarks?.[0];
+  if (breach) more.breach = before(breach, 26, 2.5);
+  if (hurt) more.burnt = along(hurt, 16);
+  if (empty) more.empty = along(empty, 14);
+  // The guild hall from the street and from within, and a smithy at its forge.
+  const guild = plan.grown.houses.find((h) => h.type === 'guildhall');
+  const smithy = plan.grown.houses.find((h) => h.type === 'smithy' && h.state === 'sound');
+  const spot = (
+    h: GrownPlan['grown']['houses'][number],
+    x: number,
+    z: number,
+  ): [number, number] => {
+    const [c, s] = [Math.cos(h.angle), Math.sin(h.angle)];
+    return [h.x + c * x + s * z, h.y + s * x - c * z];
+  };
+  /** Before a house, where no other stands in the way. */
+  const clearOf = (h: GrownPlan['grown']['houses'][number]): [number, number] => {
+    for (const out of [15, 12, 10, 8])
+      for (const side of [9, -9, 14, -14, 5, -5, 0]) {
+        const [x, y] = spot(h, side, h.halfWidth + out);
+        const [ex, ey] = spot(h, 0, h.halfWidth);
+        const shut = plan.grown.houses.some((q) => {
+          if (q === h) return false;
+          for (let t = 0; t <= 1; t += 0.05) {
+            const [dx, dy] = [x + (ex - x) * t - q.x, y + (ey - y) * t - q.y];
+            const [c, s] = [Math.cos(q.angle), Math.sin(q.angle)];
+            if (
+              Math.abs(c * dx + s * dy) < q.halfLength + 1 &&
+              Math.abs(c * dy - s * dx) < q.halfWidth + 1
+            )
+              return true;
+          }
+          return false;
+        });
+        if (!shut) return [x, y];
+      }
+    return spot(h, 0, h.halfWidth + 8);
+  };
+  // A place from behind whoever comes to it.
+  for (const [name, kind] of [
+    ['yard', 'practice yard'],
+    ['board', 'notice board'],
+    ['stall', 'stall'],
+  ] as const) {
+    const back = kind === 'practice yard' ? 6.5 : 4.5;
+    const eyes = plan.grown.places
+      .filter((p) => p.kind === kind && !p.inside)
+      .flatMap((q) =>
+        [0.5, -0.5, 0, 0.9, -0.9].map((turn) => {
+          const a = q.facing + turn;
+          return { q, from: [q.x - back * Math.cos(a), q.y - back * Math.sin(a)] as const };
+        }),
+      );
+    // Not from inside a house.
+    const eye = eyes.find(
+      ({ from: [x, y] }) =>
+        !plan.grown.houses.some((h) => {
+          const [c, s] = [Math.cos(h.angle), Math.sin(h.angle)];
+          const [dx, dy] = [x - h.x, y - h.y];
+          return (
+            Math.abs(c * dx + s * dy) < h.halfLength + 1 &&
+            Math.abs(c * dy - s * dx) < h.halfWidth + 1
+          );
+        }),
+    );
+    if (!eye) continue;
+    const { q, from } = eye;
+    const to = [q.x + 1.6 * Math.cos(q.facing), q.y + 1.6 * Math.sin(q.facing)] as const;
+    more[name] = { sun: [42, 215], from: [...from, 2.6], to: [...to, 1.1], fov: 58 };
+  }
+  if (guild) {
+    // The room's own spots, on whichever side the hearth lies.
+    const spots = composeHouse(
+      guild,
+      PACKS['medieval-north']!,
+      readKit('medieval-north')?.manifest ?? null,
+      plan.grown.past.stone,
+    ).interior?.spots;
+    const of = (what: string) => spots?.find((q) => q.what === what)?.at ?? [0, 0, 0];
+    const up = guild.floorZ - ground(...spot(guild, 0, 0));
+    const entry = of('entry');
+    const seat = of('high seat');
+    const racks = of('racks');
+    const way = Math.sign(racks[0]! - seat[0]!);
+    Object.assign(more, {
+      guild: {
+        sun: [42, 215],
+        from: [...clearOf(guild), 2.2],
+        to: [...spot(guild, 0, 0), 3.6],
+        fov: 66,
+      },
+      guildroom: {
+        sun: [42, 215],
+        from: [...spot(guild, entry[0]! + way * 0.6, entry[2]! - 0.3), up + 1.8],
+        to: [...spot(guild, seat[0]!, seat[2]! - 0.5), up + 1.2],
+        fov: 68,
+      },
+      guilddais: {
+        sun: [42, 215],
+        from: [...spot(guild, seat[0]! + way * 1.6, seat[2]! + 1.6), up + 2.1],
+        to: [...spot(guild, racks[0]!, racks[2]!), up + 1.1],
+        fov: 68,
+      },
+    });
+  }
+  if (smithy)
+    more.smithy = {
+      sun: [42, 215],
+      from: [...spot(smithy, 1.5, smithy.halfWidth + 8), 1.8],
+      to: [...spot(smithy, 0, smithy.halfWidth - 1), 1.7],
+      fov: 60,
+    };
+  if (inn) {
+    const [c, s] = [Math.cos(inn.angle), Math.sin(inn.angle)];
+    const f = inn.halfWidth + 15;
+    more.inn = {
+      sun: [42, 215],
+      from: [inn.x + s * f - 9 * c, inn.y - c * f - 9 * s, 2],
+      to: [inn.x, inn.y, 4],
+      fov: 60,
+    };
+  }
+  const r = 260 + Math.max(...plan.grown.houses.map((h) => Math.hypot(h.x, h.y))) * 0.8;
+  return {
+    ...more,
+    street: { sun: [42, 215], ...view },
+    streetnight: { sun: [-12, 280], ...view },
+    streetmidnight: { sun: [-25, 0], ...view },
+    far: { sun: [30, 235], from: [-r * 0.77, -r * 0.63, 60 + r * 0.12], to: [0, 0, 4], fov: 45 },
+  };
+}
+
+it('renders the kit', async () => {
+  const gpu = await testGpu();
+  if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
+  mkdirSync(OUT, { recursive: true });
+  const head = await headlessRenderer(gpu.device, W, H, 4);
+  const site = process.env.SITE ? grownSite(process.env.SITE) : null;
+  const stage = new KitStage(head.renderer, process.env.POST !== '0', site?.ground);
+  stage.camera.aspect = W / H;
+  const found = process.env.KIT === '0' ? null : readKit('medieval-north');
+  if (found) stage.layer.setKit(found.kit, found.manifest);
+  console.log(found ? `kit: ${found.kit.size} parts` : 'no kit: boxes');
+  const shots = site ? siteShots(site.plan, site.ground) : TOWN;
+  // `EYES=square:x,y,up,x,y,up;quay:…`: views of one's own, heights over the ground.
+  for (const e of (process.env.EYES || '').split(';').filter(Boolean)) {
+    const [name, at] = e.split(':');
+    const n = at!.split(',').map(Number);
+    const [a, b, c, d, f, g] = n as [number, number, number, number, number, number];
+    shots[name!] = { sun: [42, 215], from: [a, b, c], to: [d, f, g], fov: 60 };
+  }
+  const names = (process.env.SHOTS ?? ['sheet', ...Object.keys(shots)].join(',')).split(',');
+  const shoot = async (name: string, shot: Shot) => {
+    stage.setSun(...shot.sun);
+    stage.look(shot.from, shot.to, shot.fov);
+    const t0 = performance.now();
+    const frames = stage.settle();
+    const ms = performance.now() - t0;
+    for (let t = 0; t < (shot.run ?? 0); t += 0.1) stage.step(0.1);
+    stage.draw();
+    stage.draw();
+    await gpu.finish();
+    const file = join(OUT, `kit-${name}.png`);
+    writeFileSync(file, encodePng(W, H, await head.readRgb()));
+    const s = stage.layer.stats;
+    console.log(
+      `${name}: built in ${ms.toFixed(0)} ms (${frames} updates); view ${s.draws} draws, ` +
+        `${s.triangles} triangles; shadow ${s.shadowDraws} draws, ${s.shadowTriangles} triangles; ` +
+        `by level ${s.byLevel.join('/')}; rendered in all ${stage.counted.draws} draws, ` +
+        `${stage.counted.triangles} triangles, of them shadow ${stage.counted.shadowDraws} and ` +
+        `${stage.counted.shadowTriangles}; ${s.instances} instances, ${s.cells} cells, ${s.smokes} smokes → ${file}`,
+    );
+    if (gpu.errors.length) throw new Error(gpu.errors.join('\n'));
+  };
+
+  if (names.includes('sheet') && found) {
+    const wanted = process.env.PARTS?.split(',') ?? [...found.kit.keys()].sort();
+    const props: Prop[] = [];
+    let x = 0;
+    let y = 0;
+    let tall = 0;
+    for (const id of wanted) {
+      const part = found.kit.get(id);
+      if (!part) continue;
+      const b = part.bounds;
+      const w = b[3]! - b[0]!;
+      if (x + w > 17) {
+        x = 0;
+        y += tall + 2.4;
+        tall = 0;
+      }
+      tall = Math.max(tall, b[5]! - b[2]!);
+      props.push({
+        part: id,
+        x: x - b[0]!,
+        y: y + b[5]!,
+        z: roll(x, y) + 0.05 - Math.min(0, b[1]!),
+        angle: 0,
+        stretch: 1,
+        scale: 1,
+        grade: 0,
+        seed: props.length + 1,
+        solid: false,
+      });
+      x += w + 1;
+    }
+    stage.layer.setRanges({ near: 200 });
+    stage.layer.setPlan(0, stage.frame, planOfParts({ houses: [], props }), roll);
+    await shoot('sheet', {
+      sun: [42, 215],
+      from: [8.5, -10 - y * 0.4, 6 + y * 0.6],
+      to: [8.5, y * 0.45, 0.8],
+      fov: 55,
+    });
+    stage.layer.setRanges({ near: GROWN_RANGES.near });
+  }
+  const town = site?.plan ?? stageTown();
+  // The type a town has once each stand in the middle row.
+  for (const [k, type] of (site ? [] : (['inn', 'smithy', 'hall'] as const)).entries()) {
+    const h = town.grown.houses[k * 5 + 80];
+    if (h) Object.assign(h, { ...record(k * 5 + 80, type, h.x, h.y, h.angle) });
+  }
+  stage.layer.setPlan(0, stage.frame, town, site ? undefined : roll);
+  console.log(`town: ${town.grown.houses.length} houses, ${town.grown.props.length} props`);
+  for (const [name, shot] of Object.entries(shots))
+    if (names.includes(name)) await shoot(name, shot);
+  stage.dispose();
+  head.dispose();
+}, 3_600_000);

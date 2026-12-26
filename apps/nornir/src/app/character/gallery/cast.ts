@@ -241,7 +241,7 @@ export function outfitOf(id: string, people: People, stock: Stock): Equipment {
     const item = generateItem(
       {
         stream: rng(SEED, `gallery/${id}`),
-        level: 40,
+        level: 20,
         type: type.id,
         style: deriveStyle(SEED, `gallery/${id}`),
         people,
@@ -257,7 +257,7 @@ export function outfitOf(id: string, people: People, stock: Stock): Equipment {
     {
       stream: rng(SEED, `gallery/outfit/${id}`),
       // The later ones are found by those of higher level, and carry more ornament.
-      level: 8 + 22 * (Number(n) - 1),
+      level: 4 + 11 * (Number(n) - 1),
       style: deriveStyle(SEED, `gallery/${id}`),
       weapon: 'none',
       people,
@@ -290,7 +290,7 @@ function weaponOn(
     const item = generateItem(
       {
         stream: rng(SEED, `gallery/${type.id}/${at}${slot ? '/second' : ''}`),
-        level: 25 + 7 * at,
+        level: 12 + 3 * at,
         type: type.id,
         style: deriveStyle(SEED, `gallery/arms/${at}`),
         people,
@@ -333,7 +333,7 @@ export function anyone(i: number, stock: Stock): Member {
   const { equipment } = generateOutfit(
     {
       stream: r.fork('gear'),
-      level: 10 + ((i * 17) % 50),
+      level: 5 + Math.floor(((i * 17) % 50) / 2),
       style: deriveStyle(SEED, `gallery/town/${i % 3}`),
       weight: ARMOR_WEIGHTS[(i >> 1) % ARMOR_WEIGHTS.length],
       people,

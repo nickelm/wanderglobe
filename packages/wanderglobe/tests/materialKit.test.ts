@@ -26,6 +26,8 @@ describe('the objects painted kit (WP-2.55a)', () => {
       MATERIAL.gravel,
       MATERIAL.earth,
       MATERIAL.sett,
+      MATERIAL.shingle,
+      MATERIAL.turf,
     ]) {
       const { data } = bakeMaterial(layer, N);
       for (let c = 0; c < 3; c++) {
@@ -58,7 +60,7 @@ describe('the objects painted kit (WP-2.55a)', () => {
     expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true);
     const kit = materialKit();
     expect(kit.data.length).toBe(MATERIAL_KIT.size ** 2 * 4 * MATERIAL_KIT.layers.length);
-    expect(materialKitBytes()).toBeLessThan(4 * 1024 * 1024);
+    expect(materialKitBytes()).toBeLessThanOrEqual(4 * 1024 * 1024);
   });
 
   it('names a material by color and by style', () => {

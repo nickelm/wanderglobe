@@ -5,7 +5,6 @@
  */
 import { MAX_TILE_LEVEL, tileForDirection, tileKeyString } from '../../../core/tiles';
 import type { TileKey } from '../../../core/tiles';
-import type { Vec3d } from '../../../core/vec3d';
 import type { TileData } from '../../../world/gpu/tileSynth';
 import type { CoverGround, PlacementGround } from '../../../world/placement/ground';
 import {
@@ -18,7 +17,7 @@ import {
   sampleWarp,
   surfaceSampler,
 } from './tileMesh';
-import type { MeshOptions } from './tileMesh';
+import type { FacetSampler, MeshOptions } from './tileMesh';
 
 /** Tile `t`'s ground over its data tile `data`. */
 export function placementGround(t: TileKey, data: TileData, opts: MeshOptions): PlacementGround {
@@ -39,9 +38,13 @@ export function placementGround(t: TileKey, data: TileData, opts: MeshOptions): 
   };
 }
 
+/** The cover's ground, with how far it lies under water at the facet read last (m). */
+export type DrawnCoverGround = CoverGround & { depth(): number };
+
 /** The same with the tile's own mesh, the finest facets and the materials, for the cover. */
-export function coverGround(t: TileKey, data: TileData, opts: MeshOptions): CoverGround {
-  const facets = new Map<string, (dir: Readonly<Vec3d>) => number>();
+export function coverGround(t: TileKey, data: TileData, opts: MeshOptions): DrawnCoverGround {
+  const facets = new Map<string, FacetSampler>();
+  let last: FacetSampler | null = null;
   return {
     ...placementGround(t, data, opts),
     mesh: surfaceSampler(t, t.level, data, opts),
@@ -50,8 +53,10 @@ export function coverGround(t: TileKey, data: TileData, opts: MeshOptions): Cove
       const key = tileKeyString(ft);
       let f = facets.get(key);
       if (!f) facets.set(key, (f = facetSampler(ft, data, opts)));
+      last = f;
       return f(dir);
     },
+    depth: () => last?.depth() ?? 0,
     material: (fx, fy) => materialAt(data, fx, fy),
     drawnMaterial: (sx, sy, fx, fy) => organicMaterialAt(data, t, sx, sy, fx, fy),
   };

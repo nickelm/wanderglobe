@@ -81,6 +81,20 @@ export class TileCache<T> {
     this.total += bytes;
   }
 
+  /** Lets one tile go. */
+  delete(tile: TileKey): void {
+    const e = this.entries.get(tileKeyString(tile));
+    if (!e) return;
+    this.entries.delete(e.key);
+    this.total -= e.bytes;
+    this.onEvict(e);
+  }
+
+  /** Whether an entry was used since the last `beginFrame`. */
+  inUse(e: CacheEntry<T>): boolean {
+    return e.lastUsed === this.frame;
+  }
+
   /**
    * Evicts least-recently-used entries until the cache fits its budget.
    * Entries used in the current frame, and `keep` tiles, are never evicted,

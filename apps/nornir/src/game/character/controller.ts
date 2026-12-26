@@ -261,6 +261,7 @@ export class CharacterController {
       this.putDown();
     }
     const swims = this.swimming;
+    if (swims) this.sinkWithWater();
     this.frame(body.spot);
     // The wanted velocity in the heading's frame.
     const len = Math.hypot(inp.forward, inp.sidestep);
@@ -384,6 +385,17 @@ export class CharacterController {
     const k = far > t.slideMax ? t.slideMax / far : 1;
     v.forward = k * (slide.down * f - slide.across * g);
     v.right = k * (slide.down * g + slide.across * f);
+  }
+
+  /**
+   * The water under a swimmer went down at once (a set clock): it is let down with it, afloat or
+   * onto the bed, and does not fall. A tide that ebbs with the clock running is followed step by step.
+   */
+  private sinkWithWater(): void {
+    const { body } = this;
+    const c = body.column(body.spot, body.height, this.tune.stepHeight);
+    if (c && c.floor > -Infinity && body.height - c.floor > body.spec.stepDown)
+      body.height = c.floor;
   }
 
   /** Whether the feet hang at the swimming depth under the water's surface. */

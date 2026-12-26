@@ -10,7 +10,8 @@
  * With `paths`, the graph's footpaths and game trails join the list (WP-2.6),
  * each a two-point link of its own class with no fallback — a path follows the
  * ground or is not drawn — in the same curve order, so they share the roads'
- * tiles.
+ * tiles. The trails to named peaks are not among them: they read the ground with
+ * the roads in it, so they are laid afterwards (WP-2.124).
  *
  * Tasks are ordered along a space-filling curve, so consecutive tasks share
  * tiles (the stage's tile cache); results are stored in task order.
@@ -99,8 +100,9 @@ export function linkTasks(
     cls: (k: number) => ClassKey,
     fallback: (k: number) => readonly ClassKey[],
     minM = 0,
+    count = net.count,
   ) => {
-    for (let k = 0; k < net.count; k++) {
+    for (let k = 0; k < count; k++) {
       if (net.offsets[k + 1]! - net.offsets[k]! < 2) continue;
       // A path shorter than a couple of plan steps (a mill spur to the bank it
       // sits on, a lane to a point round the corner) is topology the map can
@@ -138,6 +140,8 @@ export function linkTasks(
       (k) => PATH_CLS[graph.paths.pathClass[k]!]!,
       () => [],
       2.5 * LINK_TUNING.step,
+      // The peaks' trails are the last links.
+      graph.paths.count - (graph.peakTrails?.count ?? 0),
     );
   const ORDER = 10;
   const key = (t: Omit<LinkTask, 'id'>) => {

@@ -12,6 +12,10 @@
  *          tools/rocks.preview.ts's file), W × H image size (1024 × 576),
  *        EX exaggeration (1, the world view's true scale), EDITS=0 leaves the terrain edits out (files get -unedited), CARVE=0 keeps the plain banks (no carving by the ground, WP-2.95a), SETTLE=1 bakes the settle pass round the seams (off by default),
  *        BUDGET=device draws the world view and the map under the device profile (WP-2.153),
+ *        WATER_SURFACE=1 draws the water's own surface (docs/water/water-surface.md), WATER_TIDE=-1..1
+ *          its tide, WATER_WIND=<m/s>[,<deg toward>] and WATER_RAIN=0..1 its wind and rain in place
+ *          of the weather's, WATER_OFF=waves,ripples,rings,mirror without these; WATER_FILM=frames,fps[,from,to] also each view's water in motion while all else
+ *          stands still, a PNG per frame (WATER_TIDE=1,-1 lets the tide run out over the film),
  *        PERF=n times n more frames per view once loaded: ms per frame until the GPU is
  *          done, CPU in scene.render and its parts, terrain loop lengths, draw statistics
  *          (on a software adapter only the ratios mean anything); PERF_MOVE=<m/s> flies the
@@ -24,6 +28,10 @@
  *          the frame drawn directly, through the bare pipeline, with its stages and with the
  *          test fog, interleaved over n rounds; MSAA=4 draws the world view with four
  *          samples per pixel, as the app does (default none),
+ *        TRAILS=<settlement or lat,lon> draws the trails up the peaks near a place, with the roads
+ *          round it unless ALIGNMENTS names a record; minutes the first time, then kept;
+ *          VIEWS=peaktrails draws the scenes of tools/bench/peakTrails.json laid out there
+ *          (WP-2.124a), TRAILS_DRAWN=0 the same without the trails,
  *        the sky: views sunrise, golden, golden-away, twilight6, twilight6-away,
  *          twilight12, moonlit and stars look at it from the tower, and moonlit-range at the
  *          highest range under a full moon; SUN_EL (deg) sets any view's
@@ -158,6 +166,7 @@
  * Output: tools/out/render-<seed>-<view>.png, or render-<seed>-map-<view>[-<cvd>].png
  * (gitignored).
  */
+import { readKit } from './grownKit.scene';
 import { roadExposure } from '../src/world/edits/exposure';
 import { RENDER_DETAIL } from '../src/render/common/terrain/tileMesh';
 import { prepareTrials, switchOff, switchOn } from '../src/dev/bench/benchStats';
@@ -266,6 +275,8 @@ import type { DebugMark } from '../src/world/networks/editsDebug';
 import type { TunnelRecord } from '../src/world/networks/tunnels';
 import { EditsTwin, squareAround } from './editsTwin';
 import { attachWaterSurface } from '../src/render/world/water/surface/waterSurface';
+import type { WaterSurface } from '../src/render/world/water/surface/waterSurface';
+import { attachWaterfallMist } from '../src/render/world/water/mist/waterfallMist';
 import { settleAround } from './settleBake';
 import { fineReliefOf, parseFineScales } from '../src/world/fineRelief';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
@@ -273,7 +284,11 @@ import { alignmentBerms, bermsWanted } from '../src/world/networks/berms';
 import type { RiverIndex } from '../src/world/riverIndex';
 import { WATER_VERSION } from '../src/world/water/types';
 import { WaterIndex } from '../src/world/water/waterIndex';
+import { trailDrawn } from '../src/world/walk';
+import type { LaidTrail } from '../src/world/walk';
 import { riverTerrain } from '../src/world/water/worldRivers';
+import type { TrailScene } from './peakTrailViews.preview';
+import { trailsAt } from './trailsNear';
 import { keptGround } from './keptGround';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
@@ -292,14 +307,15 @@ import {
   settlementPoint,
   VILLAGE_MIN_POPULATION,
 } from '../src/world/graph/graph';
-import { recordsOf } from '../src/render/world/city/cityLayer';
+import { recordsOf, hamletRecords } from '../src/render/world/city/cityLayer';
 import type { WorldSeed } from '../src/core/rng';
 import { localFrame } from '../src/world/edits/frame';
 import type { DeformOperator, DeformPin } from '../src/world/edits/deform';
 import { DEFORM_SAMPLES, deformSample } from '../src/world/edits/deformStress';
 import type { DeformSample } from '../src/world/edits/deformStress';
 import { settlementInput, settlementWorld } from '../src/world/settlements/fromGraph';
-import type { SettlementWorld } from '../src/world/settlements/fromGraph';
+import { shoreTiles, shoreWater } from '../src/world/settlements/shore';
+import type { SettlementWorld, WorldGround } from '../src/world/settlements/fromGraph';
 import { SettlementFrame } from '../src/world/settlements/frame';
 import { planSettlement } from '../src/world/settlements/plan';
 import { segDist } from '../src/world/settlements/geom';
@@ -556,6 +572,8 @@ export interface PreviewView {
     /** The field of view (rad); the observer's default without it. */
     fov?: number;
   };
+  /** The peak whose trail it shows, for its review place. */
+  trail?: string;
 }
 
 /**
@@ -583,6 +601,7 @@ function writeReviewPlace(
     groundHeight: number | null;
     height: number;
   },
+  trail?: string,
 ): void {
   const file =
     process.env.REVIEW_FILE ?? join(import.meta.dirname, '..', 'src', 'dev', 'reviewPlaces.json');
@@ -599,6 +618,7 @@ function writeReviewPlace(
     ...(onGround
       ? { eye: eyeOf(ob.spot, p.heading, p.pitch, ob.height) }
       : { cam: camOf(p.lat, p.lon, p.altitude, p.heading, p.pitch, p.fov) }),
+    ...(trail && { trail }),
     view,
   };
   const before = JSON.parse(readFileSync(file, 'utf8')) as ReviewFile;
@@ -1092,6 +1112,45 @@ function valleyViews(seed: string): PreviewView[] {
             },
           ]),
     ]);
+}
+
+/**
+ * The scenes of the trails up the peaks near the place TRAILS names (WP-2.124a), from
+ * tools/bench/peakTrails.json (tools/peakTrailViews.preview.ts lays them out): each at noon and
+ * under a low sun from the side, or on the map. TRAIL_SCENES=a,b draws some of these views,
+ * TRAIL_SCENES_FILE another file's.
+ */
+function peakTrailViews(seed: string, map: boolean): PreviewView[] {
+  const file =
+    process.env.TRAIL_SCENES_FILE ?? join(import.meta.dirname, 'bench', 'peakTrails.json');
+  const list = JSON.parse(readFileSync(file, 'utf8')) as TrailScene[];
+  const only = process.env.TRAIL_SCENES?.split(',');
+  const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, detail: true };
+  return list
+    .filter((s) => s.seed === seed && s.at === process.env.TRAILS && !!s.map === map)
+    .flatMap((s): PreviewView[] => {
+      if (s.map) {
+        const { lat, lon, altitude, heading } = s.map;
+        const at = { lat: lat * DEG, lon: lon * DEG };
+        const view = { ...base, altitude, at, heading: heading * DEG };
+        return [{ name: s.name, ...view, localTime: 11, day: s.day }];
+      }
+      const { lat, lon, heading, pitch, height } = s.pose!;
+      const pose = {
+        ...{ lat: lat * DEG, lon: lon * DEG, heading: heading * DEG, pitch: pitch * DEG, height },
+      };
+      const of = { ...base, weather: 'clear' as const, day: s.day, pose, trail: s.peak };
+      const side = { sunSide: true, sunSideAngle: 105 * DEG };
+      const low = {
+        sunElevation: (s.low ?? 12) * DEG,
+        ...(s.morning === undefined ? side : { morning: s.morning }),
+      };
+      return [
+        { name: s.name, ...of, localTime: 11 },
+        { name: `${s.name}-low`, ...of, ...low },
+      ];
+    })
+    .filter((v) => !only || only.includes(v.name));
 }
 
 /**
@@ -2657,8 +2716,9 @@ function greenStation(
   i: number,
   seed: WorldSeed,
   radius: number,
+  water: WorldGround['water'],
 ): { point: Vec3d; facing: number } | null {
-  const input = settlementInput(sw, i);
+  const input = settlementInput(sw, i, [], water);
   const plan = planSettlement(input, seed, { radius });
   let best: [number, number] | null = null;
   for (const b of plan.blocks) {
@@ -2708,8 +2768,9 @@ function gateStation(
   seed: WorldSeed,
   radius: number,
   gate: { back: number; aim: 'gate' | 'center' },
+  water: WorldGround['water'],
 ): { point: Vec3d; facing: number; gate: [number, number] } | null {
-  const input = settlementInput(sw, i);
+  const input = settlementInput(sw, i, [], water);
   const plan = planSettlement(input, seed, { radius });
   const ring = Math.max(plan.coreRadius, 1);
   const roads = [...input.arterials].sort((a, b) => a.roadClass - b.roadClass);
@@ -2853,7 +2914,7 @@ function drawStats(scene: WorldScene): string {
     })
     .filter(Boolean)
     .join(', ');
-  return `${groups}; deepest L${scene.terrain.stats.deepest}, ${scene.forest.stats.instances} trees (${(scene.forest.stats.triangles / 1e6).toFixed(2)} M tris), ${scene.forest.stats.impostors} impostors, ${scene.terrain.stats.shells} canopy shells, ${scene.structures.stats.instances} buildings; cities: ${scene.cities.stats.plans} plans, ${scene.cities.stats.chunks} chunks, ${(scene.cities.stats.triangles / 1e6).toFixed(3)} M tris, ${scene.cities.stats.draws} draws`;
+  return `${groups}; deepest L${scene.terrain.stats.deepest}, ${scene.forest.stats.instances} trees (${(scene.forest.stats.triangles / 1e6).toFixed(2)} M tris), ${scene.forest.stats.impostors} impostors, ${scene.terrain.stats.shells} canopy shells, ${scene.structures.stats.instances} buildings; cities: ${scene.cities.stats.plans} plans, ${scene.cities.stats.chunks} chunks, ${(scene.cities.stats.triangles / 1e6).toFixed(3)} M tris, ${scene.cities.stats.draws} draws; grown ${scene.grown.stats.draws} draws (near, mid, far, paving, plants' cells, parts, plants, far trees: ${scene.grown.stats.drawsBy.join(' ')}), ${(scene.grown.stats.triangles / 1e6).toFixed(3)} M tris (${scene.grown.stats.byLevel.map((n) => Math.round(n / 1000)).join(' ')} k), shadow ${scene.grown.stats.shadowDraws} draws ${(scene.grown.stats.shadowTriangles / 1e6).toFixed(3)} M`;
 }
 
 /** BUDGET=device draws under the device profile (WP-2.153). */
@@ -2975,6 +3036,8 @@ it('renders preview views', async () => {
     // floor, the wall above it and the range from on high, at 11:00 in clear air and with
     // the sun 8° up to the side (`-low`).
     ...(!map && wanted.split(',').includes('valley') ? valleyViews(env('SEED', '1983')) : []),
+    // VIEWS=peaktrails: the trails up the peaks near TRAILS (WP-2.124a; TRAILS_DRAWN=0 without them).
+    ...(wanted.split(',').includes('peaktrails') ? peakTrailViews(env('SEED', '1983'), map) : []),
     // VIEWS=riparian: WP-2.109's dry-country river (tools/riparianGroves.preview.ts lays it
     // out in RIPARIANS, default tools/out/wp2109/riparian-views.json): from the bank at
     // walking height and from 2 km, at 11:00 in clear air at its hemisphere's summer.
@@ -3143,17 +3206,22 @@ it('renders preview views', async () => {
   // The named relief on the final world, as the app finds it (WP-2.87); the peaks' tops are read
   // from the tiles where a view needs them (the map, the places).
   finalReliefOf(built.graph, global, params, previewGiven);
+  // TRAILS=place: the trails up the peaks near a settlement (its name, or lat,lon), and the roads
+  // round it where ALIGNMENTS names none (tools/trailsNear.ts, WP-2.124a).
+  const near = process.env.TRAILS ? await trailsAt(String(seed), process.env.TRAILS) : null;
+  const trails = near && process.env.TRAILS_DRAWN !== '0' ? near.trails.filter(trailDrawn) : [];
   // ALIGNMENTS=path: roads along a record from tools/alignment.preview.ts (SAVE),
   // with their corridors cut into the terrain.
   const alignments = process.env.ALIGNMENTS
     ? (deserialize(readFileSync(process.env.ALIGNMENTS)) as Alignments)
-    : null;
+    : (near?.alignments ?? null);
   const rivers = process.env.WATER === '0' ? 0 : WATER_VERSION;
   if (alignments && (alignments.water ?? 0) !== rivers)
     throw new Error(
       `ALIGNMENTS crosses the rivers of water version ${alignments.water ?? 0}, and this draws ${rivers}: align again (tools/alignment.preview.ts)`,
     );
   const infra = new InfraScene(built.graph, params.radius, alignments);
+  infra.addWalks(trails);
 
   if (map) {
     await renderMap(gpu, {
@@ -3166,6 +3234,7 @@ it('renders preview views', async () => {
       height,
       views,
       alignments,
+      trails,
     });
     return;
   }
@@ -3221,11 +3290,28 @@ it('renders preview views', async () => {
     profile: BUDGET,
   });
   scene.resize(width, height);
-  // WATER_SURFACE=1 draws the water's own surface (docs/water/water-surface.md), as the app's
-  // ?waterSurface=1; WATER_TIDE=-1..1 its tide as a share of half the range.
+  // WATER_SURFACE=1 as the app's ?waterSurface=1; WATER_TIDE as a share of half the range. Without
+  // the surface it moves the painted sea, as a phone draws it.
   const waterSurface =
     process.env.WATER_SURFACE === '1' ? attachWaterSurface(scene, { budgetMs: Infinity }) : null;
-  if (waterSurface && process.env.WATER_TIDE) waterSurface.tide = Number(process.env.WATER_TIDE);
+  const waterTides = process.env.WATER_TIDE?.split(',').map(Number) ?? [];
+  if (waterSurface && waterTides.length > 0) waterSurface.tide = waterTides[0]!;
+  // WATER_WIND=<m/s>[,<degrees it blows toward>] ripples the water by another wind than the weather's;
+  // WATER_RAIN=0..1 rings it by another rain, without the drops in the air (RAIN has both).
+  const waterWind = process.env.WATER_WIND?.split(',').map(Number) ?? null;
+  if (waterSurface && process.env.WATER_RAIN) waterSurface.rain = Number(process.env.WATER_RAIN);
+  // WATER_OFF=waves,ripples,rings,mirror leaves parts of the water's look out.
+  for (const part of env('WATER_OFF', '').split(',').filter(Boolean))
+    if (waterSurface) waterSurface.strengths[part as keyof WaterSurface['strengths']].value = 0;
+  // WATER_FILM: `from` and `to` pick some of the film's frames, to render it in parts.
+  const waterFilm = waterSurface ? (process.env.WATER_FILM?.split(',').map(Number) ?? null) : null;
+  /** The surface's clock (ms), 0 but in a film, and the eye it was last drawn from. */
+  let waterClock = 0;
+  const waterEye = new Vec3d();
+  // WATER_MIST=1 draws the waterfalls' mist (docs/water/waterfall-mist.md), as the app's
+  // ?waterMist=1, at MIST_TIME seconds of its clock (default 40) in every frame.
+  const waterMist = process.env.WATER_MIST === '1' ? attachWaterfallMist(scene) : null;
+  if (waterMist) waterMist.clock = Number(process.env.MIST_TIME ?? 40);
   // WP-2.110a (P-046, Section 1): DEPTHPASS=1 writes each still's depth and sky mask beside
   // it — the art loop's measurement — the same frame drawn once more by tools/artloop/depth.ts
   // with every material's color replaced by its packed view depth.
@@ -3552,6 +3638,8 @@ it('renders preview views', async () => {
   scene.setInfrastructure(infra);
   // Settlements from their plans; CITIES=0 draws the old town scatter.
   scene.citiesOn = process.env.CITIES !== '0';
+  // The kit from the disk: Node does not fetch a file.
+  scene.grown.readKit = async (id) => readKit(id)?.kit ?? null;
   scene.cities.setWorld({
     graph: built.graph,
     radius: params.radius,
@@ -3559,12 +3647,14 @@ it('renders preview views', async () => {
     height: global.height,
     lake: global.finish.drainage.lakeDepth,
     n: global.n,
+    freeboard: (i, keys) => synth.freeboard(keys, synth.highWater(i)),
+    highWater: (i) => synth.highWater(i),
     biomeOf: (i) => built.world.maps.biome[built.graph.settlements.cells[i]!] ?? 0,
     rivers: riverIndex.segments,
     ...(riverIndex instanceof WaterIndex
       ? { brooks: (c, reach) => riverIndex.source.brooks(c, reach, params.radius) }
       : {}),
-    recordOf: recordsOf(infra.sites),
+    recordOf: recordsOf(infra.sites, hamletRecords(infra)),
     roads: infra.roadLines,
   });
   // The bridge kit and the carved tunnels along the alignments.
@@ -5086,9 +5176,13 @@ it('renders preview views', async () => {
           si = i;
         }
       }
+      const shore = await shoreTiles(gateWorld, si, (i, keys) =>
+        synth.freeboard(keys, synth.highWater(i)),
+      );
+      const water = shore ? shoreWater(shore) : undefined;
       gateView = v.gate
-        ? gateStation(gateWorld, si, built.seed, params.radius, v.gate)
-        : greenStation(gateWorld, si, built.seed, params.radius);
+        ? gateStation(gateWorld, si, built.seed, params.radius, v.gate, water)
+        : greenStation(gateWorld, si, built.seed, params.radius, water);
       if (!gateView) {
         console.log(`${v.name}: no road leaves the ring of settlement ${si}; skipped`);
         continue;
@@ -5469,8 +5563,28 @@ it('renders preview views', async () => {
       const placed = scene.beforeDraw as ((eye: Vec3d) => void) | null;
       scene.beforeDraw = (eye) => {
         placed?.(eye);
-        // At time 0 in every frame, so that a still is the same each time.
-        waterSurface.update(eye, 0);
+        if (waterWind) {
+          const [speed = 0, toward = 90] = waterWind;
+          const { east, north } = localFrame(eye.clone().normalize());
+          waterSurface.wind = east
+            .scale(speed * Math.sin(toward * DEG))
+            .addScaled(north, speed * Math.cos(toward * DEG));
+        }
+        // At time 0 in every frame but a film's, so that a still is the same each time.
+        waterSurface.update(waterEye.copy(eye), waterClock);
+      };
+    } else if (process.env.WATER_TIDE) {
+      const placed = scene.beforeDraw as ((eye: Vec3d) => void) | null;
+      scene.beforeDraw = (eye) => {
+        placed?.(eye);
+        scene.paintTide(eye, waterTides[0]!);
+      };
+    }
+    if (waterMist) {
+      const placed = scene.beforeDraw as ((eye: Vec3d) => void) | null;
+      scene.beforeDraw = (eye) => {
+        placed?.(eye);
+        waterMist.update(eye, 0);
       };
     }
     scene.volumetrics.reset();
@@ -5537,6 +5651,11 @@ it('renders preview views', async () => {
       if (idle && s.settling > 0) held++;
       stable = idle && (s.settling === 0 || held > 60) && sig === last ? stable + 1 : 0;
       last = sig;
+      if (f === 399)
+        console.log(
+          `${v.name}: did not settle: terrain ${s.pending}, settling ${s.settling}, trees ${scene.forest.stats.pending}, ` +
+            `towns ${scene.cities.stats.pending} (grown ${scene.grown.stats.pending}), cover ${scene.groundCover.stats.pending}`,
+        );
     }
     // COVER_COUNT=r1,r2 (the WP-2.79 follow-up, D-388): the cover items round the observer's
     // spot within each radius (m) along the ground, the bushes apart, printed per view.
@@ -6206,7 +6325,47 @@ it('renders preview views', async () => {
             `mesh ${ms(w.ms.mesh)} ms`,
         );
       }
-      if (process.env.REVIEW) writeReviewPlace(String(seed), v.name, scene.observer);
+      if (waterSurface && waterFilm) {
+        const [frames = 1, fps = 20, from = 0, to = frames] = waterFilm;
+        const [tide0, tide1 = tide0] = waterTides;
+        const f0 = performance.now();
+        for (let f = 0; f < to; f++) {
+          // The clock takes at most 0.1 s per frame, which every rate from 10 on stays under.
+          waterClock += 1000 / fps;
+          if (waterMist) waterMist.clock += 1 / fps;
+          if (tide0 !== undefined)
+            waterSurface.tide = tide0 + ((tide1! - tide0) * f) / Math.max(1, frames - 1);
+          if (f < from) {
+            waterSurface.update(waterEye, waterClock);
+            continue;
+          }
+          scene.render(0);
+          await gpu.finish();
+          writeFileSync(
+            file.replace(/\.png$/, `-f${String(f).padStart(4, '0')}.png`),
+            encodePng(width, height, await head.readRgb()),
+          );
+        }
+        const each = (performance.now() - f0) / Math.max(1, to - from);
+        console.log(`  ${v.name}: film frames ${from} to ${to}, ${each.toFixed(0)} ms each`);
+      }
+      if (waterMist) {
+        const s = waterMist.stats;
+        console.log(
+          `  waterfall mist: ${s.drawn} of ${s.near} falls near, ${s.cards} cards, ${s.ms.toFixed(2)} ms`,
+        );
+        // MIST_FRAMES=40.2,40.4: the view again at these seconds of the mist's clock.
+        const kept = waterMist.clock;
+        for (const at of env('MIST_FRAMES', '').split(',').filter(Boolean)) {
+          waterMist.clock = Number(at);
+          scene.render(0);
+          await gpu.finish();
+          const name = file.replace(/\.png$/, `-t${at}.png`);
+          writeFileSync(name, encodePng(width, height, await head.readRgb()));
+        }
+        waterMist.clock = kept;
+      }
+      if (process.env.REVIEW) writeReviewPlace(String(seed), v.name, scene.observer, v.trail);
       // WP-2.110a: the still's depth and sky mask beside it, so a shot's image and its
       // measurement come from one run. The still is already on disk and the next read
       // re-renders, so the pass may leave the frame holding codes.
@@ -6545,6 +6704,8 @@ async function renderMap(
     views: PreviewView[];
     /** The aligned record (ALIGNMENTS): its paths draw on the map (WP-2.6 part E). */
     alignments: Alignments | null;
+    /** The trails up the peaks (TRAILS). */
+    trails: readonly LaidTrail[];
   },
 ): Promise<void> {
   const { world, global, built, params } = o;
@@ -6659,6 +6820,7 @@ async function renderMap(
     scene.setGraph(built.graph);
     // The paths on the map from the same record the world view draws (WP-2.6 part E).
     if (o.alignments) scene.setAlignments(o.alignments);
+    scene.setTrails(o.trails);
     // Labels: the same fonts as the app, read from node_modules.
     if (process.env.LABELS !== '0') scene.setLabelFonts(labelAtlas());
     scene.setTerrainWorld({
@@ -6692,6 +6854,7 @@ async function renderMap(
       // MAP_AT=lat,lon (deg): the views' center.
       const mapAt = process.env.MAP_AT?.split(',').map((x) => Number(x) * DEG);
       if (mapAt) [cam.lat, cam.lon] = [mapAt[0]!, mapAt[1]!];
+      else if (v.at) [cam.lat, cam.lon] = [v.at.lat, v.at.lon];
       cam.altitude = cam.targetAltitude = v.altitude;
       cam.heading = v.heading;
       // The sun, season and weather at the view's local time and day.

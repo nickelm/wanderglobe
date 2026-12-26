@@ -5,8 +5,9 @@
  * - **JavaScript** by Rolldown (Vite 8's bundler, used directly: Vite's library mode inlines
  *   the workers and the `new URL` assets as data URLs): ESM, ES2022, one output module per
  *   source module (`preserveModules`), every dependency external, into `dist/`, which mirrors
- *   `src/` (`src/core/rng.ts` → `dist/core/rng.js`). The eight workers are entries of their own;
- *   their `new URL('./x.worker.ts', import.meta.url)` call sites are rewritten to `.js`. The
+ *   `src/` (`src/core/rng.ts` → `dist/core/rng.js`). The nine workers are entries of their own
+ *   (eight in `workers/`, the water sheets' beside their layer in the renderer); their
+ *   `new URL('./x.worker.ts', import.meta.url)` call sites are rewritten to `.js`. The
  *   fonts stay in `assets/fonts/`, which `new URL('../../../../assets/fonts/…', import.meta.url)`
  *   reaches from `dist/` as from `src/`. `tests/helpers/` builds into `dist/testing/` (the
  *   `/testing/*` entry); the bench paths' JSON into `dist/dev/bench/paths/`.
@@ -58,8 +59,8 @@ function entries() {
         if (f.endsWith(suffix)) inputs.push(join(root, dir, f));
     } else inputs.push(join(root, source));
   }
-  for (const f of readdirSync(join(root, 'src/workers')))
-    if (f.endsWith('.worker.ts')) inputs.push(join(root, 'src/workers', f));
+  for (const f of readdirSync(join(root, 'src'), { recursive: true }))
+    if (f.endsWith('.worker.ts')) inputs.push(join(root, 'src', f));
   return [...new Set(inputs)].sort();
 }
 

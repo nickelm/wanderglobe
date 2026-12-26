@@ -3,7 +3,7 @@
  * grow. A record holds plain numbers and ids, so the history simulation can write real ones
  * later (phase 3). The five here are those of Norse myth and Nordic folklore, by their Swedish
  * names (D-916): humans, dvärgar, alver, vättar and trolls; their ids are plain letters. The
- * troll is folklore's: very large, slow, long-nosed, bark-skinned, with moss on its shoulders.
+ * troll is folklore's: very large, strong, long-nosed, bark-skinned, with moss on its shoulders.
  *
  * Every human-like people's skin palette spans the whole range from deep to pale: a people is
  * told by its proportions, never by a skin color.
@@ -158,7 +158,7 @@ export interface People {
   capsule: { radius: number; height: number };
   /**
    * Its gait against the controller's speeds and the clips' own rates: `speed` how fast it
-   * moves, `rate` how fast its clips play. The stride is their quotient (`strideFactor`).
+   * moves, which is the same for every people (D-1214), `rate` how fast its clips play. The stride is their quotient (`strideFactor`).
    */
   gait: { speed: number; rate: number };
 }
@@ -409,7 +409,7 @@ export const PEOPLES: readonly People[] = [
     held: HELD,
     forbidden: { slots: [], parts: [] },
     capsule: { radius: 0.22, height: 1.1 },
-    gait: { speed: 0.95, rate: 1.4 },
+    gait: { speed: 1, rate: 1.47 },
   },
   {
     id: 'troll',
@@ -489,7 +489,7 @@ export const PEOPLES: readonly People[] = [
     // finds lying about; nothing else was ever cut its size.
     forbidden: { slots: ['cloak', 'belt', 'back'], parts: [], others: true },
     capsule: { radius: 0.7, height: 2.9 },
-    gait: { speed: 0.8, rate: 0.55 },
+    gait: { speed: 1, rate: 0.69 },
   },
 ];
 

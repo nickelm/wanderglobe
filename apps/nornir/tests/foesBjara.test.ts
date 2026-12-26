@@ -63,7 +63,7 @@ function startle(opts: FoesArenaOptions = {}, layout = testLayout()) {
 }
 
 describe('bjära: its body and its roaming', () => {
-  it('is a small body of no people: 0.2 by 0.4 m, 18 health, alone', () => {
+  it('is a small body of no people: 0.2 by 0.4 m, 54 health, alone', () => {
     const a = foesArena();
     a.place(0, -100, 0);
     const group = a.spawn('bjara', 0, 0, { count: 3 });
@@ -75,7 +75,7 @@ describe('bjära: its body and its roaming', () => {
     expect(f.fighter.spec).toMatchObject({
       name: 'Bjära',
       side: 'hostile',
-      health: 18,
+      health: 54,
       radius: 0.2,
       height: 0.4,
     });
@@ -275,7 +275,7 @@ describe('bjära: caught', () => {
       const t = a.runUntil(30, () => f.fighter.dead, after(a, f, true));
       times.push(t);
       expect(t).toBeLessThan(12);
-      // One blow, the auto-attack's, of more than its 18 health; and it never bit.
+      // One blow, the auto-attack's, of more than its 54 health; and it never bit.
       const blows = hitsOn(a, f);
       expect(blows).toHaveLength(1);
       expect(blows[0]).toMatchObject({ id: 'player', ability: 'auto', health: 0 });
@@ -290,7 +290,7 @@ describe('bjära: caught', () => {
     );
     // The weakest auto-attack is over its health, so no blow leaves it standing.
     const [least] = playerSwing().damage;
-    expect(least).toBeCloseTo(26.9, 1);
+    expect(least).toBeCloseTo(80.8, 1);
     expect(Math.round(least)).toBeGreaterThan(ROW.health);
   });
 
@@ -313,7 +313,7 @@ describe('bjära: caught', () => {
   it('leaves the fight 1.5 s after it falls, clearing the selection', () => {
     const { a, f } = startle();
     a.combat.select('player', f.id);
-    a.combat.hurt(f.id, 20, 'player');
+    a.combat.hurt(f.id, 60, 'player');
     a.run(2 * STEP);
     expect(f.state).toBe('dead');
     const fell = a.combat.time;
@@ -329,10 +329,10 @@ describe('bjära: caught', () => {
 });
 
 describe('bjära: cornered', () => {
-  it('struck and still alive, turns on the player and bites: 3 to 5 every 1.5 s after 0.4 s', () => {
+  it('struck and still alive, turns on the player and bites: 9 to 15 every 1.5 s after 0.4 s', () => {
     const { a, f } = startle();
     // A blow of 5 from outside the rules' rolls: it has 13 of its 18 left.
-    a.strike(f, 5);
+    a.strike(f, 15);
     expect(f.state).toBe('cornered');
     expect(f.fighter.target).toBe('player');
     expect(f.group.target).toBe('player');
@@ -352,8 +352,8 @@ describe('bjära: cornered', () => {
       expect(mine[i].time - mine[i - 1].time).toBeCloseTo(1.5, 2);
     const got = bites(a, f).map((h) => h.amount);
     expect(got).toHaveLength(mine.length);
-    expect(Math.min(...got)).toBeGreaterThanOrEqual(3);
-    expect(Math.max(...got)).toBeLessThanOrEqual(5);
+    expect(Math.min(...got)).toBeGreaterThanOrEqual(9);
+    expect(Math.max(...got)).toBeLessThanOrEqual(15);
     // Then it flees again: no target, no fight.
     expect(f.fighter.target).toBeNull();
     expect(f.group.target).toBeNull();
@@ -365,7 +365,7 @@ describe('bjära: cornered', () => {
 
   it('bites from within its reach of 0.6 m', () => {
     const { a, f } = startle();
-    a.strike(f, 5);
+    a.strike(f, 15);
     a.runUntil(4, () => windups(a, f).length > 0);
     expect(windups(a, f)).toHaveLength(1);
     expect(a.combat.distance(f.fighter, a.player)).toBeLessThanOrEqual(ROW.swing.reach);
@@ -462,7 +462,7 @@ describe('bjära: the save rule and the reset', () => {
     expect(refusal()).toBeNull();
     a.runUntil(10, () => f.state === 'watch');
     expect(refusal()).toBeNull();
-    a.strike(f, 5);
+    a.strike(f, 15);
     expect(f.state).toBe('cornered');
     // A blow from outside the fight puts nobody in combat: the cornered bjära alone refuses it.
     expect(fightState(a.combat, 'player', a.wolves, [a.foes])).toMatchObject({ hunted: 1 });
@@ -471,9 +471,9 @@ describe('bjära: the save rule and the reset', () => {
 
   it('goes home when the player it bites falls', () => {
     const { a, f } = startle();
-    a.strike(f, 5);
+    a.strike(f, 15);
     a.run(1);
-    a.combat.hurt('player', 500);
+    a.combat.hurt('player', 1e4);
     a.run(0.1);
     expect(f.state).toBe('return');
     expect(f.group.target).toBeNull();
@@ -482,7 +482,7 @@ describe('bjära: the save rule and the reset', () => {
 
   it('resets to its home at full health, roaming', () => {
     const { a, f } = startle();
-    a.strike(f, 5);
+    a.strike(f, 15);
     a.foes.reset();
     const [g] = a.foes.all;
     expect(g).not.toBe(f);

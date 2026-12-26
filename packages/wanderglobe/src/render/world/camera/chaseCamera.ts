@@ -146,6 +146,8 @@ export class ChaseCamera {
   /** The displayed ground height at a unit direction, or null if unknown: the scene gives the
    * drawn surface with its snow (WP-2.47), so the eye keeps its clearance from the snow. */
   groundAt: ((d: Readonly<Vec3d>) => number | null) | null = null;
+  /** The lowest the surface given lies (m): the mean sea's level, or lower where a tide moves it. */
+  lowest = 0;
   /**
    * The layered ground at a unit direction for a point `h` m high (D-111): the highest floor at
    * or under it (−Infinity where none: the rock) and the ceiling over that floor, null if
@@ -393,11 +395,12 @@ export class ChaseCamera {
         if (layers) {
           const c = layers(d, h);
           if (c === null) continue;
-          blocked = h - Math.max(0, c.floor) < PULL_CLEARANCE || c.ceiling - h < PULL_CLEARANCE;
+          blocked =
+            h - Math.max(this.lowest, c.floor) < PULL_CLEARANCE || c.ceiling - h < PULL_CLEARANCE;
         } else {
           const g = this.groundAt!(d);
           if (g === null) continue;
-          blocked = h - Math.max(0, g) < PULL_CLEARANCE;
+          blocked = h - Math.max(this.lowest, g) < PULL_CLEARANCE;
         }
         if (blocked) {
           keep = (i - 1) / steps;
@@ -415,7 +418,7 @@ export class ChaseCamera {
       const d = eye.clone().scale(1 / r);
       const c = layers ? layers(d, r - this.radius) : null;
       const g = c && c.floor > -Infinity ? c.floor : (this.groundAt?.(d) ?? null);
-      this.height = r - this.radius - Math.max(0, g ?? 0);
+      this.height = r - this.radius - Math.max(this.lowest, g ?? 0);
     } else if (this.groundAt) {
       let raise = 0;
       for (let i = 1; i <= 4; i++) {
@@ -429,7 +432,7 @@ export class ChaseCamera {
       if (raise > 0) eye.addScaled(eye.clone().normalize(), Math.min(raise, this.dist * 2));
       const r = eye.length();
       const g = this.groundAt(eye.clone().scale(1 / r));
-      this.height = r - this.radius - Math.max(0, g ?? 0);
+      this.height = r - this.radius - Math.max(this.lowest, g ?? 0);
       if (g !== null && this.height < MIN_CLEARANCE) {
         eye.scale((this.radius + g + MIN_CLEARANCE) / r);
         this.height = MIN_CLEARANCE;

@@ -260,7 +260,7 @@ describe('emitters', () => {
 
 describe('presets and explosions', () => {
   it('covers every source once', () => {
-    expect(PRESET_IDS.length).toBe(10);
+    expect(PRESET_IDS.length).toBe(11);
     for (const id of PRESET_IDS) expect(EMITTERS[id] ?? BLAST_PRESETS[id], id).toBeTruthy();
     for (const e of Object.values(EMITTERS))
       for (const s of e!.streams) expect(LOOK_IDS).toContain(s.look);

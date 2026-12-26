@@ -47,6 +47,11 @@
       "types": "./dist/world/query/index.d.ts",
       "default": "./dist/world/query/index.js"
     },
+    "./settlements": {
+      "wanderglobe:source": "./src/world/settlements/index.ts",
+      "types": "./dist/world/settlements/index.d.ts",
+      "default": "./dist/world/settlements/index.js"
+    },
     "./profiles": {
       "wanderglobe:source": "./src/profiles/index.ts",
       "types": "./dist/profiles/index.d.ts",
@@ -105,7 +110,9 @@
     "./src/dev/sandbox/main.ts",
     "./dist/dev/sandbox/main.js",
     "./src/workers/*.worker.ts",
-    "./dist/workers/*.worker.js"
+    "./dist/workers/*.worker.js",
+    "./src/render/**/*.worker.ts",
+    "./dist/render/**/*.worker.js"
   ],
   "scripts": {
     "build": "node scripts/build.mjs",

@@ -40,6 +40,7 @@ export class SceneObstacles {
   readonly field: ObstacleField;
   private world: unknown = null;
   private edits: unknown = null;
+  private version = 0;
   private relief = true;
   /** The ground under the towns, its tiles kept from block to block. */
   private drawn: FinestGround | null = null;
@@ -77,12 +78,20 @@ export class SceneObstacles {
     const { terrain, bridges } = this.layers;
     const world = terrain.currentWorld;
     const edits = terrain.meshOptions()?.edits ?? null;
+    const version = edits?.version ?? 0;
     const relief = terrain.drawFineRelief;
     // The layers stand their things on the ground as drawn: again with the fine relief or without.
-    if (world !== this.world || edits !== this.edits || relief !== this.relief) {
+    // A settlement's ground joins the edits when its plan arrives (P-065).
+    if (
+      world !== this.world ||
+      edits !== this.edits ||
+      version !== this.version ||
+      relief !== this.relief
+    ) {
       this.world = world;
       this.relief = relief;
       this.edits = edits;
+      this.version = version;
       this.items = null;
       this.drawn = null;
       this.field.clear();

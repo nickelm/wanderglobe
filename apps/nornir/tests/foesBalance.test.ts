@@ -1,17 +1,17 @@
 /**
- * The fights before WP-2.172 and now (D-1065, D-1066): whoever swings has slower and heavier blows
- * since, nobody steps out of one, and a fight should last as long as it did and be about as hard.
- * `BEFORE` is what the same script did on the code before the package, over the same seeds; the
- * table is printed, and D-1065 has it whole. And what it is worth to back away the whole time.
+ * How hard each foe is for the scripted player (WP-2.195). Health and damage follow from class, level
+ * and people (D-1216) and are tuned to nothing, so the table is what comes of the rule, not what it
+ * aims at: a change to it is to be meant. And what it is worth to back away the whole time, and how
+ * hard the wolves' packs are, whose numbers are their own (D-1065).
  */
 import { describe, expect, it } from 'vitest';
 import { scriptedFight, scriptedPack } from './foesArena';
 
 const SEEDS = [1983, 7, 4242, 11, 99, 5, 42, 777];
 const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
-type Kind = 'rovare' | 'barsark' | 'ulvhedin' | 'draug';
+type Kind = 'rovare' | 'barsark' | 'ulvhedin' | 'galtbarsark' | 'huskarl' | 'draug';
 
-/** The scripted player against `count` of a row (a kind and a people): forty fights. */
+/** The scripted player against `count` of a row (a kind and a people), all of level 30: forty fights. */
 function fights(id: string, opts: { away?: boolean } = {}, count = 1) {
   const [kind, people] = id.split(' ') as [Kind, string?];
   const rs = SEEDS.flatMap((seed) =>
@@ -32,50 +32,46 @@ function fights(id: string, opts: { away?: boolean } = {}, count = 1) {
   };
 }
 
-/** The share won, the time (s) and the health left of 200. */
+/** The share won, the time (s) and the health left of 600. */
 type Row = readonly [won: number, time: number, left: number];
-const BEFORE: Record<string, Row> = {
-  'rovare human': [1, 4.93, 183.9],
-  'rovare dvarg': [1, 7.1, 156.1],
-  'rovare alv': [1, 6.18, 194.4],
-  'rovare vatte': [1, 2.37, 200],
-  'rovare troll': [1, 12.42, 95.7],
-  'barsark human': [1, 9.4, 133.4],
-  'barsark dvarg': [1, 14.09, 58.6],
-  'barsark alv': [1, 6.97, 168.8],
-  'barsark vatte': [1, 4.78, 189.4],
-  'barsark troll': [0.55, 14.31, 9.9],
-  'ulvhedin human': [1, 9.52, 114.7],
-  'ulvhedin dvarg': [1, 14.6, 71],
-  'ulvhedin alv': [1, 6.97, 162.5],
-  'ulvhedin vatte': [1, 4.78, 192.9],
-  'ulvhedin troll': [0.49, 14.91, 11.2],
-  draug: [1, 12.49, 114.6],
+const NOW: Record<string, Row> = {
+  'rovare human': [1, 10.3, 414],
+  'rovare dvarg': [1, 9.0, 394],
+  'rovare alv': [1, 9.0, 508],
+  'rovare vatte': [1, 9.6, 480],
+  'rovare troll': [1, 8.5, 271],
+  'barsark human': [1, 7.8, 273],
+  'barsark dvarg': [1, 7.5, 261],
+  'barsark alv': [1, 7.0, 330],
+  'barsark vatte': [1, 7.6, 287],
+  'barsark troll': [1, 6.9, 205],
+  'ulvhedin human': [1, 6.8, 381],
+  'ulvhedin dvarg': [1, 7.4, 349],
+  'ulvhedin alv': [1, 6.6, 400],
+  'ulvhedin vatte': [1, 6.7, 389],
+  'ulvhedin troll': [1, 6.9, 343],
+  'galtbarsark human': [1, 5.4, 428],
+  'galtbarsark dvarg': [1, 5.7, 428],
+  'galtbarsark alv': [1, 5.3, 440],
+  'galtbarsark vatte': [1, 5.3, 434],
+  'galtbarsark troll': [1, 5.6, 404],
+  'huskarl human': [1, 10.0, 308],
+  'huskarl dvarg': [1, 12.4, 274],
+  'huskarl alv': [1, 9.4, 323],
+  'huskarl vatte': [1, 9.8, 296],
+  'huskarl troll': [1, 11.8, 284],
+  draug: [1, 12.3, 331],
 };
-/**
- * The fights whose length is not within a tenth of what it was, and how far off they may be: they
- * are of so few blows that one more or less is over a tenth, whatever a foe's damage.
- */
-const APART: Record<string, number> = { 'rovare human': 0.15, 'barsark vatte': 0.2 };
 
-describe('the fights since the swings are slower', () => {
-  it('last about as long as they did, and cost about as much', () => {
+describe('the fights with foes by class, level and people', () => {
+  it('last as long and cost as much as the table says', () => {
     const table: Record<string, object> = {};
-    for (const [id, [won, time, left]] of Object.entries(BEFORE)) {
+    for (const [id, [won, time, left]] of Object.entries(NOW)) {
       const now = fights(id);
-      table[id] = {
-        'won before': won,
-        'won now': +now.won.toFixed(2),
-        's before': time,
-        's now': +now.time.toFixed(1),
-        'left before': left,
-        'left now': Math.round(now.left),
-      };
-      expect(Math.abs(now.time / time - 1), id).toBeLessThan(APART[id] ?? 0.1);
-      // A troll that rages beats the player in about half of the fights, as it did.
-      expect(Math.abs(now.won - won), id).toBeLessThanOrEqual(won < 1 ? 0.2 : 0);
-      // Within 30 of the player's 200.
-      expect(Math.abs(now.left - left), id).toBeLessThan(30);
+      table[id] = { won: now.won, s: +now.time.toFixed(1), left: Math.round(now.left) };
+      expect(Math.abs(now.won - won), id).toBeLessThanOrEqual(0.03);
+      expect(Math.abs(now.time / time - 1), id).toBeLessThan(0.05);
+      expect(Math.abs(now.left - left), id).toBeLessThan(15);
     }
     console.table(table);
   }, 120_000);
@@ -90,35 +86,35 @@ describe('the fights since the swings are slower', () => {
       table[`${count} ${id}`] = { stands: show(stands), 'backs away': show(away) };
       return { stands, away };
     };
-    // It comes on and strikes as often as it does one who stands.
-    for (const id of ['rovare human', 'rovare dvarg', 'barsark human']) {
+    // It comes on, and hurts who backs away about half as much as one who stands. One that stops
+    // to roar loses ground by it, and at some levels the last blow of the fight (WP-2.195).
+    for (const id of ['rovare human', 'rovare dvarg', 'rovare troll', 'barsark human']) {
       const { stands, away } = row(id);
-      expect(away.blows, id).toBeGreaterThan(stands.blows - 0.5);
-      expect(away.left, id).toBeLessThan(stands.left + 10);
+      expect(away.blows, id).toBeGreaterThan(stands.blows - 0.8);
+      expect(600 - away.left, id).toBeGreaterThan(0.45 * (600 - stands.left));
     }
-    // A troll too, and it is not felled at all: it goes home at its leash.
-    const troll = row('rovare troll');
-    expect(troll.away.blows).toBeGreaterThan(1.5);
-    expect(troll.away.killed).toBeLessThan(0.1);
     // A draug is slower than a player who walks backward: neither strikes the other.
     const draug = row('draug');
     expect([draug.away.blows, draug.away.killed]).toEqual([0, 0]);
-    // Of two bärsärkar the player falls to about as many.
+    // Two bärsärkar beat one who stands. Each stops to roar, so that who backs away meets them one
+    // at a time, and wins about two fights in three, never without a wound (WP-2.195).
     const two = row('barsark human', 2);
-    expect(Math.abs(two.away.won - two.stands.won)).toBeLessThan(0.25);
+    expect(two.stands.won).toBeLessThan(0.25);
+    expect(two.away.won).toBeLessThan(0.85);
+    expect(two.away.left).toBeLessThan(300);
     console.table(table);
   }, 120_000);
 });
 
 /**
- * Packs: the share won, the time (s), and the least health on the way. Before; now, with 65 health
- * to a varg in place of 70, so that a Strike and a blow together fell most of them as they did.
+ * Packs: the share won, the time (s), and the least health on the way, of 600. Before: with the slower
+ * swings of D-1065, in the points of then times three. Now: with the original's (WP-2.203).
  */
 const PACKS: Record<string, { before: Row; now: Row }> = {
-  'two vargar': { before: [1, 5.6, 168], now: [1, 5.2, 177] },
-  'three vargar': { before: [1, 10.7, 120], now: [1, 8.1, 135] },
-  'four vargar': { before: [1, 15.1, 67], now: [1, 12.3, 80] },
-  'three under a jättevarg': { before: [0.6, 22.2, 16], now: [0.75, 20.1, 41] },
+  'two vargar': { before: [1, 5.2, 531], now: [1, 5.3, 529] },
+  'three vargar': { before: [1, 8.1, 405], now: [1, 8.0, 401] },
+  'four vargar': { before: [1, 12.3, 240], now: [1, 12.4, 238] },
+  'three under a jättevarg': { before: [0.75, 20.1, 123], now: [0.8, 20.2, 117] },
 };
 
 describe('the packs since the swings are slower', () => {
@@ -143,7 +139,7 @@ describe('the packs since the swings are slower', () => {
       };
       expect(Math.abs(won - now[0]), id).toBeLessThanOrEqual(now[0] === 1 ? 0.05 : 0.15);
       expect(Math.abs(time / now[1] - 1), id).toBeLessThan(0.1);
-      expect(Math.abs(least - now[2]), id).toBeLessThan(15);
+      expect(Math.abs(least - now[2]), id).toBeLessThan(45);
     }
     console.table(table);
   }, 60_000);
