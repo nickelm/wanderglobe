@@ -342,6 +342,7 @@ export class Wolves {
         radius: n.radius,
         height: n.height,
         regen: n.regen,
+        guard: { armor: { weight: 'leather', level } },
         swing: {
           ...n.bite,
           damage: [n.bite.damage[0] * share.blow, n.bite.damage[1] * share.blow],

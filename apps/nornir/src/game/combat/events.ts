@@ -4,6 +4,7 @@
  * hit flashes the target and floats its number, a refusal shows its reason. Every event carries
  * the rules' clock (`time`, s) and the fighter it concerns (`id`).
  */
+import type { Avoided } from '../rules';
 import { COMBAT } from './numbers';
 import type { AbilityId, AttackId, StyleId } from './numbers';
 
@@ -29,9 +30,13 @@ export type CombatAction = AbilityId | 'tab' | 'select';
 
 /**
  * Why a blow under way did not land (D-1066): who was to take it is dead, or its striker is, or one
- * of the two was stood up anew (`Combat.revive`).
+ * of the two was stood up anew (`Combat.revive`). Or, by the rules' chances (WP-2.196), it was evaded,
+ * parried or blocked, or missed.
  */
-export type MissReason = 'targetDead' | 'interrupted';
+export type MissReason = 'targetDead' | 'interrupted' | Avoided;
+
+/** Whether a blow was struck and came to nothing by one of the chances. */
+export const isAvoided = (r: MissReason): r is Avoided => r !== 'targetDead' && r !== 'interrupted';
 
 /** How a charge ended (WP-2.170). */
 export type ChargeEnd =

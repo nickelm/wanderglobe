@@ -54,7 +54,8 @@ describe('ulvhedin: the rage', () => {
       swift: 1 / 3,
       critical: true,
       might: 1,
-      taken: 1.5,
+      taken: 1,
+      unguarded: true,
       dealt: 1,
     });
     const { interval, damage } = f.fighter.spec.swing!;
@@ -73,6 +74,7 @@ describe('ulvhedin: the rage', () => {
       haste: -1 / 3,
       swift: 0,
       critical: false,
+      unguarded: false,
       taken: 1.5,
     });
     a.run(RAGE.spent.for + 0.1, keepUp);
@@ -252,17 +254,17 @@ describe('the bärsärk, beside it', () => {
 });
 
 /**
- * The fights above; new with WP-2.172, which changed every swing in them, and with D-1066, by which a
+ * The fights above; new with WP-2.196, by which a rage takes a blow as it is, with WP-2.172, which changed every swing in them, and with D-1066, by which a
  * blow lands and is begun from as far as the player's. The other peoples' again with D-1214, by which they
  * all move as a människa does. All five with WP-2.195, which has their health and damage from class,
  * level and people, and all again with WP-2.203: the original's health.
  */
 const DIGESTS = {
-  human: '145b50d6d4b1',
-  dvarg: '7b14176d6e61',
-  alv: '29472ba88161',
-  vatte: '46532f0a62f0',
-  troll: 'a2bf683ddafd',
+  human: '0d53cffb0659',
+  dvarg: '50fde96b89c8',
+  alv: '21e1a552c210',
+  vatte: '0cd1aece8cde',
+  troll: 'ea9bbfa64667',
 };
 
 describe('the ulvhednar’s spots', () => {

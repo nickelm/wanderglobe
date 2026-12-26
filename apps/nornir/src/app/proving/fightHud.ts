@@ -28,10 +28,17 @@
  * - **A fall.** _You have fallen_ and a _Rise_ button.
  */
 import type { Vec3d } from '@nickelm/wanderglobe/core';
-import { ABILITY_IDS, isStyle } from '../../game/combat';
+import { ABILITY_IDS, isAvoided, isStyle } from '../../game/combat';
 import { CLASSES } from '../../game/classes';
 import type { Build } from '../../game/classes';
-import type { AbilityId, Combat, CombatEvent, Fighter, SwingState } from '../../game/combat';
+import type {
+  AbilityId,
+  Avoided,
+  Combat,
+  CombatEvent,
+  Fighter,
+  SwingState,
+} from '../../game/combat';
 import { abilityLook, hitWords, styleColor, swingLook } from './styleText';
 import { swingsOtherwise, swingWords } from './swingText';
 import type { AbilityLook } from './styleText';
@@ -62,6 +69,13 @@ const FLOAT_LIFE = 1.1;
 const REFUSAL_LIFE = 2;
 /** How many hits the log keeps. */
 const HIT_LOG = 200;
+/** What floats up from one that a blow did nothing to. */
+const AVOIDED: Readonly<Record<Avoided, string>> = {
+  evaded: 'Evaded',
+  parried: 'Parried',
+  blocked: 'Blocked',
+  missed: 'Missed',
+};
 
 const SWING_WORDS: Record<SwingState, string> = {
   swinging: 'attacking',
@@ -227,6 +241,9 @@ export class FightHud {
           if (this.hitLog.length > HIT_LOG) this.hitLog.shift();
           break;
         }
+        case 'miss':
+          if (isAvoided(e.reason)) this.float(e.target, AVOIDED[e.reason], 'avoid', now);
+          break;
         case 'fall':
           this.float(e.id, `${e.amount}`, 'hurt', now);
           break;

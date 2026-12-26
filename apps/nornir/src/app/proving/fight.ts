@@ -23,7 +23,7 @@ import { Vector3 } from 'three/webgpu';
 import type { PerspectiveCamera } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import type { ObstacleField } from '@nickelm/wanderglobe/query';
-import { build, PLAIN } from '../../game/classes';
+import { armorWorn, build, guardOf, PLAIN } from '../../game/classes';
 import type { Build } from '../../game/classes';
 import { classSwing, Combat } from '../../game/combat';
 import type { AbilityId, CombatEvent, StyleMode } from '../../game/combat';
@@ -129,6 +129,13 @@ export class ProvingFight {
     const of = { ...this.of, people: appearance.people };
     this.combat.wield(PLAYER, classSwing(held, of));
     this.combat.endow(PLAYER, build(of).health);
+    const { offHand, chest } = equipment.items;
+    const worn = {
+      weapons: held,
+      shield: offHand?.type === 'shield',
+      armor: armorWorn(of, chest?.armorWeight),
+    };
+    this.combat.protect(PLAYER, guardOf(of, worn), of.level);
     this.hud.bare = held.length === 0;
     this.hud.setClass(of);
   }

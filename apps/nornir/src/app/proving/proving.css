@@ -539,6 +539,11 @@ body {
   color: #a9cdf5;
 }
 
+.pg-avoid {
+  color: #d9d4c6;
+  font-size: 15px;
+}
+
 .pg-fallen {
   position: fixed;
   top: 42%;

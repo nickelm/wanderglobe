@@ -8,6 +8,7 @@
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { CharacterController, CHARACTER_TUNING } from '../src/game/character/controller';
 import { Combat } from '../src/game/combat';
+import type { Guard } from '../src/game/rules';
 import type { CombatEvent, CombatNumbers, Fighter, StyleId, StyleMode } from '../src/game/combat';
 import { Foes } from '../src/game/foes';
 import type { FOES } from '../src/game/foes';
@@ -37,6 +38,10 @@ export interface FoesArenaOptions {
   numbers?: typeof FOES;
   /** When the player's styles strike; at once if left out. */
   styles?: StyleMode;
+  /** Whether blows may be evaded, parried, blocked and missed (WP-2.196); every one lands if left out. */
+  chances?: boolean;
+  /** What the player defends itself with. */
+  guard?: Guard;
 }
 
 /** Anything that stands on a controller: a foe, a wolf. */
@@ -48,8 +53,15 @@ export function foesArena(layout: ProvingLayout = testLayout(), opts: FoesArenaO
   const seed = opts.seed ?? 1983;
   const attempt = opts.attempt ?? 1;
   const ground = new ProvingGround(layout);
-  const combat = new Combat({ seed, attempt, numbers: opts.combat, styles: opts.styles });
+  const combat = new Combat({
+    seed,
+    attempt,
+    numbers: opts.combat,
+    styles: opts.styles,
+    chances: opts.chances ?? false,
+  });
   combat.add(combat.playerSpec());
+  if (opts.guard) combat.protect('player', opts.guard, 30);
   const field = opts.obstacles ? provingObstacles(ground) : null;
   if (field && opts.followed) {
     const { followed } = opts;
@@ -290,10 +302,12 @@ export function scriptedFight(
     numbers?: typeof FOES;
     /** When the player's styles strike; at once if left out. */
     styles?: StyleMode;
+    chances?: boolean;
+    guard?: Guard;
   } = {},
 ): FightResult {
-  const { numbers, styles } = opts;
-  const a = foesArena(testLayout(), { seed, attempt, numbers, styles });
+  const { numbers, styles, chances, guard } = opts;
+  const a = foesArena(testLayout(), { seed, attempt, numbers, styles, chances, guard });
   a.foes.night = opts.night ?? false;
   a.place(0, 0, 0);
   a.spawn(kind, 0, opts.off ?? 12, spawn);
@@ -342,9 +356,22 @@ export function scriptedPack(
   n: number,
   seed: number,
   attempt: number,
-  opts: { leader?: boolean; pursue?: boolean; away?: boolean; styles?: StyleMode } = {},
+  opts: {
+    leader?: boolean;
+    pursue?: boolean;
+    away?: boolean;
+    styles?: StyleMode;
+    chances?: boolean;
+    guard?: Guard;
+  } = {},
 ): { won: boolean; time: number; health: number; lowest: number; bites: number } {
-  const a = foesArena(testLayout(), { seed, attempt, styles: opts.styles });
+  const a = foesArena(testLayout(), {
+    seed,
+    attempt,
+    styles: opts.styles,
+    chances: opts.chances,
+    guard: opts.guard,
+  });
   a.place(0, 0, 0);
   a.wolves.spawn(a.ground.direction(0, 12), n, { leader: opts.leader ?? false });
   const script = fightBack(a, opts);

@@ -3724,6 +3724,20 @@ Nornir, after WP-2.204 (D-1219). _Files:_ `apps/nornir/src/app/character/large.t
 - **Known.** A long sword grazes the hip for two frames as it is drawn (66 mm on a dvärg); a troll's two axe heads rest in each other where its guard crosses them; a mace brushes a stag's antlers for a frame. The tests hold them at that.
 - **Look at it** with `VIEWS=armed.ready.1,armed.ready.2,armed.strike.1,armed.strike.2,armed.back.1,armed.back.2,armed.guard`.
 
+### WP-2.196 Block, parry, evade and armor
+
+Nornir, after WP-2.199 (P-066, part B). _Files:_ `apps/nornir/src/game/rules/defense.ts`, `classes/guard.ts`, `combat/`, `foes/`, `wolves/`, `animation/`, `src/app/proving/`.
+
+**Done when:** a blow is evaded, parried, blocked or missed by the original's chances, and one that lands is lighter for armor; class, level, people, weapon, shield and armor decide it, for the player and for foes alike; a bärsärk in its shape has no guard; the page says what came of a blow and the figure moves for it; what the sources do not say is written down; tests; `npm run check` passes.
+
+**Built and signed off 2026-12-26** (Niklas: "Accept as recommended, proceed."). D-1242 to D-1247 hold; the last, that a bärsärk evades from every side, came with the sign-off.
+
+- **The rules** are pure functions with one table (`DEFENSE`, `ARMOR`). `Combat` asks them as a blow lands. Their dice are a stream of their own, so the damage rolls draw as before. A dummy has no guard: every blow lands on it.
+- **At level 30**, a huskarl with a shield parries 14% and blocks 18%; a bärsärk evades 16% and parries 7%; a lönnmördare evades 27%.
+- **On the page** _Evaded_, _Parried_, _Blocked_ or _Missed_ rises from whoever was struck at. The guard goes up for 0.4 s for a parry and a block; for an evasion the body flinches, since no clip of a dodge exists.
+- **Pace.** The fights of the balance table last 1.7 times as long on average. The bärsärk of 30 wins 85 to 100% of them, two bärsärkar at once 18%.
+- **Known gaps.** The styles that follow a defense are part C. A bow's shot is avoided as a blow is.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.

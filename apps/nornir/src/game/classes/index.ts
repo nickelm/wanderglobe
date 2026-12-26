@@ -32,3 +32,5 @@ export { patternProblems, STYLE_LINES, STYLE_RANKS } from './pattern';
 export type { Effect, Opening, StyleLine, StylePlace } from './pattern';
 export { build, buildPerSecond, classFactor, PLAIN, shareAt } from './build';
 export type { Build, Built } from './build';
+export { armorWorn, evasionAt, guardOf, heaviestAt, ranksAt } from './guard';
+export type { Worn } from './guard';

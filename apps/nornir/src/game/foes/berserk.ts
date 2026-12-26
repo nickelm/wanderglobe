@@ -195,7 +195,8 @@ export const BERSERK: FoeOverlay = {
           foes.setShape(f, f.hamn);
         if (now - f.moodSince < r.rouse - EPS) return stand(f, dt, foes);
         f.pace = r.speed;
-        me.taken = r.taken;
+        // Raging it takes a blow as it is: what it loses is its guard (`IN_SHAPE`, D-1245).
+        me.taken = 1;
         foes.setMood(f, 'rage');
         return false;
       case 'rage':

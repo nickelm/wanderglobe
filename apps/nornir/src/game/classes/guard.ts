@@ -1,0 +1,85 @@
+/**
+ * How well one of a class defends itself (WP-2.196; P-066, part B): the ranks that a class has by a
+ * level, and with what is in the hands and on the body the guard the rules read (`../rules`).
+ */
+import type { ArmorId, Guard, WeaponTypeId } from '../rules';
+import { build } from './build';
+import type { Build } from './build';
+import { checkLevel, lineCost, pointsAt } from './levels';
+import { LINE_IDS } from './lines';
+import type { LineId } from './lines';
+import { CLASSES } from './sheets';
+
+/**
+ * The ranks one has until a player spends points: those the sheet promises (`reaches`), in the
+ * share its level is of the last, and what is left of the points in parrying where the class has it.
+ */
+export function ranksAt({ class: id, level }: Build): Partial<Record<LineId, number>> {
+  checkLevel(level);
+  const { lines, reaches, points } = CLASSES[id];
+  const ranks: Partial<Record<LineId, number>> = {};
+  let left = pointsAt(level, points);
+  for (const line of LINE_IDS) {
+    const last = reaches[line];
+    if (!last) continue;
+    ranks[line] = Math.max(1, Math.floor((last * level) / 50));
+    left -= lineCost(ranks[line]);
+  }
+  if (lines.includes('parry')) {
+    let rank = 1;
+    while (rank < level && lineCost(rank + 1) <= left) rank++;
+    ranks.parry = rank;
+  }
+  return ranks;
+}
+
+/** How many ranks of evasion a class has by a level. */
+export const evasionAt = ({ class: id, level }: Build): number =>
+  CLASSES[id].abilities.find((a) => a.id === 'evasion')?.at.filter((l) => l <= level).length ?? 0;
+
+/** Whether it evades from every side by a level, not only from before (D-1247). */
+export const evadesAround = ({ class: id, level }: Build): boolean =>
+  CLASSES[id].abilities.some((a) => a.id === 'advancedEvasion' && a.at[0] <= level);
+
+/** How many attackers its shield stops: a large one three, a medium one two, a small one one. */
+const attackersAt = ({ class: id, level }: Build): number =>
+  !CLASSES[id].lines.includes('shield') ? 1 : level >= 10 ? 3 : 2;
+
+const WEIGHTS: readonly ArmorId[] = ['cloth', 'leather', 'mail', 'plate'];
+
+/** The heaviest armor a class may wear by a level. */
+export const heaviestAt = ({ class: id, level }: Build): ArmorId =>
+  CLASSES[id].armor.findLast(([from]) => level >= from)?.[1] ?? 'cloth';
+
+/**
+ * What a class counts as wearing until the game gives out armor (D-1244, ours): in plain clothes the
+ * heaviest it may, in armor that armor, and no heavier than it may.
+ */
+export function armorWorn(of: Build, chest?: ArmorId): ArmorId {
+  const most = heaviestAt(of);
+  if (!chest || chest === 'cloth') return most;
+  return WEIGHTS[Math.min(WEIGHTS.indexOf(chest), WEIGHTS.indexOf(most))];
+}
+
+export interface Worn {
+  weapons: readonly WeaponTypeId[];
+  shield: boolean;
+  /** The weight of what is on its chest; cloth where nothing is. */
+  armor?: ArmorId;
+}
+
+/** The guard of one of a class, level and people with that in its hands and on its body. */
+export function guardOf(of: Build, { weapons, shield, armor = 'cloth' }: Worn): Guard {
+  const ranks = ranksAt(of);
+  const { dexterity, quickness } = build(of).attributes;
+  const armed = weapons.some((w) => w !== 'bow');
+  return {
+    dexterity,
+    quickness,
+    evade: evasionAt(of),
+    ...(evadesAround(of) ? { evadesAround: true } : {}),
+    ...(armed && ranks.parry !== undefined ? { parry: ranks.parry } : {}),
+    ...(shield ? { block: { rank: ranks.shield ?? 0, attackers: attackersAt(of) } } : {}),
+    armor: { weight: armor, level: of.level },
+  };
+}
