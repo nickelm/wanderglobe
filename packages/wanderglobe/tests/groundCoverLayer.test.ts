@@ -145,6 +145,53 @@ describe('ground cover chunks', () => {
     }
   });
 
+  it('knows how deep the water is under what stands on the painted sea', () => {
+    // A shore of 1 in 10 across the chunk: its coarse triangles are dry at one corner alone.
+    const shore = data(k7);
+    const at = (t.x - k7.x * 2 ** (t.level - k7.level)) * (TILE_TEXELS >> (t.level - k7.level));
+    const line = at + 0.4 * (TILE_TEXELS >> (t.level - k7.level));
+    const sample = ((Math.PI / 2) * PLANET_RADIUS) / (TILE_TEXELS * 2 ** k7.level);
+    for (let i = 0; i < shore.height.length; i++)
+      shore.height[i] = 0.1 * sample * ((i % TILE_STRIDE) - TILE_BORDER - line);
+    const V = TILE_SEGMENTS + 1;
+    const step = TILE_TEXELS / TILE_SEGMENTS;
+    const meshes = new Map<string, ReturnType<typeof buildTileMesh>>();
+    let wet = 0;
+    let dry = 0;
+    for (const i of [2, 3, 4]) {
+      const chunk = placeCoverChunk(t, { i, j: 4 }, shore, opts, 7, ctx);
+      const pts = feet(chunk, 1);
+      let q = 0;
+      for (const list of chunk.lists.values())
+        for (let o = 0; o < list.length; o += COVER_FLOATS, q++) {
+          const depth = list[o + 16]!;
+          const p = pts[q]!;
+          const dir = p.clone().normalize();
+          const ft = tileForDirection(dir, MAX_TILE_LEVEL);
+          const key = tileKeyString(ft);
+          let m = meshes.get(key);
+          if (!m) meshes.set(key, (m = buildTileMesh(ft, { data: shore, parentData: null }, opts)));
+          const size = TILE_TEXELS * (1 << ft.level);
+          const uv = directionToCubeFace(dir);
+          const fx = (uv.u * size - ft.x * TILE_TEXELS) / step;
+          const fy = (uv.v * size - ft.y * TILE_TEXELS) / step;
+          const a = Math.min(TILE_SEGMENTS - 1, Math.floor(fx));
+          const b = Math.min(TILE_SEGMENTS - 1, Math.floor(fy));
+          const [u, v] = [fx - a, fy - b];
+          const raw = (x: number, y: number) => m.height[(b + y) * V + a + x]!;
+          const bed =
+            u >= v
+              ? (1 - u) * raw(0, 0) + (u - v) * raw(1, 0) + v * raw(1, 1)
+              : (1 - v) * raw(0, 0) + u * raw(1, 1) + (v - u) * raw(0, 1);
+          expect(Math.abs(p.length() - PLANET_RADIUS - depth - bed)).toBeLessThan(0.02);
+          if (depth > 0.05) wet++;
+          else if (depth === 0) dry++;
+        }
+    }
+    expect(wet).toBeGreaterThan(20);
+    expect(dry).toBeGreaterThan(20);
+  });
+
   it('cuts tiles into chunks that cover the tile once', () => {
     expect(TILE_TEXELS % COVER_SPLIT).toBe(0);
     expect((TILE_TEXELS / COVER_SPLIT) % (TILE_TEXELS / TILE_SEGMENTS)).toBe(0);

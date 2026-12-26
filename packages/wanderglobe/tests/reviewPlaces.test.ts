@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { DEG } from '../src/core/units';
+import { DAY, DEG, HOUR } from '../src/core/units';
 import { latLonToDirection } from '../src/core/coords';
+import { EARTH_ORBIT, localSolarTime } from '../src/core/calendar';
 import { placeRegistry, placesOf, resolveGoto } from '../src/dev/places';
 import type { Summit } from '../src/world/geology/landformSites';
 import {
   appendReviewPlace,
   camOf,
+  clockTime,
   comparePackages,
   eyeOf,
   reviewEntriesFor,
@@ -135,6 +137,25 @@ describe('review places (D-643)', () => {
         'review',
       ),
     ).toEqual([]);
+  });
+
+  it('sets the clock of an entry that names one, to a day and a local hour', () => {
+    const cal = { startDay: 226, startTimeOfDay: 9 * HOUR };
+    const lon = -79 * DEG;
+    const t = clockTime({ day: 5, hour: 12.5 }, lon, EARTH_ORBIT, cal);
+    expect(localSolarTime(t, lon, EARTH_ORBIT, cal) / HOUR).toBeCloseTo(12.5, 6);
+    expect(Math.abs(t - 5 * DAY)).toBeLessThanOrEqual(DAY / 2);
+    // Local midnight has passed when the world starts: the next one is taken.
+    const first = clockTime({ day: 0, hour: 0 }, 0, EARTH_ORBIT, cal);
+    expect(first).toBeCloseTo(15 * HOUR, 3);
+    const file: ReviewFile = {
+      places: [entry({ name: 'at low tide', clock: { day: 5, hour: 12.5 } }), entry({})],
+    };
+    const world = { radius: R, seed: '1983', alignments: null, graph: null, reviews: file };
+    const places = placesOf(placeRegistry(world), 'review');
+    expect(places.map((p) => p.view.clock)).toEqual([{ day: 5, hour: 12.5 }, undefined]);
+    expect(reviewEntryProblem(entry({ clock: { day: 5, hour: 24 } }))).not.toBe('');
+    expect(reviewEntryProblem(entry({ clock: { day: 5, hour: 12.5 } }))).toBe('');
   });
 
   it('adds or replaces an entry by seed, package and name', () => {

@@ -44,9 +44,9 @@ export class SitePatchSampler {
    * Goes on with a settlement's patch for at most `budgetMs`: asks the terrain for the level-6
    * tiles it lacks (at `priority`, in its screen-space errors' pixels), and reads once they are
    * all there. The patch when it is whole, else null. Another settlement's key drops the one
-   * under way, and so does another world.
+   * under way, and so does another world. Ground up to `highWater` (m) counts as water.
    */
-  sample(site: PatchSite, budgetMs: number, priority: number): GroundPatch | null {
+  sample(site: PatchSite, budgetMs: number, priority: number, highWater = 0): GroundPatch | null {
     const world = this.terrain.currentWorld;
     if (!world) return null;
     let job = this.job;
@@ -60,6 +60,7 @@ export class SitePatchSampler {
           tile: (k) => held.get(tileKeyString(k)),
           edits: world.edits ?? null,
           fineRelief: world.fineRelief ?? null,
+          highWater,
         },
         site.center,
         area,

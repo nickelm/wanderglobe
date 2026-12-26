@@ -34,6 +34,7 @@ function plan(style: Style, ground: boolean): PackedPlan {
     type: 'plan',
     id: 1,
     input: { ...input, style },
+    shore: null,
     ...(ground ? { patch: site.patch } : {}),
   });
   return (reply as Extract<FromCityWorker, { type: 'plan' }>).plan;

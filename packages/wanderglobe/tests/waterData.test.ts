@@ -370,6 +370,84 @@ describe('the water’s cells', () => {
     expect(c.depth[low]!).toBeCloseTo(-0.5, 1);
     expect([...c.range]).toEqual([3, 3, 3, 3]);
   });
+
+  it('join a salt marsh’s level that runs out over the sea to the sea', () => {
+    // A beach that falls to the south, 1 in 100, and a pool behind it. The terrain's data gives
+    // the marsh's level to a square whose edge lies out in the sea.
+    const POOL: [number, number] = [0, 90];
+    const pool = ([x, y]: [number, number]) => Math.hypot(x - POOL[0], y - POOL[1]);
+    const ground = (d: Readonly<Vec3d>) => {
+      const at = plan(d);
+      return pool(at) < 20 ? 0.05 : 0.01 * at[1];
+    };
+    const shore: WaterDataInput = {
+      radius: R,
+      source: sampleChannels([]).source,
+      ground,
+      lake: (d) => {
+        const [x, y] = plan(d);
+        return pool([x, y]) < 30 || (Math.abs(x) < 60 && Math.abs(y) < 60) ? 0.25 : NO_WATER;
+      },
+      coast: { tidalRange: coast.tidalRange, heightAt: ground },
+    };
+    const c = waterCells(at(0, 0, 11), 128, shore);
+    const { stride: W } = c;
+    let edges = 0;
+    let strip = 0;
+    let ponds = 0;
+    for (let q = 0; q < W * W; q++) {
+      const d = cellDirection(c.key, c.size, (q % W) - c.border, Math.floor(q / W) - c.border);
+      const [x, y] = plan(d);
+      if (pool([x, y]) < 18) {
+        expect(c.kind[q]).toBe(WaterKind.Lake);
+        ponds++;
+        continue;
+      }
+      if (y < -3) expect(c.kind[q]).toBe(WaterKind.Sea);
+      // Ground the marsh's level covers just over the sea's.
+      if (Math.abs(x) < 55 && y > 3 && y < 20) {
+        expect(c.kind[q]).toBe(WaterKind.Sea);
+        expect(c.level[q]).toBeCloseTo(0.25, 5);
+        strip++;
+      }
+      // The shore of that water, its first centimeter included, whose cells count as dry.
+      if (Math.abs(x) < 55 && y > 20 && y < 28) {
+        expect(c.level[q]).toBeCloseTo(0.25, 5);
+        expect(c.depth[q]!).toBeGreaterThan(-0.12);
+      }
+      // Beside the square's edge the level has come down to the sea's.
+      if (y < -40 && Math.abs(Math.abs(x) - 60) < 5) {
+        expect(c.level[q]!).toBeLessThan(0.06);
+        edges++;
+      }
+      if (y < -57 && Math.abs(x) < 80) expect(c.level[q]!).toBeLessThan(0.01);
+    }
+    expect(Math.min(edges, strip, ponds)).toBeGreaterThan(20);
+  });
+
+  it('give ground the tide floods the sediment of the water beside it, without a step', () => {
+    // Cells of 3 and 12 m know of the shore 36 and 144 m off; the flat is wider than either.
+    for (const level of [9, 11]) {
+      const c = cellsOf(at(2550, -700, level));
+      const { stride: W } = c;
+      let steps = 0;
+      let muddy = 0;
+      for (let q = 0; q < W * W - W; q++)
+        for (const o of [q + 1, q + W]) {
+          if (o % W === 0 || c.kind[q] !== WaterKind.Intertidal) continue;
+          const other = c.kind[o];
+          if (other !== WaterKind.Intertidal && other !== WaterKind.Sea) continue;
+          steps++;
+          if (sedimentOf(c.turbidity[q]!) > 60) muddy++;
+          // The river's own banks fade within a few cells.
+          const near = Math.max(c.shore[q]!, c.shore[o]!) > -20;
+          if (near && other === WaterKind.Intertidal) continue;
+          expect(Math.abs(c.turbidity[q]! - c.turbidity[o]!)).toBeLessThan(0.05);
+        }
+      expect(steps).toBeGreaterThan(500);
+      expect(muddy).toBeGreaterThan(100);
+    }
+  });
 });
 
 describe('the packed layers', () => {

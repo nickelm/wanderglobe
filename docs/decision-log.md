@@ -6686,6 +6686,14 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 **Rationale** The brief asks for a separate module that touches no other rendering code. Drawing over the painted water keeps the terrain's shader as it is, and hides the wait while sheets are built. The price is that water is shaded twice, and that the tide only seems to go out. Both end when the terrain leaves its own water out, which is a change to the terrain's shader and Niklas's to order.
 
+**Since** 2026-12-25 the terrain gives way at low tide (its painted sea sinks to the bed, `water/seaLevel.ts`), so the tide does go out; the app draws the layer by itself on computers, `?waterSurface=0` without it, and leaves it off on phones and tablets; and a worker builds the sheets. The water is still shaded twice.
+
+**Decided** 2026-12-25 (Niklas: "Yes, let the walking rules follow the tide"), on the recommendation that they do so on every device, phones included, so that one world has one rule. `WorldQuery` takes the world's clock and moves its water as the sheet moves (`src/world/query/tide.ts`), so a flat is walked on at low tide and swum over at high. Where the layer is not drawn, the painted sea sinks and rises with the tide, and at high tide it covers the low ground within 1.5 km of the sea. The ground's height, the stored walkability and the obstacles stay as they were, and so does every query without a clock.
+
+**Followed up** 2026-12-26 (Niklas, 2026-12-25: "Continue with waterfall mist and rainbows after this"). Mist, spray and a rainbow stand at every fall of the plan, a second layer that comes with this one (`?waterMist=1` or `0`; `src/render/world/water/mist/`, `docs/water/waterfall-mist.md`). The cloud's height follows the cube root of the falling water's power, and the bow stands where the sun is low behind the viewer. It is drawn as thin cards with the water's own brushwork, not as the solid puffs of smoke and steam; the style guide says so.
+
+**Followed up** 2026-12-26 (Niklas, 2026-12-25: "Then continue with breaking waves, ripples and reflections after that"). Rows of waves come in to the shore, break and run up the sand, as high as the open water before it and the wind allow, and they follow the tide (`breakers.ts`, `shoreField.ts`); wind roughens the surface and rain rings it (`ripples.ts`); smooth water mirrors the banks and trees on the screen, and white water does not (`mirror.ts`). `docs/water/water-surface.md` describes them.
+
 ### D-1010 · 2026-12-23 · holds · The water plan is made in a worker, and may differ in its last bits between browsers
 
 **Decision** `openWorld` makes the plan in a worker, which hands the finished index over as plain arrays; without workers the main thread makes it. The plan is equal in every bit to one made in place. It uses the language's `sin`, `cos`, `exp`, `log` and powers, as the rest of the generator does, although engines round them differently in the last bit and the migration of meanders amplifies the difference: Node 22 and Chromium 159 give seed 1983 plans with a different number of segments.
@@ -6924,6 +6932,10 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 **Question** (WP-2.167 (d)). A stream that falls down a great wall shows a row of bumps beside it, at the first great cliff of WP-2.167 more strongly than before. When are they fixed? **Recommendation.** With the waterfalls.
 
 **Decided** 2026-12-24 (Niklas: "Yes sign off on 2.167 with these recommendations."). Holds as recommended.
+
+**Followed up** 2026-12-26 (Niklas: "Yes, add the ground fix after step 1"; "Yes, fix the shore towns together with the bumps."). Generator 42 has both. The bumps: where a stream's reach and the next fall about as steeply, the banks' level runs on past their node as the water does, and down a wall the level strip beside the water narrows to nothing (`EX_FLAGS.runsUp`, `runsDown`, `water/channelSection.ts`). The shore towns: a settlement near water plans on the shore that is drawn, which it asks of the tile kernel (`settlements/shore.ts`), and the kernel holds the ground round every settlement's middle over high water, within 0.35 built-up radii and 50 m, at most 250 m, fading out over 200 m more (`SHORE_HOLD`, `gpu/tileSynth.ts`). The contract's digests are unchanged, and so are the graph's settlements and links; the water's places and the bridges' widths follow the plan, as they do with every plan. Measured on the settlements near water, before and after: on seed 1983 1,230 of 14,046 buildings stood in water and 8 of 15,687 do now, by 2 to 22 cm, and 104 empty settlements have buildings (79 on lakes the global grid has and the drawn ground has not); on seed 4 1,422 of 15,698 and 2 of 16,471, and 47 filled, while nine on the waterline over both seeds (76 buildings, all but five in water) are empty now. Settlements whose place lies in deep or open water stay empty. The hold first reached 1.15 built-up radii and further, and filled the coves in front of towns; Niklas wanted the water back ("having water by a city is a good idea ... We need to have harbor cities of course."). The narrower hold leaves 96% of the sea within 1.6 radii of these settlements on seed 1983 and 93% on seed 4 (99% and 98% at towns and cities), where the first left 85% on seed 1983, for 289 and 444 fewer buildings. A port's quays now lie on the shore of the sea or a lake where a block reaches it, and on a river's bank only without one (`settlements/districts.ts`). Roads near these shores and streams take other lines. What remains of the bumps is fine teeth and a gully up to 17 m deep beside some falls.
+
+These counts are the ward planner's, taken before the grown settlements (P-065) joined the branch. The Nordic and Western settlements grow instead, on a patch of the drawn ground that counts ground up to high water as water (`TileSynthesizer.highWater`): none of their 24,656 buildings near water on seed 1983 and 21,340 on seed 4 stands in water by that patch, where the mean sea alone would leave 616 of seed 1983's under high water, in 22 places. A track that the graph leads out over a bay now ends at its shore, as a road does (`grown/streets.ts`); its bed had dug one house's corner below the sea. That changes 133 of seed 1983's 477 grown plans, most of them only over water. Grown towns stand farther from the sea than ward towns (seed 1983: a median of 196 m to the nearest building against 111 m), and of the 20 grown ports there two are founded as harbors and seven have a quay: where a port is founded belongs to WP-2.201.
 
 ### D-1065 · 2026-12-25 · holds · The numbers of the slower swings
 
@@ -7655,3 +7667,29 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 ### D-1189 · 2026-12-26 · holds · The guild hall gets the first choice of ground
 
 **Decision.** A town's guild hall is built before the houses round it and may join up to six lots; where a lot will not hold it, further lots are tried. A hall is at least 20 m long, since the body could not pass the dais in a shorter one. **Consequence.** The hall can stand a street away from the square.
+
+## Towns on the water (2026-12-26)
+
+### D-1250 · 2026-12-26 · holds · Towns on the water: which, and where the others go
+
+**Question** (P-068). Should every suitable site become a pile village? May the settlements in deep or open water move to the nearest dry land, Eroa (15,400 people) with them, though the graph and the contract's digests change? May boats lie still at the landings until phase 8? **Recommendation.** Yes to each: calm water under 5 m with a tidal range of at most 2 m gives some 22 sites among seed 1983's 14,800 settlements, so each is still a find.
+
+**Decided** 2026-12-26 (Niklas: "1. Yes; 2. Yes; 3. Yes; 4. Yes. As you recommend."). Holds as recommended. The move belongs to P-068's second package, whose commit changes the digests.
+
+### D-1251 · 2026-12-26 · holds · Towns keep the water beside them
+
+**Question** (generator 42). The rule that holds a settlement's ground over high water (`SHORE_HOLD`, D-1055) also filled the coves inside a large town's reach, Giosrevo's among them. Should they come back?
+
+**Decided** 2026-12-26 (Niklas: "having water by a city is a good idea ... We need to have harbor cities of course."). The hold leaves the coast beside a town as it is where houses do not need the ground, within generator 42; and the jetty quarter for shore ports, P-068's third package, is wanted.
+
+### D-1252 · 2026-12-26 · holds · Harbors come right after the first pile village
+
+**Question** (P-068). In which order do its packages come? **Recommendation.** The first pile village, Salreiberg (WP-2.200), whose kit the harbors use; then quays and jetties for shore ports (WP-2.201); then the other pile villages, the settlements that move to dry land and the road ends (WP-2.202).
+
+**Decided** 2026-12-26 (Niklas: "Yes, build the harbor quays and jetties right after Salreiberg"). Holds as recommended.
+
+### D-1253 · 2026-12-26 · holds · The black wedges beside tall falls wait for the move of settlements
+
+**Question** (WP-2.162). Black wedges stand on cliffs beside tall falls, where the gorge's cut stops at a flat plane at the fall's foot (`water/channelSection.ts`; read from the code, not yet tested). The cure changes the ground, so every world regenerates. Now or later? **Recommendation.** With WP-2.202, which needs a new world version anyway.
+
+**Decided** 2026-12-26 (Niklas: "Yes, merge to main, and fix the wedges later as you recommend"). Holds as recommended.

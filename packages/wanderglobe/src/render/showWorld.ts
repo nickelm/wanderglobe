@@ -99,6 +99,8 @@ export function showWorld(
     height: global.height,
     lake: global.finish.drainage.lakeDepth,
     n: global.n,
+    freeboard: (i, keys) => synth.freeboard(keys, synth.highWater(i)),
+    highWater: (i) => synth.highWater(i),
     biomeOf: (i) => world.maps.biome[gw.graph.settlements.cells[i]!] ?? 0,
     rivers: riverIndex.segments,
     ...(riverIndex instanceof WaterIndex

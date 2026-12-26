@@ -22,7 +22,7 @@ export const DRAWN_GROUND = {
   /** Meters per unit of the stored heights. */
   unit: 0.25,
   /** Counts up with every change of the stored form or of the kernel's ground without water. */
-  version: 3,
+  version: 4,
 };
 
 export type Ground = (d: Readonly<Vec3d>) => number;

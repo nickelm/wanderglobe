@@ -60,7 +60,7 @@ Everything is a pure function of the place and the cells' size. Nothing depends 
 | 0.62      | 410   | A muddy lowland river, a big delta's plume near the mouth |
 | 0.82      | 1,360 | A dry country's river in flood; 5% carry more             |
 
-Rivers fed by ice carry up to 150 mg/l of rock flour more. Where the tide's range is over 1 to 3 m, an estuary carries up to 160 mg/l more, and the shallows by a coast up to 12 mg/l per meter of range.
+Rivers fed by ice carry up to 150 mg/l of rock flour more. Where the tide's range is over 1 to 3 m, an estuary carries up to 160 mg/l more, and the shallows by a coast up to 12 mg/l per meter of range. Ground that the tide floods has what the sea has at a depth of 0 there, plumes included, and within 18 m of a channel takes on the channel's own.
 
 **Shore** is the distance to the edge itself, not to the nearest wet cell: it is found as the crossing between cells, or from the channel's own edge where the cells are too coarse for it. It is smooth over a tile's border.
 
@@ -93,14 +93,15 @@ level = level + 0.5 * range * share * phase; // per vertex or fragment
 - `Coast.tidalRange(d)` is the springs' range, 0.15 to 3.8 m on seed 1983's coasts (median 0.97 m). `tideLevel(coast, d, t)` is the level itself and never leaves half the range.
 - One phase serves a whole view: over 10 km it moves by 0.04 at most.
 - `range` comes per tile corner; interpolate it. `share` is 1 for the sea, and `tideShare(level, range)` for a river: the tide runs up an estuary until the river stands over high water.
-- The data is that of the mean level. With the tide's level z added, a sea cell is wet where `depth + z > 0`. Intertidal cells (kind 8) hold level 0 and the depth −h for this, however far the water's edge is.
-- The game's own questions (is this place under water now?) use `tideLevel` with the ground's height.
+- The data is that of the mean level. With the tide's level z added, a sea cell is wet where `depth + z > 0`. Intertidal cells (kind 8) hold level 0 and the depth −h for this, however far the water's edge is, or the level of the water beside them where the ground stands over it, or under it by no more than 1 cm.
+- The pools of a salt marsh stand 0.25 m over the mean sea. The terrain's data keeps that level per sample, so at the shore it runs out over the sea's floor to a sample's straight edge, 24 m or more wide. Such water is the sea's (`joinSea`): where the bed lies under the sea's level, and up to 16 cells on from there over ground the pool's level covers. Its level goes down to the sea's over the first half meter of the bed. Pools apart from the sea stay lakes or pools.
+- The game's own questions (is this place under water now?) go to `WorldQuery`, which follows the tide where the host gives it the world's clock (`tide`, `src/world/query/tide.ts`) and has the rules above for channels and flooded ground.
 
 ## 5. The foreshore
 
 The tile kernel lays a flat between the tides on gentle coasts, when it is built for a water plan. It maps the coast's height h by itself: within half the tidal range of the sea the ground is flattened to a slope of 1:40 where waves rule and up to 1:150 where the tide is large against the waves; beyond, it climbs more steeply and is itself again at 2.6 times the height where the flat ends. The map rises with h and keeps its sign, so the shoreline (h = 0) stays.
 
-- It leaves alone: coasts that rise more than 90 m over 1.5 km, headlands that rise more than 30 m, skerries, reefs, towns, rivers' and streams' banks, and the land the plan's rivers built (deltas, fans).
+- It leaves alone: coasts that rise more than 90 m over 1.5 km, headlands that rise more than 30 m, skerries, reefs, settlements (the kernel holds the ground round their middle over high water itself, `SHORE_HOLD`), rivers' and streams' banks, and the land the plan's rivers built (deltas, fans).
 - A salt marsh begins at 0.1 to 0.4 times the range, not at the waterline.
 - The range and the waves reach the kernel in free bits of the global cells' material word (bits 8 to 15 and 20 to 23), written when the plan comes. They take about 0.4 s per world to make, once. The ground the plan reads (`drawnGround.ts`) has no foreshore.
 - Where the coast already lies flatter than the target, nothing changes. That is most of seed 1983's warm coasts: their beaches and marshes lie at 1:100 to 1:700 already. On 24 low coasts with ranges of 1.3 to 2.3 m the foreshore moved 0 to 4% of a level-6 tile's samples, by 3.5 m at most. Coasts under old ice are skerries and stay rocky.

@@ -21,7 +21,10 @@
  * alone, P-051), ?challenge (begins or goes on with the world's challenge, WP-2.125a), ?touch
  * (the walk's touch controls without a touch screen; ?touch=0 hides them), ?device=1|0 (the device
  * budget, WP-2.153: smaller pools and targets, on by itself on a phone or a tablet,
- * `deviceBudget.ts`), ?memory (what the page has asked of the GPU, in a corner).
+ * `deviceBudget.ts`), ?waterSurface=1|0 (the water's own surface over the painted water, on by
+ * itself on a computer), ?waterMist=1|0 (the waterfalls' mist, spray and rainbows, drawn with that
+ * surface unless the switch says otherwise), ?memory (what the page has asked of the GPU, in a
+ * corner).
  */
 import '@nickelm/wanderglobe/dev/style.css';
 import './app.css';
@@ -49,6 +52,7 @@ import {
 import type { WorldCalendar, OrbitParams, WorldTime } from '@nickelm/wanderglobe/core';
 import type { HeightService } from '@nickelm/wanderglobe/edits';
 import {
+  attachWaterfallMist,
   attachWaterSurface,
   describeAdapter,
   isSoftwareAdapter,
@@ -95,6 +99,7 @@ import {
   adapterFacts,
   adapterLine,
   applyAtmosphere,
+  clockTime,
   EditsDebugView,
   enableSagaStudy,
   FOREST_PAINT_PARTS,
@@ -198,7 +203,7 @@ import { hasTouch, TouchControls } from './touchControls';
 import { TouchMenu } from './touchMenu';
 import { WalkGround } from './walkGround';
 import { weatherLine } from './weatherLine';
-import { deviceBudget, showMemory, thisDevice } from './deviceBudget';
+import { deviceBudget, drawsWaterSurface, showMemory, thisDevice } from './deviceBudget';
 import { showDeviceLost } from './deviceLost';
 import { followGraphics, showLastVisit, VisitLog, visitStorage } from './lastVisit';
 import { onPageClose } from './pageClose';
@@ -446,9 +451,16 @@ async function main(): Promise<void> {
   if (query.has('growth')) globe.settings.tunnelGrowth = query.get('growth') !== 'off';
   // WP-2.55b: ?softForms=off draws the objects' flat facets and per-face colors, as before.
   globe.settings.softForms = viewParams.softForms;
-  // ?waterSurface=1 draws the water's own surface over the terrain's painted water
-  // (docs/water/water-surface.md); off by default.
-  const waterSurface = query.get('waterSurface') === '1' ? attachWaterSurface(globe) : null;
+  // The water's own surface over the terrain's painted water (docs/water/water-surface.md): on by
+  // default on a computer, off on a phone or a tablet; ?waterSurface=1|0 says otherwise.
+  const waterSurface = drawsWaterSurface(query.get('waterSurface'), onDevice)
+    ? attachWaterSurface(globe)
+    : null;
+  // The waterfalls' mist, spray and rainbows (docs/water/waterfall-mist.md): with that surface;
+  // ?waterMist=1|0 says otherwise.
+  const waterMist = drawsWaterSurface(query.get('waterMist') ?? query.get('waterSurface'), onDevice)
+    ? attachWaterfallMist(globe)
+    : null;
   // WP-2.78: ?shadows=off draws no objects' shadows; ?shadows=trees,buildings,cover,walker
   // lets the kinds listed cast (all by default).
   if (query.has('shadows')) {
@@ -558,6 +570,9 @@ async function main(): Promise<void> {
   const walker = new Walker(radius, () => new CharacterController(radius, walk.ground));
   walker.body.obstacles = globe.obstacles;
   walk.follow(walker.body);
+  // The character, its figure and the cameras follow the tide the world queries answer with.
+  walker.seaAt = (d) => walk.seaAt(d);
+  globe.tideSurface = (d) => walk.tideSurface(d);
   /** Where the ground troubles the walk, in development builds (D-715). */
   let trouble: TroubleLog | null = null;
   const figure = new WalkerFigure(globe.lighting, globe.actorLight);
@@ -855,11 +870,10 @@ async function main(): Promise<void> {
     walk.put(walker, dir, heading, feet, clear);
     trouble?.reset();
   };
+  /** The character's feet, or the sea's level where it swims under it (m). */
+  const standHeight = () => Math.max(walk.seaAt(walker.spot), walker.body.height);
   /** Where the world's events are watched from: the character's eyes. */
-  const eventPlace = () => ({
-    dir: walker.spot,
-    height: Math.max(0, walker.body.height) + hero.body.eye,
-  });
+  const eventPlace = () => ({ dir: walker.spot, height: standHeight() + hero.body.eye });
   /** The view the map was opened from (WP-2.88): its mark follows that camera or the walker. */
   let mapFrom: 'fly' | 'walk' | null = null;
   /**
@@ -1291,10 +1305,11 @@ async function main(): Promise<void> {
     if (!globe.terrainReady) return;
     lastJump = places.indexOf(p);
     panel.list.select(p);
-    // A review place across the globe is often in the dark, and a phone has no [ ] at hand: its
-    // clock goes on to mid-afternoon there.
-    if (touch && p.kind === 'review' && globe.sun.dot(p.view.spot) < REVIEW_SUN) {
-      const lon = Math.atan2(p.view.spot.x, p.view.spot.z);
+    // A place may bring its time (a coast at low tide). Another review place across the globe is
+    // often in the dark, and a phone has no [ ] at hand: its clock goes on to mid-afternoon there.
+    const lon = Math.atan2(p.view.spot.x, p.view.spot.z);
+    if (p.view.clock) jumpTime(clockTime(p.view.clock, lon, orbitParams, calendar));
+    else if (touch && p.kind === 'review' && globe.sun.dot(p.view.spot) < REVIEW_SUN) {
       const day = orbitParams.solarDay;
       const on = REVIEW_HOUR * HOUR - localSolarTime(gameTime, lon, orbitParams, calendar);
       jumpTime(gameTime + (((on % day) + day) % day));
@@ -1495,6 +1510,7 @@ async function main(): Promise<void> {
             const v = weatherFeed.update(t);
             return v?.ready ? v.report(d, t) : null;
           },
+          now: () => gameTime,
         },
         (d) => (heights ? heights.height(d) * globe.terrain.exaggerationUniform.value : null),
       );
@@ -2267,7 +2283,7 @@ async function main(): Promise<void> {
       challenge.frame(
         dt,
         gameTime,
-        { spot: walker.spot, feet: walker.body.height, eye: hero.body.eye },
+        { spot: walker.spot, feet: standHeight(), eye: hero.body.eye },
         headingOf(globe.chase.eye, globe.chase.forward),
         viewParams.mode === 'walk',
       );
@@ -2285,7 +2301,7 @@ async function main(): Promise<void> {
         }
         figure.place(walker, eye);
         // A swimmer at sea hangs in the water; the walker's figure stands on the sea's level.
-        const under = walker.renderGround;
+        const under = walker.renderGround - walker.renderBase;
         if (under < 0) {
           const up = walker.renderSpot;
           const p = figure.group.position;
@@ -2298,6 +2314,20 @@ async function main(): Promise<void> {
         globe.beforeDraw = (eye) => {
           figures(eye);
           waterSurface.update(eye);
+        };
+      } else {
+        // No surface of its own over the painted sea: the paint follows the tide, as the walk does.
+        const figures = globe.beforeDraw;
+        globe.beforeDraw = (eye) => {
+          figures(eye);
+          globe.paintTide(eye);
+        };
+      }
+      if (waterMist) {
+        const placed = globe.beforeDraw;
+        globe.beforeDraw = (eye) => {
+          placed(eye);
+          waterMist.update(eye);
         };
       }
     } else globe.beforeDraw = null;

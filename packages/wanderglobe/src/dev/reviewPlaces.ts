@@ -14,14 +14,20 @@
  * - `place`: another place of the list as `?goto=` names it (`tunnel:46`): its pose, under the
  *   review's name and line.
  *
+ * An entry may also set the world's clock (`clock`: a day and a local hour), for a sight that
+ * needs its hour: a coast at low tide.
+ *
  * Only the entries of the world's seed are listed, newest package first (by date, then by the
  * package's id, then in file order). `appendReviewPlace` adds or replaces an entry (by seed,
  * package and name); the render preview writes one per view with `REVIEW=<package>`
  * (tools/render.preview.ts), from the eye the frame was drawn from. Pure: no three.js.
  */
+import { withLocalTime } from '../core/calendar';
+import type { OrbitParams, WorldCalendar } from '../core/calendar';
 import { normalizeSeed } from '../core/rng';
 import type { WorldSeed } from '../core/rng';
-import { DEG } from '../core/units';
+import { DEG, HOUR } from '../core/units';
+import type { Radians, WorldTime } from '../core/units';
 import { Vec3d } from '../core/vec3d';
 import { latLonToDirection } from '../core/coords';
 
@@ -32,6 +38,15 @@ export interface ReviewEye {
   height: number;
   heading: number;
   pitch: number;
+}
+
+/**
+ * When a place is seen: whole days since the world's first (the render preview's `DAY`) and the
+ * local hour. A day of the calendar would not do, because the moon stands elsewhere each year.
+ */
+export interface PlaceClock {
+  day: number;
+  hour: number;
 }
 
 export interface ReviewEntry {
@@ -50,6 +65,8 @@ export interface ReviewEntry {
   cam?: string;
   /** Another place, as `?goto=` names it. */
   place?: string;
+  /** The time the jump sets; without it the clock stays. */
+  clock?: PlaceClock;
   /** The render preview's view it frames, where one does. */
   view?: string;
 }
@@ -143,6 +160,17 @@ export function reviewPose(e: ReviewEntry): ReviewPose | null {
   return null;
 }
 
+/** The world's time at a place's clock (the next day's where day 0 starts after that hour). */
+export function clockTime(
+  clock: Readonly<PlaceClock>,
+  lon: Radians,
+  orbit: OrbitParams,
+  cal: WorldCalendar,
+): WorldTime {
+  const t = withLocalTime(clock.day * orbit.solarDay, lon, clock.hour * HOUR, orbit, cal);
+  return t < 0 ? t + orbit.solarDay : t;
+}
+
 /** What is wrong with an entry ('' for nothing): the test holds the file to it. */
 export function reviewEntryProblem(e: ReviewEntry): string {
   if (!e.seed || !/^WP-\d+\.\d+[a-z]?$/.test(e.package)) return 'a seed and a package id';
@@ -157,6 +185,8 @@ export function reviewEntryProblem(e: ReviewEntry): string {
   )
     return 'eye as five numbers';
   if (e.place !== undefined && !/^[a-z ]+(:\d+)?$/i.test(e.place)) return 'place as kind:n';
+  if (e.clock && !(e.clock.day >= 0 && e.clock.hour >= 0 && e.clock.hour < 24))
+    return 'clock as a day from 0 and an hour of 24';
   return '';
 }
 

@@ -17,6 +17,15 @@ export function deviceBudget(
   return device.coarsePointer && device.touchPoints > 0;
 }
 
+/**
+ * Whether the water's own surface is drawn over the painted water: the switch (`?waterSurface=1` or
+ * `0`), else on a computer, and not where the device budget applies. A laptop with a touch screen
+ * is a computer: its first pointer is no finger.
+ */
+export function drawsWaterSurface(wanted: string | null, onDevice: boolean): boolean {
+  return wanted === null ? !onDevice : wanted !== '0';
+}
+
 /** This machine's pointer, as `deviceBudget` asks. */
 export function thisDevice(): { coarsePointer: boolean; touchPoints: number } {
   return {

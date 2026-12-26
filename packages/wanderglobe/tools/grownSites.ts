@@ -249,6 +249,7 @@ export async function readSite(w: SiteWorld, i: number): Promise<GrownSite> {
       tile: (k) => w.tiles.get(tileKeyString(k)),
       edits: w.edits,
       fineRelief: w.fineRelief,
+      highWater: w.synth.highWater(i),
     },
     input.center,
     area,

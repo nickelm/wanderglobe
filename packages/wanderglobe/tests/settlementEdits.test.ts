@@ -463,5 +463,21 @@ describe('SitePatchSampler', () => {
     expect(patch).toEqual(whole.patch);
     expect(whole.missing).toBe(0);
     expect(sampler.progress).toBeNull();
+
+    // At high water the low ground is water too, and the ground itself is the same.
+    const high = [...whole.patch.height].sort((a, b) => a - b)[whole.patch.height.length >> 1]!;
+    let wet = null;
+    while (!wet) wet = sampler.sample(site, 100, 100, high);
+    expect(wet.height).toEqual(whole.patch.height);
+    let flooded = 0;
+    wet.water.forEach((w, k) => {
+      const h = wet.height[k]!;
+      if (Math.abs(h - high) < 0.02) return;
+      if (h < high) {
+        expect(w).toBe(1);
+        flooded += 1 - whole.patch.water[k]!;
+      } else expect(w).toBe(whole.patch.water[k]);
+    });
+    expect(flooded).toBeGreaterThan(0);
   });
 });

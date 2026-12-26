@@ -10,7 +10,7 @@
  * The version of the plan's output. A stored record that was made against the rivers (the road
  * alignments, the seams) holds only for the version it was made with.
  */
-export const WATER_VERSION = 2;
+export const WATER_VERSION = 3;
 
 export const ChannelType = {
   /** Steep mountain streams: steps, pools and boulders. */
@@ -114,6 +114,12 @@ export const EX_FLAGS = {
   fall: 128,
   /** The plunge pool below a fall: nothing of it reaches up past the face. */
   foot: 256,
+  /**
+   * A stream's reach whose neighbor upstream, or downstream, falls about as steeply: its banks' level
+   * runs on past that end as the reach falls (`channelSection.ts`).
+   */
+  runsUp: 512,
+  runsDown: 1024,
 } as const;
 
 /** The channel type of a packed type word. */

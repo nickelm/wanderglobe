@@ -108,6 +108,8 @@ export interface PatchHost {
   edits?: TerrainEdits | null;
   /** The world's fine relief (`fineReliefOf`); none within a settlement's built-up ground. */
   fineRelief?: FineRelief | null;
+  /** High water there (m over the mean sea): the ground up to it counts as water; 0 without. */
+  highWater?: number;
 }
 
 /** What the filler keeps of one tile of `PATCH.editLevel`. */
@@ -259,7 +261,7 @@ export class PatchFiller {
   }
 
   private wet(local: Local, d: Readonly<Vec3d>, h: number): boolean {
-    if (h <= 0) return true;
+    if (h <= (this.host.highWater ?? 0)) return true;
     const river = local.grade?.water ?? -Infinity;
     if (river > h) return true;
     const { data } = local;
