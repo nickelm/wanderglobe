@@ -57,6 +57,7 @@ import {
   storage,
   uint,
   uniform,
+  vec2,
   vec3,
   vec4,
 } from 'three/tsl';
@@ -205,6 +206,41 @@ export class RoadShading {
     const lists = tables ? listAttribute(tables) : new StorageBufferAttribute(1, 1);
     this.segments = storage(segs, 'vec4', segs.count).toReadOnly();
     this.lists = storage(lists, 'uint', lists.count).toReadOnly();
+  }
+
+  /**
+   * The path segment whose edge is nearest a planet-centered position, and how far off it is (m,
+   * negative inside): all a tread asks of the paths, for much less than `coverage` costs a segment.
+   * Id −1 where the gate fails, where the paths are not drawn and past `PATH_FADE`.
+   */
+  nearestPath(
+    planetPosition: V3,
+    start: F,
+    count: F,
+    footprint: F,
+    gate: Node<'bool'>,
+  ): { id: Node<'int'>; gap: F } {
+    const found = Fn(() => {
+      const p = normalize(planetPosition);
+      const nearest = vec2(-1, 1e9).toVar();
+      const first = int(start);
+      const run = gate.and(this.style.enabled.greaterThan(0)).and(footprint.lessThan(PATH_FADE[1]));
+      Loop({ start: int(0), end: select(run, int(count), int(0)), type: 'int' }, ({ i }) => {
+        const id = this.lists.element(first.add(i)).toInt().toVar();
+        const a = this.segments.element(id.mul(2)).toVar();
+        const b = this.segments.element(id.mul(2).add(1)).toVar();
+        const ab = b.xyz.sub(a.xyz).toVar();
+        const off = p.sub(a.xyz).toVar();
+        const t = clamp(dot(off, ab).div(max(dot(ab, ab), 1e-20)), 0, 1).toVar();
+        const { halfWidth } = decodeWidth(a.w, b.w, t);
+        const gap = length(off.sub(ab.mul(t)))
+          .mul(this.radius)
+          .sub(halfWidth);
+        nearest.assign(select(gap.lessThan(nearest.y), vec2(id.toFloat(), gap), nearest));
+      });
+      return nearest;
+    })().toVar();
+    return { id: found.x.toInt(), gap: found.y } as unknown as { id: Node<'int'>; gap: F };
   }
 
   /**
@@ -488,19 +524,30 @@ export class RoadShading {
     ).toVar();
     // Half the turn is taken at the end itself, less up to `PATH_TURN` m from it.
     const over = min(len.mul(0.5), PATH_TURN);
-    const near = (m: F) => clamp(float(1).sub(m.div(over)), 0, 1).mul(0.5) as F;
-    const before = select(id.greaterThan(0), id.sub(1), id) as Node<'int'>;
-    const last = int(this.segments.bufferCount / 2 - 1);
-    const after = select(id.lessThan(last), id.add(1), id) as Node<'int'>;
-    const toward = (i: Node<'int'>, joint: V3, own: V3, share: F) => {
-      const way = flat(end(i, 1).sub(end(i, 0)) as V3).toVar();
-      const joined = length(joint.sub(own)).lessThanEqual(0).and(i.notEqual(id));
-      const unit = way.div(max(length(way), 1e-12));
-      return select(joined, unit.sub(f.dir).mul(share), vec3(0));
-    };
-    const dir = f.dir
-      .add(toward(before, end(before, 1), a, near(max(f.along, 0) as F)))
-      .add(toward(after, end(after, 0), b, near(max(len.sub(f.along), 0) as F)));
+    const dir = f.dir.toVar();
+    const back = f.along.greaterThan(len.mul(0.5)).toVar();
+    const near = clamp(
+      float(1).sub(max(select(back, len.sub(f.along), f.along), 0).div(over)),
+      0,
+      1,
+    ).toVar();
+    If(near.greaterThan(0), () => {
+      const last = int(this.segments.bufferCount / 2 - 1);
+      const beside = id.add(select(back, int(1), int(-1)) as Node<'int'>).toVar();
+      const there = beside.greaterThanEqual(0).and(beside.lessThanEqual(last));
+      const other = select(there, beside, id) as Node<'int'>;
+      const [p, q] = [end(other, 0).toVar(), end(other, 1).toVar()];
+      const gap = select(back, length(p.sub(b)), length(q.sub(a)));
+      const way = flat(q.sub(p) as V3).toVar();
+      If(gap.lessThanEqual(0).and(other.notEqual(id)), () => {
+        dir.addAssign(
+          way
+            .div(max(length(way), 1e-12))
+            .sub(f.dir)
+            .mul(near.mul(0.5)),
+        );
+      });
+    });
     return {
       x,
       halfWidth: f.halfWidth,

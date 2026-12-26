@@ -288,20 +288,20 @@ function pathChords(
 /**
  * Where a goat path bends, feet cut the corner and wear a place to turn. Where it turns by more than
  * `from` (rad), up to in full at `to`, its paint is drawn round the bend, `off` m inside the walked
- * corner (at `from`, at `to`), and up to `more` m wider to either side there, so that the corner lies
- * in the worn ground; over `taper` m the path narrows again. A leg shorter than `apart` m has bends too
- * close for that: its bends grow less wide, and the path keeps its width from one to the next.
+ * corner (at `from`, at `to`), and up to `more` m wider to either side in the middle of the
+ * curve, so that the corner lies in the worn ground. A leg shorter than `apart` m has bends too
+ * close for that: its bends grow less wide, and the path keeps its width from one to the next. Every
+ * pixel of a tile measures its way to each chord on it, so the bends are drawn with few.
  */
 const TURNING_PLACE = {
-  from: (12 * Math.PI) / 180,
+  from: (25 * Math.PI) / 180,
   to: (70 * Math.PI) / 180,
   off: [0.12, 0.6],
   more: 0.2,
-  taper: 2.2,
   apart: [6, 12],
   /** The most of a leg that a bend takes, and how much one chord of it turns (rad). */
   leg: 0.45,
-  chord: Math.PI / 12,
+  chord: Math.PI / 6,
 } as const;
 
 /** A paint chord of a walked line: its ends, a footpath or not, and what each end is wider by (m). */
@@ -314,39 +314,23 @@ export interface WalkChord {
 
 /** Draws the bends of a goat path's chords, each beginning where the one before ends, as turning places. */
 export function withTurningPlaces(chords: readonly WalkChord[], radius: number): WalkChord[] {
-  const { from, to, off, more, taper, apart, leg, chord } = TURNING_PLACE;
+  const { from, to, off, more, apart, leg, chord } = TURNING_PLACE;
   const ways = chords.map(({ a, b }) => b.clone().addScaled(a, -1).scale(radius));
   const lengths = ways.map((w) => w.length());
   const out: WalkChord[] = [];
-  /** Where the leg before began anew, past the last bend, and how much wider it is there. */
-  let start: { p: Vec3d; wider: number } | null = null;
-  const straight = (c: WalkChord, a: Vec3d, b: Vec3d, u: number, v: number) => {
-    const length = b.clone().addScaled(a, -1).length() * radius;
-    if (length < 1e-3) return;
-    const at = (m: number) =>
-      a
-        .clone()
-        .scale(1 - m / length)
-        .addScaled(b, m / length)
-        .normalize();
-    if ((u === 0 && v === 0) || length < 2 * taper) {
-      out.push({ ...c, a, b, wider: [u, v] });
-      return;
-    }
-    const p = u > 0 ? at(taper) : a;
-    const q = v > 0 ? at(length - taper) : b;
-    if (u > 0) out.push({ ...c, a, b: p, wider: [u, 0] });
-    out.push({ ...c, a: p, b: q, wider: [0, 0] });
-    if (v > 0) out.push({ ...c, a: q, b, wider: [0, v] });
-  };
+  /** Where the leg begins, past the last bend. */
+  let start: Vec3d | null = null;
   chords.forEach((c, k) => {
-    const a: { p: Vec3d; wider: number } = start ?? { p: c.a, wider: 0 };
+    const a: Vec3d = start ?? c.a;
     start = null;
     const next = chords[k + 1];
     const [l, m] = [lengths[k]!, lengths[k + 1] ?? 0];
     const cos = next ? ways[k]!.dot(ways[k + 1]!) / Math.max(1e-9, l * m) : 1;
     const turn = Math.acos(Math.max(-1, Math.min(1, cos)));
-    if (!next || turn <= from || c.foot || next.foot) return straight(c, a.p, c.b, a.wider, 0);
+    if (!next || turn <= from || c.foot || next.foot) {
+      out.push({ ...c, a });
+      return;
+    }
     const full = Math.min(1, (turn - from) / (to - from));
     const room = (Math.min(l, m) - apart[0]) / (apart[1] - apart[0]);
     const wider = more * full * Math.min(1, Math.max(0, room));
@@ -361,8 +345,9 @@ export function withTurningPlaces(chords: readonly WalkChord[], radius: number):
       .clone()
       .addScaled(ways[k + 1]!, reach / m / radius)
       .normalize();
-    straight(c, a.p, into, a.wider, wider);
+    out.push({ ...c, a, b: into });
     const n = Math.ceil(turn / chord);
+    const width = (t: number) => wider * (1 - Math.abs(2 * t - 1));
     let last = into;
     for (let q = 1; q <= n; q++) {
       const t = q / n;
@@ -375,10 +360,10 @@ export function withTurningPlaces(chords: readonly WalkChord[], radius: number):
               .addScaled(c.b, 2 * t * (1 - t))
               .addScaled(away, t * t)
               .normalize();
-      out.push({ ...c, a: last, b: p, wider: [wider, wider] });
+      out.push({ ...c, a: last, b: p, wider: [width((q - 1) / n), width(t)] });
       last = p;
     }
-    start = { p: away, wider };
+    start = away;
   });
   return out;
 }

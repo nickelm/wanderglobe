@@ -1442,14 +1442,8 @@ export class TerrainRenderer {
       // Micro-facets on bare dry land near a low camera: water,
       // towns and the canopy keep the smooth normal, and roads draw over them.
       // Roads and pavement over dry land and rivers (a road over a river reads as a bridge).
-      // The paths' marks (WP-2.6): their own coverage, ungated — a ford's streak shows
-      // through the water below full strength, where the roads' isDry gate would close it.
-      // Only the path whose edge is nearest is wanted, for its tread; its coverage goes in below
-      // as a factor of 1, or TSL would leave the loop out.
-      const pathNear = { id: int(-1).toVar(), gap: float(1e9).toVar() };
-      const pathed = roads
-        .coverage(planet, pathStart, pathCount, footprint, undefined, undefined, pathNear)
-        .toVar();
+      // Of the paths only the one whose edge is nearest is wanted, for its tread.
+      const pathNear = roads.nearestPath(planet, pathStart, pathCount, footprint, isDry);
       // The road profile near the camera (WP-2.30, P-022): ruts, a median, a crown, the packed
       // track, worn and grass verges, potholes, puddles after rain and setts, on the road whose
       // edge is nearest; faded out by PROFILE_RANGE, beyond which roads are drawn as before.
@@ -1793,21 +1787,31 @@ export class TerrainRenderer {
           worn.bank.div(max(worn.bank.add(worn.tread), 1e-4)),
         ).mul(paint.albedo) as unknown as typeof normal,
       );
+      // The tread's light is held within its shares by turning its normal back toward the ground's.
+      const relief = paint.gradient.mul(0.6) as typeof normal;
+      const bankShare = worn.bank.div(max(worn.bank.add(worn.tread), 1e-4));
+      const [least, most] = [0, 1].map((k) =>
+        mix(
+          mix(float(PATH_LIGHT.tread[k]!), float(PATH_LIGHT.pale[k]!), pale.mul(onRock)),
+          float(PATH_LIGHT.bank[k]!),
+          bankShare,
+        ),
+      );
+      const sunBeside = max(dot(normal, L.sunDirection), 0).toVar();
+      const sunny = max(dot(worn.normal, L.sunDirection), 0).toVar();
+      const held = clamp(sunny, sunBeside.mul(least!), sunBeside.mul(most!));
+      const turned = select(
+        abs(sunny.sub(sunBeside)).lessThan(1e-3),
+        float(1),
+        clamp(held.sub(sunBeside).div(sunny.sub(sunBeside)), 0, 1),
+      );
+      const pathNormal = bumpNormal(
+        normalize(mix(normal, worn.normal, turned)) as typeof normal,
+        relief,
+      );
       const pathRadiance = vec3(0).toVar();
       If(pathShare.greaterThan(0), () => {
-        const relief = paint.gradient.mul(0.6) as typeof normal;
-        const lit = L.shadeDiffuse(pathAlbedo, bumpNormal(worn.normal, relief), positionWorld, at);
-        const beside = L.shadeDiffuse(pathAlbedo, bumpNormal(normal, relief), positionWorld, at);
-        const share = lit.y.div(max(beside.y, 1e-6)).toVar();
-        const bankShare = worn.bank.div(max(worn.bank.add(worn.tread), 1e-4));
-        const [least, most] = [0, 1].map((k) =>
-          mix(
-            mix(float(PATH_LIGHT.tread[k]!), float(PATH_LIGHT.pale[k]!), pale.mul(onRock)),
-            float(PATH_LIGHT.bank[k]!),
-            bankShare,
-          ),
-        );
-        pathRadiance.assign(lit.mul(clamp(share, least!, most!).div(max(share, 1e-6))));
+        pathRadiance.assign(L.shadeDiffuse(pathAlbedo, pathNormal, positionWorld, at));
       });
       // Puddles after rain: wet mud under a mirror of the sky, with the sun's glint.
       If(prof.water.mul(prof.on).greaterThan(0), () => {
@@ -1844,7 +1848,7 @@ export class TerrainRenderer {
       // paths' share goes under the roads' and stops at the water (WP-2.135): trodden earth
       // is not drawn over a stream or a lake — a ford's stones mark the way across.
       const roadCover = mix(paved.x, prof.road, prof.on);
-      const pathCover = pathShare.mul(smoothstep(-0.3, 0, near.gap)).mul(step(-1, pathed.x));
+      const pathCover = pathShare.mul(smoothstep(-0.3, 0, near.gap));
       const wade = clamp(max(river, standing), 0, 1);
       const withPaths = mix(surface, pathRadiance, pathCover.mul(float(1).sub(wade)));
       const withRoads = mix(withPaths, roadRadiance, roadCover.mul(dry));

@@ -132,7 +132,7 @@ describe('lines walked after the world was shown', () => {
       [60, 60],
     ];
     const goat = paint(corner, 0);
-    expect(goat.sharpest).toBeLessThan((21 * Math.PI) / 180);
+    expect(goat.sharpest).toBeLessThan((30 * Math.PI) / 180);
     // From end to end without a gap, the walked corner within the worn ground.
     expect(goat.chords[0]!.a.distanceTo(goat.dirs[0]!) * R).toBeLessThan(1e-3);
     expect(goat.chords.at(-1)!.b.distanceTo(goat.dirs[2]!) * R).toBeLessThan(1e-3);
@@ -159,7 +159,7 @@ describe('lines walked after the world was shown', () => {
       ],
       0,
     );
-    expect(close.sharpest).toBeLessThan((21 * Math.PI) / 180);
+    expect(close.sharpest).toBeLessThan((30 * Math.PI) / 180);
     expect(new Set(close.chords.flatMap((c) => c.wide)).size).toBe(1);
   });
 

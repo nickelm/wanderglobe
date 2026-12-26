@@ -13,7 +13,7 @@
  * outgrows it, down to the tread's share of the pixel.
  */
 import type { Node } from 'three/webgpu';
-import { abs, clamp, dot, float, max, mix, select, smoothstep, sqrt, step } from 'three/tsl';
+import { If, abs, clamp, dot, float, max, mix, select, smoothstep, sqrt, step } from 'three/tsl';
 import { periodicValueNoise } from '../terrain/landShading';
 
 type F = Node<'float'>;
@@ -94,7 +94,7 @@ export function pathTread(i: TreadInput): TreadOutput {
   const slow = periodicValueNoise(line, 16);
   const quick = periodicValueNoise(line, 4);
   const edging = periodicValueNoise(line, 2);
-  const rag = periodicValueNoise(i.wrapped, 1);
+  const rag = periodicValueNoise(i.wrapped, 1).toVar();
   // Measured from above, a steep slope draws a path out: half of that is taken back.
   const climb = rise(i.across);
   const wide = sqrt(sqrt(climb.mul(climb).add(1)));
@@ -120,11 +120,15 @@ export function pathTread(i: TreadInput): TreadOutput {
   const close = float(1)
     .sub(smoothstep(0.08, 0.3, i.footprint))
     .toVar();
-  const grain = periodicValueNoise(i.wrapped, 0.5)
-    .mul(0.6)
-    .add(periodicValueNoise(i.wrapped, 0.125).mul(0.4))
-    .mul(close)
-    .toVar();
+  const grain = float(0).toVar();
+  If(close.greaterThan(0), () => {
+    grain.assign(
+      periodicValueNoise(i.wrapped, 0.5)
+        .mul(0.6)
+        .add(periodicValueNoise(i.wrapped, 0.125).mul(0.4))
+        .mul(close),
+    );
+  });
   const soft = aa.add(half.mul(TREAD.side)).toVar();
   const edge = half.add(edging.mul(0.1)).toVar();
   const on = float(1).sub(smoothstep(edge.sub(soft), edge.add(soft), abs(x)));
