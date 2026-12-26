@@ -4,13 +4,13 @@ from PIL import Image
 S='/tmp/claude-0/s/277912194949/scratchpad'
 ROOT='/home/user/wanderglobe/.claude/worktrees/settlements/docs/settlements/'
 SITES=[ # id, kind, place, slug, text
-(69,'Town','hillside','69-taunmath',"A town on a slope. The street climbs from the market between benches held by low walls."),
+(69,'Town','hillside','69-taunmath',"A town on a slope. Low walls hold the benches between its streets."),
 (480,'Village','hillside','480-bradrei',"The street ends at the green, with its old tree. Hall and inn stand round it."),
 (2,'City','harbor','2-krakoz',"A walled city where a river meets the sea. The high street is cobbled, the lanes behind it are earth."),
 (386,'Village','harbor','386-bedeirstad',"A fishing village round a cove. The old planner had set its houses in the sea."),
 (881,'Village','river ford','881-bonvurn',"The steepest of the ten. The street follows the gorge, and houses on the lower side show a full story of stone."),
 (12691,'Hamlet','river ford','12691-thorfek',"One lane up from the ford, four homes and three sheds."),
-(23,'Town','plain','23-grauvuth',"The largest town of the ten, on level ground. The frame budget is measured here."),
+(23,'Town','plain','23-grauvuth',"The largest town of the ten, on level ground."),
 (3154,'Hamlet','plain','3154-teikest',"Farmhouses with their gardens along one street."),
 (5,'City','mountain','5-krenstad',"A city in a mountain valley. Its floor is level enough that few benches are needed."),
 (840,'Village','mountain','840-krunness',"A mountain village, laid along the contours."),
@@ -24,7 +24,7 @@ for l in open(S+'/walks.txt'):
     m=re.match(r"(\d+) (\S+): (\d+) doors, (\d+) shut, ([\d.]+)% joined, (\d+) of (\d+) links blocked; (\d+) shops, (\d+) spawns, \d+ garden gates, (\d+) props",l)
     if m: walks[int(m[1])]=m
 perf={}
-for f in glob.glob(S+'/world6*/log*'):
+for f in sorted(glob.glob(S+'/final/log*'), key=lambda f:('logz' in f, f)):
     for l in open(f):
         m=re.match(r"\s*perf (\w+)-(\d+)-.*?grown (\d+) draws .*?\), ([\d.]+) M tris .*?shadow (\d+) draws ([\d.]+) M",l)
         if m: perf[(int(m[2]),m[1])]=(int(m[3]),float(m[4]),int(m[5]),float(m[6]))
@@ -44,7 +44,7 @@ for id,kind,place,slug,text in SITES:
     c.append('| '+' | '.join(row)+' |')
     ims=[]
     for k in('street','rooftop','vista'):
-        g=glob.glob(f'{S}/world6*/render-1983-{k}-{slug}.png')
+        g=glob.glob(f'{S}/final/render-1983-{k}-{slug}.png')
         if g: ims.append(Image.open(g[0]).convert('RGB'))
     if len(ims)==3:
         o=Image.new('RGB',(1448,580+434+8),'white'); 

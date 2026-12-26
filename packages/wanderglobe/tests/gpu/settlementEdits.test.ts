@@ -275,6 +275,7 @@ describe.skipIf(!gpu)("a settlement's ground (GPU)", async () => {
         radius: R,
         reliefScale: params.reliefScale,
         rivers: index!,
+        anchorGround: globalMapSampler(g!.height, g!.n),
         edits,
       });
     const o = scene.orbit;
@@ -286,7 +287,7 @@ describe.skipIf(!gpu)("a settlement's ground (GPU)", async () => {
     scene.terrainReady = true;
     const { terrain } = scene;
     // A small frame sees fine tiles only at a small error.
-    terrain.lod = { ...terrain.lod, sseThreshold: terrain.lod.sseThreshold / 24 };
+    terrain.lod = { ...terrain.lod, sseThreshold: terrain.lod.sseThreshold / 8 };
     const frame = async () => {
       scene.render(0);
       await gpu!.finish();
@@ -298,12 +299,18 @@ describe.skipIf(!gpu)("a settlement's ground (GPU)", async () => {
         still = terrain.stats.waiting === 0 && terrain.stats.settling === 0 ? still + 1 : 0;
       }
     };
+    /** Draws a world opened afresh: the orbit keeps kilometers up while its ground is unknown. */
+    const open = async (edits: TerrainEdits) => {
+      show(edits);
+      await settle();
+      o.altitude = o.targetAltitude = z0 + 300;
+      await settle();
+    };
     const differ = (a: Uint8Array, b: Uint8Array) =>
       a.filter((x, i) => Math.abs(x - b[i]!) > 6).length;
 
     const live = new TerrainEdits({ radius: R, channels: index! });
-    show(live);
-    await settle();
+    await open(live);
     const without = await head.readRgb();
     const leaves = terrain.drawnLeaves().length;
     const { deepest, waiting, settling } = terrain.stats;
@@ -336,8 +343,7 @@ describe.skipIf(!gpu)("a settlement's ground (GPU)", async () => {
     // The same world opened with the settlement in it.
     const whole = new TerrainEdits({ radius: R, channels: index! });
     whole.adoptSettlement('hill', hillTown(top, z0, 0));
-    show(whole);
-    await settle();
+    await open(whole);
     const opened = await head.readRgb();
     console.log(
       `${leaves} leaves; refreshed in ${frames} frames; pixels changed ${differ(without, joined)}, ` +
