@@ -239,6 +239,8 @@ export function roomWays(
   solids: readonly HouseSolid[],
   spots: readonly InteriorSpot[],
   room: { min: V3; max: V3 },
+  /** Half the body's width with room to spare (m): a man's, or another's. */
+  body: number = ROOM.body,
 ): { entry: V3; places: RoomPlace[] } {
   const entry = spots.find((s) => s.what === 'entry')!.at;
   const h = ROOM.cell;
@@ -268,8 +270,8 @@ export function roomWays(
       (s) =>
         s.top > y + ROOM.step &&
         s.base < y + ROOM.head &&
-        Math.abs(x - s.x) < s.halfX + ROOM.body &&
-        Math.abs(z - s.z) < s.halfZ + ROOM.body,
+        Math.abs(x - s.x) < s.halfX + body &&
+        Math.abs(z - s.z) < s.halfZ + body,
     );
     return (floors[k] = met ? Infinity : y);
   };
@@ -313,7 +315,13 @@ export function roomWays(
     for (const spot of spots) {
       if (spot.what !== what) continue;
       const keeper = spots.find((s) => s.what === keeps) ?? null;
-      const here = (keeps === what ? [1.4, 1.1, 1.8, 0.8] : [0, -0.3, -0.6, -0.9])
+      const here = (
+        keeps === what
+          ? [1.4, 1.1, 1.8, 0.8]
+          : body > ROOM.body
+            ? [0, -0.3, -0.6, -0.9, -1.2, -1.5]
+            : [0, -0.3, -0.6, -0.9]
+      )
         .map((l): V3 => [
           spot.at[0] + l * spot.facing[0],
           spot.at[1],

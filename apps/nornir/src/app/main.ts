@@ -131,6 +131,7 @@ import {
   SIGHT_KINDS,
   switchOff,
   switchOn,
+  townStop,
   typedArrayParts,
   VIEW_MODES,
   worldPlaces,
@@ -1322,18 +1323,8 @@ async function main(): Promise<void> {
     panel.list.select(p);
     trip.to(p, showPlace);
   };
-  const showPlace = (p: Place) => {
-    // A place may bring its time (a coast at low tide). Another review place across the globe is
-    // often in the dark, and a phone has no [ ] at hand: its clock goes on to mid-afternoon there.
-    const lon = Math.atan2(p.view.spot.x, p.view.spot.z);
-    if (p.view.clock) jumpTime(clockTime(p.view.clock, lon, orbitParams, calendar));
-    else if (touch && p.kind === 'review' && globe.sun.dot(p.view.spot) < REVIEW_SUN) {
-      const day = orbitParams.solarDay;
-      const on = REVIEW_HOUR * HOUR - localSolarTime(gameTime, lon, orbitParams, calendar);
-      jumpTime(gameTime + (((on % day) + day) % day));
-    }
-    if (viewParams.mode !== 'fly') setMode('fly');
-    const v = p.view;
+  /** Stands the free camera at a view. */
+  const placeCamera = (v: Place['view']) => {
     const ob = globe.observer;
     if (v.altitude !== undefined) {
       // A portal: the eye where the road is, under the terrain mesh's coarse ground there.
@@ -1350,6 +1341,42 @@ async function main(): Promise<void> {
       ob.place(v.spot, v.heading, v.pitch, v.height);
       ob.collide = true;
     }
+  };
+  /** The wait for a settlement's plan, in which a place finds its door or its street. */
+  let townTimer = 0;
+  const aimInTown = (p: Place) => {
+    window.clearInterval(townTimer);
+    const { town } = p;
+    if (!town) return;
+    const ob = globe.observer;
+    const from = ob.spot.clone();
+    townTimer = window.setInterval(() => {
+      const away = viewParams.mode !== 'fly' || ob.spot.distanceTo(from) * radius > 2;
+      const near = globe.cities
+        .townsNear(from, 500)
+        .sort((a, b) => a.center.distanceTo(from) - b.center.distanceTo(from))[0];
+      const plan = near?.plan;
+      if (!away && !plan) return;
+      window.clearInterval(townTimer);
+      if (away || !plan?.grown) return;
+      const view = townStop(plan.grown, radius, town, from, p.view.heading);
+      if (view) placeCamera(view);
+    }, 250);
+  };
+  const showPlace = (p: Place) => {
+    // A place may bring its time (a coast at low tide). Another review place across the globe is
+    // often in the dark, and a phone has no [ ] at hand: its clock goes on to mid-afternoon there.
+    const lon = Math.atan2(p.view.spot.x, p.view.spot.z);
+    if (p.view.clock) jumpTime(clockTime(p.view.clock, lon, orbitParams, calendar));
+    else if (touch && p.kind === 'review' && globe.sun.dot(p.view.spot) < REVIEW_SUN) {
+      const day = orbitParams.solarDay;
+      const on = REVIEW_HOUR * HOUR - localSolarTime(gameTime, lon, orbitParams, calendar);
+      jumpTime(gameTime + (((on % day) + day) % day));
+    }
+    if (viewParams.mode !== 'fly') setMode('fly');
+    placeCamera(p.view);
+    const ob = globe.observer;
+    aimInTown(p);
     free.announce(
       touch
         ? `${p.label}: ${p.description}`

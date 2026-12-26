@@ -21,6 +21,8 @@ export * from './bench/benchStats';
 export * from './bench/path';
 export { GpuMemoryMeter, meterGpuMemory, typedArrayParts } from './memoryInventory';
 export type { MemoryPart } from './memoryInventory';
+export { townStop } from './townStops';
+export type { TownSight } from './townStops';
 export { worldPlaces } from './worldPlaces';
 export type { WorldPlaces } from './worldPlaces';
 export { GPU_SELF_TESTS, runSelfTest } from '../world/gpu/selfTests';

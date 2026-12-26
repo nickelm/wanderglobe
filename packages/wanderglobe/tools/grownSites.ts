@@ -54,7 +54,9 @@ import type { SettlementInput } from '../src/world/settlements/types';
 import { damWalls } from '../src/world/water/damWalls';
 import { WaterIndex } from '../src/world/water/waterIndex';
 import { riverTerrain } from '../src/world/water/worldRivers';
+import { waterOnGraph } from '../src/world/water/onGraph';
 import { buildWorld } from '../src/world/worldBuild';
+import { GENERATOR_VERSION } from '../src/world/worldStore';
 import type { BuiltWorld } from '../src/world/worldBuild';
 import { keptGround } from './keptGround';
 import { previewWorld } from './previewWorld';
@@ -141,6 +143,8 @@ export async function siteWorld(
       }),
     { settlements: folds, ...keptGround(params.seed, global.n) },
   );
+  // The water's places and the bridges' widths, as the app has them.
+  if (water) waterOnGraph(built.graph, water, world.maps.discharge);
   const alignments = o.alignments ? (deserialize(readFileSync(o.alignments)) as Alignments) : null;
   const mouths = alignments ? mouthTerraform(alignments) : [];
   const tunnels = alignments ? tunnelRecords(alignments) : [];
@@ -148,7 +152,7 @@ export async function siteWorld(
     const file = join(
       tmpdir(),
       'wanderglobe-tools-worlds',
-      `terraces-${String(params.seed)}-${synth.settlements.length}-${mouths.length}.v8`,
+      `terraces-${String(params.seed)}-${GENERATOR_VERSION}-${synth.settlements.length}-${mouths.length}.v8`,
     );
     if (existsSync(file)) return revived(deserialize(readFileSync(file))) as TerraceFlight[];
     const plan = await planWorldTerraces({

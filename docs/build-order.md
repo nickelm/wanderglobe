@@ -3794,6 +3794,16 @@ Who stands there, and what they sell, repair, teach or ask, is the game track's 
 
 _Done when_: every city and town of seed 1983 has its guild hall, entered on foot by the kinematic body; every place is reachable on the walk net; no two neighboring cities share a specialty; equal seeds give equal places; `docs/settlements/report.md` shows the hall, an open smithy and one city's places on its plan.
 
+### WP-2.208 Settlements on a phone, and rooms for a troll
+
+**Built and signed off 2026-12-26** (D-1255 and D-1256 hold as built); the phone has yet to confirm it. World track, from Niklas's first test of the grown settlements on an iPhone (`TODO.md`, _The app resets on a phone_).
+
+- **a. Memory**: under the device profile a world's cities are not planned as it opens (`mapCitiesAhead`), so the map has a city's outline until the camera has been near; the settlement planner's worker is ended after 2 s without work (`plannerRest`) and started again for the next settlement. In both profiles the worker keeps a plan's streets and blocks, no longer its houses and props. D-1255.
+- **b. Rooms**: the stair of an inn or a guild hall is 1.75 m wide (it was 1.35 m), its lowest two treads are open to the side, no stool stands before the bar's middle, and a guild hall's front post stands clear of the board. D-1256.
+- **c. Review places** find their door, room or street in the settlement's own plan once it is laid out (`town` in `reviewPlaces.json`, `src/dev/townStops.ts`). A plan follows its ground, rivers and roads, so the water stage's new world had moved Taunmath's guild hall 78 m from its place's coordinates.
+
+_Done when_: Taunmath opens on Niklas's phone, and a body 3.2 m high and 1.55 m across walks up the stair and to every place of eight inns and eight guild halls (`tests/grownHouses.test.ts`).
+
 ### WP-2.200 A town on the water: Salreiberg
 
 World track (P-068, D-1250 to D-1252). The first pile village: Salreiberg on seed 1983 stands on piles over the water, with walkways between its houses, a landing and boats that lie still. Its kit serves the harbors after it. `packages/wanderglobe/docs/proposals/P-068-towns-on-the-water.md` has the design.

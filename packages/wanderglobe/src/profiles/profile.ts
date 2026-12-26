@@ -69,6 +69,17 @@ export interface MemoryBudget {
    */
   readonly buildWorkers: number;
   /**
+   * Whether the world map's cities are planned as a world opens, to draw them from their blocks.
+   * A city grown takes some 200 MiB for a moment; without it the map has a city's outline until
+   * the camera has been near.
+   */
+  readonly mapCitiesAhead: boolean;
+  /**
+   * Seconds without work after which the settlement planner's worker is ended, its memory with it;
+   * the next settlement starts another. Infinity keeps it.
+   */
+  readonly plannerRest: number;
+  /**
    * The workers that lay the trails up the peaks near the player while the view is drawn
    * (WP-2.124a), each with its copies of a trail's tiles. With none, trails are laid only while the
    * map is drawn, by one.
