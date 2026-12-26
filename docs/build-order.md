@@ -187,6 +187,8 @@ Amended 2026-12-25 (P-058, D-1118 to D-1124). WP-2.124 is split: WP-2.124a, the 
 
 Amended again 2026-12-25 (D-1056). WP-2.155, mesa country, moves up to follow the trails. **World track:** WP-2.124a, WP-2.155, WP-2.174a, WP-2.174b, WP-2.124b, WP-2.168, WP-2.154, WP-2.156, WP-2.72 and on as above.
 
+Amended a third time 2026-12-25 (P-067, D-1225), for the dense footpaths. **World track:** WP-2.124a, WP-2.155, WP-2.174a, WP-2.174b, WP-2.191, WP-2.124b, WP-2.168, WP-2.192, WP-2.193, WP-2.194, WP-2.154, WP-2.156, WP-2.72 and on as above.
+
 ### WP-2.143 The proving ground
 
 Game track, first (D-813). Branch `wp-2.143-proving-ground`.
@@ -582,6 +584,8 @@ Signed off 2026-12-02 (Niklas: the look is good, a village checked in the browse
 The per-zone stage and its cache (D-069): the zone record type; local roads aligned on demand in the alignment workers, keyed by zone, with eager alignment for main roads only; farmsteads as a pure function of farmland.
 
 **Done when:** walking across a zone boundary aligns the next zone's local roads before the walker reaches them; the same zone generated in two visit orders is byte-identical.
+
+Amended 2026-12-25 (D-1220): the tracks to hamlets and small villages move to WP-2.191.
 
 ### WP-2.6 Footpaths and game trails
 
@@ -3164,6 +3168,30 @@ World track, after WP-2.155 (P-058, D-1118 to D-1124, D-1056). Two parts.
 - **WP-2.174b, the paths late** (stage 5). The world opens with its roads; the queue lays the footpaths and game trails while the map is open, the nine level-5 tiles round the picked place first, and goes on behind the walk (D-1121). The map draws a straight dash until a path is laid (D-1120). The world view takes the finished record over when the player leaves the map or jumps, by the takeover WP-2.124a builds.
 
 **Done when:** a seed laid in today's order, in a shuffled one and outward from two starts, one with a stop and a resume, gives the same bytes; a partial set of links never opens as a complete world; Niklas has timed a new world on the G14 and on the phone, before and after; `npm run check` passes.
+
+### WP-2.191 The tracks on the ground
+
+World track, after WP-2.174b (P-067, D-1220). The 13,704 tracks of seed 1983 link hamlets and small villages to the roads but are only straight lines in the graph. They join WP-2.174b's queue as a class of their own and are drawn as two worn ruts that follow the ground without cutting it, with fords, footbridges and a way into the settlement. The map draws the laid line in place of the dash. WP-2.5 keeps the rest of the zone tier.
+
+**Done when:** every hamlet that has a track can be walked to on it; late equals eager, byte for byte; Niklas has seen frames of a hamlet's track in farmland, in forest and on a slope; `npm run check` passes.
+
+### WP-2.192 The path cell
+
+World track, after WP-2.168 (P-067, D-1221 to D-1223). For one level-6 tile: the gates on its edges, its destinations, which of them are linked, and the lines, laid in a fixed order so that later ones join earlier ones. A tool draws the result as a plan on relief; nothing is rendered in the world.
+
+**Done when:** Niklas likes four plans, one cell each of farmland, forested hills, mountains and desert; two orders of visits give the same bytes; paths meet at every gate; the cost per cell is measured.
+
+### WP-2.193 The dense net seen
+
+World track, after WP-2.192 (P-067, D-1224). Cells are laid out to 10 km from the player and join the view beyond 6 km, where a path's mark has faded. Width and wear follow use; paths cross walls and hedges at stiles; trees and cover thin along them. The small map shows them, the globe's map does not. A phone lays only the cells it shows.
+
+**Done when:** on the G14 the ground pass costs at most 0.5 ms more GPU time, no main-thread step passes 4 ms when a cell arrives, no arrival can be seen, and the net takes at most 10 MB; frames from a village, a hill and a pass; `npm run check` passes.
+
+### WP-2.194 Game trails and passes
+
+World track, after WP-2.193 (P-067, D-1222, D-1223). Shores, confluences, clearings and saddles become destinations of the cells, with the faintest marks, broken on hard ground. Cairns at forks only if play shows that they are needed.
+
+**Done when:** forest and hills reach their density; a trail followed from water reaches a saddle or a clearing; `npm run check` passes.
 
 ### WP-2.168 The cut at a cube face's edge
 
