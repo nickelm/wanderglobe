@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { CubeGrid } from '../../src/core/cubeGrid';
 import { DEG, KM } from '../../src/core/units';
 import { Vec3d } from '../../src/core/vec3d';
+import { FloodReach } from '../../src/render/world/water/seaLevel';
 import { WorldScene } from '../../src/render/world/worldScene';
 import { finishWorld } from '../../src/world/finishWorld';
 import { buildGlobalWorld } from '../../src/world/globalPipeline';
@@ -64,9 +65,12 @@ describe.skipIf(!gpu)('the CDLOD terrain on Dawn', () => {
     };
     const main = new Vec3d(...world.info.mainContinent);
     const o = scene.orbit;
-    o.lat = Math.asin(main.y);
-    o.lon = Math.atan2(main.x, main.z);
-    scene.sun.copy(main).normalize();
+    const goTo = (d: Vec3d) => {
+      o.lat = Math.asin(d.y);
+      o.lon = Math.atan2(d.x, d.z);
+      scene.sun.copy(d).normalize();
+    };
+    goTo(main);
     scene.terrainReady = true;
 
     const frames = async (n: number) => {
@@ -123,6 +127,74 @@ describe.skipIf(!gpu)('the CDLOD terrain on Dawn', () => {
     expect(gpu!.errors).toEqual([]);
     expect(differs(cut.orbit, meshes.orbit)).toBeLessThan(0.02);
     expect(differs(cut.low, meshes.low)).toBeLessThan(0.1);
+
+    // A coast with a shallow sea, from 2 km over it: at low tide (`LowSea`) the painted sea sinks
+    // off its bed in both ways of drawing, and comes back as it was.
+    const grid = new CubeGrid(g.n);
+    const place = (c: number) =>
+      new Vec3d(grid.centers[3 * c]!, grid.centers[3 * c + 1]!, grid.centers[3 * c + 2]!);
+    let shore = -1;
+    let least = Infinity;
+    for (let c = 0; c < g.height.length; c++) {
+      if (!(g.height[c]! > -12 && g.height[c]! < -2)) continue;
+      const round = [0, 1, 2, 3].map((k) => g.height[grid.neighbors4[4 * c + k]!]!);
+      if (Math.max(...round) < 5) continue;
+      const far = place(c).sub(main).length();
+      if (far < least) [least, shore] = [far, c];
+    }
+    goTo(place(shore));
+    o.altitude = o.targetAltitude = 2 * KM;
+    o.tilt = 30 * DEG;
+    const { low } = scene.terrain.water;
+    const seas = async () => {
+      await frames(40);
+      const mean = await head.readRgb();
+      low.set({ drop: 6, high: 6.3 });
+      await frames(4);
+      const ebb = await head.readRgb();
+      low.set(null);
+      await frames(4);
+      return { mean, ebb, back: await head.readRgb() };
+    };
+    const byMeshes = await seas();
+    setWorld(true);
+    const byCut = await seas();
+    // At high tide the sea covers the low ground it gets to: its own vertices rise to the level.
+    const high = async (flood?: FloodReach) => {
+      low.set({ drop: 0, high: 6, rise: 6 }, flood);
+      await frames(4);
+      return head.readRgb();
+    };
+    const risen = await high();
+    const flooded = await high(new FloodReach({ heightAt: () => -1 }, params.radius, Infinity));
+    low.set(null);
+    await frames(4);
+    expect(differs(byCut.mean, await head.readRgb())).toBeLessThan(0.005);
+    let bluer = 0;
+    let redder = 0;
+    for (let q = 0; q < risen.length; q += 3) {
+      const by = flooded[q + 2]! - flooded[q]! - (risen[q + 2]! - risen[q]!);
+      if (by > 8) bluer++;
+      if (by < -8) redder++;
+    }
+    expect(bluer / (risen.length / 3)).toBeGreaterThan(0.002);
+    expect(bluer).toBeGreaterThan(4 * redder);
+    expect(gpu!.errors).toEqual([]);
+    for (const { mean, ebb, back } of [byCut, byMeshes]) {
+      expect(differs(mean, ebb)).toBeGreaterThan(0.02);
+      expect(differs(mean, back)).toBeLessThan(0.005);
+      // What it bares is warmer in tone than the water over it was.
+      let warmer = 0;
+      for (let q = 0; q < mean.length; q += 3)
+        if (ebb[q]! - ebb[q + 2]! > mean[q]! - mean[q + 2]! + 8) warmer++;
+      expect(warmer / (mean.length / 3)).toBeGreaterThan(0.02);
+    }
+    // The two draw this coast's snow and relief differently at any tide: low tide parts them no
+    // further, and lays as much of it bare in both.
+    const apart = differs(byCut.mean, byMeshes.mean);
+    expect(differs(byCut.ebb, byMeshes.ebb)).toBeLessThan(apart + 0.02);
+    const bared = [byCut, byMeshes].map((v) => differs(v.mean, v.ebb));
+    expect(Math.abs(bared[0]! - bared[1]!)).toBeLessThan(0.04);
 
     scene.dispose();
     synth.dispose();

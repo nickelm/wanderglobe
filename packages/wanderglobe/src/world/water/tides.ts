@@ -23,7 +23,14 @@ export const TIDE_TUNING = {
   age: 1.5,
   /** The semidiurnal tide dies out at the poles, from this sine of the distance to them. */
   pole: 0.12,
+  /**
+   * At low tide a channel keeps at least this share of its depth: the river still runs in it. The
+   * drawn water holds the same one (`SURFACE_LOOK.kept`).
+   */
+  kept: 0.35,
 };
+/** The highest tide anywhere (m): half the widest range `Coast` gives. */
+export const HIGHEST_TIDE = 4.5;
 
 /** The calendar of a world whose time starts at midnight on New Year's Day at longitude 0. */
 const PLAIN_CALENDAR: WorldCalendar = { startDay: 0, startTimeOfDay: 0 };
@@ -53,6 +60,43 @@ export function tidePhase(
   return level * Math.min(1, exact.hypot(d.x, d.z) / s.pole);
 }
 
+/**
+ * The tide of one moment, for a reader that asks at many places: the two waves' sum about the
+ * axis, `phase` at `d` being `tidePhase` without a sine per place.
+ */
+export class TideWave {
+  private t = NaN;
+  private a = 0;
+  private b = 0;
+
+  constructor(
+    private readonly orbit: OrbitParams = EARTH_ORBIT,
+    private readonly cal: WorldCalendar = PLAIN_CALENDAR,
+  ) {}
+
+  /** `tidePhase(d, t)`, to rounding. */
+  phase(d: Readonly<{ x: number; y: number; z: number }>, t: WorldTime): number {
+    const s = TIDE_TUNING;
+    if (t !== this.t) {
+      this.t = t;
+      moonDirection(t, this.orbit, this.cal, moon);
+      const lag = 2 * TAU * s.lag;
+      const byMoon = 2 * exact.atan2(moon.x, moon.z) + lag;
+      const bySun =
+        2 * subsolarLongitude(t, this.orbit, this.cal) +
+        lag +
+        (2 * TAU * s.age) / SYNODIC_MONTH_DAYS;
+      this.a = s.moon * exact.cos(byMoon) + (1 - s.moon) * exact.cos(bySun);
+      this.b = s.moon * exact.sin(byMoon) + (1 - s.moon) * exact.sin(bySun);
+    }
+    const h2 = d.x * d.x + d.z * d.z;
+    if (h2 < 1e-24) return 0;
+    // The cosine and the sine of twice the longitude.
+    const level = (this.a * (d.z * d.z - d.x * d.x) + this.b * 2 * d.x * d.z) / h2;
+    return level * Math.min(1, Math.sqrt(h2) / s.pole);
+  }
+}
+
 /** The tide's level (m) over the mean sea at `d` and time `t`, within half the coast's range. */
 export function tideLevel(
   coast: { tidalRange(d: Readonly<Vec3d>): number },
@@ -71,4 +115,23 @@ export function tideLevel(
 export function tideShare(level: number, range: number): number {
   const high = Math.max(0.05, 0.5 * range);
   return level <= 0 ? 1 : Math.max(0, 1 - level / high);
+}
+
+/**
+ * How far the tide (`phase`, a share of half the range) moves water that stands at `level` m over
+ * the mean sea, `depth` m deep (m). `open` is how much of the shore is the sea's own (0 to 1): along
+ * a channel, 0, the ebb leaves `TIDE_TUNING.kept` of the depth. The drawn water moves by the same
+ * rule (`sheetMaterial.ts`).
+ */
+export function tideMove(
+  level: number,
+  depth: number,
+  range: number,
+  phase: number,
+  open: number,
+): number {
+  const moved = 0.5 * range * tideShare(level, range) * phase;
+  if (moved >= 0) return moved;
+  const running = Math.max(moved, Math.max(0, depth) * (TIDE_TUNING.kept - 1));
+  return running + (moved - running) * open;
 }

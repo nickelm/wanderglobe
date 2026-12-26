@@ -18,7 +18,7 @@ const manifest = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8')) as 
 
 /** What the tarball may hold: the `files` allowlist and what npm always adds. */
 const ALLOWED =
-  /^(dist\/|assets\/fonts\/|README\.md$|LICENSE$|THIRD_PARTY\.md$|CHANGELOG\.md$|package\.json$)/;
+  /^(dist\/|assets\/fonts\/|assets\/kits\/|README\.md$|LICENSE$|THIRD_PARTY\.md$|CHANGELOG\.md$|package\.json$)/;
 
 let files: string[] = [];
 
@@ -77,7 +77,7 @@ describe('the package', () => {
     expect(m.optionalDependencies?.webgpu).toBeUndefined();
   });
 
-  it('packs every exports target and the eight workers', () => {
+  it('packs every exports target and the nine workers', () => {
     const have = new Set(files);
     const missing: string[] = [];
     for (const [key, conditions] of Object.entries(manifest.exports)) {
@@ -103,11 +103,13 @@ describe('the package', () => {
       'walk',
     ])
       expect(have.has(`dist/workers/${w}.worker.js`), w).toBe(true);
+    // The water sheets' worker builds with the renderer's own modules, and stands beside them.
+    expect(have.has('dist/render/world/water/surface/sheet.worker.js')).toBe(true);
   });
 
   it('imports the built entries that need no GPU or page in plain Node', () => {
     // Outside Vitest's transform: Node's own ESM loader reads dist/ as a consumer's would.
-    const urls = ['contract', 'core', 'edits', 'body', 'query'].map(
+    const urls = ['contract', 'core', 'edits', 'body', 'query', 'settlements'].map(
       (e) =>
         pathToFileURL(
           join(pkg, 'dist', manifest.exports[`./${e}`]!.default!.slice('./dist/'.length)),

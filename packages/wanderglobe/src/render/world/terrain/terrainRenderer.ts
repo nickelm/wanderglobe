@@ -71,6 +71,7 @@ import {
 } from 'three/tsl';
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { BuildScheduler, layerLease } from '../../common/buildScheduler';
+import type { BuildLease } from '../../common/buildScheduler';
 import { directionToCubeFace } from '../../../core/coords';
 import type { CubeFace, CubeFaceUv } from '../../../core/coords';
 import { Noise3 } from '../../../core/noise';
@@ -109,9 +110,10 @@ import { ClimateTexture } from '../../common/climateTexture';
 import { PlanetLighting, RAMP } from '../lighting/planetLighting';
 import { RiverShading, RiverStyle } from '../../common/water/riverShading';
 import { RiverTables, SEGMENT_CODE_STRIDE } from '../../common/water/riverTables';
-import { FACE, PlannedShading } from '../../common/water/plannedShading';
+import { FACE, PlannedShading, SEDIMENT } from '../../common/water/plannedShading';
 import { WaterTables } from '../../common/water/waterTables';
 import type { WaterTableStats } from '../../common/water/waterTables';
+import { boundStep, LOW_SEA } from '../water/seaLevel';
 import { WAVE_PERIOD, WaterShading } from '../water/waterShading';
 import type { RiverIndex } from '../../../world/riverIndex';
 import { CHANNEL_SECTION } from '../../../world/water/channelSection';
@@ -123,6 +125,7 @@ import type { TerrainEdits } from '../../../world/edits';
 import { habitabilityAt, HabitabilityTexture } from '../../common/habitabilityTexture';
 import { srgbToLinear } from '../../common/palette';
 import { localFrame } from '../../../world/edits/frame';
+import { EDIT_MIN_LEVEL, STACK_INDEX_LEVEL } from '../../../world/edits/stack';
 import { CityGround } from '../city/cityGround';
 import {
   LightShading,
@@ -296,6 +299,31 @@ interface PageEntry {
 
 /** Tiles per synthesis batch. */
 const BATCH = 8;
+/** The ground the sea leaves at low tide, by its height over the mean sea (m). */
+const FLAT = {
+  /** Where the wet ground begins, and from where it is wet all over. */
+  dry: [0.12, -0.3] as const,
+  /** Where its mud begins, and from where mud is most of it. */
+  muddy: [-0.3, -2.5] as const,
+  /** Wet sand over dry; the mud (linear albedo). */
+  wetSand: 0.52,
+  mud: [0.125, 0.103, 0.075] as const,
+};
+/** The painted sea over the ground at high tide (`LowSea.flood`). */
+const FLOOD = {
+  /** Water that stands over the mean sea is sea where the flood is this much higher (m). */
+  over: 0.4,
+  /**
+   * The slope its surf is drawn for: the way to its shore is its depth over this, which ends the
+   * surf (`WaterShading.foamWidth`) where the water is about 60 cm deep, as on the drawn sheet.
+   */
+  slope: 0.007,
+  /** The surf's lines go over to that way as the sea rises to this (m). */
+  surf: 0.3,
+  /** The share of wet sand in the color of the ground it covers, and from which height (m) up. */
+  wet: 0.7,
+  ground: [-0.4, 0.2] as const,
+} as const;
 /**
  * The terrain's pools on the GPU, from the profile (`MemoryBudget`, WP-2.153): the shared grid's
  * slots, the baked tiles' pages and the tiles' full samples for the detail kernel.
@@ -325,6 +353,10 @@ interface SlotEntry {
    * spacing for planned rivers (`riverSpacing`).
    */
   ranges: number[];
+  /** The edit stack's operators when it was built, or when none of those since reached it. */
+  operators: number;
+  /** Whether an operator reached it since: drawn only until its new slot is built. */
+  stale: boolean;
 }
 
 /** The shared grid's state for a world (WP-2.13c). */
@@ -746,6 +778,14 @@ export class TerrainRenderer {
     this.planned?.release(e.tile);
     this.cut?.free.push(e.value.slot);
   });
+  /**
+   * New ground under the drawn tiles (`refreshGround`): the operators the stack held before it,
+   * null while none is on its way. The tiles in view keep their old slots until each has its
+   * new one in `fresh`, then all change places in one frame, so no seam opens between an old
+   * tile and a new one.
+   */
+  private refreshFrom: number | null = null;
+  private readonly fresh = new Map<string, { tile: TileKey; entry: SlotEntry }>();
   /** The shared grid's draws: the terrain, the canopy shell and the depth pre-pass. */
   private readonly cutIndexAttr = new BufferAttribute(cutIndex(), 1);
   private readonly cutPositionAttr = new BufferAttribute(new Float32Array(CUT_VERTICES * 3), 3);
@@ -789,6 +829,11 @@ export class TerrainRenderer {
     this.cutMouth = mesh(mouthGrid, this.mouthMaterial);
     this.cutMouthDepth = mesh(mouthGrid, this.mouthDepthMaterial);
     this.cutMouthDepth.renderOrder = -1;
+  }
+
+  /** Loads the tiles asked for while the world view stands still (the map's cities, P-065). */
+  serveRequests(): void {
+    this.loadBatch();
   }
 
   /**
@@ -909,6 +954,95 @@ export class TerrainRenderer {
     const stamps = data ? w!.fineRelief!.stampError(data, t, vertexSpacing(t.level, w!.radius)) : 0;
     const most = Math.max(terraces, stamps);
     return most > 0 ? Math.max(e ?? 0, most) : e;
+  }
+
+  /**
+   * New ground from the edits (`TerrainEdits.adoptSettlement`), under the level-6 tiles it
+   * returned. Readers of the finest ground (`displaySurfaceAt`, the drawn ground) take it at
+   * once; the tiles it reaches are built anew within the frames' build budget, each drawn as it
+   * was until then. Tiles out of use are let go, and every other tile stays as it is.
+   */
+  refreshGround(tiles: readonly TileKey[]): void {
+    const stack = this.world?.edits?.stack;
+    if (!stack || tiles.length === 0) return;
+    // Which tiles the edits reach is looked up again: a tile of the baked levels may have gone
+    // from its page to the detail kernel.
+    this.pagedCache.clear();
+    const touched = new Set(tiles.map(tileKeyString));
+    const under = (t: TileKey): boolean => {
+      if (t.level < EDIT_MIN_LEVEL) return false;
+      const up = t.level - STACK_INDEX_LEVEL;
+      if (up < 0)
+        return tiles.some((k) => k.face === t.face && k.x >> 1 === t.x && k.y >> 1 === t.y);
+      return touched.has(tileKeyString(tileKey(t.face, STACK_INDEX_LEVEL, t.x >> up, t.y >> up)));
+    };
+    const count = stack.operatorCount;
+    // The cut's slots: those of its tiles stay until their new ones are built, the others go.
+    for (const [key, f] of this.fresh)
+      if (under(f.tile) && stack.reachedSince(f.tile, f.entry.operators)) this.dropFresh(key);
+    for (const { tile, value: slot } of [...this.slots.values()]) {
+      if (!under(tile)) continue;
+      if (!stack.reachedSince(tile, slot.operators)) slot.operators = count;
+      else if (this.lodCut.node(tile)) {
+        slot.stale = true;
+        this.refreshFrom = Math.min(this.refreshFrom ?? Infinity, slot.operators);
+      } else this.slots.delete(tile);
+    }
+    // The meshes of the view without the cut.
+    for (const { tile, value: mesh } of [...this.meshes.values()]) {
+      if (!under(tile) || !stack.reachedSince(tile, mesh.userData.operators as number)) continue;
+      if (this.visible.has(mesh)) mesh.userData.stale = true;
+      else this.meshes.delete(tile);
+    }
+  }
+
+  /** Whether tiles are still drawn on the ground before the last `refreshGround`. */
+  get refreshing(): boolean {
+    return this.refreshFrom !== null;
+  }
+
+  private dropFresh(key: string): void {
+    const f = this.fresh.get(key);
+    if (!f) return;
+    this.fresh.delete(key);
+    this.planned?.release(f.tile);
+    this.cut?.free.push(f.entry.slot);
+  }
+
+  private dropAllFresh(): void {
+    for (const key of [...this.fresh.keys()]) this.dropFresh(key);
+    this.refreshFrom = null;
+  }
+
+  /**
+   * Builds the new slots of the cut's tiles that `refreshGround` left behind, and puts them in
+   * place once every one of them has its own.
+   */
+  private refreshSlots(lease: BuildLease, c: CutState): void {
+    if (this.refreshFrom === null) return;
+    let left = 0;
+    for (const { key, tile, value: slot } of [...this.slots.values()]) {
+      if (!slot.stale) continue;
+      if (!this.lodCut.node(tile)) {
+        this.slots.delete(tile);
+        continue;
+      }
+      if (this.fresh.has(key)) continue;
+      left++;
+      if (!this.canBuild(tile)) this.requestData(tile, 2 * this.lod.sseThreshold);
+      else if (lease.next() && this.buildSlot(tile, c, true)) left--;
+    }
+    // A pool without room for both: what is ready goes in now, seams and all.
+    if (left > 0 && c.free.length > 0) return;
+    for (const { tile, entry } of this.fresh.values()) this.slots.set(tile, entry, SLOT_BYTES);
+    this.fresh.clear();
+    if (left === 0) this.refreshFrom = null;
+  }
+
+  /** Whether a tile not built yet waits for the drawn ones behind it (`refreshGround`). */
+  private waitsForFresh(t: TileKey): boolean {
+    const stack = this.world?.edits?.stack;
+    return this.refreshFrom !== null && !!stack && stack.reachedSince(t, this.refreshFrom);
   }
 
   /** Whether tile t's mesh is built on the GPU from pages: levels ≤ 6 without edits, in the biome view. */
@@ -1049,6 +1183,7 @@ export class TerrainRenderer {
             shell ? this.cut.shellBuffers : holes ? this.cut.mouthBuffers : this.cut.buffers,
             radius,
             lift,
+            this.water.low,
             shell
               ? undefined
               : (code, unit, aridity) =>
@@ -1059,7 +1194,7 @@ export class TerrainRenderer {
                     this.land.rockColor as unknown as TslNode<'vec3'>,
                   ),
           )
-        : meshInputs(prefix);
+        : meshInputs(prefix, this.water.low);
     const inputs = inputsFor('vTerrain');
     // Unlit material: the color node computes radiance itself.
     // Every tile triangle and skirt faces out (buildTileIndex), so it can draw single-sided.
@@ -1199,7 +1334,19 @@ export class TerrainRenderer {
       const at = L.at(positionWorld, normal, undefined, this.bandShade);
       const bed = inputs.color;
       // Rivers draw on land only: skip their loop out at sea.
-      const offshore = rawHeight.lessThan(heightWidth.negate());
+      // Its height over the painted sea: at high tide the sea covers low ground too (`LowSea.flood`),
+      // but not water that stands higher than it.
+      const flood = inputs.flood
+        .mul(
+          select(
+            lakeDepth.greaterThan(0),
+            clamp(inputs.flood.sub(rawHeight.add(lakeDepth)).div(FLOOD.over), 0, 1),
+            1,
+          ),
+        )
+        .toVar();
+      const overSea = rawHeight.sub(flood).toVar();
+      const offshore = overSea.lessThan(heightWidth.negate());
       // The ground's rise per meter, from the smooth normal: the rivers' natural banks keep to
       // level ground (WP-2.135).
       const upness = max(dot(normal, radial), 0.05);
@@ -1259,6 +1406,7 @@ export class TerrainRenderer {
       const river = riverCover.x;
       const unpooled = step(lakeDepth, 0);
       const dry = step(0.5, rawHeight)
+        .mul(step(0, overSea))
         .mul(reach ? max(unpooled, reach.channel) : unpooled)
         .mul(this.land.enabled)
         .toVar();
@@ -1269,7 +1417,15 @@ export class TerrainRenderer {
       // Planned towns light themselves out to the prisms' range: their disk glows on the
       // ground only beyond it, so near the camera the ground stays dark.
       const city = this.cityGround;
-      const planned = city ? { city, keep: smoothstep(10_000, 14_000, distance) } : null;
+      const planned = city
+        ? {
+            city,
+            keep: smoothstep(10_000, 14_000, distance),
+            near: float(1).sub(
+              smoothstep(lights.groundRange.mul(0.8), lights.groundRange, distance),
+            ),
+          }
+        : null;
       const built = vec4(0).toVar();
       If(isDry.and(lightCount.greaterThan(0)).and(this.parts.lights.greaterThan(0.5)), () => {
         built.assign(
@@ -1342,6 +1498,7 @@ export class TerrainRenderer {
           fieldPoint: normalize(planet).mul(radius),
           distance,
           exposure,
+          turfed: builtCover,
         });
         ground.albedo.assign(g.albedo);
         ground.snow.assign(g.snow);
@@ -1585,7 +1742,7 @@ export class TerrainRenderer {
       const pooled = clamp(lakeDepth.div(0.5), 0, 1);
       const standing = max(
         reach ? pooled.mul(float(1).sub(reach.channel)) : pooled,
-        clamp(rawHeight.negate().div(0.5), 0, 1),
+        clamp(overSea.negate().div(0.5), 0, 1),
       );
       const running = float(1).sub(standing).toVar();
       const steepWater = smoothstep(0.3, 0.75, facetSteep);
@@ -1626,12 +1783,57 @@ export class TerrainRenderer {
         sunTint: mix(vec3(1), vec3(...RAMP.snow.sunTint!), snowShare),
         sunGain: mix(float(1), float(RAMP.snow.sunGain!), snowShare),
       };
+      // At low tide the painted sea lies lower (`LowSea`), and the ground it leaves is wet sand,
+      // farther down more and more mud, with the sky in its pools.
+      const ebb = this.water.low.ebb(distance).toVar();
+      const shoreAlbedo = vec3(landAlbedo).toVar();
+      const shoreSky = vec3(0).toVar();
+      If(ebb.greaterThan(0).and(rawHeight.lessThan(FLAT.dry[0])), () => {
+        const wet = smoothstep(FLAT.dry[0], FLAT.dry[1], rawHeight).toVar();
+        // Every patch of tone fades out where a pixel is too wide to show it.
+        const patch = (cell: number) =>
+          periodicValueNoise(wrapped, cell).mul(
+            float(1).sub(smoothstep(cell / 6, cell / 2, footprint)),
+          );
+        const broad = patch(32).toVar();
+        const tone = patch(8).mul(0.6).add(broad.mul(0.4)).toVar();
+        const muddy = clamp(
+          smoothstep(FLAT.muddy[0], FLAT.muddy[1], rawHeight).add(broad.mul(0.35)),
+          0,
+          0.85,
+        );
+        const pools = smoothstep(0.1, 0.55, broad.add(tone.mul(0.4)))
+          .mul(0.6)
+          .add(0.12)
+          .toVar();
+        const flat = mix(vec3(...SEDIMENT.sand).mul(FLAT.wetSand), vec3(...FLAT.mud), muddy)
+          .mul(tone.mul(0.16).add(1))
+          .mul(float(1).sub(pools.mul(0.35)));
+        shoreAlbedo.assign(mix(shoreAlbedo, flat, wet));
+        const v = normalize(positionWorld).negate();
+        const fresnel = float(0.02).add(
+          float(0.98).mul(pow(clamp(float(1).sub(dot(radial, v)), 0, 1), 5)),
+        );
+        shoreSky.assign(
+          this.water
+            .mirroredSky(radial, v, radial, at)
+            .mul(fresnel)
+            .mul(pools)
+            .mul(wet)
+            .mul(clamp(rawHeight.add(ebb).div(heightWidth), 0, 1))
+            .mul(float(1).sub(clamp(max(river, lakeDepth.div(0.1)), 0, 1))),
+        );
+      });
+      // What high tide covers shows through it as wet ground, not in a meadow's green.
+      const flooded = smoothstep(FLOOD.ground[0], FLOOD.ground[1], rawHeight)
+        .mul(clamp(flood.div(FLOOD.surf), 0, 1))
+        .mul(FLOOD.wet);
       const surfaceWater = this.water.shade({
-        albedo: landAlbedo as unknown as typeof normal,
-        bed,
+        albedo: shoreAlbedo as unknown as typeof normal,
+        bed: mix(bed, vec3(...SEDIMENT.sand).mul(FLAT.wetSand), flooded) as typeof bed,
         temperature: this.land.surfaceTemperature(climateHere, rawHeight, radial),
         normal: micro.normal,
-        height: rawHeight,
+        height: overSea.add(ebb) as typeof rawHeight,
         elevation: length(planet).sub(radius).div(max(exaggeration, 1e-3)),
         lake: lakeDepth,
         ...(lakeWidth && { lakeWidth }),
@@ -1647,7 +1849,11 @@ export class TerrainRenderer {
               sheltered: reach.within,
             }
           : {}),
-        shore: surfaceAttr.z,
+        shore: mix(
+          surfaceAttr.z,
+          overSea.negate().div(FLOOD.slope),
+          smoothstep(0, FLOOD.surf, flood),
+        ) as typeof rawHeight,
         up: radial,
         relative: positionWorld,
         wavePosition: wrapped,
@@ -1845,6 +2051,7 @@ export class TerrainRenderer {
       const lit = withShoulders
         .add(vec3(1, 0.7, 0.38).mul(glow))
         .add(shine)
+        .add(shoreSky)
         .toVar();
       If(this.debugCover.greaterThan(0.5), () => {
         const covers = vec3(ground.rock, snow, max(ground.snowy.sub(snow), 0));
@@ -2183,12 +2390,13 @@ export class TerrainRenderer {
           world.radius,
           world.infra.outlines,
           world.infra.townInfo,
+          world.infra.hamlets,
         )
       : null;
     // The planned towns' ground, one buffer set per world.
     this.cityGround = world?.infra
       ? new CityGround(
-          world.infra.lights.length / 8,
+          (world.infra.lights.length + world.infra.hamlets.length) / 8,
           world.radius,
           world.farmland ? FURLONG_TABLE_VEC4S : 0,
         )
@@ -2204,6 +2412,7 @@ export class TerrainRenderer {
       this.mouthMaterial,
       this.mouthDepthMaterial,
     ];
+    this.dropAllFresh();
     this.slots.clear();
     this.lodCut.reset();
     this.disposeCut();
@@ -2351,6 +2560,7 @@ export class TerrainRenderer {
   private dropMeshes(): void {
     this.meshes.clear();
     this.visible.clear();
+    this.dropAllFresh();
     this.slots.clear();
     this.lodCut.reset();
   }
@@ -2517,6 +2727,7 @@ export class TerrainRenderer {
     const light = this.lights?.rangeFor(t);
     mesh.userData.lightStart = light?.start ?? 0;
     mesh.userData.lightCount = light?.count ?? 0;
+    mesh.userData.operators = this.world?.edits?.stack.operatorCount ?? 0;
     mesh.visible = false;
     this.group.add(mesh);
     this.meshes.set(t, mesh, MESH_TILE_BYTES);
@@ -2551,7 +2762,11 @@ export class TerrainRenderer {
       this.visible.clear();
       return;
     }
-    const v: LodView = { ...view, exaggeration: this.exaggeration };
+    const v: LodView = {
+      ...view,
+      exaggeration: this.exaggeration,
+      sunk: boundStep(this.water.low.sunk) * this.exaggeration,
+    };
     this.roadEye.set(view.eye);
     this.lastEye.copy(view.eye);
     // The furlongs round the eye's ground point, while it is low enough to see them.
@@ -2579,7 +2794,7 @@ export class TerrainRenderer {
       const mesh = this.meshes.peek(t);
       if (!mesh) return null;
       const u = mesh.userData as { minHeight: number; maxHeight: number };
-      return [Math.max(0, u.minHeight) * x, Math.max(0, u.maxHeight) * x];
+      return [this.lowest(u.minHeight) * x, this.highest(u.maxHeight) * x];
     };
     const nodeError = (t: TileKey) => this.nodeError(t);
     let sel = selectTiles(v, ready, this.selectionLod, heightRange, nodeError);
@@ -2595,6 +2810,15 @@ export class TerrainRenderer {
       } else {
         this.requestData(w.tile, w.priority);
       }
+    }
+    // The meshes that `refreshGround` left behind.
+    for (const mesh of [...this.visible]) {
+      if (!mesh.userData.stale) continue;
+      const q = mesh.userData.tile as Vector4;
+      const t = tileKey(q.x as CubeFace, q.y, q.z, q.w);
+      if (this.meshes.peek(t) !== mesh) continue;
+      if (!this.canBuild(t)) this.requestData(t, 2 * this.lod.sseThreshold);
+      else if (lease.next() && this.buildMesh(t)) built++;
     }
     lease.close();
     if (built > 0) sel = selectTiles(v, ready, this.selectionLod, heightRange, nodeError);
@@ -2773,6 +2997,19 @@ export class TerrainRenderer {
     const hi = Math.max(0, d.maxHeight);
     const x = this.exaggeration;
     return [lo * x, (hi + 0.1 * (hi - lo) + 20) * x];
+  }
+
+  /**
+   * A tile's lowest drawn point (m): the sea's level, or how far it has sunk at low tide. In steps
+   * (`boundStep`): the bounds are kept per tile, and would be made anew each frame of an ebb.
+   */
+  private lowest(minHeight: number): number {
+    return minHeight > 0 ? minHeight : -boundStep(this.water.low.sunk);
+  }
+
+  /** A tile's highest drawn point (m): the ground's, or the painted sea's at high tide. */
+  private highest(maxHeight: number): number {
+    return Math.max(boundStep(this.water.low.risen), maxHeight);
   }
 
   /** Whether the data a mesh of t reads is cached, without marking it used. */
@@ -3093,11 +3330,13 @@ export class TerrainRenderer {
   private readonly plainSurfaces = new Map<string, { data: TileData; at: SurfaceSampler }>();
   /**
    * Changes when the furlongs' lift does (WP-2.64a): the lift is in the facets, so what keeps them
-   * follows the furlongs' table and the exaggeration, and the fine relief's scales (D-895).
+   * follows the furlongs' table and the exaggeration, and the fine relief's scales (D-895); and
+   * when a settlement's ground joins the edits (`TerrainEdits.version`).
    */
   get liftVersion(): number {
     const band = (this.world?.fineRelief?.version ?? 0) * 1e12;
-    return band + (this.furlongs ? this.furlongs.version * 1e6 + this.exaggeration : 0);
+    const settled = (this.world?.edits?.version ?? 0) * 1e6;
+    return band + settled + (this.furlongs ? this.furlongs.version * 1e6 + this.exaggeration : 0);
   }
   /** The finest tiles' facet samplers the walker and the cameras stood on lately (displaySurfaceAt). */
   private readonly facets = new Map<
@@ -3300,11 +3539,14 @@ export class TerrainRenderer {
     this.cutDrawnPrevious = [];
   }
 
-  /** Builds tile t's slot: from pages or by the detail kernel on the GPU, or on the CPU and uploaded. */
-  private buildSlot(t: TileKey, c: CutState): boolean {
+  /**
+   * Builds tile t's slot: from pages or by the detail kernel on the GPU, or on the CPU and
+   * uploaded; with `wait` it joins `fresh` instead of the drawn slots.
+   */
+  private buildSlot(t: TileKey, c: CutState, wait = false): boolean {
     const w = this.world;
     if (!w || c.free.length === 0) return false;
-    let entry: Omit<SlotEntry, 'slot' | 'origin' | 'ranges'>;
+    let entry: Pick<SlotEntry, 'minHeight' | 'maxHeight' | 'forestMax'>;
     let write: (slot: number) => void;
     if (this.detailed(t)) {
       const src = this.detailSources(t);
@@ -3346,11 +3588,9 @@ export class TerrainRenderer {
             lanes,
           )
           .then((sum) => {
-            const e = this.slots.peek(t);
-            if (!e || e.slot !== slot || this.cut !== c) return;
-            e.minHeight = sum.minHeight;
-            e.maxHeight = sum.maxHeight;
-            e.forestMax = sum.forestMax;
+            made.minHeight = sum.minHeight;
+            made.maxHeight = sum.maxHeight;
+            made.forestMax = sum.forestMax;
           });
       };
       this.stats.detailMeshes++;
@@ -3387,28 +3627,28 @@ export class TerrainRenderer {
       this.stats.cpuMeshes++;
     }
     const slot = c.free.pop()!;
-    write(slot);
     const range = (r: { start: number; count: number } | null | undefined) => [
       r?.start ?? 0,
       r?.count ?? 0,
     ];
-    this.slots.set(
-      t,
-      {
-        ...entry,
-        slot,
-        origin: tileSampleDirection(t, TILE_TEXELS / 2, TILE_TEXELS / 2).scale(w.radius),
-        ranges: [
-          ...range(this.planned ? this.planned.acquire(t) : this.rivers?.rangeFor(t)),
-          ...range(this.roads?.rangeFor(t)),
-          ...range(this.tunnels?.rangeFor(t)),
-          ...range(this.lights?.rangeFor(t)),
-          ...range(this.pathAll?.rangeFor(t)),
-          this.riverSpacing(t),
-        ],
-      },
-      SLOT_BYTES,
-    );
+    const made: SlotEntry = {
+      ...entry,
+      slot,
+      operators: w.edits?.stack.operatorCount ?? 0,
+      stale: false,
+      origin: tileSampleDirection(t, TILE_TEXELS / 2, TILE_TEXELS / 2).scale(w.radius),
+      ranges: [
+        ...range(this.planned ? this.planned.acquire(t) : this.rivers?.rangeFor(t)),
+        ...range(this.roads?.rangeFor(t)),
+        ...range(this.tunnels?.rangeFor(t)),
+        ...range(this.lights?.rangeFor(t)),
+        ...range(this.pathAll?.rangeFor(t)),
+        this.riverSpacing(t),
+      ],
+    };
+    write(slot);
+    if (wait) this.fresh.set(tileKeyString(t), { tile: t, entry: made });
+    else this.slots.set(t, made, SLOT_BYTES);
     return true;
   }
 
@@ -3467,6 +3707,8 @@ export class TerrainRenderer {
     const attr = buffers.instances;
     const a = attr.array as Float32Array;
     const per = INSTANCE_VEC4S * 4;
+    const { flood, risen } = this.water.low;
+    const radius = this.world?.radius ?? 0;
     let k = 0;
     for (const leaf of leaves) {
       if (k >= MAX_INSTANCES) break;
@@ -3475,7 +3717,16 @@ export class TerrainRenderer {
       const o = k * per;
       const t = leaf.tile;
       const coarser = leaf.coarser.reduce((m, x, i) => m | ((x ? 1 : 0) << i), 0);
-      a.set([t.face, t.level, t.x, t.y, e.slot, leaf.morph, coarser, 0], o);
+      // The tide's rise ends some way off: tiles past it need not ask where it gets to.
+      const near = LOW_SEA.range[1] + TILE_SEGMENTS * vertexSpacing(t.level, radius);
+      const wet =
+        flood &&
+        risen > 0 &&
+        e.minHeight < risen &&
+        e.origin.distanceTo(this.lastEye) < near + risen
+          ? flood.tile(t)
+          : 0;
+      a.set([t.face, t.level, t.x, t.y, e.slot, leaf.morph, coarser, wet], o);
       a.set(leaf.edges, o + 8);
       a.set(leaf.corners, o + 12);
       a.set(e.ranges, o + 16);
@@ -3496,7 +3747,7 @@ export class TerrainRenderer {
     const ready = (t: TileKey) => this.slots.has(t);
     const heightRange = (t: TileKey): [number, number] | null => {
       const e = this.slots.peek(t);
-      return e ? [Math.max(0, e.minHeight) * x, Math.max(0, e.maxHeight) * x] : null;
+      return e ? [this.lowest(e.minHeight) * x, this.highest(e.maxHeight) * x] : null;
     };
     const nodeError = (t: TileKey) => this.nodeError(t);
     this.lodCut.rate = this.geomorph ? MORPH_RATE : Infinity;
@@ -3506,10 +3757,11 @@ export class TerrainRenderer {
     // Build wanted slots whose data is cached, best first, within the frame's build budget.
     const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'terrain');
     let waiting = 0;
+    this.refreshSlots(lease, c);
     for (const w of [...r.wanted].sort((a, b) => b.priority - a.priority)) {
-      if (this.slots.has(w.tile)) continue;
+      if (this.slots.has(w.tile) || this.fresh.has(tileKeyString(w.tile))) continue;
       if (this.canBuild(w.tile)) {
-        if (lease.next()) this.buildSlot(w.tile, c);
+        if (lease.next()) this.buildSlot(w.tile, c, this.waitsForFresh(w.tile));
       } else {
         this.requestData(w.tile, w.priority);
         waiting++;
@@ -3522,7 +3774,7 @@ export class TerrainRenderer {
       // A small pool: the tiles that wait for their siblings stay, and the selection coarsens
       // where the cut outgrows it.
       for (const h of r.held) this.slots.get(h);
-      const needed = r.keep.length + r.held.length + r.wanted.length;
+      const needed = r.keep.length + r.held.length + r.wanted.length + this.fresh.size;
       this.fit = fitSelection(this.fit, needed, c.capacity - 2 * BATCH);
     }
     // The roots' slots, before anything can be drawn.
@@ -3561,6 +3813,8 @@ export class TerrainRenderer {
     this.queue.beginFrame();
     this.pageQueue.beginFrame();
     this.sampleQueue.beginFrame();
+    // The slots that wait take room of the pool too.
+    this.slots.budgetBytes = (c.capacity - 2 * BATCH - this.fresh.size) * SLOT_BYTES;
     this.slots.evict();
     this.pages.evict();
     this.sampleTiles.evict();

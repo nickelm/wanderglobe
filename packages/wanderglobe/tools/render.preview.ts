@@ -12,6 +12,10 @@
  *          tools/rocks.preview.ts's file), W × H image size (1024 × 576),
  *        EX exaggeration (1, the world view's true scale), EDITS=0 leaves the terrain edits out (files get -unedited), CARVE=0 keeps the plain banks (no carving by the ground, WP-2.95a), SETTLE=1 bakes the settle pass round the seams (off by default),
  *        BUDGET=device draws the world view and the map under the device profile (WP-2.153),
+ *        WATER_SURFACE=1 draws the water's own surface (docs/water/water-surface.md), WATER_TIDE=-1..1
+ *          its tide, WATER_WIND=<m/s>[,<deg toward>] and WATER_RAIN=0..1 its wind and rain in place
+ *          of the weather's, WATER_OFF=waves,ripples,rings,mirror without these; WATER_FILM=frames,fps[,from,to] also each view's water in motion while all else
+ *          stands still, a PNG per frame (WATER_TIDE=1,-1 lets the tide run out over the film),
  *        PERF=n times n more frames per view once loaded: ms per frame until the GPU is
  *          done, CPU in scene.render and its parts, terrain loop lengths, draw statistics
  *          (on a software adapter only the ratios mean anything); PERF_MOVE=<m/s> flies the
@@ -158,6 +162,7 @@
  * Output: tools/out/render-<seed>-<view>.png, or render-<seed>-map-<view>[-<cvd>].png
  * (gitignored).
  */
+import { readKit } from './grownKit.scene';
 import { roadExposure } from '../src/world/edits/exposure';
 import { RENDER_DETAIL } from '../src/render/common/terrain/tileMesh';
 import { prepareTrials, switchOff, switchOn } from '../src/dev/bench/benchStats';
@@ -266,6 +271,8 @@ import type { DebugMark } from '../src/world/networks/editsDebug';
 import type { TunnelRecord } from '../src/world/networks/tunnels';
 import { EditsTwin, squareAround } from './editsTwin';
 import { attachWaterSurface } from '../src/render/world/water/surface/waterSurface';
+import type { WaterSurface } from '../src/render/world/water/surface/waterSurface';
+import { attachWaterfallMist } from '../src/render/world/water/mist/waterfallMist';
 import { settleAround } from './settleBake';
 import { fineReliefOf, parseFineScales } from '../src/world/fineRelief';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
@@ -292,14 +299,15 @@ import {
   settlementPoint,
   VILLAGE_MIN_POPULATION,
 } from '../src/world/graph/graph';
-import { recordsOf } from '../src/render/world/city/cityLayer';
+import { recordsOf, hamletRecords } from '../src/render/world/city/cityLayer';
 import type { WorldSeed } from '../src/core/rng';
 import { localFrame } from '../src/world/edits/frame';
 import type { DeformOperator, DeformPin } from '../src/world/edits/deform';
 import { DEFORM_SAMPLES, deformSample } from '../src/world/edits/deformStress';
 import type { DeformSample } from '../src/world/edits/deformStress';
 import { settlementInput, settlementWorld } from '../src/world/settlements/fromGraph';
-import type { SettlementWorld } from '../src/world/settlements/fromGraph';
+import { shoreTiles, shoreWater } from '../src/world/settlements/shore';
+import type { SettlementWorld, WorldGround } from '../src/world/settlements/fromGraph';
 import { SettlementFrame } from '../src/world/settlements/frame';
 import { planSettlement } from '../src/world/settlements/plan';
 import { segDist } from '../src/world/settlements/geom';
@@ -2657,8 +2665,9 @@ function greenStation(
   i: number,
   seed: WorldSeed,
   radius: number,
+  water: WorldGround['water'],
 ): { point: Vec3d; facing: number } | null {
-  const input = settlementInput(sw, i);
+  const input = settlementInput(sw, i, [], water);
   const plan = planSettlement(input, seed, { radius });
   let best: [number, number] | null = null;
   for (const b of plan.blocks) {
@@ -2708,8 +2717,9 @@ function gateStation(
   seed: WorldSeed,
   radius: number,
   gate: { back: number; aim: 'gate' | 'center' },
+  water: WorldGround['water'],
 ): { point: Vec3d; facing: number; gate: [number, number] } | null {
-  const input = settlementInput(sw, i);
+  const input = settlementInput(sw, i, [], water);
   const plan = planSettlement(input, seed, { radius });
   const ring = Math.max(plan.coreRadius, 1);
   const roads = [...input.arterials].sort((a, b) => a.roadClass - b.roadClass);
@@ -2853,7 +2863,7 @@ function drawStats(scene: WorldScene): string {
     })
     .filter(Boolean)
     .join(', ');
-  return `${groups}; deepest L${scene.terrain.stats.deepest}, ${scene.forest.stats.instances} trees (${(scene.forest.stats.triangles / 1e6).toFixed(2)} M tris), ${scene.forest.stats.impostors} impostors, ${scene.terrain.stats.shells} canopy shells, ${scene.structures.stats.instances} buildings; cities: ${scene.cities.stats.plans} plans, ${scene.cities.stats.chunks} chunks, ${(scene.cities.stats.triangles / 1e6).toFixed(3)} M tris, ${scene.cities.stats.draws} draws`;
+  return `${groups}; deepest L${scene.terrain.stats.deepest}, ${scene.forest.stats.instances} trees (${(scene.forest.stats.triangles / 1e6).toFixed(2)} M tris), ${scene.forest.stats.impostors} impostors, ${scene.terrain.stats.shells} canopy shells, ${scene.structures.stats.instances} buildings; cities: ${scene.cities.stats.plans} plans, ${scene.cities.stats.chunks} chunks, ${(scene.cities.stats.triangles / 1e6).toFixed(3)} M tris, ${scene.cities.stats.draws} draws; grown ${scene.grown.stats.draws} draws (near, mid, far, paving, plants' cells, parts, plants, far trees: ${scene.grown.stats.drawsBy.join(' ')}), ${(scene.grown.stats.triangles / 1e6).toFixed(3)} M tris (${scene.grown.stats.byLevel.map((n) => Math.round(n / 1000)).join(' ')} k), shadow ${scene.grown.stats.shadowDraws} draws ${(scene.grown.stats.shadowTriangles / 1e6).toFixed(3)} M`;
 }
 
 /** BUDGET=device draws under the device profile (WP-2.153). */
@@ -3221,11 +3231,28 @@ it('renders preview views', async () => {
     profile: BUDGET,
   });
   scene.resize(width, height);
-  // WATER_SURFACE=1 draws the water's own surface (docs/water/water-surface.md), as the app's
-  // ?waterSurface=1; WATER_TIDE=-1..1 its tide as a share of half the range.
+  // WATER_SURFACE=1 as the app's ?waterSurface=1; WATER_TIDE as a share of half the range. Without
+  // the surface it moves the painted sea, as a phone draws it.
   const waterSurface =
     process.env.WATER_SURFACE === '1' ? attachWaterSurface(scene, { budgetMs: Infinity }) : null;
-  if (waterSurface && process.env.WATER_TIDE) waterSurface.tide = Number(process.env.WATER_TIDE);
+  const waterTides = process.env.WATER_TIDE?.split(',').map(Number) ?? [];
+  if (waterSurface && waterTides.length > 0) waterSurface.tide = waterTides[0]!;
+  // WATER_WIND=<m/s>[,<degrees it blows toward>] ripples the water by another wind than the weather's;
+  // WATER_RAIN=0..1 rings it by another rain, without the drops in the air (RAIN has both).
+  const waterWind = process.env.WATER_WIND?.split(',').map(Number) ?? null;
+  if (waterSurface && process.env.WATER_RAIN) waterSurface.rain = Number(process.env.WATER_RAIN);
+  // WATER_OFF=waves,ripples,rings,mirror leaves parts of the water's look out.
+  for (const part of env('WATER_OFF', '').split(',').filter(Boolean))
+    if (waterSurface) waterSurface.strengths[part as keyof WaterSurface['strengths']].value = 0;
+  // WATER_FILM: `from` and `to` pick some of the film's frames, to render it in parts.
+  const waterFilm = waterSurface ? (process.env.WATER_FILM?.split(',').map(Number) ?? null) : null;
+  /** The surface's clock (ms), 0 but in a film, and the eye it was last drawn from. */
+  let waterClock = 0;
+  const waterEye = new Vec3d();
+  // WATER_MIST=1 draws the waterfalls' mist (docs/water/waterfall-mist.md), as the app's
+  // ?waterMist=1, at MIST_TIME seconds of its clock (default 40) in every frame.
+  const waterMist = process.env.WATER_MIST === '1' ? attachWaterfallMist(scene) : null;
+  if (waterMist) waterMist.clock = Number(process.env.MIST_TIME ?? 40);
   // WP-2.110a (P-046, Section 1): DEPTHPASS=1 writes each still's depth and sky mask beside
   // it — the art loop's measurement — the same frame drawn once more by tools/artloop/depth.ts
   // with every material's color replaced by its packed view depth.
@@ -3552,6 +3579,8 @@ it('renders preview views', async () => {
   scene.setInfrastructure(infra);
   // Settlements from their plans; CITIES=0 draws the old town scatter.
   scene.citiesOn = process.env.CITIES !== '0';
+  // The kit from the disk: Node does not fetch a file.
+  scene.grown.readKit = async (id) => readKit(id)?.kit ?? null;
   scene.cities.setWorld({
     graph: built.graph,
     radius: params.radius,
@@ -3559,12 +3588,14 @@ it('renders preview views', async () => {
     height: global.height,
     lake: global.finish.drainage.lakeDepth,
     n: global.n,
+    freeboard: (i, keys) => synth.freeboard(keys, synth.highWater(i)),
+    highWater: (i) => synth.highWater(i),
     biomeOf: (i) => built.world.maps.biome[built.graph.settlements.cells[i]!] ?? 0,
     rivers: riverIndex.segments,
     ...(riverIndex instanceof WaterIndex
       ? { brooks: (c, reach) => riverIndex.source.brooks(c, reach, params.radius) }
       : {}),
-    recordOf: recordsOf(infra.sites),
+    recordOf: recordsOf(infra.sites, hamletRecords(infra)),
     roads: infra.roadLines,
   });
   // The bridge kit and the carved tunnels along the alignments.
@@ -5086,9 +5117,13 @@ it('renders preview views', async () => {
           si = i;
         }
       }
+      const shore = await shoreTiles(gateWorld, si, (i, keys) =>
+        synth.freeboard(keys, synth.highWater(i)),
+      );
+      const water = shore ? shoreWater(shore) : undefined;
       gateView = v.gate
-        ? gateStation(gateWorld, si, built.seed, params.radius, v.gate)
-        : greenStation(gateWorld, si, built.seed, params.radius);
+        ? gateStation(gateWorld, si, built.seed, params.radius, v.gate, water)
+        : greenStation(gateWorld, si, built.seed, params.radius, water);
       if (!gateView) {
         console.log(`${v.name}: no road leaves the ring of settlement ${si}; skipped`);
         continue;
@@ -5469,8 +5504,28 @@ it('renders preview views', async () => {
       const placed = scene.beforeDraw as ((eye: Vec3d) => void) | null;
       scene.beforeDraw = (eye) => {
         placed?.(eye);
-        // At time 0 in every frame, so that a still is the same each time.
-        waterSurface.update(eye, 0);
+        if (waterWind) {
+          const [speed = 0, toward = 90] = waterWind;
+          const { east, north } = localFrame(eye.clone().normalize());
+          waterSurface.wind = east
+            .scale(speed * Math.sin(toward * DEG))
+            .addScaled(north, speed * Math.cos(toward * DEG));
+        }
+        // At time 0 in every frame but a film's, so that a still is the same each time.
+        waterSurface.update(waterEye.copy(eye), waterClock);
+      };
+    } else if (process.env.WATER_TIDE) {
+      const placed = scene.beforeDraw as ((eye: Vec3d) => void) | null;
+      scene.beforeDraw = (eye) => {
+        placed?.(eye);
+        scene.paintTide(eye, waterTides[0]!);
+      };
+    }
+    if (waterMist) {
+      const placed = scene.beforeDraw as ((eye: Vec3d) => void) | null;
+      scene.beforeDraw = (eye) => {
+        placed?.(eye);
+        waterMist.update(eye, 0);
       };
     }
     scene.volumetrics.reset();
@@ -5537,6 +5592,11 @@ it('renders preview views', async () => {
       if (idle && s.settling > 0) held++;
       stable = idle && (s.settling === 0 || held > 60) && sig === last ? stable + 1 : 0;
       last = sig;
+      if (f === 399)
+        console.log(
+          `${v.name}: did not settle: terrain ${s.pending}, settling ${s.settling}, trees ${scene.forest.stats.pending}, ` +
+            `towns ${scene.cities.stats.pending} (grown ${scene.grown.stats.pending}), cover ${scene.groundCover.stats.pending}`,
+        );
     }
     // COVER_COUNT=r1,r2 (the WP-2.79 follow-up, D-388): the cover items round the observer's
     // spot within each radius (m) along the ground, the bushes apart, printed per view.
@@ -6205,6 +6265,46 @@ it('renders preview views', async () => {
             `${w.built} tiles built, per tile ground ${ms(w.ms.ground)}, cells ${ms(w.ms.cells)}, ` +
             `mesh ${ms(w.ms.mesh)} ms`,
         );
+      }
+      if (waterSurface && waterFilm) {
+        const [frames = 1, fps = 20, from = 0, to = frames] = waterFilm;
+        const [tide0, tide1 = tide0] = waterTides;
+        const f0 = performance.now();
+        for (let f = 0; f < to; f++) {
+          // The clock takes at most 0.1 s per frame, which every rate from 10 on stays under.
+          waterClock += 1000 / fps;
+          if (waterMist) waterMist.clock += 1 / fps;
+          if (tide0 !== undefined)
+            waterSurface.tide = tide0 + ((tide1! - tide0) * f) / Math.max(1, frames - 1);
+          if (f < from) {
+            waterSurface.update(waterEye, waterClock);
+            continue;
+          }
+          scene.render(0);
+          await gpu.finish();
+          writeFileSync(
+            file.replace(/\.png$/, `-f${String(f).padStart(4, '0')}.png`),
+            encodePng(width, height, await head.readRgb()),
+          );
+        }
+        const each = (performance.now() - f0) / Math.max(1, to - from);
+        console.log(`  ${v.name}: film frames ${from} to ${to}, ${each.toFixed(0)} ms each`);
+      }
+      if (waterMist) {
+        const s = waterMist.stats;
+        console.log(
+          `  waterfall mist: ${s.drawn} of ${s.near} falls near, ${s.cards} cards, ${s.ms.toFixed(2)} ms`,
+        );
+        // MIST_FRAMES=40.2,40.4: the view again at these seconds of the mist's clock.
+        const kept = waterMist.clock;
+        for (const at of env('MIST_FRAMES', '').split(',').filter(Boolean)) {
+          waterMist.clock = Number(at);
+          scene.render(0);
+          await gpu.finish();
+          const name = file.replace(/\.png$/, `-t${at}.png`);
+          writeFileSync(name, encodePng(width, height, await head.readRgb()));
+        }
+        waterMist.clock = kept;
       }
       if (process.env.REVIEW) writeReviewPlace(String(seed), v.name, scene.observer);
       // WP-2.110a: the still's depth and sky mask beside it, so a shot's image and its

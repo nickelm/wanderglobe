@@ -3,7 +3,8 @@
  *
  * What Nornir's historian and director read: the coarse fields of `WorldGraphInput`, the
  * `WorldGraph`, and the one height function for execution (`HeightService`, `LayeredGround`,
- * `lineOfSight`), with what builds them from a seed. `tests/contract.test.ts` imports only this
+ * `lineOfSight`), with what builds them from a seed; and what the historian writes for a
+ * settlement, its `SettlementPast` (D-1176), with the rock kinds its building stone is named by. `tests/contract.test.ts` imports only this
  * entry and pins three things: the types (through its fixtures), the surface (the names this
  * entry exports) and the values (the digests for seeds 1983, 4 and 7 at `GENERATOR_VERSION`).
  * A change to any of the three needs Niklas's approval, named in the commit.
@@ -18,8 +19,15 @@ export {
   NO_INTERIORS,
   terrainEditsFor,
 } from '../world/edits';
+export { RockKind } from '../world/geology/rocks';
 export type { WorldGraph } from '../world/graph/graph';
 export type { WorldGraphInput } from '../world/graph/input';
+export type {
+  FoundingKind,
+  PastEvent,
+  PastEventKind,
+  SettlementPast,
+} from '../world/settlements/grown/types';
 export { buildWorld } from '../world/worldBuild';
 export type { BuiltWorld } from '../world/worldBuild';
 export { DEFAULT_PLANET_PARAMS } from '../world/params';

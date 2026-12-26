@@ -9,12 +9,17 @@
   type BuiltWorld
   COARSE_RESOLUTION
   DEFAULT_PLANET_PARAMS
+  type FoundingKind
   GENERATOR_VERSION
   GroundLayers
   HeightService
   LayeredGround
   NO_INTERIORS
+  type PastEvent
+  type PastEventKind
   type PlanetParams
+  RockKind
+  type SettlementPast
   Vec3d
   type WorldGraph
   type WorldGraphInput
@@ -431,6 +436,7 @@
   type PhaseEvent
   type PutSolid
   type QueryObstacles
+  type QueryTide
   ROCK_KIND_NAMES
   type RayAnswer
   type RayHit
@@ -448,6 +454,7 @@
   type StandBlock
   type SurfaceAnswer
   type ThunderEvent
+  type TideCoast
   type TileGroundOptions
   WALK_FIELD
   WATER_CLASS
@@ -500,6 +507,41 @@
   walkFieldOf
   walkInline
   weatherState
+@nickelm/wanderglobe/settlements
+  type ExportedFeature
+  type FoundingKind
+  type GameBuilding
+  type GameDoor
+  type GamePlace
+  type GameShop
+  type GameSpawn
+  type GameStand
+  type GroundPatch
+  type GrowOptions
+  type GrownDetail
+  type GrownPlan
+  type House
+  type HouseState
+  type HouseType
+  PACKS
+  type PackedPlan
+  type PastEventKind
+  type PlaceKind
+  SPECIALTIES
+  type SettlementExport
+  type SettlementGame
+  type SettlementInput
+  type SettlementPast
+  type Spot
+  Style
+  type StylePack
+  Tier
+  defaultPast
+  exportSettlement
+  growSettlement
+  packForStyle
+  settlementGame
+  specialtiesOf
 @nickelm/wanderglobe/profiles
   DEVICE_PROFILE
   ENGINE_MODULES
@@ -572,6 +614,8 @@
   WaterSurface
   type WaterSurfaceOptions
   type WaterSurfaceStats
+  WaterfallMist
+  type WaterfallMistStats
   WeatherFeed
   type WorldCameraMode
   WorldMapScene
@@ -579,6 +623,7 @@
   WorldScene
   WorldSceneSettings
   attachWaterSurface
+  attachWaterfallMist
   castShadows
   describeAdapter
   drawnGround
@@ -672,6 +717,7 @@
   PLACE_SOURCES
   PORTAL_VIEW
   type Place
+  type PlaceClock
   type PlaceKind
   type PlaceSource
   type PlaceView
@@ -699,6 +745,7 @@
   bridgeView
   camOf
   classifyAdapter
+  clockTime
   comparePackages
   enableSagaStudy
   eyeOf

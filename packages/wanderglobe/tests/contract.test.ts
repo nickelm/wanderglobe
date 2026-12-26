@@ -31,13 +31,85 @@ import {
   HeightService,
   LayeredGround,
   NO_INTERIORS,
+  RockKind,
   Vec3d,
   buildWorld,
   terrainEditsFor,
 } from '@nickelm/wanderglobe/contract';
-import type { BuiltWorld, WorldGraph, WorldGraphInput } from '@nickelm/wanderglobe/contract';
+import type {
+  BuiltWorld,
+  FoundingKind,
+  PastEvent,
+  PastEventKind,
+  SettlementPast,
+  WorldGraph,
+  WorldGraphInput,
+} from '@nickelm/wanderglobe/contract';
 import { graphFingerprint } from './helpers/syntheticWorld';
 import { surfaceListing } from './surface/listing';
+
+/** A settlement's past as the historian writes it (D-1176). */
+interface FrozenPast {
+  founded: number;
+  presentYear: number;
+  founding:
+    | 'ford'
+    | 'harbor'
+    | 'cove'
+    | 'river bank'
+    | 'hilltop'
+    | 'open ground'
+    | 'crossroads'
+    | 'mine'
+    | 'shrine'
+    | 'mill'
+    | 'spring';
+  because: string;
+  builders: string;
+  people: string;
+  stone: RockKind;
+  wealth: number;
+  trades: { good: string; weight: number }[];
+  state: 'thriving' | 'declining' | 'ruined';
+  population: { year: number; people: number }[];
+  events: {
+    year: number;
+    kind:
+      | 'fire'
+      | 'siege'
+      | 'sack'
+      | 'boom'
+      | 'decline'
+      | 'abandoned'
+      | 'refounded'
+      | 'plague'
+      | 'flood'
+      | 'monument'
+      | 'seat'
+      | 'road';
+    weight: number;
+    text: string;
+  }[];
+}
+type Same<A, B> = [A, B] extends [B, A]
+  ? [keyof A, keyof B] extends [keyof B, keyof A]
+    ? true
+    : false
+  : false;
+const PAST: SettlementPast = {
+  founded: 0,
+  presentYear: 600,
+  founding: 'ford',
+  because: 'The road crosses the river here.',
+  builders: 'north',
+  people: 'north',
+  stone: RockKind.Granite,
+  wealth: 0.5,
+  trades: [{ good: 'ale', weight: 1 }],
+  state: 'thriving',
+  population: [{ year: 0, people: 40 }],
+  events: [{ year: 200, kind: 'fire', weight: 0.4, text: 'A fire took the high street.' }],
+};
 
 /** The seeds the contract is pinned at (P-046, D-601). */
 const SEEDS = [1983, 4, 7] as const;
@@ -93,8 +165,8 @@ type FrozenInput = Pick<
   | 'lithology'
 >;
 
-/** The generator version the digests were taken at (WP-2.110d; 32 at WP-2.111, D-668, 34 at WP-2.112b, D-671, 35 at WP-2.133, 36 and 38 at WP-2.64b, the digests unchanged each time; 39 at D-1003, with the graph's below; 40 at D-1010 and 41 at WP-2.167, the digests unchanged). */
-const PINNED_VERSION = 41;
+/** The generator version the digests were taken at (WP-2.110d; 32 at WP-2.111, D-668, 34 at WP-2.112b, D-671, 35 at WP-2.133, 36 and 38 at WP-2.64b, the digests unchanged each time; 39 at D-1003, with the graph's below; 40 at D-1010, 41 at WP-2.167 and 42 at D-1055, the digests unchanged). */
+const PINNED_VERSION = 42;
 
 /**
  * The pinned digests, taken 2026-12-15 at `PINNED_VERSION`. They move only
@@ -203,6 +275,7 @@ describe('the frozen data contract with phase 3 (WP-2.110d)', () => {
       'HeightService',
       'LayeredGround',
       'NO_INTERIORS',
+      'RockKind',
       'Vec3d',
       'buildWorld',
       'lineOfSight',
@@ -216,6 +289,18 @@ describe('the frozen data contract with phase 3 (WP-2.110d)', () => {
     // a name. Beyond `/contract` (frozen above, D-680) a change is not a contract
     // change; the listing makes it visible, as P-049's published surface asks.
     await expect(surfaceListing()).toMatchFileSnapshot('./surface/entries.txt');
+  });
+
+  it("freezes a settlement's past (D-1176, approved by Niklas on 2026-12-26)", () => {
+    // Both ways: a field that arrives, leaves or changes its type fails the type check.
+    const past: FrozenPast = PAST;
+    const back: SettlementPast = past;
+    const kinds: Same<FoundingKind, FrozenPast['founding']> = true;
+    const events: Same<PastEventKind, FrozenPast['events'][number]['kind']> = true;
+    const event: Same<PastEvent, FrozenPast['events'][number]> = true;
+    const whole: Same<SettlementPast, FrozenPast> = true;
+    expect([kinds, events, event, whole]).toEqual([true, true, true, true]);
+    expect(back.stone).toBe(RockKind.Granite);
   });
 
   it('reads the input through the frozen fields', () => {

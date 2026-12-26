@@ -668,8 +668,8 @@ export function surfaceSampler(
   const scale = 2 ** (src.key.level - t.level);
   const lambdas = renderDetailOctaves(level, opts.radius);
   const R = opts.radius;
-  // A parent coarser than the channels' sections draws none of them.
-  const grade = opts.edits?.forTile(t, level >= CHANNEL_SECTION.minLevel) ?? null;
+  // A parent coarser than the channels' sections draws none of them, nor the operators finer than it.
+  const grade = opts.edits?.forTile(t, level >= CHANNEL_SECTION.minLevel, level) ?? null;
   // Layer 0 (WP-2.101a): the data and the render detail read where the ground came from; the
   // parent's page (a coarser surface at or above the finest bake) stays unmoved, as the kernel
   // reads it.
@@ -828,6 +828,12 @@ export type SurfaceSampler = ((
   river: () => number;
 };
 
+/** A tile's drawn surface under a direction. */
+export type FacetSampler = ((dir: Readonly<Vec3d>) => number) & {
+  /** How far the ground lies under the water drawn at the last point read (m), 0 on dry facets. */
+  depth: () => number;
+};
+
 /**
  * The surface a tile's mesh draws at morph 1 under a direction (displayed height before
  * exaggeration: the sea flat at 0, a lake at its level): the triangle of its vertex grid that
@@ -836,15 +842,14 @@ export type SurfaceSampler = ((
  * Where the walker stands on the finest level's 3 m facets, its feet are on this surface.
  * `dir` must lie in tile `t`; `data` is its data tile. Vertex heights are cached per sampler.
  */
-export function facetSampler(
-  t: TileKey,
-  data: TileData,
-  opts: MeshOptions,
-): (dir: Readonly<Vec3d>) => number {
+export function facetSampler(t: TileKey, data: TileData, opts: MeshOptions): FacetSampler {
   const own = surfaceSampler(t, t.level, data, opts);
   const lake = lakeSampler(t, data);
   const n = TILE_SEGMENTS * (1 << t.level);
   const cache = new Map<number, number>();
+  /** The water's depth at the wet vertices, and at the last point read. */
+  const depths = new Map<number, number>();
+  let deep = 0;
   const lift = t.level === MAX_TILE_LEVEL ? (opts.finestLift ?? null) : null;
   const d = new Vec3d();
   const vertex = (i: number, j: number): number => {
@@ -854,6 +859,7 @@ export function facetSampler(
       seamDirection(t.face, t.x * TILE_SEGMENTS + i, t.y * TILE_SEGMENTS + j, n, d);
       const ground = own(i * STEP, j * STEP, d);
       h = displayHeight(ground, Math.max(own.river(), lake(i * STEP, j * STEP)));
+      if (h > ground) depths.set(k, h - ground);
       // The finest level's lift on dry land (WP-2.64a), as the vertex stage adds it.
       if (lift && ground > 0.5 && h <= ground + 0.01) h += lift(d);
       cache.set(k, h);
@@ -861,7 +867,8 @@ export function facetSampler(
     return h;
   };
   const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
-  return (dir) => {
+  const depth = (i: number, j: number) => depths.get(j * V + i) ?? 0;
+  const at = (dir: Readonly<Vec3d>): number => {
     directionToCubeFace(dir, uv);
     const fx = uv.u * n - t.x * TILE_SEGMENTS;
     const fy = uv.v * n - t.y * TILE_SEGMENTS;
@@ -869,10 +876,16 @@ export function facetSampler(
     const j = Math.min(TILE_SEGMENTS - 1, Math.max(0, Math.floor(fy)));
     const a = fx - i;
     const b = fy - j;
-    if (a >= b)
-      return (1 - a) * vertex(i, j) + (a - b) * vertex(i + 1, j) + b * vertex(i + 1, j + 1);
-    return (1 - b) * vertex(i, j) + a * vertex(i + 1, j + 1) + (b - a) * vertex(i, j + 1);
+    if (a >= b) {
+      const h = (1 - a) * vertex(i, j) + (a - b) * vertex(i + 1, j) + b * vertex(i + 1, j + 1);
+      deep = (1 - a) * depth(i, j) + (a - b) * depth(i + 1, j) + b * depth(i + 1, j + 1);
+      return h;
+    }
+    const h = (1 - b) * vertex(i, j) + a * vertex(i + 1, j + 1) + (b - a) * vertex(i, j + 1);
+    deep = (1 - b) * depth(i, j) + a * depth(i + 1, j + 1) + (b - a) * depth(i, j + 1);
+    return h;
   };
+  return Object.assign(at, { depth: () => deep });
 }
 
 /**

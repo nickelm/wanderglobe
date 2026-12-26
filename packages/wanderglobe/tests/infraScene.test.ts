@@ -17,6 +17,7 @@ import {
   townRadiusToward,
   urbanRadius,
 } from '../src/render/world/infra/infraScene';
+import { recordsOf } from '../src/render/world/city/cityLayer';
 import { LIGHT_LEVEL, LightTables } from '../src/render/world/infra/roadShading';
 import { SURFACE_CODES } from '../src/render/world/infra/causeways';
 import { decodeSegmentWidth, RiverTables } from '../src/render/common/water/riverTables';
@@ -198,6 +199,57 @@ describe('InfraScene from a generated world', () => {
     }
   });
 
+  it("lists the hamlets' ground in the finest tier alone, and every light there too", () => {
+    const first = hamletStart(w.graph.settlements);
+    const towns = scene.lights.length / 8;
+    const count = scene.hamlets.length / 8;
+    expect(count).toBe(w.graph.settlements.population.length - first);
+    const lights = new LightTables(scene.lights, R, undefined, undefined, scene.hamlets);
+    expect(lights.info.length).toBe((towns + count) * 4);
+    const listed = (i: number, d: Vec3d, level: number): boolean => {
+      const range = lights.rangeFor(tileForDirection(d, level));
+      return lights.lists.subarray(range.start, range.start + range.count).includes(i);
+    };
+    const recordOf = recordsOf(scene.sites, { first, record: towns, count });
+    for (let k = 0; k < count; k += 11) {
+      const o = (first + k) * 3;
+      const at = new Vec3d(
+        ...(w.graph.settlements.points.subarray(o, o + 3) as unknown as [number, number, number]),
+      );
+      const i = recordOf(first + k);
+      expect(i).toBe(towns + k);
+      expect(listed(i, at, 9)).toBe(true);
+      expect(listed(i, at, 4)).toBe(false);
+    }
+    // A town's light is in every fine tile it reaches, not in its own alone.
+    for (let i = 0; i < towns; i += 7) {
+      const at = new Vec3d(
+        scene.lights[i * 8]!,
+        scene.lights[i * 8 + 1]!,
+        scene.lights[i * 8 + 2]!,
+      );
+      const { east, north } = localFrame(at);
+      const r = scene.lights[i * 8 + 3]! / R;
+      for (const [x, y] of [
+        [0, 0],
+        [0.5, 0.2],
+        [-0.7, 0.7],
+        [0, -1],
+      ] as const)
+        expect(
+          listed(
+            i,
+            at
+              .clone()
+              .addScaled(east, x * r)
+              .addScaled(north, y * r)
+              .normalize(),
+            9,
+          ),
+        ).toBe(true);
+    }
+  });
+
   it('gives towns and industry a built-up patch inside their light', () => {
     const count = scene.lights.length / 8;
     let towns = 0;
@@ -273,14 +325,20 @@ describe('the mouths’ tree clearings', () => {
       .clone()
       .cross(ap.points[7]!.clone().sub(ap.points[5]!).normalize())
       .normalize();
-    const side = mid.clone().addScaled(acrossMid, 22 / SAMPLE_R).normalize();
+    const side = mid
+      .clone()
+      .addScaled(acrossMid, 22 / SAMPLE_R)
+      .normalize();
     expect(scene.isClear(side)).toBe(false);
     // Past the cut's end, across the road that continues there: the mouth's
     // capsules end with the cut, and the road's own verge is narrower than this.
     const last = ap.points.at(-1)!;
     const out = last.clone().sub(ap.points.at(-2)!).normalize();
     const acrossEnd = last.clone().cross(out).normalize();
-    const past = last.clone().addScaled(acrossEnd, 22 / SAMPLE_R).normalize();
+    const past = last
+      .clone()
+      .addScaled(acrossEnd, 22 / SAMPLE_R)
+      .normalize();
     expect(scene.isClear(past)).toBe(false);
   });
 });

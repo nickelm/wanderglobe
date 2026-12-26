@@ -18,7 +18,10 @@ import type { Challenge, Triple } from './types';
 
 /** The player as the attempt sees them. */
 export interface Climber {
-  /** The body's unit direction, its feet over the sea and its eyes over its feet (m). */
+  /**
+   * The body's unit direction, its feet over the mean sea, or a swimmer's water where that lies
+   * higher, and its eyes over them (m).
+   */
   spot: Readonly<Vec3d>;
   feet: number;
   eye: number;
@@ -114,7 +117,7 @@ export class Attempt {
     if (!this.open) return false;
     if (who.dead) return this.finish(t, 'failed', 'death');
     if (this.atTop(who.spot, who.feet)) return this.finish(t, 'reached');
-    const eyes = { dir: who.spot, height: Math.max(0, who.feet) + who.eye };
+    const eyes = { dir: who.spot, height: who.feet + who.eye };
     // The phase holds night until dawn, so a clock that jumped past nightfall is caught too; one
     // that jumped a whole night is caught by the village's own nightfall, with the climb's margin.
     if (isNight(this.sun, t, eyes) || t > this.rec.nightfall + HIGHEST_GAIN)

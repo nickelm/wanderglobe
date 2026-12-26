@@ -78,6 +78,8 @@ export const Ground = {
   /** A common green: an arena's field, a fair ground. */
   Green: 7,
   Cemetery: 8,
+  /** The crofts and commons of a settlement that grew (P-065): grass, without the parcels' checker. */
+  Croft: 9,
 } as const;
 export type Ground = (typeof Ground)[keyof typeof Ground];
 
@@ -206,6 +208,8 @@ export interface SettlementInput {
   brooks?: { points: number[]; halfWidth: number }[];
   coasts: Polyline[];
   port: boolean;
+  /** What a city is known for, a good no neighboring city shares (`specialties.ts`). */
+  specialty?: string;
   /** Sites to realize as specific complexes; none by default. */
   anchors?: SiteAnchor[];
   ground: SettlementGround;

@@ -52,6 +52,7 @@ interface Kept {
   lift: number;
   edits: TerrainEdits | null;
   residual: number;
+  version: number;
   facets: FacetTile;
   lake: (sx: number, sy: number) => number;
 }
@@ -89,10 +90,16 @@ export function drawnGround(terrain: DrawnTiles): GroundSource {
     const lift = terrain.liftVersion;
     const edits = terrain.currentWorld?.edits ?? null;
     const residual = edits?.residualVersion ?? 0;
+    const version = edits?.version ?? 0;
     const k = FacetCache.key(t.face, t.x, t.y);
     const e = cache.get(
       k,
-      (c) => c.data === data && c.lift === lift && c.edits === edits && c.residual === residual,
+      (c) =>
+        c.data === data &&
+        c.lift === lift &&
+        c.edits === edits &&
+        c.residual === residual &&
+        c.version === version,
     );
     if (e) return e;
     const opts = terrain.meshOptions(true);
@@ -113,7 +120,7 @@ export function drawnGround(terrain: DrawnTiles): GroundSource {
       },
       seamDirection,
     );
-    return cache.set(k, { data, lift, edits, residual, facets, lake });
+    return cache.set(k, { data, lift, edits, residual, version, facets, lake });
   };
 
   return {

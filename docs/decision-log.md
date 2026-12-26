@@ -6686,6 +6686,14 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 
 **Rationale** The brief asks for a separate module that touches no other rendering code. Drawing over the painted water keeps the terrain's shader as it is, and hides the wait while sheets are built. The price is that water is shaded twice, and that the tide only seems to go out. Both end when the terrain leaves its own water out, which is a change to the terrain's shader and Niklas's to order.
 
+**Since** 2026-12-25 the terrain gives way at low tide (its painted sea sinks to the bed, `water/seaLevel.ts`), so the tide does go out; the app draws the layer by itself on computers, `?waterSurface=0` without it, and leaves it off on phones and tablets; and a worker builds the sheets. The water is still shaded twice.
+
+**Decided** 2026-12-25 (Niklas: "Yes, let the walking rules follow the tide"), on the recommendation that they do so on every device, phones included, so that one world has one rule. `WorldQuery` takes the world's clock and moves its water as the sheet moves (`src/world/query/tide.ts`), so a flat is walked on at low tide and swum over at high. Where the layer is not drawn, the painted sea sinks and rises with the tide, and at high tide it covers the low ground within 1.5 km of the sea. The ground's height, the stored walkability and the obstacles stay as they were, and so does every query without a clock.
+
+**Followed up** 2026-12-26 (Niklas, 2026-12-25: "Continue with waterfall mist and rainbows after this"). Mist, spray and a rainbow stand at every fall of the plan, a second layer that comes with this one (`?waterMist=1` or `0`; `src/render/world/water/mist/`, `docs/water/waterfall-mist.md`). The cloud's height follows the cube root of the falling water's power, and the bow stands where the sun is low behind the viewer. It is drawn as thin cards with the water's own brushwork, not as the solid puffs of smoke and steam; the style guide says so.
+
+**Followed up** 2026-12-26 (Niklas, 2026-12-25: "Then continue with breaking waves, ripples and reflections after that"). Rows of waves come in to the shore, break and run up the sand, as high as the open water before it and the wind allow, and they follow the tide (`breakers.ts`, `shoreField.ts`); wind roughens the surface and rain rings it (`ripples.ts`); smooth water mirrors the banks and trees on the screen, and white water does not (`mirror.ts`). `docs/water/water-surface.md` describes them.
+
 ### D-1010 · 2026-12-23 · holds · The water plan is made in a worker, and may differ in its last bits between browsers
 
 **Decision** `openWorld` makes the plan in a worker, which hands the finished index over as plain arrays; without workers the main thread makes it. The plan is equal in every bit to one made in place. It uses the language's `sin`, `cos`, `exp`, `log` and powers, as the rest of the generator does, although engines round them differently in the last bit and the migration of meanders amplifies the difference: Node 22 and Chromium 159 give seed 1983 plans with a different number of segments.
@@ -6924,6 +6932,10 @@ Niklas's brief of 2026-12-23: make rivers, streams, lakes and coasts carve the t
 **Question** (WP-2.167 (d)). A stream that falls down a great wall shows a row of bumps beside it, at the first great cliff of WP-2.167 more strongly than before. When are they fixed? **Recommendation.** With the waterfalls.
 
 **Decided** 2026-12-24 (Niklas: "Yes sign off on 2.167 with these recommendations."). Holds as recommended.
+
+**Followed up** 2026-12-26 (Niklas: "Yes, add the ground fix after step 1"; "Yes, fix the shore towns together with the bumps."). Generator 42 has both. The bumps: where a stream's reach and the next fall about as steeply, the banks' level runs on past their node as the water does, and down a wall the level strip beside the water narrows to nothing (`EX_FLAGS.runsUp`, `runsDown`, `water/channelSection.ts`). The shore towns: a settlement near water plans on the shore that is drawn, which it asks of the tile kernel (`settlements/shore.ts`), and the kernel holds the ground round every settlement's middle over high water, within 0.35 built-up radii and 50 m, at most 250 m, fading out over 200 m more (`SHORE_HOLD`, `gpu/tileSynth.ts`). The contract's digests are unchanged, and so are the graph's settlements and links; the water's places and the bridges' widths follow the plan, as they do with every plan. Measured on the settlements near water, before and after: on seed 1983 1,230 of 14,046 buildings stood in water and 8 of 15,687 do now, by 2 to 22 cm, and 104 empty settlements have buildings (79 on lakes the global grid has and the drawn ground has not); on seed 4 1,422 of 15,698 and 2 of 16,471, and 47 filled, while nine on the waterline over both seeds (76 buildings, all but five in water) are empty now. Settlements whose place lies in deep or open water stay empty. The hold first reached 1.15 built-up radii and further, and filled the coves in front of towns; Niklas wanted the water back ("having water by a city is a good idea ... We need to have harbor cities of course."). The narrower hold leaves 96% of the sea within 1.6 radii of these settlements on seed 1983 and 93% on seed 4 (99% and 98% at towns and cities), where the first left 85% on seed 1983, for 289 and 444 fewer buildings. A port's quays now lie on the shore of the sea or a lake where a block reaches it, and on a river's bank only without one (`settlements/districts.ts`). Roads near these shores and streams take other lines. What remains of the bumps is fine teeth and a gully up to 17 m deep beside some falls.
+
+These counts are the ward planner's, taken before the grown settlements (P-065) joined the branch. The Nordic and Western settlements grow instead, on a patch of the drawn ground that counts ground up to high water as water (`TileSynthesizer.highWater`): none of their 24,656 buildings near water on seed 1983 and 21,340 on seed 4 stands in water by that patch, where the mean sea alone would leave 616 of seed 1983's under high water, in 22 places. A track that the graph leads out over a bay now ends at its shore, as a road does (`grown/streets.ts`); its bed had dug one house's corner below the sea. That changes 133 of seed 1983's 477 grown plans, most of them only over water. Grown towns stand farther from the sea than ward towns (seed 1983: a median of 196 m to the nearest building against 111 m), and of the 20 grown ports there two are founded as harbors and seven have a quay: where a port is founded belongs to WP-2.201.
 
 ### D-1065 · 2026-12-25 · holds · The numbers of the slower swings
 
@@ -7569,3 +7581,115 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 **Question** (P-067 (6)). Where do the four packages stand in the world track's order? **Recommendation.** WP-2.191, the tracks, right after WP-2.174b, whose queue it uses; WP-2.192 to WP-2.194, the net, after WP-2.124b and WP-2.168. The trails and mesa country stay first.
 
 **Decided** 2026-12-25 (Niklas: "Accept P-067 with your recommendations"). Holds as recommended.
+
+## The grown settlements (2026-12-25)
+
+Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). The brief decides the architecture, the stages and the look; the entries below are what it left open. He signed the package off on 2026-12-26, and WP-2.207 (D-1183, D-1184, D-1186 to D-1189) the same day. WP-2.207 was WP-2.203 on its branch, a number `main` took first.
+
+### D-1170 · 2026-12-25 · holds · A settlement kit made by Blender scripts ships in the engine
+
+**Decision.** The engine loads one GLB per style pack from `assets/kits/`, made by Python scripts in `tools/settlementKit/` that Blender runs headless. This amends D-014 and D-698 for the settlement kit alone; every other engine model stays a JSON spec. The parts carry geometry, material slots and vertex colors, and no image textures. **Rationale.** The brief asks for Blender and for committed GLBs. The scripts keep the parts generated and reviewable as text, which was D-014's reason. By Rule 16's test another game on this world would want its towns, so the kit is the engine's.
+
+### D-1171 · 2026-12-25 · holds · `medieval-north` serves the Nordic and Western styles
+
+**Decision.** Settlements of `Style.Nordic` and `Style.Western` use the grown generator with `medieval-north`. Mediterranean, Arid and Tropical keep today's planner and look. **Rationale.** No city on seed 1983 is Nordic, and the brief wants a city. The two styles cover 97% of its settlements. `Style` itself does not change (D-171), so the historian's mapping stays valid. **Cost.** Western cities in a savanna get thatch and turf until the south has a pack.
+
+### D-1172 · 2026-12-25 · holds · Settlement ground joins the live edit stack
+
+**Decision.** `EditStack.adopt` adds a settlement's operators when its plan arrives, and the terrain rebuilds only the tiles they reach, drawing the old ones meanwhile. Plans read the ground without any settlement's edits, so the order of arrival cannot matter. **Rationale.** Planning 2,934 settlements at world open would need some 2,900 fine tiles first, minutes on this machine. Planning only a chosen few would make the ground depend on the list. **Limit.** A reader far from the camera sees the ground without a settlement's edits until that settlement is planned.
+
+### D-1173 · 2026-12-25 · holds · Steps are parts that stand on a ramp
+
+**Decision.** The edits lay a smooth ramp under a flight of steps, and the kit's steps stand on it. This is D-505's option (b). **Rationale.** The terrain mesh is 3 m at its finest and cannot draw a tread.
+
+### D-1174 · 2026-12-25 · holds · Retaining walls stay low
+
+**Decision.** A retaining wall is at most 2.5 m high; a greater drop takes two walls or a house with a lower story. **Rationale.** D-745 switched the road kit's walls off because they read as dark monoliths.
+
+### D-1175 · 2026-12-25 · holds · The engine makes a past where no historian gives one
+
+**Decision.** `SettlementPast` is an optional input. Without it the engine derives one from the site and the seed, on its own random stream. It follows the record on `claude/quirky-noether-jmjqxs` field by field, and adds wealth, trades and fires. It is on neither the world graph nor `/contract` (D-601, D-680). **Rationale.** The historian is not on `main`, and a game without a history still needs towns.
+
+### D-1176 · 2026-12-25 · holds · `SettlementPast` joins the contract
+
+**Question.** P-047 says the historian's record types join `/contract` when its writer arrives. Should `SettlementPast` go with them? **Today.** It is exported beside the generator. **Recommendation.** Yes, when the historian merges, in one commit with its `WorldGiven`.
+
+**Decision** (Niklas, 2026-12-26). Yes. **Consequences.** `/contract` exports the types `SettlementPast`, `PastEvent`, `PastEventKind` and `FoundingKind`, and `RockKind`, which names the building stone. They join now, ahead of the historian's merge, since its code may import the engine through the contract only. `tests/contract.test.ts` pins their shape; the digests and `GENERATOR_VERSION` did not move.
+
+### D-1177 · 2026-12-25 · holds · The `modern` pack is a test fixture
+
+**Decision.** `modern` lays a grid of gray boxes and is reachable from tests and tools only. **Rationale.** The brief asks for it as a proof of the interface; D-043 and D-171 keep modern content out of every world.
+
+### D-1178 · 2026-12-25 · holds · Streets and inns get plain English names from facts of the plan
+
+**Decision.** "Ford Street", "Steep Steps", "the Lame Heron": words come from the pack's lists and from what stands there, never from syllables, and each name carries its reason and a stable key. **Rationale.** P-053 wants every name to have provenance, and lets the game's names lie over the engine's by key.
+
+### D-1179 · 2026-12-25 · holds · The ids of this package are reserved on its branch
+
+**Decision.** P-065, WP-2.190 and D-1170 to D-1199 stand in `TODO.md` on `claude/determined-shannon-sj1739` alone. **Rationale.** D-133 reserves by a push to `main`; the brief says never to push there. The numbers leave a gap above every id in use on 2026-12-25.
+
+### D-1180 · 2026-12-25 · holds · The settlements get an entry of their own
+
+**Decision.** `@nickelm/wanderglobe/settlements` publishes the generator, the packs, the past's type and `settlementGame`: doors, shops, spawn points, the walking net, names and events on the planet. Nornir's `game` and `app` may import it; `history` may not. **Rationale.** Rule 14 lets the game layer read the generator's plain exports, and until now no entry carried them. The contract stays as it is (D-680).
+
+### D-1181 · 2026-12-25 · holds · Planted trees follow the local summer
+
+**Decision.** A settlement's trees turn by the surface temperature, raised where the warmest month stays under 14 °C, so they are green at midsummer everywhere and still turn in their fall. The forest keeps its rule. **Rationale.** In Grauvuth, at 43° north, every orchard stood red in midsummer; people plant what bears leaves where they live.
+
+### D-1182 · 2026-12-25 · holds · The map's cities grow too
+
+**Decision.** The cities planned ahead for the world map are grown on the drawn ground like any other, one at a time in the worker, and the settlements near the player go first. **Rationale.** A city drawn from the ward planner on the map would not match the town a traveler finds. **Cost.** A city takes about five seconds in the worker, against a fraction of a second before, so the map fills in more slowly after a world opens.
+
+### D-1183 · 2026-12-25 · holds · Guild halls get interiors
+
+**Question.** Do guild halls get interiors, as the inns have? (Niklas, 2026-12-25: "Eventually at least the town inns and maybe guild halls (training halls) should have interiors"). The inns have theirs in WP-2.190. **Recommendation.** Yes, as a package of its own after this one's sign-off. **What the code has.** A house type with an `interior` rule in its pack gets an open door, a room, its solids and an `enters` id in the game data (`grown/interior.ts`); the one room written is the inn's common room, and there is no guild hall type yet. **What it takes.** A type `guildhall` in the pack with its trade or calling, a rule for which settlements have one, and a second room: a sparring floor, racks, a dais for the trainer, a gallery. **Decision** (Niklas, 2026-12-26). Yes, together with D-1184, as WP-2.207, after WP-2.190's sign-off.
+
+### D-1184 · 2026-12-26 · holds · What a settlement offers an adventurer, and where
+
+**Question** (Niklas, 2026-12-26). Cities should have a purpose, so quest givers, merchants, trainers and smiths are spread throughout. His ideas: trainers in the guild hall or in open stalls and houses round the city; the mayor in the guild hall; quests on the notice boards; repairs, armor and weapons at open smithies; merchants at market stalls. **Today.** The plan has the places: shops with a type and goods, a seller's place behind each stall, squares, gates, doors, quarters, and a notice board on the square that is a prop only. Nobody stands there and nothing says who trains or gives quests. **Recommendation.** The engine names places by what they are (a forge, a notice board, a training yard, a hall's dais); the game's director gives them roles. Every village has an inn, a board, a smith and one trainer; a town has the common trainers; a city has them all, each trade in the quarter that fits it, and a specialty from its founding reason and trades that no neighbor has. The guild hall seats the mayor and the master trainer, who point to the others. **Decision** (Niklas, 2026-12-26). Yes, as recommended. **Consequences.** WP-2.207 builds the engine's part; who stands at a place, what they sell, teach and ask, is the game track's.
+
+### D-1185 · 2026-12-26 · holds · Windows go dark at bedtime, lanterns burn all night and light the street
+
+**Decision** (Niklas, 2026-12-26: "Turn off during the darkest hours? Street lamps and lanterns should probably stay lit"; approved before WP-2.190's sign-off). The windows' lighting level is the settlement's times a share that falls from 20:30 to 00:30, local solar time, to 8% and rises from 4:30 to 7:00 (`city/nightHours.ts`). A house's rule may stay up `late`: inns, gatehouses, shrines and, a little, halls. Lanterns follow the settlement's level alone, and the 16 nearest the eye light what is round them, within 11 m and mostly below their hoods (`city/lanternLights.ts`). **Rationale.** The pane's stored threshold already says at which level it lights, so an hour costs one factor and no rebuild. The light joins `PlanetLighting.localLight`, which every lit surface reads, and casts no shadows: it passes through a wall within its reach.
+
+### D-1186 · 2026-12-26 · holds · A city's specialty comes from the world graph
+
+**Decision.** Each city is known for one of 17 goods, chosen by how well the good suits the city's port, coast, river, terrain and latitude, and its four nearest cities never share it (`settlements/specialties.ts`). The largest city chooses first. **Departs from D-1184,** which named the founding reason and the trades: a settlement learns those only when it is planned, and a city would have to plan its neighbors to differ from them. The graph's facts are known at once and cost nothing. The specialty then heads the city's trades, so its past and its shops agree with it.
+
+### D-1187 · 2026-12-26 · holds · A place is two stands and a node, and its kind says what it is
+
+**Decision.** A place in the game data has a stand for who comes, a stand for who keeps it where there is one, a node of the walking net, and a kind such as `forge` or `practice yard`; no kind names a role of the game (D-1184). An id is made of the kind and a count, so the same seed gives the same ids. **Consequence.** An id lasts as long as the generator's output does; a save that holds one needs care when the generator changes.
+
+### D-1188 · 2026-12-26 · holds · Practice yards by smithies and gates
+
+**Decision.** Outdoor trainers get a small yard with a straw butt, a rack and a post: up to two by smithies and up to two inside gates. The shrine and the guild hall need none. **Rationale.** The place has to be seen from the street for a player to find it without a map marker.
+
+### D-1189 · 2026-12-26 · holds · The guild hall gets the first choice of ground
+
+**Decision.** A town's guild hall is built before the houses round it and may join up to six lots; where a lot will not hold it, further lots are tried. A hall is at least 20 m long, since the body could not pass the dais in a shorter one. **Consequence.** The hall can stand a street away from the square.
+
+## Towns on the water (2026-12-26)
+
+### D-1250 · 2026-12-26 · holds · Towns on the water: which, and where the others go
+
+**Question** (P-068). Should every suitable site become a pile village? May the settlements in deep or open water move to the nearest dry land, Eroa (15,400 people) with them, though the graph and the contract's digests change? May boats lie still at the landings until phase 8? **Recommendation.** Yes to each: calm water under 5 m with a tidal range of at most 2 m gives some 22 sites among seed 1983's 14,800 settlements, so each is still a find.
+
+**Decided** 2026-12-26 (Niklas: "1. Yes; 2. Yes; 3. Yes; 4. Yes. As you recommend."). Holds as recommended. The move belongs to P-068's second package, whose commit changes the digests.
+
+### D-1251 · 2026-12-26 · holds · Towns keep the water beside them
+
+**Question** (generator 42). The rule that holds a settlement's ground over high water (`SHORE_HOLD`, D-1055) also filled the coves inside a large town's reach, Giosrevo's among them. Should they come back?
+
+**Decided** 2026-12-26 (Niklas: "having water by a city is a good idea ... We need to have harbor cities of course."). The hold leaves the coast beside a town as it is where houses do not need the ground, within generator 42; and the jetty quarter for shore ports, P-068's third package, is wanted.
+
+### D-1252 · 2026-12-26 · holds · Harbors come right after the first pile village
+
+**Question** (P-068). In which order do its packages come? **Recommendation.** The first pile village, Salreiberg (WP-2.200), whose kit the harbors use; then quays and jetties for shore ports (WP-2.201); then the other pile villages, the settlements that move to dry land and the road ends (WP-2.202).
+
+**Decided** 2026-12-26 (Niklas: "Yes, build the harbor quays and jetties right after Salreiberg"). Holds as recommended.
+
+### D-1253 · 2026-12-26 · holds · The black wedges beside tall falls wait for the move of settlements
+
+**Question** (WP-2.162). Black wedges stand on cliffs beside tall falls, where the gorge's cut stops at a flat plane at the fall's foot (`water/channelSection.ts`; read from the code, not yet tested). The cure changes the ground, so every world regenerates. Now or later? **Recommendation.** With WP-2.202, which needs a new world version anyway.
+
+**Decided** 2026-12-26 (Niklas: "Yes, merge to main, and fix the wedges later as you recommend"). Holds as recommended.

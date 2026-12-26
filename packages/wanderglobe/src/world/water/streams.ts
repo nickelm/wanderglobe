@@ -893,6 +893,7 @@ export class StreamNetwork {
     // What the link ends in, if that is a lake, a playa or the sea.
     const rest = !this.holds[r] && height[r]! <= 0 ? 0 : still;
     let was: Vec3d | null = null;
+    let met = false;
     const curve = (s: number, out: Vec3d): Vec3d => {
       const s2 = s * s;
       const s3 = s2 * s;
@@ -987,6 +988,7 @@ export class StreamNetwork {
       L[o + LP.qbf] = q;
       m++;
       if (hit) {
+        met = true;
         if (i < n) this.stats.cutShort++;
         break;
       }
@@ -1020,7 +1022,28 @@ export class StreamNetwork {
       R,
       hash3(c, 31, this.salt),
       EX_FLAGS.stream | (wash ? EX_FLAGS.dry : 0),
+      [
+        this.slopePast(line, 1, 0),
+        met || !this.holds[r] ? NaN : this.slopePast(line, m - 2, m - 1),
+      ],
     );
+  }
+
+  /** How steeply (m/m) the ground falls along a line past its end `b`, straight on from point `a`. */
+  private slopePast(line: Float64Array, a: number, b: number): number {
+    const at = (i: number) => {
+      const o = i * LP_FIELDS;
+      return new Vec3d(line[o], line[o + 1], line[o + 2]);
+    };
+    const p = at(b);
+    const way = p.clone().addScaled(at(a), -1).normalize();
+    const reach = 40;
+    const q = p
+      .clone()
+      .addScaled(way, reach / this.radius)
+      .normalize();
+    const fall = (this.ground(p) - this.ground(q)) / reach;
+    return b === 0 ? -fall : fall;
   }
 
   /** Where the step from `a` to `b` meets a river's bank among `ids`, or null. */

@@ -2,7 +2,7 @@
 
 Session of 2026-12-23, seed 1983, branch `ccr-53dac411-bt2g4y`. Nothing went to `main`.
 
-All nine stages are done, stage 9 behind a flag that is off. Rivers have width, banks, bends, falls, rapids, deltas and estuaries, and streams run into them; landslides, moraines and beavers make lakes; the ponds on volcanic ash gave way to crater lakes and hot springs. The rules you set hold on seed 1983: no water climbs, no seam is open, no river water lies buried or floats, and the median region of 12 km is made in 80 ms of a budget of 250 ms (the slowest takes 0.35 s, spread over frames).
+All nine stages are done. Stage 9 was off by default that night; since 2026-12-25 the app draws it by itself on computers. Rivers have width, banks, bends, falls, rapids, deltas and estuaries, and streams run into them; landslides, moraines and beavers make lakes; the ponds on volcanic ash gave way to crater lakes and hot springs. The rules you set hold on seed 1983: no water climbs, no seam is open, no river water lies buried or floats, and the median region of 12 km is made in 80 ms of a budget of 250 ms (the slowest takes 0.35 s, spread over frames).
 
 Three things to know first:
 
@@ -14,111 +14,112 @@ Three things to know first:
 
 - `git switch ccr-53dac411-bt2g4y`, `npm run dev`. The world in your cache stays; its roads align once more on the first visit, because the rivers moved.
 - `?water=0` opens the world with the rivers of before, for comparison.
-- `?waterSurface=1` adds stage 9's water surface, off by default.
-- `?goto=review:0` to `?goto=review:22` open the views below in the app, in the order of this page; the Places list (L) has them under WP-2.162.
-- The pictures below are software renders without buildings, ground cover, terraces and shadows, to save time. Both sides leave out the same things.
+- Computers draw stage 9's water surface by themselves since 2026-12-25; phones and tablets keep the painted water. `?waterSurface=0` leaves the surface out, `?waterSurface=1` draws it anywhere.
+- `?goto=review:0` to `?goto=review:6` open the water surface's own views, new on 2026-12-25: a river from its bank, a waterfall's face, white water, a lake's shallow shore, a delta at low and at high tide, and a tidal flat. `?goto=review:7` to `?goto=review:29` open the views below, in the order of this page. The Places list (L) has them all under WP-2.162.
+- The pictures below are of 2026-12-23. Their views were laid out again on 2026-12-25, on generator 41's rivers, so some look another way now (`?goto=review:11`, `17`, `21`, `23` and `24`).
+- The pictures are software renders without buildings, ground cover, terraces and shadows, to save time. Both sides leave out the same things.
 
 ## Before and after
 
 ### River A, from source to delta
 
-**River A: a mountain stream near the source** (`?goto=review:0`). Near its source the river was a strip of water that followed the slope. It now winds, with a steep bank outside the bend, a gravel bar inside it and an old loop beside it.
+**River A: a mountain stream near the source** (`?goto=review:7`). Near its source the river was a strip of water that followed the slope. It now winds, with a steep bank outside the bend, a gravel bar inside it and an old loop beside it.
 
 ![River A: a mountain stream near the source, before and after](images/a1-mountain-stream.webp)
 
-**River A: the wide waterfall** (`?goto=review:1`). Before, the river was a painted strip down the slope, out of sight behind the forest. It now falls over a hard bed into a plunge pool.
+**River A: the wide waterfall** (`?goto=review:8`). Before, the river was a painted strip down the slope, out of sight behind the forest. It now falls over a hard bed into a plunge pool.
 
 ![River A: the wide waterfall, before and after](images/a2-waterfall.webp)
 
-**River A: the gorge** (`?goto=review:2`). The river runs in a gorge with rapids. The forest hides most of the walls, so the depth hardly shows from here.
+**River A: the gorge** (`?goto=review:9`). The river runs in a gorge with rapids. The forest hides most of the walls, so the depth hardly shows from here.
 
 ![River A: the gorge, before and after](images/a3-gorge.webp)
 
-**River A: the valley below the mountains** (`?goto=review:3`). A gray strip became a river of about 120 m with sandbars and rapids, on a valley floor of its own.
+**River A: the valley below the mountains** (`?goto=review:10`). A gray strip became a river of about 120 m with sandbars and rapids, on a valley floor of its own.
 
 ![River A: the valley below the mountains, before and after](images/a4-valley.webp)
 
-**River A: lowland meanders** (`?goto=review:4`). A straight line became a river whose bends differ in size and shape, on a valley floor of its own.
+**River A: lowland meanders** (`?goto=review:11`). A straight line became a river whose bends differ in size and shape, on a valley floor of its own.
 
 ![River A: lowland meanders, before and after](images/a5-meanders.webp)
 
-**River A: the bird's-foot delta** (`?goto=review:5`). The straight mouth became a delta with arms, in the bird's-foot form that much sediment and little wave energy give.
+**River A: the bird's-foot delta** (`?goto=review:12`). The straight mouth became a delta with arms, in the bird's-foot form that much sediment and little wave energy give.
 
 ![River A: the bird's-foot delta, before and after](images/a6-delta.webp)
 
 ### River B, from source to delta
 
-**River B: the headwater stream** (`?goto=review:6`). A headwater stream in a V-shaped valley.
+**River B: the headwater stream** (`?goto=review:13`). A headwater stream in a V-shaped valley.
 
 ![River B: the headwater stream, before and after](images/b1-mountain-stream.webp)
 
-**River B: a waterfall of the gorge** (`?goto=review:7`). A fall over hard rock in the gorge of river B. The gray bowl is the bare rock the fall has cut back.
+**River B: a waterfall of the gorge** (`?goto=review:14`). A fall over hard rock in the gorge of river B. The gray bowl is the bare rock the fall has cut back.
 
 ![River B: a waterfall of the gorge, before and after](images/b2-waterfall.webp)
 
-**River B: the braided reach at the mountain front** (`?goto=review:8`). Where the river leaves the mountains it spreads into threads between gravel bars.
+**River B: the braided reach at the mountain front** (`?goto=review:15`). Where the river leaves the mountains it spreads into threads between gravel bars.
 
 ![River B: the braided reach at the mountain front, before and after](images/b3-gravel-reach.webp)
 
-**River B: meanders between bluffs** (`?goto=review:9`). The sawtooth line became a river of about 200 m with irregular bends. The brown patches are bare bluffs at the edge of its valley floor.
+**River B: meanders between bluffs** (`?goto=review:16`). The sawtooth line became a river of about 200 m with irregular bends. The brown patches are bare bluffs at the edge of its valley floor.
 
 ![River B: meanders between bluffs, before and after](images/b4-meanders.webp)
 
-**River B: the tidal delta** (`?goto=review:10`). The river spreads into arms over land it has built out into the sea.
+**River B: the tidal delta** (`?goto=review:17`). The river spreads into arms over land it has built out into the sea.
 
 ![River B: the tidal delta, before and after](images/b5-delta.webp)
 
 ### River C: ice, a high fall and an estuary
 
-**River C: glacial outwash** (`?goto=review:11`). Threads and bars on glacial gravel. The bands of white water across the belt are too regular; see the open points.
+**River C: glacial outwash** (`?goto=review:18`). Threads and bars on glacial gravel. The bands of white water across the belt are too regular; see the open points.
 
 ![River C: glacial outwash, before and after](images/c1-outwash.webp)
 
-**The tallest waterfall: 144 m from a hanging valley** (`?goto=review:12`). The tallest fall of the world, 144 m, where a side valley hangs over the deeper main one. The wall's foot shows the facets of the terrain mesh.
+**The tallest waterfall: 144 m from a hanging valley** (`?goto=review:19`). The tallest fall of the world, 144 m, where a side valley hangs over the deeper main one. The wall's foot shows the facets of the terrain mesh.
 
 ![The tallest waterfall: 144 m from a hanging valley, before and after](images/c2-tallest-fall.webp)
 
-**River C: the estuary** (`?goto=review:13`). Little sediment reaches this coast, so the sea has drowned the lower valley and no delta fills it. The river comes in as a wide belt of threads.
+**River C: the estuary** (`?goto=review:20`). Little sediment reaches this coast, so the sea has drowned the lower valley and no delta fills it. The river comes in as a wide belt of threads.
 
 ![River C: the estuary, before and after](images/c3-estuary.webp)
 
 ### Braided river, lake district, wash, wetland
 
-**A braided river on a gravel plain** (`?goto=review:14`). A braided belt of about 300 m where a single strip lay. Farther off, where the threads are narrower than a pixel, the belt turns one gray.
+**A braided river on a gravel plain** (`?goto=review:21`). A braided belt of about 300 m where a single strip lay. Farther off, where the threads are narrower than a pixel, the belt turns one gray.
 
 ![A braided river on a gravel plain, before and after](images/d1-braided.webp)
 
-**A lake district** (`?goto=review:15`). The sawtooth river between the lakes is gone. It has its own channel now and enters each lake at the lake's level.
+**A lake district** (`?goto=review:22`). The sawtooth river between the lakes is gone. It has its own channel now and enters each lake at the lake's level.
 
 ![A lake district, before and after](images/d2-lakes.webp)
 
-**A desert wash** (`?goto=review:16`). A desert wash: a wide dry bed of sand and gravel with bars, that carries water only in floods.
+**A desert wash** (`?goto=review:23`). A desert wash: a wide dry bed of sand and gravel with bars, that carries water only in floods.
 
 ![A desert wash, before and after](images/d3-wash.webp)
 
-**A river of many channels in a wetland** (`?goto=review:17`). Several channels around islands, in a wet lowland. The thin line was a tenth as wide.
+**A river of many channels in a wetland** (`?goto=review:24`). Several channels around islands, in a wet lowland. The thin line was a tenth as wide.
 
 ![A river of many channels in a wetland, before and after](images/d4-wetland.webp)
 
 ### Volcanic water, dams and beavers
 
-**A crater lake** (`?goto=review:18`). A round lake in a crater on volcanic ground. Nothing was there before.
+**A crater lake** (`?goto=review:25`). A round lake in a crater on volcanic ground. Nothing was there before.
 
 ![A crater lake, before and after](images/e1-crater-lake.webp)
 
-**Volcanic ponds: gone from this ground** (`?goto=review:19`). The pale ponds on volcanic ash are gone; the ground there drains into small streams.
+**Volcanic ponds: gone from this ground** (`?goto=review:26`). The pale ponds on volcanic ash are gone; the ground there drains into small streams.
 
 ![Volcanic ponds: gone from this ground, before and after](images/e2-old-pools.webp)
 
-**A lake behind a landslide** (`?goto=review:20`). A landslide dams the valley. The lake behind it leaves over the dam as a rapid.
+**A lake behind a landslide** (`?goto=review:27`). A landslide dams the valley. The lake behind it spills over the dam in a short white drop.
 
 ![A lake behind a landslide, before and after](images/e3-landslide-lake.webp)
 
-**Beaver ponds on a stream** (`?goto=review:21`). Beavers dam a small stream into a stair of ponds.
+**Beaver ponds on a stream** (`?goto=review:28`). Beavers dam a small stream into a stair of ponds; from here one shows above its dam.
 
 ![Beaver ponds on a stream, before and after](images/e4-beaver-ponds.webp)
 
-**A hot-spring field on volcanic ground** (`?goto=review:22`). Hot springs on a pale crust of minerals, where fields and a grove lay. From this height they read as blue ponds; their colored rims show only from nearby.
+**A hot-spring field on volcanic ground** (`?goto=review:29`). Hot springs on a pale crust of minerals, where fields and a grove lay. From this height they read as blue ponds; their colored rims show only from nearby.
 
 ![A hot-spring field on volcanic ground, before and after](images/e5-hot-springs.webp)
 
@@ -140,11 +141,17 @@ Three things to know first:
 
 **8. Water data** ([water-data.md](water-data.md)). Per cell: surface, depth, flow, turbulence, turbidity, distance to the shore, kind. Each coast has a tide and, where it is gentle, a flat between the tides.
 
-**9. The water's surface** ([water-surface.md](water-surface.md)). A module of its own draws the sea, lakes and rivers as sheets over the painted water: clear shallows with a visible bed, depth in color, brushstrokes that move with the current, white water at falls and rapids, foam at the shores, a low swell, and a tide that moves the shoreline. It is off by default. With the flag off, one small test picture came out identical to the byte. I judged it from still pictures only, never in motion or on a real GPU.
+**9. The water's surface** ([water-surface.md](water-surface.md)). A module of its own draws the sea, lakes and rivers as sheets over the painted water: clear shallows with a visible bed, depth in color, brushstrokes that move with the current, white water at falls and rapids, foam at the shores, a low swell, and a tide that moves the shoreline. With the layer off, one small test picture came out identical to the byte. I judged it from still pictures only, never in motion or on a real GPU.
+
+Changed on 2026-12-25: the app draws the layer by itself on computers; a worker builds the sheets; the shader reads its brushwork at most 16 times a pixel instead of 36; the sea sinks at low tide and bares its flats; and a fall reads as one curtain.
 
 ![The waterfall of river A with the water surface](images/stage9-a2-waterfall.webp)
 
-![A coast at low tide with the water surface](images/stage9-low-tide.webp)
+![The face of the same fall from its pool](images/stage9-fall-face.webp)
+
+![River B's delta at low and at high tide with the water surface](images/stage9-delta-tides.webp)
+
+![A tidal flat at low tide, from eye height](images/stage9-low-tide.webp)
 
 ## Statistics
 
@@ -235,7 +242,7 @@ All are in `docs/decision-log.md`, dated 2026-12-23, and await your review. Thei
 | D-1006 | The budget for making water: 250 ms per region of 12 km, 30 s per world, at most 5 ms of a frame                       |
 | D-1007 | Houses keep out of streams; towns do not plan around them                                                              |
 | D-1008 | Two drawing faults (surf on lakes, burnt-out glints) are mended with `?water=0` too                                    |
-| D-1009 | The water's surface is a layer of its own over the painted water, off by default                                       |
+| D-1009 | The water's surface is a layer of its own over the painted water; on by default on computers since 2026-12-25          |
 | D-1010 | The plan is made in a worker; since 2026-12-24 every machine makes the same one                                        |
 | D-1011 | A river gives way to a lake only where the drawn lake is                                                               |
 | D-1012 | Outside its falls a river drops at most 35 in 100                                                                      |
@@ -261,14 +268,15 @@ All are in `docs/decision-log.md`, dated 2026-12-23, and await your review. Thei
 - Crater lakes have no stream at their outlet.
 - Next to a cuspate delta a river may end 100 to 250 m short of the sea (0.385, 71.598).
 
-**Faults of stage 9's water surface** (flag off by default)
+**Faults of stage 9's water surface** (as of 2026-12-25; [water-surface.md](water-surface.md) lists its limits in full)
 
-- A new view fills slowly here: each water tile takes 0.1 to 0.2 s of work on the main thread, spread at 4 ms a frame. The painted water shows until then. A worker is the remedy.
-- The shader reads its brush texture 36 times per pixel; its cost on a GPU is unknown.
-- On a wide fall, thin strips of rock between two streams close over, and a few dark teeth remain at its foot.
+- Its cost on a GPU is unknown. The painted water is still shaded under it.
+- At the foot of a wide fall a few dark teeth remain, and black wedges stand on the cliffs beside it. By reading the code, not yet by a test: the gorge's cut stops at a flat plane across the river where the fall's foot begins (`channelSection.ts`), so the ground there is a wall one triangle wide. A cure would change the ground.
 - The shoreline of ponds and rivers can differ from the painted one by up to a cell (1.5 m near the camera).
-- At low tide the shoreline moves out over wet flats, but the sea's surface does not sink.
-- Channels under about five cells wide stay painted. Banks and trees have no reflections.
+- At high tide the trees along a delta's arms stand in the sea (`?goto=review:5`), and a faint line is left in the flooded sand's color beside them.
+- Channels under about five cells wide stay painted. Banks and trees have no reflections, and wind and rain draw no ripples.
+
+Gone since that night: the main thread's work on each tile (0.1 to 0.2 s, now 2 to 3 ms beside a worker), the 36 texture reads per pixel, the strips of rock and the dark patch in a wide fall, a sea that did not sink at low tide, the pale squares at steep banks and bars, and the edge between clear and murky water on flooded sand.
 
 **Left out**
 
@@ -279,9 +287,9 @@ All are in `docs/decision-log.md`, dated 2026-12-23, and await your review. Thei
 
 ## Suggested next steps
 
-1. Open the site on the G14: the load time, the frame time by a river, and a walk from river A's fall (`?goto=review:1`) to its delta (`?goto=review:5`). If the bare ground takes more than a few seconds on a real GPU, store it with the world.
+1. Open the site on the G14: the load time, the frame time by a river, and a walk from river A's fall (`?goto=review:8`) to its delta (`?goto=review:12`). If the bare ground takes more than a few seconds on a real GPU, store it with the world.
 2. D-1010 (done 2026-12-24): compare the rivers' mark on the start screen between two real machines.
 3. Look at a second world. Seed 4 passes the rules of `tools/waterChecks.preview.ts`, but no picture was made of it.
 4. Give the stored lakes real shores and separate those that touch. This needs another `GENERATOR_VERSION` bump.
 5. Let the plan read the ground at 192 m, for fewer raised streams. It costs four times the tiles, so it waits for the measurement in 1.
-6. Judge the water surface of stage 9 in motion, then decide whether it replaces the painted water.
+6. Judge the water surface in motion on a computer (`?goto=review:0` to `?goto=review:6`) and measure its frame time there. Then decide whether phones draw it too, and whether the terrain leaves its painted water out, which is shaded twice until then.

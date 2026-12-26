@@ -13,11 +13,13 @@
  *   coarser tile's height and be lifted or dropped when the tile comes, and could stand in a tree.
  *   So `put` holds it until the drawn ground and everything that stands round it are known
  *   (`ready`), for at most `PUT_WAIT` seconds, and then places it again.
+ * - **The tide.** The sea and the water its tide reaches stand at the level of the world's time, on
+ *   every device, whether the view draws a moving surface or paints the sea.
  * - **Events** (D-696): the day's phases, the weather and the thunder the view's lightning reports,
  *   watched from the character. A set clock and a load are jumps: nothing they pass over fires.
  */
 import { MAX_TILE_LEVEL } from '@nickelm/wanderglobe/core';
-import type { OrbitParams, Vec3d, WorldCalendar } from '@nickelm/wanderglobe/core';
+import type { OrbitParams, Vec3d, WorldCalendar, WorldTime } from '@nickelm/wanderglobe/core';
 import type { BodyGround } from '@nickelm/wanderglobe/body';
 import { offsetPoint } from '@nickelm/wanderglobe/edits';
 import { WorldEvents, WorldQuery } from '@nickelm/wanderglobe/query';
@@ -36,6 +38,8 @@ const CLEAR_RINGS = [8, 11, 14, 18, 22, 26, 5] as const;
 const LATE_REACH = 3;
 /** The room it wants about it (m), on ground no steeper than this (rise over run), and dry. */
 const CLEAR = { radius: 1.2, height: 2.2, stand: 0.4, wade: 0.05 } as const;
+/** The same for a body that is down: the tide comes in round it and does not move it. */
+const STAYS = { ...CLEAR, wade: Infinity } as const;
 
 /** The view's parts it reads (`WorldScene`). */
 export interface WalkView {
@@ -90,7 +94,9 @@ export class WalkGround {
         const at = this.bodyGround?.waterLevel?.(d);
         if (at !== null && at !== undefined) return at;
         const floor = this.onGrid(d);
-        return floor !== null && floor < 0 ? 0 : null;
+        if (floor === null) return null;
+        const sea = this.query?.seaLevel(d) ?? 0;
+        return floor < Math.min(0, sea) ? sea : null;
       },
     };
   }
@@ -100,15 +106,37 @@ export class WalkGround {
     return this.grid && this.query && !this.query.ground(d) ? this.grid(d) : null;
   }
 
+  /**
+   * The sea's level (m) where its water, or a river's that runs into it, stands over `d`, for a
+   * figure and a camera that keep over it (`Walker.seaAt`); −Infinity elsewhere.
+   */
+  seaAt(d: Readonly<Vec3d>): number {
+    const level = this.ground.waterLevel?.(d) ?? null;
+    return level === null ? -Infinity : Math.min(level, this.query?.seaLevel(d) ?? 0);
+  }
+
+  /** The water's level or the bared bed (m) at `d`, null on other ground (`WorldScene.tideSurface`). */
+  tideSurface(d: Readonly<Vec3d>): number | null {
+    const w = this.query?.water(d);
+    return w && (w.kind !== null || w.bed < 0) ? w.surface : null;
+  }
+
   /** A world is shown: its queries and events from now on. */
   open(
     world: Pick<OpenedWorld, 'params' | 'edits' | 'riverIndex' | 'alignments' | 'global'>,
-    time: { orbit: OrbitParams; calendar: WorldCalendar; weather: WorldEventsOptions['weather'] },
+    time: {
+      orbit: OrbitParams;
+      calendar: WorldCalendar;
+      weather: WorldEventsOptions['weather'];
+      /** The world's clock, which the tide follows; with null the sea keeps its mean level. */
+      now: (() => WorldTime) | null;
+    },
     /** The height over the sea by the global grid (m), for where no tile is in yet. */
     grid: ((d: Readonly<Vec3d>) => number | null) | null = null,
   ): void {
     this.grid = grid;
     const { radius } = world.params;
+    const { orbit, calendar, weather, now } = time;
     this.query = new WorldQuery({
       radius,
       ground: drawnGround(this.view.terrain),
@@ -117,9 +145,9 @@ export class WalkGround {
       roads: world.alignments,
       geology: world.global.geology,
       obstacles: this.view.obstacles,
+      tide: now ? { now, orbit, calendar } : null,
     });
     this.bodyGround = this.query.bodyGround(this.inset);
-    const { orbit, calendar, weather } = time;
     this.events = new WorldEvents({ radius, orbit, calendar, weather });
   }
 
@@ -171,7 +199,11 @@ export class WalkGround {
       const { query } = this;
       if (!query) return false;
       if (body.spot.distanceTo(p.dir) * query.radius > LATE_REACH) this.pending = null;
-      else if (this.clearPlace(p.dir, p.heading) !== p.dir) this.set(body);
+      else if (
+        query.walkable(p.dir, STAYS)?.ok === false &&
+        this.clearPlace(p.dir, p.heading) !== p.dir
+      )
+        this.set(body);
       return false;
     }
     const ready = this.ready(p.dir);

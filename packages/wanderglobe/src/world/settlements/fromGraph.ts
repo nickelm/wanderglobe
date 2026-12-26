@@ -11,6 +11,7 @@ import { builtUpRadius } from '../graph/urban';
 import type { WorldGraph } from '../graph/graph';
 import { SettlementFrame } from './frame';
 import { simplify } from './geom';
+import { specialtiesOf } from './specialties';
 import { styleFor, styleRegions } from './styles';
 import { tierOf } from './tiers';
 import type { SettlementInput } from './types';
@@ -31,6 +32,8 @@ export interface SettlementWorld {
   radius: number;
   /** Style per settlement. */
   styles: Uint8Array;
+  /** What each city is known for, by settlement; the cities come first. */
+  specialties: string[];
   /** Biome per settlement (from the caller's biome map), for the climate gates. */
   biomes: Uint8Array;
   rivers: RiverSegments | null;
@@ -76,7 +79,8 @@ export function settlementWorld(
       ),
       roadClass: graph.roads.roadClass[k]!,
     }));
-  return { graph, radius, styles, biomes, rivers, ground, roads: roadLines };
+  const specialties = specialtiesOf(graph);
+  return { graph, radius, styles, specialties, biomes, rivers, ground, roads: roadLines };
 }
 
 /**
@@ -190,11 +194,37 @@ function coastLines(ground: SettlementInput['ground'], reach: number): number[][
   return out;
 }
 
-/** The input for settlement `i`. */
+/** Settlement `i`'s radii: the urban extent's, else the built-up radius (D-142). */
+function outlineOf({ graph, radius }: SettlementWorld, i: number): number[] {
+  const s = graph.settlements;
+  const center = [s.points[i * 3]!, s.points[i * 3 + 1]!, s.points[i * 3 + 2]!] as const;
+  const outline: number[] = [];
+  const u = graph.urban?.points;
+  const r0 = builtUpRadius(s.population[i]!);
+  for (let k = 0; k < URBAN_VERTICES; k++) {
+    if (u && u.length >= (i + 1) * URBAN_VERTICES * 3) {
+      const o = (i * URBAN_VERTICES + k) * 3;
+      const dot = center[0] * u[o]! + center[1] * u[o + 1]! + center[2] * u[o + 2]!;
+      outline.push(Math.min(exact.acos(Math.min(1, dot)) * radius, 1.5 * r0, MAX_EXTENT));
+    } else outline.push(r0);
+  }
+  return outline;
+}
+
+const reachOf = (outline: readonly number[]): number => Math.max(...outline) * 1.3 + 600;
+
+/** How far (m) from settlement `i` its plan reads the ground. */
+export const settlementReach = (w: SettlementWorld, i: number): number => reachOf(outlineOf(w, i));
+
+/**
+ * The input for settlement `i`. `water` tells where its ground lies under water as the terrain
+ * draws it (`shore.ts`); without it `w.ground` does.
+ */
 export function settlementInput(
   w: SettlementWorld,
   i: number,
   anchors: SettlementInput['anchors'] = [],
+  water: WorldGround['water'] = w.ground.water?.bind(w.ground),
 ): SettlementInput {
   const { graph, radius } = w;
   const s = graph.settlements;
@@ -205,18 +235,8 @@ export function settlementInput(
   ];
   const frame = new SettlementFrame(center, radius);
   const population = s.population[i]!;
-  // The urban extent's radii, else the built-up radius (D-142).
-  const outline: number[] = [];
-  const u = graph.urban?.points;
-  const r0 = builtUpRadius(population);
-  for (let k = 0; k < URBAN_VERTICES; k++) {
-    if (u && u.length >= (i + 1) * URBAN_VERTICES * 3) {
-      const o = (i * URBAN_VERTICES + k) * 3;
-      const dot = center[0] * u[o]! + center[1] * u[o + 1]! + center[2] * u[o + 2]!;
-      outline.push(Math.min(exact.acos(Math.min(1, dot)) * radius, 1.5 * r0, MAX_EXTENT));
-    } else outline.push(r0);
-  }
-  const reach = Math.max(...outline) * 1.3 + 600;
+  const outline = outlineOf(w, i);
+  const reach = reachOf(outline);
   const arterials: SettlementInput['arterials'] = [];
   for (const r of w.roads) {
     for (const piece of clipLocal(frame, r.points, reach)) {
@@ -262,7 +282,7 @@ export function settlementInput(
     height: (x, y) => w.ground.height(toDir(x, y)),
     water: (x, y) => {
       const d = toDir(x, y);
-      return w.ground.water ? w.ground.water(d) : w.ground.height(d) <= 0;
+      return water ? water(d) : w.ground.height(d) <= 0;
     },
   };
   // Bearings of the tracks that leave it (two-point local roads, D-140).
@@ -308,6 +328,7 @@ export function settlementInput(
     ...(brooks.length > 0 ? { brooks } : {}),
     coasts: coastLines(ground, reach).map((points) => ({ points })),
     port: (s.flags[i]! & SETTLEMENT_PORT) !== 0,
+    ...(w.specialties[i] ? { specialty: w.specialties[i] } : {}),
     anchors,
     ground,
   };

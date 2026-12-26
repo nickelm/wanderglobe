@@ -165,7 +165,7 @@ export function materialTexture(): DataArrayTexture {
 function layerMeters(layer: Node<'int'>): F {
   const L = MATERIAL_KIT.layers;
   let m: F = float(L[MATERIAL.tile].meters) as F;
-  for (let k = MATERIAL.sett; k >= MATERIAL.plaster; k--)
+  for (let k = MATERIAL.turf; k >= MATERIAL.plaster; k--)
     m = select(layer.equal(int(k)), float(L[k]!.meters), m) as F;
   return m;
 }
@@ -179,10 +179,11 @@ function layerMeters(layer: Node<'int'>): F {
 export function materialTone(material: F, uv: V2): V3 {
   const tex = materialTexture();
   // The kit's tone layers: every one but the end grain (its own channels) and none. The
-  // tunnels' floors (gravel, earth, sett, D-441) sit past the end grain's id.
+  // tunnels' floors (gravel, earth, sett, D-441) and the wooden shingle and turf of the grown
+  // settlements' roofs (P-065) sit past the end grain's id.
   const floors = material
     .greaterThan(MATERIAL.endgrain + 0.5)
-    .and(material.lessThan(MATERIAL.sett + 0.5));
+    .and(material.lessThan(MATERIAL.turf + 0.5));
   const has = material.lessThan(MATERIAL.endgrain - 0.5).or(floors);
   const layer = int(max(material.add(0.5), 0)).toVar();
   const safe = select(has, layer, int(0));

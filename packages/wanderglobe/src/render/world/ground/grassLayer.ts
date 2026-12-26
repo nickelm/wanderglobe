@@ -385,6 +385,8 @@ export class GrassLayer {
     town: ((d: Readonly<Vec3d>) => number) | null;
   } | null = null;
   private refreshIn = FIELD_REFRESH;
+  /** What grows has changed (a settlement planned): the refresh starts over at the center. */
+  private startOver = false;
   private rootsIn = 0;
   private missingIn = 0;
   private dirty = false;
@@ -495,6 +497,8 @@ export class GrassLayer {
     if (this.refreshIn <= 0) {
       // Towns planned and data tiles arrived since: the whole patch again, in the background.
       this.refreshIn = FIELD_REFRESH;
+      if (this.startOver) f.next = f.queue.length;
+      this.startOver = false;
       this.requeue(f, () => true);
     } else if (this.missingIn <= 0 && f.next >= f.queue.length) {
       this.missingIn = 0.5;
@@ -539,6 +543,12 @@ export class GrassLayer {
     this.stats.triangles =
       (this.clumps?.visible ? this.stats.clumps * BLADES * SEGMENTS * 2 : 0) +
       (this.shells?.visible ? this.stats.shellTriangles : 0);
+  }
+
+  /** The ground or what stands on it has changed: the patch is computed again, in the background. */
+  refresh(): void {
+    this.refreshIn = 0;
+    this.startOver = true;
   }
 
   private updateAir(ground: Vec3d, anchor: Vec3d, R: number, dt: number, a?: CoverAir): void {

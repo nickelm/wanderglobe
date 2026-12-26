@@ -3080,6 +3080,23 @@ Twenty ways per seed between places drawn at random, 4 to 10 km apart: 20, 20, 1
 
 **Signed off** 2026-12-24 (Niklas: "Agree with your recommendations. Merge to main please!"); its open questions (a) to (h) hold as D-1044 to D-1051. Owed: a region within a minute on the G14, and a build in a browser.
 
+### WP-2.162 The water stage
+
+World track, by Niklas's brief of 2026-12-23: rivers, streams, lakes and coasts that carve the terrain. It takes in WP-2.65 and most of WP-2.106. Built in nine stages on seed 1983, merged on 2026-12-24 (D-993 to D-1012); `docs/water/overnight-report.md` has the pictures, the numbers and the open points.
+
+**The water's surface, step 1** (2026-12-25, `docs/water/water-surface.md`). Stage 9's surface is on by default on computers; phones and tablets keep the painted water, and `?waterSurface=1` or `0` overrides either.
+
+- A worker builds the sheets, byte for byte the main thread's, which stays as the fallback. The shader reads its brushwork at most 16 times a pixel instead of 36.
+- At low tide the drawn sea sinks and the terrain's own bed shows as wet flats.
+- A waterfall reads as one curtain, without the dark patch and the flat edge.
+- Seven review places stand before the older 23, which were laid out again on generator 41. A review place can set the world's clock (`clock`), so that a coast opens at low or at high tide.
+
+**Steps 2 and 3, and generator 42** (2026-12-26). Mist, spray and rainbows at the falls (`docs/water/waterfall-mist.md`); breaking waves, ripples from wind and rain, and reflections of banks and trees (`docs/water/water-surface.md`). The ground has no bumps beside steep streams, and the shore towns stand on dry ground and keep their coves (D-1055, D-1251).
+
+**Signed off** by Niklas 2026-12-26 on headless evidence ("Yes, merge to main, and fix the wedges later as you recommend").
+
+**Open.** The frame time on a real GPU, and the surface judged in motion there. The painted water is still shaded under it. The mirror shows only what is on the screen, and the waves do not bend toward the shore. Whether phones draw it waits for the measurement.
+
 ### WP-2.167 The straight cuts in the ground
 
 World track, after WP-2.123 and before WP-2.124 (D-1051). Beside great escarpments the generated ground has straight steps of about 40 m within 50 m, several hundred meters long, on the lines between two cells of the 1.5 km global grid: on seed 1983 at (0.39543, −0.16587, −0.90340) and on seed 4 near Mount Petio. The raw data tile has them before any edit, so the cause lies in the tile kernel or the maps it reads. Find it, cure it there and in the CPU twin, and keep the great cliffs as high and as sharp as they are. With it, the built dams: `damWalls` and the retaining walls share the operator kind `wall` and count apart, so `editsExcerpt` can look a dam up among the retaining walls and break a tunnel portal's seam.
@@ -3670,6 +3687,46 @@ Nornir, after WP-2.204 (D-1219). _Files:_ `apps/nornir/src/app/character/large.t
 - **A troll's** one-handed things, 1.6 times life size already, grow half as much.
 - **Known.** A long sword grazes the hip for two frames as it is drawn (66 mm on a dvärg); a troll's two axe heads rest in each other where its guard crosses them; a mace brushes a stag's antlers for a frame. The tests hold them at that.
 - **Look at it** with `VIEWS=armed.ready.1,armed.ready.2,armed.strike.1,armed.strike.2,armed.back.1,armed.back.2,armed.guard`.
+
+### WP-2.190 Grown settlements
+
+**Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
+
+- **a. Kit**: about 60 parts with three LODs, a manifest and a contact sheet (`tools/settlementKit/`, `assets/kits/`).
+- **b. Growth**: founding reason, first paths, streets and plots by era (`src/world/settlements/grown/`).
+- **c. Slopes**: benches, retaining walls, steps and exposed lower stories through the edit stack (`EditStack.adopt`).
+- **d. Buildings**: a grammar per type, the warp, the kit's renderer, the `modern` stub.
+- **e. Life**: greens, markets, gardens, hedges, fences, orchards, trees, woodpiles, laundry, lanterns.
+- **f. Sizes**: hamlet to city, districts, walls and gates.
+- **g. History**: `SettlementPast`, its stub, and the traces of fires, sieges and booms.
+- **h. Game data**: doors, shops, spawn points, walkable net, names; one enterable inn.
+
+_Done when_: every door is reachable on foot, no buildings overlap, grade and step limits hold, equal seeds give equal plans, and `docs/settlements/report.md` shows ten settlements of seed 1983 at street level, from a rooftop and as a vista, with their counts and weak points.
+
+### WP-2.207 What a settlement offers an adventurer
+
+**Status 2026-12-26: signed off** (`docs/settlements/report.md`, _What a settlement offers_; WP-2.203 on its branch; D-1183, D-1184, D-1186 to D-1189). Scope, on the world track: the places a game's director fills, named by what they are and never by a rule of the game.
+
+- **a. Guild hall**: the house type `guildhall` with a room one can enter: a sparring floor, racks, a dais for the mayor and a place for the master trainer, a gallery. Every city and town has one; a village's hall keeps its place without a room.
+- **b. Smithies** open to the street, with the forge and the smith's place in view.
+- **c. Places** in the game data, each with an id, a stand and a facing: notice boards, forges, training places by kind (a yard by the smithy, the gate, the shrine, the hall), stalls for traveling merchants.
+- **d. Purpose**: which services a settlement has by its size, each in the quarter that fits it, and a city's specialty from its founding reason and trades, that no neighboring city shares.
+
+Who stands there, and what they sell, repair, teach or ask, is the game track's (phases 6 and 7).
+
+_Done when_: every city and town of seed 1983 has its guild hall, entered on foot by the kinematic body; every place is reachable on the walk net; no two neighboring cities share a specialty; equal seeds give equal places; `docs/settlements/report.md` shows the hall, an open smithy and one city's places on its plan.
+
+### WP-2.200 A town on the water: Salreiberg
+
+World track (P-068, D-1250 to D-1252). The first pile village: Salreiberg on seed 1983 stands on piles over the water, with walkways between its houses, a landing and boats that lie still. Its kit serves the harbors after it. `packages/wanderglobe/docs/proposals/P-068-towns-on-the-water.md` has the design.
+
+### WP-2.201 Harbors for shore ports
+
+World track, after WP-2.200 (D-1251, D-1252). Quays and jetties for ports on the sea or a lake, and the founding of ports at their water: many are founded inland or as crossroads today, and few have a waterfront.
+
+### WP-2.202 The other pile villages, and the move to dry land
+
+World track, after WP-2.201 (D-1250). The other pile villages, the settlements in deep or open water moved to dry land, and the ends of their roads. The black wedges on cliffs beside tall falls go with it (D-1253), so that both share one `GENERATOR_VERSION`. The graph's and the contract's digests move, with Niklas's approval of 2026-12-26 for the move of settlements.
 
 ## Phase 2 polish — later
 
