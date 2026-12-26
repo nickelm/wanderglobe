@@ -7544,6 +7544,26 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decided** 2026-12-26 (Niklas: "Agree with your recos."). Holds as recommended.
 
+### D-1242 · 2026-12-26 · holds · When a blow comes to nothing
+
+**Question** (P-066, part B). By which chances is a blow avoided? **Decided** by Niklas's rule "Just DAoC". One evades, parries, blocks, in that order, and what is left misses 13 times in a hundred. Evade is 5% a rank and 1% for each 40 points of dexterity and quickness over 100 together, at most 50%. Parry and block are 5%, half a percent a rank and 1% for each 20 points of dexterity over 50, at most 50% and 60%. A parry is worth half against a weapon for both hands and is shared out among those who strike; a quarter of evasions and blocks fails against two weapons; a small, medium or large shield stops one, two or three attackers a round. All three work only against a blow from before. Sources in P-066.
+
+### D-1243 · 2026-12-26 · open · Armor, and the pace of the fights
+
+**Question.** The original divides a blow by (20 + the armor's factor) / (1 − what it absorbs): nothing in cloth, 10% in leather, 27% in mail, 34% in plate. Our damages a second were tuned to a pace (`LEVELS.against`, 2.3). **Today** leather of one's own level leaves a blow as it was; mail takes 19% off, plate 27%, and cloth adds 78% at level 30. A level higher or lower tells through the armor as in the original. Beings without a class count as in leather. With this and D-1242 a scripted bärsärk's fights last 1.7 times as long as before on average, a rövare's 13.6 s instead of 10.3 and a huskarl's 24 s instead of 10. **Recommendation:** keep it, and judge the pace in play; `LEVELS.against` is the one figure to turn.
+
+### D-1244 · 2026-12-26 · open · What one defends oneself with until there are points and armor
+
+**Question.** The player can neither spend points nor find armor yet. **Today**, all ours: a class has the ranks its sheet promises, in the share its level is of 50, and what points are left go to parrying (a huskarl 26 at 50, a bärsärk 1). Plain clothes count as the heaviest armor the class may wear at its level; real armor counts as itself, and never as heavier than the class may wear. A huskarl's shield is large from level 10 and medium before; anybody else's is small. **Recommendation:** keep it until creation and loot replace it.
+
+### D-1245 · 2026-12-26 · open · What a rage costs
+
+**Question.** P-057 has a bärsärk in its shape lose all evading, parrying and blocking, in place of taking 1.5 times the damage. **Today** it does so in the bear, the wolf and the boar; the huskarl's stag keeps its guard. A foe that is spent after its rage still takes 1.5 times for its 6 s, which is ours and not the original's. **Recommendation:** keep the spent foe's, as the moment to strike it.
+
+### D-1246 · 2026-12-26 · open · What the sources do not say
+
+**Question.** Two things we found no figure for. **Today:** (1) A blow misses 13 times in a hundred whatever the two levels are; in the original a higher level is harder to hit. The level tells through armor and health alone. (2) A style that is avoided costs its vigor all the same. **Recommendation:** keep both until a source is found.
+
 ## Decisions on P-067, footpaths that crisscross the land
 
 ### D-1220 · 2026-12-25 · holds · The tracks lie on the ground without earthworks

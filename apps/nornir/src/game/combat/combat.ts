@@ -54,24 +54,36 @@
  *   zero the fighter falls (`death`). A fighter with `rise` stands again at full health after
  *   that many seconds (the training dummy); the player waits for its host's `revive`.
  *
+ * - **Avoiding a blow** (WP-2.196; `../rules/defense.ts`). As a blow lands on one that has a guard
+ *   (`FighterSpec.guard`), it may be evaded, parried or blocked, in that order and only from before,
+ *   or miss. One in a bärsärk's shape does none of the first three (`unguarded`). A blow that comes to
+ *   nothing so has done nothing at all, and the style that went with it is paid for all the same.
+ *   One that lands is the lighter for armor and level (`armorFactor`).
+ *
  * **Rolls** (D-710) come from `rng(seed, "nornir-combat").fork(String(attempt))`, one draw per
  * blow at its impact and one more for a critical hit, so the same seed, attempt and inputs replay
- * the same fight in tests and CI.
+ * the same fight in tests and CI. The chances of avoiding a blow draw from a fork of their own.
  * Every number is in `numbers.ts`.
  */
 import { Vec3d, rng } from '@nickelm/wanderglobe/core';
 import type { Rng, WorldSeed } from '@nickelm/wanderglobe/core';
 import { localFrame } from '@nickelm/wanderglobe/edits';
 import {
+  armorFactor,
   attributeShare,
+  blockChance,
   criticalFactor,
+  DEFENSE,
+  evadeChance,
   explainSwing,
   hasted,
+  parryChance,
   styleDamage,
   styleVigor,
   weaponSeconds,
 } from '../rules';
-import type { SwingAccount, SwingSpec } from '../rules';
+import type { Avoided, Guard, SwingAccount, SwingSpec } from '../rules';
+import { PLAIN } from '../classes';
 import { refusalText } from './events';
 import type { ChargeEnd, CombatAction, CombatEvent, HeldHow, Refusal, TargetHow } from './events';
 import { COMBAT, isStyle } from './numbers';
@@ -85,7 +97,7 @@ export type Side = 'player' | 'hostile';
 export interface FighterSpec {
   id: string;
   name: string;
-  /** Its level, for whoever tells of it; the rules read none. */
+  /** Its level, which armor is weighed by; the plain one (`PLAIN`) when left out. */
   level?: number;
   side: Side;
   health: number;
@@ -98,6 +110,8 @@ export interface FighterSpec {
   vigor?: boolean;
   /** Its auto-attack; the plain player's sword (`playerSwing`) when left out. `Combat.wield` sets it. */
   swing?: SwingSpec;
+  /** What it defends itself with; left out, every blow lands on it as it is (a dummy). */
+  guard?: Guard;
   /** Takes whoever hits it as its target (the dummy that strikes back). */
   retaliates?: boolean;
   /** Seconds from its fall until it stands again at full health; left out, it waits for `revive`. */
@@ -181,8 +195,12 @@ export class Fighter {
   swift = 0;
   /** What the shape it is in multiplies its full health by: the stag's gift (D-1205). */
   hale = 1;
+  /** It neither evades, parries nor blocks: whoever is in a bärsärk's shape. */
+  unguarded = false;
   /** How many charges it may still make: the boar's shape brings one. */
   charges = 0;
+  /** Whom its shield has met of late, and until when each counts (s): it stops so many in a round. */
+  readonly shieldsOff = new Map<string, number>();
   /** The charge it is in; null for none. `Combat` alone sets it. */
   charging: Charging | null = null;
 
@@ -231,6 +249,8 @@ export interface CombatOptions {
   numbers?: CombatNumbers;
   /** When a style strikes; at once by default. */
   styles?: StyleMode;
+  /** False for a fight in which every blow lands: a test of the other rules. */
+  chances?: boolean;
 }
 
 /** What an auto-attack is waiting for, for the interface. */
@@ -277,6 +297,7 @@ export class Combat {
   private readonly plain: SwingSpec;
   private mode: StyleMode;
   private readonly rolls: Rng;
+  private readonly luck: Rng | null;
   private readonly blows: Blow[] = [];
   private events: CombatEvent[] = [];
 
@@ -285,6 +306,7 @@ export class Combat {
     this.plain = playerSwing([], null, this.n);
     this.mode = opts.styles ?? 'atOnce';
     this.rolls = rng(opts.seed, 'nornir-combat').fork(String(opts.attempt));
+    this.luck = opts.chances === false ? null : this.rolls.fork('avoid');
   }
 
   /** When a style strikes: at once, or with the next swing. */
@@ -319,6 +341,7 @@ export class Combat {
       height: p.height,
       regen: p.regen,
       vigor: true,
+      guard: {},
     };
   }
 
@@ -336,6 +359,11 @@ export class Combat {
    */
   wield(id: string, swing: SwingSpec): void {
     this.get(id).spec.swing = swing;
+  }
+
+  /** Gives a fighter another guard and level: other armor, another weapon, another class. */
+  protect(id: string, guard: Guard, level: number): void {
+    Object.assign(this.get(id).spec, { guard, level });
   }
 
   /**
@@ -655,6 +683,7 @@ export class Combat {
     f.heal = null;
     f.lastFight = -Infinity;
     f.unseenSince = null;
+    f.shieldsOff.clear();
     f.dealt = f.taken = 1;
     f.haste = 0;
     Object.assign(f, NO_SHAPE);
@@ -881,6 +910,13 @@ export class Combat {
     }
     this.fought(from, to);
     if (to.spec.retaliates && to.target === null) this.setTarget(to, from.id, 'retaliate');
+    const avoided = this.avoided(b);
+    if (avoided) {
+      if (style) from.vigor = Math.max(0, from.vigor - style.vigor);
+      const both = { time: this.time, id: from.id, target: to.id };
+      this.emit({ type: 'miss', ...both, ability, reason: avoided });
+      return;
+    }
     if (ability === 'hamstring' && !style) {
       this.slow(from, to);
       return;
@@ -899,9 +935,45 @@ export class Combat {
     else amount *= from.might;
     // A critical hit is one as a whole.
     const factor = from.critical ? criticalFactor(this.rolls.nextFloat()) : 1;
-    const scaled = (points: number) => Math.round(points * factor * from.dealt * to.taken);
+    const armor = armorFactor(to.spec.guard?.armor, from.spec.level ?? PLAIN.level);
+    const scaled = (points: number) => Math.round(points * factor * from.dealt * to.taken * armor);
     this.damage(to, scaled(amount), from.id, ability, from.critical, style && scaled(part));
     if (style && ability === 'hamstring' && !to.dead) this.slow(from, to, true);
+  }
+
+  /** Whether a blow that lands now comes to nothing, and how: evaded, parried, blocked or missed. */
+  private avoided({ from, to, swing }: Blow): Avoided | null {
+    const { luck } = this;
+    const { guard } = to.spec;
+    if (!luck || !guard) return null;
+    const falls = (chance: number) => chance > 0 && luck.nextFloat() < chance;
+    const { made } = swing;
+    if (!to.unguarded && this.offFacing(to, from) <= DEFENSE.arc / 2 + EPS) {
+      if (falls(evadeChance(guard, made))) return 'evaded';
+      if (falls(parryChance(guard, made, this.attackers(to)))) return 'parried';
+      if (guard.block && this.meets(to, from, guard.block.attackers))
+        if (falls(blockChance(guard, made))) return 'blocked';
+    }
+    return falls(DEFENSE.miss) ? 'missed' : null;
+  }
+
+  /** How many are at a fighter now: those that have it as their target and can reach it. */
+  private attackers(to: Fighter): number {
+    let n = 0;
+    for (const f of this.fighters.values()) {
+      if (f.dead || f.target !== to.id || !this.hostile(f, to)) continue;
+      if (this.distance(f, to) <= (this.swingOf(f).reach ?? this.n.melee.reach)) n++;
+    }
+    return n;
+  }
+
+  /** Whether a shield that stops `most` attackers in a round can meet this one's blow; a round is the striker's swing. */
+  private meets(to: Fighter, from: Fighter, most: number): boolean {
+    const met = to.shieldsOff;
+    for (const [id, until] of met) if (until < this.time - EPS) met.delete(id);
+    if (!met.has(from.id) && met.size >= most) return false;
+    met.set(from.id, this.time + this.every(from));
+    return true;
   }
 
   /**

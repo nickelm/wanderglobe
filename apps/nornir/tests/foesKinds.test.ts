@@ -368,7 +368,6 @@ describe('foe numbers: one table', () => {
       turn: 0.7,
       shape: SHAPE_RULE,
       speed: 1.25,
-      taken: 1.5,
       spent: { for: 6, speed: 0.6, haste: -1 / 3, taken: 1.5 },
     });
     expect(FOES.draug).toEqual({ wake: 8, rise: 1.5, dayLeash: 25, dissolve: 1.8 });

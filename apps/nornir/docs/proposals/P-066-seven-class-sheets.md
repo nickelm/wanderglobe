@@ -267,6 +267,8 @@ Levels are ours; the original's stand in parentheses. "Unknown" marks what no so
 | K. Poison                                                                                  |         |         |        |            |            |          | ×      |
 | L. Shapes (built)                                                                          | ×       | ×       |        |            |            |          |        |
 
+**Part B, as built** (WP-2.196). The order of the checks, and the formula of evading, are players' accounts of the maker's rules ([evade][ev]); so are those of [parrying][pa], with half against a weapon for both hands. That a quarter of blocks and evasions fails against two weapons is the maker's ([2021][g21]). The 13% of misses is the maker's too, from a grab bag of April 2019, which we know from a search's extract. Armor is [the damage formula's][dt], with the absorption the maker gives ([January 2021][g22]). The cap of 60% on blocks is the original's between players; against monsters it is higher there, 80 to 99% by the shield.
+
 A, B, C and D finish the huskarl and the bärsärk; E, F and G the helare; H the runristare; I the besvärjare; J the bågskytt; K the lönnmördare. After every step there is one more class that can be played whole, and the first three steps give the trinity of D-053.
 
 **How a class is checked.** Its sheet is a table in the code. Tests check that every line follows the pattern, that each thing in a sheet has its rule, and that the class's points reach what the sheet promises. Then headless fights, 80 for each case as so far: alone against one foe of its level, and in a group of three.
@@ -308,6 +310,9 @@ Niklas, 2026-12-25: "This is a good design.", then "I agree with your recommenda
 [gd]: https://camelot.allakhazam.com/db/skills.html?cskill=38
 [a7]: https://camelot.allakhazam.com/db/class/7
 [hg]: https://camelot.allakhazam.com/Hero_Guide.html
+[ev]: https://www.uthgard.net/forum/viewtopic.php?f=15&t=25395
+[pa]: https://camelotherald.fandom.com/wiki/Parry
+[g22]: https://www.darkageofcamelot.com/article/friday-grab-bag-22012021
 [g21]: https://www.darkageofcamelot.com/2021/02/19/friday-grab-bag-02192021/
 [b23]: https://camelot.allakhazam.com/db/class/23
 [p121]: https://www.darkageofcamelot.com/1121-live-patch-notes/

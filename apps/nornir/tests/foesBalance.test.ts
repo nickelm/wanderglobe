@@ -5,9 +5,15 @@
  * hard the wolves' packs are, whose numbers are their own (D-1065).
  */
 import { describe, expect, it } from 'vitest';
+import { guardOf, PLAIN } from '../src/game/classes';
 import { scriptedFight, scriptedPack } from './foesArena';
 
 const SEEDS = [1983, 7, 4242, 11, 99, 5, 42, 777];
+/** The page's fight: blows are avoided and missed, the player a bärsärk in leather with a sword (WP-2.196). */
+const REAL = {
+  chances: true,
+  guard: guardOf(PLAIN, { weapons: ['sword'], shield: false, armor: 'leather' }),
+};
 const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
 type Kind = 'rovare' | 'barsark' | 'ulvhedin' | 'galtbarsark' | 'huskarl' | 'draug';
 
@@ -19,6 +25,7 @@ function fights(id: string, opts: { away?: boolean } = {}, count = 1) {
       scriptedFight(kind, { count, ...(people ? { people } : {}) }, seed, k + 1, {
         pursue: true,
         night: kind === 'draug',
+        ...REAL,
         ...opts,
       }),
     ),
@@ -35,32 +42,32 @@ function fights(id: string, opts: { away?: boolean } = {}, count = 1) {
 /** The share won, the time (s) and the health left of 600. */
 type Row = readonly [won: number, time: number, left: number];
 const NOW: Record<string, Row> = {
-  'rovare human': [1, 10.3, 414],
-  'rovare dvarg': [1, 9.0, 394],
-  'rovare alv': [1, 9.0, 508],
-  'rovare vatte': [1, 9.6, 480],
-  'rovare troll': [1, 8.5, 271],
-  'barsark human': [1, 7.8, 273],
-  'barsark dvarg': [1, 7.5, 261],
-  'barsark alv': [1, 7.0, 330],
-  'barsark vatte': [1, 7.6, 287],
-  'barsark troll': [1, 6.9, 205],
-  'ulvhedin human': [1, 6.8, 381],
-  'ulvhedin dvarg': [1, 7.4, 349],
-  'ulvhedin alv': [1, 6.6, 400],
-  'ulvhedin vatte': [1, 6.7, 389],
-  'ulvhedin troll': [1, 6.9, 343],
-  'galtbarsark human': [1, 5.4, 428],
-  'galtbarsark dvarg': [1, 5.7, 428],
-  'galtbarsark alv': [1, 5.3, 440],
-  'galtbarsark vatte': [1, 5.3, 434],
-  'galtbarsark troll': [1, 5.6, 404],
-  'huskarl human': [1, 10.0, 308],
-  'huskarl dvarg': [1, 12.4, 274],
-  'huskarl alv': [1, 9.4, 323],
-  'huskarl vatte': [1, 9.8, 296],
-  'huskarl troll': [1, 11.8, 284],
-  draug: [1, 12.3, 331],
+  'rovare human': [1, 13.6, 420],
+  'rovare dvarg': [1, 18.1, 329],
+  'rovare alv': [1, 11, 475],
+  'rovare vatte': [1, 14, 483],
+  'rovare troll': [1, 12.6, 337],
+  'barsark human': [0.975, 11.7, 315],
+  'barsark dvarg': [0.975, 12.5, 280],
+  'barsark alv': [1, 10.3, 332],
+  'barsark vatte': [1, 11.4, 318],
+  'barsark troll': [0.875, 12, 255],
+  'ulvhedin human': [1, 12, 284],
+  'ulvhedin dvarg': [0.95, 13, 263],
+  'ulvhedin alv': [0.975, 10.6, 342],
+  'ulvhedin vatte': [1, 11.9, 290],
+  'ulvhedin troll': [0.975, 11.8, 295],
+  'galtbarsark human': [1, 8.9, 352],
+  'galtbarsark dvarg': [1, 10.5, 317],
+  'galtbarsark alv': [1, 8.3, 377],
+  'galtbarsark vatte': [1, 8.6, 368],
+  'galtbarsark troll': [0.95, 9.6, 322],
+  'huskarl human': [0.85, 24, 196],
+  'huskarl dvarg': [0.875, 25.7, 195],
+  'huskarl alv': [0.925, 22.5, 217],
+  'huskarl vatte': [0.875, 23.2, 218],
+  'huskarl troll': [0.95, 19.6, 269],
+  draug: [1, 14.9, 364],
 };
 
 describe('the fights with foes by class, level and people', () => {
@@ -108,13 +115,14 @@ describe('the fights with foes by class, level and people', () => {
 
 /**
  * Packs: the share won, the time (s), and the least health on the way, of 600. Before: with the slower
- * swings of D-1065, in the points of then times three. Now: with the original's (WP-2.203).
+ * swings of D-1065, in the points of then times three. Now: with the original's (WP-2.203), and
+ * with blows that miss (WP-2.196).
  */
 const PACKS: Record<string, { before: Row; now: Row }> = {
-  'two vargar': { before: [1, 5.2, 531], now: [1, 5.3, 529] },
-  'three vargar': { before: [1, 8.1, 405], now: [1, 8.0, 401] },
-  'four vargar': { before: [1, 12.3, 240], now: [1, 12.4, 238] },
-  'three under a jättevarg': { before: [0.75, 20.1, 123], now: [0.8, 20.2, 117] },
+  'two vargar': { before: [1, 5.2, 531], now: [1, 6, 543] },
+  'three vargar': { before: [1, 8.1, 405], now: [1, 10.1, 423] },
+  'four vargar': { before: [1, 12.3, 240], now: [0.97, 16.2, 245] },
+  'three under a jättevarg': { before: [0.75, 20.1, 123], now: [0.82, 24.6, 145] },
 };
 
 describe('the packs since the swings are slower', () => {
@@ -124,7 +132,9 @@ describe('the packs since the swings are slower', () => {
       const n = id.startsWith('two') ? 2 : id.startsWith('three') ? 3 : 4;
       const leader = id.includes('jätte');
       const rs = SEEDS.flatMap((seed) =>
-        Array.from({ length: 5 }, (_, k) => scriptedPack(n, seed, k + 1, { leader, pursue: true })),
+        Array.from({ length: 5 }, (_, k) =>
+          scriptedPack(n, seed, k + 1, { leader, pursue: true, ...REAL }),
+        ),
       );
       const won = rs.filter((r) => r.won).length / rs.length;
       const time = mean(rs.map((r) => r.time));

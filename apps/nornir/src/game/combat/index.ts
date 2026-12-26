@@ -12,7 +12,7 @@ export type {
   SwingState,
 } from './combat';
 export { classSwing, playerSwing } from './weapon';
-export type { SwingAccount, SwingSpec } from '../rules';
+export type { Avoided, Guard, SwingAccount, SwingSpec } from '../rules';
 export {
   IN_SHAPE,
   NO_SHAPE,
@@ -25,7 +25,7 @@ export {
 } from './shapeClock';
 export type { ShapeBearer, ShapeGift, ShapeRule } from './shapeClock';
 export { querySight, SIGHT } from './sight';
-export { refusalText } from './events';
+export { isAvoided, refusalText } from './events';
 export type {
   ChargeEnd,
   CombatAction,

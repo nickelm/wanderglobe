@@ -35,12 +35,14 @@ describe('the clock of a shape', () => {
       bear: { might: 1.5 },
       wolf: { swift: 1 / 3 },
       boar: { charges: 1 },
-      stag: { critical: false, hale: 1.2 },
+      stag: { critical: false, unguarded: false, hale: 1.2 },
     });
     for (const s of SHAPES) {
-      const { critical, ...gift } = SHAPE_GIFTS[s.id];
+      const { critical, unguarded, ...gift } = SHAPE_GIFTS[s.id];
       expect(Object.keys(gift), s.id).toHaveLength(1);
-      expect(critical, s.id).toBe(s.id === 'stag' ? false : undefined);
+      expect([critical, unguarded], s.id).toEqual(
+        s.id === 'stag' ? [false, false] : [undefined, undefined],
+      );
     }
     expect(STAG_HEALTH.map((r) => [r.level, r.hale])).toEqual([
       [15, 1.2],
@@ -152,7 +154,7 @@ describe('the clock of a shape', () => {
 describe('critical hits', () => {
   /** The player before one that strikes back, on flat ground. */
   const pair = () => {
-    const c = new Combat({ seed: 1983, attempt: 1, numbers: EVEN });
+    const c = new Combat({ seed: 1983, attempt: 1, numbers: EVEN, chances: false });
     c.add(c.playerSpec());
     c.add({
       id: 'foe',

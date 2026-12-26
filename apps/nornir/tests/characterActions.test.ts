@@ -285,6 +285,32 @@ describe('blows', () => {
     }
     expect(names).toEqual(new Set(['Shield_Block', 'Focus_Block']));
   });
+
+  it('goes up for one blow it meets and comes down by itself, and not under one that is held', async () => {
+    const f = await armed('human', 'oneHanded', 'b', 'shield');
+    const acts = new CombatDrive({ id: 'me' });
+    const missed = (reason: string) =>
+      acts.take(
+        { type: 'miss', time: 0, id: 'x', target: 'me', ability: 'auto', reason } as CombatEvent,
+        f.drive,
+      );
+    const action = () => f.animator.state.action;
+    run(f, 0.6);
+    missed('missed');
+    run(f, 0.1);
+    expect(action()).toBe('none');
+    missed('blocked');
+    run(f, 0.2);
+    expect(action()).toBe('block');
+    run(f, 0.5);
+    expect(action()).toBe('none');
+    f.drive.events.push({ type: 'block', on: true });
+    run(f, 0.2);
+    missed('parried');
+    run(f, 1);
+    expect(action()).toBe('block');
+    f.dispose();
+  });
 });
 
 describe('the real rules', () => {

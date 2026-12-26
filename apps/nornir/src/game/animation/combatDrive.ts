@@ -2,6 +2,7 @@
  * From the rules to the animator (P-051, section 5): the combat's events written into an
  * `ActorDrive`. One way only: the animator never answers.
  */
+import { isAvoided } from '../combat/events';
 import type { CombatEvent } from '../combat/events';
 import type { AttackId } from '../combat/numbers';
 import { clamp } from './math';
@@ -23,6 +24,8 @@ export interface CombatDriveOptions {
 }
 
 /** An ability has its own blow, and the plain ones change about. */
+/** How long the guard is up for a blow it meets (s). */
+const MEETS = 0.4;
 const BLOWS: Readonly<Partial<Record<AttackId, AttackVariant>>> = { strike: 3, hamstring: 2 };
 
 /** Turns the combat's events into one character's. */
@@ -46,6 +49,13 @@ export class CombatDrive {
       }
       const severity = clamp(e.amount / fullBlow, 0.15, 1);
       drive.events.push({ type: 'hit', x: from.x, z: from.z, severity });
+      return;
+    }
+    if (e.type === 'miss' && e.target === id && isAvoided(e.reason)) {
+      // Weapon or shield goes up to meet it, or the body gives way; one that misses moves nobody.
+      if (e.reason === 'parried' || e.reason === 'blocked')
+        drive.events.push({ type: 'block', on: true, lasts: MEETS });
+      else if (e.reason === 'evaded') drive.events.push({ type: 'hit', x: 0, z: 1, severity: 0.3 });
       return;
     }
     if (e.id !== id) return;
