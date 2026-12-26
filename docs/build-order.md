@@ -3518,7 +3518,7 @@ Nornir, after WP-2.172 (P-057, D-1038). A style is chosen ahead and goes with th
 
 ### WP-2.190 Grown settlements
 
-**Status 2026-12-25: built, awaits review** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
+**Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
 
 - **a. Kit**: about 60 parts with three LODs, a manifest and a contact sheet (`tools/settlementKit/`, `assets/kits/`).
 - **b. Growth**: founding reason, first paths, streets and plots by era (`src/world/settlements/grown/`).
@@ -3533,7 +3533,7 @@ _Done when_: every door is reachable on foot, no buildings overlap, grade and st
 
 ### WP-2.203 What a settlement offers an adventurer
 
-**Status 2026-12-26: next, after WP-2.190's sign-off** (D-1183, D-1184). Scope, on the world track: the places a game's director fills, named by what they are and never by a rule of the game.
+**Status 2026-12-26: built, awaits review** (`docs/settlements/report.md`, _What a settlement offers_; D-1183, D-1184, D-1186 to D-1189). Scope, on the world track: the places a game's director fills, named by what they are and never by a rule of the game.
 
 - **a. Guild hall**: the house type `guildhall` with a room one can enter: a sparring floor, racks, a dais for the mayor and a place for the master trainer, a gallery. Every city and town has one; a village's hall keeps its place without a room.
 - **b. Smithies** open to the street, with the forge and the smith's place in view.

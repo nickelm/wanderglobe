@@ -198,5 +198,11 @@ Ids are kebab-case and shared with `src/world/settlements/grown/grammarParts.ts`
 | `props_yard`       | beehives        | 1.8 × 1.0 × 0.6  | 160/40/8    | three straw skeps on a plank                                           |
 | `props_yard`       | rowboat         | 1.4 × 0.7 × 4.2  | 260/64/12   | its bow toward +z                                                      |
 | `props_yard`       | pier-bay        | 2.4 × 1.0 × 2.4  | 180/44/8    | deck at y = 0, posts to −2.5; bays chain in x                          |
+| `props_training`   | anvil           | 0.9 × 0.9 × 0.5  | 190/50/14   | on its block; the smith's hand at `work`                               |
+| `props_training`   | armor-stand     | 0.9 × 1.8 × 0.6  | 300/76/14   | a tunic, a belt and a cap on a post                                    |
+| `props_training`   | practice-post   | 1.3 × 1.9 × 0.6  | 210/56/14   | a post bound in straw, two arms and a shield                           |
+| `props_training`   | straw-butt      | 1.4 × 1.7 × 1.0  | 240/54/14   | a round target on three legs, its middle at `mark`                     |
+| `props_training`   | weapon-rack     | 2.0 × 2.0 × 0.5  | 330/84/16   | spears, staves and a shield                                            |
+| `props_training`   | great-chair     | 0.95 × 1.6 × 0.8 | 190/56/16   | the high seat on a guild hall's dais; `seat`                           |
 
 Trees, hedges and flowers are the engine's own (`tree-*`, `field-hedge`).

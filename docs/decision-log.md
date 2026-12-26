@@ -7186,29 +7186,29 @@ Forty fights of each over eight seeds, all won where no share is given but one o
 
 ## The grown settlements (2026-12-25)
 
-Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). The brief decides the architecture, the stages and the look; the entries below are what it left open, and they await his review.
+Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). The brief decides the architecture, the stages and the look; the entries below are what it left open. He signed the package off on 2026-12-26.
 
-### D-1170 · 2026-12-25 · holds (awaits review) · A settlement kit made by Blender scripts ships in the engine
+### D-1170 · 2026-12-25 · holds · A settlement kit made by Blender scripts ships in the engine
 
 **Decision.** The engine loads one GLB per style pack from `assets/kits/`, made by Python scripts in `tools/settlementKit/` that Blender runs headless. This amends D-014 and D-698 for the settlement kit alone; every other engine model stays a JSON spec. The parts carry geometry, material slots and vertex colors, and no image textures. **Rationale.** The brief asks for Blender and for committed GLBs. The scripts keep the parts generated and reviewable as text, which was D-014's reason. By Rule 16's test another game on this world would want its towns, so the kit is the engine's.
 
-### D-1171 · 2026-12-25 · holds (awaits review) · `medieval-north` serves the Nordic and Western styles
+### D-1171 · 2026-12-25 · holds · `medieval-north` serves the Nordic and Western styles
 
 **Decision.** Settlements of `Style.Nordic` and `Style.Western` use the grown generator with `medieval-north`. Mediterranean, Arid and Tropical keep today's planner and look. **Rationale.** No city on seed 1983 is Nordic, and the brief wants a city. The two styles cover 97% of its settlements. `Style` itself does not change (D-171), so the historian's mapping stays valid. **Cost.** Western cities in a savanna get thatch and turf until the south has a pack.
 
-### D-1172 · 2026-12-25 · holds (awaits review) · Settlement ground joins the live edit stack
+### D-1172 · 2026-12-25 · holds · Settlement ground joins the live edit stack
 
 **Decision.** `EditStack.adopt` adds a settlement's operators when its plan arrives, and the terrain rebuilds only the tiles they reach, drawing the old ones meanwhile. Plans read the ground without any settlement's edits, so the order of arrival cannot matter. **Rationale.** Planning 2,934 settlements at world open would need some 2,900 fine tiles first, minutes on this machine. Planning only a chosen few would make the ground depend on the list. **Limit.** A reader far from the camera sees the ground without a settlement's edits until that settlement is planned.
 
-### D-1173 · 2026-12-25 · holds (awaits review) · Steps are parts that stand on a ramp
+### D-1173 · 2026-12-25 · holds · Steps are parts that stand on a ramp
 
 **Decision.** The edits lay a smooth ramp under a flight of steps, and the kit's steps stand on it. This is D-505's option (b). **Rationale.** The terrain mesh is 3 m at its finest and cannot draw a tread.
 
-### D-1174 · 2026-12-25 · holds (awaits review) · Retaining walls stay low
+### D-1174 · 2026-12-25 · holds · Retaining walls stay low
 
 **Decision.** A retaining wall is at most 2.5 m high; a greater drop takes two walls or a house with a lower story. **Rationale.** D-745 switched the road kit's walls off because they read as dark monoliths.
 
-### D-1175 · 2026-12-25 · holds (awaits review) · The engine makes a past where no historian gives one
+### D-1175 · 2026-12-25 · holds · The engine makes a past where no historian gives one
 
 **Decision.** `SettlementPast` is an optional input. Without it the engine derives one from the site and the seed, on its own random stream. It follows the record on `claude/quirky-noether-jmjqxs` field by field, and adds wealth, trades and fires. It is on neither the world graph nor `/contract` (D-601, D-680). **Rationale.** The historian is not on `main`, and a game without a history still needs towns.
 
@@ -7218,27 +7218,27 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decision** (Niklas, 2026-12-26). Yes. **Consequences.** `/contract` exports the types `SettlementPast`, `PastEvent`, `PastEventKind` and `FoundingKind`, and `RockKind`, which names the building stone. They join now, ahead of the historian's merge, since its code may import the engine through the contract only. `tests/contract.test.ts` pins their shape; the digests and `GENERATOR_VERSION` did not move.
 
-### D-1177 · 2026-12-25 · holds (awaits review) · The `modern` pack is a test fixture
+### D-1177 · 2026-12-25 · holds · The `modern` pack is a test fixture
 
 **Decision.** `modern` lays a grid of gray boxes and is reachable from tests and tools only. **Rationale.** The brief asks for it as a proof of the interface; D-043 and D-171 keep modern content out of every world.
 
-### D-1178 · 2026-12-25 · holds (awaits review) · Streets and inns get plain English names from facts of the plan
+### D-1178 · 2026-12-25 · holds · Streets and inns get plain English names from facts of the plan
 
 **Decision.** "Ford Street", "Steep Steps", "the Lame Heron": words come from the pack's lists and from what stands there, never from syllables, and each name carries its reason and a stable key. **Rationale.** P-053 wants every name to have provenance, and lets the game's names lie over the engine's by key.
 
-### D-1179 · 2026-12-25 · holds (awaits review) · The ids of this package are reserved on its branch
+### D-1179 · 2026-12-25 · holds · The ids of this package are reserved on its branch
 
 **Decision.** P-065, WP-2.190 and D-1170 to D-1199 stand in `TODO.md` on `claude/determined-shannon-sj1739` alone. **Rationale.** D-133 reserves by a push to `main`; the brief says never to push there. The numbers leave a gap above every id in use on 2026-12-25.
 
-### D-1180 · 2026-12-25 · holds (awaits review) · The settlements get an entry of their own
+### D-1180 · 2026-12-25 · holds · The settlements get an entry of their own
 
 **Decision.** `@nickelm/wanderglobe/settlements` publishes the generator, the packs, the past's type and `settlementGame`: doors, shops, spawn points, the walking net, names and events on the planet. Nornir's `game` and `app` may import it; `history` may not. **Rationale.** Rule 14 lets the game layer read the generator's plain exports, and until now no entry carried them. The contract stays as it is (D-680).
 
-### D-1181 · 2026-12-25 · holds (awaits review) · Planted trees follow the local summer
+### D-1181 · 2026-12-25 · holds · Planted trees follow the local summer
 
 **Decision.** A settlement's trees turn by the surface temperature, raised where the warmest month stays under 14 °C, so they are green at midsummer everywhere and still turn in their fall. The forest keeps its rule. **Rationale.** In Grauvuth, at 43° north, every orchard stood red in midsummer; people plant what bears leaves where they live.
 
-### D-1182 · 2026-12-25 · holds (awaits review) · The map's cities grow too
+### D-1182 · 2026-12-25 · holds · The map's cities grow too
 
 **Decision.** The cities planned ahead for the world map are grown on the drawn ground like any other, one at a time in the worker, and the settlements near the player go first. **Rationale.** A city drawn from the ward planner on the map would not match the town a traveler finds. **Cost.** A city takes about five seconds in the worker, against a fraction of a second before, so the map fills in more slowly after a world opens.
 
@@ -7253,3 +7253,19 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 ### D-1185 · 2026-12-26 · holds · Windows go dark at bedtime, lanterns burn all night and light the street
 
 **Decision** (Niklas, 2026-12-26: "Turn off during the darkest hours? Street lamps and lanterns should probably stay lit"; approved before WP-2.190's sign-off). The windows' lighting level is the settlement's times a share that falls from 20:30 to 00:30, local solar time, to 8% and rises from 4:30 to 7:00 (`city/nightHours.ts`). A house's rule may stay up `late`: inns, gatehouses, shrines and, a little, halls. Lanterns follow the settlement's level alone, and the 16 nearest the eye light what is round them, within 11 m and mostly below their hoods (`city/lanternLights.ts`). **Rationale.** The pane's stored threshold already says at which level it lights, so an hour costs one factor and no rebuild. The light joins `PlanetLighting.localLight`, which every lit surface reads, and casts no shadows: it passes through a wall within its reach.
+
+### D-1186 · 2026-12-26 · holds (awaits review) · A city's specialty comes from the world graph
+
+**Decision.** Each city is known for one of 17 goods, chosen by how well the good suits the city's port, coast, river, terrain and latitude, and its four nearest cities never share it (`settlements/specialties.ts`). The largest city chooses first. **Departs from D-1184,** which named the founding reason and the trades: a settlement learns those only when it is planned, and a city would have to plan its neighbors to differ from them. The graph's facts are known at once and cost nothing. The specialty then heads the city's trades, so its past and its shops agree with it.
+
+### D-1187 · 2026-12-26 · holds (awaits review) · A place is two stands and a node, and its kind says what it is
+
+**Decision.** A place in the game data has a stand for who comes, a stand for who keeps it where there is one, a node of the walking net, and a kind such as `forge` or `practice yard`; no kind names a role of the game (D-1184). An id is made of the kind and a count, so the same seed gives the same ids. **Consequence.** An id lasts as long as the generator's output does; a save that holds one needs care when the generator changes.
+
+### D-1188 · 2026-12-26 · holds (awaits review) · Practice yards by smithies and gates
+
+**Decision.** Outdoor trainers get a small yard with a straw butt, a rack and a post: up to two by smithies and up to two inside gates. The shrine and the guild hall need none. **Rationale.** The place has to be seen from the street for a player to find it without a map marker.
+
+### D-1189 · 2026-12-26 · holds (awaits review) · The guild hall gets the first choice of ground
+
+**Decision.** A town's guild hall is built before the houses round it and may join up to six lots; where a lot will not hold it, further lots are tried. A hall is at least 20 m long, since the body could not pass the dais in a shorter one. **Consequence.** The hall can stand a street away from the square.
