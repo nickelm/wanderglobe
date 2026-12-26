@@ -375,6 +375,36 @@
       "look": "The long wall with its gullies, from the plain; the ground at its foot has no straight steps.",
       "cam": "-8.736181,151.658792,712.4,175.01,18.17,50.0",
       "view": "cliff3"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-26",
+      "name": "the water's surface: a sand bank's corner",
+      "look": "The current runs unbroken up to the corner of the sand bank. Before 2026-12-26 pale squares with hard edges stood there; a sliver may remain along the bank's top edge. On computers; phones and tablets keep the painted water.",
+      "eye": {
+        "lat": 39.355273,
+        "lon": -63.709288,
+        "height": 1.7,
+        "heading": 200,
+        "pitch": -7
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-26",
+      "name": "the water's surface: the low bars of rapids",
+      "look": "White water breaks round low bars of gravel, without the pale squares that stood beside them before 2026-12-26. On computers; phones and tablets keep the painted water.",
+      "eye": {
+        "lat": -16.702541,
+        "lon": -48.813887,
+        "height": 1.7,
+        "heading": 100,
+        "pitch": -8
+      },
+      "view": "cam"
     }
   ]
 }
