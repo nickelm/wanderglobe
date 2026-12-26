@@ -203,15 +203,19 @@ async function openDatabase(
   factory: IDBFactory,
   stores: readonly GameStoreSpec[],
 ): Promise<IDBDatabase> {
-  let db = await openAt(factory, DB_VERSION, stores).catch((err: unknown) => {
-    if ((err as { name?: unknown } | null)?.name === 'VersionError')
-      return openAt(factory, undefined, stores);
-    throw err;
-  });
-  if (stores.some((s) => !db.objectStoreNames.contains(s.name))) {
+  const at = (version: number | undefined) =>
+    openAt(factory, version, stores).catch((err: unknown) => {
+      if ((err as { name?: unknown } | null)?.name === 'VersionError')
+        return openAt(factory, undefined, stores);
+      throw err;
+    });
+  let db = await at(DB_VERSION);
+  // Another connection may raise the version in the same moment, for stores of its own: looked at
+  // again until this one's are there.
+  while (stores.some((s) => !db.objectStoreNames.contains(s.name))) {
     const next = db.version + 1;
     db.close();
-    db = await openAt(factory, next, stores);
+    db = await at(next);
   }
   return db;
 }
