@@ -128,7 +128,7 @@ export class PeakTrailLayer {
 
   /**
    * Asks for the trails within `reach` m of `dir`, the nearest first, in place of those asked for
-   * before; a trail under way is finished. Returns their peaks in that order.
+   * before; a trail under way is finished, unless a peak asked for by itself needs its lane. Returns their peaks in that order.
    */
   near(dir: Readonly<Vec3d>, reach = TRAIL_REACH): number[] {
     const { graph } = this.o;
@@ -230,8 +230,6 @@ export class PeakTrailLayer {
       void this.restore();
       return;
     }
-    // A peak asked for alone has a lane even where the pace is none.
-    const most = () => Math.max(this.lanesMost, this.nextWanted() !== undefined ? 1 : 0);
     const spare = () => this.lanes.filter((l) => !this.wanted.has(l.k));
     while (this.lanes.length > Math.max(this.lanesMost, this.wanted.size > 0 ? 1 : 0)) {
       const lane = spare().at(-1);
@@ -239,8 +237,17 @@ export class PeakTrailLayer {
       // What it was laying is still in the queue: it is laid later, from its start.
       this.stop(lane);
     }
-    while (this.lanes.length < most()) {
-      const k = this.next();
+    for (;;) {
+      const wanted = this.nextWanted();
+      // A peak asked for alone has a lane even where the pace is none, and where all are busy it
+      // takes one from a trail nobody waits for, first from one that is not asked for any more.
+      if (this.lanes.length >= Math.max(this.lanesMost, wanted !== undefined ? 1 : 0)) {
+        const others = wanted === undefined ? [] : spare();
+        const lane = others.find((l) => !this.queue.includes(l.k)) ?? others.at(-1);
+        if (!lane) break;
+        this.stop(lane);
+      }
+      const k = wanted ?? this.queue.find(this.free);
       if (k === undefined) break;
       const lane: Lane = { k, runner: this.o.runner(), stopped: false };
       this.lanes.push(lane);
@@ -269,13 +276,6 @@ export class PeakTrailLayer {
 
   private nextWanted(): number | undefined {
     return [...this.wanted.keys()].find(this.free);
-  }
-
-  private next(): number | undefined {
-    const wanted = this.nextWanted();
-    if (wanted !== undefined) return wanted;
-    if (this.lanes.length >= this.lanesMost) return undefined;
-    return this.queue.find(this.free);
   }
 
   /** Whether every road and footpath a pair's trail may read is laid. */

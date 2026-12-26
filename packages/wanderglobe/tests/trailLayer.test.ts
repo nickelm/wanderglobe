@@ -14,7 +14,7 @@ import type { WorldGraph } from '../src/world/graph/graph';
 import { packAlignments } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
 import { NETWORK } from '../src/world/networks/link';
-import { worldSwitches } from '../src/world/open/openWorld';
+import { usualGround, worldSwitches } from '../src/world/open/openWorld';
 import { peakTrailOf } from '../src/world/query';
 import { layPeakTrails, PeakTrailLayer, trailDrawn, WalkCancelled } from '../src/world/walk';
 import type { LaidTrail, WalkRunner } from '../src/world/walk';
@@ -224,6 +224,33 @@ describe('the trails laid on demand', () => {
     expect(l.peek(99)).toBeNull();
   }, 60_000);
 
+  it('lays a peak asked for by name before a trail nobody wants any more', async () => {
+    const { layer: l } = layer();
+    const order: number[] = [];
+    l.onLaid((t) => order.push(t.peak));
+    l.pace = 1;
+    await l.restore();
+    // Asked for near one village, then the player is off to the other mountain.
+    l.near(at(-3900, 300), 100);
+    expect(l.progress).toMatchObject({ asked: 1, running: 1 });
+    l.near(at(0, 80_000));
+    await l.trail(3);
+    expect(order).toEqual([3]);
+    // One that is still asked for gives its lane up as well, and is laid later from its start.
+    l.near(at(-1000, -900), 100);
+    expect(l.progress).toMatchObject({ asked: 1, running: 1 });
+    await l.trail(1);
+    expect(order).toEqual([3, 1]);
+    await l.idle();
+    expect(order).toEqual([3, 1, 2]);
+    // At no pace two asked for by name come one after the other; neither takes the other's lane.
+    l.pace = 0;
+    const both = layer().layer;
+    const pair = await Promise.all([both.trail(1), both.trail(3)]);
+    expect(pair.map((t) => bytes(t!))).toEqual([1, 3].map((p) => bytes(whole.get(p)!)));
+    for (const p of [1, 2, 3]) expect(bytes(l.peek(p)!)).toEqual(bytes(whole.get(p)!));
+  }, 60_000);
+
   it('waits for the footpaths in its box: without them it would be another trail', async () => {
     const without = await eager(record(east), [0]);
     expect(bytes(without.get(0)!)).not.toEqual(bytes(whole.get(0)!));
@@ -409,6 +436,25 @@ it('answers for a peak: its trail, that it is not laid yet, or that there is non
   expect(got.end.distanceTo(at(2500, 0)) * R).toBeCloseTo(laid.short, 1);
   expect(got.points).toBe(laid.points);
 }, 60_000);
+
+it('are stored for the ground every visit has alone', () => {
+  const usual = worldSwitches(() => null);
+  expect(usualGround(usual)).toBe(true);
+  expect(usualGround(usual, 1)).toBe(false);
+  const one = (key: string, value: string) =>
+    usualGround(worldSwitches((k) => (k === key ? value : null)));
+  for (const [key, value] of [
+    ['carve', '0'],
+    ['terraces', '0'],
+    ['berms', '1'],
+    ['retainingWalls', '1'],
+    ['organic', '0'],
+    ['benchOff', 'stamps'],
+  ] as const)
+    expect([key, one(key, value)]).toEqual([key, false]);
+  // What changes no ground a trail reads leaves the trails' place in the store alone.
+  expect(one('checks', '1')).toBe(true);
+});
 
 it('is switched off by ?trails=0', () => {
   expect(worldSwitches(() => null).trails).toBe(true);

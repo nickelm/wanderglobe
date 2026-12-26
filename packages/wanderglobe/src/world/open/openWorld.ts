@@ -300,6 +300,19 @@ export function endAlignmentWorkers(): void {
 const organicUsual = (organic: OrganicSwitches): boolean =>
   (['undulation', 'camber', 'width'] as const).every((k) => organic[k] === ORGANIC_SWITCHES[k]);
 
+/**
+ * Whether the ground is the one every visit has, for which trails are stored (WP-2.124a): not where a
+ * switch or one of the `dams` changed it.
+ */
+export const usualGround = (sw: WorldSwitches, dams = 0): boolean =>
+  organicUsual(sw.organic) &&
+  sw.carve &&
+  sw.terraces &&
+  !sw.berms &&
+  !sw.retainingWalls &&
+  !tileTuningOff(sw.tileOff) &&
+  dams === 0;
+
 /** The tile kernel's switches among the benchmark's ?benchOff layers (WP-2.62, WP-2.63). */
 function tileTuningOff(off: readonly string[]) {
   if (!off.includes('microRelief') && !off.includes('stamps')) return undefined;
@@ -880,15 +893,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       seams,
       fromCache,
     };
-    // Trails are stored for the ground every visit has: not over ground a switch or a dam changed.
-    const usual =
-      organicUsual(organic) &&
-      sw.carve &&
-      sw.terraces &&
-      !sw.berms &&
-      !sw.retainingWalls &&
-      !tileTuningOff(sw.tileOff) &&
-      !options.dams?.length;
+    const usual = usualGround(sw, options.dams?.length ?? 0);
     const trails = sw.trails ? trailLayerOf(world, { store: usual ? store : null }) : null;
     return { ...world, trails };
   };
