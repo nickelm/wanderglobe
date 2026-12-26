@@ -24,8 +24,6 @@ import type {
   Deed,
   Effect,
   EntityRef,
-  FallCause,
-  FloorState,
   HallHistory,
   HistoryEvent,
   Settlement,
@@ -38,7 +36,18 @@ import type { PlaceKind } from '../../history/snapshot/format';
 import { BIOMES, PROVINCES, ROCKS } from '../../history/snapshot/tables';
 import { about, cap, count, h, plural, svg } from './dom';
 import type { Child } from './dom';
-import { deedLevels, effectWords, eventWord, FATE_WORDS, traceAge, WORK_WORDS } from './model';
+import {
+  deedLevels,
+  editWords,
+  effectWords,
+  eventWord,
+  FALL_WORDS,
+  FATE_WORDS,
+  FLOOR_WORDS,
+  ordinal,
+  traceAge,
+  WORK_WORDS,
+} from './model';
 import type { Model } from './model';
 import { css, factionFill } from './palette';
 import type { Rgb } from './palette';
@@ -59,20 +68,6 @@ export interface PanelHooks {
   href(ref: EntityRef): string;
 }
 
-const FLOOR_WORDS: Readonly<Record<FloorState, string>> = {
-  open: 'open',
-  drowned: 'under water',
-  collapsed: 'full of rock',
-  dark: 'dark',
-};
-const FALL_WORDS: Readonly<Record<FallCause, string>> = {
-  water: 'water',
-  collapse: 'the weight of the rock',
-  greed: 'its own riches',
-  siege: 'an army',
-  plague: 'a sickness',
-  vein: 'an empty vein',
-};
 const SIEGE_WORDS: Readonly<Record<SiegeEnd, string>> = {
   gate: 'the gate was broken',
   hunger: 'it was starved out',
@@ -559,6 +554,7 @@ export class Panel {
     unit: (v: number) => string,
     color: Rgb,
     step = false,
+    most = 0,
   ): HTMLElement | null {
     if (points.length < 2) return null;
     const [w, hgt] = [320, 46];
@@ -597,7 +593,11 @@ export class Panel {
       h(
         'figcaption',
         {},
-        h('span', {}, `${label}, at most ${unit(peak.value)} in ${peak.year}`),
+        h(
+          'span',
+          {},
+          `${label}, at most ${unit(Math.max(most, peak.value))}${unit(most) === unit(peak.value) || most < peak.value ? ` in ${peak.year}` : ''}`,
+        ),
         said,
       ),
       svg(
@@ -1094,7 +1094,8 @@ export class Panel {
           '.',
         ];
       }),
-      this.spark(points, 'People', about, [140, 112, 72]),
+      // Its peak may lie between two of the counts that were written down.
+      this.spark(points, 'People', about, [140, 112, 72], false, s.peak),
       this.facts([
         ['Built by', this.link(`culture/${s.culture}`)],
         [
@@ -1670,25 +1671,9 @@ export class Panel {
   private trace(id: number, events: HistoryEvent[]): HTMLElement[] {
     const { record } = this.model;
     const t = record.traces[id];
-    const { call, ...edit } = t.edit;
+    const { call } = t.edit;
     const work = record.works.find((w) => w.trace === id);
-    const size = Object.entries(edit)
-      .map(([k, v]) =>
-        Array.isArray(v)
-          ? typeof v[0] === 'number'
-            ? `${k} ${plural(v.length / 3, 'point')}`
-            : `${k} ${plural(v.length, 'stretch', 'stretches')}`
-          : typeof v === 'number'
-            ? k === 'built'
-              ? `built ${Math.round(100 * v)}%`
-              : `${k} ${count(v)}${NO_METERS.has(k) ? '' : ' m'}`
-            : typeof v === 'boolean'
-              ? v
-                ? k
-                : `no ${k}`
-              : `${v as string}`,
-      )
-      .join(', ');
+    const size = editWords(record, t.edit);
     return [
       this.header(
         `trace/${id}`,
@@ -1732,7 +1717,10 @@ export class Panel {
         ['Made by', t.origin >= 0 && this.brief(t.origin)],
         ['Left by', t.cause >= 0 && t.cause !== t.origin && this.brief(t.cause)],
         ['The work', work && this.link(`work/${work.id}`, t.made)],
-        ['Asks the ground for', [h('code', {}, call), ` ${size}`]],
+        [
+          'Asks the ground for',
+          [h('code', {}, call), ' ', this.sentence(size, this.model.end, false)],
+        ],
       ]),
       this.events(events),
     ].filter((x): x is HTMLElement => x instanceof HTMLElement);
@@ -1762,7 +1750,10 @@ export class Panel {
     const share = record.regions.minority[id] >= 0 ? record.regions.minorityShare[id] / 255 : 0;
     const caves = record.caves.filter((c) => c.region === id);
     const beneath = t.beneath(id);
-    const terms = record.tenancies.filter((x) => x.regions.some((y) => y.region === id)).slice(-4);
+    const terms = record.tenancies
+      .flatMap((x) => x.regions.filter((y) => y.region === id).map((y) => ({ ...x, ...y })))
+      .sort((a, b) => a.from - b.from)
+      .slice(-4);
     return [
       this.header(`region/${id}`, 'Region', `${count(s.area[id])} km² of ${BIOMES[s.biome[id]]}`),
       this.live((year) => {
@@ -1813,7 +1804,7 @@ export class Panel {
             beneath.owner < 0
               ? ', under no realm'
               : [', under ', this.link(`realm/${beneath.owner}`)],
-            beneath.faith < 0 ? null : [', of the ', this.link(`faith/${beneath.faith}`)],
+            beneath.faith < 0 ? null : [', of ', this.link(`faith/${beneath.faith}`)],
           ],
         ],
         [
@@ -2288,9 +2279,6 @@ export class Panel {
   }
 }
 
-/** Numbers of an edit that are no lengths. */
-const NO_METERS: ReadonlySet<string> = new Set(['walls', 'neck', 'dam', 'steps']);
-
 const USE_WORDS: Readonly<Record<CaveUse, string>> = {
   home: 'a home',
   shrine: 'a shrine',
@@ -2309,7 +2297,6 @@ export const standsWhere = (kind: PlaceKind): string =>
         : kind === 'cave'
           ? 'in its cave'
           : `by its ${kind}`;
-const ordinal = (n: number): string => (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
 
 /** People lost, to be summed over districts. */
 const isToll = (x: Effect): boolean => x.what === 'lost' && x.text === 'people';

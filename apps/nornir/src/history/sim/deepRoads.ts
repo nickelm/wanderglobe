@@ -35,10 +35,13 @@ export function digRoads(sim: Sim): void {
   for (const x of sim.deepRoads) {
     if (x.closed >= 0) continue;
     const [a, b] = x.regions.map((i) => sim.owner[i]);
-    if (a === b || a < 0 || b < 0 || !sim.known(a, b) || ![...sim.realms[a].wars].some((w) => sim.realms[b].wars.has(w))) continue; // prettier-ignore
-    const [war] = sim.realms[a].wars;
-    const { events } = sim.wars[war];
-    wall(sim, x, 0, `{war/${war}} had put its two ends on two sides`, events[0]);
+    if (a === b || a < 0 || b < 0) continue;
+    // A war of both, in which they fight each other.
+    const war = [...sim.realms[a].wars].find(
+      (w) => sim.realms[b].wars.has(w) && sim.wars[w].attackers.includes(a) !== sim.wars[w].attackers.includes(b),
+    ); // prettier-ignore
+    if (war === undefined) continue;
+    wall(sim, x, 0, `{war/${war}} had put its two ends on two sides`, sim.wars[war].events[0]);
   }
   for (const live of sim.living) {
     if (sim.cultures[live.rec.culture].rec.people !== 'dvärgar' || live.regions.length < 3) continue;
@@ -61,6 +64,8 @@ export function digRoads(sim: Sim): void {
         const b = fit(w.to);
         if (b < 0 || sim.deepRoads.some((x) => x.ends.includes(a) && x.ends.includes(b))) continue;
         const km = apartKm(sim.settlements[a].rec.dir, sim.settlements[b].rec.dir, sim.land.s.source.radius);
+        // Whoever digs has lived at both ends, under this realm, since before they began.
+        if (sim.year - Math.max(live.rec.born, sinceWhen(sim, a), sinceWhen(sim, b)) < yearsOf(km, 5)) continue;
         if (km <= T.longest && km * T.ease < w.cost) pairs.push({ a, b, km, cost: w.cost });
       }
     }
@@ -80,7 +85,7 @@ export function digRoads(sim: Sim): void {
           : `the way over the pass between ${A} and ${B} took longer than the crossing of a plain ${counted(3, 'time')} as wide`,
       },
     ];
-    const years = Math.max(4, Math.round(pick.km * 0.6 + r.int(6)));
+    const years = yearsOf(pick.km, r.int(6));
     const e = sim.emit(
       'deep-road',
       regions[0],
@@ -113,6 +118,7 @@ export function digRoads(sim: Sim): void {
       ends: [pick.a, pick.b],
       regions,
       length: Math.round(pick.km * 1000),
+      begun: sim.year - years,
       made: sim.year,
       event: e.id,
       closed: -1,
@@ -126,6 +132,23 @@ export function digRoads(sim: Sim): void {
   }
 } // prettier-ignore
 
+/** Years two crews need for so many kilometers, with a few more for bad rock. */
+const yearsOf = (km: number, more: number): number => Math.max(4, Math.round(km * 0.6 + more));
+
+/** Since when a hall has been lived in and its district been held by the realm that holds it. */
+function sinceWhen(sim: Sim, id: number): number {
+  const { region, states } = sim.settlements[id].rec;
+  const left = states.findLastIndex((s) => s.state === 'ruined');
+  const owned = sim.lastOwnerEvent[region];
+  return Math.max(states[left + 1].year, owned < 0 ? 0 : sim.events[owned].year);
+}
+
+const WALLS = [
+  'The people of {here} walled up the deep road to {there}, three walls one behind the other',
+  'In {here} they brought the roof down over the deep road to {there}, and set a wall before the rubble',
+  'The deep road from {here} to {there} was closed with cut stone from floor to roof, and the lamps along it were taken home',
+] as const;
+
 /** One end of a road walls it up. */
 function wall(sim: Sim, x: DeepRoad, end: 0 | 1, how: string, event: number): void {
   const [here, there] = [x.ends[end], x.ends[1 - end]];
@@ -133,7 +156,7 @@ function wall(sim: Sim, x: DeepRoad, end: 0 | 1, how: string, event: number): vo
   const e = sim.emit(
     'deep-road-closed',
     region,
-    `The people of {settlement/${here}} walled up the deep road to {settlement/${there}}, three walls one behind the other`,
+    WALLS[(x.id + region) % WALLS.length].replace('{here}', `{settlement/${here}}`).replace('{there}', `{settlement/${there}}`),
     {
       who: [['place', `settlement/${here}`]],
       because: [{ event, how }],

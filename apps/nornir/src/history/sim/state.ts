@@ -309,10 +309,10 @@ export class Sim {
   readonly belowLog = { owner: new Log(), culture: new Log(), faith: new Log() };
   readonly below: (Stratum | null)[];
   readonly tenancies: Tenancy[] = [];
-  /** Halls that had troubles, by settlement; those something holds, by region; and those with a hoard. */
+  /** Halls that had troubles, by settlement; those something holds, by region; and the floor of the hoard of those that have one. */
   readonly halls = new Map<number, LiveHall>();
   readonly heldHalls = new Map<number, number>();
-  readonly hoards = new Set<number>();
+  readonly hoards = new Map<number, number>();
   readonly deepRoads: DeepRoad[] = [];
   god: NameId = 0;
 

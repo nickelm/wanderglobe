@@ -95,7 +95,7 @@ describe('a world settled by its history', () => {
     const again = buildSnapshot(structuredClone(land));
     expect(again.digest).toBe(snapshot.digest);
     expect(worldGiven(simulateHistory(again), again)).toEqual(worldGiven(record, snapshot));
-    expect(historyKey()).toBe('nornir-5');
-    expect(historyKey('x')).toBe('nornir-5-x');
+    expect(historyKey()).toBe('nornir-6');
+    expect(historyKey('x')).toBe('nornir-6-x');
   });
 });

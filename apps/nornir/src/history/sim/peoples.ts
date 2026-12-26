@@ -5,7 +5,7 @@
 import type { Rng } from '@nickelm/wanderglobe/core';
 import type { PaletteId, Takeover } from '../../naming/types';
 import { closeRoads } from './deepRoads';
-import { barred, digsOn, freedBy, hallAgain, hasDark, isDeep, light } from './halls';
+import { barred, digsOn, freedBy, hallAgain, hasDark, isDeep, light, walledUp } from './halls';
 import { PALETTES_OF_RING } from '../../naming/types';
 import { clamp01, lerp, ramp } from '../maths';
 import { PEOPLES } from '../record/types';
@@ -1084,12 +1084,14 @@ const AGAIN: Readonly<Record<Dwelling, readonly [long: string, short: string]>> 
   bank: ['dug out the old rooms', 'swept the empty rooms'],
 };
 
+const THROUGH = ['took down the wall in the gate', 'took down the wall in the gate'] as const;
+
 export function refound(sim: Sim, id: number, settlers: number, because: Cause[]): number {
   const s = sim.settlements[id];
   const { region } = s.rec;
   const left = lastState(s);
   const long = sim.year - left.year > 90;
-  const words = AGAIN[s.site.dwelling];
+  const words = walledUp(sim, id) ? THROUGH : AGAIN[s.site.dwelling];
   // Where something was driven out of it in living memory, that is why.
   const free = freedBy(sim, id);
   const e = sim.emit(

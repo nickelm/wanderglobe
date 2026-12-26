@@ -14,6 +14,7 @@
 import { clamp01, ramp } from '../maths';
 import { counted } from '../chronicle/prose';
 import type { Cause, Tenancy, TenancyEnd } from '../record/types';
+import { floorsOf } from './halls';
 import { abandon, arrive, lodges } from './peoples';
 import { lives } from './persons';
 import { draw } from './state';
@@ -66,14 +67,18 @@ export const headsBelow = (sim: Sim, i: number): number => {
   return s ? sim.people[i] * sim.shareOf(i, DWELLS[sim.cultures[s.culture].rec.people]) : 0;
 };
 
-/** Whether a hall that kept its lord stands under fields another realm holds. */
-const holdsOut = (sim: Sim, i: number, s: Stratum): boolean =>
-  s.owner >= 0 &&
-  s.owner !== sim.owner[i] &&
-  sim.isAlive(s.owner) &&
-  sim.culture[i] === s.culture &&
-  DWELLS[sim.cultures[s.culture].rec.people] === 'hall' &&
-  sim.seatOf(i, (x) => x.site.dwelling === 'hall') >= 0;
+/**
+ * Whether a hall whose people have the fields too is told apart from them: it kept its lord when the
+ * land changed hands, or it has come to terms with the new one, or shut its doors on them.
+ */
+function holdsOut(sim: Sim, i: number, s: Stratum): boolean {
+  if (sim.culture[i] !== s.culture || DWELLS[sim.cultures[s.culture].rec.people] !== 'hall') return false; // prettier-ignore
+  if (sim.seatOf(i, (x) => x.site.dwelling === 'hall') < 0) return false;
+  const over = sim.owner[i];
+  if (s.owner === s.over) return s.tenancy >= 0 && s.owner === over;
+  if (s.owner < 0) return over >= 0 && s.over === over;
+  return s.owner !== over && sim.isAlive(s.owner);
+}
 
 const kin = (sim: Sim, realm: number, culture: number): boolean =>
   sim.cultures[sim.realms[realm].rec.culture].rec.people === sim.cultures[culture].rec.people;
@@ -173,7 +178,9 @@ function agree(sim: Sim, live: LiveRealm, culture: number, regions: number[]): v
   const came = sim.settlements[seat].rec.states[0];
   const ruled = sim.lastOwnerEvent[at];
   const before = sim.tenancies.filter((t) => t.regions.some((x) => x.region === at));
-  const turn = (ways: readonly string[]): string => ways[(at + before.length) % ways.length];
+  // The clause and the reason turn at different steps, so that no two always come together.
+  const turn = (ways: readonly string[], a = 1, b = 1): string =>
+    ways[(a * at + b * before.length) % ways.length];
   const sieged = hall && (sim.halls.get(seat)?.rec.sieges.length ?? 0) > 0;
   const ended = before.findLast((t) => t.realm === live.id && t.end > Math.max(ruled, came.event));
   const old = sim.year - sim.events[Math.max(ruled, came.event)].year > 125;
@@ -208,14 +215,14 @@ function agree(sim: Sim, live: LiveRealm, culture: number, regions: number[]): v
                 'the halls wanted grain, and the valley wanted iron',
                 'the court had asked what a siege would cost, and then what a treaty would',
                 'too many had been buried before that gate, and nobody wanted to bury more',
-              ].slice(0, sieged ? 5 : 4))
+              ].slice(0, sieged ? 5 : 4), 3, 2)
             : turn([
                 'nobody could count them, and so nobody could tax them',
                 'a field over an angry neighbor sinks in the middle',
                 'the steward of the court had been lost under a hill for three days, and well fed there',
                 'they knew every bank and spring there, and the court did not',
                 'the farmers had no quarrel with them, and spoke for them',
-              ]),
+              ], 3, 2),
         },
       ],
       effects: [
@@ -249,19 +256,23 @@ function agree(sim: Sim, live: LiveRealm, culture: number, regions: number[]): v
 function enter(sim: Sim, tenancy: number, i: number): void {
   sim.below[i]!.tenancy = tenancy;
   sim.gives[i] = BELOW_TUNING.gain;
-  const t = sim.tenancies[tenancy];
-  if (!t.regions.some((x) => x.region === i)) t.regions.push({ region: i, from: sim.year });
+  sim.tenancies[tenancy].regions.push({ region: i, from: sim.year, to: -1, end: -1 });
+}
+
+/** A district is no longer under its terms, by what happened there; `lapse` ends terms that hold nowhere. */
+function leave(sim: Sim, i: number, event: number): void {
+  const s = sim.below[i];
+  if (!s || s.tenancy < 0) return;
+  const x = sim.tenancies[s.tenancy].regions.findLast((y) => y.region === i && y.to < 0)!;
+  [x.to, x.end] = [sim.events[event].year, event];
+  s.tenancy = -1;
+  sim.gives[i] = 0;
 }
 
 function close(sim: Sim, t: Tenancy, how: TenancyEnd, event: number): void {
   // They ended when it happened, not when a lord noticed.
   [t.to, t.end, t.how] = [sim.events[event].year, event, how];
-  for (const x of t.regions) x.from = Math.min(x.from, t.to);
-  sim.below.forEach((s, i) => {
-    if (s?.tenancy !== t.id) return;
-    s.tenancy = -1;
-    sim.gives[i] = 0;
-  });
+  for (const x of t.regions) if (x.to < 0) leave(sim, x.region, event);
 }
 
 /** Terms wear out: too much was asked, a zealous court wanted no such neighbors, or a lord of their own kind came near. */
@@ -320,7 +331,17 @@ function part(sim: Sim, t: Tenancy, regions: number[]): void {
         : ['twice the work for the same leave', 'their young to work on its walls', 'a count of every door'], // prettier-ignore
     );
     const e = say(
-      `The ${C} ${t.dwelling === 'hall' ? 'shut the gate on the collectors' : 'stopped their doors from inside in one night, and nobody'} of ${L}${t.dwelling === 'hall' ? '' : ' found one of them'}`,
+      (t.dwelling === 'hall'
+        ? [
+            `The ${C} shut the gate on the collectors of ${L}`,
+            `The collectors of ${L} came to the gate of the ${C} with three carts, and went home with three empty carts`,
+            `The ${C} sent word to ${L} that the gate would open to buyers from then on, and to nobody else`,
+          ]
+        : [
+            `The ${C} stopped their doors from inside in one night, and nobody of ${L} found one of them`,
+            `One morning there was grass where the doors of the ${C} had been, and the steward of ${L} walked over it and saw nothing`,
+            `The ${C} drew in their ladders and turned the turf over their doors, and ${L} got no more answers from under the ground`,
+          ])[(at + t.id) % 3],
       [...(blow ? [blow] : []), { fact: `${L} had asked for ${more}` }],
       'what the people beneath had done for it',
       0.09,
@@ -399,18 +420,20 @@ function setBelow(sim: Sim, i: number, owner: number, event: number): void {
 
 function open(sim: Sim, i: number, culture: number, owner: number, event: number): Stratum {
   const old = sim.below[i];
+  leave(sim, i, event);
   const faith = old?.faith ?? sim.faith[i];
   const s: Stratum = { culture, owner, faith, over: sim.owner[i], tenancy: -1 };
   sim.below[i] = s;
   sim.gives[i] = 0;
   sim.belowLog.culture.add(sim.year, i, culture, event);
-  if (!old || old.owner !== owner) sim.belowLog.owner.add(sim.year, i, owner, event);
+  if ((old ? old.owner : -1) !== owner) sim.belowLog.owner.add(sim.year, i, owner, event);
   if (!old && faith >= 0) sim.belowLog.faith.add(sim.year, i, faith, event);
   return s;
 }
 
 function shut(sim: Sim, i: number, event: number): void {
   const s = sim.below[i]!;
+  leave(sim, i, event);
   sim.below[i] = null;
   sim.gives[i] = 0;
   sim.belowLog.culture.add(sim.year, i, -1, event);
@@ -436,6 +459,8 @@ export function tend(sim: Sim): void {
     const at = digger(sim, i);
     if (at < 0 && !s) continue;
     const over = sim.owner[i];
+    // Terms were with the lord of the fields, and go with them.
+    if (s && over !== s.over) leave(sim, i, sim.lastOwnerEvent[i]);
     if (s && at < 0 && !holdsOut(sim, i, s)) {
       shut(sim, i, lastSaid(sim, i));
       continue;
@@ -447,10 +472,6 @@ export function tend(sim: Sim): void {
     if (over !== s.over) {
       const gone = s.owner < 0 || !sim.isAlive(s.owner) || s.owner === s.over;
       s.over = over;
-      if (s.tenancy >= 0) {
-        s.tenancy = -1;
-        sim.gives[i] = 0;
-      }
       // Whoever has the fields has the doors in them, as far as any lord knows.
       if (gone) setBelow(sim, i, over, sim.lastOwnerEvent[i]);
     }
@@ -500,17 +521,15 @@ export function countStrata(sim: Sim): void {
   lapse(sim);
 }
 
-/** Terms with nobody left under them. */
+/** Terms with nobody left under them end by what took the last district from them. */
 function lapse(sim: Sim): void {
   for (const t of sim.tenancies) {
-    if (t.to >= 0 || sim.below.some((s) => s?.tenancy === t.id)) continue;
-    const lord = sim.realms[t.realm];
-    const last = t.regions.reduce((a, x) => Math.max(a, lastSaid(sim, x.region)), t.event);
-    const event = lord.rec.died >= 0 ? lord.rec.endEvent : last;
-    const lost = lord.rec.died >= 0 || t.regions.some((x) => sim.owner[x.region] !== t.realm);
-    close(sim, t, lost ? 'land lost' : 'left', event);
+    if (t.to >= 0 || t.regions.some((x) => x.to < 0)) continue;
+    const { region, end } = t.regions.reduce((a, b) => (b.end >= a.end ? b : a));
+    const lost = end === sim.lastOwnerEvent[region] || sim.events[end].kind === 'hall-holds';
+    close(sim, t, lost ? 'land lost' : 'left', end);
   }
-} // prettier-ignore
+}
 
 /** Those beneath take up the faith above them, or keep theirs until nobody teaches it. */
 function turnFaith(sim: Sim, i: number, s: Stratum): void {
@@ -524,17 +543,18 @@ function turnFaith(sim: Sim, i: number, s: Stratum): void {
 
 /** A realm is gone: those beneath who were its own have no lord until another comes to them. */
 export function lordGone(sim: Sim, realm: number, event: number): void {
+  // Terms whose last district had gone before it were over by then.
+  lapse(sim);
+  for (const t of sim.tenancies)
+    if (t.to < 0 && t.realm === realm) close(sim, t, 'land lost', event);
   sim.below.forEach((s, i) => {
     if (s?.owner !== realm) return;
     // The fields were its own too: who has them next has the doors in them.
     s.owner = -1;
     s.over = -1;
-    s.tenancy = -1;
-    sim.gives[i] = 0;
     sim.belowLog.owner.add(sim.year, i, -1, event);
   });
-  for (const t of sim.tenancies) if (t.to < 0 && t.realm === realm) close(sim, t, 'land lost', event);
-} // prettier-ignore
+}
 
 /** An army has taken the fields of a district; the hall under them may stay shut, and its lord's. */
 export function fieldsLost(
@@ -558,6 +578,7 @@ export function fieldsLost(
   if (people < T.people || rec.levels < T.levels || !kin(sim, from.id, rec.culture)) return;
   if (!sim.isNews(`hall holds/${hall}`, 5)) return;
   if (kin(sim, to.id, rec.culture) || !sim.rng('below').chance(T.chance)) return;
+  const whole = floorsOf(sim.halls.get(hall)?.rec, rec.levels).filter((f) => f === 'open').length;
   const culture = s?.culture ?? (sim.kindIn(i) === 'dvärgar' ? sim.culture[i] : sim.minority[i]);
   const e = sim.emit(
     'hall-holds',
@@ -578,7 +599,7 @@ export function fieldsLost(
         {
           fact:
             rec.events.length % 2 === 0
-              ? `there were ${counted(rec.levels, 'level')} behind the gate, and stores on every one`
+              ? `there were ${counted(whole, 'level')} ${whole < rec.levels ? 'still lived in ' : ''}behind the gate, and stores on every one`
               : 'whoever takes a field has not taken what is under it',
         },
       ],
@@ -589,8 +610,8 @@ export function fieldsLost(
   ); // prettier-ignore
   rec.events.push(e.id);
   const was = s ?? open(sim, i, culture, from.id, e.id);
+  leave(sim, i, e.id);
   was.over = to.id;
-  if (s) s.tenancy = -1;
 }
 
 /** The hall beneath a district has fallen to an army, or opened its gate: it has the lord of the fields. */

@@ -9,7 +9,7 @@ import type { Cause, Effect, HallSiege, HistoryEvent, War, WarKind } from '../re
 import { fieldsLost, hallTaken } from './below';
 import { roadsOf } from './deepRoads';
 import { burnOut, hallOf, setGate } from './halls';
-import { ordinal, ruin } from './peoples';
+import { lodges, ordinal, ruin } from './peoples';
 import { counted } from '../chronicle/prose';
 import { bentBy } from './culture';
 import { breach, broughtTogether, cameBy, heldBehind, tollsOf, wallBefore } from './greatWorks';
@@ -30,7 +30,7 @@ import {
 } from './realms';
 import type { Dwelling } from './land';
 import { lostWords } from './shards';
-import type { LiveRealm, Relation, Sim } from './state';
+import type { LiveRealm, LiveSettlement, Relation, Sim } from './state';
 import { STRAIT, TICK } from './state';
 
 export const WAR_TUNING = {
@@ -965,7 +965,11 @@ function encamp(
   const { levels } = sim.settlements[seat].rec;
   const roads = roadsOf(sim, seat).filter((x) => x.regions.some((i) => i !== region && sim.owner[i] === foe.id)); // prettier-ignore
   const at = `{settlement/${seat}}`;
-  const before = hallOf(sim, seat).rec.sieges.length;
+  const h = hallOf(sim, seat);
+  const before = h.rec.sieges.length;
+  const mouth = h.rec.gates.find((g) => g.kind === 'second mouth');
+  // An army came in by it the last time: those within wall it up before this one finds it.
+  const found = mouth?.states.at(-1)!.state === 'open';
   const turn = (ways: readonly string[]): string => ways[(seat + before) % ways.length];
   const e = sim.emit(
     'hall-besieged',
@@ -996,12 +1000,22 @@ function encamp(
             : {
                 fact: turn([
                   `the gate of ${at} is ${counted(3, 'door')}, one behind the other, and rock on every other side`,
-                  `there were ${counted(levels, 'level')} behind that gate, and ${hallOf(sim, seat).rec.gates.some((g) => g.kind === 'second mouth') ? 'the second mouth had been walled up' : 'one way in that anybody knew'}`,
+                  `there were ${counted(levels, 'level')} behind that gate, and ${mouth && !found ? 'the second mouth had been walled up' : roadsOf(sim, seat).length > 0 ? 'a deep road under the last of them' : found ? 'no second way in any more' : 'one way in that anybody knew'}`,
                   'no ladder is long enough for a mountain',
                   'the road up to the gate was wide enough for one cart',
-                  'the last army that ran at that gate had been counted from above',
+                  ...(before > 0
+                    ? ['the last army that ran at that gate had been counted from above']
+                    : ['whoever ran at that gate could be counted from above']),
                 ]),
               },
+        ...(found
+          ? [
+              {
+                event: mouth!.states.at(-1)!.event,
+                how: 'an army had come in by the second mouth, and this time it was walled up',
+              },
+            ]
+          : []),
       ],
       effects: [{ what: 'changed', ref: `settlement/${seat}`, text: 'was shut in' }],
       weight: 0.14 + 0.005 * levels,
@@ -1021,10 +1035,10 @@ function encamp(
     end: -1,
     outcome: '',
   };
-  const h = hallOf(sim, seat);
   h.rec.sieges.push(rec);
   // Whatever an earlier army broke had been hung again by then.
   setGate(sim, h, 'open', e.id);
+  if (found) setGate(sim, h, 'sealed', e.id, { kind: 'second mouth', by: `settlement/${seat}` });
   w.hall = {
     seat,
     region,
@@ -1309,6 +1323,19 @@ const PLUNDERED: Readonly<Record<Dwelling, string>> = {
   bank: 'was plundered and its doors broken in',
 };
 
+/** Takes a share of a hall's people out of it and out of its district; returns how many. */
+function takeFrom(sim: Sim, s: LiveSettlement, share: number): number {
+  const { region } = s.rec;
+  const all = sim.people[region];
+  const within = all * sim.shareOf(region, 'hall');
+  const lost = Math.min(s.people, within) * share;
+  sim.people[region] -= lost;
+  s.people -= lost;
+  if (lodges(sim, region))
+    sim.minorityShare[region] = clamp01((sim.kindIn(region) === 'dvärgar' ? all - within : within - lost) / (all - lost)); // prettier-ignore
+  return lost;
+}
+
 function sack(
   sim: Sim,
   w: LiveWar,
@@ -1322,7 +1349,10 @@ function sack(
   if (!r.chance(0.28 + 0.2 * Math.max(0, t.martial) + 0.2 * Math.max(0, t.zeal))) return;
   const s = sim.settlements[seat];
   const region = s.rec.region;
-  const lost = sim.people[region] * r.range(0.25, 0.55);
+  const share = r.range(0.25, 0.55);
+  // Of a hall it is those within who are lost, and not the farmers over them.
+  const hall = s.site.dwelling === 'hall';
+  const lost = hall ? takeFrom(sim, s, share) : sim.people[region] * share;
   // What becomes of a hall after it `halls.ts` tells.
   const gone =
     !besieged(sim, seat) &&
@@ -1350,7 +1380,8 @@ function sack(
   );
   w.rec.events.push(e.id);
   w.rec.dead += Math.round(lost * 0.3);
-  sim.people[region] -= lost;
+  if (hall) setGate(sim, hallOf(sim, seat), 'broken', e.id, { by: `realm/${lead.id}` });
+  else sim.people[region] -= lost;
   sim.waste[region] = Math.min(1, sim.waste[region] + 0.35);
   sim.strike(region, e.id, `{settlement/${seat}} had been sacked`, 0.8);
   sim.strikeRealm(foe, e.id, `{settlement/${seat}} had been sacked`, 0.5);

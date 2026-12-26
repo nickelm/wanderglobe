@@ -14,15 +14,18 @@ import type {
   EntityKind,
   EntityRef,
   EventKind,
+  FallCause,
+  FloorState,
   HistoryEvent,
   HistoryRecord,
+  ProposedEdit,
   Realm,
   Trace,
   War,
   WorkFate,
   WorkKind,
 } from '../../history/record/types';
-import { about, plural } from './dom';
+import { about, count, plural } from './dom';
 
 export const LAYERS = [
   'realms',
@@ -681,3 +684,63 @@ export function effectWords(x: Effect): string {
 /** How old a trace is: since it was left, where it was kept for a while. */
 export const traceAge = (t: Trace): string =>
   t.left > t.made ? `left ${plural(t.age, 'year')} ago` : `${plural(t.age, 'year')} old`;
+
+export const FLOOR_WORDS: Readonly<Record<FloorState, string>> = {
+  open: 'open',
+  drowned: 'under water',
+  collapsed: 'full of rock',
+  dark: 'dark',
+};
+export const FALL_WORDS: Readonly<Record<FallCause, string>> = {
+  water: 'water',
+  collapse: 'the weight of the rock',
+  greed: 'its own riches',
+  siege: 'an army',
+  plague: 'a sickness',
+  vein: 'an empty vein',
+};
+export const ordinal = (n: number): string =>
+  n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th';
+
+/** Numbers of an edit that are no lengths. */
+const NO_METERS: ReadonlySet<string> = new Set(['walls', 'neck', 'dam', 'steps']);
+/** What an edit asks of the ground, in words; places and caves as references (`{settlement/3}`). */
+export function editWords(record: HistoryRecord, edit: ProposedEdit): string {
+  const nth = (n: number): string => `${n}${ordinal(n)}`;
+  const span = ([a, b]: readonly [number, number]): string =>
+    a === b ? `the ${nth(a)} level` : `the ${nth(a)} to the ${nth(b)} level`;
+  const cave = (id: number): string =>
+    record.caves.some((c) => c.cave === id) ? `{cave/${id}}` : 'a cave';
+  const own: Partial<Record<string, (v: never) => string>> = {
+    ends: (v: [number, number]) => `from {settlement/${v[0]}} to {settlement/${v[1]}}`,
+    out: () => 'facing outward',
+    levels: (n: number) => plural(n, 'level'),
+    cave: (id: number) => `opening into ${cave(id)}`,
+    floors: (v: { level: number; state: FloorState }[]) =>
+      v.map((f) => `the ${nth(f.level)} level ${FLOOR_WORDS[f.state]}`).join(', '),
+    gates: (v: { kind: string; state: string; cave?: number; to?: number }[]) =>
+      v
+        .map(
+          (g) =>
+            `${g.kind === 'gate' ? 'the gate' : `a ${g.kind}`}${g.cave === undefined ? '' : ` through ${cave(g.cave)}`}${g.to === undefined ? '' : ` to {settlement/${g.to}}`} ${g.state}`,
+        )
+        .join(', '),
+    holder: (x: { name: string; levels: [number, number] }) => `${x.name} on ${span(x.levels)}`,
+    fell: (cause: FallCause) => `fallen by ${FALL_WORDS[cause]}`,
+    built: (n: number) => `built ${Math.round(100 * n)}%`,
+  };
+  return Object.entries(edit)
+    .filter(([k]) => k !== 'call')
+    .map(([k, v]) => {
+      const say = own[k];
+      if (say) return say(v as never);
+      if (Array.isArray(v))
+        return typeof v[0] === 'number'
+          ? `${k} of ${plural(v.length / 3, 'point')}`
+          : `${k} in ${plural(v.length, 'stretch', 'stretches')}`;
+      if (typeof v === 'number') return `${k} ${count(v)}${NO_METERS.has(k) ? '' : ' m'}`;
+      if (typeof v === 'boolean') return v ? k : `no ${k}`;
+      return String(v);
+    })
+    .join(', ');
+}

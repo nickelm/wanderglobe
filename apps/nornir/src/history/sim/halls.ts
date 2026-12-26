@@ -149,6 +149,12 @@ const holder = (f: HallFall | undefined): HallHolder | undefined => {
 
 /** Whether something holds a hall of a region, so that no dvärgar come to live there. */
 export const barred = (sim: Sim, region: number): boolean => sim.heldHalls.has(region);
+/** Whether its gate is walled up: nobody goes in or out before the wall is down. */
+const walled = (h: LiveHall): boolean => h.rec.gates[0].states.at(-1)!.state === 'sealed';
+export const walledUp = (sim: Sim, id: number): boolean => {
+  const h = sim.halls.get(id);
+  return h !== undefined && walled(h);
+};
 export const heldBy = (sim: Sim, id: number): HallHolder | undefined =>
   holder(lying(sim.halls.get(id)));
 
@@ -272,12 +278,13 @@ export function trouble(sim: Sim): void {
     if (sim.under.can.hall[i] === 0) continue;
     for (const id of [...sim.standingOf(i, 'hall')]) {
       const s = sim.settlements[id];
-      if (s.site.dwelling !== 'hall' || s.rec.levels < T.levels) continue;
+      if (s.site.dwelling !== 'hall') continue;
       const h = sim.halls.get(id);
       const r = sim.rng('halls');
+      if (h) rehang(sim, h, s, r);
+      if (s.rec.levels < T.levels) continue;
       if (h) {
         relight(sim, h, s);
-        rehang(sim, h, s, r);
         if (!h.trouble) reclaim(sim, h, s, r);
       }
       if (h?.trouble) {
@@ -315,7 +322,7 @@ function relight(sim: Sim, h: LiveHall, s: LiveSettlement): void {
 /** A gate an army broke is hung again once there is peace for it. */
 function rehang(sim: Sim, h: LiveHall, s: LiveSettlement, r: Rng): void {
   const { state, event, year } = h.rec.gates[0].states.at(-1)!;
-  if (state !== 'broken' || sim.year - year < 5 || s.people < 100 || !r.chance(0.3)) return;
+  if (state !== 'broken' || sim.year - year < 5 || s.people < 60 || !r.chance(0.3)) return;
   const { id, region } = s.rec;
   const e = sim.emit(
     'hall-mended',
@@ -342,7 +349,8 @@ function reclaim(sim: Sim, h: LiveHall, s: LiveSettlement, r: Rng): void {
   const { id, region, levels } = s.rec;
   if (s.state === 'declining' || s.people < 200) return;
   const floors = floorsOf(h.rec, levels);
-  const wet = floors.includes('drowned');
+  // From above: nobody carries rock or water out of a floor that lies under another lost one.
+  const wet = floors.find((f) => f === 'drowned' || f === 'collapsed') === 'drowned';
   if ((!wet && !floors.includes('collapsed')) || !r.chance(wet ? 0.035 : 0.02)) return;
   const level = wet ? floors.indexOf('drowned') + 1 : floors.indexOf('collapsed') + 1;
   const at = `{settlement/${id}}`;
@@ -434,7 +442,7 @@ function sign(sim: Sim, s: LiveSettlement, cause: Sign): void {
   h.trouble ??= { cause, events: [] };
   h.trouble.events.push(e.id);
   if (cause === 'greed') {
-    if (text.startsWith('A third')) sim.hoards.add(id);
+    if (text.startsWith('A third')) sim.hoards.set(id, level);
     return;
   }
   setFloor(sim, h, level, cause === 'water' ? 'drowned' : cause === 'vein' ? 'dark' : 'collapsed', e.id); // prettier-ignore
@@ -489,7 +497,9 @@ function collapseOf(sim: Sim, s: LiveSettlement, t: Trouble): void {
   const common = { signs: [...t.events], because };
   switch (t.cause) {
     case 'water': {
-      const deep = Math.max(2, Math.round(levels * r.range(0.45, 0.9)));
+      // Higher than it stood already, wherever there is a floor above that.
+      const wet = floorsOf(hallOf(sim, id).rec, levels).indexOf('drowned');
+      const deep = Math.max(2, Math.round(levels * r.range(0.45, 0.9)), wet < 0 ? 0 : Math.min(levels, levels - wet + 1));
       const text = r.pick([
         `The water came up through ${at} floor by floor, and its people went out by the gate with what they could carry`,
         `The river found its way into ${at}, and by morning the forges were out and the benches floated; those who could swim opened the gate`,
@@ -499,13 +509,19 @@ function collapseOf(sim: Sim, s: LiveSettlement, t: Trouble): void {
       return;
     }
     case 'collapse': {
-      const from = Math.max(2, levels - r.int(Math.max(1, levels >> 1)));
+      // The first to go is one that was still there.
+      const floors = floorsOf(hallOf(sim, id).rec, levels);
+      let from = Math.max(2, levels - r.int(Math.max(1, levels >> 1)));
+      while (from > 1 && floors[from - 1] !== 'open') from--;
       const text = r.pick([
         `The roof of the great hall of ${at} came down, and the galleries round it after it`,
         `Rock fell for a day and a night in ${at}, and when the dust had come out of the gate its people came after it and stayed out`,
         `The mountain settled on ${at}: the ${ordinal(from)} level went first, and nobody trusted the others again`,
       ]);
-      fall(sim, id, 'collapse', { ...common, text, dead: r.range(0.08, 0.35), floors: down(Math.max(1, Math.round(levels * r.range(0.25, 0.55))), 'collapsed', from) });
+      const dead = r.range(0.08, 0.35);
+      // What lay under the rock went with it: nobody comes there again but through what fell.
+      const top = Math.max(2, from - Math.max(1, Math.round(levels * r.range(0.25, 0.55))) + 1);
+      fall(sim, id, 'collapse', { ...common, text, dead, floors: down(levels - top + 1, 'collapsed') });
       return;
     }
     case 'vein': {
@@ -519,6 +535,8 @@ function collapseOf(sim: Sim, s: LiveSettlement, t: Trouble): void {
     }
     case 'greed': {
       if (hoard) {
+        // What would come for it has the other hall of the mountain already.
+        if (barred(sim, region)) return;
         // Where the land is dry and high it is a drake; elsewhere a lindorm.
         const being: HallBeing = drakes(sim, region) ? 'drake' : 'lindorm';
         const text = being === 'drake'
@@ -529,7 +547,7 @@ function collapseOf(sim: Sim, s: LiveSettlement, t: Trouble): void {
         return;
       }
       const text = `The pillars of ${at} had been cut too thin, and one evening the lower halls closed like a book`;
-      fall(sim, id, 'greed', { ...common, text, dead: r.range(0.15, 0.4), floors: down(Math.max(2, Math.round(levels * 0.5)), 'collapsed') });
+      fall(sim, id, 'greed', { ...common, text, dead: r.range(0.15, 0.4), floors: down(Math.min(levels - 1, Math.max(2, Math.round(levels * 0.5))), 'collapsed') });
     }
   }
 } // prettier-ignore
@@ -567,7 +585,10 @@ function leavings(sim: Sim, s: LiveSettlement, cause: FallCause): HallFall['left
   if (realm >= 0 && sim.realms[realm].capital === id)
     out.push({ what: `the high seat of {realm/${realm}}`, level: 1 });
   if (cause === 'greed' || sim.hoards.has(id))
-    out.push({ what: 'the gold and silver of its treasury', level: Math.max(1, levels - 1) });
+    out.push({
+      what: 'the gold and silver of its treasury',
+      level: sim.hoards.get(id) ?? Math.max(1, levels - 1),
+    });
   for (let k = 0; k < 2; k++) {
     const [[what, level]] = all.splice(r.int(all.length), 1);
     out.push({ what, level: Math.max(1, level) });
@@ -580,7 +601,8 @@ export function fall(sim: Sim, id: number, cause: FallCause, o: Fall): number {
   const s = sim.settlements[id];
   const { region, levels } = s.rec;
   const h = hallOf(sim, id);
-  const heads = s.people;
+  // Those a sack or a sickness has just taken are counted there and not here.
+  const heads = Math.min(s.people, sim.people[region] * sim.shareOf(region, 'hall'));
   const dead = Math.round(heads * o.dead);
   const fled = Math.round(heads) - dead;
   const left = leavings(sim, s, cause);
@@ -737,6 +759,8 @@ const drakes = (sim: Sim, i: number): boolean =>
 interface Tenant {
   words: (n: number) => string;
   comes: readonly string[];
+  /** The same where the gate had been walled up. */
+  through: string;
   /** Why there: a fact, or what the fall left. */
   why: string;
   preys: readonly string[];
@@ -744,6 +768,8 @@ interface Tenant {
   /** How a realm wins the hall from it, and how a company nobody named did. */
   won: readonly string[];
   deed: readonly (readonly [text: string, what: string])[];
+  /** The two where it had been walled in; empty for those nobody walls in. */
+  walled: readonly [won: string, deed: string];
 }
 const TENANTS: Readonly<Record<HallBeing, Tenant>> = {
   draugar: {
@@ -752,6 +778,7 @@ const TENANTS: Readonly<Record<HallBeing, Tenant>> = {
       'There was knocking from inside {at}, and draugar walked where its people had lived',
       'Those who had been left lying in {at} got up again, and were draugar',
     ],
+    through: 'One night in winter the wall in the gate of {at} was pushed out from inside, and draugar walked where its people had lived',
     why: 'its dead had been left where they fell, and nobody had said the words over them',
     preys: [
       'Draugar came out of {at} in the long nights and sat on the roofs of {near}',
@@ -762,6 +789,10 @@ const TENANTS: Readonly<Record<HallBeing, Tenant>> = {
     danger: 24,
     won: ['went down into {at} with torches and priests, and buried its dead as they should have been buried the first time'],
     deed: [['went down into {at} and laid its draugar to rest, one after another', 'laid the draugar of {at} to rest']],
+    walled: [
+      'had the wall in the gate of {at} taken down at noon, went in with torches and priests, and buried its dead as they should have been buried the first time',
+      'broke through the wall in the gate of {at} and laid its draugar to rest, one after another',
+    ],
   },
   lindorm: {
     words: () => 'a lindorm',
@@ -769,6 +800,7 @@ const TENANTS: Readonly<Record<HallBeing, Tenant>> = {
       'A lindorm crept into {at} and lay down on what gold was left there',
       'Something had worn a smooth track in through the gate of {at}; it was a lindorm, and it had come to stay',
     ],
+    through: 'A lindorm found {at} walled up, wore the wall down with its back, and went in to what gold was left there',
     why: 'a lindorm looks for gold, and for a place where nobody comes',
     preys: [
       'The lindorm of {at} came out in the spring and lay across the road to {near}',
@@ -778,42 +810,60 @@ const TENANTS: Readonly<Record<HallBeing, Tenant>> = {
     danger: 32,
     won: ['had seven shields of raw hide made, stood behind them in the gate of {at}, and killed the lindorm that lay there'],
     deed: [['waited nine days by the gate of {at} and killed the lindorm when it came out to drink', 'killed the lindorm of {at}']],
+    walled: [
+      'had one stone taken out of the wall in the gate of {at}, and killed the lindorm behind it when it put out its head',
+      'took one stone out of the wall in the gate of {at}, waited nine days beside the hole and killed the lindorm when it came out to drink',
+    ],
   },
   drake: {
     words: () => 'a drake',
     comes: ['A drake came over the dry mountains and took the upper halls of {at}'],
+    through: 'A drake came over the dry mountains, tore the wall out of the gate of {at} and took the halls behind it',
     why: 'it was high and dry there, and there was gold in it',
     preys: ['The drake of {at} burned the fields of {near} from end to end', 'The drake of {at} was seen over {near} three evenings, and on the fourth the granary burned', 'The drake of {at} took the bell tower of {near} for a perch, and it fell'],
     danger: 44,
     won: ['went into {at} by night with wet hides and long spears, and the drake there did not wake in time'],
     deed: [['went into {at} by night with wet hides and long spears, and killed the drake in its sleep', 'killed the drake of {at}']],
+    walled: [
+      'had a hole broken in the wall that closed {at}, went in by night with wet hides and long spears, and the drake there did not wake in time',
+      'broke through the wall in the gate of {at} by night, with wet hides and long spears, and killed the drake in its sleep',
+    ],
   },
   jättar: {
     words: (n) => `${n} jättar`,
     comes: ['{Jättar} broke the gate of {at} wide enough for themselves and moved in', '{Jättar} came down from the heights in a hard winter and took the halls of {at}'],
+    through: '{Jättar} kicked in the wall that closed the gate of {at} and moved in',
     why: 'the halls there were high enough for them, and out of the wind',
     preys: ['The jättar of {at} came down to {near} and carried off the oxen, plow and all', 'The jättar of {at} threw rocks at {near} for a whole day, for the sport of it', 'The jättar of {at} drank the well of {near} dry and sat down on the barn'],
     danger: 34,
     won: ['had a great bell hung in the gate of {at} and rung day and night, until the jättar there could bear it no longer'],
     deed: [['kept the jättar of {at} asking riddles until the sun came in at the gate', 'outsat the jättar of {at}']],
+    walled: [
+      'had a great bell hung before the wall in the gate of {at} and rung day and night, until the jättar behind it kicked the wall down and went away over the mountain',
+      'took down the wall in the gate of {at} by night and kept the jättar behind it asking riddles until the sun came in',
+    ],
   },
   rövare: {
     words: (n) => `a band of ${counted(n * 3, 'robber')}`,
     comes: ['Robbers found {at} empty, and it had room for more than they could steal', 'A band of robbers moved into {at}; three could hold its gate against fifty'],
+    through: 'Robbers took down the wall in the gate of {at} stone by stone, and used the stones for a watchtower over the road',
     why: 'a road went by below it, and nobody watched the gate',
     preys: ['The robbers of {at} stopped every cart on the way to {near}', 'The robbers of {at} came down on {near} at harvest time and took a third of it', 'The robbers of {at} let it be known in {near} what a quiet winter would cost'],
     danger: 15,
     won: ['shut the robbers in at {at}, sat down before the gate and waited until they were hungry'],
     deed: [['walked into {at} as beggars and opened the gate from inside, and the robbers there were taken at supper', 'opened the gate of {at} on its robbers']],
+    walled: ['', ''],
   },
   gruvrå: {
     words: () => 'a gruvrå',
     comes: ['Lamps were seen again in {at}: a gruvrå had it now, and she wanted it quiet', 'Someone swept the dead mine at {at} and kept it in order; it was a gruvrå, and she did not care for whistling'],
+    through: 'One stone was gone from the wall in the gate of {at}, and lamps were seen through the hole: a gruvrå had it now',
     why: 'a mine that people have left goes to the one who had it before them',
     preys: [],
     danger: 12,
     won: ['sent silver to the gate of {at} and asked the gruvrå for leave to come in, and she gave them the upper half'],
     deed: [['greeted the gruvrå of {at} as one should, and she let them see every hall and led them out again', 'were guests of the gruvrå of {at}']],
+    walled: ['', ''],
   },
 }; // prettier-ignore
 
@@ -835,18 +885,11 @@ function comer(sim: Sim, id: number, f: HallFall): HallBeing {
   return list[draw(sim.rng('halls/tenants'), list.map((x) => x[1]))][0];
 } // prettier-ignore
 
-/** The dry and open floors, for whoever wants to live there: the first and the last, null where there are none. */
+/** The floors one can walk to from the gate, for whoever wants to live there: the first and the last, null where there are none. */
 function rooms(h: LiveHall, levels: number): [number, number] | null {
   const f = floorsOf(h.rec, levels);
-  let best: [number, number] | null = null;
-  for (let a = 0; a < levels; a++) {
-    if (f[a] === 'drowned' || f[a] === 'collapsed') continue;
-    let b = a;
-    while (b + 1 < levels && f[b + 1] !== 'drowned' && f[b + 1] !== 'collapsed') b++;
-    if (!best || b - a > best[1] - best[0]) best = [a + 1, b + 1];
-    a = b;
-  }
-  return best;
+  const lost = f.findIndex((x) => x === 'drowned' || x === 'collapsed');
+  return lost === 0 ? null : [1, lost < 0 ? levels : lost];
 }
 
 /** Something takes a fallen hall. With `event` it was the fall itself. */
@@ -867,7 +910,8 @@ function moveIn(sim: Sim, id: number, being: HallBeing, event?: number): void {
   const gone = f.holders.at(-1);
   let e = event;
   if (e === undefined) {
-    const x = sim.emit('hall-held', region, r.pick(T.comes).replace('{at}', at).replace('{Jättar}', kind), {
+    const shut = walled(h);
+    const x = sim.emit('hall-held', region, (shut ? T.through : r.pick(T.comes)).replace('{at}', at).replace('{Jättar}', kind), {
       because: [
         gone
           ? { event: gone.end, how: `the halls had stood empty since they were free of ${gone.words}` }
@@ -880,8 +924,8 @@ function moveIn(sim: Sim, id: number, being: HallBeing, event?: number): void {
     }); // prettier-ignore
     s.rec.events.push(x.id);
     e = x.id;
-    if (being === 'jättar') setGate(sim, h, 'broken', e);
-    else if (h.rec.gates[0].states.at(-1)!.state === 'sealed') setGate(sim, h, 'open', e);
+    if (being === 'jättar' || (shut && being === 'drake')) setGate(sim, h, 'broken', e);
+    else if (shut) setGate(sim, h, 'open', e);
   }
   f.holders.push({ being, words, levels: range, from: sim.year, event: e, to: -1, end: -1, tries: [] }); // prettier-ignore
   sim.heldHalls.set(region, id);
@@ -909,6 +953,8 @@ export function keep(sim: Sim): void {
       continue;
     }
     if (x.being !== 'gruvrå') spoil(sim, id, h, x);
+    // Nobody goes in the year the gate is walled up.
+    if (h.rec.gates[0].states.at(-1)!.year === sim.year) continue;
     dare(sim, id, h, f, x);
   }
 } // prettier-ignore
@@ -918,8 +964,7 @@ function spoil(sim: Sim, id: number, h: LiveHall, x: HallHolder): void {
   const T = HALLS_TUNING;
   const { region } = sim.settlements[id].rec;
   const r = sim.rng('halls/tenants');
-  const gate = h.rec.gates[0].states.at(-1)!.state;
-  const shut = gate === 'sealed';
+  const shut = walled(h);
   const hold = shut ? 0.08 : x.being === 'rövare' ? 0.18 : 0.3;
   sim.waste[region] = Math.max(sim.waste[region], hold);
   const near = sim.ground.ways[region].filter((w) => !w.bySea && w.cost < 90);
@@ -954,7 +999,7 @@ function spoil(sim: Sim, id: number, h: LiveHall, x: HallHolder): void {
   const e = sim.emit(
     'hall-sealed',
     region,
-    `{person/${sim.realms[realm].ruler}} of {realm/${realm}} had the gate of ${at} walled up with stones as thick as a man is tall`,
+    SEALS[(id + h.rec.gates[0].states.length) % SEALS.length].replace('{who}', `{person/${sim.realms[realm].ruler}} of {realm/${realm}}`).replace('{at}', at),
     {
       who: [['ruler', `person/${sim.realms[realm].ruler}`], ['realm', `realm/${realm}`]],
       because: [cause ? { event: cause.id, how: `${x.words} had come out of it` } : { event: x.event, how: `${x.words} had taken the halls there` }],
@@ -966,6 +1011,12 @@ function spoil(sim: Sim, id: number, h: LiveHall, x: HallHolder): void {
   sim.settlements[id].rec.events.push(e.id);
   setGate(sim, h, 'sealed', e.id, { by: `realm/${realm}` });
 } // prettier-ignore
+
+const SEALS = [
+  '{who} had the gate of {at} walled up with stones as thick as a man is tall',
+  '{who} sent masons to {at} under guard, and in four days the gate was a wall like the rock beside it',
+  '{who} had the gate of {at} filled with rubble and lime and a wall set before it, and posted a watch until it was dry',
+] as const;
 
 /** How often it has come out by now. */
 const spoils = (sim: Sim, x: HallHolder): number =>
@@ -994,6 +1045,7 @@ function dare(sim: Sim, id: number, h: LiveHall, f: HallFall, x: HallHolder): vo
   const { region, levels } = sim.settlements[id].rec;
   const at = `{settlement/${id}}`;
   const being = TENANTS[x.being];
+  const shut = walled(h) && being.walled[0] !== '';
   const held: Cause = { event: x.event, how: `${x.words} had held it for ${counted(sim.year - x.from, 'year')}` }; // prettier-ignore
   const end = (event: number, by: EntityRef): void => {
     [x.to, x.end, x.by] = [sim.year, event, by];
@@ -1012,7 +1064,7 @@ function dare(sim: Sim, id: number, h: LiveHall, f: HallFall, x: HallHolder): vo
     const e = sim.emit(
       'hall-retaken',
       region,
-      `{person/${live.ruler}} of {realm/${live.id}} ${r.pick(being.won).replace('{at}', at)}`,
+      `{person/${live.ruler}} of {realm/${live.id}} ${(shut ? being.walled[0] : r.pick(being.won)).replace('{at}', at)}`,
       {
         who: [
           ['ruler', `person/${live.ruler}`],
@@ -1039,17 +1091,20 @@ function dare(sim: Sim, id: number, h: LiveHall, f: HallFall, x: HallHolder): vo
   } else if (roll < T.retaken + T.tried + T.company) {
     const lost = roll < T.retaken + T.tried;
     if (lost && (x.being === 'gruvrå' || !sim.isNews(`hall tried/${id}`, 60))) return;
-    const [text, what] = being.deed[0].map((t) => t.replace('{at}', at));
+    const [open, what] = being.deed[0].map((t) => t.replace('{at}', at));
+    const text = shut ? being.walled[1].replace('{at}', at) : open;
     const d = companyDeed(sim, {
       region,
       settlement: id,
       because: [held],
-      text: lost ? `went into ${at} after ${x.words}` : text,
+      text: !lost ? text : shut ? `broke through the wall in the gate of ${at} and went in after ${x.words}` : `went into ${at} after ${x.words}`, // prettier-ignore
       what: lost ? `went into ${at}` : what,
       level: Math.min(58, being.danger + levels),
       lost,
     });
     sim.settlements[id].rec.events.push(sim.deeds[d].event);
+    // Nobody was left to close the hole they had gone in by.
+    if (lost && shut) setGate(sim, h, 'open', sim.deeds[d].event, { by: `deed/${d}` });
     if (lost) x.tries.push(sim.deeds[d].event);
     else if (x.being !== 'gruvrå') end(sim.deeds[d].event, `deed/${d}`);
   }
@@ -1079,6 +1134,7 @@ function resettle(sim: Sim, id: number, f: HallFall, live: LiveRealm, event: num
   const { region } = sim.settlements[id].rec;
   const { culture } = live.rec;
   const from = live.regions.reduce((a, b) => (sim.people[b] * sim.shareOf(b, 'hall') > sim.people[a] * sim.shareOf(a, 'hall') ? b : a), live.capitalRegion); // prettier-ignore
+  if (barred(sim, region)) return;
   const band = Math.min(140, 0.2 * sim.people[from]);
   if (band < 40 || f.cause === 'vein' || sim.standingOf(region, 'hall').length > 0) return;
   if (sim.minority[region] >= 0 && sim.culture[region] !== culture) sim.minority[region] = -1;

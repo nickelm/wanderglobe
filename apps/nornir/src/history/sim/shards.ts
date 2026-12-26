@@ -4,7 +4,7 @@
  */
 import type { ConceptId } from '../../naming/types';
 import { clamp01, exp, ramp } from '../maths';
-import { counted } from '../chronicle/prose';
+import { counted, thousands } from '../chronicle/prose';
 import { ASPECTS } from '../record/types';
 import type { Aspect, Cause, Effect, EventKind } from '../record/types';
 import type { Land } from './land';
@@ -119,10 +119,10 @@ function addShard(sim: Sim, aspect: Aspect, region: number, sundering: number): 
   const top = Math.round(s.top[region]);
   const mean = Math.round(s.temperature[region]);
   const because = {
-    fire: `the ground here is volcanic, ${top} m at its highest`,
+    fire: `the ground here is volcanic, ${thousands(top)} m at its highest`,
     ice: `the ice lies here all year; the mean is ${mean} °C`,
     deep: s.lake[region] > 0.2 ? 'a deep lake lies here' : 'the coast drops into deep water here',
-    storm: `the winds break on these heights, ${top} m`,
+    storm: `the winds break on these heights, ${thousands(top)} m`,
     stone: `the rock here is ${land.stone[region]}, among the oldest of the land`,
     bloom: 'the forest here is the wettest and thickest for many days round',
     sand: 'nothing holds the ground here but dry sand',

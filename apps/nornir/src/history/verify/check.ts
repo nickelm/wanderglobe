@@ -12,6 +12,7 @@ import { UNDER_KINDS } from '../snapshot/format';
 import type { Name } from '../../naming/types';
 import type { EntityRef, HistoryEvent, HistoryRecord } from '../record/types';
 import { RegionMap } from '../record/timeline';
+import { checkDepths } from './depths';
 
 /** Roles that speak of someone who is already dead or something already gone. */
 const PAST_PERSON = new Set(['predecessor', 'buried']);
@@ -300,6 +301,7 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
   checkUnder(record, say);
   checkBelow(record, say);
   checkHalls(record, say);
+  checkDepths(record, say);
   checkCrowns(record, say);
 
   checkReasons(record, say);

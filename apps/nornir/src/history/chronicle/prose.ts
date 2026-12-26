@@ -161,5 +161,5 @@ export const thousands = (n: number): string => String(n).replace(/\B(?=(\d{3})+
 
 /** "one district", "three districts", "42 districts". */
 export function counted(n: number, one: string, many = `${one}s`): string {
-  return `${SMALL[n] ?? n} ${n === 1 ? one : many}`;
+  return `${SMALL[n] ?? thousands(n)} ${n === 1 ? one : many}`;
 }

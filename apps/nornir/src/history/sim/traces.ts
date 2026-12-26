@@ -4,11 +4,12 @@
  * done or not, each as a proposed change to the terrain with its place, age, builder and cause. The
  * record proposes; the edit writer of P-047 is what will one day apply them.
  */
-import { counted, splitRef } from '../chronicle/prose';
+import { counted, splitRef, thousands } from '../chronicle/prose';
 import { ramp } from '../maths';
 import type {
   CaveHistory,
   FallCause,
+  HallFall,
   FloorState,
   GreatWork,
   HallHistory,
@@ -35,14 +36,21 @@ export const TRACE_TUNING = {
 } as const;
 
 /** How a work looks after so many years, in this climate. */
-function weathering(sim: Sim, region: number, age: number, kept: boolean): TraceState {
+function weathering(
+  sim: Sim,
+  region: number,
+  age: number,
+  kept: boolean,
+  lost = false,
+): TraceState {
   if (kept) return 'standing';
   const s = sim.land.s.regions;
   // Wet warmth covers and frost breaks; dry cold land keeps things.
   const speed = 0.7 + 0.7 * s.moisture[region] + 0.3 * ramp(s.temperature[region], 8, 24);
   const felt = age * speed;
-  if (felt < 120) return 'standing';
-  if (felt < 420) return 'weathered';
+  // What burst or slid was broken on the day it was lost.
+  if (!lost && felt < 120) return 'standing';
+  if (!lost && felt < 420) return 'weathered';
   if (felt < 1000) return 'broken';
   return sim.land.isDry(region) || s.forest[region] < 0.15 ? 'buried' : 'overgrown';
 }
@@ -97,7 +105,9 @@ export function leaveTraces(sim: Sim): Trace[] {
       origin: first.event,
       stone,
     };
-    if (s.rec.under) add(rooms(sim, s, common));
+    // Halls are of the rock they are cut into, whatever their people build of elsewhere.
+    if (s.rec.under)
+      add(rooms(sim, s, s.site.dwelling === 'hall' ? { ...common, stone: land.rockOf(s.site) } : common)); // prettier-ignore
     if (ore > 0.5 && s.rec.peak >= 250 && (!stands || s.site.dwelling === 'hall')) add(mine());
     if (stands) continue;
     if (open >= TRACE_TUNING.ruin / 2)
@@ -110,7 +120,7 @@ export function leaveTraces(sim: Sim): Trace[] {
         template: 'the Ruins of {0}',
         base: sim.settlementName(s.rec.id),
         text: s.rec.under
-          ? `The ${s.site.dwelling === 'hall' ? 'village outside the gate' : 'yard on the hill over the rooms'} of {settlement/${s.rec.id}}, built by the {culture/${s.rec.culture}} in ${stone}${leftWords(sim, last.event)}`
+          ? `The ${s.site.dwelling === 'hall' ? 'village outside the gate' : 'yard on the hill over the rooms'} of {settlement/${s.rec.id}}, built by the {culture/${s.rec.culture}} in ${stone}${leftWords(sim, last.event, sim.halls.get(s.rec.id)?.rec.falls.at(-1))}`
           : `{settlement/${s.rec.id}}, built by the {culture/${s.rec.culture}} in ${stone}, ${stoodWords(s.rec)}${leftWords(sim, last.event)}`,
         edit: (state) => ({
           call: 'addRuin',
@@ -235,7 +245,7 @@ export function leaveTraces(sim: Sim): Trace[] {
       stone: '',
       template: 'the Field of {0}',
       base: field.place,
-      text: `About ${Math.round(fallen / 50) * 50} fell here in {war/${e.war}}; the mound over them is still grazed round, not on`,
+      text: `About ${thousands(Math.round(fallen / 50) * 50)} fell here in {war/${e.war}}; the mound over them is still grazed round, not on`,
       edit: (state) => ({
         call: 'addMound',
         height: Math.round((1.5 + Math.sqrt(fallen) / 14) * 10) / 10,
@@ -383,6 +393,7 @@ export function leaveTraces(sim: Sim): Trace[] {
     const e = rec.endedEvent >= 0 ? rec.endedEvent : rec.finishedEvent;
     const left = kept ? -1 : rec.ended >= 0 ? rec.ended : (w.left?.year ?? rec.finished);
     rec.trace = out.length;
+    const state = weathering(sim, rec.region, sim.end - Math.max(left, 0), kept, rec.fate === 'failed'); // prettier-ignore
     out.push({
       id: out.length,
       kind: rec.kind === 'mound' ? 'tomb' : rec.kind,
@@ -399,8 +410,8 @@ export function leaveTraces(sim: Sim): Trace[] {
       cause: e >= 0 ? e : rec.begunEvent,
       origin: rec.begunEvent,
       stone: sim.cultures[rec.culture].rec.stone,
-      state: weathering(sim, rec.region, sim.end - Math.max(left, 0), kept),
-      edit: editOf(sim, w, weathering(sim, rec.region, sim.end - Math.max(left, 0), kept)),
+      state,
+      edit: editOf(sim, w, state),
       text: workWords(rec),
     });
   }
@@ -578,6 +589,16 @@ const FELL: Readonly<Record<FallCause, string>> = {
   vein: 'the vein ran out',
 };
 
+const BEHIND: Readonly<Record<FallCause, string>> = {
+  water: 'water had taken the halls behind it',
+  collapse: 'the roof had come down in the halls behind it',
+  greed: 'the halls behind it had been lost to their own riches',
+  siege: 'an army had plundered the halls behind it and left them dark',
+  // The event says which.
+  plague: '',
+  vein: 'the vein under the halls behind it had run out',
+};
+
 /** What a hall's floors and gates are like today, how it fell, and what lives in it. */
 function hallWords(sim: Sim, h: HallHistory, levels: number): string {
   const floors = floorsOf(h, levels);
@@ -605,13 +626,17 @@ function hallWords(sim: Sim, h: HallHistory, levels: number): string {
   for (const g of h.gates) {
     const { state, by, year } = g.states[g.states.length - 1];
     if (g.kind === 'gate' && state === 'sealed')
-      out.push(`${by ? `{${by}}` : 'its people'} walled up the gate in ${year}`);
+      out.push(
+        `${by ? `${by.startsWith('culture/') ? 'the ' : ''}{${by}}` : 'its people'} walled up the gate in ${year}`,
+      );
     if (g.kind === 'gate' && state === 'broken') out.push('the gate is broken');
     if (g.kind === 'second mouth')
       out.push(
-        g.cave === undefined
-          ? 'an air shaft leads in on the far side of the mountain'
-          : `there is a second way in through ${sim.caves.has(g.cave) ? `{cave/${g.cave}}` : 'a cave'}`,
+        state === 'sealed'
+          ? `the second mouth was walled up in ${year}`
+          : g.cave === undefined
+            ? 'an air shaft leads in on the far side of the mountain'
+            : `there is a second way in through ${sim.caves.has(g.cave) ? `{cave/${g.cave}}` : 'a cave'}`,
       );
     if (g.kind === 'deep road') {
       const to = sim.deepRoads[g.road!].ends.find((x) => x !== h.settlement)!;
@@ -687,8 +712,10 @@ function stoodWords(s: Settlement): string {
 }
 
 /** Why a place was left, from the event that emptied it. */
-function leftWords(sim: Sim, event: number): string {
+function leftWords(sim: Sim, event: number, fall?: HallFall): string {
   const e = sim.events[event];
+  // The village before a gate was left for what befell the hall behind it.
+  if (fall?.event === event && BEHIND[fall.cause]) return `; it was left because ${BEHIND[fall.cause]}`; // prettier-ignore
   if (e.kind === 'settlement-sacked') {
     const by = e.who.find((w) => w.role === 'attacker')!.ref;
     return `; {${by}} plundered it, and nobody lived there after`;

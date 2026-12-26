@@ -187,6 +187,70 @@ describe('halls in histories of seed 1983', () => {
   });
 });
 
+describe('what is told of halls, terms and works, against what the record holds', () => {
+  const record = simulateHistory(snapshot, { seed: 'below-1' });
+  /** What `checkRecord` says once a record has been changed by hand. */
+  const after = (change: (r: HistoryRecord) => void): string => {
+    const r = structuredClone(record);
+    change(r);
+    return checkRecord(r, 1e5).join('\n');
+  };
+
+  it('agrees in a record nobody touched', () => {
+    expect(checkRecord(record)).toEqual([]);
+  });
+
+  it('misses people counted twice, and a gate that is broken in words only', () => {
+    expect(
+      after((r) => {
+        const h = r.halls.find((x) => x.falls.length > 0)!;
+        h.falls[0].fled += r.settlements[h.settlement].peak;
+      }),
+    ).toMatch(/never had more than/);
+    expect(
+      after((r) => {
+        for (const h of r.halls) h.gates[0].states = h.gates[0].states.filter((x) => x.state !== 'broken'); // prettier-ignore
+      }),
+    ).toMatch(/is plundered in \d+ and its gate is open/);
+  });
+
+  it('misses a treasury that has moved, and a floor that was lost before', () => {
+    expect(
+      after((r) => {
+        for (const f of r.halls.flatMap((h) => h.falls))
+          for (const x of f.left) x.level = x.level === 1 ? 2 : x.level - 1;
+      }),
+    ).toMatch(/cut its treasury on floor/);
+  });
+
+  it('misses two terms over one district, and terms ended from elsewhere', () => {
+    const long = record.tenancies.find((t) => t.to < 0)!;
+    const { region } = long.regions.find((x) => x.to < 0)!;
+    expect(after((r) => r.tenancies[long.id].regions.push({ region, from: r.endYear - 1, to: -1, end: -1 }))).toMatch(/has terms \d+ and \d+ at once/); // prettier-ignore
+    expect(
+      after((r) => {
+        const t = r.tenancies.find((x) => x.end >= 0)!;
+        t.end = t.event;
+      }),
+    ).toMatch(/ends by the event that began it/);
+  });
+
+  it('misses a deep road dug by nobody, and a plan of other towns', () => {
+    expect(record.deepRoads.length).toBeGreaterThan(0);
+    expect(after((r) => (r.deepRoads[0].begun = 1))).toMatch(/deep road 0 is begun in 1 /);
+    expect(after((r) => (r.traces.find((t) => t.kind === 'hall')!.stone = 'cheese'))).toMatch(/is of cheese/); // prettier-ignore
+  });
+
+  it('misses a lost work that stands', () => {
+    expect(
+      after((r) => {
+        const w = r.works.find((x) => x.fate === 'failed' && x.trace >= 0)!;
+        r.traces[w.trace].state = 'standing';
+      }),
+    ).toMatch(/was lost in \d+ and stands/);
+  });
+});
+
 describe('those beneath the fields of others', () => {
   const record = simulateHistory(snapshot, { seed: 'below-1' });
 
