@@ -121,6 +121,7 @@ import {
   parseSoftForms,
   PATH_LAYERS,
   PLACE_LABELS,
+  PlaceTrip,
   prepareTrials,
   readAtmosphere,
   resolveGoto,
@@ -658,12 +659,21 @@ async function main(): Promise<void> {
       if (viewParams.mode !== 'fly') freeLine.hidden = true;
     }, 2000);
   };
+  /** The way to a place: one that shows a trail up a peak waits until it is laid, unless the player goes elsewhere. */
+  const trip = new PlaceTrip(
+    () => engine.trailFollower,
+    (line) => {
+      notice(line);
+      free.announce(line, 2);
+    },
+  );
   /** Whether T moved the character while the camera was free: the way back starts afresh. */
   let teleported = false;
   /** A camera from the URL (`cam=`, a copied view), taken once the walk has started. */
   let pendingCam = query.get('mode') === 'fly' ? parseCam(query.get('cam')) : null;
   /** Leaves the free camera: glides back to the character's camera, or cuts if it is far. */
   const returnToCharacter = () => {
+    trip.cancel();
     const ch = globe.chase;
     if (teleported) {
       // The character moved: its camera starts behind it as on a new walk.
@@ -693,6 +703,7 @@ async function main(): Promise<void> {
 
   const narrowWindow = () => window.matchMedia('(max-width: 640px)').matches;
   const setMode = (mode: AppMode) => {
+    trip.cancel();
     const was = viewParams.mode;
     if (mode === was) return;
     viewParams.mode = mode;
@@ -867,6 +878,7 @@ async function main(): Promise<void> {
   });
   /** Puts the character down once the ground there is ready (WP-2.122); the log starts over. */
   const putWalker = (dir: Readonly<Vec3d>, heading: number, feet?: number, clear?: boolean) => {
+    trip.cancel();
     walk.put(walker, dir, heading, feet, clear);
     trouble?.reset();
   };
@@ -1101,6 +1113,7 @@ async function main(): Promise<void> {
     void withCharacter(() => {
       void (async () => {
         if (!shown || !globe.terrainReady) return;
+        trip.cancel();
         const { play } = challenge;
         if (!play.attempt) {
           const slot = slotOf(shown.key);
@@ -1150,7 +1163,9 @@ async function main(): Promise<void> {
           return;
         }
         void withCharacter(() => {
-          if (globe.terrainReady) enterWalk(place.walk.spot, undefined, place.walk.heading);
+          trip.to(place, ({ walk: at }) => {
+            if (globe.terrainReady) enterWalk(at.spot, undefined, at.heading);
+          });
         });
       },
       character: () => void changeCharacter('Keep'),
@@ -1305,6 +1320,9 @@ async function main(): Promise<void> {
     if (!globe.terrainReady) return;
     lastJump = places.indexOf(p);
     panel.list.select(p);
+    trip.to(p, showPlace);
+  };
+  const showPlace = (p: Place) => {
     // A place may bring its time (a coast at low tide). Another review place across the globe is
     // often in the dark, and a phone has no [ ] at hand: its clock goes on to mid-afternoon there.
     const lon = Math.atan2(p.view.spot.x, p.view.spot.z);

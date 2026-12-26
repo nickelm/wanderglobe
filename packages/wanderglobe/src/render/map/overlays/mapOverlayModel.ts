@@ -64,6 +64,8 @@ export interface OverlayLine<L extends string = OverlayLayer> {
   layer: L;
   /** Unit directions, xyz interleaved, at most MAX_STEP apart. */
   points: Float64Array;
+  /** The ground's height at each point (m), where the line knows it closer than the layer. */
+  heights?: Float32Array;
   style: LineStyle;
   bands: readonly ZoomBand[];
   /** A named line, for its label. */

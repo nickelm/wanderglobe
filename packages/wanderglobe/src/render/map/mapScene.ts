@@ -54,8 +54,8 @@ import { hereMark } from './overlays/mapOverlayModel';
 import { Biome } from '../../world/biomes';
 import { buildInfraOverlays, INFRA_LAYERS } from './infra/infraModel';
 import type { InfraLayer } from './infra/infraModel';
-import { buildPathOverlays } from './infra/pathModel';
-import type { PathLayer } from './infra/pathModel';
+import { buildPathOverlays, buildTrailOverlays } from './infra/pathModel';
+import type { PathLayer, TrailLine } from './infra/pathModel';
 import { layoutCityGlyphs } from './infra/cityGlyphs';
 import type { Alignments } from '../../world/networks/alignments';
 import { SETTLEMENT_GLYPHS } from './glyphLayout';
@@ -91,6 +91,8 @@ export class WorldMapScene {
   readonly infraSites: MapOverlayLayer<InfraLayer>;
   /** The paths (WP-2.6 part E): under the roads and the tracks, Region band alone. */
   readonly paths: MapOverlayLayer<PathLayer>;
+  /** The trails up the peaks, as they are laid (WP-2.124a), beside the paths. */
+  readonly trails: MapOverlayLayer<PathLayer>;
   /** The view's mark (WP-2.88): where the free camera, the walker or the chase camera is. */
   readonly here: MapOverlayLayer<'here'>;
   /** The view's place and heading as last set (`setHere`), for redrawing on a new world. */
@@ -143,6 +145,8 @@ export class WorldMapScene {
   private lightsDirty = false;
   /** Called with the ground point (unit direction) a click selected, e.g. to pick a place to walk. */
   onGroundPick: ((dir: Readonly<Vec3d>) => void) | null = null;
+  /** Called on every frame of the map itself, not of its inset. */
+  onFrame: (() => void) | null = null;
   /** Background rim uniforms: planet center relative to the camera, radians per pixel. */
   private readonly planetCenter = uniform(new Vector3());
   private readonly pixelAngle = uniform(0.001);
@@ -189,6 +193,11 @@ export class WorldMapScene {
       renderOrder: -12,
       occluded: true,
     });
+    this.trails = new MapOverlayLayer<PathLayer>(options.radius, infraUniforms, {
+      layers: ['paths'],
+      renderOrder: -12,
+      occluded: true,
+    });
     this.infraSites = new MapOverlayLayer<InfraLayer>(options.radius, infraUniforms, {
       layers: ['sites'],
       renderOrder: 12,
@@ -223,6 +232,7 @@ export class WorldMapScene {
       this.glyphs.group,
       this.lights.group,
       this.paths.group,
+      this.trails.group,
       this.infraLines.group,
       this.infraSites.group,
       this.here.group,
@@ -360,6 +370,15 @@ export class WorldMapScene {
   private pendingPaths: Alignments | null = null;
   private pathsDirty = false;
 
+  /** The trails up the peaks laid so far (WP-2.124a), in place of those before. */
+  setTrails(trails: readonly TrailLine[]): void {
+    this.pendingTrails = trails;
+    this.trailsDirty = true;
+  }
+
+  private pendingTrails: readonly TrailLine[] = [];
+  private trailsDirty = false;
+
   /**
    * The view's place on the map (WP-2.88): a pointer at unit direction `dir`, turned to
    * `heading` (rad clockwise from north), redrawn when it moves; null removes it. The app
@@ -407,7 +426,7 @@ export class WorldMapScene {
 
   /** Shows or hides roads, paths or site symbols; route names go with roads. */
   setInfraVisible(layer: InfraLayer | PathLayer, on: boolean): void {
-    if (layer === 'paths') this.paths.visible.paths = on;
+    if (layer === 'paths') this.paths.visible.paths = this.trails.visible.paths = on;
     else {
       this.infraLines.visible[layer] = on;
       this.infraSites.visible[layer] = on;
@@ -435,12 +454,20 @@ export class WorldMapScene {
     this.camera.updateProjectionMatrix();
   }
 
+  /** The world's heights (m), the sea's 0, for the lines that drape on them. */
+  private dryGround(w: World): (p: Readonly<[number, number, number]>) => number {
+    const grid = this.grid;
+    const dir = new Vec3d();
+    return (p) => Math.max(0, w.maps.height[grid.cellOfDirection(dir.set(p[0], p[1], p[2]))]!);
+  }
+
   /**
    * Advances camera easing and renders one frame. `dt` is real seconds since the last
    * frame. `inset` renders as the HUD's moving map (WP-2.100): the label pass and its
    * overlay are skipped (illegible at that size) and the caller owns the viewport.
    */
   render(dt: number, inset = false): void {
+    if (!inset) this.onFrame?.();
     const cpu = this.cpu;
     cpu.begin();
     if (this.pendingGrid) {
@@ -456,7 +483,7 @@ export class WorldMapScene {
       this.pendingWorld = null;
       this.hereDirty = true;
       // The paths drape on the world's heights; a new world re-drapes them.
-      this.pathsDirty = true;
+      this.pathsDirty = this.trailsDirty = true;
     }
     if (this.pendingFloor) {
       this.relief.climate.setValleyFloor(this.pendingFloor.floor);
@@ -503,15 +530,19 @@ export class WorldMapScene {
       const al = this.pendingPaths;
       if (al && w && w.info.resolution === this.grid.n) {
         this.pathsDirty = false;
-        const grid = this.grid;
-        const dir = new Vec3d();
-        const dry = (p: Readonly<[number, number, number]>) =>
-          Math.max(0, w.maps.height[grid.cellOfDirection(dir.set(p[0], p[1], p[2]))]!);
-        this.paths.setOverlays(buildPathOverlays(al), dry);
+        this.paths.setOverlays(buildPathOverlays(al), this.dryGround(w));
       } else if (!al) {
         this.pathsDirty = false;
         this.paths.setOverlays(null, () => 0);
       }
+    }
+    const world = this.world;
+    if (this.trailsDirty && world && world.info.resolution === this.grid.n) {
+      this.trailsDirty = false;
+      this.trails.setOverlays(
+        buildTrailOverlays(this.pendingTrails, this.orbit.radius),
+        this.dryGround(world),
+      );
     }
     cpu.lap('world');
 
@@ -593,6 +624,7 @@ export class WorldMapScene {
       region: this.bands.fade('region'),
     };
     this.paths.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
+    this.trails.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
     this.infraLines.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
     cpu.lap('infra lines');
     this.infraSites.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
@@ -707,6 +739,7 @@ export class WorldMapScene {
     this.globe.dispose();
     this.relief.dispose();
     this.paths.dispose();
+    this.trails.dispose();
     this.infraLines.dispose();
     this.infraSites.dispose();
     this.here.dispose();

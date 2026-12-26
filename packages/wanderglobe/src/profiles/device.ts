@@ -28,6 +28,8 @@ export const DEVICE_PROFILE = defineProfile(GROUND_PROFILE, 'device', {
       // Five cities at once took the page past its limit as a world opened (2026-12-26).
       mapCitiesAhead: false,
       plannerRest: 2,
+      // The walk keeps the phone's cores and memory (P-058).
+      trailWorkers: 0,
     },
   },
 });

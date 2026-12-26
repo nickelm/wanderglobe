@@ -79,6 +79,12 @@ export interface MemoryBudget {
    * the next settlement starts another. Infinity keeps it.
    */
   readonly plannerRest: number;
+  /**
+   * The workers that lay the trails up the peaks near the player while the view is drawn
+   * (WP-2.124a), each with its copies of a trail's tiles. With none, trails are laid only while the
+   * map is drawn, by one.
+   */
+  readonly trailWorkers: number;
 }
 
 /** A profile's runtime budgets: how much the engine computes, and how far. */

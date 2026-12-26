@@ -130,17 +130,32 @@ export class FarmlandWorld implements BoundaryContext {
     if (i.roads) chainSegments(i.roads, 'road', this.lines, i.roads.fields ?? 8);
     if (i.rivers) chainSegments(i.rivers, 'river', this.lines, i.rivers.fields ?? 12);
     this.lineBuckets = new SphereBuckets(1000, i.radius);
+    this.indexLines(0);
+  }
+
+  /** Adds the lines of `paths` from its segment `first` on (WP-2.124a); records made before stand. */
+  addPaths(paths: RiverSegments, first: number): void {
+    const from = this.lines.length;
+    const stride = paths.fields ?? 8;
+    const data = paths.data.subarray(first * stride);
+    chainSegments({ count: paths.count - first, data }, 'path', this.lines, stride);
+    this.indexLines(from);
+  }
+
+  /** Lists the lines from `from` on in the buckets along them. */
+  private indexLines(from: number): void {
     const a = new Vec3d();
     const b = new Vec3d();
     const p = new Vec3d();
-    this.lines.forEach((l, id) => {
+    for (let id = from; id < this.lines.length; id++) {
+      const l = this.lines[id]!;
       const n = l.points.length / 3;
       for (let k = 0; k < n; k++) {
         a.set(l.points[k * 3]!, l.points[k * 3 + 1]!, l.points[k * 3 + 2]!);
         this.lineBuckets.add(a.x, a.y, a.z, id);
         if (k + 1 >= n) break;
         b.set(l.points[k * 3 + 3]!, l.points[k * 3 + 4]!, l.points[k * 3 + 5]!);
-        const steps = Math.ceil((a.distanceTo(b) * i.radius) / 500);
+        const steps = Math.ceil((a.distanceTo(b) * this.radius) / 500);
         for (let s2 = 1; s2 < steps; s2++) {
           p.copy(a)
             .scale(1 - s2 / steps)
@@ -149,7 +164,7 @@ export class FarmlandWorld implements BoundaryContext {
           this.lineBuckets.add(p.x, p.y, p.z, id);
         }
       }
-    });
+    }
   }
 
   /** Each settlement's boundary style (the boundaries' context, WP-2.64c). */

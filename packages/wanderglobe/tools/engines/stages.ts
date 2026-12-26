@@ -15,6 +15,7 @@ import type { GlobalWorld } from '../../src/world/globalPipeline';
 import { TileSynthesizer, tileSettlements } from '../../src/world/gpu/tileSynth';
 import { sitedWonders, tileWonders, wonderWet } from '../../src/world/gpu/tileWonders';
 import type { WorldGraph } from '../../src/world/graph/graph';
+import { pairGround, peakTrails } from '../../src/world/graph/peakTrails';
 import type { PlanetParams } from '../../src/world/params';
 import type { World } from '../../src/world/pipeline';
 import { RiverIndex } from '../../src/world/riverIndex';
@@ -279,10 +280,13 @@ export async function runStages(
   count('river segments', handed.count);
   count('water places', handed.places.length);
 
-  // Last, for it writes into the graph. In the app the peaks' tops on the tiles follow, a step of
-  // the GPU's.
+  // Last, for they write into the graph. In the app the peaks' tops on the tiles follow, a step of
+  // the GPU's; here the pairs of villages and peaks read the tops of the global grid.
   lap();
   const relief = finalReliefOf(graph, global, params);
   ms = lap();
   say('named relief', ms, [...flat(relief), ...flat({ features: graph.features }, ['features'])]);
+  const pairs = peakTrails(graph, pairGround(options.drawn, global), params.radius);
+  ms = lap();
+  say('trails to the peaks', ms, [...flat(pairs), ['paths', graph.paths]]);
 }

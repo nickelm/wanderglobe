@@ -120,6 +120,7 @@ describe('the memory budget (WP-2.153)', () => {
       buildWorkers: 8,
       mapCitiesAhead: true,
       plannerRest: Infinity,
+      trailWorkers: 1,
     });
     expect(SHADOW_SIZE).toBe(2048);
     expect(URBAN_TEXTURE_SIZE).toBe(2048);

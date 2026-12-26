@@ -250,6 +250,139 @@ const PATH_CHORD = 0.25;
 /** Longest paint segment a run of stored points merges into (m). */
 const PATH_CHORD_MAX = 120;
 
+/**
+ * The paint chords of a path's points `o` to `e` − 1: from the first point on, each chord goes on
+ * while the next point keeps within PATH_CHORD of the plane through it and it stays shorter than
+ * PATH_CHORD_MAX. `kind` gives what the stretch from a point to the next is, −1 where it is not
+ * drawn; a chord keeps to one kind.
+ */
+function pathChords(
+  o: number,
+  e: number,
+  kind: (i: number) => number,
+  at: (i: number, out: Vec3d) => void,
+  radius: number,
+  visit: (a: Vec3d, b: Vec3d, kind: number) => void,
+): void {
+  const pa = new Vec3d();
+  const pb = new Vec3d();
+  const pc = new Vec3d();
+  const nrm = new Vec3d();
+  let i = o;
+  while (i + 1 < e) {
+    const own = kind(i);
+    if (own < 0) {
+      i++;
+      continue;
+    }
+    at(i, pa);
+    let j = i + 1;
+    while (j + 1 < e && kind(j) === own) {
+      at(j, pb);
+      at(j + 1, pc);
+      nrm.copy(pa).cross(pb);
+      const dev = Math.asin(Math.min(1, Math.abs(pc.dot(nrm) / nrm.length()))) * radius;
+      const len = Math.acos(Math.max(-1, Math.min(1, pa.dot(pc)))) * radius;
+      if (dev > PATH_CHORD || len > PATH_CHORD_MAX) break;
+      j++;
+    }
+    at(j, pb);
+    visit(pa, pb, own);
+    i = j;
+  }
+}
+
+/**
+ * Where a goat path bends, feet cut the corner and wear a place to turn. Where it turns by more than
+ * `from` (rad), up to in full at `to`, its paint is drawn round the bend, `off` m inside the walked
+ * corner (at `from`, at `to`), and up to `more` m wider to either side in the middle of the
+ * curve, so that the corner lies in the worn ground. A leg shorter than `apart` m has bends too
+ * close for that: its bends grow less wide, and the path keeps its width from one to the next. Every
+ * pixel of a tile measures its way to each chord on it, so the bends are drawn with few.
+ */
+const TURNING_PLACE = {
+  from: (25 * Math.PI) / 180,
+  to: (70 * Math.PI) / 180,
+  off: [0.12, 0.6],
+  more: 0.2,
+  apart: [6, 12],
+  /** The most of a leg that a bend takes, and how much one chord of it turns (rad). */
+  leg: 0.45,
+  chord: Math.PI / 6,
+} as const;
+
+/** A paint chord of a walked line: its ends, a footpath or not, and what each end is wider by (m). */
+export interface WalkChord {
+  a: Vec3d;
+  b: Vec3d;
+  foot: boolean;
+  wider: readonly [number, number];
+}
+
+/** Draws the bends of a goat path's chords, each beginning where the one before ends, as turning places. */
+export function withTurningPlaces(chords: readonly WalkChord[], radius: number): WalkChord[] {
+  const { from, to, off, more, apart, leg, chord } = TURNING_PLACE;
+  const ways = chords.map(({ a, b }) => b.clone().addScaled(a, -1).scale(radius));
+  const lengths = ways.map((w) => w.length());
+  const out: WalkChord[] = [];
+  /** Where the leg begins, past the last bend. */
+  let start: Vec3d | null = null;
+  chords.forEach((c, k) => {
+    const a: Vec3d = start ?? c.a;
+    start = null;
+    const next = chords[k + 1];
+    const [l, m] = [lengths[k]!, lengths[k + 1] ?? 0];
+    const cos = next ? ways[k]!.dot(ways[k + 1]!) / Math.max(1e-9, l * m) : 1;
+    const turn = Math.acos(Math.max(-1, Math.min(1, cos)));
+    if (!next || turn <= from || c.foot || next.foot) {
+      out.push({ ...c, a });
+      return;
+    }
+    const full = Math.min(1, (turn - from) / (to - from));
+    const room = (Math.min(l, m) - apart[0]) / (apart[1] - apart[0]);
+    const wider = more * full * Math.min(1, Math.max(0, room));
+    const inside = off[0] + (off[1] - off[0]) * full;
+    // The curve whose middle is `inside` m inside the corner leaves the legs so far from it.
+    const reach = Math.min((2 * inside) / Math.sin(turn / 2), leg * Math.min(l, m));
+    const into = c.b
+      .clone()
+      .addScaled(ways[k]!, -reach / l / radius)
+      .normalize();
+    const away = c.b
+      .clone()
+      .addScaled(ways[k + 1]!, reach / m / radius)
+      .normalize();
+    out.push({ ...c, a, b: into });
+    const n = Math.ceil(turn / chord);
+    const width = (t: number) => wider * (1 - Math.abs(2 * t - 1));
+    let last = into;
+    for (let q = 1; q <= n; q++) {
+      const t = q / n;
+      const p =
+        q === n
+          ? away
+          : into
+              .clone()
+              .scale((1 - t) * (1 - t))
+              .addScaled(c.b, 2 * t * (1 - t))
+              .addScaled(away, t * t)
+              .normalize();
+      out.push({ ...c, a: last, b: p, wider: [width((q - 1) / n), width(t)] });
+      last = p;
+    }
+    start = away;
+  });
+  return out;
+}
+
+/** A line walked in stretches, as a trail up a peak is laid (`LaidTrail`, WP-2.124a). */
+export interface WalkedLine {
+  /** Unit directions. */
+  points: Float64Array;
+  /** Per point whether the way on to the next is a footpath (1) or a goat path (0). */
+  soft: Uint8Array;
+}
+
 /** Clearings indexed by level-CLEARING_LEVEL tile, for tree placement. */
 export const CLEARING_LEVEL = 6;
 
@@ -303,9 +436,10 @@ export class InfraScene {
   /**
    * The paths' paint segments (WP-2.6): the record's footpaths and trails, thinned runs of
    * their stored points, off their footbridges' spans. The roads' `segments` stay the
-   * roads' alone, so their tables and paint are unchanged by the paths beside them.
+   * roads' alone, so their tables and paint are unchanged by the paths beside them. `addWalks`
+   * puts the trails up the peaks behind them.
    */
-  readonly pathSegments: RiverSegments;
+  pathSegments: RiverSegments;
   /**
    * The terrain's openings: the tunnels' mouths (`tunnelMouthSegments`, plugs 0 to twice the
    * tunnels' count less one), then the sites added (`addSites`), each its own plug.
@@ -478,10 +612,6 @@ export class InfraScene {
     {
       const aligned = alignments ? linksByLine(alignments, NETWORK.Path) : null;
       const foot = CLASS_KEYS.indexOf('footpath');
-      const pa = new Vec3d();
-      const pb = new Vec3d();
-      const pc = new Vec3d();
-      const nrm = new Vec3d();
       for (const k of aligned?.values() ?? []) {
         const o = alignments!.offsets[k]!;
         const e = alignments!.offsets[k + 1]!;
@@ -490,27 +620,9 @@ export class InfraScene {
         const half = isFoot ? FORMATION_HALF_WIDTH.footpath : FORMATION_HALF_WIDTH.trail;
         const tune = isFoot ? PATH_CLEARING.footpath : PATH_CLEARING.trail;
         const corridor = (q: number) => alignments!.structure[q] === STRUCTURE.Corridor;
-        let i = o;
-        while (i + 1 < e) {
-          if (!corridor(i) || !corridor(i + 1)) {
-            i++;
-            continue;
-          }
-          // The run's chord, extended while the next point keeps within PATH_CHORD of the
-          // plane through it and the chord stays shorter than PATH_CHORD_MAX.
-          alignedPoint(alignments!, k, i, pa);
-          let j = i + 1;
-          for (;;) {
-            if (j + 1 >= e || !corridor(j) || !corridor(j + 1)) break;
-            alignedPoint(alignments!, k, j, pb);
-            alignedPoint(alignments!, k, j + 1, pc);
-            nrm.copy(pa).cross(pb);
-            const dev = Math.asin(Math.min(1, Math.abs(pc.dot(nrm) / nrm.length()))) * radius;
-            const len = Math.acos(Math.max(-1, Math.min(1, pa.dot(pc)))) * radius;
-            if (dev > PATH_CHORD || len > PATH_CHORD_MAX) break;
-            j++;
-          }
-          alignedPoint(alignments!, k, j, pb);
+        const drawn = (q: number) => (corridor(q) && corridor(q + 1) ? 0 : -1);
+        const at = (q: number, out: Vec3d) => void alignedPoint(alignments!, k, q, out);
+        pathChords(o, e, drawn, at, radius, (pa, pb) => {
           // `paved` like a road's clearing (Niklas, 2026-12-14: the grass carpet grew over
           // a ford): the carpet and the buildings heed only the built works' clearings.
           this.indexClearing(
@@ -522,8 +634,7 @@ export class InfraScene {
           );
           pathSegs.push(pa.x, pa.y, pa.z, pb.x, pb.y, pb.z, 2 * half, 2 * half);
           pathCodes.push(roadCode(surface));
-          i = j;
-        }
+        });
       }
     }
     this.pathSegments = {
@@ -731,6 +842,46 @@ export class InfraScene {
       this.indexClearing(a, b, r, CLEARING_KIND.bank, k);
     }
     this.exposure = { segments: out, records: ex.records };
+  }
+
+  /**
+   * Adds lines walked after the world was shown (the trails up the peaks, WP-2.124a) behind the
+   * paths, with their clearings, and gives the first segment added: the layers that read the paths
+   * take them from there (`WorldScene.addWalks`).
+   */
+  addWalks(lines: readonly WalkedLine[]): number {
+    const old = this.pathSegments;
+    const first = old.count;
+    const segs: number[] = [];
+    const codes: number[] = [];
+    for (const { points, soft } of lines) {
+      const chords: WalkChord[] = [];
+      pathChords(
+        0,
+        points.length / 3,
+        (i) => soft[i]!,
+        (i, out) => void out.set(points[i * 3]!, points[i * 3 + 1]!, points[i * 3 + 2]!),
+        this.radius,
+        (a, b, isFoot) =>
+          chords.push({ a: a.clone(), b: b.clone(), foot: isFoot > 0, wider: [0, 0] }),
+      );
+      for (const { a, b, foot, wider } of withTurningPlaces(chords, this.radius)) {
+        const half = foot ? FORMATION_HALF_WIDTH.footpath : FORMATION_HALF_WIDTH.trail;
+        segs.push(a.x, a.y, a.z, b.x, b.y, b.z, 2 * (half + wider[0]), 2 * (half + wider[1]));
+        codes.push(roadCode(foot ? RoadSurface.Footpath : RoadSurface.Trail));
+        const tune = foot ? PATH_CLEARING.footpath : PATH_CLEARING.trail;
+        const r = Math.max(half + Math.max(...wider) + tune.clear, tune.thin.to);
+        this.indexClearing(a, b, r, CLEARING_KIND.path, first + codes.length - 1);
+      }
+    }
+    const data = new Float64Array(old.data.length + segs.length);
+    data.set(old.data);
+    data.set(segs, old.data.length);
+    const all = new Uint8Array(first + codes.length);
+    all.set(old.codes!);
+    all.set(codes, first);
+    this.pathSegments = { count: all.length, data, codes: all };
+    return first;
   }
 
   /** Adds a clearing that lies on no segment. */
