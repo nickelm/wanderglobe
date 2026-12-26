@@ -33,7 +33,8 @@ import type {
 } from '../../history/record/types';
 import { CAVE_KINDS } from '../../history/snapshot/format';
 import type { PlaceKind } from '../../history/snapshot/format';
-import { BIOMES, PROVINCES, ROCKS } from '../../history/snapshot/tables';
+import { PROVINCES, ROCKS } from '../../history/snapshot/tables';
+import { climateWords, groundWords, landscapesOf } from './climate';
 import { about, cap, count, h, plural, svg } from './dom';
 import type { Child } from './dom';
 import {
@@ -1743,6 +1744,7 @@ export class Panel {
       year,
       value: record.regions.people[k * model.regions + id],
     }));
+    const ground = landscapesOf(model.snapshot, id);
     const t = model.timeline;
     const tribe = record.tribes.find((x) => x.regions.includes(id));
     const below =
@@ -1755,7 +1757,7 @@ export class Panel {
       .sort((a, b) => a.from - b.from)
       .slice(-4);
     return [
-      this.header(`region/${id}`, 'Region', `${count(s.area[id])} km² of ${BIOMES[s.biome[id]]}`),
+      this.header(`region/${id}`, 'Region', `${count(s.area[id])} km² ${groundWords(ground)}`),
       this.live((year) => {
         const at = model.at(year);
         const o = at.owner[id];
@@ -1777,10 +1779,7 @@ export class Panel {
           'Ground',
           `${count(s.height[id])} m above the sea, ${PROVINCES[s.province[id]]}, ${ROCKS[s.stone[id]]}`,
         ],
-        [
-          'Climate',
-          `${s.temperature[id].toFixed(0)} °C, ${count(s.rain[id])} mm of rain`.replace('-', '−'),
-        ],
+        ['Climate', climateWords(s.temperature[id], s.rain[id], ground)],
         [
           'Water',
           [

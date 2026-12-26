@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CubeGrid } from '@nickelm/wanderglobe/core';
+import { climateWords, groundWords, landscapesOf } from '../src/app/history/climate';
 import type { Box, LabelRequest } from '../src/app/history/labels';
 import { overlaps, placeLabels, splitName } from '../src/app/history/labels';
 import { buildMesh } from '../src/app/history/mesh';
@@ -16,7 +19,9 @@ import type {
   ProposedEdit,
   Trace,
 } from '../src/history/record/types';
+import { decodeSnapshot } from '../src/history/snapshot/format';
 import type { HistorySnapshot } from '../src/history/snapshot/format';
+import { BIOMES } from '../src/history/snapshot/tables';
 
 const angle = (a: Dir, b: Dir): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
@@ -337,6 +342,40 @@ describe('what a trace asks of the ground, in words', () => {
   it('never prints an object', () => {
     const wall: ProposedEdit = { call: 'addWall', line: [1, 0, 0, 0, 1, 0], out: [0, 0, 1], length: 9000, height: 6, ditch: 3, built: 0.5, state: 'broken' }; // prettier-ignore
     expect(words(wall)).toBe('line of 2 points, facing outward, length 9,000 m, height 6 m, ditch 3 m, built 50%, broken'); // prettier-ignore
+  });
+});
+
+describe('the climate of a district, in words', () => {
+  const file = join(import.meta.dirname, '../assets/history/snapshot-1983.json');
+  const snapshot = decodeSnapshot(readFileSync(file, 'utf8'));
+  const { regions } = snapshot;
+
+  it('says of a dry district with one wet mountainside where the rain falls', () => {
+    // The district of Urmunk, a fog desert with 5,353 mm on average.
+    const urmunk = landscapesOf(snapshot, 1521);
+    expect(groundWords(urmunk)).toMatch(/^of fog desert \(\d+%\), cloud forest/);
+    expect(climateWords(regions.temperature[1521], regions.rain[1521], urmunk)).toBe(
+      '18 °C and 5,353 mm of rain on average, most of it on the cloud forest and tropical seasonal forest and little on the fog desert',
+    );
+  });
+
+  it('never gives a desert the rain of a forest without a word about it', () => {
+    let told = 0;
+    for (let r = 0; r < regions.count; r++) {
+      const list = landscapesOf(snapshot, r);
+      expect(list[0].biome).toBe(BIOMES[regions.biome[r]]);
+      expect(list.reduce((sum, x) => sum + x.share, 0)).toBeCloseTo(1);
+      if (!/desert/.test(list[0].biome) || regions.rain[r] < 1200) continue;
+      expect(climateWords(regions.temperature[r], regions.rain[r], list)).toMatch(/little on the/);
+      told++;
+    }
+    expect(told).toBeGreaterThan(5);
+  });
+
+  it('is plain where there is one landscape', () => {
+    const one = [{ biome: 'tundra', share: 1 }] as const;
+    expect(groundWords(one)).toBe('of tundra');
+    expect(climateWords(-9.6, 310, one)).toBe('−10 °C and 310 mm of rain');
   });
 });
 

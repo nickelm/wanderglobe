@@ -226,6 +226,11 @@ class Log {
     this.events.push(event);
   }
 
+  /** The event of a region's last change, −1 where it never changed. */
+  lastOf(region: number): number {
+    return this.events[this.regions.lastIndexOf(region)] ?? -1;
+  }
+
   done(): ChangeLog {
     return {
       year: Int16Array.from(this.years),
@@ -279,6 +284,9 @@ function drawTemper(r: Rng): Temper {
     faiths: 6 + r.int(8),
   };
 }
+
+/** About how many live in a world today; the weights of disasters are set for so many. */
+const WORLD = 2_000_000;
 
 export class Sim {
   year = 0;
@@ -470,6 +478,16 @@ export class Sim {
     }
     realm.blows.push({ event, year: this.year, how, force });
     if (realm.blows.length > 12) realm.blows.shift();
+  }
+
+  /**
+   * How heavy a number of dead is, for an event's weight: as many as they would be in a world of
+   * `WORLD` people. 30,000 dead are one in twelve in the seventh century and one in seventy today.
+   */
+  toll(dead: number): number {
+    let alive = dead;
+    for (const p of this.people) alive += p;
+    return dead * Math.max(1, WORLD / Math.max(1, alive));
   }
 
   /** How much of a blow is left to feel. */

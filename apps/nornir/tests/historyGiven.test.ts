@@ -38,9 +38,14 @@ describe('a world settled by its history', () => {
   it('builds every place of the plan, with its people and its name, and no town of its own', () => {
     const whole = settlementPlan(record, snapshot).settlements;
     const plan = whole.filter((p) => !p.under || p.above >= 12);
-    // What it leaves out lies under the ground, with hardly anyone above: none to three places a history.
-    expect(whole.length - plan.length).toBeLessThan(10);
     expect(plan.some((p) => p.under)).toBe(true);
+    // What it leaves out are the few places with no village of their own over them, however many a
+    // world has: no hall or dwelling that many live in vanishes, and hardly anyone loses a home.
+    const out = whole.filter((p) => p.under && p.above < 12);
+    for (const p of out) expect(p.people, p.name).toBeLessThan(250);
+    const below = (list: typeof whole): number =>
+      list.filter((p) => p.under).reduce((n, p) => n + p.people, 0);
+    expect(below(out)).toBeLessThan(0.01 * below(whole));
     const built = new Map([...s.given!].flatMap((k, i) => (k < 0 ? [] : [[k, i] as const])));
     expect(built.size).toBe(plan.length);
     plan.forEach((p, k) => {

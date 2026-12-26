@@ -7,6 +7,7 @@ import type { ConceptId } from '../../naming/types';
 import { counted } from '../chronicle/prose';
 import { clamp, exp, ramp } from '../maths';
 import type { Aspect, Cause, Faction, Stance } from '../record/types';
+import { markOf, prayed } from './culture';
 import { inForce, landClaims } from './realms';
 import { ASPECT_WORDS } from './shards';
 import type { Sim } from './state';
@@ -19,6 +20,15 @@ export const FACTION_TUNING = {
   school: 150,
   /** What holding a shard is worth when patrons are given out, against being looked to by all. */
   held: 0.6,
+  /** What it is worth then that the shard has made their leading people like itself, half of it for any
+   * mark that shows; and the mark (`markOf`) that is worth it all. */
+  marked: 2,
+  plain: 0.2,
+  /** What it costs that it has left none on them: more than all the rest, so that nobody is given such
+   * a shard while there is another way to give them out. */
+  bare: 10,
+  /** Least size of a people that can lead a side, against its largest. */
+  leads: 0.5,
   /** Years after which a war between two sides begins to be forgotten, and is. */
   remembered: [80, 400],
   /** What an enemy of both is worth to two sides that think of swearing a pact, the liking a pact
@@ -72,15 +82,9 @@ export function formFactions(sim: Sim): Faction[] {
   blocs = blocs.filter((b) => b.units.length > 0);
 
   const wanted = T.least + sim.rng('factions').int(T.most - T.least + 1);
-  while (blocs.length > wanted) {
-    const small = blocs.reduce((a, b) => (b.people < a.people ? b : a));
-    const rest = blocs.filter((b) => b !== small);
-    // Into the one they like best, and sooner into a small one than a great one.
-    const fit = (b: Bloc): number => bond(sim, small, b) - (1.5 * b.people) / total;
-    const best = rest.reduce((a, b) => (fit(b) > fit(a) ? b : a));
-    for (const u of small.units) join(best, u);
-    blocs = rest;
-  }
+  const smallest = (list: readonly Bloc[]): Bloc =>
+    list.reduce((a, b) => (b.people < a.people ? b : a));
+  while (blocs.length > wanted) blocs = dissolve(sim, blocs, smallest(blocs), total);
   while (blocs.length < T.least) {
     // The largest that has two parts; where none has, the largest realm of all is cut in two first.
     const parted = blocs.filter((b) => b.units.length > 1);
@@ -94,8 +98,28 @@ export function formFactions(sim: Sim): Faction[] {
   }
   // Those too small to matter win over the likeliest realms of the others.
   for (const b of blocs) while (b.people < total * T.share && win(sim, b, blocs, total * T.share));
+  // A side is a people that a shard has made (D-206). Whoever looks to a shard that has left no mark
+  // on them, only because the others are farther off, is no side of their own while enough others are.
+  while (blocs.length > T.least) {
+    const given = patrons(sim, blocs);
+    const bare = blocs.filter((b, k) => {
+      const regions = b.units.flatMap((u) => u.regions);
+      return plain(sim, leader(sim, regions, given[k]), given[k]) === 0;
+    });
+    if (bare.length === 0) break;
+    blocs = dissolve(sim, blocs, smallest(bare), total);
+  }
   blocs.sort((a, b) => b.people - a.people);
   return name(sim, blocs, total);
+}
+
+/** The blocs without one of them, whose realms go to those they like best, and sooner to few than to many. */
+function dissolve(sim: Sim, blocs: readonly Bloc[], gone: Bloc, total: number): Bloc[] {
+  const rest = blocs.filter((b) => b !== gone);
+  const fit = (b: Bloc): number => bond(sim, gone, b) - (1.5 * b.people) / total;
+  const best = rest.reduce((a, b) => (fit(b) > fit(a) ? b : a));
+  for (const u of gone.units) join(best, u);
+  return rest;
 }
 
 function nearestShard(sim: Sim, region: number): number {
@@ -232,14 +256,53 @@ function split(sim: Sim, b: Bloc): Bloc | null {
   return out;
 }
 
-/** The patrons: one shard a bloc, so that all together they are given to those who look to them. */
+/** How plain the mark of a shard is on a culture, 0..1; 0 where it has left none. */
+function plain(sim: Sim, culture: number, shard: number): number {
+  if (culture < 0) return 0;
+  const mark = markOf(sim, culture, shard);
+  return mark > 0 ? 0.5 + 0.5 * ramp(mark, 0, FACTION_TUNING.plain) : 0;
+}
+
+/**
+ * The culture that leads those who gather round a shard: of the largest among them and any at least
+ * half its size, the one that is most and that the shard has made most like itself. Whoever bears no
+ * mark of it leads only where nobody does.
+ */
+function leader(sim: Sim, regions: readonly number[], shard: number): number {
+  const sum = new Map<number, number>();
+  for (const i of regions) {
+    const c = sim.culture[i];
+    if (c >= 0) sum.set(c, (sum.get(c) ?? 0) + sim.people[i]);
+  }
+  const largest = Math.max(0, ...sum.values());
+  const rank = (c: number, people: number): number => {
+    const mark = plain(sim, c, shard);
+    return people / largest + mark + (mark > 0 ? 1 : 0);
+  };
+  let best = -1;
+  let most = -1;
+  for (const [c, people] of [...sum].sort((x, y) => y[1] - x[1] || x[0] - y[0])) {
+    if (people < largest * FACTION_TUNING.leads) break;
+    const v = rank(c, people);
+    if (v > most) [best, most] = [c, v];
+  }
+  return best;
+}
+
+/**
+ * The patrons: one shard a bloc, so that all together they are given to those who look to them, and
+ * whose leading people has lived by them long enough to have grown like them (D-206).
+ */
 function patrons(sim: Sim, blocs: Bloc[]): number[] {
   const n = sim.shards.length;
+  const T = FACTION_TUNING;
   const fits = blocs.map((b) => {
-    const holds = new Set(b.units.flatMap((u) => u.regions));
+    const regions = b.units.flatMap((u) => u.regions);
+    const holds = new Set(regions);
     return Array.from(b.pull, (x, k) => {
-      const held = holds.has(sim.shards[k].rec.region) ? FACTION_TUNING.held : 0;
-      return x / (b.people + 1) + held;
+      const held = holds.has(sim.shards[k].rec.region) ? T.held : 0;
+      const mark = plain(sim, leader(sim, regions, k), k);
+      return x / (b.people + 1) + held + (mark > 0 ? T.marked * mark : -T.bare);
     });
   });
   let best: number[] = [];
@@ -359,6 +422,11 @@ function reasons(sim: Sim, f: Faction) {
         near >= 0.25
           ? `${most(near)} of them live nearer to ${K} than to any other`
           : `no other side had claimed ${K}`,
+    });
+  if (markOf(sim, f.culture, f.shard) >= FACTION_TUNING.plain / 2)
+    because.push({
+      event: rec.events[rec.events.length - 1],
+      how: `the {culture/${f.culture}} at their head had ${prayed(sim, f.culture, f.shard) ? 'long been devoted to' : 'lived long by'} ${K} and grown like it`,
     });
   // What binds the realms to each other: an oath, or a war fought side by side.
   const oath = [...sim.treaties]
@@ -516,10 +584,7 @@ function name(sim: Sim, blocs: Bloc[], total: number): Faction[] {
   const factions = blocs.map((b, id): Faction => {
     const shard = given[id];
     const regions = b.units.flatMap((u) => u.regions).sort((x, y) => x - y);
-    const culture = Math.max(
-      0,
-      chief(sim, regions, (i) => sim.culture[i]),
-    );
+    const culture = Math.max(0, leader(sim, regions, shard));
     const faith = chief(sim, regions, (i) => sim.faith[i]);
     let capital = -1;
     let greatest = -1;

@@ -158,6 +158,10 @@ export function simulateHistory(
   countStrata(sim);
   surveyBorders(sim);
   countAbove(sim);
+  // Who lives in which settlement was counted once more, and so who lives under the ground.
+  if (sampleYears[sampleYears.length - 1] === end)
+    for (let i = 0, at = under.length - land.count; i < land.count; i++)
+      under[at + i] = Math.round(peopleUnder(sim, i));
   const factions = formFactions(sim);
   const tribes = gatherTribes(sim, factions);
   const traces = leaveTraces(sim);

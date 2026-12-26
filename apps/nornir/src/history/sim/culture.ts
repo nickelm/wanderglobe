@@ -42,7 +42,7 @@ export function makeTraits(sim: Sim, r: Rng, people: PeopleKind, home: number): 
 }
 
 /** What long years by a shard do to a people (D-206), per unit of corruption and century. */
-const BENDS: Record<Aspect, Partial<Traits>> = {
+export const BENDS: Record<Aspect, Partial<Traits>> = {
   fire: { zeal: 0.22 },
   ice: { insularity: 0.22, openness: -0.08 },
   storm: { martial: 0.22 },
@@ -54,13 +54,22 @@ const BENDS: Record<Aspect, Partial<Traits>> = {
 
 /** How deep a shard works on those whose faith is about it: prayer lets it in, silence keeps it out. */
 const DEVOTION = { worship: 1.6, ward: 1, shun: 0.5 } as const;
+/**
+ * The corruption that reaches those who pray to a shard or keep watch over it from afar: as much as
+ * the outermost fields it touches have. A people grows like what it gives its days to (P-031: devotion
+ * and distance), and whoever will not name a shard has it far from their minds.
+ */
+const FROM_AFAR = 0.08;
 
-/** What each shard has done to each culture so far: `culture/axis` → by shard, signed. */
+/**
+ * What each shard has done to each culture so far: `culture/axis` → by shard, signed. `prayer` is the
+ * part of it that came from afar.
+ */
 const pushes = new WeakMap<Sim, Map<string, Float64Array>>();
-function pushed(sim: Sim, culture: number, axis: keyof Traits): Float64Array {
+function pushed(sim: Sim, culture: number, axis: keyof Traits, prayer = false): Float64Array {
   let all = pushes.get(sim);
   if (!all) pushes.set(sim, (all = new Map()));
-  const key = `${culture}/${axis}`;
+  const key = `${culture}/${axis}${prayer ? '/prayer' : ''}`;
   let by = all.get(key);
   if (!by) all.set(key, (by = new Float64Array(sim.shards.length)));
   return by;
@@ -71,6 +80,38 @@ export function apart(a: Traits, b: Traits): number {
   let sum = 0;
   for (const k of AXES) sum += Math.abs(a[k] - b[k]);
   return sum / AXES.length;
+}
+
+/**
+ * How far a shard has made a culture like itself since it was born: what it did to the traits its
+ * aspect bends, as far as that still shows in them. Below 0 where they went the other way; what the
+ * culture became by itself is not the shard's.
+ */
+export function markOf(sim: Sim, culture: number, shard: number): number {
+  const { traits, traitsAtBirth } = sim.cultures[culture].rec;
+  let done = 0;
+  let shows = 0;
+  let weight = 0;
+  for (const [k, by] of Object.entries(BENDS[sim.shards[shard].rec.aspect]) as [
+    keyof Traits,
+    number,
+  ][]) {
+    done += by * pushed(sim, culture, k)[shard];
+    shows += by * (traits[k] - traitsAtBirth[k]);
+    weight += Math.abs(by);
+  }
+  return Math.min(done, shows) / weight;
+}
+
+/** Whether a shard did most of its work on a culture from afar, on those who prayed to it or kept watch over it. */
+export function prayed(sim: Sim, culture: number, shard: number): boolean {
+  let far = 0;
+  let all = 0;
+  for (const k of AXES) {
+    far += Math.abs(pushed(sim, culture, k, true)[shard]);
+    all += Math.abs(pushed(sim, culture, k)[shard]);
+  }
+  return far > 0.5 * all;
 }
 
 export interface Bent {
@@ -109,7 +150,7 @@ export function bentBy(sim: Sim, culture: number, least = 0.3): Bent | null {
       shard,
       cause: {
         event: events[events.length - 1],
-        how: `long years by {shard/${shard}} had made the {culture/${culture}} ${word}`,
+        how: `long years ${prayed(sim, culture, shard) ? 'of devotion to' : 'by'} {shard/${shard}} had made the {culture/${culture}} ${word}`,
       },
     };
   }
@@ -126,15 +167,18 @@ export const bentCause = (bent: Bent, so: string): Cause => ({
 export function driftCultures(sim: Sim): void {
   const n = sim.cultures.length;
   const near = sim.shards.map(() => new Float64Array(n));
+  const afar = sim.shards.map(() => new Float64Array(n));
   const count = new Float64Array(n);
   for (let i = 0; i < sim.land.count; i++) {
     const c = sim.culture[i];
     if (c < 0) continue;
     count[c]++;
     const k = sim.corrupter[i];
-    if (k < 0) continue;
     const f = sim.faith[i] >= 0 ? sim.faiths[sim.faith[i]].rec : null;
-    near[k][c] += sim.corruption[i] * (f && f.shard === k ? DEVOTION[f.stance] : 1);
+    if (k >= 0) near[k][c] += sim.corruption[i] * (f && f.shard === k ? DEVOTION[f.stance] : 1);
+    if (!f || f.shard < 0 || f.stance === 'shun') continue;
+    const here = f.shard === k ? sim.corruption[i] : 0;
+    afar[f.shard][c] += Math.max(0, FROM_AFAR - here) * DEVOTION[f.stance];
   }
   const r = sim.rng('drift');
   for (const live of sim.cultures) {
@@ -142,10 +186,12 @@ export function driftCultures(sim: Sim): void {
     if (rec.died >= 0 || count[rec.id] === 0) continue;
     for (const k of AXES) rec.traits[k] += r.range(-0.015, 0.015);
     for (const shard of sim.shards) {
-      const dose = near[shard.rec.id][rec.id] / count[rec.id];
+      const prayer = afar[shard.rec.id][rec.id] / count[rec.id];
+      const dose = near[shard.rec.id][rec.id] / count[rec.id] + prayer;
       for (const [k, by] of Object.entries(BENDS[shard.rec.aspect]) as [keyof Traits, number][]) {
         rec.traits[k] += by * dose * 0.25;
         pushed(sim, rec.id, k)[shard.rec.id] += by * dose * 0.25;
+        pushed(sim, rec.id, k, true)[shard.rec.id] += by * prayer * 0.25;
       }
     }
     for (const k of AXES) rec.traits[k] = clamp(rec.traits[k], -1, 1);

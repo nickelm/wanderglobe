@@ -1,0 +1,44 @@
+/**
+ * How far a culture has drifted toward an aspect since it was born (D-206, P-031): one definition,
+ * for the soak and the tests.
+ */
+import { BENDS } from '../sim/culture';
+import type { Aspect, Culture, HistoryRecord, Traits } from '../record/types';
+
+/**
+ * The traits the aspect bends (`BENDS`), each now minus at birth, weighted by how hard and which way
+ * the aspect bends it. Above 0 is toward the aspect; 1 is a whole step along its axis.
+ */
+export function drift(culture: Pick<Culture, 'traits' | 'traitsAtBirth'>, aspect: Aspect): number {
+  let sum = 0;
+  let weight = 0;
+  for (const [axis, by] of Object.entries(BENDS[aspect]) as [keyof Traits, number][]) {
+    sum += by * (culture.traits[axis] - culture.traitsAtBirth[axis]);
+    weight += Math.abs(by);
+  }
+  return sum / weight;
+}
+
+export interface Drift {
+  faction: number;
+  aspect: Aspect;
+  culture: number;
+  /** Years since that culture was born. */
+  age: number;
+  by: number;
+}
+
+/** The drift of each faction's leading culture toward its patron's aspect. */
+export function driftOf(record: HistoryRecord): Drift[] {
+  return record.factions.map((f) => {
+    const culture = record.cultures[f.culture];
+    const { aspect } = record.shards[f.shard];
+    return {
+      faction: f.id,
+      aspect,
+      culture: f.culture,
+      age: record.endYear - culture.born,
+      by: drift(culture, aspect),
+    };
+  });
+}

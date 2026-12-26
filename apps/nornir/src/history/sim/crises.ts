@@ -119,7 +119,7 @@ function erupt(sim: Sim): void {
         { what: 'changed', ref: `region/${at}`, text: 'lay under ash' },
         ...losses(sim, deadOf),
       ],
-      weight: 0.3 + Math.min(0.3, lost / 30_000),
+      weight: 0.3 + Math.min(0.3, sim.toll(lost) / 30_000),
     },
   );
   for (const i of hit) sim.strike(i, e.id, 'ash had buried the fields', 0.8);
@@ -292,7 +292,7 @@ export function harvests(sim: Sim): void {
           effects: [
             { what: 'lost', ref: `realm/${live.id}`, amount: Math.round(lost), text: 'people' },
           ],
-          weight: 0.12 + Math.min(0.35, lost / 25_000),
+          weight: 0.12 + Math.min(0.35, sim.toll(lost) / 25_000),
         },
       );
       for (const i of live.regions)
@@ -403,7 +403,7 @@ function breakOut(sim: Sim): void {
         how: `it was carried ${sim.works[id].rec.kind === 'canal' ? 'through' : 'over'} {work/${id}}`,
       })),
     ],
-    weight: 0.35 + Math.min(0.55, lost / 220_000),
+    weight: 0.35 + Math.min(0.55, sim.toll(lost) / 220_000),
     name,
     ...(seat >= 0 ? { settlement: seat } : {}),
   });
