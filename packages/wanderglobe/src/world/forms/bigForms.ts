@@ -72,7 +72,7 @@ export const MESA_COUNTRY = {
   bench: [0.42, 0.6] as [number, number],
   /** Clear of channels, roads and settlements, beyond the skirt. */
   water: 60,
-  road: 90,
+  road: 60,
   settlement: 500,
   /** Tiles under a wall draw finer (`BigForms.error`): per meter of spacing, this far out (m). */
   error: 8,
@@ -618,7 +618,8 @@ async function country(
     const slope = (0.6 * drop) / FORM_SHAPE.skirt;
     const tail = 0.62 * drop + 14;
     const wall = part.benchWidth * 2.6 + rim * FORM_SHAPE.lowerRun + 25;
-    const foot = wall + slope + 1.6 * tail;
+    // Out to where the apron is a few meters thick.
+    const foot = wall + fallReach(drop - 3, slope, tail);
     for (const k of keep)
       for (let q = 0; q < n; q++)
         if (toSegment(x + outline[2 * q]!, y + outline[2 * q + 1]!, k) < foot + k[4]) return false;
@@ -626,7 +627,7 @@ async function country(
     for (const o of forms) {
       if (o.set === set) continue;
       const gap = length(x - o.x, y - o.y) - extent - o.extent;
-      if (gap < 150) return false;
+      if (gap < 90) return false;
     }
     const top = rim * part.height;
     const own = new Frame(frame.point(x, y), R);
@@ -651,16 +652,7 @@ async function country(
         jxy: own.jxy,
         jyx: 0,
         jyy: own.jyy,
-        reach:
-          extent +
-          wall +
-          fallReach(
-            most + FORM_SHAPE.cone[0] + FORM_SHAPE.cone[1] + FORM_SHAPE.blend + 6,
-            slope,
-            tail,
-          ) +
-          25,
-        seed: r.int(1 << 24),
+        reach: extent + wall + fallReach(most + FORM_SHAPE.blend + 6, slope, tail),
         contact: contact.z,
         gx: contact.gx,
         gy: contact.gy,
@@ -743,13 +735,13 @@ async function country(
   }
   // Their outliers, up the dip, ever smaller.
   for (const m of mesas)
-    for (let train = 0; train < 3; train++) {
-      const heading = retreat + Math.PI + (train - 1) * r.range(0.45, 0.95) + r.range(-0.2, 0.2);
+    for (let train = 0; train < 4; train++) {
+      const heading = retreat + Math.PI + (train - 1.5) * r.range(0.35, 0.75) + r.range(-0.2, 0.2);
       let [x, y] = [m.x, m.y];
       let from = m.r * 1.25;
       let size = r.range(120, 290);
-      for (let k = 0; k < 4; k++) {
-        const step = from + size * 1.3 + r.range(200, 700) + (r.nextFloat() < 0.3 ? 600 : 0);
+      for (let k = 0; k < 6; k++) {
+        const step = from + size * 1.3 + r.range(150, 620) + (r.nextFloat() < 0.3 ? 600 : 0);
         const [dx, dy] = polar(heading + r.range(-0.6, 0.6), step);
         const spire = size < 80;
         const set = sets++;

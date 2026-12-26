@@ -58,6 +58,9 @@ export const FORM_SHAPE = {
   /** Ledges in the skirt: amplitude and spacing up the slope. */
   ledge: 2.1,
   ledgeStep: 31,
+  /** Beds of uneven thickness: the ledges moved by this share of their spacing, over this (m). */
+  ledgeWarp: 0.4,
+  ledgeWarpStep: 113,
   /** The coarse surface: drawn in from the walls, its walls' rise per meter, its cap lowered. */
   inset: 60,
   coarseWall: 3,
@@ -323,13 +326,15 @@ function formAt(w: Float32Array, o: number, x: number, y: number): number {
     0.4 * noise(mx / S.gullyCell[1], my / S.gullyCell[1], seed + 8);
   const foot = d0 - step - bench * lower;
   const run = foot + S.gully * step3(-20, 90, foot) * gully;
-  const cone = S.cone[0] + S.cone[1] * noise(mx / 74, my / 74, seed + 9);
+  // The cones lie against the wall and are gone where the apron begins.
+  const out = 1 - step3(0, w[o + W.slope]! + 0.5 * w[o + W.tail]!, foot);
+  const cone = out * (S.cone[0] + S.cone[1] * noise(mx / 74, my / 74, seed + 9));
   let k = cone - Math.max(-24, fall(run, w[o + W.slope]!, w[o + W.tail]!));
   const bare = step3(-0.25, 0.3, noise(mx / 130, my / 130, seed + 10)) * step3(0, 40, foot);
   k +=
     bare *
     S.ledge *
-    wave(k / S.ledgeStep) *
+    wave(k / S.ledgeStep + S.ledgeWarp * wave(k / S.ledgeWarpStep)) *
     step3(
       5,
       60,
@@ -350,7 +355,8 @@ function coarseAt(w: Float32Array, o: number, x: number, y: number): number {
   const cap = w[o + W.rim]! - S.coarseCap - w[o + W.crest]! + wall;
   const foot = d + 32 - w[o + W.bench]! * S.lowerRun;
   const steep = fall(foot + 24, slope, tail) - fall(foot, slope, tail);
-  const skirt = S.cone[0] - S.cone[1] - fall(foot, slope, tail) - 2 - 0.8 * steep;
+  const low = (S.cone[1] - S.cone[0]) * (1 - step3(0, slope + 0.5 * tail, foot));
+  const skirt = -low - fall(foot, slope, tail) - 1.5 - 0.8 * steep;
   return (
     Math.max(cap, Math.min(skirt, 0)) + w[o + W.contact]! + w[o + W.gx]! * x + w[o + W.gy]! * y
   );
@@ -524,7 +530,8 @@ ${
   let cap = ${w('rim')} - ${f(S.coarseCap)} - ${w('crest')} + wall;
   let foot = d + 32.0 - ${w('bench')} * ${f(S.lowerRun)};
   let steep = fmFall(foot + 24.0, slope, tail) - fmFall(foot, slope, tail);
-  let skirt = ${f(S.cone[0] - S.cone[1] - 2)} - fmFall(foot, slope, tail) - 0.8 * steep;
+  let low = ${f(S.cone[1] - S.cone[0])} * (1.0 - fmStep(0.0, slope + 0.5 * tail, foot));
+  let skirt = -low - fmFall(foot, slope, tail) - 1.5 - 0.8 * steep;
   return max(cap, min(skirt, 0.0)) + ${w('contact')} + ${w('gx')} * p.x + ${w('gy')} * p.y;
 }
 fn withCoarseForms(b: u32, h: f32, fx: f32, fy: f32) -> f32 {
@@ -590,12 +597,13 @@ fn fmForm(b: u32, o: u32, p: vec2f) -> f32 {
   let gully = ${n2('m', S.gullyCell[0], 7)} + 0.4 * ${n2('m', S.gullyCell[1], 8)};
   let foot = d0 - step1 - bench * lower;
   let run = foot + ${f(S.gully)} * fmStep(-20.0, 90.0, foot) * gully;
-  let cone = ${f(S.cone[0])} + ${f(S.cone[1])} * ${n2('m', 74, 9)};
   let slope = ${w('slope')};
   let tail = ${w('tail')};
+  let out1 = 1.0 - fmStep(0.0, slope + 0.5 * tail, foot);
+  let cone = out1 * (${f(S.cone[0])} + ${f(S.cone[1])} * ${n2('m', 74, 9)});
   let k0 = cone - max(-24.0, fmFall(run, slope, tail));
   let bare = fmStep(-0.25, 0.3, ${n2('m', 130, 10)}) * fmStep(0.0, 40.0, foot);
-  let k1 = k0 + bare * ${f(S.ledge)} * fmWave(k0 / ${f(S.ledgeStep)})
+  let k1 = k0 + bare * ${f(S.ledge)} * fmWave(k0 / ${f(S.ledgeStep)} + ${f(S.ledgeWarp)} * fmWave(k0 / ${f(S.ledgeWarpStep)}))
     * fmStep(5.0, 60.0, fmFall(run + 60.0, slope, tail) - fmFall(run - 60.0, slope, tail));
   z = max(z, k1);
   return z + ${w('contact')} + ${w('gx')} * p.x + ${w('gy')} * p.y;
