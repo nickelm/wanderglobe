@@ -3663,7 +3663,7 @@ Nornir, after WP-2.204 (D-1219). _Files:_ `apps/nornir/src/app/character/large.t
 
 **Done when:** what a character holds is drawn at the size Niklas chose, by its kind, in the hand and on the body, for every people and in every shape; no rule changes by it; the hands, the sheaths, the snouts and the traces are looked at and what is wrong is put right; tests; `npm run check` passes.
 
-**Built (2026-12-26).** The third of four sizes, by the kind of thing (`HELD_LARGE`), times life size: one-handed 1.65, two-handed 1.55, shield and focus 1.35, bow 1.25, staff 1.2.
+**Built and signed off (2026-12-26).** The third of four sizes, by the kind of thing (`HELD_LARGE`), times life size: one-handed 1.65, two-handed 1.55, shield and focus 1.35, bow 1.25, staff 1.2.
 
 - **It grows from the grip on.** The grip, the pommel and the butt stay as they are, and a blade, a head or a bow's limb has its full size from 0.2 m out (`enlarge`). Scaled whole, a sword's pommel went into the belly and the fingers of the beasts no longer closed. A shield grows broader and no thicker, a tome and an orb whole.
 - **The mesh is built so** (`merge.ts`), so that the sheaths, what lies on the ground and the traces go by what is drawn.
