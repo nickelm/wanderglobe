@@ -13,11 +13,14 @@ import { TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '../core/tiles';
 import type { TileKey } from '../core/tiles';
 import type { Vec3d } from '../core/vec3d';
 import { highBandWeight } from './edits/stack';
+import { formsKeep, withForms } from './forms/formShape';
 
 /** A data tile's heights: TILE_STRIDE² physical heights (m), border included. */
 export interface TileHeights {
   key: TileKey;
   height: Float32Array;
+  /** The big forms that reach the tile (WP-2.155), which the ground below stands on. */
+  forms?: Float32Array;
 }
 
 /**
@@ -43,8 +46,25 @@ const WY = [0, 0, 0, 0];
  * round it, which the flat facets shaded as a square. Its outer samples stay on the data's cube
  * face: along a face's edge both faces then read the same samples, also by a cube corner,
  * where the borders beyond the corner differ; at a sample it reads that sample alone.
+ *
+ * Where a big form stands (`TileHeights.forms`, WP-2.155) the samples hold its coarse surface,
+ * and the height is the form's own, over it.
  */
 export function dataHeight(data: TileHeights, fx: number, fy: number): number {
+  const h = sampledHeight(data, fx, fy);
+  return data.forms ? withForms(data.forms, h, fx, fy) : h;
+}
+
+/**
+ * The share of the ground's own small relief (the render detail, the fine relief, its stamps) at
+ * fractional sample coordinates: 1 but on a big form, whose shape has its own.
+ */
+export function smallRelief(data: TileHeights, fx: number, fy: number): number {
+  return data.forms ? formsKeep(data.forms, dataHeight(data, fx, fy), fx, fy) : 1;
+}
+
+/** `dataHeight` through the samples alone. */
+function sampledHeight(data: TileHeights, fx: number, fy: number): number {
   const lo = -TILE_BORDER;
   const hi = TILE_TEXELS + TILE_BORDER;
   const x = Math.min(hi, Math.max(lo, fx));
@@ -97,12 +117,32 @@ function catmullRomSlope(t: number, w: number[]): void {
 const SX = [0, 0, 0, 0];
 const SY = [0, 0, 0, 0];
 
+/** The step (samples) of the differences the rise of a big form is taken by. */
+export const FORM_RISE_STEP = 1 / 16;
+
 /**
  * The data's rise per sample along x and y at fractional sample coordinates: `dataHeight`'s
  * gradient in closed form, from the same stencil (the fine relief's slope, fineRelief.ts; the
- * detail kernel's `bilGrad`).
+ * detail kernel's `bilGrad`); with big forms, by differences of them over the samples' own rise.
  */
 export function dataGradient(
+  data: TileHeights,
+  fx: number,
+  fy: number,
+  out: { x: number; y: number },
+): { x: number; y: number } {
+  sampledGradient(data, fx, fy, out);
+  const w = data.forms;
+  if (!w) return out;
+  const h = sampledHeight(data, fx, fy);
+  const e = FORM_RISE_STEP;
+  const { x, y } = out;
+  out.x = (withForms(w, h + x * e, fx + e, fy) - withForms(w, h - x * e, fx - e, fy)) / (2 * e);
+  out.y = (withForms(w, h + y * e, fx, fy + e) - withForms(w, h - y * e, fx, fy - e)) / (2 * e);
+  return out;
+}
+
+function sampledGradient(
   data: TileHeights,
   fx: number,
   fy: number,
@@ -262,6 +302,7 @@ export function drawnBaseHeightAt(
   const along = Math.abs(dataHeight(data, fx, fy + 1) - dataHeight(data, fx, fy - 1));
   const onU = gx === 0 || gx === n;
   const onV = gy === 0 || gy === n;
-  const relief = onU && onV ? 0 : onU ? 2 * along : onV ? 2 * across : across + along;
+  const rise = onU && onV ? 0 : onU ? 2 * along : onV ? 2 * across : across + along;
+  const relief = rise * smallRelief(data, fx, fy);
   return h + renderDetail(dir, relief, lambdas, radius, noise);
 }

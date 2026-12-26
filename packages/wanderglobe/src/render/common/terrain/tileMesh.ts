@@ -57,6 +57,7 @@ import {
   dataHeight,
   detailOctaves,
   renderDetailBands,
+  smallRelief,
 } from '../../../world/tileSurface';
 import { FAN_PAINT, FINE_STAMPS } from '../../../world/fineStamps';
 import type { StampSample } from '../../../world/fineStamps';
@@ -709,7 +710,8 @@ export function surfaceSampler(
     const gy = t.y * TILE_TEXELS + sy;
     const onU = gx === 0 || gx === n;
     const onV = gy === 0 || gy === n;
-    return onU && onV ? 0 : onU ? 2 * along : onV ? 2 * across : across + along;
+    const rise = onU && onV ? 0 : onU ? 2 * along : onV ? 2 * across : across + along;
+    return rise * smallRelief(src, fx, fy);
   };
   // The fine relief and its stamps at the level's vertex spacing (WP-2.145, WP-2.15a): read where
   // layer 0 moved the ground from, with the data's slope there.

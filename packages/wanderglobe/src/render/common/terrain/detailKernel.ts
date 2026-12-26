@@ -65,6 +65,10 @@ import { NO_LAKE, STRATA_INTRUSION, STRATA_WGSL } from '../../../world/gpu/tileS
 import { GROUND_BITS_WGSL } from '../../../world/groundBits';
 import { CHANNEL_SECTION } from '../../../world/water/channelSection';
 import { GROUND_HOLLOW, GROUND_HOLLOW_WGSL } from '../../../world/groundHollow';
+import type { BigForms } from '../../../world/forms/bigForms';
+import { formsWgsl, formsWithin } from '../../../world/forms/formShape';
+import { MAX_BAKED_LEVEL } from '../../../world/gpu/tileSynth';
+import { FORM_RISE_STEP } from '../../../world/tileSurface';
 import { FINE_ANCHOR_WORDS, FINE_RELIEF, fineReliefWgsl } from '../../../world/fineRelief';
 import type { FineData, FineHeights, FineRelief } from '../../../world/fineRelief';
 import {
@@ -1531,6 +1535,74 @@ ${
 `;
 }
 
+/**
+ * A kernel's WGSL with the big forms (WP-2.155): the data's height and its rise (`bil`,
+ * `bilGrad`) with the forms over them where the job has any (`H_FORMS`), and the ground's own
+ * small relief left off them, as `tileSurface.ts` has it on the CPU. A world without forms
+ * compiles the text as it was.
+ */
+export function withFormsWgsl(text: string): string {
+  const put = (from: string, to: string) => {
+    if (!text.includes(from)) throw new Error(`The kernel has no ${from.trim()}`);
+    text = text.replace(from, () => to);
+  };
+  put('fn bil(', 'fn bilData(');
+  const xy = text.includes('bil(xw.x + 1.0') ? 'xw' : 'xy';
+  const relief = `else if (onV) { relief = 2.0 * across; }\n  }\n`;
+  put(
+    relief,
+    `${relief}  if (job[H_FORMS] != 0u) { formKeep = formsKeep(job[H_FORMS], h0, ${xy}.x, ${xy}.y); }
+  relief *= formKeep;
+`,
+  );
+  if (text.includes('fn bilGrad(')) {
+    put('fn bilGrad(', 'fn bilGradData(');
+    const stamps = 'hg.yz * scale / vec2f(du, dv), tu, tv, pm, a);\n  }\n';
+    put(
+      stamps,
+      `${stamps}  fine.own *= formKeep;
+  fine.par *= formKeep;
+  low.own *= formKeep;
+  low.par *= formKeep;
+  fanHere *= formKeep;
+  dugHere *= formKeep;
+`,
+    );
+    text += `
+fn bilGrad(fx: f32, fy: f32) -> vec3f {
+  let g = bilGradData(fx, fy);
+  let at = job[H_FORMS];
+  if (at == 0u) { return g; }
+  let e = ${FORM_RISE_STEP};
+  return vec3f(withForms(at, g.x, fx, fy),
+    (withForms(at, g.x + g.y * e, fx + e, fy) - withForms(at, g.x - g.y * e, fx - e, fy)) / (2.0 * e),
+    (withForms(at, g.x + g.z * e, fx, fy + e) - withForms(at, g.x - g.z * e, fx, fy - e)) / (2.0 * e));
+}
+`;
+  }
+  return `${text}
+const H_FORMS = 27u;
+var<private> formKeep: f32 = 1.0;
+${formsWgsl('jf', 'drawn')}
+fn bil(fx: f32, fy: f32) -> f32 {
+  let h = bilData(fx, fy);
+  let at = job[H_FORMS];
+  if (at == 0u) { return h; }
+  return withForms(at, h, fx, fy);
+}
+`;
+}
+
+/** The forms that reach tile `t` and its stencils' samples, on its data tile's samples; or null. */
+function formsOfTile(t: TileKey, data: TileKey, forms: BigForms | null): Float32Array | null {
+  const all = forms && data.level === MAX_BAKED_LEVEL ? forms.forTile(data) : null;
+  if (!all) return null;
+  const size = TILE_TEXELS * 2 ** (data.level - t.level);
+  const x = t.x * size - data.x * TILE_TEXELS;
+  const y = t.y * size - data.y * TILE_TEXELS;
+  return formsWithin(all, x - 3, y - 3, x + size + 3, y + size + 3);
+}
+
 /** The second pass: the canopy shell's edge density, the least forest round each vertex. */
 const EDGE_WGSL = /* wgsl */ `${DETAIL_HEADER_WGSL}
 @group(0) @binding(0) var<storage, read> samples: array<vec4u>;
@@ -1642,6 +1714,8 @@ export interface DetailOptions {
   edits?: TerrainEdits | null;
   /** The fine relief by kind of ground (WP-2.145); without it the kernel is as it was. */
   fineRelief?: FineRelief | null;
+  /** The big forms (WP-2.155); without them the kernel is as it was. */
+  forms?: BigForms | null;
   /**
    * The ground at an anchor (m), the global height field's bilinear at the anchor's direction
    * (`globalMapSampler(height, n)`): the zero the packed records' elevations are relative to,
@@ -1869,7 +1943,10 @@ export function detailJobWork(
   const stampBlock = stamps
     ? packStamps(stamps.near(src.data!, t, spacing), anchors, R, stampsAt)
     : null;
-  const words = new Uint32Array(stampsAt + (stampBlock?.length ?? 0));
+  // The big forms that reach the tile or its stencils, relative to its data tile (WP-2.155).
+  const formsAt = stampsAt + (stampBlock?.length ?? 0);
+  const formBlock = formsOfTile(t, src.dataKey, opts.forms ?? null);
+  const words = new Uint32Array(formsAt + (formBlock?.length ?? 0));
   const fl = new Float32Array(words.buffer);
   const it = new Int32Array(words.buffer);
   const scale = 2 ** (src.dataKey.level - L);
@@ -1954,6 +2031,10 @@ export function detailJobWork(
     fl[26] = L > FINE_STAMPS.minLevel ? 1 : 0;
   }
   if (fineBlock || stampBlock) fl[24] = spacing;
+  if (formBlock) {
+    fl.set(formBlock, formsAt);
+    words[27] = formsAt;
+  }
   words[21] = 0;
   words[22] = CUT_VERTICES;
 
@@ -2063,7 +2144,7 @@ function kernelSources(opts: DetailOptions): {
     !(opts.probes ?? []).includes('nocover'),
     fine ? { at: fineAt, domains: fine.domainCount, heights: fine.heights } : null,
   );
-  return { main, tables, cells };
+  return { main: opts.forms ? withFormsWgsl(main) : main, tables, cells };
 }
 
 /** The detail kernel's `perm` buffer: the noise's permutation, then the residual (RESIDUAL_AT). */

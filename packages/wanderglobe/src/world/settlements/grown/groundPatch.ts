@@ -38,7 +38,13 @@ import {
 } from '../../networks/fineGround';
 import { lakeAt } from '../../query/ground';
 import { NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../../riverIndex';
-import { dataGradient, dataHeight, drawnDetailOctaves, renderDetailBands } from '../../tileSurface';
+import {
+  dataGradient,
+  dataHeight,
+  drawnDetailOctaves,
+  renderDetailBands,
+  smallRelief,
+} from '../../tileSurface';
 import type { DetailBands } from '../../tileSurface';
 import { SettlementFrame } from '../frame';
 import { Tier } from '../types';
@@ -246,7 +252,8 @@ export class PatchFiller {
     const along = Math.abs(dataHeight(data, fx, fy + 1) - dataHeight(data, fx, fy - 1));
     const onU = gx === 0 || gx === n;
     const onV = gy === 0 || gy === n;
-    const relief = onU && onV ? 0 : onU ? 2 * along : onV ? 2 * across : across + along;
+    const rise = onU && onV ? 0 : onU ? 2 * along : onV ? 2 * across : across + along;
+    const relief = rise * smallRelief(data, fx, fy);
     renderDetailBands(s, relief, this.octaves, this.host.radius, this.noise, this.bands);
     let h = h0 + this.bands.detail;
     let high = this.bands.high;

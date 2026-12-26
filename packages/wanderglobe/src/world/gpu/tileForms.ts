@@ -1,0 +1,67 @@
+/**
+ * The big forms in the data tiles (WP-2.155, D-964): a pass over the tile kernel's output that
+ * raises the samples a form reaches to its coarse surface (`forms/formShape.ts`), so everything
+ * that plans over the data meets it. It runs on the tiles with forms alone, after the kernel, whose
+ * text knows nothing of it: a tile without one costs nothing. The bed plane stays where it is, so a
+ * raised sample's strata move with its height, and no forest is left on it.
+ */
+import type { TileKey } from '../../core/tiles';
+import { TILE_BORDER, TILE_STRIDE } from '../../core/tiles';
+import type { BigForms } from '../forms/bigForms';
+import { formsWgsl } from '../forms/formShape';
+import { exactKernel } from './exact/exactKernel';
+import type { GpuContext } from './gpuContext';
+import { STRATA_WGSL } from './tileSynth';
+
+const SAMPLES = TILE_STRIDE * TILE_STRIDE;
+const GROUP = 64;
+
+/** The pass's WGSL. */
+export function tileFormsWgsl(): string {
+  return /* wgsl */ `
+@group(0) @binding(0) var<storage, read> forms: array<f32>;
+@group(0) @binding(1) var<storage, read_write> samples: array<vec4u>;
+struct Job { slot: u32, pad0: u32, pad1: u32, pad2: u32 }
+@group(0) @binding(2) var<uniform> job: Job;
+${STRATA_WGSL}
+fn fw(i: u32) -> f32 { return forms[i]; }
+${formsWgsl('fw', 'coarse')}
+@compute @workgroup_size(${GROUP})
+fn main(@builtin(global_invocation_id) gid: vec3u) {
+  if (gid.x >= ${SAMPLES}u) { return; }
+  let at = job.slot * ${SAMPLES}u + gid.x;
+  let x = f32(gid.x % ${TILE_STRIDE}u) - ${TILE_BORDER}.0;
+  let y = f32(gid.x / ${TILE_STRIDE}u) - ${TILE_BORDER}.0;
+  let was = samples[at];
+  let h = bitcast<f32>(was.x);
+  let z = withCoarseForms(0u, h, x, y);
+  if (z <= h) { return; }
+  var strata = was.w;
+  if (strata != 0u) { strata = encodeStrata(strataS(strata) + z - h, strataCode(strata)); }
+  samples[at] = vec4u(bitcast<u32>(z), was.y, was.z & 0xffffffu, strata);
+}
+`;
+}
+
+/** Raises the forms in `out`, the samples of `keys` in turn; `prepareExact` has resolved. */
+export function raiseForms(
+  gpu: GpuContext,
+  forms: BigForms,
+  keys: readonly TileKey[],
+  out: GPUBuffer,
+): void {
+  keys.forEach((k, slot) => {
+    const words = forms.forTile(k);
+    if (!words) return;
+    const block = gpu.storageFrom(words, 'tiles.forms');
+    const job = gpu.uniformFrom(new Uint32Array([slot, 0, 0, 0]), 'tiles.formsJob');
+    gpu.dispatch(
+      exactKernel(gpu, tileFormsWgsl()),
+      [block, out, job],
+      [Math.ceil(SAMPLES / GROUP)],
+    );
+    gpu.flush();
+    block.destroy();
+    job.destroy();
+  });
+}

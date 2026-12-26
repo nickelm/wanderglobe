@@ -98,6 +98,8 @@ import { MICRO_RELIEF, microBand, microReliefWgsl } from './microRelief';
 import { buildStampGates, stampLayout } from '../graph/landforms';
 import { landformStampsWgsl, stampsRise } from './landformStamps';
 import { exactKernel, prepareExact } from './exact/exactKernel';
+import type { BigForms } from '../forms/bigForms';
+import { raiseForms } from './tileForms';
 import { exactFloats } from './exact/exactF32';
 import { directionToCubeFace } from '../../core/coords';
 import type { CubeFaceUv } from '../../core/coords';
@@ -698,6 +700,8 @@ export interface TileData {
   lake: Float32Array;
   /** TILE_STRIDE² stratigraphic coordinates, packed (see the module doc and `decodeStrata`). */
   strata?: Uint32Array;
+  /** The big forms that reach the tile (`BigForms.forTile`, WP-2.155), on level 6; most have none. */
+  forms?: Float32Array;
   minHeight: number;
   maxHeight: number;
 }
@@ -1267,6 +1271,8 @@ export class TileSynthesizer {
   /** The rivers, and the plan's reaches; whether the kernel was built for a plan and its pools. */
   private index: RiverIndex;
   private water: TileWater | null;
+  /** The big forms its tiles carry (WP-2.155); none until `setForms`. */
+  private forms: BigForms | null = null;
   private readonly planned: boolean;
   private readonly pools: boolean;
   private readonly perm: GPUBuffer;
@@ -2991,6 +2997,18 @@ ${
     return out;
   }
 
+  /** The big forms (WP-2.155) that every data tile made from now on carries; null for none. */
+  async setForms(forms: BigForms | null): Promise<void> {
+    const some = forms && forms.forms.length > 0 ? forms : null;
+    if (some) await prepareExact(this.grid.gpu);
+    this.forms = some;
+  }
+
+  /** The big forms the tiles carry, if any. */
+  get bigForms(): BigForms | null {
+    return this.forms;
+  }
+
   /** Generates `keys` in one batch and reads them back. Levels must not exceed MAX_BAKED_LEVEL. */
   async generate(keys: readonly TileKey[]): Promise<TileData[]> {
     if (keys.length === 0) return [];
@@ -3181,6 +3199,7 @@ ${
     );
     gpu.flush();
     for (const b of [tilesBuf, segBuf]) b.destroy();
+    if (this.forms && !dry) raiseForms(gpu, this.forms, keys, out);
     return out;
   }
 
@@ -3203,7 +3222,17 @@ ${
         if (h < lo) lo = h;
         if (h > hi) hi = h;
       }
-      return { key, height, material, lake, strata, minHeight: lo, maxHeight: hi };
+      const forms = key.level === MAX_BAKED_LEVEL ? this.forms?.forTile(key) : null;
+      return {
+        key,
+        height,
+        material,
+        lake,
+        strata,
+        ...(forms ? { forms } : {}),
+        minHeight: lo,
+        maxHeight: hi,
+      };
     });
   }
 
