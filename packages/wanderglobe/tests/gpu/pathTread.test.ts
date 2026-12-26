@@ -38,6 +38,7 @@ describe.skipIf(!gpu)('path tread (TSL on Dawn)', () => {
         x: i.x as F,
         halfWidth: i.x.mul(0).add(HALF) as F,
         across: vec3(1, 0, 0) as unknown as V3,
+        from: vec3(i.x, 0, 0) as unknown as V3,
         goat: i.w as F,
         up: vec3(0, 1, 0) as unknown as V3,
         normal: vec3(i.z.sin(), i.z.cos(), 0) as unknown as V3,

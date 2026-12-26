@@ -154,6 +154,9 @@ export class RoadStyle {
  */
 export const PATH_FADE = [1.4, 3.0] as const;
 
+/** How far from a segment's end a path's tread begins to turn toward the next one (m). */
+const PATH_TURN = 1.5;
+
 /**
  * The camera's eye split into whole meters (`high`, exact in float32 at a planet's radius) and
  * the rest (`low`), set every frame: a segment's end less `high` is exact, so the road frame
@@ -457,6 +460,54 @@ export class RoadShading {
     const steps = floor(packed.div(SURFACE_CODES));
     const code = packed.sub(steps.mul(SURFACE_CODES));
     return { x, along, halfWidth: halfWidth.toVar(), code: code.toVar(), dir, across };
+  }
+
+  /**
+   * The frame of path segment `id` for its tread: `frame`, with `x` measured from the segment's end
+   * for a place past it, the way from the path's line to the place (`from`, m, horizontal), and
+   * `across` turned at its ends toward its neighbors in the walk, so that it turns through a bend
+   * without a step. Paths' segments lie in the order they are walked.
+   */
+  pathFrame(
+    relative: V3,
+    up: V3,
+    eye: RoadEye,
+    id: Node<'int'>,
+  ): { x: F; halfWidth: F; code: F; across: V3; from: V3 } {
+    const f = this.frame(relative, up, eye, id);
+    const end = (i: Node<'int'>, k: number) => this.segments.element(i.mul(2).add(k)).xyz as V3;
+    const flat = (v: V3) => v.sub(up.mul(dot(v, up))) as V3;
+    const [a, b] = [end(id, 0).toVar(), end(id, 1).toVar()];
+    const len = length(flat(b.sub(a) as V3)).mul(this.radius);
+    const past = f.along.sub(clamp(f.along, 0, len)).toVar();
+    const from = f.across.mul(f.x).add(f.dir.mul(past)).toVar();
+    const x = select(
+      abs(past).greaterThan(0),
+      length(from).mul(select(f.x.lessThan(0), float(-1), float(1))),
+      f.x,
+    ).toVar();
+    // Half the turn is taken at the end itself, less up to `PATH_TURN` m from it.
+    const over = min(len.mul(0.5), PATH_TURN);
+    const near = (m: F) => clamp(float(1).sub(m.div(over)), 0, 1).mul(0.5) as F;
+    const before = select(id.greaterThan(0), id.sub(1), id) as Node<'int'>;
+    const last = int(this.segments.bufferCount / 2 - 1);
+    const after = select(id.lessThan(last), id.add(1), id) as Node<'int'>;
+    const toward = (i: Node<'int'>, joint: V3, own: V3, share: F) => {
+      const way = flat(end(i, 1).sub(end(i, 0)) as V3).toVar();
+      const joined = length(joint.sub(own)).lessThanEqual(0).and(i.notEqual(id));
+      const unit = way.div(max(length(way), 1e-12));
+      return select(joined, unit.sub(f.dir).mul(share), vec3(0));
+    };
+    const dir = f.dir
+      .add(toward(before, end(before, 1), a, near(max(f.along, 0) as F)))
+      .add(toward(after, end(after, 0), b, near(max(len.sub(f.along), 0) as F)));
+    return {
+      x,
+      halfWidth: f.halfWidth,
+      code: f.code,
+      across: normalize(cross(up, dir)).toVar(),
+      from,
+    } as unknown as { x: F; halfWidth: F; code: F; across: V3; from: V3 };
   }
 
   /**

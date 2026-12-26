@@ -230,17 +230,28 @@ const SLOT_WORDS = CUT_VERTICES * CUT_VERTEX_WORDS;
 const PATH_PAINT = {
   footpath: 1,
   goat: 1.05,
-  bank: 0.72,
-  dust: 0.45,
-  rock: 1.22,
+  bank: 0.9,
+  dust: 0.6,
+  rock: 1.3,
   /** How near the ground's color (linear) lies to its soil's where the soil is bare. */
   bare: [0.03, 0.09] as const,
   /** From this green on a rock is pale and its paths are darker than it, by `paleRock`. */
-  pale: [0.28, 0.36] as const,
-  paleRock: 0.75,
+  pale: [0.24, 0.29] as const,
+  paleRock: 0.42,
   /** How many times as bright as its rock a path is at most: on basalt dust alone is chalk. */
   most: 2.4,
   snow: 0.7,
+};
+/**
+ * The light on a path as shares of the light on the ground beside it, from the least to the most. A
+ * level tread takes more sun than its slope, or less, which can cancel the difference its paint makes:
+ * so on pale rock, whose paths are darker, the tread is never lit brighter than the rock, and elsewhere
+ * never much darker. The bank, which turns from the sun, keeps most of the light.
+ */
+const PATH_LIGHT = {
+  tread: [0.92, 1.7] as const,
+  pale: [0.7, 1] as const,
+  bank: [0.78, 1.1] as const,
 };
 const PATH_PAINT_DUST = vec3(0.36, 0.3, 0.22);
 
@@ -1494,17 +1505,10 @@ export class TerrainRenderer {
           .and(pathNear.gap.lessThan(footprint.mul(0.5).add(TREAD_REACH)))
           .and(footprint.lessThan(PATH_FADE[1])),
         () => {
-          const frame = roads.frame(positionWorld, radial, this.roadEye, pathNear.id);
+          const frame = roads.pathFrame(positionWorld, radial, this.roadEye, pathNear.id);
           worn.goat.assign(step(3.5, frame.code));
-          // Past the end of its segment a place is as far off as the end is.
-          const off = pathNear.gap.add(frame.halfWidth);
           const t = pathTread({
             ...frame,
-            x: select(
-              off.sub(abs(frame.x)).greaterThan(0.1),
-              off.mul(select(frame.x.lessThan(0), float(-1), float(1))),
-              frame.x,
-            ) as unknown as typeof frame.x,
             goat: worn.goat,
             up: radial,
             normal,
@@ -1773,14 +1777,15 @@ export class TerrainRenderer {
       const bareSoil = float(1).sub(
         smoothstep(PATH_PAINT.bare[0], PATH_PAINT.bare[1], length(soil.sub(ground.albedo))),
       );
+      const onRock = max(clamp(ground.rock, 0, 1), bareSoil).toVar();
       const trodden = mix(
-        mix(wornSoil, wornRock, max(clamp(ground.rock, 0, 1), bareSoil)),
+        mix(wornSoil, wornRock, onRock),
         ground.albedo.mul(PATH_PAINT.snow),
         clamp(snow, 0, 1),
       )
         .mul(worn.shade)
         .toVar();
-      const pathShare = max(worn.tread, max(worn.bank, worn.spill)).toVar();
+      const pathShare = clamp(worn.tread.add(worn.bank).add(worn.spill), 0, 1).toVar();
       const pathAlbedo = this.land.wet(
         mix(
           trodden,
@@ -1788,8 +1793,22 @@ export class TerrainRenderer {
           worn.bank.div(max(worn.bank.add(worn.tread), 1e-4)),
         ).mul(paint.albedo) as unknown as typeof normal,
       );
-      const pathNormal = bumpNormal(worn.normal, paint.gradient.mul(0.6) as typeof normal);
-      const pathRadiance = L.shadeDiffuse(pathAlbedo, pathNormal, positionWorld, at).toVar();
+      const pathRadiance = vec3(0).toVar();
+      If(pathShare.greaterThan(0), () => {
+        const relief = paint.gradient.mul(0.6) as typeof normal;
+        const lit = L.shadeDiffuse(pathAlbedo, bumpNormal(worn.normal, relief), positionWorld, at);
+        const beside = L.shadeDiffuse(pathAlbedo, bumpNormal(normal, relief), positionWorld, at);
+        const share = lit.y.div(max(beside.y, 1e-6)).toVar();
+        const bankShare = worn.bank.div(max(worn.bank.add(worn.tread), 1e-4));
+        const [least, most] = [0, 1].map((k) =>
+          mix(
+            mix(float(PATH_LIGHT.tread[k]!), float(PATH_LIGHT.pale[k]!), pale.mul(onRock)),
+            float(PATH_LIGHT.bank[k]!),
+            bankShare,
+          ),
+        );
+        pathRadiance.assign(lit.mul(clamp(share, least!, most!).div(max(share, 1e-6))));
+      });
       // Puddles after rain: wet mud under a mirror of the sky, with the sun's glint.
       If(prof.water.mul(prof.on).greaterThan(0), () => {
         const v = normalize(positionWorld).negate();
