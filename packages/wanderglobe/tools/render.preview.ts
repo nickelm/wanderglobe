@@ -1109,10 +1109,12 @@ function valleyViews(seed: string): PreviewView[] {
 /**
  * The scenes of the trails up the peaks near the place TRAILS names (WP-2.124a), from
  * tools/bench/peakTrails.json (tools/peakTrailViews.preview.ts lays them out): each at noon and
- * under a low sun from the side, or on the map. TRAIL_SCENES=a,b draws some of these views.
+ * under a low sun from the side, or on the map. TRAIL_SCENES=a,b draws some of these views,
+ * TRAIL_SCENES_FILE another file's.
  */
 function peakTrailViews(seed: string, map: boolean): PreviewView[] {
-  const file = join(import.meta.dirname, 'bench', 'peakTrails.json');
+  const file =
+    process.env.TRAIL_SCENES_FILE ?? join(import.meta.dirname, 'bench', 'peakTrails.json');
   const list = JSON.parse(readFileSync(file, 'utf8')) as TrailScene[];
   const only = process.env.TRAIL_SCENES?.split(',');
   const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, detail: true };
@@ -1120,16 +1122,21 @@ function peakTrailViews(seed: string, map: boolean): PreviewView[] {
     .filter((s) => s.seed === seed && s.at === process.env.TRAILS && !!s.map === map)
     .flatMap((s): PreviewView[] => {
       if (s.map) {
-        const { lat, lon, altitude } = s.map;
+        const { lat, lon, altitude, heading } = s.map;
         const at = { lat: lat * DEG, lon: lon * DEG };
-        return [{ name: s.name, ...base, altitude, at, localTime: 11, day: s.day }];
+        const view = { ...base, altitude, at, heading: heading * DEG };
+        return [{ name: s.name, ...view, localTime: 11, day: s.day }];
       }
       const { lat, lon, heading, pitch, height } = s.pose!;
       const pose = {
         ...{ lat: lat * DEG, lon: lon * DEG, heading: heading * DEG, pitch: pitch * DEG, height },
       };
       const of = { ...base, weather: 'clear' as const, day: s.day, pose, trail: s.peak };
-      const low = { sunElevation: 12 * DEG, sunSide: true, sunSideAngle: 105 * DEG };
+      const side = { sunSide: true, sunSideAngle: 105 * DEG };
+      const low = {
+        sunElevation: 12 * DEG,
+        ...(s.morning === undefined ? side : { morning: s.morning }),
+      };
       return [
         { name: s.name, ...of, localTime: 11 },
         { name: `${s.name}-low`, ...of, ...low },

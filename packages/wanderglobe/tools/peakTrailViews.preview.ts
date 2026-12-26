@@ -16,7 +16,8 @@
  * Env: `SEED`, `AT` (the place its roads and trails are laid for, `trailsNear.ts`), `PEAK`,
  * `SCENE`, `STRETCH` (the nth best stretch, 0), `NEAR` and `FAR` (the eye's distance, m), `EYE` (its
  * height, m), `NAME` (the scene's; by default none is written and the pose is printed as `CAM=`),
- * `LIST=1` prints each trail's stretches.
+ * `LIST=1` prints each trail's stretches. `POSE=lat,lon,heading,pitch,height` or
+ * `MAP=lat,lon,altitude,heading` with `DAY` writes a scene as given, `MORNING=1` or `0` its low sun.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -44,9 +45,11 @@ export interface TrailScene {
   peak: string;
   /** The day it is drawn on: its hemisphere's summer, when the slopes have the least snow. */
   day: number;
-  /** The eye (degrees; m over the drawn ground) of a view, or the map's center and altitude (m). */
+  /** Its low sun is the morning's (true) or the evening's; else the one more from the side. */
+  morning?: boolean;
+  /** The eye (degrees; m over the drawn ground) of a view, or the map's center, altitude (m) and heading. */
   pose?: { lat: number; lon: number; heading: number; pitch: number; height: number };
-  map?: { lat: number; lon: number; altitude: number };
+  map?: { lat: number; lon: number; altitude: number; heading: number };
 }
 
 const env = process.env;
@@ -59,6 +62,17 @@ const num = (v: number, d = 1) => Number(v.toFixed(d));
 type Place = [number, number, number];
 
 it('the scenes of the trails', async () => {
+  if (env.POSE) {
+    // A pose found before.
+    const [lat, lon, heading, pitch, height] = env.POSE.split(',').map(Number) as number[];
+    const pose = { lat: lat!, lon: lon!, heading: heading!, pitch: pitch!, height: height! };
+    return write({ at: env.AT!, peak: env.PEAK!, day: Number(env.DAY), pose });
+  }
+  if (env.MAP) {
+    const [lat, lon, altitude, heading] = env.MAP.split(',').map(Number) as number[];
+    const map = { lat: lat!, lon: lon!, altitude: altitude!, heading: heading! };
+    return write({ at: env.AT!, peak: env.PEAK!, day: Number(env.DAY), map });
+  }
   const at = env.AT!;
   const { trails, at: center, alignments } = await trailsAt(SEED, at);
   const w = await walkabilityWorld(SEED, { kept: true });
@@ -115,7 +129,7 @@ it('the scenes of the trails', async () => {
   const EYE = Number(env.EYE ?? 1.7);
   let best: { worth: number; eye: Place; heading: number; pitch: number; seen: number } | null =
     null;
-  for (let r = NEAR; r <= FAR; r += 20)
+  for (let r = NEAR; r <= FAR; r += Math.max(5, (FAR - NEAR) / 9))
     for (let a = 0; a < 48; a++) {
       const b = (a / 48) * 2 * Math.PI;
       const [x, y] = [goal[0] + r * Math.sin(b), goal[1] + r * Math.cos(b)];
@@ -146,6 +160,8 @@ it('the scenes of the trails', async () => {
           worth += size;
           count++;
         }
+        // A whole stretch in view tells more than a near end of it.
+        worth *= count / marks.length;
         if (!best || worth > best.worth) best = { worth, eye, heading, pitch, seen: count };
       }
     }
@@ -171,11 +187,17 @@ it('the scenes of the trails', async () => {
   const summer = VERNAL_EQUINOX_DAY + (spot.y >= 0 ? 0.35 : 0.85) * year - epoch;
   const day = Math.floor(((summer % year) + year) % year);
   if (!env.NAME) return console.log(`DAY=${day}`);
+  write({ at, peak: env.PEAK!, day, pose });
+}, 3_600_000);
+
+/** Adds a scene to the file; one that is there keeps its pose. */
+function write(scene: Omit<TrailScene, 'name' | 'seed'>): void {
+  if (env.MORNING) scene.morning = env.MORNING === '1';
   const file = existsSync(FILE) ? (JSON.parse(readFileSync(FILE, 'utf8')) as TrailScene[]) : [];
   if (file.some((s) => s.name === env.NAME)) throw new Error(`${env.NAME} has its pose already`);
-  file.push({ name: env.NAME, seed: SEED, at, peak: env.PEAK!, day, pose });
+  file.push({ name: env.NAME!, seed: SEED, ...scene });
   writeFileSync(FILE, JSON.stringify(file, null, 2) + '\n');
-}, 3_600_000);
+}
 
 const unit = (p: Vec3d): [number, number, number] => {
   const l = p.length();
@@ -263,28 +285,26 @@ function roadMet(
   al: Awaited<ReturnType<typeof trailsAt>>['alignments'],
   R: number,
 ): number {
-  let best = { off: Infinity, m: 0 };
   const p = new Vec3d();
-  const n = t.heights.length;
+  const off = s.map(() => Infinity);
   for (let k = 0; k < al.count; k++) {
     if (al.network[k] !== NETWORK.Road) continue;
     for (let q = al.offsets[k]!; q < al.offsets[k + 1]!; q++) {
       if (al.structure[q] !== STRUCTURE.Corridor) continue;
       alignedPoint(al, k, q, p);
-      for (let i = 0; i < n; i++) {
-        if (s[i]! < Number(process.env.SKIP ?? 800)) continue;
-        const off =
-          Math.hypot(
-            p.x - t.points[i * 3]!,
-            p.y - t.points[i * 3 + 1]!,
-            p.z - t.points[i * 3 + 2]!,
-          ) * R;
-        if (off < best.off) best = { off, m: s[i]! };
-      }
+      off.forEach((o, i) => {
+        const [x, y, z] = t.points.subarray(i * 3, i * 3 + 3);
+        off[i] = Math.min(o, Math.hypot(p.x - x!, p.y - y!, p.z - z!) * R);
+      });
     }
   }
-  console.log(`nearest road ${num(best.off, 1)} m off`);
-  return best.m;
+  const from = s.findIndex((m) => m > Number(process.env.SKIP ?? 800));
+  const best = off.reduce((b, o, i) => (i >= from && o < off[b]! ? i : b), from);
+  const near = s.flatMap((m, i) =>
+    i >= from && off[i]! < 60 ? [`${num(m, 0)}:${num(off[i]!)}`] : [],
+  );
+  console.log(`nearest road ${num(off[best]!)} m off; by m along: ${near.join(' ')}`);
+  return s[best]!;
 }
 
 /** The drawn ground within `reach` m of a frame's middle. */
