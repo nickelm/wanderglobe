@@ -3738,6 +3738,20 @@ Nornir, after WP-2.199 (P-066, part B). _Files:_ `apps/nornir/src/game/rules/def
 - **Pace.** The fights of the balance table last 1.7 times as long on average. The bärsärk of 30 wins 85 to 100% of them, two bärsärkar at once 18%.
 - **Known gaps.** The styles that follow a defense are part C. A bow's shot is avoided as a blow is.
 
+### WP-2.197 Styles that need an opening
+
+Nornir, after WP-2.196 (P-066, part C). _Files:_ `apps/nornir/src/game/classes/styles.ts`, `combat/`, `foes/`, `wolves/`, `animation/`, `src/app/proving/`, `src/app/input/`.
+
+**Done when:** the five weapon lines and the shield's have styles with names, openings and effects; a style may be held only while its opening is there (a place about the foe, one's own block, parry or evade, the style before it); a style may wound, slow the swing, snare or stun, and a stun leaves its immunity; a class has those of its lines, by its level and by what it holds; the page offers them on a keyboard and a phone; tests; `npm run check` passes.
+
+**Built 2026-12-26, waits for sign-off.** D-1248 and D-1249 are open.
+
+- **The data.** Ninety styles: sixteen a weapon line at D-1204's ranks, ten for the shield. Lengths and strengths by rank are the original's, read off its pages of 24 classes; the names are ours.
+- **The rules.** They go with the swing. A style is checked as it is chosen and again as the swing begins; if its opening is gone by then, a plain blow goes and costs nothing. Who is stunned neither moves, strikes nor defends itself, and cannot be stunned again for five times as long.
+- **On the page** four buttons (keys 1 to 4: any time, by place, after a defense, after a style) each show the style that is open now; _Second wind_ is on 5. The row _Styles_ has _Lines_, the default, beside the slice's two rules.
+- **Pace.** From the front, against a rövare, a bärsärk or a huskarl of 30, a fight takes as long as with _Strike_ held for every swing, within 6%, for a tank and a light tank.
+- **Known gaps.** Foes have no styles, so nothing stuns the player yet. A taunt adds its damage and draws no anger, and what calms a foe is not offered, until part D. The shield's sweep at 41 waits for what strikes many (part H). What the original's styles add to or take from the chances to hit and to defend is left out: its pages give words for it, and no numbers. The bärsärk's _Charge_ from level 30 is WP-2.205.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.

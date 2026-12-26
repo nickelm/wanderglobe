@@ -54,14 +54,14 @@ function duel(styles: StyleMode, y = 1.4) {
   return { combat, player, stand, events, run, look };
 }
 
-describe('the switch between the two rules', () => {
-  it('is today’s rule unless the address asks for the other, and begins no new attempt', () => {
+describe('the switch between the rules', () => {
+  it('is the lines’ unless the address asks for another, and begins no new attempt', () => {
     const of = (q: string) => stylesOf(new URLSearchParams(q));
     expect(['', 'styles=once', 'styles=', 'styles=x', 'styles=swing'].map(of)).toEqual([
+      'lines',
       'atOnce',
-      'atOnce',
-      'atOnce',
-      'atOnce',
+      'lines',
+      'lines',
       'swing',
     ]);
     expect(asksFresh(new URLSearchParams('styles=swing'))).toBe(false);
@@ -73,13 +73,16 @@ describe('the switch between the two rules', () => {
       withStyles(url, mode);
       return url.search;
     };
-    expect(copied('', 'atOnce')).toBe('');
+    expect(copied('', 'lines')).toBe('');
+    expect(copied('', 'atOnce')).toBe('?styles=once');
     expect(copied('?seed=7', 'swing')).toBe('?seed=7&styles=swing');
     expect(copied('?styles=swing', 'swing')).toBe('?styles=swing');
     expect(copied('?styles=swing', 'atOnce')).toBe('?styles=once');
+    expect(copied('?styles=swing', 'lines')).toBe('?styles=lines');
   });
 
   it('is told in the help line', () => {
+    expect(abilityHelp('lines')).toMatch(/^1 to 4 hold a style/);
     expect(abilityHelp('atOnce')).toBe('1 2 3 abilities');
     expect(abilityHelp('swing')).toMatch(/1 2 hold a style for the next swing, again to let it go/);
     // The other buttons a thumb has are not the styles'.
@@ -118,7 +121,7 @@ describe('the panel’s row Styles', () => {
     vi.stubGlobal('document', { createElement: () => new El() });
     const { combat, player } = duel('swing');
     const row = styleRow(combat) as unknown as El;
-    const [, once, swing] = row.children;
+    const [, , once, swing] = row.children;
     const lit = () => [once, swing].map((b) => b.on.has('active'));
     expect([once.textContent, swing.textContent, ...lit()]).toEqual([
       'At once',

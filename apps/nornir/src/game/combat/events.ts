@@ -4,6 +4,7 @@
  * hit flashes the target and floats its number, a refusal shows its reason. Every event carries
  * the rules' clock (`time`, s) and the fighter it concerns (`id`).
  */
+import type { LineStyleId } from '../classes';
 import type { Avoided } from '../rules';
 import { COMBAT } from './numbers';
 import type { AbilityId, AttackId, StyleId } from './numbers';
@@ -23,10 +24,16 @@ export type RefusalReason =
   | 'facing'
   /** Nearer than a charge may begin (WP-2.170), and no charge there is to make. */
   | 'near'
-  | 'noCharge';
+  | 'noCharge'
+  /** A style whose opening is not there (WP-2.197). */
+  | 'opening'
+  | 'stunned';
 
 /** An action the player asks for: an ability, Tab, or a selection. */
-export type CombatAction = AbilityId | 'tab' | 'select';
+export type CombatAction = AbilityId | LineStyleId | 'tab' | 'select';
+
+/** What may be held for the next swing: one of the two styles, or one of a line's. */
+export type HeldStyle = StyleId | LineStyleId;
 
 /**
  * Why a blow under way did not land (D-1066): who was to take it is dead, or its striker is, or one
@@ -61,6 +68,8 @@ export type HeldHow =
   | 'struck'
   /** The vigor did not reach as the swing began, and a plain blow went; the refusal is told too. */
   | 'vigor'
+  /** Its opening was gone as the swing began, and a plain blow went; told too. */
+  | 'opening'
   | 'death'
   | 'revive'
   /** The rule changed (`Combat.setStyles`). */
@@ -88,8 +97,8 @@ export type CombatEvent =
       type: 'held';
       time: number;
       id: string;
-      style: StyleId | null;
-      was: StyleId | null;
+      style: HeldStyle | null;
+      was: HeldStyle | null;
       how: HeldHow;
     }
   | {
@@ -100,6 +109,8 @@ export type CombatEvent =
       ability: AttackId;
       /** Seconds until the blow lands. */
       duration: number;
+      /** The style of a line that goes with it; `ability` is then the one of the two it looks like. */
+      line?: LineStyleId;
     }
   | {
       type: 'hit';
@@ -117,6 +128,7 @@ export type CombatEvent =
        * the style's, 0 for one that adds none. The rest is the plain blow.
        */
       style?: number;
+      line?: LineStyleId;
     }
   | {
       type: 'miss';
@@ -137,9 +149,16 @@ export type CombatEvent =
       hit?: true;
     }
   | { type: 'slowEnd'; time: number; id: string }
+  /** What a line's style did to whom it hit, after its `hit` (WP-2.197). */
+  | { type: 'stun'; time: number; id: string; target: string; duration: number }
+  | { type: 'stunEnd'; time: number; id: string }
+  | { type: 'wound'; time: number; id: string; target: string; points: number; duration: number }
+  | { type: 'slowSwing'; time: number; id: string; target: string; share: number; duration: number }
+  /** A wound's tick; `health` is what is left. */
+  | { type: 'bleed'; time: number; id: string; target: string; amount: number; health: number }
   /**
    * A slow of `ability` that did not take, in place of `slow`: its target was charging. `hit` as
-   * there.
+   * there. `stun` where it was a stun that did not take, for that or for one just before.
    */
   | {
       type: 'immune';
@@ -148,6 +167,7 @@ export type CombatEvent =
       target: string;
       ability: AttackId;
       hit?: true;
+      stun?: true;
     }
   /** It charges at its target from here, `distance` m between the bodies, at `speed` (m/s). */
   | {
@@ -215,11 +235,15 @@ export function refusalText(r: Refusal, action: CombatAction): string {
       return `Too close to charge (${v.toFixed(1)} m)`;
     case 'noCharge':
       return 'No charge left';
+    case 'opening':
+      return 'No opening for that now';
+    case 'stunned':
+      return 'You are stunned';
   }
 }
 
 function actionName(a: CombatAction): string {
   if (a === 'tab') return 'Tab';
   if (a === 'select') return 'Selection';
-  return COMBAT.abilities[a].name;
+  return a in COMBAT.abilities ? COMBAT.abilities[a as AbilityId].name : 'The style';
 }

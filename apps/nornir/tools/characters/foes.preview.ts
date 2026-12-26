@@ -88,7 +88,7 @@ import { CombatDrive, ControllerDrive } from '../../src/game/animation';
 import { defaultPlayer } from '../../src/game/character/player';
 import { Combat, playerSwing } from '../../src/game/combat';
 import type { CombatEvent, StyleId } from '../../src/game/combat';
-import { styleColor } from '../../src/app/proving/styleText';
+import { heldColor } from '../../src/app/proving/styleText';
 import { foeKind, FOES, isFoeKind } from '../../src/game/foes';
 import type { Foe } from '../../src/game/foes';
 import { heldWeapons, setDrawn } from '../../src/game/items';
@@ -1132,7 +1132,7 @@ it('draws the first foes', async () => {
           const share = p.combat.swingShare(PLAYER);
           const words = `${(k * step).toFixed(1)} s ${told.join(', ')}`;
           const { held } = p.player;
-          const line = held ? styleColor(held) : '#ffb347';
+          const line = held ? heldColor(held) : '#ffb347';
           const over = `<svg width="${W}" height="${H}"><rect width="${share * W}" height="5" fill="${line}"/>
             <text x="6" y="24" font-family="sans-serif" font-size="16" font-weight="bold">${words}</text></svg>`;
           tiles.push(

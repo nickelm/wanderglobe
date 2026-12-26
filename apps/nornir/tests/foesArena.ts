@@ -8,6 +8,7 @@
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { CharacterController, CHARACTER_TUNING } from '../src/game/character/controller';
 import { Combat } from '../src/game/combat';
+import type { LineStyle } from '../src/game/classes';
 import type { Guard } from '../src/game/rules';
 import type { CombatEvent, CombatNumbers, Fighter, StyleId, StyleMode } from '../src/game/combat';
 import { Foes } from '../src/game/foes';
@@ -260,7 +261,17 @@ export function fightBack(
     }
     if (me.health < 0.45 * me.spec.health && c.check('player', 'secondWind') === null)
       c.use('player', 'secondWind');
-    else {
+    else if (c.styles === 'lines') {
+      // As a player who watches the bar: what a defense or a style opened first, then by place.
+      if (me.held === null)
+        for (const slot of ['answer', 'follow', 'place', 'plain'] as const) {
+          const s = c.offered('player', slot);
+          if (s && c.checkStyle('player', s.id) === null) {
+            c.useStyle('player', s.id);
+            break;
+          }
+        }
+    } else {
       const style = (s: StyleId) =>
         me.held === s || (c.check('player', s) === null && c.use('player', s));
       if (!(target.state === 'flee' && style('hamstring'))) style('strike');
@@ -304,10 +315,13 @@ export function scriptedFight(
     styles?: StyleMode;
     chances?: boolean;
     guard?: Guard;
+    /** What the player may hold with `styles: 'lines'`. */
+    lines?: readonly LineStyle[];
   } = {},
 ): FightResult {
   const { numbers, styles, chances, guard } = opts;
   const a = foesArena(testLayout(), { seed, attempt, numbers, styles, chances, guard });
+  if (opts.lines) a.combat.teach('player', opts.lines);
   a.foes.night = opts.night ?? false;
   a.place(0, 0, 0);
   a.spawn(kind, 0, opts.off ?? 12, spawn);

@@ -7576,6 +7576,14 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decided** (Niklas, 2026-12-26): "Light tanks have advanced evade; from all directions. But assassins have evade 7, whereas light tanks only have evade 3 iirc. No parry or [block] from behind." A bärsärk evades a blow from any side with its three ranks; a lönnmördare, with seven, and a bågskytt only one from before. Nobody parries or blocks one from behind. We found no source for the level at which the advanced evasion comes; ours is that of the first rank, 7. In its shape a bärsärk loses it with the rest. It tells most against a pack: a jättevarg with three vargar is beaten in 93 of 100 scripted fights in place of 82.
 
+### D-1248 · 2026-12-26 · open · What the styles do
+
+**Question** (P-066, part C; WP-2.197). Which figures do the styles take where the original's pages give none? **From the original:** the damage of a wound at each tick (8 to 32 by rank) and its 20 s; a swing 16 to 34% longer for 20 s; a snare to 60% of the speed for 11 to 23 s; a stun of 3 to 9 s, and the shield's of 2 to 10 s; no second stun for five times as long. **Ours today:** (1) A wound costs its points every 4 s, five times in all; the worse of two bleeds. (2) From the front is within 45° of the foe's facing, from behind beyond 135°, the sides between. (3) The original says only _low_, _medium_ or _high_ for what a style adds: 26, 39 and 58 points for each second of the swing, with _Strike_'s own 39 for _medium_. (4) A defense opens what answers it until one's next swing begins. (5) The names, in English as _Strike_ is. **Recommendation:** keep all five, and correct the first two if a source is found.
+
+### D-1249 · 2026-12-26 · open · How the player picks a style
+
+**Question** (WP-2.197). The original gives every style a place of its own on the bar; a huskarl of 30 would have some twenty. **Today** four buttons, one for each kind of opening, show the style that is open now: a stun first while it would take, else the one learned last. The lines are the page's default, and the slice's two rules (D-1067) stay behind the switch. A weapon has the rank of its class's best weapon line until the player spends points (D-1244). **Recommendation:** keep the four buttons for the proving ground, with a bar of the player's own choosing in phase 5; and close D-1067 for the swing, retiring _Strike_ and _Hamstring cut_ with their switch once the lines have been played.
+
 ## Decisions on P-067, footpaths that crisscross the land
 
 ### D-1220 · 2026-12-25 · holds · The tracks lie on the ground without earthworks

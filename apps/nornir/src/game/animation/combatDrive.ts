@@ -58,6 +58,7 @@ export class CombatDrive {
       else if (e.reason === 'evaded') drive.events.push({ type: 'hit', x: 0, z: 1, severity: 0.3 });
       return;
     }
+    if (e.type === 'stun' && e.target === id) drive.events.push({ type: 'stun', on: true });
     if (e.id !== id) return;
     switch (e.type) {
       case 'windup':
@@ -86,6 +87,9 @@ export class CombatDrive {
           if (drive.weaponClass !== 'unarmed')
             drive.events.push({ type: e.on ? 'draw' : 'sheathe' });
         }
+        break;
+      case 'stunEnd':
+        drive.events.push({ type: 'stun', on: false });
         break;
       case 'death':
         drive.events.push({ type: 'death' });
