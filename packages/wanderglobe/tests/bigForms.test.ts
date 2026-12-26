@@ -99,6 +99,8 @@ describe('the big forms', () => {
     expect(forms.countries.length).toBeGreaterThan(0);
     expect(forms.forms.filter((f) => f.kind === 'mesa').length).toBeGreaterThan(0);
     expect(forms.forms.filter((f) => f.kind === 'butte').length).toBeGreaterThan(3);
+    // No two alike.
+    expect(new Set(forms.forms.map((f) => f.shape.seed)).size).toBe(forms.forms.length);
     for (const f of forms.forms) {
       expect(f.at.distanceTo(MIDDLE) * R).toBeLessThan(35_000);
       expect(f.contact).toBeGreaterThan(f.ground);
