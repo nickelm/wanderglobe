@@ -881,7 +881,7 @@ function march(sim: Sim, w: LiveWar): void {
       ...(slain ? [{ what: 'died' as const, ref: `person/${loser}` as const }] : []),
       { what: 'lost', ref: `war/${w.rec.id}`, amount: Math.round(dead), text: 'fallen' },
     ],
-    weight: 0.1 + Math.min(0.35, dead / 6000) + (slain ? 0.06 : 0),
+    weight: 0.1 + Math.min(0.35, sim.toll(dead) / 6000) + (slain ? 0.06 : 0),
     war: w.rec.id,
     ...(siege ? { settlement: seat } : {}),
     ...(name === undefined ? {} : { name }),
@@ -1195,7 +1195,7 @@ function layBefore(sim: Sim, w: LiveWar, h: HallCamp): void {
       ...(slain ? [{ what: 'died' as const, ref: `person/${loser}` as const }] : []),
       { what: 'lost', ref: `war/${w.rec.id}`, amount: Math.round(dead), text: 'fallen' },
     ],
-    weight: 0.2 + Math.min(0.3, dead / 6000) + (slain ? 0.06 : 0),
+    weight: 0.2 + Math.min(0.3, sim.toll(dead) / 6000) + (slain ? 0.06 : 0),
     war: w.rec.id,
     settlement: seat,
     ...(name === undefined ? {} : { name }),
@@ -1380,7 +1380,7 @@ function sack(
       effects: [
         { what: gone ? 'ruined' : 'lost', ref: `settlement/${seat}`, amount: Math.round(lost) },
       ],
-      weight: 0.2 + Math.min(0.3, lost / 30_000) + (gone ? 0.1 : 0),
+      weight: 0.2 + Math.min(0.3, sim.toll(lost) / 30_000) + (gone ? 0.1 : 0),
       settlement: seat,
       war: w.rec.id,
     },
@@ -1666,7 +1666,7 @@ function finish(sim: Sim, w: LiveWar, why: Cause): void {
           ? [{ what: 'gained' as const, ref: `realm/${a.id}` as const, text: 'a vassal' }]
           : []),
       ],
-      weight: 0.15 + Math.min(0.6, (gained + lost) / 70 + rec.dead / 12_000),
+      weight: 0.15 + Math.min(0.6, (gained + lost) / 70 + sim.toll(rec.dead) / 12_000),
       war: rec.id,
     },
   );

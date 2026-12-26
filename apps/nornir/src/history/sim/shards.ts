@@ -295,7 +295,7 @@ export function stirShards(sim: Sim): void {
           { what: 'changed', ref: `shard/${rec.id}`, text: 'stirred' },
           ...losses(sim, deadOf),
         ],
-        weight: 0.45 + Math.min(0.4, lost / 60_000),
+        weight: 0.45 + Math.min(0.4, sim.toll(lost) / 60_000),
       },
     );
     rec.events.push(e.id);
