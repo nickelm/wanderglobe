@@ -216,6 +216,29 @@ describe('the queries under the tide', () => {
     }
   });
 
+  it('move a salt marsh’s level that runs out over the sea with the sea, as the sheet does', () => {
+    const at = (bed: number, level: number) =>
+      new WorldQuery({
+        radius: R,
+        ground: groundOf(
+          () => bed,
+          () => level,
+        ),
+        tide: { now: () => clock.t, coast: { tidalRange: () => RANGE, heightAt: () => -1 } },
+      });
+    // Over a deep bed the level is the sea's but for the 0.25 m the terrain shows.
+    const deep = at(-5, 0.25);
+    for (clock.t of [LOW, HIGH, HIGH + 2 * HOUR]) {
+      const w = deep.water(here)!;
+      expect(w.kind).toBe('sea');
+      expect(w.surface! - 0.25).toBeCloseTo(0.5 * RANGE * tidePhase(here, clock.t), 6);
+    }
+    // Low tide bares a shallow bed; a pool over ground higher than the sea stays.
+    clock.t = LOW;
+    expect(at(-0.1, 0.25).water(here)!.kind).toBeNull();
+    expect(at(0.1, 0.25).water(here)).toMatchObject({ kind: 'lake', surface: 0.25 });
+  });
+
   it('read the range where they are asked', () => {
     const along = (d: Readonly<Vec3d>) => 4 + (Math.asin(d.y) * R - Math.asin(here.y) * R) / 1000;
     const q = new WorldQuery({

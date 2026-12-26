@@ -89,6 +89,7 @@ The worker's and the main thread's times were taken apart from each other in Nod
 - The terrain's tiles are culled at the horizon of the sunken sea (`LodView.sunk`, in steps of 25 cm), so an eye under the mean sea on a bared flat sees out to it. Far away, where nothing sinks, that keeps a few tiles more than are seen.
 - The painted water of a lake without a sheet, frozen for one, sinks as the sea does if it lies near a coast and lower than half the tidal range.
 - Low ground within 1.5 km of the sea floods at high tide wherever it lies under the tide's level, a hollow behind a dune included: the cells say so, the sheet draws it, and the walk follows them.
+- Where a salt marsh's level runs out over the sea's floor, the walk's water moves with the sea as the drawn water does. Over the marsh's edge just above the sea's level (up to 16 cells) the drawn water moves too, but the walk still finds the pool's 0.25 m there.
 - Farther from the sea, low ground floods within 18 m of a channel that carries the tide or of other water at the sea's level. On a plain lower than the tide's level the water ends there, and 1.5 km from the sea, in a step, in the walk as in the cells.
 - Ground under the sea's level counts as sea inland too, so small waters far from the coast move by a small share of the tide.
 - A body whose head the rising water lifts into a low deck stays under it, afloat, until it swims out to the side. Where the water stands far enough over the deck, the deck carries it.

@@ -26,6 +26,7 @@ import type { SectionSource } from '../water/channelSection';
 import { segmentDistance } from '../water/segmentBins';
 import { HIGHEST_TIDE, tideMove, tideShare, TideWave } from '../water/tides';
 import { EX, EX_FLAGS, EXTRA_FIELDS } from '../water/types';
+import { seaOverMarsh } from '../water/waterData';
 import { newGroundRead } from './ground';
 import type { GroundSource } from './ground';
 
@@ -113,7 +114,23 @@ export class TideWater {
 
   /** Moves the mean water of the column at `d` to its level now. */
   move(d: Readonly<Vec3d>, c: TideColumn): void {
-    if (c.kind === 'lake' || (c.top ?? c.floor) >= HIGHEST_TIDE) return;
+    if (c.kind === 'lake') {
+      // A salt marsh's level that runs out over the sea's floor. The drawn water moves there as the
+      // sea does, from the height the terrain shows, which is the marsh's.
+      const level = seaOverMarsh(c.top!, c.floor);
+      if (level === null) return;
+      const over = c.top! - level;
+      c.kind = 'sea';
+      c.surface = c.top = level;
+      this.moveSea(d, c);
+      if (c.top !== null) c.surface = c.top += over;
+      return;
+    }
+    this.moveSea(d, c);
+  }
+
+  private moveSea(d: Readonly<Vec3d>, c: TideColumn): void {
+    if ((c.top ?? c.floor) >= HIGHEST_TIDE) return;
     const phase = this.wave.phase(d, this.tide.now());
     if (c.top === null) {
       if (phase > 0) this.flood(d, c, phase);

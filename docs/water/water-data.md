@@ -93,7 +93,8 @@ level = level + 0.5 * range * share * phase; // per vertex or fragment
 - `Coast.tidalRange(d)` is the springs' range, 0.15 to 3.8 m on seed 1983's coasts (median 0.97 m). `tideLevel(coast, d, t)` is the level itself and never leaves half the range.
 - One phase serves a whole view: over 10 km it moves by 0.04 at most.
 - `range` comes per tile corner; interpolate it. `share` is 1 for the sea, and `tideShare(level, range)` for a river: the tide runs up an estuary until the river stands over high water.
-- The data is that of the mean level. With the tide's level z added, a sea cell is wet where `depth + z > 0`. Intertidal cells (kind 8) hold level 0 and the depth −h for this, however far the water's edge is.
+- The data is that of the mean level. With the tide's level z added, a sea cell is wet where `depth + z > 0`. Intertidal cells (kind 8) hold level 0 and the depth −h for this, however far the water's edge is, or the level of the water beside them where the ground stands over it, or under it by no more than 1 cm.
+- The pools of a salt marsh stand 0.25 m over the mean sea. The terrain's data keeps that level per sample, so at the shore it runs out over the sea's floor to a sample's straight edge, 24 m or more wide. Such water is the sea's (`joinSea`): where the bed lies under the sea's level, and up to 16 cells on from there over ground the pool's level covers. Its level goes down to the sea's over the first half meter of the bed. Pools apart from the sea stay lakes or pools.
 - The game's own questions (is this place under water now?) go to `WorldQuery`, which follows the tide where the host gives it the world's clock (`tide`, `src/world/query/tide.ts`) and has the rules above for channels and flooded ground.
 
 ## 5. The foreshore

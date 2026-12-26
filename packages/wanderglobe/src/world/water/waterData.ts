@@ -75,6 +75,12 @@ export const WATER_DATA = {
   shallows: 12,
   /** Over so many meters from a channel, ground the tide floods has the channel's sediment. */
   banks: 18,
+  /**
+   * A salt marsh's pools stand 0.25 m over the sea (`tileSynth.ts`). Water no higher than this (m)
+   * is the sea's where its bed lies under the sea's level, and for so many cells on from there.
+   */
+  marsh: 0.3,
+  joined: 16,
   /** A mouth's plume fades over this many meters per root of its flood (m³/s). */
   plume: 45,
   /** The sediment (mg/l) `turbidity` counts from and the one at which it is 1. */
@@ -338,6 +344,8 @@ class Work {
   /** The sediment of the tide's water over ground it may flood. */
   readonly tidal: Float32Array;
   readonly kind: Uint8Array;
+  /** 1 where standing water is the sea's (`joinSea`). */
+  readonly salt: Uint8Array;
   readonly near2: Float64Array;
   readonly nearest: Int32Array;
   readonly blocks: number[][];
@@ -355,6 +363,7 @@ class Work {
     this.silt = make();
     this.tidal = make();
     this.kind = new Uint8Array(n);
+    this.salt = new Uint8Array(n);
     this.near2 = new Float64Array(n);
     this.nearest = new Int32Array(n);
     this.blocks = Array.from({ length: exact.pow(Math.ceil(width / BLOCK), 2) }, () => []);
@@ -416,6 +425,7 @@ export function waterCells(
 
   const channels = listChannels(k, input, w, W, cell, X0, Y0, total);
   const mouths = mouthsNear(k, n, input, cell);
+  joinSea(w, W);
   readWater(input, w, W, channels, mouths, nodes, k, cell);
   const edge = shoreline(w, W, R, cap, cell, n);
   narrowChannels(w, W, R, channels, cap, cell, n);
@@ -738,6 +748,57 @@ function floodSilt(
 const floods = (g: number, nodes: Nodes, c: number): boolean =>
   g < 4.5 && g >= 0 && g < 0.5 * nodes.at(NODE.range, c) && nodes.at(NODE.sea, c) > 0;
 
+/** A marsh's level (m) where its water is the sea's, over the bed at `g`: down to the sea's as it deepens. */
+const marshLevel = (lake: number, g: number): number => lake * (1 - smoothstep(0, 2 * lake, -g));
+
+/**
+ * The level (m) of standing water at `lake` over a bed at `g` where a salt marsh's water is the
+ * sea's by its bed alone, or null where it is a lake's: `joinSea` for one place.
+ */
+export function seaOverMarsh(lake: number, g: number): number | null {
+  return g < 0 && lake > 0 && lake <= WATER_DATA.marsh ? marshLevel(lake, g) : null;
+}
+
+/**
+ * Marks the water of salt marshes that is the sea's. The terrain's data gives a marsh's level to
+ * whole samples, 24 m and more wide, so at the shore the level runs out over the sea to a sample's
+ * straight edge; as a lake's that water had another color than the sea beside it. The marsh's own
+ * pools stay standing water unless their bed lies as deep as the sea's level, where the terrain
+ * paints the sea too. The steps end within the lattice's margin, so tiles agree.
+ */
+function joinSea(w: Work, W: number): void {
+  const { ground, level, salt } = w;
+  const s = WATER_DATA;
+  salt.fill(0);
+  const low = (c: number) => level[c]! > 0 && level[c]! <= s.marsh && level[c]! > ground[c]!;
+  let any = false;
+  for (let c = 0; c < W * W && !any; c++) any = low(c);
+  if (!any) return;
+  let ring: number[] = [];
+  for (let c = 0; c < W * W; c++)
+    if (ground[c]! < 0 && !(level[c]! > s.marsh)) {
+      salt[c] = 1;
+      ring.push(c);
+    }
+  for (let step = 0; step < s.joined && ring.length > 0; step++) {
+    const next: number[] = [];
+    for (const c of ring) {
+      const i = c % W;
+      for (const o of [
+        i > 0 ? c - 1 : c,
+        i < W - 1 ? c + 1 : c,
+        Math.max(c - W, i),
+        c + W < W * W ? c + W : c,
+      ])
+        if (salt[o] === 0 && low(o)) {
+          salt[o] = 1;
+          next.push(o);
+        }
+    }
+    ring = next;
+  }
+}
+
 /** What each cell of the working square holds: `kind`, `level`, the flow, `turb` and `silt`. */
 function readWater(
   input: WaterDataInput,
@@ -903,9 +964,11 @@ function readWater(
     }
 
     // Standing water, where it stands higher than the channel's.
-    const deep = lake > g + s.least && lake >= level;
-    if (deep || (g < 0 && !inside)) {
-      const still = deep ? lake : 0;
+    const filled = lake > g + s.least && lake >= level;
+    const deep = filled && w.salt[c] === 0;
+    if (filled || (g < 0 && !inside)) {
+      // A marsh's level goes down to the sea's over the deepening bed.
+      const still = !filled ? 0 : deep ? lake : marshLevel(lake, g);
       level = still;
       kind = deep ? (pools.has(x, y, z, lake) ? WaterKind.Pool : WaterKind.Lake) : WaterKind.Sea;
       east = north = turb = 0;
@@ -1329,7 +1392,9 @@ function finish(
             : -Math.max(g - level, 0.005 + 0.05 * Math.min(2, shore));
         if (floods(g, nodes, c)) {
           kind = WaterKind.Intertidal;
-          if (level === NO_WATER || level > g) {
+          // Ground that this water stands over by less than counts (`least`) is still its shore: at
+          // the sea's level such a cell left a hole in the sheet at the water's edge.
+          if (level === NO_WATER || level > g + s.least) {
             level = 0;
             depth = Math.min(-1e-3, -g);
           }
