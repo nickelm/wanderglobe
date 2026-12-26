@@ -94,7 +94,8 @@ it('trails brought into a view', async () => {
     for (let f = 0; f < FRAMES; f++) {
       s.observer.place(eye, heading, -12 * DEG, 4);
       const c = performance.now();
-      s.render(1 / 60);
+      // The clock stands, so that the pictures differ by what was built and not by the wind.
+      s.render(0);
       ms.push(performance.now() - c);
       if (f === 0) grass = s.grass.stats.fieldMs;
       least = stood().map((v, i) => Math.min(v, least?.[i] ?? v));
