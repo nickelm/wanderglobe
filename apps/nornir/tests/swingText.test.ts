@@ -56,8 +56,10 @@ describe('a swing in words', () => {
   it('is told of a foe only while something lies on it', () => {
     expect(swingsOtherwise(calm)).toBe(false);
     expect(swingsOtherwise({ ...calm, haste: -1 / 3 })).toBe(true);
-    for (const gift of Object.values(SHAPE_GIFTS))
-      expect(swingsOtherwise({ ...calm, ...IN_SHAPE, ...gift })).toBe(true);
+    for (const id of ['bear', 'wolf', 'boar'])
+      expect(swingsOtherwise({ ...calm, ...IN_SHAPE, ...SHAPE_GIFTS[id] })).toBe(true);
+    // The stag's health changes no swing.
+    expect(swingsOtherwise({ ...calm, ...IN_SHAPE, ...SHAPE_GIFTS.stag })).toBe(false);
   });
 
   it('is short enough for a phone’s frame, whoever swings whatever', () => {

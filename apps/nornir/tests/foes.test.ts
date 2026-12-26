@@ -827,7 +827,7 @@ describe('foes: the troll that robs', () => {
     });
   });
 
-  it('chases at 6 m/s and strikes every 5.7 s for 53 to 75 after a 0.8 s wind-up, 2.2 m from its target', () => {
+  it('chases at 7.5 m/s and strikes every 5.7 s for 53 to 75 after a 0.8 s wind-up, 2.2 m from its target', () => {
     const a = foesArena();
     a.place(0, 0, 0);
     const [f] = a.spawn('rovare', 0, 15, { people: 'troll' }).foes;
@@ -837,8 +837,8 @@ describe('foes: the troll that robs', () => {
       // The player is kept on its feet to count the blows.
       if (a.player.health < 100) a.player.health = a.player.spec.health;
     });
-    expect(top).toBeGreaterThan(5.9);
-    expect(top).toBeLessThanOrEqual(6.01);
+    expect(top).toBeGreaterThan(7.4);
+    expect(top).toBeLessThanOrEqual(7.51);
     const blows = hitsOnPlayer(a);
     expect(blows.length).toBeGreaterThan(3);
     for (const b of blows) {
@@ -989,9 +989,10 @@ describe('foes: the troll that robs', () => {
     expect(table.stand.now.share).toBeCloseTo(1, 1);
     expect(table['walk round'].now.share).toBeGreaterThan(0.95);
     expect(table['step behind'].now.share).toBeGreaterThan(0.95);
-    // To run circles round it does not save one either: it meets them on its other side. Only who
+    // To run circles round it saves one a blow in five: it meets them on its other side. Only who
     // runs so as to stay at its back is seldom in the arc ahead of it as a swing is due (D-1066).
-    for (const w of ways) expect(table[w].before.share, w).toBeGreaterThan(0.95);
+    for (const w of ways)
+      expect(table[w].before.share, w).toBeGreaterThan(w === 'run round' ? 0.7 : 0.95);
     expect(table['run round'].now.share).toBeGreaterThan(0.7);
     expect(table['run round'].now.share).toBeLessThan(0.95);
     expect(table['keep behind'].now.share).toBeLessThan(0.25);
@@ -1104,6 +1105,7 @@ describe('foes: the overlays’ seam', () => {
       'bjara',
       'draug',
       'galtbarsark',
+      'huskarl',
       'ulvhedin',
     ]);
   });

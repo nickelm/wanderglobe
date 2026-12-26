@@ -13,21 +13,23 @@
  * | Variant           | Health | A second | With            | Blow     | Every  | Wind-up | Stands | Chase   |
  * | ----------------- | ------ | -------- | --------------- | -------- | ------ | ------- | ------ | ------- |
  * | rövare, människa  | 110    | 6.8      | a sword         | 21 to 30 | 3.53 s | 0.5 s   | 1.4 m  | 7.5 m/s |
- * | rövare, dvärg     | 180    | 7.5      | an axe          | 25 to 35 | 3.80 s | 0.7 s   | 1.3 m  | 6.0 m/s |
- * | rövare, alv       | 95     | 7.1      | a sword         | 21 to 29 | 3.42 s | 0.4 s   | 1.8 m  | 8.6 m/s |
- * | rövare, vätte     | 40     | 3.3      | a dagger        | 6 to 9   | 2.30 s | 0.45 s  | 1.0 m  | 7.1 m/s |
- * | rövare, troll     | 280    | 8.3      | a maul          | 53 to 75 | 5.67 s | 0.8 s   | 2.2 m  | 6.0 m/s |
+ * | rövare, dvärg     | 180    | 7.5      | an axe          | 25 to 35 | 3.80 s | 0.7 s   | 1.3 m  | 7.5 m/s |
+ * | rövare, alv       | 95     | 7.1      | a sword         | 21 to 29 | 3.42 s | 0.4 s   | 1.8 m  | 7.5 m/s |
+ * | rövare, vätte     | 40     | 3.3      | a dagger        | 6 to 9   | 2.30 s | 0.45 s  | 1.0 m  | 7.5 m/s |
+ * | rövare, troll     | 280    | 8.3      | a maul          | 53 to 75 | 5.67 s | 0.8 s   | 2.2 m  | 7.5 m/s |
  * | bärsärk, människa | 235    | 6.4      | two axes        | 21 to 30 | 3.72 s | 0.5 s   | 1.4 m  | 7.5 m/s |
- * | bärsärk, dvärg    | 350    | 6.6      | two axes        | 22 to 31 | 3.80 s | 0.7 s   | 1.3 m  | 6.0 m/s |
- * | bärsärk, alv      | 185    | 5.1      | two axes        | 16 to 22 | 3.61 s | 0.4 s   | 1.8 m  | 8.6 m/s |
- * | bärsärk, vätte    | 80     | 2.4      | two axes        | 8 to 11  | 3.65 s | 0.45 s  | 1.0 m  | 7.1 m/s |
- * | bärsärk, troll    | 380    | 8.2      | two axes        | 32 to 44 | 3.91 s | 0.8 s   | 2.2 m  | 6.0 m/s |
+ * | bärsärk, dvärg    | 350    | 6.6      | two axes        | 22 to 31 | 3.80 s | 0.7 s   | 1.3 m  | 7.5 m/s |
+ * | bärsärk, alv      | 185    | 5.1      | two axes        | 16 to 22 | 3.61 s | 0.4 s   | 1.8 m  | 7.5 m/s |
+ * | bärsärk, vätte    | 80     | 2.4      | two axes        | 8 to 11  | 3.65 s | 0.45 s  | 1.0 m  | 7.5 m/s |
+ * | bärsärk, troll    | 380    | 8.2      | two axes        | 32 to 44 | 3.91 s | 0.8 s   | 2.2 m  | 7.5 m/s |
  * | ulvhedin          | as the bärsärk of its people, with 1.05 times its health (245, 370, 195, 85 and 400) and   |
  * |                   | damage a second (6.7, 6.9, 5.4, 2.5 and 8.6); most with a sword and a dagger, a människa's |
  * |                   | 17 to 24 every 2.94 s                                                                      |
  * | galtbärsärk       | as the bärsärk of its people, with 1.35 times its health (315, 475, 250, 110 and 515),    |
  * |                   | 1.05 times its damage a second (6.7, 6.9, 5.4, 2.5 and 8.6) and two maces; it rages from   |
  * |                   | the first and charges at 25 m/s (`COMBAT.charge`)                                          |
+ * | huskarl           | as the bärsärk of its people, with its health and 23/22 of its damage a second (6.7, 6.9,  |
+ * |                   | 5.3, 2.5 and 8.6: `CLASS_DAMAGE`); with a shield, or with a weapon for both hands          |
  * | draug             | 260    | 7.5      | a greatsword    | 35 to 49 | 4.61 s | 1.0 s   | 2.0 m  | 3.2 m/s |
  * | bjära             | 18     | its bite |                 | 3 to 5   | 1.5 s  | 0.4 s   | 0.2 m  | 7.5 m/s |
  *
@@ -36,11 +38,15 @@
  * wind-up is the drawing's time from the start of a swing to the hit: nobody steps out of a blow
  * (D-1066).
  *
+ * Every people moves alike (D-1214): what tells one from another is its attributes, how it stands and
+ * winds up, and until the classes' sheets its row's health and damage (D-1216).
+ *
  * Against the player's 200 health, 9 m/s run and about 19 damage a second (`COMBAT`): a människa
  * rövare falls in about 6 s, a dvärg in 7, an alv in 6, a vätte in 2 and a troll in 13; a player
  * who runs gets away from all of them but one that rages, and from no blow that has begun.
  */
-import { COMBAT, SHAPE_RULE } from '../combat';
+import { COMBAT, SHAPE_RULE, STAG_RULE } from '../combat';
+import { CLASS_DAMAGE } from '../rules';
 import type { ArmorWeight, OffHandClass, WeaponClass } from '../items';
 import type { FoeKindId } from './kinds';
 
@@ -213,6 +219,11 @@ export type FoeVariant =
   | 'galtbarsark.alv'
   | 'galtbarsark.vatte'
   | 'galtbarsark.troll'
+  | 'huskarl'
+  | 'huskarl.dvarg'
+  | 'huskarl.alv'
+  | 'huskarl.vatte'
+  | 'huskarl.troll'
   | 'draug'
   | 'bjara';
 
@@ -245,8 +256,6 @@ const BARSARKAR = {
     swing: { windup: 0.7, arc: 120 * DEG, reach: REACH },
     stand: 1.3,
     group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
-    speed: { chase: 6, walk: 2, back: 2, flee: 6, circle: 2.4 },
-    accel: 7,
     turnRate: 5,
     body: { climb: 40 * DEG, step: 0.3, stepDown: 0.3, probe: 0.6, footprint: 0.5, wade: 0.7 },
     flee: { below: 0, for: 0, far: 0 },
@@ -260,8 +269,6 @@ const BARSARKAR = {
     stand: 1.8,
     group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
     aggro: { day: 20, night: 26, every: 0.2 },
-    speed: { chase: 8.6, walk: 2.8, back: 2.8, flee: 8.6, circle: 3.5 },
-    accel: 14,
     turnRate: 11,
     body: { climb: 40 * DEG, step: 0.4, stepDown: 0.35, probe: 0.6, footprint: 0.5, wade: 1.05 },
     flee: { below: 0.4, for: 4, far: 12 },
@@ -274,8 +281,6 @@ const BARSARKAR = {
     swing: { windup: 0.45, arc: 120 * DEG, reach: REACH },
     stand: 1,
     group: { min: 1, max: 4, usual: 2, home: 8, assist: 20 },
-    speed: { chase: 7.1, walk: 2.4, back: 2.4, flee: 7.1, circle: 2.8 },
-    accel: 12,
     turnRate: 10,
     body: { climb: 40 * DEG, step: 0.25, stepDown: 0.3, probe: 0.4, footprint: 0.3, wade: 0.55 },
     flee: { below: 0.4, for: 8, far: 20 },
@@ -293,8 +298,6 @@ const BARSARKAR = {
     swing: { windup: 0.8, arc: 120 * DEG, reach: REACH },
     stand: 2.2,
     group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
-    speed: { chase: 6, walk: 2, back: 2, flee: 6, circle: 2.4 },
-    accel: 6,
     turnRate: 2,
     slot: STAYS,
     body: { climb: 40 * DEG, step: 0.55, stepDown: 0.5, probe: 0.9, footprint: 0.8, wade: 1.5 },
@@ -344,6 +347,31 @@ const galtbarsark = (barsark: FoeNumbers & { blow: WeaponBlow }): FoeNumbers => 
   atOnce: true,
 });
 
+/**
+ * A huskarl's health and damage a second against those of a bärsärk of its people: the same health,
+ * as the original has it, and the damage by the original's table, in which nobody of Midgard strikes
+ * harder than its Warrior (D-1215). What a troll has over the others is its strength (D-1216).
+ */
+const HUSKARL = { health: 1, blow: CLASS_DAMAGE.tank / CLASS_DAMAGE.lightTank };
+
+/**
+ * The huskarlar (WP-2.171, D-1206), by one rule from the bärsärkar: each moves, reaches and winds
+ * up as its people's bärsärk does, with its share of that one's health, to the nearest 5, and of
+ * its damage a second, to a tenth. It never flees, and it is in mail; a troll, whom none fits, in
+ * hides. The row has the shield; about half have a two-handed weapon in its place (`arms` in
+ * `looks.ts`). Until there are blocks (P-066, part B) a shield does nothing.
+ */
+const huskarl = (
+  barsark: FoeNumbers & { blow: WeaponBlow },
+  weight: ArmorWeight = 'mail',
+): FoeNumbers => ({
+  ...barsark,
+  health: 5 * Math.round((barsark.health * HUSKARL.health) / 5),
+  blow: { perSecond: Math.round(10 * barsark.blow.perSecond * HUSKARL.blow) / 10 },
+  flee: { below: 0, for: 0, far: 0 },
+  gear: { weapon: 'oneHanded', offHand: 'shield', weight, wear: 0.2 },
+});
+
 export const FOES = {
   /** The rules' fixed step (s), the wolves'. */
   step: 1 / 60,
@@ -367,15 +395,13 @@ export const FOES = {
       swing: { windup: 0.7, arc: 120 * DEG, reach: REACH },
       stand: 1.3,
       group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
-      speed: { chase: 6, walk: 2, back: 2, flee: 6, circle: 2.4 },
-      accel: 7,
       turnRate: 5,
       body: { climb: 40 * DEG, step: 0.3, stepDown: 0.3, probe: 0.6, footprint: 0.5, wade: 0.7 },
       flee: { below: 0, for: 0, far: 0 },
       gear: { weapon: 'oneHanded', type: 'axe', offHand: 'shield', weight: 'mail', wear: 0.3 },
     },
     /**
-     * An alv who robs: in leather with a sword, in pairs. It is nearly as fast as the player's run,
+     * An alv who robs: in leather with a sword, in pairs. It
      * sees farther than the others and stands farther off than a människa, strikes sooner than the
      * others with the same sword, and gives ground at 40% of its health, to come back soon.
      */
@@ -386,8 +412,6 @@ export const FOES = {
       swing: { windup: 0.4, arc: 120 * DEG, reach: REACH },
       stand: 1.8,
       aggro: { day: 20, night: 26, every: 0.2 },
-      speed: { chase: 8.6, walk: 2.8, back: 2.8, flee: 8.6, circle: 3.5 },
-      accel: 14,
       turnRate: 11,
       body: { climb: 40 * DEG, step: 0.4, stepDown: 0.35, probe: 0.6, footprint: 0.5, wade: 1.05 },
       flee: { below: 0.4, for: 4, far: 12 },
@@ -395,8 +419,7 @@ export const FOES = {
     },
     /**
      * A vätte who robs: weak alone, in worn-out leather with a knife, so there are four or five to
-     * a band, and they stand all round whom they rob. Its speeds are the människa's by the vätte's
-     * gait (0.95).
+     * a band, and they stand all round whom they rob.
      */
     'rovare.vatte': {
       ...TWO_LEGGED,
@@ -405,16 +428,13 @@ export const FOES = {
       swing: { windup: 0.45, arc: 120 * DEG, reach: REACH },
       stand: 1,
       group: { min: 1, max: 5, usual: 4, home: 8, assist: 20 },
-      speed: { chase: 7.1, walk: 2.4, back: 2.4, flee: 7.1, circle: 2.8 },
-      accel: 12,
       turnRate: 10,
       body: { climb: 40 * DEG, step: 0.25, stepDown: 0.3, probe: 0.4, footprint: 0.3, wade: 0.55 },
       flee: { below: 0.4, for: 8, far: 20 },
       gear: { weapon: 'oneHanded', type: 'dagger', offHand: 'none', weight: 'leather', wear: 0.8 },
     },
     /**
-     * A troll who robs: alone, a two-handed club, 0.7 by 2.9 m. Its speeds are the människa's by
-     * the troll's gait (0.8); it never flees. It is slow to turn, slower than a player who runs
+     * A troll who robs: alone, a two-handed club, 0.7 by 2.9 m. It never flees. It is slow to turn, slower than a player who runs
      * goes round it (2 rad/s at 4.5 m, 3 at 3 m), and alone it turns where it stands, so that its
      * blows wait until it has come round.
      */
@@ -425,8 +445,6 @@ export const FOES = {
       swing: { windup: 0.8, arc: 120 * DEG, reach: REACH },
       stand: 2.2,
       group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
-      speed: { chase: 6, walk: 2, back: 2, flee: 6, circle: 2.4 },
-      accel: 6,
       turnRate: 2,
       slot: STAYS,
       body: { climb: 40 * DEG, step: 0.55, stepDown: 0.5, probe: 0.9, footprint: 0.8, wade: 1.5 },
@@ -444,6 +462,11 @@ export const FOES = {
     'galtbarsark.alv': galtbarsark(BARSARKAR['barsark.alv']),
     'galtbarsark.vatte': galtbarsark(BARSARKAR['barsark.vatte']),
     'galtbarsark.troll': galtbarsark(BARSARKAR['barsark.troll']),
+    huskarl: huskarl(BARSARKAR.barsark),
+    'huskarl.dvarg': huskarl(BARSARKAR['barsark.dvarg']),
+    'huskarl.alv': huskarl(BARSARKAR['barsark.alv']),
+    'huskarl.vatte': huskarl(BARSARKAR['barsark.vatte']),
+    'huskarl.troll': huskarl(BARSARKAR['barsark.troll'], 'leather'),
     /** The dead who will not lie still: strong and slow; its day and night are `draug` below. */
     draug: {
       ...TWO_LEGGED,
@@ -499,6 +522,11 @@ export const FOES = {
     taken: 1.5,
     spent: { for: 6, speed: 0.6, haste: -1 / 3, taken: 1.5 },
   },
+  /**
+   * The huskarl's stag (`huskarl.ts`): at or under `below` of its own health in a fight it bellows,
+   * and `turn` s later it is in its shape, for as long and as seldom as `shape` has it.
+   */
+  huskarl: { below: 0.35, turn: 0.7, shape: STAG_RULE },
   /**
    * The draug's day and night: dormant in its ruin, by day it wakes only for a player within
    * `wake` m (the row's `aggro.day`), takes `rise` s to stand (the telegraph) and keeps within

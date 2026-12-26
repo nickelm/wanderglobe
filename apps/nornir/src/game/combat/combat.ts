@@ -39,7 +39,8 @@
  *   plain blow or an ability alike: a tenth to the whole of the blow comes on top, by a draw of its
  *   own, and the hit's event says so. Nobody has them by chance; who is in a shape has them, in
  *   whichever (`shapeClock.ts`). The bear's gift is `might`, a heavier blow of the weapon, which no
- *   ability has a part in; the wolf's is `swift`, more haste.
+ *   ability has a part in; the wolf's is `swift`, more haste. The stag, the huskarl's, has none of
+ *   this but `hale`, more health (D-1205).
  * - **The charge** (WP-2.170, D-1070), the boar's gift: a rush at one target, for any fighter that
  *   has `charges`. `charge` begins it at a hostile target that is ahead, in sight and 7 to 23 m
  *   off, and takes one of them. The rules hold it to that target: it ends as the target falls or
@@ -176,6 +177,8 @@ export class Fighter {
    * original's hastes add: the two never write each other's figure.
    */
   swift = 0;
+  /** What the shape it is in multiplies its full health by: the stag's gift (D-1205). */
+  hale = 1;
   /** How many charges it may still make: the boar's shape brings one. */
   charges = 0;
   /** The charge it is in; null for none. `Combat` alone sets it. */
@@ -202,9 +205,19 @@ export class Fighter {
     return this.charging !== null;
   }
 
+  /** Whether a slow holds it now. */
+  slowed(now: number): boolean {
+    return now < this.slowUntil && !this.unstoppable;
+  }
+
   /** The share of its speed it may move at: under 1 while slowed. */
   speedFactor(now: number): number {
-    return now < this.slowUntil && !this.unstoppable ? this.slowFactor : 1;
+    return this.slowed(now) ? this.slowFactor : 1;
+  }
+
+  /** Its full health (points), with what the shape it is in gives. */
+  get full(): number {
+    return this.spec.health * this.hale;
   }
 }
 
@@ -519,7 +532,7 @@ export class Combat {
     if (ability === 'secondWind') {
       const s = this.n.abilities.secondWind;
       const ticks = Math.max(1, Math.round(s.duration / s.tick));
-      f.heal = { at: this.time + s.tick, amount: (s.heal * f.spec.health) / ticks, left: ticks };
+      f.heal = { at: this.time + s.tick, amount: (s.heal * f.full) / ticks, left: ticks };
       return true;
     }
     const to = this.get(f.target!);
@@ -599,7 +612,7 @@ export class Combat {
    */
   fall(id: string, share: number): number {
     const f = this.get(id);
-    const amount = Math.round(share * f.spec.health);
+    const amount = Math.round(share * f.full);
     if (f.dead || amount <= 0) return 0;
     const health = Math.max(0, f.health - amount);
     this.emit({ type: 'fall', time: this.time, id, amount, health });
@@ -660,7 +673,7 @@ export class Combat {
       // Second wind's ticks.
       while (f.heal && f.heal.at <= now + EPS) {
         const h = f.heal;
-        const amount = Math.min(h.amount, f.spec.health - f.health);
+        const amount = Math.min(h.amount, f.full - f.health);
         f.health += amount;
         this.emit({ type: 'heal', time: now, id: f.id, target: f.id, amount, health: f.health });
         h.left--;
@@ -680,8 +693,8 @@ export class Combat {
         this.emit({ type: 'combat', time: now, id: f.id, on: fighting });
       }
       if (f.spec.vigor) f.vigor = Math.min(this.n.vigor.max, f.vigor + this.n.vigor.regen * dt);
-      if (!fighting && f.health < f.spec.health)
-        f.health = Math.min(f.spec.health, f.health + f.spec.regen * f.spec.health * dt);
+      if (!fighting && f.health < f.full)
+        f.health = Math.min(f.full, f.health + f.spec.regen * f.full * dt);
       this.track(f, now);
     }
     // Auto-attacks, after the targets are settled.

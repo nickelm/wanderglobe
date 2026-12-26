@@ -67,6 +67,11 @@ interface FoeLook {
   always?: Partial<Record<Slot, string>>;
   /** What is in both its hands: its weapon's type, and what now and then takes one's place. */
   pair?: { type: string; odd: readonly string[]; chance: number };
+  /**
+   * Its weapon's type, one of these by their shares. A one-handed one goes with what its row has in
+   * the off hand, and a two-handed one takes the place of both.
+   */
+  arms?: readonly { type: string; share: number }[];
   /** The shape it goes into (P-056), and its coats: how often, and the leather its hide is dyed. */
   shape?: {
     id: string;
@@ -128,6 +133,29 @@ const KIND_LOOKS: Partial<Record<FoeKindId, FoeLook>> = {
       furs: {
         rust: { share: 0.7, hide: 'chestnut' },
         pale: { share: 0.3, hide: 'tan' },
+      },
+      kilt: true,
+    },
+  },
+  // Told from those who rage by its mail, its helmet and a shield or a two-handed weapon, none of
+  // which they have, and by the stag's hide on its back.
+  huskarl: {
+    without: ['back'],
+    always: { cloak: 'hideCloak' },
+    arms: [
+      { type: 'sword', share: 0.2 },
+      { type: 'axe', share: 0.2 },
+      { type: 'mace', share: 0.15 },
+      { type: 'greatsword', share: 0.15 },
+      { type: 'greataxe', share: 0.15 },
+      { type: 'maul', share: 0.15 },
+    ],
+    // A stag's gray and pale coats are left to those who are played.
+    shape: {
+      id: 'stag',
+      furs: {
+        red: { share: 0.7, hide: 'oxblood' },
+        brown: { share: 0.3, hide: 'umber' },
       },
       kilt: true,
     },
@@ -241,10 +269,14 @@ export function foeAppearance(kind: FoeKind, people: People, stream: Rng): Appea
 export function foeShape(kind: FoeKind, stream: Rng): FigureShape | null {
   const shape = KIND_LOOKS[kind.id]?.shape;
   if (!shape) return null;
-  const furs = Object.entries(shape.furs);
-  let left = stream.nextFloat() * furs.reduce((sum, [, f]) => sum + f.share, 0);
-  const drawn = furs.find(([, f]) => (left -= f.share) < 0) ?? furs[0];
-  return { id: shape.id, fur: drawn[0] };
+  const furs = Object.entries(shape.furs).map(([fur, { share }]) => ({ fur, share }));
+  return { id: shape.id, fur: drawShare(furs, stream).fur };
+}
+
+/** One of a list, each as often as its share of the whole. */
+function drawShare<T extends { share: number }>(of: readonly T[], stream: Rng): T {
+  let left = stream.nextFloat() * of.reduce((sum, x) => sum + x.share, 0);
+  return of.find((x) => (left -= x.share) < 0) ?? of[0];
 }
 
 /**
@@ -296,6 +328,14 @@ const KIND_DRESSES: Partial<Record<FoeKindId, readonly FoeDress[]>> = {
     { cloth: ['undyed', 'chalk', 'soot', 'moss'], leather: ['tan', 'chestnut'], metal: 'iron' },
     { cloth: ['rust', 'undyed', 'soot', 'moss'], leather: ['tan', 'chestnut'], metal: 'iron' },
     { cloth: ['chalk', 'undyed', 'soot', 'moss'], leather: ['chestnut', 'tan'], metal: 'iron' },
+  ],
+  // A heath's in autumn, whatever people it is of: heather, pine and chalk under dark red and brown.
+  huskarl: [
+    { cloth: ['heather', 'chalk', 'soot', 'pine'], leather: ['oxblood', 'umber'], metal: 'iron' },
+    { cloth: ['pine', 'chalk', 'soot', 'heather'], leather: ['oxblood', 'umber'], metal: 'iron' },
+    { cloth: ['chalk', 'undyed', 'soot', 'heather'], leather: ['oxblood', 'umber'], metal: 'iron' },
+    { cloth: ['pine', 'undyed', 'soot', 'chalk'], leather: ['umber', 'oxblood'], metal: 'iron' },
+    { cloth: ['heather', 'undyed', 'soot', 'chalk'], leather: ['umber', 'oxblood'], metal: 'iron' },
   ],
   // The road's muted colors, a leather of its own to each; the cold ones are the draug's.
   rovare: [
@@ -362,15 +402,18 @@ export function foeWeapons(kind: FoeKind, people: People, stream: Rng): WeaponTy
   if (!gear || gear.weapon === 'none') return [];
   const looks = looksOf(kind, people);
   const pair = looks.find((l) => l.pair)?.pair;
+  const arms = looks.find((l) => l.arms)?.arms;
   const without = looks.flatMap((l) => l.without ?? []);
   const draw = (slot: 'mainHand' | 'offHand', c: WeaponClass) =>
     outfitWeapon(stream, slot, c, (t) => !without.includes(t.id)).id;
   const types = pair
     ? drawPair(pair, stream)
-    : [
-        gear.type ?? draw('mainHand', gear.weapon),
-        ...(gear.offHand === 'oneHanded' ? [draw('offHand', 'oneHanded')] : []),
-      ];
+    : arms
+      ? [drawShare(arms, stream.fork('arms')).type]
+      : [
+          gear.type ?? draw('mainHand', gear.weapon),
+          ...(gear.offHand === 'oneHanded' ? [draw('offHand', 'oneHanded')] : []),
+        ];
   return types.filter(isWeapon);
 }
 

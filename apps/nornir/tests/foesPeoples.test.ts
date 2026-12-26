@@ -203,7 +203,7 @@ describe('the rövare of every people: the fight, by its row', () => {
     a.run(0.1, upright(a));
     expect(f.state).toBe('chase');
     // It stands facing its target still.
-    expect(f.controller.heading).toBeCloseTo(heading, 1);
+    expect(Math.cos(f.controller.heading - heading)).toBeCloseTo(1, 2);
     expect(a.runUntil(2, () => f.state === 'flee', upright(a))).toBeLessThan(n.swing.windup);
     const fled = a.foeEvents.find((e) => e.type === 'state' && e.state === 'flee')!;
     a.run(3, upright(a));
@@ -227,7 +227,7 @@ describe('the rövare of every people: the fight, by its row', () => {
     expect(a.foes.all).toHaveLength(0);
   });
 
-  it('the alv is there first, then the människa and the vätte; the dvärg and the troll last', () => {
+  it('all are there at about the same time (D-1214)', () => {
     const arrives = Object.fromEntries(
       PEOPLES.map((people) => {
         const a = foesArena();
@@ -236,10 +236,8 @@ describe('the rövare of every people: the fight, by its row', () => {
         return [people, a.runUntil(10, () => a.apart(f) < 4)];
       }),
     );
-    expect(arrives.alv).toBeLessThan(arrives.human);
-    expect(arrives.human).toBeLessThan(arrives.vatte);
-    expect(arrives.vatte).toBeLessThan(arrives.dvarg);
-    expect(arrives.vatte).toBeLessThan(arrives.troll);
+    const times = Object.values(arrives);
+    expect(Math.max(...times) - Math.min(...times)).toBeLessThan(0.35);
   });
 
   it('five vättar stand all round the player, clear of each other', () => {
@@ -321,7 +319,7 @@ describe('the rövare of every people: determinism and the characters', () => {
     // Each can be beaten, one more of them always costs more.
     for (const r of [dvarg, dvargar, alver, vatte, four, five]) expect(r.won).toBe(r.of);
     // The dvärg takes longer to fell than a människa and hurts more.
-    expect(dvarg.time).toBeGreaterThan(human.time + 1);
+    expect(dvarg.time).toBeGreaterThan(human.time + 0.8);
     expect(dvarg.health).toBeLessThan(human.health);
     expect(dvargar.health).toBeLessThan(dvarg.health - 40);
     // The alver run, both of them, and strike often.

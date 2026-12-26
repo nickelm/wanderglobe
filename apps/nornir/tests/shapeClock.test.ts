@@ -1,7 +1,8 @@
 /**
  * The rule of a change of shape (D-1029, `src/game/combat/shapeClock.ts`): how long it lasts, when
  * it may be taken again, and what whoever is in it is good at, on fighters that are no foes: the
- * critical hits of every shape (D-1040), the bear's heavier blow and the wolf's faster swing. The
+ * critical hits of the bärsärk's shapes (D-1040), the bear's heavier blow, the wolf's faster swing
+ * and the health of the huskarl's stag (D-1205). The
  * boar's charge has its tests in `charge.test.ts`.
  */
 import { describe, expect, it } from 'vitest';
@@ -15,6 +16,8 @@ import {
   SHAPE_GIFTS,
   SHAPE_RULE,
   ShapeClock,
+  STAG_HEALTH,
+  STAG_RULE,
 } from '../src/game/combat';
 import type { CombatEvent } from '../src/game/combat';
 
@@ -22,17 +25,29 @@ const DT = 1 / 60;
 const EVEN = { ...COMBAT, weapon: { ...COMBAT.weapon, spread: 0 } };
 
 describe('the clock of a shape', () => {
-  it('has Niklas’s figures: half a minute in every five, whatever the shape', () => {
+  it('is half a minute in every five for the bärsärk’s, in every thirty for the huskarl’s', () => {
     expect(SHAPE_RULE).toEqual({ lasts: 30, every: 300 });
+    expect(STAG_RULE).toEqual({ lasts: 30, every: 1800 });
   });
 
-  it('has a gift for every shape there is, one each, and each its own', () => {
+  it('has a gift for every shape there is, one each, and critical hits for all but the stag', () => {
     expect(SHAPE_GIFTS).toEqual({
       bear: { might: 1.5 },
       wolf: { swift: 1 / 3 },
       boar: { charges: 1 },
+      stag: { critical: false, hale: 1.2 },
     });
-    for (const s of SHAPES) expect(Object.keys(SHAPE_GIFTS[s.id]), s.id).toHaveLength(1);
+    for (const s of SHAPES) {
+      const { critical, ...gift } = SHAPE_GIFTS[s.id];
+      expect(Object.keys(gift), s.id).toHaveLength(1);
+      expect(critical, s.id).toBe(s.id === 'stag' ? false : undefined);
+    }
+    expect(STAG_HEALTH.map((r) => [r.level, r.hale])).toEqual([
+      [30, 1.2],
+      [50, 1.3],
+      [70, 1.4],
+      [90, 1.5],
+    ]);
   });
 
   it('lays on critical hits and the gift of the shape that is taken, nothing else, and takes them off', () => {
@@ -61,9 +76,36 @@ describe('the clock of a shape', () => {
     expect(c.take(300, 'bear')).toBe(true);
     expect(own()).toEqual([true, 1.5, 0, -1 / 3, 1, 1]);
     c.leave();
-    // A shape that is good at nothing yet is a shape all the same, and has what every shape has.
+    // The stag strikes as a person does.
     expect(c.take(600, 'stag')).toBe(true);
-    expect(own()).toEqual([true, 1, 0, -1 / 3, 1, 1]);
+    expect(own()).toEqual([false, 1, 0, -1 / 3, 1, 1]);
+  });
+
+  it('gives the stag a fifth of its full health at once, and leaves it no more than its own after', () => {
+    const c = new Combat({ seed: 1, attempt: 1 });
+    const f = c.add({ ...c.playerSpec(), health: 200, regen: 0.02 });
+    const clock = new ShapeClock(STAG_RULE, f);
+    c.hurt('player', 150);
+    expect([f.health, f.full]).toEqual([50, 200]);
+    expect(clock.take(0, 'stag')).toBe(true);
+    expect([f.health, f.full]).toEqual([90, 240]);
+    // It keeps what it has left of it.
+    clock.leave();
+    expect([f.health, f.full]).toEqual([90, 200]);
+    expect(clock.take(1799, 'stag')).toBe(false);
+    f.health = 200;
+    expect(clock.take(1800, 'stag')).toBe(true);
+    expect([f.health, f.full]).toEqual([240, 240]);
+    // It mends up to the whole of it out of a fight, and loses what is over its own.
+    f.health = 239;
+    for (let i = 0; i < 10 * 60; i++) c.step(DT);
+    expect(f.health).toBe(240);
+    clock.leave();
+    expect([f.health, f.full]).toEqual([200, 200]);
+    // Whoever stands up again stands up as itself.
+    clock.take(3600, 'stag');
+    c.revive('player');
+    expect([f.health, f.full]).toEqual([200, 200]);
   });
 
   it('leaves no gift, of whatever shape, on a fighter that is revived', () => {
@@ -80,7 +122,7 @@ describe('the clock of a shape', () => {
   });
 
   it('may be taken at once, lasts 30 s, and may be taken again 300 s after it was taken', () => {
-    const f = { ...NO_SHAPE };
+    const f = { ...NO_SHAPE, health: 100, spec: { health: 100 } };
     const c = new ShapeClock(SHAPE_RULE, f);
     expect([c.ready(0), c.on, c.left(0), c.over(0)]).toEqual([true, false, 0, false]);
     expect(c.take(10, 'bear')).toBe(true);

@@ -91,15 +91,11 @@ describe('the fights since the swings are slower', () => {
       return { stands, away };
     };
     // It comes on and strikes as often as it does one who stands.
-    for (const id of ['rovare human', 'rovare dvarg', 'barsark human']) {
+    for (const id of ['rovare human', 'rovare dvarg', 'rovare troll', 'barsark human']) {
       const { stands, away } = row(id);
       expect(away.blows, id).toBeGreaterThan(stands.blows - 0.5);
       expect(away.left, id).toBeLessThan(stands.left + 10);
     }
-    // A troll too, and it is not felled at all: it goes home at its leash.
-    const troll = row('rovare troll');
-    expect(troll.away.blows).toBeGreaterThan(1.5);
-    expect(troll.away.killed).toBeLessThan(0.1);
     // A draug is slower than a player who walks backward: neither strikes the other.
     const draug = row('draug');
     expect([draug.away.blows, draug.away.killed]).toEqual([0, 0]);

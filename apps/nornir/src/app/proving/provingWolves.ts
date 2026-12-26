@@ -193,7 +193,7 @@ export class ProvingWolves implements SceneExtra {
           activity: w.activity,
           speed: w.speed,
           walked: w.walked,
-          slowed: !w.removed && w.fighter.speedFactor(now) < 1,
+          slowed: !w.removed && w.fighter.slowed(now),
         },
         dt,
       );

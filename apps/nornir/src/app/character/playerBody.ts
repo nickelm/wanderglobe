@@ -64,8 +64,6 @@ export function playerBody(a: Appearance, shape: FigureShape | null = null): Pla
     return { ...body, tuning: CHARACTER_TUNING };
   const T = CHARACTER_TUNING;
   const capsule = bodyCapsule(a, people);
-  // Who is slower for being heavy also gets going, stops and leaps like it.
-  const heavy = size > 1.3 ? size : 1;
   return {
     ...body,
     tuning: {
@@ -73,8 +71,6 @@ export function playerBody(a: Appearance, shape: FigureShape | null = null): Pla
       walk: T.walk * pace,
       run: T.run * pace,
       swim: T.swim * pace,
-      accel: T.accel / heavy,
-      jumpHeight: T.jumpHeight / Math.sqrt(heavy),
       stepHeight: T.stepHeight * Math.max(1, Math.min(1.6, size)),
       swimDepth: T.swimDepth * size,
       bodyHeight: capsule.height,
