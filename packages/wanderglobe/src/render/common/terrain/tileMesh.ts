@@ -57,6 +57,7 @@ import {
   dataHeight,
   detailOctaves,
   renderDetailBands,
+  sampledHeight,
   smallRelief,
 } from '../../../world/tileSurface';
 import { FAN_PAINT, FINE_STAMPS } from '../../../world/fineStamps';
@@ -700,8 +701,8 @@ export function surfaceSampler(
     const fx = ox + (sx + ws.dx) * scale;
     const fy = oy + (sy + ws.dy) * scale;
     if (dataHeight(src, fx, fy) <= 0) return 0;
-    const across = Math.abs(dataHeight(src, fx + 1, fy) - dataHeight(src, fx - 1, fy));
-    const along = Math.abs(dataHeight(src, fx, fy + 1) - dataHeight(src, fx, fy - 1));
+    const across = Math.abs(sampledHeight(src, fx + 1, fy) - sampledHeight(src, fx - 1, fy));
+    const along = Math.abs(sampledHeight(src, fx, fy + 1) - sampledHeight(src, fx, fy - 1));
     // On a cube face's edge the samples across it are each face's own border, which the face
     // beyond does not share: the relief there comes from the samples along the edge alone,
     // which both faces have, so the two sides of a seam lift a shared vertex alike (the shared

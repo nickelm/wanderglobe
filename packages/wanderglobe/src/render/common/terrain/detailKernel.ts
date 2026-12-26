@@ -68,7 +68,6 @@ import { GROUND_HOLLOW, GROUND_HOLLOW_WGSL } from '../../../world/groundHollow';
 import type { BigForms } from '../../../world/forms/bigForms';
 import { formsWgsl, formsWithin } from '../../../world/forms/formShape';
 import { MAX_BAKED_LEVEL } from '../../../world/gpu/tileSynth';
-import { FORM_RISE_STEP } from '../../../world/tileSurface';
 import { FINE_ANCHOR_WORDS, FINE_RELIEF, fineReliefWgsl } from '../../../world/fineRelief';
 import type { FineData, FineHeights, FineRelief } from '../../../world/fineRelief';
 import {
@@ -1536,8 +1535,8 @@ ${
 }
 
 /**
- * A kernel's WGSL with the big forms (WP-2.155): the data's height and its rise (`bil`,
- * `bilGrad`) with the forms over them where the job has any (`H_FORMS`), and the ground's own
+ * A kernel's WGSL with the big forms (WP-2.155): the data's height (`bil`,
+ * `bilGrad`) with the forms over it where the job has any (`H_FORMS`), and the ground's own
  * small relief left off them, as `tileSurface.ts` has it on the CPU. A world without forms
  * compiles the text as it was.
  */
@@ -1546,14 +1545,15 @@ export function withFormsWgsl(text: string): string {
     if (!text.includes(from)) throw new Error(`The kernel has no ${from.trim()}`);
     text = text.replace(from, () => to);
   };
+  // The small relief's rise, and a lake's depth, are the data's own: off the forms it is all of it.
+  text = text.replace(/abs\(bil\(([^;]*?)\) - bil\(/g, 'abs(bilData($1) - bilData(');
+  text = text.replace(/- bil\(fx, fy\)/g, '- bilData(fx, fy)');
   put('fn bil(', 'fn bilData(');
-  const xy = text.includes('bil(xw.x + 1.0') ? 'xw' : 'xy';
   const relief = `else if (onV) { relief = 2.0 * across; }\n  }\n`;
+  put(relief, `${relief}  relief *= formKeep;\n`);
   put(
-    relief,
-    `${relief}  if (job[H_FORMS] != 0u) { formKeep = formsKeep(job[H_FORMS], h0, ${xy}.x, ${xy}.y); }
-  relief *= formKeep;
-`,
+    '  var relief = 0.0;\n',
+    '  if (job[H_FORMS] != 0u) { formKeep = formsKeep(h0); }\n  var relief = 0.0;\n',
   );
   if (text.includes('fn bilGrad(')) {
     put('fn bilGrad(', 'fn bilGradData(');
@@ -1571,12 +1571,8 @@ export function withFormsWgsl(text: string): string {
     text += `
 fn bilGrad(fx: f32, fy: f32) -> vec3f {
   let g = bilGradData(fx, fy);
-  let at = job[H_FORMS];
-  if (at == 0u) { return g; }
-  let e = ${FORM_RISE_STEP};
-  return vec3f(withForms(at, g.x, fx, fy),
-    (withForms(at, g.x + g.y * e, fx + e, fy) - withForms(at, g.x - g.y * e, fx - e, fy)) / (2.0 * e),
-    (withForms(at, g.x + g.z * e, fx, fy + e) - withForms(at, g.x - g.z * e, fx, fy - e)) / (2.0 * e));
+  if (job[H_FORMS] == 0u) { return g; }
+  return vec3f(withForms(job[H_FORMS], g.x, fx, fy), g.y, g.z);
 }
 `;
   }

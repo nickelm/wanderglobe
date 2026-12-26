@@ -63,8 +63,8 @@ export function smallRelief(data: TileHeights, fx: number, fy: number): number {
   return data.forms ? formsKeep(data.forms, dataHeight(data, fx, fy), fx, fy) : 1;
 }
 
-/** `dataHeight` through the samples alone. */
-function sampledHeight(data: TileHeights, fx: number, fy: number): number {
+/** `dataHeight` through the samples alone, under any big form: what the small relief rises by. */
+export function sampledHeight(data: TileHeights, fx: number, fy: number): number {
   const lo = -TILE_BORDER;
   const hi = TILE_TEXELS + TILE_BORDER;
   const x = Math.min(hi, Math.max(lo, fx));
@@ -117,32 +117,12 @@ function catmullRomSlope(t: number, w: number[]): void {
 const SX = [0, 0, 0, 0];
 const SY = [0, 0, 0, 0];
 
-/** The step (samples) of the differences the rise of a big form is taken by. */
-export const FORM_RISE_STEP = 1 / 16;
-
 /**
  * The data's rise per sample along x and y at fractional sample coordinates: `dataHeight`'s
  * gradient in closed form, from the same stencil (the fine relief's slope, fineRelief.ts; the
- * detail kernel's `bilGrad`); with big forms, by differences of them over the samples' own rise.
+ * detail kernel's `bilGrad`); under a big form, the samples' own, which the small relief alone reads.
  */
 export function dataGradient(
-  data: TileHeights,
-  fx: number,
-  fy: number,
-  out: { x: number; y: number },
-): { x: number; y: number } {
-  sampledGradient(data, fx, fy, out);
-  const w = data.forms;
-  if (!w) return out;
-  const h = sampledHeight(data, fx, fy);
-  const e = FORM_RISE_STEP;
-  const { x, y } = out;
-  out.x = (withForms(w, h + x * e, fx + e, fy) - withForms(w, h - x * e, fx - e, fy)) / (2 * e);
-  out.y = (withForms(w, h + y * e, fx, fy + e) - withForms(w, h - y * e, fx, fy - e)) / (2 * e);
-  return out;
-}
-
-function sampledGradient(
   data: TileHeights,
   fx: number,
   fy: number,
@@ -298,8 +278,8 @@ export function drawnBaseHeightAt(
   const fy = gy - data.key.y * TILE_TEXELS;
   const h = dataHeight(data, fx, fy);
   if (lambdas.length === 0 || h <= 0) return h;
-  const across = Math.abs(dataHeight(data, fx + 1, fy) - dataHeight(data, fx - 1, fy));
-  const along = Math.abs(dataHeight(data, fx, fy + 1) - dataHeight(data, fx, fy - 1));
+  const across = Math.abs(sampledHeight(data, fx + 1, fy) - sampledHeight(data, fx - 1, fy));
+  const along = Math.abs(sampledHeight(data, fx, fy + 1) - sampledHeight(data, fx, fy - 1));
   const onU = gx === 0 || gx === n;
   const onV = gy === 0 || gy === n;
   const rise = onU && onV ? 0 : onU ? 2 * along : onV ? 2 * across : across + along;

@@ -43,6 +43,7 @@ import {
   dataHeight,
   drawnDetailOctaves,
   renderDetailBands,
+  sampledHeight,
   smallRelief,
 } from '../../tileSurface';
 import type { DetailBands } from '../../tileSurface';
@@ -248,8 +249,8 @@ export class PatchFiller {
     const fy = gy - data.key.y * TILE_TEXELS;
     const h0 = dataHeight(data, fx, fy);
     if (h0 <= 0) return grade ? grade(d, h0) : h0;
-    const across = Math.abs(dataHeight(data, fx + 1, fy) - dataHeight(data, fx - 1, fy));
-    const along = Math.abs(dataHeight(data, fx, fy + 1) - dataHeight(data, fx, fy - 1));
+    const across = Math.abs(sampledHeight(data, fx + 1, fy) - sampledHeight(data, fx - 1, fy));
+    const along = Math.abs(sampledHeight(data, fx, fy + 1) - sampledHeight(data, fx, fy - 1));
     const onU = gx === 0 || gx === n;
     const onV = gy === 0 || gy === n;
     const rise = onU && onV ? 0 : onU ? 2 * along : onV ? 2 * across : across + along;

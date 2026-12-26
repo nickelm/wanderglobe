@@ -282,10 +282,29 @@ export function fallReach(drop: number, slope: number, tail: number): number {
 /** A wall's height with its beds standing out and in. */
 const bedded = (z: number) => z + S.bed * wave(z / S.bedStep);
 
-/** The drawn surface of the form at word `o` of `w`, at local meters (x, y) (m over the sea). */
-function formAt(w: Float32Array, o: number, x: number, y: number): number {
+/** At most this much (m) the wall's noise draws the outline in or out, times the flute's share. */
+const CUT = 0.3 * (S.flute[0] + S.flute[1]) + S.flute[2] + S.joint;
+/** The drawn surface at most at the `near` found last (m over the plane of the beds' contact). */
+function bound(w: Float32Array, o: number): number {
+  const foot =
+    near.d -
+    CUT * w[o + W.flute]! -
+    3.7 * w[o + W.benchWidth]! -
+    w[o + W.bench]! * S.lowerRun -
+    1.7 * S.gully;
+  if (foot <= 0) return 1e6;
+  return S.cone[0] + 1.3 * S.cone[1] + S.ledge - fall(foot, w[o + W.slope]!, w[o + W.tail]!);
+}
+
+/**
+ * The drawn surface of the form at word `o` of `w`, at local meters (x, y) (m over the sea);
+ * `NONE` where it stays under the ground `h` by more than the blend.
+ */
+function formAt(w: Float32Array, o: number, x: number, y: number, h: number): number {
   outline(w, o, x, y);
   const { d, x: mx, y: my } = near;
+  const base = w[o + W.contact]! + w[o + W.gx]! * x + w[o + W.gy]! * y;
+  if (bound(w, o) + base < h - S.blend) return NONE;
   const seed = w[o + W.seed]!;
   const flute = w[o + W.flute]!;
   const crease = (cell: number, k: number) => 0.3 - Math.abs(noise(mx / cell, my / cell, seed + k));
@@ -341,8 +360,7 @@ function formAt(w: Float32Array, o: number, x: number, y: number): number {
       fall(run + 60, w[o + W.slope]!, w[o + W.tail]!) -
         fall(run - 60, w[o + W.slope]!, w[o + W.tail]!),
     );
-  z = Math.max(z, k);
-  return z + w[o + W.contact]! + w[o + W.gx]! * x + w[o + W.gy]! * y;
+  return Math.max(z, k) + base;
 }
 
 /** The coarse surface: under `formAt` everywhere, and smooth at the data's spacing. */
@@ -388,7 +406,7 @@ function raise(w: Float32Array, h: number, fx: number, fy: number, coarse: boole
     const y = w[o + W.jyx]! * du + w[o + W.jyy]! * dv;
     const reach = w[o + W.reach]!;
     if (x * x + y * y >= reach * reach) continue;
-    out = over(out, coarse ? coarseAt(w, o, x, y) : formAt(w, o, x, y));
+    out = over(out, coarse ? coarseAt(w, o, x, y) : formAt(w, o, x, y, out));
   }
   return out;
 }
@@ -409,7 +427,7 @@ export function formsKeep(w: Float32Array, h: number, fx: number, fy: number): n
     const y = w[o + W.jyx]! * du + w[o + W.jyy]! * dv;
     const reach = w[o + W.reach]!;
     if (x * x + y * y >= reach * reach) continue;
-    top = Math.max(top, formAt(w, o, x, y));
+    top = Math.max(top, formAt(w, o, x, y, h));
   }
   return step3(0.5, S.blend, h - top);
 }
@@ -566,8 +584,15 @@ fn fmWave(x: f32) -> f32 {
   return 4.0 * t * (1.0 - abs(t));
 }
 fn fmBedded(z: f32) -> f32 { return z + ${f(S.bed)} * fmWave(z / ${f(S.bedStep)}); }
-fn fmForm(b: u32, o: u32, p: vec2f) -> f32 {
+fn fmBound(o: u32, d: f32) -> f32 {
+  let foot = d - ${f(CUT)} * ${w('flute')} - 3.7 * ${w('benchWidth')} - ${w('bench')} * ${f(S.lowerRun)} - ${f(1.7 * S.gully)};
+  if (foot <= 0.0) { return 1e6; }
+  return ${f(S.cone[0] + 1.3 * S.cone[1] + S.ledge)} - fmFall(foot, ${w('slope')}, ${w('tail')});
+}
+fn fmForm(b: u32, o: u32, p: vec2f, h: f32) -> f32 {
   let at = fmOutline(b, o, p);
+  let base = ${w('contact')} + ${w('gx')} * p.x + ${w('gy')} * p.y;
+  if (fmBound(o, at.d) + base < h - ${f(S.blend)}) { return ${f(NONE)}; }
   let m = at.m;
   let seed = u32(${w('seed')});
   let cut = ${f(S.flute[0])} * (0.3 - abs(${n2('m', S.fluteCell[0], 0)})) + ${f(S.flute[1])} * (0.3 - abs(${n2('m', S.fluteCell[1], 1)})) + ${f(S.flute[2])} * ${n2('m', S.fluteCell[2], 2)};
@@ -605,18 +630,19 @@ fn fmForm(b: u32, o: u32, p: vec2f) -> f32 {
   let bare = fmStep(-0.25, 0.3, ${n2('m', 130, 10)}) * fmStep(0.0, 40.0, foot);
   let k1 = k0 + bare * ${f(S.ledge)} * fmWave(k0 / ${f(S.ledgeStep)} + ${f(S.ledgeWarp)} * fmWave(k0 / ${f(S.ledgeWarpStep)}))
     * fmStep(5.0, 60.0, fmFall(run + 60.0, slope, tail) - fmFall(run - 60.0, slope, tail));
-  z = max(z, k1);
-  return z + ${w('contact')} + ${w('gx')} * p.x + ${w('gy')} * p.y;
+  return max(z, k1) + base;
 }
+// The highest form at the last withForms.
+var<private> fmTop: f32;
 fn withForms(b: u32, h: f32, fx: f32, fy: f32) -> f32 {
   var out1 = h;
-${loop('    out1 = fmOver(out1, fmForm(b, o, p));')}
+  fmTop = ${f(NONE)};
+${loop('    let z = fmForm(b, o, p, out1);\n    fmTop = max(fmTop, z);\n    out1 = fmOver(out1, z);')}
   return out1;
 }
-fn formsKeep(b: u32, h: f32, fx: f32, fy: f32) -> f32 {
-  var top = ${f(NONE)};
-${loop('    top = max(top, fmForm(b, o, p));')}
-  return fmStep(0.5, ${f(S.blend)}, h - top);
+// The CPU's formsKeep at the point of the last withForms, which gave h.
+fn formsKeep(h: f32) -> f32 {
+  return fmStep(0.5, ${f(S.blend)}, h - fmTop);
 }`
 }
 `;
