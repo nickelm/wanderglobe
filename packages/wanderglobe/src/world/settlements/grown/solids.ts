@@ -5,7 +5,7 @@
  * and for a house one can enter its walls with a gap at the door, its floors, stair and furniture.
  */
 import { cos, sin } from '../../../core/exact';
-import { SKIRT, type HouseBuild, type HouseSolid } from './composeTypes';
+import { SKIRT, skirtOf, type HouseBuild, type HouseSolid } from './composeTypes';
 import type { House } from './types';
 
 /** A solid in the settlement's plan frame: `box()`'s numbers, heights over the sphere (m). */
@@ -22,8 +22,8 @@ export interface PlanSolid {
   top: number;
 }
 
-/** Every collision box of a house, in the build frame. */
-export function buildSolids(b: HouseBuild): HouseSolid[] {
+/** Every collision box of a house, in the build frame, its foot `skirt` m under the ground. */
+export function buildSolids(b: HouseBuild, skirt = SKIRT): HouseSolid[] {
   const out: HouseSolid[] = [...b.outside];
   b.masses.forEach((m, i) => {
     // The main mass of an enterable house is its walls and what they hold.
@@ -41,7 +41,7 @@ export function buildSolids(b: HouseBuild): HouseSolid[] {
         z: (z0 + z1) / 2,
         halfX: (x1 - x0) / 2,
         halfZ: (z1 - z0) / 2,
-        base: m.y0 - SKIRT,
+        base: m.y0 - skirt,
         top: m.y1,
       });
     }
@@ -53,7 +53,7 @@ export function buildSolids(b: HouseBuild): HouseSolid[] {
 export function houseSolids(house: House, b: HouseBuild): PlanSolid[] {
   const c = cos(house.angle);
   const s = sin(house.angle);
-  return buildSolids(b).map((q) => ({
+  return buildSolids(b, skirtOf(house)).map((q) => ({
     what: q.what,
     cls: q.cls,
     x: house.x + c * q.x + s * q.z,

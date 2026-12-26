@@ -51,6 +51,8 @@ export interface LifeInput {
   ground: HeightAt;
   wet: (x: number, y: number) => boolean;
   rng: Rng;
+  /** The parts there are, where not all of the kit's are: no garden grows on a deck (P-068). */
+  only?: ReadonlySet<string>;
 }
 
 class Life {
@@ -77,6 +79,7 @@ class Life {
   }
 
   has(part: string): boolean {
+    if (this.o.only && !this.o.only.has(part)) return false;
     return part.includes(':') || kitId(this.o.kit, part) !== null;
   }
 

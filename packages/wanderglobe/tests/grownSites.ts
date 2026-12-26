@@ -1,6 +1,6 @@
 /**
- * Ground for the grown settlements' tests (P-065): plain made-up landscapes, and three recorded
- * places of seed 1983 (`fixtures/grown/`: heights in 2 cm steps, each row told by its differences,
+ * Ground for the grown settlements' tests (P-065): plain made-up landscapes, and recorded
+ * places of seed 1983 (`fixtures/grown/`, 1385 the village on piles: heights in 2 cm steps, each row told by its differences,
  * low bytes, high bytes and water, gzipped).
  */
 import { readFileSync } from 'node:fs';
@@ -97,7 +97,7 @@ export function recorded(id: number): Site & { seed: number } {
   const at = (end: string): URL => new URL(`./fixtures/grown/${id}.${end}`, import.meta.url);
   const s = JSON.parse(readFileSync(at('json'), 'utf8'));
   const raw = gunzipSync(readFileSync(at('bin')));
-  const { x0, y0, cell, nx, ny, base } = s.patch;
+  const { x0, y0, cell, nx, ny, base, highWater } = s.patch;
   const n = nx * ny;
   const height = new Float32Array(n);
   for (let j = 0; j < ny; j++) {
@@ -109,7 +109,10 @@ export function recorded(id: number): Site & { seed: number } {
     }
   }
   const water = new Uint8Array(raw.subarray(2 * n, 3 * n));
-  const patch: GroundPatch = { x0, y0, cell, nx, ny, height, water };
+  const patch: GroundPatch = {
+    ...{ x0, y0, cell, nx, ny, height, water },
+    ...(highWater === undefined ? {} : { highWater }),
+  };
   const ground = {
     height: (x: number, y: number) => patchHeight(patch, x, y),
     water: (x: number, y: number) => patchWater(patch, x, y),
