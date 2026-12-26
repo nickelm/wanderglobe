@@ -12,6 +12,9 @@
  *          tools/rocks.preview.ts's file), W × H image size (1024 × 576),
  *        EX exaggeration (1, the world view's true scale), EDITS=0 leaves the terrain edits out (files get -unedited), CARVE=0 keeps the plain banks (no carving by the ground, WP-2.95a), SETTLE=1 bakes the settle pass round the seams (off by default),
  *        BUDGET=device draws the world view and the map under the device profile (WP-2.153),
+ *        WATER_SURFACE=1 draws the water's own surface (docs/water/water-surface.md), WATER_TIDE=-1..1
+ *          its tide; WATER_FILM=frames,fps[,from,to] also each view's water in motion while all else
+ *          stands still, a PNG per frame (WATER_TIDE=1,-1 lets the tide run out over the film),
  *        PERF=n times n more frames per view once loaded: ms per frame until the GPU is
  *          done, CPU in scene.render and its parts, terrain loop lengths, draw statistics
  *          (on a software adapter only the ratios mean anything); PERF_MOVE=<m/s> flies the
@@ -3221,12 +3224,17 @@ it('renders preview views', async () => {
     profile: BUDGET,
   });
   scene.resize(width, height);
-  // WATER_SURFACE=1 draws the water's own surface (docs/water/water-surface.md), as the app's
-  // ?waterSurface=1; WATER_TIDE=-1..1 its tide as a share of half the range. WATER_TIDE without
-  // it moves the painted sea, as a phone draws it.
+  // WATER_SURFACE=1 as the app's ?waterSurface=1; WATER_TIDE as a share of half the range. Without
+  // the surface it moves the painted sea, as a phone draws it.
   const waterSurface =
     process.env.WATER_SURFACE === '1' ? attachWaterSurface(scene, { budgetMs: Infinity }) : null;
-  if (waterSurface && process.env.WATER_TIDE) waterSurface.tide = Number(process.env.WATER_TIDE);
+  const waterTides = process.env.WATER_TIDE?.split(',').map(Number) ?? [];
+  if (waterSurface && waterTides.length > 0) waterSurface.tide = waterTides[0]!;
+  // WATER_FILM: `from` and `to` pick some of the film's frames, to render it in parts.
+  const waterFilm = waterSurface ? (process.env.WATER_FILM?.split(',').map(Number) ?? null) : null;
+  /** The surface's clock (ms), 0 but in a film, and the eye it was last drawn from. */
+  let waterClock = 0;
+  const waterEye = new Vec3d();
   // WP-2.110a (P-046, Section 1): DEPTHPASS=1 writes each still's depth and sky mask beside
   // it — the art loop's measurement — the same frame drawn once more by tools/artloop/depth.ts
   // with every material's color replaced by its packed view depth.
@@ -5470,14 +5478,14 @@ it('renders preview views', async () => {
       const placed = scene.beforeDraw as ((eye: Vec3d) => void) | null;
       scene.beforeDraw = (eye) => {
         placed?.(eye);
-        // At time 0 in every frame, so that a still is the same each time.
-        waterSurface.update(eye, 0);
+        // At time 0 in every frame but a film's, so that a still is the same each time.
+        waterSurface.update(waterEye.copy(eye), waterClock);
       };
     } else if (process.env.WATER_TIDE) {
       const placed = scene.beforeDraw as ((eye: Vec3d) => void) | null;
       scene.beforeDraw = (eye) => {
         placed?.(eye);
-        scene.paintTide(eye, Number(process.env.WATER_TIDE));
+        scene.paintTide(eye, waterTides[0]!);
       };
     }
     scene.volumetrics.reset();
@@ -6212,6 +6220,29 @@ it('renders preview views', async () => {
             `${w.built} tiles built, per tile ground ${ms(w.ms.ground)}, cells ${ms(w.ms.cells)}, ` +
             `mesh ${ms(w.ms.mesh)} ms`,
         );
+      }
+      if (waterSurface && waterFilm) {
+        const [frames = 1, fps = 20, from = 0, to = frames] = waterFilm;
+        const [tide0, tide1 = tide0] = waterTides;
+        const f0 = performance.now();
+        for (let f = 0; f < to; f++) {
+          // The clock takes at most 0.1 s per frame, which every rate from 10 on stays under.
+          waterClock += 1000 / fps;
+          if (tide0 !== undefined)
+            waterSurface.tide = tide0 + ((tide1! - tide0) * f) / Math.max(1, frames - 1);
+          if (f < from) {
+            waterSurface.update(waterEye, waterClock);
+            continue;
+          }
+          scene.render(0);
+          await gpu.finish();
+          writeFileSync(
+            file.replace(/\.png$/, `-f${String(f).padStart(4, '0')}.png`),
+            encodePng(width, height, await head.readRgb()),
+          );
+        }
+        const each = (performance.now() - f0) / Math.max(1, to - from);
+        console.log(`  ${v.name}: film frames ${from} to ${to}, ${each.toFixed(0)} ms each`);
       }
       if (process.env.REVIEW) writeReviewPlace(String(seed), v.name, scene.observer);
       // WP-2.110a: the still's depth and sky mask beside it, so a shot's image and its

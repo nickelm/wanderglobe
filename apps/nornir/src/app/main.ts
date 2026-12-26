@@ -96,6 +96,7 @@ import {
   adapterFacts,
   adapterLine,
   applyAtmosphere,
+  clockTime,
   EditsDebugView,
   enableSagaStudy,
   FOREST_PAINT_PARTS,
@@ -861,11 +862,10 @@ async function main(): Promise<void> {
     walk.put(walker, dir, heading, feet, clear);
     trouble?.reset();
   };
+  /** The character's feet, or the sea's level where it swims under it (m). */
+  const standHeight = () => Math.max(walk.seaAt(walker.spot), walker.body.height);
   /** Where the world's events are watched from: the character's eyes. */
-  const eventPlace = () => ({
-    dir: walker.spot,
-    height: Math.max(0, walker.body.height) + hero.body.eye,
-  });
+  const eventPlace = () => ({ dir: walker.spot, height: standHeight() + hero.body.eye });
   /** The view the map was opened from (WP-2.88): its mark follows that camera or the walker. */
   let mapFrom: 'fly' | 'walk' | null = null;
   /**
@@ -1297,10 +1297,11 @@ async function main(): Promise<void> {
     if (!globe.terrainReady) return;
     lastJump = places.indexOf(p);
     panel.list.select(p);
-    // A review place across the globe is often in the dark, and a phone has no [ ] at hand: its
-    // clock goes on to mid-afternoon there.
-    if (touch && p.kind === 'review' && globe.sun.dot(p.view.spot) < REVIEW_SUN) {
-      const lon = Math.atan2(p.view.spot.x, p.view.spot.z);
+    // A place may bring its time (a coast at low tide). Another review place across the globe is
+    // often in the dark, and a phone has no [ ] at hand: its clock goes on to mid-afternoon there.
+    const lon = Math.atan2(p.view.spot.x, p.view.spot.z);
+    if (p.view.clock) jumpTime(clockTime(p.view.clock, lon, orbitParams, calendar));
+    else if (touch && p.kind === 'review' && globe.sun.dot(p.view.spot) < REVIEW_SUN) {
       const day = orbitParams.solarDay;
       const on = REVIEW_HOUR * HOUR - localSolarTime(gameTime, lon, orbitParams, calendar);
       jumpTime(gameTime + (((on % day) + day) % day));
@@ -2274,7 +2275,7 @@ async function main(): Promise<void> {
       challenge.frame(
         dt,
         gameTime,
-        { spot: walker.spot, feet: walker.body.height, eye: hero.body.eye },
+        { spot: walker.spot, feet: standHeight(), eye: hero.body.eye },
         headingOf(globe.chase.eye, globe.chase.forward),
         viewParams.mode === 'walk',
       );

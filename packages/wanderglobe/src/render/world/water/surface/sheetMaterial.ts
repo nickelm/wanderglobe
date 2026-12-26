@@ -5,7 +5,8 @@
  * and the sun mirrored by its ripples; and foam where the water breaks or meets a shore.
  *
  * Every pattern moves with the water: two copies of it, half a cycle apart, run along the flow
- * and fade out before they are drawn out of shape. Strokes come from a texture that holds them at
+ * and fade out before they are drawn out of shape. Each comes back as another part of the texture:
+ * the same one would repeat at its place, cycle after cycle, and seem to stand still. Strokes come from a texture that holds them at
  * several headings; the two nearest the flow's are blended, so they bend with a river without a
  * seam. The texture coordinates start over at some tiles' edges, so every pattern repeats in their
  * period (`BRUSHWORK`).
@@ -132,6 +133,8 @@ export const BRUSHWORK = {
   puffs: [13, -21],
 } as const satisfies Record<string, readonly [number, number]>;
 export type Lattice = (typeof BRUSHWORK)[keyof typeof BRUSHWORK];
+/** From one cycle of a moving pattern to the next, this far on in the texture (its widths). */
+const ELSEWHERE = [0.381966, 0.754878] as const;
 /** What the brush texture is `m` meters wide with a lattice. */
 const latticeSize = ([p, q]: Lattice) => SHEET.period / Math.hypot(p, q);
 
@@ -303,9 +306,11 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     // Most headings show one layer nearly alone, whose edges a blend would soften.
     const between = smoothstep(0.2, 0.8, turns.sub(layer)).toVar();
     const along = [on(dx, lattice).toVar(), on(dy, lattice).toVar()] as const;
-    const copy = (phase: F, shift: number): V4 => {
-      const from = st.sub(velocity.mul(phase.sub(0.5).mul(cycle))).add(shift);
-      const at = on(from as V2, lattice).toVar();
+    const copy = (turn: F, shift: number): V4 => {
+      const from = st.sub(velocity.mul(fract(turn).sub(0.5).mul(cycle))).add(shift);
+      const at = on(from as V2, lattice)
+        .add(fract(floor(turn).mul(vec2(...ELSEWHERE))))
+        .toVar();
       const read = (k: F) =>
         texture(strokeLayers, at)
           .depth(int(k))
@@ -321,8 +326,8 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     // twice a cycle.
     const even = share.mul(share).add(share.oneMinus().mul(share.oneMinus())).inverseSqrt();
     const read = mix(
-      copy(fract(turn.add(0.5)) as F, latticeSize(lattice) * 0.37),
-      copy(one as F, 0),
+      copy(turn.add(0.5) as F, latticeSize(lattice) * 0.37),
+      copy(turn as F, 0),
       share,
     )
       .sub(0.5)
@@ -439,9 +444,9 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       });
       return out as unknown as V4;
     };
-    const fine = layer(BRUSHWORK.fine, 2.2, 0.13, shown as F);
+    const fine = layer(BRUSHWORK.fine, 3.3, 0.13, shown as F);
     const broad = layer(BRUSHWORK.broad, 9, 0.61, wide as F);
-    const small = layer(BRUSHWORK.small, 1.1, 0.37, near as F);
+    const small = layer(BRUSHWORK.small, 1.7, 0.37, near as F);
     const fineTone = mix(
       firm(fine.x as F, 2.1),
       firm(fine.x.add(small.x) as F, 1.45),
@@ -600,7 +605,7 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       .mul(float(1).sub(smoothstep(0.35, 0.9, depth)))
       .toVar();
     If(surf.greaterThan(0), () => {
-      const breath = sin(clock.mul(0.6).add(broad.x.mul(14)).add(7))
+      const breath = sin(clock.mul(0.6).add(gusts.mul(14)).add(7))
         .mul(0.5)
         .add(0.5);
       const reach = mix(float(1.1), float(6.5), sea).mul(breath.mul(0.6).add(0.6));

@@ -674,6 +674,7 @@
   PLACE_SOURCES
   PORTAL_VIEW
   type Place
+  type PlaceClock
   type PlaceKind
   type PlaceSource
   type PlaceView
@@ -701,6 +702,7 @@
   bridgeView
   camOf
   classifyAdapter
+  clockTime
   comparePackages
   enableSagaStudy
   eyeOf

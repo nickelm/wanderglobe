@@ -3,6 +3,8 @@
  * water, wades and floats as the sea comes in, and is never in the air nor under water; with the
  * clock run fast or set to another hour, and loaded at another tide than it was saved at.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { EARTH_ORBIT, latLonToDirection, Vec3d } from '@nickelm/wanderglobe/core';
 import { groundOf, WorldQuery } from '@nickelm/wanderglobe/query';
@@ -157,6 +159,48 @@ describe('the walk under the tide', () => {
     expect(down.c.lastFall).toBeNull();
   });
 
+  it('leaves who stands still where they are as the tide comes in round them', () => {
+    const s = scene(LOW);
+    // Put down with room about it, on dry ground the high tide covers.
+    s.walk.put(s.body, at(100), 0, Infinity, true);
+    const from = s.c.spot.clone();
+    const puts = s.body.setPlace.mock.calls.length;
+    for (; s.clock.t < LOW + 8 * HOUR; s.clock.t += 60) {
+      expect(s.walk.waiting(s.body, s.clock.t)).toBe(false);
+      s.c.step(DT);
+    }
+    expect(s.c.spot.distanceTo(from) * R).toBeLessThan(0.01);
+    expect(s.body.setPlace.mock.calls.length).toBe(puts);
+    // Put down at high tide, it looks for a dry place as ever.
+    const wet = scene(HIGH);
+    wet.walk.put(
+      wet.body,
+      at(-(RANGE / 2) * phase(HIGH) * 200 + 5),
+      -0.5 * Math.PI,
+      Infinity,
+      true,
+    );
+    expect(wet.c.state).toBe('grounded');
+    expect(wet.walk.query!.water(wet.c.spot)!.depth).toBeLessThan(0.06);
+    expect(xOf(wet.c.spot)).toBeLessThan(-(RANGE / 2) * phase(HIGH) * 200 + 11);
+  });
+
+  it('keeps the figure and the camera on the sea, not on a river over it', () => {
+    const s = scene(HIGH);
+    // A lake 4 m up: the water stands over the sea.
+    s.walk.query = new WorldQuery({
+      radius: R,
+      ground: groundOf(
+        () => 1,
+        () => 4,
+      ),
+      tide: { now: () => HIGH, coast: { tidalRange: () => RANGE, heightAt: bed } },
+    });
+    (s.walk as unknown as { bodyGround: unknown }).bodyGround = s.walk.query.bodyGround(0.3);
+    expect(s.walk.ground.waterLevel!(home)).toBe(4);
+    expect(s.walk.seaAt(home)).toBeCloseTo((RANGE / 2) * phase(HIGH), 9);
+  });
+
   it('keeps the figure and the camera on the sea, and on the flat it bares', () => {
     const s = scene(LOW);
     expect(s.walk.seaAt(at(400))).toBe(-Infinity);
@@ -203,7 +247,24 @@ describe('the walk under the tide', () => {
     clock.t = HIGH;
     expect(walk.query!.seaLevel(home)).toBeCloseTo((RANGE / 2) * phase(HIGH), 9);
     // Without a clock the sea keeps its mean level.
-    walk.open(world, time);
+    walk.open(world, { ...time, now: null });
     expect(walk.query!.seaLevel(home)).toBe(0);
+  });
+});
+
+describe('the shell', () => {
+  // `main.ts` runs the page as it loads, so what it hands over is read from its text.
+  const main = readFileSync(join(import.meta.dirname, '../src/app/main.ts'), 'utf8');
+
+  it('gives the walk the clock the view runs on', () => {
+    const open = /walk\.open\([^]*?\n {6}\);/.exec(main)![0];
+    expect(open).toMatch(/\bnow: \(\) => gameTime,/);
+    expect(main).toMatch(/globe\.gameTime = gameTime;/);
+  });
+
+  it('stands the figure, the cameras and the painted sea on the tide', () => {
+    expect(main).toMatch(/walker\.seaAt = \(d\) => walk\.seaAt\(d\);/);
+    expect(main).toMatch(/globe\.tideSurface = \(d\) => walk\.tideSurface\(d\);/);
+    expect(main).toMatch(/globe\.paintTide\(/);
   });
 });

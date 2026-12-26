@@ -254,6 +254,7 @@ export class WorldQuery {
           coast,
           opts.rivers ? plannedSource(opts.rivers) : null,
           opts.radius,
+          (d, out) => this.readInto(d, out),
         )
       : null;
     this.roads = opts.roads ? new RoadLines(opts.roads) : null;
