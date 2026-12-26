@@ -7768,7 +7768,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-26 (Niklas: "Yes, merge to main, and fix the wedges later as you recommend"). Holds as recommended.
 
-### D-1258 · 2026-12-26 · open · How the first pile village is built
+### D-1258 · 2026-12-26 · holds · How the first pile village is built
 
 **Question** (WP-2.200). P-068 leaves these choices to the build. **What the code does** (`src/world/settlements/grown/piles/`, `src/world/structures/piles.ts`):
 
@@ -7780,3 +7780,5 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 - Boats follow the drawn tide; the solid a body meets does not move and spans low to high water.
 
 **Recommendation.** As built. The harbors (WP-2.201) use the same decks, so a change to rails or steps is best made before them.
+
+**Decided** 2026-12-26 (Niklas: "And I'm signing off on Salreiberg: gorgeous. Please merge to main."). Holds as built.

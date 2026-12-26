@@ -117,4 +117,4 @@ And: "having water by a city is a good idea ... We need to have harbor cities of
 
 Order, Niklas, 2026-12-26: "Yes, build the harbor quays and jetties right after Salreiberg". So: Salreiberg (WP-2.200), the harbors of shore ports (WP-2.201), then the other pile villages, the move to dry land and the road ends (WP-2.202).
 
-Built, 2026-12-26 (WP-2.200, not signed off): the first package, beside the grown planner instead of the ward planner the counts above were made with. The build order has what it holds; one village stands at 30 houses and 1,027 m of walkways. The phone's frame rate in _Done when_ is not measured.
+Built, 2026-12-26 (WP-2.200, signed off the same day): the first package, beside the grown planner instead of the ward planner the counts above were made with. The build order has what it holds; one village stands at 30 houses and 1,027 m of walkways. The phone's frame rate in _Done when_ is not measured.

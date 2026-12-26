@@ -3770,7 +3770,7 @@ _Done when_: every city and town of seed 1983 has its guild hall, entered on foo
 
 World track (P-068, D-1250 to D-1252). The first pile village: Salreiberg on seed 1983 stands on piles over the water, with walkways between its houses, a landing and boats that lie still. Its kit serves the harbors after it. `packages/wanderglobe/docs/proposals/P-068-towns-on-the-water.md` has the design.
 
-**Status 2026-12-26: built, not signed off.** The proposal counted on the ward planner; Salreiberg grows since WP-2.190, so its plan is one of the grown planner's (`src/world/settlements/grown/piles/`), on decks that know no settlement (`src/world/structures/piles.ts`, for WP-2.201 too), drawn by `src/render/world/city/pileWorks.ts`. 30 houses with the hall, 473 m of walkway from the shore and 554 m of side walkways, five landings with steps, ten rowing boats and three net racks. The tests are `tests/pileVillage.test.ts`. A phone's frame rate there is not measured.
+**Status 2026-12-26: signed off** by Niklas on headless evidence. The proposal counted on the ward planner; Salreiberg grows since WP-2.190, so its plan is one of the grown planner's (`src/world/settlements/grown/piles/`), on decks that know no settlement (`src/world/structures/piles.ts`, for WP-2.201 too), drawn by `src/render/world/city/pileWorks.ts`. 30 houses with the hall, 473 m of walkway from the shore and 554 m of side walkways, five landings with steps, ten rowing boats and three net racks. The tests are `tests/pileVillage.test.ts`. A phone's frame rate there is not measured.
 
 ### WP-2.201 Harbors for shore ports
 
