@@ -7590,21 +7590,33 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decided** 2026-12-26 (Niklas: "Accept as recommended, merge to main and proceed with part D"). Holds as recommended.
 
-### D-1269 · 2026-12-26 · open · How angry a foe gets
+### D-1269 · 2026-12-26 · holds · How angry a foe gets
 
 **Question** (P-066, part D; WP-2.198). **From the original:** a foe attacks whoever leads its list, damage and taunts put one there, a taunt is worth 75 for each hit, and a calming style does nothing (all since patch 1.125d). It does not say what a point of damage is worth, nor when a foe turns. **Today:** (1) a point of damage is one of anger; (2) a foe turns as soon as another has more, between its blows, and stays where two draw even; (3) its account is empty again once it is home. The styles that calm stay off the bar, since they would do nothing. **Recommendation:** as built.
 
-### D-1270 · 2026-12-26 · open · What Protect takes
+**Decided** 2026-12-26 (Niklas, asked for the four decisions, the sign-off and the merge: "Good."). Holds as recommended.
+
+### D-1270 · 2026-12-26 · holds · What Protect takes
 
 **Question** (WP-2.198). The maker says that Protect passes on anger and that it "is not enough" alone since 2017; it gives no share. **Today** 5, 10 and 15% by rank of what the friend draws goes to the protector, within 20 m. With 10, 20 and 30% Protect alone held a foe as well as taunts did (96 to 98% of the time); with these it holds it 84 to 86%. **Recommendation:** as built.
 
-### D-1271 · 2026-12-26 · open · What Guard and Intercept do
+**Decided** 2026-12-26 (Niklas, asked for the four decisions, the sign-off and the merge: "Good."). Holds as recommended.
+
+### D-1271 · 2026-12-26 · holds · What Guard and Intercept do
 
 **Question** (WP-2.198). Players tell that Guard needs a shield and gets better by rank, and that Intercept takes one blow and then has to wait; we found no figures. **Today:** a guard's shield blocks for the friend by its own chance and 5% more a rank, within 3 m, with the striker before the guard, up to the shield's number of attackers and never over 60%. Stepping in reaches 3 m, takes one blow undefended, and may be done again after 60 s. **Recommendation:** as built.
 
-### D-1272 · 2026-12-26 · open · Friends on the proving ground
+**Decided** 2026-12-26 (Niklas, asked for the four decisions, the sign-off and the merge: "Good."). Holds as recommended.
+
+### D-1272 · 2026-12-26 · holds · Friends on the proving ground
 
 **Question** (WP-2.198). Guarding needs somebody to guard, and the simulated adventurers come later. **Today** the page has one friend, a bärsärk or a huskarl with the foes' body, numbers and swing on the player's side. **Recommendation:** keep it as a stand-in for the proving ground; the companions of part I and the adventurers of the later phases get rules of their own.
+
+**Decided** 2026-12-26 (Niklas, asked for the four decisions, the sign-off and the merge: "Good."). Holds as recommended.
+
+### D-1273 · 2026-12-26 · holds · Parties, and a simple pet window
+
+**Decided** (Niklas, 2026-12-26): "Eventually we will want to have parties of at least one, and likely controllable with simple pet window. Guard, protect, intercept are the DAoC skills here for tanks." The player will have a party of at least one companion, most likely commanded from a simple pet window. When it comes is open; part I of P-066, companions with three stances, is where its commands would start, and the proving ground's friend (D-1272) stands in until then. The three cares keep the original's names: _Guard_, _Protect_, _Intercept_.
 
 ## Decisions on P-067, footpaths that crisscross the land
 

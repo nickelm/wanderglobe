@@ -3758,13 +3758,13 @@ Nornir, after WP-2.197 (P-066, part D). _Files:_ `apps/nornir/src/game/combat/`,
 
 **Done when:** every foe and varg attacks whoever has angered it most, by damage and by taunts; a huskarl guards, protects and steps in for a friend at its class's levels, and a bärsärk protects; the proving ground has a friend to do it for, on a keyboard and a phone; tests; `npm run check` passes.
 
-**Built 2026-12-26, waiting for sign-off.** Decisions wanted: D-1269 to D-1272.
+**Built and signed off 2026-12-26.** D-1269 to D-1272 hold; parties and their window are D-1273.
 
 - **Anger.** A foe keeps an account of its own: a point for a point of damage, and 75 more for each taunt that lands, the original's figure. It turns between its blows, never with one on its way. A group whose target falls goes on to whoever else has angered it. Alone against foes nothing changes.
-- **Guard** (levels 5, 10, 15): the player's shield blocks for the friend beside it. **Protect** (11, 20, 27; the bärsärk at 10): a share of the anger the friend draws is the protector's. **Step in** (12): the next blow meant for the friend lands on the player.
+- **Guard** (levels 5, 10, 15): the player's shield blocks for the friend beside it. **Protect** (11, 20, 27; the bärsärk at 10): a share of the anger the friend draws is the protector's. **Intercept** (12): the next blow meant for the friend lands on the player.
 - **The friend** is a bärsärk or a huskarl of the foes' own rules on the player's side. It goes along, fights what the player fights, and never rages or takes a shape. Row _Friend_ on the page, `?friend=huskarl` in the address; keys 6 to 8 or the buttons.
 - **Measured**, twelve minutes a case, a huskarl beside a bärsärk against one rövare: it holds the foe for 41% of the time at level 30 and 27% at 50 with plain blows, 99% and 96% with a taunt at every swing, 86% and 84% with Protect at its best rank alone.
-- **Known gaps.** One friend at most. Healing draws no anger until there is a healer (part F). A friend is not saved, and has no styles. A step in has no motion of its own.
+- **Known gaps.** One friend at most. Healing draws no anger until there is a healer (part F). A friend is not saved, and has no styles. Intercept has no motion of its own.
 
 ### WP-2.190 Grown settlements
 

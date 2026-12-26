@@ -87,7 +87,7 @@ const HIT_LOG = 200;
 const CARE_NAMES: Readonly<Record<Care, string>> = {
   guard: 'Guard',
   protect: 'Protect',
-  intercept: 'Step in',
+  intercept: 'Intercept',
 };
 const CARE_TITLES: Readonly<Record<Care, string>> = {
   guard: 'Your shield blocks for your friend too, while you stand beside it',
@@ -304,7 +304,7 @@ export class FightHud {
           else this.float(e.target, 'Slowed', 'slow', now);
           break;
         case 'intercept':
-          this.float(e.id, 'Steps in', 'avoid', now);
+          this.float(e.id, 'Intercepts', 'avoid', now);
           break;
         case 'stun':
           this.under(e.target, `Stunned ${e.duration} s`, STUNNED);
