@@ -47,6 +47,7 @@ export const LOOK_IDS = [
   'column-black',
   'column-gray',
   'chimney',
+  'hearth',
   'steam',
   'spray',
   'dust',
@@ -292,6 +293,18 @@ export const LOOKS: readonly Look[] = [
     turbulence: 0.6,
     wind: 1,
   }),
+  // A house's hearth: a thin, pale thread that leans and widens as it climbs (P-065).
+  look('hearth', {
+    life: [7, 10],
+    color: [gray(0, 0.62), gray(1, 0.74)],
+    radius: BILLOW,
+    coverage: EARLY_FADE,
+    riseSpeed: 1,
+    rise: SLOWING,
+    drag: 0.7,
+    turbulence: 0.15,
+    wind: 0.5,
+  }),
   // A signal smoke: dense orange, low and drifting with the wind, on
   look('signal-smoke', {
     life: [10, 14],
@@ -420,6 +433,7 @@ export const PRESET_IDS = [
   'fuel-fire',
   'burning-building',
   'chimney',
+  'hearth',
   'cooling-tower',
   'waterfall-mist',
   'signal-smoke',
@@ -492,6 +506,16 @@ export const EMITTERS: Readonly<Partial<Record<PresetId, EmitterPreset>>> = {
     duration: null,
     prewarm: true,
     range: 15_000,
+  },
+  hearth: {
+    id: 'hearth',
+    label: 'Hearth',
+    streams: [
+      stream({ look: 'hearth', rate: 1.8, size: [0.32, 0.5], up: 0.5, spread: 0.1, jitter: 0.1 }),
+    ],
+    duration: null,
+    prewarm: true,
+    range: 400,
   },
   'signal-smoke': {
     id: 'signal-smoke',

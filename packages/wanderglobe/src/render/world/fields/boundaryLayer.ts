@@ -449,6 +449,7 @@ export class FieldBoundaryLayer {
   private frame = 0;
   private lastWorld: unknown = null;
   private lastEdits: unknown = null;
+  private lastVersion = 0;
   /** The chunks the last scan wanted and the eye's direction then. */
   private wanted = new Map<string, TileKey>();
   private order: [string, TileKey][] = [];
@@ -784,10 +785,16 @@ export class FieldBoundaryLayer {
     const world = this.terrain.currentWorld;
     const opts = this.terrain.meshOptions();
     const farm = world?.farmland ?? null;
-    if (world !== this.lastWorld || (opts?.edits ?? null) !== this.lastEdits) {
+    const version = opts?.edits?.version ?? 0;
+    if (
+      world !== this.lastWorld ||
+      (opts?.edits ?? null) !== this.lastEdits ||
+      version !== this.lastVersion
+    ) {
       this.clear();
       this.lastWorld = world;
       this.lastEdits = opts?.edits ?? null;
+      this.lastVersion = version;
     }
     const show =
       this.enabled &&

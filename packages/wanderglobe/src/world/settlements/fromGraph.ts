@@ -11,6 +11,7 @@ import { builtUpRadius } from '../graph/urban';
 import type { WorldGraph } from '../graph/graph';
 import { SettlementFrame } from './frame';
 import { simplify } from './geom';
+import { specialtiesOf } from './specialties';
 import { styleFor, styleRegions } from './styles';
 import { tierOf } from './tiers';
 import type { SettlementInput } from './types';
@@ -31,6 +32,8 @@ export interface SettlementWorld {
   radius: number;
   /** Style per settlement. */
   styles: Uint8Array;
+  /** What each city is known for, by settlement; the cities come first. */
+  specialties: string[];
   /** Biome per settlement (from the caller's biome map), for the climate gates. */
   biomes: Uint8Array;
   rivers: RiverSegments | null;
@@ -76,7 +79,8 @@ export function settlementWorld(
       ),
       roadClass: graph.roads.roadClass[k]!,
     }));
-  return { graph, radius, styles, biomes, rivers, ground, roads: roadLines };
+  const specialties = specialtiesOf(graph);
+  return { graph, radius, styles, specialties, biomes, rivers, ground, roads: roadLines };
 }
 
 /**
@@ -308,6 +312,7 @@ export function settlementInput(
     ...(brooks.length > 0 ? { brooks } : {}),
     coasts: coastLines(ground, reach).map((points) => ({ points })),
     port: (s.flags[i]! & SETTLEMENT_PORT) !== 0,
+    ...(w.specialties[i] ? { specialty: w.specialties[i] } : {}),
     anchors,
     ground,
   };

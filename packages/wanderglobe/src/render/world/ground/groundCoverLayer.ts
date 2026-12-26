@@ -493,6 +493,8 @@ export class GroundCoverLayer {
   private readonly filledForward = new Vec3d();
   private clearings: CoverContext['clear'];
   private clearNear: CoverContext['clearNear'];
+  /** Whether a direction lies on a planned settlement's built ground (`CityLayer.builtAt`). */
+  cityBuilt: ((d: Readonly<Vec3d>) => boolean | null) | null = null;
   private habitability: ((d: Readonly<Vec3d>) => number) | undefined;
 
   constructor(
@@ -861,7 +863,13 @@ export class GroundCoverLayer {
     this.clearings = scene
       ? (d, extra = 0, cover) => scene.isClear(d, false, extra, cover)
       : undefined;
-    this.clearNear = scene ? (c, reach) => scene.clearTester(c, reach) : undefined;
+    this.clearNear = scene
+      ? (c, reach) => {
+          const infra = scene.clearTester(c, reach);
+          // On a settlement's lanes and yards nothing grows but what its plan plants there.
+          return (d, extra, cover) => infra(d, extra, cover) || (this.cityBuilt?.(d) ?? false);
+        }
+      : undefined;
     this.habitability = scene
       ? (d) => habitabilityAt(scene.habitability, scene.habitabilityResolution, d)
       : undefined;

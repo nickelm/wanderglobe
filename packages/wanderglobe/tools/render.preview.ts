@@ -158,6 +158,7 @@
  * Output: tools/out/render-<seed>-<view>.png, or render-<seed>-map-<view>[-<cvd>].png
  * (gitignored).
  */
+import { readKit } from './grownKit.scene';
 import { roadExposure } from '../src/world/edits/exposure';
 import { RENDER_DETAIL } from '../src/render/common/terrain/tileMesh';
 import { prepareTrials, switchOff, switchOn } from '../src/dev/bench/benchStats';
@@ -292,7 +293,7 @@ import {
   settlementPoint,
   VILLAGE_MIN_POPULATION,
 } from '../src/world/graph/graph';
-import { recordsOf } from '../src/render/world/city/cityLayer';
+import { recordsOf, hamletRecords } from '../src/render/world/city/cityLayer';
 import type { WorldSeed } from '../src/core/rng';
 import { localFrame } from '../src/world/edits/frame';
 import type { DeformOperator, DeformPin } from '../src/world/edits/deform';
@@ -2853,7 +2854,7 @@ function drawStats(scene: WorldScene): string {
     })
     .filter(Boolean)
     .join(', ');
-  return `${groups}; deepest L${scene.terrain.stats.deepest}, ${scene.forest.stats.instances} trees (${(scene.forest.stats.triangles / 1e6).toFixed(2)} M tris), ${scene.forest.stats.impostors} impostors, ${scene.terrain.stats.shells} canopy shells, ${scene.structures.stats.instances} buildings; cities: ${scene.cities.stats.plans} plans, ${scene.cities.stats.chunks} chunks, ${(scene.cities.stats.triangles / 1e6).toFixed(3)} M tris, ${scene.cities.stats.draws} draws`;
+  return `${groups}; deepest L${scene.terrain.stats.deepest}, ${scene.forest.stats.instances} trees (${(scene.forest.stats.triangles / 1e6).toFixed(2)} M tris), ${scene.forest.stats.impostors} impostors, ${scene.terrain.stats.shells} canopy shells, ${scene.structures.stats.instances} buildings; cities: ${scene.cities.stats.plans} plans, ${scene.cities.stats.chunks} chunks, ${(scene.cities.stats.triangles / 1e6).toFixed(3)} M tris, ${scene.cities.stats.draws} draws; grown ${scene.grown.stats.draws} draws (near, mid, far, paving, plants' cells, parts, plants, far trees: ${scene.grown.stats.drawsBy.join(' ')}), ${(scene.grown.stats.triangles / 1e6).toFixed(3)} M tris (${scene.grown.stats.byLevel.map((n) => Math.round(n / 1000)).join(' ')} k), shadow ${scene.grown.stats.shadowDraws} draws ${(scene.grown.stats.shadowTriangles / 1e6).toFixed(3)} M`;
 }
 
 /** BUDGET=device draws under the device profile (WP-2.153). */
@@ -3552,6 +3553,8 @@ it('renders preview views', async () => {
   scene.setInfrastructure(infra);
   // Settlements from their plans; CITIES=0 draws the old town scatter.
   scene.citiesOn = process.env.CITIES !== '0';
+  // The kit from the disk: Node does not fetch a file.
+  scene.grown.readKit = async (id) => readKit(id)?.kit ?? null;
   scene.cities.setWorld({
     graph: built.graph,
     radius: params.radius,
@@ -3564,7 +3567,7 @@ it('renders preview views', async () => {
     ...(riverIndex instanceof WaterIndex
       ? { brooks: (c, reach) => riverIndex.source.brooks(c, reach, params.radius) }
       : {}),
-    recordOf: recordsOf(infra.sites),
+    recordOf: recordsOf(infra.sites, hamletRecords(infra)),
     roads: infra.roadLines,
   });
   // The bridge kit and the carved tunnels along the alignments.
@@ -5537,6 +5540,11 @@ it('renders preview views', async () => {
       if (idle && s.settling > 0) held++;
       stable = idle && (s.settling === 0 || held > 60) && sig === last ? stable + 1 : 0;
       last = sig;
+      if (f === 399)
+        console.log(
+          `${v.name}: did not settle: terrain ${s.pending}, settling ${s.settling}, trees ${scene.forest.stats.pending}, ` +
+            `towns ${scene.cities.stats.pending} (grown ${scene.grown.stats.pending}), cover ${scene.groundCover.stats.pending}`,
+        );
     }
     // COVER_COUNT=r1,r2 (the WP-2.79 follow-up, D-388): the cover items round the observer's
     // spot within each radius (m) along the ground, the bushes apart, printed per view.

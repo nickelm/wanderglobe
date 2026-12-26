@@ -1,0 +1,32 @@
+"""The part families: one module each, imported by name so that authors do not trip each other."""
+
+import importlib
+import importlib.util
+import sys
+import traceback
+
+# Family modules by author group (README.md lists their parts).
+GROUPS = {
+    "A": ["bases", "walls", "walls_bases", "walls_bays", "walls_drum", "thatch",
+          "roofs_shingle", "roofs_turf", "roofs_cone", "roofs_dormers"],
+    "B": ["doors", "windows", "openings_doors", "openings_windows", "chimneys",
+          "attach_chimneys", "attach_porches", "attach_trade", "attach_signs", "attach_mill"],
+    "C": ["fences", "props_fences", "props_masonry", "props_market", "props_yard", "props_training", "gardens",
+          "defense_palisade", "defense_walls"],
+}
+
+
+def load(only=None, strict=True):
+    """Import the families. Not strict, a module that fails is reported and left out, so that one
+    author's half-written file does not stop another's build."""
+    for name in only or [m for g in GROUPS.values() for m in g]:
+        full = f"{__name__}.{name}"
+        if importlib.util.find_spec(full) is None:
+            continue
+        try:
+            importlib.import_module(full)
+        except Exception:
+            if strict:
+                raise
+            print(f"left out {name}:", file=sys.stderr)
+            traceback.print_exc()

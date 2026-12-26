@@ -3671,6 +3671,34 @@ Nornir, after WP-2.204 (D-1219). _Files:_ `apps/nornir/src/app/character/figure.
 | Larger  | 1.65       | 1.55       | 1.35   | 1.35  | 1.25 | 1.2   |
 | Largest | 2          | 1.85       | 1.55   | 1.5   | 1.4  | 1.3   |
 
+### WP-2.190 Grown settlements
+
+**Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
+
+- **a. Kit**: about 60 parts with three LODs, a manifest and a contact sheet (`tools/settlementKit/`, `assets/kits/`).
+- **b. Growth**: founding reason, first paths, streets and plots by era (`src/world/settlements/grown/`).
+- **c. Slopes**: benches, retaining walls, steps and exposed lower stories through the edit stack (`EditStack.adopt`).
+- **d. Buildings**: a grammar per type, the warp, the kit's renderer, the `modern` stub.
+- **e. Life**: greens, markets, gardens, hedges, fences, orchards, trees, woodpiles, laundry, lanterns.
+- **f. Sizes**: hamlet to city, districts, walls and gates.
+- **g. History**: `SettlementPast`, its stub, and the traces of fires, sieges and booms.
+- **h. Game data**: doors, shops, spawn points, walkable net, names; one enterable inn.
+
+_Done when_: every door is reachable on foot, no buildings overlap, grade and step limits hold, equal seeds give equal plans, and `docs/settlements/report.md` shows ten settlements of seed 1983 at street level, from a rooftop and as a vista, with their counts and weak points.
+
+### WP-2.207 What a settlement offers an adventurer
+
+**Status 2026-12-26: signed off** (`docs/settlements/report.md`, _What a settlement offers_; WP-2.203 on its branch; D-1183, D-1184, D-1186 to D-1189). Scope, on the world track: the places a game's director fills, named by what they are and never by a rule of the game.
+
+- **a. Guild hall**: the house type `guildhall` with a room one can enter: a sparring floor, racks, a dais for the mayor and a place for the master trainer, a gallery. Every city and town has one; a village's hall keeps its place without a room.
+- **b. Smithies** open to the street, with the forge and the smith's place in view.
+- **c. Places** in the game data, each with an id, a stand and a facing: notice boards, forges, training places by kind (a yard by the smithy, the gate, the shrine, the hall), stalls for traveling merchants.
+- **d. Purpose**: which services a settlement has by its size, each in the quarter that fits it, and a city's specialty from its founding reason and trades, that no neighboring city shares.
+
+Who stands there, and what they sell, repair, teach or ask, is the game track's (phases 6 and 7).
+
+_Done when_: every city and town of seed 1983 has its guild hall, entered on foot by the kinematic body; every place is reachable on the walk net; no two neighboring cities share a specialty; equal seeds give equal places; `docs/settlements/report.md` shows the hall, an open smithy and one city's places on its plan.
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).

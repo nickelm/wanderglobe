@@ -8,7 +8,7 @@
 import type { WorldMapScene } from './map/mapScene';
 import type { WorldScene } from './world/worldScene';
 import { InfraScene } from './world/infra/infraScene';
-import { recordsOf } from './world/city/cityLayer';
+import { hamletRecords, recordsOf } from './world/city/cityLayer';
 import { farmlandOf } from './world/terrain/furlongTable';
 import { makeZoneShift } from './common/zoneLook';
 import { globalMapSampler, HeightService } from '../world/edits';
@@ -104,7 +104,7 @@ export function showWorld(
     ...(riverIndex instanceof WaterIndex
       ? { brooks: (c, reach) => riverIndex.source.brooks(c, reach, params.radius) }
       : {}),
-    recordOf: recordsOf(infra.sites),
+    recordOf: recordsOf(infra.sites, hamletRecords(infra)),
     roads: infra.roadLines,
   });
   let urbanFlushed = 0;

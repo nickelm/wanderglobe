@@ -28,8 +28,14 @@
  * camera and the ground anything moving reads agree without exchanging data. The operators
  * are baked once (`EditStack`) and listed per level-6 tile (D-500); `forTile` keeps only the
  * pieces that reach a tile, so other tiles cost nothing and build byte-identical meshes.
+ *
+ * A settlement's ground joins when its plan arrives (`adoptSettlement`, P-065, D-1172): the
+ * stack then is what it would have been with those operators from the start, whatever the order
+ * they came in. `applyBase` and `forTileBase` give the ground without any settlement's, which
+ * is what a plan is made on, so no plan depends on which others came before it.
  */
-import { tileForDirection, tileKeyString } from '../../core/tiles';
+import * as exact from '../../core/exact';
+import { tileForDirection, tileKey, tileKeyString } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import { DeformField } from './deform';
@@ -58,11 +64,24 @@ import { terraceOperator, terraceTileError, terraceTiles } from './terrace';
 import type { TerraceFlight } from './terrace';
 import { findRetainingWalls, RETAIN, wallCandidates, wallOperators } from './retaining';
 import type { RetainingWall } from './retaining';
-import { EDIT_MIN_LEVEL, EditStack, SPLINE_MAX_SEGMENT } from './stack';
+import {
+  EDIT_MIN_LEVEL,
+  EditStack,
+  headingFrame,
+  SPLINE_MAX_SEGMENT,
+  STACK_INDEX_LEVEL,
+} from './stack';
+import type { BakedStack, EditOperator, StackLists } from './stack';
+
+/**
+ * The settlements' level of detail (P-065), as the terraces' (`TERRACE_LOD`): a tile with a
+ * settlement's level ground reports `error` m of its data's error, a 3 m step's worth, so the
+ * steps are drawn at the finest level out to about 500 m. `level` is the finest level marked.
+ */
+export const SETTLEMENT_LOD = { error: 36, level: 10 };
 
 /** The tiles the walls' finder queries the stack through (level 11, about 400 m). */
 const WALL_QUERY_LEVEL = 11;
-import type { BakedStack, EditOperator, StackLists } from './stack';
 
 /** A height function restricted to one tile's edits: (direction, unedited height) → height. */
 /**
@@ -165,6 +184,12 @@ export class TerrainEdits {
   readonly deform: DeformField | null;
   /** The flights' tiles and their rises (terrace.ts's `terraceTiles`, WP-2.64b). */
   private readonly terraced: Map<string, number>;
+  /** The settlements adopted, by key (`adoptSettlement`). */
+  private readonly adopted = new Set<string>();
+  /** The tiles whose settlements' ground asks for the finest level, and its error there (m). */
+  private readonly steps = new Map<string, number>();
+  /** Bumped by every adoption: what keeps heights compares it, beside the edits' identity. */
+  version = 0;
 
   constructor(opts: TerrainEditsOptions) {
     this.radius = opts.radius;
@@ -265,6 +290,26 @@ export class TerrainEdits {
     this.groundLayers = new GroundLayers(this.radius, interiors);
   }
 
+  /**
+   * Adds a settlement's ground (`groundOperators`, settlements/grown/groundOps.ts) to the stack,
+   * once per `key`: null where it is there already, else the level-6 tiles it reaches, whose
+   * meshes the renderer builds anew (`TerrainRenderer.refreshGround`). `version` goes up.
+   */
+  adoptSettlement(key: string, ops: readonly EditOperator[]): TileKey[] | null {
+    if (this.adopted.has(key)) return null;
+    const tiles = this.stack.adopt(ops);
+    this.adopted.add(key);
+    this.counts.other += ops.length;
+    this.markSteps(ops);
+    this.version++;
+    return tiles;
+  }
+
+  /** Whether a settlement's ground is in the stack. */
+  hasSettlement(key: string): boolean {
+    return this.adopted.has(key);
+  }
+
   /** Number of edit records (pads, corridors, mouths, bores and other operators). */
   get count(): number {
     const c = this.counts;
@@ -289,7 +334,45 @@ export class TerrainEdits {
    * it), so the steps are drawn at the finest level near the eye (terrace.ts's `TERRACE_LOD`).
    */
   terraceError(t: TileKey): number {
-    return terraceTileError(this.terraced, t);
+    return Math.max(terraceTileError(this.terraced, t), this.settlementError(t));
+  }
+
+  private settlementError(t: TileKey): number {
+    if (this.steps.size === 0 || t.level < STACK_INDEX_LEVEL) return 0;
+    const up = Math.max(0, t.level - SETTLEMENT_LOD.level);
+    return this.steps.get(tileKeyString(tileKey(t.face, t.level - up, t.x >> up, t.y >> up))) ?? 0;
+  }
+
+  /**
+   * The tiles under a settlement's level operators, at levels 6 to `SETTLEMENT_LOD.level`, and
+   * the error they report: the steps between levels need the finest level's 3 m vertices near
+   * the eye, which the tile's own data never asks for. Each operator's footprint every 100 m.
+   */
+  private markSteps(ops: readonly EditOperator[]): void {
+    const top = SETTLEMENT_LOD.level;
+    for (const op of ops) {
+      if (op.footprint.kind !== 'polygon') continue;
+      const { center, heading, ring } = op.footprint;
+      const { u, v } = headingFrame(center, heading);
+      const d = new Vec3d();
+      const n = ring.length / 2;
+      for (let i = 0; i < n; i++) {
+        const [a0, b0] = [ring[2 * i]!, ring[2 * i + 1]!];
+        const [a1, b1] = [ring[2 * ((i + 1) % n)]!, ring[2 * ((i + 1) % n) + 1]!];
+        const k = Math.max(1, Math.ceil(exact.hypot(a1 - a0, b1 - b0) / 100));
+        for (let s = 0; s < k; s++) {
+          const y = (a0 + ((a1 - a0) * s) / k) / this.radius;
+          const x = (b0 + ((b1 - b0) * s) / k) / this.radius;
+          d.set(center.x, center.y, center.z).addScaled(u, y).addScaled(v, x).normalize();
+          const t = tileForDirection(d, top);
+          for (let l = top; l >= STACK_INDEX_LEVEL; l--)
+            this.steps.set(
+              tileKeyString(tileKey(t.face, l, t.x >> (top - l), t.y >> (top - l))),
+              SETTLEMENT_LOD.error,
+            );
+        }
+      }
+    }
   }
 
   get mouthCount(): number {
@@ -321,10 +404,18 @@ export class TerrainEdits {
    * WP-2.102; 0 for a ground without render detail, as the height service's).
    */
   apply(dir: Readonly<Vec3d>, h: number, hi = 0): number {
+    return this.at(dir, h, hi, this.stack.piecesAt(dir));
+  }
+
+  /** `apply` without the settlements' operators: the ground they were planned on. */
+  applyBase(dir: Readonly<Vec3d>, h: number, hi = 0): number {
+    return this.at(dir, h, hi, this.stack.baseOf(this.stack.piecesAt(dir)));
+  }
+
+  private at(dir: Readonly<Vec3d>, h: number, hi: number, pieces: Int32Array): number {
     this.stack.water = -Infinity;
     if (h <= 0) return h;
     const ground = this.stack.carve(this.pointSections(dir), dir, h);
-    const pieces = this.stack.piecesAt(dir);
     if (pieces.length === 0) return ground;
     const e = this.stack.evaluate(pieces, this.pointChannels(pieces, dir), dir, ground, hi);
     return this.residualPages ? e + this.residualPages.sample(dir) : e;
@@ -375,11 +466,25 @@ export class TerrainEdits {
 
   /**
    * The edits restricted to those that reach tile `t` (any level), or null
-   * when none does, so unedited tiles pay nothing.
+   * when none does, so unedited tiles pay nothing. `level` is the level whose surface is asked
+   * for, `t`'s or its parent's: an operator finer than it (`minLevel`) is left out.
    */
-  forTile(t: TileKey, carved = true): EditFn | null {
+  forTile(t: TileKey, carved = true, level = t.level): EditFn | null {
     const lists = this.tileLists(t, carved);
     if (!lists) return null;
+    if (level < t.level) lists.pieces = this.stack.drawnAt(level, lists.pieces);
+    return this.editFn(lists);
+  }
+
+  /** `forTile` at the finest level's detail without the settlements' operators (`applyBase`). */
+  forTileBase(t: TileKey): EditFn | null {
+    const lists = this.tileLists(t);
+    if (!lists) return null;
+    lists.pieces = this.stack.baseOf(lists.pieces);
+    return this.editFn(lists);
+  }
+
+  private editFn(lists: TileEditLists): EditFn {
     const { pieces, channels } = lists;
     const res = this.residualPages;
     const sections = lists.sections ?? NO_SECTIONS;

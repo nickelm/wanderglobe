@@ -2,6 +2,279 @@
   "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). See src/app/reviewPlaces.ts.",
   "places": [
     {
+      "seed": "1983",
+      "package": "WP-2.207",
+      "date": "2026-12-26",
+      "name": "the guild hall's door, Taunmath",
+      "look": "Walk in, round the sparring floor to the dais, up the stair and out again. Watch how the camera follows inside.",
+      "eye": {
+        "lat": -20.838196,
+        "lon": -52.383114,
+        "height": 1.7,
+        "heading": 241.58,
+        "pitch": 2.0
+      },
+      "view": "guild-door"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.207",
+      "date": "2026-12-26",
+      "name": "the guild hall's room, Taunmath",
+      "look": "The dais with the high seat at one end, racks and practice posts at the other. Look for gaps and for light that leaks through a wall.",
+      "cam": "-20.838665,-52.384041,921.34,308.03,-3.00,65.0",
+      "view": "guild-room"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.207",
+      "date": "2026-12-26",
+      "name": "an open smithy, Grauvuth",
+      "look": "The forge, the anvil and the armor stand under the lean-to: is it clear from the street that one can turn to the smith?",
+      "eye": {
+        "lat": 43.240687,
+        "lon": -88.906567,
+        "height": 1.7,
+        "heading": 181.82,
+        "pitch": 2.0
+      },
+      "view": "smithy"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.207",
+      "date": "2026-12-26",
+      "name": "a practice yard by the gate, Grauvuth",
+      "look": "The straw butt, the rack and the post: does it read as a place to train?",
+      "eye": {
+        "lat": 43.241959,
+        "lon": -88.90546,
+        "height": 1.7,
+        "heading": 174.01,
+        "pitch": 2.0
+      },
+      "view": "practice-yard"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.207",
+      "date": "2026-12-26",
+      "name": "the notice board, Krenstad",
+      "look": "It stands by the square, clear of the stalls.",
+      "eye": {
+        "lat": 14.801859,
+        "lon": 138.871384,
+        "height": 1.7,
+        "heading": 302.57,
+        "pitch": 2.0
+      },
+      "view": "notice-board"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.207",
+      "date": "2026-12-26",
+      "name": "Saddlers' Side, Naurd",
+      "look": "The city is known for its saddles: seven workshops stand together here.",
+      "eye": {
+        "lat": -11.204487,
+        "lon": -54.478044,
+        "height": 1.7,
+        "heading": 295.48,
+        "pitch": 2.0
+      },
+      "view": "specialty"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "the inn's doorstep, Taunmath",
+      "look": "Walk in at the open door of the Woolly Hedgehog, up the stair to the gallery and out again. This was tested without the game's camera, so watch how the camera follows inside.",
+      "eye": {
+        "lat": -20.838103,
+        "lon": -52.383409,
+        "height": 1.7,
+        "heading": 241.58,
+        "pitch": 2.0
+      },
+      "view": "inn-door"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "the inn's common room, Taunmath",
+      "look": "The hearth and the lamps light the room. Look for light that leaks through a wall and for gaps where the walls lean.",
+      "cam": "-20.8390132,-52.3838670,921.52,308.47,-3.00,65.0",
+      "view": "inn-room"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "Taunmath, a town on a hillside",
+      "look": "Benches, retaining walls and steps between the streets: no house may float or sink.",
+      "eye": {
+        "lat": -20.832639,
+        "lon": -52.390009,
+        "height": 1.7,
+        "heading": 47.55,
+        "pitch": 1.72
+      },
+      "view": "street-69-taunmath"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "Taunmath over the roofs",
+      "look": "Sagging ridges, thatch, shingle and turf, and the chimneys' smoke.",
+      "eye": {
+        "lat": -20.832707,
+        "lon": -52.384342,
+        "height": 13,
+        "heading": 90.74,
+        "pitch": -9.17
+      },
+      "view": "rooftop-69-taunmath"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "Grauvuth, a town on the plain",
+      "look": "For the frame rate at street level: the budget is 120 draws and 600,000 triangles for the settlement.",
+      "eye": {
+        "lat": 43.244188,
+        "lon": -88.927846,
+        "height": 1.7,
+        "heading": 194.94,
+        "pitch": 1.72
+      },
+      "view": "street-23-grauvuth"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "Krakoz, a city at the harbor",
+      "look": "The high street between shops. Walk on to the wall and its gates.",
+      "eye": {
+        "lat": 28.82007,
+        "lon": -163.517148,
+        "height": 1.7,
+        "heading": 343.56,
+        "pitch": 1.72
+      },
+      "view": "street-2-krakoz"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "Bedeirstad, a village at the harbor",
+      "look": "The street down to the sea.",
+      "eye": {
+        "lat": 42.53928,
+        "lon": -89.644236,
+        "height": 1.7,
+        "heading": 213.66,
+        "pitch": 1.72
+      },
+      "view": "street-386-bedeirstad"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "Bonvurn, a village at a river ford",
+      "look": "The steepest of the ten: the village street in the gorge.",
+      "eye": {
+        "lat": -34.776007,
+        "lon": 177.533954,
+        "height": 1.7,
+        "heading": 90.39,
+        "pitch": 1.72
+      },
+      "view": "street-881-bonvurn"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "Thorfek, a hamlet at a river ford",
+      "look": "A lane and a few houses. The lane's edge is jagged where its bench is narrower than the terrain's 6 m samples.",
+      "eye": {
+        "lat": -15.766627,
+        "lon": -47.944178,
+        "height": 1.7,
+        "heading": 61.46,
+        "pitch": 1.72
+      },
+      "view": "street-12691-thorfek"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "Teikest, a hamlet on the plain",
+      "look": "Farmhouses and gardens round one street.",
+      "eye": {
+        "lat": 44.342484,
+        "lon": 95.686356,
+        "height": 1.7,
+        "heading": 254.34,
+        "pitch": 1.72
+      },
+      "view": "street-3154-teikest"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "Krenstad, a city in the mountains",
+      "look": "The heaviest view of the ten, at about 820,000 triangles: check the frame rate here too. The valley floor is nearly level, so there are few benches.",
+      "eye": {
+        "lat": 14.796149,
+        "lon": 138.872631,
+        "height": 1.7,
+        "heading": 201.12,
+        "pitch": 1.72
+      },
+      "view": "street-5-krenstad"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "Krunness, a village in the mountains",
+      "look": "The high street under its trees, toward the green. Look at how the houses' stone bases meet the slope.",
+      "eye": {
+        "lat": 55.020331,
+        "lon": -127.030035,
+        "height": 1.7,
+        "heading": 284.06,
+        "pitch": 1.72
+      },
+      "view": "street-840-krunness"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.190",
+      "date": "2026-12-25",
+      "name": "Bradrei, a village on a hillside",
+      "look": "The green and its tree at the end of the street.",
+      "eye": {
+        "lat": 52.889617,
+        "lon": -143.430274,
+        "height": 1.7,
+        "heading": 254.82,
+        "pitch": 1.72
+      },
+      "view": "street-480-bradrei"
+    },
+    {
       "seed": "4",
       "package": "WP-2.6",
       "date": "2026-12-18",

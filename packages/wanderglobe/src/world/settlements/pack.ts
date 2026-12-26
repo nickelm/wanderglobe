@@ -15,6 +15,7 @@
 import * as exact from '../../core/exact';
 import { pointInPoly, segDist, SpatialHash } from './geom';
 import { Ground, STREET_HALF_WIDTH } from './types';
+import type { GrownPlan } from './grown/types';
 import type { CandidatePlace, Landmark, Pad, SettlementPlan, Style, Tier, TownWall } from './types';
 
 export const BUILDING_FIELDS = 16;
@@ -57,6 +58,11 @@ export interface PackedPlan {
   maskY0: number;
   maskNx: number;
   maskNy: number;
+  /**
+   * The plan itself where the grown generator made it (P-065), without what the arrays hold: its
+   * `buildings`, `blocks` and `parcels` are empty.
+   */
+  grown?: GrownPlan;
 }
 
 /** Edge of a built-mask cell (m). */
@@ -286,7 +292,12 @@ export function packPlan(p: SettlementPlan): PackedPlan {
     pads: p.pads,
     bounds: [x0, y0, x1, y1] as [number, number, number, number],
   };
-  return { ...packed, ...builtMask(packed) };
+  const grown = (p as Partial<GrownPlan>).grown;
+  return {
+    ...packed,
+    ...builtMask(packed),
+    ...(grown ? { grown: { ...p, grown, buildings: [], blocks: [], parcels: [] } } : {}),
+  };
 }
 
 /** The transfer list of a packed plan. */
