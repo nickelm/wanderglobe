@@ -111,5 +111,35 @@
       "pitch": -2.98,
       "height": 3
     }
+  },
+  {
+    "name": "vekrur-path",
+    "seed": "4",
+    "at": "Raprol",
+    "peak": "Mount Vekrur",
+    "day": 345,
+    "pose": {
+      "lat": 36.798415,
+      "lon": 174.218804,
+      "heading": 343.93,
+      "pitch": 18.19,
+      "height": 1.7
+    },
+    "low": 25
+  },
+  {
+    "name": "vekrur-far",
+    "seed": "4",
+    "at": "Raprol",
+    "peak": "Mount Vekrur",
+    "day": 345,
+    "pose": {
+      "lat": 36.863768,
+      "lon": 174.329697,
+      "heading": 126.7,
+      "pitch": 22.95,
+      "height": 1.7
+    },
+    "low": 25
   }
 ]
