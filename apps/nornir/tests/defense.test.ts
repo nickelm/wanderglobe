@@ -123,6 +123,13 @@ describe('what a class brings', () => {
     ).toBeUndefined();
   });
 
+  it('evades from every side as a light tank alone, from its first rank on', () => {
+    const around = (id: (typeof CLASS_IDS)[number], level: number) =>
+      guardOf({ class: id, level }, { weapons: [], shield: false }).evadesAround ?? false;
+    expect(CLASS_IDS.filter((id) => around(id, 50))).toEqual(['lightTank']);
+    expect([around('lightTank', 6), around('lightTank', 7)]).toEqual([false, true]);
+  });
+
   it('counts plain clothes as the heaviest armor it may wear, and none as heavier', () => {
     expect(armorWorn({ class: 'tank', level: 30 }, 'cloth')).toBe('plate');
     expect(armorWorn({ class: 'tank', level: 30 }, 'leather')).toBe('leather');
@@ -201,7 +208,11 @@ describe('a blow in the fight', () => {
     const behind = ring(g, { behind: true });
     behind.run(300);
     expect(reasons(behind)).toEqual(new Set(['missed']));
-    const shaped = ring(g);
+    // A light tank evades from every side, and does no more than that behind it; not in its shape.
+    const around = ring({ ...g, evadesAround: true }, { behind: true });
+    around.run(300);
+    expect(reasons(around)).toEqual(new Set(['evaded', 'missed']));
+    const shaped = ring({ ...g, evadesAround: true });
     new ShapeClock(SHAPE_RULE, shaped.c.get('b')).take(0, 'bear');
     shaped.run(300);
     expect(reasons(shaped)).toEqual(new Set(['missed']));

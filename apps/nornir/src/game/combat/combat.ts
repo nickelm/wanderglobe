@@ -55,7 +55,7 @@
  *   that many seconds (the training dummy); the player waits for its host's `revive`.
  *
  * - **Avoiding a blow** (WP-2.196; `../rules/defense.ts`). As a blow lands on one that has a guard
- *   (`FighterSpec.guard`), it may be evaded, parried or blocked, in that order and only from before,
+ *   (`FighterSpec.guard`), it may be evaded, parried or blocked, in that order and only from before (a light tank evades from every side),
  *   or miss. One in a bärsärk's shape does none of the first three (`unguarded`). A blow that comes to
  *   nothing so has done nothing at all, and the style that went with it is paid for all the same.
  *   One that lands is the lighter for armor and level (`armorFactor`).
@@ -948,8 +948,10 @@ export class Combat {
     if (!luck || !guard) return null;
     const falls = (chance: number) => chance > 0 && luck.nextFloat() < chance;
     const { made } = swing;
-    if (!to.unguarded && this.offFacing(to, from) <= DEFENSE.arc / 2 + EPS) {
+    const before = this.offFacing(to, from) <= DEFENSE.arc / 2 + EPS;
+    if (!to.unguarded && (before || guard.evadesAround))
       if (falls(evadeChance(guard, made))) return 'evaded';
+    if (!to.unguarded && before) {
       if (falls(parryChance(guard, made, this.attackers(to)))) return 'parried';
       if (guard.block && this.meets(to, from, guard.block.attackers))
         if (falls(blockChance(guard, made))) return 'blocked';

@@ -37,6 +37,10 @@ export function ranksAt({ class: id, level }: Build): Partial<Record<LineId, num
 export const evasionAt = ({ class: id, level }: Build): number =>
   CLASSES[id].abilities.find((a) => a.id === 'evasion')?.at.filter((l) => l <= level).length ?? 0;
 
+/** Whether it evades from every side by a level, not only from before (D-1247). */
+export const evadesAround = ({ class: id, level }: Build): boolean =>
+  CLASSES[id].abilities.some((a) => a.id === 'advancedEvasion' && a.at[0] <= level);
+
 /** How many attackers its shield stops: a large one three, a medium one two, a small one one. */
 const attackersAt = ({ class: id, level }: Build): number =>
   !CLASSES[id].lines.includes('shield') ? 1 : level >= 10 ? 3 : 2;
@@ -73,6 +77,7 @@ export function guardOf(of: Build, { weapons, shield, armor = 'cloth' }: Worn): 
     dexterity,
     quickness,
     evade: evasionAt(of),
+    ...(evadesAround(of) ? { evadesAround: true } : {}),
     ...(armed && ranks.parry !== undefined ? { parry: ranks.parry } : {}),
     ...(shield ? { block: { rank: ranks.shield ?? 0, attackers: attackersAt(of) } } : {}),
     armor: { weight: armor, level: of.level },

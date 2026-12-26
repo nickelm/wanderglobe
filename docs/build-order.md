@@ -3694,7 +3694,7 @@ Nornir, after WP-2.199 (P-066, part B). _Files:_ `apps/nornir/src/game/rules/def
 
 **Done when:** a blow is evaded, parried, blocked or missed by the original's chances, and one that lands is lighter for armor; class, level, people, weapon, shield and armor decide it, for the player and for foes alike; a bärsärk in its shape has no guard; the page says what came of a blow and the figure moves for it; what the sources do not say is written down; tests; `npm run check` passes.
 
-**Built 2026-12-26; waits for sign-off.** D-1242 holds by "Just DAoC"; D-1243 to D-1246 are open.
+**Built and signed off 2026-12-26** (Niklas: "Accept as recommended, proceed."). D-1242 to D-1247 hold; the last, that a bärsärk evades from every side, came with the sign-off.
 
 - **The rules** are pure functions with one table (`DEFENSE`, `ARMOR`). `Combat` asks them as a blow lands. Their dice are a stream of their own, so the damage rolls draw as before. A dummy has no guard: every blow lands on it.
 - **At level 30**, a huskarl with a shield parries 14% and blocks 18%; a bärsärk evades 16% and parries 7%; a lönnmördare evades 27%.

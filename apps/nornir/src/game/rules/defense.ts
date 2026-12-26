@@ -11,7 +11,8 @@
  *     armor  = (20 + its factor) / (1 − what it absorbs)
  *
  * They are asked in that order, each by a draw of its own. Against a weapon in each hand a quarter of
- * evasions and blocks fail. Only a blow from before is evaded, parried or blocked.
+ * evasions and blocks fail. Only a blow from before is parried or blocked,
+ * or evaded, but by one with the advanced evasion, who evades from every side.
  */
 import type { SwingMade } from './swing';
 import { WEAPONS } from './numbers';
@@ -38,6 +39,8 @@ export interface Guard {
   quickness?: number;
   /** Ranks of evasion; none left out. */
   evade?: number;
+  /** It evades from every side, as the original's light tanks do; others only from before. */
+  evadesAround?: boolean;
   /** The rank of parrying, for one that can and holds a weapon to do it with. */
   parry?: number;
   /** The rank with a shield and how many attackers it stops, for one that has it in hand. */
