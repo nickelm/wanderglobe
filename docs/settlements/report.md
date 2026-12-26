@@ -116,7 +116,7 @@ One of the two boards in a town hangs in the guild hall. Hamlets may have a forg
 
 ## What was built
 
-The figures in this section and the next are from WP-2.190. The guild hall and the smithies have since changed the counts slightly.
+The figures in this section and the next are from WP-2.190; the guild hall and the smithies have since changed them a little. The draw calls below are new, except the vistas.
 
 | Settlement | Kind                | People | Founded at  | Buildings | Of them homes | Streets | Flights of steps | Retaining walls | Steepest street | Tallest exposed lower story |
 | ---------- | ------------------- | ------ | ----------- | --------- | ------------- | ------- | ---------------- | --------------- | --------------- | --------------------------- |
@@ -158,18 +158,18 @@ The settlement's own draws in view, with its shadow pass, at 960 × 576. My work
 
 | Settlement | Street    | Rooftop   | Vista     |
 | ---------- | --------- | --------- | --------- |
-| Taunmath   | 75 / 595k | 78 / 673k | 28 / 233k |
-| Bradrei    | 79 / 534k | 80 / 561k | 29 / 168k |
-| Krakoz     | 76 / 637k | 77 / 863k | 31 / 461k |
-| Bedeirstad | 70 / 400k | 69 / 429k | 27 / 143k |
-| Bonvurn    | 70 / 422k | 66 / 379k | 26 / 147k |
+| Taunmath   | 77 / 604k | 76 / 655k | 28 / 233k |
+| Bradrei    | 80 / 536k | 82 / 576k | 29 / 168k |
+| Krakoz     | 77 / 681k | 69 / 880k | 31 / 461k |
+| Bedeirstad | 68 / 400k | 68 / 430k | 27 / 143k |
+| Bonvurn    | 71 / 422k | 67 / 379k | 26 / 147k |
 | Thorfek    | 36 / 50k  | 36 / 73k  | 25 / 27k  |
-| Grauvuth   | 72 / 602k | 84 / 749k | 24 / 204k |
-| Teikest    | 56 / 168k | 51 / 143k | 28 / 49k  |
-| Krenstad   | 79 / 820k | 77 / 880k | 34 / 493k |
-| Krunness   | 74 / 423k | 72 / 432k | 27 / 168k |
+| Grauvuth   | 74 / 603k | 84 / 745k | 24 / 204k |
+| Teikest    | 60 / 170k | 56 / 145k | 28 / 49k  |
+| Krenstad   | 78 / 816k | 75 / 869k | 34 / 493k |
+| Krunness   | 74 / 423k | 73 / 435k | 27 / 168k |
 
-The towns meet the target at street level, within rounding, and pass it over the roofs. The two cities pass it everywhere but in the vistas, by up to 280,000 triangles over the roofs of Krenstad. I kept the look and wrote the measured figures into `visual-style.md`; I also raised the limit in `tests/gpu/kitScene.test.ts` from 600,000 to 750,000, since its stage packs houses more tightly than any real town. Their distant houses and shadows cost the most, so if a GPU struggles, shorten `GROWN_RANGES.far` first. With terrain, trees and water, the street frame of Krenstad comes to about 1.1 million triangles.
+The towns meet the target at street level, within rounding, and pass it over the roofs. The two cities pass it everywhere but in the vistas, by up to 280,000 triangles over the roofs of Krakoz. I kept the look and wrote the measured figures into `visual-style.md`; I also raised the limit in `tests/gpu/kitScene.test.ts` from 600,000 to 750,000, since its stage packs houses more tightly than any real town. Their distant houses and shadows cost the most, so if a GPU struggles, shorten `GROWN_RANGES.far` first. With terrain, trees and water, the street frame of Krenstad comes to about 1.1 million triangles.
 
 Within 30 m a house is drawn in full, merged by 16 m cells, with its doors, windows and props instanced. To 105 m it is merged with fewer details by 32 m cells, to 600 m it is a plain shell in cells of 256 m, and beyond that a box. Distant trees are impostors.
 
