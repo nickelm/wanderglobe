@@ -42,10 +42,10 @@ function fights(id: string, opts: { away?: boolean } = {}, count = 1) {
 /** The share won, the time (s) and the health left of 600. */
 type Row = readonly [won: number, time: number, left: number];
 const NOW: Record<string, Row> = {
-  'rovare human': [1, 13.6, 420],
+  'rovare human': [1, 14.4, 420],
   'rovare dvarg': [1, 18.1, 329],
   'rovare alv': [1, 11, 475],
-  'rovare vatte': [1, 14, 483],
+  'rovare vatte': [1, 14.3, 483],
   'rovare troll': [1, 12.6, 337],
   'barsark human': [0.975, 11.7, 315],
   'barsark dvarg': [0.975, 12.5, 280],
@@ -119,10 +119,10 @@ describe('the fights with foes by class, level and people', () => {
  * with blows that miss (WP-2.196).
  */
 const PACKS: Record<string, { before: Row; now: Row }> = {
-  'two vargar': { before: [1, 5.2, 531], now: [1, 6, 543] },
-  'three vargar': { before: [1, 8.1, 405], now: [1, 10.1, 423] },
-  'four vargar': { before: [1, 12.3, 240], now: [0.97, 16.2, 245] },
-  'three under a jättevarg': { before: [0.75, 20.1, 123], now: [0.82, 24.6, 145] },
+  'two vargar': { before: [1, 5.2, 531], now: [1, 6.1, 543] },
+  'three vargar': { before: [1, 8.1, 405], now: [1, 10.1, 421] },
+  'four vargar': { before: [1, 12.3, 240], now: [0.95, 15, 275] },
+  'three under a jättevarg': { before: [0.75, 20.1, 123], now: [0.93, 23.9, 177] },
 };
 
 describe('the packs since the swings are slower', () => {

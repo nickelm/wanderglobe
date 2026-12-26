@@ -7574,7 +7574,7 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 ### D-1247 · 2026-12-26 · holds · A light tank evades from every side
 
-**Decided** (Niklas, 2026-12-26): "Light tanks have advanced evade; from all directions. But assassins have evade 7, whereas light tanks only have evade 3 iirc. No parry or [block] from behind." A bärsärk evades a blow from any side with its three ranks; a lönnmördare, with seven, and a bågskytt only one from before. Nobody parries or blocks one from behind. We found no source for the level at which the advanced evasion comes; ours is that of the first rank, 7. In its shape a bärsärk loses it with the rest.
+**Decided** (Niklas, 2026-12-26): "Light tanks have advanced evade; from all directions. But assassins have evade 7, whereas light tanks only have evade 3 iirc. No parry or [block] from behind." A bärsärk evades a blow from any side with its three ranks; a lönnmördare, with seven, and a bågskytt only one from before. Nobody parries or blocks one from behind. We found no source for the level at which the advanced evasion comes; ours is that of the first rank, 7. In its shape a bärsärk loses it with the rest. It tells most against a pack: a jättevarg with three vargar is beaten in 93 of 100 scripted fights in place of 82.
 
 ## Decisions on P-067, footpaths that crisscross the land
 
