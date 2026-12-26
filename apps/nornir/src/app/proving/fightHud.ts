@@ -29,6 +29,8 @@
  */
 import type { Vec3d } from '@nickelm/wanderglobe/core';
 import { ABILITY_IDS, isStyle } from '../../game/combat';
+import { CLASSES } from '../../game/classes';
+import type { Build } from '../../game/classes';
 import type { AbilityId, Combat, CombatEvent, Fighter, SwingState } from '../../game/combat';
 import { abilityLook, hitWords, styleColor, swingLook } from './styleText';
 import { swingsOtherwise, swingWords } from './swingText';
@@ -97,6 +99,7 @@ export class FightHud {
   private readonly playerVigor: Bar;
   private readonly combatFlag: HTMLDivElement;
   private readonly playerSwing: SwingLines;
+  private readonly className = document.createTextNode('You');
   private readonly swingLine: HTMLDivElement;
   private readonly swingFill: HTMLDivElement;
   private readonly targetFrame: HTMLDivElement;
@@ -124,7 +127,7 @@ export class FightHud {
     const frames = div('pg-frames');
     const me = div('pg-unit');
     const meName = div('pg-unit-name');
-    meName.textContent = 'You';
+    meName.append(this.className);
     this.combatFlag = div('pg-flag');
     meName.appendChild(this.combatFlag);
     this.playerHealth = new Bar('pg-health');
@@ -242,6 +245,11 @@ export class FightHud {
           break;
       }
     }
+  }
+
+  /** Says what the player is over its bars. */
+  setClass({ class: id, level }: Pick<Build, 'class' | 'level'>): void {
+    this.className.textContent = `You, ${CLASSES[id].name.one} ${level}`;
   }
 
   /** Redraws the frames, the bar, the refusal and the numbers; `now` in the page's seconds. */

@@ -71,13 +71,14 @@ import type { CharacterGround, CharacterTuning } from '../character/controller';
 import { peopleById } from '../character/peoples';
 import type { People } from '../character/peoples';
 import type { Combat, CombatEvent, Fighter, FighterSpec } from '../combat';
+import { build } from '../classes';
 import { attributesOf, weaponSwing } from '../rules';
 import type { SwingSpec, WeaponTypeId } from '../rules';
 import type { FoeEvent, FoeMood, FoeState } from './events';
 import { foeKind, kindLabel } from './kinds';
 import type { FoeKind, FoeKindId } from './kinds';
 import { foeAppearance, foeShape, foeWeapons } from './looks';
-import { FOES, foeVariant } from './numbers';
+import { FOES, foeBuild, foeVariant } from './numbers';
 import type { FoeNumbers, FoeVariant } from './numbers';
 import { FOE_OVERLAYS } from './overlays';
 import { along, drive, offset, toward, towardDir, turnTo } from './steer';
@@ -155,6 +156,8 @@ export interface SpawnOptions {
   count?: number;
   /** The people of their bodies, one of the kind's; left out, its usual one or a drawn one. */
   people?: string;
+  /** Their level, for a kind that has a class; the row's if left out. */
+  level?: number;
   /** The radius (m) round the home that is the group's ruin (the draug's); none if left out. */
   ruin?: number;
 }
@@ -324,7 +327,12 @@ export function foeSwing(
   if ('interval' in blow) return { ...blow, ...swing };
   if (weapons.length === 0) throw new Error('foes: a weapon’s blow without a weapon');
   const { perSecond } = blow;
-  return weaponSwing({ weapons, attributes: attributesOf(people?.id), perSecond }, swing);
+  const { class: of, level } = n;
+  const attributes =
+    of && level
+      ? build({ class: of, level, people: people?.id }).attributes
+      : attributesOf(people?.id);
+  return weaponSwing({ weapons, attributes, perSecond }, swing);
 }
 
 /** The body's tuning from a row and a capsule: the player's own rules, without jump or swim. */
@@ -425,7 +433,12 @@ export class Foes {
     const people = k.peoples ? peopleById(peopleId!) : null;
     if (k.peoples && !people) throw new Error(`foes: no people ${String(peopleId)}`);
     const variant = foeVariant(kind, people?.id, usual);
-    const n: FoeNumbers = this.numbers.variants[variant];
+    const row: FoeNumbers = this.numbers.variants[variant];
+    if (opts.level && !(row.class && people)) throw new Error(`foes: ${variant} has no level`);
+    const n: FoeNumbers =
+      opts.level && row.class && people
+        ? { ...row, ...foeBuild(row.class, opts.level, people.id) }
+        : row;
     const size = Math.max(
       n.group.min,
       Math.min(n.group.max, Math.round(opts.count ?? n.group.usual)),

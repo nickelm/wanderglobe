@@ -22,6 +22,9 @@
  * a line over the bar fills until the next swing, and another weapon or people (the row _Character_)
  * changes it from the next swing on.
  *
+ * The class (WP-2.195, P-066): the panel's row _Class_ has the player one of the seven at a level
+ * from 20 to 100. Health and blows follow from class, level and people, as the foes' do.
+ *
  * Styles with the swing (WP-2.173, D-1067), a rule on trial beside today's: the panel's row _Styles_
  * or `?styles=swing`. 1 and 2 then hold _Strike_ or _Hamstring cut_ for the next swing, the same
  * again lets it go and the other takes its place; the button shows what is held, the line takes its
@@ -79,7 +82,8 @@
  * and `?night=1` starts after sunset; `?shape=bear`, `?shape=stag` or `?shape=wolf.black` draws the
  * character in a shape (P-056), in a coat after a dot, to look at: it moves and fights as before,
  * so its hits have no shape's mark; `?styles=swing` has the styles go with the swing and
- * `?styles=once` strike at once, as without it; `?fresh` begins a new attempt instead of resuming
+ * `?styles=once` strike at once, as without it; `?class=tank` and `?level=80` make the player one of
+ * that class (`CLASS_IDS`) and level, a bärsärk of 60 without them, and are not saved; `?fresh` begins a new attempt instead of resuming
  * the last (so do `?at=`, `?wolves=`, `?foes=`, `?night=` and the wardrobe's `?people=`, `?frame=`,
  * `?weapon=` and `?armor=`, which a resume would undo); `?timescale=k` runs the page's clock at k
  * times real time (0 stops it); `?wolf=blocky` draws the blocky stand-in instead of Quaternius's
@@ -109,6 +113,7 @@ import { ProvingPanel } from './panel';
 import { ProvingPlayer } from './player';
 import { actionRows } from './actions';
 import { panelButton, rowLabel } from './rows';
+import { classOf, classRow } from './classRow';
 import { styleRow } from './styleRow';
 import { abilityHelp, abilityHelpTouch, stylesOf, withStyles } from './styleText';
 import { peopleById } from '../../game/character/peoples';
@@ -259,6 +264,7 @@ async function start(): Promise<void> {
   const dressed = changed(currentCharacter(), wardrobeOf(query));
   if (dressed !== currentCharacter()) setCurrentCharacter(dressed);
   // Its weapon and its people make its swing, whoever changes them: a button, a load, the creator's.
+  fight.train(classOf(query));
   fight.arm(currentCharacter());
   onCharacterChange((c) => fight!.arm(c));
   // One surface for the page's characters, the hero and the foes: one material, one set of
@@ -474,6 +480,7 @@ async function start(): Promise<void> {
   const menu = new ActionMenu(hero.player, notNow);
   for (const r of actionRows(hero.player, notNow)) panel.addRow(r);
   // When a style strikes (WP-2.173): both rules, until one is settled.
+  panel.addRow(classRow(fight));
   panel.addRow(styleRow(fight.combat));
 
   // ---- Saving (WP-2.130): the attempt's slot in the saves' store, the autosave and the quiet.

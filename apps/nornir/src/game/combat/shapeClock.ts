@@ -35,7 +35,7 @@ export const STAG_RULE: ShapeRule = { lasts: 30, every: 1800 };
 
 /**
  * What the stag multiplies a huskarl's full health by, from which level on: the original's four
- * ranks at twice its levels (D-1201, D-1205). Nobody has a level yet, so its gift is the first.
+ * ranks at twice its levels (D-1201, D-1205). Whoever has no level has the first.
  */
 export const STAG_HEALTH = [
   { level: 30, hale: 1.2 },
@@ -80,6 +80,17 @@ export const SHAPE_GIFTS: Readonly<Record<string, ShapeGift>> = {
   stag: { critical: false, hale: STAG_HEALTH[0].hale },
 };
 
+/**
+ * The gift of a shape at its bearer's level: the stag's grows by its ranks and is none below the
+ * first, the others are the same at every level. Without a level, `SHAPE_GIFTS` as it stands.
+ */
+export function shapeGift(shape: string, level?: number): ShapeGift {
+  const gift = SHAPE_GIFTS[shape];
+  if (shape !== 'stag' || level === undefined) return gift;
+  const rank = STAG_HEALTH.findLast((r) => level >= r.level);
+  return { ...gift, hale: rank?.hale ?? 1 };
+}
+
 /** Clock comparisons forgive this much (s): a sum of fixed steps drifts by less. */
 const EPS = 1e-9;
 
@@ -93,6 +104,8 @@ export class ShapeClock {
   constructor(
     readonly rule: ShapeRule,
     private readonly fighter: ShapeBearer,
+    /** Its bearer's level, for a gift that grows; left out where it has none. */
+    private readonly level?: number,
   ) {}
 
   /** Whether it may be taken at `at`: now, or a moment ahead that a roar leads up to. */
@@ -125,7 +138,7 @@ export class ShapeClock {
     this.takenAt = now;
     this.on = true;
     const f = this.fighter;
-    Object.assign(f, NO_SHAPE, IN_SHAPE, SHAPE_GIFTS[shape]);
+    Object.assign(f, NO_SHAPE, IN_SHAPE, shapeGift(shape, this.level));
     f.health += (f.hale - 1) * f.spec.health;
     return true;
   }

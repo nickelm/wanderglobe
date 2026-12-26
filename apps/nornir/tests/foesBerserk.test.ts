@@ -281,14 +281,13 @@ describe('bärsärk: the rage', () => {
       'as it is': now,
     });
     expect(guarded.raged).toBeGreaterThan(before.raged);
-    // The guard and the health were set for a player's blow of 22 every 2.4 s, when it raged for
-    // 4.2 s here. One of 32 every 3.5 s falls just after the roar, and most fights end with it:
-    // what the health still gives is that the shortest rage is longer. With 235 in place of 215 it
-    // rages about as long as it did (D-1065).
+    // The guard was set for a player's blow of 22 every 2.4 s. One of 32 every 3.5 s falls just after
+    // the roar: what the health gives is that the shortest rage is longer. Its health is what its
+    // level gives it, 202, and no longer a figure of its own (D-1216).
     expect(now.raged).toBeGreaterThanOrEqual(guarded.raged);
     expect(now.least).toBeGreaterThan(2 * guarded.least);
-    expect(now.most).toBeGreaterThan(2 * guarded.most);
-    expect(now.least).toBeGreaterThan(2.5);
+    expect(now.most).toBeGreaterThan(1.5 * guarded.most);
+    expect(now.least).toBeGreaterThan(1.2);
     expect(now.blows).toBeGreaterThan(0.75);
   });
 
@@ -505,24 +504,21 @@ describe('bärsärk: spent, and calm again', () => {
     // One falls to a player who keeps striking through its roar, before its rage has cost much.
     expect(one.every((r) => r.won && r.killed === 1 && r.fled === 0)).toBe(true);
     expect(mean(one.map((r) => r.time))).toBeLessThan(10);
-    // Two: the second rages on the player while the first is fought. With 235 health in place of
-    // 215 each, and a reach as long as the player's, they win two fights in five (D-1065).
-    expect(two.filter((r) => r.won).length).toBeGreaterThanOrEqual(8);
+    // Two of one's own level, the second raging while the first is fought, are more than one player
+    // can stand against: it wins one fight in twenty, and fells the first in most (WP-2.195).
+    expect(two.filter((r) => r.won).length).toBeLessThanOrEqual(5);
+    expect(mean(two.map((r) => r.killed))).toBeGreaterThan(0.5);
     expect(mean(two.map((r) => r.blows))).toBeGreaterThan(2 * mean(one.map((r) => r.blows)));
     expect(mean(two.map((r) => r.lowest))).toBeLessThan(mean(one.map((r) => r.lowest)) - 30);
   });
 
-  it('is a fight that can be won against one of any people, though a troll’s wins as often as not', () => {
-    const lost = (people: string) => {
+  it('is a fight that is won against one of any people at the player’s level', () => {
+    for (const people of ['human', 'dvarg', 'alv', 'vatte', 'troll']) {
       const rs = Array.from({ length: 20 }, (_, k) =>
         scriptedFight('barsark', { people, count: 1 }, 1983, k + 1, { pursue: true }),
       );
-      return rs.filter((r) => !r.won).length / rs.length;
-    };
-    // One who strikes on beats every one but the troll, whom it beats about every other time.
-    for (const p of ['human', 'dvarg', 'alv', 'vatte']) expect(lost(p), p).toBe(0);
-    expect(lost('troll')).toBeGreaterThan(0.1);
-    expect(lost('troll')).toBeLessThan(0.7);
+      expect(rs.filter((r) => !r.won).length, people).toBeLessThanOrEqual(1);
+    }
   });
 
   describe('the shape', () => {

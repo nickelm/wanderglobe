@@ -25,6 +25,7 @@ import {
   FOES,
   foeShape,
   foeStyle,
+  foeBuild,
   foeVariant,
   isFoeKind,
   kindLabel,
@@ -56,7 +57,6 @@ import { WOLVES } from '../src/game/wolves';
 import { foesArena, testLayout } from './foesArena';
 
 const SEED = 1983;
-const perSecond = (n: FoeNumbers) => ('perSecond' in n.blow ? n.blow.perSecond : NaN);
 const DEG = Math.PI / 180;
 const ROOT = join(import.meta.dirname, '..');
 const stub = stubPartCatalog();
@@ -252,44 +252,50 @@ describe('foe numbers: one table', () => {
     expect(() => foeVariant('varg')).toThrow(/no numbers/);
   });
 
-  it('has the proposed numbers of each row', () => {
+  it('has each of a people at a class and a level, and its health and damage from them', () => {
     const line = (n: FoeNumbers) => [
+      n.class ?? null,
+      n.level ?? null,
       n.health,
-      ...('perSecond' in n.blow ? [n.blow.perSecond] : [...n.blow.damage, n.blow.interval]),
+      ...('perSecond' in n.blow
+        ? [+n.blow.perSecond.toFixed(1)]
+        : [...n.blow.damage, n.blow.interval]),
       n.swing.windup,
       n.stand,
       Math.round(n.swing.arc / DEG),
       n.speed.chase,
     ];
+    const BARSARKAR = {
+      '': ['lightTank', 60, 202, 7.8, 0.5, 1.4, 120, 7.5],
+      '.dvarg': ['lightTank', 60, 255, 7.8, 0.7, 1.3, 120, 7.5],
+      '.alv': ['lightTank', 60, 149, 7.8, 0.4, 1.8, 120, 7.5],
+      '.vatte': ['lightTank', 20, 66, 3.2, 0.45, 1, 120, 7.5],
+      '.troll': ['lightTank', 60, 229, 7.8, 0.8, 2.2, 120, 7.5],
+    };
+    // The three in a hamn that rages differ in it alone.
+    const raging = ['barsark', 'ulvhedin', 'galtbarsark'].flatMap((k) =>
+      Object.entries(BARSARKAR).map(([p, l]) => [k + p, l]),
+    );
     expect(Object.fromEntries(rows.map(([id, n]) => [id, line(n)]))).toEqual({
-      rovare: [110, 6.8, 0.5, 1.4, 120, 7.5],
-      'rovare.dvarg': [180, 7.5, 0.7, 1.3, 120, 7.5],
-      'rovare.alv': [95, 7.1, 0.4, 1.8, 120, 7.5],
-      'rovare.vatte': [40, 3.3, 0.45, 1, 120, 7.5],
-      'rovare.troll': [280, 8.3, 0.8, 2.2, 120, 7.5],
-      barsark: [235, 6.4, 0.5, 1.4, 120, 7.5],
-      'barsark.dvarg': [350, 6.6, 0.7, 1.3, 120, 7.5],
-      'barsark.alv': [185, 5.1, 0.4, 1.8, 120, 7.5],
-      'barsark.vatte': [80, 2.4, 0.45, 1, 120, 7.5],
-      'barsark.troll': [380, 8.2, 0.8, 2.2, 120, 7.5],
-      ulvhedin: [245, 6.7, 0.5, 1.4, 120, 7.5],
-      'ulvhedin.dvarg': [370, 6.9, 0.7, 1.3, 120, 7.5],
-      'ulvhedin.alv': [195, 5.4, 0.4, 1.8, 120, 7.5],
-      'ulvhedin.vatte': [85, 2.5, 0.45, 1, 120, 7.5],
-      'ulvhedin.troll': [400, 8.6, 0.8, 2.2, 120, 7.5],
-      galtbarsark: [315, 6.7, 0.5, 1.4, 120, 7.5],
-      'galtbarsark.dvarg': [475, 6.9, 0.7, 1.3, 120, 7.5],
-      'galtbarsark.alv': [250, 5.4, 0.4, 1.8, 120, 7.5],
-      'galtbarsark.vatte': [110, 2.5, 0.45, 1, 120, 7.5],
-      'galtbarsark.troll': [515, 8.6, 0.8, 2.2, 120, 7.5],
-      huskarl: [235, 6.7, 0.5, 1.4, 120, 7.5],
-      'huskarl.dvarg': [350, 6.9, 0.7, 1.3, 120, 7.5],
-      'huskarl.alv': [185, 5.3, 0.4, 1.8, 120, 7.5],
-      'huskarl.vatte': [80, 2.5, 0.45, 1, 120, 7.5],
-      'huskarl.troll': [380, 8.6, 0.8, 2.2, 120, 7.5],
-      draug: [260, 7.5, 1, 2, 150, 3.2],
-      bjara: [18, 3, 5, 1.5, 0.4, 0.2, 120, 7.5],
+      rovare: ['lightTank', 40, 134, 5.5, 0.5, 1.4, 120, 7.5],
+      'rovare.dvarg': ['lightTank', 40, 170, 5.5, 0.7, 1.3, 120, 7.5],
+      'rovare.alv': ['lightTank', 40, 99, 5.5, 0.4, 1.8, 120, 7.5],
+      'rovare.vatte': ['lightTank', 14, 51, 2.5, 0.45, 1, 120, 7.5],
+      'rovare.troll': ['lightTank', 40, 152, 5.5, 0.8, 2.2, 120, 7.5],
+      ...Object.fromEntries(raging),
+      huskarl: ['tank', 60, 213, 8.2, 0.5, 1.4, 120, 7.5],
+      'huskarl.dvarg': ['tank', 60, 266, 8.2, 0.7, 1.3, 120, 7.5],
+      'huskarl.alv': ['tank', 60, 160, 8.2, 0.4, 1.8, 120, 7.5],
+      'huskarl.vatte': ['tank', 30, 93, 4.6, 0.45, 1, 120, 7.5],
+      'huskarl.troll': ['tank', 60, 239, 8.2, 0.8, 2.2, 120, 7.5],
+      draug: [null, null, 260, 7.5, 1, 2, 150, 3.2],
+      bjara: [null, null, 18, 3, 5, 1.5, 0.4, 0.2, 120, 7.5],
     });
+    for (const [id, n] of rows) {
+      if (!n.class) continue;
+      const people = id.split('.')[1] ?? 'human';
+      expect(n, id).toMatchObject(foeBuild(n.class, n.level!, people));
+    }
     const r = FOES.variants.rovare;
     expect([r.aggro.day, r.aggro.night, r.shout, r.group.assist]).toEqual([16, 20, 0.8, 20]);
     expect([r.flee.below, r.flee.for, r.leash, r.rest.calm, r.gone]).toEqual([
@@ -307,58 +313,32 @@ describe('foe numbers: one table', () => {
       'huskarl.troll',
     ]);
     // A bärsärk is to its people's rövare what the människa is to hers: as it moves, sees, reaches
-    // and winds up, it is of its people, with more health. Calm it does about as much a second, or
-    // less: its rage has the rest (WP-2.172).
+    // and winds up, it is of its people, and farther along.
     for (const p of ['', '.dvarg', '.alv', '.vatte', '.troll'] as const) {
       const n: FoeNumbers = FOES.variants[`barsark${p}`];
       const robber: FoeNumbers = FOES.variants[`rovare${p}`];
       for (const k of ['speed', 'accel', 'turnRate', 'body', 'aggro', 'flee', 'slot'] as const)
         expect(n[k], `${p} ${k}`).toEqual(robber[k]);
       expect(n.swing, `${p} swing`).toEqual(robber.swing);
-      const share = perSecond(n) / perSecond(robber);
-      expect(share, p).toBeGreaterThan(0.7);
-      expect(share, p).toBeLessThan(1.05);
-      const more = n.health / robber.health;
-      if (p === '.troll') expect(more).toBeCloseTo(1.36, 2);
-      else if (p === '') expect(more).toBeCloseTo(235 / 110, 2);
-      else expect(Math.abs(more - 1.95)).toBeLessThan(0.06);
-    }
-    // An ulvhedin is its people's bärsärk in all but its health and its damage a second, each one
-    // share of the bärsärk's for all (the second since WP-2.172).
-    for (const p of ['', '.dvarg', '.alv', '.vatte', '.troll'] as const) {
-      const { health, blow, ...wolf }: FoeNumbers = FOES.variants[`ulvhedin${p}`];
-      const { health: bear, blow: calm, ...rest }: FoeNumbers = FOES.variants[`barsark${p}`];
-      expect(wolf, p).toEqual(rest);
-      expect(Math.abs(health - 1.05 * bear), p).toBeLessThanOrEqual(2.5);
-      const more =
-        'perSecond' in blow && 'perSecond' in calm && blow.perSecond - 1.05 * calm.perSecond;
-      expect(Math.abs(Number(more)), p).toBeLessThanOrEqual(0.05 + 1e-9);
-    }
-    // A galtbärsärk is its people's bärsärk in all but its health and its blow, and in when it is roused.
-    for (const p of ['', '.dvarg', '.alv', '.vatte', '.troll'] as const) {
-      const { health, blow, atOnce, ...boar }: FoeNumbers = FOES.variants[`galtbarsark${p}`];
-      const { health: bear, blow: heavy, ...rest }: FoeNumbers = FOES.variants[`barsark${p}`];
-      const dps = (b: FoeNumbers['blow']) => ('perSecond' in b ? b.perSecond : NaN);
-      expect(Math.abs(dps(blow) - 1.05 * dps(heavy)), p).toBeLessThanOrEqual(0.05 + 1e-9);
-      expect(boar, p).toEqual(rest);
-      expect(atOnce, p).toBe(true);
-      expect(Math.abs(health - 1.35 * bear), p).toBeLessThanOrEqual(2.5);
+      expect(n.level!, p).toBeGreaterThan(robber.level!);
+      // An ulvhedin is its people's bärsärk in every number, and a galtbärsärk but for when it is
+      // roused.
+      expect(FOES.variants[`ulvhedin${p}`], p).toEqual(n);
+      expect(FOES.variants[`galtbarsark${p}`], p).toEqual({ ...n, atOnce: true });
     }
     // A huskarl moves, reaches and winds up as its people's bärsärk. It never flees, and has a shield
     // and mail, which fits no troll.
     for (const p of ['', '.dvarg', '.alv', '.vatte', '.troll'] as const) {
-      const { health, blow, flee, gear, ...stag }: FoeNumbers = FOES.variants[`huskarl${p}`];
-      const row: FoeNumbers = FOES.variants[`barsark${p}`];
-      const { health: bear, blow: heavy, flee: _flees, gear: _pair, ...rest } = row;
-      const dps = (b: FoeNumbers['blow']) => ('perSecond' in b ? b.perSecond : NaN);
-      expect(Math.abs(dps(blow) - (23 / 22) * dps(heavy)), p).toBeLessThanOrEqual(0.05 + 1e-9);
-      expect(stag, p).toEqual(rest);
+      const mine: FoeNumbers = FOES.variants[`huskarl${p}`];
+      const its: FoeNumbers = FOES.variants[`barsark${p}`];
+      const { flee, gear } = mine;
+      for (const k of ['speed', 'accel', 'turnRate', 'body', 'aggro', 'slot', 'swing'] as const)
+        expect(mine[k], `${p} ${k}`).toEqual(its[k]);
       expect([flee.below, gear?.offHand, gear?.weight], p).toEqual([
         0,
         'shield',
         p === '.troll' ? 'leather' : 'mail',
       ]);
-      expect(Math.abs(health - bear), p).toBeLessThanOrEqual(2.5);
     }
     expect(rows.filter(([, n]) => n.atOnce).every(([id]) => id.startsWith('galtbarsark'))).toBe(
       true,

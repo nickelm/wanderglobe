@@ -318,8 +318,8 @@ describe('the rövare of every people: determinism and the characters', () => {
     console.table(rows);
     // Each can be beaten, one more of them always costs more.
     for (const r of [dvarg, dvargar, alver, vatte, four, five]) expect(r.won).toBe(r.of);
-    // The dvärg takes longer to fell than a människa and hurts more.
-    expect(dvarg.time).toBeGreaterThan(human.time + 0.8);
+    // The dvärg takes at least as long to fell as a människa and hurts more, for it has more health.
+    expect(dvarg.time).toBeGreaterThanOrEqual(human.time);
     expect(dvarg.health).toBeLessThan(human.health);
     expect(dvargar.health).toBeLessThan(dvarg.health - 40);
     // The alver run, both of them, and strike often.

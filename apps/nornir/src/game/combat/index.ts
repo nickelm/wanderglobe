@@ -11,12 +11,13 @@ export type {
   StyleAccount,
   SwingState,
 } from './combat';
-export { playerSwing } from './weapon';
+export { classSwing, playerSwing } from './weapon';
 export type { SwingAccount, SwingSpec } from '../rules';
 export {
   IN_SHAPE,
   NO_SHAPE,
   SHAPE_GIFTS,
+  shapeGift,
   SHAPE_RULE,
   ShapeClock,
   STAG_HEALTH,

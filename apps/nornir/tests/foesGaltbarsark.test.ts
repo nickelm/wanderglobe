@@ -485,24 +485,18 @@ describe('galtbärsärk and bärsärk: how hard each is', () => {
   };
 
   it.each(['atOnce', 'swing'] as const)(
-    'costs one who stands and strikes about the same, but for two with the swing: %s',
+    'is won every time, and no galtbärsärk costs much more than a bärsärk: %s',
     (styles) => {
-      // With the swing the människa's and the alv's cost the player about 30 of its 200 more (D-1071).
-      const dearer = (people: string) =>
-        styles === 'swing' && (people === 'human' || people === 'alv');
+      // At one level they have one health and one damage a second (D-1216). The boar, hurt half as
+      // much again from the first blow, falls sooner, and costs the player up to 60 of 200 less.
       const table: Record<string, ReturnType<typeof fights>> = {};
       for (const people of PEOPLES) {
         const bear = (table[`barsark ${people}`] = fights('barsark', people, styles));
         const boar = (table[`galtbarsark ${people}`] = fights('galtbarsark', people, styles));
-        const more = bear.left - boar.left;
-        if (dearer(people)) {
-          expect(more, people).toBeGreaterThan(20);
-          expect(more, people).toBeLessThan(45);
-        } else expect(Math.abs(more), people).toBeLessThan(25);
-        expect(Math.abs(boar.won - bear.won), people).toBeLessThanOrEqual(
-          people === 'troll' ? 16 : 0,
-        );
-        expect(Math.abs(boar.time - bear.time), people).toBeLessThan(2);
+        expect(bear.left - boar.left, people).toBeLessThan(35);
+        expect(bear.left - boar.left, people).toBeGreaterThan(-75);
+        expect(Math.min(boar.won, bear.won), people).toBeGreaterThanOrEqual(78);
+        expect(boar.time, people).toBeLessThan(bear.time + 1);
       }
       console.table(table);
     },

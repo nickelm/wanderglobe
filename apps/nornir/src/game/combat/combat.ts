@@ -336,6 +336,17 @@ export class Combat {
     this.get(id).spec.swing = swing;
   }
 
+  /**
+   * Gives a fighter another most of health, as its class, level or people changes: it keeps the share
+   * it has, so that nobody is healed or hurt by it, and the dead stay dead.
+   */
+  endow(id: string, health: number): void {
+    const f = this.get(id);
+    const share = f.health / f.spec.health;
+    f.spec.health = health;
+    f.health = share * health;
+  }
+
   /** A fighter's swing as it is now, taken apart for the interface. */
   explain(id: string): SwingAccount {
     const f = this.get(id);

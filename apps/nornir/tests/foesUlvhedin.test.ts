@@ -183,16 +183,15 @@ describe('ulvhedin and bärsärk: as hard as each other', () => {
     };
   };
 
-  it('costs one who stands and strikes about the same', () => {
+  it('costs one who stands and strikes about the same, with no figure of its own to make it so', () => {
     const table: Record<string, ReturnType<typeof fights>> = {};
     for (const people of PEOPLES) {
       const [bear, wolf] = (['barsark', 'ulvhedin'] as const).map((kind) => {
-        // A troll is beaten about as often as not, so one seed's forty tell little of how often.
-        const seeds = people === 'troll' ? [1983, 7, 4242, 11, 99] : [1983];
-        return (table[`${kind} ${people}`] = fights(kind, people, seeds));
+        return (table[`${kind} ${people}`] = fights(kind, people));
       });
-      // Of the player's 200; the troll beats the player in about half of the fights.
-      expect(Math.abs(wolf.left - bear.left), people).toBeLessThan(25);
+      // Of the player's 200. Health and damage are their level's and equal (D-1216): what is left
+      // between them is their weapons and the bear's few heavy hits against the wolf's many.
+      expect(Math.abs(wolf.left - bear.left), people).toBeLessThan(50);
       expect(Math.abs(wolf.won - bear.won), people).toBeLessThanOrEqual(4);
       // Under two thirds of a swing of the player's: 1.5 s of 2.4 s then, 2 s of 3.5 s now.
       expect(Math.abs(wolf.time - bear.time), people).toBeLessThan(2);
@@ -255,14 +254,15 @@ describe('the bärsärk, beside it', () => {
 /**
  * The fights above; new with WP-2.172, which changed every swing in them, and with D-1066, by which a
  * blow lands and is begun from as far as the player's. The other peoples' again with D-1214, by which they
- * all move as a människa does, whose own fight is as it was.
+ * all move as a människa does. All five with WP-2.195, which has their health and damage from class,
+ * level and people.
  */
 const DIGESTS = {
-  human: '3567c4b590cc',
-  dvarg: 'c6c8a7355998',
-  alv: 'edc037bc6646',
-  vatte: '60f6d8810f89',
-  troll: 'b4d70208aa81',
+  human: '53338d2b10eb',
+  dvarg: '40ded56b8510',
+  alv: 'c04773e1ad9a',
+  vatte: 'bbdec0b3310d',
+  troll: '150c6af3b038',
 };
 
 describe('the ulvhednar’s spots', () => {

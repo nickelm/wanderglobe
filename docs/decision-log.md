@@ -7444,11 +7444,11 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 ### D-1215 · 2026-12-25 · holds · A class strikes by the original's damage table
 
-**Decision** (Niklas, 2026-12-25): "warriors/huskarls ... are on a specific dmg table according to DAoC; more dmg than the others." P-066 had left the table out. A class has a factor for its weapons, and all else equal the blows of two classes are as their factors ([class damage potential](https://varnarok.games/dark-age-of-camelot/resources/class-damage-potential)): huskarl 23, which no other class of Midgard has; bärsärk 22; bågskytt 22 with the bow and 19 with sword, axe and spear; lönnmördare 18 with sword and axe; a mage 14 with a staff and 5 with any other weapon; the skald, should there be one, 19. `CLASS_DAMAGE` has the four who fight with weapons; a foe huskarl goes by it since WP-2.171, and every fighter from part A of P-066 on, when it has a class. The health factor (P-003) is another table; huskarl and bärsärk share 22 there.
+**Decision** (Niklas, 2026-12-25): "warriors/huskarls ... are on a specific dmg table according to DAoC; more dmg than the others." P-066 had left the table out. A class has a factor for its weapons, and all else equal the blows of two classes are as their factors ([class damage potential](https://varnarok.games/dark-age-of-camelot/resources/class-damage-potential)): huskarl 23, which no other class of Midgard has; bärsärk 22; bågskytt 22 with the bow and 19 with sword, axe and spear; lönnmördare 18 with sword and axe; a mage 14 with a staff and 5 with any other weapon; the skald, should there be one, 19. Each class's sheet has its table (`CLASSES`, WP-2.195), and every fighter with a class goes by it. The health factor (P-003) is another table; huskarl and bärsärk share 22 there.
 
 ### D-1216 · 2026-12-25 · holds · A people is its attributes, and nothing more
 
-**Decision** (Niklas, 2026-12-25): "there is nothing magic about a troll or vatte; they just have more or less strength, so their base damage is different." What a people adds to a fight comes from its attributes alone (`PEOPLE_ATTRIBUTES`): strength for the blow, constitution for health, quickness for the swing, dexterity for defense. **Today** that holds for the player. The foes' rows still give each people health and damage by hand: a vätte that robs has 40 health and a troll 280, where constitution would set them at 50 to 70. **When.** Part A of P-066 gives every fighter a class, a level and attributes, and the rows then follow from these: a band of vättar is weak by its level and not by its people. Until then the rows of the signed-off kinds stay; the huskarl's own exception for the troll is gone.
+**Decision** (Niklas, 2026-12-25): "there is nothing magic about a troll or vatte; they just have more or less strength, so their base damage is different." What a people adds to a fight comes from its attributes alone (`PEOPLE_ATTRIBUTES`): strength for the blow, constitution for health, quickness for the swing, dexterity for defense. **Today** that holds for the player. The foes' rows still give each people health and damage by hand: a vätte that robs has 40 health and a troll 280, where constitution would set them at 50 to 70. **When.** Part A of P-066 gives every fighter a class, a level and attributes, and the rows then follow from these: a band of vättar is weak by its level and not by its people. Until then the rows of the signed-off kinds stay; the huskarl's own exception for the troll is gone. **Built** with WP-2.195, 2026-12-26 (levels: D-1232).
 
 ### D-1217 · 2026-12-25 · holds · A class of music: the skald
 
@@ -7465,6 +7465,44 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 ### D-1219 · 2026-12-26 · holds · Weapons are comically large
 
 **Decision** (Niklas, 2026-12-26): "Weapons should be comically large." What people hold is drawn far over its real size, as in the theme-park games Nornir follows; it is for the eye alone, and no reach, speed or damage changes by it. **Today** a sword, an axe or a shield is about life size, and 1.6 times that in a troll's hand. How much larger, and what that asks of the grips, the sheaths, the beasts' snouts and the traces, is WP-2.199's; it comes with pictures of several sizes to choose from.
+
+## Decisions of WP-2.195, the classes as data
+
+### D-1232 · 2026-12-26 · holds · Of which level are the foes of the proving ground?
+
+**Question.** Class, level and people give a foe its health and damage (D-1216), so a level has to be chosen for each. **Today** the player is a bärsärk of 60, whose 202 health and blows of 27 to 38 are what the player had before; whoever wears a hamn is of 60 too, the rövare of 40, and the vättar's bands of 14 (rövare), 20 (in a hamn) and 30 (huskarl, for the stag comes at 30). A troll and a människa of one kind are of one level. **What follows.** The troll loses much of what it had by hand: a rövare of 152 health in place of 280, a bärsärk of 229 in place of 380, and it no longer wins half of its fights. **Recommendation:** keep these. Where a troll should be a danger, the director or the page gives it a higher level.
+
+**Decided** 2026-12-26 (Niklas: "otherwise I agree with recommendations"). Holds as the proving ground’s levels only: no kind of foe is tied to a level (D-1238).
+
+### D-1233 · 2026-12-26 · holds · What stands for armor until part B
+
+**Question.** The original divides a blow by the armor and the level of whoever is struck. There is no armor yet. **Today** one figure stands for it, 0.7665 (`LEVELS.through`), chosen so that a bärsärk of 60 strikes as hard as the player did (D-707); it is the same for every level and class. **What follows.** A foe ten levels lower is easier by its weapon and health alone, less than the original has it. **Recommendation:** keep it until part B, which replaces it.
+
+**Decided** 2026-12-26 (Niklas: "otherwise I agree with recommendations"). Holds as recommended.
+
+### D-1234 · 2026-12-26 · holds · The hamnar are no longer weighed against each other
+
+**Question.** D-1036, D-1065 and D-1071 gave the ulvhedin 1.05 and the galtbärsärk 1.35 times the health so that each was as hard as a bärsärk. D-1216 leaves no room for such figures, and they are gone. **Today,** at one level, a människa bärsärk leaves the player 91 of 200 health, an ulvhedin 127 and a galtbärsärk 143: the boar rages from the first blow, is hurt half as much again all the while, and falls in 5.5 s. **Recommendation:** leave it until parts B and C, which change every one of these fights. If the boar is still the weakest then, its gift is changed and not its health.
+
+**Decided** 2026-12-26 (Niklas: "otherwise I agree with recommendations"). Holds as recommended.
+
+### D-1235 · 2026-12-26 · holds · The characters of the five weapon lines
+
+**Question.** A line is sixteen places after the pattern (D-1204), and what gives a weapon its character is where they stand. **Today** (`classes/pattern.ts`): the sword answers a parry and leaves bleeding wounds; the axe strikes from behind and the side, with the heaviest chains; the hammer strikes from the front, stuns and slows the swing; the spear snares from every side; two weapons answer an evasion with quick chains. Nothing of it is played yet. **Recommendation:** accept them as the start of part C, which names the styles and gives them their numbers.
+
+**Decided** 2026-12-26 (Niklas: "otherwise I agree with recommendations"). Holds as recommended.
+
+### D-1236 · 2026-12-26 · holds · What no source gave the sheets
+
+**Question.** Some figures had to be ours. **Today:** the helare strikes with a hammer at 18, for the table has none for the Healer; its armor is cloth, leather from 5 and mail from 20; the lönnmördare evades from 5, 15, 25, 40, 55, 70 and 85; _Quick Cast_ comes with the class at 5; the points of the first four levels count at the class's own figure, so that nobody loses by them. **Recommendation:** keep them; each is marked in the sheet or here, and is looked at again as its part is built.
+
+**Decided** 2026-12-26 (Niklas: "otherwise I agree with recommendations"). Holds as recommended.
+
+### D-1237 · 2026-12-26 · holds · Backing away from two who roar
+
+**Question.** Against two bärsärkar of the player's level one who stands wins 1 fight in 20, and one who walks backward the whole time about 13: each stops to roar, falls behind, and comes on alone. Against one it saves up to a fifth of the player's health at some levels and nothing at others. Before WP-2.195 it made no difference with two (D-1066). **Recommendation:** leave it now. To pull a pair apart is a player's skill in the original too. Part C, with its snares, and part D, whom a foe attacks, are the place to look again.
+
+**Decided** 2026-12-26 (Niklas: "otherwise I agree with recommendations"). Holds as recommended.
 
 ## Decisions on P-067, footpaths that crisscross the land
 
