@@ -1133,6 +1133,110 @@
         "hour": 12
       },
       "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.201",
+      "date": "2026-12-26",
+      "name": "Giosrevo: the harbor from the cove",
+      "look": "The town stood on its hill 400 m from the sea; now a street leads down to a quay with storehouses, a crane and three jetties. Walk out to the end of each jetty.",
+      "cam": "-52.949241,-156.731068,1.90,243.33,1.05,60.0",
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.201",
+      "date": "2026-12-26",
+      "name": "Giosrevo: the harbor from 300 m",
+      "look": "The quay follows the cove outside the wall, and the wall is open where the harbor street leaves the town.",
+      "cam": "-52.954461,-156.667695,300.00,270.67,-31.99,50.0",
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.201",
+      "date": "2026-12-26",
+      "name": "Krakoz: along the city's quay",
+      "look": "195 m of wharf with two cranes, storehouses, net racks and cargo, and five short jetties. Its river quay is still there, up in the town.",
+      "cam": "28.960167,-163.418853,3.30,148.00,-0.18,60.0",
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.201",
+      "date": "2026-12-26",
+      "name": "Vaubaastby: back from a jetty's end",
+      "look": "Swim round the jetty and climb out by its steps, at low and at high water. The boats rise and fall with the tide.",
+      "cam": "-71.846645,-71.213614,3.11,223.09,-0.32,60.0",
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.201",
+      "date": "2026-12-26",
+      "name": "Heikrorby: a small harbor",
+      "look": "A poor place of 50 houses with a quay of 68 m and two jetties, in place of the 25 small piers it had.",
+      "cam": "63.929017,79.082411,1.90,262.49,2.08,60.0",
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.201",
+      "date": "2026-12-26",
+      "name": "Choma: a harbor town from 300 m",
+      "look": "Three long jetties over a shallow bay. Fly back and look for steps in the detail at 380 m and 80 m, and for anything that floats.",
+      "cam": "35.698738,-34.798222,300.00,180.71,-31.52,50.0",
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.201",
+      "date": "2026-12-26",
+      "name": "Dvoprylinsk: a city's harbor",
+      "look": "The largest harbor of the two seeds: five jetties of about 80 m with some forty boats. At low tide the flats fall dry and the boats lie on them.",
+      "cam": "4.100699,-25.043935,1.90,63.19,0.58,60.0",
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.201",
+      "date": "2026-12-26",
+      "name": "Daurdal: a harbor town from 300 m",
+      "look": "A quay of 133 m in its cove with three jetties, five storehouses behind it.",
+      "cam": "-58.534278,56.764162,300.00,240.52,-32.41,50.0",
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "cam"
     }
   ]
 }

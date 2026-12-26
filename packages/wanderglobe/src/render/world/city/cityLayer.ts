@@ -723,6 +723,12 @@ export class CityLayer {
         for (let q = 0; q < pts.length && !inBox; q += 2) inBox = near(pts[q]!, pts[q + 1]!, 60);
         if (inBox) blocks.push([pts, bi[k * 4 + 1]!]);
       }
+      // Nothing grows up through a harbor's planks.
+      for (const w of plan.grown?.grown.harbor?.decks ?? []) {
+        const [u, v] = [w.halfLength * Math.cos(w.angle), w.halfLength * Math.sin(w.angle)];
+        if (near(w.x, w.y, w.halfLength + w.halfWidth))
+          streets.push([w.x - u, w.y - v, w.x + u, w.y + v, w.halfWidth + 1]);
+      }
       const marks = plan.landmarks.filter((l) => l.building < 0 && near(l.x, l.y, l.size));
       tests.push((d) => {
         const [x, y] = f.toPlane(d.x, d.y, d.z);

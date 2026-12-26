@@ -7782,3 +7782,19 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Recommendation.** As built. The harbors (WP-2.201) use the same decks, so a change to rails or steps is best made before them.
 
 **Decided** 2026-12-26 (Niklas: "And I'm signing off on Salreiberg: gorgeous. Please merge to main."). Holds as built.
+
+### D-1259 · 2026-12-26 · open · Which ports have a harbor
+
+**Question.** Which ports get the harbor of WP-2.201? **As built.** A grown port whose shore lies within 1.35 times its built-up radius, is reached without a bridge, stands 45 m clear of a river and opens on at least 6 ha of water that floats a boat. A town founded at a river gets one too when the sea is in reach, and keeps its river quay only where the river is at least 200 m nearer. Where fewer than max(4, people / 40) lots would settle, the harbor is dropped. **Measured.** 7 of 20 grown ports on seed 1983 and 7 of 41 on seed 4. Another 11 and 28 lie too far from any shore; the rest have water too shallow for boats, or a middle that lies in the water. **Recommendation.** Hold as built, and let WP-2.202, which moves settlements anyway, found the far ports at their water.
+
+### D-1260 · 2026-12-26 · open · How large a harbor is
+
+**Question.** How does a harbor follow its town? **As built.** The quay is 6 + 1.75 √people meters long, from 12 to 320. A port under 500 people has one jetty, a larger one 1 + √people / 32, at most 8, each up to 34 + 0.55 √people meters and never over about 85. Jetty heads and masted boats come from 900 people, cranes at 1,000, 9,000 and 30,000, and up to five storehouses stand behind the quay. **Recommendation.** Hold; all are tuning values.
+
+### D-1261 · 2026-12-26 · open · Harbors and the tide
+
+**Question.** How does a harbor meet low water? **As built.** Decks stand 1.1 to 2.1 m over high water, and steps reach 1.35 m under low water or into the bed. The sea bed is never dug (D-124), so on a flat shore the jetties stop at the depth they can reach, and at low tide the boats settle on the sand, as at Choma and Skilbar. **Recommendation.** Hold.
+
+### D-1262 · 2026-12-26 · open · What a harbor changes in its town
+
+**Question.** May a harbor change the town behind it? **As built.** The town wall stands open at the harbor. Lots near the quay fill early, so the fourteen towns with a harbor have a new shape; every other plan is the same byte for byte. The ports of the older ward planner get no jetties: they lack the ground patch, the tide's level and the quay's line, and would need a package of their own. **Recommendation.** Hold, and leave the ward ports to the kits that replace that planner (P-069).

@@ -14,8 +14,8 @@
  */
 import * as exact from '../../core/exact';
 import { pointInPoly, segDist, SpatialHash } from './geom';
-import { Ground, STREET_HALF_WIDTH } from './types';
-import type { GrownPlan } from './grown/types';
+import { Ground, STREET_HALF_WIDTH, StreetKind } from './types';
+import type { GrownPlan, Harbor } from './grown/types';
 import type { CandidatePlace, Landmark, Pad, SettlementPlan, Style, Tier, TownWall } from './types';
 
 export const BUILDING_FIELDS = 16;
@@ -271,7 +271,7 @@ export function packPlan(p: SettlementPlan): PackedPlan {
     for (const g of p.wall.gates) grow(g.x, g.y);
   }
   const grown = (p as Partial<GrownPlan>).grown;
-  for (const d of grown?.piles?.decks ?? []) grow(d.x, d.y);
+  for (const d of (grown?.piles ?? grown?.harbor)?.decks ?? []) grow(d.x, d.y);
   if (!(x0 < x1)) [x0, y0, x1, y1] = [-1, -1, 1, 1];
   const packed = {
     key: p.key,
@@ -296,7 +296,7 @@ export function packPlan(p: SettlementPlan): PackedPlan {
   };
   return {
     ...packed,
-    ...builtMask(packed),
+    ...builtMask(grown?.harbor ? { ...packed, ...withDecks(packed, grown.harbor) } : packed),
     // Decks are no ground: their walkways keep the woods off, and paint nothing on the terrain.
     ...(grown?.piles
       ? {
@@ -306,6 +306,23 @@ export function packPlan(p: SettlementPlan): PackedPlan {
         }
       : {}),
     ...(grown ? { grown: { ...p, grown, buildings: [], blocks: [], parcels: [] } } : {}),
+  };
+}
+
+/** The streets of a port with its harbor's decks, which keep the woods and the rocks off too. */
+function withDecks(
+  p: Pick<PackedPlan, 'streetPoints' | 'streetOffsets' | 'streetKinds'>,
+  { decks }: Harbor,
+): typeof p {
+  const lines = decks.flatMap((d) => {
+    const [u, v] = [d.halfLength * exact.cos(d.angle), d.halfLength * exact.sin(d.angle)];
+    return [d.x - u, d.y - v, d.x + u, d.y + v];
+  });
+  const from = p.streetPoints.length;
+  return {
+    streetPoints: Float32Array.from([...p.streetPoints, ...lines]),
+    streetOffsets: Uint32Array.from([...p.streetOffsets, ...decks.map((_, k) => from + 4 * k + 4)]),
+    streetKinds: Uint8Array.from([...p.streetKinds, ...decks.map(() => StreetKind.Path)]),
   };
 }
 

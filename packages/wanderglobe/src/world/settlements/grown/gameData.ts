@@ -4,6 +4,7 @@
  * bay of it becomes a gate.
  */
 import * as exact from '../../../core/exact';
+import { HARBOR } from './harbor/site';
 import type { Rng } from '../../../core/rng';
 import { polyArea, polyCentroid, segDist, SpatialHash } from '../geom';
 import type { Poly } from '../geom';
@@ -14,7 +15,7 @@ import { Taken } from './room';
 import type { Room } from './room';
 import { placesOf } from './places';
 import type { Yard } from './practiceYards';
-import type { Door, GrownPlan, House, Place, Prop, Shop, Spawn, WalkNet } from './types';
+import type { Door, GrownPlan, Harbor, House, Place, Prop, Shop, Spawn, WalkNet } from './types';
 
 const WALK = {
   /** Nodes along a street stand at least this far apart, junctions aside (m). */
@@ -208,6 +209,43 @@ function streetNodes(plan: GrownPlan, net: Net): void {
       from = i;
     }
   });
+}
+
+/** The ways over a harbor's decks: from the quay's street along the wharf, and out on each jetty. */
+function harborNodes(h: Harbor, net: Net): void {
+  const line = (x0: number, y0: number, x1: number, y1: number, from: number): number => {
+    const n = Math.max(1, Math.ceil(exact.hypot(x1 - x0, y1 - y0) / WALK.spacing));
+    let last = from;
+    for (let i = 1; i <= n; i++) {
+      const next = net.node(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, h.top);
+      net.link(last, next);
+      last = next;
+    }
+    return last;
+  };
+  let end = -1;
+  for (let i = 0; i + 3 < h.wharf.length; i += 4) {
+    const [x0, y0, x1, y1] = h.wharf.slice(i, i + 4) as [number, number, number, number];
+    const first = net.node(x0, y0, h.top);
+    if (end >= 0) net.link(end, first);
+    net.join(first, 12);
+    end = line(x0, y0, x1, y1, first);
+    net.join(end, 12);
+  }
+  for (const j of h.jetties) {
+    // Straight back over the wharf to the street, then out to the end.
+    const l = exact.hypot(j.x1 - j.x0, j.y1 - j.y0);
+    const [nx, ny] = [(j.x1 - j.x0) / l, (j.y1 - j.y0) / l];
+    const mouth = net.node(j.x0, j.y0, h.top);
+    const back = net.nearest(j.x0, j.y0, HARBOR.far + 8);
+    if (back) {
+      const d = Math.max(0, (j.x0 - back[0]) * nx + (j.y0 - back[1]) * ny);
+      const inner = net.node(j.x0 - nx * d * 0.8, j.y0 - ny * d * 0.8, h.top);
+      net.join(inner, 12);
+      net.link(inner, mouth);
+    }
+    line(j.x0, j.y0, j.x1, j.y1, mouth);
+  }
 }
 
 /** Whether a line from point `from` to the one after `i` would cut the corner between them. */
@@ -420,6 +458,7 @@ export function gameData(o: GameDataInput): GameData {
   const g = plan.grown;
   const net = new Net(ground);
   streetNodes(plan, net);
+  if (g.harbor) harborNodes(g.harbor, net);
   const grid = new Grid();
   const doors: Door[] = [];
   const shops: Shop[] = [];

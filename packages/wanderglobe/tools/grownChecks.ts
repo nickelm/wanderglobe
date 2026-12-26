@@ -182,7 +182,7 @@ export function connected(plan: GrownPlan): boolean[] {
   const next: Set<number>[] = plan.streets.map(() => new Set());
   for (const list of at.values()) for (const a of list) for (const b of list) next[a]!.add(b);
   const seen = plan.streets.map(() => false);
-  const queue = [0];
+  const queue = seen.length ? [0] : [];
   if (seen.length) seen[0] = true;
   while (queue.length)
     for (const k of next[queue.pop()!]!) {

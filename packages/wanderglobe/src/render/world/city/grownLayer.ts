@@ -132,8 +132,10 @@ interface PlanState {
   covered: boolean;
   /** The houses with a room one can enter. */
   rooms: number[];
-  /** The decks of a village on piles, and where its far level ends in place of the ranges'. */
+  /** The decks of a village on piles or of a harbor, and whether they are in reach. */
   piles: PileWorks | null;
+  decked: boolean;
+  /** Where the far level of a village on piles ends in place of the ranges'. */
   far: number | null;
 }
 
@@ -354,6 +356,7 @@ export class GrownLayer {
     const g = plan.grown;
     const box = [Infinity, Infinity, -Infinity, -Infinity];
     let z = 0;
+    const decks = g.piles ?? g.harbor;
     const seen = (x: number, y: number) => {
       box[0] = Math.min(box[0]!, x);
       box[1] = Math.min(box[1]!, y);
@@ -365,7 +368,7 @@ export class GrownLayer {
       z += h.floorZ / g.houses.length;
     }
     for (const p of g.props) seen(p.x, p.y);
-    for (const d of g.piles?.decks ?? []) seen(d.x, d.y);
+    for (const d of decks?.decks ?? []) seen(d.x, d.y);
     for (const s of plan.streets)
       for (let i = 0; i < s.points.length; i += 2) seen(s.points[i]!, s.points[i + 1]!);
     if (!Number.isFinite(box[0]!)) box.fill(0);
@@ -398,9 +401,8 @@ export class GrownLayer {
       lanterns: null,
       covered: false,
       rooms: g.houses.flatMap((h, k) => (pack?.houses[h.type]?.interior ? [k] : [])),
-      piles: g.piles
-        ? new PileWorks(g.piles, frame, origin, this.shell, this.group, this.kit)
-        : null,
+      piles: decks ? new PileWorks(decks, frame, origin, this.shell, this.group, this.kit) : null,
+      decked: false,
       far: g.piles ? PILE_RANGES.far : null,
       source: {
         plan,
@@ -421,6 +423,7 @@ export class GrownLayer {
     const s = this.plans.get(index);
     if (!s) return;
     this.release(s);
+    s.piles?.dispose();
     this.impostors?.remove(index);
     this.plans.delete(index);
     this.smokeEye.x = Infinity;
@@ -503,7 +506,6 @@ export class GrownLayer {
   private release(s: PlanState): void {
     for (const level of LEVELS) this.dropCells(s, level, () => false);
     this.dropLanterns(s);
-    s.piles?.dispose();
     s.shapes.clear();
     s.contents.clear();
     s.covered = false;
@@ -550,6 +552,12 @@ export class GrownLayer {
     const r = this.ranges_;
     const far = s.far ?? r.far;
     const most = Math.max(far, r.plants + r.plantFade);
+    if (s.piles) {
+      // A harbor's decks are drawn on where the city layer's boxes have taken the houses over.
+      const decked = Math.max(above, eye.distanceTo(s.origin) - s.reach) < PILE_RANGES.far;
+      if (!decked && s.decked) s.piles.dispose();
+      s.decked = decked;
+    }
     if (above > most + 200 || eye.distanceTo(s.origin) > s.reach + most + CELL[Level.Far]) {
       if (s.contents.size) this.release(s);
       return;
@@ -647,7 +655,7 @@ export class GrownLayer {
 
   /** Builds the decks of villages on piles, a few timbers at a time. */
   private raise(): void {
-    const waiting = [...this.plans.values()].filter((s) => s.contents.size && !s.piles?.built);
+    const waiting = [...this.plans.values()].filter((s) => s.decked && !s.piles?.built);
     const works = waiting.flatMap((s) => (s.piles ? [s.piles] : []));
     if (works.length === 0) return;
     const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'grown');
@@ -675,7 +683,7 @@ export class GrownLayer {
           );
       }
     if (s.lanterns) placeCameraRelative(s.lanterns, s.origin, eye);
-    if (s.piles && s.contents.size)
+    if (s.piles && s.decked)
       s.piles.place(eye, Math.max(0, eye.distanceTo(s.origin) - s.reach), this.tide);
   }
 
@@ -849,7 +857,7 @@ export class GrownLayer {
             stats.shadowTriangles += triangles;
           }
         }
-      if (s.piles && s.contents.size) {
+      if (s.piles && s.decked) {
         const n = s.piles.count(eye, view);
         stats.deckDraws += n.draws;
         stats.deckTriangles += n.triangles;

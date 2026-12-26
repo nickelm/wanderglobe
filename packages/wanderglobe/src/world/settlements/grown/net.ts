@@ -71,6 +71,8 @@ export interface Way {
   box: [number, number, number, number];
   /** Known distances from the heart (m) at arc lengths. */
   knots: { a: number; d: number }[];
+  /** A harbor's quay lies at one height (m), and no wall cuts it off. */
+  level?: number;
 }
 
 export interface Joint {
@@ -358,6 +360,29 @@ export class StreetNet {
     if (k) k.d = d;
     else w.knots.push({ a, d });
     return true;
+  }
+
+  /** A second heart, `d` m from the first: people settle round it as early as at that distance. */
+  heart(w: Way, a: number, d: number): void {
+    this.knot(w, a, d);
+    this.relax();
+  }
+
+  /** Lets plots stand beyond the built-up outline, within `r` m of a line. */
+  settleBy(p: readonly number[], r: number): void {
+    const g = this.ground;
+    const s = arcs(p);
+    const [x0, y0, x1, y1] = boxOf(p);
+    for (let j = 0; j < this.ny; j++)
+      for (let i = 0; i < this.nx; i++) {
+        const k = j * this.nx + i;
+        if (this.land[k] !== Land.Out) continue;
+        const x = this.x0 + i * this.cell;
+        const y = this.y0 + j * this.cell;
+        if (x < x0 - r || y < y0 - r || x > x1 + r || y > y1 + r) continue;
+        if (g.slope(x, y) > 0.42 || nearestOn(p, s, x, y).d > r) continue;
+        this.land[k] = Land.Free;
+      }
   }
 
   /** The heart: distance 0 along this whole street (a square's ring) or at one point of it. */
