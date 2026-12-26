@@ -3940,9 +3940,9 @@ export class TerrainRenderer {
     lease.close();
     this.requestPrefetch(v, view.velocity ?? null, heightRange);
     for (const k of r.keep) this.slots.get(k);
-    if (this.pools.terrainYields) {
-      // A small pool: the tiles that wait for their siblings stay, and the selection coarsens
-      // where the cut outgrows it.
+    if (this.pools.terrainYields || this.world?.synth.bigForms) {
+      // A small pool, or a world whose big forms ask for many tiles (WP-2.155): the tiles that
+      // wait for their siblings stay, and the selection coarsens where the cut outgrows it.
       for (const h of r.held) this.slots.get(h);
       const needed = r.keep.length + r.held.length + r.wanted.length + this.fresh.size;
       this.fit = fitSelection(this.fit, needed, c.capacity - 2 * BATCH);
