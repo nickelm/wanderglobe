@@ -346,6 +346,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.196 to WP-2.199, D-1242 to D-1249: `claude/dazzling-bohr-upjos0`, parts A to D of the classes (P-066) and the large weapons (D-1219), 2026-12-26.
 - WP-2.205 to WP-2.206: `claude/dazzling-bohr-upjos0`, two spare, 2026-12-26.
 - P-068, D-1250 to D-1254, WP-2.200 to WP-2.202: `ccr-53dac411-bt2g4y`, towns on the water (pile villages) and harbor towns, 2026-12-26.
+- WP-2.207: `claude/determined-shannon-sj1739`, what a settlement offers an adventurer (WP-2.203 on its branch, a number `main` took first), 2026-12-26.
 
 ## Known Gaps
 
