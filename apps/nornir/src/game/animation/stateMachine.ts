@@ -81,7 +81,8 @@ export type DriveEvent =
   | { type: 'castRelease' }
   /** Ends an attack, a cast, an emote or a life action under way. */
   | { type: 'interrupt' }
-  | { type: 'block'; on: boolean }
+  /** `lasts`: seconds until it goes down by itself, for one blow parried or blocked. */
+  | { type: 'block'; on: boolean; lasts?: number }
   /** `x`, `z`: toward where the blow came from, in model space; `severity` 0 to 1. */
   | { type: 'hit'; x: number; z: number; severity: number }
   | { type: 'stun'; on: boolean }
@@ -654,6 +655,8 @@ export class CharacterAnimator {
   /** Whether a life action keeps going round in the middle of its clip. */
   private holding = false;
   private blocking = false;
+  /** Seconds until the block goes down by itself; Infinity until it is told to. */
+  private blockLeft = Infinity;
   /** The blows of each class that have a clip of their own, the last one struck, and the dice. */
   private blows: Record<AnimSet, readonly AttackVariant[]>;
   private lastBlow = 0;
@@ -803,6 +806,7 @@ export class CharacterAnimator {
     this.other = from.other;
     this.posture = from.posture;
     this.blocking = from.blocking;
+    this.blockLeft = from.blockLeft;
     this.stunned = from.stunned;
     this.drifts = from.drifts;
     this.astern = from.astern;
@@ -947,6 +951,14 @@ export class CharacterAnimator {
     this.inertia.request(ANIMATOR_TUNING.actionOut);
   }
 
+  /** Takes down a block whose time is over. */
+  private lower(dt: number): void {
+    if (!this.blocking || (this.blockLeft -= dt) > 0) return;
+    this.blocking = false;
+    this.blockLeft = Infinity;
+    if (this.state.action === 'block') this.stopAction();
+  }
+
   /** An action ran out: back to the block that is still held, or to nothing. */
   private finishAction(): void {
     if (this.state.action === 'castStart' && this.act('castLoop', this.cast('loop'))) return;
@@ -1026,6 +1038,7 @@ export class CharacterAnimator {
     this.baseTime += dt;
     this.readyTime += dt;
     this.actionAge += dt;
+    this.lower(dt);
     for (const f of this.flinches) {
       if (!f.clip) continue;
       f.time += dt;
@@ -1237,7 +1250,10 @@ export class CharacterAnimator {
         }
         break;
       case 'block':
+        // One held by its own does not come down for a blow it meets.
+        if (e.on && this.blocking && this.blockLeft === Infinity) break;
         this.blocking = e.on && this.state.base !== 'dead';
+        this.blockLeft = (e.on && e.lasts) || Infinity;
         if (e.on) {
           this.rouse();
           this.haste(drive);

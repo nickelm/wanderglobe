@@ -175,7 +175,8 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
     reaches: { twoWeapons: 50, axe: 50 },
     abilities: [
       ability('hamn', 'built', [5], 'Björn, varg or galt: every hit a critical one for 30 s'),
-      ability('evasion', 'B', [7, 13, 20], 'Evades blows from before'),
+      ability('evasion', 'B', [7, 13, 20], 'Evades blows'),
+      ability('advancedEvasion', 'B', [7], 'Evades blows from every side', { ours: true }),
       ability('protect', 'D', [10], 'Takes the foes’ attention off a friend'),
       ability('charge', 'C', [30, 35, 40, 45, 50], 'A run of 15 s that nothing holds or slows'),
     ],

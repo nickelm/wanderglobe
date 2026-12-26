@@ -54,30 +54,73 @@
  *   zero the fighter falls (`death`). A fighter with `rise` stands again at full health after
  *   that many seconds (the training dummy); the player waits for its host's `revive`.
  *
+ * - **Avoiding a blow** (WP-2.196; `../rules/defense.ts`). As a blow lands on one that has a guard
+ *   (`FighterSpec.guard`), it may be evaded, parried or blocked, in that order and only from before (a light tank evades from every side),
+ *   or miss. One in a bärsärk's shape does none of the first three (`unguarded`). A blow that comes to
+ *   nothing so has done nothing at all, and the style that went with it is paid for all the same.
+ *   One that lands is the lighter for armor and level (`armorFactor`).
+ *
+ * - **Styles of the lines** (WP-2.197; `../classes/styles.ts`). A fighter with styles (`spec.styles`)
+ *   holds one for its next swing (`useStyle`), if its opening is there: a place about the foe, its own
+ *   last defense against that foe, or the style before it, landed with the swing before. A defense and
+ *   a style landed open what follows them until the next swing begins. A style may wound, slow the
+ *   swing, snare or stun. One who is stunned neither moves, strikes nor defends itself.
+ *
  * **Rolls** (D-710) come from `rng(seed, "nornir-combat").fork(String(attempt))`, one draw per
  * blow at its impact and one more for a critical hit, so the same seed, attempt and inputs replay
- * the same fight in tests and CI.
+ * the same fight in tests and CI. The chances of avoiding a blow draw from a fork of their own.
  * Every number is in `numbers.ts`.
  */
 import { Vec3d, rng } from '@nickelm/wanderglobe/core';
 import type { Rng, WorldSeed } from '@nickelm/wanderglobe/core';
 import { localFrame } from '@nickelm/wanderglobe/edits';
 import {
+  armorFactor,
   attributeShare,
+  blockChance,
   criticalFactor,
+  DEFENSE,
+  evadeChance,
   explainSwing,
   hasted,
+  parryChance,
   styleDamage,
   styleVigor,
   weaponSeconds,
 } from '../rules';
-import type { SwingAccount, SwingSpec } from '../rules';
+import type { Avoided, Guard, SwingAccount, SwingSpec } from '../rules';
+import { PLAIN } from '../classes';
+import type { LineStyle, LineStyleId } from '../classes';
 import { refusalText } from './events';
-import type { ChargeEnd, CombatAction, CombatEvent, HeldHow, Refusal, TargetHow } from './events';
+import type {
+  ChargeEnd,
+  CombatAction,
+  CombatEvent,
+  HeldHow,
+  HeldStyle,
+  Refusal,
+  TargetHow,
+} from './events';
 import { COMBAT, isStyle } from './numbers';
 import type { AbilityId, AttackId, CombatNumbers, StyleId, StyleMode } from './numbers';
 import { NO_SHAPE } from './shapeClock';
 import { playerSwing } from './weapon';
+
+/**
+ * What a style of a line waits for, as an interface offers them: nothing, a place about the foe, one's
+ * own defense, or the style before it.
+ */
+export const STYLE_SLOTS = ['plain', 'place', 'answer', 'follow'] as const;
+export type StyleSlot = (typeof STYLE_SLOTS)[number];
+
+export const slotOf = ({ opens }: LineStyle): StyleSlot => {
+  if (typeof opens === 'object') return 'follow';
+  if (opens === 'any') return 'plain';
+  return opens === 'block' || opens === 'parry' || opens === 'evade' ? 'answer' : 'place';
+};
+
+/** Which defense opens which style. */
+const ANSWERS = { blocked: 'block', parried: 'parry', evaded: 'evade' } as const;
 
 /** Which side a fighter is on: each side is hostile to the other. */
 export type Side = 'player' | 'hostile';
@@ -85,7 +128,7 @@ export type Side = 'player' | 'hostile';
 export interface FighterSpec {
   id: string;
   name: string;
-  /** Its level, for whoever tells of it; the rules read none. */
+  /** Its level, which armor is weighed by; the plain one (`PLAIN`) when left out. */
   level?: number;
   side: Side;
   health: number;
@@ -98,6 +141,10 @@ export interface FighterSpec {
   vigor?: boolean;
   /** Its auto-attack; the plain player's sword (`playerSwing`) when left out. `Combat.wield` sets it. */
   swing?: SwingSpec;
+  /** What it defends itself with; left out, every blow lands on it as it is (a dummy). */
+  guard?: Guard;
+  /** The styles of its lines it may use (WP-2.197). */
+  styles?: readonly LineStyle[];
   /** Takes whoever hits it as its target (the dummy that strikes back). */
   retaliates?: boolean;
   /** Seconds from its fall until it stands again at full health; left out, it waits for `revive`. */
@@ -116,7 +163,7 @@ interface Blow {
    * Where a style went with the swing: the vigor it costs and the time the swing takes (s), both as
    * they were when the swing began.
    */
-  style?: { vigor: number; every: number };
+  style?: { vigor: number; every: number; line?: LineStyle };
 }
 
 /** A charge under way: at whom, and until when at the latest (s). */
@@ -147,7 +194,19 @@ export class Fighter {
   /** When the global cooldown ends (s). */
   gcdUntil = 0;
   /** The style that goes with its next swing, where styles do (`Combat.styles`). */
-  held: StyleId | null = null;
+  held: HeldStyle | null = null;
+  /** Its last defense, and against whom: it opens what answers it until its next swing. */
+  defended: { how: 'block' | 'parry' | 'evade'; from: string } | null = null;
+  /** The line's style that landed with its last swing, and on whom: it opens what follows it. */
+  landed: { style: LineStyleId; on: string } | null = null;
+  /** Stunned until then (s), and not again before `stunSafe`. */
+  stunUntil = -Infinity;
+  stunSafe = -Infinity;
+  /** The wound it bleeds from. */
+  wound: { by: string; points: number; at: number; until: number } | null = null;
+  /** A style has made its swing the longer by this share, until `sluggishUntil` (s). */
+  sluggish = 0;
+  sluggishUntil = -Infinity;
   /** When each ability's own cooldown ends (s). */
   readonly ready = new Map<AbilityId, number>();
   /** Slowed to `slowFactor` of its speed until `slowUntil` (s). */
@@ -181,8 +240,12 @@ export class Fighter {
   swift = 0;
   /** What the shape it is in multiplies its full health by: the stag's gift (D-1205). */
   hale = 1;
+  /** It neither evades, parries nor blocks: whoever is in a bärsärk's shape. */
+  unguarded = false;
   /** How many charges it may still make: the boar's shape brings one. */
   charges = 0;
+  /** Whom its shield has met of late, and until when each counts (s): it stops so many in a round. */
+  readonly shieldsOff = new Map<string, number>();
   /** The charge it is in; null for none. `Combat` alone sets it. */
   charging: Charging | null = null;
 
@@ -212,8 +275,14 @@ export class Fighter {
     return now < this.slowUntil && !this.unstoppable;
   }
 
-  /** The share of its speed it may move at: under 1 while slowed. */
+  /** Whether it is stunned now. */
+  stunned(now: number): boolean {
+    return now < this.stunUntil;
+  }
+
+  /** The share of its speed it may move at: under 1 while slowed, none while stunned. */
   speedFactor(now: number): number {
+    if (this.stunned(now)) return 0;
     return this.slowed(now) ? this.slowFactor : 1;
   }
 
@@ -231,6 +300,8 @@ export interface CombatOptions {
   numbers?: CombatNumbers;
   /** When a style strikes; at once by default. */
   styles?: StyleMode;
+  /** False for a fight in which every blow lands: a test of the other rules. */
+  chances?: boolean;
 }
 
 /** What an auto-attack is waiting for, for the interface. */
@@ -252,6 +323,9 @@ export interface StyleAccount {
   /** The least and the most it adds to the blow, in whole points; a critical hit adds more. */
   adds: [number, number];
 }
+
+/** What a style adds and costs for each second of the swing. */
+type Rule = Pick<LineStyle, 'base' | 'vigorPerSecond'>;
 
 const d = new Vec3d();
 /** Clock comparisons forgive this much (s): a sum of fixed steps drifts by less. */
@@ -277,6 +351,7 @@ export class Combat {
   private readonly plain: SwingSpec;
   private mode: StyleMode;
   private readonly rolls: Rng;
+  private readonly luck: Rng | null;
   private readonly blows: Blow[] = [];
   private events: CombatEvent[] = [];
 
@@ -285,6 +360,7 @@ export class Combat {
     this.plain = playerSwing([], null, this.n);
     this.mode = opts.styles ?? 'atOnce';
     this.rolls = rng(opts.seed, 'nornir-combat').fork(String(opts.attempt));
+    this.luck = opts.chances === false ? null : this.rolls.fork('avoid');
   }
 
   /** When a style strikes: at once, or with the next swing. */
@@ -319,6 +395,7 @@ export class Combat {
       height: p.height,
       regen: p.regen,
       vigor: true,
+      guard: {},
     };
   }
 
@@ -338,6 +415,25 @@ export class Combat {
     this.get(id).spec.swing = swing;
   }
 
+  /** Makes a living fighter whole again, as one that has gone home is. */
+  mend(id: string): void {
+    const f = this.get(id);
+    f.health = f.spec.health;
+    f.wound = null;
+  }
+
+  /** Gives a fighter the styles it may use; one that is held and no longer there is let go. */
+  teach(id: string, styles: readonly LineStyle[]): void {
+    const f = this.get(id);
+    f.spec.styles = styles;
+    if (f.held?.includes('.') && !this.lineStyle(f, f.held)) this.hold(f, null, 'mode');
+  }
+
+  /** Gives a fighter another guard and level: other armor, another weapon, another class. */
+  protect(id: string, guard: Guard, level: number): void {
+    Object.assign(this.get(id).spec, { guard, level });
+  }
+
   /**
    * Gives a fighter another most of health, as its class, level or people changes: it keeps the share
    * it has, so that nobody is healed or hurt by it, and the dead stay dead.
@@ -353,21 +449,22 @@ export class Combat {
   explain(id: string): SwingAccount {
     const f = this.get(id);
     const { might, critical } = f;
-    return explainSwing(this.swingOf(f), { haste: f.haste + f.swift, might, critical });
+    return explainSwing(this.swingOf(f), { haste: this.hasteOf(f), might, critical });
   }
 
   /**
    * What a style would do with a fighter's next swing, held or not: what it costs and adds, and
    * whether it goes as the swing is due or waits. Of styles that strike at once it says nothing.
    */
-  styleAccount(id: string, style: StyleId): StyleAccount {
+  styleAccount(id: string, style: HeldStyle): StyleAccount {
     const f = this.get(id);
     const at = Math.max(this.time, f.swingAt);
     const swing = this.swingOf(f);
     const every = this.every(f);
-    const vigor = this.styleCosts(style, every);
+    const rule = this.ruleOf(f, style);
+    const vigor = styleVigor(rule.vigorPerSecond, every);
     const [lo, hi] = swing.damage;
-    const mean = this.styleAdds(style, swing, every, 1);
+    const mean = this.styleAdds(rule, swing, every, 1);
     const adds = (blow: number) => Math.round((mean * blow) / ((lo + hi) / 2));
     return {
       held: f.held === style,
@@ -507,13 +604,10 @@ export class Combat {
     const f = this.get(id);
     const a = this.n.abilities[ability];
     if (f.dead) return { reason: 'dead' };
+    if (f.stunned(this.time)) return { reason: 'stunned' };
     if (this.withSwing(ability)) {
       if (f.held === ability) return null;
-      const vigor = this.styleCosts(ability, this.every(f));
-      const due = Math.max(this.time, f.swingAt);
-      if (this.vigorAt(f, due) >= vigor - SHORT) return null;
-      const later = due > this.time + EPS;
-      return { reason: 'vigor', value: vigor, ...(later ? { bySwing: true } : {}) };
+      return this.vigorRefusal(f, ability);
     }
     const own = (f.ready.get(ability) ?? 0) - this.time;
     const gcd = f.gcdUntil - this.time;
@@ -555,6 +649,67 @@ export class Combat {
     return true;
   }
 
+  // --- The styles of the lines ---------------------------------------------------------------
+
+  /** Whether a style's opening is there for a fighter's next swing at its target. */
+  opens(id: string, style: LineStyle): boolean {
+    const f = this.get(id);
+    const to = f.target === null ? null : this.fighters.get(f.target);
+    if (!to || to.dead) return false;
+    const { opens } = style;
+    if (opens === 'any') return true;
+    if (typeof opens === 'object') return f.landed?.style === opens.after && f.landed.on === to.id;
+    if (opens === 'block' || opens === 'parry' || opens === 'evade')
+      return f.defended?.how === opens && f.defended.from === to.id;
+    const { front, behind } = this.n.styles;
+    const off = this.offFacing(to, f);
+    return opens === 'front'
+      ? off <= front
+      : opens === 'behind'
+        ? off >= behind
+        : off > front && off < behind;
+  }
+
+  /**
+   * The style an interface offers in a slot now: of those that are open one that stuns, if its target
+   * can be stunned, else the one learned last. Null for none.
+   */
+  offered(id: string, slot: StyleSlot): LineStyle | null {
+    const f = this.get(id);
+    const to = f.target === null ? null : this.fighters.get(f.target);
+    let best: LineStyle | null = null;
+    const worth = (s: LineStyle) =>
+      s.rank + (s.does?.kind === 'stun' && to && this.stunnable(to) ? 100 * s.does.lasts : 0);
+    for (const s of f.spec.styles ?? []) {
+      // One that turns a foe's anger away adds no damage, and foes have no anger yet (part D).
+      if (slotOf(s) !== slot || s.does?.kind === 'calm') continue;
+      if ((!best || worth(s) > worth(best)) && this.opens(id, s)) best = s;
+    }
+    return best;
+  }
+
+  /** Why a line's style may not be held now, or null if it may, or may be let go. */
+  checkStyle(id: string, style: LineStyleId): Refusal | null {
+    const f = this.get(id);
+    if (f.dead) return { reason: 'dead' };
+    if (f.stunned(this.time)) return { reason: 'stunned' };
+    if (f.held === style) return null;
+    if (f.target === null) return { reason: 'noTarget' };
+    const s = this.lineStyle(f, style);
+    if (this.mode !== 'lines' || !s || !this.opens(id, s)) return { reason: 'opening' };
+    return this.vigorRefusal(f, style);
+  }
+
+  /** Holds a line's style for the next swing, or lets it go; false, with a `refused` event, if it may not. */
+  useStyle(id: string, style: LineStyleId): boolean {
+    const f = this.get(id);
+    const r = this.checkStyle(id, style);
+    if (r) return this.refuse(f, style, r);
+    if (f.held === style) this.hold(f, null, 'letGo');
+    else this.hold(f, style, 'chosen');
+    return true;
+  }
+
   /**
    * Why a fighter may not begin a charge at its target now, or null if it may. Whether a body can
    * get there is its mover's to say (`wayOpen`).
@@ -563,6 +718,7 @@ export class Combat {
     const f = this.get(id);
     const { arc, range } = this.n.charge;
     if (f.dead) return { reason: 'dead' };
+    if (f.stunned(this.time)) return { reason: 'stunned' };
     if (f.charges <= 0 || f.charging) return { reason: 'noCharge' };
     const r = this.attackRefusal(f, arc, range[1]);
     if (r) return r;
@@ -652,9 +808,12 @@ export class Combat {
     f.swungAt = -Infinity;
     f.slowUntil = -Infinity;
     f.slowFactor = 1;
+    this.clean(f);
+    f.stunSafe = -Infinity;
     f.heal = null;
     f.lastFight = -Infinity;
     f.unseenSince = null;
+    f.shieldsOff.clear();
     f.dealt = f.taken = 1;
     f.haste = 0;
     Object.assign(f, NO_SHAPE);
@@ -698,6 +857,12 @@ export class Combat {
         f.slowFactor = 1;
         this.emit({ type: 'slowEnd', time: now, id: f.id });
       }
+      this.bleed(f, now);
+      if (f.dead) continue;
+      if (f.stunUntil > -Infinity && now >= f.stunUntil) {
+        f.stunUntil = -Infinity;
+        this.emit({ type: 'stunEnd', time: now, id: f.id });
+      }
       if (f.charging && now > f.charging.until + EPS) this.stopCharge(f, 'time');
       // In combat or out of it, and what each regenerates.
       const fighting = now - f.lastFight < this.n.combatWindow;
@@ -712,7 +877,7 @@ export class Combat {
     }
     // Auto-attacks, after the targets are settled.
     for (const f of this.fighters.values()) {
-      if (f.dead || f.target === null || now + EPS < f.swingAt) continue;
+      if (f.dead || f.target === null || f.stunned(now) || now + EPS < f.swingAt) continue;
       const s = this.swingOf(f);
       if (this.attackRefusal(f, s.arc, s.reach ?? this.n.melee.reach)) continue;
       const to = this.get(f.target);
@@ -722,8 +887,12 @@ export class Combat {
       f.swingAt = f.swungAt + every;
       this.fought(f, to);
       const style = this.takeHeld(f, every);
-      if (style) this.windup(f, to, style.id, s.windup, { vigor: style.vigor, every });
-      else this.windup(f, to, 'auto', s.windup);
+      // What the last swing and the last defense opened is over as this one begins.
+      f.landed = f.defended = null;
+      if (style) {
+        const { id, vigor, line } = style;
+        this.windup(f, to, id, s.windup, { vigor, every, ...(line ? { line } : {}) });
+      } else this.windup(f, to, 'auto', s.windup);
     }
   }
 
@@ -758,9 +927,14 @@ export class Combat {
     return f.spec.swing ?? this.plain;
   }
 
+  /** Its rules', its shape's and a style's on it, added. */
+  hasteOf(f: Fighter): number {
+    return f.haste + f.swift - (this.time < f.sluggishUntil ? f.sluggish : 0);
+  }
+
   /** The time a fighter's next swing takes (s): after its haste, and never under the floor. */
   private every(f: Fighter): number {
-    return hasted(this.swingOf(f).interval, f.haste + f.swift);
+    return hasted(this.swingOf(f).interval, this.hasteOf(f));
   }
 
   private windup(
@@ -770,7 +944,16 @@ export class Combat {
     duration: number,
     style?: Blow['style'],
   ): void {
-    this.emit({ type: 'windup', time: this.time, id: f.id, target: to.id, ability, duration });
+    const of = style?.line ? { line: style.line.id } : {};
+    this.emit({
+      type: 'windup',
+      time: this.time,
+      id: f.id,
+      target: to.id,
+      ability,
+      duration,
+      ...of,
+    });
     const swing = this.swingOf(f);
     this.blows.push({ from: f, to, ability, at: this.time + duration, swing, style });
   }
@@ -783,14 +966,28 @@ export class Combat {
   }
 
   /** What a style adds (points) to a blow of `swing` that takes `every` s; `spread` is its draw. */
-  private styleAdds(style: StyleId, swing: SwingSpec, every: number, spread: number): number {
+  private styleAdds(rule: Rule, swing: SwingSpec, every: number, spread: number): number {
     const share = attributeShare(swing) * (swing.made?.styles ?? 1);
-    return styleDamage(this.n.abilities[style], every, share * spread);
+    return styleDamage(rule, every, share * spread);
   }
 
-  /** The vigor a style costs (points) with a swing that takes `every` s. */
-  private styleCosts(style: StyleId, every: number): number {
-    return styleVigor(this.n.abilities[style].vigorPerSecond, every);
+  private lineStyle(f: Fighter, id: HeldStyle): LineStyle | undefined {
+    return f.spec.styles?.find((s) => s.id === id);
+  }
+
+  /** What a style adds and costs, one of the two or one of a line. */
+  private ruleOf(f: Fighter, style: HeldStyle): Rule {
+    if (style === 'strike' || style === 'hamstring') return this.n.abilities[style];
+    return this.lineStyle(f, style) ?? { base: 0, vigorPerSecond: 0 };
+  }
+
+  /** Short of the vigor for a style by the next swing, or null. */
+  private vigorRefusal(f: Fighter, style: HeldStyle): Refusal | null {
+    const vigor = styleVigor(this.ruleOf(f, style).vigorPerSecond, this.every(f));
+    const due = Math.max(this.time, f.swingAt);
+    if (this.vigorAt(f, due) >= vigor - SHORT) return null;
+    const later = due > this.time + EPS;
+    return { reason: 'vigor', value: vigor, ...(later ? { bySwing: true } : {}) };
   }
 
   /**
@@ -820,7 +1017,7 @@ export class Combat {
   }
 
   /** Holds a style for the next swing, or none, and tells of it where that is a change. */
-  private hold(f: Fighter, style: StyleId | null, how: HeldHow): void {
+  private hold(f: Fighter, style: HeldStyle | null, how: HeldHow): void {
     const was = f.held;
     if (was === style) return;
     f.held = style;
@@ -829,16 +1026,28 @@ export class Combat {
 
   /**
    * The held style, for the swing that begins now and takes `every` s; none, and the refusal is told,
-   * short of vigor.
+   * short of vigor, or where the opening of a line's is gone.
    */
-  private takeHeld(f: Fighter, every: number): { id: StyleId; vigor: number } | null {
+  private takeHeld(
+    f: Fighter,
+    every: number,
+  ): { id: StyleId; vigor: number; line?: LineStyle } | null {
     const id = f.held;
     if (id === null) return null;
-    const vigor = this.styleCosts(id, every);
+    const line = this.lineStyle(f, id);
+    if (id !== 'strike' && id !== 'hamstring' && !(line && this.opens(f.id, line))) {
+      this.refuse(f, id, { reason: 'opening' });
+      this.hold(f, null, 'opening');
+      return null;
+    }
+    const vigor = styleVigor(this.ruleOf(f, id).vigorPerSecond, every);
     const enough = this.vigorAt(f, this.time) >= vigor - SHORT;
     if (!enough) this.refuse(f, id, { reason: 'vigor', value: vigor });
     this.hold(f, null, enough ? 'struck' : 'vigor');
-    return enough ? { id, vigor } : null;
+    if (!enough) return null;
+    if (!line) return { id: id as StyleId, vigor };
+    // It looks like the cut where it snares, and like Strike where it does not.
+    return { id: line.does?.kind === 'snare' ? 'hamstring' : 'strike', vigor, line };
   }
 
   private stopCharge(f: Fighter, how: ChargeEnd): void {
@@ -881,6 +1090,14 @@ export class Combat {
     }
     this.fought(from, to);
     if (to.spec.retaliates && to.target === null) this.setTarget(to, from.id, 'retaliate');
+    const avoided = this.avoided(b);
+    if (avoided) {
+      if (style) from.vigor = Math.max(0, from.vigor - style.vigor);
+      if (avoided !== 'missed') to.defended = { how: ANSWERS[avoided], from: from.id };
+      const both = { time: this.time, id: from.id, target: to.id };
+      this.emit({ type: 'miss', ...both, ability, reason: avoided });
+      return;
+    }
     if (ability === 'hamstring' && !style) {
       this.slow(from, to);
       return;
@@ -892,33 +1109,155 @@ export class Combat {
     let part = 0;
     if (style && ability !== 'auto') {
       from.vigor = Math.max(0, from.vigor - style.vigor);
-      part = this.styleAdds(ability, swing, style.every, amount / ((lo + hi) / 2));
+      const rule = style.line ?? this.n.abilities[ability];
+      part = this.styleAdds(rule, swing, style.every, amount / ((lo + hi) / 2));
       amount = amount * from.might + part;
     } else if (ability === 'strike')
       amount *= weaponSeconds(swing, this.n.abilities.strike.seconds) / ((lo + hi) / 2);
     else amount *= from.might;
     // A critical hit is one as a whole.
     const factor = from.critical ? criticalFactor(this.rolls.nextFloat()) : 1;
-    const scaled = (points: number) => Math.round(points * factor * from.dealt * to.taken);
-    this.damage(to, scaled(amount), from.id, ability, from.critical, style && scaled(part));
-    if (style && ability === 'hamstring' && !to.dead) this.slow(from, to, true);
+    const armor = armorFactor(to.spec.guard?.armor, from.spec.level ?? PLAIN.level);
+    const scaled = (points: number) => Math.round(points * factor * from.dealt * to.taken * armor);
+    const line = style?.line;
+    this.damage(
+      to,
+      scaled(amount),
+      from.id,
+      ability,
+      from.critical,
+      style && scaled(part),
+      line?.id,
+    );
+    if (line) {
+      from.landed = { style: line.id, on: to.id };
+      if (!to.dead) this.affect(from, to, line, ability);
+    } else if (style && ability === 'hamstring' && !to.dead) this.slow(from, to, true);
+  }
+
+  /** Whether a blow that lands now comes to nothing, and how: evaded, parried, blocked or missed. */
+  private avoided({ from, to, swing }: Blow): Avoided | null {
+    const { luck } = this;
+    const { guard } = to.spec;
+    if (!luck || !guard) return null;
+    const falls = (chance: number) => chance > 0 && luck.nextFloat() < chance;
+    const { made } = swing;
+    if (to.stunned(this.time)) return falls(DEFENSE.miss) ? 'missed' : null;
+    const before = this.offFacing(to, from) <= DEFENSE.arc / 2 + EPS;
+    if (!to.unguarded && (before || guard.evadesAround))
+      if (falls(evadeChance(guard, made))) return 'evaded';
+    if (!to.unguarded && before) {
+      if (falls(parryChance(guard, made, this.attackers(to)))) return 'parried';
+      if (guard.block && this.meets(to, from, guard.block.attackers))
+        if (falls(blockChance(guard, made))) return 'blocked';
+    }
+    return falls(DEFENSE.miss) ? 'missed' : null;
+  }
+
+  /** How many are at a fighter now: those that have it as their target and can reach it. */
+  private attackers(to: Fighter): number {
+    let n = 0;
+    for (const f of this.fighters.values()) {
+      if (f.dead || f.target !== to.id || !this.hostile(f, to)) continue;
+      if (this.distance(f, to) <= (this.swingOf(f).reach ?? this.n.melee.reach)) n++;
+    }
+    return n;
+  }
+
+  /** Whether a shield that stops `most` attackers in a round can meet this one's blow; a round is the striker's swing. */
+  private meets(to: Fighter, from: Fighter, most: number): boolean {
+    const met = to.shieldsOff;
+    for (const [id, until] of met) if (until < this.time - EPS) met.delete(id);
+    if (!met.has(from.id) && met.size >= most) return false;
+    met.set(from.id, this.time + this.every(from));
+    return true;
+  }
+
+  /** What a line's style does to whom it hit, beyond its damage. */
+  private affect(from: Fighter, to: Fighter, { does }: LineStyle, ability: AttackId): void {
+    const now = this.time;
+    const both = { time: now, id: from.id, target: to.id };
+    switch (does?.kind) {
+      case 'snare':
+        this.slow(from, to, true, { factor: does.factor, duration: does.lasts });
+        break;
+      case 'stun': {
+        if (!this.stunnable(to)) {
+          this.emit({ type: 'immune', ...both, ability, hit: true, stun: true });
+          break;
+        }
+        to.stunUntil = now + does.lasts;
+        to.stunSafe = to.stunUntil + this.n.styles.stunAgain * does.lasts;
+        this.interrupt((b) => b.from === to);
+        this.hold(to, null, 'opening');
+        this.emit({ type: 'stun', ...both, duration: does.lasts });
+        break;
+      }
+      case 'bleed': {
+        // The worse of two wounds bleeds.
+        if (to.wound && to.wound.points > does.points) break;
+        const at = to.wound?.at ?? now + this.n.styles.bleedEvery;
+        to.wound = { by: from.id, points: does.points, at, until: now + does.lasts };
+        this.emit({ type: 'wound', ...both, points: does.points, duration: does.lasts });
+        break;
+      }
+      case 'slowSwing':
+        if (now < to.sluggishUntil && to.sluggish > does.share) break;
+        to.sluggish = does.share;
+        to.sluggishUntil = now + does.lasts;
+        this.emit({ type: 'slowSwing', ...both, share: does.share, duration: does.lasts });
+        break;
+    }
+  }
+
+  /** Whether a stun would take: not in a charge, nor so soon after another. */
+  private stunnable(f: Fighter): boolean {
+    return !f.unstoppable && this.time >= f.stunSafe;
+  }
+
+  /** A wound's ticks that are due. */
+  private bleed(f: Fighter, now: number): void {
+    while (f.wound && f.wound.at <= now + EPS) {
+      const { by, points, at, until } = f.wound;
+      const next = at + this.n.styles.bleedEvery;
+      if (next > until + EPS) f.wound = null;
+      else f.wound.at = next;
+      f.lastFight = now;
+      const health = Math.max(0, f.health - points);
+      this.emit({ type: 'bleed', time: now, id: by, target: f.id, amount: points, health });
+      this.damage(f, points, by);
+      if (f.dead) return;
+    }
+  }
+
+  /** Off with whatever a style laid on it, and with the openings it had. */
+  private clean(f: Fighter): void {
+    f.wound = f.landed = f.defended = null;
+    f.sluggish = 0;
+    f.sluggishUntil = f.stunUntil = -Infinity;
   }
 
   /**
-   * Hamstring cut's: the target goes at a share of its speed for a while, unless nothing may hold
-   * it now. `hit`: a hit was told.
+   * The target goes at a share of its speed for a while, by _Hamstring cut_ or another style, unless
+   * nothing may hold it now. `hit`: a hit was told.
    */
-  private slow(from: Fighter, to: Fighter, hit = false): void {
-    const { slow: factor, duration } = this.n.abilities.hamstring;
+  private slow(
+    from: Fighter,
+    to: Fighter,
+    hit = false,
+    by?: { factor: number; duration: number },
+  ): void {
+    const { slow, duration } = this.n.abilities.hamstring;
+    const how = by ?? { factor: slow, duration };
     if (to.unstoppable) {
       const both = { time: this.time, id: from.id, target: to.id };
       this.emit({ type: 'immune', ...both, ability: 'hamstring', ...(hit ? { hit } : {}) });
       return;
     }
-    to.slowUntil = this.time + duration;
-    to.slowFactor = factor;
+    to.slowUntil = this.time + how.duration;
+    to.slowFactor = how.factor;
     const both = { time: this.time, id: from.id, target: to.id };
-    this.emit({ type: 'slow', ...both, factor, duration, ...(hit ? { hit } : {}) });
+    this.emit({ type: 'slow', ...both, ...how, ...(hit ? { hit } : {}) });
   }
 
   private damage(
@@ -928,6 +1267,7 @@ export class Combat {
     ability?: AttackId,
     critical = false,
     style?: number,
+    line?: LineStyleId,
   ): void {
     to.health = Math.max(0, to.health - amount);
     if (by !== null && ability)
@@ -941,6 +1281,7 @@ export class Combat {
         health: to.health,
         ...(critical ? { critical: true } : {}),
         ...(style !== undefined ? { style } : {}),
+        ...(line ? { line } : {}),
       });
     if (to.health <= 0) this.die(to, by);
   }
@@ -951,6 +1292,7 @@ export class Combat {
     f.heal = null;
     f.slowUntil = -Infinity;
     f.slowFactor = 1;
+    this.clean(f);
     this.interrupt((b) => b.from === f);
     this.emit({ type: 'death', time: this.time, id: f.id, by });
     this.stopCharge(f, 'broken');

@@ -2,17 +2,18 @@
  * The slice's combat (WP-2.126, P-048 section 5, D-706, D-707, D-710, D-716): headless rules
  * with their numbers in one table, the events their host draws, and the refusals' words.
  */
-export { Combat, Fighter } from './combat';
+export { Combat, Fighter, slotOf, STYLE_SLOTS } from './combat';
 export type {
   Charging,
   CombatOptions,
   FighterSpec,
+  StyleSlot,
   Side,
   StyleAccount,
   SwingState,
 } from './combat';
 export { classSwing, playerSwing } from './weapon';
-export type { SwingAccount, SwingSpec } from '../rules';
+export type { Avoided, Guard, SwingAccount, SwingSpec } from '../rules';
 export {
   IN_SHAPE,
   NO_SHAPE,
@@ -25,12 +26,13 @@ export {
 } from './shapeClock';
 export type { ShapeBearer, ShapeGift, ShapeRule } from './shapeClock';
 export { querySight, SIGHT } from './sight';
-export { refusalText } from './events';
+export { isAvoided, refusalText } from './events';
 export type {
   ChargeEnd,
   CombatAction,
   CombatEvent,
   HeldHow,
+  HeldStyle,
   MissReason,
   Refusal,
   RefusalReason,

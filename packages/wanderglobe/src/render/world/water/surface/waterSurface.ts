@@ -111,6 +111,7 @@ type Scene = Pick<
   | 'pipeline'
   | 'postEnabled'
   | 'volumetrics'
+  | 'drawnTide'
 >;
 
 /**
@@ -236,6 +237,7 @@ export class WaterSurface {
 
     const u = this.look.uniforms;
     const tide = (u.tide.value = this.tide ?? tideUnder(eye, view));
+    view.drawnTide = tide;
     const state = view.weatherState;
     const wind = this.wind ?? state.wind.value;
     u.wind.value.set(wind.x, wind.y, wind.z);

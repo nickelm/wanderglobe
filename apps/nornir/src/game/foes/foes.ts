@@ -71,9 +71,9 @@ import type { CharacterGround, CharacterTuning } from '../character/controller';
 import { peopleById } from '../character/peoples';
 import type { People } from '../character/peoples';
 import type { Combat, CombatEvent, Fighter, FighterSpec } from '../combat';
-import { build, PLAIN } from '../classes';
+import { build, guardOf, PLAIN } from '../classes';
 import { attributesOf, weaponSwing } from '../rules';
-import type { SwingSpec, WeaponTypeId } from '../rules';
+import type { Guard, SwingSpec, WeaponTypeId } from '../rules';
 import type { FoeEvent, FoeMood, FoeState } from './events';
 import { foeKind, kindLabel } from './kinds';
 import type { FoeKind, FoeKindId } from './kinds';
@@ -335,6 +335,24 @@ export function foeSwing(
   return weaponSwing({ weapons, attributes, perSecond }, swing);
 }
 
+/**
+ * How a foe defends itself (WP-2.196): one of a class as its class does, in what its row wears; a
+ * being of none can be missed, and is as hard to hurt as its level makes it.
+ */
+export function foeGuard(
+  n: FoeNumbers,
+  people: People | null,
+  weapons: readonly WeaponTypeId[],
+): Guard {
+  const { class: of, gear, level = PLAIN.level } = n;
+  if (!of) return { armor: { weight: 'leather', level } };
+  const shield = gear?.offHand === 'shield';
+  return guardOf(
+    { class: of, level, people: people?.id },
+    { weapons, shield, armor: gear?.weight },
+  );
+}
+
 /** The body's tuning from a row and a capsule: the player's own rules, without jump or swim. */
 function bodyTuning(n: FoeNumbers, radius: number, height: number, top: number): CharacterTuning {
   return {
@@ -458,6 +476,7 @@ export class Foes {
       const appearance = people ? foeAppearance(k, people, r.fork('looks')) : null;
       const capsule = appearance && people ? bodyCapsule(appearance, people) : n.capsule;
       if (!capsule) throw new Error(`foes: no capsule for ${variant}`);
+      const weapons = people ? foeWeapons(k, people, r.fork('outfit')) : [];
       const spec: FighterSpec = {
         id: fid,
         name: kindLabel(k),
@@ -467,7 +486,8 @@ export class Foes {
         radius: capsule.radius,
         height: capsule.height,
         regen: n.regen,
-        swing: foeSwing(n, people, people ? foeWeapons(k, people, r.fork('outfit')) : []),
+        swing: foeSwing(n, people, weapons),
+        guard: foeGuard(n, people, weapons),
       };
       const fighter = this.combat.add(spec);
       // Nobody of a people is put through a gap a man has to walk round (`playerBody`).
@@ -651,6 +671,10 @@ export class Foes {
         if (f.state === 'dead') {
           this.halt(f, dt);
           if (now - f.diedAt >= f.n.gone) this.remove(f);
+        } else if (f.fighter.stunned(this.combat.time)) {
+          // It stands and does nothing, and that is no chase without progress.
+          f.bestAt = now;
+          this.halt(f, dt);
         } else if (!overlay?.step?.(f, dt, this)) this.base(f, dt);
         if (f.state === 'held') held = true;
         if (!f.removed) this.pose(f);
@@ -876,7 +900,7 @@ export class Foes {
     const blocked = f.controller.last.blocked !== null && f.speed < 0.05 && this.time - f.since > 1;
     if (dist < n.rest.arrive * 4 || blocked) {
       // Home: full health, resting again.
-      f.fighter.health = f.fighter.spec.health;
+      this.combat.mend(f.id);
       f.hasGoal = false;
       f.pauseUntil = this.time + f.rolls.range(n.rest.pause[0], n.rest.pause[1]);
       // Calm a while before it looks for the player again, so a give-up is one.

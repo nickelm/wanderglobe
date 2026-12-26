@@ -128,11 +128,13 @@ Styles cost vigor, spells cost mana. Everyone has vigor; only those who cast hav
 
 Training and its spread, evade, parry and block by chance, armor and absorption, magic, creation with its 30 points, and the classes: a base class at the start and the class proper from level 5, points in lines, a respec of one line or all, by which a bärsärk also changes its hamn (D-1035). In a shape it then loses all parrying, blocking and evading, in place of today's 1.5 times the damage taken. These chances are the only way a blow in reach comes to nothing: nobody steps out of one (D-1066).
 
+**Built early** (WP-2.196, 2026-12-26): the chances, armor and what a shape loses are on the proving ground (P-066, part B; D-1242 to D-1246).
+
 ### Fast and slow weapons, for phase 5
 
 **Niklas's word** (2026-12-25): "Remember that DAoC has DPS, so a slow and fast weapon have the same dmg but at different speeds. But fast is better because more hits mean that parry or evade or block has less impact. But big dmg can be good for burst."
 
-**What holds of it now.** The weapons for one hand lie within 2% of a sword's damage a second, calm and in a rage, with a style on every swing (D-1068). A greatsword does 6 to 7% more and a maul 7 to 8% (with a _Strike_ of 13 points a second, D-1069), which is the original's own formula. Nobody avoids a blow by chance yet, so the second half of his word waits for phase 5, which brings evade, parry and block.
+**What holds of it now.** The weapons for one hand lie within 2% of a sword's damage a second, calm and in a rage, with a style on every swing (D-1068). A greatsword does 6 to 7% more and a maul 7 to 8% (with a _Strike_ of 13 points a second, D-1069), which is the original's own formula. The second half of his word holds since WP-2.196, which brought evade, parry and block.
 
 **What follows, by our reckoning.** With the same chance of being avoided, a fast and a slow weapon lose the same share of their damage on average: a quarter avoided is a quarter lost with either. What differs is how evenly it falls. One avoided swing is a ninth of a dagger's 20 s and a fourth of a maul's, so the fast weapon's damage is the steadier; and a hit of the slow one is worth two and a half of the fast one's, for burst.
 

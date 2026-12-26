@@ -1068,6 +1068,71 @@
         "hour": 12
       },
       "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.200",
+      "date": "2026-12-26",
+      "name": "Salreiberg: the walkway's foot",
+      "look": "Salreiberg stands in the sea on piles, about 470 m out. The walkway starts on the grass by the ramp: walk it to the village without a jump.",
+      "cam": "-38.276861,141.373061,3.20,211.12,-0.05,60.0",
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.200",
+      "date": "2026-12-26",
+      "name": "Salreiberg: the way in to the hall",
+      "look": "Planks, rails and piles from eye height, houses on platforms of their own on both sides. Every door is reached by a gangway.",
+      "cam": "-38.315484,141.344747,3.40,210.58,-0.23,60.0",
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.200",
+      "date": "2026-12-26",
+      "name": "Salreiberg: the hall's court",
+      "look": "The widest deck, where the walkways meet, with the hall and the inn. The inn can be entered.",
+      "cam": "-38.324652,141.336568,3.40,175.91,2.24,60.0",
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.200",
+      "date": "2026-12-26",
+      "name": "Salreiberg: a landing from the water",
+      "look": "Steps into the water, a net rack and two rowing boats that rise and fall with the tide. Swim under the deck, then climb out by the steps, at low and at high water.",
+      "cam": "-38.337370,141.352931,1.90,325.30,-3.62,60.0",
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.200",
+      "date": "2026-12-26",
+      "name": "Salreiberg: from 2 km",
+      "look": "The village should read as houses on the water, with nothing floating above it. Fly nearer and look for steps in its detail at 380 m and 80 m.",
+      "cam": "-38.126090,141.191484,120.00,150.11,-3.54,20.0",
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "cam"
     }
   ]
 }

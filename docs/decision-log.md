@@ -7038,7 +7038,7 @@ An ulvhedin is the bärsärk of its people with 1.05 times the health, as D-1036
 
 **Open, with a recommendation.** One who runs so as to stay behind a troll, which turns at 2 rad/s, takes one blow in ten, where running round it one way takes eight and walking all. Shall that be closed too? **Recommended:** after the first play. It is the troll's own weakness, and it asks for running all the time.
 
-### D-1067 · 2026-12-25 · open · How a style goes with the swing
+### D-1067 · 2026-12-25 · holds · How a style goes with the swing
 
 **Question** (WP-2.173, D-1038). Which of the two rules of the styles stays, and are the parts of the new one that no source gave right? Open until Niklas has played both. The direction is his (2026-12-24: "Just DAoC."; 2026-12-25: swings are not manual, D-1066).
 
@@ -7060,6 +7060,8 @@ _Second wind_ goes off at once with its own cooldown and the global one, which n
 **On the page** the panel's row _Styles_ or `?styles=swing` turns it on. A style's button shows what it costs with the weapon and the haste of now. The held one's is lit in the color of its trace and says _next_, _waits_ or _short_, the line of the swing takes that color, and the hit is one number with the style's part under it.
 
 **Niklas's to choose** after playing both: which rule stays; whether a style stays held when its target is lost or changed (4), where the other way would be to let it go. What a style costs and how much _Strike_ adds are decided (D-1068, D-1069). **Recommended:** the swing, as the original has it, with the style kept.
+
+**Decided** 2026-12-26 with D-1249 (Niklas: "Accept as recommended"): the swing, with a held style kept. The other rule and the two styles of the slice go once he has played the lines.
 
 [gb]: https://www.darkageofcamelot.com/article/friday-grab-bag-04302021
 [cd]: https://varnarok.games/dark-age-of-camelot/resources/class-damage-potential
@@ -7544,6 +7546,50 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decided** 2026-12-26 (Niklas: "Agree with your recos."). Holds as recommended.
 
+### D-1242 · 2026-12-26 · holds · When a blow comes to nothing
+
+**Question** (P-066, part B). By which chances is a blow avoided? **Decided** by Niklas's rule "Just DAoC". One evades, parries, blocks, in that order, and what is left misses 13 times in a hundred. Evade is 5% a rank and 1% for each 40 points of dexterity and quickness over 100 together, at most 50%. Parry and block are 5%, half a percent a rank and 1% for each 20 points of dexterity over 50, at most 50% and 60%. A parry is worth half against a weapon for both hands and is shared out among those who strike; a quarter of evasions and blocks fails against two weapons; a small, medium or large shield stops one, two or three attackers a round. All three work only against a blow from before, but for D-1247. Sources in P-066.
+
+### D-1243 · 2026-12-26 · holds · Armor, and the pace of the fights
+
+**Question.** The original divides a blow by (20 + the armor's factor) / (1 − what it absorbs): nothing in cloth, 10% in leather, 27% in mail, 34% in plate. Our damages a second were tuned to a pace (`LEVELS.against`, 2.3). **Today** leather of one's own level leaves a blow as it was; mail takes 19% off, plate 27%, and cloth adds 78% at level 30. A level higher or lower tells through the armor as in the original. Beings without a class count as in leather. With this and D-1242 a scripted bärsärk's fights last 1.7 times as long as before on average, a rövare's 13.6 s instead of 10.3 and a huskarl's 24 s instead of 10. **Recommendation:** keep it, and judge the pace in play; `LEVELS.against` is the one figure to turn.
+
+**Decided** 2026-12-26 (Niklas: "Accept as recommended, proceed."). Holds as recommended.
+
+### D-1244 · 2026-12-26 · holds · What one defends oneself with until there are points and armor
+
+**Question.** The player can neither spend points nor find armor yet. **Today**, all ours: a class has the ranks its sheet promises, in the share its level is of 50, and what points are left go to parrying (a huskarl 26 at 50, a bärsärk 1). Plain clothes count as the heaviest armor the class may wear at its level; real armor counts as itself, and never as heavier than the class may wear. A huskarl's shield is large from level 10 and medium before; anybody else's is small. **Recommendation:** keep it until creation and loot replace it.
+
+**Decided** 2026-12-26 (Niklas: "Accept as recommended, proceed."). Holds as recommended.
+
+### D-1245 · 2026-12-26 · holds · What a rage costs
+
+**Question.** P-057 has a bärsärk in its shape lose all evading, parrying and blocking, in place of taking 1.5 times the damage. **Today** it does so in the bear, the wolf and the boar; the huskarl's stag keeps its guard. A foe that is spent after its rage still takes 1.5 times for its 6 s, which is ours and not the original's. **Recommendation:** keep the spent foe's, as the moment to strike it.
+
+**Decided** 2026-12-26 (Niklas: "Accept as recommended, proceed."). Holds as recommended.
+
+### D-1246 · 2026-12-26 · holds · What the sources do not say
+
+**Question.** Two things we found no figure for. **Today:** (1) A blow misses 13 times in a hundred whatever the two levels are; in the original a higher level is harder to hit. The level tells through armor and health alone. (2) A style that is avoided costs its vigor all the same. **Recommendation:** keep both until a source is found.
+
+**Decided** 2026-12-26 (Niklas: "Accept as recommended, proceed."). Holds as recommended.
+
+### D-1247 · 2026-12-26 · holds · A light tank evades from every side
+
+**Decided** (Niklas, 2026-12-26): "Light tanks have advanced evade; from all directions. But assassins have evade 7, whereas light tanks only have evade 3 iirc. No parry or [block] from behind." A bärsärk evades a blow from any side with its three ranks; a lönnmördare, with seven, and a bågskytt only one from before. Nobody parries or blocks one from behind. We found no source for the level at which the advanced evasion comes; ours is that of the first rank, 7. In its shape a bärsärk loses it with the rest. It tells most against a pack: a jättevarg with three vargar is beaten in 93 of 100 scripted fights in place of 82.
+
+### D-1248 · 2026-12-26 · holds · What the styles do
+
+**Question** (P-066, part C; WP-2.197). Which figures do the styles take where the original's pages give none? **From the original:** the damage of a wound at each tick (8 to 32 by rank) and its 20 s; a swing 16 to 34% longer for 20 s; a snare to 60% of the speed for 11 to 23 s; a stun of 3 to 9 s, and the shield's of 2 to 10 s; no second stun for five times as long. **Ours today:** (1) A wound costs its points every 4 s, five times in all; the worse of two bleeds. (2) From the front is within 45° of the foe's facing, from behind beyond 135°, the sides between. (3) The original says only _low_, _medium_ or _high_ for what a style adds: 26, 39 and 58 points for each second of the swing, with _Strike_'s own 39 for _medium_. (4) A defense opens what answers it until one's next swing begins. (5) The names, in English as _Strike_ is. **Recommendation:** keep all five, and correct the first two if a source is found.
+
+**Decided** 2026-12-26 (Niklas: "Accept as recommended, merge to main and proceed with part D"). Holds as recommended.
+
+### D-1249 · 2026-12-26 · holds · How the player picks a style
+
+**Question** (WP-2.197). The original gives every style a place of its own on the bar; a huskarl of 30 would have some twenty. **Today** four buttons, one for each kind of opening, show the style that is open now: a stun first while it would take, else the one learned last. The lines are the page's default, and the slice's two rules (D-1067) stay behind the switch. A weapon has the rank of its class's best weapon line until the player spends points (D-1244). **Recommendation:** keep the four buttons for the proving ground, with a bar of the player's own choosing in phase 5; and close D-1067 for the swing, retiring _Strike_ and _Hamstring cut_ with their switch once the lines have been played.
+
+**Decided** 2026-12-26 (Niklas: "Accept as recommended, merge to main and proceed with part D"). Holds as recommended.
+
 ## Decisions on P-067, footpaths that crisscross the land
 
 ### D-1220 · 2026-12-25 · holds · The tracks lie on the ground without earthworks
@@ -7735,3 +7781,18 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (WP-2.162). Black wedges stand on cliffs beside tall falls, where the gorge's cut stops at a flat plane at the fall's foot (`water/channelSection.ts`; read from the code, not yet tested). The cure changes the ground, so every world regenerates. Now or later? **Recommendation.** With WP-2.202, which needs a new world version anyway.
 
 **Decided** 2026-12-26 (Niklas: "Yes, merge to main, and fix the wedges later as you recommend"). Holds as recommended.
+
+### D-1258 · 2026-12-26 · holds · How the first pile village is built
+
+**Question** (WP-2.200). P-068 leaves these choices to the build. **What the code does** (`src/world/settlements/grown/piles/`, `src/world/structures/piles.ts`):
+
+- Rails stand on the walkways and the hall's platform. The houses' platforms, their gangways and the landings are open, so one can fall in there; five landings with steps and the shore lead out again.
+- There is no smithy, since nobody keeps a forge on planks. Other villages have one.
+- The founding reason is written for the place: "Fishers drove the first piles here, over a shoal too far out to walk to at low water." Its past has no sieges, floods or road events.
+- Walkways are named for what stands on them ("the Long Walk", "Inn Walk"), and the inn as every other inn.
+- Beyond 600 m its houses keep their far shells, out to 12 km, since the city layer's boxes have plinths that reach for the ground.
+- Boats follow the drawn tide; the solid a body meets does not move and spans low to high water.
+
+**Recommendation.** As built. The harbors (WP-2.201) use the same decks, so a change to rails or steps is best made before them.
+
+**Decided** 2026-12-26 (Niklas: "And I'm signing off on Salreiberg: gorgeous. Please merge to main."). Holds as built.
