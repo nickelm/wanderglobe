@@ -3130,6 +3130,40 @@ Engine, on WP-2.123, WP-2.6's parts E and F, WP-2.64c and WP-2.135. For every na
 
 **Done when:** on the four seeds every named peak within 15 km of a village has a walkable route to its top or to a shoulder 100 m under it, and the report lists any that do not with the reason; no stored path point is unwalkable under D-700's limits on the drawn ground, or it is listed; low renders show goat paths zigzagging up a scree slope and a footpath reaching a shoulder; the paths' routing time on the G14 against D-582's figures.
 
+**Split** 2026-12-25 (P-058, D-1118 to D-1124).
+
+- **WP-2.124a, the trails.** One trail from a village to each named peak, on the ground as it is. They are laid while the player is in the world, those near the player first, and not when the world opens (D-1119).
+- **WP-2.124b, the ledges.** Where a mountain cannot be climbed as it is, small ledges are cut into it for the trail. It follows WP-2.174b.
+
+**Handover of WP-2.124a** (2026-12-26, branch `claude/vigilant-bohr-26kl2c`).
+
+**What the player gets.** Every named peak with a village within 15 km has a trail from that village, and a walker can follow all but a few of them to the top. The trails near a place picked on the map, and near the player on the way, are laid in the background, one at a time, and kept with the world. The map shows a trail as soon as it is laid. The world view shows new trails only when the map closes or the player jumps, so that none appears in front of the player. On a phone they are laid only while the map is open (D-1121). The places list has a kind "peak trail". A jump to one waits, with "Laying the trail up Mount Petio…" on the camera's line, until that trail is there; if it cannot be laid, or is not there after two minutes, the player goes there anyway. The wait ends when the player goes elsewhere: a walk, a save, the map or a challenge.
+
+**How it looks.** On soil a trail is a footpath; on rock, scree and steep ground it is a goat path, 0.6 m wide. Its line wanders and its width comes and goes. On a slope feet have cut a tread nearly level across, with a soft, darker bank above it and loose ground below. On dark rock the tread is paler than the rock, on pale rock browner and darker, and the light on it cannot cancel that difference, under a low sun either. The edges are smooth, and the paint of a goat path up a peak rounds the bends of its line; the line a walker follows is unchanged. This is paint and light only: the ground keeps its height. All footpaths and game trails changed with it, not only those up the peaks. On the map a peak's trail is a dark dash with a pale edge, which reads on dark rock, where the thin brown of the footpaths was lost.
+
+**Measured** (the four seeds laid anew in full, without roads, three workers, this machine):
+
+| Seed | Trails | To the top | To a shoulder | Short | Length | Core-seconds | Sharp turns | Places a walker does not pass |
+| ---- | ------ | ---------- | ------------- | ----- | ------ | ------------ | ----------- | ----------------------------- |
+| 1983 | 47     | 45         | 1             | 1     | 437 km | 180          | 8           | 53, on 2 trails               |
+| 4    | 44     | 43         | 0             | 1     | 453 km | 202          | 39          | 42, on 2 trails               |
+| 7    | 51     | 49         | 1             | 1     | 525 km | 358          | 20          | 75, on 5 trails               |
+| 27   | 54     | 51         | 0             | 3     | 538 km | 286          | 17          | 31, on 3 trails               |
+
+A sharp turn is one of 90° or more at a radius under 1 m. The six short trails are Mount Kaarlost (seed 1983) and Mount Gomok (4), where the search stopped at its count and there may be a way it did not find, and Mount Laan (7), Mount Daal, Mount Krefu and Mount Teler (27), where the slope shuts the way. A body that walked every trail up and down was held 4 to 22 times a seed going up on the trails without such a place, and at most twice coming down. A jump to one trail waits as long as that trail takes on one worker: 46 s for Mount Petio, 40 s for Mount Nosunli, 61 s for Mount Krostaast. Brought into the view in a wood beside Kyklivets (seed 1983, two trails), they take 58 ms and the first frame after it 59 ms; before the review's change that was 28 ms and 291 ms, 206 ms of it grass. Over the 50 frames after it the main thread works 4.8 s, against 9.3 s before and 2.9 s in 50 frames without a change. Of 73,457 trees at least 43,519 stood in each of those frames (26,339 before), of 96 chunks of ground cover 86 (none before) and of 83 of field boundaries 69 (none before). Once everything has grown, the picture is the same to the pixel as after setting the world anew; the 2 to 3% that differed in an earlier comparison was grass that had not finished growing. A frame at the hairpins of Mount Petio, 1280 × 704, takes 2.97 and 2.73 s on the software GPU, against 3.55 and 3.68 s before the look was changed, measured in turn: the ground now asks only for the nearest path, which costs less for each piece of path than the roads' full reckoning. The first version of the rounded bends took 5.1 s, from the many short pieces they added.
+
+**To look at.** Nine places in the places list under WP-2.124a, on seeds 4 and 1983: `VIEWS=peaktrails` draws the same poses (`tools/bench/peakTrails.json`), at noon and under a lower sun, and one of the map; `TRAILS_DRAWN=0` draws them without the trails.
+
+**What still looks wrong.** On the mid-gray scree of Mount Petio, 170 m off, the path is only a little paler than the rock (158, 148, 139 against 150, 143, 138 in the picture). On the pale face of Mount Vekrur it reads as a thin line from afar, and folds of the ground hide long stretches of it. In the shade of a low sun it is faint. Hairpins seen flat along the slope still end in a point, since the line turns there within 1 m. Where a trail crosses a road's gray bank it nearly disappears.
+
+**With the grown settlements** (P-065, merged from `main` 2026-12-26). A trail leaves its village as before, and the village grows without knowing of it. At Nigur (seed 1983) the trail passes a fence closely and stops a few meters short of the nearest lane; in another village a house may stand on one. The renderer rebuilds tiles both for a settlement's new ground and for a new trail: the trail's wait until the settlement's are in place. No test covers the two at once.
+
+**Not verified.** The app in a browser: the wait and the jump, the trails joining the view, the workers and the store there. The time to lay a trail and the cost of a frame on the G14 and on a phone.
+
+**Open questions** (recommendations). (a) **One place a trail.** The places list has one place for each trail, at the stretch that climbs and winds most, and not one each for foot, hairpins and end. Keep it: the list is long already, and the trail leads to the others. (b) **All footpaths wear the new look.** They changed with the trails, since two kinds of path side by side would look like a fault. Keep. (c) **The six short trails and the 12 with places a walker does not pass.** They end or stay as they are, and `peakTrailOf` gives the reason. Leave them to WP-2.124b, whose ledges are for such mountains. (d) **The corners of the line.** The paint now rounds them, up to 0.6 m inside the line the walker's path follows. Rounding the line itself would cut hairpins on slopes where only the sharp turn holds a walker, and would lay every trail anew. Keep the line and the rounded paint. (e) **The contract's type.** `WorldGraph` gains an optional `peakTrails`, the pairs of village and peak. The digests did not move. Approve it. (f) **Steep and unfinished trails.** A goat path may climb at up to 70% for a few percent of its length, and a trail that ends more than 300 m under its peak is kept in the record but not drawn. Keep both. (g) **Trails and grown villages.** A village could lead a lane to each path that reaches it and keep its houses off the line. Do this in WP-2.191, for the hamlets' tracks and the peak trails together.
+
+**Signed off** 2026-12-26 on headless evidence (Niklas: "Sign off WP-2.124a with your recommendations and merge to main"); the open questions hold as D-1057 to D-1063. `GENERATOR_VERSION` 42.
+
 ### WP-2.174 Footpaths laid after the start
 
 World track, after WP-2.155 (P-058, D-1118 to D-1124, D-1056). Two parts.
@@ -3142,6 +3176,8 @@ World track, after WP-2.155 (P-058, D-1118 to D-1124, D-1056). Two parts.
 ### WP-2.191 The tracks on the ground
 
 World track, after WP-2.174b (P-067, D-1220). The 13,704 tracks of seed 1983 link hamlets and small villages to the roads but are only straight lines in the graph. They join WP-2.174b's queue as a class of their own and are drawn as two worn ruts that follow the ground without cutting it, with fords, footbridges and a way into the settlement. The map draws the laid line in place of the dash. WP-2.5 keeps the rest of the zone tier.
+
+It also joins the grown villages to their paths (D-1063): a lane leads to each track and peak trail that reaches a village, and houses stay off the line.
 
 **Done when:** every hamlet that has a track can be walked to on it; late equals eager, byte for byte; Niklas has seen frames of a hamlet's track in farmland, in forest and on a slope; `npm run check` passes.
 

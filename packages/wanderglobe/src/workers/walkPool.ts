@@ -57,7 +57,7 @@ export class WalkWorkers implements WalkRunner {
   }
 
   private slotFor(job: WalkJob): Slot {
-    if (job.kind === 'fill') return this.slot();
+    if (job.kind === 'fill' || job.kind === 'lay') return this.slot();
     const kept = this.asks.get(job.ask);
     if (job.kind === 'end') this.asks.delete(job.ask);
     if (kept && this.slots.includes(kept)) return kept;

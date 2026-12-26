@@ -1,6 +1,6 @@
 /** Road and pavement coverage in TSL, run as a compute kernel on Dawn. */
 import { describe, expect, it } from 'vitest';
-import { Fn, float, instanceIndex, instancedArray, vec4 } from 'three/tsl';
+import { Fn, float, instanceIndex, instancedArray, int, vec4 } from 'three/tsl';
 import { Vec3d } from '../../src/core/vec3d';
 import { hexToLinear } from '../../src/render/common/models/palettes';
 import { roadCode } from '../../src/render/world/infra/causeways';
@@ -154,6 +154,56 @@ describe.skipIf(!gpu)('road coverage (TSL on Dawn)', () => {
     // Along the 5.4 km segment in whole 1.6 m blocks: the middle at half of them.
     const blocks = Math.round((0.05 * DEG * R) / MASONRY.block);
     expect(out[1 * 4 + 3]!).toBeCloseTo(blocks / 2, 0);
+  });
+
+  it('finds the path whose edge is nearest, as the full coverage does, and none past its fade', async () => {
+    const R = PLANET_RADIUS;
+    const seg = (north: number, w: number) => {
+      const a = latLonToDirection(north / R, 10 * DEG);
+      const b = latLonToDirection(north / R, 10.05 * DEG);
+      return [a.x, a.y, a.z, b.x, b.y, b.z, w, w];
+    };
+    const data = Float64Array.from([...seg(0, 0.6), ...seg(10, 4), ...seg(30, 0.6)]);
+    const codes = new Uint8Array(3).fill(RoadSurface.Trail);
+    const tables = new RiverTables({ segments: { count: 3, data, codes } }, R);
+    const shading = new RoadShading(tables, R);
+    const range = tables.rangeFor(tileForDirection(latLonToDirection(0, 10.025 * DEG), 9));
+    // (north m, footprint m): at 4.6 m the wide path's middle is farther off, its edge nearer.
+    const cases = [
+      [0.1, 0.1],
+      [4.6, 0.1],
+      [20.5, 0.1],
+      [22, 0.1],
+      [0.1, 5],
+    ] as const;
+    const input = new Float32Array(cases.length * 4);
+    cases.forEach(([o, fp], i) => {
+      const d = latLonToDirection(o / R, 10.025 * DEG).scale(R + 50);
+      input.set([d.x, d.y, d.z, fp], i * 4);
+    });
+    const head = await headlessRenderer(gpu!.device, 64, 64);
+    const inBuf = instancedArray(input, 'vec4');
+    const outBuf = instancedArray(cases.length, 'vec4');
+    const kernel = Fn(() => {
+      const p = inBuf.element(instanceIndex);
+      const [start, count] = [range.start, range.count].map((v) => float(v) as Node<'float'>);
+      const near = { id: int(-1).toVar(), gap: float(1e9).toVar() };
+      const c = shading.coverage(p.xyz, start!, count!, p.w, undefined, undefined, near);
+      const path = shading.nearestPath(p.xyz, start!, count!, p.w, float(1).greaterThan(0));
+      const kept = near.gap.add(c.x.mul(0));
+      outBuf
+        .element(instanceIndex)
+        .assign(vec4(near.id.toFloat(), kept, path.id.toFloat(), path.gap));
+    })().compute(cases.length);
+    await head.renderer.computeAsync(kernel);
+    const out = new Float32Array(await head.renderer.getArrayBufferAsync(outBuf.value));
+    head.dispose();
+    expect(gpu!.errors).toEqual([]);
+    expect(cases.map((_, i) => out[i * 4 + 2])).toEqual([0, 1, 1, 2, -1]);
+    for (let i = 0; i < 4; i++) {
+      expect(out[i * 4 + 2]).toBe(out[i * 4]);
+      expect(out[i * 4 + 3]).toBeCloseTo(out[i * 4 + 1]!, 2);
+    }
   });
 
   it('lays masonry in courses and joints, and its mean where a pixel spans them', async () => {

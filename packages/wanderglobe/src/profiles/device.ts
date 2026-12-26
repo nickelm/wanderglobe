@@ -25,6 +25,8 @@ export const DEVICE_PROFILE = defineProfile(GROUND_PROFILE, 'device', {
       mapTownTexels: 1024,
       // The one GPU's tile synthesis sets the roads' pace, not the workers (D-085).
       buildWorkers: 2,
+      // The walk keeps the phone's cores and memory (P-058).
+      trailWorkers: 0,
     },
   },
 });

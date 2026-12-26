@@ -51,6 +51,11 @@ export interface GroundSource {
   material?(d: Readonly<Vec3d>): number | null;
   /** Asks for the tile that `read` would need at `d`, where the host loads tiles. */
   request?(d: Readonly<Vec3d>): void;
+  /**
+   * The finest tile (x, y) of a face as it is drawn: its facets, and whether a lake is on it; null
+   * where the source has no facets there.
+   */
+  facets?(face: CubeFace, x: number, y: number): { facets: FacetTile; lake: boolean } | null;
 }
 
 export const newGroundRead = (): GroundRead => ({ surface: 0, bed: 0, water: null, level: 0 });
@@ -126,6 +131,23 @@ export class FacetTile {
       this.surface[k] = this.at.surface;
     }
     return k;
+  }
+
+  /** The bed at a vertex. */
+  vertexAt(i: number, j: number): number {
+    return this.bed[this.index(i, j)]!;
+  }
+
+  /** The bed at a place of the tile, in facets from its corner. */
+  bedAt(fx: number, fy: number): number {
+    const i = Math.min(FACETS - 1, Math.max(0, Math.floor(fx)));
+    const j = Math.min(FACETS - 1, Math.max(0, Math.floor(fy)));
+    const a = fx - i;
+    const b = fy - j;
+    const p = this.bed[this.index(i, j)]!;
+    const r = this.bed[this.index(i + 1, j + 1)]!;
+    const q = this.bed[a >= b ? this.index(i + 1, j) : this.index(i, j + 1)]!;
+    return (1 - Math.max(a, b)) * p + Math.abs(a - b) * q + Math.min(a, b) * r;
   }
 
   /** The bed and the drawn surface at a place of the tile's face, into `out`. */
@@ -317,8 +339,7 @@ export function tileGround(opts: TileGroundOptions): GroundSource {
   const sample = (data: TileData, axis: 'u' | 'v'): number =>
     uv[axis] * (TILE_TEXELS << data.key.level) -
     (axis === 'u' ? data.key.x : data.key.y) * TILE_TEXELS;
-  const facetsOf = (data: TileData): FacetTile => {
-    const t = keyAt(MAX_TILE_LEVEL);
+  const facetsOf = (data: TileData, t = keyAt(MAX_TILE_LEVEL)): FacetTile => {
     const k = FacetCache.key(t.face, t.x, t.y);
     // The band's scales may have changed since (D-895).
     const version = relief?.version ?? 0;
@@ -355,6 +376,20 @@ export function tileGround(opts: TileGroundOptions): GroundSource {
       directionToCubeFace(d, uv);
       const data = held();
       return data ? materialNear(data, sample(data, 'u'), sample(data, 'v')) : null;
+    },
+    facets(face, x, y) {
+      const up = MAX_TILE_LEVEL - PROFILE_GROUND_LEVEL;
+      const data = opts.tile(tileKey(face, PROFILE_GROUND_LEVEL, x >> up, y >> up));
+      if (!data) return null;
+      const t = tileKey(face, MAX_TILE_LEVEL, x, y);
+      // The data samples that `lakeAt` reads on it.
+      const n = TILE_TEXELS >> up;
+      const x0 = (x - (data.key.x << up)) * n;
+      const y0 = (y - (data.key.y << up)) * n;
+      let lake = false;
+      for (let j = 0; j <= n && !lake; j++)
+        for (let i = 0; i <= n && !lake; i++) lake = lakeAt(data, x0 + i, y0 + j) !== null;
+      return { facets: facetsOf(data, t), lake };
     },
     request(d) {
       if (!opts.request) return;

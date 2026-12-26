@@ -24,6 +24,10 @@
  *          the frame drawn directly, through the bare pipeline, with its stages and with the
  *          test fog, interleaved over n rounds; MSAA=4 draws the world view with four
  *          samples per pixel, as the app does (default none),
+ *        TRAILS=<settlement or lat,lon> draws the trails up the peaks near a place, with the roads
+ *          round it unless ALIGNMENTS names a record; minutes the first time, then kept;
+ *          VIEWS=peaktrails draws the scenes of tools/bench/peakTrails.json laid out there
+ *          (WP-2.124a), TRAILS_DRAWN=0 the same without the trails,
  *        the sky: views sunrise, golden, golden-away, twilight6, twilight6-away,
  *          twilight12, moonlit and stars look at it from the tower, and moonlit-range at the
  *          highest range under a full moon; SUN_EL (deg) sets any view's
@@ -274,7 +278,11 @@ import { alignmentBerms, bermsWanted } from '../src/world/networks/berms';
 import type { RiverIndex } from '../src/world/riverIndex';
 import { WATER_VERSION } from '../src/world/water/types';
 import { WaterIndex } from '../src/world/water/waterIndex';
+import { trailDrawn } from '../src/world/walk';
+import type { LaidTrail } from '../src/world/walk';
 import { riverTerrain } from '../src/world/water/worldRivers';
+import type { TrailScene } from './peakTrailViews.preview';
+import { trailsAt } from './trailsNear';
 import { keptGround } from './keptGround';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
@@ -557,6 +565,8 @@ export interface PreviewView {
     /** The field of view (rad); the observer's default without it. */
     fov?: number;
   };
+  /** The peak whose trail it shows, for its review place. */
+  trail?: string;
 }
 
 /**
@@ -584,6 +594,7 @@ function writeReviewPlace(
     groundHeight: number | null;
     height: number;
   },
+  trail?: string,
 ): void {
   const file =
     process.env.REVIEW_FILE ?? join(import.meta.dirname, '..', 'src', 'dev', 'reviewPlaces.json');
@@ -600,6 +611,7 @@ function writeReviewPlace(
     ...(onGround
       ? { eye: eyeOf(ob.spot, p.heading, p.pitch, ob.height) }
       : { cam: camOf(p.lat, p.lon, p.altitude, p.heading, p.pitch, p.fov) }),
+    ...(trail && { trail }),
     view,
   };
   const before = JSON.parse(readFileSync(file, 'utf8')) as ReviewFile;
@@ -1093,6 +1105,45 @@ function valleyViews(seed: string): PreviewView[] {
             },
           ]),
     ]);
+}
+
+/**
+ * The scenes of the trails up the peaks near the place TRAILS names (WP-2.124a), from
+ * tools/bench/peakTrails.json (tools/peakTrailViews.preview.ts lays them out): each at noon and
+ * under a low sun from the side, or on the map. TRAIL_SCENES=a,b draws some of these views,
+ * TRAIL_SCENES_FILE another file's.
+ */
+function peakTrailViews(seed: string, map: boolean): PreviewView[] {
+  const file =
+    process.env.TRAIL_SCENES_FILE ?? join(import.meta.dirname, 'bench', 'peakTrails.json');
+  const list = JSON.parse(readFileSync(file, 'utf8')) as TrailScene[];
+  const only = process.env.TRAIL_SCENES?.split(',');
+  const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, detail: true };
+  return list
+    .filter((s) => s.seed === seed && s.at === process.env.TRAILS && !!s.map === map)
+    .flatMap((s): PreviewView[] => {
+      if (s.map) {
+        const { lat, lon, altitude, heading } = s.map;
+        const at = { lat: lat * DEG, lon: lon * DEG };
+        const view = { ...base, altitude, at, heading: heading * DEG };
+        return [{ name: s.name, ...view, localTime: 11, day: s.day }];
+      }
+      const { lat, lon, heading, pitch, height } = s.pose!;
+      const pose = {
+        ...{ lat: lat * DEG, lon: lon * DEG, heading: heading * DEG, pitch: pitch * DEG, height },
+      };
+      const of = { ...base, weather: 'clear' as const, day: s.day, pose, trail: s.peak };
+      const side = { sunSide: true, sunSideAngle: 105 * DEG };
+      const low = {
+        sunElevation: (s.low ?? 12) * DEG,
+        ...(s.morning === undefined ? side : { morning: s.morning }),
+      };
+      return [
+        { name: s.name, ...of, localTime: 11 },
+        { name: `${s.name}-low`, ...of, ...low },
+      ];
+    })
+    .filter((v) => !only || only.includes(v.name));
 }
 
 /**
@@ -2976,6 +3027,8 @@ it('renders preview views', async () => {
     // floor, the wall above it and the range from on high, at 11:00 in clear air and with
     // the sun 8° up to the side (`-low`).
     ...(!map && wanted.split(',').includes('valley') ? valleyViews(env('SEED', '1983')) : []),
+    // VIEWS=peaktrails: the trails up the peaks near TRAILS (WP-2.124a; TRAILS_DRAWN=0 without them).
+    ...(wanted.split(',').includes('peaktrails') ? peakTrailViews(env('SEED', '1983'), map) : []),
     // VIEWS=riparian: WP-2.109's dry-country river (tools/riparianGroves.preview.ts lays it
     // out in RIPARIANS, default tools/out/wp2109/riparian-views.json): from the bank at
     // walking height and from 2 km, at 11:00 in clear air at its hemisphere's summer.
@@ -3144,17 +3197,22 @@ it('renders preview views', async () => {
   // The named relief on the final world, as the app finds it (WP-2.87); the peaks' tops are read
   // from the tiles where a view needs them (the map, the places).
   finalReliefOf(built.graph, global, params);
+  // TRAILS=place: the trails up the peaks near a settlement (its name, or lat,lon), and the roads
+  // round it where ALIGNMENTS names none (tools/trailsNear.ts, WP-2.124a).
+  const near = process.env.TRAILS ? await trailsAt(String(seed), process.env.TRAILS) : null;
+  const trails = near && process.env.TRAILS_DRAWN !== '0' ? near.trails.filter(trailDrawn) : [];
   // ALIGNMENTS=path: roads along a record from tools/alignment.preview.ts (SAVE),
   // with their corridors cut into the terrain.
   const alignments = process.env.ALIGNMENTS
     ? (deserialize(readFileSync(process.env.ALIGNMENTS)) as Alignments)
-    : null;
+    : (near?.alignments ?? null);
   const rivers = process.env.WATER === '0' ? 0 : WATER_VERSION;
   if (alignments && (alignments.water ?? 0) !== rivers)
     throw new Error(
       `ALIGNMENTS crosses the rivers of water version ${alignments.water ?? 0}, and this draws ${rivers}: align again (tools/alignment.preview.ts)`,
     );
   const infra = new InfraScene(built.graph, params.radius, alignments);
+  infra.addWalks(trails);
 
   if (map) {
     await renderMap(gpu, {
@@ -3167,6 +3225,7 @@ it('renders preview views', async () => {
       height,
       views,
       alignments,
+      trails,
     });
     return;
   }
@@ -6214,7 +6273,7 @@ it('renders preview views', async () => {
             `mesh ${ms(w.ms.mesh)} ms`,
         );
       }
-      if (process.env.REVIEW) writeReviewPlace(String(seed), v.name, scene.observer);
+      if (process.env.REVIEW) writeReviewPlace(String(seed), v.name, scene.observer, v.trail);
       // WP-2.110a: the still's depth and sky mask beside it, so a shot's image and its
       // measurement come from one run. The still is already on disk and the next read
       // re-renders, so the pass may leave the frame holding codes.
@@ -6553,6 +6612,8 @@ async function renderMap(
     views: PreviewView[];
     /** The aligned record (ALIGNMENTS): its paths draw on the map (WP-2.6 part E). */
     alignments: Alignments | null;
+    /** The trails up the peaks (TRAILS). */
+    trails: readonly LaidTrail[];
   },
 ): Promise<void> {
   const { world, global, built, params } = o;
@@ -6667,6 +6728,7 @@ async function renderMap(
     scene.setGraph(built.graph);
     // The paths on the map from the same record the world view draws (WP-2.6 part E).
     if (o.alignments) scene.setAlignments(o.alignments);
+    scene.setTrails(o.trails);
     // Labels: the same fonts as the app, read from node_modules.
     if (process.env.LABELS !== '0') scene.setLabelFonts(labelAtlas());
     scene.setTerrainWorld({
@@ -6700,6 +6762,7 @@ async function renderMap(
       // MAP_AT=lat,lon (deg): the views' center.
       const mapAt = process.env.MAP_AT?.split(',').map((x) => Number(x) * DEG);
       if (mapAt) [cam.lat, cam.lon] = [mapAt[0]!, mapAt[1]!];
+      else if (v.at) [cam.lat, cam.lon] = [v.at.lat, v.at.lon];
       cam.altitude = cam.targetAltitude = v.altitude;
       cam.heading = v.heading;
       // The sun, season and weather at the view's local time and day.

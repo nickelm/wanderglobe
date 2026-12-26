@@ -109,6 +109,7 @@ import { CARPET_WATER, groundFacts, groundRootNode, ROOT_INPUTS } from './ground
 import { coverClass } from '../infra/roadProfile';
 import type { CoverClass } from '../infra/roadProfile';
 import type { InfraScene } from '../infra/infraScene';
+import type { WalkTiles } from '../infra/walkTiles';
 import type { PlanetLighting } from '../lighting/planetLighting';
 import { periodicValueNoise } from '../terrain/landShading';
 import { paintWeights } from '../terrain/paintedGround';
@@ -163,6 +164,8 @@ export const GRASS_TREATMENTS: Readonly<
 
 /** The field's lattice (m) and how far the eye moves before the patch shifts (m). */
 const FIELD_CELL = 1;
+/** How far from a path's line the carpet keeps off it at most (m). */
+const WALK_REACH = 2;
 const FIELD_STEP = 4;
 /** The field's CPU time a frame (ms), and how often the whole patch is computed again (s). */
 export const FIELD_BUDGET_MS = 2;
@@ -436,6 +439,17 @@ export class GrassLayer {
   setInfrastructure(scene: InfraScene | null): void {
     this.infra = scene;
     this.field = null;
+  }
+
+  /**
+   * Looks again at the carpet's nodes near the lines a walk added to the world, on the budget of the
+   * frames to come; the rest stands as it is.
+   */
+  dropNear(walks: WalkTiles): void {
+    const f = this.field;
+    if (!f) return;
+    const near = walks.nodes(f.face, f.scale, f.i0, f.j0, f.n, WALK_REACH / FIELD_CELL);
+    if (near.size > 0) this.requeue(f, (k) => near.has(k));
   }
 
   /** Builds and places the carpet round `eye`. Call once per frame after the terrain. */

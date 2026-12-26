@@ -18,6 +18,10 @@
  *   stepping stones, one place per crossing in the record's crossing order, each seen from the
  *   path `footBack` m back along it from the crossing's near end (its first point in the link's
  *   order), `FOOT_VIEW.eye` m over the ground, looking along the crossing at its middle.
+ * - **Trails up the peaks** (WP-2.124a): one place per named peak a village has a trail to. A trail
+ *   is laid when somebody goes there (`PlaceTrip`), and the place is then seen from the line itself
+ *   (`trailPlace`): from the trail, `TRAIL_VIEW.eye` m over it, up the stretch that climbs and winds
+ *   most; before that it is the peak from afar. A walk starts at the trail's foot.
  * - **Natural wonders**: the graph's chosen wonders, from their observer stations
  *   (`wonderStations`).
  * - **The highest summit** (WP-2.85): the world's highest named peak (`namedSummit`, WP-2.87),
@@ -84,6 +88,7 @@ export const PLACE_KINDS = [
   'timber',
   'footbridge',
   'ford',
+  'trail',
   'wonder',
   'summit',
   'cuesta',
@@ -105,6 +110,7 @@ export const PLACE_LABELS: Record<PlaceKind, string> = {
   timber: 'timber bridge',
   footbridge: 'footbridge',
   ford: 'ford',
+  trail: 'peak trail',
   wonder: 'natural wonder',
   summit: 'highest summit',
   cuesta: 'cuesta',
@@ -165,6 +171,12 @@ export interface Place {
   view: PlaceView;
   /** Where a walk starting at it stands (unit direction), facing it (compass heading, rad). */
   walk: { spot: Vec3d; heading: number };
+  /**
+   * The peak (`WorldGraph.features`) whose trail it shows, which is laid before the player arrives
+   * (`PlaceTrip`), and what to call that trail meanwhile.
+   */
+  peak?: number;
+  trail?: string;
 }
 
 /** What the places are collected from. */
@@ -177,7 +189,7 @@ export interface PlaceWorld {
   alignments: Alignments | null;
   /** The network bridges the alignment's crossings match, for their kinds and names. */
   bridges?: NetworkBridges | null;
-  graph: Pick<WorldGraph, 'features' | 'wonders' | 'settlements'> | null;
+  graph: Pick<WorldGraph, 'features' | 'wonders' | 'settlements' | 'peakTrails'> | null;
   /** The ground's height at a unit direction (m), where known (the global map). */
   heightAt?: (d: Readonly<Vec3d>) => number;
   /** Where the tiles shape each wonder, by feature id. */
@@ -508,8 +520,15 @@ const FEATURE_PLACES = new Set<number>([
   FeatureKind.River,
   FeatureKind.SaltFlat,
 ]);
+/**
+ * How a trail up a peak is framed once it is laid: from the trail, `eye` m over it, looking `from`
+ * to `to` m on (as the crow flies) at a stretch further up.
+ */
+export const TRAIL_VIEW = { eye: 5, from: 70, to: 220 };
 /** How cities and towns are framed: `radii` urban radii out, `height` m up; a walk starts `walk` radii out. */
 export const TOWN_VIEW = { radii: 1.6, height: { city: 160, town: 80 }, walk: 1.15 };
+
+const meters = (m: number) => `${Math.round(m).toLocaleString('en-US')} m`;
 
 const portalSource: PlaceSource = {
   kind: 'tunnel',
@@ -650,6 +669,77 @@ const fordSource: PlaceSource = {
   },
 };
 
+/** The trail up the peak of pair `k`, named after it. */
+const trailName = (g: NonNullable<PlaceWorld['graph']>, k: number) =>
+  `the trail up ${g.features.names[g.peakTrails!.peak[k]!]}`;
+
+/** The trails up the named peaks, laid or not (WP-2.124a): the peak from afar until one is laid. */
+const trailSource: PlaceSource = {
+  kind: 'trail',
+  collect: (w) => {
+    const pairs = w.graph?.peakTrails;
+    if (!pairs) return [];
+    const { features: f, settlements: s } = w.graph!;
+    return Array.from({ length: pairs.count }, (_, k) => {
+      const [peak, from] = [pairs.peak[k]!, pairs.settlement[k]!];
+      const top = new Vec3d(f.anchor[3 * peak]!, f.anchor[3 * peak + 1]!, f.anchor[3 * peak + 2]!);
+      const foot = new Vec3d(s.points[3 * from]!, s.points[3 * from + 1]!, s.points[3 * from + 2]!);
+      const rise = Math.max(0, f.height[peak]! - Math.max(0, w.heightAt?.(top) ?? 0));
+      const { min, rise: up } = FEATURE_VIEW;
+      const trail = trailName(w.graph!, k);
+      return {
+        name: trail[0]!.toUpperCase() + trail.slice(1),
+        description: `from ${s.names[from]} to the peak, ${meters(f.height[peak]!)}, ${((top.distanceTo(foot) * w.radius) / 1000).toFixed(1)} km as the crow flies`,
+        position: top,
+        ...viewAround(w, top, 2 * min, Math.max(120, 2 * min * up), 0, rise),
+        walk: walkFacing(foot, top),
+        ...{ peak, trail },
+      };
+    });
+  },
+};
+
+/**
+ * Place `p` once the trail it shows is laid. One of the kind `trail` is seen from the line (at
+ * walking pace up the stretch between `TRAIL_VIEW.from` and `to` m on that climbs and winds most),
+ * and a walk there starts at its foot; any other keeps the view it was given.
+ */
+export function trailPlace(
+  p: Place,
+  line: { points: Float64Array; heights: Float32Array },
+  radius: number,
+): Place {
+  if (p.kind !== 'trail') return p;
+  const { points, heights } = line;
+  const n = heights.length;
+  const at = (i: number) =>
+    new Vec3d(points[i * 3], points[i * 3 + 1], points[i * 3 + 2]).scale(radius + heights[i]!);
+  const places = Array.from({ length: n }, (_, i) => at(i));
+  const s = [0];
+  for (let i = 1; i < n; i++) s.push(s[i - 1]! + places[i]!.distanceTo(places[i - 1]!));
+  let best = { i: 0, j: n - 1, worth: -Infinity };
+  for (let i = 0; i < n; i++)
+    for (let j = i + 1; j < n; j++) {
+      const off = places[i]!.distanceTo(places[j]!);
+      if (off < TRAIL_VIEW.from) continue;
+      if (off > TRAIL_VIEW.to) break;
+      // The rise seen, and how much longer the way is than the look.
+      const worth = (heights[j]! - heights[i]!) / off + (s[j]! - s[i]!) / off - 1;
+      if (worth > best.worth) best = { i, j, worth };
+    }
+  const eye = places[best.i]!;
+  const target = at((best.i + best.j) >> 1)
+    .add(places[best.j]!)
+    .scale(0.5);
+  eye.addScaled(eye.clone().normalize(), TRAIL_VIEW.eye);
+  return {
+    ...p,
+    position: target.clone().normalize(),
+    view: lookFrom(eye, target, radius, TRAIL_VIEW.eye),
+    walk: walkFacing(places[0]!, places[Math.min(n - 1, 5)]!),
+  };
+}
+
 const wonderSource: PlaceSource = {
   kind: 'wonder',
   collect: (w) => {
@@ -737,7 +827,6 @@ const townSource = (kind: 'city' | 'town'): PlaceSource => ({
 export const LANDFORM_VIEW = { eye: 2, pitch: 15 * DEG };
 
 /** Meters as a list shows them: 10,874 m. */
-const meters = (m: number) => `${Math.round(m).toLocaleString('en-US')} m`;
 
 /**
  * The world's highest summit, under its peak's name: from its viewpoint some kilometers out
@@ -852,11 +941,19 @@ const reviewSource: PlaceSource = {
         const p = resolveGoto(e.place, others);
         if (p) place = { ...p, name: '', description: e.look };
       }
-      if (place) out.push({ ...place, label: reviewLabel(e) });
+      if (!place) continue;
+      const shown = e.trail === undefined ? undefined : pairNamed(w.graph, e.trail);
+      const trail = shown === undefined ? {} : { peak: shown, trail: `the trail up ${e.trail}` };
+      out.push({ ...place, ...trail, label: reviewLabel(e) });
     }
     return out;
   },
 };
+
+/** The peak called `name` where a trail leads up it. */
+function pairNamed(g: PlaceWorld['graph'], name: string): number | undefined {
+  return g?.peakTrails && [...g.peakTrails.peak].find((p) => g.features.names[p] === name);
+}
 
 /** The kinds whose places are checked on the tiles after start (the summit and the landforms). */
 export const SIGHT_KINDS: readonly PlaceKind[] = ['summit', 'cuesta', 'hogback', 'mesa', 'butte'];
@@ -871,6 +968,7 @@ export const PLACE_SOURCES: readonly PlaceSource[] = [
   bridgeSource('timber'),
   footbridgeSource,
   fordSource,
+  trailSource,
   wonderSource,
   summitSource,
   landformSource('cuesta'),

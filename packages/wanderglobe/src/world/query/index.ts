@@ -38,6 +38,9 @@ export type { Solid, SolidClass } from '../obstacles/solid';
 export type { PutSolid } from '../obstacles/solids';
 /** Where a walker can go over a region, and by which way (WP-2.123, D-704). */
 export * from '../walk';
+/** The trail up a named peak, laid or not yet (WP-2.124a). */
+export { peakTrailOf } from './peakTrail';
+export type { PeakTrailAnswer, PeakTrailRecord } from './peakTrail';
 /** The codes `WorldQuery.surface` answers in, and their names. */
 export { Biome, BIOME_NAMES } from '../biomes';
 export { ROCK_KIND_NAMES, RockKind } from '../geology/rocks';

@@ -17,11 +17,13 @@ import { TerrainEdits } from '../edits/terrainEdits';
 import { fineReliefOf } from '../fineRelief';
 import type { FineRelief } from '../fineRelief';
 import type { GeologyRecord } from '../geology/record';
+import { Biome, TileCover } from '../biomes';
 import type { TileData } from '../gpu/tileSynth';
 import { builtUpRadius } from '../graph/urban';
 import { PROFILE_GROUND_LEVEL } from '../networks/fineGround';
 import { CROWN_SPACING } from '../placement/trees';
 import { tileGround } from '../query/ground';
+import { EDGE_SLACK } from '../query/river';
 import { WorldQuery } from '../query/worldQuery';
 import { RIVER_SEGMENT_FIELDS } from '../riverIndex';
 import type { RiverSegments } from '../riverIndex';
@@ -29,9 +31,11 @@ import { EDGE_REACH, plannedSource, widestHalf } from '../water/plannedWater';
 import { CHANNEL_SECTION } from '../water/channelSection';
 import type { SectionSource } from '../water/channelSection';
 import { segmentDistance, tileCap } from '../water/segmentBins';
-import { EXTRA_FIELDS } from '../water/types';
+import { EX, EX_FLAGS, EXTRA_FIELDS } from '../water/types';
 import { FINER } from './fill';
 import type { WalkGround } from './fill';
+import { PlaneGround } from './planeGround';
+import type { PlaneParts } from './planeGround';
 
 export const WALK_GROUND = {
   /** A walker's radius with a trunk's (m): what a tree takes of its place in the crown lattice. */
@@ -42,6 +46,16 @@ export const WALK_GROUND = {
   river: 5,
   bank: 14,
 } as const;
+
+/** The biomes and covers without soil: ice, bare rock and gravel, and the rock over the tree line. */
+const BARE: ReadonlySet<number> = new Set([
+  Biome.SeaIce,
+  Biome.IceSheet,
+  Biome.Alpine,
+  Biome.RockyDesert,
+  Biome.RedRockDesert,
+  TileCover.Gravel,
+]);
 
 /** What the fine relief and the towns are read from: the same for every tile of a world. */
 export interface WalkWorldData {
@@ -176,6 +190,26 @@ export function walkRelief(w: WalkWorldData): FineRelief | null {
   );
 }
 
+/** The plan's channels with how far from each its water can stand (`RiverWater.at`). */
+function channelsOf(plan: SectionSource | null): PlaneParts['channels'] {
+  const n = plan?.segments.count ?? 0;
+  const ends = new Float64Array(n * 6);
+  const reach = new Float64Array(n);
+  const depth = new Float32Array(n * 2);
+  let count = 0;
+  for (let s = 0; s < n; s++) {
+    if ((plan!.extra[s * EXTRA_FIELDS + EX.type]! & EX_FLAGS.drowned) !== 0) continue;
+    const { data, fields: F = RIVER_SEGMENT_FIELDS } = plan!.segments;
+    ends.set(data.subarray(s * F, s * F + 6), count * 6);
+    const half = Math.max(data[s * F + 6]!, data[s * F + 7]!) / 2;
+    const x = s * EXTRA_FIELDS;
+    const dry = (plan!.extra[x + EX.type]! & EX_FLAGS.dry) !== 0;
+    if (!dry) depth.set([plan!.extra[x + EX.depthA]!, plan!.extra[x + EX.depthB]!], count * 2);
+    reach[count++] = half * (1 + EDGE_REACH) + EDGE_SLACK;
+  }
+  return { count, ends, reach, depth };
+}
+
 /** The ground of `plain` as the field and the refined ways read it. */
 export function walkGround(
   world: WalkWorldData,
@@ -233,13 +267,23 @@ export function walkGround(
     }
     return kind;
   };
+  // Without a water plan the rivers' water follows the drawn ground: such a world reads no plane.
+  const channels = !rivers || plan ? channelsOf(plan) : null;
   return {
     height: query.body.height,
     waterLevel: query.body.waterLevel,
+    ...(channels && {
+      plane: (frame) =>
+        new PlaneGround({ facets: (f, x, y) => ground.facets!(f, x, y), channels }, frame),
+    }),
     blocked(d) {
       for (const t of towns) if (t.c.dot(d) > t.cos) return WALK_GROUND.town;
       const m = ground.material!(d);
       return m === null ? 0 : ((m >>> 24) / 255) * tree;
+    },
+    soil(d) {
+      const m = ground.material!(d);
+      return m !== null && !BARE.has(m & 0xff);
     },
     finer(d) {
       const k = kindAt(d);

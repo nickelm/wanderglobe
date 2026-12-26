@@ -1,15 +1,22 @@
 /**
  * What a worker does for the walkability field (WP-2.123): fill a patch, search a way over the
- * cells, walk it again on the drawn ground. A job is plain data and answers alone, given the
- * world's data once; `WalkWorkers` (`src/workers/walkPool.ts`) runs them in workers, `walkInline`
- * on this thread, for tools and tests. Both give the same bytes.
+ * cells, walk it again on the drawn ground; and lay a trail up a mountain (`lay.ts`, WP-2.124). A
+ * job is plain data and answers alone, given the world's data once; `WalkWorkers`
+ * (`src/workers/walkPool.ts`) runs them in workers, `walkInline` on this thread, for tools and
+ * tests. Both give the same bytes.
  */
+import { Noise3 } from '../../core/noise';
+import { rng } from '../../core/rng';
+import { tileKeyString } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
+import { drawnGroundSampler, drawnLakeSampler, renderDetailNoise } from '../networks/fineGround';
 import type { WalkFieldData } from './field';
 import { fillPatch } from './fill';
 import type { FilledPatch, WalkPatch, WalkRegion } from './fill';
 import { walkGround, walkRelief } from './ground';
 import type { PlainGround, WalkWorldData } from './ground';
+import { layTrail } from './lay';
+import type { LayAsk, Laid, LayWorld } from './lay';
 import { refineWay, WalkMemory } from './refine';
 import type { RefinedWay } from './refine';
 import { waySearch } from './way';
@@ -38,6 +45,8 @@ export type WalkJob =
       to: [number, number, number];
       ask: number;
     }
+  /** A trail up a mountain, from the tiles of its box. */
+  | { kind: 'lay'; ask: LayAsk }
   /** The question is answered: what was kept for it goes. */
   | { kind: 'end'; ask: number };
 
@@ -45,6 +54,7 @@ export interface WalkResults {
   fill: FilledPatch;
   way: CellWay;
   refine: RefinedWay;
+  lay: Laid;
   end: null;
 }
 
@@ -63,6 +73,8 @@ export interface WalkRunner {
 export class WalkWorkshop {
   private data: WalkWorldData | null = null;
   private relief: ReturnType<typeof walkRelief> = null;
+  /** The render detail's noise and the trails'. */
+  private noise: { detail: Noise3; trails: Noise3 } | null = null;
   /** Per question under way: what its tries read, and its search over the cells of one field. */
   private readonly asks = new Map<
     number,
@@ -71,6 +83,7 @@ export class WalkWorkshop {
 
   world(w: WalkWorldData): void {
     this.data = w;
+    this.noise = null;
     this.relief = walkRelief(w);
   }
 
@@ -78,6 +91,25 @@ export class WalkWorkshop {
     let kept = this.asks.get(ask);
     if (!kept) this.asks.set(ask, (kept = { read: new WalkMemory(), field: '', search: null }));
     return kept;
+  }
+
+  private layWorld(data: WalkWorldData, plain: PlainGround): LayWorld {
+    this.noise ??= {
+      detail: renderDetailNoise(data.seed),
+      trails: new Noise3(rng(data.seed, 'peak-trails')),
+    };
+    const { detail, trails } = this.noise;
+    const drawn = new Map(plain.tiles.map((t) => [tileKeyString(t.key), t]));
+    const heights = new Map(plain.tiles.map((t) => [tileKeyString(t.key), t.height]));
+    return {
+      ground: walkGround(data, this.relief, plain),
+      bare: {
+        height: drawnGroundSampler(heights, data.radius, detail).height,
+        lake: drawnLakeSampler(drawn),
+      },
+      radius: data.radius,
+      noise: trails,
+    };
   }
 
   do(job: WalkJob): WalkResults[WalkJob['kind']] {
@@ -97,6 +129,7 @@ export class WalkWorkshop {
       return kept.search(job.shut);
     }
     if (!this.data) throw new Error('walk: a job before its world');
+    if (job.kind === 'lay') return layTrail(this.layWorld(this.data, job.ask.ground), job.ask);
     const ground = walkGround(this.data, this.relief, job.ground);
     if (job.kind === 'fill') return fillPatch(ground, job.region, job.patch);
     return refineWay(
@@ -119,7 +152,9 @@ export function resultBuffers(r: WalkResults[WalkJob['kind']]): ArrayBuffer[] {
       ? [r.cells, r.rise, r.base, r.step]
       : 'line' in r
         ? [r.line.points, r.line.heights]
-        : [r.cells, r.links];
+        : 'soft' in r
+          ? [r.points, r.heights, r.soft]
+          : [r.cells, r.links];
   return views.map((v) => v.buffer as ArrayBuffer);
 }
 

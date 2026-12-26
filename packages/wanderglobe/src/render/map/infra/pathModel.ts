@@ -99,6 +99,86 @@ function simplifyRange(pts: Dir[], radius: number, tol: number, lo: number, hi: 
   return [...left, ...right.slice(1)];
 }
 
+/**
+ * The map line of a path of class `cls` through `pts`, simplified; null under two points. With
+ * `step`, its points lie so far apart (m) at most.
+ */
+function overlayLine(
+  pts: Dir[],
+  radius: number,
+  cls: PathClass,
+  step?: number,
+): OverlayLine<PathLayer> | null {
+  if (pts.length < 2) return null;
+  const kept = simplifyRange(pts, radius, PATH_SIMPLIFY, 0, pts.length - 1);
+  return {
+    layer: 'paths',
+    points: densify(Float64Array.from(kept.flatMap((i) => pts[i]!)), step && step / radius),
+    style: PATH_STYLES[cls]!,
+    bands: REGION,
+  };
+}
+
+/**
+ * A trail up a peak as the map needs it (`LaidTrail`): unit directions, x, y, z after another, and
+ * the ground's height at each (m).
+ */
+export interface TrailLine {
+  readonly points: Float64Array;
+  readonly heights: Float32Array;
+}
+
+/**
+ * The ink of a trail up a peak (WP-2.124a). It climbs over dark rock and over snow, where the
+ * footpaths' thin brown is lost on the one or the other: a darker brown in a soft pale casing reads
+ * on both.
+ */
+export const PEAK_TRAIL_STYLE: LineStyle = {
+  color: 0x6b3f28,
+  width: 1.1,
+  casing: 0.9,
+  casingOpacity: 0.6,
+  dash: 6,
+  duty: 0.65,
+  roundEnds: false,
+  teeth: null,
+};
+
+/** A trail's points on the map lie no farther apart (m): as near as the relief's vertices. */
+const TRAIL_STEP = 380;
+
+/**
+ * The trails up the peaks as map lines (`PEAK_TRAIL_STYLE`). Each lies at its own heights: the
+ * heights of the coarse cells, on which the other lines lie, run far under a mountain's slopes.
+ */
+export function buildTrailOverlays(trails: readonly TrailLine[], radius: number): PathOverlays {
+  const lines = trails.flatMap(({ points, heights }) => {
+    const pts = Array.from({ length: points.length / 3 }, (_, i): Dir => [
+      points[i * 3]!,
+      points[i * 3 + 1]!,
+      points[i * 3 + 2]!,
+    ]);
+    const line = overlayLine(pts, radius, PathClass.Footpath, TRAIL_STEP);
+    if (!line) return [];
+    const near = (i: number): number => {
+      const [x, y, z] = line.points.subarray(i * 3, i * 3 + 3);
+      let best = 0;
+      let least = Infinity;
+      pts.forEach((p, k) => {
+        const d = (p[0] - x!) ** 2 + (p[1] - y!) ** 2 + (p[2] - z!) ** 2;
+        if (d < least) [least, best] = [d, k];
+      });
+      return heights[best]!;
+    };
+    return {
+      ...line,
+      style: PEAK_TRAIL_STYLE,
+      heights: Float32Array.from({ length: line.points.length / 3 }, (_, i) => near(i)),
+    };
+  });
+  return { lines, marks: [] };
+}
+
 /** The record's class keys of the two path classes (CLASS_KEYS indices). */
 const FOOT = CLASS_KEYS.indexOf('footpath');
 const TRAIL = CLASS_KEYS.indexOf('trail');
@@ -109,8 +189,8 @@ export function buildPathOverlays(al: Alignments): PathOverlays {
   for (let k = 0; k < al.count; k++) {
     if (al.network[k] !== NETWORK.Path) continue;
     const key = al.cls[al.offsets[k]!]!;
-    const cls = key === TRAIL ? PathClass.Trail : key === FOOT ? PathClass.Footpath : -1;
-    if (cls < 0) continue;
+    const cls = key === TRAIL ? PathClass.Trail : key === FOOT ? PathClass.Footpath : null;
+    if (cls === null) continue;
     const from = al.offsets[k]!;
     const to = al.offsets[k + 1]!;
     if (to - from < 2) continue;
@@ -122,16 +202,8 @@ export function buildPathOverlays(al: Alignments): PathOverlays {
       const l = Math.hypot(x, y, z) || 1;
       pts.push([x / l, y / l, z / l]);
     }
-    const kept = simplifyRange(pts, al.radius, PATH_SIMPLIFY, 0, pts.length - 1);
-    const flat: number[] = [];
-    for (const i of kept) flat.push(pts[i]![0], pts[i]![1], pts[i]![2]);
-    if (flat.length < 6) continue;
-    byClass[cls]!.push({
-      layer: 'paths',
-      points: densify(Float64Array.from(flat)),
-      style: PATH_STYLES[cls]!,
-      bands: REGION,
-    });
+    const line = overlayLine(pts, al.radius, cls);
+    if (line) byClass[cls]!.push(line);
   }
   return { lines: [...byClass[1]!, ...byClass[0]!], marks: [] };
 }

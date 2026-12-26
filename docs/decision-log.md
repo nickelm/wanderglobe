@@ -7655,3 +7655,45 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 ### D-1189 · 2026-12-26 · holds · The guild hall gets the first choice of ground
 
 **Decision.** A town's guild hall is built before the houses round it and may join up to six lots; where a lot will not hold it, further lots are tried. A hall is at least 20 m long, since the body could not pass the dais in a shorter one. **Consequence.** The hall can stand a street away from the square.
+
+### D-1057 · 2026-12-26 · holds · One place a trail in the places list
+
+**Question** (WP-2.124a (a)). Should the places list hold one entry for each peak trail, or one each for its foot, hairpins and end? **Recommendation.** One, at the stretch that climbs and winds most. The list is long already, and the trail leads to the rest.
+
+**Decided** 2026-12-26 (Niklas: "Sign off WP-2.124a with your recommendations and merge to main"). Holds as recommended.
+
+### D-1058 · 2026-12-26 · holds · All footpaths wear the trails' look
+
+**Question** (WP-2.124a (b)). The worn tread, the bank and the loose ground were made for the peak trails. Do all footpaths and game trails get them? **Recommendation.** Yes. Two kinds of path side by side would look like a fault.
+
+**Decided** 2026-12-26 (Niklas: "Sign off WP-2.124a with your recommendations and merge to main"). Holds as recommended.
+
+### D-1059 · 2026-12-26 · holds · The short and the broken trails wait for the ledges
+
+**Question** (WP-2.124a (c)). Six trails on seeds 1983, 4, 7 and 27 stop short of their peak, and 12 have places a walker does not pass. What happens to them? **Recommendation.** They stay as they are, and `peakTrailOf` gives the reason. WP-2.124b's ledges are for such mountains.
+
+**Decided** 2026-12-26 (Niklas: "Sign off WP-2.124a with your recommendations and merge to main"). Holds as recommended.
+
+### D-1060 · 2026-12-26 · holds · Bends are rounded in the paint, not in the line
+
+**Question** (WP-2.124a (d)). The line a walker follows turns within 1 m at some bends. Should the line itself be rounded? **Recommendation.** No. The paint is drawn round the bend, up to 0.6 m inside the line. Rounding the line would cut hairpins on slopes where only the sharp turn holds a walker, and would lay every trail anew.
+
+**Decided** 2026-12-26 (Niklas: "Sign off WP-2.124a with your recommendations and merge to main"). Holds as recommended.
+
+### D-1061 · 2026-12-26 · holds · `WorldGraph` gains an optional `peakTrails`
+
+**Question** (WP-2.124a (e)). The contract's `WorldGraph` type gains the pairs of village and peak as an optional field. This is a change to the frozen contract (D-680). **Recommendation.** Approve it. The digests did not move, and a graph without the field stays valid.
+
+**Decided** 2026-12-26 (Niklas: "Sign off WP-2.124a with your recommendations and merge to main"). Holds as recommended.
+
+### D-1062 · 2026-12-26 · holds · Steep scrambles, and trails far under their peak
+
+**Question** (WP-2.124a (f)). May a goat path climb at up to 70%, and is a trail drawn that ends far below its peak? **Recommendation.** A goat path may climb at up to 70% for a few percent of its length. A trail that ends more than 300 m under its peak (`TRAIL_DRAWN_UNDER`) stays in the record and is not drawn.
+
+**Decided** 2026-12-26 (Niklas: "Sign off WP-2.124a with your recommendations and merge to main"). Holds as recommended.
+
+### D-1063 · 2026-12-26 · holds · Grown villages lead lanes to the trails, in WP-2.191
+
+**Question** (WP-2.124a (g)). A village grows without knowing of the trail that leaves it: the trail may stop short of a lane, and a house may stand on it. When is this built? **Recommendation.** In WP-2.191, for the hamlets' tracks and the peak trails together: a lane leads to each path that reaches the village, and houses stay off the line.
+
+**Decided** 2026-12-26 (Niklas: "Sign off WP-2.124a with your recommendations and merge to main"). Holds as recommended.

@@ -72,7 +72,8 @@ import { INDOOR, shelter } from './infra/tunnelLight';
 import { OpeningLayer } from './infra/openingLayer';
 import { InteriorClear } from './infra/portalCells';
 import type { MouthView } from './infra/portalCells';
-import type { InfraScene } from './infra/infraScene';
+import type { InfraScene, WalkedLine } from './infra/infraScene';
+import { WalkTiles } from './infra/walkTiles';
 import { PostPipeline } from './post/postPipeline';
 import { WorldSceneSettings } from './sceneSettings';
 import { sceneLayers } from './sceneLayers';
@@ -290,6 +291,8 @@ export class WorldScene {
    * frames, which load tiles and compile shaders, and stops sounds that were on their way.
    */
   onCut: (() => void) | null = null;
+  /** Called with the eye (planet-centered, m) on every frame, before the layers are updated. */
+  onFrame: ((eye: Readonly<Vec3d>) => void) | null = null;
   /**
    * True while the game clock stands still (set by the app): the weather's animation, the
    * particles and the lightning hold, while the camera still moves.
@@ -524,6 +527,28 @@ export class WorldScene {
     this.openings.setSites(scene?.openingSites ?? [], this.orbit.radius);
   }
 
+  /**
+   * Takes lines walked after the world was shown into the view (the trails up the peaks,
+   * WP-2.124a): their paint, and trees, cover, grass and fields that keep off them. Only what a
+   * line reaches is built again, so call it at a cut, never while the player looks on. True where
+   * the tables had no room and the world was set again, which drops every tile.
+   */
+  addWalks(lines: readonly WalkedLine[]): boolean {
+    const world = this.terrain.currentWorld;
+    const infra = world?.infra;
+    if (!infra || lines.length === 0) return false;
+    const first = infra.addWalks(lines);
+    const near = new WalkTiles(infra.pathSegments, first, infra.radius);
+    world.farmland?.addPaths(infra.pathSegments, first);
+    const again = !this.terrain.addWalks(first, near);
+    if (again) this.terrain.setWorld(world);
+    this.forest.dropNear(near);
+    this.groundCover.dropNear(near);
+    this.grass.dropNear(near);
+    if (world.farmland) this.fieldBoundaries.dropNear(near);
+    return again;
+  }
+
   /** The chase camera's layered ground over the drawn surface, while the world has interiors. */
   private chaseLayers(): ((d: Readonly<Vec3d>, h: number) => GroundColumn | null) | null {
     const layers = this.terrain.edits?.layers ?? null;
@@ -627,6 +652,7 @@ export class WorldScene {
       aboveGround = fc.altitude - Math.max(0, fc.groundHeight ?? 0);
     }
 
+    if (this.terrainReady) this.onFrame?.(o.eye);
     // Camera at the origin, oriented from float64 vectors.
     this.camera.position.set(0, 0, 0);
     this.camera.up.set(o.up.x, o.up.y, o.up.z);

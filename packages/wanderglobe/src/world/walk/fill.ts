@@ -14,6 +14,7 @@ import { Vec3d } from '../../core/vec3d';
 import type { BodyGround } from '../body/kinematicBody';
 import { localFrame } from '../edits/frame';
 import { SettlementFrame } from '../settlements/frame';
+import type { PlaneGround } from './planeGround';
 import { blockedCode, packCell, SLOPE_CLASS, slopeClass, WALK_FIELD, WATER_CLASS } from './field';
 import type { WalkFieldData, WalkLimits } from './field';
 
@@ -26,6 +27,10 @@ export interface WalkGround extends Pick<BodyGround, 'height' | 'waterLevel'> {
   blocked?(d: Readonly<Vec3d>): number;
   /** Whether the cell at `d` is read closer (`FINER`). */
   finer?(d: Readonly<Vec3d>): number;
+  /** Whether soil covers the ground at `d`, not rock, ice or gravel. */
+  soil?(d: Readonly<Vec3d>): boolean;
+  /** The same ground by the places of a plane, for a search that reads many near each other. */
+  plane?(frame: SettlementFrame): PlaneGround;
 }
 
 /** A place as a walker finds it. */

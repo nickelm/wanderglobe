@@ -41,6 +41,7 @@ import { WorldMapScene } from '../render/map/mapScene';
 import type { ObserverCamera } from '../render/world/camera/observerCamera';
 import { showWorld } from '../render/showWorld';
 import type { ShownWorld } from '../render/showWorld';
+import { TrailFollower } from '../render/trailFollower';
 import { GROUND_PROFILE } from '../profiles/ground';
 import type { EngineProfile } from '../profiles/profile';
 
@@ -139,6 +140,11 @@ export class Engine {
   private viewScene: WorldScene | null = null;
   private mapScene: WorldMapScene | null = null;
   private gpuContext: GpuContext | null = null;
+  /**
+   * What lays the trails up the peaks near the player and shows them (WP-2.124a); null with no
+   * world open, or one that lays none (`switches.trails`).
+   */
+  trailFollower: TrailFollower | null = null;
   private ownStore: WorldStore | null = null;
   private ownWorldgen: WorldgenClient | null = null;
 
@@ -233,9 +239,11 @@ export class Engine {
    * view and the map (`showWorld`) as its build's scenes stage; the coarse world is shown as soon
    * as it exists, unless the host shows it itself (`onCoarse`). Null when cancelled.
    */
-  openWorld(options: EngineOpenOptions): Promise<OpenedWorld | null> {
+  async openWorld(options: EngineOpenOptions): Promise<OpenedWorld | null> {
     const resolution = options.resolution ?? COARSE_RESOLUTION;
-    return openWorld({
+    this.trailFollower?.dispose();
+    this.trailFollower = null;
+    const opened = await openWorld({
       ...options,
       resolution,
       globalResolution: options.globalResolution ?? DEFAULT_GLOBAL_RESOLUTION,
@@ -251,9 +259,20 @@ export class Engine {
         }),
       show: (world) => {
         const shown = showWorld(this.view, this.map, world, this.weatherGrid, options.onPart);
+        if (world.trails)
+          this.trailFollower = new TrailFollower(
+            this.view,
+            this.map,
+            world.trails,
+            world.params.radius,
+            this.view.profile.budgets.memory.trailWorkers,
+          );
         options.shown?.(world, shown);
       },
     });
+    // The trails of earlier visits are there with the first frame.
+    await (this.trailFollower as TrailFollower | null)?.ready;
+    return opened;
   }
 
   /** Runs `frame` every animation frame (the renderer's loop). */
@@ -269,6 +288,7 @@ export class Engine {
   /** Ends the engine's own worker and closes its own world cache. */
   dispose(): void {
     this.stop();
+    this.trailFollower?.dispose();
     this.ownWorldgen?.dispose();
     this.ownStore?.close();
   }

@@ -1,0 +1,145 @@
+[
+  {
+    "name": "petio-scree",
+    "seed": "4",
+    "at": "Segioci",
+    "peak": "Mount Petio",
+    "day": 163,
+    "pose": {
+      "lat": -8.124736,
+      "lon": -57.236619,
+      "heading": 279.19,
+      "pitch": -18.96,
+      "height": 1.7
+    },
+    "low": 35
+  },
+  {
+    "name": "petio-hairpins",
+    "seed": "4",
+    "at": "Segioci",
+    "peak": "Mount Petio",
+    "day": 163,
+    "pose": {
+      "lat": -8.245836,
+      "lon": -57.189057,
+      "heading": 47.5,
+      "pitch": -34.55,
+      "height": 2
+    }
+  },
+  {
+    "name": "petio-shoulder",
+    "seed": "4",
+    "at": "Segioci",
+    "peak": "Mount Petio",
+    "day": 163,
+    "pose": {
+      "lat": -8.228772,
+      "lon": -57.178843,
+      "heading": 195,
+      "pitch": 32.86,
+      "height": 1.7
+    }
+  },
+  {
+    "name": "stust-footpath",
+    "seed": "1983",
+    "at": "Nigur",
+    "peak": "Mount Stust",
+    "day": 345,
+    "pose": {
+      "lat": -9.482296,
+      "lon": 143.406133,
+      "heading": 103.16,
+      "pitch": 11.78,
+      "height": 1.7
+    },
+    "low": 35
+  },
+  {
+    "name": "thubrast-footpath",
+    "seed": "1983",
+    "at": "Hor",
+    "peak": "Mount Thubrast",
+    "day": 345,
+    "pose": {
+      "lat": -54.41985,
+      "lon": -161.043318,
+      "heading": 112.5,
+      "pitch": -7.77,
+      "height": 1.7
+    }
+  },
+  {
+    "name": "petio-map",
+    "seed": "4",
+    "at": "Segioci",
+    "peak": "Mount Petio",
+    "day": 163,
+    "map": {
+      "lat": -8.2,
+      "lon": -57,
+      "altitude": 100000,
+      "heading": 225
+    }
+  },
+  {
+    "name": "nosunli-road",
+    "seed": "1983",
+    "at": "Grausaststad",
+    "peak": "Mount Nosunli",
+    "day": 163,
+    "pose": {
+      "lat": 21.5714,
+      "lon": -55.302643,
+      "heading": 292.5,
+      "pitch": -4.74,
+      "height": 3
+    }
+  },
+  {
+    "name": "stust-village",
+    "seed": "1983",
+    "at": "Nigur",
+    "peak": "Mount Stust",
+    "day": 345,
+    "pose": {
+      "lat": -8.925798,
+      "lon": 143.095913,
+      "heading": 285,
+      "pitch": -2.98,
+      "height": 3
+    }
+  },
+  {
+    "name": "vekrur-path",
+    "seed": "4",
+    "at": "Raprol",
+    "peak": "Mount Vekrur",
+    "day": 345,
+    "pose": {
+      "lat": 36.798415,
+      "lon": 174.218804,
+      "heading": 343.93,
+      "pitch": 18.19,
+      "height": 1.7
+    },
+    "low": 25
+  },
+  {
+    "name": "vekrur-far",
+    "seed": "4",
+    "at": "Raprol",
+    "peak": "Mount Vekrur",
+    "day": 345,
+    "pose": {
+      "lat": 36.863768,
+      "lon": 174.329697,
+      "heading": 126.7,
+      "pitch": 22.95,
+      "height": 1.7
+    },
+    "low": 25
+  }
+]

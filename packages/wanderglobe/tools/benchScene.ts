@@ -40,6 +40,8 @@ import { RiverIndex } from '../src/world/riverIndex';
 import { buildWeatherClimate, meanGround } from '../src/world/weather/climate';
 import { WeatherView } from '../src/world/weather/frame';
 import { WeatherGrid } from '../src/world/weather/grid';
+import { trailDrawn } from '../src/world/walk';
+import type { LaidTrail } from '../src/world/walk';
 import { WeatherModel } from '../src/world/weather/model';
 import { applyPreset } from '../src/world/weather/presets';
 import type { WeatherPreset } from '../src/world/weather/presets';
@@ -79,6 +81,8 @@ export interface BenchSceneOptions {
    * them the roads lie on the graph's lines and there are no tunnels.
    */
   alignments?: Alignments | null;
+  /** Trails up the peaks the world has from the start (`trailsNear.ts`). */
+  trails?: readonly LaidTrail[];
   /** The view's profile (the ground profile by default). */
   profile?: EngineProfile;
 }
@@ -94,6 +98,7 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
   );
   const alignments = o.alignments ?? null;
   const infra = new InfraScene(built.graph, params.radius, alignments);
+  if (o.trails) infra.addWalks(o.trails.filter(trailDrawn));
   // Four samples, as the app (`antialias: true`).
   const head = await headlessRenderer(gpu.device, o.width, o.height, 4);
   const scene = new WorldScene(head.renderer, {

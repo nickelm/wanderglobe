@@ -163,6 +163,12 @@ export class FurlongTable {
     this.retryAt = pending ? now + 1000 : Infinity;
   }
 
+  /** Works every record out again: the lines the furlongs keep off changed. */
+  refresh(): void {
+    this.cache.clear();
+    this.center = null;
+  }
+
   /** Lists the field cells in range of the center, nearest first. */
   private list(): void {
     const R = this.farmland.radius;

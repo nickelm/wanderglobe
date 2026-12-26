@@ -14,6 +14,9 @@
  * - `place`: another place of the list as `?goto=` names it (`tunnel:46`): its pose, under the
  *   review's name and line.
  *
+ * `trail` names the peak whose trail an entry shows (WP-2.124a): trails are laid on demand, so the
+ * jump waits for that one.
+ *
  * Only the entries of the world's seed are listed, newest package first (by date, then by the
  * package's id, then in file order). `appendReviewPlace` adds or replaces an entry (by seed,
  * package and name); the render preview writes one per view with `REVIEW=<package>`
@@ -50,6 +53,8 @@ export interface ReviewEntry {
   cam?: string;
   /** Another place, as `?goto=` names it. */
   place?: string;
+  /** The peak whose trail it shows, by name: the trail is laid before the player arrives (WP-2.124a). */
+  trail?: string;
   /** The render preview's view it frames, where one does. */
   view?: string;
 }

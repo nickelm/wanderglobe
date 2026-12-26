@@ -131,17 +131,20 @@ import {
   LightTables,
   masonry,
   nightFactor,
+  PATH_FADE,
   RoadEye,
   roadProfile,
   RoadShading,
   RoadStyle,
   ruralSpeckle,
 } from '../infra/roadShading';
+import { pathTread, TREAD_REACH } from '../infra/pathTread';
 import { PROFILE_RANGE, PROFILE_REACH } from '../infra/roadProfile';
 import { shareTables, takeOpenings, TunnelTables } from '../infra/tunnelTables';
 import { ExposedRoads } from '../infra/exposureTables';
-import { PathTables } from '../infra/pathTables';
-import { segmentAttribute } from '../infra/roadShading';
+import { PathTables, WALK_ROOM } from '../infra/pathTables';
+import { listAttribute, segmentAttribute, uploadSpan } from '../infra/roadShading';
+import type { WalkTiles } from '../infra/walkTiles';
 import { OPENING, OPENING_KIND } from '../../../world/edits/openings';
 import { bumpNormal, exaggeratedNormal } from './facets';
 import { FURLONG_TABLE, FURLONG_TABLE_VEC4S, FurlongTable } from './furlongTable';
@@ -220,6 +223,39 @@ import { dropMesh, forgetMesh } from '../../common/dropMesh';
 
 /** 32-bit words per slot of the shared grid's pool. */
 const SLOT_WORDS = CUT_VERTICES * CUT_VERTEX_WORDS;
+
+/**
+ * A path's paint: the factors on the soil under a footpath and a goat path and on the ground of the
+ * bank over a tread; on rock the share of `PATH_PAINT_DUST` (linear) and the factor on both; in snow
+ * the factor on it. Tuning values.
+ */
+const PATH_PAINT = {
+  footpath: 1,
+  goat: 1.05,
+  bank: 0.9,
+  dust: 0.6,
+  rock: 1.3,
+  /** How near the ground's color (linear) lies to its soil's where the soil is bare. */
+  bare: [0.03, 0.09] as const,
+  /** From this green on a rock is pale and its paths are darker than it, by `paleRock`. */
+  pale: [0.24, 0.29] as const,
+  paleRock: 0.42,
+  /** How many times as bright as its rock a path is at most: on basalt dust alone is chalk. */
+  most: 2.4,
+  snow: 0.7,
+};
+/**
+ * The light on a path as shares of the light on the ground beside it, from the least to the most. A
+ * level tread takes more sun than its slope, or less, which can cancel the difference its paint makes:
+ * so on pale rock, whose paths are darker, the tread is never lit brighter than the rock, and elsewhere
+ * never much darker. The bank, which turns from the sun, keeps most of the light.
+ */
+const PATH_LIGHT = {
+  tread: [0.92, 1.7] as const,
+  pale: [0.7, 1] as const,
+  bank: [0.78, 1.1] as const,
+};
+const PATH_PAINT_DUST = vec3(0.36, 0.3, 0.22);
 
 /** GGX roughness of puddles on roads: still water, nearly a mirror. */
 const PUDDLE_ROUGHNESS = 0.06;
@@ -332,6 +368,9 @@ interface SlotEntry {
   /** Whether an operator reached it since: drawn only until its new slot is built. */
   stale: boolean;
 }
+
+/** Where a slot's `ranges` hold the paths'. */
+const PATH_RANGE = 8;
 
 /** The shared grid's state for a world (WP-2.13c). */
 interface CutState {
@@ -1520,16 +1559,8 @@ export class TerrainRenderer {
       // Micro-facets on bare dry land near a low camera: water,
       // towns and the canopy keep the smooth normal, and roads draw over them.
       // Roads and pavement over dry land and rivers (a road over a river reads as a bridge).
-      // The paths' marks (WP-2.6): their own coverage, ungated — a ford's streak shows
-      // through the water below full strength, where the roads' isDry gate would close it.
-      // The path whose edge is nearest, for its profile.
-      const pathNear = { id: int(-1).toVar(), gap: float(1e9).toVar() };
-      const pathed = roads
-        .coverage(planet, pathStart, pathCount, footprint, undefined, undefined, pathNear)
-        .toVar();
-      // Whose profile a fragment takes: the nearer edge's, a path's worn streak beside a
-      // road's formation. Beyond the profile's reach both gaps stay large and neither runs.
-      const pathWin = select(pathNear.gap.lessThan(near.gap), float(1), float(0)).toVar();
+      // Of the paths only the one whose edge is nearest is wanted, for its tread.
+      const pathNear = roads.nearestPath(planet, pathStart, pathCount, footprint, isDry);
       // The road profile near the camera (WP-2.30, P-022): ruts, a median, a crown, the packed
       // track, worn and grass verges, potholes, puddles after rain and setts, on the road whose
       // edge is nearest; faded out by PROFILE_RANGE, beyond which roads are drawn as before.
@@ -1545,35 +1576,64 @@ export class TerrainRenderer {
         this.roadStyle.profile
           .greaterThan(0)
           .and(isDry)
-          .and(min(near.gap, pathNear.gap).lessThan(PROFILE_REACH))
+          .and(near.gap.lessThan(PROFILE_REACH))
           .and(distance.lessThan(PROFILE_RANGE[1])),
         () => {
-          // The nearer edge's profile: a path's worn streak where the path is the nearer,
-          // the road's formation where the road is.
-          const draw = (frame: ReturnType<typeof roads.frame>) => {
-            const o = roadProfile({
-              ...frame,
-              up: radial,
-              wrapped,
-              footprint,
-              distance,
-              wetness: this.land.wetness,
-            });
-            prof.on.assign(
-              float(1)
-                .sub(smoothstep(PROFILE_RANGE[0], PROFILE_RANGE[1], distance))
-                .mul(this.roadStyle.profile)
-                .mul(this.roadStyle.enabled),
-            );
-            prof.road.assign(o.road);
-            prof.grass.assign(o.grass);
-            prof.shade.assign(o.shade);
-            prof.gradient.assign(o.gradient);
-            prof.water.assign(o.water);
-          };
-          If(pathNear.gap.lessThan(near.gap), () =>
-            draw(roads.frame(positionWorld, radial, this.roadEye, pathNear.id)),
-          ).Else(() => draw(roads.frame(positionWorld, radial, this.roadEye, near.id)));
+          const o = roadProfile({
+            ...roads.frame(positionWorld, radial, this.roadEye, near.id),
+            up: radial,
+            wrapped,
+            footprint,
+            distance,
+            wetness: this.land.wetness,
+          });
+          prof.on.assign(
+            float(1)
+              .sub(smoothstep(PROFILE_RANGE[0], PROFILE_RANGE[1], distance))
+              .mul(this.roadStyle.profile)
+              .mul(this.roadStyle.enabled),
+          );
+          prof.road.assign(o.road);
+          prof.grass.assign(o.grass);
+          prof.shade.assign(o.shade);
+          prof.gradient.assign(o.gradient);
+          prof.water.assign(o.water);
+        },
+      );
+      // A path as feet wear it into the ground (WP-2.124a): its tread, the bank over it and what is
+      // spilt below, as far as the paths are drawn; on a road there is none, though a trail runs
+      // along it.
+      const worn = {
+        tread: float(0).toVar(),
+        bank: float(0).toVar(),
+        spill: float(0).toVar(),
+        shade: float(1).toVar(),
+        goat: float(0).toVar(),
+        normal: vec3(normal).toVar(),
+      };
+      If(
+        isDry
+          .and(pathNear.gap.lessThan(footprint.mul(0.5).add(TREAD_REACH)))
+          .and(footprint.lessThan(PATH_FADE[1])),
+        () => {
+          const frame = roads.pathFrame(positionWorld, radial, this.roadEye, pathNear.id);
+          worn.goat.assign(step(3.5, frame.code));
+          const t = pathTread({
+            ...frame,
+            goat: worn.goat,
+            up: radial,
+            normal,
+            wrapped,
+            footprint,
+          });
+          const fade = float(1)
+            .sub(smoothstep(PATH_FADE[0], PATH_FADE[1], footprint))
+            .mul(this.roadStyle.enabled);
+          worn.tread.assign(t.tread.mul(fade));
+          worn.bank.assign(t.bank.mul(fade));
+          worn.spill.assign(t.spill.mul(fade));
+          worn.shade.assign(t.shade);
+          worn.normal.assign(t.normal);
         },
       );
       const faced = causeway.face.mul(float(1).sub(snow)).mul(float(1).sub(canopy)).toVar();
@@ -1813,21 +1873,63 @@ export class TerrainRenderer {
         paint.gradient.mul(roadPaint) as typeof normal,
       );
       const roadRadiance = L.shadeDiffuse(roadAlbedo, roadNormal, positionWorld, at).toVar();
-      // The paths' paint (WP-2.6, P-016): worn earth — the soil of the ground a path crosses,
-      // trodden bare and a touch darker; a trail's streak is the same tone at a lower cover
-      // (the broken gate in its coverage), not another color. The profile's shade and tilt
-      // apply where the path is the nearer edge, and the ground's painted ramp with them.
-      const pathCode = pathed.w;
-      const pathAlbedo = this.land.wet(
-        soil
-          .mul(mix(float(0.92), float(0.97), step(3.5, pathCode)))
-          .mul(mix(float(1), prof.shade, prof.on.mul(pathWin)))
-          .mul(paint.albedo) as unknown as typeof normal,
+      // The paths' paint (WP-2.6, P-016; WP-2.124a): worn earth where a path crosses soil, trodden
+      // bare; on rock and scree the rock's own color under the dust of feet, paler than dark rock and
+      // darker than pale; in snow the snow, packed. The bank shows the ground freshly cut, the spill is loose.
+      const wornSoil = soil.mul(mix(float(PATH_PAINT.footpath), float(PATH_PAINT.goat), worn.goat));
+      const pale = smoothstep(...PATH_PAINT.pale, ground.albedo.y);
+      const wornRock = min(
+        mix(ground.albedo, PATH_PAINT_DUST, PATH_PAINT.dust).mul(
+          mix(float(PATH_PAINT.rock), float(PATH_PAINT.paleRock), pale),
+        ),
+        ground.albedo.mul(PATH_PAINT.most),
       );
-      const pathNormal = normalize(
-        normal.sub(prof.gradient.mul(prof.on.mul(pathWin))),
-      ) as typeof normal;
-      const pathRadiance = L.shadeDiffuse(pathAlbedo, pathNormal, positionWorld, at).toVar();
+      // Bare soil, such as gravel, is trodden as rock is: in its own color no path would show on it.
+      const bareSoil = float(1).sub(
+        smoothstep(PATH_PAINT.bare[0], PATH_PAINT.bare[1], length(soil.sub(ground.albedo))),
+      );
+      const onRock = max(clamp(ground.rock, 0, 1), bareSoil).toVar();
+      const trodden = mix(
+        mix(wornSoil, wornRock, onRock),
+        ground.albedo.mul(PATH_PAINT.snow),
+        clamp(snow, 0, 1),
+      )
+        .mul(worn.shade)
+        .toVar();
+      const pathShare = clamp(worn.tread.add(worn.bank).add(worn.spill), 0, 1).toVar();
+      const pathAlbedo = this.land.wet(
+        mix(
+          trodden,
+          mix(ground.albedo, trodden, 0.35).mul(PATH_PAINT.bank),
+          worn.bank.div(max(worn.bank.add(worn.tread), 1e-4)),
+        ).mul(paint.albedo) as unknown as typeof normal,
+      );
+      // The tread's light is held within its shares by turning its normal back toward the ground's.
+      const relief = paint.gradient.mul(0.6) as typeof normal;
+      const bankShare = worn.bank.div(max(worn.bank.add(worn.tread), 1e-4));
+      const [least, most] = [0, 1].map((k) =>
+        mix(
+          mix(float(PATH_LIGHT.tread[k]!), float(PATH_LIGHT.pale[k]!), pale.mul(onRock)),
+          float(PATH_LIGHT.bank[k]!),
+          bankShare,
+        ),
+      );
+      const sunBeside = max(dot(normal, L.sunDirection), 0).toVar();
+      const sunny = max(dot(worn.normal, L.sunDirection), 0).toVar();
+      const held = clamp(sunny, sunBeside.mul(least!), sunBeside.mul(most!));
+      const turned = select(
+        abs(sunny.sub(sunBeside)).lessThan(1e-3),
+        float(1),
+        clamp(held.sub(sunBeside).div(sunny.sub(sunBeside)), 0, 1),
+      );
+      const pathNormal = bumpNormal(
+        normalize(mix(normal, worn.normal, turned)) as typeof normal,
+        relief,
+      );
+      const pathRadiance = vec3(0).toVar();
+      If(pathShare.greaterThan(0), () => {
+        pathRadiance.assign(L.shadeDiffuse(pathAlbedo, pathNormal, positionWorld, at));
+      });
       // Puddles after rain: wet mud under a mirror of the sky, with the sun's glint.
       If(prof.water.mul(prof.on).greaterThan(0), () => {
         const v = normalize(positionWorld).negate();
@@ -1862,8 +1964,8 @@ export class TerrainRenderer {
       // The road's share: the profile's near the camera, the plain coverage beyond. The
       // paths' share goes under the roads' and stops at the water (WP-2.135): trodden earth
       // is not drawn over a stream or a lake — a ford's stones mark the way across.
-      const roadCover = mix(paved.x, prof.road, prof.on.mul(float(1).sub(pathWin)));
-      const pathCover = mix(pathed.x, prof.road, prof.on.mul(pathWin));
+      const roadCover = mix(paved.x, prof.road, prof.on);
+      const pathCover = pathShare.mul(smoothstep(-0.3, 0, near.gap));
       const wade = clamp(max(river, standing), 0, 1);
       const withPaths = mix(surface, pathRadiance, pathCover.mul(float(1).sub(wade)));
       const withRoads = mix(withPaths, roadRadiance, roadCover.mul(dry));
@@ -2135,10 +2237,66 @@ export class TerrainRenderer {
     const bound = this.pathAll ?? tables;
     const changed = takeOpenings(tables, bound);
     if (changed) {
-      const attr = segmentAttribute(bound);
-      attr.clearUpdateRanges();
-      attr.addUpdateRange(changed.start, changed.count);
-      attr.needsUpdate = true;
+      uploadSpan(segmentAttribute(bound), changed.start, changed.count);
+    }
+  }
+
+  /**
+   * Draws the path segments the world's roads' scene got from `first` on (`InfraScene.addWalks`,
+   * WP-2.124a) without setting the world again: a walk changes no ground, so the tiles keep their
+   * meshes and take the longer lists, and only those whose canopy shell the walk lowers build
+   * again, each drawn as it was until then. False, with nothing changed, where the tables have no room: the caller sets the world.
+   */
+  addWalks(first: number, near: WalkTiles): boolean {
+    const w = this.world;
+    const lines = w?.infra?.pathSegments;
+    if (!w || !lines || !this.pathAll) return false;
+    const spans = this.pathAll.append(lines, first, w.radius);
+    if (!spans) return false;
+    uploadSpan(segmentAttribute(this.pathAll), spans.segments.start, spans.segments.count);
+    uploadSpan(listAttribute(this.pathAll), spans.lists.start, spans.lists.count);
+    const lowered = (t: TileKey) =>
+      this.lanesFor(t) && near.touches(t, vertexSpacing(t.level, w.radius) / 2 + 2);
+    for (const { key, tile, value } of this.slots.values()) {
+      const r = this.pathAll.rangeFor(tile);
+      value.ranges.splice(PATH_RANGE, 2, r.start, r.count);
+      if (lowered(tile)) this.stale.add(key);
+    }
+    // Slots built for new ground that wait to take their place (`refreshGround`) read the lists too.
+    for (const [key, { tile, entry }] of this.fresh) {
+      const r = this.pathAll.rangeFor(tile);
+      entry.ranges.splice(PATH_RANGE, 2, r.start, r.count);
+      if (lowered(tile)) this.stale.add(key);
+    }
+    for (const { key, tile, value } of this.meshes.values()) {
+      const r = this.pathAll.rangeFor(tile);
+      value.userData.pathStart = r.start;
+      value.userData.pathCount = r.count;
+      if (lowered(tile)) this.stale.add(key);
+    }
+    this.furlongs?.refresh();
+    return true;
+  }
+
+  /** The tiles whose shell a walk lowered since they were built (their keys). */
+  private readonly stale = new Set<string>();
+
+  /** Builds those of `tiles` that are there and that a walk made stale, within the frame's budget. */
+  private renew(
+    tiles: readonly TileKey[],
+    there: (t: TileKey) => boolean,
+    lease: { next(): boolean },
+    build: (t: TileKey) => boolean,
+  ): void {
+    // Tiles on their way to new ground all change place at once (`refreshSlots`): one built here
+    // meanwhile would open a seam, and its waiting slot would then take its place without the walk.
+    if (this.stale.size === 0 || this.refreshing) return;
+    for (const t of tiles) {
+      const key = tileKeyString(t);
+      if (!this.stale.has(key) || !there(t)) continue;
+      // After the tiles that are missing altogether.
+      if (!this.canBuild(t)) this.requestData(t, 0);
+      else if (lease.next() && build(t)) this.stale.delete(key);
     }
   }
 
@@ -2284,7 +2442,9 @@ export class TerrainRenderer {
     this.tunnels =
       mouths && mouths.count > 0 ? new TunnelTables(roadBase, mouths, world.radius) : null;
     this.pathAll =
-      this.paths && roadBase ? new PathTables(this.paths, this.tunnels ?? roadBase) : null;
+      this.paths && roadBase
+        ? new PathTables(this.paths, this.tunnels ?? roadBase, WALK_ROOM)
+        : null;
     const merged = this.pathAll ?? this.tunnels ?? this.exposed;
     if (merged) for (const t of [this.tunnels, this.exposed, this.roads]) shareTables(merged, t);
     // The world's own exposure block is read there too: 29 MB on seed 1983.
@@ -2324,6 +2484,7 @@ export class TerrainRenderer {
     ];
     this.dropAllFresh();
     this.slots.clear();
+    this.stale.clear();
     this.lodCut.reset();
     this.disposeCut();
     // The shared grid (WP-2.13c) needs its buffers before the materials that read them.
@@ -2726,6 +2887,7 @@ export class TerrainRenderer {
       if (!this.canBuild(t)) this.requestData(t, 2 * this.lod.sseThreshold);
       else if (lease.next() && this.buildMesh(t)) built++;
     }
+    this.renew(sel.keep, ready, lease, (t) => this.buildMesh(t) !== null);
     lease.close();
     if (built > 0) sel = selectTiles(v, ready, this.selectionLod, heightRange, nodeError);
     let waiting = 0;
@@ -3649,6 +3811,7 @@ export class TerrainRenderer {
         waiting++;
       }
     }
+    this.renew(r.keep, ready, lease, (t) => this.buildSlot(t, c));
     lease.close();
     this.requestPrefetch(v, view.velocity ?? null, heightRange);
     for (const k of r.keep) this.slots.get(k);
