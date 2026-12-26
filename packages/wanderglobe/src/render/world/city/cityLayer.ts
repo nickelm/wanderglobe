@@ -645,7 +645,7 @@ export class CityLayer {
    * The painterly study's grass mask (WP-2.49): for directions within `reach` m of `center`,
    * how much grass a planned town lets grow there, 0..1: none on its streets, buildings and
    * standing landmarks, a little in courtyards and yards, all of it on gardens and its natural
-   * ground, and TOWN_GREEN on greens, TOWN_PARK on parks (grass there whatever the cell's forest
+   * ground, and TOWN_GREEN on greens and crofts, TOWN_PARK on parks (grass there whatever the cell's forest
    * or fields). Null where no plan reaches.
    */
   grassTester(center: Readonly<Vec3d>, reach: number): ((d: Readonly<Vec3d>) => number) | null {
@@ -667,10 +667,12 @@ export class CityLayer {
       const { streetPoints: sp, streetOffsets: so, streetKinds: sk } = plan;
       for (let s = 0; s < sk.length; s++) {
         const half = plan.grown?.grown.streets[s]?.halfWidth ?? STREET_HALF_WIDTH[sk[s]!] ?? 3;
+        // Blades lean, and the carpet's nodes stand about a meter apart.
+        const margin = plan.grown ? 1.5 : 0.6;
         for (let k = so[s]!; k + 3 < so[s + 1]!; k += 2) {
           const [ax, ay, bx, by] = [sp[k]!, sp[k + 1]!, sp[k + 2]!, sp[k + 3]!];
           if (near((ax + bx) / 2, (ay + by) / 2, Math.hypot(bx - ax, by - ay) / 2 + half))
-            streets.push([ax, ay, bx, by, half + 0.6]);
+            streets.push([ax, ay, bx, by, half + margin]);
         }
       }
       const blocks: [Float32Array, number][] = [];
@@ -700,11 +702,11 @@ export class CityLayer {
         for (const l of marks) if (Math.hypot(x - l.x, y - l.y) < l.size + 0.8) return 0;
         for (const [pts, ground] of blocks)
           if (pointInPoly(x, y, pts))
-            return ground === Ground.Green
+            return ground === Ground.Green || ground === Ground.Croft
               ? TOWN_GREEN
               : ground === Ground.Park
                 ? TOWN_PARK
-                : ground === Ground.Garden || ground === Ground.Cemetery || ground === Ground.Croft
+                : ground === Ground.Garden || ground === Ground.Cemetery
                   ? 1
                   : 0.15;
         return 1;
