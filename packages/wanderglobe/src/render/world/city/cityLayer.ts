@@ -90,6 +90,7 @@ import type { FromCityWorker, ToCityWorker } from '../../../workers/cityProtocol
 import { CityCore } from '../../../workers/cityCore';
 import { LIGHT_KINDS, lightPointMaterial, lightQuad } from '../infra/lightPoints';
 import { nightFactor } from '../infra/roadShading';
+import { solarHour, windowsAwake } from './nightHours';
 import type { EffectsSystem } from '../effects/effectsSystem';
 import type { PlanetLighting } from '../lighting/planetLighting';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
@@ -964,10 +965,13 @@ export class CityLayer {
 
   /** Builds and places the settlements around `eye`. */
   private lastEye: Vec3d | null = null;
+  /** The share of the windows still lit at the eye's hour (nightHours.ts). */
+  private awake = 1;
 
   update(eye: Readonly<Vec3d>, heightAboveGround: number, view?: CullView): void {
     this.frame++;
     this.lastEye = new Vec3d(eye.x, eye.y, eye.z);
+    this.awake = windowsAwake(solarHour(eye, this.lighting.sunDirection.value));
     const world = this.world;
     const opts = this.terrain.meshOptions();
     const ground = this.terrain.cityGround;
@@ -1511,7 +1515,7 @@ export class CityLayer {
       ({ object }) => (object?.userData.up as Vector3 | undefined) ?? new Vector3(0, 1, 0),
     );
     const level = uniform(1).onObjectUpdate(
-      ({ object }) => (object?.userData.level as number | undefined) ?? 1,
+      ({ object }) => ((object?.userData.level as number | undefined) ?? 1) * this.awake,
     );
     const from = uniform(0).onObjectUpdate(
       ({ object }) => (object?.userData.from as number | undefined) ?? 0,

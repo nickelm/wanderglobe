@@ -158,6 +158,8 @@ export interface Dress {
   colors: SlotColors;
   /** Share of the panes that light after dark, and the seed that says which. */
   lit: number;
+  /** What a lit pane's least level is multiplied by: under 1 it burns on as others go dark. */
+  late?: number;
   seed: number;
   /** Panes are lanterns: they light first and brighter. */
   lantern?: boolean;
@@ -188,8 +190,8 @@ const LINEAR = Float32Array.from({ length: 256 }, (_, i) => {
 export const paneHash = (seed: number) => ((seed & 255) + 0.5) / 256;
 
 /** The least lighting level at which a pane lights: over 1 it never does (kept as 1). */
-export function paneThreshold(hash: number, lit: number): number {
-  return lit <= 0 ? 1 : Math.min(1, Math.max(1 / 255, hash / lit));
+export function paneThreshold(hash: number, lit: number, late = 1): number {
+  return hash >= lit ? 1 : Math.max(1 / 255, (hash / lit) * late);
 }
 
 /**
@@ -293,7 +295,7 @@ export class CellWriter {
       this.id[o + 1] = pane
         ? dress.lantern
           ? 1
-          : byte(paneThreshold(paneHash(seed), dress.lit))
+          : byte(paneThreshold(paneHash(seed), dress.lit, dress.late))
         : byte(paneHash(seed));
       this.id[o + 2] = soot;
       this.id[o + 3] = moss;

@@ -84,6 +84,11 @@ export interface HouseRule {
   /** Share of the free wall bays that have a window, and of the panes that are lit after dark. */
   windows?: number;
   lit?: number;
+  /**
+   * How long its lit panes burn as the settlement goes to bed: what their least lighting level
+   * is multiplied by, 1 (absent) with everyone else to 0 all night.
+   */
+  late?: number;
   /** The dormer's part; absent, a small gabled one. */
   dormer?: string;
   /** The window of the upper stories; absent, the ground floor's. */

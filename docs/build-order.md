@@ -3531,6 +3531,19 @@ Nornir, after WP-2.172 (P-057, D-1038). A style is chosen ahead and goes with th
 
 _Done when_: every door is reachable on foot, no buildings overlap, grade and step limits hold, equal seeds give equal plans, and `docs/settlements/report.md` shows ten settlements of seed 1983 at street level, from a rooftop and as a vista, with their counts and weak points.
 
+### WP-2.203 What a settlement offers an adventurer
+
+**Status 2026-12-26: next, after WP-2.190's sign-off** (D-1183, D-1184). Scope, on the world track: the places a game's director fills, named by what they are and never by a rule of the game.
+
+- **a. Guild hall**: the house type `guildhall` with a room one can enter: a sparring floor, racks, a dais for the mayor and a place for the master trainer, a gallery. Every city and town has one; a village's hall keeps its place without a room.
+- **b. Smithies** open to the street, with the forge and the smith's place in view.
+- **c. Places** in the game data, each with an id, a stand and a facing: notice boards, forges, training places by kind (a yard by the smithy, the gate, the shrine, the hall), stalls for traveling merchants.
+- **d. Purpose**: which services a settlement has by its size, each in the quarter that fits it, and a city's specialty from its founding reason and trades, that no neighboring city shares.
+
+Who stands there, and what they sell, repair, teach or ask, is the game track's (phases 6 and 7).
+
+_Done when_: every city and town of seed 1983 has its guild hall, entered on foot by the kinematic body; every place is reachable on the walk net; no two neighboring cities share a specialty; equal seeds give equal places; `docs/settlements/report.md` shows the hall, an open smithy and one city's places on its plan.
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).

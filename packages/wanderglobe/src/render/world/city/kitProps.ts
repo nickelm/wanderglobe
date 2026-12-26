@@ -286,8 +286,9 @@ export interface InstanceDress {
   seed: number;
   soot: number;
   moss: number;
-  /** Share of panes that light. */
+  /** Share of panes that light, and how late they burn (`Dress.late`; absent, 1). */
   lit: number;
+  late?: number;
   /** Rise over run along the part's x. */
   grade: number;
   /** How deep its foot goes under its own height (m). */
@@ -315,7 +316,7 @@ export function writeInstance(
   out.push(at[0], at[1], at[2], 0, turn[0], turn[1], turn[2], turn[3]);
   out.push(scale[0], scale[1], scale[2], d.grade);
   out.push(tint(0), tint(1), tint(2), pack3(paneHash(d.seed), d.soot, d.moss));
-  out.push(d.reach, d.sink, d.lit, 0);
+  out.push(d.reach, d.sink, d.lit, d.late ?? 1);
 }
 
 interface PoolEntry {

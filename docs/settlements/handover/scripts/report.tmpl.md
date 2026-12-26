@@ -8,7 +8,7 @@ Three things to know first:
 
 - **Nobody has measured the frame rate on a GPU.** Every picture here comes from a software renderer on four cores. Draw calls and triangles are counted: a town's street takes about 75 draws and 600,000 triangles. The frame rate itself needs your machine (`npm run bench`).
 - **Your stored world is unchanged.** `GENERATOR_VERSION` stays at 41 and the contract's digests did not move. A settlement is planned when you come near it.
-- **One decision is open:** whether guild halls get interiors (D-1183); I recommend yes. `SettlementPast` joined the contract on 2026-12-26 (D-1176).
+- **All decisions are taken** (2026-12-26). `SettlementPast` joined the contract (D-1176). Guild halls with interiors (D-1183) and places for trainers, quests and smiths (D-1184) are the next package, WP-2.203.
 
 ## To look at it
 
@@ -95,6 +95,12 @@ Tests grow a plan twice and compare it whole, and compare the worker's plan with
 - 34 GPU tests around the settlements, the ground, the grass and the scene pass on the software renderer. I did not run the rest of the GPU tests.
 - The two failures I found on the way were in my own tests: one drew from 3 km up instead of 300 m, the other held the triangle limit named above.
 
+## Night
+
+Homes go dark one after another between 20:30 and 00:30, and inns, gates and shrines stay up. Lanterns burn all night and light the street round them. The pictures show the same street in Krenstad at 20:00 and at 01:00.
+
+![A street in Krenstad at 20:00 and at 01:00](images/night-street-krenstad.webp)
+
 ## Weak points
 
 1. **Nobody has walked a settlement in the browser yet.** Chromium ran out of this machine's memory (13 GB) while it planned the world's terraces, before any settlement. The pictures come from the same scene, drawn by the render tool. The frame rate is unknown for the same reason.
@@ -110,4 +116,5 @@ Tests grow a plan twice and compare it whole, and compare the worker's plan with
 11. **Cities on the world map fill in more slowly** after a world opens, since each now takes seconds to grow.
 12. **The benches join the ground when a settlement is planned.** Whatever asks for the ground there earlier gets it without them.
 13. **Only the inn has an interior.**
-14. **The historian is a stub.** The engine makes a past from the seed and the world graph; the historian's record can replace it through the same interface.
+14. **Lantern light casts no shadows,** so it passes through a wall within 11 m. Its cost on a graphics card is not measured.
+15. **The historian is a stub.** The engine makes a past from the seed and the world graph; the historian's record can replace it through the same interface.

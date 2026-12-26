@@ -23,6 +23,7 @@ import { EffectsSystem } from '../src/render/world/effects/effectsSystem';
 import { GrownLayer } from '../src/render/world/city/grownLayer';
 import { ALWAYS, shellMaterial } from '../src/render/world/city/kitMaterial';
 import { setPacked, slotColors } from '../src/render/world/city/kitProps';
+import { LanternLights } from '../src/render/world/city/lanternLights';
 import { ObjectShadow } from '../src/render/world/lighting/objectShadow';
 import { PlanetLighting } from '../src/render/world/lighting/planetLighting';
 import { PostPipeline } from '../src/render/world/post/postPipeline';
@@ -245,6 +246,7 @@ export class KitStage {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(50, 16 / 9, 0.1, 400_000);
   readonly lighting = new PlanetLighting();
+  private readonly lanterns = new LanternLights();
   readonly shadow = new ObjectShadow(true);
   readonly land = new LandShading();
   readonly climate = new ClimateTexture();
@@ -272,10 +274,12 @@ export class KitStage {
     renderer.toneMapping = AgXToneMapping;
     const lat = 52 * DEG;
     this.frame = new SettlementFrame([0, Math.sin(lat), Math.cos(lat)], PLANET_RADIUS);
+    this.lighting.localLight = (relative) => this.lanterns.at(relative);
     this.lighting.objectShadow = (p, n, r, o) => this.shadow.visibility(p, n, r, o);
     this.scene.backgroundNode = this.lighting.atmosphere.skyNode();
     // The place has weather of its own only for the impostors: no snow on the stage.
     this.layer = new GrownLayer(this.lighting, { land: this.land, climate: this.climate });
+    this.layer.lanternLights = this.lanterns;
     this.effects = new EffectsSystem(this.lighting, PLANET_RADIUS);
     this.effects.groundAt = () => this.level;
     this.layer.effects = this.effects;

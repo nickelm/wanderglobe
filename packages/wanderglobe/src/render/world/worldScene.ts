@@ -21,7 +21,7 @@ import {
   Scene,
   Vector2,
 } from 'three/webgpu';
-import type { WebGPURenderer } from 'three/webgpu';
+import type { Node, WebGPURenderer } from 'three/webgpu';
 import { placePlanetCentered } from '../common/cameraRelative';
 import { BuildScheduler } from '../common/buildScheduler';
 import { bufferAdopter } from '../common/adoptBuffer';
@@ -60,6 +60,7 @@ import { OrbitCamera, attachOrbitInput } from '../common/orbitCamera';
 import { CityLayer } from './city/cityLayer';
 import { GrownLayer } from './city/grownLayer';
 import { EffectsSystem } from './effects/effectsSystem';
+import { LanternLights } from './city/lanternLights';
 import { FlashLights } from './effects/flashLights';
 import { StructureLayer } from './infra/structureLayer';
 import { SceneObstacles } from './sceneObstacles';
@@ -269,6 +270,8 @@ export class WorldScene {
   readonly effects: EffectsSystem;
   /** The explosions' flash lights, which light every surface. */
   readonly flashLights = new FlashLights();
+  /** The street lanterns' light round the eye, fed by the grown settlements. */
+  readonly lanternLights = new LanternLights();
   private readonly effectsWind = new Vec3d();
   /**
    * Lightning: flashes, the bolt and thunder (weather/lightning.ts). The app sets its `seed`
@@ -315,8 +318,10 @@ export class WorldScene {
     this.observer = new ObserverCamera(options.radius);
     this.chase = new ChaseCamera(options.radius);
     this.lighting = new PlanetLighting(options.radius);
-    // The explosions' flashes light every surface: hooked before lit materials are built.
-    this.lighting.localLight = (relative) => this.flashLights.at(relative);
+    // The explosions' flashes and the lanterns light every surface: hooked before lit materials
+    // are built.
+    this.lighting.localLight = (relative) =>
+      this.flashLights.at(relative).add(this.lanternLights.at(relative)) as Node<'vec3'>;
     // Clouds first: their shadow hook must be in place before lit materials are built.
     this.clouds = new CloudLayer(options.radius, this.lighting, this.weather);
     this.lighting.sunVisibility = (p) => this.clouds.shadow(p);
@@ -353,6 +358,7 @@ export class WorldScene {
     );
     this.cities.grown = this.grown;
     this.cities.group.add(this.grown.group);
+    this.grown.lanternLights = this.lanternLights;
     this.fieldBoundaries = new FieldBoundaryLayer(this.terrain, this.lighting);
     for (const layer of [
       this.terrain,
@@ -716,6 +722,7 @@ export class WorldScene {
     this.terrain.micro.setCamera(aboveGround);
     this.globe.group.visible = !tiles;
     this.terrain.group.visible = tiles;
+    if (!tiles) this.lanternLights.finish(0);
     if (tiles) {
       this.builds.beginFrame();
       // The interiors first: what they draw plugs the terrain's openings this frame (D-110).

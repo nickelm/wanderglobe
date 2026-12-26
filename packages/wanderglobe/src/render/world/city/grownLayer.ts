@@ -13,8 +13,9 @@
  * - **Building** is spread over frames on the shared budget, a few parts of a house at a time. Without the kit
  *   (still loading, or failed) parts are boxes; when it arrives every cell is built again, and
  *   the boxes stay until then.
- * - **Life.** Panes light after dark by the settlement's lighting level (`setLighting`), lanterns
- *   have a glow, and the hearths nearest the eye smoke through the effects system.
+ * - **Life.** Panes light after dark by the settlement's lighting level (`setLighting`) and the
+ *   hour (nightHours.ts), lanterns have a glow and light what is round them (lanternLights.ts),
+ *   and the hearths nearest the eye smoke through the effects system.
  * - **Terrain.** Everything stands at the plan's own heights, so the layer hides while the
  *   terrain is drawn exaggerated, as the field boundaries do.
  *
@@ -82,7 +83,11 @@ import {
   landWeather,
   shellMaterial,
 } from './kitMaterial';
+import type { KitMeshState } from './kitMaterial';
 import { KitLibrary, KitPools } from './kitProps';
+import { LANTERN_LOOK } from './lanternLights';
+import type { LanternLights } from './lanternLights';
+import { nightShare, solarHour, windowsAwake } from './nightHours';
 import { ROOM_REACH, RoomLight } from './roomLight';
 
 /** Composed houses kept per plan, so that a house's levels are composed once. */
@@ -180,12 +185,16 @@ export function grammarModeler(manifest: KitManifest | null): HouseModeler {
         .map((p) => ({ ...p, ...placeDetail(build, p) })),
       colors: build.colors,
       lit: build.lit,
+      late: build.late,
       soot: house.state === 'burnt' ? 0.5 : house.state === 'scorched' ? 0.25 : 0,
       moss: Math.max(left, age * 0.3),
       room: build.interior,
     };
   };
 }
+
+/** Whether the lantern at `i` of a plan's list burns at a lighting level. */
+const burns = (i: number, level: number): boolean => hash01(i, 71) < level;
 
 export class GrownLayer {
   readonly group = new Group();
@@ -226,6 +235,8 @@ export class GrownLayer {
   private readonly lanternRange = uniform(900);
   /** Strength of the lanterns' glow. */
   readonly lanternBrightness = uniform(1.5);
+  /** The light the lanterns throw round them, where the scene's lighting takes it. */
+  lanternLights: LanternLights | null = null;
   /** The light in the enterable room nearest the eye. */
   private readonly room = new RoomLight();
   private readonly smokes = new Set<string>();
@@ -238,7 +249,7 @@ export class GrownLayer {
    * @param exaggeration The terrain's vertical exaggeration; the layer hides unless it is 1.
    */
   constructor(
-    lighting: PlanetLighting,
+    private readonly lighting: PlanetLighting,
     weather: { land: LandShading; climate: ClimateTexture } | null = null,
     private readonly exaggeration: { readonly value: number } | null = null,
   ) {
@@ -490,6 +501,8 @@ export class GrownLayer {
     stats.plans = this.plans.size;
     if (!this.group.visible) {
       this.updateSmoke(null);
+      this.lanternLights?.begin();
+      this.lanternLights?.finish(0);
       return;
     }
     const queue: { s: PlanState; cell: Cell; score: number }[] = [];
@@ -498,6 +511,7 @@ export class GrownLayer {
     this.impostors?.update(eye);
     for (const s of this.plans.values()) this.place(s, eye);
     this.lightRoom(eye);
+    this.lightLanterns(eye);
     this.updateSmoke(eye);
     this.measure(eye, view);
     stats.pending += queue.length + (this.impostors?.pending ?? 0) + (this.loading ? 1 : 0);
@@ -607,19 +621,51 @@ export class GrownLayer {
 
   private place(s: PlanState, eye: Readonly<Vec3d>): void {
     const at = new Vec3d();
+    const level = this.windowLevel(s);
     for (const cells of s.cells.values())
       for (const c of cells.values()) {
         at.set(c.origin[0], c.origin[1], c.origin[2]);
-        if (c.mesh) placeCameraRelative(c.mesh, at, eye);
+        if (c.mesh) {
+          placeCameraRelative(c.mesh, at, eye);
+          (c.mesh.userData.kit as KitMeshState).level = level;
+        }
         if (c.slot >= 0)
           this.slots.values[c.slot]!.set(
             at.x - eye.x,
             at.y - eye.y,
             at.z - eye.z,
-            c.built ? s.level : -1,
+            c.built ? level : -1,
           );
       }
     if (s.lanterns) placeCameraRelative(s.lanterns, s.origin, eye);
+  }
+
+  /** The lighting level of a settlement's windows at its own hour; lanterns burn at any over 0. */
+  private windowLevel(s: PlanState): number {
+    return s.level * windowsAwake(solarHour(s.origin, this.lighting.sunDirection.value));
+  }
+
+  /** Hands the burning lanterns near the eye to the scene's lighting. */
+  private lightLanterns(eye: Readonly<Vec3d>): void {
+    const lights = this.lanternLights;
+    if (!lights) return;
+    lights.begin();
+    const night = nightShare(eye, this.lighting.sunDirection.value);
+    if (night > 0)
+      for (const s of this.plans.values()) {
+        if (!s.contents.size) continue;
+        const [ex, ey] = s.frame.toPlane(eye.x, eye.y, eye.z);
+        const all = s.plan.grown.lanterns;
+        for (let i = 0; i + 2 < all.length; i += 3) {
+          const [x, y] = [all[i]!, all[i + 1]!];
+          if (Math.abs(x - ex) > LANTERN_LOOK.reach || Math.abs(y - ey) > LANTERN_LOOK.reach)
+            continue;
+          if (!burns(i, s.level)) continue;
+          const p = planPoint(s.frame, x, y, all[i + 2]!);
+          lights.add(p[0] - eye.x, p[1] - eye.y, p[2] - eye.z);
+        }
+      }
+    lights.finish(night, eye);
   }
 
   /** Lights the nearest room a body can enter, its house once near enough to show its inside. */
@@ -658,7 +704,7 @@ export class GrownLayer {
     const offset: number[] = [];
     const tint: number[] = [];
     for (let i = 0; i + 2 < all.length; i += 3) {
-      if (hash01(i, 71) >= s.level) continue;
+      if (!burns(i, s.level)) continue;
       const [x, y, z] = [all[i]!, all[i + 1]!, all[i + 2]!];
       const p = planPoint(s.frame, x, y, 0);
       base.push(p[0] - s.origin.x, p[1] - s.origin.y, p[2] - s.origin.z);

@@ -333,7 +333,7 @@ export const KIT_SLOT_COUNT = 384;
  * An instance's floats: position about its cell's origin (3), slot; rotation from the part frame
  * to the planet's axes (quaternion, 4); scale (3), rise over run along the part's x; the three
  * tint groups and the state, each three bytes in a float; the distance it is drawn to, how deep
- * its foot goes under its own height, the share of its panes that light, and one spare.
+ * its foot goes under its own height, the share of its panes that light, and how late they burn.
  */
 export const KIT_INSTANCE = {
   stride: 20,
@@ -465,8 +465,10 @@ export function instanceMaterial(
   const vColor = varying(raw.xyz.mul(raw.xyz).mul(PART_COLOR_MAX).mul(own), 'vPartColor') as V3;
   const state = unpack3(tint.w as F);
   const id0 = attribute('kitId', 'vec4') as V4;
-  // The share at which the pane lights: its own hash over the share of panes that do.
-  const threshold = clamp(state.x.div(max(I.more.z, 0.004)), 0, 1);
+  // The level at which the pane lights (`paneThreshold`): its own hash over the share of panes
+  // that do, less in a house that stays up late.
+  const least = state.x.div(max(I.more.z, 0.004)) as F;
+  const threshold = select(least.lessThan(1), least.mul(I.more.w), float(1));
   const lantern = packed.w.greaterThan(0.75);
   const vId = varying(
     vec4(id0.x, select(lantern, float(0), threshold), state.y, state.z),

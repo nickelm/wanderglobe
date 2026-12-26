@@ -198,5 +198,7 @@ export interface HouseBuild {
   drop: number;
   /** Share of its panes lit after dark. */
   lit: number;
+  /** The rule's `late`, 1 where it has none. */
+  late: number;
   interior: Interior | null;
 }

@@ -63,6 +63,7 @@ export function composeHouse(
     soot: sootOf(house),
     drop: shape.drop,
     lit: standing(d) && house.state !== 'abandoned' ? (rule.lit ?? 0.35) : 0,
+    late: rule.late ?? 1,
     interior: null,
   };
   if (rule.interior && standing(d) && walls.door)

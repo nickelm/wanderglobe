@@ -335,6 +335,7 @@
       "roundBay": 1,
       "windows": 1,
       "lit": 0.8,
+      "late": 0.2,
       "upperWalls": [
         {
           "part": "plaster",
@@ -455,7 +456,8 @@
       "window": "window-small",
       "extras": ["ridge lamp"],
       "windows": 1,
-      "lit": 1
+      "lit": 1,
+      "late": 0.1
     },
     "hall": {
       "length": [21.6, 28.8],
@@ -491,6 +493,7 @@
       "hip": 1,
       "windows": 0.8,
       "lit": 0.6,
+      "late": 0.6,
       "lowerDoor": "door-barn"
     },
     "storehouse": {
@@ -564,6 +567,7 @@
       "hip": 0.8,
       "windows": 0.7,
       "lit": 0.6,
+      "late": 0.2,
       "upperWalls": [
         {
           "part": "board",

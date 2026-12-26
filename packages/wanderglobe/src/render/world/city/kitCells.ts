@@ -127,6 +127,8 @@ export interface HouseShape {
   colors: Partial<Record<Slot, string>>;
   /** Share of its panes that light after dark. */
   lit: number;
+  /** Under 1 its lit panes burn on into the night (`Dress.late`). */
+  late?: number;
   /** 0..1. */
   soot: number;
   moss: number;
@@ -363,6 +365,7 @@ export class CellJob {
     const dress: Dress = {
       colors,
       lit: shape.lit,
+      late: shape.late ?? 1,
       seed: house.seed,
       soot: shape.soot,
       moss: shape.moss,
@@ -426,6 +429,7 @@ export class CellJob {
       soot: dress.soot ?? 0,
       moss: dress.moss ?? 0,
       lit: dress.lit,
+      late: dress.late ?? 1,
       grade,
       sink,
       reach,

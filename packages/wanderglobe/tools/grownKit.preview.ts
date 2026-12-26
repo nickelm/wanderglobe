@@ -6,7 +6,7 @@
  *   env: SHOTS (all: sheet,row,close,ground,low,shade,night,vista,smoke), W × H (960 × 544), POST=0,
  *        KIT=0 (boxes only), PARTS=a,b (the sheet's parts),
  *        SITE=<dir>/<n> (a recorded site of tools/grownSites.preview.ts: grows it and shoots its main
- *        street, `street`, `streetnight`, and `far` in place of the stage town),
+ *        street, `street`, `streetnight` in the evening, `streetmidnight`, and `far` in place of the stage town),
  *        SCARS=1 (a late fire, siege and decline), also `gate`, `breach`, `burnt`, `empty` and `inn`,
  *        EYES=name:x,y,up,x,y,up;… (more views, named in SHOTS), OUT (tools/out/kit)
  *
@@ -119,6 +119,7 @@ function siteShots(plan: GrownPlan, ground: (x: number, y: number) => number): t
     ...more,
     street: { sun: [42, 215], ...view },
     streetnight: { sun: [-12, 280], ...view },
+    streetmidnight: { sun: [-25, 0], ...view },
     far: { sun: [30, 235], from: [-r * 0.77, -r * 0.63, 60 + r * 0.12], to: [0, 0, 4], fov: 45 },
   };
 }
