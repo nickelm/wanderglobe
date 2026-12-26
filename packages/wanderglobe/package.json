@@ -110,7 +110,9 @@
     "./src/dev/sandbox/main.ts",
     "./dist/dev/sandbox/main.js",
     "./src/workers/*.worker.ts",
-    "./dist/workers/*.worker.js"
+    "./dist/workers/*.worker.js",
+    "./src/render/**/*.worker.ts",
+    "./dist/render/**/*.worker.js"
   ],
   "scripts": {
     "build": "node scripts/build.mjs",

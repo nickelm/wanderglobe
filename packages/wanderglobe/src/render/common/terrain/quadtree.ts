@@ -64,6 +64,11 @@ export interface LodView {
   exaggeration: number;
   /** Highest displayed terrain above the sphere (m, exaggerated). */
   maxHeight: number;
+  /**
+   * How far the sea is drawn under the sphere (m, displayed), 0 or more: at low tide, when the eye
+   * may stand under the mean sea. The horizon is that of the sunken sea.
+   */
+  sunk?: number;
 }
 
 export interface LodOptions {
@@ -242,10 +247,9 @@ function peakHorizonAngle(height: number, radius: number): number {
  * tile the selection draws lies wholly beyond it.
  */
 export function horizonRange(view: LodView): number {
-  return (
-    view.radius *
-    (eyeHorizonAngle(view.eye, view.radius) + peakHorizonAngle(view.maxHeight, view.radius))
-  );
+  const { radius, sunk = 0, maxHeight } = view;
+  const sea = radius - sunk;
+  return radius * (eyeHorizonAngle(view.eye, sea) + peakHorizonAngle(maxHeight + sunk, sea));
 }
 
 /** Margin past the horizon range: a tenth of it, at least 1 km. */
@@ -465,19 +469,22 @@ export function lodViewTests(
   const frustum = frustumOf(view);
   const eyeLength = view.eye.length();
   const nadir = view.eye.clone().scale(1 / Math.max(1, eyeLength));
-  const eyeAngle = eyeHorizonAngle(view.eye, view.radius);
+  // The horizon is the lowest sea's, and heights count from it.
+  const { sunk = 0 } = view;
+  const sea = view.radius - sunk;
+  const eyeAngle = eyeHorizonAngle(view.eye, sea);
   const marginAngle = horizonMargin(view) / view.radius;
   // A tile wholly beyond the horizon of its own tallest terrain (capped at the
   // planet's tallest, so that nothing selected lies beyond horizonRange(view)),
   // plus `extra` radians.
   const beyondHorizon = (b: Bounds, extra: number) => {
-    if (!opts.cull || eyeLength <= view.radius) return false;
-    const top = Math.min(b.top, view.maxHeight);
-    const horizon = eyeAngle + peakHorizonAngle(top, view.radius) + extra;
+    if (!opts.cull || eyeLength <= sea) return false;
+    const top = Math.min(b.top, view.maxHeight) + sunk;
+    const horizon = eyeAngle + peakHorizonAngle(top, sea) + extra;
     // The bounding cap is cheap and rejects most tiles; the exact distance settles the rest.
     // The margin widens the cap (it was subtracted, which culled tiles inside the horizon
     // wherever the horizon is shorter than the margin: low over the sea).
-    if (capBeyondHorizon(view.eye, b.capCenter, b.capAngle + extra, view.radius, top)) return true;
+    if (capBeyondHorizon(view.eye, b.capCenter, b.capAngle + extra, sea, top)) return true;
     return tileAngularDistance(b.quad, nadir) > horizon;
   };
   const visible = (b: Bounds) =>

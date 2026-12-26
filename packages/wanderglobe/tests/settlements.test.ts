@@ -213,6 +213,30 @@ describe('settlement generator', () => {
       if (s.kind > 0 && s.kind <= 3) expect(s.grade).toBeLessThanOrEqual(0.1 + 1e-9);
   });
 
+  it("lays a port's quays on the shore, and on a river's bank only without one", () => {
+    // A river through the middle, and the sea in the east.
+    const rivers = [{ points: [-3000, -60, 3000, 60], halfWidth: 15 }];
+    const sea = { points: [700, -3000, 700, 3000] };
+    const quays = (coasts: SettlementInput['coasts']) =>
+      planSettlement(
+        input({
+          population: 9000,
+          port: true,
+          rivers,
+          coasts,
+          ground: { height: () => 5, water: (x) => coasts.length > 0 && x > 700 },
+        }),
+        7,
+        { radius: RADIUS },
+      ).blocks.filter((b) => b.district === District.Waterfront);
+    const east = (b: { polygon: ArrayLike<number> }) =>
+      Math.max(...Array.from(b.polygon).filter((_, i) => i % 2 === 0));
+    const shore = quays([sea]);
+    expect(shore.length).toBeGreaterThan(0);
+    for (const b of shore) expect(east(b)).toBeGreaterThan(700 - 120);
+    expect(quays([]).length).toBeGreaterThan(0);
+  });
+
   it('exports a bridge where an arterial crosses a river', () => {
     const plan = planSettlement(
       input({ rivers: [{ points: [600, -3000, 700, 3000], halfWidth: 15 }] }),

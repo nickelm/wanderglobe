@@ -73,6 +73,14 @@ export const WATER_DATA = {
   /** Sediment (mg/l) the tide keeps up: in an estuary, and over the shallows per meter of range. */
   estuary: 160,
   shallows: 12,
+  /** Over so many meters from a channel, ground the tide floods has the channel's sediment. */
+  banks: 18,
+  /**
+   * A salt marsh's pools stand 0.25 m over the sea (`tileSynth.ts`). Water no higher than this (m)
+   * is the sea's where its bed lies under the sea's level, and for so many cells on from there.
+   */
+  marsh: 0.3,
+  joined: 16,
   /** A mouth's plume fades over this many meters per root of its flood (m³/s). */
   plume: 45,
   /** The sediment (mg/l) `turbidity` counts from and the one at which it is 1. */
@@ -129,6 +137,18 @@ export interface WaterDataInput {
   ice?(d: Readonly<Vec3d>): number;
   /** Where rivers enter standing water (`waterMouths`). */
   mouths?: Float64Array;
+  /** The tile's `waterNodes`, made elsewhere: `coast` and `ice` are then not asked. */
+  nodes?: WaterNodes;
+}
+
+/** What a tile reads of the coast and the ice (`waterNodes`). */
+export interface WaterNodes {
+  /** Per node of a coarse lattice the tide's range (m), the ice's share and whether the sea is near. */
+  values: Float64Array;
+  /** The tide's range (m) at the tile's corners. */
+  range: Float32Array;
+  /** Whether the sea was looked for. */
+  sea: boolean;
 }
 
 /** The input of a world's water, over a ground and its lakes. Make it once and keep it. */
@@ -321,7 +341,11 @@ class Work {
   readonly north: Float32Array;
   readonly turb: Float32Array;
   readonly silt: Float32Array;
+  /** The sediment of the tide's water over ground it may flood. */
+  readonly tidal: Float32Array;
   readonly kind: Uint8Array;
+  /** 1 where standing water is the sea's (`joinSea`). */
+  readonly salt: Uint8Array;
   readonly near2: Float64Array;
   readonly nearest: Int32Array;
   readonly blocks: number[][];
@@ -337,7 +361,9 @@ class Work {
     this.north = make();
     this.turb = make();
     this.silt = make();
+    this.tidal = make();
     this.kind = new Uint8Array(n);
+    this.salt = new Uint8Array(n);
     this.near2 = new Float64Array(n);
     this.nearest = new Int32Array(n);
     this.blocks = Array.from({ length: exact.pow(Math.ceil(width / BLOCK), 2) }, () => []);
@@ -393,11 +419,13 @@ export function waterCells(
       if (g < lowest) lowest = g;
     }
   }
-  const nodes = coarseNodes(k, n, X0, Y0, W, input, lowest);
-  corners(k, input, out.range);
+  const made = input.nodes ?? waterNodes(k, n, input, lowest <= SEA_NEAR);
+  const nodes = coarseNodes(made, X0, Y0, W, lowest);
+  out.range.set(made.range);
 
   const channels = listChannels(k, input, w, W, cell, X0, Y0, total);
   const mouths = mouthsNear(k, n, input, cell);
+  joinSea(w, W);
   readWater(input, w, W, channels, mouths, nodes, k, cell);
   const edge = shoreline(w, W, R, cap, cell, n);
   narrowChannels(w, W, R, channels, cap, cell, n);
@@ -406,7 +434,7 @@ export function waterCells(
 }
 
 /** The tidal range at the tile's corners. */
-function corners(k: TileKey, input: WaterDataInput, out: Float32Array): void {
+function corners(k: TileKey, input: Pick<WaterDataInput, 'coast'>, out: Float32Array): void {
   const f = CUBE_FACES[k.face]!;
   const size = exact.pow(2, k.level);
   const d = new Vec3d();
@@ -421,19 +449,29 @@ function corners(k: TileKey, input: WaterDataInput, out: Float32Array): void {
 /** Fields of the nodes. */
 const NODE = { range: 0, ice: 1, sea: 2 } as const;
 
-function coarseNodes(
+/** Only a tile with ground this low (m) asks whether the sea is near. */
+const SEA_NEAR = 5;
+
+/** The first node and the number of nodes of the working square's lattice, along one edge. */
+function nodeSpan(X0: number, W: number): [number, number] {
+  const first = Math.floor(X0 / WATER_DATA.node);
+  return [first, Math.floor((X0 + W) / WATER_DATA.node) - first + 2];
+}
+
+/**
+ * What tile `k`'s cells read of the coast and the ice; with `sea`, whether the sea is near each
+ * node, which asks the coast's ground up to nine times a node.
+ */
+export function waterNodes(
   k: TileKey,
   n: number,
-  X0: number,
-  Y0: number,
-  W: number,
-  input: WaterDataInput,
-  lowest: number,
-): Nodes {
+  input: Pick<WaterDataInput, 'coast' | 'ice' | 'radius'>,
+  sea: boolean,
+): WaterNodes {
   const step = WATER_DATA.node;
-  const gx = Math.floor(X0 / step);
-  const gy = Math.floor(Y0 / step);
-  const m = Math.floor((X0 + W) / step) - gx + 2;
+  const W = n + 2 * WATER_DATA.pad;
+  const [gx, m] = nodeSpan(k.x * n - WATER_DATA.pad, W);
+  const [gy] = nodeSpan(k.y * n - WATER_DATA.pad, W);
   const v = new Float64Array(3 * m * m);
   const d = new Vec3d();
   const p = new Vec3d();
@@ -444,7 +482,7 @@ function coarseNodes(
       cellDirection(k, n, (gx + a) * step - 0.5 - k.x * n, (gy + b) * step - 0.5 - k.y * n, d);
       v[o + NODE.range] = coast ? coast.tidalRange(d) : 0;
       v[o + NODE.ice] = ice ? ice(d) : 0;
-      if (!coast || lowest > 5) continue;
+      if (!coast || !sea) continue;
       // The tide reaches ground within 1.5 km of the sea.
       const side = new Vec3d(d.y, d.z, d.x).cross(d).normalize();
       const up = side.clone().cross(d);
@@ -457,8 +495,22 @@ function coarseNodes(
         if (coast.heightAt(p.normalize()) < 0) v[o + NODE.sea] = 1;
       }
     }
+  const range = new Float32Array(4);
+  corners(k, input, range);
+  return { values: v, range, sea };
+}
+
+/** The nodes' values at the cells of a working square whose ground is at least `lowest` m high. */
+function coarseNodes(made: WaterNodes, X0: number, Y0: number, W: number, lowest: number): Nodes {
+  const step = WATER_DATA.node;
+  const [gx, m] = nodeSpan(X0, W);
+  const [gy] = nodeSpan(Y0, W);
+  const v = made.values;
+  const low = lowest <= SEA_NEAR;
+  if (low && !made.sea) throw new Error('The nodes of a tile by the sea came without the sea');
   return {
     at(field, c) {
+      if (field === NODE.sea && !low) return 0;
       const x = (X0 + (c % W) + 0.5) / step - gx;
       const y = (Y0 + Math.floor(c / W) + 0.5) / step - gy;
       const a = Math.floor(x);
@@ -472,6 +524,13 @@ function coarseNodes(
   };
 }
 
+/** How far from a tile `waterCells` asks for channels (m), with cells of `cell` m. */
+export const channelMargin = (cell: number): number =>
+  (WATER_DATA.pad + 1) * cell + CHANNEL_SECTION.widest;
+/** How far from a tile's middle it asks for ponds (m). */
+export const pondMargin = (n: number, cell: number): number =>
+  0.82 * (n + 2 * WATER_DATA.pad) * cell + 1500;
+
 /** The channels near the tile, joined end to end, and which of them each block of cells reads. */
 function listChannels(
   k: TileKey,
@@ -483,8 +542,7 @@ function listChannels(
   Y0: number,
   total: number,
 ): Float64Array {
-  const margin = (WATER_DATA.pad + 1) * cell + CHANNEL_SECTION.widest;
-  const ids = input.source.forTile(k, margin, input.radius);
+  const ids = input.source.forTile(k, channelMargin(cell), input.radius);
   // Read after the listing, which may build streams.
   const data = input.source.segments.data;
   const count = input.source.segments.count;
@@ -647,6 +705,98 @@ function mouthsNear(k: TileKey, n: number, input: WaterDataInput, cell: number):
     if (q <= far) out.push(o);
   }
   return out;
+}
+
+/** What a mouth's plume adds, longer ahead of it (`ahead`, m) than beside it, `far` m from it. */
+function plumeOf(m: Float64Array, o: number, far: number, ahead: number): number {
+  const e = (far * 1.2 - 0.45 * ahead) / m[o + MO.reach]!;
+  if (e >= 4) return 0;
+  const fade = 1 - e / 4;
+  return m[o + MO.silt]! * exact.exp(-e) * fade * fade;
+}
+
+/**
+ * The sediment over ground the tide may flood, at (x, y, z) of radius 1: the sea's at a depth of
+ * 0, as it is at the edge of the mean tide's water, whichever cells that lies in.
+ */
+function floodSilt(
+  m: Float64Array,
+  mouths: readonly number[],
+  R: number,
+  range: number,
+  x: number,
+  y: number,
+  z: number,
+): number {
+  let silt = WATER_DATA.sea + WATER_DATA.shallows * range;
+  let most = silt;
+  for (const o of mouths) {
+    if (Math.abs(m[o + MO.level]!) > 1) continue;
+    const px = (x - m[o]!) * R;
+    const py = (y - m[o + 1]!) * R;
+    const pz = (z - m[o + 2]!) * R;
+    const far = Math.sqrt(px * px + py * py + pz * pz);
+    if (far >= 5.4 * m[o + MO.reach]!) continue;
+    const mud = plumeOf(m, o, far, px * m[o + MO.tx]! + py * m[o + MO.ty]! + pz * m[o + MO.tz]!);
+    silt += mud;
+    if (mud > 0) most = Math.max(most, m[o + MO.silt]!);
+  }
+  return Math.min(silt, most);
+}
+
+/** Ground the highest tide covers, though its water may lie farther off than the shore's cap. */
+const floods = (g: number, nodes: Nodes, c: number): boolean =>
+  g < 4.5 && g >= 0 && g < 0.5 * nodes.at(NODE.range, c) && nodes.at(NODE.sea, c) > 0;
+
+/** A marsh's level (m) where its water is the sea's, over the bed at `g`: down to the sea's as it deepens. */
+const marshLevel = (lake: number, g: number): number => lake * (1 - smoothstep(0, 2 * lake, -g));
+
+/**
+ * The level (m) of standing water at `lake` over a bed at `g` where a salt marsh's water is the
+ * sea's by its bed alone, or null where it is a lake's: `joinSea` for one place.
+ */
+export function seaOverMarsh(lake: number, g: number): number | null {
+  return g < 0 && lake > 0 && lake <= WATER_DATA.marsh ? marshLevel(lake, g) : null;
+}
+
+/**
+ * Marks the water of salt marshes that is the sea's. The terrain's data gives a marsh's level to
+ * whole samples, 24 m and more wide, so at the shore the level runs out over the sea to a sample's
+ * straight edge; as a lake's that water had another color than the sea beside it. The marsh's own
+ * pools stay standing water unless their bed lies as deep as the sea's level, where the terrain
+ * paints the sea too. The steps end within the lattice's margin, so tiles agree.
+ */
+function joinSea(w: Work, W: number): void {
+  const { ground, level, salt } = w;
+  const s = WATER_DATA;
+  salt.fill(0);
+  const low = (c: number) => level[c]! > 0 && level[c]! <= s.marsh && level[c]! > ground[c]!;
+  let any = false;
+  for (let c = 0; c < W * W && !any; c++) any = low(c);
+  if (!any) return;
+  let ring: number[] = [];
+  for (let c = 0; c < W * W; c++)
+    if (ground[c]! < 0 && !(level[c]! > s.marsh)) {
+      salt[c] = 1;
+      ring.push(c);
+    }
+  for (let step = 0; step < s.joined && ring.length > 0; step++) {
+    const next: number[] = [];
+    for (const c of ring) {
+      const i = c % W;
+      for (const o of [
+        i > 0 ? c - 1 : c,
+        i < W - 1 ? c + 1 : c,
+        Math.max(c - W, i),
+        c + W < W * W ? c + W : c,
+      ])
+        if (salt[o] === 0 && low(o)) {
+          salt[o] = 1;
+          next.push(o);
+        }
+    }
+    ring = next;
+  }
 }
 
 /** What each cell of the working square holds: `kind`, `level`, the flow, `turb` and `silt`. */
@@ -814,9 +964,11 @@ function readWater(
     }
 
     // Standing water, where it stands higher than the channel's.
-    const deep = lake > g + s.least && lake >= level;
-    if (deep || (g < 0 && !inside)) {
-      const still = deep ? lake : 0;
+    const filled = lake > g + s.least && lake >= level;
+    const deep = filled && w.salt[c] === 0;
+    if (filled || (g < 0 && !inside)) {
+      // A marsh's level goes down to the sea's over the deepening bed.
+      const still = !filled ? 0 : deep ? lake : marshLevel(lake, g);
       level = still;
       kind = deep ? (pools.has(x, y, z, lake) ? WaterKind.Pool : WaterKind.Lake) : WaterKind.Sea;
       east = north = turb = 0;
@@ -839,14 +991,9 @@ function readWater(
         const run = 12 * half;
         if (far >= Math.max(5.4 * reach, run)) continue;
         const ahead = px * m[o + MO.tx]! + py * m[o + MO.ty]! + pz * m[o + MO.tz]!;
-        // The plume: longer ahead of the mouth than beside it.
-        const e = (far * 1.2 - 0.45 * ahead) / reach;
-        if (e < 4) {
-          const mud = m[o + MO.silt]!;
-          const fade = 1 - e / 4;
-          silt += mud * exact.exp(-e) * fade * fade;
-          if (mud > most) most = mud;
-        }
+        const mud = plumeOf(m, o, far, ahead);
+        silt += mud;
+        if (mud > 0) most = Math.max(most, m[o + MO.silt]!);
         // The jet: the river's own water runs on, widening and slowing.
         if (ahead > 0 && ahead < run) {
           const wide = half + 0.12 * ahead;
@@ -872,6 +1019,10 @@ function readWater(
     w.north[c] = north;
     w.turb[c] = turb;
     w.silt[c] = silt;
+    w.tidal[c] =
+      !isWet(kind) && floods(g, nodes, c)
+        ? floodSilt(m, mouths, R, nodes.at(NODE.range, c), x, y, z)
+        : 0;
   }
 }
 
@@ -966,7 +1117,7 @@ class PoolList {
     const { pools, radius: R } = this.input;
     if (!pools) return [];
     const c = cellDirection(this.k, 1, 0, 0);
-    const near = pools(c, 0.82 * this.W * this.cell + 1500);
+    const near = pools(c, pondMargin(this.W - 2 * WATER_DATA.pad, this.cell));
     return near
       .flatMap((f) => (f.pools ? [...f.pools] : [f]))
       .map((p) => ({
@@ -1239,14 +1390,16 @@ function finish(
           level === NO_WATER
             ? -s.dryDepth
             : -Math.max(g - level, 0.005 + 0.05 * Math.min(2, shore));
-        // Ground the highest tide covers, though its water may lie farther off than `cap`.
-        if (g < 4.5 && g >= 0 && g < 0.5 * nodes.at(NODE.range, c) && nodes.at(NODE.sea, c) > 0) {
+        if (floods(g, nodes, c)) {
           kind = WaterKind.Intertidal;
-          if (level === NO_WATER || level > g) {
+          // Ground that this water stands over by less than counts (`least`) is still its shore: at
+          // the sea's level such a cell left a hole in the sheet at the water's edge.
+          if (level === NO_WATER || level > g + s.least) {
             level = 0;
             depth = Math.min(-1e-3, -g);
           }
-          if (piece === NONE) silt = s.sea + s.shallows * nodes.at(NODE.range, c);
+          const own = piece === NONE ? 0 : 1 - smoothstep(0, s.banks, shore);
+          silt = w.tidal[c]! + (silt - w.tidal[c]!) * own;
         }
         depth = Math.max(-s.dryDepth, depth);
         shore = -shore;

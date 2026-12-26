@@ -22,8 +22,8 @@ import { zoneSettlements } from '../../src/world/zones';
 import { testGpu } from './device';
 
 const EXPECTED = {
-  rivers: 'af5c055592a9b1c8',
-  graph: 'bb769de27ea75fa2',
+  rivers: '02d9e6b4b19d5fa4',
+  graph: '447ec108fe2b1bdd',
   pairs: '066719b0019f61d7',
 };
 

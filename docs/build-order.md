@@ -3080,6 +3080,23 @@ Twenty ways per seed between places drawn at random, 4 to 10 km apart: 20, 20, 1
 
 **Signed off** 2026-12-24 (Niklas: "Agree with your recommendations. Merge to main please!"); its open questions (a) to (h) hold as D-1044 to D-1051. Owed: a region within a minute on the G14, and a build in a browser.
 
+### WP-2.162 The water stage
+
+World track, by Niklas's brief of 2026-12-23: rivers, streams, lakes and coasts that carve the terrain. It takes in WP-2.65 and most of WP-2.106. Built in nine stages on seed 1983, merged on 2026-12-24 (D-993 to D-1012); `docs/water/overnight-report.md` has the pictures, the numbers and the open points.
+
+**The water's surface, step 1** (2026-12-25, `docs/water/water-surface.md`). Stage 9's surface is on by default on computers; phones and tablets keep the painted water, and `?waterSurface=1` or `0` overrides either.
+
+- A worker builds the sheets, byte for byte the main thread's, which stays as the fallback. The shader reads its brushwork at most 16 times a pixel instead of 36.
+- At low tide the drawn sea sinks and the terrain's own bed shows as wet flats.
+- A waterfall reads as one curtain, without the dark patch and the flat edge.
+- Seven review places stand before the older 23, which were laid out again on generator 41. A review place can set the world's clock (`clock`), so that a coast opens at low or at high tide.
+
+**Steps 2 and 3, and generator 42** (2026-12-26). Mist, spray and rainbows at the falls (`docs/water/waterfall-mist.md`); breaking waves, ripples from wind and rain, and reflections of banks and trees (`docs/water/water-surface.md`). The ground has no bumps beside steep streams, and the shore towns stand on dry ground and keep their coves (D-1055, D-1251).
+
+**Signed off** by Niklas 2026-12-26 on headless evidence ("Yes, merge to main, and fix the wedges later as you recommend").
+
+**Open.** The frame time on a real GPU, and the surface judged in motion there. The painted water is still shaded under it. The mirror shows only what is on the screen, and the waves do not bend toward the shore. Whether phones draw it waits for the measurement.
+
 ### WP-2.167 The straight cuts in the ground
 
 World track, after WP-2.123 and before WP-2.124 (D-1051). Beside great escarpments the generated ground has straight steps of about 40 m within 50 m, several hundred meters long, on the lines between two cells of the 1.5 km global grid: on seed 1983 at (0.39543, −0.16587, −0.90340) and on seed 4 near Mount Petio. The raw data tile has them before any edit, so the cause lies in the tile kernel or the maps it reads. Find it, cure it there and in the CPU twin, and keep the great cliffs as high and as sharp as they are. With it, the built dams: `damWalls` and the retaining walls share the operator kind `wall` and count apart, so `editsExcerpt` can look a dam up among the retaining walls and break a tunnel portal's seam.
@@ -3162,7 +3179,7 @@ A sharp turn is one of 90° or more at a radius under 1 m. The six short trails 
 
 **Open questions** (recommendations). (a) **One place a trail.** The places list has one place for each trail, at the stretch that climbs and winds most, and not one each for foot, hairpins and end. Keep it: the list is long already, and the trail leads to the others. (b) **All footpaths wear the new look.** They changed with the trails, since two kinds of path side by side would look like a fault. Keep. (c) **The six short trails and the 12 with places a walker does not pass.** They end or stay as they are, and `peakTrailOf` gives the reason. Leave them to WP-2.124b, whose ledges are for such mountains. (d) **The corners of the line.** The paint now rounds them, up to 0.6 m inside the line the walker's path follows. Rounding the line itself would cut hairpins on slopes where only the sharp turn holds a walker, and would lay every trail anew. Keep the line and the rounded paint. (e) **The contract's type.** `WorldGraph` gains an optional `peakTrails`, the pairs of village and peak. The digests did not move. Approve it. (f) **Steep and unfinished trails.** A goat path may climb at up to 70% for a few percent of its length, and a trail that ends more than 300 m under its peak is kept in the record but not drawn. Keep both. (g) **Trails and grown villages.** A village could lead a lane to each path that reaches it and keep its houses off the line. Do this in WP-2.191, for the hamlets' tracks and the peak trails together.
 
-**Signed off** 2026-12-26 on headless evidence (Niklas: "Sign off WP-2.124a with your recommendations and merge to main"); the open questions hold as D-1057 to D-1063. `GENERATOR_VERSION` 42.
+**Signed off** 2026-12-26 on headless evidence (Niklas: "Sign off WP-2.124a with your recommendations and merge to main"); the open questions hold as D-1057 to D-1063. `GENERATOR_VERSION` 43, since the water stage took 42 the same day.
 
 ### WP-2.174 Footpaths laid after the start
 
@@ -3734,6 +3751,18 @@ _Done when_: every door is reachable on foot, no buildings overlap, grade and st
 Who stands there, and what they sell, repair, teach or ask, is the game track's (phases 6 and 7).
 
 _Done when_: every city and town of seed 1983 has its guild hall, entered on foot by the kinematic body; every place is reachable on the walk net; no two neighboring cities share a specialty; equal seeds give equal places; `docs/settlements/report.md` shows the hall, an open smithy and one city's places on its plan.
+
+### WP-2.200 A town on the water: Salreiberg
+
+World track (P-068, D-1250 to D-1252). The first pile village: Salreiberg on seed 1983 stands on piles over the water, with walkways between its houses, a landing and boats that lie still. Its kit serves the harbors after it. `packages/wanderglobe/docs/proposals/P-068-towns-on-the-water.md` has the design.
+
+### WP-2.201 Harbors for shore ports
+
+World track, after WP-2.200 (D-1251, D-1252). Quays and jetties for ports on the sea or a lake, and the founding of ports at their water: many are founded inland or as crossroads today, and few have a waterfront.
+
+### WP-2.202 The other pile villages, and the move to dry land
+
+World track, after WP-2.201 (D-1250). The other pile villages, the settlements in deep or open water moved to dry land, and the ends of their roads. The black wedges on cliffs beside tall falls go with it (D-1253), so that both share one `GENERATOR_VERSION`. The graph's and the contract's digests move, with Niklas's approval of 2026-12-26 for the move of settlements.
 
 ## Phase 2 polish — later
 

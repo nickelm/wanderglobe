@@ -1,0 +1,275 @@
+import { describe, expect, it } from 'vitest';
+import { cubeFaceUvToDirection } from '../src/core/coords';
+import { Vec3d } from '../src/core/vec3d';
+import {
+  BREAKERS,
+  ROW_BENDS,
+  ROW_LOBES,
+  ROW_STRETCHES,
+  rowHeight,
+  rowIn,
+  rowPhase,
+  rowShape,
+  rowStrength,
+  rowsTo,
+  runUpMost,
+  runUpShape,
+  tongueStrength,
+} from '../src/render/world/water/surface/breakers';
+import { MIRROR, mirrorStrength } from '../src/render/world/water/surface/mirror';
+import {
+  breeze,
+  RAIN_RINGS,
+  rainRing,
+  RIPPLES,
+  rippleSlope,
+} from '../src/render/world/water/surface/ripples';
+import { SHEET } from '../src/render/world/water/surface/sheetMesh';
+import { SHORE_FIELD, shoreFields, WaveReach } from '../src/render/world/water/surface/shoreField';
+import { at as tileOver, buildOnCoast } from './waterSheets';
+
+const R = 500_000;
+
+describe('rows of waves on a shore', () => {
+  it('roll toward the shore and arrive one period apart', () => {
+    // The place of one phase, at two times.
+    const at = (phase: number, clock: number) => {
+      let [lo, hi] = [0, 400];
+      for (let i = 0; i < 50; i++) {
+        const mid = (lo + hi) / 2;
+        if (rowPhase(mid, 10, 20, clock) < phase) lo = mid;
+        else hi = mid;
+      }
+      return lo;
+    };
+    const phase = Math.floor(rowPhase(60, 10, 20, 0));
+    const [a, b, c] = [at(phase, 0), at(phase, 1), at(phase, 2)];
+    expect(b).toBeLessThan(a);
+    expect(c).toBeLessThan(b);
+    // Slower and closer together the nearer they are.
+    expect(b - c).toBeLessThan(a - b);
+    expect(rowPhase(0, 10, 20, BREAKERS.period) - rowPhase(0, 10, 20, 0)).toBeCloseTo(1, 9);
+    const length = (x: number) => 1 / (rowsTo(x + 0.5) - rowsTo(x - 0.5));
+    expect(length(1)).toBeGreaterThan(BREAKERS.length[0]);
+    expect(length(60)).toBeGreaterThan(1.8 * length(1));
+  });
+
+  it('repeat with the texture coordinates, so that no tile shows where they begin again', () => {
+    for (const { n } of [...ROW_BENDS, ...ROW_STRETCHES, ...ROW_LOBES])
+      for (const k of n) expect(Number.isInteger(k)).toBe(true);
+    const P = SHEET.period;
+    expect(rowPhase(20, 5 + P, 9 - P, 3)).toBeCloseTo(rowPhase(20, 5, 9, 3), 9);
+    expect(rowStrength(12, 5 + P, 9)).toBeCloseTo(rowStrength(12, 5, 9), 9);
+  });
+
+  it('have no height where one row ends and the next begins, and one crest between', () => {
+    for (const front of [BREAKERS.front[0], BREAKERS.front[1], BREAKERS.meshFront]) {
+      expect(rowShape(0, front)).toBe(0);
+      expect(rowShape(1, front)).toBe(0);
+      expect(rowShape(front, front)).toBe(1);
+      for (let u = 0.01; u < 1; u += 0.01)
+        expect(rowShape(u, front) > rowShape(u - 0.01, front)).toBe(u <= front + 1e-9);
+    }
+  });
+
+  it('are stronger on an open coast and in a wind, and break in shallow water only', () => {
+    expect(rowHeight(3, 5)).toBeGreaterThan(5 * rowHeight(0.4, 5));
+    expect(rowHeight(3, 15)).toBeGreaterThan(rowHeight(3, 0));
+    expect(rowHeight(9, 20)).toBe(BREAKERS.most);
+    expect(rowIn(0.6, 3, 20).broken).toBe(0);
+    expect(rowIn(0.6, 0.5, 8).broken).toBe(1);
+    // Never higher than the water carries, and none far out.
+    expect(rowIn(0.6, 0.2, 3).height).toBeCloseTo(0.2 * BREAKERS.limit, 9);
+    expect(rowIn(0.6, 5, BREAKERS.far[0] + 1).height).toBe(0);
+  });
+
+  it('each have a strength of their own, that changes along the shore', () => {
+    const own = [0, 1, 2, 3, 4, 5].map((n) => rowStrength(n, 100, 200));
+    expect(Math.max(...own) - Math.min(...own)).toBeGreaterThan(0.1);
+    const along = Array.from({ length: 60 }, (_, i) => rowStrength(3, i * 5, 200));
+    expect(Math.max(...along) - Math.min(...along)).toBeGreaterThan(0.2);
+    for (const s of [...own, ...along]) {
+      expect(s).toBeGreaterThan(0.1);
+      expect(s).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('run up the beach and drain before the next', () => {
+    expect(runUpShape(0)).toBe(0);
+    expect(runUpShape(BREAKERS.up)).toBe(1);
+    expect(runUpShape(1)).toBe(0);
+    expect(runUpMost(0.5, 5)).toBeCloseTo(0.5 * BREAKERS.runUp, 9);
+    // On a flat beach the tongue is held to its length.
+    expect(runUpMost(0.5, 200)).toBeCloseTo(BREAKERS.tongue / 200, 9);
+    // The mesh leaves room for the highest.
+    expect(BREAKERS.most * BREAKERS.runUp).toBeLessThan(SHEET.washed + 0.06);
+    for (let n = 0; n < 20; n++) expect(tongueStrength(n, 31 * n, 7)).toBeLessThanOrEqual(1);
+  });
+
+  it('have a mesh under their tongues past the highest tide', () => {
+    // The sample's beach rises by 0.004 m/m; the tide's range of 3 m brings the sea to x = 2350 m.
+    const slope = 0.004;
+    const highest = (strength: number) => {
+      const { water, tide } = buildOnCoast(tileOver(2350, -2500, 12), strength)!.attributes;
+      let most = -Infinity;
+      for (let v = 0; v < water.length; v += 4) most = Math.max(most, -water[v]! - tide[v]!);
+      return most;
+    };
+    expect(highest(1)).toBeGreaterThan(runUpMost(1, 1 / slope));
+    expect(highest(1)).toBeLessThan(SHEET.washed);
+  });
+
+  it('move without a jump, at a place and from place to place', () => {
+    const height = (x: number, clock: number) => {
+      const p = rowPhase(x, 40, 80, clock);
+      const n = Math.floor(p);
+      const strength = rowStrength(n, 40, 80);
+      return rowIn(0.6 * strength, 0.05 * x + 0.3, x).height * rowShape(p - n, 0.3);
+    };
+    for (let c = 0; c < 30; c += 0.02) {
+      expect(Math.abs(height(12, c + 0.02) - height(12, c))).toBeLessThan(0.01);
+      expect(Math.abs(height(4 * c + 0.05, 7) - height(4 * c, 7))).toBeLessThan(0.02);
+    }
+  });
+});
+
+describe('the shore the waves come in on', () => {
+  const k = { face: 4, level: 11, x: 700, y: 900 } as const;
+  const n = 128;
+  /** Ground that rises evenly along the tile's first axis, 0 at `at` m into it. */
+  const metersIn = (d: Readonly<Vec3d>) => {
+    // Along the face's own warped coordinate, which its cells divide evenly.
+    const u = (Math.atan(d.x / d.z) / (Math.PI / 4) + 1) / 2;
+    return (u - k.x / 2 ** k.level) * (Math.PI / 2) * R;
+  };
+  const beach = (at: number, slope: number) => ({
+    height: (d: Readonly<Vec3d>) => (metersIn(d) - at) * slope,
+  });
+
+  it('is as far off as it is, at low, mean and high water', () => {
+    const f = shoreFields(k, n, 1, R, beach(200, 0.05), [2, 2, 2, 2])!;
+    const step = ((Math.PI / 2) * R) / (n * 2 ** k.level);
+    const W = n + 2;
+    for (const i of [30, 50, 64, 80]) {
+      const x = (i - 0.5) * step;
+      const q = 3 * (60 * W + i);
+      for (const [field, shift] of [
+        [0, -20],
+        [1, 0],
+        [2, 20],
+      ] as const) {
+        const off = 200 + shift - x;
+        if (Math.abs(off) < 90) expect(Math.abs(f.distance[q + field]! - off)).toBeLessThan(1);
+      }
+    }
+  });
+
+  it('is the same in two tiles that meet', () => {
+    const wavy = {
+      height: (d: Readonly<Vec3d>) => (metersIn(d) - 380 + 40 * Math.sin((d.y * R) / 50)) * 0.04,
+    };
+    const step = SHORE_FIELD.cells / 2 ** (k.level - SHORE_FIELD.level);
+    expect(Number.isInteger(step)).toBe(true);
+    const a = shoreFields(k, n, 1, R, wavy, [1, 1, 1, 1])!;
+    const b = shoreFields({ ...k, x: k.x + 1 }, n, 1, R, wavy, [1, 1, 1, 1])!;
+    const W = n + 2;
+    for (let j = 0; j < W; j++)
+      for (let c = 0; c < 3; c++) {
+        expect(a.distance[3 * (j * W + n) + c]).toBeCloseTo(b.distance[3 * (j * W) + c]!, 3);
+        expect(a.distance[3 * (j * W + n + 1) + c]).toBeCloseTo(
+          b.distance[3 * (j * W + 1) + c]!,
+          3,
+        );
+      }
+  });
+
+  it('is not looked for where none is near, nor from afar', () => {
+    expect(shoreFields(k, n, 1, R, { height: () => 30 }, [1, 1, 1, 1])).toBeNull();
+    expect(shoreFields(k, n, 1, R, { height: () => -30 }, [1, 1, 1, 1])).toBeNull();
+    const far = { face: 4, level: SHORE_FIELD.coarsest - 1, x: 80, y: 90 } as const;
+    expect(shoreFields(far, n, 1, R, { height: (d) => d.x }, [1, 1, 1, 1])).toBeNull();
+  });
+
+  it('has the sea of the water before it: strong when open, faint in a bay', () => {
+    const middle = cubeFaceUvToDirection(4, 0.5, 0.5);
+    /** Land to the west; to the east sea, for `wide` m. */
+    const sea = (wide: number) => ({
+      heightAt: (d: Readonly<Vec3d>) => {
+        const x = (d.x - middle.x) * R;
+        return x > 0 && x < wide ? -10 : 5;
+      },
+    });
+    const open = new WaveReach(sea(1e9), R).heightOf(middle);
+    const bay = new WaveReach(sea(700), R).heightOf(middle);
+    expect(open).toBeGreaterThan(1.5);
+    expect(bay).toBeGreaterThan(0);
+    expect(bay).toBeLessThan(0.2 * open);
+    expect(new WaveReach({ heightAt: () => 5 }, R).heightOf(middle)).toBe(0);
+  });
+
+  it('gives neighboring tiles one strength at their common corners, whatever their levels', () => {
+    const reach = new WaveReach({ heightAt: (d) => Math.sin(d.x * 900) }, R);
+    const a = reach.tile({ face: 4, level: 12, x: 1401, y: 1800 });
+    const b = reach.tile({ face: 4, level: 11, x: 701, y: 900 });
+    const c = reach.tile({ face: 4, level: 12, x: 1402, y: 1800 });
+    expect(a[1]).toBeCloseTo(b[0]!, 6);
+    expect(c[0]).toBeCloseTo(b[0]!, 6);
+    expect(c[1]).toBeCloseTo((b[0]! + b[1]!) / 2, 5);
+  });
+});
+
+describe('ripples', () => {
+  it('grow with the wind and with its gusts', () => {
+    expect(breeze(0)).toBe(0);
+    expect(breeze(RIPPLES.wind[1])).toBe(1);
+    expect(rippleSlope(9, 0, 1)).toBeGreaterThan(3 * rippleSlope(0.5, 0, 1));
+    expect(rippleSlope(9, 1, 0)).toBeGreaterThan(rippleSlope(9, 0, 1));
+    expect(rippleSlope(5, 0, 1, 0.2)).toBeGreaterThan(rippleSlope(5, 0, 1, -0.2));
+    // A river's own current makes them, not the gusts.
+    expect(rippleSlope(5, 0, 0, 0.2)).toBe(rippleSlope(5, 0, 0));
+  });
+
+  it('are rings where rain falls, as many as it is strong', () => {
+    const count = (rain: number) => {
+      let n = 0;
+      for (let i = 0; i < 40; i++)
+        for (let j = 0; j < 40; j++) if (rainRing(i, j, 0, 3.7, rain)) n++;
+      return n;
+    };
+    expect(count(0)).toBe(0);
+    expect(count(0.3)).toBeGreaterThan(20);
+    expect(count(1)).toBeGreaterThan(3 * count(0.3));
+  });
+
+  it('keep a ring in its cell, and end it before another begins', () => {
+    for (const [layer, cell] of RAIN_RINGS.cells.entries()) {
+      expect((SHEET.period / cell) % 1).toBe(0);
+      for (let i = 0; i < 30; i++)
+        for (let t = 0; t < 3; t += 0.1) {
+          const ring = rainRing(i, 5, layer as 0 | 1, t, 1);
+          if (!ring) continue;
+          expect(ring.age).toBeGreaterThanOrEqual(0);
+          expect(ring.age).toBeLessThan(1);
+          const most = Math.max(Math.abs(ring.x), Math.abs(ring.y));
+          expect(most + ring.age * RAIN_RINGS.radius * cell).toBeLessThan(cell / 2);
+        }
+    }
+  });
+});
+
+describe('the mirror', () => {
+  it('is whole in calm air and broken by wind, rain and current', () => {
+    expect(mirrorStrength(0, 0, 0)).toBe(MIRROR.strength[0]);
+    expect(mirrorStrength(1, 0, 0)).toBeCloseTo(MIRROR.strength[1], 9);
+    expect(mirrorStrength(0, 1, 0)).toBeLessThan(0.3);
+    expect(mirrorStrength(0, 0, MIRROR.current[1])).toBe(0);
+  });
+
+  it('is clear on a lowland river, weaker on a fast smooth one, and gone on rapids', () => {
+    expect(mirrorStrength(0, 0, 2, 0)).toBe(MIRROR.strength[0]);
+    const fast = mirrorStrength(0, 0, 7, 0.4);
+    expect(fast).toBeGreaterThan(0.5);
+    expect(fast).toBeLessThan(0.8);
+    expect(mirrorStrength(0, 0, 4, 0.7)).toBe(0);
+  });
+});

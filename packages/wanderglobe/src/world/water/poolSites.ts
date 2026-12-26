@@ -200,6 +200,8 @@ export function isVolcanic(lithology: number, province: number): boolean {
 export interface KeepOut {
   dir: readonly [number, number, number];
   radius: number;
+  /** A hamlet, which the water index passes over. */
+  hamlet?: true;
 }
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));

@@ -444,6 +444,7 @@
   type PhaseEvent
   type PutSolid
   type QueryObstacles
+  type QueryTide
   ROCK_KIND_NAMES
   type RayAnswer
   type RayHit
@@ -465,6 +466,7 @@
   TRAIL_REACH
   TRAIL_VERSION
   type ThunderEvent
+  type TideCoast
   type TileGroundOptions
   type TrailBlock
   type TrailFail
@@ -633,6 +635,8 @@
   WaterSurface
   type WaterSurfaceOptions
   type WaterSurfaceStats
+  WaterfallMist
+  type WaterfallMistStats
   WeatherFeed
   type WorldCameraMode
   WorldMapScene
@@ -640,6 +644,7 @@
   WorldScene
   WorldSceneSettings
   attachWaterSurface
+  attachWaterfallMist
   castShadows
   describeAdapter
   drawnGround
@@ -733,6 +738,7 @@
   PLACE_SOURCES
   PORTAL_VIEW
   type Place
+  type PlaceClock
   type PlaceKind
   type PlaceSource
   PlaceTrip
@@ -762,6 +768,7 @@
   bridgeView
   camOf
   classifyAdapter
+  clockTime
   comparePackages
   enableSagaStudy
   eyeOf

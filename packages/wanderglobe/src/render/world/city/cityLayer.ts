@@ -75,6 +75,8 @@ import type { RiverSegments } from '../../../world/riverIndex';
 import { SettlementFrame } from '../../../world/settlements/frame';
 import { settlementInput, settlementWorld } from '../../../world/settlements/fromGraph';
 import type { SettlementWorld } from '../../../world/settlements/fromGraph';
+import { nearWater, shoreKeys, shoreWater } from '../../../world/settlements/shore';
+import type { Freeboard, ShoreTile } from '../../../world/settlements/shore';
 import { BUILDING_FIELDS, CHUNK, MASK_CELL, maskBuilt } from '../../../world/settlements/pack';
 import type { TownPlace } from '../../../world/obstacles';
 import type { PackedPlan } from '../../../world/settlements/pack';
@@ -143,6 +145,10 @@ export interface CityWorld {
   height: Float32Array;
   lake: Float32Array;
   n: number;
+  /** The drawn ground over the water round a settlement (`TileSynthesizer.freeboard`); without it the plans take the global grid's shore. */
+  freeboard?: Freeboard;
+  /** High water at settlement i (m over the mean sea): a grown one keeps off the ground under it. */
+  highWater?: (i: number) => number;
   /** Biome of settlement i (from the coarse world's map at its cell). */
   biomeOf: (i: number) => number;
   rivers: RiverSegments | null;
@@ -486,15 +492,18 @@ export class CityLayer {
    * while `budgetMs` a call has not read it all.
    */
   private request(i: number, input: SettlementInput, budgetMs: number, priority: number): boolean {
-    let patch: GroundPatch | null = null;
+    let patch: GroundPatch | null;
     if (this.grows(input)) {
       const pack = packForStyle(input.style)!;
       if (pack.kit && !this.kitAsked) {
         this.kitAsked = true;
         void this.grown!.useKit(pack.kit, kitOf(pack));
       }
-      patch = this.patches.sample(input, budgetMs, priority);
+      patch = this.patches.sample(input, budgetMs, priority, this.world!.highWater?.(i));
       if (!patch) return false;
+    } else {
+      this.requestWards(i, input);
+      return true;
     }
     const { ground: _g, ...rest } = input;
     const p = this.emptyState(i, input.center);
@@ -505,10 +514,40 @@ export class CityLayer {
       type: 'plan',
       id: this.nextId++,
       input: rest,
-      ...(patch ? { patch } : {}),
+      shore: null,
+      patch,
       ...(past ? { past } : {}),
     });
     return true;
+  }
+
+  /** Has settlement `i` laid out in wards, with the shore that is drawn there first. */
+  private requestWards(i: number, dry: SettlementInput): void {
+    const { world } = this;
+    const planner = this.planner!;
+    const sw = this.sw!;
+    this.plans.set(i, this.emptyState(i, dry.center));
+    const send = (shore: ShoreTile[] | null): void => {
+      const input = shore ? settlementInput(sw, i, dry.anchors, shoreWater(shore)) : dry;
+      const { ground: _g, ...rest } = input;
+      planner.send({ type: 'plan', id: this.nextId++, input: rest, shore });
+    };
+    const { freeboard } = world!;
+    if (!freeboard || !nearWater(sw, i)) {
+      send(null);
+      return;
+    }
+    planner.inFlight++;
+    freeboard(i, shoreKeys(sw, i))
+      .catch((err: unknown) => {
+        console.warn(`No drawn shore at settlement ${i}: its plan reads the global grid`, err);
+        return null;
+      })
+      .then((shore) => {
+        planner.inFlight--;
+        if (this.planner === planner) send(shore);
+      })
+      .catch((err: unknown) => console.error(`Settlement ${i} could not be planned`, err));
   }
 
   /** How near (m) the camera must come for settlement i to be planned. */

@@ -5,6 +5,7 @@
  * face UVs. The result is then continuous across cube-face seams.
  */
 import type { Rng } from './rng';
+import { rng } from './rng';
 
 export class Noise3 {
   private readonly perm = new Uint8Array(512);
@@ -20,6 +21,13 @@ export class Noise3 {
       p[j] = t;
     }
     for (let i = 0; i < 512; i++) this.perm[i] = p[i & 255];
+  }
+
+  /** The noise of a `permutation` read off another, as one made in a worker takes it. */
+  static of(permutation: Readonly<Uint8Array>): Noise3 {
+    const noise = new Noise3(rng(0, 'noise'));
+    noise.perm.set(permutation);
+    return noise;
   }
 
   /** The 512-entry permutation table (two copies of a 256 shuffle), e.g. for upload to the GPU. */

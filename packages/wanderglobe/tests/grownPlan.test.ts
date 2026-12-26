@@ -5,7 +5,7 @@ import { patchWater } from '../src/world/settlements/grown/groundPatch';
 import { PACKS } from '../src/world/settlements/grown/packs';
 import type { GrownPlan, SettlementPast } from '../src/world/settlements/grown/types';
 import { checkPlan } from '../tools/grownChecks';
-import { bay, hillside, place, plain, recorded, river, valley } from './grownSites';
+import { bay, hillside, made, place, plain, recorded, river, valley } from './grownSites';
 import type { Site } from './grownSites';
 
 const SEED = 1983;
@@ -130,6 +130,21 @@ describe('the grown planner', () => {
     expect(a).toEqual(b);
     const c = growSettlement(site.input, site.patch, SEED + 1, NORTH);
     expect(c.grown.houses.map((h) => h.x)).not.toEqual(a!.grown.houses.map((h) => h.x));
+  });
+
+  it('ends a track at the shore of a bay it leads over', () => {
+    const patch = made(500, (x) => Math.min(3, 0.05 * (110 - x) + 0.3));
+    const site = place('track over a bay', 420, patch, { arterials: [], ways: [0, Math.PI] });
+    const plan = growSettlement(site.input, patch, SEED, NORTH);
+    expect(plan.streets.length).toBeGreaterThan(2);
+    for (const q of plan.streets)
+      for (let k = 0; k < q.points.length; k += 2)
+        expect(patchWater(patch, q.points[k]!, q.points[k + 1]!)).toBe(false);
+    // Its bed no longer falls to the sea's floor, which dug the dry ground before it.
+    const ground = finishedGround(plan, patch);
+    for (let y = -200; y <= 200; y += 4)
+      for (let x = 60; x <= 112; x += 4)
+        if (!patchWater(patch, x, y)) expect(ground(x, y), `${x}, ${y}`).toBeGreaterThan(0);
   });
 
   it('builds for its people', () => {

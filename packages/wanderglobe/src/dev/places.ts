@@ -77,7 +77,7 @@ import type { Alignments, NetworkBridges } from '../world/networks/alignments';
 import type { WorldSeed } from '../core/rng';
 import reviewData from './reviewPlaces.json';
 import { reviewEntriesFor, reviewLabel, reviewPose } from './reviewPlaces';
-import type { ReviewFile } from './reviewPlaces';
+import type { PlaceClock, ReviewFile } from './reviewPlaces';
 
 export const PLACE_KINDS = [
   'review',
@@ -156,6 +156,8 @@ export interface PlaceView {
    * stands there with collision off.
    */
   altitude?: number;
+  /** When it is seen, where that matters (a coast at low tide): the jump sets the world's clock. */
+  clock?: PlaceClock;
 }
 
 export interface Place {
@@ -942,6 +944,7 @@ const reviewSource: PlaceSource = {
         if (p) place = { ...p, name: '', description: e.look };
       }
       if (!place) continue;
+      if (e.clock) place = { ...place, view: { ...place.view, clock: e.clock } };
       const shown = e.trail === undefined ? undefined : pairNamed(w.graph, e.trail);
       const trail = shown === undefined ? {} : { peak: shown, trail: `the trail up ${e.trail}` };
       out.push({ ...place, ...trail, label: reviewLabel(e) });

@@ -10,7 +10,8 @@
  *   its own diagonal (tileMesh.ts), so a 0.4 m tuft neither floats over a facet
  *   nor sinks into it. The item stores that point as a base and a
  *   displacement per unit of exaggeration, so the vertex shader follows the
- *   terrain's exaggeration as the mesh does.
+ *   terrain's exaggeration as the mesh does. A level-9 triangle by the sea can be dry at one
+ *   corner alone, so some items stand on painted water; at low tide they sink with it.
  * - **Masks.** No cover in the sea, lakes or river water (the river index's
  *   stretches), on roads, pads or in towns (the infrastructure's
  *   clearings), or under closed forest (the placement function).
@@ -167,8 +168,11 @@ export const ROOT_CAP = 32768;
 /** How often the roots are evaluated again with the items unchanged (s): wetness, season. */
 const ROOT_EVERY = 0.5;
 
-/** Floats per item: base (3), displacement per exaggeration (3), up (3), scale, angle, mean T, half-range, color (3). */
-export const COVER_FLOATS = 16;
+/**
+ * Floats per item: base (3), displacement per exaggeration (3), up (3), scale, angle, mean T,
+ * half-range, color (3), the depth of the painted water it stands on (m, 0 on land).
+ */
+export const COVER_FLOATS = 17;
 
 /** Each kind's range (m): full size to 70% of it, gone at it; nothing above it either. */
 export const COVER_RANGE: Readonly<Record<CoverKind, number>> = {
@@ -341,6 +345,7 @@ export function* coverPlacer(
       srgbToLinear(rgb[0]) * tint[0]! * it.shade,
       srgbToLinear(rgb[1]) * tint[1]! * it.shade,
       srgbToLinear(rgb[2]) * tint[2]! * it.shade,
+      at.depth(),
     );
     if (!ROOTED_KINDS.has(it.kind)) return;
     if (!factsDone) {
@@ -520,7 +525,9 @@ export class GroundCoverLayer {
     const up = normalize(attribute('iUp', 'vec3'));
     const params = attribute('iParams', 'vec4'); // scale, angle, mean T, half-range
     const ground = attribute('iColor', 'vec3');
+    const depth = attribute('iDepth', 'float');
     const ex = this.terrain.exaggerationUniform;
+    const { low } = this.terrain.water;
     const perMesh = (key: string, fallback: number) =>
       uniform(fallback).onObjectUpdate(
         ({ object }) =>
@@ -561,7 +568,22 @@ export class GroundCoverLayer {
     const ax = t0.mul(ca).add(t1.mul(sa));
     const az = t0.mul(sa).sub(t1.mul(ca));
     const local = attribute('position', 'vec3');
-    const foot = base.add(disp.mul(ex));
+    // At low tide the painted sea sinks to its bed (`LowSea`), and what stands on it with it. At
+    // high tide the sea closes over it.
+    const mean = base.add(disp.mul(ex));
+    const shown = dot(disp, up) as F;
+    const foot = mean.sub(
+      up.mul(
+        max(
+          low.sink(
+            shown,
+            shown.sub(depth) as F,
+            length(modelWorldMatrix.mul(vec4(mean, 1)).xyz) as F,
+          ),
+          0,
+        ),
+      ),
+    );
     const bend = varyingProperty('float', 'vCoverBend');
     const apInscatter = varyingProperty('vec3', 'vCoverInscatter');
     const apTransmittance = varyingProperty('vec3', 'vCoverTransmittance');
@@ -1357,6 +1379,7 @@ export class GroundCoverLayer {
     g.setAttribute('iUp', new InterleavedBufferAttribute(buffer, 3, 6));
     g.setAttribute('iParams', new InterleavedBufferAttribute(buffer, 4, 9));
     g.setAttribute('iColor', new InterleavedBufferAttribute(buffer, 3, 13));
+    g.setAttribute('iDepth', new InterleavedBufferAttribute(buffer, 1, 16));
     g.instanceCount = 0;
     if (mesh) {
       mesh.geometry.dispose();

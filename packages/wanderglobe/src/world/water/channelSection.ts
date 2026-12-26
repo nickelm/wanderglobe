@@ -62,10 +62,19 @@ export const CHANNEL_SECTION = {
   ends: [0.55, 0.85] as [number, number],
   /**
    * The steepest reach (m/m) whose bank's level runs on past its ends, under the step of a beaver
-   * dam (0.4), and how far the level goes with it at most (in bank heights).
+   * dam (0.4), and how far the level goes with it at most (in bank heights). A stream's reach whose
+   * neighbor falls about as steeply (`EX_FLAGS.runsUp`, `runsDown`) runs on without either bound:
+   * down a wall the ends' level would else stand meters over and under the bank beside the next
+   * reach, a row of bumps along the water.
    */
   runOn: 0.35,
   runOnMost: 1.5,
+  /**
+   * Down a wall a stream has no level strip beside it: over these slopes (m/m) of a reach that runs
+   * on, the strip narrows to nothing and the ground beyond it is met at `wallSide` times the slope.
+   */
+  wallSlope: [0.2, 0.6] as [number, number],
+  wallSide: 2,
   /**
    * Scroll bars on the inside of bends, the ridges a migrating bend leaves behind it: their height
    * as a share of the bank's and at most (m), their spacing in half-widths and at least (m), how far
@@ -345,8 +354,10 @@ function sectionLine(
     // Round a bend the bank's level runs on past the reach's end, but not over a fall.
     const drop = d[o + 11]! - d[o + 10]!;
     const most = s.runOnMost * bank;
-    const on =
-      Math.abs(drop) < s.runOn * Math.sqrt(len2) * radius
+    const runs = (e[x0 + EX.type]! & (along < t ? EX_FLAGS.runsUp : EX_FLAGS.runsDown)) !== 0;
+    const on = runs
+      ? drop * (along - t)
+      : Math.abs(drop) < s.runOn * Math.sqrt(len2) * radius
         ? Math.min(most, Math.max(-most, drop * (along - t)))
         : 0;
     const top = w + on + bank * 0.5 * (r + r * r * (3 - 2 * r));
@@ -358,7 +369,13 @@ function sectionLine(
     // The inside of a bend: how far its scroll bars run, and their height here.
     const inner = q < 0 ? scrollShare(k) * Math.abs(side) : 0;
     const more = s.scroll.run * inner * half;
-    const ledge = Math.min(floor, 12 + 0.6 * half + more);
+    const fall = Math.abs(drop) / Math.max(1e-6, Math.sqrt(len2) * radius);
+    const strip =
+      (e[x0 + EX.type]! & (EX_FLAGS.runsUp | EX_FLAGS.runsDown)) !== 0
+        ? 1 - smooth(s.wallSlope[0], s.wallSlope[1], fall)
+        : 1;
+    const ledge = Math.min(floor, 12 + 0.6 * half + more) * strip;
+    const side1 = (1 - strip) * s.wallSide * fall;
     const past = b - run;
     out.ridge =
       inner *
@@ -372,13 +389,13 @@ function sectionLine(
         smooth(0.75, 1, past / Math.max(1, Math.min(floor, s.hold[0] + s.hold[1] * half + more))));
     const wall0 = Math.max(s.wall, 0.5 * (e[x0 + EX.wallA]! + e[x0 + EX.wallB]!));
     const wall = wall0 + (s.canyonWall - wall0) * canyon;
-    out.upper = top + levee + 0.25 * r + wall * Math.max(0, past - ledge);
+    out.upper = top + levee + 0.25 * r + (wall + side1) * Math.max(0, past - ledge);
     out.lower =
       top +
       levee -
       Math.min(0.25, 0.4 * bank) * r -
-      s.apron * Math.max(0, past - s.hold[0] - s.hold[1] * half - more);
-    if (wet && b < run + 18) out.water = w;
+      (s.apron + side1) * Math.max(0, past - (s.hold[0] + s.hold[1] * half + more) * strip);
+    if (wet && b < run + 18 * strip) out.water = w;
     if (e[x0 + EX.braid]! > 0.3) out.belt = -2;
   }
   out.fade = 1 - smooth(wide + s.whole * (reach - wide), reach, x);
@@ -536,7 +553,10 @@ export function packSections(
         Math.min(e[x + EX.floorB]!, e[x + EX.rightFloorB]!),
         Math.max(CHANNEL_SECTION.wall, 0.5 * (e[x + EX.wallA]! + e[x + EX.wallB]!)),
         (e[x + EX.type]! & EX_FLAGS.dry) !== 0 ? 1 : 0,
+        // White water under 2, and over it twice the marks: 1 a foot, 2 and 4 what runs on.
         ((e[x + EX.type]! & EX_FLAGS.foot) !== 0 ? 2 : 0) +
+          ((e[x + EX.type]! & EX_FLAGS.runsUp) !== 0 ? 4 : 0) +
+          ((e[x + EX.type]! & EX_FLAGS.runsDown) !== 0 ? 8 : 0) +
           0.5 * (e[x + EX.whiteA]! + e[x + EX.whiteB]!),
       );
     }
@@ -613,7 +633,8 @@ fn eSectionLine(p: vec3f, r: u32) -> SectionLine {
   let len2 = dot(u, u);
   var along = 0.0;
   if (len2 > 1e-12) { along = dot(q0, u) / len2; }
-  if (along < 0.0 && jf(r + 31u) >= 2.0) { return SectionLine(0.0, 0.0, 0.0, -1.0e30, -1.0, 0.0, 0.0); }
+  let marks = u32(0.5 * jf(r + 31u));
+  if (along < 0.0 && (marks & 1u) != 0u) { return SectionLine(0.0, 0.0, 0.0, -1.0e30, -1.0, 0.0, 0.0); }
   let t = clamp(along, 0.0, 1.0);
   let x = length(q0 - t * u);
   let hw = jf(r + 9u) + (jf(r + 10u) - jf(r + 9u)) * t;
@@ -622,8 +643,8 @@ fn eSectionLine(p: vec3f, r: u32) -> SectionLine {
   let wide = 1.16 * hw;
   let k = jf(r + 17u) + (jf(r + 18u) - jf(r + 17u)) * t;
   let scroll = eSmooth(${f(S.scroll.bend[0])}, ${f(S.scroll.bend[1])}, abs(k));
-  let strip = ${f(S.run[2])} * bank + ${f(S.hold[0])} + (${f(S.hold[1])} + ${f(S.scroll.run)} * scroll) * wide;
-  let reach = wide + min(${f(S.margin)}, strip + 20.0 + min(60.0, jf(r + 21u) * (1.0 - 0.6 * canyon) * 1.5));
+  let strip0 = ${f(S.run[2])} * bank + ${f(S.hold[0])} + (${f(S.hold[1])} + ${f(S.scroll.run)} * scroll) * wide;
+  let reach = wide + min(${f(S.margin)}, strip0 + 20.0 + min(60.0, jf(r + 21u) * (1.0 - 0.6 * canyon) * 1.5));
   if (x >= reach) { return SectionLine(0.0, 0.0, 0.0, -1.0e30, -1.0, 0.0, 0.0); }
   let left = dot(q0, eVec(r + 6u));
   let turns = jf(r + 19u) + (jf(r + 20u) - jf(r + 19u)) * t;
@@ -646,7 +667,7 @@ fn eSectionLine(p: vec3f, r: u32) -> SectionLine {
       bed += (belt - bed) * braid;
       o.belt = x;
     }
-    let white = jf(r + 31u) - select(0.0, 2.0, jf(r + 31u) >= 2.0);
+    let white = jf(r + 31u) - 2.0 * f32(marks);
     bed = rapidRock(xi, turns, hw, bed, phase, white * (1.0 - braid));
     o.upper = w + bed;
     o.lower = o.upper;
@@ -658,13 +679,18 @@ fn eSectionLine(p: vec3f, r: u32) -> SectionLine {
     let s = min(1.0, b / run);
     let drop = jf(r + 12u) - jf(r + 11u);
     let most = ${f(S.runOnMost)} * bank;
-    let on = select(0.0, clamp(drop * (along - t), -most, most), abs(drop) < ${f(S.runOn)} * sqrt(len2));
+    let runs = (marks & select(4u, 2u, along < t)) != 0u;
+    let on = select(select(0.0, clamp(drop * (along - t), -most, most), abs(drop) < ${f(S.runOn)} * sqrt(len2)),
+      drop * (along - t), runs);
     let top = w + on + bank * 0.5 * (s + s * s * (3.0 - 2.0 * s));
     let levee = jf(r + 26u) * s * (1.0 - eSmooth(run, run + 30.0 + 1.2 * half, b));
     let inner = select(0.0, scroll * min(1.0, abs(side)), q < 0.0);
     let more = ${f(S.scroll.run)} * inner * half;
     let floor = jf(r + 27u) + (jf(r + 28u) - jf(r + 27u)) * t;
-    let ledge = min(floor, 12.0 + 0.6 * half + more);
+    let fall = abs(drop) / max(1e-6, sqrt(len2));
+    let strip = select(1.0, 1.0 - eSmooth(${f(S.wallSlope[0])}, ${f(S.wallSlope[1])}, fall), (marks & 6u) != 0u);
+    let ledge = min(floor, 12.0 + 0.6 * half + more) * strip;
+    let side1 = (1.0 - strip) * ${f(S.wallSide)} * fall;
     let past = b - run;
     o.ridge = inner * min(${f(S.scroll.height[1])}, ${f(S.scroll.height[0])} * bank)
       * cos(${f(TAU)} * past / max(${f(S.scroll.spacing[1])}, ${f(S.scroll.spacing[0])} * half)
@@ -672,9 +698,9 @@ fn eSectionLine(p: vec3f, r: u32) -> SectionLine {
       * eSmooth(0.0, 6.0, past)
       * (1.0 - eSmooth(0.75, 1.0, past / max(1.0, min(floor, ${f(S.hold[0])} + ${f(S.hold[1])} * half + more))));
     let wall = jf(r + 29u) + (${f(S.canyonWall)} - jf(r + 29u)) * canyon;
-    o.upper = top + levee + 0.25 * s + wall * max(0.0, past - ledge);
-    o.lower = top + levee - min(0.25, 0.4 * bank) * s - ${f(S.apron)} * max(0.0, past - ${f(S.hold[0])} - ${f(S.hold[1])} * half - more);
-    if (wet && b < run + 18.0) { o.water = w; }
+    o.upper = top + levee + 0.25 * s + (wall + side1) * max(0.0, past - ledge);
+    o.lower = top + levee - min(0.25, 0.4 * bank) * s - (${f(S.apron)} + side1) * max(0.0, past - (${f(S.hold[0])} + ${f(S.hold[1])} * half + more) * strip);
+    if (wet && b < run + 18.0 * strip) { o.water = w; }
     if (jf(r + 24u) > 0.0) { o.belt = -2.0; }
   }
   if (x > 1e-6) {

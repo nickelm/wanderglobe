@@ -252,6 +252,8 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     height: global.height,
     lake: global.finish.drainage.lakeDepth,
     n: global.n,
+    freeboard: (i, keys) => synth.freeboard(keys, synth.highWater(i)),
+    highWater: (i) => synth.highWater(i),
     biomeOf: (i) => built.world.maps.biome[built.graph.settlements.cells[i]!] ?? 0,
     rivers: riverIndex.segments,
     recordOf: recordsOf(infra.sites, hamletRecords(infra)),
