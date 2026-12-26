@@ -39,7 +39,17 @@
  *   plain blow or an ability alike: a tenth to the whole of the blow comes on top, by a draw of its
  *   own, and the hit's event says so. Nobody has them by chance; who is in a shape has them, in
  *   whichever (`shapeClock.ts`). The bear's gift is `might`, a heavier blow of the weapon, which no
- *   ability has a part in; the wolf's is `swift`, more haste.
+ *   ability has a part in; the wolf's is `swift`, more haste. The stag, the huskarl's, has none of
+ *   this but `hale`, more health (D-1205).
+ * - **The charge** (WP-2.170, D-1070), the boar's gift: a rush at one target, for any fighter that
+ *   has `charges`. `charge` begins it at a hostile target that is ahead, in sight and 7 to 23 m
+ *   off, and takes one of them. The rules hold it to that target: it ends as the target falls or
+ *   leaves, as the charger takes another, falls or is stood up anew, or after 3 s. Who moves the
+ *   body does so at the charge's own speed (`rush`, `../character/rush.ts`) and tells its end
+ *   (`endCharge`): at the target, or where the ground lets it no farther. While it lasts nothing
+ *   holds the charger (`Fighter.unstoppable`): a slow already on it has no effect until it is over,
+ *   and one that lands does not take (`immune`), though the damage beside it does. It gives no
+ *   damage of its own and touches no swing.
  * - **Health.** Back at 2% a second once 6 s have passed without damage dealt or taken; at
  *   zero the fighter falls (`death`). A fighter with `rise` stands again at full health after
  *   that many seconds (the training dummy); the player waits for its host's `revive`.
@@ -63,7 +73,7 @@ import {
 } from '../rules';
 import type { SwingAccount, SwingSpec } from '../rules';
 import { refusalText } from './events';
-import type { CombatAction, CombatEvent, HeldHow, Refusal, TargetHow } from './events';
+import type { ChargeEnd, CombatAction, CombatEvent, HeldHow, Refusal, TargetHow } from './events';
 import { COMBAT, isStyle } from './numbers';
 import type { AbilityId, AttackId, CombatNumbers, StyleId, StyleMode } from './numbers';
 import { NO_SHAPE } from './shapeClock';
@@ -75,6 +85,8 @@ export type Side = 'player' | 'hostile';
 export interface FighterSpec {
   id: string;
   name: string;
+  /** Its level, for whoever tells of it; the rules read none. */
+  level?: number;
   side: Side;
   health: number;
   /** The capsule (m). */
@@ -105,6 +117,12 @@ interface Blow {
    * they were when the swing began.
    */
   style?: { vigor: number; every: number };
+}
+
+/** A charge under way: at whom, and until when at the latest (s). */
+export interface Charging {
+  readonly target: string;
+  readonly until: number;
 }
 
 /** A fighter: its spec, where the host last put it, and its state in the fight. */
@@ -161,6 +179,12 @@ export class Fighter {
    * original's hastes add: the two never write each other's figure.
    */
   swift = 0;
+  /** What the shape it is in multiplies its full health by: the stag's gift (D-1205). */
+  hale = 1;
+  /** How many charges it may still make: the boar's shape brings one. */
+  charges = 0;
+  /** The charge it is in; null for none. `Combat` alone sets it. */
+  charging: Charging | null = null;
 
   constructor(readonly spec: FighterSpec) {
     this.health = spec.health;
@@ -175,9 +199,27 @@ export class Fighter {
     return this.spec.name;
   }
 
+  /**
+   * Whether nothing may hold it: while it charges. Whatever comes to slow, root, stun or mesmerize
+   * a fighter asks this first, and does not take.
+   */
+  get unstoppable(): boolean {
+    return this.charging !== null;
+  }
+
+  /** Whether a slow holds it now. */
+  slowed(now: number): boolean {
+    return now < this.slowUntil && !this.unstoppable;
+  }
+
   /** The share of its speed it may move at: under 1 while slowed. */
   speedFactor(now: number): number {
-    return now < this.slowUntil ? this.slowFactor : 1;
+    return this.slowed(now) ? this.slowFactor : 1;
+  }
+
+  /** Its full health (points), with what the shape it is in gives. */
+  get full(): number {
+    return this.spec.health * this.hale;
   }
 }
 
@@ -294,6 +336,17 @@ export class Combat {
    */
   wield(id: string, swing: SwingSpec): void {
     this.get(id).spec.swing = swing;
+  }
+
+  /**
+   * Gives a fighter another most of health, as its class, level or people changes: it keeps the share
+   * it has, so that nobody is healed or hurt by it, and the dead stay dead.
+   */
+  endow(id: string, health: number): void {
+    const f = this.get(id);
+    const share = f.health / f.spec.health;
+    f.spec.health = health;
+    f.health = share * health;
   }
 
   /** A fighter's swing as it is now, taken apart for the interface. */
@@ -442,6 +495,7 @@ export class Combat {
   remove(id: string): void {
     const f = this.fighters.get(id);
     if (!f) return;
+    this.stopCharge(f, 'broken');
     for (let i = this.blows.length - 1; i >= 0; i--)
       if (this.blows[i].from === f || this.blows[i].to === f) this.blows.splice(i, 1);
     this.fighters.delete(id);
@@ -491,7 +545,7 @@ export class Combat {
     if (ability === 'secondWind') {
       const s = this.n.abilities.secondWind;
       const ticks = Math.max(1, Math.round(s.duration / s.tick));
-      f.heal = { at: this.time + s.tick, amount: (s.heal * f.spec.health) / ticks, left: ticks };
+      f.heal = { at: this.time + s.tick, amount: (s.heal * f.full) / ticks, left: ticks };
       return true;
     }
     const to = this.get(f.target!);
@@ -499,6 +553,39 @@ export class Combat {
     const ab = this.n.abilities;
     this.windup(f, to, ability, ability === 'strike' ? ab.strike.windup : ab.hamstring.windup);
     return true;
+  }
+
+  /**
+   * Why a fighter may not begin a charge at its target now, or null if it may. Whether a body can
+   * get there is its mover's to say (`wayOpen`).
+   */
+  chargeRefusal(id: string): Refusal | null {
+    const f = this.get(id);
+    const { arc, range } = this.n.charge;
+    if (f.dead) return { reason: 'dead' };
+    if (f.charges <= 0 || f.charging) return { reason: 'noCharge' };
+    const r = this.attackRefusal(f, arc, range[1]);
+    if (r) return r;
+    const dist = this.distance(f, this.get(f.target!));
+    return dist < range[0] ? { reason: 'near', value: dist } : null;
+  }
+
+  /** Begins a charge at a fighter's target; false, and nothing changes, if it may not. */
+  charge(id: string): boolean {
+    if (this.chargeRefusal(id)) return false;
+    const f = this.get(id);
+    const to = this.get(f.target!);
+    const { speed, most } = this.n.charge;
+    f.charges--;
+    f.charging = { target: to.id, until: this.time + most };
+    const distance = this.distance(f, to);
+    this.emit({ type: 'charge', time: this.time, id, target: to.id, distance, speed });
+    return true;
+  }
+
+  /** Ends a fighter's charge, if it is in one: it has arrived, can get no farther, or breaks it off. */
+  endCharge(id: string, how: 'arrived' | 'blocked' | 'broken'): void {
+    this.stopCharge(this.get(id), how);
   }
 
   /** What `id`'s auto-attack waits for now. */
@@ -538,7 +625,7 @@ export class Combat {
    */
   fall(id: string, share: number): number {
     const f = this.get(id);
-    const amount = Math.round(share * f.spec.health);
+    const amount = Math.round(share * f.full);
     if (f.dead || amount <= 0) return 0;
     const health = Math.max(0, f.health - amount);
     this.emit({ type: 'fall', time: this.time, id, amount, health });
@@ -554,6 +641,7 @@ export class Combat {
   revive(id: string): void {
     const f = this.get(id);
     this.interrupt((b) => b.from === f || b.to === f);
+    this.stopCharge(f, 'broken');
     this.hold(f, null, 'revive');
     f.dead = false;
     f.health = f.spec.health;
@@ -598,7 +686,7 @@ export class Combat {
       // Second wind's ticks.
       while (f.heal && f.heal.at <= now + EPS) {
         const h = f.heal;
-        const amount = Math.min(h.amount, f.spec.health - f.health);
+        const amount = Math.min(h.amount, f.full - f.health);
         f.health += amount;
         this.emit({ type: 'heal', time: now, id: f.id, target: f.id, amount, health: f.health });
         h.left--;
@@ -610,6 +698,7 @@ export class Combat {
         f.slowFactor = 1;
         this.emit({ type: 'slowEnd', time: now, id: f.id });
       }
+      if (f.charging && now > f.charging.until + EPS) this.stopCharge(f, 'time');
       // In combat or out of it, and what each regenerates.
       const fighting = now - f.lastFight < this.n.combatWindow;
       if (fighting !== f.inCombat) {
@@ -617,8 +706,8 @@ export class Combat {
         this.emit({ type: 'combat', time: now, id: f.id, on: fighting });
       }
       if (f.spec.vigor) f.vigor = Math.min(this.n.vigor.max, f.vigor + this.n.vigor.regen * dt);
-      if (!fighting && f.health < f.spec.health)
-        f.health = Math.min(f.spec.health, f.health + f.spec.regen * f.spec.health * dt);
+      if (!fighting && f.health < f.full)
+        f.health = Math.min(f.full, f.health + f.spec.regen * f.full * dt);
       this.track(f, now);
     }
     // Auto-attacks, after the targets are settled.
@@ -695,7 +784,8 @@ export class Combat {
 
   /** What a style adds (points) to a blow of `swing` that takes `every` s; `spread` is its draw. */
   private styleAdds(style: StyleId, swing: SwingSpec, every: number, spread: number): number {
-    return styleDamage(this.n.abilities[style], every, attributeShare(swing) * spread);
+    const share = attributeShare(swing) * (swing.made?.styles ?? 1);
+    return styleDamage(this.n.abilities[style], every, share * spread);
   }
 
   /** The vigor a style costs (points) with a swing that takes `every` s. */
@@ -749,6 +839,13 @@ export class Combat {
     if (!enough) this.refuse(f, id, { reason: 'vigor', value: vigor });
     this.hold(f, null, enough ? 'struck' : 'vigor');
     return enough ? { id, vigor } : null;
+  }
+
+  private stopCharge(f: Fighter, how: ChargeEnd): void {
+    const { charging } = f;
+    if (!charging) return;
+    f.charging = null;
+    this.emit({ type: 'chargeEnd', time: this.time, id: f.id, target: charging.target, how });
   }
 
   /** Breaks off the blows on their way that are `those`. */
@@ -807,9 +904,17 @@ export class Combat {
     if (style && ability === 'hamstring' && !to.dead) this.slow(from, to, true);
   }
 
-  /** Hamstring cut's: the target goes at a share of its speed for a while. `hit`: a hit was told. */
+  /**
+   * Hamstring cut's: the target goes at a share of its speed for a while, unless nothing may hold
+   * it now. `hit`: a hit was told.
+   */
   private slow(from: Fighter, to: Fighter, hit = false): void {
     const { slow: factor, duration } = this.n.abilities.hamstring;
+    if (to.unstoppable) {
+      const both = { time: this.time, id: from.id, target: to.id };
+      this.emit({ type: 'immune', ...both, ability: 'hamstring', ...(hit ? { hit } : {}) });
+      return;
+    }
     to.slowUntil = this.time + duration;
     to.slowFactor = factor;
     const both = { time: this.time, id: from.id, target: to.id };
@@ -848,6 +953,9 @@ export class Combat {
     f.slowFactor = 1;
     this.interrupt((b) => b.from === f);
     this.emit({ type: 'death', time: this.time, id: f.id, by });
+    this.stopCharge(f, 'broken');
+    for (const g of this.fighters.values())
+      if (g.charging?.target === f.id) this.stopCharge(g, 'target');
     this.hold(f, null, 'death');
     if (f.target !== null) this.setTarget(f, null, 'death');
     // Fighters that took it as their target because it struck them let it go.
@@ -875,6 +983,7 @@ export class Combat {
   private setTarget(f: Fighter, target: string | null, how: TargetHow): void {
     f.target = target;
     f.unseenSince = null;
+    if (f.charging && f.charging.target !== target) this.stopCharge(f, 'target');
     this.emit({ type: 'target', time: this.time, id: f.id, target, how });
   }
 

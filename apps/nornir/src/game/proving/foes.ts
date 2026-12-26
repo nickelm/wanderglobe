@@ -1,9 +1,9 @@
 /**
  * Where the first foes stand on the proving ground (WP-2.161): a spot for each kind on its open
- * ground, in the patch's local meters (x east, y north), clear of the pieces of `layout.json`,
- * the dozen that the package's budget is measured on, the rövare and the bärsärkar of the other
- * peoples, and the ulvhednar of all five. Suggestions for the page: no mesh marks a camp or a ruin
- * yet.
+ * ground, in the patch's local meters (x east, y north), clear of the pieces of `layout.json`, the
+ * dozen that the package's budget is measured on, the rövare and the bärsärkar of the other
+ * peoples, and the ulvhednar, the galtbärsärkar and the huskarlar of all five. Suggestions for the
+ * page: no mesh marks a camp or a ruin yet.
  */
 import type { FoeKindId } from '../foes';
 
@@ -53,6 +53,18 @@ export const PROVING_FOE_SPOTS = {
   clearing: { x: -36, y: -36 },
   hollow: { x: 4, y: 40 },
   ridge: { x: 86, y: 49 },
+  /** The galtbärsärkar's, with open ground round each to charge over: a mire by the pool, … */
+  mire: { x: 37, y: -41 },
+  scree: { x: 45, y: 89 },
+  oakwood: { x: -67, y: 89 },
+  thicket: { x: -41, y: 1 },
+  wallow: { x: -89, y: -89 },
+  /** The huskarlar's, in the open: a heath by the stairs, … */
+  heath: { x: 34, y: 11 },
+  glade: { x: 56, y: 44 },
+  meadow: { x: -48, y: 48 },
+  brake: { x: -24, y: 27 },
+  fell: { x: -89, y: 33 },
   /** The layout's varg den, the jättevarg's pack's. */
   den: { x: 30, y: 60 },
 } as const;
@@ -76,7 +88,7 @@ export const PROVING_DOZEN: readonly ProvingFoeSpot[] = [
 export const PROVING_ROVARE: readonly ProvingFoeSpot[] = [
   { kind: 'rovare', people: 'dvarg', count: 2, ...S.quarry, label: 'quarry' },
   { kind: 'rovare', people: 'alv', count: 2, ...S.grove, label: 'grove' },
-  { kind: 'rovare', people: 'vatte', count: 5, ...S.lane, label: 'lane' },
+  { kind: 'rovare', people: 'vatte', count: 2, ...S.lane, label: 'lane' },
 ];
 
 /** The bärsärkar of the peoples that the dozen leaves out: whoever asks for just one gets the road. */
@@ -94,6 +106,24 @@ export const PROVING_ULVHEDIN: readonly ProvingFoeSpot[] = [
   { kind: 'ulvhedin', people: 'alv', count: 1, ...S.clearing, label: 'clearing' },
   { kind: 'ulvhedin', people: 'vatte', count: 2, ...S.hollow, label: 'hollow' },
   { kind: 'ulvhedin', people: 'troll', count: 1, ...S.ridge, label: 'ridge' },
+];
+
+/** The galtbärsärkar, who are not in the dozen either: whoever asks for just one gets the mire. */
+export const PROVING_GALTBARSARK: readonly ProvingFoeSpot[] = [
+  { kind: 'galtbarsark', people: 'human', count: 1, ...S.mire, label: 'mire' },
+  { kind: 'galtbarsark', people: 'dvarg', count: 1, ...S.scree, label: 'scree' },
+  { kind: 'galtbarsark', people: 'alv', count: 1, ...S.oakwood, label: 'oakwood' },
+  { kind: 'galtbarsark', people: 'vatte', count: 2, ...S.thicket, label: 'thicket' },
+  { kind: 'galtbarsark', people: 'troll', count: 1, ...S.wallow, label: 'wallow' },
+];
+
+/** The huskarlar, who are not in the dozen either: whoever asks for just one gets the heath. */
+export const PROVING_HUSKARL: readonly ProvingFoeSpot[] = [
+  { kind: 'huskarl', people: 'human', count: 1, ...S.heath, label: 'heath' },
+  { kind: 'huskarl', people: 'dvarg', count: 1, ...S.glade, label: 'glade' },
+  { kind: 'huskarl', people: 'alv', count: 1, ...S.meadow, label: 'meadow' },
+  { kind: 'huskarl', people: 'vatte', count: 2, ...S.brake, label: 'brake' },
+  { kind: 'huskarl', people: 'troll', count: 1, ...S.fell, label: 'fell' },
 ];
 
 /** How many fighters a list of spots puts on the ground. */

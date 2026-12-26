@@ -12,6 +12,8 @@ import type { Equipment, Item } from '../../game/items';
 export const STOW_TUNING = {
   /** Under a cloak: how far the back's things move out, and lean away below the shoulders (m, rad). */
   cloak: { out: 0.022, lean: 0.24 },
+  /** The same for a shield, which is hollow and lies over the folds. */
+  shieldOnCloak: { out: -0.02, lean: 0.1 },
   /** The same for a pack or a quiver, which is short and lies on the cape. */
   packOnCloak: { out: 0.03, lean: 0.14 },
   /** Long arms beside a pack: from the middle of the back, and behind it (m). */
@@ -49,7 +51,11 @@ export function stowed(
   const f = inModel(rig, socket);
   const shoulder = rig.restModelT[rig.role.upperArmL * 3 + 1];
   if (cloak) {
-    const { out, lean } = low ? T.packOnCloak : T.cloak;
+    const { out, lean } = low
+      ? T.packOnCloak
+      : item.type === 'shield' && load === 0
+        ? T.shieldOnCloak
+        : T.cloak;
     turnAbout(f, [0, shoulder, f.t[2]], [lean, 0, 0]);
     f.t[2] -= out;
   }

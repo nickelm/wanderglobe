@@ -172,7 +172,7 @@ apps/nornir/   Nornir, the game, and the site at /wanderglobe/: index.html, view
   src/history/ the history simulation (phase 3): peoples, cultures, wars, ruins, the history record. Empty but for index.ts.
   src/game/    the game (phases 4–9): the director, characters, combat, quests. So far character/ (the character
                controller on the engine's kinematic body, the character's record, peoples and faces), animation/ (the pose core
-               and the state machine), items/ (equipment and generated gear), combat/, wolves/ and proving/ (the proving
+               and the state machine), items/ (equipment and generated gear), classes/ (the seven classes as data, P-066), rules/, combat/, wolves/ and proving/ (the proving
                ground's layout and ground).
   assets/      CC0 assets, with PROVENANCE.md; characters/ is written by tools/characters (its README has the commands)
   tests/       Vitest (Node)

@@ -208,6 +208,33 @@ const SHAPES_OF: readonly Record<string, Shot>[] = SHAPES.map(({ id, furs }) => 
       step: 1.45 * x,
     };
   }
+  // From its four sides a few steps off, at the size of those who take it.
+  for (const [people, height, x] of [
+    ['vatte', 0.95, 0.53],
+    ['human', 1.8, 1],
+    ['troll', 3.2, 1.75],
+  ] as const)
+    shots[`near.${people}`] = {
+      host: 'world',
+      cast: [1, 2, 3, 4].map(() => beast(undefined, { people, look: { height } })),
+      doing: [190, 140, 85, 355].map((facing) => ({ facing })),
+      // The observer keeps 2 m over the ground.
+      view: {
+        eye: [0, Math.max(2, 1.5 * x), -5 * x],
+        at: [0, 0.82 * height * 0.6, 0],
+        fov: 30,
+        sun: NOON,
+      },
+      step: 1.25 * x,
+    };
+  // Each coat from before, from the side and from behind, 30 m off.
+  shots['furs.far'] = {
+    host: 'world',
+    cast: [1, 2, 3].flatMap(() => furs.map((f) => beast(f.id))),
+    doing: [180, 90, 0].flatMap((facing) => furs.map(() => ({ facing }))),
+    view: { eye: [0, 1.8, -30], at: [0, 1.4, 0], fov: 20, sun: NOON },
+    step: 1.45,
+  };
   // With a weapon in each hand: at ease, running, its three blows as they land, and the roar.
   for (const [people, height, x] of [
     ['vatte', 0.95, 0.72],
@@ -237,8 +264,8 @@ export const SHAPE_SHOTS: Record<string, Shot> = {
     host: 'world',
     cast: [0, 1, 2, 3].flatMap(() => [MAN, ...EACH]),
     doing: [180, 90, 0, 135].flatMap((facing) => [MAN, ...EACH].map(() => ({ facing }))),
-    view: { eye: [0, 1.9, -19], at: [0, 1.15, 0], fov: 23, sun: NOON },
-    step: 1.25,
+    view: { eye: [0, 1.9, -23], at: [0, 1.15, 0], fov: 22, sun: NOON },
+    step: 1.22,
   },
   // By their outlines alone.
   'shapes.far': {

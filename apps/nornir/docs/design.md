@@ -1,6 +1,6 @@
 # Nornir Design Document
 
-Title: Nornir. Status: living document, version 0.14 (2026-12-24: the attributes, vigor beside mana, D-1037, D-1038; the bärsärk as a class out of the melee base class, D-1031; bands and tribes outside the factions, D-1015; 2026-12-23: peoples, monsters and the story's shape from Norse myth, D-916; the naming system, P-053, accepted, D-972 to D-992; 2026-12-06: interest density as a design target and rock meshes parked, P-039, D-307, D-308; a geology layer, P-040, D-317, and the karst towers removed, D-318; 2026-12-05: the visual style revised to a painted saga, P-037, D-286; 2026-12-02: P-030 and P-031 accepted, D-216 to D-219 decided; 2026-12-01: living adventurers, P-027, accepted and revised twice the same day; 2026-12-02: a third review, then a brainstorm on standing orders, grouping, magic, factions, borderlands and the ending, P-030 and P-031).
+Title: Nornir. Status: living document, version 0.15 (2026-12-25: seven classes from four bases, P-003, D-1147 to D-1152; 2026-12-24: the attributes, vigor beside mana, D-1037, D-1038; the bärsärk as a class out of the melee base class, D-1031; bands and tribes outside the factions, D-1015; 2026-12-23: peoples, monsters and the story's shape from Norse myth, D-916; the naming system, P-053, accepted, D-972 to D-992; 2026-12-06: interest density as a design target and rock meshes parked, P-039, D-307, D-308; a geology layer, P-040, D-317, and the karst towers removed, D-318; 2026-12-05: the visual style revised to a painted saga, P-037, D-286; 2026-12-02: P-030 and P-031 accepted, D-216 to D-219 decided; 2026-12-01: living adventurers, P-027, accepted and revised twice the same day; 2026-12-02: a third review, then a brainstorm on standing orders, grouping, magic, factions, borderlands and the ending, P-030 and P-031).
 
 ## 1. Vision
 
@@ -99,7 +99,7 @@ Coziness comes from set dressing as much as from biome. A harsh desert becomes w
 
 Level ranges rise with travel distance from the start, measured as the shortest path along the road network on each continent rather than straight-line distance. Difficulty rises in zone-sized steps, so each zone has a clear level band. The curve rises steeply near home and flattens farther out, so the starting continent covers roughly the first half of the levels. Other continents hold the higher bands and most of the shards, and the first sea crossing acts as a chapter break. The scarred lands round the shards, and the strongholds where rivals keep the shards they claimed, are high-level and endgame zones.
 
-Mobs far below the player's level appear gray and pose no threat. The level cap is around 100; the exact cap and the shape of the curve remain open.
+Mobs far below the player's level appear gray and pose no threat. The level cap is 50; the shape of the curve remains open.
 
 ## 10. Travel and Knowledge
 
@@ -117,7 +117,7 @@ Ordinary quests repeat for each adventurer, as in an MMO: every adventurer who p
 
 ## 12. Characters, Classes and Gear
 
-Every character is an adventurer, the player's and the simulation's alike, with a class, attributes, appearance, gear, goals and personality traits that drive their choices. The player creates an adventurer with a class, attributes and appearance, then gains levels, abilities, equipment and gear. Gear is generated procedurally, with rarity tiers and names that draw on the world's cultures and history, from plain descriptions to artifacts named after their makers and deeds (P-053). The attributes are eight: strength, constitution, dexterity, quickness, intelligence, piety, empathy and charisma. They, the time of a swing and the damage of a blow follow the rules of Dark Age of Camelot (P-057, D-1037). Every hero has vigor, which the styles of melee cost; a hero who casts has one mana bar as well, and spells come from the schools of magic the shards define (Section 19); corruption never touches a character, so there is no madness or taint to manage (D-200). A character begins in a base class and grows into a class of its own; the bärsärk is one that grows out of the melee base class, fights with two weapons and takes a beast's shape for a short while (P-056, D-1031). Class design, ability systems and itemization each need their own proposal.
+Every character is an adventurer, the player's and the simulation's alike, with a class, attributes, appearance, gear, goals and personality traits that drive their choices. The player creates an adventurer with a class, attributes and appearance, then gains levels, abilities, equipment and gear. Gear is generated procedurally, with rarity tiers and names that draw on the world's cultures and history, from plain descriptions to artifacts named after their makers and deeds (P-053). The attributes are eight: strength, constitution, dexterity, quickness, intelligence, piety, empathy and charisma. They, the time of a swing and the damage of a blow follow the rules of Dark Age of Camelot (P-057, D-1037). Every hero has vigor, which the styles of melee cost; a hero who casts has one mana bar as well, and spells come from the schools of magic the shards define (Section 19); corruption never touches a character, so there is no madness or taint to manage (D-200). A character begins in one of four base classes, melee, caster, priest or rogue, and at level 5 grows into a class of its own at a trainer (P-003, D-1147 to D-1152). There are seven to start with, after the setup of Dark Age of Camelot: the tank (huskarl), who changes between a shield and a two-handed weapon or polearm; the light tank, whose first class is the bärsärk, who fights with two weapons and takes a beast's shape for a short while (P-056, D-1031); the mage (galdrare); the summoner (sejdare), with a lasting companion; the priest (gode); the archer (bågskytt); and the assassin (lönnmördare). A skald and a priest of nature may follow. A trainer in a town lets a character unlearn everything and learn anew, for nothing, once in seven days. Ability systems and itemization each need their own proposal.
 
 ## 13. Combat and Tone
 
@@ -152,7 +152,7 @@ The repository holds this design document plus four living files. A **build orde
 
 - [ ] World size: keep 1,000 km diameter or shrink for pacing?
 - [ ] Level cap and the exact shape of the difficulty curve.
-- [ ] Class list and ability design.
+- [ ] Ability design. (The class list is decided: P-003, D-1147 to D-1152.)
 - [ ] Combat details: facing and range rules, positional abilities, global cooldown.
 - [ ] Number of god aspects, and whether binding or defeating them differs.
 - [ ] How many schools of magic and hybrids a world has, and how a spell combines them (P-030).

@@ -22,6 +22,9 @@
  * a line over the bar fills until the next swing, and another weapon or people (the row _Character_)
  * changes it from the next swing on.
  *
+ * The class (WP-2.195, P-066): the panel's row _Class_ has the player one of the seven at a level
+ * from 10 to 50. Health and blows follow from class, level and people, as the foes' do.
+ *
  * Styles with the swing (WP-2.173, D-1067), a rule on trial beside today's: the panel's row _Styles_
  * or `?styles=swing`. 1 and 2 then hold _Strike_ or _Hamstring cut_ for the next swing, the same
  * again lets it go and the other takes its place; the button shows what is held, the line takes its
@@ -38,12 +41,15 @@
  *
  * The first foes (WP-2.161, P-054): the panel's row _Foes_ puts a kind's group at its spot of the
  * patch, in place of that kind and of no other: a jättevarg over three vargar at the den, two
- * bärsärkar on the road in the west, an ulvhedin at the birches in the northwest, two draugar in
- * the ruin in the east, a bjära in the field in the southwest; and, after the word _Rövare_, those
+ * bärsärkar on the road in the west, an ulvhedin at the birches in the northwest, a galtbärsärk
+ * at the mire north of the pool, which charges from up to 23 m off (WP-2.170), a huskarl on
+ * the heath by the stairs, which turns into a stag when it is badly hurt (WP-2.171), two draugar in the ruin
+ * in the east, a bjära in the field in the southwest; and, after the word _Rövare_, those
  * of each people who rob: two människor at the camp in the north and a troll at its edge, two
  * dvärgar at the quarry in the northeast, two alver at the grove in the southeast, five vättar at
- * the lane in the south; the bärsärkar and the ulvhednar have a word and a button a people too. 12
- * puts the mixed dozen (the dvärgar, alver, vättar and ulvhednar are not in it), × takes all away.
+ * the lane in the south; the bärsärkar, the ulvhednar, the galtbärsärkar and the
+ * huskarlar have a word and a button a people too. 12 puts the mixed dozen (the dvärgar,
+ * alver, vättar, ulvhednar, galtbärsärkar and huskarlar are not in it), × takes all away.
  * _Night_ is the rules' sunset: everybody sees farther, and the draugar leave their ruin. On a
  * phone this row, _Fight_ and _Do_ are folded under their labels. Tab, a click or a tap and the abilities work on them as
  * on wolves; R puts every group back at its home. They are not saved: a load takes them away, and
@@ -63,26 +69,26 @@
  * the creator has kept another since; the page never writes its character to what the creator
  * keeps.
  *
- * URL switches: `?at=x,y,deg` starts at local (x, y) m from the patch's center facing `deg`
- * degrees from north; `?touch=1` or `?touch=0` shows or hides the touch controls whatever the
- * device; `?shadow=n` sets the shadow map's size; `?seed=n` and `?attempt=n` seed the fight's
- * rolls (1983 and 1) and the wolves' decisions; `?wolves=2|3|4` starts a pack at the den, with
- * a `j` after the number (`?wolves=3j`) under a jättevarg;
+ * URL switches: `?at=x,y,deg` starts at local (x, y) m from the patch's center facing `deg` degrees
+ * from north; `?touch=1` or `?touch=0` shows or hides the touch controls whatever the device;
+ * `?shadow=n` sets the shadow map's size; `?seed=n` and `?attempt=n` seed the fight's rolls (1983
+ * and 1) and the wolves' decisions; `?wolves=2|3|4` starts a pack at the den, with a `j` after the
+ * number (`?wolves=3j`) under a jättevarg;
  * `?foes=barsark.troll,draug:2,rovare:2,rovare.troll,bjara,jattevarg` starts groups of foes at
  * their spots (a number after a colon, a place as `kind@x,y`, a rövare by its people: `dvarg`,
- * `alv`, `vatte:5`, `troll`; a bärsärk or an ulvhedin of a people as `barsark.alv`,
- * `ulvhedin.troll`, of a drawn one without;
- * `?foes=dozen` for the mixed dozen) and
- * `?night=1` starts after sunset; `?shape=bear` or `?shape=wolf.black` draws the character in a
- * shape (P-056), in a coat after a dot, to look at: it moves and fights as before, so its hits
- * have neither the bear's claws nor the wolf's mark;
- * `?styles=swing` has the styles go with the swing and `?styles=once` strike at once, as without it;
- * `?fresh` begins a new attempt instead of resuming the last (so do `?at=`, `?wolves=`, `?foes=`,
- * `?night=` and the wardrobe's `?people=`, `?frame=`, `?weapon=` and `?armor=`, which a resume
- * would undo);
- * `?timescale=k` runs the page's clock at k times real time (0 stops it);
- * `?wolf=blocky` draws the blocky stand-in instead of Quaternius's wolf; `?dev` hands the browser
- * tools a handle (`window.proving`).
+ * `alv`, `vatte:5`, `troll`; a bärsärk, an ulvhedin, a galtbärsärk or a huskarl of a
+ * people as `barsark.alv`, `ulvhedin.troll`, `galtbarsark.vatte`, `huskarl.dvarg`, of a drawn
+ * one without; `?foes=dozen` for the mixed dozen)
+ * and `?night=1` starts after sunset; `?shape=bear`, `?shape=stag` or `?shape=wolf.black` draws the
+ * character in a shape (P-056), in a coat after a dot, to look at: it moves and fights as before,
+ * so its hits have no shape's mark; `?styles=swing` has the styles go with the swing and
+ * `?styles=once` strike at once, as without it; `?class=tank` and `?level=40` make the player one of
+ * that class (`CLASS_IDS`) and level, a bärsärk of 30 without them, and are not saved; `?foelevel=7`
+ * has every foe and varg of that level, 30 without it (D-1238); `?fresh` begins a new attempt instead of resuming
+ * the last (so do `?at=`, `?wolves=`, `?foes=`, `?night=` and the wardrobe's `?people=`, `?frame=`,
+ * `?weapon=` and `?armor=`, which a resume would undo); `?timescale=k` runs the page's clock at k
+ * times real time (0 stops it); `?wolf=blocky` draws the blocky stand-in instead of Quaternius's
+ * wolf; `?dev` hands the browser tools a handle (`window.proving`).
  */
 import './proving.css';
 import { WebGPURenderer } from 'three/webgpu';
@@ -108,6 +114,7 @@ import { ProvingPanel } from './panel';
 import { ProvingPlayer } from './player';
 import { actionRows } from './actions';
 import { panelButton, rowLabel } from './rows';
+import { classOf, classRow, levelOf, nextLevel } from './classRow';
 import { styleRow } from './styleRow';
 import { abilityHelp, abilityHelpTouch, stylesOf, withStyles } from './styleText';
 import { peopleById } from '../../game/character/peoples';
@@ -258,6 +265,7 @@ async function start(): Promise<void> {
   const dressed = changed(currentCharacter(), wardrobeOf(query));
   if (dressed !== currentCharacter()) setCurrentCharacter(dressed);
   // Its weapon and its people make its swing, whoever changes them: a button, a load, the creator's.
+  fight.train(classOf(query));
   fight.arm(currentCharacter());
   onCharacterChange((c) => fight!.arm(c));
   // One surface for the page's characters, the hero and the foes: one material, one set of
@@ -372,7 +380,15 @@ async function start(): Promise<void> {
     const where = spot ? ` at the ${spot.label}` : '';
     foeButton(text, `${who(count)}${where}`, () => start([{ ...ask, count }]));
   };
-  for (const kind of ['jattevarg', 'barsark', 'ulvhedin', 'draug', 'bjara'] as const) {
+  for (const kind of [
+    'jattevarg',
+    'barsark',
+    'ulvhedin',
+    'galtbarsark',
+    'huskarl',
+    'draug',
+    'bjara',
+  ] as const) {
     const { name, mixed } = foeKind(kind);
     if (mixed) {
       // Of a drawn people, as many as is usual for it: another every time.
@@ -387,6 +403,21 @@ async function start(): Promise<void> {
         : `${n} ${n === 1 ? name.singular : name.plural}`,
     );
   }
+  // The place's level, for every kind alike (D-1238): the groups started from now on have it.
+  const setFoeLevel = (level: number) => {
+    foes.level = wolves.level = level;
+  };
+  setFoeLevel(levelOf(query.get('foelevel')));
+  foeRow.appendChild(
+    panelButton(
+      `Level ${foes.level}`,
+      'The next level for foes and vargar you start from now on',
+      (b) => {
+        setFoeLevel(nextLevel(foes.level));
+        b.textContent = `Level ${foes.level}`;
+      },
+    ),
+  );
   foeButton('12', 'The mixed dozen, each kind at its spot', () => start(dozenAsks()));
   foeButton('×', 'No foes', () => {
     foes.clear();
@@ -401,14 +432,16 @@ async function start(): Promise<void> {
     wolves.rules.night = foes.night = scene.night = on;
     nightButton.classList.toggle('active', on);
   };
-  // The rövare, the bärsärkar and the ulvhednar, a button a people: no people is hostile by birth,
-  // and any has members who rob or rage.
+  // The rövare, the bärsärkar, the ulvhednar, the galtbärsärkar and the huskarlar, a button a
+  // people: no people is hostile by birth, and any has members who rob or rage.
   const DOES = {
     rovare: ['robs', 'rob'],
     barsark: ['rages', 'rage'],
     ulvhedin: ['rages as a wolf', 'rage as wolves'],
+    galtbarsark: ['charges as a boar', 'charge as boars'],
+    huskarl: ['turns into a stag', 'turn into stags'],
   };
-  for (const kind of ['rovare', 'barsark', 'ulvhedin'] as const) {
+  for (const kind of ['rovare', 'barsark', 'ulvhedin', 'galtbarsark', 'huskarl'] as const) {
     const k = foeKind(kind);
     const label = document.createElement('span');
     label.textContent = kindLabel(k);
@@ -463,6 +496,7 @@ async function start(): Promise<void> {
   const menu = new ActionMenu(hero.player, notNow);
   for (const r of actionRows(hero.player, notNow)) panel.addRow(r);
   // When a style strikes (WP-2.173): both rules, until one is settled.
+  panel.addRow(classRow(fight));
   panel.addRow(styleRow(fight.combat));
 
   // ---- Saving (WP-2.130): the attempt's slot in the saves' store, the autosave and the quiet.

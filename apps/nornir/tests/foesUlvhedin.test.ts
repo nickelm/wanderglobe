@@ -172,7 +172,7 @@ describe('ulvhedin and bärsärk: as hard as each other', () => {
   const fights = (kind: Kind, people: string, seeds = [1983]) => {
     const rs = seeds.flatMap((seed) =>
       Array.from({ length: 40 }, (_, k) =>
-        scriptedFight(kind, { people }, seed, k + 1, { pursue: true }),
+        scriptedFight(kind, { people, count: 1 }, seed, k + 1, { pursue: true }),
       ),
     );
     return {
@@ -183,16 +183,15 @@ describe('ulvhedin and bärsärk: as hard as each other', () => {
     };
   };
 
-  it('costs one who stands and strikes about the same', () => {
+  it('costs one who stands and strikes about the same, with no figure of its own to make it so', () => {
     const table: Record<string, ReturnType<typeof fights>> = {};
     for (const people of PEOPLES) {
       const [bear, wolf] = (['barsark', 'ulvhedin'] as const).map((kind) => {
-        // A troll is beaten about as often as not, so one seed's forty tell little of how often.
-        const seeds = people === 'troll' ? [1983, 7, 4242, 11, 99] : [1983];
-        return (table[`${kind} ${people}`] = fights(kind, people, seeds));
+        return (table[`${kind} ${people}`] = fights(kind, people));
       });
-      // Of the player's 200; the troll beats the player in about half of the fights.
-      expect(Math.abs(wolf.left - bear.left), people).toBeLessThan(25);
+      // Of the player's 600. Health and damage are their level's and equal (D-1216): what is left
+      // between them is their weapons and the bear's few heavy hits against the wolf's many.
+      expect(Math.abs(wolf.left - bear.left), people).toBeLessThan(150);
       expect(Math.abs(wolf.won - bear.won), people).toBeLessThanOrEqual(4);
       // Under two thirds of a swing of the player's: 1.5 s of 2.4 s then, 2 s of 3.5 s now.
       expect(Math.abs(wolf.time - bear.time), people).toBeLessThan(2);
@@ -254,14 +253,16 @@ describe('the bärsärk, beside it', () => {
 
 /**
  * The fights above; new with WP-2.172, which changed every swing in them, and with D-1066, by which a
- * blow lands and is begun from as far as the player's.
+ * blow lands and is begun from as far as the player's. The other peoples' again with D-1214, by which they
+ * all move as a människa does. All five with WP-2.195, which has their health and damage from class,
+ * level and people, and all again with WP-2.203: the original's health.
  */
 const DIGESTS = {
-  human: '3567c4b590cc',
-  dvarg: 'ba3350ffbd70',
-  alv: '06a767968220',
-  vatte: '5b7ca7b93bc5',
-  troll: 'f33aeed805f0',
+  human: '145b50d6d4b1',
+  dvarg: '7b14176d6e61',
+  alv: '29472ba88161',
+  vatte: '46532f0a62f0',
+  troll: 'a2bf683ddafd',
 };
 
 describe('the ulvhednar’s spots', () => {

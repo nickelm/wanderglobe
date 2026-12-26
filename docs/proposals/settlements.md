@@ -1,6 +1,6 @@
 # P-065: Grown settlements
 
-Status: in build order (WP-2.190, by Niklas's brief of 2026-12-25)
+Status: done (WP-2.190 and WP-2.207, signed off 2026-12-26; by Niklas's brief of 2026-12-25)
 Date: 2026-12-25
 Origin: Niklas's brief for "a deep medieval settlement generator"; it answers P-028 (cozy houses) and feeds P-010 (settlement planner)
 Phase: 2 and 3

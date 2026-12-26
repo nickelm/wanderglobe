@@ -20,7 +20,14 @@ import { checkClothes } from '../tools/characters/checksClothes';
 import { plainBody, shapedBody } from '../tools/characters/checksBodies';
 import { moveSlidesOf } from '../tools/characters/checksFeet';
 import { heldGrips } from '../tools/characters/checksGrip';
-import { armsInHead, heldDepths, heldFound, pressed } from '../tools/characters/checksHeld';
+import {
+  antlersHit,
+  armsInHead,
+  heldDepths,
+  heldFound,
+  pressed,
+  tusksHit,
+} from '../tools/characters/checksHeld';
 import { loadForChecks } from '../tools/characters/checksLoad';
 import { touchingPairs } from '../tools/characters/checksOutfits';
 
@@ -80,6 +87,12 @@ describe('a beast on two legs', () => {
     ['bear', 'troll', 3.2],
     ['wolf', 'alv', 2.05],
     ['wolf', 'troll', 3.2],
+    ['boar', 'vatte', 0.95],
+    ['boar', 'human', 1.75],
+    ['boar', 'troll', 3.2],
+    ['stag', 'vatte', 0.95],
+    ['stag', 'human', 1.75],
+    ['stag', 'troll', 3.2],
   ])(
     'keeps what a bärsärk swings out of its belly and its legs: a %s, %s, %f m',
     async (shape, people, tall) => {
@@ -131,6 +144,12 @@ describe('a beast on two legs', () => {
     ['wolf', 'vatte', 0.95],
     ['wolf', 'human', 1.75],
     ['wolf', 'troll', 3.2],
+    ['boar', 'vatte', 0.95],
+    ['boar', 'human', 1.75],
+    ['boar', 'troll', 3.2],
+    ['stag', 'vatte', 0.95],
+    ['stag', 'human', 1.75],
+    ['stag', 'troll', 3.2],
   ])(
     'keeps two weapons out of its arms and its head, as a bärsärk fights, and of each other: a %s, %s, %f m',
     async (shape, people, tall) => {
@@ -160,6 +179,43 @@ describe('a beast on two legs', () => {
       expect(arms.depth, `${arms.doing}, ${arms.at.toFixed(2)} s`).toBeLessThan(0.02);
     },
     120_000,
+  );
+
+  it.each([
+    ['vatte', 0.95],
+    ['troll', 3.2],
+  ])(
+    'keeps two weapons off its tusks as a boar strikes and roars: %s, %f m',
+    async (people, tall) => {
+      for (const weapon of ['axes', 'swords'] as const) {
+        const hits = await tusksHit(assets, library, shapedBody('boar', people, tall), weapon);
+        // The same two places as for its head: the breath before the roar and the guard.
+        const known = /^(breath|block|unblock)$/;
+        expect(hits.filter((h) => !known.test(h.doing))).toEqual([]);
+        // It does find one where there is one.
+        expect(hits.some((h) => h.doing === 'block')).toBe(true);
+      }
+    },
+    60_000,
+  );
+
+  it.each([
+    ['vatte', 0.95],
+    ['troll', 3.2],
+  ])(
+    'keeps its antlers off its weapons, its arms and its back, as a stag: %s, %f m',
+    async (people, tall) => {
+      const who = shapedBody('stag', people, tall);
+      // With two weapons in the roar and in each blow out of it as well, which only they have.
+      for (const weapon of ['mace', 'shielded', 'axes', 'swords'] as const)
+        expect(await antlersHit(assets, library, who, weapon), weapon).toEqual([]);
+      // A long haft goes over the middle of the head as its third blow is drawn back, where no
+      // antlers have room: a known fault, for a moment and nowhere else.
+      const long = await antlersHit(assets, library, who, 'twoHanded');
+      expect(long.map((h) => h.doing)).toEqual(['attack 3']);
+      expect(long[0].touch).toBeLessThan(0.1);
+    },
+    240_000,
   );
 
   it.each([
@@ -219,7 +275,7 @@ describe('a beast on two legs', () => {
     60_000,
   );
 
-  it('howls as a wolf, its muzzle to the sky, and roars as a bear', () => {
+  it('howls as a wolf, its muzzle to the sky, and roars as a bear, a boar and a stag', () => {
     /** How far up the head looks 1.1 s into the roar, and where it has ended (degrees). */
     const looksUp = (id: string): number[] => {
       const { actor, drive, run } = body(shapeBody(shapeById(id)!));
@@ -240,10 +296,17 @@ describe('a beast on two legs', () => {
     };
     const [wolf, wolfAfter] = looksUp('wolf');
     const [bear] = looksUp('bear');
+    const [boar] = looksUp('boar');
     expect(wolf).toBeGreaterThan(55);
     expect(wolf).toBeLessThan(65);
     expect(Math.abs(wolfAfter)).toBeLessThan(10);
     expect(bear).toBeLessThan(35);
+    expect(boar).toBeLessThan(35);
+    expect(boar).toBeGreaterThan(5);
+    // A stag bells with its muzzle up, but no farther than its antlers have room behind it.
+    const [stag] = looksUp('stag');
+    expect(stag).toBeGreaterThan(20);
+    expect(stag).toBeLessThan(35);
   });
 
   it.each(SHAPES)('stands on its feet with its eyes where its record has them: a $id', (shape) => {

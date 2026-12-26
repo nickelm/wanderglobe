@@ -12,10 +12,14 @@ import type { Images } from '../troll/bake';
 import { restand, standOf } from '../troll/stand';
 import type { Stand } from '../troll/stand';
 import { bearHead } from './bearCoat';
+import { boarBody } from './boar';
+import { boarHead } from './boarCoat';
 import { beastBody } from './body';
 import type { BeastBody } from './body';
 import { beastSet } from './make';
 import type { BeastHead } from './make';
+import { stagBody } from './stag';
+import { stagHead } from './stagCoat';
 import { wolfBody } from './wolf';
 import { wolfHead } from './wolfCoat';
 
@@ -59,6 +63,22 @@ const BEASTS: Readonly<Record<string, Recipe>> = {
     },
     texture: setOf('wolf', 'wolfCoat.ts', shapeById('wolf')!.furs[0]),
     files: { body: 'wolf.ts', head: 'wolf.ts', coat: 'wolfCoat.ts' },
+  },
+  boar: {
+    make: (s) => {
+      const body = boarBody(s);
+      return { body, head: boarHead(s, body) };
+    },
+    texture: setOf('boar', 'boarCoat.ts', shapeById('boar')!.furs[0]),
+    files: { body: 'boar.ts', head: 'boar.ts', coat: 'boarCoat.ts' },
+  },
+  stag: {
+    make: (s) => {
+      const body = stagBody(s);
+      return { body, head: stagHead(s, body) };
+    },
+    texture: setOf('stag', 'stagCoat.ts', shapeById('stag')!.furs[0]),
+    files: { body: 'stag.ts', head: 'stag.ts', coat: 'stagCoat.ts' },
   },
 };
 

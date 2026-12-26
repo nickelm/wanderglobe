@@ -3,10 +3,10 @@
  * tuned in one place. SI throughout (Rule 1): seconds, meters, radians; health and vigor are
  * points. Every figure is a tuning value, chosen for feel and checked in play (WP-2.132).
  *
- * The player's damage a second at full tilt is about 19 (D-707): a sword's blow of 32 every 3.5 s
- * (9.2 a second, as the 22 every 2.4 s of before WP-2.172) and a _Strike_ of 35 every 3.5 s, as
- * fast as 10 vigor a second pays its 35 (10 a second). Against a wolf's 65 health that is 3.4 s a
- * wolf.
+ * Points are the original's at level 30 (WP-2.203, D-1239): three times D-707's, health
+ * and damage alike. The player's damage a second at full tilt is about 57: a sword's blow of 97 every
+ * 3.5 s and a _Strike_ of 105 every 3.5 s, as fast as 10 vigor a second pays its 35. Against a wolf's
+ * 195 health that is 3.4 s a wolf.
  */
 import { SPREAD } from '../rules';
 import type { WeaponTypeId } from '../rules';
@@ -37,10 +37,10 @@ export const COMBAT = {
   weapon: {
     /**
      * Its damage a second (points), as the rules' formula takes it. A människa with a sword does
-     * 9.17 a second with it, W = 22 every 2.4 s as D-707 has it, in blows of 32 every 3.53 s: the
+     * 27.5 a second with it, three times D-707's 22 every 2.4 s, in blows of 97 every 3.53 s: the
      * formula's part for speed (1.048) and her quickness (0.98) make up the rest.
      */
-    perSecond: 8.57,
+    perSecond: 25.7,
     /** A blow lies within this share either side of its mean, uniformly: a sixth, the original's. */
     spread: SPREAD,
     /** What is in the hands of one whose weapon nobody has named, and what empty hands count as. */
@@ -54,7 +54,7 @@ export const COMBAT = {
   vigor: { max: 100, regen: 10 },
   /** The player's body. */
   player: {
-    health: 200,
+    health: 600,
     /** Health back each second out of combat, as a share of the most (2%). */
     regen: 0.02,
     /** The capsule's radius and height (m), for reach and the cone. */
@@ -83,13 +83,13 @@ export const COMBAT = {
       /** Its own cooldown (s): none beyond the global one. */
       cooldown: 0,
       /**
-       * Its damage in seconds of the weapon's damage (`weaponSeconds`): 35 points with a plain
+       * Its damage in seconds of the weapon's damage (`weaponSeconds`): 105 points with a plain
        * person's weapon, as D-707's 1.6 W, and no more with a slow one, whose blow is the heavier.
        */
       seconds: 4.1,
       windup: 0.3,
-      /** With the swing: 46 points on a sword's 3.53 s, and 13 a second with every weapon (D-1069). */
-      base: 13,
+      /** With the swing: 138 points on a sword's 3.53 s, and 39 a second with every weapon (D-1069). */
+      base: 39,
     },
     hamstring: {
       name: 'Hamstring cut',
@@ -117,19 +117,39 @@ export const COMBAT = {
     },
   },
   /**
-   * The training dummy (WP-2.126, D-813): the 70 health D-708 gave a wolf, so a kill measures
+   * The charge, the boar's gift (WP-2.170, D-1070): a rush at one target, over in about a second.
+   * Niklas named World of Warcraft's as the model: the range is that one's 8 to 25 yards. Its speed
+   * is in none of the sources as a number, and ours, like all the rest here, is a tuning value.
+   */
+  charge: {
+    /** Its speed (m/s): whoever runs goes 9. */
+    speed: 25,
+    /** The nearest and the farthest it may begin from its target, between the bodies (m). */
+    range: [7, 23] as const,
+    /** The arc its target has to be in as it begins (rad), centered on the facing. */
+    arc: 90 * DEG,
+    /**
+     * It ends after this long (s) if it has not arrived, a guard and no more: 23 m behind one who
+     * runs from it take 1.4.
+     */
+    most: 3,
+    /** The body goes no farther than this between two looks at the ground and what stands on it (m). */
+    stride: 0.2,
+  },
+  /**
+   * The training dummy (WP-2.126, D-813): three times the 70 health D-708 gave a wolf, so a kill measures
    * D-707's time-to-kill; it falls and rises again. A dummy marked `strikesBack` in the layout
    * hits back with a wolf's bite, so death, regeneration and _Second wind_ can be tried.
    */
   dummy: {
-    health: 70,
+    health: 210,
     regen: 0.02,
     radius: 0.35,
     height: 1.8,
     /** Seconds from its fall until it stands again at full health. */
     rise: 5,
     /** The bite of D-708: every 1.8 s for 9 to 13, after a wind-up of 0.5 s. */
-    swing: { interval: 1.8, damage: [9, 13] as const, windup: 0.5, arc: 360 * DEG },
+    swing: { interval: 1.8, damage: [27, 39] as const, windup: 0.5, arc: 360 * DEG },
   },
 };
 

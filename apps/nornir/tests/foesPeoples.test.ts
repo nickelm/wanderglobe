@@ -41,7 +41,7 @@ const hits = (a: FoesArena, id?: string) =>
   );
 /** Keeps the player on its feet, to watch a fight for as long as a test wants. */
 const upright = (a: FoesArena) => () => {
-  if (a.player.health < 100) a.player.health = a.player.spec.health;
+  if (a.player.health < 450) a.player.health = a.player.spec.health;
 };
 
 describe('the rövare of every people: who they are', () => {
@@ -70,7 +70,7 @@ describe('the rövare of every people: who they are', () => {
       human: [2, 3],
       dvarg: [1, 2],
       alv: [2, 3],
-      vatte: [4, 5],
+      vatte: [2, 5],
       troll: [1, 2],
     });
   });
@@ -203,7 +203,7 @@ describe('the rövare of every people: the fight, by its row', () => {
     a.run(0.1, upright(a));
     expect(f.state).toBe('chase');
     // It stands facing its target still.
-    expect(f.controller.heading).toBeCloseTo(heading, 1);
+    expect(Math.cos(f.controller.heading - heading)).toBeCloseTo(1, 2);
     expect(a.runUntil(2, () => f.state === 'flee', upright(a))).toBeLessThan(n.swing.windup);
     const fled = a.foeEvents.find((e) => e.type === 'state' && e.state === 'flee')!;
     a.run(3, upright(a));
@@ -227,7 +227,7 @@ describe('the rövare of every people: the fight, by its row', () => {
     expect(a.foes.all).toHaveLength(0);
   });
 
-  it('the alv is there first, then the människa and the vätte; the dvärg and the troll last', () => {
+  it('all are there at about the same time (D-1214)', () => {
     const arrives = Object.fromEntries(
       PEOPLES.map((people) => {
         const a = foesArena();
@@ -236,10 +236,8 @@ describe('the rövare of every people: the fight, by its row', () => {
         return [people, a.runUntil(10, () => a.apart(f) < 4)];
       }),
     );
-    expect(arrives.alv).toBeLessThan(arrives.human);
-    expect(arrives.human).toBeLessThan(arrives.vatte);
-    expect(arrives.vatte).toBeLessThan(arrives.dvarg);
-    expect(arrives.vatte).toBeLessThan(arrives.troll);
+    const times = Object.values(arrives);
+    expect(Math.max(...times) - Math.min(...times)).toBeLessThan(0.35);
   });
 
   it('five vättar stand all round the player, clear of each other', () => {
@@ -293,9 +291,9 @@ describe('the rövare of every people: determinism and the characters', () => {
 
   it('are what their rows are for, against the scripted player', () => {
     const rows: Record<string, unknown> = {};
-    const fights = (label: string, people: string, count: number) => {
+    const fights = (label: string, people: string, count: number, level = 20) => {
       const all = Array.from({ length: 10 }, (_, k) =>
-        scriptedFight('rovare', { people, count }, SEED, k + 1, { pursue: true }),
+        scriptedFight('rovare', { people, count, level }, SEED, k + 1, { pursue: true }),
       );
       const mean = (pick: (r: (typeof all)[number]) => number) =>
         Math.round((all.reduce((s, r) => s + pick(r), 0) / all.length) * 10) / 10;
@@ -314,23 +312,23 @@ describe('the rövare of every people: determinism and the characters', () => {
     const dvarg = fights('a dvärg', 'dvarg', 1);
     const dvargar = fights('two dvärgar', 'dvarg', 2);
     const alver = fights('two alver', 'alv', 2);
-    const vatte = fights('a vätte', 'vatte', 1);
-    const four = fights('four vättar', 'vatte', 4);
-    const five = fights('five vättar', 'vatte', 5);
+    const vatte = fights('a vätte of 7', 'vatte', 1, 7);
+    const four = fights('four vättar of 7', 'vatte', 4, 7);
+    const five = fights('five vättar of 7', 'vatte', 5, 7);
     console.table(rows);
     // Each can be beaten, one more of them always costs more.
     for (const r of [dvarg, dvargar, alver, vatte, four, five]) expect(r.won).toBe(r.of);
-    // The dvärg takes longer to fell than a människa and hurts more.
-    expect(dvarg.time).toBeGreaterThan(human.time + 1);
+    // The dvärg has a tenth more health than a människa: it takes about as long to fell, and hurts more.
+    expect(dvarg.time).toBeGreaterThan(human.time - 0.5);
     expect(dvarg.health).toBeLessThan(human.health);
-    expect(dvargar.health).toBeLessThan(dvarg.health - 40);
+    expect(dvargar.health).toBeLessThan(dvarg.health - 120);
     // The alver run, both of them, and strike often.
     expect(alver.fled).toBe(2);
-    expect(alver.health).toBeLessThan(190);
+    expect(alver.health).toBeLessThan(570);
     // A vätte alone is nothing; the band is a fight.
-    expect(vatte.health).toBeGreaterThan(190);
-    expect(four.health).toBeLessThan(vatte.health - 20);
-    expect(five.health).toBeLessThan(four.health - 10);
+    expect(vatte.health).toBeGreaterThan(570);
+    expect(four.health).toBeLessThan(vatte.health - 60);
+    expect(five.health).toBeLessThan(four.health - 30);
   });
 });
 
@@ -342,7 +340,7 @@ describe('the rövare of every people: the proving ground and the cost', () => {
     expect(PROVING_ROVARE.map((s) => [s.people, s.count])).toEqual([
       ['dvarg', 2],
       ['alv', 2],
-      ['vatte', 5],
+      ['vatte', 2],
     ]);
     for (const s of PROVING_ROVARE) {
       const n = row(s.people!);

@@ -21,7 +21,7 @@ const lot = (rarity: Rarity, n = 6) =>
     return ITEM_TYPES.flatMap(
       (type) =>
         generateItem(
-          { stream: gearStream(SEED, `${c}/${type.id}`), level: 40, style, type: type.id, rarity },
+          { stream: gearStream(SEED, `${c}/${type.id}`), level: 20, style, type: type.id, rarity },
           catalog,
           names,
         ) ?? [],

@@ -64,6 +64,8 @@ export interface BeastHead {
   spill: number;
   /** What its teeth are painted with, where that is not the common paint. */
   teeth?: Stuff;
+  /** How far before the middle of its skull its snout may end (m); 0.45 without it. */
+  reach?: number;
   /** Where the mesh keeps more of its triangles. */
   care: (p: readonly number[]) => number;
   /**
@@ -114,7 +116,7 @@ export async function beastSet(
       s,
       [
         [-0.45, hy - 0.5, hz - 0.45],
-        [0.45, hy + 0.35, hz + 0.45],
+        [0.45, hy + 0.35, hz + (head.reach ?? 0.45)],
       ],
       0.0065,
       TRIANGLES.head[0] * 1.25,

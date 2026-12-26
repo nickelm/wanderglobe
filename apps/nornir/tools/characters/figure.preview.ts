@@ -3,20 +3,21 @@
  * world view and in a plain scene, near and at the distances of the coarser meshes. Writes PNGs
  * to `tools/out/figures/`.
  *
- * Env: VIEWS=noon,peoples,low,shade,back,face,close,far,bare,troll,walk,effects,run,runBack,plain and skins or faces at
- * .noon, .dusk or .night for some of them (all by default); heads, heads.back, heads.far and eyes
- * are the ones to look at after a change to the textures of hair, brows and eyes;
- * bear, bear.head, bear.furs, bear.far, bear.acts, bear.fight and bear.levels a shape's, bear.sizes, bear.huge, bear.huge.far,
- * bear.small, bear.blades and bear.wild.troll at the sizes of those who take it, wolf the same, and
- * shapes and shapes.far all of them (`figureShapes.ts`);
- * W and H the size; SIZE=touch the textures of a touch screen, SURFACE=512 the surfaces at that
- * size; DRAFT=1 the shapes that `beasts.preview.ts` made last instead of the committed ones; OUT
- * another folder.
+ * Env: VIEWS=noon,peoples,low,shade,back,face,close,far,bare,troll,walk,effects,run,runBack,plain
+ * and skins or faces at .noon, .dusk or .night for some of them (all by default); heads,
+ * heads.back, heads.far and eyes are the ones to look at after a change to the textures of hair,
+ * brows and eyes; bear, bear.head, bear.furs, bear.far, bear.acts, bear.fight and bear.levels a
+ * shape's, bear.sizes, bear.huge, bear.huge.far, bear.small, bear.blades and bear.wild.troll at the
+ * sizes of those who take it, wolf, boar and stag the same, and shapes and shapes.far all of them
+ * (`figureShapes.ts`); W and H the size; SIZE=touch the textures of a touch screen, SURFACE=512 the
+ * surfaces at that size; DRAFT=1 the shapes that `beasts.preview.ts` made last instead of the
+ * committed ones; OUT another folder.
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
-import { CharacterFigure } from '../../src/app/character/figure';
+import { CharacterFigure, HELD_LARGE } from '../../src/app/character/figure';
+import type { HeldLarge } from '../../src/app/character/figure';
 import { defaultAppearance } from '../../src/game/character/appearance';
 import { FACE_SHAPES } from '../../src/game/character/face';
 import { PEOPLES } from '../../src/game/character/peoples';
@@ -177,6 +178,8 @@ const RUN: Cast[] = (['cloth', 'leather', 'mail', 'plate'] as const).flatMap((we
 
 /** What one of a shot does besides standing there. */
 export interface Doing {
+  /** How many times its real size what it holds is drawn. */
+  large?: HeldLarge;
   /** Where it faces (degrees), in place of the shot's. */
   facing?: number;
   /** How fast it goes (m/s). */
@@ -220,6 +223,56 @@ const front = (h: number, d: number, fov: number): Omit<View, 'sun'> => ({
   at: [0, h * 0.72, 0],
   fov,
 });
+
+/** The sizes held things may be drawn at, side by side (D-1219): life size, large, larger, largest. */
+const SIZES: readonly HeldLarge[] = [
+  { oneHanded: 1, twoHanded: 1, bow: 1, staff: 1, shield: 1, focus: 1 },
+  { oneHanded: 1.35, twoHanded: 1.3, bow: 1.15, staff: 1.1, shield: 1.2, focus: 1.2 },
+  { oneHanded: 1.65, twoHanded: 1.55, bow: 1.25, staff: 1.2, shield: 1.35, focus: 1.35 },
+  { oneHanded: 2, twoHanded: 1.85, bow: 1.4, staff: 1.3, shield: 1.55, focus: 1.5 },
+];
+const LARGE_SHOTS: Record<string, Shot> = Object.fromEntries(
+  (
+    [
+      ['shield', { weapon: 'oneHanded', offHand: 'shield', weight: 'mail' }],
+      ['axes', { foe: { kind: 'barsark' } }],
+      ['bear', { foe: { kind: 'barsark', shaped: true } }],
+      ['wolf', { foe: { kind: 'ulvhedin', shaped: true } }],
+      ['great', { weapon: 'twoHanded', weight: 'leather', key: 'large/b' }],
+      ['maul', { weapon: 'twoHanded', weight: 'plate', key: 'large/great' }],
+      ['bow', { weapon: 'bow', weight: 'leather' }],
+      ['staff', { weapon: 'staff', weight: 'cloth' }],
+      ['troll', { people: 'troll', weapon: 'twoHanded', weight: 'leather' }],
+      ['vatte', { people: 'vatte', weapon: 'oneHanded', offHand: 'shield', weight: 'leather' }],
+    ] as [string, Partial<Cast>][]
+  ).flatMap(([name, more]) =>
+    (['ready', 'strike', 'back'] as const).map((how): [string, Shot] => {
+      const tall = more.people === 'troll' ? 1.45 : 1;
+      return [
+        `large.${name}.${how}`,
+        {
+          host: 'world',
+          cast: SIZES.map(() => ({
+            people: 'human',
+            frame: 'masculine',
+            drawn: how !== 'back',
+            key: `large/${name}`,
+            ...more,
+          })),
+          doing: SIZES.map((large) => ({
+            large,
+            facing: how === 'back' ? 25 : 200,
+            ...(how === 'strike'
+              ? { told: [{ type: 'attack', windup: 0.35, variant: 1 }], after: 0.4 }
+              : {}),
+          })),
+          view: { eye: [0, 2, -13 * tall], at: [0, 1.2 * tall, 0], fov: 13.5, sun: NOON },
+          step: 2.4 * tall,
+        },
+      ];
+    }),
+  ),
+);
 
 const SHOTS: Record<string, Shot> = {
   noon: { host: 'world', cast: TOWN, view: { ...front(1.6, 9, 27), sun: NOON } },
@@ -305,6 +358,7 @@ const SHOTS: Record<string, Shot> = {
     step: 1.5,
     speed: 9,
   },
+  ...LARGE_SHOTS,
   plain: { host: 'plain', cast: TOWN, view: { ...front(1.6, 9, 27), sun: NOON } },
 };
 
@@ -330,6 +384,7 @@ it('draws the figures', async () => {
           shape: c.shape ?? null,
           ...cast(assets, c, i),
           stagger: i,
+          large: shot.doing?.[i]?.large ?? HELD_LARGE,
         });
         if (f.equipment.drawn) f.drive.stance = 'combat';
         return f;

@@ -1,6 +1,6 @@
 # P-056: The bärsärk and its shapes
 
-Status: in build order (WP-2.164 to WP-2.166 and WP-2.169, the wolf, done; WP-2.170 and WP-2.171 the boar and the stag; the class waits for phase 5)
+Status: in build order (WP-2.164 to WP-2.166 and WP-2.169, the wolf, and WP-2.170, the boar, done; WP-2.171, the stag, is the huskarl's since P-066, D-1205; the class waits for phase 5)
 Date: 2026-12-24
 Origin: Niklas, 2026-12-24: "I like the DAoC berserker; dual wield and goes into bear mode. We could have schools of berserk: wolf, bear, stag, etc. I don't like the shield bite."
 Phase: 2 (the foe), 5 (a class of the player's)
@@ -18,7 +18,7 @@ The bärsärk is a foe on the människa's rig (WP-2.161): it tells its rage ahea
 - **Bear.** _Berserkr_ is mostly read as "bear-shirt"; Snorri read "bare-shirt", without armor. In _Hrólfs saga kraka_ a great bear fights for the king while the warrior Bödvar Bjarki sits still in the hall, and it is gone when he is called to his feet.
 - **Wolf.** The _ulfheðnar_, wolf-coats, stand beside the berserkir in _Haraldskvæði_ (9th century) and in _Vatnsdæla saga_. A person whose shape could change was _hamrammr_, strong in shape.
 - **Boar.** Helmets with boar crests and tusked warriors on plates from Vendel graves; the kings' helmets Hildisvín and Hildigölt; the word _jöfurr_, once "boar", for a prince. Some scholars read the helmet as a change of shape.
-- **Stag.** The search found no stag warriors. Eikthyrnir, the stag on the roof of Valhall, is an animal of the myth and no warrior's shape. A stag school would be ours, as the word jättevarg is.
+- **Stag.** The search found no stag warriors. Eikthyrnir, the stag on the roof of Valhall, is an animal of the myth and no warrior's shape. A stag school would be ours, as the word jättevarg is. _Found later (2026-12-25):_ Dark Age of Camelot has a stag of its own, no Norse one: its Hero of Hibernia [turns into a large stag](https://www.darkageofcamelot.com/class-library-hero/) that has more health for a while (D-1132).
 
 The three first keep to D-916 (each being true to its own sources). The word for a school is **hamn**, the shape or skin one goes in: _björnhamn, varghamn, galthamn, hjorthamn_; to change is to _byta hamn_, to change shape. The warrior of the wolf is an _ulvhedin_, plural _ulvhednar_.
 
@@ -33,7 +33,9 @@ The three first keep to D-916 (each being true to its own sources). The word for
 | Galthamn  | A charge in a straight line that knocks down                    | A charge that misses costs it |
 | Hjorthamn | Long leaps, breaks out of a ring, reach by its antlers          | Light blows, must keep moving |
 
-_Note, 2026-12-25:_ by D-1066 no blow is stepped out of once it has begun, and so a charge goes to its target and does not miss. What it costs the galt instead is to be settled in WP-2.170.
+_Settled, 2026-12-25 (WP-2.170):_ the galt's row above is the first sketch. By D-1066 no blow is stepped out of once it has begun, so a charge goes to its target, wherever that moves, and does not miss. It is a rush at 25 m/s at one target 7 to 23 m off that nothing slows or holds, once each time the shape is taken (D-1070): Niklas asked for World of Warcraft's [Charge](https://breezewiki.discard.no/wowpedia/wiki/Charge), whose range it has, and Dark Age of Camelot's [Charge](https://camelot.allakhazam.com/ability.html?cabil=114) ([as it came](https://camelot.allakhazam.com/story/1112)) gives the one target and the rarity. It knocks nobody down; nor does it stun (D-1131). Its bearer is the galtbärsärk (D-1071).
+
+_Decided, 2026-12-25 (P-066):_ the stag is no hamn of the bärsärk's. It is the huskarl's, with more health for half a minute in thirty (D-1205), and a foe huskarl bears it (WP-2.171, D-1206). The bärsärk's hamnar are three: björn, varg and galt (D-1207).
 
 **What is drawn.** (a) A beast on two legs that keeps its weapons, on the present rig: every clip, blow and weapon works, and a new shape is a head, a coat and a tail over the same body. (b) The animal on four legs: the wolf is there, the CC0 animal pack has a stag and no bear or boar, and nothing can hold a weapon. (c) A person in the animal's skin with its head for a hood, and no change of shape.
 
@@ -56,9 +58,9 @@ Niklas, 2026-12-24:
 - The bärsärk is a class of the player's, out of the melee base class (D-1031).
 - "Love the galt": the boar stands.
 - The words stand: hamn, björnhamn, varghamn, galthamn, ulvhedin.
-- Every hit of the rage is a critical one, whichever the shape (D-1040), and each shape has one gift beside it: the bear a heavier blow, the wolf a faster swing, the boar a charge, the stag faster movement while turned (D-1034). The stag is in, as our own invention.
+- Every hit of the rage is a critical one, whichever the shape (D-1040), and each shape has one gift beside it: the bear a heavier blow, the wolf a faster swing, the boar a charge, the stag faster movement while turned (D-1034). _The stag is the huskarl's since D-1205, with health for its gift._
 - The weapons are brandished to the sky as the shape is taken, for the eye alone.
 
 - The order after the bear is wolf, boar, stag; and a hamn is a path the player chooses and may change by a respec (D-1035).
 
-**Open** for P-003: at which level the path is chosen, and what a respec costs and where it is done.
+**Answered by P-003** (2026-12-25): the player chooses the class and its hamn at level 5, at a trainer (D-1149), and may respec everything, free, once in seven days at a trainer in a town (D-1150).

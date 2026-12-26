@@ -22,6 +22,7 @@ import { gearInShape, shapeById, SHAPES } from '../../src/game/character/shapes'
 import type { FigureShape } from '../../src/game/character/shapes';
 import { defaultStart, emptyEquipment, NOTHING, startingEquipment } from '../../src/game/items';
 import type { Equipment } from '../../src/game/items';
+import { TOOTH_PATCH } from './beasts/make';
 import { cast } from './figureStage';
 import { BODIES } from './checksBodies';
 import type { CheckedBody } from './checksBodies';
@@ -66,11 +67,29 @@ export interface HeldPair {
   passed: number;
 }
 
+/** Weapons by their type out of the armory: one, two alike, or a sword beside a shield. */
+const ARMS = {
+  axe: 'axe',
+  sword: 'sword',
+  mace: 'mace',
+  seax: 'dagger',
+  maces: 'mace.mace',
+  seaxes: 'dagger.dagger',
+  daggered: 'sword.dagger',
+  shielded: 'shield',
+  greatsword: 'greatsword',
+  greataxe: 'greataxe',
+  maul: 'maul',
+} as const;
+
 /**
  * What is tried: a class's weapon, or two alike: the starting axes, and two swords; or a sword and
- * a dagger, as most ulvhednar have.
+ * a dagger, as most ulvhednar have; or another of `ARMS`.
  */
-export type HeldWeapon = Exclude<AnimWeaponClass, 'unarmed'> | 'axes' | 'swords' | 'daggered';
+export type HeldWeapon =
+  Exclude<AnimWeaponClass, 'unarmed'> | 'axes' | 'swords' | keyof typeof ARMS;
+
+const isOfArms = (weapon: HeldWeapon): weapon is keyof typeof ARMS => weapon in ARMS;
 
 /** How deep in the legs and the hips a held thing may be seen (m). */
 export const HELD_BOUND = 0.025;
@@ -183,11 +202,12 @@ export function heldCast(
   frame = bearer.frames[0],
 ): { appearance: Appearance; equipment: Equipment; shape: FigureShape | null } {
   const appearance = { ...looks, body: { frame } };
-  if (weapon === 'daggered') {
+  if (isOfArms(weapon)) {
+    const arms = ARMS[weapon];
     const plain = { ...defaultPlayer(), appearance: { ...looks, people: bearer.id } };
-    const armed = armedWith(plain, 'sword.dagger', assets.catalog)!.equipment.items;
+    const { mainHand, offHand } = armedWith(plain, arms, assets.catalog)!.equipment.items;
     const equipment = emptyEquipment();
-    equipment.items = { mainHand: armed.mainHand, offHand: armed.offHand };
+    equipment.items = { mainHand, ...(/\.|shield/.test(arms) ? { offHand } : {}) };
     return { appearance, equipment, shape };
   }
   if (weapon === 'axes' || weapon === 'swords') {
@@ -591,6 +611,136 @@ class Blades {
     return same;
   }
 }
+
+/** What of its body an antler can go into: its arms, and its back and shoulders. */
+const LIMBS = {
+  arms: /^(upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/,
+  back: /^(spine|clavicle)/,
+};
+
+/**
+ * For how long something was on a tusk or an antler in one of the set's acts (s), the last time,
+ * and what: the weapon of a hand, or its own arms or back.
+ */
+export interface TuskTouch {
+  weapon: string;
+  doing: string;
+  hand: 'right' | 'left' | keyof typeof LIMBS;
+  touch: number;
+  at: number;
+}
+
+/**
+ * Whether a stag's antlers go into its own weapons, its arms or its back, as `tusksHit` has it for
+ * a boar, with one weapon as with two. The breath before a roar is not looked at (`BREATH`).
+ */
+export async function antlersHit(
+  assets: CharacterAssets,
+  library: MeshLibrary,
+  who: CheckedBody,
+  weapon: HeldWeapon,
+): Promise<TuskTouch[]> {
+  const hits = await tusksHit(assets, library, who, weapon, true);
+  return hits.filter((h) => h.doing !== BREATH.doing);
+}
+
+/**
+ * Whether a fighter with two weapons hits its own tusks with them, which stand out of the head and
+ * lie in the mesh of what grows on it: the edges of the tusks against the faces of the weapons, in
+ * every frame of the set; with `limbs` against those of its arms and its back as well.
+ */
+export async function tusksHit(
+  assets: CharacterAssets,
+  library: MeshLibrary,
+  who: CheckedBody,
+  weapon: HeldWeapon,
+  limbs = false,
+): Promise<TuskTouch[]> {
+  const of = heldCast(assets, who, weapon);
+  const gear = gearInShape(shapeById(who.shape!.id)!, of.equipment);
+  const plan = assets.wardrobe.plan(who.looks, who.people, gear);
+  const { joints, weights, position, index } = buildLevel(plan.mesh, library, 0);
+  const figure = new CharacterFigure(assets, bareSurface(assets), of);
+  await figure.ready;
+  const { rig } = figure.animator;
+  const { palette } = (figure.object.children[0] as SkinnedMesh).skeleton as EntitySkeleton;
+  const edges: [number, number][] = [];
+  const parts = { arms: [] as number[], back: [] as number[] };
+  /** Which of `parts` a corner of the body is in, by the bone that has the most of it. */
+  const partOf = (v: number) => {
+    let best = v * 4;
+    for (let k = v * 4; k < v * 4 + 4; k++) if (weights[k] > weights[best]) best = k;
+    const bone = rig.names[joints[best]] ?? '';
+    return (['arms', 'back'] as const).find((k) => LIMBS[k].test(bone));
+  };
+  let t = 0;
+  for (const piece of plan.mesh.pieces) {
+    const own = library.get(piece.mesh, 0)!;
+    const shown = shownTriangles(piece, own);
+    for (let i = 0; i < shown.length; i++, t += 3) {
+      const part = limbs && TRUNK.test(piece.mesh) && partOf(index[t]);
+      if (part) parts[part].push(index[t], index[t + 1], index[t + 2]);
+      if (!piece.mesh.startsWith(`${who.shape!.id}.ruff`)) continue;
+      const corners = [0, 1, 2].map((k) => own.index[shown[i] * 3 + k]);
+      if (!corners.every((v) => isTooth(own.uv[v * 2], own.uv[v * 2 + 1]))) continue;
+      for (let e = 0; e < 3; e++) edges.push([index[t + e], index[t + ((e + 1) % 3)]]);
+    }
+  }
+  if (edges.length === 0) throw new Error(`${who.id}: no tusks`);
+  const hands = [
+    ['mainHand', 'right'],
+    ['offHand', 'left'],
+  ] as const;
+  const held = hands.map(([slot, hand]) => {
+    const entry = rig.count + HELD_SLOTS.indexOf(slot);
+    const faces = [...index].filter((v) => joints[v * 4] === entry && weights[v * 4] === 255);
+    return { faces, hand: hand as TuskTouch['hand'], tree: null as PosedTree | null };
+  });
+  for (const hand of ['arms', 'back'] as const)
+    if (limbs) held.push({ faces: parts[hand], hand, tree: null });
+  const verts = [...new Set([...edges.flat(), ...held.flatMap((h) => h.faces)])];
+  const place = new Float32Array(position.length);
+  const out = new Map<string, TuskTouch>();
+  const look = (doing: string, at: number) => {
+    const { weaponInHand, otherInHand } = figure.animator;
+    for (const v of verts)
+      for (let c = 0; c < 3; c++) {
+        let s = 0;
+        for (let k = v * 4; k < v * 4 + 4; k++) {
+          const o = joints[k] * 16 + c;
+          const [x, y, z] = [position[v * 3], position[v * 3 + 1], position[v * 3 + 2]];
+          s +=
+            weights[k] *
+            (palette[o] * x + palette[o + 4] * y + palette[o + 8] * z + palette[o + 12]);
+        }
+        place[v * 3 + c] = s / 255;
+      }
+    for (const h of held) {
+      if (h.faces.length === 0) continue;
+      h.tree ??= new PosedTree(place, h.faces, new Uint8Array(h.faces.length / 3));
+      if ((h.hand === 'right' && !weaponInHand) || (h.hand === 'left' && !otherInHand)) continue;
+      h.tree.refit(place);
+      const hits = edges.some(([v, w]) => {
+        const d = [0, 1, 2].map((k) => place[w * 3 + k] - place[v * 3 + k]);
+        const n = Math.hypot(...d);
+        const [x, y, z] = [place[v * 3], place[v * 3 + 1], place[v * 3 + 2]];
+        return n > 1e-6 && h.tree!.ray(x, y, z, d[0] / n, d[1] / n, d[2] / n, n, 0, 1);
+      });
+      if (!hits) continue;
+      const key = `${doing}/${h.hand}`;
+      const so = out.get(key)?.touch ?? 0;
+      out.set(key, { weapon, doing, hand: h.hand, touch: so + DT, at });
+    }
+  };
+  throughSet(figure, look);
+  figure.dispose();
+  return [...out.values()];
+}
+const isTooth = (u: number, v: number): boolean =>
+  u > TOOTH_PATCH[0] - 0.001 &&
+  u < TOOTH_PATCH[2] + 0.001 &&
+  v > TOOTH_PATCH[1] - 0.001 &&
+  v < TOOTH_PATCH[3] + 0.001;
 
 /** One people with one class of weapon, bare: how deep it goes. */
 export async function heldDepths(...of: Parameters<typeof heldFound>): Promise<HeldDepth[]> {
