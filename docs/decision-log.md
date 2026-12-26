@@ -7327,3 +7327,15 @@ A stun lengthens the fight by about its own length and lets in up to one blow mo
 **Question** (P-067 (6)). Where do the four packages stand in the world track's order? **Recommendation.** WP-2.191, the tracks, right after WP-2.174b, whose queue it uses; WP-2.192 to WP-2.194, the net, after WP-2.124b and WP-2.168. The trails and mesa country stay first.
 
 **Decided** 2026-12-25 (Niklas: "Accept P-067 with your recommendations"). Holds as recommended.
+
+### D-1250 · 2026-12-26 · holds · Towns on the water: which, and where the others go
+
+**Question** (P-068). Should every suitable site become a pile village? May the settlements in deep or open water move to the nearest dry land, Eroa (15,400 people) with them, though the graph and the contract's digests change? May boats lie still at the landings until phase 8? **Recommendation.** Yes to each: calm water under 5 m with a tidal range of at most 2 m gives some 22 sites among seed 1983's 14,800 settlements, so each is still a find.
+
+**Decided** 2026-12-26 (Niklas: "1. Yes; 2. Yes; 3. Yes; 4. Yes. As you recommend."). Holds as recommended. The move belongs to P-068's second package, whose commit changes the digests.
+
+### D-1251 · 2026-12-26 · holds · Towns keep the water beside them
+
+**Question** (generator 42). The rule that holds a settlement's ground over high water (`SHORE_HOLD`, D-1055) also filled the coves inside a large town's reach, Giosrevo's among them. Should they come back?
+
+**Decided** 2026-12-26 (Niklas: "having water by a city is a good idea ... We need to have harbor cities of course."). The hold leaves the coast beside a town as it is where houses do not need the ground, within generator 42; and the jetty quarter for shore ports, P-068's third package, is wanted.
