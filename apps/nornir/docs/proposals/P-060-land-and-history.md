@@ -66,7 +66,7 @@ For the engine it means **underground sites**: a plan of passages and rooms, tak
 ## Order
 
 1. The way in for towns, roads, styles and names (P-059). Built on the branch, off by default.
-2. The underground peoples (done, D-1143, D-1154) and the great works (done, D-1155) in the simulation; then rule below the ground and the fall of halls. On the branch.
+2. The underground peoples (done, D-1143, D-1154) and the great works (done, D-1155) in the simulation, with rule below the ground and the fall of halls (done). On the branch.
 3. Operators and dams from the history, so that ruins, mounds, walls and dams stand in the walked world.
 4. Underground sites: the ground, then the mesh and light, then the history's layouts. This moves WP-2.37 and part of D-115's phase 4 ahead.
 5. Works in the ground, the canal last.

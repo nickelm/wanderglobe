@@ -1,6 +1,6 @@
 # The historian against phase 3: a gap check
 
-2026-12-25, branch `claude/quirky-noether-jmjqxs`. Niklas asked for this check so that the work goes on in packages with an order (D-1159). It reads the packages that `docs/build-order.md` lists for phase 3 and asks of each what the branch has, what its _done when_ still wants, and what the branch has that no package asked for. The step on rule below the ground and fallen halls is still running and is left out.
+2026-12-25, branch `claude/quirky-noether-jmjqxs`. Niklas asked for this check so that the work goes on in packages with an order (D-1159). It reads the packages that `docs/build-order.md` lists for phase 3 and asks of each what the branch has, what its _done when_ still wants, and what the branch has that no package asked for. It was made before the step on rule below the ground and fallen halls was merged. Told again on 2026-12-26 with that step, all ten worlds pass the checks, but in world 6 the vättar are the largest people (28% against 26% människor).
 
 ## Ten worlds
 

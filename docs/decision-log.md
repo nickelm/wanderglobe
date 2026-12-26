@@ -7477,3 +7477,11 @@ Niklas's brief of 2026-12-24: build a thin, end-to-end historian for Nornir on s
 ### D-1160 · 2026-12-25 · open · The order of phase 3's packages
 
 **Question.** In which order does the historian's remaining work go on (D-1159)? `docs/history/phase-3-gap-check.md` compares the branch with phase 3 and proposes nine packages. **Recommendation.** Land the historian on `main`, off by default; make ten worlds the standard test; then the population prototype, because every later package about adventurers waits for it (D-165). Schools and starts, the names, the history on by default, the live record, traces in the ground and the field at world scale follow. Underground sites, canals and dams in the ground and commissions wait for phase 4; that replaces D-1145's recommendation to move the sites ahead.
+
+### D-1161 · 2026-12-26 · holds · Rule below the ground, and how a hall falls
+
+**Decision.** Each district has a second layer below, with its own people, lord and faith. Those below come to terms with a lord of another kind: what they pay, and what they get. A hall may hold out under conquered fields. Only a hall that reached three levels and 300 people falls as a hall, by one of six causes: water, collapse, greed, siege, plague or a spent vein. The record keeps each floor, each gate, what was left behind and who has held it since. **Rationale.** Niklas: dvärgar and vättar "dwell primarily underground. This should affect geography and history", and halls should be able to become dungeons. A dungeon needs size and a story that agrees with its layout. **Consequence.** The plan lists them as `dungeons` and `deepRoads`; nothing below the ground reaches the world until underground sites are built (D-1145).
+
+### D-1162 · 2026-12-26 · holds · A fault that a review finds gets its check first
+
+**Decision.** When a review finds a fault in the record that a rule can catch, the check comes first and must fail on the old record; then the code is repaired. **Rationale.** `checkRecord` had passed all 41 histories in which a reviewer found 25 faults on 2026-12-25.

@@ -483,7 +483,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 
 ## Next: Phase 3, History Simulation
 
-**A first historian exists on a branch** (2026-12-25, `claude/quirky-noether-jmjqxs`, D-1100 to D-1117, D-1126 to D-1130, D-1140 to D-1146 and D-1153 to D-1160): a thin version of every layer from the world snapshot to the viewer (`/history.html`), without a package number. Niklas reviewed it on 2026-12-25 and asked for vättar in every history, allied factions and towns decided by the history; all three are in. One ruin, one mound and one old road of seed 1983 stand in the terrain, in pictures only. `docs/history/towns-and-traces-report.md` has the results, and `overnight-report.md` the first version.
+**A first historian exists on a branch** (2026-12-25, `claude/quirky-noether-jmjqxs`, D-1100 to D-1117, D-1126 to D-1130, D-1140 to D-1146 and D-1153 to D-1162): a thin version of every layer from the world snapshot to the viewer (`/history.html`), without a package number. Niklas reviewed it on 2026-12-25 and asked for vättar in every history, allied factions and towns decided by the history; all three are in. One ruin, one mound and one old road of seed 1983 stand in the terrain, in pictures only. `docs/history/land-and-halls-report.md` has the latest results, `towns-and-traces-report.md` the second report, and `overnight-report.md` the first version.
 
 - [x] **D-1130, P-059** how the engine takes a history's towns, roads and names: accepted 2026-12-25 with its contract change, built on the branch and off by default (D-1141). It merges after WP-2.124a and WP-2.174, which edit the same files.
 - [ ] **P-060, D-1142** the bounds within which great works may shape the land.
