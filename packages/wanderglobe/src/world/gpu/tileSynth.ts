@@ -507,13 +507,20 @@ export const MAX_BAKED_LEVEL = 6;
 
 /**
  * The shore of a settlement. The kernel's ragged coast and its skerries move the shoreline by
- * hundreds of meters, which would stand streets in the water; in a settlement's fold they sink no
- * land under the sea, so the shore there is the global grid's own or farther out, and the land
- * behind it stands over high water. High ground keeps its shape.
+ * hundreds of meters, which would leave some settlements no ground to stand on. Round a settlement's
+ * middle they sink no land under the sea, and the land there stands over high water; past that the
+ * coast is its own again, with its coves and bays, and the plan ends at it (`settlements/shore.ts`).
+ * High ground keeps its shape.
  */
 export const SHORE_HOLD = {
-  /** The hold is whole out to this many built-up radii; it ends with the fold (`settlementFold`). */
-  whole: 1.15,
+  /** The hold is whole out to this share of the built-up radius */
+  share: 0.35,
+  /** and this much (m) past it, */
+  margin: 50,
+  /** at most so far (m), however large the place; */
+  most: 250,
+  /** then it fades out over this width (m). */
+  fade: 200,
   /** The ground's least height over the mean sea: half the tidal range and this much (m). */
   over: 0.5,
   /** From the shoreline the ground rises to that height over this width (m) of its own slope. */
@@ -529,6 +536,10 @@ export const SHORE_HOLD = {
   /** Only a settlement whose fold the sea of the global grid comes this near (cells) is held. */
   near: 7,
 };
+
+/** How far (m) from its middle a settlement of built-up `radius` holds its shore whole. */
+export const shoreHeld = (radius: number): number =>
+  Math.min(SHORE_HOLD.share * radius + SHORE_HOLD.margin, SHORE_HOLD.most);
 
 /** Which settlements the global grid's sea comes near, by `SHORE_HOLD.near`. */
 function shoresNear(
@@ -970,21 +981,22 @@ fn ${name}On(p: Spot${word ?? ''}) -> ${type} {
 }
 
 /** WGSL for `shoreHold(d, tile)`, where and at what height the settlements' shores are held. */
-function shoreHoldWgsl(t: typeof TILE_SYNTH_TUNING, R: number): string {
+function shoreHoldWgsl(R: number): string {
   return /* wgsl */ `
-// The folds of the settlements near the sea, hamlets too, in which the shore is held (x),
-// and the height the ground is held at there (m, y): where two meet, the mean by their folds.
+// How far the settlements near the sea, hamlets too, hold their shore here (x, 0..1), and the
+// height the ground is held at (m, y): where two meet, the mean by their holds.
 fn shoreHold(d: vec3f, tile: Tile) -> vec2f {
   var fold = 0.0;
   var sum = vec2f(0.0);
   for (var k = 0u; k < (tile.settleCount >> 16u); k++) {
     let o = (tile.settleStart + k) * SEG_FIELDS;
-    let r = segs[o + 3u];
     if (segs[o + 4u] <= 0.0) { continue; }
     let v = d - vec3f(segs[o], segs[o + 1u], segs[o + 2u]);
-    let far = (r * ${f(1 + t.settlementFold[1])} + ${f(t.settlementFold[0])}) * ${1.001 / R};
+    let whole = segs[o + 5u];
+    let end = whole + ${f(SHORE_HOLD.fade)};
+    let far = end * ${1.001 / R};
     if (dot(v, v) > far * far) { continue; }
-    let w = 1.0 - smoothstep(r * ${f(SHORE_HOLD.whole)}, r * ${f(1 + t.settlementFold[1])} + ${f(t.settlementFold[0])}, length(v) * R);
+    let w = 1.0 - smoothstep(whole, end, length(v) * R);
     fold = max(fold, w);
     sum += vec2f(w * segs[o + 4u], w);
   }
@@ -1643,7 +1655,7 @@ fn gully(q: vec3f, t: vec3f, salt: u32${only(', more: bool')}) -> vec2f {
   return vec2f(sum, dsum) / max(wsum, 1e-6);
 }
 
-${shoreHoldWgsl(t, R)}
+${shoreHoldWgsl(R)}
 ${t.hillRelief > 0 ? hillCountryWgsl(t, R, bare) : ''}
 ${micro ? microReliefWgsl(R) : ''}
 ${
@@ -2804,7 +2816,7 @@ ${
   /** A settlement's record in `segs`. */
   private settleRecord(id: number): number[] {
     const { dir, radius } = this.settlements[id]!;
-    return [dir[0], dir[1], dir[2], radius, this.shoreHeights[id]!];
+    return [dir[0], dir[1], dir[2], radius, this.shoreHeights[id]!, shoreHeld(radius)];
   }
 
   /** High water (m over the mean sea) at settlement `id`. */

@@ -23,7 +23,7 @@ import { finishWorld } from '../../src/world/finishWorld';
 import { buildGlobalWorld } from '../../src/world/globalPipeline';
 import { prepareExact } from '../../src/world/gpu/exact/exactKernel';
 import type { ExactMode } from '../../src/world/gpu/exact/exactLib';
-import { TileSynthesizer } from '../../src/world/gpu/tileSynth';
+import { SHORE_HOLD, shoreHeld, TileSynthesizer } from '../../src/world/gpu/tileSynth';
 import type { TILE_SYNTH_TUNING, TileSettlement, TileWonder } from '../../src/world/gpu/tileSynth';
 import { WonderKind } from '../../src/world/graph/graph';
 import { isLayered } from '../../src/world/lithology';
@@ -35,7 +35,7 @@ import { splineMapSampler } from '../../src/world/water/ground';
 import { fingerprintOf } from '../../src/world/water/fingerprint';
 import { testGpu } from './device';
 
-const FINGERPRINTS = { 3: '145181d70b40a18a', 6: 'acd66877c4c4f9a0', shores: '572a48bb3fd45e46' };
+const FINGERPRINTS = { 3: '145181d70b40a18a', 6: 'acd66877c4c4f9a0', shores: '5c0909a6fe07cc82' };
 
 const gpu = await testGpu();
 const own: ExactMode = gpu ? await prepareExact(gpu) : 'guarded';
@@ -235,7 +235,9 @@ describe.skipIf(!gpu)('the bare ground (GPU)', async () => {
   );
 
   it("holds a settlement's shore over high water, and builds no wall at its edge", async () => {
-    const wild = make(undefined, true, []);
+    // The same settlements with their folds, whose shores are not held.
+    const wild = make(undefined, true);
+    (wild as unknown as { shoreHeights: Float32Array }).shoreHeights.fill(0);
     const globalAt = splineMapSampler(g!.height, N);
     let raised = 0;
     for (const [k, s] of shores.entries()) {
@@ -254,11 +256,13 @@ describe.skipIf(!gpu)('the bare ground (GPU)', async () => {
           const far = d.distanceTo(c) * params.radius;
           const q = tileSampleIndex(i, j);
           const h = held!.height[q]!;
-          if (far > 1.6 * s.radius + 360) {
-            // Out of the folds nothing moves.
+          if (far > shoreHeld(s.radius) + SHORE_HOLD.fade + 10) {
+            // Past the hold the coast is its own.
             if (
               settlements.every(
-                (o) => new Vec3d(...o.dir).distanceTo(d) * params.radius > 1.6 * o.radius + 360,
+                (o) =>
+                  new Vec3d(...o.dir).distanceTo(d) * params.radius >
+                  shoreHeld(o.radius) + SHORE_HOLD.fade + 10,
               )
             )
               expect(h).toBe(was!.height[q]);
@@ -266,7 +270,7 @@ describe.skipIf(!gpu)('the bare ground (GPU)', async () => {
           }
           raised = Math.max(raised, h - was!.height[q]!);
           rise = Math.max(rise, h - held!.height[tileSampleIndex(i + 1, j)]!);
-          if (far > s.radius) continue;
+          if (far > shoreHeld(s.radius)) continue;
           // The land of the global grid, off its shoreline.
           if (globalAt(d) < 3) continue;
           land++;

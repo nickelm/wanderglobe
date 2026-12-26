@@ -411,7 +411,7 @@
       "package": "WP-2.162",
       "date": "2026-12-26",
       "name": "shore towns: Raitu, no longer in the sea",
-      "look": "The whole town stands on a sand coast with a natural shoreline. Before generator 42 most of its houses stood in open water.",
+      "look": "The whole village stands on a spit of sand with the sea on both sides. Before generator 42 most of its houses stood in open water. The straight, saw-toothed edge of the flat at the left is an old fault of the ground, still open.",
       "cam": "-8.200379,90.351562,260.00,0.00,-15.00,50.0",
       "view": "cam"
     },
@@ -419,8 +419,8 @@
       "seed": "1983",
       "package": "WP-2.162",
       "date": "2026-12-26",
-      "name": "shore towns: Chaishat on its headland",
-      "look": "The town and its fields stand on land; before generator 42 its houses stood in the bay in front of you.",
+      "name": "shore towns: Chaishat on its island",
+      "look": "The village stands on its own island in the bay; before generator 42 its houses stood in the water.",
       "cam": "44.802610,-39.793356,300.00,0.00,-15.00,50.0",
       "view": "cam"
     },
@@ -437,9 +437,27 @@
       "seed": "1983",
       "package": "WP-2.162",
       "date": "2026-12-26",
-      "name": "shore towns: Giosrevo and its lost coves",
-      "look": "To judge: the rule that keeps a town dry also fills the coves in front of this walled town, which lay at the bottom of this view before generator 42.",
+      "name": "shore towns: Giosrevo and its coves",
+      "look": "Two coves lie before the town, at the bottom of the view and at the left, and its warehouses stand on the side toward them.",
       "cam": "-53.090105,-156.889094,480.00,0.00,-15.00,50.0",
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-26",
+      "name": "shore towns: Krakoz at the head of its bay",
+      "look": "A port city whose bay reaches up to it, with a warehouse quarter toward the water. Quays and jetties follow in WP-2.201.",
+      "cam": "29.125227,-163.515811,320.00,180.00,-14.00,50.0",
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-26",
+      "name": "shore towns: Pevaina, the largest port",
+      "look": "The tidal channel runs along the city's wall. Its warehouses stand beside the channel, 400 m from the open sea; quays and jetties follow in WP-2.201.",
+      "cam": "12.565325,74.414463,380.00,270.00,-14.00,50.0",
       "view": "cam"
     },
     {
