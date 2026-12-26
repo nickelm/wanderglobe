@@ -405,6 +405,60 @@
         "pitch": -8
       },
       "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-26",
+      "name": "shore towns: Raitu, no longer in the sea",
+      "look": "The whole town stands on a sand coast with a natural shoreline. Before generator 42 most of its houses stood in open water.",
+      "cam": "-8.200379,90.351562,260.00,0.00,-15.00,50.0",
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-26",
+      "name": "shore towns: Chaishat on its headland",
+      "look": "The town and its fields stand on land; before generator 42 its houses stood in the bay in front of you.",
+      "cam": "44.802610,-39.793356,300.00,0.00,-15.00,50.0",
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-26",
+      "name": "shore towns: Hegro",
+      "look": "The town stands on broad land between two bays, where part of it lay in water before generator 42.",
+      "cam": "58.223308,99.773848,300.00,0.00,-15.00,50.0",
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-26",
+      "name": "shore towns: Giosrevo and its lost coves",
+      "look": "To judge: the rule that keeps a town dry also fills the coves in front of this walled town, which lay at the bottom of this view before generator 42.",
+      "cam": "-53.090105,-156.889094,480.00,0.00,-15.00,50.0",
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-26",
+      "name": "an empty settlement that has houses now: Nast",
+      "look": "A village with streets on dry ground. Before generator 42 only its name stood here.",
+      "cam": "-48.484734,139.679739,468.46,0.00,-17.00,50.0",
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-26",
+      "name": "steep streams without the row of bumps",
+      "look": "Two streams run down a great wall. The rows of bumps beside them are gone (D-1055); fine teeth and a dark gully remain.",
+      "cam": "-55.950601,-148.483289,1250.00,285.60,11.00,50.0",
+      "view": "cam"
     }
   ]
 }
