@@ -16,7 +16,8 @@
  * ground controller onto the engine's `KinematicBody` in WP-2.115); proving/, the proving ground,
  * a test level whose ground answers the body's `BodyGround` (WP-2.143, D-813), and its
  * training dummies; rules/, the attributes and Dark Age of Camelot's formulas for a swing and a blow
- * (WP-2.172), pure functions over one table; combat/, the minimal combat rules (WP-2.126, D-707, D-710, D-716): targeting,
+ * (WP-2.172), pure functions over one table; classes/, the seven classes as data and what class, level
+ * and people make of a fighter (WP-2.195, P-066); combat/, the minimal combat rules (WP-2.126, D-707, D-710, D-716): targeting,
  * auto-attack, the global cooldown, vigor, three abilities, regeneration and death, their numbers
  * in one table (combat/numbers.ts), rolls from rng(seed, "nornir-combat").fork(attempt), and
  * events the page reads; wolves/, the wolves' pack rules (WP-2.127, D-708): rest, aggro, the

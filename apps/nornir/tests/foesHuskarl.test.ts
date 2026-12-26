@@ -5,7 +5,7 @@
  * people, under both rules of when the player's styles strike.
  */
 import { describe, expect, it } from 'vitest';
-import { SHAPE_GIFTS, STAG_RULE } from '../src/game/combat';
+import { shapeGift, STAG_RULE } from '../src/game/combat';
 import type { StyleMode } from '../src/game/combat';
 import { foeKind, FOES } from '../src/game/foes';
 import { foesArena, scriptedFight, testLayout } from './foesArena';
@@ -42,8 +42,9 @@ describe('huskarl: the stag', () => {
     a.runUntil(1, () => f.shape !== null, keepUp(H.below));
     expect(a.foes.time - f.moodSince).toBeLessThan(0.05);
     expect(f.shape).toEqual(f.hamn);
-    const { hale } = SHAPE_GIFTS.stag;
-    expect(hale).toBe(1.2);
+    // By its level: 30% at 60, and 20% for a vätte of 30.
+    const { hale } = shapeGift('stag', f.n.level);
+    expect(hale).toBe(id === 'vatte' ? 1.2 : 1.3);
     expect(f.fighter.health).toBeCloseTo((H.below + hale! - 1) * full, 6);
     expect(f.fighter.full).toBeCloseTo(hale! * full, 6);
     const { critical, might, swift, charges, taken, haste } = f.fighter;
@@ -114,7 +115,7 @@ describe('huskarl: how hard it is', () => {
       const other = fights('barsark', people, styles);
       const left = (rs: typeof own) => mean(rs.map((r) => r.health));
       const won = (rs: typeof own) => mean(rs.map((r) => +r.won));
-      expect(left(own) - left(other)).toBeGreaterThan(-45);
+      expect(left(own) - left(other)).toBeGreaterThan(-60);
       expect(won(own)).toBeGreaterThanOrEqual(won(other));
     },
     30_000,

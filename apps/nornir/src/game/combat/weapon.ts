@@ -4,6 +4,8 @@
  * knows what is in its hands (`heldWeapons`, `../items`) makes the swing and hands it to
  * `Combat.wield`.
  */
+import { build, buildPerSecond } from '../classes';
+import type { Build } from '../classes';
 import { attributesOf, weaponSwing } from '../rules';
 import type { SwingSpec, WeaponTypeId } from '../rules';
 import { COMBAT } from './numbers';
@@ -25,6 +27,24 @@ export function playerSwing(
       weapons: weapons.length > 0 ? weapons : [plain],
       attributes: attributesOf(people),
       perSecond,
+    },
+    { windup, arc: numbers.melee.arc, spread },
+  );
+}
+
+/** The swing of a player of a class and a level (WP-2.195), by its people's attributes as grown. */
+export function classSwing(
+  weapons: readonly WeaponTypeId[],
+  of: Build,
+  numbers: CombatNumbers = COMBAT,
+): SwingSpec {
+  const { plain, windup, spread } = numbers.weapon;
+  const held = weapons.length > 0 ? weapons : [plain];
+  return weaponSwing(
+    {
+      weapons: held,
+      attributes: build(of).attributes,
+      perSecond: buildPerSecond(of, held),
     },
     { windup, arc: numbers.melee.arc, spread },
   );

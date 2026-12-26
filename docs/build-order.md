@@ -3585,6 +3585,37 @@ Nornir, after WP-2.170 (P-056, P-066, D-1205, D-1206). Begun as the bärsärk's 
 - **Not verified.** A real GPU: the frame time of the change, and the memory of the stag's own texture layer. A phone. The change at 60 frames a second, as an eye sees it. The engine's GPU tests were not run on this branch, which changes nothing of the engine's.
 - **Known faults.** A two-handed weapon grazes the right antler by 1 to 2 cm for 0.07 s in the wind-up of the third blow. The antlers sink into the ground when it falls. A shield does nothing yet: the block is part B of P-066.
 
+### WP-2.195 The classes as data
+
+Nornir, after WP-2.171 (P-066, part A; D-1200 to D-1204, D-1215, D-1216). _Files:_ `apps/nornir/src/game/classes/`, `src/game/foes/`, `src/game/combat/`, `src/app/proving/`.
+
+**Done when:** each of the seven classes and four bases is a sheet in one table; levels, points, lines and attributes follow the original's formulas on 100 levels; tests check that every written style line follows the pattern and that a class's points reach what its sheet promises; no foe of a people has a health or a damage of its own, but what class, level and attributes give; the proving ground plays any class at any level; the fights are measured again; tests; `npm run check` passes.
+
+**Built 2026-12-26 (`claude/dazzling-bohr-upjos0`), waits for sign-off.**
+
+- **The sheets** (`src/game/classes/sheets.ts`): for each class its base, model, role, one thing, growing attributes, health value, points, damage table, armor by level, lines, abilities with their levels or ranks, and departures. An ability names the part of P-066 that builds its rule; two are built, the bärsärk's hamn and the huskarl's stag. What no source gave is marked `ours`.
+- **Levels** (`levels.ts`): two of ours are one of the original's. The first attribute grows by 45, the second by 23 and the third by 15 over all levels. A weapon does 1.2 + 0.3 a level of the original; health is 20 + level × class value × constitution / 250. A huskarl of 100 of the människor has 385.
+- **Points:** a level gives the level times the class's figure, and rank _n_ costs _n_. A bärsärk's fill two lines exactly, a lönnmördare's 2.8.
+- **Lines** (`lines.ts`, `pattern.ts`): twenty, weapon lines by weapon (D-1203). The five of the kämpe's weapons (sword, axe, hammer, spear, two weapons) have their sixteen places filled by when a style opens and what it does (D-1235). Names, damage and rules come with part C, and so does the shield's line, whose ranks differ.
+- **The foes** (D-1216; `foes/numbers.ts`): each has a class and a level, and the figures of its own are gone, the ulvhedin's 1.05 and the galtbärsärk's 1.35 too. Rövare are of level 40, those in a hamn 60; vättar 14, 20 and, a huskarl, 30. A group may be spawned at any level (`SpawnOptions.level`). The draug and the bjära are of no people and keep theirs.
+- **The stag** grows with its bearer's level (`shapeGift`): 30% at 60. A huskarl under 30 has none.
+- **The page.** The panel's row _Class_ has two buttons, class and level (20 to 100); `?class=` (`tank`, `lightTank`, `mage`, `summoner`, `priest`, `archer`, `assassin`) and `?level=` say the same. The player's frame names both. They set health and blows; the abilities wait for their parts. A bärsärk of 60 is the default, as strong as the player was (202 health, blows of 27 to 38).
+- **The fights,** 40 each against a player of 60 who stands and strikes with styles at once; seconds, and health left of 200:
+
+| Foe         | människa | dvärg    | alv      | vätte    | troll     |
+| ----------- | -------- | -------- | -------- | -------- | --------- |
+| rövare      | 6.3, 177 | 6.3, 163 | 6.1, 179 | 2.3, 200 | 5.8, 155  |
+| bärsärk     | 7.8, 91  | 9.7, 89  | 5.8, 168 | 2.9, 195 | 8.8, 75   |
+| ulvhedin    | 6.8, 127 | 9.7, 93  | 5.8, 133 | 2.9, 195 | 8.8, 84   |
+| galtbärsärk | 5.5, 143 | 6.3, 115 | 4.2, 147 | 2.3, 200 | 5.8, 135  |
+| huskarl     | 11.9, 90 | 15.4, 85 | 6.6, 145 | 5.1, 176 | 13.2, 101 |
+
+- All were won. A raging troll won about half before; two bärsärkar together now win 19 of 20.
+- **To look at.** `/proving.html`, the row _Class_: a huskarl of 100 and a runristare of 20 against the same `?foes=barsark.troll`.
+- **Tried in the page.** In Chromium on software graphics, at 390 × 844 and 1280 × 720, both buttons and the change of people, without an error.
+- **Not verified.** A real GPU and a phone. The other classes in a fight: only the bärsärk's was measured, for the rest have nothing yet to fight with but the auto-attack.
+- **Known gaps.** The class and level are not saved. A level's difference tells in the weapon and the health alone until armor comes (part B). The points cannot be spent yet, so a two-handed weapon has no bonus from training.
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).
