@@ -226,6 +226,11 @@ class Log {
     this.events.push(event);
   }
 
+  /** The event of a region's last change, −1 where it never changed. */
+  lastOf(region: number): number {
+    return this.events[this.regions.lastIndexOf(region)] ?? -1;
+  }
+
   done(): ChangeLog {
     return {
       year: Int16Array.from(this.years),

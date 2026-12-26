@@ -1068,7 +1068,14 @@ function layBefore(sim: Sim, w: LiveWar, h: HallCamp): void {
   const holder = h.beneath ? sim.below[region]?.owner : sim.owner[region];
   const last = w.rec.events[w.rec.events.length - 1];
   if (lead.rec.died >= 0 || foe.rec.died >= 0 || holder !== foe.id || s.state === 'ruined') {
-    lift(sim, w, h, Math.max(last, sim.lastOwnerEvent[region]));
+    // What took the hall, or whoever lay before it or held it, out of this war.
+    const gone = [
+      foe.rec.died >= 0 ? foe.rec.endEvent : -1,
+      lead.rec.died >= 0 ? lead.rec.endEvent : -1,
+      s.state === 'ruined' ? s.rec.states[s.rec.states.length - 1].event : -1,
+      h.beneath ? sim.belowLog.owner.lastOf(region) : sim.lastOwnerEvent[region],
+    ].filter((e) => e > h.event);
+    lift(sim, w, h, gone.length > 0 ? Math.min(...gone) : last);
     return;
   }
   const r = sim.rng('hall sieges');

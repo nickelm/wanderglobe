@@ -115,7 +115,10 @@ export function floorsOf(h: HallHistory | undefined, levels: number): FloorState
 
 function setFloor(sim: Sim, h: LiveHall, level: number, state: FloorState, event: number): void {
   const { levels } = sim.settlements[h.rec.settlement].rec;
-  if (level < 1 || level > levels || floorsOf(h.rec, levels)[level - 1] === state) return;
+  const floors = floorsOf(h.rec, levels);
+  if (level < 1 || level > levels || floors[level - 1] === state) return;
+  // Nobody lights or drains a floor whose stairs lie under rock.
+  if (state === 'open' && floors.slice(0, level - 1).includes('collapsed')) return;
   h.rec.floors.push({ year: sim.year, event, level, state });
 }
 
