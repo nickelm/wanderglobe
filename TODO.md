@@ -355,6 +355,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1226 to D-1231: `claude/vigilant-bohr-26kl2c`, spares for the dense footpaths (P-067), 2026-12-25.
 - WP-2.197 to WP-2.198, D-1248 to D-1249: `claude/dazzling-bohr-upjos0`, parts A to D of the classes (P-066) and the large weapons (D-1219), 2026-12-26.
 - WP-2.205 to WP-2.206: `claude/dazzling-bohr-upjos0`, two spare, 2026-12-26.
+- D-1258 to D-1262: `ccr-53dac411-bt2g4y`, how pile villages and harbors are built (P-068, WP-2.200 and WP-2.201), 2026-12-26.
 
 ## Known Gaps
 
