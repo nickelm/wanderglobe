@@ -521,8 +521,8 @@ export class WorldScene {
     if (again) this.terrain.setWorld(world);
     this.forest.dropNear(near);
     this.groundCover.dropNear(near);
-    this.grass.setInfrastructure(infra);
-    if (world.farmland) this.fieldBoundaries.clear();
+    this.grass.dropNear(near);
+    if (world.farmland) this.fieldBoundaries.dropNear(near);
     return again;
   }
 

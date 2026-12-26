@@ -1386,9 +1386,10 @@ export class GroundCoverLayer {
 
   /** Drops the chunks of the tiles a walk added to the world reaches; they are placed anew. */
   dropNear(walks: WalkTiles): void {
-    for (const key of this.building.keys()) if (walks.touchesPart(key)) this.building.delete(key);
+    for (const key of this.building.keys())
+      if (walks.touchesKey(key, COVER_SPLIT)) this.building.delete(key);
     for (const key of this.chunks.keys())
-      if (walks.touchesPart(key)) {
+      if (walks.touchesKey(key, COVER_SPLIT)) {
         this.chunks.delete(key);
         this.dirty = true;
       }

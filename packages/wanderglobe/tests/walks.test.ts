@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { StorageBufferAttribute } from 'three/webgpu';
+import { cubeFaceUvToDirection, directionToCubeFace } from '../src/core/coords';
 import { CubeGrid } from '../src/core/cubeGrid';
 import { tileForDirection } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
@@ -261,8 +262,58 @@ describe('lines walked after the world was shown', () => {
     const off = tileForDirection(at(-9000, -9000), 9);
     expect(near.touches(on)).toBe(true);
     expect(near.touches(off)).toBe(false);
-    expect(near.touchesPart(`${on.face}/${on.level}/${on.x}/${on.y}/12c`)).toBe(true);
-    expect(near.touchesPart(`${off.face}/${off.level}/${off.x}/${off.y}/1/2`)).toBe(false);
+    /** The parts of tile `on`, 8 to a side, that the lines reach by key and by their own tile. */
+    const parts = Array.from({ length: 64 }, (_, k) => [k % 8, k >> 3] as const);
+    const key = `${on.face}/${on.level}/${on.x}/${on.y}`;
+    const reached = parts.filter(([i, j]) => near.touchesKey(`${key}/${i}/${j}`, 8));
+    expect(reached).toEqual(parts.filter(([i, j]) => near.touchesPart(on, i, j, 8)));
+    // A line reaches a strip of the tile, and the rest of it stands.
+    expect(reached.length).toBeGreaterThan(3);
+    expect(reached.length).toBeLessThan(40);
+    const under = tileForDirection(lines[0]![70]!, 12);
+    expect(near.touchesPart(on, under.x - on.x * 8, under.y - on.y * 8, 8)).toBe(true);
+    // The trees' parts are named without a slash, a crest's with a letter behind.
+    const half = tileForDirection(lines[0]![70]!, 10);
+    const part = `${half.x - on.x * 2}${half.y - on.y * 2}`;
+    expect(near.touchesKey(`${key}/${part}c`, 2)).toBe(true);
+    expect(near.touchesKey(`${off.face}/${off.level}/${off.x}/${off.y}/1/0`, 8)).toBe(false);
+  });
+
+  it('name the nodes of the carpet within reach of them, and no others', () => {
+    const { scene, first } = late();
+    const near = new WalkTiles(scene.pathSegments, first, R);
+    const line = lines[1]!;
+    const uv = directionToCubeFace(line[20]!);
+    const scale = ((Math.PI / 2) * R) / 1;
+    const n = 121;
+    const [i0, j0] = [Math.floor(uv.u * scale) - 60, Math.floor(uv.v * scale) - 60];
+    const nodes = near.nodes(uv.face, scale, i0, j0, n, 2);
+    expect(nodes.size).toBeGreaterThan(300);
+    expect(nodes.size).toBeLessThan(n * n * 0.12);
+    // Each node by its true way to the line: all within 2 m are named, none beyond 6 m.
+    const at2 = new Vec3d();
+    const s = scene.pathSegments;
+    for (let k = 0; k < n * n; k += 7) {
+      const node = cubeFaceUvToDirection(
+        uv.face,
+        (i0 + (k % n)) / scale,
+        (j0 + Math.floor(k / n)) / scale,
+      );
+      let d = 1e9;
+      for (let q = first; q < s.count; q++) {
+        const a = new Vec3d(
+          ...(s.data.subarray(q * 8, q * 8 + 3) as unknown as [number, number, number]),
+        );
+        const b = new Vec3d(
+          ...(s.data.subarray(q * 8 + 3, q * 8 + 6) as unknown as [number, number, number]),
+        );
+        const way = b.clone().sub(a);
+        const t = Math.max(0, Math.min(1, at2.copy(node).sub(a).dot(way) / way.dot(way)));
+        d = Math.min(d, a.addScaled(way, t).distanceTo(node) * R);
+      }
+      if (d < 2) expect(nodes.has(k)).toBe(true);
+      if (d > 6) expect(nodes.has(k)).toBe(false);
+    }
   });
 
   it('go up with what else waits for the next draw', () => {

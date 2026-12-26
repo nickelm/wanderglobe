@@ -1097,9 +1097,10 @@ export class ForestLayer {
 
   /** Drops the trees of the tiles a walk added to the world reaches; they are placed anew. */
   dropNear(walks: WalkTiles): void {
-    for (const key of this.building.keys()) if (walks.touchesPart(key)) this.building.delete(key);
+    for (const key of this.building.keys())
+      if (walks.touchesKey(key, TREE_SPLIT)) this.building.delete(key);
     for (const [key, tile] of this.tiles)
-      if (walks.touchesPart(key)) {
+      if (walks.touchesKey(key, TREE_SPLIT)) {
         this.dispose(tile);
         this.tiles.delete(key);
       }

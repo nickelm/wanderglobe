@@ -2,8 +2,9 @@
  * What it takes to bring newly laid trails up the peaks into the world view (WP-2.124a): the view
  * at the foot of a trail as the app draws it (tools/benchScene.ts), settled without the trails near
  * `PLACE`, takes them by `WorldScene.addWalks`; the same view then sets its whole world again
- * (`terrain.setWorld`), the way there was before. For each the call's time, and the frames and the
- * time until nothing is pending; the room the trails take; and how far the two pictures differ. Env: `SEED` (1983), `PLACE`
+ * (`terrain.setWorld`), the way there was before. For each the call's time, the main thread's time in
+ * the `FRAMES` (50) frames after it at the app's own build budget, with what stands near the eye
+ * then, and the frames and the time until nothing is pending; the room the trails take; and how far the two pictures differ. Env: `SEED` (1983), `PLACE`
  * (Kyklivets), `ALONG` (m along the nearest trail, 60), `W`, `H` (640 × 320). Writes
  * `tools/out/wp2124/takeover-<seed>-<place>.json` and its pictures.
  */
@@ -50,8 +51,10 @@ it('trails brought into a view', async () => {
   s.volumetrics.skipWarmUp();
   b.setTime(benchTime(b, Math.atan2(eye.x, eye.z), 11));
   // The layers build as fast as they can: what is told is the work, not the app's share of it a frame.
+  const appBudget = s.builds.budgetMs;
   s.builds.budgetMs = 10_000;
   const LAYERS = ['terrain', 'forest', 'groundCover', 'structures', 'cities', 'fieldBoundaries'];
+  LAYERS.push('grass');
   const waits = () => LAYERS.map((k) => s[k as 'terrain'].stats.pending);
   const pending = () =>
     waits().reduce((n, v) => n + v, 0) + s.terrain.stats.waiting + s.terrain.stats.settling;
@@ -76,6 +79,43 @@ it('trails brought into a view', async () => {
     }
     return { frames: frames - 8, ms: num(performance.now() - t, 0), cpuMs: num(cpu, 0) };
   };
+  /** The first frames after a change at the app's budget: their time, and the least that stood. */
+  const FRAMES = Number(env.FRAMES ?? 50);
+  const follow = async () => {
+    s.builds.budgetMs = appBudget;
+    const stood = () => [
+      s.forest.stats.instances,
+      s.groundCover.stats.chunks,
+      s.fieldBoundaries.stats.chunks,
+    ];
+    const ms: number[] = [];
+    let grass = 0;
+    let least: number[] | null = null;
+    for (let f = 0; f < FRAMES; f++) {
+      s.observer.place(eye, heading, -12 * DEG, 4);
+      const c = performance.now();
+      s.render(1 / 60);
+      ms.push(performance.now() - c);
+      if (f === 0) grass = s.grass.stats.fieldMs;
+      least = stood().map((v, i) => Math.min(v, least?.[i] ?? v));
+      await gpu.finish();
+      await new Promise((r) => setTimeout(r, 1));
+    }
+    s.builds.budgetMs = 10_000;
+    const sorted = [...ms].sort((a, b) => a - b);
+    return {
+      firstMs: num(ms[0]!),
+      grassFirstMs: num(grass),
+      restMostMs: num(Math.max(...ms.slice(1))),
+      medianMs: num(sorted[sorted.length >> 1]!),
+      sumMs: num(
+        ms.reduce((n, v) => n + v, 0),
+        0,
+      ),
+      leastTreesCoverFields: least,
+      pendingAfter: pending(),
+    };
+  };
   const shot = async (name: string) => {
     const rgb = await b.head.readRgb();
     writeFileSync(
@@ -85,6 +125,7 @@ it('trails brought into a view', async () => {
     return rgb;
   };
   const first = await settle();
+  const usual = await follow();
   await shot('before');
   const segments = b.infra.pathSegments.count;
   const timed = (work: () => unknown) => {
@@ -102,12 +143,14 @@ it('trails brought into a view', async () => {
   const walks = timed(() => s.addWalks(trails));
   PathTables.prototype.append = take;
   const leaves = s.terrain.drawnLeaves().length;
+  const walksFrames = await follow();
   const walksSettle = await settle();
   const late = await shot('late');
   const world = timed(() => {
     s.terrain.setWorld(s.terrain.currentWorld);
     s.setInfrastructure(b.infra);
   });
+  const worldFrames = await follow();
   const worldSettle = await settle();
   const again = await shot('again');
   let off = 0;
@@ -119,13 +162,15 @@ it('trails brought into a view', async () => {
     segments: b.infra.pathSegments.count - segments,
     lists,
     first,
+    usual,
     addWalks: {
       ms: walks.ms,
       setWorldInstead: walks.gave,
       leaves,
+      frames: walksFrames,
       settle: walksSettle,
     },
-    setWorld: { ms: world.ms, settle: worldSettle },
+    setWorld: { ms: world.ms, frames: worldFrames, settle: worldSettle },
     differ: num(off / (late.length / 3), 5),
   };
   console.log(JSON.stringify(report));
