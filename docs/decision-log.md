@@ -7339,3 +7339,9 @@ A stun lengthens the fight by about its own length and lets in up to one blow mo
 **Question** (generator 42). The rule that holds a settlement's ground over high water (`SHORE_HOLD`, D-1055) also filled the coves inside a large town's reach, Giosrevo's among them. Should they come back?
 
 **Decided** 2026-12-26 (Niklas: "having water by a city is a good idea ... We need to have harbor cities of course."). The hold leaves the coast beside a town as it is where houses do not need the ground, within generator 42; and the jetty quarter for shore ports, P-068's third package, is wanted.
+
+### D-1252 · 2026-12-26 · holds · Harbors come right after the first pile village
+
+**Question** (P-068). In which order do its packages come? **Recommendation.** The first pile village, Salreiberg (WP-2.200), whose kit the harbors use; then quays and jetties for shore ports (WP-2.201); then the other pile villages, the settlements that move to dry land and the road ends (WP-2.202).
+
+**Decided** 2026-12-26 (Niklas: "Yes, build the harbor quays and jetties right after Salreiberg"). Holds as recommended.

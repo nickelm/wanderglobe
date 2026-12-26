@@ -114,3 +114,5 @@ _Done when_ a walker goes from the shore to every house without a jump or a gap;
 Niklas, 2026-12-26: "1. Yes; 2. Yes; 3. Yes; 4. Yes. As you recommend." Every suitable site becomes a pile village (1); the settlements in deep or open water move to the nearest dry land, for which the graph and the contract's digests change (2); Eroa moves with them (3); boats lie still at the landings until phase 8 (4). Decision log D-1250.
 
 And: "having water by a city is a good idea ... We need to have harbor cities of course." So the third package, the jetty quarter for shore ports, is wanted and no option; and the rule that keeps shore towns dry (generator 42) must leave the coves beside a town (D-1251). The packages are not in the build order yet.
+
+Order, Niklas, 2026-12-26: "Yes, build the harbor quays and jetties right after Salreiberg". So: Salreiberg (WP-2.200), the harbors of shore ports (WP-2.201), then the other pile villages, the move to dry land and the road ends (WP-2.202).
