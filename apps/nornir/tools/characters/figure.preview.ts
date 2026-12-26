@@ -4,6 +4,7 @@
  * to `tools/out/figures/`.
  *
  * Env: VIEWS=noon,peoples,low,shade,back,face,close,far,bare,troll,walk,effects,run,runBack,plain
+ * and armed.ready, armed.strike and armed.back (.1 and .2) for how large what is held is drawn,
  * and skins or faces at .noon, .dusk or .night for some of them (all by default); heads,
  * heads.back, heads.far and eyes are the ones to look at after a change to the textures of hair,
  * brows and eyes; bear, bear.head, bear.furs, bear.far, bear.acts, bear.fight and bear.levels a
@@ -16,8 +17,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
-import { CharacterFigure, HELD_LARGE } from '../../src/app/character/figure';
-import type { HeldLarge } from '../../src/app/character/figure';
+import { CharacterFigure } from '../../src/app/character/figure';
 import { defaultAppearance } from '../../src/game/character/appearance';
 import { FACE_SHAPES } from '../../src/game/character/face';
 import { PEOPLES } from '../../src/game/character/peoples';
@@ -178,8 +178,6 @@ const RUN: Cast[] = (['cloth', 'leather', 'mail', 'plate'] as const).flatMap((we
 
 /** What one of a shot does besides standing there. */
 export interface Doing {
-  /** How many times its real size what it holds is drawn. */
-  large?: HeldLarge;
   /** Where it faces (degrees), in place of the shot's. */
   facing?: number;
   /** How fast it goes (m/s). */
@@ -224,53 +222,38 @@ const front = (h: number, d: number, fov: number): Omit<View, 'sun'> => ({
   fov,
 });
 
-/** The sizes held things may be drawn at, side by side (D-1219): life size, large, larger, largest. */
-const SIZES: readonly HeldLarge[] = [
-  { oneHanded: 1, twoHanded: 1, bow: 1, staff: 1, shield: 1, focus: 1 },
-  { oneHanded: 1.35, twoHanded: 1.3, bow: 1.15, staff: 1.1, shield: 1.2, focus: 1.2 },
-  { oneHanded: 1.65, twoHanded: 1.55, bow: 1.25, staff: 1.2, shield: 1.35, focus: 1.35 },
-  { oneHanded: 2, twoHanded: 1.85, bow: 1.4, staff: 1.3, shield: 1.55, focus: 1.5 },
-];
-const LARGE_SHOTS: Record<string, Shot> = Object.fromEntries(
-  (
-    [
-      ['shield', { weapon: 'oneHanded', offHand: 'shield', weight: 'mail' }],
-      ['axes', { foe: { kind: 'barsark' } }],
-      ['bear', { foe: { kind: 'barsark', shaped: true } }],
-      ['wolf', { foe: { kind: 'ulvhedin', shaped: true } }],
-      ['great', { weapon: 'twoHanded', weight: 'leather', key: 'large/b' }],
-      ['maul', { weapon: 'twoHanded', weight: 'plate', key: 'large/great' }],
-      ['bow', { weapon: 'bow', weight: 'leather' }],
-      ['staff', { weapon: 'staff', weight: 'cloth' }],
-      ['troll', { people: 'troll', weapon: 'twoHanded', weight: 'leather' }],
-      ['vatte', { people: 'vatte', weapon: 'oneHanded', offHand: 'shield', weight: 'leather' }],
-    ] as [string, Partial<Cast>][]
-  ).flatMap(([name, more]) =>
-    (['ready', 'strike', 'back'] as const).map((how): [string, Shot] => {
-      const tall = more.people === 'troll' ? 1.45 : 1;
-      return [
-        `large.${name}.${how}`,
-        {
-          host: 'world',
-          cast: SIZES.map(() => ({
-            people: 'human',
-            frame: 'masculine',
-            drawn: how !== 'back',
-            key: `large/${name}`,
-            ...more,
-          })),
-          doing: SIZES.map((large) => ({
-            large,
-            facing: how === 'back' ? 25 : 200,
-            ...(how === 'strike'
-              ? { told: [{ type: 'attack', windup: 0.35, variant: 1 }], after: 0.4 }
-              : {}),
-          })),
-          view: { eye: [0, 2, -13 * tall], at: [0, 1.2 * tall, 0], fov: 13.5, sun: NOON },
-          step: 2.4 * tall,
-        },
-      ];
-    }),
+/** What each kind of held thing looks like at the size it is drawn (D-1219), at the ready and stowed. */
+const ARMED: Cast[] = (
+  [
+    ['human', { weapon: 'oneHanded', offHand: 'shield', weight: 'mail', key: 'large/shield' }],
+    ['human', { foe: { kind: 'barsark' }, key: 'large/axes' }],
+    ['human', { weapon: 'twoHanded', weight: 'leather', key: 'large/b' }],
+    ['human', { weapon: 'twoHanded', weight: 'plate', key: 'large/great' }],
+    ['human', { weapon: 'bow', weight: 'leather', key: 'large/bow' }],
+    ['human', { weapon: 'staff', weight: 'cloth', key: 'large/staff' }],
+    ['vatte', { weapon: 'oneHanded', offHand: 'shield', weight: 'leather', key: 'large/vatte' }],
+    ['dvarg', { weapon: 'twoHanded', weight: 'mail', key: 'large/dvarg' }],
+    ['human', { foe: { kind: 'ulvhedin', shaped: true }, key: 'large/wolf' }],
+    ['troll', { weapon: 'twoHanded', weight: 'leather', key: 'large/troll' }],
+  ] as [string, Partial<Cast>][]
+).map(([people, more]) => ({ people, frame: 'masculine', ...more }));
+const ARMED_SHOTS: Record<string, Shot> = Object.fromEntries(
+  [ARMED.slice(0, 5), ARMED.slice(5)].flatMap((cast, half) =>
+    (['ready', 'strike', 'back'] as const).map((how): [string, Shot] => [
+      `armed.${how}.${half + 1}`,
+      {
+        host: 'world',
+        cast: cast.map((c) => ({ ...c, drawn: how !== 'back' })),
+        doing: cast.map((): Doing =>
+          how === 'strike'
+            ? { told: [{ type: 'attack', windup: 0.35, variant: 1 }], after: 0.4 }
+            : {},
+        ),
+        view: { eye: [0, 2, -14], at: [0, 1.35, 0], fov: 14, sun: NOON },
+        facing: how === 'back' ? 25 : 200,
+        step: 2.1,
+      },
+    ]),
   ),
 );
 
@@ -358,7 +341,21 @@ const SHOTS: Record<string, Shot> = {
     step: 1.5,
     speed: 9,
   },
-  ...LARGE_SHOTS,
+  ...ARMED_SHOTS,
+  'armed.guard': {
+    host: 'world',
+    cast: ['human', 'dvarg', 'alv', 'troll'].map((people) => ({
+      people,
+      frame: 'masculine',
+      drawn: true,
+      foe: { kind: 'barsark', people },
+      key: 'large/guard',
+    })),
+    doing: [0, 1, 2, 3].map((): Doing => ({ told: [{ type: 'block', on: true }], after: 0.7 })),
+    view: { eye: [0, 2, -11], at: [0, 1.35, 0], fov: 16, sun: NOON },
+    facing: 200,
+    step: 2.1,
+  },
   plain: { host: 'plain', cast: TOWN, view: { ...front(1.6, 9, 27), sun: NOON } },
 };
 
@@ -384,7 +381,6 @@ it('draws the figures', async () => {
           shape: c.shape ?? null,
           ...cast(assets, c, i),
           stagger: i,
-          large: shot.doing?.[i]?.large ?? HELD_LARGE,
         });
         if (f.equipment.drawn) f.drive.stance = 'combat';
         return f;

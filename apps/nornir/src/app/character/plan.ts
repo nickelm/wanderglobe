@@ -14,6 +14,8 @@ import { createRig } from '../../game/animation';
 import type { Rig } from '../../game/animation';
 import { ARROW_MESH, isStrung } from './bow';
 import { SWING_ENTRIES } from './cloak';
+import { largeFor } from './large';
+import type { Large } from './large';
 import { depths, stowed } from './stow';
 import type { Appearance, BodyMeasures } from '../../game/character/appearance';
 import { buildShare, faceOf, lookParts, skinColor } from '../../game/character/appearance';
@@ -45,7 +47,7 @@ import type {
   PartCatalog,
   Slot,
 } from '../../game/items';
-import { socketedItems } from '../../game/items';
+import { itemType, socketedItems } from '../../game/items';
 
 /** The most pieces one character is merged from: rows of its block in the dye table. */
 export const MAX_PIECES = 48;
@@ -100,9 +102,9 @@ export interface MeshPiece {
   /**
    * A rigid mesh: the palette entry that carries it whole, and the matrix (column-major) that
    * takes its frame into that entry's: the bind pose for a bone, the grip for a held item. The
-   * middle of a bow's string goes with the entry `middle`.
+   * middle of a bow's string goes with the entry `middle`. A held thing is drawn `large`.
    */
-  rigid: { entry: number; matrix: number[]; middle?: number } | null;
+  rigid: { entry: number; matrix: number[]; middle?: number; large?: Large } | null;
   /** A cloak: the first of the entries its lower half hangs on. */
   swing?: number;
 }
@@ -451,7 +453,10 @@ export class Wardrobe {
       const k = (HELD_SLOTS as readonly Slot[]).indexOf(slot);
       if (k < 0) this.hang(add, parts, p, item, rig, drawn);
       else {
-        this.hang(add, parts, p, item, rig, null, rig.count + k, HELD_RANK);
+        const { weaponClass, offHandClass } = itemType(item.type) ?? {};
+        const kind = weaponClass ?? offHandClass;
+        const large = kind && largeFor(kind, people.held.size);
+        this.hang(add, parts, p, item, rig, null, rig.count + k, HELD_RANK, large);
         held.push({ slot: HELD_SLOTS[k], item, drawn, sheathed });
       }
     });
@@ -507,6 +512,7 @@ export class Wardrobe {
     socket: SocketFrame | null,
     entry = 0,
     rank = RANK.back,
+    large?: Large,
   ): void {
     const bone = socket ? rig.index(socket.bone) : entry;
     const base = socket ? times(bindMatrix(rig, bone), socketMatrix(socket)) : IDENTITY;
@@ -524,6 +530,7 @@ export class Wardrobe {
             entry: bone,
             matrix: times(base, at),
             ...(isStrung(mesh.id) ? { middle: rig.count + STRING_ENTRY } : {}),
+            ...(large ? { large } : {}),
           },
         },
         // A trim follows the open edges of cloth; a blade has none.
