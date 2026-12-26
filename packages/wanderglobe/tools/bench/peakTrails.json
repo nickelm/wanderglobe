@@ -55,7 +55,7 @@
       "pitch": 11.78,
       "height": 1.7
     },
-    "morning": false
+    "low": 35
   },
   {
     "name": "thubrast-footpath",
@@ -68,20 +68,6 @@
       "lon": -161.043318,
       "heading": 112.5,
       "pitch": -7.77,
-      "height": 1.7
-    }
-  },
-  {
-    "name": "krerowa-village",
-    "seed": "1983",
-    "at": "Rustdal",
-    "peak": "Mount Krerowa",
-    "day": 345,
-    "pose": {
-      "lat": -38.234523,
-      "lon": 108.639492,
-      "heading": 43.54,
-      "pitch": -0.17,
       "height": 1.7
     }
   },
@@ -109,6 +95,20 @@
       "lon": -55.302643,
       "heading": 292.5,
       "pitch": -4.74,
+      "height": 3
+    }
+  },
+  {
+    "name": "stust-village",
+    "seed": "1983",
+    "at": "Nigur",
+    "peak": "Mount Stust",
+    "day": 345,
+    "pose": {
+      "lat": -8.925798,
+      "lon": 143.095913,
+      "heading": 285,
+      "pitch": -2.98,
       "height": 3
     }
   }

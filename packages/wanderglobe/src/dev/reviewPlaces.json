@@ -276,6 +276,118 @@
       "look": "The long wall with its gullies, from the plain; the ground at its foot has no straight steps.",
       "cam": "-8.736181,151.658792,712.4,175.01,18.17,50.0",
       "view": "cliff3"
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.124a",
+      "date": "2026-12-26",
+      "name": "a goat path up the scree of Mount Petio",
+      "look": "The path zigzags up the far side of the gully, about 170 m off. It should be easy to follow and look worn in by feet, not painted on.",
+      "eye": {
+        "lat": -8.124736,
+        "lon": -57.236619,
+        "height": 2,
+        "heading": 279.19,
+        "pitch": -18.96
+      },
+      "trail": "Mount Petio",
+      "view": "petio-scree"
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.124a",
+      "date": "2026-12-26",
+      "name": "over the hairpins of Mount Petio",
+      "look": "The path from 2 m over the ground, high above the plain: ragged edges, a dark bank above it, loose ground below.",
+      "eye": {
+        "lat": -8.245836,
+        "lon": -57.189057,
+        "height": 2,
+        "heading": 47.5,
+        "pitch": -34.55
+      },
+      "trail": "Mount Petio",
+      "view": "petio-hairpins"
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.124a",
+      "date": "2026-12-26",
+      "name": "the path to the shoulder of Mount Petio",
+      "look": "A goat path on pale rock with one sharp turn, then a bend on up to the dark rock.",
+      "eye": {
+        "lat": -8.228772,
+        "lon": -57.178843,
+        "height": 2,
+        "heading": 195,
+        "pitch": 32.86
+      },
+      "trail": "Mount Petio",
+      "view": "petio-shoulder"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.124a",
+      "date": "2026-12-26",
+      "name": "a footpath on the side of Mount Stust",
+      "look": "On soil the trail is a wider footpath, trodden bare, along a steep slope.",
+      "eye": {
+        "lat": -9.482296,
+        "lon": 143.406133,
+        "height": 2,
+        "heading": 103.16,
+        "pitch": 11.78
+      },
+      "trail": "Mount Stust",
+      "view": "stust-footpath"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.124a",
+      "date": "2026-12-26",
+      "name": "the footpath toward Mount Thubrast",
+      "look": "The trail crosses the heath toward its mountain.",
+      "eye": {
+        "lat": -54.41985,
+        "lon": -161.043318,
+        "height": 2,
+        "heading": 112.5,
+        "pitch": -7.77
+      },
+      "trail": "Mount Thubrast",
+      "view": "thubrast-footpath"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.124a",
+      "date": "2026-12-26",
+      "name": "the trail leaves Nigur",
+      "look": "The trail to Mount Stust runs out from the village along the slope.",
+      "eye": {
+        "lat": -8.925798,
+        "lon": 143.095913,
+        "height": 3,
+        "heading": 285,
+        "pitch": -2.98
+      },
+      "trail": "Mount Stust",
+      "view": "stust-village"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.124a",
+      "date": "2026-12-26",
+      "name": "the trail meets a mountain road",
+      "look": "The trail comes down to the road from the right. None is drawn on the road, and on its gray bank it is hard to see.",
+      "eye": {
+        "lat": 21.5714,
+        "lon": -55.302643,
+        "height": 3,
+        "heading": 292.5,
+        "pitch": -4.74
+      },
+      "trail": "Mount Nosunli",
+      "view": "nosunli-road"
     }
   ]
 }

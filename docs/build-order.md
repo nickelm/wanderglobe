@@ -3148,7 +3148,7 @@ Engine, on WP-2.123, WP-2.6's parts E and F, WP-2.64c and WP-2.135. For every na
 
 A sharp turn is one of 90° or more at a radius under 1 m. The six short trails are Mount Kaarlost (seed 1983) and Mount Gomok (4), where the search stopped at its count and there may be a way it did not find, and Mount Laan (7), Mount Daal, Mount Krefu and Mount Teler (27), where the slope shuts the way. A body that walked every trail up and down was held 4 to 22 times a seed going up on the trails without such a place, and at most twice coming down. The trails near one place take 7 to 10 s on one worker; taking them into the view takes 24 to 34 ms. The new paint costs nothing that can be measured here: 3.1 and 3.3 s a frame on the software GPU, against 3.5 and 3.2 s before it, at the hairpins of Mount Petio.
 
-**To look at.** Eight places in the places list under WP-2.124a, on seeds 4 and 1983: `VIEWS=peaktrails` draws the same poses (`tools/bench/peakTrails.json`), at noon and under a low sun, and `TRAILS_DRAWN=0` draws them without the trails.
+**To look at.** Seven places in the places list under WP-2.124a, on seeds 4 and 1983: `VIEWS=peaktrails` draws the same poses (`tools/bench/peakTrails.json`), at noon and under a lower sun, and one of the map; `TRAILS_DRAWN=0` draws them without the trails.
 
 **What still looks wrong.** On gray gravel seen at a low angle a goat path is hard to follow. Hairpins and bends keep some corners when seen from 150 m and more. Where a trail crosses a road's bank it nearly disappears.
 
