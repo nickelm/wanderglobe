@@ -361,6 +361,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.205 to WP-2.206: `claude/dazzling-bohr-upjos0`, the bärsärk's _Charge_ from level 30, and one spare, 2026-12-26.
 - D-1259 to D-1262: `ccr-53dac411-bt2g4y`, how harbors are built (P-068, WP-2.201), 2026-12-26.
 - P-069, D-1263 to D-1268: `ccr-53dac411-bt2g4y`, building styles beyond the northern and western ones, 2026-12-26.
+- WP-2.209 to WP-2.212: `ccr-53dac411-bt2g4y`, the earthen kit, and style regions with their borders (P-069), 2026-12-26.
 
 ## Known Gaps
 
