@@ -9,6 +9,7 @@ import { SettlementFrame } from '../world/settlements/frame';
 import { growSettlement } from '../world/settlements/grown';
 import { packForStyle } from '../world/settlements/grown/packs';
 import { chunkField, FieldIndex, packedBuffers, packPlan } from '../world/settlements/pack';
+import type { PackedPlan } from '../world/settlements/pack';
 import { planSettlement } from '../world/settlements/plan';
 import { shoreWater } from '../world/settlements/shore';
 import type { ShoreTile } from '../world/settlements/shore';
@@ -50,9 +51,7 @@ export class CityCore {
               })
             : planSettlement(input, this.seed, { radius: this.radius, fieldSeed: this.fieldSeed }),
         );
-        this.indices.delete(plan.key);
-        this.indices.set(plan.key, new FieldIndex(plan));
-        while (this.indices.size > KEEP) this.indices.delete(this.indices.keys().next().value!);
+        this.keep(plan);
         const ms = performance.now() - t0;
         // The worker keeps its index on its own copy; the reply transfers a copy.
         const copy = { ...plan, ...cloneArrays(plan) };
@@ -61,6 +60,7 @@ export class CityCore {
           transfer: packedBuffers(copy),
         };
       }
+      if (msg.plan && !this.indices.has(msg.key)) this.keep(msg.plan);
       const index = this.indices.get(msg.key);
       if (!index)
         return {
@@ -78,6 +78,13 @@ export class CityCore {
         transfer: [],
       };
     }
+  }
+
+  /** Keeps a plan's index for its fields, without the houses and props of one that grew. */
+  private keep(plan: PackedPlan): void {
+    this.indices.delete(plan.key);
+    this.indices.set(plan.key, new FieldIndex(groundOnly(plan)));
+    while (this.indices.size > KEEP) this.indices.delete(this.indices.keys().next().value!);
   }
 
   private ground(
@@ -102,6 +109,12 @@ export class CityCore {
       },
     };
   }
+}
+
+/** A plan as its ground's fields need it. */
+export function groundOnly(plan: PackedPlan): PackedPlan {
+  const { grown: _grown, ...rest } = plan;
+  return rest;
 }
 
 function cloneArrays<T extends object>(p: T): Partial<T> {

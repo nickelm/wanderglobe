@@ -25,6 +25,9 @@ export const DEVICE_PROFILE = defineProfile(GROUND_PROFILE, 'device', {
       mapTownTexels: 1024,
       // The one GPU's tile synthesis sets the roads' pace, not the workers (D-085).
       buildWorkers: 2,
+      // Five cities at once took the page past its limit as a world opened (2026-12-26).
+      mapCitiesAhead: false,
+      plannerRest: 2,
     },
   },
 });

@@ -32,7 +32,15 @@ export type ToCityWorker =
       /** Its past from the historian; the generator's own stands in. */
       past?: SettlementPast;
     }
-  | { type: 'field'; id: number; key: string; ci: number; cj: number };
+  | {
+      type: 'field';
+      id: number;
+      key: string;
+      ci: number;
+      cj: number;
+      /** The plan's blocks and streets, for a worker started after it was made. */
+      plan?: PackedPlan;
+    };
 
 export type FromCityWorker =
   | { type: 'plan'; id: number; plan: PackedPlan; ms: number }

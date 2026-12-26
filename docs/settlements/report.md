@@ -112,7 +112,7 @@ One of the two boards in a town hangs in the guild hall. Hamlets may have a forg
 
 **Each city is known for one good:** Pevaina for ships, Naurd for saddles, Krakoz for iron, Eroa for salt and spice, Voskornby for cloth and Krenstad for books. With six cities on this seed, none shares its good with another. Three to seven houses that make it stand together, and in Naurd they gave Saddlers' Side its name.
 
-**The check.** Seed 1983 has 71 cities and towns. In 68, a test walks the game's body into the guild hall, up to the gallery and out again, and finds every place on the walking net. The other three, Eroa, Rewime and Waurailo, lie wholly in open sea and get no houses at all. That is a fault of the world graph, not of this package; P-068, on another branch, deals with it.
+**The check.** Seed 1983 has 71 cities and towns. In 68, a test walks the game's body into the guild hall, up to the gallery and out again, and finds every place on the walking net. A body of a troll's size (3.2 m high, 1.55 m across) makes the same round in the halls and inns tested since (WP-2.208). The other three, Eroa, Rewime and Waurailo, lie wholly in open sea and get no houses at all. That is a fault of the world graph, not of this package; P-068, on another branch, deals with it.
 
 ## What was built
 
