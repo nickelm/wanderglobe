@@ -7474,9 +7474,11 @@ Niklas's brief of 2026-12-24: build a thin, end-to-end historian for Nornir on s
 
 **Decision** (Niklas, 2026-12-25: "I agree with your plan"). The step on rule below the ground and fallen halls is the last one without a package number, and no feature joins it. A gap check then compares the historian with the design's phase 3; what remains is split into packages, each with a _done when_, and nothing new starts until Niklas has approved their order. New ideas become proposals and wait their turn. **Rationale.** The branch grew with each exchange and without a place in the build order.
 
-### D-1160 · 2026-12-25 · open · The order of phase 3's packages
+### D-1160 · 2026-12-25 · holds · The order of phase 3's packages
 
 **Question.** In which order does the historian's remaining work go on (D-1159)? `docs/history/phase-3-gap-check.md` compares the branch with phase 3 and proposes nine packages. **Recommendation.** Land the historian on `main`, off by default; make ten worlds the standard test; then the population prototype, because every later package about adventurers waits for it (D-165). Schools and starts, the names, the history on by default, the live record, traces in the ground and the field at world scale follow. Underground sites, canals and dams in the ground and commissions wait for phase 4; that replaces D-1145's recommendation to move the sites ahead.
+
+**Decided** 2026-12-26 (Niklas: "I approve. Let's proceed."): the order as recommended, WP-3.1 to WP-3.9 in `docs/build-order.md`; the historian merges into `main` once WP-2.124a and WP-2.174 are in; WP-3.2 starts meanwhile, since it touches only the game.
 
 ### D-1161 · 2026-12-26 · holds · Rule below the ground, and how a hall falls
 
