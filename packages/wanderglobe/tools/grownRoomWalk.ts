@@ -1,5 +1,5 @@
 /**
- * Walks a body through an enterable house (P-065, WP-2.203): in at the door, up the stair to the
+ * Walks a body through an enterable house (P-065, WP-2.207): in at the door, up the stair to the
  * gallery and down, out, then from the door to every place on the floor. Throws where it is stopped.
  */
 import { Vec3d } from '../src/core/vec3d';

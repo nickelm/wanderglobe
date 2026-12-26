@@ -3531,9 +3531,9 @@ Nornir, after WP-2.172 (P-057, D-1038). A style is chosen ahead and goes with th
 
 _Done when_: every door is reachable on foot, no buildings overlap, grade and step limits hold, equal seeds give equal plans, and `docs/settlements/report.md` shows ten settlements of seed 1983 at street level, from a rooftop and as a vista, with their counts and weak points.
 
-### WP-2.203 What a settlement offers an adventurer
+### WP-2.207 What a settlement offers an adventurer
 
-**Status 2026-12-26: built, awaits review** (`docs/settlements/report.md`, _What a settlement offers_; D-1183, D-1184, D-1186 to D-1189). Scope, on the world track: the places a game's director fills, named by what they are and never by a rule of the game.
+**Status 2026-12-26: signed off** (`docs/settlements/report.md`, _What a settlement offers_; WP-2.203 on its branch; D-1183, D-1184, D-1186 to D-1189). Scope, on the world track: the places a game's director fills, named by what they are and never by a rule of the game.
 
 - **a. Guild hall**: the house type `guildhall` with a room one can enter: a sparring floor, racks, a dais for the mayor and a place for the master trainer, a gallery. Every city and town has one; a village's hall keeps its place without a room.
 - **b. Smithies** open to the street, with the forge and the smith's place in view.

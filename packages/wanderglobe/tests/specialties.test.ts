@@ -1,4 +1,4 @@
-/** What each city is known for (WP-2.203): no neighbors alike, from the graph alone. */
+/** What each city is known for (WP-2.207): no neighbors alike, from the graph alone. */
 import { describe, expect, it } from 'vitest';
 import { rng } from '../src/core/rng';
 import type { WorldGraph } from '../src/world/graph/graph';

@@ -7186,7 +7186,7 @@ Forty fights of each over eight seeds, all won where no share is given but one o
 
 ## The grown settlements (2026-12-25)
 
-Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). The brief decides the architecture, the stages and the look; the entries below are what it left open. He signed the package off on 2026-12-26.
+Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). The brief decides the architecture, the stages and the look; the entries below are what it left open. He signed the package off on 2026-12-26, and WP-2.207 (D-1183, D-1184, D-1186 to D-1189) the same day. WP-2.207 was WP-2.203 on its branch, a number `main` took first.
 
 ### D-1170 · 2026-12-25 · holds · A settlement kit made by Blender scripts ships in the engine
 
@@ -7244,28 +7244,28 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 ### D-1183 · 2026-12-25 · holds · Guild halls get interiors
 
-**Question.** Do guild halls get interiors, as the inns have? (Niklas, 2026-12-25: "Eventually at least the town inns and maybe guild halls (training halls) should have interiors"). The inns have theirs in WP-2.190. **Recommendation.** Yes, as a package of its own after this one's sign-off. **What the code has.** A house type with an `interior` rule in its pack gets an open door, a room, its solids and an `enters` id in the game data (`grown/interior.ts`); the one room written is the inn's common room, and there is no guild hall type yet. **What it takes.** A type `guildhall` in the pack with its trade or calling, a rule for which settlements have one, and a second room: a sparring floor, racks, a dais for the trainer, a gallery. **Decision** (Niklas, 2026-12-26). Yes, together with D-1184, as WP-2.203, after WP-2.190's sign-off.
+**Question.** Do guild halls get interiors, as the inns have? (Niklas, 2026-12-25: "Eventually at least the town inns and maybe guild halls (training halls) should have interiors"). The inns have theirs in WP-2.190. **Recommendation.** Yes, as a package of its own after this one's sign-off. **What the code has.** A house type with an `interior` rule in its pack gets an open door, a room, its solids and an `enters` id in the game data (`grown/interior.ts`); the one room written is the inn's common room, and there is no guild hall type yet. **What it takes.** A type `guildhall` in the pack with its trade or calling, a rule for which settlements have one, and a second room: a sparring floor, racks, a dais for the trainer, a gallery. **Decision** (Niklas, 2026-12-26). Yes, together with D-1184, as WP-2.207, after WP-2.190's sign-off.
 
 ### D-1184 · 2026-12-26 · holds · What a settlement offers an adventurer, and where
 
-**Question** (Niklas, 2026-12-26). Cities should have a purpose, so quest givers, merchants, trainers and smiths are spread throughout. His ideas: trainers in the guild hall or in open stalls and houses round the city; the mayor in the guild hall; quests on the notice boards; repairs, armor and weapons at open smithies; merchants at market stalls. **Today.** The plan has the places: shops with a type and goods, a seller's place behind each stall, squares, gates, doors, quarters, and a notice board on the square that is a prop only. Nobody stands there and nothing says who trains or gives quests. **Recommendation.** The engine names places by what they are (a forge, a notice board, a training yard, a hall's dais); the game's director gives them roles. Every village has an inn, a board, a smith and one trainer; a town has the common trainers; a city has them all, each trade in the quarter that fits it, and a specialty from its founding reason and trades that no neighbor has. The guild hall seats the mayor and the master trainer, who point to the others. **Decision** (Niklas, 2026-12-26). Yes, as recommended. **Consequences.** WP-2.203 builds the engine's part; who stands at a place, what they sell, teach and ask, is the game track's.
+**Question** (Niklas, 2026-12-26). Cities should have a purpose, so quest givers, merchants, trainers and smiths are spread throughout. His ideas: trainers in the guild hall or in open stalls and houses round the city; the mayor in the guild hall; quests on the notice boards; repairs, armor and weapons at open smithies; merchants at market stalls. **Today.** The plan has the places: shops with a type and goods, a seller's place behind each stall, squares, gates, doors, quarters, and a notice board on the square that is a prop only. Nobody stands there and nothing says who trains or gives quests. **Recommendation.** The engine names places by what they are (a forge, a notice board, a training yard, a hall's dais); the game's director gives them roles. Every village has an inn, a board, a smith and one trainer; a town has the common trainers; a city has them all, each trade in the quarter that fits it, and a specialty from its founding reason and trades that no neighbor has. The guild hall seats the mayor and the master trainer, who point to the others. **Decision** (Niklas, 2026-12-26). Yes, as recommended. **Consequences.** WP-2.207 builds the engine's part; who stands at a place, what they sell, teach and ask, is the game track's.
 
 ### D-1185 · 2026-12-26 · holds · Windows go dark at bedtime, lanterns burn all night and light the street
 
 **Decision** (Niklas, 2026-12-26: "Turn off during the darkest hours? Street lamps and lanterns should probably stay lit"; approved before WP-2.190's sign-off). The windows' lighting level is the settlement's times a share that falls from 20:30 to 00:30, local solar time, to 8% and rises from 4:30 to 7:00 (`city/nightHours.ts`). A house's rule may stay up `late`: inns, gatehouses, shrines and, a little, halls. Lanterns follow the settlement's level alone, and the 16 nearest the eye light what is round them, within 11 m and mostly below their hoods (`city/lanternLights.ts`). **Rationale.** The pane's stored threshold already says at which level it lights, so an hour costs one factor and no rebuild. The light joins `PlanetLighting.localLight`, which every lit surface reads, and casts no shadows: it passes through a wall within its reach.
 
-### D-1186 · 2026-12-26 · holds (awaits review) · A city's specialty comes from the world graph
+### D-1186 · 2026-12-26 · holds · A city's specialty comes from the world graph
 
 **Decision.** Each city is known for one of 17 goods, chosen by how well the good suits the city's port, coast, river, terrain and latitude, and its four nearest cities never share it (`settlements/specialties.ts`). The largest city chooses first. **Departs from D-1184,** which named the founding reason and the trades: a settlement learns those only when it is planned, and a city would have to plan its neighbors to differ from them. The graph's facts are known at once and cost nothing. The specialty then heads the city's trades, so its past and its shops agree with it.
 
-### D-1187 · 2026-12-26 · holds (awaits review) · A place is two stands and a node, and its kind says what it is
+### D-1187 · 2026-12-26 · holds · A place is two stands and a node, and its kind says what it is
 
 **Decision.** A place in the game data has a stand for who comes, a stand for who keeps it where there is one, a node of the walking net, and a kind such as `forge` or `practice yard`; no kind names a role of the game (D-1184). An id is made of the kind and a count, so the same seed gives the same ids. **Consequence.** An id lasts as long as the generator's output does; a save that holds one needs care when the generator changes.
 
-### D-1188 · 2026-12-26 · holds (awaits review) · Practice yards by smithies and gates
+### D-1188 · 2026-12-26 · holds · Practice yards by smithies and gates
 
 **Decision.** Outdoor trainers get a small yard with a straw butt, a rack and a post: up to two by smithies and up to two inside gates. The shrine and the guild hall need none. **Rationale.** The place has to be seen from the street for a player to find it without a map marker.
 
-### D-1189 · 2026-12-26 · holds (awaits review) · The guild hall gets the first choice of ground
+### D-1189 · 2026-12-26 · holds · The guild hall gets the first choice of ground
 
 **Decision.** A town's guild hall is built before the houses round it and may join up to six lots; where a lot will not hold it, further lots are tried. A hall is at least 20 m long, since the body could not pass the dais in a shorter one. **Consequence.** The hall can stand a street away from the square.

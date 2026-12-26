@@ -1,5 +1,5 @@
 /**
- * What each city is known for (WP-2.203, D-1186): one good that none of its neighbors share, from
+ * What each city is known for (WP-2.207, D-1186): one good that none of its neighbors share, from
  * what the graph knows of the place, so that every plan can be told it without planning another.
  * The cities choose in the graph's order, the largest first; the same graph gives the same goods.
  */

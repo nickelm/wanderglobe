@@ -1,5 +1,5 @@
 /**
- * The rooms of the enterable houses (P-065, stage 4, and WP-2.203). The inn's common room: a hall
+ * The rooms of the enterable houses (P-065, stage 4, and WP-2.207). The inn's common room: a hall
  * open to the roof, a hearth at one end, a bar under a gallery at the other, tables and benches,
  * and a stair along the back wall up to the gallery. The guild hall: a dais before the hearth with
  * the great chair, a sparring floor in the middle, racks and practice posts under the gallery.

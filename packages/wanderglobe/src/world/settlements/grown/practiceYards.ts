@@ -1,5 +1,5 @@
 /**
- * Practice yards (P-065, WP-2.203): a few steps of free ground with posts to strike, a straw butt
+ * Practice yards (P-065, WP-2.207): a few steps of free ground with posts to strike, a straw butt
  * and a rack, by a smithy and inside a town's gate, laid before fences and gardens take the ground.
  */
 import * as exact from '../../../core/exact';

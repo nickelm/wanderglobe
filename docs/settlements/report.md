@@ -1,6 +1,6 @@
 # Report: grown settlements
 
-WP-2.190 (signed off 2026-12-26) and WP-2.203 (built 2026-12-26, awaits review), P-065. Seed 1983, branch `claude/determined-shannon-sj1739`. Nothing went to `main`.
+WP-2.190 (signed off 2026-12-26) and WP-2.207 (signed off 2026-12-26), P-065. Seed 1983. Both were built on `claude/determined-shannon-sj1739` and merged into `main` on 2026-12-26.
 
 All eight stages are built. A settlement now starts with a reason to stand where it stands, grows in eras on the drawn ground, and keeps the marks of its history. Nordic and Western settlements use the new style; the others look as before.
 
@@ -8,12 +8,12 @@ Three things to know first:
 
 - **Nobody has measured the frame rate on a GPU.** Every picture here comes from a software renderer on four cores. Draw calls and triangles are counted: a town's street takes about 75 draws and 600,000 triangles. The frame rate itself needs your machine (`npm run bench`).
 - **Your stored world is unchanged.** `GENERATOR_VERSION` stays at 41 and the contract's digests did not move. A settlement is planned when you come near it.
-- **All decisions are taken** (2026-12-26). `SettlementPast` joined the contract (D-1176). Guild halls with interiors (D-1183) and places for trainers, quests and smiths (D-1184) are built as WP-2.203, below. Four choices made on the way await your review: D-1186 to D-1189.
+- **All decisions are taken** (2026-12-26). `SettlementPast` joined the contract (D-1176). Guild halls with interiors (D-1183) and places for trainers, quests and smiths (D-1184) are built as WP-2.207, below. Four choices made on the way hold since your sign-off: D-1186 to D-1189.
 
 ## To look at it
 
-- `git switch claude/determined-shannon-sj1739`, then `npm run dev`.
-- The Places list (L) has six stops under WP-2.203, `?goto=review:0` to `?goto=review:5`: the guild hall's door and room, an open smithy, a practice yard, a notice board and a city's specialty quarter. The thirteen of WP-2.190 follow, `?goto=review:6` to `?goto=review:18`.
+- `npm run dev`.
+- The Places list (L) has six stops under WP-2.207, `?goto=review:0` to `?goto=review:5`: the guild hall's door and room, an open smithy, a practice yard, a notice board and a city's specialty quarter. The thirteen of WP-2.190 follow, `?goto=review:6` to `?goto=review:18`.
 
 ## Ten settlements
 

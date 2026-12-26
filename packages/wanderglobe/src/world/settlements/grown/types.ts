@@ -329,7 +329,7 @@ export type PlaceKind =
   | 'racks'
   | 'practice post';
 
-/** Something one comes to (WP-2.203): stood before at (x, y), looking at it. */
+/** Something one comes to (WP-2.207): stood before at (x, y), looking at it. */
 export interface Place extends Stand {
   id: string;
   kind: PlaceKind;

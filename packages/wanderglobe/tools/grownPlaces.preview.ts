@@ -1,5 +1,5 @@
 /**
- * What the recorded settlements offer (WP-2.203): a line for each with its guild hall, whether one
+ * What the recorded settlements offer (WP-2.207): a line for each with its guild hall, whether one
  * walks into it, and its places by kind, with a check that each hangs on the walking net and
  * a body's walk through the hall. Env:
  * `PATCHES` (tools/grownSites.preview.ts), `SITES=1,2`, `SPECIALTY=bows` for a city whose record

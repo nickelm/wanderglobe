@@ -1,5 +1,5 @@
 /**
- * What a settlement offers whoever comes to it (P-065, WP-2.203): notice boards, forges, stalls,
+ * What a settlement offers whoever comes to it (P-065, WP-2.207): notice boards, forges, stalls,
  * practice yards, gates and shrines, and what stands in the enterable rooms. Each place has the
  * spot where one who comes stands, facing it, a node of the walking net there, and the spot of
  * whoever keeps it. Named by what they are; what happens there is a game's to say.
