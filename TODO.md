@@ -356,6 +356,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.175, D-1125: `claude/vigilant-bohr-26kl2c`, spares for the paths laid after the start (P-058), 2026-12-25.
 - D-1226 to D-1231: `claude/vigilant-bohr-26kl2c`, spares for the dense footpaths (P-067), 2026-12-25.
 - WP-2.198: `claude/dazzling-bohr-upjos0`, part D of the classes (P-066), 2026-12-26.
+- D-1269 to D-1274: `claude/dazzling-bohr-upjos0`, whom a foe attacks, and care for a friend (P-066, part D, WP-2.198), 2026-12-26.
 - WP-2.205 to WP-2.206: `claude/dazzling-bohr-upjos0`, the bärsärk's _Charge_ from level 30, and one spare, 2026-12-26.
 - D-1259 to D-1262: `ccr-53dac411-bt2g4y`, how harbors are built (P-068, WP-2.201), 2026-12-26.
 - P-069, D-1263 to D-1268: `ccr-53dac411-bt2g4y`, building styles beyond the northern and western ones, 2026-12-26.
