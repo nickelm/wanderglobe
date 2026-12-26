@@ -76,8 +76,8 @@ function arcOf(record: HistoryRecord, realm: Realm): string {
 function causes(record: HistoryRecord, e: HistoryEvent): string[] {
   return e.because.map((c) =>
     'fact' in c
-      ? `  - because ${plain(record, c.fact, e.year)}`
-      : `  - because ${plain(record, c.how, e.year)} (${record.events[c.event].year})`,
+      ? `  - Cause: ${plain(record, c.fact, e.year)}`
+      : `  - Cause: ${plain(record, c.how, e.year)} (${record.events[c.event].year})`,
   );
 }
 

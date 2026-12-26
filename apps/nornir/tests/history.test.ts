@@ -8,12 +8,19 @@ import {
   causeText,
   checkRecord,
   Chronicle,
+  CRITERIA,
   decodeSnapshot,
+  drift,
+  driftOf,
+  empireReport,
+  empiresOf,
+  judgeWorld,
   plain,
   settlementPlan,
   simulateHistory,
   snapshotDigest,
   statsOf,
+  Timeline,
 } from '../src/history';
 
 const src = join(import.meta.dirname, '../src');
@@ -70,6 +77,59 @@ describe('a history of seed 1983', () => {
       'mine',
     ] as const)
       expect(kinds.has(kind), kind).toBe(true);
+  });
+
+  it('meets every criterion of phase 3, as the soak judges a world', () => {
+    const verdicts = judgeWorld(record, statsOf(record, snapshot), checkRecord(record));
+    for (const c of CRITERIA) expect(verdicts[c].passes, `${c}: ${verdicts[c].found}`).toBe(true);
+  });
+
+  it('gives each faction a people of weight to lead it, which its patron has worked on', () => {
+    const last = record.endYear;
+    const culture = new Timeline(record).culture.at(last);
+    const people = new Timeline(record).people(last);
+    for (const [k, d] of driftOf(record).entries()) {
+      const f = record.factions[k];
+      expect(d.culture).toBe(f.culture);
+      expect(d.by).toBeGreaterThan(0);
+      const sum = new Map<number, number>();
+      for (const r of f.regions)
+        if (culture[r] >= 0) sum.set(culture[r], (sum.get(culture[r]) ?? 0) + people[r]);
+      expect(sum.get(f.culture)! / Math.max(...sum.values())).toBeGreaterThan(0.49);
+    }
+  });
+
+  it('weighs a plague by those who were alive to die of it', () => {
+    const t = new Timeline(record);
+    for (const e of record.events) {
+      if (e.kind !== 'plague' || e.year > 1000) continue;
+      const dead = Number(/killed about ([\d,]+)/.exec(e.text)?.[1].replace(',', '') ?? 0);
+      const alive = t.people(e.year).reduce((a, b) => a + b, 0);
+      // One in twenty of the world is an event of note in any age.
+      if (dead > alive / 20) expect(e.weight, e.text).toBeGreaterThanOrEqual(0.5);
+    }
+  });
+
+  it('tells the arc of each empire: rise, peak, end and houses', () => {
+    const arcs = empiresOf(record);
+    expect(arcs.length).toBe(
+      new Set(
+        record.events
+          .filter((e) => e.kind === 'empire-proclaimed')
+          .map((e) => e.who.find((w) => w.role === 'realm')!.ref),
+      ).size,
+    );
+    expect(arcs.length).toBeGreaterThan(5);
+    for (const a of arcs) {
+      const realm = record.realms[a.realm];
+      expect(a.born).toBeLessThanOrEqual(a.proclaimed.year);
+      expect(a.peak.regions).toBe(Math.max(...realm.samples.map((s) => s.regions)));
+      expect(a.houses.reduce((n, h) => n + h.rulers, 0)).toBe(realm.rulers.length);
+    }
+    const page = empireReport(record);
+    expect(page).not.toMatch(/undefined|NaN|\{[a-z]+\/|\?/);
+    expect(page.match(/^## /gm)?.length).toBe(arcs.length);
+    expect(page.match(/^\*\*Houses/gm)?.length).toBe(arcs.length);
   });
 
   it('traces every ruin back to a cause', () => {
@@ -203,6 +263,23 @@ describe('a history of seed 1983', () => {
   it('offers deeds nobody signed', () => {
     expect(record.deeds.length).toBeGreaterThan(200);
     for (const d of record.deeds) expect(record.events[d.event].kind).toBe('deed');
+  });
+});
+
+describe('drift toward an aspect', () => {
+  const none = { zeal: 0, insularity: 0, martial: 0, trade: 0, piety: 0, openness: 0 };
+  const moved = (now: Partial<typeof none>) => ({
+    traitsAtBirth: none,
+    traits: { ...none, ...now },
+  });
+
+  it('weighs the traits the aspect bends, each the way it bends them', () => {
+    expect(drift(moved({ zeal: 0.5 }), 'fire')).toBeCloseTo(0.5);
+    // Ice makes a people keep to itself and shut to new things.
+    expect(drift(moved({ insularity: 0.3 }), 'ice')).toBeCloseTo((0.22 * 0.3) / 0.3);
+    expect(drift(moved({ openness: 0.3 }), 'ice')).toBeCloseTo((-0.08 * 0.3) / 0.3);
+    expect(drift(moved({ openness: 0.3 }), 'deep')).toBeLessThan(0);
+    expect(drift(moved({ martial: 0.9 }), 'fire')).toBe(0);
   });
 });
 
