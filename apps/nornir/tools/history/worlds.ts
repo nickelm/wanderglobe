@@ -91,6 +91,7 @@ export function soakWorlds(worlds: readonly string[]): void {
   );
 
   it('reports', () => {
+    mkdirSync(out, { recursive: true });
     const runs = readdirSync(out)
       .filter((f) => f.endsWith('.json'))
       .map((f) => JSON.parse(readFileSync(join(out, f), 'utf8')) as Judged)
