@@ -195,14 +195,14 @@ describe('the blow', () => {
     );
   });
 
-  it('lies within a sixth of its mean: 1.25 to 1.75 about 1.5', () => {
-    expect(SPREAD).toBeCloseTo(1 / 6, 12);
-    expect((1 - SPREAD) * 1.5).toBeCloseTo(1.25, 9);
-    expect((1 + SPREAD) * 1.5).toBeCloseTo(1.75, 9);
+  it('lies within a fifth of its mean for one fully trained: 1 to 1.5 about 1.25', () => {
+    expect(SPREAD).toBeCloseTo(1 / 5, 12);
+    expect((1 - SPREAD) * 1.25).toBeCloseTo(1, 9);
+    expect((1 + SPREAD) * 1.25).toBeCloseTo(1.5, 9);
     const made = { weapons: ['axe'] as const, attributes: human, perSecond: 8 };
     const { damage } = weaponSwing(made, HOW);
-    expect(damage[0]).toBeCloseTo((meanBlow(made) * 5) / 6, 9);
-    expect(damage[1]).toBeCloseTo((meanBlow(made) * 7) / 6, 9);
+    expect(damage[0]).toBeCloseTo((meanBlow(made) * 4) / 5, 9);
+    expect(damage[1]).toBeCloseTo((meanBlow(made) * 6) / 5, 9);
   });
 
   it('is of a critical hit 1.1 to 2 times itself, 1.55 on average', () => {
@@ -302,14 +302,14 @@ function strikes(attempt: number, shape: string | null, seconds: number, strike 
 const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
 
 describe('the combat’s rolls', () => {
-  it('spread a blow evenly over its sixth, and Strike as wide', () => {
+  it('spread a blow evenly over its fifth, and Strike as wide', () => {
     const { auto, strike, hits, account } = strikes(1, null, 4000, true);
-    expect(account.blow).toEqual([81, 113]);
-    expect([Math.min(...auto), Math.max(...auto)]).toEqual([81, 113]);
+    expect(account.blow).toEqual([78, 116]);
+    expect([Math.min(...auto), Math.max(...auto)]).toEqual([78, 116]);
     expect(mean(auto)).toBeCloseTo(97, -0.5);
     expect(mean(strike)).toBeCloseTo(105.4, -0.5);
-    expect(Math.min(...strike)).toBeGreaterThanOrEqual(87);
-    expect(Math.max(...strike)).toBeLessThanOrEqual(123);
+    expect(Math.min(...strike)).toBeGreaterThanOrEqual(84);
+    expect(Math.max(...strike)).toBeLessThanOrEqual(127);
     expect(hits.some((h) => 'critical' in h)).toBe(false);
   });
 

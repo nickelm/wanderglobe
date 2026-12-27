@@ -3839,6 +3839,28 @@ Nornir, after WP-2.205 (P-066, part E, its core). _Files:_ `apps/nornir/src/game
 
 - **Known gaps.** The besvärjare's _Binding_ and _Companion_ have no spell yet. The base strikes of other kinds of magic wait until foes resist them. Wards, own armor, travel and curses are WP-2.213, the archer's shots WP-2.214. No foe casts. A cast has no sound. A load ends a cast and gives the mana back whole.
 
+### WP-2.215 Styles that grow, and blows steadied by training
+
+_D-1282, the melee side: Niklas, 2026-12-27: "they all scale with level. spec level will reduce variance of the hit with melee." After WP-2.206, on the game track, before WP-2.213._
+
+**Built and signed off 2026-12-27** (Niklas: "I accept your decisions and ask you to merge to main; let's go!"). D-1284 holds.
+
+- **Scope.** A style grows with its line, however early it was learned: what it adds, its wound's points, how much it slows a swing, how long it snares or stuns. A blow is drawn from a range by its bearer's training with what it holds, and a base spell's by the training in its school: the maker's 25 to 100% untrained up to 100 to 150% fully trained.
+- **Files.** `src/game/rules/training.ts` (the range), `src/game/classes/guard.ts` (`trainingWith`, `weaponRank`), `styles.ts` (`grownStyle`), `spells.ts` (`schools`), `src/game/combat/weapon.ts`, `src/game/foes/foes.ts`; `tests/training.test.ts`.
+- **Done when.** No style is weaker for having been learned early, the ranges are the maker's at its four points, and those who live by their weapons fight as they did.
+- **Measured** in 80 fights each at levels 10, 30 and 50, with the styles and the chances. The huskarl, the bärsärk and the lönnmördare win all but six of 1,440 against a draug or a rövare, as before, in the same time to within 0.7 s. Against a bärsärk of its own level a huskarl wins 69, 80, 80 (before 74, 80, 80), a bärsärk 73, 76, 80 (72, 76, 80), a lönnmördare 62, 60, 74 (63, 59, 74). Of the casters:
+
+| Fights won of 80, levels 10, 30, 50 | Draug      | Rövare     | Bärsärk    |
+| ----------------------------------- | ---------- | ---------- | ---------- |
+| Runristare, _Bolts_                 | 80, 80, 80 | 80, 80, 80 | 39, 24, 17 |
+| Runristare, _Strikes_               | 80, 80, 80 | 78, 75, 72 | 14, 12, 9  |
+| Runristare, _Binding_               | 80, 80, 80 | 65, 64, 68 | 1, 1, 2    |
+| Besvärjare, _Strikes_               | 80, 80, 80 | 77, 80, 80 | 14, 8, 9   |
+| Besvärjare, _Companion_             | 1, 1, 1    | 1, 2, 1    | 1, 0, 0    |
+| Helare, with a mace                 | 0, 0, 0    | 2, 2, 0    | 0, 0, 0    |
+
+- **Known gaps.** The besvärjare in _Companion_ cannot fight alone before its companion comes (part I), nor the helare before its spells (part F). A runristare in _Binding_ has its wards from WP-2.213 and its roots from part G.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.

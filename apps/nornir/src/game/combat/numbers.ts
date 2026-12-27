@@ -41,7 +41,8 @@ export const COMBAT = {
      * formula's part for speed (1.048) and her quickness (0.98) make up the rest.
      */
     perSecond: 25.7,
-    /** A blow lies within this share either side of its mean, uniformly: a sixth, the original's. */
+    /** A blow lies within this share either side of its mean, uniformly: a fifth, the original's for one
+     * fully trained. */
     spread: SPREAD,
     /** What is in the hands of one whose weapon nobody has named, and what empty hands count as. */
     plain: 'sword' as WeaponTypeId,

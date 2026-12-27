@@ -842,7 +842,7 @@ describe('foes: the troll that robs', () => {
     const blows = hitsOnPlayer(a);
     expect(blows.length).toBeGreaterThan(3);
     const [least, most] = f.fighter.spec.swing!.damage;
-    expect([Math.round(least), Math.round(most)]).toEqual([163, 229]);
+    expect([Math.round(least), Math.round(most)]).toEqual([157, 235]);
     for (const b of blows) {
       expect(b.amount).toBeGreaterThanOrEqual(Math.round(least));
       expect(b.amount).toBeLessThanOrEqual(Math.round(most));

@@ -71,8 +71,8 @@ import type { CharacterGround, CharacterTuning } from '../character/controller';
 import { peopleById } from '../character/peoples';
 import type { People } from '../character/peoples';
 import type { Combat, CombatEvent, Fighter, FighterSpec } from '../combat';
-import { build, guardOf, PLAIN } from '../classes';
-import { attributesOf, weaponSwing } from '../rules';
+import { build, guardOf, PLAIN, trainingWith } from '../classes';
+import { attributesOf, trainedRange, weaponSwing } from '../rules';
 import type { Guard, SwingSpec, WeaponTypeId } from '../rules';
 import type { FoeEvent, FoeMood, FoeState } from './events';
 import { foeKind, kindLabel } from './kinds';
@@ -345,7 +345,8 @@ export function foeSwing(
     of && level
       ? build({ class: of, level, people: people?.id }).attributes
       : attributesOf(people?.id);
-  return weaponSwing({ weapons, attributes, perSecond }, swing);
+  const range = of && level ? trainedRange(trainingWith({ class: of, level }, weapons)) : undefined;
+  return weaponSwing({ weapons, attributes, perSecond }, { ...swing, range });
 }
 
 /**

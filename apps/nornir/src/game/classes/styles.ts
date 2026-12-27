@@ -3,17 +3,24 @@
  * (`pattern.ts`) with a name, what they add and what they do to a foe; and the shield's ten, which
  * have ranks of their own. All go with the swing.
  *
- * How strong and how long an effect is by its rank are the original's figures, read off the maker's
+ * A style grows with its line (Niklas, 2026-12-27; D-1282): what it adds and what it leaves on a foe go
+ * by how far the line is trained, however early the style was learned, and a new one is for a new
+ * opening or, at any time, the stronger. So the original has it since its version 1.38, but that there
+ * the first style of a line stays as it is. `LINE_STYLES` has each as it is when it is learned, for the
+ * plain fighter's level, and `stylesOf` as it is with its bearer.
+ *
+ * How strong and how long an effect is by the rank are the original's figures, read off the maker's
  * pages of 24 classes: 169 styles that wound, slow the swing, snare or stun. What a style adds is
  * given there in words alone (`GROWTH`), and the points for the words are ours. The names are ours.
  */
 import { WEAPON_LINE } from './lines';
-import type { LineId } from './lines';
 import type { Build } from './build';
-import { ranksAt } from './guard';
+import { shareAt } from './build';
+import { ranksAt, weaponRank } from './guard';
 import { STYLE_LINES, STYLE_RANKS } from './pattern';
 import type { Effect, Opening } from './pattern';
 import { CLASSES } from './sheets';
+import { along } from '../rules';
 import type { WeaponTypeId } from '../rules';
 
 export type StyleLineId = keyof typeof STYLE_LINES | 'shield';
@@ -53,8 +60,8 @@ export const GROWTH = { none: 0, veryLow: 13, low: 26, medium: 39, high: 58 } as
 const FATIGUE = { low: 7, medium: 10 } as const;
 
 type Steps = readonly (readonly [rank: number, value: number])[];
-const step = (steps: Steps, rank: number): number =>
-  steps.findLast(([from]) => rank >= from)?.[1] ?? steps[0][1];
+/** What a table of steps has at a rank, straight from one step to the next, in whole numbers. */
+const step = (steps: Steps, rank: number): number => Math.round(along(steps, rank));
 
 /** By rank: what a wound costs at each tick, a swing's delay in percent, the seconds of a snare and a stun. */
 const BLEED: Steps = [
@@ -273,23 +280,40 @@ export const LINE_STYLES: Readonly<Record<StyleLineId, readonly LineStyle[]>> = 
   })),
 };
 
-const WEAPON_LINES: readonly LineId[] = ['sword', 'axe', 'hammer', 'spear'];
+/** The seconds of the shield's stuns by its rank: every style of it stuns as long. */
+const SHIELD_STUN: Steps = SHIELD.filter(([, , , stun]) => stun > 0).map(([at, , , stun]) => [
+  at,
+  stun,
+]);
 
-/**
- * The styles one of a class has by its level with that in its hands. Until a player spends points
- * (D-1244) the weapon it holds has the rank of its class's best weapon line.
- */
+/** A style as it is with its line trained to `rank`. */
+export function grownStyle(style: LineStyle, rank: number): LineStyle {
+  const { does, line } = style;
+  return {
+    ...style,
+    base: style.base * shareAt(rank).blow,
+    ...(does?.kind === 'stun' && line === 'shield'
+      ? { does: { ...does, lasts: step(SHIELD_STUN, rank) } }
+      : does
+        ? { does: effect(does.kind, rank) }
+        : {}),
+  };
+}
+
+/** The styles one of a class has by its level with that in its hands, as they are with it. */
 export function stylesOf(
   of: Build,
   { weapons, shield }: { weapons: readonly WeaponTypeId[]; shield: boolean },
 ): LineStyle[] {
   const { lines } = CLASSES[of.class];
   const ranks = ranksAt(of);
-  const upTo = (line: StyleLineId, rank = 0) => LINE_STYLES[line].filter((s) => s.rank <= rank);
+  const upTo = (line: StyleLineId, rank = 0) =>
+    LINE_STYLES[line].filter((s) => s.rank <= rank).map((s) => grownStyle(s, rank));
   const held = weapons.length > 0 ? WEAPON_LINE[weapons[0]] : null;
-  const best = Math.max(0, ...WEAPON_LINES.map((l) => ranks[l] ?? 0));
   return [
-    ...(held && held in STYLE_LINES && lines.includes(held) ? upTo(held as StyleLineId, best) : []),
+    ...(held && held in STYLE_LINES && lines.includes(held)
+      ? upTo(held as StyleLineId, weaponRank(of))
+      : []),
     ...(weapons.length > 1 ? upTo('twoWeapons', ranks.twoWeapons) : []),
     ...(shield ? upTo('shield', ranks.shield) : []),
   ];
