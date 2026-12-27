@@ -3920,6 +3920,39 @@ _P-066, part E, the second of its three packages. After WP-2.215, on the game tr
 - **Look at.** `proving.html?class=mage&level=30&line=binding`: 7 for the armor, 7 again for the ward, 6 for a curse, 8 for the chant; and `?class=summoner&level=30&line=binding` for the curse on a swing.
 - **Known gaps.** A spell reaches 30 m, and by day a draug keeps within 25 m of its ruin: whoever stands farther off strikes it unpunished (D-1306). Nothing says to the eye that a ward or the armor still lies on one, but for the frame. No foe has these spells. A load ends them. A bolt, a strike or a curse of another kind cannot be resisted yet.
 
+### WP-2.214 The archer's shots, and signs for words
+
+_P-066, part E, the third of its three packages. After WP-2.213, on the game track._
+
+**Built 2026-12-27, waits for sign-off.**
+
+- **Scope.** The bågskytt's four shots and its burst of running, one version of each that grows with the bow line or the level (D-1282), by the maker's Hunter page; a draug that follows by day whoever strikes it from beyond its bounds (D-1306); and Niklas's word on the page (2026-12-27): "no line between target and caster ... show damage numbers and maybe icons to show what debuff is hit, but less full sentences."
+- **The shots.** _Shot_ from level 1 (5 s, 42 m, no cost), _Long shot_ from 2 (50 m, weak), _Power shot_ from 3 (6 s, half as much again, breaks a ward), _Close shot_ from 4 (4 s, 20 m); the last three cost 8 vigor. A shot is cast as a spell is: a step loses it, a blow may interrupt it. It strikes as a blow of the bow with the shot's points on top; armor lightens it and a shield may block it.
+- **The bow is not swung.** Up close the bågskytt shoots on or takes its sword (6), with the sword's styles.
+- **Burst of running** from level 9: 40% faster for 20 s, at 50 95% for 50 s; out of combat, every ten minutes, no cost.
+- **The page.** Curses, slows, stuns, wounds, armor, ward and speed are signs, over the struck one as they take hold and in its frame while they last. A style's part of a hit is a number alone. The streak from caster to target is gone; a shot has its arrow's short trail. Buttons, refusals and the swing's line are figures without sentences.
+- **Files.** `src/game/classes/shots.ts`, `charms.ts` (`burst`), `src/game/combat/combat.ts` (`shoots`), `casting.ts`, `src/game/foes/draug.ts`, `src/game/animation/combatDrive.ts`, `src/app/fx/`, `src/app/proving/icons.ts`, `fightHud.ts`, `styleText.ts`; `tests/shots.test.ts`.
+- **Done when.** The figures lie within a tenth of the best version of the maker's, each button does what it says, and the bågskytt can win a fight from range and finish it with the sword.
+- **Measured** in 80 fights each at levels 10, 30 and 50, begun at 20 m; the bågskytt stands still, without a companion, and "sword" draws it at 3 m.
+
+| Fights won of 80, levels 10, 30, 50 | Bow alone  | Bow, then sword |
+| ----------------------------------- | ---------- | --------------- |
+| Draug                               | 55, 59, 61 | 80, 80, 80      |
+| Rövare                              | 78, 79, 79 | 20, 20, 21      |
+| Bärsärk                             | 25, 37, 34 | 47, 67, 62      |
+| Bärsärk, from 40 m                  | 54, 64, 53 | 62, 72, 69      |
+
+The rövare backs off from a sword that does not follow, so its second column says only that the script stood still.
+
+- **Open for Niklas**, each built as recommended; their ids are reserved once WP-2.213 is on `main`:
+  - The original gives a shot's points, and does not say how the bow's own damage enters. Ours adds a whole blow of the bow. A shot then does about as much a second as a runristare's _Shard strike_ (17, 47 and 80 against 15, 47 and 84 at levels 10, 30 and 50).
+  - A shot can be blocked or miss, never evaded or parried.
+  - Shots cost vigor, 8 as in the original; vigor comes back fast enough that it seldom matters.
+  - The burst costs nothing, for the bågskytt has no mana.
+- **Left out.** Rapid fire, the elemental and poisoned arrows, the critical shot from hiding (part J), the volley (part H), the companion (part I).
+- **Look at.** `proving.html?class=archer&level=30`: 1 to 4 shoot, 6 changes bow and sword, 8 runs; `?class=mage&level=30&line=binding`: 3, 6 and 7 for the signs.
+- **Known gaps.** Not seen in motion on a GPU or a phone. The damage number shows as the arrow leaves the string, up to 0.2 s before it arrives.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.

@@ -25,7 +25,7 @@ export class Charmed {
   armor: (ArmorOver & { until: number }) | null = null;
   /** Until when a ward waits for a blow; -Infinity without one. */
   ward = -Infinity;
-  /** A travel chant's speed, on it until then. */
+  /** The speed of a travel chant, or of its own burst, on it until then. */
   travel = { speed: 1, until: -Infinity };
   /** What it sings itself, and when that goes round again. */
   chant: { spell: Spell; at: number } | null = null;
@@ -89,6 +89,9 @@ export class Charms {
         if (time < to.sluggishUntil && to.sluggish > does.share) break;
         to.sluggish = does.share;
         to.sluggishUntil = time + does.lasts;
+        break;
+      case 'burst':
+        Object.assign(charmed.travel, { speed: does.speed, until: time + does.lasts });
         break;
       case 'armor':
         charmed.armor = { factor: does.factor, absorbs: does.absorbs, until: time + does.lasts };
@@ -196,6 +199,7 @@ const SLOT_OF: Readonly<Record<Enchantment['kind'], CharmSlot>> = {
   armor: 'ward',
   ward: 'ward',
   travel: 'travel',
+  burst: 'travel',
 };
 
 /** Until when a spell's own charm lies on whom it is for (s); -Infinity where it does not. */
@@ -210,6 +214,8 @@ export function charmUntil(on: Fighter | null, does: Enchantment): number {
       return on.charmed.armor?.until ?? -Infinity;
     case 'ward':
       return on.charmed.chant?.spell.does!.kind === 'ward' ? Infinity : on.charmed.ward;
+    case 'burst':
+      return on.charmed.travel.until;
     case 'travel':
       return on.charmed.chant?.spell.does!.kind === 'travel' ? Infinity : -Infinity;
   }

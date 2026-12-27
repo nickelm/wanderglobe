@@ -28,6 +28,7 @@ import { placeCameraRelative } from '@nickelm/wanderglobe/render';
 import { strokeOf } from '../../game/animation';
 import type { AnimClip, Stroke } from '../../game/animation';
 import {
+  arrowTrace,
   CHARGE_TRACE,
   charmBurst,
   CRITICAL_COLORS,
@@ -47,6 +48,7 @@ import type {
   TraceBurst,
   TraceColors,
 } from '../../game/combat';
+import { isShot } from '../../game/classes';
 import type { SpellId } from '../../game/classes';
 import type { CharacterFigure, HeldWatcher } from '../character/figure';
 import type { HeldSlot } from '../character/plan';
@@ -751,6 +753,7 @@ export class StyleTraces {
       case 'cast': {
         const body = this.bodyOf(e.id);
         if (body) this.settle(body.feet);
+        if (isShot(e.spell)) break;
         const from = this.time - (now - e.time);
         this.spells.begin(e.id, e.target, SPELL_COLORS[e.spell], from, from + e.duration);
         break;
@@ -762,12 +765,7 @@ export class StyleTraces {
         const on = this.bodyOf(e.target);
         if (!on || !e.on || e.renewed) break;
         this.settle(on.feet);
-        const curse = e.target !== e.id;
-        const colors = SPELL_COLORS[e.spell];
-        const lands = curse
-          ? this.spells.streak(e.id, e.target, colors, this.time, this.bodyOf)
-          : this.time;
-        this.burst(charmBurst(e.spell), on, this.bodyOf(e.id), lands);
+        this.burst(charmBurst(e.spell), on, this.bodyOf(e.id), this.time);
         break;
       }
       case 'miss': {
@@ -814,15 +812,14 @@ export class StyleTraces {
     if (burst) this.burst(burst, struck, from, this.time + flies);
   }
 
-  /** A spell struck: its way there, the flash, and what a draining one brings back. */
+  /** A spell struck: its flash, and an arrow's way there. */
   private spellLands(by: string, on: string, spell: SpellId): void {
     const struck = this.bodyOf(on);
     if (!struck) return;
     this.settle(struck.feet);
-    const colors = SPELL_COLORS[spell];
-    const lands = this.spells.streak(by, on, colors, this.time, this.bodyOf);
-    this.burst(spellBurst(spell), struck, this.bodyOf(by), lands);
-    if (spell === 'drain') this.spells.streak(on, by, colors, lands + 0.12, this.bodyOf);
+    const actor = isShot(spell) ? this.actors.get(by) : undefined;
+    const flies = actor ? this.arrow(actor, arrowTrace(spell), struck, false) : 0;
+    this.burst(spellBurst(spell), struck, this.bodyOf(by), this.time + flies);
   }
 
   /** What is seen of it at `time`, a moment ahead for an arrow. */
@@ -902,9 +899,11 @@ export class StyleTraces {
     }
   }
 
-  /** An arrow is not drawn on its way; its trace is: two strands wound round the line it flies.
-   * How long it flies (s); 0 where there is no bow. */
-  private arrow(actor: TraceActor, edge: EdgeTrace, on: TraceBody): number {
+  /**
+   * An arrow is not drawn on its way; its trace is: two strands wound round the line it flies, or
+   * for a plain shot one short, straight tail. How long it flies (s); 0 where there is no bow.
+   */
+  private arrow(actor: TraceActor, edge: EdgeTrace, on: TraceBody, wound = true): number {
     const from = actor.bow(this.a);
     if (!from) return 0;
     const s = this.strand(on.feet);
@@ -926,7 +925,7 @@ export class StyleTraces {
     for (let i = 0; i <= steps; i++) {
       const u = i / steps;
       const w = u * long * 5;
-      const r = 0.085 * (1 - 0.6 * u);
+      const r = wound ? 0.085 * (1 - 0.6 * u) : 0;
       for (const [o, way] of [
         [0, -1],
         [3, 1],

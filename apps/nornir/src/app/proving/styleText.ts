@@ -54,22 +54,20 @@ export const STYLE_RULES: readonly { mode: StyleMode; name: string; title: strin
 /** The keys' part of the help line. */
 export const abilityHelp = (mode: StyleMode, casts = false): string =>
   casts
-    ? '1 to 3 cast, during a cast for the next, 4 quick cast, 5 second wind, 6 curse, 7 ward, 8 travel'
+    ? '1–4 cast · 5 second wind · 6–8 curse, ward, travel'
     : mode === 'lines'
-      ? '1 to 4 hold a style for the next swing, again to let it go, 5 second wind'
+      ? '1–4 styles · 5 second wind'
       : mode === 'swing'
-        ? '1 2 hold a style for the next swing, again to let it go, 3 second wind'
+        ? '1 2 styles · 3 second wind'
         : '1 2 3 abilities';
 
 /** What a thumb is told of the abilities' buttons. */
 export const abilityHelpTouch = (mode: StyleMode, casts = false): string =>
   casts
-    ? 'Tap a spell to cast it, standing still; during a cast it waits for the end'
-    : mode === 'lines'
-      ? 'Tap a style to hold it for the next swing, again to let it go'
-      : mode === 'swing'
-        ? 'Tap Strike or Hamstring cut to hold it for the next swing, again to let it go'
-        : 'Strike and Hamstring cut strike at once';
+    ? 'Stand still to cast'
+    : mode === 'atOnce'
+      ? 'Styles strike at once'
+      : 'Styles go with the next swing';
 
 /** The color of a style's trace, which its button and the line of the swing have too. */
 export const styleColor = (style: StyleId): string => STYLE_TRACES[style].edge!.colors.body;
@@ -128,14 +126,11 @@ export function slotLook(
       badge: '',
       short: true,
       out: false,
-      title: `${SLOT_NAMES[slot]} (${key}): nothing open now`,
+      title: facts(SLOT_NAMES[slot], key, ['not open']),
     };
   const a = combat.styleAccount(id, style.id);
   const does = effectWords(style);
-  const adds = [
-    ...(a.adds[1] > 0 ? [`adds ${a.adds[0]}–${a.adds[1]}`] : []),
-    ...(does ? [does] : []),
-  ];
+  const adds = [...(a.adds[1] > 0 ? [`+${a.adds[0]}–${a.adds[1]}`] : []), ...(does ? [does] : [])];
   const badge = !a.enough ? 'short' : a.state === 'swinging' ? 'next' : 'waits';
   return {
     name: style.name,
@@ -145,7 +140,7 @@ export function slotLook(
     badge: a.held ? badge : style.does?.kind === 'stun' ? 'stun' : does,
     short: !a.enough || dead,
     out: false,
-    title: `${style.name} (${key}): goes with your next swing, ${adds.join(', ')}, for ${a.vigor} vigor`,
+    title: facts(style.name, key, [...adds, `${a.vigor} vigor`]),
   };
 }
 
@@ -184,13 +179,8 @@ export function abilityLook(
 ): AbilityLook {
   const n = combat.n.abilities;
   const { name, vigor } = n[ability];
-  const head = `${name} (${key})`;
   if (combat.styles === 'swing' && isStyle(ability)) {
     const a = combat.styleAccount(id, ability);
-    const does = [
-      ...(a.adds[1] > 0 ? [`adds ${a.adds[0]}–${a.adds[1]}`] : []),
-      ...(ability === 'hamstring' ? ['slows'] : []),
-    ].join(' and ');
     const badge = !a.enough ? 'short' : a.state === 'swinging' ? 'next' : 'waits';
     return {
       cost: `${a.vigor}`,
@@ -198,9 +188,11 @@ export function abilityLook(
       badge: a.held ? badge : '',
       short: !a.enough || combat.get(id).dead,
       out: false,
-      title: a.held
-        ? `${head}: goes with your next swing, for ${a.vigor} vigor. Press again to let it go`
-        : `${head}: goes with your next swing and ${does}, for ${a.vigor} vigor as it lands`,
+      title: facts(name, key, [
+        a.adds[1] > 0 && `+${a.adds[0]}–${a.adds[1]}`,
+        ability === 'hamstring' && 'slows',
+        `${a.vigor} vigor`,
+      ]),
     };
   }
   const reason = combat.check(id, ability)?.reason;
@@ -213,49 +205,60 @@ export function abilityLook(
     out: OUT.includes(reason),
     title:
       ability === 'secondWind'
-        ? `${head}: ${Math.round(100 * s.heal)}% of your health back over ${s.duration} s, at once; again after ${s.cooldown} s`
-        : `${head}: strikes at once, beside the swing, for ${vigor} vigor`,
+        ? facts(name, key, [`heals ${percent(s.heal)} in ${s.duration} s`, `every ${s.cooldown} s`])
+        : facts(name, key, ['at once', `${vigor} vigor`]),
   };
 }
 
+/** What a button says when it is pointed at: its facts, and no sentence. */
+const facts = (name: string, key: string, all: readonly (string | false | undefined)[]): string =>
+  `${name} (${key}): ${all.filter(Boolean).join(' · ')}`;
+const percent = (x: number): string => `${Math.round(100 * x)}%`;
+const range = (least: number, most: number): string => `${Math.round(least)}–${Math.round(most)}`;
+
 /** How a spell's button looks and what it says (WP-2.206). */
 export function spellLook(combat: Combat, id: string, spell: Spell, key: string): AbilityLook {
-  const { casting, next } = combat.get(id);
+  const { casting, next, spec } = combat.get(id);
   const reason = combat.checkSpell(id, spell.id)?.reason;
-  const { damage, slows, drains, does: charm } = spell;
-  const does = [
-    ...(damage ? [`${damage.map(Math.round).join('–')} damage`] : []),
-    ...(charm ? [charmWords(charm)] : []),
-    ...(slows ? [`slows by ${Math.round(100 * (1 - slows.factor))}% for ${slows.lasts} s`] : []),
-    ...(drains ? [`${Math.round(100 * drains)}% of it back as health`] : []),
-  ].join(', ');
+  const { damage, slows, drains, does: charm, shot, mana, vigor } = spell;
+  // A shot is a blow of the bow besides.
+  const [least, most] = (shot && spec.swing?.damage) || [0, 0];
   return {
-    cost: spell.mana ? `${spell.mana}` : '',
+    cost: mana || vigor ? `${mana || vigor}` : '',
     held: next === spell.id || casting?.spell.id === spell.id,
     badge: next === spell.id ? 'next' : '',
     // Not while it is being cast itself, though a bolt cannot follow itself.
     short: reason !== undefined && !OUT.includes(reason) && casting?.spell.id !== spell.id,
     out: OUT.includes(reason),
-    title: `${spell.name} (${key}): ${does}, ${spell.cast ? `in ${spell.cast.toFixed(1)} s` : 'at once'}${spell.own ? '' : `, from ${Math.round(spell.range)} m`}${spell.mana ? `, for ${spell.mana} mana` : ''}${spell.waits ? `, every ${spell.waits} s` : ''}`,
+    title: facts(spell.name, key, [
+      damage && range(damage[0] + least, damage[1] + most),
+      charm && charmWords(charm),
+      slows && `slow ${percent(1 - slows.factor)}, ${slows.lasts} s`,
+      drains !== undefined && `heals ${percent(drains)}`,
+      spell.cast ? `${spell.cast.toFixed(1)} s` : 'at once',
+      !spell.own && `${Math.round(spell.range)} m`,
+      mana > 0 && `${mana} mana`,
+      vigor !== undefined && vigor > 0 && `${vigor} vigor`,
+      spell.waits !== undefined && `every ${spell.waits} s`,
+    ]),
   };
 }
 
-/** What a charm does, in words (WP-2.213). */
+/** What a charm does, in figures (WP-2.213). */
 export function charmWords(does: Enchantment): string {
-  const percent = (x: number) => `${Math.round(100 * x)}%`;
   switch (does.kind) {
     case 'curse':
-      return `${does.points} less ${does.attribute} for ${does.lasts} s`;
+      return `−${does.points} ${does.attribute}, ${does.lasts} s`;
     case 'sloth':
-      return `swings ${percent(does.share)} slower for ${Math.round(does.lasts)} s`;
+      return `−${percent(does.share)} swing speed, ${Math.round(does.lasts)} s`;
     case 'armor':
-      return `armor for yourself for ${does.lasts / 60} min${does.absorbs ? `, ${percent(does.absorbs)} less from blows` : ''}`;
+      return `+${does.factor} armor${does.absorbs ? `, absorbs ${percent(does.absorbs)}` : ''}, ${does.lasts / 60} min`;
     case 'ward':
-      return does.chant
-        ? `turns a blow for you and your friends, again every ${does.chant.every} s for ${does.chant.mana} mana; once more to end it`
-        : `turns a blow for you${does.friend ? ' and a friend near' : ''}`;
+      return `turns 1 blow, ${does.chant ? `group, again every ${does.chant.every} s for ${does.chant.mana} mana` : does.friend ? 'you and a friend' : 'you'}`;
     case 'travel':
-      return `you and your friends move ${percent(does.speed - 1)} faster until you fight; once more to end it`;
+      return `+${percent(does.speed - 1)} speed, group, out of combat`;
+    case 'burst':
+      return `+${percent(does.speed - 1)} speed, ${Math.round(does.lasts)} s, out of combat`;
   }
 }
 
@@ -265,13 +268,13 @@ export function brokenWords(how: CastEnd): string | null {
     case 'struck':
       return 'Interrupted';
     case 'moved':
-      return 'You moved: the spell is lost';
+      return 'You moved';
     case 'target':
-      return 'The target is gone';
+      return 'No target';
     case 'sight':
-      return 'Target out of sight';
+      return 'Out of sight';
     case 'facing':
-      return 'The target must be in front of you';
+      return 'Not in front of you';
     default:
       return null;
   }
@@ -298,7 +301,7 @@ export function swingLook(combat: Combat, id: string): SwingLook {
 export interface HitWords {
   /** The whole hit, one number. */
   amount: string;
-  /** Under it, the part that is the style's: `Strike +46`; empty where there is none. */
+  /** Under it, the part that is the style's, in its color: `+46`; empty where there is none. */
   part: string;
   /** The style's color, or null. */
   color: string | null;
@@ -320,7 +323,7 @@ export function hitWords(
   const name = spell
     ? spellName(spell)
     : own && ((line && lineStyle(line)?.name) ?? combat.n.abilities[own].name);
-  const part = name && style ? `${name} +${style}` : '';
+  const part = name && style ? `+${style}` : '';
   const log = [
     `${name ?? 'Blow'} ${amount}`,
     ...(style ? [`(${style} of it the style)`] : []),

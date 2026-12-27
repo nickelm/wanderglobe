@@ -17,6 +17,8 @@
  * - **A charm** (WP-2.213) is cast the same way, on oneself without a target. A curse is laid at once,
  *   whatever its caster is doing, but for being stunned; it neither breaks off a cast nor waits for one.
  *
+ * - **A shot** (WP-2.214) is drawn the same way and lands as a blow of the bow (`Combat.land`).
+ *
  * Armor does nothing against a spell, and nobody evades or blocks one. The draws come from a fork of
  * their own, so that a fight without spells rolls as it did.
  */
@@ -50,6 +52,8 @@ export interface CastingHost {
   reaches(f: Fighter, target: string | null, range: number): Refusal | null;
   /** The spell strikes: `amount` points. */
   strikes(from: Fighter, to: Fighter, amount: number, spell: Spell): void;
+  /** An arrow flies at `to`. */
+  shoots(from: Fighter, to: Fighter, shot: Spell): void;
   /** A charm takes hold. */
   enchants(from: Fighter, to: Fighter, spell: Spell): void;
   /** Whether it is singing that already, so that casting it again ends it. */
@@ -79,10 +83,13 @@ export class Casting {
     if (again > EPS || (spell.waits && f.casting?.spell.id === id))
       return { reason: 'cooldown', value: Math.max(again, 0) || spell.waits! };
     if (this.host.sings(f, spell)) return null;
-    if (spell.does?.kind === 'travel' && f.inCombat) return { reason: 'fighting' };
+    const { kind } = spell.does ?? {};
+    if ((kind === 'travel' || kind === 'burst') && f.inCombat) return { reason: 'fighting' };
+    const vigor = (f.casting?.spell.vigor ?? 0) + (spell.vigor ?? 0);
+    if (spell.vigor && f.vigor < vigor) return { reason: 'vigor', value: spell.vigor };
     if (f.mana < (f.casting?.spell.mana ?? 0) + spell.mana)
       return { reason: 'mana', value: spell.mana };
-    if (spell.cast === 0) return this.host.reaches(f, f.target, spell.range);
+    if (spell.cast === 0) return spell.own ? null : this.host.reaches(f, f.target, spell.range);
     if (f.casting) return null;
     if (time - f.movedAt < n.casting.still - EPS) return { reason: 'moving' };
     if (f.castAt - time > EPS && !f.quick) return { reason: 'interrupted', value: f.castAt - time };
@@ -182,7 +189,8 @@ export class Casting {
     f.casting = f.next = null;
     this.pay(f, spell);
     this.end(f, casting, 'done');
-    if (spell.damage) {
+    if (spell.shot) host.shoots(f, to, spell);
+    else if (spell.damage) {
       const [lo, hi] = spell.damage;
       host.strikes(f, to, lo + this.rolls.nextFloat() * (hi - lo), spell);
     } else host.enchants(f, to, spell);
@@ -191,6 +199,7 @@ export class Casting {
 
   private pay(f: Fighter, spell: Spell): void {
     f.mana -= spell.mana;
+    f.vigor = Math.max(0, f.vigor - (spell.vigor ?? 0));
     if (spell.waits) f.spellAt.set(spell.id, this.host.time + spell.waits);
   }
 

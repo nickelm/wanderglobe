@@ -5,6 +5,7 @@
 import { isAvoided } from '../combat/events';
 import type { CombatEvent } from '../combat/events';
 import type { AttackId } from '../combat/numbers';
+import { isShot } from '../classes';
 import { clamp } from './math';
 import type { AttackVariant } from './roles';
 import type { ActorDrive } from './stateMachine';
@@ -74,11 +75,17 @@ export class CombatDrive {
         break;
       case 'cast':
         drive.stance = 'combat';
-        drive.events.push({ type: 'castStart' });
+        // A shot is a bow's blow with a long wind-up: drawn, held, and let go as the cast ends.
+        if (isShot(e.spell)) {
+          if (drawsWeapon) drive.drawn = true;
+          const windup = Math.max(0, e.duration - (now - e.time));
+          drive.events.push({ type: 'attack', windup });
+        } else drive.events.push({ type: 'castStart' });
         break;
       case 'castEnd':
         // Let go, the hands fling it; broken off, they fall.
-        drive.events.push({ type: e.how === 'done' ? 'castRelease' : 'interrupt' });
+        if (e.how !== 'done') drive.events.push({ type: 'interrupt' });
+        else if (!isShot(e.spell)) drive.events.push({ type: 'castRelease' });
         break;
       case 'enchant':
         // One laid at once is flung as an instant cast; one that was cast has been let go already.

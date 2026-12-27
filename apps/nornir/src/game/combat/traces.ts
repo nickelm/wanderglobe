@@ -108,6 +108,7 @@ export const STYLE_TRACES: Readonly<Record<AbilityId, StyleTrace>> = {
   },
 };
 
+const FLETCH: TraceColors = { core: '#fffaf0', body: '#d8c7a0', rim: '#6d5a3a' };
 /** The colors of each spell: the slowing one's are the cut's that slows (WP-2.206). */
 export const SPELL_COLORS: Readonly<Record<SpellId, TraceColors>> = {
   shardStrike: { core: '#ffe9ff', body: '#cf4ae2', rim: '#56209c' },
@@ -122,7 +123,22 @@ export const SPELL_COLORS: Readonly<Record<SpellId, TraceColors>> = {
   shardArmor: { core: '#f2ffff', body: '#5cc3d6', rim: '#1d4a6b' },
   ward: { core: '#ffffff', body: '#a9c4f5', rim: '#3a4c94' },
   travel: LEAF,
+  burst: LEAF,
+  shot: FLETCH,
+  closeShot: FLETCH,
+  powerShot: { core: '#fff3d0', body: '#e8a13a', rim: '#7a4212' },
+  longShot: { core: '#f0fbff', body: '#9cc7d8', rim: '#35586b' },
 };
+
+/** What an arrow leaves behind it on its way. */
+export const arrowTrace = (spell: SpellId): EdgeTrace => ({
+  colors: SPELL_COLORS[spell],
+  width: 0,
+  line: 0.05,
+  life: 0.03,
+  dense: 0.7,
+  motes: 0,
+});
 /** The flash where a spell strikes. */
 export const spellBurst = (spell: SpellId): TraceBurst => ({
   colors: SPELL_COLORS[spell],
