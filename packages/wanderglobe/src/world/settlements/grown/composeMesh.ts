@@ -16,7 +16,7 @@ import {
   type V3,
 } from './composeTypes';
 import type { KitManifest } from './kitManifest';
-import type { Slot } from './stylePack';
+import type { RoofMaterial, Slot } from './stylePack';
 import type { House } from './types';
 import { rotate, unit, warpNormal, warpRigid, wave, type Quat } from './warp';
 
@@ -553,9 +553,9 @@ function prism(half: V3): Shape {
 /** What is left of a part in the far shell: a door or a window as a quad, a chimney as a shaft. */
 function farDetail(p: PartPlacement, kit: KitManifest | null): Loose | null {
   const { info, slot } = partOf(kit, p.part);
-  const quadOf = (w: number, h: number, z: number, s: Slot): Loose => {
+  const quadOf = (w: number, h: number, z: number, s: Slot, y = 0): Loose => {
     const g: PartGeometry = {
-      position: Float32Array.from([-w / 2, 0, z, w / 2, 0, z, w / 2, h, z, -w / 2, h, z]),
+      position: Float32Array.from([-w / 2, y, z, w / 2, y, z, w / 2, y + h, z, -w / 2, y + h, z]),
       normal: Float32Array.from([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
       color: new Float32Array(12).fill(1),
       uv: Float32Array.from([0, 0, w, 0, w, h, 0, h]),
@@ -564,6 +564,16 @@ function farDetail(p: PartPlacement, kit: KitManifest | null): Loose | null {
     };
     return loosen(g, p);
   };
+  // A massive wall's opening is a hole in its bay: its own size, at its own foot.
+  const far = info.anchors.far;
+  if (far && info.opening)
+    return quadOf(
+      info.opening[0],
+      info.opening[1],
+      0.03,
+      /door/.test(p.part) ? 'paint' : 'pane',
+      far[1],
+    );
   if (slot === 'pane') return quadOf(info.size[0] * 0.85, info.size[1] * 0.9, 0.05, 'pane');
   if (p.part.startsWith('door')) return quadOf(info.size[0] * 0.8, info.size[1] * 0.93, 0.05, slot);
   if (p.part.startsWith('chimney')) {
@@ -603,9 +613,16 @@ export interface FarBox {
   roof: string;
 }
 
+const ROOF_SLOT: Partial<Record<RoofMaterial, Slot>> = {
+  thatch: 'thatch',
+  turf: 'turf',
+  earth: 'plaster',
+  horned: 'plaster',
+};
+
 /** The numbers of the box level (beyond about 600 m), one per mass. */
 export function houseBoxes(house: House, b: HouseBuild): FarBox[] {
-  const roofSlot: Slot = b.roof === 'thatch' ? 'thatch' : b.roof === 'turf' ? 'turf' : 'shingle';
+  const roofSlot: Slot = (b.roof && ROOF_SLOT[b.roof]) ?? 'shingle';
   return b.masses.map((m) => {
     const x = (m.x0 + m.x1) / 2;
     const z = (m.z0 + m.z1) / 2;

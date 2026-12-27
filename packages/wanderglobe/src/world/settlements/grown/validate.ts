@@ -3,7 +3,7 @@
  * it names exists and nothing the grammar divides by is zero. Returns what is wrong as readable
  * lines, none for a sound pack. Tests run it on every pack; the game never needs to.
  */
-import { EXPECTED } from './grammarParts';
+import { EXPECTED, EXPECTED_MASSIVE } from './grammarParts';
 import type { KitManifest } from './kitManifest';
 import type { HouseRule, Range, RoofRule, StylePack } from './stylePack';
 import { SLOTS } from './composeTypes';
@@ -25,7 +25,18 @@ const TYPES = new Set([
   'storehouse',
   'gatehouse',
 ]);
-const EXTRAS = new Set(['counter', 'sign', 'barn door', 'forge', 'wheel', 'ridge lamp']);
+const EXTRAS = new Set([
+  'counter',
+  'sign',
+  'barn door',
+  'forge',
+  'wheel',
+  'ridge lamp',
+  'shop front',
+  'awning',
+  'bench',
+  'lamp',
+]);
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 
 /** What is wrong with a pack; with its kit's manifest also which parts the kit lacks. */
@@ -43,7 +54,7 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
   };
   const part = (where: string, id: string | undefined) => {
     if (id === undefined) return;
-    if (!EXPECTED[id]) say(where, `the grammar knows no part ${id}`);
+    if (!EXPECTED[id] && !EXPECTED_MASSIVE[id]) say(where, `the grammar knows no part ${id}`);
     else if (kit && !kit.parts[id]) say(where, `the kit has no part ${id}`);
   };
 
@@ -81,6 +92,32 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
     part(`${type}.lowerDoor`, h.lowerDoor);
     part(`${type}.dormer`, h.dormer);
     for (const e of h.extras) if (!EXTRAS.has(e)) say(`${type}.extras`, `no such gear ${e}`);
+    const massive = (kind: string) => kind === 'mud' || kind === 'brick';
+    for (const w of [...(h.walls ?? []), ...(h.upperWalls ?? [])])
+      if (massive(w.part) !== !!pack.massive) say(`${type}.walls`, `${w.part} in such a pack`);
+    for (const k of ['stair', 'beams'] as const)
+      if (h[k] !== undefined) number(`${type}.${k}`, h[k], 0, 1);
+    if (h.setback) {
+      number(`${type}.setback.chance`, h.setback.chance, 0, 1);
+      range(`${type}.setback.share`, h.setback.share, 0.1);
+    }
+    if (h.domes) {
+      number(`${type}.domes.chance`, h.domes.chance, 0, 1);
+      range(`${type}.domes.size`, h.domes.size, 1);
+    }
+    if (h.court) {
+      const c = h.court;
+      for (const k of ['chance', 'apart', 'shade'] as const)
+        number(`${type}.court.${k}`, c[k], 0, 1);
+      number(`${type}.court.arcade`, c.arcade ?? 0, 0, 1);
+      for (const k of ['back', 'side'] as const) range(`${type}.court.${k}`, c[k], 2);
+      range(`${type}.court.sides`, c.sides, 0);
+      part(`${type}.court.gate`, c.gate);
+      for (const id of c.gear) part(`${type}.court.gear`, id);
+    }
+    const flat = (h.roof ?? []).every(([m]) => pack.roofs[m]?.terrace);
+    if ((h.court || h.setback || h.stair || h.domes) && !(flat && pack.massive))
+      say(`${type}.roof`, 'courts, terraces and domes need massive walls under flat roofs');
     if (h.interior && (h.ground < 3.4 || h.length[0] < 14))
       say(`${type}.interior`, 'too small to enter');
   };
@@ -90,6 +127,12 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
     number(`${m}.pitch`, q.pitch, 0, 1.2);
     number(`${m}.eaves`, q.eaves, 0, 1.5);
     number(`${m}.gable`, q.gable, 0, 1.5);
+    if (q.terrace) {
+      part(`${m}.terrace`, q.terrace.parapet);
+      part(`${m}.terrace`, q.terrace.corner);
+      number(`${m}.terrace.height`, q.terrace.height, 0.3, 1.6);
+      if (q.pitch > 0) say(`${m}.pitch`, 'a terrace is flat');
+    }
     if (q.parts) for (const id of Object.values(q.parts)) part(`${m}.parts`, id);
     if (q.slot && !SLOTS.includes(q.slot)) say(`${m}.slot`, 'no such slot');
     for (const c of q.tints ?? []) if (!HEX.test(c)) say(`${m}.tints`, c);

@@ -17,7 +17,10 @@ import {
   type Draft,
   type Run,
 } from './composeDraft';
-import { rectOf, SIDES, type Level, type Mass, type Side } from './grammarMasses';
+import { bareCorner, bareStretches } from './grammarCourts';
+import { massesOf, rectOf, SIDES, type Level, type Mass, type Side } from './grammarMasses';
+import { layMassive } from './composeMassive';
+import type { Slot } from './stylePack';
 import { quatOfAxes, UPRIGHT, type Quat } from './warp';
 
 /** A piece of wall on one story, with the stretches of it that are taken. */
@@ -31,6 +34,10 @@ export interface WallPiece {
   taken: [number, number][];
   /** No opening at all: a party wall. */
   blank: boolean;
+  /** Whole bays of a massive wall that hold an opening, by their middle along the run. */
+  holes: { s: number; width: number; part: string; index: number }[];
+  /** It looks on its house's own court. */
+  inner: boolean;
 }
 
 /** The main door as it stands on its wall. */
@@ -54,8 +61,47 @@ export const free = (p: WallPiece, a: number, b: number): boolean =>
 export const standing = (d: Draft): boolean =>
   d.house.state !== 'burnt' && d.house.state !== 'ruined';
 
+/** The walls of blocks that lean on each other, between the rounded corners that stand free. */
+function massivePieces(d: Draft): WallPiece[] {
+  const r = d.rng.fork('bays');
+  const all = massesOf(d.shape);
+  const c = d.pack.massive!.corner;
+  const out: WallPiece[] = [];
+  for (const mass of all)
+    mass.levels.forEach((level, story) => {
+      const y = level.y0 + 0.1;
+      for (const side of SIDES)
+        for (const [lo, hi] of bareStretches(all, mass, side, y)) {
+          const alongX = side === 'front' || side === 'back';
+          const other = side === 'front' || side === 'right' ? 1 : -1;
+          const round = (end: number) =>
+            alongX ? bareCorner(all, mass, end, other, y) : bareCorner(all, mass, other, end, y);
+          const [a, b] = alongX ? [level.x0, level.x1] : [level.z0, level.z1];
+          const from = lo < a + 0.01 && round(-1) ? lo + c : lo;
+          const to = hi > b - 0.01 && round(1) ? hi - c : hi;
+          const run = runOf(level, side, from, to);
+          if (run.length < 0.05) continue;
+          const mid = onRun(run, run.length / 2, 0, 0.3);
+          const q = d.shape.court;
+          out.push({
+            run,
+            mass,
+            level,
+            story,
+            bays: baysOf(run.length, d.bay, r.chance(0.5)),
+            taken: [],
+            blank: mass.sides[side] === 'party',
+            holes: [],
+            inner: !!q && mid[0] > q.x0 && mid[0] < q.x1 && mid[2] > q.z0 && mid[2] < q.z1,
+          });
+        }
+    });
+  return out;
+}
+
 /** Every free stretch of wall of the house, story by story. */
 function piecesOf(d: Draft): WallPiece[] {
+  if (d.pack.massive) return massivePieces(d);
   const { main, wing } = d.shape;
   const r = d.rng.fork('bays');
   const out: WallPiece[] = [];
@@ -69,6 +115,8 @@ function piecesOf(d: Draft): WallPiece[] {
       bays: baysOf(run.length, d.bay, r.chance(0.5)),
       taken: [],
       blank: mass.sides[run.side] === 'party',
+      holes: [],
+      inner: false,
     });
   };
   for (const mass of wing ? [main, wing] : [main])
@@ -102,11 +150,17 @@ function block(d: Draft, pieces: WallPiece[]): void {
   }
 }
 
-const WALL_PART: Record<Level['kind'], string> = {
+/** The slot a kind of wall is painted by. */
+export const slotOf = (kind: Level['kind']): Slot =>
+  kind === 'log' ? 'board' : kind === 'mud' || kind === 'brick' ? 'plaster' : kind;
+
+export const WALL_PART: Record<Level['kind'], string> = {
   board: 'wall-board-bay',
   plaster: 'wall-plaster-bay',
   log: 'wall-log-bay',
   stone: 'wall-stone-bay',
+  mud: 'wall-mud-bay',
+  brick: 'wall-brick-bay',
 };
 
 /** The part that fills a bay, and the width it was made for. */
@@ -125,7 +179,7 @@ function wallPart(d: Draft, level: Level, story: number, half: boolean): string 
 const clearOf = (d: Draft, wall: string): number => Math.max(0, d.part(wall).info.max[2] - 0.065);
 
 /** How high a wall still stands at a bay, 0..1, in a house that fire or time has opened. */
-function remains(d: Draft, story: number, r: Rng): number {
+export function remains(d: Draft, story: number, r: Rng): number {
   if (standing(d)) return 1;
   if (story > 0) return 0;
   if (d.house.state === 'burnt') return r.range(0.18, 0.62);
@@ -145,7 +199,7 @@ function bayTint(d: Draft, r: Rng): Tints | undefined {
 }
 
 /** Breaks a bay off at a slant and gives what stands the thickness a whole wall hides. */
-function broken(d: Draft, p: WallPiece, b: Bay, share: number, r: Rng): number[] {
+export function broken(d: Draft, p: WallPiece, b: Bay, share: number, r: Rng): number[] {
   const { run, level } = p;
   const top = level.y0 + level.h * share;
   const slant = r.range(-0.3, 0.3);
@@ -157,9 +211,9 @@ function broken(d: Draft, p: WallPiece, b: Bay, share: number, r: Rng): number[]
   const [s0, s1] = [b.at - b.width / 2, b.at + b.width / 2];
   const h0 = Math.max(0.05, top - (slant * b.width) / 2 - 0.03);
   const h1 = Math.max(0.05, top + (slant * b.width) / 2 - 0.03);
-  const thick = 0.24;
+  const thick = d.pack.massive ? 0.45 : 0.24;
   const q = (s: number, y: number, off: number) => onRun(run, s, y, off);
-  const slot = level.kind === 'log' ? 'board' : level.kind;
+  const slot = slotOf(level.kind);
   const o = { cut: 0, shade: 0.75 };
   const y = level.y0;
   d.face(
@@ -211,16 +265,11 @@ function openBays(d: Draft, p: WallPiece, door: MainDoor): Bay[] {
     // Two jambs and the wall over the opening.
     const jamb = (width - door.width) / 2;
     const slab = (s: number, w: number, y0: number, y1: number) =>
-      d.box(
-        'wall',
-        p.level.kind === 'log' ? 'board' : p.level.kind,
-        onRun(p.run, s, (y0 + y1) / 2, -0.11),
-        [
-          Math.abs(p.run.ax[0]) * (w / 2) + Math.abs(p.run.out[0]) * 0.11,
-          (y1 - y0) / 2,
-          Math.abs(p.run.ax[2]) * (w / 2) + Math.abs(p.run.out[2]) * 0.11,
-        ],
-      );
+      d.box('wall', slotOf(p.level.kind), onRun(p.run, s, (y0 + y1) / 2, -0.11), [
+        Math.abs(p.run.ax[0]) * (w / 2) + Math.abs(p.run.out[0]) * 0.11,
+        (y1 - y0) / 2,
+        Math.abs(p.run.ax[2]) * (w / 2) + Math.abs(p.run.out[2]) * 0.11,
+      ]);
     slab(left + jamb / 2, jamb, y, y + h);
     slab(left + width - jamb / 2, jamb, y, y + h);
     slab(door.s, door.width, y + door.height, y + h);
@@ -235,7 +284,7 @@ function openBays(d: Draft, p: WallPiece, door: MainDoor): Bay[] {
 }
 
 /** The rotation of a corner part whose walls run to −x and −z, for the corner facing (sx, sz). */
-function cornerTurn(sx: number, sz: number): Quat {
+export function cornerTurn(sx: number, sz: number): Quat {
   if (sx > 0) return sz > 0 ? UPRIGHT : quatOfAxes([0, 0, -1], [0, 1, 0], [1, 0, 0]);
   return sz > 0
     ? quatOfAxes([0, 0, 1], [0, 1, 0], [-1, 0, 0])
@@ -244,6 +293,34 @@ function cornerTurn(sx: number, sz: number): Quat {
 
 const SIDE_X = (sx: number): Side => (sx > 0 ? 'right' : 'left');
 const SIDE_Z = (sz: number): Side => (sz > 0 ? 'front' : 'back');
+
+/** The rounded corners of a massive house, each filled by one part from the ground to its roof. */
+function roundCorners(d: Draft): void {
+  const r = d.rng.fork('posts');
+  const all = massesOf(d.shape);
+  for (const mass of all)
+    mass.levels.forEach((l, story) => {
+      for (const sx of [-1, 1])
+        for (const sz of [-1, 1]) {
+          if (!bareCorner(all, mass, sx, sz, l.y0 + 0.1)) continue;
+          const at = (y: number): V3 => [sx > 0 ? l.x1 : l.x0, y, sz > 0 ? l.z1 : l.z0];
+          const id = story ? 'corner-upper' : 'corner-post';
+          const share = standing(d) ? 1 : story ? 0 : r.range(0.3, 0.9);
+          if (share > 0)
+            d.put(
+              id,
+              at(l.y0),
+              cornerTurn(sx, sz),
+              [1, (l.h * share) / d.part(id).info.size[1], 1],
+              r,
+            );
+          if (story) continue;
+          const { drop } = d.shape;
+          const foot = d.part('plinth-corner').info.size[1];
+          d.put('plinth-corner', at(-drop), cornerTurn(sx, sz), [1, drop / foot, 1], r);
+        }
+    });
+}
 
 function corners(d: Draft): void {
   const r = d.rng.fork('posts');
@@ -301,6 +378,12 @@ function bases(d: Draft, pieces: WallPiece[]): DoorAnchor[] {
   for (const p of pieces) {
     if (p.story > 0) continue;
     const { run } = p;
+    if (p.inner) {
+      // Only its top looks over the court's floor.
+      for (const b of p.bays)
+        d.onWall('plinth-bay', run, b.at, -0.4, { width: b.width, height: 0.4 }, r);
+      continue;
+    }
     skirt(d, run, plinth.max[2]);
     if (drop < TALL) {
       for (const b of p.bays)
@@ -332,7 +415,7 @@ function bases(d: Draft, pieces: WallPiece[]): DoorAnchor[] {
           { width: b.width, height: rest / rows },
           r,
         );
-      if (p === low && i !== at && drop > 1.9 && b.width > 1.7 && r.chance(0.55))
+      if (!d.pack.massive && p === low && i !== at && drop > 1.9 && b.width > 1.7 && r.chance(0.55))
         d.onWall(
           'window-small',
           run,
@@ -357,6 +440,7 @@ function lowPiece(d: Draft, pieces: WallPiece[]): WallPiece | null {
     if (
       p.story === 0 &&
       !p.blank &&
+      !p.inner &&
       p.run.side === side &&
       (!best || p.run.length > best.run.length)
     )
@@ -397,7 +481,7 @@ function lowerDoor(d: Draft, p: WallPiece, height: number, r: Rng, doors: DoorAn
 }
 
 /** A plain stone face under the base, deep enough that no slope shows daylight under a house. */
-function skirt(d: Draft, run: Run, off: number): void {
+export function skirt(d: Draft, run: Run, off: number): void {
   const y1 = -d.shape.drop + 0.02;
   const y0 = y1 - skirtOf(d.house);
   const a = onRun(run, -off * 0.5, 0, off * 0.5);
@@ -406,6 +490,29 @@ function skirt(d: Draft, run: Run, off: number): void {
     cut: 0,
     shade: 0.75,
   });
+}
+
+/** The place nearest to `s` where a door clears a stair along its wall and looks into the court. */
+function clearPlace(d: Draft, p: WallPiece, s: number, edge: number): number {
+  const { run } = p;
+  const { stair, court, ranges } = d.shape;
+  const along = (c: number) =>
+    run.ax[0] !== 0 ? (c - run.x) * run.ax[0] : (c - run.z) * run.ax[2];
+  const shut: [number, number][] = [];
+  if (stair?.side === run.side && massesOf(d.shape)[stair.mass] === p.mass)
+    shut.push([
+      Math.min(along(stair.foot), along(stair.head)),
+      Math.max(along(stair.foot), along(stair.head)),
+    ]);
+  // Rooms that stand apart along the court's sides would hide it.
+  if (court) for (const m of ranges) shut.push([along(rectOf(m).x0), along(rectOf(m).x1)]);
+  const clear = (q: number) =>
+    q >= edge &&
+    q <= run.length - edge &&
+    shut.every(([a, b]) => q + edge <= a + 1e-6 || q - edge >= b - 1e-6);
+  if (clear(s)) return s;
+  const spots = shut.flatMap(([a, b]) => [a - edge, b + edge]).filter(clear);
+  return spots.sort((q, t) => Math.abs(q - s) - Math.abs(t - s))[0] ?? s;
 }
 
 /** Chooses the main door's place: off the middle in a small house, in the middle of a grand one. */
@@ -441,6 +548,25 @@ function mainDoor(d: Draft, pieces: WallPiece[]): MainDoor | null {
   }
   if (near === Infinity) s = Math.max(half, Math.min(p.run.length - half, s));
   const [ow, oh] = info.opening ?? [info.size[0] * 0.7, info.size[1] * 0.88];
+  if (d.pack.massive) {
+    const edge = info.size[0] / 2 + 0.05;
+    const at = clearPlace(d, p, Math.max(edge, Math.min(p.run.length - edge, s)), edge);
+    const { court, front } = d.shape;
+    const k = p.level.h / info.size[1];
+    const part = hole(d, p, at, d.rule.door, r);
+    const anchor: DoorAnchor = {
+      at: onRun(p.run, at, 0),
+      out: p.run.out,
+      width: ow,
+      height: oh * k,
+      // The gate is the way in from the street.
+      main: !court,
+      ground: court ? court.floor : -front,
+      open: false,
+      part,
+    };
+    return { piece: p, s: at, width: ow, height: oh * k, anchor };
+  }
   const fit = Math.min(1, (p.level.h - 0.02) / info.size[1], (p.run.length - 0.2) / info.size[0]);
   const w = info.size[0] * fit;
   p.taken.push([s - w / 2 - 0.12, s + w / 2 + 0.12]);
@@ -476,6 +602,15 @@ function mainDoor(d: Draft, pieces: WallPiece[]): MainDoor | null {
       part,
     },
   };
+}
+
+/** Sets a whole bay with an opening in a massive wall; returns its placement. */
+export function hole(d: Draft, p: WallPiece, s: number, part: string, r: Rng): number {
+  const width = d.part(part).info.size[0];
+  const index = d.onWall(part, p.run, s, p.level.y0, { height: p.level.h }, r);
+  p.holes.push({ s, width, part, index });
+  p.taken.push([s - width / 2, s + width / 2]);
+  return index;
 }
 
 export const porchId = (d: Draft): string =>
@@ -623,6 +758,11 @@ export function composeWalls(
   const doors = door ? [door.anchor] : [];
   reservePorch(d, door);
   doors.push(...bases(d, pieces));
+  // A massive wall is laid last, when its openings are known (`composeWindows`).
+  if (d.pack.massive) {
+    roundCorners(d);
+    return { pieces, door, doors };
+  }
   wallBays(d, pieces, door);
   corners(d);
   jetties(d);
@@ -632,7 +772,8 @@ export function composeWalls(
 
 /** Second pass, after the features have taken their places: the windows. */
 export function composeWindows(d: Draft, w: Walls): void {
-  windows(d, w.pieces);
+  if (d.pack.massive) layMassive(d, w.pieces);
+  else windows(d, w.pieces);
 }
 
 /** A porch keeps the wall it covers clear of windows. */

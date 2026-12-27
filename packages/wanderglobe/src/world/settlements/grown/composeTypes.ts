@@ -201,6 +201,25 @@ export interface HouseStand {
   facing: V3;
 }
 
+/** An open room in a block's wall (build frame, m): what its solid must leave free. */
+export interface HouseNiche {
+  /** The block, by `masses`; the side it opens to; from where to where along it (x or z). */
+  mass: number;
+  side: 'front' | 'back' | 'left' | 'right';
+  from: number;
+  to: number;
+  deep: number;
+  /** The height of its head over the floor. */
+  head: number;
+}
+
+/** Where a body steps on to an outside stair, its landing, and a place on the terrace beside it. */
+export interface HouseStair {
+  foot: V3;
+  landing: V3;
+  terrace: V3;
+}
+
 export interface HouseBuild {
   type: HouseType;
   state: HouseState;
@@ -225,7 +244,13 @@ export interface HouseBuild {
   /** What stands before or beside the walls as a body meets it: porches, steps, posts, lean-tos. */
   outside: HouseSolid[];
   /** What masonry stands under: the record's rectangle less a lean-to (build frame). */
-  base: { x0: number; x1: number; z0: number; z1: number };
+  base: { x0: number; x1: number; z0: number; z1: number; top?: number };
+  /** The open ground of a house with a court, its side rooms not taken off (build frame, m). */
+  court?: { x0: number; x1: number; z0: number; z1: number; floor: number };
+  /** The stair outside up to the terrace on a roof. */
+  stair?: HouseStair;
+  /** Open rooms in the blocks' walls. */
+  niches?: HouseNiche[];
   /** Whether its front is open under a lean-to, for the street to look into. */
   bay: boolean;
   /** Places outside where someone stands at work, in the straight frame. */

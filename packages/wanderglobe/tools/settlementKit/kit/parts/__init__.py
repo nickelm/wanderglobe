@@ -15,6 +15,12 @@ GROUPS = {
           "defense_palisade", "defense_walls"],
 }
 
+# The families of each kit. A build loads one kit's alone, so that two kits may use one part id.
+KITS = {
+    "medieval-north": [m for g in GROUPS.values() for m in g],
+    "earthen-courts": ["earthen.walls", "earthen.openings", "earthen.roofs", "earthen.court", "earthen.trade"],
+}
+
 
 def load(only=None, strict=True):
     """Import the families. Not strict, a module that fails is reported and left out, so that one

@@ -9,9 +9,10 @@ import type { Rng } from '../../../core/rng';
 import { NEAR, skirtOf, type DoorAnchor, type SignAnchor, type V3 } from './composeTypes';
 import { baysOf, facing, onRun, OUT, runOf, UP, type Draft, type Run } from './composeDraft';
 import { onSlope, spansOf, type Roofs } from './composeRoof';
-import { free, porchId, standing, type MainDoor, type Walls } from './composeWalls';
+import { composeTerraces } from './composeTerraces';
+import { free, hole, porchId, standing, type MainDoor, type Walls } from './composeWalls';
 import { PORCH_ROOM } from './stylePack';
-import { SIDES, type LeanTo } from './grammarMasses';
+import { massesOf, SIDES, type LeanTo } from './grammarMasses';
 import { cross, quatMul, quatOfAxes, rotate, turn, type Quat } from './warp';
 
 /** Points on parts that later follow the bend: a placement and a point in its frame. */
@@ -28,7 +29,7 @@ export interface Features {
 }
 
 /** The collision boxes the kit gives a part, stood where the part stands (yaw by quarter turns). */
-function partSolids(d: Draft, index: number, what: string): boolean {
+export function partSolids(d: Draft, index: number, what: string): boolean {
   const p = d.parts[index]!;
   const { info } = d.part(p.part);
   if (!info.solids?.length) return false;
@@ -58,9 +59,17 @@ function partSolids(d: Draft, index: number, what: string): boolean {
 const RISER = 0.19;
 const TREAD = 0.3;
 
-/** Stone steps from `top` down to the ground, starting `off` m before the wall. */
-function steps(d: Draft, run: Run, s: number, width: number, off: number, ground: number): void {
-  const drop = -ground;
+/** Steps from `top` (the floor) down to the ground, starting `off` m before the wall. */
+export function steps(
+  d: Draft,
+  run: Run,
+  s: number,
+  width: number,
+  off: number,
+  ground: number,
+  top = 0,
+): void {
+  const drop = top - ground;
   if (drop < 0.06) return;
   const r = d.rng.fork('steps');
   if (off === 0 && drop <= 0.52 && d.part('stoop-steps').real) {
@@ -80,14 +89,14 @@ function steps(d: Draft, run: Run, s: number, width: number, off: number, ground
   // Risers counted so that the last one steps onto the floor.
   const n = Math.max(1, Math.ceil(drop / RISER - 0.05));
   for (let i = 1; i < n; i++) {
-    const y = -(i * drop) / n;
+    const y = top - (i * drop) / n;
     const o0 = off + (i - 1) * TREAD - (i === 1 ? 0.05 : 0.02);
     const o1 = off + i * TREAD;
     const w = width / 2 + 0.05 * i;
     const base = ground - 0.5;
     const c = onRun(run, s, (y + base) / 2, (o0 + o1) / 2);
     const half = across(run, w, (y - base) / 2, (o1 - o0) / 2);
-    d.box('step', 'stone', c, half, { chamfer: 0.04 });
+    d.box('step', d.pack.massive ? 'plaster' : 'stone', c, half, { chamfer: 0.04 });
     d.solid('step', 'step', run, s - w, s + w, o0, o1, base, y);
   }
 }
@@ -352,7 +361,7 @@ function chimneys(d: Draft, f: Features): void {
 }
 
 /** A free stretch of the ground floor's front that takes `width`, nearest to `near`. */
-function place(
+export function place(
   w: Walls,
   width: number,
   near: number,
@@ -436,9 +445,38 @@ function gear(d: Draft, w: Walls, f: Features): void {
       ramp(d, at.piece.run, at.s, info.size[0], front);
     }
   }
+  if (standing(d)) streetGear(d, w, r);
   if (extras.includes('forge') && standing(d)) forge(d, w, r, f);
   if (extras.includes('wheel') && standing(d)) wheel(d, r);
   if (extras.includes('ridge lamp') && standing(d)) ridgeLamp(d, r, f);
+}
+
+/** What a massive wall has to the street: an open shop with an awning over it, a bench to sit on. */
+function streetGear(d: Draft, w: Walls, r: Rng): void {
+  const { extras } = d.rule;
+  const near = w.door?.s ?? 0;
+  if (extras.includes('shop front')) {
+    const at = place(w, d.part('shop-front-bay').info.size[0], near + 2.6, ['front']);
+    if (at) {
+      const k = hole(d, at.piece, at.s, 'shop-front-bay', r);
+      partSolids(d, k, 'counter');
+      if (extras.includes('awning')) {
+        const { size } = d.part('awning-cloth').info;
+        const y = at.piece.level.h * 0.98 - size[1];
+        d.onWall('awning-cloth', at.piece.run, at.s, y, { off: 0.03 }, r);
+      }
+    }
+  }
+  if (extras.includes('bench') && !d.shape.court && d.shape.front < 0.6) {
+    const wide = d.part('bench-mud').info.size[0];
+    const at = place(w, wide, near - 2.4, ['front']);
+    if (at)
+      partSolids(
+        d,
+        d.onWall('bench-mud', at.piece.run, at.s, -d.shape.front, { off: 0.04 }, r),
+        'bench',
+      );
+  }
 }
 
 /** A stone ramp up to a wide door. */
@@ -578,7 +616,7 @@ function hang(d: Draft, w: Walls, f: Features): void {
   const r = d.rng.fork('sign');
   const { door } = w;
   const { run } = door.piece;
-  const doorWidth = d.part(d.rule.door).info.size[0];
+  const doorWidth = d.pack.massive ? door.width + 0.7 : d.part(d.rule.door).info.size[0];
   const wide = d.rule.porch === 'wide' ? d.part(porchId(d)).info.size[0] : doorWidth;
   // On the side of the door that has room for it.
   let side = r.chance(0.5) ? 1 : -1;
@@ -662,7 +700,7 @@ function hang(d: Draft, w: Walls, f: Features): void {
 function remains(d: Draft): void {
   if (standing(d)) return;
   const r = d.rng.fork('remains');
-  for (const m of d.shape.wing ? [d.shape.main, d.shape.wing] : [d.shape.main]) {
+  for (const m of massesOf(d.shape)) {
     const l = m.levels[0]!;
     d.face([l.x0, 0.01, l.z1, l.x1, 0.01, l.z1, l.x1, 0.01, l.z0, l.x0, 0.01, l.z0], 'earth', {
       cut: 0,
@@ -721,7 +759,8 @@ export function composeFeatures(d: Draft, w: Walls, roofs: Roofs): Features {
   leanTo(d);
   dormers(d, roofs);
   chimneys(d, f);
-  hang(d, w, f);
+  const gate = d.shape.roof.rule.terrace && standing(d) ? composeTerraces(d, w, f) : null;
+  hang(d, gate ? { ...w, door: gate } : w, f);
   remains(d);
   return f;
 }

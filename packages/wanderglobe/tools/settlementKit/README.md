@@ -1,6 +1,6 @@
 # The settlement kit
 
-Scripts that build the parts of a style pack's houses, fences and walls: `kit/parts/*.py` in, `assets/kits/medieval-north.glb` and `src/data/settlements/medieval-north.kit.json` out (P-065). Every shape is our own, made here from beams, sheets and stones with seeded wobble. Nothing is downloaded, and nothing imitates another work. No runes, no readable signs, no crosses, no real emblems.
+Scripts that build the parts of a style pack's houses, fences and walls: `kit/parts/*.py` in, `assets/kits/<kit>.glb` and `src/data/settlements/<kit>.kit.json` out (P-065). There are two kits, `medieval-north` and `earthen-courts` (P-069, [below](#the-earthen-kit)); what follows describes the northern one, and its conventions hold for both. Every shape is our own, made here from beams, sheets and stones with seeded wobble. Nothing is downloaded, and nothing imitates another work. No runes, no readable signs, no crosses, no real emblems.
 
 The look in one line: low timber houses that have settled into the ground, under roofs too big for them.
 
@@ -11,6 +11,7 @@ Blender 5.3.1 is used as a Python module (`pip install bpy`); a Blender binary w
 | What                                                     | Command                                                                              |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | The whole kit into the repository                        | `python tools/settlementKit/build.py`                                                |
+| The earthen kit                                          | add `--kit earthen-courts`                                                           |
 | Look at some parts or a family, writing nothing          | `python tools/settlementKit/build.py --only door-basket,bases --sheet /tmp/s`        |
 | All three LODs side by side, and black shapes on the sky | add `--lods`, `--silhouette`                                                         |
 | The engine's own material textures in the pictures       | once `node tools/settlementKit/tones.mjs /tmp/tones`, then add `--tones /tmp/tones`  |
@@ -206,3 +207,55 @@ Ids are kebab-case and shared with `src/world/settlements/grown/grammarParts.ts`
 | `props_training`   | great-chair     | 0.95 × 1.6 × 0.8 | 190/56/16   | the high seat on a guild hall's dais; `seat`                           |
 
 Trees, hedges and flowers are the engine's own (`tree-*`, `field-hedge`).
+
+## The earthen kit
+
+`kit/parts/earthen/`, WP-2.209. It draws on the mud building of the Sahel, the Maghreb, Persia and Central Asia: thick walls of plastered or bare brick, roof poles left long, flat roofs lived on, walled courts, plain domes. It leaves out places of worship and their forms (minarets, prayer niches, the pegged fronts of the great mud mosques, saints' tombs), masks, script, tile and the ornament of known schools. The row of small hollows over a great door is our own.
+
+It differs from the northern kit in this:
+
+- **Openings are holes.** A door, a window, a shop front or an open room is a whole bay of wall, 2.4 m wide, with its hole 0.4 m deep or more. The grammar lays it in place of a blind bay. The anchor `far` is the foot of the opening, which the shell seen from afar draws as a flat quad.
+- **Corners are round.** Wall runs stop `CORNER` (0.35 m) before an outer corner, and `corner-post`, `corner-upper`, `plinth-corner` and a parapet's corner fill it, their origin on the corner itself.
+- **Walls swell at the foot** by `FLARE` (0.1 m) over 1.1 m. Every bay has its joint vertices at the heights of `mud.heights`, so any two meet.
+- **One slot for all masonry.** Mud is `plaster`; `stone` would take the color of the settlement's rock.
+- **The stair, roofs and court floor** are drawn by the grammar (`composeTerraces.ts`), not by parts.
+
+| Module     | Part                      | Size (m)          | Triangles  |
+| ---------- | ------------------------- | ----------------- | ---------- |
+| `court`    | bench-mud                 | 1.8 × 0.46 × 0.55 | 40/12/8    |
+| `court`    | court-wall-bay            | 2.4 × 2.1 × 0.36  | 80/20/6    |
+| `court`    | court-wall-post           | 0.52 × 2.3 × 0.52 | 110/35/12  |
+| `court`    | gate-mud                  | 2.4 × 2.9 × 0.6   | 420/166/46 |
+| `court`    | jars-mud                  | 1.3 × 0.85 × 0.7  | 403/162/72 |
+| `court`    | lean-to-bay               | 2.4 × 2.4 × 2.4   | 396/76/4   |
+| `court`    | oven-mud                  | 1.2 × 1.05 × 1.2  | 238/67/5   |
+| `openings` | arcade-mud-bay            | 2.4 × 3 × 2       | 198/76/18  |
+| `openings` | door-mud-bay              | 2.4 × 3 × 0.45    | 402/96/14  |
+| `openings` | door-mud-great-bay        | 2.4 × 3 × 0.45    | 486/168/16 |
+| `openings` | shop-front-bay            | 2.4 × 3 × 0.9     | 1011/96/18 |
+| `openings` | undercroft-door-bay       | 2.4 × 2.4 × 0.45  | 302/96/14  |
+| `openings` | wall-mud-upper-window-bay | 2.4 × 2.8 × 0.45  | 362/84/18  |
+| `openings` | wall-mud-vent-bay         | 2.4 × 3 × 0.45    | 250/66/18  |
+| `openings` | wall-mud-window-bay       | 2.4 × 3 × 0.45    | 344/82/18  |
+| `roofs`    | dome-mud                  | 4 × 1.75 × 4      | 520/180/36 |
+| `roofs`    | parapet-corner            | 0.35 × 0.8 × 0.35 | 72/32/12   |
+| `roofs`    | parapet-horn              | 0.35 × 1.2 × 0.35 | 72/32/12   |
+| `roofs`    | parapet-mud-bay           | 2.4 × 0.8 × 0.3   | 58/22/6    |
+| `roofs`    | roof-vent                 | 0.6 × 0.85 × 0.6  | 153/36/8   |
+| `roofs`    | spout-wood                | 0.2 × 0.18 × 0.85 | 42/26/10   |
+| `trade`    | anvil                     | 0.7 × 0.75 × 0.4  | 69/44/34   |
+| `trade`    | awning-cloth              | 2.4 × 0.6 × 1.5   | 216/72/12  |
+| `trade`    | forge-hood                | 2.4 × 3.6 × 1.6   | 87/83/36   |
+| `trade`    | lantern-bracket           | 0.4 × 0.6 × 0.5   | 76/55/28   |
+| `trade`    | sign-bracket              | 0.12 × 0.9 × 1    | 72/24/12   |
+| `walls`    | beam-ends-bay             | 2.4 × 0.3 × 0.42  | 64/28/2    |
+| `walls`    | corner-post               | 0.35 × 3 × 0.35   | 32/8/2     |
+| `walls`    | corner-upper              | 0.35 × 2.8 × 0.35 | 32/8/2     |
+| `walls`    | plinth-bay                | 2.4 × 0.6 × 0.45  | 16/4/2     |
+| `walls`    | plinth-corner             | 0.35 × 0.6 × 0.35 | 8/4/2      |
+| `walls`    | plinth-tall-bay           | 2.4 × 2.4 × 0.45  | 16/4/2     |
+| `walls`    | wall-brick-bay            | 2.4 × 3 × 0.45    | 552/24/2   |
+| `walls`    | wall-mud-bay              | 2.4 × 3 × 0.45    | 32/8/2     |
+| `walls`    | wall-mud-half             | 1.2 × 3 × 0.45    | 16/4/2     |
+| `walls`    | wall-mud-upper-bay        | 2.4 × 2.8 × 0.45  | 32/8/2     |
+| `walls`    | wall-mud-worn-bay         | 2.4 × 3 × 0.45    | 168/16/2   |

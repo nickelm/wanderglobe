@@ -10,6 +10,8 @@ import { partOf, type GrammarPart } from './grammarParts';
 import type { Rect, Shape, Side } from './grammarMasses';
 import {
   BOTH,
+  type HouseNiche,
+  type HouseStair,
   type HouseStand,
   type BoxPiece,
   type Clip,
@@ -116,6 +118,8 @@ export class Draft {
   readonly clips: Clip[] = [];
   readonly outside: HouseSolid[] = [];
   readonly stands: HouseStand[] = [];
+  stair: HouseStair | null = null;
+  readonly niches: HouseNiche[] = [];
 
   constructor(
     readonly house: House,

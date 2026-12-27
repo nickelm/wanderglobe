@@ -13,8 +13,9 @@ import { composeFar } from './composeFar';
 import { composeFeatures, type Anchored } from './composeFeatures';
 import { composeRoofs, planRoofs, spansOf } from './composeRoof';
 import type { HouseBuild, MassBox, PartPlacement, V3 } from './composeTypes';
-import { composeWalls, composeWindows, standing } from './composeWalls';
-import { rectOf, shapeOf, type Shape } from './grammarMasses';
+import { composeWalls, composeWindows, slotOf, standing } from './composeWalls';
+import { massesOf, rectOf, shapeOf, type Shape } from './grammarMasses';
+import { COURT_LINE, type Court } from './grammarCourts';
 import { composeInterior } from './interior';
 import type { KitManifest } from './kitManifest';
 import type { StylePack } from './stylePack';
@@ -62,6 +63,9 @@ export function composeHouse(
     outside: d.outside,
     stands: d.stands,
     base: baseOf(house, shape),
+    ...(shape.court ? { court: courtOf(shape.court) } : {}),
+    ...(d.stair ? { stair: d.stair } : {}),
+    ...(d.niches.length ? { niches: d.niches } : {}),
     bay: shape.leanTo?.side === 'front',
     soot: sootOf(house),
     drop: shape.drop,
@@ -76,6 +80,13 @@ export function composeHouse(
 
 /** The house's rectangle without the ground under a lean-to, which stands on posts. */
 function baseOf(house: House, shape: Shape): HouseBuild['base'] {
+  // Under a court the masonry ends below its floor.
+  if (shape.foot) {
+    const { court, foot } = shape;
+    const e = court ? COURT_LINE : 0;
+    const rect = { x0: foot.x0 + e, x1: foot.x1 - e, z0: foot.z0 + e, z1: foot.z1 - e };
+    return court ? { ...rect, top: court.floor - 0.06 } : rect;
+  }
   const b = {
     x0: -house.halfLength,
     x1: house.halfLength,
@@ -88,6 +99,12 @@ function baseOf(house: House, shape: Shape): HouseBuild['base'] {
   else if (l?.side === 'right') b.x1 -= l.depth;
   else if (l) b.x0 += l.depth;
   return b;
+}
+
+/** The open ground of a court, from wall to wall. */
+function courtOf(c: Court): HouseBuild['court'] {
+  const { x0, x1, z0, z1, floor } = c;
+  return { x0: x0 + 0.66, x1: x1 - 0.66, z0, z1: z1 - 0.66, floor };
 }
 
 /** Where a rigid part stands on the bent house: its own frame's origin and rotation. */
@@ -165,7 +182,7 @@ function wingBend(shape: Shape, sag: number, most: number): WarpParams['wing'] {
 
 function footprints(shape: Shape): number[][] {
   const out: number[][] = [];
-  for (const m of shape.wing ? [shape.main, shape.wing] : [shape.main]) {
+  for (const m of massesOf(shape)) {
     const r = m.levels[0]!;
     // z runs against v: the front edge comes first, so that the ring is counterclockwise.
     out.push([r.x0, -r.z1, r.x1, -r.z1, r.x1, -r.z0, r.x0, -r.z0]);
@@ -174,9 +191,9 @@ function footprints(shape: Shape): number[][] {
 }
 
 function masses(d: Draft): MassBox[] {
-  const { main, wing, drop } = d.shape;
+  const { drop } = d.shape;
   const up = standing(d);
-  return (wing ? [main, wing] : [main]).map((m) => {
+  return massesOf(d.shape).map((m) => {
     const r = up ? rectOf(m) : m.levels[0]!;
     const { kind } = m.levels[m.levels.length - 1]!;
     const y1 = up ? m.eaves : m.levels[0]!.h * 0.4;
@@ -189,7 +206,7 @@ function masses(d: Draft): MassBox[] {
       y1,
       ridge: m.ridge,
       top: up ? m.top : y1,
-      wall: kind === 'log' ? 'board' : kind,
+      wall: slotOf(kind),
     };
   });
 }

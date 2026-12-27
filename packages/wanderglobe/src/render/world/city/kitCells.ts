@@ -132,7 +132,7 @@ export interface HouseShape {
   /** 0..1. */
   soot: number;
   /** What its masonry stands under (build frame); absent, the record's rectangle. */
-  base?: { x0: number; x1: number; z0: number; z1: number };
+  base?: { x0: number; x1: number; z0: number; z1: number; top?: number };
   moss: number;
   /** The room one can enter, and what lights it. */
   room?: LitRoom | null;
@@ -604,7 +604,8 @@ function stoneColors(hex: string, value: number): SlotColors {
  */
 export function foundation(house: House, depth: number, base?: HouseShape['base']): KitMesh[] {
   const inset = 0.08;
-  const top = -0.06;
+  // Under a court it ends below the open ground.
+  const top = base?.top ?? -0.06;
   const low = Math.min(0, house.lowZ - house.floorZ) - (house.footing ?? depth);
   const under = (u: number, v: number, hu: number, hv: number) =>
     boxMesh(

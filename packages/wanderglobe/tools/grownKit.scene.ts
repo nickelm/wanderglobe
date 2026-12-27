@@ -31,6 +31,7 @@ import { LandShading } from '../src/render/world/terrain/landShading';
 import { MATERIAL } from '../src/workers/materialKit';
 import { RockKind } from '../src/world/geology/rocks';
 import { SettlementFrame } from '../src/world/settlements/frame';
+import { PACKS } from '../src/world/settlements/grown/packs';
 import type {
   GrownPlan,
   GrownStreet,
@@ -40,6 +41,7 @@ import type {
   RetainingRun,
   StairFlight,
 } from '../src/world/settlements/grown/types';
+import { sampleHouse } from './grownHouseSamples';
 
 /** The plain's height over the sphere (m), and a soft roll over it. */
 export const PLAIN = 40;
@@ -110,7 +112,7 @@ interface Laid {
 }
 
 /** A plan of what is given, everything the layer does not read left empty. */
-export function planOfParts(p: Laid): GrownPlan {
+export function planOfParts(p: Laid, pack = 'medieval-north'): GrownPlan {
   const streets = p.streets ?? [];
   return {
     key: 'stage',
@@ -118,7 +120,7 @@ export function planOfParts(p: Laid): GrownPlan {
     streets: streets.map((s) => ({ points: s.points })),
     buildings: [],
     grown: {
-      pack: 'medieval-north',
+      pack,
       past: {
         founded: 700,
         presentYear: 1200,
@@ -221,6 +223,69 @@ export function stageTown(rows = 5, length = 190, fence = 'fence-wattle'): Grown
   return planOfParts({ houses, props, streets, lanterns, hearths });
 }
 
+/**
+ * One street of a pack's houses, every type of it once or more, at the sizes its rules ask for:
+ * for a pack that no town uses yet. Homes and shops are repeated between the great houses.
+ */
+export function stageStreet(id: string, surface: GrownStreet['surface'] = 'dirt'): GrownPlan {
+  const pack = PACKS[id]!;
+  const rows: HouseType[][] = [
+    'cottage townhouse shop farmhouse workshop townhouse inn cottage smithy storehouse barn'.split(
+      ' ',
+    ) as HouseType[],
+    'shop townhouse farmhouse cottage guildhall shop townhouse shrine cottage hall mill shed gatehouse'.split(
+      ' ',
+    ) as HouseType[],
+  ];
+  const houses: House[] = [];
+  const lanterns: number[] = [];
+  const HALF = 2.6;
+  const wind = (x: number) => 1.6 * Math.sin(x / 31);
+  rows.forEach((row, k) => {
+    const side = k ? -1 : 1;
+    let x = -86;
+    for (const type of row.filter((t) => pack.houses[t])) {
+      const i = houses.length;
+      const h = sampleHouse(pack, type, 11 + i, { wealth: 0.2 + 0.75 * hash01(i, 3) });
+      x += h.halfLength;
+      const y = wind(x) + side * (HALF + 0.5 + h.halfWidth);
+      const front = roll(x, y - side * h.halfWidth);
+      const plinth = pack.houses[type]!.plinth;
+      Object.assign(h, { id: `stage/building/${i}`, plot: i, x, y, angle: side > 0 ? 0 : Math.PI });
+      Object.assign(h, { floorZ: front + plinth, frontZ: front });
+      const corners = [-1, 1].flatMap((a) =>
+        [-1, 1].map((b) => roll(x + a * h.halfLength, y + b * h.halfWidth)),
+      );
+      h.lowZ = Math.min(front, ...corners);
+      houses.push(h);
+      if (i % 3 === 0) lanterns.push(x, y - side * (h.halfWidth + 0.4), h.floorZ + 2.2);
+      x += h.halfLength + 0.5 + 0.9 * hash01(i, 2);
+    }
+  });
+  // The layer hides a far cell that lies wholly before its band, and with it the shadows its shells
+  // cast; a shed in each quarter, out of the pictures, keeps the cells wide enough.
+  for (const [x, y] of [
+    [250, 250],
+    [250, -250],
+    [-250, 250],
+    [-250, -250],
+  ] as const) {
+    const i = houses.length;
+    const h = sampleHouse(pack, 'shed', i);
+    const z = roll(x, y);
+    houses.push({ ...h, id: `stage/building/${i}`, plot: i, x, y, floorZ: z, lowZ: z, frontZ: z });
+  }
+  const points: number[] = [];
+  for (let x = -96; x <= 96; x += 6) points.push(x, wind(x));
+  return planOfParts({ houses, lanterns, streets: [{ points, halfWidth: HALF, surface }] }, id);
+}
+
+/** A point of a house's build frame on the plan. */
+export function planPoint(h: House, x: number, z: number): [number, number] {
+  const [c, s] = [Math.cos(h.angle), Math.sin(h.angle)];
+  return [h.x + c * x + s * z, h.y + s * x - c * z];
+}
+
 /** A kit and its manifest from the disk, or null where the package has none by that name. */
 export function readKit(id: string): { kit: Kit; manifest: KitManifest } | null {
   const url = kitUrl(id);
@@ -260,6 +325,7 @@ export class KitStage {
   /** The eye's height over the ground (m). */
   private above = 0;
   private readonly plain: Mesh;
+  private people: Mesh | null = null;
   private readonly at: Vec3d;
   /** The ground's height at the middle (m). */
   private readonly level: number;
@@ -269,6 +335,8 @@ export class KitStage {
     post = true,
     /** The ground's height over the sphere (m) at (x, y). */
     private readonly ground: (x: number, y: number) => number = roll,
+    /** What the plain is covered with: grass, or bare earth. */
+    private readonly cover: 'leaf' | 'earth' = 'leaf',
   ) {
     this.level = ground(0, 0);
     renderer.toneMapping = AgXToneMapping;
@@ -383,6 +451,7 @@ export class KitStage {
     lighting.atmosphere.bakeSky(this.renderer);
     this.updateLayer();
     this.plain.position.set(this.at.x - this.eye.x, this.at.y - this.eye.y, this.at.z - this.eye.z);
+    this.people?.position.copy(this.plain.position);
     const height = (this.renderer.domElement as { height?: number }).height ?? 540;
     this.effects.update(this.renderer, {
       eye: this.eye,
@@ -413,7 +482,7 @@ export class KitStage {
           slopeOf(this.ground, x, y),
           x,
           y,
-          SLOT_INDEX.leaf,
+          SLOT_INDEX[this.cover],
           1,
         );
     for (let j = 0; j + 1 < n; j++)
@@ -422,10 +491,49 @@ export class KitStage {
         out.triangle(a, a + 1, a + n + 1);
         out.triangle(a, a + n + 1, a + n);
       }
+    const colors = slotColors({ leaf: '#6F7C45', earth: '#A48A60' });
+    return this.meshOf(out, colors);
+  }
+
+  /** People of 1.8 m, for scale, at (x, y, z) triples of the plan. */
+  addPeople(at: number[]): void {
+    const out = new PlanMesh({ x: 0, y: 0, half: 3000, z: this.level, frame: this.frame });
+    const N = 10;
+    const form: [number, number, number][] = [
+      [0, 0.2, 0],
+      [0.9, 0.15, 0],
+      [1.42, 0.23, 0],
+      [1.5, 0.07, 0],
+      [1.56, 0.07, 1],
+      [1.62, 0.115, 1],
+      [1.72, 0.115, 1],
+      [1.8, 0.0, 1],
+    ];
+    for (let k = 0; k < at.length; k += 3) {
+      let prev: number[] = [];
+      for (const [up, r, head] of form) {
+        const ring = Array.from({ length: N + 1 }, (_, i) => {
+          const a = (2 * Math.PI * i) / N;
+          const [c, s] = [Math.cos(a), Math.sin(a)];
+          const p = out.at(at[k]! + r * c, at[k + 1]! + r * s * 0.75, at[k + 2]! + up);
+          return out.vertex(p, [c, 0, -s], a, up, head ? SLOT_INDEX.post : SLOT_INDEX.cloth);
+        });
+        for (let i = 0; i < N && prev.length; i++) {
+          out.triangle(prev[i]!, prev[i + 1]!, ring[i + 1]!);
+          out.triangle(prev[i]!, ring[i + 1]!, ring[i]!);
+        }
+        prev = ring;
+      }
+    }
+    this.people = this.meshOf(out, slotColors({ cloth: '#55636F', post: '#6A4B36' }));
+    this.scene.add(this.people);
+  }
+
+  private meshOf(out: PlanMesh, colors: ReturnType<typeof slotColors>): Mesh {
     const w = new CellWriter();
     const o = this.at;
     w.add(out.finish(), planBasis(this.frame, 0, 0, this.level, 0, [o.x, o.y, o.z]), {
-      colors: slotColors({ leaf: '#6F7C45' }),
+      colors,
       lit: 0,
       seed: 1,
       material: MATERIAL.none,

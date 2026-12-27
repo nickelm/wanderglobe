@@ -7988,3 +7988,9 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (D-1253). WP-2.202's cure removed the raised tables beside the falls but gave the tallest fall a wider black edge, so it is left out. What next? **Recommendation.** WP-2.216: cover the wedges with rock first, which changes no ground and needs no new world version; shape the cut's end exactly only if that falls short.
 
 **Decided** 2026-12-27 (Niklas: "Yes, sign off on WP-2.202 and merge to main"). Holds as recommended.
+
+## Earthen houses (2026-12-27)
+
+### D-1268 · 2026-12-27 · open · The look of the earthen houses
+
+**Question** (WP-2.209, D-1263). Does the look of the first earthen houses pass, so that towns may be planned with them (WP-2.210)? **As built.** Thick plastered walls with soft corners in ochre, umber and pale straw; doors in faded blue, green and red-brown; beam ends, parapets and roof terraces that an outside stair may reach; courts with a wall and a gate; plain domes on low roofs only. The shrine is a plain walled court with an open arcade and a lamp, without dome, tower or niche. Corners drawn up to blunt horns and a row of small hollows over great doors are our own motifs. No wind catchers, no rooms behind the doors but the arcades, and no wheel at the mill. **Recommendation.** Yes, with burnt and ruined houses that break down as earth does, and a worn patch in several shapes, mended before the towns.
