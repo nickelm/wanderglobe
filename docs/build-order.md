@@ -3814,7 +3814,7 @@ Nornir, after WP-2.205 (P-066, part E, its core). _Files:_ `apps/nornir/src/game
 
 **Done when:** the runristare and the besvärjare have mana and cast their base spells by level and those of the one line they train by its ranks, at the original's damage, cost and time; a step or a stun breaks a cast, and a blow may; _Quick Cast_ is theirs alone, every 15 s; the proving ground has it on a keyboard and a phone; tests; `npm run check` passes.
 
-**Built 2026-12-27, awaits sign-off.** D-1275 to D-1282 are open, with recommendations; D-1283 holds. Niklas's corrections of 2026-12-27 are in: base spells and line spells, one version of each that grows, and casters that never strike with the staff.
+**Built and signed off 2026-12-27** (Niklas: "Accept as recommended, sign off on WP-2.206, merge and proceed"). D-1275 to D-1283 hold. His corrections are in: base spells and line spells, one version of each that grows, and casters that never strike with the staff.
 
 - **The rule.** A cast needs its target ahead, in sight and within 30 m, and a caster that stands still. It pays its mana as it ends. A blow of a foe of one's own level breaks it with a chance of 65%, and none begins for 3 s; past half the cast it still ends, and the 3 s come after it. Armor and evasion do nothing against a spell.
 - **The spells** (`docs/proposals/P-066-spell-lists.md`). Both have the same base strike; the runristare has a base bolt from 5. Its lines give a heavier strike (_Strikes_), a slowing one (_Binding_) or a heavier bolt (_Bolts_); the besvärjare's _Strikes_ give the draining one. Bolts go 37.5 m and each comes again after 20 s.

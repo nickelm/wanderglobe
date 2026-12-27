@@ -7630,37 +7630,53 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decided** 2026-12-27 (Niklas: "I will accept 1274"). Holds, with his correction: "stun and mezz and root will stop you from charging. This means you cannot have a pending root once charge ends." Whoever is stunned, asleep or rooted cannot begin it. A plain slow ends as it begins; that is ours, by the same reasoning.
 
-### D-1275 · 2026-12-27 · open · How far a spell goes, and what the spells are called
+### D-1275 · 2026-12-27 · holds · How far a spell goes, and what the spells are called
 
 **Question** (WP-2.206). The original's strikes go 1,500 of its units, which is over 60 m by its running speed and ours. **Today** 30 m, so that a bolt, a quarter farther, still finds its target within the 40 m of Tab. The names are ours: _Shard strike_, _Heavy strike_, _Slowing strike_, _Draining strike_, _Shard bolt_ and _Great bolt_, after the schools of the shards (P-030). **Recommendation:** as built.
 
-### D-1276 · 2026-12-27 · open · When a blow interrupts a cast
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.206, merge and proceed"). Holds as recommended.
+
+### D-1276 · 2026-12-27 · holds · When a blow interrupts a cast
 
 **Question** (WP-2.206). In the original the chance goes by the two levels alone; no figure is given. The wait of 3 s after it, and that a cast more than half done still ends, are the maker's. **Today** 65% for a blow from one of the caster's level and 5% more or less for each level over or under it. A blow the caster evades counts as one that lands; one that a guard blocks or a friend takes does not. A step breaks a cast, turning does not. **Recommendation:** as built.
 
-### D-1277 · 2026-12-27 · open · How long a quick cast takes
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.206, merge and proceed"). Holds as recommended.
+
+### D-1277 · 2026-12-27 · holds · How long a quick cast takes
 
 **Decided** (Niklas, 2026-12-27): "only list casters (rm or sm) get a quickcast (15 sec cooldown), not healers or shamans". **Question** (WP-2.206). The maker says that its time is fixed and dexterity does not shorten it; how long it is we did not find. **Today** 2 s. It is pressed before the spell and waits for it; the 15 s run from the start of that spell. No blow interrupts it and it need not wait out the 3 s; a step or a stun still breaks it. **Recommendation:** as built.
 
-### D-1278 · 2026-12-27 · open · How much mana, and how fast it returns
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.206, merge and proceed"). Holds as recommended.
+
+### D-1278 · 2026-12-27 · holds · How much mana, and how fast it returns
 
 **Question** (WP-2.206). Players count 7 points returned at a time at level 50, which at the maker's 2.5% is a pool of about 280. **Today** 5 a level and 1 for each point of intelligence over 50: 65 at level 10, 185 at 30 and 305 at 50, some ten strikes. In a fight 2.5% returns every 5 s; out of one 2% a second, which is ours and stands in for sitting down. **Recommendation:** as built.
 
-### D-1279 · 2026-12-27 · open · What a spell passes over
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.206, merge and proceed"). Holds as recommended.
+
+### D-1279 · 2026-12-27 · holds · What a spell passes over
 
 **Question** (WP-2.206). **Today** armor does not lighten a spell, and nobody evades, parries or blocks it; it never misses and is never critical. The original has resistances against each kind of magic, and spells that are resisted, which we leave until foes have kinds of magic to be weak to. A spell asked for during a cast waits for its end, one alone. **Recommendation:** as built; resistances with part H.
 
-### D-1280 · 2026-12-27 · open · Base spells by level, line spells by training
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.206, merge and proceed"). Holds as recommended.
+
+### D-1280 · 2026-12-27 · holds · Base spells by level, line spells by training
 
 **Decided** (Niklas, 2026-12-27): "All get baseline spells as they level but you only get the specline spells you spec into"; the two casters share one base strike, the besvärjare's line has the draining and the runristare's a strike and a bolt beside its base bolt. **Question** (WP-2.206). Which spell is which, and what does the first rank of an untrained line give? **Today** the split is that of the maker's class pages (`docs/proposals/P-066-spell-lists.md`), which Niklas will check against his own lists. A caster's points fill one line, chosen on the page; the free first rank of the others gives nothing. A line's spells come with the class at 5. **Recommendation:** as built, corrected by his lists.
 
-### D-1281 · 2026-12-27 · open · The besvärjare has three lines
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.206, merge and proceed"). Holds as recommended.
+
+### D-1281 · 2026-12-27 · holds · The besvärjare has three lines
 
 **Question** (WP-2.206). P-066 gave the besvärjare four lines, _Draining_ among them. The original's Spiritmaster has three, and its lifetap is the line of the school whose base list has the strike. **Today** three: _Strikes_ (draining, sleep for crowds), _Binding_ (sleep for one, a slower swing, a burst round itself) and _Companion_. **Recommendation:** as built, since we follow the original; it amends P-066's sheet.
 
-### D-1282 · 2026-12-27 · open · One version of a spell and of a style, which grows
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.206, merge and proceed"). Holds as recommended.
+
+### D-1282 · 2026-12-27 · holds · One version of a spell and of a style, which grows
 
 **Question** (Niklas, 2026-12-27): "Could maybe just have one spell version that scales to level (base) or spec (specline) instead of having to update the spell each time you get a new one. Same with melee styles; you get new ones for specific situations (positional, anytime of increasing power), but they all scale with level. spec level will reduce variance of the hit with melee." **Today** the spells do (WP-2.206): a base spell grows at every level, a line's at every rank, on a straight line through the original's versions; every spell costs 0.64 mana a level or rank. Of the styles, what they add already grows with the level, and a new one is for a new opening; but a wound's points and the length of a stun or a snare are fixed by the rank the style is learned at, the styles for any time still replace each other, and a blow is always drawn from a sixth either side of its mean. **Recommendation:** WP-2.215 for the melee side: what a style leaves on a foe grows as its damage does, and a blow's spread narrows with the training in its weapon. The original does the last for spells and heals too: training a line steadies its school's base spells ([maker, April 2018](https://www.darkageofcamelot.com/2018/04/27/friday-grab-bag-04272018/)); we recommend the same.
+
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.206, merge and proceed"). Holds as recommended.
 
 ### D-1283 · 2026-12-27 · holds · Casters do not melee
 
