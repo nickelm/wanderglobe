@@ -46,7 +46,7 @@ export class SiteGround {
   constructor(
     readonly patch: GroundPatch,
     readonly input: SettlementInput,
-    seed: WorldSeed,
+    readonly seed: WorldSeed,
   ) {
     const { nx, ny, cell } = patch;
     this.nx = nx;

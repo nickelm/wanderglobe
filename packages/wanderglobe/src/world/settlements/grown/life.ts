@@ -5,6 +5,8 @@
  * the finished ground where there is room for it (`room.ts`); the pack's `life` says how much.
  */
 import * as exact from '../../../core/exact';
+import { deckAt } from '../../structures/piles';
+import { claimWharf, furnishHarbor } from './harbor/goods';
 import type { Rng } from '../../../core/rng';
 import { pointInPoly, polyArea, polyCentroid } from '../geom';
 import type { Poly } from '../geom';
@@ -13,13 +15,13 @@ import type { HouseBuild } from './composeTypes';
 import { kitId, partOf } from './grammarParts';
 import type { KitManifest } from './kitManifest';
 import type { HeightAt } from './levels';
-import { arcs, footprint, onLine } from './lines';
+import { arcs, footprint, footprintCorners, onLine } from './lines';
 import type { Footprint } from './lines';
 import { between, inside, Room, Taken } from './room';
 import { practiceYards } from './practiceYards';
 import type { Yard } from './practiceYards';
 import type { StylePack } from './stylePack';
-import type { GrownPlan, House, Plot, Prop } from './types';
+import type { GrownPlan, Harbor, House, Plot, Prop } from './types';
 
 /** Lengths (m) that hold for every pack: they are a body's, not a style's. */
 const LIFE = {
@@ -51,6 +53,8 @@ export interface LifeInput {
   ground: HeightAt;
   wet: (x: number, y: number) => boolean;
   rng: Rng;
+  /** The parts there are, where not all of the kit's are: no garden grows on a deck (P-068). */
+  only?: ReadonlySet<string>;
 }
 
 class Life {
@@ -70,6 +74,7 @@ class Life {
     this.town = [1, 0.75, 0.25, 0, 0][o.plan.tier]!;
     this.quays = o.plan.grown.plots.filter((p) => p.use === 'quay').map((p) => p.polygon);
     this.claim();
+    if (o.plan.grown.harbor) claimWharf(o.plan.grown.harbor, this.room);
   }
 
   rate(id: string): number {
@@ -77,6 +82,7 @@ class Life {
   }
 
   has(part: string): boolean {
+    if (this.o.only && !this.o.only.has(part)) return false;
     return part.includes(':') || kitId(this.o.kit, part) !== null;
   }
 
@@ -189,6 +195,16 @@ class Life {
       scale,
       o.solid,
     );
+  }
+
+  /** The same on a harbor's deck, which it lies on whole. */
+  putOn(on: Harbor, part: string, x: number, y: number, angle: number, r: Rng): Prop | null {
+    const f = this.footOf(part, x, y, angle, 1);
+    if (this.room.meets(f, 0.12, Taken.All & ~Taken.Terrace)) return null;
+    const z = deckAt(on, x, y);
+    const c = footprintCorners(f);
+    for (let i = 0; i < 8; i += 2) if (deckAt(on, c[i]!, c[i + 1]!) === null) return null;
+    return z === null ? null : this.lay(part, f, x, y, z, angle, r, 1);
   }
 
   /** The ground a part covers; a tree's is its trunk. */
@@ -891,7 +907,8 @@ function quay(l: Life, plot: Plot, r: Rng): void {
     // Only the sea's level is known: a river's boats lie on its bank.
     const deep =
       ground(...at(shore + 12)) < -0.8 && wet(...at(shore + 12)) && wet(...at(shore + 6));
-    if (deep && l.has('pier-bay')) {
+    // A port's own harbor has the jetties.
+    if (deep && !l.plan.grown.harbor && l.has('pier-bay')) {
       since = 0;
       // Level with the land it leaves, high enough over the water.
       const z = Math.max(0.7, Math.min(1.7, ground(...at(shore - 1.5))));
@@ -967,6 +984,20 @@ export function bringLife(o: LifeInput): LifeOutput {
   g.plots.forEach((p, k) => {
     if (p.use === 'quay') quay(l, p, o.rng.fork(`quay${k}`));
   });
+  const { harbor } = g;
+  if (harbor) {
+    const r = o.rng.fork('harbor');
+    furnishHarbor(
+      {
+        harbor,
+        room: l.room,
+        has: l.has.bind(l),
+        put: (part, x, y, angle) => l.putOn(harbor, part, x, y, angle, r),
+      },
+      o.plan.grown.past.population.reduce((n, p) => Math.max(n, p.people), 0),
+      r,
+    );
+  }
   const hearths: number[] = [];
   g.houses.forEach((h, k) => {
     const b = o.builds[k]!;

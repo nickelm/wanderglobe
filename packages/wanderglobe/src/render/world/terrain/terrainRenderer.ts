@@ -991,7 +991,9 @@ export class TerrainRenderer {
     const w = this.bandDrawn && t.level >= FINE_STAMPS.minLevel ? this.world : null;
     const data = w?.fineRelief?.stamps ? this.data.peek(dataTileFor(t)) : undefined;
     const stamps = data ? w!.fineRelief!.stampError(data, t, vertexSpacing(t.level, w!.radius)) : 0;
-    const most = Math.max(terraces, stamps);
+    // Where a big form's wall stands, what its vertices miss of it (WP-2.155).
+    const forms = this.world?.synth.bigForms?.error(t) ?? 0;
+    const most = Math.max(terraces, stamps, forms);
     return most > 0 ? Math.max(e ?? 0, most) : e;
   }
 
@@ -1090,8 +1092,12 @@ export class TerrainRenderer {
     return !this.edited(t);
   }
 
-  /** Whether any terrain edit reaches tile t (looked up once). */
+  /**
+   * Whether any terrain edit reaches tile t (looked up once), or at the finest bake a big form,
+   * whose walls the detail kernel draws (WP-2.155).
+   */
   private edited(t: TileKey): boolean {
+    if (t.level === MAX_BAKED_LEVEL && this.world?.synth.bigForms?.forTile(t)) return true;
     const edits = this.world?.edits;
     if (!edits) return false;
     const k = tileKeyString(t);
@@ -1232,6 +1238,7 @@ export class TerrainRenderer {
                     aridity,
                     this.land.rockColor as unknown as TslNode<'vec3'>,
                   ),
+            !!this.world?.synth.bigForms,
           )
         : meshInputs(prefix, this.water.low);
     const inputs = inputsFor('vTerrain');
@@ -2669,6 +2676,7 @@ export class TerrainRenderer {
       zones: zoneTable,
       edits: world.edits ?? null,
       fineRelief: this.bandDrawn ? (world.fineRelief ?? null) : null,
+      forms: world.synth.bigForms,
       anchorGround: world.anchorGround ?? null,
       octaves: (level) => renderDetailOctaves(level, R).length,
       geology: world.synth.geology,
@@ -3933,9 +3941,9 @@ export class TerrainRenderer {
     lease.close();
     this.requestPrefetch(v, view.velocity ?? null, heightRange);
     for (const k of r.keep) this.slots.get(k);
-    if (this.pools.terrainYields) {
-      // A small pool: the tiles that wait for their siblings stay, and the selection coarsens
-      // where the cut outgrows it.
+    if (this.pools.terrainYields || this.world?.synth.bigForms) {
+      // A small pool, or a world whose big forms ask for many tiles (WP-2.155): the tiles that
+      // wait for their siblings stay, and the selection coarsens where the cut outgrows it.
       for (const h of r.held) this.slots.get(h);
       const needed = r.keep.length + r.held.length + r.wanted.length + this.fresh.size;
       this.fit = fitSelection(this.fit, needed, c.capacity - 2 * BATCH);

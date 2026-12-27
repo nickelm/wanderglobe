@@ -5,28 +5,39 @@
  * rules' own account (`Combat.styleAccount`, `Combat.check`), so that what is read is what is fought
  * by. No DOM here.
  */
-import { isStyle, STYLE_TRACES } from '../../game/combat';
+import { LINE_STYLES } from '../../game/classes';
+import type { LineStyle } from '../../game/classes';
+import { isStyle, slotOf, STYLE_TRACES } from '../../game/combat';
 import type {
   AbilityId,
   Combat,
   CombatEvent,
+  HeldStyle,
   RefusalReason,
   StyleId,
   StyleMode,
+  StyleSlot,
 } from '../../game/combat';
 
-/** `?styles=swing` for the rule on trial, `?styles=once` or nothing for today's. */
-export const stylesOf = (query: URLSearchParams): StyleMode =>
-  query.get('styles') === 'swing' ? 'swing' : 'atOnce';
+/** `?styles=once` and `?styles=swing` for the two of the slice, anything else for the lines' styles. */
+export const stylesOf = (query: URLSearchParams): StyleMode => {
+  const asked = query.get('styles');
+  return asked === 'swing' ? 'swing' : asked === 'once' ? 'atOnce' : 'lines';
+};
 
-/** The page's address with the rule that is on now: an address without the switch has today's. */
+/** The page's address with the rule that is on now: an address without the switch has the lines'. */
 export function withStyles(url: URL, mode: StyleMode): void {
   if (stylesOf(url.searchParams) !== mode)
-    url.searchParams.set('styles', mode === 'swing' ? 'swing' : 'once');
+    url.searchParams.set('styles', mode === 'atOnce' ? 'once' : mode);
 }
 
-/** The two rules as the page's row names them. */
+/** The rules as the page's row names them. */
 export const STYLE_RULES: readonly { mode: StyleMode; name: string; title: string }[] = [
+  {
+    mode: 'lines',
+    name: 'Lines',
+    title: 'The styles your class has learned for what you hold go with the next swing',
+  },
   {
     mode: 'atOnce',
     name: 'At once',
@@ -41,18 +52,97 @@ export const STYLE_RULES: readonly { mode: StyleMode; name: string; title: strin
 
 /** The keys' part of the help line. */
 export const abilityHelp = (mode: StyleMode): string =>
-  mode === 'swing'
-    ? '1 2 hold a style for the next swing, again to let it go, 3 second wind'
-    : '1 2 3 abilities';
+  mode === 'lines'
+    ? '1 to 4 hold a style for the next swing, again to let it go, 5 second wind'
+    : mode === 'swing'
+      ? '1 2 hold a style for the next swing, again to let it go, 3 second wind'
+      : '1 2 3 abilities';
 
 /** What a thumb is told of the abilities' buttons. */
 export const abilityHelpTouch = (mode: StyleMode): string =>
-  mode === 'swing'
-    ? 'Tap Strike or Hamstring cut to hold it for the next swing, again to let it go'
-    : 'Strike and Hamstring cut strike at once';
+  mode === 'lines'
+    ? 'Tap a style to hold it for the next swing, again to let it go'
+    : mode === 'swing'
+      ? 'Tap Strike or Hamstring cut to hold it for the next swing, again to let it go'
+      : 'Strike and Hamstring cut strike at once';
 
 /** The color of a style's trace, which its button and the line of the swing have too. */
 export const styleColor = (style: StyleId): string => STYLE_TRACES[style].edge!.colors.body;
+
+/** A line's style by its id. */
+export const lineStyle = (id: string): LineStyle | undefined =>
+  LINE_STYLES[id.split('.')[0] as LineStyle['line']]?.find((s) => s.id === id);
+
+/** The color of what is held: a line's style has that of the one of the two it looks like. */
+export const heldColor = (style: HeldStyle): string =>
+  styleColor(
+    isStyleId(style) ? style : lineStyle(style)?.does?.kind === 'snare' ? 'hamstring' : 'strike',
+  );
+const isStyleId = (s: HeldStyle): s is StyleId => s === 'strike' || s === 'hamstring';
+
+/** The four buttons of the lines' styles while nothing in them is open. */
+export const SLOT_NAMES: Readonly<Record<StyleSlot, string>> = {
+  plain: 'Any time',
+  place: 'By place',
+  answer: 'After a defense',
+  follow: 'After a style',
+};
+
+/** What a line's style does, in a word or two; empty for damage alone. */
+export function effectWords({ does }: LineStyle): string {
+  switch (does?.kind) {
+    case 'stun':
+      return `stun ${does.lasts} s`;
+    case 'snare':
+      return 'slows';
+    case 'bleed':
+      return 'bleeds';
+    case 'slowSwing':
+      return 'dulls';
+    default:
+      return '';
+  }
+}
+
+/** A slot's button: the style it offers now, or the one of it that is held. */
+export function slotLook(
+  combat: Combat,
+  id: string,
+  slot: StyleSlot,
+  key: string,
+): AbilityLook & { name: string; style: LineStyle | null } {
+  const { held, dead } = combat.get(id);
+  const own = held === null ? undefined : lineStyle(held);
+  const style = own && slotOf(own) === slot ? own : combat.offered(id, slot);
+  if (!style)
+    return {
+      name: SLOT_NAMES[slot],
+      style,
+      cost: '',
+      held: false,
+      badge: '',
+      short: true,
+      out: false,
+      title: `${SLOT_NAMES[slot]} (${key}): nothing open now`,
+    };
+  const a = combat.styleAccount(id, style.id);
+  const does = effectWords(style);
+  const adds = [
+    ...(a.adds[1] > 0 ? [`adds ${a.adds[0]}–${a.adds[1]}`] : []),
+    ...(does ? [does] : []),
+  ];
+  const badge = !a.enough ? 'short' : a.state === 'swinging' ? 'next' : 'waits';
+  return {
+    name: style.name,
+    style,
+    cost: `${a.vigor}`,
+    held: a.held,
+    badge: a.held ? badge : style.does?.kind === 'stun' ? 'stun' : does,
+    short: !a.enough || dead,
+    out: false,
+    title: `${style.name} (${key}): goes with your next swing, ${adds.join(', ')}, for ${a.vigor} vigor`,
+  };
+}
 
 /** How an ability's button looks and what it says. */
 export interface AbilityLook {
@@ -136,8 +226,8 @@ export function swingLook(combat: Combat, id: string): SwingLook {
   const { held } = combat.get(id);
   return {
     goes: combat.swingState(id) === 'swinging',
-    trial: combat.styles === 'swing',
-    color: held && styleColor(held),
+    trial: combat.styles !== 'atOnce',
+    color: held && heldColor(held),
   };
 }
 
@@ -152,15 +242,18 @@ export interface HitWords {
   log: string;
 }
 
-type Hit = Pick<Extract<CombatEvent, { type: 'hit' }>, 'amount' | 'ability' | 'style' | 'critical'>;
+type Hit = Pick<
+  Extract<CombatEvent, { type: 'hit' }>,
+  'amount' | 'ability' | 'style' | 'critical' | 'line'
+>;
 
 /** A hit in words. Only one that a style went with has a part. */
 export function hitWords(
-  { amount, ability, style, critical }: Readonly<Hit>,
+  { amount, ability, style, critical, line }: Readonly<Hit>,
   combat: Combat,
 ): HitWords {
   const own = ability === 'auto' ? null : ability;
-  const name = own && combat.n.abilities[own].name;
+  const name = own && ((line && lineStyle(line)?.name) ?? combat.n.abilities[own].name);
   const part = name && style ? `${name} +${style}` : '';
   const log = [
     `${name ?? 'Blow'} ${amount}`,

@@ -38,7 +38,17 @@ export type Action =
  * Escape clears the target, 1 to 3 use the abilities. A click on a target selects it (the
  * intent's `clicks`).
  */
-export type CombatKey = 'targetNext' | 'clearTarget' | 'ability1' | 'ability2' | 'ability3';
+export type CombatKey =
+  | 'targetNext'
+  | 'clearTarget'
+  | 'ability1'
+  | 'ability2'
+  | 'ability3'
+  | 'ability4'
+  | 'ability5'
+  | 'ability6'
+  | 'ability7'
+  | 'ability8';
 
 /** The free camera's bookmarks: a number key recalls, Shift with it stores. */
 export const BOOKMARK_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
@@ -88,6 +98,11 @@ export const DEFAULT_BINDINGS: Readonly<Record<Action, readonly Binding[]>> = {
   ability1: [{ key: 'Digit1' }, { key: 'Numpad1' }],
   ability2: [{ key: 'Digit2' }, { key: 'Numpad2' }],
   ability3: [{ key: 'Digit3' }, { key: 'Numpad3' }],
+  ability4: [{ key: 'Digit4' }, { key: 'Numpad4' }],
+  ability5: [{ key: 'Digit5' }, { key: 'Numpad5' }],
+  ability6: [{ key: 'Digit6' }, { key: 'Numpad6' }],
+  ability7: [{ key: 'Digit7' }, { key: 'Numpad7' }],
+  ability8: [{ key: 'Digit8' }, { key: 'Numpad8' }],
   ...(Object.fromEntries(
     BOOKMARK_SLOTS.map((n) => [`bookmark${n}`, [{ key: `Digit${n}` }]]),
   ) as unknown as Record<BookmarkAction, readonly Binding[]>),
@@ -114,6 +129,11 @@ const COMBAT_KEYS: readonly CombatKey[] = [
   'ability1',
   'ability2',
   'ability3',
+  'ability4',
+  'ability5',
+  'ability6',
+  'ability7',
+  'ability8',
 ];
 
 /** The actions live in each context; the rest read as released there. */

@@ -4,6 +4,7 @@
  * hit flashes the target and floats its number, a refusal shows its reason. Every event carries
  * the rules' clock (`time`, s) and the fighter it concerns (`id`).
  */
+import type { Care, LineStyleId } from '../classes';
 import type { Avoided } from '../rules';
 import { COMBAT } from './numbers';
 import type { AbilityId, AttackId, StyleId } from './numbers';
@@ -23,10 +24,21 @@ export type RefusalReason =
   | 'facing'
   /** Nearer than a charge may begin (WP-2.170), and no charge there is to make. */
   | 'near'
-  | 'noCharge';
+  | 'noCharge'
+  /** A style whose opening is not there (WP-2.197). */
+  | 'opening'
+  | 'stunned'
+  /** A care for a friend (WP-2.198): not its class's yet, no friend, too far from it, no shield. */
+  | 'notLearned'
+  | 'noFriend'
+  | 'friendFar'
+  | 'noShield';
 
 /** An action the player asks for: an ability, Tab, or a selection. */
-export type CombatAction = AbilityId | 'tab' | 'select';
+export type CombatAction = AbilityId | LineStyleId | Care | 'tab' | 'select';
+
+/** What may be held for the next swing: one of the two styles, or one of a line's. */
+export type HeldStyle = StyleId | LineStyleId;
 
 /**
  * Why a blow under way did not land (D-1066): who was to take it is dead, or its striker is, or one
@@ -61,6 +73,8 @@ export type HeldHow =
   | 'struck'
   /** The vigor did not reach as the swing began, and a plain blow went; the refusal is told too. */
   | 'vigor'
+  /** Its opening was gone as the swing began, and a plain blow went; told too. */
+  | 'opening'
   | 'death'
   | 'revive'
   /** The rule changed (`Combat.setStyles`). */
@@ -88,8 +102,8 @@ export type CombatEvent =
       type: 'held';
       time: number;
       id: string;
-      style: StyleId | null;
-      was: StyleId | null;
+      style: HeldStyle | null;
+      was: HeldStyle | null;
       how: HeldHow;
     }
   | {
@@ -100,6 +114,8 @@ export type CombatEvent =
       ability: AttackId;
       /** Seconds until the blow lands. */
       duration: number;
+      /** The style of a line that goes with it; `ability` is then the one of the two it looks like. */
+      line?: LineStyleId;
     }
   | {
       type: 'hit';
@@ -117,6 +133,7 @@ export type CombatEvent =
        * the style's, 0 for one that adds none. The rest is the plain blow.
        */
       style?: number;
+      line?: LineStyleId;
     }
   | {
       type: 'miss';
@@ -125,6 +142,8 @@ export type CombatEvent =
       target: string;
       ability: AttackId;
       reason: MissReason;
+      /** Whose shield blocked it, where another's than the target's. */
+      by?: string;
     }
   | {
       type: 'slow';
@@ -137,9 +156,20 @@ export type CombatEvent =
       hit?: true;
     }
   | { type: 'slowEnd'; time: number; id: string }
+  /** It cares for a friend from now, or no longer (WP-2.198). */
+  | { type: 'care'; time: number; id: string; care: Care; friend: string; on: boolean }
+  /** It took a blow of `from` that was meant for `friend`: the `hit` comes next, on it. */
+  | { type: 'intercept'; time: number; id: string; friend: string; from: string }
+  /** What a line's style did to whom it hit, after its `hit` (WP-2.197). */
+  | { type: 'stun'; time: number; id: string; target: string; duration: number }
+  | { type: 'stunEnd'; time: number; id: string }
+  | { type: 'wound'; time: number; id: string; target: string; points: number; duration: number }
+  | { type: 'slowSwing'; time: number; id: string; target: string; share: number; duration: number }
+  /** A wound's tick; `health` is what is left. */
+  | { type: 'bleed'; time: number; id: string; target: string; amount: number; health: number }
   /**
    * A slow of `ability` that did not take, in place of `slow`: its target was charging. `hit` as
-   * there.
+   * there. `stun` where it was a stun that did not take, for that or for one just before.
    */
   | {
       type: 'immune';
@@ -148,6 +178,7 @@ export type CombatEvent =
       target: string;
       ability: AttackId;
       hit?: true;
+      stun?: true;
     }
   /** It charges at its target from here, `distance` m between the bodies, at `speed` (m/s). */
   | {
@@ -215,11 +246,23 @@ export function refusalText(r: Refusal, action: CombatAction): string {
       return `Too close to charge (${v.toFixed(1)} m)`;
     case 'noCharge':
       return 'No charge left';
+    case 'opening':
+      return 'No opening for that now';
+    case 'stunned':
+      return 'You are stunned';
+    case 'notLearned':
+      return 'Not learned yet';
+    case 'noFriend':
+      return 'No friend here';
+    case 'friendFar':
+      return 'Too far from your friend';
+    case 'noShield':
+      return 'That needs a shield';
   }
 }
 
 function actionName(a: CombatAction): string {
   if (a === 'tab') return 'Tab';
   if (a === 'select') return 'Selection';
-  return COMBAT.abilities[a].name;
+  return a in COMBAT.abilities ? COMBAT.abilities[a as AbilityId].name : 'The style';
 }

@@ -51,13 +51,14 @@ export class CombatDrive {
       drive.events.push({ type: 'hit', x: from.x, z: from.z, severity });
       return;
     }
-    if (e.type === 'miss' && e.target === id && isAvoided(e.reason)) {
+    if (e.type === 'miss' && (e.by ?? e.target) === id && isAvoided(e.reason)) {
       // Weapon or shield goes up to meet it, or the body gives way; one that misses moves nobody.
       if (e.reason === 'parried' || e.reason === 'blocked')
         drive.events.push({ type: 'block', on: true, lasts: MEETS });
       else if (e.reason === 'evaded') drive.events.push({ type: 'hit', x: 0, z: 1, severity: 0.3 });
       return;
     }
+    if (e.type === 'stun' && e.target === id) drive.events.push({ type: 'stun', on: true });
     if (e.id !== id) return;
     switch (e.type) {
       case 'windup':
@@ -86,6 +87,9 @@ export class CombatDrive {
           if (drive.weaponClass !== 'unarmed')
             drive.events.push({ type: e.on ? 'draw' : 'sheathe' });
         }
+        break;
+      case 'stunEnd':
+        drive.events.push({ type: 'stun', on: false });
         break;
       case 'death':
         drive.events.push({ type: 'death' });

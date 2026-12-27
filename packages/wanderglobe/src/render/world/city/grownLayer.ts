@@ -16,6 +16,9 @@
  * - **Life.** Panes light after dark by the settlement's lighting level (`setLighting`) and the
  *   hour (nightHours.ts), lanterns have a glow and light what is round them (lanternLights.ts),
  *   and the hearths nearest the eye smoke through the effects system.
+ * - **Decks.** A village on piles (P-068) has its decks and boats drawn by pileWorks.ts, and its
+ *   houses' far shells to the end of the settlements' range: the city layer, whose boxes reach for
+ *   the ground, draws nothing of it.
  * - **Terrain.** Everything stands at the plan's own heights, so the layer hides while the
  *   terrain is drawn exaggerated, as the field boundaries do.
  *
@@ -85,6 +88,7 @@ import {
 } from './kitMaterial';
 import type { KitMeshState } from './kitMaterial';
 import { KitLibrary, KitPools } from './kitProps';
+import { PILE_RANGES, PileWorks } from './pileWorks';
 import { LANTERN_LOOK } from './lanternLights';
 import type { LanternLights } from './lanternLights';
 import { nightShare, solarHour, windowsAwake } from './nightHours';
@@ -128,6 +132,11 @@ interface PlanState {
   covered: boolean;
   /** The houses with a room one can enter. */
   rooms: number[];
+  /** The decks of a village on piles or of a harbor, and whether they are in reach. */
+  piles: PileWorks | null;
+  decked: boolean;
+  /** Where the far level of a village on piles ends in place of the ranges'. */
+  far: number | null;
 }
 
 export interface GrownStats {
@@ -145,6 +154,9 @@ export interface GrownStats {
   cells: number;
   plans: number;
   smokes: number;
+  /** Of `draws` and `triangles`, the decks and boats of villages on piles. */
+  deckDraws: number;
+  deckTriangles: number;
   /** Cells wanted and not built, a bake under way, or the kit still loading. */
   pending: number;
 }
@@ -218,6 +230,8 @@ export class GrownLayer {
     cells: 0,
     plans: 0,
     smokes: 0,
+    deckDraws: 0,
+    deckTriangles: 0,
     pending: 0,
   };
   private ranges_: GrownRanges = { ...GROWN_RANGES };
@@ -236,6 +250,8 @@ export class GrownLayer {
   private readonly lanternRange = uniform(900);
   /** Strength of the lanterns' glow. */
   readonly lanternBrightness = uniform(1.5);
+  /** The tide as drawn, a share of half the range (−1 to 1): what lies on the water follows it. */
+  tide = 0;
   /** The light the lanterns throw round them, where the scene's lighting takes it. */
   lanternLights: LanternLights | null = null;
   /** The light in the enterable room nearest the eye. */
@@ -340,6 +356,7 @@ export class GrownLayer {
     const g = plan.grown;
     const box = [Infinity, Infinity, -Infinity, -Infinity];
     let z = 0;
+    const decks = g.piles ?? g.harbor;
     const seen = (x: number, y: number) => {
       box[0] = Math.min(box[0]!, x);
       box[1] = Math.min(box[1]!, y);
@@ -351,6 +368,7 @@ export class GrownLayer {
       z += h.floorZ / g.houses.length;
     }
     for (const p of g.props) seen(p.x, p.y);
+    for (const d of decks?.decks ?? []) seen(d.x, d.y);
     for (const s of plan.streets)
       for (let i = 0; i < s.points.length; i += 2) seen(s.points[i]!, s.points[i + 1]!);
     if (!Number.isFinite(box[0]!)) box.fill(0);
@@ -364,6 +382,7 @@ export class GrownLayer {
       year: g.past.presentYear,
       kit: this.kit,
     };
+    const origin = new Vec3d(ox, oy, oz);
     const state: PlanState = {
       index,
       plan,
@@ -372,7 +391,7 @@ export class GrownLayer {
       cy,
       z,
       reach,
-      origin: new Vec3d(ox, oy, oz),
+      origin,
       contents: new Map(),
       cells: new Map(LEVELS.map((l) => [l, new Map()])),
       shapes: new Map(),
@@ -382,6 +401,9 @@ export class GrownLayer {
       lanterns: null,
       covered: false,
       rooms: g.houses.flatMap((h, k) => (pack?.houses[h.type]?.interior ? [k] : [])),
+      piles: decks ? new PileWorks(decks, frame, origin, this.shell, this.group, this.kit) : null,
+      decked: false,
+      far: g.piles ? PILE_RANGES.far : null,
       source: {
         plan,
         pack,
@@ -401,6 +423,7 @@ export class GrownLayer {
     const s = this.plans.get(index);
     if (!s) return;
     this.release(s);
+    s.piles?.dispose();
     this.impostors?.remove(index);
     this.plans.delete(index);
     this.smokeEye.x = Infinity;
@@ -509,6 +532,7 @@ export class GrownLayer {
     const queue: { s: PlanState; cell: Cell; score: number }[] = [];
     for (const s of this.plans.values()) this.choose(s, eye, heightAboveGround, queue);
     this.build(queue);
+    this.raise();
     this.impostors?.update(eye);
     for (const s of this.plans.values()) this.place(s, eye);
     this.lightRoom(eye);
@@ -526,7 +550,14 @@ export class GrownLayer {
     queue: { s: PlanState; cell: Cell; score: number }[],
   ): void {
     const r = this.ranges_;
-    const most = Math.max(r.far, r.plants + r.plantFade);
+    const far = s.far ?? r.far;
+    const most = Math.max(far, r.plants + r.plantFade);
+    if (s.piles) {
+      // A harbor's decks are drawn on where the city layer's boxes have taken the houses over.
+      const decked = Math.max(above, eye.distanceTo(s.origin) - s.reach) < PILE_RANGES.far;
+      if (!decked && s.decked) s.piles.dispose();
+      s.decked = decked;
+    }
     if (above > most + 200 || eye.distanceTo(s.origin) > s.reach + most + CELL[Level.Far]) {
       if (s.contents.size) this.release(s);
       return;
@@ -538,7 +569,7 @@ export class GrownLayer {
       let contents = s.contents.get(level);
       if (!contents) s.contents.set(level, (contents = sortCells(s.plan, level)));
       const cells = s.cells.get(level)!;
-      const reach = levelReach(r, level);
+      const reach = level === Level.Far ? far : levelReach(r, level);
       const size = CELL[level];
       const wanted = new Set<string>();
       for (const [key, content] of contents) {
@@ -559,6 +590,7 @@ export class GrownLayer {
       }
       if (wanted.size !== cells.size) this.dropCells(s, level, (key) => wanted.has(key));
     }
+    if (s.piles && !s.piles.stands) s.covered = false;
     if (!s.lanterns && s.plan.grown.lanterns.length) s.lanterns = this.makeLanterns(s);
     this.setBands(s, ex, ey, ez);
   }
@@ -589,7 +621,8 @@ export class GrownLayer {
     }
     for (const c of s.cells.get(Level.Far)!.values()) {
       const at = ready(c, Level.Mid, r.mid) ? r.mid : -1;
-      c.band.set(at < 0 ? -2 : at - r.midFade, at, r.far - r.farFade, r.far);
+      const far = s.far ?? r.far;
+      c.band.set(at < 0 ? -2 : at - r.midFade, at, far - r.farFade, far);
     }
   }
 
@@ -620,6 +653,17 @@ export class GrownLayer {
     lease.close();
   }
 
+  /** Builds the decks of villages on piles, a few timbers at a time. */
+  private raise(): void {
+    const waiting = [...this.plans.values()].filter((s) => s.decked && !s.piles?.built);
+    const works = waiting.flatMap((s) => (s.piles ? [s.piles] : []));
+    if (works.length === 0) return;
+    const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'grown');
+    for (const w of works) while (!w.built && lease.next()) w.step();
+    lease.close();
+    this.stats.pending += works.filter((w) => !w.built).length;
+  }
+
   private place(s: PlanState, eye: Readonly<Vec3d>): void {
     const at = new Vec3d();
     const level = this.windowLevel(s);
@@ -639,6 +683,8 @@ export class GrownLayer {
           );
       }
     if (s.lanterns) placeCameraRelative(s.lanterns, s.origin, eye);
+    if (s.piles && s.decked)
+      s.piles.place(eye, Math.max(0, eye.distanceTo(s.origin) - s.reach), this.tide);
   }
 
   /** The lighting level of a settlement's windows at its own hour; lanterns burn at any over 0. */
@@ -811,6 +857,15 @@ export class GrownLayer {
             stats.shadowTriangles += triangles;
           }
         }
+      if (s.piles && s.decked) {
+        const n = s.piles.count(eye, view);
+        stats.deckDraws += n.draws;
+        stats.deckTriangles += n.triangles;
+        stats.draws += n.draws;
+        stats.triangles += n.triangles;
+        if (n.shadow > 0) stats.shadowDraws++;
+        stats.shadowTriangles += n.shadow;
+      }
       if (s.lanterns?.visible && eye.distanceTo(s.origin) < s.reach + r.far) stats.draws++;
     }
     for (const [pools, casts, at] of [
@@ -855,6 +910,8 @@ const NOTHING = {
   instances: 0,
   cells: 0,
   smokes: 0,
+  deckDraws: 0,
+  deckTriangles: 0,
   pending: 0,
 };
 

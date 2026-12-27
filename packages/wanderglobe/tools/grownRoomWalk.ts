@@ -8,7 +8,7 @@ import { localFrame } from '../src/world/edits/frame';
 import { inBlock, ObstacleField, solidBox, type Solid } from '../src/world/query';
 import type { HouseBuild } from '../src/world/settlements/grown/composeTypes';
 import { roomWays } from '../src/world/settlements/grown/places';
-import { houseSolids } from '../src/world/settlements/grown/solids';
+import { buildSolids, houseSolids } from '../src/world/settlements/grown/solids';
 import type { House, PlaceKind } from '../src/world/settlements/grown/types';
 
 /** A body as Nornir's: 1.8 m high, 0.35 m round, climbing steps of 0.35 m. */
@@ -38,8 +38,12 @@ const must = (ok: boolean, why: string): void => {
   if (!ok) throw new Error(why);
 };
 
-/** Walks through `b`, the build of `house`; the kinds of place reached. */
-export function walkRoom(house: House, b: HouseBuild): Set<PlaceKind> {
+/** Walks through `b`, the build of `house`, by a man or a body of another size; the kinds of place reached. */
+export function walkRoom(
+  house: House,
+  b: HouseBuild,
+  size: { height: number; radius: number } = SPEC,
+): Set<PlaceKind> {
   const inside = b.interior!;
   const door = b.doors.find((q) => q.open)!;
   must(door.width >= 1.9, `the door is ${door.width} m wide`);
@@ -69,7 +73,7 @@ export function walkRoom(house: House, b: HouseBuild): Set<PlaceKind> {
   const spot = (x: number, z: number) =>
     dir(house.x + cos * x + sin * z, house.y + sin * x - cos * z);
   const ground = { height: () => house.frontZ! };
-  const body = new KinematicBody(R, ground, SPEC);
+  const body = new KinematicBody(R, ground, { ...SPEC, ...size });
   body.obstacles = field;
   field.follow(body);
   const front = door.at[2] + 7;
@@ -97,9 +101,12 @@ export function walkRoom(house: House, b: HouseBuild): Set<PlaceKind> {
   const foot = stairs[0]!;
   const top = stairs[stairs.length - 1]!;
   const landing = spots.find((s) => s.what === 'landing')!;
-  const before = Math.sign(foot.x - top.x) * 0.75;
+  const wide = size.radius - SPEC.radius;
+  const before = Math.sign(foot.x - top.x) * (0.75 + 0.35 * wide);
+  /** Beside the lowest treads, clear of the hearth. */
+  const beside = foot.x + (wide > 0 ? -Math.sign(before) * 0.45 : before);
   go('threshold', door.at[0], door.at[2] - 1, 0);
-  go('to the stair', foot.x + before, foot.z + 1.4, 0);
+  go('to the stair', beside, foot.z + 1.4 + 0.95 * wide, 0);
   go('the foot', foot.x + before, foot.z, 0);
   go('the head', top.x - before * 0.9, top.z, landing.at[1]);
   go('the landing', landing.at[0], landing.at[2], landing.at[1]);
@@ -108,11 +115,19 @@ export function walkRoom(house: House, b: HouseBuild): Set<PlaceKind> {
   must(rooms[0]!.max[1] - landing.at[1] >= 3.3, 'the gallery has no headroom');
   go('back', top.x - before * 0.9, top.z, landing.at[1]);
   go('down', foot.x + before, foot.z, 0);
-  go('to the hall', foot.x + before, foot.z + 1.4, 0);
+  go('to the hall', beside, foot.z + 1.4 + 0.95 * wide, 0);
   go('to the door', door.at[0], door.at[2] - 1, 0);
   go('out', door.at[0], front, house.frontZ! - house.floorZ, 0.1);
   // Every place on the floor is walked to along its way, and back from the door.
-  const ways = roomWays(inside.solids, spots, rooms[0]!);
+  const ways = roomWays(
+    // A broad body also goes round the open door's leaf.
+    wide > 0
+      ? [...inside.solids, ...buildSolids(b).filter((s) => s.what === 'door')]
+      : inside.solids,
+    spots,
+    rooms[0]!,
+    size === SPEC ? undefined : size.radius + 0.03,
+  );
   const kinds = new Set(ways.places.map((q) => q.kind));
   for (const kind of house.type === 'inn'
     ? ['bar']

@@ -57,6 +57,9 @@ import {
   dataHeight,
   detailOctaves,
   renderDetailBands,
+  sampledHeight,
+  formLook,
+  smallRelief,
 } from '../../../world/tileSurface';
 import { FAN_PAINT, FINE_STAMPS } from '../../../world/fineStamps';
 import type { StampSample } from '../../../world/fineStamps';
@@ -668,6 +671,9 @@ export function surfaceSampler(
   const scale = 2 ** (src.key.level - t.level);
   const lambdas = renderDetailOctaves(level, opts.radius);
   const R = opts.radius;
+  // The big forms as this level's mesh draws them; the relief they leave is the tile's own.
+  const mesh = vertexSpacing(level, R);
+  const ownMesh = vertexSpacing(t.level, R);
   // A parent coarser than the channels' sections draws none of them, nor the operators finer than it.
   const grade = opts.edits?.forTile(t, level >= CHANNEL_SECTION.minLevel, level) ?? null;
   // Layer 0 (WP-2.101a): the data and the render detail read where the ground came from; the
@@ -698,9 +704,9 @@ export function surfaceSampler(
     const ws = warpAt(sx, sy);
     const fx = ox + (sx + ws.dx) * scale;
     const fy = oy + (sy + ws.dy) * scale;
-    if (dataHeight(src, fx, fy) <= 0) return 0;
-    const across = Math.abs(dataHeight(src, fx + 1, fy) - dataHeight(src, fx - 1, fy));
-    const along = Math.abs(dataHeight(src, fx, fy + 1) - dataHeight(src, fx, fy - 1));
+    if (dataHeight(src, fx, fy, ownMesh) <= 0) return 0;
+    const across = Math.abs(sampledHeight(src, fx + 1, fy) - sampledHeight(src, fx - 1, fy));
+    const along = Math.abs(sampledHeight(src, fx, fy + 1) - sampledHeight(src, fx, fy - 1));
     // On a cube face's edge the samples across it are each face's own border, which the face
     // beyond does not share: the relief there comes from the samples along the edge alone,
     // which both faces have, so the two sides of a seam lift a shared vertex alike (the shared
@@ -709,7 +715,8 @@ export function surfaceSampler(
     const gy = t.y * TILE_TEXELS + sy;
     const onU = gx === 0 || gx === n;
     const onV = gy === 0 || gy === n;
-    return onU && onV ? 0 : onU ? 2 * along : onV ? 2 * across : across + along;
+    const rise = onU && onV ? 0 : onU ? 2 * along : onV ? 2 * across : across + along;
+    return rise * smallRelief(src, fx, fy, ownMesh);
   };
   // The fine relief and its stamps at the level's vertex spacing (WP-2.145, WP-2.15a): read where
   // layer 0 moved the ground from, with the data's slope there.
@@ -721,7 +728,7 @@ export function surfaceSampler(
         const ws = warpAt(sx, sy, dir);
         const fx = ox + (sx + ws.dx) * scale;
         const fy = oy + (sy + ws.dy) * scale;
-        const h = known ?? dataHeight(src, fx, fy);
+        const h = known ?? dataHeight(src, fx, fy, mesh);
         if (h > 0) dataGradient(src, fx, fy, rise);
         const u = (t.x * TILE_TEXELS + sx) / n;
         const v = (t.y * TILE_TEXELS + sy) / n;
@@ -736,7 +743,7 @@ export function surfaceSampler(
     // Amplitude follows the local relief of the baked surface.
     const r = relief ?? (lambdas.length > 0 ? reliefAt(sx, sy) : 0);
     const ws = warpAt(sx, sy, dir);
-    const h = dataHeight(src, ox + (sx + ws.dx) * scale, oy + (sy + ws.dy) * scale);
+    const h = dataHeight(src, ox + (sx + ws.dx) * scale, oy + (sy + ws.dy) * scale, mesh);
     data = h;
     bands.high = 0;
     if (lambdas.length === 0 || h <= 0) return h;
@@ -780,7 +787,7 @@ export function surfaceSampler(
     const ws = warpAt(sx, sy, dir);
     const fx = ox + (sx + ws.dx) * scale;
     const fy = oy + (sy + ws.dy) * scale;
-    const h = dataHeight(src, fx, fy);
+    const h = dataHeight(src, fx, fy, mesh);
     if (h <= 0) {
       if (band) band.stamp.fan = 0;
       return 0;
@@ -1107,6 +1114,7 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
   const dscale = 2 ** (sources.data.key.level - t.level);
   // The data where the ground came from (layer 0, `tileWarp`), as the kernel's slope reads it.
   const rawWarp = tileWarp(t, opts);
+  const mesh = vertexSpacing(t.level, R);
   const rawW: SampleWarp = { dx: 0, dy: 0, dir: new Vec3d() };
   const rawDir = new Vec3d();
   const raw = rawWarp
@@ -1116,9 +1124,11 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
           sources.data,
           dox + (sx + rawW.dx) * dscale,
           doy + (sy + rawW.dy) * dscale,
+          mesh,
         );
       }
-    : (sx: number, sy: number) => dataHeight(sources.data, dox + sx * dscale, doy + sy * dscale);
+    : (sx: number, sy: number) =>
+        dataHeight(sources.data, dox + sx * dscale, doy + sy * dscale, mesh);
   const grade = opts.edits?.forTile(t) ?? null;
   const gradeDir = new Vec3d();
   // With `low`, the stamps' height there (WP-2.15a): the shading reads the rubble's slope and a
@@ -1377,6 +1387,9 @@ export function buildTileMesh(t: TileKey, sources: MeshSources, opts: MeshOption
       // No canopy on graded ground (pads); it thins over the pad's margin.
       if (grade && forest[v]! > 0)
         forest[v] = forest[v]! * (1 - opts.edits!.cover(dirOf(v, gradeDir)));
+      // A big form's look rides below zero, as the detail kernel writes it.
+      const onForm = opts.mode === 'biome' ? formLook(sources.data, fx, fy, mesh) : 0;
+      if (onForm > 0) forest[v] = -onForm;
     }
   }
 

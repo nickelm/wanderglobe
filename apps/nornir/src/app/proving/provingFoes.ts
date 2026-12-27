@@ -107,6 +107,10 @@ export function dozenAsks(): FoeAsk[] {
   }));
 }
 
+/** The kinds a friend at the player's side may be (WP-2.198): of the two classes that fight so. */
+export const FRIENDS = ['barsark', 'huskarl'] as const satisfies readonly FoeKindId[];
+export type Friend = (typeof FRIENDS)[number];
+
 /** A kind's or a people's name as an address may spell it: capitals and the Swedish letters. */
 const plain = (word: string) => word.toLowerCase().replace(/[äå]/g, 'a').replace(/ö/g, 'o');
 
@@ -319,6 +323,24 @@ export class ProvingFoes implements SceneExtra {
     // A draug's ruin is as wide as the proving ground's, wherever it is put.
     const ruin = kind === 'draug' ? PROVING_FOE_SPOTS.ruin.radius : undefined;
     this.rules.spawn(kind, this.ground.direction(x, y), { ...opts, ruin, level: this.level });
+    this.sync();
+  }
+
+  /** The friend at a fighter's side (WP-2.198), or null. */
+  friendOf(leader: string): string | null {
+    for (const f of this.rules.all) if (f.group.friendOf === leader && !f.removed) return f.id;
+    return null;
+  }
+
+  /** Calls a friend of `kind` to `leader`'s side, in place of the one it has; none sends that away. */
+  befriend(leader: string, kind: Friend | null, level = this.level): void {
+    this.rules.dismissFriends(leader);
+    if (kind !== null) {
+      const { feet, up, forward } = this.combat.get(leader);
+      // Two steps to the right of where it looks.
+      const at = feet.clone().addScaled(new Vec3d().copy(forward).cross(up), 2).normalize();
+      this.rules.spawn(kind, at, { count: 1, level, friendOf: leader });
+    }
     this.sync();
   }
 

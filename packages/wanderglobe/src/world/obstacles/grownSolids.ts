@@ -3,6 +3,9 @@
  * inn one can enter with its walls, floors and stair, and the solids the kit's manifest gives each
  * thing out of doors, the town's wall and gates among them. Everything stands at the plan's own
  * heights, on the ground its edits lay, so no ground is read.
+ *
+ * A village on piles (P-068), and a port's harbor (WP-2.201), adds its decks, rails, piles, ramp and steps (`pileSolids`), and its
+ * boats: a solid stands still, so a boat is met from its keel at low water to its side at high.
  */
 import * as exact from '../../core/exact';
 import type { Vec3d } from '../../core/vec3d';
@@ -11,6 +14,8 @@ import { PACKS, kitOf } from '../settlements/grown/packs';
 import { houseSolids } from '../settlements/grown/solids';
 import type { PlanSolid } from '../settlements/grown/solids';
 import type { GrownPlan, Prop } from '../settlements/grown/types';
+import { pileSolids } from '../structures/piles';
+import type { PileSolid } from '../structures/piles';
 import { box, round } from './solid';
 import type { Solid } from './solid';
 
@@ -32,6 +37,17 @@ function solidsOf(plan: GrownPlan, index: number): PlanSolid[] {
     list = houseSolids(house, composeHouse(house, pack, kitOf(pack), plan.grown.past.stone));
     own.set(index, list);
   }
+  return list;
+}
+
+/** The decks' solids, made once a plan. */
+const decked = new WeakMap<GrownPlan, PileSolid[]>();
+
+function deckSolids(plan: GrownPlan): readonly PileSolid[] {
+  const piles = plan.grown.piles ?? plan.grown.harbor;
+  if (!piles) return [];
+  let list = decked.get(plan);
+  if (!list) decked.set(plan, (list = pileSolids(piles)));
   return list;
 }
 
@@ -67,6 +83,24 @@ export function grownSolids(
     }
     for (const q of propSolids(p, kit?.parts[p.part]?.solids ?? [])) place(q, p.grade);
   }
+  for (const q of deckSolids(plan)) {
+    if (!near(q.x, q.y, 0)) continue;
+    const d = dir(q.x, q.y);
+    if (!mine(d)) continue;
+    put(
+      q.radius > 0
+        ? round(q.what, q.cls, d, q.radius, q.base, q.top, q.open)
+        : box(q.what, q.cls, d, way(q.angle), q.halfLength, q.halfWidth, q.base, q.top, {
+            grade: q.grade,
+            open: q.open,
+          }),
+    );
+  }
+  const { boats = [], lowWater = 0, highWater = 0 } = plan.grown.piles ?? plan.grown.harbor ?? {};
+  for (const p of boats)
+    if (near(p.x, p.y, REACH.prop))
+      for (const q of propSolids(p, kit?.parts[p.part]?.solids ?? []))
+        place({ ...q, base: q.base + lowWater, top: q.top + highWater });
 }
 
 type PartSolid = NonNullable<

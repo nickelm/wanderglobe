@@ -8,7 +8,7 @@ import * as exact from '../../../core/exact';
 import { toward } from './composeColors';
 import { onRun, OUT, runOf, UP, type Draft } from './composeDraft';
 import { onSlope, spansOf, type Roofs, type Slope } from './composeRoof';
-import { FAR, SKIRT, type V3 } from './composeTypes';
+import { FAR, skirtOf, type V3 } from './composeTypes';
 import { standing } from './composeWalls';
 import { HIP_PITCH, rectOf, SIDES, type Level, type Side } from './grammarMasses';
 import type { Slot } from './stylePack';
@@ -44,8 +44,8 @@ function walls(d: Draft): void {
       const ground = runOf(m.levels[0]!, side);
       d.face(
         quad(
-          onRun(ground, 0, -drop - SKIRT),
-          onRun(ground, ground.length, -drop - SKIRT),
+          onRun(ground, 0, -drop - skirtOf(d.house)),
+          onRun(ground, ground.length, -drop - skirtOf(d.house)),
           onRun(ground, ground.length, 0),
           onRun(ground, 0, 0),
         ),
@@ -217,8 +217,8 @@ function bay(d: Draft): void {
     const o = { cut: 0, lods: FAR };
     d.face(
       quad(
-        at(i, -drop - SKIRT, b.radius),
-        at(i + 1, -drop - SKIRT, b.radius),
+        at(i, -drop - skirtOf(d.house), b.radius),
+        at(i + 1, -drop - skirtOf(d.house), b.radius),
         at(i + 1, 0, b.radius),
         at(i, 0, b.radius),
       ),

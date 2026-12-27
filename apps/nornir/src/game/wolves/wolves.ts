@@ -470,41 +470,48 @@ export class Wolves {
           if (w.leader) this.rout(pack, w);
           else pack.fallen++;
         }
-        switch (w.state) {
-          case 'rest':
-            this.rest(w, dt);
-            break;
-          case 'howl':
-            this.howl(w);
-            break;
-          case 'chase':
-            this.chase(w, dt);
-            break;
-          case 'held':
-            held = true;
-            this.held(w, dt);
-            break;
-          case 'hold':
-            this.hold(w, dt);
-            break;
-          case 'flee':
-            this.flee(w, dt);
-            break;
-          case 'return':
-            this.goBack(w, dt);
-            break;
-          case 'dead':
-            this.drive(w, 0, 0, 0, dt);
-            if (now - w.diedAt >= w.n.gone) this.removeWolf(w);
-            break;
-        }
+        const stunned = w.state !== 'dead' && w.fighter.stunned(this.combat.time);
+        if (stunned) {
+          w.bestAt = now;
+          this.drive(w, 0, 0, 0, dt);
+        } else
+          switch (w.state) {
+            case 'rest':
+              this.rest(w, dt);
+              break;
+            case 'howl':
+              this.howl(w);
+              break;
+            case 'chase':
+              this.chase(w, dt);
+              break;
+            case 'held':
+              held = true;
+              this.held(w, dt);
+              break;
+            case 'hold':
+              this.hold(w, dt);
+              break;
+            case 'flee':
+              this.flee(w, dt);
+              break;
+            case 'return':
+              this.goBack(w, dt);
+              break;
+            case 'dead':
+              this.drive(w, 0, 0, 0, dt);
+              if (now - w.diedAt >= w.n.gone) this.removeWolf(w);
+              break;
+          }
+        this.turnOn(w);
         if (!w.removed) this.pose(w);
       }
       if (held) pack.heldTotal += dt;
       // The leash, a fallen target and a pack held too long take the pack home.
       if (pack.target !== null) {
-        const t = this.combat.fighters.get(pack.target);
-        let home = !t || t.dead || pack.heldTotal >= this.n.held.giveUp;
+        // One who fell leaves the fight to whoever else has angered them.
+        if (!this.living(pack.target)) pack.target = this.nextOf(pack) ?? pack.target;
+        let home = !this.living(pack.target) || pack.heldTotal >= this.n.held.giveUp;
         if (!home && pack.chaseStart)
           for (const w of pack.wolves)
             if (w.fighting && this.flat(w, pack.chaseStart) > this.n.leash) home = true;
@@ -518,6 +525,36 @@ export class Wolves {
     // Packs whose wolves have all left.
     for (let i = this.packs.length - 1; i >= 0; i--)
       if (this.packs[i].wolves.every((w) => w.removed)) this.packs.splice(i, 1);
+  }
+
+  // Whom they attack (WP-2.198), as the foes do (`../foes/foes.ts`).
+
+  private living(id: string | null): Fighter | null {
+    const t = id === null ? undefined : this.combat.fighters.get(id);
+    return t && !t.dead ? t : null;
+  }
+
+  /** Whom the wolf is after: whoever has angered it most, or else its pack's target; alive. */
+  private preyOf(w: Wolf): Fighter | null {
+    return this.living(this.combat.angriest(w.id)) ?? this.living(w.pack.target);
+  }
+
+  private nextOf(pack: WolfPack): string | null {
+    for (const w of pack.wolves) {
+      const next = w.removed || !w.fighting ? null : this.combat.angriest(w.id);
+      if (next !== null) return next;
+    }
+    return null;
+  }
+
+  /** A chasing wolf turns on whoever has angered it more than its target, between its bites. */
+  private turnOn(w: Wolf): void {
+    if (w.removed || (w.state !== 'chase' && w.state !== 'held')) return;
+    if (w.fighter.target === null || this.biting(w)) return;
+    const next = this.combat.angriest(w.id);
+    if (next === null || next === w.fighter.target) return;
+    this.combat.engage(w.id, next);
+    this.startChase(w);
   }
 
   private rest(w: Wolf, dt: number): void {
@@ -594,7 +631,7 @@ export class Wolves {
       return;
     }
     // Within reach of the slots: each wolf to its own, evenly round the target.
-    const engaged = w.pack.wolves.filter((o) => o.fighting);
+    const engaged = w.pack.wolves.filter((o) => o.fighting && (o.fighter.target ?? t.id) === t.id);
     const k = Math.max(0, engaged.indexOf(w));
     const a = w.pack.slotBase + (2 * Math.PI * k) / Math.max(1, engaged.length);
     const ring = t.spec.radius + w.fighter.spec.radius + n.spread.gap;
@@ -728,8 +765,8 @@ export class Wolves {
       }
     } else if (now - w.fleeSince >= n.flee.for) {
       const pack = w.pack;
-      const t = pack.target === null ? null : this.combat.fighters.get(pack.target);
-      if (pack.fighting && t && !t.dead) {
+      const t = this.preyOf(w);
+      if (pack.fighting && t) {
         this.combat.engage(w.id, t.id);
         this.startChase(w);
       } else this.startReturn(w);
@@ -746,7 +783,7 @@ export class Wolves {
     const blocked = w.controller.last.blocked !== null && w.speed < 0.05 && this.time - w.since > 1;
     if (dist < n.rest.arrive * 4 || blocked) {
       // Home: full health, resting again.
-      w.fighter.health = w.fighter.spec.health;
+      this.combat.mend(w.id);
       w.hasGoal = false;
       w.pauseUntil = this.time + w.rolls.range(n.rest.pause[0], n.rest.pause[1]);
       // Calm a while before it looks for the player again, so a give-up is one.
@@ -815,8 +852,8 @@ export class Wolves {
     w.bestAt = this.time;
     w.blockedAt = -Infinity;
     w.pauseUntil = 0;
-    if (w.pack.target !== null && w.fighter.target !== w.pack.target)
-      this.combat.engage(w.id, w.pack.target);
+    const prey = w.pack.target === null ? null : (this.preyOf(w)?.id ?? w.pack.target);
+    if (prey !== null && w.fighter.target !== prey) this.combat.engage(w.id, prey);
     this.setState(w, 'chase');
   }
 
@@ -837,8 +874,8 @@ export class Wolves {
    * the night's aggro range it keeps to it (it knows where the player went), else it goes home.
    */
   private lostTarget(w: Wolf): void {
-    const t = w.pack.target === null ? null : this.combat.fighters.get(w.pack.target);
-    if (t && !t.dead && t.feet.distanceTo(w.fighter.feet) <= this.n.aggro.night) {
+    const t = this.preyOf(w);
+    if (t && t.feet.distanceTo(w.fighter.feet) <= this.n.aggro.night) {
       this.combat.engage(w.id, t.id);
       return;
     }

@@ -89,7 +89,7 @@ import type { SettlementInput, SiteAnchor } from '../../../world/settlements/typ
 import { hamletStart } from '../../../world/graph/graph';
 import type { WorldGraph } from '../../../world/graph/graph';
 import type { FromCityWorker, ToCityWorker } from '../../../workers/cityProtocol';
-import { CityCore } from '../../../workers/cityCore';
+import { CityCore, groundOnly } from '../../../workers/cityCore';
 import { LIGHT_KINDS, lightPointMaterial, lightQuad } from '../infra/lightPoints';
 import { nightFactor } from '../infra/roadShading';
 import { solarHour, windowsAwake } from './nightHours';
@@ -210,40 +210,78 @@ interface PlanState {
   lastUsed: number;
 }
 
-/** A planner over the worker, or in process. */
-class Planner {
+/**
+ * A planner over the worker, or in process. After `rest` seconds without work its worker is ended,
+ * since only that gives back what growing a town took; the next message starts another.
+ */
+export class Planner {
   private worker: Worker | null = null;
-  private readonly core: CityCore | null = null;
+  private core: CityCore | null = null;
   private readonly queue: ToCityWorker[] = [];
+  private init: ToCityWorker | null = null;
+  /** The plans the running worker has made or been given. */
+  private readonly known = new Set<string>();
+  private timer: ReturnType<typeof setTimeout> | null = null;
   inFlight = 0;
 
-  constructor(private readonly onReply: (r: FromCityWorker) => void) {
-    if (typeof Worker !== 'undefined' && typeof window !== 'undefined') {
-      try {
-        this.worker =
-          workerFromBase('city') ??
-          new Worker(new URL('../../../workers/city.worker.ts', import.meta.url), {
-            type: 'module',
-          });
-        this.worker.onmessage = (e: MessageEvent<FromCityWorker>) => {
-          this.inFlight--;
-          this.onReply(e.data);
-        };
-      } catch {
-        this.worker = null;
-      }
+  constructor(
+    private readonly onReply: (r: FromCityWorker) => void,
+    private readonly rest = Infinity,
+    private readonly start: () => Worker | null = cityWorker,
+  ) {
+    this.wake();
+  }
+
+  /** Starts a worker, or the core in process where there is none. */
+  private wake(): void {
+    if (this.worker || this.core) return;
+    this.worker = this.start();
+    if (!this.worker) {
+      this.core = new CityCore();
+      return;
     }
-    if (!this.worker) this.core = new CityCore();
+    this.known.clear();
+    this.worker.onmessage = (e: MessageEvent<FromCityWorker>) => {
+      this.inFlight--;
+      if (e.data.type === 'plan') this.known.add(e.data.plan.key);
+      this.onReply(e.data);
+      this.idle();
+    };
+    if (this.init) this.worker.postMessage(this.init);
+  }
+
+  /** Ends the worker once nothing has been asked of it for `rest` seconds. */
+  private idle(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    if (this.rest === Infinity || this.core) return;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      if (this.inFlight > 0) return;
+      this.worker?.terminate();
+      this.worker = null;
+    }, this.rest * 1000);
   }
 
   get async(): boolean {
-    return this.worker !== null;
+    return this.core === null;
   }
 
-  send(msg: ToCityWorker): void {
-    if (msg.type !== 'init') this.inFlight++;
-    if (this.worker) this.worker.postMessage(msg);
-    else this.queue.push(msg);
+  /** `plan`: the plan a field is asked of, which a worker started since does not have. */
+  send(msg: ToCityWorker, plan?: PackedPlan): void {
+    this.wake();
+    if (msg.type === 'init') this.init = msg;
+    else this.inFlight++;
+    if (!this.worker) {
+      this.queue.push(msg);
+      return;
+    }
+    if (msg.type === 'field' && plan && !this.known.has(msg.key)) {
+      this.known.add(msg.key);
+      msg = { ...msg, plan: groundOnly(plan) };
+    }
+    this.worker.postMessage(msg);
+    this.idle();
   }
 
   /** In process: handles queued messages within `budgetMs`. */
@@ -262,7 +300,22 @@ class Planner {
   }
 
   dispose(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
     this.worker?.terminate();
+  }
+}
+
+/** The settlement worker, or null where there are no workers. */
+function cityWorker(): Worker | null {
+  if (typeof Worker === 'undefined' || typeof window === 'undefined') return null;
+  try {
+    return (
+      workerFromBase('city') ??
+      new Worker(new URL('../../../workers/city.worker.ts', import.meta.url), { type: 'module' })
+    );
+  } catch {
+    return null;
   }
 }
 
@@ -340,6 +393,9 @@ export class CityLayer {
    * lay their ground, every settlement comes from the ward planner.
    */
   grown: GrownLayer | null = null;
+  /** Whether `prefetch` plans anything, and how long the planner's worker idles (`MemoryBudget`). */
+  citiesAhead = true;
+  plannerRest = Infinity;
   private readonly patches: SitePatchSampler;
   /** The kit is loaded with the first settlement that needs it. */
   private kitAsked = false;
@@ -428,11 +484,11 @@ export class CityLayer {
     this.reach = new Float32Array(planned);
     for (let i = 0; i < planned; i++)
       this.reach[i] = Math.min(11_000, 15 * Math.sqrt(s.population[i]!)) + 2000;
-    this.planner = new Planner((r) => this.onReply(r));
+    this.planner = new Planner((r) => this.onReply(r), this.plannerRest);
     this.planner.send({
       type: 'init',
-      height: world.height.slice(),
-      lake: world.lake.slice(),
+      height: world.height,
+      lake: world.lake,
       n: world.n,
       radius: world.radius,
       seed: world.seed,
@@ -449,6 +505,7 @@ export class CityLayer {
    * waits for one (world map draws cities from their blocks).
    */
   prefetch(indices: number[]): void {
+    if (!this.citiesAhead) return;
     this.prefetchQueue.push(
       ...indices.filter((i) => i < this.reach.length && !this.delivered.has(i)),
     );
@@ -722,6 +779,12 @@ export class CityLayer {
         let inBox = false;
         for (let q = 0; q < pts.length && !inBox; q += 2) inBox = near(pts[q]!, pts[q + 1]!, 60);
         if (inBox) blocks.push([pts, bi[k * 4 + 1]!]);
+      }
+      // Nothing grows up through a harbor's planks.
+      for (const w of plan.grown?.grown.harbor?.decks ?? []) {
+        const [u, v] = [w.halfLength * Math.cos(w.angle), w.halfLength * Math.sin(w.angle)];
+        if (near(w.x, w.y, w.halfLength + w.halfWidth))
+          streets.push([w.x - u, w.y - v, w.x + u, w.y + v, w.halfWidth + 1]);
       }
       const marks = plan.landmarks.filter((l) => l.building < 0 && near(l.x, l.y, l.size));
       tests.push((d) => {
@@ -1107,6 +1170,8 @@ export class CityLayer {
         pending++;
         continue;
       }
+      // A village on piles stands in the water at every distance: the grown layer draws it all.
+      if (p.plan.grown?.grown.piles) continue;
       const prismChunks: Chunk[] = [];
       const lit: Chunk[] = [];
       this.repave(p);
@@ -1132,13 +1197,10 @@ export class CityLayer {
           this.planner
         ) {
           c.fieldRequested = true;
-          this.planner.send({
-            type: 'field',
-            id: this.nextId++,
-            key: p.plan.key,
-            ci: c.ci,
-            cj: c.cj,
-          });
+          this.planner.send(
+            { type: 'field', id: this.nextId++, key: p.plan.key, ci: c.ci, cj: c.cj },
+            p.plan,
+          );
         }
         if (c.field >= 0) this.fieldClock[c.field] = this.frame;
         if (lod === Lod.Prism) prismChunks.push(c);

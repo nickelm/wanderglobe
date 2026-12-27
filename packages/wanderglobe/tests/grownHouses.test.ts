@@ -279,6 +279,8 @@ describe('meshHouse', () => {
   });
 });
 
+const TROLL = { height: 3.2, radius: 0.773 };
+
 describe('the rooms', () => {
   it.each(
     ['inn', 'guildhall'].flatMap((t) =>
@@ -291,5 +293,15 @@ describe('the rooms', () => {
     expect(b.interior).not.toBeNull();
     const kinds = walkRoom(house, b);
     expect(kinds).toContain(type === 'inn' ? 'bar' : 'sparring floor');
+  });
+
+  // The tallest people of the game, 3.2 m high and 1.55 m across: every place but the seats.
+  it.each(
+    ['inn', 'guildhall'].flatMap((t) =>
+      [0, 1, 2, 3, 4, 5, 6, 7].map((i): [HouseType, number] => [t as HouseType, i]),
+    ),
+  )('of the %s have room for a troll (%i)', (type, seed) => {
+    const house = { ...sampleHouse(north, type, seed, { slope: 0 }), angle: seed * 0.8 };
+    walkRoom(house, composeHouse(house, north, kit, RockKind.Granite), TROLL);
   });
 });

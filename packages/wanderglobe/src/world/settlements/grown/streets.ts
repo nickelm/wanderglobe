@@ -2,6 +2,7 @@
  * The first streets (P-065): the square or green where a place was founded, the roads that come
  * to it, the ways its people trod to the fields, the water and the high ground, and the quay.
  */
+import { layHarbor } from './harbor';
 import * as exact from '../../../core/exact';
 import { pointInPoly, polyArea, segIntersect } from '../geom';
 import type { Poly } from '../geom';
@@ -372,7 +373,7 @@ export function apart(
 }
 
 /** Lays the square, the roads and the first trodden ways. */
-export function firstStreets(t: Town): void {
+export function firstStreets(t: Town, boats = false): void {
   const g = t.ground;
   const grid = t.pack.layout.plan === 'grid';
   const arms = roadArms(t);
@@ -444,7 +445,18 @@ export function firstStreets(t: Town): void {
     const dry = dryTail(t, line);
     if (dry.length > 8 && addArm(t, dry, role, 'road')) angles.push(b);
   }
+  // A port's harbor takes the place of a way to the same water; a river keeps its own.
+  const harbor = boats && layHarbor(t);
+  if (harbor && !otherWater(t)) return;
   waterways(t);
+}
+
+/** Whether the water nearest to the heart is not the harbor's: a river that boats come up too. */
+function otherWater(t: Town): boolean {
+  const { x, y, kind } = t.site;
+  if (kind === 'harbor' || kind === 'cove') return false;
+  const line = t.harbor!.line;
+  return nearestOn(line, arcs(line), x, y).d > t.ground.shore(x, y) + 200;
 }
 
 /** The angle (rad) between two directions. */

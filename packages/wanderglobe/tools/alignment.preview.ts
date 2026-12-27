@@ -8,7 +8,7 @@
  *
  * Env: SEED (1983), GRES (512), LIMIT (tasks, default all), FROM (first task),
  * NEAR=lat,lon,km (only links with an anchor that
- * close), ROWS=1 (a line per link), SAVE=path (writes the record with
+ * close; several places apart by semicolons), ROWS=1 (a line per link), SAVE=path (writes the record with
  * v8.serialize, for `ALIGNMENTS=path` in tools/render.preview.ts), LOAD=path
  * (measures a saved record instead of aligning: no GPU, no tiles),
  * PATHS=1 (aligns the footpaths and game trails with the roads, WP-2.6 part C:
@@ -19,7 +19,7 @@
  * plan's points, WP-2.93a), PROFILE_DETAIL=0 (the profile reads the level-6 data without the
  * render detail, for D-560's comparison), ROUTER_DETAIL=1 (the roads route over the level-6 data
  * with the render detail, D-667's variant; 0, the default, without it, D-669), ROUTER_LEVEL5=1 (the roads route over the level-5
- * relief, as generator 32 did, WP-2.112).
+ * relief, as generator 32 did, WP-2.112), BIG_FORMS=1 (with the mesa countries, WP-2.155).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { deserialize, serialize } from 'node:v8';
@@ -73,6 +73,7 @@ import { Vec3d } from '../src/core/vec3d';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RIVER_SEGMENT_FIELDS, RiverIndex } from '../src/world/riverIndex';
 import { TerrainEdits } from '../src/world/edits';
+import { worldBigForms } from '../src/world/forms/worldForms';
 import { testGpu } from '../tests/gpu/device';
 import { previewGiven, previewWorld } from './previewWorld';
 import { DEFAULT_GLOBAL_RESOLUTION } from '../src/world/params';
@@ -103,12 +104,13 @@ it('aligns the network of a world', async () => {
   const R = params.radius;
   let tasks = linkTasks(built.graph, R, { paths: env.PATHS === '1' });
   if (env.NEAR) {
-    const [lat, lon, km] = env.NEAR.split(',').map(Number) as [number, number, number];
-    const c = latLonToDirection(lat * DEG, lon * DEG);
-    const cos = Math.cos((km * 1000) / R);
-    tasks = tasks.filter((t) => {
-      for (let i = 0; i < t.anchors.length; i += 3)
-        if (t.anchors[i]! * c.x + t.anchors[i + 1]! * c.y + t.anchors[i + 2]! * c.z >= cos)
+    const near = env.NEAR.split(';').map((q) => {
+      const [lat, lon, km] = q.split(',').map(Number) as [number, number, number];
+      return { c: latLonToDirection(lat * DEG, lon * DEG), cos: Math.cos((km * 1000) / R) };
+    });
+    tasks = tasks.filter(({ anchors: a }) => {
+      for (let i = 0; i < a.length; i += 3)
+        if (near.some(({ c, cos }) => a[i]! * c.x + a[i + 1]! * c.y + a[i + 2]! * c.z >= cos))
           return true;
       return false;
     });
@@ -176,6 +178,11 @@ it('aligns the network of a world', async () => {
       ...keptGround(params.seed, global.n),
     });
     const { index: rivers, synth } = terrain;
+    // BIG_FORMS=1: round the mesa countries (WP-2.155), as the app aligns with ?bigForms=1.
+    if (env.BIG_FORMS === '1')
+      await synth.setForms(
+        await worldBigForms({ params, global, graph: built.graph, index: rivers, synth }),
+      );
     waterVersion = terrain.version;
     index = rivers;
     const field = groundField(params.seed, R);

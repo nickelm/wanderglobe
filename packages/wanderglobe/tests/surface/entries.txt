@@ -763,6 +763,7 @@
   TOWN_VIEW
   TRAIL_VIEW
   type TerrainCounters
+  type TownSight
   VIEW_MODES
   type WorldPlaces
   adapterFacts
@@ -822,6 +823,7 @@
   switchOn
   timeMethod
   timeSections
+  townStop
   trailPlace
   typedArrayParts
   viewPose

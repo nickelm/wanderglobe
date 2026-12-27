@@ -2995,6 +2995,25 @@ World track, after WP-2.124a (P-052, D-960 to D-965, D-1056). The rule is D-960'
 
 **Done when:** in mesa country a wall stands within 1 km of at least 25% of the road samples and the skyline reaches 10° on at least 30%; roads and villages keep clear of every wall; about one mesa in three has a way up that a body can walk; the detail kernel's cost per tile rises by at most a tenth; frames from standing height, 300 m and 3 km on three seeds; Niklas signs off the look. `GENERATOR_VERSION` rises, and the contract's height and graph digests come to Niklas with before and after (D-964).
 
+**Stage 1 built (2026-12-26); Niklas approved the look and asked for four fixes, built 2026-12-27:** one mesa country on seed 4, behind `?bigForms=1` (`BIG_FORMS=1` in the tools), off by default. With the switch off the tiles, the kernels' text, the contract's digests and `GENERATOR_VERSION` are as they were (tested).
+
+- **Placement** (`src/world/forms/bigForms.ts`): at most 8 countries a world and 48 forms in each, where a flat hard bed lies over a soft one in dry country and the plain has been worn through the hard bed. Mesas first, then fins along the joints, then trains of buttes in the direction the edge retreats. They keep clear of roads, rivers and settlements. Seed 4 has 7 countries with 28 mesas, 206 buttes and 95 fins; in the country of the frames they stand 280 to 370 m over the plain.
+- **Shape** (`formShape.ts`): a coarse surface in the level-6 tiles, a sharp one in the detail kernel and its CPU twin, which agree within a centimeter. The coarse one lies under the sharp one.
+- **The four fixes.** (1) The sand on ledges and benches came from the slope rule, which gives flat ground the biome's surface. The mesh now carries what a form's ground is (`formsLook`), and the paint reads that on a form in place of the slope. (2) From the same value the sand rises in broad tongues into the gullies and the rock thins out ahead of it over some tens of meters. (3) A coarse level leaves out what its vertices cannot draw (`FORM_SHAPE.soft`: joints, fine flutes, a sharp rim), the strata follow the wall as it morphs, a wall's pixels read inside their triangles, and a road's bank on a form fades from the paint once it is thinner than a pixel or two. The clearance of the roads stays 60 m; no form moved. The skirts' ledges are 2.7 m where they were 3.2 m, since the larger ones fell inward in places. (4) The beds stay flat; a smooth noise with cells of 2.2 km along the ground shifts them by up to 25 m and their tone by up to a fifth (`FORM_PAINT`), so thickness, tone and the red and gray contact vary across a country and neighbors stay alike.
+- **Cost:** in the detail kernel on lavapipe a tile on form-free data takes 1.04 to 1.07 times as long, a tile whose data has forms 1.3 to 1.9 times (2.0 to 2.7 before the fixes), still over the target of a tenth. The kernel now finds a form's outline once per vertex and moves it to the points of the normals' stencil. Heights agree with the CPU twin within 1 mm; the normals differ by more than 2 degrees at up to about 1 vertex in 90, where two edges of an outline are equally near. The selection holds as many tiles as before. Placing the forms takes 19 s once per world there.
+- **Open, with recommendations:** the per-tile cost (measure on a graphics card before more work on it); the records' place in the world graph (`BigForm` and `FormCountry` there and in the contract, now that the look is approved); whether the forms become the default (yes, with a new `GENERATOR_VERSION`); the dark green of shadowed sand at a low sun (the light's, a package of its own).
+
+**Stage 2 built, and merged 2026-12-27 for the test on the G14, not signed off (D-967);** the forms stay off by default, and `GENERATOR_VERSION`, the digests and the contract are as they were. `tools/bigForms.preview.ts` measures a seed.
+
+- **Seeds.** Every seed tried has a mesa country: seed 1983 has 8 (26 mesas, 262 buttes, 78 fins), seed 7 has 3 (11, 114, 26), seed 12 has 3 (8, 74, 30) and seed 4 has 7 (27, 252, 95). Every form stands in its country's hard bed over its soft one, on dry ground, in one domain down to the skirt's foot. Three faults that seed 4 had hidden or that nobody had measured are fixed: a mesa on seed 4 stood over granite, a few forms stood on tundra or other land outside the dry climates, and forms stood on tracks. Such forms go; a mesa on a track moves off it or shrinks to three quarters first.
+- **Beds.** The tiles' strata, which the land's small relief carries along, lay up to 75 m off the rock record under a form, so the shale band could sink out of a skirt. On a form and to its reach the strata now follow the record's bed plane.
+- **Targets**, over places every 250 m on the graph's roads and tracks inside a country, on the drawn ground without trees. Before, seeds 1983, 7 and 4 had a wall within 1 km at 21%, 54% and 21% of them. Up to 12 buttes a country now stand by stretches with no form within 850 m, which makes it 57%, 83% and 49% (target 25%); the skyline reaches 10° at 66%, 92% and 72% (target 30%). No place lies on a form.
+- **The way up** (D-965): a ramp of sand in a bay of 10 of 26, 4 of 11 and 9 of 27 mesas; without one a body reaches no cap. A test on a made-up country walks the kinematic body (climb 40°, stand 46°) up every ramp and over the cap, stands it on caps and skirts, runs it at the walls and takes it over the tiles' seams.
+- **Seed 4's approved country** keeps its mesas, buttes and fins but for one mesa, which stood 46 m from a track and is now 283 m in radius where it was 377 m, 19 m away; buttes by the road, one ramp and level beds are new.
+- **Cost.** On lavapipe a tile whose data has forms takes 1.5 to 2.1 times as long, the same within the measurement's scatter as before stage 2, and a tile on form-free data 1.0 to 1.1 times; the target of a tenth is missed. Leaving out per tile the forms whose skirts are under the ground did not pay and was taken out again. The kernel asks for the exact outline on meshes finer than 15 m where two parts of it lie nearly equally near; on the coarser ones that would cost a fifth more. The normals still part by up to 39 degrees at single vertices of level 8, so the test counts vertices over 2 degrees as before.
+- **Open, with a recommendation:** the serrated folds in the skirts' gullies and some straight edges of sand have one cause. Where an outline bends inward, the point on it whose noise a skirt reads jumps from one side of the bend to the other. The exact normals change nothing there. Softer weights for that point (`fmOutline`) would mend it and move the gullies of every form, the approved ones too: do it together with the switch to on by default, with before and after for Niklas.
+- **Left for the next stage:** the boldness reading in `tools/interest.preview.ts`, the records in the world graph, storing alignments made with the forms, frames from 3 km on the new seeds.
+
 ### WP-2.156 Openings in the forest
 
 World track, after WP-2.155 (P-052, D-966). Along roads, tracks and footpaths the canopy thins to parkland on the side that faces a big form, a lake or a range, over 100 to 400 m, with soft edges.
@@ -3738,6 +3757,34 @@ Nornir, after WP-2.199 (P-066, part B). _Files:_ `apps/nornir/src/game/rules/def
 - **Pace.** The fights of the balance table last 1.7 times as long on average. The bärsärk of 30 wins 85 to 100% of them, two bärsärkar at once 18%.
 - **Known gaps.** The styles that follow a defense are part C. A bow's shot is avoided as a blow is.
 
+### WP-2.197 Styles that need an opening
+
+Nornir, after WP-2.196 (P-066, part C). _Files:_ `apps/nornir/src/game/classes/styles.ts`, `combat/`, `foes/`, `wolves/`, `animation/`, `src/app/proving/`, `src/app/input/`.
+
+**Done when:** the five weapon lines and the shield's have styles with names, openings and effects; a style may be held only while its opening is there (a place about the foe, one's own block, parry or evade, the style before it); a style may wound, slow the swing, snare or stun, and a stun leaves its immunity; a class has those of its lines, by its level and by what it holds; the page offers them on a keyboard and a phone; tests; `npm run check` passes.
+
+**Built and signed off 2026-12-26** (Niklas: "Accept as recommended, merge to main and proceed with part D"). D-1248 and D-1249 hold.
+
+- **The data.** Ninety styles: sixteen a weapon line at D-1204's ranks, ten for the shield. Lengths and strengths by rank are the original's, read off its pages of 24 classes; the names are ours.
+- **The rules.** They go with the swing. A style is checked as it is chosen and again as the swing begins; if its opening is gone by then, a plain blow goes and costs nothing. Who is stunned neither moves, strikes nor defends itself, and cannot be stunned again for five times as long.
+- **On the page** four buttons (keys 1 to 4: any time, by place, after a defense, after a style) each show the style that is open now; _Second wind_ is on 5. The row _Styles_ has _Lines_, the default, beside the slice's two rules.
+- **Pace.** From the front, against a rövare, a bärsärk or a huskarl of 30, a fight takes as long as with _Strike_ held for every swing, within 6%, for a tank and a light tank.
+- **Known gaps.** Foes have no styles, so nothing stuns the player yet. A taunt adds its damage and draws no anger, and what calms a foe is not offered, until part D. The shield's sweep at 41 waits for what strikes many (part H). What the original's styles add to or take from the chances to hit and to defend is left out: its pages give words for it, and no numbers. The bärsärk's _Charge_ from level 30 is WP-2.205.
+
+### WP-2.198 Whom a foe attacks, and care for a friend
+
+Nornir, after WP-2.197 (P-066, part D). _Files:_ `apps/nornir/src/game/combat/`, `classes/`, `foes/`, `wolves/`, `animation/`, `src/app/proving/`, `src/app/input/`.
+
+**Done when:** every foe and varg attacks whoever has angered it most, by damage and by taunts; a huskarl guards, protects and steps in for a friend at its class's levels, and a bärsärk protects; the proving ground has a friend to do it for, on a keyboard and a phone; tests; `npm run check` passes.
+
+**Built and signed off 2026-12-26.** D-1269 to D-1272 hold; parties and their window are D-1273.
+
+- **Anger.** A foe keeps an account of its own: a point for a point of damage, and 75 more for each taunt that lands, the original's figure. It turns between its blows, never with one on its way. A group whose target falls goes on to whoever else has angered it. Alone against foes nothing changes.
+- **Guard** (levels 5, 10, 15): the player's shield blocks for the friend beside it. **Protect** (11, 20, 27; the bärsärk at 10): a share of the anger the friend draws is the protector's. **Intercept** (12): the next blow meant for the friend lands on the player.
+- **The friend** is a bärsärk or a huskarl of the foes' own rules on the player's side. It goes along, fights what the player fights, and never rages or takes a shape. Row _Friend_ on the page, `?friend=huskarl` in the address; keys 6 to 8 or the buttons.
+- **Measured**, twelve minutes a case, a huskarl beside a bärsärk against one rövare: it holds the foe for 41% of the time at level 30 and 27% at 50 with plain blows, 99% and 96% with a taunt at every swing, 86% and 84% with Protect at its best rank alone.
+- **Known gaps.** One friend at most. Healing draws no anger until there is a healer (part F). A friend is not saved, and has no styles. Intercept has no motion of its own.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
@@ -3766,17 +3813,43 @@ Who stands there, and what they sell, repair, teach or ask, is the game track's 
 
 _Done when_: every city and town of seed 1983 has its guild hall, entered on foot by the kinematic body; every place is reachable on the walk net; no two neighboring cities share a specialty; equal seeds give equal places; `docs/settlements/report.md` shows the hall, an open smithy and one city's places on its plan.
 
+### WP-2.208 Settlements on a phone, and rooms for a troll
+
+**Built and signed off 2026-12-26** (D-1255 and D-1256 hold as built). It did not run on Niklas's phone on 2026-12-27, so the first half of _done when_ is not met; `TODO.md` has what comes next. World track, from Niklas's first test of the grown settlements on an iPhone (`TODO.md`, _The app resets on a phone_).
+
+- **a. Memory**: under the device profile a world's cities are not planned as it opens (`mapCitiesAhead`), so the map has a city's outline until the camera has been near; the settlement planner's worker is ended after 2 s without work (`plannerRest`) and started again for the next settlement. In both profiles the worker keeps a plan's streets and blocks, no longer its houses and props. D-1255.
+- **b. Rooms**: the stair of an inn or a guild hall is 1.75 m wide (it was 1.35 m), its lowest two treads are open to the side, no stool stands before the bar's middle, and a guild hall's front post stands clear of the board. D-1256.
+- **c. Review places** find their door, room or street in the settlement's own plan once it is laid out (`town` in `reviewPlaces.json`, `src/dev/townStops.ts`). A plan follows its ground, rivers and roads, so the water stage's new world had moved Taunmath's guild hall 78 m from its place's coordinates.
+
+_Done when_: Taunmath opens on Niklas's phone, and a body 3.2 m high and 1.55 m across walks up the stair and to every place of eight inns and eight guild halls (`tests/grownHouses.test.ts`).
+
 ### WP-2.200 A town on the water: Salreiberg
 
 World track (P-068, D-1250 to D-1252). The first pile village: Salreiberg on seed 1983 stands on piles over the water, with walkways between its houses, a landing and boats that lie still. Its kit serves the harbors after it. `packages/wanderglobe/docs/proposals/P-068-towns-on-the-water.md` has the design.
+
+**Status 2026-12-26: signed off** by Niklas on headless evidence. The proposal counted on the ward planner; Salreiberg grows since WP-2.190, so its plan is one of the grown planner's (`src/world/settlements/grown/piles/`), on decks that know no settlement (`src/world/structures/piles.ts`, for WP-2.201 too), drawn by `src/render/world/city/pileWorks.ts`. 30 houses with the hall, 473 m of walkway from the shore and 554 m of side walkways, five landings with steps, ten rowing boats and three net racks. The tests are `tests/pileVillage.test.ts`. A phone's frame rate there is not measured.
 
 ### WP-2.201 Harbors for shore ports
 
 World track, after WP-2.200 (D-1251, D-1252). Quays and jetties for ports on the sea or a lake, and the founding of ports at their water: many are founded inland or as crossroads today, and few have a waterfront.
 
+**Status 2026-12-26: signed off** on headless evidence. `src/world/settlements/grown/harbor/` finds the shore (`site.ts`), lays the quay's street (`index.ts`) and builds the wharf, jetties, steps, boats and cranes (`works.ts`) and what stands on them (`goods.ts`) with WP-2.200's deck kit. No settlement moves; a port gets a harbor where its shore lies within 1.35 built-up radii. On seed 1983, 7 of 20 grown ports have one, on seed 4, 7 of 41. Before, 5 and 6 had a quay and a house within 150 m of the sea, and 1 and 3 had piers. The largest, Dvoprylinsk of seed 4 (55,400 people), has a quay of 196 m with five jetties of up to 85 m, in 9,136 triangles near, 4,644 at middle distance and 2,860 from afar, at most four draws with its boats. The recorded plans of 478 settlements of seed 1983 and 297 of seed 4 are unchanged but for those 14. Left: ports whose shore lies farther (WP-2.202 founds them at their water), the ward planner's ports, and a real GPU and a phone, which are not measured.
+
 ### WP-2.202 The other pile villages, and the move to dry land
 
-World track, after WP-2.201 (D-1250). The other pile villages, the settlements in deep or open water moved to dry land, and the ends of their roads. The black wedges on cliffs beside tall falls go with it (D-1253), so that both share one `GENERATOR_VERSION`. The graph's and the contract's digests move, with Niklas's approval of 2026-12-26 for the move of settlements.
+World track, after WP-2.201 (D-1250). The other pile villages, the settlements in deep or open water moved to dry land, and the ends of their roads. The black wedges on cliffs beside tall falls go with it (D-1253), so that both share one `GENERATOR_VERSION`. The graph's and the contract's digests move, with Niklas's approval of 2026-12-26 for the move of settlements. Ports whose shore lies out of their reach are founded at their water, so that they get a harbor (D-1259).
+
+### WP-2.209 Earthen courts: the houses
+
+World track, after WP-2.202 (P-069, D-1263, D-1264). The first half of the earthen kit in `tools/settlementKit/`, a second GLB in `assets/kits/`, and what the house grammar lacks: courts, roof terraces and domes. _Done when_ Niklas approves the look from pictures of a street of houses on a stage, before any town is planned with it, and the northern houses are the same byte for byte.
+
+### WP-2.210 Earthen courts: the towns
+
+World track, after WP-2.209. Lanes, a market, granaries and walls; the pack serves the Arid and Mediterranean styles. _Done when_ a hamlet, a village, a town and a city of it stand on seeds 3 and 4, every door can be reached, and northern plans are unchanged.
+
+### WP-2.211 Style regions and mixed borders
+
+World track, after WP-2.210 (D-1265 to D-1267). 8 to 14 regions a world, each with the kit its climate asks for, and border settlements with whole houses of the neighbor's kit. Fields follow the style, so the package measures whether a stored map moves. _Done when_ no settlement differs from its region without a reason and a walk across a border shows the change over several villages.
 
 ## Phase 2 polish — later
 

@@ -105,6 +105,8 @@ export function groundOperators(
   opts: GroundOptions,
 ): EditOperator[] {
   const out: EditOperator[] = [];
+  // Piles stand on the bed as it is (D-124).
+  if (plan.grown.piles) return out;
   const free = new FreeGround(opts);
   const source = () => ({ kind: 'settlement' as const, ref: opts.ref, part: out.length });
   const { benches, streets, stairs } = plan.grown;

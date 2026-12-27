@@ -78,6 +78,7 @@ import type { WorldSeed } from '../core/rng';
 import reviewData from './reviewPlaces.json';
 import { reviewEntriesFor, reviewLabel, reviewPose } from './reviewPlaces';
 import type { PlaceClock, ReviewFile } from './reviewPlaces';
+import type { TownSight } from './townStops';
 
 export const PLACE_KINDS = [
   'review',
@@ -179,6 +180,8 @@ export interface Place {
    */
   peak?: number;
   trail?: string;
+  /** What it shows in a grown settlement: `townStop` finds the view once that is planned. */
+  town?: TownSight;
 }
 
 /** What the places are collected from. */
@@ -947,7 +950,8 @@ const reviewSource: PlaceSource = {
       if (e.clock) place = { ...place, view: { ...place.view, clock: e.clock } };
       const shown = e.trail === undefined ? undefined : pairNamed(w.graph, e.trail);
       const trail = shown === undefined ? {} : { peak: shown, trail: `the trail up ${e.trail}` };
-      out.push({ ...place, ...trail, label: reviewLabel(e) });
+      const town = e.town === undefined ? {} : { town: e.town };
+      out.push({ ...place, ...trail, ...town, label: reviewLabel(e) });
     }
     return out;
   },

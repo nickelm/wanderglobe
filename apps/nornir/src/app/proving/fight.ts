@@ -23,10 +23,11 @@ import { Vector3 } from 'three/webgpu';
 import type { PerspectiveCamera } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import type { ObstacleField } from '@nickelm/wanderglobe/query';
-import { armorWorn, build, guardOf, PLAIN } from '../../game/classes';
+import { armorWorn, build, CARES, caresAt, guardOf, PLAIN, stylesOf } from '../../game/classes';
 import type { Build } from '../../game/classes';
 import { classSwing, Combat } from '../../game/combat';
-import type { AbilityId, CombatEvent, StyleMode } from '../../game/combat';
+import { slotLook } from './styleText';
+import type { AbilityId, CombatEvent, StyleMode, StyleSlot } from '../../game/combat';
 import { addProvingDummies, provingObstacles, provingSight } from '../../game/proving';
 import type { ProvingDummy, ProvingGround } from '../../game/proving';
 import type { BodyFall } from '@nickelm/wanderglobe/body';
@@ -61,6 +62,14 @@ const ABILITY_KEYS: readonly [Action, AbilityId][] = [
   ['ability2', 'hamstring'],
   ['ability3', 'secondWind'],
 ];
+/** And with the styles of the lines, whose four slots come first. */
+const SLOT_KEYS: readonly (readonly [Action, StyleSlot])[] = [
+  ['ability1', 'plain'],
+  ['ability2', 'place'],
+  ['ability3', 'answer'],
+  ['ability4', 'follow'],
+];
+const CARE_KEYS: readonly Action[] = ['ability6', 'ability7', 'ability8'];
 
 export class ProvingFight {
   readonly combat: Combat;
@@ -104,6 +113,8 @@ export class ProvingFight {
       this.combat,
       PLAYER,
       {
+        slot: (s) => this.asked.push(() => this.slot(s)),
+        care: (c) => this.asked.push(() => this.combat.care(PLAYER, c, this.hud.friend)),
         ability: (a) => this.asked.push(() => this.combat.use(PLAYER, a)),
         tab: () => this.asked.push(() => this.combat.tab(PLAYER)),
         clear: () => this.asked.push(() => this.combat.clear(PLAYER)),
@@ -136,8 +147,16 @@ export class ProvingFight {
       armor: armorWorn(of, chest?.armorWeight),
     };
     this.combat.protect(PLAYER, guardOf(of, worn), of.level);
+    this.combat.teach(PLAYER, stylesOf(of, worn), caresAt(of));
     this.hud.bare = held.length === 0;
     this.hud.setClass(of);
+  }
+
+  /** Holds what a slot shows for the next swing, or lets it go. */
+  private slot(slot: StyleSlot): void {
+    const { style } = slotLook(this.combat, PLAYER, slot, '');
+    if (style) this.combat.useStyle(PLAYER, style.id);
+    else this.refuse('No opening for that now', slot);
   }
 
   get playerClass(): Pick<Build, 'class' | 'level'> {
@@ -182,8 +201,17 @@ export class ProvingFight {
     // Escape before Tab: both within one frame leave a target.
     if (pressed.has('clearTarget')) this.combat.clear(PLAYER);
     if (pressed.has('targetNext')) this.combat.tab(PLAYER);
-    for (const [key, ability] of ABILITY_KEYS)
-      if (pressed.has(key)) this.combat.use(PLAYER, ability);
+    if (this.combat.styles === 'lines') {
+      for (const [key, slot] of SLOT_KEYS) if (pressed.has(key)) this.slot(slot);
+      if (pressed.has('ability5')) this.combat.use(PLAYER, 'secondWind');
+    } else
+      for (const [key, ability] of ABILITY_KEYS)
+        if (pressed.has(key)) this.combat.use(PLAYER, ability);
+    if (this.hud.friend !== null)
+      CARES.forEach((care, i) => {
+        if (pressed.has(CARE_KEYS[i]) && this.combat.get(PLAYER).spec.cares?.[care])
+          this.combat.care(PLAYER, care, this.hud.friend);
+      });
     for (const ask of this.asked.splice(0)) ask();
     this.combat.step(dt);
     const events = this.combat.drain();

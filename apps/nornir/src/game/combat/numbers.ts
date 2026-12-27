@@ -117,6 +117,33 @@ export const COMBAT = {
     },
   },
   /**
+   * Whom a foe attacks: the one it is angriest at (WP-2.198). A point of damage is one of anger, and
+   * a taunt that lands adds the original's 75.
+   */
+  anger: { taunt: 75 },
+  /**
+   * What one does for a friend (WP-2.198). The original gives no figure that we found for any of
+   * these: they are ours. Reaches are between the two bodies (m).
+   */
+  care: {
+    /** Its shield blocks for the friend by its own chance and this much more a rank. */
+    guard: { reach: 3, rank: 0.05 },
+    /** This share of the anger the friend draws is the protector's, by its rank. */
+    protect: { reach: 20, shares: [0.05, 0.1, 0.15] },
+    /** It takes one blow, and may do so again after so long (s). */
+    intercept: { reach: 3, wait: 60 },
+  },
+  /** The styles of the lines, and what they do to a foe (WP-2.197). */
+  styles: {
+    /** From the front, and from behind: this far off a foe's facing at the most, and at the least (rad). */
+    front: 45 * DEG,
+    behind: 135 * DEG,
+    /** A wound costs its points this often (s): ours, no source says it. */
+    bleedEvery: 4,
+    /** After a stun nothing stuns for this many times as long as it lasted: the original's. */
+    stunAgain: 5,
+  },
+  /**
    * The charge, the boar's gift (WP-2.170, D-1070): a rush at one target, over in about a second.
    * Niklas named World of Warcraft's as the model: the range is that one's 8 to 25 yards. Its speed
    * is in none of the sources as a number, and ours, like all the rest here, is a tuning value.
@@ -165,8 +192,9 @@ export const isStyle = (a: AbilityId): a is StyleId => a !== 'secondWind';
 
 /**
  * When a style strikes: at once, beside the swing and on the global cooldown (D-054), or with the
- * next swing, chosen ahead (WP-2.173, D-1038).
+ * next swing, chosen ahead (WP-2.173, D-1038). With `lines` the two stand aside for the styles of
+ * the class's lines, which go with the swing (WP-2.197).
  */
-export type StyleMode = 'atOnce' | 'swing';
+export type StyleMode = 'atOnce' | 'swing' | 'lines';
 
 export const ABILITY_IDS: readonly AbilityId[] = ['strike', 'hamstring', 'secondWind'];

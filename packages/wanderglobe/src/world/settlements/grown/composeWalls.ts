@@ -4,7 +4,7 @@
  * bays, one interval of the wall each, so that no two can meet.
  */
 import type { Rng } from '../../../core/rng';
-import { NEAR, SKIRT, type DoorAnchor, type Tints, type V3 } from './composeTypes';
+import { NEAR, skirtOf, type DoorAnchor, type Tints, type V3 } from './composeTypes';
 import { toward } from './composeColors';
 import {
   alongRun,
@@ -399,7 +399,7 @@ function lowerDoor(d: Draft, p: WallPiece, height: number, r: Rng, doors: DoorAn
 /** A plain stone face under the base, deep enough that no slope shows daylight under a house. */
 function skirt(d: Draft, run: Run, off: number): void {
   const y1 = -d.shape.drop + 0.02;
-  const y0 = y1 - SKIRT;
+  const y0 = y1 - skirtOf(d.house);
   const a = onRun(run, -off * 0.5, 0, off * 0.5);
   const b = onRun(run, run.length + off * 0.5, 0, off * 0.5);
   d.face([a[0], y0, a[2], b[0], y0, b[2], b[0], y1, b[2], a[0], y1, a[2]], 'stone', {

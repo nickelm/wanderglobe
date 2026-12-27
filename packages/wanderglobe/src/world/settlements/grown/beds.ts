@@ -195,6 +195,7 @@ function plane(g: SiteGround, w: Way): Plane {
 
 /** One street's heights at its points. */
 function profile(t: Town, w: Way, pins: ReadonlyMap<number, number>): number[] {
+  if (w.level !== undefined) return w.arc.map(() => w.level!);
   const g = t.ground;
   const s = w.arc;
   const n = s.length;

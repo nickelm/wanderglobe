@@ -48,6 +48,7 @@ import {
   detailJob,
   permWords,
   warpWgsl,
+  withFormsWgsl,
 } from './detailKernel';
 import { deformWgsl } from '../../../world/edits/deform';
 import type { DetailOptions } from './detailKernel';
@@ -79,6 +80,10 @@ const ANCHOR_NODES = SETTLE.cells / ANCHOR_CELLS;
 const SURFACE_LEVEL = 12;
 
 const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
+
+/** The input pass of a world, with its big forms (WP-2.155). */
+const inputOf = (opts: DetailOptions): string =>
+  opts.forms ? withFormsWgsl(inputWgsl(opts.radius)) : inputWgsl(opts.radius);
 
 /** The input pass: the base, the final surface and the held nodes of a job's blocks. */
 function inputWgsl(radius: number): string {
@@ -399,7 +404,7 @@ export class SettleKernel {
     sampleCapacity = 16,
     pipelines?: { input: GPUComputePipeline; steps: Record<string, GPUComputePipeline> },
   ) {
-    this.input = pipelines?.input ?? gpu.kernel(inputWgsl(opts.radius));
+    this.input = pipelines?.input ?? gpu.kernel(inputOf(opts));
     this.steps =
       pipelines?.steps ??
       Object.fromEntries(STEP_ENTRIES.map((e) => [e, gpu.kernel(STEPS_WGSL, e)]));
@@ -423,7 +428,7 @@ export class SettleKernel {
         compute: { module: gpu.device.createShaderModule({ code, label: 'settle' }), entryPoint },
       });
     const [input, ...steps] = await Promise.all([
-      make(inputWgsl(opts.radius), 'main'),
+      make(inputOf(opts), 'main'),
       ...STEP_ENTRIES.map((e) => make(STEPS_WGSL, e)),
     ]);
     return new SettleKernel(gpu, opts, sampleCapacity, {

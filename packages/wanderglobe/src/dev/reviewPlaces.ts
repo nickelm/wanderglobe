@@ -17,6 +17,9 @@
  * `trail` names the peak whose trail an entry shows (WP-2.124a): trails are laid on demand, so the
  * jump waits for that one.
  *
+ * `town` names what an entry shows in a grown settlement (`townStops.ts`): its own pose brings the
+ * camera near, and the settlement's plan, once made, says where the door or the street is.
+ *
  * An entry may also set the world's clock (`clock`: a day and a local hour), for a sight that
  * needs its hour: a coast at low tide.
  *
@@ -33,6 +36,8 @@ import { DEG, HOUR } from '../core/units';
 import type { Radians, WorldTime } from '../core/units';
 import { Vec3d } from '../core/vec3d';
 import { latLonToDirection } from '../core/coords';
+import { TOWN_SIGHTS } from './townStops';
+import type { TownSight } from './townStops';
 
 /** An eye over the drawn ground (degrees, m). */
 export interface ReviewEye {
@@ -70,6 +75,8 @@ export interface ReviewEntry {
   place?: string;
   /** The peak whose trail it shows, by name: the trail is laid before the player arrives (WP-2.124a). */
   trail?: string;
+  /** What it shows in a grown settlement, found in the plan once the player is there. */
+  town?: TownSight;
   /** The time the jump sets; without it the clock stays. */
   clock?: PlaceClock;
   /** The render preview's view it frames, where one does. */
@@ -190,6 +197,8 @@ export function reviewEntryProblem(e: ReviewEntry): string {
   )
     return 'eye as five numbers';
   if (e.place !== undefined && !/^[a-z ]+(:\d+)?$/i.test(e.place)) return 'place as kind:n';
+  if (e.town !== undefined && (e.place !== undefined || !TOWN_SIGHTS.includes(e.town)))
+    return `town as one of ${TOWN_SIGHTS.join(', ')}, with a pose`;
   if (e.clock && !(e.clock.day >= 0 && e.clock.hour >= 0 && e.clock.hour < 24))
     return 'clock as a day from 0 and an hour of 24';
   return '';

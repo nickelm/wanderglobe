@@ -286,6 +286,7 @@ import { WATER_VERSION } from '../src/world/water/types';
 import { WaterIndex } from '../src/world/water/waterIndex';
 import { trailDrawn } from '../src/world/walk';
 import type { LaidTrail } from '../src/world/walk';
+import { bigFormsLine, worldBigForms } from '../src/world/forms/worldForms';
 import { riverTerrain } from '../src/world/water/worldRivers';
 import type { TrailScene } from './peakTrailViews.preview';
 import { trailsAt } from './trailsNear';
@@ -824,7 +825,7 @@ function camViews(): PreviewView[] {
  * written by tools/berms.preview.ts) lists named poses per seed as the free camera's `cam=`
  * writes them; each at noon and with the sun 8° up to the side (render-<seed>-<name>-noon.png,
  * -low.png). BERM_ONLY=a,b renders the names holding one of those words; BERM_SUN=low (or noon)
- * renders that light alone.
+ * renders that light alone, BERM_SUN=25 the sun at 25° from the side (-sun25.png).
  */
 function bermViews(seed: string): PreviewView[] {
   const file =
@@ -865,8 +866,17 @@ function bermViews(seed: string): PreviewView[] {
       },
     );
   }
-  // BERM_SUN=low or noon keeps that light alone (WP-2.64b's views at a low sun).
+  // BERM_SUN=low or noon keeps that light alone (WP-2.64b's views at a low sun); a number of
+  // degrees is one view at that sun, from the side (WP-2.155).
   const sun = process.env.BERM_SUN;
+  if (sun && Number(sun) > 0)
+    return out
+      .filter((v) => v.name.endsWith('-low'))
+      .map((v) => ({
+        ...v,
+        name: v.name.replace(/low$/, `sun${sun}`),
+        sunElevation: Number(sun) * DEG,
+      }));
   return sun ? out.filter((v) => v.name.endsWith(`-${sun}`)) : out;
 }
 
@@ -3437,6 +3447,18 @@ it('renders preview views', async () => {
     settlements: tileSettlements(built.graph.settlements),
     ...keptGround(params.seed, global.n),
   });
+  // BIG_FORMS=1: the mesa countries (WP-2.155), as the app has them with ?bigForms=1.
+  if (process.env.BIG_FORMS === '1') {
+    const forms = await worldBigForms({
+      params,
+      global,
+      graph: built.graph,
+      index: riverIndex,
+      synth,
+    });
+    await synth.setForms(forms);
+    console.log(bigFormsLine(forms));
+  }
   // The Places list's summit and landforms (VIEWS=places, WP-2.85), as the app finds them.
   let placesCache: Place[] | null = null;
   const placesList = async (): Promise<Place[]> => {
