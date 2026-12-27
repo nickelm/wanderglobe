@@ -25,6 +25,7 @@ import { PlayerFigure } from '../character/player';
 import type { PlayerOptions } from '../character/player';
 import type { FloorAt } from '../character/playerGround';
 import type { TraceActor } from '../fx/styleTraces';
+import { ChargeDust } from './chargeDust';
 import type { ProvingPlayer } from './player';
 import type { ProvingScene, SceneExtra } from './scene';
 
@@ -68,6 +69,8 @@ export class ProvingHero implements SceneExtra {
   /** Its part in the traces of the styles (WP-2.166). */
   trace: TraceActor | null = null;
   private readonly acts: CombatDrive;
+  /** The dust of its _Charge_ (WP-2.205), from the first one on. */
+  private dust: ChargeDust | null = null;
   private body: ProvingPlayer | null = null;
   /** Where its feet are drawn, planet-centered (m). */
   readonly feet = new Vec3d();
@@ -85,7 +88,7 @@ export class ProvingHero implements SceneExtra {
   private readonly pose = { spot: new Vec3d(), heading: 0, height: 0, radius: 0 };
 
   constructor(
-    scene: ProvingScene,
+    private readonly scene: ProvingScene,
     private readonly combat: Combat,
     obstacles: ObstacleField,
     private readonly me: string,
@@ -137,12 +140,20 @@ export class ProvingHero implements SceneExtra {
     const t = target === null ? undefined : this.combat.fighters.get(target);
     view.target = t && !t.dead ? this.aim.copy(t.feet).addScaled(t.up, 0.75 * t.spec.height) : null;
     this.player.update(p.controller, pose, view, dt);
+    const { surging, spec } = this.combat.get(this.me);
+    const runs = surging !== null && p.controller.speed > 1 && p.controller.body.onGround;
+    if (runs && !this.dust) {
+      this.dust = new ChargeDust(spec.height);
+      this.scene.scene.add(this.dust.object);
+    }
+    this.dust?.update(runs, this.feet, this.basis, dt);
   }
 
   /** The scene's call before each frame is drawn. */
   place(eye: Readonly<Vec3d>): void {
     const f = this.player.figure;
     if (f) placeCameraRelative(f.object, this.feet, eye);
+    this.dust?.place(eye);
   }
 
   private stand(

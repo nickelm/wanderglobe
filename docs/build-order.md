@@ -3795,6 +3795,19 @@ Nornir, after WP-2.197 (P-066, part D). _Files:_ `apps/nornir/src/game/combat/`,
 - **Measured**, twelve minutes a case, a huskarl beside a bärsärk against one rövare: it holds the foe for 41% of the time at level 30 and 27% at 50 with plain blows, 99% and 96% with a taunt at every swing, 86% and 84% with Protect at its best rank alone.
 - **Known gaps.** One friend at most. Healing draws no anger until there is a healer (part F). A friend is not saved, and has no styles. Intercept has no motion of its own.
 
+### WP-2.205 The bärsärk's Charge
+
+Nornir, after WP-2.198 (P-066, D-1207). _Files:_ `apps/nornir/src/game/combat/`, `classes/`, `character/controller.ts`, `src/app/proving/`, `src/app/input/`.
+
+**Done when:** a bärsärk of 30 and more has _Charge_, 15 s of a faster run that nothing slows, roots or stuns, with the original's wait by rank; the proving ground has it on a key and a button; tests; `npm run check` passes.
+
+**Built 2026-12-26, signed off 2026-12-27.** D-1274 holds, with Niklas's correction.
+
+- **The rule.** It needs no target and fighting does not end it; whoever is stunned, asleep or rooted cannot begin it, and a slow ends as it begins. The waits are the original's: 15, 10, 5, 3 and 1.5 minutes at 30, 35, 40, 45 and 50. It works in a bärsärk's shape too, and the galt's rush at one target stays the galt's.
+- **On the page** key 9 or the button _Charge_, which counts down the run and then the wait; dust at the feet. `?class=lightTank&level=30`.
+- **The player's body** now moves at the share of its speed that the fight gives it, so a stun or a slow on the player will hold it as it holds a foe.
+- **Known gaps.** The foes' bärsärkar do not use it. A load clears its wait.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.

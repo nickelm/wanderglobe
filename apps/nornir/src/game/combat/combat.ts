@@ -145,6 +145,8 @@ export interface FighterSpec {
   guard?: Guard;
   /** The styles of its lines it may use (WP-2.197). */
   styles?: readonly LineStyle[];
+  /** The rank it has of _Charge_, the run that nothing holds (WP-2.205); none if left out. */
+  surge?: number;
   /** The ranks it has of guarding, protecting and stepping in for a friend (WP-2.198). */
   cares?: Readonly<Record<Care, number>>;
   /** Takes whoever hits it as its target (the dummy that strikes back). */
@@ -202,6 +204,9 @@ export class Fighter {
   /** Whom it guards, protects and will step in for, and when it may step in again (s). */
   readonly cares: Record<Care, string | null> = { guard: null, protect: null, intercept: null };
   interceptAt = -Infinity;
+  /** Until when its _Charge_ lasts, null out of one; and when it may begin the next (s). */
+  surging: number | null = null;
+  surgeAt = -Infinity;
   /** Its last defense, and against whom: it opens what answers it until its next swing. */
   defended: { how: 'block' | 'parry' | 'evade'; from: string } | null = null;
   /** The line's style that landed with its last swing, and on whom: it opens what follows it. */
@@ -270,11 +275,11 @@ export class Fighter {
   }
 
   /**
-   * Whether nothing may hold it: while it charges. Whatever comes to slow, root, stun or mesmerize
+   * Whether nothing may hold it: while it charges, at a target or in a run. Whatever comes to slow, root, stun or mesmerize
    * a fighter asks this first, and does not take.
    */
   get unstoppable(): boolean {
-    return this.charging !== null;
+    return this.charging !== null || this.surging !== null;
   }
 
   /** Whether a slow holds it now. */
@@ -287,9 +292,10 @@ export class Fighter {
     return now < this.stunUntil;
   }
 
-  /** The share of its speed it may move at: under 1 while slowed, none while stunned. */
+  /** The share of its speed it moves at: under 1 while slowed, none while stunned, over 1 in _Charge_. */
   speedFactor(now: number): number {
     if (this.stunned(now)) return 0;
+    if (this.surging !== null) return COMBAT.surge.speed;
     return this.slowed(now) ? this.slowFactor : 1;
   }
 
@@ -430,11 +436,18 @@ export class Combat {
     f.anger.clear();
   }
 
-  /** Gives a fighter the styles and the cares it may use; one that is held and no longer there is let go. */
-  teach(id: string, styles: readonly LineStyle[], cares?: Readonly<Record<Care, number>>): void {
+  /** Gives a fighter the styles, the cares and the _Charge_ it may use; one that is held and no longer there is let go. */
+  teach(
+    id: string,
+    styles: readonly LineStyle[],
+    cares?: Readonly<Record<Care, number>>,
+    surge = 0,
+  ): void {
     const f = this.get(id);
     f.spec.styles = styles;
     f.spec.cares = cares;
+    f.spec.surge = surge;
+    if (surge === 0) this.stopSurge(f);
     for (const care of CARES)
       if (!cares?.[care] || (care === 'guard' && !f.spec.guard?.block)) this.leaveOff(f, care);
     if (f.held?.includes('.') && !this.lineStyle(f, f.held)) this.hold(f, null, 'mode');
@@ -819,6 +832,50 @@ export class Combat {
     return true;
   }
 
+  /** Seconds from one _Charge_ of a fighter to its next, by its rank. */
+  surgeWait(id: string): number {
+    const { waits } = this.n.surge;
+    return waits[Math.min(waits.length, Math.max(1, this.get(id).spec.surge ?? 1)) - 1];
+  }
+
+  /** Why a fighter may not begin its _Charge_ now, or null. */
+  checkSurge(id: string): Refusal | null {
+    const f = this.get(id);
+    if (f.dead) return { reason: 'dead' };
+    if (f.stunned(this.time)) return { reason: 'stunned' };
+    if (!f.spec.surge) return { reason: 'notLearned' };
+    if (f.speedFactor(this.time) === 0) return { reason: 'held' };
+    const wait = f.surgeAt - this.time;
+    return wait > EPS ? { reason: 'cooldown', value: wait } : null;
+  }
+
+  /**
+   * Begins a fighter's _Charge_ (WP-2.205): it runs faster for a while, and nothing slows or stuns it.
+   * Whoever is stunned, asleep or rooted cannot begin it, and a slow ends as it begins, so that
+   * nothing is left waiting for its end (Niklas, D-1274). It needs no target, and fighting does not end it.
+   */
+  surge(id: string): boolean {
+    const f = this.get(id);
+    const r = this.checkSurge(id);
+    if (r) return this.refuse(f, 'surge', r);
+    const { lasts } = this.n.surge;
+    if (f.slowUntil > this.time) {
+      f.slowUntil = -Infinity;
+      f.slowFactor = 1;
+      this.emit({ type: 'slowEnd', time: this.time, id });
+    }
+    f.surging = this.time + lasts;
+    f.surgeAt = this.time + this.surgeWait(id);
+    this.emit({ type: 'surge', time: this.time, id, on: true, duration: lasts });
+    return true;
+  }
+
+  private stopSurge(f: Fighter): void {
+    if (f.surging === null) return;
+    f.surging = null;
+    this.emit({ type: 'surge', time: this.time, id: f.id, on: false, duration: 0 });
+  }
+
   /**
    * Why a fighter may not begin a charge at its target now, or null if it may. Whether a body can
    * get there is its mover's to say (`wayOpen`).
@@ -907,6 +964,8 @@ export class Combat {
     const f = this.get(id);
     this.interrupt((b) => b.from === f || b.to === f);
     this.stopCharge(f, 'broken');
+    this.stopSurge(f);
+    f.surgeAt = f.interceptAt = -Infinity;
     this.hold(f, null, 'revive');
     f.dead = false;
     f.health = f.spec.health;
@@ -973,6 +1032,7 @@ export class Combat {
         this.emit({ type: 'stunEnd', time: now, id: f.id });
       }
       if (f.charging && now > f.charging.until + EPS) this.stopCharge(f, 'time');
+      if (f.surging !== null && now >= f.surging - EPS) this.stopSurge(f);
       // In combat or out of it, and what each regenerates.
       const fighting = now - f.lastFight < this.n.combatWindow;
       if (fighting !== f.inCombat) {
@@ -1430,6 +1490,7 @@ export class Combat {
     f.slowUntil = -Infinity;
     f.slowFactor = 1;
     this.clean(f);
+    this.stopSurge(f);
     this.forget(f);
     this.interrupt((b) => b.from === f);
     this.emit({ type: 'death', time: this.time, id: f.id, by });

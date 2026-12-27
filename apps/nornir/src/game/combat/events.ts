@@ -28,6 +28,8 @@ export type RefusalReason =
   /** A style whose opening is not there (WP-2.197). */
   | 'opening'
   | 'stunned'
+  /** Something keeps it where it is: a root, a sleep. */
+  | 'held'
   /** A care for a friend (WP-2.198): not its class's yet, no friend, too far from it, no shield. */
   | 'notLearned'
   | 'noFriend'
@@ -35,7 +37,7 @@ export type RefusalReason =
   | 'noShield';
 
 /** An action the player asks for: an ability, Tab, or a selection. */
-export type CombatAction = AbilityId | LineStyleId | Care | 'tab' | 'select';
+export type CombatAction = AbilityId | LineStyleId | Care | 'surge' | 'tab' | 'select';
 
 /** What may be held for the next swing: one of the two styles, or one of a line's. */
 export type HeldStyle = StyleId | LineStyleId;
@@ -156,6 +158,8 @@ export type CombatEvent =
       hit?: true;
     }
   | { type: 'slowEnd'; time: number; id: string }
+  /** Its _Charge_ begins or is over (WP-2.205): it runs faster, and nothing holds it. */
+  | { type: 'surge'; time: number; id: string; on: boolean; duration: number }
   /** It cares for a friend from now, or no longer (WP-2.198). */
   | { type: 'care'; time: number; id: string; care: Care; friend: string; on: boolean }
   /** It took a blow of `from` that was meant for `friend`: the `hit` comes next, on it. */
@@ -250,6 +254,8 @@ export function refusalText(r: Refusal, action: CombatAction): string {
       return 'No opening for that now';
     case 'stunned':
       return 'You are stunned';
+    case 'held':
+      return 'You cannot move';
     case 'notLearned':
       return 'Not learned yet';
     case 'noFriend':
@@ -264,5 +270,7 @@ export function refusalText(r: Refusal, action: CombatAction): string {
 function actionName(a: CombatAction): string {
   if (a === 'tab') return 'Tab';
   if (a === 'select') return 'Selection';
+  if (a === 'surge') return 'Charge';
+  if (a === 'guard' || a === 'protect' || a === 'intercept') return a[0].toUpperCase() + a.slice(1);
   return a in COMBAT.abilities ? COMBAT.abilities[a as AbilityId].name : 'The style';
 }

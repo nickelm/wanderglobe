@@ -23,7 +23,16 @@ import { Vector3 } from 'three/webgpu';
 import type { PerspectiveCamera } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import type { ObstacleField } from '@nickelm/wanderglobe/query';
-import { armorWorn, build, CARES, caresAt, guardOf, PLAIN, stylesOf } from '../../game/classes';
+import {
+  armorWorn,
+  build,
+  CARES,
+  caresAt,
+  guardOf,
+  PLAIN,
+  stylesOf,
+  surgeAt,
+} from '../../game/classes';
 import type { Build } from '../../game/classes';
 import { classSwing, Combat } from '../../game/combat';
 import { slotLook } from './styleText';
@@ -114,6 +123,7 @@ export class ProvingFight {
       PLAYER,
       {
         slot: (s) => this.asked.push(() => this.slot(s)),
+        surge: () => this.asked.push(() => this.combat.surge(PLAYER)),
         care: (c) => this.asked.push(() => this.combat.care(PLAYER, c, this.hud.friend)),
         ability: (a) => this.asked.push(() => this.combat.use(PLAYER, a)),
         tab: () => this.asked.push(() => this.combat.tab(PLAYER)),
@@ -147,7 +157,7 @@ export class ProvingFight {
       armor: armorWorn(of, chest?.armorWeight),
     };
     this.combat.protect(PLAYER, guardOf(of, worn), of.level);
-    this.combat.teach(PLAYER, stylesOf(of, worn), caresAt(of));
+    this.combat.teach(PLAYER, stylesOf(of, worn), caresAt(of), surgeAt(of));
     this.hud.bare = held.length === 0;
     this.hud.setClass(of);
   }
@@ -212,8 +222,11 @@ export class ProvingFight {
         if (pressed.has(CARE_KEYS[i]) && this.combat.get(PLAYER).spec.cares?.[care])
           this.combat.care(PLAYER, care, this.hud.friend);
       });
+    if (pressed.has('ability9') && this.combat.get(PLAYER).spec.surge) this.combat.surge(PLAYER);
     for (const ask of this.asked.splice(0)) ask();
     this.combat.step(dt);
+    const me = this.combat.get(PLAYER);
+    c.pace = me.dead ? 1 : me.speedFactor(this.combat.time);
     const events = this.combat.drain();
     for (const h of this.hunters) h.frame(dt, events);
     if (this.onEvent) for (const e of events) this.onEvent(e);
