@@ -3815,7 +3815,7 @@ _Done when_: every city and town of seed 1983 has its guild hall, entered on foo
 
 ### WP-2.208 Settlements on a phone, and rooms for a troll
 
-**Built and signed off 2026-12-26** (D-1255 and D-1256 hold as built); the phone has yet to confirm it. World track, from Niklas's first test of the grown settlements on an iPhone (`TODO.md`, _The app resets on a phone_).
+**Built and signed off 2026-12-26** (D-1255 and D-1256 hold as built). It did not run on Niklas's phone on 2026-12-27, so the first half of _done when_ is not met; `TODO.md` has what comes next. World track, from Niklas's first test of the grown settlements on an iPhone (`TODO.md`, _The app resets on a phone_).
 
 - **a. Memory**: under the device profile a world's cities are not planned as it opens (`mapCitiesAhead`), so the map has a city's outline until the camera has been near; the settlement planner's worker is ended after 2 s without work (`plannerRest`) and started again for the next settlement. In both profiles the worker keeps a plan's streets and blocks, no longer its houses and props. D-1255.
 - **b. Rooms**: the stair of an inn or a guild hall is 1.75 m wide (it was 1.35 m), its lowest two treads are open to the side, no stool stands before the bar's middle, and a guild hall's front post stands clear of the board. D-1256.
