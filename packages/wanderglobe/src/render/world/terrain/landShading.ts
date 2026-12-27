@@ -441,6 +441,8 @@ export const ROCK_TALUS = {
  */
 export const FORM_PAINT = {
   sand: LOOK_SAND,
+  /** From this look on, the slope and a road's cut no longer decide what is rock. */
+  edge: 0.01,
   /** A pixel spans at most this much of a wall's height, per meter of its distance. */
   span: 0.002,
   /** A road's banks fade on a form between these footprints (m per pixel). */
@@ -1664,6 +1666,8 @@ export class LandShading {
     // A big form's ground: how much of it the form's look decides, and how much of that is rock.
     const look = i.forest ? clamp(i.forest.negate(), 0, 1) : float(0);
     const formed = smoothstep(0, FORM_PAINT.sand, look).toVar();
+    // Whole from a form's very edge: the slope and the road's cut stop deciding there.
+    const onForm = smoothstep(0, FORM_PAINT.edge, look).toVar();
     const formRock = look
       .sub(FORM_PAINT.sand)
       .div(1 - FORM_PAINT.sand)
@@ -1700,9 +1704,9 @@ export class LandShading {
     const banks = mix(
       float(1),
       smoothstep(FORM_PAINT.banks[1], FORM_PAINT.banks[0], meters),
-      formed,
+      onForm,
     );
-    stone.assign(mix(stone, max(formStone, ex ? ex.rock.mul(banks) : float(0)), formed));
+    stone.assign(mix(stone, max(formStone, ex ? ex.rock.mul(banks) : float(0)), onForm));
     // Of it, what no rubble covers: the color takes the rubble over the whole of it, or the soil
     // would show in a strip along the fan's edge.
     const rock = stone.mul(float(1).sub(fan)).toVar();
