@@ -36,7 +36,10 @@ function stage(workers = 1, stored: LaidTrail[] = []) {
     selection: null as Vec3d | null,
     setTrails: (t: readonly LaidTrail[]) => void (onMap = t.map((l) => l.peak)),
   };
-  const f = new TrailFollower(view, map, layer as unknown as PeakTrailLayer, R, workers);
+  const f = new TrailFollower(view, map, layer as unknown as PeakTrailLayer, {
+    radius: R,
+    behindWalk: workers,
+  });
   return {
     f,
     layer,

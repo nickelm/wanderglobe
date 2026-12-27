@@ -123,7 +123,7 @@ export class WalkGround {
 
   /** A world is shown: its queries and events from now on. */
   open(
-    world: Pick<OpenedWorld, 'params' | 'edits' | 'riverIndex' | 'alignments' | 'global'>,
+    world: Pick<OpenedWorld, 'params' | 'edits' | 'riverIndex' | 'alignments' | 'paths' | 'global'>,
     time: {
       orbit: OrbitParams;
       calendar: WorldCalendar;
@@ -142,7 +142,8 @@ export class WalkGround {
       ground: drawnGround(this.view.terrain),
       layers: world.edits.layers,
       rivers: world.riverIndex,
-      roads: world.alignments,
+      // The paths laid later too, as the view takes them (WP-2.174b).
+      roads: world.paths ? () => world.paths!.inView : world.alignments,
       geology: world.global.geology,
       obstacles: this.view.obstacles,
       tide: now ? { now, orbit, calendar } : null,

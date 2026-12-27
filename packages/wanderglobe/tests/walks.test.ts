@@ -67,6 +67,36 @@ const tiles = (): TileKey[] =>
     ),
   );
 
+describe('the footpaths laid after the world was shown (WP-2.174b)', () => {
+  it('are painted and cleared as those it opened with', () => {
+    const paths = [pathOf(old, FOOT), pathOf(lines[0]!, FOOT), pathOf(lines[1]!, GOAT)];
+    const eager = sceneOf(paths);
+    const scene = sceneOf(paths.slice(0, 1));
+    const had = scene.pathSegments.count;
+    const part = packAlignments(
+      paths.slice(1).map((l, k) => ({ ...l, id: k + 1, line: k + 1 })),
+      R,
+      { ms: 0, tiles: 0 },
+    );
+    expect(scene.addWalks([], part)).toBe(had);
+    expect(eager.pathSegments.count).toBeGreaterThan(had);
+    expect(scene.pathSegments).toEqual(eager.pathSegments);
+    const clear = (s: InfraScene) =>
+      lines
+        .flat()
+        .flatMap((d) => [
+          d,
+          d
+            .clone()
+            .add(new Vec3d(8 / R, 0, 0))
+            .normalize(),
+        ])
+        .map((d) => s.isClear(d));
+    expect(clear(scene)).toEqual(clear(eager));
+    expect(new Set(clear(scene)).size).toBe(2);
+  });
+});
+
 describe('lines walked after the world was shown', () => {
   it('are painted and cleared as the record’s own paths', () => {
     const a = early();

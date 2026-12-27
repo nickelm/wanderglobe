@@ -74,9 +74,10 @@ import { checkLines, editsChecks, WORLD_CHECKS } from '../networks/worldChecks';
 import type { CheckRow } from '../networks/worldChecks';
 import { AlignmentCancelled, buildAlignments, isWhole } from '../networks/build';
 import { NETWORK } from '../networks/link';
-import type { Network } from '../networks/link';
+import type { AlignedLink, Network } from '../networks/link';
 import { LinkClock } from '../networks/linkClock';
 import { linkTasks } from '../networks/tasks';
+import { PathLayer } from '../networks/pathLayer';
 import { TaskRiverLookup } from '../networks/riverCrossings';
 import { drawnTileOf } from '../networks/fineGround';
 import { groundCover } from '../networks/tileHeights';
@@ -96,7 +97,7 @@ import { ashoreLine, foundAshore, groundOptions, wondersOn } from './foundAshore
 import { LinkShelf, linkSet } from './linkShelf';
 import { saveFirst } from './saveFirst';
 import { trailLayerOf } from './worldTrails';
-import { AlignmentPool } from '../../workers/alignmentPool';
+import { AlignmentPool, alignPoolSize } from '../../workers/alignmentPool';
 import { endWaterWorkers, planInWorker } from '../../workers/waterClient';
 import { GenerationCancelled } from '../../workers/worldgenClient';
 import type { WorldgenClient } from '../../workers/worldgenClient';
@@ -117,6 +118,11 @@ export interface WorldSwitches {
   water: boolean;
   /** The organic roads' parts (WP-2.104a, D-726): `?organic=`, `?roadWobble=`, `?roadUndulation=`, `?roadCamber=`, `?roadWidth=`. */
   organic: OrganicSwitches;
+  /**
+   * `?latePaths=0`: the footpaths and game trails are laid before the world opens, not after it
+   * (WP-2.174b), as for a host that does not lay them (`OpenWorldOptions.latePaths`).
+   */
+  latePaths: boolean;
   /** `?trails=0`: no trails up the peaks are laid (WP-2.124a); the pairs stay in the graph. */
   trails: boolean;
   /** `?terraces=0`: no terraces planned (WP-2.64b). */
@@ -168,6 +174,7 @@ export function worldSwitches(get: (name: string) => string | null): WorldSwitch
     organic: organicSwitches((k) =>
       get(k === 'all' ? 'organic' : 'road' + k[0]!.toUpperCase() + k.slice(1)),
     ),
+    latePaths: get('latePaths') !== '0',
     trails: get('trails') !== '0',
     terraces: get('terraces') !== '0',
     carve: get('carve') !== '0',
@@ -217,8 +224,16 @@ export interface OpenedWorld {
   synth: TileSynthesizer;
   /** The chosen wonders, sited on the eroded ground. */
   wonders: SitedWonder[];
-  /** Roads and paths aligned on the eroded world; null with `align` off. */
-  alignments: Alignments | null;
+  /**
+   * Roads and paths aligned on the eroded world; null with `align` off. While `paths` is laying
+   * these are the roads alone, and from then on the whole record.
+   */
+  readonly alignments: Alignments | null;
+  /**
+   * What lays the footpaths and game trails (WP-2.174b), for the host to pace; null where the world
+   * opened with all of them.
+   */
+  paths: PathLayer | null;
   /** The one height function's edits, the seams' openings cut and the residual settled. */
   edits: TerrainEdits;
   /** The tunnel portals' seams. */
@@ -260,6 +275,11 @@ export interface OpenWorldOptions {
   worldgen: WorldgenClient;
   /** The assembly's switches; the defaults where absent. */
   switches?: Partial<WorldSwitches>;
+  /**
+   * The host lays the footpaths and game trails after the world is open (`OpenedWorld.paths`), as
+   * `Engine.openWorld` does; without it they are laid before.
+   */
+  latePaths?: boolean;
   /** Dams the world's peoples have built (`water/dams.ts`): the plan makes their lakes, the edits their walls. */
   dams?: readonly BuiltDam[];
   /** The build screen's and the reports' title (`World <seed>`). */
@@ -400,6 +420,8 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   let aligned: TimingPhase[] = [];
   /** The links stored as they were laid; null where none were. */
   let links: LinkShelf | null = null;
+  /** Lays the paths; null with no roads aligned, and once they are laid as the world opens. */
+  let paths: PathLayer | null = null;
   /** The last seam trace's figures, for the report (WP-2.96b). */
   let seamStats: (SeamBakeStats & { workers: number }) | null = null;
   const seamPhase = (): TimingPhase[] =>
@@ -510,22 +532,26 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     };
   };
   /**
-   * Every road aligned over the drawn ground of the level-6 data tiles (WP-2.112), every path
-   * over level-5 tiles, by a worker pool; ?align=0 skips it.
+   * Every road aligned over the drawn ground of the level-6 data tiles (WP-2.112) by a worker pool,
+   * or the `stored` ones; then the paths over level-5 tiles (`PathLayer`): now, or by the host once
+   * the world is open (`latePaths`), and the record is the roads'. ?align=0 skips it all.
    */
   const alignNetworks = async (
     gw: GraphWorld,
     params: PlanetParams,
     terrain: Terrain,
     phase: number,
+    stored: Alignments | null = null,
   ): Promise<Alignments | null> => {
     if (!sw.align) {
       phaseDone(phase, 'skipped (align=0): coarse roads, no corridors');
       return null;
     }
-    step('roads');
-    // The roads, then the footpaths and game trails (D-582): one stage, one record.
+    const late = sw.latePaths && options.latePaths === true;
+    if (!stored || !late) step('roads');
+    // The roads, then the footpaths and game trails (D-582): one list, one record.
     const tasks = linkTasks(gw.graph, params.radius, { paths: true });
+    const roadTasks = tasks.filter((t) => t.network === NETWORK.Road);
     // What an earlier visit laid before it ended. Not where a switch changed the ground laid on.
     const shelf =
       sw.bigForms || tileTuningOff(sw.tileOff)
@@ -545,78 +571,133 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       : [];
     if (cancelled()) return null;
     // ?alignWorkers=n sets the pool's size, for measuring (WP-1.5); the default caps it at 8 (D-085).
-    const pool =
-      sw.alignWorkers !== null
-        ? new AlignmentPool(params.radius, params.seed, sw.alignWorkers)
-        : new AlignmentPool(params.radius, params.seed);
-    pool.wobble = organic.wobble;
+    const pools: AlignmentPool[] = [];
+    const poolOf = (size = sw.alignWorkers ?? undefined) => {
+      const pool = new AlignmentPool(params.radius, params.seed, size);
+      pool.wobble = organic.wobble;
+      pools.push(pool);
+      return pool;
+    };
     const rivers = new TaskRiverLookup(terrain.riverIndex, params.radius);
     const clock = new LinkClock();
     const partOf = (l: { network: Network }) =>
       l.network === NETWORK.Road ? clock.roads : clock.paths;
     for (const l of kept) partOf(l).kept++;
     const generate = (keys: TileKey[]) => clock.ground(() => terrain.synth.generate(keys));
-    try {
-      const al = await buildAlignments({
-        tasks,
-        radius: params.radius,
-        workers: pool.size,
-        kept,
-        onLink: (l) => {
-          partOf(l).laid++;
-          shelf?.keep(l);
-        },
-        onRoads: () => clock.roadsDone(),
-        synthesize: async (keys) => {
-          const byKey = new Map(
-            (await generate(keys)).map((t) => [
-              tileKeyString(t.key),
-              { height: t.height, cover: groundCover(t.material) },
-            ]),
-          );
-          return keys.map((k) => byKey.get(tileKeyString(k))!);
-        },
-        rivers: (keys) => clock.lookup(() => rivers.of(keys)),
-        plan: (task, tiles, rivers) => pool.plan(task, tiles, rivers),
-        // The roads' ground: the data tiles under a road's search bands, which it routes over
-        // (WP-2.112), and under the plan's points, which the profile reads (WP-2.93a).
-        synthesizeGround: async (keys) => {
-          terrain.plan?.trimStreams(BUILD_STREAMS);
-          const byKey = new Map(
-            (await generate(keys)).map((t) => [tileKeyString(t.key), drawnTileOf(t)]),
-          );
-          return keys.map((k) => byKey.get(tileKeyString(k))!);
-        },
-        profile: (plan, tiles) => pool.profile(plan, tiles),
-        onProgress: (f, done, total) =>
+    const synthesize = async (keys: TileKey[]) => {
+      const byKey = new Map(
+        (await generate(keys)).map((t) => [
+          tileKeyString(t.key),
+          { height: t.height, cover: groundCover(t.material) },
+        ]),
+      );
+      return keys.map((k) => byKey.get(tileKeyString(k))!);
+    };
+    const onLink = (l: AlignedLink) => {
+      partOf(l).laid++;
+      shelf?.keep(l);
+    };
+    /** The share of the phase's bar the roads take. */
+    const share = late ? 1 : 0.7;
+    const roadsOf = async (): Promise<Alignments> => {
+      const pool = poolOf();
+      try {
+        const al = await buildAlignments({
+          tasks: roadTasks,
+          radius: params.radius,
+          workers: pool.size,
+          kept,
+          onLink,
+          synthesize,
+          rivers: (keys) => clock.lookup(() => rivers.of(keys)),
+          plan: (task, tiles, rivers) => pool.plan(task, tiles, rivers),
+          // The roads' ground: the data tiles under a road's search bands, which it routes over
+          // (WP-2.112), and under the plan's points, which the profile reads (WP-2.93a).
+          synthesizeGround: async (keys) => {
+            terrain.plan?.trimStreams(BUILD_STREAMS);
+            const byKey = new Map(
+              (await generate(keys)).map((t) => [tileKeyString(t.key), drawnTileOf(t)]),
+            );
+            return keys.map((k) => byKey.get(tileKeyString(k))!);
+          },
+          profile: (plan, tiles) => pool.profile(plan, tiles),
+          onProgress: (f, done, total) =>
+            status(
+              `aligning roads: ${done} of ${total}`,
+              share * f,
+              phase,
+              `aligning ${total} roads`,
+            ),
+          cancelled,
+        });
+        al.wobble = pool.wobble;
+        al.water = terrain.water;
+        return al;
+      } finally {
+        pool.dispose();
+        // The last batch: `keep` waits for it, and a build given up on leaves it to write itself.
+        void shelf?.close();
+      }
+    };
+    const roads = stored ?? (await roadsOf());
+    clock.roadsDone();
+    const m = matchBridges(roads, { road: gw.graph.bridges });
+    const work = () => ({
+      planMs: [0, 1].map((n) => pools.reduce((ms, p) => ms + p.planMs[n]!, 0)) as [number, number],
+      groundMs: pools.reduce((ms, p) => ms + p.groundMs, 0),
+      profileMs: pools.reduce((ms, p) => ms + p.profileMs, 0),
+      slowestMs: Math.max(0, ...pools.map((p) => p.slowestMs)),
+    });
+    const most = pools[0]?.size ?? sw.alignWorkers ?? alignPoolSize();
+    const layer = new PathLayer({
+      tasks,
+      roads,
+      radius: params.radius,
+      synthesize,
+      rivers: (keys) => clock.lookup(() => rivers.of(keys)),
+      pool: poolOf,
+      most,
+      kept,
+      onLink: (l) => {
+        onLink(l);
+        if (!late && cancelled()) layer.dispose();
+      },
+      onRest: () => void shelf?.close(),
+    });
+    if (!late && !layer.isWhole)
+      try {
+        await layer.all((done, total) =>
           status(
-            `aligning roads and paths: ${done} of ${total} links`,
-            f,
+            `aligning footpaths and trails: ${done} of ${total}`,
+            share + ((1 - share) * done) / total,
             phase,
-            `aligning ${total} roads and paths`,
+            `aligning ${total} footpaths and trails`,
           ),
-        cancelled,
-      });
-      aligned = clock.phases(pool.size, pool);
-      al.wobble = pool.wobble;
-      al.water = terrain.water;
-      const m = matchBridges(al, { road: gw.graph.bridges });
-      const s = alignmentStats(al);
-      console.info(
-        `Alignment: ${s.links} links, ${s.km.toFixed(0)} km in ${(al.ms / 1000).toFixed(1)} s on ` +
-          `${pool.size} workers; ${m.crossings} river crossings, ${m.matched} of ${m.networkBridges} bridges matched` +
-          (kept.length > 0 ? `; ${kept.length} links kept from an earlier visit` : ''),
-      );
-      phaseDone(
-        phase,
-        `${s.links} links, ${s.km.toFixed(0)} km on ${pool.size} workers; ${m.crossings} bridges`,
-      );
-      return al;
-    } finally {
-      pool.dispose();
-      // The last batch: `keep` waits for it, and a build given up on leaves it to write itself.
-      void shelf?.close();
-    }
+        );
+      } catch (err) {
+        if (cancelled()) throw new AlignmentCancelled();
+        throw err;
+      } finally {
+        layer.dispose();
+      }
+    aligned = clock.phases(most, work()).slice(stored ? 1 : 0, late ? 1 : 2);
+    const al = layer.record;
+    const s = alignmentStats(al);
+    const follow = layer.isWhole ? '' : `; ${layer.count - layer.done} footpaths and trails follow`;
+    console.info(
+      `Alignment: ${s.links} links, ${s.km.toFixed(0)} km in ${(al.ms / 1000).toFixed(1)} s on ` +
+        `${most} workers; ${m.crossings} river crossings, ${m.matched} of ${m.networkBridges} bridges matched` +
+        (kept.length > 0 ? `; ${kept.length} links kept from an earlier visit` : '') +
+        follow,
+    );
+    phaseDone(
+      phase,
+      stored && late
+        ? `stored with the world${follow}`
+        : `${s.links} links, ${s.km.toFixed(0)} km on ${most} workers; ${m.crossings} bridges${follow}`,
+    );
+    if (!layer.isWhole) paths = layer;
+    return al;
   };
   /**
    * The terraces' flights (WP-2.64b): the terraced settlements' fields stepped along the contour,
@@ -871,8 +952,11 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     edits: TerrainEdits,
     seams: readonly Seam[],
     fromCache: boolean,
+    /** The world's record as the cache has it or gets it; null where it is not stored. */
+    record: StoredWorld | null,
   ): OpenedWorld => {
-    const world = {
+    const layer = paths;
+    const world: OpenedWorld = {
       key,
       params,
       tectonicN: resolution,
@@ -885,14 +969,36 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       water: terrain.plan,
       synth: terrain.synth,
       wonders: terrain.wonders,
-      alignments,
+      get alignments() {
+        return layer?.record ?? alignments;
+      },
+      paths: layer,
       edits,
       seams,
+      trails: null,
       fromCache,
     };
     const usual = usualGround(sw, options.dams?.length ?? 0);
-    const trails = sw.trails ? trailLayerOf(world, { store: usual ? store : null }) : null;
-    return { ...world, trails };
+    if (sw.trails)
+      world.trails = trailLayerOf(world, {
+        store: usual ? store : null,
+        laid: layer ? () => layer.partial : undefined,
+      });
+    if (layer && record) {
+      const shelf = links;
+      if (shelf) shelf.of = key;
+      void layer.whole.then((whole) => {
+        layer.store = async () => {
+          layer.store = null;
+          await shelf?.close();
+          // Where there is no room, the links stay, and the next visit takes them up.
+          await store
+            .complete({ ...record, savedAt: Date.now(), alignments: whole })
+            .catch((err: unknown) => console.warn('Could not cache the finished paths', err));
+        };
+      });
+    }
+    return world;
   };
 
   const key = worldKey(params, resolution, globalN);
@@ -944,8 +1050,10 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     const s0 = performance.now();
     await links?.close();
     // Where there is no room for the world beside its links, it is worth more than they are.
-    if ((await saveFirst(store, record)) === 'failed' && record.alignments && (await links?.drop()))
-      await saveFirst(store, record);
+    const from = paths && record.alignments?.count;
+    const write = { save: (w: StoredWorld) => store.save(w, from ?? undefined) };
+    if ((await saveFirst(write, record)) === 'failed' && record.alignments && (await links?.drop()))
+      await saveFirst(write, record);
     laps.push({ stage: 'world cache write', ms: performance.now() - s0 });
   };
   step('reading');
@@ -975,16 +1083,27 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     pairTrails(graphWorld.graph, terrain, restored);
     if (cancelled()) return null;
     phaseDone(0, "loaded from the browser's world cache");
-    const current =
+    const usable =
       !sw.bigForms &&
       stored.alignments?.version === ALIGNMENT_VERSION &&
       (stored.alignments.wobble ?? false) === organic.wobble &&
-      (stored.alignments.water ?? 0) === terrain.water &&
-      isWhole(stored.alignments, linkTasks(graphWorld.graph, params.radius, { paths: true }))
+      (stored.alignments.water ?? 0) === terrain.water
         ? stored.alignments
         : undefined;
+    const tasks = usable && linkTasks(graphWorld.graph, params.radius, { paths: true });
+    // Every link, or the roads alone, each in its place (WP-2.174b): any other record is broken.
+    const current = usable && isWhole(usable, tasks!) ? usable : undefined;
+    const roads =
+      usable &&
+      !current &&
+      isWhole(
+        usable,
+        tasks!.filter((t) => t.network === NETWORK.Road),
+      )
+        ? usable
+        : undefined;
     if (current) phaseDone(1, 'stored with the world');
-    const alignments = current ?? (await alignNetworks(graphWorld, params, terrain, 1));
+    const alignments = current ?? (await alignNetworks(graphWorld, params, terrain, 1, roads));
     if (cancelled()) return null;
     const terraces0 = performance.now();
     const terraces = await terracesOf(graphWorld, stored.tectonic, params, terrain, alignments);
@@ -995,7 +1114,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     );
     const seams0 = performance.now();
     const sealed = await seamsOf(
-      current ? stored.seams : undefined,
+      current || roads ? stored.seams : undefined,
       alignments,
       params,
       terrain,
@@ -1009,6 +1128,18 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     await settleWorld(edits, terrain, alignments, params);
     laps.push({ stage: 'settle the banks (GPU)', ms: performance.now() - settle0 });
     if (cancelled()) return null;
+    // What was made anew goes into the cache before the scenes are built (`saveFirst`).
+    const fresh = alignments !== null && alignments !== stored.alignments;
+    let record = stored;
+    if (!sw.bigForms && (fresh || (sealed.store && sealed.store !== stored.seams))) {
+      record = {
+        ...stored,
+        alignments: alignments ?? undefined,
+        seams: sealed.store ?? (alignments && roads ? stored.seams : undefined),
+      };
+      await keep(record);
+      if (cancelled()) return null;
+    }
     const world = opened(
       stored.tectonic,
       restored,
@@ -1018,19 +1149,8 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       edits,
       sealed.seams,
       true,
+      sw.bigForms ? null : record,
     );
-    // What was made anew goes into the cache before the scenes are built (`saveFirst`).
-    if (
-      !sw.bigForms &&
-      ((!current && alignments) || (sealed.store && sealed.store !== stored.seams))
-    ) {
-      await keep({
-        ...stored,
-        alignments: alignments ?? undefined,
-        seams: sealed.store ?? undefined,
-      });
-      if (cancelled()) return null;
-    }
     step('scenes');
     const scenes = scenesOf(world);
     timed("checks: the edits' here, the record's in a worker", () =>
@@ -1153,16 +1273,27 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     return null;
   }
   // 4. Cache it before its scenes are built, so a page that ends there loads it next time.
-  await keep({
+  const full: StoredWorld = {
     ...record(),
     alignments: sw.bigForms ? undefined : (alignments ?? undefined),
     seams: sw.bigForms ? undefined : (sealed.store ?? undefined),
-  });
+  };
+  await keep(full);
   if (cancelled()) {
     global.grid.dispose();
     return null;
   }
-  const world = opened(tectonic, global, map, terrain, alignments, edits, sealed.seams, false);
+  const world = opened(
+    tectonic,
+    global,
+    map,
+    terrain,
+    alignments,
+    edits,
+    sealed.seams,
+    false,
+    sw.bigForms ? null : full,
+  );
   step('scenes');
   const scenes = scenesOf(world);
   timed("checks: the edits' here, the record's in a worker", () =>
