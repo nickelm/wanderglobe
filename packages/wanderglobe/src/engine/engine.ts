@@ -257,8 +257,12 @@ export class Engine {
           this.showCoarse(world, options.params.seed, resolution);
           this.view.resetAtmosphere();
         }),
-      show: (world) => {
-        const shown = showWorld(this.view, this.map, world, this.weatherGrid, options.onPart);
+      show: (world, part) => {
+        const shown = showWorld(this.view, this.map, world, this.weatherGrid, (name) => {
+          options.onPart?.(name);
+          part(name);
+        });
+        part('trails up the peaks');
         if (world.trails)
           this.trailFollower = new TrailFollower(
             this.view,
@@ -267,6 +271,7 @@ export class Engine {
             world.params.radius,
             this.view.profile.budgets.memory.trailWorkers,
           );
+        part("the game's own");
         options.shown?.(world, shown);
       },
     });

@@ -415,6 +415,17 @@ describe('the path engine (WP-2.6: class-keyed routing, fords, the no-earthworks
     // Without the option, the roads stand alone, as they always have.
     expect(linkTasks(graph, R).length).toBe(1);
   });
+
+  it('numbers the roads before the paths, the same with them and without (WP-2.174a, D-1122)', () => {
+    const { graph } = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: 7 }, { grid: new CubeGrid(64) });
+    const roads = linkTasks(graph, R);
+    const all = linkTasks(graph, R, { paths: true });
+    expect(roads.length).toBeGreaterThan(10);
+    expect(all.length).toBeGreaterThan(roads.length);
+    expect(all.slice(0, roads.length)).toEqual(roads);
+    expect(all.slice(roads.length).every((t) => t.network === NETWORK.Path)).toBe(true);
+    expect(all.map((t) => t.id)).toEqual(all.map((_, i) => i));
+  });
 });
 
 describe('the eager record (WP-2.6 part C, D-582: the paths ride the stored alignments)', () => {
@@ -767,6 +778,22 @@ describe('the marks (WP-2.6 part D: paint, clearings, footbridges and fords)', (
     const f = fords[0]!;
     expect(f.span).toBe(8);
     expect(f.line.style).toBe('ford');
+    // Its stones are drawn by the path's line and the crossing's place on it, not by where the
+    // record holds them (WP-2.174a).
+    const own = pathLink(markPlan('footpath', false), R);
+    const later = packAlignments(
+      [
+        { ...own, id: 0, line: 5 },
+        { ...own, id: 1 },
+      ],
+      R,
+      {
+        ms: 0,
+        tiles: 0,
+      },
+    );
+    expect(f.key).toBe(`${own.line}/0`);
+    expect(fordRecords(later).map((x) => x.key)).toEqual(['5/0', f.key]);
     // The chord's grounds are the walked line's own round the crossing — the
     // fixture's 200 + 30 sin(i/8) at i = 50, interpolated along it — not
     // far-flung samples from eight stored points out on the link.

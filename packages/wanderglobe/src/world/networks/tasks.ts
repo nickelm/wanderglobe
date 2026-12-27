@@ -9,12 +9,15 @@
  * from the network: roads keep their class and fall back to the mountain road.
  * With `paths`, the graph's footpaths and game trails join the list (WP-2.6),
  * each a two-point link of its own class with no fallback — a path follows the
- * ground or is not drawn — in the same curve order, so they share the roads'
- * tiles. The trails to named peaks are not among them: they read the ground with
+ * ground or is not drawn. The trails to named peaks are not among them: they read the ground with
  * the roads in it, so they are laid afterwards (WP-2.124).
  *
  * Tasks are ordered along a space-filling curve, so consecutive tasks share
- * tiles (the stage's tile cache); results are stored in task order.
+ * tiles (the stage's tile cache): all roads first, then all paths, which read
+ * tiles of another level (WP-2.112). A task's id is its place in that order and
+ * its link's place in the record, whatever order the links are laid in. So a
+ * road's number, from which its banks and surface draw their variation, does
+ * not depend on the paths (WP-2.174a, D-1122).
  */
 import * as exact from '../../core/exact';
 import { directionToCubeFace } from '../../core/coords';
@@ -87,7 +90,7 @@ function hilbert(x: number, y: number, order: number): number {
   return d;
 }
 
-/** The tasks for the graph's roads, in curve order; with `paths`, its footpaths and game trails too. */
+/** The tasks for the graph's roads, in curve order; with `paths`, its footpaths and game trails after them. */
 export function linkTasks(
   graph: WorldGraph,
   radius: number,
@@ -155,6 +158,7 @@ export function linkTasks(
     return uv.face * n * n + hilbert(x, y, ORDER);
   };
   const keyed = tasks.map((t, i) => ({ t, i, k: key(t) }));
-  keyed.sort((a, b) => a.k - b.k || a.i - b.i);
+  const last = (t: Omit<LinkTask, 'id'>) => (t.network === NETWORK.Path ? 1 : 0);
+  keyed.sort((a, b) => last(a.t) - last(b.t) || a.k - b.k || a.i - b.i);
   return keyed.map(({ t }, id) => ({ ...t, id }));
 }

@@ -17,11 +17,11 @@ const FORD_SLOPE_STEP = 3;
  * A ford's line as the kit lays it (WP-2.135, D-755): the stones across the water the world draws
  * — the rivers' natural banks close up (`waterDistance`, as the trees keep out of them) and a lake
  * or pool where its level stands over the ground — on a stream of their own per crossing,
- * `rng(seed, 'ford-stones')` forked by the crossing's index.
+ * `rng(seed, 'ford-stones')` forked by the ford's `key` (`FordRecord`).
  */
 export function fordLine(
   line: BridgeLine,
-  crossing: number,
+  key: string,
   seed: WorldSeed,
   groundAt: (d: Readonly<Vec3d>) => number | null,
   lake: (d: Readonly<Vec3d>) => number | null,
@@ -50,7 +50,7 @@ export function fordLine(
     );
     return { level: Math.max(g, 0), edge: waterDistance(stretches, d, g, R, false, steep) };
   };
-  const stream = rng(seed, 'ford-stones').fork(String(crossing));
+  const stream = rng(seed, 'ford-stones').fork(key);
   // Square across the river nearest the line's middle.
   const p = line.points[0]!.clone()
     .add(line.points[line.points.length - 1]!)

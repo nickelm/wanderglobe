@@ -299,12 +299,12 @@ export class BridgeLayer {
     groundAt: NonNullable<BridgeLine['groundAt']>,
     lake: (d: Readonly<Vec3d>) => number | null,
   ): BridgeLine {
-    if (r.line.style !== 'ford') return { ...r.line, groundAt };
+    if (!('key' in r)) return { ...r.line, groundAt };
     const world = this.terrain.currentWorld;
     const stretches = world?.rivers
       ? riverStretches(world.rivers, tileForDirection(r.center, FORD_RIVER_LEVEL), this.radius)
       : [];
-    return fordLine(r.line, r.crossing, world?.seed ?? 0, groundAt, lake, stretches, this.radius);
+    return fordLine(r.line, r.key, world?.seed ?? 0, groundAt, lake, stretches, this.radius);
   }
 
   private build(

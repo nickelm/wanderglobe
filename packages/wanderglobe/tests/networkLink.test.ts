@@ -7,6 +7,15 @@ import { describe, expect, it } from 'vitest';
 import { latLonToDirection } from '../src/core/coords';
 import { DEG, PLANET_RADIUS } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
+import { tileKeyString } from '../src/core/tiles';
+import type { TileKey } from '../src/core/tiles';
+import { RIVER_SEGMENT_FIELDS } from '../src/world/riverIndex';
+import type { RiverIndex } from '../src/world/riverIndex';
+import {
+  TASK_RIVER_FIELDS,
+  taskRivers,
+  TaskRiverLookup,
+} from '../src/world/networks/riverCrossings';
 import { TerrainEdits } from '../src/world/edits';
 import { ARCH_FILL, STRUCTURE, TUNNEL_CUT, TUNNEL_GRADE } from '../src/world/networks/alignment';
 import { BridgeKind } from '../src/world/graph/graph';
@@ -354,6 +363,61 @@ describe('the stage', () => {
       },
     });
     expect(al.count).toBe(40);
+  });
+
+  it('hands a task on at once where its tiles are cached, whatever the GPU still makes (WP-2.174a)', async () => {
+    // Three tasks: the third has the first's tiles, and the second's are never made
+    // before the third is laid.
+    const near = task([-9000, -1000]);
+    const far = task([300_000, 308_000]);
+    const tasks = [near, far, near].map((t, id) => ({ ...t, id, line: id }));
+    const aligned = alignLink(near, ridge, R);
+    let release = () => undefined as void;
+    const thirdLaid = new Promise<void>((r) => (release = r));
+    const first = new Set(taskTiles(near, R).map(tileKeyString));
+    expect(taskTiles(far, R).some((k) => first.has(tileKeyString(k)))).toBe(false);
+    const laid: number[] = [];
+    await buildAlignments({
+      tasks,
+      radius: R,
+      workers: 1,
+      synthesize: async (ks) => {
+        if (!ks.every((k) => first.has(tileKeyString(k)))) await thirdLaid;
+        return ks.map(() => ({ height: new Float32Array(1) }));
+      },
+      run: async (tk) => ({ ...aligned, id: tk.id, line: tk.line }),
+      onLink: (l) => {
+        laid.push(l.id);
+        if (l.id === 2) release();
+      },
+    });
+    expect(laid).toEqual([0, 2, 1]);
+  });
+
+  it("looks a tile's rivers up once, and gives each task what a lookup of its own would", () => {
+    const S = RIVER_SEGMENT_FIELDS;
+    const looked: string[] = [];
+    const index = {
+      segments: { data: Float64Array.from({ length: 9 * S }, (_, i) => i) },
+      // Tile x holds segments x and x + 1, so neighbors share one.
+      forTile: (k: TileKey) => {
+        looked.push(tileKeyString(k));
+        return [k.x + 1, k.x];
+      },
+    } as unknown as RiverIndex;
+    const key = (x: number): TileKey => ({ face: 0, level: 6, x, y: 0 });
+    const lookup = new TaskRiverLookup(index, R);
+    const a = lookup.of([key(0), key(1)]);
+    const b = lookup.of([key(1), key(2)]);
+    expect(looked).toHaveLength(3);
+    expect(Array.from(a.ids)).toEqual([0, 1, 2]);
+    expect(a).toEqual(taskRivers(index, [key(0), key(1)], R));
+    expect(b).toEqual(taskRivers(index, [key(1), key(2)], R));
+    // The index's storage may move as it grows: the records are read from where they are now.
+    const grown = Float64Array.from({ length: 20 * S }, (_, i) => -i);
+    (index as unknown as { segments: { data: Float64Array } }).segments.data = grown;
+    expect(lookup.of([key(0)]).data[0]).toBe(-0);
+    expect(lookup.of([key(0)]).data[TASK_RIVER_FIELDS]).toBe(-S);
   });
 
   it('samples tile heights bilinearly and counts lookups outside its tiles', () => {
