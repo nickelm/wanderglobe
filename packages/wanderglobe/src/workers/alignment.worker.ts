@@ -58,7 +58,7 @@ export type AlignRequest =
 export type AlignResponse =
   | { id: number; checks: CheckRow[]; missing: number }
   | { id: number; seams: SeamTaskResult; missing: number }
-  | { id: number; plan: LinkPlan; missing: number }
+  | { id: number; plan: LinkPlan; missing: number; ms: number }
   | { id: number; link: AlignedLink; missing: number }
   | { id: number; error: string };
 
@@ -84,6 +84,7 @@ ctx.onmessage = (e) => {
     }
     if (m.kind === 'plan') {
       const { id, task, radius, seed, tiles, rivers } = m;
+      const t0 = performance.now();
       if (!field || field.seed !== seed || field.radius !== radius)
         field = { seed, radius, at: groundField(seed, radius) };
       if (!detail || detail.seed !== seed) detail = { seed, noise: renderDetailNoise(seed) };
@@ -102,7 +103,10 @@ ctx.onmessage = (e) => {
         },
         radius,
       );
-      ctx.postMessage({ id, plan, missing: ground.missing() }, planBuffers(plan));
+      ctx.postMessage(
+        { id, plan, missing: ground.missing(), ms: performance.now() - t0 },
+        planBuffers(plan),
+      );
       return;
     }
     const { id, plan, radius, seed, tiles } = m;

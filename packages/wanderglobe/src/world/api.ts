@@ -17,7 +17,8 @@ export type { BuiltWorld, GraphWorld } from './worldBuild';
 export { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from './params';
 export type { PlanetParams } from './params';
 export { COARSE_RESOLUTION } from './coarsePass';
-export type { World } from './pipeline';
+export type { StageTiming, World } from './pipeline';
+export type { TimingPhase } from './timingReport';
 export type { GlobalWorld } from './globalPipeline';
 export { GameStore, GENERATOR_VERSION, WorldStore, worldKey } from './worldStore';
 export type { GameStoreSpec, StoredWorld } from './worldStore';
@@ -36,6 +37,7 @@ export type {
   OpenWorldOptions,
   SettleInput,
   WorldReport,
+  WorldTimings,
   WorldSwitches,
 } from './open/openWorld';
 /** The walkability field of an opened world and the workers that build it (`buildWalkField`, `/query`). */

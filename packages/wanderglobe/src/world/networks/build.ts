@@ -4,16 +4,17 @@
  *
  * The caller supplies the ground (`synthesize`: level-5 tile heights from the
  * terrain's synthesizer on the GPU) and the workers (`run`: a pool in the app,
- * the same code inline in tools and tests). Tasks go out in curve order with
- * a few in flight per worker; their tiles are synthesized just before, kept
+ * the same code inline in tools and tests). Tasks go out in the order given, the roads first
+ * (`linkTasks`), with a few in flight per worker; their tiles are synthesized just before, kept
  * in a small cache that consecutive tasks share, and copied to the worker
  * with the task. With `plan` and `profile` (WP-2.93a, the app and the tools) a link takes two
  * trips: the worker plans it over the router's tiles, the stage synthesizes the data tiles
  * under the plan's points (`synthesizeGround`, a cache of their own on the same GPU chain),
  * and a worker designs its profile over that ground. A path takes one trip: it edits no
- * ground (D-066), so its plan is its store (`pathLink`, D-582 — the paths route eagerly
- * with the roads) and no data tiles or profile follow. Results are packed in task order, so
- * the record does not depend on which worker finished first.
+ * ground (D-066), so its plan is its store (`pathLink`, D-582) and no data tiles or profile
+ * follow. Results are packed by the tasks' ids, so the record does not depend on the order the
+ * links were laid in, on which worker finished first, or on how many a visit before had laid
+ * (`kept`, WP-2.174a).
  */
 import * as exact from '../../core/exact';
 import { tileKeyString } from '../../core/tiles';
@@ -46,6 +47,15 @@ interface AlignmentBuildCommon {
   /** Fraction done (by anchor-chord length) and links done. */
   onProgress?: (fraction: number, done: number, total: number) => void;
   cancelled?: () => boolean;
+  /**
+   * Links laid before, by a build that ended early: taken as they are, one per task of the same
+   * id, network and line; any other is left out.
+   */
+  kept?: readonly AlignedLink[];
+  /** Hears each link as it is laid, not of the `kept`. */
+  onLink?: (link: AlignedLink) => void;
+  /** The last road is laid: what follows are paths. */
+  onRoads?: () => void;
   /** Tiles kept between tasks (272 KB each). */
   cacheTiles?: number;
   /** Tiles per synthesizer call. */
@@ -110,7 +120,12 @@ function tileCache<T>(
   capacity: number,
   batch: number,
   gpu: { chain: Promise<unknown> },
-): { ensure: (keys: TileKey[]) => Promise<[string, T][]>; synthesized: () => number } {
+): {
+  ensure: (keys: TileKey[]) => Promise<[string, T][]>;
+  synthesized: () => number;
+  /** Lets every tile go; to be called when no lane will ask again. */
+  release: () => void;
+} {
   const cache = new Map<string, T>();
   let synthesized = 0;
   // Tiles a lane is waiting for or about to hand out are pinned: another lane's
@@ -161,7 +176,7 @@ function tileCache<T>(
       }
     }
   };
-  return { ensure, synthesized: () => synthesized };
+  return { ensure, synthesized: () => synthesized, release: () => cache.clear() };
 }
 
 export async function buildAlignments(o: AlignmentBuildOptions): Promise<Alignments> {
@@ -175,17 +190,31 @@ export async function buildAlignments(o: AlignmentBuildOptions): Promise<Alignme
     ? tileCache(two.synthesizeGround, two.cacheGroundTiles ?? 384, batch, gpu)
     : null;
 
+  const byId = new Map(o.tasks.map((t) => [t.id, t]));
+  const results = new Map<number, AlignedLink>();
+  for (const l of o.kept ?? []) {
+    const t = byId.get(l.id);
+    if (t && t.network === l.network && t.line === l.line) results.set(l.id, l);
+  }
   const lengths = o.tasks.map(taskLength);
   const totalLength = lengths.reduce((a, b) => a + b, 0) || 1;
-  const results: AlignedLink[] = [];
-  let doneLength = 0;
+  let doneLength = o.tasks.reduce((s, t, i) => s + (results.has(t.id) ? lengths[i]! : 0), 0);
+  /** The tasks left, by their places in `tasks`. */
+  const todo = [...o.tasks.keys()].filter((i) => !results.has(o.tasks[i]!.id));
+  let roadsLeft = todo.filter((i) => o.tasks[i]!.network === NETWORK.Road).length;
+  const roadsDone = () => {
+    // The data tiles are the roads' alone: they go before the paths' own fill their cache.
+    drawn?.release();
+    o.onRoads?.();
+  };
+  if (roadsLeft === 0) roadsDone();
   let next = 0;
   let failure: unknown = null;
   const inFlight = Math.max(1, o.workers) * 2;
   const lane = async () => {
-    while (next < o.tasks.length && failure === null) {
+    while (next < todo.length && failure === null) {
       if (o.cancelled?.()) throw new AlignmentCancelled();
-      const i = next++;
+      const i = todo[next++]!;
       const task = o.tasks[i]!;
       // A road routes over the drawn ground (WP-2.112): the data tiles under its search
       // bands, which the profile's tiles then come from; a path over the level-5 relief.
@@ -211,9 +240,11 @@ export async function buildAlignments(o: AlignmentBuildOptions): Promise<Alignme
         }
       } else
         link = await (o as AlignmentBuildInOne).run(task, tiles as [string, TileGround][], rivers);
-      results.push(link);
+      results.set(task.id, link);
+      o.onLink?.(link);
+      if (task.network === NETWORK.Road && --roadsLeft === 0) roadsDone();
       doneLength += lengths[i]!;
-      o.onProgress?.(doneLength / totalLength, results.length, o.tasks.length);
+      o.onProgress?.(doneLength / totalLength, results.size, o.tasks.length);
     }
   };
   await Promise.all(
@@ -224,9 +255,23 @@ export async function buildAlignments(o: AlignmentBuildOptions): Promise<Alignme
     ),
   );
   if (failure !== null) throw failure;
-  return packAlignments(results, o.radius, {
+  // A record is read as the world's roads and paths, all of them: a part of them is never packed.
+  if (results.size !== o.tasks.length)
+    throw new Error(`alignment: ${results.size} of ${o.tasks.length} links were laid`);
+  return packAlignments([...results.values()], o.radius, {
     ms: performance.now() - t0,
     tiles: routed.synthesized(),
     groundTiles: drawn?.synthesized() ?? 0,
   });
+}
+
+/** Whether a record holds the link of every task, each in its place, and nothing else. */
+export function isWhole(
+  al: Pick<Alignments, 'count' | 'network' | 'line'>,
+  tasks: readonly LinkTask[],
+): boolean {
+  return (
+    al.count === tasks.length &&
+    tasks.every((t) => al.network[t.id] === t.network && al.line[t.id] === t.line)
+  );
 }

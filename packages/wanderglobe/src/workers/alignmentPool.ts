@@ -49,6 +49,8 @@ export class AlignmentPool {
   private nextId = 1;
   /** Height lookups that fell outside the tiles sent (should stay 0). */
   missing = 0;
+  /** Time the workers spent planning links, by network: roads, then paths (ms). */
+  readonly planMs: [number, number] = [0, 0];
   /** Time the workers spent reading the profile's ground, and designing profiles (ms). */
   groundMs = 0;
   profileMs = 0;
@@ -89,7 +91,10 @@ export class AlignmentPool {
             this.profileMs += l.profileMs ?? 0;
             this.slowestMs = Math.max(this.slowestMs, ms);
             w.resolve(l);
-          } else w.resolve(e.data.plan);
+          } else {
+            this.planMs[e.data.plan.network] += e.data.ms;
+            w.resolve(e.data.plan);
+          }
         }
       };
       worker.onerror = (e) => {
