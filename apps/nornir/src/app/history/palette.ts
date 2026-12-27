@@ -189,7 +189,7 @@ const SCHOOLS: Readonly<Record<Aspect, Rgb>> = {
 };
 const SCHOOL_WILD = { light: hex('#ece5d3'), dark: hex('#3a362e') };
 export const schoolColor = (aspect: Aspect, dark: boolean): Rgb =>
-  dark ? lower(SCHOOLS[aspect], 0.2) : SCHOOLS[aspect];
+  dark ? lower(SCHOOLS[aspect], 0.09) : SCHOOLS[aspect];
 /** Land under its two strongest schools: paler where they are weak, and between the two where both are strong. */
 export function schoolFill(
   first: readonly [Aspect, number],
