@@ -68,7 +68,7 @@ import {
   renderDetailNoise,
   ROUTER_GROUND,
 } from '../src/world/networks/fineGround';
-import { CROSSING_TUNING, taskRivers } from '../src/world/networks/riverCrossings';
+import { CROSSING_TUNING, TaskRiverLookup } from '../src/world/networks/riverCrossings';
 import { Vec3d } from '../src/core/vec3d';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RIVER_SEGMENT_FIELDS, RiverIndex } from '../src/world/riverIndex';
@@ -184,6 +184,7 @@ it('aligns the network of a world', async () => {
       );
     waterVersion = terrain.version;
     index = rivers;
+    const lookup = new TaskRiverLookup(rivers, R);
     const field = groundField(params.seed, R);
     let last = 0;
     return buildAlignments({
@@ -199,7 +200,7 @@ it('aligns the network of a world', async () => {
         synthMs += performance.now() - t0;
         return out;
       },
-      rivers: env.RIVERS === '0' ? undefined : (keys) => taskRivers(rivers, keys, R),
+      rivers: env.RIVERS === '0' ? undefined : (keys) => lookup.of(keys),
       plan: (task, tiles, rivers) => {
         const t0 = performance.now();
         // A road over the drawn ground of its bands' data tiles (WP-2.112), a path over level 5.

@@ -23,9 +23,13 @@ import type { FinishResult } from './finishWorld';
 import type { PlanetParams } from './params';
 import type { World } from './pipeline';
 import type { StoredTrail } from './walk/trailRecord';
+import type { StoredLinks } from './open/linkShelf';
 
 /**
- * Bump whenever generation output changes, so cached worlds are regenerated. 44: settlements in
+ * Bump whenever generation output changes, so cached worlds are regenerated. 45: the roads
+ * are numbered before the footpaths in the alignment record (WP-2.174a, D-1122), so the small variation
+ * of their banks and surface, and a ford's stones, come from other draws; the physical world, the graph
+ * and every link's line, profile and structures are unchanged. 44: settlements in
  * the water stand on dry land or on piles, and ports at their water (WP-2.202). 43: the world graph
  * says which village's trail leads to which named peak (WP-2.124, `graph/peakTrails.ts`), its links
  * at the end of the paths; the physical world, the rest of the graph and the roads' record are
@@ -108,7 +112,7 @@ import type { StoredTrail } from './walk/trailRecord';
  * both a branch (D-457) and WP-2.87 on main (the named relief), so worlds cached at either
  * 19 regenerate.
  */
-export const GENERATOR_VERSION = 44;
+export const GENERATOR_VERSION = 45;
 
 /**
  * The database and its version (tools/browser/page.mjs opens the same). Version 1 had the
@@ -124,6 +128,14 @@ const STORE = 'worlds';
  * after the world is stored. The store is made when the first trail is asked for.
  */
 const TRAILS: GameStoreSpec = { name: 'trails', keyPath: 'key' };
+/**
+ * The roads and paths of a world still being laid (WP-2.174a), a batch of links a record
+ * (`open/linkShelf.ts`), so a visit that ends among them does not begin them anew. No world is
+ * opened from them: `load` never looks here, and writing the world with its roads deletes them.
+ */
+const LINKS: GameStoreSpec = { name: 'links', keyPath: 'key' };
+/** The cache's own stores beside the worlds. */
+const BESIDE = [TRAILS, LINKS];
 
 /** An object store a game names in the world database: its name and its records' key path. */
 export interface GameStoreSpec {
@@ -272,11 +284,23 @@ function complete(tx: IDBTransaction): Promise<void> {
 
 /** The world cache's object stores a database has. */
 const cacheStores = (db: IDBDatabase): string[] =>
-  [STORE, TRAILS.name].filter((name) => db.objectStoreNames.contains(name));
+  [STORE, ...BESIDE.map((s) => s.name)].filter((name) => db.objectStoreNames.contains(name));
+
+/** Deletes a store's records whose keys pass `gone`, within `tx`; nothing where the store is not in it. */
+async function drop(
+  tx: IDBTransaction,
+  name: string,
+  gone: (key: string) => boolean,
+): Promise<void> {
+  if (!tx.objectStoreNames.contains(name)) return;
+  const store = tx.objectStore(name);
+  for (const k of (await request(store.getAllKeys())) as string[]) if (gone(k)) store.delete(k);
+}
 
 export class WorldStore {
   private readonly connection: Connection;
-  private readonly trails: Connection;
+  /** The connection that has the cache's stores beside the worlds, made when one is first asked for. */
+  private readonly beside: Connection;
   private closed = false;
 
   /**
@@ -286,7 +310,7 @@ export class WorldStore {
    */
   constructor(factory: IDBFactory = indexedDB, gameStores: readonly GameStoreSpec[] = []) {
     this.connection = new Connection(factory, gameStores);
-    this.trails = new Connection(factory, [TRAILS, ...gameStores]);
+    this.beside = new Connection(factory, [...BESIDE, ...gameStores]);
   }
 
   private open(): Promise<IDBDatabase> {
@@ -302,15 +326,20 @@ export class WorldStore {
 
   /**
    * Writes `world` (some 100 MB with its seams). Nothing once the store is closed: a write
-   * begun as the page closes would only hold its shutdown up (D-642).
+   * begun as the page closes would only hold its shutdown up (D-642). A world with its roads
+   * takes the place of the links stored while they were laid: they go in the same transaction.
    */
   async save(world: StoredWorld): Promise<void> {
     if (this.closed) return;
     const db = await this.open();
     if (this.closed) return;
-    const tx = db.transaction(STORE, 'readwrite');
+    const tx = db.transaction(world.alignments ? cacheStores(db) : STORE, 'readwrite');
+    const written = complete(tx);
     tx.objectStore(STORE).put(world);
-    await complete(tx);
+    // What stops the writing is the transaction's to say.
+    if (world.alignments)
+      drop(tx, LINKS.name, (k) => k.startsWith(`${world.key}/`)).catch(() => undefined);
+    await written;
   }
 
   async keys(): Promise<string[]> {
@@ -318,23 +347,56 @@ export class WorldStore {
     return (await request(db.transaction(STORE).objectStore(STORE).getAllKeys())) as string[];
   }
 
-  /** Deletes a world and its trails. */
+  /** Deletes a world, its trails and the links it was being laid with. */
   async delete(key: string): Promise<void> {
     const db = await this.open();
     const tx = db.transaction(cacheStores(db), 'readwrite');
+    const done = complete(tx);
     tx.objectStore(STORE).delete(key);
-    if (db.objectStoreNames.contains(TRAILS.name)) {
-      const trails = tx.objectStore(TRAILS.name);
-      for (const k of (await request(trails.getAllKeys())) as string[])
-        if (k.startsWith(`${key}/`)) trails.delete(k);
-    }
+    for (const s of BESIDE) drop(tx, s.name, (k) => k.startsWith(`${key}/`)).catch(() => undefined);
+    await done;
+  }
+
+  /** The keys of the batches of links stored, of every world. */
+  async linkKeys(): Promise<string[]> {
+    if (this.closed) return [];
+    const db = await this.beside.open();
+    const store = db.transaction(LINKS.name).objectStore(LINKS.name);
+    return (await request(store.getAllKeys())) as string[];
+  }
+
+  /** A batch of links; null where there is none under `key`. */
+  async loadLinks(key: string): Promise<StoredLinks | null> {
+    if (this.closed) return null;
+    const db = await this.beside.open();
+    const store = db.transaction(LINKS.name).objectStore(LINKS.name);
+    return ((await request(store.get(key))) as StoredLinks | undefined) ?? null;
+  }
+
+  /** Writes a batch of links whole, or not at all. Nothing once the store is closed. */
+  async saveLinks(batch: StoredLinks): Promise<void> {
+    if (this.closed) return;
+    const db = await this.beside.open();
+    if (this.closed) return;
+    const tx = db.transaction(LINKS.name, 'readwrite');
+    tx.objectStore(LINKS.name).put(batch);
     await complete(tx);
+  }
+
+  /** Deletes the batches of links whose keys pass `gone`. */
+  async dropLinks(gone: (key: string) => boolean): Promise<void> {
+    if (this.closed) return;
+    const db = await this.beside.open();
+    const tx = db.transaction(LINKS.name, 'readwrite');
+    const done = complete(tx);
+    drop(tx, LINKS.name, gone).catch(() => undefined);
+    await done;
   }
 
   /** Writes a trail's record (`trailRecord.ts`). Nothing once the store is closed. */
   async saveTrail(trail: StoredTrail): Promise<void> {
     if (this.closed) return;
-    const db = await this.trails.open();
+    const db = await this.beside.open();
     if (this.closed) return;
     const tx = db.transaction(TRAILS.name, 'readwrite');
     tx.objectStore(TRAILS.name).put(trail);
@@ -344,7 +406,7 @@ export class WorldStore {
   /** The trails' records under `keys`, in their order; null for one there is none of. */
   async loadTrails(keys: readonly string[]): Promise<(StoredTrail | null)[]> {
     if (this.closed || keys.length === 0) return keys.map(() => null);
-    const db = await this.trails.open();
+    const db = await this.beside.open();
     const from = db.transaction(TRAILS.name).objectStore(TRAILS.name);
     const got = await Promise.all(keys.map((k) => request(from.get(k))));
     return got.map((r) => (r as StoredTrail | undefined) ?? null);
@@ -357,10 +419,10 @@ export class WorldStore {
   close(): void {
     this.closed = true;
     this.connection.close();
-    this.trails.close();
+    this.beside.close();
   }
 
-  /** Empties the world cache, its trails with it; a game's stores stay. */
+  /** Empties the world cache, its trails and links with it; a game's stores stay. */
   async clear(): Promise<void> {
     const db = await this.open();
     const tx = db.transaction(cacheStores(db), 'readwrite');
@@ -384,7 +446,7 @@ export class GameStore<T> {
     readonly spec: GameStoreSpec,
     factory: IDBFactory = indexedDB,
   ) {
-    if (spec.name === STORE || spec.name === TRAILS.name)
+    if ([STORE, ...BESIDE.map((s) => s.name)].includes(spec.name))
       throw new Error(`The object store "${spec.name}" is the world cache's.`);
     this.connection = new Connection(factory, [spec]);
   }

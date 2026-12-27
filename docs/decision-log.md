@@ -7313,6 +7313,8 @@ The människa's bärsärk catches none of these runners. With a leash of 100 m n
 
 **Decided** 2026-12-25 (Niklas: "Accept P-058 with your recommendations"). Holds as recommended.
 
+**Confirmed** 2026-12-27 at WP-2.174a's sign-off (Niklas: "I sign off with your recommendations so we can proceed."). The G14's rows decide. If the footpaths take 20 s or more there, WP-2.174b comes first and the map is judged after it.
+
 ### D-1124 · 2026-12-25 · holds · Roads by region wait
 
 **Question** (P-058 (7)). When are roads by region worth their packages? **Recommendation.** Not yet. They need streams released during play, an edit stack held per tile and towns that wait for their roads. Shorten the scenes first, if the timings show how, and take up the roads if the wait still bothers Niklas then or a phone still fails among them.
@@ -7998,3 +8000,13 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (D-1253). WP-2.202's cure removed the raised tables beside the falls but gave the tallest fall a wider black edge, so it is left out. What next? **Recommendation.** WP-2.216: cover the wedges with rock first, which changes no ground and needs no new world version; shape the cut's end exactly only if that falls short.
 
 **Decided** 2026-12-27 (Niklas: "Yes, sign off on WP-2.202 and merge to main"). Holds as recommended.
+
+### D-1125 · 2026-12-27 · holds · The first frame gets a timing row only if the wait asks for it
+
+**Question** (WP-2.174a (2)). The build report ends before the first frame, in which the shaders are compiled. Should that frame get a row of its own? **Recommendation.** Yes, if the G14's reported total falls short of the wait Niklas sees by more than 3 s.
+
+**Decided** 2026-12-27 (Niklas: "I sign off with your recommendations so we can proceed."). Holds as recommended.
+
+### D-1226 · 2026-12-27 · holds · The laying of paths stays ahead of the player on the ground
+
+**Question** (WP-2.174b). Footpaths are laid while the player explores. How fast may the player move? **Decided** 2026-12-27 (Niklas: "Should be fine when walking or riding. We should make sure the speed is not too fast [when] moving."). A traveler on the ground must not outrun the laid paths. The paths laid first reach at least 17 km from the picked place, 32 minutes at today's run of 9 m/s (P-058). WP-2.174b measures how fast the laying advances against the run and against a trial riding speed, and hands over the fastest speed it keeps ahead of. The speed of mounts is chosen below that figure when they are built.
