@@ -1,6 +1,8 @@
 /** Casting (WP-2.206; P-066, part E): the ladders, a cast's time, what breaks it, mana and Quick Cast. */
 import { describe, expect, it } from 'vitest';
 import {
+  CASTING,
+  SPELLS,
   CLASS_IDS,
   dexterityFactor,
   LINE_STYLES,
@@ -16,6 +18,81 @@ import { DT, foesArena } from './foesArena';
 
 const MAGE: Build = { class: 'mage', level: 30, trains: 'binding' };
 const SUMMONER: Build = { class: 'summoner', level: 30, trains: 'strikes' };
+/** The versions the maker's class pages give of each: from which level or rank, damage, mana. */
+const RUNGS: Record<SpellId, [number, number, number][]> = {
+  shardStrike: [
+    [1, 5, 2],
+    [2, 9, 2],
+    [3, 13, 3],
+    [5, 21, 4],
+    [8, 33, 5],
+    [12, 45, 8],
+    [15, 57, 9],
+    [20, 73, 12],
+    [26, 96, 16],
+    [33, 120, 21],
+    [43, 155, 27],
+    [50, 179, 33],
+  ],
+  shardBolt: [
+    [4, 24, 3],
+    [7, 41, 5],
+    [10, 53, 6],
+    [13, 70, 8],
+    [17, 92, 10],
+    [22, 115, 13],
+    [28, 149, 17],
+    [36, 188, 23],
+    [46, 239, 30],
+  ],
+  heavyStrike: [
+    [1, 5, 2],
+    [3, 16, 3],
+    [6, 31, 4],
+    [10, 46, 6],
+    [13, 62, 8],
+    [17, 81, 10],
+    [23, 108, 14],
+    [30, 137, 19],
+    [37, 173, 23],
+    [47, 219, 30],
+  ],
+  greatBolt: [
+    [1, 7, 2],
+    [3, 23, 3],
+    [6, 45, 4],
+    [10, 67, 6],
+    [13, 89, 8],
+    [17, 118, 10],
+    [23, 156, 14],
+    [30, 198, 19],
+    [37, 250, 23],
+    [47, 317, 30],
+  ],
+  slowingStrike: [
+    [1, 5, 2],
+    [5, 21, 4],
+    [9, 37, 6],
+    [13, 49, 8],
+    [17, 64, 10],
+    [23, 85, 14],
+    [33, 120, 21],
+    [41, 148, 26],
+    [50, 179, 33],
+  ],
+  drain: [
+    [1, 4, 2],
+    [3, 13, 3],
+    [6, 26, 4],
+    [10, 39, 6],
+    [13, 51, 8],
+    [17, 68, 10],
+    [23, 90, 14],
+    [30, 114, 19],
+    [37, 144, 23],
+    [47, 183, 30],
+  ],
+};
 /** The rules with a blow that always interrupts, or never does. */
 const sure = (chance: number): CombatNumbers => ({
   ...COMBAT,
@@ -97,8 +174,22 @@ describe('the spells of the two casters', () => {
       }
     const drains = (level: number) =>
       spellsOf({ ...SUMMONER, level }).find((s) => s.id === 'drain')?.drains;
-    expect([4, 5, 29, 30, 46, 47].map(drains)).toEqual([undefined, 0.7, 0.7, 0.8, 0.8, 0.9]);
+    expect(drains(4)).toBeUndefined();
+    expect(drains(50)).toBeCloseTo(0.9);
+    expect(drains(30)! > drains(5)! && drains(5)! > 0.7).toBe(true);
   });
+
+  it.each(Object.entries(RUNGS) as [SpellId, [number, number, number][]][])(
+    'lie where the original’s many versions do: %s',
+    (id, rungs) => {
+      const [flat, each] = SPELLS[id].damage;
+      for (const [from, damage, mana] of rungs) {
+        // The first few do little more than nothing, and we are kinder there.
+        if (from >= 5) expect(Math.abs((flat + each * from) / damage - 1)).toBeLessThan(0.05);
+        expect(Math.abs(Math.round(CASTING.costs * from) - mana)).toBeLessThanOrEqual(1);
+      }
+    },
+  );
 
   it('are the faster for dexterity, up to 390 of it', () => {
     expect(dexterityFactor(60)).toBe(1);
@@ -217,21 +308,16 @@ describe('a cast', () => {
     expect(why('greatBolt')?.reason).toBe('cooldown');
   });
 
-  it('keeps the staff still while it lasts', () => {
+  it('is how a caster fights: its staff strikes at nobody, near as the foe may be', () => {
     const a = duel(MAGE, 1.5, sure(0));
+    a.run(6);
+    expect(a.combat.swingState('player')).toBe('none');
     a.combat.cast('player', 'shardStrike');
-    const at = a.combat.time;
-    a.run(2.4);
-    expect(a.told('windup').filter((e) => e.id === 'player' && e.time > at)).toEqual([]);
-    a.run(2);
-    expect(a.told('windup').some((e) => e.id === 'player')).toBe(true);
-    // One begun before the cast does not land in it.
-    a.runUntil(9, () => a.told('windup').at(-1)!.time === a.combat.time);
-    const struck = a.told('hit').length;
-    a.combat.cast('player', 'shardStrike');
-    a.run(1);
-    expect(a.told('miss').at(-1)?.reason).toBe('interrupted');
-    expect(a.told('hit')).toHaveLength(struck);
+    a.run(6);
+    expect(a.told('windup').filter((e) => e.id === 'player')).toEqual([]);
+    expect(a.told('hit').map((e) => e.ability)).toEqual(['spell']);
+    a.put(45);
+    expect(a.combat.swingState('player')).toBe('range');
   });
 });
 
@@ -355,17 +441,19 @@ describe('what a spell leaves', () => {
     expect(foe.speedFactor(combat.time)).toBe(0.4);
   });
 
-  it('brings 80% of the damage back as health at 30, and no more than was there to take', () => {
+  it('brings four fifths of the damage back as health at 30, and no more than was there to take', () => {
     const a = duel(SUMMONER);
     a.player.health = 100;
     const cast = (id: SpellId) => (a.combat.cast('player', id), a.run(3));
     cast('drain');
     const [hit] = a.told('hit');
     const [heal] = a.told('heal');
-    expect(heal.amount).toBeCloseTo(0.8 * hit.amount);
+    const { drains } = a.combat.get('player').spec.spells![1];
+    expect(drains).toBeCloseTo(0.82, 2);
+    expect(heal.amount).toBeCloseTo(drains! * hit.amount);
     a.foe.health = 10;
     cast('drain');
-    expect(a.told('heal')[1].amount).toBeCloseTo(8);
+    expect(a.told('heal')[1].amount).toBeCloseTo(10 * drains!);
   });
 });
 

@@ -298,6 +298,7 @@ body {
 }
 
 .pg-meter[hidden],
+.pg-swing[hidden],
 .pg-cast[hidden] {
   display: none;
 }

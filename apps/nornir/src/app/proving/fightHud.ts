@@ -375,9 +375,10 @@ export class FightHud {
     this.playerVigor.set(me.vigor, c.n.vigor.max);
     this.combatFlag.textContent = me.inCombat ? 'in combat' : '';
     this.fallen.hidden = !me.dead;
-    this.playerSwing.show(c, me, this.bare);
+    this.playerSwing.show(c, me.caster ? null : me, this.bare);
     this.swingFill.style.transform = `scaleX(${c.swingShare(this.playerId).toFixed(3)})`;
     const line = swingLook(c, this.playerId);
+    this.swingLine.hidden = me.caster;
     this.swingLine.classList.toggle('pg-on', line.goes);
     this.swingLine.classList.toggle('pg-trial', line.trial);
     this.swingLine.classList.toggle('pg-with', line.color !== null);
@@ -397,10 +398,7 @@ export class FightHud {
       };
       lasts('stunned', t.stunUntil);
       parts.push(`${c.distance(me, t).toFixed(1)} m`);
-      const state = c.swingState(this.playerId);
-      // Out of a staff's reach is where a caster wants it, while its spells go so far.
-      const far = me.spec.spells?.some((x) => c.distance(me, t) <= x.range);
-      const s = state === 'range' && far ? '' : SWING_WORDS[state];
+      const s = SWING_WORDS[c.swingState(this.playerId)];
       if (s) parts.push(s);
       lasts('slowed', t.slowUntil);
       lasts('bleeds', t.wound?.until ?? 0);

@@ -223,6 +223,11 @@ export class Fighter {
   /** When it may cast again after a blow broke one off, and when it last moved (s). */
   castAt = -Infinity;
   movedAt = -Infinity;
+  /** Whether it has spells: it fights with those, at range, and its staff rests (Niklas, 2026-12-27). */
+  get caster(): boolean {
+    return !!this.spec.spells?.length;
+  }
+
   /** When it may cast each spell that has a wait again (s). */
   readonly spellAt = new Map<SpellId, number>();
   /** Its next spell is a quick one; and when it may have another so (s). */
@@ -406,7 +411,6 @@ export class Combat {
         n: this.n,
         fighters: this.fighters,
         emit: (e) => this.emit(e),
-        stay: (f) => this.interrupt((b) => b.from === f),
         refuse: (f, action, r) => this.refuse(f, action, r),
         reaches: (f, target, range) => this.attackRefusal(f, this.n.melee.arc, range, target),
         strikes: (from, to, amount, spell) => this.spellStrikes(from, to, amount, spell),
@@ -1011,8 +1015,10 @@ export class Combat {
     if (f.dead) return 'dead';
     if (f.target === null) return 'none';
     const s = this.swingOf(f);
-    const r = this.attackRefusal(f, s.arc, s.reach ?? this.n.melee.reach);
-    if (!r) return 'swinging';
+    // One who casts swings at nobody: what it is told is of its spells.
+    const reach = f.caster ? Math.max(...f.spec.spells!.map((x) => x.range)) : s.reach;
+    const r = this.attackRefusal(f, s.arc, reach ?? this.n.melee.reach);
+    if (!r) return f.caster ? 'none' : 'swinging';
     return r.reason as SwingState;
   }
 
@@ -1152,7 +1158,7 @@ export class Combat {
     for (const f of this.fighters.values()) if (!f.dead) this.casting.step(f);
     // Auto-attacks, after the targets are settled.
     for (const f of this.fighters.values()) {
-      if (f.dead || f.target === null || f.casting || f.stunned(now)) continue;
+      if (f.dead || f.target === null || f.caster || f.stunned(now)) continue;
       if (now + EPS < f.swingAt) continue;
       const s = this.swingOf(f);
       if (this.attackRefusal(f, s.arc, s.reach ?? this.n.melee.reach)) continue;

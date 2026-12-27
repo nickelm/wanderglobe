@@ -4,6 +4,8 @@ An appendix to [P-066](P-066-seven-class-sheets.md), part E, begun 2026-12-27 fo
 
 **The rule** (Niklas, 2026-12-27): "All get baseline spells as they level but you only get the specline spells you spec into." Every school of the original has two lists. The **base** list comes with the caster's level, whatever it trains. The **line** list comes with the ranks trained in that school. A caster's points fill one line of three.
 
+**One version of each** (Niklas, 2026-12-27; D-1282). Where the original replaces a spell with a stronger one every few levels, ours is one spell that grows with the level, or with the ranks of its line. What the original's versions do lies on a straight line to within 4%, and all of them cost 0.64 mana for each level or rank. The columns below keep the original's steps.
+
 **Source.** The maker's class pages for the [Runemaster](https://www.darkageofcamelot.com/class-library-runemaster/) and the [Spiritmaster](https://www.darkageofcamelot.com/class-library-spiritmaster/), read on 2026-12-27. They carry no date and are the live game's, so an older list may differ. Numbers under _From_ are levels for a base spell and ranks for a line's. The page's own names stay out; ours are in italics once a spell is built.
 
 ## What both share

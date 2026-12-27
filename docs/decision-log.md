@@ -7644,11 +7644,11 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 ### D-1278 · 2026-12-27 · open · How much mana, and how fast it returns
 
-**Question** (WP-2.206). Players count 7 points returned at a time at level 50, which at the maker's 2.5% is a pool of about 280. **Today** 5 a level and 1 for each point of intelligence over 50: 65 at level 10, 185 at 30 and 305 at 50, nine to thirteen strikes. In a fight 2.5% returns every 5 s; out of one 2% a second, which is ours and stands in for sitting down. **Recommendation:** as built.
+**Question** (WP-2.206). Players count 7 points returned at a time at level 50, which at the maker's 2.5% is a pool of about 280. **Today** 5 a level and 1 for each point of intelligence over 50: 65 at level 10, 185 at 30 and 305 at 50, some ten strikes. In a fight 2.5% returns every 5 s; out of one 2% a second, which is ours and stands in for sitting down. **Recommendation:** as built.
 
 ### D-1279 · 2026-12-27 · open · What a spell passes over
 
-**Question** (WP-2.206). **Today** armor does not lighten a spell, and nobody evades, parries or blocks it; it never misses and is never critical. The original has resistances against each kind of magic, and spells that are resisted, which we leave until foes have kinds of magic to be weak to. A spell asked for during a cast waits for its end, one alone, and auto-attack rests while one casts. **Recommendation:** as built; resistances with part H.
+**Question** (WP-2.206). **Today** armor does not lighten a spell, and nobody evades, parries or blocks it; it never misses and is never critical. The original has resistances against each kind of magic, and spells that are resisted, which we leave until foes have kinds of magic to be weak to. A spell asked for during a cast waits for its end, one alone. **Recommendation:** as built; resistances with part H.
 
 ### D-1280 · 2026-12-27 · open · Base spells by level, line spells by training
 
@@ -7657,6 +7657,14 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 ### D-1281 · 2026-12-27 · open · The besvärjare has three lines
 
 **Question** (WP-2.206). P-066 gave the besvärjare four lines, _Draining_ among them. The original's Spiritmaster has three, and its lifetap is the line of the school whose base list has the strike. **Today** three: _Strikes_ (draining, sleep for crowds), _Binding_ (sleep for one, a slower swing, a burst round itself) and _Companion_. **Recommendation:** as built, since we follow the original; it amends P-066's sheet.
+
+### D-1282 · 2026-12-27 · open · One version of a spell and of a style, which grows
+
+**Question** (Niklas, 2026-12-27): "Could maybe just have one spell version that scales to level (base) or spec (specline) instead of having to update the spell each time you get a new one. Same with melee styles; you get new ones for specific situations (positional, anytime of increasing power), but they all scale with level. spec level will reduce variance of the hit with melee." **Today** the spells do (WP-2.206): a base spell grows at every level, a line's at every rank, on a straight line through the original's versions; every spell costs 0.64 mana a level or rank. Of the styles, what they add already grows with the level, and a new one is for a new opening; but a wound's points and the length of a stun or a snare are fixed by the rank the style is learned at, the styles for any time still replace each other, and a blow is always drawn from a sixth either side of its mean. **Recommendation:** WP-2.215 for the melee side: what a style leaves on a foe grows as its damage does, and a blow's spread narrows with the training in its weapon. The original does the last for spells and heals too: training a line steadies its school's base spells ([maker, April 2018](https://www.darkageofcamelot.com/2018/04/27/friday-grab-bag-04272018/)); we recommend the same.
+
+### D-1283 · 2026-12-27 · holds · Casters do not melee
+
+**Decided** (Niklas, 2026-12-27): "casters don't really melee. They will have to fight at range, and they don't have any styles. Rms are ranged casters, SMs also have PBaE if a rank holds aggro." **What follows.** Whoever has spells swings at nobody (WP-2.206), and the page shows them no swing. The besvärjare's burst round itself, in _Binding_, comes with the areas (part H) and is meant for foes that a tank holds. The helare comes under the same rule with its spells (part F), unless Niklas says otherwise.
 
 ## Decisions on P-067, footpaths that crisscross the land
 

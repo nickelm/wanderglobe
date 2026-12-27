@@ -4,8 +4,7 @@
  * - **A cast** takes its time and needs its target before one, in range and in sight, as it begins and
  *   as it ends. It is aimed at whom it was begun at, whatever is selected by then. Its mana is paid
  *   as it ends, so one that is broken off costs nothing.
- * - **Whoever moves** breaks off its cast, and cannot begin one. Nobody swings while casting, and a
- *   swing begun before it is broken off.
+ * - **Whoever moves** breaks off its cast, and cannot begin one. Whoever has spells swings at nobody.
  * - **A blow** at the caster, whether it lands or not, interrupts it by a chance that goes by the two
  *   levels alone. The cast is lost and none begins for 3 s; one more than half done still
  *   ends, and the 3 s come after it.
@@ -40,8 +39,6 @@ export interface CastingHost {
   readonly n: CombatNumbers;
   readonly fighters: ReadonlyMap<string, Fighter>;
   emit(e: CombatEvent): void;
-  /** A blow of its own on its way comes to nothing. */
-  stay(f: Fighter): void;
   refuse(f: Fighter, action: CombatAction, r: Refusal): false;
   /** Why `f` may not strike at `target`, for a spell that goes so far. */
   reaches(f: Fighter, target: string | null, range: number): Refusal | null;
@@ -99,7 +96,6 @@ export class Casting {
       f.quickAt = host.time + host.n.casting.quick.waits;
     }
     const target = f.target!;
-    host.stay(f);
     f.casting = { spell, target, from: host.time, until: host.time + duration, quick };
     host.emit({ type: 'cast', time: host.time, id: f.id, target, spell: id, duration, quick });
     return true;
