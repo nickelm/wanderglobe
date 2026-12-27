@@ -109,6 +109,15 @@ function rockFaults(f: BigForm, forms: BigForms, rocks: RockFunction, biome: num
     }
     if (s.dip > MESA_COUNTRY.dip) out.push(`dip ${s.dip.toFixed(3)}`);
   }
+  // The skirt's foot: another domain's beds would show there with an edge down the slope.
+  for (let k = 0; k < n; k++) {
+    const [x, y] = [shape.outline[2 * k]!, shape.outline[2 * k + 1]!];
+    const far = 1 + (shape.slope + 0.24 * shape.bench + 60) / Math.hypot(x, y);
+    const dv = (y * far) / shape.jyy;
+    const du = (x * far - shape.jxy * dv) / shape.jxx;
+    const d = cubeFaceUvToDirection(f.face, (shape.u + du) / FACE, (shape.v + dv) / FACE);
+    if (rocks.sample(d, f.ground, s).domain !== c.domain) out.push('another domain at the foot');
+  }
   if (f.ground >= f.contact) out.push('the plain over the contact');
   if (
     ![
@@ -225,6 +234,14 @@ it('measures the mesa countries', async () => {
       const faults = own
         .map((f, k) => ({ k, kind: f.kind, faults: rockFaults(f, forms, rocks, biomeAt(f.at)) }))
         .filter((f) => f.faults.length);
+      for (const f of faults)
+        console.log(
+          id,
+          f.kind,
+          r1(lat(own[f.k]!.at), 4),
+          r1(lon(own[f.k]!.at), 4),
+          f.faults.join('; '),
+        );
       sum.faults += faults.length;
       // The road.
       const cos = Math.cos(c.radius / R);

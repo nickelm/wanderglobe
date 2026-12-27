@@ -2,8 +2,9 @@
  * The big forms in the data tiles (WP-2.155, D-964): a pass over the tile kernel's output that
  * raises the samples a form reaches to its coarse surface (`forms/formShape.ts`), so everything
  * that plans over the data meets it. It runs on the tiles with forms alone, after the kernel, whose
- * text knows nothing of it: a tile without one costs nothing. The bed plane stays where it is, so a
- * raised sample's strata move with its height, and no forest is left on it.
+ * text knows nothing of it: a tile without one costs nothing. On and round a
+ * form the strata follow its own bed plane, the record's (the kernel's own, which the land's small
+ * relief carries along, lie up to some 75 m off it), and no forest is left on it.
  */
 import type { TileKey } from '../../core/tiles';
 import { TILE_BORDER, TILE_STRIDE } from '../../core/tiles';
@@ -35,9 +36,15 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let was = samples[at];
   let h = bitcast<f32>(was.x);
   let z = withCoarseForms(0u, h, x, y);
-  if (z <= h) { return; }
   var strata = was.w;
-  if (strata != 0u) { strata = encodeStrata(strataS(strata) + z - h, strataCode(strata)); }
+  if (strata != 0u && (z > h || fmBeds.y > 0.0)) {
+    let s = strataS(strata) + z - h;
+    strata = encodeStrata(s + (z + fmBeds.x - s) * fmBeds.y, strataCode(strata));
+  }
+  if (z <= h) {
+    samples[at].w = strata;
+    return;
+  }
   samples[at] = vec4u(bitcast<u32>(z), was.y, was.z & 0xffffffu, strata);
 }
 `;

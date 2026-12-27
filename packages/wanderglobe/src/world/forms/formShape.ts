@@ -91,16 +91,18 @@ export const FORM_SHAPE = {
   /**
    * A sand ramp: level this far round its head, then falling as the skirt does, times `ease`; its
    * tail as a share of its slope's length; its swells and their cell; the upper bed's rise per
-   * meter by its head, and how far from the head that holds and is gone.
+   * meter by its head, and how far from the head that holds and is gone; and its edge on the rock:
+   * the sand is gone this far (m) under the rock and whole so far over it, more or less so much.
    */
   ramp: {
     head: 55,
     ease: 0.86,
     tail: 0.41,
-    swell: 5,
-    cell: 140,
+    swell: 8,
+    cell: 120,
     tier: 0.5,
     near: [170, 330] as const,
+    edge: [-26, 16, 10] as const,
   },
   /** The coarse surface: drawn in from the walls, its walls' rise per meter, its cap lowered. */
   inset: 60,
@@ -110,7 +112,7 @@ export const FORM_SHAPE = {
 const S = FORM_SHAPE;
 
 /** Words per form in a packed block, before the outlines. */
-export const FORM_WORDS = 28;
+export const FORM_WORDS = 29;
 /** Where a form's words are (see `packForms`). */
 const W = {
   cx: 0,
@@ -141,6 +143,7 @@ const W = {
   rampX: 25,
   rampY: 26,
   ramp: 27,
+  bed: 28,
 } as const;
 
 /** A form as the shape reads it, on its cube face. */
@@ -182,6 +185,8 @@ export interface FormShape {
   rampX: number;
   rampY: number;
   ramp: number;
+  /** The stratigraphic coordinate at the contact (m; `RockSample.s`). */
+  bed: number;
   /** The cap's outline, x and y in turn (m from the center), counterclockwise. */
   outline: Float32Array;
 }
@@ -225,6 +230,7 @@ export function packForms(forms: readonly FormShape[], ox: number, oy: number): 
     out[o + W.rampX] = f.rampX;
     out[o + W.rampY] = f.rampY;
     out[o + W.ramp] = f.ramp;
+    out[o + W.bed] = f.bed;
     let far = 0;
     for (let q = 0; q < f.outline.length; q += 2) {
       const [x, y] = [f.outline[q]!, f.outline[q + 1]!];
@@ -410,8 +416,10 @@ function formAt(w: Float32Array, o: number, x: number, y: number, h: number): nu
   if (w[o + W.ramp]! === 0) return z;
   const base = w[o + W.contact]! + w[o + W.gx]! * x + w[o + W.gy]! * y;
   const sand = rampAt(w, o, x, y) + base;
-  if (sand < Math.max(h, z) - S.blend) return z;
-  look += (LOOK_SAND - look) * step3(-S.blend, S.blend, sand - z);
+  const [thin, thick, stray] = S.ramp.edge;
+  if (sand < z + thin - 1.5 * stray || (sand < h - S.blend && z < h - S.blend)) return z;
+  const over1 = sand - z + stray * noise(x / 75, y / 75, w[o + W.seed]! + 12);
+  look += (LOOK_SAND - look) * step3(thin, thick, over1);
   return over(z, sand);
 }
 /** `formAt` without the sand ramp. */
@@ -793,9 +801,17 @@ ${
   }
   return z + ${w('contact')} + ${w('gx')} * p.x + ${w('gy')} * p.y;
 }
+// What to add to a height for its stratigraphic coordinate by a form's own beds, and how far
+// that holds: over the form, gone at its reach.
+var<private> fmBeds: vec2f;
 fn withCoarseForms(b: u32, h: f32, fx: f32, fy: f32) -> f32 {
   var out1 = h;
-${loop('    out1 = fmOver(out1, fmCoarse(b, o, p));')}
+  fmBeds = vec2f(0.0);
+${loop(`    out1 = fmOver(out1, fmCoarse(b, o, p));
+    let holds = 1.0 - fmStep(0.8 * reach, reach, length(p));
+    if (holds > fmBeds.y) {
+      fmBeds = vec2f(${w('bed')} - ${w('contact')} - ${w('gx')} * p.x - ${w('gy')} * p.y, holds);
+    }`)}
   return out1;
 }`
     : `fn fmCorner(x: i32, y: i32, seed: u32, d: vec2f) -> f32 {
@@ -846,8 +862,9 @@ fn fmForm(b: u32, o: u32, k: u32, p: vec2f, h: f32) -> f32 {
   let sand = ${w('contact')} + ${w('gx')} * p.x + ${w('gy')} * p.y
     + ${w('rim')} + ${w('crest')} * ${n2('p', 170, 4)} - fmRampFall(q, ramp)
     + ${f(S.ramp.swell)} * ${n2('p', S.ramp.cell, 11)} * fmStep(${f(S.ramp.head)}, ${f(S.ramp.head + 150)}, q);
-  if (sand < max(h, z) - ${f(S.blend)}) { return z; }
-  fmOwn += (${f(LOOK_SAND)} - fmOwn) * fmStep(${f(-S.blend)}, ${f(S.blend)}, sand - z);
+  if (sand < z - ${f(1.5 * S.ramp.edge[2] - S.ramp.edge[0])} || (sand < h - ${f(S.blend)} && z < h - ${f(S.blend)})) { return z; }
+  let over1 = sand - z + ${f(S.ramp.edge[2])} * ${n2('p', 75, 12)};
+  fmOwn += (${f(LOOK_SAND)} - fmOwn) * fmStep(${f(S.ramp.edge[0])}, ${f(S.ramp.edge[1])}, over1);
   return fmOver(z, sand);
 }
 fn fmRockAt(b: u32, o: u32, k: u32, p: vec2f, h: f32) -> f32 {

@@ -738,6 +738,7 @@ async function country(
         rampX: 0,
         rampY: 0,
         ramp: 0,
+        bed: -depth,
         outline,
       },
     });
@@ -874,6 +875,11 @@ async function country(
         !SOFT.has(rocks.sample(d, z - 5, probe).rock)
       )
         return false;
+      // Down to the skirt's foot: past the edge of the domain other beds would crop out on it.
+      if (k === o.length) continue;
+      const far = 1 + (shape.slope + FORM_SHAPE.lowerRun * shape.bench + 60) / length(px, py);
+      const foot = frame.point(x + px * far, y + py * far);
+      if (rocks.sample(foot, z - 5, probe).domain !== rock.domain) return false;
     }
     return true;
   };

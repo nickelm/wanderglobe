@@ -141,6 +141,7 @@ describe.skipIf(!gpu)('the big forms on the GPU and the CPU (GPU)', async () => 
           rampX: -110,
           rampY: 100,
           ramp: size > 100 ? rampFor(270).ramp : 0,
+          bed: -200,
           outline,
         },
       };
@@ -202,12 +203,21 @@ describe.skipIf(!gpu)('the big forms on the GPU and the CPU (GPU)', async () => 
         apart = Math.max(apart, Math.abs(z - withCoarseForms(on[k]!.forms!, h, x, y)));
         most = Math.max(most, z - h);
         if (z === h) expect(on[k]!.material[i]).toBe(off[k]!.material[i]);
-        if (off[k]!.strata![i] !== 0)
-          expect(
-            Math.abs(
-              decodeStrata(on[k]!.strata![i]!).s - decodeStrata(off[k]!.strata![i]!).s - (z - h),
-            ),
-          ).toBeLessThan(1.1);
+        if (off[k]!.strata![i] === 0) continue;
+        // On a form its own beds; past its reach the kernel's.
+        const [s0, s1] = [off, on].map((t) => decodeStrata(t[k]!.strata![i]!).s) as [
+          number,
+          number,
+        ];
+        const { shape } = forms.forms[0]!;
+        const px = ((k === 0 ? a : b).x * 256 + x - shape.u) * shape.jxx;
+        const py = (a.y * 256 + y - shape.v) * shape.jyy;
+        const l = Math.hypot(px, py);
+        if (l < 0.6 * shape.reach) {
+          const bed = shape.bed + z - (shape.contact + shape.gx * px + shape.gy * py);
+          expect(Math.abs(s1 - bed)).toBeLessThan(1.1);
+        }
+        if (l > shape.reach + 700) expect(s1).toBe(s0);
       }
     console.log(`raised up to ${most.toFixed(1)} m, the twins ${apart.toFixed(4)} m apart`);
     expect(most).toBeGreaterThan(150);
