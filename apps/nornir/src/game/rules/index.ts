@@ -3,7 +3,7 @@
  * numbers in one table (`numbers.ts`), the swing and the blow (`swing.ts`), and a swing taken apart
  * for an interface (`explain.ts`). They know no fighter, no foe and no item but by the id of its type.
  */
-export { ATTRIBUTE_IDS, attributesOf, PEOPLE_ATTRIBUTES, RULES, SPREAD, WEAPONS } from './numbers';
+export { ATTRIBUTE_IDS, attributesOf, PEOPLE_ATTRIBUTES, RULES, WEAPONS } from './numbers';
 export type { AttributeId, Attributes, WeaponRule, WeaponTypeId } from './numbers';
 export {
   attributeFactor,
@@ -27,3 +27,4 @@ export { ARMOR, armorFactor, blockChance, DEFENSE, evadeChance, parryChance } fr
 export type { ArmorId, Avoided, Guard } from './defense';
 export { explainSwing } from './explain';
 export type { SwingAccount, SwingMood } from './explain';
+export { along, SPREAD, trainedRange } from './training';

@@ -290,7 +290,7 @@ describe('bjära: caught', () => {
     );
     // The weakest auto-attack is over its health, so no blow leaves it standing.
     const [least] = playerSwing().damage;
-    expect(least).toBeCloseTo(80.8, 1);
+    expect(least).toBeCloseTo(77.6, 1);
     expect(Math.round(least)).toBeGreaterThan(ROW.health);
   });
 

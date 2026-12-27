@@ -257,14 +257,15 @@ describe('the bärsärk, beside it', () => {
  * The fights above; new with WP-2.196, by which a rage takes a blow as it is, with WP-2.172, which changed every swing in them, and with D-1066, by which a
  * blow lands and is begun from as far as the player's. The other peoples' again with D-1214, by which they
  * all move as a människa does. All five with WP-2.195, which has their health and damage from class,
- * level and people, and all again with WP-2.203: the original's health.
+ * level and people, all again with WP-2.203: the original's health, and with WP-2.215: a blow's range
+ * is the original's by training.
  */
 const DIGESTS = {
-  human: '0d53cffb0659',
-  dvarg: '50fde96b89c8',
-  alv: '21e1a552c210',
-  vatte: '0cd1aece8cde',
-  troll: 'ea9bbfa64667',
+  human: 'f9b1de48e9f5',
+  dvarg: '54a0c75b5f75',
+  alv: '380d55aa4088',
+  vatte: 'b643142e99af',
+  troll: '9bc3b5b5a08c',
 };
 
 describe('the ulvhednar’s spots', () => {

@@ -116,8 +116,8 @@ export function slotLook(
   slot: StyleSlot,
   key: string,
 ): AbilityLook & { name: string; style: LineStyle | null } {
-  const { held, dead } = combat.get(id);
-  const own = held === null ? undefined : lineStyle(held);
+  const { held, dead, spec } = combat.get(id);
+  const own = spec.styles?.find((s) => s.id === held);
   const style = own && slotOf(own) === slot ? own : combat.offered(id, slot);
   if (!style)
     return {

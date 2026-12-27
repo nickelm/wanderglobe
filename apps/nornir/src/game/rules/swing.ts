@@ -6,7 +6,7 @@
  *     swing = speed × (1 − (min(250, quickness) − 50) / 500) × (1 − haste), never under 1.5 s
  *     blow  = damage a second × speed × (0.94 + 0.03 × speed) × (1.1 + 0.005 × training, both hands)
  *             × (1 + attribute / 200), against the same at an attribute of 60
- *             × a draw of 1.25 to 1.75, against its mean
+ *             × a draw by its training, against the mean of one fully trained (`training.ts`)
  *     style = (base + (training − the style's level) × growth) × swing × the same attribute and draw,
  *             on top of the blow
  *
@@ -15,8 +15,9 @@
  * (WP-2.173) takes the swing as it is after haste and the floor, so that haste brings it oftener and
  * makes it the lighter.
  */
-import { RULES, SPREAD, WEAPONS } from './numbers';
+import { RULES, WEAPONS } from './numbers';
 import type { Attributes, AttributeId, WeaponRule, WeaponTypeId } from './numbers';
+import { SPREAD } from './training';
 
 /** A fighter's auto-attack, as the combat rules read it. */
 export interface SwingSpec {
@@ -43,8 +44,6 @@ export interface SwingMade {
   readonly attributes: Attributes;
   /** The weapons' damage a second, before speed, hands and attribute weigh in. */
   readonly perSecond: number;
-  /** What its bearer's level makes of what a style adds; 1 when left out. */
-  readonly styles?: number;
 }
 
 /** Whether an item type's id is a weapon the rules know. */
@@ -116,17 +115,26 @@ export function meanBlow({ weapons, attributes, perSecond }: SwingMade): number 
   );
 }
 
-/** The auto-attack of one that swings weapons, `spread` a share either side of the mean blow. */
+/**
+ * The auto-attack of one that swings weapons, its blow drawn from `range` against the mean
+ * (`trainedRange`), or a `spread` either side of it.
+ */
 export function weaponSwing(
   made: SwingMade,
-  how: { windup: number; arc: number; reach?: number; spread?: number },
+  how: {
+    windup: number;
+    arc: number;
+    reach?: number;
+    spread?: number;
+    range?: readonly [number, number];
+  },
 ): SwingSpec {
-  const { spread = SPREAD, ...rest } = how;
+  const { spread = SPREAD, range = [1 - spread, 1 + spread], ...rest } = how;
   const blow = meanBlow(made);
   return {
     ...rest,
     interval: speedOf(made.weapons) * quicknessFactor(made.attributes.quickness),
-    damage: [blow * (1 - spread), blow * (1 + spread)],
+    damage: [blow * range[0], blow * range[1]],
     made,
   };
 }

@@ -5670,6 +5670,8 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Amended** 2026-12-25 (WP-2.172, D-1037): the ±10% is replaced by the original's spread for a trained fighter, 1.25 to 1.75 about a mean of 1.5, so a blow lies within one sixth either side of its mean, uniformly, for the player and for every foe with a weapon. _Strike_ has the same spread. Beasts keep the ranges of their rows. There are still no critical hits by chance and no misses by chance. A target that steps away is not missed either, since D-1066.
 
+**Amended** 2026-12-27 (WP-2.215, D-1284): a fifth for one fully trained, and wider and lower the less one is trained.
+
 ### D-830 · 2026-12-21 · holds · Hamstring cut deals no damage
 
 **Question** (WP-2.126, (c). _Hamstring cut_ slows the target to half speed for 8 s and deals no damage. **Recommendation.** Keep for the slice; retune in WP-2.132 once wolves flee.
@@ -7681,6 +7683,10 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 ### D-1283 · 2026-12-27 · holds · Casters do not melee
 
 **Decided** (Niklas, 2026-12-27): "casters don't really melee. They will have to fight at range, and they don't have any styles. Rms are ranged casters, SMs also have PBaE if a rank holds aggro." **What follows.** Whoever has spells swings at nobody (WP-2.206), and the page shows them no swing. The besvärjare's burst round itself, in _Binding_, comes with the areas (part H) and is meant for foes that a tank holds. The helare comes under the same rule with its spells (part F), unless Niklas says otherwise.
+
+### D-1284 · 2026-12-27 · open · What training makes of a blow
+
+**Question** (WP-2.215, which builds D-1282 for the melee side). How much does training narrow a blow's range, and what counts as training until a player spends points? **From the original:** the maker gives the range by training: 25 to 100% untrained, 50 to 100% at a third of one's level, 75 to 100% at two thirds and 100 to 150% at one's level, for spells as for blows ([grab bag, March 2008](https://www.darkageofcamelot.com/grab-bag-march-28-2008/)). Every style but the first of a line grows with the training in its line ([its lead designer, December 2001](https://camelot.allakhazam.com/story.html?story=380)). **What follows.** Training raises the range as it narrows it: an untrained hand does half as much on average. The mean of one fully trained stays the blow our figures are for, so a huskarl's or a bärsärk's fights go as before; their blows lie within a fifth either side of the mean instead of a sixth (D-829). **Ours today:** (1) The shares between the maker's four points lie on straight lines. (2) A line's first style grows like the others, by Niklas's word that they all do. (3) What a style leaves on a foe grows with its line along the figures of the maker's styles by rank, and so every stun of a line lasts as long; what tells them apart is their opening and their damage. (4) Until there are points to spend, two weapons count as the better of the weapon's line and _Two weapons_, and the lönnmördare's left-over points go to its weapon, rank 13 at 50. (5) A base spell is steadied by the line of its school; _Shard strike_ stands for the base strikes of all the runristare's schools, and for the besvärjare's in _Strikes_ and _Binding_. A runristare in another line than _Bolts_ has half of _Shard bolt_, and a besvärjare in _Companion_ half of _Shard strike_. (6) A foe's class trains as the player's does; beasts and the dead keep the ranges of their rows. (7) A weapon for both hands does not yet grow with its training, as the original's does (P-057). **Recommendation:** as built. The helare, untrained with weapons and still without spells, loses nearly every fight alone, and its spells in part F are to mend that, not its staff.
 
 ## Decisions on P-067, footpaths that crisscross the land
 

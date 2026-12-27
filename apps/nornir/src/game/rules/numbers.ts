@@ -47,17 +47,19 @@ export const RULES = {
     attribute: { plain: 60, per: 200 },
   },
   /**
-   * A blow is a draw between these, against their mean: the original's for one trained as far as the
-   * enemy's level. It lies within a sixth either side of the blow (it was a tenth, D-829).
+   * The least and the most a blow does, as shares of its number, by how far one is trained with what
+   * one strikes with: the training against one's own level. The maker's (grab bag of March 28, 2008),
+   * and straight between: whoever is trained the better strikes the steadier, and the harder.
    */
-  spread: { least: 1.25, most: 1.75 },
+  training: [
+    { share: 0, least: 0.25, most: 1 },
+    { share: 1 / 3, least: 0.5, most: 1 },
+    { share: 2 / 3, least: 0.75, most: 1 },
+    { share: 1, least: 1, most: 1.5 },
+  ],
   /** What a critical hit adds in the original's Berserk: a draw between these shares of the blow. */
   critical: { least: 0.1, most: 1 },
 } as const;
-
-/** The plain spread as a share of the blow either side of its mean: a sixth. */
-export const SPREAD =
-  (RULES.spread.most - RULES.spread.least) / (RULES.spread.most + RULES.spread.least);
 
 /** What the rules know of a type of weapon. */
 export interface WeaponRule {
