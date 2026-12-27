@@ -193,7 +193,7 @@ Homes go dark one after another between 20:30 and 00:30, and inns, gates and shr
 
 ## Weak points
 
-1. **A town has not been seen on a phone yet.** Niklas walked Teikest on his iPhone on 2026-12-26 ("It looks awesome"); Taunmath reset the page before it was drawn. WP-2.208 takes away what probably did it, the growing of every city at the start. The pictures here come from the render tool, and no frame rate is measured.
+1. **A town has not been seen on a phone yet.** Niklas walked Teikest on his iPhone on 2026-12-26 ("It looks awesome"); Taunmath reset the page before it was drawn. WP-2.208 took away the growing of every city at the start, and the app still did not run on his phone on 2026-12-27; the cause is open. The pictures here come from the render tool, and no frame rate is measured.
 2. **The camera inside the inn is untested.** The body walks in; how the chase camera behaves in the room has to be seen in the game.
 3. **Lanes on steep cross slopes have jagged edges.** The bench of a narrow lane is finer than the terrain's 6 m samples. Thorfek shows it best.
 4. **Village streets in gorges are steep,** up to about 20%. The rule allows it where no gentler way exists.
@@ -208,5 +208,5 @@ Homes go dark one after another between 20:30 and 00:30, and inns, gates and shr
 13. **Only the inn and the guild hall have interiors.** The camera in the guild hall is untested too.
 14. **Lantern light casts no shadows,** so it passes through a wall within 11 m. Its cost on a graphics card is not measured.
 15. **The historian is a stub.** The engine makes a past from the seed and the world graph; the historian's record can replace it through the same interface.
-16. **The three cities and towns in open sea** (Eroa, Rewime, Waurailo) are empty until P-068 is merged.
+16. **The three cities and towns in open sea** (Eroa, Rewime, Waurailo) are part of P-068, which stands settlements on piles or moves them to dry land. Salreiberg is built (WP-2.200); the rest is WP-2.202.
 17. **A place's id holds only as long as the generator does.** A change to the generator may number places anew (D-1187).

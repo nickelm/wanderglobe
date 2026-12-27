@@ -7890,3 +7890,9 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 ### D-1267 · 2026-12-26 · holds · Where two styles meet, whole houses mix
 
 **Decision** (Niklas, 2026-12-26: "And whole houses is good"). A border settlement keeps the plan of its own style, and a share of its houses comes from the neighbor's kit: about half at the border, none 15 km inside. They stand together as a quarter in a town and among the others in a village. Houses that blend two styles come later, for the pairs that meet most.
+
+### D-967 · 2026-12-27 · holds · Mesa country's look, and its merge switched off
+
+**Question** (WP-2.155). Does the look of the first mesa country pass, and may it go to `main` before its sign-off? **Recommendation.** Yes to the look, with four fixes in the paint; merge with the forms off by default, so that the G14 can measure them behind `?bigForms=1`.
+
+**Decided** 2026-12-26 for the look (Niklas: "It looks great. Please fix the four things you listed and then move on. i approve.") and 2026-12-27 for the merge (Niklas: "Merge now and remind me to test on the laptop on Mon or Tue. Please proceed to the next step."). WP-2.155 is merged for the test, not signed off. **Consequences.** The ramps of sand and the straight edges of sand are mended next, with frames before and after, since that moves the gullies of the approved forms a little. The forms as default, their records in the world graph and the contract, and the cost per tile wait for the G14.
