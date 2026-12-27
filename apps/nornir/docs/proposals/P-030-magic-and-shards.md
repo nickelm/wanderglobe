@@ -5,6 +5,8 @@ Date: 2026-12-02 (accepted the same day, D-219)
 Origin: Niklas, 2026-12-02, a brainstorm (`docs/design.md`, Sections 6 and 19)
 Phase: 3 (the sundering places the shards; the schools' fields; resonance in the population prototype), 5 (mana, generated spells, resonance in play), 9 (the race paced to the player, claimed shards as raids, the ending, a new age)
 
+> **Changed 2026-12-27** (D-1330 to D-1332). Resonance, generated spells and the field's factor on a spell's power are retired: classes have the lines of Dark Age of Camelot (P-066). Sections 4 and 5, the factor in section 2, open questions 2 and 7, and packages 1, 3 (but for mana) and 4 no longer apply. The schools' fields, hybrids, the race and the ending stand. A shard held works like a relic.
+
 ## Question
 
 How does magic work in a world of living adventurers, and how do the shards, the race for them and the ending fit together? The brainstorm of 2026-12-02 answered the frame: one mana bar per hero and no corruption of characters; schools of magic defined by the shards, with fields round them and hybrids where fields meet; spells generated from schools; a spell's strength that rises when few use it and falls when many do; a race paced to the player in which a claimed shard is never lost for good; an ending that only the player's faction can reach; and a new age on the same world afterward. This proposal fills in the mechanics and the work packages.
@@ -119,3 +121,5 @@ Numbered here; each takes a `WP-<phase>.<n>` id when its phase opens (D-157).
 ## Decision
 
 2026-12-02, Niklas, in a brainstorm: one mana bar and no corruption of characters (D-200); spell resonance from the population field within about ±30% (D-201); schools from the shards with fields that stay strong across the home continent (D-202); hybrid schools where fields overlap (D-203); spells generated from schools (D-204); the race paced to the player, with claimed shards moving to rival strongholds as endgame content (D-210); only the player's faction binds the god, and the game has an ending (D-211); a new age on the same world, or a new world (D-212). The same day Niklas accepted the proposal with its recommendations (D-219) and confirmed the shards' placement in phase 3; the open questions above stay open.
+
+2026-12-27, Niklas: the lines of Dark Age of Camelot in place of resonance and generated spells (D-1330), and shards that strengthen their holders as relics do (D-1331). Package 2 is built with WP-3.4 (`docs/history/schools.md`).

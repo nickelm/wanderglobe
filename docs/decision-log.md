@@ -1735,7 +1735,9 @@ Confirmed (Niklas, 2026-12-02, review): switching within the group is allowed mi
 
 **Decision** (Niklas, 2026-12-02). Each hero has a simple mana bar. There is no per-character corruption or madness. **Consequences** (P-030). The adventurer record gains mana beside health (P-027, section 3); corruption works on cultures and factions only (D-206). P-003 decides which classes use mana.
 
-### D-201 · 2026-12-02 · holds · Spell resonance from the population field
+### D-201 · 2026-12-02 · superseded · Spell resonance from the population field
+
+Superseded by D-1330 (2026-12-27): the classes keep the lines of Dark Age of Camelot, which leave no pool of like spells for resonance to work on.
 
 **Decision** (Niklas, 2026-12-02; inspired by Asheron's Call). A spell's strength varies with how many adventurers use it, computed from the population field: rare spells are stronger and popular spells weaker, within about ±30% of base power. Recovered spells (from dungeons, for example) start rare and potent, spread through a faction via trainers and scrolls, and weaken as they spread; forgotten spells slowly recover. The interface shows each spell's current resonance and its trend. **Consequences** (P-030). The field holds spell-use counts per faction (a few integers per spell per cell, aggregated per faction); resonance is a bounded, smooth function of a spell's share of all spell use, damped over ticks so it never jumps; it is deterministic from the field, never from `Math.random`. A spell's resonance is world-wide or per faction (P-030's open question 2).
 
@@ -1745,11 +1747,15 @@ Confirmed (Niklas, 2026-12-02, review): switching within the group is allowed mi
 
 Confirmed (Niklas, 2026-12-02, review): the shards are placed in phase 3.
 
+Amended by D-1330 (2026-12-27): the field is a fact about the land and its peoples and no longer changes the power of a spell.
+
 ### D-203 · 2026-12-02 · holds · Hybrid schools where fields overlap
 
 **Decision** (Niklas, 2026-12-02). Where shard fields overlap, hybrid schools arise (steam, magma), and cultures blend in those borderlands. **Consequences** (P-030, P-031). A hybrid exists where two fields both pass a threshold; its name and character come from the pair (fire and the deep make steam, fire and stone make magma). The history simulation reads the overlap as a zone of cultural blending (D-205).
 
-### D-204 · 2026-12-02 · holds · Spells are generated as combinations of schools
+### D-204 · 2026-12-02 · superseded · Spells are generated as combinations of schools
+
+Superseded by D-1330 (2026-12-27): spells and styles are those of the class sheets (P-066).
 
 **Decision** (Niklas, 2026-12-02). Spells are generated as combinations of schools, so factions develop distinct dominant magic per world. **Consequences** (P-030). A spell is a seeded combination of one to three schools with an effect form (bolt, ward, mend, snare, summon); each faction's spellbook draws mostly on the schools in its territory. Spells are a stage under Rule 5: the same seed gives the same spells.
 
@@ -1799,6 +1805,8 @@ Confirmed (Niklas, 2026-12-02, review): the shards are placed in phase 3.
 ### D-215 · 2026-12-02 · holds · Shard forts near borders; conflicting quests in the borderlands
 
 **Decision** (Niklas, 2026-12-02). Shards held near borders sit in forts that can be defended and raided, which boosts or weakens the holding faction's school of magic. Conflicting quests bring heroes of hostile factions into contact in the borderlands. **Consequences** (P-031). A fort's state is a world event in the live record; holding it adds to its school's strength for the holder (on top of D-201's resonance, within a cap), and losing it takes that away. The quest writer pairs quests across a border (light the beacon, put it out) so hostile heroes meet.
+
+Amended by D-1331 (2026-12-27): a shard held works like a relic of Dark Age of Camelot, for the whole faction, in magic and melee; there is no bonus to a school.
 
 ### D-216 · 2026-12-02 · holds · No enemies in the heartland
 
@@ -8027,6 +8035,18 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 ### D-1302 · 2026-12-27 · open · What the history says of starts and sanctuaries
 
 **Question.** What does the history hand to the director (D-033, phase 4)? **Today.** A faction's sanctuary is its capital: the town's extent at 90 m² a head and 500 m more, 0.9 to 1.3 km in all, with the reason it is holy to them. Its starts are the three best villages of 80 to 1,500 people, 40 km apart, scored for homely climate and landscape, gentle ground, water, room for the first levels and a landmark on the horizon; nearness of an enemy (50 to 170 km) or a shard's corruption lowers the whole score. Every part of the score is kept. The history knows districts of about 500 km², so slopes and the view are estimates that the director has to confirm on the ground. A vätte village under the ground may be a start. **Recommendation.** Keep; the director chooses and may look elsewhere.
+
+### D-1330 · 2026-12-27 · holds · The lines of Dark Age of Camelot, no resonance and no generated spells
+
+**Question** (Niklas, 2026-12-27): "Our classes should have options to choose from schools. Right now the daoc influences may not be fully compatible with this", and later: "I am not sure about the resonance given the new approach we are taking with inspiration from DAoC. The histories and quests and director are great, but perhaps we should stick to the spell and melee lines of that game?" P-030 generates many spells from the shards' schools and lets each weaken as more adventurers use it. P-066 gives a class a few lines by function, each with one spell of a kind that grows with rank. **Measured** (P-030.1, built and withdrawn the same day; merge 8b5da524): resonance held to its bounds on sixteen worlds, but the spells in daily use stayed within about 8% of their base, so a player would seldom notice it. **Decision** (Niklas, 2026-12-27: "Yes, let us do it"). The choice a class has is which lines it trains. Resonance (D-201), generated spells (D-204), the field's factor on a spell's power (P-030, section 2) and recovered spells are retired. The schools' fields and hybrids (D-202, D-203) stay as facts about the world, for the history, the look of the land, the director and quests. The prototype is out of the code and stays in git's history.
+
+### D-1331 · 2026-12-27 · holds · A shard held is a relic
+
+**Decision** (Niklas, 2026-12-27): "Relics already provide more magic or melee dmg. We could easily have collected shards affect magic and melee similarly." In Dark Age of Camelot, a realm that holds its own relics and an enemy's of the same type [strengthens all its members](https://www.darkageofcamelot.com/rvr-server-types/). Here the shards a faction holds strengthen the damage of all its adventurers, in magic and in melee, and a shard lost takes its share away. It replaces the bonus to a school in D-215. How much, and whether by kind of damage, is D-1332. It is built with the shard forts (P-031.6, phase 9).
+
+### D-1332 · 2026-12-27 · open · What a shard's aspect does in a fight
+
+**Question** (Niklas, 2026-12-27): "Could potentially just be cold, fire, spirit, body, and whatever else magic dmg (slash, thrust, crush for melee)" that the original uses. Its kinds are heat, cold, matter, body, spirit and energy for magic, and crush, slash and thrust for melee. Which does a shard give? **Today** no code: blows and spells have no kinds until there are resistances (P-066). Our casters follow the Runemaster and the Spiritmaster, whose strikes are of cold, spirit and energy, so a fire shard that strengthened heat alone would strengthen nobody. **Options.** (a) A shard strengthens the damage of its own kind only. (b) Every shard strengthens all magic and melee alike, and its aspect does nothing in a fight. (c) Every shard strengthens all magic and melee a little, and its aspect sets a kind: the creatures of its land deal that kind and resist it, and the faction that holds it resists it too. **Recommendation.** (c): every class gains from every shard, and which line one trained still matters by land. The kinds would be fire: heat; ice: cold; storm: energy; stone and sand: matter; bloom: body; the deep: spirit. Crush, slash and thrust stay with the weapons.
 
 ## Settlements on a phone (2026-12-26)
 

@@ -39,7 +39,7 @@ Seed 1983 also misled me on the dvärgar. They lead no faction in ten histories 
 | P-026 Works in the record             | great works with builders, purposes, decay and causes      | their place in the world                                                                 |
 | P-025 Underground traces              | mines, halls, cisterns, caves with an anchor and a kind    | nothing in the record; the sites themselves are phase 4                                  |
 | P-027.1 Population prototype          | nothing                                                    | all of it                                                                                |
-| P-030.1 Schools and resonance in it   | nothing                                                    | all of it; needs P-027.1                                                                 |
+| P-030.1 Schools and resonance in it   | retired (D-1330)                                           | all of it; needs P-027.1                                                                 |
 | P-027.3 Live record                   | deeds with a range of levels, to be claimed                | events appended during play, claims, saving                                              |
 | P-027.4 Field at world scale          | nothing                                                    | all of it; needs P-027.1                                                                 |
 

@@ -76,7 +76,7 @@ A line is a skill that training points raise, with styles or spells at set ranks
 | Archer     | Bow, stealth, one-handed                              | The shot from hiding                         |
 | Assassin   | Hidden strike, two weapons, poisons, stealth          | The opening blow, and getting away           |
 
-**Spells fit without a list of their own.** P-030 generates spells from a school and a form: bolt, burst, ward, mend, snare, summon, step. A class gets forms, and the world gives the schools. The mage has bolt, burst, snare and step; the summoner has summon, mend, snare and a draining of life (D-1209); the priest has mend, ward and strengthening. A mage of a fire people and one of a frost people are then the same class with different magic, and the summoner's companion is a being of its school.
+**Spells come from the lines of P-066** (D-1330, 2026-12-27). The first version had P-030 generate them from a school and a form; that is retired.
 
 **The light tank is a place, and the bärsärk its first class.** Later cultures may fill the same place otherwise, as the original's realms do, and the same holds for every row. The simulation counts places (P-027's strata), so a new class in a place changes none of its numbers.
 
