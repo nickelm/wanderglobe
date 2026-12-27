@@ -518,7 +518,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 
 ## Next: Phase 3, History Simulation
 
-**A first historian exists on a branch** (2026-12-25, `claude/quirky-noether-jmjqxs`, D-1100 to D-1117, D-1126 to D-1130, D-1140 to D-1146 and D-1153 to D-1166): a thin version of every layer from the world snapshot to the viewer (`/history.html`), built without a package number, WP-3.1 lands it. Niklas reviewed it on 2026-12-25 and asked for vättar in every history, allied factions and towns decided by the history; all three are in. One ruin, one mound and one old road of seed 1983 stand in the terrain, in pictures only. `docs/history/land-and-halls-report.md` has the latest results, `towns-and-traces-report.md` the second report, and `overnight-report.md` the first version.
+**A first historian exists on a branch** (2026-12-25, `claude/quirky-noether-jmjqxs`, D-1100 to D-1117, D-1126 to D-1130, D-1140 to D-1146 and D-1153 to D-1169): a thin version of every layer from the world snapshot to the viewer (`/history.html`), built without a package number, WP-3.1 lands it. Niklas reviewed it on 2026-12-25 and asked for vättar in every history, allied factions and towns decided by the history; all three are in. One ruin, one mound and one old road of seed 1983 stand in the terrain, in pictures only. `docs/history/land-and-halls-report.md` has the latest results, `towns-and-traces-report.md` the second report, and `overnight-report.md` the first version.
 
 - [x] **D-1130, P-059** how the engine takes a history's towns, roads and names: accepted 2026-12-25 with its contract change, built on the branch and off by default (D-1141). It merges after WP-2.124a and WP-2.174, which edit the same files.
 - [ ] **P-060, D-1142** the bounds within which great works may shape the land.
@@ -528,7 +528,9 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **D-1160** the order of phase 3's packages, approved 2026-12-26: WP-3.1 to WP-3.9 (`docs/build-order.md`).
 - [ ] **WP-3.1** the historian on `main`: waits for WP-2.124a and WP-2.174.
 - [x] **WP-3.2** ten worlds: signed off 2026-12-27 (`docs/history/ten-worlds.md`, D-1163 to D-1165).
-- [ ] **WP-3.3** the population prototype: in progress (D-1166).
+- [ ] **WP-3.3** the population prototype: built, awaits sign-off (`docs/history/population.md`).
+- [ ] **D-1168** how fast adventurers live and die: the pace of P-027 costs a side 13% to 15% of its people a year. A recommendation stands with it.
+- [ ] **D-1169** six smaller rules of the population, recommended as built.
 - [ ] The engine's `geography/shape.ts` line 166 takes `acos` without a lower clamp at −1, so an ocean round the globe gets a NaN extent (world 22): a fix for the world track; the snapshot guards itself meanwhile.
 - [ ] **D-1129** the writer that turns traces into terrain edits: awaits review.
 
