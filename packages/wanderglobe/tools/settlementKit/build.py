@@ -3,6 +3,7 @@
     /opt/blender-venv/bin/python tools/settlementKit/build.py                 # the whole kit
     ... build.py --only door-basket,window-small --sheet /tmp/sheet           # look at two parts
     blender -b -P tools/settlementKit/build.py -- --sheet /tmp/sheet          # with a Blender
+    ... build.py --kit earthen-courts                                         # another kit
 """
 
 import argparse
@@ -14,12 +15,12 @@ ENGINE = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 
-KIT = "medieval-north"
 
 
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     ap = argparse.ArgumentParser(description="Build the settlement kit.")
+    ap.add_argument("--kit", default="medieval-north", help="which kit: a key of KITS in kit/parts/__init__.py")
     ap.add_argument("--only", default="", help="part ids or family modules, comma separated; writes no kit")
     ap.add_argument("--sheet", default="", help="folder for the contact sheets")
     ap.add_argument("--lods", action="store_true", help="show all three LODs of each part in the sheet")
@@ -33,7 +34,9 @@ def main():
     from kit import export, lib, parts
 
     only = [s for s in a.only.split(",") if s]
-    parts.load(strict=not only)
+    if a.kit not in parts.KITS:
+        sys.exit(f"no kit named {a.kit}")
+    parts.load(parts.KITS[a.kit], strict=not only)
     ids = sorted(lib.PARTS)
     if only:
         known = {p.family for p in lib.PARTS.values()}
@@ -57,10 +60,10 @@ def main():
         import bpy
 
         base = a.out or ENGINE
-        glb = os.path.join(base, "assets", "kits", f"{KIT}.glb")
-        man = os.path.join(base, "src", "data", "settlements", f"{KIT}.kit.json")
-        sha = export.write_glb(glb, KIT, meshes)
-        export.write_manifest(man, KIT, bpy.app.version_string, sha, {i: export.info(lib.PARTS[i], meshes[i]) for i in ids})
+        glb = os.path.join(base, "assets", "kits", f"{a.kit}.glb")
+        man = os.path.join(base, "src", "data", "settlements", f"{a.kit}.kit.json")
+        sha = export.write_glb(glb, a.kit, meshes)
+        export.write_manifest(man, a.kit, bpy.app.version_string, sha, {i: export.info(lib.PARTS[i], meshes[i]) for i in ids})
         print(f"{glb}\n  {os.path.getsize(glb)} bytes, {len(ids)} parts, sha256 {sha}")
     if a.sheet:
         from kit import sheet

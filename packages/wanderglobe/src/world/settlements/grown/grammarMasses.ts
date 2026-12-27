@@ -6,12 +6,13 @@
  */
 import * as exact from '../../../core/exact';
 import type { Rng } from '../../../core/rng';
-import type { HouseRule, RoofMaterial, RoofRule, StylePack } from './stylePack';
+import { terraced, type Court, type Dome, type Stair, type YardLadder } from './grammarCourts';
+import type { HouseRule, RoofMaterial, RoofRule, StylePack, WallKind } from './stylePack';
 import type { House } from './types';
 
 export type Side = 'front' | 'right' | 'back' | 'left';
 export const SIDES: readonly Side[] = ['front', 'right', 'back', 'left'];
-export type WallKind = 'board' | 'plaster' | 'log' | 'stone';
+export type { WallKind };
 
 /** A rectangle of the build frame (m). */
 export interface Rect {
@@ -32,7 +33,7 @@ export interface Level extends Rect {
 export type SideUse = 'free' | 'party' | 'joined';
 
 export interface Mass {
-  role: 'main' | 'wing';
+  role: 'main' | 'wing' | 'range';
   levels: Level[];
   /** The ridge's direction; `a0`..`a1` are the gable walls' faces along it. */
   ridge: 'x' | 'z';
@@ -68,6 +69,15 @@ export interface LeanTo {
 export interface Shape {
   main: Mass;
   wing: Mass | null;
+  /** Further blocks of a flat-roofed house, each one story high (`grammarCourts.ts`). */
+  ranges: Mass[];
+  court: Court | null;
+  /** The rectangle all blocks of a flat-roofed house stand in. */
+  foot?: Rect;
+  stair: Stair | null;
+  /** The ladder on the strip left for it behind a house without a stair. */
+  ladder?: YardLadder;
+  domes: Dome[];
   bay: RoundBay | null;
   leanTo: LeanTo | null;
   roof: { material: RoofMaterial; rule: RoofRule };
@@ -75,6 +85,9 @@ export interface Shape {
   drop: number;
   front: number;
 }
+
+/** Every block of a house, the main one first. */
+export const massesOf = (s: Shape): Mass[] => [s.main, ...(s.wing ? [s.wing] : []), ...s.ranges];
 
 export const rectOf = (m: Mass): Rect => m.levels[m.levels.length - 1]!;
 
@@ -145,25 +158,36 @@ export function shapeOf(house: House, rule: HouseRule, pack: StylePack, r: Rng):
   const ends: Side[] = ridge === 'x' ? ['left', 'right'] : ['back', 'front'];
 
   const bay = cutBay(foot, rule, ends, sides, wingAt, r.fork('bay'));
-  const leanTo = bay
-    ? null
-    : cutLeanTo(house, foot, rule, ridge, ends, sides, wingAt, r.fork('lean-to'));
+  const flat = roof.rule.terrace ? terraced(house, rule, foot, r.fork('court')) : null;
+  const leanTo =
+    bay || flat?.court
+      ? null
+      : cutLeanTo(house, foot, rule, ridge, ends, sides, wingAt, r.fork('lean-to'));
 
   const stories = Math.max(1, Math.round(house.stories));
   const kinds = r.fork('walls');
   const ground = weighted(rule.walls, (w) => w.weight, kinds).part;
   const upper = rule.upperWalls ? weighted(rule.upperWalls, (w) => w.weight, kinds).part : ground;
+  if (flat) {
+    const drop = Math.max(0.12, house.floorZ - house.lowZ);
+    const front = frontOf(house, rule, drop);
+    const height = { drop, front, stories, ground, upper, leanTo };
+    return { ...flat.blocks(foot, height), leanTo, roof, drop, front, wing: null, bay: null };
+  }
   const main = mass('main', foot, stories, rule, ridge, sides, roof.rule.pitch, ground, upper);
   jetty(main, rule, house);
   const wing = wingAt ? wingMass(main, wingAt, rule, ridge, roof.rule.pitch, ground, upper) : null;
   hips(main, wing, bay, leanTo, rule, ends, r.fork('hips'));
 
   const drop = Math.max(0.12, house.floorZ - house.lowZ);
-  const front = Math.max(
-    0,
-    Math.min(drop, house.floorZ - (house.frontZ ?? house.floorZ - rule.plinth)),
-  );
-  return { main, wing, bay, leanTo, roof, drop, front };
+  const front = frontOf(house, rule, drop);
+  const none = { ranges: [], court: null, stair: null, domes: [] };
+  return { main, wing, bay, leanTo, roof, drop, front, ...none };
+}
+
+/** From the floor down to the ground before the door (m). */
+function frontOf(house: House, rule: HouseRule, drop: number): number {
+  return Math.max(0, Math.min(drop, house.floorZ - (house.frontZ ?? house.floorZ - rule.plinth)));
 }
 
 /** The wing's rectangle and the side of the main mass it leaves from. */
@@ -290,7 +314,7 @@ function cutLeanTo(
   return null;
 }
 
-function mass(
+export function mass(
   role: Mass['role'],
   foot: Rect,
   stories: number,

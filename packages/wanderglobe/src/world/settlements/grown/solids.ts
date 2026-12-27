@@ -25,6 +25,7 @@ export interface PlanSolid {
 /** Every collision box of a house, in the build frame, its foot `skirt` m under the ground. */
 export function buildSolids(b: HouseBuild, skirt = SKIRT): HouseSolid[] {
   const out: HouseSolid[] = [...b.outside];
+  if (b.fallen) return out;
   b.masses.forEach((m, i) => {
     // The main mass of an enterable house is its walls and what they hold.
     if (i === 0 && b.interior) out.push(...b.interior.solids);
@@ -34,16 +35,46 @@ export function buildSolids(b: HouseBuild, skirt = SKIRT): HouseSolid[] {
       const x1 = f[2]!;
       const z1 = -f[1]!;
       const z0 = -f[5]!;
-      out.push({
-        what: 'building',
-        cls: 'block',
-        x: (x0 + x1) / 2,
-        z: (z0 + z1) / 2,
-        halfX: (x1 - x0) / 2,
-        halfZ: (z1 - z0) / 2,
-        base: m.y0 - skirt,
-        top: m.y1,
-      });
+      const block = (ax: number, bx: number, az: number, bz: number, base: number, top: number) =>
+        out.push({
+          what: 'building',
+          cls: 'block',
+          x: (ax + bx) / 2,
+          z: (az + bz) / 2,
+          halfX: (bx - ax) / 2,
+          halfZ: (bz - az) / 2,
+          base,
+          top,
+        });
+      const low = m.y0 - skirt;
+      const open = (b.niches ?? []).filter((n) => n.mass === i).sort((p, q) => p.from - q.from);
+      if (!open.length) {
+        block(x0, x1, z0, z1, low, m.y1);
+        return;
+      }
+      // Round open rooms: the block behind them all, piers between them, a floor and a head each.
+      const { side, deep } = open[0]!;
+      const alongX = side === 'front' || side === 'back';
+      const near = side === 'front' ? z1 : side === 'back' ? z0 : side === 'right' ? x1 : x0;
+      const inner = near + (side === 'front' || side === 'right' ? -deep : deep);
+      const [n0, n1] = [Math.min(near, inner), Math.max(near, inner)];
+      if (alongX) block(x0, x1, near === z1 ? z0 : n1, near === z1 ? n0 : z1, low, m.y1);
+      else block(near === x1 ? x0 : n1, near === x1 ? n0 : x1, z0, z1, low, m.y1);
+      const strip = (from: number, to: number, base: number, top: number) => {
+        if (to - from < 0.01) return;
+        if (alongX) block(from, to, n0, n1, base, top);
+        else block(n0, n1, from, to, base, top);
+      };
+      let from = alongX ? x0 : z0;
+      for (const n of open) {
+        strip(from, n.from, low, m.y1);
+        strip(n.from, n.to, n.head, m.y1);
+        strip(n.from, n.to, low, 0.03);
+        const floor = out[out.length - 1]!;
+        floor.cls = 'step';
+        from = n.to;
+      }
+      strip(from, alongX ? x1 : z1, low, m.y1);
     }
   });
   return out;

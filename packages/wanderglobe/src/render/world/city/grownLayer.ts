@@ -33,7 +33,7 @@ import { RockKind } from '../../../world/geology/rocks';
 import type { SettlementFrame } from '../../../world/settlements/frame';
 import { composeHouse, placeDetail } from '../../../world/settlements/grown/compose';
 import { BUILDING_STONE } from '../../../world/settlements/grown/composeColors';
-import { meshHouse } from '../../../world/settlements/grown/composeMesh';
+import { meshHouse, planOf } from '../../../world/settlements/grown/composeMesh';
 import type { GeometryOf, HouseMesh } from '../../../world/settlements/grown/composeMesh';
 import type { HouseBuild } from '../../../world/settlements/grown/composeTypes';
 import type { KitManifest } from '../../../world/settlements/grown/kitManifest';
@@ -41,6 +41,8 @@ import { PACKS } from '../../../world/settlements/grown/packs';
 import type { StylePack } from '../../../world/settlements/grown/stylePack';
 import type { GrownPlan, HouseState } from '../../../world/settlements/grown/types';
 import type { V3 } from '../../../world/settlements/grown/warp';
+import { weatheringOf } from '../../../world/settlements/grown/weathering';
+import type { Corners, Weathering } from '../../../world/settlements/grown/weathering';
 import type { ClimateTexture } from '../../common/climateTexture';
 import { BuildScheduler, layerLease } from '../../common/buildScheduler';
 import { placeCameraRelative } from '../../common/cameraRelative';
@@ -86,7 +88,8 @@ import {
   landWeather,
   shellMaterial,
 } from './kitMaterial';
-import type { KitMeshState } from './kitMaterial';
+import { setEarthDetail } from './earthMaterial';
+import type { KitMeshState, KitWeather } from './kitMaterial';
 import { KitLibrary, KitPools } from './kitProps';
 import { PILE_RANGES, PileWorks } from './pileWorks';
 import { LANTERN_LOOK } from './lanternLights';
@@ -170,6 +173,7 @@ function* shellPieces(
   geometryOf: GeometryOf,
   level: 0 | 1 | 2,
   kit: KitManifest | null,
+  weathering?: Weathering,
 ): Generator<HouseMesh> {
   // Every level but the last instances or merges the rigid details by itself.
   const parts = level === Level.Far ? build.parts : build.parts.filter((p) => p.cls === 'shell');
@@ -179,19 +183,30 @@ function* shellPieces(
       details: level === Level.Far,
       interior: k === 0 && level === Level.Near,
       kit,
+      ...(weathering ? { weathering } : {}),
     });
   }
 }
 
 /** The grammar as the layer's composer, by the kit's manifest (null: every part a box). */
 export function grammarModeler(manifest: KitManifest | null): HouseModeler {
-  return (house, { pack, stone, year, kit }) => {
+  return (house, { pack, stone, year, kit, ground }) => {
     if (!pack?.houses[house.type]) throw new Error(`grown: the pack builds no ${house.type}`);
     const build = composeHouse(house, pack, manifest, stone);
     const age = Math.min(1, Math.max(0, year - house.built) / 300);
     const left = house.state === 'abandoned' ? 0.6 : house.state === 'ruined' ? 0.85 : 0;
+    // The ground before an earthen house's corners, where dust and splash reach up its walls.
+    const corner = (x: number, z: number): number => {
+      const p = planOf(house, x * house.halfLength, z * house.halfWidth);
+      return (
+        (ground?.(p.x, p.y) ?? (z > 0 ? (house.frontZ ?? house.lowZ) : house.lowZ)) - house.floorZ
+      );
+    };
+    const corners = (): Corners => [corner(-1, 1), corner(1, 1), corner(-1, -1), corner(1, -1)];
+    const earth = pack.massive ? weatheringOf(build, house, manifest, corners()) : undefined;
     return {
-      shell: (level) => shellPieces(build, kit.geometryOf, level, manifest),
+      shell: (level) => shellPieces(build, kit.geometryOf, level, manifest, earth),
+      ...(earth ? { earth: { seed: earth.seed, neglect: earth.neglect } } : {}),
       details: build.parts
         .filter((p) => p.cls !== 'shell')
         .map((p) => ({ ...p, ...placeDetail(build, p) })),
@@ -246,6 +261,9 @@ export class GrownLayer {
   private readonly parts: KitPools;
   private readonly plants: KitPools;
   private readonly impostors: KitImpostors | null;
+  /** The earthen houses' materials, made when a plan of theirs is first drawn. */
+  private earthen: { shell: MeshBasicNodeMaterial; parts: KitPools } | null = null;
+  private readonly weather: KitWeather | null;
   private readonly lanternMaterial: MeshBasicNodeMaterial;
   private readonly lanternRange = uniform(900);
   /** Strength of the lanterns' glow. */
@@ -269,8 +287,11 @@ export class GrownLayer {
     private readonly lighting: PlanetLighting,
     weather: { land: LandShading; climate: ClimateTexture } | null = null,
     private readonly exaggeration: { readonly value: number } | null = null,
+    /** The earthen surfaces' texture size (`MemoryBudget.earthTexels`). */
+    private readonly earthTexels = 512,
   ) {
     const w = weather ? landWeather(weather.land, weather.climate) : null;
+    this.weather = w;
     this.modeler = grammarModeler(null);
     this.shell = shellMaterial(lighting, w, false, this.room);
     this.paving = shellMaterial(lighting, w, true);
@@ -381,6 +402,7 @@ export class GrownLayer {
       stone: g.past.stone,
       year: g.past.presentYear,
       kit: this.kit,
+      ground: groundAt,
     };
     const origin = new Vec3d(ox, oy, oz);
     const state: PlanState = {
@@ -484,8 +506,20 @@ export class GrownLayer {
     return shape;
   }
 
-  private sinks(): CellSinks {
-    return { shell: this.shell, paving: this.paving, parts: this.parts, plants: this.plants };
+  private sinks(s: PlanState): CellSinks {
+    const { paving, plants } = this;
+    if (!s.source.pack?.massive) return { shell: this.shell, paving, parts: this.parts, plants };
+    if (!this.earthen) {
+      const { lighting, weather, room } = this;
+      setEarthDetail(this.earthTexels);
+      const parts = instanceMaterial(lighting, weather, this.slots, 'built', room, true);
+      this.earthen = {
+        shell: shellMaterial(lighting, weather, false, room, true),
+        parts: new KitPools(parts, this.nearBand),
+      };
+      this.group.add(this.earthen.parts.group);
+    }
+    return { ...this.earthen, paving, plants };
   }
 
   private dropLanterns(s: PlanState): void {
@@ -497,7 +531,7 @@ export class GrownLayer {
     const cells = s.cells.get(level)!;
     for (const [key, c] of cells) {
       if (keep(key)) continue;
-      dropCell(c, this.sinks());
+      dropCell(c, this.sinks(s));
       this.slots.give(c.slot);
       cells.delete(key);
     }
@@ -638,7 +672,7 @@ export class GrownLayer {
       if (cell.job.step()) continue;
       const job = cell.job;
       cell.job = null;
-      job.finish(this.sinks(), cell.slot, s.level);
+      job.finish(this.sinks(s), cell.slot, s.level);
       if (cell.mesh) {
         if (cell.level === Level.Far) castShadows(cell.mesh, 'buildings');
         this.group.add(cell.mesh);
@@ -870,10 +904,12 @@ export class GrownLayer {
     }
     for (const [pools, casts, at] of [
       [this.parts, false, 5],
+      [this.earthen?.parts, false, 5],
       [this.plants, true, 6],
     ] as const) {
+      if (!pools) continue;
       const n = pools.count();
-      stats.drawsBy[at] = n.draws;
+      stats.drawsBy[at]! += n.draws;
       stats.draws += n.draws;
       stats.triangles += n.triangles;
       stats.instances += n.instances;
@@ -897,6 +933,8 @@ export class GrownLayer {
     this.plants.clear();
     this.impostors?.dispose();
     this.shell.dispose();
+    this.earthen?.parts.clear();
+    this.earthen?.shell.dispose();
     this.paving.dispose();
     this.lanternMaterial.dispose();
   }

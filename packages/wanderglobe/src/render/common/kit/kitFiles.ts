@@ -10,15 +10,22 @@ import { parseKit } from './kitGlb';
 import type { Kit } from './kitGlb';
 
 /** The kits the package ships. */
-export const KIT_IDS = ['medieval-north'] as const;
+export const KIT_IDS = ['medieval-north', 'earthen-courts'] as const;
 
 /** The URL of a kit's GLB, or null for a kit the package does not have. */
 export function kitUrl(id: string): URL | null {
-  if (id !== 'medieval-north') return null;
-  return (
-    assetUrl('assets/kits/medieval-north.glb') ??
-    new URL('../../../../assets/kits/medieval-north.glb', import.meta.url)
-  );
+  // Each file is named whole, so that a bundler finds it.
+  if (id === 'medieval-north')
+    return (
+      assetUrl('assets/kits/medieval-north.glb') ??
+      new URL('../../../../assets/kits/medieval-north.glb', import.meta.url)
+    );
+  if (id === 'earthen-courts')
+    return (
+      assetUrl('assets/kits/earthen-courts.glb') ??
+      new URL('../../../../assets/kits/earthen-courts.glb', import.meta.url)
+    );
+  return null;
 }
 
 const loading = new Map<string, Promise<Kit | null>>();

@@ -3993,9 +3993,24 @@ World track, unscheduled (D-1289). First a cover: rock models along the wedge's 
 
 World track, after WP-2.202 (P-069, D-1263, D-1264). The first half of the earthen kit in `tools/settlementKit/`, a second GLB in `assets/kits/`, and what the house grammar lacks: courts, roof terraces and domes. _Done when_ Niklas approves the look from pictures of a street of houses on a stage, before any town is planned with it, and the northern houses are the same byte for byte.
 
+**Built and signed off 2026-12-27** (Niklas: "They look great. Signing off."; D-1268, D-1307, D-1308). The general look was approved after the first round. `src/data/settlements/earthen-courts.*.json` and `assets/kits/earthen-courts.glb` (44 parts, 0.8 MB) are a second pack that no style chooses. The grammar has courts, terraces with a stair, and domes, each asked for by the pack's data. The second round adds:
+
+- **A worn, dusty surface** (`workers/earthKit.ts`, `render/world/city/earthMaterial.ts`, `world/settlements/grown/weathering.ts`): five tiles baked by code and per-vertex wear, more or less of it by the house's wealth, state and seed. A phone gets smaller tiles without relief (`earthTexels`).
+- **Ladders** (`composeLadders.ts`) to roofs without a stair and from terrace to terrace, walked on a hidden flight of floors, since no body climbs.
+- **Open courts**: an arch or a plain gap without leaves, low walls, and gates that stand open.
+- **Ruins** (`composeRuin.ts`): melted stumps and heaps, with solids to match.
+
+The northern GLB, houses, solids, plans and pictures are unchanged. In tests a body walks from the street through the gate and into open courts, up the stair and the ladders and down again, and into ruins. `PACK=earthen-courts` with `tools/grownKit.preview.ts` renders the street and what stands behind it (`SHOTS=wall,door,corner,ladder,open,row,ruin,burnt`).
+
+- **Left.** No rooms behind the doors. The cost of the surface is measured on a software renderer only. The pack's layout is the northern one with narrower lanes and other plots, for WP-2.210 to replace.
+
 ### WP-2.210 Earthen courts: the towns
 
-World track, after WP-2.209. Lanes, a market, granaries and walls; the pack serves the Arid and Mediterranean styles. _Done when_ a hamlet, a village, a town and a city of it stand on seeds 3 and 4, every door can be reached, and northern plans are unchanged.
+World track, after WP-2.209. Lanes, a market, granaries and walls; the pack serves the Arid and Mediterranean styles.
+
+- **The ground to match** (Niklas, 2026-12-27: "We will need ground cover and ground/terrain textures to match, as it looks like a weird contrast at presetn"). The stage of WP-2.209 has a bare floor of one color. The world has painted sand and dirt and dry tufts, bushes and stones; the package draws the houses on that ground first, then brings the two together: lanes and squares of trodden earth, dust drifted against the walls, the same tone in the plaster's foot and the ground beside it, and dry cover along walls and in corners.
+
+_Done when_ house and ground read as one place at eye height, with pictures in the world itself, and a hamlet, a village, a town and a city of it stand on seeds 3 and 4, every door can be reached, and northern plans are unchanged.
 
 ### WP-2.211 Style regions and mixed borders
 
