@@ -60,16 +60,27 @@ export class Places {
     const far = metersBetween(this.base(i, h.from[i]).dir, this.base(i).dir, radius);
     return h.moved[i] + Math.ceil(far / POPULATION.speed / 3600);
   }
+  /** From the hour they are told to go: they set out with the next (`moved`). */
   isOnTheWay(i: number, hour: number): boolean {
     return hour < this.arrival(i);
+  }
+  /** The cell whose ground they are on, or will be when they arrive. */
+  private cellAt(i: number, hour: number): number {
+    const h = this.heroes;
+    return hour < h.moved[i] ? h.from[i] : h.cell[i];
+  }
+  /** On the road this hour. */
+  isTraveling(i: number, hour: number): boolean {
+    return hour >= this.heroes.moved[i] && this.isOnTheWay(i, hour);
   }
 
   /** Where someone at an activity is in an hour. */
   at(i: number, activity: number, hour: number): Direction {
     const h = this.heroes;
     const { radius } = this.region;
-    const base = this.base(i);
-    if (this.isOnTheWay(i, hour)) {
+    const cell = this.cellAt(i, hour);
+    const base = this.base(i, cell);
+    if (this.isTraveling(i, hour)) {
       const a = this.base(i, h.from[i]).dir;
       const b = base.dir;
       const t = ((hour - h.moved[i]) * 3600 * POPULATION.speed) / metersBetween(a, b, radius);
@@ -78,7 +89,7 @@ export class Places {
     if (activity === RESTING) return base.dir;
     // Three places to a settlement for each activity: whoever does the same thing may meet.
     const which = Math.floor(3 * this.lots.at(FOR.place, h.key(i), hour));
-    const spot = h.cell[i] * 256 + this.baseOf(h.key(i), h.cell[i]);
+    const spot = cell * 256 + this.baseOf(h.key(i), cell);
     const u = this.lots.at(FOR.look, spot, activity, which);
     const v = this.lots.at(FOR.look, spot, activity, which + 3);
     return off(base.dir, POPULATION.round * (0.3 + 0.7 * u), 2 * Math.PI * v, radius);
@@ -86,10 +97,11 @@ export class Places {
 
   words(i: number, activity: number, hour: number): string {
     const h = this.heroes;
-    const to = this.near(h.cell[i], this.base(i));
-    if (this.isOnTheWay(i, hour))
+    const cell = this.cellAt(i, hour);
+    const to = this.near(cell, this.base(i, cell));
+    if (this.isTraveling(i, hour))
       return `on the road from ${this.near(h.from[i], this.base(i, h.from[i]))} to ${to}`;
-    const open = this.base(i).id < 0;
+    const open = this.base(i, cell).id < 0;
     const said: Record<Activity, string> = {
       resting: open ? `at a campfire in ${to}` : `at the inn of ${to}`,
       hunting: open ? `hunting in ${to}` : `hunting in the country round ${to}`,

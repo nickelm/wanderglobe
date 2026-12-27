@@ -54,7 +54,8 @@ import {
   stratumOf,
 } from './heroes';
 import type { Status } from './heroes';
-import { Laws, lawsOf, within } from './laws';
+import { lawsOf, within } from './laws';
+import type { Laws } from './laws';
 import { campWords, Ledger } from './ledger';
 import type { Deed, PlayDeed } from './ledger';
 import { Lives, ORDERS, RETIRED_TRADES, TRADES } from './lives';
@@ -213,6 +214,9 @@ export class Population {
   best = 1;
   readonly flags: Flag[] = [];
   private focus = -1;
+  /** 1 for a cell within reach of one of the first `reachedBy` flags. */
+  private readonly reached: Uint8Array;
+  private reachedBy = 0;
   readonly field: Field;
   readonly heroes: Heroes;
   readonly ledger: Ledger;
@@ -247,8 +251,9 @@ export class Population {
     this.tickHours = tickHours;
     this.share = share;
     this.lots = new Lots(seed);
-    this.laws = lawsOf(region);
+    this.laws = lawsOf(region, tickHours / 24);
     this.field = new Field(region, this.laws, share);
+    this.reached = new Uint8Array(region.cells.length);
     this.camps = new Uint8Array(region.cells.length * POPULATION.camps.each);
     this.heroes = saved ? Heroes.load(saved.heroes) : new Heroes();
     this.places = new Places(region, this.heroes, this.lots);
@@ -446,12 +451,16 @@ export class Population {
     const followed = (h.flags[i] & STAR) !== 0;
     this.fates.push({ hero: h.id(i), hour, what, level: Math.floor(h.level[i]), cell: h.cell[i], followed }); // prettier-ignore
   }
-  /** Ends a hero's journeys where they are: `moved` is the hour of the end from now on. */
+  /**
+   * Ends a hero's days in the field: `moved` is the hour of it from now on. Who gives up arms on the
+   * road still walks to its end, so their journey stays as it is.
+   */
   private end(i: number, status: Status, hour: number): void {
     const h = this.heroes;
-    if (!this.places.isOnTheWay(i, hour)) h.from[i] = h.cell[i];
+    const isOnTheWay = this.places.isOnTheWay(i, hour);
+    if (!isOnTheWay) h.from[i] = h.cell[i];
     this.become(i, status);
-    h.moved[i] = hour;
+    if (!isOnTheWay || status === DEAD) h.moved[i] = hour;
     this.roll = this.roll.filter((x) => x !== i);
     this.view = this.view.filter((x) => x !== i);
   }
@@ -517,7 +526,7 @@ export class Population {
       return;
     }
     const luck = 1 + POPULATION.luck * (2 * lots.at(FOR.luck, key, hour) - 1);
-    this.raise(i, Laws.pace(h.level[i]) * days * luck, hour);
+    this.raise(i, laws.gained(h.cell[i], h.level[i], h.isInFirstBand(i), days * luck), hour);
     const now = bandOf(Math.floor(h.level[i]));
     if (now > band) report.rose[kind]++;
     if (traveling) return;
@@ -683,7 +692,11 @@ export class Population {
   }
   protected isReached(cell: number, flag?: number): boolean {
     if (flag !== undefined) return this.isWithin(cell, flag);
-    return this.flags.some((_, k) => this.isWithin(cell, k));
+    // Flags stay for good, so what each new one reaches is added to what the others did.
+    for (; this.reachedBy < this.flags.length; this.reachedBy++)
+      for (let c = 0; c < this.reached.length; c++)
+        if (this.isWithin(c, this.reachedBy)) this.reached[c] = 1;
+    return this.reached[cell] === 1;
   }
 
   protected matches(q: Query): Match[] {
@@ -929,7 +942,8 @@ export class Population {
     if (this.places.isOnTheWay(i, this.hour)) return no('the hero is on the way');
     if (!this.region.cells[this.heroes.cell[i]].ways.some((w) => w.to === to))
       return no('no way leads there from here');
-    this.move(i, to, this.hour);
+    // By the player's hand in the middle of an hour: they are gone with the next.
+    this.move(i, to, this.hour + 1);
     return this.one(i);
   }
 
@@ -976,7 +990,7 @@ export class Population {
     let best = -1;
     for (let c = 0; c < cells.length; c++)
       if (isGood(c) && (best < 0 || cost[c] < cost[best])) best = c;
-    if (best >= 0) this.move(i, best, this.hour);
+    if (best >= 0) this.move(i, best, this.hour + 1);
   }
 
   private tradeOf(i: number): number {
@@ -1020,7 +1034,7 @@ export class Population {
     const s = h.status[i];
     const life = this.lives.of.get(i);
     // Someone let go is as they were last seen for that hour, and at rest as far as anyone knows after it.
-    const traveling = this.places.isOnTheWay(i, this.hour);
+    const traveling = this.places.isTraveling(i, this.hour);
     const activity = traveling ? TRAVELING : s === FOLLOWED || h.last[i] === this.hour ? h.activity[i] : RESTING; // prettier-ignore
     return {
       id: h.id(i),

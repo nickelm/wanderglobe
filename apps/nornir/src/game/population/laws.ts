@@ -3,11 +3,20 @@
  * the people picked out of them and the followed heroes all live by. Pure tables over a region.
  *
  * **Leveling.** One person takes `bandDays[b]` days through a band, so within it the level says how
- * long they have been there. A count knows no such thing. Of a band whose people enter at the bottom,
- * die or stop at a rate H and leave at the top after T days, the share that leaves in a day is
- * H / (e^(HT) − 1), and they stand at a depth t with a density that falls as e^(−Ht). The field levels
- * at the first (`climb`) and a person drawn from it gets their level by the second (`depth`), so a
- * crowd of persons and a crowd of counts climb alike.
+ * long they have been there. A count knows no such thing: all it can do is let a share go up each day.
+ * Of a band whose people enter at the bottom, die or stop at a rate H and leave at the top after T
+ * days, that share is H / (e^(HT) − 1) a day, and in ticks of D days, (e^(HD) − 1) / (e^(HT) − 1) of
+ * those who live through one. That is the field's `climb`; it differs by the danger of the cell.
+ *
+ * A count that loses a steady share has no memory: whoever is in it may leave tomorrow or in a month,
+ * however long they have been there. So a person drawn from it must have a time left of that kind. If
+ * persons were drawn at any depth of the band and then leveled at the usual pace, they would be out of
+ * it in half the time, and looking at people would make them rise faster (the check of agreement found
+ * them nearly twice as fast in the lowest band). Instead the rest of the band a person is first met in
+ * goes by a law of its own: drawn evenly over the band (`depth`), the share d of it they have
+ * behind them grows as e^(climb·t), so that the time left, −ln(d)/climb, is spread just as the
+ * count's is. Near the top that is the usual pace; near the bottom it is slower, never faster. From
+ * the next band on they enter at the bottom and level at the usual pace, as `climb` supposes.
  */
 import { exp, log } from '../../history/maths';
 import { BANDS, firstOf, POPULATION } from './numbers';
@@ -22,21 +31,31 @@ export class Laws {
   /** Deaths a day in each cell, and those who stop, by band. */
   readonly deaths: Float64Array;
   readonly stops: Float64Array;
-  /** Share of a band that rises to the next in a day, as a rate. */
+  /** What part of a band rises to the next, as a rate a day, by cell and band; and where the danger is the mean. */
   readonly climb: Float64Array;
+  private readonly middle: Float64Array;
   private readonly leaving: Float64Array;
   /** Moves a day, by cell, side and band, and the pull of each of the cell's ways. */
   private readonly moves: Float64Array;
   private readonly pulls: readonly (readonly number[])[];
 
-  constructor(readonly region: Region) {
+  constructor(
+    readonly region: Region,
+    tickDays: number,
+  ) {
     const { cells, sides } = region;
     this.deaths = Float64Array.from(cells, (c) => T.hazard * T.activeHours * c.danger);
     this.stops = new Float64Array(BANDS).fill(T.retire.any);
     this.stops[BANDS - 1] = T.retire.last;
     this.leaving = this.stops.map((s) => s + T.hazard * T.activeHours * T.danger.mean);
-    this.climb = this.leaving.map((h, b) =>
-      b === BANDS - 1 ? 0 : h / (exp(h * T.bandDays[b]) - 1),
+    const climbs = (deaths: number, b: number): number => {
+      if (b === BANDS - 1) return 0;
+      const h = deaths + this.stops[b];
+      return -log(1 - (exp(h * tickDays) - 1) / (exp(h * T.bandDays[b]) - 1)) / tickDays;
+    };
+    this.middle = this.stops.map((_, b) => climbs(T.hazard * T.activeHours * T.danger.mean, b));
+    this.climb = new Float64Array(cells.length * BANDS).map((_, k) =>
+      climbs(this.deaths[Math.floor(k / BANDS)], k % BANDS),
     );
 
     this.moves = new Float64Array(cells.length * sides.length * BANDS);
@@ -142,10 +161,20 @@ export class Laws {
 
   /** The level, with its fraction, of someone drawn from a band at `u` in [0, 1). */
   depth(band: number, u: number): number {
-    const h = this.leaving[band];
-    const days = T.bandDays[band];
-    const t = -log(1 - u * (1 - exp(-h * days))) / h;
-    return firstOf(band) + T.bandLevels * Math.min(0.9999, t / days);
+    return firstOf(band) + T.bandLevels * Math.min(0.9999, u);
+  }
+
+  /** Levels gained in some days in the field, by someone who may still be in the band they were met in. */
+  gained(cell: number, level: number, isFirstBand: boolean, days: number): number {
+    const band = Math.min(BANDS - 1, Math.floor((level - 1) / T.bandLevels));
+    if (!isFirstBand || band === BANDS - 1) return Laws.pace(level) * days;
+    // Below a hundredth the wait would be months for nothing anyone could see.
+    const d = Math.max(0.01, (level - firstOf(band)) / T.bandLevels);
+    const climb = this.climb[cell * BANDS + band];
+    const left = -log(d) / climb;
+    const top = firstOf(band) + T.bandLevels;
+    if (days >= left) return top - level + Laws.pace(top) * (days - left);
+    return Math.max(0, firstOf(band) + T.bandLevels * d * exp(climb * days) - level);
   }
 
   /** Shares of the bands in a side that has long lived by these laws, up to band `last`. */
@@ -153,18 +182,20 @@ export class Laws {
     const out: number[] = [];
     let enter = 1;
     for (let b = 0; b <= last; b++) {
-      out.push(enter / (this.leaving[b] + this.climb[b]));
-      enter = out[b] * this.climb[b];
+      out.push(enter / (this.leaving[b] + this.middle[b]));
+      enter = out[b] * this.middle[b];
     }
     const sum = out.reduce((x, y) => x + y, 0);
     return out.map((x) => x / sum);
   }
 }
 
-const made = new WeakMap<Region, Laws>();
-/** The laws of a region, worked out once. */
-export function lawsOf(region: Region): Laws {
-  let laws = made.get(region);
-  if (!laws) made.set(region, (laws = new Laws(region)));
+const made = new WeakMap<Region, Map<number, Laws>>();
+/** The laws of a region for a length of tick, worked out once. */
+export function lawsOf(region: Region, tickDays: number): Laws {
+  const all = made.get(region) ?? new Map<number, Laws>();
+  made.set(region, all);
+  const laws = all.get(tickDays) ?? new Laws(region, tickDays);
+  all.set(tickDays, laws);
   return laws;
 }

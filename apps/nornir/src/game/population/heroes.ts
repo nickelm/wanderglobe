@@ -139,6 +139,10 @@ export class Heroes {
   firstBand(i: number): number {
     return bandIn(this.columns.originStratum[i]);
   }
+  /** Whether a hero still is in the band they were first met in (`Laws.gained`). */
+  isInFirstBand(i: number): boolean {
+    return !this.isMade(i) && bandOf(Math.floor(this.level[i])) === this.firstBand(i);
+  }
   isMade(i: number): boolean {
     return (this.columns.flags[i] & MADE) !== 0;
   }

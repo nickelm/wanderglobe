@@ -87,7 +87,8 @@ export function lifeOf(p: Population, id: string, sightings: readonly Sighting[]
     if (text) told.push({ at: e.hour + 0.3, text: `${capital(day(e.hour))} ${text}.` });
   }
   const level = view.level;
-  const end = h.moved[i];
+  // Who was told to retire was told so in an hour the log has.
+  const end = view.status === 'retired' ? (p.lives.of.get(i)?.log.findLast((e) => e.what === 'order')?.hour ?? h.moved[i]) : h.moved[i]; // prettier-ignore
   const where =
     h.from[i] !== h.cell[i]
       ? `on the road from ${places.near(h.from[i])} to ${places.near(h.cell[i])}`

@@ -17,7 +17,7 @@ import { FOR } from './draws';
 import type { Lots } from './draws';
 import { FOLLOWED } from './heroes';
 import type { Heroes } from './heroes';
-import { Laws } from './laws';
+import type { Laws } from './laws';
 import { ACTIVITIES, bandOf, POPULATION } from './numbers';
 import type { Places } from './places';
 import { RESTING, TRAVELING } from './places';
@@ -177,8 +177,8 @@ export class Lives {
       this.note(i, hour, 'escape', 0);
     }
     const luck = 1 + POPULATION.luck * (2 * this.draw(i, life) - 1);
-    const pace = Laws.pace(h.level[i]) / POPULATION.activeHours;
-    this.fortune.raise(i, pace * life.active * levels * luck, hour);
+    const days = (life.active * levels * luck) / POPULATION.activeHours;
+    this.fortune.raise(i, this.laws.gained(h.cell[i], h.level[i], h.isInFirstBand(i), days), hour);
     return true;
   }
 }

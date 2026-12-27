@@ -119,10 +119,10 @@ export class Field {
     const top = bandOf(POPULATION.startLevel);
     const going: number[] = [];
     const stops = laws.stops.map((x) => within(x, days));
-    const climb = laws.climb.map((x) => within(x, days));
     for (let cell = 0; cell < region.cells.length; cell++) {
       const dies = within(laws.deaths[cell], days);
       const { ways } = region.cells[cell];
+      const climb = Array.from({ length: BANDS }, (_, b) => within(laws.climb[cell * BANDS + b], days));
       for (let s = 0; s < strata; s++) {
         const at = cell * strata + s;
         const n = strangers[at];
@@ -160,8 +160,7 @@ export class Field {
   /** New adventurers at each side's start: as many as it will lose, and a part of what it lacks. */
   arrive(r: Rng, days: number, quiet: boolean, report: TickReport): void {
     const { region, laws, strata, free, held } = this;
-    const stops = laws.stops.slice();
-    if (quiet) stops[bandOf(POPULATION.startLevel)] += laws.climb[bandOf(POPULATION.startLevel)];
+    const top = bandOf(POPULATION.startLevel);
     region.sides.forEach((side, f) => {
       let people = 0;
       let leaving = 0;
@@ -170,7 +169,8 @@ export class Field {
           const n = free[cell * strata + s] + held[cell * strata + s];
           if (n === 0) continue;
           people += n;
-          leaving += n * within(laws.deaths[cell] + stops[bandIn(s)], days);
+          const stops = laws.stops[bandIn(s)] + (quiet && bandIn(s) === top ? laws.climb[cell * BANDS + top] : 0); // prettier-ignore
+          leaving += n * within(laws.deaths[cell] + stops, days);
         }
       const short = (this.target[f] - people) * within(POPULATION.refill, days);
       const n = countOf(r, leaving + short);
