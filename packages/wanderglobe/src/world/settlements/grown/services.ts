@@ -77,6 +77,8 @@ interface Wish {
   k: number;
   /** One of the houses of what the city is known for. */
   known?: boolean;
+  /** A storehouse of the harbor (WP-2.201): it stands behind the quay or not at all. */
+  quay?: boolean;
 }
 
 /** Gives every service the pack asks for its lot. */
@@ -106,6 +108,17 @@ export function claimServices(t: Town, past: SettlementPast): void {
     }));
     list.splice(first < 0 ? list.length : first, 0, ...own);
   }
+  if (t.harbor && t.pack.houses.storehouse) {
+    const n = Math.max(1, Math.min(5, Math.round(t.harbor.length / 45)));
+    list.unshift(
+      ...Array.from({ length: n }, (_, k) => ({
+        type: 'storehouse' as const,
+        trade: null,
+        k,
+        quay: true,
+      })),
+    );
+  }
   /** What the ranking asks of every lot, found once. */
   const facts = new Map<Lot, { x: number; y: number; out: boolean }>();
   const factsOf = (l: Lot): { x: number; y: number; out: boolean } => {
@@ -126,10 +139,17 @@ export function claimServices(t: Town, past: SettlementPast): void {
       continue;
     }
     const need = needs(t.pack, s.type);
-    const key = `${s.type}/${s.trade ?? ''}${s.known ? '/known' : ''}`;
+    const key = `${s.type}/${s.trade ?? ''}${s.known ? '/known' : ''}${s.quay ? '/quay' : ''}`;
     const others = placed.get(key) ?? [];
     const ranked = t.lots
-      .filter((l) => !l.gone && !l.claim && l.use === 'house' && l.depth >= need.depth)
+      .filter(
+        (l) =>
+          !l.gone &&
+          !l.claim &&
+          l.use === 'house' &&
+          l.depth >= need.depth &&
+          (!s.quay || t.net.ways[l.way]!.level !== undefined),
+      )
       .map((l) => {
         const { x, y, out } = factsOf(l);
         let v = suits(t, l, s.type, far);
@@ -137,7 +157,7 @@ export function claimServices(t: Town, past: SettlementPast): void {
         // The houses of one craft stand together.
         const gone = others[0] ? Math.sqrt(sq(others[0].x - x) + sq(others[0].y - y)) : 0;
         if (s.known) v -= gone / 25;
-        else
+        else if (!s.quay)
           for (const o of others)
             v -= 2.6 * Math.max(0, 1 - Math.sqrt(sq(o.x - x) + sq(o.y - y)) / spread);
         if (out) v -= s.type === 'inn' && s.k === 1 ? -1 : 0.8;

@@ -161,7 +161,13 @@ function factsOf(
     else if (t.square?.use === 'green') add('The Green', 'the houses stand round it', 20, true);
     else add('The Yard', 'the farms share it', 20, true);
   }
-  if (w.kind === 'quay') add(town ? 'The Quay' : 'Shore Path', 'it runs along the water', 20, true);
+  if (w.level !== undefined)
+    add(town ? 'The Quay' : 'The Landing', 'the boats lie along it', 20, true);
+  else if (w.kind === 'quay')
+    add(town ? 'The Quay' : 'Shore Path', 'it runs along the water', 20, true);
+  const quay = t.net.ways.find((q) => q.level !== undefined);
+  if (quay && t.net.joints.some((j) => j.i === quay.index && j.j === w.index))
+    add('Harbor', 'it goes down to the harbor', w.kind === 'road' ? 14 : 5);
   if (w.kind === 'wall' || onOldWall(t, w))
     add('Old Wall', 'it follows the line of the old town wall', 12);
   for (const q of wall?.gates ?? [])

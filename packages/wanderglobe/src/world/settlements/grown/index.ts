@@ -29,6 +29,7 @@ import { commonsOf } from './commons';
 import { patchWater } from './groundPatch';
 import { kitOf } from './packs';
 import { defaultPast } from './past';
+import { harborOf } from './harbor/works';
 import { growOnPiles } from './piles';
 import { pileSite } from './piles/sites';
 import { layQuarters } from './quarters';
@@ -60,6 +61,7 @@ export function growTown(
   seed: WorldSeed,
   pack: StylePack,
   past: SettlementPast,
+  boats: boolean,
 ): { town: Town; eras: Era[] } {
   const ground = new SiteGround(patch, input, seed);
   const cell = input.tier === Tier.City ? 3 : input.tier === Tier.Town ? 2 : 1.5;
@@ -88,6 +90,7 @@ export function growTown(
     crafts: null,
     high: null,
     axis: 0,
+    harbor: null,
     rng: {
       lanes: stream('lanes'),
       lots: stream('lots'),
@@ -97,7 +100,7 @@ export function growTown(
       names: stream('names'),
     },
   };
-  firstStreets(t);
+  firstStreets(t, boats);
   quarters(t);
   const most = Math.min(MOST_HOUSES, housesFor(t, peak));
   const share = most / housesFor(t, peak);
@@ -200,7 +203,11 @@ export function growSettlement(
 ): GrownPlan {
   if (pileSite(input)) return growOnPiles(input, patch, seed, pack, told(opts.past, input));
   const past = told(opts.past, input) ?? defaultPast(input, patch, seed);
-  const { town: t, eras } = growTown(input, patch, seed, pack, past);
+  let grown = growTown(input, patch, seed, pack, past, true);
+  // A harbor without a town is none: its middle lies in the water, and next to nobody settled.
+  if (grown.town.harbor && housed(grown.town) < Math.max(4, input.population / 40))
+    grown = growTown(input, patch, seed, pack, past, false);
+  const { town: t, eras } = grown;
   tidyStreets(t);
   claimServices(t, past);
   const wallMarks = leaveTraces(t, past);
@@ -319,6 +326,10 @@ export function growSettlement(
   };
   const kit = kitOf(pack);
   const ground = finishedGround(plan, patch);
+  if (t.harbor) {
+    const works = harborOf(t, t.harbor, ground);
+    if (works) plan.grown.harbor = works;
+  }
   const own = rng(seed, 'settlements/grown/life').fork(input.key);
   const works = layDefenses(plan, kit, ground, own.fork('defenses'));
   const builds = houses.map((h) => composeHouse(h, pack, kit, past.stone));
@@ -382,7 +393,8 @@ function openPlots(t: Town, beds: Beds): Plot[] {
     });
   }
   for (const w of t.net.ways) {
-    if (w.kind !== 'quay') continue;
+    // A harbor's wharf takes up the strip before its quay.
+    if (w.kind !== 'quay' || w.level !== undefined) continue;
     const mid = onLine(w.points, w.arc, w.length / 2);
     const e = 6;
     const left = t.ground.shore(mid.x - mid.ty * e, mid.y + mid.tx * e);

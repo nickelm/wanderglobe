@@ -1,5 +1,6 @@
 /**
- * The decks of a village on piles in the world view (P-068), and the boats at its landings.
+ * The decks of a village on piles in the world view (P-068), or of a port's harbor (WP-2.201), and
+ * the boats at them.
  *
  * A village's timberwork (`src/world/structures/piles.ts`) is three meshes, each the whole of it:
  * near the eye every plank, rail and brace, farther off without the small timbers, and from
@@ -247,8 +248,10 @@ export class PileWorks {
       if (!part) continue;
       const dress: Dress = { colors: BOATS[p.seed % BOATS.length]!, lit: 0, seed: p.seed };
       const basis = planBasis(this.frame, p.x, p.y, p.z, p.angle, at);
-      w.add(part, basis, dress);
-      w.add(BOTTOM_BOARDS, basis, dress);
+      const size = [p.scale, p.scale, p.scale] as const;
+      w.add(part, basis, dress, size);
+      w.add(BOTTOM_BOARDS, basis, dress, size);
+      if (p.scale >= RIG.from) for (const m of RIG.parts) w.add(m, basis, dress);
     }
     if (w.indices > 0) this.boats = this.mesh(w, 'grown:boats', this.boatBand);
   }
@@ -270,7 +273,10 @@ export class PileWorks {
       mesh.visible = d < this.bands[level]!.w;
     });
     if (!this.boats) return;
-    const afloat = this.origin.clone().addScaled(this.up, tide * this.work.highWater);
+    const { highWater, lowWater, rest = lowWater } = this.work;
+    const mean = (highWater + lowWater) / 2;
+    const water = Math.max(rest, mean + tide * (highWater - mean));
+    const afloat = this.origin.clone().addScaled(this.up, water);
     placeCameraRelative(this.boats, afloat, eye);
     this.boats.visible = d < boats;
   }
@@ -335,6 +341,36 @@ const BOTTOM_BOARDS: KitMesh = (() => {
     if (k + 1 < outline.length) o.index.push(b, b + 2, b + 3, b, b + 3, b + 1);
   });
   return finish(o, SLOT_INDEX.board);
+})();
+
+/** A mesh moved in its own frame. */
+function moved(m: KitMesh, x: number, y: number, z: number, along = false): KitMesh {
+  const position = m.position.slice();
+  const normal = m.normal.slice();
+  for (let i = 0; i < position.length; i += 3) {
+    // A boom's timber runs along x; the boat lies along z.
+    if (along) for (const a of [position, normal]) [a[i], a[i + 2]] = [-a[i + 2]!, a[i]!];
+    position[i]! += x;
+    position[i + 1]! += y;
+    position[i + 2]! += z;
+  }
+  return { ...m, position, normal };
+}
+
+/** A fishing boat's mast, its yard lowered along it with the sail furled on it (m, at full size). */
+const RIG = (() => {
+  const timber = { x: 0, y: 0, z: 0, angle: 0, grade: 0 };
+  const spar = plankBox({ ...timber, look: 'post', half: [2, 0.05, 0.05] }, 0);
+  const sail = plankBox({ ...timber, look: 'net', half: [1.75, 0.13, 0.14] }, 0);
+  return {
+    /** Boats of this scale and more carry it. */
+    from: 1.6,
+    parts: [
+      moved(pileMesh([0.075, 2.3, 0.075], 6), 0, 2.6, 0.9),
+      moved(spar, 0, 1.75, -0.4, true),
+      moved(sail, 0, 1.9, -0.4, true),
+    ],
+  };
 })();
 
 /** The boats' paint: tarred, and one or two the owner was proud of. */

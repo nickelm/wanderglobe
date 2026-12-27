@@ -52,6 +52,7 @@ import {
   riverLine,
   timingReport,
 } from '../timingReport';
+import { bigFormsLine, worldBigForms } from '../forms/worldForms';
 import type { RiverMark, TimingPhase } from '../timingReport';
 import type { StageTiming, World } from '../pipeline';
 import type { GraphWorld } from '../worldBuild';
@@ -119,6 +120,11 @@ export interface WorldSwitches {
   berms: boolean;
   /** `?retainingWalls=1`: the retaining walls over the mouths (WP-2.134; off by default, D-745). */
   retainingWalls: boolean;
+  /**
+   * `?bigForms=1`: the mesa countries (WP-2.155; off until the look is approved). The roads are
+   * aligned anew round them and nothing made with them is stored.
+   */
+  bigForms: boolean;
   /** `?deform=…&deformAt=lat,lon[&deformHeading=deg]` (WP-2.101b): layer 0's sample records, for review. */
   deform: { kind: DeformSample; at: Vec3d; heading: number } | null;
   /** `?settle=1`: the settle pass over the banks (D-580; off by default). */
@@ -160,6 +166,7 @@ export function worldSwitches(get: (name: string) => string | null): WorldSwitch
     carve: get('carve') !== '0',
     berms: bermsWanted(get('berms')),
     retainingWalls: get('retainingWalls') === '1',
+    bigForms: get('bigForms') === '1',
     deform,
     settle: get('settle') === '1',
     checks: checks === null ? null : checks !== '0',
@@ -310,6 +317,7 @@ export const usualGround = (sw: WorldSwitches, dams = 0): boolean =>
   sw.terraces &&
   !sw.berms &&
   !sw.retainingWalls &&
+  !sw.bigForms &&
   !tileTuningOff(sw.tileOff) &&
   dams === 0;
 
@@ -511,6 +519,17 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
         }),
       onStage: planning,
     });
+    if (sw.bigForms) {
+      const forms = await worldBigForms({
+        params,
+        global,
+        graph: gw.graph,
+        index: rivers.index,
+        synth: rivers.synth,
+      });
+      await rivers.synth.setForms(forms);
+      console.info(bigFormsLine(forms));
+    }
     const mark: RiverMark | null = rivers.water && {
       print: print ?? riverFingerprint(rivers.water),
       generator: GENERATOR_VERSION,
@@ -963,6 +982,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     if (cancelled()) return null;
     phaseDone(0, "loaded from the browser's world cache");
     const current =
+      !sw.bigForms &&
       stored.alignments?.version === ALIGNMENT_VERSION &&
       (stored.alignments.wobble ?? false) === organic.wobble &&
       (stored.alignments.water ?? 0) === terrain.water
@@ -1004,7 +1024,10 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       true,
     );
     // What was made anew goes into the cache before the scenes are built (`saveFirst`).
-    if ((!current && alignments) || (sealed.store && sealed.store !== stored.seams)) {
+    if (
+      !sw.bigForms &&
+      ((!current && alignments) || (sealed.store && sealed.store !== stored.seams))
+    ) {
       await keep({
         ...stored,
         alignments: alignments ?? undefined,
@@ -1131,8 +1154,8 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   // 4. Cache it before its scenes are built, so a page that ends there loads it next time.
   await keep({
     ...record(),
-    alignments: alignments ?? undefined,
-    seams: sealed.store ?? undefined,
+    alignments: sw.bigForms ? undefined : (alignments ?? undefined),
+    seams: sw.bigForms ? undefined : (sealed.store ?? undefined),
   });
   if (cancelled()) {
     global.grid.dispose();

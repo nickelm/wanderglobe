@@ -4,6 +4,7 @@
  * `lots.ts`, `ramparts.ts`) each read and extend it.
  */
 import { sq } from './lines';
+import type { HarborPlace } from './harbor/site';
 import type { Rng } from '../../../core/rng';
 import { pointInPoly } from '../geom';
 import type { Poly } from '../geom';
@@ -68,6 +69,8 @@ export interface Town {
   high: { x: number; y: number; r: number } | null;
   /** The grid's direction (rad) in a pack that lays one. */
   axis: number;
+  /** Where its harbor lies (WP-2.201); null inland, and where no shore is in reach. */
+  harbor: HarborPlace | null;
   rng: { lanes: Rng; lots: Rng; square: Rng; houses: Rng; marks: Rng; names: Rng };
 }
 
@@ -89,6 +92,7 @@ export const TOWNLY = 900;
 
 /** The quarter a front on `way` at walking distance `net` belongs to, as the town stands now. */
 export function quarterAt(t: Town, way: Way, x: number, y: number, net: number): QuarterKind {
+  if (way.level !== undefined) return 'harbor';
   if (t.people < TOWNLY) {
     if (way.kind === 'ring') return 'heart';
     if (way.kind === 'quay') return 'harbor';
