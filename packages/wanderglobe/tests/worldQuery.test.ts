@@ -286,7 +286,7 @@ describe('the water: its level, its bed and its depth', () => {
     };
     const stretch = { a: at(0, -400), b: at(0, 400), width: 5 };
     const stones = placeBridge(
-      fordLine(chord, 0, 'ford', h, () => null, [stretch], R),
+      fordLine(chord, '0', 'ford', h, () => null, [stretch], R),
       R,
     );
     expect(stones.length).toBeGreaterThan(3);

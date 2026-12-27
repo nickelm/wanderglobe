@@ -519,7 +519,7 @@ describe.skipIf(!gpu)('the world queries on the drawn ground (GPU)', () => {
           river: true,
         };
         const stones = placeBridge(
-          fordLine(chord, s, params.seed, drawn, () => null, stretches, R),
+          fordLine(chord, String(s), params.seed, drawn, () => null, stretches, R),
           R,
         );
         let inWater = 0;

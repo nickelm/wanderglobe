@@ -308,7 +308,7 @@ it(
       const count = { short: [0, 0], floating: [0, 0], straight: [0, 0], dry: 0 };
       fords.forEach((f, n) => {
         const stretches = riverStretches(rivers, tileForDirection(f.center, 9), R);
-        const line = fordLine(f.line, f.crossing, params.seed, groundAt, lakeAt, stretches, R);
+        const line = fordLine(f.line, f.key, params.seed, groundAt, lakeAt, stretches, R);
         const water = line.waterAt!;
         const parts = placeBridge(line, R).filter((p) => p.model === 'bridge-step-stone');
         // The drawn water along the crossing's chord (the kit's own search).

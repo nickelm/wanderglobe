@@ -25,7 +25,10 @@ import type { World } from './pipeline';
 import type { StoredTrail } from './walk/trailRecord';
 
 /**
- * Bump whenever generation output changes, so cached worlds are regenerated. 44: settlements in
+ * Bump whenever generation output changes, so cached worlds are regenerated. 45: the roads
+ * are numbered before the footpaths in the alignment record (WP-2.174a, D-1122), so the small variation
+ * of their banks and surface, and a ford's stones, come from other draws; the physical world, the graph
+ * and every link's line, profile and structures are unchanged. 44: settlements in
  * the water stand on dry land or on piles, and ports at their water (WP-2.202). 43: the world graph
  * says which village's trail leads to which named peak (WP-2.124, `graph/peakTrails.ts`), its links
  * at the end of the paths; the physical world, the rest of the graph and the roads' record are
@@ -108,7 +111,7 @@ import type { StoredTrail } from './walk/trailRecord';
  * both a branch (D-457) and WP-2.87 on main (the named relief), so worlds cached at either
  * 19 regenerate.
  */
-export const GENERATOR_VERSION = 44;
+export const GENERATOR_VERSION = 45;
 
 /**
  * The database and its version (tools/browser/page.mjs opens the same). Version 1 had the
