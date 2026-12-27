@@ -111,6 +111,9 @@ export const STYLE_TRACES: Readonly<Record<AbilityId, StyleTrace>> = {
 /** The colors of each spell: the slowing one's are the cut's that slows (WP-2.206). */
 export const SPELL_COLORS: Readonly<Record<SpellId, TraceColors>> = {
   shardStrike: { core: '#ffe9ff', body: '#cf4ae2', rim: '#56209c' },
+  shardBolt: { core: '#fff3e0', body: '#e8742c', rim: '#7a2316' },
+  heavyStrike: { core: '#f3e8ff', body: '#8f5cf0', rim: '#2e1f86' },
+  greatBolt: { core: '#fffbe0', body: '#f0b428', rim: '#8a4210' },
   slowingStrike: COLD,
   drain: { core: '#e2fff5', body: '#19b394', rim: '#0b4a58' },
 };

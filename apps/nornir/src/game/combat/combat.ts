@@ -223,6 +223,8 @@ export class Fighter {
   /** When it may cast again after a blow broke one off, and when it last moved (s). */
   castAt = -Infinity;
   movedAt = -Infinity;
+  /** When it may cast each spell that has a wait again (s). */
+  readonly spellAt = new Map<SpellId, number>();
   /** Its next spell is a quick one; and when it may have another so (s). */
   quick = false;
   quickAt = -Infinity;
@@ -1067,6 +1069,7 @@ export class Combat {
     f.mana = f.spec.mana ?? 0;
     f.quick = false;
     f.castAt = f.quickAt = -Infinity;
+    f.spellAt.clear();
     f.gcdUntil = this.time;
     f.ready.clear();
     f.swingAt = this.time;

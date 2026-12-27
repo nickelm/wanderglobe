@@ -7,14 +7,15 @@ import {
   manaOf,
   quickCastAt,
   spellsOf,
+  trainable,
 } from '../src/game/classes';
-import type { Build, SpellId } from '../src/game/classes';
+import type { Build, LineId, SpellId } from '../src/game/classes';
 import { COMBAT, Combat, refusalText } from '../src/game/combat';
 import type { CombatEvent, CombatNumbers } from '../src/game/combat';
 import { DT, foesArena } from './foesArena';
 
-const MAGE: Build = { class: 'mage', level: 30 };
-const SUMMONER: Build = { class: 'summoner', level: 30 };
+const MAGE: Build = { class: 'mage', level: 30, trains: 'binding' };
+const SUMMONER: Build = { class: 'summoner', level: 30, trains: 'strikes' };
 /** The rules with a blow that always interrupts, or never does. */
 const sure = (chance: number): CombatNumbers => ({
   ...COMBAT,
@@ -51,11 +52,43 @@ describe('the spells of the two casters', () => {
     }
   });
 
+  it('are the base ones by level, and of the lines those of the one that is trained', () => {
+    const ids = (of: Build) => spellsOf(of).map((s) => s.id);
+    const at = (level: number, trains?: LineId) => ids({ class: 'mage', level, trains });
+    expect(at(4, 'strikes')).toEqual(['shardStrike']);
+    expect(at(5, 'strikes')).toEqual(['shardStrike', 'shardBolt', 'heavyStrike']);
+    expect(at(50, 'bolts')).toEqual(['shardStrike', 'shardBolt', 'greatBolt']);
+    expect(at(50, 'binding')).toEqual(['shardStrike', 'shardBolt', 'slowingStrike']);
+    // The sheet's own line without a choice, or for a line the class has not.
+    expect(at(50)).toEqual(at(50, 'bolts'));
+    expect(at(50, 'companion')).toEqual(at(50, 'bolts'));
+    expect(ids({ class: 'summoner', level: 50, trains: 'strikes' })).toEqual([
+      'shardStrike',
+      'drain',
+    ]);
+    expect(ids({ class: 'summoner', level: 50, trains: 'companion' })).toEqual(['shardStrike']);
+  });
+
+  it('are one base strike for both, whatever they train, and the line’s are heavier', () => {
+    for (let level = 1; level <= 50; level++) {
+      const one = (id: 'mage' | 'summoner', trains: LineId) =>
+        spellsOf({ class: id, level, trains })[0];
+      expect(one('mage', 'bolts')).toEqual(one('summoner', 'strikes'));
+      expect(one('mage', 'bolts')).toEqual(one('mage', 'strikes'));
+    }
+    const [strike, bolt, heavy] = spellsOf({ class: 'mage', level: 50, trains: 'strikes' });
+    const great = spellsOf({ class: 'mage', level: 50, trains: 'bolts' })[2];
+    expect(heavy.damage[0]).toBeGreaterThan(strike.damage[0]);
+    expect(great.damage[0]).toBeGreaterThan(bolt.damage[0]);
+    expect([strike.range, bolt.range, great.range]).toEqual([30, 37.5, 37.5]);
+  });
+
   it('grow with the level, and never cost less', () => {
-    for (const id of ['mage', 'summoner'] as const)
+    const lines = CLASS_IDS.flatMap((id) => trainable(id).map((trains) => ({ class: id, trains })));
+    for (const of of lines)
       for (let level = 2; level <= 50; level++) {
-        const now = spellsOf({ class: id, level });
-        for (const was of spellsOf({ class: id, level: level - 1 })) {
+        const now = spellsOf({ ...of, level });
+        for (const was of spellsOf({ ...of, level: level - 1 })) {
           const is = now.find((s) => s.id === was.id)!;
           expect(is.damage[0]).toBeGreaterThanOrEqual(was.damage[0]);
           expect(is.mana).toBeGreaterThanOrEqual(was.mana);
@@ -63,7 +96,7 @@ describe('the spells of the two casters', () => {
         }
       }
     const drains = (level: number) =>
-      spellsOf({ class: 'summoner', level }).find((s) => s.id === 'drain')?.drains;
+      spellsOf({ ...SUMMONER, level }).find((s) => s.id === 'drain')?.drains;
     expect([4, 5, 29, 30, 46, 47].map(drains)).toEqual([undefined, 0.7, 0.7, 0.8, 0.8, 0.9]);
   });
 
@@ -166,6 +199,22 @@ describe('a cast', () => {
     a.combat.cast('player', 'shardStrike');
     a.combat.cast('player', 'shardStrike');
     expect(a.player.next).toBeNull();
+  });
+
+  it('of a bolt goes farther and comes again after 20 s, each bolt by itself', () => {
+    const a = duel({ class: 'mage', level: 30, trains: 'bolts' }, 35);
+    const why = (id: SpellId) => a.combat.checkSpell('player', id);
+    expect(why('shardStrike')?.reason).toBe('range');
+    a.combat.cast('player', 'shardBolt');
+    // Not twice in a row, but the other may wait for its end.
+    expect(why('shardBolt')?.reason).toBe('cooldown');
+    a.combat.cast('player', 'greatBolt');
+    a.run(4.1);
+    expect(a.told('hit').map((e) => e.spell)).toEqual(['shardBolt', 'greatBolt']);
+    expect(why('shardBolt')!.value).toBeGreaterThan(17);
+    a.run(18);
+    expect(why('shardBolt')).toBeNull();
+    expect(why('greatBolt')?.reason).toBe('cooldown');
   });
 
   it('keeps the staff still while it lasts', () => {

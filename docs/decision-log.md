@@ -7632,7 +7632,7 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 ### D-1275 · 2026-12-27 · open · How far a spell goes, and what the spells are called
 
-**Question** (WP-2.206). The original's strikes go 1,500 of its units, which is over 60 m by its running speed and ours. **Today** 30 m, so that a bolt of part H, a quarter farther, still finds its target within the 40 m of Tab. The names are ours: _Shard strike_, _Slowing strike_, _Draining strike_, after the schools of the shards (P-030). **Recommendation:** as built.
+**Question** (WP-2.206). The original's strikes go 1,500 of its units, which is over 60 m by its running speed and ours. **Today** 30 m, so that a bolt, a quarter farther, still finds its target within the 40 m of Tab. The names are ours: _Shard strike_, _Heavy strike_, _Slowing strike_, _Draining strike_, _Shard bolt_ and _Great bolt_, after the schools of the shards (P-030). **Recommendation:** as built.
 
 ### D-1276 · 2026-12-27 · open · When a blow interrupts a cast
 
@@ -7649,6 +7649,14 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 ### D-1279 · 2026-12-27 · open · What a spell passes over
 
 **Question** (WP-2.206). **Today** armor does not lighten a spell, and nobody evades, parries or blocks it; it never misses and is never critical. The original has resistances against each kind of magic, and spells that are resisted, which we leave until foes have kinds of magic to be weak to. A spell asked for during a cast waits for its end, one alone, and auto-attack rests while one casts. **Recommendation:** as built; resistances with part H.
+
+### D-1280 · 2026-12-27 · open · Base spells by level, line spells by training
+
+**Decided** (Niklas, 2026-12-27): "All get baseline spells as they level but you only get the specline spells you spec into"; the two casters share one base strike, the besvärjare's line has the draining and the runristare's a strike and a bolt beside its base bolt. **Question** (WP-2.206). Which spell is which, and what does the first rank of an untrained line give? **Today** the split is that of the maker's class pages (`docs/proposals/P-066-spell-lists.md`), which Niklas will check against his own lists. A caster's points fill one line, chosen on the page; the free first rank of the others gives nothing. A line's spells come with the class at 5. **Recommendation:** as built, corrected by his lists.
+
+### D-1281 · 2026-12-27 · open · The besvärjare has three lines
+
+**Question** (WP-2.206). P-066 gave the besvärjare four lines, _Draining_ among them. The original's Spiritmaster has three, and its lifetap is the line of the school whose base list has the strike. **Today** three: _Strikes_ (draining, sleep for crowds), _Binding_ (sleep for one, a slower swing, a burst round itself) and _Companion_. **Recommendation:** as built, since we follow the original; it amends P-066's sheet.
 
 ## Decisions on P-067, footpaths that crisscross the land
 

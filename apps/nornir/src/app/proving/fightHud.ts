@@ -522,8 +522,11 @@ export class FightHud {
       b.name = spell.name;
       b.el.style.setProperty('--pg-style', SPELL_COLORS[spell.id].body);
       b.show(spellLook(c, playerId, spell, b.key));
-      // The wait after an interruption, which Quick Cast passes over.
-      b.cooldown(me.quick ? 0 : me.castAt - c.time, c.n.casting.interrupted.waits);
+      // The wait after an interruption, which Quick Cast passes over, or the spell's own.
+      const broken = me.quick ? 0 : me.castAt - c.time;
+      const own = (me.spellAt.get(spell.id) ?? 0) - c.time;
+      if (own > broken) b.cooldown(own, spell.waits!);
+      else b.cooldown(broken, c.n.casting.interrupted.waits);
     });
     this.quick.el.hidden = !me.spec.quickCast;
     if (me.spec.quickCast) {

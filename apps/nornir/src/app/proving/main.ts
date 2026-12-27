@@ -26,7 +26,8 @@
  * from 10 to 50. Health and blows follow from class, level and people, as the foes' do.
  *
  * Spells (WP-2.206): the runristare and the besvärjare take up a staff and have spells on 1 to 3
- * in place of the styles, _Quick Cast_ on 4 and _Second wind_ on 5, with mana under the health and
+ * in place of the styles: their base spells, and those of the one line they train (`?line=strikes`,
+ * `binding`, `bolts`, or the button after the level), _Quick Cast_ on 4 and _Second wind_ on 5, with mana under the health and
  * the cast under way over the bar. They cast standing still, and a blow may interrupt them.
  *
  * Styles with the swing (WP-2.173, D-1067), a rule on trial beside today's: the panel's row _Styles_

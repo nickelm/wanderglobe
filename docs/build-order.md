@@ -3802,23 +3802,25 @@ Nornir, after WP-2.198 (P-066, D-1207). _Files:_ `apps/nornir/src/game/combat/`,
 
 Nornir, after WP-2.205 (P-066, part E, its core). _Files:_ `apps/nornir/src/game/classes/spells.ts`, `combat/casting.ts`, `combat/`, `animation/`, `src/app/fx/spellTraces.ts`, `src/app/proving/`.
 
-**Done when:** the runristare and the besvärjare have mana and cast their strikes, the slowing one and the draining one, by the original's damage, cost and time for their level; a step or a stun breaks a cast, and a blow may; _Quick Cast_ is theirs alone, every 15 s; the proving ground has it on a keyboard and a phone; tests; `npm run check` passes.
+**Done when:** the runristare and the besvärjare have mana and cast their base spells by level and those of the one line they train by its ranks, at the original's damage, cost and time; a step or a stun breaks a cast, and a blow may; _Quick Cast_ is theirs alone, every 15 s; the proving ground has it on a keyboard and a phone; tests; `npm run check` passes.
 
-**Built 2026-12-27, awaits sign-off.** D-1275 to D-1279 are open, with recommendations.
+**Built 2026-12-27, awaits sign-off.** D-1275 to D-1281 are open, with recommendations. Niklas's correction of 2026-12-27, base spells and line spells, is in.
 
 - **The rule.** A cast needs its target ahead, in sight and within 30 m, and a caster that stands still. It pays its mana as it ends. A blow of a foe of one's own level breaks it with a chance of 65%, and none begins for 3 s; past half the cast it still ends, and the 3 s come after it. Armor and evasion do nothing against a spell.
-- **On the page** `?class=mage` and `?class=summoner`, or the row _Class_: a staff in the hand, spells on 1 to 3, _Quick Cast_ on 4, _Second wind_ on 5; the mana under the health and the cast over the bar. A ring closes before the caster while it casts, and a streak goes to the target.
-- **Measured**, 80 fights a case, alone against one foe of its level that starts 28 m off, with one spell cast over and over and _Quick Cast_ after an interruption:
+- **The spells** (`docs/proposals/P-066-spell-lists.md`). Both have the same base strike; the runristare has a base bolt from 5. Its lines give a heavier strike (_Strikes_), a slowing one (_Binding_) or a heavier bolt (_Bolts_); the besvärjare's _Strikes_ give the draining one. Bolts go 37.5 m and each comes again after 20 s.
+- **On the page** `?class=mage` and `?class=summoner`, or the row _Class_, whose last button changes the line (`?line=strikes`, `binding`, `bolts`): a staff in the hand, spells on 1 to 3, _Quick Cast_ on 4, _Second wind_ on 5; the mana under the health and the cast over the bar. A ring closes before the caster while it casts, and a streak goes to the target.
+- **Measured**, 80 fights a case, alone against one foe of its level that starts 28 m off, bolts first, then the line's strike, and _Quick Cast_ after an interruption:
 
-  | Won of 80, at level 10, 30, 50 | Runristare | Besvärjare |
-  | ------------------------------ | ---------- | ---------- |
-  | Draug                          | 80, 80, 80 | 80, 80, 80 |
-  | Rövare                         | 65, 50, 80 | 80, 80, 80 |
-  | Bärsärk                        | 1, 1, 4    | 16, 7, 10  |
+  | Won of 80, at level 10, 30, 50 | Draug      | Rövare     | Bärsärk    |
+  | ------------------------------ | ---------- | ---------- | ---------- |
+  | Runristare, _Bolts_            | 80, 80, 80 | 80, 80, 80 | 26, 21, 17 |
+  | Runristare, _Strikes_          | 80, 80, 80 | 79, 78, 78 | 19, 23, 14 |
+  | Runristare, _Binding_          | 80, 80, 80 | 80, 68, 80 | 8, 2, 9    |
+  | Besvärjare, _Strikes_          | 80, 80, 80 | 80, 80, 80 | 16, 7, 10  |
 
-  Against a draug or a rövare a fight won takes 13 to 22 s and two fifths to two thirds of the mana. The runristare ends it with a quarter to half of its health, the besvärjare with 76 to 99%. A bärsärk is too much for either alone; the runristare still lacks its root (part G), its bolt (H) and its armor (WP-2.213), the besvärjare its companion (I).
+  Against a draug or a rövare a fight won takes 9 to 22 s and a third to two thirds of the mana. The runristare ends it with 43 to 81% of its health, the besvärjare with 76 to 99%. A bärsärk is too much for either alone; the runristare still lacks its root (part G) and its armor (WP-2.213), the besvärjare its companion (I).
 
-- **Known gaps.** Wards, own armor, travel and curses are WP-2.213, the archer's shots WP-2.214. No foe casts. A cast has no sound. A load ends a cast and gives the mana back whole.
+- **Known gaps.** The besvärjare's _Binding_ and _Companion_ have no spell yet. The base strikes of other kinds of magic wait until foes resist them. Wards, own armor, travel and curses are WP-2.213, the archer's shots WP-2.214. No foe casts. A cast has no sound. A load ends a cast and gives the mana back whole.
 
 ### WP-2.190 Grown settlements
 

@@ -1,7 +1,7 @@
 /**
  * The spells of the two casters (WP-2.206; P-066, part E), as the ladders the original has them in:
- * a spell comes in ranks by its caster's level, each with its damage and its cost in mana, and one
- * always casts the best it has. The ladders, the times and the shares are the maker's class pages
+ * a spell comes in ranks, each with its damage and its cost in mana, and one always casts the best it
+ * has. A base spell's ranks go by the caster's level, a line's by how far that line is trained. The ladders, the times and the shares are the maker's class pages
  * (Runemaster and Spiritmaster); the names are ours.
  *
  * Intelligence makes a spell the stronger as an attribute does a weapon's blow (`attributeFactor`),
@@ -10,22 +10,33 @@
 import { attributeFactor, SPREAD } from '../rules';
 import { build } from './build';
 import type { Build } from './build';
-import { checkLevel } from './levels';
+import { ranksAt } from './guard';
+import { checkLevel, LEVELS } from './levels';
+import type { LineId } from './lines';
 import { CLASSES } from './sheets';
 import type { ClassId } from './sheets';
 
-export type SpellId = 'shardStrike' | 'slowingStrike' | 'drain';
-/** From which level, how much damage, and how much mana. */
-type Rank = readonly [level: number, damage: number, mana: number];
+export type SpellId =
+  'shardStrike' | 'shardBolt' | 'heavyStrike' | 'greatBolt' | 'slowingStrike' | 'drain';
+/** From which level or rank, how much damage, and how much mana. */
+type Rank = readonly [from: number, damage: number, mana: number];
 
 interface Ladder {
   name: string;
   /** Seconds to cast it before dexterity. */
   cast: number;
+  /**
+   * The line whose ranks give it: one has it only by training that line, from the class's level on
+   * (Niklas, 2026-12-27). Left out for a base spell, which comes as the level rises.
+   */
+  line?: LineId;
   ranks: readonly Rank[];
+  /** How many times as far as `CASTING.range` it goes, and how long until the next (s). */
+  farther?: number;
+  waits?: number;
   /** What it leaves on its target: this share of its speed, for so long (s). */
   slows?: { factor: number; lasts: number };
-  /** The share of the damage that comes back to the caster as health, from a level on. */
+  /** The share of the damage that comes back to the caster as health, from a rank on. */
   drains?: readonly (readonly [level: number, share: number])[];
 }
 
@@ -42,7 +53,7 @@ export const CASTING = {
   mana: { level: 5, plain: 50 },
 } as const;
 
-/** The strike of the library that both casters share. */
+/** The base strike, which both casters share. */
 const STRIKE: readonly Rank[] = [
   [1, 5, 2],
   [2, 9, 2],
@@ -60,8 +71,62 @@ const STRIKE: readonly Rank[] = [
 
 export const SPELLS: Readonly<Record<SpellId, Ladder>> = {
   shardStrike: { name: 'Shard strike', cast: 2.6, ranks: STRIKE },
+  shardBolt: {
+    name: 'Shard bolt',
+    cast: 2,
+    farther: 1.25,
+    waits: 20,
+    ranks: [
+      [4, 24, 3],
+      [7, 41, 5],
+      [10, 53, 6],
+      [13, 70, 8],
+      [17, 92, 10],
+      [22, 115, 13],
+      [28, 149, 17],
+      [36, 188, 23],
+      [46, 239, 30],
+    ],
+  },
+  heavyStrike: {
+    name: 'Heavy strike',
+    line: 'strikes',
+    cast: 2.8,
+    ranks: [
+      [1, 5, 2],
+      [3, 16, 3],
+      [6, 31, 4],
+      [10, 46, 6],
+      [13, 62, 8],
+      [17, 81, 10],
+      [23, 108, 14],
+      [30, 137, 19],
+      [37, 173, 23],
+      [47, 219, 30],
+    ],
+  },
+  greatBolt: {
+    name: 'Great bolt',
+    line: 'bolts',
+    cast: 2,
+    farther: 1.25,
+    waits: 20,
+    ranks: [
+      [1, 7, 2],
+      [3, 23, 3],
+      [6, 45, 4],
+      [10, 67, 6],
+      [13, 89, 8],
+      [17, 118, 10],
+      [23, 156, 14],
+      [30, 198, 19],
+      [37, 250, 23],
+      [47, 317, 30],
+    ],
+  },
   slowingStrike: {
     name: 'Slowing strike',
+    line: 'binding',
     cast: 2.8,
     slows: { factor: 0.65, lasts: 30 },
     ranks: [
@@ -78,6 +143,7 @@ export const SPELLS: Readonly<Record<SpellId, Ladder>> = {
   },
   drain: {
     name: 'Draining strike',
+    line: 'strikes',
     cast: 2.5,
     drains: [
       [1, 0.7],
@@ -99,13 +165,13 @@ export const SPELLS: Readonly<Record<SpellId, Ladder>> = {
   },
 };
 
-/** Which spells a class has, in the order an interface shows them. */
+/** The spells of a class, the base ones first, in the order an interface shows them. */
 const OF: Readonly<Partial<Record<ClassId, readonly SpellId[]>>> = {
-  mage: ['shardStrike', 'slowingStrike'],
+  mage: ['shardStrike', 'shardBolt', 'heavyStrike', 'greatBolt', 'slowingStrike'],
   summoner: ['shardStrike', 'drain'],
 };
-/** From which level a class has one that its line gives later than the first. */
-const FROM: Readonly<Partial<Record<SpellId, number>>> = { drain: 5 };
+/** What only a class has, and its base class has not (P-066). */
+const OF_THE_CLASS: readonly SpellId[] = ['shardBolt'];
 
 /** A spell as one of a class, level and people casts it. */
 export interface Spell {
@@ -117,6 +183,8 @@ export interface Spell {
   /** The least and the most it does (points). */
   damage: readonly [number, number];
   mana: number;
+  /** Until it may be cast again after it is let go (s), where that takes longer than a cast. */
+  waits?: number;
   slows?: { factor: number; lasts: number };
   drains?: number;
 }
@@ -130,14 +198,19 @@ export function dexterityFactor(dexterity: number): number {
 const upTo = <T extends readonly [number, ...number[]]>(level: number, rows: readonly T[]) =>
   rows.findLast(([from]) => from <= level);
 
-/** The spells one of a class has by a level, each at its best rank. */
+/** The spells one of a class has by its level and by the line it trains, each at its best rank. */
 export function spellsOf(of: Build): Spell[] {
   const level = checkLevel(of.level);
   const { intelligence, dexterity } = build(of).attributes;
   const strong = attributeFactor(intelligence);
+  const all = ranksAt(of);
+  // The first rank of every line is a gift and gives nothing: one has the spells one trains.
+  const trained = (line: LineId) => ((all[line] ?? 0) > 1 ? all[line]! : 0);
   return (OF[of.class] ?? []).flatMap((id): Spell[] => {
-    const { name, cast, ranks, slows, drains } = SPELLS[id];
-    const rank = level >= (FROM[id] ?? 1) ? upTo(level, ranks) : undefined;
+    const { name, line, cast, ranks, slows, drains, farther = 1, waits } = SPELLS[id];
+    if ((line || OF_THE_CLASS.includes(id)) && level < LEVELS.classAt) return [];
+    const reached = line ? trained(line) : level;
+    const rank = upTo(reached, ranks);
     if (!rank) return [];
     const mean = rank[1] * strong;
     return [
@@ -145,11 +218,12 @@ export function spellsOf(of: Build): Spell[] {
         id,
         name,
         cast: cast * dexterityFactor(dexterity),
-        range: CASTING.range,
+        range: CASTING.range * farther,
         damage: [mean * (1 - SPREAD), mean * (1 + SPREAD)],
         mana: rank[2],
+        ...(waits ? { waits } : {}),
         ...(slows ? { slows } : {}),
-        ...(drains ? { drains: upTo(level, drains)![1] } : {}),
+        ...(drains ? { drains: upTo(reached, drains)![1] } : {}),
       },
     ];
   });

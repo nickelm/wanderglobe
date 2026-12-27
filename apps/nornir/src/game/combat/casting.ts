@@ -11,6 +11,7 @@
  *   ends, and the 3 s come after it.
  * - **Quick Cast** is for the next spell: it takes its own time, whatever the spell's and the
  *   caster's dexterity, no blow interrupts it, and it does not wait for the 3 s to pass.
+ * - **A bolt** goes farther, and each has a wait of its own from when it is let go.
  * - **A spell asked for during a cast** begins as that one ends; one alone waits so.
  *
  * Armor does nothing against a spell, and nobody evades or blocks one. The draws come from a fork of
@@ -67,6 +68,9 @@ export class Casting {
     if (f.stunned(time)) return { reason: 'stunned' };
     const spell = this.spell(f, id);
     if (!spell) return { reason: 'notLearned' };
+    const again = (f.spellAt.get(id) ?? -Infinity) - (f.casting?.until ?? time);
+    if (again > EPS || (spell.waits && f.casting?.spell.id === id))
+      return { reason: 'cooldown', value: Math.max(again, 0) || spell.waits! };
     if (f.casting) {
       return f.mana < f.casting.spell.mana + spell.mana
         ? { reason: 'mana', value: spell.mana }
@@ -163,6 +167,7 @@ export class Casting {
     const { next } = f;
     f.casting = f.next = null;
     f.mana -= spell.mana;
+    if (spell.waits) f.spellAt.set(spell.id, host.time + spell.waits);
     this.end(f, casting, 'done');
     const [lo, hi] = spell.damage;
     host.strikes(f, to, lo + this.rolls.nextFloat() * (hi - lo), spell);

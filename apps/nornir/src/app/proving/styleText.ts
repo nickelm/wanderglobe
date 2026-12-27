@@ -235,7 +235,7 @@ export function spellLook(combat: Combat, id: string, spell: Spell, key: string)
     badge: next === spell.id ? 'next' : '',
     short: reason !== undefined && !OUT.includes(reason),
     out: OUT.includes(reason),
-    title: `${spell.name} (${key}): ${does}, in ${spell.cast.toFixed(1)} s, for ${spell.mana} mana`,
+    title: `${spell.name} (${key}): ${does}, in ${spell.cast.toFixed(1)} s, from ${Math.round(spell.range)} m, for ${spell.mana} mana${spell.waits ? `, every ${spell.waits} s` : ''}`,
   };
 }
 

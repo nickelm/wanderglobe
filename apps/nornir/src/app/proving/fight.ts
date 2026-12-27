@@ -55,7 +55,9 @@ import type { ProvingPlayer } from './player';
 export const PLAYER = 'player';
 
 /** What the player is unless the page says otherwise: the equal of the foes that wear a hamn. */
-export const PLAIN_CLASS: Pick<Build, 'class' | 'level'> = PLAIN;
+/** What the page chooses of the player's build; its people come with the character. */
+export type Trained = Pick<Build, 'class' | 'level' | 'trains'>;
+export const PLAIN_CLASS: Trained = PLAIN;
 
 /** Pressing a click or a tap counts within this of a dummy's drawn axis (px), or its width if wider. */
 export const PICK_MARGIN = 28;
@@ -142,7 +144,7 @@ export class ProvingFight {
   }
 
   /** Of what class and level the player is (WP-2.195), until a character has its own. */
-  private of: Pick<Build, 'class' | 'level'> = PLAIN_CLASS;
+  private of: Trained = PLAIN_CLASS;
   private character: PlayerCharacter | null = null;
 
   /**
@@ -183,12 +185,12 @@ export class ProvingFight {
     if (spell) this.combat.cast(PLAYER, spell.id);
   }
 
-  get playerClass(): Pick<Build, 'class' | 'level'> {
+  get playerClass(): Trained {
     return this.of;
   }
 
   /** Makes the player one of another class or level. */
-  train(of: Pick<Build, 'class' | 'level'>): void {
+  train(of: Trained): void {
     this.of = of;
     if (this.character) this.arm(this.character);
   }

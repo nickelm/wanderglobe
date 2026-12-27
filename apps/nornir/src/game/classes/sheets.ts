@@ -201,16 +201,16 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
     lines: ['strikes', 'binding', 'bolts'],
     reaches: { bolts: 50 },
     abilities: [
-      ability('strike', 'built', [1], 'A strike of 2.6 s', { line: 'strikes' }),
-      ability('slowingStrike', 'built', [1], 'A strike that slows by 35% for 30 s', {
-        line: 'strikes',
+      ability('strike', 'built', [1], 'A strike of 2.6 s'),
+      ability('bolt', 'built', [5], 'A bolt a quarter farther than a strike, every 20 s'),
+      ability('heavyStrike', 'built', [5], 'A heavier strike of 2.8 s', { line: 'strikes' }),
+      ability('greatBolt', 'built', [5], 'A heavier bolt, every 20 s', { line: 'bolts' }),
+      ability('slowingStrike', 'built', [5], 'A strike that slows by 35% for 30 s', {
+        line: 'binding',
       }),
       ability('burst', 'H', [2], 'A burst at the target', { line: 'bolts' }),
-      ability('ownArmor', 'E', [2], 'Armor for itself', { line: 'binding' }),
-      ability('bolt', 'H', [5], 'A bolt a quarter farther than a strike, every 20 s', {
-        line: 'bolts',
-      }),
-      ability('root', 'G', [3], 'Holds a foe where it stands', { line: 'binding' }),
+      ability('ownArmor', 'E', [2], 'Armor for itself'),
+      ability('root', 'G', [3], 'Holds a foe where it stands'),
       ability('travel', 'E', [5, 45], 'The group travels at 126 to 156%'),
       ability('confusion', 'G', [8], 'Confuses a foe', { line: 'binding' }),
       ability('dullSight', 'G', [11], 'Dulls a foe’s sight', { line: 'binding' }),
@@ -237,25 +237,25 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
     points: 1,
     damage: CASTER_DAMAGE,
     armor: [[1, 'cloth']],
-    lines: ['strikes', 'binding', 'companion', 'draining'],
+    lines: ['strikes', 'binding', 'companion'],
     reaches: { companion: 50 },
     abilities: [
-      ability('strike', 'built', [1], 'A strike of 2.6 s', { line: 'strikes' }),
-      ability('weaken', 'E', [1], 'A curse on strength', { line: 'binding' }),
+      ability('strike', 'built', [1], 'A strike of 2.6 s'),
+      ability('weaken', 'E', [1], 'A curse on strength'),
       ability('companion', 'I', [5], 'A companion at 88% of its caller’s level'),
       ability('drain', 'built', [5], '70 to 90% of the damage comes back as health', {
-        line: 'draining',
+        line: 'strikes',
       }),
-      ability('sleep', 'G', [5, 21], 'Sleep for one foe and those round it, at last for a crowd', {
-        line: 'binding',
+      ability('sleep', 'G', [5], 'Sleep for one foe', { line: 'binding' }),
+      ability('sleepAround', 'G', [5, 21], 'Sleep for those round it, at last for a crowd', {
+        line: 'strikes',
       }),
-      ability('mendCompanion', 'I', [6], 'Mends the companion', { line: 'companion' }),
-      ability('companionForms', 'I', [7, 12, 20, 32], 'The companion’s later forms', {
-        line: 'companion',
-      }),
+      ability('mendCompanion', 'I', [6], 'Mends the companion'),
+      ability('companionForms', 'I', [7, 12, 20, 32], 'The companion’s later forms'),
+      ability('strengthenCompanion', 'I', [5], 'Strengthens the companion', { line: 'companion' }),
       ability('slowSwing', 'E', [7], 'A slower swing for a foe', { line: 'binding' }),
-      ability('burstRound', 'H', [8], 'A burst round itself', { line: 'draining' }),
-      ability('giveHealth', 'F', [11], 'Gives a friend its own health', { line: 'draining' }),
+      ability('burstRound', 'H', [8], 'A burst round itself', { line: 'binding' }),
+      ability('giveHealth', 'F', [11], 'Gives a friend its own health', { line: 'binding' }),
       ability('quickCast', 'built', [LEVELS.classAt], 'One spell that nothing interrupts', {
         ours: true,
       }),
