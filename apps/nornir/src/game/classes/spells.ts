@@ -9,7 +9,7 @@
  * Intelligence makes a spell the stronger as an attribute does a weapon's blow (`attributeFactor`),
  * and gives mana; dexterity makes it the faster.
  */
-import { attributeFactor, SPREAD } from '../rules';
+import { attributeFactor, trainedRange } from '../rules';
 import { build } from './build';
 import type { Build } from './build';
 import { ranksAt } from './guard';
@@ -29,6 +29,8 @@ interface SpellRule {
    * (Niklas, 2026-12-27). Left out for a base spell, which comes as the level rises.
    */
   line?: LineId;
+  /** The lines of a base spell's schools: one that is trained steadies it (WP-2.215). */
+  schools?: readonly LineId[];
   /** What it does (points): so much, and so much more for each level, or rank of its line. */
   damage: readonly [flat: number, each: number];
   /** How many times as far as `CASTING.range` it goes, and how long until the next (s). */
@@ -56,8 +58,21 @@ export const CASTING = {
 } as const;
 
 export const SPELLS: Readonly<Record<SpellId, SpellRule>> = {
-  shardStrike: { name: 'Shard strike', cast: 2.6, damage: [4, 3.5] },
-  shardBolt: { name: 'Shard bolt', cast: 2, damage: [5, 4.95], farther: 1.25, waits: 20 },
+  shardStrike: {
+    name: 'Shard strike',
+    // Both casters have a base strike in _Strikes_ and in _Binding_, and the runristare in _Bolts_.
+    schools: ['strikes', 'binding', 'bolts'],
+    cast: 2.6,
+    damage: [4, 3.5],
+  },
+  shardBolt: {
+    name: 'Shard bolt',
+    schools: ['bolts'],
+    cast: 2,
+    damage: [5, 4.95],
+    farther: 1.25,
+    waits: 20,
+  },
   heavyStrike: { name: 'Heavy strike', line: 'strikes', cast: 2.8, damage: [3.5, 4.4] },
   greatBolt: {
     name: 'Great bolt',
@@ -122,11 +137,13 @@ export function spellsOf(of: Build): Spell[] {
   // The first rank of every line is a gift and gives nothing: one has the spells one trains.
   const trained = (line: LineId) => ((all[line] ?? 0) > 1 ? all[line]! : 0);
   return (OF[of.class] ?? []).flatMap((id): Spell[] => {
-    const { name, line, cast, damage, slows, drains, farther = 1, waits } = SPELLS[id];
+    const { name, line, schools, cast, damage, slows, drains, farther = 1, waits } = SPELLS[id];
     if ((line || OF_THE_CLASS.includes(id)) && level < LEVELS.classAt) return [];
     const reached = line ? trained(line) : level;
     if (reached === 0) return [];
     const mean = (damage[0] + damage[1] * reached) * strong;
+    const school = Math.max(0, ...(schools ?? [line!]).map((l) => all[l] ?? 0));
+    const [least, most] = trainedRange(school / level);
     const far = (reached - 1) / (LEVELS.most - 1);
     return [
       {
@@ -134,7 +151,7 @@ export function spellsOf(of: Build): Spell[] {
         name,
         cast: cast * dexterityFactor(dexterity),
         range: CASTING.range * farther,
-        damage: [mean * (1 - SPREAD), mean * (1 + SPREAD)],
+        damage: [mean * least, mean * most],
         mana: Math.max(1, Math.round(CASTING.costs * reached)),
         ...(waits ? { waits } : {}),
         ...(slows ? { slows } : {}),

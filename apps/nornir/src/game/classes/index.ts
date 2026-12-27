@@ -32,9 +32,17 @@ export { patternProblems, STYLE_LINES, STYLE_RANKS } from './pattern';
 export type { Effect, Opening, StyleLine, StylePlace } from './pattern';
 export { build, buildPerSecond, classFactor, PLAIN, shareAt } from './build';
 export type { Build, Built } from './build';
-export { armorWorn, evasionAt, guardOf, heaviestAt, ranksAt, trainable } from './guard';
+export {
+  armorWorn,
+  evasionAt,
+  guardOf,
+  heaviestAt,
+  ranksAt,
+  trainable,
+  trainingWith,
+} from './guard';
 export type { Worn } from './guard';
-export { GROWTH, LINE_STYLES, stylesOf } from './styles';
+export { GROWTH, grownStyle, LINE_STYLES, stylesOf } from './styles';
 export type { LineStyle, LineStyleId, StyleEffect, StyleLineId, StyleOpening } from './styles';
 export { CARES, caresAt, surgeAt } from './guard';
 export type { Care } from './guard';
