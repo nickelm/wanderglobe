@@ -224,6 +224,11 @@ export interface FordRecord {
   span: number;
   /** The river crossing it wades (the record's index). */
   crossing: number;
+  /**
+   * The path's line in the graph and which of its crossings this is, by which the stones draw their
+   * places: the same whatever else the record holds (WP-2.174a).
+   */
+  key: string;
 }
 
 /**
@@ -248,8 +253,10 @@ export function fordRecords(al: Alignments): FordRecord[] {
   const q = new Vec3d();
   const a = new Vec3d();
   const b = new Vec3d();
+  let first = 0;
   for (let c = 0; c < al.crossingLink.length; c++) {
     const k = al.crossingLink[c]!;
+    if (k !== al.crossingLink[first]) first = c;
     if (al.network[k] !== NETWORK.Path) continue;
     const o = c * CROSSING_FIELDS;
     const width = al.crossings[o + 5]!;
@@ -324,7 +331,8 @@ export function fordRecords(al: Alignments): FordRecord[] {
       span: width,
       river: true,
     };
-    out.push({ line, span: width, crossing: c, ...measure(line, R) });
+    const key = `${al.line[k]!}/${c - first}`;
+    out.push({ line, span: width, crossing: c, key, ...measure(line, R) });
   }
   return out;
 }

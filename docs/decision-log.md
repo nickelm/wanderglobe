@@ -7313,6 +7313,8 @@ The människa's bärsärk catches none of these runners. With a leash of 100 m n
 
 **Decided** 2026-12-25 (Niklas: "Accept P-058 with your recommendations"). Holds as recommended.
 
+**Confirmed** 2026-12-27 at WP-2.174a's sign-off (Niklas: "I sign off with your recommendations so we can proceed."). The G14's rows decide. If the footpaths take 20 s or more there, WP-2.174b comes first and the map is judged after it.
+
 ### D-1124 · 2026-12-25 · holds · Roads by region wait
 
 **Question** (P-058 (7)). When are roads by region worth their packages? **Recommendation.** Not yet. They need streams released during play, an edit stack held per tile and towns that wait for their roads. Shorten the scenes first, if the timings show how, and take up the roads if the wait still bothers Niklas then or a phone still fails among them.
@@ -7999,7 +8001,15 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-27 (Niklas: "Yes, sign off on WP-2.202 and merge to main"). Holds as recommended.
 
-## Earthen houses (2026-12-27)
+### D-1125 · 2026-12-27 · holds · The first frame gets a timing row only if the wait asks for it
+
+**Question** (WP-2.174a (2)). The build report ends before the first frame, in which the shaders are compiled. Should that frame get a row of its own? **Recommendation.** Yes, if the G14's reported total falls short of the wait Niklas sees by more than 3 s.
+
+**Decided** 2026-12-27 (Niklas: "I sign off with your recommendations so we can proceed."). Holds as recommended.
+
+### D-1226 · 2026-12-27 · holds · The laying of paths stays ahead of the player on the ground
+
+**Question** (WP-2.174b). Footpaths are laid while the player explores. How fast may the player move? **Decided** 2026-12-27 (Niklas: "Should be fine when walking or riding. We should make sure the speed is not too fast [when] moving."). A traveler on the ground must not outrun the laid paths. The paths laid first reach at least 17 km from the picked place, 32 minutes at today's run of 9 m/s (P-058). WP-2.174b measures how fast the laying advances against the run and against a trial riding speed, and hands over the fastest speed it keeps ahead of. The speed of mounts is chosen below that figure when they are built.
 
 ### D-1268 · 2026-12-27 · holds · The look of the earthen houses
 
@@ -8007,10 +8017,14 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-27 (Niklas: "Nice, but probably needs more detail (textures) so they look more real and worn and dusty. I approve the general look. We should have ladders to get to roofs too. And courtyards you can enter without doors."). The general look holds. Three things are added within WP-2.209, before it is signed off: surface detail that makes the walls look real, worn and dusty; ladders to the roofs beside the stairs; and courts with an open entrance beside those with a gate.
 
-### D-1307 · 2026-12-27 · open · Ladders are walked, and open courts are common among the poor
+### D-1307 · 2026-12-27 · holds · Ladders are walked, and open courts are common among the poor
 
 **Question** (WP-2.209, D-1268). How does a body get up a ladder, and how often does a house have one, or a court without doors? **As built.** No body climbs, so a hidden flight of thin floors lies under each ladder, one a rung, at the angle the ladder is drawn at (about 67°); it stops nobody from the side. A strip behind some houses stays free for a ladder. A house without a stair has a ladder with a chance by type, from 0.35 (barn, hall, storehouse) to 0.85 (cottage). A court's entrance has no doors, and its wall is low, with a chance of 0.7 and 0.5 at a farmhouse, 0.8 and 0.6 at a shrine; an inn, a hall and a guildhall have an open entrance with 0.35, 0.35 and 0.3 and never a low wall. Every gate that has doors stands open. A ruin can be walked into. **Recommendation.** Yes to all; a real climbing motion, with hands on the rungs, belongs to the game track if it is wanted.
 
-### D-1308 · 2026-12-27 · open · Worn surfaces on the earthen houses
+**Decided** 2026-12-27 (Niklas: "They look great. Signing off."). As recommended.
+
+### D-1308 · 2026-12-27 · holds · Worn surfaces on the earthen houses
 
 **Question** (WP-2.209, D-1268). May the earthen houses wear a finer, noisier surface than the style guide allowed? **As built.** They have materials and a baked tile set of their own: plaster, brick, trodden earth, wood and a broad layer of wear, with a shallow relief. The guide's line against noisy texture now excepts them: legible as straw, crack or brick near by, calm from afar. A profile's `earthTexels` sets the tiles' size, 512 on a computer (6.7 MB) and 256 without relief on a phone (1.7 MB). The northern houses keep their look to the byte. On the software renderer a frame of the street takes about 15 to 50% longer; no real GPU has measured it. **Recommendation.** Yes, measured on the laptop before towns are planned with the houses (WP-2.210).
+
+**Decided** 2026-12-27 (Niklas: "They look great. Signing off. We will need ground cover and ground/terrain textures to match, as it looks like a weird contrast at presetn."). As recommended; the ground round the houses comes to match in WP-2.210. The cost on a real GPU is still to be measured.

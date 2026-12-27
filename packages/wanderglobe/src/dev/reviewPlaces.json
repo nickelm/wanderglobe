@@ -3,6 +3,19 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-2.174a",
+      "date": "2026-12-27",
+      "name": "a road cut whose banks changed",
+      "look": "The road through a cut 19 m deep on a mountain side. Its edges and the foot of the rock differ a little from the last version. Look for holes, steps or rock on the road: there should be none.",
+      "cam": "13.222708,-49.087827,1746.70,287.20,-12.00,60.0",
+      "clock": {
+        "day": 100,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.207",
       "date": "2026-12-26",
       "name": "the guild hall's door, Taunmath",
