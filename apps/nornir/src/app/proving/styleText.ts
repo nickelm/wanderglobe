@@ -233,7 +233,8 @@ export function spellLook(combat: Combat, id: string, spell: Spell, key: string)
     cost: `${spell.mana}`,
     held: next === spell.id || casting?.spell.id === spell.id,
     badge: next === spell.id ? 'next' : '',
-    short: reason !== undefined && !OUT.includes(reason),
+    // Not while it is being cast itself, though a bolt cannot follow itself.
+    short: reason !== undefined && !OUT.includes(reason) && casting?.spell.id !== spell.id,
     out: OUT.includes(reason),
     title: `${spell.name} (${key}): ${does}, in ${spell.cast.toFixed(1)} s, from ${Math.round(spell.range)} m, for ${spell.mana} mana${spell.waits ? `, every ${spell.waits} s` : ''}`,
   };
