@@ -7692,6 +7692,22 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decided** 2026-12-27 (Niklas: "I accept your decisions and ask you to merge to main"). Holds as recommended.
 
+### D-1303 · 2026-12-27 · open · What a caster's own armor is worth
+
+**Question** (WP-2.213). The maker gives a caster's own armor as 17 to 250 points of armor, five a level, hardened by 5% at level 30 and 10% at 41. How much is that beside the armor it wears? **From the original:** we found no published figure. That such points count a fifth of those on the item itself is from memory, and no source confirms it. **Ours today:** a fifth, so one point a level, which doubles cloth. At level 50, hardened, cloth is then worth unenchanted leather, and a blow does half of what it did. The hardening rises evenly from 30 to 41 in place of two steps. **Recommendation.** Keep it, until Niklas's own rules say otherwise.
+
+### D-1304 · 2026-12-27 · open · How much a curse takes
+
+**Question** (WP-2.213). The curses take 10 to 50 points of strength or dexterity for a minute, 0.8 a level. The maker says that they are designed to do less to one who carries no strengthening spell ([grab bag, March 14, 2008](https://www.darkageofcamelot.com/grab-bag-march-14-2008/)), but not how much less. **Ours today:** (1) The whole of the points, for nobody can be strengthened before the helare's spells (part F). A curse of level 50 takes 8% from the blow of a troll of 400 strength and 19% from teeth. (2) A curse is laid at once, also while moving or casting. (3) The curses on strength, dexterity and the swing stand side by side, and of two on the swing, a style's among them, the stronger holds. (4) It draws 5 points of anger. **Recommendation.** Keep all four, and halve the points for one without a strengthening spell when part F brings those.
+
+### D-1305 · 2026-12-27 · open · Whom a ward and a chant reach
+
+**Question** (WP-2.213). The original has seven versions of the ward: for oneself, for a friend, and for the group by a chant that renews it. How are they one spell (D-1282)? **Ours today:** (1) It is for its caster; from rank 16 in _Binding_ for the nearest friend too; from 26 it is a chant for all within 15 m, renewed every 10, 8 and 6 s for 4, 5 and 7 mana, the maker's steps. The besvärjare's stays its own. (2) A blow that is turned leaves nothing behind, but may still break off a cast. A spell goes through. (3) One sings one chant at a time, so the ward or the road. (4) The travel chant makes its singer and all within 15 m 26 to 56% faster, the maker's figures; it cannot begin in a fight and ends with one. **Recommendation.** Keep all four. The original lets a lönnmördare's strike from hiding and foes of a far higher level through a ward; the first comes with part J.
+
+### D-1306 · 2026-12-27 · open · A draug by day and a caster out of its reach
+
+**Question** (WP-2.213). By day a draug keeps within 25 m of its ruin, and a spell reaches 30 m, a bolt 37.5. A caster who stands off fells it without a scratch. **Options.** (1) Leave it: it heals as it goes home. (2) One that is struck from beyond its bounds follows as far as by night. (3) One that is struck from beyond its bounds goes home and nothing hurts it until it is there, as is common in such games. **Recommendation.** (2): the draug's own rule stays for whoever wakes it by coming near, and whoever strikes it from afar has chosen the fight. The archer needs the same (WP-2.214).
+
 ## Decisions on P-067, footpaths that crisscross the land
 
 ### D-1220 · 2026-12-25 · holds · The tracks lie on the ground without earthworks

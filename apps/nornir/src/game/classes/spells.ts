@@ -12,14 +12,18 @@
 import { attributeFactor, trainedRange } from '../rules';
 import { build } from './build';
 import type { Build } from './build';
+import { CHARMS, charmsAt } from './charms';
+import type { CharmId, Enchantment } from './charms';
 import { ranksAt } from './guard';
 import { checkLevel, LEVELS } from './levels';
 import type { LineId } from './lines';
 import { CLASSES } from './sheets';
 import type { ClassId } from './sheets';
 
-export type SpellId =
+/** The spells that do damage. */
+export type StrikeId =
   'shardStrike' | 'shardBolt' | 'heavyStrike' | 'greatBolt' | 'slowingStrike' | 'drain';
+export type SpellId = StrikeId | CharmId;
 interface SpellRule {
   name: string;
   /** Seconds to cast it before dexterity. */
@@ -57,7 +61,7 @@ export const CASTING = {
   costs: 0.64,
 } as const;
 
-export const SPELLS: Readonly<Record<SpellId, SpellRule>> = {
+export const SPELLS: Readonly<Record<StrikeId, SpellRule>> = {
   shardStrike: {
     name: 'Shard strike',
     // Both casters have a base strike in _Strikes_ and in _Binding_, and the runristare in _Bolts_.
@@ -99,28 +103,42 @@ export const SPELLS: Readonly<Record<SpellId, SpellRule>> = {
 };
 
 /** The spells of a class, the base ones first, in the order an interface shows them. */
-const OF: Readonly<Partial<Record<ClassId, readonly SpellId[]>>> = {
+const OF: Readonly<Partial<Record<ClassId, readonly StrikeId[]>>> = {
   mage: ['shardStrike', 'shardBolt', 'heavyStrike', 'greatBolt', 'slowingStrike'],
   summoner: ['shardStrike', 'drain'],
 };
 /** What only a class has, and its base class has not (P-066). */
-const OF_THE_CLASS: readonly SpellId[] = ['shardBolt'];
+const OF_THE_CLASS: readonly StrikeId[] = ['shardBolt'];
 
 /** A spell as one of a class, level and people casts it. */
 export interface Spell {
   id: SpellId;
   name: string;
-  /** Seconds to cast it, and how far it goes (m). */
+  /** Seconds to cast it, 0 for one laid at once, and how far it goes (m). */
   cast: number;
   range: number;
-  /** The least and the most it does (points). */
-  damage: readonly [number, number];
+  /** The least and the most it does (points); left out where it does none. */
+  damage?: readonly [number, number];
   mana: number;
   /** Until it may be cast again after it is let go (s), where that takes longer than a cast. */
   waits?: number;
   slows?: { factor: number; lasts: number };
   drains?: number;
+  /** What a charm does in place of damage (WP-2.213), and whether its caster casts it on itself. */
+  does?: Enchantment;
+  own?: boolean;
 }
+/** One that does damage. */
+export interface Strike extends Spell {
+  id: StrikeId;
+  damage: readonly [number, number];
+}
+
+export const spellName = (id: SpellId): string =>
+  id in SPELLS ? SPELLS[id as StrikeId].name : CHARMS[id as CharmId].name;
+/** Whether an id is a spell's. */
+export const isSpell = (id: string): id is SpellId =>
+  Object.hasOwn(SPELLS, id) || Object.hasOwn(CHARMS, id);
 
 /** The share of its time a cast takes with that much dexterity. */
 export function dexterityFactor(dexterity: number): number {
@@ -128,15 +146,15 @@ export function dexterityFactor(dexterity: number): number {
   return 1 - (Math.min(dexterity, most) - plain) / per;
 }
 
-/** The spells one of a class has by its level and by the line it trains. */
-export function spellsOf(of: Build): Spell[] {
+/** The strikes one of a class has by its level and by the line it trains. */
+export function spellsOf(of: Build): Strike[] {
   const level = checkLevel(of.level);
   const { intelligence, dexterity } = build(of).attributes;
   const strong = attributeFactor(intelligence);
   const all = ranksAt(of);
   // The first rank of every line is a gift and gives nothing: one has the spells one trains.
   const trained = (line: LineId) => ((all[line] ?? 0) > 1 ? all[line]! : 0);
-  return (OF[of.class] ?? []).flatMap((id): Spell[] => {
+  return (OF[of.class] ?? []).flatMap((id): Strike[] => {
     const { name, line, schools, cast, damage, slows, drains, farther = 1, waits } = SPELLS[id];
     if ((line || OF_THE_CLASS.includes(id)) && level < LEVELS.classAt) return [];
     const reached = line ? trained(line) : level;
@@ -158,6 +176,20 @@ export function spellsOf(of: Build): Spell[] {
         ...(drains ? { drains: drains[0] + (drains[1] - drains[0]) * far } : {}),
       },
     ];
+  });
+}
+
+/** And its curses, its armor, its wards and its chant. */
+export function charmsOf(of: Build): Spell[] {
+  const quick = dexterityFactor(build(of).attributes.dexterity);
+  return charmsAt(of, manaOf(of)).map((charm) => {
+    const foe = charm.does.kind === 'curse' || charm.does.kind === 'sloth';
+    return {
+      ...charm,
+      cast: charm.cast * quick,
+      range: CASTING.range,
+      ...(foe ? {} : { own: true }),
+    };
   });
 }
 

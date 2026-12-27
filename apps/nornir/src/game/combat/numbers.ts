@@ -121,7 +121,7 @@ export const COMBAT = {
    * Whom a foe attacks: the one it is angriest at (WP-2.198). A point of damage is one of anger, and
    * a taunt that lands adds the original's 75.
    */
-  anger: { taunt: 75 },
+  anger: { taunt: 75, curse: 5 },
   /**
    * What one does for a friend (WP-2.198). The original gives no figure that we found for any of
    * these: they are ours. Reaches are between the two bodies (m).
@@ -196,6 +196,8 @@ export const COMBAT = {
     quick: { lasts: 2, waits: 15 },
     /** Mana back each second, as a share of the most: in a fight, and out of one. */
     mana: { fighting: 0.005, resting: 0.02 },
+    /** How far a chant goes to a friend, and a ward laid on one (m). */
+    friends: 15,
   },
   /**
    * The training dummy (WP-2.126, D-813): three times the 70 health D-708 gave a wolf, so a kill measures

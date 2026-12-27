@@ -116,6 +116,12 @@ export const SPELL_COLORS: Readonly<Record<SpellId, TraceColors>> = {
   greatBolt: { core: '#fffbe0', body: '#f0b428', rim: '#8a4210' },
   slowingStrike: COLD,
   drain: { core: '#e2fff5', body: '#19b394', rim: '#0b4a58' },
+  weakness: { core: '#ffe3e0', body: '#c43d4b', rim: '#4c1030' },
+  clumsiness: { core: '#fdf3d4', body: '#b98a2e', rim: '#4d3010' },
+  sloth: { core: '#e6ecff', body: '#5a6fc0', rim: '#1f2357' },
+  shardArmor: { core: '#f2ffff', body: '#5cc3d6', rim: '#1d4a6b' },
+  ward: { core: '#ffffff', body: '#a9c4f5', rim: '#3a4c94' },
+  travel: LEAF,
 };
 /** The flash where a spell strikes. */
 export const spellBurst = (spell: SpellId): TraceBurst => ({
@@ -125,6 +131,16 @@ export const spellBurst = (spell: SpellId): TraceBurst => ({
   sparks: 16,
   life: 0.36,
   form: 'star',
+});
+
+/** The flash where a charm takes hold, and the smaller one where a ward turns a blow (WP-2.213). */
+export const charmBurst = (spell: SpellId, small = false): TraceBurst => ({
+  colors: SPELL_COLORS[spell],
+  height: 0.55,
+  size: small ? 0.9 : 1.15,
+  sparks: small ? 8 : 12,
+  life: 0.45,
+  form: 'crescent',
 });
 
 /** Strokes beside the weapon's own path as a hit lands: a shape's mark, or a critical hit's claws. */

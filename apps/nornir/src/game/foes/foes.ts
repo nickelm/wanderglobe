@@ -658,7 +658,8 @@ export class Foes {
    */
   observe(events: readonly CombatEvent[]): void {
     for (const e of events) {
-      if (e.type !== 'hit' && e.type !== 'slow' && e.type !== 'windup') continue;
+      const curses = e.type === 'enchant' && e.target !== e.id;
+      if (e.type !== 'hit' && e.type !== 'slow' && e.type !== 'windup' && !curses) continue;
       if (e.type === 'windup') {
         const own = this.find(e.id);
         if (own) own.swingUntil = e.time + e.duration;
@@ -667,7 +668,10 @@ export class Foes {
       if (!f || !f.alive) continue;
       const by = this.combat.fighters.get(e.id);
       if (!by || by.spec.side !== 'player' || by.dead) continue;
-      if (this.overlays[f.kind.id]?.struck?.(f, by.id, this, e.type)) continue;
+      if (
+        this.overlays[f.kind.id]?.struck?.(f, by.id, this, e.type === 'enchant' ? 'slow' : e.type)
+      )
+        continue;
       if (f.state === 'rest') this.engage(f, by.id);
     }
   }

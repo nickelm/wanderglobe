@@ -29,6 +29,7 @@ import { strokeOf } from '../../game/animation';
 import type { AnimClip, Stroke } from '../../game/animation';
 import {
   CHARGE_TRACE,
+  charmBurst,
   CRITICAL_COLORS,
   CRITICAL_TRACE,
   shapeMark,
@@ -757,6 +758,25 @@ export class StyleTraces {
       case 'castEnd':
         this.spells.finish(e.id, e.how !== 'done', this.anchor, this.time, this.bodyOf);
         break;
+      case 'enchant': {
+        const on = this.bodyOf(e.target);
+        if (!on || !e.on || e.renewed) break;
+        this.settle(on.feet);
+        const curse = e.target !== e.id;
+        const colors = SPELL_COLORS[e.spell];
+        const lands = curse
+          ? this.spells.streak(e.id, e.target, colors, this.time, this.bodyOf)
+          : this.time;
+        this.burst(charmBurst(e.spell), on, this.bodyOf(e.id), lands);
+        break;
+      }
+      case 'miss': {
+        const on = e.reason === 'turned' ? this.bodyOf(e.target) : null;
+        if (!on) break;
+        this.settle(on.feet);
+        this.burst(charmBurst('ward', true), on, this.bodyOf(e.id), this.time);
+        break;
+      }
       case 'charge': {
         const body = this.bodyOf(e.id);
         if (body) this.settle(body.feet);

@@ -28,6 +28,7 @@ import {
   build,
   CARES,
   caresAt,
+  charmsOf,
   guardOf,
   manaOf,
   PLAIN,
@@ -37,9 +38,9 @@ import {
   surgeAt,
 } from '../../game/classes';
 import type { Build } from '../../game/classes';
-import { classSwing, Combat } from '../../game/combat';
+import { CHARM_SLOTS, charmOffered, classSwing, Combat } from '../../game/combat';
 import { slotLook } from './styleText';
-import type { AbilityId, CombatEvent, StyleMode, StyleSlot } from '../../game/combat';
+import type { AbilityId, CharmSlot, CombatEvent, StyleMode, StyleSlot } from '../../game/combat';
 import { addProvingDummies, provingObstacles, provingSight } from '../../game/proving';
 import type { ProvingDummy, ProvingGround } from '../../game/proving';
 import type { BodyFall } from '@nickelm/wanderglobe/body';
@@ -131,6 +132,7 @@ export class ProvingFight {
       {
         slot: (s) => this.asked.push(() => this.slot(s)),
         spell: (i) => this.asked.push(() => this.spell(i)),
+        charm: (slot) => this.asked.push(() => this.charm(slot)),
         quick: () => this.asked.push(() => this.combat.quicken(PLAYER)),
         surge: () => this.asked.push(() => this.combat.surge(PLAYER)),
         care: (c) => this.asked.push(() => this.combat.care(PLAYER, c, this.hud.friend)),
@@ -167,7 +169,7 @@ export class ProvingFight {
     };
     this.combat.protect(PLAYER, guardOf(of, worn), of.level);
     this.combat.teach(PLAYER, stylesOf(of, worn), caresAt(of), surgeAt(of));
-    this.combat.learn(PLAYER, spellsOf(of), manaOf(of), quickCastAt(of));
+    this.combat.learn(PLAYER, [...spellsOf(of), ...charmsOf(of)], manaOf(of), quickCastAt(of));
     this.hud.bare = held.length === 0;
     this.hud.setClass(of);
   }
@@ -181,7 +183,15 @@ export class ProvingFight {
 
   /** Casts the spell that stands at a place of the bar. */
   private spell(i: number): void {
-    const spell = this.combat.get(PLAYER).spec.spells?.[i];
+    const spell = this.combat.get(PLAYER).spec.spells?.filter((s) => s.damage)[i];
+    if (spell) this.combat.cast(PLAYER, spell.id);
+  }
+
+  /** Casts what a place for charms offers. */
+  private charm(slot: CharmSlot): void {
+    const me = this.combat.get(PLAYER);
+    const on = me.target === null ? null : this.combat.get(me.target);
+    const spell = charmOffered(me, on, slot, this.combat.time);
     if (spell) this.combat.cast(PLAYER, spell.id);
   }
 
@@ -231,6 +241,8 @@ export class ProvingFight {
       // Quick Cast before the spell: both within one frame go together.
       if (pressed.has('ability4')) this.combat.quicken(PLAYER);
       SPELL_KEYS.forEach((key, i) => pressed.has(key) && this.spell(i));
+      // Where whoever has a shield has its cares for a friend.
+      CARE_KEYS.forEach((key, i) => pressed.has(key) && this.charm(CHARM_SLOTS[i]));
       if (pressed.has('ability5')) this.combat.use(PLAYER, 'secondWind');
     } else if (this.combat.styles === 'lines') {
       for (const [key, slot] of SLOT_KEYS) if (pressed.has(key)) this.slot(slot);

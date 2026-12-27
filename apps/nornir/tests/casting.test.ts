@@ -11,7 +11,7 @@ import {
   spellsOf,
   trainable,
 } from '../src/game/classes';
-import type { Build, LineId, SpellId } from '../src/game/classes';
+import type { Build, LineId, SpellId, StrikeId } from '../src/game/classes';
 import { COMBAT, Combat, refusalText } from '../src/game/combat';
 import type { CombatEvent, CombatNumbers } from '../src/game/combat';
 import { DT, foesArena } from './foesArena';
@@ -19,7 +19,7 @@ import { DT, foesArena } from './foesArena';
 const MAGE: Build = { class: 'mage', level: 30, trains: 'binding' };
 const SUMMONER: Build = { class: 'summoner', level: 30, trains: 'strikes' };
 /** The versions the maker's class pages give of each: from which level or rank, damage, mana. */
-const RUNGS: Record<SpellId, [number, number, number][]> = {
+const RUNGS: Record<StrikeId, [number, number, number][]> = {
   shardStrike: [
     [1, 5, 2],
     [2, 9, 2],
@@ -179,7 +179,7 @@ describe('the spells of the two casters', () => {
     expect(drains(30)! > drains(5)! && drains(5)! > 0.7).toBe(true);
   });
 
-  it.each(Object.entries(RUNGS) as [SpellId, [number, number, number][]][])(
+  it.each(Object.entries(RUNGS) as [StrikeId, [number, number, number][]][])(
     'lie where the original’s many versions do: %s',
     (id, rungs) => {
       const [flat, each] = SPELLS[id].damage;
@@ -208,7 +208,7 @@ describe('a cast', () => {
   it('strikes and is paid for as it ends, and not before', () => {
     const { combat, player, foe, run, told } = duel();
     const { mana } = player;
-    const [spell] = player.spec.spells!;
+    const [spell] = spellsOf(MAGE);
     expect(combat.cast('player', 'shardStrike')).toBe(true);
     run(spell.cast - 0.1);
     expect(foe.health).toBe(5000);
@@ -294,7 +294,7 @@ describe('a cast', () => {
 
   it('of a bolt goes farther and comes again after 20 s, each bolt by itself', () => {
     const a = duel({ class: 'mage', level: 30, trains: 'bolts' }, 35);
-    const why = (id: SpellId) => a.combat.checkSpell('player', id);
+    const why = (id: StrikeId) => a.combat.checkSpell('player', id);
     expect(why('shardStrike')?.reason).toBe('range');
     a.combat.cast('player', 'shardBolt');
     // Not twice in a row, but the other may wait for its end.
@@ -308,16 +308,25 @@ describe('a cast', () => {
     expect(why('greatBolt')?.reason).toBe('cooldown');
   });
 
-  it('is how a caster fights: its staff strikes at nobody, near as the foe may be', () => {
+  it('keeps the staff still, which strikes at a foe in reach before and after', () => {
     const a = duel(MAGE, 1.5, sure(0));
+    const mine = () => a.told('windup').filter((e) => e.id === 'player').length;
+    a.foe.swingAt = Infinity;
     a.run(6);
-    expect(a.combat.swingState('player')).toBe('none');
+    const before = mine();
+    expect(before).toBeGreaterThan(0);
+    // A swing on its way as the cast begins comes to nothing.
+    a.player.swingAt = a.combat.time;
+    a.run(DT);
+    expect(mine()).toBe(before + 1);
     a.combat.cast('player', 'shardStrike');
+    a.run(DT);
+    expect(a.told('miss').at(-1)?.reason).toBe('interrupted');
+    a.run(spellsOf(MAGE)[0].cast - 0.1);
+    expect(mine()).toBe(before + 1);
     a.run(6);
-    expect(a.told('windup').filter((e) => e.id === 'player')).toEqual([]);
-    expect(a.told('hit').map((e) => e.ability)).toEqual(['spell']);
-    a.put(45);
-    expect(a.combat.swingState('player')).toBe('range');
+    expect(mine()).toBeGreaterThan(before + 1);
+    expect(a.combat.swingState('player')).toBe('swinging');
   });
 });
 

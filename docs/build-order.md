@@ -3861,6 +3861,28 @@ _D-1282, the melee side: Niklas, 2026-12-27: "they all scale with level. spec le
 
 - **Known gaps.** The besvärjare in _Companion_ cannot fight alone before its companion comes (part I), nor the helare before its spells (part F). A runristare in _Binding_ has its wards from WP-2.213 and its roots from part G.
 
+### WP-2.213 The casters' wards, armor, curses and travel
+
+_P-066, part E, the second of its three packages. After WP-2.215, on the game track, before WP-2.214._
+
+**Built 2026-12-27, awaits sign-off.** D-1303 to D-1306 are open.
+
+- **Scope.** The two casters' other spells of part E, one version of each that grows with the level or its line (D-1282): curses on strength and dexterity, the besvärjare's curse on a foe's swing, armor of their own, wards that turn a blow, and the runristare's chant for the road. The staff strikes again (D-1283, as amended): at a foe in reach while nothing is cast, with the range of one untrained. The helare does the same.
+- **Files.** `src/game/classes/charms.ts` (the spells as data), `src/game/combat/charms.ts` (what they lay on fighters, and what a button offers), `casting.ts`, `combat.ts`, `events.ts` (`enchant`, a blow `turned`), `rules/defense.ts` (armor over armor), `rules/swing.ts` (`weakened`), the foes' and the vargs' `observe`, the traces, and the proving ground's bar; `tests/charms.test.ts`.
+- **Done when.** The figures lie within a point of the maker's versions, each spell does what its button says, and a caster who uses them lives longer than one who does not.
+- **Measured** in 80 fights each at levels 10, 30 and 50, from 20 m; "without" has strikes and staff alone, "with" has armor and ward laid on before the fight and curses in it. The draug was met at 28 m in WP-2.206, where it turned home by its day's leash; from 20 m it fights to the end. The runristare in _Bolts_ at level 10 wins fewer against a bärsärk with the charms than without: why was not looked into.
+
+| Fights won of 80, levels 10, 30, 50 | Draug, without | Draug, with | Rövare, without | Rövare, with | Bärsärk, without | Bärsärk, with |
+| ----------------------------------- | -------------- | ----------- | --------------- | ------------ | ---------------- | ------------- |
+| Runristare, _Bolts_                 | 24, 45, 59     | 61, 76, 80  | 79, 79, 80      | 80, 80, 80   | 27, 19, 15       | 19, 44, 52    |
+| Runristare, _Strikes_               | 15, 17, 20     | 42, 69, 76  | 56, 47, 37      | 77, 80, 80   | 9, 8, 7          | 15, 26, 35    |
+| Runristare, _Binding_               | 14, 16, 21     | 59, 80, 80  | 43, 36, 28      | 78, 80, 80   | 2, 1, 3          | 12, 52, 76    |
+| Besvärjare, _Strikes_               | 48, 57, 67     | 67, 80, 80  | 61, 58, 59      | 72, 78, 80   | 12, 7, 7         | 26, 43, 54    |
+| Besvärjare, _Binding_               | 16, 14, 15     | 29, 80, 80  | 50, 43, 31      | 65, 80, 80   | 3, 2, 2          | 8, 35, 45     |
+
+- **Look at.** `proving.html?class=mage&level=30&line=binding`: 7 for the armor, 7 again for the ward, 6 for a curse, 8 for the chant; and `?class=summoner&level=30&line=binding` for the curse on a swing.
+- **Known gaps.** A spell reaches 30 m, and by day a draug keeps within 25 m of its ruin: whoever stands farther off strikes it unpunished (D-1306). Nothing says to the eye that a ward or the armor still lies on one, but for the frame. No foe has these spells. A load ends them. A bolt, a strike or a curse of another kind cannot be resisted yet.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.

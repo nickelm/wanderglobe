@@ -298,7 +298,6 @@ body {
 }
 
 .pg-meter[hidden],
-.pg-swing[hidden],
 .pg-cast[hidden] {
   display: none;
 }
@@ -654,6 +653,18 @@ body {
 .pg-fight-touch .pg-ability {
   width: 66px;
   height: 66px;
+}
+
+/* A phone on its side: two rows of up to five, below the target's frame. */
+@media (max-height: 480px) {
+  .pg-fight-touch .pg-bar {
+    max-width: 326px;
+  }
+
+  .pg-fight-touch .pg-ability {
+    width: 60px;
+    height: 60px;
+  }
 }
 
 .pg-fight-touch .pg-name {
