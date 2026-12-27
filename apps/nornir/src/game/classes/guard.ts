@@ -5,24 +5,33 @@
 import type { ArmorId, Guard, WeaponTypeId } from '../rules';
 import { build } from './build';
 import type { Build } from './build';
-import { checkLevel, lineCost, pointsAt } from './levels';
-import { LINE_IDS } from './lines';
+import { checkLevel, LEVELS, lineCost, pointsAt } from './levels';
+import { LINE_IDS, LINES } from './lines';
 import type { LineId } from './lines';
 import { CLASSES } from './sheets';
+import type { ClassId } from './sheets';
+
+/** The lines a caster chooses one of: none for a class whose lines are more than spells. */
+export function trainable(id: ClassId): readonly LineId[] {
+  const { lines } = CLASSES[id];
+  return lines.every((l) => LINES[l].kind === 'spells') ? lines : [];
+}
 
 /**
  * The ranks one has until a player spends points: those the sheet promises (`reaches`), in the
  * share its level is of the last, and what is left of the points in parrying where the class has it.
  */
-export function ranksAt({ class: id, level }: Build): Partial<Record<LineId, number>> {
+export function ranksAt({ class: id, level, trains }: Build): Partial<Record<LineId, number>> {
   checkLevel(level);
-  const { lines, reaches, points } = CLASSES[id];
+  const { lines, points } = CLASSES[id];
+  const chosen = trains && trainable(id).includes(trains) ? trains : null;
+  const reaches = chosen ? { [chosen]: LEVELS.most } : CLASSES[id].reaches;
   const ranks: Partial<Record<LineId, number>> = {};
   let left = pointsAt(level, points);
   for (const line of LINE_IDS) {
     const last = reaches[line];
     if (!last) continue;
-    ranks[line] = Math.max(1, Math.floor((last * level) / 50));
+    ranks[line] = Math.max(1, Math.floor((last * level) / LEVELS.most));
     left -= lineCost(ranks[line]);
   }
   if (lines.includes('parry')) {

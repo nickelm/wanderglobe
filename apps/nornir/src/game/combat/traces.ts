@@ -17,6 +17,7 @@
  *
  * Lengths are for a body of 1.8 m and grow with it.
  */
+import type { SpellId } from '../classes';
 import type { AbilityId, AttackId } from './numbers';
 
 /** The colors of a trace, sRGB: its core, its body, and the rim that fades out. */
@@ -106,6 +107,25 @@ export const STYLE_TRACES: Readonly<Record<AbilityId, StyleTrace>> = {
     sign: { colors: LEAF, life: 1.5, rise: 0.95, line: 0.11, motes: 18 },
   },
 };
+
+/** The colors of each spell: the slowing one's are the cut's that slows (WP-2.206). */
+export const SPELL_COLORS: Readonly<Record<SpellId, TraceColors>> = {
+  shardStrike: { core: '#ffe9ff', body: '#cf4ae2', rim: '#56209c' },
+  shardBolt: { core: '#fff3e0', body: '#e8742c', rim: '#7a2316' },
+  heavyStrike: { core: '#f3e8ff', body: '#8f5cf0', rim: '#2e1f86' },
+  greatBolt: { core: '#fffbe0', body: '#f0b428', rim: '#8a4210' },
+  slowingStrike: COLD,
+  drain: { core: '#e2fff5', body: '#19b394', rim: '#0b4a58' },
+};
+/** The flash where a spell strikes. */
+export const spellBurst = (spell: SpellId): TraceBurst => ({
+  colors: SPELL_COLORS[spell],
+  height: 0.62,
+  size: 1.3,
+  sparks: 16,
+  life: 0.36,
+  form: 'star',
+});
 
 /** Strokes beside the weapon's own path as a hit lands: a shape's mark, or a critical hit's claws. */
 export interface ClawTrace {
@@ -250,4 +270,4 @@ export const shapeMark = (shape: string | null): ShapeMark | null =>
 
 /** The trace of an attack; null for the plain blow. */
 export const traceOf = (attack: AttackId): StyleTrace | null =>
-  attack === 'auto' ? null : STYLE_TRACES[attack];
+  attack === 'auto' || attack === 'spell' ? null : STYLE_TRACES[attack];

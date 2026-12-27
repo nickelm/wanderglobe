@@ -1,24 +1,27 @@
 /**
  * The panel's row _Class_ (WP-2.195): of which class and level the player fights, for a phone without
- * an address to type; `?class=` and `?level=` say the same. It sets the health and how hard the
+ * an address to type; `?class=`, `?level=` and, for a caster's
+ * line, `?line=` say the same. It sets the health and how hard the
  * weapons strike, by the class's sheet; the classes' abilities come with their parts of P-066.
  */
-import { CLASS_IDS, CLASSES, LEVELS } from '../../game/classes';
-import type { Build, ClassId } from '../../game/classes';
+import { CLASS_IDS, CLASSES, LEVELS, LINES, trainable } from '../../game/classes';
+import type { ClassId, LineId } from '../../game/classes';
 import { PLAIN_CLASS } from './fight';
+import type { Trained } from './fight';
 import { panelButton } from './rows';
-
-type Trained = Pick<Build, 'class' | 'level'>;
 
 /** The levels the button goes through. */
 const STEPS = [10, 20, 30, 40, 50] as const;
 
 /** The class and level an address asks for; the plain ones for what it does not name or misspells. */
 export function classOf(query: URLSearchParams): Trained {
-  const id = query.get('class') as ClassId;
+  const asked = query.get('class') as ClassId;
+  const id = CLASS_IDS.includes(asked) ? asked : PLAIN_CLASS.class;
+  const line = query.get('line') as LineId;
   return {
-    class: CLASS_IDS.includes(id) ? id : PLAIN_CLASS.class,
+    class: id,
     level: levelOf(query.get('level')),
+    trains: trainable(id).includes(line) ? line : firstLine(id),
   };
 }
 
@@ -30,6 +33,18 @@ export function levelOf(text: string | null): number {
 
 export const nextClass = (id: ClassId): ClassId =>
   CLASS_IDS[(CLASS_IDS.indexOf(id) + 1) % CLASS_IDS.length];
+
+/**
+ * The line a caster begins with here: the last of its sheet, but for the besvärjare its strikes, for
+ * its companion has nothing to train until it is there (part I).
+ */
+export const firstLine = (id: ClassId): LineId | undefined =>
+  id === 'summoner' ? 'strikes' : trainable(id).at(-1);
+
+export function nextLine({ class: id, trains }: Trained): LineId | undefined {
+  const lines = trainable(id);
+  return trains && lines[(lines.indexOf(trains) + 1) % lines.length];
+}
 
 export const nextLevel = (level: number): number => STEPS.find((s) => s > level) ?? STEPS[0];
 
@@ -43,15 +58,24 @@ export function classRow(host: { playerClass: Trained; train(of: Trained): void 
       host.train(change(host.playerClass));
       show();
     });
-  const one = button('The next class', (of) => ({ ...of, class: nextClass(of.class) }));
+  const one = button('The next class', (of) => {
+    const id = nextClass(of.class);
+    return { ...of, class: id, trains: firstLine(id) };
+  });
+  const line = button('Which line a caster’s points go to', (of) => ({
+    ...of,
+    trains: nextLine(of),
+  }));
   const level = button('The next level', (of) => ({ ...of, level: nextLevel(of.level) }));
   const show = () => {
     const of = host.playerClass;
     const { name } = CLASSES[of.class];
     one.textContent = name.one[0].toUpperCase() + name.one.slice(1);
     level.textContent = `Level ${of.level}`;
+    line.hidden = !of.trains;
+    if (of.trains) line.textContent = LINES[of.trains].name;
   };
   show();
-  row.append(label, one, level);
+  row.append(label, one, level, line);
   return row;
 }

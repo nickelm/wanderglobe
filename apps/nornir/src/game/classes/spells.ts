@@ -1,0 +1,156 @@
+/**
+ * The spells of the two casters (WP-2.206; P-066, part E). There is one of each, which grows with its
+ * caster (Niklas, 2026-12-27): a base spell with the level, a line's with how far that line is
+ * trained. The original has ten or so of each in its place, each a little stronger than the last; what
+ * they do and cost lies on a straight line, which these figures are (`tests/casting.test.ts` holds
+ * them to it). The times and the shares are the maker's too, from its class pages (Runemaster and
+ * Spiritmaster); the names are ours.
+ *
+ * Intelligence makes a spell the stronger as an attribute does a weapon's blow (`attributeFactor`),
+ * and gives mana; dexterity makes it the faster.
+ */
+import { attributeFactor, SPREAD } from '../rules';
+import { build } from './build';
+import type { Build } from './build';
+import { ranksAt } from './guard';
+import { checkLevel, LEVELS } from './levels';
+import type { LineId } from './lines';
+import { CLASSES } from './sheets';
+import type { ClassId } from './sheets';
+
+export type SpellId =
+  'shardStrike' | 'shardBolt' | 'heavyStrike' | 'greatBolt' | 'slowingStrike' | 'drain';
+interface SpellRule {
+  name: string;
+  /** Seconds to cast it before dexterity. */
+  cast: number;
+  /**
+   * The line whose ranks give it: one has it only by training that line, from the class's level on
+   * (Niklas, 2026-12-27). Left out for a base spell, which comes as the level rises.
+   */
+  line?: LineId;
+  /** What it does (points): so much, and so much more for each level, or rank of its line. */
+  damage: readonly [flat: number, each: number];
+  /** How many times as far as `CASTING.range` it goes, and how long until the next (s). */
+  farther?: number;
+  waits?: number;
+  /** What it leaves on its target: this share of its speed, for so long (s). */
+  slows?: { factor: number; lasts: number };
+  /** The share of the damage that comes back to the caster as health, at the first rank and the last. */
+  drains?: readonly [first: number, last: number];
+}
+
+export const CASTING = {
+  /**
+   * How far a strike goes, between the bodies (m). The original's 1,500 of its units are over 60 m
+   * by its running speed and ours; with this a bolt, a quarter farther, still has its target
+   * within Tab's 40.
+   */
+  range: 30,
+  /** Dexterity over `plain` takes 1/`per` a point off a cast; over `most` no more. */
+  dexterity: { plain: 60, per: 600, most: 390 },
+  /** Mana: so much a level, and a point for each point of intelligence over `plain`. */
+  mana: { level: 5, plain: 50 },
+  /** What every spell costs for each level or rank it has, however hard it hits. */
+  costs: 0.64,
+} as const;
+
+export const SPELLS: Readonly<Record<SpellId, SpellRule>> = {
+  shardStrike: { name: 'Shard strike', cast: 2.6, damage: [4, 3.5] },
+  shardBolt: { name: 'Shard bolt', cast: 2, damage: [5, 4.95], farther: 1.25, waits: 20 },
+  heavyStrike: { name: 'Heavy strike', line: 'strikes', cast: 2.8, damage: [3.5, 4.4] },
+  greatBolt: {
+    name: 'Great bolt',
+    line: 'bolts',
+    cast: 2,
+    damage: [5, 6.4],
+    farther: 1.25,
+    waits: 20,
+  },
+  slowingStrike: {
+    name: 'Slowing strike',
+    line: 'binding',
+    cast: 2.8,
+    damage: [3.5, 3.6],
+    slows: { factor: 0.65, lasts: 30 },
+  },
+  drain: {
+    name: 'Draining strike',
+    line: 'strikes',
+    cast: 2.5,
+    damage: [3, 3.7],
+    drains: [0.7, 0.9],
+  },
+};
+
+/** The spells of a class, the base ones first, in the order an interface shows them. */
+const OF: Readonly<Partial<Record<ClassId, readonly SpellId[]>>> = {
+  mage: ['shardStrike', 'shardBolt', 'heavyStrike', 'greatBolt', 'slowingStrike'],
+  summoner: ['shardStrike', 'drain'],
+};
+/** What only a class has, and its base class has not (P-066). */
+const OF_THE_CLASS: readonly SpellId[] = ['shardBolt'];
+
+/** A spell as one of a class, level and people casts it. */
+export interface Spell {
+  id: SpellId;
+  name: string;
+  /** Seconds to cast it, and how far it goes (m). */
+  cast: number;
+  range: number;
+  /** The least and the most it does (points). */
+  damage: readonly [number, number];
+  mana: number;
+  /** Until it may be cast again after it is let go (s), where that takes longer than a cast. */
+  waits?: number;
+  slows?: { factor: number; lasts: number };
+  drains?: number;
+}
+
+/** The share of its time a cast takes with that much dexterity. */
+export function dexterityFactor(dexterity: number): number {
+  const { plain, per, most } = CASTING.dexterity;
+  return 1 - (Math.min(dexterity, most) - plain) / per;
+}
+
+/** The spells one of a class has by its level and by the line it trains. */
+export function spellsOf(of: Build): Spell[] {
+  const level = checkLevel(of.level);
+  const { intelligence, dexterity } = build(of).attributes;
+  const strong = attributeFactor(intelligence);
+  const all = ranksAt(of);
+  // The first rank of every line is a gift and gives nothing: one has the spells one trains.
+  const trained = (line: LineId) => ((all[line] ?? 0) > 1 ? all[line]! : 0);
+  return (OF[of.class] ?? []).flatMap((id): Spell[] => {
+    const { name, line, cast, damage, slows, drains, farther = 1, waits } = SPELLS[id];
+    if ((line || OF_THE_CLASS.includes(id)) && level < LEVELS.classAt) return [];
+    const reached = line ? trained(line) : level;
+    if (reached === 0) return [];
+    const mean = (damage[0] + damage[1] * reached) * strong;
+    const far = (reached - 1) / (LEVELS.most - 1);
+    return [
+      {
+        id,
+        name,
+        cast: cast * dexterityFactor(dexterity),
+        range: CASTING.range * farther,
+        damage: [mean * (1 - SPREAD), mean * (1 + SPREAD)],
+        mana: Math.max(1, Math.round(CASTING.costs * reached)),
+        ...(waits ? { waits } : {}),
+        ...(slows ? { slows } : {}),
+        ...(drains ? { drains: drains[0] + (drains[1] - drains[0]) * far } : {}),
+      },
+    ];
+  });
+}
+
+/** The most mana one has: none for who has no spell. */
+export function manaOf(of: Build): number {
+  if (!OF[of.class]) return 0;
+  const { level, plain } = CASTING.mana;
+  return of.level * level + Math.max(0, build(of).attributes.intelligence - plain);
+}
+
+/** Whether a class has _Quick Cast_ by a level: the two casters alone (Niklas, 2026-12-26). */
+export const quickCastAt = ({ class: id, level }: Build): boolean =>
+  CLASSES[id].abilities.some((a) => a.id === 'quickCast' && a.at[0] <= level);

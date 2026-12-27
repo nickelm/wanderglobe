@@ -26,7 +26,6 @@ export const LINES = {
   binding: line('Bindning', 'spells'),
   bolts: line('Pilar', 'spells'),
   companion: line('Följeslagare', 'spells'),
-  draining: line('Tappning', 'spells'),
   healing: line('Helande', 'spells'),
   strengthening: line('Styrkande', 'spells'),
   frid: line('Frid', 'spells'),
