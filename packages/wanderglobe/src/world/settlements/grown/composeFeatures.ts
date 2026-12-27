@@ -9,6 +9,7 @@ import type { Rng } from '../../../core/rng';
 import { NEAR, skirtOf, type DoorAnchor, type SignAnchor, type V3 } from './composeTypes';
 import { baysOf, facing, onRun, OUT, runOf, UP, type Draft, type Run } from './composeDraft';
 import { onSlope, spansOf, type Roofs } from './composeRoof';
+import { composeRuin } from './composeRuin';
 import { composeTerraces } from './composeTerraces';
 import { free, hole, porchId, standing, type MainDoor, type Walls } from './composeWalls';
 import { PORCH_ROOM } from './stylePack';
@@ -235,6 +236,7 @@ function leanTo(d: Draft): void {
   const r = d.rng.fork('lean-to parts');
   const run = runOf(main.levels[0]!, l.side);
   const foot = -Math.min(front, drop);
+  if (d.pack.massive) return shadeRow(d, l, run, foot, r);
   for (const b of baysOf(l.to - l.from, d.bay, false)) {
     const k = d.onWall(
       'lean-to-bay',
@@ -257,6 +259,20 @@ function leanTo(d: Draft): void {
         l.height,
       );
   }
+}
+
+/** A long shade of mats on one row of posts, one to each joint. */
+function shadeRow(d: Draft, l: LeanTo, run: Run, foot: number, r: Rng): void {
+  const bays = baysOf(l.to - l.from, d.bay, false);
+  const size = { height: l.height - foot, depth: l.depth };
+  for (const b of bays)
+    d.onWall('shade-bay', run, l.from + b.at, foot, { width: b.width, ...size }, r);
+  const posts = [
+    l.from + 0.12,
+    ...bays.slice(1).map((b) => l.from + b.at - b.width / 2),
+    l.to - 0.12,
+  ];
+  for (const s of posts) partSolids(d, d.onWall('shade-post', run, s, foot, size, r), 'post');
 }
 
 /** Dormers on the front slope, and one behind on a long house. */
@@ -467,6 +483,7 @@ function streetGear(d: Draft, w: Walls, r: Rng): void {
       }
     }
   }
+  yardGear(d, w);
   if (extras.includes('bench') && !d.shape.court && d.shape.front < 0.6) {
     const wide = d.part('bench-mud').info.size[0];
     const at = place(w, wide, near - 2.4, ['front']);
@@ -476,6 +493,32 @@ function streetGear(d: Draft, w: Walls, r: Rng): void {
         d.onWall('bench-mud', at.piece.run, at.s, -d.shape.front, { off: 0.04 }, r),
         'bench',
       );
+  }
+}
+
+/** Against the blind sides of an earthen house: a buttress of mud, a stack of brushwood. */
+function yardGear(d: Draft, w: Walls): void {
+  if (!d.pack.massive) return;
+  const r = d.rng.fork('yard');
+  const { drop, court } = d.shape;
+  for (const p of w.pieces) {
+    const [u, v, at] = [r.nextFloat(), r.nextFloat(), r.nextFloat()];
+    if (p.story || p.blank || p.inner || p.run.side === 'front' || p.run.length < 3) continue;
+    if (p.run.side === d.shape.stair?.side || p.run.side === d.shape.ladder?.side) continue;
+    // A court's walls stand on the lot's line at its sides.
+    const s = 0.9 + at * (p.run.length - 1.8);
+    if (p.run.side === 'back' && v < 0.3 && drop < 0.8) {
+      const { size } = d.part('fuel-stack').info;
+      if (!free(p, s - size[0] / 2, s + size[0] / 2)) continue;
+      p.taken.push([s - size[0] / 2, s + size[0] / 2]);
+      const k = d.onWall('fuel-stack', p.run, s, -drop, { off: size[2] / 2 + 0.12 }, r);
+      partSolids(d, k, 'fuel-stack');
+    } else if (u < 0.5 - 0.3 * d.house.wealth && !(court && p.run.side !== 'back')) {
+      if (!free(p, s - 0.45, s + 0.45)) continue;
+      p.taken.push([s - 0.45, s + 0.45]);
+      const size = { height: drop + p.level.h * (0.6 + 0.2 * v) };
+      partSolids(d, d.onWall('buttress-mud', p.run, s, -drop, size, r), 'buttress');
+    }
   }
 }
 
@@ -634,7 +677,12 @@ function hang(d: Draft, w: Walls, f: Features): void {
     const y = Math.min(top, 3.4) - info.size[1] * grow;
     let out = run.out;
     let k: number;
-    if (y >= 1.7) k = d.put(id, onRun(run, s, y, 0.05), facing(out), [grow, grow, grow], r);
+    if (d.pack.massive && door.piece.level.y0 !== 0) {
+      // On the pier of the court's gate, over everybody's heads.
+      const on = door.s + side * (door.width / 2 + 0.23);
+      const up = door.piece.level.y0 + 2.86 - info.size[1] * grow;
+      k = d.put(id, onRun(run, on, up, 0.1), facing(out), [grow, grow, grow], r);
+    } else if (y >= 1.7) k = d.put(id, onRun(run, s, y, 0.05), facing(out), [grow, grow, grow], r);
     else {
       // Under low eaves or beside a deep porch the sign has a post of its own, and faces the street.
       const off = Math.max(d.shape.roof.rule.eaves + 0.45, porch + 0.2);
@@ -680,6 +728,7 @@ function hang(d: Draft, w: Walls, f: Features): void {
     });
   }
   const lampId = 'lantern-bracket';
+  if (d.pack.massive && door.piece.level.h < 1.9) return;
   if (d.house.wealth > 0.35 || d.rule.interior || d.rule.extras.length > 0) {
     const { info } = d.part(lampId);
     const s = door.s - side * (doorWidth / 2 + 0.28);
@@ -761,7 +810,10 @@ export function composeFeatures(d: Draft, w: Walls, roofs: Roofs): Features {
   chimneys(d, f);
   const gate = d.shape.roof.rule.terrace && standing(d) ? composeTerraces(d, w, f) : null;
   hang(d, gate ? { ...w, door: gate } : w, f);
-  remains(d);
+  if (d.pack.massive && !standing(d)) {
+    const way = composeRuin(d, w);
+    if (way) f.doors.push(way.anchor);
+  } else remains(d);
   return f;
 }
 

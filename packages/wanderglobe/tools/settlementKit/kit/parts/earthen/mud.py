@@ -25,8 +25,9 @@ def heights(b, h):
 
 
 def splash(y, foot=True):
-    """Rain and dust: a ground floor is darker at its foot. Upper walls go on where it ends."""
-    return 0.78 + 0.24 * smooth(0, 0.9, y) if foot else 1.02
+    """A ground floor is a little darker at its foot, as light reaches it less; the dust and the damp
+    are the material's. Upper walls go on where it ends."""
+    return 0.94 + 0.08 * smooth(0, 0.9, y) if foot else 1.02
 
 
 def tone_of(b, foot=True, cell=0.55):

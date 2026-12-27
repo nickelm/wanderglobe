@@ -5,7 +5,7 @@
  */
 import { baysOf, type Bay, type Draft } from './composeDraft';
 import { massesOf } from './grammarMasses';
-import { broken, free, remains, standing, WALL_PART, type WallPiece } from './composeWalls';
+import { free, standing, WALL_PART, type WallPiece } from './composeWalls';
 
 /** The narrowest bay that takes a window (m), and how far a window keeps from what stands there. */
 const WINDOW_BAY = 1.7;
@@ -13,6 +13,8 @@ const BESIDE = 0.5;
 
 /** Lays every wall. Doors, shop fronts and stairs have taken their places before. */
 export function layMassive(d: Draft, pieces: WallPiece[]): void {
+  // What stands of a fallen house is laid by `composeRuin.ts`.
+  if (!standing(d)) return;
   const r = d.rng.fork('massive walls');
   const open = d.rng.fork('massive windows');
   const share = d.rule.windows ?? 0.6;
@@ -37,14 +39,18 @@ export function layMassive(d: Draft, pieces: WallPiece[]): void {
           : share * 0.35;
     for (const b of bays) {
       const draws = [open.nextFloat(), open.nextFloat()] as const;
-      const clear =
-        standing(d) && !p.blank && b.width >= WINDOW_BAY && free(p, b.at - BESIDE, b.at + BESIDE);
-      let part = wallOf(d, p, b, draws[1]);
+      const clear = !p.blank && b.width >= WINDOW_BAY && free(p, b.at - BESIDE, b.at + BESIDE);
+      let part = wallOf(p, b);
       if (clear && p.inner && p.story === 0 && draws[1] < arcade && b.width > 2.1)
         part = 'arcade-mud-bay';
       else if (clear && draws[0] < k)
         part = (p.story ? d.rule.upperWindow : undefined) ?? d.rule.window;
-      lay(d, p, b, part, r);
+      else if (clear && !p.inner && side !== 'front' && !p.story && draws[1] < 0.3)
+        // A blind side has at least a hole for the air.
+        part = 'wall-mud-vent-bay';
+      const size = { width: b.width, height: p.level.h };
+      const index = d.onWall(part, p.run, b.at, p.level.y0, size, r);
+      (p.laid ??= []).push({ ...b, index });
       if (part === 'arcade-mud-bay') niche(d, p, b, part);
     }
   }
@@ -71,19 +77,8 @@ function niche(d: Draft, p: WallPiece, b: Bay, part: string): void {
   d.solid('bench', 'block', run, b.at - half, b.at + half, -1.5, -0.9, 0, 0.42);
 }
 
-/** A blind bay: whole, half, or one whose plaster has come off. */
-function wallOf(d: Draft, p: WallPiece, b: Bay, draw: number): string {
-  // A narrow strip beside an opening is plastered with it.
-  if (p.level.kind === 'brick' && b.width > 1.6) return WALL_PART.brick;
+/** A blind bay, whole or half. Where its plaster has come off is the material's (`weathering.ts`). */
+function wallOf(p: WallPiece, b: Bay): string {
   if (p.story) return 'wall-mud-upper-bay';
-  if (b.half) return 'wall-mud-half';
-  const worn = d.house.state === 'abandoned' ? 0.5 : 0.13 * (1 - d.house.wealth);
-  return draw > 1 - worn ? 'wall-mud-worn-bay' : WALL_PART.mud;
-}
-
-function lay(d: Draft, p: WallPiece, b: Bay, part: string, r: Draft['rng']): void {
-  const share = remains(d, p.story, r);
-  if (share <= 0) return;
-  const clip = share < 1 ? broken(d, p, b, share, r) : [];
-  d.onWall(part, p.run, b.at, p.level.y0, { width: b.width, height: p.level.h }, r, { clip });
+  return b.half ? 'wall-mud-half' : WALL_PART.mud;
 }

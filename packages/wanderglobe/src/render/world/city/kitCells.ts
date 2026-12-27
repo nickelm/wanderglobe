@@ -134,6 +134,8 @@ export interface HouseShape {
   /** What its masonry stands under (build frame); absent, the record's rectangle. */
   base?: { x0: number; x1: number; z0: number; z1: number; top?: number };
   moss: number;
+  /** An earthen house's hash and neglect, 0..1, for its own material. */
+  earth?: { seed: number; neglect: number };
   /** The room one can enter, and what lights it. */
   room?: LitRoom | null;
 }
@@ -146,6 +148,8 @@ export interface HouseContext {
   /** The present year of its past. */
   year: number;
   kit: KitLibrary;
+  /** The finished ground at a plan's (x, y). */
+  ground?: GroundHeight;
 }
 
 /** Composes a house: the grammar's (`grammarModeler`, grownLayer.ts), or a stand-in. */
@@ -316,7 +320,7 @@ const PROP_SINK = [0.12, 0.3, 1.2] as const;
 
 /** One cell being built: `step` does a little and says whether more is left. */
 export class CellJob {
-  readonly writer = new CellWriter();
+  readonly writer: CellWriter;
   /** Instances by pool key: the part, its level and their floats. */
   readonly instances = new Map<string, { part: string; lod: number; floats: number[] }>();
   private house = 0;
@@ -329,7 +333,12 @@ export class CellJob {
     readonly src: CellSource,
     readonly cell: Cell,
     readonly version: number,
-  ) {}
+  ) {
+    const { level } = cell;
+    this.writer = new CellWriter(
+      !!src.pack?.massive && level !== Level.Paving && level !== Level.Plants,
+    );
+  }
 
   /** Builds the next piece of a house, masonry, paving or batch of props. False once all is built. */
   step(): boolean {
@@ -370,7 +379,8 @@ export class CellJob {
       late: shape.late ?? 1,
       seed: house.seed,
       soot: shape.soot,
-      moss: shape.moss,
+      moss: shape.earth ? shape.earth.neglect : shape.moss,
+      ...(shape.earth ? { earth: { house: basis, ...shape.earth } } : {}),
     };
     yield;
     for (const piece of shape.shell(level)) {
@@ -540,6 +550,12 @@ export class CellJob {
           { name: 'kitColor', array: packed.kitColor },
           { name: 'kitUv', array: packed.kitUv },
           { name: 'kitId', array: packed.kitId },
+          ...(packed.kitEarth && packed.kitWear
+            ? [
+                { name: 'kitEarth', array: packed.kitEarth },
+                { name: 'kitWear', array: packed.kitWear },
+              ]
+            : []),
         ],
         index: packed.index,
       });

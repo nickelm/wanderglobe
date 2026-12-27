@@ -65,6 +65,8 @@ export interface PartPlacement {
   lods: number;
   /** Indices into `HouseBuild.clips`: the part is cut by each. */
   clip?: number[];
+  /** A massive wall under a row of roof poles: the width of the bay they are laid out in (m). */
+  poles?: number;
   /** The point of a rigid part that stays on the bent wall or roof, in its own scaled frame. */
   about?: V3;
 }
@@ -89,6 +91,8 @@ export interface Face {
   both?: boolean;
   /** Light on it relative to open air (baked). */
   shade?: number;
+  /** A normal per corner, where neighbors are to look like one round surface. */
+  normals?: number[];
 }
 
 /** A plain box built in code: beams, furniture, shafts. */
@@ -141,6 +145,8 @@ export interface MassBox {
   top: number;
   /** What most of its walls are made of. */
   wall: Slot;
+  /** Its walls are mud brick, plastered once if ever. */
+  brick?: true;
 }
 
 /** What a body finds inside an enterable house. */
@@ -249,6 +255,10 @@ export interface HouseBuild {
   court?: { x0: number; x1: number; z0: number; z1: number; floor: number };
   /** The stair outside up to the terrace on a roof. */
   stair?: HouseStair;
+  /** The ladders to its terraces, from the ground or from a lower one. */
+  ladders?: HouseStair[];
+  /** Fallen: its walls are what `outside` holds, and its blocks stop nobody. */
+  fallen?: true;
   /** Open rooms in the blocks' walls. */
   niches?: HouseNiche[];
   /** Whether its front is open under a lean-to, for the street to look into. */

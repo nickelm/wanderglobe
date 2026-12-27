@@ -262,6 +262,21 @@ export function stageStreet(id: string, surface: GrownStreet['surface'] = 'dirt'
       x += h.halfLength + 0.5 + 0.9 * hash01(i, 2);
     }
   });
+  // Behind the second row: two fallen houses, a poor one with an open court and three in one row.
+  const apart = (type: HouseType, x: number, seed: number, o: Partial<House>) => {
+    const i = houses.length;
+    const h = sampleHouse(pack, type, seed, o);
+    const y = BEHIND + h.halfWidth;
+    const z = roll(x, BEHIND);
+    const own = { id: `stage/building/${i}`, plot: i, x: x + h.halfLength, y, angle: 0 };
+    houses.push({ ...h, ...own, floorZ: z + 0.3, frontZ: z, lowZ: Math.min(z, roll(x, y)) });
+    return x + 2 * h.halfLength;
+  };
+  let next = apart('farmhouse', 20, 5, { state: 'ruined' }) + 4;
+  next = apart('cottage', next, 3, { state: 'burnt' }) + 5;
+  next = apart('farmhouse', next, 9, { wealth: 0.12 }) + 5;
+  for (const [k, type] of (['townhouse', 'cottage', 'townhouse'] as const).entries())
+    next = apart(type, next, 31 + k, { partyLeft: k > 0, partyRight: k < 2 });
   // The layer hides a far cell that lies wholly before its band, and with it the shadows its shells
   // cast; a shed in each quarter, out of the pictures, keeps the cells wide enough.
   for (const [x, y] of [
@@ -279,6 +294,9 @@ export function stageStreet(id: string, surface: GrownStreet['surface'] = 'dirt'
   for (let x = -96; x <= 96; x += 6) points.push(x, wind(x));
   return planOfParts({ houses, lanterns, streets: [{ points, halfWidth: HALF, surface }] }, id);
 }
+
+/** Where the stage's further houses front the open ground behind its street (y, m). */
+export const BEHIND = -78;
 
 /** A point of a house's build frame on the plan. */
 export function planPoint(h: House, x: number, z: number): [number, number] {
@@ -337,6 +355,8 @@ export class KitStage {
     private readonly ground: (x: number, y: number) => number = roll,
     /** What the plain is covered with: grass, or bare earth. */
     private readonly cover: 'leaf' | 'earth' = 'leaf',
+    /** Texels a side of the earthen surfaces' textures. */
+    earthTexels = 512,
   ) {
     this.level = ground(0, 0);
     renderer.toneMapping = AgXToneMapping;
@@ -346,7 +366,12 @@ export class KitStage {
     this.lighting.objectShadow = (p, n, r, o) => this.shadow.visibility(p, n, r, o);
     this.scene.backgroundNode = this.lighting.atmosphere.skyNode();
     // The place has weather of its own only for the impostors: no snow on the stage.
-    this.layer = new GrownLayer(this.lighting, { land: this.land, climate: this.climate });
+    this.layer = new GrownLayer(
+      this.lighting,
+      { land: this.land, climate: this.climate },
+      null,
+      earthTexels,
+    );
     this.layer.lanternLights = this.lanterns;
     this.effects = new EffectsSystem(this.lighting, PLANET_RADIUS);
     this.effects.groundAt = () => this.level;

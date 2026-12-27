@@ -27,6 +27,7 @@ import type { GrownPlan, Prop } from '../src/world/settlements/grown/types';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
 import {
+  BEHIND,
   KitStage,
   planOfParts,
   planPoint,
@@ -83,6 +84,38 @@ function streetShots(plan: GrownPlan): { shots: typeof TOWN; people: number[] } 
   /** A view's point: its height over the plain. */
   const over = ([x, y, z]: [number, number, number], up = 0) =>
     [x, y, z + up - roll(x, y)] as [number, number, number];
+  // From near by: a wall, a door, a corner, a ladder, and what stands behind the street.
+  for (const h of plan.grown.houses) {
+    const b = composeHouse(h, PACKS[PACK]!, manifest, plan.grown.past.stone);
+    const behind = h.y > BEHIND && h.y < BEHIND + 20 && h.x < 150;
+    const near = (name: string, from: readonly number[], to: readonly number[], fov = 50) => {
+      if (!shots[name]) both(name, { from: over(spot(h, from)), to: over(spot(h, to)), fov });
+    };
+    const door = b.doors.find((d) => d.main)!;
+    const z = h.halfWidth;
+    if (behind && b.fallen) {
+      const name = h.state === 'burnt' ? 'burnt' : 'ruin';
+      near(name, [-h.halfLength * 0.9, 2.3, z + 4.2], [h.halfLength * 0.15, 0.5, z - 3], 62);
+    } else if (behind && b.court) {
+      near('open', [door.at[0] - 2.4, 1.6, z + 5], [door.at[0] + 0.5, 0.9, 0], 62);
+    } else if (behind) near('row', [-h.halfLength - 2, 1.9, z + 9], [h.halfLength + 3, 2.2, z], 60);
+    if (behind || !b.masses.length) continue;
+    if (h.type === 'cottage') {
+      near('door', [door.at[0] + 0.9, 1.6, z + 2.4], [door.at[0], 1.25, z]);
+      near('wall', [h.halfLength - 1.5, 1.6, z + 2], [h.halfLength - 2.3, 1.3, z]);
+      near('corner', [h.halfLength + 1.1, 1.7, z + 2], [h.halfLength - 0.5, 1.2, z - 0.4]);
+    }
+    const up = b.ladders?.[0];
+    if (up) {
+      const [f, t] = [up.foot, up.terrace];
+      const [ox, oz] = [Math.sign(f[0] - t[0]), Math.sign(f[2] - t[2])];
+      const across = Math.abs(f[0] - t[0]) > Math.abs(f[2] - t[2]);
+      const eye = across
+        ? [f[0] + ox * 1.8, f[1] + 1.7, f[2] + 2.4]
+        : [f[0] + 2.4, f[1] + 1.7, f[2] + oz * 1.8];
+      near(f[1] > 1 ? 'ladder2' : 'ladder', eye, [t[0], (f[1] + t[1]) / 2 + 0.2, t[2]], 62);
+    }
+  }
   let roofed = false;
   for (const h of plan.grown.houses) {
     const b = composeHouse(h, PACKS[PACK]!, manifest, plan.grown.past.stone);
@@ -328,6 +361,7 @@ it('renders the kit', async () => {
     process.env.POST !== '0',
     site?.ground,
     own ? 'earth' : 'leaf',
+    Number(process.env.EARTH ?? 512),
   );
   stage.camera.aspect = W / H;
   const found = process.env.KIT === '0' ? null : readKit(PACK);
@@ -355,6 +389,18 @@ it('renders the kit', async () => {
     stage.draw();
     stage.draw();
     await gpu.finish();
+    // `TIME=n`: the draw's time over n frames, the GPU's work with it.
+    const times: number[] = [];
+    for (let i = 0; i < Number(process.env.TIME ?? 0); i++) {
+      const t1 = performance.now();
+      stage.draw();
+      await gpu.finish();
+      times.push(performance.now() - t1);
+    }
+    if (times.length) {
+      times.sort((a, b) => a - b);
+      console.log(`${name}: a frame takes ${times[times.length >> 1]!.toFixed(1)} ms (median)`);
+    }
     const file = join(OUT, `kit-${name}.png`);
     writeFileSync(file, encodePng(W, H, await head.readRgb()));
     const s = stage.layer.stats;

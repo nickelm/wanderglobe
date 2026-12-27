@@ -18,7 +18,8 @@ GROUPS = {
 # The families of each kit. A build loads one kit's alone, so that two kits may use one part id.
 KITS = {
     "medieval-north": [m for g in GROUPS.values() for m in g],
-    "earthen-courts": ["earthen.walls", "earthen.openings", "earthen.roofs", "earthen.court", "earthen.trade"],
+    "earthen-courts": ["earthen.walls", "earthen.openings", "earthen.roofs", "earthen.court", "earthen.trade",
+                       "earthen.yard"],
 }
 
 

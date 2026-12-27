@@ -175,7 +175,7 @@ const SPEC = {
 };
 
 /** A body among a house's solids on level ground, and how it walks to a point of the build frame. */
-function walker(house: House, b: HouseBuild) {
+function walker(house: House, b: HouseBuild, spec = SPEC, pace = 0.045) {
   const list = houseSolids(house, b).map((s) => {
     const at = dir(s.x, s.y);
     const long = dir(s.x + Math.cos(s.angle), s.y + Math.sin(s.angle))
@@ -197,7 +197,7 @@ function walker(house: House, b: HouseBuild) {
     ],
   });
   const spot = (x: number, z: number) => dir(house.x + x, house.y - z);
-  const body = new KinematicBody(R, { height: () => house.frontZ! }, SPEC);
+  const body = new KinematicBody(R, { height: () => house.frontZ! }, spec);
   body.obstacles = field;
   field.follow(body);
   body.place(spot(0, house.halfWidth + 6));
@@ -210,7 +210,7 @@ function walker(house: House, b: HouseBuild) {
       const way = to.clone().sub(body.spot);
       const long = way.length() * R;
       if (long < 0.04) break;
-      const step = body.step(way.scale(Math.min(1, 0.045 / long) * R), 1 / 60);
+      const step = body.step(way.scale(Math.min(1, pace / long) * R), 1 / 60);
       if (step.contact) met = step.contact.what;
     }
     return { short: to.distanceTo(body.spot) * R, y: body.height - house.floorZ, met };
@@ -290,6 +290,7 @@ describe('a body in an earthen house', () => {
         const inside = w.go(gate.at[0], gate.at[2] - 1.6);
         expect(inside.short, `${type} ${n}: ${inside.met}`).toBeLessThan(0.1);
         expect(inside.y, `${type} ${n}`).toBeCloseTo(b.court!.floor, 1);
+        // A low wall stops it as a high one does.
         const wall = buildSolids(b)
           .filter((s) => s.what === 'court wall' && s.halfX > 1 && s.z > h.halfWidth - 1)
           .sort((p, q) => q.halfX - p.halfX)[0]!;
@@ -335,6 +336,88 @@ describe('a body in an earthen house', () => {
       }
     expect(bad).toEqual([]);
     expect(stairs).toBeGreaterThan(80);
+  });
+
+  it('walks up every ladder to its terrace and down again, slowly and at a run', () => {
+    const bad: string[] = [];
+    const from = { ground: 0, terrace: 0 };
+    for (const type of TYPES)
+      for (let n = 0; n < 24; n++) {
+        const h = sampleHouse(earth, type, n);
+        const b = compose(h);
+        for (const l of b.ladders ?? []) {
+          from[l.foot[1] > 1 ? 'terrace' : 'ground']++;
+          for (const [probe, pace] of [
+            [0.3, 0.03],
+            [0.6, 0.1],
+          ] as const) {
+            const w = walker(h, b, { ...SPEC, probe }, pace);
+            w.place(l.foot[0], l.foot[2], l.foot[1] + 0.05);
+            const on = w.go(l.terrace[0], l.terrace[2]);
+            if (on.short > 0.1 || Math.abs(on.y - l.terrace[1]) > 0.06)
+              bad.push(`${type} ${n}: up ${on.short.toFixed(2)} at ${on.y.toFixed(2)} (${on.met})`);
+            const down = w.go(l.foot[0], l.foot[2]);
+            if (down.short > 0.1 || Math.abs(down.y - l.foot[1]) > 0.25)
+              bad.push(`${type} ${n}: down ${down.short.toFixed(2)} at ${down.y.toFixed(2)}`);
+          }
+        }
+      }
+    expect(bad).toEqual([]);
+    expect(from.ground).toBeGreaterThan(60);
+    expect(from.terrace).toBeGreaterThan(20);
+  });
+
+  it('comes into open courts without a door, more of them poor, some behind low walls', () => {
+    const ways = { gate: 0, open: 0, low: 0 };
+    const share = [0, 0];
+    for (const type of ['farmhouse', 'shrine', 'hall'] as const)
+      for (let n = 0; n < 40; n++) {
+        const h = { ...sampleHouse(earth, type, n), wealth: n % 2 ? 0.9 : 0.1 };
+        const b = compose(h);
+        const gate = b.doors.find((d) => d.main)!;
+        const leaves = b.parts.some((p) => p.part === 'gate-mud');
+        ways[leaves ? 'gate' : 'open']++;
+        if (!leaves) share[n % 2]!++;
+        const wall = b.outside.find((s) => s.what === 'court wall' && s.halfX > 0.6)!;
+        if (wall.top - b.court!.floor < 1.5) ways.low++;
+        const w = walker(h, b);
+        w.go(gate.at[0], h.halfWidth + 3);
+        const inside = w.go(gate.at[0], gate.at[2] - 1.6);
+        expect(inside.short, `${type} ${n}: ${inside.met}`).toBeLessThan(0.1);
+        expect(inside.y, `${type} ${n}`).toBeCloseTo(b.court!.floor, 1);
+      }
+    expect(ways.gate).toBeGreaterThan(15);
+    expect(ways.open).toBeGreaterThan(40);
+    expect(ways.low).toBeGreaterThan(8);
+    expect(share[0]).toBeGreaterThan(share[1]!);
+  });
+
+  it('walks into a ruin where its door was, and is stopped by its stumps', () => {
+    let stopped = 0;
+    for (const type of TYPES)
+      for (const state of ['burnt', 'ruined'] as const)
+        for (let n = 0; n < 4; n++) {
+          const h = sampleHouse(earth, type, n, { state });
+          const b = compose(h);
+          const name = `${type} ${state} ${n}`;
+          expect(
+            b.parts.some((p) => /^(wall|door|gate|parapet)-/.test(p.part)),
+            name,
+          ).toBe(false);
+          const way = b.doors.find((d) => d.main)!;
+          const w = walker(h, b);
+          w.go(way.at[0], h.halfWidth + 3);
+          const inside = w.go(way.at[0], way.at[2] - 1.1);
+          expect(inside.short, `${name}: ${inside.met}`).toBeLessThan(0.5);
+          const high = b.outside
+            .filter((s) => s.what === 'ruin' && s.halfX > s.halfZ && s.z > h.halfWidth - 0.7)
+            .find((s) => s.top > 1);
+          if (!high) continue;
+          w.place(high.x, h.halfWidth + 3);
+          const out = w.go(high.x, h.halfWidth - 1.5);
+          if (out.met === 'ruin' || out.met === 'heap') stopped++;
+        }
+    expect(stopped).toBeGreaterThan(40);
   });
 
   it('goes into the open rooms of an arcade as far as they are drawn', () => {

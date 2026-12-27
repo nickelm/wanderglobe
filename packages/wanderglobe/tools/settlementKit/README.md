@@ -218,7 +218,9 @@ It differs from the northern kit in this:
 - **Corners are round.** Wall runs stop `CORNER` (0.35 m) before an outer corner, and `corner-post`, `corner-upper`, `plinth-corner` and a parapet's corner fill it, their origin on the corner itself.
 - **Walls swell at the foot** by `FLARE` (0.1 m) over 1.1 m. Every bay has its joint vertices at the heights of `mud.heights`, so any two meet.
 - **One slot for all masonry.** Mud is `plaster`; `stone` would take the color of the settlement's rock.
-- **The stair, roofs and court floor** are drawn by the grammar (`composeTerraces.ts`), not by parts.
+- **Every wall bay is plain plaster.** Cracks, straw, streaks and brick showing through are the shader's (`src/render/world/city/earthMaterial.ts`), from tiles that `src/workers/earthKit.ts` bakes at run time, so no bay repeats a patch.
+- **The stair, roofs, court floor and a ruin's stumps** are drawn by the grammar (`composeTerraces.ts`, `composeRuin.ts`), not by parts.
+- **`yard` holds what stands about**: the ladder and its sill, the open arch, the heap at a ruin's foot, a buttress, stacked fuel, a drying line, and the shade's bay and single post.
 
 | Module     | Part                      | Size (m)          | Triangles  |
 | ---------- | ------------------------- | ----------------- | ---------- |
@@ -254,8 +256,15 @@ It differs from the northern kit in this:
 | `walls`    | plinth-bay                | 2.4 × 0.6 × 0.45  | 16/4/2     |
 | `walls`    | plinth-corner             | 0.35 × 0.6 × 0.35 | 8/4/2      |
 | `walls`    | plinth-tall-bay           | 2.4 × 2.4 × 0.45  | 16/4/2     |
-| `walls`    | wall-brick-bay            | 2.4 × 3 × 0.45    | 552/24/2   |
 | `walls`    | wall-mud-bay              | 2.4 × 3 × 0.45    | 32/8/2     |
 | `walls`    | wall-mud-half             | 1.2 × 3 × 0.45    | 16/4/2     |
 | `walls`    | wall-mud-upper-bay        | 2.4 × 2.8 × 0.45  | 32/8/2     |
-| `walls`    | wall-mud-worn-bay         | 2.4 × 3 × 0.45    | 168/16/2   |
+| `yard`     | buttress-mud              | 0.8 × 2.4 × 0.62  | 35/9/5     |
+| `yard`     | drying-line               | 2.8 × 1.75 × 0.34 | 220/48/6   |
+| `yard`     | fuel-stack                | 1.6 × 0.8 × 0.62  | 310/120/10 |
+| `yard`     | gate-arch-mud             | 2.4 × 2.9 × 0.6   | 398/122/34 |
+| `yard`     | heap-mud                  | 1.7 × 0.5 × 1.7   | 107/21/4   |
+| `yard`     | ladder-poles              | 0.56 × 4 × 1.72   | 284/46/2   |
+| `yard`     | ladder-sill               | 0.9 × 0.12 × 0.42 | 60/48/2    |
+| `yard`     | shade-bay                 | 2.4 × 2.4 × 2.4   | 300/60/4   |
+| `yard`     | shade-post                | 0.18 × 2.4 × 2.4  | 48/8/2     |

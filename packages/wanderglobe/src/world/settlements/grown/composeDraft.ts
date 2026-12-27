@@ -7,6 +7,7 @@ import type { KitManifest } from './kitManifest';
 import type { HouseRule, Slot, StylePack } from './stylePack';
 import type { House } from './types';
 import { partOf, type GrammarPart } from './grammarParts';
+import type { Ladder } from './composeLadders';
 import type { Rect, Shape, Side } from './grammarMasses';
 import {
   BOTH,
@@ -120,6 +121,10 @@ export class Draft {
   readonly stands: HouseStand[] = [];
   stair: HouseStair | null = null;
   readonly niches: HouseNiche[] = [];
+  /** Ladders set on a massive house, the ways up them, and what stands on its roofs. */
+  readonly ladders: Ladder[] = [];
+  readonly climbs: HouseStair[] = [];
+  readonly onRoof: { mass: number; x: number; z: number; r: number }[] = [];
 
   constructor(
     readonly house: House,

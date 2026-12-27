@@ -3912,10 +3912,16 @@ World track, unscheduled (D-1289). First a cover: rock models along the wedge's 
 
 World track, after WP-2.202 (P-069, D-1263, D-1264). The first half of the earthen kit in `tools/settlementKit/`, a second GLB in `assets/kits/`, and what the house grammar lacks: courts, roof terraces and domes. _Done when_ Niklas approves the look from pictures of a street of houses on a stage, before any town is planned with it, and the northern houses are the same byte for byte.
 
-**Status 2026-12-27: general look approved, second round under way** (D-1268): worn and dusty surface detail, ladders to the roofs, courts with an open entrance, and ruins that break down as earth does. `src/data/settlements/earthen-courts.*.json` and `assets/kits/earthen-courts.glb` (37 parts, 0.7 MB) are a second pack that no style chooses. The grammar has courts, terraces with a stair, and domes, each asked for by the pack's data. The northern GLB rebuilds to the same bytes, and the fingerprints of its composed houses, meshes and solids and of the recorded plans are the same as before. A body walks in tests from the street through the gate and up the stair on to the terrace. `PACK=earthen-courts` with `tools/grownKit.preview.ts` renders the street.
+**Status 2026-12-27: second round built, waiting for sign-off** (D-1268). The general look was approved after the first round. `src/data/settlements/earthen-courts.*.json` and `assets/kits/earthen-courts.glb` (44 parts, 0.8 MB) are a second pack that no style chooses. The grammar has courts, terraces with a stair, and domes, each asked for by the pack's data. The second round adds:
 
-- **Left.** No rooms behind the doors. Burnt and ruined houses still break down as the northern ones do, into thin walls with timber posts and open corners, and lose their court walls; an earthen ruin of thick, melted stumps is not made. The pack's layout is the northern one with narrower lanes and other plots, for WP-2.210 to replace.
-- **Found.** The layer hides a far cell that lies wholly nearer than its band, and with it the shadows its shells cast: a small settlement seen from within has no house shadows. The stage goes round it with a shed in each quarter; the layer is unchanged.
+- **A worn, dusty surface** (`workers/earthKit.ts`, `render/world/city/earthMaterial.ts`, `world/settlements/grown/weathering.ts`): five tiles baked by code and per-vertex wear, more or less of it by the house's wealth, state and seed. A phone gets smaller tiles without relief (`earthTexels`).
+- **Ladders** (`composeLadders.ts`) to roofs without a stair and from terrace to terrace, walked on a hidden flight of floors, since no body climbs.
+- **Open courts**: an arch or a plain gap without leaves, low walls, and gates that stand open.
+- **Ruins** (`composeRuin.ts`): melted stumps and heaps, with solids to match.
+
+The northern GLB, houses, solids, plans and pictures are unchanged. In tests a body walks from the street through the gate and into open courts, up the stair and the ladders and down again, and into ruins. `PACK=earthen-courts` with `tools/grownKit.preview.ts` renders the street and what stands behind it (`SHOTS=wall,door,corner,ladder,open,row,ruin,burnt`).
+
+- **Left.** No rooms behind the doors. The cost of the surface is measured on a software renderer only. The pack's layout is the northern one with narrower lanes and other plots, for WP-2.210 to replace.
 
 ### WP-2.210 Earthen courts: the towns
 

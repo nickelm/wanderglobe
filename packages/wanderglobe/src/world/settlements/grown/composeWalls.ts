@@ -36,6 +36,8 @@ export interface WallPiece {
   blank: boolean;
   /** Whole bays of a massive wall that hold an opening, by their middle along the run. */
   holes: { s: number; width: number; part: string; index: number }[];
+  /** The bays a massive wall was laid in, and the part in each. */
+  laid?: (Bay & { index: number })[];
   /** It looks on its house's own court. */
   inner: boolean;
 }
@@ -160,7 +162,7 @@ export const WALL_PART: Record<Level['kind'], string> = {
   log: 'wall-log-bay',
   stone: 'wall-stone-bay',
   mud: 'wall-mud-bay',
-  brick: 'wall-brick-bay',
+  brick: 'wall-mud-bay',
 };
 
 /** The part that fills a bay, and the width it was made for. */
@@ -305,15 +307,8 @@ function roundCorners(d: Draft): void {
           if (!bareCorner(all, mass, sx, sz, l.y0 + 0.1)) continue;
           const at = (y: number): V3 => [sx > 0 ? l.x1 : l.x0, y, sz > 0 ? l.z1 : l.z0];
           const id = story ? 'corner-upper' : 'corner-post';
-          const share = standing(d) ? 1 : story ? 0 : r.range(0.3, 0.9);
-          if (share > 0)
-            d.put(
-              id,
-              at(l.y0),
-              cornerTurn(sx, sz),
-              [1, (l.h * share) / d.part(id).info.size[1], 1],
-              r,
-            );
+          if (standing(d))
+            d.put(id, at(l.y0), cornerTurn(sx, sz), [1, l.h / d.part(id).info.size[1], 1], r);
           if (story) continue;
           const { drop } = d.shape;
           const foot = d.part('plinth-corner').info.size[1];
@@ -607,7 +602,8 @@ function mainDoor(d: Draft, pieces: WallPiece[]): MainDoor | null {
 /** Sets a whole bay with an opening in a massive wall; returns its placement. */
 export function hole(d: Draft, p: WallPiece, s: number, part: string, r: Rng): number {
   const width = d.part(part).info.size[0];
-  const index = d.onWall(part, p.run, s, p.level.y0, { height: p.level.h }, r);
+  // A fallen house has a breach there.
+  const index = standing(d) ? d.onWall(part, p.run, s, p.level.y0, { height: p.level.h }, r) : -1;
   p.holes.push({ s, width, part, index });
   p.taken.push([s - width / 2, s + width / 2]);
   return index;

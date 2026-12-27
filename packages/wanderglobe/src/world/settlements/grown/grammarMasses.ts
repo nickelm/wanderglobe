@@ -6,7 +6,7 @@
  */
 import * as exact from '../../../core/exact';
 import type { Rng } from '../../../core/rng';
-import { terraced, type Court, type Dome, type Stair } from './grammarCourts';
+import { terraced, type Court, type Dome, type Stair, type YardLadder } from './grammarCourts';
 import type { HouseRule, RoofMaterial, RoofRule, StylePack, WallKind } from './stylePack';
 import type { House } from './types';
 
@@ -75,6 +75,8 @@ export interface Shape {
   /** The rectangle all blocks of a flat-roofed house stand in. */
   foot?: Rect;
   stair: Stair | null;
+  /** The ladder on the strip left for it behind a house without a stair. */
+  ladder?: YardLadder;
   domes: Dome[];
   bay: RoundBay | null;
   leanTo: LeanTo | null;

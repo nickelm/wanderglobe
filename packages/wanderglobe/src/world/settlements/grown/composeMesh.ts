@@ -18,6 +18,7 @@ import {
 import type { KitManifest } from './kitManifest';
 import type { RoofMaterial, Slot } from './stylePack';
 import type { House } from './types';
+import { WEAR, type Weathering } from './weathering';
 import { rotate, unit, warpNormal, warpRigid, wave, type Quat } from './warp';
 
 /** A part's triangles in its own frame: a kit's `KitMesh` is one. */
@@ -42,9 +43,13 @@ export interface HouseMesh extends PartGeometry {
   tint: Uint8Array;
   /** A byte per vertex that is the same over one part: which panes light up, how a board wears. */
   hash: Uint8Array;
+  /** What the weather left at each vertex (`WEAR`), where it was asked for. */
+  wear?: Float32Array;
 }
 
 export interface MeshOptions {
+  /** The house's weathering, for a pack whose material shows it. */
+  weathering?: Weathering;
   /** Merge the rigid details (doors, windows, chimneys, signs) as well. Default true. */
   details?: boolean;
   /** Draw the inside of an enterable house. Default false. */
@@ -66,9 +71,14 @@ class Writer {
   slot = new Uint8Array(4096);
   tint = new Uint8Array(3 * 4096);
   hash = new Uint8Array(4096);
+  wear: Float32Array | null;
   index = new Uint32Array(3 * 4096);
   n = 0;
   t = 0;
+
+  constructor(readonly weathering: Weathering | null = null) {
+    this.wear = weathering ? new Float32Array(WEAR.stride * 4096) : null;
+  }
 
   reserve(vertices: number, indices: number): void {
     const need = this.n + vertices;
@@ -86,6 +96,7 @@ class Writer {
       this.slot = grow(this.slot, size);
       this.tint = grow(this.tint, size * 3);
       this.hash = grow(this.hash, size);
+      if (this.wear) this.wear = grow(this.wear, size * WEAR.stride);
     }
     if (this.t + indices > this.index.length) {
       const b = new Uint32Array(Math.max(this.t + indices, this.index.length * 2));
@@ -105,6 +116,7 @@ class Writer {
       tint: this.tint.slice(0, n * 3),
       hash: this.hash.slice(0, n),
       index: this.index.slice(0, t),
+      ...(this.wear ? { wear: this.wear.slice(0, n * WEAR.stride) } : {}),
     };
   }
 }
@@ -239,6 +251,7 @@ function emit(
   tints: readonly (readonly number[])[],
   hash: number,
   bend: boolean,
+  part: PartPlacement | null = null,
 ): void {
   const n = m.slot.length;
   if (n === 0) return;
@@ -248,6 +261,12 @@ function emit(
     N[0] = m.v[o + 3]!;
     N[1] = m.v[o + 4]!;
     N[2] = m.v[o + 5]!;
+    if (w.weathering) {
+      P[0] = m.v[o]!;
+      P[1] = m.v[o + 1]!;
+      P[2] = m.v[o + 2]!;
+      w.weathering.at(part, P, N, m.v[o + 6]!, w.wear!, (w.n + i) * WEAR.stride);
+    }
     if (bend) warpNormal(b.warp, m.v[o]!, m.v[o + 1]!, m.v[o + 2]!, N, OP, ON);
     const k = w.n + i;
     for (let c = 0; c < 3; c++) {
@@ -283,7 +302,7 @@ export function meshHouse(
   lod: number,
   o: MeshOptions = {},
 ): HouseMesh {
-  const w = new Writer();
+  const w = new Writer(o.weathering ?? null);
   const bit = 1 << lod;
   const colors = SLOTS.map((s) => rgbOf(b.colors[s]));
   const part = (p: PartPlacement, details = o.details): void => {
@@ -294,7 +313,7 @@ export function meshHouse(
     const hash = p.seed & 255;
     if (lod >= 2) {
       const far = farDetail(p, o.kit ?? null);
-      if (far) emit(w, b, far, tints, hash, true);
+      if (far) emit(w, b, far, tints, hash, true, p);
       return;
     }
     if (!(p.lods & bit)) return;
@@ -309,7 +328,7 @@ export function meshHouse(
     }
     let m = loosen(geometry, p);
     for (const c of p.clip ?? []) m = cutBy(m, b.clips[c]!.n, b.clips[c]!.d);
-    emit(w, b, m, tints, hash, true);
+    emit(w, b, m, tints, hash, true, p);
   };
   for (const p of b.parts) part(p);
   for (const f of b.faces) if (f.lods & bit) emitFace(w, b, f, colors);
@@ -363,10 +382,11 @@ function emitFace(w: Writer, b: HouseBuild, f: Face, colors: number[][]): void {
   // Boards run their grain along u: up a wall.
   const upright = f.slot === 'board' && Math.abs(normal[1]) < 0.5;
   const m: Loose = { v: [], slot: [], index: [] };
-  const put = (p: V3): number => {
+  const put = (p: V3, own?: number[]): number => {
     const du = (p[0] - p0[0]) * u[0] + (p[1] - p0[1]) * u[1] + (p[2] - p0[2]) * u[2];
     const dv = (p[0] - p0[0]) * v[0] + (p[1] - p0[1]) * v[1] + (p[2] - p0[2]) * v[2];
-    m.v.push(...p, ...normal, shade, shade, shade, upright ? dv : du, upright ? du : dv);
+    const at = own ? [own[0]!, own[1]!, own[2]!] : normal;
+    m.v.push(...p, ...at, shade, shade, shade, upright ? dv : du, upright ? du : dv);
     m.slot.push(slot);
     return m.slot.length - 1;
   };
@@ -393,7 +413,7 @@ function emitFace(w: Writer, b: HouseBuild, f: Face, colors: number[][]): void {
         m.index.push(k, k + 1, k + nu + 2, k, k + nu + 2, k + nu + 1);
       }
   } else {
-    for (let i = 0; i < n; i++) put(at(i));
+    for (let i = 0; i < n; i++) put(at(i), f.normals?.slice(i * 3, i * 3 + 3));
     for (let i = 2; i < n; i++) m.index.push(0, i - 1, i);
   }
   if (f.both) {

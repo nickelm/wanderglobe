@@ -10,6 +10,16 @@ import { FAR, skirtOf, type V3 } from './composeTypes';
 import { baysOf, facing, onRun, OUT, runOf, type Draft, type Run } from './composeDraft';
 import { partSolids, steps, type Features } from './composeFeatures';
 import {
+  clearOnRoof,
+  covered,
+  ladderGaps,
+  ladderReach,
+  mark,
+  setLadder,
+  upperLadders,
+  yardLadder,
+} from './composeLadders';
+import {
   cornerTurn,
   free,
   hole,
@@ -26,6 +36,7 @@ import {
   COURT_LINE,
   COURT_THICK,
   domeHeight,
+  LADDER,
   STAIR,
   type Court,
 } from './grammarCourts';
@@ -41,11 +52,17 @@ export function composeTerraces(d: Draft, w: Walls, f: Features): MainDoor | nul
   const used: Rect[] = [];
   if (w.door) used.push(before(w.door.piece.run, w.door.s, 0.8, 1.6));
   outsideStair(d, w, used);
+  yardLadder(d, w, used);
   const gate = court ? courtOf(d, court, w, f, used) : null;
+  const all = massesOf(d.shape);
+  if (d.stair) mark(d, all, d.stair.terrace, 0.7);
+  for (const q of d.shape.domes) d.onRoof.push({ mass: q.mass, x: q.x, z: q.z, r: q.radius });
+  upperLadders(d, w);
   roofs(d);
   domes(d);
   poles(d, w);
   vents(d, f);
+  roofGear(d);
   return gate;
 }
 
@@ -163,7 +180,6 @@ const faceOf = (run: Run): number => (run.out[0] !== 0 ? run.x * run.out[0] : ru
 function courtOf(d: Draft, c: Court, w: Walls, f: Features, used: Rect[]): MainDoor {
   const r = d.rng.fork('court');
   const low = -d.shape.drop - skirtOf(d.house);
-  const wall = d.part('court-wall-bay').info.size;
   // Its floor: beaten earth, level, held up by its own walls where the ground falls.
   const x0 = c.x0 + COURT_LINE + 0.1;
   const x1 = c.x1 - COURT_LINE - 0.1;
@@ -203,7 +219,8 @@ function courtOf(d: Draft, c: Court, w: Walls, f: Features, used: Rect[]): MainD
       if (!turnAt[i]) return;
       const x = i ? q.to - COURT_THICK / 2 : q.from + COURT_THICK / 2;
       const at: V3 = [x, c.floor, line.z1 - COURT_THICK / 2];
-      const k = d.put('court-wall-post', at, UPRIGHT, [1, 1, 1], r);
+      const tall = (c.high + 0.2) / d.part('court-wall-post').info.size[1];
+      const k = d.put('court-wall-post', at, UPRIGHT, [1, tall, 1], r);
       partSolids(d, k, 'court wall');
       d.box(
         'pier',
@@ -221,25 +238,26 @@ function courtOf(d: Draft, c: Court, w: Walls, f: Features, used: Rect[]): MainD
     const spans: [number, number][] = [];
     if (q.side === 'front') {
       const s = c.gate - run.x;
-      const half = d.part(d.rule.court!.gate).info.size[0] / 2;
+      const half = halfOf(d, c);
       spans.push([from, s - half], [s + half, to]);
       gate = gateOf(d, run, s, c, f, r, used);
     } else spans.push([from, to]);
     for (const [a, b] of spans)
       for (const bay of baysOf(b - a, d.bay, false)) {
         const s = a + bay.at;
-        d.onWall('court-wall-bay', run, s, c.floor, { width: bay.width }, r);
+        d.onWall('court-wall-bay', run, s, c.floor, { width: bay.width, height: c.high }, r);
         const drop = c.floor + d.shape.drop;
         if (drop > 0.03)
           d.onWall('plinth-bay', run, s, -d.shape.drop, { width: bay.width, height: drop }, r);
       }
     for (const [a, b] of spans)
       if (b > a + 0.02)
-        d.solid('court wall', 'block', run, a, b, -COURT_THICK, 0, low, c.floor + wall[1]);
+        d.solid('court wall', 'block', run, a, b, -COURT_THICK, 0, low, c.floor + c.high);
     skirt(d, run, 0.17);
-    farWall(d, run, low, c.floor, wall[1], q.side === 'front' ? c.gate - run.x : null);
+    farWall(d, run, low, c, q.side === 'front' ? c.gate - run.x : null);
   }
   sideDoors(d, c, w, f, used, r);
+  courtLadders(d, c, w, used);
   shade(d, c, w, used, r);
   props(d, c, w, used, r);
   return gate!;
@@ -254,28 +272,36 @@ function gateOf(
   r: Rng,
   used: Rect[],
 ): MainDoor {
-  const id = d.rule.court!.gate;
-  const { info } = d.part(id);
-  const k = d.onWall(id, run, s, c.floor, {}, r);
-  partSolids(d, k, 'gate');
   const low = -d.shape.drop - skirtOf(d.house);
   const mid = -COURT_THICK / 2;
-  const at = onRun(run, s, (low + c.floor) / 2, mid);
-  d.box('threshold', 'plaster', at, [info.size[0] / 2, (c.floor - low) / 2, 0.36], { shade: 0.85 });
-  d.solid(
-    'threshold',
-    'step',
-    run,
-    s - info.size[0] / 2,
-    s + info.size[0] / 2,
-    mid - 0.36,
-    mid + 0.36,
-    low,
-    c.floor,
-  );
+  const half = halfOf(d, c);
+  let k = -1;
+  let [width, height] = [2 * GAP, c.high];
+  if (c.way === 'gap') {
+    // The wall just ends, twice, worn round; a low sill keeps the goats in.
+    const { size } = d.part('court-wall-post').info;
+    for (const way of [-1, 1]) {
+      const scale: V3 = [0.8, (c.high + 0.05) / size[1], 0.8];
+      const at = onRun(run, s + way * (GAP + 0.2), c.floor, mid);
+      k = d.put('court-wall-post', at, UPRIGHT, scale, r);
+      partSolids(d, k, 'court wall');
+    }
+    if (c.sill) {
+      const at = onRun(run, s, c.floor + 0.05, mid);
+      d.box('sill', 'plaster', at, [GAP + 0.1, 0.09, 0.2], { chamfer: 0.05 });
+      d.solid('sill', 'step', run, s - GAP, s + GAP, mid - 0.2, mid + 0.2, low, c.floor + 0.14);
+    }
+  } else {
+    const id = c.way === 'arch' ? 'gate-arch-mud' : d.rule.court!.gate;
+    [width, height] = d.part(id).info.opening ?? [1.5, 2.3];
+    k = d.onWall(id, run, s, c.floor, {}, r);
+    partSolids(d, k, 'gate');
+  }
+  const under = onRun(run, s, (low + c.floor) / 2, mid);
+  d.box('threshold', 'plaster', under, [half, (c.floor - low) / 2, 0.36], { shade: 0.85 });
+  d.solid('threshold', 'step', run, s - half, s + half, mid - 0.36, mid + 0.36, low, c.floor);
   const ground = -d.shape.front;
   steps(d, run, s, 1.7, mid + 0.36, ground, c.floor);
-  const [width, height] = info.opening ?? [1.5, 2.3];
   // Clear of the leaves, and room to turn in behind them.
   used.push(before({ ...run, out: [-run.out[0], 0, -run.out[2]] }, s, 1.25, 2.6));
   const anchor = {
@@ -290,7 +316,7 @@ function gateOf(
   };
   f.doors.push(anchor);
   const main = d.shape.main;
-  const level = { ...rectOf(main), y0: c.floor, h: 2.05, kind: main.levels[0]!.kind };
+  const level = { ...rectOf(main), y0: c.floor, h: c.high - 0.05, kind: main.levels[0]!.kind };
   const piece: WallPiece = {
     run,
     mass: main,
@@ -305,13 +331,72 @@ function gateOf(
   return { piece, s, width, height, anchor };
 }
 
+/** Half the width of a plain gap in a court's wall (m), and of all that a way in takes of it. */
+const GAP = 0.85;
+const halfOf = (d: Draft, c: Court): number =>
+  c.way === 'gap' ? GAP + 0.2 : d.part(d.rule.court!.gate).info.size[0] / 2;
+
+/** A ladder in the court up to a room's terrace that has no stair. */
+function courtLadders(d: Draft, c: Court, w: Walls, used: Rect[]): void {
+  const r = d.rng.fork('ladders');
+  massesOf(d.shape).forEach((m, i) => {
+    const [u, place] = [r.nextFloat(), r.nextFloat()];
+    const rise = m.eaves - c.floor;
+    if (u >= (d.rule.ladder ?? 0) || rise > LADDER.most || d.shape.stair?.mass === i) return;
+    if (d.shape.domes.some((q) => q.mass === i)) return;
+    const spots: { p: WallPiece; s: number }[] = [];
+    for (const p of w.pieces) {
+      if (p.mass !== m || p.story > 0 || !p.inner) continue;
+      for (let s = 0.7; s <= p.run.length - 0.7; s += 0.25)
+        if (
+          free(p, s - 0.45, s + 0.45) &&
+          take(c, d, used, before(p.run, s, 0.55, ladderReach(rise) + 0.9), false)
+        )
+          spots.push({ p, s });
+    }
+    if (!spots.length) return;
+    const { p, s } = spots[Math.floor(place * spots.length)]!;
+    used.push(before(p.run, s, 0.55, ladderReach(rise) + 0.9));
+    const at = onRun(p.run, s, 0);
+    setLadder(d, w, i, p.run.side, p.run.ax[0] !== 0 ? at[0] : at[2], c.floor, r);
+  });
+}
+
+/** What is left on a roof one can get to: washing on a line, a stack of dry brushwood. */
+function roofGear(d: Draft): void {
+  const r = d.rng.fork('roof gear');
+  const all = massesOf(d.shape);
+  const ways = [...d.ladders.map((l) => l.mass), ...(d.shape.stair ? [d.shape.stair.mass] : [])];
+  if (d.house.state === 'abandoned') return;
+  for (const i of [...new Set(ways)])
+    for (const [id, chance] of [
+      ['drying-line', 0.35],
+      ['fuel-stack', 0.4],
+    ] as const) {
+      const [u, a, b] = [r.nextFloat(), r.nextFloat(), r.nextFloat()];
+      const m = all[i]!;
+      const q = rectOf(m);
+      const { size } = d.part(id).info;
+      const long = q.x1 - q.x0 >= q.z1 - q.z0;
+      const [hx, hz] = long ? [size[0] / 2, size[2] / 2] : [size[2] / 2, size[0] / 2];
+      const [mx, mz] = [q.x1 - q.x0 - 2 * hx - 1, q.z1 - q.z0 - 2 * hz - 1];
+      if (u >= chance || mx < 0 || mz < 0) continue;
+      const x = q.x0 + 0.5 + hx + mx * a;
+      const z = q.z0 + 0.5 + hz + mz * (id === 'fuel-stack' ? Math.round(b) : b);
+      const reach = Math.max(hx, hz);
+      if (!clearOnRoof(d, i, x, z, reach)) continue;
+      const k = d.put(id, [x, m.eaves, z], facing(long ? OUT.front : OUT.right), [1, 1, 1], r);
+      partSolids(d, k, id);
+      d.onRoof.push({ mass: i, x, z, r: reach });
+    }
+}
+
 /** The court wall from afar: its two faces and its top. */
 function farWall(
   d: Draft,
   run: Run,
   low: number,
-  floor: number,
-  h: number,
+  { floor, high: h, way }: Court,
   gate: number | null,
 ): void {
   const o = { cut: 0, lods: FAR };
@@ -338,7 +423,7 @@ function farWall(
     });
     d.face([...p(a, y, 0), ...p(b, y, 0), ...p(b, y, t), ...p(a, y, t)], 'plaster', o);
   }
-  if (gate === null) return;
+  if (gate === null || way === 'gap') return;
   // The gate's crown, a slab over the gap, and the piers' sides under it.
   const y = floor + 2.3;
   const q = (s: number, up: number, off: number) => onRun(run, gate + s, up, off);
@@ -356,6 +441,7 @@ function take(c: Court, d: Draft, used: Rect[], at: Rect, keep = true): boolean 
   const inside =
     at.x0 > c.x0 + COURT_LINE + COURT_THICK - 0.02 &&
     at.x1 < c.x1 - COURT_LINE - COURT_THICK + 0.02 &&
+    at.z0 > c.z0 - 0.02 &&
     at.z1 < c.z1 - COURT_LINE - COURT_THICK + 0.02;
   if (!inside || used.some((u) => meets(u, at))) return false;
   if (d.shape.ranges.some((m) => meets(shrunk(rectOf(m)), at))) return false;
@@ -554,7 +640,7 @@ function parapets(d: Draft, all: Mass[], m: Mass, thick: number): [Run, number, 
         const e = [stair.head - way * 0.04, stair.head - way * (STAIR.landing - 0.04)];
         parts.push([from, Math.min(...e)], [Math.max(...e), to]);
       } else parts.push([from, to]);
-      for ([from, to] of parts) {
+      for ([from, to] of ladderGaps(d, all.indexOf(m), side, parts)) {
         if (to - from < 0.12) continue;
         const at = (v: number) => (alongX ? (v - run.x) * run.ax[0] : (v - run.z) * run.ax[2]);
         const [s0, s1] = [at(from), at(to)];
@@ -650,20 +736,28 @@ function poles(d: Draft, w: Walls): void {
     const top = level.y0 + level.h;
     // None over a stair: a climber's head would meet them.
     const up = d.shape.stair;
+    const mass = massesOf(d.shape).indexOf(m);
     const climbed = (at: number) => {
+      const c = run.ax[0] !== 0 ? run.x + run.ax[0] * at : run.z + run.ax[2] * at;
+      if (d.ladders.some((l) => l.mass === mass && l.side === run.side && Math.abs(l.at - c) < 1.5))
+        return true;
       if (!up || p.story > 0 || up.side !== run.side) return false;
       const v = run.ax[0] !== 0 ? run.x + run.ax[0] * at : run.z + run.ax[2] * at;
       const [a, b] = [Math.min(up.foot, up.head), Math.max(up.foot, up.head)];
       return v > a - 0.9 && v < b + 0.9;
     };
     if (show && !p.blank && long.includes(run.side))
-      for (const b of p.bays)
-        if (b.width > 0.9 && !climbed(b.at))
+      for (const b of p.laid ?? [])
+        if (b.width > 0.9 && !climbed(b.at)) {
           d.onWall('beam-ends-bay', run, b.at, top - POLES, { width: b.width }, r);
+          // The wall under them knows where they drip.
+          d.parts[b.index]!.poles = b.width;
+        }
     // The roof's water leaves over a side that no door is on.
     if (top < m.eaves - 0.1 || p.blank || p.inner || run.side === 'front' || run.length < 2.6)
       continue;
     const s = run.length * r.range(0.3, 0.7);
+    if (climbed(s)) continue;
     const stair = d.shape.stair;
     if (stair && massesOf(d.shape)[stair.mass] === m && stair.side === run.side) continue;
     d.put(
@@ -692,6 +786,8 @@ function vents(d: Draft, f: Features): void {
     const y = all[i]!.eaves;
     const t = d.stair?.terrace;
     if (t && Math.abs(t[0] - x) < 1.2 && Math.abs(t[2] - z) < 1.2) continue;
+    if (!clearOnRoof(d, i, x, z, 0.5)) continue;
+    d.onRoof.push({ mass: i, x, z, r: 0.5 });
     if (
       d.shape.domes.some(
         (o) =>
@@ -711,6 +807,8 @@ function vents(d: Draft, f: Features): void {
 
 /** Walls to the parapets' crests, the terraces between them and nothing hidden behind a neighbor. */
 export function farTerraces(d: Draft): void {
+  // A fallen house's stumps bring their own far shell.
+  if (!standing(d)) return;
   const all = massesOf(d.shape);
   const up = standing(d);
   const low = -d.shape.drop - skirtOf(d.house);
@@ -776,22 +874,6 @@ export function farTerraces(d: Draft): void {
       shade: 0.9,
     });
   }
-}
-
-/** Where another block stands against a side. */
-function covered(o: Mass, m: Mass, side: Side): [number, number][] {
-  const r = rectOf(m);
-  const [lo, hi] = side === 'front' || side === 'back' ? [r.x0, r.x1] : [r.z0, r.z1];
-  const bare = bareStretches([o, m], m, side, 0.1);
-  if (bare.length === 1 && bare[0]![0] === lo && bare[0]![1] === hi) return [];
-  const out: [number, number][] = [];
-  let from = lo;
-  for (const [a, b] of bare) {
-    if (a > from + 0.05) out.push([from, a]);
-    from = b;
-  }
-  if (hi > from + 0.05) out.push([from, hi]);
-  return out;
 }
 
 function innerSide(d: Draft, m: Mass, side: Side): boolean {

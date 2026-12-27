@@ -25,6 +25,7 @@ export interface PlanSolid {
 /** Every collision box of a house, in the build frame, its foot `skirt` m under the ground. */
 export function buildSolids(b: HouseBuild, skirt = SKIRT): HouseSolid[] {
   const out: HouseSolid[] = [...b.outside];
+  if (b.fallen) return out;
   b.masses.forEach((m, i) => {
     // The main mass of an enterable house is its walls and what they hold.
     if (i === 0 && b.interior) out.push(...b.interior.solids);

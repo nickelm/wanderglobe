@@ -70,6 +70,12 @@ export interface CourtRule {
   shade: number;
   /** Share of the bays on the court that are open rooms between piers. */
   arcade?: number;
+  /**
+   * Chance, at middling wealth, that one walks in without a door: through an arch or a plain gap;
+   * and that a gap is in a low wall. The poor have more of both.
+   */
+  open?: number;
+  low?: number;
 }
 
 /** One building type's grammar: masses, roof and the parts that dress it. */
@@ -131,6 +137,8 @@ export interface HouseRule {
   setback?: { chance: number; share: Range };
   /** Chance that a stair outside leads up to the terrace on the lowest roof. */
   stair?: number;
+  /** Chance of a ladder up to each terrace that no stair leads to. */
+  ladder?: number;
   /** Domes over rooms one story high: their chance and their widths (m). */
   domes?: { chance: number; size: Range };
   /** Chance that the ends of a roof's poles stand out of its walls. */

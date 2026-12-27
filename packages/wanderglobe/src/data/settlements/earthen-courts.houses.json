@@ -61,7 +61,8 @@
       "domes": {
         "chance": 0.12,
         "size": [2.8, 3.6]
-      }
+      },
+      "ladder": 0.85
     },
     "farmhouse": {
       "length": [13.5, 18],
@@ -105,14 +106,17 @@
         "apart": 0.35,
         "gate": "gate-mud",
         "gear": ["jars-mud", "oven-mud", "bench-mud"],
-        "shade": 0.6
+        "shade": 0.6,
+        "open": 0.7,
+        "low": 0.5
       },
       "stair": 0.85,
       "beams": 0.8,
       "domes": {
         "chance": 0.2,
         "size": [2.6, 3.4]
-      }
+      },
+      "ladder": 0.8
     },
     "barn": {
       "length": [9.6, 14.4],
@@ -145,7 +149,8 @@
       "windows": 0.5,
       "lit": 0,
       "beams": 0.9,
-      "stair": 0.3
+      "stair": 0.3,
+      "ladder": 0.35
     },
     "shed": {
       "length": [3.6, 5],
@@ -214,7 +219,8 @@
         "share": [0.3, 0.42]
       },
       "stair": 0.75,
-      "beams": 0.75
+      "beams": 0.75,
+      "ladder": 0.75
     },
     "workshop": {
       "length": [8.4, 11],
@@ -255,7 +261,8 @@
         "share": [0.32, 0.45]
       },
       "stair": 0.7,
-      "beams": 0.7
+      "beams": 0.7,
+      "ladder": 0.65
     },
     "shop": {
       "length": [7.6, 10],
@@ -292,7 +299,8 @@
         "share": [0.35, 0.45]
       },
       "stair": 0.6,
-      "beams": 0.7
+      "beams": 0.7,
+      "ladder": 0.65
     },
     "inn": {
       "length": [20, 24],
@@ -333,11 +341,14 @@
         "gate": "gate-mud",
         "gear": ["bench-mud", "jars-mud", "oven-mud", "bench-mud"],
         "shade": 1,
-        "arcade": 0.55
+        "arcade": 0.55,
+        "open": 0.35,
+        "low": 0
       },
       "stair": 1,
       "beams": 1,
-      "late": 0.2
+      "late": 0.2,
+      "ladder": 0.5
     },
     "smithy": {
       "length": [10.8, 12.4],
@@ -438,7 +449,9 @@
         "gate": "gate-mud",
         "gear": ["bench-mud", "bench-mud"],
         "shade": 0,
-        "arcade": 1
+        "arcade": 1,
+        "open": 0.8,
+        "low": 0.6
       },
       "late": 0.1
     },
@@ -477,11 +490,14 @@
         "gate": "gate-mud",
         "gear": ["bench-mud", "jars-mud", "bench-mud"],
         "shade": 0.8,
-        "arcade": 0.6
+        "arcade": 0.6,
+        "open": 0.35,
+        "low": 0
       },
       "stair": 1,
       "beams": 1,
-      "late": 0.6
+      "late": 0.6,
+      "ladder": 0.35
     },
     "guildhall": {
       "length": [20, 24],
@@ -519,11 +535,14 @@
         "gate": "gate-mud",
         "gear": ["bench-mud", "jars-mud"],
         "shade": 0.5,
-        "arcade": 0.5
+        "arcade": 0.5,
+        "open": 0.3,
+        "low": 0
       },
       "stair": 1,
       "beams": 1,
-      "late": 0.4
+      "late": 0.4,
+      "ladder": 0.45
     },
     "storehouse": {
       "length": [9.6, 14.4],
@@ -560,7 +579,8 @@
         "size": [3.4, 4.4]
       },
       "beams": 0.4,
-      "stair": 0.4
+      "stair": 0.4,
+      "ladder": 0.35
     },
     "gatehouse": {
       "length": [8, 10],

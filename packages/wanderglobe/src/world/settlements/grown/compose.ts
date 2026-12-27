@@ -65,6 +65,8 @@ export function composeHouse(
     base: baseOf(house, shape),
     ...(shape.court ? { court: courtOf(shape.court) } : {}),
     ...(d.stair ? { stair: d.stair } : {}),
+    ...(d.climbs.length ? { ladders: d.climbs } : {}),
+    ...(pack.massive && !standing(d) ? { fallen: true as const } : {}),
     ...(d.niches.length ? { niches: d.niches } : {}),
     bay: shape.leanTo?.side === 'front',
     soot: sootOf(house),
@@ -196,7 +198,9 @@ function masses(d: Draft): MassBox[] {
   return massesOf(d.shape).map((m) => {
     const r = up ? rectOf(m) : m.levels[0]!;
     const { kind } = m.levels[m.levels.length - 1]!;
-    const y1 = up ? m.eaves : m.levels[0]!.h * 0.4;
+    const brick = m.levels[0]!.kind === 'brick';
+    // A fallen earthen house is only its floor; its stumps are in `outside`.
+    const y1 = up ? m.eaves : d.pack.massive ? 0.02 : m.levels[0]!.h * 0.4;
     return {
       x0: r.x0,
       x1: r.x1,
@@ -207,6 +211,7 @@ function masses(d: Draft): MassBox[] {
       ridge: m.ridge,
       top: up ? m.top : y1,
       wall: slotOf(kind),
+      ...(brick ? { brick } : {}),
     };
   });
 }

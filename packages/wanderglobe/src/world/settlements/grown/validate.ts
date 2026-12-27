@@ -95,7 +95,7 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
     const massive = (kind: string) => kind === 'mud' || kind === 'brick';
     for (const w of [...(h.walls ?? []), ...(h.upperWalls ?? [])])
       if (massive(w.part) !== !!pack.massive) say(`${type}.walls`, `${w.part} in such a pack`);
-    for (const k of ['stair', 'beams'] as const)
+    for (const k of ['stair', 'ladder', 'beams'] as const)
       if (h[k] !== undefined) number(`${type}.${k}`, h[k], 0, 1);
     if (h.setback) {
       number(`${type}.setback.chance`, h.setback.chance, 0, 1);
@@ -109,7 +109,8 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
       const c = h.court;
       for (const k of ['chance', 'apart', 'shade'] as const)
         number(`${type}.court.${k}`, c[k], 0, 1);
-      number(`${type}.court.arcade`, c.arcade ?? 0, 0, 1);
+      for (const k of ['arcade', 'open', 'low'] as const)
+        number(`${type}.court.${k}`, c[k] ?? 0, 0, 1);
       for (const k of ['back', 'side'] as const) range(`${type}.court.${k}`, c[k], 2);
       range(`${type}.court.sides`, c.sides, 0);
       part(`${type}.court.gate`, c.gate);

@@ -399,6 +399,8 @@ const SHAPE: Record<string, { size: number; normalized: boolean }> = {
   kitColor: { size: 4, normalized: true },
   kitUv: { size: 2, normalized: true },
   kitId: { size: 4, normalized: true },
+  kitEarth: { size: 4, normalized: true },
+  kitWear: { size: 4, normalized: true },
 };
 
 /** Gives a geometry the packed vertex attributes and its index. */

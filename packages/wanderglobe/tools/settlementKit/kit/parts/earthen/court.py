@@ -105,6 +105,12 @@ def lean_to_bay(b):
     if b.lod < 2:
         for s in (-1, 1):
             b.beam((s * 1.1, 0, 2.2), (s * 1.08, 2.12, 2.2), 0.13, 0.13, "post", (0, 0, 1), 0.03, b.pick(3, 1, 1), 0.02, (False, False), key=f"post{s}")
+    lean_mat(b)
+
+
+def lean_mat(b):
+    """A shade without its posts: the plate, the poles and the mat."""
+    if b.lod < 2:
         b.beam((-HALF, 2.17, 2.2), (HALF, 2.17, 2.2), 0.13, 0.12, "post", (0, 1, 0), 0.03, b.pick(4, 2, 1), 0.012, key="plate")
     if b.lod == 0:
         for k in range(4):

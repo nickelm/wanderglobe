@@ -20,6 +20,8 @@ import type { House } from './types';
 /** The court wall's outer face inside the house's own, and its thickness (m). */
 export const COURT_LINE = 0.3;
 export const COURT_THICK = 0.36;
+/** A court wall's full height (m). */
+export const COURT_HIGH = 2.1;
 
 /** An open court: its ground from wall face to wall face, side rooms not taken off. */
 export interface Court extends Rect {
@@ -29,6 +31,19 @@ export interface Court extends Rect {
   walls: { side: Side; from: number; to: number; corner: [boolean, boolean] }[];
   /** Where the gate stands along the front wall (x). */
   gate: number;
+  /** What one enters by: a gate with leaves, an arch without, or a plain gap between round ends. */
+  way: 'gate' | 'arch' | 'gap';
+  /** The height of its walls (m), and whether a low sill crosses the gap. */
+  high: number;
+  sill: boolean;
+}
+
+/** A ladder behind a house, on the ground the grammar left free for it. */
+export interface YardLadder {
+  mass: number;
+  side: Side;
+  /** Along that side (m). */
+  at: number;
 }
 
 /** A straight stair outside against a wall, up to the terrace over that wall. */
@@ -54,6 +69,19 @@ export interface Dome {
 }
 
 export const STAIR = { width: 0.95, tread: 0.27, riser: 0.2, landing: 1 } as const;
+/**
+ * A pole ladder as a body walks it: `rise` and `run` a rung, the flat `sill` at its head, half the
+ * `gap` in the parapet, the highest it goes (m). The kit's is `made` m high at the same `lean`.
+ */
+export const LADDER = {
+  rise: 0.28,
+  run: 0.12,
+  sill: 0.25,
+  gap: 0.52,
+  most: 3.8,
+  made: 3,
+  lean: 0.12 / 0.28,
+} as const;
 /** The strip a stair takes off a house (m). */
 const STRIP = 1;
 /** The least width of a room's block, and of the open middle of a court (m). */
@@ -76,6 +104,7 @@ export interface Blocks {
   ranges: Mass[];
   court: Court | null;
   stair: Stair | null;
+  ladder?: YardLadder;
   domes: Dome[];
   /** The rectangle all blocks stand in, a stair's strip taken off. */
   foot: Rect;
@@ -153,14 +182,41 @@ function courted(
     );
   });
   const floor = -Math.min(h.front, 0.16);
-  const court = close(foot, main, ranges, floor, u[9]!);
+  const court: Court = {
+    ...close(foot, main, ranges, floor, u[9]!),
+    ...wayIn(house, rule, u[13]!, u[14]!, u[15]!),
+  };
   const stair = u[10]! < (rule.stair ?? 0) ? inCourt(main, ranges, floor, foot.z1) : null;
   const all = [main, ...ranges];
   return { main, ranges, court, stair, domes: domesOf(rule, all, stair, u), foot };
 }
 
+/** What one enters a court by: the poorer the house, the plainer. */
+function wayIn(
+  house: House,
+  rule: HouseRule,
+  u: number,
+  low: number,
+  sill: number,
+): Pick<Court, 'way' | 'high' | 'sill'> {
+  const c = rule.court!;
+  const poor = 1.35 - 0.7 * house.wealth;
+  const open = Math.min(0.95, (c.open ?? 0) * poor);
+  // A sign and a lamp want a gate to hang on.
+  const gap = !rule.extras.includes('sign') && u < open * 0.62;
+  const way = gap ? 'gap' : u < open ? 'arch' : 'gate';
+  const high = way === 'gap' && low < (c.low ?? 0) * poor ? 1.05 + 0.3 * sill : COURT_HIGH;
+  return { way, high, sill: sill < 0.45 };
+}
+
 /** The court's walls where no block closes it, and its gate. */
-function close(foot: Rect, main: Mass, ranges: Mass[], floor: number, u: number): Court {
+function close(
+  foot: Rect,
+  main: Mass,
+  ranges: Mass[],
+  floor: number,
+  u: number,
+): Omit<Court, 'way' | 'high' | 'sill'> {
   const z0 = rectOf(main).z1;
   const line = { x0: foot.x0 + COURT_LINE, x1: foot.x1 - COURT_LINE, z1: foot.z1 - COURT_LINE };
   const walls: Court['walls'] = [];
@@ -267,6 +323,17 @@ function block(
       stair = { side: 'back', foot: head + (right ? -long : long), head, ...steps };
     }
   }
+  // A ladder behind it does for a house with no room, or no means, for a stair.
+  const rungs = Math.ceil(rise / LADDER.rise) * LADDER.run + LADDER.sill;
+  const ladder =
+    open &&
+    !stair &&
+    !h.leanTo &&
+    rise <= LADDER.most &&
+    h.drop - h.front < 0.5 &&
+    foot.z1 - foot.z0 >= rungs + 4.4 &&
+    u[13]! < (rule.ladder ?? 0);
+  if (ladder) foot.z0 += rungs + 0.1;
   const ranges: Mass[] = [];
   const at = { ...foot };
   if (lower) {
@@ -278,7 +345,12 @@ function block(
   const main = make('main', at, h.stories);
   const all = [main, ...ranges];
   const up: Stair | null = stair && { mass: lower ? 1 : 0, ...stair };
-  return { main, ranges, court: null, stair: up, domes: domesOf(rule, all, up, u), foot };
+  const blocks = { main, ranges, court: null, stair: up, foot };
+  if (!ladder) return { ...blocks, domes: domesOf(rule, all, up, u) };
+  const on = rectOf(all[lower ? 1 : 0]!);
+  const spare = Math.max(0, on.x1 - on.x0 - 2.4);
+  const yard = { mass: lower ? 1 : 0, side: 'back' as const, at: on.x0 + 1.2 + spare * u[14]! };
+  return { ...blocks, ladder: yard, domes: [] };
 }
 
 /** A row of domes over each low block that no stair leads up to. */

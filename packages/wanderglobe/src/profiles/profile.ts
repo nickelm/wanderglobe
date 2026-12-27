@@ -56,6 +56,11 @@ export interface MemoryBudget {
   readonly terrainSamples: number;
   /** The object shadow map's texels a side. */
   readonly objectShadowTexels: number;
+  /**
+   * Texels a side of the earthen houses' surface textures, five of them, 512 at most; under 512
+   * they are drawn without relief and with fewer reads.
+   */
+  readonly earthTexels: number;
   /** The map's tile data (MiB), on the CPU. */
   readonly mapDataMiB: number;
   /** The map's tile meshes (MiB), on the GPU and once more on the CPU. */
