@@ -3761,6 +3761,20 @@ Nornir, after WP-2.196 (P-066, part C). _Files:_ `apps/nornir/src/game/classes/s
 - **Pace.** From the front, against a rövare, a bärsärk or a huskarl of 30, a fight takes as long as with _Strike_ held for every swing, within 6%, for a tank and a light tank.
 - **Known gaps.** Foes have no styles, so nothing stuns the player yet. A taunt adds its damage and draws no anger, and what calms a foe is not offered, until part D. The shield's sweep at 41 waits for what strikes many (part H). What the original's styles add to or take from the chances to hit and to defend is left out: its pages give words for it, and no numbers. The bärsärk's _Charge_ from level 30 is WP-2.205.
 
+### WP-2.198 Whom a foe attacks, and care for a friend
+
+Nornir, after WP-2.197 (P-066, part D). _Files:_ `apps/nornir/src/game/combat/`, `classes/`, `foes/`, `wolves/`, `animation/`, `src/app/proving/`, `src/app/input/`.
+
+**Done when:** every foe and varg attacks whoever has angered it most, by damage and by taunts; a huskarl guards, protects and steps in for a friend at its class's levels, and a bärsärk protects; the proving ground has a friend to do it for, on a keyboard and a phone; tests; `npm run check` passes.
+
+**Built and signed off 2026-12-26.** D-1269 to D-1272 hold; parties and their window are D-1273.
+
+- **Anger.** A foe keeps an account of its own: a point for a point of damage, and 75 more for each taunt that lands, the original's figure. It turns between its blows, never with one on its way. A group whose target falls goes on to whoever else has angered it. Alone against foes nothing changes.
+- **Guard** (levels 5, 10, 15): the player's shield blocks for the friend beside it. **Protect** (11, 20, 27; the bärsärk at 10): a share of the anger the friend draws is the protector's. **Intercept** (12): the next blow meant for the friend lands on the player.
+- **The friend** is a bärsärk or a huskarl of the foes' own rules on the player's side. It goes along, fights what the player fights, and never rages or takes a shape. Row _Friend_ on the page, `?friend=huskarl` in the address; keys 6 to 8 or the buttons.
+- **Measured**, twelve minutes a case, a huskarl beside a bärsärk against one rövare: it holds the foe for 41% of the time at level 30 and 27% at 50 with plain blows, 99% and 96% with a taunt at every swing, 86% and 84% with Protect at its best rank alone.
+- **Known gaps.** One friend at most. Healing draws no anger until there is a healer (part F). A friend is not saved, and has no styles. Intercept has no motion of its own.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
@@ -3789,6 +3803,16 @@ Who stands there, and what they sell, repair, teach or ask, is the game track's 
 
 _Done when_: every city and town of seed 1983 has its guild hall, entered on foot by the kinematic body; every place is reachable on the walk net; no two neighboring cities share a specialty; equal seeds give equal places; `docs/settlements/report.md` shows the hall, an open smithy and one city's places on its plan.
 
+### WP-2.208 Settlements on a phone, and rooms for a troll
+
+**Built and signed off 2026-12-26** (D-1255 and D-1256 hold as built); the phone has yet to confirm it. World track, from Niklas's first test of the grown settlements on an iPhone (`TODO.md`, _The app resets on a phone_).
+
+- **a. Memory**: under the device profile a world's cities are not planned as it opens (`mapCitiesAhead`), so the map has a city's outline until the camera has been near; the settlement planner's worker is ended after 2 s without work (`plannerRest`) and started again for the next settlement. In both profiles the worker keeps a plan's streets and blocks, no longer its houses and props. D-1255.
+- **b. Rooms**: the stair of an inn or a guild hall is 1.75 m wide (it was 1.35 m), its lowest two treads are open to the side, no stool stands before the bar's middle, and a guild hall's front post stands clear of the board. D-1256.
+- **c. Review places** find their door, room or street in the settlement's own plan once it is laid out (`town` in `reviewPlaces.json`, `src/dev/townStops.ts`). A plan follows its ground, rivers and roads, so the water stage's new world had moved Taunmath's guild hall 78 m from its place's coordinates.
+
+_Done when_: Taunmath opens on Niklas's phone, and a body 3.2 m high and 1.55 m across walks up the stair and to every place of eight inns and eight guild halls (`tests/grownHouses.test.ts`).
+
 ### WP-2.200 A town on the water: Salreiberg
 
 World track (P-068, D-1250 to D-1252). The first pile village: Salreiberg on seed 1983 stands on piles over the water, with walkways between its houses, a landing and boats that lie still. Its kit serves the harbors after it. `packages/wanderglobe/docs/proposals/P-068-towns-on-the-water.md` has the design.
@@ -3799,9 +3823,23 @@ World track (P-068, D-1250 to D-1252). The first pile village: Salreiberg on see
 
 World track, after WP-2.200 (D-1251, D-1252). Quays and jetties for ports on the sea or a lake, and the founding of ports at their water: many are founded inland or as crossroads today, and few have a waterfront.
 
+**Status 2026-12-26: signed off** on headless evidence. `src/world/settlements/grown/harbor/` finds the shore (`site.ts`), lays the quay's street (`index.ts`) and builds the wharf, jetties, steps, boats and cranes (`works.ts`) and what stands on them (`goods.ts`) with WP-2.200's deck kit. No settlement moves; a port gets a harbor where its shore lies within 1.35 built-up radii. On seed 1983, 7 of 20 grown ports have one, on seed 4, 7 of 41. Before, 5 and 6 had a quay and a house within 150 m of the sea, and 1 and 3 had piers. The largest, Dvoprylinsk of seed 4 (55,400 people), has a quay of 196 m with five jetties of up to 85 m, in 9,136 triangles near, 4,644 at middle distance and 2,860 from afar, at most four draws with its boats. The recorded plans of 478 settlements of seed 1983 and 297 of seed 4 are unchanged but for those 14. Left: ports whose shore lies farther (WP-2.202 founds them at their water), the ward planner's ports, and a real GPU and a phone, which are not measured.
+
 ### WP-2.202 The other pile villages, and the move to dry land
 
-World track, after WP-2.201 (D-1250). The other pile villages, the settlements in deep or open water moved to dry land, and the ends of their roads. The black wedges on cliffs beside tall falls go with it (D-1253), so that both share one `GENERATOR_VERSION`. The graph's and the contract's digests move, with Niklas's approval of 2026-12-26 for the move of settlements.
+World track, after WP-2.201 (D-1250). The other pile villages, the settlements in deep or open water moved to dry land, and the ends of their roads. The black wedges on cliffs beside tall falls go with it (D-1253), so that both share one `GENERATOR_VERSION`. The graph's and the contract's digests move, with Niklas's approval of 2026-12-26 for the move of settlements. Ports whose shore lies out of their reach are founded at their water, so that they get a harbor (D-1259).
+
+### WP-2.209 Earthen courts: the houses
+
+World track, after WP-2.202 (P-069, D-1263, D-1264). The first half of the earthen kit in `tools/settlementKit/`, a second GLB in `assets/kits/`, and what the house grammar lacks: courts, roof terraces and domes. _Done when_ Niklas approves the look from pictures of a street of houses on a stage, before any town is planned with it, and the northern houses are the same byte for byte.
+
+### WP-2.210 Earthen courts: the towns
+
+World track, after WP-2.209. Lanes, a market, granaries and walls; the pack serves the Arid and Mediterranean styles. _Done when_ a hamlet, a village, a town and a city of it stand on seeds 3 and 4, every door can be reached, and northern plans are unchanged.
+
+### WP-2.211 Style regions and mixed borders
+
+World track, after WP-2.210 (D-1265 to D-1267). 8 to 14 regions a world, each with the kit its climate asks for, and border settlements with whole houses of the neighbor's kit. Fields follow the style, so the package measures whether a stored map moves. _Done when_ no settlement differs from its region without a reason and a walk across a border shows the change over several villages.
 
 ## Phase 2 polish — later
 

@@ -271,6 +271,8 @@ Levels are ours; the original's stand in parentheses. "Unknown" marks what no so
 
 **Part C, as built** (WP-2.197). The effects and their lengths by rank are read off [the maker's class pages](https://www.darkageofcamelot.com/), 169 styles of 24 classes. That a style's stun leaves an immunity of five times its length is patch text that [players quote](https://uthgard.net/forum/viewtopic.php?f=15&t=20057). How often a wound ticks, the angles of front, side and behind, and the points for the pages' _low_, _medium_ and _high_ are ours (D-1248).
 
+**Part D, as built** (WP-2.198). That a taunt is worth 75 for each hit and a calming style nothing is the maker's, patch 1.125d; that Protect alone does not hold a foe is from [its grab bag of June 2017](https://www.darkageofcamelot.com/2017/06/17/saturday-grab-bag-06172017/). What a point of damage is worth, Protect's shares, and the chance, reach and wait of Guard and Intercept are ours (D-1269 to D-1271).
+
 A, B, C and D finish the huskarl and the bärsärk; E, F and G the helare; H the runristare; I the besvärjare; J the bågskytt; K the lönnmördare. After every step there is one more class that can be played whole, and the first three steps give the trinity of D-053.
 
 **How a class is checked.** Its sheet is a table in the code. Tests check that every line follows the pattern, that each thing in a sheet has its rule, and that the class's points reach what the sheet promises. Then headless fights, 80 for each case as so far: alone against one foe of its level, and in a group of three.

@@ -109,6 +109,19 @@ export interface PileWork {
   caps: Span[];
   rails: Span[];
   racks: NetRack[];
+  /** Cranes on a wharf (WP-2.201). */
+  cranes?: Crane[];
+  /** Short posts on a jetty's edge that boats are moored to: where each stands on its deck. */
+  bollards?: { x: number; y: number; z: number }[];
+}
+
+/** A treadwheel crane: its post on the deck, its jib out over the water. */
+export interface Crane {
+  x: number;
+  y: number;
+  z: number;
+  /** The jib's direction. */
+  angle: number;
 }
 
 type Height = (x: number, y: number) => number;
@@ -402,7 +415,18 @@ export function* pileTimbers(w: PileWork, level: PileLevel): Generator<Timber> {
       half: [PILES.pile, (p.top - p.foot) / 2, PILES.pile],
     };
   for (const q of w.slopes) yield* slopeTimbers(q, level);
+  for (const c of w.cranes ?? []) yield* craneTimbers(c, level);
   if (level === 2) return;
+  for (const b of w.bollards ?? [])
+    yield {
+      look: 'post',
+      x: b.x,
+      y: b.y,
+      z: b.z + BOLLARD.top / 2 - 0.1,
+      angle: 0,
+      grade: 0,
+      half: [BOLLARD.half, BOLLARD.top / 2 + 0.1, BOLLARD.half],
+    };
   const line = (r: Span, z: number, half: number, deep: number, look: Timber['look']): Timber => ({
     look,
     x: (r.x0 + r.x1) / 2,
@@ -531,6 +555,107 @@ function* rackTimbers(r: NetRack, level: PileLevel): Generator<Timber> {
     }
 }
 
+/** A mooring post's half width, and its height over the deck (m). */
+export const BOLLARD = { half: 0.11, top: 0.65 } as const;
+
+/** A crane's sizes (m): its frame, the post over it, the jib, and the wheel men walk in. */
+export const CRANE = {
+  half: 1.1,
+  frame: 2.7,
+  post: 6.2,
+  jib: 4.8,
+  rise: 0.34,
+  wheel: 1.15,
+} as const;
+
+/** Four legs under a cap, a post with its jib and stay, a treadwheel behind it, and the rope. */
+function* craneTimbers(q: Crane, level: PileLevel): Generator<Timber> {
+  const { half, frame, post, jib, rise, wheel } = CRANE;
+  const c = exact.cos(q.angle);
+  const s = exact.sin(q.angle);
+  const at = (u: number, v: number) => ({ x: q.x + u * c - v * s, y: q.y + u * s + v * c });
+  const upright = (u: number, v: number, z0: number, z1: number, r: number): Timber => ({
+    look: 'post',
+    ...at(u, v),
+    z: q.z + (z0 + z1) / 2,
+    angle: q.angle,
+    grade: 0,
+    half: [r, (z1 - z0) / 2, r],
+  });
+  const beam = (
+    u0: number,
+    u1: number,
+    v: number,
+    z0: number,
+    z1: number,
+    deep: number,
+    thick: number,
+  ): Timber => ({
+    look: 'beam',
+    ...at((u0 + u1) / 2, v),
+    z: q.z + (z0 + z1) / 2,
+    angle: q.angle,
+    grade: (z1 - z0) / (u1 - u0),
+    half: [(u1 - u0) / 2, deep, thick],
+  });
+  yield upright(0, 0, -0.1, post, 0.17);
+  // The jib runs back over the post, where a stay holds it down.
+  const top = post - 0.35;
+  yield beam(-1.7, jib, 0, top - 1.7 * rise, top + jib * rise, 0.13, 0.11);
+  yield beam(0.1, 2.9, 0, frame + 0.5, top + 2.9 * rise - 0.1, 0.1, 0.08);
+  for (const u of [-half, half])
+    for (const v of [-half, half]) yield upright(u, v, -0.1, frame, 0.1);
+  for (const v of [-half, half]) yield beam(-half - 0.2, half + 0.2, v, frame, frame, 0.09, 0.1);
+  if (level === 2) return;
+  for (const u of [-half, half])
+    yield {
+      look: 'beam',
+      ...at(u, 0),
+      z: q.z + frame + 0.12,
+      angle: q.angle + Math.PI / 2,
+      grade: 0,
+      half: [half + 0.2, 0.08, 0.1],
+    };
+  // The wheel: two rims of eight pieces, and the boards between them that feet turn it by.
+  const hub = 1.35;
+  for (const v of [-0.42, 0.42]) {
+    const side = wheel * 0.7654 * 0.5;
+    const flat = wheel * 0.9239;
+    for (const w of [-1, 1]) {
+      yield beam(-side, side, v, hub + w * flat, hub + w * flat, 0.07, 0.05);
+      yield upright(w * flat, v, hub - side, hub + side, 0.06);
+      for (const k of [-1, 1])
+        yield beam(
+          Math.min(w * side, w * flat),
+          Math.max(w * side, w * flat),
+          v,
+          hub + (w < 0 ? k * side : k * flat),
+          hub + (w < 0 ? k * flat : k * side),
+          0.09,
+          0.05,
+        );
+    }
+    if (level === 0) yield beam(-flat, flat, v, hub, hub, 0.05, 0.04);
+  }
+  if (level === 0)
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * 2 * Math.PI;
+      const m = wheel * 0.93;
+      yield {
+        look: 'beam',
+        ...at(m * exact.cos(a), 0),
+        z: q.z + hub + m * exact.sin(a),
+        angle: q.angle + Math.PI / 2,
+        grade: 0,
+        half: [0.42, 0.03, 0.05],
+      };
+    }
+  // The rope down from the jib's end, and the hook's block.
+  const tip = top + jib * rise;
+  yield upright(jib - 0.15, 0, tip - 3.4, tip, 0.025);
+  yield upright(jib - 0.15, 0, tip - 3.8, tip - 3.4, 0.11);
+}
+
 // ---- What a body meets --------------------------------------------------------------------------
 
 /** A solid of a work: a box, or a disc where it has a radius, sloped along its length by `grade`. */
@@ -636,6 +761,34 @@ export function pileSolids(w: PileWork): PileSolid[] {
       halfWidth: PILES.post,
       base: r.z,
       top: r.z + PILES.rail,
+      open: true,
+    });
+  for (const b of w.bollards ?? [])
+    out.push({
+      what: 'bollard',
+      cls: 'block',
+      x: b.x,
+      y: b.y,
+      angle: 0,
+      halfLength: 0,
+      halfWidth: 0,
+      radius: BOLLARD.half * 1.1,
+      base: b.z,
+      top: b.z + BOLLARD.top,
+      grade: 0,
+      open: true,
+    });
+  for (const c of w.cranes ?? [])
+    cut({
+      what: 'crane',
+      cls: 'block',
+      x: c.x,
+      y: c.y,
+      angle: c.angle,
+      halfLength: CRANE.half + 0.1,
+      halfWidth: CRANE.half + 0.1,
+      base: c.z,
+      top: c.z + CRANE.post,
       open: true,
     });
   for (const r of w.racks)

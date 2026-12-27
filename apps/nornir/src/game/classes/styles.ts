@@ -29,7 +29,7 @@ export type StyleEffect =
   /** The foe goes at this share of its speed. */
   | { kind: 'snare'; factor: number; lasts: number }
   | { kind: 'stun'; lasts: number }
-  /** Of its anger, which comes with part D: nothing yet. */
+  /** Of its anger: a taunt adds to it (`COMBAT.anger`), and what calms does nothing (D-1269). */
   | { kind: 'taunt' | 'calm' };
 
 export type StyleOpening = Exclude<Opening, number> | { after: LineStyleId };

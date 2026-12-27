@@ -43,6 +43,8 @@ export const GROUND_PROFILE: EngineProfile = publishProfile({
       mapMeshMiB: 120,
       mapTownTexels: 2048,
       buildWorkers: 8,
+      mapCitiesAhead: true,
+      plannerRest: Infinity,
       trailWorkers: 1,
     },
     // One main-thread budget for every layer's builds (D-094).

@@ -116,6 +116,23 @@ export const COMBAT = {
       tick: 1,
     },
   },
+  /**
+   * Whom a foe attacks: the one it is angriest at (WP-2.198). A point of damage is one of anger, and
+   * a taunt that lands adds the original's 75.
+   */
+  anger: { taunt: 75 },
+  /**
+   * What one does for a friend (WP-2.198). The original gives no figure that we found for any of
+   * these: they are ours. Reaches are between the two bodies (m).
+   */
+  care: {
+    /** Its shield blocks for the friend by its own chance and this much more a rank. */
+    guard: { reach: 3, rank: 0.05 },
+    /** This share of the anger the friend draws is the protector's, by its rank. */
+    protect: { reach: 20, shares: [0.05, 0.1, 0.15] },
+    /** It takes one blow, and may do so again after so long (s). */
+    intercept: { reach: 3, wait: 60 },
+  },
   /** The styles of the lines, and what they do to a foe (WP-2.197). */
   styles: {
     /** From the front, and from behind: this far off a foe's facing at the most, and at the least (rad). */

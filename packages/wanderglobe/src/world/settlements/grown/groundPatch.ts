@@ -67,7 +67,10 @@ export const PATCH = {
 };
 
 /** Where a patch lies: its south-west node, spacing and nodes (`GroundPatch` without its data). */
-export type PatchArea = Pick<GroundPatch, 'x0' | 'y0' | 'cell' | 'nx' | 'ny' | 'highWater'>;
+export type PatchArea = Pick<
+  GroundPatch,
+  'x0' | 'y0' | 'cell' | 'nx' | 'ny' | 'highWater' | 'lakeLevel'
+>;
 
 /** The patch of a settlement of `tier` whose outline reaches `radius` m: a square about its center. */
 export function patchArea(tier: Tier, radius: number): PatchArea {
@@ -76,15 +79,20 @@ export function patchArea(tier: Tier, radius: number): PatchArea {
   return { x0: -n * cell, y0: -n * cell, cell, nx: 2 * n + 1, ny: 2 * n + 1 };
 }
 
-/** The patch a settlement's input asks for; one on piles (P-068) reads on to its shore. */
+/** The patch a settlement's input asks for; one on piles (P-068) reads on to its shore,
+ * and a port's keeps the levels of its water. */
 export function patchAreaOf(
-  input: { tier: Tier; outline: ArrayLike<number> } & Parameters<typeof pileSite>[0],
+  input: { tier: Tier; outline: ArrayLike<number>; port?: boolean } & Parameters<
+    typeof pileSite
+  >[0],
 ): PatchArea {
   const site = pileSite(input);
   if (site) return { ...patchArea(input.tier, site.reach - PATCH.margin), highWater: 0 };
   let r = 0;
   for (let i = 0; i < input.outline.length; i++) r = Math.max(r, input.outline[i]!);
-  return patchArea(input.tier, r);
+  const area = patchArea(input.tier, r);
+  // A port's harbor (WP-2.201) is built to the water's levels.
+  return input.port ? { ...area, highWater: 0 } : area;
 }
 
 /** The level-6 data tiles under a patch (a tile is about 12 km wide). */
@@ -143,6 +151,8 @@ export class PatchFiller {
   /** Nodes whose data tile the host did not hold: they read as sea. 0 in a sound patch. */
   missing = 0;
   private next = 0;
+  /** Nodes on each lake, by its level in centimeters. */
+  private readonly lakes = new Map<number, number>();
   private readonly frame: SettlementFrame;
   private readonly noise: Noise3;
   private readonly octaves: number[];
@@ -193,6 +203,10 @@ export class PatchFiller {
         this.node(this.next, p.x0 + i * p.cell, p.y0 + j * p.cell);
       }
       if (this.next < n && !more()) return false;
+    }
+    if (p.highWater !== undefined && this.lakes.size) {
+      const [largest] = [...this.lakes].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+      p.lakeLevel = largest![0] / 100;
     }
     return true;
   }
@@ -285,7 +299,11 @@ export class PatchFiller {
       this.uv.u * n - data.key.x * TILE_TEXELS,
       this.uv.v * n - data.key.y * TILE_TEXELS,
     );
-    if (lake !== null && lake > h) return true;
+    if (lake !== null && lake > h) {
+      const cm = Math.round(lake * 100);
+      this.lakes.set(cm, (this.lakes.get(cm) ?? 0) + 1);
+      return true;
+    }
     return inChannel(local.rivers, d, this.host.radius);
   }
 }

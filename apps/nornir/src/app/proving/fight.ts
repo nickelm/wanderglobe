@@ -23,7 +23,7 @@ import { Vector3 } from 'three/webgpu';
 import type { PerspectiveCamera } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import type { ObstacleField } from '@nickelm/wanderglobe/query';
-import { armorWorn, build, guardOf, PLAIN, stylesOf } from '../../game/classes';
+import { armorWorn, build, CARES, caresAt, guardOf, PLAIN, stylesOf } from '../../game/classes';
 import type { Build } from '../../game/classes';
 import { classSwing, Combat } from '../../game/combat';
 import { slotLook } from './styleText';
@@ -69,6 +69,7 @@ const SLOT_KEYS: readonly (readonly [Action, StyleSlot])[] = [
   ['ability3', 'answer'],
   ['ability4', 'follow'],
 ];
+const CARE_KEYS: readonly Action[] = ['ability6', 'ability7', 'ability8'];
 
 export class ProvingFight {
   readonly combat: Combat;
@@ -113,6 +114,7 @@ export class ProvingFight {
       PLAYER,
       {
         slot: (s) => this.asked.push(() => this.slot(s)),
+        care: (c) => this.asked.push(() => this.combat.care(PLAYER, c, this.hud.friend)),
         ability: (a) => this.asked.push(() => this.combat.use(PLAYER, a)),
         tab: () => this.asked.push(() => this.combat.tab(PLAYER)),
         clear: () => this.asked.push(() => this.combat.clear(PLAYER)),
@@ -145,7 +147,7 @@ export class ProvingFight {
       armor: armorWorn(of, chest?.armorWeight),
     };
     this.combat.protect(PLAYER, guardOf(of, worn), of.level);
-    this.combat.teach(PLAYER, stylesOf(of, worn));
+    this.combat.teach(PLAYER, stylesOf(of, worn), caresAt(of));
     this.hud.bare = held.length === 0;
     this.hud.setClass(of);
   }
@@ -205,6 +207,11 @@ export class ProvingFight {
     } else
       for (const [key, ability] of ABILITY_KEYS)
         if (pressed.has(key)) this.combat.use(PLAYER, ability);
+    if (this.hud.friend !== null)
+      CARES.forEach((care, i) => {
+        if (pressed.has(CARE_KEYS[i]) && this.combat.get(PLAYER).spec.cares?.[care])
+          this.combat.care(PLAYER, care, this.hud.friend);
+      });
     for (const ask of this.asked.splice(0)) ask();
     this.combat.step(dt);
     const events = this.combat.drain();

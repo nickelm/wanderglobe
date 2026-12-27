@@ -4,7 +4,7 @@
  * thing out of doors, the town's wall and gates among them. Everything stands at the plan's own
  * heights, on the ground its edits lay, so no ground is read.
  *
- * A village on piles (P-068) adds its decks, rails, piles, ramp and steps (`pileSolids`), and its
+ * A village on piles (P-068), and a port's harbor (WP-2.201), adds its decks, rails, piles, ramp and steps (`pileSolids`), and its
  * boats: a solid stands still, so a boat is met from its keel at low water to its side at high.
  */
 import * as exact from '../../core/exact';
@@ -44,7 +44,7 @@ function solidsOf(plan: GrownPlan, index: number): PlanSolid[] {
 const decked = new WeakMap<GrownPlan, PileSolid[]>();
 
 function deckSolids(plan: GrownPlan): readonly PileSolid[] {
-  const { piles } = plan.grown;
+  const piles = plan.grown.piles ?? plan.grown.harbor;
   if (!piles) return [];
   let list = decked.get(plan);
   if (!list) decked.set(plan, (list = pileSolids(piles)));
@@ -96,7 +96,7 @@ export function grownSolids(
           }),
     );
   }
-  const { boats = [], lowWater = 0, highWater = 0 } = plan.grown.piles ?? {};
+  const { boats = [], lowWater = 0, highWater = 0 } = plan.grown.piles ?? plan.grown.harbor ?? {};
   for (const p of boats)
     if (near(p.x, p.y, REACH.prop))
       for (const q of propSolids(p, kit?.parts[p.part]?.solids ?? []))

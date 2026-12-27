@@ -728,6 +728,8 @@ Built in WP-2.4b and c (2026-12-02): the built-up radius is 10 m × √populatio
 
 **Decision** (Niklas, 2026-12-02). As recommended: the five interim styles stay as built until the history simulation owns cultures (D-046).
 
+**Amended** 2026-12-26 by D-1264: new kits and a region rule come before history.
+
 ### D-172 · 2026-12-02 · holds · Hamlets are placed with the reach before WP-2.4
 
 **Question.** D-142 shrinks the built-up radius (a village from 500 m to 200–316 m, towns under 2,500 people from 500 m to 316–500 m). The graph keeps hamlets 2 km beyond a larger settlement's built-up radius, so the new radius would let hamlets come up to 300 m nearer villages and small towns, which changes the graph's hamlets and with them the tracks, the parishes, the zones' merge and the benchmark's walk. **Today** (WP-2.4b) the placement keeps 10 m × √population from 500 m (`placementRadius`, `src/world/graph/urban.ts`): the graph's settlements are those WP-2.3 measured against D-067, and only the urban extents, the plans and the world view take the new radius. **Options.** (a) As built. (b) Place with the built-up radius and measure D-067's densities again (`tools/density.preview.ts`). **Recommendation.** (a); revisit with the zone tier (WP-2.5), which places farmsteads round villages and hamlets.
@@ -6560,6 +6562,8 @@ Niklas's brief of 2026-12-23 and the proposal written from it (`apps/nornir/docs
 
 **Decided** 2026-12-23 (Niklas: "Accept your recommendations and merge to main"). Holds as recommended.
 
+**Amended** 2026-12-26 by D-1266: names follow the building style, in every ring.
+
 ### D-992 · 2026-12-23 · holds · Names stand still during play and shift in a new age
 
 **Question** (P-053, open questions 9 and 10). Do languages keep changing while the player plays, and do cultures have scripts of their own? **Recommendation.** Sound laws do not run within a game; a new age (D-212) runs them again over its centuries. A place may still be renamed by an event in play. Scripts on gates and gravestones are a visual question and stay parked.
@@ -7590,6 +7594,34 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decided** 2026-12-26 (Niklas: "Accept as recommended, merge to main and proceed with part D"). Holds as recommended.
 
+### D-1269 · 2026-12-26 · holds · How angry a foe gets
+
+**Question** (P-066, part D; WP-2.198). **From the original:** a foe attacks whoever leads its list, damage and taunts put one there, a taunt is worth 75 for each hit, and a calming style does nothing (all since patch 1.125d). It does not say what a point of damage is worth, nor when a foe turns. **Today:** (1) a point of damage is one of anger; (2) a foe turns as soon as another has more, between its blows, and stays where two draw even; (3) its account is empty again once it is home. The styles that calm stay off the bar, since they would do nothing. **Recommendation:** as built.
+
+**Decided** 2026-12-26 (Niklas, asked for the four decisions, the sign-off and the merge: "Good."). Holds as recommended.
+
+### D-1270 · 2026-12-26 · holds · What Protect takes
+
+**Question** (WP-2.198). The maker says that Protect passes on anger and that it "is not enough" alone since 2017; it gives no share. **Today** 5, 10 and 15% by rank of what the friend draws goes to the protector, within 20 m. With 10, 20 and 30% Protect alone held a foe as well as taunts did (96 to 98% of the time); with these it holds it 84 to 86%. **Recommendation:** as built.
+
+**Decided** 2026-12-26 (Niklas, asked for the four decisions, the sign-off and the merge: "Good."). Holds as recommended.
+
+### D-1271 · 2026-12-26 · holds · What Guard and Intercept do
+
+**Question** (WP-2.198). Players tell that Guard needs a shield and gets better by rank, and that Intercept takes one blow and then has to wait; we found no figures. **Today:** a guard's shield blocks for the friend by its own chance and 5% more a rank, within 3 m, with the striker before the guard, up to the shield's number of attackers and never over 60%. Stepping in reaches 3 m, takes one blow undefended, and may be done again after 60 s. **Recommendation:** as built.
+
+**Decided** 2026-12-26 (Niklas, asked for the four decisions, the sign-off and the merge: "Good."). Holds as recommended.
+
+### D-1272 · 2026-12-26 · holds · Friends on the proving ground
+
+**Question** (WP-2.198). Guarding needs somebody to guard, and the simulated adventurers come later. **Today** the page has one friend, a bärsärk or a huskarl with the foes' body, numbers and swing on the player's side. **Recommendation:** keep it as a stand-in for the proving ground; the companions of part I and the adventurers of the later phases get rules of their own.
+
+**Decided** 2026-12-26 (Niklas, asked for the four decisions, the sign-off and the merge: "Good."). Holds as recommended.
+
+### D-1273 · 2026-12-26 · holds · Parties, and a simple pet window
+
+**Decided** (Niklas, 2026-12-26): "Eventually we will want to have parties of at least one, and likely controllable with simple pet window. Guard, protect, intercept are the DAoC skills here for tanks." The player will have a party of at least one companion, most likely commanded from a simple pet window. When it comes is open; part I of P-066, companions with three stances, is where its commands would start, and the proving ground's friend (D-1272) stands in until then. The three cares keep the original's names: _Guard_, _Protect_, _Intercept_.
+
 ## Decisions on P-067, footpaths that crisscross the land
 
 ### D-1220 · 2026-12-25 · holds · The tracks lie on the ground without earthworks
@@ -7782,6 +7814,24 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-26 (Niklas: "Yes, merge to main, and fix the wedges later as you recommend"). Holds as recommended.
 
+## Settlements on a phone (2026-12-26)
+
+### D-1255 · 2026-12-26 · holds · A phone plans no city ahead
+
+**Question** (WP-2.208). The map draws a city from its blocks once the city is planned, and asked for every city as a world opened. Growing five of them added some 450 MiB to the process in Node, and Niklas's iPhone reset at Taunmath before anything was drawn. What gives way on a phone?
+
+**The code today.** Under the device profile no city is planned ahead, and the planner's worker ends after 2 s without work, since only that returns its memory; the next settlement starts another. The map shows a city's outline until the camera has been near it. The drawn ranges of a settlement stay as on a desktop: the town takes 2 MiB more graphics memory than a hamlet. **Recommendation.** As built; shorter ranges only if the phone still resets.
+
+**Decided** 2026-12-26 (Niklas: "Signing off on WP-2.208, merge the branch into main. I agree with your decisions as built."). Holds as built.
+
+### D-1256 · 2026-12-26 · holds · Rooms fit the tallest people
+
+**Question** (WP-2.208). A troll is 2.6 to 3.2 m high and up to 1.55 m across; the stairs were 1.35 m wide and furniture closed the way to the bar. Do rooms fit every people, or do trolls stay outside? **Recommendation.** Every inn and guild hall fits the tallest, as built: a stair of 1.75 m, a clear foot, and a way to every place of business. Seats, and other houses once they open, may stay too small for them.
+
+**Decided** 2026-12-26 (Niklas: "Signing off on WP-2.208, merge the branch into main. I agree with your decisions as built."). Holds as built.
+
+## Pile villages (2026-12-26)
+
 ### D-1258 · 2026-12-26 · holds · How the first pile village is built
 
 **Question** (WP-2.200). P-068 leaves these choices to the build. **What the code does** (`src/world/settlements/grown/piles/`, `src/world/structures/piles.ts`):
@@ -7796,3 +7846,47 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Recommendation.** As built. The harbors (WP-2.201) use the same decks, so a change to rails or steps is best made before them.
 
 **Decided** 2026-12-26 (Niklas: "And I'm signing off on Salreiberg: gorgeous. Please merge to main."). Holds as built.
+
+### D-1259 · 2026-12-26 · holds · Which ports have a harbor
+
+**Question.** Which ports get the harbor of WP-2.201? **As built.** A grown port whose shore lies within 1.35 times its built-up radius, is reached without a bridge, stands 45 m clear of a river and opens on at least 6 ha of water that floats a boat. A town founded at a river gets one too when the sea is in reach, and keeps its river quay only where the river is at least 200 m nearer. Where fewer than max(4, people / 40) lots would settle, the harbor is dropped. **Measured.** 7 of 20 grown ports on seed 1983 and 7 of 41 on seed 4. Another 11 and 28 lie too far from any shore; the rest have water too shallow for boats, or a middle that lies in the water. **Recommendation.** Hold as built, and let WP-2.202, which moves settlements anyway, found the far ports at their water.
+
+**Decided** 2026-12-26 (Niklas: "Yes, sign off on the harbors and merge to main"). Holds as built.
+
+### D-1260 · 2026-12-26 · holds · How large a harbor is
+
+**Question.** How does a harbor follow its town? **As built.** The quay is 6 + 1.75 √people meters long, from 12 to 320. A port under 500 people has one jetty, a larger one 1 + √people / 32, at most 8, each up to 34 + 0.55 √people meters and never over about 85. Jetty heads and masted boats come from 900 people, cranes at 1,000, 9,000 and 30,000, and up to five storehouses stand behind the quay. **Recommendation.** Hold; all are tuning values.
+
+**Decided** 2026-12-26 (Niklas: "Yes, sign off on the harbors and merge to main"). Holds as built.
+
+### D-1261 · 2026-12-26 · holds · Harbors and the tide
+
+**Question.** How does a harbor meet low water? **As built.** Decks stand 1.1 to 2.1 m over high water, and steps reach 1.35 m under low water or into the bed. The sea bed is never dug (D-124), so on a flat shore the jetties stop at the depth they can reach, and at low tide the boats settle on the sand, as at Choma and Skilbar. **Recommendation.** Hold.
+
+**Decided** 2026-12-26 (Niklas: "Yes, sign off on the harbors and merge to main"). Holds as built.
+
+### D-1262 · 2026-12-26 · holds · What a harbor changes in its town
+
+**Question.** May a harbor change the town behind it? **As built.** The town wall stands open at the harbor. Lots near the quay fill early, so the fourteen towns with a harbor have a new shape; every other plan is the same byte for byte. The ports of the older ward planner get no jetties: they lack the ground patch, the tide's level and the quay's line, and would need a package of their own. **Recommendation.** Hold, and leave the ward ports to the kits that replace that planner (P-069).
+
+**Decided** 2026-12-26 (Niklas: "Yes, sign off on the harbors and merge to main"). Holds as built.
+
+### D-1263 · 2026-12-26 · holds · Five building kits for other peoples, and their order
+
+**Decision** (Niklas, 2026-12-26: "Yes, these five kits are good. earthen is next with the new rule."). The styles beyond the northern one are five kits, defined by material, climate and the way people live round them, in this order: earthen courts, raised timber, tiled halls, round homesteads, steppe camps (P-069). The Mediterranean style is a variant of the earthen kit. Each kit's data names the traditions it draws on; no shrine, mask, script or sacred form is copied (D-974). **Rationale.** 69% of the settlements of five seeds look northern, while about half of all stand in savanna or the wet tropics.
+
+### D-1264 · 2026-12-26 · holds · The earthen kit and the region rule come before the history simulation
+
+**Decision** (Niklas, 2026-12-26, as in D-1263). The earthen kit (WP-2.209, WP-2.210) and the region rule (WP-2.211) come in phase 2. This amends D-171, which kept the interim styles until history owns cultures. **Rationale.** History will hand over its own regions through the same interface, and the kits and the border code stay.
+
+### D-1265 · 2026-12-26 · holds · Climate decides a region's style
+
+**Decision** (Niklas, 2026-12-26: "Climate does decide a style"). A world has 8 to 14 style regions of neighboring settlements. Each takes the kit that suits the climate most of its people live in; distance from the home seat (D-981) only chooses between kits the climate allows. No settlement leaves its region's kit because of its own climate.
+
+### D-1266 · 2026-12-26 · holds · Names follow the building style
+
+**Decision** (Niklas, 2026-12-26: "And names follow building style"). A people's name palette is chosen with its kit. This amends D-991: a far ring may have a tradition behind its names, and it is the one behind its houses. D-974's limits hold: sound and theme, never gods, heroes or stories. **Consequences.** The engine gives each region its kit; the naming packages of phase 3 (P-053) read it.
+
+### D-1267 · 2026-12-26 · holds · Where two styles meet, whole houses mix
+
+**Decision** (Niklas, 2026-12-26: "And whole houses is good"). A border settlement keeps the plan of its own style, and a share of its houses comes from the neighbor's kit: about half at the border, none 15 km inside. They stand together as a quarter in a town and among the others in a village. Houses that blend two styles come later, for the pairs that meet most.

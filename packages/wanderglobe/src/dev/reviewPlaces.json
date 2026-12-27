@@ -1,12 +1,12 @@
 {
-  "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). An entry may set the clock: day (whole days since the world began) and local hour. See src/dev/reviewPlaces.ts.",
+  "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). town names what it shows in a grown settlement, found in its plan (townStops.ts). An entry may set the clock: day (whole days since the world began) and local hour. See src/dev/reviewPlaces.ts.",
   "places": [
     {
       "seed": "1983",
       "package": "WP-2.207",
       "date": "2026-12-26",
       "name": "the guild hall's door, Taunmath",
-      "look": "Walk in, round the sparring floor to the dais, up the stair and out again. Watch how the camera follows inside.",
+      "look": "Walk in, round the sparring floor to the dais, up the stair and out again. Watch how the camera follows inside. A troll fits (WP-2.208).",
       "eye": {
         "lat": -20.838196,
         "lon": -52.383114,
@@ -14,7 +14,8 @@
         "heading": 241.58,
         "pitch": 2.0
       },
-      "view": "guild-door"
+      "view": "guild-door",
+      "town": "guildhall door"
     },
     {
       "seed": "1983",
@@ -23,7 +24,8 @@
       "name": "the guild hall's room, Taunmath",
       "look": "The dais with the high seat at one end, racks and practice posts at the other. Look for gaps and for light that leaks through a wall.",
       "cam": "-20.838665,-52.384041,921.34,308.03,-3.00,65.0",
-      "view": "guild-room"
+      "view": "guild-room",
+      "town": "guildhall room"
     },
     {
       "seed": "1983",
@@ -38,7 +40,8 @@
         "heading": 181.82,
         "pitch": 2.0
       },
-      "view": "smithy"
+      "view": "smithy",
+      "town": "smithy"
     },
     {
       "seed": "1983",
@@ -53,7 +56,8 @@
         "heading": 174.01,
         "pitch": 2.0
       },
-      "view": "practice-yard"
+      "view": "practice-yard",
+      "town": "practice yard"
     },
     {
       "seed": "1983",
@@ -68,7 +72,8 @@
         "heading": 302.57,
         "pitch": 2.0
       },
-      "view": "notice-board"
+      "view": "notice-board",
+      "town": "notice board"
     },
     {
       "seed": "1983",
@@ -83,7 +88,8 @@
         "heading": 295.48,
         "pitch": 2.0
       },
-      "view": "specialty"
+      "view": "specialty",
+      "town": "specialty"
     },
     {
       "seed": "1983",
@@ -98,7 +104,8 @@
         "heading": 241.58,
         "pitch": 2.0
       },
-      "view": "inn-door"
+      "view": "inn-door",
+      "town": "inn door"
     },
     {
       "seed": "1983",
@@ -107,7 +114,8 @@
       "name": "the inn's common room, Taunmath",
       "look": "The hearth and the lamps light the room. Look for light that leaks through a wall and for gaps where the walls lean.",
       "cam": "-20.8390132,-52.3838670,921.52,308.47,-3.00,65.0",
-      "view": "inn-room"
+      "view": "inn-room",
+      "town": "inn room"
     },
     {
       "seed": "1983",
@@ -122,7 +130,8 @@
         "heading": 47.55,
         "pitch": 1.72
       },
-      "view": "street-69-taunmath"
+      "view": "street-69-taunmath",
+      "town": "street"
     },
     {
       "seed": "1983",
@@ -152,7 +161,8 @@
         "heading": 194.94,
         "pitch": 1.72
       },
-      "view": "street-23-grauvuth"
+      "view": "street-23-grauvuth",
+      "town": "street"
     },
     {
       "seed": "1983",
@@ -167,7 +177,8 @@
         "heading": 343.56,
         "pitch": 1.72
       },
-      "view": "street-2-krakoz"
+      "view": "street-2-krakoz",
+      "town": "street"
     },
     {
       "seed": "1983",
@@ -182,7 +193,8 @@
         "heading": 213.66,
         "pitch": 1.72
       },
-      "view": "street-386-bedeirstad"
+      "view": "street-386-bedeirstad",
+      "town": "street"
     },
     {
       "seed": "1983",
@@ -197,7 +209,8 @@
         "heading": 90.39,
         "pitch": 1.72
       },
-      "view": "street-881-bonvurn"
+      "view": "street-881-bonvurn",
+      "town": "street"
     },
     {
       "seed": "1983",
@@ -212,7 +225,8 @@
         "heading": 61.46,
         "pitch": 1.72
       },
-      "view": "street-12691-thorfek"
+      "view": "street-12691-thorfek",
+      "town": "street"
     },
     {
       "seed": "1983",
@@ -227,7 +241,8 @@
         "heading": 254.34,
         "pitch": 1.72
       },
-      "view": "street-3154-teikest"
+      "view": "street-3154-teikest",
+      "town": "street"
     },
     {
       "seed": "1983",
@@ -242,7 +257,8 @@
         "heading": 201.12,
         "pitch": 1.72
       },
-      "view": "street-5-krenstad"
+      "view": "street-5-krenstad",
+      "town": "street"
     },
     {
       "seed": "1983",
@@ -257,7 +273,8 @@
         "heading": 284.06,
         "pitch": 1.72
       },
-      "view": "street-840-krunness"
+      "view": "street-840-krunness",
+      "town": "street"
     },
     {
       "seed": "1983",
@@ -272,7 +289,8 @@
         "heading": 254.82,
         "pitch": 1.72
       },
-      "view": "street-480-bradrei"
+      "view": "street-480-bradrei",
+      "town": "street"
     },
     {
       "seed": "4",
@@ -855,7 +873,7 @@
       "package": "WP-2.162",
       "date": "2026-12-26",
       "name": "shore towns: Giosrevo and its coves",
-      "look": "Two coves lie before the town, at the bottom of the view and at the left. The town grows on a rise behind them; it is a port, but has no harbor yet (WP-2.201).",
+      "look": "Two coves lie before the town, at the bottom of the view and at the left. The town grows on a rise behind them; since WP-2.201 its streets come down to a harbor on the cove.",
       "cam": "-53.090105,-156.889094,480.00,0.00,-15.00,50.0",
       "view": "cam"
     },
@@ -864,7 +882,7 @@
       "package": "WP-2.162",
       "date": "2026-12-26",
       "name": "shore towns: Krakoz above its bay",
-      "look": "A port city on the river that runs into the bay. It has one quay, on the river; quays and jetties on the bay follow in WP-2.201.",
+      "look": "A port city on the river that runs into the bay. It has a quay on the river and, since WP-2.201, a harbor on the bay.",
       "cam": "29.125227,-163.515811,320.00,180.00,-14.00,50.0",
       "view": "cam"
     },
@@ -873,7 +891,7 @@
       "package": "WP-2.162",
       "date": "2026-12-26",
       "name": "shore towns: Pevaina, the largest port",
-      "look": "The tidal channel runs along the city's wall. Its warehouses stand beside the channel, 400 m from the open sea; quays and jetties follow in WP-2.201.",
+      "look": "The tidal channel runs along the city's wall. Its warehouses stand beside the channel, 400 m from the open sea. It has no jetties: the older town planner draws it (D-1262).",
       "cam": "12.565325,74.414463,380.00,270.00,-14.00,50.0",
       "view": "cam"
     },
@@ -1135,11 +1153,115 @@
       "view": "cam"
     },
     {
+      "seed": "1983",
+      "package": "WP-2.201",
+      "date": "2026-12-26",
+      "name": "Giosrevo: the harbor from the cove",
+      "look": "The town stood on its hill 400 m from the sea; now a street leads down to a quay with storehouses, a crane and three jetties. Walk out to the end of each jetty.",
+      "cam": "-52.949241,-156.731068,1.90,243.33,1.05,60.0",
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.201",
+      "date": "2026-12-26",
+      "name": "Giosrevo: the harbor from 300 m",
+      "look": "The quay follows the cove outside the wall, and the wall is open where the harbor street leaves the town.",
+      "cam": "-52.954461,-156.667695,300.00,270.67,-31.99,50.0",
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.201",
+      "date": "2026-12-26",
+      "name": "Krakoz: along the city's quay",
+      "look": "195 m of wharf with two cranes, storehouses, net racks and cargo, and five short jetties. Its river quay is still there, up in the town.",
+      "cam": "28.960167,-163.418853,3.30,148.00,-0.18,60.0",
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.201",
+      "date": "2026-12-26",
+      "name": "Vaubaastby: back from a jetty's end",
+      "look": "Swim round the jetty and climb out by its steps, at low and at high water. The boats rise and fall with the tide.",
+      "cam": "-71.846645,-71.213614,3.11,223.09,-0.32,60.0",
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.201",
+      "date": "2026-12-26",
+      "name": "Heikrorby: a small harbor",
+      "look": "A poor place of 50 houses with a quay of 68 m and two jetties, in place of the 25 small piers it had.",
+      "cam": "63.929017,79.082411,1.90,262.49,2.08,60.0",
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.201",
+      "date": "2026-12-26",
+      "name": "Choma: a harbor town from 300 m",
+      "look": "Three long jetties over a shallow bay. Fly back and look for steps in the detail at 380 m and 80 m, and for anything that floats.",
+      "cam": "35.698738,-34.798222,300.00,180.71,-31.52,50.0",
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.201",
+      "date": "2026-12-26",
+      "name": "Dvoprylinsk: a city's harbor",
+      "look": "The largest harbor of the two seeds: five jetties of about 80 m with some forty boats. At low tide the flats fall dry and the boats lie on them.",
+      "cam": "4.100699,-25.043935,1.90,63.19,0.58,60.0",
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.201",
+      "date": "2026-12-26",
+      "name": "Daurdal: a harbor town from 300 m",
+      "look": "A quay of 133 m in its cove with three jetties, five storehouses behind it.",
+      "cam": "-58.534278,56.764162,300.00,240.52,-32.41,50.0",
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
       "seed": "4",
       "package": "WP-2.155",
       "date": "2026-12-26",
       "name": "mesa country: from the road",
-      "look": "Buttes stand over the road: a red sandstone cap with creased walls on a gray shale skirt. Look at the outlines against the sky and the foot of the skirts. Only with ?bigForms=1 in the address; without it the plain is bare.",
+      "look": "Buttes stand over the road: a red sandstone cap with creased walls on a gray shale skirt. Look at the outlines against the sky and at the sand that rises into the skirts. Only with ?bigForms=1 in the address; without it the plain is bare.",
       "cam": "-16.476230,-75.869520,47.00,78.08,4.42,55.0",
       "clock": {
         "day": 100,
@@ -1165,7 +1287,7 @@
       "package": "WP-2.155",
       "date": "2026-12-26",
       "name": "mesa country: from 3 km",
-      "look": "The whole east half: mesas, their outliers along the retreat, and fins on the joints. Steps in the nearest walls are the mesh at this distance. Only with ?bigForms=1 in the address; without it the plain is bare.",
+      "look": "The whole east half: mesas, their outliers along the retreat, and fins on the joints. Look for steps in the nearest bands, specks at the rims and dashes along the road. Only with ?bigForms=1 in the address; without it the plain is bare.",
       "cam": "-16.346980,-76.419040,3045.00,117.80,-29.41,42.0",
       "clock": {
         "day": 100,

@@ -89,8 +89,10 @@ export interface GroundPatch {
   height: Float32Array;
   /** 1 on the sea, a lake or a river's channel. */
   water: Uint8Array;
-  /** The highest water there (m over the mean sea), where a settlement stands on piles in it. */
+  /** The highest water there (m over the mean sea), where a settlement stands in it or is a port. */
   highWater?: number;
+  /** The level of the largest lake there (m), where a port may lie on one. */
+  lakeLevel?: number;
 }
 
 // ---- Layout ------------------------------------------------------------------------------------
@@ -407,15 +409,41 @@ export interface GrownDetail {
   oldWalls?: { ring: Poly; year: number }[];
   /** The decks a settlement on piles stands on (P-068); none on land. */
   piles?: PileVillage;
+  /** A port's harbor (WP-2.201): its wharf, jetties and boats; none where no shore is in reach. */
+  harbor?: Harbor;
 }
 
-/** What a settlement over the water has in place of streets and ground. */
+/** Decks over the water, with boats that ride its tide. */
 export interface PileVillage extends PileWork {
   /** The highest and the lowest water there (m over the mean sea). */
   highWater: number;
   lowWater: number;
+  /** The water at which its boats touch the bed (m), where a flat shore falls dry at low tide. */
+  rest?: number;
   /** Boats afloat at their landings: they ride the tide (`z` is their height over its level). */
   boats: Prop[];
+}
+
+/** A jetty's middle line from the wharf to its end, and half its width (m). */
+export interface Jetty {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  halfWidth: number;
+}
+
+/** A port's harbor over a sea or a lake. */
+export interface Harbor extends PileVillage {
+  /** The water at rest (m over the mean sea): 0, or a lake's level. */
+  level: number;
+  /** The top of the wharf, and of the quay's street behind it (m). */
+  top: number;
+  /** The middle line of the quay's street. */
+  quay: number[];
+  /** Where one walks along the wharf, two points to each of its straight pieces. */
+  wharf: number[];
+  jetties: Jetty[];
 }
 
 /** A plan made by the grown generator. */

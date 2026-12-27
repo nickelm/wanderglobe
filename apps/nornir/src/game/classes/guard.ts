@@ -47,6 +47,17 @@ const attackersAt = ({ class: id, level }: Build): number =>
 
 const WEIGHTS: readonly ArmorId[] = ['cloth', 'leather', 'mail', 'plate'];
 
+/** What one does for a friend beside it (P-066, part D). */
+export const CARES = ['guard', 'protect', 'intercept'] as const;
+export type Care = (typeof CARES)[number];
+
+/** The rank a class has of each by a level, 0 for none. */
+export function caresAt({ class: id, level }: Build): Record<Care, number> {
+  const rank = (care: Care) =>
+    CLASSES[id].abilities.find((a) => a.id === care)?.at.filter((l) => l <= level).length ?? 0;
+  return { guard: rank('guard'), protect: rank('protect'), intercept: rank('intercept') };
+}
+
 /** The heaviest armor a class may wear by a level. */
 export const heaviestAt = ({ class: id, level }: Build): ArmorId =>
   CLASSES[id].armor.findLast(([from]) => level >= from)?.[1] ?? 'cloth';
