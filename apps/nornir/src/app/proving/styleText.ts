@@ -5,8 +5,8 @@
  * rules' own account (`Combat.styleAccount`, `Combat.check`), so that what is read is what is fought
  * by. No DOM here.
  */
-import { LINE_STYLES, SPELLS } from '../../game/classes';
-import type { LineStyle, Spell } from '../../game/classes';
+import { LINE_STYLES, spellName } from '../../game/classes';
+import type { Enchantment, LineStyle, Spell } from '../../game/classes';
 import { isStyle, slotOf, STYLE_TRACES } from '../../game/combat';
 import type {
   AbilityId,
@@ -54,7 +54,7 @@ export const STYLE_RULES: readonly { mode: StyleMode; name: string; title: strin
 /** The keys' part of the help line. */
 export const abilityHelp = (mode: StyleMode, casts = false): string =>
   casts
-    ? '1 to 3 cast, during a cast for the next, 4 quick cast, 5 second wind'
+    ? '1 to 3 cast, during a cast for the next, 4 quick cast, 5 second wind, 6 curse, 7 ward, 8 travel'
     : mode === 'lines'
       ? '1 to 4 hold a style for the next swing, again to let it go, 5 second wind'
       : mode === 'swing'
@@ -222,22 +222,41 @@ export function abilityLook(
 export function spellLook(combat: Combat, id: string, spell: Spell, key: string): AbilityLook {
   const { casting, next } = combat.get(id);
   const reason = combat.checkSpell(id, spell.id)?.reason;
-  const [lo, hi] = spell.damage.map(Math.round);
-  const { slows, drains } = spell;
+  const { damage, slows, drains, does: charm } = spell;
   const does = [
-    `${lo}–${hi} damage`,
+    ...(damage ? [`${damage.map(Math.round).join('–')} damage`] : []),
+    ...(charm ? [charmWords(charm)] : []),
     ...(slows ? [`slows by ${Math.round(100 * (1 - slows.factor))}% for ${slows.lasts} s`] : []),
     ...(drains ? [`${Math.round(100 * drains)}% of it back as health`] : []),
   ].join(', ');
   return {
-    cost: `${spell.mana}`,
+    cost: spell.mana ? `${spell.mana}` : '',
     held: next === spell.id || casting?.spell.id === spell.id,
     badge: next === spell.id ? 'next' : '',
     // Not while it is being cast itself, though a bolt cannot follow itself.
     short: reason !== undefined && !OUT.includes(reason) && casting?.spell.id !== spell.id,
     out: OUT.includes(reason),
-    title: `${spell.name} (${key}): ${does}, in ${spell.cast.toFixed(1)} s, from ${Math.round(spell.range)} m, for ${spell.mana} mana${spell.waits ? `, every ${spell.waits} s` : ''}`,
+    title: `${spell.name} (${key}): ${does}, ${spell.cast ? `in ${spell.cast.toFixed(1)} s` : 'at once'}${spell.own ? '' : `, from ${Math.round(spell.range)} m`}${spell.mana ? `, for ${spell.mana} mana` : ''}${spell.waits ? `, every ${spell.waits} s` : ''}`,
   };
+}
+
+/** What a charm does, in words (WP-2.213). */
+export function charmWords(does: Enchantment): string {
+  const percent = (x: number) => `${Math.round(100 * x)}%`;
+  switch (does.kind) {
+    case 'curse':
+      return `${does.points} less ${does.attribute} for ${does.lasts} s`;
+    case 'sloth':
+      return `swings ${percent(does.share)} slower for ${Math.round(does.lasts)} s`;
+    case 'armor':
+      return `armor for yourself for ${does.lasts / 60} min${does.absorbs ? `, ${percent(does.absorbs)} less from blows` : ''}`;
+    case 'ward':
+      return does.chant
+        ? `turns a blow for you and your friends, again every ${does.chant.every} s for ${does.chant.mana} mana; once more to end it`
+        : `turns a blow for you${does.friend ? ' and a friend near' : ''}`;
+    case 'travel':
+      return `you and your friends move ${percent(does.speed - 1)} faster until you fight; once more to end it`;
+  }
 }
 
 /** What a caster is told as its cast is broken off; null where it knows by itself. */
@@ -299,7 +318,7 @@ export function hitWords(
 ): HitWords {
   const own = ability === 'auto' || ability === 'spell' ? null : ability;
   const name = spell
-    ? SPELLS[spell].name
+    ? spellName(spell)
     : own && ((line && lineStyle(line)?.name) ?? combat.n.abilities[own].name);
   const part = name && style ? `${name} +${style}` : '';
   const log = [

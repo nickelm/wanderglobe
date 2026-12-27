@@ -4,6 +4,7 @@
  *
  * - **A cast.** A ring before the caster's hands, turned to its target, that closes as the cast goes
  *   on: whole, the spell is let go. Motes drift in to its middle. One broken off scatters.
+ * - **A cast on oneself** (WP-2.213) has its ring level about the body in place of that.
  * - **A spell let go.** A streak from the ring to the target's breast, and a flash there. A
  *   draining one has a second streak, back to the caster.
  *
@@ -19,6 +20,8 @@ const LOOK = {
   /** The ring: its middle, as a share of the height and before the body's side (m), its radius and line (m). */
   height: 0.72,
   before: 0.2,
+  /** About the caster itself: its height, and how far outside the body (m). */
+  own: { height: 0.5, off: 0.28 },
   radius: 0.34,
   line: 0.09,
   /** Motes a second while a cast goes on. */
@@ -73,6 +76,7 @@ export class SpellTraces {
   private readonly way = new Vec3d();
   private readonly side = new Vec3d();
   private readonly end = new Vec3d();
+  private radius: number = LOOK.radius;
 
   constructor(
     private readonly motes: Motes,
@@ -145,6 +149,15 @@ export class SpellTraces {
     const body = bodyOf(id);
     if (!body) return false;
     const { mid, way, side } = this;
+    this.radius = LOOK.radius;
+    if (id === target) {
+      const { up } = body;
+      this.radius = body.radius + LOOK.own.off;
+      mid.copy(body.feet).addScaled(up, LOOK.own.height * body.height);
+      way.copy(up);
+      side.set(up.y, up.z, up.x).cross(up).normalize();
+      return true;
+    }
     mid.copy(body.feet).addScaled(body.up, LOOK.height * body.height);
     const other = bodyOf(target);
     if (!other) return false;
@@ -164,7 +177,7 @@ export class SpellTraces {
     const up = this.end.copy(way).cross(side);
     const done = Math.min(1, Math.max(0, (now - c.from) / Math.max(1e-3, c.until - c.from)));
     const m = { x: mid.x - anchor.x, y: mid.y - anchor.y, z: mid.z - anchor.z };
-    const r = LOOK.radius * (0.8 + 0.2 * done);
+    const r = this.radius * (0.8 + 0.2 * done);
     const n = Math.max(2, Math.ceil(AROUND * done));
     ribbons.band(c.colors, 2.3);
     for (let i = 0; i <= n; i++) {

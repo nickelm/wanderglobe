@@ -28,19 +28,28 @@
  * - **A fall.** _You have fallen_ and a _Rise_ button.
  */
 import type { Vec3d } from '@nickelm/wanderglobe/core';
-import { CARES } from '../../game/classes';
+import { CARES, spellName } from '../../game/classes';
 import type { Care } from '../../game/classes';
-import { ABILITY_IDS, isAvoided, isStyle, SPELL_COLORS, STYLE_SLOTS } from '../../game/combat';
+import {
+  ABILITY_IDS,
+  CHARM_SLOTS,
+  charmOffered,
+  isAvoided,
+  isStyle,
+  SPELL_COLORS,
+  STYLE_SLOTS,
+} from '../../game/combat';
 import { CLASSES } from '../../game/classes';
 import type { Build, Spell } from '../../game/classes';
 import type {
   AbilityId,
-  Avoided,
+  CharmSlot,
   Combat,
   CombatEvent,
   Fighter,
   StyleSlot,
   SwingState,
+  Undone,
 } from '../../game/combat';
 import {
   abilityLook,
@@ -64,6 +73,8 @@ export interface HudActions {
   /** Casts the spell at a place of the bar, or makes the next one a quick one (WP-2.206). */
   spell(i: number): void;
   quick(): void;
+  /** Casts what a place for charms offers (WP-2.213). */
+  charm(slot: CharmSlot): void;
   /** Begins the bärsärk's _Charge_. */
   surge(): void;
   /** Guards, protects or steps in for the friend, or leaves off. */
@@ -104,11 +115,17 @@ const CARE_TITLES: Readonly<Record<Care, string>> = {
 const STUNNED = '#ffe08a';
 const WOUND = '#e58a7a';
 /** What floats up from one that a blow did nothing to. */
-const AVOIDED: Readonly<Record<Avoided, string>> = {
+const AVOIDED: Readonly<Record<Undone, string>> = {
   evaded: 'Evaded',
   parried: 'Parried',
   blocked: 'Blocked',
   missed: 'Missed',
+  turned: 'Warded',
+};
+const CHARM_NAMES: Readonly<Record<CharmSlot, string>> = {
+  curse: 'Curse',
+  ward: 'Ward',
+  travel: 'Travel',
 };
 
 const SWING_WORDS: Record<SwingState, string> = {
@@ -169,6 +186,11 @@ export class FightHud {
   /** The friend at the player's side (WP-2.198), if there is one. */
   friend: string | null = null;
   private readonly friendLine = div('pg-friend');
+  /** What charms lie on the player (WP-2.213). */
+  private readonly charmLine = div('pg-friend');
+  /** And what curses take from the target. */
+  private readonly curseLine = div('pg-unit-line pg-swing-made');
+  private readonly charms = new Map<CharmSlot, AbilityButton>();
   private readonly refusal: HTMLDivElement;
   private refusalAt = -Infinity;
   private readonly fallen: HTMLDivElement;
@@ -201,6 +223,7 @@ export class FightHud {
       this.playerMana.el,
       this.playerVigor.el,
       ...this.playerSwing.lines,
+      this.charmLine,
       this.friendLine,
     );
 
@@ -220,7 +243,13 @@ export class FightHud {
     this.targetHealth = new Bar('pg-health pg-foe');
     this.targetLine = div('pg-unit-line');
     this.targetSwing = new SwingLines();
-    this.targetFrame.append(head, this.targetHealth.el, this.targetLine, ...this.targetSwing.lines);
+    this.targetFrame.append(
+      head,
+      this.targetHealth.el,
+      this.targetLine,
+      this.curseLine,
+      ...this.targetSwing.lines,
+    );
     this.targetFrame.hidden = true;
     frames.append(me, this.targetFrame);
 
@@ -235,6 +264,10 @@ export class FightHud {
     }
     this.quick = new AbilityButton('4', 'Quick Cast', () => actions.quick());
     bar.appendChild(this.quick.el);
+    CHARM_SLOTS.forEach((slot, i) => {
+      const b = new AbilityButton(String(i + 6), CHARM_NAMES[slot], () => actions.charm(slot));
+      this.charms.set(slot, b);
+    });
     STYLE_SLOTS.forEach((slot, i) => {
       const b = new AbilityButton(String(i + 1), SLOT_NAMES[slot], () => actions.slot(slot));
       this.slots.set(slot, b);
@@ -247,6 +280,7 @@ export class FightHud {
       this.buttons.set(id, b);
       bar.appendChild(b.el);
     });
+    bar.append(...[...this.charms.values()].map((b) => b.el));
     CARES.forEach((care, i) => {
       const b = new AbilityButton(String(i + 6), CARE_NAMES[care], () => actions.care(care));
       this.cares.set(care, b);
@@ -347,6 +381,10 @@ export class FightHud {
         case 'wound':
           this.under(e.target, 'Bleeds', WOUND);
           break;
+        case 'enchant':
+          // Over a foe, for no number tells of a curse; one's own are told of in one's frame.
+          if (e.on && e.target !== e.id) this.float(e.target, spellName(e.spell), 'avoid', now);
+          break;
         case 'slowSwing':
           this.under(e.target, `Swings ${Math.round(100 * e.share)}% slower`, null);
           break;
@@ -375,10 +413,9 @@ export class FightHud {
     this.playerVigor.set(me.vigor, c.n.vigor.max);
     this.combatFlag.textContent = me.inCombat ? 'in combat' : '';
     this.fallen.hidden = !me.dead;
-    this.playerSwing.show(c, me.caster ? null : me, this.bare);
+    this.playerSwing.show(c, me, this.bare);
     this.swingFill.style.transform = `scaleX(${c.swingShare(this.playerId).toFixed(3)})`;
     const line = swingLook(c, this.playerId);
-    this.swingLine.hidden = me.caster;
     this.swingLine.classList.toggle('pg-on', line.goes);
     this.swingLine.classList.toggle('pg-trial', line.trial);
     this.swingLine.classList.toggle('pg-with', line.color !== null);
@@ -398,7 +435,10 @@ export class FightHud {
       };
       lasts('stunned', t.stunUntil);
       parts.push(`${c.distance(me, t).toFixed(1)} m`);
-      const s = SWING_WORDS[c.swingState(this.playerId)];
+      const state = c.swingState(this.playerId);
+      // Out of a staff's reach is where a caster wants it, while its spells go so far.
+      const far = me.spec.spells?.some((x) => c.distance(me, t) <= x.range);
+      const s = state === 'range' && far ? '' : SWING_WORDS[state];
       if (s) parts.push(s);
       lasts('slowed', t.slowUntil);
       lasts('bleeds', t.wound?.until ?? 0);
@@ -407,6 +447,11 @@ export class FightHud {
       else if (t.target !== null && t.target === this.friend && !t.dead)
         parts.unshift('on your friend');
       setText(this.targetLine, parts.join(' · '));
+      const curses = Object.entries(t.charmed.less(c.time) ?? {}).filter(
+        ([, points]) => points > 0,
+      );
+      this.curseLine.hidden = curses.length === 0;
+      setText(this.curseLine, curses.map(([of, points]) => `${of} −${points}`).join(' · '));
       this.targetSwing.show(
         c,
         !t.dead &&
@@ -456,8 +501,9 @@ export class FightHud {
       if (left > 0) this.surge.cooldown(left, lasts);
       else this.surge.cooldown(me.surgeAt - c.time, c.surgeWait(this.playerId));
     }
-    const known = me.spec.spells ?? [];
+    const known = (me.spec.spells ?? []).filter((s) => s.damage);
     const casts = known.length > 0;
+    this.showCharms(me, t);
     this.showCasting(me, known);
     const lines = c.styles === 'lines' || casts;
     for (const [slot, b] of this.slots) {
@@ -506,6 +552,31 @@ export class FightHud {
       f.el.style.transform = `translate(${at.x}px, ${at.y - 48 * a}px) translate(-50%, -100%)`;
       f.el.style.opacity = String(a < 0.6 ? 1 : (1 - a) / 0.4);
     }
+  }
+
+  /** The curses', the ward's and the chant's buttons, and what lies on the player (WP-2.213). */
+  private showCharms(me: Fighter, target: Fighter | null): void {
+    const { combat: c, playerId } = this;
+    for (const [slot, b] of this.charms) {
+      const spell = charmOffered(me, target, slot, c.time);
+      b.el.hidden = !spell;
+      if (!spell) continue;
+      b.name = spell.name;
+      b.el.style.setProperty('--pg-style', SPELL_COLORS[spell.id].body);
+      const look = spellLook(c, playerId, spell, b.key);
+      const sung = me.charmed.chant?.spell.id === spell.id;
+      b.show({ ...look, held: look.held || sung, badge: sung ? 'on' : look.badge });
+      b.cooldown((me.spellAt.get(spell.id) ?? 0) - c.time, spell.waits ?? 1);
+    }
+    const { armor, ward, travel } = me.charmed;
+    const left = (until: number) => `${Math.ceil((until - c.time) / 60)} min`;
+    const parts = [
+      ...(armor && armor.until > c.time ? [`Armored ${left(armor.until)}`] : []),
+      ...(ward > c.time ? ['Warded'] : []),
+      ...(travel.until > c.time ? [`${Math.round(100 * (travel.speed - 1))}% faster`] : []),
+    ];
+    this.charmLine.hidden = parts.length === 0;
+    setText(this.charmLine, parts.join(' · '));
   }
 
   /** The spells' buttons, _Quick Cast_, the mana and the cast under way (WP-2.206). */

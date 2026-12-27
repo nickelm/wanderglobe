@@ -4,8 +4,8 @@
  * hit flashes the target and floats its number, a refusal shows its reason. Every event carries
  * the rules' clock (`time`, s) and the fighter it concerns (`id`).
  */
-import type { Care, LineStyleId, SpellId } from '../classes';
-import { SPELLS } from '../classes';
+import type { Care, Enchantment, LineStyleId, SpellId } from '../classes';
+import { isSpell, spellName } from '../classes';
 import type { Avoided } from '../rules';
 import { COMBAT } from './numbers';
 import type { AbilityId, AttackId, StyleId } from './numbers';
@@ -39,7 +39,9 @@ export type RefusalReason =
   /** A spell (WP-2.206): short of mana, on the move, or a blow has just broken one off. */
   | 'mana'
   | 'moving'
-  | 'interrupted';
+  | 'interrupted'
+  /** A chant for the road, in a fight (WP-2.213). */
+  | 'fighting';
 
 /** An action the player asks for: an ability, Tab, or a selection. */
 export type CombatAction =
@@ -53,10 +55,12 @@ export type HeldStyle = StyleId | LineStyleId;
  * of the two was stood up anew (`Combat.revive`). Or, by the rules' chances (WP-2.196), it was evaded,
  * parried or blocked, or missed.
  */
-export type MissReason = 'targetDead' | 'interrupted' | Avoided;
+export type MissReason = 'targetDead' | 'interrupted' | Undone;
+/** A blow that was struck and did nothing: by a chance, or turned by a ward (WP-2.213). */
+export type Undone = Avoided | 'turned';
 
-/** Whether a blow was struck and came to nothing by one of the chances. */
-export const isAvoided = (r: MissReason): r is Avoided => r !== 'targetDead' && r !== 'interrupted';
+/** Whether a blow was struck and came to nothing by one of the chances, or by a ward. */
+export const isAvoided = (r: MissReason): r is Undone => r !== 'targetDead' && r !== 'interrupted';
 
 /** How a cast ended (WP-2.206): let go, or what broke it off. */
 export type CastEnd =
@@ -200,6 +204,21 @@ export type CombatEvent =
       quick: boolean;
       how: CastEnd;
     }
+  /**
+   * A charm takes hold of `target` (WP-2.213): a curse, or its caster's own armor, ward or chant. `on`
+   * is false for a chant that ends, by its singer, by a fight or for want of mana. A ward that a chant
+   * renews is told of as `renewed`.
+   */
+  | {
+      type: 'enchant';
+      time: number;
+      id: string;
+      target: string;
+      spell: SpellId;
+      does: Enchantment;
+      on: boolean;
+      renewed?: true;
+    }
   /** Its _Charge_ begins or is over (WP-2.205): it runs faster, and nothing holds it. */
   | { type: 'surge'; time: number; id: string; on: boolean; duration: number }
   /** It cares for a friend from now, or no longer (WP-2.198). */
@@ -310,6 +329,8 @@ export function refusalText(r: Refusal, action: CombatAction): string {
       return `Not enough mana (needs ${Math.ceil(v)})`;
     case 'moving':
       return 'Stand still to cast';
+    case 'fighting':
+      return 'Not in a fight';
     case 'interrupted':
       return `Interrupted (${Math.max(0.1, v).toFixed(1)} s)`;
   }
@@ -321,6 +342,6 @@ function actionName(a: CombatAction): string {
   if (a === 'surge') return 'Charge';
   if (a === 'quickCast') return 'Quick Cast';
   if (a === 'guard' || a === 'protect' || a === 'intercept') return a[0].toUpperCase() + a.slice(1);
-  if (a in SPELLS) return SPELLS[a as SpellId].name;
+  if (isSpell(a)) return spellName(a);
   return a in COMBAT.abilities ? COMBAT.abilities[a as AbilityId].name : 'The style';
 }

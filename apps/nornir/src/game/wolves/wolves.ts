@@ -423,7 +423,8 @@ export class Wolves {
    */
   observe(events: readonly CombatEvent[]): void {
     for (const e of events) {
-      if (e.type !== 'hit' && e.type !== 'slow' && e.type !== 'windup') continue;
+      const curses = e.type === 'enchant' && e.target !== e.id;
+      if (e.type !== 'hit' && e.type !== 'slow' && e.type !== 'windup' && !curses) continue;
       if (e.type === 'windup') {
         const own = this.find(e.id);
         if (own) own.biteUntil = e.time + e.duration;
