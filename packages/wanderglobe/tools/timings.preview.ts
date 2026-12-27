@@ -44,7 +44,7 @@ import {
   renderDetailNoise,
   ROUTER_GROUND,
 } from '../src/world/networks/fineGround';
-import { taskRivers } from '../src/world/networks/riverCrossings';
+import { TaskRiverLookup } from '../src/world/networks/riverCrossings';
 import { linkTasks } from '../src/world/networks/tasks';
 import { groundCover, tileHeightSampler } from '../src/world/networks/tileHeights';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
@@ -117,6 +117,7 @@ async function timeBuild(
       planned: process.env.WATER !== '0',
       settlements,
     });
+    const lookup = new TaskRiverLookup(index, R);
     const waterMs = performance.now() - t0;
     const field = groundField(params.seed, R);
     let synthMs = 0;
@@ -136,7 +137,7 @@ async function timeBuild(
         synthMs += performance.now() - s0;
         return out;
       },
-      rivers: (keys) => taskRivers(index, keys, R),
+      rivers: (keys) => lookup.of(keys),
       plan: (task, tiles, rivers) => {
         // A road routes over the drawn ground of its bands' data tiles (WP-2.112).
         const ground =

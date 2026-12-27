@@ -72,7 +72,7 @@ import { checkLines, editsChecks, WORLD_CHECKS } from '../networks/worldChecks';
 import type { CheckRow } from '../networks/worldChecks';
 import { AlignmentCancelled, buildAlignments } from '../networks/build';
 import { linkTasks } from '../networks/tasks';
-import { taskRivers } from '../networks/riverCrossings';
+import { TaskRiverLookup } from '../networks/riverCrossings';
 import { drawnTileOf } from '../networks/fineGround';
 import { groundCover } from '../networks/tileHeights';
 import { globalMapSampler, RETAIN, terrainEditsFor, WONDER_SITE_RADIUS } from '../edits';
@@ -558,6 +558,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
         ? new AlignmentPool(params.radius, params.seed, sw.alignWorkers)
         : new AlignmentPool(params.radius, params.seed);
     pool.wobble = organic.wobble;
+    const rivers = new TaskRiverLookup(terrain.riverIndex, params.radius);
     alignWorkers = pool.size;
     alignService.synthMs = 0;
     alignService.groundSynthMs = 0;
@@ -580,7 +581,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
         },
         rivers: (keys) => {
           const s0 = performance.now();
-          const r = taskRivers(terrain.riverIndex, keys, params.radius);
+          const r = rivers.of(keys);
           alignService.riversMs += performance.now() - s0;
           return r;
         },

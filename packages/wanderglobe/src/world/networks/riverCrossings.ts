@@ -16,6 +16,7 @@
  */
 import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
+import { tileKeyString } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import type { RiverIndex } from '../riverIndex';
 import { NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../riverIndex';
@@ -69,22 +70,60 @@ export const CROSSING_TUNING = {
   wadePerMeter: 3,
 };
 
-/** The river segments within reach of `keys` (level-5 tiles), for a task's worker. */
+/** How far beyond a tile its rivers are looked for (m). */
+const RIVER_REACH = 500;
+
+/**
+ * The river segments within reach of a task's tiles, for its worker. The tiles' own lists are
+ * looked up once and kept, since neighboring links share tiles (WP-2.174a): `forTile` gives the
+ * global rivers alone, whose numbers never change, whichever small streams the water plan has
+ * built or let go meanwhile. The records are read from the index at every call, for its storage
+ * moves as it grows.
+ */
+export class TaskRiverLookup {
+  private readonly byTile = new Map<string, Int32Array>();
+
+  constructor(
+    private readonly index: RiverIndex,
+    private readonly radius: number,
+  ) {}
+
+  /** Tiles looked up so far. */
+  get tiles(): number {
+    return this.byTile.size;
+  }
+
+  private tile(k: TileKey): Int32Array {
+    const name = tileKeyString(k);
+    let ids = this.byTile.get(name);
+    if (!ids) {
+      ids = Int32Array.from(this.index.forTile(k, RIVER_REACH, this.radius));
+      this.byTile.set(name, ids);
+    }
+    return ids;
+  }
+
+  of(keys: readonly TileKey[]): TaskRivers {
+    const ids = new Set<number>();
+    for (const k of keys) for (const s of this.tile(k)) ids.add(s);
+    const sorted = Int32Array.from(ids).sort();
+    const data = new Float64Array(sorted.length * TASK_RIVER_FIELDS);
+    const src = this.index.segments.data;
+    sorted.forEach((s, i) => {
+      for (let f = 0; f < TASK_RIVER_FIELDS; f++)
+        data[i * TASK_RIVER_FIELDS + f] = src[s * RIVER_SEGMENT_FIELDS + f]!;
+    });
+    return { ids: sorted, data };
+  }
+}
+
+/** The river segments within reach of `keys`, looked up for one task alone. */
 export function taskRivers(
   index: RiverIndex,
   keys: readonly TileKey[],
   radius: number,
 ): TaskRivers {
-  const ids = new Set<number>();
-  for (const k of keys) for (const s of index.forTile(k, 500, radius)) ids.add(s);
-  const sorted = Int32Array.from([...ids].sort((a, b) => a - b));
-  const data = new Float64Array(sorted.length * TASK_RIVER_FIELDS);
-  const src = index.segments.data;
-  sorted.forEach((s, i) => {
-    for (let f = 0; f < TASK_RIVER_FIELDS; f++)
-      data[i * TASK_RIVER_FIELDS + f] = src[s * RIVER_SEGMENT_FIELDS + f]!;
-  });
-  return { ids: sorted, data };
+  return new TaskRiverLookup(index, radius).of(keys);
 }
 
 export interface PlaneCrossing {

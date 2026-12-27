@@ -101,7 +101,9 @@ function taskLength(t: LinkTask): number {
 /**
  * A cache of synthesized tiles shared by the stage's lanes: `ensure` returns the tiles of
  * `keys`, synthesizing those not cached on the one GPU chain (`gpu`), most recently used
- * kept, the rest evicted past `capacity` unless a lane holds them.
+ * kept, the rest evicted past `capacity` unless a lane holds them. A lane waits for its own tiles
+ * alone, those another lane has queued among them, and not at all where every one is cached
+ * (WP-2.174a).
  */
 function tileCache<T>(
   synthesize: (keys: TileKey[]) => Promise<T[]>,
@@ -114,13 +116,13 @@ function tileCache<T>(
   // Tiles a lane is waiting for or about to hand out are pinned: another lane's
   // eviction must not drop them in between (it did, with 16 lanes).
   const pinned = new Map<string, number>();
-  const queued = new Set<string>();
+  /** The call that makes a tile not made yet. */
+  const queued = new Map<string, Promise<void>>();
   const ensure = async (keys: TileKey[]): Promise<[string, T][]> => {
     const want = keys.map((k) => tileKeyString(k));
     for (const s of want) pinned.set(s, (pinned.get(s) ?? 0) + 1);
     try {
       const missing = keys.filter((_, i) => !cache.has(want[i]!) && !queued.has(want[i]!));
-      for (const k of missing) queued.add(tileKeyString(k));
       if (missing.length) {
         const job = gpu.chain.then(async () => {
           try {
@@ -134,10 +136,11 @@ function tileCache<T>(
             for (const k of missing) queued.delete(tileKeyString(k));
           }
         });
+        for (const k of missing) queued.set(tileKeyString(k), job);
         gpu.chain = job.catch(() => undefined);
       }
-      // Calls run in order: once the chain is done, so are this lane's tiles and any another lane queued.
-      await gpu.chain;
+      const jobs = new Set(want.flatMap((s) => queued.get(s) ?? []));
+      if (jobs.size > 0) await Promise.all(jobs);
       return want.map((s) => {
         const h = cache.get(s);
         if (h === undefined) throw new Error(`alignment: tile ${s} was not synthesized`);
