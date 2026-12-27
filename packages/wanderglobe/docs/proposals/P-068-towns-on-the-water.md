@@ -120,3 +120,5 @@ Order, Niklas, 2026-12-26: "Yes, build the harbor quays and jetties right after 
 Built, 2026-12-26 (WP-2.200, signed off the same day): the first package, beside the grown planner instead of the ward planner the counts above were made with. The build order has what it holds; one village stands at 30 houses and 1,027 m of walkways. The phone's frame rate in _Done when_ is not measured.
 
 Built, 2026-12-26 (WP-2.201, waiting for sign-off): the harbors of the grown planner's shore ports. A hamlet's jetty is built and tested on made ground only: no hamlet of seeds 1983 and 4 is a port.
+
+Built, 2026-12-27 (WP-2.202, waiting for sign-off): the site rule and the other pile villages, the settlements moved to dry land, the ports founded at their water, and the road ends (`src/world/settlements/ashore.ts`). A mark on the map is not built.

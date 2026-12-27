@@ -69,6 +69,7 @@ it('runs the build’s cheap checks on the benchmark seeds', async () => {
       params,
       COARSE_RESOLUTION,
       Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+      built.graph,
     );
     const al = deserialize(readFileSync(join(alignDir, `align-${seed}.v8`))) as Alignments;
     const seamFile = join(seamsDir, `seams-${seed}.bin`);

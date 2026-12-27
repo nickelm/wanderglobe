@@ -95,6 +95,7 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     params,
     COARSE_RESOLUTION,
     o.globalResolution ?? DEFAULT_GLOBAL_RESOLUTION,
+    built.graph,
   );
   const alignments = o.alignments ?? null;
   const infra = new InfraScene(built.graph, params.radius, alignments);

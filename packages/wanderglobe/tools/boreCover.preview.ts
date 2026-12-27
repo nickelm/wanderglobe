@@ -63,7 +63,7 @@ it('measures the drawn cover over every bore', async () => {
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const gpu = await testGpu();
   if (!gpu) return;
-  const { world, global } = await previewWorld(gpu, params, tres, gres);
+  const { world, global } = await previewWorld(gpu, params, tres, gres, built.graph);
   const al = deserialize(readFileSync(file)) as Alignments;
   const R = params.radius;
   const riverIndex = new RiverIndex(global.finish.rivers, {
@@ -171,9 +171,7 @@ it('measures the drawn cover over every bore', async () => {
 
   // Generate the data tiles in batches, then build the samplers.
   const keys = [...dataByKey.values()];
-  console.log(
-    `${stations.length} stations on ${tunnels.length} bores, ${keys.length} data tiles`,
-  );
+  console.log(`${stations.length} stations on ${tunnels.length} bores, ${keys.length} data tiles`);
   const batch = 16;
   for (let i = 0; i < keys.length; i += batch) {
     const part = keys.slice(i, i + batch);

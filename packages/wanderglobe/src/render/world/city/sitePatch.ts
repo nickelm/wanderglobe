@@ -19,7 +19,8 @@ import type { DrawnTiles } from '../terrain/drawnGround';
 export type PatchTerrain = Pick<DrawnTiles, 'currentWorld' | 'dataTile' | 'requestDataTile'>;
 
 /** What a patch is asked for by: a settlement's input, or as much of it. */
-export type PatchSite = Pick<SettlementInput, 'key' | 'center' | 'tier' | 'outline'>;
+export type PatchSite = Pick<SettlementInput, 'key' | 'center' | 'tier' | 'outline'> &
+  Partial<Pick<SettlementInput, 'port' | 'piles'>>;
 
 interface Job {
   key: string;

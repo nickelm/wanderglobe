@@ -28,6 +28,10 @@ const WALL = {
   clear: 3.2,
   /** Most gates, roads' and lanes' together, unless more roads come in. */
   gates: 6,
+  /** A wall farther than this (m) from every lot inside it and every gate guards nothing there. */
+  idle: 30,
+  /** As long a loop (m) that guards nothing over a stream is left out; a shorter end stays. */
+  loop: 240,
 };
 
 /** The middle of the built ground, by its lots. */
@@ -349,14 +353,59 @@ export function townWall(t: Town, marks: readonly WallMark[] = []): TownWall | n
   }
   // A scrap of bank between two waters is not worth a wall.
   const scrap = Math.ceil(90 / (L / n));
-  for (let k = 0; k < n; k++) {
-    if (open[k] || !open[(k + n - 1) % n]) continue;
-    let m = 0;
-    while (m < n && !open[(k + m) % n]) m++;
-    const a0 = (k * L) / n;
-    const a1 = a0 + (m * L) / n;
-    const gated = gates.some((g) => (g.a >= a0 && g.a <= a1) || g.a + L <= a1);
-    if (m < scrap && !gated) for (let q = 0; q < m; q++) open[(k + q) % n] = true;
+  const dropScraps = (): void => {
+    for (let k = 0; k < n; k++) {
+      if (open[k] || !open[(k + n - 1) % n]) continue;
+      let m = 0;
+      while (m < n && !open[(k + m) % n]) m++;
+      const a0 = (k * L) / n;
+      const a1 = a0 + (m * L) / n;
+      const gated = gates.some((g) => (g.a >= a0 && g.a <= a1) || g.a + L <= a1);
+      if (m < scrap && !gated) for (let q = 0; q < m; q++) open[(k + q) % n] = true;
+    }
+  };
+  dropScraps();
+  // Nor is a long loop round the empty far bank of a stream: a harbor draws the line out to its
+  // shore, and may draw it over one (WP-2.202).
+  if (t.harbor) {
+    const lots = t.lots.filter(
+      (l) =>
+        !l.gone &&
+        l.polygon.some((x, i) => i % 2 === 0 && pointInPoly(x, l.polygon[i + 1]!, wall.ring)),
+    );
+    /** Whether water parts the wall at `k` from a place. */
+    const parted = (k: number, x: number, y: number): boolean => {
+      const o = onLine(line, s, (k * L) / n);
+      const d = exact.hypot(x - o.x, y - o.y);
+      for (let q = 4; q < d; q += 4)
+        if (t.ground.shore(o.x + ((x - o.x) * q) / d, o.y + ((y - o.y) * q) / d) < 2) return true;
+      return false;
+    };
+    const guards = (k: number): boolean => {
+      const a = (k * L) / n;
+      const o = onLine(line, s, a);
+      const near = (x: number, y: number): boolean =>
+        exact.hypot(x - o.x, y - o.y) < WALL.idle && !parted(k, x, y);
+      return (
+        gates.some((g) => gapOn(g.a, a, L) < WALL.idle) ||
+        lots.some((l) => l.polygon.some((x, i) => i % 2 === 0 && near(x, l.polygon[i + 1]!)))
+      );
+    };
+    const water = open.slice();
+    for (const way of [1, n - 1])
+      for (let k = 0; k < n; k++) {
+        if (water[k] || !water[(k + n - way) % n]) continue;
+        // The town's own bank may lie within reach of its first meters.
+        let m = 0;
+        let across = 0;
+        while (m < n && !water[(k + m * way) % n] && (m < 7 || !guards((k + m * way) % n))) {
+          if (parted((k + m * way) % n, t.site.x, t.site.y)) across++;
+          m++;
+        }
+        if (m * (L / n) < WALL.loop || across < 0.5 * m) continue;
+        for (let q = 0; q < m; q++) open[(k + q * way) % n] = true;
+      }
+    dropScraps();
   }
   const towers: WallTower[] = [];
   const sections: WallSection[] = [];

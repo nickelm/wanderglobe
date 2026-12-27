@@ -101,8 +101,11 @@ export interface Strait {
  * Settlements of every kind, struct-of-arrays, by population, largest first (ties in
  * placement order), so the kinds follow each other: cities, towns, villages, then
  * hamlets (`hamletStart`), and the settlements on the network of `WorldGraph.roads`
- * come first (`roadStart`). Towns, cities and villages stand on coarse-cell centers, at
- * most one to a cell; hamlets anywhere inside a cell, several to a cell.
+ * come first (`roadStart`). The coarse pass puts towns, cities and villages on coarse-cell
+ * centers, at most one to a cell, and hamlets anywhere inside a cell, several to a cell. Once the
+ * ground is drawn, those that lie in the water and the ports far from theirs move to dry land or
+ * to the shore (`settlements/ashoreGraph.ts`): their points change, their cells, order and names do
+ * not.
  */
 export interface SettlementList {
   /** Coarse-grid cell of each settlement. */
@@ -113,7 +116,7 @@ export interface SettlementList {
   population: Float32Array;
   /** Land node, or −1 for islands in no node. */
   node: Int32Array;
-  /** SETTLEMENT_PORT | SETTLEMENT_RIVER | SETTLEMENT_COAST. */
+  /** SETTLEMENT_PORT | SETTLEMENT_RIVER | SETTLEMENT_COAST | SETTLEMENT_PILES. */
   flags: Uint8Array;
   names: string[];
 }
@@ -121,6 +124,8 @@ export interface SettlementList {
 export const SETTLEMENT_PORT = 1;
 export const SETTLEMENT_RIVER = 2;
 export const SETTLEMENT_COAST = 4;
+/** Stands over shallow, calm water on piles: told once the ground is drawn (`settlements/ashore.ts`). */
+export const SETTLEMENT_PILES = 8;
 
 /**
  * Kinds of settlement at pre-industrial scale (D-067): a city above 10,000 people, a

@@ -79,6 +79,23 @@ export interface RiverTerrainOptions extends Omit<WaterIndexOptions, 'drawn'> {
   elsewhere?: (input: WaterPlanInput, options: WaterIndexOptions) => Promise<FinishedWater | null>;
 }
 
+/** An index without rivers: what the ground before any water is drawn with. */
+export function dryIndex(
+  global: Pick<GlobalWorld, 'height' | 'finish'>,
+  params: Pick<PlanetParams, 'radius'>,
+): RiverIndex {
+  return new RiverIndex(global.finish.rivers, {
+    height: global.height,
+    radius: params.radius,
+    assembled: {
+      segments: { count: 0, data: new Float64Array(0) },
+      lines: new Uint32Array(global.finish.rivers.count + 1),
+      oxbows: new Uint32Array(1),
+      deltas: new Float64Array(0),
+    },
+  });
+}
+
 /** The rivers and the tile synthesizer `make` builds with them. */
 export async function riverTerrain(
   global: GlobalWorld,
@@ -92,17 +109,7 @@ export async function riverTerrain(
     return { ...rivers, water: null, synth: make(rivers.index, undefined), drawn: null };
   }
   // A plan without its pools is a tool's: its kernel is not the one that waits for them.
-  const dry = new RiverIndex(global.finish.rivers, {
-    height: global.height,
-    radius: params.radius,
-    assembled: {
-      segments: { count: 0, data: new Float64Array(0) },
-      lines: new Uint32Array(global.finish.rivers.count + 1),
-      oxbows: new Uint32Array(1),
-      deltas: new Float64Array(0),
-    },
-  });
-  const synth = make(dry, 'planned');
+  const synth = make(dryIndex(global, params), 'planned');
   let drawn = kept?.(synth) ?? null;
   if (!drawn) {
     drawn = await drawnGround(synth, global.height, global.n);

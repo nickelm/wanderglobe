@@ -88,7 +88,7 @@ it('lays out the benchmark paths', async () => {
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const R = params.radius;
-  const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+  const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres, built.graph);
   const sampler = new WorldSampler(global, R);
   const out = env.OUT ?? join(import.meta.dirname, 'bench', 'paths');
   mkdirSync(out, { recursive: true });
@@ -389,7 +389,7 @@ it('lays out the ramble path', async () => {
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const R = params.radius;
-  const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+  const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres, built.graph);
   const sampler = new WorldSampler(global, R);
   const fin = global.finish;
   const graph = built.graph;

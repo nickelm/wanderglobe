@@ -108,6 +108,7 @@ it('plans the terraces, lists them and lays out the views', { timeout: 7_200_000
     params,
     COARSE_RESOLUTION,
     Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+    built.graph,
   );
   const g = built.graph;
   const s = g.settlements;

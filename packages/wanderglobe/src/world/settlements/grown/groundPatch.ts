@@ -49,7 +49,8 @@ import {
 import type { DetailBands } from '../../tileSurface';
 import { SettlementFrame } from '../frame';
 import { Tier } from '../types';
-import { pileSite } from './piles/sites';
+import type { SettlementInput } from '../types';
+import { onPiles, PILE_REACH } from './piles/sites';
 import type { GroundPatch } from './types';
 
 export const PATCH = {
@@ -82,12 +83,10 @@ export function patchArea(tier: Tier, radius: number): PatchArea {
 /** The patch a settlement's input asks for; one on piles (P-068) reads on to its shore,
  * and a port's keeps the levels of its water. */
 export function patchAreaOf(
-  input: { tier: Tier; outline: ArrayLike<number>; port?: boolean } & Parameters<
-    typeof pileSite
-  >[0],
+  input: Pick<SettlementInput, 'tier' | 'outline'> &
+    Partial<Pick<SettlementInput, 'port' | 'piles'>>,
 ): PatchArea {
-  const site = pileSite(input);
-  if (site) return { ...patchArea(input.tier, site.reach - PATCH.margin), highWater: 0 };
+  if (onPiles(input)) return { ...patchArea(input.tier, PILE_REACH - PATCH.margin), highWater: 0 };
   let r = 0;
   for (let i = 0; i < input.outline.length; i++) r = Math.max(r, input.outline[i]!);
   const area = patchArea(input.tier, r);

@@ -67,6 +67,7 @@ import {
 import type { GlobalGrid } from './globalGrid';
 import type { GpuContext } from './gpuContext';
 import { WORKGROUP_SIZE } from './gpuContext';
+import { TILE_PART } from './tilePart';
 import { SPLINE_PATCH_WGSL, splineSamplerWgsl } from './gridWgsl';
 import { NOISE_WGSL, packPermutations } from './noiseWgsl';
 import { LANDFORM } from './erosion';
@@ -84,7 +85,7 @@ import { canopySeed } from '../canopy';
 import { snowLineWgsl, TREE_LINE } from '../snowLine';
 import { readSummary } from './tilePages';
 import { landformScale } from '../../core/units';
-import { settlementsAtLeast, VILLAGE_MIN_POPULATION } from '../graph/graph';
+import { SETTLEMENT_PILES, settlementsAtLeast, VILLAGE_MIN_POPULATION } from '../graph/graph';
 import type { GeologyRecord } from '../geology/record';
 import {
   LAYERED_ROCK,
@@ -785,7 +786,7 @@ export interface TileSynthOptions {
    * Villages, towns and cities, whose ground the hill country leaves at the global grid's
    * height (WP-2.41: they sit in the folds of the hills, on the ground their plans were made
    * for); absent: none. `tileSettlements` makes them from the graph's list. Every settlement's
-   * shore, the hamlets' too, is held over high water (`SHORE_HOLD`).
+   * shore, the hamlets' too, is held over high water (`SHORE_HOLD`), but a village's on piles.
    */
   settlements?: readonly TileSettlement[];
 }
@@ -798,6 +799,8 @@ export interface TileSettlement {
   radius: number;
   /** A hamlet: its shore is held dry, but the hills and all else stay round it as they are. */
   hamlet?: true;
+  /** On piles: it holds no shore, which would lift the water it stands over to dry land. */
+  piles?: true;
 }
 
 /**
@@ -810,6 +813,7 @@ export function tileSettlements(list: SettlementList): TileSettlement[] {
     dir: [list.points[i * 3]!, list.points[i * 3 + 1]!, list.points[i * 3 + 2]!],
     radius: builtUpRadius(population),
     ...(i < villages ? {} : { hamlet: true as const }),
+    ...(list.flags[i]! & SETTLEMENT_PILES ? { piles: true as const } : {}),
   }));
 }
 
@@ -1285,13 +1289,15 @@ export class TileSynthesizer {
   readonly stampGates: Uint32Array | null;
   private readonly firstWavelength: number;
   /** The settlements whose ground the kernels fold level. */
-  readonly settlements: readonly TileSettlement[];
+  settlements!: readonly TileSettlement[];
+  /** The sea's own field, from the global grid alone. */
+  private sea: Coast | null = null;
   /** High water (m over the mean sea) at each: half the tidal range. */
-  private readonly highWaters: Float32Array;
+  private highWaters!: Float32Array;
   /** The height (m) their shores are held at: `SHORE_HOLD.over` over high water, 0 far from the sea. */
-  private readonly shoreHeights: Float32Array;
+  private shoreHeights!: Float32Array;
   /** Those the kernels read: all but the hamlets far from the sea. */
-  private readonly folds: readonly number[];
+  private folds!: readonly number[];
   /** The geological record whose columns the strata words name (null without the remap). */
   readonly geology: GeologyRecord | null;
 
@@ -1307,21 +1313,7 @@ export class TileSynthesizer {
     const gpu = grid.gpu;
     const R = opts.radius;
     this.firstWavelength = (t.firstOctaveCells * ((Math.PI / 2) * R)) / grid.n;
-    this.settlements = opts.settlements ?? [];
-    if (this.settlements.some((s, i, l) => l[i - 1]?.hamlet && !s.hamlet))
-      throw new RangeError('The hamlets come last in the settlements');
-    // The sea's own field, from the global grid alone: the plan's tide (water/foreshore.ts) comes
-    // later than the bare ground, which holds the shore at the same height.
-    const sea = this.settlements.length > 0 ? new Coast(opts.height, grid.n, R, opts.seed) : null;
-    const at = new Vec3d();
-    this.highWaters = Float32Array.from(
-      this.settlements,
-      ({ dir }) => 0.5 * sea!.tidalRange(at.set(dir[0], dir[1], dir[2])),
-    );
-    const near = shoresNear(this.settlements, opts.height, grid.n, R, t.settlementFold);
-    this.shoreHeights = this.highWaters.map((h, i) => (near[i] ? h + SHORE_HOLD.over : 0));
-    // An inland hamlet asks nothing of the kernel.
-    this.folds = this.settlements.flatMap((s, i) => (s.hamlet && !near[i] ? [] : [i]));
+    this.settle(opts.settlements ?? []);
 
     const r = rng(opts.seed, 'tiles');
     // The noise tables, then the layered rock's warp and its record (WP-2.71): one buffer, since
@@ -1493,6 +1485,8 @@ export class TileSynthesizer {
       const text = /* wgsl */ `${grid.wgsl}
 struct Tile { face: i32, level: i32, x: i32, y: i32, segStart: u32, segCount: u32, octaves: u32,
   deltaStart: u32, deltaCount: u32, settleStart: u32, settleCount: u32,
+  // A tile's freeboard has no rivers: segStart is the first sample its part begins at, along x in
+  // the low half and along y in the high one, and segCount the part's samples a side.
   // The water plan's block (water/tileWater.ts) and its pools' (water/pools.ts): their first words
   // in segs.
   water: u32, pools: u32,
@@ -1773,13 +1767,21 @@ ${jitter}  return jit;
 @compute @workgroup_size(${WORKGROUP_SIZE})
 fn main(@builtin(global_invocation_id) gid: vec3u) {
   let id = i32(gid.x);
-  if (id >= STRIDE * STRIDE) { return; }
+${
+  bare?.freeboard
+    ? `  let tile = tiles[gid.z];
+  let side = i32(tile.segCount);
+  if (id >= side * side) { return; }
+  let sx = id % side + i32(tile.segStart & 0xffffu) - BORDER;
+  let sy = id / side + i32(tile.segStart >> 16u) - BORDER;`
+    : `  if (id >= STRIDE * STRIDE) { return; }
   let tile = tiles[gid.z];
   let sx = id % STRIDE - BORDER;
-  let sy = id / STRIDE - BORDER;
+  let sy = id / STRIDE - BORDER;`
+}
   let denom = TEXELS * f32(1u << u32(tile.level));
   let d = tileSampleDir(tile.face, tile.x * ${TILE_TEXELS} + sx, tile.y * ${TILE_TEXELS} + sy, i32(denom));
-  let slot = gid.z * u32(STRIDE * STRIDE) + u32(id);
+  let slot = gid.z * ${bare?.freeboard ? 'u32(side * side)' : 'u32(STRIDE * STRIDE)'} + u32(id);
 
 ${only('  let here = spotOf(d);\n')}  let base = ${at('heightAt')};
   var h = base;
@@ -2782,6 +2784,33 @@ ${
   }
 
   /**
+   * Puts the settlements on the ground, in place of those before: whose hills are leveled and whose
+   * shores are held. Tiles made before keep the old ones; and the stamps' gates stay as the first
+   * ones had them, which matters to a kettle hole beside a new place alone. For who asks where
+   * settlements belong before the world is drawn (`open/foundAshore.ts`).
+   */
+  settle(settlements: readonly TileSettlement[]): void {
+    if (settlements.some((s, i, l) => l[i - 1]?.hamlet && !s.hamlet))
+      throw new RangeError('The hamlets come last in the settlements');
+    const { height, radius, seed } = this.opts;
+    const { n } = this.grid;
+    this.settlements = settlements;
+    // The plan's tide (water/foreshore.ts) comes later than the bare ground, which holds the shore
+    // at the same height.
+    if (settlements.length > 0) this.sea ??= new Coast(height, n, radius, seed);
+    const at = new Vec3d();
+    this.highWaters = Float32Array.from(
+      settlements,
+      ({ dir }) => 0.5 * this.sea!.tidalRange(at.set(dir[0], dir[1], dir[2])),
+    );
+    const near = shoresNear(settlements, height, n, radius, this.tuning.settlementFold);
+    const holds = near.map((is, i) => is && !settlements[i]!.piles);
+    this.shoreHeights = this.highWaters.map((h, i) => (holds[i] ? h + SHORE_HOLD.over : 0));
+    // An inland hamlet asks nothing of the kernel.
+    this.folds = settlements.flatMap((s, i) => (s.hamlet && !holds[i] ? [] : [i]));
+  }
+
+  /**
    * The settlements whose folds reach tile `k` (with its border samples): those whose built-up
    * radius plus the fold's margin come within the tile's bounding cap. A settlement left out
    * reaches none of its samples, so neighboring tiles agree on the samples they share.
@@ -2809,7 +2838,10 @@ ${
       const reach = (st.radius * (1 + m1) + m0) / R;
       const dot = c.x * st.dir[0] + c.y * st.dir[1] + c.z * st.dir[2];
       // A little slack over the cap: the kernel's distances are float32.
-      if (exact.acos(Math.min(1, dot)) <= cap + reach + 200 / R) out.push(i);
+      const most = cap + reach + 200 / R;
+      // Nearly all lie far away: cos x is never under 1 - x²/2.
+      if (dot < 1 - most * most * 0.500001) continue;
+      if (exact.acos(Math.min(1, dot)) <= most) out.push(i);
     }
     return out;
   }
@@ -2919,20 +2951,41 @@ ${
     return this.exactHeights(keys, high, false);
   }
 
+  /**
+   * `freeboard` of small squares of ground, each named by the tile `TILE_PART.deeper` levels below
+   * the tile it is part of, `level`: that tile's own values at the `TILE_PART.samples`² of its
+   * samples that lie there, edges included. For who asks for a few of them (`settlements/ashore.ts`).
+   */
+  async freeboardParts(
+    parts: readonly TileKey[],
+    level: number,
+    high: number,
+  ): Promise<BareTile[]> {
+    if (parts.some((p) => p.level !== level + TILE_PART.deeper))
+      throw new RangeError(`A part of a level-${level} tile is asked`);
+    return this.exactHeights(parts, high, false, TILE_PART);
+  }
+
   private async exactHeights(
     keys: readonly TileKey[],
     high: number | null,
     inexact: boolean,
+    part: typeof TILE_PART | null = null,
   ): Promise<BareTile[]> {
     if (keys.length === 0) return [];
+    const deeper = part?.deeper ?? 0;
+    const samples = part ? part.samples * part.samples : SAMPLES;
     const gpu = this.grid.gpu;
     const since = gpu.mark();
     // In integers a tile takes several times as long: one at a time, so that no dispatch does.
-    const most = !inexact && (await prepareExact(gpu)) === 'integer' ? 1 : keys.length;
+    const one = Math.floor(SAMPLES / samples);
+    const slow = !inexact && (await prepareExact(gpu)) === 'integer';
+    const most = slow ? one : part ? 4 * one : keys.length;
     const out: BareTile[] = new Array<BareTile>(keys.length);
-    for (const level of new Set(keys.map((k) => k.level))) {
+    for (const at of new Set(keys.map((k) => k.level))) {
+      const level = at - deeper;
       if (level > MAX_BAKED_LEVEL) throw new RangeError(`Level ${level} > ${MAX_BAKED_LEVEL}`);
-      const all = keys.flatMap((k, i) => (k.level === level ? [i] : []));
+      const all = keys.flatMap((k, i) => (k.level === at ? [i] : []));
       const code = this.bareWgsl(level, high !== null);
       const kernel = inexact ? gpu.kernel(code) : exactKernel(gpu, code);
       for (let first = 0; first < all.length; first += most) {
@@ -2941,11 +2994,12 @@ ${
           kernel,
           at.map((i) => keys[i]!),
           high ?? 0,
+          part,
         );
         const heights = new Float32Array(await gpu.read(batch));
         batch.destroy();
         at.forEach((i, slot) => {
-          out[i] = { key: keys[i]!, height: heights.slice(slot * SAMPLES, (slot + 1) * SAMPLES) };
+          out[i] = { key: keys[i]!, height: heights.slice(slot * samples, (slot + 1) * samples) };
         });
       }
     }
@@ -2953,13 +3007,22 @@ ${
     return out;
   }
 
-  /** Records a bare kernel for `keys` and returns its output, TILE_STRIDE² f32 per tile (caller destroys). */
+  /**
+   * Records a bare kernel for `keys`, or for those parts of tiles, and returns its output: per key
+   * its samples, TILE_STRIDE² of a whole tile, f32 (caller destroys).
+   */
   private dispatchBare(
     kernel: GPUComputePipeline,
     keys: readonly TileKey[],
     high: number,
+    part: typeof TILE_PART | null,
   ): GPUBuffer {
     const gpu = this.grid.gpu;
+    const deeper = part?.deeper ?? 0;
+    const side = part?.samples ?? TILE_STRIDE;
+    /** Where a part begins among its tile's samples, its border before it. */
+    const first = (k: number): number =>
+      part ? (k % (1 << deeper)) * part.texels + TILE_BORDER : 0;
     const tileWords = new Int32Array(keys.length * TILE_WORDS);
     const settled = keys.map((k) => this.settlementsForTile(k));
     const count = settled.reduce((s, ids) => s + ids.length, 0);
@@ -2968,8 +3031,10 @@ ${
     let at = 0;
     keys.forEach((k, slot) => {
       const w = slot * TILE_WORDS;
-      tileWords.set([k.face, k.level, k.x, k.y], w);
-      tileWords[w + 6] = this.octavesAt(k.level);
+      tileWords.set([k.face, k.level - deeper, k.x >> deeper, k.y >> deeper], w);
+      tileWords[w + 4] = first(k.x) | (first(k.y) << 16);
+      tileWords[w + 5] = side;
+      tileWords[w + 6] = this.octavesAt(k.level - deeper);
       tileWords[w + 9] = at;
       tileWords[w + 10] = this.settleCounts(settled[slot]!);
       tileWords[w + 13] = highBits;
@@ -2978,7 +3043,7 @@ ${
     });
     const tilesBuf = gpu.storageFrom(tileWords, 'tiles.bareParams');
     const segBuf = gpu.storageFrom(exactFloats(segData), 'tiles.bareFolds');
-    const out = gpu.storage(keys.length * SAMPLES * 4, 'tiles.bareHeights');
+    const out = gpu.storage(keys.length * side * side * 4, 'tiles.bareHeights');
     gpu.dispatch(
       kernel,
       [
@@ -2991,7 +3056,7 @@ ${
         out,
         this.masks,
       ],
-      [Math.ceil(SAMPLES / WORKGROUP_SIZE), 1, keys.length],
+      [Math.ceil((side * side) / WORKGROUP_SIZE), 1, keys.length],
     );
     gpu.flush();
     for (const b of [tilesBuf, segBuf]) b.destroy();

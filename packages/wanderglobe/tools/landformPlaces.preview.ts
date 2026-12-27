@@ -47,7 +47,7 @@ it('finds the places list highest summit and landforms (WP-2.85)', async () => {
     const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
     const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
     const R = params.radius;
-    const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+    const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres, built.graph);
     const synth = new TileSynthesizer(global.grid, {
       seed: params.seed,
       reliefScale: params.reliefScale,

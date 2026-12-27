@@ -31,7 +31,7 @@ it('measures river invariants on eroded worlds', async () => {
     const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: s });
     const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
     const R = params.radius;
-    const { global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+    const { global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres, built.graph);
     const t0 = performance.now();
     const index = new RiverIndex(global.finish.rivers, {
       height: global.height,

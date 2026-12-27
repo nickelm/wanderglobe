@@ -59,6 +59,7 @@ it('walks the longest tunnel end to end', { timeout: 3_600_000 }, async () => {
     params,
     COARSE_RESOLUTION,
     Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+    built.graph,
   );
   const al = deserialize(readFileSync(env.ALIGNMENTS)) as Alignments;
   const records = tunnelRecords(al);

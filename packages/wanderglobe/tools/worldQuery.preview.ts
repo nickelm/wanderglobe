@@ -43,6 +43,7 @@ it('times the world queries', async () => {
     params,
     COARSE_RESOLUTION,
     Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+    built.graph,
   );
   const f = global.finish;
   const rivers = new RiverIndex(f.rivers, {

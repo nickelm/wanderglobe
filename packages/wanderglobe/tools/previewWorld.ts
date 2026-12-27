@@ -17,6 +17,12 @@ import type { PlanetParams } from '../src/world/params';
 import { buildWorld } from '../src/world/worldBuild';
 import { zoneSettlements } from '../src/world/zones';
 import type { World } from '../src/world/pipeline';
+import type { WorldGraph } from '../src/world/graph/graph';
+import { ashoreLine, foundAshore } from '../src/world/open/foundAshore';
+import { ASHORE } from '../src/world/settlements/ashore';
+import type { AshoreMove } from '../src/world/settlements/ashore';
+import { putAshore } from '../src/world/settlements/ashoreGraph';
+import { hashString64 } from '../src/core/rng';
 import { GENERATOR_VERSION, worldKey } from '../src/world/worldStore';
 import type { StoredWorld } from '../src/world/worldStore';
 
@@ -27,7 +33,43 @@ export interface PreviewWorld {
   global: GlobalWorld;
 }
 
+/**
+ * The world of `params`. `graph` is the one the tool built from the same seed: its settlements are
+ * founded where the drawn ground has them (`foundAshore`), as the app does before it plans the water.
+ */
 export async function previewWorld(
+  gpu: GpuContext,
+  params: PlanetParams,
+  tectonicN: number,
+  globalN: number,
+  graph?: WorldGraph,
+): Promise<PreviewWorld> {
+  const made = await cachedWorld(gpu, params, tectonicN, globalN);
+  if (graph) await ashore(graph, made, params, worldKey(params, tectonicN, globalN));
+  return made;
+}
+
+/** The settlements' stage, its moves kept beside the world: a software GPU takes minutes over it. */
+async function ashore(
+  graph: WorldGraph,
+  { world, global }: PreviewWorld,
+  params: PlanetParams,
+  key: string,
+): Promise<void> {
+  const rule = hashString64(JSON.stringify(ASHORE)).toString(16);
+  const file = join(CACHE_DIR, `ashore-${key}-${rule}.json`);
+  if (process.env.KEEP !== '0' && existsSync(file)) {
+    putAshore(graph, JSON.parse(readFileSync(file, 'utf8')) as AshoreMove[], params.seed);
+    return;
+  }
+  const t0 = performance.now();
+  const found = await foundAshore(graph, global, world, params);
+  console.log(ashoreLine(found, performance.now() - t0));
+  mkdirSync(CACHE_DIR, { recursive: true });
+  writeFileSync(file, JSON.stringify(found.moves));
+}
+
+async function cachedWorld(
   gpu: GpuContext,
   params: PlanetParams,
   tectonicN: number,

@@ -82,7 +82,7 @@ import type { TownPlace } from '../../../world/obstacles';
 import type { PackedPlan } from '../../../world/settlements/pack';
 import { Ground, STREET_HALF_WIDTH, StreetKind } from '../../../world/settlements/types';
 import { groundContext, groundOperators } from '../../../world/settlements/grown/groundOps';
-import { kitOf, packForStyle } from '../../../world/settlements/grown/packs';
+import { kitOf, packFor } from '../../../world/settlements/grown/packs';
 import type { GroundPatch, SettlementPast } from '../../../world/settlements/grown/types';
 import { pointInPoly, segDist } from '../../../world/settlements/geom';
 import type { SettlementInput, SiteAnchor } from '../../../world/settlements/types';
@@ -540,8 +540,8 @@ export class CityLayer {
   }
 
   /** Whether a settlement is grown (P-065) or laid out in wards. */
-  private grows(input: Pick<SettlementInput, 'style'>): boolean {
-    return this.grown !== null && this.terrain.edits !== null && packForStyle(input.style) !== null;
+  private grows(input: Pick<SettlementInput, 'style' | 'piles'>): boolean {
+    return this.grown !== null && this.terrain.edits !== null && packFor(input) !== null;
   }
 
   /**
@@ -551,7 +551,7 @@ export class CityLayer {
   private request(i: number, input: SettlementInput, budgetMs: number, priority: number): boolean {
     let patch: GroundPatch | null;
     if (this.grows(input)) {
-      const pack = packForStyle(input.style)!;
+      const pack = packFor(input)!;
       if (pack.kit && !this.kitAsked) {
         this.kitAsked = true;
         void this.grown!.useKit(pack.kit, kitOf(pack));
@@ -1154,7 +1154,9 @@ export class CityLayer {
         if (free < 0) break;
         p.slot = free;
         this.planSlots[free] = i;
-        ground.setPlan(free, p.i0, p.j0, p.across, p.plan!);
+        // A village on piles builds nothing on the ground: at its shore the natural ground shows.
+        const built = p.plan!.grown?.grown.piles ? { ...p.plan!, maskNx: 0, maskNy: 0 } : p.plan!;
+        ground.setPlan(free, p.i0, p.j0, p.across, built);
         ground.setRecord(world.recordOf(i), free);
       }
     }

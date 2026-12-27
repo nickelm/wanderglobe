@@ -570,6 +570,7 @@ export class InfraScene {
             inCutting.has(q) || alignments.structure[q] === STRUCTURE.Tunnel;
           onGround = (i) =>
             alignments.structure[o + i + 1] === STRUCTURE.Corridor &&
+            alignments.structure[o + i] !== STRUCTURE.Sea &&
             !(under(o + i) && under(o + i + 1));
           // A segment that enters a cutting ends where the cutting begins: its point inside.
           for (let i = 0; i < n; i++) {

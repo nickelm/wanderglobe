@@ -3852,6 +3852,21 @@ World track, after WP-2.200 (D-1251, D-1252). Quays and jetties for ports on the
 
 World track, after WP-2.201 (D-1250). The other pile villages, the settlements in deep or open water moved to dry land, and the ends of their roads. The black wedges on cliffs beside tall falls go with it (D-1253), so that both share one `GENERATOR_VERSION`. The graph's and the contract's digests move, with Niklas's approval of 2026-12-26 for the move of settlements. Ports whose shore lies out of their reach are founded at their water, so that they get a harbor (D-1259).
 
+**Status 2026-12-27: built, waiting for sign-off** (world version 44). A stage after the global pass (`src/world/settlements/ashore.ts`, `ashoreGraph.ts`, `src/world/open/foundAshore.ts`) reads the drawn shore round every settlement near water, before the water is planned and the roads aligned. The coarse graph is the same as before, so the contract's digests hold.
+
+- **Measured.** Seed 1983, of 14,811 settlements: 117 moved to dry land (median 1.1 km, at most 5.0), 24 ports to their water (median 2.5 km, at most 7.8) and 19 stand on piles, Salreiberg with them. Seed 4, of 13,878: 86, 47 and 32, and two find no place. No other settlement moved, and nothing but the place and the mark changed at those that did.
+- **Harbors.** 19 of the 20 grown ports of seed 1983 have one (7 before), and 36 of the 41 of seed 4 (7 before).
+- **Road ends.** Roads that end in water fell from 35 to 9 on seed 1983 and from 37 to 6 on seed 4, tracks from 176 to 16 and from 136 to 13. None of the roads left ends at a settlement: they are forks on the coarse grid.
+- **Falls: left open.** The black wedges (D-1253) stay. Their cause is known now: where a river comes out over a valley's wall, `channelSection.ts` holds its banks up as a table that follows the fall's face and ends at the foot's own cross-section, and the gorge's cut stops at a flat plane at the foot. A cure that let the raised ground go down as a hillside took the tables away but looked worse beside the tallest fall and others, so it is not in.
+- **Cost.** The stage took 180 s of a new world's build on seed 1983 and 206 s on seed 4 (lavapipe); it takes 32 and 39 s since it reads squares of ground instead of whole tiles.
+- **Roads and the sea.** A pile village's landing lies on the land its road comes by, and no road or path is laid under the sea (`underSea`, alignment version 12). Within 3 km of the moved settlements 41 km of road lay under water on seed 1983 and 73 km on seed 4; none does now. Where the coarse world has land and the drawn one sea, a road now has a gap.
+- **Walls round nothing.** A harbor draws a town's wall out to the shore, and at Stihaa, and at Gruthur before its roads are aligned, over a stream and round the empty bank behind it (seed 1983). Such a loop is left out; no other recorded plan of the two seeds changed. Two older towns without a harbor, Bonlaurby (1983) and Loruvovo (4), have an empty tenth inside their walls and keep it.
+- **Left.** Ports of the ward planner's styles are founded at their water but have no harbor until their styles have kits. One door of Geilstad (seed 1983) opens on a way that brushes a rail, and a walker stops 2.7 m before it. Where a coastal road has a gap in the sea, neither a ferry nor a ford carries it over (D-1287).
+
+### WP-2.216 The black wedges beside tall falls
+
+World track, unscheduled (D-1289). First a cover: rock models along the wedge's edge, or the wedge hidden by the fall's own cliff, which leaves the ground and every stored world as they are. The cut's exact end in `channelSection.ts` only if that falls short, with a new `GENERATOR_VERSION`. _Done when_ no wedge or cleft shows beside the tall falls of the review places on seeds 1983 and 4, from the ground and from the air, and no fall looks worse than before.
+
 ### WP-2.209 Earthen courts: the houses
 
 World track, after WP-2.202 (P-069, D-1263, D-1264). The first half of the earthen kit in `tools/settlementKit/`, a second GLB in `assets/kits/`, and what the house grammar lacks: courts, roof terraces and domes. _Done when_ Niklas approves the look from pictures of a street of houses on a stage, before any town is planned with it, and the northern houses are the same byte for byte.

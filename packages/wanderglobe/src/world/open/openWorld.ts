@@ -25,7 +25,7 @@ import {
   tileSettlements,
 } from '../gpu/tileSynth';
 import { prepareExact, releaseExact } from '../gpu/exact/exactKernel';
-import { sitedWonders, tileWonders, wonderWet } from '../gpu/tileWonders';
+import { tileWonders } from '../gpu/tileWonders';
 import type { RiverIndex } from '../riverIndex';
 import type { BuiltDam } from '../water/dams';
 import { damWalls } from '../water/damWalls';
@@ -87,6 +87,7 @@ import type { SeamBakeStats, StoredSeams } from '../networks/seamBake';
 import { decodeSeams, encodeSeams } from '../edits/seams';
 import type { Seam } from '../edits/seams';
 import type { PeakTrailLayer } from '../walk/trailLayer';
+import { ashoreLine, foundAshore, groundOptions, wondersOn } from './foundAshore';
 import { saveFirst } from './saveFirst';
 import { trailLayerOf } from './worldTrails';
 import { AlignmentPool } from '../../workers/alignmentPool';
@@ -464,41 +465,26 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   /** The river index, the sited wonders and the tile synthesizer of a global world. The
    * tectonic world lends its climate maps' prevailing wind to the tree line's shelter. The water
    * plan is made in a worker; `planning` hears how far it is (0 to 1). The graph takes the plan's
-   * places and widths (`waterOnGraph`). */
+   * places and widths (`waterOnGraph`). A `fresh` world's settlements first come ashore
+   * (`foundAshore`); a stored one's graph has them there. */
   const terrainOf = async (
     global: GlobalWorld,
     params: PlanetParams,
     gw: GraphWorld,
     tectonic: World,
     planning: (stage: string, share: number) => void,
+    fresh: boolean,
   ): Promise<Terrain> => {
+    if (fresh) {
+      const t = performance.now();
+      const found = await foundAshore(gw.graph, global, tectonic, params);
+      console.info(ashoreLine(found, performance.now() - t));
+    }
     const settlements = tileSettlements(gw.graph.settlements);
-    const wonders = sitedWonders(
-      gw.graph,
-      params.radius,
-      globalMapSampler(global.height, global.n),
-      wonderWet(global),
-    );
+    const wonders = wondersOn(gw.graph, global, params.radius);
     const make = (index: RiverIndex, water: 'planned' | undefined) =>
       new TileSynthesizer(global.grid, {
-        seed: params.seed,
-        reliefScale: params.reliefScale,
-        radius: params.radius,
-        biome: global.finish.biome,
-        lakeDepth: global.finish.drainage.lakeDepth,
-        height: global.height,
-        forest: global.finish.forest,
-        treeline: global.finish.treeline,
-        // The prevailing wind of the climate stage, on the tectonic grid where it was
-        // computed, for the tree line's lee shelter (WP-2.108, D-559).
-        windEast: tectonic.maps.windEast,
-        windNorth: tectonic.maps.windNorth,
-        valleyFloor: global.finish.display.valleyFloor,
-        lithology: global.finish.lithology,
-        geology: global.geology,
-        province: global.finish.province,
-        basinCell: global.finish.drainage.basinCell,
-        basinLevel: global.finish.drainage.basinLevel,
+        ...groundOptions(global, tectonic, params),
         index,
         water,
         wonders: tileWonders(wonders),
@@ -975,7 +961,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       restoreGlobalWorld(gpu, stored.global, stored.tectonic.info.geology),
     );
     const terrain = await timedWait('water plan, wonders, tile synthesizer', () =>
-      terrainOf(restored, params, graphWorld, stored.tectonic, planning(0, 0)),
+      terrainOf(restored, params, graphWorld, stored.tectonic, planning(0, 0), false),
     );
     releaseExact(gpu);
     pairTrails(graphWorld.graph, terrain, restored);
@@ -1080,10 +1066,12 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     finalReliefOf(map.graph, global, params),
   );
   const terrain = await timedWait('water plan, wonders, tile synthesizer', () =>
-    terrainOf(global, params, map, tectonic, planning(1, BEFORE_WATER)).catch((err: unknown) => {
-      global.grid.dispose();
-      throw err;
-    }),
+    terrainOf(global, params, map, tectonic, planning(1, BEFORE_WATER), true).catch(
+      (err: unknown) => {
+        global.grid.dispose();
+        throw err;
+      },
+    ),
   );
   if (!cancelled()) phaseDone(1, `${global.finish.rivers.count} rivers`);
   const peaks0 = performance.now();

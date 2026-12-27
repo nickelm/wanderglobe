@@ -30,12 +30,13 @@ import type { OrganicSwitches } from './organicRoads';
 
 /**
  * Version of the stored record and the stage that made it: a stored record of another is aligned
- * anew. 11: the record carries the ground's rise across each road point (`side`, WP-2.103a), from
- * which the roads' berms are baked at load; the plans, profiles and structures are unchanged.
+ * anew. 12: no road or path is laid under the sea (`underSea`, WP-2.202). 11: the record carries the
+ * ground's rise across each road point (`side`, WP-2.103a), from which the roads' berms are baked at
+ * load; the plans, profiles and structures are unchanged.
  * A record says whether its roads' plans wobble (`wobble`, WP-2.104a, D-726: off by default,
  * `?roadWobble=1`); absent, they do not, so a record of version 11 without it is the default's.
  */
-export const ALIGNMENT_VERSION = 11;
+export const ALIGNMENT_VERSION = 12;
 
 export interface Alignments {
   version: number;

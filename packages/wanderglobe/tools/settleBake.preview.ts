@@ -56,6 +56,7 @@ it(
       params,
       COARSE_RESOLUTION,
       Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+      built.graph,
     );
     const al = deserialize(readFileSync(env.ALIGNMENTS)) as Alignments;
     const riverIndex = new RiverIndex(global.finish.rivers, {

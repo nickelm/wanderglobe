@@ -32,7 +32,8 @@ const DEG = Math.PI / 180;
 it('marches the ray against the raw and the edited ground', async () => {
   const file = process.env.ALIGNMENTS;
   if (!file) throw new Error('ALIGNMENTS=path to a saved record is required');
-  if (!process.env.PORTAL_POSE) throw new Error('PORTAL_POSE=lat,lon,heading,pitch,altitude is required');
+  if (!process.env.PORTAL_POSE)
+    throw new Error('PORTAL_POSE=lat,lon,heading,pitch,altitude is required');
   const seed = process.env.SEED ?? '1983';
   const tres = Number(process.env.TRES ?? String(COARSE_RESOLUTION));
   const gres = Number(process.env.GRES ?? String(DEFAULT_GLOBAL_RESOLUTION));
@@ -41,7 +42,7 @@ it('marches the ray against the raw and the edited ground', async () => {
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const gpu = await testGpu();
   if (!gpu) return;
-  const { global } = await previewWorld(gpu, params, tres, gres);
+  const { global } = await previewWorld(gpu, params, tres, gres, built.graph);
   const al = deserialize(readFileSync(file)) as Alignments;
   const riverIndex = new RiverIndex(global.finish.rivers, {
     height: global.height,
@@ -58,7 +59,12 @@ it('marches the ray against the raw and the edited ground', async () => {
     interiors: tunnelInteriors(tunnelRecords(al), params.radius),
   });
   const edited = new HeightService(params.radius, global.height, global.n, edits);
-  const raw = new HeightService(params.radius, global.height, global.n, terrainEditsFor({ radius: params.radius }));
+  const raw = new HeightService(
+    params.radius,
+    global.height,
+    global.n,
+    terrainEditsFor({ radius: params.radius }),
+  );
 
   const [lat, lon, heading, pitch, altitude] = process.env.PORTAL_POSE.split(',').map(Number);
   const R = params.radius;
