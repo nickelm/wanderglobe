@@ -7940,10 +7940,16 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decision.** People who worship a shard or keep watch over it from afar take on its aspect, as those at the edge of its corruption do (`FROM_AFAR`, 0.08); whoever shuns it does not. A patron is chosen also by the mark the shard has left on the people who would lead, and the leading culture may be one at least half as large as the largest. **Rationale.** In 79 histories on 30 worlds 37 of 314 factions had not drifted toward their patron; in 24 of them the shard lay 270 to 750 km off, where corruption fades over 85 km, and chance decided. P-031 speaks of devotion and distance. **Consequence.** The criterion can hardly fail any more, since patron and leader are chosen by what it measures. The soak therefore also reports each faction's largest culture, which nothing chooses that way: 57 of 61 on 15 worlds. `HISTORY_VERSION` 7.
 
-### D-1164 · 2026-12-26 · open · A side whose shard has left no mark on it dissolves
+### D-1164 · 2026-12-26 · holds · A side whose shard has left no mark on it dissolves
 
 **Question.** Of more than three factions, one whose patron has left no mark on its people joins the side it likes best. May the rule stay? **Today.** It is built and rarely acts: 198 factions became 197 over 49 histories. **Recommendation.** Keep it: a faction is a people that a shard has made (D-206). Against it speaks that it also helps the criterion to pass.
+
+**Decided** 2026-12-27 (Niklas: "Sign off WP-3.2, keep the rule, start WP-3.3"): the rule stays.
 
 ### D-1165 · 2026-12-26 · holds · An event weighs its dead against those alive that year
 
 **Decision.** Plagues, famines, battles and sieges are weighed against the people of their own year. **Rationale.** Against today's two million, the early disasters never counted: a plague in 696 that killed 8% of everyone left a "quiet" stretch of 190 years.
+
+### D-1166 · 2026-12-27 · holds · The population prototype stands on the history
+
+**Decision.** P-027.1 asked for stand-in cells, factions and deeds because no history existed. The prototype (WP-3.3) takes the real ones: a cell is a district of the history (about 600 km², near a zone's size), factions, homes, names and unclaimed deeds are the record's, and classes are the game's seven (`src/game/classes/`) in place of the trinity. Level bands by road distance stay a stand-in until phase 4. A small synthetic region serves the unit tests. **Rationale.** The checks then test what later packages will use.
