@@ -373,7 +373,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1064: `claude/vigilant-bohr-26kl2c`, a spare for the ledges (WP-2.124b), 2026-12-24.
 - WP-2.175: `claude/vigilant-bohr-26kl2c`, a spare for the paths laid after the start (P-058), 2026-12-25.
 - D-1227 to D-1231: `claude/vigilant-bohr-26kl2c`, spares for the dense footpaths (P-067), 2026-12-25.
-- WP-2.214: `claude/dazzling-bohr-upjos0`, casting (P-066, part E), 2026-12-27.
+- WP-2.214, D-1340 to D-1343: `claude/dazzling-bohr-upjos0`, the archer's shots (P-066, part E), 2026-12-27.
 - WP-2.212, D-1268: `ccr-53dac411-bt2g4y`, two spare for the building styles (P-069), 2026-12-26.
 - D-1307 to D-1310: `ccr-53dac411-bt2g4y`, the earthen houses' second round and spares for the earthen towns (WP-2.209, WP-2.210, P-069), 2026-12-27.
 
