@@ -319,7 +319,6 @@ export class Magic {
     tick: number,
     strangers: (side: number, form: number) => number[],
   ): number {
-    // prettier-ignore
     const side = sideOf(stratum);
     const form = FORM_OF[classOf(stratum)];
     if (form < 0) return NO_SPELL;
@@ -336,7 +335,6 @@ export class Magic {
     tick: number,
     keys: readonly number[],
   ): Map<number, number> {
-    // prettier-ignore
     const line = keys
       .map((key) => ({ key, u: this.lots.at(FOR.deal, key, tick) }))
       .sort((a, b) => a.u - b.u || a.key - b.key);
