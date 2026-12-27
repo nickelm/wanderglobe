@@ -26,6 +26,13 @@ export function metersApart(a: readonly number[], b: readonly number[], radius: 
   return 2 * radius * Math.asin(Math.min(1, chord / 2));
 }
 
+/**
+ * The farthest anyone gets in some hours: on foot all the while, and from one side of their settlement's
+ * ground to the other, which they may cross within any hour.
+ */
+const travel = (hours: number): number =>
+  1 + hours * 3600 * POPULATION.speed + 2 * POPULATION.round;
+
 export class Judge {
   /** What went wrong, by kind, with the first few of each in words. */
   readonly faults = new Map<string, { count: number; first: string[] }>();
@@ -227,7 +234,7 @@ export class Judge {
     const hours = now.hour - old.hour;
     if (hours === 0 && far > 1)
       this.fault('two places', `${v.id} is in two places ${Math.round(far)} m apart in one hour`);
-    if (far > 1 + hours * 3600 * POPULATION.topSpeed && hours > 0)
+    if (hours > 0 && far > travel(hours))
       this.fault('too fast', `${v.id} went ${Math.round(far / 1000)} km in ${hours} h`);
     if (hours > 0 || now.level !== old.level) list.push(now);
   }
@@ -238,10 +245,12 @@ export class Judge {
     this.hour += hours;
     if (this.p.hour !== this.hour) this.fault('balance', 'the clock is off');
     const sides = this.region.sides.length;
+    const { strata } = this;
+    const each = CLASS_COUNT * BANDS;
     const sum = (a: Int32Array, side: number): number => {
       let n = 0;
-      for (let k = 0; k < a.length; k++)
-        if (Math.floor((k % this.strata) / (CLASS_COUNT * BANDS)) === side) n += a[k];
+      for (let from = side * each; from < a.length; from += strata)
+        for (let k = from; k < from + each; k++) n += a[k];
       return n;
     };
     const change = new Array<number>(sides).fill(0);
@@ -353,7 +362,7 @@ export class Judge {
     const between = (from: readonly (readonly number[])[], cell: number): number =>
       Math.min(...from.flatMap((a) => cells[cell].settlements.map((h) => metersApart(a, h.dir, radius)))); // prettier-ignore
     const isTooFar = (from: readonly (readonly number[])[], cell: number, hours: number): boolean =>
-      between(from, cell) - 2 * POPULATION.round > 1 + Math.abs(hours) * 3600 * POPULATION.topSpeed;
+      between(from, cell) - POPULATION.round > travel(Math.abs(hours));
     const places = (cell: number): HeroView['dir'][] => cells[cell].settlements.map((h) => h.dir);
     const mine = new Map<string, { hour?: number; year?: number; cell: number; levels: readonly [number, number] }[]>(); // prettier-ignore
     this.p.deeds().forEach((d, n) => {

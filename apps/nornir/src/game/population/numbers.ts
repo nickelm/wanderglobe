@@ -44,8 +44,6 @@ export const POPULATION = {
   },
   /** Straight-line speed on a journey (m/s): 7.2 km/h, a mount at a walk and trot with its rests. */
   speed: 2,
-  /** Nobody is ever seen to go faster than this (m/s). */
-  topSpeed: 3,
   /** Hunting grounds, roads and inns lie within this of the settlement one keeps to (m). */
   round: 2_500,
   reach: 100_000,

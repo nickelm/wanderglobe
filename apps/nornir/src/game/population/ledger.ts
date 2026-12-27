@@ -26,7 +26,7 @@ export interface Deed {
 const CAMPS: readonly (readonly string[])[] = [
   ['drove a pack of vargar from {at}', 'chased a gang of rövare out of {at}', 'caught a bjära in {at}'],
   ['chased a gang of rövare out of {at}', 'killed a jättevarg in {at}', 'drove a pack of vargar from {at}'],
-  ['broke a gang of bärsärkar in {at}', 'laid the draugar of a howe in {at} to rest', 'killed a pair of ulvhednar in {at}'],
+  ['broke a band of troll in {at}', 'laid the draugar of a howe in {at} to rest', 'killed a pair of ulvhednar in {at}'],
   ['laid the draugar of a howe in {at} to rest', 'killed a bergrese in {at}', 'killed a lindorm in {at}'],
   ['killed a pair of bergresar in {at}', 'killed a lindorm in {at}', 'killed a drake in {at}'],
 ]; // prettier-ignore
@@ -50,6 +50,16 @@ export interface Loss {
   stratum: number;
   count: number;
   named: number;
+}
+
+/** One field of a list as a column. A plain loop: `from` with a function takes many times as long. */
+function column<A extends Int32Array | Uint16Array | Uint8Array, T>(
+  out: A,
+  list: readonly T[],
+  of: (x: T) => number,
+): A {
+  for (let i = 0; i < list.length; i++) out[i] = of(list[i]);
+  return out;
 }
 
 export class Ledger {
@@ -125,20 +135,22 @@ export class Ledger {
   }
 
   save(): Record<string, Int32Array | Uint16Array | Uint8Array> {
-    const pairs = [...this.claims].flatMap(([n, list]) => list.flatMap((h) => [n, h]));
+    const { play, losses } = this;
+    const claims: number[] = [];
+    for (const [n, list] of this.claims) for (const h of list) claims.push(n, h);
     return {
-      playHour: Int32Array.from(this.play, (d) => d.hour),
-      playCell: Uint16Array.from(this.play, (d) => d.cell),
-      playSide: Uint8Array.from(this.play, (d) => d.side),
-      playBand: Uint8Array.from(this.play, (d) => d.band),
-      playCamp: Uint8Array.from(this.play, (d) => d.camp),
-      playCompany: Uint8Array.from(this.play, (d) => d.company),
-      lossHour: Int32Array.from(this.losses, (l) => l.hour),
-      lossCell: Uint16Array.from(this.losses, (l) => l.cell),
-      lossStratum: Uint16Array.from(this.losses, (l) => l.stratum),
-      lossCount: Uint16Array.from(this.losses, (l) => l.count),
-      lossNamed: Uint16Array.from(this.losses, (l) => l.named),
-      claims: Int32Array.from(pairs),
+      playHour: column(new Int32Array(play.length), play, (d) => d.hour),
+      playCell: column(new Uint16Array(play.length), play, (d) => d.cell),
+      playSide: column(new Uint8Array(play.length), play, (d) => d.side),
+      playBand: column(new Uint8Array(play.length), play, (d) => d.band),
+      playCamp: column(new Uint8Array(play.length), play, (d) => d.camp),
+      playCompany: column(new Uint8Array(play.length), play, (d) => d.company),
+      lossHour: column(new Int32Array(losses.length), losses, (l) => l.hour),
+      lossCell: column(new Uint16Array(losses.length), losses, (l) => l.cell),
+      lossStratum: column(new Uint16Array(losses.length), losses, (l) => l.stratum),
+      lossCount: column(new Uint16Array(losses.length), losses, (l) => l.count),
+      lossNamed: column(new Uint16Array(losses.length), losses, (l) => l.named),
+      claims: Int32Array.from(claims),
       mourned: Int32Array.from([...this.mourned].flat()),
     };
   }

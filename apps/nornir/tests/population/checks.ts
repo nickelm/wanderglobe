@@ -126,13 +126,14 @@ export function determinism(s: Setting, times = 1000): Verdict {
     if (!same(going[q].apply({ do: 'search', query }), first[q]))
       wrong.push(`repeat ${k}: another answer in the same hour`);
   }
-  // And what comes after is the same with a reload in between or without.
-  const a = again(s, from);
+  // And the game that was saved goes on as the reloaded one does, which is reloaded again and again.
+  const a = j.p;
   const b = again(s, copy);
   const orders = rng(s.region.seed, 'judge/after');
   let c = b;
   for (let k = 0; k < 40 && wrong.length < 5; k++) {
-    const query: Query = { levels: [1 + orders.int(10), 20 + orders.int(20)] };
+    const query: Query =
+      k < queries.length ? queries[k] : { levels: [1 + orders.int(10), 20 + orders.int(20)] };
     const hours = 1 + orders.int(24);
     if (!same(a.apply({ do: 'search', query }), c.apply({ do: 'search', query })))
       wrong.push(`step ${k}: a reloaded game answers otherwise`);
@@ -352,10 +353,11 @@ export function consistency(
   s: Setting,
   searches = 10_000,
   days = 365,
+  best = 12,
 ): Verdict & { judge: Judge; gates: string[] } {
   const r = rng(s.region.seed, 'judge/consistency');
   const j = new Judge(begin(s));
-  reachLevel(j, 12, true);
+  reachLevel(j, best, true);
   const end = 24 * days;
   let flagged = false;
   while (j.hour < end) {
@@ -412,7 +414,7 @@ function foreignFlag(j: Judge): boolean {
 
 /** 6 alone, for a planted fault or a made-up region: searches with a gate and flags that change. */
 export function gates(s: Setting, searches = 2_000): Verdict {
-  const { judge, gates: wrong } = consistency(s, searches, 30);
+  const { judge, gates: wrong } = consistency(s, searches, 30, 30);
   return {
     wrong,
     found: `${judge.searches} searches, ${judge.flags.length} flags, best level ${judge.best}`,
@@ -565,10 +567,11 @@ export interface Budget {
 
 /**
  * 7. The budgets of section 12, for a region's share of a world of `WORLD_CELLS` cells. Times are the
- * median of many, as the machine is shared; the worst are told beside them.
+ * median of many, as the machine is shared; the worst are told beside them. The followed must live a day
+ * in 2% of a core at 256 times the clock.
  */
 export const WORLD_CELLS = 1500;
-export function budgets(s: Setting): Verdict & { budgets: Budget[] } {
+export function budgets(s: Setting, days = 120): Verdict & { budgets: Budget[] } {
   const clock = (f: () => void): number => {
     const t = performance.now();
     f();
@@ -590,13 +593,33 @@ export function budgets(s: Setting): Verdict & { budgets: Budget[] } {
   const searches: number[] = [];
   const ticks: number[] = [];
   const r = rng(s.region.seed, 'judge/budgets');
-  for (let d = 0; d < 120; d++) {
+  for (let d = 0; d < days; d++) {
     for (let k = 0; k < 8; k++)
       searches.push(clock(() => p.apply({ do: 'search', query: anyQuery(r, j) })));
     p.apply({ do: 'close' });
     p.apply({ do: 'pass', hours: 24 - (p.hour % 24) - 1 });
     ticks.push(clock(() => p.apply({ do: 'pass', hours: 1 })));
   }
+  // Many followed heroes, living a day by the hour; and what it takes to follow one and let them go.
+  const crowd = new Judge(again(s, fresh));
+  for (let d = 0; d < 20 && crowd.followed.size < 500; d++) {
+    crowd.apply({ do: 'search', query: {} });
+    for (const hero of [...crowd.roll]) crowd.apply({ do: 'follow', hero });
+    crowd.apply({ do: 'pass', hours: 1 });
+  }
+  const { size } = crowd.followed;
+  const quiet = middle(ticks);
+  const lived = middle(
+    Array.from({ length: 5 }, () => clock(() => crowd.p.apply({ do: 'pass', hours: 24 }))),
+  );
+  crowd.p.apply({ do: 'search', query: {} });
+  const taking = [...crowd.p.save().roll].map((i) => {
+    const hero = crowd.p.heroes.id(i);
+    return clock(() => {
+      crowd.p.apply({ do: 'follow', hero });
+      crowd.p.apply({ do: 'unfollow', hero });
+    });
+  });
   let saved = p.save();
   const saving = Array.from({ length: 15 }, () => clock(() => (saved = p.save())));
   const bytes = (o: Record<string, ArrayLike<number>>, like: RegExp): number =>
@@ -611,10 +634,12 @@ export function budgets(s: Setting): Verdict & { budgets: Budget[] } {
     { what: 'search: any, median', got: middle(searches), most: 30, unit: 'ms' },
     { what: 'tick, with everyone seen carried on, median', got: middle(ticks), most: 200 * part, unit: 'ms' },
     { what: 'warm-up of the region', got: warm, most: 10_000 * part, unit: 'ms' },
+    { what: `a day of 1,000 followed heroes, from ${size}`, got: (Math.max(0, lived - quiet) * 1000) / size, most: (0.02 * 86_400_000) / 256, unit: 'ms' },
+    { what: 'follow one and let them go', got: middle(taking), most: 1, unit: 'ms' },
     { what: 'save, blocking', got: middle(saving), most: 50 * part, unit: 'ms' },
     { what: 'field, per cell', got: (saved.free.byteLength + saved.held.byteLength) / s.region.cells.length / 1000, most: 3, unit: 'KB' },
     { what: 'record of a seen hero', got: RECORD_BYTES, most: 32, unit: 'B' },
-    { what: 'deed', got: bytes(saved.ledger, /^play/) / deeds, most: 24, unit: 'B' },
+    { what: 'deed, with its claims', got: bytes(saved.ledger, /^(play|claims)/) / deeds, most: 24, unit: 'B' },
     { what: 'loss, by tick and stratum', got: bytes(saved.ledger, /^loss/) / losses, most: 24, unit: 'B' },
   ]; // prettier-ignore
   const worst = `worst search ${Math.max(...strangers, ...searches).toFixed(1)} ms, worst tick ${Math.max(...ticks).toFixed(1)} ms`;

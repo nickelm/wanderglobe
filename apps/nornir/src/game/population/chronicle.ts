@@ -4,13 +4,13 @@
  * the soak tool now.
  */
 import { CLASSES } from '../classes';
-import { FOLLOWED, keyFromId, PLAYED } from './heroes';
+import { FOLLOWED, keyFromId, PLAYED, SHOWN } from './heroes';
 import { TRADES } from './lives';
 import type { Entry } from './lives';
 import { Pasts, TRAITS } from './past';
 import type { HeroView, Population } from './population';
 
-export type Sighting = Pick<HeroView, 'hour' | 'level' | 'place'>;
+export type Sighting = Pick<HeroView, 'hour' | 'level' | 'cell' | 'place'>;
 
 const day = (hour: number): string =>
   hour < 0
@@ -67,7 +67,7 @@ export function lifeOf(p: Population, id: string, sightings: readonly Sighting[]
     const beside = d.room > 1 ? `, with ${d.room === 2 ? 'another' : 'others'},` : '';
     told.push({
       at,
-      text: `${when}${beside} ${they} ${d.what}${level ? `, at level ${level}` : ''}.`,
+      text: `${when}${beside} ${they} ${d.what.charAt(0).toLowerCase()}${d.what.slice(1)}${level ? `, at level ${level}` : ''}.`,
     });
   }
   const mourned = ledger.mourned.get(i);
@@ -75,12 +75,19 @@ export function lifeOf(p: Population, id: string, sightings: readonly Sighting[]
     const l = ledger.losses[mourned];
     told.push({ at: l.hour, text: `${capital(day(l.hour))} a friend of ${view.sex === 'f' ? 'hers' : 'his'} fell near ${places.near(l.cell)}.` }); // prettier-ignore
   }
-  let last = '';
+  // Of the sightings, the first of a day, and only if they had moved on or learned something since.
+  let lastTold: Sighting | undefined;
   for (const s of sightings) {
-    const text = `was seen at level ${s.level}, ${s.place}`;
-    if (text !== last)
-      told.push({ at: s.hour + 0.2, text: `${capital(day(s.hour))} ${they} ${text}.` });
-    last = text;
+    const isNews =
+      !lastTold ||
+      (Math.floor(s.hour / 24) > Math.floor(lastTold.hour / 24) &&
+        (s.cell !== lastTold.cell || s.level >= lastTold.level + 3));
+    if (!isNews) continue;
+    lastTold = s;
+    told.push({
+      at: s.hour + 0.2,
+      text: `${capital(day(s.hour))} ${they} was seen at level ${s.level}, ${s.place}.`,
+    });
   }
   for (const e of p.lives.of.get(i)?.log ?? []) {
     const text = happened(p, e, they, their);
@@ -109,11 +116,14 @@ export function lifeOf(p: Population, id: string, sightings: readonly Sighting[]
   out.push(...told.map((t) => t.text));
   const s = h.status[i];
   const life = p.lives.of.get(i);
-  if (s === PLAYED) out.push(`${capital(they)} is the player's own today, at level ${level}.`);
+  const today = `on day ${Math.floor(p.hour / 24) + 1}`;
+  if (s <= SHOWN)
+    out.push(`${capital(today)} ${they} is still out there, at level ${level}, ${where}.`);
+  if (s === PLAYED) out.push(`${capital(they)} is the player's own ${today}, at level ${level}.`);
   else if (s === FOLLOWED && life) {
     const does = { adventure: `goes ${their} own way`, rest: 'rests at the inn', settle: life.trade >= 0 ? TRADES[life.trade].name : 'has settled', retire: 'has retired' }[life.order]; // prettier-ignore
     out.push(
-      `Today ${they} ${does}, at level ${level}, ${where}, and the player follows ${view.sex === 'f' ? 'her' : 'him'}.`,
+      `${capital(today)} ${they} ${does}, at level ${level}, ${where}, and the player follows ${view.sex === 'f' ? 'her' : 'him'}.`,
     );
   }
   return out;
