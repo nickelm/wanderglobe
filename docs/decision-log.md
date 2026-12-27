@@ -8011,6 +8011,8 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Question** (WP-2.174b). Footpaths are laid while the player explores. How fast may the player move? **Decided** 2026-12-27 (Niklas: "Should be fine when walking or riding. We should make sure the speed is not too fast [when] moving."). A traveler on the ground must not outrun the laid paths. The paths laid first reach at least 17 km from the picked place, 32 minutes at today's run of 9 m/s (P-058). WP-2.174b measures how fast the laying advances against the run and against a trial riding speed, and hands over the fastest speed it keeps ahead of. The speed of mounts is chosen below that figure when they are built.
 
+## Earthen houses (2026-12-27)
+
 ### D-1268 · 2026-12-27 · holds · The look of the earthen houses
 
 **Question** (WP-2.209, D-1263). Does the look of the first earthen houses pass, so that towns may be planned with them (WP-2.210)? **As built.** Thick plastered walls with soft corners in ochre, umber and pale straw; doors in faded blue, green and red-brown; beam ends, parapets and roof terraces that an outside stair may reach; courts with a wall and a gate; plain domes on low roofs only. The shrine is a plain walled court with an open arcade and a lamp, without dome, tower or niche. Corners drawn up to blunt horns and a row of small hollows over great doors are our own motifs. No wind catchers, no rooms behind the doors but the arcades, and no wheel at the mill. **Recommendation.** Yes, with burnt and ruined houses that break down as earth does, and a worn patch in several shapes, mended before the towns.
