@@ -36,7 +36,7 @@ function channelsNear(index: RiverIndex, radius: number) {
 export async function worldBigForms(world: {
   params: Pick<PlanetParams, 'seed' | 'radius'>;
   global: GlobalWorld;
-  graph: Pick<WorldGraph, 'settlements' | 'roads'>;
+  graph: Pick<WorldGraph, 'settlements' | 'roads' | 'tracks'>;
   index: RiverIndex;
   synth: TileSynthesizer;
 }): Promise<BigForms> {
@@ -54,6 +54,7 @@ export async function worldBigForms(world: {
     settlements: graph.settlements,
     settlementRadius: (i) => builtUpRadius(graph.settlements.population[i]!),
     roads: graph.roads,
+    tracks: graph.tracks,
     bare: (keys) => synth.bare(keys),
     channels: channelsNear(index, params.radius),
   });

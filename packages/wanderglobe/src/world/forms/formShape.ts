@@ -13,6 +13,10 @@
  * - the **skirt**: the soft rock at the angle it holds, low ledges where its harder beds crop out,
  *   cones of rubble against the wall and gullies down it, easing into the plain.
  *
+ * On some mesas a **sand ramp** lies in a bay of the wall, blown up against it from the plain to
+ * the rim: a climbing dune, gentle enough for a body to walk (D-965). Where it meets an upper bed
+ * of the cap, that bed's slope is gentler too.
+ *
  * Walls and skirt are cut by noise read at the nearest point of the outline, so a joint runs
  * straight down the whole wall and a gully straight down the skirt. Altitudes follow the bed
  * plane, so the same beds crop out at the same level on every form of a country.
@@ -84,6 +88,20 @@ export const FORM_SHAPE = {
     [1, 0.5],
   ] as const,
   sandWander: [46, 34] as const,
+  /**
+   * A sand ramp: level this far round its head, then falling as the skirt does, times `ease`; its
+   * tail as a share of its slope's length; its swells and their cell; the upper bed's rise per
+   * meter by its head, and how far from the head that holds and is gone.
+   */
+  ramp: {
+    head: 55,
+    ease: 0.86,
+    tail: 0.41,
+    swell: 5,
+    cell: 140,
+    tier: 0.5,
+    near: [170, 330] as const,
+  },
   /** The coarse surface: drawn in from the walls, its walls' rise per meter, its cap lowered. */
   inset: 60,
   coarseWall: 3,
@@ -120,6 +138,9 @@ const W = {
   tail: 22,
   run: 23,
   extent: 24,
+  rampX: 25,
+  rampY: 26,
+  ramp: 27,
 } as const;
 
 /** A form as the shape reads it, on its cube face. */
@@ -157,6 +178,10 @@ export interface FormShape {
   /** The skirt keeps its slope this far out (m) and eases over this length (m). */
   slope: number;
   tail: number;
+  /** A sand ramp's head, m from the center, and the length of its slope (m); 0 for none. */
+  rampX: number;
+  rampY: number;
+  ramp: number;
   /** The cap's outline, x and y in turn (m from the center), counterclockwise. */
   outline: Float32Array;
 }
@@ -197,6 +222,9 @@ export function packForms(forms: readonly FormShape[], ox: number, oy: number): 
     out[o + W.slope] = f.slope;
     out[o + W.tail] = f.tail;
     out[o + W.run] = f.run;
+    out[o + W.rampX] = f.rampX;
+    out[o + W.rampY] = f.rampY;
+    out[o + W.ramp] = f.ramp;
     let far = 0;
     for (let q = 0; q < f.outline.length; q += 2) {
       const [x, y] = [f.outline[q]!, f.outline[q + 1]!];
@@ -310,6 +338,33 @@ export function fallReach(drop: number, slope: number, tail: number): number {
   return x;
 }
 
+/** How far (m) a sand ramp of slope length `ramp` has fallen `x` m from its head. */
+const rampFall = (x: number, ramp: number) => {
+  const t = Math.max(0, x - S.ramp.head);
+  return S.ramp.ease * fall((t * t) / (t + 20), ramp, S.ramp.tail * ramp);
+};
+/** The slope length of a ramp that falls `drop` m, and how far from its head it has fallen that. */
+export function rampFor(drop: number): { ramp: number; reach: number } {
+  const ramp = (0.75 * drop) / (S.skirt * S.ramp.ease);
+  let x = 0;
+  while (rampFall(x, ramp) < drop && x < 5000) x += 10;
+  return { ramp, reach: x };
+}
+/** The sand ramp at local (x, y) (m over the beds' contact). */
+function rampAt(w: Float32Array, o: number, x: number, y: number): number {
+  const dx = x - w[o + W.rampX]!;
+  const dy = y - w[o + W.rampY]!;
+  const q = Math.sqrt(dx * dx + dy * dy);
+  const seed = w[o + W.seed]!;
+  const swell = S.ramp.swell * noise(x / S.ramp.cell, y / S.ramp.cell, seed + 11);
+  return (
+    w[o + W.rim]! +
+    w[o + W.crest]! * noise(x / 170, y / 170, seed + 4) -
+    rampFall(q, w[o + W.ramp]!) +
+    swell * step3(S.ramp.head, S.ramp.head + 150, q)
+  );
+}
+
 /** A wall's height with its beds standing out and in. */
 const bedded = (z: number) => z + S.bed * wave(z / S.bedStep);
 
@@ -351,6 +406,16 @@ const rockLook = (rock: number) => LOOK_SAND + (1 - LOOK_SAND) * rock;
  * `NONE` where it stays under the ground `h` by more than the blend.
  */
 function formAt(w: Float32Array, o: number, x: number, y: number, h: number): number {
+  const z = rockAt(w, o, x, y, h);
+  if (w[o + W.ramp]! === 0) return z;
+  const base = w[o + W.contact]! + w[o + W.gx]! * x + w[o + W.gy]! * y;
+  const sand = rampAt(w, o, x, y) + base;
+  if (sand < Math.max(h, z) - S.blend) return z;
+  look += (LOOK_SAND - look) * step3(-S.blend, S.blend, sand - z);
+  return over(z, sand);
+}
+/** `formAt` without the sand ramp. */
+function rockAt(w: Float32Array, o: number, x: number, y: number, h: number): number {
   const base = w[o + W.contact]! + w[o + W.gx]! * x + w[o + W.gy]! * y;
   // The outline lies within its extent: far out the skirt is under the ground whatever it is.
   const least = Math.sqrt(x * x + y * y) - w[o + W.extent]!;
@@ -396,7 +461,14 @@ function formAt(w: Float32Array, o: number, x: number, y: number, h: number): nu
         const back = d + (d1 - d) / (1 + rest / S.soft.ease) + w[o + W.setback]! * (1 + 0.6 * wide);
         // The upper bed's own slope, round its middle, from its foot (back = 0) to its rim.
         const middle = back + tier / 2.6;
-        const rise = Math.min(tier, 0.5 * tier - (1.3 / (1 + rest / S.soft.ease)) * middle);
+        let steep = 1.3;
+        if (w[o + W.ramp]! > 0) {
+          const dx = x - w[o + W.rampX]!;
+          const dy = y - w[o + W.rampY]!;
+          const away = step3(S.ramp.near[0], S.ramp.near[1], Math.sqrt(dx * dx + dy * dy));
+          steep = S.ramp.tier + (1.3 - S.ramp.tier) * away;
+        }
+        const rise = Math.min(tier, 0.5 * tier - (steep / (1 + rest / S.soft.ease)) * middle);
         z = Math.max(z, rim + rise + 1.5 * wide);
         const off = Math.abs(middle) - tier / 2.6;
         rock = Math.max(
@@ -452,9 +524,14 @@ function coarseAt(w: Float32Array, o: number, x: number, y: number): number {
   const steep = fall(foot + 24, slope, tail) - fall(foot, slope, tail);
   const low = (S.cone[1] - S.cone[0]) * (1 - step3(0, slope + 0.5 * tail, foot));
   const skirt = -low - fall(foot, slope, tail) - 1.5 - 0.8 * steep;
-  return (
-    Math.max(cap, Math.min(skirt, 0)) + w[o + W.contact]! + w[o + W.gx]! * x + w[o + W.gy]! * y
-  );
+  let z = Math.max(cap, Math.min(skirt, 0));
+  if (w[o + W.ramp]! > 0) {
+    const dx = x - w[o + W.rampX]!;
+    const dy = y - w[o + W.rampY]!;
+    const down = rampFall(Math.sqrt(dx * dx + dy * dy), w[o + W.ramp]!);
+    z = Math.max(z, w[o + W.rim]! - 1.3 * w[o + W.crest]! - 1.3 * S.ramp.swell - 3 - down);
+  }
+  return z + w[o + W.contact]! + w[o + W.gx]! * x + w[o + W.gy]! * y;
 }
 
 /** `formsLook` at the last `withForms`. */
@@ -543,7 +620,6 @@ export function formsWithin(
   y1: number,
 ): Float32Array | null {
   const kept: number[] = [];
-  let verts = 0;
   for (let k = 0; k < w[0]!; k++) {
     const o = 1 + k * FORM_WORDS;
     const du = clamp(w[o]!, x0, x1) - w[o]!;
@@ -558,9 +634,9 @@ export function formsWithin(
     const r = w[o + W.reach]!;
     if ((du * du + dv * dv) * m2 >= r * r) continue;
     kept.push(o);
-    verts += 2 * w[o + W.count]!;
   }
   if (kept.length === 0) return null;
+  const verts = kept.reduce((sum, o) => sum + 2 * w[o + W.count]!, 0);
   const out = new Float32Array(1 + kept.length * FORM_WORDS + verts);
   out[0] = kept.length;
   let at = 1 + kept.length * FORM_WORDS;
@@ -574,6 +650,12 @@ export function formsWithin(
   });
   return out;
 }
+
+/**
+ * On meshes finer than this (m) the kernel's normals ask for the outline again where two parts of
+ * it lie nearly equally near. On coarser ones that costs a fifth more and nobody stands that close.
+ */
+const EXACT_BELOW = 15;
 
 const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
 
@@ -600,10 +682,13 @@ fn fmStep(a: f32, b: f32, x: f32) -> f32 {
   let t = clamp((x - a) / (b - a), 0.0, 1.0);
   return t * t * (3.0 - 2.0 * t);
 }
-struct FormNear { d: f32, m: vec2f, n: vec2f, u: vec2f, v: vec2f }
+// gap: how much farther the next nearest point of the outline is.
+struct FormNear { d: f32, m: vec2f, n: vec2f, u: vec2f, v: vec2f, gap: f32 }
 // The outline is most of a form's cost. A host that asks round a point keeps what it found there
 // (fmMode 1) and moves it to the points beside it (fmMode 2), a few meters off: both by their
-// rise there. 0: every point its own.
+// rise there; but on the finer meshes, where another part of the outline may be nearer at that
+// point, it asks again.
+// 0: every point its own.
 struct FormKept { near: FormNear, p: vec2f, on: bool }
 const FM_KEPT = 32u;
 var<private> fmMode: u32 = 0u;
@@ -618,8 +703,9 @@ fn fmNear(b: u32, o: u32, k: u32, p: vec2f) -> FormNear {
     if (fmMode == 2u && fmKept1[k].on) {
       let c = fmKept1[k];
       let step1 = p - c.p;
+      if (fmSpacing < ${f(EXACT_BELOW)} && length(step1) > c.near.gap) { return fmOutline(b, o, p); }
       let m = c.near.m + vec2f(dot(c.near.u, step1), dot(c.near.v, step1));
-      return FormNear(c.near.d + dot(step1, c.near.n), m, c.near.n, c.near.u, c.near.v);
+      return FormNear(c.near.d + dot(step1, c.near.n), m, c.near.n, c.near.u, c.near.v, c.near.gap);
     }
   }
   return fmOutline(b, o, p);
@@ -630,6 +716,7 @@ fn fmOutline(b: u32, o: u32, p: vec2f) -> FormNear {
   let n = u32(${w('count')});
   let at = b + u32(${w('at')});
   var best = 1e20;
+  var next1 = 1e20;
   var inside = false;
   var sw = 0.0;
   var sq = vec2f(0.0);
@@ -647,7 +734,11 @@ fn fmOutline(b: u32, o: u32, p: vec2f) -> FormNear {
     let t = clamp(along, 0.0, 1.0);
     let q = a + e * t - p;
     let d2 = q.x * q.x + q.y * q.y;
-    if (d2 < best) { best = d2; near = -q; edge = e; }
+    let same = near + q;
+    if (d2 < best) {
+      if (dot(same, same) > 1e-2) { next1 = best; }
+      best = d2; near = -q; edge = e;
+    } else if (d2 < next1 && dot(same, same) > 1e-2) { next1 = d2; }
     let i = 1.0 / (d2 + 1.0);
     let wt = i * i * i;
     sw += wt;
@@ -666,7 +757,7 @@ fn fmOutline(b: u32, o: u32, p: vec2f) -> FormNear {
   let mean = 0.75 / sw * (sq / sw);
   let u = vec2f(0.25, 0.0) + 0.75 / sw * turn.xy - mean.x * rise;
   let v = vec2f(0.0, 0.25) + 0.75 / sw * turn.yz - mean.y * rise;
-  return FormNear(select(d, -d, inside), p + 0.75 * (sq / sw), out1, u, v);
+  return FormNear(select(d, -d, inside), p + 0.75 * (sq / sw), out1, u, v, sqrt(next1) - d);
 }
 fn fmFall(x: f32, slope: f32, tail: f32) -> f32 {
   let t = x - slope;
@@ -677,6 +768,10 @@ fn fmFall(x: f32, slope: f32, tail: f32) -> f32 {
 fn fmOver(h: f32, z: f32) -> f32 {
   let t = max(0.0, ${f(S.blend)} - abs(h - z));
   return max(h, z) + t * t / ${f(4 * S.blend)};
+}
+fn fmRampFall(x: f32, ramp: f32) -> f32 {
+  let t = max(0.0, x - ${f(S.ramp.head)});
+  return ${f(S.ramp.ease)} * fmFall(t * t / (t + 20.0), ramp, ${f(S.ramp.tail)} * ramp);
 }
 ${
   parts === 'coarse'
@@ -690,7 +785,13 @@ ${
   let steep = fmFall(foot + 24.0, slope, tail) - fmFall(foot, slope, tail);
   let low = ${f(S.cone[1] - S.cone[0])} * (1.0 - fmStep(0.0, slope + 0.5 * tail, foot));
   let skirt = -low - fmFall(foot, slope, tail) - 1.5 - 0.8 * steep;
-  return max(cap, min(skirt, 0.0)) + ${w('contact')} + ${w('gx')} * p.x + ${w('gy')} * p.y;
+  var z = max(cap, min(skirt, 0.0));
+  let ramp = ${w('ramp')};
+  if (ramp > 0.0) {
+    let down = fmRampFall(length(p - vec2f(${w('rampX')}, ${w('rampY')})), ramp);
+    z = max(z, ${w('rim')} - 1.3 * ${w('crest')} - ${f(1.3 * S.ramp.swell + 3)} - down);
+  }
+  return z + ${w('contact')} + ${w('gx')} * p.x + ${w('gy')} * p.y;
 }
 fn withCoarseForms(b: u32, h: f32, fx: f32, fy: f32) -> f32 {
   var out1 = h;
@@ -737,6 +838,19 @@ fn fmRock(rock: f32) -> f32 { return ${f(LOOK_SAND)} + ${f(1 - LOOK_SAND)} * roc
 var<private> fmSpacing: f32 = 0.0;
 fn fmKept(c: f32) -> f32 { return clamp(${f(S.soft.keep[0])} - ${f(S.soft.keep[1])} * fmSpacing / c, 0.0, 1.0); }
 fn fmForm(b: u32, o: u32, k: u32, p: vec2f, h: f32) -> f32 {
+  let z = fmRockAt(b, o, k, p, h);
+  let ramp = ${w('ramp')};
+  if (ramp == 0.0) { return z; }
+  let q = length(p - vec2f(${w('rampX')}, ${w('rampY')}));
+  let seed = u32(${w('seed')});
+  let sand = ${w('contact')} + ${w('gx')} * p.x + ${w('gy')} * p.y
+    + ${w('rim')} + ${w('crest')} * ${n2('p', 170, 4)} - fmRampFall(q, ramp)
+    + ${f(S.ramp.swell)} * ${n2('p', S.ramp.cell, 11)} * fmStep(${f(S.ramp.head)}, ${f(S.ramp.head + 150)}, q);
+  if (sand < max(h, z) - ${f(S.blend)}) { return z; }
+  fmOwn += (${f(LOOK_SAND)} - fmOwn) * fmStep(${f(-S.blend)}, ${f(S.blend)}, sand - z);
+  return fmOver(z, sand);
+}
+fn fmRockAt(b: u32, o: u32, k: u32, p: vec2f, h: f32) -> f32 {
   let base = ${w('contact')} + ${w('gx')} * p.x + ${w('gy')} * p.y;
   if (fmBound(o, length(p) - ${w('extent')}) + base < h - ${f(S.blend)}) { return ${f(NONE)}; }
   let at = fmNear(b, o, k, p);
@@ -775,7 +889,12 @@ fn fmForm(b: u32, o: u32, k: u32, p: vec2f, h: f32) -> f32 {
       if (tier > 0.0) {
         let back = at.d + (d1 - at.d) / (1.0 + rest / ${f(S.soft.ease)}) + ${w('setback')} * (1.0 + 0.6 * wide);
         let middle = back + tier / 2.6;
-        z = max(z, rim + min(tier, 0.5 * tier - 1.3 / (1.0 + rest / ${f(S.soft.ease)}) * middle) + 1.5 * wide);
+        var steep = 1.3;
+        if (${w('ramp')} > 0.0) {
+          let away = fmStep(${f(S.ramp.near[0])}, ${f(S.ramp.near[1])}, length(p - vec2f(${w('rampX')}, ${w('rampY')})));
+          steep = ${f(S.ramp.tier)} + ${f(1.3 - S.ramp.tier)} * away;
+        }
+        z = max(z, rim + min(tier, 0.5 * tier - steep / (1.0 + rest / ${f(S.soft.ease)}) * middle) + 1.5 * wide);
         let off = abs(middle) - tier / 2.6;
         rock = max(rock, (1.0 - fmStep(${f(S.capRock[0])} + 0.5 * rest, ${f(S.capRock[1])} + 0.5 * rest, off)) / (1.0 + rest / ${f(S.soft.pale)}));
       }

@@ -31,7 +31,7 @@ import { globalMapSampler } from '../../src/world/edits';
 import { bedSlopeTable } from '../../src/world/geology/layeredRock';
 import { BigForms } from '../../src/world/forms/bigForms';
 import type { BigForm } from '../../src/world/forms/bigForms';
-import { withCoarseForms } from '../../src/world/forms/formShape';
+import { rampFor, withCoarseForms } from '../../src/world/forms/formShape';
 import { buildGlobalWorld } from '../../src/world/globalPipeline';
 import { TilePagePool, TileSamplePool } from '../../src/world/gpu/tilePages';
 import { decodeStrata, TileSynthesizer } from '../../src/world/gpu/tileSynth';
@@ -75,7 +75,7 @@ describe.skipIf(!gpu)('the big forms on the GPU and the CPU (GPU)', async () => 
         lakeDepth: g.finish.drainage.lakeDepth,
       }),
     });
-    // Two forms by hand on the flattest dry land: a butte across a data tile's edge and a spire.
+    // Two forms by hand on the flattest dry land: a butte with a sand ramp across a data tile's edge and a spire.
     const n = g.n;
     let best = Infinity;
     let cell = 0;
@@ -137,6 +137,10 @@ describe.skipIf(!gpu)('the big forms on the GPU and the CPU (GPU)', async () => 
           crest: 6,
           slope: 80,
           tail: 80,
+          // A sand ramp up the wide one.
+          rampX: -110,
+          rampY: 100,
+          ramp: size > 100 ? rampFor(270).ramp : 0,
           outline,
         },
       };

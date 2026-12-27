@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../src/core/coords';
-import { TILE_STRIDE, TILE_TEXELS } from '../src/core/tiles';
+import { TILE_TEXELS } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
 import { DEFAULT_LOD, selectTiles } from '../src/render/common/terrain/quadtree';
 import { Biome } from '../src/world/biomes';
@@ -13,87 +13,10 @@ import { GROUND_PROFILE } from '../src/profiles/ground';
 import { MESA_COUNTRY, placeBigForms } from '../src/world/forms/bigForms';
 import type { BigForms, BigFormsInput } from '../src/world/forms/bigForms';
 import { formsKeep, formsWithin, withCoarseForms, withForms } from '../src/world/forms/formShape';
-import type { GeologyRecord } from '../src/world/geology/record';
 import { RockKind } from '../src/world/geology/rocks';
+import { CELLS, mesaPlain, MIDDLE, R, record } from './mesaPlain';
 
-const R = 500_000;
-const N = 256;
-const CELLS = 6 * N * N;
-
-/** Level beds everywhere: `cap` 300 m thick over 400 m of `soft`, their contact at `contact` m. */
-function record(cap: RockKind, soft: RockKind, contact: number): GeologyRecord {
-  const n = 8;
-  const cells = 6 * n * n;
-  return {
-    seed: 'forms',
-    radius: R,
-    n,
-    domain: new Uint16Array(cells),
-    domainCount: 1,
-    domainColumn: Uint16Array.of(0),
-    domainSetting: Uint8Array.of(7),
-    domainAnchor: Float64Array.of(0, 0, 1),
-    domainDatum: Float32Array.of(contact + 300),
-    domainDip: Float32Array.of(0.0006, 0, 0),
-    domainFoldAxis: Float32Array.of(1, 0, 0),
-    domainFoldAmp: Float32Array.of(0),
-    domainFoldWave: Float32Array.of(1000),
-    domainFoldPhase: Float32Array.of(0),
-    columnCount: 1,
-    columnStart: Uint16Array.of(0),
-    columnLength: Uint8Array.of(3),
-    unitCount: 3,
-    unitRock: Uint8Array.of(cap, soft, RockKind.Granite),
-    unitThickness: Float32Array.of(300, 400, 1e9),
-    unitBed: Float32Array.of(4, 1, 100),
-    unitHardness: Float32Array.of(1, 1, 1),
-    unitTint: Uint8Array.of(3, 1, 0),
-    intrusionCount: 0,
-    cellIntrusion: new Uint16Array(cells * 4),
-    structure: new Float32Array(cells),
-    cover: new Uint8Array(cells),
-    coverDepth: new Float32Array(cells),
-  } as unknown as GeologyRecord;
-}
-
-/** A plain at 60 m, dry in one round of ground of 30 km, with a road through its middle. */
-const MIDDLE = cubeFaceUvToDirection(4, 0.47, 0.52);
-function input(o: Partial<BigFormsInput> = {}): BigFormsInput {
-  const biome = new Uint8Array(CELLS).fill(Biome.TemperateGrassland);
-  for (let j = 0; j < N; j++)
-    for (let i = 0; i < N; i++)
-      if (cubeFaceUvToDirection(4, (i + 0.5) / N, (j + 0.5) / N).distanceTo(MIDDLE) * R < 30_000)
-        biome[(4 * N + j) * N + i] = Biome.HotDesert;
-  const road: number[] = [];
-  for (let k = 0; k <= 40; k++) {
-    const d = cubeFaceUvToDirection(4, 0.44 + k * 0.0015, 0.52);
-    road.push(d.x, d.y, d.z);
-  }
-  return {
-    seed: 'forms',
-    radius: R,
-    n: N,
-    height: new Float32Array(CELLS).fill(60),
-    biome,
-    forest: new Uint8Array(CELLS),
-    lakeDepth: new Float32Array(CELLS),
-    geology: record(RockKind.Sandstone, RockKind.Shale, 170),
-    settlements: { points: new Float64Array(0) },
-    settlementRadius: () => 0,
-    roads: { count: 1, offsets: [0, 41], points: road },
-    bare: (keys) =>
-      Promise.resolve(
-        keys.map((key) => ({
-          key,
-          height: new Float32Array(TILE_STRIDE * TILE_STRIDE).fill(60),
-        })),
-      ),
-    channels: () => [],
-    ...o,
-  };
-}
-
-const placed: Promise<BigForms> = placeBigForms(input());
+const placed: Promise<BigForms> = placeBigForms(mesaPlain());
 
 describe('the big forms', () => {
   it('stand where a hard bed over a soft one has been worn through, and only there', async () => {
@@ -111,7 +34,7 @@ describe('the big forms', () => {
     }
     // No soft bed under the hard one; the plain not worn down to it; or no dry land.
     const none = async (o: Partial<BigFormsInput>) =>
-      expect((await placeBigForms(input(o))).forms).toHaveLength(0);
+      expect((await placeBigForms(mesaPlain(o))).forms).toHaveLength(0);
     await none({ geology: record(RockKind.Sandstone, RockKind.Granite, 170) });
     await none({ geology: record(RockKind.Shale, RockKind.Shale, 170) });
     await none({ geology: record(RockKind.Sandstone, RockKind.Shale, 30) });
@@ -120,10 +43,10 @@ describe('the big forms', () => {
 
   it('is the same from the same seed, and another from another', async () => {
     const a = await placed;
-    const b = await placeBigForms(input());
-    expect(b).toEqual(await placeBigForms(input()));
+    const b = await placeBigForms(mesaPlain());
+    expect(b).toEqual(await placeBigForms(mesaPlain()));
     expect(b.forms.map((f) => f.shape)).toEqual(a.forms.map((f) => f.shape));
-    const c = await placeBigForms(input({ seed: 'others' }));
+    const c = await placeBigForms(mesaPlain({ seed: 'others' }));
     expect(c.forms.map((f) => f.shape.u)).not.toEqual(a.forms.map((f) => f.shape.u));
   });
 
@@ -134,7 +57,7 @@ describe('the big forms', () => {
       const [a, b] = [d(0.47, 0.49 + k * 0.0015), d(0.47, 0.4915 + k * 0.0015)];
       wash.push(a.x, a.y, a.z, b.x, b.y, b.z, 20);
     }
-    const all = input({ channels: () => wash });
+    const all = mesaPlain({ channels: () => wash });
     const forms = await placeBigForms(all);
     expect(forms.forms.length).toBeGreaterThan(5);
     const lines = [...Array(41).keys()].map(
@@ -155,6 +78,43 @@ describe('the big forms', () => {
       if (!w) continue;
       const raised = withForms(w, 60, x - key.x * 256, y - key.y * 256) - 60;
       expect(raised).toBeLessThan(4);
+    }
+  });
+
+  it('stands on no track, on no cell of another climate, and meets the bare stretches', async () => {
+    const first = (await placed).forms.find((f) => f.kind === 'mesa')!;
+    // A track straight over a mesa, and grassland under another form.
+    const [a, b] = [-0.02, 0.02].map((t) =>
+      first.at
+        .clone()
+        .addScaled(new Vec3d(1, 0, 0), t)
+        .normalize(),
+    ) as [Vec3d, Vec3d];
+    const track = [a.x, a.y, a.z, b.x, b.y, b.z];
+    const plain = mesaPlain({ tracks: { count: 1, offsets: [0, 2], points: track } });
+    const wet = (await placed).forms.at(-1)!;
+    const q = directionToCubeFace(wet.at, { face: 0, u: 0, v: 0 });
+    const cell = (4 * plain.n + Math.floor(q.v * plain.n)) * plain.n + Math.floor(q.u * plain.n);
+    plain.biome[cell] = Biome.TemperateGrassland;
+    const { forms, countries } = await placeBigForms(plain);
+    const reach = (p: Vec3d) => Math.min(...forms.map((f) => f.at.distanceTo(p) * R - f.radius));
+    let [bare, all] = [0, 0];
+    for (let k = 0; k <= 400; k++) {
+      const p = a
+        .clone()
+        .addScaled(b.clone().addScaled(a, -1), k / 400)
+        .normalize();
+      expect(reach(p)).toBeGreaterThan(60);
+      if (p.distanceTo(countries[0]!.at) * R > 0.85 * countries[0]!.radius) continue;
+      all++;
+      bare += +(reach(p) > 1000);
+    }
+    expect(all).toBeGreaterThan(100);
+    expect(bare).toBeLessThan(0.35 * all);
+    for (const f of forms) {
+      const c = directionToCubeFace(f.at, { face: 0, u: 0, v: 0 });
+      const at = (4 * plain.n + Math.floor(c.v * plain.n)) * plain.n + Math.floor(c.u * plain.n);
+      expect(at).not.toBe(cell);
     }
   });
 
