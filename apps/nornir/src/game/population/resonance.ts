@@ -20,6 +20,11 @@
  * chosen three times as often. Strangers choose by the mean of the cells they stand in, and a person
  * with a record by their own, by the same chances.
  *
+ * **A spell recovered** is taught by `first` of a side's trainers, and every day by a part `spreads` of
+ * those who did not yet: `reach` is the part who do. Whoever comes to one who does not chooses among the
+ * rest. Without it a spell a quarter stronger than any other would be everybody's choice at once, and
+ * be common within ten days.
+ *
  * **Resonance** follows from the shares: r = −0.3 · tanh(β · ln(n·p)), for a share p of the use of n
  * living spells of a form, those that someone knows or teaches. Nobody's spell has p = 0 and the limit
  * of it, +30%. A form nobody casts leaves its spells at 0. What is shown moves by a quarter of the way
@@ -49,6 +54,9 @@ export interface MagicTuning {
   greatest: number;
   /** How often a day a caster goes to a trainer and chooses anew. */
   study: number;
+  /** Of a side's trainers, how many teach a recovered spell at first, and the part of the others a day. */
+  first: number;
+  spreads: number;
   /** The power of a spell's strength its choice goes by: a whole number. */
   taste: number;
 }
@@ -62,6 +70,8 @@ export const MAGIC: MagicTuning = {
   least: 0.6,
   greatest: 1.5,
   study: 1 / 30,
+  first: 0.02,
+  spreads: 1 / 60,
   taste: 12,
 };
 
@@ -71,9 +81,10 @@ export interface SpellView {
   form: Form;
   /** The aspects of its schools. */
   schools: string[];
-  /** By side: how many know it, and whether trainers teach it. */
+  /** By side: how many know it, whether it is taught, and by what part of the trainers. */
   users: number[];
   taught: boolean[];
+  reach: number[];
   resonance: number;
   /** The last step of the resonance. */
   trend: number;
@@ -81,7 +92,7 @@ export interface SpellView {
 
 export interface MagicSave {
   unmet: Uint16Array;
-  taught: Uint8Array;
+  reach: Float64Array;
   shown: Float64Array;
   trend: Float64Array;
 }
@@ -95,9 +106,9 @@ export function resonanceOf(users: number, all: number, n: number, t: MagicTunin
 
 export class Magic {
   readonly spells: readonly Spell[];
-  /** By side and spell: the strangers who know it, and 1 where it is taught. */
+  /** By side and spell: the strangers who know it, and the part of the trainers who teach it. */
   readonly unmet: Int32Array;
-  readonly taught: Uint8Array;
+  readonly reach: Float64Array;
   readonly shown: Float64Array;
   readonly trend: Float64Array;
   private readonly n: number;
@@ -118,7 +129,7 @@ export class Magic {
     this.spells = spells;
     this.n = spells.length;
     this.unmet = new Int32Array(region.sides.length * this.n);
-    this.taught = Uint8Array.from(books.flat(), Number);
+    this.reach = Float64Array.from(books.flat(), Number);
     this.shown = new Float64Array(this.n);
     this.trend = new Float64Array(this.n);
     this.factors = Float64Array.from(
@@ -144,7 +155,8 @@ export class Magic {
       form: FORMS[s.form],
       schools: s.schools.map((x) => this.region.schools[x].aspect),
       users: this.region.sides.map((_, side) => users[side * this.n + k]),
-      taught: this.region.sides.map((_, side) => this.taught[side * this.n + k] === 1),
+      taught: this.region.sides.map((_, side) => this.reach[side * this.n + k] > 0),
+      reach: this.region.sides.map((_, side) => this.reach[side * this.n + k]),
       resonance: this.shown[k],
       trend: this.trend[k],
     }));
@@ -163,16 +175,29 @@ export class Magic {
    * with the spell `own` (−1 for none): what is taught, and what they have.
    */
   protected chances(side: number, form: number, where: readonly number[], own: number): number[] {
-    const out = new Array<number>(this.n).fill(0);
-    const row = new Array<number>(this.n).fill(0);
+    const { n, spells, tuning } = this;
+    const out = new Array<number>(n).fill(0);
+    const row = new Array<number>(n).fill(0);
+    const reach = spells.map((s, k) =>
+      s.form !== form ? 0 : k === own ? 1 : this.reach[side * n + k],
+    );
     where.forEach((people, cell) => {
       if (people === 0) return;
-      let sum = 0;
-      this.spells.forEach((s, k) => {
-        const isOpen = s.form === form && (this.taught[side * this.n + k] === 1 || k === own);
-        sum += row[k] = isOpen ? power(this.strength(k, cell), this.tuning.taste) : 0;
-      });
-      for (let k = 0; k < this.n; k++) out[k] += (people * row[k]) / sum;
+      let all = 0;
+      for (let k = 0; k < n; k++)
+        all += row[k] = reach[k] > 0 ? power(this.strength(k, cell), tuning.taste) : 0;
+      // Those whose trainer has not heard of the spell they would choose take one that all teach, or,
+      // where there is none, one of those that are taught at all.
+      let known = 0;
+      let got = 0;
+      for (let k = 0; k < n; k++) {
+        if (reach[k] === 1) known += row[k];
+        got += reach[k] * row[k];
+      }
+      for (let k = 0; k < n; k++) {
+        const rest = known > 0 ? (reach[k] === 1 ? row[k] / known : 0) : (reach[k] * row[k]) / got;
+        out[k] += people * ((reach[k] * row[k]) / all + (1 - got / all) * rest);
+      }
     });
     return out;
   }
@@ -241,10 +266,19 @@ export class Magic {
         if (users === 0 || this.spells[k].form !== form) return;
         const go = binomial(r, users, p);
         if (go === 0) return;
-        multinomial(r, go, this.taught[at + k] ? common : this.chances(side, form, where[side][form], k), got); // prettier-ignore
+        multinomial(r, go, this.reach[at + k] === 1 ? common : this.chances(side, form, where[side][form], k), got); // prettier-ignore
         this.unmet[at + k] -= go;
         got.forEach((x, j) => (this.unmet[at + j] += x));
       });
+    });
+  }
+
+  /** More trainers take up the spells that some teach. */
+  spread(days: number): void {
+    const part = within(this.tuning.spreads, days);
+    // One in a thousand who has not heard of it is as good as none.
+    this.reach.forEach((x, k) => {
+      if (x > 0 && x < 1) this.reach[k] = x > 0.999 ? 1 : x + part * (1 - x);
     });
   }
 
@@ -263,7 +297,7 @@ export class Magic {
     const users = this.users();
     const of = this.spells.map((_, k) => this.region.sides.reduce((n, _s, side) => n + users[side * this.n + k], 0)); // prettier-ignore
     const isLiving = (k: number): boolean =>
-      of[k] > 0 || this.region.sides.some((_, side) => this.taught[side * this.n + k] === 1);
+      of[k] > 0 || this.region.sides.some((_, side) => this.reach[side * this.n + k] > 0);
     FORMS.forEach((_, form) => {
       const mine = this.spells.flatMap((s, k) => (s.form === form ? [k] : []));
       const all = mine.reduce((n, k) => n + of[k], 0);
@@ -326,25 +360,25 @@ export class Magic {
     if (k < 0) return 'there is no such spell';
     if (!this.region.sides[side]) return 'there is no such side';
     const at = side * this.n;
-    if ((this.taught[at + k] === 1) === on) return on ? 'it is taught already' : 'nobody teaches it'; // prettier-ignore
+    if (this.reach[at + k] > 0 === on) return on ? 'it is taught already' : 'nobody teaches it'; // prettier-ignore
     const { form } = this.spells[k];
-    if (!on && !this.spells.some((s, j) => j !== k && s.form === form && this.taught[at + j] === 1))
+    if (!on && !this.spells.some((s, j) => j !== k && s.form === form && this.reach[at + j] > 0))
       return 'it is the last of its form';
-    this.taught[at + k] = on ? 1 : 0;
+    this.reach[at + k] = on ? this.tuning.first : 0;
     return undefined;
   }
 
   save(): MagicSave {
     return {
       unmet: Uint16Array.from(this.unmet),
-      taught: this.taught.slice(),
+      reach: this.reach.slice(),
       shown: this.shown.slice(),
       trend: this.trend.slice(),
     };
   }
   load(s: MagicSave): void {
     this.unmet.set(s.unmet);
-    this.taught.set(s.taught);
+    this.reach.set(s.reach);
     this.shown.set(s.shown);
     this.trend.set(s.trend);
   }

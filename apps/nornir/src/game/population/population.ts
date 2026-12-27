@@ -545,12 +545,16 @@ export class Population {
         this.tell(i, hour, 'learned');
     field.arrive(r, days, hour <= 0, report);
     this.magic.enter(spells, this.casters(), casters);
+    this.magic.spread(days);
     this.magic.resound();
     return report;
   }
 
-  protected magicOf(tuning: MagicTuning): Magic {
-    return new Magic(this.region, this.heroes, this.lots, rng(this.seed, 'spells'), tuning);
+  protected magicOf(
+    tuning: MagicTuning,
+    make = (...a: ConstructorParameters<typeof Magic>) => new Magic(...a),
+  ): Magic {
+    return make(this.region, this.heroes, this.lots, rng(this.seed, 'spells'), tuning);
   }
   /** The strangers who cast, by side, form and cell; or none of them, in the same shape. */
   private casters(none = false): Casters {

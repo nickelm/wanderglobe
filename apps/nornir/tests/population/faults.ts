@@ -2,8 +2,11 @@
  * Populations with one thing wrong with each, to show that the checks can fail: each is `Population`
  * with one of its steps done badly, and names the check that must catch it. They live only here.
  */
-import { Population } from '../../src/game/population';
+import { MAGIC, Population } from '../../src/game/population';
 import { keyOf } from '../../src/game/population/heroes';
+import { Magic } from '../../src/game/population/resonance';
+import type { MagicTuning } from '../../src/game/population';
+import type { MagicCheck } from './magic';
 import type {
   Command,
   Match,
@@ -253,5 +256,244 @@ export const FAULTS: readonly { name: string; check: CheckName; Kind: typeof Pop
         return super.save();
       }
     },
+  },
+  {
+    name: 'now and then one of the fallen takes two spells along',
+    check: 'accounting',
+    Kind: withMagic(
+      (...a) =>
+        new (class extends Magic {
+          private gone = 0;
+          override thin(...[r, where]: Parameters<Magic['thin']>): void {
+            super.thin(r, where);
+            const k = this.unmet.findIndex((n) => n > 0);
+            if (++this.gone % 10 === 0) this.unmet[k]--;
+          }
+        })(...a),
+    ),
+  },
+  {
+    name: 'who is let go after a search has forgotten their spell for the next one',
+    check: 'consistency',
+    Kind: class extends Population {
+      protected override release(heroes: readonly number[]): void {
+        super.release(heroes);
+        const { spells } = this.magic;
+        for (const i of heroes) {
+          const k = this.heroes.spell[i];
+          if (i % 20 === 0 && spells[k + 1]?.form === spells[k]?.form) this.heroes.spell[i]++;
+        }
+      }
+    },
+  },
+  {
+    name: 'a save forgets how far a resonance has come',
+    check: 'determinism',
+    Kind: class extends Population {
+      override save(): PopulationSave {
+        const s = super.save();
+        const shown = s.spells.shown.map((x) => Math.round(100 * x) / 100);
+        return { ...s, spells: { ...s.spells, shown } };
+      }
+    },
+  },
+];
+
+/** The population with its spells' laws made otherwise. */
+function withMagic(make: (...a: ConstructorParameters<typeof Magic>) => Magic): typeof Population {
+  return class extends Population {
+    protected override magicOf(t: MagicTuning): Magic {
+      return super.magicOf(t, make);
+    }
+  };
+}
+const tuned = (more: Partial<MagicTuning>): typeof Population =>
+  withMagic((region, heroes, lots, r) => new Magic(region, heroes, lots, r, { ...MAGIC, ...more }));
+
+/** Faults in the spells, for the checks of `magic.ts`. */
+export const MAGIC_FAULTS: readonly {
+  name: string;
+  check: MagicCheck;
+  /** What the check must say, so that it is not caught by something else. */
+  says: RegExp;
+  Kind: typeof Population;
+}[] = [
+  {
+    name: 'the resonance shown goes half of the way at a tick',
+    check: 'steady',
+    says: /by the counts/,
+    Kind: tuned({ damping: 0.5 }),
+  },
+  {
+    name: 'all go to a trainer every day and what is shown is not damped',
+    check: 'steady',
+    says: /swings by|rings|restless/,
+    Kind: tuned({ study: 1, damping: 1 }),
+  },
+  {
+    name: 'each school lies over the land of the next',
+    check: 'steady',
+    says: /land is strongest in/,
+    Kind: withMagic((region, ...rest) => {
+      const { schools } = region;
+      const turned = schools.map((x, k) => ({ ...x, strength: schools[(k + 1) % schools.length].strength })); // prettier-ignore
+      return new Magic({ ...region, schools: turned }, ...rest);
+    }),
+  },
+  {
+    name: 'nobody asks which spell is stronger',
+    check: 'steady',
+    says: /follows strength/,
+    Kind: tuned({ taste: 0 }),
+  },
+  {
+    name: 'casters choose what is weakened most, as if fashion were strength',
+    check: 'steady',
+    says: /times its part/,
+    Kind: withMagic(
+      (...a) =>
+        new (class extends Magic {
+          override strength(spell: number, cell: number): number {
+            const r = this.shown[spell];
+            return (super.strength(spell, cell) / (1 + r)) * (1 - 2 * r);
+          }
+        })(...a),
+    ),
+  },
+  {
+    name: 'the same, from two different beginnings',
+    check: 'convergence',
+    says: /still/,
+    Kind: withMagic(
+      (...a) =>
+        new (class extends Magic {
+          override strength(spell: number, cell: number): number {
+            const r = this.shown[spell];
+            return (super.strength(spell, cell) / (1 + r)) * (1 - 2 * r);
+          }
+        })(...a),
+    ),
+  },
+  {
+    name: 'those who set out learn what most know already, and nobody changes',
+    check: 'convergence',
+    says: /still/,
+    Kind: withMagic(
+      (...a) =>
+        new (class extends Magic {
+          override study(): void {}
+          override studyOne(): boolean {
+            return false;
+          }
+          protected override chances(
+            ...[side, form, where]: Parameters<Magic['chances']>
+          ): number[] {
+            const at = side * this.spells.length;
+            const known = this.spells.map((s, k) =>
+              s.form === form && this.reach[at + k] > 0 ? this.unmet[at + k] : 0,
+            );
+            const all = known.reduce((x, y) => x + y, 0);
+            const n = where.reduce((x, y) => x + y, 0);
+            return all > 0 ? known.map((x) => (n * x) / all) : super.chances(side, form, where, -1);
+          }
+        })(...a),
+    ),
+  },
+  {
+    name: 'whoever is met is given the spell that most know',
+    check: 'rollCall',
+    says: /looking changed/,
+    Kind: withMagic(
+      (...a) =>
+        new (class extends Magic {
+          override meet(...given: Parameters<Magic['meet']>): number {
+            const spell = super.meet(...given);
+            const form = this.spells[spell]?.form;
+            const of = this.spells.map((s, k) => (s.form === form ? this.unmet[k] : -1));
+            return form === undefined ? spell : of.indexOf(Math.max(...of));
+          }
+        })(...a),
+    ),
+  },
+  {
+    name: 'those who have been looked at learn from each other alone',
+    check: 'rollCall',
+    says: /moves the shares/,
+    Kind: withMagic(
+      (...a) =>
+        new (class extends Magic {
+          override studyOne(i: number, hour: number, days: number): boolean {
+            if (!super.studyOne(i, hour, days)) return false;
+            const { form } = this.spells[a[1].spell[i]];
+            a[1].spell[i] = this.spells.findIndex((s) => s.form === form);
+            return true;
+          }
+        })(...a),
+    ),
+  },
+  {
+    name: 'a recovered spell is taught by everyone at once',
+    check: 'recovery',
+    says: /after ten days/,
+    Kind: tuned({ first: 1 }),
+  },
+  {
+    name: 'nobody hears of a recovered spell',
+    check: 'recovery',
+    says: /falls from/,
+    Kind: tuned({ first: 0.0001, spreads: 0 }),
+  },
+  {
+    name: 'a lost spell does not count as rare',
+    check: 'recovery',
+    says: /begins at/,
+    Kind: withMagic(
+      (...a) =>
+        new (class extends Magic {
+          override resound(part?: number): void {
+            super.resound(part);
+            this.users().forEach((_, k) => {
+              const of = this.views()[k]?.users.reduce((x, y) => x + y, 0);
+              if (of === 0) this.shown[k] = 0;
+            });
+          }
+        })(...a),
+    ),
+  },
+  {
+    name: 'one trainer in fifty goes on teaching a forgotten spell',
+    check: 'forgetting',
+    says: /gains users|still known/,
+    Kind: withMagic(
+      (...a) =>
+        new (class extends Magic {
+          override teach(id: string, side: number, on: boolean): string | undefined {
+            const why = super.teach(id, side, on);
+            if (!on && why === undefined)
+              this.reach[side * this.spells.length + this.find(id)] = 0.02;
+            return why;
+          }
+        })(...a),
+    ),
+  },
+  {
+    name: 'who knows a forgotten spell is never lost',
+    check: 'forgetting',
+    says: /still known/,
+    Kind: withMagic(
+      (...a) =>
+        new (class extends Magic {
+          override study(): void {}
+          override thin(
+            r: Parameters<Magic['thin']>[0],
+            where: Parameters<Magic['thin']>[1],
+          ): void {
+            const lost = this.spells.flatMap((_, k) => (this.reach[k] === 0 ? [k] : []));
+            const was = lost.map((k) => this.unmet[k]);
+            super.thin(r, where);
+            lost.forEach((k, j) => (this.unmet[k] = was[j]));
+          }
+        })(...a),
+    ),
   },
 ];
