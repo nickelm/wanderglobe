@@ -30,6 +30,8 @@ export type { RoadLine, Stone, Written } from './writer/writer';
 export type { Ground } from './writer/site';
 export * from './record/types';
 export { simulateHistory } from './sim/simulate';
+export { SCHOOL_TUNING, schoolsOf } from './sim/schools';
+export type { Field } from './sim/schools';
 export { checkRecord } from './verify/check';
 export { drift, driftOf, driftOfLargest } from './verify/drift';
 export type { Drift } from './verify/drift';
