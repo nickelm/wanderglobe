@@ -46,7 +46,7 @@ describe('the bärsärk’s Charge', () => {
     });
   });
 
-  it('is not slowed by a cut that comes, nor by one it had until it is over', () => {
+  it('is not slowed by a cut that comes, and ends the one it had', () => {
     const a = charger();
     const { combat, player } = a;
     combat.add({ ...combat.playerSpec('cutter', 'Cutter'), side: 'hostile' });
@@ -62,7 +62,7 @@ describe('the bärsärk’s Charge', () => {
     expect(a.events.some((e) => e.type === 'immune')).toBe(true);
     expect(a.events.some((e) => e.type === 'slow')).toBe(false);
     a.run(COMBAT.surge.lasts);
-    expect(player.speedFactor(combat.time)).toBe(0.5);
+    expect(player.speedFactor(combat.time)).toBe(1);
   });
 
   it('is refused while stunned, when not learned and to the dead, and ends with a fall', () => {
@@ -70,6 +70,11 @@ describe('the bärsärk’s Charge', () => {
     player.stunUntil = combat.time + 3;
     expect(combat.checkSurge('player')?.reason).toBe('stunned');
     player.stunUntil = -Infinity;
+    // A root, as part G will lay it: held where it stands.
+    player.slowUntil = combat.time + 9;
+    player.slowFactor = 0;
+    expect(combat.checkSurge('player')?.reason).toBe('held');
+    player.slowUntil = -Infinity;
     combat.surge('player');
     combat.hurt('player', 1e6);
     expect(player.surging).toBeNull();

@@ -3772,9 +3772,9 @@ Nornir, after WP-2.198 (P-066, D-1207). _Files:_ `apps/nornir/src/game/combat/`,
 
 **Done when:** a bärsärk of 30 and more has _Charge_, 15 s of a faster run that nothing slows, roots or stuns, with the original's wait by rank; the proving ground has it on a key and a button; tests; `npm run check` passes.
 
-**Built 2026-12-26, waiting for sign-off.** Decision wanted: D-1274, how fast it is.
+**Built 2026-12-26, signed off 2026-12-27.** D-1274 holds, with Niklas's correction.
 
-- **The rule.** It needs no target and fighting does not end it; a slow one had already does nothing until it is over. The waits are the original's: 15, 10, 5, 3 and 1.5 minutes at 30, 35, 40, 45 and 50. It works in a bärsärk's shape too, and the galt's rush at one target stays the galt's.
+- **The rule.** It needs no target and fighting does not end it; whoever is stunned, asleep or rooted cannot begin it, and a slow ends as it begins. The waits are the original's: 15, 10, 5, 3 and 1.5 minutes at 30, 35, 40, 45 and 50. It works in a bärsärk's shape too, and the galt's rush at one target stays the galt's.
 - **On the page** key 9 or the button _Charge_, which counts down the run and then the wait; dust at the feet. `?class=lightTank&level=30`.
 - **The player's body** now moves at the share of its speed that the fight gives it, so a stun or a slow on the player will hold it as it holds a foe.
 - **Known gaps.** The foes' bärsärkar do not use it. A load clears its wait.

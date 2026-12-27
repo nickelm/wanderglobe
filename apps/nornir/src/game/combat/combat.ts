@@ -844,19 +844,26 @@ export class Combat {
     if (f.dead) return { reason: 'dead' };
     if (f.stunned(this.time)) return { reason: 'stunned' };
     if (!f.spec.surge) return { reason: 'notLearned' };
+    if (f.speedFactor(this.time) === 0) return { reason: 'held' };
     const wait = f.surgeAt - this.time;
     return wait > EPS ? { reason: 'cooldown', value: wait } : null;
   }
 
   /**
-   * Begins a fighter's _Charge_ (WP-2.205): it runs faster for a while, whatever is slowing it does
-   * not, and nothing slows or stuns it. It needs no target, and fighting does not end it.
+   * Begins a fighter's _Charge_ (WP-2.205): it runs faster for a while, and nothing slows or stuns it.
+   * Whoever is stunned, asleep or rooted cannot begin it, and a slow ends as it begins, so that
+   * nothing is left waiting for its end (Niklas, D-1274). It needs no target, and fighting does not end it.
    */
   surge(id: string): boolean {
     const f = this.get(id);
     const r = this.checkSurge(id);
     if (r) return this.refuse(f, 'surge', r);
     const { lasts } = this.n.surge;
+    if (f.slowUntil > this.time) {
+      f.slowUntil = -Infinity;
+      f.slowFactor = 1;
+      this.emit({ type: 'slowEnd', time: this.time, id });
+    }
     f.surging = this.time + lasts;
     f.surgeAt = this.time + this.surgeWait(id);
     this.emit({ type: 'surge', time: this.time, id, on: true, duration: lasts });

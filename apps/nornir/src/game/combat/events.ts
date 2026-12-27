@@ -28,6 +28,8 @@ export type RefusalReason =
   /** A style whose opening is not there (WP-2.197). */
   | 'opening'
   | 'stunned'
+  /** Something keeps it where it is: a root, a sleep. */
+  | 'held'
   /** A care for a friend (WP-2.198): not its class's yet, no friend, too far from it, no shield. */
   | 'notLearned'
   | 'noFriend'
@@ -252,6 +254,8 @@ export function refusalText(r: Refusal, action: CombatAction): string {
       return 'No opening for that now';
     case 'stunned':
       return 'You are stunned';
+    case 'held':
+      return 'You cannot move';
     case 'notLearned':
       return 'Not learned yet';
     case 'noFriend':
