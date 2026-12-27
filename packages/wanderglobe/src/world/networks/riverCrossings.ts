@@ -104,9 +104,18 @@ export class TaskRiverLookup {
   }
 
   of(keys: readonly TileKey[]): TaskRivers {
-    const ids = new Set<number>();
-    for (const k of keys) for (const s of this.tile(k)) ids.add(s);
-    const sorted = Int32Array.from(ids).sort();
+    const lists = keys.map((k) => this.tile(k));
+    const all = new Int32Array(lists.reduce((n, l) => n + l.length, 0));
+    let n = 0;
+    for (const l of lists) {
+      all.set(l, n);
+      n += l.length;
+    }
+    all.sort();
+    // Neighboring tiles hold some of the same segments: each once.
+    n = 0;
+    for (let i = 0; i < all.length; i++) if (i === 0 || all[i] !== all[i - 1]) all[n++] = all[i]!;
+    const sorted = all.slice(0, n);
     const data = new Float64Array(sorted.length * TASK_RIVER_FIELDS);
     const src = this.index.segments.data;
     sorted.forEach((s, i) => {
