@@ -7991,6 +7991,8 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 ## Earthen houses (2026-12-27)
 
-### D-1268 · 2026-12-27 · open · The look of the earthen houses
+### D-1268 · 2026-12-27 · holds · The look of the earthen houses
 
 **Question** (WP-2.209, D-1263). Does the look of the first earthen houses pass, so that towns may be planned with them (WP-2.210)? **As built.** Thick plastered walls with soft corners in ochre, umber and pale straw; doors in faded blue, green and red-brown; beam ends, parapets and roof terraces that an outside stair may reach; courts with a wall and a gate; plain domes on low roofs only. The shrine is a plain walled court with an open arcade and a lamp, without dome, tower or niche. Corners drawn up to blunt horns and a row of small hollows over great doors are our own motifs. No wind catchers, no rooms behind the doors but the arcades, and no wheel at the mill. **Recommendation.** Yes, with burnt and ruined houses that break down as earth does, and a worn patch in several shapes, mended before the towns.
+
+**Decided** 2026-12-27 (Niklas: "Nice, but probably needs more detail (textures) so they look more real and worn and dusty. I approve the general look. We should have ladders to get to roofs too. And courtyards you can enter without doors."). The general look holds. Three things are added within WP-2.209, before it is signed off: surface detail that makes the walls look real, worn and dusty; ladders to the roofs beside the stairs; and courts with an open entrance beside those with a gate.
