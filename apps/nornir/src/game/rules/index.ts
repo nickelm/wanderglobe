@@ -21,10 +21,11 @@ export {
   weaponDamage,
   weaponSeconds,
   weaponSwing,
+  weakened,
 } from './swing';
 export type { StyleRule, SwingMade, SwingSpec } from './swing';
 export { ARMOR, armorFactor, blockChance, DEFENSE, evadeChance, parryChance } from './defense';
-export type { ArmorId, Avoided, Guard } from './defense';
+export type { ArmorId, ArmorOver, Avoided, Guard } from './defense';
 export { explainSwing } from './explain';
 export type { SwingAccount, SwingMood } from './explain';
 export { along, SPREAD, trainedRange } from './training';

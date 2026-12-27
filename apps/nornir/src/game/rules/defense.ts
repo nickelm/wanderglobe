@@ -93,8 +93,14 @@ export function blockChance({ block, dexterity = 50 }: Guard, by?: SwingMade) {
 }
 
 /** What an armor of a level weighs in the damage formula. */
-const armorOf = (weight: ArmorId, level: number): number =>
-  (20 + ARMOR[weight].factor * level) / (1 - ARMOR[weight].absorbs);
+const armorOf = (weight: ArmorId, level: number, over: ArmorOver = NONE): number =>
+  (20 + ARMOR[weight].factor * level + over.factor) / (1 - ARMOR[weight].absorbs - over.absorbs);
+/** What a spell lays over an armor (WP-2.213). */
+export interface ArmorOver {
+  factor: number;
+  absorbs: number;
+}
+const NONE: ArmorOver = { factor: 0, absorbs: 0 };
 
 /**
  * What armor makes of a blow of one of level `by`, against the same at leather of its own level, for
@@ -102,10 +108,10 @@ const armorOf = (weight: ArmorId, level: number): number =>
  * from it what they do in the original. There the whole modifier is at most 3; `MODIFIER` is it for a
  * plain fighter, a class factor of 22 and an attribute of 60, for each level.
  */
-export function armorFactor(armor: Guard['armor'], by: number): number {
+export function armorFactor(armor: Guard['armor'], by: number, over?: ArmorOver): number {
   if (!armor) return 1;
   const own = armorOf('leather', by);
   const most = (3 * own) / (MODIFIER * by);
-  return Math.min(most, own / armorOf(armor.weight, armor.level));
+  return Math.min(most, own / armorOf(armor.weight, armor.level, over));
 }
 const MODIFIER = 2.2 * 1.3 * 1.5;

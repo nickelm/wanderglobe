@@ -89,6 +89,7 @@ import {
   parryChance,
   styleDamage,
   styleVigor,
+  weakened,
   weaponSeconds,
 } from '../rules';
 import type { Avoided, Guard, SwingAccount, SwingSpec } from '../rules';
@@ -96,6 +97,7 @@ import { CARES, PLAIN } from '../classes';
 import type { Care, LineStyle, LineStyleId, Spell, SpellId } from '../classes';
 import { Casting } from './casting';
 import type { Cast } from './casting';
+import { Charmed, Charms } from './charms';
 import { refusalText } from './events';
 import type {
   ChargeEnd,
@@ -223,16 +225,13 @@ export class Fighter {
   /** When it may cast again after a blow broke one off, and when it last moved (s). */
   castAt = -Infinity;
   movedAt = -Infinity;
-  /** Whether it has spells: it fights with those, at range, and its staff rests (Niklas, 2026-12-27). */
-  get caster(): boolean {
-    return !!this.spec.spells?.length;
-  }
-
   /** When it may cast each spell that has a wait again (s). */
   readonly spellAt = new Map<SpellId, number>();
   /** Its next spell is a quick one; and when it may have another so (s). */
   quick = false;
   quickAt = -Infinity;
+  /** What charms lie on it (WP-2.213). */
+  readonly charmed = new Charmed();
   /** Its last defense, and against whom: it opens what answers it until its next swing. */
   defended: { how: 'block' | 'parry' | 'evade'; from: string } | null = null;
   /** The line's style that landed with its last swing, and on whom: it opens what follows it. */
@@ -319,11 +318,12 @@ export class Fighter {
     return now < this.stunUntil;
   }
 
-  /** The share of its speed it moves at: under 1 while slowed, none while stunned, over 1 in _Charge_. */
+  /** The share of its speed it moves at: under 1 while slowed, none while stunned, over 1 in _Charge_ or by a chant. */
   speedFactor(now: number): number {
     if (this.stunned(now)) return 0;
     if (this.surging !== null) return COMBAT.surge.speed;
-    return this.slowed(now) ? this.slowFactor : 1;
+    if (this.slowed(now)) return this.slowFactor;
+    return now < this.charmed.travel.until ? this.charmed.travel.speed : 1;
   }
 
   /** Its full health (points), with what the shape it is in gives. */
@@ -393,6 +393,7 @@ export class Combat {
   private readonly rolls: Rng;
   private readonly luck: Rng | null;
   private readonly casting: Casting;
+  private readonly charms: Charms;
   private readonly blows: Blow[] = [];
   private events: CombatEvent[] = [];
 
@@ -411,12 +412,30 @@ export class Combat {
         n: this.n,
         fighters: this.fighters,
         emit: (e) => this.emit(e),
+        stay: (f) => this.interrupt((b) => b.from === f),
         refuse: (f, action, r) => this.refuse(f, action, r),
         reaches: (f, target, range) => this.attackRefusal(f, this.n.melee.arc, range, target),
         strikes: (from, to, amount, spell) => this.spellStrikes(from, to, amount, spell),
+        enchants: (from, to, spell) => this.charms.lay(from, to, spell),
+        sings: (f, spell) => this.charms.sings(f, spell),
       },
       this.rolls.fork('cast'),
     );
+    this.charms = new Charms({
+      get time() {
+        return time();
+      },
+      n: this.n,
+      fighters: this.fighters,
+      emit: (e) => this.emit(e),
+      distance: (a, b) => this.distance(a, b),
+      hostile: (a, b) => this.hostile(a, b),
+      provoked: (f, by) => {
+        this.fought(by, f);
+        this.anger(f, by, this.n.anger.curse);
+        if (f.spec.retaliates && f.target === null) this.setTarget(f, by.id, 'retaliate');
+      },
+    });
   }
 
   /** When a style strikes: at once, or with the next swing. */
@@ -508,6 +527,7 @@ export class Combat {
     if (!quickCast) f.quick = false;
     if (f.casting && !this.casting.spell(f, f.casting.spell.id)) this.casting.stop(f, 'target');
     if (f.next && !this.casting.spell(f, f.next)) f.next = null;
+    this.charms.unlearn(f);
   }
 
   // --- Spells (WP-2.206) ---------------------------------------------------------------------
@@ -571,7 +591,8 @@ export class Combat {
   /** A fighter's swing as it is now, taken apart for the interface. */
   explain(id: string): SwingAccount {
     const f = this.get(id);
-    const { might, critical } = f;
+    const { critical } = f;
+    const might = f.might * this.left(f, this.swingOf(f));
     return explainSwing(this.swingOf(f), { haste: this.hasteOf(f), might, critical });
   }
 
@@ -1015,10 +1036,8 @@ export class Combat {
     if (f.dead) return 'dead';
     if (f.target === null) return 'none';
     const s = this.swingOf(f);
-    // One who casts swings at nobody: what it is told is of its spells.
-    const reach = f.caster ? Math.max(...f.spec.spells!.map((x) => x.range)) : s.reach;
-    const r = this.attackRefusal(f, s.arc, reach ?? this.n.melee.reach);
-    if (!r) return f.caster ? 'none' : 'swinging';
+    const r = this.attackRefusal(f, s.arc, s.reach ?? this.n.melee.reach);
+    if (!r) return 'swinging';
     return r.reason as SwingState;
   }
 
@@ -1153,12 +1172,13 @@ export class Combat {
       }
       if (!fighting && f.health < f.full)
         f.health = Math.min(f.full, f.health + f.spec.regen * f.full * dt);
+      this.charms.step(f);
       this.track(f, now);
     }
     for (const f of this.fighters.values()) if (!f.dead) this.casting.step(f);
     // Auto-attacks, after the targets are settled.
     for (const f of this.fighters.values()) {
-      if (f.dead || f.target === null || f.caster || f.stunned(now)) continue;
+      if (f.dead || f.target === null || f.casting || f.stunned(now)) continue;
       if (now + EPS < f.swingAt) continue;
       const s = this.swingOf(f);
       if (this.attackRefusal(f, s.arc, s.reach ?? this.n.melee.reach)) continue;
@@ -1407,6 +1427,12 @@ export class Combat {
       this.fought(from, to);
     }
     this.casting.struck(to, from);
+    if (this.charms.turns(to)) {
+      if (style) from.vigor = Math.max(0, from.vigor - style.vigor);
+      const both = { time: this.time, id: from.id, target: to.id };
+      this.emit({ type: 'miss', ...both, ability, reason: 'turned' });
+      return;
+    }
     if (ability === 'hamstring' && !style) {
       this.slow(from, to);
       return;
@@ -1426,8 +1452,10 @@ export class Combat {
     else amount *= from.might;
     // A critical hit is one as a whole.
     const factor = from.critical ? criticalFactor(this.rolls.nextFloat()) : 1;
-    const armor = armorFactor(to.spec.guard?.armor, from.spec.level ?? PLAIN.level);
-    const scaled = (points: number) => Math.round(points * factor * from.dealt * to.taken * armor);
+    const over = to.charmed.over(this.time);
+    const armor = armorFactor(to.spec.guard?.armor, from.spec.level ?? PLAIN.level, over);
+    const all = factor * from.dealt * to.taken * armor * this.left(from, swing);
+    const scaled = (points: number) => Math.round(points * all);
     const line = style?.line;
     this.damage(
       to,
@@ -1448,8 +1476,10 @@ export class Combat {
   /** Whether a blow that lands now comes to nothing, and how: evaded, parried, blocked or missed. */
   private avoided({ from, to, swing }: Blow): Avoided | null {
     const { luck } = this;
-    const { guard } = to.spec;
-    if (!luck || !guard) return null;
+    if (!luck || !to.spec.guard) return null;
+    const { guard: own } = to.spec;
+    const { dexterity: clumsy = 0 } = to.charmed.less(this.time) ?? {};
+    const guard = clumsy ? { ...own, dexterity: Math.max(0, (own.dexterity ?? 50) - clumsy) } : own;
     const falls = (chance: number) => chance > 0 && luck.nextFloat() < chance;
     const { made } = swing;
     if (to.stunned(this.time)) return falls(DEFENSE.miss) ? 'missed' : null;
@@ -1462,6 +1492,12 @@ export class Combat {
         if (falls(blockChance(guard, made))) return 'blocked';
     }
     return falls(DEFENSE.miss) ? 'missed' : null;
+  }
+
+  /** The share of its blow that curses leave a fighter. */
+  private left(f: Fighter, swing: SwingSpec): number {
+    const less = f.charmed.less(this.time);
+    return less ? weakened(swing, less) : 1;
   }
 
   /** How many are at a fighter now: those that have it as their target and can reach it. */
@@ -1541,8 +1577,10 @@ export class Combat {
     }
   }
 
-  /** Off with whatever a style laid on it, and with the openings it had. */
+  /** Off with whatever styles and charms laid on it, and with the openings it had. */
   private clean(f: Fighter): void {
+    this.charms.silence(f);
+    f.charmed.clear();
     f.wound = f.landed = f.defended = null;
     f.sluggish = 0;
     f.sluggishUntil = f.stunUntil = -Infinity;

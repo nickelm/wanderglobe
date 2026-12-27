@@ -153,6 +153,18 @@ export function weaponSeconds(swing: SwingSpec, seconds: number): number {
 export const attributeShare = ({ made }: SwingSpec): number =>
   made ? attributeFactor(attributeFor(made.weapons, made.attributes)) : 1;
 
+/** The share of its blow that is left to a fighter with `less` points of its attributes. */
+export function weakened(swing: SwingSpec, less: Partial<Attributes>): number {
+  const { made } = swing;
+  const left = (id: AttributeId, points: number) => Math.max(0, points - (less[id] ?? 0));
+  // Teeth go by strength, as a plain body's.
+  if (!made) return attributeFactor(left('strength', RULES.blow.attribute.plain));
+  const attributes = Object.fromEntries(
+    Object.entries(made.attributes).map(([id, points]) => [id, left(id as AttributeId, points)]),
+  ) as unknown as Attributes;
+  return attributeFactor(attributeFor(made.weapons, attributes)) / attributeShare(swing);
+}
+
 /** What a style adds to the blow of the swing it goes with. */
 export interface StyleRule {
   /**

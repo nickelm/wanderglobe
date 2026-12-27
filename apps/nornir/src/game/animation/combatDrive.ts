@@ -80,6 +80,11 @@ export class CombatDrive {
         // Let go, the hands fling it; broken off, they fall.
         drive.events.push({ type: e.how === 'done' ? 'castRelease' : 'interrupt' });
         break;
+      case 'enchant':
+        // One laid at once is flung as an instant cast; one that was cast has been let go already.
+        if (e.target !== id && !drive.events.some((x) => x.type === 'castRelease'))
+          drive.events.push({ type: 'castRelease' });
+        break;
       case 'miss':
         // A blow at one who is dead by then still swings; one broken off stops.
         if (e.reason === 'interrupted') drive.events.push({ type: 'interrupt' });
