@@ -7,7 +7,9 @@
  * env: `WORLDS` a list of seeds (1983 by default, whose snapshot is committed); `SNAPSHOTS` a folder of
  * other worlds' snapshots, `s-<seed>.json` (one that is not there is built, about a minute, and kept in
  * tools/out/history/snapshots); `CHECKS` a list of the checks to run; `SIDE` the player's side.
- * Writes tools/out/population-<seed>.md and a table of all worlds, population-checks.md.
+ * After the seven come the five of the spells (P-030, package 1); `CHECKS=sensitivity` pushes their laws to
+ * where resonance begins to swing by itself, which is a study and no check (a minute and a half).
+ * Writes tools/out/population-<seed>.md with its picture, resonance-<seed>.svg, and a table of all worlds, population-checks.md.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
@@ -26,13 +28,15 @@ import { buildSnapshot } from '../src/history/snapshot/build';
 import { SNAPSHOT_VERSION } from '../src/history/snapshot/format';
 import * as checks from '../tests/population/checks';
 import type { Day, Verdict } from '../tests/population/checks';
+import * as magic from '../tests/population/magic';
+import { describeResonance, drawResonance, storyYear } from './population/resonance';
 
-const NAMES = ['determinism', 'accounting', 'balance', 'consistency', 'agreement', 'gates', 'budgets'] as const; // prettier-ignore
+const NAMES = ['determinism', 'accounting', 'balance', 'consistency', 'agreement', 'gates', 'budgets', ...magic.MAGIC_CHECKS] as const; // prettier-ignore
 type Name = (typeof NAMES)[number];
 
 const root = join(import.meta.dirname, 'out');
 const worlds = (process.env.WORLDS ?? '1983').split(',');
-const chosen = (process.env.CHECKS?.split(',') ?? NAMES) as readonly Name[];
+const chosen = (process.env.CHECKS?.split(',') ?? NAMES) as readonly (Name | 'sensitivity')[];
 const side = Number(process.env.SIDE ?? '0');
 
 function snapshotOf(world: string): HistorySnapshot {
@@ -58,6 +62,7 @@ const sums: { world: string; verdicts: Partial<Record<Name, Verdict>> }[] = [];
 it.each(worlds)(
   'the population of world %s',
   (world) => {
+    mkdirSync(root, { recursive: true });
     const snapshot = snapshotOf(world);
     const region = regionOf(simulateHistory(snapshot), snapshot);
     const s = { region, side };
@@ -84,6 +89,7 @@ it.each(worlds)(
     }
     if (agreement) verdicts.agreement = agreement;
     if (budgets) verdicts.budgets = budgets;
+    for (const n of magic.MAGIC_CHECKS) if (wants(n)) verdicts[n] = magic[n](s);
     sums.push({ world, verdicts });
 
     out.push('## The checks', '');
@@ -92,10 +98,17 @@ it.each(worlds)(
       out.push(`## Budgets`, '', `Load of the machine at the start ${load}, on ${cpus().length} cores.`, '', ...table(['What', 'Measured', 'At most', ''], budgets.budgets.map((b) => [b.what, b.got.toFixed(2), b.most.toFixed(2), b.unit])), ''); // prettier-ignore
     if (agreement)
       out.push('## The seen and the field', '', `Standard errors apart at most ${checks.TOLERANCE}.`, '', ...table(['What', 'Seen heroes', 'By the field’s rate', 'Standard errors'], agreement.rates.map((x) => [x.what, x.got, x.expected.toFixed(0), x.z.toFixed(1)])), ''); // prettier-ignore
+    if (wants('steady')) {
+      const story = storyYear(s);
+      const picture = `resonance-${world}.svg`;
+      writeFileSync(join(root, picture), drawResonance(story, `The spells of world ${world} over a year`)); // prettier-ignore
+      out.push(...describeResonance(region, story, picture, table));
+    }
+    if (chosen.includes('sensitivity'))
+      out.push('## Where resonance begins to swing by itself', '', 'From 1 on the edge foretells a swing that never dies out.', '', ...table(['Laws', 'Edge', 'Widest swing', 'Spread beside chance', 'Echo'], magic.sensitivity(s).map((t) => [t.what, t.edge.toFixed(2), `${(100 * t.swing).toFixed(1)}%`, t.noise.toFixed(2), t.echo.toFixed(2)])), ''); // prettier-ignore
     if (year) out.push(...describeYear(region, year.days));
     if (lives) out.push(...describeLives(lives.judge));
 
-    mkdirSync(root, { recursive: true });
     writeFileSync(join(root, `population-${world}.md`), out.join('\n'));
     const failed = NAMES.flatMap((n) => verdicts[n]?.wrong.map((w) => `${n}: ${w}`) ?? []);
     expect(failed).toEqual([]);
@@ -105,10 +118,10 @@ it.each(worlds)(
 
 it('reports', () => {
   const lines = table(
-    ['World', ...chosen],
+    ['World', ...NAMES.filter((n) => chosen.includes(n))],
     sums.map(({ world, verdicts }) => [
       world,
-      ...chosen.map((n) => {
+      ...NAMES.filter((n) => chosen.includes(n)).map((n) => {
         const v = verdicts[n];
         return v ? `${v.wrong.length === 0 ? 'holds' : `**FAILS** ${v.wrong.join('; ')}`}: ${v.found}` : ''; // prettier-ignore
       }),
