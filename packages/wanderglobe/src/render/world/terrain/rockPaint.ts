@@ -456,7 +456,10 @@ export interface RockPaintInputs {
 
 /** Value noise in [−1, 1] of cells `cell` m at `p` (not periodic; for kilometer scales). */
 function valueNoise(p: V3, cell: number, offset: number): F {
-  const q = p.div(cell).add(offset);
+  return smoothNoise(p.div(cell).add(offset) as V3);
+}
+/** Value noise of cell 1, −1 to 1. */
+export function smoothNoise(q: V3): F {
   const i = floor(q);
   const f = fract(q);
   const u = f.mul(f).mul(f.mul(-2).add(3));

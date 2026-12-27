@@ -55,6 +55,8 @@ import { BASEMENT } from './geology/record';
 import { VILLAGE_MIN_POPULATION } from './graph/graph';
 import type { SettlementList } from './graph/graph';
 import { builtUpRadius } from './graph/urban';
+import { formsKeep } from './forms/formShape';
+import { dataHeight } from './tileSurface';
 import { decodeStrata, NO_LAKE, STRATA_INTRUSION } from './gpu/tileSynth';
 import { bandUnder, FINE_STAMPS, FineStamps, noStamp, stampsAt } from './fineStamps';
 import type { StampList, StampSample } from './fineStamps';
@@ -568,7 +570,9 @@ export class FineRelief {
     const near =
       this.stamps && level >= FINE_STAMPS.minLevel ? this.stamps.near(data, t, spacing) : null;
     const list = near && near.gullies.length + near.fans.length > 0 ? near : null;
-    return band || list ? new GroundBand(this, data, band, list, spacing) : null;
+    // The big forms leave of it what they leave on the tile's own mesh, as the kernel has it.
+    const mesh = level < t.level ? spacing / (1 << (t.level - level)) : spacing;
+    return band || list ? new GroundBand(this, data, band, list, spacing, mesh) : null;
   }
 
   /** `FineStamps.error` of tile `t` at the scales asked, kept per data tile. */
@@ -677,6 +681,8 @@ export interface FineData {
   material: Uint32Array;
   lake: Float32Array;
   strata?: Uint32Array;
+  /** The big forms on the tile (WP-2.155), which draw their own small relief. */
+  forms?: Float32Array;
 }
 
 function buildTable(g: GeologyRecord | null): Float32Array {
@@ -1256,6 +1262,7 @@ export class GroundBand {
     readonly band: FineSampler | null,
     readonly list: StampList | null,
     private readonly spacing: number,
+    private readonly mesh = spacing,
   ) {}
 
   /** `FineSampler.at`'s arguments, for this reader's spacing. */
@@ -1273,7 +1280,16 @@ export class GroundBand {
     out.low = out.lowU = out.lowV = 0;
     if (this.band) this.band.at(fx, fy, dir, h0, sx, sy, u, v, this.spacing, out);
     else out.h = out.du = out.dv = 0;
-    if (!this.list || h0 <= 0) return out;
+    const { forms } = this.data;
+    const { mesh } = this;
+    const own = forms && mesh !== this.spacing ? dataHeight(this.data, fx, fy, mesh) : h0;
+    const keep = forms ? formsKeep(forms, own, fx, fy, mesh) : 1;
+    if (keep < 1) {
+      out.h *= keep;
+      out.du *= keep;
+      out.dv *= keep;
+    }
+    if (!this.list || h0 <= 0 || keep === 0) return out;
     // The face's tangents and the ground's gradient on them, as `FineSampler.at` has them.
     const R = this.world.radius;
     const n = TILE_TEXELS * (1 << this.data.key.level);
@@ -1302,9 +1318,11 @@ export class GroundBand {
       out.du *= k;
       out.dv *= k;
     }
-    out.low = stamp.h;
-    out.lowU = stamp.g.dot(tu);
-    out.lowV = stamp.g.dot(tv);
+    out.low = keep * stamp.h;
+    out.lowU = keep * stamp.g.dot(tu);
+    out.lowV = keep * stamp.g.dot(tv);
+    stamp.fan *= keep;
+    stamp.hollow *= keep;
     return out;
   }
 }
