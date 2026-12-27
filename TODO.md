@@ -267,6 +267,7 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [x] **P-056, the bärsärk and its shapes** (Niklas, 2026-12-24): decided (D-1028 to D-1031, D-1034, D-1035): wolf, boar, stag after the bear, each with one gift; the hamn is a path of the class, open to a respec.
 - [x] **D-1015** who is hostile (Niklas, 2026-12-24): bands (rövare), tribes outside the factions, and hostile factions; no people is hostile by birth. Section 20 of the design document has the paragraph.
 - [x] **D-1275 to D-1283** casting (WP-2.206): base and line spells, one version of each, the besvärjare's three lines, the figures that no source gives. All hold (Niklas, 2026-12-27). His own spell lists may still correct `P-066-spell-lists.md`.
+- [ ] **D-1340 to D-1343** the archer's shots (WP-2.214): the bow's damage in a shot, what stops an arrow, the bow that is not swung, and what shots cost. Built as recommended.
 - [x] **D-1303 to D-1306** the casters' armor, curses, wards and chant (WP-2.213): what the armor is worth, how much a curse takes, whom a ward reaches, and a draug by day that a spell outreaches. All hold (Niklas, 2026-12-27).
 - [x] **D-1284** what training makes of a blow (WP-2.215): the maker's ranges, 25 to 100% untrained and 100 to 150% fully trained; what counts as training until there are points to spend. Holds (Niklas, 2026-12-27).
 - [x] **D-1274** the bärsärk's _Charge_ (WP-2.205): 74% faster, and not begun while stunned, asleep or rooted (Niklas, 2026-12-27).
@@ -374,7 +375,6 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1064: `claude/vigilant-bohr-26kl2c`, a spare for the ledges (WP-2.124b), 2026-12-24.
 - WP-2.175: `claude/vigilant-bohr-26kl2c`, a spare for the paths laid after the start (P-058), 2026-12-25.
 - D-1227 to D-1231: `claude/vigilant-bohr-26kl2c`, spares for the dense footpaths (P-067), 2026-12-25.
-- WP-2.214, D-1340 to D-1343: `claude/dazzling-bohr-upjos0`, the archer's shots (P-066, part E), 2026-12-27.
 - WP-2.212, D-1268: `ccr-53dac411-bt2g4y`, two spare for the building styles (P-069), 2026-12-26.
 - D-1307 to D-1310: `ccr-53dac411-bt2g4y`, the earthen houses' second round and spares for the earthen towns (WP-2.209, WP-2.210, P-069), 2026-12-27.
 

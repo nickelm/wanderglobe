@@ -3944,11 +3944,7 @@ _P-066, part E, the third of its three packages. After WP-2.213, on the game tra
 
 The rövare backs off from a sword that does not follow, so its second column says only that the script stood still.
 
-- **Open for Niklas**, each built as recommended; their ids are reserved once WP-2.213 is on `main`:
-  - The original gives a shot's points, and does not say how the bow's own damage enters. Ours adds a whole blow of the bow. A shot then does about as much a second as a runristare's _Shard strike_ (17, 47 and 80 against 15, 47 and 84 at levels 10, 30 and 50).
-  - A shot can be blocked or miss, never evaded or parried.
-  - Shots cost vigor, 8 as in the original; vigor comes back fast enough that it seldom matters.
-  - The burst costs nothing, for the bågskytt has no mana.
+- **Open for Niklas**, each built as recommended: how the bow's own damage enters a shot (D-1340), what stops an arrow (D-1341), that the bow is not swung (D-1342), and what shots and the burst cost (D-1343).
 - **Left out.** Rapid fire, the elemental and poisoned arrows, the critical shot from hiding (part J), the volley (part H), the companion (part I).
 - **Look at.** `proving.html?class=archer&level=30`: 1 to 4 shoot, 6 changes bow and sword, 8 runs; `?class=mage&level=30&line=binding`: 3, 6 and 7 for the signs.
 - **Known gaps.** Not seen in motion on a GPU or a phone. The damage number shows as the arrow leaves the string, up to 0.2 s before it arrives.
