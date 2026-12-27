@@ -23,7 +23,6 @@ export interface Setting {
   region: Region;
   side?: number;
   tickHours?: number;
-  magic?: Options['magic'];
   /** The class under test; `Population` itself but for planted faults. */
   Kind?: typeof Population;
 }
@@ -34,15 +33,11 @@ export interface Verdict {
   found: string;
 }
 
-const optionsOf = (s: Setting): Options => ({
-  side: s.side ?? 0,
-  tickHours: s.tickHours,
-  magic: s.magic,
-});
+const optionsOf = (s: Setting): Options => ({ side: s.side ?? 0, tickHours: s.tickHours });
 export const begin = (s: Setting): Population => new (s.Kind ?? Population)(s.region, optionsOf(s));
 const again = (s: Setting, saved: PopulationSave): Population =>
   new (s.Kind ?? Population)(s.region, saved, saved);
-export const good = (r: Result): Extract<Result, { ok: true }> => {
+const good = (r: Result): Extract<Result, { ok: true }> => {
   if (!r.ok) throw new Error(`refused: ${r.why}`);
   return r;
 };
@@ -144,7 +139,6 @@ export function determinism(s: Setting, times = 1000): Verdict {
       wrong.push(`step ${k}: a reloaded game answers otherwise`);
     if (!same(a.apply({ do: 'pass', hours }), c.apply({ do: 'pass', hours })))
       wrong.push(`step ${k}: a reloaded game goes on otherwise`);
-    if (!same(a.spells(), c.spells())) wrong.push(`step ${k}: a reloaded game has other spells`);
     if (k % 10 === 9) c = again(s, structuredClone(c.save()));
   }
   return {
@@ -203,13 +197,13 @@ export function accounting(s: Setting, commands = 100_000): Verdict {
   }
   if (threes === 0) j.fault('past capacity', 'no stratum of three was ever searched');
   return {
-    wrong: j.found('accounts', 'past capacity', 'shown twice', 'balance', 'flags', 'spells'),
+    wrong: j.found('accounts', 'past capacity', 'shown twice', 'balance', 'flags'),
     found: `${j.commands} commands over ${Math.round(j.hour / 24)} days, ${j.sightings.size} heroes seen, ${narrow} narrow searches, ${threes} of strata of three`,
   };
 }
 
 /** Half the sum of differences between two distributions. */
-export const apart = (a: readonly number[], b: readonly number[]): number => {
+const apart = (a: readonly number[], b: readonly number[]): number => {
   const [x, y] = [a, b].map((l) => l.reduce((m, n) => m + n, 0));
   return a.reduce((sum, n, i) => sum + Math.abs(n / x - b[i] / y), 0) / 2;
 };
@@ -394,7 +388,7 @@ export function consistency(
   const several = [...j.sightings.values()].filter((x) => x.length > 1).length;
   const claims = j.p.deeds().reduce((sum, d) => sum + d.claimants.length, 0);
   return {
-    wrong: j.found('level fell', 'back from the dead', 'two places', 'too fast', 'shown twice', 'deed overfull', 'deeds overlap', 'spells'), // prettier-ignore
+    wrong: j.found('level fell', 'back from the dead', 'two places', 'too fast', 'shown twice', 'deed overfull', 'deeds overlap'), // prettier-ignore
     gates: j.found('gates', 'flags', 'accounts', 'balance', 'past capacity'),
     found: `${j.searches} searches over ${Math.round(j.hour / 24)} days; ${j.sightings.size} heroes, ${several} seen in more than one hour, ${j.dead.size} fell; ${claims} claims`,
     judge: j,
@@ -644,7 +638,6 @@ export function budgets(s: Setting, days = 120): Verdict & { budgets: Budget[] }
     { what: 'follow one and let them go', got: middle(taking), most: 1, unit: 'ms' },
     { what: 'save, blocking', got: middle(saving), most: 50 * part, unit: 'ms' },
     { what: 'field, per cell', got: (saved.free.byteLength + saved.held.byteLength) / s.region.cells.length / 1000, most: 3, unit: 'KB' },
-    { what: 'spells, all that is kept', got: Object.values(saved.spells as object as Record<string, Uint8Array>).reduce((n, a) => n + a.byteLength, 0) / 1000, most: 8, unit: 'KB' },
     { what: 'record of a seen hero', got: RECORD_BYTES, most: 32, unit: 'B' },
     { what: 'deed, with its claims', got: bytes(saved.ledger, /^(play|claims)/) / deeds, most: 24, unit: 'B' },
     { what: 'loss, by tick and stratum', got: bytes(saved.ledger, /^loss/) / losses, most: 24, unit: 'B' },

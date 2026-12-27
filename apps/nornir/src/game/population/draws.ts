@@ -31,9 +31,6 @@ export const FOR = {
   abstract: 21,
   look: 22,
   trade: 23,
-  study: 24,
-  spell: 25,
-  deal: 26,
 } as const;
 
 const mixIn = (h: number, k: number): number => {
@@ -73,8 +70,7 @@ export class Lots {
   }
 }
 
-/** `q` to a whole power, by multiplication alone. */
-export function power(q: number, n: number): number {
+function power(q: number, n: number): number {
   let out = 1;
   for (let k = n, x = q; k > 0; k >>= 1, x *= x) if (k & 1) out *= x;
   return out;

@@ -8,7 +8,7 @@
  * `FULL` commands and at every tick.
  */
 import { BANDS, bandOf, CLASS_COUNT, CLASSES_OF, POPULATION } from '../../src/game/population';
-import type { Command, HeroView, Population, Region, Result, SpellView } from '../../src/game/population'; // prettier-ignore
+import type { Command, HeroView, Population, Region, Result } from '../../src/game/population';
 
 type Good = Extract<Result, { ok: true }>;
 export interface Seen {
@@ -17,13 +17,7 @@ export interface Seen {
   cell: number;
   dir: HeroView['dir'];
   place: string;
-  spell?: string;
 }
-
-/** Who casts what, by the class sheets as the judge reads them. */
-export const CASTERS = { bolt: ['mage', 'summoner'], mend: ['priest'] } as const;
-export const formOf = (role: string): keyof typeof CASTERS | undefined =>
-  role === 'mage' || role === 'summoner' ? 'bolt' : role === 'priest' ? 'mend' : undefined;
 
 const FULL = 200;
 /** Great-circle distance (m), by the judge's own reckoning. */
@@ -59,9 +53,6 @@ export class Judge {
   /** The census as the books have it, by side, class, band and cell. */
   private free: Int32Array;
   private held: Int32Array;
-  /** The spells as last read, and by side and spell the hour until which it was taught. */
-  spells: SpellView[];
-  private readonly lastTaught = new Map<string, number>();
   private readonly strata: number;
   private readonly region: Region;
 
@@ -73,8 +64,6 @@ export class Judge {
     this.held = p.census.held.slice();
     this.best = p.best;
     for (const f of p.flags) this.flags.push(f.dir);
-    this.spells = p.spells();
-    this.teaching();
   }
 
   fault(kind: string, what: string): void {
@@ -121,58 +110,7 @@ export class Judge {
     }
     if (c.do === 'pass') this.time(c.hours, r);
     else this.settle(c, r, before);
-    this.magic(c);
     return r;
-  }
-
-  private teaching(): void {
-    for (const s of this.spells)
-      s.taught.forEach((on, side) => on && this.lastTaught.set(`${side} ${s.id}`, this.hour));
-  }
-  /**
-   * The spells after every command: as many know one of a form as the census has casters of it, side
-   * by side; and only time, a hero made, one who comes back or gives up, or a spell recovered with a
-   * hero in hand changes how many know it.
-   */
-  private magic(c: Command): void {
-    const old = this.spells;
-    this.spells = this.p.spells();
-    this.teaching();
-    const { free, held } = this.p.census;
-    const casters = this.region.sides.map(() => ({ bolt: 0, mend: 0 }));
-    for (let k = 0; k < free.length; k++) {
-      const n = free[k] + held[k];
-      if (n === 0) continue;
-      const role = Math.floor(k / BANDS) % CLASS_COUNT;
-      const form = formOf(CLASSES_OF[role]);
-      if (form) casters[Math.floor((k % this.strata) / (CLASS_COUNT * BANDS))][form] += n;
-    }
-    casters.forEach((want, side) => {
-      for (const form of ['bolt', 'mend'] as const) {
-        const got = this.spells.reduce((n, s) => n + (s.form === form ? s.users[side] : 0), 0);
-        if (got !== want[form])
-          this.fault('spells', `side ${side} has ${want[form]} who cast a ${form}, and ${got} who know one`); // prettier-ignore
-      }
-    });
-    const may = c.do === 'pass' || c.do === 'create' || c.do === 'unretire' || c.do === 'recover' || (c.do === 'leave' && c.order === 'retire'); // prettier-ignore
-    this.spells.forEach((s, k) =>
-      s.users.forEach((n, side) => {
-        if (n < 0) this.fault('spells', `${n} of side ${side} know ${s.id}`);
-        if (!may && n !== old[k].users[side])
-          this.fault('spells', `${c.do} made ${old[k].users[side]} who know ${s.id} ${n}`);
-      }),
-    );
-  }
-  /** Of a hero's spell: a caster has one of their form, keeps it within the hour, and learns what is taught. */
-  private seeSpell(v: HeroView, old?: Seen): void {
-    const form = formOf(v.role);
-    if (form ? !v.spell?.startsWith(`${form}.`) : v.spell !== undefined)
-      this.fault('spells', `${v.id}, ${v.role}, knows ${String(v.spell)}`);
-    if (!old || v.spell === old.spell) return;
-    if (old.hour === v.hour)
-      this.fault('spells', `${v.id} knows ${old.spell} and ${v.spell} in one hour`);
-    if ((this.lastTaught.get(`${v.side} ${v.spell}`) ?? -Infinity) < old.hour)
-      this.fault('spells', `${v.id} has learned ${v.spell}, which nobody taught`);
   }
 
   /** The books after a command that takes no time. */
@@ -280,19 +218,11 @@ export class Judge {
   /** What a sighting says against those before it. */
   see(v: HeroView): void {
     const list = this.sightings.get(v.id);
-    const now: Seen = {
-      hour: v.hour,
-      level: v.level,
-      cell: v.cell,
-      dir: v.dir,
-      place: v.place,
-      spell: v.spell,
-    };
+    const now: Seen = { hour: v.hour, level: v.level, cell: v.cell, dir: v.dir, place: v.place };
     const died = this.dead.get(v.id);
     if (died !== undefined && v.status !== 'dead')
       this.fault('back from the dead', `${v.id} fell in hour ${died}`);
     if (v.status === 'dead') return;
-    this.seeSpell(v, list?.[list.length - 1]);
     if (!list) {
       this.sightings.set(v.id, [now]);
       return;
@@ -306,7 +236,7 @@ export class Judge {
       this.fault('two places', `${v.id} is in two places ${Math.round(far)} m apart in one hour`);
     if (hours > 0 && far > travel(hours))
       this.fault('too fast', `${v.id} went ${Math.round(far / 1000)} km in ${hours} h`);
-    if (hours > 0 || now.level !== old.level || now.spell !== old.spell) list.push(now);
+    if (hours > 0 || now.level !== old.level) list.push(now);
   }
 
   /** The books after time has passed: the sums must follow from what the ticks report. */
@@ -411,7 +341,6 @@ export class Judge {
    */
   poll(ids: Iterable<string> = this.sightings.keys()): HeroView[] {
     const out: HeroView[] = [];
-    const knowing = new Map<string, number>();
     for (const id of ids) {
       const v = this.p.hero(id);
       if (!v) {
@@ -422,17 +351,7 @@ export class Judge {
       if (v.status === 'dead') {
         if (!this.dead.has(id)) this.dead.set(id, this.hour);
       } else if (this.dead.has(id)) this.fault('back from the dead', `${id} is ${v.status}`);
-      if (v.spell && v.status !== 'dead' && v.status !== 'retired') {
-        const what = `${v.side} ${v.spell}`;
-        knowing.set(what, (knowing.get(what) ?? 0) + 1);
-      }
     }
-    // Those the judge knows are some of all.
-    for (const s of this.p.spells())
-      s.users.forEach((n, side) => {
-        const mine = knowing.get(`${side} ${s.id}`) ?? 0;
-        if (mine > n) this.fault('spells', `${mine} known heroes of side ${side} know ${s.id}, the count says ${n}`); // prettier-ignore
-      });
     return out;
   }
 

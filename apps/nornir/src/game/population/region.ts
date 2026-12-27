@@ -13,9 +13,9 @@
  * of the side's cells.
  */
 import { CubeGrid, Vec3d } from '@nickelm/wanderglobe/core';
-import { Chronicle, nameOf, plain, schoolsOf, settlementPlan } from '../../history';
+import { Chronicle, nameOf, plain, settlementPlan } from '../../history';
 import type { HistoryRecord, HistorySnapshot } from '../../history';
-import { arc, exp } from '../../history/maths';
+import { arc } from '../../history/maths';
 import { POPULATION } from './numbers';
 
 export type Direction = readonly [number, number, number];
@@ -65,16 +65,7 @@ export interface Side {
   /** The cell where its new adventurers set out. */
   start: number;
   people: number;
-  /** Index into the region's schools: that of its patron shard. */
-  patron: number;
   stances: readonly Stance[];
-}
-
-/** A school of magic, by the shard it comes from (P-030, section 2). */
-export interface School {
-  aspect: string;
-  /** In each of the region's cells, 0..1. */
-  strength: readonly number[];
 }
 
 export interface People {
@@ -104,8 +95,6 @@ export interface Region {
   center: Direction;
   cells: readonly Cell[];
   sides: readonly Side[];
-  /** Every school of the world, felt here or not, in the order of its shards. */
-  schools: readonly School[];
   cultures: readonly People[];
   deeds: readonly OldDeed[];
 }
@@ -368,7 +357,6 @@ export function regionOf(
     id: f.id,
     name: nameOf(record, `faction/${f.id}`),
     people: peopleOf(f.id),
-    patron: f.shard,
     stances: present.map((g): Stance =>
       g === f ? 'own' : (f.attitudes.find((a) => a.faction === g.id)?.stance ?? 'wary'),
     ),
@@ -396,10 +384,6 @@ export function regionOf(
       year: record.endYear,
       radius: snapshot.source.radius,
       center: dirOf(center),
-      schools: schoolsOf(record, snapshot).map((x, k) => ({
-        aspect: record.shards[k].aspect,
-        strength: districts.map((i) => x.strength[i]),
-      })),
       cultures,
       deeds,
     },
@@ -410,8 +394,7 @@ export function regionOf(
 
 /**
  * A made-up strip of land for tests: `wide` × `high` cells some 25 km apart, the west one side's and
- * the east the other's, hostile to each other, with a road along the middle. The shard of fire lies at the
- * west end and that of ice at the east, each half the home of one; stone is far away.
+ * the east the other's, hostile to each other, with a road along the middle.
  */
 export function syntheticRegion(
   o: { wide?: number; high?: number; people?: number; seed?: string } = {},
@@ -459,9 +442,6 @@ export function syntheticRegion(
       })),
     };
   });
-  // From 1 to 0.8 over a home, and from its border on as the history has it (`schoolFields`).
-  const fades = (x: number): number =>
-    x < 0.5 ? 1 - 0.4 * x : 0.8 * exp(-((x - 0.5) * wide * 25) / 200);
   const land = (cells.length / 2) * people;
   const names = (words: string): People['names'] =>
     words.split(' ').map((text, i) => ({ text, sex: i % 2 ? 'm' : 'f' }));
@@ -471,11 +451,6 @@ export function syntheticRegion(
       year: 3000,
       radius,
       center: at(0, 0),
-      schools: [
-        { aspect: 'fire', strength: cells.map((_, i) => fades((i % wide) / wide)) },
-        { aspect: 'ice', strength: cells.map((_, i) => fades(1 - ((i % wide) + 1) / wide)) },
-        { aspect: 'stone', strength: cells.map(() => 0.05) },
-      ],
       cultures: [
         {
           name: 'Westra',
@@ -496,8 +471,8 @@ export function syntheticRegion(
     },
     cells,
     [
-      { id: 0, name: 'the West', people: land, patron: 0, stances: ['own', 'hostile'] },
-      { id: 1, name: 'the East', people: land, patron: 1, stances: ['hostile', 'own'] },
+      { id: 0, name: 'the West', people: land, stances: ['own', 'hostile'] },
+      { id: 1, name: 'the East', people: land, stances: ['hostile', 'own'] },
     ],
   );
 }
