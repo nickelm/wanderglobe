@@ -39,7 +39,7 @@ import { newRockSample, RockFunction } from '../geology/rockAt';
 import { RockKind } from '../geology/rocks';
 import type { SettlementList } from '../graph/graph';
 import { cellCenterDirection } from '../rivers';
-import { FORM_SHAPE, fallReach, formsWithin, packForms, rampFor } from './formShape';
+import { FORM_SHAPE, fallReach, formsWithin, packForms, rampFor, rampGround } from './formShape';
 import type { FormShape } from './formShape';
 
 /** Tuning, chosen for look. Lengths in meters. */
@@ -78,6 +78,8 @@ export const MESA_COUNTRY = {
   bench: [0.42, 0.6] as [number, number],
   /** The share of a country's mesas with a sand ramp up to the cap (D-965). */
   ramps: 1 / 3,
+  /** A ramp's sand ends at least this far (m) from the wall of another form. */
+  rampClear: 40,
   /** Clear of channels, roads and settlements, beyond the skirt. */
   water: 60,
   road: 60,
@@ -511,6 +513,38 @@ export class BigForms {
   }
 }
 
+/** Where a sand ramp's head lies on a cap (m from the middle), and the way it runs out (unit). */
+interface Recess {
+  x: number;
+  y: number;
+  ax: number;
+  ay: number;
+}
+/** The recesses of an outline, the deepest first: how far a corner lies in from a line across. */
+function recesses(outline: Float32Array): Recess[] {
+  const n = outline.length / 2;
+  const at = (k: number): [number, number] => {
+    const q = (k + n) % n;
+    return [outline[2 * q]!, outline[2 * q + 1]!];
+  };
+  const out: (Recess & { depth: number })[] = [];
+  for (let k = 0; k < n; k++) {
+    const [x, y] = at(k);
+    let best = { depth: 0, ax: 0, ay: 0 };
+    for (let q = 2; q <= n / 5; q++) {
+      const [a, b] = [at(k - q), at(k + q)];
+      const [ex, ey] = [b[0] - a[0], b[1] - a[1]];
+      const l = length(ex, ey);
+      // Counterclockwise: outward is to the right of the line.
+      const depth = ((a[0] + b[0] - 2 * x) * ey - (a[1] + b[1] - 2 * y) * ex) / (2 * l);
+      if (depth > best.depth) best = { depth, ax: ey / l, ay: -ex / l };
+    }
+    // Its head a little in from the rim, where no joint cuts the cap.
+    if (best.depth > 0) out.push({ ...best, x: x - 45 * best.ax, y: y - 45 * best.ay });
+  }
+  return out.sort((a, b) => b.depth - a.depth);
+}
+
 /** Places a world's big forms. */
 export async function placeBigForms(input: BigFormsInput): Promise<BigForms> {
   const rocks = new RockFunction(input.geology);
@@ -738,6 +772,8 @@ async function country(
         rampX: 0,
         rampY: 0,
         ramp: 0,
+        rampAx: 1,
+        rampAy: 0,
         bed: -depth,
         outline,
       },
@@ -793,7 +829,7 @@ async function country(
         add('fin', m.x + dx + ax + bx, m.y + dy + ay + by, outline, set, {
           height: r.range(0.66, 0.92),
           benchWidth: 2,
-          flute: 0.45,
+          flute: 0.62,
           tier: 0,
           setback: 0,
           round: 15,
@@ -951,26 +987,31 @@ async function country(
   let ramps = Math.floor(left.length * M.ramps + wants.nextFloat());
   for (const { f } of left) {
     if (ramps === 0) break;
-    const { outline } = f.shape;
-    const heads = Array.from({ length: outline.length / 2 }, (_, k) => {
-      const [x, y] = [outline[2 * k]!, outline[2 * k + 1]!];
-      const l = length(x, y);
-      // Its head a little in from the rim, where no joint cuts the cap.
-      return { l, x: x * (1 - 45 / l), y: y * (1 - 45 / l) };
-    }).sort((a, b) => a.l - b.l);
     const { ramp, reach: out } = rampFor(f.shape.rim + f.contact - f.ground);
-    const free = heads
-      .slice(0, Math.ceil(heads.length / 2))
-      .find(
-        (p) =>
-          keep.every((k) => toSegment(f.x + p.x, f.y + p.y, k) > out + k[4]) &&
-          forms.every(
-            (o) => o === f || length(o.x - f.x - p.x, o.y - f.y - p.y) > 0.8 * out + o.extent,
-          ),
-      );
+    const covered = rampGround(out);
+    /** A ramp's ground from head `p`, in the country's frame, without its last meters. */
+    const onto = (p: Recess): [number, number][] =>
+      Array.from({ length: covered.length / 2 }, (_, k) => {
+        const [a, b] = [covered[2 * k]!, covered[2 * k + 1]!];
+        return [f.x + p.x + a * p.ax - b * p.ay, f.y + p.y + a * p.ay + b * p.ax];
+      });
+    const free = recesses(f.shape.outline).find((p) =>
+      onto(p).every(
+        ([x, y]) =>
+          keep.every((k) => toSegment(x, y, k) > k[4]) &&
+          forms.every((o) => o === f || length(o.x - x, o.y - y) > o.extent + M.rampClear),
+      ),
+    );
     if (!free) continue;
-    Object.assign(f.shape, { rampX: free.x, rampY: free.y, ramp });
-    f.shape.reach = Math.max(f.shape.reach, length(free.x, free.y) + out + 60);
+    Object.assign(f.shape, {
+      rampX: free.x,
+      rampY: free.y,
+      rampAx: free.ax,
+      rampAy: free.ay,
+      ramp,
+    });
+    const far = Math.max(...onto(free).map(([x, y]) => length(x - f.x, y - f.y)));
+    f.shape.reach = Math.max(f.shape.reach, far + 60);
     ramps--;
   }
   if (forms.length === 0) return null;
