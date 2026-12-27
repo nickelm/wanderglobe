@@ -177,15 +177,18 @@ export const SWING = 0.1;
 /** The deepest echo: ringing that dies out so fast is not seen among the chance. */
 export const ECHO = -0.4;
 
+/**
+ * How far apart two games' shares are, and the most that chance makes of it. Two draws of so many people
+ * from one distribution differ by the sum below, and three spreads (as in the check of balance). A mean
+ * of 60 days is better than one draw: a caster falls, stops or studies within some 18 days on average, so
+ * that it is as good as three, and the loop halves what chance is left (`restless`): a third of the sum.
+ */
 const between = (a: readonly number[], b: readonly number[]): { by: number; most: number } => {
   const [x, y] = [total(a), total(b)];
-  // As in the check of balance: two draws of so many people from one distribution, and three spreads.
   const n = (2 * x * y) / (x + y);
   const p = a.map((v, i) => (v + b[i]) / (x + y));
-  return {
-    by: apart(a, b),
-    most: total(p.map((q) => Math.sqrt((q * (1 - q)) / (Math.PI * n)))) + 3 / Math.sqrt(2 * n),
-  };
+  const draw = total(p.map((q) => Math.sqrt((q * (1 - q)) / (Math.PI * n)))) + 3 / Math.sqrt(2 * n);
+  return { by: apart(a, b), most: draw / 3 };
 };
 const correlation = (x: readonly number[], y: readonly number[]): number => {
   const [mx, my] = [mean(x), mean(y)];
