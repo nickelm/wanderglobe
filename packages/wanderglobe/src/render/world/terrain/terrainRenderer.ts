@@ -1374,6 +1374,14 @@ export class TerrainRenderer {
       // Smooth everywhere (WP-2.42c, D-230): every face takes the smooth normal, and every cover
       // is chosen per pixel.
       const normal = smoothNormal.toVar();
+      // A big form's sharp rim is thinner than the mesh: a face toward the viewer has corners whose
+      // normals lie down the far side, and would draw black toward the sun (WP-2.155). What a pixel
+      // shows faces the viewer, so there its normal turns until it stands across the view.
+      if (this.world?.synth.bigForms) {
+        const view = normalize(positionWorld).toVar();
+        const away = max(dot(normal, view), 0).mul(step(surfaceAttr.w, -1e-4));
+        normal.assign(normalize(normal.sub(view.mul(away))));
+      }
       // Sunlight, cloud shadow and sky light once for every layer shaded here.
       // Under the fine relief the smooth normal says which ground is turned from the sun: by the
       // face's, the objects' shadows would end at the facets' edges (WP-2.145).

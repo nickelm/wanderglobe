@@ -7903,26 +7903,36 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Question** (WP-2.155). Does the look of the first mesa country pass, and may it go to `main` before its sign-off? **Recommendation.** Yes to the look, with four fixes in the paint; merge with the forms off by default, so that the G14 can measure them behind `?bigForms=1`.
 
-**Decided** 2026-12-26 for the look (Niklas: "It looks great. Please fix the four things you listed and then move on. i approve.") and 2026-12-27 for the merge (Niklas: "Merge now and remind me to test on the laptop on Mon or Tue. Please proceed to the next step."). WP-2.155 is merged for the test, not signed off. **Consequences.** The ramps of sand and the straight edges of sand are mended next, with frames before and after, since that moves the gullies of the approved forms a little. The forms as default, their records in the world graph and the contract, and the cost per tile wait for the G14.
+**Decided** 2026-12-26 for the look (Niklas: "It looks great. Please fix the four things you listed and then move on. i approve.") and 2026-12-27 for the merge (Niklas: "Merge now and remind me to test on the laptop on Mon or Tue. Please proceed to the next step."). WP-2.155 is merged for the test, not signed off. **Consequences.** The ramps of sand and the straight edges of sand are mended next, with frames before and after, since that moves the gullies of the approved forms a little. The forms as default, their records in the world graph and the contract, and the cost per tile wait for the G14. Stage 3, the new sand ramps, followed on 2026-12-27 on the same terms (Niklas: "Yes, merge to main."), and stage 4, the notches and the gullies, the same day (Niklas: "Yes, merge the notch and gully fixes to main").
 
 ## The move to dry land (2026-12-27)
 
-### D-1285 · 2026-12-27 · open · Which settlements move, and how far
+### D-1285 · 2026-12-27 · holds · Which settlements move, and how far
 
 **Question** (WP-2.202). When does a settlement count as standing in the water, and where does it go? **As built.** It moves when over 62% of its built-up ground lies under high water, to the nearest dry place that holds it. A port whose shore lies out of reach moves to its water: up to 6 km for a good shore, then up to 10 km for a marginal one. On seed 1983 that moves 141 of 14,811 settlements, a median of 1.1 km to land and 2.5 km for ports, at most 7.8 km; on seed 4 two find no place and stay. The names, order and roads' links stay. **Recommendation.** Hold.
 
-### D-1286 · 2026-12-27 · open · Which villages stand on piles
+**Decided** 2026-12-27 (Niklas: "Yes, sign off on WP-2.202 and merge to main"). Holds as recommended.
+
+### D-1286 · 2026-12-27 · holds · Which villages stand on piles
 
 **Question** (D-1250). Which of the settlements in the water become pile villages? **As built.** Villages under 1,000 people, in calm water (at most 6 of 24 bearings open), within 540 m of a shore, lakes included, shifted by up to about 2 km; none where a great river builds a delta. Any culture may have one, built with the northern kit until its style has its own. Seed 1983 has 19, seed 4 has 32. **Recommendation.** Hold.
 
-### D-1287 · 2026-12-27 · open · No road under the sea
+**Decided** 2026-12-27 (Niklas: "Yes, sign off on WP-2.202 and merge to main"). Holds as recommended.
+
+### D-1287 · 2026-12-27 · holds · No road under the sea
 
 **Question** (WP-2.202). The coarse world has land in shallows where the drawn ground has sea, and roads lay on the bottom there. What should a road do? **As built.** It stops at the last dry point and goes on where the land does, on the whole world, since the stored graph cannot tell which roads belong to a moved settlement. Coastal roads get visible gaps, and the graph, and with it a planned journey, still counts them as connected. **Recommendation.** Hold for now. Later carry a road over short gaps on a causeway or a footbridge from the deck kit, and mark the long ones as ferries before quests and travel plan over the graph.
 
-### D-1288 · 2026-12-27 · open · Ports of the styles without a kit
+**Decided** 2026-12-27 (Niklas: "Yes, sign off on WP-2.202 and merge to main"). Holds as recommended.
+
+### D-1288 · 2026-12-27 · holds · Ports of the styles without a kit
 
 **Question** (WP-2.202, D-1262). Do the ports of the ward planner's styles move too, though they get no harbor yet? **As built.** Yes: Eroa (15,400 people) stands on land by its shore, 3.2 km from its old place, without quays. **Recommendation.** Hold; their harbors come with their kits (P-069).
 
-### D-1289 · 2026-12-27 · open · The black wedges get a package of their own
+**Decided** 2026-12-27 (Niklas: "Yes, sign off on WP-2.202 and merge to main"). Holds as recommended.
+
+### D-1289 · 2026-12-27 · holds · The black wedges get a package of their own
 
 **Question** (D-1253). WP-2.202's cure removed the raised tables beside the falls but gave the tallest fall a wider black edge, so it is left out. What next? **Recommendation.** WP-2.216: cover the wedges with rock first, which changes no ground and needs no new world version; shape the cut's end exactly only if that falls short.
+
+**Decided** 2026-12-27 (Niklas: "Yes, sign off on WP-2.202 and merge to main"). Holds as recommended.

@@ -12,7 +12,7 @@ import { KinematicBody } from '../src/world/body';
 import type { BodyBlock } from '../src/world/body';
 import { placeBigForms } from '../src/world/forms/bigForms';
 import type { BigForm, BigForms } from '../src/world/forms/bigForms';
-import { withCoarseForms } from '../src/world/forms/formShape';
+import { FORM_SHAPE, packForms, withCoarseForms, withForms } from '../src/world/forms/formShape';
 import type { TileData } from '../src/world/gpu/tileSynth';
 import { tileGround, WorldQuery } from '../src/world/query';
 import { mesaPlain, R } from './mesaPlain';
@@ -160,11 +160,14 @@ describe('a body on the big forms', () => {
     const up = forms.forms.filter((f) => f.shape.ramp > 0);
     expect(up.length).toBeGreaterThan(0);
     for (const f of up) {
-      const { rampX: x, rampY: y, ramp } = f.shape;
+      const { rampX: x, rampY: y, rampAx, rampAy, ramp } = f.shape;
       const l = Math.hypot(x, y);
-      const out = 1 + (1.5 * ramp) / l;
+      // From the ramp's foot, where its crest runs out on the plain.
+      const { bend, bendOver } = FORM_SHAPE.ramp;
+      const out = 1.5 * ramp;
+      const left = (bend * out * out) / (out + bendOver);
       const b = bodyOn(query);
-      b.place(at(f, x * out, y * out));
+      b.place(at(f, x + out * rampAx - left * rampAy, y + out * rampAy + left * rampAx));
       const low = b.height;
       const r = run(b, query, at(f, x, y), 3 * ramp);
       console.log(`a ramp: ${(b.height - low).toFixed(0)} m up in ${r.moved.toFixed(0)} m`);
@@ -172,6 +175,25 @@ describe('a body on the big forms', () => {
       expect(b.height).toBeGreaterThan(f.top - 10);
       expect(r.sunk).toBeLessThan(0.01);
       expect(run(b, query, at(f, 0, 0), l).blocked).toBeNull();
+    }
+  });
+
+  it('lays the sand of a ramp on its own side of the mesa alone', async () => {
+    const { forms } = await world;
+    for (const f of forms.forms.filter((x) => x.shape.ramp > 0)) {
+      const { shape } = f;
+      const without = packForms([{ ...shape, ramp: 0 }], shape.u, shape.v);
+      const own = packForms([shape], shape.u, shape.v);
+      for (let k = 0; k < 4000; k++) {
+        const a = k * 2.399963;
+        const l = shape.reach * Math.sqrt(k / 4000);
+        const [x, y] = [l * Math.cos(a), l * Math.sin(a)];
+        const way = (x - shape.rampX) * shape.rampAx + (y - shape.rampY) * shape.rampAy;
+        if (way > -150) continue;
+        const dv = y / shape.jyy;
+        const du = (x - shape.jxy * dv) / shape.jxx;
+        expect(withForms(own, PLAIN, du, dv)).toBe(withForms(without, PLAIN, du, dv));
+      }
     }
   });
 
