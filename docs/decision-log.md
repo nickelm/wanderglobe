@@ -8004,13 +8004,17 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decision.** P-027 works out where a released hero has got to when they are next found. The prototype instead moves everyone with a record a day at a time, by the law that the counts follow, and counts them where they stand. **Rationale.** A stratum of a district holds 0.15 to 0.19 people on average, so a hero worked out later would seldom find room where they should be. The cost is bounded by the living adventurers who have been met: 5.5 ms a tick in the largest region. **Consequence.** The rest of the level band in which someone is first met passes by a law of its own (`laws.ts`), since people drawn from a count otherwise rise up to twice as fast as the count.
 
-### D-1168 · 2026-12-27 · open · How fast adventurers live and die
+### D-1168 · 2026-12-27 · holds · How fast adventurers live and die
 
 **Question.** How long does an adventurer's career last, and how fast do they level? **Today.** As P-027 has it: half survive 250 active hours, 8 of them a day; level 50 takes about 100 days, a choice of the prototype. A career lasts some 45 days on average, and 13% to 15% of a side's whole people fall as adventurers in a year. **Options.** (a) Keep it: quick turnover, which the player sees whenever time is compressed. (b) Slow both: half survive 1,500 active hours, about half a year, and level 50 takes about 400 days; by estimate under 3% of the people fall in a year. (c) Keep the pace and lower the share of adventurers from 2% to 0.4%: the same toll as (b), but a world with a fifth of the adventurers. **Recommendation.** (b), run through the seven checks at the start of WP-3.9 (the field at world scale); nothing before it depends on the rates.
 
-### D-1169 · 2026-12-27 · open · Six smaller rules of the population
+**Decided** 2026-12-27 (Niklas: "Sign off WP-3.3, accept your recommendations, start WP-3.4"): (b), at the start of WP-3.9.
+
+### D-1169 · 2026-12-27 · holds · Six smaller rules of the population
 
 **Question.** May these stay as built? (1) A hero the player has played can be taken back after outgrowing the highest level the player has reached; only levels gained while playing raise that gate. (2) Followed heroes who rest or have settled count toward a faction's total, the retired do not. (3) A search shows familiar faces first, before a fair sample of the rest. (4) A first rally flag stands at the faction's start, before the player has left anyone. (5) A traveler counts in the district they are heading for. (6) A flag may stand in foreign land, and still finds only the player's own side. **Recommendation.** Keep all six.
+
+**Decided** 2026-12-27 (Niklas: "Sign off WP-3.3, accept your recommendations, start WP-3.4"): all six stay.
 
 ## Settlements on a phone (2026-12-26)
 
