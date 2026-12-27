@@ -56,6 +56,7 @@ import { VILLAGE_MIN_POPULATION } from './graph/graph';
 import type { SettlementList } from './graph/graph';
 import { builtUpRadius } from './graph/urban';
 import { formsKeep } from './forms/formShape';
+import { dataHeight } from './tileSurface';
 import { decodeStrata, NO_LAKE, STRATA_INTRUSION } from './gpu/tileSynth';
 import { bandUnder, FINE_STAMPS, FineStamps, noStamp, stampsAt } from './fineStamps';
 import type { StampList, StampSample } from './fineStamps';
@@ -569,7 +570,9 @@ export class FineRelief {
     const near =
       this.stamps && level >= FINE_STAMPS.minLevel ? this.stamps.near(data, t, spacing) : null;
     const list = near && near.gullies.length + near.fans.length > 0 ? near : null;
-    return band || list ? new GroundBand(this, data, band, list, spacing) : null;
+    // The big forms leave of it what they leave on the tile's own mesh, as the kernel has it.
+    const mesh = level < t.level ? spacing / (1 << (t.level - level)) : spacing;
+    return band || list ? new GroundBand(this, data, band, list, spacing, mesh) : null;
   }
 
   /** `FineStamps.error` of tile `t` at the scales asked, kept per data tile. */
@@ -1259,6 +1262,7 @@ export class GroundBand {
     readonly band: FineSampler | null,
     readonly list: StampList | null,
     private readonly spacing: number,
+    private readonly mesh = spacing,
   ) {}
 
   /** `FineSampler.at`'s arguments, for this reader's spacing. */
@@ -1277,7 +1281,9 @@ export class GroundBand {
     if (this.band) this.band.at(fx, fy, dir, h0, sx, sy, u, v, this.spacing, out);
     else out.h = out.du = out.dv = 0;
     const { forms } = this.data;
-    const keep = forms ? formsKeep(forms, h0, fx, fy) : 1;
+    const { mesh } = this;
+    const own = forms && mesh !== this.spacing ? dataHeight(this.data, fx, fy, mesh) : h0;
+    const keep = forms ? formsKeep(forms, own, fx, fy, mesh) : 1;
     if (keep < 1) {
       out.h *= keep;
       out.du *= keep;

@@ -1238,6 +1238,7 @@ export class TerrainRenderer {
                     aridity,
                     this.land.rockColor as unknown as TslNode<'vec3'>,
                   ),
+            !!this.world?.synth.bigForms,
           )
         : meshInputs(prefix, this.water.low);
     const inputs = inputsFor('vTerrain');

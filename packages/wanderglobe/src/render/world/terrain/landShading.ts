@@ -95,7 +95,8 @@ import { WAVE_PERIOD } from '../water/waterShading';
 import { WARMEST_PHASE } from '../../common/seasons';
 import { snowLineShiftNode } from '../../common/snowLineNode';
 import { SNOW_LINE } from '../../../world/snowLine';
-import { RockPaint } from './rockPaint';
+import { RockPaint, smoothNoise } from './rockPaint';
+import { LOOK_SAND } from '../../../world/forms/formShape';
 
 /** The most the snow line's shape can warm a place (°C): the vertex's early skip allows for it. */
 export const SNOW_LINE_REACH = SNOW_LINE.noiseC + SNOW_LINE.exposureC + 0.01;
@@ -428,6 +429,28 @@ export const ROCK_TALUS = {
   vegetated: 0.6,
   dry: 0.35,
   lift: 1.0,
+};
+
+/**
+ * A big form's ground (WP-2.155) is painted by where it lies on the form, not by its slope: the
+ * ledges and benches of a wall are rock however flat they lie. The mesh carries the form's look
+ * below zero in the forest density (`formsLook`: to `sand` a form is here, from there to 1 its
+ * rock). Its beds stay flat but vary across the country by a smooth noise of `cell` m along the
+ * ground and `up` m over it: they lie up to `shift` m higher or lower, so some are thicker and
+ * others thinner, and are up to `tone` lighter or darker.
+ */
+export const FORM_PAINT = {
+  sand: LOOK_SAND,
+  /** A pixel spans at most this much of a wall's height, per meter of its distance. */
+  span: 0.002,
+  /** A road's banks fade on a form between these footprints (m per pixel). */
+  banks: [0.5, 1.5] as [number, number],
+  /** The rock's edge, moved by the detail noise times this. */
+  wander: 0.16,
+  cell: 2200,
+  up: 110,
+  shift: 25,
+  tone: 0.2,
 };
 
 /**
@@ -1638,6 +1661,17 @@ export class LandShading {
       faceFull,
       steep.add(noise.mul(ROCK_FACE.noise)).add(smoothstep(0.3, 0.8, arid).mul(ROCK_FACE.arid)),
     ).toVar();
+    // A big form's ground: how much of it the form's look decides, and how much of that is rock.
+    const look = i.forest ? clamp(i.forest.negate(), 0, 1) : float(0);
+    const formed = smoothstep(0, FORM_PAINT.sand, look).toVar();
+    const formRock = look
+      .sub(FORM_PAINT.sand)
+      .div(1 - FORM_PAINT.sand)
+      .toVar();
+    const formStone = smoothstep(0.25, 0.8, formRock.add(noise.mul(FORM_PAINT.wander)))
+      .mul(formed)
+      .toVar();
+    face.assign(mix(face, float(1), formStone));
     const patches = grow
       .mul(float(1).sub(face))
       .mul(smoothstep(ROCK_FACE.patchNoise[0], ROCK_FACE.patchNoise[1], noise))
@@ -1661,6 +1695,14 @@ export class LandShading {
       // A cut's face under its rockhead is bare rock, whatever the climate (WP-2.95b).
       max(knobRock, ex ? ex.rock.mul(float(1).sub(turfed)) : float(0)),
     ).toVar();
+    // On a big form its look decides, not the slope; a road's cut stays rock, but far off, where
+    // it is thinner than a few pixels and would only draw a row of dashes.
+    const banks = mix(
+      float(1),
+      smoothstep(FORM_PAINT.banks[1], FORM_PAINT.banks[0], meters),
+      formed,
+    );
+    stone.assign(mix(stone, max(formStone, ex ? ex.rock.mul(banks) : float(0)), formed));
     // Of it, what no rubble covers: the color takes the rubble over the whole of it, or the soil
     // would show in a strip along the fan's edge.
     const rock = stone.mul(float(1).sub(fan)).toVar();
@@ -1693,17 +1735,40 @@ export class LandShading {
       .mul(float(1).sub(farmed))
       .min(1)
       .toVar();
+    // Down a big form's skirt the rock's hue thins out in the sand ahead of the rock.
+    talus.assign(mix(talus, smoothstep(0, 0.7, formRock).mul(ROCK_TALUS.share), formed));
     if (i.strata) {
       const strata = i.strata;
       // The pixel's change in s, in uniform control flow (before the branch).
-      const sWidth = (rooted ? rooted.footprint : fwidth(strata.x)) as F;
+      // On a big form's wall no more than a pixel at that distance can span: where a pixel holds
+      // two triangles of it, the difference would gray the rock along their edge.
+      const sWidth = (
+        rooted
+          ? rooted.footprint
+          : mix(fwidth(strata.x), min(fwidth(strata.x), distance.mul(FORM_PAINT.span)), formed)
+      ) as F;
       // Where two rock codes meet in a triangle (WP-2.88, D-450), the line between them follows
       // the codes interpolated over it, moved by the detail noise, not the triangles' edges.
       const c =
         i.contact && !rooted ? this.rockContact(strata, i.contact, noise as F, meters as F) : null;
       If(stone.add(talus).greaterThan(0.002), () => {
+        const point = (i.fieldPoint ?? i.up.mul(this.radius)) as V3;
+        const bedShift = float(0).toVar();
+        const bedTone = float(1).toVar();
+        If(formed.greaterThan(0), () => {
+          const F = FORM_PAINT;
+          const at = point.div(F.cell).add(i.up.mul(strata.x.div(F.up))) as V3;
+          bedShift.assign(smoothNoise(at).mul(F.shift));
+          bedTone.assign(
+            smoothNoise(at.mul(1.37).add(41.7) as V3)
+              .mul(F.tone)
+              .mul(formed)
+              .add(1),
+          );
+        });
+        const s = strata.x.add(bedShift);
         const r = this.rockPaint.sample({
-          strata: c ? (vec2(strata.x, c.code) as unknown as Node<'vec2'>) : strata,
+          strata: vec2(s, c ? c.code : strata.y) as unknown as Node<'vec2'>,
           contact: c ? { other: c.other, share: c.share } : undefined,
           sWidth: sWidth.toVar() as unknown as F,
           moisture,
@@ -1712,10 +1777,10 @@ export class LandShading {
           face: face
             .mul(float(1).sub(smoothstep(ROCK_FACE.snow[0], ROCK_FACE.snow[1], snowDecision)))
             .mul(this.enabled) as unknown as F,
-          point: (i.fieldPoint ?? i.up.mul(this.radius)) as V3,
+          point,
         });
         If(r.known.greaterThan(0.5), () => {
-          rockAlbedo.assign(r.color);
+          rockAlbedo.assign(r.color.mul(bedTone));
           layeredRock.assign(r.layered);
         });
       });
@@ -1738,7 +1803,9 @@ export class LandShading {
     if (ex) {
       // The banks' tone (docs/visual-style.md): fill a little lighter, cut a little darker than
       // the ground beside them, fading as the road ages.
-      const fresh = float(1).sub(ex.age.mul(1 - EXPOSURE.toneAge));
+      const fresh = float(1)
+        .sub(ex.age.mul(1 - EXPOSURE.toneAge))
+        .mul(banks);
       a = a.mul(
         float(1).add(ex.fill.mul(EXPOSURE.fillTone).sub(ex.cut.mul(EXPOSURE.cutTone)).mul(fresh)),
       ) as V3;

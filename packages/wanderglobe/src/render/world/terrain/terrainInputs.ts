@@ -20,7 +20,7 @@ import {
   Vector3,
   Vector4,
 } from 'three/webgpu';
-import type { Mesh, Node, StorageBufferAttribute } from 'three/webgpu';
+import type { Mesh, Node, StorageBufferAttribute, VaryingNode } from 'three/webgpu';
 import {
   attribute,
   dot,
@@ -320,7 +320,17 @@ export function cutInputs(
   lift?: SurfaceLift,
   low?: LowSea,
   rubble?: (code: F, unit: F, aridity: F) => V3,
+  walls = false,
 ): TerrainInputs {
+  // A world of big forms has walls whose triangles are a pixel wide from the side: read outside
+  // one, the strata and the normal run away and draw pale and dark specks along the rims.
+  const inside = (v: V4): V4 =>
+    walls
+      ? ((v as unknown as VaryingNode<'vec4'>).setInterpolation(
+          InterpolationSamplingType.PERSPECTIVE,
+          InterpolationSamplingMode.CENTROID,
+        ) as unknown as V4)
+      : v;
   const instances = storage(b.instances, 'vec4', b.instances.count).toReadOnly();
   const frames = storage(b.frames, 'vec4', b.frames.count).toReadOnly();
   const pool = storage(b.pool, 'uint', b.pool.count).toReadOnly();
@@ -397,10 +407,12 @@ export function cutInputs(
       : fanNode(word(v, CUT_GROUND.word) as Node<'uint'>);
   const hollowMorphed = morphed(hollowOf);
   const fanMorphed = morphed(fanOf);
-  const normalFan = varying(
-    vec4(mix(target, normalOf(vid, 0), morphAt).normalize(), fanMorphed),
-    `${prefix}Normal`,
-  ) as V4;
+  const normalFan = inside(
+    varying(
+      vec4(mix(target, normalOf(vid, 0), morphAt).normalize(), fanMorphed),
+      `${prefix}Normal`,
+    ) as V4,
+  );
   const upHollow = varying(vec4(point(i, j).dir, hollowMorphed), `${prefix}Up`) as V4;
   const up = upHollow.xyz as V3;
   // The slope morphs as the heights do too (CUT_SLOPE_GAP), so the rock's edge it decides does.
@@ -435,19 +447,28 @@ export function cutInputs(
     return q.sub(step(STRATA_S_HALF, q).mul(STRATA_S_MASK + 1)).div(STRATA_SCALE) as F;
   };
   // s morphs toward the mean of the two vertices the morph target lies between, as the position.
+  // The parent draws a big form's wall softer than the tile does (`FORM_SHAPE.soft`): there its s
+  // is its own height's, or the bands would swim as the wall morphs.
   const sOwn = strataS(strataWord(vid));
+  const sParent = (v: I) => {
+    const onForm = datum(v, CUT_LAYOUT.surface + 3).lessThan(0);
+    const rise = datum(v, CUT_LAYOUT.parentShown).sub(datum(v, CUT_LAYOUT.shown));
+    return strataS(strataWord(v)).add(select(onForm, rise, float(0)));
+  };
   const sMorphed = mix(
-    strataS(strataWord(sources.y.mul(CUT_EDGE).add(sources.x)))
-      .add(strataS(strataWord(sources.w.mul(CUT_EDGE).add(sources.z))))
+    sParent(sources.y.mul(CUT_EDGE).add(sources.x) as I)
+      .add(sParent(sources.w.mul(CUT_EDGE).add(sources.z) as I))
       .mul(0.5),
     sOwn,
     morphAt,
   );
   // One varying with the landform masks, one flat with the morph: 16 locations between stages.
-  const landformS = varying(
-    vec4(landformNode(word(vid, CUT_GROUND.half) as Node<'uint'>), sMorphed),
-    `${prefix}Landform`,
-  ) as V4;
+  const landformS = inside(
+    varying(
+      vec4(landformNode(word(vid, CUT_GROUND.half) as Node<'uint'>), sMorphed),
+      `${prefix}Landform`,
+    ) as V4,
+  );
   // The rock code, and the other code among the eight grid neighbors (WP-2.88, D-450): the
   // highest that differs, else the lowest, else its own. A triangle's vertices are all
   // neighbors of its first, so a triangle of two codes holds the first's code and this one.

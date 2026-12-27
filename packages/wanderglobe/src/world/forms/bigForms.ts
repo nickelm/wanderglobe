@@ -386,6 +386,48 @@ function finOutline(r: Rng, half: number, width: number, joint: number): Float32
   return out;
 }
 
+/**
+ * Whether a wall of form `f` stands on the tile (x, y) of `size` level-6 samples, or within
+ * `MESA_COUNTRY.wallMargin` of it: its outline, or the upper bed's rim set back from it. A cap's
+ * middle has none.
+ */
+function wallOn(f: BigForm, x: number, y: number, size: number): boolean {
+  const { u, v, jxx, jxy, jyy, outline, tier, setback } = f.shape;
+  const margin = Math.max(M.wallMargin, tier > 0 ? 1.4 * setback : 0) / Math.min(jxx, jyy);
+  const x0 = x * size - u - margin;
+  const y0 = y * size - v - margin;
+  const span = size + 2 * margin;
+  const reach = (f.extent + M.wallMargin) / Math.min(jxx, jyy);
+  if (x0 > reach || y0 > reach || x0 + span < -reach || y0 + span < -reach) return false;
+  const n = outline.length / 2;
+  const at = (k: number): [number, number] => {
+    const dv = outline[2 * k + 1]! / jyy;
+    return [(outline[2 * k]! - jxy * dv) / jxx - x0, dv - y0];
+  };
+  let [ax, ay] = at(n - 1);
+  for (let k = 0; k < n; k++) {
+    const [bx, by] = at(k);
+    // The part of the edge inside the square 0..span.
+    let from = 0;
+    let to = 1;
+    for (const [p, d] of [
+      [ax, bx - ax],
+      [ay, by - ay],
+    ] as const) {
+      if (d === 0) {
+        if (p < 0 || p > span) to = -1;
+        continue;
+      }
+      const [s, e] = [-p / d, (span - p) / d];
+      from = Math.max(from, Math.min(s, e));
+      to = Math.min(to, Math.max(s, e));
+    }
+    if (from <= to) return true;
+    [ax, ay] = [bx, by];
+  }
+  return false;
+}
+
 /** The forms of a world, and what the tiles, the detail kernel and its twin read of them. */
 export class BigForms {
   private readonly packed = new Map<string, Float32Array | null>();
@@ -418,13 +460,7 @@ export class BigForms {
     if (e === undefined) {
       if (this.errors.size > 50_000) this.errors.clear();
       const size = FACE_SAMPLES / (1 << t.level);
-      const some = this.forms.some((f) => {
-        if (f.face !== t.face) return false;
-        const du = Math.max(t.x * size - f.shape.u, f.shape.u - (t.x + 1) * size, 0);
-        const dv = Math.max(t.y * size - f.shape.v, f.shape.v - (t.y + 1) * size, 0);
-        const near = (f.extent + M.wallMargin) / Math.min(f.shape.jxx, f.shape.jyy);
-        return du * du + dv * dv < near * near;
-      });
+      const some = this.forms.some((f) => f.face === t.face && wallOn(f, t.x, t.y, size));
       const f = this.forms[0];
       e = some && f ? (M.error * size * f.shape.jxx) / 64 : 0;
       this.errors.set(key, e);

@@ -66,7 +66,7 @@ import { GROUND_BITS_WGSL } from '../../../world/groundBits';
 import { CHANNEL_SECTION } from '../../../world/water/channelSection';
 import { GROUND_HOLLOW, GROUND_HOLLOW_WGSL } from '../../../world/groundHollow';
 import type { BigForms } from '../../../world/forms/bigForms';
-import { formsWgsl, formsWithin } from '../../../world/forms/formShape';
+import { FORM_SHAPE, formsWgsl, formsWithin } from '../../../world/forms/formShape';
 import { MAX_BAKED_LEVEL } from '../../../world/gpu/tileSynth';
 import { FINE_ANCHOR_WORDS, FINE_RELIEF, fineReliefWgsl } from '../../../world/fineRelief';
 import type { FineData, FineHeights, FineRelief } from '../../../world/fineRelief';
@@ -1534,6 +1534,12 @@ ${
 `;
 }
 
+/** Meshes with vertices closer than this (m) draw the whole of a form's shape. */
+const ALIKE_BELOW = (
+  (Math.min(...FORM_SHAPE.fluteCell) * (FORM_SHAPE.soft.keep[0] - 1)) /
+  FORM_SHAPE.soft.keep[1]
+).toFixed(3);
+
 /**
  * A kernel's WGSL with the big forms (WP-2.155): the data's height (`bil`,
  * `bilGrad`) with the forms over it where the job has any (`H_FORMS`), and the ground's own
@@ -1553,8 +1559,26 @@ export function withFormsWgsl(text: string): string {
   put(relief, `${relief}  relief *= formKeep;\n`);
   put(
     '  var relief = 0.0;\n',
-    '  if (job[H_FORMS] != 0u) { formKeep = formsKeep(h0); }\n  var relief = 0.0;\n',
+    '  if (job[H_FORMS] != 0u) { formKeep = formsKeep(h0); formLook = fmLook; }\n  fmMode = 2u;\n  var relief = 0.0;\n',
   );
+  // A form's look rides below zero in the forest density, which is none there (`formLook`).
+  const look = '  let color = toLinear(rgb);\n';
+  if (text.includes(look)) put(look, `  if (formLook > 0.0) { forest = -formLook; }\n${look}`);
+  // The tile's surface as its own mesh draws the forms, its parent's as the parent's does.
+  text = text.replace(
+    / {2}let (hg|h0) = bil(Grad)?\(xw/,
+    (from) => `  fmSpacing = jf(24u);\n  fmMode = 1u;\n${from}`,
+  );
+  text = text.replaceAll(
+    'detailed(h0, relief, job[H_PARENT_OCTAVES]',
+    'detailed(atParent(h0, xw.x, xw.y), relief, job[H_PARENT_OCTAVES]',
+  );
+  text = text.replaceAll(
+    'detailed(bil(wk.q.x, wk.q.y), relief, job[H_PARENT_OCTAVES]',
+    'detailed(bilParent(wk.q.x, wk.q.y), relief, job[H_PARENT_OCTAVES]',
+  );
+  const parent = '      octaves = job[H_PARENT_OCTAVES];\n';
+  if (text.includes(parent)) put(parent, `${parent}      fmSpacing = 2.0 * jf(24u);\n`);
   if (text.includes('fn bilGrad(')) {
     put('fn bilGrad(', 'fn bilGradData(');
     const stamps = 'hg.yz * scale / vec2f(du, dv), tu, tv, pm, a);\n  }\n';
@@ -1579,12 +1603,26 @@ fn bilGrad(fx: f32, fy: f32) -> vec3f {
   return `${text}
 const H_FORMS = 27u;
 var<private> formKeep: f32 = 1.0;
+var<private> formLook: f32 = 0.0;
 ${formsWgsl('jf', 'drawn')}
 fn bil(fx: f32, fy: f32) -> f32 {
   let h = bilData(fx, fy);
   let at = job[H_FORMS];
   if (at == 0u) { return h; }
   return withForms(at, h, fx, fy);
+}
+// The data's height as the parent's mesh draws the forms.
+fn bilParent(fx: f32, fy: f32) -> f32 {
+  let own = fmSpacing;
+  fmSpacing = 2.0 * own;
+  let h = bil(fx, fy);
+  fmSpacing = own;
+  return h;
+}
+// At the vertex, where the tile's own height is h: that, where the two draw them alike.
+fn atParent(h: f32, fx: f32, fy: f32) -> f32 {
+  if (job[H_FORMS] == 0u || 2.0 * fmSpacing <= ${ALIKE_BELOW}) { return h; }
+  return bilParent(fx, fy);
 }
 `;
 }
@@ -2026,7 +2064,7 @@ export function detailJobWork(
     // The parent draws them too, unless it is the first level that does not.
     fl[26] = L > FINE_STAMPS.minLevel ? 1 : 0;
   }
-  if (fineBlock || stampBlock) fl[24] = spacing;
+  if (fineBlock || stampBlock || formBlock) fl[24] = spacing;
   if (formBlock) {
     fl.set(formBlock, formsAt);
     words[27] = formsAt;

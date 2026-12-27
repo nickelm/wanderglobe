@@ -55,12 +55,35 @@ export const FORM_SHAPE = {
   /** Gullies down the skirt: how far they cut in, the noise's cells. */
   gully: 17,
   gullyCell: [58, 23] as const,
-  /** Ledges in the skirt: amplitude and spacing up the slope. */
-  ledge: 3.2,
+  /** Ledges in the skirt: amplitude and spacing up the slope; no more, or a ledge falls inward. */
+  ledge: 2.7,
   ledgeStep: 58,
   /** Beds of uneven thickness: the ledges moved by this share of their spacing, over this (m). */
   ledgeWarp: 0.4,
   ledgeWarpStep: 113,
+  /**
+   * A mesh coarser than the shape draws its walls in steps, so a level's surface leaves out what
+   * its vertices, `w` m apart, cannot draw: a noise of cell c keeps `keep[0] − keep[1] · w / c` of
+   * itself (0 to 1), a joint counting as a cell of `jointFine` m. Over a spacing of `from` m the
+   * rim is rounder by `round` of the rest, and the upper bed's slope longer and less ragged by
+   * 1 / `ease` of it, and paler as it lies flatter, by 1 / `pale`.
+   */
+  soft: { keep: [1.6, 2] as const, jointFine: 34, from: 6, round: 0.6, ease: 5, pale: 22 },
+  /**
+   * Where rock shows (`formsLook`). On the cap: whole within the first distance of a rim or of
+   * the upper bed's slope, gone at the second (m in from it).
+   */
+  capRock: [8, 48] as const,
+  /**
+   * On the skirt: rock is whole to the first point and gone at the second, each a share of the
+   * slope's length and of the tail's; the sand rises up the gullies and sinks on the ribs by the
+   * first of `sandWander`, and wanders by the second over some 130 m (m along the slope).
+   */
+  skirtRock: [
+    [0.8, 0],
+    [1, 0.5],
+  ] as const,
+  sandWander: [46, 34] as const,
   /** The coarse surface: drawn in from the walls, its walls' rise per meter, its cap lowered. */
   inset: 60,
   coarseWall: 3,
@@ -96,6 +119,7 @@ const W = {
   slope: 21,
   tail: 22,
   run: 23,
+  extent: 24,
 } as const;
 
 /** A form as the shape reads it, on its cube face. */
@@ -173,6 +197,13 @@ export function packForms(forms: readonly FormShape[], ox: number, oy: number): 
     out[o + W.slope] = f.slope;
     out[o + W.tail] = f.tail;
     out[o + W.run] = f.run;
+    let far = 0;
+    for (let q = 0; q < f.outline.length; q += 2) {
+      const [x, y] = [f.outline[q]!, f.outline[q + 1]!];
+      far = Math.max(far, x * x + y * y);
+    }
+    // No point of the outline lies farther from the center (rounded up in float32).
+    out[o + W.extent] = Math.sqrt(far) + 0.01;
     out.set(f.outline, at);
     at += f.outline.length;
   });
@@ -284,10 +315,10 @@ const bedded = (z: number) => z + S.bed * wave(z / S.bedStep);
 
 /** At most this much (m) the wall's noise draws the outline in or out, times the flute's share. */
 const CUT = 0.3 * (S.flute[0] + S.flute[1]) + S.flute[2] + S.joint;
-/** The drawn surface at most at the `near` found last (m over the plane of the beds' contact). */
-function bound(w: Float32Array, o: number): number {
+/** The drawn surface at most, `d` m or more from the outline (m over the beds' contact). */
+function bound(w: Float32Array, o: number, d: number): number {
   const foot =
-    near.d -
+    d -
     CUT * w[o + W.flute]! -
     3.7 * w[o + W.benchWidth]! -
     w[o + W.bench]! * S.lowerRun -
@@ -296,71 +327,117 @@ function bound(w: Float32Array, o: number): number {
   return S.cone[0] + 1.3 * S.cone[1] + S.ledge - fall(foot, w[o + W.slope]!, w[o + W.tail]!);
 }
 
+/** The spacing (m) of the mesh the forms are read for; 0 for the shape itself (`FORM_SHAPE.soft`). */
+let spacing = 0;
+/** What a noise of cell `c` m keeps of itself on that mesh. */
+const kept = (c: number) => clamp(S.soft.keep[0] - (S.soft.keep[1] * spacing) / c, 0, 1);
+
+/** The cap and the walls are taken alone where they stand over this (m): no skirt reaches it. */
+const SKIRT_TOP = S.cone[0] + 1.3 * S.cone[1] + 24 + S.ledge + 1;
+/** Beyond this distance (m) from the wall's foot the skirt is taken alone: the wall lies under. */
+const WALL_END = 60;
+
+/**
+ * What the form's ground is at the last `formAt`, 0 to 1 (`formsLook`): `LOOK_SAND` where sand
+ * lies on it, 1 where it is all rock.
+ */
+let look = 0;
+/** The share of `formsLook` that says a form is here; the rest says how much of it is rock. */
+export const LOOK_SAND = 0.25;
+const rockLook = (rock: number) => LOOK_SAND + (1 - LOOK_SAND) * rock;
+
 /**
  * The drawn surface of the form at word `o` of `w`, at local meters (x, y) (m over the sea);
  * `NONE` where it stays under the ground `h` by more than the blend.
  */
 function formAt(w: Float32Array, o: number, x: number, y: number, h: number): number {
+  const base = w[o + W.contact]! + w[o + W.gx]! * x + w[o + W.gy]! * y;
+  // The outline lies within its extent: far out the skirt is under the ground whatever it is.
+  const least = Math.sqrt(x * x + y * y) - w[o + W.extent]!;
+  if (bound(w, o, least) + base < h - S.blend) return NONE;
   outline(w, o, x, y);
   const { d, x: mx, y: my } = near;
-  const base = w[o + W.contact]! + w[o + W.gx]! * x + w[o + W.gy]! * y;
-  if (bound(w, o) + base < h - S.blend) return NONE;
+  if (bound(w, o, d) + base < h - S.blend) return NONE;
   const seed = w[o + W.seed]!;
   const flute = w[o + W.flute]!;
   const crease = (cell: number, k: number) => 0.3 - Math.abs(noise(mx / cell, my / cell, seed + k));
-  const cut =
-    S.flute[0] * crease(S.fluteCell[0], 0) +
-    S.flute[1] * crease(S.fluteCell[1], 1) +
-    S.flute[2] * noise(mx / S.fluteCell[2], my / S.fluteCell[2], seed + 2);
-  const crack = Math.abs(noise(mx / S.jointCell, my / S.jointCell, seed + 3));
-  const d1 = d + flute * (cut + S.joint * (1 - step3(0, S.jointWidth, crack)));
+  const rest = Math.max(0, spacing - S.soft.from);
+  const [cell0, cell1, cell2] = S.fluteCell;
+  let cut = S.flute[0] * kept(cell0) * crease(cell0, 0);
+  if (kept(cell1) > 0) cut += S.flute[1] * kept(cell1) * crease(cell1, 1);
+  if (kept(cell2) > 0) cut += S.flute[2] * kept(cell2) * noise(mx / cell2, my / cell2, seed + 2);
   // The skirt lies against the walls without their joints, which stay clefts in the rock.
   const d0 = d + flute * cut;
-  // The cap and the upper wall.
-  const round = w[o + W.round]!;
-  const wide = noise(x / 170, y / 170, seed + 4);
-  const rim = w[o + W.rim]! + w[o + W.crest]! * wide;
-  const tier = w[o + W.tier]!;
-  const upper = S.upperRun * w[o + W.run]!;
-  const lower = S.lowerRun * w[o + W.run]!;
-  let z = rim;
-  if (d1 < 0) {
-    const t = Math.max(0, 1 + d1 / round);
-    z += -round * 0.5 * t * t;
-    z += step3(0, 90, -d1) * (2 + 2.5 * wide + 1.6 * noise(x / 47, y / 47, seed + 5));
-    if (tier > 0) {
-      const back = d1 + w[o + W.setback]! * (1 + 0.6 * wide);
-      z = Math.max(z, rim + Math.min(tier, -1.3 * back) + 1.5 * wide);
-    }
-  } else z = bedded(rim - round * 0.5 - d1 / upper);
-  // The bench and the lower wall.
   const ledge = noise(mx / 150, my / 150, seed + 6);
   const step = w[o + W.benchWidth]! * Math.max(0, 1 + 2.2 * ledge);
-  const d2 = d1 - step;
   const bench = w[o + W.bench]!;
-  z = Math.max(z, d2 < 0 ? bench - 0.12 * Math.max(d2, -60) : bedded(bench - d2 / lower));
-  // The skirt.
-  const gully =
-    noise(mx / S.gullyCell[0], my / S.gullyCell[0], seed + 7) +
-    0.4 * noise(mx / S.gullyCell[1], my / S.gullyCell[1], seed + 8);
+  const lower = S.lowerRun * w[o + W.run]!;
   const foot = d0 - step - bench * lower;
+  let z = NONE;
+  look = 1;
+  if (foot < WALL_END) {
+    // The cap and the upper wall.
+    const cleft = S.joint * kept(S.soft.jointFine);
+    let d1 = d0;
+    if (cleft > 0) {
+      const crack = Math.abs(noise(mx / S.jointCell, my / S.jointCell, seed + 3));
+      d1 += flute * cleft * (1 - step3(0, S.jointWidth, crack));
+    }
+    const round = w[o + W.round]! + S.soft.round * rest;
+    const wide = noise(x / 170, y / 170, seed + 4);
+    const rim = w[o + W.rim]! + w[o + W.crest]! * wide;
+    const tier = w[o + W.tier]!;
+    if (d1 < 0) {
+      const t = Math.max(0, 1 + d1 / round);
+      z = rim - round * 0.5 * t * t;
+      z += step3(0, 90, -d1) * (2 + 2.5 * wide + 1.6 * noise(x / 47, y / 47, seed + 5));
+      let rock = 1 - step3(S.capRock[0] + 0.5 * rest, S.capRock[1] + 0.5 * rest, -d1);
+      if (tier > 0) {
+        const back = d + (d1 - d) / (1 + rest / S.soft.ease) + w[o + W.setback]! * (1 + 0.6 * wide);
+        // The upper bed's own slope, round its middle, from its foot (back = 0) to its rim.
+        const middle = back + tier / 2.6;
+        const rise = Math.min(tier, 0.5 * tier - (1.3 / (1 + rest / S.soft.ease)) * middle);
+        z = Math.max(z, rim + rise + 1.5 * wide);
+        const off = Math.abs(middle) - tier / 2.6;
+        rock = Math.max(
+          rock,
+          (1 - step3(S.capRock[0] + 0.5 * rest, S.capRock[1] + 0.5 * rest, off)) /
+            (1 + rest / S.soft.pale),
+        );
+      }
+      look = rockLook(rock);
+    } else z = bedded(rim - round * 0.5 - d1 / (S.upperRun * w[o + W.run]!));
+    // The bench and the lower wall.
+    const d2 = d1 - step;
+    z = Math.max(z, d2 < 0 ? bench - 0.12 * Math.max(d2, -60) : bedded(bench - d2 / lower));
+    if (z > SKIRT_TOP) return z + base;
+  }
+  // The skirt.
+  const broad = noise(mx / S.gullyCell[0], my / S.gullyCell[0], seed + 7);
+  let gully = broad;
+  const fine = 0.4 * kept(S.gullyCell[1]);
+  if (fine > 0) gully += fine * noise(mx / S.gullyCell[1], my / S.gullyCell[1], seed + 8);
+  const slope = w[o + W.slope]!;
+  const tail = w[o + W.tail]!;
   const run = foot + S.gully * step3(-20, 90, foot) * gully;
   // The cones lie against the wall and are gone where the apron begins.
-  const out = 1 - step3(0, w[o + W.slope]! + 0.5 * w[o + W.tail]!, foot);
+  const out = 1 - step3(0, slope + 0.5 * tail, foot);
   const cone = out * (S.cone[0] + S.cone[1] * noise(mx / 74, my / 74, seed + 9));
-  let k = cone - Math.max(-24, fall(run, w[o + W.slope]!, w[o + W.tail]!));
-  const bare = step3(-0.25, 0.3, noise(mx / 130, my / 130, seed + 10)) * step3(0, 40, foot);
+  let k = cone - Math.max(-24, fall(run, slope, tail));
+  const patch = noise(mx / 130, my / 130, seed + 10);
+  const bare = step3(-0.25, 0.3, patch) * step3(0, 40, foot);
   k +=
     bare *
     S.ledge *
     wave(k / S.ledgeStep + S.ledgeWarp * wave(k / S.ledgeWarpStep)) *
-    step3(
-      5,
-      60,
-      fall(run + 60, w[o + W.slope]!, w[o + W.tail]!) -
-        fall(run - 60, w[o + W.slope]!, w[o + W.tail]!),
-    );
-  return Math.max(z, k) + base;
+    step3(5, 60, fall(run + 60, slope, tail) - fall(run - 60, slope, tail));
+  if (k > z) {
+    const [from, to] = S.skirtRock;
+    const at = foot + S.sandWander[0] * broad - S.sandWander[1] * patch;
+    look = rockLook(1 - step3(from[0] * slope + from[1] * tail, to[0] * slope + to[1] * tail, at));
+    z = k;
+  }
+  return z + base;
 }
 
 /** The coarse surface: under `formAt` everywhere, and smooth at the data's spacing. */
@@ -380,6 +457,19 @@ function coarseAt(w: Float32Array, o: number, x: number, y: number): number {
   );
 }
 
+/** `formsLook` at the last `withForms`. */
+let shown = 0;
+
+/**
+ * What the ground is at samples (fx, fy), for its paint: 0 off the forms, `LOOK_SAND` where a
+ * form's ground is sand and 1 where it is rock, easing between them. `h` is the ground without
+ * its forms there.
+ */
+export function formsLook(w: Float32Array, h: number, fx: number, fy: number, mesh = 0): number {
+  withForms(w, h, fx, fy, mesh);
+  return shown;
+}
+
 /** The higher of two grounds, blended within `FORM_SHAPE.blend` m; the ground itself below that. */
 function over(h: number, z: number): number {
   const b = S.blend;
@@ -387,8 +477,12 @@ function over(h: number, z: number): number {
   return Math.max(h, z) + (t * t) / (4 * b);
 }
 
-/** The ground `h` at samples (fx, fy) of the data tile with its forms on it. */
-export function withForms(w: Float32Array, h: number, fx: number, fy: number): number {
+/**
+ * The ground `h` at samples (fx, fy) of the data tile with its forms on it, as a mesh of `mesh` m
+ * between its vertices draws them (0: the shape itself, which the finest levels draw).
+ */
+export function withForms(w: Float32Array, h: number, fx: number, fy: number, mesh = 0): number {
+  spacing = mesh;
   return raise(w, h, fx, fy, false);
 }
 /** `withForms` with the coarse surface: what the level-6 data and the coarser carry. */
@@ -398,6 +492,7 @@ export function withCoarseForms(w: Float32Array, h: number, fx: number, fy: numb
 function raise(w: Float32Array, h: number, fx: number, fy: number, coarse: boolean): number {
   const count = w[0]!;
   let out = h;
+  shown = 0;
   for (let k = 0; k < count; k++) {
     const o = 1 + k * FORM_WORDS;
     const du = fx - w[o]!;
@@ -406,7 +501,13 @@ function raise(w: Float32Array, h: number, fx: number, fy: number, coarse: boole
     const y = w[o + W.jyx]! * du + w[o + W.jyy]! * dv;
     const reach = w[o + W.reach]!;
     if (x * x + y * y >= reach * reach) continue;
-    out = over(out, coarse ? coarseAt(w, o, x, y) : formAt(w, o, x, y, out));
+    if (coarse) {
+      out = over(out, coarseAt(w, o, x, y));
+      continue;
+    }
+    const z = formAt(w, o, x, y, out);
+    if (z > out - S.blend) shown += (look - shown) * step3(-S.blend, S.blend, z - out);
+    out = over(out, z);
   }
   return out;
 }
@@ -416,7 +517,8 @@ function raise(w: Float32Array, h: number, fx: number, fy: number, coarse: boole
  * is left at samples (fx, fy): none on a form, all of it off one. `h` is the ground with its
  * forms there.
  */
-export function formsKeep(w: Float32Array, h: number, fx: number, fy: number): number {
+export function formsKeep(w: Float32Array, h: number, fx: number, fy: number, mesh = 0): number {
+  spacing = mesh;
   const count = w[0]!;
   let top = NONE;
   for (let k = 0; k < count; k++) {
@@ -498,8 +600,32 @@ fn fmStep(a: f32, b: f32, x: f32) -> f32 {
   let t = clamp((x - a) / (b - a), 0.0, 1.0);
   return t * t * (3.0 - 2.0 * t);
 }
-struct FormNear { d: f32, m: vec2f }
-// The distance to the outline (negative inside) and the point the noise is read at (outline).
+struct FormNear { d: f32, m: vec2f, n: vec2f, u: vec2f, v: vec2f }
+// The outline is most of a form's cost. A host that asks round a point keeps what it found there
+// (fmMode 1) and moves it to the points beside it (fmMode 2), a few meters off: both by their
+// rise there. 0: every point its own.
+struct FormKept { near: FormNear, p: vec2f, on: bool }
+const FM_KEPT = 32u;
+var<private> fmMode: u32 = 0u;
+var<private> fmKept1: array<FormKept, FM_KEPT>;
+fn fmNear(b: u32, o: u32, k: u32, p: vec2f) -> FormNear {
+  if (k < FM_KEPT) {
+    if (fmMode == 1u) {
+      let near = fmOutline(b, o, p);
+      fmKept1[k] = FormKept(near, p, true);
+      return near;
+    }
+    if (fmMode == 2u && fmKept1[k].on) {
+      let c = fmKept1[k];
+      let step1 = p - c.p;
+      let m = c.near.m + vec2f(dot(c.near.u, step1), dot(c.near.v, step1));
+      return FormNear(c.near.d + dot(step1, c.near.n), m, c.near.n, c.near.u, c.near.v);
+    }
+  }
+  return fmOutline(b, o, p);
+}
+// The distance to the outline (negative inside), the point the noise is read at (outline),
+// and how they change with p: the distance's rise n, the point's x by u and its y by v.
 fn fmOutline(b: u32, o: u32, p: vec2f) -> FormNear {
   let n = u32(${w('count')});
   let at = b + u32(${w('at')});
@@ -507,26 +633,40 @@ fn fmOutline(b: u32, o: u32, p: vec2f) -> FormNear {
   var inside = false;
   var sw = 0.0;
   var sq = vec2f(0.0);
+  var near = vec2f(0.0);
+  var edge = vec2f(0.0);
+  var rise = vec2f(0.0);
+  var turn = vec3f(0.0);
   var a = vec2f(${read}(at + 2u * n - 2u), ${read}(at + 2u * n - 1u));
   for (var k = 0u; k < n; k++) {
     let c = vec2f(${read}(at + 2u * k), ${read}(at + 2u * k + 1u));
     let e = c - a;
     let r = p - a;
-    let t = clamp((r.x * e.x + r.y * e.y) / (e.x * e.x + e.y * e.y), 0.0, 1.0);
+    let inv = 1.0 / (e.x * e.x + e.y * e.y);
+    let along = (r.x * e.x + r.y * e.y) * inv;
+    let t = clamp(along, 0.0, 1.0);
     let q = a + e * t - p;
     let d2 = q.x * q.x + q.y * q.y;
-    best = min(best, d2);
+    if (d2 < best) { best = d2; near = -q; edge = e; }
     let i = 1.0 / (d2 + 1.0);
     let wt = i * i * i;
     sw += wt;
     sq += wt * q;
+    let g = 6.0 * i * wt;
+    rise += g * q;
+    turn += g * q.xxy * q.xyy + select(0.0, wt * inv, along == t) * e.xxy * e.xyy;
     if ((a.y > p.y) != (c.y > p.y)) {
-      if (p.x < e.x * (p.y - a.y) / e.y + a.x) { inside = !inside; }
+      if ((r.x * e.y < e.x * r.y) == (e.y > 0.0)) { inside = !inside; }
     }
     a = c;
   }
   let d = sqrt(best);
-  return FormNear(select(d, -d, inside), p + 0.75 * (sq / sw));
+  // Counterclockwise: outward is to the right of an edge.
+  let out1 = select(near * select(1.0, -1.0, inside) / max(d, 1e-6), vec2f(edge.y, -edge.x) / length(edge), d < 0.01);
+  let mean = 0.75 / sw * (sq / sw);
+  let u = vec2f(0.25, 0.0) + 0.75 / sw * turn.xy - mean.x * rise;
+  let v = vec2f(0.0, 0.25) + 0.75 / sw * turn.yz - mean.y * rise;
+  return FormNear(select(d, -d, inside), p + 0.75 * (sq / sw), out1, u, v);
 }
 fn fmFall(x: f32, slope: f32, tail: f32) -> f32 {
   let t = x - slope;
@@ -589,55 +729,93 @@ fn fmBound(o: u32, d: f32) -> f32 {
   if (foot <= 0.0) { return 1e6; }
   return ${f(S.cone[0] + 1.3 * S.cone[1] + S.ledge)} - fmFall(foot, ${w('slope')}, ${w('tail')});
 }
-fn fmForm(b: u32, o: u32, p: vec2f, h: f32) -> f32 {
-  let at = fmOutline(b, o, p);
+// formAt's look, and formsLook at the last withForms.
+var<private> fmOwn: f32;
+var<private> fmLook: f32;
+fn fmRock(rock: f32) -> f32 { return ${f(LOOK_SAND)} + ${f(1 - LOOK_SAND)} * rock; }
+// The spacing (m) of the mesh the forms are read for; 0 for the shape itself.
+var<private> fmSpacing: f32 = 0.0;
+fn fmKept(c: f32) -> f32 { return clamp(${f(S.soft.keep[0])} - ${f(S.soft.keep[1])} * fmSpacing / c, 0.0, 1.0); }
+fn fmForm(b: u32, o: u32, k: u32, p: vec2f, h: f32) -> f32 {
   let base = ${w('contact')} + ${w('gx')} * p.x + ${w('gy')} * p.y;
+  if (fmBound(o, length(p) - ${w('extent')}) + base < h - ${f(S.blend)}) { return ${f(NONE)}; }
+  let at = fmNear(b, o, k, p);
   if (fmBound(o, at.d) + base < h - ${f(S.blend)}) { return ${f(NONE)}; }
   let m = at.m;
   let seed = u32(${w('seed')});
-  let cut = ${f(S.flute[0])} * (0.3 - abs(${n2('m', S.fluteCell[0], 0)})) + ${f(S.flute[1])} * (0.3 - abs(${n2('m', S.fluteCell[1], 1)})) + ${f(S.flute[2])} * ${n2('m', S.fluteCell[2], 2)};
-  let crack = abs(${n2('m', S.jointCell, 3)});
-  let d1 = at.d + ${w('flute')} * (cut + ${f(S.joint)} * (1.0 - fmStep(0.0, ${f(S.jointWidth)}, crack)));
-  let d0 = at.d + ${w('flute')} * cut;
-  let round1 = ${w('round')};
-  let wide = ${n2('p', 170, 4)};
-  let rim = ${w('rim')} + ${w('crest')} * wide;
-  let tier = ${w('tier')};
-  let upper = ${f(S.upperRun)} * ${w('run')};
-  let lower = ${f(S.lowerRun)} * ${w('run')};
-  var z = rim;
-  if (d1 < 0.0) {
-    let t = max(0.0, 1.0 + d1 / round1);
-    z += -round1 * 0.5 * t * t;
-    z += fmStep(0.0, 90.0, -d1) * (2.0 + 2.5 * wide + 1.6 * ${n2('p', 47, 5)});
-    if (tier > 0.0) {
-      let back = d1 + ${w('setback')} * (1.0 + 0.6 * wide);
-      z = max(z, rim + min(tier, -1.3 * back) + 1.5 * wide);
-    }
-  } else { z = fmBedded(rim - round1 * 0.5 - d1 / upper); }
+  let flute = ${w('flute')};
+  let rest = max(0.0, fmSpacing - ${f(S.soft.from)});
+  var cut = ${f(S.flute[0])} * fmKept(${f(S.fluteCell[0])}) * (0.3 - abs(${n2('m', S.fluteCell[0], 0)}));
+  let keep1 = fmKept(${f(S.fluteCell[1])});
+  if (keep1 > 0.0) { cut += ${f(S.flute[1])} * keep1 * (0.3 - abs(${n2('m', S.fluteCell[1], 1)})); }
+  let keep2 = fmKept(${f(S.fluteCell[2])});
+  if (keep2 > 0.0) { cut += ${f(S.flute[2])} * keep2 * ${n2('m', S.fluteCell[2], 2)}; }
+  let d0 = at.d + flute * cut;
   let step1 = ${w('benchWidth')} * max(0.0, 1.0 + 2.2 * ${n2('m', 150, 6)});
-  let d2 = d1 - step1;
   let bench = ${w('bench')};
-  z = max(z, select(fmBedded(bench - d2 / lower), bench - 0.12 * max(d2, -60.0), d2 < 0.0));
-  let gully = ${n2('m', S.gullyCell[0], 7)} + 0.4 * ${n2('m', S.gullyCell[1], 8)};
+  let lower = ${f(S.lowerRun)} * ${w('run')};
   let foot = d0 - step1 - bench * lower;
-  let run = foot + ${f(S.gully)} * fmStep(-20.0, 90.0, foot) * gully;
+  var z = ${f(NONE)};
+  fmOwn = 1.0;
+  if (foot < ${f(WALL_END)}) {
+    let cleft = ${f(S.joint)} * fmKept(${f(S.soft.jointFine)});
+    var d1 = d0;
+    if (cleft > 0.0) {
+      d1 += flute * cleft * (1.0 - fmStep(0.0, ${f(S.jointWidth)}, abs(${n2('m', S.jointCell, 3)})));
+    }
+    let round1 = ${w('round')} + ${f(S.soft.round)} * rest;
+    let wide = ${n2('p', 170, 4)};
+    let rim = ${w('rim')} + ${w('crest')} * wide;
+    let tier = ${w('tier')};
+    if (d1 < 0.0) {
+      let t = max(0.0, 1.0 + d1 / round1);
+      z = rim - round1 * 0.5 * t * t;
+      z += fmStep(0.0, 90.0, -d1) * (2.0 + 2.5 * wide + 1.6 * ${n2('p', 47, 5)});
+      var rock = 1.0 - fmStep(${f(S.capRock[0])} + 0.5 * rest, ${f(S.capRock[1])} + 0.5 * rest, -d1);
+      if (tier > 0.0) {
+        let back = at.d + (d1 - at.d) / (1.0 + rest / ${f(S.soft.ease)}) + ${w('setback')} * (1.0 + 0.6 * wide);
+        let middle = back + tier / 2.6;
+        z = max(z, rim + min(tier, 0.5 * tier - 1.3 / (1.0 + rest / ${f(S.soft.ease)}) * middle) + 1.5 * wide);
+        let off = abs(middle) - tier / 2.6;
+        rock = max(rock, (1.0 - fmStep(${f(S.capRock[0])} + 0.5 * rest, ${f(S.capRock[1])} + 0.5 * rest, off)) / (1.0 + rest / ${f(S.soft.pale)}));
+      }
+      fmOwn = fmRock(rock);
+    } else { z = fmBedded(rim - round1 * 0.5 - d1 / (${f(S.upperRun)} * ${w('run')})); }
+    let d2 = d1 - step1;
+    z = max(z, select(fmBedded(bench - d2 / lower), bench - 0.12 * max(d2, -60.0), d2 < 0.0));
+    if (z > ${f(SKIRT_TOP)}) { return z + base; }
+  }
+  let broad = ${n2('m', S.gullyCell[0], 7)};
+  var gully = broad;
+  let fine1 = 0.4 * fmKept(${f(S.gullyCell[1])});
+  if (fine1 > 0.0) { gully += fine1 * ${n2('m', S.gullyCell[1], 8)}; }
   let slope = ${w('slope')};
   let tail = ${w('tail')};
+  let run = foot + ${f(S.gully)} * fmStep(-20.0, 90.0, foot) * gully;
   let out1 = 1.0 - fmStep(0.0, slope + 0.5 * tail, foot);
   let cone = out1 * (${f(S.cone[0])} + ${f(S.cone[1])} * ${n2('m', 74, 9)});
   let k0 = cone - max(-24.0, fmFall(run, slope, tail));
-  let bare = fmStep(-0.25, 0.3, ${n2('m', 130, 10)}) * fmStep(0.0, 40.0, foot);
+  let patch1 = ${n2('m', 130, 10)};
+  let bare = fmStep(-0.25, 0.3, patch1) * fmStep(0.0, 40.0, foot);
   let k1 = k0 + bare * ${f(S.ledge)} * fmWave(k0 / ${f(S.ledgeStep)} + ${f(S.ledgeWarp)} * fmWave(k0 / ${f(S.ledgeWarpStep)}))
     * fmStep(5.0, 60.0, fmFall(run + 60.0, slope, tail) - fmFall(run - 60.0, slope, tail));
-  return max(z, k1) + base;
+  if (k1 > z) {
+    let at1 = foot + ${f(S.sandWander[0])} * broad - ${f(S.sandWander[1])} * patch1;
+    fmOwn = fmRock(1.0 - fmStep(${f(S.skirtRock[0][0])} * slope + ${f(S.skirtRock[0][1])} * tail, ${f(S.skirtRock[1][0])} * slope + ${f(S.skirtRock[1][1])} * tail, at1));
+    z = k1;
+  }
+  return z + base;
 }
 // The highest form at the last withForms.
 var<private> fmTop: f32;
 fn withForms(b: u32, h: f32, fx: f32, fy: f32) -> f32 {
   var out1 = h;
   fmTop = ${f(NONE)};
-${loop('    let z = fmForm(b, o, p, out1);\n    fmTop = max(fmTop, z);\n    out1 = fmOver(out1, z);')}
+  fmLook = 0.0;
+${loop(`    let z = fmForm(b, o, k, p, out1);
+    fmTop = max(fmTop, z);
+    if (z > out1 - ${f(S.blend)}) { fmLook += (fmOwn - fmLook) * fmStep(${f(-S.blend)}, ${f(S.blend)}, z - out1); }
+    out1 = fmOver(out1, z);`)}
   return out1;
 }
 // The CPU's formsKeep at the point of the last withForms, which gave h.

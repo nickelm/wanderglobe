@@ -13,7 +13,7 @@ import { TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '../core/tiles';
 import type { TileKey } from '../core/tiles';
 import type { Vec3d } from '../core/vec3d';
 import { highBandWeight } from './edits/stack';
-import { formsKeep, withForms } from './forms/formShape';
+import { formsKeep, formsLook, withForms } from './forms/formShape';
 
 /** A data tile's heights: TILE_STRIDE² physical heights (m), border included. */
 export interface TileHeights {
@@ -48,19 +48,28 @@ const WY = [0, 0, 0, 0];
  * where the borders beyond the corner differ; at a sample it reads that sample alone.
  *
  * Where a big form stands (`TileHeights.forms`, WP-2.155) the samples hold its coarse surface,
- * and the height is the form's own, over it.
+ * and the height is the form's own, over it, as a mesh of `mesh` m between its vertices draws it
+ * (`FORM_SHAPE.soft`; 0 the form itself).
  */
-export function dataHeight(data: TileHeights, fx: number, fy: number): number {
+export function dataHeight(data: TileHeights, fx: number, fy: number, mesh = 0): number {
   const h = sampledHeight(data, fx, fy);
-  return data.forms ? withForms(data.forms, h, fx, fy) : h;
+  return data.forms ? withForms(data.forms, h, fx, fy, mesh) : h;
 }
 
 /**
  * The share of the ground's own small relief (the render detail, the fine relief, its stamps) at
  * fractional sample coordinates: 1 but on a big form, whose shape has its own.
  */
-export function smallRelief(data: TileHeights, fx: number, fy: number): number {
-  return data.forms ? formsKeep(data.forms, dataHeight(data, fx, fy), fx, fy) : 1;
+export function smallRelief(data: TileHeights, fx: number, fy: number, mesh = 0): number {
+  return data.forms ? formsKeep(data.forms, dataHeight(data, fx, fy, mesh), fx, fy, mesh) : 1;
+}
+
+/**
+ * What the ground is at fractional sample coordinates, for its paint: 0 off the big forms, more
+ * where one's sand and rock lie (`formsLook`).
+ */
+export function formLook(data: TileHeights, fx: number, fy: number, mesh = 0): number {
+  return data.forms ? formsLook(data.forms, sampledHeight(data, fx, fy), fx, fy, mesh) : 0;
 }
 
 /** `dataHeight` through the samples alone, under any big form: what the small relief rises by. */
