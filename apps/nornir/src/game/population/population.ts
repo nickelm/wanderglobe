@@ -46,6 +46,7 @@ import {
   keyOf,
   KNOWN_HAND,
   MADE,
+  NO_SPELL,
   PLAYED,
   RETIRED,
   SHOWN,
@@ -74,6 +75,9 @@ import type { Activity } from './numbers';
 import { Pasts } from './past';
 import { Places, RESTING, TRAVELING } from './places';
 import { metersBetween, waysFrom } from './region';
+import { Magic, MAGIC } from './resonance';
+import type { Casters, MagicSave, MagicTuning, SpellView } from './resonance';
+import { FORM_OF, FORMS } from './spells';
 import type { Direction, Region } from './region';
 
 export interface Query {
@@ -113,6 +117,13 @@ export type Command =
   | { do: 'unretire'; hero: string }
   /** Goes back to a flag: searches with no flag named look round this one first. */
   | { do: 'return'; flag: number }
+  /**
+   * Trainers of a side, the player's if none is named, begin to teach a spell that was lost or is
+   * another side's; the hero in the player's hand is the first to learn it, if it is of their form.
+   */
+  | { do: 'recover'; spell: string; side?: number }
+  /** They cease to teach it: who knows it keeps it until they choose another. */
+  | { do: 'forget'; spell: string; side?: number }
   | { do: 'pass'; hours: number };
 
 export interface HeroView {
@@ -131,13 +142,15 @@ export interface HeroView {
   status: 'free' | 'shown' | 'followed' | 'played' | 'dead' | 'retired';
   followed: boolean;
   order?: Order;
+  /** The spell a caster lives by: the id of one of `spells`. */
+  spell?: string;
 }
 
 /** What became of someone held, in the roll, in view or followed, while time passed. */
 export interface Fate {
   hero: string;
   hour: number;
-  what: 'fell' | 'stopped' | 'rose';
+  what: 'fell' | 'stopped' | 'rose' | 'learned';
   level: number;
   cell: number;
   followed: boolean;
@@ -170,15 +183,18 @@ export interface Options {
   tickHours?: number;
   /** Adventurers per inhabitant. */
   share?: number;
+  /** Numbers of the spells' laws, where they are not `MAGIC`'s. */
+  magic?: Partial<MagicTuning>;
 }
 
-export const POPULATION_VERSION = 1;
+export const POPULATION_VERSION = 2;
 export interface PopulationSave {
   v: typeof POPULATION_VERSION;
   seed: string;
   side: number;
   tickHours: number;
   share: number;
+  magic: Partial<MagicTuning>;
   hour: number;
   best: number;
   focus: number;
@@ -189,6 +205,7 @@ export interface PopulationSave {
   heroes: Record<string, ArrayBufferView>;
   ledger: Record<string, ArrayLike<number>>;
   lives: [number, ReturnType<Lives['begin']>][];
+  spells: MagicSave;
   roll: number[];
   view: number[];
 }
@@ -224,6 +241,7 @@ export class Population {
   readonly places: Places;
   readonly pasts: Pasts;
   readonly laws: Laws;
+  protected readonly magic: Magic;
   /** 1 for a camp that is cleared, `camps.each` to a cell. */
   protected readonly camps: Uint8Array;
   protected roll: number[] = [];
@@ -236,13 +254,14 @@ export class Population {
   readonly side: number;
   readonly tickHours: number;
   private readonly share: number;
+  private readonly tuned: Partial<MagicTuning>;
 
   constructor(
     readonly region: Region,
     options: Options,
     saved?: PopulationSave,
   ) {
-    const { side, seed = region.seed, tickHours = POPULATION.tickHours, share = POPULATION.share } = options; // prettier-ignore
+    const { side, seed = region.seed, tickHours = POPULATION.tickHours, share = POPULATION.share, magic = {} } = options; // prettier-ignore
     if (!region.sides[side]) throw new RangeError(`population: no side ${side}`);
     if (!Number.isInteger(tickHours) || tickHours < 1 || tickHours > 72)
       throw new RangeError(`population: a tick of ${tickHours} hours`);
@@ -250,12 +269,14 @@ export class Population {
     this.side = side;
     this.tickHours = tickHours;
     this.share = share;
+    this.tuned = { ...magic };
     this.lots = new Lots(seed);
     this.laws = lawsOf(region, tickHours / 24);
     this.field = new Field(region, this.laws, share);
     this.reached = new Uint8Array(region.cells.length);
     this.camps = new Uint8Array(region.cells.length * POPULATION.camps.each);
     this.heroes = saved ? Heroes.load(saved.heroes) : new Heroes();
+    this.magic = this.magicOf({ ...MAGIC, ...magic });
     this.places = new Places(region, this.heroes, this.lots);
     this.ledger = new Ledger(region, (d) => this.wordsOf(d));
     this.pasts = new Pasts(region, this.heroes, this.ledger, this.lots, this.laws);
@@ -273,6 +294,7 @@ export class Population {
       this.field.free.set(saved.free);
       this.field.held.set(saved.held);
       this.camps.set(saved.camps);
+      this.magic.load(saved.spells);
       this.ledger.load(saved.ledger);
       for (const [i, life] of saved.lives) this.lives.of.set(i, structuredClone(life));
       this.roll = [...saved.roll];
@@ -286,6 +308,12 @@ export class Population {
     }
     this.hour = -24 * POPULATION.warmUpDays;
     this.field.settle(rng(seed, 'population-field').fork('start'));
+    this.magic.enter(
+      rng(seed, 'population-spells').fork('start'),
+      this.casters(),
+      this.casters(true),
+    );
+    this.magic.resound(1);
     this.pass(24 * POPULATION.warmUpDays + POPULATION.startHour);
     const start = region.sides[side].start;
     // The game opens at the side's start; there is something to come back to before anyone is left.
@@ -301,6 +329,10 @@ export class Population {
   /** A cell's strata: free and held. Read only. */
   get census(): { strata: number; free: Int32Array; held: Int32Array } {
     return this.field;
+  }
+  /** Every spell there is here, known or lost, with its users and its resonance. */
+  spells(): SpellView[] {
+    return this.magic.views();
   }
   /** Every deed a hero may claim or has claimed, with those who have. */
   deeds(): (Deed & { claimants: string[] })[] {
@@ -361,6 +393,9 @@ export class Population {
         if (!this.flags[c.flag]) return no('there is no such flag');
         this.focus = c.flag;
         return { ok: true, flag: c.flag };
+      case 'recover':
+      case 'forget':
+        return this.teach(c.spell, c.side ?? this.side, c.do === 'recover');
       case 'pass': {
         if (!Number.isInteger(c.hours) || c.hours < 1) return no('time passes in whole hours');
         const ticks = this.pass(c.hours);
@@ -491,6 +526,9 @@ export class Population {
     const { field, hour } = this;
     const days = this.tickHours / 24;
     const r = rng(this.seed, 'population-field').fork(String(Math.round(hour / this.tickHours)));
+    const spells = rng(this.seed, 'population-spells').fork(
+      String(Math.round(hour / this.tickHours)),
+    );
     const report = field.report(hour);
     // What was done in the hours before the tick was done where people were.
     this.camp(r, days, report);
@@ -499,8 +537,72 @@ export class Population {
     );
     for (let i = 0; i < this.heroes.count; i++)
       if (this.heroes.status[i] <= SHOWN) this.live(i, hour, days, report);
+    const casters = this.casters();
+    this.magic.thin(spells, casters);
+    this.magic.study(spells, days, casters);
+    for (let i = 0; i < this.heroes.count; i++)
+      if (this.goesToTrainers(i) && this.magic.studyOne(i, hour, days) && this.heroes.isHeld(i))
+        this.tell(i, hour, 'learned');
     field.arrive(r, days, hour <= 0, report);
+    this.magic.enter(spells, this.casters(), casters);
+    this.magic.resound();
     return report;
+  }
+
+  protected magicOf(tuning: MagicTuning): Magic {
+    return new Magic(this.region, this.heroes, this.lots, rng(this.seed, 'spells'), tuning);
+  }
+  /** The strangers who cast, by side, form and cell; or none of them, in the same shape. */
+  private casters(none = false): Casters {
+    const { free, known } = this.field;
+    return this.region.sides.map((_, side) =>
+      FORMS.map((_f, form) =>
+        this.region.cells.map((_c, cell) => {
+          let n = 0;
+          if (!none)
+            for (let role = 0; role < CLASS_COUNT; role++)
+              for (let b = 0; b < BANDS && FORM_OF[role] === form; b++) {
+                const at = this.index(cell, stratumOf(side, role, b));
+                n += free[at] - known[at];
+              }
+          return n;
+        }),
+      ),
+    );
+  }
+  /** The strangers of a side who cast a form, by their keys. */
+  private castersOf(side: number, form: number): number[] {
+    const out: number[] = [];
+    for (let cell = 0; cell < this.region.cells.length; cell++)
+      for (let role = 0; role < CLASS_COUNT; role++)
+        for (let b = 0; b < BANDS && FORM_OF[role] === form; b++) {
+          const stratum = stratumOf(side, role, b);
+          const { free, known } = this.field;
+          const at = this.index(cell, stratum);
+          for (const slot of this.heroes.unseen(cell, stratum, free[at] - known[at]))
+            out.push(keyOf(cell, stratum, slot));
+        }
+    return out;
+  }
+  /** Those in the player's hand choose for themselves, and those at rest or at a trade learn nothing. */
+  private goesToTrainers(i: number): boolean {
+    const s = this.heroes.status[i];
+    return s <= SHOWN || (s === FOLLOWED && this.lives.of.get(i)!.order === 'adventure');
+  }
+  private teach(spell: string, side: number, on: boolean): Result {
+    const why = this.magic.teach(spell, side, on);
+    if (why !== undefined) return no(why);
+    const i = this.played();
+    const k = this.magic.find(spell);
+    if (
+      on &&
+      i >= 0 &&
+      side === this.side &&
+      FORM_OF[this.heroes.role(i)] === this.magic.spells[k].form
+    )
+      // prettier-ignore
+      this.heroes.spell[i] = k;
+    return { ok: true };
   }
 
   /** One tick for someone with a record, by the law and in the order of the strangers' (`Field.tick`). */
@@ -800,7 +902,12 @@ export class Population {
     return chosen.map((m, k) => {
       let i = m.hero;
       if (i < 0) {
+        // Their spell first: the line it is dealt over is that of the strangers, them among it.
+        const strangers = (side: number, form: number): number[] => this.castersOf(side, form);
+        const tick = Math.floor(this.hour / this.tickHours);
+        const spell = this.magic.meet(m.key, m.stratum, tick, strangers);
         i = h.add(m.cell, m.stratum, m.slot, m.level, this.hour);
+        h.spell[i] = spell;
         // They were one of the free all along; now they have a name.
         this.field.known[this.at(i)]++;
         this.stand(i);
@@ -900,6 +1007,7 @@ export class Population {
     const stratum = stratumOf(this.side, CLASSES_OF.indexOf(role), 0);
     const i = h.add(start, stratum, h.nextMade(start, stratum), 1, this.hour);
     h.flags[i] = MADE | KNOWN_HAND;
+    this.magic.begin(i, this.hour);
     // A record begins as free: count it in, then out again into the player's hand.
     this.count(i, 1);
     this.become(i, PLAYED);
@@ -1062,6 +1170,7 @@ export class Population {
       status: STATUS[s],
       followed: (h.flags[i] & STAR) !== 0,
       ...(life && s === FOLLOWED ? { order: life.order } : {}),
+      ...(h.spell[i] !== NO_SPELL ? { spell: this.magic.spells[h.spell[i]].id } : {}),
     };
   }
 
@@ -1075,6 +1184,7 @@ export class Population {
       side: this.side,
       tickHours: this.tickHours,
       share: this.share,
+      magic: { ...this.tuned },
       hour: this.hour,
       best: this.best,
       focus: this.focus,
@@ -1087,6 +1197,7 @@ export class Population {
       lives: [...this.lives.of].map(([i, life]) => [i, structuredClone(life)]),
       roll: [...this.roll],
       view: [...this.view],
+      spells: this.magic.save(),
     };
   }
 

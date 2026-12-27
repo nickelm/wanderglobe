@@ -24,4 +24,8 @@ export type {
   Result,
 } from './population';
 export { metersBetween, regionOf, syntheticRegion } from './region';
-export type { Cell, Direction, Hamlet, Region, Side } from './region';
+export type { Cell, Direction, Hamlet, Region, School, Side } from './region';
+export { MAGIC } from './resonance';
+export type { MagicTuning, SpellView } from './resonance';
+export { FORM_OF, FORMS } from './spells';
+export type { Form } from './spells';

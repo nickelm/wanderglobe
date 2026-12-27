@@ -30,6 +30,9 @@ export const MADE = 4;
 /** Slots from here on belong to the heroes the player makes. */
 export const MADE_SLOTS = 1 << 23;
 
+/** The spell of someone who casts nothing. */
+export const NO_SPELL = 255;
+
 /** Column types; their widths are the record's bytes. */
 const COLUMNS = {
   originCell: Uint16Array,
@@ -46,7 +49,8 @@ const COLUMNS = {
   status: Uint8Array,
   activity: Uint8Array,
   flags: Uint8Array,
-  spare: Uint8Array,
+  /** The spell they live by, `NO_SPELL` for those who cast nothing (`resonance.ts`). */
+  spell: Uint8Array,
 } as const;
 type Column = keyof typeof COLUMNS;
 type Columns = { [K in Column]: InstanceType<(typeof COLUMNS)[K]> };
@@ -119,6 +123,7 @@ export class Heroes {
     return this.columns.activity;
   }
   get flags(): Uint8Array { return this.columns.flags; } // prettier-ignore
+  get spell(): Uint8Array { return this.columns.spell; } // prettier-ignore
 
   key(i: number): number {
     const c = this.columns;
@@ -189,6 +194,7 @@ export class Heroes {
     c.originStratum[i] = stratum;
     c.slot[i] = slot;
     c.level[i] = level;
+    c.spell[i] = NO_SPELL;
     c.moved[i] = -1000000;
     c.first[i] = c.last[i] = hour;
     this.note(i);
