@@ -88,6 +88,7 @@ export function classifyAlignment(al: Alignments): Uint8Array {
     for (let i = o; i < e; i++) {
       const st = al.structure[i]!;
       if (st === STRUCTURE.Tunnel) out[i] = EARTHWORK.Tunnel;
+      else if (st === STRUCTURE.Sea) out[i] = EARTHWORK.Ground;
       else if (st === STRUCTURE.Bridge) out[i] = EARTHWORK.RiverBridge;
       else if (st === STRUCTURE.Arches) out[i] = EARTHWORK.ArchBridge;
       else {

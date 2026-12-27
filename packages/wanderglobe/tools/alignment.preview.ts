@@ -99,6 +99,14 @@ it('aligns the network of a world', async () => {
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: env.SEED ?? '1983' });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const R = params.radius;
+  // Before the graph is read: loading the world moves its settlements ashore (WP-2.202).
+  const load = async () => {
+    const gpu = await testGpu();
+    if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
+    const n = Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
+    return previewWorld(gpu, params, COARSE_RESOLUTION, n, built.graph);
+  };
+  const loaded = env.LOAD ? null : await load();
   let tasks = linkTasks(built.graph, R, { paths: env.PATHS === '1' });
   if (env.NEAR) {
     const near = env.NEAR.split(';').map((q) => {
@@ -135,14 +143,8 @@ it('aligns the network of a world', async () => {
   let index = null as RiverIndex | null;
   let waterVersion = 0;
   const align = async (): Promise<Alignments> => {
-    const gpu = await testGpu();
-    if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
-    const { world, global } = await previewWorld(
-      gpu,
-      params,
-      COARSE_RESOLUTION,
-      Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
-    );
+    if (!loaded) throw new Error('No world: LOAD names a saved record');
+    const { world, global } = loaded;
     const make = (index: RiverIndex, water: 'planned' | undefined) =>
       new TileSynthesizer(global.grid, {
         water,

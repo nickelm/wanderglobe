@@ -3212,7 +3212,7 @@ it('renders preview views', async () => {
   // The coarse pass first: the graph the scene draws its roads and settlements from.
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
-  const { world, global } = await previewWorld(gpu, params, tres, gres);
+  const { world, global } = await previewWorld(gpu, params, tres, gres, built.graph);
   // The named relief on the final world, as the app finds it (WP-2.87); the peaks' tops are read
   // from the tiles where a view needs them (the map, the places).
   finalReliefOf(built.graph, global, params);

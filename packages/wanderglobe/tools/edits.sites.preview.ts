@@ -116,6 +116,7 @@ it('lays out the edits’ benchmark sites', async () => {
       params,
       COARSE_RESOLUTION,
       Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+      built.graph,
     );
     const height = globalMapSampler(global.height, global.n);
     const lith = global.finish.lithology;

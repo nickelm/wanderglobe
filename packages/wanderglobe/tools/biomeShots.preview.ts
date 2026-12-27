@@ -140,6 +140,7 @@ it('lays out the biome reference shots', { timeout: 3_600_000 }, async () => {
     params,
     COARSE_RESOLUTION,
     Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+    built.graph,
   );
   const n = global.n;
   const grid = new CubeGrid(n);

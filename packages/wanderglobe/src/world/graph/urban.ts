@@ -10,7 +10,8 @@
  *   (1 / (1 + 3 × slope) at the rim) and stops short of the sea and lakes on the
  *   coarse grid. The profile is scaled to the disk's area before water cuts it.
  *
- * Draws from rng(seed, "urban"), six numbers per settlement in settlement order.
+ * Draws from rng(seed, "urban"), six numbers per settlement in settlement order, so that
+ * `regrowExtents` can grow again those of settlements that moved (`settlements/ashoreGraph.ts`).
  */
 import * as exact from '../../core/exact';
 import { rng } from '../../core/rng';
@@ -50,6 +51,34 @@ const HARMONIC = 0.16;
 /** Samples along each ray when checking for water. */
 const RAY_STEPS = 6;
 
+/** What the ground does to a polygon's growth; without it, open level land. */
+interface Growth {
+  /** The slope (rise over run) at a direction. */
+  slope(q: Vec3d): number;
+  /** Whether growth ends at a direction. */
+  stops(q: Vec3d): boolean;
+}
+
+/** The roads that leave each settlement cell, as (index of a point on it, class). */
+function leavingRoads(roads: RoadNetwork): Map<number, { to: number; cls: number }[]> {
+  const leaving = new Map<number, { to: number; cls: number }[]>();
+  for (let k = 0; k < roads.count; k++) {
+    const o = roads.offsets[k]!;
+    const e = roads.offsets[k + 1]! - 1;
+    if (e <= o) continue;
+    const step = Math.min(2, e - o);
+    for (const [at, to] of [
+      [roads.cells[o]!, o + step],
+      [roads.cells[e]!, e - step],
+    ] as const) {
+      let l = leaving.get(at);
+      if (!l) leaving.set(at, (l = []));
+      l.push({ to, cls: roads.roadClass[k]! });
+    }
+  }
+  return leaving;
+}
+
 export function urbanExtents(
   ctx: GraphContext,
   s: SettlementList,
@@ -58,32 +87,54 @@ export function urbanExtents(
 ): UrbanExtents {
   const { grid, radius } = ctx;
   const label = ctx.labels.label;
-  const c3 = grid.centers;
-  const r = rng(seed, 'urban');
   const n = s.cells.length;
   const K = URBAN_VERTICES;
   const out: UrbanExtents = { points: new Float64Array(n * K * 3), area: new Float32Array(n) };
-  // Roads leaving each settlement cell: (next cell, class).
-  const leaving = new Map<number, { to: number; cls: number }[]>();
-  for (let k = 0; k < roads.count; k++) {
-    const o = roads.offsets[k]!;
-    const e = roads.offsets[k + 1]! - 1;
-    if (e <= o) continue;
-    const step = Math.min(2, e - o);
-    for (const [at, to] of [
-      [roads.cells[o]!, roads.cells[o + step]!],
-      [roads.cells[e]!, roads.cells[e - step]!],
-    ] as const) {
-      let l = leaving.get(at);
-      if (!l) leaving.set(at, (l = []));
-      l.push({ to, cls: roads.roadClass[k]! });
-    }
-  }
+  const growth = (i: number): Growth => ({
+    slope: (q) => ctx.slope[grid.cellOfDirection(q)]!,
+    stops: (q) => {
+      const c = grid.cellOfDirection(q);
+      return c !== s.cells[i]! && (label[c]! < 0 || ctx.lakeDepth[c]! > 0);
+    },
+  });
+  grow(s, roads, radius, seed, growth, out);
+  return out;
+}
+
+/**
+ * Grows the polygons of the settlements `moved` again, in place, each round its new point with the
+ * unevenness it had. They grow as on open, level land: the coarse grid knows neither the shore nor
+ * the ground at their new places, and the settlements' planner cuts them at the drawn shore itself.
+ */
+export function regrowExtents(
+  s: SettlementList,
+  roads: RoadNetwork,
+  radius: number,
+  seed: WorldSeed,
+  moved: ReadonlySet<number>,
+  out: UrbanExtents,
+): void {
+  const open: Growth = { slope: () => 0, stops: () => false };
+  grow(s, roads, radius, seed, (i) => (moved.has(i) ? open : null), out);
+}
+
+/** Grows the polygons of the settlements that `growth` gives the ground of, the others' draws made too. */
+function grow(
+  s: SettlementList,
+  roads: RoadNetwork,
+  radius: number,
+  seed: WorldSeed,
+  growth: (i: number) => Growth | null,
+  out: UrbanExtents,
+): void {
+  const r = rng(seed, 'urban');
+  const n = s.cells.length;
+  const K = URBAN_VERTICES;
+  const leaving = leavingRoads(roads);
   const p = new Vec3d();
   const east = new Vec3d();
   const north = new Vec3d();
   const q = new Vec3d();
-  const wet = (c: number) => label[c]! < 0 || ctx.lakeDepth[c]! > 0;
   const prof = new Float64Array(K);
   const limit = new Float64Array(K);
   for (let i = 0; i < n; i++) {
@@ -98,10 +149,12 @@ export function urbanExtents(
       a: (r.nextFloat() * HARMONIC) / h,
       phi: r.nextFloat() * 2 * Math.PI,
     }));
+    const ground = growth(i);
+    if (!ground) continue;
     const dirs = (leaving.get(cell) ?? []).map(({ to, cls }) => {
-      const dx = c3[to * 3]! - p.x;
-      const dy = c3[to * 3 + 1]! - p.y;
-      const dz = c3[to * 3 + 2]! - p.z;
+      const dx = roads.points[to * 3]! - p.x;
+      const dy = roads.points[to * 3 + 1]! - p.y;
+      const dz = roads.points[to * 3 + 2]! - p.z;
       return {
         theta: exact.atan2(
           dx * north.x + dy * north.y + dz * north.z,
@@ -123,22 +176,20 @@ export function urbanExtents(
       // Slower growth uphill, measured at the rim.
       const ux = exact.cos(theta);
       const uy = exact.sin(theta);
-      const at = (d: number) => {
-        q.copy(p)
+      const at = (d: number) =>
+        q
+          .copy(p)
           .addScaled(east, (ux * d) / radius)
           .addScaled(north, (uy * d) / radius)
           .normalize();
-        return grid.cellOfDirection(q);
-      };
-      f /= 1 + 3 * ctx.slope[at(r0 * f)]!;
+      f /= 1 + 3 * ground.slope(at(r0 * f));
       prof[k] = Math.max(0.35, f) * r0;
       // Water within reach stops growth short of it.
       limit[k] = Infinity;
       const reach = 2.5 * r0;
       for (let j = 1; j <= RAY_STEPS; j++) {
         const d = (reach * j) / RAY_STEPS;
-        const c = at(d);
-        if (c !== cell && wet(c)) {
+        if (ground.stops(at(d))) {
           limit[k] = Math.max(0.3 * r0, d - reach / RAY_STEPS);
           break;
         }
@@ -162,5 +213,4 @@ export function urbanExtents(
     }
     out.area[i] = area * 0.5 * exact.sin((2 * Math.PI) / K);
   }
-  return out;
 }

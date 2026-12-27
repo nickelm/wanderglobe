@@ -100,7 +100,7 @@ export async function walkabilityWorld(
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const R = params.radius;
   const gres = Number(process.env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
-  const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+  const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres, built.graph);
   finalReliefOf(built.graph, global, params);
   const f = global.finish;
   const wonders = sitedWonders(

@@ -109,6 +109,7 @@ it('aligns pieces of a world network over two height sources', async () => {
     params,
     COARSE_RESOLUTION,
     Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+    built.graph,
   );
   const pieceM = Number(env.PIECE_KM ?? 12) * 1000;
   const g = built.graph;

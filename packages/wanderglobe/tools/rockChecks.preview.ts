@@ -81,7 +81,7 @@ it('checks the bands against the beds and across tiles', async () => {
     const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: name });
     const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
     const R = params.radius;
-    const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+    const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres, built.graph);
     const index = new RiverIndex(global.finish.rivers, {
       height: global.height,
       radius: R,

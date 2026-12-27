@@ -48,6 +48,7 @@ it('measures the river surfaces over the drawn ground', async () => {
     params,
     COARSE_RESOLUTION,
     Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+    built.graph,
   );
   const f = global.finish;
   const index = new RiverIndex(f.rivers, {

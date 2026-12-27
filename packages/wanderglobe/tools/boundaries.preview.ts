@@ -87,6 +87,16 @@ it('counts the fields boundaries and lays out the views', { timeout: 3_600_000 }
   mkdirSync(out, { recursive: true });
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
   const R = DEFAULT_PLANET_PARAMS.radius;
+  // Before the graph is read: loading the world moves its settlements ashore (WP-2.202).
+  const gpu = await testGpu();
+  if (!gpu) throw new Error('the views need a GPU (or lavapipe) for the drawn forest');
+  const { world: tw, global } = await previewWorld(
+    gpu,
+    { ...DEFAULT_PLANET_PARAMS, seed },
+    COARSE_RESOLUTION,
+    DEFAULT_GLOBAL_RESOLUTION,
+    built.graph,
+  );
   const g = built.graph;
   const s = g.settlements;
   const maps = { ...built.world.maps, resolution: built.world.info.resolution };
@@ -256,14 +266,6 @@ it('counts the fields boundaries and lays out the views', { timeout: 3_600_000 }
   // Open country: the forest density of the level-6 data tiles (the render preview's cached
   // world, synthesized on the GPU as the terraces' plan reads them) under the layer's wood test;
   // the walls stop where the trees stand.
-  const gpu = await testGpu();
-  if (!gpu) throw new Error('the views need a GPU (or lavapipe) for the drawn forest');
-  const { world: tw, global } = await previewWorld(
-    gpu,
-    { ...DEFAULT_PLANET_PARAMS, seed },
-    COARSE_RESOLUTION,
-    DEFAULT_GLOBAL_RESOLUTION,
-  );
   const synth = new TileSynthesizer(global.grid, {
     seed,
     reliefScale: DEFAULT_PLANET_PARAMS.reliefScale,

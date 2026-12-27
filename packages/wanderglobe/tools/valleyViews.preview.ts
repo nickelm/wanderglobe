@@ -64,6 +64,7 @@ it('finds the mountain-forest valley scenes and lays out their poses', async () 
     params,
     COARSE_RESOLUTION,
     Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+    built.graph,
   );
   const n = global.n;
   const gGrid = new CubeGrid(n);
@@ -198,13 +199,7 @@ it('finds the mountain-forest valley scenes and lays out their poses', async () 
     Math.floor(modY(VERNAL_EQUINOX_DAY + (north ? 0.35 : 0.85) * yearDays - epochDay));
   /** One scene: the pose (for VIEWS=valley) and the cam numbers (for VIEWS=cam); the
    * far view rides its absolute altitude, the standing ones the ground. */
-  const shot = (
-    kind: string,
-    eye: Readonly<Vec3d>,
-    head: number,
-    pitch: number,
-    alt: number,
-  ) => {
+  const shot = (kind: string, eye: Readonly<Vec3d>, head: number, pitch: number, alt: number) => {
     const p = ll(eye);
     const pose =
       kind === 'far'
@@ -332,10 +327,10 @@ it('finds the mountain-forest valley scenes and lays out their poses', async () 
         (eyes.length ? `, flattest ${Math.min(...eyes.map((e) => e.level)).toFixed(0)} m` : '') +
         (eyes.length === 0
           ? ` (off bake ${why.finite}, unfired ${why.unfired}, over the line ${why.under}` +
-              `, cold floor ${why.cold}, closed ${why.closed}, alone ${why.alone}` +
-              `, rough ${why.level}, deepest ground ` +
-              (Number.isFinite(underMiss) ? `${underMiss.toFixed(0)} m under` : 'none') +
-              ` the line)`
+            `, cold floor ${why.cold}, closed ${why.closed}, alone ${why.alone}` +
+            `, rough ${why.level}, deepest ground ` +
+            (Number.isFinite(underMiss) ? `${underMiss.toFixed(0)} m under` : 'none') +
+            ` the line)`
           : ''),
     );
     if (eyes.length === 0) continue;
@@ -403,7 +398,8 @@ it('finds the mountain-forest valley scenes and lays out their poses', async () 
         `${(treeline[c]! - floorAt(best.eye)).toFixed(0)} m under the line`,
     );
   }
-  if (!done) throw new Error(`no straddling valley framed of ${tried} candidates; widen the criteria`);
+  if (!done)
+    throw new Error(`no straddling valley framed of ${tried} candidates; widen the criteria`);
   writeFileSync(file, `${JSON.stringify(views, null, 2)}\n`);
   console.log(`${views.length} poses written to ${file}`);
 });

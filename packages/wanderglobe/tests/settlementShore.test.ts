@@ -135,6 +135,7 @@ describe('the drawn shore of a settlement', () => {
     const list = {
       points: Float64Array.from([1, 0, 0, 0, 1, 0, 0, 0, 1]),
       population: Float64Array.from([4000, 300, 40]),
+      flags: new Uint8Array(3),
     } as unknown as Parameters<typeof tileSettlements>[0];
     const all = tileSettlements(list);
     expect(all.map((s) => s.hamlet ?? false)).toEqual([false, false, true]);

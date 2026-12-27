@@ -1208,19 +1208,6 @@
       "seed": "1983",
       "package": "WP-2.201",
       "date": "2026-12-26",
-      "name": "Heikrorby: a small harbor",
-      "look": "A poor place of 50 houses with a quay of 68 m and two jetties, in place of the 25 small piers it had.",
-      "cam": "63.929017,79.082411,1.90,262.49,2.08,60.0",
-      "clock": {
-        "day": 0,
-        "hour": 12
-      },
-      "view": "cam"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.201",
-      "date": "2026-12-26",
       "name": "Choma: a harbor town from 300 m",
       "look": "Three long jetties over a shallow bay. Fly back and look for steps in the detail at 380 m and 80 m, and for anything that floats.",
       "cam": "35.698738,-34.798222,300.00,180.71,-31.52,50.0",
@@ -1357,6 +1344,136 @@
       "clock": {
         "day": 100,
         "hour": 7.4
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.201",
+      "date": "2026-12-26",
+      "name": "Heikrorby: a small harbor",
+      "look": "A poor place of 50 houses with a quay of 71 m, at the near left. WP-2.202 founded it 730 m east of its old place, whose middle lay in 12 m of water; here from 220 m.",
+      "cam": "63.957637,79.133464,220.00,120.00,-15.38,50.0",
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.202",
+      "date": "2026-12-27",
+      "name": "Eroa: a city on dry land",
+      "look": "15,400 people who stood in open water: 3.2 km from there, by its shore. Its style has no kit yet, so it has no harbor.",
+      "cam": "8.797376,59.714800,734.46,0.00,-18.89,50.0",
+      "clock": {
+        "day": 180,
+        "hour": 11
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.202",
+      "date": "2026-12-27",
+      "name": "Grogre: a town moved to its shore",
+      "look": "Before, open sea and no house. Look at the houses, all on dry ground.",
+      "cam": "34.391309,-36.798401,272.64,330.00,-18.00,50.0",
+      "clock": {
+        "day": 180,
+        "hour": 11
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.202",
+      "date": "2026-12-27",
+      "name": "Kolodal: moved off its islet",
+      "look": "Before, most of it was missing in the bay and its road led to an islet. Look at the roads that reach it.",
+      "cam": "64.293900,-32.171134,296.38,270.00,-17.28,50.0",
+      "clock": {
+        "day": 180,
+        "hour": 11
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.202",
+      "date": "2026-12-27",
+      "name": "Gruthur: a port with its harbor",
+      "look": "Founded 2.5 km from its old place, at a bay: the quay is at the lower left. Its roads and the town wall follow the stream on both banks.",
+      "cam": "-41.348373,-175.678500,220.00,0.00,-15.38,50.0",
+      "clock": {
+        "day": 0,
+        "hour": 11
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.202",
+      "date": "2026-12-27",
+      "name": "Venolrur: the largest pile village",
+      "look": "60 houses over the water, and the walkway to the mainland, where its two roads arrive dry.",
+      "cam": "51.652100,134.937160,170.00,275.80,-21.57,50.0",
+      "clock": {
+        "day": 180,
+        "hour": 11
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.202",
+      "date": "2026-12-27",
+      "name": "Venolrur from the water",
+      "look": "The decks from a boat, 6 m up.",
+      "cam": "51.661842,134.905546,6.00,260.80,-0.66,50.0",
+      "clock": {
+        "day": 180,
+        "hour": 11
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.202",
+      "date": "2026-12-27",
+      "name": "Venolrur's landing",
+      "look": "Both roads reach the walkway over land. Before, one ran up to 3.2 m under water.",
+      "cam": "51.636871,134.750588,55.00,110.80,-17.32,50.0",
+      "clock": {
+        "day": 180,
+        "hour": 11
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.202",
+      "date": "2026-12-27",
+      "name": "Mibrar: a hamlet on piles in a lake",
+      "look": "Five houses over a lake at 119 m.",
+      "cam": "53.896715,-149.504500,249.40,180.00,-21.50,50.0",
+      "clock": {
+        "day": 180,
+        "hour": 11
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.202",
+      "date": "2026-12-27",
+      "name": "Gauthur: piles in the cold north",
+      "look": "13 houses at 72 degrees north.",
+      "cam": "72.031915,74.156800,130.00,180.00,-21.50,50.0",
+      "clock": {
+        "day": 180,
+        "hour": 11
       },
       "view": "cam"
     }

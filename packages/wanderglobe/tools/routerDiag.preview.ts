@@ -393,8 +393,7 @@ async function capture(): Promise<Map<string, Trace>> {
   if (!need.length) return traces;
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: SEED });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
-  const R = params.radius;
-  const all = linkTasks(built.graph, R, {});
+  // Before the graph is read: loading the world moves its settlements ashore (WP-2.202).
   const gpu = await testGpu();
   if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
   const { world, global } = await previewWorld(
@@ -402,7 +401,10 @@ async function capture(): Promise<Map<string, Trace>> {
     params,
     COARSE_RESOLUTION,
     Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+    built.graph,
   );
+  const R = params.radius;
+  const all = linkTasks(built.graph, R, {});
   const rivers = new RiverIndex(global.finish.rivers, {
     height: global.height,
     radius: R,

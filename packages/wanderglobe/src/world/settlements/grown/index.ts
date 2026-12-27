@@ -31,7 +31,7 @@ import { kitOf } from './packs';
 import { defaultPast } from './past';
 import { harborOf } from './harbor/works';
 import { growOnPiles } from './piles';
-import { pileSite } from './piles/sites';
+import { onPiles } from './piles/sites';
 import { layQuarters } from './quarters';
 import { townWall, wallTown } from './ramparts';
 import { claimServices, growGardens } from './services';
@@ -201,7 +201,9 @@ export function growSettlement(
   pack: StylePack,
   opts: GrowOptions = {},
 ): GrownPlan {
-  if (pileSite(input)) return growOnPiles(input, patch, seed, pack, told(opts.past, input));
+  // Where the ground under it has turned out dry, it is a village as any other.
+  if (onPiles(input) && patchWater(patch, 0, 0))
+    return growOnPiles(input, patch, seed, pack, told(opts.past, input));
   const past = told(opts.past, input) ?? defaultPast(input, patch, seed);
   let grown = growTown(input, patch, seed, pack, past, true);
   // A harbor without a town is none: its middle lies in the water, and next to nobody settled.

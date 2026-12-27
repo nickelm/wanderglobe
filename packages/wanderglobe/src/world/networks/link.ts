@@ -50,6 +50,7 @@ import {
   roundCorner,
   steepestAhead,
   STRUCTURE,
+  underSea,
   structureAt,
   TUNNEL_CUT,
   TUNNEL_SOON_WINDOW,
@@ -887,6 +888,7 @@ export function profileLink(
     // Tunnels a short, deep cutting would part are one.
     joinTunnels(structure, s, design, ground);
   }
+  underSea(structure, ground, design);
   if (organic?.structure) organic.structure.value = Uint8Array.from(structure);
   const profileMs = performance.now() - t0;
   // 4. Thin for storage.
@@ -975,6 +977,7 @@ export function pathLink(plan: LinkPlan, radius: number): AlignedLink {
   const structure = Array.from(bridge, (b): Structure =>
     b ? STRUCTURE.Bridge : STRUCTURE.Corridor,
   );
+  underSea(structure, plan.ground, design);
   const profileMs = performance.now() - t0;
   // Thin for storage, as a road's profile is.
   const keep = thin(

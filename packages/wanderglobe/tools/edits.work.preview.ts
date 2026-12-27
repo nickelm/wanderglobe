@@ -125,6 +125,7 @@ it('counts the detail kernel’s edit work per job', async () => {
       params,
       COARSE_RESOLUTION,
       Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+      built.graph,
     );
     const al = deserialize(readFileSync(join(records, `align-${seed}.v8`))) as Alignments;
     const riverIndex = new RiverIndex(global.finish.rivers, {

@@ -61,7 +61,7 @@ it('lays out the landform stamps views', async () => {
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const R = params.radius;
   const gres = Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
-  const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+  const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres, built.graph);
   const synth = interestSynth(global, built, params, world);
   const gates = synth.stampGates;
   if (!gates) throw new Error('the tile tuning draws no stamps');

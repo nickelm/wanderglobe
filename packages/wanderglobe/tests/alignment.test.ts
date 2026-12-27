@@ -20,6 +20,7 @@ import {
   joinTunnels,
   steepestAhead,
   STRUCTURE,
+  underSea,
   structureAt,
   TUNNEL_COVER,
   TUNNEL_CUT,
@@ -454,5 +455,16 @@ describe('no short tunnels (D-497, D-504)', () => {
   it('is 60 m, against the 25 m run before (D-457 superseded)', () => {
     expect(TUNNEL_COVER.minLength).toBe(60);
     expect(TUNNEL_COVER.margin).toBe(8);
+  });
+});
+
+describe('under the sea', () => {
+  it('no road is laid, and it goes on where the land does; bridges and causeways stand', () => {
+    const { Corridor: C, Bridge: B, Sea: S } = STRUCTURE;
+    const ground = [2, 0.1, -0.1, -3, -3, -3, -1, -0.2, 1];
+    const design = [2, 0.2, 0.1, -2, -2, 4, 1.5, 0.4, 1];
+    const st: Structure[] = [C, C, C, C, C, B, C, C, C];
+    underSea(st, ground, design);
+    expect(st).toEqual([C, C, S, S, S, B, C, C, C]);
   });
 });

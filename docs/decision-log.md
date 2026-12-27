@@ -7684,9 +7684,13 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decided** (Niklas, 2026-12-27): "casters don't really melee. They will have to fight at range, and they don't have any styles. Rms are ranged casters, SMs also have PBaE if a rank holds aggro." **What follows.** Whoever has spells swings at nobody (WP-2.206), and the page shows them no swing. The besvärjare's burst round itself, in _Binding_, comes with the areas (part H) and is meant for foes that a tank holds. The helare comes under the same rule with its spells (part F), unless Niklas says otherwise.
 
-### D-1284 · 2026-12-27 · open · What training makes of a blow
+**Amended** 2026-12-27 (Niklas: "Casters and seers can still melee but have no styles and can't spec into weapon."). The staff strikes again, at a foe in reach while nothing is cast, with the range of one untrained (D-1284). It comes with WP-2.213, and goes for the helare too.
+
+### D-1284 · 2026-12-27 · holds · What training makes of a blow
 
 **Question** (WP-2.215, which builds D-1282 for the melee side). How much does training narrow a blow's range, and what counts as training until a player spends points? **From the original:** the maker gives the range by training: 25 to 100% untrained, 50 to 100% at a third of one's level, 75 to 100% at two thirds and 100 to 150% at one's level, for spells as for blows ([grab bag, March 2008](https://www.darkageofcamelot.com/grab-bag-march-28-2008/)). Every style but the first of a line grows with the training in its line ([its lead designer, December 2001](https://camelot.allakhazam.com/story.html?story=380)). **What follows.** Training raises the range as it narrows it: an untrained hand does half as much on average. The mean of one fully trained stays the blow our figures are for, so a huskarl's or a bärsärk's fights go as before; their blows lie within a fifth either side of the mean instead of a sixth (D-829). **Ours today:** (1) The shares between the maker's four points lie on straight lines. (2) A line's first style grows like the others, by Niklas's word that they all do. (3) What a style leaves on a foe grows with its line along the figures of the maker's styles by rank, and so every stun of a line lasts as long; what tells them apart is their opening and their damage. (4) Until there are points to spend, two weapons count as the better of the weapon's line and _Two weapons_, and the lönnmördare's left-over points go to its weapon, rank 13 at 50. (5) A base spell is steadied by the line of its school; _Shard strike_ stands for the base strikes of all the runristare's schools, and for the besvärjare's in _Strikes_ and _Binding_. A runristare in another line than _Bolts_ has half of _Shard bolt_, and a besvärjare in _Companion_ half of _Shard strike_. (6) A foe's class trains as the player's does; beasts and the dead keep the ranges of their rows. (7) A weapon for both hands does not yet grow with its training, as the original's does (P-057). **Recommendation:** as built. The helare, untrained with weapons and still without spells, loses nearly every fight alone, and its spells in part F are to mend that, not its staff.
+
+**Decided** 2026-12-27 (Niklas: "I accept your decisions and ask you to merge to main"). Holds as recommended.
 
 ## Decisions on P-067, footpaths that crisscross the land
 
@@ -7878,7 +7882,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Question** (WP-2.162). Black wedges stand on cliffs beside tall falls, where the gorge's cut stops at a flat plane at the fall's foot (`water/channelSection.ts`; read from the code, not yet tested). The cure changes the ground, so every world regenerates. Now or later? **Recommendation.** With WP-2.202, which needs a new world version anyway.
 
-**Decided** 2026-12-26 (Niklas: "Yes, merge to main, and fix the wedges later as you recommend"). Holds as recommended.
+**Decided** 2026-12-26 (Niklas: "Yes, merge to main, and fix the wedges later as you recommend"). Holds as recommended. Amended 2026-12-27: WP-2.202's cure looked worse beside the tallest fall and was taken out, so the wedges stay open (D-1289).
 
 ## Settlements on a phone (2026-12-26)
 
@@ -7962,3 +7966,35 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (WP-2.155). Does the look of the first mesa country pass, and may it go to `main` before its sign-off? **Recommendation.** Yes to the look, with four fixes in the paint; merge with the forms off by default, so that the G14 can measure them behind `?bigForms=1`.
 
 **Decided** 2026-12-26 for the look (Niklas: "It looks great. Please fix the four things you listed and then move on. i approve.") and 2026-12-27 for the merge (Niklas: "Merge now and remind me to test on the laptop on Mon or Tue. Please proceed to the next step."). WP-2.155 is merged for the test, not signed off. **Consequences.** The ramps of sand and the straight edges of sand are mended next, with frames before and after, since that moves the gullies of the approved forms a little. The forms as default, their records in the world graph and the contract, and the cost per tile wait for the G14. Stage 3, the new sand ramps, followed on 2026-12-27 on the same terms (Niklas: "Yes, merge to main."), and stage 4, the notches and the gullies, the same day (Niklas: "Yes, merge the notch and gully fixes to main").
+
+## The move to dry land (2026-12-27)
+
+### D-1285 · 2026-12-27 · holds · Which settlements move, and how far
+
+**Question** (WP-2.202). When does a settlement count as standing in the water, and where does it go? **As built.** It moves when over 62% of its built-up ground lies under high water, to the nearest dry place that holds it. A port whose shore lies out of reach moves to its water: up to 6 km for a good shore, then up to 10 km for a marginal one. On seed 1983 that moves 141 of 14,811 settlements, a median of 1.1 km to land and 2.5 km for ports, at most 7.8 km; on seed 4 two find no place and stay. The names, order and roads' links stay. **Recommendation.** Hold.
+
+**Decided** 2026-12-27 (Niklas: "Yes, sign off on WP-2.202 and merge to main"). Holds as recommended.
+
+### D-1286 · 2026-12-27 · holds · Which villages stand on piles
+
+**Question** (D-1250). Which of the settlements in the water become pile villages? **As built.** Villages under 1,000 people, in calm water (at most 6 of 24 bearings open), within 540 m of a shore, lakes included, shifted by up to about 2 km; none where a great river builds a delta. Any culture may have one, built with the northern kit until its style has its own. Seed 1983 has 19, seed 4 has 32. **Recommendation.** Hold.
+
+**Decided** 2026-12-27 (Niklas: "Yes, sign off on WP-2.202 and merge to main"). Holds as recommended.
+
+### D-1287 · 2026-12-27 · holds · No road under the sea
+
+**Question** (WP-2.202). The coarse world has land in shallows where the drawn ground has sea, and roads lay on the bottom there. What should a road do? **As built.** It stops at the last dry point and goes on where the land does, on the whole world, since the stored graph cannot tell which roads belong to a moved settlement. Coastal roads get visible gaps, and the graph, and with it a planned journey, still counts them as connected. **Recommendation.** Hold for now. Later carry a road over short gaps on a causeway or a footbridge from the deck kit, and mark the long ones as ferries before quests and travel plan over the graph.
+
+**Decided** 2026-12-27 (Niklas: "Yes, sign off on WP-2.202 and merge to main"). Holds as recommended.
+
+### D-1288 · 2026-12-27 · holds · Ports of the styles without a kit
+
+**Question** (WP-2.202, D-1262). Do the ports of the ward planner's styles move too, though they get no harbor yet? **As built.** Yes: Eroa (15,400 people) stands on land by its shore, 3.2 km from its old place, without quays. **Recommendation.** Hold; their harbors come with their kits (P-069).
+
+**Decided** 2026-12-27 (Niklas: "Yes, sign off on WP-2.202 and merge to main"). Holds as recommended.
+
+### D-1289 · 2026-12-27 · holds · The black wedges get a package of their own
+
+**Question** (D-1253). WP-2.202's cure removed the raised tables beside the falls but gave the tallest fall a wider black edge, so it is left out. What next? **Recommendation.** WP-2.216: cover the wedges with rock first, which changes no ground and needs no new world version; shape the cut's end exactly only if that falls short.
+
+**Decided** 2026-12-27 (Niklas: "Yes, sign off on WP-2.202 and merge to main"). Holds as recommended.

@@ -7,7 +7,7 @@ import { Vec3d } from '../core/vec3d';
 import { globalMapSampler } from '../world/edits/samplers';
 import { SettlementFrame } from '../world/settlements/frame';
 import { growSettlement } from '../world/settlements/grown';
-import { packForStyle } from '../world/settlements/grown/packs';
+import { packFor } from '../world/settlements/grown/packs';
 import { chunkField, FieldIndex, packedBuffers, packPlan } from '../world/settlements/pack';
 import type { PackedPlan } from '../world/settlements/pack';
 import { planSettlement } from '../world/settlements/plan';
@@ -42,7 +42,7 @@ export class CityCore {
       if (msg.type === 'plan') {
         const t0 = performance.now();
         const input = { ...msg.input, ground: this.ground(msg.input.center, msg.shore) };
-        const pack = msg.patch ? packForStyle(input.style) : null;
+        const pack = msg.patch ? packFor(input) : null;
         const plan = packPlan(
           pack
             ? growSettlement(input, msg.patch!, this.seed, pack, {

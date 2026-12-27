@@ -212,6 +212,7 @@ it('relief at a point', { timeout: 1_800_000 }, async () => {
     params,
     COARSE_RESOLUTION,
     Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+    built.graph,
   );
   const R = params.radius;
   const relief = params.reliefScale;

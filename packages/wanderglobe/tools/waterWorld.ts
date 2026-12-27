@@ -49,7 +49,7 @@ export async function waterWorld(
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const gres = Number(process.env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
-  const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+  const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres, built.graph);
   const f = global.finish;
   const wonders = sitedWonders(
     built.graph,

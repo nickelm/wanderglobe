@@ -108,7 +108,7 @@ it(
       const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
       const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
       const R = params.radius;
-      const { global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+      const { global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres, built.graph);
       const fin = global.finish;
       const zones =
         fin.zones ??

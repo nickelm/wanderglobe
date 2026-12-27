@@ -48,6 +48,7 @@ it('measures the spawn height against the drawn ground', { timeout: 3_600_000 },
       params,
       COARSE_RESOLUTION,
       Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+      built.graph,
     );
     const rivers = new RiverIndex(global.finish.rivers, {
       height: global.height,

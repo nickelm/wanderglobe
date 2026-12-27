@@ -224,6 +224,7 @@ it('measures the fine relief', async () => {
     params,
     COARSE_RESOLUTION,
     DEFAULT_GLOBAL_RESOLUTION,
+    built.graph,
   );
   const n = global.n;
   const biome = global.finish.biome;

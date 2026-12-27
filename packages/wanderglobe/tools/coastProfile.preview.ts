@@ -163,7 +163,13 @@ it('profiles the coasts', { timeout: 7_200_000 }, async () => {
       const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: seedText });
       const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
       const gres = Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
-      const { global, world } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+      const { global, world } = await previewWorld(
+        gpu,
+        params,
+        COARSE_RESOLUTION,
+        gres,
+        built.graph,
+      );
       const n = global.n;
       const R = params.radius;
       const f = global.finish;

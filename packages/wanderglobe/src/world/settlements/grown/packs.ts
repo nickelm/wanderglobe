@@ -9,6 +9,7 @@ import northLayout from '../../../data/settlements/medieval-north.layout.json';
 import modernHouses from '../../../data/settlements/modern.houses.json';
 import modernLayout from '../../../data/settlements/modern.layout.json';
 import { Style } from '../types';
+import type { SettlementInput } from '../types';
 import type { KitManifest } from './kitManifest';
 import type { StylePack } from './stylePack';
 
@@ -24,6 +25,14 @@ export const PACKS: Readonly<Record<string, StylePack>> = {
 /** The pack a style's settlements are grown with; null keeps the ward planner (D-1171). */
 export function packForStyle(style: Style): StylePack | null {
   return style === Style.Nordic || style === Style.Western ? PACKS['medieval-north']! : null;
+}
+
+/**
+ * The pack a settlement is grown with. A village on piles is built of timber in every style: where
+ * a style has no kit yet, the northern one stands in (P-068).
+ */
+export function packFor(s: Pick<SettlementInput, 'style' | 'piles'>): StylePack | null {
+  return packForStyle(s.style) ?? (s.piles ? PACKS['medieval-north']! : null);
 }
 
 const KITS: Readonly<Record<string, KitManifest>> = {

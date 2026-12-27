@@ -103,6 +103,7 @@ it('measures the forest floors the walker navigates', async () => {
     params,
     COARSE_RESOLUTION,
     Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+    built.graph,
   );
   const h = global.height;
   const lake = global.finish.drainage.lakeDepth;
