@@ -3024,6 +3024,13 @@ World track, after WP-2.124a (P-052, D-960 to D-965, D-1056). The rule is D-960'
 - **Cost,** stage 2 and stage 3 in one run on lavapipe: a tile with forms 1.4 to 2.2 times a tile without the forms before, 1.4 to 2.1 now, the same within the scatter. The target of a tenth is still missed.
 - **Open:** the serrated folds, which need a finer mesh or shallower gullies there; the normals at single vertices; black notches at the rims of seed 1983's fins, there since stage 2, cause not found.
 
+**Stage 4 built (2026-12-27), waiting for Niklas's eye:** two flaws of stage 3. The forms stay off by default; `GENERATOR_VERSION`, the digests and the contract are as they were, and no form and no ramp changed.
+
+- **The black notches** at the rims of seed 1983's fins were the mesh's normals. A fin's rim is thinner than the vertices' spacing, so a face toward the sun had corners whose normals lay down the far side, and the shading between them went black. With the mountain shadows or the objects' shadows off they stayed; a copy of the mesh on the CPU has the same faces lit and their blended normals turned away, with or without flutes. The deeper flutes of stage 3 made the third notch larger. The paint now turns such a normal until it stands across the view, on a form and only in a world with forms. A faint shade is left where they were. The flutes stay at 0.62.
+- **The steps in the skirts** were not the gullies, as stage 3 had it, but the walls' two smaller flutes, whose sharp creases ran on down the skirt at a slant to the vertices. On a mesh of 3 m they still do; at 6 m and coarser the skirt leaves them out (`FORM_SHAPE.skirtFlutes`) and keeps its gullies. Between those two meshes the skirt moves by 2.4 to 2.8 m at one point in a hundred and by up to 11 m, blended by the levels' morph. One narrow gully on seed 7 still has a faintly stepped edge from 900 m.
+- **Cost** on lavapipe: a tile with forms 1.83 times a tile without the forms on average, 1.80 before, within the scatter, and the paint's change nothing one can measure (2,337 ms a frame with it, 2,343 without).
+- **Open:** the levels' change in motion has not been watched, only in still frames; the normals at single vertices, as in stage 3.
+
 ### WP-2.156 Openings in the forest
 
 World track, after WP-2.155 (P-052, D-966). Along roads, tracks and footpaths the canopy thins to parkland on the side that faces a big form, a lake or a range, over 100 to 400 m, with soft edges.
