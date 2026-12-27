@@ -1322,6 +1322,19 @@
       "view": "cam"
     },
     {
+      "seed": "1983",
+      "package": "WP-2.155",
+      "date": "2026-12-27",
+      "name": "mesa country: the foot of a sand ramp",
+      "look": "The ramp rises ahead into a recess between two walls: walk up its crest to the rim. Look at its crest, at the ledges of rock on its flank and at the sand's edge against the walls. Only with ?bigForms=1 in the address; without it the plain is bare.",
+      "cam": "28.863983,-83.477610,427.60,211.68,7.00,55.0",
+      "clock": {
+        "day": 100,
+        "hour": 7.8
+      },
+      "view": "cam"
+    },
+    {
       "seed": "7",
       "package": "WP-2.155",
       "date": "2026-12-27",

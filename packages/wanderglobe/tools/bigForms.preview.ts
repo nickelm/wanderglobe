@@ -318,6 +318,26 @@ it('measures the mesa countries', async () => {
       if (best.score > 0)
         views.push({ seed, name: `C${id}road`, cam: cam(best, 2, 4.4), ground: 2 });
       views.push({ seed, name: `C${id}over`, cam: cam(over, 300, -2.7), ground: 300 });
+      // At walking height by the foot of each sand ramp, on its windward side.
+      for (const [k, f] of mesas.entries()) {
+        const { u, v, jxx, jxy, jyy, rampX, rampY, rampAx, rampAy, ramp } = f.shape;
+        if (ramp === 0) continue;
+        const on = (along: number, left: number) => {
+          const x = rampX + along * rampAx - left * rampAy;
+          const dv = (rampY + along * rampAy + left * rampAx) / jyy;
+          return cubeFaceUvToDirection(f.face, (u + (x - jxy * dv) / jxx) / FACE, (v + dv) / FACE);
+        };
+        const d = on(1.5 * ramp, -0.45 * ramp);
+        const to = on(0.3 * ramp, 0);
+        const e = new Vec3d(0, 1, 0).cross(d).normalize();
+        const heading = Math.atan2(to.dot(e), to.dot(d.clone().cross(e)));
+        views.push({
+          seed,
+          name: `C${id}ramp${k}`,
+          cam: cam({ score: 0, d, heading, h: ground(d) }, 1.8, 7),
+          ground: 1.8,
+        });
+      }
       const ways = mesas.map((f) => wayUp(f, ground));
       const up = ways.filter((x) => x.up).length;
       angles.sort((a, b) => a - b);

@@ -141,6 +141,8 @@ describe.skipIf(!gpu)('the big forms on the GPU and the CPU (GPU)', async () => 
           rampX: -110,
           rampY: 100,
           ramp: size > 100 ? rampFor(270).ramp : 0,
+          rampAx: -0.8,
+          rampAy: 0.6,
           bed: -200,
           outline,
         },
@@ -314,8 +316,8 @@ describe.skipIf(!gpu)('the big forms on the GPU and the CPU (GPU)', async () => 
         expect.soft(height, name).toBeLessThan(0.01);
         expect.soft(parent, `${name}, the parent's`).toBeLessThan(0.01);
         // The kernel moves the outline it found at a vertex to the points beside it, which the CPU
-        // finds afresh: they part where another edge of the outline is the nearest there.
-        expect.soft(turned, `${name}, the normals`).toBeLessThan(0.015 * CUT_VERTICES);
+        // finds afresh.
+        expect.soft(turned, `${name}, the normals`).toBeLessThan(0.01 * CUT_VERTICES);
         expect.soft(look, `${name}, the look`).toBeLessThan(0.005);
       }
     expect(raised).toBeGreaterThan(200);
