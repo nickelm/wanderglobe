@@ -1250,8 +1250,7 @@ export class Combat {
 
   /** What a style adds (points) to a blow of `swing` that takes `every` s; `spread` is its draw. */
   private styleAdds(rule: Rule, swing: SwingSpec, every: number, spread: number): number {
-    const share = attributeShare(swing) * (swing.made?.styles ?? 1);
-    return styleDamage(rule, every, share * spread);
+    return styleDamage(rule, every, attributeShare(swing) * spread);
   }
 
   private lineStyle(f: Fighter, id: HeldStyle): LineStyle | undefined {

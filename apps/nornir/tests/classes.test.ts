@@ -268,12 +268,6 @@ describe('a fighter', () => {
     expect(() => a.spawn('draug', 0, 60, { level: 0 })).toThrow(RangeError);
   });
 
-  it('has styles that grow with the weapon', () => {
-    const adds = (level: number) => classSwing(['sword'], { class: 'tank', level }).made!.styles!;
-    expect(adds(30)).toBe(1);
-    expect(adds(50)).toBeCloseTo(weaponPerSecond(50) / weaponPerSecond(30), 9);
-  });
-
   it('has a stag that grows with its level', () => {
     const hale = (level?: number) => shapeGift('stag', level).hale;
     expect([14, 15, 25, 35, 45, 50].map(hale)).toEqual([1, 1.2, 1.3, 1.4, 1.5, 1.5]);

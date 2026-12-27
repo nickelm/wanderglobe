@@ -53,6 +53,8 @@ An older source for a private server has 60 in place of 50 ([Uthgard][u4]).
 >
 > blow = weapon × modifier
 
+Since WP-2.215 the spread is the one the maker itself gives by training ([March 2008](https://www.darkageofcamelot.com/grab-bag-march-28-2008/); D-1284).
+
 Haste is in none of these: a hasted fighter strikes as hard, more often. The attribute is strength for axes, hammers and swords, half strength and half dexterity for spears and thrusting blades, dexterity for bows and staves ([weapons][wd]).
 
 **A style** ([damage][dm]):
