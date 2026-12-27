@@ -25,6 +25,11 @@
  * The class (WP-2.195, P-066): the panel's row _Class_ has the player one of the seven at a level
  * from 10 to 50. Health and blows follow from class, level and people, as the foes' do.
  *
+ * Spells (WP-2.206): the runristare and the besvärjare take up a staff and have spells on 1 to 3
+ * in place of the styles: their base spells, and those of the one line they train (`?line=strikes`,
+ * `binding`, `bolts`, or the button after the level), _Quick Cast_ on 4 and _Second wind_ on 5, with mana under the health and
+ * the cast under way over the bar. They cast standing still, and a blow may interrupt them.
+ *
  * Styles with the swing (WP-2.173, D-1067), a rule on trial beside today's: the panel's row _Styles_
  * or `?styles=swing`. 1 and 2 then hold _Strike_ or _Hamstring cut_ for the next swing, the same
  * again lets it go and the other takes its place; the button shows what is held, the line takes its
@@ -102,6 +107,7 @@ import {
   showWebGpuRequired,
 } from '@nickelm/wanderglobe/render';
 import type { CharacterController } from '../../game/character/controller';
+import { manaOf } from '../../game/classes';
 import { ProvingGround } from '../../game/proving';
 import { ChaseControls } from '../input/chaseControls';
 import type { CameraFollow } from '../input/chaseControls';
@@ -150,12 +156,12 @@ import { ProvingSaves } from './saves';
 import { asksFresh, ProvingSession, STORE_TIMEOUT, withTimeout } from './session';
 
 /** The abilities come first: a screen of 720 px shows the line's beginning alone. */
-const HELP_KEYS = (mode: StyleMode) =>
-  `${abilityHelp(mode)} · Y emotes, sit · Z draw weapon · W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear`;
+const HELP_KEYS = (mode: StyleMode, casts: boolean) =>
+  `${abilityHelp(mode, casts)} · Y emotes, sit · Z draw weapon · W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear`;
 const HELP_FREE =
   'Free camera: W A S D move · Space X up, down · Q E turn · right drag looks · wheel speed · Shift ×10 · T bring the character · G collision · 1–9 bookmarks, Shift stores · F9 back';
-const HELP_TOUCH = (mode: StyleMode) =>
-  `${abilityHelpTouch(mode)} · Stick: up and down move, sideways turns · drag the view to orbit the camera · pinch to zoom · tap a dummy, a varg or a foe to select · Jump leaves the water at an edge`;
+const HELP_TOUCH = (mode: StyleMode, casts: boolean) =>
+  `${abilityHelpTouch(mode, casts)} · Stick: up and down move, sideways turns · drag the view to orbit the camera · pinch to zoom · tap a dummy, a varg or a foe to select · Jump leaves the water at an edge`;
 /** Where the snapback's choice is kept in the browser (the shell keeps its own). */
 const FOLLOW_KEY = 'nornir.proving.cameraFollow';
 
@@ -263,7 +269,10 @@ async function start(): Promise<void> {
   player.controller.obstacles = fight.obstacles;
   // The player's character (P-051); the plain figure walks until it is there. `?figure=plain`
   // keeps that one.
-  const dressed = changed(currentCharacter(), wardrobeOf(query));
+  const worn = wardrobeOf(query);
+  // Who casts holds a staff, unless the address says otherwise.
+  if (!query.get('weapon') && manaOf(classOf(query))) worn.weapon = 'staff';
+  const dressed = changed(currentCharacter(), worn);
   if (dressed !== currentCharacter()) setCurrentCharacter(dressed);
   // Its weapon and its people make its swing, whoever changes them: a button, a load, the creator's.
   fight.train(classOf(query));
@@ -349,7 +358,8 @@ async function start(): Promise<void> {
 
   const touch = new ProvingTouch(canvas);
   touch.visible = touchOn;
-  const help = () => (touchOn ? HELP_TOUCH : HELP_KEYS)(fight!.combat.styles);
+  const help = () =>
+    (touchOn ? HELP_TOUCH : HELP_KEYS)(fight!.combat.styles, manaOf(fight!.playerClass) > 0);
   const panel = new ProvingPanel(document.body, help(), ground.elevation);
   panel.el.classList.toggle('pg-panel-touch', touchOn);
   // A narrow touch screen starts with the readout folded, so the fight's frames have the room.
@@ -515,7 +525,21 @@ async function start(): Promise<void> {
   const menu = new ActionMenu(hero.player, notNow);
   for (const r of actionRows(hero.player, notNow)) panel.addRow(r);
   // When a style strikes (WP-2.173): both rules, until one is settled.
-  panel.addRow(classRow(fight));
+  const trainer = fight;
+  panel.addRow(
+    classRow({
+      get playerClass() {
+        return trainer.playerClass;
+      },
+      train(of) {
+        const other = of.class !== trainer.playerClass.class;
+        trainer.train(of);
+        if (!other || !manaOf(of)) return;
+        arms = 'staff';
+        setCurrentCharacter(changed(currentCharacter(), { weapon: arms }));
+      },
+    }),
+  );
   panel.addRow(styleRow(fight.combat));
 
   // ---- Saving (WP-2.130): the attempt's slot in the saves' store, the autosave and the quiet.

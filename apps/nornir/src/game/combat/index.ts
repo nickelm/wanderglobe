@@ -27,7 +27,9 @@ export {
 export type { ShapeBearer, ShapeGift, ShapeRule } from './shapeClock';
 export { querySight, SIGHT } from './sight';
 export { isAvoided, refusalText } from './events';
+export type { Cast } from './casting';
 export type {
+  CastEnd,
   ChargeEnd,
   CombatAction,
   CombatEvent,
@@ -45,6 +47,8 @@ export {
   CRITICAL_COLORS,
   CRITICAL_TRACE,
   shapeMark,
+  SPELL_COLORS,
+  spellBurst,
   STYLE_TRACES,
   traceOf,
 } from './traces';

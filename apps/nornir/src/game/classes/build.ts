@@ -6,6 +6,7 @@
 import { attributesOf } from '../rules';
 import type { Attributes, WeaponTypeId } from '../rules';
 import { checkLevel, grown, healthAt, LEVELS, weaponPerSecond } from './levels';
+import type { LineId } from './lines';
 import { CLASSES } from './sheets';
 import type { ClassId } from './sheets';
 
@@ -14,6 +15,11 @@ export interface Build {
   readonly level: number;
   /** Its people's id; a människa without one. */
   readonly people?: string | null;
+  /**
+   * The line a caster's points go to, which are enough for one (WP-2.206); left out, or of another
+   * class, the one its sheet names.
+   */
+  readonly trains?: LineId;
 }
 
 export interface Built {

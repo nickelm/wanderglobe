@@ -32,6 +32,8 @@ import {
   CRITICAL_COLORS,
   CRITICAL_TRACE,
   shapeMark,
+  SPELL_COLORS,
+  spellBurst,
   STYLE_TRACES,
   traceOf,
 } from '../../game/combat';
@@ -44,6 +46,7 @@ import type {
   TraceBurst,
   TraceColors,
 } from '../../game/combat';
+import type { SpellId } from '../../game/classes';
 import type { CharacterFigure, HeldWatcher } from '../character/figure';
 import type { HeldSlot } from '../character/plan';
 import { EdgePath } from './edgePath';
@@ -52,6 +55,7 @@ import type { Edge } from './edges';
 import { Motes } from './motes';
 import { Ribbons, TracePalette } from './ribbons';
 import { ChargeStreaks, TuskMarks } from './shapeTraces';
+import { SpellTraces } from './spellTraces';
 
 export const TRACE_TUNING = {
   /**
@@ -580,6 +584,7 @@ export class StyleTraces {
   }));
   readonly tusks = new TuskMarks();
   readonly charges = new ChargeStreaks();
+  readonly spells = new SpellTraces(this.motes, () => this.roll());
   private anchored = false;
   private warm: number = TRACE_TUNING.warm;
   private dice = 1;
@@ -601,6 +606,7 @@ export class StyleTraces {
     this.palette.index(CRITICAL_COLORS);
     for (const id of ['bear', 'wolf', 'boar', 'stag']) this.palette.index(shapeMark(id)!.colors);
     this.palette.index(CHARGE_TRACE.colors);
+    for (const colors of Object.values(SPELL_COLORS)) this.palette.index(colors);
   }
 
   /** The part of a fighter in it; the same one until it is released. */
@@ -623,6 +629,7 @@ export class StyleTraces {
       this.signs.some((s) => s.id !== null) ||
       this.tusks.busy ||
       this.charges.busy ||
+      this.spells.busy ||
       this.awaiting ||
       this.motes.alive(this.time)
     );
@@ -658,6 +665,7 @@ export class StyleTraces {
     for (const s of this.signs) s.id = null;
     this.tusks.clear();
     this.charges.clear();
+    this.spells.clear();
     this.motes.clear();
   }
 
@@ -730,13 +738,24 @@ export class StyleTraces {
         break;
       }
       case 'hit':
-        this.lands(e.id, e.target, e.ability);
+        if (e.spell) this.spellLands(e.id, e.target, e.spell);
+        else this.lands(e.id, e.target, e.ability);
         this.mark(e.id, e.target, e.critical === true);
         break;
       case 'slow':
         // One that goes with the swing has landed as a hit already.
         if (!e.hit) this.lands(e.id, e.target, 'hamstring');
         this.wisp(e.target, STYLE_TRACES.hamstring);
+        break;
+      case 'cast': {
+        const body = this.bodyOf(e.id);
+        if (body) this.settle(body.feet);
+        const from = this.time - (now - e.time);
+        this.spells.begin(e.id, e.target, SPELL_COLORS[e.spell], from, from + e.duration);
+        break;
+      }
+      case 'castEnd':
+        this.spells.finish(e.id, e.how !== 'done', this.anchor, this.time, this.bodyOf);
         break;
       case 'charge': {
         const body = this.bodyOf(e.id);
@@ -773,6 +792,17 @@ export class StyleTraces {
     const actor = this.actors.get(by);
     const flies = trace.edge && actor ? this.arrow(actor, trace.edge, struck) : 0;
     if (burst) this.burst(burst, struck, from, this.time + flies);
+  }
+
+  /** A spell struck: its way there, the flash, and what a draining one brings back. */
+  private spellLands(by: string, on: string, spell: SpellId): void {
+    const struck = this.bodyOf(on);
+    if (!struck) return;
+    this.settle(struck.feet);
+    const colors = SPELL_COLORS[spell];
+    const lands = this.spells.streak(by, on, colors, this.time, this.bodyOf);
+    this.burst(spellBurst(spell), struck, this.bodyOf(by), lands);
+    if (spell === 'drain') this.spells.streak(on, by, colors, lands + 0.12, this.bodyOf);
   }
 
   /** What is seen of it at `time`, a moment ahead for an arrow. */
@@ -978,6 +1008,7 @@ export class StyleTraces {
     for (const s of this.signs) if (s.id !== null) this.laySign(s);
     this.tusks.lay(ribbons, this.anchor, this.time, this.bodyOf);
     this.charges.lay(ribbons, this.anchor, this.time, this.bodyOf);
+    this.spells.lay(ribbons, this.anchor, this.time, this.bodyOf);
     ribbons.end();
   }
 

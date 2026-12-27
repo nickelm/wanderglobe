@@ -72,6 +72,14 @@ export class CombatDrive {
           variant: BLOWS[e.ability],
         });
         break;
+      case 'cast':
+        drive.stance = 'combat';
+        drive.events.push({ type: 'castStart' });
+        break;
+      case 'castEnd':
+        // Let go, the hands fling it; broken off, they fall.
+        drive.events.push({ type: e.how === 'done' ? 'castRelease' : 'interrupt' });
+        break;
       case 'miss':
         // A blow at one who is dead by then still swings; one broken off stops.
         if (e.reason === 'interrupted') drive.events.push({ type: 'interrupt' });

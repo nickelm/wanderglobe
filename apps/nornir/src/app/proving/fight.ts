@@ -29,7 +29,10 @@ import {
   CARES,
   caresAt,
   guardOf,
+  manaOf,
   PLAIN,
+  quickCastAt,
+  spellsOf,
   stylesOf,
   surgeAt,
 } from '../../game/classes';
@@ -52,7 +55,9 @@ import type { ProvingPlayer } from './player';
 export const PLAYER = 'player';
 
 /** What the player is unless the page says otherwise: the equal of the foes that wear a hamn. */
-export const PLAIN_CLASS: Pick<Build, 'class' | 'level'> = PLAIN;
+/** What the page chooses of the player's build; its people come with the character. */
+export type Trained = Pick<Build, 'class' | 'level' | 'trains'>;
+export const PLAIN_CLASS: Trained = PLAIN;
 
 /** Pressing a click or a tap counts within this of a dummy's drawn axis (px), or its width if wider. */
 export const PICK_MARGIN = 28;
@@ -78,6 +83,8 @@ const SLOT_KEYS: readonly (readonly [Action, StyleSlot])[] = [
   ['ability3', 'answer'],
   ['ability4', 'follow'],
 ];
+/** Whoever has spells has them there in place of the styles, and _Quick Cast_ after them (WP-2.206). */
+const SPELL_KEYS: readonly Action[] = ['ability1', 'ability2', 'ability3'];
 const CARE_KEYS: readonly Action[] = ['ability6', 'ability7', 'ability8'];
 
 export class ProvingFight {
@@ -123,6 +130,8 @@ export class ProvingFight {
       PLAYER,
       {
         slot: (s) => this.asked.push(() => this.slot(s)),
+        spell: (i) => this.asked.push(() => this.spell(i)),
+        quick: () => this.asked.push(() => this.combat.quicken(PLAYER)),
         surge: () => this.asked.push(() => this.combat.surge(PLAYER)),
         care: (c) => this.asked.push(() => this.combat.care(PLAYER, c, this.hud.friend)),
         ability: (a) => this.asked.push(() => this.combat.use(PLAYER, a)),
@@ -135,7 +144,7 @@ export class ProvingFight {
   }
 
   /** Of what class and level the player is (WP-2.195), until a character has its own. */
-  private of: Pick<Build, 'class' | 'level'> = PLAIN_CLASS;
+  private of: Trained = PLAIN_CLASS;
   private character: PlayerCharacter | null = null;
 
   /**
@@ -158,6 +167,7 @@ export class ProvingFight {
     };
     this.combat.protect(PLAYER, guardOf(of, worn), of.level);
     this.combat.teach(PLAYER, stylesOf(of, worn), caresAt(of), surgeAt(of));
+    this.combat.learn(PLAYER, spellsOf(of), manaOf(of), quickCastAt(of));
     this.hud.bare = held.length === 0;
     this.hud.setClass(of);
   }
@@ -169,12 +179,18 @@ export class ProvingFight {
     else this.refuse('No opening for that now', slot);
   }
 
-  get playerClass(): Pick<Build, 'class' | 'level'> {
+  /** Casts the spell that stands at a place of the bar. */
+  private spell(i: number): void {
+    const spell = this.combat.get(PLAYER).spec.spells?.[i];
+    if (spell) this.combat.cast(PLAYER, spell.id);
+  }
+
+  get playerClass(): Trained {
     return this.of;
   }
 
   /** Makes the player one of another class or level. */
-  train(of: Pick<Build, 'class' | 'level'>): void {
+  train(of: Trained): void {
     this.of = of;
     if (this.character) this.arm(this.character);
   }
@@ -211,7 +227,12 @@ export class ProvingFight {
     // Escape before Tab: both within one frame leave a target.
     if (pressed.has('clearTarget')) this.combat.clear(PLAYER);
     if (pressed.has('targetNext')) this.combat.tab(PLAYER);
-    if (this.combat.styles === 'lines') {
+    if (this.combat.get(PLAYER).spec.spells?.length) {
+      // Quick Cast before the spell: both within one frame go together.
+      if (pressed.has('ability4')) this.combat.quicken(PLAYER);
+      SPELL_KEYS.forEach((key, i) => pressed.has(key) && this.spell(i));
+      if (pressed.has('ability5')) this.combat.use(PLAYER, 'secondWind');
+    } else if (this.combat.styles === 'lines') {
       for (const [key, slot] of SLOT_KEYS) if (pressed.has(key)) this.slot(slot);
       if (pressed.has('ability5')) this.combat.use(PLAYER, 'secondWind');
     } else
