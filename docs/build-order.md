@@ -3865,7 +3865,7 @@ _D-1282, the melee side: Niklas, 2026-12-27: "they all scale with level. spec le
 
 _P-066, part E, the second of its three packages. After WP-2.215, on the game track, before WP-2.214._
 
-**Built 2026-12-27, awaits sign-off.** D-1303 to D-1306 are open.
+**Built and signed off 2026-12-27** (Niklas: "Accept as recommended, sign off on WP-2.213, merge and proceed"). D-1303 to D-1306 hold; the draug of D-1306 is built in WP-2.214, with his word on the page: no line between caster and target, and fewer words.
 
 - **Scope.** The two casters' other spells of part E, one version of each that grows with the level or its line (D-1282): curses on strength and dexterity, the besvärjare's curse on a foe's swing, armor of their own, wards that turn a blow, and the runristare's chant for the road. The staff strikes again (D-1283, as amended): at a foe in reach while nothing is cast, with the range of one untrained. The helare does the same.
 - **Files.** `src/game/classes/charms.ts` (the spells as data), `src/game/combat/charms.ts` (what they lay on fighters, and what a button offers), `casting.ts`, `combat.ts`, `events.ts` (`enchant`, a blow `turned`), `rules/defense.ts` (armor over armor), `rules/swing.ts` (`weakened`), the foes' and the vargs' `observe`, the traces, and the proving ground's bar; `tests/charms.test.ts`.
