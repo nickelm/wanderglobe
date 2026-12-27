@@ -60,6 +60,11 @@ export const FORM_SHAPE = {
   /** Gullies down the skirt: how far they cut in, the noise's cells. */
   gully: 17,
   gullyCell: [58, 23] as const,
+  /**
+   * The walls' two smaller flutes run on down the skirt on a mesh of the first spacing (m) and are
+   * gone from it at the second: narrow creases slanting over the vertices would draw as steps.
+   */
+  skirtFlutes: [3.2, 6] as const,
   /** Ledges in the skirt: amplitude and spacing up the slope; no more, or a ledge falls inward. */
   ledge: 2.7,
   ledgeStep: 58,
@@ -525,17 +530,18 @@ function rockAt(w: Float32Array, o: number, x: number, y: number, h: number): nu
   const crease = (cell: number, k: number) => 0.3 - Math.abs(noise(mx / cell, my / cell, seed + k));
   const rest = Math.max(0, spacing - S.soft.from);
   const [cell0, cell1, cell2] = S.fluteCell;
-  let cut = S.flute[0] * kept(cell0) * crease(cell0, 0);
-  if (kept(cell1) > 0) cut += S.flute[1] * kept(cell1) * crease(cell1, 1);
-  if (kept(cell2) > 0) cut += S.flute[2] * kept(cell2) * noise(mx / cell2, my / cell2, seed + 2);
-  cut *= keep;
+  const deep = S.flute[0] * kept(cell0) * crease(cell0, 0);
+  let small = 0;
+  if (kept(cell1) > 0) small += S.flute[1] * kept(cell1) * crease(cell1, 1);
+  if (kept(cell2) > 0) small += S.flute[2] * kept(cell2) * noise(mx / cell2, my / cell2, seed + 2);
+  const cut = keep * (deep + small);
   // The skirt lies against the walls without their joints, which stay clefts in the rock.
   const d0 = d + flute * cut;
   const ledge = keep * noise(mx / 150, my / 150, seed + 6);
   const step = w[o + W.benchWidth]! * Math.max(0, 1 + 2.2 * ledge);
   const bench = w[o + W.bench]!;
   const lower = S.lowerRun * w[o + W.run]!;
-  const foot = d0 - step - bench * lower;
+  let foot = d0 - step - bench * lower;
   let z = NONE;
   look = 1;
   if (foot < WALL_END) {
@@ -590,7 +596,13 @@ function rockAt(w: Float32Array, o: number, x: number, y: number, h: number): nu
     z = Math.max(z, d2 < 0 ? bench - 0.12 * Math.max(d2, -60) : bedded(bench - d2 / lower, bench));
     if (z > SKIRT_TOP) return z + base;
   }
-  // The skirt.
+  // The skirt, on a coarse mesh without the walls' small flutes.
+  foot -=
+    clamp((spacing - S.skirtFlutes[0]) / (S.skirtFlutes[1] - S.skirtFlutes[0]), 0, 1) *
+    step3(0, 40, foot) *
+    flute *
+    keep *
+    small;
   const broad = keep * noise(mx / S.gullyCell[0], my / S.gullyCell[0], seed + 7);
   let gully = broad;
   const fine = 0.4 * kept(S.gullyCell[1]);
@@ -997,18 +1009,19 @@ fn fmRockAt(b: u32, o: u32, k: u32, p: vec2f, h: f32) -> f32 {
   let seed = u32(${w('seed')});
   let flute = ${w('flute')};
   let rest = max(0.0, fmSpacing - ${f(S.soft.from)});
-  var cut = ${f(S.flute[0])} * fmKept(${f(S.fluteCell[0])}) * (0.3 - abs(${n2('m', S.fluteCell[0], 0)}));
+  let deep = ${f(S.flute[0])} * fmKept(${f(S.fluteCell[0])}) * (0.3 - abs(${n2('m', S.fluteCell[0], 0)}));
   let keep1 = fmKept(${f(S.fluteCell[1])});
-  if (keep1 > 0.0) { cut += ${f(S.flute[1])} * keep1 * (0.3 - abs(${n2('m', S.fluteCell[1], 1)})); }
+  var small = 0.0;
+  if (keep1 > 0.0) { small += ${f(S.flute[1])} * keep1 * (0.3 - abs(${n2('m', S.fluteCell[1], 1)})); }
   let keep2 = fmKept(${f(S.fluteCell[2])});
-  if (keep2 > 0.0) { cut += ${f(S.flute[2])} * keep2 * ${n2('m', S.fluteCell[2], 2)}; }
+  if (keep2 > 0.0) { small += ${f(S.flute[2])} * keep2 * ${n2('m', S.fluteCell[2], 2)}; }
   let keep = fmStep(${f(S.fold[0])}, ${f(S.fold[1])}, sqrt((dot(p - m, p - m) / 0.5625 + 4.0) / (at.d * at.d + 4.0)));
-  cut *= keep;
+  let cut = keep * (deep + small);
   let d0 = at.d + flute * cut;
   let step1 = ${w('benchWidth')} * max(0.0, 1.0 + 2.2 * keep * ${n2('m', 150, 6)});
   let bench = ${w('bench')};
   let lower = ${f(S.lowerRun)} * ${w('run')};
-  let foot = d0 - step1 - bench * lower;
+  var foot = d0 - step1 - bench * lower;
   var z = ${f(NONE)};
   fmOwn = 1.0;
   if (foot < ${f(WALL_END)}) {
@@ -1051,6 +1064,7 @@ fn fmRockAt(b: u32, o: u32, k: u32, p: vec2f, h: f32) -> f32 {
     z = max(z, select(fmBedded(bench - d2 / lower, bench), bench - 0.12 * max(d2, -60.0), d2 < 0.0));
     if (z > ${f(SKIRT_TOP)}) { return z + base; }
   }
+  foot -= clamp((fmSpacing - ${f(S.skirtFlutes[0])}) / ${f(S.skirtFlutes[1] - S.skirtFlutes[0])}, 0.0, 1.0) * fmStep(0.0, 40.0, foot) * flute * keep * small;
   let broad = keep * ${n2('m', S.gullyCell[0], 7)};
   var gully = broad;
   let fine1 = 0.4 * fmKept(${f(S.gullyCell[1])});
