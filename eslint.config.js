@@ -373,8 +373,9 @@ export default tseslint.config(
     },
   },
   {
-    // The director is a deterministic stage of the world; the rest of the game may roll freely.
-    files: [`${GAME}/src/game/director/**`],
+    // The director is a deterministic stage of the world, and the population must give the same heroes for
+    // the same game (P-027, section 14); the rest of the game may roll freely.
+    files: [`${GAME}/src/game/director/**`, `${GAME}/src/game/population/**`],
     rules: { 'no-restricted-properties': NO_MATH_RANDOM },
   },
   {
