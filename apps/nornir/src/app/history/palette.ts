@@ -3,6 +3,8 @@
  * step in lightness looks the same in every hue, so the dark theme's fills are the light ones
  * lowered by a quarter and keep their distances from each other.
  */
+import type { Aspect } from '../../history/record/types';
+
 export type Rgb = [r: number, g: number, b: number];
 type Lab = [l: number, a: number, b: number];
 
@@ -131,7 +133,7 @@ const LIGHT: Theme = {
   line: hex('#ddd4c1'),
   accent: hex('#8c2f1d'),
   sea: hex('#d5dfdf'),
-  deep: hex('#c3d1d5'),
+  deep: hex('#2b5594'),
   coast: hex('#6d7f86'),
   river: hex('#7f9cab'),
   border: hex('#4a3527'),
@@ -172,6 +174,39 @@ export const realmFill = (index: number, dark: boolean): Rgb =>
   (dark ? REALMS_DARK : REALMS)[((index % REALMS.length) + REALMS.length) % REALMS.length];
 export const factionFill = (index: number, dark: boolean): Rgb =>
   (dark ? FACTIONS_DARK : FACTIONS)[index % FACTIONS.length];
+/**
+ * The schools of magic by aspect, any two of which can lie side by side: told apart by the color-blind
+ * too (OKLab ΔE at least 9 for all pairs). The shard's own sign stands on the map beside its color.
+ */
+const SCHOOLS: Readonly<Record<Aspect, Rgb>> = {
+  fire: hex('#c23c22'),
+  ice: hex('#97d5ea'),
+  deep: hex('#3f72a8'),
+  storm: hex('#c592ee'),
+  stone: hex('#8a847c'),
+  bloom: hex('#70bd55'),
+  sand: hex('#f6e07a'),
+};
+const SCHOOL_WILD = { light: hex('#ece5d3'), dark: hex('#3a362e') };
+export const schoolColor = (aspect: Aspect, dark: boolean): Rgb =>
+  dark ? lower(SCHOOLS[aspect], 0.2) : SCHOOLS[aspect];
+/** Land under its two strongest schools: paler where they are weak, and between the two where both are strong. */
+export function schoolFill(
+  first: readonly [Aspect, number],
+  second: readonly [Aspect, number] | null,
+  dark: boolean,
+): Rgb {
+  const wild = toLab(SCHOOL_WILD[dark ? 'dark' : 'light']);
+  const mix = (a: readonly number[], b: readonly number[], t: number): [number, number, number] => [
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t,
+  ];
+  let c = toLab(schoolColor(first[0], dark));
+  if (second && second[1] > 0.5)
+    c = mix(c, toLab(schoolColor(second[0], dark)), second[1] / (first[1] + second[1]));
+  return fromLab(mix(wild, c, first[1]));
+}
 /** The land of the tribes, whom no faction has: one gray. */
 export const tribeFill = (dark: boolean): Rgb => hex(dark ? '#5d5a54' : '#c3bfb5');
 

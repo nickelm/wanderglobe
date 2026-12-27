@@ -7,7 +7,7 @@
  * Outside it falls on from 0.8, to 1/e of that over `fades` of travel from the home's border, over
  * land and sea alike. A shard alone on its continent has all of it for a home, as P-030 has it. Several
  * share theirs: with a home as wide as the continent for each, nearly everyone would live under every
- * school of the world, and no land would have a magic of its own (D-1170).
+ * school of the world, and no land would have a magic of its own (D-1300).
  *
  * **Hybrids.** Where two fields both exceed a half, a hybrid school exists. What it is follows from
  * what its parents are like: each aspect has a vector of properties, and the hybrid is the word
@@ -16,7 +16,8 @@
  * The fields follow from the land and the places of the shards alone, not from what peoples did there.
  */
 import { exp } from '../maths';
-import type { HistoryRecord } from '../record/types';
+import type { Sim } from './state';
+import type { Aspect, HistoryRecord, Hybrid, HybridKind, School } from '../record/types';
 import type { HistorySnapshot } from '../snapshot/format';
 import { Land } from './land';
 import { WorkedLand } from './workedLand';
@@ -35,6 +36,61 @@ export interface Field {
   home: number[];
   /** Strength in every region, 0..1. */
   strength: Float32Array;
+}
+
+/** Heat, wet, motion, solidity and life, each from −1 to 1. */
+type Properties = readonly [heat: number, wet: number, motion: number, solid: number, life: number];
+
+const ASPECT: Readonly<Record<Aspect, Properties>> = {
+  fire: [1, -0.6, 0.5, -0.4, 0],
+  ice: [-1, 0.3, -0.4, 0.6, -0.3],
+  deep: [-0.2, 1, 0.2, -0.3, 0],
+  storm: [-0.1, 0.3, 1, -0.8, 0],
+  stone: [0, -0.3, -0.8, 1, -0.2],
+  bloom: [0.3, 0.5, 0, 0, 1],
+  sand: [0.6, -1, 0.3, 0.3, -0.5],
+};
+/** What there is between the aspects, by the same properties; an aspect to come finds its own here. */
+const HYBRID: Readonly<Record<HybridKind, Properties>> = {
+  steam: [0.8, 0.7, 0.7, -0.8, 0],
+  magma: [1, -0.6, -0.3, 0.6, -0.2],
+  blizzard: [-1, 0.5, 0.8, -0.2, -0.3],
+  mire: [0.1, 1, -0.1, -0.1, 0.9],
+  lightning: [0.7, -0.2, 1, -0.8, 0],
+  glass: [0.9, -1, 0.3, 0.1, -0.4],
+  thaw: [0, -0.3, 0.1, 0.2, -0.3],
+  ember: [1, -0.1, 0.4, -0.3, 0.8],
+  rime: [-1, 1, -0.2, 0.3, -0.3],
+  glacier: [-0.8, 0, -1, 1, -0.4],
+  frostflower: [-0.6, 0.7, -0.4, 0.5, 0.7],
+  salt: [-0.3, -0.6, -0.1, 0.8, -0.7],
+  tide: [-0.2, 0.9, 0.9, -0.8, 0],
+  clay: [-0.2, 0.6, -0.5, 0.6, -0.2],
+  silt: [0.4, 0.1, 0.5, 0, -0.5],
+  thunder: [-0.1, 0, 0.3, 0.2, -0.2],
+  pollen: [0.2, 0.6, 0.8, -0.7, 0.8],
+  'dust storm': [0.4, -0.5, 1, -0.4, -0.4],
+  root: [0.3, 0.2, -0.7, 0.8, 0.7],
+  dune: [0.5, -1, -0.4, 1, -0.6],
+  thorn: [0.8, -0.4, 0.3, 0.3, 0.5],
+};
+
+/** What grows where two aspects meet: the word most like the mean of the two. */
+export function hybridOf(a: Aspect, b: Aspect): HybridKind {
+  const mean = ASPECT[a].map((x, k) => x + ASPECT[b][k]);
+  let best: HybridKind = 'steam';
+  let most = -Infinity;
+  for (const [kind, v] of Object.entries(HYBRID) as [HybridKind, Properties][]) {
+    let dot = 0;
+    let size = 0;
+    v.forEach((x, k) => {
+      dot += x * mean[k];
+      size += x * x;
+    });
+    const like = dot / Math.sqrt(size);
+    if (like > most) [best, most] = [kind, like];
+  }
+  return best;
 }
 
 /** For every region the part of its landmass, by the ways over land alone. */
@@ -87,3 +143,37 @@ export const schoolsOf = (record: HistoryRecord, snapshot: Readonly<HistorySnaps
     new Land(snapshot),
     record.shards.map((s) => s.region),
   );
+
+/** The schools and hybrids of the present, with who lives under them. */
+export function tellSchools(sim: Sim): { schools: School[]; hybrids: Hybrid[] } {
+  const { land, shards } = sim;
+  const fields = schoolFields(
+    land,
+    shards.map((s) => s.rec.region),
+  );
+  const count = (regions: readonly number[]): number =>
+    Math.round(regions.reduce((sum, i) => sum + sim.people[i], 0));
+  const strong = fields.map((f) =>
+    Array.from(f.strength.keys()).filter((i) => f.strength[i] > SCHOOL_TUNING.hybrid),
+  );
+  const schools = fields.map((f, shard) => ({
+    shard,
+    home: f.home,
+    strength: Uint8Array.from(f.strength, (x) => Math.round(255 * x)),
+    people: count(strong[shard]),
+  }));
+  const hybrids: Hybrid[] = [];
+  for (let a = 0; a < shards.length; a++)
+    for (let b = a + 1; b < shards.length; b++) {
+      const regions = strong[a].filter((i) => fields[b].strength[i] > SCHOOL_TUNING.hybrid);
+      if (regions.length === 0) continue;
+      hybrids.push({
+        id: hybrids.length,
+        kind: hybridOf(shards[a].rec.aspect, shards[b].rec.aspect),
+        parents: [a, b],
+        regions,
+        people: count(regions),
+      });
+    }
+  return { schools, hybrids };
+}

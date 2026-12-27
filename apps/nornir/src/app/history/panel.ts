@@ -1282,6 +1282,8 @@ export class Panel {
     const faiths = record.faiths.filter((f) => f.shard === id);
     const cultures = record.cultures.filter((c) => c.school?.shard === id);
     const factions = record.factions.filter((f) => f.shard === id || f.shards.includes(id));
+    const strong = record.schools[id].strength.filter((x) => x > 127).length;
+    const hybrids = record.hybrids.filter((x) => x.parents.includes(id));
     return [
       this.header(`shard/${id}`, `Shard of ${s.aspect}`, `fell in ${s.fell}`),
       this.live((year) => {
@@ -1315,6 +1317,21 @@ export class Panel {
               model.end,
             ),
           ],
+        ],
+        [
+          'Its magic',
+          [
+            `strong in ${plural(strong, 'region')} today, where ${about(record.schools[id].people)} live`,
+          ],
+        ],
+        [
+          'Hybrids',
+          hybrids.length > 0 &&
+            hybrids.map((x, i) => [
+              i > 0 ? ', ' : null,
+              `${x.kind} with `,
+              this.link(`shard/${x.parents[x.parents[0] === id ? 1 : 0]}`),
+            ]),
         ],
         [
           'Today',
@@ -1572,7 +1589,26 @@ export class Panel {
             ),
         ],
         ['Land', plural(f.regions.length, 'region')],
+        [
+          'Sanctuary',
+          f.sanctuary && [
+            this.link(`settlement/${f.sanctuary.settlement}`),
+            `, ${(f.sanctuary.radius / 1000).toFixed(1)} km round: `,
+            this.sentence(f.sanctuary.because, model.end),
+          ],
+        ],
       ]),
+      f.starts.length > 0 &&
+        this.section(
+          'Where its adventurers could begin',
+          this.list(
+            f.starts.map((c) => [
+              this.link(`settlement/${c.settlement}`),
+              h('span', { class: 'soft' }, ` ${model.startWords(c)}`),
+            ]),
+            'villages',
+          ),
+        ),
       schools.length > 0 &&
         this.section(
           'Schools of magic',
@@ -1779,6 +1815,7 @@ export class Panel {
           'Ground',
           `${count(s.height[id])} m above the sea, ${PROVINCES[s.province[id]]}, ${ROCKS[s.stone[id]]}`,
         ],
+        ['Magic', model.magicWords(id)],
         ['Climate', climateWords(s.temperature[id], s.rain[id], ground)],
         [
           'Water',

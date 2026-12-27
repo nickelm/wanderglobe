@@ -46,6 +46,7 @@ import {
   surveyBorders,
   weighRealms,
 } from './realms';
+import { tellSchools } from './schools';
 import { dropShards, nameShards, noteKeepers, spreadCorruption, stirShards } from './shards';
 import { SAMPLE_YEARS, Sim, TICK, YEARS } from './state';
 import { leaveTraces } from './traces';
@@ -162,7 +163,8 @@ export function simulateHistory(
   if (sampleYears[sampleYears.length - 1] === end)
     for (let i = 0, at = under.length - land.count; i < land.count; i++)
       under[at + i] = Math.round(peopleUnder(sim, i));
-  const factions = formFactions(sim);
+  const { schools, hybrids } = tellSchools(sim);
+  const factions = formFactions(sim, schools);
   const tribes = gatherTribes(sim, factions);
   const traces = leaveTraces(sim);
   const ages = tellAges(sim);
@@ -182,6 +184,8 @@ export function simulateHistory(
     languages: [...sim.names.languages],
     events: sim.events,
     shards: sim.shards.map((x) => x.rec),
+    schools,
+    hybrids,
     cultures: sim.cultures.map((x) => x.rec),
     faiths: sim.faiths.map((x) => x.rec),
     settlements: sim.settlements.map((x) => x.rec),

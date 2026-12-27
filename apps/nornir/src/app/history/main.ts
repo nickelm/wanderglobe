@@ -32,6 +32,7 @@ const LAYER_NAMES: Record<Layer, string> = {
   faiths: 'Faiths',
   people: 'Population',
   corruption: 'Corruption',
+  schools: 'Magic',
   factions: 'Factions',
   land: 'Land',
 };
@@ -41,6 +42,7 @@ const LAYER_HINTS: Record<Layer, string> = {
   faiths: 'What they believe',
   people: 'How many live there',
   corruption: 'What the shards have done to the land',
+  schools: 'Which school of magic is strong where, today',
   factions: 'The factions of the present day',
   land: 'The bare ground',
 };

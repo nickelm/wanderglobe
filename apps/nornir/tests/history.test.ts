@@ -17,6 +17,7 @@ import {
   judgeWorld,
   plain,
   settlementPlan,
+  schoolsOf,
   simulateHistory,
   snapshotDigest,
   statsOf,
@@ -82,6 +83,41 @@ describe('a history of seed 1983', () => {
   it('meets every criterion of phase 3, as the soak judges a world', () => {
     const verdicts = judgeWorld(record, statsOf(record, snapshot), checkRecord(record));
     for (const c of CRITERIA) expect(verdicts[c].passes, `${c}: ${verdicts[c].found}`).toBe(true);
+  });
+
+  it('catches schools, homes and hybrids that are wrong', () => {
+    const judge = (r: HistoryRecord): string[] => {
+      const verdicts = judgeWorld(r, statsOf(r, snapshot), checkRecord(r));
+      return CRITERIA.filter((c) => !verdicts[c].passes);
+    };
+    const { schools, factions } = record;
+    // P-030's first rule: a school whole over its continent, which here is every school everywhere.
+    const flat = schools.map((x) => ({ ...x, strength: x.strength.map(() => 255) }));
+    expect(judge({ ...record, schools: flat })).toEqual(['schools']);
+    // Magic that nowhere meets.
+    expect(judge({ ...record, hybrids: [] })).toEqual(['hybrids']);
+    const [first, ...rest] = factions;
+    expect(judge({ ...record, factions: [{ ...first, starts: [] }, ...rest] })).toEqual(['homes']);
+    expect(judge({ ...record, factions: [{ ...first, sanctuary: null }, ...rest] })).toEqual([
+      'homes',
+    ]);
+    // Faults of the record itself.
+    const foreign = { ...first, starts: rest[0].starts, sanctuary: rest[0].sanctuary };
+    const faults = checkRecord({ ...record, factions: [foreign, ...rest] }).join('\n');
+    expect(faults).toMatch(/a start of faction 0 is no village of theirs/);
+    expect(faults).toMatch(/the sanctuary of faction 0 is no town of theirs/);
+    const faint = schools.map((x) => ({ ...x, strength: x.strength.map((y) => y >> 1) }));
+    expect(checkRecord({ ...record, schools: faint }).join()).toMatch(/not whole at its shard/);
+    expect(checkRecord({ ...record, schools: faint }).join()).toMatch(/a parent is weak/);
+  });
+
+  it('gives its readers the fields its record holds', () => {
+    schoolsOf(record, snapshot).forEach((f, k) => {
+      expect(f.home).toEqual(record.schools[k].home);
+      expect(Array.from(f.strength, (x) => Math.round(255 * x))).toEqual([
+        ...record.schools[k].strength,
+      ]);
+    });
   });
 
   it('gives each faction a people of weight to lead it, which its patron has worked on', () => {

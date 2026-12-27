@@ -255,6 +255,41 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
         say(`factions ${f.id} and ${a.faction} like each other least and are allied`);
     }
   }
+  // ---- Schools, sanctuaries and starts ----
+  const standing = (id: number): boolean =>
+    settlements[id]?.states[settlements[id].states.length - 1].state !== 'ruined';
+  if (record.schools.length !== record.shards.length) say('a shard has no school');
+  const homes = new Set<number>();
+  record.schools.forEach((x, k) => {
+    if (x.shard !== k) say(`school ${k} is of shard ${x.shard}`);
+    if (x.strength[record.shards[k].region] !== 255) say(`school ${k} is not whole at its shard`);
+    for (const i of x.home) {
+      if (homes.has(i)) say(`region ${i} is the home of two schools`);
+      homes.add(i);
+      if (record.schools.some((y) => y !== x && y.strength[i] > x.strength[i] + 1))
+        say(`another school is stronger than ${k} in its home, region ${i}`);
+    }
+  });
+  for (const h of record.hybrids) {
+    const [a, b] = h.parents.map((k) => record.schools[k]);
+    if (h.regions.some((i) => a.strength[i] < 127 || b.strength[i] < 127))
+      say(`hybrid ${h.id} grows where a parent is weak`);
+  }
+  for (const f of record.factions) {
+    if (f.sanctuary) {
+      const s = settlements[f.sanctuary.settlement];
+      if (!s || !standing(s.id) || !f.regions.includes(s.region))
+        say(`the sanctuary of faction ${f.id} is no town of theirs`);
+      refs(f.sanctuary.because).forEach(
+        (r) => chronicle.exists(r) || say(`the sanctuary of faction ${f.id} names ${r}`),
+      );
+    }
+    for (const c of f.starts) {
+      const s = settlements[c.settlement];
+      if (!s || !standing(s.id) || s.region !== c.region || !f.regions.includes(c.region))
+        say(`a start of faction ${f.id} is no village of theirs`);
+    }
+  }
   // ---- Roads of today ----
   for (const t of record.traces)
     if (t.edit.call === 'addRoad' && t.left < 0)

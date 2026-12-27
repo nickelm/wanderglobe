@@ -15,7 +15,7 @@ import type { Language, Name, NameId } from '../../naming/types';
 import type { PlaceKind } from '../snapshot/format';
 
 export const RECORD_FORMAT = 'nornir-history';
-export const RECORD_VERSION = 4;
+export const RECORD_VERSION = 5;
 
 export type EntityKind =
   | 'region'
@@ -820,6 +820,85 @@ export interface Deed {
   what: string;
 }
 
+/** What grows where the schools of two aspects meet (D-203), by the aspects' properties. */
+export type HybridKind =
+  | 'steam'
+  | 'magma'
+  | 'blizzard'
+  | 'mire'
+  | 'lightning'
+  | 'glass'
+  | 'thaw'
+  | 'ember'
+  | 'rime'
+  | 'glacier'
+  | 'frostflower'
+  | 'salt'
+  | 'tide'
+  | 'clay'
+  | 'silt'
+  | 'thunder'
+  | 'pollen'
+  | 'dust storm'
+  | 'root'
+  | 'dune'
+  | 'thorn';
+
+/** The school of magic of a shard, and how strong it is over the land (P-030, section 2). */
+export interface School {
+  shard: number;
+  /** Regions nearer to its shard than to any other of the same landmass: there it is at least 0.8. */
+  home: number[];
+  /** By region, 0..255 for 0..1. */
+  strength: Uint8Array;
+  /** Who lives today where it is over a half. */
+  people: number;
+}
+/** A school that exists only where two others are both over a half. */
+export interface Hybrid {
+  id: number;
+  kind: HybridKind;
+  parents: [shard: number, shard: number];
+  regions: number[];
+  people: number;
+}
+
+/** The town where nobody of any side fights (D-153): a faction's capital and the ground round it. */
+export interface Sanctuary {
+  settlement: number;
+  /** From the middle of the town, its walls and a margin (m). */
+  radius: number;
+  /** What makes it holy to them. */
+  because: string;
+}
+
+/**
+ * A village where a faction's adventurers could set out from, as the history sees it (P-031, package
+ * 1). The director chooses (D-033, phase 4). Each part is 0..1, and `score` is what they make together.
+ */
+export interface StartCandidate {
+  settlement: number;
+  region: number;
+  score: number;
+  parts: {
+    /** Mild weather, gentle slopes, water near. */
+    climate: number;
+    gentle: number;
+    water: number;
+    /** Land of their own round it, clean and peopled, for the first levels. */
+    room: number;
+    /** Something great on the horizon. */
+    landmark: number;
+    /** Far from any enemy, and from a shard's corruption. */
+    peace: number;
+    clean: number;
+  };
+  /** The snapshot's feature on the horizon, −1 where it is a height without a name or nothing. */
+  landmark: number;
+  /** Travel to the nearest land of an enemy (km), −1 where there is no way. */
+  enemy: number;
+}
+
 export interface Faction {
   id: number;
   name: NameId;
@@ -836,6 +915,10 @@ export interface Faction {
   share: number;
   /** Weight of each shard's school over its lands, summing to 1 (D-204). */
   schools: { shard: number; weight: number }[];
+  /** Null where no town of theirs stands. */
+  sanctuary: Sanctuary | null;
+  /** The best first, at most three, each some way from the others. */
+  starts: StartCandidate[];
   attitudes: {
     faction: number;
     score: number;
@@ -937,6 +1020,9 @@ export interface HistoryRecord {
   languages: Language[];
   events: HistoryEvent[];
   shards: Shard[];
+  /** One for each shard, in their order. */
+  schools: School[];
+  hybrids: Hybrid[];
   cultures: Culture[];
   faiths: Faith[];
   settlements: Settlement[];

@@ -36,6 +36,7 @@ import {
   familyFills,
   lighten,
   peopleRamp,
+  schoolFill,
   realmFill,
   tribeFill,
 } from './palette';
@@ -562,6 +563,23 @@ export class MapView {
           fills[r] = rgbFill(corruptionRamp(Math.round(s.corruption[r] * 40) / 40, dark));
         }
         break;
+      case 'schools': {
+        // The present's, whatever the year; the borders part the lands by their strongest school.
+        for (let r = 0; r < n; r++) {
+          const [a, b] = model.magicOf(r);
+          group[r] = a && a.strength > 0.5 ? a.shard : -1;
+          fills[r] = a
+            ? rgbFill(
+                schoolFill(
+                  [a.aspect, Math.round(a.strength * 20) / 20],
+                  b ? [b.aspect, Math.round(b.strength * 20) / 20] : null,
+                  dark,
+                ),
+              )
+            : FILL_WILD;
+        }
+        break;
+      }
       case 'land':
         group.fill(-1);
         fills.fill(FILL_GROUND);
@@ -998,7 +1016,8 @@ export class MapView {
 
   private nameGroups(s: YearState, names: LabelRequest<Written>[]): void {
     const { group, depth, seats, raster, view } = this;
-    if (this.layer === 'land' || !raster) return;
+    // A school's land is named by its shard's mark.
+    if (this.layer === 'land' || this.layer === 'schools' || !raster) return;
     const groups = this.groupNames(s);
     this.measureDepth();
     const mean = new Map<number, [x: number, y: number, n: number]>();

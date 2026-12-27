@@ -5,19 +5,18 @@
  */
 import type { ConceptId } from '../../naming/types';
 import { counted } from '../chronicle/prose';
-import { clamp, exp, ramp } from '../maths';
-import type { Aspect, Cause, Faction, Stance } from '../record/types';
+import { clamp, ramp } from '../maths';
+import type { Aspect, Cause, Faction, School, Stance } from '../record/types';
 import { markOf, prayed } from './culture';
 import { inForce, landClaims } from './realms';
 import { ASPECT_WORDS } from './shards';
+import { sanctuaryOf, startsOf } from './starts';
 import type { Sim } from './state';
 
 export const FACTION_TUNING = {
   least: 3,
   most: 5,
   share: 0.15,
-  /** How fast a shard's school is learned less with the travel to it (km, to 1/e). */
-  school: 150,
   /** What holding a shard is worth when patrons are given out, against being looked to by all. */
   held: 0.6,
   /** What it is worth then that the shard has made their leading people like itself, half of it for any
@@ -52,7 +51,7 @@ interface Bloc {
   pull: Float64Array;
 }
 
-export function formFactions(sim: Sim): Faction[] {
+export function formFactions(sim: Sim, taught: readonly School[]): Faction[] {
   const T = FACTION_TUNING;
   const units: Unit[] = [];
   let total = 0;
@@ -110,7 +109,7 @@ export function formFactions(sim: Sim): Faction[] {
     blocs = dissolve(sim, blocs, smallest(bare), total);
   }
   blocs.sort((a, b) => b.people - a.people);
-  return name(sim, blocs, total);
+  return name(sim, blocs, total, taught);
 }
 
 /** The blocs without one of them, whose realms go to those they like best, and sooner to few than to many. */
@@ -579,7 +578,7 @@ function chiefGround(list: readonly Ground[], score: number): Ground {
   return best ?? { by: 0, because: 'they know little of each other' };
 }
 
-function name(sim: Sim, blocs: Bloc[], total: number): Faction[] {
+function name(sim: Sim, blocs: Bloc[], total: number, taught: readonly School[]): Faction[] {
   const given = patrons(sim, blocs);
   const factions = blocs.map((b, id): Faction => {
     const shard = given[id];
@@ -597,11 +596,11 @@ function name(sim: Sim, blocs: Bloc[], total: number): Faction[] {
     }
     const realms = [...new Set(b.units.map((u) => u.realm))].sort((x, y) => x - y);
     const mine = new Set(regions);
-    // A school is learned where its shard is near, more by a people that has made it its own, and
+    // A school is learned where its field is strong, more by a people that has made it its own, and
     // most by whoever holds the shard (D-204).
     const schools = sim.shards.map((s, k) => {
       let sum = 0;
-      for (const i of regions) sum += sim.people[i] * exp(-s.far[i] / FACTION_TUNING.school);
+      for (const i of regions) sum += (sim.people[i] * taught[k].strength[i]) / 255;
       const own = share(
         sim,
         regions,
@@ -630,6 +629,8 @@ function name(sim: Sim, blocs: Bloc[], total: number): Faction[] {
         .map((x, k) => ({ shard: k, weight: Math.round((x / sum) * 1000) / 1000 }))
         .filter((x) => x.weight >= 0.02)
         .sort((x, y) => y.weight - x.weight),
+      sanctuary: null,
+      starts: [],
       attitudes: [],
       text: '',
     };
@@ -707,6 +708,15 @@ function name(sim: Sim, blocs: Bloc[], total: number): Faction[] {
     }).id;
   }
   swearPacts(sim, factions);
+  for (const f of factions) {
+    const foes = f.attitudes.filter((a) => a.stance === 'hostile');
+    f.sanctuary = sanctuaryOf(sim, f);
+    f.starts = startsOf(
+      sim,
+      f,
+      foes.flatMap((a) => factions[a.faction].regions),
+    );
+  }
   for (const d of sim.deeds) {
     // Whoever lives there now remembers it, if the land has a faction.
     const f = factions.find((x) => x.regions.includes(d.region));

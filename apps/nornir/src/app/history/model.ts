@@ -8,6 +8,8 @@ import { Chronicle } from '../../history/chronicle/chronicle';
 import { nameIdOf, nameOf, plain, splitRef } from '../../history/chronicle/prose';
 import { aliveAt, lastAt, Timeline } from '../../history/record/timeline';
 import type {
+  Aspect,
+  StartCandidate,
   CaveHistory,
   Deed,
   Effect,
@@ -33,6 +35,7 @@ export const LAYERS = [
   'faiths',
   'people',
   'corruption',
+  'schools',
   'factions',
   'land',
 ] as const;
@@ -548,6 +551,46 @@ export class Model {
       put('event', e.id, `${kindWord(e.kind)}, ${e.year}`, 0.4);
     }
     return out;
+  }
+
+  /** The schools of magic strong enough to notice in a region today, the strongest first. */
+  magicOf(region: number): { shard: number; aspect: Aspect; strength: number }[] {
+    return this.record.schools
+      .map((x) => ({
+        shard: x.shard,
+        aspect: this.record.shards[x.shard].aspect,
+        strength: x.strength[region] / 255,
+      }))
+      .filter((x) => x.strength >= 0.05)
+      .sort((a, b) => b.strength - a.strength);
+  }
+  magicWords(region: number): string {
+    const schools = this.magicOf(region).map((x) => `${x.aspect} ${Math.round(100 * x.strength)}%`);
+    const hybrids = this.record.hybrids.filter((x) => x.regions.includes(region));
+    if (schools.length === 0) return 'no school reaches here';
+    return (
+      schools.join(', ') +
+      (hybrids.length > 0 ? `; here grows ${hybrids.map((x) => x.kind).join(' and ')}` : '')
+    );
+  }
+  /** What speaks for a start, in a few words. */
+  startWords(c: StartCandidate): string {
+    const f = this.snapshot.features.find((x) => x.id === c.landmark);
+    const named = f && this.record.features.some((x) => x.feature === f.id);
+    const p = c.parts;
+    return [
+      p.climate > 0.8 ? 'mild' : p.climate > 0.5 ? 'fair weather' : 'harsh weather',
+      p.gentle > 0.7 ? 'gentle ground' : p.gentle > 0.4 ? 'hilly' : 'steep',
+      p.water >= 0.8 ? 'by the water' : null,
+      f
+        ? `under ${named ? this.name(`feature/${f.id}`, this.end) : `a ${f.wonder ?? f.kind}`}`
+        : p.landmark > 0.3
+          ? 'high land on the horizon'
+          : null,
+      c.enemy < 0 ? 'no enemy can come' : `${count(c.enemy)} km from an enemy`,
+    ]
+      .filter((x) => x !== null)
+      .join(', ');
   }
 }
 

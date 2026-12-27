@@ -16,7 +16,15 @@ import { DENSITY_TOP } from './mapView';
 import type { MapView, MarkKind, Shown } from './mapView';
 import { FATE_WORDS, traceAge, WORK_WORDS } from './model';
 import type { Layer, Model } from './model';
-import { corruptionRamp, css, factionFill, peopleRamp, themeOf, tribeFill } from './palette';
+import {
+  corruptionRamp,
+  css,
+  factionFill,
+  peopleRamp,
+  schoolColor,
+  themeOf,
+  tribeFill,
+} from './palette';
 import type { Ramp, Theme } from './palette';
 
 export interface LegendHooks {
@@ -187,6 +195,38 @@ export class Legend {
       );
       return;
     }
+    if (layer === 'schools') {
+      const key = `${layer}/${dark}`;
+      if (this.last === key) return;
+      this.last = key;
+      this.colors.replaceChildren(
+        h(
+          'p',
+          { class: 'soft' },
+          'The schools of the present: the paler, the weaker. Two strong schools mix, and a hybrid grows there.',
+        ),
+        h(
+          'ul',
+          {},
+          model.record.shards.map((x) =>
+            h(
+              'li',
+              {},
+              h(
+                'button',
+                { type: 'button', onclick: () => this.hooks.select(`shard/${x.id}`) },
+                h('span', {
+                  class: 'swatch',
+                  style: `background:${css(schoolColor(x.aspect, dark))}`,
+                }),
+                cap(x.aspect),
+              ),
+            ),
+          ),
+        ),
+      );
+      return;
+    }
     if (layer === 'realms' || layer === 'land') {
       const key = layer;
       if (this.last === key) return;
@@ -303,7 +343,9 @@ export class Legend {
       lines.push(
         this.layer === 'corruption'
           ? `corruption ${Math.round(100 * s.corruption[region])}%`
-          : `${about(s.people[region])} people here, ${density < 1 ? density.toFixed(1) : count(density)} per km²`,
+          : this.layer === 'schools'
+            ? model.magicWords(region)
+            : `${about(s.people[region])} people here, ${density < 1 ? density.toFixed(1) : count(density)} per km²`,
       );
       if (again) lines.push('Click again for this region');
     }
