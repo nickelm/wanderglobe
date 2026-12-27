@@ -95,6 +95,7 @@ export function hybridOf(a: Aspect, b: Aspect): HybridKind {
 
 /** For every region the part of its landmass, by the ways over land alone. */
 export function landmasses(land: Land): Int32Array {
+  const { ways } = new WorkedLand(land);
   const of = new Int32Array(land.count).fill(-1);
   let next = 0;
   for (let i = 0; i < land.count; i++) {
@@ -102,7 +103,7 @@ export function landmasses(land: Land): Int32Array {
     const stack = [i];
     of[i] = next;
     while (stack.length > 0)
-      for (const w of land.naturalWays[stack.pop()!])
+      for (const w of ways[stack.pop()!])
         if (!w.bySea && of[w.to] < 0) {
           of[w.to] = next;
           stack.push(w.to);
