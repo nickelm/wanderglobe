@@ -3226,6 +3226,41 @@ World track, after WP-2.155 (P-058, D-1118 to D-1124, D-1056). Two parts.
 
 **Done when:** a seed laid in today's order, in a shuffled one and outward from two starts, one with a stop and a resume, gives the same bytes; a partial set of links never opens as a complete world; Niklas has timed a new world on the G14 and on the phone, before and after; `npm run check` passes.
 
+**Handover of WP-2.174a** (2026-12-27, `claude/vigilant-bohr-26kl2c`; world track; no new ids; nothing under `apps/nornir` changed). `GENERATOR_VERSION` 45. **Built.**
+
+- **Timings.** The report has a phase for the roads, one for the footpaths and game trails, and one for the scenes with a row per part (`showWorld`'s parts, the trails up the peaks, the game's own). The phases add up to the wall time. Within the roads and the paths each moment counts once, as a river lookup, else as tiles on the GPU, else as waiting for the workers alone (`networks/linkClock.ts`). What the workers did meanwhile is printed beside, summed over them, and added to nothing. The few paths begun while the last roads end count as the roads' time. Two old double counts are gone. The report closes before the first frame, so shaders compiled for that frame are in no row. `tools/timings.preview.ts` with `ALIGN=1` now runs the app's own `openWorld` in Node, its workers on threads (`tools/nodeWorkers.ts`) and its scenes on the headless renderer.
+- **River lookups.** A tile's rivers are looked up once (`TaskRiverLookup`) and joined without a set. A link whose tiles are all cached no longer waits for the GPU's queue.
+- **Link store.** `open/linkShelf.ts` writes finished links to the store `links` in batches of at most 64 links or 1 MiB, at the latest 2 s after the batch before, one write at a time. It holds one set, the newest; beginning another world or version deletes the rest. Writing the world with its roads deletes its set in the same transaction. A stored record opens only if it has the link of every task (`isWhole`), and `buildAlignments` refuses to pack a part. A full or silent store is given up for the visit. The roads' 384 data tiles (134 MB at most) are let go with the last road, before the paths fill their own cache (52 MB at most), so the two are no longer held at once; that is from the caches' sizes, not measured on a phone.
+- **Numbers.** `linkTasks` gives all roads, then all paths. A ford's stones are drawn by the path's line and the crossing's place on it.
+
+**Ready for WP-2.174b.** The roads are the first links of the record and `linkTasks(graph)` is their list, so a world opened with its roads alone has the same banks. `buildAlignments` takes the links laid before (`kept`) and tells of each new one (`onLink`) and of the last road (`onRoads`); the shelf can go on taking paths after the start. `isWhole` is the one place that must then accept a record of the roads alone.
+
+**Measured** (seed 1983, coarse 128², global 512², a software GPU on 4 cores, 3 workers; one full opening each, from a stored world without its roads).
+
+| Row                       | Before (8eaecdef)      | After                  |
+| ------------------------- | ---------------------- | ---------------------- |
+| Roads                     | one row, 647.1 s       | 445.2 s                |
+| Footpaths and game trails | with the roads         | 219.0 s                |
+| Tunnel seams              | 4.1 s                  | 3.9 s                  |
+| Scenes                    | not timed by this tool | 10.2 s, terrain 7.7 s  |
+| Main thread and the rest  | 124.0 s                | 130.7 s                |
+| River lookups, of these   | 3.1 s                  | 1.7 s                  |
+| Total                     | 775.3 s, wall 771.4 s  | 809.0 s, equal to wall |
+
+- The whole laying went from 647 to 664 s, which is within what this machine scatters. On 425 links of one region, laid eight times each in alternating runs, it took 30.7 s before (28.9 to 34.7) and 29.7 s after (28.3 to 30.6): no difference that can be told from the scatter. The GPU's tiles are about 90% of it.
+- The river lookups alone, on all 7,343 links, take 0.89 s in place of 1.43 s (five runs each, ±0.1 s). Most of the cost was joining and copying the segments, not finding them.
+- **Bytes.** Before the renumbering, the records of seeds 1983 (7,343 links, 30.0 MB) and 4 (7,422 links, 32.1 MB) were the same byte for byte with the first part of the lookups' change and without it. The set-free join came after and gives every task of both seeds the same rivers, byte for byte. After the renumbering every link of both seeds, found by its line, has the same bytes as before. Seed 1983 stopped at 40% of the laying's length and resumed (738 links kept) gives the same record as laid at once.
+- **The banks.** In seed 1983's road cuts of 6 to 22 m, 20,308 of 33,273 places beside the road moved by over 1 cm: 0.34 m at the median of those, 2.4 m at the 95th percentile, over 5 m at 113 and 51 m at one, on a rock face at 3,580 m. The road's own surface has a drawn undulation too, so its middle moved by over 10 cm at 425 of 2,773 points and by 0.75 m at most. The contract's digests did not move. Frames of one cut before and after show the same cut with other edges; its place is in `reviewPlaces.json`.
+
+**Not verified.** No real GPU and no phone: the times here are a software GPU's, whose tiles take most of the wall time and keep the workers from being the limit, as they may be on the G14. Storage quota and a page killed by the browser were tested with stand-ins in Node, not on WebKit. The poses in `tools/bench/paths/` were left as they are; no test asks for them; a road's line did not move, but its surface may stand up to 0.75 m higher or lower than before.
+
+**To time it (Niklas).** On the G14: `?dev`, a seed not in the cache, wait for the map, then _Build timings_ in the debug panel; twice, the second after _Clear world cache_. Note the rows Roads, Footpaths and game trails, and Scenes. On the phone: the same with `?dev`; then once more with a reload in the middle of the roads, which should go on near the count where it stopped (the note under the phase says how many were kept). For the time before, the site as it was at 8eaecdef.
+
+**Open questions.**
+
+1. D-1123, whether the map opens before the roads: wait for the G14's rows. Recommendation: if the footpaths take 20 s or more there, do WP-2.174b first and judge the map after it, since it takes that time off without work in both workspaces.
+2. Should the first frame get a row of its own? The report ends before it, and the shaders are compiled in it. Recommendation: yes, if the G14's total falls short of the wait Niklas sees by more than 3 s.
+
 ### WP-2.191 The tracks on the ground
 
 World track, after WP-2.174b (P-067, D-1220). The 13,704 tracks of seed 1983 link hamlets and small villages to the roads but are only straight lines in the graph. They join WP-2.174b's queue as a class of their own and are drawn as two worn ruts that follow the ground without cutting it, with fords, footbridges and a way into the settlement. The map draws the laid line in place of the dash. WP-2.5 keeps the rest of the zone tier.
