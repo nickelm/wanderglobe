@@ -93,6 +93,27 @@ describe('the population (P-027)', () => {
     expect(p.apply({ do: 'play', hero: own }).ok).toBe(true);
   });
 
+  it('says of a hero at any hour what a search in that hour says', () => {
+    const p = game(50);
+    const met = ok(p.apply({ do: 'search', query: {} })).heroes!;
+    ok(p.apply({ do: 'pass', hours: 4 }));
+    const told = met.map((v) => p.hero(v.id)!);
+    expect(new Set(told.map((v) => v.activity)).size).toBeGreaterThan(2);
+    const now = new Map(ok(p.apply({ do: 'search', query: {} })).heroes!.map((v) => [v.id, v]));
+    for (const v of told) if (now.has(v.id)) expect(now.get(v.id)).toEqual(v);
+  });
+
+  it('leaves a played hero where the player had them', () => {
+    const p = game();
+    const met = ok(p.apply({ do: 'search', query: { activities: ['hunting'], levels: [1, 25] } }));
+    const { id } = met.heroes![0];
+    ok(p.apply({ do: 'play', hero: id }));
+    ok(p.apply({ do: 'pass', hours: 5 }));
+    const { dir, activity } = p.hero(id)!;
+    ok(p.apply({ do: 'leave', order: 'adventure', follow: false }));
+    expect(p.hero(id)).toMatchObject({ dir, activity });
+  });
+
   it('does as the four orders say, and brings the retired back', () => {
     for (const order of ['rest', 'settle', 'retire'] as const) {
       const p = game();

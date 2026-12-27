@@ -958,6 +958,8 @@ export class Population {
     if (!ORDERS.includes(order)) return no('there is no such order');
     if (!follow && order !== 'adventure') return no('only a followed hero keeps an order');
     const h = this.heroes;
+    // They stand where the player has them, not where they were when the player took them up.
+    if (h.last[i] !== this.hour) h.activity[i] = RESTING;
     const flag = this.plant(h.cell[i], this.places.at(i, h.activity[i], this.hour));
     this.focus = flag;
     this.star(i, follow);
@@ -1028,14 +1030,23 @@ export class Population {
     return { text: `${given.text} of ${home.name}`, sex: given.sex };
   }
 
+  /** What a hero is doing this hour: the same whether they were looked at in it or not. */
+  private activityOf(i: number): number {
+    const h = this.heroes;
+    const s = h.status[i];
+    if (this.places.isTraveling(i, this.hour)) return TRAVELING;
+    if (s === FOLLOWED || h.last[i] === this.hour) return h.activity[i];
+    if (s !== FREE && s !== SHOWN) return RESTING;
+    const hour = this.doing(h.cell[i], h.side(i), bandOf(Math.floor(h.level[i])));
+    return hour.get(h.key(i)) ?? RESTING;
+  }
+
   private viewOf(i: number): HeroView {
     const h = this.heroes;
     const { text: name, sex } = this.nameOf(i);
     const s = h.status[i];
     const life = this.lives.of.get(i);
-    // Someone let go is as they were last seen for that hour, and at rest as far as anyone knows after it.
-    const traveling = this.places.isTraveling(i, this.hour);
-    const activity = traveling ? TRAVELING : s === FOLLOWED || h.last[i] === this.hour ? h.activity[i] : RESTING; // prettier-ignore
+    const activity = this.activityOf(i);
     return {
       id: h.id(i),
       name,
