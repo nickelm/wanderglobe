@@ -30,7 +30,7 @@ import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { buildWorld } from '../src/world/worldBuild';
 
 const env = process.env;
-const SPEEDS = [9, 20, 40, 60, 80, 120, 160, 240, 320, 480, 640];
+const SPEEDS = [9, 20, 40, 80, 160, 320, 480, 640, 960, 1280, 1920, 2560, 5120, 10_240, 20_480];
 
 /** A clock that stands still until everything waiting has had its turn. */
 class Clock {
@@ -47,7 +47,7 @@ class Clock {
     await new Promise((r) => setImmediate(r));
     this.due.sort((a, b) => a.at - b.at);
     if (this.due.length === 0 || this.due[0]!.at > until) {
-      this.now = until;
+      if (until < Infinity) this.now = until;
       return false;
     }
     const next = this.due.shift()!;
@@ -68,7 +68,7 @@ it('finds the speed the laid paths stay ahead of', async () => {
   const tasks = linkTasks(graph, R, { paths: true });
   const paths = tasks.filter((t) => t.network === NETWORK.Path);
   const roads = { count: tasks.length - paths.length } as Alignments;
-  const known = Object.values(costs.links);
+  const known = paths.flatMap((t) => costs.links[t.id] ?? []);
   const mean = known.reduce((a, b) => a + b, 0) / known.length;
   const scale = Number(env.SCALE ?? 1);
   const cost = (t: LinkTask) => scale * (costs.links[t.id] ?? mean);
@@ -118,6 +118,7 @@ it('finds the speed the laid paths stay ahead of', async () => {
     let there = near === null;
     void near?.then(() => (there = true));
     while (!there) await clock.step(Infinity);
+    if (!Number.isFinite(clock.now)) throw new Error('the clock ran away');
     layer.pace = 1;
     const begin = clock.now;
     let least = Infinity;
@@ -155,11 +156,14 @@ it('finds the speed the laid paths stay ahead of', async () => {
       const spread = (i - (starts - 1) / 2) * 0.01;
       const from = villages[Math.floor((share + spread) * (villages.length - 1))]!;
       for (const east of [0.4, 0.4 + Math.PI]) {
-        let k = 0;
+        // The first speed of the ladder that outruns the laying, by halves.
+        let [k, hi] = [0, SPEEDS.length];
         let last = { least: 0, where: 0 };
-        for (; k < SPEEDS.length; k++) {
-          last = await travel(from, east, SPEEDS[k]!, reach);
-          if (last.least < EDGE) break;
+        while (k < hi) {
+          const mid = (k + hi) >> 1;
+          const got = await travel(from, east, SPEEDS[mid]!, reach);
+          if (got.least < EDGE) [hi, last] = [mid, got];
+          else k = mid + 1;
         }
         best.push(k === 0 ? 0 : SPEEDS[k - 1]!);
         console.log(
