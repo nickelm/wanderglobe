@@ -3798,6 +3798,28 @@ Nornir, after WP-2.198 (P-066, D-1207). _Files:_ `apps/nornir/src/game/combat/`,
 - **The player's body** now moves at the share of its speed that the fight gives it, so a stun or a slow on the player will hold it as it holds a foe.
 - **Known gaps.** The foes' bärsärkar do not use it. A load clears its wait.
 
+### WP-2.206 Casting
+
+Nornir, after WP-2.205 (P-066, part E, its core). _Files:_ `apps/nornir/src/game/classes/spells.ts`, `combat/casting.ts`, `combat/`, `animation/`, `src/app/fx/spellTraces.ts`, `src/app/proving/`.
+
+**Done when:** the runristare and the besvärjare have mana and cast their strikes, the slowing one and the draining one, by the original's damage, cost and time for their level; a step or a stun breaks a cast, and a blow may; _Quick Cast_ is theirs alone, every 15 s; the proving ground has it on a keyboard and a phone; tests; `npm run check` passes.
+
+**Built 2026-12-27, awaits sign-off.** D-1275 to D-1279 are open, with recommendations.
+
+- **The rule.** A cast needs its target ahead, in sight and within 30 m, and a caster that stands still. It pays its mana as it ends. A blow of a foe of one's own level breaks it with a chance of 65%, and none begins for 3 s; past half the cast it still ends, and the 3 s come after it. Armor and evasion do nothing against a spell.
+- **On the page** `?class=mage` and `?class=summoner`, or the row _Class_: a staff in the hand, spells on 1 to 3, _Quick Cast_ on 4, _Second wind_ on 5; the mana under the health and the cast over the bar. A ring closes before the caster while it casts, and a streak goes to the target.
+- **Measured**, 80 fights a case, alone against one foe of its level that starts 28 m off, with one spell cast over and over and _Quick Cast_ after an interruption:
+
+  | Won of 80, at level 10, 30, 50 | Runristare | Besvärjare |
+  | ------------------------------ | ---------- | ---------- |
+  | Draug                          | 80, 80, 80 | 80, 80, 80 |
+  | Rövare                         | 65, 50, 80 | 80, 80, 80 |
+  | Bärsärk                        | 1, 1, 4    | 16, 7, 10  |
+
+  Against a draug or a rövare a fight won takes 13 to 22 s and two fifths to two thirds of the mana. The runristare ends it with a quarter to half of its health, the besvärjare with 76 to 99%. A bärsärk is too much for either alone; the runristare still lacks its root (part G), its bolt (H) and its armor (WP-2.213), the besvärjare its companion (I).
+
+- **Known gaps.** Wards, own armor, travel and curses are WP-2.213, the archer's shots WP-2.214. No foe casts. A cast has no sound. A load ends a cast and gives the mana back whole.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.

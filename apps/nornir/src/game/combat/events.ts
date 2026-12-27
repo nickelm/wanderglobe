@@ -4,7 +4,8 @@
  * hit flashes the target and floats its number, a refusal shows its reason. Every event carries
  * the rules' clock (`time`, s) and the fighter it concerns (`id`).
  */
-import type { Care, LineStyleId } from '../classes';
+import type { Care, LineStyleId, SpellId } from '../classes';
+import { SPELLS } from '../classes';
 import type { Avoided } from '../rules';
 import { COMBAT } from './numbers';
 import type { AbilityId, AttackId, StyleId } from './numbers';
@@ -34,10 +35,15 @@ export type RefusalReason =
   | 'notLearned'
   | 'noFriend'
   | 'friendFar'
-  | 'noShield';
+  | 'noShield'
+  /** A spell (WP-2.206): short of mana, on the move, or a blow has just broken one off. */
+  | 'mana'
+  | 'moving'
+  | 'interrupted';
 
 /** An action the player asks for: an ability, Tab, or a selection. */
-export type CombatAction = AbilityId | LineStyleId | Care | 'surge' | 'tab' | 'select';
+export type CombatAction =
+  AbilityId | LineStyleId | Care | SpellId | 'quickCast' | 'surge' | 'tab' | 'select';
 
 /** What may be held for the next swing: one of the two styles, or one of a line's. */
 export type HeldStyle = StyleId | LineStyleId;
@@ -51,6 +57,20 @@ export type MissReason = 'targetDead' | 'interrupted' | Avoided;
 
 /** Whether a blow was struck and came to nothing by one of the chances. */
 export const isAvoided = (r: MissReason): r is Avoided => r !== 'targetDead' && r !== 'interrupted';
+
+/** How a cast ended (WP-2.206): let go, or what broke it off. */
+export type CastEnd =
+  | 'done'
+  /** A blow interrupted it. */
+  | 'struck'
+  | 'moved'
+  | 'stunned'
+  /** Its target fell or left, or was out of sight or behind the caster as it ended. */
+  | 'target'
+  | 'sight'
+  | 'facing'
+  /** The caster fell, or was stood up anew. */
+  | 'death';
 
 /** How a charge ended (WP-2.170). */
 export type ChargeEnd =
@@ -136,6 +156,8 @@ export type CombatEvent =
        */
       style?: number;
       line?: LineStyleId;
+      /** The spell it is, where `ability` is `spell`. */
+      spell?: SpellId;
     }
   | {
       type: 'miss';
@@ -158,6 +180,26 @@ export type CombatEvent =
       hit?: true;
     }
   | { type: 'slowEnd'; time: number; id: string }
+  /** It begins a spell (WP-2.206), over in `duration` s. */
+  | {
+      type: 'cast';
+      time: number;
+      id: string;
+      target: string;
+      spell: SpellId;
+      duration: number;
+      quick: boolean;
+    }
+  /** Its cast is over; the `hit` comes next where it was let go. */
+  | {
+      type: 'castEnd';
+      time: number;
+      id: string;
+      target: string;
+      spell: SpellId;
+      quick: boolean;
+      how: CastEnd;
+    }
   /** Its _Charge_ begins or is over (WP-2.205): it runs faster, and nothing holds it. */
   | { type: 'surge'; time: number; id: string; on: boolean; duration: number }
   /** It cares for a friend from now, or no longer (WP-2.198). */
@@ -264,6 +306,12 @@ export function refusalText(r: Refusal, action: CombatAction): string {
       return 'Too far from your friend';
     case 'noShield':
       return 'That needs a shield';
+    case 'mana':
+      return `Not enough mana (needs ${Math.ceil(v)})`;
+    case 'moving':
+      return 'Stand still to cast';
+    case 'interrupted':
+      return `Interrupted (${Math.max(0.1, v).toFixed(1)} s)`;
   }
 }
 
@@ -271,6 +319,8 @@ function actionName(a: CombatAction): string {
   if (a === 'tab') return 'Tab';
   if (a === 'select') return 'Selection';
   if (a === 'surge') return 'Charge';
+  if (a === 'quickCast') return 'Quick Cast';
   if (a === 'guard' || a === 'protect' || a === 'intercept') return a[0].toUpperCase() + a.slice(1);
+  if (a in SPELLS) return SPELLS[a as SpellId].name;
   return a in COMBAT.abilities ? COMBAT.abilities[a as AbilityId].name : 'The style';
 }

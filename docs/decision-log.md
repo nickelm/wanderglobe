@@ -7630,6 +7630,26 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decided** 2026-12-27 (Niklas: "I will accept 1274"). Holds, with his correction: "stun and mezz and root will stop you from charging. This means you cannot have a pending root once charge ends." Whoever is stunned, asleep or rooted cannot begin it. A plain slow ends as it begins; that is ours, by the same reasoning.
 
+### D-1275 · 2026-12-27 · open · How far a spell goes, and what the spells are called
+
+**Question** (WP-2.206). The original's strikes go 1,500 of its units, which is over 60 m by its running speed and ours. **Today** 30 m, so that a bolt of part H, a quarter farther, still finds its target within the 40 m of Tab. The names are ours: _Shard strike_, _Slowing strike_, _Draining strike_, after the schools of the shards (P-030). **Recommendation:** as built.
+
+### D-1276 · 2026-12-27 · open · When a blow interrupts a cast
+
+**Question** (WP-2.206). In the original the chance goes by the two levels alone; no figure is given. The wait of 3 s after it, and that a cast more than half done still ends, are the maker's. **Today** 65% for a blow from one of the caster's level and 5% more or less for each level over or under it. A blow the caster evades counts as one that lands; one that a guard blocks or a friend takes does not. A step breaks a cast, turning does not. **Recommendation:** as built.
+
+### D-1277 · 2026-12-27 · open · How long a quick cast takes
+
+**Decided** (Niklas, 2026-12-27): "only list casters (rm or sm) get a quickcast (15 sec cooldown), not healers or shamans". **Question** (WP-2.206). The maker says that its time is fixed and dexterity does not shorten it; how long it is we did not find. **Today** 2 s. It is pressed before the spell and waits for it; the 15 s run from the start of that spell. No blow interrupts it and it need not wait out the 3 s; a step or a stun still breaks it. **Recommendation:** as built.
+
+### D-1278 · 2026-12-27 · open · How much mana, and how fast it returns
+
+**Question** (WP-2.206). Players count 7 points returned at a time at level 50, which at the maker's 2.5% is a pool of about 280. **Today** 5 a level and 1 for each point of intelligence over 50: 65 at level 10, 185 at 30 and 305 at 50, nine to thirteen strikes. In a fight 2.5% returns every 5 s; out of one 2% a second, which is ours and stands in for sitting down. **Recommendation:** as built.
+
+### D-1279 · 2026-12-27 · open · What a spell passes over
+
+**Question** (WP-2.206). **Today** armor does not lighten a spell, and nobody evades, parries or blocks it; it never misses and is never critical. The original has resistances against each kind of magic, and spells that are resisted, which we leave until foes have kinds of magic to be weak to. A spell asked for during a cast waits for its end, one alone, and auto-attack rests while one casts. **Recommendation:** as built; resistances with part H.
+
 ## Decisions on P-067, footpaths that crisscross the land
 
 ### D-1220 · 2026-12-25 · holds · The tracks lie on the ground without earthworks

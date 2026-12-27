@@ -29,7 +29,10 @@ import {
   CARES,
   caresAt,
   guardOf,
+  manaOf,
   PLAIN,
+  quickCastAt,
+  spellsOf,
   stylesOf,
   surgeAt,
 } from '../../game/classes';
@@ -78,6 +81,8 @@ const SLOT_KEYS: readonly (readonly [Action, StyleSlot])[] = [
   ['ability3', 'answer'],
   ['ability4', 'follow'],
 ];
+/** Whoever has spells has them there in place of the styles, and _Quick Cast_ after them (WP-2.206). */
+const SPELL_KEYS: readonly Action[] = ['ability1', 'ability2', 'ability3'];
 const CARE_KEYS: readonly Action[] = ['ability6', 'ability7', 'ability8'];
 
 export class ProvingFight {
@@ -123,6 +128,8 @@ export class ProvingFight {
       PLAYER,
       {
         slot: (s) => this.asked.push(() => this.slot(s)),
+        spell: (i) => this.asked.push(() => this.spell(i)),
+        quick: () => this.asked.push(() => this.combat.quicken(PLAYER)),
         surge: () => this.asked.push(() => this.combat.surge(PLAYER)),
         care: (c) => this.asked.push(() => this.combat.care(PLAYER, c, this.hud.friend)),
         ability: (a) => this.asked.push(() => this.combat.use(PLAYER, a)),
@@ -158,6 +165,7 @@ export class ProvingFight {
     };
     this.combat.protect(PLAYER, guardOf(of, worn), of.level);
     this.combat.teach(PLAYER, stylesOf(of, worn), caresAt(of), surgeAt(of));
+    this.combat.learn(PLAYER, spellsOf(of), manaOf(of), quickCastAt(of));
     this.hud.bare = held.length === 0;
     this.hud.setClass(of);
   }
@@ -167,6 +175,12 @@ export class ProvingFight {
     const { style } = slotLook(this.combat, PLAYER, slot, '');
     if (style) this.combat.useStyle(PLAYER, style.id);
     else this.refuse('No opening for that now', slot);
+  }
+
+  /** Casts the spell that stands at a place of the bar. */
+  private spell(i: number): void {
+    const spell = this.combat.get(PLAYER).spec.spells?.[i];
+    if (spell) this.combat.cast(PLAYER, spell.id);
   }
 
   get playerClass(): Pick<Build, 'class' | 'level'> {
@@ -211,7 +225,12 @@ export class ProvingFight {
     // Escape before Tab: both within one frame leave a target.
     if (pressed.has('clearTarget')) this.combat.clear(PLAYER);
     if (pressed.has('targetNext')) this.combat.tab(PLAYER);
-    if (this.combat.styles === 'lines') {
+    if (this.combat.get(PLAYER).spec.spells?.length) {
+      // Quick Cast before the spell: both within one frame go together.
+      if (pressed.has('ability4')) this.combat.quicken(PLAYER);
+      SPELL_KEYS.forEach((key, i) => pressed.has(key) && this.spell(i));
+      if (pressed.has('ability5')) this.combat.use(PLAYER, 'secondWind');
+    } else if (this.combat.styles === 'lines') {
       for (const [key, slot] of SLOT_KEYS) if (pressed.has(key)) this.slot(slot);
       if (pressed.has('ability5')) this.combat.use(PLAYER, 'secondWind');
     } else

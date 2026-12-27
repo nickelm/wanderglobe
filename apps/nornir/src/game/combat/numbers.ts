@@ -176,6 +176,27 @@ export const COMBAT = {
     waits: [900, 600, 300, 180, 90],
   },
   /**
+   * Casting (WP-2.206; `casting.ts`). The 3 s, the half and that the chance goes by levels alone are
+   * the original's; the 15 s are Niklas's; the other figures are ours (D-1275 to D-1278).
+   */
+  casting: {
+    /** One stands still if it has not moved for so long (s); under `speed` m/s is no movement. */
+    still: 0.1,
+    speed: 0.5,
+    interrupted: {
+      /** The chance of a blow from one of the caster's level, and what a level more adds. */
+      chance: 0.65,
+      level: 0.05,
+      /** No cast begins for so long (s), and one done to more than this share still ends. */
+      waits: 3,
+      half: 0.5,
+    },
+    /** How long a quick cast takes, and from one to the next (s). */
+    quick: { lasts: 2, waits: 15 },
+    /** Mana back each second, as a share of the most: in a fight, and out of one. */
+    mana: { fighting: 0.005, resting: 0.02 },
+  },
+  /**
    * The training dummy (WP-2.126, D-813): three times the 70 health D-708 gave a wolf, so a kill measures
    * D-707's time-to-kill; it falls and rises again. A dummy marked `strikesBack` in the layout
    * hits back with a wolf's bite, so death, regeneration and _Second wind_ can be tried.
@@ -195,10 +216,10 @@ export const COMBAT = {
 export type CombatNumbers = typeof COMBAT;
 export type AbilityId = keyof CombatNumbers['abilities'];
 /** What lands a blow: the auto-attack or an ability that needs a target. */
-export type AttackId = 'auto' | 'strike' | 'hamstring';
+export type AttackId = 'auto' | 'strike' | 'hamstring' | 'spell';
 
 /** An ability of melee that a weapon strikes with (D-1030), and that may go with the swing. */
-export type StyleId = Exclude<AttackId, 'auto'>;
+export type StyleId = Exclude<AttackId, 'auto' | 'spell'>;
 
 export const isStyle = (a: AbilityId): a is StyleId => a !== 'secondWind';
 

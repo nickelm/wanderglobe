@@ -1,0 +1,346 @@
+/** Casting (WP-2.206; P-066, part E): the ladders, a cast's time, what breaks it, mana and Quick Cast. */
+import { describe, expect, it } from 'vitest';
+import {
+  CLASS_IDS,
+  dexterityFactor,
+  LINE_STYLES,
+  manaOf,
+  quickCastAt,
+  spellsOf,
+} from '../src/game/classes';
+import type { Build, SpellId } from '../src/game/classes';
+import { COMBAT, Combat, refusalText } from '../src/game/combat';
+import type { CombatEvent, CombatNumbers } from '../src/game/combat';
+import { DT, foesArena } from './foesArena';
+
+const MAGE: Build = { class: 'mage', level: 30 };
+const SUMMONER: Build = { class: 'summoner', level: 30 };
+/** The rules with a blow that always interrupts, or never does. */
+const sure = (chance: number): CombatNumbers => ({
+  ...COMBAT,
+  casting: { ...COMBAT.casting, interrupted: { ...COMBAT.casting.interrupted, chance } },
+});
+
+/** A caster with a foe `far` m ahead of it, which strikes back only where it stands near. */
+function duel(of: Build = MAGE, far = 15, combat?: CombatNumbers) {
+  const a = foesArena(undefined, { combat });
+  a.place(0, 0, 0);
+  const { combat: c, player } = a;
+  c.protect('player', {}, of.level);
+  c.learn('player', spellsOf(of), manaOf(of), quickCastAt(of));
+  c.add({ ...c.playerSpec('foe', 'Foe'), side: 'hostile', level: of.level, health: 5000 });
+  const put = (m: number) =>
+    c.pose('foe', player.feet.clone().addScaled(player.forward, m), Math.PI);
+  put(far);
+  a.run(0.5);
+  c.select('player', 'foe');
+  a.events.length = 0;
+  const of1 = <T extends CombatEvent['type']>(type: T) =>
+    a.events.filter((e): e is Extract<CombatEvent, { type: T }> => e.type === type);
+  return { ...a, foe: c.get('foe'), put, told: of1 };
+}
+
+describe('the spells of the two casters', () => {
+  it('are the runristare’s and the besvärjare’s alone, and Quick Cast from 5', () => {
+    for (const id of CLASS_IDS) {
+      const casts = id === 'mage' || id === 'summoner';
+      expect(spellsOf({ class: id, level: 50 }).length > 0).toBe(casts);
+      expect(manaOf({ class: id, level: 50 }) > 0).toBe(casts);
+      expect(quickCastAt({ class: id, level: 4 })).toBe(false);
+      expect(quickCastAt({ class: id, level: 5 })).toBe(casts);
+    }
+  });
+
+  it('grow with the level, and never cost less', () => {
+    for (const id of ['mage', 'summoner'] as const)
+      for (let level = 2; level <= 50; level++) {
+        const now = spellsOf({ class: id, level });
+        for (const was of spellsOf({ class: id, level: level - 1 })) {
+          const is = now.find((s) => s.id === was.id)!;
+          expect(is.damage[0]).toBeGreaterThanOrEqual(was.damage[0]);
+          expect(is.mana).toBeGreaterThanOrEqual(was.mana);
+          expect(is.cast).toBeLessThanOrEqual(was.cast);
+        }
+      }
+    const drains = (level: number) =>
+      spellsOf({ class: 'summoner', level }).find((s) => s.id === 'drain')?.drains;
+    expect([4, 5, 29, 30, 46, 47].map(drains)).toEqual([undefined, 0.7, 0.7, 0.8, 0.8, 0.9]);
+  });
+
+  it('are the faster for dexterity, up to 390 of it', () => {
+    expect(dexterityFactor(60)).toBe(1);
+    expect(dexterityFactor(120)).toBeCloseTo(0.9);
+    expect(dexterityFactor(390)).toBeCloseTo(0.45);
+    expect(dexterityFactor(500)).toBeCloseTo(0.45);
+  });
+
+  it('give about 280 mana at the last level, of which 2.5% are 7 points', () => {
+    expect(manaOf({ class: 'mage', level: 50 })).toBeGreaterThan(270);
+    expect(manaOf({ class: 'mage', level: 50 })).toBeLessThan(320);
+  });
+});
+
+describe('a cast', () => {
+  it('strikes and is paid for as it ends, and not before', () => {
+    const { combat, player, foe, run, told } = duel();
+    const { mana } = player;
+    const [spell] = player.spec.spells!;
+    expect(combat.cast('player', 'shardStrike')).toBe(true);
+    run(spell.cast - 0.1);
+    expect(foe.health).toBe(5000);
+    expect(player.mana).toBe(mana);
+    run(0.2);
+    expect(told('castEnd').map((e) => e.how)).toEqual(['done']);
+    const [hit] = told('hit');
+    expect(hit.spell).toBe('shardStrike');
+    expect(hit.amount).toBeGreaterThanOrEqual(Math.floor(spell.damage[0]));
+    expect(hit.amount).toBeLessThanOrEqual(Math.ceil(spell.damage[1]));
+    expect(foe.health).toBe(5000 - hit.amount);
+    expect(mana - player.mana).toBeCloseTo(spell.mana, 0);
+  });
+
+  it('goes at whom it was begun at, whatever is selected by then', () => {
+    const { combat, player, foe, run } = duel();
+    combat.cast('player', 'shardStrike');
+    combat.clear('player');
+    run(3);
+    expect(foe.health).toBeLessThan(5000);
+    expect(player.target).toBeNull();
+  });
+
+  it('begins only with a target before one, near enough, with the mana and at rest', () => {
+    const { combat, player, put } = duel();
+    const why = () => combat.checkSpell('player', 'shardStrike')?.reason;
+    expect(why()).toBeUndefined();
+    put(31.5);
+    expect(why()).toBe('range');
+    put(-5);
+    expect(why()).toBe('facing');
+    put(10);
+    combat.clear('player');
+    expect(why()).toBe('noTarget');
+    combat.select('player', 'foe');
+    player.mana = 1;
+    expect(why()).toBe('mana');
+    player.mana = 100;
+    player.movedAt = combat.time;
+    expect(why()).toBe('moving');
+    expect(combat.checkSpell('player', 'drain')?.reason).toBe('notLearned');
+  });
+
+  it('is lost by a step, and costs nothing then', () => {
+    const a = duel();
+    const { mana } = a.player;
+    a.combat.cast('player', 'shardStrike');
+    a.run(1);
+    a.runToward(0);
+    a.run(0.3);
+    expect(a.told('castEnd').map((e) => e.how)).toEqual(['moved']);
+    expect(a.player.mana).toBe(mana);
+    expect(a.foe.health).toBe(5000);
+  });
+
+  it('comes to nothing at one who has fallen or got behind', () => {
+    const a = duel();
+    a.combat.cast('player', 'shardStrike');
+    a.run(1);
+    a.put(-3);
+    a.run(3);
+    a.put(8);
+    a.combat.cast('player', 'shardStrike');
+    a.run(1);
+    a.combat.hurt('foe', 1e6);
+    a.run(1);
+    expect(a.told('castEnd').map((e) => e.how)).toEqual(['facing', 'target']);
+    expect(a.told('hit')).toEqual([]);
+  });
+
+  it('has the next spell wait for its end, and lets that go if asked again', () => {
+    const a = duel();
+    a.combat.cast('player', 'shardStrike');
+    a.combat.cast('player', 'slowingStrike');
+    expect(a.player.next).toBe('slowingStrike');
+    a.run(6);
+    expect(a.told('hit').map((e) => e.spell)).toEqual(['shardStrike', 'slowingStrike']);
+    a.combat.cast('player', 'shardStrike');
+    a.combat.cast('player', 'shardStrike');
+    a.combat.cast('player', 'shardStrike');
+    expect(a.player.next).toBeNull();
+  });
+
+  it('keeps the staff still while it lasts', () => {
+    const a = duel(MAGE, 1.5, sure(0));
+    a.combat.cast('player', 'shardStrike');
+    const at = a.combat.time;
+    a.run(2.4);
+    expect(a.told('windup').filter((e) => e.id === 'player' && e.time > at)).toEqual([]);
+    a.run(2);
+    expect(a.told('windup').some((e) => e.id === 'player')).toBe(true);
+    // One begun before the cast does not land in it.
+    a.runUntil(9, () => a.told('windup').at(-1)!.time === a.combat.time);
+    const struck = a.told('hit').length;
+    a.combat.cast('player', 'shardStrike');
+    a.run(1);
+    expect(a.told('miss').at(-1)?.reason).toBe('interrupted');
+    expect(a.told('hit')).toHaveLength(struck);
+  });
+});
+
+describe('a blow at a caster', () => {
+  /** Has the foe strike so that the blow lands after `share` of the cast. */
+  function struckAfter(share: number, quick = false, chance = 1) {
+    const a = duel(MAGE, 1.5, sure(chance));
+    const { combat, foe, player } = a;
+    foe.swingAt = Infinity;
+    if (quick) combat.quicken('player');
+    expect(combat.cast('player', 'shardStrike')).toBe(true);
+    const { from, until } = player.casting!;
+    foe.swingAt = from + share * (until - from) - 0.35;
+    combat.engage('foe', 'player');
+    return a;
+  }
+
+  it('breaks it off, and none begins for 3 s', () => {
+    const a = struckAfter(0.4);
+    a.run(1.3);
+    a.foe.swingAt = Infinity;
+    expect(a.told('castEnd').map((e) => e.how)).toEqual(['struck']);
+    const r = a.combat.checkSpell('player', 'shardStrike')!;
+    expect(r.reason).toBe('interrupted');
+    expect(refusalText(r, 'shardStrike')).toMatch(/^Interrupted \(2\.\d s\)$/);
+    a.run(3);
+    expect(a.combat.checkSpell('player', 'shardStrike')).toBeNull();
+  });
+
+  it('leaves one that is more than half done, and the 3 s come after it', () => {
+    const a = struckAfter(0.7);
+    a.run(2.7);
+    a.foe.swingAt = Infinity;
+    expect(a.told('castEnd').map((e) => e.how)).toEqual(['done']);
+    expect(a.combat.checkSpell('player', 'shardStrike')?.value).toBeGreaterThan(2.5);
+  });
+
+  it('interrupts by the two levels alone', () => {
+    const lost = (level: number) => {
+      let n = 0;
+      for (let attempt = 1; attempt <= 200; attempt++) {
+        const c = new Combat({ seed: 1983, attempt, chances: false });
+        c.add({ ...c.playerSpec(), level: 30, spells: spellsOf(MAGE), mana: 100 });
+        c.add({ ...c.playerSpec('foe', 'Foe'), side: 'hostile', level, health: 5000 });
+        const at = c.get('player').feet.clone().scale(1e5);
+        c.pose('player', at, 0);
+        c.pose('foe', at.clone().addScaled(c.get('player').forward, 1.5), Math.PI);
+        c.step(1);
+        c.select('player', 'foe');
+        c.step(DT);
+        c.step(0.5);
+        if (!c.cast('player', 'shardStrike')) throw new Error(JSON.stringify(c.drain()));
+        c.engage('foe', 'player');
+        for (let i = 0; i < 60; i++) c.step(DT);
+        if (c.drain().some((e) => e.type === 'castEnd' && e.how === 'struck')) n++;
+      }
+      return n / 200;
+    };
+    expect(lost(30)).toBeGreaterThan(0.55);
+    expect(lost(30)).toBeLessThan(0.75);
+    expect(lost(37)).toBe(1);
+    expect(lost(17)).toBe(0);
+  });
+
+  it('does nothing to a quick one, which begins within the 3 s too', () => {
+    const a = struckAfter(0.4);
+    a.run(1.3);
+    a.foe.swingAt = a.combat.time;
+    expect(a.combat.checkSpell('player', 'shardStrike')?.reason).toBe('interrupted');
+    expect(a.combat.quicken('player')).toBe(true);
+    expect(a.combat.cast('player', 'shardStrike')).toBe(true);
+    expect(a.player.casting!.until - a.combat.time).toBeCloseTo(COMBAT.casting.quick.lasts);
+    a.run(2.1);
+    expect(a.told('castEnd').map((e) => e.how)).toEqual(['struck', 'done']);
+  });
+
+  it('that stuns breaks off even a quick one', () => {
+    const a = struckAfter(0.4, true);
+    a.combat.setStyles('lines');
+    const [plain] = LINE_STYLES.shield;
+    a.combat.teach('foe', [{ ...plain, opens: 'any', does: { kind: 'stun', lasts: 5 } }]);
+    expect(a.combat.useStyle('foe', plain.id)).toBe(true);
+    a.run(1.2);
+    expect(a.told('castEnd').map((e) => [e.quick, e.how])).toEqual([[true, 'stunned']]);
+    expect(a.combat.checkSpell('player', 'shardStrike')?.reason).toBe('stunned');
+  });
+});
+
+describe('Quick Cast', () => {
+  it('is for one spell, and comes again after 15 s from that', () => {
+    const a = duel();
+    const { combat, player } = a;
+    combat.quicken('player');
+    a.run(5);
+    // It waits for its spell as long as that takes.
+    expect(player.quick).toBe(true);
+    expect(combat.checkQuick('player')).toBeNull();
+    combat.cast('player', 'shardStrike');
+    expect(player.quick).toBe(false);
+    expect(combat.checkQuick('player')).toEqual({ reason: 'cooldown', value: 15 });
+    a.run(14.9);
+    expect(combat.quicken('player')).toBe(false);
+    a.run(0.2);
+    expect(combat.quicken('player')).toBe(true);
+    // Asked for again, it is let be, and nothing is spent.
+    combat.quicken('player');
+    expect(player.quick).toBe(false);
+    expect(combat.checkQuick('player')).toBeNull();
+  });
+});
+
+describe('what a spell leaves', () => {
+  it('slows by 35% for 30 s, and never lightens a heavier slow', () => {
+    const { combat, foe, run } = duel();
+    combat.cast('player', 'slowingStrike');
+    run(3);
+    expect(foe.speedFactor(combat.time)).toBe(0.65);
+    foe.slowFactor = 0.4;
+    combat.cast('player', 'slowingStrike');
+    run(3);
+    expect(foe.speedFactor(combat.time)).toBe(0.4);
+  });
+
+  it('brings 80% of the damage back as health at 30, and no more than was there to take', () => {
+    const a = duel(SUMMONER);
+    a.player.health = 100;
+    const cast = (id: SpellId) => (a.combat.cast('player', id), a.run(3));
+    cast('drain');
+    const [hit] = a.told('hit');
+    const [heal] = a.told('heal');
+    expect(heal.amount).toBeCloseTo(0.8 * hit.amount);
+    a.foe.health = 10;
+    cast('drain');
+    expect(a.told('heal')[1].amount).toBeCloseTo(8);
+  });
+});
+
+describe('mana', () => {
+  it('comes back at half a percent a second in a fight and at two out of one', () => {
+    const { combat, player, run } = duel();
+    const most = player.spec.mana!;
+    player.mana = 0;
+    run(10);
+    expect(player.mana / most).toBeCloseTo(0.2, 2);
+    combat.hurt('player', 1);
+    player.mana = 0;
+    run(5);
+    expect(player.mana / most).toBeCloseTo(0.025, 2);
+  });
+
+  it('keeps its share as the level changes, and is whole again on rising', () => {
+    const { combat, player } = duel();
+    player.mana = player.spec.mana! / 2;
+    const of: Build = { class: 'mage', level: 50 };
+    combat.learn('player', spellsOf(of), manaOf(of), true);
+    expect(player.mana).toBeCloseTo(manaOf(of) / 2);
+    combat.hurt('player', 1e6);
+    combat.revive('player');
+    expect(player.mana).toBe(manaOf(of));
+  });
+});

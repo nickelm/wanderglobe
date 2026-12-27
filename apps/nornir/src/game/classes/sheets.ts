@@ -201,8 +201,8 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
     lines: ['strikes', 'binding', 'bolts'],
     reaches: { bolts: 50 },
     abilities: [
-      ability('strike', 'E', [1], 'A strike of 2.6 s', { line: 'strikes' }),
-      ability('slowingStrike', 'E', [1], 'A strike that slows by 35% for 30 s', {
+      ability('strike', 'built', [1], 'A strike of 2.6 s', { line: 'strikes' }),
+      ability('slowingStrike', 'built', [1], 'A strike that slows by 35% for 30 s', {
         line: 'strikes',
       }),
       ability('burst', 'H', [2], 'A burst at the target', { line: 'bolts' }),
@@ -219,7 +219,7 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
         line: 'binding',
       }),
       ability('hardened', 'E', [30, 41], 'Takes 5%, then 10% less from blows'),
-      ability('quickCast', 'E', [LEVELS.classAt], 'One spell that nothing interrupts', {
+      ability('quickCast', 'built', [LEVELS.classAt], 'One spell that nothing interrupts', {
         ours: true,
       }),
     ],
@@ -240,10 +240,10 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
     lines: ['strikes', 'binding', 'companion', 'draining'],
     reaches: { companion: 50 },
     abilities: [
-      ability('strike', 'E', [1], 'A strike of 2.6 s', { line: 'strikes' }),
+      ability('strike', 'built', [1], 'A strike of 2.6 s', { line: 'strikes' }),
       ability('weaken', 'E', [1], 'A curse on strength', { line: 'binding' }),
       ability('companion', 'I', [5], 'A companion at 88% of its caller’s level'),
-      ability('drain', 'E', [5], '70 to 90% of the damage comes back as health', {
+      ability('drain', 'built', [5], '70 to 90% of the damage comes back as health', {
         line: 'draining',
       }),
       ability('sleep', 'G', [5, 21], 'Sleep for one foe and those round it, at last for a crowd', {
@@ -256,7 +256,7 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
       ability('slowSwing', 'E', [7], 'A slower swing for a foe', { line: 'binding' }),
       ability('burstRound', 'H', [8], 'A burst round itself', { line: 'draining' }),
       ability('giveHealth', 'F', [11], 'Gives a friend its own health', { line: 'draining' }),
-      ability('quickCast', 'E', [LEVELS.classAt], 'One spell that nothing interrupts', {
+      ability('quickCast', 'built', [LEVELS.classAt], 'One spell that nothing interrupts', {
         ours: true,
       }),
     ],

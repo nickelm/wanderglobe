@@ -5,11 +5,12 @@
  * rules' own account (`Combat.styleAccount`, `Combat.check`), so that what is read is what is fought
  * by. No DOM here.
  */
-import { LINE_STYLES } from '../../game/classes';
-import type { LineStyle } from '../../game/classes';
+import { LINE_STYLES, SPELLS } from '../../game/classes';
+import type { LineStyle, Spell } from '../../game/classes';
 import { isStyle, slotOf, STYLE_TRACES } from '../../game/combat';
 import type {
   AbilityId,
+  CastEnd,
   Combat,
   CombatEvent,
   HeldStyle,
@@ -51,20 +52,24 @@ export const STYLE_RULES: readonly { mode: StyleMode; name: string; title: strin
 ];
 
 /** The keys' part of the help line. */
-export const abilityHelp = (mode: StyleMode): string =>
-  mode === 'lines'
-    ? '1 to 4 hold a style for the next swing, again to let it go, 5 second wind'
-    : mode === 'swing'
-      ? '1 2 hold a style for the next swing, again to let it go, 3 second wind'
-      : '1 2 3 abilities';
+export const abilityHelp = (mode: StyleMode, casts = false): string =>
+  casts
+    ? '1 to 3 cast, during a cast for the next, 4 quick cast, 5 second wind'
+    : mode === 'lines'
+      ? '1 to 4 hold a style for the next swing, again to let it go, 5 second wind'
+      : mode === 'swing'
+        ? '1 2 hold a style for the next swing, again to let it go, 3 second wind'
+        : '1 2 3 abilities';
 
 /** What a thumb is told of the abilities' buttons. */
-export const abilityHelpTouch = (mode: StyleMode): string =>
-  mode === 'lines'
-    ? 'Tap a style to hold it for the next swing, again to let it go'
-    : mode === 'swing'
-      ? 'Tap Strike or Hamstring cut to hold it for the next swing, again to let it go'
-      : 'Strike and Hamstring cut strike at once';
+export const abilityHelpTouch = (mode: StyleMode, casts = false): string =>
+  casts
+    ? 'Tap a spell to cast it, standing still; during a cast it waits for the end'
+    : mode === 'lines'
+      ? 'Tap a style to hold it for the next swing, again to let it go'
+      : mode === 'swing'
+        ? 'Tap Strike or Hamstring cut to hold it for the next swing, again to let it go'
+        : 'Strike and Hamstring cut strike at once';
 
 /** The color of a style's trace, which its button and the line of the swing have too. */
 export const styleColor = (style: StyleId): string => STYLE_TRACES[style].edge!.colors.body;
@@ -213,6 +218,45 @@ export function abilityLook(
   };
 }
 
+/** How a spell's button looks and what it says (WP-2.206). */
+export function spellLook(combat: Combat, id: string, spell: Spell, key: string): AbilityLook {
+  const { casting, next } = combat.get(id);
+  const reason = combat.checkSpell(id, spell.id)?.reason;
+  const [lo, hi] = spell.damage.map(Math.round);
+  const { slows, drains } = spell;
+  const does = [
+    `${lo}–${hi} damage`,
+    ...(slows ? [`slows by ${Math.round(100 * (1 - slows.factor))}% for ${slows.lasts} s`] : []),
+    ...(drains ? [`${Math.round(100 * drains)}% of it back as health`] : []),
+  ].join(', ');
+  return {
+    cost: `${spell.mana}`,
+    held: next === spell.id || casting?.spell.id === spell.id,
+    badge: next === spell.id ? 'next' : '',
+    short: reason !== undefined && !OUT.includes(reason),
+    out: OUT.includes(reason),
+    title: `${spell.name} (${key}): ${does}, in ${spell.cast.toFixed(1)} s, for ${spell.mana} mana`,
+  };
+}
+
+/** What a caster is told as its cast is broken off; null where it knows by itself. */
+export function brokenWords(how: CastEnd): string | null {
+  switch (how) {
+    case 'struck':
+      return 'Interrupted';
+    case 'moved':
+      return 'You moved: the spell is lost';
+    case 'target':
+      return 'The target is gone';
+    case 'sight':
+      return 'Target out of sight';
+    case 'facing':
+      return 'The target must be in front of you';
+    default:
+      return null;
+  }
+}
+
 /** What the line of the swing shows: whether the blow goes when due, and the style it carries. */
 export interface SwingLook {
   goes: boolean;
@@ -244,16 +288,18 @@ export interface HitWords {
 
 type Hit = Pick<
   Extract<CombatEvent, { type: 'hit' }>,
-  'amount' | 'ability' | 'style' | 'critical' | 'line'
+  'amount' | 'ability' | 'style' | 'critical' | 'line' | 'spell'
 >;
 
 /** A hit in words. Only one that a style went with has a part. */
 export function hitWords(
-  { amount, ability, style, critical, line }: Readonly<Hit>,
+  { amount, ability, style, critical, line, spell }: Readonly<Hit>,
   combat: Combat,
 ): HitWords {
-  const own = ability === 'auto' ? null : ability;
-  const name = own && ((line && lineStyle(line)?.name) ?? combat.n.abilities[own].name);
+  const own = ability === 'auto' || ability === 'spell' ? null : ability;
+  const name = spell
+    ? SPELLS[spell].name
+    : own && ((line && lineStyle(line)?.name) ?? combat.n.abilities[own].name);
   const part = name && style ? `${name} +${style}` : '';
   const log = [
     `${name ?? 'Blow'} ${amount}`,

@@ -30,9 +30,9 @@
 import type { Vec3d } from '@nickelm/wanderglobe/core';
 import { CARES } from '../../game/classes';
 import type { Care } from '../../game/classes';
-import { ABILITY_IDS, isAvoided, isStyle, STYLE_SLOTS } from '../../game/combat';
+import { ABILITY_IDS, isAvoided, isStyle, SPELL_COLORS, STYLE_SLOTS } from '../../game/combat';
 import { CLASSES } from '../../game/classes';
-import type { Build } from '../../game/classes';
+import type { Build, Spell } from '../../game/classes';
 import type {
   AbilityId,
   Avoided,
@@ -44,10 +44,12 @@ import type {
 } from '../../game/combat';
 import {
   abilityLook,
+  brokenWords,
   heldColor,
   hitWords,
   SLOT_NAMES,
   slotLook,
+  spellLook,
   styleColor,
   swingLook,
 } from './styleText';
@@ -59,6 +61,9 @@ export interface HudActions {
   ability(a: AbilityId): void;
   /** The style that a slot of the lines' offers, or that is held in it. */
   slot(s: StyleSlot): void;
+  /** Casts the spell at a place of the bar, or makes the next one a quick one (WP-2.206). */
+  spell(i: number): void;
+  quick(): void;
   /** Begins the bärsärk's _Charge_. */
   surge(): void;
   /** Guards, protects or steps in for the friend, or leaves off. */
@@ -140,6 +145,11 @@ export class FightHud {
   bare = false;
   private readonly playerHealth: Bar;
   private readonly playerVigor: Bar;
+  private readonly playerMana: Bar;
+  /** What the player casts, and how much of it is done. */
+  private readonly castLine = div('pg-cast');
+  private readonly castFill = div('pg-cast-fill');
+  private readonly castText = div('pg-cast-text');
   private readonly combatFlag: HTMLDivElement;
   private readonly playerSwing: SwingLines;
   private readonly className = document.createTextNode('You');
@@ -153,6 +163,8 @@ export class FightHud {
   private readonly buttons = new Map<AbilityId, AbilityButton>();
   private readonly slots = new Map<StyleSlot, AbilityButton>();
   private readonly surge: AbilityButton;
+  private readonly spells: AbilityButton[] = [];
+  private readonly quick: AbilityButton;
   private readonly cares = new Map<Care, AbilityButton>();
   /** The friend at the player's side (WP-2.198), if there is one. */
   friend: string | null = null;
@@ -181,10 +193,12 @@ export class FightHud {
     meName.appendChild(this.combatFlag);
     this.playerHealth = new Bar('pg-health');
     this.playerVigor = new Bar('pg-vigor');
+    this.playerMana = new Bar('pg-mana');
     this.playerSwing = new SwingLines();
     me.append(
       meName,
       this.playerHealth.el,
+      this.playerMana.el,
       this.playerVigor.el,
       ...this.playerSwing.lines,
       this.friendLine,
@@ -211,6 +225,16 @@ export class FightHud {
     frames.append(me, this.targetFrame);
 
     const bar = div('pg-bar');
+    this.castLine.append(this.castFill, this.castText);
+    this.castLine.hidden = true;
+    bar.appendChild(this.castLine);
+    for (let i = 0; i < 3; i++) {
+      const b = new AbilityButton(String(i + 1), '', () => actions.spell(i));
+      this.spells.push(b);
+      bar.appendChild(b.el);
+    }
+    this.quick = new AbilityButton('4', 'Quick Cast', () => actions.quick());
+    bar.appendChild(this.quick.el);
     STYLE_SLOTS.forEach((slot, i) => {
       const b = new AbilityButton(String(i + 1), SLOT_NAMES[slot], () => actions.slot(slot));
       this.slots.set(slot, b);
@@ -297,6 +321,12 @@ export class FightHud {
         case 'miss':
           if (isAvoided(e.reason)) this.float(e.by ?? e.target, AVOIDED[e.reason], 'avoid', now);
           break;
+        case 'castEnd': {
+          const text = e.id === this.playerId ? brokenWords(e.how) : null;
+          if (text) this.refuse(text, now, e.spell, e.how);
+          else if (e.how === 'struck') this.float(e.id, 'Interrupted', 'avoid', now);
+          break;
+        }
         case 'fall':
           this.float(e.id, `${e.amount}`, 'hurt', now);
           break;
@@ -367,7 +397,10 @@ export class FightHud {
       };
       lasts('stunned', t.stunUntil);
       parts.push(`${c.distance(me, t).toFixed(1)} m`);
-      const s = SWING_WORDS[c.swingState(this.playerId)];
+      const state = c.swingState(this.playerId);
+      // Out of a staff's reach is where a caster wants it, while its spells go so far.
+      const far = me.spec.spells?.some((x) => c.distance(me, t) <= x.range);
+      const s = state === 'range' && far ? '' : SWING_WORDS[state];
       if (s) parts.push(s);
       lasts('slowed', t.slowUntil);
       lasts('bleeds', t.wound?.until ?? 0);
@@ -425,10 +458,13 @@ export class FightHud {
       if (left > 0) this.surge.cooldown(left, lasts);
       else this.surge.cooldown(me.surgeAt - c.time, c.surgeWait(this.playerId));
     }
-    const lines = c.styles === 'lines';
+    const known = me.spec.spells ?? [];
+    const casts = known.length > 0;
+    this.showCasting(me, known);
+    const lines = c.styles === 'lines' || casts;
     for (const [slot, b] of this.slots) {
-      b.el.hidden = !lines;
-      if (!lines) continue;
+      b.el.hidden = !lines || casts;
+      if (b.el.hidden) continue;
       const look = slotLook(c, this.playerId, slot, b.key);
       b.name = look.name;
       if (look.style) b.el.style.setProperty('--pg-style', heldColor(look.style.id));
@@ -472,6 +508,45 @@ export class FightHud {
       f.el.style.transform = `translate(${at.x}px, ${at.y - 48 * a}px) translate(-50%, -100%)`;
       f.el.style.opacity = String(a < 0.6 ? 1 : (1 - a) / 0.4);
     }
+  }
+
+  /** The spells' buttons, _Quick Cast_, the mana and the cast under way (WP-2.206). */
+  private showCasting(me: Fighter, known: readonly Spell[]): void {
+    const { combat: c, playerId } = this;
+    this.playerMana.el.hidden = !me.spec.mana;
+    if (me.spec.mana) this.playerMana.set(me.mana, me.spec.mana);
+    this.spells.forEach((b, i) => {
+      const spell = known[i];
+      b.el.hidden = !spell;
+      if (!spell) return;
+      b.name = spell.name;
+      b.el.style.setProperty('--pg-style', SPELL_COLORS[spell.id].body);
+      b.show(spellLook(c, playerId, spell, b.key));
+      // The wait after an interruption, which Quick Cast passes over.
+      b.cooldown(me.quick ? 0 : me.castAt - c.time, c.n.casting.interrupted.waits);
+    });
+    this.quick.el.hidden = !me.spec.quickCast;
+    if (me.spec.quickCast) {
+      const { lasts, waits } = c.n.casting.quick;
+      this.quick.show({
+        cost: '',
+        held: me.quick || me.casting?.quick === true,
+        badge: me.quick ? 'next' : '',
+        short: c.checkQuick(playerId) !== null,
+        out: false,
+        title: `Your next spell takes ${lasts} s and no blow interrupts it; again after ${waits} s (4)`,
+      });
+      this.quick.cooldown(me.quickAt - c.time, waits);
+    }
+    const { casting } = me;
+    this.castLine.hidden = !casting;
+    if (!casting) return;
+    const { spell, from, until, quick } = casting;
+    const done = Math.min(1, (c.time - from) / (until - from));
+    this.castLine.style.setProperty('--pg-style', SPELL_COLORS[spell.id].body);
+    this.castFill.style.transform = `scaleX(${done.toFixed(3)})`;
+    const left = Math.max(0, until - c.time).toFixed(1);
+    setText(this.castText, `${spell.name}${quick ? ', quick' : ''} ${left} s`);
   }
 
   /** `part`: a line in small under the text, in `color`. */

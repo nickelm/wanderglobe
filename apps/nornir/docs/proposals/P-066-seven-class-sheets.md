@@ -161,7 +161,7 @@ Levels are ours; the original's stand in parentheses. "Unknown" marks what no so
 | 19      | A burst on a place on the ground                                                             |
 | 26      | A ward over the group that turns single blows                                                |
 | 30, 41  | Takes 5%, then 10% less from blows                                                           |
-| Unknown | _Quick Cast_: one spell that nothing interrupts                                              |
+| 5       | _Quick Cast_: one spell that nothing interrupts, every 15 s (Niklas, 2026-12-27)             |
 
 - **Departs:** intelligence in place of the Runemaster's piety (P-003); the schools of the shards in place of rune types (P-030).
 
@@ -272,6 +272,8 @@ Levels are ours; the original's stand in parentheses. "Unknown" marks what no so
 **Part C, as built** (WP-2.197). The effects and their lengths by rank are read off [the maker's class pages](https://www.darkageofcamelot.com/), 169 styles of 24 classes. That a style's stun leaves an immunity of five times its length is patch text that [players quote](https://uthgard.net/forum/viewtopic.php?f=15&t=20057). How often a wound ticks, the angles of front, side and behind, and the points for the pages' _low_, _medium_ and _high_ are ours (D-1248).
 
 **Part D, as built** (WP-2.198). That a taunt is worth 75 for each hit and a calming style nothing is the maker's, patch 1.125d; that Protect alone does not hold a foe is from [its grab bag of June 2017](https://www.darkageofcamelot.com/2017/06/17/saturday-grab-bag-06172017/). What a point of damage is worth, Protect's shares, and the chance, reach and wait of Guard and Intercept are ours (D-1269 to D-1271).
+
+**Part E, as built, its core** (WP-2.206). Part E is three packages: the core of casting with the strikes, the draining and _Quick Cast_; the casters' wards, armor, travel and curses (WP-2.213); the archer's shots (WP-2.214). Damage, mana, times and shares by level are the maker's class pages for the [Runemaster][rm] and the [Spiritmaster][sm]. After an interruption one waits 3 s ([maker, October 2008](https://www.darkageofcamelot.com/grab-bag-october-3-2008/)); a cast more than half done still ends ([maker, April 2017](https://www.darkageofcamelot.com/article/friday-grab-bag-04212017), read as a search's extract); the chance goes by level alone ([players quoting a developer](https://forums.freddyshouse.com/threads/spells-being-interrupted.92494/), read as an extract). _Quick Cast_ takes a fixed time, whatever the dexterity ([maker, April 2018](https://www.darkageofcamelot.com/2018/04/27/friday-grab-bag-04272018/)). What dexterity takes off a cast is [the players' formula](https://forums.freddyshouse.com/threads/dex-and-cast.169509/), an extract too. Mana returns by a fixed share of about 2.5% at a time ([maker, January 2009](https://www.darkageofcamelot.com/grab-bag-january-30-2009/)). The range in meters, the chance itself, _Quick Cast_'s length, the size of the mana and its return out of a fight are ours (D-1275 to D-1279).
 
 A, B, C and D finish the huskarl and the bärsärk; E, F and G the helare; H the runristare; I the besvärjare; J the bågskytt; K the lönnmördare. After every step there is one more class that can be played whole, and the first three steps give the trinity of D-053.
 

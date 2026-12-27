@@ -66,6 +66,9 @@
  *   a style landed open what follows them until the next swing begins. A style may wound, slow the
  *   swing, snare or stun. One who is stunned neither moves, strikes nor defends itself.
  *
+ * - **Spells** (WP-2.206) are in `casting.ts`: how a cast is begun, interrupted and let go. Mana pays for
+ *   them, and comes back slowly in a fight and faster out of one.
+ *
  * **Rolls** (D-710) come from `rng(seed, "nornir-combat").fork(String(attempt))`, one draw per
  * blow at its impact and one more for a critical hit, so the same seed, attempt and inputs replay
  * the same fight in tests and CI. The chances of avoiding a blow draw from a fork of their own.
@@ -90,7 +93,9 @@ import {
 } from '../rules';
 import type { Avoided, Guard, SwingAccount, SwingSpec } from '../rules';
 import { CARES, PLAIN } from '../classes';
-import type { Care, LineStyle, LineStyleId } from '../classes';
+import type { Care, LineStyle, LineStyleId, Spell, SpellId } from '../classes';
+import { Casting } from './casting';
+import type { Cast } from './casting';
 import { refusalText } from './events';
 import type {
   ChargeEnd,
@@ -147,6 +152,10 @@ export interface FighterSpec {
   styles?: readonly LineStyle[];
   /** The rank it has of _Charge_, the run that nothing holds (WP-2.205); none if left out. */
   surge?: number;
+  /** The spells it has, the most of its mana, and whether it has _Quick Cast_ (WP-2.206). */
+  spells?: readonly Spell[];
+  mana?: number;
+  quickCast?: boolean;
   /** The ranks it has of guarding, protecting and stepping in for a friend (WP-2.198). */
   cares?: Readonly<Record<Care, number>>;
   /** Takes whoever hits it as its target (the dummy that strikes back). */
@@ -207,6 +216,16 @@ export class Fighter {
   /** Until when its _Charge_ lasts, null out of one; and when it may begin the next (s). */
   surging: number | null = null;
   surgeAt = -Infinity;
+  mana: number;
+  /** The spell it is casting, and the one that waits for its end (WP-2.206). */
+  casting: Cast | null = null;
+  next: SpellId | null = null;
+  /** When it may cast again after a blow broke one off, and when it last moved (s). */
+  castAt = -Infinity;
+  movedAt = -Infinity;
+  /** Its next spell is a quick one; and when it may have another so (s). */
+  quick = false;
+  quickAt = -Infinity;
   /** Its last defense, and against whom: it opens what answers it until its next swing. */
   defended: { how: 'block' | 'parry' | 'evade'; from: string } | null = null;
   /** The line's style that landed with its last swing, and on whom: it opens what follows it. */
@@ -264,6 +283,7 @@ export class Fighter {
   constructor(readonly spec: FighterSpec) {
     this.health = spec.health;
     this.vigor = spec.vigor ? COMBAT.vigor.max : 0;
+    this.mana = spec.mana ?? 0;
   }
 
   get id(): string {
@@ -365,6 +385,7 @@ export class Combat {
   private mode: StyleMode;
   private readonly rolls: Rng;
   private readonly luck: Rng | null;
+  private readonly casting: Casting;
   private readonly blows: Blow[] = [];
   private events: CombatEvent[] = [];
 
@@ -374,6 +395,22 @@ export class Combat {
     this.mode = opts.styles ?? 'atOnce';
     this.rolls = rng(opts.seed, 'nornir-combat').fork(String(opts.attempt));
     this.luck = opts.chances === false ? null : this.rolls.fork('avoid');
+    const time = () => this.time;
+    this.casting = new Casting(
+      {
+        get time() {
+          return time();
+        },
+        n: this.n,
+        fighters: this.fighters,
+        emit: (e) => this.emit(e),
+        stay: (f) => this.interrupt((b) => b.from === f),
+        refuse: (f, action, r) => this.refuse(f, action, r),
+        reaches: (f, target, range) => this.attackRefusal(f, this.n.melee.arc, range, target),
+        strikes: (from, to, amount, spell) => this.spellStrikes(from, to, amount, spell),
+      },
+      this.rolls.fork('cast'),
+    );
   }
 
   /** When a style strikes: at once, or with the next swing. */
@@ -451,6 +488,62 @@ export class Combat {
     for (const care of CARES)
       if (!cares?.[care] || (care === 'guard' && !f.spec.guard?.block)) this.leaveOff(f, care);
     if (f.held?.includes('.') && !this.lineStyle(f, f.held)) this.hold(f, null, 'mode');
+  }
+
+  /**
+   * Gives a fighter the spells it has, the most of its mana and _Quick Cast_ (WP-2.206). It keeps the
+   * share of its mana, as of its health (`endow`), and one who had none begins with all of it.
+   */
+  learn(id: string, spells: readonly Spell[], mana: number, quickCast = false): void {
+    const f = this.get(id);
+    const { mana: most = 0 } = f.spec;
+    f.mana = most > 0 ? (f.mana / most) * mana : mana;
+    Object.assign(f.spec, { spells, mana, quickCast });
+    if (!quickCast) f.quick = false;
+    if (f.casting && !this.casting.spell(f, f.casting.spell.id)) this.casting.stop(f, 'target');
+    if (f.next && !this.casting.spell(f, f.next)) f.next = null;
+  }
+
+  // --- Spells (WP-2.206) ---------------------------------------------------------------------
+
+  /** Why a spell would be refused now, or null if it would begin, or wait for the end of a cast. */
+  checkSpell(id: string, spell: SpellId): Refusal | null {
+    return this.casting.check(this.get(id), spell);
+  }
+
+  /** Casts a spell at the target; false, with a `refused` event, if it may not. */
+  cast(id: string, spell: SpellId): boolean {
+    return this.casting.cast(this.get(id), spell);
+  }
+
+  checkQuick(id: string): Refusal | null {
+    return this.casting.checkQuick(this.get(id));
+  }
+
+  /** _Quick Cast_: nothing interrupts the next spell. Again, and it is let be. */
+  quicken(id: string): boolean {
+    return this.casting.quicken(this.get(id));
+  }
+
+  /** A spell ends at its target. No armor lightens it, and no weapon's shape makes it heavier. */
+  private spellStrikes(from: Fighter, to: Fighter, points: number, spell: Spell): void {
+    this.fought(from, to);
+    if (to.spec.retaliates && to.target === null) this.setTarget(to, from.id, 'retaliate');
+    const amount = Math.round(points * from.dealt * to.taken);
+    // What comes back is of the health it took and no more.
+    const took = Math.min(amount, to.health);
+    this.casting.struck(to, from);
+    this.damage(to, amount, from.id, 'spell', false, undefined, undefined, spell.id);
+    const { slows, drains } = spell;
+    // The stronger of two slows holds.
+    if (slows && !to.dead && !(to.slowed(this.time) && to.slowFactor < slows.factor))
+      this.slow(from, to, true, { factor: slows.factor, duration: slows.lasts });
+    if (!drains) return;
+    const back = Math.min(drains * took, from.full - from.health);
+    if (back <= 0) return;
+    from.health += back;
+    const both = { id: from.id, target: from.id };
+    this.emit({ type: 'heal', time: this.time, ...both, amount: back, health: from.health });
   }
 
   /** Gives a fighter another guard and level: other armor, another weapon, another class. */
@@ -970,6 +1063,10 @@ export class Combat {
     f.dead = false;
     f.health = f.spec.health;
     f.vigor = f.spec.vigor ? this.n.vigor.max : 0;
+    this.casting.stop(f, 'death');
+    f.mana = f.spec.mana ?? 0;
+    f.quick = false;
+    f.castAt = f.quickAt = -Infinity;
     f.gcdUntil = this.time;
     f.ready.clear();
     f.swingAt = this.time;
@@ -1040,13 +1137,20 @@ export class Combat {
         this.emit({ type: 'combat', time: now, id: f.id, on: fighting });
       }
       if (f.spec.vigor) f.vigor = Math.min(this.n.vigor.max, f.vigor + this.n.vigor.regen * dt);
+      if (f.spec.mana) {
+        const { fighting: slowly, resting } = this.n.casting.mana;
+        const back = (fighting ? slowly : resting) * f.spec.mana * dt;
+        f.mana = Math.min(f.spec.mana, f.mana + back);
+      }
       if (!fighting && f.health < f.full)
         f.health = Math.min(f.full, f.health + f.spec.regen * f.full * dt);
       this.track(f, now);
     }
+    for (const f of this.fighters.values()) if (!f.dead) this.casting.step(f);
     // Auto-attacks, after the targets are settled.
     for (const f of this.fighters.values()) {
-      if (f.dead || f.target === null || f.stunned(now) || now + EPS < f.swingAt) continue;
+      if (f.dead || f.target === null || f.casting || f.stunned(now)) continue;
+      if (now + EPS < f.swingAt) continue;
       const s = this.swingOf(f);
       if (this.attackRefusal(f, s.arc, s.reach ?? this.n.melee.reach)) continue;
       const to = this.get(f.target);
@@ -1074,15 +1178,16 @@ export class Combat {
       .sub(f.was)
       .scale(1 / dt);
     f.was.copy(f.feet);
+    if (d.length() > this.n.casting.speed) f.movedAt = this.time;
     if (d.length() > PLACED) f.velocity.set(0, 0, 0);
     else f.velocity.addScaled(d.sub(f.velocity), Math.min(1, dt / EASE));
   }
 
   /** Why `f` may not attack its target now, for an attack needing it within `arc` and `reach`. */
-  private attackRefusal(f: Fighter, arc: number, reach: number): Refusal | null {
+  private attackRefusal(f: Fighter, arc: number, reach: number, target = f.target): Refusal | null {
     if (f.dead) return { reason: 'dead' };
-    if (f.target === null) return { reason: 'noTarget' };
-    const t = this.get(f.target);
+    if (target === null) return { reason: 'noTarget' };
+    const t = this.get(target);
     if (!this.hostile(f, t)) return { reason: 'notHostile' };
     if (t.dead) return { reason: 'targetDead' };
     if (!this.sight(f, t)) return { reason: 'sight' };
@@ -1266,6 +1371,7 @@ export class Combat {
       if (avoided !== 'missed') to.defended = { how: ANSWERS[avoided], from: from.id };
       const both = { time: this.time, id: from.id, target: to.id };
       this.emit({ type: 'miss', ...both, ability, reason: avoided });
+      this.casting.struck(to, from);
       return;
     }
     const guard = this.guardOver(b);
@@ -1292,6 +1398,7 @@ export class Combat {
       to = stepsIn;
       this.fought(from, to);
     }
+    this.casting.struck(to, from);
     if (ability === 'hamstring' && !style) {
       this.slow(from, to);
       return;
@@ -1301,7 +1408,7 @@ export class Combat {
     let amount = lo + this.rolls.nextFloat() * (hi - lo);
     // The style's part of it, by the same draw: no might is in it, for that is the weapon's.
     let part = 0;
-    if (style && ability !== 'auto') {
+    if (style && ability !== 'auto' && ability !== 'spell') {
       from.vigor = Math.max(0, from.vigor - style.vigor);
       const rule = style.line ?? this.n.abilities[ability];
       part = this.styleAdds(rule, swing, style.every, amount / ((lo + hi) / 2));
@@ -1384,6 +1491,7 @@ export class Combat {
         to.stunUntil = now + does.lasts;
         to.stunSafe = to.stunUntil + this.n.styles.stunAgain * does.lasts;
         this.interrupt((b) => b.from === to);
+        this.casting.stop(to, 'stunned');
         this.hold(to, null, 'opening');
         this.emit({ type: 'stun', ...both, duration: does.lasts });
         break;
@@ -1463,6 +1571,7 @@ export class Combat {
     critical = false,
     style?: number,
     line?: LineStyleId,
+    spell?: SpellId,
   ): void {
     to.health = Math.max(0, to.health - amount);
     const angers = by === null ? undefined : this.fighters.get(by);
@@ -1479,6 +1588,7 @@ export class Combat {
         ...(critical ? { critical: true } : {}),
         ...(style !== undefined ? { style } : {}),
         ...(line ? { line } : {}),
+        ...(spell ? { spell } : {}),
       });
     if (to.health <= 0) this.die(to, by);
   }
@@ -1493,6 +1603,8 @@ export class Combat {
     this.stopSurge(f);
     this.forget(f);
     this.interrupt((b) => b.from === f);
+    this.casting.stop(f, 'death');
+    f.quick = false;
     this.emit({ type: 'death', time: this.time, id: f.id, by });
     this.stopCharge(f, 'broken');
     for (const g of this.fighters.values())
