@@ -374,6 +374,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.213, WP-2.214: `claude/dazzling-bohr-upjos0`, casting (P-066, part E), 2026-12-27.
 - D-1303 to D-1306: `claude/dazzling-bohr-upjos0`, the casters' wards and curses (WP-2.213), 2026-12-27.
 - WP-2.212, D-1268: `ccr-53dac411-bt2g4y`, two spare for the building styles (P-069), 2026-12-26.
+- D-1307 to D-1310: `ccr-53dac411-bt2g4y`, the earthen houses' second round and spares for the earthen towns (WP-2.209, WP-2.210, P-069), 2026-12-27.
 
 ## Known Gaps
 
