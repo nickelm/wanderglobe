@@ -366,6 +366,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1064: `claude/vigilant-bohr-26kl2c`, a spare for the ledges (WP-2.124b), 2026-12-24.
 - WP-2.175, D-1125: `claude/vigilant-bohr-26kl2c`, spares for the paths laid after the start (P-058), 2026-12-25.
 - D-1226 to D-1231: `claude/vigilant-bohr-26kl2c`, spares for the dense footpaths (P-067), 2026-12-25.
+- WP-2.213 to WP-2.215, D-1275 to D-1284: `claude/dazzling-bohr-upjos0`, casting (P-066, part E), 2026-12-27.
 - WP-2.206: `claude/dazzling-bohr-upjos0`, a spare for the classes (P-066), 2026-12-26.
 - WP-2.212, D-1268: `ccr-53dac411-bt2g4y`, two spare for the building styles (P-069), 2026-12-26.
 
