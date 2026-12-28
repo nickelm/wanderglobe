@@ -31,6 +31,8 @@ export function edgesOf(item: Pick<Item, 'type' | 'weaponClass'>, ends: Float32A
     low = Math.min(low, ends[i + 1]);
     front = Math.max(front, ends[i + 2]);
   }
+  // A spear strikes with its point.
+  if (item.type === 'spear') return [{ inner: [0, top * STAFF, 0], outer: [0, top, 0] }];
   if (item.weaponClass === 'staff')
     return [
       { inner: [0, top * STAFF, 0], outer: [0, top, 0] },

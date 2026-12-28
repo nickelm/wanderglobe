@@ -160,6 +160,40 @@ describe('the swing', () => {
       weaponSwing({ weapons: ['sword', 'dagger'], attributes: human, perSecond: 8 }, HOW).interval,
     ).toBeCloseTo(3 * 0.98, 9);
   });
+
+  it('goes by the very weapon, the quickness, and what is worn, 10% at the most', () => {
+    const swing = (speed?: number, gear?: number) =>
+      weaponSwing(
+        {
+          weapons: ['spear'],
+          ...(speed && { speeds: [speed] }),
+          gear,
+          attributes: human,
+          perSecond: 8,
+        },
+        HOW,
+      );
+    expect(swing().interval).toBeCloseTo(4.7 * 0.98, 9);
+    expect(swing(5.4).interval).toBeCloseTo(5.4 * 0.98, 9);
+    expect(swing(5.4, 0.04).interval).toBeCloseTo(5.4 * 0.98 * 0.96, 9);
+    expect(swing(5.4, 0.3).interval).toBeCloseTo(5.4 * 0.98 * 0.9, 9);
+    // The slower one's blow is the heavier, and the gear makes no blow the lighter.
+    expect(swing(5.4).damage[0]).toBeGreaterThan(swing(3.9).damage[0] * 1.3);
+    expect(swing(5.4, 0.1).damage).toEqual(swing(5.4).damage);
+    const told = explainSwing(swing(5.4, 0.1), { haste: 0.2, might: 1, critical: false });
+    expect(told.weapons).toEqual([{ type: 'spear', speed: 5.4 }]);
+    expect(told.speed + told.quickness!.adds + told.gear.adds + told.haste.adds).toBeCloseTo(
+      told.every,
+      9,
+    );
+  });
+
+  it('makes weapons of a kind between the ends of the original’s', () => {
+    for (const [id, { speed, speeds }] of Object.entries(WEAPONS)) {
+      expect(speed, id).toBeGreaterThanOrEqual(speeds[0]);
+      expect(speed, id).toBeLessThanOrEqual(speeds[1]);
+    }
+  });
 });
 
 describe('the blow', () => {
@@ -257,7 +291,7 @@ describe('bear and wolf', () => {
         expect(bear.every / wolf.every, what).toBeCloseTo(1.5, 9);
         floored++;
       }
-    expect(floored).toBe(5 * (9 + 16));
+    expect(floored).toBe(5 * (10 + 16));
     // Exactly from there on: faster, and the floor takes from the wolf.
     const at = (interval: number) => {
       const s = { interval, damage: [10, 10] as const, ...HOW };

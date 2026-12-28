@@ -7742,7 +7742,59 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decided** 2026-12-28 (Niklas: "I accept: let's sign off and proceed."). Holds as recommended.
 
+### D-1344 · 2026-12-28 · holds · What the spear is
+
+**Question** (WP-2.217). The bågskytt's spear needs a speed and a hold. **Built and recommended.** 5 s, between the greatsword's 4.7 and the greataxe's 5.1; by strength and dexterity in halves, as the original has its thrusting weapons. It is held and carried as a staff, and two blows in three are thrusts: no new clips. The speed is ours.
+
+**Decided** 2026-12-28. Niklas: "Yes. Spear swing speed depends on the actual weapon and the quickness". Quickness counts already, as for every weapon (D-1038). Each weapon has had a speed of its own since WP-2.218 (D-1346), and the plain spear 4.7 s in place of 5, the middle of the original's.
+
+### D-1345 · 2026-12-28 · holds · What keeps a bågskytt from shooting
+
+**Question** (WP-2.217). Niklas: "Up close they can't fire when they are being hit by melee." What counts, and for how long? **Built and recommended.** A melee blow that hits ends a shot, however far it was drawn, and none begins for 3 s, the time casters wait. A blow that misses, is evaded or is turned by a ward, and an arrow or a spell, interrupt by the casters' chance, as before.
+
+**Decided** 2026-12-28, as recommended (Niklas: "Yes.").
+
+### D-1346 · 2026-12-28 · holds · A weapon's own speed, and what gear takes off a swing
+
+**Decision** (Niklas, 2026-12-28): "Spear swing speed depends on the actual weapon and the quickness", and "ToA bonuses affect swing speed too." Each weapon made has a speed of its own, by tenths of a second, within its type's range; one without (the starting sets, older saves) has its type's. The ranges hold nine in ten of the original's weapons of the kind, counted in the item table of OpenDAoC, the open server he named: dagger 2.2 to 3.5 s, sword 2.3 to 4.3, axe 2.7 to 4.8, mace 2.8 to 4.3, greatsword and maul 4.5 to 5.7, greataxe 4.6 to 5.7, spear 3.9 to 5.4, bow 4 to 5.9, staff 3 to 5.
+
+**The formula**, as that server has it: speed × quickness × haste × gear, each a factor of its own, never under 1.5 s; gear takes off 10% at the most. A piece of gear can carry the bonus (`stats.swiftness`, percent). Nothing is made with it yet: which finds do is for loot (phase 5).
+
+**The source.** OpenDAoC's code and data are under the GPL. We take rules and figures from them, never code or text.
+
 ## Decisions on P-067, footpaths that crisscross the land
+
+### D-1347 · 2026-12-28 · open · Whom a heal goes to, until there is a party
+
+**Question** (WP-2.218). In the original one heals one's target, and the target is a friend picked in the party's window. We have no such window, and the player's target is the foe. **As built.** A heal for one goes to the more hurt of the two, the player or the friend, and the foe stays the target; _Resurrect_ goes to the fallen friend. A group heal reaches the healer and every friend within the heal's 40 m. **Recommendation.** Keep it for the proving ground; with the group's window (P-070) a click on a frame chooses, and without a choice this rule stays.
+
+### D-1348 · 2026-12-28 · open · What a resurrection costs, and how long the fallen lie
+
+**Question** (WP-2.218). The shares of health and mana, the 4 s and the 30 m are the original's. OpenDAoC has a cost of half the healer's full mana for one of the healer's level, more or less by the difference in levels, and brings the fallen to the healer. **As built.** Half the full mana, whatever the levels; the friend stands up where it lies; a fallen friend lies there for 5 min and is then gone. **Recommendation.** Keep it, and decide the cost by level with the group (P-070).
+
+### D-1349 · 2026-12-28 · open · Resurrection sickness, and what spares one it
+
+Niklas, 2026-12-28: "Raised is a resurrect; different amount of health back depending on level (and with rez sickness unless you use PR or cure rs). You can't heal a downed person." **As built** (WP-2.218), by OpenDAoC's figures: from level 6 on, the blows, spells and heals of one resurrected are worth 30% less for 60 s, and for 30 s after a resurrection with full health. A sign and the friend's line show it. **Question.** Where do Perfect Recovery and the cure live? In the original the first is a realm ability (at once, full health and mana, no sickness, every 30 min), and a healer in a town takes the sickness away for money. **Recommendation.** Perfect Recovery comes with the abilities that fighting other factions earns, which no package has yet; the cure with the healers of settlements. Until then nothing spares one the sickness.
+
+### D-1350 · 2026-12-28 · open · How large a group is
+
+**Question** (P-070). Three, five or eight, the player included? **Recommendation.** Five: a tank, a healer and three others. It is P-027's figure, it leaves room for every plan of P-070, and five frames fit a phone. The proving ground starts with three.
+
+### D-1351 · 2026-12-28 · open · Whom one may recruit, and whom one may control
+
+**Question** (P-070). Niklas: only people of the same or a lower level; and following someone "means you can control them". **Recommendation.** Whoever is at or below the level of the hero one plays may be asked. One who outgrows the player while in the group stays until it breaks up. Any member takes orders; only a followed one may be taken over. The second narrows D-163 and D-198, by which any hero within reach and any member may be taken over.
+
+### D-1352 · 2026-12-28 · open · How a summoned member comes
+
+**Question** (P-070). Niklas: "they will come as soon as possible". On foot, 100 km (D-217) take about three hours. **Recommendation.** They finish what they are at, then come by the quickest way out of sight and walk up from the nearest settlement or road, within 5 min at the most; the list shows how long. Nobody appears beside the player.
+
+### D-1353 · 2026-12-28 · open · What the group's window orders
+
+**Question** (P-070). Which orders does a member take? **Recommendation.** P-070's table: a few for each role, and for the whole group the main assist, the formation, the stance and the plan.
+
+### D-1354 · 2026-12-28 · open · The plans of a group, as data
+
+**Question** (P-070). How are the simple programs for a group written? **Recommendation.** A member acts by a short list of rules in order, _if this, do that_; a plan is one such list for each role. They are data, and bands of foes and the simulated groups use the same.
 
 ### D-1220 · 2026-12-25 · holds · The tracks lie on the ground without earthworks
 

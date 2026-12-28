@@ -108,6 +108,8 @@ export const STYLE_TRACES: Readonly<Record<AbilityId, StyleTrace>> = {
   },
 };
 
+/** Every heal's: a warm white over green. */
+const MEND: TraceColors = { core: '#fffbe6', body: '#8fdc7a', rim: '#2f7a4a' };
 const FLETCH: TraceColors = { core: '#fffaf0', body: '#d8c7a0', rim: '#6d5a3a' };
 /** The colors of each spell: the slowing one's are the cut's that slows (WP-2.206). */
 export const SPELL_COLORS: Readonly<Record<SpellId, TraceColors>> = {
@@ -124,6 +126,14 @@ export const SPELL_COLORS: Readonly<Record<SpellId, TraceColors>> = {
   ward: { core: '#ffffff', body: '#a9c4f5', rim: '#3a4c94' },
   travel: LEAF,
   burst: LEAF,
+  smallHeal: MEND,
+  heal: MEND,
+  greatHeal: MEND,
+  groupHeal: MEND,
+  spreadHeal: MEND,
+  instantHeal: MEND,
+  instantGroupHeal: MEND,
+  raise: { core: '#ffffff', body: '#ffe08a', rim: '#8a6a24' },
   shot: FLETCH,
   closeShot: FLETCH,
   powerShot: { core: '#fff3d0', body: '#e8a13a', rim: '#7a4212' },

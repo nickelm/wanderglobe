@@ -47,6 +47,7 @@ export const WEAPON_LINE: Readonly<Record<WeaponTypeId, LineId | null>> = {
   greataxe: 'axe',
   mace: 'hammer',
   maul: 'hammer',
+  spear: 'spear',
   bow: 'bow',
   staff: null,
 };

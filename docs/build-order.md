@@ -4002,6 +4002,54 @@ The rövare backs off from a sword that does not follow, so its second column sa
 - **Look at.** `proving.html?class=archer&level=30`: 1 to 4 shoot, 6 changes bow and sword, 8 runs; `?class=mage&level=30&line=binding`: 3, 6 and 7 for the signs.
 - **Known gaps.** Not seen in motion on a GPU or a phone. The damage number shows as the arrow leaves the string, up to 0.2 s before it arrives.
 
+### WP-2.217 The archer up close, and every class with its arms
+
+_By Niklas's word of 2026-12-28: "they can both melee (s/s for scouts, spear 2h for hunters, dw for rangers) and shoot at a distance. Up close they can't fire when they are being hit by melee. We should check all the class archetypes in the proving grounds." After WP-2.214, on the game track, before WP-2.218._
+
+**Built 2026-12-28; signed off 2026-12-28.**
+
+- **No shot under blows.** A melee hit ends a shot, however far it was drawn, and none begins for 3 s after (D-1345).
+- **The spear.** The bågskytt's weapon up close, as the Hunter's: for both hands, by strength and dexterity in halves, with the spear line's sixteen styles, which had no weapon till now. Two shafts and three heads, from specs of our own; it is held as a staff is, and two blows in three are thrusts (D-1344). Key 6 changes bow and spear. The huskarl may carry one too (`&weapon=spear`).
+- **Every class with its arms.** _Class_ on the page, and `?class=`, now give each its own: huskarl sword and shield, bärsärk two axes, runristare and besvärjare a staff, helare mace and shield, bågskytt a bow, lönnmördare sword and dagger. `?weapon=` still overrules it.
+- **Measured** in 80 fights each at levels 10, 30 and 50, begun at 20 m. The bågskytt shoots until the foe is 3 m off, then shoots on, or changes weapon and follows the foe.
+
+| Fights won of 80, levels 10, 30, 50 | Bow alone  | Then the spear | Then a sword |
+| ----------------------------------- | ---------- | -------------- | ------------ |
+| Draug                               | 9, 6, 8    | 76, 77, 78     | 71, 76, 79   |
+| Rövare                              | 19, 17, 22 | 79, 78, 79     | 80, 80, 80   |
+| Bärsärk                             | 4, 3, 7    | 36, 51, 55     | 17, 52, 55   |
+
+- **What each class can be tried for today.** Huskarl and bärsärk: whole, but for the huskarl's stag and the bärsärk's shapes, which only foes take so far (`?shape=` draws one, without its rules). Runristare and besvärjare: strikes, bolts, curses, armor, wards; no root or sleep (part G), no areas (H), no companion (I). Bågskytt: shots, spear, burst; no wolf (I), no hiding (J). Helare: weapon and shield only, until WP-2.218. Lönnmördare: styles only, no hiding (J) and no poison (K).
+- **Files.** `tools/characters/specs/spears.json`, `src/game/items/catalog.ts`, `src/game/rules/numbers.ts`, `src/game/classes/`, `src/game/combat/casting.ts`, `src/game/animation/stateMachine.ts`, `src/app/proving/armory.ts`, `main.ts`; `tests/shots.test.ts`.
+- **Look at.** `proving.html?class=archer&level=30`: let a draug reach you, try to shoot, then press 6; and the _Class_ button through all seven.
+- **Known gaps.** Not seen in motion on a GPU or a phone. No foe carries a spear yet.
+
+### WP-2.218 A weapon's own speed, and the helare's heals
+
+_By Niklas's words of 2026-12-28: "Spear swing speed depends on the actual weapon and the quickness"; "ToA bonuses affect swing speed too"; "The Open DAoC project should also have source implementations of the ruleset". P-066, part F, its first half; the strengthening spells are WP-2.219. On the game track, after WP-2.217._
+
+**Built 2026-12-28; signed off 2026-12-28.**
+
+- **A weapon's own speed** (D-1346). Every weapon found has a speed drawn from its kind's range, a spear 3.9 to 5.4 s; the plain spear swings every 4.7 s. Damage a second stays the same. Gear may take up to 10% off a swing; no item is made with it yet.
+- **Seven heals, one version of each** (D-1282): small, plain and great for one; one for the group; one spread over it, the most hurt first; and two at once, every 10 and 15 min, that cost nothing. Points, mana, times and ranks are straight lines through the versions of the maker's Healer page. Where the page has a base spell and a stronger one of the line for the same use, one button holds both.
+- **The original's rules.** A heal gives a quarter to one and a quarter of its figure, the least rising with the rank in _Healing_. No attribute adds to it; piety gives mana. Half of what is healed goes as anger to each foe that is angry at the healed one. A heal that heals nobody gives half its mana back, one at once its wait.
+- **Resurrection** from level 10: a fallen friend stands up with 10 to 100% of its health by the rank, for half the healer's mana (D-1348), and is sick: 30% less effect for 60 s, for 30 s when it came back whole (D-1349). No heal reaches one who is down.
+- **Whom.** The more hurt of the player and the friend, while the foe stays the target (D-1347).
+- **Page.** The helare's bar: 1 to 4 and 6 to 9; the class now starts with _Healing_ trained. `?friend=` puts the friend beside the player; before, it stood far off.
+- **Sources.** Rules and figures only were read in OpenDAoC (GPL v3); no code or text of it is here.
+- **Measured** in 40 fights each at levels 10, 30 and 50: a huskarl friend and a helare against two foes at once. The helare either strikes with the mace or stands back and heals one at a time.
+
+| Friend fallen of 40, levels 10, 30, 50 | Helare strikes | Helare heals |
+| -------------------------------------- | -------------- | ------------ |
+| Two draugar                            | 24, 20, 12     | 0, 0, 0      |
+| Two bärsärkar                          | 31, 29, 23     | 6, 7, 2      |
+
+- **What the fights show.** Healing keeps the friend up, and the friend alone kills slowly: against two draugar 9, 23 and 32 of the 40 were unfinished after 150 s. Against two bärsärkar the healing pair wins only 3, 8 and 9 of 40, since the healer's anger turns a foe on it. The scripted helare does not strike between heals, step back or use the group's heals.
+- **Files.** `src/game/classes/heals.ts`, `spells.ts`, `src/game/combat/heals.ts`, `casting.ts`, `combat.ts`, `src/game/rules/swing.ts`, `src/game/items/`, `src/game/foes/foes.ts`, `src/app/proving/`; `tests/heals.test.ts`, `tests/rules.test.ts`, `tests/items.test.ts`.
+- **Look at.** `proving.html?class=priest&level=30&friend=huskarl&foes=draug`: heal with 1 to 4, and _Resurrect_ (9) when the friend falls.
+- **Left out.** The besvärjare's giving of its own health, and all strengthening (WP-2.219); a window of the party (part I).
+- **Known gaps.** Not seen in motion on a GPU or a phone.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.

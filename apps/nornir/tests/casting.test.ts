@@ -123,7 +123,7 @@ describe('the spells of the two casters', () => {
     for (const id of CLASS_IDS) {
       const casts = id === 'mage' || id === 'summoner';
       expect(spellsOf({ class: id, level: 50 }).length > 0).toBe(casts);
-      expect(manaOf({ class: id, level: 50 }) > 0).toBe(casts);
+      expect(manaOf({ class: id, level: 50 }) > 0).toBe(casts || id === 'priest');
       expect(quickCastAt({ class: id, level: 4 })).toBe(false);
       expect(quickCastAt({ class: id, level: 5 })).toBe(casts);
     }

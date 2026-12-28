@@ -315,6 +315,8 @@ export const ITEM_TYPES: readonly ItemType[] = [
     may('foot'),
     may('charm'),
   ]),
+  // Held as a staff is, with the point to the front.
+  weapon('spear', 'staff', ['Spear', 'Pike'], HAFTED, [need('shaft'), need('head'), may('charm')]),
 
   {
     id: 'shield',

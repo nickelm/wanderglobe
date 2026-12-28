@@ -34,6 +34,7 @@ export type RefusalReason =
   /** A care for a friend (WP-2.198): not its class's yet, no friend, too far from it, no shield. */
   | 'notLearned'
   | 'noFriend'
+  | 'noneFallen'
   | 'friendFar'
   | 'noShield'
   /** A spell (WP-2.206): short of mana, on the move, or a blow has just broken one off. */
@@ -257,7 +258,16 @@ export type CombatEvent =
   | { type: 'chargeEnd'; time: number; id: string; target: string; how: ChargeEnd }
   /** A landing hurt it (D-701); `health` is what is left. */
   | { type: 'fall'; time: number; id: string; amount: number; health: number }
-  | { type: 'heal'; time: number; id: string; target: string; amount: number; health: number }
+  /** `id` healed `target`; `spell` where a heal did it (WP-2.218). */
+  | {
+      type: 'heal';
+      time: number;
+      id: string;
+      target: string;
+      amount: number;
+      health: number;
+      spell?: SpellId;
+    }
   | {
       type: 'refused';
       time: number;
@@ -269,7 +279,8 @@ export type CombatEvent =
     }
   | { type: 'combat'; time: number; id: string; on: boolean }
   | { type: 'death'; time: number; id: string; by: string | null }
-  | { type: 'revive'; time: number; id: string };
+  /** Stood up again, by its host or by a spell of `by`. */
+  | { type: 'revive'; time: number; id: string; by?: string; spell?: SpellId };
 
 /** A refusal before it is stamped: the reason and, where it helps, a number for the words. */
 export interface Refusal {
@@ -321,6 +332,8 @@ export function refusalText(r: Refusal, action: CombatAction): string {
       return 'Not learned yet';
     case 'noFriend':
       return 'No friend here';
+    case 'noneFallen':
+      return 'No fallen friend';
     case 'friendFar':
       return 'Too far from your friend';
     case 'noShield':
