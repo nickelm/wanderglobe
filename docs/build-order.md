@@ -4169,7 +4169,7 @@ At levels 10 and 50, against four: a bärsärk with huskarl and helare wins 33 a
 
 _P-072, the first of its order of work; on the game track, after WP-2.220 (Niklas, 2026-12-28: "I accept your recommendation and ask you to proceed; merge etc.")._
 
-**Built 2026-12-28; waits for sign-off.**
+**Built 2026-12-28; signed off 2026-12-28.**
 
 - **The language** (D-1369, D-1379). A plan is a text: a list of rules for each role, or for one class; whom to fight; and rules of the form _when this and that: do this_. It is read into data and never run. It has no loops and no state, and nine kinds of question, all about what a player can see. `SCRIPT_WORDS` has every phrase.
 - **What is wrong** is told line by line, with what may stand there; the rest of the text holds. A role that is left out keeps the first plan's list.
