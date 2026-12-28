@@ -137,7 +137,8 @@ it('places for the tracks', async () => {
       let best = 0;
       for (let m = 0; m < long; m += 5)
         if (from(m).distanceTo(p) < from(best).distanceTo(p)) best = m;
-      const back = best - width / 2 - 16;
+      // Clear of a rope bridge's landing, and over its rail.
+      const back = best - width / 2 - (width > 24 ? 34 : 16);
       if (back < 20) continue;
       const g = ground(p);
       const green = GREEN.includes(g.biome) ? 1 : 0;
@@ -147,7 +148,7 @@ it('places for the tracks', async () => {
         ford ? 'ford' : 'footbridge',
         2 * green + good - g.forest / 400,
         back,
-        1.7,
+        ford ? 1.7 : 6,
         -10,
         `${width.toFixed(0)} m wide`,
       );

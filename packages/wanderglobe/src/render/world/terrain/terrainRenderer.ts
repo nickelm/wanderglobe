@@ -239,11 +239,15 @@ const PATH_PAINT = {
   rock: 1.3,
   /** How near the ground's color (linear) lies to its soil's where the soil is bare. */
   bare: [0.03, 0.09] as const,
+  /** Under how much color, as a share of the brightness, pale ground is stone and not sand or soil. */
+  gray: [0.28, 0.42] as const,
   /** From this green on a rock is pale and its paths are darker than it, by `paleRock`. */
   pale: [0.24, 0.29] as const,
   paleRock: 0.42,
   /** How many times as bright as its rock a path is at most: on basalt dust alone is chalk. */
   most: 2.4,
+  /** What a river's sand and gravel keep of their color where they are trodden. */
+  gravel: 0.74,
   snow: 0.7,
 };
 /**
@@ -1770,7 +1774,10 @@ export class TerrainRenderer {
           shore: surfaceAttr.z,
           height: rawHeight,
           road: roadShare,
-          verge: max(prof.grass.mul(prof.on), worn.grass).mul(dry),
+          verge: max(
+            prof.grass.mul(prof.on),
+            reach ? worn.grass.mul(float(1).sub(clamp(reach.sediment, 0, 1))) : worn.grass,
+          ).mul(dry),
           detail: ground.detail,
           town: urbanShare.mul(townPaint),
           townGrass: town.grass.div(max(town.dirt.add(town.grass), 1e-4)),
@@ -2003,12 +2010,18 @@ export class TerrainRenderer {
       const bareSoil = float(1).sub(
         smoothstep(PATH_PAINT.bare[0], PATH_PAINT.bare[1], length(soil.sub(ground.albedo))),
       );
-      const onRock = max(clamp(ground.rock, 0, 1), bareSoil).toVar();
-      const trodden = mix(
-        mix(wornSoil, wornRock, onRock),
-        ground.albedo.mul(PATH_PAINT.snow),
-        clamp(snow, 0, 1),
-      )
+      // So are pale stones and gravel without color, as beside a river: on them red clay would glare.
+      const { x: red, y: green, z: blue } = ground.albedo;
+      const strongest = max(max(red, green), max(blue, 1e-3));
+      const gray = strongest.sub(min(red, min(green, blue))).div(strongest);
+      const pebbles = pale.mul(float(1).sub(smoothstep(...PATH_PAINT.gray, gray)));
+      const onRock = max(clamp(ground.rock, 0, 1), max(bareSoil, pebbles)).toVar();
+      // On a river's sand and gravel feet and wheels meet no soil: its own color, packed darker.
+      const inland = mix(wornSoil, wornRock, onRock);
+      const worked = reach
+        ? mix(inland, reach.sedimentColor.mul(PATH_PAINT.gravel), clamp(reach.sediment, 0, 1))
+        : inland;
+      const trodden = mix(worked, ground.albedo.mul(PATH_PAINT.snow), clamp(snow, 0, 1))
         .mul(worn.shade)
         .toVar();
       const pathShare = clamp(worn.tread.add(worn.bank).add(worn.spill), 0, 1).toVar();

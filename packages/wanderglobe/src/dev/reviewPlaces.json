@@ -60,7 +60,7 @@
       "package": "WP-2.191a",
       "date": "2026-12-28",
       "name": "a track's ford",
-      "look": "The ruts go into the stream, and stepping stones stand between the wheels' lines.",
+      "look": "The ruts run into the stream over its gravel, and stepping stones between the wheels' lines break the water from bank to bank.",
       "eye": {
         "lat": 20.369869,
         "lon": -70.575623,
@@ -80,10 +80,10 @@
       "name": "a track's footbridge",
       "look": "A rope footbridge as wide as the track, over water too wide for a ford. Walk over it.",
       "eye": {
-        "lat": 25.629716,
-        "lon": -45.870729,
-        "height": 1.7,
-        "heading": 233.9,
+        "lat": 25.631632,
+        "lon": -45.869883,
+        "height": 6,
+        "heading": 205.4,
         "pitch": -10.0
       },
       "clock": {
