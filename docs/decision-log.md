@@ -7742,13 +7742,17 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decided** 2026-12-28 (Niklas: "I accept: let's sign off and proceed."). Holds as recommended.
 
-### D-1344 · 2026-12-28 · open · What the spear is
+### D-1344 · 2026-12-28 · holds · What the spear is
 
 **Question** (WP-2.217). The bågskytt's spear needs a speed and a hold. **Built and recommended.** 5 s, between the greatsword's 4.7 and the greataxe's 5.1; by strength and dexterity in halves, as the original has its thrusting weapons. It is held and carried as a staff, and two blows in three are thrusts: no new clips. The speed is ours.
 
-### D-1345 · 2026-12-28 · open · What keeps a bågskytt from shooting
+**Decided** 2026-12-28. Niklas: "Yes. Spear swing speed depends on the actual weapon and the quickness". Quickness counts already, as for every weapon (D-1038). A speed of each weapon's own is still to build, in WP-2.218; until then every spear has the type's 5 s.
+
+### D-1345 · 2026-12-28 · holds · What keeps a bågskytt from shooting
 
 **Question** (WP-2.217). Niklas: "Up close they can't fire when they are being hit by melee." What counts, and for how long? **Built and recommended.** A melee blow that hits ends a shot, however far it was drawn, and none begins for 3 s, the time casters wait. A blow that misses, is evaded or is turned by a ward, and an arrow or a spell, interrupt by the casters' chance, as before.
+
+**Decided** 2026-12-28, as recommended (Niklas: "Yes.").
 
 ## Decisions on P-067, footpaths that crisscross the land
 

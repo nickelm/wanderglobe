@@ -4006,7 +4006,7 @@ The rövare backs off from a sword that does not follow, so its second column sa
 
 _By Niklas's word of 2026-12-28: "they can both melee (s/s for scouts, spear 2h for hunters, dw for rangers) and shoot at a distance. Up close they can't fire when they are being hit by melee. We should check all the class archetypes in the proving grounds." After WP-2.214, on the game track, before WP-2.218._
 
-**Built 2026-12-28, waits for sign-off.**
+**Built 2026-12-28; signed off 2026-12-28.**
 
 - **No shot under blows.** A melee hit ends a shot, however far it was drawn, and none begins for 3 s after (D-1345).
 - **The spear.** The bågskytt's weapon up close, as the Hunter's: for both hands, by strength and dexterity in halves, with the spear line's sixteen styles, which had no weapon till now. Two shafts and three heads, from specs of our own; it is held as a staff is, and two blows in three are thrusts (D-1344). Key 6 changes bow and spear. The huskarl may carry one too (`&weapon=spear`).
