@@ -90,7 +90,8 @@
  * styles, with the swing or at once, in place of the lines’ (WP-2.197); `?class=tank` and `?level=40` make the player one of
  * that class (`CLASS_IDS`) and level, a bärsärk of 30 without them, and are not saved; `?foelevel=7`
  * has every foe and varg of that level, 30 without it (D-1238); `?friend=huskarl,helare`
- * puts one or two of a class into the player's group (WP-2.220); `?fresh` begins a new attempt instead of resuming
+ * puts up to seven, of these classes, into the player's group (WP-2.220);
+ * `?script=` holds the text of the group's script, as the editor's _Link_ copies it (WP-2.221); `?fresh` begins a new attempt instead of resuming
  * the last (so do `?at=`, `?wolves=`, `?foes=`, `?night=` and the wardrobe's `?people=`, `?frame=`,
  * `?weapon=` and `?armor=`, which a resume would undo); `?timescale=k` runs the page's clock at k
  * times real time (0 stops it); `?wolf=blocky` draws the blocky stand-in instead of Quaternius's
@@ -109,6 +110,7 @@ import {
 import type { CharacterController } from '../../game/character/controller';
 import { CLASS_IDS } from '../../game/classes';
 import type { ClassId } from '../../game/classes';
+import { GROUP } from '../../game/group';
 import { ProvingGround } from '../../game/proving';
 import { ChaseControls } from '../input/chaseControls';
 import type { CameraFollow } from '../input/chaseControls';
@@ -135,6 +137,7 @@ import { loadCharacterAssets } from '../character/assets';
 import { sceneSurface } from '../character/material';
 import { armedWith, inArmory, nextArms } from './armory';
 import { ProvingScene } from './scene';
+import { ScriptPanel } from './scriptPanel';
 import { ProvingTouch } from './touch';
 import { BlockyWolf } from './blockyWolf';
 import type { WolfModel } from './gltfWolf';
@@ -493,11 +496,18 @@ async function start(): Promise<void> {
   fight.hud.group = foes.companyOf(PLAYER);
   for (const id of CLASS_IDS)
     friendRow.append(
-      panelButton(kindLabel(foeKind(id)), 'Joins your group; at three the first one leaves', () =>
-        befriend(id),
+      panelButton(
+        kindLabel(foeKind(id)),
+        `Joins your group; at ${GROUP.most} the first one leaves`,
+        () => befriend(id),
       ),
     );
   friendRow.append(panelButton('×', 'Nobody in your group', () => befriend(null)));
+  const script = new ScriptPanel(foes.companyOf(PLAYER), storage, query.get('script'));
+  document.body.append(script.el);
+  friendRow.append(
+    panelButton('Script', 'What your group does, as rules you may write', () => script.toggle()),
+  );
   panel.addRow(friendRow);
   // The character's buttons: the next people, clothes or weapon. The choice is saved with the
   // attempt and not kept for other pages (the creator's character is).
@@ -754,6 +764,7 @@ async function start(): Promise<void> {
       cameras.detached ? 'freeCamera' : c.swimming ? 'swim' : c.onGround ? 'ground' : 'air',
     );
     const t = touch.take();
+    script.update();
     if (t.reset) reset();
     if (t.actions || intent.pressed.has('actionMenu')) menu.toggle();
     if (intent.pressed.has('drawWeapon')) hero.player.toggleWeapon();

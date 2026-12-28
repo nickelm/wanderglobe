@@ -7932,6 +7932,12 @@ _Refined 2026-12-28 by D-1382: frontier zones with keeps are not ruled out._
 
 **Question** (Niklas, 2026-12-28). "We might have frontier zones with keeps. Let's not rule that out. I just don't know how the engine will scale to Zerg vs Zerg." **Recommendation.** Measure before deciding: the time of the rules and the drawing with 16, 32, 64 and 128 fighters, once two groups fight on the proving ground, and on a real GPU as well as headless. Nothing built for the zones may assume that there are no more than two groups.
 
+### D-1383 · 2026-12-28 · holds · What a script may ask
+
+**Question** (WP-2.221). D-1379 lets a script know what a player could see. **As built.** Health and mana as shares, who has fallen, who is after whom, and how far off a target is. It cannot ask what a foe is casting, which signs lie on it, or its class. **Recommendation.** Add all three with the package on sleep and roots, where they matter: a player sees the cast, the signs and the class. Whoever is hidden, and a foe's exact points, stay out.
+
+**Accepted as recommended** (Niklas, 2026-12-28).
+
 ### D-1381 · 2026-12-28 · holds · How one enters a zone, and how many groups are in it
 
 **Question** (P-072). Is a fight called up, or walked to; and is it two groups or more? **Recommendation.** Called up from anywhere, with two groups at first and three to six later. Falling in one costs nothing but the fight.

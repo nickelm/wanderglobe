@@ -1,10 +1,10 @@
 /**
- * What the members of a group do, as data (WP-2.220; P-070, section 4). A plan is a list of rules for
- * each role. A member reads its own from the top and does the first that fits (`company.ts`). Nothing
- * in a list says who runs it: a band of foes or a simulated group may have the same one.
+ * What the members of a group do, as data (WP-2.220, WP-2.221; P-070, section 4; P-072, section 2). A
+ * plan is a list of rules for each role, and may have one for a class of its own. A member reads its
+ * list from the top and does the first that fits (`company.ts`). Nothing in a list says who runs it: a
+ * band of foes or a simulated group may have the same one. Players write them as text (`script.ts`).
  */
-import type { ClassSheet, SpellId } from '../classes';
-import type { StyleSlot } from '../combat';
+import type { Care, ClassId, ClassSheet, LineStyleId, SpellId } from '../classes';
 
 export type Role = ClassSheet['role'];
 
@@ -17,96 +17,86 @@ export type Aim =
   /** The leader's. */
   | 'leader'
   /** The nearest that is after any of the group. */
-  | 'nearest';
+  | 'nearest'
+  /** Whoever is after the member itself. */
+  | 'mine'
+  /** The one with the least health that is after any of the group. */
+  | 'weakest';
 
-interface When {
-  /** In the group's fight alone, or out of one alone. */
-  when?: 'fight' | 'rest';
+/** One of the group by its place in it. */
+export type Friend = 'tank' | 'healer' | 'leader' | 'assist';
+export type Who = Friend | 'me';
+
+/** What has to hold. One about a friend also says who `them` is in what is done. */
+export type Condition =
+  /** The group fights, or it does not. */
+  | { is: 'fight' | 'rest' }
+  /** So many of the group have less than this share of their health; `them` is the most hurt. */
+  | { is: 'hurt'; count: number; share: number }
+  /** One has less, or more, than this share of its health. */
+  | { is: 'health'; of: Who | 'target'; under: boolean; share: number }
+  | { is: 'mana'; under: boolean; share: number }
+  /** A friend has fallen, and nobody is raising them. */
+  | { is: 'fallen' }
+  /** Its target is farther off, or nearer, than this (m). */
+  | { is: 'away'; under: boolean; m: number }
+  /** Its target is after it, or after another. */
+  | { is: 'after'; me: boolean }
+  /** At least so many foes are after one; 0 is for none. */
+  | { is: 'beset'; of: Who; count: number };
+
+/** Whom a spell or a care is for. */
+export type For = Who | 'them';
+
+export type Action =
+  /** The first of these that it has and may cast. */
+  | { do: 'cast'; spells: readonly SpellId[]; on?: For }
+  /** Whatever it has that raises, on the fallen friend. */
+  | { do: 'raise' }
+  | { do: 'secondWind' }
+  /** Guards, protects and will step in for the member that is struck most easily. */
+  | { do: 'care' }
+  | { do: 'keep'; care: Care; on: Friend }
+  /** Holds its line's style that taunts, while its target is after another. */
+  | { do: 'taunt' }
+  /** Holds the style that is offered: after another, after a defense, by its place, at any time. */
+  | { do: 'style' }
+  | { do: 'use'; style: LineStyleId }
+  | { do: 'charge' }
+  /** Makes its next spell a quick one, where a blow has broken off the last. */
+  | { do: 'quicken' }
+  /** Takes its spear while a foe strikes at it from near, and its bow when none does. */
+  | { do: 'swap' }
+  | { do: 'curse' }
+  /** Its strike or shot that does the most for its time. */
+  | { do: 'strike' }
+  /** Its own armor and wards. */
+  | { do: 'ward' }
+  /** Haste for the whole group. */
+  | { do: 'haste' }
+  /** The next buff that somebody of the group wants. */
+  | { do: 'strengthen' };
+
+export interface Rule {
+  when: readonly Condition[];
+  act: Action;
+  /** The line of the text it was read from, from 1. */
+  line: number;
 }
-
-export type Rule = When &
-  (
-    | {
-        /** Casts the first of these it has and may, on the most hurt friend, itself included. */
-        do: 'heal';
-        spells: readonly SpellId[];
-        /** While that friend has less than this share of its health. */
-        under: number;
-        /** For a heal of the whole group: while so many have. */
-        many?: number;
-      }
-    /** Casts what raises, on a fallen friend. */
-    | { do: 'raise' }
-    /** Its _Second wind_, under this share of its health. */
-    | { do: 'recover'; under: number }
-    /** Guards, protects and will step in for the member that is struck most easily. */
-    | { do: 'care' }
-    /** Holds its line's style that taunts, while its target is after another. */
-    | { do: 'taunt' }
-    /** Holds a style of the first of these places that offers one. */
-    | { do: 'style'; slots: readonly StyleSlot[] }
-    /** Its _Charge_, at a target farther off than this (m). */
-    | { do: 'charge'; over: number }
-    /** Makes its next spell a quick one, where a blow has broken off the last. */
-    | { do: 'quicken' }
-    /** Takes its spear while a foe strikes at it from near, and its bow when none does. */
-    | { do: 'swap' }
-    /** Lays a curse on its target while that has more than this share of its health. */
-    | { do: 'curse'; over: number }
-    /** Its strike or shot that does the most for its time. */
-    | { do: 'strike' }
-    /** Its own armor and wards. */
-    | { do: 'ward' }
-    /** Haste for the whole group. */
-    | { do: 'haste' }
-    /** The next buff that somebody of the group wants. */
-    | { do: 'strengthen' }
-  );
 
 export interface RoleList {
   aims: readonly Aim[];
   rules: readonly Rule[];
 }
 
-export type Plan = Readonly<Record<Role, RoleList>>;
+export interface Plan {
+  name: string;
+  /** The text it was read from. */
+  text: string;
+  roles: Readonly<Record<Role, RoleList>>;
+  /** A class that has its own list in place of its role's. */
+  classes: Partial<Readonly<Record<ClassId, RoleList>>>;
+}
 
-/** The tank holds the foe, all strike its target, and the healer keeps the tank up. */
-export const TANK_AND_ASSIST: Plan = {
-  tank: {
-    aims: ['loose', 'leader', 'nearest'],
-    rules: [
-      { do: 'care' },
-      { do: 'recover', under: 0.4, when: 'fight' },
-      { do: 'taunt', when: 'fight' },
-      { do: 'style', slots: ['follow', 'answer', 'place', 'plain'], when: 'fight' },
-    ],
-  },
-  damage: {
-    aims: ['assist', 'leader', 'nearest'],
-    rules: [
-      { do: 'recover', under: 0.4, when: 'fight' },
-      { do: 'swap' },
-      { do: 'ward', when: 'rest' },
-      { do: 'charge', over: 12, when: 'fight' },
-      { do: 'quicken', when: 'fight' },
-      { do: 'curse', over: 0.6, when: 'fight' },
-      { do: 'strike', when: 'fight' },
-      { do: 'style', slots: ['follow', 'answer', 'place', 'plain'], when: 'fight' },
-      { do: 'raise', when: 'rest' },
-    ],
-  },
-  healer: {
-    aims: [],
-    rules: [
-      { do: 'heal', spells: ['instantHeal'], under: 0.3 },
-      { do: 'heal', spells: ['instantGroupHeal'], under: 0.4, many: 2 },
-      { do: 'heal', spells: ['greatHeal', 'heal', 'smallHeal'], under: 0.55 },
-      { do: 'raise' },
-      { do: 'heal', spells: ['groupHeal'], under: 0.75, many: 2 },
-      { do: 'heal', spells: ['heal', 'smallHeal'], under: 0.8 },
-      { do: 'haste', when: 'fight' },
-      { do: 'heal', spells: ['smallHeal'], under: 0.95, when: 'rest' },
-      { do: 'strengthen', when: 'rest' },
-    ],
-  },
-};
+export const listFor = (plan: Plan, of: ClassId | undefined, role: Role): RoleList =>
+  (of && plan.classes[of]) ?? plan.roles[role];

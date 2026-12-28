@@ -101,6 +101,7 @@ export class GroupFrames {
   show(c: Combat, me: Fighter, company: Company | null, chosen: string | null): void {
     const members = company?.members ?? [];
     this.el.hidden = members.length === 0;
+    this.el.classList.toggle('pg-many', members.length > 3);
     for (const [id, frame] of this.frames)
       if (!members.some((m) => m.id === id)) {
         frame.el.remove();
