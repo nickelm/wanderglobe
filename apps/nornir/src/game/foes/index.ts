@@ -9,12 +9,13 @@
  * (`../wolves`).
  */
 export { FOE_KIND_IDS, FOE_KINDS, foeKind, isFoeKind, kindLabel } from './kinds';
-export type { FoeKind, FoeKindId, Gender, KindLore, KindName } from './kinds';
+export type { FoeKind, FoeKindId, Gender, KindId, KindLore, KindName } from './kinds';
 export type { FoeEvent, FoeMood, FoeState } from './events';
-export { atLevel, foeBuild, FOES, foeVariant } from './numbers';
+export { atLevel, foeBuild, foeRow, FOES, foeVariant } from './numbers';
 export type { FoeBuild, FoeGear, FoeNumbers, FoeVariant, TeethBlow, WeaponBlow } from './numbers';
 export { Foe, FoeGroup, Foes, foeSwing } from './foes';
 export type { FoeActivity, FoeObstacles, FoeOverlay, FoesOptions, SpawnOptions } from './foes';
+export { isMember, MEMBER_KINDS } from './members';
 export { FOE_OVERLAYS } from './overlays';
 export { BERSERK } from './berserk';
 export { DRAUG } from './draug';

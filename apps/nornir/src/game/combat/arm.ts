@@ -1,0 +1,48 @@
+/**
+ * What makes a fighter of a class (WP-2.220): its swing, health, guard, styles, cares, spells and mana
+ * from its class, level and people, and from what it holds and wears. The player and the members of a
+ * group are armed by it alike.
+ */
+import {
+  build,
+  caresAt,
+  charmsOf,
+  concentrationFor,
+  guardOf,
+  healsOf,
+  manaOf,
+  quickCastAt,
+  shotsOf,
+  spellsOf,
+  strengthsOf,
+  stylesOf,
+  surgeAt,
+} from '../classes';
+import type { Build, Worn } from '../classes';
+import type { SwingMade } from '../rules';
+import type { Combat } from './combat';
+import { classSwing } from './weapon';
+
+/** Makes the fighter `id` one of a class; told again at every change, in the middle of a fight too. */
+export function arm(
+  combat: Combat,
+  id: string,
+  of: Build,
+  worn: Worn,
+  made: Pick<SwingMade, 'speeds' | 'gear'> = {},
+): void {
+  const { weapons } = worn;
+  combat.get(id).spec.class = of.class;
+  combat.wield(id, classSwing(weapons, of, made));
+  combat.endow(id, build(of).health);
+  combat.protect(id, guardOf(of, worn), of.level);
+  combat.teach(id, stylesOf(of, worn), caresAt(of), surgeAt(of));
+  const spells = [
+    ...spellsOf(of),
+    ...shotsOf(of, weapons),
+    ...charmsOf(of),
+    ...healsOf(of),
+    ...strengthsOf(of),
+  ];
+  combat.learn(id, spells, manaOf(of), quickCastAt(of), concentrationFor(of));
+}

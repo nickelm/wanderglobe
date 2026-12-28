@@ -7820,6 +7820,26 @@ Niklas, 2026-12-28: "Raised is a resurrect; different amount of health back depe
 
 **Accepted as recommended** (Niklas, 2026-12-28).
 
+### D-1359 · 2026-12-28 · open · Whom a group strikes, and when it begins
+
+**Question** (WP-2.220). The original has no group that acts alone, so the rules are ours. **As built.** The main assist is whoever has the star, else the first living tank, else the player. The group fights once a foe is after one of it, or once the player or the main assist has struck; it helps within 40 m. The tank first turns to a foe that is after a member who is no tank. **Recommendation.** Keep it. The stances of package 2 (attack on sight, defend, keep still) then change when it begins.
+
+### D-1360 · 2026-12-28 · open · When a healer of the group heals
+
+**Question** (WP-2.220). From what share of health does a helare heal, and with what? **As built.** At once under 30%; the great heal under 55%; then it raises the fallen; the plain heal under 80%; the group's heal once two have less than 75%. Buffs are given out of the fight alone. **Recommendation.** Keep the shares; the healer's orders in package 2 move them.
+
+### D-1361 · 2026-12-28 · open · A bågskytt of the group changes weapon by itself
+
+**Question** (WP-2.220). Under melee hits nobody can shoot (D-1345). Should a bågskytt in the group take its spear by itself? **As built.** Yes: once a foe within 6 m has struck it, it fights that foe with the spear, and takes the bow again when none is on it. **Recommendation.** Keep it. In 20 fights each against four bärsärkar, a bärsärk with a huskarl and a bågskytt won 10 before the change and 15 after.
+
+### D-1362 · 2026-12-28 · open · How long the fallen of a group lie
+
+**Question** (WP-2.220). How long may a fallen member be raised? **As built.** For 5 min; then it is gone from the proving ground until the reset. **Recommendation.** Keep it until members have lives of their own (P-070, package 4), where a fallen hero wakes at an inn instead.
+
+### D-1363 · 2026-12-28 · open · What a member is called
+
+**Question** (WP-2.220). A frame says the class, _Huskarl 30_, so that two of a class look alike. **Recommendation.** Leave it on the proving ground. Heroes come with names from the population (P-027), and the frame then has the name with the class under it.
+
 ### D-1220 · 2026-12-25 · holds · The tracks lie on the ground without earthworks
 
 **Question** (P-067 (1)). May the tracks to hamlets and small villages lie on the ground as footpaths do? D-495 allows them 4 m of cut and 2 m of fill, and an edit to the ground cannot be laid late (P-058, stage 7). **Recommendation.** Yes: a class of their own, two worn ruts at a cart's width, laid late by WP-2.174b's queue, with bends where the ground is steep, fords through small streams and the footbridge kit over wider water. Amends D-495 and D-503 for tracks, and takes the tracks out of WP-2.5 (D-140).

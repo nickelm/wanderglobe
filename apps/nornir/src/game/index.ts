@@ -29,6 +29,8 @@
  * and a kind's own rules as an overlay (the bärsärk's roar, rage and spent, the ulvhedin's, the
  * galtbärsärk's with its charge and the huskarl's that turns into a stag; the draug dormant in its ruin,
  * rising, and walking by night; the bjära that roams, flees, watches and bites when cornered), decisions from rng(seed, "nornir-foes");
+ * group/, the friends round a leader (WP-2.220, P-070): who is in the group, its main assist, and what
+ * each does, by a plan of rules as data that does not know who runs it;
  * save/, the save's versioned game field and the rules of saving (WP-2.130, D-712): no save in a
  * fight, one slot per attempt overwritten at the fall, the autosave every 60 s and at success and
  * failure, and the quiet after a load; challenge/, the attempt (WP-2.125a, D-694 to D-696): the

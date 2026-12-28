@@ -13,7 +13,7 @@ import type { Guard } from '../src/game/rules';
 import type { CombatEvent, CombatNumbers, Fighter, StyleId, StyleMode } from '../src/game/combat';
 import { Foes } from '../src/game/foes';
 import type { FOES } from '../src/game/foes';
-import type { Foe, FoeEvent, FoeKindId, FoeOverlay, SpawnOptions } from '../src/game/foes';
+import type { Foe, FoeEvent, FoeKindId, FoeOverlay, KindId, SpawnOptions } from '../src/game/foes';
 import { provingObstacles, provingSight, ProvingGround } from '../src/game/proving';
 import type { ProvingLayout } from '../src/game/proving';
 import { Wolves } from '../src/game/wolves';
@@ -98,7 +98,7 @@ export function foesArena(layout: ProvingLayout = testLayout(), opts: FoesArenaO
     posePlayer();
   };
   /** A group of `kind` at local (x, y). */
-  const spawn = (kind: FoeKindId, x: number, y: number, o: SpawnOptions = {}) =>
+  const spawn = (kind: KindId, x: number, y: number, o: SpawnOptions = {}) =>
     foes.spawn(kind, ground.direction(x, y), o);
   /** Puts a foe at local (x, y) facing `deg`, as a test's own setup. */
   const put = (f: Foe, x: number, y: number, deg = 0) => {

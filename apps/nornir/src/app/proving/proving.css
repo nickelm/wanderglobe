@@ -621,9 +621,119 @@ body {
   font-size: 13px;
 }
 
-.pg-friend {
-  margin-top: 3px;
+.pg-group {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top));
+  right: calc(8px + env(safe-area-inset-right));
+  width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 19;
+}
+
+.pg-group[hidden] {
+  display: none;
+}
+
+.pg-mate {
+  box-sizing: border-box;
+  padding: 5px 7px;
+  background: rgb(16 18 20);
+  border-left: 3px solid transparent;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.pg-mate.pg-chosen {
+  border-left-color: #a8e6a0;
+}
+
+.pg-unit.pg-chosen {
+  box-shadow: inset 3px 0 0 #a8e6a0;
+}
+
+.pg-mate.pg-down {
+  opacity: 0.6;
+}
+
+.pg-mate-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pg-mate-name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pg-mate-cares {
   color: #a8e6a0;
+  font-size: 11px;
+}
+
+.pg-mate-mark,
+.pg-mate-line {
+  font: inherit;
+  color: #9aa3ab;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.pg-mate-mark {
+  min-width: 26px;
+  height: 22px;
+  opacity: 0.45;
+}
+
+.pg-mate-mark.pg-on {
+  color: #ffb347;
+  opacity: 1;
+}
+
+.pg-mate-bar {
+  height: 8px;
+  margin-top: 3px;
+  background: rgb(255 255 255 / 0.12);
+}
+
+.pg-mate-fill {
+  height: 100%;
+  background: #5fae57;
+}
+
+.pg-low .pg-mate-fill {
+  background: #c8503c;
+}
+
+.pg-mate-mana {
+  height: 4px;
+}
+
+.pg-mate .pg-mate-mana .pg-mate-fill {
+  background: #4f86c6;
+}
+
+.pg-mate-line {
+  display: block;
+  width: 100%;
+  min-height: 20px;
+  margin-top: 2px;
+  font-size: 11px;
+  color: #d0d6dc;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pg-bleed {
@@ -724,8 +834,47 @@ body {
   color: #ffb347;
 }
 
+/* The group's: small, in a column over the stick, or beside it on a phone on its side. */
+.pg-fight-touch .pg-group {
+  top: auto;
+  right: auto;
+  bottom: calc(190px + env(safe-area-inset-bottom));
+  left: calc(8px + env(safe-area-inset-left));
+  width: 128px;
+  gap: 4px;
+}
+
+.pg-fight-touch .pg-mate {
+  padding: 3px 5px;
+}
+
+.pg-fight-touch .pg-mate-head {
+  gap: 3px;
+  font-size: 10px;
+}
+
+.pg-fight-touch .pg-mate-line {
+  min-height: 16px;
+  margin-top: 0;
+  font-size: 10px;
+}
+
+.pg-fight-touch .pg-mate .pg-signs {
+  display: none;
+}
+
+@media (max-height: 480px) {
+  .pg-fight-touch .pg-group {
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    left: calc(144px + env(safe-area-inset-left));
+  }
+}
+
 /* A narrow screen: the frames in a column at the top right, the readout beside them. */
 @media (max-width: 999px) {
+  .pg-group {
+    top: calc(230px + env(safe-area-inset-top));
+  }
   .pg-frames {
     left: auto;
     right: calc(8px + env(safe-area-inset-right));

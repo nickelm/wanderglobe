@@ -213,6 +213,8 @@ describe('a heal', () => {
     const { a, c, me, friend, healed, run } = ward({ me: 0, friend: 0.6 });
     a.spawn('rovare', 0, 25, { count: 1, level: 30 } as never);
     const foe = c.get(a.foes.all.find((f) => f.id !== friend.id)!.id);
+    // It would protect the player and take a share of what the heal draws (WP-2.220).
+    friend.cares.protect = null;
     foe.anger.set(friend.id, 500);
     c.cast('player', 'instantHeal', friend.id);
     expect(foe.anger.get('player')).toBeCloseTo(COMBAT.anger.heal * Math.floor(me.full * 0.55), -1);

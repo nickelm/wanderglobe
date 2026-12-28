@@ -89,8 +89,8 @@
  * so its hits have no shape's mark; `?styles=swing` and `?styles=once` have the slice’s two
  * styles, with the swing or at once, in place of the lines’ (WP-2.197); `?class=tank` and `?level=40` make the player one of
  * that class (`CLASS_IDS`) and level, a bärsärk of 30 without them, and are not saved; `?foelevel=7`
- * has every foe and varg of that level, 30 without it (D-1238); `?friend=huskarl` or
- * `?friend=barsark` puts a friend at the player's side (WP-2.198); `?fresh` begins a new attempt instead of resuming
+ * has every foe and varg of that level, 30 without it (D-1238); `?friend=huskarl,helare`
+ * puts one or two of a class into the player's group (WP-2.220); `?fresh` begins a new attempt instead of resuming
  * the last (so do `?at=`, `?wolves=`, `?foes=`, `?night=` and the wardrobe's `?people=`, `?frame=`,
  * `?weapon=` and `?armor=`, which a resume would undo); `?timescale=k` runs the page's clock at k
  * times real time (0 stops it); `?wolf=blocky` draws the blocky stand-in instead of Quaternius's
@@ -107,6 +107,7 @@ import {
   showWebGpuRequired,
 } from '@nickelm/wanderglobe/render';
 import type { CharacterController } from '../../game/character/controller';
+import { CLASS_IDS } from '../../game/classes';
 import type { ClassId } from '../../game/classes';
 import { ProvingGround } from '../../game/proving';
 import { ChaseControls } from '../input/chaseControls';
@@ -137,8 +138,8 @@ import { ProvingScene } from './scene';
 import { ProvingTouch } from './touch';
 import { BlockyWolf } from './blockyWolf';
 import type { WolfModel } from './gltfWolf';
-import { dozenAsks, foesOf, FRIENDS, ProvingFoes, spotOf, startFoes } from './provingFoes';
-import type { FoeAsk, Friend } from './provingFoes';
+import { dozenAsks, foesOf, friendsOf, ProvingFoes, spotOf, startFoes } from './provingFoes';
+import type { FoeAsk } from './provingFoes';
 import { packOf, ProvingWolves } from './provingWolves';
 import { playerOf, recordOf } from '../../game/character/player';
 import { fightState, SAVE_RULES } from '../../game/save';
@@ -482,23 +483,21 @@ async function start(): Promise<void> {
     }
   }
   panel.addRow(foeRow);
-  // A friend at the player's side (WP-2.198), whom it may guard, protect and step in for.
+  // The player's group (WP-2.220): a button a class, and whoever came first makes room.
   const friendRow = document.createElement('div');
   friendRow.className = 'pg-wolves';
   const friendLabel = document.createElement('span');
-  friendLabel.textContent = 'Friend';
+  friendLabel.textContent = 'Group';
   friendRow.appendChild(friendLabel);
-  const befriend = (kind: Friend | null) => {
-    foes.befriend(PLAYER, kind);
-    fight!.hud.friend = foes.friendOf(PLAYER);
-  };
-  for (const kind of FRIENDS)
+  const befriend = (of: ClassId | null) => foes.befriend(PLAYER, of);
+  fight.hud.group = foes.companyOf(PLAYER);
+  for (const id of CLASS_IDS)
     friendRow.append(
-      panelButton(kindLabel(foeKind(kind)), 'Goes with you and fights what you fight', () =>
-        befriend(kind),
+      panelButton(kindLabel(foeKind(id)), 'Joins your group; at three the first one leaves', () =>
+        befriend(id),
       ),
     );
-  friendRow.append(panelButton('×', 'No friend', () => befriend(null)));
+  friendRow.append(panelButton('×', 'Nobody in your group', () => befriend(null)));
   panel.addRow(friendRow);
   // The character's buttons: the next people, clothes or weapon. The choice is saved with the
   // attempt and not kept for other pages (the creator's character is).
@@ -686,12 +685,10 @@ async function start(): Promise<void> {
   if (startPack) wolves.spawn(startPack.n, startPack);
   // After the pack: a jättevarg among the foes takes the den.
   start(foesOf(query.get('foes')));
-  const friend = FRIENDS.find((kind) => kind === query.get('friend'));
-  if (friend) {
-    // Before the first frame: the friend comes to where the player is.
-    fight.stand(player);
-    befriend(friend);
-  }
+  const friends = friendsOf(query.get('friend'));
+  // Before the first frame: they come to where the player is.
+  if (friends.length) fight.stand(player);
+  friends.forEach(befriend);
   if (query.has('night')) setNight(query.get('night') !== '0');
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) reset();
@@ -795,7 +792,6 @@ async function start(): Promise<void> {
         const p = ground.local(c.spot);
         copyPlace(p.x, p.y, c.heading, now);
       }
-      fight.hud.friend = foes.friendOf(PLAYER);
       fight.frame(dt, player, intent.pressed, s.picks);
     } else {
       // The character stands where the free camera left it.

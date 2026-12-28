@@ -94,7 +94,7 @@ import {
 } from '../rules';
 import type { Avoided, Guard, SwingAccount, SwingSpec } from '../rules';
 import { CARES, LEVELS, PLAIN, SICKNESS } from '../classes';
-import type { Care, LineStyle, LineStyleId, Spell, SpellId } from '../classes';
+import type { Care, ClassId, LineStyle, LineStyleId, Spell, SpellId } from '../classes';
 import { Casting } from './casting';
 import type { Cast } from './casting';
 import { spread } from './heals';
@@ -137,6 +137,8 @@ export type Side = 'player' | 'hostile';
 export interface FighterSpec {
   id: string;
   name: string;
+  /** The class it is of, for its role in a group (WP-2.220). */
+  class?: ClassId;
   /** Its level, which armor is weighed by; the plain one (`PLAIN`) when left out. */
   level?: number;
   side: Side;

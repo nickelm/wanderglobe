@@ -36,8 +36,8 @@ import type {
 } from '../items';
 import { isWeapon } from '../rules';
 import type { WeaponTypeId } from '../rules';
-import type { FoeKind, FoeKindId } from './kinds';
-import { FOES, foeVariant } from './numbers';
+import type { FoeKind, KindId } from './kinds';
+import { foeRow } from './numbers';
 import type { FoeGear } from './numbers';
 
 /** The level the foes' gear is made at: the first zone's. */
@@ -82,7 +82,7 @@ interface FoeLook {
 }
 
 /** What a kind lays on its members; a kind left out is any member of its people. */
-const KIND_LOOKS: Partial<Record<FoeKindId, FoeLook>> = {
+const KIND_LOOKS: Partial<Record<KindId, FoeLook>> = {
   // An axe in each hand, now and then a sword or a mace in one of them. It fights bareheaded, its
   // hair to be seen, and wears the hide of the beast it takes after down its back (a troll, whom
   // no cloak fits, the vest of it: `foeOutfit`); it rages, it does not travel, so there is no pack
@@ -160,6 +160,14 @@ const KIND_LOOKS: Partial<Record<FoeKindId, FoeLook>> = {
       kilt: true,
     },
   },
+  // The members of a group (WP-2.220), dressed as the kinds of their classes are.
+  tank: { without: ['back'], always: { cloak: 'hideCloak' } },
+  lightTank: {
+    without: ['back', 'head'],
+    always: { cloak: 'hideCloak' },
+    pair: { type: 'axe', odd: ['axe'], chance: 0 },
+  },
+  assassin: { without: ['back'], pair: { type: 'sword', odd: ['dagger'], chance: 1 } },
   // Pale and cold, gray-haired, and heavily built: the sagas' draug is swollen and strong. The
   // dead carry nothing for the road, and their skin shows: no hat, no gloves, and of the cloth
   // its row dresses it in the tunic, whose sleeves end at the elbow, never the robe. A sword is
@@ -303,7 +311,7 @@ interface FoeDress {
  * The dresses of a kind. Which one a band wears is the world's draw: one of the list for a kind of
  * one people; for a kind of several, each people another one, so there are as many as peoples.
  */
-const KIND_DRESSES: Partial<Record<FoeKindId, readonly FoeDress[]>> = {
+const KIND_DRESSES: Partial<Record<KindId, readonly FoeDress[]>> = {
   // The hides' colors: a bear's brown, a wolf's gray, a stag's red-brown, an elk's, a black goat's.
   barsark: [
     { cloth: ['soot', 'undyed', 'soot', 'rust'], leather: ['umber', 'black'], metal: 'iron' },
@@ -382,7 +390,7 @@ export function foeStyle(kind: FoeKind, people: People, seed: WorldSeed): Factio
 
 /** What a kind on a people's body carries, by its row of the table; null for a bare body. */
 export function foeGear(kind: FoeKind, people: People): FoeGear | null {
-  return FOES.variants[foeVariant(kind.id, people.id, kind.peoples?.[0])].gear;
+  return foeRow(kind.id, people.id, kind.peoples?.[0]).gear;
 }
 
 /** The two weapons of a kind that has a pair, the main hand's first: `stream` is its outfit's. */
@@ -457,6 +465,8 @@ export function foeOutfit(
   parts: PartCatalog,
   names: NameSource,
   shape: FigureShape | null = null,
+  /** What is in its main hand in place of its row's: a bågskytt's spear (WP-2.220). */
+  instead: WeaponTypeId | null = null,
 ): Equipment {
   const looks = looksOf(kind, people);
   const catalog = catalogFor(looks, parts, stream.fork('looks'));
@@ -500,6 +510,7 @@ export function foeOutfit(
   // drawn among fewer.
   const [main] = foeWeapons(kind, people, stream);
   if (main && equipment.items.mainHand?.type !== main) wears('weapon', main);
+  if (instead && equipment.items.mainHand?.type !== instead) wears(`instead/${instead}`, instead);
   const items: Partial<Record<Slot, Item>> = {};
   for (const [slot, item] of Object.entries(equipment.items) as [Slot, Item][])
     items[slot] = { ...item, wear: gear.wear };

@@ -1,0 +1,240 @@
+/**
+ * The group (WP-2.220, P-070): its record and main assist, and what tank, damage dealers and healer do
+ * by the plan _Tank and assist_.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { rng } from '@nickelm/wanderglobe/core';
+import { friendsOf } from '../src/app/proving/provingFoes';
+import { doing } from '../src/app/proving/groupFrames';
+import { peopleById } from '../src/game/character/peoples';
+import { CLASS_IDS, CLASSES } from '../src/game/classes';
+import type { ClassId } from '../src/game/classes';
+import { arm } from '../src/game/combat';
+import { FOE_KIND_IDS, foeKind, isFoeKind, isMember, MEMBER_KINDS } from '../src/game/foes';
+import { foeOutfit, foeWeapons } from '../src/game/foes';
+import { GROUP, roleOf, TANK_AND_ASSIST } from '../src/game/group';
+import { heldWeapons, partCatalog, phonemeNameSource } from '../src/game/items';
+import type { Part } from '../src/game/items';
+import { foesArena } from './foesArena';
+
+const { parts } = JSON.parse(
+  readFileSync(join(import.meta.dirname, '../assets/characters/manifest.json'), 'utf8'),
+) as { parts: Part[] };
+const shipped = partCatalog(parts);
+
+type Arena = ReturnType<typeof foesArena>;
+
+/** The player, a bärsärk of 30, with these at its side, and quiet round them. */
+function party(...classes: ClassId[]) {
+  const a = foesArena(undefined, { styles: 'lines' });
+  a.place(0, 0);
+  arm(
+    a.combat,
+    'player',
+    { class: 'lightTank', level: 30, people: 'human' },
+    { weapons: ['axe', 'axe'], shield: false, armor: 'leather' },
+  );
+  const mates = classes.map(
+    (c, i) =>
+      a.spawn(c, i ? -2 : 2, -2, {
+        count: 1,
+        level: 30,
+        people: 'human',
+        friendOf: 'player',
+        ...(c === 'priest' ? { trains: 'healing' } : {}),
+      } as never).foes[0],
+  );
+  return { a, mates, company: a.foes.companyOf('player'), me: a.combat.get('player') };
+}
+const foe = (a: Arena, x: number, y: number) =>
+  a.spawn('barsark', x, y, { count: 1, level: 30, people: 'human' }).foes[0];
+const at = (a: Arena, id: string) => a.combat.get(id);
+
+describe('the members of a group as kinds', () => {
+  it('are one a class, by its name, and no kind of foe', () => {
+    expect(MEMBER_KINDS.map((k) => k.id)).toEqual(CLASS_IDS);
+    for (const k of MEMBER_KINDS) {
+      const { name } = CLASSES[k.id as ClassId];
+      expect([k.name.singular, k.name.plural]).toEqual([name.one, name.many]);
+      expect(isMember(k.id) && !isFoeKind(k.id)).toBe(true);
+    }
+    expect(FOE_KIND_IDS.some((id) => isMember(id))).toBe(false);
+  });
+
+  it('hold what they swing, on every people’s body', () => {
+    const names = phonemeNameSource(1983, 'members');
+    for (const id of CLASS_IDS)
+      for (const p of foeKind(id).peoples!) {
+        const people = peopleById(p)!;
+        const stream = rng(7, 'nornir-foes-test').fork(`${id}/${p}`);
+        const weapons = foeWeapons(foeKind(id), people, stream);
+        const outfit = foeOutfit(foeKind(id), people, stream, 1983, shipped, names);
+        expect(heldWeapons(outfit), `${id} ${p}`).toEqual(weapons);
+        const { offHand } = outfit.items;
+        if (id === 'tank' || id === 'priest') expect(offHand?.type, `${id} ${p}`).toBe('shield');
+        if (id !== 'archer') continue;
+        const spear = foeOutfit(foeKind(id), people, stream, 1983, shipped, names, null, 'spear');
+        expect(heldWeapons(spear), `${id} ${p}`).toEqual(['spear']);
+      }
+  });
+
+  it('fight by their class as the player does', () => {
+    const { mates } = party('tank', 'mage');
+    const [tank, mage] = mates.map((m) => m.fighter.spec);
+    expect(tank.styles!.length).toBeGreaterThan(3);
+    expect(tank.guard!.block).toBeDefined();
+    expect(tank.cares).toMatchObject({ guard: 3 });
+    expect(mage.spells!.some((s) => s.id === 'shardStrike')).toBe(true);
+    expect(mage.mana).toBeGreaterThan(100);
+  });
+
+  it('are named in an address by their Swedish names, as many as there is room for', () => {
+    expect(friendsOf('huskarl,helare')).toEqual(['tank', 'priest']);
+    expect(friendsOf('Bärsärk,bagskytt,helare')).toEqual(['lightTank', 'archer']);
+    expect(friendsOf('varg,')).toEqual([]);
+    expect(friendsOf(null)).toEqual([]);
+    expect(GROUP.proving).toBeLessThanOrEqual(GROUP.most);
+  });
+});
+
+describe('the record of a group', () => {
+  it('has the tank as its main assist, then the leader, or whoever was chosen', () => {
+    const { a, mates, company } = party('tank', 'mage');
+    const [tank, mage] = mates;
+    expect(company.assist).toBe(tank.fighter);
+    company.chosen = mage.id;
+    expect(company.assist).toBe(mage.fighter);
+    a.combat.hurt(mage.id, 1e6);
+    expect(company.assist).toBe(tank.fighter);
+    a.combat.hurt(tank.id, 1e6);
+    expect(company.assist!.id).toBe('player');
+  });
+
+  it('lets one go, and all', () => {
+    const { a, mates, company } = party('tank', 'mage');
+    company.chosen = mates[0].id;
+    a.foes.dismissFriend(mates[0]);
+    expect(company.members).toEqual([mates[1]]);
+    expect(company.chosen).toBeNull();
+    a.foes.reset();
+    expect(company.members.map((m) => roleOf(m.fighter))).toEqual(['damage']);
+    a.foes.dismissFriends('player');
+    expect(company.members).toEqual([]);
+  });
+
+  it('goes along, each at its own place', () => {
+    const { a, mates } = party('tank', 'mage');
+    a.pc.input.forward = 1;
+    a.pc.input.run = true;
+    a.run(6);
+    a.pc.input.forward = 0;
+    a.run(4);
+    for (const m of mates) expect(a.apart(m)).toBeLessThan(GROUP.place + GROUP.go);
+    expect(a.apart(mates[0], mates[1])).toBeGreaterThan(1.5);
+  });
+});
+
+describe('tank and assist', () => {
+  it('has the tank take a foe off a friend, and the others strike the foe it fights', () => {
+    const { a, mates } = party('tank', 'mage');
+    const [tank, mage] = mates;
+    const one = foe(a, 0, 9);
+    const two = foe(a, 5, 9);
+    a.foes.engage(one, mage.id);
+    a.foes.engage(two, 'player');
+    const took = a.runUntil(20, () => one.fighter.target === tank.id);
+    expect(took).toBeLessThan(20);
+    a.run(0.5);
+    expect([one.id, two.id]).toContain(tank.fighter.target);
+    if (!mage.fighter.dead) expect(mage.fighter.target).toBe(tank.fighter.target);
+  });
+
+  it('has a member strike what the chosen one does', () => {
+    const { a, mates, company, me } = party('tank', 'mage');
+    const one = foe(a, -5, 12);
+    const two = foe(a, 5, 12);
+    company.chosen = 'player';
+    a.foes.engage(one, 'player');
+    a.foes.engage(two, mates[0].id);
+    a.combat.engage('player', one.id);
+    a.run(0.5);
+    expect(me.inCombat).toBe(false);
+    expect(mates[1].fighter.target).toBe(one.id);
+    expect(doing(a.combat, mates[1].fighter)).not.toBe('');
+  });
+
+  it('has the tank guard and protect the healer first', () => {
+    const { a, mates } = party('tank', 'priest');
+    a.run(1);
+    const { cares } = mates[0].fighter;
+    // Nobody stands near enough for its shield, but its healer is within its call.
+    expect(cares.protect).toBe(mates[1].id);
+    a.put(mates[1], a.at(mates[0]).x + 1.5, a.at(mates[0]).y);
+    a.run(0.3);
+    expect(cares.guard).toBe(mates[1].id);
+    a.combat.hurt(mates[1].id, 1e6);
+    a.run(1);
+    expect(mates[0].fighter.cares.protect).toBe('player');
+  });
+
+  it('has the healer heal the most hurt, and raise the fallen, the leader too', () => {
+    const { a, mates, me } = party('tank', 'priest');
+    const [tank, priest] = mates;
+    a.combat.hurt(tank.id, 0.3 * tank.fighter.full);
+    a.combat.hurt('player', 0.6 * me.full);
+    a.run(1);
+    expect(priest.fighter.casting?.target).toBe('player');
+    expect(doing(a.combat, priest.fighter)).toMatch(/^.*heal.* → You$/i);
+    a.combat.hurt('player', 1e6);
+    expect(me.dead).toBe(true);
+    expect(a.runUntil(30, () => !me.dead)).toBeLessThan(30);
+  });
+
+  it('has the healer go to one who fell too far off', () => {
+    const { a, mates } = party('tank', 'priest');
+    const [tank, priest] = mates;
+    a.put(tank, 0, 60);
+    a.combat.hurt(tank.id, 1e6);
+    a.run(1);
+    expect(a.runUntil(40, () => !tank.fighter.dead)).toBeLessThan(40);
+    expect(priest.fighter.dead).toBe(false);
+  });
+
+  it('has the healer strengthen all while it is quiet', () => {
+    const { a, mates, me } = party('tank', 'priest');
+    a.run(60);
+    for (const f of [me, ...mates.map((m) => m.fighter)])
+      expect(f.charmed.strengths.size, f.name).toBeGreaterThan(0);
+  });
+
+  it('has a bågskytt take its spear while a foe is on it, and its bow again after', () => {
+    const { a, mates } = party('archer');
+    const [archer] = mates;
+    const one = foe(a, 2, 4);
+    a.foes.engage(one, archer.id);
+    expect(archer.arms).toEqual(['bow']);
+    expect(a.runUntil(15, () => archer.arms[0] === 'spear')).toBeLessThan(15);
+    expect(archer.fighter.spec.spells!.some((s) => s.shot)).toBe(false);
+    a.combat.hurt(one.id, 1e6);
+    a.run(1);
+    expect(archer.arms).toEqual(['bow']);
+  });
+
+  it('names a rule for every role, and no healer aims at a foe', () => {
+    for (const { rules } of Object.values(TANK_AND_ASSIST)) expect(rules.length).toBeGreaterThan(3);
+    expect(TANK_AND_ASSIST.healer.aims).toEqual([]);
+  });
+});
+
+it('fights the same fight twice', () => {
+  const fight = () => {
+    const { a, mates } = party('tank', 'priest');
+    const all = [foe(a, -4, 12), foe(a, 0, 12), foe(a, 4, 12)];
+    for (const f of all) a.foes.engage(f, 'player');
+    a.run(15);
+    return [...mates, ...all].map((m) => [Math.round(at(a, m.id)?.health), a.at(m).x.toFixed(4)]);
+  };
+  expect(fight()).toEqual(fight());
+});

@@ -23,28 +23,9 @@ import { Vector3 } from 'three/webgpu';
 import type { PerspectiveCamera } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import type { ObstacleField } from '@nickelm/wanderglobe/query';
-import {
-  armorWorn,
-  build,
-  CARES,
-  caresAt,
-  charmsOf,
-  concentrationFor,
-  guardOf,
-  healsOf,
-  manaOf,
-  placed,
-  PLAIN,
-  quickCastAt,
-  shotsOf,
-  spellsOf,
-  strengthsOf,
-  tending,
-  stylesOf,
-  surgeAt,
-} from '../../game/classes';
+import { armorWorn, CARES, placed, PLAIN, tending } from '../../game/classes';
 import type { Build } from '../../game/classes';
-import { CHARM_SLOTS, charmOffered, classSwing, Combat } from '../../game/combat';
+import { arm, CHARM_SLOTS, charmOffered, Combat } from '../../game/combat';
 import { slotLook } from './styleText';
 import type { AbilityId, CharmSlot, CombatEvent, StyleMode, StyleSlot } from '../../game/combat';
 import { addProvingDummies, provingObstacles, provingSight } from '../../game/proving';
@@ -156,7 +137,10 @@ export class ProvingFight {
         surge: () => this.asked.push(() => this.combat.surge(PLAYER)),
         strengthen: () => this.asked.push(() => (this.hud.giving = !this.hud.giving)),
         rally: () => this.asked.push(() => this.rally()),
-        care: (c) => this.asked.push(() => this.combat.care(PLAYER, c, this.hud.friend)),
+        care: (c) => this.asked.push(() => this.combat.care(PLAYER, c, this.hud.caredFor)),
+        choose: (id) => this.asked.push(() => this.hud.choose(id)),
+        assist: (id) => this.asked.push(() => this.assistWith(id)),
+        lead: (id) => this.asked.push(() => this.follow(id)),
         ability: (a) => this.asked.push(() => this.combat.use(PLAYER, a)),
         tab: () => this.asked.push(() => this.combat.tab(PLAYER)),
         clear: () => this.asked.push(() => this.combat.clear(PLAYER)),
@@ -180,30 +164,18 @@ export class ProvingFight {
     const { appearance, equipment } = character;
     const held = heldWeapons(equipment);
     const of = { ...this.of, people: appearance.people };
-    this.combat.wield(
-      PLAYER,
-      classSwing(held, of, {
-        speeds: heldSpeeds(equipment),
-        gear: gearSwiftness(equipment),
-      }),
-    );
-    this.combat.endow(PLAYER, build(of).health);
     const { offHand, chest } = equipment.items;
-    const worn = {
-      weapons: held,
-      shield: offHand?.type === 'shield',
-      armor: armorWorn(of, chest?.armorWeight),
-    };
-    this.combat.protect(PLAYER, guardOf(of, worn), of.level);
-    this.combat.teach(PLAYER, stylesOf(of, worn), caresAt(of), surgeAt(of));
-    const spells = [
-      ...spellsOf(of),
-      ...shotsOf(of, held),
-      ...charmsOf(of),
-      ...healsOf(of),
-      ...strengthsOf(of),
-    ];
-    this.combat.learn(PLAYER, spells, manaOf(of), quickCastAt(of), concentrationFor(of));
+    arm(
+      this.combat,
+      PLAYER,
+      of,
+      {
+        weapons: held,
+        shield: offHand?.type === 'shield',
+        armor: armorWorn(of, chest?.armorWeight),
+      },
+      { speeds: heldSpeeds(equipment), gear: gearSwiftness(equipment) },
+    );
     this.hud.other = of.class !== 'archer' ? null : held[0] === 'bow' ? 'Spear' : 'Bow';
     this.hud.bare = held.length === 0;
     this.hud.setClass(of);
@@ -220,6 +192,18 @@ export class ProvingFight {
   private spell(i: number): void {
     const spell = placed(this.combat.get(PLAYER).spec.spells)[i];
     if (spell) this.combat.cast(PLAYER, spell.id, this.hud.mended(spell));
+  }
+
+  /** Takes what a member of the group fights as the player's own target. */
+  private assistWith(id: string): void {
+    const { target } = this.combat.get(id);
+    if (target !== null) this.combat.select(PLAYER, target);
+  }
+
+  /** Makes a member the main assist, or leaves that to the tank again. */
+  private follow(id: string): void {
+    const { group } = this.hud;
+    if (group) group.chosen = group.chosen === id ? null : id;
   }
 
   /** Haste for the group, or the chant for the road. */
@@ -289,7 +273,9 @@ export class ProvingFight {
     this.stand(player);
     for (const p of picks) {
       const id = this.pick(p.x, p.y);
-      if (id) this.combat.select(PLAYER, id);
+      // A member of the group is chosen for what one does for a friend; a foe is the target.
+      if (id && this.hud.group?.has(id)) this.hud.choose(id);
+      else if (id) this.combat.select(PLAYER, id);
     }
     // Escape before Tab: both within one frame leave a target.
     if (pressed.has('clearTarget')) this.combat.clear(PLAYER);
@@ -312,10 +298,10 @@ export class ProvingFight {
     if (pressed.has('ability10')) this.hud.giving = !this.hud.giving;
     if (pressed.has('ability11')) this.rally();
     if (this.hud.other && pressed.has('ability6')) this.onSwap?.();
-    if (this.hud.friend !== null)
+    if (this.hud.caredFor !== null)
       CARES.forEach((care, i) => {
         if (pressed.has(CARE_KEYS[i]) && this.combat.get(PLAYER).spec.cares?.[care])
-          this.combat.care(PLAYER, care, this.hud.friend);
+          this.combat.care(PLAYER, care, this.hud.caredFor);
       });
     if (pressed.has('ability9') && this.combat.get(PLAYER).spec.surge) this.combat.surge(PLAYER);
     for (const ask of this.asked.splice(0)) ask();
