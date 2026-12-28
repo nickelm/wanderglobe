@@ -3274,6 +3274,8 @@ World track, after WP-2.155 (P-058, D-1118 to D-1124, D-1056). Two parts.
 - **Who waits for the paths.** The places list gets its fords and footbridges when the last path is laid, and `?goto=ford` waits for that. The walk field has another key while paths are missing. The world query's `surface` and the obstacles know the paths the view has taken. The corridors, tunnels, seams and checks read roads only. The bench opens with all paths.
 - **Build timings** (`?dev`) ends with how the late paths stand when it is opened: how many are laid, the time it took, each wait under the cover, and the longest takeover.
 
+**Checks.** Type check and lint pass. The full suite passes but for `tests/gpu/openWorldSave.test.ts`, which ran into its 300 s limit beside the others on this machine's software GPU (4,315 of 4,316 tests pass) and passes alone in 230 s.
+
 **Changed in the app**, `apps/nornir/src/app/` only: `main.ts` (the bench turns the late paths off; the places are listed again when the paths are laid, and `?goto=ford` or `footbridge` waits; the character stands under the cover) and `walkGround.ts` (the query reads the paths the view has taken).
 
 **Measured** (seed 1983, coarse 128², global 512², a software GPU on 4 cores, 3 workers, from a stored world without its roads; one run before, two after).
