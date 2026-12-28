@@ -7946,6 +7946,10 @@ _Refined 2026-12-28 by D-1382: frontier zones with keeps are not ruled out._
 
 **Question** (WP-2.222). In OpenDAoC any damage ends a slow as it ends a root, but for the few that are said to be unbreakable. **Today** ours last their time: a runristare's _Slowing strike_ 30 s, a style's snare its own. **Recommendation.** Follow the original for the slow of a spell, and leave a style's alone: whoever cuts a foe's leg goes on striking it, and its slow would never be felt. We measure the runristare's wins before and after, since it leans on its slow alone.
 
+### D-1387 · 2026-12-28 · open · Whoever puts a foe to sleep does not strike it
+
+**Question** (WP-2.222). A helare with a mace puts the foe before it to sleep, and its own next swing, which comes by itself, wakes it. **As built.** Whoever put its target to sleep swings at it no more while it sleeps, until it chooses that target again or asks for a style. Members of a group leave the leader's target alone while it sleeps and another foe is awake. **Recommendation.** As built: one never wants that swing, and in the original one stops it by hand.
+
 ### D-1381 · 2026-12-28 · holds · How one enters a zone, and how many groups are in it
 
 **Question** (P-072). Is a fight called up, or walked to; and is it two groups or more? **Recommendation.** Called up from anywhere, with two groups at first and three to six later. Falling in one costs nothing but the fight.

@@ -4191,6 +4191,7 @@ _P-072, the second of its order of work, without the areas, which are WP-2.223; 
 - **_Break free_** (D-1385, open) ends all of it at once, every 15 minutes.
 - **Scripts** (D-1383) may ask what lies on a member or on the target (_my target is slowed_, _a friend is asleep_), whether it casts, and its role or class; and may say _sleep a spare foe_, _root a foe on me_, _stun a casting foe_, _break free_. Members leave a sleeping foe alone while another stands, and one that a friend is putting to sleep.
 - **The first plan** uses them. In 120 hard fights at level 30, five groups against five to eight bärsärkar, it wins 116 in place of 91.
+- **Nobody wakes a foe unawares** (D-1387, open): whoever put its target to sleep swings at it no more until it asks to, and a group leaves its leader's target alone while that sleeps.
 - **On the screen**: F, G, B and N, `=` to break free; the seconds left over the head of whoever is held; _immune_ on the button where a spell would not take.
 - **Files.** `src/game/classes/holds.ts`, `src/game/combat/holds.ts`, `combat.ts`, `casting.ts`, `events.ts`; `src/game/group/`; `src/app/proving/fightHud.ts`, `icons.ts`; `tests/holds.test.ts`, `tests/group.test.ts`, `tests/script.test.ts`.
 - **Look at.** `proving.html?class=helare&line=frid&friend=huskarl,runristare&foes=barsark:3`: put one to sleep with F and fight the others.
