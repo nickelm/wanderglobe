@@ -533,6 +533,7 @@ describe('the mouths in the terrain', () => {
         surface: new Uint8Array(0),
         cells: new Int32Array(0),
       },
+      tracks: { count: 0, offsets: new Uint32Array(1), points: new Float64Array(0) },
       settlements: {
         cells: [] as number[],
         points: new Float64Array(0),
@@ -660,6 +661,7 @@ describe('the road before a portal', () => {
         surface: Uint8Array.from([0]),
         cells: Int32Array.from([-1, -1]),
       },
+      tracks: { count: 0, offsets: new Uint32Array(1), points: new Float64Array(0) },
       settlements: {
         cells: [] as number[],
         points: new Float64Array(0),
