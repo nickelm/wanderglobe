@@ -2,17 +2,215 @@
   "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). town names what it shows in a grown settlement, found in its plan (townStops.ts). An entry may set the clock: day (whole days since the world began) and local hour. See src/dev/reviewPlaces.ts.",
   "places": [
     {
+      "seed": "1983",
+      "package": "WP-2.191a",
+      "date": "2026-12-28",
+      "name": "the track to a hamlet, Stukost",
+      "look": "Two worn ruts with short grass between them lead down to the hamlet. Their edges should be soft and their line smooth. Walk along them to the houses.",
+      "eye": {
+        "lat": 27.646739,
+        "lon": -50.249614,
+        "height": 1.7,
+        "heading": 333.4,
+        "pitch": -10.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.191a",
+      "date": "2026-12-28",
+      "name": "a hamlet's track in farmland, Fonnaath",
+      "look": "Stand on the track and look at the ruts: soft edges, short grass between them, no pattern and no hard line. The furrows of the fields stop at the grass, and the wall has a gate. Walk on toward the hamlet of Fonnaath.",
+      "eye": {
+        "lat": 45.342694,
+        "lon": 179.596118,
+        "height": 1.7,
+        "heading": 295.4,
+        "pitch": -10.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.191a",
+      "date": "2026-12-28",
+      "name": "a track in the forest",
+      "look": "The forest's floor lies between the ruts, with no bright strip through the shade, and no trunk or bush stands in them.",
+      "eye": {
+        "lat": 44.688435,
+        "lon": 80.073938,
+        "height": 1.7,
+        "heading": 89.9,
+        "pitch": -9.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.191a",
+      "date": "2026-12-28",
+      "name": "a track on a forested slope",
+      "look": "The track lies on the hillside as it is, without a cutting or a bank, and bends where the hill is steep.",
+      "eye": {
+        "lat": 31.390364,
+        "lon": 73.578937,
+        "height": 4,
+        "heading": 301.7,
+        "pitch": -12.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.191a",
+      "date": "2026-12-28",
+      "name": "a track's ford",
+      "look": "The ruts run into the stream over its gravel, and stepping stones between the wheels' lines break the water from bank to bank.",
+      "eye": {
+        "lat": 20.369869,
+        "lon": -70.575623,
+        "height": 1.7,
+        "heading": 321.6,
+        "pitch": -10.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.191a",
+      "date": "2026-12-28",
+      "name": "a track's footbridge",
+      "look": "Stone steps lead up to the landing and a rope footbridge over the river, on water too wide for a ford. Walk over it: no step should stop you.",
+      "eye": {
+        "lat": -36.878019,
+        "lon": 179.007128,
+        "height": 6,
+        "heading": 276.4,
+        "pitch": -10.0
+      },
+      "clock": {
+        "day": 17,
+        "hour": 15
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.191a",
+      "date": "2026-12-28",
+      "name": "the track to Fonnaath from 30 m up",
+      "look": "The two ruts can still be told apart below and run together farther off, without a step and without a flicker while the camera moves.",
+      "eye": {
+        "lat": 45.342694,
+        "lon": 179.596118,
+        "height": 30,
+        "heading": 295.4,
+        "pitch": -24.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.191a",
+      "date": "2026-12-28",
+      "name": "a track from 250 m up",
+      "look": "The ruts are one faint line that fades out and does not flicker. Then open the map there (M): the track is an unbroken thin line where it is laid, and a sparse dash where it is not yet.",
+      "eye": {
+        "lat": 26.163437,
+        "lon": -73.951053,
+        "height": 250,
+        "heading": 29.9,
+        "pitch": -22.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      }
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.210",
+      "date": "2026-12-28",
+      "name": "the market, Kel",
+      "look": "The switch ?earthen is needed (add it to the page's address; without it the place is a northern one). Two rows of stalls under cloths on bare ground, shops round them, the road through the middle: nothing paved.",
+      "eye": {
+        "lat": 8.849911,
+        "lon": -111.449604,
+        "height": 1.7,
+        "heading": 116.74,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      }
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.210",
+      "date": "2026-12-28",
+      "name": "a gate of the city from the road, Kel",
+      "look": "The switch ?earthen is needed. A city of 20,800 people behind a wall of earth: the road goes in under the arch, and the wall, its towers and the yard walls are one mud.",
+      "eye": {
+        "lat": 8.845522,
+        "lon": -111.503655,
+        "height": 1.7,
+        "heading": 63.74,
+        "pitch": 4.58
+      },
+      "clock": {
+        "day": 200,
+        "hour": 17.2
+      }
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.210",
+      "date": "2026-12-28",
+      "name": "a lane, Batuchuk",
+      "look": "The switch ?earthen is needed. A town of 4,300 people: a narrow lane between houses that share their walls, court gates on it, yard walls closing the gaps.",
+      "eye": {
+        "lat": 12.705964,
+        "lon": -115.892272,
+        "height": 1.7,
+        "heading": 38.57,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 17.2
+      }
+    },
+    {
       "seed": "3",
       "package": "WP-2.210",
       "date": "2026-12-28",
       "name": "a lane, Chushakensar",
-      "look": "The switch ?earthen is needed (add it to the page's address; the town is a northern one without it). A lane between earthen houses: the ground, the drifts against the walls and the walls' feet should be one dust, the stones of its color.",
+      "look": "The switch ?earthen is needed. A lane between earthen houses: the ground, the drifts against the walls and the walls' feet should be one dust, the stones of its color.",
       "eye": {
-        "lat": 18.493882,
-        "lon": -55.189679,
-        "height": 1.6,
-        "heading": 45.33,
-        "pitch": -11.46
+        "lat": 18.490364,
+        "lon": -55.198092,
+        "height": 1.7,
+        "heading": 333.94,
+        "pitch": 1.15
       },
       "clock": {
         "day": 200,
@@ -26,11 +224,11 @@
       "name": "the edge of the town in a low sun, Chushakensar",
       "look": "The switch ?earthen is needed. The town's dust should run out raggedly into the pasture and the road, without a hard line, and the drifts and the walls' feet should be no brighter than the ground beside them.",
       "eye": {
-        "lat": 18.513343,
-        "lon": -55.225095,
+        "lat": 18.497668,
+        "lon": -55.208823,
         "height": 1.7,
-        "heading": 175.98,
-        "pitch": -4.58
+        "heading": 202.56,
+        "pitch": -2
       },
       "clock": {
         "day": 200,
@@ -42,13 +240,13 @@
       "package": "WP-2.210",
       "date": "2026-12-28",
       "name": "a lane, Tiotria",
-      "look": "The switch ?earthen is needed. A lane of an earthen town on red ground: walls, drifts and stones against the open ground's color.",
+      "look": "The switch ?earthen is needed. A lane of a village on red ground, its houses loose: walls, drifts and stones against the open ground's color.",
       "eye": {
-        "lat": -23.426139,
-        "lon": -121.950307,
-        "height": 1.6,
-        "heading": 87.03,
-        "pitch": -11.46
+        "lat": -23.425727,
+        "lon": -121.946635,
+        "height": 1.7,
+        "heading": 74.84,
+        "pitch": 1.15
       },
       "clock": {
         "day": 17,
@@ -62,10 +260,10 @@
       "name": "the edge of the town in a low sun, Tiotria",
       "look": "The switch ?earthen is needed. Where the town ends on open desert: long shadows, the feet of the walls, dry bushes and stones.",
       "eye": {
-        "lat": -23.432331,
-        "lon": -121.972479,
+        "lat": -23.43522,
+        "lon": -121.97367,
         "height": 1.7,
-        "heading": 122.91,
+        "heading": 117.5,
         "pitch": -4.58
       },
       "clock": {
@@ -78,12 +276,12 @@
       "package": "WP-2.210",
       "date": "2026-12-28",
       "name": "a lane, Gukra",
-      "look": "The switch ?earthen is needed. A village lane on pale sand: worn plaster, bricks behind it, steps and drifts.",
+      "look": "The switch ?earthen is needed. A hamlet on pale sand, houses apart, no wall round it: worn plaster, bricks behind it, drifts.",
       "eye": {
-        "lat": 13.103388,
-        "lon": -163.493572,
+        "lat": 13.104055,
+        "lon": -163.493345,
         "height": 1.6,
-        "heading": 197.01,
+        "heading": 198.35,
         "pitch": -11.46
       },
       "clock": {
@@ -96,13 +294,13 @@
       "package": "WP-2.210",
       "date": "2026-12-28",
       "name": "over the roofs in a low sun, Gukra",
-      "look": "The switch ?earthen is needed. Roofs, courts and lanes from above, and the open country behind them.",
+      "look": "The switch ?earthen is needed. Roofs, courts and yards from above, and the open country behind them.",
       "eye": {
-        "lat": 13.101975,
-        "lon": -163.493328,
-        "height": 5.35,
-        "heading": 0.0,
-        "pitch": -13.75
+        "lat": 13.109397,
+        "lon": -163.497498,
+        "height": 46.02,
+        "heading": 154.38,
+        "pitch": -24.06
       },
       "clock": {
         "day": 200,

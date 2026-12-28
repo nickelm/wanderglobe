@@ -8,6 +8,7 @@ import { HARBOR } from './harbor/site';
 import type { Rng } from '../../../core/rng';
 import { polyArea, polyCentroid, segDist, SpatialHash } from '../geom';
 import type { Poly } from '../geom';
+import { courtWays } from './courtWays';
 import type { HouseBuild } from './composeTypes';
 import type { HeightAt } from './levels';
 import { footprint } from './lines';
@@ -475,6 +476,9 @@ export function gameData(o: GameDataInput): GameData {
     const c = exact.cos(h.angle);
     const s = exact.sin(h.angle);
     const f = g.plots[h.plot]!.frontage;
+    const inner = courtWays(b);
+    /** The node on the step before the house's gate, for the ways of its court. */
+    let gate = -1;
     b.doors.forEach((d, i) => {
       const x = h.x + c * d.at[0] + s * d.at[2];
       const y = h.y + s * d.at[0] - c * d.at[2];
@@ -496,6 +500,7 @@ export function gameData(o: GameDataInput): GameData {
       };
       doors.push(door);
       if (d.main) frontDoor[k] = door;
+      if (inner.has(i)) return;
       // A broad ramp or a trough before a barn may leave no room close by, a passage none to spare.
       let way: ReturnType<typeof wayFrom> = null;
       for (const [gap, body] of [
@@ -514,6 +519,7 @@ export function gameData(o: GameDataInput): GameData {
         if (props[q]!.part !== 'garden-gate') openBay(props[q]!, ground);
       }
       let last = net.node(x + ox * 0.75, y + oy * 0.75);
+      if (d.main) gate = last;
       if (door.enters) steps[k] = last;
       for (let q = 0; q < way.points.length; q += 2) {
         const n = net.node(way.points[q]!, way.points[q + 1]!);
@@ -522,6 +528,25 @@ export function gameData(o: GameDataInput): GameData {
       }
       net.join(last, 24);
     });
+    for (const way of inner.values()) {
+      if (!way) continue;
+      let last = -1;
+      for (let q = 0; q < way.length; q += 2) {
+        const [u, v] = [way[q]!, way[q + 1]!];
+        const end = q === way.length - 2 && gate >= 0;
+        const n = end ? gate : net.node(h.x + c * u + s * v, h.y + s * u - c * v);
+        if (last >= 0) net.link(last, n);
+        last = n;
+      }
+    }
+    // The foot of a stair or a ladder outside is a place to walk to as a door is.
+    for (const q of [...(b.stair ? [b.stair] : []), ...(b.ladders ?? [])]) {
+      const [u, v] = [q.foot[0], q.foot[2]];
+      const inside = b.court && v < b.court.z1 && v > b.court.z0;
+      // In a court, or on a terrace, it is the house's own way.
+      if (inside || q.foot[1] > 1) continue;
+      reach(o, net, grid, h.x + c * u + s * v, h.y + s * u - c * v);
+    }
     shopOf(plan, h, k, frontDoor[k], shops);
   });
 

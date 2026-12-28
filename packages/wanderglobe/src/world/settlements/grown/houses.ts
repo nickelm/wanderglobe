@@ -12,6 +12,7 @@ import type { Footprint } from './lines';
 import { Land } from './net';
 import { PORCH_ROOM } from './stylePack';
 import type { HouseRule, StylePack } from './stylePack';
+import { isSolid, mixRule, plotRule } from './town';
 import type { Lot, Town } from './town';
 import type { House, HouseType, RetainingRun, SettlementPast } from './types';
 
@@ -50,15 +51,41 @@ const hash32 = (r: Rng): number => Math.floor(r.nextFloat() * 4294967296) >>> 0;
 /** Clear ground between two houses' walls that do not touch (m): their eaves and a gutter. */
 const EAVES = 1.15;
 
+/** Houses built wall to wall (WP-2.210), m and shares. */
+const SOLID = {
+  /** Between walls that do not touch; how far those in a row may run into each other. */
+  gap: 0.05,
+  over: 0.3,
+  /** The narrowest court house; how much deeper than its rule one may be to fill its lot. */
+  court: 10,
+  deep: 1.25,
+};
+
 export class Built {
   readonly drafts: Draft[] = [];
   private readonly hash = new SpatialHash<{ f: Footprint; k: number }>(14);
   private readonly lines = new SpatialHash<[number, number, number, number]>(14);
 
-  constructor(private readonly t: Town) {}
+  /** Between walls that do not touch, and how far party walls may cross (m). */
+  private readonly gap: number;
+  private readonly over: number;
+
+  constructor(private readonly t: Town) {
+    const solid = isSolid(t);
+    this.gap = solid ? SOLID.gap : EAVES;
+    this.over = solid ? SOLID.over : 0.06;
+  }
 
   /** Whether a footprint stands free: dry, off streets and the wall, clear of every other house. */
-  clear(f: Footprint, party: ReadonlySet<number>, gap = EAVES): boolean {
+  clear(f: Footprint, party: ReadonlySet<number>, gap = this.gap): boolean {
+    // The other houses first: they are in the way most often, and are the quickest to ask.
+    const r = exact.hypot(f.hu, f.hv) + 1 + Math.max(0, gap);
+    if (
+      this.hash.near(f.x, f.y, r + 14, (o) =>
+        footprintsMeet(f, o.f, party.has(o.k) ? -this.over : gap),
+      )
+    )
+      return false;
     const g = this.t.ground;
     const net = this.t.net;
     const nu = Math.max(1, Math.ceil(f.hu / 1.7));
@@ -76,11 +103,7 @@ export class Built {
         const edge = Math.abs(i) === nu || Math.abs(j) === nv;
         if ((edge || l === Land.Street) && net.onStreet(x, y, 0.12)) return false;
       }
-    if (this.onLine(f)) return false;
-    const r = exact.hypot(f.hu, f.hv) + 1 + Math.max(0, gap);
-    return !this.hash.near(f.x, f.y, r + 14, (o) =>
-      footprintsMeet(f, o.f, party.has(o.k) ? -0.06 : gap),
-    );
+    return !this.onLine(f);
   }
 
   /** Keeps later buildings off a line. */
@@ -123,7 +146,7 @@ export class Built {
 /** What stands on a lot by its quarter's mix, the outbuildings left out. */
 function typeFor(t: Town, lot: Lot, r: Rng): HouseType {
   if (lot.claim) return lot.claim.type;
-  const mix = t.pack.layout.mix[lot.kind];
+  const mix = mixRule(t, lot.kind);
   const list = (Object.entries(mix) as [HouseType, number][]).filter(
     ([k]) => k !== 'barn' && k !== 'shed',
   );
@@ -207,7 +230,7 @@ export function buildYards(
 
 /** The rows' own rule: walls touch where the gap may be nothing. */
 const inRow = (t: Town, lot: Lot): boolean =>
-  t.pack.layout.plots[lot.kind].gap[1] < 0.3 && !(lot.claim && isGreat(lot.claim.type));
+  plotRule(t, lot.kind).gap[1] < 0.3 && !(lot.claim && isGreat(lot.claim.type));
 
 const isGreat = (type: HouseType): boolean =>
   type === 'inn' || type === 'hall' || type === 'guildhall' || type === 'shrine' || type === 'mill';
@@ -220,7 +243,7 @@ function buildOn(
   past: SettlementPast,
   r: Rng,
 ): Draft | null {
-  const plot = t.pack.layout.plots[lot.kind];
+  const plot = plotRule(t, lot.kind);
   const [ax, ay, bx, by] = lot.frontage;
   const front = exact.hypot(bx - ax, by - ay);
   const ux = (bx - ax) / front;
@@ -230,7 +253,10 @@ function buildOn(
   const vy = ux;
   const row = inRow(t, lot);
   let type = wanted;
-  if (!lot.claim && type === 'farmhouse' && front < 14) type = 'cottage';
+  const solid = isSolid(t);
+  if (!lot.claim && type === 'farmhouse' && front < (solid ? SOLID.court : 14)) type = 'cottage';
+  // A front too wide for any single block has rooms round a court.
+  else if (solid && !lot.claim && front > 1.3 * ruleOf(t.pack, type).length[1]) type = 'farmhouse';
   const rule = ruleOf(t.pack, type);
   const regular = lot.regular;
   const pick = (range: readonly [number, number], bias = 0.5): number =>
@@ -242,7 +268,7 @@ function buildOn(
     gable = room < rule.length[0] * 1.02 || (room < rule.width[1] * 1.2 && r.chance(0.55));
   const long = pick(rule.length);
   const wide = pick(rule.width);
-  const slack = 1.14;
+  const slack = solid ? 1.3 : 1.14;
   let across: number;
   let deep: number;
   if (gable) {
@@ -252,6 +278,9 @@ function buildOn(
     across = row ? Math.min(room, rule.length[1] * slack) : Math.min(long, room);
     deep = Math.min(wide, 0.75 * lot.depth);
   }
+  // Rooms round a court take the lot to its back, where the next house's wall stands.
+  const fills = solid && row && !!t.pack.houses[type]?.court && !lot.claim;
+  if (fills) deep = Math.min(SOLID.deep * rule.width[1], lot.depth - plot.setback[0] - 0.05);
   if (across < 3.6 || deep < 3.4) return null;
   // Rows whose front is wider than any house leave a passage to the yard at one end.
   const free = Math.max(0, front - 0.02 - across);
@@ -259,6 +288,7 @@ function buildOn(
   const spare = row ? free / 2 : Math.max(0, free / 2 - gap * 0.6);
   const shift = lean * spare;
   let setback = pick(plot.setback, 0.4);
+  if (fills) setback = Math.min(setback, Math.max(0, lot.depth - deep - 0.02));
   if (lot.claim?.type === 'shrine') setback = Math.max(setback, 2.2);
   if (lot.claim?.type === 'mill') setback = 3;
   // A porch stands on the plot, never in the street: a small one where there is nearly room for it.
@@ -445,7 +475,7 @@ function stateOf(lot: Lot, age: number, r: Rng): House['state'] {
 /** Barns and sheds in the yard behind a house, by the quarter's chances. */
 function outbuildings(t: Town, b: Built, d: Draft, past: SettlementPast): void {
   const { lot, house } = d;
-  const mix = t.pack.layout.mix[lot.kind];
+  const mix = mixRule(t, lot.kind);
   const r = t.rng.houses.fork(`yard-${lot.index}`);
   const wants: HouseType[] = [];
   const farm = house.type === 'farmhouse' ? 1.5 : house.type === 'cottage' ? 0.6 : 0.3;

@@ -17,7 +17,7 @@ import {
   planBuffers,
   renderDetailNoise,
 } from '../world/networks/fineGround';
-import { groundField, NETWORK, planLink } from '../world/networks/link';
+import { groundField, planLink } from '../world/networks/link';
 import type { DrawnTile } from '../world/networks/fineGround';
 import type { AlignedLink, LinkPlan, LinkTask } from '../world/networks/link';
 import type { TaskRivers } from '../world/networks/riverCrossings';
@@ -37,7 +37,7 @@ export type AlignRequest =
       seed: WorldSeed;
       /** A road's data tiles (`DrawnTile`, with cover), or a path's level-5 tiles. */
       tiles: [string, TileGround | DrawnTile][];
-      /** The tiles are the data tiles: the road routes over the drawn ground (WP-2.112). */
+      /** The tiles are the data tiles: a road's (WP-2.112), and a track's over steep hills. */
       drawn: boolean;
       /** The router's ground with the render detail (`ROUTER_GROUND.detail`). */
       detail: boolean;
@@ -88,10 +88,9 @@ ctx.onmessage = (e) => {
       if (!field || field.seed !== seed || field.radius !== radius)
         field = { seed, radius, at: groundField(seed, radius) };
       if (!detail || detail.seed !== seed) detail = { seed, noise: renderDetailNoise(seed) };
-      const ground =
-        m.drawn && task.network === NETWORK.Road
-          ? drawnRouterGround(new Map(tiles), radius, detail.noise, m.detail)
-          : tileHeightSampler(new Map(tiles));
+      const ground = m.drawn
+        ? drawnRouterGround(new Map(tiles), radius, detail.noise, m.detail)
+        : tileHeightSampler(new Map(tiles));
       const plan = planLink(
         task,
         {

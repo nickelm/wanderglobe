@@ -222,6 +222,26 @@ interface Painted {
   soil?: { share: F; normal: V3 };
 }
 
+/** The light the ground below throws back up on a wall, more on eaves than on walls. */
+export function bounceOn(
+  L: PlanetLighting,
+  albedo: V3,
+  facing: F,
+  up: V3,
+  relative: V3,
+  at: LightAt,
+): V3 {
+  const tone = vec3(...KIT_LOOK.bounceAlbedo) as V3;
+  const ground = L.shadeDiffuse(tone, up, relative, at, RAMP.ground);
+  return albedo.mul(ground).mul(float(0.5).sub(facing.mul(0.5)).mul(KIT_LOOK.bounce)) as V3;
+}
+
+/** Dark timber turned from the sun stays timber: light from the walls across the street. */
+export function fillOn(L: PlanetLighting, albedo: V3, facing: F, normal: V3, at: LightAt): V3 {
+  const least = facing.mul(0.225).add(0.775).mul(KIT_LOOK.fill);
+  return albedo.mul(at.sunlight).mul(max(least.sub(max(dot(normal, L.sunDirection), 0)), 0)) as V3;
+}
+
 /** Rain and snow on a built surface, the light on it, its panes' own, and the air before it. */
 function lightBuilt(
   L: PlanetLighting,
@@ -251,22 +271,10 @@ function lightBuilt(
     .mul(share)
     .mul(isPane);
   const behind = s.color.mul(at.sky).mul(KIT_LOOK.room).mul(isPane).mul(share);
-  // The ground below throws the light it takes back up, more on eaves than on walls.
-  const ground = L.shadeDiffuse(
-    vec3(...KIT_LOOK.bounceAlbedo) as V3,
-    up,
-    relative,
-    at,
-    RAMP.ground,
-  );
-  const bounce = albedo.mul(ground).mul(float(0.5).sub(facing.mul(0.5)).mul(KIT_LOOK.bounce));
+  const bounce = bounceOn(L, albedo, facing, up, relative, at);
   albedo = albedo.mul(mix(float(1), float(KIT_LOOK.dark), night.mul(isPane))) as V3;
   const lightOn = L.shadeDiffuse(albedo, s.normal, relative, at, RAMP.ground);
-  // Dark timber turned from the sun stays timber: light from the walls across the street.
-  const least = facing.mul(0.225).add(0.775).mul(KIT_LOOK.fill);
-  const fill = albedo
-    .mul(at.sunlight)
-    .mul(max(least.sub(max(dot(s.normal, L.sunDirection), 0)), 0));
+  const fill = fillOn(L, albedo, facing, s.normal, at);
   let outside = lightOn.add(fill).add(bounce) as V3;
   if (soil) {
     const mixed = outside.toVar();

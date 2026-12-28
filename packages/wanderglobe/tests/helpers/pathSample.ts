@@ -20,7 +20,7 @@ const at = pathSampleAt;
  * `bogusWater` prices the ford's water far above the walked line (D-583).
  */
 export const markPlan = (
-  cls: 'footpath' | 'trail',
+  cls: 'footpath' | 'trail' | 'track',
   wide: boolean,
   bogusWater?: number,
 ): LinkPlan => {
@@ -38,7 +38,7 @@ export const markPlan = (
   const p = at(0, 30 + 3 * Math.sin(2));
   return {
     id: 1,
-    network: NETWORK.Path,
+    network: cls === 'track' ? NETWORK.Track : NETWORK.Path,
     line: 4,
     points,
     s,

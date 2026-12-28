@@ -14,8 +14,8 @@
  * - **Bridges**: valley bridges (stone arches over dry valleys, one per site), stone, rope
  *   (over a river or a gorge) and timber bridges, seen from the side at a distance that
  *   grows with the span, a little above the deck and looking at its middle.
- * - **Footbridges and fords** (WP-2.6 part F): the footpaths' rope footbridges and the fords'
- *   stepping stones, one place per crossing in the record's crossing order, each seen from the
+ * - **Footbridges and fords** (WP-2.6 part F): the footpaths' and the tracks' rope footbridges and
+ *   the fords' stepping stones, one place per crossing in the record's crossing order, each seen from the
  *   path `footBack` m back along it from the crossing's near end (its first point in the link's
  *   order), `FOOT_VIEW.eye` m over the ground, looking along the crossing at its middle.
  * - **Trails up the peaks** (WP-2.124a): one place per named peak a village has a trail to. A trail
@@ -71,7 +71,7 @@ import type { WorldGraph } from '../world/graph/graph';
 import { ROCK_KIND_NAMES } from '../world/geology/rocks';
 import type { LandformKind, LandformSite, Summit } from '../world/geology/landformSites';
 import { STRUCTURE } from '../world/networks/alignment';
-import { CROSSING_FIELDS } from '../world/networks/link';
+import { CROSSING_FIELDS, NETWORK } from '../world/networks/link';
 import { alignedPoint } from '../world/networks/alignments';
 import type { Alignments, NetworkBridges } from '../world/networks/alignments';
 import type { WorldSeed } from '../core/rng';
@@ -632,9 +632,13 @@ function footPlace(
   };
 }
 
+/** What the way over crossing `c` of a record is called. */
+const wayOver = (al: Alignments, c: number) =>
+  al.network[al.crossingLink[c]!] === NETWORK.Track ? 'cart track' : 'footpath';
+
 /**
- * The footpaths' rope footbridges (WP-2.6 part F): the bridge records flagged `foot`, in the
- * record's crossing order, each from its path at walking height.
+ * The rope footbridges of the footpaths (WP-2.6 part F) and the tracks (WP-2.191a): the bridge
+ * records flagged `foot`, in the record's crossing order, each from its path at walking height.
  */
 const footbridgeSource: PlaceSource = {
   kind: 'footbridge',
@@ -648,14 +652,14 @@ const footbridgeSource: PlaceSource = {
           al,
           r.line,
           r.crossing,
-          `a rope footbridge on a footpath over a river, ${Math.round(r.span)} m`,
+          `a rope footbridge on a ${wayOver(al, r.crossing)} over a river, ${Math.round(r.span)} m`,
         ),
       );
   },
 };
 
 /**
- * The footpaths' fords (WP-2.6 part F): the stepping stones of `fordRecords`, in the record's
+ * The fords of the footpaths (WP-2.6 part F) and the tracks: the stepping stones of `fordRecords`, in the record's
  * crossing order, each from its path at walking height, looking across the stream.
  */
 const fordSource: PlaceSource = {
@@ -668,7 +672,7 @@ const fordSource: PlaceSource = {
         al,
         f.line,
         f.crossing,
-        `stepping stones where a footpath wades a stream ${Math.round(f.span)} m wide`,
+        `stepping stones where a ${wayOver(al, f.crossing)} wades a stream ${Math.round(f.span)} m wide`,
       ),
     );
   },
@@ -965,7 +969,7 @@ function pairNamed(g: PlaceWorld['graph'], name: string): number | undefined {
 /** The kinds whose places are checked on the tiles after start (the summit and the landforms). */
 export const SIGHT_KINDS: readonly PlaceKind[] = ['summit', 'cuesta', 'hogback', 'mesa', 'butte'];
 
-/** The kinds on the footpaths: listed once every path is laid (WP-2.174b). */
+/** The kinds on the footpaths and the tracks: listed once every one is laid (WP-2.174b). */
 export const PATH_KINDS: readonly PlaceKind[] = ['footbridge', 'ford'];
 
 /** The kinds of place, in the lists' order: a new kind is an entry here. */

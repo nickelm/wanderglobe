@@ -7840,6 +7840,58 @@ Niklas, 2026-12-28: "Raised is a resurrect; different amount of health back depe
 
 **Question** (WP-2.220). A frame says the class, _Huskarl 30_, so that two of a class look alike. **Recommendation.** Leave it on the proving ground. Heroes come with names from the population (P-027), and the frame then has the name with the class under it.
 
+### D-1367 · 2026-12-28 · holds · The game is Dark Age of Camelot for one player
+
+**Decision** (Niklas, 2026-12-28). "I've decided that we're doing these single-user version of DAoC"; "DAoC with a new client (web-based), new look, and a lot of quality of life improvements". **Consequences** (P-072). It overrules `design.md` where they differ; the document changes once D-1373 to D-1379 are answered and he has approved the text.
+
+### D-1368 · 2026-12-28 · holds · Three realms
+
+**Decision** (Niklas, 2026-12-28). "We will do all three realms." This takes the place of three to five factions formed round the shards (D-205).
+
+### D-1369 · 2026-12-28 · holds · Groups and companions run on scripts that players may write
+
+**Decision** (Niklas, 2026-12-28). "We will have companions controlled by a simple language so you can write custom group and companion scripts"; "We will allow players to change and upload their own scripts". Builds on D-1354.
+
+### D-1370 · 2026-12-28 · holds · Realm against realm is the end of the game
+
+**Decision** (Niklas, 2026-12-28). "We will do RvR as the endgame after L50", "close to real 8v8".
+
+### D-1371 · 2026-12-28 · holds · A server for several players, at some point
+
+**Decision** (Niklas, 2026-12-28). "We will even look at multiplayer with a server at some point." Until then the site stays static (Rule 8).
+
+### D-1372 · 2026-12-28 · holds · The original's rules are a beginning, not the law
+
+**Decision** (Niklas, 2026-12-28). "Not slavish to the original rulesey, but our own improvement." This relaxes his earlier "Just DAoC". A rule that departs is recorded with its reason, as before.
+
+### D-1373 · 2026-12-28 · open · Which part comes first
+
+**Question** (P-072). The way to level 50, or the fight of eight against eight? **Recommendation.** The fight, on the proving ground, north against north. It is the least certain part, and needs no world.
+
+### D-1374 · 2026-12-28 · open · Eight in a group
+
+**Question** (P-072). Does a group hold eight with the player, in place of D-1350's five? **Recommendation.** Eight. The way to 50 is balanced for one to five.
+
+### D-1375 · 2026-12-28 · open · Classes in a realm
+
+**Question** (P-072). How many classes has each realm? The original has about 15. **Recommendation.** Eight, one for each place in a full group: tank, light tank, mage, pet and burst, healer, music, archer, assassin.
+
+### D-1376 · 2026-12-28 · open · A generated world or one map
+
+**Question** (P-072). Is the world of the three realms generated from a seed, or one fixed map? **Recommendation.** Generated, with a homeland for each realm and one frontier between them. A server may later choose one seed for all.
+
+### D-1377 · 2026-12-28 · open · What becomes of the sundered god
+
+**Question** (P-072). Does the main story with its final battle and ending stay (D-211)? **Recommendation.** The sundering stays as the first event of history, the shards become the realms' relics, and the game has no ending.
+
+### D-1378 · 2026-12-28 · open · Names in the new game
+
+**Question** (P-072). May the realms and classes have the original's names? **Recommendation.** No. Rules and figures are taken; names, texts, maps and pictures are our own, since the site is public.
+
+### D-1379 · 2026-12-28 · open · How much the script language can do
+
+**Question** (P-072). Rules in order, or general programming? **Recommendation.** Rules in order, read as data and never run as code, with what a player could see as their only knowledge.
+
 ### D-1220 · 2026-12-25 · holds · The tracks lie on the ground without earthworks
 
 **Question** (P-067 (1)). May the tracks to hamlets and small villages lie on the ground as footpaths do? D-495 allows them 4 m of cut and 2 m of fill, and an edit to the ground cannot be laid late (P-058, stage 7). **Recommendation.** Yes: a class of their own, two worn ruts at a cart's width, laid late by WP-2.174b's queue, with bends where the ground is steep, fords through small streams and the footbridge kit over wider water. Amends D-495 and D-503 for tracks, and takes the tracks out of WP-2.5 (D-140).
@@ -8175,10 +8227,26 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-27 (Niklas: "They look great. Signing off. We will need ground cover and ground/terrain textures to match, as it looks like a weird contrast at presetn."). As recommended; the ground round the houses comes to match in WP-2.210. The cost on a real GPU is still to be measured.
 
-### D-1309 · 2026-12-28 · open · Where the earthen towns stand
+### D-1309 · 2026-12-28 · holds · Where the earthen towns stand
 
 **Question** (WP-2.210, D-1263). Which settlements take the earthen kit when the switch goes on? D-1263 gives it to the Arid style and, as a variant, to the Mediterranean. Most Arid settlements stand in savanna (1,739 of about 2,400 on seed 3), and many Mediterranean ones in temperate grassland and forest, where bare earth looks out of place. **Recommendation.** Desert, dry grassland and savanna take it; a Mediterranean settlement in a wet temperate place stays northern until the region rule (WP-2.211). A town wall of earth stands round every city, some towns and no village.
 
-### D-1310 · 2026-12-28 · open · The ground and the trees of a dry settlement
+**Decided** 2026-12-28 (Niklas: "Yes to all four, build the town layouts"). As recommended: desert, dry grassland and savanna; walls round every city, some towns and no village.
+
+### D-1310 · 2026-12-28 · holds · The ground and the trees of a dry settlement
 
 **Question** (WP-2.210). What lies between the earthen houses? **As built**, behind a switch. One dust for each settlement, from its own ground, covers lanes, squares, yards, court floors and walls' feet; no lawns, and commons half bare; drifts along walls, dry tufts, bushes and stones by walls, in corners and at the edge. The trees are still the round green ones of the north. **Recommendation.** Keep the ground as built. Few trees, of dry-land kinds, in courts and by water.
+
+**Decided** 2026-12-28 (Niklas: "Yes to all four, build the town layouts"). As recommended: the ground as built; few trees, of dry-land kinds, in courts and by water.
+
+### D-1356 · 2026-12-28 · holds · How an earthen town is laid out
+
+**Question** (WP-2.210, D-1309, D-1310). Do these choices, made while building the layout, hold? **As built**, behind the switch. Temperate grassland and shrubland count as dry under a moisture of 0.25. Nothing is paved but quays, and roads within 1.5 km of an earthen town, 3 km of a city, are dirt. Half of the smaller towns have a wall. A lane has at most two gates into courts; a town's gates stand at least 40 m apart; nobody walks on top of the wall. The palm is a new model spec. A settlement's wall and far boxes share one mud, and dense quarters have no loose yard walls. **Recommendation.** Yes to all.
+
+**Decided** 2026-12-28 (Niklas, signing off WP-2.210: "Yes, I approve. Please merge to main."). As recommended.
+
+### D-1357 · 2026-12-28 · holds · The open ground inside an earthen city
+
+**Question** (WP-2.210). A city's lanes read as dense at eye height, but from above about a third of its ground is open, and its middle is no denser than its rim: Kel's middle is 23 to 30% built, against 7 to 12% in the northern plan. The layout's values hardly move it; closing it means a new step that fills the ground behind the rows with houses and courts. That costs plan time and triangles. **Recommendation.** Sign off the towns as they are and fill the ground in a follow-up package, after the laptop has measured a frame in Kel.
+
+**Decided** 2026-12-28 (Niklas, signing off WP-2.210: "Yes, I approve. Please merge to main."). As recommended: the towns stand as they are, the filling is a later package.

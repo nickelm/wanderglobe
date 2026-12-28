@@ -139,7 +139,8 @@ import {
   RoadStyle,
   ruralSpeckle,
 } from '../infra/roadShading';
-import { pathTread, TREAD_REACH } from '../infra/pathTread';
+import { cartTrack, pathTread, TREAD_REACH } from '../infra/pathTread';
+import type { TreadOutput } from '../infra/pathTread';
 import { PROFILE_RANGE, PROFILE_REACH } from '../infra/roadProfile';
 import { shareTables, takeOpenings, TunnelTables } from '../infra/tunnelTables';
 import { ExposedRoads } from '../infra/exposureTables';
@@ -238,11 +239,15 @@ const PATH_PAINT = {
   rock: 1.3,
   /** How near the ground's color (linear) lies to its soil's where the soil is bare. */
   bare: [0.03, 0.09] as const,
+  /** Under how much color, as a share of the brightness, pale ground is stone and not sand or soil. */
+  gray: [0.28, 0.42] as const,
   /** From this green on a rock is pale and its paths are darker than it, by `paleRock`. */
   pale: [0.24, 0.29] as const,
   paleRock: 0.42,
   /** How many times as bright as its rock a path is at most: on basalt dust alone is chalk. */
   most: 2.4,
+  /** What a river's sand and gravel keep of their color where they are trodden, and other pale stones. */
+  gravel: 0.66,
   snow: 0.7,
 };
 /**
@@ -1666,6 +1671,7 @@ export class TerrainRenderer {
         shade: float(1).toVar(),
         goat: float(0).toVar(),
         normal: vec3(normal).toVar(),
+        grass: float(0).toVar(),
       };
       If(
         isDry
@@ -1674,22 +1680,22 @@ export class TerrainRenderer {
         () => {
           const frame = roads.pathFrame(positionWorld, radial, this.roadEye, pathNear.id);
           worn.goat.assign(step(3.5, frame.code));
-          const t = pathTread({
-            ...frame,
-            goat: worn.goat,
-            up: radial,
-            normal,
-            wrapped,
-            footprint,
-          });
           const fade = float(1)
             .sub(smoothstep(PATH_FADE[0], PATH_FADE[1], footprint))
             .mul(this.roadStyle.enabled);
-          worn.tread.assign(t.tread.mul(fade));
-          worn.bank.assign(t.bank.mul(fade));
-          worn.spill.assign(t.spill.mul(fade));
-          worn.shade.assign(t.shade);
-          worn.normal.assign(t.normal);
+          const put = (t: TreadOutput) => {
+            worn.tread.assign(t.tread.mul(fade));
+            worn.bank.assign(t.bank.mul(fade));
+            worn.spill.assign(t.spill.mul(fade));
+            worn.shade.assign(t.shade);
+            worn.normal.assign(t.normal);
+            worn.grass.assign(t.grass.mul(fade));
+          };
+          const at = { ...frame, up: radial, normal, wrapped, footprint };
+          // Wheels wear two ruts (WP-2.191a), feet and hooves one line.
+          If(frame.track.greaterThan(0.5), () => put(cartTrack({ ...at, canopy }))).Else(() =>
+            put(pathTread({ ...at, goat: worn.goat })),
+          );
         },
       );
       const faced = causeway.face.mul(float(1).sub(snow)).mul(float(1).sub(canopy)).toVar();
@@ -1759,7 +1765,8 @@ export class TerrainRenderer {
           dry: ground.layered,
           strata: inputs.strata,
           canopy,
-          farm: ground.farm,
+          // No crop's rows run over a cart track.
+          farm: ground.farm.mul(float(1).sub(worn.grass)),
           crop: ground.crop,
           // Rubble is no grass whatever grew there.
           base: mix(inputs.color, vec3(0.2), inputs.fan),
@@ -1767,7 +1774,10 @@ export class TerrainRenderer {
           shore: surfaceAttr.z,
           height: rawHeight,
           road: roadShare,
-          verge: prof.grass.mul(prof.on).mul(dry),
+          verge: max(
+            prof.grass.mul(prof.on),
+            reach ? worn.grass.mul(float(1).sub(clamp(reach.sediment, 0, 1))) : worn.grass,
+          ).mul(dry),
           detail: ground.detail,
           town: urbanShare.mul(townPaint),
           townGrass: town.grass.div(max(town.dirt.add(town.grass), 1e-4)),
@@ -1802,7 +1812,11 @@ export class TerrainRenderer {
         this.land.pasture,
         max(ground.farm, canopy).mul(float(1).sub(snow)),
       );
-      const natural = mix(ground.albedo.mul(micro.shade), grassAlbedo, prof.grass.mul(prof.on));
+      const natural = mix(
+        ground.albedo.mul(micro.shade),
+        grassAlbedo,
+        max(prof.grass.mul(prof.on), worn.grass),
+      );
       const urbanAlbedo = mix(urban.xyz, soil, town.soil);
       const openAlbedo = mix(mix(natural, urbanAlbedo, urbanShare).mul(paint.albedo), stone, faced);
       // Sand and gravel beside planned water, under the snow; the paint's grain stays on them.
@@ -1950,7 +1964,8 @@ export class TerrainRenderer {
       const gravel = mix(soil, vec3(0.456, 0.402, 0.305), 0.5);
       // On an earthen settlement's ground the road wears that dust, and fades out of it.
       const dirt = planned ? mix(soil, urban.xyz, planned.dusty.mul(town.dirt).mul(0.8)) : soil;
-      const surfaceCode = paved.w;
+      // Its roads are earth to their very edge, where the profile is wider than the record's code.
+      const surfaceCode = planned ? max(paved.w, planned.dusty.mul(2)) : paved.w;
       const roadSurface = mix(
         mix(setts, gravel, step(0.5, surfaceCode)),
         dirt,
@@ -1996,12 +2011,22 @@ export class TerrainRenderer {
       const bareSoil = float(1).sub(
         smoothstep(PATH_PAINT.bare[0], PATH_PAINT.bare[1], length(soil.sub(ground.albedo))),
       );
-      const onRock = max(clamp(ground.rock, 0, 1), bareSoil).toVar();
-      const trodden = mix(
+      // So are pale stones and gravel without color, as beside a river: on them red clay would glare.
+      const { x: red, y: green, z: blue } = ground.albedo;
+      const strongest = max(max(red, green), max(blue, 1e-3));
+      const gray = strongest.sub(min(red, min(green, blue))).div(strongest);
+      const pebbles = pale.mul(float(1).sub(smoothstep(...PATH_PAINT.gray, gray)));
+      const onRock = max(clamp(ground.rock, 0, 1), max(bareSoil, pebbles)).toVar();
+      // On a river's sand and gravel feet and wheels meet no soil: its own color, packed darker.
+      const inland = mix(
         mix(wornSoil, wornRock, onRock),
-        ground.albedo.mul(PATH_PAINT.snow),
-        clamp(snow, 0, 1),
-      )
+        ground.albedo.mul(PATH_PAINT.gravel),
+        pebbles,
+      );
+      const worked = reach
+        ? mix(inland, reach.sedimentColor.mul(PATH_PAINT.gravel), clamp(reach.sediment, 0, 1))
+        : inland;
+      const trodden = mix(worked, ground.albedo.mul(PATH_PAINT.snow), clamp(snow, 0, 1))
         .mul(worn.shade)
         .toVar();
       const pathShare = clamp(worn.tread.add(worn.bank).add(worn.spill), 0, 1).toVar();

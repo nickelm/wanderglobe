@@ -11,7 +11,7 @@ import type { Poly } from '../geom';
 import type { SettlementInput } from '../types';
 import type { StreetNet, Way } from './net';
 import type { FoundingSite, SiteGround } from './site';
-import type { StylePack } from './stylePack';
+import type { PlotRule, StylePack } from './stylePack';
 import type { HouseType, Plot, QuarterKind } from './types';
 
 /** A lot while the plan grows: a stretch of a street's side and the land behind it. */
@@ -58,6 +58,8 @@ export interface Town {
   walls: { ring: Poly; era: number; year: number; stone: boolean; standing: boolean }[];
   /** People living there in the era under way, and at its largest. */
   people: number;
+  /** The homes they need. */
+  homes: number;
   peak: number;
   era: number;
   year: number;
@@ -74,9 +76,24 @@ export interface Town {
   rng: { lanes: Rng; lots: Rng; square: Rng; houses: Rng; marks: Rng; names: Rng };
 }
 
+/** The pack's lots for a quarter: a village's may differ from a town's. */
+export function plotRule(t: Town, kind: QuarterKind): PlotRule {
+  const { plots, loose } = t.pack.layout;
+  return (t.peak < TOWNLY && loose?.plots?.[kind]) || plots[kind];
+}
+
+/** What stands on a quarter's lots, with weights. */
+export function mixRule(t: Town, kind: QuarterKind): Partial<Record<HouseType, number>> {
+  const { mix, loose } = t.pack.layout;
+  return (t.peak < TOWNLY && loose?.mix?.[kind]) || mix[kind];
+}
+
+/** Whether houses stand wall to wall and fill their lots: in the towns of such a pack. */
+export const isSolid = (t: Town): boolean => t.pack.layout.solid === true && t.peak >= TOWNLY;
+
 /** The pack's numbers for a way's side: how deep its lots go at least. */
 export const leastDepth = (t: Town, kind: QuarterKind): number =>
-  Math.max(12, 0.62 * t.pack.layout.plots[kind].depth[0]);
+  Math.max(isSolid(t) ? 9 : 12, 0.62 * plotRule(t, kind).depth[0]);
 
 /** What living outside the wall weighs, as walking distance (m). */
 export const OUTSIDE = 320;

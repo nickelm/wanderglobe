@@ -12,20 +12,25 @@
  * ground or is not drawn. The trails to named peaks are not among them: they read the ground with
  * the roads in it, so they are laid afterwards (WP-2.124).
  *
+ * With `tracks`, the graph's tracks follow (WP-2.191a, D-1220), each one piece of its own class
+ * between the ends `trackEnds` gives it, which read the laid roads: give the roads' record.
+ *
  * Tasks are ordered along a space-filling curve, so consecutive tasks share
  * tiles (the stage's tile cache): all roads first, then all paths, which read
- * tiles of another level (WP-2.112). A task's id is its place in that order and
+ * tiles of another level (WP-2.112), then all tracks. A task's id is its place in that order and
  * its link's place in the record, whatever order the links are laid in. So a
  * road's number, from which its banks and surface draw their variation, does
- * not depend on the paths (WP-2.174a, D-1122).
+ * not depend on the paths (WP-2.174a, D-1122), nor a path's on the tracks.
  */
 import * as exact from '../../core/exact';
 import { directionToCubeFace } from '../../core/coords';
 import { Vec3d } from '../../core/vec3d';
 import type { RoadNetwork, WorldGraph } from '../graph/graph';
 import { PathClass, RoadClass } from '../graph/graph';
+import type { Alignments } from './alignments';
 import type { ClassKey, LinkTask, Network } from './link';
 import { LINK_TUNING, NETWORK } from './link';
+import { trackEnds } from './trackEnds';
 
 /** Classes a road falls back to where its own finds no route: a pass road keeps its rank but climbs in hairpins. */
 const ROAD_FALLBACK: Partial<Record<ClassKey, readonly ClassKey[]>> = {
@@ -90,11 +95,15 @@ function hilbert(x: number, y: number, order: number): number {
   return d;
 }
 
-/** The tasks for the graph's roads, in curve order; with `paths`, its footpaths and game trails after them. */
+/**
+ * The tasks for the graph's roads, in curve order; with `paths`, its footpaths and game trails after
+ * them; with `tracks`, the record of the roads (its other links are not read), its tracks after
+ * those, or with null there the tracks as the graph has them.
+ */
 export function linkTasks(
   graph: WorldGraph,
   radius: number,
-  opts?: { paths?: boolean },
+  opts?: { paths?: boolean; tracks?: Alignments | null },
 ): LinkTask[] {
   const tasks: Omit<LinkTask, 'id'>[] = [];
   const add = (
@@ -146,6 +155,18 @@ export function linkTasks(
       // The peaks' trails are the last links.
       graph.paths.count - (graph.peakTrails?.count ?? 0),
     );
+  if (opts?.tracks !== undefined)
+    trackEnds(graph, opts.tracks, radius).forEach((ends, k) => {
+      if (!ends) return;
+      const [a, b] = ends;
+      tasks.push({
+        network: NETWORK.Track,
+        line: k,
+        anchors: Float64Array.of(a.x, a.y, a.z, b.x, b.y, b.z),
+        cls: 'track',
+        fallback: [],
+      });
+    });
   const ORDER = 10;
   const key = (t: Omit<LinkTask, 'id'>) => {
     const m = (t.anchors.length / 3) >> 1;
@@ -158,7 +179,6 @@ export function linkTasks(
     return uv.face * n * n + hilbert(x, y, ORDER);
   };
   const keyed = tasks.map((t, i) => ({ t, i, k: key(t) }));
-  const last = (t: Omit<LinkTask, 'id'>) => (t.network === NETWORK.Path ? 1 : 0);
-  keyed.sort((a, b) => last(a.t) - last(b.t) || a.k - b.k || a.i - b.i);
+  keyed.sort((a, b) => a.t.network - b.t.network || a.k - b.k || a.i - b.i);
   return keyed.map(({ t }, id) => ({ ...t, id }));
 }

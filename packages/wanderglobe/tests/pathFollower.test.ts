@@ -217,7 +217,7 @@ describe('what is laid meanwhile', () => {
     expect(s.again).toBe(before + 1);
   });
 
-  it('is drawn on the open map now and then, and the dashes go down with it', () => {
+  it('is drawn on the open map now and then, and the dashes go down more seldom', () => {
     const { s, paths, look } = stage();
     expect(s.dashes).toEqual([100]);
     s.now += 6000;
@@ -234,7 +234,16 @@ describe('what is laid meanwhile', () => {
       [10, 10],
       [15, 5],
     ]);
-    expect(s.dashes).toEqual([100, 90, 85]);
+    // Some 20,000 dashes are not made again for every few lines.
+    expect(s.dashes).toEqual([100]);
+    s.now += 20_000;
+    look();
+    expect(s.dashes).toEqual([100, 85]);
+    // With the last path they all go at once.
+    paths.done = 100;
+    s.now += 5000;
+    look();
+    expect(s.dashes).toEqual([100, 85, 0]);
   });
 
   it('is made whole and stored under the map or at a cut, never in a walk', () => {

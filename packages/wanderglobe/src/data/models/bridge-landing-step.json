@@ -1,0 +1,16 @@
+{
+  "name": "Step of a landing (1 m along x, 1 m tall, 1 m wide)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "wall": "stone"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "wall",
+      "center": [0, 0.5, 0],
+      "size": [1, 1, 1]
+    }
+  ]
+}

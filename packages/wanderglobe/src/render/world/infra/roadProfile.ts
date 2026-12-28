@@ -141,6 +141,27 @@ export const ROAD_PROFILES: Readonly<Record<RoadSurface, RoadProfile>> = {
   },
 };
 
+/**
+ * A cart track (WP-2.191a, D-1220): two worn ruts at a cart's gauge with grass between them and grass
+ * to their edge, on the ground as it lies. Nothing of it is dug or built, so there is no crown, no
+ * verge and no pothole; the terrain draws it by `cartTrack` (pathTread.ts), the ground cover keeps
+ * to it: no tuft stands in its middle, where a cart's bed and the beast go, only the short grass.
+ */
+export const TRACK_PROFILE: RoadProfile = {
+  track: 0,
+  rutHalf: 0.27,
+  rutShade: 0.9,
+  rutWall: 0.3,
+  median: 0,
+  crown: 0,
+  verge: 0.4,
+  grassVerge: 0.8,
+  potholes: 0,
+  packed: 1,
+  grit: 0,
+  setts: null,
+};
+
 /** The profiles in surface-code order, for the shader's selection by code. */
 export const PROFILE_TABLE: readonly RoadProfile[] = [
   ROAD_PROFILES[RoadSurface.Paved],
@@ -178,7 +199,7 @@ export const TUFT_EDGE = 0.3;
 
 /**
  * Whether the road profile keeps a cover item of class `cls` off a point `u` m from a road's
- * center line, on a road of half-width `half` and `surface`; `clearing` is the road's whole
+ * center line, on a road of half-width `half` and `surface` (or of a profile of its own); `clearing` is the road's whole
  * clearing (half-width and ROAD_CLEARING), which tall cover keeps off as before. The cover mask
  * of P-022: tufts on a dirt road's median and on the verges, flowers and pebbles from the
  * grass verge outward, nothing on the ruts and the packed track.
@@ -187,10 +208,13 @@ export function profileKeepsOff(
   cls: CoverClass,
   u: number,
   half: number,
-  surface: RoadSurface,
+  surface: RoadSurface | RoadProfile,
   clearing: number,
 ): boolean {
-  const p = ROAD_PROFILES[surface] ?? ROAD_PROFILES[RoadSurface.Dirt];
+  const p =
+    typeof surface === 'object'
+      ? surface
+      : (ROAD_PROFILES[surface] ?? ROAD_PROFILES[RoadSurface.Dirt]);
   switch (cls) {
     case 'tall':
       return u < clearing;

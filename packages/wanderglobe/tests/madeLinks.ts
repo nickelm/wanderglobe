@@ -39,7 +39,14 @@ export function linkTaskAt(
   });
   return network === NETWORK.Road
     ? { id, network, line, anchors, cls: 'local', fallback: ['mountainRoad'] }
-    : { id, network, line, anchors, cls: 'footpath', fallback: [] };
+    : {
+        id,
+        network,
+        line,
+        anchors,
+        cls: network === NETWORK.Track ? 'track' : 'footpath',
+        fallback: [],
+      };
 }
 
 /** The hills' tiles, made once: the stage asks for one again where its cache let it go. */

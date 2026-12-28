@@ -6,6 +6,7 @@ import { WalkWorkers } from '../../workers/walkPool';
 import type { WalkRunner } from '../walk/jobs';
 import { PeakTrailLayer } from '../walk/trailLayer';
 import type { TrailShelf } from '../walk/trailLayer';
+import { withoutTracks } from '../networks/alignments';
 import type { Alignments } from '../networks/alignments';
 import type { WorldStore } from '../worldStore';
 import { walkHostOf } from './walkHost';
@@ -37,7 +38,8 @@ export function trailLayerOf(
   return new PeakTrailLayer({
     graph,
     radius: world.params.radius,
-    host: () => walkHostOf(o.laid ? { ...world, alignments: o.laid() } : world),
+    // A trail is laid by the roads and the paths alone, so no track moves it (WP-2.191a).
+    host: () => walkHostOf({ ...world, alignments: withoutTracks(o.laid?.() ?? al) }),
     runner: o.runner ?? (() => new WalkWorkers(1)),
     shelf,
   });

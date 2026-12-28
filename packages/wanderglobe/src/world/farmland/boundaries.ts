@@ -69,6 +69,8 @@ export const FIELD_BOUNDARY = {
   hedgeGaps: 0.04,
   /** The share of a wall's crossings with a stile (the rest gates), and of a hedge's. */
   stileShare: { wall: 0.6, hedge: 0.3 },
+  /** From this half width on (m) a path is a cart's, which takes no stile (WP-2.191a). */
+  cart: 1,
 } as const;
 
 const SEED_BOUND = 0x51c3e7;
@@ -418,7 +420,8 @@ export function cellBoundaries(
           continue;
         if (towns.some((t) => exact.hypot(x - t.x, y - t.y) < t.r)) continue;
         const hs = cellHash(seed, Math.round(x * 4), Math.round(y * 4), SEED_BOUND);
-        const share = me.style === BoundaryStyle.Wall ? B.stileShare.wall : B.stileShare.hedge;
+        const stiles = me.style === BoundaryStyle.Wall ? B.stileShare.wall : B.stileShare.hedge;
+        const share = l.half < B.cart ? stiles : 0;
         out.marks.push({
           dir: dirOf(x, y),
           along: tangentOf(bx - ax, by - ay),

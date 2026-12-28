@@ -20,7 +20,7 @@ import { DEG, KM } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { SHOWN } from '../src/render/trailFollower';
 import { PathTables, roomForPaths } from '../src/render/world/infra/pathTables';
-import { pickLinks } from '../src/world/networks/alignments';
+import { firstLinks, pickLinks } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
 import { NETWORK } from '../src/world/networks/link';
 import { linkTasks } from '../src/world/networks/tasks';
@@ -44,13 +44,7 @@ it('trails brought into a view', async () => {
   const whole = env.ALIGNMENTS && (deserialize(readFileSync(env.ALIGNMENTS)) as Alignments);
   const near = whole ? null : await trailsAt(SEED, PLACE);
   const trails = near?.trails.filter(trailDrawn) ?? [];
-  const links = whole ? Array.from({ length: whole.count }, (_, k) => k) : [];
-  const roads =
-    whole &&
-    pickLinks(
-      whole,
-      links.filter((k) => whole.network[k] === NETWORK.Road),
-    );
+  const roads = whole && firstLinks(whole, whole.network.indexOf(NETWORK.Path));
   const gpu = (await testGpu())!;
   const [width, height] = [Number(env.W ?? 640), Number(env.H ?? 320)];
   const b = await benchScene(gpu, {
@@ -76,12 +70,15 @@ it('trails brought into a view', async () => {
     const ahead = at(from + 2);
     heading = Math.atan2(...plane.toPlane(ahead.x, ahead.y, ahead.z));
   }
-  const tasks = whole ? linkTasks(b.built.graph, R, { paths: true }) : [];
+  const tasks = whole ? linkTasks(b.built.graph, R, { paths: true, tracks: whole }) : [];
   const paths =
     whole &&
     pickLinks(
       whole,
-      links.filter((k) => whole.network[k] === NETWORK.Path && taskOff(tasks[k]!, eye, R) <= SHOWN),
+      tasks
+        .filter((t) => t.network !== NETWORK.Road && taskOff(t, eye, R) <= SHOWN)
+        .map((t) => t.id)
+        .filter((k) => k < whole.count),
     );
   s.cameraMode = 'observer';
   s.volumetrics.skipWarmUp();

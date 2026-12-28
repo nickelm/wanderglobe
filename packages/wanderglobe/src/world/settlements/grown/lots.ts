@@ -8,9 +8,10 @@ import { polyArea } from '../geom';
 import type { Poly } from '../geom';
 import { onLine, sq } from './lines';
 import { Land } from './net';
+import { outlying } from './streets';
 import type { Way } from './net';
 import type { PlotRule } from './stylePack';
-import { beyondWall, leastDepth, OUTSIDE, quarterAt } from './town';
+import { beyondWall, leastDepth, OUTSIDE, plotRule, quarterAt } from './town';
 import type { Lot, Town } from './town';
 import type { QuarterKind } from './types';
 
@@ -140,7 +141,10 @@ export function layLots(t: Town, w: Way, side: 0 | 1, limit: number, want: numbe
   let took = 0;
   let a = Math.max(s.next, 0);
   while (took < want && a < w.length - 3) {
-    const n = t.net.net(w, a);
+    let n = t.net.net(w, a);
+    if (n > limit) break;
+    const o = onLine(w.points, w.arc, a);
+    n += outlying(t, o.x, o.y);
     if (n > limit) break;
     if (n + OUTSIDE > limit) {
       // Outside the wall nobody builds while there is room within.
@@ -154,7 +158,7 @@ export function layLots(t: Town, w: Way, side: 0 | 1, limit: number, want: numbe
     }
     const at = beside(w, s.way, a + 4, w.halfWidth + 4);
     const kind = quarterAt(t, w, at[0], at[1], n);
-    const rule = t.pack.layout.plots[kind];
+    const rule = plotRule(t, kind);
     const regular = t.regular || w.regular;
     let f = frontOf(rule, regular, r);
     // The room to the next mouth or the street's end, shared out so that no sliver is left.
@@ -199,7 +203,7 @@ function dryFront(t: Town, w: Way, way: 1 | -1, a0: number, a1: number): boolean
 /** Parts a wide old lot near the heart into two or three narrow ones; says how many it added. */
 export function partLot(t: Town, lot: Lot, kind: QuarterKind): number {
   const w = t.net.ways[lot.way]!;
-  const rule = t.pack.layout.plots[kind];
+  const rule = plotRule(t, kind);
   const f = lot.a1 - lot.a0;
   const n = Math.min(3, Math.floor(f / (rule.frontage[0] * 1.02)));
   lot.kind = kind;
@@ -231,13 +235,7 @@ export function row(t: Town, way: number, side: 0 | 1): Lot[] {
  * Joins a lot with those beside it until its front is `front` m wide, the back as deep as the
  * shallowest. Returns the new lot, or null if the row has no such run of `most` lots or fewer.
  */
-export function mergeLots(
-  t: Town,
-  lot: Lot,
-  front: number,
-  depth: number,
-  most = 4,
-): Lot | null {
+export function mergeLots(t: Town, lot: Lot, front: number, depth: number, most = 4): Lot | null {
   if (lot.a1 - lot.a0 >= front && lot.depth >= depth) return lot;
   const line = row(t, lot.way, lot.side);
   let i = line.indexOf(lot);

@@ -220,51 +220,65 @@ It differs from the northern kit in this:
 - **One slot for all masonry.** Mud is `plaster`; `stone` would take the color of the settlement's rock.
 - **Every wall bay is plain plaster.** Cracks, straw, streaks and brick showing through are the shader's (`src/render/world/city/earthMaterial.ts`), from tiles that `src/workers/earthKit.ts` bakes at run time, so no bay repeats a patch.
 - **The stair, roofs, court floor and a ruin's stumps** are drawn by the grammar (`composeTerraces.ts`, `composeRuin.ts`), not by parts.
+- **`defense` and `market` serve the towns** (WP-2.210): the town wall of rammed earth, which leans back, has two low ribs and a crown worn into waves, with round towers, an arched gate and a breach's melted end; a stall under cloth, a well, a cistern, a granary on short legs, a trough, a lamp, a notice board and the yard's wall with rounded ends. Where the north has a part for the same purpose, the part carries the north's id, so the plan's code asks for one name.
 - **`yard` holds what stands about**: the ladder and its sill, the open arch, the heap at a ruin's foot, a buttress, stacked fuel, a drying line, and the shade's bay and single post.
 
-| Module     | Part                      | Size (m)          | Triangles  |
-| ---------- | ------------------------- | ----------------- | ---------- |
-| `court`    | bench-mud                 | 1.8 × 0.46 × 0.55 | 40/12/8    |
-| `court`    | court-wall-bay            | 2.4 × 2.1 × 0.36  | 80/20/6    |
-| `court`    | court-wall-post           | 0.52 × 2.3 × 0.52 | 110/35/12  |
-| `court`    | gate-mud                  | 2.4 × 2.9 × 0.6   | 420/166/46 |
-| `court`    | jars-mud                  | 1.3 × 0.85 × 0.7  | 403/162/72 |
-| `court`    | lean-to-bay               | 2.4 × 2.4 × 2.4   | 396/76/4   |
-| `court`    | oven-mud                  | 1.2 × 1.05 × 1.2  | 238/67/5   |
-| `openings` | arcade-mud-bay            | 2.4 × 3 × 2       | 198/76/18  |
-| `openings` | door-mud-bay              | 2.4 × 3 × 0.45    | 402/96/14  |
-| `openings` | door-mud-great-bay        | 2.4 × 3 × 0.45    | 486/168/16 |
-| `openings` | shop-front-bay            | 2.4 × 3 × 0.9     | 1011/96/18 |
-| `openings` | undercroft-door-bay       | 2.4 × 2.4 × 0.45  | 302/96/14  |
-| `openings` | wall-mud-upper-window-bay | 2.4 × 2.8 × 0.45  | 362/84/18  |
-| `openings` | wall-mud-vent-bay         | 2.4 × 3 × 0.45    | 250/66/18  |
-| `openings` | wall-mud-window-bay       | 2.4 × 3 × 0.45    | 344/82/18  |
-| `roofs`    | dome-mud                  | 4 × 1.75 × 4      | 520/180/36 |
-| `roofs`    | parapet-corner            | 0.35 × 0.8 × 0.35 | 72/32/12   |
-| `roofs`    | parapet-horn              | 0.35 × 1.2 × 0.35 | 72/32/12   |
-| `roofs`    | parapet-mud-bay           | 2.4 × 0.8 × 0.3   | 58/22/6    |
-| `roofs`    | roof-vent                 | 0.6 × 0.85 × 0.6  | 153/36/8   |
-| `roofs`    | spout-wood                | 0.2 × 0.18 × 0.85 | 42/26/10   |
-| `trade`    | anvil                     | 0.7 × 0.75 × 0.4  | 69/44/34   |
-| `trade`    | awning-cloth              | 2.4 × 0.6 × 1.5   | 216/72/12  |
-| `trade`    | forge-hood                | 2.4 × 3.6 × 1.6   | 87/83/36   |
-| `trade`    | lantern-bracket           | 0.4 × 0.6 × 0.5   | 76/55/28   |
-| `trade`    | sign-bracket              | 0.12 × 0.9 × 1    | 72/24/12   |
-| `walls`    | beam-ends-bay             | 2.4 × 0.3 × 0.42  | 64/28/2    |
-| `walls`    | corner-post               | 0.35 × 3 × 0.35   | 32/8/2     |
-| `walls`    | corner-upper              | 0.35 × 2.8 × 0.35 | 32/8/2     |
-| `walls`    | plinth-bay                | 2.4 × 0.6 × 0.45  | 16/4/2     |
-| `walls`    | plinth-corner             | 0.35 × 0.6 × 0.35 | 8/4/2      |
-| `walls`    | plinth-tall-bay           | 2.4 × 2.4 × 0.45  | 16/4/2     |
-| `walls`    | wall-mud-bay              | 2.4 × 3 × 0.45    | 32/8/2     |
-| `walls`    | wall-mud-half             | 1.2 × 3 × 0.45    | 16/4/2     |
-| `walls`    | wall-mud-upper-bay        | 2.4 × 2.8 × 0.45  | 32/8/2     |
-| `yard`     | buttress-mud              | 0.8 × 2.4 × 0.62  | 35/9/5     |
-| `yard`     | drying-line               | 2.8 × 1.75 × 0.34 | 220/48/6   |
-| `yard`     | fuel-stack                | 1.6 × 0.8 × 0.62  | 310/120/10 |
-| `yard`     | gate-arch-mud             | 2.4 × 2.9 × 0.6   | 398/122/34 |
-| `yard`     | heap-mud                  | 1.7 × 0.5 × 1.7   | 107/21/4   |
-| `yard`     | ladder-poles              | 0.56 × 4 × 1.72   | 284/46/2   |
-| `yard`     | ladder-sill               | 0.9 × 0.12 × 0.42 | 60/48/2    |
-| `yard`     | shade-bay                 | 2.4 × 2.4 × 2.4   | 300/60/4   |
-| `yard`     | shade-post                | 0.18 × 2.4 × 2.4  | 48/8/2     |
+| Module     | Part                      | Size (m)          | Triangles    |
+| ---------- | ------------------------- | ----------------- | ------------ |
+| `court`    | bench-mud                 | 1.8 × 0.46 × 0.55 | 40/12/8      |
+| `court`    | court-wall-bay            | 2.4 × 2.1 × 0.36  | 80/20/6      |
+| `court`    | court-wall-post           | 0.52 × 2.3 × 0.52 | 110/35/12    |
+| `court`    | gate-mud                  | 2.4 × 2.9 × 0.6   | 420/166/46   |
+| `court`    | jars-mud                  | 1.3 × 0.85 × 0.7  | 403/162/72   |
+| `court`    | lean-to-bay               | 2.4 × 2.4 × 2.4   | 396/76/4     |
+| `court`    | oven-mud                  | 1.2 × 1.05 × 1.2  | 238/67/5     |
+| `defense`  | town-gate                 | 10.1 × 10.2 × 6.4 | 2406/880/144 |
+| `defense`  | town-wall-bay             | 7.2 × 8.1 × 2.4   | 526/110/18   |
+| `defense`  | town-wall-ruin            | 3.6 × 6.4 × 3.4   | 218/78/16    |
+| `defense`  | town-wall-tower           | 7 × 11.2 × 7      | 664/232/47   |
+| `market`   | cistern-mud               | 4.4 × 1.9 × 4.4   | 366/103/18   |
+| `market`   | garden-gate               | 1.3 × 1.85 × 1    | 196/70/20    |
+| `market`   | granary-mud               | 2.5 × 3.7 × 2.5   | 514/149/30   |
+| `market`   | lantern-post              | 0.6 × 2.7 × 0.6   | 136/79/56    |
+| `market`   | market-stall              | 3 × 2.75 × 2.2    | 1070/360/10  |
+| `market`   | notice-board              | 1.6 × 2.3 × 0.6   | 224/52/20    |
+| `market`   | trough                    | 2 × 0.6 × 0.7     | 106/30/14    |
+| `market`   | well-roofed               | 2.7 × 3.1 × 2.2   | 468/169/43   |
+| `market`   | yard-wall                 | 2.4 × 2.4 × 0.5   | 108/28/10    |
+| `openings` | arcade-mud-bay            | 2.4 × 3 × 2       | 198/76/18    |
+| `openings` | door-mud-bay              | 2.4 × 3 × 0.45    | 402/96/14    |
+| `openings` | door-mud-great-bay        | 2.4 × 3 × 0.45    | 486/168/16   |
+| `openings` | shop-front-bay            | 2.4 × 3 × 0.9     | 1011/96/18   |
+| `openings` | undercroft-door-bay       | 2.4 × 2.4 × 0.45  | 302/96/14    |
+| `openings` | wall-mud-upper-window-bay | 2.4 × 2.8 × 0.45  | 362/84/18    |
+| `openings` | wall-mud-vent-bay         | 2.4 × 3 × 0.45    | 250/66/18    |
+| `openings` | wall-mud-window-bay       | 2.4 × 3 × 0.45    | 344/82/18    |
+| `roofs`    | dome-mud                  | 4 × 1.75 × 4      | 520/180/36   |
+| `roofs`    | parapet-corner            | 0.35 × 0.8 × 0.35 | 72/32/12     |
+| `roofs`    | parapet-horn              | 0.35 × 1.2 × 0.35 | 72/32/12     |
+| `roofs`    | parapet-mud-bay           | 2.4 × 0.8 × 0.3   | 58/22/6      |
+| `roofs`    | roof-vent                 | 0.6 × 0.85 × 0.6  | 153/36/8     |
+| `roofs`    | spout-wood                | 0.2 × 0.18 × 0.85 | 42/26/10     |
+| `trade`    | anvil                     | 0.7 × 0.75 × 0.4  | 69/44/34     |
+| `trade`    | awning-cloth              | 2.4 × 0.6 × 1.5   | 216/72/12    |
+| `trade`    | forge-hood                | 2.4 × 3.6 × 1.6   | 87/83/36     |
+| `trade`    | lantern-bracket           | 0.4 × 0.6 × 0.5   | 76/55/28     |
+| `trade`    | sign-bracket              | 0.12 × 0.9 × 1    | 72/24/12     |
+| `walls`    | beam-ends-bay             | 2.4 × 0.3 × 0.42  | 64/28/2      |
+| `walls`    | corner-post               | 0.35 × 3 × 0.35   | 32/8/2       |
+| `walls`    | corner-upper              | 0.35 × 2.8 × 0.35 | 32/8/2       |
+| `walls`    | plinth-bay                | 2.4 × 0.6 × 0.45  | 16/4/2       |
+| `walls`    | plinth-corner             | 0.35 × 0.6 × 0.35 | 8/4/2        |
+| `walls`    | plinth-tall-bay           | 2.4 × 2.4 × 0.45  | 16/4/2       |
+| `walls`    | wall-mud-bay              | 2.4 × 3 × 0.45    | 32/8/2       |
+| `walls`    | wall-mud-half             | 1.2 × 3 × 0.45    | 16/4/2       |
+| `walls`    | wall-mud-upper-bay        | 2.4 × 2.8 × 0.45  | 32/8/2       |
+| `yard`     | buttress-mud              | 0.8 × 2.4 × 0.62  | 35/9/5       |
+| `yard`     | drying-line               | 2.8 × 1.75 × 0.34 | 220/48/6     |
+| `yard`     | fuel-stack                | 1.6 × 0.8 × 0.62  | 310/120/10   |
+| `yard`     | gate-arch-mud             | 2.4 × 2.9 × 0.6   | 398/122/34   |
+| `yard`     | heap-mud                  | 1.7 × 0.5 × 1.7   | 107/21/4     |
+| `yard`     | ladder-poles              | 0.56 × 4 × 1.72   | 284/46/2     |
+| `yard`     | ladder-sill               | 0.9 × 0.12 × 0.42 | 60/48/2      |
+| `yard`     | shade-bay                 | 2.4 × 2.4 × 2.4   | 300/60/4     |
+| `yard`     | shade-post                | 0.18 × 2.4 × 2.4  | 48/8/2       |

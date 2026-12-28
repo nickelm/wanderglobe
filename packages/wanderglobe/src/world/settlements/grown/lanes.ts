@@ -5,14 +5,14 @@
  * courses are tried from every gap; the one that opens the most fronts for its length is taken.
  */
 import * as exact from '../../../core/exact';
-import { beyondWall, leastDepth, OUTSIDE, quarterAt } from './town';
+import { beyondWall, leastDepth, OUTSIDE, plotRule, quarterAt } from './town';
 import type { Town } from './town';
 import { between } from './links';
 import { arcs, onLine, relax, resample } from './lines';
 import type { OnLine } from './lines';
 import { Land } from './net';
 import type { Mouth, Way } from './net';
-import { footOn, layWay, spacingAt, turn } from './streets';
+import { outlying, footOn, layWay, spacingAt, turn, web } from './streets';
 import type { StreetRole } from './types';
 
 const LANE = {
@@ -31,6 +31,8 @@ interface Course {
   /** Fronts it opens (m, both sides), and that per meter of lane. */
   gain: number;
   score: number;
+  /** Which of several lanes opens first. */
+  rank: number;
 }
 
 export interface Opening {
@@ -56,6 +58,7 @@ export function openings(t: Town, limit: number): Opening[] {
         if (net > limit) continue;
         const o = onLine(w.points, w.arc, m.a);
         if (beyondWall(t, o.x, o.y)) net += OUTSIDE;
+        net += outlying(t, o.x, o.y);
         if (net > limit) continue;
         out.push({
           way: w,
@@ -73,6 +76,7 @@ export function openings(t: Town, limit: number): Opening[] {
       if (net > limit) continue;
       const o = onLine(w.points, w.arc, w.length);
       if (beyondWall(t, o.x, o.y)) net += OUTSIDE;
+      net += outlying(t, o.x, o.y);
       if (net > limit) continue;
       out.push({
         way: w,
@@ -114,7 +118,7 @@ function courseFrom(t: Town, o: Opening): Course | null {
 /** The course from an opening that opens the most fronts, or null; widens `box` by what it saw. */
 export function bestCourse(t: Town, o: Opening, box: Known['box']): Course | null {
   let best: Course | null = null;
-  const depth = t.pack.layout.plots[quarterAt(t, o.way, o.x, o.y, o.net + 30)].depth;
+  const depth = plotRule(t, quarterAt(t, o.way, o.x, o.y, o.net + 30)).depth;
   const row = o.way.halfWidth + 0.55 * depth[0] + 0.45 * depth[1];
   const reach = 0.5 * spacingAt(t, o.net) + 0.9 * depth[1];
   for (const way of [0, 1, -1]) {
@@ -145,8 +149,11 @@ function follow(
   const start = o.mouth ? o.way.halfWidth + net.cell : net.cell + 0.5;
   const regular = t.regular;
   let d = 0;
-  const passage = o.mouth ? start + t.pack.layout.plots.homes.depth[1] + 4 : start + 6;
+  const passage = o.mouth ? start + plotRule(t, 'homes').depth[1] + 4 : start + 6;
   const steep = t.pack.layout.streets.steps.maxGrade;
+  const own = web(t);
+  const need = own?.room ?? 26;
+  const sway = own?.sway ?? 1;
   let spoiled = false;
   while (d < long) {
     let want = o.heading;
@@ -177,12 +184,13 @@ function follow(
     }
     if (!regular) {
       want +=
-        0.55 * g.noise.noise(x / 40, y / 40, 14.9) + 0.75 * g.noise.noise(x / 95, y / 95, 3.1);
+        sway *
+        (0.55 * g.noise.noise(x / 40, y / 40, 14.9) + 0.75 * g.noise.noise(x / 95, y / 95, 3.1));
+      if (own) want += 1.1 * sway * g.noise.noise(x / 19, y / 19, 8.7);
       // Keep a row's room on both sides.
       if (d > start + (o.mouth ? 12 : 8)) {
         const c0 = exact.cos(h);
         const s0 = exact.sin(h);
-        const need = 26;
         const e = hw + 2;
         const l = sideRoom(t, x - s0 * e, y + c0 * e, -s0, c0, need);
         const r = sideRoom(t, x + s0 * e, y - c0 * e, s0, -c0, need);
@@ -196,7 +204,7 @@ function follow(
       if (net.at(x - s0, y + c0) === Land.Plot || net.at(x + s0, y - c0) === Land.Plot)
         want = o.heading;
     }
-    const most = LANE.bend * LANE.step * (regular ? 12 : 1);
+    const most = (own?.bend ?? LANE.bend) * LANE.step * (regular ? 12 : 1);
     h += Math.max(-most, Math.min(most, wrap(want - h)));
     const c = exact.cos(h);
     const s = exact.sin(h);
@@ -255,18 +263,21 @@ function follow(
     box[3] = Math.max(box[3], y);
   }
   if (spoiled) return null;
-  const line = regular ? p : relax(resample(p, 5), 5);
+  const line = regular ? p : relax(resample(p, 5), own ? 2 : 5);
   const s = arcs(line);
   const L = s[s.length - 1]!;
-  if (L < LANE.least && !(end && L > 14)) return null;
-  const gain = fronts(t, line, s, hw, start);
-  let score = (gain - 0.25 * L) / (1 + (o.net + 0.25 * L) / 160);
-  if (end) score += end.way === o.way ? 4 : 16;
-  else if (L < 45) score -= 14;
+  if (L < (own?.least ?? LANE.least) && !(end && L > 14)) return null;
+  const gain = fronts(t, line, s, hw, start, need);
+  const walk = o.net + 0.25 * L;
+  let score = (gain - 0.25 * L) / (1 + walk / 160);
+  if (end) score += end.way === o.way ? 4 : (own?.join ?? 16);
+  else if (L < 45 && !own) score -= 14;
   // An old lane runs on sooner than a new one opens.
   if (!o.mouth) score += 6;
   if (gain < (end ? 0.55 : 0.8) * Math.max(10, L - 20)) return null;
-  return { points: line, end, gain, score };
+  // Where lanes run close, the one by the market opens first, whatever another farther out is worth.
+  const rank = own ? score / (1 + walk / own.near) : score;
+  return { points: line, end, gain, score, rank };
 }
 
 const wrap = (a: number): number => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
@@ -290,7 +301,14 @@ function sideRoom(t: Town, x: number, y: number, nx: number, ny: number, need: n
 }
 
 /** The length of new fronts (m) along both sides of a line, where a lot's depth is free. */
-function fronts(t: Town, p: number[], s: number[], hw: number, start: number): number {
+function fronts(
+  t: Town,
+  p: number[],
+  s: number[],
+  hw: number,
+  start: number,
+  need: number,
+): number {
   const L = s[s.length - 1]!;
   const least = leastDepth(t, 'heart') + 1;
   let sum = 0;
@@ -300,8 +318,9 @@ function fronts(t: Town, p: number[], s: number[], hw: number, start: number): n
       const nx = -o.ty * way;
       const ny = o.tx * way;
       const e = hw + t.net.cell;
-      const d = sideRoom(t, o.x + nx * e, o.y + ny * e, nx, ny, 26);
-      if (d >= least) sum += 6 * Math.min(1, 0.55 + (0.45 * (d - least)) / (26 - least));
+      const d = sideRoom(t, o.x + nx * e, o.y + ny * e, nx, ny, need);
+      if (d >= least)
+        sum += 6 * Math.min(1, 0.55 + (0.45 * (d - least)) / Math.max(1, need - least));
     }
   }
   return sum;
@@ -317,7 +336,7 @@ export function openLane(t: Town, limit: number): Way | null {
       else o.way.tip.tries++;
       continue;
     }
-    if (c.score > 6 && (!best || c.score > best.c.score)) best = { o, c };
+    if (c.score > 6 && (!best || c.rank > best.c.rank)) best = { o, c };
   }
   if (!best) return null;
   const { o, c } = best;
