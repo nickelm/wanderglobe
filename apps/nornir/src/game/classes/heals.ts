@@ -13,7 +13,7 @@
  * - **At once.** Two cost nothing, are laid even while casting, and give a share of the healer's own
  *   full health. Each has a long wait.
  * - **Raising.** A fallen friend stands up again with a share of its health and mana, for a share of
- *   the healer's own full mana.
+ *   the healer's own full mana, and is sick for a while after (`SICKNESS`).
  */
 import type { Build } from './build';
 import { ranksAt } from './guard';
@@ -132,7 +132,7 @@ export const HEALS: Readonly<Record<HealId, HealRule>> = {
     },
   },
   raise: {
-    name: 'Raise',
+    name: 'Resurrect',
     to: 'one',
     raises: {
       from: 10,
@@ -147,6 +147,11 @@ export const HEALS: Readonly<Record<HealId, HealRule>> = {
 };
 /** Seconds to raise one, and what it costs of the healer's full mana. */
 export const RAISING = { cast: 4, mana: 0.5 } as const;
+/**
+ * What one raised suffers from level `from` on: its blows, spells and heals are worth this share less
+ * for so long (s), and half as long where it was raised with its full health. OpenDAoC's figures.
+ */
+export const SICKNESS = { from: 6, less: 0.3, lasts: 60, full: 0.5 } as const;
 /** In the order an interface shows them: each keeps its place, had or not. */
 export const HEAL_IDS = Object.keys(HEALS) as HealId[];
 /** The classes that heal. */

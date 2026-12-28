@@ -61,7 +61,7 @@ export {
 } from './spells';
 export type { ShotId, Spell, SpellId, Strike, StrikeId } from './spells';
 export { isShot, SHOT_IDS, SHOT_POINTS, SHOTS, shotsOf } from './shots';
-export { HEAL_IDS, healRange, HEALS, healsAt, RAISING } from './heals';
+export { HEAL_IDS, healRange, HEALS, healsAt, RAISING, SICKNESS } from './heals';
 export type { Healing, HealId, Raising } from './heals';
 export { CHARM_IDS, CHARMS, WARDS } from './charms';
 export type { CharmId, Enchantment } from './charms';

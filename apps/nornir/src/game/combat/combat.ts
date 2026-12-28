@@ -93,7 +93,7 @@ import {
   weaponSeconds,
 } from '../rules';
 import type { Avoided, Guard, SwingAccount, SwingSpec } from '../rules';
-import { CARES, PLAIN } from '../classes';
+import { CARES, PLAIN, SICKNESS } from '../classes';
 import type { Care, LineStyle, LineStyleId, Spell, SpellId } from '../classes';
 import { Casting } from './casting';
 import type { Cast } from './casting';
@@ -271,6 +271,8 @@ export class Fighter {
   dealt = 1;
   taken = 1;
   haste = 0;
+  /** One who was raised is sick until then (s): what it does is worth less (WP-2.218). */
+  sickUntil = -Infinity;
   /** Every hit it lands is a critical one (D-1040). */
   critical = false;
   /** What the shape it is in multiplies its weapon's blow by, and no ability's part of a hit. */
@@ -569,7 +571,7 @@ export class Combat {
   private spellStrikes(from: Fighter, to: Fighter, points: number, spell: Spell): void {
     this.fought(from, to);
     if (to.spec.retaliates && to.target === null) this.setTarget(to, from.id, 'retaliate');
-    const amount = Math.round(points * from.dealt * to.taken);
+    const amount = Math.round(points * from.dealt * this.worth(from) * to.taken);
     // What comes back is of the health it took and no more.
     const took = Math.min(amount, to.health);
     this.casting.struck(to, from);
@@ -603,7 +605,8 @@ export class Combat {
   /** A heal ends at whom it is for. One that heals nobody gives back half its mana, or its wait. */
   private heals(from: Fighter, to: Fighter, spell: Spell, draw: number): void {
     const { to: whom, points, share = 0 } = spell.heals!;
-    const amount = points ? points[0] + draw * (points[1] - points[0]) : share * from.full;
+    const full = points ? points[0] + draw * (points[1] - points[0]) : share * from.full;
+    const amount = full * this.worth(from);
     const group =
       whom === 'one' ? [to] : [...this.fighters.values()].filter((f) => this.near(from, f, spell));
     const each =
@@ -613,6 +616,11 @@ export class Combat {
     if (healed) return;
     if (spell.cast === 0) from.spellAt.delete(spell.id);
     else if (whom === 'one') from.mana += Math.floor(spell.mana / 2);
+  }
+
+  /** What the blows, the spells and the heals of a fighter are worth (0 to 1). */
+  worth(f: Fighter): number {
+    return f.sickUntil > this.time ? 1 - SICKNESS.less : 1;
   }
 
   /** Whether `f` is of the healer's group: itself, or a friend its spell reaches. */
@@ -1174,6 +1182,10 @@ export class Combat {
     f.dealt = f.taken = 1;
     f.haste = 0;
     Object.assign(f, NO_SHAPE);
+    const sick = raised && (f.spec.level ?? PLAIN.level) >= SICKNESS.from;
+    f.sickUntil = sick
+      ? this.time + SICKNESS.lasts * (health === 1 ? SICKNESS.full : 1)
+      : -Infinity;
     const from = raised && { by: raised.by, spell: raised.spell };
     this.emit({ type: 'revive', time: this.time, id, ...from });
   }
@@ -1527,7 +1539,7 @@ export class Combat {
     const factor = from.critical ? criticalFactor(this.rolls.nextFloat()) : 1;
     const over = to.charmed.over(this.time);
     const armor = armorFactor(to.spec.guard?.armor, from.spec.level ?? PLAIN.level, over);
-    const all = factor * from.dealt * to.taken * armor * this.left(from, swing);
+    const all = factor * from.dealt * this.worth(from) * to.taken * armor * this.left(from, swing);
     const scaled = (points: number) => Math.round(points * all);
     const line = style?.line;
     this.damage(

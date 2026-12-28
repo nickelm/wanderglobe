@@ -4033,7 +4033,7 @@ _By Niklas's words of 2026-12-28: "Spear swing speed depends on the actual weapo
 - **A weapon's own speed** (D-1346). Every weapon found has a speed drawn from its kind's range, a spear 3.9 to 5.4 s; the plain spear swings every 4.7 s. Damage a second stays the same. Gear may take up to 10% off a swing; no item is made with it yet.
 - **Seven heals, one version of each** (D-1282): small, plain and great for one; one for the group; one spread over it, the most hurt first; and two at once, every 10 and 15 min, that cost nothing. Points, mana, times and ranks are straight lines through the versions of the maker's Healer page. Where the page has a base spell and a stronger one of the line for the same use, one button holds both.
 - **The original's rules.** A heal gives a quarter to one and a quarter of its figure, the least rising with the rank in _Healing_. No attribute adds to it; piety gives mana. Half of what is healed goes as anger to each foe that is angry at the healed one. A heal that heals nobody gives half its mana back, one at once its wait.
-- **Raising** from level 10: a fallen friend stands up with 10 to 100% of its health by the rank, for half the healer's mana (D-1348).
+- **Resurrection** from level 10: a fallen friend stands up with 10 to 100% of its health by the rank, for half the healer's mana (D-1348), and is sick: 30% less effect for 60 s, for 30 s when it came back whole (D-1349). No heal reaches one who is down.
 - **Whom.** The more hurt of the player and the friend, while the foe stays the target (D-1347).
 - **Page.** The helare's bar: 1 to 4 and 6 to 9; the class now starts with _Healing_ trained. `?friend=` puts the friend beside the player; before, it stood far off.
 - **Sources.** Rules and figures only were read in OpenDAoC (GPL v3); no code or text of it is here.
@@ -4046,7 +4046,7 @@ _By Niklas's words of 2026-12-28: "Spear swing speed depends on the actual weapo
 
 - **What the fights show.** Healing keeps the friend up, and the friend alone kills slowly: against two draugar 9, 23 and 32 of the 40 were unfinished after 150 s. Against two bärsärkar the healing pair wins only 3, 8 and 9 of 40, since the healer's anger turns a foe on it. The scripted helare does not strike between heals, step back or use the group's heals.
 - **Files.** `src/game/classes/heals.ts`, `spells.ts`, `src/game/combat/heals.ts`, `casting.ts`, `combat.ts`, `src/game/rules/swing.ts`, `src/game/items/`, `src/game/foes/foes.ts`, `src/app/proving/`; `tests/heals.test.ts`, `tests/rules.test.ts`, `tests/items.test.ts`.
-- **Look at.** `proving.html?class=priest&level=30&friend=huskarl&foes=draug`: heal with 1 to 4, and _Raise_ (9) when the friend falls.
+- **Look at.** `proving.html?class=priest&level=30&friend=huskarl&foes=draug`: heal with 1 to 4, and _Resurrect_ (9) when the friend falls.
 - **Left out.** The besvärjare's giving of its own health, and all strengthening (WP-2.219); a window of the party (part I).
 - **Known gaps.** Not seen in motion on a GPU or a phone.
 

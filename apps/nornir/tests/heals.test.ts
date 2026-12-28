@@ -246,6 +246,26 @@ describe('raising', () => {
     });
   });
 
+  it('leaves one sick for 60 s, for 30 when raised whole, and not at all below level 6', () => {
+    const { c, friend, run } = ward();
+    const raise = (health: number) => {
+      c.hurt(friend.id, 1e6);
+      c.revive(friend.id, { by: 'player', spell: 'raise', health, mana: 0 });
+      return friend.sickUntil - c.time;
+    };
+    expect(raise(0.5)).toBe(60);
+    expect(c.worth(friend)).toBeCloseTo(0.7, 9);
+    expect(raise(1)).toBe(30);
+    run(30.1);
+    expect(c.worth(friend)).toBe(1);
+    raise(0.5);
+    c.revive(friend.id);
+    expect(c.worth(friend)).toBe(1);
+    (friend.spec as { level: number }).level = 5;
+    raise(0.5);
+    expect(c.worth(friend)).toBe(1);
+  });
+
   it('gives more by the rank, and comes at level 10', () => {
     const at = (level: number) =>
       healsOf({ ...HEALER, level }).find((s) => s.id === 'raise')?.raises;

@@ -458,12 +458,13 @@ export class FightHud {
 
     const friend = this.friend === null ? undefined : c.fighters.get(this.friend);
     this.friendLine.hidden = !friend;
+    const sick = (friend?.sickUntil ?? 0) - c.time;
     if (friend)
       setText(
         this.friendLine,
         friend.dead
           ? 'Friend: fallen'
-          : `Friend: ${friend.name} ${Math.ceil((100 * friend.health) / friend.full)}%`,
+          : `Friend: ${friend.name} ${Math.ceil((100 * friend.health) / friend.full)}%${sick > 0 ? `, sick ${Math.ceil(sick)} s` : ''}`,
       );
     for (const [care, b] of this.cares) {
       b.el.hidden = !friend || !me.spec.cares?.[care];
