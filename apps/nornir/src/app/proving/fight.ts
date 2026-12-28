@@ -29,6 +29,7 @@ import {
   CARES,
   caresAt,
   charmsOf,
+  concentrationFor,
   guardOf,
   healsOf,
   manaOf,
@@ -37,6 +38,8 @@ import {
   quickCastAt,
   shotsOf,
   spellsOf,
+  strengthsOf,
+  tending,
   stylesOf,
   surgeAt,
 } from '../../game/classes';
@@ -151,6 +154,8 @@ export class ProvingFight {
         swap: () => this.asked.push(() => this.onSwap?.()),
         quick: () => this.asked.push(() => this.combat.quicken(PLAYER)),
         surge: () => this.asked.push(() => this.combat.surge(PLAYER)),
+        strengthen: () => this.asked.push(() => (this.hud.giving = !this.hud.giving)),
+        rally: () => this.asked.push(() => this.rally()),
         care: (c) => this.asked.push(() => this.combat.care(PLAYER, c, this.hud.friend)),
         ability: (a) => this.asked.push(() => this.combat.use(PLAYER, a)),
         tab: () => this.asked.push(() => this.combat.tab(PLAYER)),
@@ -191,8 +196,14 @@ export class ProvingFight {
     };
     this.combat.protect(PLAYER, guardOf(of, worn), of.level);
     this.combat.teach(PLAYER, stylesOf(of, worn), caresAt(of), surgeAt(of));
-    const spells = [...spellsOf(of), ...shotsOf(of, held), ...charmsOf(of), ...healsOf(of)];
-    this.combat.learn(PLAYER, spells, manaOf(of), quickCastAt(of));
+    const spells = [
+      ...spellsOf(of),
+      ...shotsOf(of, held),
+      ...charmsOf(of),
+      ...healsOf(of),
+      ...strengthsOf(of),
+    ];
+    this.combat.learn(PLAYER, spells, manaOf(of), quickCastAt(of), concentrationFor(of));
     this.hud.other = of.class !== 'archer' ? null : held[0] === 'bow' ? 'Spear' : 'Bow';
     this.hud.bare = held.length === 0;
     this.hud.setClass(of);
@@ -209,6 +220,23 @@ export class ProvingFight {
   private spell(i: number): void {
     const spell = placed(this.combat.get(PLAYER).spec.spells)[i];
     if (spell) this.combat.cast(PLAYER, spell.id, this.hud.mended(spell));
+  }
+
+  /** Haste for the group, or the chant for the road. */
+  private rally(): void {
+    const spell = this.hud.rallying();
+    if (spell) this.combat.cast(PLAYER, spell.id);
+  }
+
+  /** The next strengthening that is wanting, until none is, or something ends the round. */
+  private give(): void {
+    const me = this.combat.get(PLAYER);
+    if (!this.hud.giving || me.casting) return;
+    const next = this.hud.wanting();
+    const waits = next && this.combat.checkSpell(PLAYER, next.spell.id, next.friend)?.reason;
+    // Between two casts it stands still for a moment.
+    if (waits === 'moving' && me.velocity.length() < 0.1) return;
+    this.hud.giving = next !== null && this.combat.cast(PLAYER, next.spell.id, next.friend);
   }
 
   /** Casts what a place for charms offers. */
@@ -279,8 +307,10 @@ export class ProvingFight {
       for (const [key, ability] of ABILITY_KEYS)
         if (pressed.has(key)) this.combat.use(PLAYER, ability);
     // Where whoever has a shield has its cares for a friend.
-    if (spells?.length)
+    if (spells?.length && !tending(spells))
       CARE_KEYS.forEach((key, i) => pressed.has(key) && this.charm(CHARM_SLOTS[i]));
+    if (pressed.has('ability10')) this.hud.giving = !this.hud.giving;
+    if (pressed.has('ability11')) this.rally();
     if (this.hud.other && pressed.has('ability6')) this.onSwap?.();
     if (this.hud.friend !== null)
       CARES.forEach((care, i) => {
@@ -289,6 +319,7 @@ export class ProvingFight {
       });
     if (pressed.has('ability9') && this.combat.get(PLAYER).spec.surge) this.combat.surge(PLAYER);
     for (const ask of this.asked.splice(0)) ask();
+    this.give();
     this.combat.step(dt);
     const me = this.combat.get(PLAYER);
     c.pace = me.dead ? 1 : me.speedFactor(this.combat.time);

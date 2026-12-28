@@ -15,8 +15,20 @@ import type { Build } from './build';
 import { CHARMS, charmsAt } from './charms';
 import type { CharmId, Enchantment } from './charms';
 import { ranksAt } from './guard';
-import { HEAL_IDS, HEALS, healsAt, isHealer, RAISING } from './heals';
+import {
+  GIVING,
+  givingAt,
+  HEAL_IDS,
+  HEALS,
+  healsAt,
+  isHealer,
+  RAISING,
+  RESTORING,
+  restores,
+} from './heals';
 import type { Healing, HealId, Raising } from './heals';
+import { concentrationOf, STRENGTHS, strengthsAt } from './strengths';
+import type { StrengthId } from './strengths';
 import { checkLevel, LEVELS } from './levels';
 import type { LineId } from './lines';
 import { CLASSES } from './sheets';
@@ -28,7 +40,7 @@ export type StrikeId =
   'shardStrike' | 'shardBolt' | 'heavyStrike' | 'greatBolt' | 'slowingStrike' | 'drain';
 /** And the archer's shots (`shots.ts`). */
 export type ShotId = 'shot' | 'closeShot' | 'powerShot' | 'longShot';
-export type SpellId = StrikeId | CharmId | ShotId | HealId;
+export type SpellId = StrikeId | CharmId | ShotId | HealId | StrengthId | 'giveHealth';
 interface SpellRule {
   name: string;
   /** Seconds to cast it before dexterity. */
@@ -61,6 +73,9 @@ export const CASTING = {
   /** How far a heal goes, and how near a friend has to be for the group's (m): a third farther. */
   heals: 40,
   raises: 30,
+  /** And a strengthening (m); one that is held is felt so far from whoever holds it, as in OpenDAoC. */
+  strengthens: 30,
+  holds: 100,
   /** Dexterity over `plain` takes 1/`per` a point off a cast; over `most` no more. */
   dexterity: { plain: 60, per: 600, most: 390 },
   /** Mana: so much a level, and a point for each point of intelligence, or of a helare's piety, over `plain`. */
@@ -159,10 +174,15 @@ export const spellName = (id: SpellId): string =>
       ? SHOTS[id as ShotId].name
       : id in HEALS
         ? HEALS[id as HealId].name
-        : CHARMS[id as CharmId].name;
+        : id in STRENGTHS
+          ? STRENGTHS[id as StrengthId].name
+          : id === GIVING.id
+            ? GIVING.name
+            : CHARMS[id as CharmId].name;
 /** Whether an id is a spell's. */
 export const isSpell = (id: string): id is SpellId =>
-  [SPELLS, CHARMS, SHOTS, HEALS].some((all) => Object.hasOwn(all, id));
+  id === GIVING.id ||
+  [SPELLS, CHARMS, SHOTS, HEALS, STRENGTHS].some((all) => Object.hasOwn(all, id));
 
 /** The share of its time a cast takes with that much dexterity. */
 export function dexterityFactor(dexterity: number): number {
@@ -217,10 +237,44 @@ export function charmsOf(of: Build): Spell[] {
   });
 }
 
-/** And a helare's heals (WP-2.218). */
+/** And what makes a friend stronger (WP-2.219). */
+export function strengthsOf(of: Build): Spell[] {
+  const quick = dexterityFactor(build(of).attributes.dexterity);
+  return strengthsAt(of, manaOf(of)).map(({ self, ...spell }) => ({
+    ...spell,
+    cast: spell.cast * quick,
+    range: CASTING.strengthens,
+    ...(self || spell.does.group ? { own: true } : {}),
+  }));
+}
+
+/** How much one can hold at once (WP-2.219); nothing for whoever has nothing to hold. */
+export const concentrationFor = (of: Build): number =>
+  strengthsAt(of, 0).some((s) => s.does.holds)
+    ? concentrationOf(of.level, build(of).attributes.piety)
+    : 0;
+
+/** Whether these are the spells of one who heals. */
+export const tending = (spells: readonly Spell[] = []): boolean =>
+  spells.some((s) => s.id === 'smallHeal');
+
+/** And a helare's heals (WP-2.218), or what a besvärjare has of a healer's: the gift of its own health, or raising. */
 export function healsOf(of: Build): Spell[] {
   const quick = dexterityFactor(build(of).attributes.dexterity);
+  const gift = givingAt(of);
+  if (gift) return [{ ...gift, cast: gift.cast * quick, range: CASTING.heals }];
   const mana = manaOf(of);
+  if (restores(of))
+    return [
+      {
+        id: 'raise',
+        name: HEALS.raise.name,
+        cast: RAISING.cast * quick,
+        mana: Math.round(RAISING.mana * mana),
+        range: CASTING.raises,
+        raises: RESTORING.at,
+      },
+    ];
   return healsAt(of).map((heal) => ({
     ...heal,
     cast: heal.cast * quick,
@@ -235,8 +289,8 @@ export function healsOf(of: Build): Spell[] {
  * they come, and each heal in its own place.
  */
 export function placed(spells: readonly Spell[] = []): (Spell | undefined)[] {
-  if (spells.some((s) => s.heals)) return HEAL_IDS.map((id) => spells.find((s) => s.id === id));
-  return spells.filter((s) => s.damage);
+  if (tending(spells)) return HEAL_IDS.map((id) => spells.find((s) => s.id === id));
+  return spells.filter((s) => s.damage || s.heals || s.raises);
 }
 
 /** The most mana one has: none for who has no spell. */

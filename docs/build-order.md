@@ -4050,6 +4050,31 @@ _By Niklas's words of 2026-12-28: "Spear swing speed depends on the actual weapo
 - **Left out.** The besvärjare's giving of its own health, and all strengthening (WP-2.219); a window of the party (part I).
 - **Known gaps.** Not seen in motion on a GPU or a phone.
 
+### WP-2.219 The strengthening spells
+
+_P-066, part F, its second half; on the game track, after WP-2.218 (Niklas, 2026-12-28: "Sign off on WP-2.218, merge to main and proceed")._
+
+**Built 2026-12-28; signed off 2026-12-28.**
+
+- **The helare's base ones**, by the level: armor, strength, constitution and dexterity, for a friend or itself. **Its line's**, by the rank in _Strengthening_: haste and more armor for a friend; for itself alone strength with constitution, more damage a second, and thorns that hurt whoever strikes it. In _Frid_: haste for the whole group, 20 s; and by the level the chant for the road.
+- **Concentration** holds most of them, without mana and without end: 4.4 a level and 1.4 for each point of piety over 50. At level 50 that is 297, and all of them on one friend take 127. They end as their caster falls, and are not felt more than 100 m from it.
+- **The runristare's keen edge**, in _Strikes_ from rank 5: more damage a second for 10 min, for the whole group from rank 33. A second edge on the same fighter counts by half.
+- **The besvärjare** gives a friend its own health in _Binding_ from rank 11: twice what it loses. In _Companion_ from rank 23 it raises the fallen with a tenth of their health.
+- **The figures** are straight lines through the versions of the maker's pages, within 5% or a point; the ends of the buffs, the concentration and the edge's share by the swing are OpenDAoC's. Each is one version that grows (D-1282).
+- **What they change**: blows, chances to evade and parry, armor, full health, swing speed, the time of a cast.
+- **Page.** _Buffs_ (0) gives what is wanting, one after another, the friend first (D-1355); it shows the concentration in use. The minus key casts the group's haste in a fight and the travel chant outside one. A sign counts what strengthens a fighter.
+- **Measured** in 40 fights each: a huskarl friend and a helare against two foes at night. The helare gives what it has before the fight and then heals.
+
+| Won of 40, levels 10, 30, 50 | No buffs   | Base ones, trained in _Healing_ | All, trained in _Strengthening_ |
+| ---------------------------- | ---------- | ------------------------------- | ------------------------------- |
+| Two draugar                  | 15, 16, 20 | 21, 25, 35                      | 17, 25, 38                      |
+| Two bärsärkar                | 1, 0, 1    | 4, 3, 7                         | 1, 8, 14                        |
+
+- **Files.** `src/game/classes/strengths.ts`, `heals.ts`, `spells.ts`, `src/game/combat/strengths.ts`, `charms.ts`, `combat.ts`, `casting.ts`, `src/game/foes/foes.ts`, `src/app/proving/`; `tests/strengths.test.ts`.
+- **Look at.** `proving.html?class=priest&level=30&line=strengthening&friend=huskarl`: press 0 and stand still. `?class=mage&level=35&line=strikes&friend=huskarl`: 0 for the edge on both.
+- **Left out.** The group's resistances, until there are resistances; choosing one buff for one friend, until there is a group window (P-070).
+- **Known gaps.** Not seen in motion on a GPU or a phone.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
@@ -4142,7 +4167,7 @@ World track, after WP-2.209. Lanes, a market, granaries and walls; the pack serv
 
 - **First half, built** (2026-12-28, merged behind the switch). The houses stand on the world's ground behind a switch (now `CityLayer.earthen`; `EARTHEN=1` in `tools/render.preview.ts`, `PACK=earthen-courts SET=ground` in `tools/grownShots.preview.ts` for the cameras; `?earthen` in the browser). One dust per settlement, from its own ground, over lanes, squares, yards, court floors, walls' feet and drifts; dry cover from the plan.
 - **Two kits at once, built** (2026-12-28, merged behind the switch). `GrownLayer` holds a kit per pack, each loaded with the first settlement that needs it, so a northern and an earthen settlement in view together draw with their own parts, material and textures (`BESIDE=earthen-courts` in `tools/grownKit.preview.ts`). `?earthen` switches the pack on in the browser. Dust on the ground and at walls' feet takes level ground's light, drifts are rounder, and the plan's stones take the dust's color.
-- **The town layouts, built** (2026-12-28, waits for review; D-1309, D-1310, D-1356). A web of narrow bent lanes with dead ends, houses wall to wall round courts, a market with stalls, granaries, wells and cisterns; loose hamlets and villages. A town wall of earth with gates round every city and half of the towns; retaining walls of mud. Palms and thorn trees in courts and by water. `earthenAt` (`grown/dryLands.ts`) chooses the pack by style, biome and moisture, behind `EARTHEN_BY_DEFAULT`, which stays off until sign-off. No road near an earthen town is paved. `PACK=earthen-courts tools/grownWalk.preview.ts` walks to every door, court, stair and ladder; `SET=town` in `tools/grownShots.preview.ts` lays out the cameras. No walk on top of the wall. Seed 4 has no city in the dry lands.
+- **The town layouts, built** (signed off 2026-12-28, behind the switch; D-1309, D-1310, D-1356). A web of narrow bent lanes with dead ends, houses wall to wall round courts, a market with stalls, granaries, wells and cisterns; loose hamlets and villages. A town wall of earth with gates round every city and half of the towns; retaining walls of mud. Palms and thorn trees in courts and by water. `earthenAt` (`grown/dryLands.ts`) chooses the pack by style, biome and moisture, behind `EARTHEN_BY_DEFAULT`, which stays off until sign-off. No road near an earthen town is paved. `PACK=earthen-courts tools/grownWalk.preview.ts` walks to every door, court, stair and ladder; `SET=town` in `tools/grownShots.preview.ts` lays out the cameras. No walk on top of the wall. Seed 4 has no city in the dry lands.
 - **Left.** Two doors and a ladder no walk reaches, of some 3,200 and 2,700 doors (Kel's guildhall, a farmhouse in Cobrebano). A city's open ground (D-1357). A town's middle shows grass until its ground tile has loaded. A savanna settlement can stand in dense forest (Shularashtai on seed 3), which the biome does not tell.
 
 _Done when_ house and ground read as one place at eye height, with pictures in the world itself, and a hamlet, a village, a town and a city of it stand on seeds 3 and 4, every door can be reached, and northern plans are unchanged.

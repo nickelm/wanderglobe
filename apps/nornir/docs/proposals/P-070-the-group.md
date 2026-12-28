@@ -1,6 +1,6 @@
 # P-070: The group
 
-Status: open
+Status: in build order
 Date: 2026-12-28
 Origin: Niklas, 2026-12-28 (below); builds on P-027 (D-163, D-166, D-194, D-198), P-066 (part D, guard, protect and intercept) and D-1347
 Phase: 2 for the fight on the proving ground; 5 for recruiting, with the population (P-027, package 15)
@@ -87,4 +87,4 @@ The general idea: **a group's behavior is data that does not know who runs it.**
 
 ## Decision
 
-Open.
+Accepted as recommended (Niklas, 2026-12-28): five with the player, the level of the hero one plays, only the followed may be taken over, and members come within 5 min out of sight (D-1350 to D-1354). Package 1 is the next on the game track. The paragraph _Groups_ of `design.md` still has D-198's wording; its change waits for his word.

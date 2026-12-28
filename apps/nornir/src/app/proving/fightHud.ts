@@ -28,12 +28,13 @@
  * - **A fall.** _You have fallen_ and a _Rise_ button.
  */
 import type { Vec3d } from '@nickelm/wanderglobe/core';
-import { CARES, placed } from '../../game/classes';
+import { CARES, placed, tending } from '../../game/classes';
 import type { Care } from '../../game/classes';
 import {
   ABILITY_IDS,
   CHARM_SLOTS,
   charmOffered,
+  wanting,
   isAvoided,
   isStyle,
   SPELL_COLORS,
@@ -50,6 +51,7 @@ import type {
   StyleSlot,
   SwingState,
   Undone,
+  Wanting,
 } from '../../game/combat';
 import {
   abilityLook,
@@ -77,6 +79,10 @@ export interface HudActions {
   quick(): void;
   /** Takes the other weapon in hand. */
   swap(): void;
+  /** Gives the strengthenings that are wanting, one after another, or leaves off (WP-2.219). */
+  strengthen(): void;
+  /** Casts what a helare has for the whole group: haste for a fight, or the chant for the road. */
+  rally(): void;
   /** Casts what a place for charms offers (WP-2.213). */
   charm(slot: CharmSlot): void;
   /** Begins the bärsärk's _Charge_. */
@@ -185,6 +191,10 @@ export class FightHud {
   private readonly spells: AbilityButton[] = [];
   private readonly quick: AbilityButton;
   private readonly swap: AbilityButton;
+  private readonly strength: AbilityButton;
+  private readonly rally: AbilityButton;
+  /** Whether the player gives the strengthenings that are wanting, one after another. */
+  giving = false;
   /** The weapon the player may change to, for who has two; null for who has not. */
   other: string | null = null;
   private readonly cares = new Map<Care, AbilityButton>();
@@ -292,6 +302,9 @@ export class FightHud {
       this.cares.set(care, b);
       bar.appendChild(b.el);
     });
+    this.strength = new AbilityButton('0', 'Buffs', () => actions.strengthen());
+    this.rally = new AbilityButton('−', '', () => actions.rally());
+    bar.append(this.strength.el, this.rally.el);
     this.surge = new AbilityButton('9', 'Charge', () => actions.surge());
     bar.appendChild(this.surge.el);
     const tab = new AbilityButton('Tab', 'Target', () => actions.tab());
@@ -345,6 +358,10 @@ export class FightHud {
           const { time, id, target, amount } = e;
           const critical = e.critical === true;
           const kind = target === this.playerId ? 'hurt' : id === this.playerId ? 'dealt' : 'other';
+          if (e.spell === 'keenEdge') {
+            this.under(target, `+${amount}`, SPELL_COLORS.keenEdge.body);
+            break;
+          }
           const w = hitWords(e, this.combat);
           this.float(
             target,
@@ -502,6 +519,7 @@ export class FightHud {
     const known = placed(me.spec.spells);
     const casts = known.length > 0;
     this.showCharms(me, t);
+    this.showStrengths(me);
     this.showCasting(me, known);
     const lines = c.styles === 'lines' || casts;
     for (const [slot, b] of this.slots) {
@@ -556,8 +574,8 @@ export class FightHud {
    * Whom a heal for one goes to: the friend at the player's side where that is the more hurt of the
    * two, null for the player (D-1347); one that raises to the friend. So it is there are frames of a party to choose in.
    */
-  mended({ raises }: Spell): string | null {
-    if (raises) return this.friend;
+  mended({ raises, heals }: Spell): string | null {
+    if (raises || heals?.own) return this.friend;
     const friend = this.friend === null ? undefined : this.combat.fighters.get(this.friend);
     if (!friend || friend.dead) return null;
     const me = this.combat.get(this.playerId);
@@ -569,8 +587,9 @@ export class FightHud {
     const { combat: c, playerId } = this;
     for (const [slot, b] of this.charms) {
       const spell = charmOffered(me, target, slot, c.time);
-      b.el.hidden = !spell;
-      if (!spell) continue;
+      // A helare has the chant for the road beside its haste (`rallying`).
+      b.el.hidden = !spell || tending(me.spec.spells);
+      if (b.el.hidden || !spell) continue;
       b.name = spell.name;
       b.el.style.setProperty('--pg-style', SPELL_COLORS[spell.id].body);
       const look = spellLook(c, playerId, spell, b.key);
@@ -578,6 +597,52 @@ export class FightHud {
       b.show({ ...look, held: look.held || sung, badge: sung ? 'on' : look.badge });
       b.cooldown((me.spellAt.get(spell.id) ?? 0) - c.time, spell.waits ?? 1);
     }
+  }
+
+  /** What the button for the whole group casts now, null for who has none. */
+  rallying(): Spell | null {
+    const me = this.combat.get(this.playerId);
+    const { spells = [] } = me.spec;
+    if (!tending(spells)) return null;
+    const on = me.target === null ? null : this.combat.get(me.target);
+    const fights = me.inCombat || (on !== null && !on.dead);
+    const haste = spells.find((s) => s.id === 'groupHaste');
+    return (fights ? haste : undefined) ?? spells.find((s) => s.id === 'travel') ?? haste ?? null;
+  }
+
+  /** The strengthening that is wanting next, null for none. */
+  wanting(): Wanting | null {
+    const friend = this.friend === null ? undefined : this.combat.fighters.get(this.friend);
+    return wanting(this.combat.get(this.playerId), friend ? [friend] : [], this.combat.time);
+  }
+
+  private showStrengths(me: Fighter): void {
+    const { combat: c, playerId } = this;
+    const all = (me.spec.spells ?? []).filter((s) => s.does?.kind === 'strengthen');
+    const next = this.wanting();
+    this.strength.el.hidden = !all.some((s) => s.id !== 'groupHaste');
+    if (!this.strength.el.hidden) {
+      const most = me.spec.concentration ?? 0;
+      const look = next ? spellLook(c, playerId, next.spell, '0', next.friend) : null;
+      const to = next?.friend ? c.get(next.friend).name : 'yourself';
+      this.strength.el.style.setProperty('--pg-style', SPELL_COLORS.haste.body);
+      this.strength.show({
+        cost: most > 0 ? `${c.holding(playerId)}/${most}` : (look?.cost ?? ''),
+        held: this.giving,
+        badge: this.giving ? 'on' : next ? '' : 'all',
+        short: !next || look!.short,
+        out: look?.out ?? false,
+        title: look ? `${look.title} · on ${to}` : 'Nothing is wanting (0)',
+      });
+    }
+    const spell = this.rallying();
+    this.rally.el.hidden = !spell;
+    if (!spell) return;
+    this.rally.name = spell.name;
+    this.rally.el.style.setProperty('--pg-style', SPELL_COLORS[spell.id].body);
+    const look = spellLook(c, playerId, spell, '−');
+    const sung = me.charmed.chant?.spell.id === spell.id;
+    this.rally.show({ ...look, held: look.held || sung, badge: sung ? 'on' : look.badge });
   }
 
   /** The spells' buttons, _Quick Cast_, the mana and the cast under way (WP-2.206). */

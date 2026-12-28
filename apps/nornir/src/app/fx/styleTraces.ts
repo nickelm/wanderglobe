@@ -741,6 +741,8 @@ export class StyleTraces {
         break;
       }
       case 'hit':
+        // What strengthens a blow is in that blow.
+        if (e.spell === 'keenEdge') break;
         if (e.spell) this.spellLands(e.id, e.target, e.spell);
         else this.lands(e.id, e.target, e.ability);
         this.mark(e.id, e.target, e.critical === true);

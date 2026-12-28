@@ -15,6 +15,7 @@ import type { ArmorOver, Attributes } from '../rules';
 import type { Fighter } from './combat';
 import type { CombatEvent } from './events';
 import type { CombatNumbers } from './numbers';
+import { Strengths } from './strengths';
 
 /** What lies on a fighter by charms, each until when (s). */
 export class Charmed {
@@ -23,6 +24,8 @@ export class Charmed {
     dexterity: { points: 0, until: -Infinity },
   };
   armor: (ArmorOver & { until: number }) | null = null;
+  /** What makes it stronger (WP-2.219). */
+  readonly strengths = new Strengths();
   /** Until when a ward waits for a blow; -Infinity without one. */
   ward = -Infinity;
   /** The speed of a travel chant, or of its own burst, on it until then. */
@@ -30,22 +33,27 @@ export class Charmed {
   /** What it sings itself, and when that goes round again. */
   chant: { spell: Spell; at: number } | null = null;
 
-  /** The points its curses take from its attributes now; null for none. */
+  /** The points its curses take from its attributes now, less what strengthens them; null for none. */
   less(now: number): Partial<Attributes> | null {
     const of = (id: 'strength' | 'dexterity') =>
       now < this.curses[id].until ? this.curses[id].points : 0;
-    const [strength, dexterity] = [of('strength'), of('dexterity')];
+    const more = this.strengths.gifts;
+    const strength = of('strength') - (more.strength ?? 0);
+    const dexterity = of('dexterity') - (more.dexterity ?? 0);
     return strength || dexterity ? { strength, dexterity } : null;
   }
 
   over(now: number): ArmorOver | undefined {
-    return this.armor && now < this.armor.until ? this.armor : undefined;
+    const own = this.armor && now < this.armor.until ? this.armor : undefined;
+    const { armor: more } = this.strengths.gifts;
+    return more ? { factor: (own?.factor ?? 0) + more, absorbs: own?.absorbs ?? 0 } : own;
   }
 
   clear(): void {
     this.curses.strength = { points: 0, until: -Infinity };
     this.curses.dexterity = { points: 0, until: -Infinity };
     this.armor = this.chant = null;
+    this.strengths.drop(() => true);
     this.ward = this.travel.until = -Infinity;
   }
 }
@@ -76,7 +84,7 @@ export class Charms {
     const { time } = this.host;
     const does = spell.does!;
     if (this.sings(from, spell)) return this.silence(from);
-    if (to !== from) this.host.provoked(to, from);
+    if (this.host.hostile(from, to)) this.host.provoked(to, from);
     const { charmed } = to;
     switch (does.kind) {
       case 'curse': {
@@ -96,6 +104,12 @@ export class Charms {
       case 'armor':
         charmed.armor = { factor: does.factor, absorbs: does.absorbs, until: time + does.lasts };
         break;
+      case 'strengthen': {
+        const all = does.group ? [from, ...this.near(from)] : [to];
+        const took = all.filter((f) => f.charmed.strengths.lay(spell, from.id, time));
+        for (const f of took) this.tell(from, f, spell, true);
+        return;
+      }
       case 'ward':
       case 'travel':
         if (does.chant) {
@@ -113,6 +127,11 @@ export class Charms {
     const { charmed } = f;
     if (f.inCombat) charmed.travel.until = -Infinity;
     const { chant } = charmed;
+    const less = charmed.strengths.step(time, (by) => {
+      const g = this.host.fighters.get(by);
+      return !g || g.dead ? null : this.host.distance(f, g);
+    });
+    if (less) f.health = Math.min(f.health, f.full);
     if (!chant) return;
     const does = chant.spell.does as Chant;
     if (does.kind === 'travel' && f.inCombat) return this.silence(f);
@@ -140,6 +159,14 @@ export class Charms {
     if (charmed.chant && !f.spec.spells?.some((s) => s.id === charmed.chant!.spell.id))
       this.silence(f);
     if (!has('ward')) charmed.ward = -Infinity;
+    // What it gave and cannot give any more, on whoever has it.
+    for (const g of this.host.fighters.values())
+      if (
+        g.charmed.strengths.drop(
+          (h) => h.by === f.id && !f.spec.spells?.some((s) => s.id === h.spell.id),
+        )
+      )
+        g.health = Math.min(g.health, g.full);
   }
 
   silence(f: Fighter): void {
@@ -150,16 +177,22 @@ export class Charms {
     this.tell(f, f, chant.spell, false);
   }
 
-  /** A ward or a chant takes hold of its caster, and of the friends it goes to. */
-  private reach(from: Fighter, does: Chant): void {
+  /** The friends near one. */
+  private near(from: Fighter): Fighter[] {
     const { host } = this;
-    const near = [...host.fighters.values()].filter(
+    return [...host.fighters.values()].filter(
       (f) =>
         f !== from &&
         !f.dead &&
         f.spec.side === from.spec.side &&
         host.distance(f, from) <= host.n.casting.friends,
     );
+  }
+
+  /** A ward or a chant takes hold of its caster, and of the friends it goes to. */
+  private reach(from: Fighter, does: Chant): void {
+    const { host } = this;
+    const near = this.near(from);
     if (does.kind === 'travel') {
       // A little longer than until the next, so that it never lapses between two.
       const until = host.time + does.chant.every + 1;
@@ -191,9 +224,11 @@ export class Charms {
 
 /** What an interface offers in one place of its bar: the curses, one's own armor and ward, the chant for the road. */
 export const CHARM_SLOTS = ['curse', 'ward', 'travel'] as const;
+/** All but what strengthens, which has places of its own (`strengths.ts`). */
+type Lone = Exclude<Enchantment, { kind: 'strengthen' }>;
 export type CharmSlot = (typeof CHARM_SLOTS)[number];
 
-const SLOT_OF: Readonly<Record<Enchantment['kind'], CharmSlot>> = {
+const SLOT_OF: Readonly<Record<Exclude<Enchantment['kind'], 'strengthen'>, CharmSlot>> = {
   curse: 'curse',
   sloth: 'curse',
   armor: 'ward',
@@ -203,7 +238,7 @@ const SLOT_OF: Readonly<Record<Enchantment['kind'], CharmSlot>> = {
 };
 
 /** Until when a spell's own charm lies on whom it is for (s); -Infinity where it does not. */
-export function charmUntil(on: Fighter | null, does: Enchantment): number {
+export function charmUntil(on: Fighter | null, does: Lone): number {
   if (!on) return -Infinity;
   switch (does.kind) {
     case 'curse':
@@ -232,8 +267,10 @@ export function charmOffered(
   slot: CharmSlot,
   now: number,
 ): Spell | null {
-  const all = (f.spec.spells ?? []).filter((s) => s.does && SLOT_OF[s.does.kind] === slot);
-  const until = (s: Spell) => Math.max(now, charmUntil(s.own ? f : target, s.does!));
+  const all = (f.spec.spells ?? []).filter(
+    (s) => s.does && s.does.kind !== 'strengthen' && SLOT_OF[s.does.kind] === slot,
+  );
+  const until = (s: Spell) => Math.max(now, charmUntil(s.own ? f : target, s.does as Lone));
   // A chant that is on comes first of those that lie there.
   const ends = (s: Spell) => (until(s) === Infinity ? 0 : until(s));
   const waits = (s: Spell) => (until(s) > now || (f.spellAt.get(s.id) ?? 0) > now ? 1 : 0);

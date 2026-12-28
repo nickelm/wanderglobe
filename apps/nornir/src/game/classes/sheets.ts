@@ -255,7 +255,8 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
       ability('strengthenCompanion', 'I', [5], 'Strengthens the companion', { line: 'companion' }),
       ability('slowSwing', 'E', [7], 'A slower swing for a foe', { line: 'binding' }),
       ability('burstRound', 'H', [8], 'A burst round itself', { line: 'binding' }),
-      ability('giveHealth', 'F', [11], 'Gives a friend its own health', { line: 'binding' }),
+      ability('raise', 'built', [23], 'Raises the fallen', { line: 'companion' }),
+      ability('giveHealth', 'built', [11], 'Gives a friend its own health', { line: 'binding' }),
       ability('quickCast', 'built', [LEVELS.classAt], 'One spell that nothing interrupts', {
         ours: true,
       }),
@@ -291,7 +292,7 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
         line: 'healing',
       }),
       ability('groupHeal', 'built', [16], 'Heals the group', { line: 'healing' }),
-      ability('groupHaste', 'F', [18], 'The group swings faster for 20 s', { line: 'frid' }),
+      ability('groupHaste', 'built', [18], 'The group swings faster for 20 s', { line: 'frid' }),
     ],
     departs: [],
   },

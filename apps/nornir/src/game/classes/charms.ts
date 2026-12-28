@@ -19,6 +19,7 @@ import { ranksAt } from './guard';
 import { checkLevel, LEVELS } from './levels';
 import type { LineId } from './lines';
 import type { ClassId } from './sheets';
+import type { Strengthening } from './strengths';
 
 export type CharmId =
   'weakness' | 'clumsiness' | 'sloth' | 'shardArmor' | 'ward' | 'travel' | 'burst';
@@ -36,7 +37,9 @@ export type Enchantment =
   /** This many times the speed, for all near, out of a fight. */
   | { kind: 'travel'; speed: number; chant: { every: number; mana: number } }
   /** This many times its own speed for a while, out of a fight (WP-2.214). */
-  | { kind: 'burst'; speed: number; lasts: number };
+  | { kind: 'burst'; speed: number; lasts: number }
+  /** One stronger, held or for a time (WP-2.219, `strengths.ts`). */
+  | Strengthening;
 
 /** A charm as one of a class and level casts it. */
 export interface Charm {
@@ -156,7 +159,7 @@ export const CHARMS: Readonly<Record<CharmId, CharmRule>> = {
   },
   travel: {
     name: 'Travel chant',
-    from: { mage: 5 },
+    from: { mage: 5, priest: 6 },
     of: (level) => ({
       cast: 3,
       mana: 0,
