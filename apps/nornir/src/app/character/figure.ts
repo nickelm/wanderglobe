@@ -559,6 +559,7 @@ export class CharacterFigure {
   private arm(): void {
     const { mainHand, offHand } = this.gear.items;
     this.drive.weaponClass = mainHand?.weaponClass ?? 'unarmed';
+    this.drive.thrusts = mainHand?.type === 'spear';
     const other = offHand && itemType(offHand.type)?.offHandClass;
     this.drive.offHand =
       other === 'shield' || other === 'focus' ? other : offHand?.weaponClass ? 'dual' : 'none';

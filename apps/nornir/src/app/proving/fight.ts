@@ -175,7 +175,7 @@ export class ProvingFight {
     this.combat.teach(PLAYER, stylesOf(of, worn), caresAt(of), surgeAt(of));
     const spells = [...spellsOf(of), ...shotsOf(of, held), ...charmsOf(of)];
     this.combat.learn(PLAYER, spells, manaOf(of), quickCastAt(of));
-    this.hud.other = of.class !== 'archer' ? null : held[0] === 'bow' ? 'Sword' : 'Bow';
+    this.hud.other = of.class !== 'archer' ? null : held[0] === 'bow' ? 'Spear' : 'Bow';
     this.hud.bare = held.length === 0;
     this.hud.setClass(of);
   }

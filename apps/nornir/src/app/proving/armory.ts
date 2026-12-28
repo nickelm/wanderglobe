@@ -31,6 +31,8 @@ export const ARMORY = [
   'tome',
   'sword.dagger',
   'mace.axe',
+  'mace.shield',
+  'spear',
 ] as const;
 const SEED = 1983;
 
@@ -67,10 +69,11 @@ export function armedWith(
       catalog,
       phonemeNameSource(SEED, 'proving'),
     );
-  const pair = pairOf(what);
+  const pair = pairOf(what) ?? (what === 'mace.shield' ? ['mace', 'shield'] : null);
   if (pair) {
     const [main, off] = pair.map((type, i) => make(type, `${what}/${i}`));
-    const held = main && equip(c.equipment, main, { people });
+    // Over a sword first, so that a quiver goes with its bow.
+    const held = main && equip(changed(c, { weapon: 'sword' }).equipment, main, { people });
     const both = held?.ok && off && equip(held.equipment, off, { slot: 'offHand', people });
     return both && both.ok ? { ...c, equipment: both.equipment } : null;
   }

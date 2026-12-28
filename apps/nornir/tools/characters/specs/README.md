@@ -18,6 +18,7 @@ writes a GLB for each family (the first word of a part's id) into `tools/out/cha
 | `hafted.json`   | heads and hafts of axes, maces, greataxes and mauls |
 | `bows.json`     | bow limbs and grips                                 |
 | `staves.json`   | staff shafts, heads and feet                        |
+| `spears.json`   | spear shafts and heads                              |
 | `shields.json`  | shield faces, bosses and rims                       |
 | `carried.json`  | tomes, orbs, quivers, packs                         |
 | `fittings.json` | clasps, buckles, pouches                            |

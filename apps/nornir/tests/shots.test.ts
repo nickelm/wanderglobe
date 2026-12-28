@@ -10,6 +10,7 @@ import {
   SHOT_IDS,
   SHOTS,
   shotsOf,
+  stylesOf,
 } from '../src/game/classes';
 import type { Build, ShotId } from '../src/game/classes';
 import { classSwing, COMBAT } from '../src/game/combat';
@@ -210,6 +211,43 @@ describe('an arrow', () => {
 });
 
 describe('a bågskytt up close', () => {
+  it('does not shoot while it is struck from near, however far it had drawn', () => {
+    const { waits } = COMBAT.casting.interrupted;
+    const struck = (after: number, ward = false, by: 'sword' | 'bow' = 'sword') => {
+      // The chance of an interruption is out of play (`CALM`): this is the rule's alone.
+      const a = duel({ far: 1.4 });
+      const { combat: c, foe } = a;
+      foe.spec.swing = { ...classSwing(['sword'], ARCHER), interval: 60 };
+      if (by === 'bow') c.learn('foe', shotsOf(ARCHER, ['bow']), 0);
+      if (ward) a.player.charmed.ward = c.time + 100;
+      expect(c.cast('player', 'powerShot')).toBe(true);
+      a.run(after);
+      c.select('foe', 'player');
+      if (by === 'bow') c.cast('foe', 'closeShot');
+      a.runUntil(8, () => a.events.some((e) => e.id === 'foe' && /hit|miss/.test(e.type)));
+      return a;
+    };
+    for (const after of [0.5, 4.5]) {
+      const a = struck(after);
+      expect(a.told('castEnd')[0]).toMatchObject({ id: 'player', how: 'struck' });
+      expect(a.combat.checkSpell('player', 'shot')).toMatchObject({ reason: 'interrupted' });
+      a.run(waits + DT);
+      expect(a.combat.checkSpell('player', 'shot')).toBeNull();
+    }
+    // A blow its ward turned did not hit it, and an arrow did not come from near.
+    expect(struck(0.5, true).player.casting).not.toBeNull();
+    expect(struck(0.5, false, 'bow').player.casting).not.toBeNull();
+  });
+
+  it('has the spear for that, with the spear’s styles', () => {
+    const worn = { weapons: ['spear'], shield: false } as const;
+    expect(stylesOf(ARCHER, worn).every((s) => s.id.startsWith('spear.'))).toBe(true);
+    expect(stylesOf(ARCHER, worn).length).toBeGreaterThan(5);
+    const [spear, sword] = [classSwing(['spear'], ARCHER), classSwing(['sword'], ARCHER)];
+    expect(spear.interval).toBeGreaterThan(sword.interval);
+    expect(spear.damage[1]).toBeGreaterThan(sword.damage[1]);
+  });
+
   it('swings no bow, and a sword as soon as that is in its hand', () => {
     const a = duel({ far: 1.4 });
     a.run(8);

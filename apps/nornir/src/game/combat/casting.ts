@@ -144,9 +144,18 @@ export class Casting {
     return true;
   }
 
-  /** A blow of `by` was struck at a fighter, whatever came of it: it may lose its cast. */
-  struck(f: Fighter, by: Fighter): void {
+  /**
+   * A blow of `by` was struck at a fighter, whatever came of it: it may lose its cast. `near` is one
+   * that hit, by no arrow and no spell.
+   */
+  struck(f: Fighter, by: Fighter, near = false): void {
     const { casting } = f;
+    // One with a bow who is hit from near does not shoot (Niklas, 2026-12-28; D-1345).
+    if (near && !f.dead && f.spec.spells?.some((s) => s.shot)) {
+      f.castAt = Math.max(f.castAt, this.host.time + this.host.n.casting.interrupted.waits);
+      this.stop(f, 'struck');
+      return;
+    }
     if (!casting || casting.quick || f.dead) return;
     const { chance, level, waits, half } = this.host.n.casting.interrupted;
     const over = (by.spec.level ?? PLAIN.level) - (f.spec.level ?? PLAIN.level);

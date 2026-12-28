@@ -280,6 +280,10 @@ A style grows with its line, and training steadies and strengthens a blow (WP-2.
 
 **Part E, as built, the shots** (WP-2.214). Four shots and a burst of running, each one version that grows (D-1282), by the maker's Hunter page. A shot is a blow of the bow with the shot's points on top, cast as a spell is; a shield may block it, and nothing evades or parries it. The bow is not swung: up close the bågskytt shoots on or takes its sword. How the bow's own damage enters is ours (D-1340).
 
+**The bågskytt up close** (WP-2.217). A melee hit ends a shot and none begins for 3 s (Niklas, 2026-12-28); the spear is in the game.
+
+**After the seven.** Niklas, 2026-12-28: once every class can be tried on the proving ground, the classes of the original's other two realms come, a reduced number of them. Their archers differ up close: sword and shield, or two weapons, where the bågskytt has the spear. Which classes is open.
+
 A, B, C and D finish the huskarl and the bärsärk; E, F and G the helare; H the runristare; I the besvärjare; J the bågskytt; K the lönnmördare. After every step there is one more class that can be played whole, and the first three steps give the trinity of D-053.
 
 **How a class is checked.** Its sheet is a table in the code. Tests check that every line follows the pattern, that each thing in a sheet has its rule, and that the class's points reach what the sheet promises. Then headless fights, 80 for each case as so far: alone against one foe of its level, and in a group of three.
