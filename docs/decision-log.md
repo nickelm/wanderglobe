@@ -8396,6 +8396,10 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Question.** A history moves every town and road and leaves the land alone, so the world track's review places in towns would show empty fields. **Today.** An entry of `reviewPlaces.json` may say `settled`: `any` for the land (53 of the 137), `given` for a place of the history's world; without it the entry needs the engine's own towns. The Places list shows those that hold in the open world and links to the other one with the count of what it has. A benchmark path says the same with `given`. **Recommendation.** Keep. A package of the world track that shows a town gives its places as before and adds `history=0` to an address it quotes.
 
+### D-1339 · 2026-12-28 · holds · Three realms after Albion, Midgard and Hibernia, and neutral factions beside them
+
+**Decision.** Three realms are in conflict in every world, modeled on the original's Albion, Midgard and Hibernia. A history may hold further factions, which are neutral. Each realm starts with a subset of the original's classes (D-1375), and realms and classes may be added later. **Rationale.** Niklas, 2026-12-28: "Three realms in conflict; there may be more neutral factions. But they should be the alb, mid, and hib ones we used to have. Subset of original classes to start. We may introduce new realms and or classes later." It makes D-1368 more exact. D-1378, names of our own on the site, is read as unchanged. How the history forms them is P-073.
+
 ### D-1255 · 2026-12-26 · holds · A phone plans no city ahead
 
 **Question** (WP-2.208). The map draws a city from its blocks once the city is planned, and asked for every city as a world opened. Growing five of them added some 450 MiB to the process in Node, and Niklas's iPhone reset at Taunmath before anything was drawn. What gives way on a phone?

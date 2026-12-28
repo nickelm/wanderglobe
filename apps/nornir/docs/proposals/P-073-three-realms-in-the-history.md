@@ -2,12 +2,18 @@
 
 Status: open
 Date: 2026-12-28
-Origin: P-072 (Niklas, 2026-12-28), and the handover of WP-3.6
+Origin: P-072 (Niklas, 2026-12-28), and his answer the same day (below)
 Phase: 3
 
 ## Question
 
 Nornir now has three realms, always the same three (D-1368), each with a homeland where levels 1 to 50 are played, and fights of eight in zones found in the world (D-1380). The history still forms three to five factions round the shards of the god. What has to change in it, and which of phase 3's remaining packages does the new game need first?
+
+Niklas, 2026-12-28, while this was being written:
+
+> Three realms in conflict; there may be more neutral factions. But they should be the alb, mid, and hib ones we used to have. Subset of original classes to start. We may introduce new realms and or classes later.
+
+So the three are modeled on Albion, Midgard and Hibernia, whatever else a history holds, and lands outside them may be neutral (D-1339). I read this as the models and not the names: D-1378 keeps names of our own on the public site.
 
 ## What the history has today
 
@@ -38,10 +44,12 @@ The histories also know one mythology. Each people is Norse, wherever it lives, 
 
 1. Three cradles are chosen from the land before year 0: far apart, on ground that can feed a third of the world's people, with a sea, a range or a waste between them where the land offers one.
 2. Peoples, languages and faiths belong to the realm of their cradle. The north keeps what P-054 gave it. The other two get tables of their own, true to their sources.
-3. Realms within one mythology may fight, split and unite as today. At the end each mythology's lands make one realm.
-4. The shards stay as history and as holy places. They no longer decide who stands with whom.
+3. States within one mythology may fight, split and unite as today. At the end each mythology's heartland makes one realm.
+4. Lands that belong to no heartland are **neutral factions**: distant islands, mixed borderlands, a people that broke away. They trade with all three and fight for none.
+5. The list of realms is data, so that a fourth can be added later without touching the simulation.
+6. The shards stay as history and as holy places. They no longer decide who stands with whom.
 
-_Done when:_ on worlds 1 to 10, and on five that nobody tuned on, there are three realms, each with 20% to 45% of the people, 80% of them in one connected piece, and three candidate starts in each homeland.
+_Done when:_ on worlds 1 to 10, and on five that nobody tuned on, there are three realms, each with 20% to 40% of the people, 80% of them in one connected piece, and three candidate starts in each homeland; whoever is left over is neutral.
 
 The order after it would be:
 
@@ -57,14 +65,13 @@ The order after it would be:
 
 - The peoples of the second and third realm need reading and word tables, as P-053 and P-054 did for the north. The languages of the history are invented, so only the kinds of beings and their names come from the sources.
 - Whatever changes the history changes every world's towns and names, so `HISTORY_VERSION` rises and saves made before it open in a changed world.
-- Three equal thirds are against the grain of the simulation. If the check fails on some worlds, a stronger start for the small realm is the first remedy, and a wider band the second.
+- Three realms of like size are against the grain of the simulation. Neutral lands help, since a scattered piece need not be forced into a realm. If the check still fails on some worlds, a stronger start for the small realm is the first remedy.
 
 ## Questions for Niklas
 
 1. **The realms from year 0 (B) or folded at the end (A)?** I recommend B.
-2. **One mythology a realm for all its peoples, humans in all three?** I recommend it: a player then sees at once whose land it is, and humans stay the most common people everywhere.
-3. **The new order, with the live record after traces and levels?** I recommend it.
+2. **The new order, with the live record after traces and levels?** I recommend it.
 
 ## Decision
 
-Open.
+Three realms in conflict, modeled on Albion, Midgard and Hibernia, with neutral factions allowed and more realms possible later: decided by Niklas, 2026-12-28 (D-1339). Options and order: open.
