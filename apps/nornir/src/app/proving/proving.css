@@ -696,14 +696,24 @@ body {
     height: 60px;
   }
 
-  /* A caster has a bar more in its frame, and two full rows. */
+  /* A caster has a bar more in its frame, and two full rows, of six where there are so many. */
+  .pg-fight-touch.pg-casts .pg-bar {
+    max-width: 366px;
+  }
   .pg-fight-touch.pg-casts .pg-ability {
+    width: 56px;
     height: 46px;
   }
 }
 
 .pg-fight-touch .pg-name {
   font-size: 10px;
+}
+
+@media (max-height: 480px) {
+  .pg-fight-touch.pg-casts .pg-name {
+    font-size: 9px;
+  }
 }
 
 .pg-fight-touch .pg-key {
