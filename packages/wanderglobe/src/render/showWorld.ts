@@ -8,6 +8,7 @@
 import type { WorldMapScene } from './map/mapScene';
 import type { WorldScene } from './world/worldScene';
 import { InfraScene } from './world/infra/infraScene';
+import { roomForPaths } from './world/infra/pathTables';
 import { hamletRecords, recordsOf } from './world/city/cityLayer';
 import { farmlandOf } from './world/terrain/furlongTable';
 import { makeZoneShift } from './common/zoneLook';
@@ -17,6 +18,7 @@ import { archSites } from '../world/networks/alignments';
 import { seamHoles, tunnelRecords } from '../world/networks/tunnels';
 import { fineReliefOf } from '../world/fineRelief';
 import { nameArches } from '../world/names';
+import { earthenSettlements } from '../world/settlements/fromGraph';
 import { CITY_POPULATION } from '../world/settlements/tiers';
 import { meanGround } from '../world/weather/climate';
 import { WaterIndex } from '../world/water/waterIndex';
@@ -41,7 +43,10 @@ export function showWorld(
   weatherGrid: WeatherGrid,
   onPart?: (part: string) => void,
 ): ShownWorld {
-  const { params, global, alignments, seams, riverIndex, synth, edits } = w;
+  const { params, global, seams, riverIndex, synth, edits } = w;
+  // Where the host lays the paths and the tracks, the view and the map open with the roads and take
+  // the rest from the layer in parts (`TrailFollower`), in a finished world too.
+  const alignments = w.paths?.roads ?? w.alignments;
   const world = w.tectonic;
   const gw = w.graphWorld;
   onPart?.('roads');
@@ -50,8 +55,11 @@ export function showWorld(
     params.radius,
     alignments,
     alignments ? seamHoles(tunnelRecords(alignments), params.radius, seams) : undefined,
+    view.cities.earthen ? earthenSettlements(gw.graph, world.maps) : undefined,
   );
   // The banks' exposure from the corridors the edits carve (WP-2.95b, D-589 (c)).
+  // The paths the view takes from now on have room behind the record's own (WP-2.174b).
+  if (w.paths) infra.pathRoom = roomForPaths(w.paths.length * params.radius);
   if (alignments)
     infra.setExposure(roadExposure(alignments.design.length, edits.corridors, params.radius));
   // The one height function, its residual settled at load (`settle`).
@@ -102,6 +110,7 @@ export function showWorld(
     freeboard: (i, keys) => synth.freeboard(keys, synth.highWater(i)),
     highWater: (i) => synth.highWater(i),
     biomeOf: (i) => world.maps.biome[gw.graph.settlements.cells[i]!] ?? 0,
+    moistureOf: (i) => world.maps.moisture[gw.graph.settlements.cells[i]!] ?? 1,
     rivers: riverIndex.segments,
     ...(riverIndex instanceof WaterIndex
       ? { brooks: (c, reach) => riverIndex.source.brooks(c, reach, params.radius) }
@@ -160,7 +169,8 @@ export function showWorld(
   view.globe.setWorld(display);
   map.setWorld(display);
   map.setGraph(gw.graph);
-  // The paths' own lines on the map (WP-2.6 part E), from the eager record.
+  // The roads' record: the paths' own lines on the map (WP-2.6 part E) come with the follower
+  // (`TrailFollower`) unless they are in it.
   map.setAlignments(alignments);
   return { infra, heights };
 }

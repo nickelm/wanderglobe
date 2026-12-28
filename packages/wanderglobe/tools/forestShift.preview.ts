@@ -79,6 +79,7 @@ it('measures how the tree line shape moves the forest', { timeout: 3_600_000 }, 
     params,
     COARSE_RESOLUTION,
     Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+    built.graph,
   );
   const R = params.radius;
   const base: TileSynthOptions = {

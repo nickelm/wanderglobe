@@ -56,6 +56,7 @@ it('measures the mountain forest against the treeline', async () => {
     params,
     Number(process.env.TRES ?? COARSE_RESOLUTION),
     Number(process.env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+    built.graph,
   );
   // The final relief (WP-2.87): the eroded ranges and their names, as the app
   // shows them, swapped into the coarse graph in place.
@@ -230,7 +231,7 @@ it('measures the mountain forest against the treeline', async () => {
       grarnRange = best;
       console.log(
         `${features.names[gi]} at ${gLat.toFixed(1)}°, ${gLon.toFixed(1)}° lies in no named range; ` +
-          `nearest is ${features.names[best]} (${(Math.acos(Math.min(1, bestDot)) * params.radius / 1000).toFixed(0)} km)`,
+          `nearest is ${features.names[best]} (${((Math.acos(Math.min(1, bestDot)) * params.radius) / 1000).toFixed(0)} km)`,
       );
     }
   }
@@ -279,10 +280,7 @@ it('measures the mountain forest against the treeline', async () => {
       // prevailing wind, with the kernel's ramps over the slope and the uplift.
       const grad = gradientAt(c);
       if (grad) {
-        const shape = treeLineShape(
-          Math.hypot(grad[0], grad[1], grad[2]),
-          uplift[c]!,
-        );
+        const shape = treeLineShape(Math.hypot(grad[0], grad[1], grad[2]), uplift[c]!);
         if (shape > 0) {
           const wind = windAt(c);
           windE += wind[0];
@@ -291,11 +289,7 @@ it('measures the mountain forest against the treeline', async () => {
           shelters.push(
             shape *
               treeLineShelter(
-                [
-                  gGrid.centers[c * 3]!,
-                  gGrid.centers[c * 3 + 1]!,
-                  gGrid.centers[c * 3 + 2]!,
-                ],
+                [gGrid.centers[c * 3]!, gGrid.centers[c * 3 + 1]!, gGrid.centers[c * 3 + 2]!],
                 grad,
                 wind[0],
                 wind[1],
@@ -381,7 +375,9 @@ it('measures the mountain forest against the treeline', async () => {
     .slice(0, 4)
     .map(([b, n]) => `${BIOME_NAMES[b] ?? b} ${pct(n, a.cells.length)}`)
     .join(', ');
-  console.log(`\n${features.names[target] ?? `feature ${target}`} at ${lat.toFixed(1)}°, ${lon.toFixed(1)}°:`);
+  console.log(
+    `\n${features.names[target] ?? `feature ${target}`} at ${lat.toFixed(1)}°, ${lon.toFixed(1)}°:`,
+  );
   console.log(
     `  cell heights ${m(Math.min(...a.hs))} to ${m(Math.max(...a.hs))}, median ${m(median(a.hs))}; ` +
       `treeline ${m(Math.min(...a.ts))} to ${m(Math.max(...a.ts))}, median ${m(median(a.ts))}`,
@@ -446,7 +442,7 @@ it('measures the mountain forest against the treeline', async () => {
           max: s.shelters.length ? Math.max(...s.shelters) : null,
         },
         wind: {
-          towardDeg: s.windCells ? (Math.atan2(s.windE, s.windNn) / DEG) : null,
+          towardDeg: s.windCells ? Math.atan2(s.windE, s.windNn) / DEG : null,
           /** The field's relative scale (0..1), not m/s. */
           relativeSpeed: s.windCells ? Math.hypot(s.windE, s.windNn) : null,
         },

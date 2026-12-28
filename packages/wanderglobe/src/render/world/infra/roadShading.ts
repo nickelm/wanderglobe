@@ -479,7 +479,7 @@ export class RoadShading {
     up: V3,
     eye: RoadEye,
     id: Node<'int'>,
-  ): { x: F; along: F; halfWidth: F; code: F; dir: V3; across: V3 } {
+  ): { x: F; along: F; halfWidth: F; code: F; steps: F; dir: V3; across: V3 } {
     const a = this.segments.element(id.mul(2));
     const b = this.segments.element(id.mul(2).add(1));
     const A = a.xyz.mul(this.radius).sub(eye.high).sub(eye.low);
@@ -495,7 +495,7 @@ export class RoadShading {
     const { halfWidth, code: packed } = decodeWidth(a.w, b.w, t);
     const steps = floor(packed.div(SURFACE_CODES));
     const code = packed.sub(steps.mul(SURFACE_CODES));
-    return { x, along, halfWidth: halfWidth.toVar(), code: code.toVar(), dir, across };
+    return { x, along, halfWidth: halfWidth.toVar(), code: code.toVar(), steps, dir, across };
   }
 
   /**
@@ -509,7 +509,7 @@ export class RoadShading {
     up: V3,
     eye: RoadEye,
     id: Node<'int'>,
-  ): { x: F; halfWidth: F; code: F; across: V3; from: V3 } {
+  ): { x: F; halfWidth: F; code: F; track: F; across: V3; from: V3 } {
     const f = this.frame(relative, up, eye, id);
     const end = (i: Node<'int'>, k: number) => this.segments.element(i.mul(2).add(k)).xyz as V3;
     const flat = (v: V3) => v.sub(up.mul(dot(v, up))) as V3;
@@ -552,9 +552,11 @@ export class RoadShading {
       x,
       halfWidth: f.halfWidth,
       code: f.code,
+      // A path carries a step of fill where it is a track (`TRACK_CODE`).
+      track: f.steps,
       across: normalize(cross(up, dir)).toVar(),
       from,
-    } as unknown as { x: F; halfWidth: F; code: F; across: V3; from: V3 };
+    } as unknown as { x: F; halfWidth: F; code: F; track: F; across: V3; from: V3 };
   }
 
   /**
@@ -1305,6 +1307,10 @@ export class LightShading {
       const near = float(1).sub(smoothstep(this.groundRange.mul(0.8), this.groundRange, distance));
       If(planned.w.greaterThan(0.4), () => {
         out.assign(mix(roofs, planned.xyz, near));
+        // An earthen settlement's dust runs out into the natural ground.
+        If(planned.w.greaterThan(1.5), () => {
+          keep.assign(mix(float(1), planned.w.sub(2), near));
+        });
         // The plan's surface near the camera only: from afar the roofs.
         if (surface) {
           surface.soil.assign(surface.soil.mul(near));
@@ -1365,7 +1371,8 @@ export class LightShading {
     count: F,
     footprint: F,
     edgeNoise: F,
-    planned?: { city: CityGround; keep: F; near: F } | null,
+    /** `dusty`, a variable, is set near an earthen settlement: its plan says how far its ground goes. */
+    planned?: { city: CityGround; keep: F; near: F; dusty?: F } | null,
     /** 0 turns the reach test off, so every light in the list is evaluated (the benchmark's). */
     reachTest: F = float(1) as F,
   ): V4 {
@@ -1430,6 +1437,10 @@ export class LightShading {
             : float(1);
           const settled = select(b.z.lessThan(1.5), mix(halo, points, c).mul(own), float(1));
           total.addAssign(b.x.mul(x.mul(x)).mul(scale.mul(scale).mul(0.7).add(0.3)).mul(settled));
+          if (planned?.dusty) {
+            const near = planned.city.dusty(id).mul(smoothstep(0.7, 1, planned.near));
+            planned.dusty.assign(max(planned.dusty, near));
+          }
           // A hamlet's disc shows its plan near the camera, and nothing without one.
           const hamlet = planned
             ? planned.city.planned(id).mul(planned.near)

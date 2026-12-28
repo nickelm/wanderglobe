@@ -29,6 +29,7 @@ it('lists landscape spots', async () => {
     params,
     Number(process.env.TRES ?? COARSE_RESOLUTION),
     Number(process.env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+    built.graph,
   );
   const out: Record<string, unknown> = {};
   for (const [kind, s] of await findSpots(global, params.radius)) {

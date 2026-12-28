@@ -5,32 +5,71 @@
 import type { ArmorId, Guard, WeaponTypeId } from '../rules';
 import { build } from './build';
 import type { Build } from './build';
-import { checkLevel, lineCost, pointsAt } from './levels';
-import { LINE_IDS } from './lines';
+import { checkLevel, LEVELS, lineCost, pointsAt } from './levels';
+import { LINE_IDS, LINES, WEAPON_LINE } from './lines';
 import type { LineId } from './lines';
 import { CLASSES } from './sheets';
+import type { ClassId } from './sheets';
+
+/** The lines a caster chooses one of: none for a class whose lines are more than spells. */
+export function trainable(id: ClassId): readonly LineId[] {
+  const { lines } = CLASSES[id];
+  return lines.every((l) => LINES[l].kind === 'spells') ? lines : [];
+}
 
 /**
  * The ranks one has until a player spends points: those the sheet promises (`reaches`), in the
- * share its level is of the last, and what is left of the points in parrying where the class has it.
+ * share its level is of the last, and what is left of the points in parrying where the class has it,
+ * or else in its weapon where its sheet names none (the lönnmördare).
  */
-export function ranksAt({ class: id, level }: Build): Partial<Record<LineId, number>> {
+export function ranksAt({ class: id, level, trains }: Build): Partial<Record<LineId, number>> {
   checkLevel(level);
-  const { lines, reaches, points } = CLASSES[id];
+  const { lines, points } = CLASSES[id];
+  const chosen = trains && trainable(id).includes(trains) ? trains : null;
+  const reaches = chosen ? { [chosen]: LEVELS.most } : CLASSES[id].reaches;
   const ranks: Partial<Record<LineId, number>> = {};
   let left = pointsAt(level, points);
   for (const line of LINE_IDS) {
     const last = reaches[line];
     if (!last) continue;
-    ranks[line] = Math.max(1, Math.floor((last * level) / 50));
+    ranks[line] = Math.max(1, Math.floor((last * level) / LEVELS.most));
     left -= lineCost(ranks[line]);
   }
-  if (lines.includes('parry')) {
+  const weapon = lines.find((l) => WEAPON_LINES.includes(l));
+  const rest = lines.includes('parry')
+    ? 'parry'
+    : weapon && !WEAPON_LINES.some((l) => ranks[l])
+      ? weapon
+      : null;
+  if (rest) {
     let rank = 1;
     while (rank < level && lineCost(rank + 1) <= left) rank++;
-    ranks.parry = rank;
+    ranks[rest] = rank;
   }
   return ranks;
+}
+
+/** The lines of what is swung with a hand. */
+const WEAPON_LINES: readonly LineId[] = ['sword', 'axe', 'hammer', 'spear'];
+
+/**
+ * The rank one has with a weapon: until a player spends points, any weapon has that of its class's
+ * best weapon line (D-1244). 0 for a class that trains none.
+ */
+export function weaponRank(of: Build): number {
+  const ranks = ranksAt(of);
+  return Math.max(0, ...WEAPON_LINES.map((l) => ranks[l] ?? 0));
+}
+
+/**
+ * How far one is trained with what is in its hands, as a share of its level (WP-2.215). Two weapons
+ * count as the better of the weapon's line and the line of fighting with two, ours until there are
+ * points to spend.
+ */
+export function trainingWith(of: Build, weapons: readonly WeaponTypeId[]): number {
+  const { bow = 0, twoWeapons = 0 } = ranksAt(of);
+  if (weapons.length > 0 && WEAPON_LINE[weapons[0]] === 'bow') return bow / of.level;
+  return Math.max(weaponRank(of), weapons.length > 1 ? twoWeapons : 0) / of.level;
 }
 
 /** How many ranks of evasion a class has by a level. */
@@ -57,6 +96,10 @@ export function caresAt({ class: id, level }: Build): Record<Care, number> {
     CLASSES[id].abilities.find((a) => a.id === care)?.at.filter((l) => l <= level).length ?? 0;
   return { guard: rank('guard'), protect: rank('protect'), intercept: rank('intercept') };
 }
+
+/** The rank a class has of _Charge_ by a level, 0 for none (WP-2.205). */
+export const surgeAt = ({ class: id, level }: Build): number =>
+  CLASSES[id].abilities.find((a) => a.id === 'charge')?.at.filter((l) => l <= level).length ?? 0;
 
 /** The heaviest armor a class may wear by a level. */
 export const heaviestAt = ({ class: id, level }: Build): ArmorId =>

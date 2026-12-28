@@ -67,6 +67,7 @@ async function gather(seed: string, count: number): Promise<Kept> {
     params,
     COARSE_RESOLUTION,
     DEFAULT_GLOBAL_RESOLUTION,
+    built.graph,
   );
   const { finish, height, n } = global;
   const synth = new TileSynthesizer(global.grid, {

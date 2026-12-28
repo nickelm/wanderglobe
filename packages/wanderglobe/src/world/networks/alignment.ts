@@ -28,10 +28,31 @@ import { RoadClass, ROAD_WIDTH } from '../graph/graph';
 
 /**
  * What carries the line at a point: the ground (a corridor of cut and fill), a
- * stone bridge of arches over a dry valley, a carved tunnel, or a bridge over a river.
+ * stone bridge of arches over a dry valley, a carved tunnel, or a bridge over a river. Or nothing:
+ * under the sea no road is laid (`underSea`).
  */
-export const STRUCTURE = { Corridor: 0, Arches: 1, Tunnel: 2, Bridge: 3 } as const;
+export const STRUCTURE = { Corridor: 0, Arches: 1, Tunnel: 2, Bridge: 3, Sea: 4 } as const;
 export type Structure = (typeof STRUCTURE)[keyof typeof STRUCTURE];
+
+/** A road over ground under the sea is laid only this far (m) clear of the mean sea. */
+export const SEA_CLEAR = 0.3;
+
+/**
+ * Takes the road off the points of a line where its ground lies under the mean sea and its design
+ * not `SEA_CLEAR` over it, in place: it stops at the last dry point and goes on where the land does
+ * (WP-2.202).
+ * The coarse world has land in shallows the drawn ground leaves to the sea, and a road over them
+ * lay on the bottom.
+ */
+export function underSea(
+  structure: Structure[],
+  ground: ArrayLike<number>,
+  design: ArrayLike<number>,
+): void {
+  for (let i = 0; i < structure.length; i++)
+    if (structure[i] === STRUCTURE.Corridor && ground[i]! < 0 && design[i]! < SEA_CLEAR)
+      structure[i] = STRUCTURE.Sea;
+}
 
 /** Thresholds of the structure options per class. */
 export interface EarthworkLimits {

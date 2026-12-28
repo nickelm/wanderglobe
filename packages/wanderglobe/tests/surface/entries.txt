@@ -169,8 +169,10 @@
   RiverIndex
   type SettleInput
   type SettleLand
+  type StageTiming
   type StoredWorld
   type Summit
+  type TimingPhase
   WalkWorkers
   type WalkedWorld
   type WaterCells
@@ -181,6 +183,7 @@
   type WorldReport
   WorldStore
   type WorldSwitches
+  type WorldTimings
   WorldgenClient
   buildCancelled
   buildWorld
@@ -737,6 +740,7 @@
   type MemoryPart
   OBJECT_PAINT_PARTS
   PAINT_COVER_PARTS
+  PATH_KINDS
   PATH_LAYERS
   PLACE_FOV
   PLACE_KINDS

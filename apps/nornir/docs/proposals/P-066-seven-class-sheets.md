@@ -150,38 +150,37 @@ Levels are ours; the original's stand in parentheses. "Unknown" marks what no so
 - **Lines:** strikes, binding, bolts and bursts. One can be full.
 - **Weak to:** whoever reaches it.
 
-| Level   | Comes                                                                                        |
-| ------- | -------------------------------------------------------------------------------------------- |
-| 1       | A strike (2.6 s to cast); a strike that slows by 35% for 30 s                                |
-| 2       | A burst at the target; its own armor                                                         |
-| 5       | The class; the bolt: a quarter farther than a strike, a third to a half stronger, every 20 s |
-| 3       | Root, 9 s, at the end 73 s                                                                   |
-| 5 to 45 | The group travels at 126%, at the end 156%                                                   |
-| 8, 11   | Confusion; dulls a foe's sight                                                               |
-| 19      | A burst on a place on the ground                                                             |
-| 26      | A ward over the group that turns single blows                                                |
-| 30, 41  | Takes 5%, then 10% less from blows                                                           |
-| Unknown | _Quick Cast_: one spell that nothing interrupts                                              |
+| By      | From     | Comes                                                                             |
+| ------- | -------- | --------------------------------------------------------------------------------- |
+| Level   | 1        | A strike (2.6 s to cast), the same as the besvärjare's                            |
+| Level   | 2, 3     | Its own armor; root, 9 s, at the end 73 s                                         |
+| Level   | 5        | The class; _Quick Cast_, every 15 s (Niklas, 2026-12-27)                          |
+| Level   | 5        | The bolt: a quarter farther than a strike, a third to a half stronger, every 20 s |
+| Level   | 5 to 45  | The group travels at 126%, at the end 156%                                        |
+| Level   | 30, 41   | Takes 5%, then 10% less from blows                                                |
+| Strikes | 5        | A heavier strike                                                                  |
+| Binding | 5, 8, 11 | A strike that slows by 35% for 30 s; confusion; dulls a foe's sight               |
+| Binding | 26       | A ward over the group that turns single blows                                     |
+| Bolts   | 5, 19    | A heavier bolt; a burst at the target; a burst on a place on the ground           |
 
 - **Departs:** intelligence in place of the Runemaster's piety (P-003); the schools of the shards in place of rune types (P-030).
 
 ### Besvärjare, the summoner
 
 - **Model:** Spiritmaster. **In a group:** damage; its companion holds a foe when there is no tank.
-- **A fight:** the companion goes first; the besvärjare curses the foe, drains its life and mends the companion.
-- **Lines:** the companion, draining, binding.
+- **A fight:** the companion goes first; the besvärjare curses the foe, drains its life and mends the companion. Where a tank holds the foes, it steps in among them for its burst round itself, the hardest blow it has (Niklas, 2026-12-27).
+- **Lines:** strikes, binding, the companion. One can be full.
 - **Weak to:** losing the companion; a new one takes 6 s to call.
 
-| Level         | Comes                                                                                                       |
-| ------------- | ----------------------------------------------------------------------------------------------------------- |
-| 1             | A strike, a curse on strength                                                                               |
-| 5             | The class; the companion, at 88% of its caller's level, until it falls                                      |
-| 5             | Draining: 70% of the damage comes back as health, at the end 90%; sleep for one foe, and for those round it |
-| 6             | Mends the companion; strengthens it from 5 on                                                               |
-| 7, 12, 20, 32 | The companion's later forms: stuns, strikes harder, drains, wards itself ([players][road])                  |
-| 7, 8          | A slower swing for a foe; a burst round itself                                                              |
-| 11            | Gives a friend its own health                                                                               |
-| 21            | Sleep for a crowd at a distance                                                                             |
+| By        | From          | Comes                                                                                      |
+| --------- | ------------- | ------------------------------------------------------------------------------------------ |
+| Level     | 1             | A strike, the same as the runristare's; a curse on strength                                |
+| Level     | 5             | The class; _Quick Cast_; the companion, at 88% of its caller's level, until it falls       |
+| Level     | 6             | Mends the companion                                                                        |
+| Level     | 7, 12, 20, 32 | The companion's later forms: stuns, strikes harder, drains, wards itself ([players][road]) |
+| Strikes   | 5, 21         | Draining: 70 to 90% of the damage comes back as health; sleep round it, then for a crowd   |
+| Binding   | 5, 7, 8, 11   | Sleep for one foe; a slower swing for a foe; a burst round itself; gives its own health    |
+| Companion | 5             | Strengthens the companion                                                                  |
 
 - **Departs:** intelligence (P-003); the companion is a being of its school (P-030). P-003 gave it "a weaker bolt"; no pet caster of the original has one, and draining takes its place.
 
@@ -271,7 +270,23 @@ Levels are ours; the original's stand in parentheses. "Unknown" marks what no so
 
 **Part C, as built** (WP-2.197). The effects and their lengths by rank are read off [the maker's class pages](https://www.darkageofcamelot.com/), 169 styles of 24 classes. That a style's stun leaves an immunity of five times its length is patch text that [players quote](https://uthgard.net/forum/viewtopic.php?f=15&t=20057). How often a wound ticks, the angles of front, side and behind, and the points for the pages' _low_, _medium_ and _high_ are ours (D-1248).
 
+A style grows with its line, and training steadies and strengthens a blow (WP-2.215): the maker's range is 25 to 100% untrained and 100 to 150% at one's level ([March 2008](https://www.darkageofcamelot.com/grab-bag-march-28-2008/)), and its styles have grown with training since version 1.38 ([its lead designer, 2001](https://camelot.allakhazam.com/story.html?story=380)). What is ours in it is in D-1284.
+
 **Part D, as built** (WP-2.198). That a taunt is worth 75 for each hit and a calming style nothing is the maker's, patch 1.125d; that Protect alone does not hold a foe is from [its grab bag of June 2017](https://www.darkageofcamelot.com/2017/06/17/saturday-grab-bag-06172017/). What a point of damage is worth, Protect's shares, and the chance, reach and wait of Guard and Intercept are ours (D-1269 to D-1271).
+
+**Part E, as built, its core** (WP-2.206). Part E is three packages: the core of casting with the strikes, the bolts, the draining and _Quick Cast_; the casters' wards, armor, travel and curses (WP-2.213); the archer's shots (WP-2.214). Damage, mana, times and shares by level are the maker's class pages for the [Runemaster][rm] and the [Spiritmaster][sm]. After an interruption one waits 3 s ([maker, October 2008](https://www.darkageofcamelot.com/grab-bag-october-3-2008/)); a cast more than half done still ends ([maker, April 2017](https://www.darkageofcamelot.com/article/friday-grab-bag-04212017), read as a search's extract); the chance goes by level alone ([players quoting a developer](https://forums.freddyshouse.com/threads/spells-being-interrupted.92494/), read as an extract). _Quick Cast_ takes a fixed time, whatever the dexterity ([maker, April 2018](https://www.darkageofcamelot.com/2018/04/27/friday-grab-bag-04272018/)). What dexterity takes off a cast is [the players' formula](https://forums.freddyshouse.com/threads/dex-and-cast.169509/), an extract too. Mana returns by a fixed share of about 2.5% at a time ([maker, January 2009](https://www.darkageofcamelot.com/grab-bag-january-30-2009/)). The range in meters, the chance itself, _Quick Cast_'s length, the size of the mana and its return out of a fight are ours (D-1275 to D-1279). A caster fights at range and has no styles; its staff strikes at a foe in reach while nothing is cast, as steady as an untrained hand (D-1283, D-1284). There is one version of each spell, which grows with level or training (D-1282). What comes by level and what a line gives is in [the spell lists](P-066-spell-lists.md) (D-1280, D-1281).
+
+**Part E, as built, the charms** (WP-2.213). The curses, armor, wards and the chant for the road, each one spell that grows (D-1282), by the versions of the maker's class pages. A ward turns one blow that would have landed. The armor's worth, a curse's full points, whom a ward and a chant reach, and a draug that a spell outreaches by day are ours (D-1303 to D-1306).
+
+**Part E, as built, the shots** (WP-2.214). Four shots and a burst of running, each one version that grows (D-1282), by the maker's Hunter page. A shot is a blow of the bow with the shot's points on top, cast as a spell is; a shield may block it, and nothing evades or parries it. The bow is not swung: up close the bågskytt shoots on or takes its sword. How the bow's own damage enters is ours (D-1340).
+
+**The bågskytt up close** (WP-2.217). A melee hit ends a shot and none begins for 3 s (Niklas, 2026-12-28); the spear is in the game.
+
+**Part F, as built, the heals** (WP-2.218). Seven heals and _Resurrect_, each one version that grows (D-1282), by the maker's Healer page; how much a heal varies, whom it angers and what a resurrection gives and the sickness after it are OpenDAoC's rules. Whom a heal goes to without a party's window is ours (D-1347).
+
+**Part F, as built, the strengthening spells** (WP-2.219). The helare's buffs, most of them held by concentration; the runristare's keen edge; the besvärjare's gift of its own health and its raising of the fallen. The figures are the maker's, the concentration and what ends a buff OpenDAoC's. One button gives what is wanting (D-1355). The group's resistances wait until there are resistances.
+
+**After the seven.** Niklas, 2026-12-28: once every class can be tried on the proving ground, the classes of the original's other two realms come, a reduced number of them. Their archers differ up close: sword and shield, or two weapons, where the bågskytt has the spear. Which classes is open.
 
 A, B, C and D finish the huskarl and the bärsärk; E, F and G the helare; H the runristare; I the besvärjare; J the bågskytt; K the lönnmördare. After every step there is one more class that can be played whole, and the first three steps give the trinity of D-053.
 

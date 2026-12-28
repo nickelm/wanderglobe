@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { NETWORK } from '../src/world/networks/link';
+import { LinkClock } from '../src/world/networks/linkClock';
 import {
   coarsePhase,
   COARSE_TOTAL_STAGE,
@@ -7,6 +9,7 @@ import {
   globalPhase,
   mainThreadPhase,
   outerStages,
+  PartLaps,
   riverLine,
   timingReport,
 } from '../src/world/timingReport';
@@ -104,5 +107,65 @@ describe('timing report', () => {
     expect(lines[1]).toMatch(/^ {2}s9\s+0\.10 s$/);
     expect(lines[4]).toMatch(/^ {2}7 more stages\s+0\.28 s$/);
     expect(lines.at(-1)).toMatch(/^Total\s+1\.05 s$/);
+  });
+
+  it('says so where more is counted than the wall time, and lists what ran beside', () => {
+    const p = mainThreadPhase('Main', [{ stage: 's', ms: 3000 }], 1000, []);
+    expect(p.note).toMatch(/^2\.00 s overlap/);
+    const report = timingReport([
+      { phase: 'A', stages: [{ stage: 'a', ms: 100 }], beside: [{ stage: 'pool', ms: 9000 }] },
+    ]);
+    expect(report.totalMs).toBe(100);
+    expect(formatTimingReport(report)).toMatch(/beside these.*\n {4}pool\s+9\.00 s/);
+  });
+
+  it('times the parts of a stage by their starts', () => {
+    let t = 0;
+    const parts = new PartLaps(() => t);
+    parts.start('a');
+    t = 5;
+    parts.start('b');
+    t = 12;
+    parts.end();
+    expect(parts.stages).toEqual([
+      { stage: 'a', ms: 5 },
+      { stage: 'b', ms: 7 },
+    ]);
+  });
+});
+
+describe("the links' clock", () => {
+  it('counts every moment once, and the roads apart from the paths', async () => {
+    let t = 0;
+    const clock = new LinkClock(() => t);
+    const make = (ms: number) => clock.ground(async () => void (await Promise.resolve((t += ms))));
+    // Two calls for tiles that overlap, and a lookup in the midst of one.
+    let done = () => undefined as void;
+    const slow = clock.ground(() => new Promise<void>((r) => (done = r)));
+    t = 10;
+    clock.lookup(() => (t += 3));
+    await make(4);
+    t += 1;
+    done();
+    await slow;
+    t += 20;
+    clock.roadsDone();
+    await make(5);
+    t += 7;
+    const work = {
+      planMs: [100, 200, 50] as const,
+      groundMs: 1,
+      profileMs: 2,
+      slowestMs: 3,
+    };
+    const [roads, paths] = clock.phases(4, work);
+    expect(roads!.stages.map((s) => s.ms)).toEqual([15, 3, 20]);
+    expect(paths!.stages.map((s) => s.ms)).toEqual([5, 0, 7]);
+    expect(timingReport([roads!, paths!]).totalMs).toBe(t);
+    expect(roads!.beside![0]!.ms).toBe(work.planMs[NETWORK.Road]);
+    expect(paths!.beside).toEqual([
+      { stage: 'routing', ms: 200 },
+      { stage: 'routing the tracks', ms: 50 },
+    ]);
   });
 });

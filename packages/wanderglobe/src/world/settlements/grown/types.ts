@@ -9,6 +9,7 @@
  */
 import type { Poly } from '../geom';
 import type { RockKind } from '../../geology/rocks';
+import type { Dressing } from './dressing';
 import type { PileWork } from '../../structures/piles';
 import type { SettlementPlan } from '../types';
 
@@ -189,6 +190,8 @@ export type HouseState =
  * left of it; the front, with the main door, is the −v side.
  */
 export interface House {
+  /** Nobody can walk to its back: it is shut in by its neighbors (`backs.ts`, WP-2.210). */
+  shutBack?: true;
   /** Stable: `<settlement>/building/<n>` in the order of its building. */
   id: string;
   type: HouseType;
@@ -409,6 +412,8 @@ export interface GrownDetail {
   oldWalls?: { ring: Poly; year: number }[];
   /** The decks a settlement on piles stands on (P-068); none on land. */
   piles?: PileVillage;
+  /** Dust, tufts and stones round an earthen settlement's walls (WP-2.210); none in another's. */
+  dressing?: Dressing;
   /** A port's harbor (WP-2.201): its wharf, jetties and boats; none where no shore is in reach. */
   harbor?: Harbor;
 }

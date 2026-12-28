@@ -382,6 +382,16 @@ it('routes the paths of a world', async () => {
   const seed = env.SEED ?? '1983';
   const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
+  // Before the graph is read: loading the world moves its settlements ashore (WP-2.202).
+  const gpu = await testGpu();
+  if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
+  const { world, global } = await previewWorld(
+    gpu,
+    params,
+    COARSE_RESOLUTION,
+    Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+    built.graph,
+  );
   const R = params.radius;
   const totals = pathTotals(built.graph.paths, R);
   const footLinks = built.graph.paths.pathClass.reduce(
@@ -411,14 +421,6 @@ it('routes the paths of a world', async () => {
   console.log(
     `seed ${seed}: ${built.graph.paths.count} path links (${footLinks} footpath, ${built.graph.paths.count - footLinks} trail),` +
       ` ${(totals.footpathKm + totals.trailKm).toFixed(0)} km; routing ${tasks.length}`,
-  );
-  const gpu = await testGpu();
-  if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
-  const { world, global } = await previewWorld(
-    gpu,
-    params,
-    COARSE_RESOLUTION,
-    Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
   );
   const index = new RiverIndex(global.finish.rivers, {
     height: global.height,

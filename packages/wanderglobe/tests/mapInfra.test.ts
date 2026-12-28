@@ -14,7 +14,6 @@ import {
   ROAD_WIDTHS,
   CONTINENT_MAIN_ROAD,
   smoothPolyline,
-  TRACK_STYLE,
 } from '../src/render/map/infra/infraModel';
 import { urbanTexels } from '../src/render/map/infra/urbanTexture';
 import { buildLabels, HAMLET_LABEL_SCALE } from '../src/render/map/labels/labelModel';
@@ -22,25 +21,19 @@ import type { MapLabel } from '../src/render/map/labels/labelModel';
 import { HERE_MARK, hereMark, MARK_SHAPES } from '../src/render/map/overlays/mapOverlayModel';
 import { buildWorld } from '../src/world/worldBuild';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
+import { TRACK_STYLE } from '../src/render/map/infra/pathModel';
 import { RoadClass, settlementKind, URBAN_VERTICES } from '../src/world/graph/graph';
 
 describe('map infrastructure on a generated world', () => {
   const w = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: 7 }, { grid: new CubeGrid(128) });
   const o = buildInfraOverlays(w.graph);
 
-  it('draws every track and road once in the Region band, and main roads at the Continent band too', () => {
+  it('draws every road once in the Region band, no track (`buildPathOverlays`), and main roads at the Continent band too', () => {
     const all = o.lines.filter((l) => l.layer === 'roads');
     const region = all.filter((l) => l.bands.includes('region'));
-    expect(region.length).toBe(w.graph.tracks.count + w.graph.roads.count);
-    // Tracks first, thin and dashed, under the roads.
-    const tracks = region.slice(0, w.graph.tracks.count);
-    for (const l of tracks) {
-      expect(l.style.width).toBe(TRACK_STYLE.width);
-      expect(l.style.dash).toBe(TRACK_STYLE.dash);
-      expect(l.bands).toEqual(['region']);
-    }
+    expect(region.length).toBe(w.graph.roads.count);
     expect(TRACK_STYLE.width).toBeLessThan(ROAD_WIDTHS[RoadClass.Local]!.width);
-    const roads = region.slice(w.graph.tracks.count);
+    const roads = region;
     expect(roads.every((l) => l.style.dash === 0)).toBe(true);
     for (const l of roads) expect(l.bands).toEqual(['region']);
     const cls = Array.from(w.graph.roads.roadClass);

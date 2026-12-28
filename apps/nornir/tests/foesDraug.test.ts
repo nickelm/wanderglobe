@@ -6,6 +6,7 @@
  * it lies down again at home; its fading out of the fight; and the save rule's count.
  */
 import { describe, expect, it } from 'vitest';
+import { charmsOf } from '../src/game/classes';
 import { FOES } from '../src/game/foes';
 import type { Foe } from '../src/game/foes';
 import { fightState, saveRefusal } from '../src/game/save';
@@ -274,6 +275,57 @@ describe('draug: strong and slow', () => {
 });
 
 describe('draug: day, night and the ruin', () => {
+  it('follows by day whoever strikes it from beyond its bounds, and is itself again at home', () => {
+    const a = foesArena(testLayout([], 300));
+    a.place(0, 0, 0);
+    a.combat.learn('player', charmsOf({ class: 'mage', level: 30 }), 1000);
+    const curse = () => {
+      a.combat.select('player', f.id);
+      expect(a.combat.cast('player', 'weakness')).toBe(true);
+    };
+    // The ruin is 28 m off: within a spell's reach, and beyond the day's 25 m.
+    const [f] = a.spawn('draug', 0, 28, { count: 1, ruin: 12 }).foes;
+    a.run(0.2);
+    curse();
+    const far = () => a.foes.flat(f, f.group.home);
+    a.runUntil(30, () => f.state === 'return' || a.apart(f) < 2, keepUp(a));
+    expect(f.state).toBe('chase');
+    // It goes on past them for as long as the player runs, to the night's leash.
+    let most = 0;
+    a.runUntil(
+      200,
+      () => f.state === 'return',
+      () => {
+        keepUp(a)();
+        a.pc.heading = Math.PI;
+        a.pc.input.run = true;
+        a.pc.input.forward = a.apart(f) < 5 ? 1 : 0;
+        most = Math.max(most, far());
+      },
+    );
+    a.stand();
+    expect(most).toBeGreaterThan(80);
+    a.runUntil(200, () => f.state === 'dormant');
+    expect(f.state).toBe('dormant');
+    // Struck from near, it keeps to its ruin again.
+    a.place(0, 10, 0);
+    a.run(0.2);
+    curse();
+    most = 0;
+    a.runUntil(
+      60,
+      () => f.state === 'return',
+      () => {
+        keepUp(a)();
+        a.pc.heading = Math.PI;
+        a.pc.input.forward = a.apart(f) < 5 ? 1 : 0;
+        most = Math.max(most, far());
+      },
+    );
+    expect(f.state).toBe('return');
+    expect(most).toBeLessThan(DRAUG.dayLeash + 0.5);
+  });
+
   it('turns back by day 25 m from its ruin, walks home and lies down again at full health', () => {
     const { a, f } = approach(false, 20);
     a.runUntil(3, () => f.state === 'chase');

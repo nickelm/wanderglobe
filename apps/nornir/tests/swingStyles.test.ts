@@ -515,8 +515,8 @@ describe('a held style waits', () => {
     const s = a.combat.styleAccount('player', 'strike');
     expect(s).toMatchObject({ held: false, vigor: 35, enough: true, state: 'swinging' });
     expect(s.due).toBeCloseTo(3.528 - 61 * DT, 9);
-    // A sixth either side of 45.86.
-    expect(s.adds).toEqual([115, 161]);
+    // A fifth either side of 137.6.
+    expect(s.adds).toEqual([110, 165]);
     expect(a.combat.styleAccount('player', 'hamstring')).toMatchObject({ vigor: 25, adds: [0, 0] });
   });
 });

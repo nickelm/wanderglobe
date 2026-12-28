@@ -134,6 +134,8 @@ export class CharacterController {
   /** A host's own rule for entering a column (a wolf's dread of water), null for none. */
   gate: BodyGate | null = null;
   readonly input: CharacterInput = { forward: 0, sidestep: 0, turn: 0, run: true, jump: false };
+  /** The share of its speeds it moves at: 1, or what a fight does to it (a slow, a _Charge_). */
+  pace = 1;
   private tune: CharacterTuning = CHARACTER_TUNING;
   private readonly foot: Footing = { slope: 0, down: new Vec3d() };
   /** The grade along the way, averaged (rise over run, up positive). */
@@ -270,6 +272,7 @@ export class CharacterController {
     if (len > 0) {
       let top = swims ? t.swim : inp.run ? t.run : t.walk;
       if (!swims && inp.run) top *= uphillShare(this.grade, t.uphillMin);
+      top *= this.pace;
       if (inp.forward < 0) top *= t.backpedal;
       wantF = (top * inp.forward) / Math.max(1, len);
       wantR = (top * inp.sidestep) / Math.max(1, len);

@@ -81,11 +81,16 @@ export function walkLinks(data: WalkFieldData, al: Alignments): WalkLink[] {
       if (al.structure[i] === STRUCTURE.Corridor) continue;
       let j = i;
       let tunnel = false;
-      for (; j < end && al.structure[j] !== STRUCTURE.Corridor; j++)
+      let sea = false;
+      for (; j < end && al.structure[j] !== STRUCTURE.Corridor; j++) {
         tunnel ||= al.structure[j] === STRUCTURE.Tunnel;
+        sea ||= al.structure[j] === STRUCTURE.Sea;
+      }
       const i0 = Math.max(from, i - 1);
       const i1 = Math.min(end - 1, j);
       i = j;
+      // Nothing carries a walker over the sea.
+      if (sea) continue;
       if (f.cellAt(alignedPoint(al, k, i0, p)) < 0 || f.cellAt(alignedPoint(al, k, i1, p)) < 0)
         continue;
       const points: Vec3d[] = [];

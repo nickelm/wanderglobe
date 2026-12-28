@@ -54,10 +54,12 @@ import { hereMark } from './overlays/mapOverlayModel';
 import { Biome } from '../../world/biomes';
 import { buildInfraOverlays, INFRA_LAYERS } from './infra/infraModel';
 import type { InfraLayer } from './infra/infraModel';
-import { buildPathOverlays, buildTrailOverlays } from './infra/pathModel';
+import { buildDashOverlays, buildPathOverlays, buildTrailOverlays } from './infra/pathModel';
 import type { PathLayer, TrailLine } from './infra/pathModel';
 import { layoutCityGlyphs } from './infra/cityGlyphs';
 import type { Alignments } from '../../world/networks/alignments';
+import { NETWORK } from '../../world/networks/link';
+import type { LinkTask } from '../../world/networks/link';
 import { SETTLEMENT_GLYPHS } from './glyphLayout';
 
 export interface WorldMapSceneOptions {
@@ -93,6 +95,8 @@ export class WorldMapScene {
   readonly paths: MapOverlayLayer<PathLayer>;
   /** The trails up the peaks, as they are laid (WP-2.124a), beside the paths. */
   readonly trails: MapOverlayLayer<PathLayer>;
+  /** The paths not laid yet (WP-2.174b). */
+  readonly dashes: MapOverlayLayer<PathLayer>;
   /** The view's mark (WP-2.88): where the free camera, the walker or the chase camera is. */
   readonly here: MapOverlayLayer<'here'>;
   /** The view's place and heading as last set (`setHere`), for redrawing on a new world. */
@@ -198,6 +202,11 @@ export class WorldMapScene {
       renderOrder: -12,
       occluded: true,
     });
+    this.dashes = new MapOverlayLayer<PathLayer>(options.radius, infraUniforms, {
+      layers: ['paths'],
+      renderOrder: -12,
+      occluded: true,
+    });
     this.infraSites = new MapOverlayLayer<InfraLayer>(options.radius, infraUniforms, {
       layers: ['sites'],
       renderOrder: 12,
@@ -233,6 +242,7 @@ export class WorldMapScene {
       this.lights.group,
       this.paths.group,
       this.trails.group,
+      this.dashes.group,
       this.infraLines.group,
       this.infraSites.group,
       this.here.group,
@@ -354,6 +364,7 @@ export class WorldMapScene {
     // Urban extents for the urban fill.
     this.relief.urban.set(graph?.urban ?? null);
     this.graphData = graph ? { graph } : null;
+    this.unlaidDirty = true;
     this.lightsDirty = true;
   }
 
@@ -365,7 +376,45 @@ export class WorldMapScene {
   setAlignments(al: Alignments | null): void {
     this.pendingPaths = al;
     this.pathsDirty = true;
+    this.laidSince = [];
+    this.unlaid = null;
+    this.unlaidDirty = true;
   }
+
+  /**
+   * Paths laid since (WP-2.174b): their lines come to those drawn. A line costs some 0.03 ms of the
+   * main thread at the next frame, so the caller gathers them (`TrailFollower`).
+   */
+  addPaths(al: Alignments): void {
+    this.laidSince.push(al);
+    this.laidDrawn = false;
+  }
+
+  /**
+   * The paths and tracks not laid yet, each a straight dash (D-1120), in place of those before. Where
+   * nobody says, the graph's tracks are dashes unless the record has them.
+   */
+  setUnlaid(tasks: readonly Pick<LinkTask, 'anchors' | 'cls'>[]): void {
+    this.unlaid = tasks;
+    this.unlaidDirty = true;
+  }
+
+  private dashesNow(): readonly Pick<LinkTask, 'anchors' | 'cls'>[] {
+    if (this.unlaid) return this.unlaid;
+    const tracks = this.graphData?.graph.tracks;
+    if (!tracks || this.pendingPaths?.network.includes(NETWORK.Track)) return [];
+    return Array.from({ length: tracks.count }, (_, k) => ({
+      anchors: tracks.points.slice(3 * tracks.offsets[k]!, 3 * tracks.offsets[k + 1]!),
+      cls: 'track' as const,
+    }));
+  }
+
+  /** What `addPaths` brought since `setAlignments`: a new world drapes it all again. */
+  private laidSince: Alignments[] = [];
+  private laidDrawn = true;
+  private drawnParts = 0;
+  private unlaid: readonly Pick<LinkTask, 'anchors' | 'cls'>[] | null = null;
+  private unlaidDirty = false;
 
   private pendingPaths: Alignments | null = null;
   private pathsDirty = false;
@@ -426,7 +475,8 @@ export class WorldMapScene {
 
   /** Shows or hides roads, paths or site symbols; route names go with roads. */
   setInfraVisible(layer: InfraLayer | PathLayer, on: boolean): void {
-    if (layer === 'paths') this.paths.visible.paths = this.trails.visible.paths = on;
+    if (layer === 'paths')
+      for (const l of [this.paths, this.trails, this.dashes]) l.visible.paths = on;
     else {
       this.infraLines.visible[layer] = on;
       this.infraSites.visible[layer] = on;
@@ -483,7 +533,7 @@ export class WorldMapScene {
       this.pendingWorld = null;
       this.hereDirty = true;
       // The paths drape on the world's heights; a new world re-drapes them.
-      this.pathsDirty = this.trailsDirty = true;
+      this.pathsDirty = this.trailsDirty = this.unlaidDirty = true;
     }
     if (this.pendingFloor) {
       this.relief.climate.setValleyFloor(this.pendingFloor.floor);
@@ -531,12 +581,29 @@ export class WorldMapScene {
       if (al && w && w.info.resolution === this.grid.n) {
         this.pathsDirty = false;
         this.paths.setOverlays(buildPathOverlays(al), this.dryGround(w));
+        this.drawnParts = 0;
+        this.laidDrawn = this.laidSince.length === 0;
       } else if (!al) {
         this.pathsDirty = false;
         this.paths.setOverlays(null, () => 0);
       }
     }
     const world = this.world;
+    const draped = world !== null && world.info.resolution === this.grid.n;
+    if (draped && !this.laidDrawn && !this.pathsDirty) {
+      this.laidDrawn = true;
+      const ground = this.dryGround(world);
+      for (; this.drawnParts < this.laidSince.length; this.drawnParts++)
+        this.paths.addLines(buildPathOverlays(this.laidSince[this.drawnParts]!), ground);
+    }
+    if (draped && this.unlaidDirty) {
+      this.unlaidDirty = false;
+      const dashes = this.dashesNow();
+      this.dashes.setOverlays(
+        dashes.length > 0 ? buildDashOverlays(dashes) : null,
+        this.dryGround(world),
+      );
+    }
     if (this.trailsDirty && world && world.info.resolution === this.grid.n) {
       this.trailsDirty = false;
       this.trails.setOverlays(
@@ -625,6 +692,7 @@ export class WorldMapScene {
     };
     this.paths.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
     this.trails.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
+    this.dashes.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
     this.infraLines.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
     cpu.lap('infra lines');
     this.infraSites.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
@@ -740,6 +808,7 @@ export class WorldMapScene {
     this.relief.dispose();
     this.paths.dispose();
     this.trails.dispose();
+    this.dashes.dispose();
     this.infraLines.dispose();
     this.infraSites.dispose();
     this.here.dispose();

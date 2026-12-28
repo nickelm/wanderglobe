@@ -65,6 +65,8 @@ export interface PartPlacement {
   lods: number;
   /** Indices into `HouseBuild.clips`: the part is cut by each. */
   clip?: number[];
+  /** A massive wall under a row of roof poles: the width of the bay they are laid out in (m). */
+  poles?: number;
   /** The point of a rigid part that stays on the bent wall or roof, in its own scaled frame. */
   about?: V3;
 }
@@ -89,6 +91,8 @@ export interface Face {
   both?: boolean;
   /** Light on it relative to open air (baked). */
   shade?: number;
+  /** A normal per corner, where neighbors are to look like one round surface. */
+  normals?: number[];
 }
 
 /** A plain box built in code: beams, furniture, shafts. */
@@ -141,6 +145,8 @@ export interface MassBox {
   top: number;
   /** What most of its walls are made of. */
   wall: Slot;
+  /** Its walls are mud brick, plastered once if ever. */
+  brick?: true;
 }
 
 /** What a body finds inside an enterable house. */
@@ -201,6 +207,25 @@ export interface HouseStand {
   facing: V3;
 }
 
+/** An open room in a block's wall (build frame, m): what its solid must leave free. */
+export interface HouseNiche {
+  /** The block, by `masses`; the side it opens to; from where to where along it (x or z). */
+  mass: number;
+  side: 'front' | 'back' | 'left' | 'right';
+  from: number;
+  to: number;
+  deep: number;
+  /** The height of its head over the floor. */
+  head: number;
+}
+
+/** Where a body steps on to an outside stair, its landing, and a place on the terrace beside it. */
+export interface HouseStair {
+  foot: V3;
+  landing: V3;
+  terrace: V3;
+}
+
 export interface HouseBuild {
   type: HouseType;
   state: HouseState;
@@ -225,7 +250,17 @@ export interface HouseBuild {
   /** What stands before or beside the walls as a body meets it: porches, steps, posts, lean-tos. */
   outside: HouseSolid[];
   /** What masonry stands under: the record's rectangle less a lean-to (build frame). */
-  base: { x0: number; x1: number; z0: number; z1: number };
+  base: { x0: number; x1: number; z0: number; z1: number; top?: number };
+  /** The open ground of a house with a court, its side rooms not taken off (build frame, m). */
+  court?: { x0: number; x1: number; z0: number; z1: number; floor: number };
+  /** The stair outside up to the terrace on a roof. */
+  stair?: HouseStair;
+  /** The ladders to its terraces, from the ground or from a lower one. */
+  ladders?: HouseStair[];
+  /** Fallen: its walls are what `outside` holds, and its blocks stop nobody. */
+  fallen?: true;
+  /** Open rooms in the blocks' walls. */
+  niches?: HouseNiche[];
   /** Whether its front is open under a lean-to, for the street to look into. */
   bay: boolean;
   /** Places outside where someone stands at work, in the straight frame. */

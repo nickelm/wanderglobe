@@ -1,0 +1,28 @@
+/** Which settlements stand in the earthen pack: the rule by style and climate (WP-2.210, D-1309). */
+import { Biome } from '../../biomes';
+import { Style } from '../types';
+
+/** Whether the rule holds where no `?earthen` says otherwise. Off until the towns are signed off. */
+export const EARTHEN_BY_DEFAULT = false;
+
+/** Grass and scrub are dry land under this moisture (0..1, the coarse world's). */
+const DRY = 0.25;
+
+const DESERTS: ReadonlySet<number> = new Set([
+  Biome.ColdDesert,
+  Biome.HotDesert,
+  Biome.RockyDesert,
+  Biome.RedRockDesert,
+  Biome.FogDesert,
+]);
+
+/**
+ * Whether a settlement of a style builds in earth where it stands: the styles of the dry lands in
+ * desert, savanna and dry grassland. One in a wet temperate place keeps its own until the region
+ * rule (WP-2.211).
+ */
+export function earthenAt(style: number, biome: number, moisture: number): boolean {
+  if (style !== Style.Arid && style !== Style.Mediterranean) return false;
+  if (DESERTS.has(biome) || biome === Biome.Savanna) return true;
+  return (biome === Biome.TemperateGrassland || biome === Biome.Shrubland) && moisture < DRY;
+}

@@ -250,16 +250,15 @@ function packInstances(
 /**
  * Sets vec4 instance attributes from one interleaved buffer: a pipeline may read at
  * most eight vertex buffers, and the segments have nine attributes with the quad.
- * Room for `capacity` instances, so `updateOverlays` can rewrite it in place.
+ * Room for as many instances as the array has, so `updateOverlays` can rewrite it in place.
  */
 function setInstanceAttributes(
   g: InstancedBufferGeometry,
   names: readonly string[],
-  data: Float32Array[],
-  capacity: number,
+  packed: Float32Array,
 ): InstancedInterleavedBuffer {
   const stride = names.length * 4;
-  const buffer = new InstancedInterleavedBuffer(packInstances(names, data, capacity), stride, 1);
+  const buffer = new InstancedInterleavedBuffer(packed, stride, 1);
   names.forEach((name, a) =>
     g.setAttribute(name, new InterleavedBufferAttribute(buffer, 4, a * 4)),
   );
@@ -587,6 +586,46 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
   }
 
   /**
+   * Adds the lines of `o` to those drawn (paths laid while the map is open, WP-2.174b): only theirs
+   * are made and uploaded, but where a layer's buffer must grow.
+   */
+  addLines(o: MapOverlays<L>, heightAt: (p: Readonly<Point>) => number): void {
+    this.layers.forEach((layer, i) => {
+      const data = this.segmentData(o, layer, heightAt);
+      if (!data) return;
+      const list = this.meshes.get(layer) ?? [];
+      const mesh = list.find((m) => m.userData.kind === 'segment');
+      const added = packInstances(SEGMENT_ATTRS, data, 0);
+      const stride = SEGMENT_ATTRS.length * 4;
+      const g = mesh?.geometry as InstancedBufferGeometry | undefined;
+      const buffer = mesh?.userData.buffer as InstancedInterleavedBuffer | undefined;
+      const had = g?.instanceCount ?? 0;
+      const count = had + added.length / stride;
+      if (g && buffer && count <= (mesh!.userData.capacity as number)) {
+        (buffer.array as Float32Array).set(added, had * stride);
+        buffer.addUpdateRange(had * stride, added.length);
+        buffer.needsUpdate = true;
+        g.instanceCount = count;
+        return;
+      }
+      const capacity = Math.max(1024, 2 * count);
+      const all = new Float32Array(capacity * stride);
+      if (buffer) all.set((buffer.array as Float32Array).subarray(0, had * stride));
+      all.set(added, had * stride);
+      for (const m of list.filter((x) => x.geometry === g)) {
+        this.group.remove(m);
+        forgetMesh(m);
+        list.splice(list.indexOf(m), 1);
+      }
+      g?.dispose();
+      const fresh = this.pair(this.geometryOf('segment', all, count), 0, 4 * i);
+      list.push(...fresh);
+      this.group.add(...fresh);
+      this.meshes.set(layer, list);
+    });
+  }
+
+  /**
    * Replaces the overlays of moving things (flights, carriers) every frame: each
    * layer's instance buffers are rewritten in place while they have room, and grow
    * to the next power of two when they do not.
@@ -654,6 +693,16 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
     data: Float32Array[],
     capacity: number,
   ): InstancedBufferGeometry {
+    const names = kind === 'segment' ? SEGMENT_ATTRS : MARK_ATTRS;
+    return this.geometryOf(kind, packInstances(names, data, capacity), data[0]!.length / 4);
+  }
+
+  /** The same for `count` instances packed already, with the room their array has. */
+  private geometryOf(
+    kind: 'segment' | 'mark',
+    packed: Float32Array,
+    count: number,
+  ): InstancedBufferGeometry {
     const g = new InstancedBufferGeometry();
     const quad =
       kind === 'segment'
@@ -661,17 +710,13 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
         : [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0];
     g.setAttribute('position', new BufferAttribute(new Float32Array(quad), 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
-    const buffer = setInstanceAttributes(
-      g,
-      kind === 'segment' ? SEGMENT_ATTRS : MARK_ATTRS,
-      data,
-      capacity,
-    );
+    const names = kind === 'segment' ? SEGMENT_ATTRS : MARK_ATTRS;
+    const buffer = setInstanceAttributes(g, names, packed);
     buffer.setUsage(DynamicDrawUsage);
-    g.instanceCount = data[0]!.length / 4;
+    g.instanceCount = count;
     g.userData.kind = kind;
     g.userData.buffer = buffer;
-    g.userData.capacity = Math.max(capacity, g.instanceCount);
+    g.userData.capacity = packed.length / (names.length * 4);
     return g;
   }
 

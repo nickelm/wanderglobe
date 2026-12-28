@@ -4,7 +4,14 @@
  */
 import { RULES, WEAPONS } from './numbers';
 import type { WeaponTypeId } from './numbers';
-import { attributeFor, criticalFactor, hasted, quicknessFactor, speedOf } from './swing';
+import {
+  attributeFor,
+  criticalFactor,
+  gearFactor,
+  hasted,
+  quicknessFactor,
+  speedOf,
+} from './swing';
 import type { SwingSpec } from './swing';
 
 /** What lies on a fighter for a while and changes its swing or its blow. */
@@ -25,6 +32,8 @@ export interface SwingAccount {
   speed: number;
   /** What the quickness adds to that; under 0 it is the faster for it. Null without a weapon. */
   quickness: { points: number; adds: number } | null;
+  /** What the gear worn adds to that: 0 or under. */
+  gear: { share: number; adds: number };
   /** What the haste adds to that, before the floor. */
   haste: { share: number; adds: number };
   /** Whether it would be shorter than any swing may be, and is held up. */
@@ -48,12 +57,16 @@ const CALM: SwingMood = { haste: 0, might: 1, critical: false };
 /** Takes a fighter's swing apart, as it is with what lies on it now. */
 export function explainSwing(swing: SwingSpec, on: Readonly<SwingMood> = CALM): SwingAccount {
   const { made, interval } = swing;
-  const speed = made ? speedOf(made.weapons) : interval;
+  const speed = made ? speedOf(made.weapons, made.speeds) : interval;
+  const worn = 1 - gearFactor(made?.gear);
   const every = hasted(interval, on.haste);
   const [lo, hi] = swing.damage.map((x) => x * on.might);
   const meanCritical = on.critical ? criticalFactor(0.5) : 1;
   return {
-    weapons: (made?.weapons ?? []).map((type) => ({ type, speed: WEAPONS[type].speed })),
+    weapons: (made?.weapons ?? []).map((type, i) => ({
+      type,
+      speed: made?.speeds?.[i] ?? WEAPONS[type].speed,
+    })),
     speed,
     quickness: made
       ? {
@@ -61,6 +74,7 @@ export function explainSwing(swing: SwingSpec, on: Readonly<SwingMood> = CALM): 
           adds: speed * (quicknessFactor(made.attributes.quickness) - 1),
         }
       : null,
+    gear: { share: worn, adds: interval - interval / (1 - worn) },
     haste: { share: on.haste, adds: -interval * on.haste },
     floor: interval * (1 - on.haste) < RULES.swing.least,
     every,

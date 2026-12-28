@@ -20,6 +20,7 @@ export const DEVICE_PROFILE = defineProfile(GROUND_PROFILE, 'device', {
       terrainPages: 192,
       terrainSamples: 16,
       objectShadowTexels: 1024,
+      earthTexels: 256,
       mapDataMiB: 32,
       mapMeshMiB: 48,
       mapTownTexels: 1024,

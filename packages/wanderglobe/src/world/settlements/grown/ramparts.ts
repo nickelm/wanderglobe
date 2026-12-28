@@ -4,7 +4,7 @@
  * town has outgrown comes down, and its line lives on as a street round the old town.
  */
 import * as exact from '../../../core/exact';
-import { pointInPoly, polyArea, segIntersect } from '../geom';
+import { pointInPoly, polyArea, segDist, segIntersect } from '../geom';
 import type { Poly } from '../geom';
 import { TowerShape } from '../types';
 import type { TownWall, WallGate, WallSection, WallTower } from '../types';
@@ -14,7 +14,7 @@ import type { OnLine } from './lines';
 import { Land } from './net';
 import type { Way } from './net';
 import { compass } from './site';
-import { layWay } from './streets';
+import { closeBuilt, layWay, web } from './streets';
 import { removeWays, shorten } from './tidy';
 import type { Lot, Town } from './town';
 import type { WallMark } from './types';
@@ -28,14 +28,18 @@ const WALL = {
   clear: 3.2,
   /** Most gates, roads' and lanes' together, unless more roads come in. */
   gates: 6,
+  /** A wall farther than this (m) from every lot inside it and every gate guards nothing there. */
+  idle: 30,
+  /** As long a loop (m) that guards nothing over a stream is left out; a shorter end stays. */
+  loop: 240,
 };
 
 /** The middle of the built ground, by its lots. */
-function middle(t: Town): [number, number] {
+function middle(t: Town, kept: (l: Lot) => boolean): [number, number] {
   let x = 0;
   let y = 0;
   let n = 0;
-  const lots = t.lots.filter((l) => !l.gone).sort((a, b) => a.net - b.net);
+  const lots = t.lots.filter((l) => !l.gone && kept(l)).sort((a, b) => a.net - b.net);
   for (const l of lots.slice(0, Math.ceil(lots.length * 0.85))) {
     x += 0.5 * (l.frontage[0] + l.frontage[2]);
     y += 0.5 * (l.frontage[1] + l.frontage[3]);
@@ -53,7 +57,11 @@ const bearing = (share: number, d: number): [number, number] => [
 /** A closed smooth line round the built ground, counterclockwise. */
 export function fitWall(t: Town): Poly {
   const g = t.ground;
-  const [cx, cy] = middle(t);
+  const near = web(t) ? 1.35 * closeBuilt(t) : Infinity;
+  // A harbor far from the market is a place of its own, and has no wall.
+  const kept = (l: Lot): boolean =>
+    exact.hypot(l.frontage[0] - t.site.x, l.frontage[1] - t.site.y) < near;
+  const [cx, cy] = middle(t, kept);
   const N = WALL.bearings;
   const farOf = (l: Lot): number => {
     let d = 0;
@@ -61,12 +69,15 @@ export function fitWall(t: Town): Poly {
       d = Math.max(d, exact.hypot(l.polygon[i]! - cx, l.polygon[i + 1]! - cy));
     return d;
   };
-  const lots = t.lots.filter((l) => !l.gone).map((l) => ({ l, d: farOf(l) }));
+  const lots = t.lots.filter((l) => !l.gone && kept(l)).map((l) => ({ l, d: farOf(l) }));
   lots.sort((a, b) => a.d - b.d || a.l.index - b.l.index);
   // How far out it pays to go: the least wall and ground for the houses kept within.
   let raw: number[] = [];
   let least = Infinity;
-  for (const share of [1, 0.94, 0.88, 0.82, 0.76, 0.7, 0.64, 0.58]) {
+  const shares = [1, 0.94, 0.88, 0.82, 0.76, 0.7, 0.64, 0.58];
+  // A town of close lanes grew near its heart, and all but its last ends come within.
+  if (web(t)) shares.length = 3;
+  for (const share of shares) {
     const n = Math.ceil(share * lots.length);
     const line = new Array<number>(N).fill(0);
     for (const { l } of lots.slice(0, n))
@@ -101,7 +112,7 @@ export function fitWall(t: Town): Poly {
   r = r.map((v, k) => 0.3 * v + 0.7 * rayOut(taut, (k / N) * 2 * Math.PI));
   for (let pass = 0; pass < 7; pass++)
     r = r.map((v, k) => 0.5 * v + 0.25 * (at(r, k - 1) + at(r, k + 1)));
-  r = r.map((v) => v * WALL.reserve + WALL.margin);
+  r = r.map((v) => v * (web(t) ? 1 : WALL.reserve) + WALL.margin);
   // Broad water bounds the town: the wall runs along its bank.
   r = r.map((v, k) => {
     const a = (k / N) * 2 * Math.PI;
@@ -177,6 +188,14 @@ export function wallTown(t: Town, stone: boolean): void {
   t.walls.push({ ring, era: t.era, year: t.year, stone, standing: true });
 }
 
+/** Ends what was laid since the wall rose before it, but for the lanes that have a gate. */
+export function keepWithin(t: Town): void {
+  const wall = t.walls.find((w) => w.standing);
+  if (!wall) return;
+  const closed = [...wall.ring, wall.ring[0]!, wall.ring[1]!];
+  closeLanes(t, closed, t.pack.defenses.thickness / 2 + WALL.clear);
+}
+
 /**
  * Every gate must be manned: beside the roads only a few lanes keep one, those with the most
  * beyond them; the rest end at the wall, and who lived along them outside moves.
@@ -192,13 +211,52 @@ function closeLanes(t: Town, line: readonly number[], half: number): void {
     t.lots.filter((l) => !l.gone && l.way === w.index && l.a0 > b).length +
     3 * net.joints.filter((j) => j.i === w.index && j.a > b).length;
   const lanes = crossed
-    .filter((c) => c.w.kind !== 'road' && c.w.level === undefined && c.at.length === 1)
+    .filter((c) => c.w.kind !== 'road' && c.w.level === undefined)
+    .filter((c) => c.at.length === 1 || web(t))
     .filter((c) => !atHarbor(t.harbor, ...pointOn(c.w, c.at[0]!.b)))
     .filter((c) => pointInPoly(c.w.points[0]!, c.w.points[1]!, line))
-    .map((c) => ({ w: c.w, b: c.at[0]!.b, n: beyond(c.w, c.at[0]!.b) }))
+    .map((c) => {
+      const first = c.at.reduce((p, q) => (q.b < p.b ? q : p));
+      return { w: c.w, a: first.a, b: first.b, n: beyond(c.w, first.b), once: c.at.length === 1 };
+    })
     .sort((p, q) => q.n - p.n || p.w.index - q.w.index);
   const keep = Math.max(0, Math.min(2, WALL.gates - roads));
-  for (const { w, b } of lanes.slice(keep)) {
+  let shut = lanes.slice(keep);
+  if (web(t)) {
+    // A gate apart from every other, on a lane that leaves for good; no blind lane slips by one.
+    const L = s[s.length - 1]!;
+    const taken = crossed.filter((c) => c.w.kind === 'road').flatMap((c) => c.at.map((x) => x.a));
+    let kept = 0;
+    shut = lanes.filter((c) => {
+      const blind = c.w.role === 'alley' || c.w.role === 'path';
+      if (blind || !c.once || kept >= keep || taken.some((a) => gapOn(a, c.a, L) < 40)) return true;
+      taken.push(c.a);
+      kept++;
+      return false;
+    });
+  }
+  const whole = new Set<number>();
+  if (web(t)) {
+    for (const { w } of crossed)
+      // One that comes in from outside and is no road goes whole.
+      if (w.kind !== 'road' && w.level === undefined)
+        if (!pointInPoly(w.points[0]!, w.points[1]!, line)) whole.add(w.index);
+    // One that ends at the wall's very foot ends before it.
+    for (const w of net.ways) {
+      if (w.kind === 'road' || w.level !== undefined || whole.has(w.index)) continue;
+      if (crossed.some((c) => c.w === w)) continue;
+      const tip = pointOn(w, w.length);
+      if (nearestOn(line, s, tip[0], tip[1]).d > 30) continue;
+      let b = -1;
+      for (let a = Math.max(0, w.length - 30); a <= w.length && b < 0; a += 1) {
+        const [x, y] = pointOn(w, a);
+        if (nearestOn(line, s, x, y).d < half + w.halfWidth) b = a;
+      }
+      if (b > 0 && !atHarbor(t.harbor, ...pointOn(w, b)))
+        shut.push({ w, a: 0, b: b + half + 1, n: 0, once: true });
+    }
+  }
+  for (const { w, b } of shut) {
     const to = b - half - 3;
     for (const l of t.lots) if (l.way === w.index && l.a1 > to) l.gone = true;
     for (let k = net.joints.length - 1; k >= 0; k--) {
@@ -211,6 +269,7 @@ function closeLanes(t: Town, line: readonly number[], half: number): void {
     w.tip.open = false;
   }
   // What hung on them alone is given up.
+  if (whole.size) removeWays(t, whole);
   const seen = new Set<number>([t.square?.way ?? 0]);
   const queue = [...seen];
   while (queue.length) {
@@ -307,12 +366,12 @@ export function townWall(t: Town, marks: readonly WallMark[] = []): TownWall | n
   const s = arcs(line);
   const L = s[s.length - 1]!;
   const size = wall.stone ? 2.8 : 0.4;
-  const gates: (WallGate & { a: number; half: number })[] = [];
+  const gates: (WallGate & { a: number; half: number; way: Way })[] = [];
   const named = new Map<string, number>();
   for (const w of t.net.ways) {
     if (w.role === 'alley' || w.role === 'path') continue;
     for (const x of crossingsOf(w, line, s)) {
-      if (gates.some((g) => gapOn(g.a, x.a, L) < 18)) continue;
+      if (gates.some((g) => gapOn(g.a, x.a, L) < (web(t) ? 10.5 : 18))) continue;
       const o = onLine(w.points, w.arc, x.b);
       if (atHarbor(t.harbor, o.x, o.y)) continue;
       const big = w.kind === 'road';
@@ -324,6 +383,7 @@ export function townWall(t: Town, marks: readonly WallMark[] = []): TownWall | n
       gates.push({
         a: x.a,
         half,
+        way: w,
         x: o.x,
         y: o.y,
         angle: exact.atan2(o.ty, o.tx) - Math.PI / 2,
@@ -348,15 +408,60 @@ export function townWall(t: Town, marks: readonly WallMark[] = []): TownWall | n
     );
   }
   // A scrap of bank between two waters is not worth a wall.
-  const scrap = Math.ceil(90 / (L / n));
-  for (let k = 0; k < n; k++) {
-    if (open[k] || !open[(k + n - 1) % n]) continue;
-    let m = 0;
-    while (m < n && !open[(k + m) % n]) m++;
-    const a0 = (k * L) / n;
-    const a1 = a0 + (m * L) / n;
-    const gated = gates.some((g) => (g.a >= a0 && g.a <= a1) || g.a + L <= a1);
-    if (m < scrap && !gated) for (let q = 0; q < m; q++) open[(k + q) % n] = true;
+  const scrap = Math.ceil((web(t) ? 150 : 90) / (L / n));
+  const dropScraps = (): void => {
+    for (let k = 0; k < n; k++) {
+      if (open[k] || !open[(k + n - 1) % n]) continue;
+      let m = 0;
+      while (m < n && !open[(k + m) % n]) m++;
+      const a0 = (k * L) / n;
+      const a1 = a0 + (m * L) / n;
+      const gated = gates.some((g) => (g.a >= a0 && g.a <= a1) || g.a + L <= a1);
+      if (m < scrap && !gated) for (let q = 0; q < m; q++) open[(k + q) % n] = true;
+    }
+  };
+  dropScraps();
+  // Nor is a long loop round the empty far bank of a stream: a harbor draws the line out to its
+  // shore, and may draw it over one (WP-2.202).
+  if (t.harbor) {
+    const lots = t.lots.filter(
+      (l) =>
+        !l.gone &&
+        l.polygon.some((x, i) => i % 2 === 0 && pointInPoly(x, l.polygon[i + 1]!, wall.ring)),
+    );
+    /** Whether water parts the wall at `k` from a place. */
+    const parted = (k: number, x: number, y: number): boolean => {
+      const o = onLine(line, s, (k * L) / n);
+      const d = exact.hypot(x - o.x, y - o.y);
+      for (let q = 4; q < d; q += 4)
+        if (t.ground.shore(o.x + ((x - o.x) * q) / d, o.y + ((y - o.y) * q) / d) < 2) return true;
+      return false;
+    };
+    const guards = (k: number): boolean => {
+      const a = (k * L) / n;
+      const o = onLine(line, s, a);
+      const near = (x: number, y: number): boolean =>
+        exact.hypot(x - o.x, y - o.y) < WALL.idle && !parted(k, x, y);
+      return (
+        gates.some((g) => gapOn(g.a, a, L) < WALL.idle) ||
+        lots.some((l) => l.polygon.some((x, i) => i % 2 === 0 && near(x, l.polygon[i + 1]!)))
+      );
+    };
+    const water = open.slice();
+    for (const way of [1, n - 1])
+      for (let k = 0; k < n; k++) {
+        if (water[k] || !water[(k + n - way) % n]) continue;
+        // The town's own bank may lie within reach of its first meters.
+        let m = 0;
+        let across = 0;
+        while (m < n && !water[(k + m * way) % n] && (m < 7 || !guards((k + m * way) % n))) {
+          if (parted((k + m * way) % n, t.site.x, t.site.y)) across++;
+          m++;
+        }
+        if (m * (L / n) < WALL.loop || across < 0.5 * m) continue;
+        for (let q = 0; q < m; q++) open[(k + q * way) % n] = true;
+      }
+    dropScraps();
   }
   const towers: WallTower[] = [];
   const sections: WallSection[] = [];
@@ -435,6 +540,21 @@ export function townWall(t: Town, marks: readonly WallMark[] = []): TownWall | n
       const o: OnLine = onLine(twice, st, a0 + ((a1 - a0) * q) / k);
       pts.push(o.x, o.y);
     }
+    if (web(t)) {
+      if (from.kind === 'gate')
+        squareUp(
+          pts,
+          gates.find((g) => g.a === from.a)!,
+        );
+      if (to.kind === 'gate') {
+        const back = turned(pts);
+        squareUp(
+          back,
+          gates.find((g) => g.a === to.a)!,
+        );
+        pts.splice(0, pts.length, ...turned(back));
+      }
+    }
     sections.push({ points: pts });
     length += a1 - a0;
   }
@@ -457,6 +577,43 @@ export function townWall(t: Town, marks: readonly WallMark[] = []): TownWall | n
     open: gone,
     cutLanes: 0,
   };
+}
+
+const turned = (p: readonly number[]): number[] => {
+  const out: number[] = [];
+  for (let i = p.length - 2; i >= 0; i -= 2) out.push(p[i]!, p[i + 1]!);
+  return out;
+};
+
+/**
+ * Where a road leaves through a gate aslant, the curtain that begins at the gate would stand in it:
+ * its first meters are given up until it is clear of the road, and it sets out from the gate's own
+ * side instead.
+ */
+function squareUp(pts: number[], g: WallGate & { way: Way }): void {
+  const { points: p, halfWidth } = g.way;
+  const room = halfWidth + 2.2;
+  const near = (x: number, y: number): boolean => {
+    for (let i = 0; i + 3 < p.length; i += 2)
+      if (segDist(x, y, p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!).d < room) return true;
+    return false;
+  };
+  const arc = arcs(pts);
+  const most = Math.min(45, arc[arc.length - 1]! - 4);
+  let a = 0;
+  while (a < most) {
+    const o = onLine(pts, arc, a);
+    if (!near(o.x, o.y)) break;
+    a += 1;
+  }
+  if (a < 2) return;
+  const o = onLine(pts, arc, a);
+  const [c, s] = [exact.cos(g.angle), exact.sin(g.angle)];
+  const side = Math.sign((o.x - g.x) * c + (o.y - g.y) * s) || 1;
+  const rest: number[] = [];
+  for (let i = 0; i < pts.length; i += 2) if (arc[i / 2]! > a + 2) rest.push(pts[i]!, pts[i + 1]!);
+  const e = side * (g.halfLength - 0.3);
+  pts.splice(0, pts.length, g.x + c * e, g.y + s * e, o.x, o.y, ...rest);
 }
 
 const gapOn = (a: number, b: number, L: number): number => {

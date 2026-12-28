@@ -157,8 +157,11 @@ export const RARITY: Readonly<Record<Rarity, RarityInfo>> = {
   },
 };
 
-/** Placeholder stats, in points; the character's attributes are not decided yet. */
-export const STAT_IDS = ['armor', 'damage', 'block', 'health', 'vigor'] as const;
+/**
+ * Placeholder stats, in points; the character's attributes are not decided yet. Swiftness is the
+ * rules': the percent a piece takes off its wearer's swing (`gearSwiftness`).
+ */
+export const STAT_IDS = ['armor', 'damage', 'block', 'health', 'vigor', 'swiftness'] as const;
 export type StatId = (typeof STAT_IDS)[number];
 export type StatBlock = Partial<Record<StatId, number>>;
 
@@ -185,6 +188,8 @@ export interface Item {
   rarity: Rarity;
   name: string;
   stats: StatBlock;
+  /** Weapons only: its swing (s) before quickness and haste; without one, its type's. */
+  speed?: number;
   level: number;
 }
 

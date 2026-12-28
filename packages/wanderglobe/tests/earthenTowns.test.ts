@@ -1,0 +1,110 @@
+/**
+ * The dry lands' settlements as they are laid out (WP-2.210): the same twice, every door, court,
+ * stair and ladder within reach on foot, a wall round a town with a gate where each street leaves
+ * it and none round a village, few trees and no garden, and the rule by style and climate that
+ * gives them their pack, off until sign-off.
+ */
+import { describe, expect, it } from 'vitest';
+import { MODEL_SPECS } from '../src/render/common/models/library';
+import { Biome } from '../src/world/biomes';
+import { segDist } from '../src/world/settlements/geom';
+import { growSettlement } from '../src/world/settlements/grown';
+import { EARTHEN_BY_DEFAULT, earthenAt } from '../src/world/settlements/grown/dryLands';
+import { kitOf, PACKS } from '../src/world/settlements/grown/packs';
+import type { GrownPlan } from '../src/world/settlements/grown/types';
+import { Style } from '../src/world/settlements/types';
+import { walkPlan } from '../tools/grownWalk';
+import { made, place, plain } from './grownSites';
+import type { Site } from './grownSites';
+
+const earth = PACKS['earthen-courts']!;
+const kit = kitOf(earth)!;
+const sloped = () => made(300, (x, y) => 60 + 0.05 * x + 4 * Math.sin(x / 80) * Math.cos(y / 90));
+const sites: [string, Site, boolean][] = [
+  ['a hamlet', place('hamlet', 40, plain(), { arterials: [] }), false],
+  ['a village', place('plain', 500, plain()), false],
+  ['a village on a slope', place('slope', 700, sloped()), false],
+  ['a town', place('town', 3000, sloped()), true],
+];
+const grow = (s: Site): GrownPlan => growSettlement(s.input, s.patch, 11, earth);
+
+describe.each(sites)('%s', (_, site, town) => {
+  const plan = grow(site);
+  const g = plan.grown;
+
+  it('is the same twice', () => {
+    expect(JSON.stringify(grow(site)) === JSON.stringify(plan)).toBe(true);
+  });
+
+  it('is within reach on foot: doors, courts, stairs and ladders', () => {
+    const w = walkPlan(plan, site.patch, earth);
+    expect(w.climbs).toBeGreaterThan(0);
+    expect(w).toMatchObject({ shut: [], lost: [], closed: [], apart: [], joined: 1 });
+  });
+
+  it('is made of its own kit, with few trees and nothing green tended', () => {
+    const trees = g.props.filter((p) => p.part.startsWith('tree:'));
+    for (const p of g.props) {
+      if (p.part.startsWith('tree:')) expect(['tree:acacia', 'tree:palm']).toContain(p.part);
+      else if (!p.part.includes(':')) expect(kit.parts[p.part], p.part).toBeDefined();
+    }
+    expect(trees.length).toBeLessThan(4 + g.houses.length * 0.2);
+    expect(g.props.some((p) => p.part === 'garden-bed' || p.part === 'haystack')).toBe(false);
+    if (g.houses.length > 12) expect(g.props.some((p) => p.part === 'granary-mud')).toBe(true);
+  });
+
+  it('has its wall, or none, and a gate where a street passes it', () => {
+    const bays = g.props.filter((p) => p.part === 'town-wall-bay');
+    const gates = g.props.filter((p) => p.part === 'town-gate');
+    if (!town) {
+      expect(bays.length + gates.length).toBe(0);
+      return;
+    }
+    expect(bays.length > 0).toBe(gates.length > 0);
+    // No street runs through a bay: where one crosses the wall there is a gate or a breach.
+    for (const b of bays) {
+      const [c, s] = [Math.cos(b.angle), Math.sin(b.angle)];
+      const half = 3.4 * b.stretch * b.scale;
+      for (const { points: p } of plan.streets)
+        for (let i = 0; i + 3 < p.length; i += 2)
+          for (const f of [0, 0.25, 0.5, 0.75]) {
+            const x = p[i]! + (p[i + 2]! - p[i]!) * f - b.x;
+            const y = p[i + 1]! + (p[i + 3]! - p[i + 1]!) * f - b.y;
+            expect(Math.abs(x * c + y * s) < half && Math.abs(y * c - x * s) < 1).toBe(false);
+          }
+    }
+    for (const q of gates) {
+      const d = Math.min(
+        ...plan.streets.flatMap(({ points: p }) =>
+          Array.from(
+            { length: p.length / 2 - 1 },
+            (_, i) => segDist(q.x, q.y, p[2 * i]!, p[2 * i + 1]!, p[2 * i + 2]!, p[2 * i + 3]!).d,
+          ),
+        ),
+      );
+      expect(d).toBeLessThan(1);
+    }
+  });
+});
+
+describe('the pack by style and climate', () => {
+  it('goes to the dry styles in desert, savanna and dry grassland alone', () => {
+    for (const style of [Style.Arid, Style.Mediterranean]) {
+      for (const b of [Biome.HotDesert, Biome.ColdDesert, Biome.FogDesert, Biome.Savanna])
+        expect(earthenAt(style, b, 0.4)).toBe(true);
+      expect(earthenAt(style, Biome.TemperateGrassland, 0.2)).toBe(true);
+      expect(earthenAt(style, Biome.TemperateGrassland, 0.31)).toBe(false);
+      expect(earthenAt(style, Biome.TemperateForest, 0.1)).toBe(false);
+    }
+    expect(earthenAt(Style.Nordic, Biome.HotDesert, 0)).toBe(false);
+  });
+
+  it('waits for sign-off', () => {
+    expect(EARTHEN_BY_DEFAULT).toBe(false);
+  });
+});
+
+it('plants trees the renderer has', () => {
+  const { court, water } = earth.plants!.dry!;
+  for (const k of [...court, ...water]) expect(MODEL_SPECS).toHaveProperty(`tree-${k}`);
+});

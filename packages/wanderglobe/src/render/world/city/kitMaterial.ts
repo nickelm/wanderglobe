@@ -22,7 +22,7 @@
  * - **Shadow.** `castShadowPositionNode` moves vertices only: no air, no bands, so a level casts
  *   for the nearer level that stands in for it (grownLayer.ts).
  */
-import { DoubleSide, MeshBasicNodeMaterial, Vector4 } from 'three/webgpu';
+import { DoubleSide, MeshBasicNodeMaterial, Vector3, Vector4 } from 'three/webgpu';
 import type { Node, Object3D } from 'three/webgpu';
 import {
   abs,
@@ -65,8 +65,11 @@ import { screenDither } from '../forest/impostorMaterial';
 import { nightFactor } from '../infra/roadShading';
 import { CROWN_RECEIVE } from '../lighting/objectShadow';
 import { RAMP } from '../lighting/planetLighting';
-import type { PlanetLighting } from '../lighting/planetLighting';
+import type { LightAt, PlanetLighting } from '../lighting/planetLighting';
 import type { LandShading } from '../terrain/landShading';
+import { PLAIN_DUST } from './dustTone';
+import { earthSurface } from './earthMaterial';
+import type { EarthSurface } from './earthMaterial';
 import type { RoomLight } from './roomLight';
 
 type F = Node<'float'>;
@@ -127,12 +130,15 @@ export interface KitMeshState {
   band: Vector4;
   /** The settlement's lighting level, 0..1 (shells; instances have it in their slot). */
   level: number;
+  /** An earthen settlement's dust (dustTone.ts), linear. */
+  dust?: Vector3;
 }
 
 /** A band that draws at every distance. */
 export const ALWAYS = () => new Vector4(-2, -1, 1e8, 2e8);
 
 const OPEN = ALWAYS();
+const NO_DUST = new Vector3(...PLAIN_DUST);
 const stateOf = (o: Object3D | null): KitMeshState | undefined =>
   (o?.userData as { kit?: KitMeshState } | undefined)?.kit;
 
@@ -201,6 +207,51 @@ function shadeBuilt(
   albedo = mix(albedo, vec3(...KIT_LOOK.moss).mul(tone), clamp(mossy, 0, 0.9)) as V3;
   const sooty = s.id.z.mul(smoothstep(-0.9, 0.5, spots.add(s.id.z.mul(1.4)).sub(0.7)));
   albedo = mix(albedo, vec3(...KIT_LOOK.soot).add(albedo.mul(0.06)), clamp(sooty, 0, 0.97)) as V3;
+  return lightBuilt(L, weather, s, { at, up, facing, isPane, spots, albedo }, room);
+}
+
+/** A built surface's color, and what was worked out on the way to it. */
+interface Painted {
+  at: LightAt;
+  up: V3;
+  facing: F;
+  isPane: F;
+  spots: F;
+  albedo: V3;
+  /** The share of it that is ground, and the normal the light falls on there; none where absent. */
+  soil?: { share: F; normal: V3 };
+}
+
+/** The light the ground below throws back up on a wall, more on eaves than on walls. */
+export function bounceOn(
+  L: PlanetLighting,
+  albedo: V3,
+  facing: F,
+  up: V3,
+  relative: V3,
+  at: LightAt,
+): V3 {
+  const tone = vec3(...KIT_LOOK.bounceAlbedo) as V3;
+  const ground = L.shadeDiffuse(tone, up, relative, at, RAMP.ground);
+  return albedo.mul(ground).mul(float(0.5).sub(facing.mul(0.5)).mul(KIT_LOOK.bounce)) as V3;
+}
+
+/** Dark timber turned from the sun stays timber: light from the walls across the street. */
+export function fillOn(L: PlanetLighting, albedo: V3, facing: F, normal: V3, at: LightAt): V3 {
+  const least = facing.mul(0.225).add(0.775).mul(KIT_LOOK.fill);
+  return albedo.mul(at.sunlight).mul(max(least.sub(max(dot(normal, L.sunDirection), 0)), 0)) as V3;
+}
+
+/** Rain and snow on a built surface, the light on it, its panes' own, and the air before it. */
+function lightBuilt(
+  L: PlanetLighting,
+  weather: KitWeather | null,
+  s: Surface,
+  { at, up, facing, isPane, spots, albedo: painted, soil }: Painted,
+  room: RoomLight | null,
+): V3 {
+  const relative = positionWorld as unknown as V3;
+  let albedo = painted;
   if (weather) {
     albedo = weather.wet(albedo);
     const lies = s.snow.mul(smoothstep(0.28, 0.55, facing.add(spots.mul(0.06))));
@@ -220,28 +271,54 @@ function shadeBuilt(
     .mul(share)
     .mul(isPane);
   const behind = s.color.mul(at.sky).mul(KIT_LOOK.room).mul(isPane).mul(share);
-  // The ground below throws the light it takes back up, more on eaves than on walls.
-  const ground = L.shadeDiffuse(
-    vec3(...KIT_LOOK.bounceAlbedo) as V3,
-    up,
-    relative,
-    at,
-    RAMP.ground,
-  );
-  const bounce = albedo.mul(ground).mul(float(0.5).sub(facing.mul(0.5)).mul(KIT_LOOK.bounce));
+  const bounce = bounceOn(L, albedo, facing, up, relative, at);
   albedo = albedo.mul(mix(float(1), float(KIT_LOOK.dark), night.mul(isPane))) as V3;
   const lightOn = L.shadeDiffuse(albedo, s.normal, relative, at, RAMP.ground);
-  // Dark timber turned from the sun stays timber: light from the walls across the street.
-  const least = facing.mul(0.225).add(0.775).mul(KIT_LOOK.fill);
-  const fill = albedo
-    .mul(at.sunlight)
-    .mul(max(least.sub(max(dot(s.normal, L.sunDirection), 0)), 0));
-  const outside = lightOn.add(fill).add(bounce) as V3;
+  const fill = fillOn(L, albedo, facing, s.normal, at);
+  let outside = lightOn.add(fill).add(bounce) as V3;
+  if (soil) {
+    const mixed = outside.toVar();
+    // Dust on the ground and against a wall's foot takes light and shadow as the ground does:
+    // lit as the wall it glowed under a low sun beside dark ground.
+    If(soil.share.greaterThan(0.01), () => {
+      const level = L.at(relative, up);
+      const lit = L.shadeDiffuse(albedo, soil.normal, relative, level, RAMP.ground);
+      mixed.assign(mix(mixed, lit, soil.share));
+    });
+    outside = mixed as unknown as V3;
+  }
   const inside = room?.shade(relative, s.normal);
   const taken = inside
     ? (outside.mul(inside.outdoors).add(albedo.mul(inside.warm)) as V3)
     : outside;
   return L.applyAerial(taken.add(glow).add(behind) as V3, s.inscatter, s.transmittance);
+}
+
+/** The lit surface of an earthen house (earthMaterial.ts). As `shadeBuilt`. */
+function shadeEarthen(
+  L: PlanetLighting,
+  weather: KitWeather | null,
+  s: Surface,
+  e: Omit<EarthSurface, 'color' | 'normal' | 'uv' | 'id' | 'facing'>,
+  room: RoomLight | null,
+): V3 {
+  const relative = positionWorld as unknown as V3;
+  const up = normalize(L.planetPosition(relative)) as V3;
+  const facing = dot(s.normal, up).toVar();
+  const isPane = step(0.25, s.pane).toVar();
+  const spots = blotch(s.uv, s.id.y).toVar();
+  const worn = earthSurface({ color: s.color, normal: s.normal, uv: s.uv, id: s.id, facing, ...e });
+  const sooty = s.id.z.mul(smoothstep(-0.9, 0.5, spots.add(s.id.z.mul(1.4)).sub(0.7)));
+  const albedo = mix(
+    worn.albedo,
+    vec3(...KIT_LOOK.soot).add(worn.albedo.mul(0.06)),
+    clamp(sooty, 0, 0.97),
+  ) as V3;
+  // The shadow is taken by the wall's own face, the light by the relief on it.
+  const at = L.at(relative, s.normal);
+  const lit = { ...s, normal: worn.normal };
+  const soil = { share: worn.soil, normal: normalize(mix(worn.normal, up, worn.level)) as V3 };
+  return lightBuilt(L, weather, lit, { at, up, facing, isPane, spots, albedo, soil }, room);
 }
 
 /** Per-vertex snow and the air between a vertex and the eye, into varyings. */
@@ -274,9 +351,10 @@ export function shellMaterial(
   weather: KitWeather | null,
   ground = false,
   room: RoomLight | null = null,
+  earthen = false,
 ): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial({ side: DoubleSide });
-  m.name = ground ? 'kitGround' : 'kitShell';
+  m.name = ground ? 'kitGround' : earthen ? 'kitEarthShell' : 'kitShell';
   if (ground) {
     m.polygonOffset = true;
     m.polygonOffsetFactor = -2;
@@ -286,7 +364,12 @@ export function shellMaterial(
   const level = uniform(1).onObjectUpdate(
     ({ object }) => stateOf(object as Object3D | null)?.level ?? 1,
   );
-  const air = vertexAir(L, weather, ground ? 'KitGround' : 'KitShell');
+  const dust =
+    earthen &&
+    (uniform(new Vector3(...PLAIN_DUST)).onObjectUpdate(
+      ({ object }) => stateOf(object as Object3D | null)?.dust ?? NO_DUST,
+    ) as unknown as V3);
+  const air = vertexAir(L, weather, ground ? 'KitGround' : earthen ? 'KitEarth' : 'KitShell');
   const local = attribute('position', 'vec3') as V3;
   m.positionNode = Fn(() => {
     const relative = modelWorldMatrix.mul(vec4(local, 1)).xyz as V3;
@@ -302,24 +385,35 @@ export function shellMaterial(
   const vColor = varying(raw.xyz.mul(raw.xyz), 'vKitColor') as V3;
   const vUv = varying(attribute('kitUv', 'vec2').mul(UV_SPAN), 'vKitUv') as V2;
   const vId = varying(attribute('kitId', 'vec4'), 'vKitId') as V4;
+  const vEarth =
+    earthen && (varying(attribute('kitEarth', 'vec4').mul(UV_SPAN), 'vKitEarth') as V4);
+  const vWear = earthen && (varying(attribute('kitWear', 'vec4'), 'vKitWear') as V4);
   m.colorNode = Fn(() => {
     applyBand(band, length(positionWorld) as F);
-    return shadeBuilt(
-      L,
-      weather,
-      {
-        color: vColor,
-        normal: normalize(vNormal.xyz) as V3,
-        uv: vUv,
-        id: vId,
-        pane: vNormal.w as F,
-        snow: air.snow,
-        level: level as unknown as F,
-        inscatter: air.inscatter,
-        transmittance: air.transmittance,
-      },
-      room,
-    );
+    const s: Surface = {
+      color: vColor,
+      normal: normalize(vNormal.xyz) as V3,
+      uv: vUv,
+      id: vId,
+      pane: vNormal.w as F,
+      snow: air.snow,
+      level: level as unknown as F,
+      inscatter: air.inscatter,
+      transmittance: air.transmittance,
+    };
+    if (vEarth && vWear && dust) {
+      const e = {
+        dust,
+        place: vEarth.xyz as V3,
+        over: vEarth.w as F,
+        side: vWear.xy as V2,
+        neglect: vWear.z as F,
+        stain: vWear.w as F,
+        run: vUv,
+      };
+      return shadeEarthen(L, weather, s, e, room);
+    }
+    return shadeBuilt(L, weather, s, room);
   })();
   return m;
 }
@@ -373,6 +467,9 @@ const turned = (q: V4, v: V3): V3 =>
 export class KitSlots {
   readonly values = Array.from({ length: KIT_SLOT_COUNT }, () => new Vector4(0, 0, 0, -1));
   readonly node = uniformArray(this.values, 'vec4');
+  /** The dust of each cell's settlement, read by the earthen parts alone. */
+  readonly dust = Array.from({ length: KIT_SLOT_COUNT }, () => new Vector4(...PLAIN_DUST, 0));
+  readonly dustNode = uniformArray(this.dust, 'vec4');
   private readonly free = Array.from({ length: KIT_SLOT_COUNT }, (_, i) => KIT_SLOT_COUNT - 1 - i);
 
   /** A slot, hidden until its offset is set, or −1 when none is left. */
@@ -427,11 +524,16 @@ export function instanceMaterial(
   slots: KitSlots,
   family: InstanceFamily = 'built',
   room: RoomLight | null = null,
+  earthen = false,
 ): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial({ side: DoubleSide });
-  m.name = family === 'tree' ? 'kitTree' : 'kitPart';
+  m.name = family === 'tree' ? 'kitTree' : earthen ? 'kitEarthPart' : 'kitPart';
   const band = bandUniform();
-  const air = vertexAir(L, weather, family === 'tree' ? 'KitTree' : 'KitPart');
+  const air = vertexAir(
+    L,
+    weather,
+    family === 'tree' ? 'KitTree' : earthen ? 'KitEarthPart' : 'KitPart',
+  );
   const I = instanceNodes(slots);
   const tint = attribute('iTint', 'vec4') as V4;
   m.positionNode = Fn(() => {
@@ -477,6 +579,13 @@ export function instanceMaterial(
   const vUv = varying(attribute('kitUv', 'vec2').mul(UV_SPAN), 'vPartUv') as V2;
   const vLocal = varying(vec4(I.local.mul(I.size.xyz), I.slot.w), 'vPartLocal') as V4;
   const vSeed = varying(vec2(state.x, 0), 'vPartSeed') as V2;
+  const vOwn = earthen && (varying(normalize(sheared), 'vPartOwn') as V3);
+  const vDust =
+    earthen &&
+    (varying(
+      (slots.dustNode.element(int(max(I.iAt.w, 0))) as unknown as V4).xyz,
+      'vPartDust',
+    ) as unknown as V3);
   m.colorNode = Fn(() => {
     applyBand(band, length(positionWorld) as F);
     const normal = normalize(vNormal.xyz) as V3;
@@ -523,22 +632,32 @@ export function instanceMaterial(
       );
       return L.applyAerial(lit, air.inscatter, air.transmittance);
     }
-    return shadeBuilt(
-      L,
-      weather,
-      {
-        color: vColor,
-        normal,
-        uv: vUv,
-        id: vId,
-        pane: vNormal.w as F,
-        snow: air.snow,
-        level: max(vLocal.w, 0) as F,
-        inscatter: air.inscatter,
-        transmittance: air.transmittance,
-      },
-      room,
-    );
+    const s: Surface = {
+      color: vColor,
+      normal,
+      uv: vUv,
+      id: vId,
+      pane: vNormal.w as F,
+      snow: air.snow,
+      level: max(vLocal.w, 0) as F,
+      inscatter: air.inscatter,
+      transmittance: air.transmittance,
+    };
+    if (vOwn && vDust) {
+      // A part of its own has no wall over it and stands on its foot; its moss is its neglect.
+      const e = {
+        dust: vDust,
+        place: vLocal.xyz.add(vec3(vSeed.x.mul(23), 0, vSeed.x.mul(41))) as V3,
+        over: vLocal.y.add(0.12) as F,
+        side: vOwn.xz as V2,
+        neglect: vId.w as F,
+        stain: float(0) as F,
+        run: vec2(0, -10) as V2,
+      };
+      const id = vec4(vId.x, vSeed.x, vId.z, 0) as V4;
+      return shadeEarthen(L, weather, { ...s, id }, e, room);
+    }
+    return shadeBuilt(L, weather, s, room);
   })();
   return m;
 }

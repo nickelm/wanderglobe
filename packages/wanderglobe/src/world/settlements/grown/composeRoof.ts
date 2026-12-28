@@ -193,6 +193,7 @@ function hipSlope(m: Mass, end: 0 | 1, y: number): Slope {
 /** Lays every roof of the house. */
 export function composeRoofs(d: Draft, roofs: Roofs): void {
   const { main, wing, roof } = d.shape;
+  if (roof.rule.terrace) return;
   if (main.pitch < 0.05) {
     for (const m of wing ? [main, wing] : [main]) flat(d, m);
     return;

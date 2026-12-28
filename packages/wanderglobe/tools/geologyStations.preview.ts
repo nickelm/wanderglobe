@@ -94,7 +94,7 @@ it('finds the geology stations WP-2.69 changes', async () => {
     const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: name });
     const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
     const R = params.radius;
-    const { global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+    const { global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres, built.graph);
     const beforeFile = join(
       tmpdir(),
       'wanderglobe-tools-worlds',

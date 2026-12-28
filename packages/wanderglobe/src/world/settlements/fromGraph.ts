@@ -6,10 +6,12 @@
 import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import type { RiverSegments } from '../riverIndex';
-import { SETTLEMENT_PORT, URBAN_VERTICES } from '../graph/graph';
+import { SETTLEMENT_PILES, SETTLEMENT_PORT, URBAN_VERTICES } from '../graph/graph';
 import { builtUpRadius } from '../graph/urban';
 import type { WorldGraph } from '../graph/graph';
 import { SettlementFrame } from './frame';
+import { earthenAt } from './grown/dryLands';
+import { PILE_REACH } from './grown/piles/sites';
 import { simplify } from './geom';
 import { specialtiesOf } from './specialties';
 import { settlementStyles } from './styles';
@@ -45,6 +47,17 @@ export interface SettlementWorld {
   ground: WorldGround;
   /** Road polylines in planet directions: the aligned routes where the world has them. */
   roads: { points: Float64Array; roadClass: number }[];
+}
+
+/** Which settlements build in earth (`earthenAt`), by the coarse world's maps. */
+export function earthenSettlements(
+  graph: WorldGraph,
+  maps: { biome: ArrayLike<number>; moisture: ArrayLike<number> },
+): (i: number) => boolean {
+  const { cells } = graph.settlements;
+  const biomes = Uint8Array.from(cells, (c) => maps.biome[c] ?? 0);
+  const styles = settlementStyles(graph, (i) => biomes[i]!);
+  return (i) => earthenAt(styles[i]!, biomes[i]!, maps.moisture[cells[i]!] ?? 1);
 }
 
 /**
@@ -210,6 +223,31 @@ const reachOf = (outline: readonly number[]): number => Math.max(...outline) * 1
 /** How far (m) from settlement `i` its plan reads the ground. */
 export const settlementReach = (w: SettlementWorld, i: number): number => reachOf(outlineOf(w, i));
 
+/** Where the nearest road or path to a village on piles ends: on its shore (`ashoreGraph.ts`). */
+function landingOf(
+  graph: SettlementWorld['graph'],
+  frame: SettlementFrame,
+): { landing?: [number, number] } {
+  let best = PILE_REACH;
+  let landing: [number, number] | null = null;
+  const cos = exact.cos(best / frame.radius);
+  for (const net of [graph.roads, graph.paths]) {
+    if (!net) continue;
+    const p = net.points;
+    for (let k = 0; k < net.count; k++)
+      for (const v of [net.offsets[k]!, net.offsets[k + 1]! - 1]) {
+        const [x, y, z] = [p[3 * v]!, p[3 * v + 1]!, p[3 * v + 2]!];
+        if (x * frame.cx + y * frame.cy + z * frame.cz < cos) continue;
+        const at = frame.toPlane(x, y, z);
+        const d = exact.hypot(at[0], at[1]);
+        if (d >= best) continue;
+        best = d;
+        landing = [at[0], at[1]];
+      }
+  }
+  return landing ? { landing } : {};
+}
+
 /**
  * The input for settlement `i`. `water` tells where its ground lies under water as the terrain
  * draws it (`shore.ts`); without it `w.ground` does.
@@ -322,6 +360,7 @@ export function settlementInput(
     ...(brooks.length > 0 ? { brooks } : {}),
     coasts: coastLines(ground, reach).map((points) => ({ points })),
     port: (s.flags[i]! & SETTLEMENT_PORT) !== 0,
+    ...(s.flags[i]! & SETTLEMENT_PILES ? { piles: true, ...landingOf(graph, frame) } : {}),
     ...(w.specialties[i] ? { specialty: w.specialties[i] } : {}),
     anchors,
     ground,

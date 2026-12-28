@@ -293,6 +293,45 @@ body {
   background: #c9a227;
 }
 
+.pg-mana .pg-meter-fill {
+  background: #4a6fd0;
+}
+
+.pg-meter[hidden],
+.pg-cast[hidden] {
+  display: none;
+}
+
+/* The cast under way (WP-2.206), over the bar and the line of the swing. */
+.pg-cast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 20px);
+  width: min(260px, 100%);
+  height: 20px;
+  transform: translateX(-50%);
+  background: rgb(0 0 0 / 0.62);
+  outline: 1px solid rgb(255 255 255 / 0.35);
+  pointer-events: none;
+}
+
+.pg-cast-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--pg-style);
+  transform-origin: left;
+}
+
+.pg-cast-text {
+  position: relative;
+  text-align: center;
+  font-size: 12px;
+  line-height: 20px;
+  text-shadow:
+    0 0 2px #000,
+    0 0 3px #000;
+}
+
 .pg-foe .pg-meter-fill {
   background: #b4553c;
 }
@@ -317,11 +356,6 @@ body {
 /* The swing and what makes it (WP-2.172): nothing of either is cut off. */
 .pg-swings {
   white-space: normal;
-}
-
-.pg-swing-made {
-  margin-top: 1px;
-  color: #a9b2ba;
 }
 
 /* How far it is to the next blow: a line over the bar, over the view and in no button's way. */
@@ -525,10 +559,45 @@ body {
   font-size: 30px;
 }
 
-/* The style's part of a hit, under its number. */
+/* The style's part of a hit, under its number, and the sign of what it left. */
 .pg-part {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
   font-size: 13px;
   line-height: 1;
+}
+
+.pg-part svg {
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000);
+}
+
+/* What lies on a fighter: a sign, and its number under it. */
+.pg-signs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 4px;
+}
+
+.pg-signs[hidden] {
+  display: none;
+}
+
+.pg-sign {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 26px;
+  padding: 2px 2px 1px;
+  background: rgb(255 255 255 / 0.08);
+  font-size: 10px;
+  line-height: 1.1;
+}
+
+.pg-sign span:empty {
+  display: none;
 }
 
 .pg-dealt {
@@ -616,8 +685,35 @@ body {
   height: 66px;
 }
 
+/* A phone on its side: two rows of up to five, below the target's frame. */
+@media (max-height: 480px) {
+  .pg-fight-touch .pg-bar {
+    max-width: 326px;
+  }
+
+  .pg-fight-touch .pg-ability {
+    width: 60px;
+    height: 60px;
+  }
+
+  /* A caster has a bar more in its frame, and two full rows, of six where there are so many. */
+  .pg-fight-touch.pg-casts .pg-bar {
+    max-width: 366px;
+  }
+  .pg-fight-touch.pg-casts .pg-ability {
+    width: 56px;
+    height: 46px;
+  }
+}
+
 .pg-fight-touch .pg-name {
   font-size: 10px;
+}
+
+@media (max-height: 480px) {
+  .pg-fight-touch.pg-casts .pg-name {
+    font-size: 9px;
+  }
 }
 
 .pg-fight-touch .pg-key {
@@ -674,8 +770,7 @@ body {
   .pg-unit {
     padding: 4px 6px;
   }
-  /* Between the top and the abilities there is room for one frame, so the two stand side by side,
-     and what makes the swing is left to the screen held upright. */
+  /* Between the top and the abilities there is room for one frame, so the two stand side by side. */
   .pg-fight-touch .pg-frames {
     width: min(440px, calc(50vw - 8px));
     flex-direction: row;
@@ -684,15 +779,34 @@ body {
   .pg-fight-touch .pg-unit {
     max-width: 217px;
   }
-  .pg-fight-touch .pg-swing-made {
-    display: none;
-  }
   .pg-meter {
     height: 14px;
     margin-top: 3px;
   }
   .pg-meter-text {
     line-height: 14px;
+  }
+  /* The signs stand in what is left over the abilities, each with its number beside it. */
+  .pg-fight-touch .pg-swings {
+    display: none;
+  }
+  .pg-fight-touch .pg-unit-name {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .pg-fight-touch .pg-signs {
+    gap: 2px;
+    margin-top: 3px;
+  }
+  .pg-fight-touch .pg-sign {
+    flex-direction: row;
+    gap: 2px;
+    min-width: 0;
+    padding: 1px 2px;
+  }
+  .pg-fight-touch .pg-sign svg {
+    width: 14px;
+    height: 14px;
   }
 }
 

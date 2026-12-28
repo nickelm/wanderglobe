@@ -102,7 +102,7 @@ it('finds the named relief on the final world (WP-2.87)', async () => {
     const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
     const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
     const R = params.radius;
-    const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+    const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres, built.graph);
     const before = snapshot(built.graph.features);
     // Land per relief class (cells of the coarse grid): before and after.
     const shares = (surface: ReliefSurface) => {

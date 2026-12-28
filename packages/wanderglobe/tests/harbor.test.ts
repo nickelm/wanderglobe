@@ -1,8 +1,8 @@
 /**
  * The harbors of ports (WP-2.201), on made shores and on Vaubaastby of seed 1983 as recorded: who
  * gets one and how large, that every deck is carried and every jetty's end reached on foot, that
- * a swimmer climbs out at low water and at high, that no house stands in the water, and that
- * nothing changes where there is no port.
+ * a swimmer climbs out at low water and at high, that no house stands in the water, that
+ * nothing changes where there is no port, and that a harbor draws no wall round empty ground.
  */
 import { Group, MeshBasicNodeMaterial } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
@@ -324,5 +324,31 @@ describe.each(PLANS)('the harbor of %s', (_, site, plan) => {
         expect(Math.abs(b.height - h.top)).toBeLessThan(0.08);
       }
     expect(swum).toBeGreaterThan(0);
+  });
+});
+
+describe('the wall of a harbor town', () => {
+  it('leaves out the empty far bank of a stream that the harbor draws its line over', () => {
+    // Stihaa of seed 1983 where it was founded ashore (WP-2.202): a stream passes its harbor.
+    const s = recorded(58);
+    const plan = grow(s, s.seed);
+    expect(plan.grown.harbor).toBeTruthy();
+    const { sections, gates } = plan.wall!;
+    expect(gates.length).toBeGreaterThan(2);
+    const lots = plan.grown.plots.map((p) => p.polygon);
+    let total = 0;
+    let idle = 0;
+    for (const { points: p } of sections)
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const [x, y] = [(p[i]! + p[i + 2]!) / 2, (p[i + 1]! + p[i + 3]!) / 2];
+        const long = Math.hypot(p[i + 2]! - p[i]!, p[i + 3]! - p[i + 1]!);
+        total += long;
+        const near = lots.some((l) =>
+          l.some((_, k) => k % 2 === 0 && Math.hypot(l[k]! - x, l[k + 1]! - y) < 60),
+        );
+        if (!near) idle += long;
+      }
+    expect(total).toBeGreaterThan(1000);
+    expect(idle).toBeLessThan(60);
   });
 });

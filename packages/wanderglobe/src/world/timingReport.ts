@@ -1,7 +1,10 @@
 /**
  * The generation's stage timings as one report: the coarse pass (the tectonic world and its
  * graph, in the worker), the global pass (GPU detail and erosion, then drainage, rivers and
- * biomes in the worker) and the alignment of roads, each with its stages and a total. The
+ * biomes in the worker), the alignment of the roads and that of the paths, the tunnels' seams, the
+ * main thread's work between them and the parts of the scenes, each with its stages and a total.
+ * The totals add up to the wall time (WP-2.174a); work that runs beside a phase's stages, as the
+ * workers' does, is listed under it as such and never added. The
  * build screen shows it behind `?dev`; tools/timings.preview.ts prints it for a seed.
  *
  * The stage lists come as the pipeline records them (`StageTiming`, src/world/pipeline.ts);
@@ -36,6 +39,8 @@ export interface TimingPhase {
   stages: StageTiming[];
   /** Wall time of the phase (ms); the sum of the stages when absent. */
   totalMs?: number;
+  /** Work done beside the stages, summed over the workers: listed, and in no total. */
+  beside?: StageTiming[];
   /** A remark printed under the phase (e.g. "from the stored world"). */
   note?: string;
 }
@@ -91,7 +96,8 @@ export function globalPhase(
 /**
  * The main thread's own work between the phases (showing the coarse world, preparing the
  * terrain, building the scenes), with what is left of the wall time once every phase and
- * lap is counted (hand-offs between threads, structured clones, waits) as one more stage.
+ * lap is counted (hand-offs between threads, structured clones, waits) as one more stage. Where
+ * more is counted than the wall time, a note says how much was counted twice.
  */
 export function mainThreadPhase(
   phase: string,
@@ -103,11 +109,45 @@ export function mainThreadPhase(
   const stages = [...laps];
   if (wallMs > counted)
     stages.push({ stage: 'hand-offs between threads, waits', ms: wallMs - counted });
-  return { phase, stages };
+  const twice = counted - wallMs;
+  return twice < 1
+    ? { phase, stages }
+    : {
+        phase,
+        stages,
+        note: `${(twice / 1000).toFixed(2)} s overlap: the total is that much over the wall time`,
+      };
+}
+
+/** Times the parts of a stage that names each as it starts: they add up to the whole. */
+export class PartLaps {
+  readonly stages: StageTiming[] = [];
+  private from = 0;
+  private name: string | null = null;
+
+  constructor(private readonly clock: () => number = () => performance.now()) {}
+
+  /** The part `name` starts, and the one before it ends. */
+  start(name: string): void {
+    this.end();
+    this.name = name;
+    this.from = this.clock();
+  }
+
+  end(): void {
+    if (this.name !== null) this.stages.push({ stage: this.name, ms: this.clock() - this.from });
+    this.name = null;
+  }
 }
 
 export interface TimingReport {
-  phases: { phase: string; ms: number; note?: string; stages: StageTiming[] }[];
+  phases: {
+    phase: string;
+    ms: number;
+    note?: string;
+    stages: StageTiming[];
+    beside?: StageTiming[];
+  }[];
   totalMs: number;
 }
 
@@ -133,6 +173,7 @@ export function timingReport(phases: readonly TimingPhase[]): TimingReport {
       ms: p.totalMs ?? stages.reduce((s, t) => s + t.ms, 0),
       note: p.note,
       stages,
+      ...(p.beside ? { beside: p.beside } : {}),
     };
   });
   return { phases: out, totalMs: out.reduce((s, p) => s + p.ms, 0) };
@@ -146,7 +187,7 @@ function seconds(ms: number): string {
  * The report as monospaced text: each phase with its total and share, then its stages
  * slowest first (`top` of them, the rest summed into one line), then the total.
  */
-export function formatTimingReport(report: TimingReport, top = 8): string {
+export function formatTimingReport(report: TimingReport, top = 12): string {
   const lines: string[] = [];
   const share = (ms: number) =>
     `${((100 * ms) / Math.max(1e-9, report.totalMs)).toFixed(0).padStart(3)}%`;
@@ -162,6 +203,11 @@ export function formatTimingReport(report: TimingReport, top = 8): string {
     if (rest.length > 0) {
       const ms = rest.reduce((s, t) => s + t.ms, 0);
       lines.push(`  ${`${rest.length} more stages`.padEnd(width - 2)} ${seconds(ms)} s`);
+    }
+    if (p.beside?.length) {
+      lines.push('  beside these, summed over the workers:');
+      for (const t of p.beside)
+        lines.push(`    ${t.stage.slice(0, width - 4).padEnd(width - 4)} ${seconds(t.ms)} s`);
     }
   }
   lines.push(`${'Total'.padEnd(width)} ${seconds(report.totalMs)} s`);

@@ -36,6 +36,8 @@ import type { TerrainRenderer } from '../terrain/terrainRenderer';
 import { assembleBridge } from './bridgeKit';
 import type { BridgeGeometry, BridgeLine } from './bridgeKit';
 import { bridgeRecords, fordRecords } from '../../../world/structures/bridgeRecords';
+import type { ChannelSource } from '../../../world/edits/channels';
+import { RiverWater } from '../../../world/query/river';
 import { FORD_RIVER_LEVEL, fordLine } from '../../../world/structures/fordLine';
 import type { BridgeRecord, FordRecord } from '../../../world/structures/bridgeRecords';
 import { castShadows } from '../lighting/objectShadow';
@@ -126,6 +128,17 @@ export class BridgeLayer {
     this.roads = al;
     this.radius = al?.radius ?? 1;
     this.stats.records = this.records.length;
+  }
+
+  /**
+   * Adds the footbridges and fords of paths laid since (WP-2.174b, `PathLayer.take`); what is built
+   * stands.
+   */
+  addPaths(al: Alignments): void {
+    // A new list: the obstacles' records follow it (`obstacles`).
+    this.records = [...this.records, ...bridgeRecords(al), ...fordRecords(al)];
+    this.stats.records = this.records.length;
+    this.near = [];
   }
 
   update(eye: Readonly<Vec3d>, heightAboveGround: number): void {
@@ -299,12 +312,28 @@ export class BridgeLayer {
     groundAt: NonNullable<BridgeLine['groundAt']>,
     lake: (d: Readonly<Vec3d>) => number | null,
   ): BridgeLine {
-    if (r.line.style !== 'ford') return { ...r.line, groundAt };
+    if (!('key' in r)) return { ...r.line, groundAt, ways: r.ways };
     const world = this.terrain.currentWorld;
     const stretches = world?.rivers
       ? riverStretches(world.rivers, tileForDirection(r.center, FORD_RIVER_LEVEL), this.radius)
       : [];
-    return fordLine(r.line, r.crossing, world?.seed ?? 0, groundAt, lake, stretches, this.radius);
+    return fordLine(
+      r.line,
+      r.key,
+      world?.seed ?? 0,
+      groundAt,
+      lake,
+      stretches,
+      this.radius,
+      this.riverOf(world?.rivers),
+    );
+  }
+
+  private river: RiverWater | null = null;
+  private riverOf(source: ChannelSource | null | undefined): RiverWater | null {
+    if (!source) return null;
+    if (this.river?.source !== source) this.river = new RiverWater(source, this.radius);
+    return this.river;
   }
 
   private build(

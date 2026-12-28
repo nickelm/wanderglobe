@@ -1,0 +1,306 @@
+/**
+ * The spells of the two casters (WP-2.206; P-066, part E). There is one of each, which grows with its
+ * caster (Niklas, 2026-12-27): a base spell with the level, a line's with how far that line is
+ * trained. The original has ten or so of each in its place, each a little stronger than the last; what
+ * they do and cost lies on a straight line, which these figures are (`tests/casting.test.ts` holds
+ * them to it). The times and the shares are the maker's too, from its class pages (Runemaster and
+ * Spiritmaster); the names are ours.
+ *
+ * Intelligence makes a spell the stronger as an attribute does a weapon's blow (`attributeFactor`),
+ * and gives mana; dexterity makes it the faster.
+ */
+import { attributeFactor, trainedRange } from '../rules';
+import { build } from './build';
+import type { Build } from './build';
+import { CHARMS, charmsAt } from './charms';
+import type { CharmId, Enchantment } from './charms';
+import { ranksAt } from './guard';
+import {
+  GIVING,
+  givingAt,
+  HEAL_IDS,
+  HEALS,
+  healsAt,
+  isHealer,
+  RAISING,
+  RESTORING,
+  restores,
+} from './heals';
+import type { Healing, HealId, Raising } from './heals';
+import { concentrationOf, STRENGTHS, strengthsAt } from './strengths';
+import type { StrengthId } from './strengths';
+import { checkLevel, LEVELS } from './levels';
+import type { LineId } from './lines';
+import { CLASSES } from './sheets';
+import { SHOTS } from './shots';
+import type { ClassId } from './sheets';
+
+/** The spells that do damage. */
+export type StrikeId =
+  'shardStrike' | 'shardBolt' | 'heavyStrike' | 'greatBolt' | 'slowingStrike' | 'drain';
+/** And the archer's shots (`shots.ts`). */
+export type ShotId = 'shot' | 'closeShot' | 'powerShot' | 'longShot';
+export type SpellId = StrikeId | CharmId | ShotId | HealId | StrengthId | 'giveHealth';
+interface SpellRule {
+  name: string;
+  /** Seconds to cast it before dexterity. */
+  cast: number;
+  /**
+   * The line whose ranks give it: one has it only by training that line, from the class's level on
+   * (Niklas, 2026-12-27). Left out for a base spell, which comes as the level rises.
+   */
+  line?: LineId;
+  /** The lines of a base spell's schools: one that is trained steadies it (WP-2.215). */
+  schools?: readonly LineId[];
+  /** What it does (points): so much, and so much more for each level, or rank of its line. */
+  damage: readonly [flat: number, each: number];
+  /** How many times as far as `CASTING.range` it goes, and how long until the next (s). */
+  farther?: number;
+  waits?: number;
+  /** What it leaves on its target: this share of its speed, for so long (s). */
+  slows?: { factor: number; lasts: number };
+  /** The share of the damage that comes back to the caster as health, at the first rank and the last. */
+  drains?: readonly [first: number, last: number];
+}
+
+export const CASTING = {
+  /**
+   * How far a strike goes, between the bodies (m). The original's 1,500 of its units are over 60 m
+   * by its running speed and ours; with this a bolt, a quarter farther, still has its target
+   * within Tab's 40.
+   */
+  range: 30,
+  /** How far a heal goes, and how near a friend has to be for the group's (m): a third farther. */
+  heals: 40,
+  raises: 30,
+  /** And a strengthening (m); one that is held is felt so far from whoever holds it, as in OpenDAoC. */
+  strengthens: 30,
+  holds: 100,
+  /** Dexterity over `plain` takes 1/`per` a point off a cast; over `most` no more. */
+  dexterity: { plain: 60, per: 600, most: 390 },
+  /** Mana: so much a level, and a point for each point of intelligence, or of a helare's piety, over `plain`. */
+  mana: { level: 5, plain: 50 },
+  /** What every spell costs for each level or rank it has, however hard it hits. */
+  costs: 0.64,
+} as const;
+
+export const SPELLS: Readonly<Record<StrikeId, SpellRule>> = {
+  shardStrike: {
+    name: 'Shard strike',
+    // Both casters have a base strike in _Strikes_ and in _Binding_, and the runristare in _Bolts_.
+    schools: ['strikes', 'binding', 'bolts'],
+    cast: 2.6,
+    damage: [4, 3.5],
+  },
+  shardBolt: {
+    name: 'Shard bolt',
+    schools: ['bolts'],
+    cast: 2,
+    damage: [5, 4.95],
+    farther: 1.25,
+    waits: 20,
+  },
+  heavyStrike: { name: 'Heavy strike', line: 'strikes', cast: 2.8, damage: [3.5, 4.4] },
+  greatBolt: {
+    name: 'Great bolt',
+    line: 'bolts',
+    cast: 2,
+    damage: [5, 6.4],
+    farther: 1.25,
+    waits: 20,
+  },
+  slowingStrike: {
+    name: 'Slowing strike',
+    line: 'binding',
+    cast: 2.8,
+    damage: [3.5, 3.6],
+    slows: { factor: 0.65, lasts: 30 },
+  },
+  drain: {
+    name: 'Draining strike',
+    line: 'strikes',
+    cast: 2.5,
+    damage: [3, 3.7],
+    drains: [0.7, 0.9],
+  },
+};
+
+/** The spells of a class, the base ones first, in the order an interface shows them. */
+const OF: Readonly<Partial<Record<ClassId, readonly StrikeId[]>>> = {
+  mage: ['shardStrike', 'shardBolt', 'heavyStrike', 'greatBolt', 'slowingStrike'],
+  summoner: ['shardStrike', 'drain'],
+};
+/** What only a class has, and its base class has not (P-066). */
+const OF_THE_CLASS: readonly StrikeId[] = ['shardBolt'];
+
+/** A spell as one of a class, level and people casts it. */
+export interface Spell {
+  id: SpellId;
+  name: string;
+  /** Seconds to cast it, 0 for one laid at once, and how far it goes (m). */
+  cast: number;
+  range: number;
+  /** The least and the most it does (points); left out where it does none. */
+  damage?: readonly [number, number];
+  mana: number;
+  /** Until it may be cast again after it is let go (s), where that takes longer than a cast. */
+  waits?: number;
+  slows?: { factor: number; lasts: number };
+  drains?: number;
+  /**
+   * One shot with a bow (WP-2.214): its mean points, which go on top of the bow's own blow. `damage`
+   * is theirs alone. It costs vigor in place of mana.
+   */
+  shot?: { points: number; breaksWard?: true };
+  vigor?: number;
+  /** What a heal gives, and to whom (WP-2.218). One for `one` goes to a friend or to its caster. */
+  heals?: Healing;
+  /** What a fallen friend that it raises has. */
+  raises?: Raising;
+  /** What a charm does in place of damage (WP-2.213), and whether its caster casts it on itself. */
+  does?: Enchantment;
+  own?: boolean;
+}
+/** One that does damage. */
+export interface Strike extends Spell {
+  id: StrikeId;
+  damage: readonly [number, number];
+}
+
+export const spellName = (id: SpellId): string =>
+  id in SPELLS
+    ? SPELLS[id as StrikeId].name
+    : id in SHOTS
+      ? SHOTS[id as ShotId].name
+      : id in HEALS
+        ? HEALS[id as HealId].name
+        : id in STRENGTHS
+          ? STRENGTHS[id as StrengthId].name
+          : id === GIVING.id
+            ? GIVING.name
+            : CHARMS[id as CharmId].name;
+/** Whether an id is a spell's. */
+export const isSpell = (id: string): id is SpellId =>
+  id === GIVING.id ||
+  [SPELLS, CHARMS, SHOTS, HEALS, STRENGTHS].some((all) => Object.hasOwn(all, id));
+
+/** The share of its time a cast takes with that much dexterity. */
+export function dexterityFactor(dexterity: number): number {
+  const { plain, per, most } = CASTING.dexterity;
+  return 1 - (Math.min(dexterity, most) - plain) / per;
+}
+
+/** The strikes one of a class has by its level and by the line it trains. */
+export function spellsOf(of: Build): Strike[] {
+  const level = checkLevel(of.level);
+  const { intelligence, dexterity } = build(of).attributes;
+  const strong = attributeFactor(intelligence);
+  const all = ranksAt(of);
+  // The first rank of every line is a gift and gives nothing: one has the spells one trains.
+  const trained = (line: LineId) => ((all[line] ?? 0) > 1 ? all[line]! : 0);
+  return (OF[of.class] ?? []).flatMap((id): Strike[] => {
+    const { name, line, schools, cast, damage, slows, drains, farther = 1, waits } = SPELLS[id];
+    if ((line || OF_THE_CLASS.includes(id)) && level < LEVELS.classAt) return [];
+    const reached = line ? trained(line) : level;
+    if (reached === 0) return [];
+    const mean = (damage[0] + damage[1] * reached) * strong;
+    const school = Math.max(0, ...(schools ?? [line!]).map((l) => all[l] ?? 0));
+    const [least, most] = trainedRange(school / level);
+    const far = (reached - 1) / (LEVELS.most - 1);
+    return [
+      {
+        id,
+        name,
+        cast: cast * dexterityFactor(dexterity),
+        range: CASTING.range * farther,
+        damage: [mean * least, mean * most],
+        mana: Math.max(1, Math.round(CASTING.costs * reached)),
+        ...(waits ? { waits } : {}),
+        ...(slows ? { slows } : {}),
+        ...(drains ? { drains: drains[0] + (drains[1] - drains[0]) * far } : {}),
+      },
+    ];
+  });
+}
+
+/** And its curses, its armor, its wards and its chant, or an archer's burst of running. */
+export function charmsOf(of: Build): Spell[] {
+  const quick = dexterityFactor(build(of).attributes.dexterity);
+  return charmsAt(of, manaOf(of)).map((charm) => {
+    const foe = charm.does.kind === 'curse' || charm.does.kind === 'sloth';
+    return {
+      ...charm,
+      cast: charm.cast * quick,
+      range: CASTING.range,
+      ...(foe ? {} : { own: true }),
+    };
+  });
+}
+
+/** And what makes a friend stronger (WP-2.219). */
+export function strengthsOf(of: Build): Spell[] {
+  const quick = dexterityFactor(build(of).attributes.dexterity);
+  return strengthsAt(of, manaOf(of)).map(({ self, ...spell }) => ({
+    ...spell,
+    cast: spell.cast * quick,
+    range: CASTING.strengthens,
+    ...(self || spell.does.group ? { own: true } : {}),
+  }));
+}
+
+/** How much one can hold at once (WP-2.219); nothing for whoever has nothing to hold. */
+export const concentrationFor = (of: Build): number =>
+  strengthsAt(of, 0).some((s) => s.does.holds)
+    ? concentrationOf(of.level, build(of).attributes.piety)
+    : 0;
+
+/** Whether these are the spells of one who heals. */
+export const tending = (spells: readonly Spell[] = []): boolean =>
+  spells.some((s) => s.id === 'smallHeal');
+
+/** And a helare's heals (WP-2.218), or what a besvärjare has of a healer's: the gift of its own health, or raising. */
+export function healsOf(of: Build): Spell[] {
+  const quick = dexterityFactor(build(of).attributes.dexterity);
+  const gift = givingAt(of);
+  if (gift) return [{ ...gift, cast: gift.cast * quick, range: CASTING.heals }];
+  const mana = manaOf(of);
+  if (restores(of))
+    return [
+      {
+        id: 'raise',
+        name: HEALS.raise.name,
+        cast: RAISING.cast * quick,
+        mana: Math.round(RAISING.mana * mana),
+        range: CASTING.raises,
+        raises: RESTORING.at,
+      },
+    ];
+  return healsAt(of).map((heal) => ({
+    ...heal,
+    cast: heal.cast * quick,
+    range: heal.raises ? CASTING.raises : CASTING.heals,
+    ...(heal.raises ? { mana: Math.round(RAISING.mana * mana) } : {}),
+    ...(heal.heals && heal.heals.to !== 'one' ? { own: true } : {}),
+  }));
+}
+
+/**
+ * What stands at each place of a bar, a hole where one has nothing yet: the strikes or the shots as
+ * they come, and each heal in its own place.
+ */
+export function placed(spells: readonly Spell[] = []): (Spell | undefined)[] {
+  if (tending(spells)) return HEAL_IDS.map((id) => spells.find((s) => s.id === id));
+  return spells.filter((s) => s.damage || s.heals || s.raises);
+}
+
+/** The most mana one has: none for who has no spell. */
+export function manaOf(of: Build): number {
+  const by = OF[of.class] ? 'intelligence' : isHealer(of.class) ? 'piety' : null;
+  if (!by) return 0;
+  const { level, plain } = CASTING.mana;
+  return of.level * level + Math.max(0, build(of).attributes[by] - plain);
+}
+
+/** Whether a class has _Quick Cast_ by a level: the two casters alone (Niklas, 2026-12-26). */
+export const quickCastAt = ({ class: id, level }: Build): boolean =>
+  CLASSES[id].abilities.some((a) => a.id === 'quickCast' && a.at[0] <= level);

@@ -64,6 +64,7 @@ it('finds the distant forest scenes and lays out their poses', async () => {
     params,
     COARSE_RESOLUTION,
     Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+    built.graph,
   );
   const n = global.n;
   const h = global.height;

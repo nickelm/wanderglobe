@@ -16,6 +16,7 @@ import type { WorldGraph } from '../graph/graph';
 import { WalkCancelled } from './build';
 import type { WalkHost } from './build';
 import type { WalkRunner } from './jobs';
+import type { LinkTask } from '../networks/link';
 import { NearLines, pairOf, trailLinks } from './trailPair';
 import { storedTrail, trailEnds, trailKey } from './trailRecord';
 import type { StoredTrail, TrailGroundKey } from './trailRecord';
@@ -181,6 +182,14 @@ export class PeakTrailLayer {
       running: this.lanes.length,
       blocked: left.filter((k) => this.open.get(k) === false).length,
     };
+  }
+
+  /** The roads and footpaths that peak `peak`'s trail waits for; none where it can be laid or is there. */
+  waitsFor(peak: number): LinkTask[] {
+    const k = this.byPeak.get(peak);
+    if (k === undefined || this.over || this.trails.has(k)) return [];
+    const { needs, graph, pairs, host } = this.source();
+    return needs.of(pairOf(graph, pairs, k, host.radius));
   }
 
   /** Roads or footpaths came to the world's record: what waited for them is looked at again. */

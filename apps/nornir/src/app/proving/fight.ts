@@ -23,17 +23,36 @@ import { Vector3 } from 'three/webgpu';
 import type { PerspectiveCamera } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import type { ObstacleField } from '@nickelm/wanderglobe/query';
-import { armorWorn, build, CARES, caresAt, guardOf, PLAIN, stylesOf } from '../../game/classes';
+import {
+  armorWorn,
+  build,
+  CARES,
+  caresAt,
+  charmsOf,
+  concentrationFor,
+  guardOf,
+  healsOf,
+  manaOf,
+  placed,
+  PLAIN,
+  quickCastAt,
+  shotsOf,
+  spellsOf,
+  strengthsOf,
+  tending,
+  stylesOf,
+  surgeAt,
+} from '../../game/classes';
 import type { Build } from '../../game/classes';
-import { classSwing, Combat } from '../../game/combat';
+import { CHARM_SLOTS, charmOffered, classSwing, Combat } from '../../game/combat';
 import { slotLook } from './styleText';
-import type { AbilityId, CombatEvent, StyleMode, StyleSlot } from '../../game/combat';
+import type { AbilityId, CharmSlot, CombatEvent, StyleMode, StyleSlot } from '../../game/combat';
 import { addProvingDummies, provingObstacles, provingSight } from '../../game/proving';
 import type { ProvingDummy, ProvingGround } from '../../game/proving';
 import type { BodyFall } from '@nickelm/wanderglobe/body';
 import { fallHarm } from '../../game/character/controller';
 import type { PlayerCharacter } from '../../game/character/player';
-import { heldWeapons } from '../../game/items';
+import { gearSwiftness, heldSpeeds, heldWeapons } from '../../game/items';
 import type { Action } from '../input/actions';
 import { FightHud } from './fightHud';
 import type { Projector } from './fightHud';
@@ -43,7 +62,9 @@ import type { ProvingPlayer } from './player';
 export const PLAYER = 'player';
 
 /** What the player is unless the page says otherwise: the equal of the foes that wear a hamn. */
-export const PLAIN_CLASS: Pick<Build, 'class' | 'level'> = PLAIN;
+/** What the page chooses of the player's build; its people come with the character. */
+export type Trained = Pick<Build, 'class' | 'level' | 'trains'>;
+export const PLAIN_CLASS: Trained = PLAIN;
 
 /** Pressing a click or a tap counts within this of a dummy's drawn axis (px), or its width if wider. */
 export const PICK_MARGIN = 28;
@@ -69,6 +90,18 @@ const SLOT_KEYS: readonly (readonly [Action, StyleSlot])[] = [
   ['ability3', 'answer'],
   ['ability4', 'follow'],
 ];
+/** Whoever has spells has them there in place of the styles, and _Quick Cast_ after them (WP-2.206). */
+const SPELL_KEYS: readonly Action[] = [
+  'ability1',
+  'ability2',
+  'ability3',
+  'ability4',
+  // A helare's heals go on where the charms of the others are (WP-2.218).
+  'ability6',
+  'ability7',
+  'ability8',
+  'ability9',
+];
 const CARE_KEYS: readonly Action[] = ['ability6', 'ability7', 'ability8'];
 
 export class ProvingFight {
@@ -83,6 +116,8 @@ export class ProvingFight {
    * once the page hands them over.
    */
   readonly hunters: Hunters[] = [];
+  /** Takes the bågskytt's other weapon in hand, the bow or the sword (WP-2.214). */
+  onSwap: (() => void) | null = null;
   /** Told each of the frame's events: the player's figure acts them. */
   onEvent: ((e: Readonly<CombatEvent>) => void) | null = null;
   /** The eye of the last frame drawn, planet-centered (m), for the projection. */
@@ -114,6 +149,13 @@ export class ProvingFight {
       PLAYER,
       {
         slot: (s) => this.asked.push(() => this.slot(s)),
+        spell: (i) => this.asked.push(() => this.spell(i)),
+        charm: (slot) => this.asked.push(() => this.charm(slot)),
+        swap: () => this.asked.push(() => this.onSwap?.()),
+        quick: () => this.asked.push(() => this.combat.quicken(PLAYER)),
+        surge: () => this.asked.push(() => this.combat.surge(PLAYER)),
+        strengthen: () => this.asked.push(() => (this.hud.giving = !this.hud.giving)),
+        rally: () => this.asked.push(() => this.rally()),
         care: (c) => this.asked.push(() => this.combat.care(PLAYER, c, this.hud.friend)),
         ability: (a) => this.asked.push(() => this.combat.use(PLAYER, a)),
         tab: () => this.asked.push(() => this.combat.tab(PLAYER)),
@@ -125,7 +167,7 @@ export class ProvingFight {
   }
 
   /** Of what class and level the player is (WP-2.195), until a character has its own. */
-  private of: Pick<Build, 'class' | 'level'> = PLAIN_CLASS;
+  private of: Trained = PLAIN_CLASS;
   private character: PlayerCharacter | null = null;
 
   /**
@@ -138,7 +180,13 @@ export class ProvingFight {
     const { appearance, equipment } = character;
     const held = heldWeapons(equipment);
     const of = { ...this.of, people: appearance.people };
-    this.combat.wield(PLAYER, classSwing(held, of));
+    this.combat.wield(
+      PLAYER,
+      classSwing(held, of, {
+        speeds: heldSpeeds(equipment),
+        gear: gearSwiftness(equipment),
+      }),
+    );
     this.combat.endow(PLAYER, build(of).health);
     const { offHand, chest } = equipment.items;
     const worn = {
@@ -147,7 +195,16 @@ export class ProvingFight {
       armor: armorWorn(of, chest?.armorWeight),
     };
     this.combat.protect(PLAYER, guardOf(of, worn), of.level);
-    this.combat.teach(PLAYER, stylesOf(of, worn), caresAt(of));
+    this.combat.teach(PLAYER, stylesOf(of, worn), caresAt(of), surgeAt(of));
+    const spells = [
+      ...spellsOf(of),
+      ...shotsOf(of, held),
+      ...charmsOf(of),
+      ...healsOf(of),
+      ...strengthsOf(of),
+    ];
+    this.combat.learn(PLAYER, spells, manaOf(of), quickCastAt(of), concentrationFor(of));
+    this.hud.other = of.class !== 'archer' ? null : held[0] === 'bow' ? 'Spear' : 'Bow';
     this.hud.bare = held.length === 0;
     this.hud.setClass(of);
   }
@@ -159,12 +216,43 @@ export class ProvingFight {
     else this.refuse('No opening for that now', slot);
   }
 
-  get playerClass(): Pick<Build, 'class' | 'level'> {
+  /** Casts the spell that stands at a place of the bar. */
+  private spell(i: number): void {
+    const spell = placed(this.combat.get(PLAYER).spec.spells)[i];
+    if (spell) this.combat.cast(PLAYER, spell.id, this.hud.mended(spell));
+  }
+
+  /** Haste for the group, or the chant for the road. */
+  private rally(): void {
+    const spell = this.hud.rallying();
+    if (spell) this.combat.cast(PLAYER, spell.id);
+  }
+
+  /** The next strengthening that is wanting, until none is, or something ends the round. */
+  private give(): void {
+    const me = this.combat.get(PLAYER);
+    if (!this.hud.giving || me.casting) return;
+    const next = this.hud.wanting();
+    const waits = next && this.combat.checkSpell(PLAYER, next.spell.id, next.friend)?.reason;
+    // Between two casts it stands still for a moment.
+    if (waits === 'moving' && me.velocity.length() < 0.1) return;
+    this.hud.giving = next !== null && this.combat.cast(PLAYER, next.spell.id, next.friend);
+  }
+
+  /** Casts what a place for charms offers. */
+  private charm(slot: CharmSlot): void {
+    const me = this.combat.get(PLAYER);
+    const on = me.target === null ? null : this.combat.get(me.target);
+    const spell = charmOffered(me, on, slot, this.combat.time);
+    if (spell) this.combat.cast(PLAYER, spell.id);
+  }
+
+  get playerClass(): Trained {
     return this.of;
   }
 
   /** Makes the player one of another class or level. */
-  train(of: Pick<Build, 'class' | 'level'>): void {
+  train(of: Trained): void {
     this.of = of;
     if (this.character) this.arm(this.character);
   }
@@ -177,6 +265,12 @@ export class ProvingFight {
   revive(): void {
     this.combat.revive(PLAYER);
     this.combat.clear(PLAYER);
+  }
+
+  /** Tells the rules where the player stands. */
+  stand({ controller: c }: ProvingPlayer): void {
+    this.feet.copy(c.spot).scale(this.ground.radius + c.height);
+    this.combat.pose(PLAYER, this.feet, c.heading);
   }
 
   /**
@@ -192,8 +286,7 @@ export class ProvingFight {
     this.now += dt;
     this.obstacles.update();
     const c = player.controller;
-    this.feet.copy(c.spot).scale(this.ground.radius + c.height);
-    this.combat.pose(PLAYER, this.feet, c.heading);
+    this.stand(player);
     for (const p of picks) {
       const id = this.pick(p.x, p.y);
       if (id) this.combat.select(PLAYER, id);
@@ -201,19 +294,35 @@ export class ProvingFight {
     // Escape before Tab: both within one frame leave a target.
     if (pressed.has('clearTarget')) this.combat.clear(PLAYER);
     if (pressed.has('targetNext')) this.combat.tab(PLAYER);
-    if (this.combat.styles === 'lines') {
+    const { spells, quickCast } = this.combat.get(PLAYER).spec;
+    if (spells?.some((s) => s.damage || s.heals)) {
+      // Quick Cast before the spell: both within one frame go together.
+      if (quickCast && pressed.has('ability4')) this.combat.quicken(PLAYER);
+      SPELL_KEYS.forEach((key, i) => pressed.has(key) && this.spell(i));
+      if (pressed.has('ability5')) this.combat.use(PLAYER, 'secondWind');
+    } else if (this.combat.styles === 'lines') {
       for (const [key, slot] of SLOT_KEYS) if (pressed.has(key)) this.slot(slot);
       if (pressed.has('ability5')) this.combat.use(PLAYER, 'secondWind');
     } else
       for (const [key, ability] of ABILITY_KEYS)
         if (pressed.has(key)) this.combat.use(PLAYER, ability);
+    // Where whoever has a shield has its cares for a friend.
+    if (spells?.length && !tending(spells))
+      CARE_KEYS.forEach((key, i) => pressed.has(key) && this.charm(CHARM_SLOTS[i]));
+    if (pressed.has('ability10')) this.hud.giving = !this.hud.giving;
+    if (pressed.has('ability11')) this.rally();
+    if (this.hud.other && pressed.has('ability6')) this.onSwap?.();
     if (this.hud.friend !== null)
       CARES.forEach((care, i) => {
         if (pressed.has(CARE_KEYS[i]) && this.combat.get(PLAYER).spec.cares?.[care])
           this.combat.care(PLAYER, care, this.hud.friend);
       });
+    if (pressed.has('ability9') && this.combat.get(PLAYER).spec.surge) this.combat.surge(PLAYER);
     for (const ask of this.asked.splice(0)) ask();
+    this.give();
     this.combat.step(dt);
+    const me = this.combat.get(PLAYER);
+    c.pace = me.dead ? 1 : me.speedFactor(this.combat.time);
     const events = this.combat.drain();
     for (const h of this.hunters) h.frame(dt, events);
     if (this.onEvent) for (const e of events) this.onEvent(e);

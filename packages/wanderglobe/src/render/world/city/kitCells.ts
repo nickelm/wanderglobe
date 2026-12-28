@@ -15,6 +15,9 @@
  * every finer cell it needs is built. The distances are `GrownRanges`.
  */
 import type { LitRoom } from './roomLight';
+import { driftMesh } from './drifts';
+import { mudOf } from './mud';
+import { EARTH_GREEN } from './dustTone';
 import { BufferGeometry, Mesh, Vector4 } from 'three/webgpu';
 import { Sphere, Vector3 } from 'three/webgpu';
 import type { MeshBasicNodeMaterial } from 'three/webgpu';
@@ -132,8 +135,10 @@ export interface HouseShape {
   /** 0..1. */
   soot: number;
   /** What its masonry stands under (build frame); absent, the record's rectangle. */
-  base?: { x0: number; x1: number; z0: number; z1: number };
+  base?: { x0: number; x1: number; z0: number; z1: number; top?: number };
   moss: number;
+  /** An earthen house's hash and neglect, 0..1, for its own material. */
+  earth?: { seed: number; neglect: number };
   /** The room one can enter, and what lights it. */
   room?: LitRoom | null;
 }
@@ -146,6 +151,8 @@ export interface HouseContext {
   /** The present year of its past. */
   year: number;
   kit: KitLibrary;
+  /** The finished ground at a plan's (x, y). */
+  ground?: GroundHeight;
 }
 
 /** Composes a house: the grammar's (`grammarModeler`, grownLayer.ts), or a stand-in. */
@@ -263,6 +270,8 @@ export interface CellSource {
   kit: KitLibrary;
   ranges: GrownRanges;
   shape(house: number): HouseShape;
+  /** The dust drifts of an earthen plan by house (`driftsByHouse`). */
+  drifts?: ReadonlyMap<number, readonly number[]>;
 }
 
 /** The materials and pools finished cells go to. */
@@ -316,7 +325,7 @@ const PROP_SINK = [0.12, 0.3, 1.2] as const;
 
 /** One cell being built: `step` does a little and says whether more is left. */
 export class CellJob {
-  readonly writer = new CellWriter();
+  readonly writer: CellWriter;
   /** Instances by pool key: the part, its level and their floats. */
   readonly instances = new Map<string, { part: string; lod: number; floats: number[] }>();
   private house = 0;
@@ -329,7 +338,12 @@ export class CellJob {
     readonly src: CellSource,
     readonly cell: Cell,
     readonly version: number,
-  ) {}
+  ) {
+    const { level } = cell;
+    this.writer = new CellWriter(
+      !!src.pack?.massive && level !== Level.Paving && level !== Level.Plants,
+    );
+  }
 
   /** Builds the next piece of a house, masonry, paving or batch of props. False once all is built. */
   step(): boolean {
@@ -370,7 +384,8 @@ export class CellJob {
       late: shape.late ?? 1,
       seed: house.seed,
       soot: shape.soot,
-      moss: shape.moss,
+      moss: shape.earth ? shape.earth.neglect : shape.moss,
+      ...(shape.earth ? { earth: { house: basis, ...shape.earth } } : {}),
     };
     yield;
     for (const piece of shape.shell(level)) {
@@ -379,6 +394,15 @@ export class CellJob {
     }
     for (const m of foundation(house, FOUNDATION[level], shape.base)) writer.add(m, basis, dress);
     if (level === Level.Far) return;
+    const dressing = src.plan.grown.dressing;
+    const lies = dressing && src.drifts?.get(index);
+    if (dressing && lies && shape.earth) {
+      // Dust is no part of the house: its neglect is none, its shade its own.
+      const earth = { house: basis, seed: shape.earth.seed, neglect: 0 };
+      const mesh = driftMesh(dressing.drifts, lies, house, src.ground, level);
+      writer.add(mesh, basis, { ...dress, colors: DRIFT_COLORS, soot: 0, earth });
+      yield;
+    }
     for (const d of shape.details) {
       const own = d.tint ? { ...dress, colors: slotColors({ ...shape.colors, ...d.tint }) } : dress;
       const stand = partBasis(basis, d.at, d.turn);
@@ -422,7 +446,7 @@ export class CellJob {
   ): void {
     const g = this.src.kit.packed(part, 0);
     if (!g) return;
-    const key = `${part}/0`;
+    const key = this.src.kit.poolKey(part, 0);
     let list = this.instances.get(key);
     if (!list) this.instances.set(key, (list = { part, lod: 0, floats: [] }));
     writeInstance(list.floats, g, b.o, basisTurn(b), scale, {
@@ -461,7 +485,7 @@ export class CellJob {
       return;
     }
     const dress: Dress = {
-      colors: paletteColors(src.pack, p.seed, src.stone),
+      colors: paletteColors(src.pack, p.seed, src.stone, mudOf(src.plan, src.pack)),
       lit: 1,
       seed: p.seed,
       moss: 0.35 * hash01(p.seed, 9),
@@ -495,13 +519,17 @@ export class CellJob {
     const { spot, basis } = this.spot();
     const mesh = new PlanMesh(spot);
     for (const k of cell.content.stairs) layStair(mesh, src.plan.grown.stairs[k]!);
-    for (const k of cell.content.walls) layRetaining(mesh, src.plan.grown.walls[k]!, k);
+    // A dry land banks its levels with the mud of its walls, not with dressed stone.
+    const mud = mudOf(src.plan, src.pack);
+    const slot = SLOT_INDEX[mud ? 'plaster' : 'stone'];
+    for (const k of cell.content.walls) layRetaining(mesh, src.plan.grown.walls[k]!, k, slot);
     if (mesh.empty) return;
     writer.add(mesh.finish(), basis, {
-      colors: stoneColors(src.stone, 0.94),
+      colors: mud ? paletteColors(src.pack, 1, src.stone, mud) : stoneColors(src.stone, 0.94),
       lit: 0,
       seed: 1,
-      moss: 0.4,
+      moss: mud ? 0 : 0.4,
+      ...(mud ? { earth: { house: basis, seed: 0.37, neglect: 0.6 } } : {}),
     });
   }
 
@@ -511,13 +539,16 @@ export class CellJob {
     const cobbles = new PlanMesh(spot);
     const flags = new PlanMesh(spot);
     const { grown, streets } = src.plan;
-    for (const k of cell.content.streets) {
+    // A dry land's squares and lanes are trodden earth, the terrain's own; a quay is stone.
+    const bare = !!src.pack?.massive;
+    for (const k of bare ? [] : cell.content.streets) {
       const s = grown.streets[k]!;
       const strip = { points: streets[k]!.points, z: s.z, halfWidth: s.halfWidth, key: k };
       layStrip(s.surface === 'flags' ? flags : cobbles, strip, src.ground, SLOT_INDEX.stone);
     }
     for (const k of cell.content.areas) {
       const a = grown.walk.areas[k]!;
+      if (bare && a.kind !== 'quay') continue;
       layArea(a.kind === 'quay' ? flags : cobbles, a.outline, a.z, src.ground, SLOT_INDEX.stone);
     }
     const dress = { colors: stoneColors(src.stone, 0.92), lit: 0, seed: 2, moss: 0.18 };
@@ -540,6 +571,12 @@ export class CellJob {
           { name: 'kitColor', array: packed.kitColor },
           { name: 'kitUv', array: packed.kitUv },
           { name: 'kitId', array: packed.kitId },
+          ...(packed.kitEarth && packed.kitWear
+            ? [
+                { name: 'kitEarth', array: packed.kitEarth },
+                { name: 'kitWear', array: packed.kitWear },
+              ]
+            : []),
         ],
         index: packed.index,
       });
@@ -587,6 +624,9 @@ function sphereOf(b: Float32Array): Sphere {
 /** White in every slot: a plant's colors are its own. */
 const PLANT_COLORS: SlotColors = new Float32Array(KIT_SLOTS.length * 3).fill(1);
 
+/** A drift is of the plain dust, whatever the house's floors are. */
+const DRIFT_COLORS: SlotColors = PLANT_COLORS.map(() => EARTH_GREEN);
+
 const stones = new Map<string, SlotColors>();
 function stoneColors(hex: string, value: number): SlotColors {
   const key = `${hex}/${value}`;
@@ -604,7 +644,8 @@ function stoneColors(hex: string, value: number): SlotColors {
  */
 export function foundation(house: House, depth: number, base?: HouseShape['base']): KitMesh[] {
   const inset = 0.08;
-  const top = -0.06;
+  // Under a court it ends below the open ground.
+  const top = base?.top ?? -0.06;
   const low = Math.min(0, house.lowZ - house.floorZ) - (house.footing ?? depth);
   const under = (u: number, v: number, hu: number, hv: number) =>
     boxMesh(

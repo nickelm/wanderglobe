@@ -26,8 +26,11 @@ export interface WalkFieldRecord {
 export function walkFieldKey(o: {
   /** `OpenedWorld.key`. */
   world: string;
-  /** `OpenedWorld.alignments`; null for a world without roads. */
-  alignments: Pick<Alignments, 'version' | 'water' | 'wobble'> | null;
+  /**
+   * `OpenedWorld.alignments`; null for a world without roads. While the footpaths are laid it is the
+   * roads' record, whose field lacks the fords and footbridges: another key, by the links' count.
+   */
+  alignments: Pick<Alignments, 'version' | 'water' | 'wobble' | 'count'> | null;
   center: Readonly<Vec3d>;
   side?: number;
   limits: WalkLimits;
@@ -35,7 +38,7 @@ export function walkFieldKey(o: {
   also?: string;
 }): string {
   const al = o.alignments;
-  const roads = al ? `${al.version}.${al.water ?? 0}${al.wobble ? 'w' : ''}` : 'none';
+  const roads = al ? `${al.version}.${al.water ?? 0}${al.wobble ? 'w' : ''}.${al.count}` : 'none';
   const at = [o.center.x, o.center.y, o.center.z].map((v) => v.toFixed(7)).join(',');
   const l = o.limits;
   const limits = [l.climb, l.stand, l.wade, l.footprint].map((v) => v.toFixed(4)).join(',');

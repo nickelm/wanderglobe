@@ -41,7 +41,8 @@ export const COMBAT = {
      * formula's part for speed (1.048) and her quickness (0.98) make up the rest.
      */
     perSecond: 25.7,
-    /** A blow lies within this share either side of its mean, uniformly: a sixth, the original's. */
+    /** A blow lies within this share either side of its mean, uniformly: a fifth, the original's for one
+     * fully trained. */
     spread: SPREAD,
     /** What is in the hands of one whose weapon nobody has named, and what empty hands count as. */
     plain: 'sword' as WeaponTypeId,
@@ -118,9 +119,10 @@ export const COMBAT = {
   },
   /**
    * Whom a foe attacks: the one it is angriest at (WP-2.198). A point of damage is one of anger, and
-   * a taunt that lands adds the original's 75.
+   * a taunt that lands adds the original's 75. A heal angers whoever is angry at the one it heals
+   * by this share of what it gives (OpenDAoC's figure).
    */
-  anger: { taunt: 75 },
+  anger: { taunt: 75, curse: 5, heal: 0.5 },
   /**
    * What one does for a friend (WP-2.198). The original gives no figure that we found for any of
    * these: they are ours. Reaches are between the two bodies (m).
@@ -164,6 +166,41 @@ export const COMBAT = {
     stride: 0.2,
   },
   /**
+   * The bärsärk's _Charge_ (WP-2.205, D-1207): a run that nothing holds or slows. Its length and
+   * its waits by rank are the original's (patch 1.108), which calls its speed the third; ours is the
+   * third of a skald's songs there (D-1274).
+   */
+  surge: {
+    /** How long it lasts (s), and how many times as fast one runs. */
+    lasts: 15,
+    speed: 1.74,
+    /** From one to the next, by rank (s). */
+    waits: [900, 600, 300, 180, 90],
+  },
+  /**
+   * Casting (WP-2.206; `casting.ts`). The 3 s, the half and that the chance goes by levels alone are
+   * the original's; the 15 s are Niklas's; the other figures are ours (D-1275 to D-1278).
+   */
+  casting: {
+    /** One stands still if it has not moved for so long (s); under `speed` m/s is no movement. */
+    still: 0.1,
+    speed: 0.5,
+    interrupted: {
+      /** The chance of a blow from one of the caster's level, and what a level more adds. */
+      chance: 0.65,
+      level: 0.05,
+      /** No cast begins for so long (s), and one done to more than this share still ends. */
+      waits: 3,
+      half: 0.5,
+    },
+    /** How long a quick cast takes, and from one to the next (s). */
+    quick: { lasts: 2, waits: 15 },
+    /** Mana back each second, as a share of the most: in a fight, and out of one. */
+    mana: { fighting: 0.005, resting: 0.02 },
+    /** How far a chant goes to a friend, and a ward laid on one (m). */
+    friends: 15,
+  },
+  /**
    * The training dummy (WP-2.126, D-813): three times the 70 health D-708 gave a wolf, so a kill measures
    * D-707's time-to-kill; it falls and rises again. A dummy marked `strikesBack` in the layout
    * hits back with a wolf's bite, so death, regeneration and _Second wind_ can be tried.
@@ -183,10 +220,10 @@ export const COMBAT = {
 export type CombatNumbers = typeof COMBAT;
 export type AbilityId = keyof CombatNumbers['abilities'];
 /** What lands a blow: the auto-attack or an ability that needs a target. */
-export type AttackId = 'auto' | 'strike' | 'hamstring';
+export type AttackId = 'auto' | 'strike' | 'hamstring' | 'spell';
 
 /** An ability of melee that a weapon strikes with (D-1030), and that may go with the swing. */
-export type StyleId = Exclude<AttackId, 'auto'>;
+export type StyleId = Exclude<AttackId, 'auto' | 'spell'>;
 
 export const isStyle = (a: AbilityId): a is StyleId => a !== 'secondWind';
 

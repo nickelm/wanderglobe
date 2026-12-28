@@ -71,8 +71,8 @@ import type { CharacterGround, CharacterTuning } from '../character/controller';
 import { peopleById } from '../character/peoples';
 import type { People } from '../character/peoples';
 import type { Combat, CombatEvent, Fighter, FighterSpec } from '../combat';
-import { build, guardOf, PLAIN } from '../classes';
-import { attributesOf, weaponSwing } from '../rules';
+import { build, guardOf, PLAIN, trainingWith } from '../classes';
+import { attributesOf, trainedRange, weaponSwing } from '../rules';
 import type { Guard, SwingSpec, WeaponTypeId } from '../rules';
 import type { FoeEvent, FoeMood, FoeState } from './events';
 import { foeKind, kindLabel } from './kinds';
@@ -297,6 +297,11 @@ export class Foe {
     return this.group.people;
   }
 
+  /** Seconds from its fall until it is gone. */
+  get gone(): number {
+    return this.group.friendOf === null ? this.n.gone : FRIEND.lies;
+  }
+
   get alive(): boolean {
     return this.state !== 'dead';
   }
@@ -319,9 +324,10 @@ export class Foe {
 
 /**
  * A friend goes along once its leader is `go` m off, until it is `stay` m from it; it stands to a foe
- * `side` round from its leader (rad), and helps against what is within `helps` m.
+ * `side` round from its leader (rad), and helps against what is within `helps` m. Fallen, it lies there
+ * for `lies` s, for whoever can raise it (WP-2.218).
  */
-const FRIEND = { go: 4.5, stay: 2.5, side: Math.PI / 2, helps: 30 } as const;
+const FRIEND = { go: 4.5, stay: 2.5, side: Math.PI / 2, helps: 30, lies: 300 } as const;
 
 // Scratch, so a step allocates no vectors.
 const d = new Vec3d();
@@ -345,7 +351,8 @@ export function foeSwing(
     of && level
       ? build({ class: of, level, people: people?.id }).attributes
       : attributesOf(people?.id);
-  return weaponSwing({ weapons, attributes, perSecond }, swing);
+  const range = of && level ? trainedRange(trainingWith({ class: of, level }, weapons)) : undefined;
+  return weaponSwing({ weapons, attributes, perSecond }, { ...swing, range });
 }
 
 /**
@@ -657,7 +664,8 @@ export class Foes {
    */
   observe(events: readonly CombatEvent[]): void {
     for (const e of events) {
-      if (e.type !== 'hit' && e.type !== 'slow' && e.type !== 'windup') continue;
+      const curses = e.type === 'enchant' && e.target !== e.id && e.does.kind !== 'strengthen';
+      if (e.type !== 'hit' && e.type !== 'slow' && e.type !== 'windup' && !curses) continue;
       if (e.type === 'windup') {
         const own = this.find(e.id);
         if (own) own.swingUntil = e.time + e.duration;
@@ -666,7 +674,10 @@ export class Foes {
       if (!f || !f.alive) continue;
       const by = this.combat.fighters.get(e.id);
       if (!by || by.spec.side !== 'player' || by.dead) continue;
-      if (this.overlays[f.kind.id]?.struck?.(f, by.id, this, e.type)) continue;
+      if (
+        this.overlays[f.kind.id]?.struck?.(f, by.id, this, e.type === 'enchant' ? 'slow' : e.type)
+      )
+        continue;
       if (f.state === 'rest') this.engage(f, by.id);
     }
   }
@@ -703,9 +714,10 @@ export class Foes {
           f.diedAt = now;
           this.setState(f, 'dead');
         }
+        if (f.state === 'dead' && !f.fighter.dead) this.setState(f, 'rest');
         if (f.state === 'dead') {
           this.halt(f, dt);
-          if (now - f.diedAt >= f.n.gone) this.remove(f);
+          if (now - f.diedAt >= f.gone) this.remove(f);
         } else if (f.fighter.stunned(this.combat.time)) {
           // It stands and does nothing, and that is no chase without progress.
           f.bestAt = now;

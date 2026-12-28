@@ -68,7 +68,7 @@ import {
   renderDetailNoise,
   ROUTER_GROUND,
 } from '../src/world/networks/fineGround';
-import { CROSSING_TUNING, taskRivers } from '../src/world/networks/riverCrossings';
+import { CROSSING_TUNING, TaskRiverLookup } from '../src/world/networks/riverCrossings';
 import { Vec3d } from '../src/core/vec3d';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { RIVER_SEGMENT_FIELDS, RiverIndex } from '../src/world/riverIndex';
@@ -102,6 +102,14 @@ it('aligns the network of a world', async () => {
   );
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const R = params.radius;
+  // Before the graph is read: loading the world moves its settlements ashore (WP-2.202).
+  const load = async () => {
+    const gpu = await testGpu();
+    if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
+    const n = Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
+    return previewWorld(gpu, params, COARSE_RESOLUTION, n, built.graph);
+  };
+  const loaded = env.LOAD ? null : await load();
   let tasks = linkTasks(built.graph, R, { paths: env.PATHS === '1' });
   if (env.NEAR) {
     const near = env.NEAR.split(';').map((q) => {
@@ -138,14 +146,8 @@ it('aligns the network of a world', async () => {
   let index = null as RiverIndex | null;
   let waterVersion = 0;
   const align = async (): Promise<Alignments> => {
-    const gpu = await testGpu();
-    if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
-    const { world, global } = await previewWorld(
-      gpu,
-      params,
-      COARSE_RESOLUTION,
-      Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
-    );
+    if (!loaded) throw new Error('No world: LOAD names a saved record');
+    const { world, global } = loaded;
     const make = (index: RiverIndex, water: 'planned' | undefined) =>
       new TileSynthesizer(global.grid, {
         water,
@@ -185,6 +187,7 @@ it('aligns the network of a world', async () => {
       );
     waterVersion = terrain.version;
     index = rivers;
+    const lookup = new TaskRiverLookup(rivers, R);
     const field = groundField(params.seed, R);
     let last = 0;
     return buildAlignments({
@@ -200,7 +203,7 @@ it('aligns the network of a world', async () => {
         synthMs += performance.now() - t0;
         return out;
       },
-      rivers: env.RIVERS === '0' ? undefined : (keys) => taskRivers(rivers, keys, R),
+      rivers: env.RIVERS === '0' ? undefined : (keys) => lookup.of(keys),
       plan: (task, tiles, rivers) => {
         const t0 = performance.now();
         // A road over the drawn ground of its bands' data tiles (WP-2.112), a path over level 5.

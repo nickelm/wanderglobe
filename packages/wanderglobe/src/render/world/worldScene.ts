@@ -72,6 +72,7 @@ import { INDOOR, shelter } from './infra/tunnelLight';
 import { OpeningLayer } from './infra/openingLayer';
 import { InteriorClear } from './infra/portalCells';
 import type { MouthView } from './infra/portalCells';
+import type { Alignments } from '../../world/networks/alignments';
 import type { InfraScene, WalkedLine } from './infra/infraScene';
 import { WalkTiles } from './infra/walkTiles';
 import { PostPipeline } from './post/postPipeline';
@@ -361,6 +362,7 @@ export class WorldScene {
       this.lighting,
       { land: this.terrain.land, climate: this.climate },
       this.terrain.exaggerationUniform,
+      (options.profile ?? GROUND_PROFILE).budgets.memory.earthTexels,
     );
     this.cities.grown = this.grown;
     this.cities.group.add(this.grown.group);
@@ -381,11 +383,14 @@ export class WorldScene {
     this.forest.cityBuilt = cityBuilt;
     this.terrain.cityBuilt = cityBuilt;
     this.groundCover.cityBuilt = cityBuilt;
+    this.groundCover.planted = (c, reach) =>
+      this.cities.enabled ? this.cities.planted(c, reach) : [];
     this.cities.onNearPlan = () => {
       this.forest.clear();
       this.groundCover.clear();
       this.grass.refresh();
     };
+    this.cities.onDust = () => this.groundCover.clear();
     this.grass.townGrass = (c, reach) =>
       this.cities.enabled ? this.cities.grassTester(c, reach) : null;
     this.bridges = new BridgeLayer(this.terrain, this.lighting);
@@ -535,14 +540,16 @@ export class WorldScene {
   /**
    * Takes lines walked after the world was shown into the view (the trails up the peaks,
    * WP-2.124a): their paint, and trees, cover, grass and fields that keep off them. Only what a
-   * line reaches is built again, so call it at a cut, never while the player looks on. True where
-   * the tables had no room and the world was set again, which drops every tile.
+   * line reaches is built again, so call it at a cut, never while the player looks on. `paths` are
+   * footpaths and game trails laid since (WP-2.174b), which bring their footbridges and fords. True
+   * where the tables had no room and the world was set again, which drops every tile.
    */
-  addWalks(lines: readonly WalkedLine[]): boolean {
+  addWalks(lines: readonly WalkedLine[], paths: Alignments | null = null): boolean {
     const world = this.terrain.currentWorld;
     const infra = world?.infra;
-    if (!infra || lines.length === 0) return false;
-    const first = infra.addWalks(lines);
+    if (!infra || (lines.length === 0 && !paths)) return false;
+    const first = infra.addWalks(lines, paths);
+    if (paths) this.bridges.addPaths(paths);
     const near = new WalkTiles(infra.pathSegments, first, infra.radius);
     world.farmland?.addPaths(infra.pathSegments, first);
     const again = !this.terrain.addWalks(first, near);

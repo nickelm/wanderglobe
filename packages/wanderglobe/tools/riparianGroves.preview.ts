@@ -28,7 +28,13 @@ import { join } from 'node:path';
 import { it } from 'vitest';
 import { daysPerYear, VERNAL_EQUINOX_DAY } from '../src/core/calendar';
 import { directionToCubeFace } from '../src/core/coords';
-import { tileKeyString, tileForDirection, TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '../src/core/tiles';
+import {
+  tileKeyString,
+  tileForDirection,
+  TILE_BORDER,
+  TILE_STRIDE,
+  TILE_TEXELS,
+} from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
@@ -70,7 +76,13 @@ const KINDS: { kind: string; biomes: Biome[] }[] = [
   { kind: 'alpine', biomes: [Biome.Alpine] },
   {
     kind: 'desert',
-    biomes: [Biome.HotDesert, Biome.ColdDesert, Biome.RockyDesert, Biome.RedRockDesert, Biome.FogDesert],
+    biomes: [
+      Biome.HotDesert,
+      Biome.ColdDesert,
+      Biome.RockyDesert,
+      Biome.RedRockDesert,
+      Biome.FogDesert,
+    ],
   },
 ];
 /** The dry-country biomes the pose scene's river runs through. */
@@ -91,6 +103,7 @@ it('measures the riparian groves and lays out the dry river scene', async () => 
     params,
     COARSE_RESOLUTION,
     Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+    built.graph,
   );
   const n = global.n;
   const gGrid = new CubeGrid(n);
@@ -227,7 +240,7 @@ it('measures the riparian groves and lays out the dry river scene', async () => 
     width: number;
     belt: number;
     cell: number;
-  };
+  }
   const spotOf = (s: number): Spot | null => {
     const a = new Vec3d(seg[s * F]!, seg[s * F + 1]!, seg[s * F + 2]!);
     const b = new Vec3d(seg[s * F + 3]!, seg[s * F + 4]!, seg[s * F + 5]!);
@@ -283,7 +296,10 @@ it('measures the riparian groves and lays out the dry river scene', async () => 
     );
     await load(samples.map((s) => s.d));
     const rows = BANDS.map((band) => {
-      const ds = samples.filter((s) => s.band === band).map((s) => densityAt(s.d)).filter(Number.isFinite);
+      const ds = samples
+        .filter((s) => s.band === band)
+        .map((s) => densityAt(s.d))
+        .filter(Number.isFinite);
       const mean = ds.reduce((a, b) => a + b, 0) / Math.max(1, ds.length);
       const closed = ds.filter((d) => d >= CLOSED).length / Math.max(1, ds.length);
       return { band, mean: +mean.toFixed(3), closed: +closed.toFixed(2) };
@@ -444,10 +460,15 @@ it('measures the riparian groves and lays out the dry river scene', async () => 
   const before = views.length;
   for (const m of moors)
     if (
-      await scene(m, ['moor-bank', 'moor-far'], { width: +m.width.toFixed(1) }, {
-        up: 25,
-        pitch: -12 * DEG,
-      })
+      await scene(
+        m,
+        ['moor-bank', 'moor-far'],
+        { width: +m.width.toFixed(1) },
+        {
+          up: 25,
+          pitch: -12 * DEG,
+        },
+      )
     )
       break;
   if (views.length === before)
@@ -482,7 +503,11 @@ it('measures the riparian groves and lays out the dry river scene', async () => 
       for (let r = Math.floor(along / 500); r <= Math.floor((along + length) / 500); r++) {
         const mid = r * 500 + 250;
         if (mid < along || mid > along + length || !rowed(r)) continue;
-        const at = a.clone().scale(1 - (mid - along) / Math.max(length, 1e-9)).addScaled(b, (mid - along) / Math.max(length, 1e-9)).normalize();
+        const at = a
+          .clone()
+          .scale(1 - (mid - along) / Math.max(length, 1e-9))
+          .addScaled(b, (mid - along) / Math.max(length, 1e-9))
+          .normalize();
         const cell = cellOf(at);
         if (h[cell]! < 5) continue;
         if (biome[cell] === Biome.Savanna || global.finish.forest[cell]! >= 40) continue;

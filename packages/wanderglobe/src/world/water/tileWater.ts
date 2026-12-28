@@ -362,8 +362,8 @@ export class TileWater {
     return true;
   }
 
-  /** The records that reach tile `k`, one after another. */
-  records(k: TileKey): Float32Array {
+  /** The records that reach tile `k`, one after another; `streams` false leaves the streams out. */
+  records(k: TileKey, streams = true): Float32Array {
     const R = this.radius;
     const { data, bins } = this.level(k.level);
     const cap = tileCap(k);
@@ -375,7 +375,7 @@ export class TileWater {
         parts.push(src.subarray(i * WATER_RECORD, (i + 1) * WATER_RECORD));
     };
     for (const i of bins.nearCap(cap, TILE_WATER.reach, k)) take(data, i);
-    if (this.streams && k.level >= STREAM_TUNING.level) {
+    if (streams && this.streams && k.level >= STREAM_TUNING.level) {
       for (const c of this.streams.cellsNear(k, TILE_WATER.streamReach)) {
         const recs = this.linkRecords(this.streams, c);
         for (let i = 0; i < recs.length / WATER_RECORD; i++) take(recs, i);
@@ -390,9 +390,9 @@ export class TileWater {
    * A tile's block for the kernel's storage buffer, to stand at word `at` of it: the records' first
    * word, the bins' first entries (one more than there are bins), the entries, the records.
    */
-  block(k: TileKey, at: number): Float32Array {
+  block(k: TileKey, at: number, streams = true): Float32Array {
     const t0 = performance.now();
-    const recs = this.records(k);
+    const recs = this.records(k, streams);
     const n = recs.length / WATER_RECORD;
     const B = TILE_WATER.bins;
     const lists: number[][] = Array.from({ length: B * B }, () => []);

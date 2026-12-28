@@ -19,7 +19,7 @@ import { TERRAFORM } from '../edits/mouth';
 import type { MouthEdit } from '../edits/mouth';
 import { boreHalfWidth, STRUCTURE } from './alignment';
 import type { AlignedLink, ClassKey, Network } from './link';
-import { CLASS_KEYS, CROSSING_FIELDS, NETWORK, UNROUTED } from './link';
+import { CLASS_KEYS, CROSSING_FIELDS, NETWORK, onGround, UNROUTED } from './link';
 import { BridgeKind, RoadClass } from '../graph/graph';
 import type { BridgeList } from '../graph/graph';
 import { archCount, bridgeKind } from '../graph/bridges';
@@ -30,12 +30,13 @@ import type { OrganicSwitches } from './organicRoads';
 
 /**
  * Version of the stored record and the stage that made it: a stored record of another is aligned
- * anew. 11: the record carries the ground's rise across each road point (`side`, WP-2.103a), from
- * which the roads' berms are baked at load; the plans, profiles and structures are unchanged.
+ * anew. 12: no road or path is laid under the sea (`underSea`, WP-2.202). 11: the record carries the
+ * ground's rise across each road point (`side`, WP-2.103a), from which the roads' berms are baked at
+ * load; the plans, profiles and structures are unchanged.
  * A record says whether its roads' plans wobble (`wobble`, WP-2.104a, D-726: off by default,
  * `?roadWobble=1`); absent, they do not, so a record of version 11 without it is the default's.
  */
-export const ALIGNMENT_VERSION = 11;
+export const ALIGNMENT_VERSION = 12;
 
 export interface Alignments {
   version: number;
@@ -157,6 +158,153 @@ export function packAlignments(
   });
   al.offsets[count] = o;
   return al;
+}
+
+type RecordArray =
+  Float64Array | Float32Array | Int32Array | Uint32Array | Uint16Array | Uint8Array;
+
+/**
+ * One record of `a`'s links and then `b`'s: where every id of `a` lies before every id of `b`, what
+ * `packAlignments` makes of them all, but for its clocks, which are summed.
+ */
+export function joinAlignments(a: Alignments, b: Alignments): Alignments {
+  const end = a.design.length;
+  const join = <T extends RecordArray>(x: T, y: T): T => {
+    const out = new (x.constructor as new (n: number) => T)(x.length + y.length);
+    out.set(x);
+    out.set(y, x.length);
+    return out;
+  };
+  return {
+    ...a,
+    count: a.count + b.count,
+    network: join(a.network, b.network),
+    line: join(a.line, b.line),
+    offsets: join(
+      a.offsets.subarray(0, a.count),
+      b.offsets.map((o) => o + end),
+    ),
+    origin: join(a.origin, b.origin),
+    offset: join(a.offset, b.offset),
+    design: join(a.design, b.design),
+    ground: join(a.ground, b.ground),
+    ...(a.side && b.side ? { side: join(a.side, b.side) } : {}),
+    structure: join(a.structure, b.structure),
+    cls: join(a.cls, b.cls),
+    fellBack: join(a.fellBack, b.fellBack),
+    forced: join(a.forced, b.forced),
+    unrouted: join(a.unrouted, b.unrouted),
+    ms: a.ms + b.ms,
+    tiles: a.tiles + b.tiles,
+    groundTiles: (a.groundTiles ?? 0) + (b.groundTiles ?? 0),
+    crossings: join(a.crossings, b.crossings),
+    crossingLink: join(
+      a.crossingLink,
+      b.crossingLink.map((k) => k + a.count),
+    ),
+    crossingBridge: join(a.crossingBridge, b.crossingBridge),
+  };
+}
+
+/**
+ * The first `n` links of `al` as a record of their own, over the same memory: not to be stored or
+ * sent, which would take the whole along.
+ */
+export function firstLinks(al: Alignments, n: number): Alignments {
+  if (n >= al.count) return al;
+  const points = al.offsets[n]!;
+  let c = 0;
+  while (c < al.crossingLink.length && al.crossingLink[c]! < n) c++;
+  return {
+    ...al,
+    count: n,
+    network: al.network.subarray(0, n),
+    line: al.line.subarray(0, n),
+    offsets: al.offsets.subarray(0, n + 1),
+    origin: al.origin.subarray(0, n * 3),
+    offset: al.offset.subarray(0, points * 3),
+    design: al.design.subarray(0, points),
+    ground: al.ground.subarray(0, points),
+    ...(al.side ? { side: al.side.subarray(0, points * 2) } : {}),
+    structure: al.structure.subarray(0, points),
+    cls: al.cls.subarray(0, points),
+    fellBack: al.fellBack.subarray(0, n),
+    forced: al.forced.subarray(0, n),
+    unrouted: al.unrouted.subarray(0, n),
+    crossings: al.crossings.subarray(0, c * CROSSING_FIELDS),
+    crossingLink: al.crossingLink.subarray(0, c),
+    crossingBridge: al.crossingBridge.subarray(0, c),
+  };
+}
+
+/**
+ * The roads and the paths of `al` without its tracks, which are its last links: what the trails up
+ * the peaks are laid by (WP-2.191a).
+ */
+export function withoutTracks(al: Alignments): Alignments {
+  let n = al.count;
+  while (n > 0 && al.network[n - 1] === NETWORK.Track) n--;
+  return firstLinks(al, n);
+}
+
+/** A record of the links `ks` of `al` alone, in that order; its clocks are none. */
+export function pickLinks(al: Alignments, ks: readonly number[]): Alignments {
+  /** Each link's `per` values from the array, or those of its points or crossings. */
+  const pick = <T extends RecordArray>(
+    x: T,
+    per: number,
+    span: (k: number) => [number, number],
+  ): T => {
+    const parts = ks.map((k) => {
+      const [from, to] = span(k);
+      return x.subarray(from * per, to * per);
+    });
+    const n = parts.reduce((sum, p) => sum + p.length, 0);
+    const out = new (x.constructor as new (n: number) => T)(n);
+    let at = 0;
+    for (const p of parts) {
+      out.set(p, at);
+      at += p.length;
+    }
+    return out;
+  };
+  const link = (k: number): [number, number] => [k, k + 1];
+  const points = (k: number): [number, number] => [al.offsets[k]!, al.offsets[k + 1]!];
+  // The crossings lie in the links' order.
+  const crossings = new Map<number, [number, number]>();
+  al.crossingLink.forEach((k, c) => {
+    const span = crossings.get(k);
+    if (span) span[1] = c + 1;
+    else crossings.set(k, [c, c + 1]);
+  });
+  const crossed = (k: number): [number, number] => crossings.get(k) ?? [0, 0];
+  const offsets = new Uint32Array(ks.length + 1);
+  ks.forEach((k, i) => (offsets[i + 1] = offsets[i]! + points(k)[1] - points(k)[0]));
+  return {
+    ...al,
+    count: ks.length,
+    network: pick(al.network, 1, link),
+    line: pick(al.line, 1, link),
+    offsets,
+    origin: pick(al.origin, 3, link),
+    offset: pick(al.offset, 3, points),
+    design: pick(al.design, 1, points),
+    ground: pick(al.ground, 1, points),
+    ...(al.side ? { side: pick(al.side, 2, points) } : {}),
+    structure: pick(al.structure, 1, points),
+    cls: pick(al.cls, 1, points),
+    fellBack: pick(al.fellBack, 1, link),
+    forced: pick(al.forced, 1, link),
+    unrouted: pick(al.unrouted, 1, link),
+    ms: 0,
+    tiles: 0,
+    groundTiles: 0,
+    crossings: pick(al.crossings, CROSSING_FIELDS, crossed),
+    crossingLink: Int32Array.from(
+      ks.flatMap((k, i) => Array<number>(crossed(k)[1] - crossed(k)[0]).fill(i)),
+    ),
+    crossingBridge: pick(al.crossingBridge, 1, crossed),
+  };
 }
 
 /** Unit direction of point `i` of link `k`. */
@@ -374,9 +522,9 @@ export function alignmentCorridors(
     coneAt.set(`${m.link}:${m.apex}:${m.out}`, polylineLength(c.points, al.radius) + c.reach);
   }
   for (let k = 0; k < al.count; k++) {
-    // A path edits no ground (D-066): its links ride the record (D-582, eager) but
+    // A path or a track edits no ground (D-066): its links ride the record (D-582, eager) but
     // never the edit stack — the marks and the map read them, the terrain does not.
-    if (al.network[k] === NETWORK.Path) continue;
+    if (onGround(al.network[k]!)) continue;
     const end = al.offsets[k + 1]!;
     let i = al.offsets[k]!;
     while (i < end) {

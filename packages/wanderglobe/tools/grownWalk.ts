@@ -1,25 +1,37 @@
 /**
  * Walks a grown plan (P-065): a flood over its finished ground from the streets, stopped by the
  * boxes a body collides with, that knows nothing of the paths the planner laid. A door is reached
- * when the flood comes to the step before it.
+ * when the flood comes to the step before it, a stair or a ladder when it comes to its foot, and a
+ * court when it comes to any of its ground.
  */
-import kitJson from '../src/data/settlements/medieval-north.kit.json';
 import { finishedGround } from '../src/world/settlements/grown';
 import { composeHouse } from '../src/world/settlements/grown/compose';
 import { patchWater } from '../src/world/settlements/grown/groundPatch';
-import type { KitManifest } from '../src/world/settlements/grown/kitManifest';
+import { kitOf } from '../src/world/settlements/grown/packs';
 import { houseSolids } from '../src/world/settlements/grown/solids';
 import type { StylePack } from '../src/world/settlements/grown/stylePack';
 import type { Door, GroundPatch, GrownPlan } from '../src/world/settlements/grown/types';
 
-const KIT = kitJson as unknown as KitManifest;
 const CELL = 0.2;
 const BODY = 0.28;
 /** A step a body takes without a stair (m), and the head room it needs. */
 const STEP = 0.35;
 const HEAD = 1.7;
 
+/** The foot of a stair or a ladder outside, and the house it stands at. */
+export interface Climb {
+  what: 'stair' | 'ladder';
+  house: number;
+  x: number;
+  y: number;
+}
+
 export interface Walked {
+  /** Stairs and ladders to roofs, those whose foot no body can come to, and courts so shut. */
+  climbs: number;
+  lost: Climb[];
+  courts: number;
+  closed: number[];
   /** Doors no body can come to from a street. */
   shut: Door[];
   /** Links of the walk network that cross a box. */
@@ -31,6 +43,8 @@ export interface Walked {
 
 export function walkPlan(plan: GrownPlan, patch: GroundPatch, pack: StylePack): Walked {
   const g = plan.grown;
+  const kit = pack.kit ? kitOf(pack) : null;
+  const builds = g.houses.map((h) => composeHouse(h, pack, kit, g.past.stone));
   const ground = finishedGround(plan, patch);
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const h of g.houses) {
@@ -72,8 +86,8 @@ export function walkPlan(plan: GrownPlan, patch: GroundPatch, pack: StylePack): 
         if (base < z + HEAD && top > z + STEP) blocked[j * nx + i] = 1;
       }
   };
-  for (const h of g.houses)
-    for (const q of houseSolids(h, composeHouse(h, pack, pack.kit ? KIT : null, g.past.stone)))
+  for (const [k, h] of g.houses.entries())
+    for (const q of houseSolids(h, builds[k]!))
       if (q.cls === 'block') box(q.x, q.y, q.angle, q.halfLength, q.halfWidth, q.base, q.top);
   for (const p of g.props) {
     if (!p.solid) continue;
@@ -82,7 +96,7 @@ export function walkPlan(plan: GrownPlan, patch: GroundPatch, pack: StylePack): 
       continue;
     }
     const [c, s] = [Math.cos(p.angle), Math.sin(p.angle)];
-    for (const q of KIT.parts[p.part]!.solids ?? []) {
+    for (const q of kit!.parts[p.part]!.solids ?? []) {
       if (q.kind !== 'block') continue;
       const u = q.at[0] * p.stretch * p.scale;
       const v = q.at[2] * p.scale;
@@ -151,6 +165,44 @@ export function walkPlan(plan: GrownPlan, patch: GroundPatch, pack: StylePack): 
     return true;
   });
 
+  let climbs = 0;
+  let courts = 0;
+  const lost: Climb[] = [];
+  const closed: number[] = [];
+  g.houses.forEach((h, k) => {
+    const b = builds[k]!;
+    const [c, s] = [Math.cos(h.angle), Math.sin(h.angle)];
+    /** Whether the flood came within `r` m of a place in the build frame. */
+    const come = (u: number, v: number, r: number): boolean => {
+      const [x, y] = [h.x + c * u + s * v, h.y + s * u - c * v];
+      for (let dy = -r; dy <= r; dy += CELL)
+        for (let dx = -r; dx <= r; dx += CELL) {
+          const q = cell(x + dx, y + dy);
+          if (q >= 0 && seen[q]) return true;
+        }
+      return false;
+    };
+    for (const [what, q] of [
+      ...(b.stair ? [['stair', b.stair] as const] : []),
+      ...(b.ladders ?? []).map((l) => ['ladder', l] as const),
+    ]) {
+      climbs++;
+      // One that stands on a lower terrace is come to by the first.
+      if (q.foot[1] > 1.6) continue;
+      if (!come(q.foot[0], q.foot[2], 0.5))
+        lost.push({
+          what,
+          house: k,
+          x: h.x + c * q.foot[0] + s * q.foot[2],
+          y: h.y + s * q.foot[0] - c * q.foot[2],
+        });
+    }
+    if (!b.court) return;
+    courts++;
+    const m = Math.min(b.court.x1 - b.court.x0, b.court.z1 - b.court.z0) / 2;
+    if (!come((b.court.x0 + b.court.x1) / 2, (b.court.z0 + b.court.z1) / 2, m)) closed.push(k);
+  });
+
   // MAP=1 draws the ground round each shut door: # a box, . walked, a digit the height over the door.
   if (process.env.MAP)
     for (const d of shut) {
@@ -212,5 +264,14 @@ export function walkPlan(plan: GrownPlan, patch: GroundPatch, pack: StylePack): 
         break;
       }
   }
-  return { shut, crossed, joined: 1 - apart.length / Math.max(1, g.doors.length), apart };
+  return {
+    climbs,
+    lost,
+    courts,
+    closed,
+    shut,
+    crossed,
+    joined: 1 - apart.length / Math.max(1, g.doors.length),
+    apart,
+  };
 }

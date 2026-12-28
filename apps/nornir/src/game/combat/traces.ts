@@ -17,6 +17,7 @@
  *
  * Lengths are for a body of 1.8 m and grow with it.
  */
+import type { SpellId } from '../classes';
 import type { AbilityId, AttackId } from './numbers';
 
 /** The colors of a trace, sRGB: its core, its body, and the rim that fades out. */
@@ -106,6 +107,81 @@ export const STYLE_TRACES: Readonly<Record<AbilityId, StyleTrace>> = {
     sign: { colors: LEAF, life: 1.5, rise: 0.95, line: 0.11, motes: 18 },
   },
 };
+
+/** Every heal's: a warm white over green. */
+const MEND: TraceColors = { core: '#fffbe6', body: '#8fdc7a', rim: '#2f7a4a' };
+/** What makes stronger: gold. */
+const GIFT: TraceColors = { core: '#fffbe0', body: '#f2c85a', rim: '#8a5a1a' };
+const FLETCH: TraceColors = { core: '#fffaf0', body: '#d8c7a0', rim: '#6d5a3a' };
+/** The colors of each spell: the slowing one's are the cut's that slows (WP-2.206). */
+export const SPELL_COLORS: Readonly<Record<SpellId, TraceColors>> = {
+  shardStrike: { core: '#ffe9ff', body: '#cf4ae2', rim: '#56209c' },
+  shardBolt: { core: '#fff3e0', body: '#e8742c', rim: '#7a2316' },
+  heavyStrike: { core: '#f3e8ff', body: '#8f5cf0', rim: '#2e1f86' },
+  greatBolt: { core: '#fffbe0', body: '#f0b428', rim: '#8a4210' },
+  slowingStrike: COLD,
+  drain: { core: '#e2fff5', body: '#19b394', rim: '#0b4a58' },
+  weakness: { core: '#ffe3e0', body: '#c43d4b', rim: '#4c1030' },
+  clumsiness: { core: '#fdf3d4', body: '#b98a2e', rim: '#4d3010' },
+  sloth: { core: '#e6ecff', body: '#5a6fc0', rim: '#1f2357' },
+  shardArmor: { core: '#f2ffff', body: '#5cc3d6', rim: '#1d4a6b' },
+  ward: { core: '#ffffff', body: '#a9c4f5', rim: '#3a4c94' },
+  travel: LEAF,
+  burst: LEAF,
+  smallHeal: MEND,
+  heal: MEND,
+  greatHeal: MEND,
+  groupHeal: MEND,
+  spreadHeal: MEND,
+  instantHeal: MEND,
+  giveHealth: MEND,
+  instantGroupHeal: MEND,
+  lendArmor: GIFT,
+  lendStrength: GIFT,
+  lendConstitution: GIFT,
+  lendDexterity: GIFT,
+  hardArmor: GIFT,
+  haste: GIFT,
+  ownMight: GIFT,
+  ownEdge: GIFT,
+  groupHaste: GIFT,
+  keenEdge: GIFT,
+  thorns: { core: '#fff0ea', body: '#e0764a', rim: '#5a2320' },
+  raise: { core: '#ffffff', body: '#ffe08a', rim: '#8a6a24' },
+  shot: FLETCH,
+  closeShot: FLETCH,
+  powerShot: { core: '#fff3d0', body: '#e8a13a', rim: '#7a4212' },
+  longShot: { core: '#f0fbff', body: '#9cc7d8', rim: '#35586b' },
+};
+
+/** What an arrow leaves behind it on its way. */
+export const arrowTrace = (spell: SpellId): EdgeTrace => ({
+  colors: SPELL_COLORS[spell],
+  width: 0,
+  line: 0.05,
+  life: 0.03,
+  dense: 0.7,
+  motes: 0,
+});
+/** The flash where a spell strikes. */
+export const spellBurst = (spell: SpellId): TraceBurst => ({
+  colors: SPELL_COLORS[spell],
+  height: 0.62,
+  size: 1.3,
+  sparks: 16,
+  life: 0.36,
+  form: 'star',
+});
+
+/** The flash where a charm takes hold, and the smaller one where a ward turns a blow (WP-2.213). */
+export const charmBurst = (spell: SpellId, small = false): TraceBurst => ({
+  colors: SPELL_COLORS[spell],
+  height: 0.55,
+  size: small ? 0.9 : 1.15,
+  sparks: small ? 8 : 12,
+  life: 0.45,
+  form: 'crescent',
+});
 
 /** Strokes beside the weapon's own path as a hit lands: a shape's mark, or a critical hit's claws. */
 export interface ClawTrace {
@@ -250,4 +326,4 @@ export const shapeMark = (shape: string | null): ShapeMark | null =>
 
 /** The trace of an attack; null for the plain blow. */
 export const traceOf = (attack: AttackId): StyleTrace | null =>
-  attack === 'auto' ? null : STYLE_TRACES[attack];
+  attack === 'auto' || attack === 'spell' ? null : STYLE_TRACES[attack];

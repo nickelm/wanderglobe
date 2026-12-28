@@ -28,10 +28,14 @@ import { placeCameraRelative } from '@nickelm/wanderglobe/render';
 import { strokeOf } from '../../game/animation';
 import type { AnimClip, Stroke } from '../../game/animation';
 import {
+  arrowTrace,
   CHARGE_TRACE,
+  charmBurst,
   CRITICAL_COLORS,
   CRITICAL_TRACE,
   shapeMark,
+  SPELL_COLORS,
+  spellBurst,
   STYLE_TRACES,
   traceOf,
 } from '../../game/combat';
@@ -44,6 +48,8 @@ import type {
   TraceBurst,
   TraceColors,
 } from '../../game/combat';
+import { isShot } from '../../game/classes';
+import type { SpellId } from '../../game/classes';
 import type { CharacterFigure, HeldWatcher } from '../character/figure';
 import type { HeldSlot } from '../character/plan';
 import { EdgePath } from './edgePath';
@@ -52,6 +58,7 @@ import type { Edge } from './edges';
 import { Motes } from './motes';
 import { Ribbons, TracePalette } from './ribbons';
 import { ChargeStreaks, TuskMarks } from './shapeTraces';
+import { SpellTraces } from './spellTraces';
 
 export const TRACE_TUNING = {
   /**
@@ -580,6 +587,7 @@ export class StyleTraces {
   }));
   readonly tusks = new TuskMarks();
   readonly charges = new ChargeStreaks();
+  readonly spells = new SpellTraces(this.motes, () => this.roll());
   private anchored = false;
   private warm: number = TRACE_TUNING.warm;
   private dice = 1;
@@ -601,6 +609,7 @@ export class StyleTraces {
     this.palette.index(CRITICAL_COLORS);
     for (const id of ['bear', 'wolf', 'boar', 'stag']) this.palette.index(shapeMark(id)!.colors);
     this.palette.index(CHARGE_TRACE.colors);
+    for (const colors of Object.values(SPELL_COLORS)) this.palette.index(colors);
   }
 
   /** The part of a fighter in it; the same one until it is released. */
@@ -623,6 +632,7 @@ export class StyleTraces {
       this.signs.some((s) => s.id !== null) ||
       this.tusks.busy ||
       this.charges.busy ||
+      this.spells.busy ||
       this.awaiting ||
       this.motes.alive(this.time)
     );
@@ -658,6 +668,7 @@ export class StyleTraces {
     for (const s of this.signs) s.id = null;
     this.tusks.clear();
     this.charges.clear();
+    this.spells.clear();
     this.motes.clear();
   }
 
@@ -730,7 +741,10 @@ export class StyleTraces {
         break;
       }
       case 'hit':
-        this.lands(e.id, e.target, e.ability);
+        // What strengthens a blow is in that blow.
+        if (e.spell === 'keenEdge') break;
+        if (e.spell) this.spellLands(e.id, e.target, e.spell);
+        else this.lands(e.id, e.target, e.ability);
         this.mark(e.id, e.target, e.critical === true);
         break;
       case 'slow':
@@ -738,6 +752,38 @@ export class StyleTraces {
         if (!e.hit) this.lands(e.id, e.target, 'hamstring');
         this.wisp(e.target, STYLE_TRACES.hamstring);
         break;
+      case 'cast': {
+        const body = this.bodyOf(e.id);
+        if (body) this.settle(body.feet);
+        if (isShot(e.spell)) break;
+        const from = this.time - (now - e.time);
+        this.spells.begin(e.id, e.target, SPELL_COLORS[e.spell], from, from + e.duration);
+        break;
+      }
+      case 'castEnd':
+        this.spells.finish(e.id, e.how !== 'done', this.anchor, this.time, this.bodyOf);
+        break;
+      case 'enchant': {
+        const on = this.bodyOf(e.target);
+        if (!on || !e.on || e.renewed) break;
+        this.settle(on.feet);
+        this.burst(charmBurst(e.spell), on, this.bodyOf(e.id), this.time);
+        break;
+      }
+      case 'heal': {
+        const on = e.spell ? this.bodyOf(e.target) : null;
+        if (!on) break;
+        this.settle(on.feet);
+        this.burst(charmBurst(e.spell!), on, this.bodyOf(e.id), this.time);
+        break;
+      }
+      case 'miss': {
+        const on = e.reason === 'turned' ? this.bodyOf(e.target) : null;
+        if (!on) break;
+        this.settle(on.feet);
+        this.burst(charmBurst('ward', true), on, this.bodyOf(e.id), this.time);
+        break;
+      }
       case 'charge': {
         const body = this.bodyOf(e.id);
         if (body) this.settle(body.feet);
@@ -754,9 +800,14 @@ export class StyleTraces {
         this.unwind(e.id);
         this.actors.get(e.id)?.finish();
         break;
-      case 'revive':
+      case 'revive': {
         this.unwind(e.id);
+        const on = e.spell && e.by ? this.bodyOf(e.id) : null;
+        if (!on) break;
+        this.settle(on.feet);
+        this.burst(charmBurst(e.spell!), on, this.bodyOf(e.by!), this.time);
         break;
+      }
       default:
         break;
     }
@@ -773,6 +824,16 @@ export class StyleTraces {
     const actor = this.actors.get(by);
     const flies = trace.edge && actor ? this.arrow(actor, trace.edge, struck) : 0;
     if (burst) this.burst(burst, struck, from, this.time + flies);
+  }
+
+  /** A spell struck: its flash, and an arrow's way there. */
+  private spellLands(by: string, on: string, spell: SpellId): void {
+    const struck = this.bodyOf(on);
+    if (!struck) return;
+    this.settle(struck.feet);
+    const actor = isShot(spell) ? this.actors.get(by) : undefined;
+    const flies = actor ? this.arrow(actor, arrowTrace(spell), struck, false) : 0;
+    this.burst(spellBurst(spell), struck, this.bodyOf(by), this.time + flies);
   }
 
   /** What is seen of it at `time`, a moment ahead for an arrow. */
@@ -852,9 +913,11 @@ export class StyleTraces {
     }
   }
 
-  /** An arrow is not drawn on its way; its trace is: two strands wound round the line it flies.
-   * How long it flies (s); 0 where there is no bow. */
-  private arrow(actor: TraceActor, edge: EdgeTrace, on: TraceBody): number {
+  /**
+   * An arrow is not drawn on its way; its trace is: two strands wound round the line it flies, or
+   * for a plain shot one short, straight tail. How long it flies (s); 0 where there is no bow.
+   */
+  private arrow(actor: TraceActor, edge: EdgeTrace, on: TraceBody, wound = true): number {
     const from = actor.bow(this.a);
     if (!from) return 0;
     const s = this.strand(on.feet);
@@ -876,7 +939,7 @@ export class StyleTraces {
     for (let i = 0; i <= steps; i++) {
       const u = i / steps;
       const w = u * long * 5;
-      const r = 0.085 * (1 - 0.6 * u);
+      const r = wound ? 0.085 * (1 - 0.6 * u) : 0;
       for (const [o, way] of [
         [0, -1],
         [3, 1],
@@ -978,6 +1041,7 @@ export class StyleTraces {
     for (const s of this.signs) if (s.id !== null) this.laySign(s);
     this.tusks.lay(ribbons, this.anchor, this.time, this.bodyOf);
     this.charges.lay(ribbons, this.anchor, this.time, this.bodyOf);
+    this.spells.lay(ribbons, this.anchor, this.time, this.bodyOf);
     ribbons.end();
   }
 

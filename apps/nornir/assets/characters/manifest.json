@@ -119,6 +119,7 @@
     "rigid.maul": "rigid/maul.4640eebcd6.glbz",
     "rigid.charm": "rigid/charm.f966e06049.glbz",
     "rigid.shield": "rigid/shield.ffc3f03ea5.glbz",
+    "rigid.spear": "rigid/spear.ad0dedf8e1.glbz",
     "rigid.staff": "rigid/staff.3cc558e0c2.glbz",
     "rigid.tool": "rigid/tool.03a4c94c1a.glbz",
     "clips.base": "clips/base.2e6dabe111.glbz",
@@ -3197,6 +3198,58 @@
       "max": [0.2267, 0.3875, 0.0563]
     },
     {
+      "id": "spear.shaft.ash",
+      "file": "rigid.spear",
+      "part": "spear.shaft.ash",
+      "texture": "nornir",
+      "joints": { "head": [0, 0.92, 0], "charm": [0, 0.8, -0.02] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/spears.json" },
+      "triangles": [256, 38],
+      "min": [-0.0207, -0.8898, -0.0207],
+      "max": [0.0207, 0.9406, 0.0205]
+    },
+    {
+      "id": "spear.shaft.bound",
+      "file": "rigid.spear",
+      "part": "spear.shaft.bound",
+      "texture": "nornir",
+      "joints": { "head": [0, 0.92, 0], "charm": [0, 0.8, -0.02] },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/spears.json" },
+      "triangles": [496, 54],
+      "min": [-0.0207, -0.8898, -0.0231],
+      "max": [0.0207, 0.9406, 0.0223]
+    },
+    {
+      "id": "spear.head.leaf",
+      "file": "rigid.spear",
+      "part": "spear.head.leaf",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/spears.json" },
+      "triangles": [144, 50],
+      "min": [-0.0216, -0.0504, -0.04],
+      "max": [0.0209, 0.3596, 0.0402]
+    },
+    {
+      "id": "spear.head.winged",
+      "file": "rigid.spear",
+      "part": "spear.head.winged",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/spears.json" },
+      "triangles": [200, 66],
+      "min": [-0.0216, -0.0851, -0.0284],
+      "max": [0.0209, 0.4197, 0.0304]
+    },
+    {
+      "id": "spear.head.barbed",
+      "file": "rigid.spear",
+      "part": "spear.head.barbed",
+      "texture": "nornir",
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/specs/spears.json" },
+      "triangles": [164, 54],
+      "min": [-0.0216, -0.0726, -0.021],
+      "max": [0.0209, 0.3299, 0.2506]
+    },
+    {
       "id": "staff.shaft.turned",
       "file": "rigid.staff",
       "part": "staff.shaft.turned",
@@ -4773,14 +4826,14 @@
     {
       "id": "charm.tassel",
       "slot": "charm",
-      "types": ["axe", "mace", "greataxe", "maul", "quiver"],
+      "types": ["axe", "mace", "greataxe", "maul", "quiver", "spear"],
       "covers": [],
       "channels": ["secondary", "accent"]
     },
     {
       "id": "charm.tooth",
       "slot": "charm",
-      "types": ["axe", "mace", "greataxe", "maul", "bow", "staff", "quiver"],
+      "types": ["axe", "mace", "greataxe", "maul", "bow", "staff", "quiver", "spear"],
       "covers": [],
       "channels": ["secondary", "accent"]
     },
@@ -5387,6 +5440,41 @@
       "covers": [],
       "channels": ["metal"],
       "goesWith": ["shield.face.planked", "shield.face.oaken"]
+    },
+    {
+      "id": "spear.head.barbed",
+      "slot": "head",
+      "types": ["spear"],
+      "covers": [],
+      "channels": ["primary", "metal"]
+    },
+    {
+      "id": "spear.head.leaf",
+      "slot": "head",
+      "types": ["spear"],
+      "covers": [],
+      "channels": ["primary", "metal"]
+    },
+    {
+      "id": "spear.head.winged",
+      "slot": "head",
+      "types": ["spear"],
+      "covers": [],
+      "channels": ["primary", "metal"]
+    },
+    {
+      "id": "spear.shaft.ash",
+      "slot": "shaft",
+      "types": ["spear"],
+      "covers": [],
+      "channels": ["secondary", "metal", "accent"]
+    },
+    {
+      "id": "spear.shaft.bound",
+      "slot": "shaft",
+      "types": ["spear"],
+      "covers": [],
+      "channels": ["secondary", "metal", "accent"]
     },
     {
       "id": "staff.foot.ferrule",

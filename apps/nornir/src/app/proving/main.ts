@@ -25,6 +25,11 @@
  * The class (WP-2.195, P-066): the panel's row _Class_ has the player one of the seven at a level
  * from 10 to 50. Health and blows follow from class, level and people, as the foes' do.
  *
+ * Spells (WP-2.206): the runristare and the besvärjare take up a staff and have spells on 1 to 3
+ * in place of the styles: their base spells, and those of the one line they train (`?line=strikes`,
+ * `binding`, `bolts`, or the button after the level), _Quick Cast_ on 4 and _Second wind_ on 5, with mana under the health and
+ * the cast under way over the bar. They cast standing still, and a blow may interrupt them.
+ *
  * Styles with the swing (WP-2.173, D-1067), a rule on trial beside today's: the panel's row _Styles_
  * or `?styles=swing`. 1 and 2 then hold _Strike_ or _Hamstring cut_ for the next swing, the same
  * again lets it go and the other takes its place; the button shows what is held, the line takes its
@@ -102,6 +107,7 @@ import {
   showWebGpuRequired,
 } from '@nickelm/wanderglobe/render';
 import type { CharacterController } from '../../game/character/controller';
+import type { ClassId } from '../../game/classes';
 import { ProvingGround } from '../../game/proving';
 import { ChaseControls } from '../input/chaseControls';
 import type { CameraFollow } from '../input/chaseControls';
@@ -122,7 +128,7 @@ import { peopleById } from '../../game/character/peoples';
 import { shapeNamed } from '../../game/character/shapes';
 import { foeKind, kindLabel } from '../../game/foes';
 import type { StyleMode } from '../../game/combat';
-import { startingChoiceOf } from '../../game/items';
+import { heldWeapons, startingChoiceOf } from '../../game/items';
 import { ActionMenu } from '../character/actionMenu';
 import { loadCharacterAssets } from '../character/assets';
 import { sceneSurface } from '../character/material';
@@ -149,13 +155,23 @@ import { changed, next, wardrobeOf } from '../character/wardrobe';
 import { ProvingSaves } from './saves';
 import { asksFresh, ProvingSession, STORE_TIMEOUT, withTimeout } from './session';
 
+/** What a class takes in hand unless it is told otherwise (`P-066`). */
+const ARMS_OF: Readonly<Record<ClassId, string>> = {
+  tank: 'shield',
+  lightTank: 'dual',
+  mage: 'staff',
+  summoner: 'staff',
+  priest: 'mace.shield',
+  archer: 'bow',
+  assassin: 'sword.dagger',
+};
 /** The abilities come first: a screen of 720 px shows the line's beginning alone. */
-const HELP_KEYS = (mode: StyleMode) =>
-  `${abilityHelp(mode)} · Y emotes, sit · Z draw weapon · W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear`;
+const HELP_KEYS = (mode: StyleMode, casts: boolean) =>
+  `${abilityHelp(mode, casts)} · Y emotes, sit · Z draw weapon · W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear`;
 const HELP_FREE =
   'Free camera: W A S D move · Space X up, down · Q E turn · right drag looks · wheel speed · Shift ×10 · T bring the character · G collision · 1–9 bookmarks, Shift stores · F9 back';
-const HELP_TOUCH = (mode: StyleMode) =>
-  `${abilityHelpTouch(mode)} · Stick: up and down move, sideways turns · drag the view to orbit the camera · pinch to zoom · tap a dummy, a varg or a foe to select · Jump leaves the water at an edge`;
+const HELP_TOUCH = (mode: StyleMode, casts: boolean) =>
+  `${abilityHelpTouch(mode, casts)} · Stick: up and down move, sideways turns · drag the view to orbit the camera · pinch to zoom · tap a dummy, a varg or a foe to select · Jump leaves the water at an edge`;
 /** Where the snapback's choice is kept in the browser (the shell keeps its own). */
 const FOLLOW_KEY = 'nornir.proving.cameraFollow';
 
@@ -263,7 +279,11 @@ async function start(): Promise<void> {
   player.controller.obstacles = fight.obstacles;
   // The player's character (P-051); the plain figure walks until it is there. `?figure=plain`
   // keeps that one.
-  const dressed = changed(currentCharacter(), wardrobeOf(query));
+  const worn = wardrobeOf(query);
+  // A class that is asked for comes with its own arms, unless the address says otherwise.
+  const asked = query.get('weapon') ?? (query.get('class') && ARMS_OF[classOf(query).class]);
+  if (asked) worn.weapon = asked;
+  const dressed = changed(currentCharacter(), worn);
   if (dressed !== currentCharacter()) setCurrentCharacter(dressed);
   // Its weapon and its people make its swing, whoever changes them: a button, a load, the creator's.
   fight.train(classOf(query));
@@ -349,7 +369,11 @@ async function start(): Promise<void> {
 
   const touch = new ProvingTouch(canvas);
   touch.visible = touchOn;
-  const help = () => (touchOn ? HELP_TOUCH : HELP_KEYS)(fight!.combat.styles);
+  const help = () =>
+    (touchOn ? HELP_TOUCH : HELP_KEYS)(
+      fight!.combat.styles,
+      fight!.combat.get(PLAYER).spec.spells?.some((s) => s.damage) === true,
+    );
   const panel = new ProvingPanel(document.body, help(), ground.elevation);
   panel.el.classList.toggle('pg-panel-touch', touchOn);
   // A narrow touch screen starts with the readout folded, so the fight's frames have the room.
@@ -478,10 +502,18 @@ async function start(): Promise<void> {
   panel.addRow(friendRow);
   // The character's buttons: the next people, clothes or weapon. The choice is saved with the
   // attempt and not kept for other pages (the creator's character is).
-  let arms = query.get('weapon');
+  let arms = asked;
   const complain = (e: unknown) => console.warn('No arms:', e);
+  /** Puts these arms into the player's hands, once the parts' catalog is there. */
+  const take = (what: string) => {
+    arms = what;
+    void loadCharacterAssets().then(({ catalog }) => {
+      if (arms !== what) return;
+      const c = armedWith(currentCharacter(), what, catalog);
+      if (c) setCurrentCharacter(c);
+    }, complain);
+  };
   // `?weapon=` of the armory waits for the parts' catalog.
-  const asked = arms;
   if (asked && inArmory(asked))
     void loadCharacterAssets().then(({ catalog }) => {
       // A button or a load since has its own.
@@ -515,8 +547,23 @@ async function start(): Promise<void> {
   const menu = new ActionMenu(hero.player, notNow);
   for (const r of actionRows(hero.player, notNow)) panel.addRow(r);
   // When a style strikes (WP-2.173): both rules, until one is settled.
-  panel.addRow(classRow(fight));
+  const trainer = fight;
+  panel.addRow(
+    classRow({
+      get playerClass() {
+        return trainer.playerClass;
+      },
+      train(of) {
+        const other = of.class !== trainer.playerClass.class;
+        trainer.train(of);
+        if (other) take(ARMS_OF[of.class]);
+      },
+    }),
+  );
   panel.addRow(styleRow(fight.combat));
+  fight.onSwap = () => {
+    take(heldWeapons(currentCharacter().equipment)[0] === 'bow' ? 'spear' : 'bow');
+  };
 
   // ---- Saving (WP-2.130): the attempt's slot in the saves' store, the autosave and the quiet.
   let store: ProvingSaves | null = null;
@@ -640,7 +687,11 @@ async function start(): Promise<void> {
   // After the pack: a jättevarg among the foes takes the den.
   start(foesOf(query.get('foes')));
   const friend = FRIENDS.find((kind) => kind === query.get('friend'));
-  if (friend) befriend(friend);
+  if (friend) {
+    // Before the first frame: the friend comes to where the player is.
+    fight.stand(player);
+    befriend(friend);
+  }
   if (query.has('night')) setNight(query.get('night') !== '0');
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) reset();

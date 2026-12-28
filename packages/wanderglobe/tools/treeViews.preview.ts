@@ -92,6 +92,7 @@ it('finds tree subjects and lays out their views', async () => {
     params,
     COARSE_RESOLUTION,
     Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+    built.graph,
   );
   const n = global.n;
   const biome = global.finish.biome;

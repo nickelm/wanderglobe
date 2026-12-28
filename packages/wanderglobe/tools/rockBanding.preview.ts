@@ -132,7 +132,7 @@ it('measures the banded share of mountain land', async () => {
     const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: name });
     const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
     const R = params.radius;
-    const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+    const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres, built.graph);
     const record = global.geology!;
     const climate = new ClimateTexture();
     climate.setWorld(world);

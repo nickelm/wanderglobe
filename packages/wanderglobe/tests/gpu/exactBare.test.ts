@@ -10,6 +10,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import {
   tileForDirection,
+  tileKey,
   tileKeyString,
   tileSampleDirection,
   tileSampleIndex,
@@ -23,6 +24,7 @@ import { finishWorld } from '../../src/world/finishWorld';
 import { buildGlobalWorld } from '../../src/world/globalPipeline';
 import { prepareExact } from '../../src/world/gpu/exact/exactKernel';
 import type { ExactMode } from '../../src/world/gpu/exact/exactLib';
+import { TILE_PART } from '../../src/world/gpu/tilePart';
 import { SHORE_HOLD, shoreHeld, TileSynthesizer } from '../../src/world/gpu/tileSynth';
 import type { TILE_SYNTH_TUNING, TileSettlement, TileWonder } from '../../src/world/gpu/tileSynth';
 import { WonderKind } from '../../src/world/graph/graph';
@@ -233,6 +235,30 @@ describe.skipIf(!gpu)('the bare ground (GPU)', async () => {
     },
     600_000,
   );
+
+  it("gives a tile's part as the tile has it, bit for bit", async () => {
+    const some = tiles(6).slice(0, 12);
+    const whole = await synth!.freeboard(some, 0.75);
+    const { deeper, texels, samples } = TILE_PART;
+    const per = 1 << deeper;
+    const parts = some.flatMap((k, i) =>
+      [0, i % per, per - 1].map((x) =>
+        tileKey(k.face, 6 + deeper, k.x * per + x, k.y * per + ((3 * x + i) % per)),
+      ),
+    );
+    let differ = 0;
+    const got = await synth!.freeboardParts(parts, 6, 0.75);
+    got.forEach(({ key, height }, i) => {
+      expect(key).toEqual(parts[i]);
+      expect(height).toHaveLength(samples * samples);
+      const tile = whole[Math.floor(i / 3)]!.height;
+      const [x, y] = [(key.x % per) * texels, (key.y % per) * texels];
+      height.forEach((h, q) => {
+        if (h !== tile[tileSampleIndex(x + (q % samples), y + Math.floor(q / samples))]) differ++;
+      });
+    });
+    expect(differ).toBe(0);
+  }, 600_000);
 
   it("holds a settlement's shore over high water, and builds no wall at its edge", async () => {
     // The same settlements with their folds, whose shores are not held.

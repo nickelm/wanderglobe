@@ -112,7 +112,7 @@ it('finds a granite ridge, a sandstone cliff or a beach and lays out their views
     const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: seedName });
     const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
     const R = params.radius;
-    const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+    const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres, built.graph);
     const n = global.n;
     const lith = global.finish.lithology!;
     const prov = global.finish.province!;

@@ -1,41 +1,32 @@
 /**
- * The settlements that stand on piles over the water (P-068, D-1250): chosen by hand, one so far.
- * A site is known by its key and by where it lies, so another world's settlement of the same number
- * is never taken for it. Every other settlement is planned as if this list did not exist.
+ * Which settlements stand on piles over the water (P-068), and how large such a village is built.
+ * The graph says it of a settlement (`SETTLEMENT_PILES`, set where the world is founded ashore,
+ * `../../ashore.ts`), and its input carries it on; every other one is planned on land.
  */
 import type { SettlementInput } from '../../types';
 
-export interface PileSite {
-  /** The world it is in, and its name there. */
-  seed: number;
-  name: string;
-  key: string;
-  /** Unit direction of its middle. */
-  center: readonly [number, number, number];
-  /** How far round its middle the ground is read (m): past the shore its walkway starts from. */
-  reach: number;
-}
+/** Houses of a village on piles, its hall among them; tuning values. */
+export const PILE_HOUSES = {
+  /** People to a house, and the most and least houses. */
+  household: 11.6,
+  least: 5,
+  most: 60,
+  /** The village the layout's lengths are for. */
+  usual: 30,
+} as const;
 
-export const PILE_SITES: readonly PileSite[] = [
-  {
-    seed: 1983,
-    name: 'Salreiberg',
-    key: 's1385',
-    center: [0.490105582, -0.620129176, -0.612565362],
-    reach: 640,
-  },
-];
+/** How far round its middle the ground is read (m): past the shore its walkway starts from. */
+export const PILE_REACH = 640;
 
-/** A settlement's middle may lie this far from the list's (as a share of the radius: 10 m). */
-const SAME = 1e-5;
+export const onPiles = (s: Partial<Pick<SettlementInput, 'piles'>>): boolean => s.piles === true;
 
-/** The site a settlement is, or null: nearly every one is none. */
-export function pileSite(s: Partial<Pick<SettlementInput, 'key' | 'center'>>): PileSite | null {
-  const { key, center } = s;
-  if (key === undefined || !center) return null;
-  return (
-    PILE_SITES.find(
-      (p) => p.key === key && p.center.every((v, i) => Math.abs(v - center[i]!) < SAME),
-    ) ?? null
+/** How many houses so many people have on piles. */
+export const pileHouses = (people: number): number =>
+  Math.max(
+    PILE_HOUSES.least,
+    Math.min(PILE_HOUSES.most, Math.round(people / PILE_HOUSES.household)),
   );
-}
+
+/** The walkways' lengths, as a share of the usual village's: a hamlet's are short. */
+export const pileScale = (people: number): number =>
+  Math.min(1.45, Math.max(0.45, Math.sqrt(pileHouses(people) / PILE_HOUSES.usual)));

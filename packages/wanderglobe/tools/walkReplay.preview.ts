@@ -101,6 +101,7 @@ async function tape(): Promise<void> {
     params,
     COARSE_RESOLUTION,
     Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+    built.graph,
   );
   const al = deserialize(readFileSync(env.ALIGNMENTS)) as Alignments;
   const records = tunnelRecords(al);

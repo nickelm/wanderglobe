@@ -13,8 +13,23 @@
  * outgrows it, down to the tread's share of the pixel.
  */
 import type { Node } from 'three/webgpu';
-import { If, abs, clamp, dot, float, max, mix, select, smoothstep, sqrt, step } from 'three/tsl';
+import {
+  If,
+  abs,
+  clamp,
+  dot,
+  float,
+  max,
+  mix,
+  select,
+  smoothstep,
+  sqrt,
+  step,
+  vec3,
+} from 'three/tsl';
+import { FORMATION_HALF_WIDTH } from '../../../world/networks/pieces';
 import { periodicValueNoise } from '../terrain/landShading';
+import { GAUGE, TRACK_PROFILE } from './roadProfile';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -74,6 +89,109 @@ export interface TreadOutput {
   shade: F;
   /** The normal of what is drawn: the tread cut level, the bank standing. */
   normal: V3;
+  /** The share of a track that is grass whatever grows beside it: its middle and its edges. */
+  grass: F;
+}
+
+/**
+ * A cart track's figures (WP-2.191a, D-1220): two ruts at a cart's gauge (`GAUGE`) as wide as
+ * `TRACK_PROFILE` has them, with grass between. Lengths in m. Tuning values.
+ */
+export const RUTS = {
+  /** How far both ruts stray together from the track's line, over cells of 16 m. */
+  stray: 0.22,
+  /** A rut's width along the way, as shares of its own, over cells of 16 m. */
+  width: [0.8, 1.25],
+  /** How far a rut's edge takes to fade into the grass beside it. */
+  soft: 0.2,
+  /** The least and the most a rut is worn, coming and going over cells of 32 m. */
+  worn: [0.78, 1],
+  /** How much the middle is trodden, by the beast that draws the cart. */
+  middle: 0.12,
+  /** How much its floor's grain lightens and darkens a rut, near the eye. */
+  grain: 0.12,
+  /** How far beyond the ruts the track's grass reaches, and what it takes to end. */
+  edge: [0.1, 0.8],
+  /**
+   * Under the crowns of a forest: what is left of its grass, for there the forest's floor lies
+   * between the ruts, and the factor of the damp soil in them.
+   */
+  shaded: 0.15,
+  damp: 0.78,
+  /** What a rut narrower than a pixel keeps of its strength beyond its own share of it. */
+  far: 0.3,
+} as const;
+
+/**
+ * The marks of a cart track at a fragment, as `pathTread` gives a path's: no bank and no spill, for
+ * nothing of it is cut (D-1220). Each rut is a band with a soft edge which a pixel wider than it
+ * takes its share of, so that far off the two run together into one faint line without a step.
+ * Declares variables; call it inside the shader function.
+ */
+export function cartTrack(i: Omit<TreadInput, 'goat'> & { canopy: F }): TreadOutput {
+  const rise = (v: V3) =>
+    dot(i.normal, v)
+      .div(max(dot(i.normal, i.up), 0.2))
+      .negate();
+  // Read where the track's line is, as a path's wandering is (`pathTread`).
+  const line = i.wrapped
+    .sub(i.from)
+    .sub(i.up.mul(rise(i.from)))
+    .toVar();
+  const slow = periodicValueNoise(line, 16).toVar();
+  const long = periodicValueNoise(line, 32).toVar();
+  const x = i.x.add(slow.mul(RUTS.stray)).toVar();
+  const aside = abs(x).toVar();
+  // The ruts fade out where the segment narrows (`TRACK_FADE`).
+  const strength = smoothstep(0.1, 0.95, i.halfWidth.div(FORMATION_HALF_WIDTH.track)).toVar();
+  const half = float(TRACK_PROFILE.rutHalf)
+    .mul(mix(float(RUTS.width[0]), float(RUTS.width[1]), long.mul(0.5).add(0.5)))
+    .toVar();
+  const pixel = max(i.footprint, 0.02).mul(0.5).toVar();
+  // A band as wide as the rut or the pixel, whichever is wider, and as strong as its share of it.
+  const reach = max(half, pixel).toVar();
+  const soft = max(float(RUTS.soft), pixel).toVar();
+  const share = mix(half.div(reach), float(1), RUTS.far);
+  const band = (off: F) =>
+    float(1).sub(smoothstep(reach.sub(soft.mul(0.5)), reach.add(soft.mul(0.5)), abs(off)));
+  const ruts = clamp(band(x.sub(GAUGE / 2)).add(band(x.add(GAUGE / 2))), 0, 1)
+    .mul(share)
+    .toVar();
+  const outer = float(FORMATION_HALF_WIDTH.track);
+  const across = float(1).sub(smoothstep(outer.sub(0.4), outer.add(max(float(0.2), pixel)), aside));
+  const worn = mix(float(RUTS.worn[0]), float(RUTS.worn[1]), slow.mul(-0.5).add(0.5));
+  const tread = max(ruts.mul(worn), across.mul(RUTS.middle)).mul(strength).toVar();
+  const grass = float(1)
+    .sub(smoothstep(outer.add(RUTS.edge[0]), outer.add(RUTS.edge[1]), aside))
+    .mul(strength)
+    .mul(mix(float(1), float(RUTS.shaded), i.canopy));
+
+  // Near the eye the rut's floor lies under its edges and is a little darker, with a fine even grain.
+  const close = float(1)
+    .sub(smoothstep(0.08, 0.3, i.footprint))
+    .toVar();
+  const shade = float(1).toVar();
+  const normal = vec3(i.normal).toVar();
+  If(close.greaterThan(0), () => {
+    const off = aside
+      .sub(GAUGE / 2)
+      .div(half.add(RUTS.soft * 0.5))
+      .toVar();
+    const bowl = clamp(float(1).sub(off.mul(off)), 0, 1).toVar();
+    const wall = off
+      .mul(bowl)
+      .mul(2.6 * TRACK_PROFILE.rutWall)
+      .mul(select(x.lessThan(0), float(-1), float(1)));
+    normal.assign(i.normal.sub(i.across.mul(wall.mul(close).mul(strength))).normalize());
+    shade.assign(
+      mix(float(1), float(TRACK_PROFILE.rutShade), bowl.mul(close)).add(
+        periodicValueNoise(i.wrapped, 0.5).mul(RUTS.grain).mul(close),
+      ),
+    );
+  });
+  shade.mulAssign(mix(float(1), float(RUTS.damp), i.canopy));
+  const none = float(0);
+  return { tread, bank: none, spill: none, shade, normal, grass } as unknown as TreadOutput;
 }
 
 /** The marks of a path at a fragment. Declares variables; call it inside the shader function. */
@@ -178,5 +296,5 @@ export function pathTread(i: TreadInput): TreadOutput {
     .div(max(tread.add(bank).add(spill), 1e-4));
   const normal = i.normal.sub(i.across.mul(tilt)).normalize();
   const shade = grain.mul(TREAD.grain).add(1);
-  return { tread, bank, spill, shade, normal } as unknown as TreadOutput;
+  return { tread, bank, spill, shade, normal, grass: float(0) } as unknown as TreadOutput;
 }

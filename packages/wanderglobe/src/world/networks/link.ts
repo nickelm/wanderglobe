@@ -50,6 +50,7 @@ import {
   roundCorner,
   steepestAhead,
   STRUCTURE,
+  underSea,
   structureAt,
   TUNNEL_CUT,
   TUNNEL_SOON_WINDOW,
@@ -99,14 +100,17 @@ export const ROUTE_SPACING: Record<ClassKey, number> = {
   main: 60,
   local: 40,
   mountainRoad: 25,
-  track: 25,
+  track: 20,
   footpath: 10,
   trail: 10,
 };
 
-/** Networks a link comes from: the roads, and the paths (WP-2.6). */
-export const NETWORK = { Road: 0, Path: 1 } as const;
+/** Networks a link comes from: the roads, the paths (WP-2.6), and the tracks to the hamlets (WP-2.191a). */
+export const NETWORK = { Road: 0, Path: 1, Track: 2 } as const;
 export type Network = (typeof NETWORK)[keyof typeof NETWORK];
+
+/** Whether links of `network` lie on the ground as it is: every one but a road (D-066, D-1220). */
+export const onGround = (network: number): boolean => network !== NETWORK.Road;
 
 export const LINK_TUNING = {
   /** Plan sample step (m). */
@@ -123,7 +127,8 @@ export const LINK_TUNING = {
     main: { min: 1500, share: 0.3 },
     local: { min: 1500, share: 0.3 },
     mountainRoad: { min: 1500, share: 0.3 },
-    track: { min: 1500, share: 0.3 },
+    // A track hugs the ground too (D-1220): room to climb in bends, no corridor to search.
+    track: { min: 600, share: 0.2 },
     footpath: { min: 150, share: 0.06 },
     trail: { min: 250, share: 0.03 },
   } as Record<ClassKey, { min: number; share: number }>,
@@ -135,6 +140,12 @@ export const LINK_TUNING = {
   greed: 1.5,
   /** Thinning tolerances (m). */
   tolerance: { plan: 1, profile: 0.25 },
+  /**
+   * A track's own (WP-2.191a): its two ruts show every bend, so the plan is finer than a road's, and
+   * nothing is built on its heights, so the profile is coarser. The paint rounds what corners the
+   * thinning leaves (`roundedTrack`): 0.2 m would keep twice the points, 30 MB of a world's record.
+   */
+  track: { step: 5, plan: 0.6, profile: 5, soft: 60, cut: 10 },
   /**
    * The deficit check on a road's routed piece (D-670, WP-2.112b): a piece whose corner line
    * holds more than `limit` m of deficit at its class's grade (`pieceDeficit`, read every
@@ -201,7 +212,8 @@ export const WANDER_TUNING: Record<
   main: { amp: 70, wave: 1100, long: 350, longWave: 5000 },
   local: { amp: 50, wave: 600, long: 250, longWave: 3500 },
   mountainRoad: { amp: 8, wave: 500, long: 0, longWave: 1 },
-  track: { amp: 25, wave: 450, long: 40, longWave: 1500 },
+  // A track's by the paths' rule and its own 8 m radius (WP-2.191a): carts go round soft ground.
+  track: { amp: 9, wave: 260, long: 20, longWave: 900 },
   // The paths' own wobble (WP-2.6, P-043's winding lane, D-541): a few meters
   // either side, inside the footpath's 3 m radius of curvature by the roads'
   // rule — amp × (2π / wavelength)², both octaves, under a fifth of 1 / minRadius.
@@ -219,7 +231,7 @@ export const WANDER_FADE = {
     main: 400,
     local: 400,
     mountainRoad: 400,
-    track: 400,
+    track: 60,
     footpath: 25,
     trail: 25,
   } as Record<ClassKey, number>,
@@ -249,6 +261,13 @@ export const GROUND_TUNING = {
   } as Record<ClassKey, number>,
   /** Open water (lakes, the sea) and river channels, per meter. */
   water: 60,
+  /**
+   * What a hillside costs a track per meter (WP-2.191a): so much for each unit its slope over
+   * 2 × `over` m stands above `from`, whichever way the track crosses it. The drawn ground has banks
+   * the level-5 relief does not show, and on a steep hill they are too steep to climb. A track whose
+   * line meets a hill over `drawn` is routed again over the drawn ground (`PathLayer`).
+   */
+  hill: { from: 0.25, weight: 14, over: 48, drawn: 0.3 },
   /** The seeded field's share: 0..`field` on top. */
   field: 0.3,
   /** Its wavelengths (m): two octaves. */
@@ -361,6 +380,29 @@ export interface LinkPlan {
   unrouted: number;
   violations: number;
   expansions: number;
+  /** A track's: the slope of the steepest hillside its line crosses (`GROUND_TUNING.hill`). */
+  hill?: number;
+}
+
+/** Whether a track's line meets ground that the level-5 relief does not tell well enough. */
+export const wantsDrawnGround = (p: Pick<LinkPlan, 'hill'>): boolean =>
+  (p.hill ?? 0) > GROUND_TUNING.hill.drawn;
+
+/** The slope at `d` of the hillside, over 2 × `GROUND_TUNING.hill.over` m, from `height`. */
+function hillAt(
+  d: Readonly<Vec3d>,
+  height: (d: Readonly<Vec3d>) => number,
+  radius: number,
+): number {
+  const f = gnomonic(d, radius);
+  return hillSlope((x, y) => height(f.toSphere(x, y)), 0, 0);
+}
+
+function hillSlope(at: (x: number, y: number) => number, x: number, y: number): number {
+  const { over } = GROUND_TUNING.hill;
+  const dx = at(x + over, y) - at(x - over, y);
+  const dy = at(x, y + over) - at(x, y - over);
+  return Math.sqrt(dx * dx + dy * dy) / (2 * over);
 }
 
 /**
@@ -461,6 +503,23 @@ export function planLink(
     // a path follows the ground.
     const checked = task.network === NETWORK.Road;
     let first: { r: RoutedPiece; c: number } | null = null;
+    // The hills' slopes at a lattice of `over` m: the router asks at every node, 20 m apart.
+    const { from, weight, over } = GROUND_TUNING.hill;
+    const hills = new Map<number, number>();
+    const lattice = new Map<number, number>();
+    const lie = (x: number, y: number): number => {
+      const k = Math.round(x / over) * 65_536 + Math.round(y / over);
+      let z = lattice.get(k);
+      if (z === undefined) lattice.set(k, (z = height(frame.toSphere(x, y, at))));
+      return z;
+    };
+    const hillNear = (x: number, y: number): number => {
+      const [i, j] = [Math.round(x / over), Math.round(y / over)];
+      const k = i * 65_536 + j;
+      let slope = hills.get(k);
+      if (slope === undefined) hills.set(k, (slope = hillSlope(lie, i * over, j * over)));
+      return slope;
+    };
     for (let c = 0; c <= classes.length && !r; c++) {
       if (c === classes.length && first) break;
       const key = classes[Math.min(c, classes.length - 1)]!;
@@ -479,6 +538,7 @@ export function planLink(
               }
               if (rivers?.inside(x, y)) return 1 + GROUND_TUNING.water;
               if (G.field) f += GROUND_TUNING.field * G.field(at);
+              if (key === 'track') f += weight * Math.max(0, hillNear(x, y) - from);
               return f;
             }
           : undefined;
@@ -494,7 +554,8 @@ export function planLink(
           spacing: ROUTE_SPACING[key],
           band: bandFor(key, chord),
           maxExpansions: LINK_TUNING.maxExpansions,
-          relax: LINK_TUNING.relax,
+          // A track cuts nothing, so its ends must be on ground it can climb too.
+          relax: key === 'track' ? 0 : LINK_TUNING.relax,
           greed: LINK_TUNING.greed,
           anyGrade: c === classes.length,
           factor,
@@ -580,20 +641,16 @@ export function planLink(
   const dforced: boolean[] = [vforced[1]!];
   let used = 0;
   let violations = 0;
-  const step = LINK_TUNING.step;
+  const isTrack = task.network === NETWORK.Track;
+  const step = isTrack ? LINK_TUNING.track.step : LINK_TUNING.step;
   for (let i = 1; i + 1 < verts.length; i++) {
     const frame = gnomonic(verts[i]!, radius);
     const r = Math.min(minRadius(vcls[i]!), minRadius(vcls[i + 1]!));
+    const before = frame.toPlane(verts[i - 1]!);
+    const after = frame.toPlane(verts[i + 1]!);
     const c =
       r > 0
-        ? roundCorner(
-            frame.toPlane(verts[i - 1]!),
-            [0, 0],
-            frame.toPlane(verts[i + 1]!),
-            r,
-            used,
-            step,
-          )
+        ? roundCorner(before, [0, 0], after, isTrack ? softRadius(before, after, r) : r, used, step)
         : null;
     if (!c) {
       dense.push(verts[i]!);
@@ -611,7 +668,7 @@ export function planLink(
       dcls.push(vcls[i + 1]!);
       dforced.push(vforced[i + 1]!);
     }
-    if (c.violation !== null) violations++;
+    if (c.violation !== null && c.violation < r) violations++;
     used = c.tangent;
   }
   dense.push(verts[verts.length - 1]!);
@@ -691,6 +748,11 @@ export function planLink(
         ],
       });
     }
+  // Every third sample (24 m) tells the hills of a line.
+  const hill =
+    task.network === NETWORK.Track
+      ? points.reduce((m, p, i) => (i % 3 ? m : Math.max(m, hillAt(p, height, radius))), 0)
+      : undefined;
   const flat = new Float64Array(points.length * 3);
   points.forEach((p, i) => flat.set([p.x, p.y, p.z], i * 3));
   return {
@@ -710,7 +772,28 @@ export function planLink(
     unrouted,
     violations,
     expansions,
+    hill,
   };
+}
+
+/**
+ * The radius (m) a track's corner at the origin between `a` and `c` is rounded by (WP-2.191a): as
+ * wide as cuts at most `cut` m off the corner, up to `soft`, and never under the class's `least`. A
+ * slight bend is a long one, and a hairpin stays on the slope it was routed on.
+ */
+function softRadius(
+  a: readonly [number, number],
+  c: readonly [number, number],
+  least: number,
+): number {
+  const { soft, cut } = LINK_TUNING.track;
+  const la = exact.hypot(a[0], a[1]);
+  const lc = exact.hypot(c[0], c[1]);
+  if (la <= 0 || lc <= 0) return least;
+  // The cosine of half the turn, from the straights' directions out of the corner.
+  const between = (a[0] * c[0] + a[1] * c[1]) / (la * lc);
+  const half = Math.sqrt(Math.max(0, (1 - between) / 2));
+  return Math.max(least, half < 1e-6 ? least : Math.min(soft, (cut * half) / (1 - half + 1e-9)));
 }
 
 /**
@@ -887,6 +970,7 @@ export function profileLink(
     // Tunnels a short, deep cutting would part are one.
     joinTunnels(structure, s, design, ground);
   }
+  underSea(structure, ground, design);
   if (organic?.structure) organic.structure.value = Uint8Array.from(structure);
   const profileMs = performance.now() - t0;
   // 4. Thin for storage.
@@ -929,8 +1013,8 @@ export function profileLink(
 }
 
 /**
- * The stored form of a planned footpath or game trail (WP-2.6): a path edits no
- * ground (D-066), so there is no profile to design — its design is the ground it
+ * The stored form of a planned footpath, game trail (WP-2.6) or track (WP-2.191a): it edits no
+ * ground (D-066, D-1220), so there is no profile to design — its design is the ground it
  * follows, thinned for storage like any link. The one structure a path makes is
  * a footpath's footbridge over a stream wider than the ford width
  * (`CROSSING_TUNING.fordWidth`, P-016): its span keeps the Bridge code the
@@ -956,13 +1040,15 @@ export function pathLink(plan: LinkPlan, radius: number): AlignedLink {
     points.push(new Vec3d(plan.points[i * 3]!, plan.points[i * 3 + 1]!, plan.points[i * 3 + 2]!));
   // The first sample always carries the link's own class (unrouted pieces keep
   // it at their start anchor), so a footpath's bridges are told from a trail's fords.
-  const isFootpath = plan.cls[0] === CLASS_KEYS.indexOf('footpath');
+  // A track's cart fords what a footpath wades and takes the same footbridge over wider water (D-1220).
+  const isTrack = plan.network === NETWORK.Track;
+  const bridged = isTrack || plan.cls[0] === CLASS_KEYS.indexOf('footpath');
   const design = Array.from(plan.ground);
   const bridge = new Uint8Array(n);
   const crossings: number[] = [];
   for (const c of plan.crossings) {
     crossings.push(...c.record);
-    if (isFootpath && c.record[5]! > CROSSING_TUNING.fordWidth) {
+    if (bridged && c.record[5]! > CROSSING_TUNING.fordWidth) {
       let banks = -Infinity;
       for (let k = c.lo; k <= c.hi; k++) banks = Math.max(banks, plan.ground[k]!);
       const deck = Math.min(c.deck, banks + FOOTBRIDGE_LIFT);
@@ -975,6 +1061,7 @@ export function pathLink(plan: LinkPlan, radius: number): AlignedLink {
   const structure = Array.from(bridge, (b): Structure =>
     b ? STRUCTURE.Bridge : STRUCTURE.Corridor,
   );
+  underSea(structure, plan.ground, design);
   const profileMs = performance.now() - t0;
   // Thin for storage, as a road's profile is.
   const keep = thin(
@@ -983,6 +1070,7 @@ export function pathLink(plan: LinkPlan, radius: number): AlignedLink {
     design,
     (i) => structure[i] !== structure[i - 1] || plan.cls[i] !== plan.cls[i - 1],
     radius,
+    isTrack ? LINK_TUNING.track : LINK_TUNING.tolerance,
   );
   const m = keep.length;
   const out: AlignedLink = {
@@ -1025,6 +1113,7 @@ export function thin(
   z: readonly number[],
   hard: (i: number) => boolean,
   radius: number,
+  { plan, profile }: { plan: number; profile: number } = LINK_TUNING.tolerance,
 ): number[] {
   const n = points.length;
   const keep = new Uint8Array(n);
@@ -1035,7 +1124,6 @@ export function thin(
       keep[i] = 1;
       keep[i - 1] = 1;
     }
-  const { plan, profile } = LINK_TUNING.tolerance;
   const normal = new Vec3d();
   const stack: [number, number][] = [];
   let a = 0;

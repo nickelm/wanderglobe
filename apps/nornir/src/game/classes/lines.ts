@@ -26,7 +26,6 @@ export const LINES = {
   binding: line('Bindning', 'spells'),
   bolts: line('Pilar', 'spells'),
   companion: line('Följeslagare', 'spells'),
-  draining: line('Tappning', 'spells'),
   healing: line('Helande', 'spells'),
   strengthening: line('Styrkande', 'spells'),
   frid: line('Frid', 'spells'),
@@ -48,6 +47,7 @@ export const WEAPON_LINE: Readonly<Record<WeaponTypeId, LineId | null>> = {
   greataxe: 'axe',
   mace: 'hammer',
   maul: 'hammer',
+  spear: 'spear',
   bow: 'bow',
   staff: null,
 };

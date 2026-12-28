@@ -66,6 +66,9 @@
  *   a style landed open what follows them until the next swing begins. A style may wound, slow the
  *   swing, snare or stun. One who is stunned neither moves, strikes nor defends itself.
  *
+ * - **Spells** (WP-2.206) are in `casting.ts`: how a cast is begun, interrupted and let go. Mana pays for
+ *   them, and comes back slowly in a fight and faster out of one.
+ *
  * **Rolls** (D-710) come from `rng(seed, "nornir-combat").fork(String(attempt))`, one draw per
  * blow at its impact and one more for a critical hit, so the same seed, attempt and inputs replay
  * the same fight in tests and CI. The chances of avoiding a blow draw from a fork of their own.
@@ -86,11 +89,17 @@ import {
   parryChance,
   styleDamage,
   styleVigor,
+  weakened,
   weaponSeconds,
 } from '../rules';
 import type { Avoided, Guard, SwingAccount, SwingSpec } from '../rules';
-import { CARES, PLAIN } from '../classes';
-import type { Care, LineStyle, LineStyleId } from '../classes';
+import { CARES, LEVELS, PLAIN, SICKNESS } from '../classes';
+import type { Care, LineStyle, LineStyleId, Spell, SpellId } from '../classes';
+import { Casting } from './casting';
+import type { Cast } from './casting';
+import { spread } from './heals';
+import { holding } from './strengths';
+import { Charmed, Charms } from './charms';
 import { refusalText } from './events';
 import type {
   ChargeEnd,
@@ -145,6 +154,14 @@ export interface FighterSpec {
   guard?: Guard;
   /** The styles of its lines it may use (WP-2.197). */
   styles?: readonly LineStyle[];
+  /** The rank it has of _Charge_, the run that nothing holds (WP-2.205); none if left out. */
+  surge?: number;
+  /** The spells it has, the most of its mana, and whether it has _Quick Cast_ (WP-2.206). */
+  spells?: readonly Spell[];
+  mana?: number;
+  /** How much it can hold of what strengthens (WP-2.219). */
+  concentration?: number;
+  quickCast?: boolean;
   /** The ranks it has of guarding, protecting and stepping in for a friend (WP-2.198). */
   cares?: Readonly<Record<Care, number>>;
   /** Takes whoever hits it as its target (the dummy that strikes back). */
@@ -166,6 +183,8 @@ interface Blow {
    * they were when the swing began.
    */
   style?: { vigor: number; every: number; line?: LineStyle };
+  /** The shot it is (WP-2.214): it lands as a blow of the bow with the shot's points on top. */
+  shot?: Spell;
 }
 
 /** A charge under way: at whom, and until when at the latest (s). */
@@ -202,6 +221,25 @@ export class Fighter {
   /** Whom it guards, protects and will step in for, and when it may step in again (s). */
   readonly cares: Record<Care, string | null> = { guard: null, protect: null, intercept: null };
   interceptAt = -Infinity;
+  /** Until when its _Charge_ lasts, null out of one; and when it may begin the next (s). */
+  surging: number | null = null;
+  surgeAt = -Infinity;
+  mana: number;
+  /** The spell it is casting, and the one that waits for its end (WP-2.206). */
+  casting: Cast | null = null;
+  next: SpellId | null = null;
+  /** The friend that one is for, where it is a heal. */
+  nextFor: string | null = null;
+  /** When it may cast again after a blow broke one off, and when it last moved (s). */
+  castAt = -Infinity;
+  movedAt = -Infinity;
+  /** When it may cast each spell that has a wait again (s). */
+  readonly spellAt = new Map<SpellId, number>();
+  /** Its next spell is a quick one; and when it may have another so (s). */
+  quick = false;
+  quickAt = -Infinity;
+  /** What charms lie on it (WP-2.213). */
+  readonly charmed = new Charmed();
   /** Its last defense, and against whom: it opens what answers it until its next swing. */
   defended: { how: 'block' | 'parry' | 'evade'; from: string } | null = null;
   /** The line's style that landed with its last swing, and on whom: it opens what follows it. */
@@ -236,6 +274,8 @@ export class Fighter {
   dealt = 1;
   taken = 1;
   haste = 0;
+  /** One who was raised is sick until then (s): what it does is worth less (WP-2.218). */
+  sickUntil = -Infinity;
   /** Every hit it lands is a critical one (D-1040). */
   critical = false;
   /** What the shape it is in multiplies its weapon's blow by, and no ability's part of a hit. */
@@ -259,6 +299,7 @@ export class Fighter {
   constructor(readonly spec: FighterSpec) {
     this.health = spec.health;
     this.vigor = spec.vigor ? COMBAT.vigor.max : 0;
+    this.mana = spec.mana ?? 0;
   }
 
   get id(): string {
@@ -270,11 +311,11 @@ export class Fighter {
   }
 
   /**
-   * Whether nothing may hold it: while it charges. Whatever comes to slow, root, stun or mesmerize
+   * Whether nothing may hold it: while it charges, at a target or in a run. Whatever comes to slow, root, stun or mesmerize
    * a fighter asks this first, and does not take.
    */
   get unstoppable(): boolean {
-    return this.charging !== null;
+    return this.charging !== null || this.surging !== null;
   }
 
   /** Whether a slow holds it now. */
@@ -287,15 +328,19 @@ export class Fighter {
     return now < this.stunUntil;
   }
 
-  /** The share of its speed it may move at: under 1 while slowed, none while stunned. */
+  /** The share of its speed it moves at: under 1 while slowed, none while stunned, over 1 in _Charge_ or by a chant. */
   speedFactor(now: number): number {
     if (this.stunned(now)) return 0;
-    return this.slowed(now) ? this.slowFactor : 1;
+    if (this.surging !== null) return COMBAT.surge.speed;
+    if (this.slowed(now)) return this.slowFactor;
+    return now < this.charmed.travel.until ? this.charmed.travel.speed : 1;
   }
 
   /** Its full health (points), with what the shape it is in gives. */
   get full(): number {
-    return this.spec.health * this.hale;
+    const { constitution } = this.charmed.strengths.gifts;
+    const own = this.spec.health * this.hale;
+    return constitution ? Math.floor(own * (1 + constitution / LEVELS.health.plain)) : own;
   }
 }
 
@@ -359,6 +404,8 @@ export class Combat {
   private mode: StyleMode;
   private readonly rolls: Rng;
   private readonly luck: Rng | null;
+  private readonly casting: Casting;
+  private readonly charms: Charms;
   private readonly blows: Blow[] = [];
   private events: CombatEvent[] = [];
 
@@ -368,6 +415,46 @@ export class Combat {
     this.mode = opts.styles ?? 'atOnce';
     this.rolls = rng(opts.seed, 'nornir-combat').fork(String(opts.attempt));
     this.luck = opts.chances === false ? null : this.rolls.fork('avoid');
+    const time = () => this.time;
+    this.casting = new Casting(
+      {
+        get time() {
+          return time();
+        },
+        n: this.n,
+        fighters: this.fighters,
+        emit: (e) => this.emit(e),
+        stay: (f) => this.interrupt((b) => b.from === f),
+        refuse: (f, action, r) => this.refuse(f, action, r),
+        reaches: (f, target, range) => this.attackRefusal(f, this.n.melee.arc, range, target),
+        strikes: (from, to, amount, spell) => this.spellStrikes(from, to, amount, spell),
+        shoots: (from, to, shot) =>
+          this.land({ from, to, ability: 'spell', at: this.time, swing: this.swingOf(from), shot }),
+        tends: (f, target, spell, range) => this.tendRefusal(f, target, spell, range),
+        raises: (from, to, { id, raises }) =>
+          this.revive(to.id, { ...raises!, by: from.id, spell: id }),
+        heals: (from, to, spell, draw) => this.heals(from, to, spell, draw),
+        holds: (f, spell, friend) => this.holdRefusal(f, spell, friend),
+        enchants: (from, to, spell) => this.charms.lay(from, to, spell),
+        sings: (f, spell) => this.charms.sings(f, spell),
+      },
+      this.rolls.fork('cast'),
+    );
+    this.charms = new Charms({
+      get time() {
+        return time();
+      },
+      n: this.n,
+      fighters: this.fighters,
+      emit: (e) => this.emit(e),
+      distance: (a, b) => this.distance(a, b),
+      hostile: (a, b) => this.hostile(a, b),
+      provoked: (f, by) => {
+        this.fought(by, f);
+        this.anger(f, by, this.n.anger.curse);
+        if (f.spec.retaliates && f.target === null) this.setTarget(f, by.id, 'retaliate');
+      },
+    });
   }
 
   /** When a style strikes: at once, or with the next swing. */
@@ -430,14 +517,163 @@ export class Combat {
     f.anger.clear();
   }
 
-  /** Gives a fighter the styles and the cares it may use; one that is held and no longer there is let go. */
-  teach(id: string, styles: readonly LineStyle[], cares?: Readonly<Record<Care, number>>): void {
+  /** Gives a fighter the styles, the cares and the _Charge_ it may use; one that is held and no longer there is let go. */
+  teach(
+    id: string,
+    styles: readonly LineStyle[],
+    cares?: Readonly<Record<Care, number>>,
+    surge = 0,
+  ): void {
     const f = this.get(id);
     f.spec.styles = styles;
     f.spec.cares = cares;
+    f.spec.surge = surge;
+    if (surge === 0) this.stopSurge(f);
     for (const care of CARES)
       if (!cares?.[care] || (care === 'guard' && !f.spec.guard?.block)) this.leaveOff(f, care);
     if (f.held?.includes('.') && !this.lineStyle(f, f.held)) this.hold(f, null, 'mode');
+  }
+
+  /**
+   * Gives a fighter the spells it has, the most of its mana and _Quick Cast_ (WP-2.206). It keeps the
+   * share of its mana, as of its health (`endow`), and one who had none begins with all of it.
+   */
+  learn(
+    id: string,
+    spells: readonly Spell[],
+    mana: number,
+    quickCast = false,
+    concentration = 0,
+  ): void {
+    const f = this.get(id);
+    const { mana: most = 0 } = f.spec;
+    f.mana = most > 0 ? (f.mana / most) * mana : mana;
+    Object.assign(f.spec, { spells, mana, quickCast, concentration });
+    if (!quickCast) f.quick = false;
+    if (f.casting && !this.casting.spell(f, f.casting.spell.id)) this.casting.stop(f, 'target');
+    if (f.next && !this.casting.spell(f, f.next)) f.next = null;
+    this.charms.unlearn(f);
+  }
+
+  /** Why one more strengthening would be more than a fighter can hold, or null. */
+  private holdRefusal(f: Fighter, spell: Spell, friend: string | null): Refusal | null {
+    const does = spell.does!;
+    if (does.kind !== 'strengthen' || !does.holds) return null;
+    const to = this.fighters.get(friend ?? f.id);
+    const old = to?.charmed.strengths.held.get(spell.id);
+    const now =
+      holding(f.id, this.fighters.values()) - (old?.by === f.id ? (old.does.holds ?? 0) : 0);
+    return now + does.holds > (f.spec.concentration ?? 0) ? { reason: 'concentration' } : null;
+  }
+
+  /** How much concentration a fighter uses. */
+  holding(id: string): number {
+    return holding(id, this.fighters.values());
+  }
+
+  // --- Spells (WP-2.206) ---------------------------------------------------------------------
+
+  /** Why a spell would be refused now, or null if it would begin, or wait for the end of a cast. */
+  checkSpell(id: string, spell: SpellId, friend: string | null = null): Refusal | null {
+    return this.casting.check(this.get(id), spell, friend);
+  }
+
+  /**
+   * Casts a spell at the target, or a heal for `friend`, or for its caster without one; false, with a
+   * `refused` event, if it may not.
+   */
+  cast(id: string, spell: SpellId, friend: string | null = null): boolean {
+    return this.casting.cast(this.get(id), spell, friend);
+  }
+
+  checkQuick(id: string): Refusal | null {
+    return this.casting.checkQuick(this.get(id));
+  }
+
+  /** _Quick Cast_: nothing interrupts the next spell. Again, and it is let be. */
+  quicken(id: string): boolean {
+    return this.casting.quicken(this.get(id));
+  }
+
+  /** A spell ends at its target. No armor lightens it, and no weapon's shape makes it heavier. */
+  private spellStrikes(from: Fighter, to: Fighter, points: number, spell: Spell): void {
+    this.fought(from, to);
+    if (to.spec.retaliates && to.target === null) this.setTarget(to, from.id, 'retaliate');
+    const amount = Math.round(points * from.dealt * this.worth(from) * to.taken);
+    // What comes back is of the health it took and no more.
+    const took = Math.min(amount, to.health);
+    this.casting.struck(to, from);
+    this.damage(to, amount, from.id, 'spell', false, undefined, undefined, spell.id);
+    const { slows, drains } = spell;
+    // The stronger of two slows holds.
+    if (slows && !to.dead && !(to.slowed(this.time) && to.slowFactor < slows.factor))
+      this.slow(from, to, true, { factor: slows.factor, duration: slows.lasts });
+    if (!drains) return;
+    const back = Math.min(drains * took, from.full - from.health);
+    if (back <= 0) return;
+    from.health += back;
+    const both = { id: from.id, target: from.id };
+    this.emit({ type: 'heal', time: this.time, ...both, amount: back, health: from.health });
+  }
+
+  /**
+   * Why `f` may not heal or raise `target`: it has to be its friend, or itself, near and in sight, and
+   * alive for the one and fallen for the other.
+   */
+  private tendRefusal(f: Fighter, target: string, spell: Spell, range: number): Refusal | null {
+    const to = this.fighters.get(target);
+    if (to === f && spell.heals?.own) return { reason: 'noFriend' };
+    if (to === f) return spell.raises ? { reason: 'noneFallen' } : null;
+    if (!to || this.hostile(f, to)) return { reason: 'noFriend' };
+    if (to.dead !== (spell.raises !== undefined))
+      return { reason: to.dead ? 'targetDead' : 'noneFallen' };
+    if (this.distance(f, to) > range) return { reason: 'friendFar' };
+    return this.sight(f, to) ? null : { reason: 'sight' };
+  }
+
+  /** A heal ends at whom it is for. One that heals nobody gives back half its mana, or its wait. */
+  private heals(from: Fighter, to: Fighter, spell: Spell, draw: number): void {
+    const { to: whom, points, share = 0, own } = spell.heals!;
+    const full = points ? points[0] + draw * (points[1] - points[0]) : share * from.full;
+    // Of its own it gives twice what it loses, and keeps a point.
+    const amount = own
+      ? Math.min(full * this.worth(from), 2 * (from.health - 1))
+      : full * this.worth(from);
+    const group =
+      whom === 'one' ? [to] : [...this.fighters.values()].filter((f) => this.near(from, f, spell));
+    const each =
+      whom === 'spread' ? spread(group, amount) : new Map(group.map((f) => [f, amount] as const));
+    let healed = false;
+    for (const [f, most] of each) healed = this.gives(from, f, most, spell.id) || healed;
+    if (healed && own) from.health = Math.max(1, from.health - Math.floor(amount / 2));
+    if (healed) return;
+    if (spell.cast === 0) from.spellAt.delete(spell.id);
+    else if (whom === 'one') from.mana += Math.floor(spell.mana / 2);
+  }
+
+  /** What the blows, the spells and the heals of a fighter are worth (0 to 1). */
+  worth(f: Fighter): number {
+    return f.sickUntil > this.time ? 1 - SICKNESS.less : 1;
+  }
+
+  /** Whether `f` is of the healer's group: itself, or a friend its spell reaches. */
+  private near(from: Fighter, f: Fighter, { range }: Spell): boolean {
+    return f === from || (!f.dead && !this.hostile(from, f) && this.distance(from, f) <= range);
+  }
+
+  /** Gives `to` so many points, whole ones, and angers whoever is angry at it. */
+  private gives(from: Fighter, to: Fighter, points: number, spell: SpellId): boolean {
+    const amount = Math.min(Math.floor(points), to.full - to.health);
+    if (amount <= 0) return false;
+    to.health += amount;
+    const { time } = this;
+    this.emit({ type: 'heal', time, id: from.id, target: to.id, amount, health: to.health, spell });
+    for (const g of this.fighters.values()) {
+      if (g.dead || !this.hostile(g, from) || !(g.anger.get(to.id)! > 0)) continue;
+      this.anger(g, from, this.n.anger.heal * amount);
+      from.lastFight = time;
+    }
+    return true;
   }
 
   /** Gives a fighter another guard and level: other armor, another weapon, another class. */
@@ -459,7 +695,8 @@ export class Combat {
   /** A fighter's swing as it is now, taken apart for the interface. */
   explain(id: string): SwingAccount {
     const f = this.get(id);
-    const { might, critical } = f;
+    const { critical } = f;
+    const might = f.might * this.left(f, this.swingOf(f));
     return explainSwing(this.swingOf(f), { haste: this.hasteOf(f), might, critical });
   }
 
@@ -819,6 +1056,50 @@ export class Combat {
     return true;
   }
 
+  /** Seconds from one _Charge_ of a fighter to its next, by its rank. */
+  surgeWait(id: string): number {
+    const { waits } = this.n.surge;
+    return waits[Math.min(waits.length, Math.max(1, this.get(id).spec.surge ?? 1)) - 1];
+  }
+
+  /** Why a fighter may not begin its _Charge_ now, or null. */
+  checkSurge(id: string): Refusal | null {
+    const f = this.get(id);
+    if (f.dead) return { reason: 'dead' };
+    if (f.stunned(this.time)) return { reason: 'stunned' };
+    if (!f.spec.surge) return { reason: 'notLearned' };
+    if (f.speedFactor(this.time) === 0) return { reason: 'held' };
+    const wait = f.surgeAt - this.time;
+    return wait > EPS ? { reason: 'cooldown', value: wait } : null;
+  }
+
+  /**
+   * Begins a fighter's _Charge_ (WP-2.205): it runs faster for a while, and nothing slows or stuns it.
+   * Whoever is stunned, asleep or rooted cannot begin it, and a slow ends as it begins, so that
+   * nothing is left waiting for its end (Niklas, D-1274). It needs no target, and fighting does not end it.
+   */
+  surge(id: string): boolean {
+    const f = this.get(id);
+    const r = this.checkSurge(id);
+    if (r) return this.refuse(f, 'surge', r);
+    const { lasts } = this.n.surge;
+    if (f.slowUntil > this.time) {
+      f.slowUntil = -Infinity;
+      f.slowFactor = 1;
+      this.emit({ type: 'slowEnd', time: this.time, id });
+    }
+    f.surging = this.time + lasts;
+    f.surgeAt = this.time + this.surgeWait(id);
+    this.emit({ type: 'surge', time: this.time, id, on: true, duration: lasts });
+    return true;
+  }
+
+  private stopSurge(f: Fighter): void {
+    if (f.surging === null) return;
+    f.surging = null;
+    this.emit({ type: 'surge', time: this.time, id: f.id, on: false, duration: 0 });
+  }
+
   /**
    * Why a fighter may not begin a charge at its target now, or null if it may. Whether a body can
    * get there is its mover's to say (`wayOpen`).
@@ -857,7 +1138,7 @@ export class Combat {
   swingState(id: string): SwingState {
     const f = this.get(id);
     if (f.dead) return 'dead';
-    if (f.target === null) return 'none';
+    if (f.target === null || this.shoots(f)) return 'none';
     const s = this.swingOf(f);
     const r = this.attackRefusal(f, s.arc, s.reach ?? this.n.melee.reach);
     if (!r) return 'swinging';
@@ -901,16 +1182,24 @@ export class Combat {
   /**
    * Stands a fighter up again at full health and vigor, its cooldowns cleared. Blows on their way
    * from it or to it come to nothing: they were of the fight before, and its host may have put it
-   * elsewhere.
+   * elsewhere. One that a spell raised has a share of its health, and of its mana and vigor.
    */
-  revive(id: string): void {
+  revive(id: string, raised?: { by: string; spell: SpellId; health: number; mana: number }): void {
     const f = this.get(id);
     this.interrupt((b) => b.from === f || b.to === f);
     this.stopCharge(f, 'broken');
+    this.stopSurge(f);
+    f.surgeAt = f.interceptAt = -Infinity;
     this.hold(f, null, 'revive');
     f.dead = false;
-    f.health = f.spec.health;
-    f.vigor = f.spec.vigor ? this.n.vigor.max : 0;
+    const { health = 1, mana = 1 } = raised ?? {};
+    f.health = Math.max(1, Math.round(health * f.spec.health));
+    f.vigor = f.spec.vigor ? mana * this.n.vigor.max : 0;
+    this.casting.stop(f, 'death');
+    f.mana = mana * (f.spec.mana ?? 0);
+    f.quick = false;
+    f.castAt = f.quickAt = -Infinity;
+    f.spellAt.clear();
     f.gcdUntil = this.time;
     f.ready.clear();
     f.swingAt = this.time;
@@ -926,7 +1215,12 @@ export class Combat {
     f.dealt = f.taken = 1;
     f.haste = 0;
     Object.assign(f, NO_SHAPE);
-    this.emit({ type: 'revive', time: this.time, id });
+    const sick = raised && (f.spec.level ?? PLAIN.level) >= SICKNESS.from;
+    f.sickUntil = sick
+      ? this.time + SICKNESS.lasts * (health === 1 ? SICKNESS.full : 1)
+      : -Infinity;
+    const from = raised && { by: raised.by, spell: raised.spell };
+    this.emit({ type: 'revive', time: this.time, id, ...from });
   }
 
   // --- The clock -----------------------------------------------------------------------------
@@ -973,6 +1267,7 @@ export class Combat {
         this.emit({ type: 'stunEnd', time: now, id: f.id });
       }
       if (f.charging && now > f.charging.until + EPS) this.stopCharge(f, 'time');
+      if (f.surging !== null && now >= f.surging - EPS) this.stopSurge(f);
       // In combat or out of it, and what each regenerates.
       const fighting = now - f.lastFight < this.n.combatWindow;
       if (fighting !== f.inCombat) {
@@ -980,13 +1275,21 @@ export class Combat {
         this.emit({ type: 'combat', time: now, id: f.id, on: fighting });
       }
       if (f.spec.vigor) f.vigor = Math.min(this.n.vigor.max, f.vigor + this.n.vigor.regen * dt);
+      if (f.spec.mana) {
+        const { fighting: slowly, resting } = this.n.casting.mana;
+        const back = (fighting ? slowly : resting) * f.spec.mana * dt;
+        f.mana = Math.min(f.spec.mana, f.mana + back);
+      }
       if (!fighting && f.health < f.full)
         f.health = Math.min(f.full, f.health + f.spec.regen * f.full * dt);
+      this.charms.step(f);
       this.track(f, now);
     }
+    for (const f of this.fighters.values()) if (!f.dead) this.casting.step(f);
     // Auto-attacks, after the targets are settled.
     for (const f of this.fighters.values()) {
-      if (f.dead || f.target === null || f.stunned(now) || now + EPS < f.swingAt) continue;
+      if (f.dead || f.target === null || f.casting || f.stunned(now) || this.shoots(f)) continue;
+      if (now + EPS < f.swingAt) continue;
       const s = this.swingOf(f);
       if (this.attackRefusal(f, s.arc, s.reach ?? this.n.melee.reach)) continue;
       const to = this.get(f.target);
@@ -1014,15 +1317,16 @@ export class Combat {
       .sub(f.was)
       .scale(1 / dt);
     f.was.copy(f.feet);
+    if (d.length() > this.n.casting.speed) f.movedAt = this.time;
     if (d.length() > PLACED) f.velocity.set(0, 0, 0);
     else f.velocity.addScaled(d.sub(f.velocity), Math.min(1, dt / EASE));
   }
 
   /** Why `f` may not attack its target now, for an attack needing it within `arc` and `reach`. */
-  private attackRefusal(f: Fighter, arc: number, reach: number): Refusal | null {
+  private attackRefusal(f: Fighter, arc: number, reach: number, target = f.target): Refusal | null {
     if (f.dead) return { reason: 'dead' };
-    if (f.target === null) return { reason: 'noTarget' };
-    const t = this.get(f.target);
+    if (target === null) return { reason: 'noTarget' };
+    const t = this.get(target);
     if (!this.hostile(f, t)) return { reason: 'notHostile' };
     if (t.dead) return { reason: 'targetDead' };
     if (!this.sight(f, t)) return { reason: 'sight' };
@@ -1032,13 +1336,19 @@ export class Combat {
     return null;
   }
 
+  /** Whether it has a bow in its hands and shots for it: it swings at nobody then. */
+  private shoots(f: Fighter): boolean {
+    return f.spec.spells?.some((s) => s.shot) === true;
+  }
+
   private swingOf(f: Fighter): SwingSpec {
     return f.spec.swing ?? this.plain;
   }
 
   /** Its rules', its shape's and a style's on it, added. */
   hasteOf(f: Fighter): number {
-    return f.haste + f.swift - (this.time < f.sluggishUntil ? f.sluggish : 0);
+    const { haste = 0 } = f.charmed.strengths.gifts;
+    return f.haste + f.swift + haste - (this.time < f.sluggishUntil ? f.sluggish : 0);
   }
 
   /** The time a fighter's next swing takes (s): after its haste, and never under the floor. */
@@ -1076,8 +1386,7 @@ export class Combat {
 
   /** What a style adds (points) to a blow of `swing` that takes `every` s; `spread` is its draw. */
   private styleAdds(rule: Rule, swing: SwingSpec, every: number, spread: number): number {
-    const share = attributeShare(swing) * (swing.made?.styles ?? 1);
-    return styleDamage(rule, every, share * spread);
+    return styleDamage(rule, every, attributeShare(swing) * spread);
   }
 
   private lineStyle(f: Fighter, id: HeldStyle): LineStyle | undefined {
@@ -1185,7 +1494,7 @@ export class Combat {
 
   /** A blow at the end of its wind-up: it lands, unless one of the two is dead by then. */
   private land(b: Blow): void {
-    const { from, ability, swing, style } = b;
+    const { from, ability, swing, style, shot } = b;
     let { to } = b;
     if (from.dead || to.dead) {
       this.emit({
@@ -1206,6 +1515,7 @@ export class Combat {
       if (avoided !== 'missed') to.defended = { how: ANSWERS[avoided], from: from.id };
       const both = { time: this.time, id: from.id, target: to.id };
       this.emit({ type: 'miss', ...both, ability, reason: avoided });
+      this.casting.struck(to, from);
       return;
     }
     const guard = this.guardOver(b);
@@ -1217,7 +1527,7 @@ export class Combat {
       this.emit({ type: 'miss', ...both, ability, reason: 'blocked', by: guard.id });
       return;
     }
-    const stepsIn = this.carer('intercept', to, this.n.care.intercept.reach);
+    const stepsIn = !shot && this.carer('intercept', to, this.n.care.intercept.reach);
     if (stepsIn) {
       // The blow is on it from here, as if it had been meant for it, and it does not defend itself.
       stepsIn.interceptAt = this.time + this.n.care.intercept.wait;
@@ -1232,6 +1542,15 @@ export class Combat {
       to = stepsIn;
       this.fought(from, to);
     }
+    const turned = this.charms.turns(to) && !shot?.shot?.breaksWard;
+    this.casting.struck(to, from, !shot && !turned);
+    // A power shot breaks the ward it meets and goes on.
+    if (turned) {
+      if (style) from.vigor = Math.max(0, from.vigor - style.vigor);
+      const both = { time: this.time, id: from.id, target: to.id };
+      this.emit({ type: 'miss', ...both, ability, reason: 'turned' });
+      return;
+    }
     if (ability === 'hamstring' && !style) {
       this.slow(from, to);
       return;
@@ -1241,7 +1560,8 @@ export class Combat {
     let amount = lo + this.rolls.nextFloat() * (hi - lo);
     // The style's part of it, by the same draw: no might is in it, for that is the weapon's.
     let part = 0;
-    if (style && ability !== 'auto') {
+    if (shot) amount = amount * from.might + (shot.shot!.points * amount) / ((lo + hi) / 2);
+    else if (style && ability !== 'auto' && ability !== 'spell') {
       from.vigor = Math.max(0, from.vigor - style.vigor);
       const rule = style.line ?? this.n.abilities[ability];
       part = this.styleAdds(rule, swing, style.every, amount / ((lo + hi) / 2));
@@ -1251,8 +1571,10 @@ export class Combat {
     else amount *= from.might;
     // A critical hit is one as a whole.
     const factor = from.critical ? criticalFactor(this.rolls.nextFloat()) : 1;
-    const armor = armorFactor(to.spec.guard?.armor, from.spec.level ?? PLAIN.level);
-    const scaled = (points: number) => Math.round(points * factor * from.dealt * to.taken * armor);
+    const over = to.charmed.over(this.time);
+    const armor = armorFactor(to.spec.guard?.armor, from.spec.level ?? PLAIN.level, over);
+    const all = factor * from.dealt * this.worth(from) * to.taken * armor * this.left(from, swing);
+    const scaled = (points: number) => Math.round(points * all);
     const line = style?.line;
     this.damage(
       to,
@@ -1262,7 +1584,9 @@ export class Combat {
       from.critical,
       style && scaled(part),
       line?.id,
+      shot?.id,
     );
+    if (!shot) this.edges(from, to, swing);
     if (line) {
       from.landed = { style: line.id, on: to.id };
       if (line.does?.kind === 'taunt' && !to.dead) this.anger(to, from, this.n.anger.taunt);
@@ -1270,23 +1594,53 @@ export class Combat {
     } else if (style && ability === 'hamstring' && !to.dead) this.slow(from, to, true);
   }
 
+  /**
+   * What strengthening adds to a blow of the weapon, and what it costs whoever strikes one with
+   * thorns: by the second of the striker's swing, a quarter more or less, and never more than the
+   * most its blow does. Neither is made larger by a critical hit or a style, nor less by armor.
+   */
+  private edges(from: Fighter, to: Fighter, swing: SwingSpec): void {
+    const least = (perSecond: number, by: Fighter) =>
+      Math.round(
+        Math.min(
+          swing.damage[1],
+          perSecond * swing.interval * (0.75 + 0.5 * this.rolls.nextFloat()),
+        ) * this.worth(by),
+      );
+    const { edge } = from.charmed.strengths.gifts;
+    if (edge && !to.dead)
+      this.damage(to, least(edge, from), from.id, 'spell', false, undefined, undefined, 'keenEdge');
+    const { thorns } = to.charmed.strengths.gifts;
+    if (thorns && !from.dead)
+      this.damage(from, least(thorns, to), to.id, 'spell', false, undefined, undefined, 'thorns');
+  }
+
   /** Whether a blow that lands now comes to nothing, and how: evaded, parried, blocked or missed. */
-  private avoided({ from, to, swing }: Blow): Avoided | null {
+  private avoided({ from, to, swing, shot }: Blow): Avoided | null {
     const { luck } = this;
-    const { guard } = to.spec;
-    if (!luck || !guard) return null;
+    if (!luck || !to.spec.guard) return null;
+    const { guard: own } = to.spec;
+    const { dexterity: clumsy = 0 } = to.charmed.less(this.time) ?? {};
+    const guard = clumsy ? { ...own, dexterity: Math.max(0, (own.dexterity ?? 50) - clumsy) } : own;
     const falls = (chance: number) => chance > 0 && luck.nextFloat() < chance;
     const { made } = swing;
     if (to.stunned(this.time)) return falls(DEFENSE.miss) ? 'missed' : null;
     const before = this.offFacing(to, from) <= DEFENSE.arc / 2 + EPS;
-    if (!to.unguarded && (before || guard.evadesAround))
+    // An arrow is neither evaded nor parried: a shield alone stops it.
+    if (!shot && !to.unguarded && (before || guard.evadesAround))
       if (falls(evadeChance(guard, made))) return 'evaded';
     if (!to.unguarded && before) {
-      if (falls(parryChance(guard, made, this.attackers(to)))) return 'parried';
+      if (!shot && falls(parryChance(guard, made, this.attackers(to)))) return 'parried';
       if (guard.block && this.meets(to, from, guard.block.attackers))
         if (falls(blockChance(guard, made))) return 'blocked';
     }
     return falls(DEFENSE.miss) ? 'missed' : null;
+  }
+
+  /** The share of its blow that curses leave a fighter. */
+  private left(f: Fighter, swing: SwingSpec): number {
+    const less = f.charmed.less(this.time);
+    return less ? weakened(swing, less) : 1;
   }
 
   /** How many are at a fighter now: those that have it as their target and can reach it. */
@@ -1324,6 +1678,7 @@ export class Combat {
         to.stunUntil = now + does.lasts;
         to.stunSafe = to.stunUntil + this.n.styles.stunAgain * does.lasts;
         this.interrupt((b) => b.from === to);
+        this.casting.stop(to, 'stunned');
         this.hold(to, null, 'opening');
         this.emit({ type: 'stun', ...both, duration: does.lasts });
         break;
@@ -1365,8 +1720,10 @@ export class Combat {
     }
   }
 
-  /** Off with whatever a style laid on it, and with the openings it had. */
+  /** Off with whatever styles and charms laid on it, and with the openings it had. */
   private clean(f: Fighter): void {
+    this.charms.silence(f);
+    f.charmed.clear();
     f.wound = f.landed = f.defended = null;
     f.sluggish = 0;
     f.sluggishUntil = f.stunUntil = -Infinity;
@@ -1403,6 +1760,7 @@ export class Combat {
     critical = false,
     style?: number,
     line?: LineStyleId,
+    spell?: SpellId,
   ): void {
     to.health = Math.max(0, to.health - amount);
     const angers = by === null ? undefined : this.fighters.get(by);
@@ -1419,6 +1777,7 @@ export class Combat {
         ...(critical ? { critical: true } : {}),
         ...(style !== undefined ? { style } : {}),
         ...(line ? { line } : {}),
+        ...(spell ? { spell } : {}),
       });
     if (to.health <= 0) this.die(to, by);
   }
@@ -1430,8 +1789,11 @@ export class Combat {
     f.slowUntil = -Infinity;
     f.slowFactor = 1;
     this.clean(f);
+    this.stopSurge(f);
     this.forget(f);
     this.interrupt((b) => b.from === f);
+    this.casting.stop(f, 'death');
+    f.quick = false;
     this.emit({ type: 'death', time: this.time, id: f.id, by });
     this.stopCharge(f, 'broken');
     for (const g of this.fighters.values())

@@ -109,6 +109,7 @@ export async function siteWorld(
     params,
     COARSE_RESOLUTION,
     DEFAULT_GLOBAL_RESOLUTION,
+    built.graph,
   );
   finalReliefOf(built.graph, global, params);
   const f = global.finish;

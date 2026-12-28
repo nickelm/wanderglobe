@@ -122,6 +122,8 @@ export interface ActorDrive {
   /** In a charge (D-1070): faster than any run, low and head first. */
   charging: boolean;
   weaponClass: AnimWeaponClass;
+  /** What it holds as a staff is a spear: two blows in three are thrusts. */
+  thrusts: boolean;
   /** Beside a one-handed weapon. */
   offHand: AnimOffHand;
   /** Whether the rules have the weapon out. */
@@ -148,6 +150,7 @@ export function createDrive(): ActorDrive {
     stance: 'relaxed',
     charging: false,
     weaponClass: 'unarmed',
+    thrusts: false,
     offHand: 'none',
     drawn: false,
     lookAt: null,
@@ -266,6 +269,9 @@ const SITS: Readonly<Partial<Record<BaseState, boolean>>> = {
   sit: true,
   sitUp: true,
 };
+
+/** The staff's blow with its upper end, level. */
+const THRUST = 2;
 
 export const ANIMATOR_TUNING = {
   /** Half the way from one clip to the next, in s, by the base state entered. */
@@ -660,6 +666,8 @@ export class CharacterAnimator {
   /** The blows of each class that have a clip of their own, the last one struck, and the dice. */
   private blows: Record<AnimSet, readonly AttackVariant[]>;
   private lastBlow = 0;
+  /** How many blows of a spear there were. */
+  private thrusts = 0;
   /** A blow that waits for the one on its way to land: until its own impact (s, −1: none). */
   private nextIn = -1;
   private nextVariant: AttackVariant | 0 = 0;
@@ -1132,7 +1140,12 @@ export class CharacterAnimator {
   /** Swings at once: the blow of a variant, or of 0 for another than the last. */
   private strike(drive: ActorDrive, variant: AttackVariant | 0, windup: number): void {
     const set = setOf(drive.weaponClass, drive.offHand);
-    const v = variant === 0 ? this.nextBlow(set) : variant;
+    const v =
+      variant !== 0
+        ? variant
+        : drive.thrusts && ++this.thrusts % 3 !== 0
+          ? THRUST
+          : this.nextBlow(set);
     const role = `attack.${set}.${v}` as const;
     const clip = this.clips.get(role);
     this.rouse();

@@ -60,8 +60,7 @@ function stage() {
     view,
     map,
     layer as unknown as PeakTrailLayer,
-    R,
-    0,
+    { radius: R, behindWalk: 0 },
   );
   const said: string[] = [];
   const went: Place[] = [];

@@ -27,7 +27,13 @@ export {
 export type { ShapeBearer, ShapeGift, ShapeRule } from './shapeClock';
 export { querySight, SIGHT } from './sight';
 export { isAvoided, refusalText } from './events';
+export type { Cast } from './casting';
+export { CHARM_SLOTS, charmOffered, charmUntil } from './charms';
+export type { CharmSlot } from './charms';
+export { wanting } from './strengths';
+export type { Wanting } from './strengths';
 export type {
+  CastEnd,
   ChargeEnd,
   CombatAction,
   CombatEvent,
@@ -37,14 +43,19 @@ export type {
   Refusal,
   RefusalReason,
   TargetHow,
+  Undone,
 } from './events';
 export { ABILITY_IDS, COMBAT, isStyle } from './numbers';
 export type { AbilityId, AttackId, CombatNumbers, StyleId, StyleMode } from './numbers';
 export {
   CHARGE_TRACE,
+  arrowTrace,
+  charmBurst,
   CRITICAL_COLORS,
   CRITICAL_TRACE,
   shapeMark,
+  SPELL_COLORS,
+  spellBurst,
   STYLE_TRACES,
   traceOf,
 } from './traces';

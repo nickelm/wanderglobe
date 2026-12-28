@@ -32,9 +32,41 @@ export { patternProblems, STYLE_LINES, STYLE_RANKS } from './pattern';
 export type { Effect, Opening, StyleLine, StylePlace } from './pattern';
 export { build, buildPerSecond, classFactor, PLAIN, shareAt } from './build';
 export type { Build, Built } from './build';
-export { armorWorn, evasionAt, guardOf, heaviestAt, ranksAt } from './guard';
+export {
+  armorWorn,
+  evasionAt,
+  guardOf,
+  heaviestAt,
+  ranksAt,
+  trainable,
+  trainingWith,
+} from './guard';
 export type { Worn } from './guard';
-export { GROWTH, LINE_STYLES, stylesOf } from './styles';
+export { GROWTH, grownStyle, LINE_STYLES, stylesOf } from './styles';
 export type { LineStyle, LineStyleId, StyleEffect, StyleLineId, StyleOpening } from './styles';
-export { CARES, caresAt } from './guard';
+export { CARES, caresAt, surgeAt } from './guard';
 export type { Care } from './guard';
+export {
+  CASTING,
+  concentrationFor,
+  charmsOf,
+  dexterityFactor,
+  healsOf,
+  isSpell,
+  manaOf,
+  placed,
+  quickCastAt,
+  spellName,
+  SPELLS,
+  spellsOf,
+  strengthsOf,
+  tending,
+} from './spells';
+export type { ShotId, Spell, SpellId, Strike, StrikeId } from './spells';
+export { isShot, SHOT_IDS, SHOT_POINTS, SHOTS, shotsOf } from './shots';
+export { concentrationOf, STRENGTH_IDS, STRENGTHS, strengthsAt } from './strengths';
+export type { Gifts, Strengthening, StrengthId } from './strengths';
+export { HEAL_IDS, healRange, HEALS, healsAt, RAISING, SICKNESS } from './heals';
+export type { Healing, HealId, Raising } from './heals';
+export { CHARM_IDS, CHARMS, WARDS } from './charms';
+export type { CharmId, Enchantment } from './charms';

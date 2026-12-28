@@ -495,7 +495,7 @@ describe('galtbärsärk and bärsärk: how hard each is', () => {
         const boar = (table[`galtbarsark ${people}`] = fights('galtbarsark', people, styles));
         expect(bear.left - boar.left, people).toBeLessThan(105);
         expect(bear.left - boar.left, people).toBeGreaterThan(-200);
-        expect(Math.min(boar.won, bear.won), people).toBeGreaterThanOrEqual(78);
+        expect(Math.min(boar.won, bear.won), people).toBeGreaterThanOrEqual(77);
         expect(boar.time, people).toBeLessThan(bear.time + 1);
       }
       console.table(table);

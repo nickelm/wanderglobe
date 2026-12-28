@@ -27,7 +27,8 @@ export const LEVELS = {
    * double, and one over 50 only with the next; what items and spells add counts whole. A heavy
    * tank has 1% more for each level over `heavy`.
    */
-  health: { base: 20, body: 150, per: 250, heavy: 40 },
+  /** `plain`: the points a plain constitution stands for in health, by which one more is reckoned. */
+  health: { base: 20, body: 150, per: 250, heavy: 40, plain: 210 },
 } as const;
 
 export function checkLevel(level: number): number {

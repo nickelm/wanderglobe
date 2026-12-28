@@ -128,6 +128,7 @@ import {
   runComputeSmokeTest,
   runSelfTest,
   sagaTrialNames,
+  PATH_KINDS,
   SIGHT_KINDS,
   switchOff,
   switchOn,
@@ -313,6 +314,8 @@ async function main(): Promise<void> {
   const benchParam = query.get('bench');
   const benchModule = benchParam !== null ? await loadBrowserBench() : null;
   const benchPaths = benchModule ? await benchModule.loadBenchPaths(benchParam!) : null;
+  // It measures the whole world, and nothing is laid beside it (WP-2.174b).
+  if (benchPaths) switches.latePaths = false;
 
   // The last step reached, kept across a reset (WP-2.153): `visit.last` says where the last
   // visit ended if it did not close in the ordinary way.
@@ -1314,6 +1317,8 @@ async function main(): Promise<void> {
   let pendingGoto = query.get('goto');
   /** Whether the summit and the landforms are still being checked on the tiles (WP-2.85). */
   let sightsPending = false;
+  /** Whether footpaths are still being laid, and their fords and footbridges not listed (WP-2.174b). */
+  let pathsPending = false;
   /** `?goto=` once the world is ready; the summit and the landforms once they are checked. */
   const jumpPending = () => {
     if (!pendingGoto) return;
@@ -1325,8 +1330,10 @@ async function main(): Promise<void> {
       return;
     }
     const p = resolveGoto(pendingGoto, places);
-    const sight = (k: string) => SIGHT_KINDS.some((x) => k.toLowerCase().startsWith(x));
-    if (sightsPending && (!p || SIGHT_KINDS.includes(p.kind) || sight(pendingGoto))) return;
+    const oneOf = (kinds: typeof SIGHT_KINDS) =>
+      p ? kinds.includes(p.kind) : kinds.some((x) => pendingGoto!.toLowerCase().startsWith(x));
+    if (sightsPending && (!p || oneOf(SIGHT_KINDS))) return;
+    if (pathsPending && oneOf(PATH_KINDS)) return;
     pendingGoto = null;
     if (p) goToPlace(p);
     else notice('No such place in this world (?goto=)');
@@ -1615,6 +1622,18 @@ async function main(): Promise<void> {
           sightsPending = false;
           console.warn('Places on the tiles:', e);
         });
+      pathsPending = sights.onPaths !== null;
+      void sights.onPaths?.then((all) => {
+        if (synth !== sightSynth) return;
+        // The place jumped to last, for Next, by its label in the longer list.
+        const last = places[lastJump]?.label;
+        places = all;
+        lastJump = places.findIndex((p) => p.label === last);
+        panel.setPlaces(places);
+        start.setPlaces(places);
+        pathsPending = false;
+        jumpPending();
+      });
       places = sights.places;
       lastJump = -1;
       panel.setPlaces(places);
@@ -2340,7 +2359,8 @@ async function main(): Promise<void> {
             : 'Camera snapback on: it swings back behind as you move',
         );
       }
-      if (walk.waiting(walker, now / 1000)) {
+      // Under the cover, while the paths of the place are laid, the character stands (WP-2.174b).
+      if (walk.waiting(walker, now / 1000) || engine.trailFollower?.covered) {
         walkSteps.reset();
         walkedTime = 0;
         hero.snap();

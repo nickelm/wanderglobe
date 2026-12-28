@@ -1,4 +1,4 @@
-# P-070: Languages you know
+# P-071: Languages you know
 
 Status: open
 Date: 2026-12-28
@@ -55,7 +55,7 @@ Two things follow. The rule about recruiting has weight: with one language, a pl
 
 Combat calls, quests on offer and anything the player needs in order to stay alive or find the way have to work without the language: a gesture, a mark on the map, an interpreter in the starting towns. The start stays readable, since a new hero's village speaks their mother tongue.
 
-**Packages.** P-070.1: an adventurer's languages, sampled from their district, with bilinguals at borders (with the population field, WP-3.9 or phase 5). P-070.2: the switch on the map and in the world, beside P-053.7. P-070.3: speech, learning and the rule for recruiting (phase 5). _Done when:_ in every faction of ten worlds a new hero reaches at least 90% of the faction's adventurers through a chain of shared languages.
+**Packages.** P-071.1: an adventurer's languages, sampled from their district, with bilinguals at borders (with the population field, WP-3.9 or phase 5). P-071.2: the switch on the map and in the world, beside P-053.7. P-071.3: speech, learning and the rule for recruiting (phase 5). _Done when:_ in every faction of ten worlds a new hero reaches at least 90% of the faction's adventurers through a chain of shared languages.
 
 ## Decision
 

@@ -113,6 +113,7 @@ it('measures the berms', async () => {
       params,
       COARSE_RESOLUTION,
       Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+      built.graph,
     );
     const al = deserialize(readFileSync(join(alignDir, `align-${seed}.bin`))) as Alignments;
     if (!al.side) throw new Error(`align-${seed}.bin has no sides: align it at generator 35`);

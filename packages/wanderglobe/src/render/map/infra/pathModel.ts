@@ -1,7 +1,7 @@
 /**
  * The paths on the world map (WP-2.6 part E, visual-style Part II,
- * Settlements and Infrastructure): footpaths and game trails drawn under the
- * tracks, in the Region band alone.
+ * Settlements and Infrastructure): footpaths, game trails and the tracks over them
+ * (WP-2.191a), in the Region band alone.
  *
  * - **Data.** The eager alignment record (D-582): the same routed lines the
  *   world view draws — a path on the map goes where the path on the ground
@@ -13,9 +13,12 @@
  *   points.
  * - **Style.** Part II's smallest routes, under the tracks: a footpath a fine
  *   dash in walked-earth brown, a game trail a fainter, sparser dash in the
- *   track's khaki. Neither carries a casing or a name.
+ *   track's khaki. A track is a fine unbroken line. None carries a casing or a name.
+ * - **Not laid yet** (WP-2.174b, D-1120): a path still to be laid is a straight dash between its
+ *   anchors, sparser than its class's own, until its line is there (`buildDashOverlays`).
  */
-import { CLASS_KEYS, NETWORK } from '../../../world/networks/link';
+import { CLASS_KEYS, NETWORK, onGround } from '../../../world/networks/link';
+import type { LinkTask, Network } from '../../../world/networks/link';
 import type { Alignments } from '../../../world/networks/alignments';
 import { PathClass } from '../../../world/graph/graph';
 import { densify } from '../overlays/mapOverlayModel';
@@ -37,7 +40,11 @@ const REGION: readonly ZoomBand[] = ['region'];
  */
 export const PATH_SIMPLIFY = 100;
 
-/** Ink and dash (CSS px) by PathClass: the footpath, then the game trail. */
+/** What the layer draws: a path's class, or a track. */
+type MapPath = PathClass | typeof TRACK;
+const TRACK = 2;
+
+/** Ink and dash (CSS px) by PathClass: the footpath, then the game trail; then the track. */
 export const PATH_STYLES: readonly LineStyle[] = [
   {
     color: 0x8c7860,
@@ -59,7 +66,18 @@ export const PATH_STYLES: readonly LineStyle[] = [
     roundEnds: false,
     teeth: null,
   },
+  {
+    color: 0x9c8a6a,
+    width: 0.9,
+    casing: 0,
+    casingOpacity: 0,
+    dash: 0,
+    duty: 1,
+    roundEnds: false,
+    teeth: null,
+  },
 ];
+export const TRACK_STYLE: LineStyle = PATH_STYLES[TRACK]!;
 
 type Dir = [number, number, number];
 
@@ -106,7 +124,7 @@ function simplifyRange(pts: Dir[], radius: number, tol: number, lo: number, hi: 
 function overlayLine(
   pts: Dir[],
   radius: number,
-  cls: PathClass,
+  cls: MapPath,
   step?: number,
 ): OverlayLine<PathLayer> | null {
   if (pts.length < 2) return null;
@@ -179,17 +197,42 @@ export function buildTrailOverlays(trails: readonly TrailLine[], radius: number)
   return { lines, marks: [] };
 }
 
+/** The order they are drawn in, the last over the others. */
+const DRAWN: readonly MapPath[] = [PathClass.Trail, PathClass.Footpath, TRACK];
+
+/** The dash of a path not laid yet, by its class's ink. */
+const UNLAID: readonly LineStyle[] = PATH_STYLES.map((s) => ({ ...s, dash: 9, duty: 0.35 }));
+
+/** Paths not laid yet as straight dashes, trails under footpaths under tracks. */
+export function buildDashOverlays(
+  tasks: readonly Pick<LinkTask, 'anchors' | 'cls'>[],
+): PathOverlays {
+  const classOf = (t: Pick<LinkTask, 'cls'>): MapPath =>
+    t.cls === 'track' ? TRACK : t.cls === 'trail' ? PathClass.Trail : PathClass.Footpath;
+  const lines = (cls: MapPath) =>
+    tasks
+      .filter((t) => classOf(t) === cls)
+      .map((t): OverlayLine<PathLayer> => ({
+        layer: 'paths',
+        points: densify(t.anchors),
+        style: UNLAID[cls]!,
+        bands: REGION,
+      }));
+  return { lines: DRAWN.flatMap(lines), marks: [] };
+}
+
 /** The record's class keys of the two path classes (CLASS_KEYS indices). */
 const FOOT = CLASS_KEYS.indexOf('footpath');
 const TRAIL = CLASS_KEYS.indexOf('trail');
 
-/** The paths of an alignment record as map lines, trails under footpaths. */
+/** The paths and tracks of an alignment record as map lines, in their order. */
 export function buildPathOverlays(al: Alignments): PathOverlays {
-  const byClass: OverlayLine<PathLayer>[][] = [[], []];
+  const byClass: OverlayLine<PathLayer>[][] = [[], [], []];
   for (let k = 0; k < al.count; k++) {
-    if (al.network[k] !== NETWORK.Path) continue;
+    if (!onGround(al.network[k] as Network)) continue;
     const key = al.cls[al.offsets[k]!]!;
-    const cls = key === TRAIL ? PathClass.Trail : key === FOOT ? PathClass.Footpath : null;
+    const path = key === TRAIL ? PathClass.Trail : key === FOOT ? PathClass.Footpath : null;
+    const cls: MapPath | null = al.network[k] === NETWORK.Track ? TRACK : path;
     if (cls === null) continue;
     const from = al.offsets[k]!;
     const to = al.offsets[k + 1]!;
@@ -205,5 +248,5 @@ export function buildPathOverlays(al: Alignments): PathOverlays {
     const line = overlayLine(pts, al.radius, cls);
     if (line) byClass[cls]!.push(line);
   }
-  return { lines: [...byClass[1]!, ...byClass[0]!], marks: [] };
+  return { lines: DRAWN.flatMap((cls) => byClass[cls]!), marks: [] };
 }

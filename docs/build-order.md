@@ -3012,7 +3012,24 @@ World track, after WP-2.124a (P-052, D-960 to D-965, D-1056). The rule is D-960'
 - **Seed 4's approved country** keeps its mesas, buttes and fins but for one mesa, which stood 46 m from a track and is now 283 m in radius where it was 377 m, 19 m away; buttes by the road, one ramp and level beds are new.
 - **Cost.** On lavapipe a tile whose data has forms takes 1.5 to 2.1 times as long, the same within the measurement's scatter as before stage 2, and a tile on form-free data 1.0 to 1.1 times; the target of a tenth is missed. Leaving out per tile the forms whose skirts are under the ground did not pay and was taken out again. The kernel asks for the exact outline on meshes finer than 15 m where two parts of it lie nearly equally near; on the coarser ones that would cost a fifth more. The normals still part by up to 39 degrees at single vertices of level 8, so the test counts vertices over 2 degrees as before.
 - **Open, with a recommendation:** the serrated folds in the skirts' gullies and some straight edges of sand have one cause. Where an outline bends inward, the point on it whose noise a skirt reads jumps from one side of the bend to the other. The exact normals change nothing there. Softer weights for that point (`fmOutline`) would mend it and move the gullies of every form, the approved ones too: do it together with the switch to on by default, with before and after for Niklas.
-- **Left for the next stage:** the boldness reading in `tools/interest.preview.ts`, the records in the world graph, storing alignments made with the forms, frames from 3 km on the new seeds.
+- **Left for a later stage:** the boldness reading in `tools/interest.preview.ts`, the records in the world graph, storing alignments made with the forms, frames from 3 km on the new seeds.
+
+**Stage 3 built and merged for the G14 test (2026-12-27, D-967), not signed off;** the forms stay off by default, and `GENERATOR_VERSION`, the digests and the contract are as they were. No form moved; the ramps did.
+
+- **Folds and sand edges.** The point whose noise a skirt reads has softer weights, and the noise fades where an outline bends inward. The straight sand edge on seed 1983's fins is gone. The serrated folds in the skirt of seed 7's long mesa are only a little softer: they are narrow gullies that cross the mesh in steps, and fading the noise over more of the bend changed nothing one could see.
+- **The normals** still part at single vertices, by up to 53 degrees (at level 9; stage 2 had up to 39), so the assertion of half a degree is not back. At most 27 of a tile's 4,225 vertices are off by more than 2 degrees, and the test now allows 1% where it allowed 1.5%. The exact outline that stage 2 asked for on fine meshes is gone from the kernel.
+- **Ramps.** A ramp is now a drift in the deepest free recess of the wall, with a crest that bends to the lee, a steeper lee side, an edge that fills the wall's clefts and ledges of rock on its flanks. The body climbs all three in the test. 10 of 26, 5 of 11 and 9 of 27 mesas on seeds 1983, 7 and 4 have one.
+- **Blank walls on seed 1983.** The forms by that road are fins seen from the side, not buttes. Buttes and mesas have the same relief on all three seeds. The fins' flutes are deeper (0.62 of the full depth, from 0.45), which shows little under a sun straight on the wall; low walls and one plain bed do the rest.
+- **Targets:** a wall within 1 km at 57%, 83% and 49% of the places, the skyline at 10° at 66%, 92% and 72%, no place on a form.
+- **Cost,** stage 2 and stage 3 in one run on lavapipe: a tile with forms 1.4 to 2.2 times a tile without the forms before, 1.4 to 2.1 now, the same within the scatter. The target of a tenth is still missed.
+- **Open:** the serrated folds, which need a finer mesh or shallower gullies there; the normals at single vertices; black notches at the rims of seed 1983's fins, there since stage 2, cause not found.
+
+**Stage 4 built and merged for the G14 test (2026-12-27, D-967), not signed off:** two flaws of stage 3. The forms stay off by default; `GENERATOR_VERSION`, the digests and the contract are as they were, and no form and no ramp changed.
+
+- **The black notches** at the rims of seed 1983's fins were the mesh's normals. A fin's rim is thinner than the vertices' spacing, so a face toward the sun had corners whose normals lay down the far side, and the shading between them went black. With the mountain shadows or the objects' shadows off they stayed; a copy of the mesh on the CPU has the same faces lit and their blended normals turned away, with or without flutes. The deeper flutes of stage 3 made the third notch larger. The paint now turns such a normal until it stands across the view, on a form and only in a world with forms. A faint shade is left where they were. The flutes stay at 0.62.
+- **The steps in the skirts** were not the gullies, as stage 3 had it, but the walls' two smaller flutes, whose sharp creases ran on down the skirt at a slant to the vertices. On a mesh of 3 m they still do; at 6 m and coarser the skirt leaves them out (`FORM_SHAPE.skirtFlutes`) and keeps its gullies. Between those two meshes the skirt moves by 2.4 to 2.8 m at one point in a hundred and by up to 11 m, blended by the levels' morph. One narrow gully on seed 7 still has a faintly stepped edge from 900 m.
+- **Cost** on lavapipe: a tile with forms 1.83 times a tile without the forms on average, 1.80 before, within the scatter, and the paint's change nothing one can measure (2,337 ms a frame with it, 2,343 without).
+- **Open:** the levels' change in motion has not been watched, only in still frames; the normals at single vertices, as in stage 3.
 
 ### WP-2.156 Openings in the forest
 
@@ -3205,9 +3222,99 @@ A sharp turn is one of 90° or more at a radius under 1 m. The six short trails 
 World track, after WP-2.155 (P-058, D-1118 to D-1124, D-1056). Two parts.
 
 - **WP-2.174a, the ground for it** (P-058's stages 1, 2 and 4). The timing report gets rows for roads apart from paths and for each part of the scenes. The rivers a tile holds are looked up once and not once a link, and a link whose tiles are cached does not wait for the GPU. Finished links go into a store of their own as they are laid, so an opening that ends among the roads resumes. Roads are numbered before paths, which changes the small variation of the banks once (D-1122).
-- **WP-2.174b, the paths late** (stage 5). The world opens with its roads; the queue lays the footpaths and game trails while the map is open, the nine level-5 tiles round the picked place first, and goes on behind the walk (D-1121). The map draws a straight dash until a path is laid (D-1120). The world view takes the finished record over when the player leaves the map or jumps, by the takeover WP-2.124a builds.
+- **WP-2.174b, the paths late** (stage 5). The world opens with its roads; the queue lays the footpaths and game trails while the map is open, the nine level-5 tiles round the picked place first, and goes on behind the walk (D-1121). The map draws a straight dash until a path is laid (D-1120). The world view takes the finished record over when the player leaves the map or jumps, by the takeover WP-2.124a builds. The laying must stay ahead of a player who runs or rides (D-1226): the package measures its pace against 9 m/s and a trial riding speed.
 
 **Done when:** a seed laid in today's order, in a shuffled one and outward from two starts, one with a stop and a resume, gives the same bytes; a partial set of links never opens as a complete world; Niklas has timed a new world on the G14 and on the phone, before and after; `npm run check` passes.
+
+**Handover of WP-2.174a** (2026-12-27, `claude/vigilant-bohr-26kl2c`; world track; no new ids; nothing under `apps/nornir` changed). `GENERATOR_VERSION` 45. **Built.**
+
+- **Timings.** The report has a phase for the roads, one for the footpaths and game trails, and one for the scenes with a row per part (`showWorld`'s parts, the trails up the peaks, the game's own). The phases add up to the wall time. Within the roads and the paths each moment counts once, as a river lookup, else as tiles on the GPU, else as waiting for the workers alone (`networks/linkClock.ts`). What the workers did meanwhile is printed beside, summed over them, and added to nothing. The few paths begun while the last roads end count as the roads' time. Two old double counts are gone. The report closes before the first frame, so shaders compiled for that frame are in no row. `tools/timings.preview.ts` with `ALIGN=1` now runs the app's own `openWorld` in Node, its workers on threads (`tools/nodeWorkers.ts`) and its scenes on the headless renderer.
+- **River lookups.** A tile's rivers are looked up once (`TaskRiverLookup`) and joined without a set. A link whose tiles are all cached no longer waits for the GPU's queue.
+- **Link store.** `open/linkShelf.ts` writes finished links to the store `links` in batches of at most 64 links or 1 MiB, at the latest 2 s after the batch before, one write at a time. It holds one set, the newest; beginning another world or version deletes the rest. Writing the world with its roads deletes its set in the same transaction. A stored record opens only if it has the link of every task (`isWhole`), and `buildAlignments` refuses to pack a part. A full or silent store is given up for the visit. The roads' 384 data tiles (134 MB at most) are let go with the last road, before the paths fill their own cache (52 MB at most), so the two are no longer held at once; that is from the caches' sizes, not measured on a phone.
+- **Numbers.** `linkTasks` gives all roads, then all paths. A ford's stones are drawn by the path's line and the crossing's place on it.
+
+**Ready for WP-2.174b.** The roads are the first links of the record and `linkTasks(graph)` is their list, so a world opened with its roads alone has the same banks. `buildAlignments` takes the links laid before (`kept`) and tells of each new one (`onLink`) and of the last road (`onRoads`); the shelf can go on taking paths after the start. `isWhole` is the one place that must then accept a record of the roads alone.
+
+**Measured** (seed 1983, coarse 128², global 512², a software GPU on 4 cores, 3 workers; one full opening each, from a stored world without its roads).
+
+| Row                       | Before (8eaecdef)      | After                  |
+| ------------------------- | ---------------------- | ---------------------- |
+| Roads                     | one row, 647.1 s       | 445.2 s                |
+| Footpaths and game trails | with the roads         | 219.0 s                |
+| Tunnel seams              | 4.1 s                  | 3.9 s                  |
+| Scenes                    | not timed by this tool | 10.2 s, terrain 7.7 s  |
+| Main thread and the rest  | 124.0 s                | 130.7 s                |
+| River lookups, of these   | 3.1 s                  | 1.7 s                  |
+| Total                     | 775.3 s, wall 771.4 s  | 809.0 s, equal to wall |
+
+- The whole laying went from 647 to 664 s, which is within what this machine scatters. On 425 links of one region, laid eight times each in alternating runs, it took 30.7 s before (28.9 to 34.7) and 29.7 s after (28.3 to 30.6): no difference that can be told from the scatter. The GPU's tiles are about 90% of it.
+- The river lookups alone, on all 7,343 links, take 0.89 s in place of 1.43 s (five runs each, ±0.1 s). Most of the cost was joining and copying the segments, not finding them.
+- **Bytes.** Before the renumbering, the records of seeds 1983 (7,343 links, 30.0 MB) and 4 (7,422 links, 32.1 MB) were the same byte for byte with the first part of the lookups' change and without it. The set-free join came after and gives every task of both seeds the same rivers, byte for byte. After the renumbering every link of both seeds, found by its line, has the same bytes as before. Seed 1983 stopped at 40% of the laying's length and resumed (738 links kept) gives the same record as laid at once.
+- **The banks.** In seed 1983's road cuts of 6 to 22 m, 20,308 of 33,273 places beside the road moved by over 1 cm: 0.34 m at the median of those, 2.4 m at the 95th percentile, over 5 m at 113 and 51 m at one, on a rock face at 3,580 m. The road's own surface has a drawn undulation too, so its middle moved by over 10 cm at 425 of 2,773 points and by 0.75 m at most. The contract's digests did not move. Frames of one cut before and after show the same cut with other edges; its place is in `reviewPlaces.json`.
+
+**Not verified.** No real GPU and no phone: the times here are a software GPU's, whose tiles take most of the wall time and keep the workers from being the limit, as they may be on the G14. Storage quota and a page killed by the browser were tested with stand-ins in Node, not on WebKit. The poses in `tools/bench/paths/` were left as they are; no test asks for them; a road's line did not move, but its surface may stand up to 0.75 m higher or lower than before.
+
+**To time it (Niklas).** On the G14: `?dev`, a seed not in the cache, wait for the map, then _Build timings_ in the debug panel; twice, the second after _Clear world cache_. Note the rows Roads, Footpaths and game trails, and Scenes. On the phone: the same with `?dev`; then once more with a reload in the middle of the roads, which should go on near the count where it stopped (the note under the phase says how many were kept). For the time before, the site as it was at 8eaecdef.
+
+**Open questions.**
+
+1. D-1123, whether the map opens before the roads: wait for the G14's rows. Recommendation: if the footpaths take 20 s or more there, do WP-2.174b first and judge the map after it, since it takes that time off without work in both workspaces.
+2. Should the first frame get a row of its own? The report ends before it, and the shaders are compiled in it. Recommendation: yes, if the G14's total falls short of the wait Niklas sees by more than 3 s.
+
+**Signed off** 2026-12-27 on headless evidence (Niklas: "I sign off with your recommendations so we can proceed."). The questions hold as D-1123 (confirmed) and D-1125. The timings on the G14 and the resume on the phone are owed (`TODO.md`, Known Gaps).
+
+**Handover of WP-2.174b** (2026-12-28, `claude/vigilant-bohr-26kl2c`; world track; no new ids; `GENERATOR_VERSION` stays 45 and the contract's digests did not move). **Built.**
+
+- **The opening.** `Engine.openWorld` opens a world with its roads alone. `networks/pathLayer.ts` lays the footpaths and game trails after it, in rings of 24 km round the picked place, with every worker while the map is open and one behind the walk. On a phone it rests behind the walk, except for the nine tiles a walk or jump needs. `?latePaths=0` lays them before the map as before, and the bench does so by itself.
+- **Walk and jump.** A picked place has the paths of its nine level-5 tiles laid first. If they are not there when the walk begins, the cover says "Laying the paths…" and the character stands until they are, at most 20 s. The queue centers again every 2 km. Where a path the view lacks comes within 5 km, the view takes the next ones under the same cover.
+- **Into the view** they go by WP-2.124a's takeover (`WorldScene.addWalks`), with their footbridges and fords. The tables keep room for a quarter of the paths still to be laid; when it is full, the world is set again, which takes seconds.
+- **The map** draws a straight dash for a path not laid yet and adds the laid lines every 5 s, instead of building all lines again.
+- **Trails up the peaks** wait until every footpath their search reads is laid. A test shows that a trail laid earlier would get other points.
+- **The store.** Laid paths go to the shelf. A world stored with its roads opens as such and goes on where it stopped. The whole record replaces it in one transaction after the last path. `isWhole` accepts the roads' record only when asked for the roads' tasks, so a part never opens as the whole. Tests cover a closed tab, a cleared cache, a second world opened midway, and a full or silent store.
+- **Who waits for the paths.** The places list gets its fords and footbridges when the last path is laid, and `?goto=ford` waits for that. The walk field has another key while paths are missing. The world query's `surface` and the obstacles know the paths the view has taken. The corridors, tunnels, seams and checks read roads only. The bench opens with all paths.
+- **Build timings** (`?dev`) ends with how the late paths stand when it is opened: how many are laid, the time it took, each wait under the cover, and the longest takeover.
+
+**Checks.** Type check and lint pass. The full suite passes but for `tests/gpu/openWorldSave.test.ts`, which ran into its 300 s limit beside the others on this machine's software GPU (4,315 of 4,316 tests pass) and passes alone in 230 s.
+
+**Changed in the app**, `apps/nornir/src/app/` only: `main.ts` (the bench turns the late paths off; the places are listed again when the paths are laid, and `?goto=ford` or `footbridge` waits; the character stands under the cover) and `walkGround.ts` (the query reads the paths the view has taken).
+
+**Measured** (seed 1983, coarse 128², global 512², a software GPU on 4 cores, 3 workers, from a stored world without its roads; one run before, two after).
+
+| Row                                             | Before (WP-2.174a) | After, run 1 | After, run 2 |
+| ----------------------------------------------- | ------------------ | ------------ | ------------ |
+| Until the map                                   | 809.0 s            | 596.5 s      | 528.8 s      |
+| Of it, roads                                    | 445.2 s            | 469.2 s      | 404.0 s      |
+| Of it, footpaths and game trails                | 219.0 s            | none         | none         |
+| A second visit with 148 paths laid              | not possible       | 125.2 s      | 112.2 s      |
+| The other 6,345 paths, 3 workers, map open      | in the row above   | 209.6 s      | 193.9 s      |
+| Until all paths are laid (the sum of the parts) | 809.0 s            | about 813 s  | about 730 s  |
+| "Walk here", sparse country (34 paths)          | none               | 2.3 s        | 2.4 s        |
+| "Walk here", median country (29 paths)          | none               | 1.7 s        | 1.9 s        |
+| "Walk here", dense country (85 paths)           | none               | 3.2 s        | 3.2 s        |
+| Map lines of 148 paths                          | 178 to 238 ms, all | 10 ms        | 13 ms        |
+
+- The roads' row alone scatters by 65 s between the runs, so of the time to the map only the paths' own row, about 200 s here, can be put down to this package. The waits at "Walk here" are for a place picked at the moment of the click; a place looked at for a few seconds first has none.
+- **The takeover's longest step.** Right after the opening, with nothing built near the player, the call takes 24 to 44 ms. In a view that stands and is fully built (79 paths near Weikberdby) it took 474 and 561 ms in two runs, in one step: 286 ms of the second for the terrain's lists, 137 ms grass, 56 ms ground cover, 34 ms trees, 25 ms field boundaries, 18 ms the path tables. The first frame after it takes 51 ms, and the frames after it stay within what this view does without a change (344 to 371 ms at most, against 328 ms). Setting the whole world again takes 3.7 s and 5.0 s in one frame after it. For a walker the cover hides the step; a free camera sees it as a stutter.
+- **Pace.** `tools/pathPace.preview.ts` walks a straight line of 120 km through the real queue on a simulated clock, with the costs measured here: 49 ms a path on one worker and 124 ms a tile. From six median and six dense villages, in two directions each, one worker stays ahead at 10,000 m/s at worst and at 20,000 m/s, the highest speed tried, at the median. With a worker 40 times slower (three villages of each kind) it stays ahead at 480 m/s at worst on both. A run is 9 m/s and the trial riding speed 20 m/s, so the laying sets no limit to either. No speed was changed.
+- **Bytes.** The record laid late equals the eager one byte for byte (7,343 links, seed 1983 on real tiles), in both runs: nine tiles round three villages, a stop, a second visit from another start, then the rest. The finished world opens a third time as whole, with the same bytes. In the unit tests today's order, a shuffled one and two starts outward, one with a stop and a resume, give the same bytes.
+
+**Frames.** The map near Weikberdby with no path laid, with 30 km laid and with all laid: on the map the three differ only in thin lines, since a dash and its path lie within a few pixels of each other. With all laid the map is the eager map to the pixel at both zooms, and so is the ground view of a late footpath near Weikberdby.
+
+**To look at.** Two places under WP-2.174b, seed 1983: _a late footpath near a likely start, Weikberdby_ and _a late footpath on the far side of the world, Krimeikberg_.
+
+**To time it (Niklas).** On the G14: `?dev`, a seed not in the cache; note the clock when the map comes, press "Walk here" at once, run for a minute, then open _Build timings_ and read the total and the lines under _After the opening_. Do it again with `&latePaths=0` and _Clear world cache_ before it, for the time before. On the iPhone: the same with `?dev`; then stay on the map until the paths are laid, reload in the middle once, and see that the count goes on. Then walk 15 km or jump far, and see whether the cover comes and how long it stays.
+
+**Not verified.** The app has not run in a browser: the cover's look, the jump, the walker standing under it, the places list growing and the store there are tested in Node only. No figure is from a real GPU or a phone. The first frame's shaders are in no row. The time a phone's paths take under the map is unknown, and so is its memory while they are laid.
+
+**Open questions.**
+
+1. **A phone meets the cover again** some 12 km or more from where the walk began, since it lays nothing behind the walk (D-1121). On a computer it comes there too if the walk began before more than the nine tiles were laid, but it is brief, since the next paths are laid by then, and the view then takes those within 60 km. Recommendation: keep it, and look at it on the iPhone; if the covers disturb, let one worker lay the ring ahead on the phone too.
+2. **The takeover's half second in one step** in a built view. Recommendation: leave it under the cover, and split it over frames only if the G14 shows more than 100 ms.
+3. **Peak trails and paths share the walk's worker budget**, and a trail that needs unlaid paths waits for the queue unless a jump asks for it. Recommendation: keep it; a jump to a trail lays its paths first.
+4. **Room in the tables for a quarter of the paths to come.** A player who sees more in one visit without a new opening has the world set again, once, under the next cover. Recommendation: keep it, since full room costs memory on every visit.
+5. **D-1123, the map before the roads.** After this package the roads are 76 to 79% of the wait here. Recommendation: judge it from the G14's rows, as decided.
+
+**Merged for the test** 2026-12-28 (Niklas: "please merge to main and proceed."). Not signed off; the open questions wait for his test on the G14 and the iPhone, and WP-2.191 goes on meanwhile.
 
 ### WP-2.191 The tracks on the ground
 
@@ -3216,6 +3323,62 @@ World track, after WP-2.174b (P-067, D-1220). The 13,704 tracks of seed 1983 lin
 It also joins the grown villages to their paths (D-1063): a lane leads to each track and peak trail that reaches a village, and houses stay off the line.
 
 **Done when:** every hamlet that has a track can be walked to on it; late equals eager, byte for byte; Niklas has seen frames of a hamlet's track in farmland, in forest and on a slope; `npm run check` passes.
+
+**Split in two** (2026-12-28). **WP-2.191a**, the tracks themselves: the queue, the ground, the look, the map, the queries, the walk. **WP-2.191b**, later, the lanes of D-1063: a grown village leads a lane to each track and peak trail that reaches it, and its houses stay off the line. WP-2.210 changes the grown settlements meanwhile, so 191a touches nothing under `world/settlements/` or `render/world/city/`.
+
+**Handover of WP-2.191a** (2026-12-28, `claude/vigilant-bohr-26kl2c`; world track; no new ids; `GENERATOR_VERSION` stays 45, the contract's digests did not move, nothing under `apps/nornir` changed). **Built.**
+
+- **The queue.** The tracks are a third class of `PathLayer`, laid nearest first with the footpaths and game trails, stored on the same shelf and resumed the same way. The record holds roads, then paths, then tracks, so every road and path keeps its number and its bytes. A world stored before this package opens with what it has and lays only its tracks, so the generator's version did not change.
+- **Order.** A track's end at a road is on that road's laid line, and all roads are laid before the first track. A track reads no footpath and no other track. The searches of the trails up the peaks read roads and footpaths as before and **no tracks**, so every peak trail stays as it was and waits for no track. The price is that a peak trail does not know a track it runs beside, and may cross it.
+- **The line.** The paths' router, with curves of 8 m radius. A steep hillside costs a track more, so it goes round where it can. Where its line still crosses a hillside over 0.3, it is routed again over the ground as drawn (19% of 240 tracks), because the coarse ground of the first search does not show the banks that stop a walker.
+- **Ends.** A track ends where its straight line leaves the settlement's built-up outline, which the graph alone gives. Seed 1983 has 13,796 tracks today (the scope says 13,704). 183 of them have less than 25 m left between their ends and are not laid.
+- **On the ground.** Two ruts at a cart's gauge with grass between them; the ground is not changed. Streams up to 24 m wide have stepping stones between the wheels, wider ones the rope footbridge. Field rows stop at the track's grass, and a wall or hedge has a gate on a track, never a stile. Trees and standing cover keep off it; the grass grows in the middle.
+- **Paths gained too.** Three faults showed on the tracks and were the footpaths' as well. A ford's stones lay on the river's bed, up to 1.2 m under the planned water; they now stand on boulders and break it. A footbridge's landing, up to a few meters over the bank, had a ramp for a body but nothing to see; it now has stone steps. On pale gravel a path was as red as the soil; it is now the gravel's color, darker.
+- **The map** draws the laid line, unbroken. A track not laid yet is a sparse dash, like a path's. The dashes are made again every 30 s and not every 5 s, because there are up to 20,000 of them.
+- **The rest.** The world query's `surface`, the obstacles (footbridges, stones), the walk field, the places list (the tracks' fords and footbridges, after the footpaths') and saved worlds take the tracks as they take footpaths. The places list has no kind of its own for tracks.
+
+**Checked.** On seed 1983 the record laid late, from three starts and over two visits, is the eager build's to the byte (20,956 links), and its first 7,343 links are the bytes of the record before this package. `tools/trackWalk.preview.ts` walks tracks with the kinematic body and the character's limits, both ways, over the real tiles:
+
+- **240 tracks drawn at random:** 223 can be walked on the line, 228 within the track's width, 233 (97%) with a sidestep of up to 8 m. **7 have a place that stops a walker**, all on ground steeper than 40° (tracks 2095, 5741, 9830, 10089, 11004, 11370 and 13763). Four run on hills where the drawn ground offers no gentle way within the search; the first search saw no steep hill at the other three (2095, 5741, 13763), so they were not routed again. 17 cross water deeper than 1.1 m (up to 1.4 m), which the character swims.
+- **The 60 steepest of the record:** 3 can be walked, 57 have a stop. They cross mountainsides steeper than 40°.
+- So the _done when_ is met for about 97 of 100 hamlets, not for all. 11,726 of the 11,877 hamlets have a laid track; the others have a link too short to lay.
+
+**Measured** on seed 1983, four cores, no GPU (software Vulkan, on which a tile takes about 140 ms), three workers. "Before" is WP-2.174b. Times scatter by about 10% between runs.
+
+|                                                             | before                                | now                                                                                      |
+| ----------------------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------- |
+| lines after the opening                                     | 6,493                                 | 20,106                                                                                   |
+| all of them laid behind the walk                            | 194–210 s                             | the paths as before, the tracks 661 s more (626 s in the eager build, 507 s of it tiles) |
+| "Walk here", the nine tiles: sparse, median, dense          | 2.3, 1.8, 3.2 s                       | tracks alone: 2.5, 4.6, 7.9 s                                                            |
+| the record                                                  | 30.0 MB                               | 58.9 MB                                                                                  |
+| the drawing tables                                          | 12.2 MB with a finished world's paths | 16.9 MB                                                                                  |
+| the main thread's part of a line, without its tiles         | 0.6 ms                                | 0.8 ms                                                                                   |
+| the map's dashes made again                                 | 15–22 ms, every 5 s                   | 55–99 ms, every 30 s                                                                     |
+| the map's lines of 230 paths added; of about 6,800          | – ; 200–260 ms                        | 8–11 ms; 230–300 ms                                                                      |
+| the takeover's longest step in a built view near Weikberdby | 675 ms for 79 lines                   | 474 ms for 190 lines (one run; 1,567 and 1,795 ms before the speed-up below)             |
+| the first frame after it; the longest of the 50 after       | 66; 397 ms                            | 260; 388 ms                                                                              |
+
+- **The pace** (D-1226): one worker stays ahead of a straight flight at 5,000 m/s in dense country and in median country at worst. One 40 times slower stays ahead at 80 m/s at worst and at 320 m/s in the middle case, so walking (9 m/s) and riding (20 m/s) need no limit.
+- **The tables' room.** A quarter of all lines, but at most 320,000 segments. Four straight walks of 600 km used 94,000 to 178,000 and never filled it, so a walk never causes the full reset of 4 to 5 s. Far jumps can: the ninth distinct far place filled it, and the view is then set again under the cover of the jump.
+- **The ground's paint.** Frames of 960 × 512 with a track in the foreground took 1,662 and 1,600 ms, without it 1,610 and 1,671 ms. The scatter of 4% is larger than the difference, so the cost on a real GPU is still to be read.
+- **The takeover's step.** With the tracks it had grown to 1.6–1.8 s, because each new line was looked at along its whole length for every level of tiles. `WalkTiles` now sorts the lines by tiles 3 km wide and looks finely only near what stands. Its answers are the same, tested against each segment on its own.
+
+**What WP-2.191b needs.** A plan may depend only on the graph, never on whether a late line is laid. `trackEnds.ts` gives that: `edgeToward` and `trackEnds` take the settlement's outline and the track's straight link, both from the graph, and return the point where the track ends, the same before and after it is laid. A village's plan should lead a lane to that point and keep its houses off the lane; it must not read `Alignments` or `PathLayer`. Today a grown village's own way leaves along the link's bearing to 40 m past its ground, so it can end 22 to 54 m beside the track's end. For a peak trail the graph gives the pair and its foot, not the line, so 191b must aim at the foot. The router should then start a track in the lane's direction.
+
+**Not verified.** The app itself (it cannot run here): the look in motion, the frame time and the takeover on the G14 and the iPhone, and the laying time with a real GPU. Seeds other than 1983 were not laid whole. Flicker at a distance was judged on still frames. The walk test knows the ground, the footbridges and the stones, but no trunks and no field walls (a field wall has no collision today).
+
+**Open questions** (each with a recommendation).
+
+1. **The last three hamlets in a hundred.** Routing every track over a hillside above 0.2 again brought the sample from 233 to 236 of 240 and made the laying 1.7 times as long again. Another way is to repair the steep place alone with the peak trails' search, which bends back and forth. Recommendation: leave it until play shows that it matters, then do the repair.
+2. **The room's cap.** Room for every far jump of a session would take 45 MB. Recommendation: keep 16.9 MB.
+3. **Peak trails and tracks.** Recommendation: leave the trails as they are now, and let WP-2.192's path cells join them.
+4. **The laying's length.** All tracks of the planet take a few times as long as the paths did. The near ones come first. Recommendation: look at the phone's heat in Niklas's test; if it matters, the queue can rest once everything within some 100 km is laid.
+
+**Merged for the test** 2026-12-28 (Niklas: "Yes, merge WP-2.191a to main so I can test tonight"). Not signed off; the open questions wait for his test on the G14 and the iPhone, and WP-2.191b for the sign-off.
+
+**How to check it.** Open the site, seed 1983, and press L: the places of WP-2.191a are at the top. In each, look at the ruts' edges (soft, no line) and at the middle (grass). Walk along the track into the hamlet. Rise to 30 m and to 250 m over it: the ruts should merge into one line that does not flicker. On the map, a laid track is an unbroken thin line. On the iPhone, press "Walk here" in dense country and watch how long the cover stays, then ride for ten minutes and feel whether the phone gets warm or a frame stalls when tracks arrive.
+
+**Frames** (seed 1983, 960 × 512, software Vulkan; in the session's scratch folder, not committed): the track to Stukost, farmland with a gate, forest, a slope, a ford, two footbridges, from 30 m and from 250 m, and the map. Before frames from the same camera exist for the farmland gate, the forest, the slope, 30 m up and the map. The one on the slope shows only the inside of a tree's crown, because trees stand there where the track now keeps them off.
 
 ### WP-2.192 The path cell
 
@@ -3785,6 +3948,189 @@ Nornir, after WP-2.197 (P-066, part D). _Files:_ `apps/nornir/src/game/combat/`,
 - **Measured**, twelve minutes a case, a huskarl beside a bärsärk against one rövare: it holds the foe for 41% of the time at level 30 and 27% at 50 with plain blows, 99% and 96% with a taunt at every swing, 86% and 84% with Protect at its best rank alone.
 - **Known gaps.** One friend at most. Healing draws no anger until there is a healer (part F). A friend is not saved, and has no styles. Intercept has no motion of its own.
 
+### WP-2.205 The bärsärk's Charge
+
+Nornir, after WP-2.198 (P-066, D-1207). _Files:_ `apps/nornir/src/game/combat/`, `classes/`, `character/controller.ts`, `src/app/proving/`, `src/app/input/`.
+
+**Done when:** a bärsärk of 30 and more has _Charge_, 15 s of a faster run that nothing slows, roots or stuns, with the original's wait by rank; the proving ground has it on a key and a button; tests; `npm run check` passes.
+
+**Built 2026-12-26, signed off 2026-12-27.** D-1274 holds, with Niklas's correction.
+
+- **The rule.** It needs no target and fighting does not end it; whoever is stunned, asleep or rooted cannot begin it, and a slow ends as it begins. The waits are the original's: 15, 10, 5, 3 and 1.5 minutes at 30, 35, 40, 45 and 50. It works in a bärsärk's shape too, and the galt's rush at one target stays the galt's.
+- **On the page** key 9 or the button _Charge_, which counts down the run and then the wait; dust at the feet. `?class=lightTank&level=30`.
+- **The player's body** now moves at the share of its speed that the fight gives it, so a stun or a slow on the player will hold it as it holds a foe.
+- **Known gaps.** The foes' bärsärkar do not use it. A load clears its wait.
+
+### WP-2.206 Casting
+
+Nornir, after WP-2.205 (P-066, part E, its core). _Files:_ `apps/nornir/src/game/classes/spells.ts`, `combat/casting.ts`, `combat/`, `animation/`, `src/app/fx/spellTraces.ts`, `src/app/proving/`.
+
+**Done when:** the runristare and the besvärjare have mana and cast their base spells by level and those of the one line they train by its ranks, at the original's damage, cost and time; a step or a stun breaks a cast, and a blow may; _Quick Cast_ is theirs alone, every 15 s; the proving ground has it on a keyboard and a phone; tests; `npm run check` passes.
+
+**Built and signed off 2026-12-27** (Niklas: "Accept as recommended, sign off on WP-2.206, merge and proceed"). D-1275 to D-1283 hold. His corrections are in: base spells and line spells, one version of each that grows, and casters that never strike with the staff.
+
+- **The rule.** A cast needs its target ahead, in sight and within 30 m, and a caster that stands still. It pays its mana as it ends. A blow of a foe of one's own level breaks it with a chance of 65%, and none begins for 3 s; past half the cast it still ends, and the 3 s come after it. Armor and evasion do nothing against a spell.
+- **The spells** (`docs/proposals/P-066-spell-lists.md`). Both have the same base strike; the runristare has a base bolt from 5. Its lines give a heavier strike (_Strikes_), a slowing one (_Binding_) or a heavier bolt (_Bolts_); the besvärjare's _Strikes_ give the draining one. Bolts go 37.5 m and each comes again after 20 s.
+- **On the page** `?class=mage` and `?class=summoner`, or the row _Class_, whose last button changes the line (`?line=strikes`, `binding`, `bolts`): a staff in the hand, spells on 1 to 3, _Quick Cast_ on 4, _Second wind_ on 5; the mana under the health and the cast over the bar. A ring closes before the caster while it casts, and a streak goes to the target.
+- **Measured**, 80 fights a case, alone against one foe of its level that starts 28 m off, bolts first, then the line's strike, and _Quick Cast_ after an interruption:
+
+  | Won of 80, at level 10, 30, 50 | Draug      | Rövare     | Bärsärk    |
+  | ------------------------------ | ---------- | ---------- | ---------- |
+  | Runristare, _Bolts_            | 80, 80, 80 | 80, 80, 80 | 39, 24, 18 |
+  | Runristare, _Strikes_          | 80, 80, 80 | 79, 78, 79 | 25, 23, 17 |
+  | Runristare, _Binding_          | 80, 80, 80 | 80, 80, 80 | 12, 9, 9   |
+  | Besvärjare, _Strikes_          | 80, 80, 80 | 77, 80, 80 | 11, 5, 9   |
+
+  Against a draug or a rövare a fight won takes 9 to 18 s and two fifths to two thirds of the mana. The runristare ends it with 46 to 94% of its health, the besvärjare with 74 to 99%. A bärsärk is too much for either alone; the runristare still lacks its root (part G) and its armor (WP-2.213), the besvärjare its companion (I).
+
+- **Known gaps.** The besvärjare's _Binding_ and _Companion_ have no spell yet. The base strikes of other kinds of magic wait until foes resist them. Wards, own armor, travel and curses are WP-2.213, the archer's shots WP-2.214. No foe casts. A cast has no sound. A load ends a cast and gives the mana back whole.
+
+### WP-2.215 Styles that grow, and blows steadied by training
+
+_D-1282, the melee side: Niklas, 2026-12-27: "they all scale with level. spec level will reduce variance of the hit with melee." After WP-2.206, on the game track, before WP-2.213._
+
+**Built and signed off 2026-12-27** (Niklas: "I accept your decisions and ask you to merge to main; let's go!"). D-1284 holds.
+
+- **Scope.** A style grows with its line, however early it was learned: what it adds, its wound's points, how much it slows a swing, how long it snares or stuns. A blow is drawn from a range by its bearer's training with what it holds, and a base spell's by the training in its school: the maker's 25 to 100% untrained up to 100 to 150% fully trained.
+- **Files.** `src/game/rules/training.ts` (the range), `src/game/classes/guard.ts` (`trainingWith`, `weaponRank`), `styles.ts` (`grownStyle`), `spells.ts` (`schools`), `src/game/combat/weapon.ts`, `src/game/foes/foes.ts`; `tests/training.test.ts`.
+- **Done when.** No style is weaker for having been learned early, the ranges are the maker's at its four points, and those who live by their weapons fight as they did.
+- **Measured** in 80 fights each at levels 10, 30 and 50, with the styles and the chances. The huskarl, the bärsärk and the lönnmördare win all but six of 1,440 against a draug or a rövare, as before, in the same time to within 0.7 s. Against a bärsärk of its own level a huskarl wins 69, 80, 80 (before 74, 80, 80), a bärsärk 73, 76, 80 (72, 76, 80), a lönnmördare 62, 60, 74 (63, 59, 74). Of the casters:
+
+| Fights won of 80, levels 10, 30, 50 | Draug      | Rövare     | Bärsärk    |
+| ----------------------------------- | ---------- | ---------- | ---------- |
+| Runristare, _Bolts_                 | 80, 80, 80 | 80, 80, 80 | 39, 24, 17 |
+| Runristare, _Strikes_               | 80, 80, 80 | 78, 75, 72 | 14, 12, 9  |
+| Runristare, _Binding_               | 80, 80, 80 | 65, 64, 68 | 1, 1, 2    |
+| Besvärjare, _Strikes_               | 80, 80, 80 | 77, 80, 80 | 14, 8, 9   |
+| Besvärjare, _Companion_             | 1, 1, 1    | 1, 2, 1    | 1, 0, 0    |
+| Helare, with a mace                 | 0, 0, 0    | 2, 2, 0    | 0, 0, 0    |
+
+- **Known gaps.** The besvärjare in _Companion_ cannot fight alone before its companion comes (part I), nor the helare before its spells (part F). A runristare in _Binding_ has its wards from WP-2.213 and its roots from part G.
+
+### WP-2.213 The casters' wards, armor, curses and travel
+
+_P-066, part E, the second of its three packages. After WP-2.215, on the game track, before WP-2.214._
+
+**Built and signed off 2026-12-27** (Niklas: "Accept as recommended, sign off on WP-2.213, merge and proceed"). D-1303 to D-1306 hold; the draug of D-1306 is built in WP-2.214, with his word on the page: no line between caster and target, and fewer words.
+
+- **Scope.** The two casters' other spells of part E, one version of each that grows with the level or its line (D-1282): curses on strength and dexterity, the besvärjare's curse on a foe's swing, armor of their own, wards that turn a blow, and the runristare's chant for the road. The staff strikes again (D-1283, as amended): at a foe in reach while nothing is cast, with the range of one untrained. The helare does the same.
+- **Files.** `src/game/classes/charms.ts` (the spells as data), `src/game/combat/charms.ts` (what they lay on fighters, and what a button offers), `casting.ts`, `combat.ts`, `events.ts` (`enchant`, a blow `turned`), `rules/defense.ts` (armor over armor), `rules/swing.ts` (`weakened`), the foes' and the vargs' `observe`, the traces, and the proving ground's bar; `tests/charms.test.ts`.
+- **Done when.** The figures lie within a point of the maker's versions, each spell does what its button says, and a caster who uses them lives longer than one who does not.
+- **Measured** in 80 fights each at levels 10, 30 and 50, from 20 m; "without" has strikes and staff alone, "with" has armor and ward laid on before the fight and curses in it. The draug was met at 28 m in WP-2.206, where it turned home by its day's leash; from 20 m it fights to the end. The runristare in _Bolts_ at level 10 wins fewer against a bärsärk with the charms than without: why was not looked into.
+
+| Fights won of 80, levels 10, 30, 50 | Draug, without | Draug, with | Rövare, without | Rövare, with | Bärsärk, without | Bärsärk, with |
+| ----------------------------------- | -------------- | ----------- | --------------- | ------------ | ---------------- | ------------- |
+| Runristare, _Bolts_                 | 24, 45, 59     | 61, 76, 80  | 79, 79, 80      | 80, 80, 80   | 27, 19, 15       | 19, 44, 52    |
+| Runristare, _Strikes_               | 15, 17, 20     | 42, 69, 76  | 56, 47, 37      | 77, 80, 80   | 9, 8, 7          | 15, 26, 35    |
+| Runristare, _Binding_               | 14, 16, 21     | 59, 80, 80  | 43, 36, 28      | 78, 80, 80   | 2, 1, 3          | 12, 52, 76    |
+| Besvärjare, _Strikes_               | 48, 57, 67     | 67, 80, 80  | 61, 58, 59      | 72, 78, 80   | 12, 7, 7         | 26, 43, 54    |
+| Besvärjare, _Binding_               | 16, 14, 15     | 29, 80, 80  | 50, 43, 31      | 65, 80, 80   | 3, 2, 2          | 8, 35, 45     |
+
+- **Look at.** `proving.html?class=mage&level=30&line=binding`: 7 for the armor, 7 again for the ward, 6 for a curse, 8 for the chant; and `?class=summoner&level=30&line=binding` for the curse on a swing.
+- **Known gaps.** A spell reaches 30 m, and by day a draug keeps within 25 m of its ruin: whoever stands farther off strikes it unpunished (D-1306). Nothing says to the eye that a ward or the armor still lies on one, but for the frame. No foe has these spells. A load ends them. A bolt, a strike or a curse of another kind cannot be resisted yet.
+
+### WP-2.214 The archer's shots, and signs for words
+
+_P-066, part E, the third of its three packages. After WP-2.213, on the game track._
+
+**Built 2026-12-27, signed off 2026-12-28** (Niklas: "I accept: let's sign off and proceed."). D-1340 to D-1343 hold.
+
+- **Scope.** The bågskytt's four shots and its burst of running, one version of each that grows with the bow line or the level (D-1282), by the maker's Hunter page; a draug that follows by day whoever strikes it from beyond its bounds (D-1306); and Niklas's word on the page (2026-12-27): "no line between target and caster ... show damage numbers and maybe icons to show what debuff is hit, but less full sentences."
+- **The shots.** _Shot_ from level 1 (5 s, 42 m, no cost), _Long shot_ from 2 (50 m, weak), _Power shot_ from 3 (6 s, half as much again, breaks a ward), _Close shot_ from 4 (4 s, 20 m); the last three cost 8 vigor. A shot is cast as a spell is: a step loses it, a blow may interrupt it. It strikes as a blow of the bow with the shot's points on top; armor lightens it and a shield may block it.
+- **The bow is not swung.** Up close the bågskytt shoots on or takes its sword (6), with the sword's styles.
+- **Burst of running** from level 9: 40% faster for 20 s, at 50 95% for 50 s; out of combat, every ten minutes, no cost.
+- **The page.** Curses, slows, stuns, wounds, armor, ward and speed are signs, over the struck one as they take hold and in its frame while they last. A style's part of a hit is a number alone. The streak from caster to target is gone; a shot has its arrow's short trail. Buttons, refusals and the swing's line are figures without sentences.
+- **Files.** `src/game/classes/shots.ts`, `charms.ts` (`burst`), `src/game/combat/combat.ts` (`shoots`), `casting.ts`, `src/game/foes/draug.ts`, `src/game/animation/combatDrive.ts`, `src/app/fx/`, `src/app/proving/icons.ts`, `fightHud.ts`, `styleText.ts`; `tests/shots.test.ts`.
+- **Done when.** The figures lie within a tenth of the best version of the maker's, each button does what it says, and the bågskytt can win a fight from range and finish it with the sword.
+- **Measured** in 80 fights each at levels 10, 30 and 50, begun at 20 m; the bågskytt stands still, without a companion, and "sword" draws it at 3 m.
+
+| Fights won of 80, levels 10, 30, 50 | Bow alone  | Bow, then sword |
+| ----------------------------------- | ---------- | --------------- |
+| Draug                               | 55, 59, 61 | 80, 80, 80      |
+| Rövare                              | 78, 79, 79 | 20, 20, 21      |
+| Bärsärk                             | 25, 37, 34 | 47, 67, 62      |
+| Bärsärk, from 40 m                  | 54, 64, 53 | 62, 72, 69      |
+
+The rövare backs off from a sword that does not follow, so its second column says only that the script stood still.
+
+- **Decided**, each as recommended: how the bow's own damage enters a shot (D-1340), what stops an arrow (D-1341), that the bow is not swung (D-1342), and what shots and the burst cost (D-1343).
+- **Left out.** Rapid fire, the elemental and poisoned arrows, the critical shot from hiding (part J), the volley (part H), the companion (part I).
+- **Look at.** `proving.html?class=archer&level=30`: 1 to 4 shoot, 6 changes bow and sword, 8 runs; `?class=mage&level=30&line=binding`: 3, 6 and 7 for the signs.
+- **Known gaps.** Not seen in motion on a GPU or a phone. The damage number shows as the arrow leaves the string, up to 0.2 s before it arrives.
+
+### WP-2.217 The archer up close, and every class with its arms
+
+_By Niklas's word of 2026-12-28: "they can both melee (s/s for scouts, spear 2h for hunters, dw for rangers) and shoot at a distance. Up close they can't fire when they are being hit by melee. We should check all the class archetypes in the proving grounds." After WP-2.214, on the game track, before WP-2.218._
+
+**Built 2026-12-28; signed off 2026-12-28.**
+
+- **No shot under blows.** A melee hit ends a shot, however far it was drawn, and none begins for 3 s after (D-1345).
+- **The spear.** The bågskytt's weapon up close, as the Hunter's: for both hands, by strength and dexterity in halves, with the spear line's sixteen styles, which had no weapon till now. Two shafts and three heads, from specs of our own; it is held as a staff is, and two blows in three are thrusts (D-1344). Key 6 changes bow and spear. The huskarl may carry one too (`&weapon=spear`).
+- **Every class with its arms.** _Class_ on the page, and `?class=`, now give each its own: huskarl sword and shield, bärsärk two axes, runristare and besvärjare a staff, helare mace and shield, bågskytt a bow, lönnmördare sword and dagger. `?weapon=` still overrules it.
+- **Measured** in 80 fights each at levels 10, 30 and 50, begun at 20 m. The bågskytt shoots until the foe is 3 m off, then shoots on, or changes weapon and follows the foe.
+
+| Fights won of 80, levels 10, 30, 50 | Bow alone  | Then the spear | Then a sword |
+| ----------------------------------- | ---------- | -------------- | ------------ |
+| Draug                               | 9, 6, 8    | 76, 77, 78     | 71, 76, 79   |
+| Rövare                              | 19, 17, 22 | 79, 78, 79     | 80, 80, 80   |
+| Bärsärk                             | 4, 3, 7    | 36, 51, 55     | 17, 52, 55   |
+
+- **What each class can be tried for today.** Huskarl and bärsärk: whole, but for the huskarl's stag and the bärsärk's shapes, which only foes take so far (`?shape=` draws one, without its rules). Runristare and besvärjare: strikes, bolts, curses, armor, wards; no root or sleep (part G), no areas (H), no companion (I). Bågskytt: shots, spear, burst; no wolf (I), no hiding (J). Helare: weapon and shield only, until WP-2.218. Lönnmördare: styles only, no hiding (J) and no poison (K).
+- **Files.** `tools/characters/specs/spears.json`, `src/game/items/catalog.ts`, `src/game/rules/numbers.ts`, `src/game/classes/`, `src/game/combat/casting.ts`, `src/game/animation/stateMachine.ts`, `src/app/proving/armory.ts`, `main.ts`; `tests/shots.test.ts`.
+- **Look at.** `proving.html?class=archer&level=30`: let a draug reach you, try to shoot, then press 6; and the _Class_ button through all seven.
+- **Known gaps.** Not seen in motion on a GPU or a phone. No foe carries a spear yet.
+
+### WP-2.218 A weapon's own speed, and the helare's heals
+
+_By Niklas's words of 2026-12-28: "Spear swing speed depends on the actual weapon and the quickness"; "ToA bonuses affect swing speed too"; "The Open DAoC project should also have source implementations of the ruleset". P-066, part F, its first half; the strengthening spells are WP-2.219. On the game track, after WP-2.217._
+
+**Built 2026-12-28; signed off 2026-12-28.**
+
+- **A weapon's own speed** (D-1346). Every weapon found has a speed drawn from its kind's range, a spear 3.9 to 5.4 s; the plain spear swings every 4.7 s. Damage a second stays the same. Gear may take up to 10% off a swing; no item is made with it yet.
+- **Seven heals, one version of each** (D-1282): small, plain and great for one; one for the group; one spread over it, the most hurt first; and two at once, every 10 and 15 min, that cost nothing. Points, mana, times and ranks are straight lines through the versions of the maker's Healer page. Where the page has a base spell and a stronger one of the line for the same use, one button holds both.
+- **The original's rules.** A heal gives a quarter to one and a quarter of its figure, the least rising with the rank in _Healing_. No attribute adds to it; piety gives mana. Half of what is healed goes as anger to each foe that is angry at the healed one. A heal that heals nobody gives half its mana back, one at once its wait.
+- **Resurrection** from level 10: a fallen friend stands up with 10 to 100% of its health by the rank, for half the healer's mana (D-1348), and is sick: 30% less effect for 60 s, for 30 s when it came back whole (D-1349). No heal reaches one who is down.
+- **Whom.** The more hurt of the player and the friend, while the foe stays the target (D-1347).
+- **Page.** The helare's bar: 1 to 4 and 6 to 9; the class now starts with _Healing_ trained. `?friend=` puts the friend beside the player; before, it stood far off.
+- **Sources.** Rules and figures only were read in OpenDAoC (GPL v3); no code or text of it is here.
+- **Measured** in 40 fights each at levels 10, 30 and 50: a huskarl friend and a helare against two foes at once. The helare either strikes with the mace or stands back and heals one at a time.
+
+| Friend fallen of 40, levels 10, 30, 50 | Helare strikes | Helare heals |
+| -------------------------------------- | -------------- | ------------ |
+| Two draugar                            | 24, 20, 12     | 0, 0, 0      |
+| Two bärsärkar                          | 31, 29, 23     | 6, 7, 2      |
+
+- **What the fights show.** Healing keeps the friend up, and the friend alone kills slowly: against two draugar 9, 23 and 32 of the 40 were unfinished after 150 s. Against two bärsärkar the healing pair wins only 3, 8 and 9 of 40, since the healer's anger turns a foe on it. The scripted helare does not strike between heals, step back or use the group's heals.
+- **Files.** `src/game/classes/heals.ts`, `spells.ts`, `src/game/combat/heals.ts`, `casting.ts`, `combat.ts`, `src/game/rules/swing.ts`, `src/game/items/`, `src/game/foes/foes.ts`, `src/app/proving/`; `tests/heals.test.ts`, `tests/rules.test.ts`, `tests/items.test.ts`.
+- **Look at.** `proving.html?class=priest&level=30&friend=huskarl&foes=draug`: heal with 1 to 4, and _Resurrect_ (9) when the friend falls.
+- **Left out.** The besvärjare's giving of its own health, and all strengthening (WP-2.219); a window of the party (part I).
+- **Known gaps.** Not seen in motion on a GPU or a phone.
+
+### WP-2.219 The strengthening spells
+
+_P-066, part F, its second half; on the game track, after WP-2.218 (Niklas, 2026-12-28: "Sign off on WP-2.218, merge to main and proceed")._
+
+**Built 2026-12-28; signed off 2026-12-28.**
+
+- **The helare's base ones**, by the level: armor, strength, constitution and dexterity, for a friend or itself. **Its line's**, by the rank in _Strengthening_: haste and more armor for a friend; for itself alone strength with constitution, more damage a second, and thorns that hurt whoever strikes it. In _Frid_: haste for the whole group, 20 s; and by the level the chant for the road.
+- **Concentration** holds most of them, without mana and without end: 4.4 a level and 1.4 for each point of piety over 50. At level 50 that is 297, and all of them on one friend take 127. They end as their caster falls, and are not felt more than 100 m from it.
+- **The runristare's keen edge**, in _Strikes_ from rank 5: more damage a second for 10 min, for the whole group from rank 33. A second edge on the same fighter counts by half.
+- **The besvärjare** gives a friend its own health in _Binding_ from rank 11: twice what it loses. In _Companion_ from rank 23 it raises the fallen with a tenth of their health.
+- **The figures** are straight lines through the versions of the maker's pages, within 5% or a point; the ends of the buffs, the concentration and the edge's share by the swing are OpenDAoC's. Each is one version that grows (D-1282).
+- **What they change**: blows, chances to evade and parry, armor, full health, swing speed, the time of a cast.
+- **Page.** _Buffs_ (0) gives what is wanting, one after another, the friend first (D-1355); it shows the concentration in use. The minus key casts the group's haste in a fight and the travel chant outside one. A sign counts what strengthens a fighter.
+- **Measured** in 40 fights each: a huskarl friend and a helare against two foes at night. The helare gives what it has before the fight and then heals.
+
+| Won of 40, levels 10, 30, 50 | No buffs   | Base ones, trained in _Healing_ | All, trained in _Strengthening_ |
+| ---------------------------- | ---------- | ------------------------------- | ------------------------------- |
+| Two draugar                  | 15, 16, 20 | 21, 25, 35                      | 17, 25, 38                      |
+| Two bärsärkar                | 1, 0, 1    | 4, 3, 7                         | 1, 8, 14                        |
+
+- **Files.** `src/game/classes/strengths.ts`, `heals.ts`, `spells.ts`, `src/game/combat/strengths.ts`, `charms.ts`, `combat.ts`, `casting.ts`, `src/game/foes/foes.ts`, `src/app/proving/`; `tests/strengths.test.ts`.
+- **Look at.** `proving.html?class=priest&level=30&line=strengthening&friend=huskarl`: press 0 and stand still. `?class=mage&level=35&line=strikes&friend=huskarl`: 0 for the edge on both.
+- **Left out.** The group's resistances, until there are resistances; choosing one buff for one friend, until there is a group window (P-070).
+- **Known gaps.** Not seen in motion on a GPU or a phone.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
@@ -3839,13 +4185,48 @@ World track, after WP-2.200 (D-1251, D-1252). Quays and jetties for ports on the
 
 World track, after WP-2.201 (D-1250). The other pile villages, the settlements in deep or open water moved to dry land, and the ends of their roads. The black wedges on cliffs beside tall falls go with it (D-1253), so that both share one `GENERATOR_VERSION`. The graph's and the contract's digests move, with Niklas's approval of 2026-12-26 for the move of settlements. Ports whose shore lies out of their reach are founded at their water, so that they get a harbor (D-1259).
 
+**Status 2026-12-27: signed off** on headless evidence (world version 44). A stage after the global pass (`src/world/settlements/ashore.ts`, `ashoreGraph.ts`, `src/world/open/foundAshore.ts`) reads the drawn shore round every settlement near water, before the water is planned and the roads aligned. The coarse graph is the same as before, so the contract's digests hold.
+
+- **Measured.** Seed 1983, of 14,811 settlements: 117 moved to dry land (median 1.1 km, at most 5.0), 24 ports to their water (median 2.5 km, at most 7.8) and 19 stand on piles, Salreiberg with them. Seed 4, of 13,878: 86, 47 and 32, and two find no place. No other settlement moved, and nothing but the place and the mark changed at those that did.
+- **Harbors.** 19 of the 20 grown ports of seed 1983 have one (7 before), and 36 of the 41 of seed 4 (7 before).
+- **Road ends.** Roads that end in water fell from 35 to 9 on seed 1983 and from 37 to 6 on seed 4, tracks from 176 to 16 and from 136 to 13. None of the roads left ends at a settlement: they are forks on the coarse grid.
+- **Falls: left open.** The black wedges (D-1253) stay. Their cause is known now: where a river comes out over a valley's wall, `channelSection.ts` holds its banks up as a table that follows the fall's face and ends at the foot's own cross-section, and the gorge's cut stops at a flat plane at the foot. A cure that let the raised ground go down as a hillside took the tables away but looked worse beside the tallest fall and others, so it is not in.
+- **Cost.** The stage took 180 s of a new world's build on seed 1983 and 206 s on seed 4 (lavapipe); it takes 32 and 39 s since it reads squares of ground instead of whole tiles.
+- **Roads and the sea.** A pile village's landing lies on the land its road comes by, and no road or path is laid under the sea (`underSea`, alignment version 12). Within 3 km of the moved settlements 41 km of road lay under water on seed 1983 and 73 km on seed 4; none does now. Where the coarse world has land and the drawn one sea, a road now has a gap.
+- **Walls round nothing.** A harbor draws a town's wall out to the shore, and at Stihaa, and at Gruthur before its roads are aligned, over a stream and round the empty bank behind it (seed 1983). Such a loop is left out; no other recorded plan of the two seeds changed. Two older towns without a harbor, Bonlaurby (1983) and Loruvovo (4), have an empty tenth inside their walls and keep it.
+- **Left.** Ports of the ward planner's styles are founded at their water but have no harbor until their styles have kits. One door of Geilstad (seed 1983) opens on a way that brushes a rail, and a walker stops 2.7 m before it. Where a coastal road has a gap in the sea, neither a ferry nor a ford carries it over (D-1287).
+
+### WP-2.216 The black wedges beside tall falls
+
+World track, unscheduled (D-1289). First a cover: rock models along the wedge's edge, or the wedge hidden by the fall's own cliff, which leaves the ground and every stored world as they are. The cut's exact end in `channelSection.ts` only if that falls short, with a new `GENERATOR_VERSION`. _Done when_ no wedge or cleft shows beside the tall falls of the review places on seeds 1983 and 4, from the ground and from the air, and no fall looks worse than before.
+
 ### WP-2.209 Earthen courts: the houses
 
 World track, after WP-2.202 (P-069, D-1263, D-1264). The first half of the earthen kit in `tools/settlementKit/`, a second GLB in `assets/kits/`, and what the house grammar lacks: courts, roof terraces and domes. _Done when_ Niklas approves the look from pictures of a street of houses on a stage, before any town is planned with it, and the northern houses are the same byte for byte.
 
+**Built and signed off 2026-12-27** (Niklas: "They look great. Signing off."; D-1268, D-1307, D-1308). The general look was approved after the first round. `src/data/settlements/earthen-courts.*.json` and `assets/kits/earthen-courts.glb` (44 parts, 0.8 MB) are a second pack that no style chooses. The grammar has courts, terraces with a stair, and domes, each asked for by the pack's data. The second round adds:
+
+- **A worn, dusty surface** (`workers/earthKit.ts`, `render/world/city/earthMaterial.ts`, `world/settlements/grown/weathering.ts`): five tiles baked by code and per-vertex wear, more or less of it by the house's wealth, state and seed. A phone gets smaller tiles without relief (`earthTexels`).
+- **Ladders** (`composeLadders.ts`) to roofs without a stair and from terrace to terrace, walked on a hidden flight of floors, since no body climbs.
+- **Open courts**: an arch or a plain gap without leaves, low walls, and gates that stand open.
+- **Ruins** (`composeRuin.ts`): melted stumps and heaps, with solids to match.
+
+The northern GLB, houses, solids, plans and pictures are unchanged. In tests a body walks from the street through the gate and into open courts, up the stair and the ladders and down again, and into ruins. `PACK=earthen-courts` with `tools/grownKit.preview.ts` renders the street and what stands behind it (`SHOTS=wall,door,corner,ladder,open,row,ruin,burnt`).
+
+- **Left.** No rooms behind the doors. The cost of the surface is measured on a software renderer only. The pack's layout is the northern one with narrower lanes and other plots, for WP-2.210 to replace.
+
 ### WP-2.210 Earthen courts: the towns
 
-World track, after WP-2.209. Lanes, a market, granaries and walls; the pack serves the Arid and Mediterranean styles. _Done when_ a hamlet, a village, a town and a city of it stand on seeds 3 and 4, every door can be reached, and northern plans are unchanged.
+World track, after WP-2.209. Lanes, a market, granaries and walls; the pack serves the Arid and Mediterranean styles.
+
+- **The ground to match** (Niklas, 2026-12-27: "We will need ground cover and ground/terrain textures to match, as it looks like a weird contrast at presetn"). The stage of WP-2.209 has a bare floor of one color. The world has painted sand and dirt and dry tufts, bushes and stones; the package draws the houses on that ground first, then brings the two together: lanes and squares of trodden earth, dust drifted against the walls, the same tone in the plaster's foot and the ground beside it, and dry cover along walls and in corners.
+
+- **First half, built** (2026-12-28, merged behind the switch). The houses stand on the world's ground behind a switch (now `CityLayer.earthen`; `EARTHEN=1` in `tools/render.preview.ts`, `PACK=earthen-courts SET=ground` in `tools/grownShots.preview.ts` for the cameras; `?earthen` in the browser). One dust per settlement, from its own ground, over lanes, squares, yards, court floors, walls' feet and drifts; dry cover from the plan.
+- **Two kits at once, built** (2026-12-28, merged behind the switch). `GrownLayer` holds a kit per pack, each loaded with the first settlement that needs it, so a northern and an earthen settlement in view together draw with their own parts, material and textures (`BESIDE=earthen-courts` in `tools/grownKit.preview.ts`). `?earthen` switches the pack on in the browser. Dust on the ground and at walls' feet takes level ground's light, drifts are rounder, and the plan's stones take the dust's color.
+- **The town layouts, built** (signed off 2026-12-28, behind the switch; D-1309, D-1310, D-1356). A web of narrow bent lanes with dead ends, houses wall to wall round courts, a market with stalls, granaries, wells and cisterns; loose hamlets and villages. A town wall of earth with gates round every city and half of the towns; retaining walls of mud. Palms and thorn trees in courts and by water. `earthenAt` (`grown/dryLands.ts`) chooses the pack by style, biome and moisture, behind `EARTHEN_BY_DEFAULT`, which stays off until sign-off. No road near an earthen town is paved. `PACK=earthen-courts tools/grownWalk.preview.ts` walks to every door, court, stair and ladder; `SET=town` in `tools/grownShots.preview.ts` lays out the cameras. No walk on top of the wall. Seed 4 has no city in the dry lands.
+- **Left.** Two doors and a ladder no walk reaches, of some 3,200 and 2,700 doors (Kel's guildhall, a farmhouse in Cobrebano). A city's open ground (D-1357). A town's middle shows grass until its ground tile has loaded. A savanna settlement can stand in dense forest (Shularashtai on seed 3), which the biome does not tell.
+
+_Done when_ house and ground read as one place at eye height, with pictures in the world itself, and a hamlet, a village, a town and a city of it stand on seeds 3 and 4, every door can be reached, and northern plans are unchanged.
 
 ### WP-2.211 Style regions and mixed borders
 

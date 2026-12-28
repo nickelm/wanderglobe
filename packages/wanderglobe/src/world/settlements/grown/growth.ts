@@ -6,9 +6,10 @@
  */
 import { openLane } from './lanes';
 import { layLots, partLot } from './lots';
-import { quarterAt, TOWNLY } from './town';
+import { plotRule, quarterAt, TOWNLY } from './town';
 import type { Town } from './town';
 import { beside } from './lots';
+import { web } from './streets';
 
 /** Fronts taken up by now that a household can live on. */
 export function housed(t: Town): number {
@@ -29,7 +30,7 @@ export function settle(t: Town, want: number): number {
   if (want <= 0) return 0;
   got += partOld(t, Math.ceil(want * 0.45));
   const small = t.people < 420;
-  const wait = small ? 80 : 16;
+  const wait = web(t)?.wait ?? (small ? 80 : 16);
   const step = 22;
   const most = 3.2 * t.ground.radius + 200;
   for (let limit = 30; limit < most && got < want; limit += step) {
@@ -50,7 +51,7 @@ function share(t: Town, want: number): number {
   let got = 0;
   const wide = t.lots.filter((l) => !l.gone && l.use === 'house' && l.kind !== 'homes');
   wide.sort((a, b) => a.net - b.net || a.index - b.index);
-  const least = 2.05 * t.pack.layout.plots.homes.frontage[0];
+  const least = 2.05 * plotRule(t, 'homes').frontage[0];
   for (const l of wide) {
     if (got >= want) break;
     if (l.a1 - l.a0 >= least) got += partLot(t, l, 'homes');

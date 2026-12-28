@@ -51,7 +51,7 @@ import type { PlanetLighting } from '../lighting/planetLighting';
 import type { LandShading } from '../terrain/landShading';
 import type { GrownRanges } from './kitCells';
 import { plantModel, slotColors } from './kitProps';
-import type { KitLibrary } from './kitProps';
+import { KitLibrary } from './kitProps';
 
 const F = IMPOSTOR_FRAMES;
 const CELL_TEXELS = IMPOSTOR_CELL;
@@ -333,7 +333,12 @@ export interface ImpostorPlan {
   /** Planet-centered point its instances count from (m), and how far they lie from it. */
   origin: Readonly<Vec3d>;
   reach: number;
+  /** The kit its props are of. */
+  kit: KitLibrary;
 }
+
+/** A kind of impostor: a plant's model, or a part and its kit's id. */
+const kindOf = (part: string, kit: KitLibrary): string => plantModel(part) ?? `${part} ${kit.id}`;
 
 /** The impostors of every plan, from one atlas that is baked anew when a new kind appears. */
 export class KitImpostors {
@@ -346,13 +351,13 @@ export class KitImpostors {
   private atlas: ImpostorAtlas | null = null;
   private materials: { plants: MeshBasicNodeMaterial; props: MeshBasicNodeMaterial } | null = null;
   private readonly plans = new Map<number, { p: ImpostorPlan; meshes: Mesh[]; made: boolean }>();
-  private version = -1;
+  /** The kits met, by id, and their versions when their kinds were chosen. */
+  private readonly kits = new Map<string, { kit: KitLibrary; version: number }>();
 
   constructor(
     private readonly lighting: PlanetLighting,
     private readonly climate: ClimateTexture,
     private readonly land: LandShading,
-    private readonly kit: KitLibrary,
     ranges: GrownRanges,
   ) {
     this.setRanges(ranges);
@@ -372,10 +377,10 @@ export class KitImpostors {
   }
 
   /** What is drawn as an impostor: plants, and parts of 1.4 m and more that the kit drops far off. */
-  private wants(part: string): boolean {
+  private wants(part: string, kit: KitLibrary): boolean {
     if (plantModel(part)) return true;
-    if (!this.kit.has(part) || this.kit.mesh(part, 2)) return false;
-    const m = this.kit.mesh(part, 0);
+    if (!kit.has(part) || kit.mesh(part, 2)) return false;
+    const m = kit.mesh(part, 0);
     return m !== null && impostorBounds(impostorSource(m, null)).radius > 1.4;
   }
 
@@ -392,27 +397,33 @@ export class KitImpostors {
 
   /** Starts a bake when a plan has a kind the atlas lacks, or the kit has changed. */
   private collect(): void {
-    if (this.version !== this.kit.version) {
-      this.version = this.kit.version;
-      this.kinds = [];
+    for (const { p } of this.plans.values())
+      if (!this.kits.has(p.kit.id)) this.kits.set(p.kit.id, { kit: p.kit, version: -1 });
+    // The kinds of a kit that has changed are chosen anew.
+    const anew = new Set<string>();
+    for (const [id, k] of this.kits) {
+      if (k.version !== k.kit.version) anew.add(id);
+      k.version = k.kit.version;
     }
-    const kinds = new Set(this.kinds);
+    const kept = this.kinds.filter((k) => !anew.has(k.split(' ')[1] ?? '\n'));
+    const kinds = new Set(kept);
     const tried = new Map<string, boolean>();
     for (const { p } of this.plans.values())
       for (const { part } of p.plan.grown.props) {
-        const kind = plantModel(part) ?? part;
-        if (!tried.has(kind)) tried.set(kind, this.wants(part));
+        const kind = kindOf(part, p.kit);
+        if (!tried.has(kind)) tried.set(kind, this.wants(part, p.kit));
         if (tried.get(kind)) kinds.add(kind);
       }
-    if (kinds.size === this.kinds.length) return;
+    if (kinds.size === kept.length && kept.length === this.kinds.length) return;
     this.kinds = [...kinds].sort();
+    if (!this.kinds.length) return;
     const tint = slotColors({});
     this.bake = new ImpostorBake(
-      this.kinds.map((k) =>
-        MODEL_SPECS[k]
-          ? impostorSource(this.kit.mesh(plantName(k), 0)!, null)
-          : impostorSource(this.kit.mesh(k, 0)!, tint),
-      ),
+      this.kinds.map((k) => {
+        const [part, id] = k.split(' ') as [string, string | undefined];
+        if (id === undefined) return impostorSource(plants.mesh(plantName(k), 0)!, null);
+        return impostorSource(this.kits.get(id)!.kit.mesh(part, 0)!, tint);
+      }),
     );
   }
 
@@ -489,11 +500,11 @@ export class KitImpostors {
   }
 
   private place(s: { p: ImpostorPlan; meshes: Mesh[] }): void {
-    const { plan, frame, origin } = s.p;
+    const { plan, frame, origin, kit } = s.p;
     const rows = { plants: [] as number[], props: [] as number[] };
     for (const p of plan.grown.props) {
       const plant = plantModel(p.part);
-      const layer = this.kinds.indexOf(plant ?? p.part);
+      const layer = this.kinds.indexOf(kindOf(p.part, kit));
       if (layer < 0) continue;
       const up = frame.toSphere(p.x, p.y);
       const at = planPoint(frame, p.x, p.y, 0);
@@ -558,6 +569,9 @@ export class KitImpostors {
     this.bake = null;
   }
 }
+
+/** The plants, which are of no kit. */
+const plants = new KitLibrary();
 
 const plantName = (model: string) =>
   model.replace(/^(tree)-/, '$1:').replace(/^(cover|prop)-/, 'plant:');

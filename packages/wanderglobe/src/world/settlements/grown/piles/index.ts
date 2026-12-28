@@ -1,5 +1,5 @@
 /**
- * A village on piles over the water (P-068): the plan a settlement of `PILE_SITES` gets in place of
+ * A village on piles over the water (P-068): the plan a settlement with `piles` gets in place of
  * streets and terraces. A walkway leaves the nearest shore and leads out to the platform of the
  * hall, where the side walkways meet; every house stands on a platform of its own, and the
  * walkways end in landings with steps down into the water.
@@ -46,6 +46,7 @@ import type {
 } from '../types';
 import { LAYOUT, nearestShore, PileLayout, Rows, swinging } from './layout';
 import type { Placed, Stand, Walk } from './layout';
+import { pileHouses, pileScale } from './sites';
 
 /** How a village on piles is built (m); tuning values. */
 export const VILLAGE = {
@@ -59,9 +60,6 @@ export const VILLAGE = {
   dry: 0.05,
   /** The steps' foot under the lowest water: deeper than a swimmer's feet hang. */
   steps: 1.35,
-  /** People to a house, and the most and least houses. */
-  household: 11.6,
-  houses: [6, 60] as const,
   /** A lantern on a walkway every so many meters. */
   lantern: 30,
 } as const;
@@ -80,6 +78,9 @@ const FURNITURE: ReadonlySet<string> = new Set([
 
 /** What is built after the hall, the first nearest to it; then homes and stores by share. */
 const FIRST: readonly HouseType[] = ['inn', 'shrine', 'shop', 'workshop', 'storehouse'];
+/** A hamlet of so few houses has no hall, and no more to it than a store and homes. */
+const HAMLET = 10;
+const FEW: readonly HouseType[] = ['storehouse'];
 const REST: readonly [HouseType, number][] = [
   ['cottage', 0.66],
   ['townhouse', 0.12],
@@ -100,8 +101,10 @@ export function growOnPiles(
   const stream = (name: string): Rng =>
     rng(seed, `settlements/grown/piles/${name}`).fork(input.key);
   const bed = (x: number, y: number): number => patchHeight(patch, x, y);
-  const high = patch.highWater ?? 0;
-  const past = told ?? pastOf(input, patch, seed);
+  const lake = lakeUnder(patch);
+  const high = lake ?? patch.highWater ?? 0;
+  const low = lake ?? -high;
+  const past = told ?? pastOf(input, patch, seed, lake !== null);
   const kit = kitOf(pack);
 
   const decking = new Decking(bed, high + VILLAGE.over);
@@ -111,11 +114,19 @@ export function growOnPiles(
   const draw = stream('houses');
 
   // The hall first: its platform is the middle of the village.
-  const hallBuilt = house(pack, 'hall', draw.fork('hall'), past, decking.level('platform'));
+  const most = pileHouses(input.population);
+  const small = most < HAMLET;
+  const hallBuilt = house(
+    pack,
+    small ? 'townhouse' : 'hall',
+    draw.fork('hall'),
+    past,
+    decking.level('platform'),
+  );
   const hall = composeHouse(hallBuilt, pack, kit, past.stone);
   const { out, ends, square } = walkways(input, patch, l, lay, standOf(hall), high);
   Object.assign(hallBuilt, out);
-  const lowest = -high - VILLAGE.steps;
+  const lowest = low - VILLAGE.steps;
   for (const e of ends) l.landing(e.walk, e.dx, e.dy, e.side, lowest);
 
   const houses: House[] = [{ ...hallBuilt }];
@@ -124,14 +135,9 @@ export function growOnPiles(
   const wet = (x: number, y: number): boolean =>
     patchWater(patch, x, y) && bed(x, y) < high - VILLAGE.dry;
   const rows = new Rows(l, wet, stream('rows'));
-  const { houses: bounds } = VILLAGE;
-  const most = Math.max(
-    bounds[0],
-    Math.min(bounds[1], Math.round(input.population / VILLAGE.household)),
-  );
   for (let k = 1; k < most; k++) {
     const r = draw.fork(`house-${k}`);
-    const type = FIRST[k - 1] ?? pick(REST, r);
+    const type = (small ? FEW : FIRST)[k - 1] ?? pick(REST, r);
     const h = house(pack, type, r, past, decking.level('platform'));
     const b = composeHouse(h, pack, kit, past.stone);
     const p = rows.place(standOf(b));
@@ -144,7 +150,7 @@ export function growOnPiles(
   decking.rails((d) => d.kind === 'walk' || d.kind === 'bend' || d === square.deck);
 
   // The records every reader of a settlement knows.
-  const names = nameWalks(l.walks, placed, houses, past);
+  const names = nameWalks(l.walks, placed, houses, past, lake !== null);
   const grownStreets = l.walks.map((w, k): GrownStreet => {
     const z: number[] = [];
     for (let i = 0; i < w.points.length; i += 2)
@@ -258,7 +264,7 @@ export function growOnPiles(
       walk: { nodes: new Float32Array(0), links: new Uint32Array(0), areas: [] },
       hearths: [],
       lanterns: [],
-      piles: { ...work, highWater: high, lowWater: -high, boats: [] },
+      piles: { ...work, highWater: high, lowWater: low, boats: [] },
     },
   };
 
@@ -329,8 +335,14 @@ function walkways(
 } {
   const { decking } = l;
   const bed = (x: number, y: number): number => patchHeight(patch, x, y);
-  const shore = nearestShore(patch, 0, 0, high + VILLAGE.dry, VILLAGE.shore);
+  const dry = high + VILLAGE.dry;
+  // The shore its road ends on, or the nearest.
+  const [sx, sy] = input.landing ?? [0, 0];
+  const shore =
+    nearestShore(patch, sx, sy, dry, VILLAGE.shore) ?? nearestShore(patch, 0, 0, dry, 0);
   if (!shore) throw new Error(`${input.key}: no shore within reach of its piles`);
+  const k = pileScale(input.population);
+  const before = Math.min(LAYOUT.before * k, 0.5 * exact.hypot(shore.x, shore.y));
   // The court before the hall lies at the plan's middle, open to the shore; +v leads out to sea.
   const far = exact.hypot(shore.x, shore.y);
   const v: [number, number] = [-shore.x / far, -shore.y / far];
@@ -353,11 +365,11 @@ function walkways(
   let start = far;
   while (start > 40 && bed(-v[0] * start, -v[1] * start) > high + VILLAGE.dry) start -= 0.25;
   const from: [number, number] = [-v[0] * start, -v[1] * start];
-  const before = at(0, front - LAYOUT.before);
-  const main = [...swinging(from, before, r), ...edge, 0, 0];
+  const crossing = at(0, front - before);
+  const main = [...swinging(from, crossing, r), ...edge, 0, 0];
   // Between the crossing and the hall the way is straight, with one joint.
   const n = main.length;
-  main.splice(n - 4, 0, ...at(0, front - 0.5 * LAYOUT.before));
+  main.splice(n - 4, 0, ...at(0, front - 0.5 * before));
   const arc = arcs(main);
   const cross = arc[arc.length - 4]!;
   const mainWalk = l.walk(
@@ -365,7 +377,7 @@ function walkways(
       kind: 'main',
       points: main,
       halfWidth: LAYOUT.main,
-      from: cross - 42,
+      from: cross - 42 * k,
       to: arc[arc.length - 2]! - 5,
     },
     0,
@@ -407,7 +419,7 @@ function walkways(
     const o = onLine(points, own, total);
     ends.push({ walk, dx: o.tx, dy: o.ty, side: r.chance(0.5) ? 1 : -1 });
   };
-  const long = (m: number): number => m * r.range(0.92, 1.08);
+  const long = (m: number): number => m * k * r.range(0.92, 1.08);
   /** A little forward or back of straight across. */
   const slant = (m: number): number => m * r.range(-0.12, 0.2);
   let reach = long(LAYOUT.arms);
@@ -418,9 +430,10 @@ function walkways(
   reach = long(LAYOUT.onward);
   const past = u1 - LAYOUT.passage / 2;
   side('onward', [turn], at(past, back - lap), at(past + slant(reach), back + reach));
-  for (const s of [-1, 1]) {
+  // A hamlet has no walkway across.
+  for (const s of pileHouses(input.population) < HAMLET ? [] : [-1, 1]) {
     reach = long(LAYOUT.across);
-    side('across', [], before, at(s * reach, front - LAYOUT.before + slant(reach)));
+    side('across', [], crossing, at(s * reach, front - before + slant(reach)));
   }
   const court = [
     ...at(u0 + 0.6, LAYOUT.side),
@@ -549,16 +562,48 @@ function pick(list: readonly [HouseType, number][], r: Rng): HouseType {
   return list[0]![0];
 }
 
+/**
+ * The level of the lake the village stands in (m), or null in the sea. The first dry ground out from
+ * its middle tells: a lake's shore lies at the lake's level or over it, the sea's near the sea.
+ */
+function lakeUnder(p: GroundPatch): number | null {
+  const { nx, ny, lakeLevel: lake, highWater: high = 0 } = p;
+  if (lake === undefined) return null;
+  const mid = Math.round(-p.y0 / p.cell) * nx + Math.round(-p.x0 / p.cell);
+  if (p.height[mid]! > high) return lake;
+  const seen = new Uint8Array(nx * ny);
+  const queue = [mid];
+  seen[mid] = 1;
+  for (let q = 0; q < queue.length; q++) {
+    const c = queue[q]!;
+    const i = c % nx;
+    for (const o of [i > 0 ? -1 : 0, i + 1 < nx ? 1 : 0, -nx, nx]) {
+      const m = c + o;
+      if (o === 0 || m < 0 || m >= nx * ny || seen[m]) continue;
+      seen[m] = 1;
+      if (p.water[m]) queue.push(m);
+      else if (p.height[m]! < lake - 0.1) return null;
+    }
+  }
+  return lake;
+}
+
 // ---- What is told of it -------------------------------------------------------------------------
 
 /** The engine's own past, its founding the one reason to build here. */
-function pastOf(input: SettlementInput, patch: GroundPatch, seed: WorldSeed): SettlementPast {
+function pastOf(
+  input: SettlementInput,
+  patch: GroundPatch,
+  seed: WorldSeed,
+  lake: boolean,
+): SettlementPast {
   const p = defaultPast(input, patch, seed);
   return {
     ...p,
     founding: 'cove',
-    because:
-      'Fishers drove the first piles here, over a shoal too far out to walk to at low water.',
+    because: lake
+      ? 'Fishers drove the first piles here, over the shallows of the lake.'
+      : 'Fishers drove the first piles here, over a shoal too far out to walk to at low water.',
     trades: fishers(p.trades),
     events: p.events.filter((e) => !FOREIGN.has(e.kind)),
   };
@@ -580,6 +625,7 @@ function nameWalks(
   placed: readonly (Placed | null)[],
   houses: readonly House[],
   past: SettlementPast,
+  lake: boolean,
 ): { name: string; reason: string }[] {
   const used = new Set<string>();
   return walks.map((w, k) => {
@@ -588,7 +634,13 @@ function nameWalks(
     const [fx, fy] = w.points.slice(-2) as [number, number];
     const options: [string, string][] = [
       ...(w.kind === 'main' ? [['the Long Walk', 'it runs from the shore to the hall']] : []),
-      ...(w.kind === 'onward' ? [['Seaward Walk', 'it leads on past the hall, out to sea']] : []),
+      ...(w.kind === 'onward'
+        ? [
+            lake
+              ? ['Lakeward Walk', 'it leads on past the hall, out over the lake']
+              : ['Seaward Walk', 'it leads on past the hall, out to sea'],
+          ]
+        : []),
       ...(has('shrine') ? [['Shrine Walk', 'the shrine stands on it']] : []),
       ...(has('inn') ? [['Inn Walk', 'the inn stands on it']] : []),
       ...(on.some((h) => h.trade === 'ships')

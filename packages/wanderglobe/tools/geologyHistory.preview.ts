@@ -435,7 +435,7 @@ it('geological history and the rock function', async () => {
       lith = cm.lithology;
       prov = cm.province;
     } else {
-      const { global } = await previewWorld(gpu!, params, COARSE_RESOLUTION, gres);
+      const { global } = await previewWorld(gpu!, params, COARSE_RESOLUTION, gres, built.graph);
       n = global.n;
       heights = global.height;
       lith = global.finish.lithology!;

@@ -16,12 +16,13 @@ import { SettlementFrame } from '../src/world/settlements/frame';
 import { growSettlement } from '../src/world/settlements/grown';
 import { groundOperators } from '../src/world/settlements/grown/groundOps';
 import { patchHeight } from '../src/world/settlements/grown/groundPatch';
-import { packForStyle } from '../src/world/settlements/grown/packs';
-import { PILE_SITES, pileSite } from '../src/world/settlements/grown/piles/sites';
+import { packFor, packForStyle } from '../src/world/settlements/grown/packs';
+import { onPiles } from '../src/world/settlements/grown/piles/sites';
+import { Style } from '../src/world/settlements/types';
 import { MASK_CELL, packPlan } from '../src/world/settlements/pack';
 import { deckAt, PILES, pileTimbers } from '../src/world/structures/piles';
 import type { Deck } from '../src/world/structures/piles';
-import { bay, place, recorded } from './grownSites';
+import { recorded } from './grownSites';
 
 const R = 500_000;
 const site = recorded(1385);
@@ -41,20 +42,28 @@ function on(d: Deck, u: number, v: number, out = 0): [number, number] {
   return [d.x + a * c - b * s, d.y + a * s + b * c];
 }
 
-describe('the list of pile sites', () => {
-  it('holds Salreiberg alone', () => {
-    expect(PILE_SITES).toHaveLength(1);
-    expect(pileSite(site.input)).not.toBeNull();
-    for (const id of [69, 386, 840]) expect(pileSite(recorded(id).input)).toBeNull();
-  });
-
-  it('knows it by its key and its place, so that no other world has it', () => {
-    expect(pileSite({ ...site.input, center: [0, 0.6, 0.8] })).toBeNull();
-    expect(pileSite({ ...site.input, key: 's1386' })).toBeNull();
-    const other = place('s1385', 350, bay());
-    expect(growSettlement(other.input, other.patch, 1983, pack, { radius: R }).grown.piles).toBe(
+describe('who stands on piles', () => {
+  it('is said by the settlement itself, and by nothing else of it', () => {
+    expect(onPiles(site.input)).toBe(true);
+    for (const id of [69, 386, 840]) expect(onPiles(recorded(id).input)).toBe(false);
+    const { piles: _p, ...dry } = site.input;
+    expect(growSettlement(dry, site.patch, site.seed, pack, { radius: R }).grown.piles).toBe(
       undefined,
     );
+  });
+
+  it('is a village as any other where the ground turns out dry', () => {
+    const patch = { ...site.patch, water: site.patch.water.map(() => 0) as Uint8Array };
+    const p = growSettlement(site.input, patch, site.seed, pack, { radius: R });
+    expect(p.grown.piles).toBe(undefined);
+    expect(p.grown.houses.length).toBeGreaterThan(10);
+  });
+
+  it('is built of timber in every style, and leaves the others their planner', () => {
+    for (const style of [Style.Mediterranean, Style.Arid, Style.Tropical]) {
+      expect(packFor({ style })).toBeNull();
+      expect(packFor({ style, piles: true })).toBe(pack);
+    }
   });
 });
 

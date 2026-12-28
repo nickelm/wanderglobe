@@ -7,6 +7,10 @@
  *        KIT=0 (boxes only), PARTS=a,b (the sheet's parts),
  *        SITE=<dir>/<n> (a recorded site of tools/grownSites.preview.ts: grows it and shoots its main
  *        street, `street`, `streetnight` in the evening, `streetmidnight`, and `far` in place of the stage town),
+ *        PACK=earthen-courts (another pack: one street of all its house types on bare earth, with
+ *        people of 1.8 m; SHOTS=street,streetlow,roof,rooflow,above,abovelow,court,courtlow),
+ *        BESIDE=earthen-courts (another pack's street 195 m south of the town; SHOTS=both,bothlow;
+ *        TOWN=0 leaves the town out),
  *        SCARS=1 (a late fire, siege and decline), also `gate`, `breach`, `burnt`, `empty` and `inn`,
  *        EYES=name:x,y,up,x,y,up;… (more views, named in SHOTS), OUT (tools/out/kit)
  *
@@ -24,7 +28,17 @@ import { PACKS } from '../src/world/settlements/grown/packs';
 import type { GrownPlan, Prop } from '../src/world/settlements/grown/types';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
-import { KitStage, planOfParts, readKit, record, roll, stageTown } from './grownKit.scene';
+import {
+  BEHIND,
+  KitStage,
+  planOfParts,
+  planPoint,
+  readKit,
+  record,
+  roll,
+  stageStreet,
+  stageTown,
+} from './grownKit.scene';
 import { scarred } from './grownScars';
 import { loadSite } from './grownSites';
 import { encodePng } from './png';
@@ -51,6 +65,110 @@ const TOWN: Record<string, Shot> = {
   vista: { sun: [30, 235], from: [-260, -210, 60], to: [0, 0, 4], fov: 45 },
   smoke: { sun: [30, 235], from: [-90, -80, 26], to: [0, 0, 6], fov: 50, run: 14 },
 };
+
+const PACK = process.env.PACK ?? 'medieval-north';
+const NOON: [number, number] = [42, 215];
+const LOW: [number, number] = [11, 255];
+
+/** Views of a pack's one street, and where people stand in it. */
+function streetShots(plan: GrownPlan): { shots: typeof TOWN; people: number[] } {
+  const manifest = readKit(PACK)?.manifest ?? null;
+  const people: number[] = [];
+  const shots: typeof TOWN = {};
+  const both = (name: string, shot: Omit<Shot, 'sun'>) => {
+    shots[name] = { sun: NOON, ...shot };
+    shots[`${name}low`] = { sun: LOW, ...shot };
+  };
+  const spot = (h: GrownPlan['grown']['houses'][number], p: readonly number[]) => {
+    const [x, y] = planPoint(h, p[0]!, p[2]!);
+    return [x, y, h.floorZ + p[1]!] as [number, number, number];
+  };
+  /** A view's point: its height over the plain. */
+  const over = ([x, y, z]: [number, number, number], up = 0) =>
+    [x, y, z + up - roll(x, y)] as [number, number, number];
+  // From near by: a wall, a door, a corner, a ladder, and what stands behind the street.
+  for (const h of plan.grown.houses) {
+    const b = composeHouse(h, PACKS[PACK]!, manifest, plan.grown.past.stone);
+    const behind = h.y > BEHIND && h.y < BEHIND + 20 && h.x < 150;
+    const near = (name: string, from: readonly number[], to: readonly number[], fov = 50) => {
+      if (!shots[name]) both(name, { from: over(spot(h, from)), to: over(spot(h, to)), fov });
+    };
+    const door = b.doors.find((d) => d.main)!;
+    const z = h.halfWidth;
+    if (behind && b.fallen) {
+      const name = h.state === 'burnt' ? 'burnt' : 'ruin';
+      near(name, [-h.halfLength * 0.9, 2.3, z + 4.2], [h.halfLength * 0.15, 0.5, z - 3], 62);
+    } else if (behind && b.court) {
+      near('open', [door.at[0] - 2.4, 1.6, z + 5], [door.at[0] + 0.5, 0.9, 0], 62);
+    } else if (behind) near('row', [-h.halfLength - 2, 1.9, z + 9], [h.halfLength + 3, 2.2, z], 60);
+    if (behind || !b.masses.length) continue;
+    if (h.type === 'cottage') {
+      near('door', [door.at[0] + 0.9, 1.6, z + 2.4], [door.at[0], 1.25, z]);
+      near('wall', [h.halfLength - 1.5, 1.6, z + 2], [h.halfLength - 2.3, 1.3, z]);
+      near('corner', [h.halfLength + 1.1, 1.7, z + 2], [h.halfLength - 0.5, 1.2, z - 0.4]);
+    }
+    const up = b.ladders?.[0];
+    if (up) {
+      const [f, t] = [up.foot, up.terrace];
+      const [ox, oz] = [Math.sign(f[0] - t[0]), Math.sign(f[2] - t[2])];
+      const across = Math.abs(f[0] - t[0]) > Math.abs(f[2] - t[2]);
+      const eye = across
+        ? [f[0] + ox * 1.8, f[1] + 1.7, f[2] + 2.4]
+        : [f[0] + 2.4, f[1] + 1.7, f[2] + oz * 1.8];
+      near(f[1] > 1 ? 'ladder2' : 'ladder', eye, [t[0], (f[1] + t[1]) / 2 + 0.2, t[2]], 62);
+    }
+  }
+  let roofed = false;
+  for (const h of plan.grown.houses) {
+    const b = composeHouse(h, PACKS[PACK]!, manifest, plan.grown.past.stone);
+    if (b.stair && h.type !== 'farmhouse') people.push(...spot(h, b.stair.terrace));
+    if (b.stair && h.type === 'townhouse' && !roofed && h.x > -40) {
+      roofed = true;
+      const [x, , z] = b.stair.terrace;
+      const eye = over(spot(h, [x, b.stair.terrace[1], z + 0.3]), 1.7);
+      both('roof', { from: eye, to: [eye[0] + 26, h.y > 0 ? -6 : 6, 1.6], fov: 66 });
+    }
+    if (h.type !== 'farmhouse' || shots.court || !b.court) continue;
+    const c = b.court;
+    const gate = b.doors.find((d) => d.main)!;
+    const mid = [(c.x0 + c.x1) / 2, c.floor, (c.z0 + c.z1) / 2];
+    people.push(...spot(h, [mid[0]! - 2.6, c.floor, mid[2]! + 0.4]));
+    if (b.stair) people.push(...spot(h, b.stair.terrace));
+    const top = Math.max(...b.masses.map((m) => m.top));
+    both('court', {
+      from: over(spot(h, [gate.at[0] - 5, 0, h.halfWidth + 6.5]), 5.6),
+      to: over(spot(h, [mid[0]!, top * 0.26, mid[2]! - 1])),
+      fov: 62,
+    });
+    both('gate', {
+      from: over(spot(h, [gate.at[0] - 2.2, -0.3, h.halfWidth + 3.6]), 1.7),
+      to: over(spot(h, [gate.at[0] + 0.8, 1.5, c.z0])),
+      fov: 62,
+    });
+    both('inside', {
+      from: over(spot(h, [gate.at[0], c.floor, c.z1 - 0.9]), 1.7),
+      to: over(spot(h, [mid[0]! - 1, 1.5, c.z0])),
+      fov: 72,
+    });
+  }
+  for (const [x, y] of [
+    [-58, 0.6],
+    [-47, -1.2],
+    [-31, 1],
+    [-8, -1.4],
+    [14, 0.5],
+    [40, 1],
+  ] as const)
+    people.push(x, y, roll(x, y) + 0.02);
+  both('street2', { from: [-44, -1, 1.7], to: [-20, -0.8, 2.6], fov: 64 });
+  both('street1', { from: [-14, -1, 1.7], to: [-40, 1.6, 2.6], fov: 64 });
+  both('street', { from: [22, 1, 1.7], to: [0, -0.8, 2.6], fov: 64 });
+  both('street3', { from: [24, -1, 1.7], to: [50, 1.4, 2.6], fov: 64 });
+  both('street4', { from: [68, 1, 1.7], to: [40, -1, 2.6], fov: 64 });
+  both('above', { from: [-62, -50, 34], to: [-14, 2, 0], fov: 58 });
+  both('vista', { from: [-190, -170, 60], to: [0, 0, 4], fov: 40 });
+  return { shots, people };
+}
 
 /** A settlement grown on a recorded site, on ground a little under the site's own. */
 function grownSite(path: string) {
@@ -239,12 +357,27 @@ it('renders the kit', async () => {
   mkdirSync(OUT, { recursive: true });
   const head = await headlessRenderer(gpu.device, W, H, 4);
   const site = process.env.SITE ? grownSite(process.env.SITE) : null;
-  const stage = new KitStage(head.renderer, process.env.POST !== '0', site?.ground);
+  const own = PACK !== 'medieval-north' && !site;
+  const stage = new KitStage(
+    head.renderer,
+    process.env.POST !== '0',
+    site?.ground,
+    own ? 'earth' : 'leaf',
+    Number(process.env.EARTH ?? 512),
+  );
   stage.camera.aspect = W / H;
-  const found = process.env.KIT === '0' ? null : readKit('medieval-north');
+  const found = process.env.KIT === '0' ? null : readKit(PACK);
   if (found) stage.layer.setKit(found.kit, found.manifest);
   console.log(found ? `kit: ${found.kit.size} parts` : 'no kit: boxes');
-  const shots = site ? siteShots(site.plan, site.ground) : TOWN;
+  const street = own ? stageStreet(PACK) : null;
+  if (process.env.BESIDE)
+    Object.assign(TOWN, {
+      both: { sun: [42, 215], from: [-215, -140, 22], to: [0, -138, 0], fov: 36 },
+      bothlow: { sun: [9, 200], from: [-215, -140, 22], to: [0, -138, 0], fov: 36 },
+    } satisfies Record<string, Shot>);
+  const views = street ? streetShots(street) : null;
+  const shots = views?.shots ?? (site ? siteShots(site.plan, site.ground) : TOWN);
+  if (views) stage.addPeople(views.people);
   // `EYES=square:x,y,up,x,y,up;quay:…`: views of one's own, heights over the ground.
   for (const e of (process.env.EYES || '').split(';').filter(Boolean)) {
     const [name, at] = e.split(':');
@@ -263,6 +396,18 @@ it('renders the kit', async () => {
     stage.draw();
     stage.draw();
     await gpu.finish();
+    // `TIME=n`: the draw's time over n frames, the GPU's work with it.
+    const times: number[] = [];
+    for (let i = 0; i < Number(process.env.TIME ?? 0); i++) {
+      const t1 = performance.now();
+      stage.draw();
+      await gpu.finish();
+      times.push(performance.now() - t1);
+    }
+    if (times.length) {
+      times.sort((a, b) => a - b);
+      console.log(`${name}: a frame takes ${times[times.length >> 1]!.toFixed(1)} ms (median)`);
+    }
     const file = join(OUT, `kit-${name}.png`);
     writeFileSync(file, encodePng(W, H, await head.readRgb()));
     const s = stage.layer.stats;
@@ -272,6 +417,12 @@ it('renders the kit', async () => {
         `by level ${s.byLevel.join('/')}; rendered in all ${stage.counted.draws} draws, ` +
         `${stage.counted.triangles} triangles, of them shadow ${stage.counted.shadowDraws} and ` +
         `${stage.counted.shadowTriangles}; ${s.instances} instances, ${s.cells} cells, ${s.smokes} smokes → ${file}`,
+    );
+    const mb = (bytes: number) => (bytes / 1e6).toFixed(1);
+    const { memory } = head.renderer.info as unknown as { memory: Record<string, number> };
+    console.log(
+      `${name}: kits ${stage.layer.loadedKits.join(', ') || 'none'}; GPU memory ` +
+        `${mb(memory.total!)} MB, of it textures ${mb(memory.texturesSize!)} MB`,
     );
     if (gpu.errors.length) throw new Error(gpu.errors.join('\n'));
   };
@@ -308,7 +459,7 @@ it('renders the kit', async () => {
       x += w + 1;
     }
     stage.layer.setRanges({ near: 200 });
-    stage.layer.setPlan(0, stage.frame, planOfParts({ houses: [], props }), roll);
+    stage.layer.setPlan(0, stage.frame, planOfParts({ houses: [], props }, PACK), roll);
     await shoot('sheet', {
       sun: [42, 215],
       from: [8.5, -10 - y * 0.4, 6 + y * 0.6],
@@ -317,13 +468,18 @@ it('renders the kit', async () => {
     });
     stage.layer.setRanges({ near: GROWN_RANGES.near });
   }
-  const town = site?.plan ?? stageTown();
+  const town = site?.plan ?? street ?? stageTown();
   // The type a town has once each stand in the middle row.
-  for (const [k, type] of (site ? [] : (['inn', 'smithy', 'hall'] as const)).entries()) {
+  for (const [k, type] of (site || street ? [] : (['inn', 'smithy', 'hall'] as const)).entries()) {
     const h = town.grown.houses[k * 5 + 80];
     if (h) Object.assign(h, { ...record(k * 5 + 80, type, h.x, h.y, h.angle) });
   }
-  stage.layer.setPlan(0, stage.frame, town, site ? undefined : roll);
+  if (process.env.TOWN !== '0') stage.layer.setPlan(0, stage.frame, town, site ? undefined : roll);
+  if (process.env.BESIDE) {
+    const other = readKit(process.env.BESIDE);
+    if (other) stage.layer.setKit(other.kit, other.manifest);
+    stage.layer.setPlan(1, stage.beside(), stageStreet(process.env.BESIDE), roll);
+  }
   console.log(`town: ${town.grown.houses.length} houses, ${town.grown.props.length} props`);
   for (const [name, shot] of Object.entries(shots))
     if (names.includes(name)) await shoot(name, shot);

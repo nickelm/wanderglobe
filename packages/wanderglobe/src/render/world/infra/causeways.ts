@@ -11,6 +11,7 @@
  * steps, rounded up: code = surface + SURFACE_CODES × steps. The shader bounds a
  * bank by it, out to the fill times the bank's run from the formation's edge.
  */
+import { RoadSurface } from '../../../world/graph/graph';
 import { causeways } from '../../../world/networks/alignments';
 import type { Alignments } from '../../../world/networks/alignments';
 
@@ -19,6 +20,11 @@ import type { Alignments } from '../../../world/networks/alignments';
  * paths' two marks (WP-2.6), which never carry a fill — a path edits no ground (D-066).
  */
 export const SURFACE_CODES = 5;
+/**
+ * A track's code (WP-2.191a): a footpath's with a step of fill, which no path carries, so the
+ * tables and the roads' shading are as they were and a fragment knows its two ruts by it.
+ */
+export const TRACK_CODE = RoadSurface.Footpath + SURFACE_CODES;
 /** Meters of fill per step of a code. */
 export const FILL_STEP = 2;
 /** Most fill steps a code holds (30 m, beyond ARCH_FILL). */

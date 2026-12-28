@@ -75,6 +75,7 @@ it('finds the more-forest scenes and lays out their poses', async () => {
     params,
     COARSE_RESOLUTION,
     Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+    built.graph,
   );
   const n = global.n;
   const h = global.height;
@@ -234,9 +235,10 @@ it('finds the more-forest scenes and lays out their poses', async () => {
     const aim = (back: number, up: number) => {
       const p = offsetPoint(eye, heading, -back, 0, R).normalize();
       const pg = groundAt(p);
-      const pitchBack = Number.isFinite(pg) && Number.isFinite(g)
-        ? Math.max(-25 * DEG, Math.min(15 * DEG, Math.atan2(g - (pg + up), back)))
-        : 0;
+      const pitchBack =
+        Number.isFinite(pg) && Number.isFinite(g)
+          ? Math.max(-25 * DEG, Math.min(15 * DEG, Math.atan2(g - (pg + up), back)))
+          : 0;
       return { ...ll(p), heading, pitch: pitchBack, ground: up };
     };
     views.push({
@@ -462,8 +464,14 @@ it('finds the more-forest scenes and lays out their poses', async () => {
     if (!farFromTowns(mid)) continue;
     const tangent = b.clone().sub(a).normalize();
     const side = mid.clone().cross(tangent).normalize();
-    const eye = mid.clone().addScaled(side, (width / 2 + 8) / R).normalize();
-    const ahead = eye.clone().addScaled(tangent, 400 / R).normalize();
+    const eye = mid
+      .clone()
+      .addScaled(side, (width / 2 + 8) / R)
+      .normalize();
+    const ahead = eye
+      .clone()
+      .addScaled(tangent, 400 / R)
+      .normalize();
     candidates.push({ eye, heading: bearing(eye, ahead), width });
     if (candidates.length > 4000) break;
   }

@@ -98,7 +98,13 @@ it(
       const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
       const R = params.radius;
       const gres = Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
-      const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres);
+      const { world, global } = await previewWorld(
+        gpu,
+        params,
+        COARSE_RESOLUTION,
+        gres,
+        built.graph,
+      );
       const al = deserialize(readFileSync(join(alignDir, `align-${seed}.v8`))) as Alignments;
       const riverIndex = new RiverIndex(global.finish.rivers, {
         height: global.height,

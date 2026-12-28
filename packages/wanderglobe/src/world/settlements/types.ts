@@ -200,6 +200,12 @@ export interface SettlementInput {
   outline: Float32Array | number[];
   /** Regional roads through it, with their class (0 main road, 1 local road). */
   arterials: { points: number[]; roadClass: number }[];
+  /** The id of the pack it is grown with, in place of its style's (a debug and tool switch). */
+  pack?: string;
+  /** It stands on piles over the water (P-068). */
+  piles?: boolean;
+  /** Where the road to a village on piles ends on the shore (m), if it has one. */
+  landing?: [number, number];
   /** Bearings (rad, counterclockwise from east) of the tracks that leave it (D-140). */
   ways?: number[];
   /** Rivers with their half-widths (m), and coasts as polylines. */

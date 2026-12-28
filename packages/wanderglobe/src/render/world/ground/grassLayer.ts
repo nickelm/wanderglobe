@@ -316,7 +316,7 @@ type InputName = (typeof INPUTS)[number];
 
 /** The field round the eye: nodes on the cube face's 1 m lattice. */
 interface Field {
-  face: number;
+  face: CubeFace;
   /** Lattice index of node (0, 0) and nodes across. */
   i0: number;
   j0: number;

@@ -6,7 +6,7 @@
  * obstacle records (`src/world/obstacles/`) stand on them, so what blocks is what is drawn.
  */
 import * as exact from '../../core/exact';
-import { cubeFaceUvToDirection } from '../../core/coords';
+import { cubeFaceUvToDirection, directionToCubeFace } from '../../core/coords';
 import { TILE_TEXELS } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
@@ -15,7 +15,7 @@ import { earthElevation, LAPSE_RATE } from '../climate';
 import { FIELD_BIOMES } from '../farmland/furlongs';
 import { NO_LAKE } from '../gpu/tileSynth';
 import { coverClass, coverInCell } from '../groundCover';
-import type { CoverClass, CoverItem, CoverSite } from '../groundCover';
+import type { CoverClass, CoverItem, CoverKind, CoverSite } from '../groundCover';
 import type { CoverGround } from './ground';
 import { riverGap } from './rivers';
 import type { RiverStretch } from './rivers';
@@ -60,6 +60,22 @@ export interface CoverContext {
   banks?: boolean;
   /** More bushes and the understory (WP-2.54b, `CoverSite.understory`): 0 (absent) the mix before. */
   understory?: number;
+  /**
+   * What stands within `reach` m of `center` by plan and not by the rules (WP-2.210: the tufts
+   * and stones of an earthen settlement), on whatever ground the masks clear.
+   */
+  planted?: (center: Readonly<Vec3d>, reach: number) => readonly PlantedCover[];
+}
+
+/** One item placed by plan. */
+export interface PlantedCover {
+  kind: CoverKind;
+  /** Unit direction. */
+  d: Readonly<Vec3d>;
+  scale: number;
+  angle: number;
+  /** The color (linear) its stone lies under and is of, where it is not the kit's own gray. */
+  tone?: readonly [number, number, number];
 }
 
 /** A cell inside a field (farmland at least half, away from the field's boundary). */
@@ -254,6 +270,18 @@ export function* coverPlanter(
     return false;
   };
 
+  // Items placed by plan, by the cell they stand in.
+  const planted = new Map<number, PlantedCover[]>();
+  for (const it of ctx.planted?.(origin.clone().normalize(), half) ?? []) {
+    const uv = directionToCubeFace(it.d);
+    const a = Math.floor(uv.u * size - t.x * TILE_TEXELS - x0);
+    const b = Math.floor(uv.v * size - t.y * TILE_TEXELS - y0);
+    if (uv.face !== t.face || a < 0 || b < 0 || a >= span || b >= span) continue;
+    const list = planted.get(b * span + a);
+    if (list) list.push(it);
+    else planted.set(b * span + a, [it]);
+  }
+
   const fields = new Uint8Array(span * span);
   const climate = new Float32Array(4);
   const cell: CoverCell = { d, h: 0, material: 0, climate, meanT: 0, habitability: 0 };
@@ -318,7 +346,8 @@ export function* coverPlanter(
       };
       items.length = 0;
       coverInCell(t.x * TILE_TEXELS + sx, t.y * TILE_TEXELS + sy, t.face, seed, site, items);
-      if (items.length === 0) continue;
+      const byPlan = planted.get(b * span + a);
+      if (items.length === 0 && !byPlan) continue;
       // Near a clearing or water, test each item; elsewhere the cell is clear.
       const nearClear = clear?.(d, cellM) ?? false;
       const nearWater = stretches.length > 0 && inWater(d, cellM);
@@ -338,6 +367,10 @@ export function* coverPlanter(
         // draws as water too.
         if (nearWater && ctx.banks !== false && riverGap(stretches, p, R, hp) < 1) continue;
         put(it, p, hp, cell);
+      }
+      for (const it of byPlan ?? []) {
+        const item = { ...it, u: 0, v: 0, shade: 1, height: 0 };
+        put(item, it.d, at.facet(it.d), cell);
       }
     }
     if (b % PLACER_ROWS === PLACER_ROWS - 1) yield;

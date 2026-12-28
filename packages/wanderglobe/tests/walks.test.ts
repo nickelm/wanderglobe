@@ -20,6 +20,8 @@ import { InfraScene } from '../src/render/world/infra/infraScene';
 import { PathTables, WALK_ROOM } from '../src/render/world/infra/pathTables';
 import { uploadSpan } from '../src/render/world/infra/roadShading';
 import type { SegmentBuffers } from '../src/render/world/infra/tunnelTables';
+import { tileNumber } from '../src/core/tileNumber';
+import { forTilesAround } from '../src/render/common/water/riverTables';
 import { WalkTiles } from '../src/render/world/infra/walkTiles';
 import { at, linkOf, R } from './madeWorld';
 
@@ -66,6 +68,36 @@ const tiles = (): TileKey[] =>
       [-4000, 0, 900, 3000].map((y) => tileForDirection(at(x, y), level)),
     ),
   );
+
+describe('the footpaths laid after the world was shown (WP-2.174b)', () => {
+  it('are painted and cleared as those it opened with', () => {
+    const paths = [pathOf(old, FOOT), pathOf(lines[0]!, FOOT), pathOf(lines[1]!, GOAT)];
+    const eager = sceneOf(paths);
+    const scene = sceneOf(paths.slice(0, 1));
+    const had = scene.pathSegments.count;
+    const part = packAlignments(
+      paths.slice(1).map((l, k) => ({ ...l, id: k + 1, line: k + 1 })),
+      R,
+      { ms: 0, tiles: 0 },
+    );
+    expect(scene.addWalks([], part)).toBe(had);
+    expect(eager.pathSegments.count).toBeGreaterThan(had);
+    expect(scene.pathSegments).toEqual(eager.pathSegments);
+    const clear = (s: InfraScene) =>
+      lines
+        .flat()
+        .flatMap((d) => [
+          d,
+          d
+            .clone()
+            .add(new Vec3d(8 / R, 0, 0))
+            .normalize(),
+        ])
+        .map((d) => s.isClear(d));
+    expect(clear(scene)).toEqual(clear(eager));
+    expect(new Set(clear(scene)).size).toBe(2);
+  });
+});
 
 describe('lines walked after the world was shown', () => {
   it('are painted and cleared as the record’s own paths', () => {
@@ -277,6 +309,36 @@ describe('lines walked after the world was shown', () => {
     const part = `${half.x - on.x * 2}${half.y - on.y * 2}`;
     expect(near.touchesKey(`${key}/${part}c`, 2)).toBe(true);
     expect(near.touchesKey(`${off.face}/${off.level}/${off.x}/${off.y}/1/0`, 8)).toBe(false);
+  });
+
+  it('name the tiles that every segment on its own names, at every level and reach', () => {
+    const { scene, first } = late();
+    const lines2 = scene.pathSegments;
+    const near = new WalkTiles(lines2, first, R);
+    let [on, off] = [0, 0];
+    for (const [level, reach] of [
+      [6, 100],
+      [8, 30],
+      [9, 12],
+      [9, 256],
+      [12, 4],
+    ] as const) {
+      const all = new Set<number>();
+      for (let s = first; s < lines2.count; s++) {
+        const p = [...lines2.data.slice(s * 8, s * 8 + 6)];
+        const [a, b] = [new Vec3d(p[0], p[1], p[2]), new Vec3d(p[3], p[4], p[5])];
+        forTilesAround(a, b, level, reach, R, (t) => void all.add(t));
+      }
+      for (let x = -4000; x <= 7000; x += 97)
+        for (let y = -400; y <= 1200; y += 160) {
+          const t = tileForDirection(at(x, y), level);
+          const has = all.has(tileNumber(t));
+          if (near.touches(t, reach) !== has) expect.fail(`level ${level} at ${x}, ${y}`);
+          if (has) on++;
+          else off++;
+        }
+    }
+    expect(Math.min(on, off)).toBeGreaterThan(300);
   });
 
   it('name the nodes of the carpet within reach of them, and no others', () => {

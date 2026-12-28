@@ -1723,6 +1723,8 @@ Confirmed (Niklas, 2026-12-02, review): "bookmarked" means followed. Refined by 
 
 Confirmed (Niklas, 2026-12-02, review): switching within the group is allowed mid-fight.
 
+Narrowed by D-1351 (Niklas, 2026-12-28): only a member the player follows may be taken over.
+
 ### D-199 · 2026-12-02 · holds · Simulated heroes compete for rare monsters and loot
 
 **Decision** (Niklas, 2026-12-02). Computer-controlled heroes may compete with the player for rare monsters and loot. **Consequences** (P-027, section 7). Rare spawns (P-014) draw hunters from the field's high-level presence in the cell; a hero who tags a rare monster first takes its kill and its loot, under the reference games' tagging rule. A rare monster a simulated hero kills while the player is away is a deed in the record. Phase 7, with loot.
@@ -5678,6 +5680,8 @@ _Measured 2026-12-18 on the G14 (Niklas), seed 1983 at generator 35:_ the world 
 
 **Amended** 2026-12-25 (WP-2.172, D-1037): the ±10% is replaced by the original's spread for a trained fighter, 1.25 to 1.75 about a mean of 1.5, so a blow lies within one sixth either side of its mean, uniformly, for the player and for every foe with a weapon. _Strike_ has the same spread. Beasts keep the ranges of their rows. There are still no critical hits by chance and no misses by chance. A target that steps away is not missed either, since D-1066.
 
+**Amended** 2026-12-27 (WP-2.215, D-1284): a fifth for one fully trained, and wider and lower the less one is trained.
+
 ### D-830 · 2026-12-21 · holds · Hamstring cut deals no damage
 
 **Question** (WP-2.126, (c). _Hamstring cut_ slows the target to half speed for 8 s and deals no damage. **Recommendation.** Keep for the slice; retune in WP-2.132 once wolves flee.
@@ -7319,6 +7323,8 @@ The människa's bärsärk catches none of these runners. With a leash of 100 m n
 
 **Decided** 2026-12-25 (Niklas: "Accept P-058 with your recommendations"). Holds as recommended.
 
+**Confirmed** 2026-12-27 at WP-2.174a's sign-off (Niklas: "I sign off with your recommendations so we can proceed."). The G14's rows decide. If the footpaths take 20 s or more there, WP-2.174b comes first and the map is judged after it.
+
 ### D-1124 · 2026-12-25 · holds · Roads by region wait
 
 **Question** (P-058 (7)). When are roads by region worth their packages? **Recommendation.** Not yet. They need streams released during play, an edit stack held per tile and towns that wait for their roads. Shorten the scenes first, if the timings show how, and take up the roads if the wait still bothers Niklas then or a phone still fails among them.
@@ -7630,7 +7636,197 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decided** (Niklas, 2026-12-26): "Eventually we will want to have parties of at least one, and likely controllable with simple pet window. Guard, protect, intercept are the DAoC skills here for tanks." The player will have a party of at least one companion, most likely commanded from a simple pet window. When it comes is open; part I of P-066, companions with three stances, is where its commands would start, and the proving ground's friend (D-1272) stands in until then. The three cares keep the original's names: _Guard_, _Protect_, _Intercept_.
 
+**Added** 2026-12-27 (Niklas): "We will want a party control window because the party should potentially be more than 1 companion for you to tackle big camps and even dungeons." The window commands a party of several, and big camps and dungeons are what it is for.
+
+### D-1274 · 2026-12-26 · holds · How fast the bärsärk's Charge is
+
+**Question** (WP-2.205). The original's rule (patch 1.108) is "unbreakable speed 3 for 15 second duration", with immunity to roots, stuns, snares and mesmerizing, and a wait of 15, 10, 5, 3 or 1.5 minutes by rank. How much _speed 3_ is, we found nowhere in so many words. **Today** 74% faster, 15.7 m/s in place of 9: the third of a skald's speed songs, which a search's extract of the class library lists as 144, 159, 174, 189 and 204%; the page itself we could not open. A foe on foot runs 7.5 m/s and a varg 11. **Recommendation:** as built, and correct it if the page says otherwise.
+
+**Decided** 2026-12-27 (Niklas: "I will accept 1274"). Holds, with his correction: "stun and mezz and root will stop you from charging. This means you cannot have a pending root once charge ends." Whoever is stunned, asleep or rooted cannot begin it. A plain slow ends as it begins; that is ours, by the same reasoning.
+
+### D-1275 · 2026-12-27 · holds · How far a spell goes, and what the spells are called
+
+**Question** (WP-2.206). The original's strikes go 1,500 of its units, which is over 60 m by its running speed and ours. **Today** 30 m, so that a bolt, a quarter farther, still finds its target within the 40 m of Tab. The names are ours: _Shard strike_, _Heavy strike_, _Slowing strike_, _Draining strike_, _Shard bolt_ and _Great bolt_, after the schools of the shards (P-030). **Recommendation:** as built.
+
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.206, merge and proceed"). Holds as recommended.
+
+### D-1276 · 2026-12-27 · holds · When a blow interrupts a cast
+
+**Question** (WP-2.206). In the original the chance goes by the two levels alone; no figure is given. The wait of 3 s after it, and that a cast more than half done still ends, are the maker's. **Today** 65% for a blow from one of the caster's level and 5% more or less for each level over or under it. A blow the caster evades counts as one that lands; one that a guard blocks or a friend takes does not. A step breaks a cast, turning does not. **Recommendation:** as built.
+
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.206, merge and proceed"). Holds as recommended.
+
+### D-1277 · 2026-12-27 · holds · How long a quick cast takes
+
+**Decided** (Niklas, 2026-12-27): "only list casters (rm or sm) get a quickcast (15 sec cooldown), not healers or shamans". **Question** (WP-2.206). The maker says that its time is fixed and dexterity does not shorten it; how long it is we did not find. **Today** 2 s. It is pressed before the spell and waits for it; the 15 s run from the start of that spell. No blow interrupts it and it need not wait out the 3 s; a step or a stun still breaks it. **Recommendation:** as built.
+
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.206, merge and proceed"). Holds as recommended.
+
+### D-1278 · 2026-12-27 · holds · How much mana, and how fast it returns
+
+**Question** (WP-2.206). Players count 7 points returned at a time at level 50, which at the maker's 2.5% is a pool of about 280. **Today** 5 a level and 1 for each point of intelligence over 50: 65 at level 10, 185 at 30 and 305 at 50, some ten strikes. In a fight 2.5% returns every 5 s; out of one 2% a second, which is ours and stands in for sitting down. **Recommendation:** as built.
+
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.206, merge and proceed"). Holds as recommended.
+
+### D-1279 · 2026-12-27 · holds · What a spell passes over
+
+**Question** (WP-2.206). **Today** armor does not lighten a spell, and nobody evades, parries or blocks it; it never misses and is never critical. The original has resistances against each kind of magic, and spells that are resisted, which we leave until foes have kinds of magic to be weak to. A spell asked for during a cast waits for its end, one alone. **Recommendation:** as built; resistances with part H.
+
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.206, merge and proceed"). Holds as recommended.
+
+### D-1280 · 2026-12-27 · holds · Base spells by level, line spells by training
+
+**Decided** (Niklas, 2026-12-27): "All get baseline spells as they level but you only get the specline spells you spec into"; the two casters share one base strike, the besvärjare's line has the draining and the runristare's a strike and a bolt beside its base bolt. **Question** (WP-2.206). Which spell is which, and what does the first rank of an untrained line give? **Today** the split is that of the maker's class pages (`docs/proposals/P-066-spell-lists.md`), which Niklas will check against his own lists. A caster's points fill one line, chosen on the page; the free first rank of the others gives nothing. A line's spells come with the class at 5. **Recommendation:** as built, corrected by his lists.
+
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.206, merge and proceed"). Holds as recommended.
+
+### D-1281 · 2026-12-27 · holds · The besvärjare has three lines
+
+**Question** (WP-2.206). P-066 gave the besvärjare four lines, _Draining_ among them. The original's Spiritmaster has three, and its lifetap is the line of the school whose base list has the strike. **Today** three: _Strikes_ (draining, sleep for crowds), _Binding_ (sleep for one, a slower swing, a burst round itself) and _Companion_. **Recommendation:** as built, since we follow the original; it amends P-066's sheet.
+
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.206, merge and proceed"). Holds as recommended.
+
+### D-1282 · 2026-12-27 · holds · One version of a spell and of a style, which grows
+
+**Question** (Niklas, 2026-12-27): "Could maybe just have one spell version that scales to level (base) or spec (specline) instead of having to update the spell each time you get a new one. Same with melee styles; you get new ones for specific situations (positional, anytime of increasing power), but they all scale with level. spec level will reduce variance of the hit with melee." **Today** the spells do (WP-2.206): a base spell grows at every level, a line's at every rank, on a straight line through the original's versions; every spell costs 0.64 mana a level or rank. Of the styles, what they add already grows with the level, and a new one is for a new opening; but a wound's points and the length of a stun or a snare are fixed by the rank the style is learned at, the styles for any time still replace each other, and a blow is always drawn from a sixth either side of its mean. **Recommendation:** WP-2.215 for the melee side: what a style leaves on a foe grows as its damage does, and a blow's spread narrows with the training in its weapon. The original does the last for spells and heals too: training a line steadies its school's base spells ([maker, April 2018](https://www.darkageofcamelot.com/2018/04/27/friday-grab-bag-04272018/)); we recommend the same.
+
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.206, merge and proceed"). Holds as recommended.
+
+### D-1283 · 2026-12-27 · holds · Casters do not melee
+
+**Decided** (Niklas, 2026-12-27): "casters don't really melee. They will have to fight at range, and they don't have any styles. Rms are ranged casters, SMs also have PBaE if a rank holds aggro." **What follows.** Whoever has spells swings at nobody (WP-2.206), and the page shows them no swing. The besvärjare's burst round itself, in _Binding_, comes with the areas (part H) and is meant for foes that a tank holds. The helare comes under the same rule with its spells (part F), unless Niklas says otherwise.
+
+**Amended** 2026-12-27 (Niklas: "Casters and seers can still melee but have no styles and can't spec into weapon."). The staff strikes again, at a foe in reach while nothing is cast, with the range of one untrained (D-1284). It comes with WP-2.213, and goes for the helare too.
+
+### D-1284 · 2026-12-27 · holds · What training makes of a blow
+
+**Question** (WP-2.215, which builds D-1282 for the melee side). How much does training narrow a blow's range, and what counts as training until a player spends points? **From the original:** the maker gives the range by training: 25 to 100% untrained, 50 to 100% at a third of one's level, 75 to 100% at two thirds and 100 to 150% at one's level, for spells as for blows ([grab bag, March 2008](https://www.darkageofcamelot.com/grab-bag-march-28-2008/)). Every style but the first of a line grows with the training in its line ([its lead designer, December 2001](https://camelot.allakhazam.com/story.html?story=380)). **What follows.** Training raises the range as it narrows it: an untrained hand does half as much on average. The mean of one fully trained stays the blow our figures are for, so a huskarl's or a bärsärk's fights go as before; their blows lie within a fifth either side of the mean instead of a sixth (D-829). **Ours today:** (1) The shares between the maker's four points lie on straight lines. (2) A line's first style grows like the others, by Niklas's word that they all do. (3) What a style leaves on a foe grows with its line along the figures of the maker's styles by rank, and so every stun of a line lasts as long; what tells them apart is their opening and their damage. (4) Until there are points to spend, two weapons count as the better of the weapon's line and _Two weapons_, and the lönnmördare's left-over points go to its weapon, rank 13 at 50. (5) A base spell is steadied by the line of its school; _Shard strike_ stands for the base strikes of all the runristare's schools, and for the besvärjare's in _Strikes_ and _Binding_. A runristare in another line than _Bolts_ has half of _Shard bolt_, and a besvärjare in _Companion_ half of _Shard strike_. (6) A foe's class trains as the player's does; beasts and the dead keep the ranges of their rows. (7) A weapon for both hands does not yet grow with its training, as the original's does (P-057). **Recommendation:** as built. The helare, untrained with weapons and still without spells, loses nearly every fight alone, and its spells in part F are to mend that, not its staff.
+
+**Decided** 2026-12-27 (Niklas: "I accept your decisions and ask you to merge to main"). Holds as recommended.
+
+### D-1303 · 2026-12-27 · holds · What a caster's own armor is worth
+
+**Question** (WP-2.213). The maker gives a caster's own armor as 17 to 250 points of armor, five a level, hardened by 5% at level 30 and 10% at 41. How much is that beside the armor it wears? **From the original:** we found no published figure. That such points count a fifth of those on the item itself is from memory, and no source confirms it. **Ours today:** a fifth, so one point a level, which doubles cloth. At level 50, hardened, cloth is then worth unenchanted leather, and a blow does half of what it did. The hardening rises evenly from 30 to 41 in place of two steps. **Recommendation.** Keep it, until Niklas's own rules say otherwise.
+
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.213, merge and proceed"). Holds as recommended.
+
+### D-1304 · 2026-12-27 · holds · How much a curse takes
+
+**Question** (WP-2.213). The curses take 10 to 50 points of strength or dexterity for a minute, 0.8 a level. The maker says that they are designed to do less to one who carries no strengthening spell ([grab bag, March 14, 2008](https://www.darkageofcamelot.com/grab-bag-march-14-2008/)), but not how much less. **Ours today:** (1) The whole of the points, for nobody can be strengthened before the helare's spells (part F). A curse of level 50 takes 8% from the blow of a troll of 400 strength and 19% from teeth. (2) A curse is laid at once, also while moving or casting. (3) The curses on strength, dexterity and the swing stand side by side, and of two on the swing, a style's among them, the stronger holds. (4) It draws 5 points of anger. **Recommendation.** Keep all four, and halve the points for one without a strengthening spell when part F brings those.
+
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.213, merge and proceed"). Holds as recommended.
+
+### D-1305 · 2026-12-27 · holds · Whom a ward and a chant reach
+
+**Question** (WP-2.213). The original has seven versions of the ward: for oneself, for a friend, and for the group by a chant that renews it. How are they one spell (D-1282)? **Ours today:** (1) It is for its caster; from rank 16 in _Binding_ for the nearest friend too; from 26 it is a chant for all within 15 m, renewed every 10, 8 and 6 s for 4, 5 and 7 mana, the maker's steps. The besvärjare's stays its own. (2) A blow that is turned leaves nothing behind, but may still break off a cast. A spell goes through. (3) One sings one chant at a time, so the ward or the road. (4) The travel chant makes its singer and all within 15 m 26 to 56% faster, the maker's figures; it cannot begin in a fight and ends with one. **Recommendation.** Keep all four. The original lets a lönnmördare's strike from hiding and foes of a far higher level through a ward; the first comes with part J.
+
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.213, merge and proceed"). Holds as recommended.
+
+### D-1306 · 2026-12-27 · holds · A draug by day and a caster out of its reach
+
+**Question** (WP-2.213). By day a draug keeps within 25 m of its ruin, and a spell reaches 30 m, a bolt 37.5. A caster who stands off fells it without a scratch. **Options.** (1) Leave it: it heals as it goes home. (2) One that is struck from beyond its bounds follows as far as by night. (3) One that is struck from beyond its bounds goes home and nothing hurts it until it is there, as is common in such games. **Recommendation.** (2): the draug's own rule stays for whoever wakes it by coming near, and whoever strikes it from afar has chosen the fight. The archer needs the same (WP-2.214).
+
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.213, merge and proceed"). Holds as recommended, option (2); it is built in WP-2.214.
+
+### D-1340 · 2026-12-27 · holds · How the bow's own damage enters a shot
+
+**Question** (WP-2.214). The maker's page gives each shot's points, and we found no rule for what the bow adds. **Built and recommended.** A shot is a whole blow of the bow with the shot's points on top. It then does about as much a second as the runristare's _Shard strike_: 17, 47 and 80 against 15, 47 and 84 at levels 10, 30 and 50.
+
+**Decided** 2026-12-28 (Niklas: "I accept: let's sign off and proceed."). Holds as recommended.
+
+### D-1341 · 2026-12-27 · holds · What stops an arrow
+
+**Question** (WP-2.214). May a shot be evaded, parried or blocked as a blow is? **Built and recommended.** A shield blocks it, it misses one time in twenty, a ward turns it but for the power shot's, and armor lightens it. Nothing evades or parries it.
+
+**Decided** 2026-12-28 (Niklas: "I accept: let's sign off and proceed."). Holds as recommended.
+
+### D-1342 · 2026-12-27 · holds · The bow is not swung
+
+**Question** (WP-2.214). What does a bågskytt do with a foe upon it? Before this package it swung the bow by itself. **Built and recommended.** It shoots, and a blow may interrupt it; or it takes its sword in hand (6) with the sword's styles. Against a draug at level 30 it won 80 fights of 80 with the sword and 59 with the bow alone.
+
+**Decided** 2026-12-28 (Niklas: "I accept: let's sign off and proceed."). Holds as recommended, and he adds to it: "Up close they can't fire when they are being hit by melee." That rule is built after WP-2.214.
+
+### D-1343 · 2026-12-27 · holds · What shots and the burst of running cost
+
+**Question** (WP-2.214). The bågskytt has no mana. **Built and recommended.** The shots after the first cost 8 vigor, the original's figure, which comes back in under a second and so seldom matters; the burst costs nothing and waits ten minutes.
+
+**Decided** 2026-12-28 (Niklas: "I accept: let's sign off and proceed."). Holds as recommended.
+
+### D-1344 · 2026-12-28 · holds · What the spear is
+
+**Question** (WP-2.217). The bågskytt's spear needs a speed and a hold. **Built and recommended.** 5 s, between the greatsword's 4.7 and the greataxe's 5.1; by strength and dexterity in halves, as the original has its thrusting weapons. It is held and carried as a staff, and two blows in three are thrusts: no new clips. The speed is ours.
+
+**Decided** 2026-12-28. Niklas: "Yes. Spear swing speed depends on the actual weapon and the quickness". Quickness counts already, as for every weapon (D-1038). Each weapon has had a speed of its own since WP-2.218 (D-1346), and the plain spear 4.7 s in place of 5, the middle of the original's.
+
+### D-1345 · 2026-12-28 · holds · What keeps a bågskytt from shooting
+
+**Question** (WP-2.217). Niklas: "Up close they can't fire when they are being hit by melee." What counts, and for how long? **Built and recommended.** A melee blow that hits ends a shot, however far it was drawn, and none begins for 3 s, the time casters wait. A blow that misses, is evaded or is turned by a ward, and an arrow or a spell, interrupt by the casters' chance, as before.
+
+**Decided** 2026-12-28, as recommended (Niklas: "Yes.").
+
+### D-1346 · 2026-12-28 · holds · A weapon's own speed, and what gear takes off a swing
+
+**Decision** (Niklas, 2026-12-28): "Spear swing speed depends on the actual weapon and the quickness", and "ToA bonuses affect swing speed too." Each weapon made has a speed of its own, by tenths of a second, within its type's range; one without (the starting sets, older saves) has its type's. The ranges hold nine in ten of the original's weapons of the kind, counted in the item table of OpenDAoC, the open server he named: dagger 2.2 to 3.5 s, sword 2.3 to 4.3, axe 2.7 to 4.8, mace 2.8 to 4.3, greatsword and maul 4.5 to 5.7, greataxe 4.6 to 5.7, spear 3.9 to 5.4, bow 4 to 5.9, staff 3 to 5.
+
+**The formula**, as that server has it: speed × quickness × haste × gear, each a factor of its own, never under 1.5 s; gear takes off 10% at the most. A piece of gear can carry the bonus (`stats.swiftness`, percent). Nothing is made with it yet: which finds do is for loot (phase 5).
+
+**The source.** OpenDAoC's code and data are under the GPL. We take rules and figures from them, never code or text.
+
 ## Decisions on P-067, footpaths that crisscross the land
+
+### D-1347 · 2026-12-28 · holds · Whom a heal goes to, until there is a party
+
+**Question** (WP-2.218). In the original one heals one's target, and the target is a friend picked in the party's window. We have no such window, and the player's target is the foe. **As built.** A heal for one goes to the more hurt of the two, the player or the friend, and the foe stays the target; _Resurrect_ goes to the fallen friend. A group heal reaches the healer and every friend within the heal's 40 m. **Recommendation.** Keep it for the proving ground; with the group's window (P-070) a click on a frame chooses, and without a choice this rule stays.
+
+**Accepted as recommended** (Niklas, 2026-12-28).
+
+### D-1348 · 2026-12-28 · holds · What a resurrection costs, and how long the fallen lie
+
+**Question** (WP-2.218). The shares of health and mana, the 4 s and the 30 m are the original's. OpenDAoC has a cost of half the healer's full mana for one of the healer's level, more or less by the difference in levels, and brings the fallen to the healer. **As built.** Half the full mana, whatever the levels; the friend stands up where it lies; a fallen friend lies there for 5 min and is then gone. **Recommendation.** Keep it, and decide the cost by level with the group (P-070).
+
+**Accepted as recommended** (Niklas, 2026-12-28).
+
+### D-1349 · 2026-12-28 · holds · Resurrection sickness, and what spares one it
+
+Niklas, 2026-12-28: "Raised is a resurrect; different amount of health back depending on level (and with rez sickness unless you use PR or cure rs). You can't heal a downed person." **As built** (WP-2.218), by OpenDAoC's figures: from level 6 on, the blows, spells and heals of one resurrected are worth 30% less for 60 s, and for 30 s after a resurrection with full health. A sign and the friend's line show it. **Question.** Where do Perfect Recovery and the cure live? In the original the first is a realm ability (at once, full health and mana, no sickness, every 30 min), and a healer in a town takes the sickness away for money. **Recommendation.** Perfect Recovery comes with the abilities that fighting other factions earns, which no package has yet; the cure with the healers of settlements. Until then nothing spares one the sickness.
+
+**Accepted as recommended** (Niklas, 2026-12-28).
+
+### D-1355 · 2026-12-28 · holds · One button for all buffs, until there is a group window
+
+**Question** (WP-2.219). In the original each strengthening spell has a button of its own and goes to the friend one has picked. A helare has eleven of them, beside eight heals. **As built.** One button (0) casts whatever is wanting, one after another: the friend first, then the player, by a fixed order that begins with haste. It stops when nothing is wanting, when the concentration is used up, or when the player moves or presses it again. The haste for the group has a button of its own, since it is for the fight. **Recommendation.** Keep it; the group window (P-070) adds a choice of buffs for each member, as orders to a companion need it too.
+
+**Accepted as recommended** (Niklas, 2026-12-28).
+
+### D-1350 · 2026-12-28 · holds · How large a group is
+
+**Question** (P-070). Three, five or eight, the player included? **Recommendation.** Five: a tank, a healer and three others. It is P-027's figure, it leaves room for every plan of P-070, and five frames fit a phone. The proving ground starts with three.
+
+**Accepted as recommended** (Niklas, 2026-12-28).
+
+### D-1351 · 2026-12-28 · holds · Whom one may recruit, and whom one may control
+
+**Question** (P-070). Niklas: only people of the same or a lower level; and following someone "means you can control them". **Recommendation.** Whoever is at or below the level of the hero one plays may be asked. One who outgrows the player while in the group stays until it breaks up. Any member takes orders; only a followed one may be taken over. The second narrows D-163 and D-198, by which any hero within reach and any member may be taken over.
+
+**Accepted as recommended** (Niklas, 2026-12-28).
+
+### D-1352 · 2026-12-28 · holds · How a summoned member comes
+
+**Question** (P-070). Niklas: "they will come as soon as possible". On foot, 100 km (D-217) take about three hours. **Recommendation.** They finish what they are at, then come by the quickest way out of sight and walk up from the nearest settlement or road, within 5 min at the most; the list shows how long. Nobody appears beside the player.
+
+**Accepted as recommended** (Niklas, 2026-12-28).
+
+### D-1353 · 2026-12-28 · holds · What the group's window orders
+
+**Question** (P-070). Which orders does a member take? **Recommendation.** P-070's table: a few for each role, and for the whole group the main assist, the formation, the stance and the plan.
+
+**Accepted as recommended** (Niklas, 2026-12-28).
+
+### D-1354 · 2026-12-28 · holds · The plans of a group, as data
+
+**Question** (P-070). How are the simple programs for a group written? **Recommendation.** A member acts by a short list of rules in order, _if this, do that_; a plan is one such list for each role. They are data, and bands of foes and the simulated groups use the same.
+
+**Accepted as recommended** (Niklas, 2026-12-28).
 
 ### D-1220 · 2026-12-25 · holds · The tracks lie on the ground without earthworks
 
@@ -7988,7 +8184,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Question** (WP-2.162). Black wedges stand on cliffs beside tall falls, where the gorge's cut stops at a flat plane at the fall's foot (`water/channelSection.ts`; read from the code, not yet tested). The cure changes the ground, so every world regenerates. Now or later? **Recommendation.** With WP-2.202, which needs a new world version anyway.
 
-**Decided** 2026-12-26 (Niklas: "Yes, merge to main, and fix the wedges later as you recommend"). Holds as recommended.
+**Decided** 2026-12-26 (Niklas: "Yes, merge to main, and fix the wedges later as you recommend"). Holds as recommended. Amended 2026-12-27: WP-2.202's cure looked worse beside the tallest fall and was taken out, so the wedges stay open (D-1289).
 
 ### D-1163 · 2026-12-26 · holds · A people grows like the shard it prays to
 
@@ -8161,4 +8357,90 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Question** (WP-2.155). Does the look of the first mesa country pass, and may it go to `main` before its sign-off? **Recommendation.** Yes to the look, with four fixes in the paint; merge with the forms off by default, so that the G14 can measure them behind `?bigForms=1`.
 
-**Decided** 2026-12-26 for the look (Niklas: "It looks great. Please fix the four things you listed and then move on. i approve.") and 2026-12-27 for the merge (Niklas: "Merge now and remind me to test on the laptop on Mon or Tue. Please proceed to the next step."). WP-2.155 is merged for the test, not signed off. **Consequences.** The ramps of sand and the straight edges of sand are mended next, with frames before and after, since that moves the gullies of the approved forms a little. The forms as default, their records in the world graph and the contract, and the cost per tile wait for the G14.
+**Decided** 2026-12-26 for the look (Niklas: "It looks great. Please fix the four things you listed and then move on. i approve.") and 2026-12-27 for the merge (Niklas: "Merge now and remind me to test on the laptop on Mon or Tue. Please proceed to the next step."). WP-2.155 is merged for the test, not signed off. **Consequences.** The ramps of sand and the straight edges of sand are mended next, with frames before and after, since that moves the gullies of the approved forms a little. The forms as default, their records in the world graph and the contract, and the cost per tile wait for the G14. Stage 3, the new sand ramps, followed on 2026-12-27 on the same terms (Niklas: "Yes, merge to main."), and stage 4, the notches and the gullies, the same day (Niklas: "Yes, merge the notch and gully fixes to main").
+
+## The move to dry land (2026-12-27)
+
+### D-1285 · 2026-12-27 · holds · Which settlements move, and how far
+
+**Question** (WP-2.202). When does a settlement count as standing in the water, and where does it go? **As built.** It moves when over 62% of its built-up ground lies under high water, to the nearest dry place that holds it. A port whose shore lies out of reach moves to its water: up to 6 km for a good shore, then up to 10 km for a marginal one. On seed 1983 that moves 141 of 14,811 settlements, a median of 1.1 km to land and 2.5 km for ports, at most 7.8 km; on seed 4 two find no place and stay. The names, order and roads' links stay. **Recommendation.** Hold.
+
+**Decided** 2026-12-27 (Niklas: "Yes, sign off on WP-2.202 and merge to main"). Holds as recommended.
+
+### D-1286 · 2026-12-27 · holds · Which villages stand on piles
+
+**Question** (D-1250). Which of the settlements in the water become pile villages? **As built.** Villages under 1,000 people, in calm water (at most 6 of 24 bearings open), within 540 m of a shore, lakes included, shifted by up to about 2 km; none where a great river builds a delta. Any culture may have one, built with the northern kit until its style has its own. Seed 1983 has 19, seed 4 has 32. **Recommendation.** Hold.
+
+**Decided** 2026-12-27 (Niklas: "Yes, sign off on WP-2.202 and merge to main"). Holds as recommended.
+
+### D-1287 · 2026-12-27 · holds · No road under the sea
+
+**Question** (WP-2.202). The coarse world has land in shallows where the drawn ground has sea, and roads lay on the bottom there. What should a road do? **As built.** It stops at the last dry point and goes on where the land does, on the whole world, since the stored graph cannot tell which roads belong to a moved settlement. Coastal roads get visible gaps, and the graph, and with it a planned journey, still counts them as connected. **Recommendation.** Hold for now. Later carry a road over short gaps on a causeway or a footbridge from the deck kit, and mark the long ones as ferries before quests and travel plan over the graph.
+
+**Decided** 2026-12-27 (Niklas: "Yes, sign off on WP-2.202 and merge to main"). Holds as recommended.
+
+### D-1288 · 2026-12-27 · holds · Ports of the styles without a kit
+
+**Question** (WP-2.202, D-1262). Do the ports of the ward planner's styles move too, though they get no harbor yet? **As built.** Yes: Eroa (15,400 people) stands on land by its shore, 3.2 km from its old place, without quays. **Recommendation.** Hold; their harbors come with their kits (P-069).
+
+**Decided** 2026-12-27 (Niklas: "Yes, sign off on WP-2.202 and merge to main"). Holds as recommended.
+
+### D-1289 · 2026-12-27 · holds · The black wedges get a package of their own
+
+**Question** (D-1253). WP-2.202's cure removed the raised tables beside the falls but gave the tallest fall a wider black edge, so it is left out. What next? **Recommendation.** WP-2.216: cover the wedges with rock first, which changes no ground and needs no new world version; shape the cut's end exactly only if that falls short.
+
+**Decided** 2026-12-27 (Niklas: "Yes, sign off on WP-2.202 and merge to main"). Holds as recommended.
+
+### D-1125 · 2026-12-27 · holds · The first frame gets a timing row only if the wait asks for it
+
+**Question** (WP-2.174a (2)). The build report ends before the first frame, in which the shaders are compiled. Should that frame get a row of its own? **Recommendation.** Yes, if the G14's reported total falls short of the wait Niklas sees by more than 3 s.
+
+**Decided** 2026-12-27 (Niklas: "I sign off with your recommendations so we can proceed."). Holds as recommended.
+
+### D-1226 · 2026-12-27 · holds · The laying of paths stays ahead of the player on the ground
+
+**Question** (WP-2.174b). Footpaths are laid while the player explores. How fast may the player move? **Decided** 2026-12-27 (Niklas: "Should be fine when walking or riding. We should make sure the speed is not too fast [when] moving."). A traveler on the ground must not outrun the laid paths. The paths laid first reach at least 17 km from the picked place, 32 minutes at today's run of 9 m/s (P-058). WP-2.174b measures how fast the laying advances against the run and against a trial riding speed, and hands over the fastest speed it keeps ahead of. The speed of mounts is chosen below that figure when they are built.
+
+## Earthen houses (2026-12-27)
+
+### D-1268 · 2026-12-27 · holds · The look of the earthen houses
+
+**Question** (WP-2.209, D-1263). Does the look of the first earthen houses pass, so that towns may be planned with them (WP-2.210)? **As built.** Thick plastered walls with soft corners in ochre, umber and pale straw; doors in faded blue, green and red-brown; beam ends, parapets and roof terraces that an outside stair may reach; courts with a wall and a gate; plain domes on low roofs only. The shrine is a plain walled court with an open arcade and a lamp, without dome, tower or niche. Corners drawn up to blunt horns and a row of small hollows over great doors are our own motifs. No wind catchers, no rooms behind the doors but the arcades, and no wheel at the mill. **Recommendation.** Yes, with burnt and ruined houses that break down as earth does, and a worn patch in several shapes, mended before the towns.
+
+**Decided** 2026-12-27 (Niklas: "Nice, but probably needs more detail (textures) so they look more real and worn and dusty. I approve the general look. We should have ladders to get to roofs too. And courtyards you can enter without doors."). The general look holds. Three things are added within WP-2.209, before it is signed off: surface detail that makes the walls look real, worn and dusty; ladders to the roofs beside the stairs; and courts with an open entrance beside those with a gate.
+
+### D-1307 · 2026-12-27 · holds · Ladders are walked, and open courts are common among the poor
+
+**Question** (WP-2.209, D-1268). How does a body get up a ladder, and how often does a house have one, or a court without doors? **As built.** No body climbs, so a hidden flight of thin floors lies under each ladder, one a rung, at the angle the ladder is drawn at (about 67°); it stops nobody from the side. A strip behind some houses stays free for a ladder. A house without a stair has a ladder with a chance by type, from 0.35 (barn, hall, storehouse) to 0.85 (cottage). A court's entrance has no doors, and its wall is low, with a chance of 0.7 and 0.5 at a farmhouse, 0.8 and 0.6 at a shrine; an inn, a hall and a guildhall have an open entrance with 0.35, 0.35 and 0.3 and never a low wall. Every gate that has doors stands open. A ruin can be walked into. **Recommendation.** Yes to all; a real climbing motion, with hands on the rungs, belongs to the game track if it is wanted.
+
+**Decided** 2026-12-27 (Niklas: "They look great. Signing off."). As recommended.
+
+### D-1308 · 2026-12-27 · holds · Worn surfaces on the earthen houses
+
+**Question** (WP-2.209, D-1268). May the earthen houses wear a finer, noisier surface than the style guide allowed? **As built.** They have materials and a baked tile set of their own: plaster, brick, trodden earth, wood and a broad layer of wear, with a shallow relief. The guide's line against noisy texture now excepts them: legible as straw, crack or brick near by, calm from afar. A profile's `earthTexels` sets the tiles' size, 512 on a computer (6.7 MB) and 256 without relief on a phone (1.7 MB). The northern houses keep their look to the byte. On the software renderer a frame of the street takes about 15 to 50% longer; no real GPU has measured it. **Recommendation.** Yes, measured on the laptop before towns are planned with the houses (WP-2.210).
+
+**Decided** 2026-12-27 (Niklas: "They look great. Signing off. We will need ground cover and ground/terrain textures to match, as it looks like a weird contrast at presetn."). As recommended; the ground round the houses comes to match in WP-2.210. The cost on a real GPU is still to be measured.
+
+### D-1309 · 2026-12-28 · holds · Where the earthen towns stand
+
+**Question** (WP-2.210, D-1263). Which settlements take the earthen kit when the switch goes on? D-1263 gives it to the Arid style and, as a variant, to the Mediterranean. Most Arid settlements stand in savanna (1,739 of about 2,400 on seed 3), and many Mediterranean ones in temperate grassland and forest, where bare earth looks out of place. **Recommendation.** Desert, dry grassland and savanna take it; a Mediterranean settlement in a wet temperate place stays northern until the region rule (WP-2.211). A town wall of earth stands round every city, some towns and no village.
+
+**Decided** 2026-12-28 (Niklas: "Yes to all four, build the town layouts"). As recommended: desert, dry grassland and savanna; walls round every city, some towns and no village.
+
+### D-1310 · 2026-12-28 · holds · The ground and the trees of a dry settlement
+
+**Question** (WP-2.210). What lies between the earthen houses? **As built**, behind a switch. One dust for each settlement, from its own ground, covers lanes, squares, yards, court floors and walls' feet; no lawns, and commons half bare; drifts along walls, dry tufts, bushes and stones by walls, in corners and at the edge. The trees are still the round green ones of the north. **Recommendation.** Keep the ground as built. Few trees, of dry-land kinds, in courts and by water.
+
+**Decided** 2026-12-28 (Niklas: "Yes to all four, build the town layouts"). As recommended: the ground as built; few trees, of dry-land kinds, in courts and by water.
+
+### D-1356 · 2026-12-28 · holds · How an earthen town is laid out
+
+**Question** (WP-2.210, D-1309, D-1310). Do these choices, made while building the layout, hold? **As built**, behind the switch. Temperate grassland and shrubland count as dry under a moisture of 0.25. Nothing is paved but quays, and roads within 1.5 km of an earthen town, 3 km of a city, are dirt. Half of the smaller towns have a wall. A lane has at most two gates into courts; a town's gates stand at least 40 m apart; nobody walks on top of the wall. The palm is a new model spec. A settlement's wall and far boxes share one mud, and dense quarters have no loose yard walls. **Recommendation.** Yes to all.
+
+**Decided** 2026-12-28 (Niklas, signing off WP-2.210: "Yes, I approve. Please merge to main."). As recommended.
+
+### D-1357 · 2026-12-28 · holds · The open ground inside an earthen city
+
+**Question** (WP-2.210). A city's lanes read as dense at eye height, but from above about a third of its ground is open, and its middle is no denser than its rim: Kel's middle is 23 to 30% built, against 7 to 12% in the northern plan. The layout's values hardly move it; closing it means a new step that fills the ground behind the rows with houses and courts. That costs plan time and triangles. **Recommendation.** Sign off the towns as they are and fill the ground in a follow-up package, after the laptop has measured a frame in Kel.
+
+**Decided** 2026-12-28 (Niklas, signing off WP-2.210: "Yes, I approve. Please merge to main."). As recommended: the towns stand as they are, the filling is a later package.

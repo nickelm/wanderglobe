@@ -10,7 +10,7 @@
  */
 import { Vec3d } from '../../core/vec3d';
 import { STRUCTURE } from './alignment';
-import { NETWORK, UNROUTED } from './link';
+import { onGround, UNROUTED } from './link';
 import type { AlignedLink } from './link';
 
 /** Where the ground is read across a road (m from the centerline, each side; tuning values). */
@@ -33,7 +33,7 @@ export function linkSides(
 ): Float32Array {
   const n = link.ground.length;
   const out = new Float32Array(n * 2);
-  if (link.network === NETWORK.Path || n < 2) return out;
+  if (onGround(link.network) || n < 2) return out;
   const p = new Vec3d();
   const a = new Vec3d();
   const b = new Vec3d();
