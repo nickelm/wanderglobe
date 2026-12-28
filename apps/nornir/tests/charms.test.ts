@@ -60,7 +60,9 @@ describe('the charms of the two casters', () => {
 
   it('are theirs alone, by level or by the line they train', () => {
     for (const id of CLASS_IDS)
-      expect(ids({ class: id, level: 50 }).length > 0).toBe(id === 'mage' || id === 'summoner');
+      if (id !== 'mage' && id !== 'summoner')
+        // The bågskytt's burst of running is no spell (`shots.test.ts`).
+        expect(ids({ class: id, level: 50 })).toEqual(id === 'archer' ? ['burst'] : []);
     expect(ids({ class: 'mage', level: 1 })).toEqual(['weakness']);
     expect(ids({ class: 'mage', level: 50, trains: 'bolts' })).toEqual([
       'weakness',
