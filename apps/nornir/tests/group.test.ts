@@ -92,10 +92,10 @@ describe('the members of a group as kinds', () => {
 
   it('are named in an address by their Swedish names, as many as there is room for', () => {
     expect(friendsOf('huskarl,helare')).toEqual(['tank', 'priest']);
-    expect(friendsOf('Bärsärk,bagskytt,helare')).toEqual(['lightTank', 'archer']);
+    expect(friendsOf('Bärsärk,bagskytt,helare')).toEqual(['lightTank', 'archer', 'priest']);
+    expect(friendsOf(Array(9).fill('helare').join())).toHaveLength(GROUP.most - 1);
     expect(friendsOf('varg,')).toEqual([]);
     expect(friendsOf(null)).toEqual([]);
-    expect(GROUP.proving).toBeLessThanOrEqual(GROUP.most);
   });
 });
 
@@ -131,7 +131,7 @@ describe('the record of a group', () => {
     a.run(6);
     a.pc.input.forward = 0;
     a.run(4);
-    for (const m of mates) expect(a.apart(m)).toBeLessThan(GROUP.place + GROUP.go);
+    for (const m of mates) expect(a.apart(m)).toBeLessThan(2 * GROUP.place + GROUP.go);
     expect(a.apart(mates[0], mates[1])).toBeGreaterThan(1.5);
   });
 });
@@ -222,9 +222,10 @@ describe('tank and assist', () => {
     expect(archer.arms).toEqual(['bow']);
   });
 
-  it('names a rule for every role, and no healer aims at a foe', () => {
-    for (const { rules } of Object.values(TANK_AND_ASSIST)) expect(rules.length).toBeGreaterThan(3);
-    expect(TANK_AND_ASSIST.healer.aims).toEqual([]);
+  it('has rules for every role, and no healer that aims at a foe', () => {
+    const { roles } = TANK_AND_ASSIST;
+    for (const { rules } of Object.values(roles)) expect(rules.length).toBeGreaterThan(3);
+    expect(roles.healer.aims).toEqual([]);
   });
 });
 

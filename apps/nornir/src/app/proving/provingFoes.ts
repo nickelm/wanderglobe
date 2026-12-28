@@ -116,7 +116,7 @@ export const friendsOf = (text: string | null): ClassId[] =>
   plain(text ?? '')
     .split(',')
     .flatMap((w) => CLASS_IDS.filter((id) => plain(CLASSES[id].name.one) === w.trim()))
-    .slice(0, GROUP.proving - 1);
+    .slice(0, GROUP.most - 1);
 
 /** A kind's or a people's name as an address may spell it: capitals and the Swedish letters. */
 const plain = (word: string) => word.toLowerCase().replace(/[äå]/g, 'a').replace(/ö/g, 'o');
@@ -346,7 +346,7 @@ export class ProvingFoes implements SceneExtra {
     const { members } = this.companyOf(leader);
     if (of === null) this.rules.dismissFriends(leader);
     else {
-      if (members.length >= GROUP.proving - 1) this.rules.dismissFriend(members[0]);
+      if (members.length >= GROUP.most - 1) this.rules.dismissFriend(members[0]);
       const { feet, up, forward } = this.combat.get(leader);
       // Two steps to the right of where it looks, the next one to the left.
       const side = members.some((m) => this.sideOf(leader, m) > 0) ? -2 : 2;

@@ -15,19 +15,19 @@ import type { LineStyleId, Spell, SpellId } from '../classes';
 import { charmOffered, charmUntil, slotOf, wanting } from '../combat';
 import type { Combat, Fighter, Refusal } from '../combat';
 import type { Foe, Foes } from '../foes';
-import { TANK_AND_ASSIST } from './lists';
-import type { Aim, Plan, Role, Rule } from './lists';
+import { listFor } from './lists';
+import type { Action, Aim, Condition, For, Plan, Role, Rule, Who } from './lists';
+import { TANK_AND_ASSIST } from './plans';
 
 export const GROUP = {
-  /** The most there may be with the leader (D-1350), and how many the proving ground has. */
-  most: 5,
-  proving: 3,
+  /** The most there may be with the leader: five or eight is still open (D-1374). */
+  most: 8,
   /** A member goes along once its place is `go` m off, until it is `stay` m from it. */
   go: 3,
   stay: 0.8,
-  /** Its place: so far from the leader (m), and how far round from its back the first two are (rad). */
-  place: 2.6,
-  round: Math.PI / 4,
+  /** Its place, two in a row: so far behind the leader and to its side, and from row to row (m). */
+  place: 2.6 * Math.SQRT1_2,
+  row: 2,
   /** They help against what is within so far (m). */
   helps: 40,
   /** Fallen, one lies there so long (s), for whoever can raise it (WP-2.218). */
@@ -45,6 +45,8 @@ export const GROUP = {
 
 export const roleOf = (f: Fighter): Role => (f.spec.class ? CLASSES[f.spec.class].role : 'damage');
 
+const SLOTS = ['follow', 'answer', 'place', 'plain'] as const;
+
 const share = (f: Fighter): number => f.health / f.full;
 
 /** What a member keeps between two readings of its list. */
@@ -55,6 +57,9 @@ interface Mind {
   goes: boolean;
   /** It is about to cast, and has to stand still for it. */
   stands: boolean;
+  /** The rule it last did, and whether one was done beside the others: a care, another weapon. */
+  did: Rule | null;
+  beside: boolean;
 }
 
 export class Company {
@@ -75,7 +80,14 @@ export class Company {
   add(f: Foe): void {
     this.members.push(f);
     const thinkAt = this.foes.time + (this.members.length % 5) * 0.04;
-    this.minds.set(f.id, { thinkAt, errand: null, goes: false, stands: false });
+    this.minds.set(f.id, {
+      thinkAt,
+      errand: null,
+      goes: false,
+      stands: false,
+      did: null,
+      beside: false,
+    });
   }
 
   drop(f: Foe): void {
@@ -141,6 +153,12 @@ export class Company {
         return this.targetOf(this.combat.fighters.get(this.leader) ?? null);
       case 'nearest':
         return near(after);
+      case 'mine':
+        return near(after.filter((o) => o.target === f.id));
+      case 'weakest': {
+        const close = after.filter((o) => o.feet.distanceTo(f.feet) < GROUP.helps);
+        return close.sort((a, b) => share(a) - share(b))[0] ?? null;
+      }
       case 'loose': {
         // It keeps to a foe until that is after it, and goes on to one that is not.
         const loose = after.filter((o) => {
@@ -153,6 +171,11 @@ export class Company {
     }
   }
 
+  /** The rule a member last did, for whoever writes its list. */
+  did(id: string): Rule | null {
+    return this.minds.get(id)?.did ?? null;
+  }
+
   /** One step of a member: its target, its list and its body. */
   step(m: Foe, dt: number): void {
     const { combat, foes } = this;
@@ -161,7 +184,7 @@ export class Company {
     if (foes.time >= mind.thinkAt) {
       mind.thinkAt = foes.time + GROUP.every;
       const after = this.attackers();
-      const list = this.plan[roleOf(f)];
+      const list = listFor(this.plan, f.spec.class, roleOf(f));
       const fights = after.length > 0 || this.all.some((g) => !g.dead && this.targetOf(g) !== null);
       let t: Fighter | null = null;
       // With its spear in hand it fights who is on it.
@@ -172,8 +195,12 @@ export class Company {
       mind.errand = null;
       mind.stands = false;
       for (const rule of list.rules) {
-        if (rule.when && (rule.when === 'fight') !== fights) continue;
-        if (this.does(m, rule, t, mind)) break;
+        const them = this.holdsFor(f, rule.when, t, fights, after);
+        if (them === undefined) continue;
+        mind.beside = false;
+        const done = this.does(m, rule.act, t, them, mind);
+        if (done || mind.beside) mind.did = rule;
+        if (done) break;
       }
     }
     this.move(m, mind, dt);
@@ -181,37 +208,111 @@ export class Company {
 
   // --- The rules ------------------------------------------------------------------------------
 
+  /** One of the group by its place in it, alive. */
+  private one(f: Fighter, who: Who): Fighter | null {
+    if (who === 'me') return f;
+    if (who === 'assist') return this.assist;
+    const all = this.all.filter((g) => !g.dead);
+    if (who === 'leader') return all.find((g) => g.id === this.leader) ?? null;
+    return all.find((g) => roleOf(g) === who && g !== f) ?? null;
+  }
+
+  /**
+   * Whether all that a rule asks holds: then the friend it is about (`them`), or null where it is about
+   * none; undefined where something does not hold.
+   */
+  private holdsFor(
+    f: Fighter,
+    when: readonly Condition[],
+    t: Fighter | null,
+    fights: boolean,
+    after: readonly Fighter[],
+  ): Fighter | null | undefined {
+    let them: Fighter | null = null;
+    const than = (value: number, under: boolean, limit: number) =>
+      under ? value < limit : value > limit;
+    for (const c of when)
+      switch (c.is) {
+        case 'fight':
+        case 'rest':
+          if (fights !== (c.is === 'fight')) return undefined;
+          break;
+        case 'hurt': {
+          const hurt = this.all
+            .filter((g) => !g.dead && share(g) < c.share)
+            .sort((a, b) => share(a) - share(b));
+          if (hurt.length < c.count) return undefined;
+          them ??= hurt[0];
+          break;
+        }
+        case 'fallen': {
+          const raised = (g: Fighter) =>
+            this.members.some((m) => m.fighter !== f && m.fighter.casting?.target === g.id);
+          const fallen = this.all.find((g) => g.dead && !raised(g));
+          if (!fallen) return undefined;
+          them = fallen;
+          break;
+        }
+        case 'health': {
+          const of = c.of === 'target' ? t : this.one(f, c.of);
+          if (!of || !than(share(of), c.under, c.share)) return undefined;
+          if (c.of !== 'target') them ??= of;
+          break;
+        }
+        case 'mana':
+          if (!f.spec.mana || !than(f.mana / f.spec.mana, c.under, c.share)) return undefined;
+          break;
+        case 'away':
+          if (!t || !than(this.combat.distance(f, t), c.under, c.m)) return undefined;
+          break;
+        case 'after':
+          if (!t || (t.target === f.id) !== c.me) return undefined;
+          break;
+        case 'beset': {
+          const of = this.one(f, c.of);
+          const on = of ? after.filter((o) => o.target === of.id).length : -1;
+          if (c.count === 0 ? on !== 0 : on < c.count) return undefined;
+          if (c.count > 0) them ??= of;
+          break;
+        }
+      }
+    return them;
+  }
+
   /** Does what a rule says; false where it does not fit. */
-  private does(m: Foe, rule: Rule, t: Fighter | null, mind: Mind): boolean {
+  private does(m: Foe, act: Action, t: Fighter | null, them: Fighter | null, mind: Mind): boolean {
     const { combat } = this;
     const f = m.fighter;
     const now = combat.time;
     const { spells = [] } = f.spec;
     const own = (id: SpellId) => spells.find((s) => s.id === id);
-    switch (rule.do) {
-      case 'heal': {
-        const hurt = this.all
-          .filter((g) => !g.dead && share(g) < rule.under)
-          .sort((a, b) => share(a) - share(b));
-        if (hurt.length < (rule.many ?? 1)) return false;
-        return rule.spells.some((id) => {
+    switch (act.do) {
+      case 'cast': {
+        const whom = (on: For) => (on === 'them' ? them : this.one(f, on));
+        const to = act.on ? whom(act.on) : null;
+        if (act.on && !to) return false;
+        return act.spells.some((id) => {
           const s = own(id);
-          return !!s && this.casts(f, s, s.own ? null : hurt[0], mind);
+          if (!s || (s.damage && !t)) return false;
+          return this.casts(f, s, s.own || s.damage ? null : to, mind);
         });
       }
       case 'raise': {
         const s = spells.find((x) => x.raises);
-        const raised = (g: Fighter) =>
-          this.members.some((m) => m.fighter !== f && m.fighter.casting?.target === g.id);
-        const fallen = s && this.all.find((g) => g.dead && !raised(g));
-        return !!fallen && this.casts(f, s, fallen, mind);
+        return !!s && !!them?.dead && this.casts(f, s, them, mind);
       }
-      case 'recover':
-        return (
-          share(f) < rule.under &&
-          combat.check(f.id, 'secondWind') === null &&
-          combat.use(f.id, 'secondWind')
-        );
+      case 'secondWind':
+        return combat.check(f.id, 'secondWind') === null && combat.use(f.id, 'secondWind');
+      case 'keep': {
+        const friend = this.one(f, act.on);
+        const { care } = act;
+        if (friend && friend !== f && f.cares[care] !== friend.id)
+          if (!combat.checkCare(f.id, care, friend.id))
+            mind.beside = combat.care(f.id, care, friend.id);
+        return false;
+      }
+      case 'use':
+        return !!t && f.held !== act.style && this.holds(f, act.style);
       case 'care': {
         // Beside what else it does: a care takes no time. Each is for the first whom it reaches.
         const friends = this.byWeakness(f);
@@ -219,7 +320,7 @@ export class Company {
           const { reach } = combat.n.care[care];
           const friend = friends.find((g) => combat.distance(f, g) <= reach);
           if (friend && f.cares[care] !== friend.id && !combat.checkCare(f.id, care, friend.id))
-            combat.care(f.id, care, friend.id);
+            if (combat.care(f.id, care, friend.id)) mind.beside = true;
         }
         return false;
       }
@@ -230,22 +331,17 @@ export class Company {
       }
       case 'style': {
         if (f.held || !t) return false;
-        for (const slot of rule.slots) {
+        for (const slot of SLOTS) {
           const s = combat.offered(f.id, slot);
           if (s && slotOf(s) === slot && this.holds(f, s.id)) return true;
         }
         return false;
       }
       case 'charge':
-        return (
-          !!t &&
-          combat.distance(f, t) > rule.over &&
-          combat.checkSurge(f.id) === null &&
-          combat.surge(f.id)
-        );
+        return !!t && combat.checkSurge(f.id) === null && combat.surge(f.id);
       case 'quicken':
         if (f.quick || f.castAt <= now || combat.checkQuick(f.id)) return false;
-        combat.quicken(f.id);
+        mind.beside = combat.quicken(f.id);
         return false;
       case 'swap': {
         const [main] = m.arms;
@@ -257,12 +353,13 @@ export class Company {
         if (main === 'bow' ? near && f.castAt > now : !near) {
           this.foes.rearm(m, [main === 'bow' ? 'spear' : 'bow']);
           f.swingAt = Math.max(f.swingAt, now + 1);
+          mind.beside = true;
         }
         return false;
       }
       case 'curse': {
-        const s = t && share(t) > rule.over ? charmOffered(f, t, 'curse', now) : null;
-        if (!s || s.does?.kind === 'strengthen' || charmUntil(t, s.does!) > now) return false;
+        const s = t ? charmOffered(f, t, 'curse', now) : null;
+        if (!t || !s || s.does?.kind === 'strengthen' || charmUntil(t, s.does!) > now) return false;
         return this.casts(f, s, null, mind);
       }
       case 'strike': {
@@ -364,13 +461,14 @@ export class Company {
     }
     // Along with the leader, each at its own place behind it.
     const k = this.members.indexOf(m);
-    const a =
-      lead.heading + Math.PI + (k % 2 === 0 ? 1 : -1) * GROUP.round * (1 + Math.floor(k / 2));
-    const e = l.e + Math.sin(a) * GROUP.place;
-    const nn = l.nn + Math.cos(a) * GROUP.place;
+    const side = (k % 2 === 0 ? -1 : 1) * GROUP.place;
+    const back = GROUP.place + Math.floor(k / 2) * GROUP.row;
+    const [sin, cos] = [Math.sin(lead.heading), Math.cos(lead.heading)];
+    const e = l.e - sin * back + cos * side;
+    const nn = l.nn - cos * back - sin * side;
     const dist = Math.hypot(e, nn);
     // Who only turns round does not send the others running to its new back.
-    const still = lead.velocity.length() < 0.5 && l.dist < GROUP.place + GROUP.go;
+    const still = lead.velocity.length() < 0.5 && l.dist < back + GROUP.go;
     mind.goes = dist > (mind.goes ? GROUP.stay : GROUP.go) && (mind.goes || !still);
     if (!mind.goes) return foes.halt(m, dt);
     foes.drive(m, e / dist, nn / dist, Math.min(run, 1 + dist * 2) * pace, dt);

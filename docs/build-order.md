@@ -4165,6 +4165,21 @@ At levels 10 and 50, against four: a bärsärk with huskarl and helare wins 33 a
 - **Left out.** Orders, formation, stance, five on the page and taking over a member (P-070, package 2); names of their own (D-1363); recruiting (package 4).
 - **Known gaps.** Not seen in motion on a GPU or a phone. At level 10 a runristare who leads loses most fights with four (9 of 40 won).
 
+### WP-2.221 The script language, and up to eight in a group
+
+_P-072, the first of its order of work; on the game track, after WP-2.220 (Niklas, 2026-12-28: "I accept your recommendation and ask you to proceed; merge etc.")._
+
+**Built 2026-12-28; waits for sign-off.**
+
+- **The language** (D-1369, D-1379). A plan is a text: a list of rules for each role, or for one class; whom to fight; and rules of the form _when this and that: do this_. It is read into data and never run. It has no loops and no state, and nine kinds of question, all about what a player can see. `SCRIPT_WORDS` has every phrase.
+- **What is wrong** is told line by line, with what may stand there; the rest of the text holds. A role that is left out keeps the first plan's list.
+- **The first plan** is written in it (`plans.ts`). In 32 fights with a fixed seed it plays as the lists of WP-2.220 did, to the last step.
+- **The editor**, by _Script_ in the panel's _Group_ row: the text, its errors, and for each member the rule it last did with its line; a click marks the line. _Use it_ gives it to the group and keeps it in the browser. It travels as a file or as a link that holds the text.
+- **Up to eight in a group** (D-1374 is open). Members walk two in a row. On a phone, frames of more than three stand two in a row with the bars alone.
+- **Files.** `src/game/group/lists.ts`, `script.ts`, `plans.ts`, `company.ts`, `src/app/proving/scriptPanel.ts`, `groupFrames.ts`, `provingFoes.ts`, `main.ts`, `proving.css`; `tests/script.test.ts`, `tests/group.test.ts`.
+- **Look at.** `proving.html?class=lightTank&friend=huskarl,helare,runristare,bagskytt&foes=barsark:5`: press _Script_, change `under 55%` for the healer to `under 90%`, _Use it_, and watch its mana.
+- **Left out.** Orders and formation from the window, and taking over a member (P-070, package 2); a script for a companion, which waits for companions; picking rules from lists on a phone, where one types them today; foes with scripts, which come with eight against eight.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
