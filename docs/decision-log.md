@@ -8058,6 +8058,22 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 ## Settlements on a phone (2026-12-26)
 
+### D-1333 · 2026-12-28 · open · How near is too near for a name
+
+**Question.** From how many letters does one changed letter still make a bad name, and which lists count? **Today.** Letters are counted by sound, a doubled one once. An offensive word of five or more is refused with one letter changed, and a figure of myth or a famous game from six; shorter words are refused whole, since nearly every short syllable is one letter from some word. An _x_ counts as one letter, and an ending of real places is refused as a whole name too. The long lists from Wikidata (D-988: 15,000 places, given names, surnames, figures and games) and the everyday English words are refused as whole words only. **Recommendation.** Keep.
+
+### D-1334 · 2026-12-28 · open · What the finest gear is named from
+
+**Question.** P-053.4 asks for gear named from recorded makers, places and deeds. The record has no smiths. **Today.** A rare piece is of a town that once had 1,000 people, an epic one belonged to somebody who ruled or led, and a legendary one is an heirloom: the history keeps up to 14 for each people, each with a name in its bearer's tongue and an event it was carried in ("Narkorm, carried at the Battle of Olbol"). The old invented tongue (`phonemeNameSource`) stays for scenes without a history, the proving ground and the gallery, and goes when they read one. **Recommendation.** Keep, and let the game's items take `historyNameSource` when loot arrives (phase 5).
+
+### D-1335 · 2026-12-28 · open · One version for the history and its names
+
+**Question.** P-053 foresaw a `NAMING_VERSION` in the cache's key. **Today.** `HISTORY_VERSION` (now 9) covers the simulation, the names and the plan, since a changed name changes the record as much as a changed war does. **Recommendation.** Keep the one number.
+
+### D-1336 · 2026-12-28 · open · Two measures of sound the languages miss
+
+**Question.** P-053 wants two languages to sound less alike the further apart they stand in their family tree (rank correlation 0.6), and a language to sound stranger with each ring. **Today.** Over ten seeds and ten families each, the correlation is 0.31 to 0.57 on average, and as low as −0.12 for one family; the third ring is as strange as the second and no stranger. The coarser claims hold: every two kin are closer than any two strangers, and a classifier finds the right family 98% of the time. One reason is that sisters often undergo the same sound laws in another order and so meet again. **Recommendation.** Accept both. A player hears who is kin, and few would hear which of two cousins is the nearer. The remedy would be to deal sisters different laws, which might make kin harder to hear.
+
 ### D-1255 · 2026-12-26 · holds · A phone plans no city ahead
 
 **Question** (WP-2.208). The map draws a city from its blocks once the city is planned, and asked for every city as a world opened. Growing five of them added some 450 MiB to the process in Node, and Niklas's iPhone reset at Taunmath before anything was drawn. What gives way on a phone?

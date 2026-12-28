@@ -642,15 +642,21 @@ describe('the filter', () => {
 
   it('leaves most draws of every palette alone', () => {
     const draws = new Map<PaletteId, { all: number; refused: number }>();
-    for (const l of history.report().languages) {
-      const { palette } = history.languages[l.language];
-      const at = draws.get(palette) ?? { all: 0, refused: 0 };
-      at.all += l.draws;
-      for (const [why, n] of Object.entries(l.refused)) {
-        if (!why.includes('/') && why !== 'taken' && why !== 'taboo') at.refused += n;
+    // One language may have a root that keeps running into the list; a palette may not.
+    const histories = [
+      history,
+      ...['pass/1', 'pass/2', 'pass/3'].map((k) => mixedHistory(k, 4000)),
+    ];
+    for (const h of histories)
+      for (const l of h.report().languages) {
+        const { palette } = h.languages[l.language];
+        const at = draws.get(palette) ?? { all: 0, refused: 0 };
+        at.all += l.draws;
+        for (const [why, n] of Object.entries(l.refused)) {
+          if (!why.includes('/') && why !== 'taken' && why !== 'taboo') at.refused += n;
+        }
+        draws.set(palette, at);
       }
-      draws.set(palette, at);
-    }
     for (const [palette, { all, refused }] of draws) {
       expect(1 - refused / all, palette).toBeGreaterThan(0.7);
     }

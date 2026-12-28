@@ -8,6 +8,7 @@
  */
 import { PUBLIC_OFFENSIVE } from './publicLists';
 import type { PaletteId } from './types';
+import { WIKIDATA } from './wikidataLists';
 
 /** Offensive stems of fifteen languages. */
 const OFFENSIVE =
@@ -1661,6 +1662,13 @@ const PALETTE: Record<PaletteId, string> = {
 const list = (code: string): readonly string[] => atob(code).split(' ');
 
 /** The filter's own tables beside the lists: see `filter.ts`. */
+/** The long lists from Wikidata, refused as whole words only. */
+export const WHOLE_ONLY = {
+  places: list(WIKIDATA.places),
+  persons: list(WIKIDATA.persons),
+  myth: list(WIKIDATA.myth),
+  franchise: list(WIKIDATA.franchise),
+};
 export const ANYWHERE = list(ANYWHERE_CODE);
 export const LEADING = list(LEADING_CODE);
 export const ENGLISH = list(ENGLISH_CODE);

@@ -1,6 +1,9 @@
 /** The naming system's checks from outside (P-053, Section 6; WP-3.5), on a small scale. */
 import { describe, expect, it } from 'vitest';
 import { morphemeRefusal, wordRefusal } from '../src/naming/filter';
+import { createNaming } from '../src/naming';
+import type { Name } from '../src/naming';
+import { concept } from '../src/naming/concepts';
 import { LISTS } from '../src/naming/lists';
 import { hits, isOneEdit, sound } from '../tools/naming/matcher';
 import { mixedHistory } from '../tools/naming/mixedHistory';
@@ -46,6 +49,42 @@ describe('the filter', () => {
     for (const e of LISTS.endings) if (e.length >= 3) expect(wordRefusal(e), e).not.toBeNull();
     expect(wordRefusal('dall')).not.toBeNull();
   });
+});
+
+it.each(['1983', '4', '7'])('one language names a thousand things, on seed %s', (seed) => {
+  const run = (): Name[] => {
+    const naming = createNaming(seed);
+    const language = naming.found({ key: 'one', palette: 'norse', ring: 0, year: 0 });
+    return Array.from({ length: 1000 }, (_, i) =>
+      naming.coin({
+        entity: `thing/${i}`,
+        type: (['settlement', 'person', 'river', 'mountain'] as const)[i % 4],
+        language,
+        year: 10,
+        reason: { fact: 'a test' },
+      }),
+    );
+  };
+  const names = run();
+  expect(run()).toEqual(names);
+  for (const n of names) {
+    expect(n.morphemes.length, n.text).toBeGreaterThan(0);
+    // The gloss says what its parts say, and the parts are its own.
+    for (const m of n.morphemes) {
+      // Two places of one name are told apart as the Upper and the Lower.
+      if (m.concept === 'high' && /\bupper\b/.test(n.gloss)) continue;
+      if (m.concept === 'low' && /\blower\b/.test(n.gloss)) continue;
+      const { noun, modifier, plural } = concept(m.concept);
+      const said = `${n.gloss} ${n.translation}`.toLowerCase();
+      expect(
+        [noun, modifier, plural].some((w) => said.includes(w.toLowerCase())),
+        `${n.text}: ${n.gloss}, ${m.concept}`,
+      ).toBe(true);
+    }
+    expect(hits(n.native.split(/[^A-Za-z]/)[0]), n.text).toEqual([]);
+  }
+  const texts = names.filter((n) => n.type !== 'person').map((n) => n.text.toLowerCase());
+  expect(new Set(texts).size).toBe(texts.length);
 });
 
 it('a reader can tell the languages apart, and hears who is kin', () => {

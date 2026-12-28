@@ -3,7 +3,7 @@
  * It was written from the proposal's text before its author had read `src/naming/filter.ts`, and it
  * shares nothing with the filter but the lists. It is slow and plain on purpose.
  */
-import { LISTS } from '../../src/naming/lists';
+import { LISTS, WHOLE_ONLY } from '../../src/naming/lists';
 import type { ListId } from '../../src/naming/lists';
 
 /** Spellings that sound alike, as one: c, k and q; ph and f; y and i; doubled letters. */
@@ -47,7 +47,10 @@ const WHOLE: Listed[] = (Object.keys(LISTS) as ListId[]).flatMap((list) =>
     .filter((word) => list !== 'endings' || word.length >= 3)
     .map((word) => ({ list, word, sound: sound(word) })),
 );
-const WHOLE_BY_SOUND = new Map(WHOLE.map((l) => [l.sound, l]));
+const LONG: Listed[] = (['places', 'persons', 'myth', 'franchise'] as const).flatMap((list) =>
+  WHOLE_ONLY[list].map((word) => ({ list, word, sound: sound(word) })),
+);
+const WHOLE_BY_SOUND = new Map([...LONG, ...WHOLE].map((l) => [l.sound, l]));
 const INSIDE = WHOLE.filter((l) => l.list === 'offensive' && l.word.length >= 4);
 const NEARBY = WHOLE.filter((l) => l.sound.length >= (NEAR_FROM[l.list] ?? Infinity));
 

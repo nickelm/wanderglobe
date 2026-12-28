@@ -359,6 +359,7 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
 - WP-2.110e, D-628 to D-632: `wp-2.110e-runner`, the art loop's runner side — the gates runner, the path check, the queue, journal, taste and performance-log formats, the supervisor, the loop's configuration and account (WP-2.110, P-046, D-595 to D-609; starts when the measurement side lands), 2026-12-15.
+- P-070: `claude/quirky-noether-jmjqxs`, languages you know, 2026-12-28 (noted on the branch only).
 - D-690 to D-692, WP-2.117: `claude/brave-albattani-ixres7`, spares for the engine–game split's follow-ups (P-047; WP-2.115 and WP-2.116 are named in it), 2026-12-17.
 - D-968 to D-971, WP-2.158 to WP-2.160: `claude/vigilant-bohr-26kl2c`, spares for the epic terrain's packages (P-052), 2026-12-23.
 - D-1064: `claude/vigilant-bohr-26kl2c`, a spare for the ledges (WP-2.124b), 2026-12-24.
@@ -530,6 +531,8 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.2** ten worlds: signed off 2026-12-27 (`docs/history/ten-worlds.md`, D-1163 to D-1165).
 - [x] **WP-3.3** the population prototype: signed off 2026-12-27 (`docs/history/population.md`, D-1166 to D-1169).
 - [x] **WP-3.4** schools, sanctuaries and starts: signed off 2026-12-28 (`docs/history/schools.md`; D-1300 to D-1302, D-1332). For the game track: `sheets.ts` and P-066 still say that the shards' schools stand in for runes and that the companion is of its school (D-1330).
+- [ ] **WP-3.5** the names finished: built 2026-12-28, waits for sign-off (`docs/history/names.md`; D-1333 to D-1336 open). For Niklas: read `docs/history/names-samples.md` aloud, or open `/names.html`. The game's credits have to name the CC BY list of offensive words (`src/naming/PROVENANCE.md`).
+- [ ] **P-070** languages you know: written 2026-12-28, three questions for Niklas.
 - [x] **D-1168** slower lives for adventurers: decided 2026-12-27, built at the start of WP-3.9.
 - [x] **D-1169** six smaller rules of the population: kept, 2026-12-27.
 - [ ] The engine's `geography/shape.ts` line 166 takes `acos` without a lower clamp at −1, so an ocean round the globe gets a NaN extent (world 22): a fix for the world track; the snapshot guards itself meanwhile.

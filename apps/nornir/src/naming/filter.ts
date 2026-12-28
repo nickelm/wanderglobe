@@ -5,7 +5,15 @@
  * Two folds bring spellings of one sound together: the soft one maps letters (c, k and q; ph and f;
  * y and i; w and v; z and s; x to ks), the full one also counts a doubled letter once.
  */
-import { ANYWHERE, ENGLISH, LEADING, LISTS, paletteExclusions, type ListId } from './lists';
+import {
+  ANYWHERE,
+  ENGLISH,
+  LEADING,
+  LISTS,
+  paletteExclusions,
+  WHOLE_ONLY,
+  type ListId,
+} from './lists';
 import type { PaletteId } from './types';
 
 export type Refusal = ListId | 'palette' | 'english';
@@ -167,6 +175,9 @@ for (const id of ['offensive', 'places', 'persons', 'myth', 'franchise', 'common
     if (!whole.has(f)) whole.set(f, id);
   }
 }
+// The long public lists count whole only: with a letter to spare they would leave no name at all.
+for (const id of ['places', 'persons', 'myth', 'franchise'] as const)
+  for (const w of WHOLE_ONLY[id]) if (!whole.has(fold(w))) whole.set(fold(w), id);
 // Alone, an ending is a word of a real language too: "Stad", "Dal".
 for (const e of LISTS.endings)
   if (e.length >= 3 && !whole.has(fold(e))) whole.set(fold(e), 'endings');

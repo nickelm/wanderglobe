@@ -36,7 +36,7 @@ That a school stays above 0.8 at home is true by construction, so the check on i
 
 - The history knows districts of about 500 km², so slopes and the view from a village are estimates. Nobody has stood in one yet; the director has to confirm them on the ground.
 - In five of the fifteen worlds a faction's strongest school belongs to another shard than its patron, because its people live nearer to that one.
-- Hybrids have plain words. Names in the tongues of the peoples who live there come with WP-3.5.
+- Hybrids had plain words only; since WP-3.5 each also has a name in the tongue of the people most of those who live there belong to (`names.md`).
 
 ## Built and withdrawn
 
