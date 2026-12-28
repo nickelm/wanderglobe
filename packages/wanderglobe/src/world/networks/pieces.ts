@@ -25,7 +25,8 @@ export const FORMATION_HALF_WIDTH = {
   main: 7,
   local: 4.5,
   mountainRoad: 3.5,
-  track: 2.5,
+  // A cart's gauge and its wheels (D-1220): a track edits no ground either.
+  track: 1.1,
   // WP-2.93: P-042's footpath (1.5 m wide) and game trail (0.6 m; it edits no ground).
   footpath: 0.75,
   trail: 0.3,

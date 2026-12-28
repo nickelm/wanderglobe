@@ -139,7 +139,8 @@ import {
   RoadStyle,
   ruralSpeckle,
 } from '../infra/roadShading';
-import { pathTread, TREAD_REACH } from '../infra/pathTread';
+import { cartTrack, pathTread, TREAD_REACH } from '../infra/pathTread';
+import type { TreadOutput } from '../infra/pathTread';
 import { PROFILE_RANGE, PROFILE_REACH } from '../infra/roadProfile';
 import { shareTables, takeOpenings, TunnelTables } from '../infra/tunnelTables';
 import { ExposedRoads } from '../infra/exposureTables';
@@ -1665,6 +1666,7 @@ export class TerrainRenderer {
         shade: float(1).toVar(),
         goat: float(0).toVar(),
         normal: vec3(normal).toVar(),
+        grass: float(0).toVar(),
       };
       If(
         isDry
@@ -1673,22 +1675,22 @@ export class TerrainRenderer {
         () => {
           const frame = roads.pathFrame(positionWorld, radial, this.roadEye, pathNear.id);
           worn.goat.assign(step(3.5, frame.code));
-          const t = pathTread({
-            ...frame,
-            goat: worn.goat,
-            up: radial,
-            normal,
-            wrapped,
-            footprint,
-          });
           const fade = float(1)
             .sub(smoothstep(PATH_FADE[0], PATH_FADE[1], footprint))
             .mul(this.roadStyle.enabled);
-          worn.tread.assign(t.tread.mul(fade));
-          worn.bank.assign(t.bank.mul(fade));
-          worn.spill.assign(t.spill.mul(fade));
-          worn.shade.assign(t.shade);
-          worn.normal.assign(t.normal);
+          const put = (t: TreadOutput) => {
+            worn.tread.assign(t.tread.mul(fade));
+            worn.bank.assign(t.bank.mul(fade));
+            worn.spill.assign(t.spill.mul(fade));
+            worn.shade.assign(t.shade);
+            worn.normal.assign(t.normal);
+            worn.grass.assign(t.grass.mul(fade));
+          };
+          const at = { ...frame, up: radial, normal, wrapped, footprint };
+          // Wheels wear two ruts (WP-2.191a), feet and hooves one line.
+          If(frame.track.greaterThan(0.5), () => put(cartTrack(at))).Else(() =>
+            put(pathTread({ ...at, goat: worn.goat })),
+          );
         },
       );
       const faced = causeway.face.mul(float(1).sub(snow)).mul(float(1).sub(canopy)).toVar();
@@ -1764,7 +1766,7 @@ export class TerrainRenderer {
           shore: surfaceAttr.z,
           height: rawHeight,
           road: roadShare,
-          verge: prof.grass.mul(prof.on).mul(dry),
+          verge: max(prof.grass.mul(prof.on), worn.grass).mul(dry),
           detail: ground.detail,
           town: urbanShare.mul(townPaint),
           townGrass: town.grass.div(max(town.dirt.add(town.grass), 1e-4)),
@@ -1799,7 +1801,11 @@ export class TerrainRenderer {
         this.land.pasture,
         max(ground.farm, canopy).mul(float(1).sub(snow)),
       );
-      const natural = mix(ground.albedo.mul(micro.shade), grassAlbedo, prof.grass.mul(prof.on));
+      const natural = mix(
+        ground.albedo.mul(micro.shade),
+        grassAlbedo,
+        max(prof.grass.mul(prof.on), worn.grass),
+      );
       const urbanAlbedo = mix(urban.xyz, soil, town.soil);
       const openAlbedo = mix(mix(natural, urbanAlbedo, urbanShare).mul(paint.albedo), stone, faced);
       // Sand and gravel beside planned water, under the snow; the paint's grain stays on them.

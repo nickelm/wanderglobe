@@ -78,6 +78,26 @@ export function edgeToward(
   return Math.min(edge, mean);
 }
 
+/** The settlement at each point, by `keyOf`. */
+function settlementsAt({ settlements }: Pick<WorldGraph, 'settlements'>): Map<string, number> {
+  const at = new Map<string, number>();
+  settlements.cells.forEach((_, i) => {
+    const key = keyOf(settlements.points, i);
+    if (!at.has(key)) at.set(key, i);
+  });
+  return at;
+}
+
+/** Per track of the graph whether it begins (1) and whether it ends (2) at a settlement, summed. */
+export function tracksAtSettlements(graph: Pick<WorldGraph, 'tracks' | 'settlements'>): Uint8Array {
+  const { tracks } = graph;
+  const at = settlementsAt(graph);
+  return Uint8Array.from({ length: tracks.count }, (_, k) => {
+    const [a, b] = [tracks.offsets[k]!, tracks.offsets[k + 1]! - 1];
+    return (at.has(keyOf(tracks.points, a)) ? 1 : 0) + (at.has(keyOf(tracks.points, b)) ? 2 : 0);
+  });
+}
+
 /**
  * The two ends (unit directions) of each of the graph's tracks, null for one with nothing left
  * between them. Without the roads' record the ends at roads are the graph's.
@@ -87,12 +107,8 @@ export function trackEnds(
   roads: Alignments | null,
   radius: number,
 ): ([Vec3d, Vec3d] | null)[] {
-  const { tracks, settlements } = graph;
-  const at = new Map<string, number>();
-  settlements.cells.forEach((_, i) => {
-    const key = keyOf(settlements.points, i);
-    if (!at.has(key)) at.set(key, i);
-  });
+  const { tracks } = graph;
+  const at = settlementsAt(graph);
   // The roads through each point of the road network that a track ends at.
   const wanted = new Map<string, number[]>();
   for (let k = 0; k < tracks.count; k++)

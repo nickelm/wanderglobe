@@ -4,8 +4,12 @@
  * Region band alone.
  */
 import { describe, expect, it } from 'vitest';
-import { buildPathOverlays, PATH_SIMPLIFY, PATH_STYLES } from '../src/render/map/infra/pathModel';
-import { TRACK_STYLE } from '../src/render/map/infra/infraModel';
+import {
+  buildPathOverlays,
+  PATH_SIMPLIFY,
+  PATH_STYLES,
+  TRACK_STYLE,
+} from '../src/render/map/infra/pathModel';
 import { CLASS_KEYS, NETWORK } from '../src/world/networks/link';
 import type { Alignments } from '../src/world/networks/alignments';
 import { PathClass } from '../src/world/graph/graph';
