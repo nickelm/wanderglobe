@@ -246,8 +246,8 @@ const PATH_PAINT = {
   paleRock: 0.42,
   /** How many times as bright as its rock a path is at most: on basalt dust alone is chalk. */
   most: 2.4,
-  /** What a river's sand and gravel keep of their color where they are trodden. */
-  gravel: 0.74,
+  /** What a river's sand and gravel keep of their color where they are trodden, and other pale stones. */
+  gravel: 0.66,
   snow: 0.7,
 };
 /**
@@ -2017,7 +2017,11 @@ export class TerrainRenderer {
       const pebbles = pale.mul(float(1).sub(smoothstep(...PATH_PAINT.gray, gray)));
       const onRock = max(clamp(ground.rock, 0, 1), max(bareSoil, pebbles)).toVar();
       // On a river's sand and gravel feet and wheels meet no soil: its own color, packed darker.
-      const inland = mix(wornSoil, wornRock, onRock);
+      const inland = mix(
+        mix(wornSoil, wornRock, onRock),
+        ground.albedo.mul(PATH_PAINT.gravel),
+        pebbles,
+      );
       const worked = reach
         ? mix(inland, reach.sedimentColor.mul(PATH_PAINT.gravel), clamp(reach.sediment, 0, 1))
         : inland;
