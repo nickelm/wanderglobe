@@ -6,6 +6,7 @@
  */
 import * as exact from '../../../core/exact';
 import { deckAt } from '../../structures/piles';
+import { closeRows, commons, dryTrees, waterPart } from './closeLife';
 import { claimWharf, furnishHarbor } from './harbor/goods';
 import type { Rng } from '../../../core/rng';
 import { pointInPoly, polyArea, polyCentroid } from '../geom';
@@ -57,7 +58,7 @@ export interface LifeInput {
   only?: ReadonlySet<string>;
 }
 
-class Life {
+export class Life {
   readonly props: Prop[] = [];
   readonly lanterns: number[] = [];
   /** x, y and the crown's radius of each tree. */
@@ -65,12 +66,15 @@ class Life {
   readonly quays: Poly[];
   readonly room: Room;
   readonly plan: GrownPlan;
+  /** A dry land's settlement: no gardens, no orchards, few trees. */
+  readonly dry: boolean;
   /** How closely people live, and so how much they fence off: 0 a hamlet, 1 a city. */
   readonly town: number;
 
   constructor(readonly o: LifeInput) {
     this.plan = o.plan;
     this.room = new Room(o.wet);
+    this.dry = !!o.pack.plants?.dry;
     this.town = [1, 0.75, 0.25, 0, 0][o.plan.tier]!;
     this.quays = o.plan.grown.plots.filter((p) => p.use === 'quay').map((p) => p.polygon);
     this.claim();
@@ -81,7 +85,13 @@ class Life {
     return this.o.pack.life[id] ?? 0;
   }
 
-  has(part: string): boolean {
+  /** The pack's own part where it has another for the same use. */
+  own(part: string): string {
+    return this.o.pack.props?.[part] ?? part;
+  }
+
+  has(id: string): boolean {
+    const part = this.own(id);
     if (this.o.only && !this.o.only.has(part)) return false;
     return part.includes(':') || kitId(this.o.kit, part) !== null;
   }
@@ -157,14 +167,15 @@ class Life {
    * enough; `gap` is kept to all that is in `mask`.
    */
   put(
-    part: string,
+    id: string,
     x: number,
     y: number,
     angle: number,
     r: Rng,
     o: { gap?: number; mask?: number; scale?: number; solid?: boolean; tilt?: number } = {},
   ): Prop | null {
-    if (!this.has(part)) return null;
+    if (!this.has(id)) return null;
+    const part = this.own(id);
     const scale = o.scale ?? 1;
     const f = this.footOf(part, x, y, angle, scale);
     if (!this.room.free(f, o.gap ?? 0.12, o.mask)) return null;
@@ -208,7 +219,8 @@ class Life {
   }
 
   /** The ground a part covers; a tree's is its trunk. */
-  footOf(part: string, x: number, y: number, angle: number, scale: number): Footprint {
+  footOf(id: string, x: number, y: number, angle: number, scale: number): Footprint {
+    const part = this.own(id);
     if (part.startsWith('tree:')) return footprint(x, y, angle, 0.45 * scale, 0.45 * scale);
     if (part.startsWith('plant:')) return footprint(x, y, angle, 0.5 * scale, 0.4 * scale);
     const { min, max } = partOf(this.o.kit, part).info;
@@ -227,7 +239,7 @@ class Life {
   }
 
   private lay(
-    part: string,
+    id: string,
     f: Footprint,
     x: number,
     y: number,
@@ -235,8 +247,9 @@ class Life {
     angle: number,
     r: Rng,
     scale: number,
-    solid = !part.startsWith('plant:') && part !== 'garden-bed',
+    solid = !id.startsWith('plant:') && id !== 'garden-bed',
   ): Prop {
+    const part = this.own(id);
     const p: Prop = {
       part,
       x,
@@ -266,15 +279,40 @@ class Life {
     return p;
   }
 
+  /** `drop`, `plant`, and a tree set down where the ground is another's: a court's. */
+  scatter(part: string, p: Poly, r: Rng, o: { gap?: number; scale?: number }): Prop | null {
+    return drop(this, part, p, null, r, 8, o);
+  }
+
+  plant(kind: string, x: number, y: number, r: Rng, scale: number, clear: number): boolean {
+    return plant(this, kind, x, y, r, scale, clear);
+  }
+
+  stand(kind: string, x: number, y: number, z: number, scale: number, r: Rng): void {
+    const part = `tree:${kind}`;
+    const angle = r.range(0, 2 * Math.PI);
+    this.lay(part, this.footOf(part, x, y, angle, scale), x, y, z, angle, r, scale);
+    this.trees.push([x, y, LIFE.crown * scale]);
+  }
+
   /**
    * A run of bays from a to b, each on the ground at its ends; left out where a house, a street, a
    * path or another fence is. With `gate` one bay's place goes to a garden gate where a path
-   * crosses. Returns the bays laid.
+   * crosses; `tight` fills a gap known to be free from end to end. Returns the bays laid.
    */
-  run(kind: Kind, ax: number, ay: number, bx: number, by: number, r: Rng, gate: boolean): number {
+  run(
+    kind: Kind,
+    ax: number,
+    ay: number,
+    bx: number,
+    by: number,
+    r: Rng,
+    gate: boolean,
+    tight = false,
+  ): number {
     const length = exact.hypot(bx - ax, by - ay);
     const bay = 2.4;
-    if (!this.has(kind) || length < 1.7) return 0;
+    if (!this.has(kind) || (length < 1.7 && !tight)) return 0;
     const n = Math.max(1, Math.round(length / bay));
     const ux = (bx - ax) / length;
     const uy = (by - ay) / length;
@@ -285,13 +323,13 @@ class Life {
       const m = (2 * i + 1) * half;
       const x = ax + ux * m;
       const y = ay + uy * m;
-      const f: Footprint = { x, y, ux, uy, hu: half - 0.12, hv: 0.16 };
+      const f: Footprint = { x, y, ux, uy, hu: tight ? 0.9 * half : half - 0.12, hv: 0.16 };
       if (
         !this.room.dry(x - ux * half, y - uy * half) ||
         !this.room.dry(x + ux * half, y + uy * half)
       )
         continue;
-      const hit = this.room.meets(f, 0.05, Taken.All & ~Taken.Fence);
+      const hit = this.room.meets(f, tight ? 0 : 0.05, Taken.All & ~Taken.Fence);
       const z0 = this.o.ground(x - ux * half, y - uy * half);
       const z1 = this.o.ground(x + ux * half, y + uy * half);
       const grade = (z1 - z0) / (2 * half);
@@ -303,6 +341,8 @@ class Life {
         const gx = x + ux * at;
         const gy = y + uy * at;
         const g = footprint(gx, gy, exact.atan2(uy, ux), 0.66 * GATE, 0.2);
+        // Right before a dry land's door or court the way stays open: its gate is the house's.
+        if (this.dry && this.room.meets(g, 1.6, Taken.House)) continue;
         if (this.room.meets(g, 0, Taken.All & ~(Taken.Fence | Taken.Path))) continue;
         this.props.push({
           part: 'garden-gate',
@@ -332,7 +372,8 @@ class Life {
         y,
         z: 0.5 * (z0 + z1) + Math.min(0, mid),
         angle: exact.atan2(uy, ux),
-        stretch: (2 * half) / bay,
+        // Up against the houses at both ends.
+        stretch: (2 * half + (tight ? 0.24 : 0)) / bay,
         scale: kind === 'hedge-bay' ? r.range(0.85, 1.15) : 1,
         grade,
         seed: r.int(4294967296),
@@ -363,6 +404,7 @@ class Life {
 
 /** What a plot is fenced with, by where it lies and what its people can pay. */
 function fenceOf(l: Life, plot: Plot, h: House | null, r: Rng): { front: Kind; back: Kind } {
+  if (!l.has('fence-rail')) return { front: 'yard-wall', back: 'yard-wall' };
   const fields = plot.use === 'orchard' || h?.type === 'farmhouse' || h?.type === 'barn';
   const stone = l.plan.grown.past.stone !== 0;
   const rich = h?.wealth ?? 0.3;
@@ -379,6 +421,9 @@ function fenceOf(l: Life, plot: Plot, h: House | null, r: Rng): { front: Kind; b
 /** Fences, hedges and gates round the plots, a neighbor's serving for both. */
 function enclose(l: Life, homes: readonly (number | undefined)[], r: Rng): void {
   const g = l.plan.grown;
+  // Rows of earthen houses are closed along the lanes already (`closeRows`), and what lies behind
+  // them is shared: walls there stood about in the open, belonging to nothing.
+  if (l.dry && !!l.o.pack.layout.solid && l.town > 0.5) return;
   g.plots.forEach((plot, k) => {
     if (!['house', 'garden', 'orchard', 'yard'].includes(plot.use)) return;
     const own = r.fork(`${k}`);
@@ -484,7 +529,7 @@ function drop(
 function lean(l: Life, part: string, h: House, sides: readonly number[], r: Rng): Prop | null {
   const c = exact.cos(h.angle);
   const s = exact.sin(h.angle);
-  const info = l.has(part) ? partOf(l.o.kit, part).info : null;
+  const info = l.has(part) ? partOf(l.o.kit, l.own(part)).info : null;
   if (!info) return null;
   const off = 0.32 - info.min[2];
   const half = 0.5 * (info.max[0] - info.min[0]);
@@ -516,6 +561,7 @@ function lean(l: Life, part: string, h: House, sides: readonly number[], r: Rng)
 function households(l: Life, homes: readonly (number | undefined)[], r: Rng): void {
   const g = l.plan.grown;
   const orchard = l.o.pack.plants?.orchard ?? ['broadleaf'];
+  const [bush, fern] = l.o.pack.plants?.dry?.wild ?? ['bush', 'fern-tall'];
   // Without a square the news hangs by the inn, or by the shrine or the smithy.
   if (!l.props.some((p) => p.part === 'notice-board'))
     for (const type of ['inn', 'hall', 'shrine', 'smithy']) {
@@ -532,7 +578,7 @@ function households(l: Life, homes: readonly (number | undefined)[], r: Rng): vo
         for (let i = 0; i < 5; i++)
           drop(
             l,
-            own.nextFloat() < 0.7 ? 'plant:bush' : 'plant:fern-tall',
+            own.nextFloat() < 0.7 ? `plant:${bush}` : `plant:${fern}`,
             plot.polygon,
             null,
             own,
@@ -560,7 +606,7 @@ function households(l: Life, homes: readonly (number | undefined)[], r: Rng): vo
     if ((h.type === 'smithy' || h.type === 'barn') && own.nextFloat() < 0.8)
       lean(l, 'trough', h, bay ? [1, 3] : [0, 1, 3], own);
     // A little green by the door.
-    if (own.nextFloat() < 0.5 && !craft)
+    if (!l.dry && own.nextFloat() < 0.5 && !craft)
       lean(l, own.nextFloat() < 0.5 ? 'plant:flowers-violet' : 'plant:flowers-yellow', h, [0], own);
     if (!plot || !main) return;
     const p = plot.polygon;
@@ -572,11 +618,12 @@ function households(l: Life, homes: readonly (number | undefined)[], r: Rng): vo
       if (own.nextFloat() < 0.12 * (1.2 - l.town)) drop(l, 'beehives', p, h.angle, own, 6);
     }
     // A fruit tree or two where the yard has room for its crown.
-    for (let i = 0; i < 2; i++)
+    for (let i = 0; i < 2 && !l.dry; i++)
       if (own.nextFloat() < 0.45) tree(l, own.pick(orchard), p, own, own.range(0.3, 0.42), 1.6);
   });
   g.plots.forEach((plot, k) => {
     const own = r.fork(`plot${k}`);
+    if (l.dry && plot.use !== 'yard' && plot.use !== 'burnt') return;
     if (plot.use === 'orchard') rows(l, plot, orchard, own);
     else if (plot.use === 'garden') {
       const [ax, ay, bx, by] = plot.frontage;
@@ -593,7 +640,7 @@ function households(l: Life, homes: readonly (number | undefined)[], r: Rng): vo
       for (let i = 0; i < 6; i++)
         drop(
           l,
-          own.nextFloat() < 0.6 ? 'plant:bush' : 'plant:fern-tall',
+          own.nextFloat() < 0.6 ? `plant:${bush}` : `plant:${fern}`,
           plot.polygon,
           null,
           own,
@@ -696,7 +743,12 @@ function square(l: Life, plot: Plot, r: Rng): void {
     for (const t of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
       const x = well.x + (cx - well.x) * t;
       const y = well.y + (cy - well.y) * t;
-      if (!l.put('well-roofed', x, y, r.range(0, 2 * Math.PI), r, { gap: 0.3 })) continue;
+      if (
+        !l.put(l.dry ? waterPart(l, x, y) : 'well-roofed', x, y, r.range(0, 2 * Math.PI), r, {
+          gap: 0.3,
+        })
+      )
+        continue;
       [well.x, well.y] = [x, y];
       break;
     }
@@ -754,7 +806,11 @@ function square(l: Life, plot: Plot, r: Rng): void {
     for (let i = 0; i < 3; i++) drop(l, 'barrels', ring, null, r, 4, { gap: 0.6 });
   }
   // Trees: one great one on a green, a few smaller round it; a market keeps them to its edge.
-  const wish = market ? Math.min(5, Math.round(size / 14)) : 1 + Math.min(6, Math.round(size / 9));
+  const wish = l.dry
+    ? 0
+    : market
+      ? Math.min(5, Math.round(size / 14))
+      : 1 + Math.min(6, Math.round(size / 9));
   for (let i = 0, k = 0; i < wish && k < 60; k++) {
     const at = pointIn(ring, r);
     if (!at) break;
@@ -801,7 +857,7 @@ function square(l: Life, plot: Plot, r: Rng): void {
       )
         break;
     }
-  if (!market)
+  if (!market && !l.dry)
     for (let i = 0; i < area / 45; i++)
       drop(
         l,
@@ -855,7 +911,7 @@ function streets(l: Life, r: Rng): void {
         side = -side;
       }
     }
-    if (s.role === 'main' || s.role === 'street' || s.role === 'lane') {
+    if (!l.dry && (s.role === 'main' || s.role === 'street' || s.role === 'lane')) {
       const each = s.role === 'lane' ? 26 : 13;
       let side = own.nextFloat() < 0.5 ? 1 : -1;
       for (let a = own.range(2, each); a < length - 2; a += each * own.range(0.7, 1.4)) {
@@ -978,9 +1034,14 @@ export function bringLife(o: LifeInput): LifeOutput {
     o.rng.fork('yards'),
   );
   crowns(l, o.rng.fork('crowns'));
+  if (l.dry && o.pack.layout.solid && l.town > 0.5) closeRows(l, homes, o.rng.fork('rows'));
   enclose(l, homes, o.rng.fork('fences'));
   streets(l, o.rng.fork('streets'));
   households(l, homes, o.rng.fork('households'));
+  if (l.dry) {
+    commons(l, homes, o.rng.fork('commons'));
+    dryTrees(l, o.rng.fork('dry trees'));
+  }
   g.plots.forEach((p, k) => {
     if (p.use === 'quay') quay(l, p, o.rng.fork(`quay${k}`));
   });

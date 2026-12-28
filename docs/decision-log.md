@@ -8155,10 +8155,26 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-27 (Niklas: "They look great. Signing off. We will need ground cover and ground/terrain textures to match, as it looks like a weird contrast at presetn."). As recommended; the ground round the houses comes to match in WP-2.210. The cost on a real GPU is still to be measured.
 
-### D-1309 · 2026-12-28 · open · Where the earthen towns stand
+### D-1309 · 2026-12-28 · holds · Where the earthen towns stand
 
 **Question** (WP-2.210, D-1263). Which settlements take the earthen kit when the switch goes on? D-1263 gives it to the Arid style and, as a variant, to the Mediterranean. Most Arid settlements stand in savanna (1,739 of about 2,400 on seed 3), and many Mediterranean ones in temperate grassland and forest, where bare earth looks out of place. **Recommendation.** Desert, dry grassland and savanna take it; a Mediterranean settlement in a wet temperate place stays northern until the region rule (WP-2.211). A town wall of earth stands round every city, some towns and no village.
 
-### D-1310 · 2026-12-28 · open · The ground and the trees of a dry settlement
+**Decided** 2026-12-28 (Niklas: "Yes to all four, build the town layouts"). As recommended: desert, dry grassland and savanna; walls round every city, some towns and no village.
+
+### D-1310 · 2026-12-28 · holds · The ground and the trees of a dry settlement
 
 **Question** (WP-2.210). What lies between the earthen houses? **As built**, behind a switch. One dust for each settlement, from its own ground, covers lanes, squares, yards, court floors and walls' feet; no lawns, and commons half bare; drifts along walls, dry tufts, bushes and stones by walls, in corners and at the edge. The trees are still the round green ones of the north. **Recommendation.** Keep the ground as built. Few trees, of dry-land kinds, in courts and by water.
+
+**Decided** 2026-12-28 (Niklas: "Yes to all four, build the town layouts"). As recommended: the ground as built; few trees, of dry-land kinds, in courts and by water.
+
+### D-1356 · 2026-12-28 · holds · How an earthen town is laid out
+
+**Question** (WP-2.210, D-1309, D-1310). Do these choices, made while building the layout, hold? **As built**, behind the switch. Temperate grassland and shrubland count as dry under a moisture of 0.25. Nothing is paved but quays, and roads within 1.5 km of an earthen town, 3 km of a city, are dirt. Half of the smaller towns have a wall. A lane has at most two gates into courts; a town's gates stand at least 40 m apart; nobody walks on top of the wall. The palm is a new model spec. A settlement's wall and far boxes share one mud, and dense quarters have no loose yard walls. **Recommendation.** Yes to all.
+
+**Decided** 2026-12-28 (Niklas, signing off WP-2.210: "Yes, I approve. Please merge to main."). As recommended.
+
+### D-1357 · 2026-12-28 · holds · The open ground inside an earthen city
+
+**Question** (WP-2.210). A city's lanes read as dense at eye height, but from above about a third of its ground is open, and its middle is no denser than its rim: Kel's middle is 23 to 30% built, against 7 to 12% in the northern plan. The layout's values hardly move it; closing it means a new step that fills the ground behind the rows with houses and courts. That costs plan time and triangles. **Recommendation.** Sign off the towns as they are and fill the ground in a follow-up package, after the laptop has measured a frame in Kel.
+
+**Decided** 2026-12-28 (Niklas, signing off WP-2.210: "Yes, I approve. Please merge to main."). As recommended: the towns stand as they are, the filling is a later package.

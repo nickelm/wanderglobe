@@ -1,7 +1,7 @@
 {
   "kit": "earthen-courts",
   "blender": "5.3.1",
-  "sha256": "83a04c5184758bfcc767388d2b616c2e25c6ffdcbbe7ac881f5d0740bafc3a02",
+  "sha256": "b9e27ba8c59d3c3db32c9c252831ef56dbd9c7ca4a40131401506968fb4fd8b7",
   "bay": 2.4,
   "parts": {
     "anvil": {
@@ -90,6 +90,32 @@
         {
           "at": [0, 1.4, 0.1],
           "half": [0.3, 0.4, 0.14],
+          "kind": "block"
+        }
+      ]
+    },
+    "cistern-mud": {
+      "class": "prop",
+      "size": [4.4, 1.9, 4.4],
+      "min": [-2.2, -0.15, -2.2],
+      "max": [2.2, 1.76, 2.35],
+      "triangles": [366, 103, 18],
+      "slots": ["pane", "plaster", "stone"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 0.5, 0],
+          "half": [1.95, 0.6, 1.2],
+          "kind": "block"
+        },
+        {
+          "at": [0, 0.5, 0],
+          "half": [1.2, 0.6, 1.95],
+          "kind": "block"
+        },
+        {
+          "at": [0, 1.2, 0],
+          "half": [1.1, 0.5, 1.1],
           "kind": "block"
         }
       ]
@@ -251,6 +277,34 @@
         }
       ]
     },
+    "garden-gate": {
+      "class": "prop",
+      "size": [1.3, 1.85, 1],
+      "min": [-0.643, -0.15, -0.85],
+      "max": [0.643, 1.69, 0.185],
+      "triangles": [196, 70, 20],
+      "slots": ["board", "plaster"],
+      "anchors": {
+        "door": [0, 0, 0]
+      },
+      "solids": [
+        {
+          "at": [-0.575, 0.95, 0],
+          "half": [0.075, 1, 0.16],
+          "kind": "block"
+        },
+        {
+          "at": [0.575, 0.95, 0],
+          "half": [0.075, 1, 0.16],
+          "kind": "block"
+        },
+        {
+          "at": [-0.5, 0.55, -0.45],
+          "half": [0.03, 0.5, 0.42],
+          "kind": "block"
+        }
+      ]
+    },
     "gate-arch-mud": {
       "class": "shell",
       "size": [2.4, 2.9, 0.6],
@@ -319,6 +373,27 @@
         }
       ]
     },
+    "granary-mud": {
+      "class": "prop",
+      "size": [2.5, 3.7, 2.5],
+      "min": [-1.26, -0.07, -1.2],
+      "max": [1.18, 3.62, 1.2],
+      "triangles": [514, 149, 30],
+      "slots": ["board", "plaster", "stone", "thatch"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 1.2, 0],
+          "half": [1, 1.2, 0.68],
+          "kind": "block"
+        },
+        {
+          "at": [0, 1.2, 0],
+          "half": [0.68, 1.2, 1],
+          "kind": "block"
+        }
+      ]
+    },
     "heap-mud": {
       "class": "shell",
       "size": [1.7, 0.5, 1.7],
@@ -378,6 +453,24 @@
         "lamp": [0, 0.2, 0.34]
       }
     },
+    "lantern-post": {
+      "class": "prop",
+      "size": [0.6, 2.7, 0.6],
+      "min": [-0.24, -0.05, -0.24],
+      "max": [0.24, 2.5, 0.43],
+      "triangles": [136, 79, 56],
+      "slots": ["earth", "pane", "plaster", "post"],
+      "anchors": {
+        "lamp": [0, 2.03, 0.3]
+      },
+      "solids": [
+        {
+          "at": [0, 1.1, 0],
+          "half": [0.14, 1.1, 0.14],
+          "kind": "block"
+        }
+      ]
+    },
     "lean-to-bay": {
       "class": "shell",
       "size": [2.4, 2.4, 2.4],
@@ -395,6 +488,60 @@
         {
           "at": [1.1, 1.1, 2.2],
           "half": [0.08, 1.1, 0.08],
+          "kind": "block"
+        }
+      ]
+    },
+    "market-stall": {
+      "class": "prop",
+      "size": [3, 2.75, 2.2],
+      "min": [-1.45, -0.001, -0.95],
+      "max": [1.45, 2.58, 1.065],
+      "triangles": [1070, 360, 10],
+      "slots": ["cloth", "earth", "plaster", "post", "thatch", "turf"],
+      "anchors": {
+        "lamp": [-1.2, 1.9, 0.75]
+      },
+      "solids": [
+        {
+          "at": [0, 0.42, 0.45],
+          "half": [1.2, 0.42, 0.3],
+          "kind": "block"
+        },
+        {
+          "at": [-1.35, 1.1, -0.85],
+          "half": [0.06, 1.1, 0.06],
+          "kind": "block"
+        },
+        {
+          "at": [1.35, 1.1, -0.85],
+          "half": [0.06, 1.1, 0.06],
+          "kind": "block"
+        },
+        {
+          "at": [-1.35, 1.1, 0.92],
+          "half": [0.06, 1.1, 0.06],
+          "kind": "block"
+        },
+        {
+          "at": [1.35, 1.1, 0.92],
+          "half": [0.06, 1.1, 0.06],
+          "kind": "block"
+        }
+      ]
+    },
+    "notice-board": {
+      "class": "prop",
+      "size": [1.6, 2.3, 0.6],
+      "min": [-0.8, -0.151, -0.3],
+      "max": [0.8, 2.001, 0.3],
+      "triangles": [224, 52, 20],
+      "slots": ["board", "canvas", "post", "thatch"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 1, 0],
+          "half": [0.78, 1.05, 0.12],
           "kind": "block"
         }
       ]
@@ -563,6 +710,121 @@
       "slots": ["post"],
       "anchors": {}
     },
+    "town-gate": {
+      "class": "shell",
+      "size": [10.1, 10.2, 6.4],
+      "min": [-5.094, -1, -2.477],
+      "max": [5.094, 9.26, 2.66],
+      "triangles": [2406, 880, 144],
+      "slots": ["board", "earth", "iron", "paint", "pane", "plaster", "post"],
+      "anchors": {
+        "door": [0, 0, 0],
+        "lamp": [-2.35, 3, 2.5],
+        "lamp2": [2.35, 3, 2.5]
+      },
+      "opening": [3.6, 4.2],
+      "solids": [
+        {
+          "at": [-3.42, 3.4, 0],
+          "half": [1.62, 4.4, 2],
+          "kind": "block"
+        },
+        {
+          "at": [3.42, 3.4, 0],
+          "half": [1.62, 4.4, 2],
+          "kind": "block"
+        },
+        {
+          "at": [0, 5.75, 0],
+          "half": [1.85, 1.5, 1.9],
+          "kind": "block"
+        }
+      ]
+    },
+    "town-wall-bay": {
+      "class": "shell",
+      "size": [7.2, 8.1, 2.4],
+      "min": [-3.6, -1, -1.2],
+      "max": [3.6, 7.27, 1.365],
+      "triangles": [526, 110, 18],
+      "slots": ["plaster", "post"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 2.3, -0.02],
+          "half": [3.6, 3.3, 1.1],
+          "kind": "block"
+        },
+        {
+          "at": [0, 6.3, 0.72],
+          "half": [3.6, 0.75, 0.3],
+          "kind": "block"
+        }
+      ]
+    },
+    "town-wall-ruin": {
+      "class": "shell",
+      "size": [3.6, 6.4, 3.4],
+      "min": [-1.8, -1, -1.637],
+      "max": [1.8, 5.85, 1.62],
+      "triangles": [218, 78, 16],
+      "slots": ["plaster"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [1, 1.4, 0],
+          "half": [0.8, 2.4, 1.1],
+          "kind": "block"
+        },
+        {
+          "at": [-0.6, 0.4, 0],
+          "half": [0.9, 1, 1.2],
+          "kind": "block"
+        }
+      ]
+    },
+    "town-wall-tower": {
+      "class": "shell",
+      "size": [7, 11.2, 7],
+      "min": [-3.268, -1, -3.284],
+      "max": [3.305, 10.06, 3.268],
+      "triangles": [664, 232, 47],
+      "slots": ["pane", "plaster", "post"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 3.9, 0],
+          "half": [2.25, 4.9, 2.25],
+          "kind": "block"
+        },
+        {
+          "at": [0, 3.9, 0],
+          "half": [2.85, 4.9, 1.3],
+          "kind": "block"
+        },
+        {
+          "at": [0, 3.9, 0],
+          "half": [1.3, 4.9, 2.85],
+          "kind": "block"
+        }
+      ]
+    },
+    "trough": {
+      "class": "prop",
+      "size": [2, 0.6, 0.7],
+      "min": [-1, -0.03, -0.34],
+      "max": [1, 0.55, 0.34],
+      "triangles": [106, 30, 14],
+      "slots": ["pane", "plaster"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 0.26, 0],
+          "half": [0.98, 0.27, 0.33],
+          "kind": "block"
+        }
+      ]
+    },
     "undercroft-door-bay": {
       "class": "shell",
       "size": [2.4, 2.4, 0.45],
@@ -683,6 +945,55 @@
         {
           "at": [0, 1.5, -0.225],
           "half": [1.2, 1.5, 0.225],
+          "kind": "block"
+        }
+      ]
+    },
+    "well-roofed": {
+      "class": "prop",
+      "size": [2.7, 3.1, 2.2],
+      "min": [-1.408, -0.1, -1.02],
+      "max": [1.408, 2.3, 1.02],
+      "triangles": [468, 169, 43],
+      "slots": ["canvas", "earth", "pane", "plaster", "post"],
+      "anchors": {
+        "lamp": [0.98, 1.75, 0.2]
+      },
+      "solids": [
+        {
+          "at": [0, 0.45, 0],
+          "half": [0.95, 0.45, 0.62],
+          "kind": "block"
+        },
+        {
+          "at": [0, 0.45, 0],
+          "half": [0.62, 0.45, 0.95],
+          "kind": "block"
+        },
+        {
+          "at": [-1.12, 1.1, 0],
+          "half": [0.17, 1.1, 0.2],
+          "kind": "block"
+        },
+        {
+          "at": [1.12, 1.1, 0],
+          "half": [0.17, 1.1, 0.2],
+          "kind": "block"
+        }
+      ]
+    },
+    "yard-wall": {
+      "class": "shell",
+      "size": [2.4, 2.4, 0.5],
+      "min": [-1.2, -0.45, -0.27],
+      "max": [1.2, 1.899, 0.27],
+      "triangles": [108, 28, 10],
+      "slots": ["plaster"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 0.7, 0],
+          "half": [1.2, 1.15, 0.19],
           "kind": "block"
         }
       ]

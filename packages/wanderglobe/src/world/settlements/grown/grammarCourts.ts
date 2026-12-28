@@ -235,11 +235,14 @@ function close(
   });
   walls.push({ side: 'front', from: ends[0], to: ends[1], corner });
   const half = BAY / 2 + 0.3;
-  const gate = clamp(
-    ends[0] + (ends[1] - ends[0]) * (0.36 + 0.28 * u),
-    ends[0] + half,
-    ends[1] - half,
-  );
+  // A side room that stops short of the street keeps clear of the way in through the gate.
+  let [low, high] = [ends[0] + half, ends[1] - half];
+  for (const r of ranges.map(rectOf)) {
+    if (line.z1 - r.z1 > 2.8) continue;
+    if (r.x0 === foot.x0) low = Math.max(low, r.x1 + 1.05);
+    else high = Math.min(high, r.x0 - 1.05);
+  }
+  const gate = clamp(ends[0] + (ends[1] - ends[0]) * (0.36 + 0.28 * u), low, Math.max(low, high));
   return { x0: foot.x0, x1: foot.x1, z0, z1: foot.z1, floor, walls, gate };
 }
 
@@ -317,7 +320,7 @@ function block(
       if (right) foot.x1 -= STRIP;
       else foot.x0 += STRIP;
       stair = { side: end, foot: foot.z1 - 0.25, head: foot.z1 - 0.25 - long, ...steps };
-    } else if (d >= 5.6 && wide >= long + 0.8) {
+    } else if (!house.shutBack && d >= 5.6 && wide >= long + 0.8) {
       foot.z0 += STRIP;
       const head = right ? foot.x1 - 0.45 : foot.x0 + 0.45;
       stair = { side: 'back', foot: head + (right ? -long : long), head, ...steps };
@@ -327,6 +330,7 @@ function block(
   const rungs = Math.ceil(rise / LADDER.rise) * LADDER.run + LADDER.sill;
   const ladder =
     open &&
+    !house.shutBack &&
     !stair &&
     !h.leanTo &&
     rise <= LADDER.most &&

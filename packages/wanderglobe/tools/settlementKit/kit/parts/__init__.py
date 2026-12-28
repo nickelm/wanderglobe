@@ -19,7 +19,7 @@ GROUPS = {
 KITS = {
     "medieval-north": [m for g in GROUPS.values() for m in g],
     "earthen-courts": ["earthen.walls", "earthen.openings", "earthen.roofs", "earthen.court", "earthen.trade",
-                       "earthen.yard"],
+                       "earthen.yard", "earthen.defense", "earthen.market"],
 }
 
 

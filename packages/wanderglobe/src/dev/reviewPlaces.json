@@ -149,14 +149,68 @@
       "seed": "3",
       "package": "WP-2.210",
       "date": "2026-12-28",
-      "name": "a lane, Chushakensar",
-      "look": "The switch ?earthen is needed (add it to the page's address; the town is a northern one without it). A lane between earthen houses: the ground, the drifts against the walls and the walls' feet should be one dust, the stones of its color.",
+      "name": "the market, Kel",
+      "look": "The switch ?earthen is needed (add it to the page's address; without it the place is a northern one). Two rows of stalls under cloths on bare ground, shops round them, the road through the middle: nothing paved.",
       "eye": {
-        "lat": 18.493882,
-        "lon": -55.189679,
-        "height": 1.6,
-        "heading": 45.33,
-        "pitch": -11.46
+        "lat": 8.849911,
+        "lon": -111.449604,
+        "height": 1.7,
+        "heading": 116.74,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      }
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.210",
+      "date": "2026-12-28",
+      "name": "a gate of the city from the road, Kel",
+      "look": "The switch ?earthen is needed. A city of 20,800 people behind a wall of earth: the road goes in under the arch, and the wall, its towers and the yard walls are one mud.",
+      "eye": {
+        "lat": 8.845522,
+        "lon": -111.503655,
+        "height": 1.7,
+        "heading": 63.74,
+        "pitch": 4.58
+      },
+      "clock": {
+        "day": 200,
+        "hour": 17.2
+      }
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.210",
+      "date": "2026-12-28",
+      "name": "a lane, Batuchuk",
+      "look": "The switch ?earthen is needed. A town of 4,300 people: a narrow lane between houses that share their walls, court gates on it, yard walls closing the gaps.",
+      "eye": {
+        "lat": 12.705964,
+        "lon": -115.892272,
+        "height": 1.7,
+        "heading": 38.57,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 17.2
+      }
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.210",
+      "date": "2026-12-28",
+      "name": "a lane, Chushakensar",
+      "look": "The switch ?earthen is needed. A lane between earthen houses: the ground, the drifts against the walls and the walls' feet should be one dust, the stones of its color.",
+      "eye": {
+        "lat": 18.490364,
+        "lon": -55.198092,
+        "height": 1.7,
+        "heading": 333.94,
+        "pitch": 1.15
       },
       "clock": {
         "day": 200,
@@ -170,11 +224,11 @@
       "name": "the edge of the town in a low sun, Chushakensar",
       "look": "The switch ?earthen is needed. The town's dust should run out raggedly into the pasture and the road, without a hard line, and the drifts and the walls' feet should be no brighter than the ground beside them.",
       "eye": {
-        "lat": 18.513343,
-        "lon": -55.225095,
+        "lat": 18.497668,
+        "lon": -55.208823,
         "height": 1.7,
-        "heading": 175.98,
-        "pitch": -4.58
+        "heading": 202.56,
+        "pitch": -2
       },
       "clock": {
         "day": 200,
@@ -186,13 +240,13 @@
       "package": "WP-2.210",
       "date": "2026-12-28",
       "name": "a lane, Tiotria",
-      "look": "The switch ?earthen is needed. A lane of an earthen town on red ground: walls, drifts and stones against the open ground's color.",
+      "look": "The switch ?earthen is needed. A lane of a village on red ground, its houses loose: walls, drifts and stones against the open ground's color.",
       "eye": {
-        "lat": -23.426139,
-        "lon": -121.950307,
-        "height": 1.6,
-        "heading": 87.03,
-        "pitch": -11.46
+        "lat": -23.425727,
+        "lon": -121.946635,
+        "height": 1.7,
+        "heading": 74.84,
+        "pitch": 1.15
       },
       "clock": {
         "day": 17,
@@ -206,10 +260,10 @@
       "name": "the edge of the town in a low sun, Tiotria",
       "look": "The switch ?earthen is needed. Where the town ends on open desert: long shadows, the feet of the walls, dry bushes and stones.",
       "eye": {
-        "lat": -23.432331,
-        "lon": -121.972479,
+        "lat": -23.43522,
+        "lon": -121.97367,
         "height": 1.7,
-        "heading": 122.91,
+        "heading": 117.5,
         "pitch": -4.58
       },
       "clock": {
@@ -222,12 +276,12 @@
       "package": "WP-2.210",
       "date": "2026-12-28",
       "name": "a lane, Gukra",
-      "look": "The switch ?earthen is needed. A village lane on pale sand: worn plaster, bricks behind it, steps and drifts.",
+      "look": "The switch ?earthen is needed. A hamlet on pale sand, houses apart, no wall round it: worn plaster, bricks behind it, drifts.",
       "eye": {
-        "lat": 13.103388,
-        "lon": -163.493572,
+        "lat": 13.104055,
+        "lon": -163.493345,
         "height": 1.6,
-        "heading": 197.01,
+        "heading": 198.35,
         "pitch": -11.46
       },
       "clock": {
@@ -240,13 +294,13 @@
       "package": "WP-2.210",
       "date": "2026-12-28",
       "name": "over the roofs in a low sun, Gukra",
-      "look": "The switch ?earthen is needed. Roofs, courts and lanes from above, and the open country behind them.",
+      "look": "The switch ?earthen is needed. Roofs, courts and yards from above, and the open country behind them.",
       "eye": {
-        "lat": 13.101975,
-        "lon": -163.493328,
-        "height": 5.35,
-        "heading": 0.0,
-        "pitch": -13.75
+        "lat": 13.109397,
+        "lon": -163.497498,
+        "height": 46.02,
+        "heading": 154.38,
+        "pitch": -24.06
       },
       "clock": {
         "day": 200,
