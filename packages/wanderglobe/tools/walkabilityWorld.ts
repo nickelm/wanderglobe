@@ -85,6 +85,8 @@ export interface WalkabilityWorld {
   tiles(keys: TileKey[]): Promise<TileData[]>;
   /** The world opened with the roads within `reach` m of `center`. */
   open(center: Readonly<Vec3d>, reach: number): Promise<WalkedWorld>;
+  /** The world opened with a whole record of it, as the app has it: its roads' ground and its terraces. */
+  whole(al: Alignments): Promise<WalkedWorld>;
   /** The world without roads, paths and terraces: its channels and dams alone. */
   bare(): WalkedWorld;
 }
@@ -261,9 +263,13 @@ export async function walkabilityWorld(
     alignments: null,
     edits: terrainEditsFor({ radius: R, channels: index, operators: dams }),
   });
-  const open = async (center: Readonly<Vec3d>, reach: number): Promise<WalkedWorld> => {
-    const al = { ...(await alignments(center, reach)), water: version };
-    const terraces = await terracesOf(al, kept('terraces', center, reach));
+  const open = async (center: Readonly<Vec3d>, reach: number): Promise<WalkedWorld> =>
+    using(await alignments(center, reach), kept('terraces', center, reach));
+  const whole = (al: Alignments): Promise<WalkedWorld> =>
+    using(al, kept('terraces', new Vec3d(0, 1, 0), 0));
+  const using = async (record: Alignments, file: string): Promise<WalkedWorld> => {
+    const al = { ...record, water: version };
+    const terraces = await terracesOf(al, file);
     water?.trimStreams(0, BUILD_STREAMS);
     const tunnels = tunnelRecords(al);
     return {
@@ -281,5 +287,5 @@ export async function walkabilityWorld(
       }),
     };
   };
-  return { params, key, built, global, index, water, tiles, open, bare };
+  return { params, key, built, global, index, water, tiles, open, whole, bare };
 }

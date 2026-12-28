@@ -230,8 +230,9 @@ export interface OpenedWorld {
    */
   readonly alignments: Alignments | null;
   /**
-   * What lays the footpaths and game trails (WP-2.174b), for the host to pace; null where the world
-   * opened with all of them.
+   * What lays the footpaths, game trails and tracks (WP-2.174b, WP-2.191a), for the host to pace. A
+   * view takes them from it in parts near the place (`TrailFollower`), in a finished world too, for
+   * all of a world's are more than the drawing tables hold. Null with `align` off.
    */
   paths: PathLayer | null;
   /** The one height function's edits, the seams' openings cut and the residual settled. */
@@ -436,7 +437,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   let aligned: TimingPhase[] = [];
   /** The links stored as they were laid; null where none were. */
   let links: LinkShelf | null = null;
-  /** Lays the paths; null with no roads aligned, and once they are laid as the world opens. */
+  /** Lays the paths and gives them to the view; null with no roads aligned. */
   let paths: PathLayer | null = null;
   /** The last seam trace's figures, for the report (WP-2.96b). */
   let seamStats: (SeamBakeStats & { workers: number }) | null = null;
@@ -559,8 +560,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
    * Every road aligned over the drawn ground of the level-6 data tiles (WP-2.112) by a worker pool,
    * or the `stored` ones; then the paths and the tracks over level-5 tiles (`PathLayer`): now, or by
    * the host once the world is open (`latePaths`), and the record is the one there is. The layer is
-   * the host's then even in a finished world, for the view takes the paths from it in parts.
-   * ?align=0 skips it all.
+   * the host's either way, for the view takes the paths from it in parts. ?align=0 skips it all.
    */
   const alignNetworks = async (
     gw: GraphWorld,
@@ -728,7 +728,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
         ? `stored with the world${follow}`
         : `${s.links} links, ${s.km.toFixed(0)} km on ${most} workers; ${m.crossings} bridges${follow}`,
     );
-    if (late) paths = layer;
+    paths = layer;
     return al;
   };
   /**

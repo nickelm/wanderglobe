@@ -242,12 +242,15 @@ import {
   alignedPoint,
   alignmentCorridors,
   mouthTerraform,
+  firstLinks,
   pickLinks,
+  withoutTracks,
 } from '../src/world/networks/alignments';
 import { linkTasks } from '../src/world/networks/tasks';
 import { NETWORK } from '../src/world/networks/link';
 import type { LinkTask } from '../src/world/networks/link';
 import { taskOff } from '../src/world/networks/tileHeights';
+import { SHOWN } from '../src/render/trailFollower';
 import { roomForPaths } from '../src/render/world/infra/pathTables';
 import { organicSwitchesFromEnv } from '../src/world/networks/organicRoads';
 import { bridgeRecords } from '../src/render/world/infra/bridgeRecords';
@@ -3239,7 +3242,9 @@ it('renders preview views', async () => {
     ? (deserialize(readFileSync(process.env.ALIGNMENTS)) as Alignments)
     : (near?.alignments ?? null);
   const late = process.env.LATE_PATHS && record ? latePaths(record, built.graph) : null;
-  const alignments = late?.roads ?? record;
+  // The tracks (WP-2.191a) are more than the view's tables hold: those near the views alone.
+  const tracks = record && !late && !map ? tracksNear(record, built.graph, views) : null;
+  const alignments = late?.roads ?? (record && !map ? withoutTracks(record) : record);
   const rivers = process.env.WATER === '0' ? 0 : WATER_VERSION;
   if (alignments && (alignments.water ?? 0) !== rivers)
     throw new Error(
@@ -3247,6 +3252,7 @@ it('renders preview views', async () => {
     );
   const infra = new InfraScene(built.graph, params.radius, alignments);
   infra.addWalks(trails);
+  if (tracks) infra.addWalks([], tracks);
   if (late) infra.pathRoom = roomForPaths(15_000 * KM);
 
   if (map) {
@@ -3698,6 +3704,7 @@ it('renders preview views', async () => {
   });
   // The bridge kit and the carved tunnels along the alignments.
   if (alignments) scene.bridges.setAlignments(alignments, { road: built.graph.bridges });
+  if (tracks) scene.bridges.addPaths(tracks);
   if (alignments) scene.tunnels.setAlignments(alignments, params.seed, worldSeams);
   if (late) scene.addWalks([], late.laid);
   scene.terrainReady = true;
@@ -6726,14 +6733,40 @@ it('renders preview views', async () => {
   head.dispose();
 });
 
+/** The tracks of `al` within `SHOWN` of the places the views look at; null where there are none. */
+function tracksNear(
+  al: Alignments,
+  graph: WorldGraph,
+  views: readonly PreviewView[],
+): Alignments | null {
+  const cam = process.env.CAM?.split(',').map((v) => Number(v) * DEG);
+  const spots = views.flatMap((v) => {
+    const p = v.pose ?? v.at;
+    return p ? [latLonToDirection(p.lat, p.lon)] : [];
+  });
+  if (cam) spots.push(latLonToDirection(cam[0]!, cam[1]!));
+  const near = linkTasks(graph, al.radius, { paths: true, tracks: al }).filter(
+    (t) =>
+      t.network === NETWORK.Track &&
+      t.id < al.count &&
+      spots.some((d) => taskOff(t, d, al.radius) <= SHOWN),
+  );
+  if (near.length === 0) return null;
+  return pickLinks(
+    al,
+    near.map((t) => t.id),
+  );
+}
+
 /** LATE_PATHS: the roads' record, the paths near the place looked at, and the tasks of the rest. */
 function latePaths(al: Alignments, graph: WorldGraph) {
   const at = (process.env.CAM ?? process.env.MAP_AT)?.split(',').map(Number);
   if (!at) throw new Error('LATE_PATHS needs CAM or MAP_AT');
   const dir = latLonToDirection(at[0]! * DEG, at[1]! * DEG);
   const reach = Number(process.env.LATE_PATHS) * KM;
-  const tasks = linkTasks(graph, al.radius, { paths: true });
-  const paths = tasks.filter((t) => t.network === NETWORK.Path);
+  const roads = firstLinks(al, linkTasks(graph, al.radius).length);
+  const tasks = linkTasks(graph, al.radius, { paths: true, tracks: roads });
+  const paths = tasks.filter((t) => t.network !== NETWORK.Road);
   const near = new Set(paths.filter((t) => taskOff(t, dir, al.radius) <= reach));
   const links = (of: readonly LinkTask[]) => ({
     ...pickLinks(
@@ -6742,7 +6775,7 @@ function latePaths(al: Alignments, graph: WorldGraph) {
     ),
   });
   return {
-    roads: links(tasks.filter((t) => t.network === NETWORK.Road)),
+    roads,
     laid: links([...near]),
     unlaid: paths.filter((t) => !near.has(t)),
   };

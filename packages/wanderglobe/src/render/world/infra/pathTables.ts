@@ -33,18 +33,22 @@ export interface PathRoom {
 
 /**
  * Room for the footpaths and game trails the view takes as they are laid (WP-2.174b): `length` m of
- * them, measured straight. A path has some 40 segments a kilometer of its chord and four entries a
- * segment (seed 1983). A visit takes those near the places it goes to, so there is room for a
- * quarter of a world's (some 8 MB), and where it runs out the world is set again.
+ * them and of the tracks (WP-2.191a), measured straight. A path has some 40 segments a kilometer of
+ * its chord and four entries a segment (seed 1983). A visit takes those near the places it goes to,
+ * so there is room for a quarter of a world's, 16 MB at most: 600 km on foot take 5 to 10 MB
+ * (`tools/pathRoom.preview.ts`). Where it runs out the world is set again.
  */
 export function roomForPaths(length: number): PathRoom {
-  const segments = Math.ceil(PATH_ROOM.share * length * PATH_ROOM.segments);
+  const segments = Math.min(
+    PATH_ROOM.most,
+    Math.ceil(PATH_ROOM.share * length * PATH_ROOM.segments),
+  );
   return {
     segments: WALK_ROOM.segments + segments,
     lists: WALK_ROOM.lists + segments * PATH_ROOM.lists,
   };
 }
-const PATH_ROOM = { share: 0.25, segments: 0.04, lists: 4.5 };
+const PATH_ROOM = { share: 0.25, segments: 0.04, lists: 4.5, most: 320_000 };
 
 export class PathTables implements SegmentBuffers {
   /** The base's segments (roads, then any openings), then the paths' (two vec4 each). */

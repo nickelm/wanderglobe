@@ -141,10 +141,11 @@ export const LINK_TUNING = {
   /** Thinning tolerances (m). */
   tolerance: { plan: 1, profile: 0.25 },
   /**
-   * A track's own (WP-2.191a): its two ruts show every bend, so the plan is finer, and nothing is
-   * built on its heights, so the profile is coarser.
+   * A track's own (WP-2.191a): its two ruts show every bend, so the plan is finer than a road's, and
+   * nothing is built on its heights, so the profile is coarser. The paint rounds what corners the
+   * thinning leaves (`roundedTrack`): 0.2 m would keep twice the points, 30 MB of a world's record.
    */
-  track: { step: 5, plan: 0.2, profile: 1.5, soft: 60, cut: 10 },
+  track: { step: 5, plan: 0.6, profile: 5, soft: 60, cut: 10 },
   /**
    * The deficit check on a road's routed piece (D-670, WP-2.112b): a piece whose corner line
    * holds more than `limit` m of deficit at its class's grade (`pieceDeficit`, read every

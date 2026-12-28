@@ -256,6 +256,40 @@ export const PATH_CLEARING = {
  */
 const TRACK_FADE = { over: 18, end: 0.1 };
 
+/** The most a track's paint turns from one chord to the next (rad) where its line bends. */
+const TRACK_TURN = (6 * Math.PI) / 180;
+
+/**
+ * A track's line as it is painted: a smooth curve from the middle of each leg to the middle of the
+ * next by the corner between them, for a cart cuts no corner and a rut shows every one. The ends stay.
+ */
+export function roundedTrack(points: readonly Vec3d[]): Vec3d[] {
+  if (points.length < 3) return [...points];
+  const out = [points[0]!];
+  const mid = (a: Vec3d, b: Vec3d) => a.clone().add(b).normalize();
+  for (let i = 1; i + 1 < points.length; i++) {
+    const c = points[i]!;
+    const a = i === 1 ? points[0]! : mid(points[i - 1]!, c);
+    const b = i + 2 === points.length ? points[i + 1]! : mid(c, points[i + 1]!);
+    const [u, v] = [c.clone().sub(a), b.clone().sub(c)];
+    const cos = u.dot(v) / Math.max(u.length() * v.length(), 1e-30);
+    const turn = Math.acos(Math.max(-1, Math.min(1, cos)));
+    const n = Math.max(1, Math.ceil(turn / TRACK_TURN));
+    for (let q = 1; q <= n; q++) {
+      const t = q / n;
+      out.push(
+        a
+          .clone()
+          .scale((1 - t) * (1 - t))
+          .addScaled(c, 2 * t * (1 - t))
+          .addScaled(b, t * t)
+          .normalize(),
+      );
+    }
+  }
+  return out;
+}
+
 /** A paint chord skips stored points while it stays this close to them (m). */
 const PATH_CHORD = 0.25;
 /** Longest paint segment a run of stored points merges into (m). */
@@ -887,11 +921,9 @@ export class InfraScene {
       if (ends & 2) near = Math.min(near, p.distanceTo(last) * R);
       return half * (1 - end) * (Math.min(1, near / over) - 1);
     };
-    const drawn = (q: number) =>
-      al.structure[q] === STRUCTURE.Corridor && al.structure[q + 1] === STRUCTURE.Corridor ? 0 : -1;
     const lerp = (a: Readonly<Vec3d>, b: Readonly<Vec3d>, t: number) =>
       new Vec3d(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t).normalize();
-    pathChords(o, e, drawn, at, R, (a, b) => {
+    const chord = (a: Vec3d, b: Vec3d) => {
       // The chord ends where the fade does, so that it takes no longer than it should.
       const long = a.distanceTo(b) * R;
       const cuts = [0, 1];
@@ -899,11 +931,17 @@ export class InfraScene {
       if (ends & 2) cuts.push(1 - (over - b.distanceTo(last) * R) / long);
       const ts = cuts.filter((t) => t >= 0 && t <= 1).sort((s, t) => s - t);
       for (let i = 0; i + 1 < ts.length; i++) {
-        if ((ts[i + 1]! - ts[i]!) * long < 0.5) continue;
         const [p, q] = [lerp(a, b, ts[i]!), lerp(a, b, ts[i + 1]!)];
-        paint(p, q, 'track', [less(p), less(q)]);
+        if (ts[i + 1]! > ts[i]!) paint(p, q, 'track', [less(p), less(q)]);
       }
-    });
+    };
+    // On the ground alone: a footbridge carries the track over what it spans.
+    for (let i = o; i + 1 < e; i++) {
+      const run: Vec3d[] = [];
+      for (; i < e && al.structure[i] === STRUCTURE.Corridor; i++) run.push(alignedPoint(al, k, i));
+      const line = roundedTrack(run);
+      for (let q = 1; q < line.length; q++) chord(line[q - 1]!, line[q]!);
+    }
   }
 
   /**
