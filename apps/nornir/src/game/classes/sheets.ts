@@ -136,7 +136,7 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
     health: 22,
     heavy: true,
     points: 2,
-    damage: { with: { ...melee(23), staff: 22 }, other: 5 },
+    damage: { with: { ...melee(23), spear: 23, staff: 22 }, other: 5 },
     armor: [
       [1, 'leather'],
       [5, 'mail'],
@@ -306,7 +306,16 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
     health: 18,
     points: 2,
     damage: {
-      with: { bow: 22, dagger: 19, sword: 19, axe: 19, greatsword: 19, greataxe: 19, staff: 18 },
+      with: {
+        bow: 22,
+        dagger: 19,
+        sword: 19,
+        axe: 19,
+        greatsword: 19,
+        greataxe: 19,
+        spear: 19,
+        staff: 18,
+      },
       other: 5,
     },
     armor: [[1, 'leather']],

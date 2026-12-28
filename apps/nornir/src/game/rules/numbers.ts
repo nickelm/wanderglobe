@@ -73,11 +73,12 @@ export interface WeaponRule {
 
 const STRENGTH = { strength: 1 } as const;
 const DEXTERITY = { dexterity: 1 } as const;
+const THRUST = { strength: 0.5, dexterity: 0.5 } as const;
 
 /**
- * Every weapon type of the items' table (`ITEM_TYPES`), by its id. There is no spear and no thrusting
- * blade yet; the original has them go by strength and dexterity in halves (`by`). A bow is not swung
- * and has no share in the bonus of both hands.
+ * Every weapon type of the items' table (`ITEM_TYPES`), by its id. There is no thrusting
+ * blade yet; what thrusts goes by strength and dexterity in halves, as in the original. A bow is not
+ * swung and has no share in the bonus of both hands. The spear's speed is ours (D-1344).
  */
 export const WEAPONS = {
   dagger: { speed: 2.4, by: STRENGTH },
@@ -87,6 +88,7 @@ export const WEAPONS = {
   greatsword: { speed: 4.7, by: STRENGTH, bothHands: true },
   greataxe: { speed: 5.1, by: STRENGTH, bothHands: true },
   maul: { speed: 5.5, by: STRENGTH, bothHands: true },
+  spear: { speed: 5, by: THRUST, bothHands: true },
   bow: { speed: 4.5, by: DEXTERITY },
   staff: { speed: 4.2, by: DEXTERITY, bothHands: true },
 } as const satisfies Record<string, WeaponRule>;

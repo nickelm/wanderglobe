@@ -865,7 +865,7 @@
     {
       "id": "charm.tooth",
       "slot": "charm",
-      "types": ["axe", "mace", "greataxe", "maul", "bow", "staff", "quiver"],
+      "types": ["axe", "mace", "greataxe", "maul", "bow", "staff", "quiver", "spear"],
       "pieces": [
         {
           "type": "loft",
@@ -936,7 +936,7 @@
     {
       "id": "charm.tassel",
       "slot": "charm",
-      "types": ["axe", "mace", "greataxe", "maul", "quiver"],
+      "types": ["axe", "mace", "greataxe", "maul", "quiver", "spear"],
       "pieces": [
         {
           "type": "loft",

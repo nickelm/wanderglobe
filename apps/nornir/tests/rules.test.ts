@@ -257,7 +257,7 @@ describe('bear and wolf', () => {
         expect(bear.every / wolf.every, what).toBeCloseTo(1.5, 9);
         floored++;
       }
-    expect(floored).toBe(5 * (9 + 16));
+    expect(floored).toBe(5 * (10 + 16));
     // Exactly from there on: faster, and the floor takes from the wolf.
     const at = (interval: number) => {
       const s = { interval, damage: [10, 10] as const, ...HOW };

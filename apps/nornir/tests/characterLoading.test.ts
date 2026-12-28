@@ -863,5 +863,5 @@ describe('what is kept', () => {
 
 it('the manifest is small on the net', () => {
   const text = readFileSync(join(CHARACTER_FILES, 'manifest.json'));
-  expect(gzipSync(text).length).toBeLessThan(20 * KB);
+  expect(gzipSync(text).length).toBeLessThan(21 * KB);
 });

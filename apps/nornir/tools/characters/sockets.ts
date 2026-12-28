@@ -308,6 +308,11 @@ function hungSockets(rig: Rig, body: Extents): Record<string, SocketFrame> {
       [-0.26, 0.96, 0],
       [-0.96, -0.26, 0],
     ),
+    'back.spear': onBack(
+      [0.04, shoulder - 0.3, spine - 0.045],
+      [-0.26, 0.96, 0],
+      [-0.96, -0.26, 0],
+    ),
     'back.bow': onBack([-0.05, shoulder - 0.2, spine - 0.04], [-0.42, 0.9, 0], [-0.9, -0.42, 0]),
     'back.shield': onBack([0, chest - 0.02, spine - 0.03], [0, 1, 0], away),
     back_low: onBack([0, chest - 0.05, spine + 0.012], [0, 1, 0.04], away),

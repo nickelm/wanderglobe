@@ -64,7 +64,9 @@ export function stowed(
   else if (back!.type === 'quiver') f.t[2] -= load;
   else {
     // Upright at the pack's side, the way up it had.
-    const side = Math.sign(f.t[0] + 1e-3 * (item.type === 'staff' ? 1 : -1));
+    const side = Math.sign(
+      f.t[0] + 1e-3 * (item.type === 'staff' || item.type === 'spear' ? 1 : -1),
+    );
     const up = [0, 0, 0];
     rotate(up, 0, f.r, 0, 0, 1, 0);
     turnAbout(f, f.t, [0, 0, Math.atan2(up[0], Math.abs(up[1])) * Math.sign(up[1])]);
