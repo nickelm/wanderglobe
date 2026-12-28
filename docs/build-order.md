@@ -4135,7 +4135,7 @@ _P-066, part F, its second half; on the game track, after WP-2.218 (Niklas, 2026
 
 _P-070, package 1; on the game track, after WP-2.219 (Niklas, 2026-12-28: "Accept as recommended, sign off on WP-2.219, merge and proceed")._
 
-**Built 2026-12-28; waits for sign-off.**
+**Built 2026-12-28; signed off 2026-12-28.**
 
 - **Any of the seven classes** joins the player, armed, armored and trained by the same function as the player. The proving ground holds two beside the player; the record takes four (D-1350).
 - **Frames**, one a member: name, level, health, mana, signs, and whom it fights or what it casts. A click chooses the member for the player's heals and for guard, protect and intercept; a click on its figure does the same, and a second click lets it be. A click on the frame's last line takes its target. The star makes it the main assist. Without a choice a heal goes to the most hurt of the three.

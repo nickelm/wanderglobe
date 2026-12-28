@@ -1,6 +1,6 @@
 # P-072: Three realms, for one player
 
-Status: open (the direction is decided, D-1367 to D-1372; the seven questions at the end are not)
+Status: in build order (accepted 2026-12-28; the size of a group, D-1374, and keeps, D-1382, stay open until measured)
 Date: 2026-12-28
 Origin: Niklas, 2026-12-28 (below)
 Phase: all of the game's phases, 3 to 10; the engine's track is not touched
@@ -123,7 +123,7 @@ One globe from a seed, as now, with a homeland for each realm where levels 1 to 
 
 This answers what makes roaming hard for one player: hours without meeting anyone. It also needs a small piece of ground and at most a few dozen fighters, where a war over keeps needs hundreds. Hiding, speed and range keep their worth, since the zone is wide at first and the last ring must still leave a caster the length of a spell.
 
-Keeps, relics and large battles wait. The shards of the god could then become relics; nothing needs to be built for it now.
+Frontier zones with keeps are not ruled out (D-1382). Whether they come depends on how many fighters the engine can run and draw, which we measure as soon as two groups fight. The shards of the god could then become relics; nothing needs to be built for it now.
 
 ### 5. A server later: what it asks of us now
 
@@ -162,4 +162,4 @@ Once these are answered I write the new text of `design.md` (Sections 1, 2, 5, 6
 
 ## Decision
 
-The direction is Niklas's of 2026-12-28 (D-1367 to D-1372, D-1376, D-1380). The questions wait.
+The direction is Niklas's (D-1367 to D-1372, D-1376, D-1380). He accepted the recommendations on 2026-12-28 (D-1373, D-1375, D-1377 to D-1379, D-1381) with two reservations: "We might have frontier zones with keeps. Let's not rule that out"; and "Let's see if we do 5v5 or 8v8" (D-1382, D-1374).
