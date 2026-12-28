@@ -8054,3 +8054,11 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (WP-2.209, D-1268). May the earthen houses wear a finer, noisier surface than the style guide allowed? **As built.** They have materials and a baked tile set of their own: plaster, brick, trodden earth, wood and a broad layer of wear, with a shallow relief. The guide's line against noisy texture now excepts them: legible as straw, crack or brick near by, calm from afar. A profile's `earthTexels` sets the tiles' size, 512 on a computer (6.7 MB) and 256 without relief on a phone (1.7 MB). The northern houses keep their look to the byte. On the software renderer a frame of the street takes about 15 to 50% longer; no real GPU has measured it. **Recommendation.** Yes, measured on the laptop before towns are planned with the houses (WP-2.210).
 
 **Decided** 2026-12-27 (Niklas: "They look great. Signing off. We will need ground cover and ground/terrain textures to match, as it looks like a weird contrast at presetn."). As recommended; the ground round the houses comes to match in WP-2.210. The cost on a real GPU is still to be measured.
+
+### D-1309 · 2026-12-28 · open · Where the earthen towns stand
+
+**Question** (WP-2.210, D-1263). Which settlements take the earthen kit when the switch goes on? D-1263 gives it to the Arid style and, as a variant, to the Mediterranean. Most Arid settlements stand in savanna (1,739 of about 2,400 on seed 3), and many Mediterranean ones in temperate grassland and forest, where bare earth looks out of place. **Recommendation.** Desert, dry grassland and savanna take it; a Mediterranean settlement in a wet temperate place stays northern until the region rule (WP-2.211). A town wall of earth stands round every city, some towns and no village.
+
+### D-1310 · 2026-12-28 · open · The ground and the trees of a dry settlement
+
+**Question** (WP-2.210). What lies between the earthen houses? **As built**, behind a switch. One dust for each settlement, from its own ground, covers lanes, squares, yards, court floors and walls' feet; no lawns, and commons half bare; drifts along walls, dry tufts, bushes and stones by walls, in corners and at the edge. The trees are still the round green ones of the north. **Recommendation.** Keep the ground as built. Few trees, of dry-land kinds, in courts and by water.

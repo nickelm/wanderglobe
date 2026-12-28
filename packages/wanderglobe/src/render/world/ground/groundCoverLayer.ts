@@ -501,6 +501,8 @@ export class GroundCoverLayer {
   private clearNear: CoverContext['clearNear'];
   /** Whether a direction lies on a planned settlement's built ground (`CityLayer.builtAt`). */
   cityBuilt: ((d: Readonly<Vec3d>) => boolean | null) | null = null;
+  /** What the settlements' own plans put on their ground (the city layer's `planted`). */
+  planted: CoverContext['planted'];
   private habitability: ((d: Readonly<Vec3d>) => number) | undefined;
 
   constructor(
@@ -1011,6 +1013,7 @@ export class GroundCoverLayer {
       rivers: world.rivers ? (k) => riverStretches(world.rivers!, k, R) : undefined,
       fieldSeed: canopySeed(world.seed),
       understory: COVER_PLACEMENT.more,
+      planted: this.planted,
     };
     const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'cover');
     let pending = 0;

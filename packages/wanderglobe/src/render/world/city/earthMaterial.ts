@@ -63,6 +63,7 @@ import { MATERIAL } from '../../../workers/materialKit';
 import { RUN } from '../../../world/settlements/grown/weathering';
 import { materialTone, OBJECT_PAINT } from '../../common/models/materialPaint';
 import { pixelFootprint } from '../forest/forestPaint';
+import { EARTH_GREEN, PLAIN_DUST } from './dustTone';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
@@ -71,8 +72,8 @@ type V4 = Node<'vec4'>;
 
 /** Tuning of the look: shares and strengths, colors in linear light. */
 export const EARTH_LOOK = {
-  /** Dust as it lies, and as it films a wall's foot. */
-  dust: [0.44, 0.335, 0.205] as const,
+  /** Dust as it lies and as it films a wall's foot, where a settlement's own is not known. */
+  dust: PLAIN_DUST,
   /** Bare wood under old paint, gray from the sun. */
   wood: [0.27, 0.2, 0.135] as const,
   /** How far the relief leans a face's light. */
@@ -169,6 +170,8 @@ export interface EarthSurface {
   stain: F;
   /** Where rain runs from (`RUN` in weathering.ts). */
   run: V2;
+  /** The settlement's dust (dustTone.ts), linear. */
+  dust: V3;
 }
 
 /** More of the splash's spatters low on a wall, `h` m over the floor. */
@@ -195,7 +198,7 @@ export function earthSurface(s: EarthSurface): { albedo: V3; normal: V3 } {
   const isTop = smoothstep(0.55, 0.8, abs(s.facing)).toVar();
   // Dust lies on what looks up, not on the underside of an arch.
   const lying = isTop.mul(step(0, s.facing)).toVar();
-  const dust = vec3(...EARTH_LOOK.dust);
+  const dust = s.dust;
   const neglect = clamp(s.neglect, 0, 1).toVar();
   const over = s.over.toVar();
 
@@ -273,7 +276,14 @@ export function earthSurface(s: EarthSurface): { albedo: V3; normal: V3 } {
     const lip = smoothstep(edge.mul(2).add(0.012), 0, abs(cloud.sub(0.66)))
       .mul(strength)
       .mul(whole);
-    const c = s.color.mul(tone).toVar();
+    // A court's floor and the drifts are the ground's own dust; a roof keeps the clay's color.
+    const onFloor = mud.oneMinus().mul(smoothstep(1.6, 0.9, s.place.y));
+    const clay = mix(
+      s.color,
+      dust.mul(clamp(s.color.y.div(EARTH_GREEN), 0.6, 1.25)),
+      onFloor,
+    ).toVar();
+    const c = clay.mul(tone).toVar();
     c.mulAssign(mix(vec3(1), vec3(1.27, 1.21, 1.13), fresh));
     c.mulAssign(mix(vec3(1), vec3(0.72, 0.75, 0.81), old));
     c.mulAssign(lip.mul(-0.2).add(1));
@@ -315,15 +325,21 @@ export function earthSurface(s: EarthSurface): { albedo: V3; normal: V3 } {
     // The foot: splash and dust pale over it, damp dark under that where the ground holds water.
     const h = over.add(ragged.mul(0.42));
     // Dust takes some of the clay's own color, and lies in spatters, not in a haze.
-    const film = mix(dust, s.color.mul(1.25), 0.45).toVar();
+    const film = mix(dust, clay.mul(1.25), onFloor.oneMinus().mul(0.3)).toVar();
     const splash = smoothstep(0.85, 0.1, h)
       .mul(smoothstep(0.15, 0.75, runs.mul(0.5).add(large.y.mul(0.6)).add(splashRise(h))))
       .mul(onWall)
       .mul(0.62);
     c.assign(mix(c, film.mul(tone.mul(0.6).add(0.4)), splash));
+    // Where the wall meets the ground, the ground's dust lies against it, over a ragged edge.
+    const laid = smoothstep(0.26, 0.03, over.add(ragged.mul(0.24)))
+      .mul(onWall)
+      .mul(0.85);
+    c.assign(mix(c, dust.mul(tone.mul(0.4).add(0.6)), laid));
     const damp = smoothstep(0.34, 0.12, h.add(0.05))
       .mul(smoothstep(0.52, 0.72, large.x))
       .mul(onWall)
+      .mul(laid.oneMinus())
       .mul(0.42);
     c.mulAssign(mix(vec3(1), vec3(0.6, 0.6, 0.64), damp.mul(2)));
     // What lies: drifts on tops, a film on ledges.

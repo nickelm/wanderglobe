@@ -15,6 +15,8 @@
  * every finer cell it needs is built. The distances are `GrownRanges`.
  */
 import type { LitRoom } from './roomLight';
+import { driftMesh } from './drifts';
+import { EARTH_GREEN } from './dustTone';
 import { BufferGeometry, Mesh, Vector4 } from 'three/webgpu';
 import { Sphere, Vector3 } from 'three/webgpu';
 import type { MeshBasicNodeMaterial } from 'three/webgpu';
@@ -267,6 +269,8 @@ export interface CellSource {
   kit: KitLibrary;
   ranges: GrownRanges;
   shape(house: number): HouseShape;
+  /** The dust drifts of an earthen plan by house (`driftsByHouse`). */
+  drifts?: ReadonlyMap<number, readonly number[]>;
 }
 
 /** The materials and pools finished cells go to. */
@@ -389,6 +393,15 @@ export class CellJob {
     }
     for (const m of foundation(house, FOUNDATION[level], shape.base)) writer.add(m, basis, dress);
     if (level === Level.Far) return;
+    const dressing = src.plan.grown.dressing;
+    const lies = dressing && src.drifts?.get(index);
+    if (dressing && lies && shape.earth) {
+      // Dust is no part of the house: its neglect is none, its shade its own.
+      const earth = { house: basis, seed: shape.earth.seed, neglect: 0 };
+      const mesh = driftMesh(dressing.drifts, lies, house, src.ground, level);
+      writer.add(mesh, basis, { ...dress, colors: DRIFT_COLORS, soot: 0, earth });
+      yield;
+    }
     for (const d of shape.details) {
       const own = d.tint ? { ...dress, colors: slotColors({ ...shape.colors, ...d.tint }) } : dress;
       const stand = partBasis(basis, d.at, d.turn);
@@ -602,6 +615,9 @@ function sphereOf(b: Float32Array): Sphere {
 
 /** White in every slot: a plant's colors are its own. */
 const PLANT_COLORS: SlotColors = new Float32Array(KIT_SLOTS.length * 3).fill(1);
+
+/** A drift is of the plain dust, whatever the house's floors are. */
+const DRIFT_COLORS: SlotColors = PLANT_COLORS.map(() => EARTH_GREEN);
 
 const stones = new Map<string, SlotColors>();
 function stoneColors(hex: string, value: number): SlotColors {

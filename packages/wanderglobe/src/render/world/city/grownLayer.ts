@@ -25,7 +25,13 @@
  * Positions are taken in float64 (Rule 4): a cell's mesh moves by its origin, an instance by its
  * cell's slot in one uniform array, so nothing is rewritten as the eye moves.
  */
-import { Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh } from 'three/webgpu';
+import {
+  Group,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  Mesh,
+  Vector3,
+} from 'three/webgpu';
 import type { MeshBasicNodeMaterial } from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import { Vec3d } from '../../../core/vec3d';
@@ -88,6 +94,8 @@ import {
   landWeather,
   shellMaterial,
 } from './kitMaterial';
+import { driftsByHouse } from './drifts';
+import { PLAIN_DUST } from './dustTone';
 import { setEarthDetail } from './earthMaterial';
 import type { KitMeshState, KitWeather } from './kitMaterial';
 import { KitLibrary, KitPools } from './kitProps';
@@ -138,6 +146,8 @@ interface PlanState {
   /** The decks of a village on piles or of a harbor, and whether they are in reach. */
   piles: PileWorks | null;
   decked: boolean;
+  /** An earthen plan's dust (`setDust`). */
+  dust: Vector3;
   /** Where the far level of a village on piles ends in place of the ranges'. */
   far: number | null;
 }
@@ -425,6 +435,7 @@ export class GrownLayer {
       rooms: g.houses.flatMap((h, k) => (pack?.houses[h.type]?.interior ? [k] : [])),
       piles: decks ? new PileWorks(decks, frame, origin, this.shell, this.group, this.kit) : null,
       decked: false,
+      dust: new Vector3(...PLAIN_DUST),
       far: g.piles ? PILE_RANGES.far : null,
       source: {
         plan,
@@ -435,6 +446,7 @@ export class GrownLayer {
         kit: this.kit,
         ranges: this.ranges_,
         shape: (house) => this.shapeOf(state, house, context),
+        ...(g.dressing ? { drifts: driftsByHouse(g.dressing.drifts) } : {}),
       },
     };
     this.plans.set(index, state);
@@ -482,9 +494,17 @@ export class GrownLayer {
     }
   }
 
-  /** The finished ground has changed under a plan: its paving is laid again. */
+  /** The dust of an earthen settlement's ground, linear (dustTone.ts). */
+  setDust(index: number, dust: readonly [number, number, number]): void {
+    this.plans.get(index)?.dust.set(...dust);
+  }
+
+  /** The finished ground has changed under a plan: its paving and its drifts are laid again. */
   groundChanged(index: number): void {
-    for (const c of this.plans.get(index)?.cells.get(Level.Paving)?.values() ?? []) stale(c);
+    const s = this.plans.get(index);
+    if (!s) return;
+    const levels = s.source.drifts ? [Level.Paving, Level.Near, Level.Mid] : [Level.Paving];
+    for (const level of levels) for (const c of s.cells.get(level)!.values()) stale(c);
   }
 
   /**
@@ -706,8 +726,11 @@ export class GrownLayer {
         at.set(c.origin[0], c.origin[1], c.origin[2]);
         if (c.mesh) {
           placeCameraRelative(c.mesh, at, eye);
-          (c.mesh.userData.kit as KitMeshState).level = level;
+          const kit = c.mesh.userData.kit as KitMeshState;
+          kit.level = level;
+          kit.dust = s.dust;
         }
+        if (c.slot >= 0) this.slots.dust[c.slot]!.set(s.dust.x, s.dust.y, s.dust.z, 0);
         if (c.slot >= 0)
           this.slots.values[c.slot]!.set(
             at.x - eye.x,
@@ -878,15 +901,17 @@ export class GrownLayer {
           );
           const d = center.distanceTo(eye) - sphere.radius;
           const triangles = c.mesh.geometry.index!.count / 3;
-          // A cell wholly past its band, or before it, is not drawn at all.
-          c.mesh.visible = d < c.band.w && d + 2 * sphere.radius > c.band.x;
+          // A cell wholly past its band, or before it, is not drawn at all; but a far shell near the
+          // eye casts the shadows of every level, so it stays, its own pixels all let go.
+          const casts = c.mesh.castShadow && d < SHADOW_REACH * 1.4;
+          c.mesh.visible = d < c.band.w && (casts || d + 2 * sphere.radius > c.band.x);
           if (c.mesh.visible && !(view && sphereOutsideView(center, sphere.radius, view))) {
             stats.draws++;
             stats.triangles += triangles;
             stats.byLevel[c.level]! += triangles;
             stats.drawsBy[c.level]!++;
           }
-          if (c.mesh.castShadow && d < SHADOW_REACH * 1.4) {
+          if (casts) {
             stats.shadowDraws++;
             stats.shadowTriangles += triangles;
           }

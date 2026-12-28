@@ -11,6 +11,7 @@
  *          and setts near a town; `rocks` WP-2.42's granite ridge and sandstone cliff from ROCKS,
  *          tools/rocks.preview.ts's file), W × H image size (1024 × 576),
  *        EX exaggeration (1, the world view's true scale), EDITS=0 leaves the terrain edits out (files get -unedited), CARVE=0 keeps the plain banks (no carving by the ground, WP-2.95a), SETTLE=1 bakes the settle pass round the seams (off by default),
+ *        EARTHEN=1 grows the Arid and Mediterranean settlements with the earthen pack (WP-2.210),
  *        BUDGET=device draws the world view and the map under the device profile (WP-2.153),
  *        WATER_SURFACE=1 draws the water's own surface (docs/water/water-surface.md), WATER_TIDE=-1..1
  *          its tide, WATER_WIND=<m/s>[,<deg toward>] and WATER_RAIN=0..1 its wind and rain in place
@@ -308,7 +309,7 @@ import {
   settlementPoint,
   VILLAGE_MIN_POPULATION,
 } from '../src/world/graph/graph';
-import { recordsOf, hamletRecords } from '../src/render/world/city/cityLayer';
+import { EARTHEN, recordsOf, hamletRecords } from '../src/render/world/city/cityLayer';
 import type { WorldSeed } from '../src/core/rng';
 import { localFrame } from '../src/world/edits/frame';
 import type { DeformOperator, DeformPin } from '../src/world/edits/deform';
@@ -3662,6 +3663,8 @@ it('renders preview views', async () => {
   scene.citiesOn = process.env.CITIES !== '0';
   // The kit from the disk: Node does not fetch a file.
   scene.grown.readKit = async (id) => readKit(id)?.kit ?? null;
+  // EARTHEN=1 grows the dry lands' settlements in the earthen pack (WP-2.210).
+  if (process.env.EARTHEN === '1') scene.cities.stylePacks = EARTHEN;
   scene.cities.setWorld({
     graph: built.graph,
     radius: params.radius,

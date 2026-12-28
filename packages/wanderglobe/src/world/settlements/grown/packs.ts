@@ -36,10 +36,11 @@ export function packForStyle(style: Style): StylePack | null {
 
 /**
  * The pack a settlement is grown with. A village on piles is built of timber in every style: where
- * a style has no kit yet, the northern one stands in (P-068).
+ * a style has no kit yet, the northern one stands in (P-068). An input may name its pack itself.
  */
-export function packFor(s: Pick<SettlementInput, 'style' | 'piles'>): StylePack | null {
-  return packForStyle(s.style) ?? (s.piles ? PACKS['medieval-north']! : null);
+export function packFor(s: Pick<SettlementInput, 'style' | 'piles' | 'pack'>): StylePack | null {
+  const named = s.pack === undefined ? undefined : PACKS[s.pack];
+  return named ?? packForStyle(s.style) ?? (s.piles ? PACKS['medieval-north']! : null);
 }
 
 const KITS: Readonly<Record<string, KitManifest>> = {

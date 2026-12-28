@@ -382,6 +382,8 @@ export class WorldScene {
     this.forest.cityBuilt = cityBuilt;
     this.terrain.cityBuilt = cityBuilt;
     this.groundCover.cityBuilt = cityBuilt;
+    this.groundCover.planted = (c, reach) =>
+      this.cities.enabled ? this.cities.planted(c, reach) : [];
     this.cities.onNearPlan = () => {
       this.forest.clear();
       this.groundCover.clear();
