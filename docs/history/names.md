@@ -4,19 +4,19 @@ Package WP-3.5 (P-053.1 to P-053.6), 2026-12-28, history version 9, record versi
 
 ## Read them
 
-`names-samples.md` holds forty names from each of the ten traditions, to say aloud. `/names.html` shows the languages of a whole history: their family tree, any word from its ancestor to today, fifty names of any kind at a time, and what a name means, who gave it and why. In seed 1983 the river word _strumm_ becomes _stromm_ in the year 127, _shromm_ in 900 and _shrom_ in 1957.
+`names-samples.md` holds forty names from each of the ten traditions, to say aloud. `/names.html` shows the languages of a whole history: their family tree, any word from its ancestor to today, fifty names of any kind at a time, and what a name means, who gave it and why. In seed 1983 one people's word for a river, _strumm_, becomes _strum_ in the year 127, _strom_ in 1496 and _shrom_ in 1698.
 
 ## The filter
 
-A second matcher, written before its author read the filter, checked 1,025,405 names from 41 made-up histories, some 670,000 different words by count of the two halves. It found nothing in the last run. In the first runs it found two holes, both closed: an _x_ hid words one letter from an offensive one, and an ending of real places could stand alone as a name.
+A second matcher, written before its author read the filter, checked 1,025,405 names from 41 made-up histories, with 644,209 different words. It found nothing in the last run. In the first runs it found two holes, both closed: an _x_ hid words one letter from an offensive one, and an ending of real places could stand alone as a name.
 
-The filter gained two public lists: 1,240 offensive words in fourteen languages (CC BY 4.0, so the credits must name it) and 15,000 real places, persons, figures of myth and games from Wikidata (CC0). A list can only refuse what it holds. Against lists we do not use, OUTSIDE
+The filter gained two public lists: 1,240 offensive words in fourteen languages (CC BY 4.0, so the credits must name it) and 15,000 real places, persons, figures of myth and games from Wikidata (CC0). A list can only refuse what it holds. Against public lists we do not use, six of the words are offensive in a language outside our fourteen, such as Hungarian, 168 are given names (0.03%) and 2,452 are towns somewhere among 104,000 (0.4%).
 
 ## Gear, schools and heirlooms
 
-- **A rare piece** is of a town of its people: _Proud Cowl of Shothilm_. **An epic one** belonged to somebody who ruled or led: _Morva's Rich Tunic_.
-- **A legendary one** is an heirloom. The history now keeps up to 14 for each people, 132 to 190 in a world, each with its bearer and its event: _Narkorm, carried at the Battle of Olbol_. The name is in the bearer's tongue as spoken in that year, and has worn since.
-- **A hybrid school** has a name in the tongue of the people who live under it.
+- **A rare piece** is of a town of its people: _Proud Cowl of Skothilm_. **An epic one** belonged to somebody who ruled or led: _Borona's Wayworn Mail Coif_.
+- **A legendary one** is an heirloom. The history now keeps up to 14 for each people, 132 to 190 in a world, each with its bearer and its event: _Bachlyn, carried at the Battle of Crilthrada_. The name is in the bearer's tongue as spoken in that year, and has worn since.
+- **A hybrid school** has a name in the tongue of the people who live under it: the Celtic-sounding people of seed 1983 call the blizzard's school _Chesvalved_, the Snow Wind.
 
 The proving ground and the gallery have no history, so they keep the invented tongue (D-1334).
 

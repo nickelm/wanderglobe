@@ -8064,7 +8064,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 ### D-1334 · 2026-12-28 · open · What the finest gear is named from
 
-**Question.** P-053.4 asks for gear named from recorded makers, places and deeds. The record has no smiths. **Today.** A rare piece is of a town that once had 1,000 people, an epic one belonged to somebody who ruled or led, and a legendary one is an heirloom: the history keeps up to 14 for each people, each with a name in its bearer's tongue and an event it was carried in ("Narkorm, carried at the Battle of Olbol"). The old invented tongue (`phonemeNameSource`) stays for scenes without a history, the proving ground and the gallery, and goes when they read one. **Recommendation.** Keep, and let the game's items take `historyNameSource` when loot arrives (phase 5).
+**Question.** P-053.4 asks for gear named from recorded makers, places and deeds. The record has no smiths. **Today.** A rare piece is of a town that once had 1,000 people, an epic one belonged to somebody who ruled or led, and a legendary one is an heirloom: the history keeps up to 14 for each people, each with a name in its bearer's tongue and an event it was carried in ("Bachlyn, carried at the Battle of Crilthrada"). The old invented tongue (`phonemeNameSource`) stays for scenes without a history, the proving ground and the gallery, and goes when they read one. **Recommendation.** Keep, and let the game's items take `historyNameSource` when loot arrives (phase 5).
 
 ### D-1335 · 2026-12-28 · open · One version for the history and its names
 
