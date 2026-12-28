@@ -1,0 +1,691 @@
+{
+  "kit": "earthen-courts",
+  "blender": "5.3.1",
+  "sha256": "83a04c5184758bfcc767388d2b616c2e25c6ffdcbbe7ac881f5d0740bafc3a02",
+  "bay": 2.4,
+  "parts": {
+    "anvil": {
+      "class": "prop",
+      "size": [0.7, 0.75, 0.4],
+      "min": [-0.236, 0, -0.226],
+      "max": [0.46, 0.74, 0.24],
+      "triangles": [69, 44, 34],
+      "slots": ["iron", "post"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 0.36, 0],
+          "half": [0.3, 0.36, 0.2],
+          "kind": "block"
+        }
+      ]
+    },
+    "arcade-mud-bay": {
+      "class": "shell",
+      "size": [2.4, 3, 2],
+      "min": [-1.2, -0.06, -1.5],
+      "max": [1.2, 3, 0.105],
+      "triangles": [198, 76, 18],
+      "slots": ["cloth", "earth", "plaster"],
+      "anchors": {
+        "far": [0, 0, 0]
+      },
+      "opening": [1.7, 2.35],
+      "solids": [
+        {
+          "at": [0, 1.5, -0.225],
+          "half": [1.2, 1.5, 0.225],
+          "kind": "block"
+        }
+      ]
+    },
+    "awning-cloth": {
+      "class": "shell",
+      "size": [2.4, 0.6, 1.5],
+      "min": [-1.125, -0.145, -0.054],
+      "max": [1.125, 0.6, 1.504],
+      "triangles": [216, 72, 12],
+      "slots": ["cloth", "post"],
+      "anchors": {}
+    },
+    "beam-ends-bay": {
+      "class": "shell",
+      "size": [2.4, 0.3, 0.42],
+      "min": [-0.98, 0.054, -0.042],
+      "max": [0.97, 0.189, 0.419],
+      "triangles": [64, 28, 2],
+      "slots": ["post"],
+      "anchors": {}
+    },
+    "bench-mud": {
+      "class": "prop",
+      "size": [1.8, 0.46, 0.55],
+      "min": [-0.9, 0, -0.03],
+      "max": [0.9, 0.46, 0.55],
+      "triangles": [40, 12, 8],
+      "slots": ["plaster"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 0.23, 0.27],
+          "half": [0.9, 0.23, 0.27],
+          "kind": "block"
+        }
+      ]
+    },
+    "buttress-mud": {
+      "class": "shell",
+      "size": [0.8, 2.4, 0.62],
+      "min": [-0.4, 0, -0.02],
+      "max": [0.4, 2.4, 0.58],
+      "triangles": [35, 9, 5],
+      "slots": ["plaster"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 0.5, 0.22],
+          "half": [0.36, 0.5, 0.26],
+          "kind": "block"
+        },
+        {
+          "at": [0, 1.4, 0.1],
+          "half": [0.3, 0.4, 0.14],
+          "kind": "block"
+        }
+      ]
+    },
+    "corner-post": {
+      "class": "shell",
+      "size": [0.35, 3, 0.35],
+      "min": [-0.35, 0, -0.35],
+      "max": [0.1, 3, 0.1],
+      "triangles": [32, 8, 2],
+      "slots": ["plaster"],
+      "anchors": {}
+    },
+    "corner-upper": {
+      "class": "shell",
+      "size": [0.35, 2.8, 0.35],
+      "min": [-0.35, 0, -0.35],
+      "max": [0, 2.8, 0],
+      "triangles": [32, 8, 2],
+      "slots": ["plaster"],
+      "anchors": {}
+    },
+    "court-wall-bay": {
+      "class": "shell",
+      "size": [2.4, 2.1, 0.36],
+      "min": [-1.2, 0, -0.46],
+      "max": [1.2, 2.102, 0.1],
+      "triangles": [80, 20, 6],
+      "slots": ["plaster"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 1.05, -0.18],
+          "half": [1.2, 1.05, 0.18],
+          "kind": "block"
+        }
+      ]
+    },
+    "court-wall-post": {
+      "class": "shell",
+      "size": [0.52, 2.3, 0.52],
+      "min": [-0.336, 0, -0.336],
+      "max": [0.336, 2.3, 0.336],
+      "triangles": [110, 35, 12],
+      "slots": ["plaster"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 1.05, 0],
+          "half": [0.24, 1.05, 0.24],
+          "kind": "block"
+        }
+      ]
+    },
+    "dome-mud": {
+      "class": "shell",
+      "size": [4, 1.75, 4],
+      "min": [-2, 0, -2],
+      "max": [2, 1.75, 2],
+      "triangles": [520, 180, 36],
+      "slots": ["plaster"],
+      "anchors": {}
+    },
+    "door-mud-bay": {
+      "class": "shell",
+      "size": [2.4, 3, 0.45],
+      "min": [-1.2, -0.06, -0.4],
+      "max": [1.2, 3, 0.105],
+      "triangles": [402, 96, 14],
+      "slots": ["board", "earth", "iron", "paint", "plaster", "post"],
+      "anchors": {
+        "far": [0, 0, 0]
+      },
+      "opening": [1, 2.05],
+      "solids": [
+        {
+          "at": [0, 1.5, -0.225],
+          "half": [1.2, 1.5, 0.225],
+          "kind": "block"
+        }
+      ]
+    },
+    "door-mud-great-bay": {
+      "class": "shell",
+      "size": [2.4, 3, 0.45],
+      "min": [-1.2, -0.06, -0.4],
+      "max": [1.2, 3, 0.17],
+      "triangles": [486, 168, 16],
+      "slots": ["board", "earth", "iron", "paint", "plaster"],
+      "anchors": {
+        "far": [0, 0, 0]
+      },
+      "opening": [1.4, 2.45],
+      "solids": [
+        {
+          "at": [0, 1.5, -0.225],
+          "half": [1.2, 1.5, 0.225],
+          "kind": "block"
+        }
+      ]
+    },
+    "drying-line": {
+      "class": "prop",
+      "size": [2.8, 1.75, 0.34],
+      "min": [-1.375, -0.001, -0.065],
+      "max": [1.375, 1.722, 0.099],
+      "triangles": [220, 48, 6],
+      "slots": ["cloth", "post"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [-1.3, 0.85, 0],
+          "half": [0.07, 0.85, 0.07],
+          "kind": "block"
+        },
+        {
+          "at": [1.3, 0.85, 0],
+          "half": [0.07, 0.85, 0.07],
+          "kind": "block"
+        }
+      ]
+    },
+    "forge-hood": {
+      "class": "shell",
+      "size": [2.4, 3.6, 1.6],
+      "min": [-1.05, 0, -0.03],
+      "max": [1.05, 3.6, 1.32],
+      "triangles": [87, 83, 36],
+      "slots": ["pane", "plaster"],
+      "anchors": {
+        "smoke": [0, 3.7, 0.55]
+      },
+      "solids": [
+        {
+          "at": [0, 0.4, 0.65],
+          "half": [1, 0.4, 0.65],
+          "kind": "block"
+        },
+        {
+          "at": [0, 2.6, 0.5],
+          "half": [0.75, 1, 0.5],
+          "kind": "block"
+        }
+      ]
+    },
+    "fuel-stack": {
+      "class": "prop",
+      "size": [1.6, 0.8, 0.62],
+      "min": [-0.724, -0.007, -0.31],
+      "max": [0.692, 0.71, 0.31],
+      "triangles": [310, 120, 10],
+      "slots": ["post"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 0.36, 0],
+          "half": [0.76, 0.36, 0.28],
+          "kind": "block"
+        }
+      ]
+    },
+    "gate-arch-mud": {
+      "class": "shell",
+      "size": [2.4, 2.9, 0.6],
+      "min": [-1.2, 0, -0.5],
+      "max": [1.2, 2.93, 0.14],
+      "triangles": [398, 122, 34],
+      "slots": ["plaster"],
+      "anchors": {
+        "door": [0, 0, 0]
+      },
+      "opening": [1.5, 2.25],
+      "solids": [
+        {
+          "at": [-0.975, 1.45, -0.18],
+          "half": [0.225, 1.45, 0.22],
+          "kind": "block"
+        },
+        {
+          "at": [0.975, 1.45, -0.18],
+          "half": [0.225, 1.45, 0.22],
+          "kind": "block"
+        },
+        {
+          "at": [0, 2.6, -0.18],
+          "half": [0.75, 0.3, 0.22],
+          "kind": "block"
+        }
+      ]
+    },
+    "gate-mud": {
+      "class": "shell",
+      "size": [2.4, 2.9, 0.6],
+      "min": [-1.28, 0, -1.2],
+      "max": [1.28, 2.9, 0.2],
+      "triangles": [420, 166, 46],
+      "slots": ["board", "iron", "paint", "plaster", "post"],
+      "anchors": {
+        "door": [0, 0, 0]
+      },
+      "opening": [1.5, 2.3],
+      "solids": [
+        {
+          "at": [-0.975, 1.45, -0.18],
+          "half": [0.225, 1.45, 0.3],
+          "kind": "block"
+        },
+        {
+          "at": [0.975, 1.45, -0.18],
+          "half": [0.225, 1.45, 0.3],
+          "kind": "block"
+        },
+        {
+          "at": [0, 2.62, -0.18],
+          "half": [0.75, 0.28, 0.3],
+          "kind": "block"
+        },
+        {
+          "at": [-0.8, 1.1, -0.85],
+          "half": [0.05, 1.1, 0.38],
+          "kind": "block"
+        },
+        {
+          "at": [0.8, 1.1, -0.85],
+          "half": [0.05, 1.1, 0.38],
+          "kind": "block"
+        }
+      ]
+    },
+    "heap-mud": {
+      "class": "shell",
+      "size": [1.7, 0.5, 1.7],
+      "min": [-0.896, 0, -0.856],
+      "max": [0.749, 0.495, 0.866],
+      "triangles": [107, 21, 4],
+      "slots": ["plaster"],
+      "anchors": {}
+    },
+    "jars-mud": {
+      "class": "prop",
+      "size": [1.3, 0.85, 0.7],
+      "min": [-0.62, -0.04, -0.32],
+      "max": [0.548, 0.82, 0.4],
+      "triangles": [403, 162, 72],
+      "slots": ["earth"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [-0.28, 0.38, 0],
+          "half": [0.3, 0.38, 0.3],
+          "kind": "block"
+        },
+        {
+          "at": [0.35, 0.25, 0.05],
+          "half": [0.24, 0.25, 0.24],
+          "kind": "block"
+        }
+      ]
+    },
+    "ladder-poles": {
+      "class": "prop",
+      "size": [0.56, 4, 1.72],
+      "min": [-0.33, -3.065, -0.442],
+      "max": [0.332, 0.965, 1.342],
+      "triangles": [284, 46, 2],
+      "slots": ["post"],
+      "anchors": {}
+    },
+    "ladder-sill": {
+      "class": "prop",
+      "size": [0.9, 0.12, 0.42],
+      "min": [-0.44, -0.135, -0.102],
+      "max": [0.45, 0, 0.322],
+      "triangles": [60, 48, 2],
+      "slots": ["board", "post"],
+      "anchors": {}
+    },
+    "lantern-bracket": {
+      "class": "detail",
+      "size": [0.4, 0.6, 0.5],
+      "min": [-0.13, 0.06, -0.062],
+      "max": [0.13, 0.562, 0.47],
+      "triangles": [76, 55, 28],
+      "slots": ["earth", "iron", "pane", "post"],
+      "anchors": {
+        "lamp": [0, 0.2, 0.34]
+      }
+    },
+    "lean-to-bay": {
+      "class": "shell",
+      "size": [2.4, 2.4, 2.4],
+      "min": [-1.201, -0.002, -0.052],
+      "max": [1.201, 2.42, 2.673],
+      "triangles": [396, 76, 4],
+      "slots": ["post", "thatch"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [-1.1, 1.1, 2.2],
+          "half": [0.08, 1.1, 0.08],
+          "kind": "block"
+        },
+        {
+          "at": [1.1, 1.1, 2.2],
+          "half": [0.08, 1.1, 0.08],
+          "kind": "block"
+        }
+      ]
+    },
+    "oven-mud": {
+      "class": "prop",
+      "size": [1.2, 1.05, 1.2],
+      "min": [-0.585, 0, -0.6],
+      "max": [0.585, 1.03, 0.61],
+      "triangles": [238, 67, 5],
+      "slots": ["pane", "plaster"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 0.45, 0],
+          "half": [0.5, 0.45, 0.5],
+          "kind": "block"
+        }
+      ]
+    },
+    "parapet-corner": {
+      "class": "shell",
+      "size": [0.35, 0.8, 0.35],
+      "min": [-0.35, 0, -0.35],
+      "max": [0, 0.896, 0],
+      "triangles": [72, 32, 12],
+      "slots": ["plaster"],
+      "anchors": {}
+    },
+    "parapet-horn": {
+      "class": "shell",
+      "size": [0.35, 1.2, 0.35],
+      "min": [-0.35, 0, -0.35],
+      "max": [0, 1.2, 0],
+      "triangles": [72, 32, 12],
+      "slots": ["plaster"],
+      "anchors": {}
+    },
+    "parapet-mud-bay": {
+      "class": "shell",
+      "size": [2.4, 0.8, 0.3],
+      "min": [-1.2, 0, -0.3],
+      "max": [1.2, 0.842, 0],
+      "triangles": [58, 22, 6],
+      "slots": ["plaster"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 0.4, -0.15],
+          "half": [1.2, 0.4, 0.15],
+          "kind": "block"
+        }
+      ]
+    },
+    "plinth-bay": {
+      "class": "shell",
+      "size": [2.4, 0.6, 0.45],
+      "min": [-1.2, 0, 0.1],
+      "max": [1.2, 0.6, 0.181],
+      "triangles": [16, 4, 2],
+      "slots": ["plaster"],
+      "anchors": {}
+    },
+    "plinth-corner": {
+      "class": "shell",
+      "size": [0.35, 0.6, 0.35],
+      "min": [-0.35, 0, -0.35],
+      "max": [0.17, 0.6, 0.17],
+      "triangles": [8, 4, 2],
+      "slots": ["plaster"],
+      "anchors": {}
+    },
+    "plinth-tall-bay": {
+      "class": "shell",
+      "size": [2.4, 2.4, 0.45],
+      "min": [-1.2, 0, 0.1],
+      "max": [1.2, 2.4, 0.191],
+      "triangles": [16, 4, 2],
+      "slots": ["plaster"],
+      "anchors": {}
+    },
+    "roof-vent": {
+      "class": "detail",
+      "size": [0.6, 0.85, 0.6],
+      "min": [-0.295, 0, -0.282],
+      "max": [0.295, 0.85, 0.3],
+      "triangles": [153, 36, 8],
+      "slots": ["earth", "plaster"],
+      "anchors": {
+        "smoke": [0, 0.95, 0]
+      },
+      "solids": [
+        {
+          "at": [0, 0.4, 0],
+          "half": [0.28, 0.4, 0.28],
+          "kind": "block"
+        }
+      ]
+    },
+    "shade-bay": {
+      "class": "shell",
+      "size": [2.4, 2.4, 2.4],
+      "min": [-1.201, 2.106, -0.052],
+      "max": [1.201, 2.42, 2.68],
+      "triangles": [300, 60, 4],
+      "slots": ["post", "thatch"],
+      "anchors": {}
+    },
+    "shade-post": {
+      "class": "shell",
+      "size": [0.18, 2.4, 2.4],
+      "min": [-0.07, -0.051, 2.125],
+      "max": [0.09, 2.12, 2.27],
+      "triangles": [48, 8, 2],
+      "slots": ["post"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 1.1, 2.2],
+          "half": [0.08, 1.1, 0.08],
+          "kind": "block"
+        }
+      ]
+    },
+    "shop-front-bay": {
+      "class": "shell",
+      "size": [2.4, 3, 0.9],
+      "min": [-1.2, 0, -0.8],
+      "max": [1.2, 3, 0.42],
+      "triangles": [1011, 96, 18],
+      "slots": ["board", "canvas", "cloth", "earth", "leaf", "paint", "plaster", "post", "thatch"],
+      "anchors": {
+        "far": [0, 0.95, 0]
+      },
+      "opening": [1.7, 1.45],
+      "solids": [
+        {
+          "at": [0, 1.5, -0.225],
+          "half": [1.2, 1.5, 0.225],
+          "kind": "block"
+        },
+        {
+          "at": [0, 0.46, 0.2],
+          "half": [0.98, 0.46, 0.2],
+          "kind": "block"
+        }
+      ]
+    },
+    "sign-bracket": {
+      "class": "detail",
+      "size": [0.12, 0.9, 1],
+      "min": [-0.035, 0.16, -0.081],
+      "max": [0.035, 0.875, 0.951],
+      "triangles": [72, 24, 12],
+      "slots": ["board", "iron", "post"],
+      "anchors": {
+        "sign": [0, 0.42, 0.55]
+      }
+    },
+    "spout-wood": {
+      "class": "detail",
+      "size": [0.2, 0.18, 0.85],
+      "min": [-0.085, -0.021, -0.106],
+      "max": [0.085, 0.13, 0.85],
+      "triangles": [42, 26, 10],
+      "slots": ["post"],
+      "anchors": {}
+    },
+    "undercroft-door-bay": {
+      "class": "shell",
+      "size": [2.4, 2.4, 0.45],
+      "min": [-1.2, -0.06, -0.4],
+      "max": [1.2, 2.4, 0.105],
+      "triangles": [302, 96, 14],
+      "slots": ["board", "earth", "plaster", "post"],
+      "anchors": {
+        "far": [0, 0, 0]
+      },
+      "opening": [1, 1.85],
+      "solids": [
+        {
+          "at": [0, 1.2, -0.225],
+          "half": [1.2, 1.2, 0.225],
+          "kind": "block"
+        }
+      ]
+    },
+    "wall-mud-bay": {
+      "class": "shell",
+      "size": [2.4, 3, 0.45],
+      "min": [-1.2, 0, -0.005],
+      "max": [1.2, 3, 0.1],
+      "triangles": [32, 8, 2],
+      "slots": ["plaster"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 1.5, -0.225],
+          "half": [1.2, 1.5, 0.225],
+          "kind": "block"
+        }
+      ]
+    },
+    "wall-mud-half": {
+      "class": "shell",
+      "size": [1.2, 3, 0.45],
+      "min": [-0.6, 0, -0.007],
+      "max": [0.6, 3, 0.1],
+      "triangles": [16, 4, 2],
+      "slots": ["plaster"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 1.5, -0.225],
+          "half": [0.6, 1.5, 0.225],
+          "kind": "block"
+        }
+      ]
+    },
+    "wall-mud-upper-bay": {
+      "class": "shell",
+      "size": [2.4, 2.8, 0.45],
+      "min": [-1.2, 0, -0.018],
+      "max": [1.2, 2.8, 0.008],
+      "triangles": [32, 8, 2],
+      "slots": ["plaster"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 1.4, -0.225],
+          "half": [1.2, 1.4, 0.225],
+          "kind": "block"
+        }
+      ]
+    },
+    "wall-mud-upper-window-bay": {
+      "class": "shell",
+      "size": [2.4, 2.8, 0.45],
+      "min": [-1.2, 0, -0.4],
+      "max": [1.2, 2.8, 0.053],
+      "triangles": [362, 84, 18],
+      "slots": ["board", "pane", "plaster", "post"],
+      "anchors": {
+        "far": [0, 0.85, 0]
+      },
+      "opening": [0.72, 1.05],
+      "solids": [
+        {
+          "at": [0, 1.4, -0.225],
+          "half": [1.2, 1.4, 0.225],
+          "kind": "block"
+        }
+      ]
+    },
+    "wall-mud-vent-bay": {
+      "class": "shell",
+      "size": [2.4, 3, 0.45],
+      "min": [-1.2, 0, -0.4],
+      "max": [1.2, 3, 0.1],
+      "triangles": [250, 66, 18],
+      "slots": ["board", "pane", "plaster"],
+      "anchors": {
+        "far": [0, 2.05, 0]
+      },
+      "opening": [0.3, 0.42],
+      "solids": [
+        {
+          "at": [0, 1.5, -0.225],
+          "half": [1.2, 1.5, 0.225],
+          "kind": "block"
+        }
+      ]
+    },
+    "wall-mud-window-bay": {
+      "class": "shell",
+      "size": [2.4, 3, 0.45],
+      "min": [-1.2, 0, -0.4],
+      "max": [1.2, 3, 0.1],
+      "triangles": [344, 82, 18],
+      "slots": ["board", "pane", "plaster", "post"],
+      "anchors": {
+        "far": [0, 1.2, 0]
+      },
+      "opening": [0.62, 0.78],
+      "solids": [
+        {
+          "at": [0, 1.5, -0.225],
+          "half": [1.2, 1.5, 0.225],
+          "kind": "block"
+        }
+      ]
+    }
+  }
+}

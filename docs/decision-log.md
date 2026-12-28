@@ -7718,21 +7718,29 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.213, merge and proceed"). Holds as recommended, option (2); it is built in WP-2.214.
 
-### D-1340 · 2026-12-27 · open · How the bow's own damage enters a shot
+### D-1340 · 2026-12-27 · holds · How the bow's own damage enters a shot
 
 **Question** (WP-2.214). The maker's page gives each shot's points, and we found no rule for what the bow adds. **Built and recommended.** A shot is a whole blow of the bow with the shot's points on top. It then does about as much a second as the runristare's _Shard strike_: 17, 47 and 80 against 15, 47 and 84 at levels 10, 30 and 50.
 
-### D-1341 · 2026-12-27 · open · What stops an arrow
+**Decided** 2026-12-28 (Niklas: "I accept: let's sign off and proceed."). Holds as recommended.
+
+### D-1341 · 2026-12-27 · holds · What stops an arrow
 
 **Question** (WP-2.214). May a shot be evaded, parried or blocked as a blow is? **Built and recommended.** A shield blocks it, it misses one time in twenty, a ward turns it but for the power shot's, and armor lightens it. Nothing evades or parries it.
 
-### D-1342 · 2026-12-27 · open · The bow is not swung
+**Decided** 2026-12-28 (Niklas: "I accept: let's sign off and proceed."). Holds as recommended.
+
+### D-1342 · 2026-12-27 · holds · The bow is not swung
 
 **Question** (WP-2.214). What does a bågskytt do with a foe upon it? Before this package it swung the bow by itself. **Built and recommended.** It shoots, and a blow may interrupt it; or it takes its sword in hand (6) with the sword's styles. Against a draug at level 30 it won 80 fights of 80 with the sword and 59 with the bow alone.
 
-### D-1343 · 2026-12-27 · open · What shots and the burst of running cost
+**Decided** 2026-12-28 (Niklas: "I accept: let's sign off and proceed."). Holds as recommended, and he adds to it: "Up close they can't fire when they are being hit by melee." That rule is built after WP-2.214.
+
+### D-1343 · 2026-12-27 · holds · What shots and the burst of running cost
 
 **Question** (WP-2.214). The bågskytt has no mana. **Built and recommended.** The shots after the first cost 8 vigor, the original's figure, which comes back in under a second and so seldom matters; the burst costs nothing and waits ten minutes.
+
+**Decided** 2026-12-28 (Niklas: "I accept: let's sign off and proceed."). Holds as recommended.
 
 ## Decisions on P-067, footpaths that crisscross the land
 
@@ -8050,3 +8058,23 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 ### D-1226 · 2026-12-27 · holds · The laying of paths stays ahead of the player on the ground
 
 **Question** (WP-2.174b). Footpaths are laid while the player explores. How fast may the player move? **Decided** 2026-12-27 (Niklas: "Should be fine when walking or riding. We should make sure the speed is not too fast [when] moving."). A traveler on the ground must not outrun the laid paths. The paths laid first reach at least 17 km from the picked place, 32 minutes at today's run of 9 m/s (P-058). WP-2.174b measures how fast the laying advances against the run and against a trial riding speed, and hands over the fastest speed it keeps ahead of. The speed of mounts is chosen below that figure when they are built.
+
+## Earthen houses (2026-12-27)
+
+### D-1268 · 2026-12-27 · holds · The look of the earthen houses
+
+**Question** (WP-2.209, D-1263). Does the look of the first earthen houses pass, so that towns may be planned with them (WP-2.210)? **As built.** Thick plastered walls with soft corners in ochre, umber and pale straw; doors in faded blue, green and red-brown; beam ends, parapets and roof terraces that an outside stair may reach; courts with a wall and a gate; plain domes on low roofs only. The shrine is a plain walled court with an open arcade and a lamp, without dome, tower or niche. Corners drawn up to blunt horns and a row of small hollows over great doors are our own motifs. No wind catchers, no rooms behind the doors but the arcades, and no wheel at the mill. **Recommendation.** Yes, with burnt and ruined houses that break down as earth does, and a worn patch in several shapes, mended before the towns.
+
+**Decided** 2026-12-27 (Niklas: "Nice, but probably needs more detail (textures) so they look more real and worn and dusty. I approve the general look. We should have ladders to get to roofs too. And courtyards you can enter without doors."). The general look holds. Three things are added within WP-2.209, before it is signed off: surface detail that makes the walls look real, worn and dusty; ladders to the roofs beside the stairs; and courts with an open entrance beside those with a gate.
+
+### D-1307 · 2026-12-27 · holds · Ladders are walked, and open courts are common among the poor
+
+**Question** (WP-2.209, D-1268). How does a body get up a ladder, and how often does a house have one, or a court without doors? **As built.** No body climbs, so a hidden flight of thin floors lies under each ladder, one a rung, at the angle the ladder is drawn at (about 67°); it stops nobody from the side. A strip behind some houses stays free for a ladder. A house without a stair has a ladder with a chance by type, from 0.35 (barn, hall, storehouse) to 0.85 (cottage). A court's entrance has no doors, and its wall is low, with a chance of 0.7 and 0.5 at a farmhouse, 0.8 and 0.6 at a shrine; an inn, a hall and a guildhall have an open entrance with 0.35, 0.35 and 0.3 and never a low wall. Every gate that has doors stands open. A ruin can be walked into. **Recommendation.** Yes to all; a real climbing motion, with hands on the rungs, belongs to the game track if it is wanted.
+
+**Decided** 2026-12-27 (Niklas: "They look great. Signing off."). As recommended.
+
+### D-1308 · 2026-12-27 · holds · Worn surfaces on the earthen houses
+
+**Question** (WP-2.209, D-1268). May the earthen houses wear a finer, noisier surface than the style guide allowed? **As built.** They have materials and a baked tile set of their own: plaster, brick, trodden earth, wood and a broad layer of wear, with a shallow relief. The guide's line against noisy texture now excepts them: legible as straw, crack or brick near by, calm from afar. A profile's `earthTexels` sets the tiles' size, 512 on a computer (6.7 MB) and 256 without relief on a phone (1.7 MB). The northern houses keep their look to the byte. On the software renderer a frame of the street takes about 15 to 50% longer; no real GPU has measured it. **Recommendation.** Yes, measured on the laptop before towns are planned with the houses (WP-2.210).
+
+**Decided** 2026-12-27 (Niklas: "They look great. Signing off. We will need ground cover and ground/terrain textures to match, as it looks like a weird contrast at presetn."). As recommended; the ground round the houses comes to match in WP-2.210. The cost on a real GPU is still to be measured.

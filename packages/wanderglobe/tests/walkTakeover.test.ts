@@ -8,6 +8,7 @@ import { cubeFaceUvToDirection } from '../src/core/coords';
 import { tileForDirection, tileKeyString } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { InfraScene } from '../src/render/world/infra/infraScene';
+import { roomForPaths, WALK_ROOM } from '../src/render/world/infra/pathTables';
 import { WalkTiles } from '../src/render/world/infra/walkTiles';
 import { FieldBoundaryLayer } from '../src/render/world/fields/boundaryLayer';
 import { ForestLayer } from '../src/render/world/forest/forestLayer';
@@ -36,6 +37,16 @@ const partOf = (level: number, split: number, x: number, y: number) => {
   return { t, i: p.x - t.x * split, j: p.y - t.y * split };
 };
 
+describe('the paths laid after the world was shown', () => {
+  it('have room behind a world’s own, a quarter of what is still to be laid', () => {
+    const none = roomForPaths(0);
+    expect(none).toEqual(WALK_ROOM);
+    const some = roomForPaths(15_000_000);
+    expect(some.segments - none.segments).toBe(150_000);
+    expect(some.lists).toBeGreaterThan(4 * 150_000);
+  });
+});
+
 describe('the layers of a view that takes a walk', () => {
   it('are all told of it, with the lines it added', () => {
     const near: Record<string, WalkTiles[]> = {};
@@ -58,7 +69,7 @@ describe('the layers of a view that takes a walk', () => {
     };
     const add = () => WorldScene.prototype.addWalks.call(scene as unknown as WorldScene, [line]);
     expect(add()).toBe(false);
-    expect(infra.addWalks).toHaveBeenCalledWith([line]);
+    expect(infra.addWalks).toHaveBeenCalledWith([line], null);
     expect(world.farmland.addPaths).toHaveBeenCalledWith(infra.pathSegments, 4);
     expect(terrain.addWalks).toHaveBeenCalledWith(4, near.forest![0]);
     expect(Object.keys(near).sort()).toEqual(['cover', 'fields', 'forest', 'grass']);

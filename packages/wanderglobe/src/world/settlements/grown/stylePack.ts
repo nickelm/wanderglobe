@@ -46,6 +46,38 @@ export interface PlotRule {
   gap: Range;
 }
 
+/** What a story's walls are made of; mud and mud brick are walls of a `massive` pack. */
+export type WallKind = 'board' | 'plaster' | 'log' | 'stone' | 'mud' | 'brick';
+
+/**
+ * Rooms round an open court (P-069): the record's rectangle keeps a row of rooms behind, may have
+ * rooms along its sides, and is closed by a wall with a gate on the street.
+ */
+export interface CourtRule {
+  /** Chance of a court where the rectangle has room for one. */
+  chance: number;
+  /** Depth of the rooms behind it and width of those along its sides (m). */
+  back: Range;
+  side: Range;
+  /** How many of its two sides have rooms. */
+  sides: Range;
+  /** Chance that the side rooms are houses of their own, apart from the one behind. */
+  apart: number;
+  /** The gate's part, and the props that may stand in the court. */
+  gate: string;
+  gear: string[];
+  /** Chance of a shade before the house's door. */
+  shade: number;
+  /** Share of the bays on the court that are open rooms between piers. */
+  arcade?: number;
+  /**
+   * Chance, at middling wealth, that one walks in without a door: through an arch or a plain gap;
+   * and that a gap is in a low wall. The poor have more of both.
+   */
+  open?: number;
+  low?: number;
+}
+
 /** One building type's grammar: masses, roof and the parts that dress it. */
 export interface HouseRule {
   /** Footprint (m), ridge along the length. */
@@ -62,7 +94,7 @@ export interface HouseRule {
   /** Roof material by wealth: [material, up to this wealth], ascending. */
   roof: [RoofMaterial, number][];
   /** Wall treatments with weights. */
-  walls: { part: 'board' | 'plaster' | 'log' | 'stone'; weight: number }[];
+  walls: { part: WallKind; weight: number }[];
   /** Overhang (m) of upper stories over the street. */
   jetty: number;
   /** Chance or count of each feature. */
@@ -79,7 +111,7 @@ export interface HouseRule {
   /** Further parts of this type (a forge's hood, a mill's wheel, a shop's counter). */
   extras: string[];
   /** Wall treatments of the upper stories; absent, the ground floor's own. */
-  upperWalls?: { part: 'board' | 'plaster' | 'log' | 'stone'; weight: number }[];
+  upperWalls?: { part: WallKind; weight: number }[];
   /** Chance that a free gable end is half-hipped, and that a gable end bows out as a round bay. */
   hip?: number;
   roundBay?: number;
@@ -99,9 +131,21 @@ export interface HouseRule {
   lowerDoor?: string;
   /** What a body finds inside; absent, nobody enters. */
   interior?: 'common room' | 'guild hall';
+  /** Rooms round a court; absent, one block. */
+  court?: CourtRule;
+  /** Chance that upper stories cover only a part of the ground floor, and the share left open. */
+  setback?: { chance: number; share: Range };
+  /** Chance that a stair outside leads up to the terrace on the lowest roof. */
+  stair?: number;
+  /** Chance of a ladder up to each terrace that no stair leads to. */
+  ladder?: number;
+  /** Domes over rooms one story high: their chance and their widths (m). */
+  domes?: { chance: number; size: Range };
+  /** Chance that the ends of a roof's poles stand out of its walls. */
+  beams?: number;
 }
 
-export type RoofMaterial = 'thatch' | 'shingle' | 'turf' | 'slate';
+export type RoofMaterial = 'thatch' | 'shingle' | 'turf' | 'slate' | 'earth' | 'horned';
 
 export interface RoofRule {
   /** Pitch (rad) and the eaves' and gables' overhang (m). */
@@ -115,6 +159,8 @@ export interface RoofRule {
   tints?: string[];
   /** Thickness seen at its edges (m). */
   thickness?: number;
+  /** A flat roof to stand on: the parapet's bay and corner parts, and its height (m). */
+  terrace?: { parapet: string; corner: string; height: number };
 }
 
 /** How the assembled house is bent (`warp.ts`): hand-made, never seamed. */
@@ -133,6 +179,8 @@ export interface StylePack {
   title: string;
   /** The kit's id (`assets/kits/<id>.glb`), or null: every part is a gray box. */
   kit: string | null;
+  /** The living traditions its kit draws on, what it takes and what it leaves out (P-069). */
+  sources?: { drawsOn: string[]; takes: string[]; leavesOut: string[] };
   layout: {
     /** 'organic' streets follow paths and contours; 'grid' lays straight blocks. */
     plan: 'organic' | 'grid';
@@ -178,6 +226,11 @@ export interface StylePack {
   houses: Partial<Record<HouseType, HouseRule>>;
   roofs: Partial<Record<RoofMaterial, RoofRule>>;
   warp: WarpRule;
+  /**
+   * Walls that are one thick mass (P-069): their openings are whole bays with a deep hole, and
+   * their outer corners are rounded by this radius (m), which the corner parts fill.
+   */
+  massive?: { corner: number };
   /** Colors (sRGB hex) to draw from per slot; 'stone' is the settlement's own rock. */
   palette: Partial<Record<Slot, string[]>>;
   life: {

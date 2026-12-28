@@ -28,6 +28,9 @@
  *          the frame drawn directly, through the bare pipeline, with its stages and with the
  *          test fog, interleaved over n rounds; MSAA=4 draws the world view with four
  *          samples per pixel, as the app does (default none),
+ *        LATE_PATHS=km opens the world of ALIGNMENTS with its roads alone and lays the paths within km
+ *          of CAM (or of MAP_AT) after it (WP-2.174b): the view takes them as at a jump, the map draws
+ *          their lines and a straight dash for every other one;
  *        TRAILS=<settlement or lat,lon> draws the trails up the peaks near a place, with the roads
  *          round it unless ALIGNMENTS names a record; minutes the first time, then kept;
  *          VIEWS=peaktrails draws the scenes of tools/bench/peakTrails.json laid out there
@@ -235,7 +238,17 @@ import {
   TileSynthesizer,
   tileSettlements,
 } from '../src/world/gpu/tileSynth';
-import { alignedPoint, alignmentCorridors, mouthTerraform } from '../src/world/networks/alignments';
+import {
+  alignedPoint,
+  alignmentCorridors,
+  mouthTerraform,
+  pickLinks,
+} from '../src/world/networks/alignments';
+import { linkTasks } from '../src/world/networks/tasks';
+import { NETWORK } from '../src/world/networks/link';
+import type { LinkTask } from '../src/world/networks/link';
+import { taskOff } from '../src/world/networks/tileHeights';
+import { roomForPaths } from '../src/render/world/infra/pathTables';
 import { organicSwitchesFromEnv } from '../src/world/networks/organicRoads';
 import { bridgeRecords } from '../src/render/world/infra/bridgeRecords';
 import { placeRegistry, placesOf, PORTAL_VIEW, portalView, viewPose } from '../src/dev/places';
@@ -3222,9 +3235,11 @@ it('renders preview views', async () => {
   const trails = near && process.env.TRAILS_DRAWN !== '0' ? near.trails.filter(trailDrawn) : [];
   // ALIGNMENTS=path: roads along a record from tools/alignment.preview.ts (SAVE),
   // with their corridors cut into the terrain.
-  const alignments = process.env.ALIGNMENTS
+  const record = process.env.ALIGNMENTS
     ? (deserialize(readFileSync(process.env.ALIGNMENTS)) as Alignments)
     : (near?.alignments ?? null);
+  const late = process.env.LATE_PATHS && record ? latePaths(record, built.graph) : null;
+  const alignments = late?.roads ?? record;
   const rivers = process.env.WATER === '0' ? 0 : WATER_VERSION;
   if (alignments && (alignments.water ?? 0) !== rivers)
     throw new Error(
@@ -3232,6 +3247,7 @@ it('renders preview views', async () => {
     );
   const infra = new InfraScene(built.graph, params.radius, alignments);
   infra.addWalks(trails);
+  if (late) infra.pathRoom = roomForPaths(15_000 * KM);
 
   if (map) {
     await renderMap(gpu, {
@@ -3244,6 +3260,7 @@ it('renders preview views', async () => {
       height,
       views,
       alignments,
+      late,
       trails,
     });
     return;
@@ -3682,6 +3699,7 @@ it('renders preview views', async () => {
   // The bridge kit and the carved tunnels along the alignments.
   if (alignments) scene.bridges.setAlignments(alignments, { road: built.graph.bridges });
   if (alignments) scene.tunnels.setAlignments(alignments, params.seed, worldSeams);
+  if (late) scene.addWalks([], late.laid);
   scene.terrainReady = true;
   // OFF and TRY as in the terrain benchmark: layers off, trials on (src/app/bench/benchStats.ts).
   scene.settings.fineScales = parseFineScales(process.env.FINE_SCALE).scales;
@@ -6708,6 +6726,28 @@ it('renders preview views', async () => {
   head.dispose();
 });
 
+/** LATE_PATHS: the roads' record, the paths near the place looked at, and the tasks of the rest. */
+function latePaths(al: Alignments, graph: WorldGraph) {
+  const at = (process.env.CAM ?? process.env.MAP_AT)?.split(',').map(Number);
+  if (!at) throw new Error('LATE_PATHS needs CAM or MAP_AT');
+  const dir = latLonToDirection(at[0]! * DEG, at[1]! * DEG);
+  const reach = Number(process.env.LATE_PATHS) * KM;
+  const tasks = linkTasks(graph, al.radius, { paths: true });
+  const paths = tasks.filter((t) => t.network === NETWORK.Path);
+  const near = new Set(paths.filter((t) => taskOff(t, dir, al.radius) <= reach));
+  const links = (of: readonly LinkTask[]) => ({
+    ...pickLinks(
+      al,
+      of.map((t) => t.id),
+    ),
+  });
+  return {
+    roads: links(tasks.filter((t) => t.network === NETWORK.Road)),
+    laid: links([...near]),
+    unlaid: paths.filter((t) => !near.has(t)),
+  };
+}
+
 /**
  * SCENE=map: the map view's scene from MAP_PREVIEW_VIEWS, with clouds
  * from the clock's weather, tile counts and frame times, and (CVD=1) the same images as
@@ -6726,6 +6766,8 @@ async function renderMap(
     views: PreviewView[];
     /** The aligned record (ALIGNMENTS): its paths draw on the map (WP-2.6 part E). */
     alignments: Alignments | null;
+    /** The paths laid after the opening (LATE_PATHS). */
+    late: ReturnType<typeof latePaths> | null;
     /** The trails up the peaks (TRAILS). */
     trails: readonly LaidTrail[];
   },
@@ -6842,6 +6884,10 @@ async function renderMap(
     scene.setGraph(built.graph);
     // The paths on the map from the same record the world view draws (WP-2.6 part E).
     if (o.alignments) scene.setAlignments(o.alignments);
+    if (o.late) {
+      scene.addPaths(o.late.laid);
+      scene.setUnlaid(o.late.unlaid);
+    }
     scene.setTrails(o.trails);
     // Labels: the same fonts as the app, read from node_modules.
     if (process.env.LABELS !== '0') scene.setLabelFonts(labelAtlas());

@@ -278,7 +278,7 @@ A style grows with its line, and training steadies and strengthens a blow (WP-2.
 
 **Part E, as built, the charms** (WP-2.213). The curses, armor, wards and the chant for the road, each one spell that grows (D-1282), by the versions of the maker's class pages. A ward turns one blow that would have landed. The armor's worth, a curse's full points, whom a ward and a chant reach, and a draug that a spell outreaches by day are ours (D-1303 to D-1306).
 
-**Part E, as built, the shots** (WP-2.214). Four shots and a burst of running, each one version that grows (D-1282), by the maker's Hunter page. A shot is a blow of the bow with the shot's points on top, cast as a spell is; a shield may block it, and nothing evades or parries it. The bow is not swung: up close the bågskytt shoots on or takes its sword. How the bow's own damage enters is ours, and waits for Niklas.
+**Part E, as built, the shots** (WP-2.214). Four shots and a burst of running, each one version that grows (D-1282), by the maker's Hunter page. A shot is a blow of the bow with the shot's points on top, cast as a spell is; a shield may block it, and nothing evades or parries it. The bow is not swung: up close the bågskytt shoots on or takes its sword. How the bow's own damage enters is ours (D-1340).
 
 A, B, C and D finish the huskarl and the bärsärk; E, F and G the helare; H the runristare; I the besvärjare; J the bågskytt; K the lönnmördare. After every step there is one more class that can be played whole, and the first three steps give the trinity of D-053.
 

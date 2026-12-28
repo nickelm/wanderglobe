@@ -292,12 +292,18 @@ describe('the trails laid on demand', () => {
     await l.idle();
     expect(l.laid().map((t) => t.peak)).toEqual([1]);
     expect(l.progress).toEqual({ asked: 2, laid: 1, running: 0, blocked: 1 });
+    expect(l.waitsFor(0).map((t) => [t.network, t.line])).toEqual([[NETWORK.Path, 0]]);
+    expect(l.waitsFor(1)).toEqual([]);
+    // Laid before its footpath it would be another line.
+    const early = await eager(al, [0], far);
     al = record(later, west);
     l.roadsLaid();
     await l.idle();
     expect(l.progress).toMatchObject({ laid: 2, blocked: 0 });
-    const now = await eager(al, [0], far);
-    expect(l.laid().map(bytes)[0]).toEqual(bytes(now.get(0)!));
+    // The one laid while the other's footpath was missing is the whole record's too.
+    const now = await eager(al, [0, 1], far);
+    expect(l.laid().map(bytes)).toEqual([0, 1].map((k) => bytes(now.get(k)!)));
+    expect(bytes(early.get(0)!)).not.toEqual(bytes(now.get(0)!));
   }, 60_000);
 
   it('never reads another trail, even one in the roads’ record', async () => {

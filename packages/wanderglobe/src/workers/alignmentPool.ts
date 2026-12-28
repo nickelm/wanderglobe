@@ -28,6 +28,10 @@ interface Slot {
  */
 export const ALIGN_POOL_MAX = 8;
 
+/** The workers a pool has by default on this machine. */
+export const alignPoolSize = (): number =>
+  Math.max(1, Math.min(ALIGN_POOL_MAX, (navigator.hardwareConcurrency || 4) - 1));
+
 type Waiting = {
   resolve: (r: LinkPlan | AlignedLink | SeamTaskResult | CheckRow[]) => void;
   reject: (e: Error) => void;
@@ -63,7 +67,7 @@ export class AlignmentPool {
   constructor(
     readonly radius: number,
     readonly seed: WorldSeed,
-    size = Math.max(1, Math.min(ALIGN_POOL_MAX, (navigator.hardwareConcurrency || 4) - 1)),
+    size = alignPoolSize(),
   ) {
     this.size = size;
     live.add(this);

@@ -128,6 +128,17 @@ export class BridgeLayer {
     this.stats.records = this.records.length;
   }
 
+  /**
+   * Adds the footbridges and fords of paths laid since (WP-2.174b, `PathLayer.take`); what is built
+   * stands.
+   */
+  addPaths(al: Alignments): void {
+    // A new list: the obstacles' records follow it (`obstacles`).
+    this.records = [...this.records, ...bridgeRecords(al), ...fordRecords(al)];
+    this.stats.records = this.records.length;
+    this.near = [];
+  }
+
   update(eye: Readonly<Vec3d>, heightAboveGround: number): void {
     this.frame++;
     this.syncWalls();

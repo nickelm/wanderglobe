@@ -18,6 +18,7 @@ import type { EngineProfile } from '../src/profiles';
 import { sitedWonders, tileWonders, wonderWet } from '../src/world/gpu/tileWonders';
 import { makeZoneShift } from '../src/render/common/zoneLook';
 import { recordsOf, hamletRecords } from '../src/render/world/city/cityLayer';
+import type { PathRoom } from '../src/render/world/infra/pathTables';
 import { InfraScene } from '../src/render/world/infra/infraScene';
 import { farmlandOf } from '../src/render/world/terrain/furlongTable';
 import { WorldScene } from '../src/render/world/worldScene';
@@ -83,6 +84,8 @@ export interface BenchSceneOptions {
   alignments?: Alignments | null;
   /** Trails up the peaks the world has from the start (`trailsNear.ts`). */
   trails?: readonly LaidTrail[];
+  /** Room the tables keep for what is laid later (`InfraScene.pathRoom`). */
+  pathRoom?: PathRoom | null;
   /** The view's profile (the ground profile by default). */
   profile?: EngineProfile;
 }
@@ -99,6 +102,7 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
   );
   const alignments = o.alignments ?? null;
   const infra = new InfraScene(built.graph, params.radius, alignments);
+  infra.pathRoom = o.pathRoom ?? null;
   if (o.trails) infra.addWalks(o.trails.filter(trailDrawn));
   // Four samples, as the app (`antialias: true`).
   const head = await headlessRenderer(gpu.device, o.width, o.height, 4);

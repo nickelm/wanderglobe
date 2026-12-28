@@ -14,8 +14,11 @@
  * - **Style.** Part II's smallest routes, under the tracks: a footpath a fine
  *   dash in walked-earth brown, a game trail a fainter, sparser dash in the
  *   track's khaki. Neither carries a casing or a name.
+ * - **Not laid yet** (WP-2.174b, D-1120): a path still to be laid is a straight dash between its
+ *   anchors, sparser than its class's own, until its line is there (`buildDashOverlays`).
  */
 import { CLASS_KEYS, NETWORK } from '../../../world/networks/link';
+import type { LinkTask } from '../../../world/networks/link';
 import type { Alignments } from '../../../world/networks/alignments';
 import { PathClass } from '../../../world/graph/graph';
 import { densify } from '../overlays/mapOverlayModel';
@@ -177,6 +180,25 @@ export function buildTrailOverlays(trails: readonly TrailLine[], radius: number)
     };
   });
   return { lines, marks: [] };
+}
+
+/** The dash of a path not laid yet, by its class's ink. */
+const UNLAID: readonly LineStyle[] = PATH_STYLES.map((s) => ({ ...s, dash: 9, duty: 0.35 }));
+
+/** Paths not laid yet as straight dashes, trails under footpaths. */
+export function buildDashOverlays(
+  tasks: readonly Pick<LinkTask, 'anchors' | 'cls'>[],
+): PathOverlays {
+  const lines = (cls: PathClass) =>
+    tasks
+      .filter((t) => (t.cls === 'trail' ? PathClass.Trail : PathClass.Footpath) === cls)
+      .map((t): OverlayLine<PathLayer> => ({
+        layer: 'paths',
+        points: densify(t.anchors),
+        style: UNLAID[cls]!,
+        bands: REGION,
+      }));
+  return { lines: [...lines(PathClass.Trail), ...lines(PathClass.Footpath)], marks: [] };
 }
 
 /** The record's class keys of the two path classes (CLASS_KEYS indices). */
