@@ -50,11 +50,11 @@ function duel(of: Build = HEALER, person = false, far = 12) {
 }
 
 describe('the spells that hold', () => {
-  it('last as long as the original’s many versions, within a tenth', () => {
-    // The Healer's, and the Spiritmaster's sleep: [level or rank, seconds].
+  it('last as long as the original’s many versions, within a twentieth', () => {
+    // OpenDAoC's Pacification, Suppression and Spirit Suppression: [level or rank, seconds].
     const near = (of: (l: number) => number, versions: [number, number][]) => {
       for (const [l, s] of versions)
-        expect(Math.abs(of(l) / s - 1), `${l}: ${of(l)}`).toBeLessThan(0.12);
+        expect(Math.abs(of(l) / s - 1), `${l}: ${of(l)}`).toBeLessThan(0.05);
     };
     near(
       (level) => lasts({ class: 'priest', level }, 'sleep'),
@@ -82,13 +82,24 @@ describe('the spells that hold', () => {
       (level) => lasts({ class: 'mage', level }, 'root'),
       [
         [3, 9],
-        [8, 16],
+        [6, 13],
         [13, 23],
         [19, 31],
         [26, 41],
         [31, 48],
-        [40, 60],
+        [40, 61],
         [49, 73],
+      ],
+    );
+    near(
+      (level) => lasts({ class: 'summoner', level, trains: 'binding' }, 'sleep'),
+      [
+        [10, 28],
+        [15, 34],
+        [24, 46],
+        [31, 55],
+        [40, 67],
+        [50, 80],
       ],
     );
   });

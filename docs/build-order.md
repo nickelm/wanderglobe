@@ -4186,7 +4186,7 @@ _P-072, the second of its order of work, without the areas, which are WP-2.223; 
 
 **Built 2026-12-28; waits for sign-off.**
 
-- **Who has what**, one of each, growing with the level or the line's rank (D-1282): _Sleep_ (helare; besvärjare by _Binding_), _Root_ (runristare, besvärjare; helare by _Frid_), _Stun_ (helare), _Wake_ for a friend (helare; besvärjare by _Binding_). The lengths lie within an eighth of the original's versions: a sleep of 21 to 80 s, a root of 9 to 74, a stun of 6 to 11.
+- **Who has what**, one of each, growing with the level or the line's rank (D-1282): _Sleep_ (helare; besvärjare by _Binding_), _Root_ (runristare, besvärjare; helare by _Frid_), _Stun_ (helare), _Wake_ for a friend (helare; besvärjare by _Binding_). The lengths lie within a twentieth of the original's versions: a sleep of 21 to 80 s, a root of 9 to 74, a stun of 6 to 11.
 - **The rules** are the original's. Asleep or stunned, one does nothing and does not defend itself; rooted, one does all but move. Any blow ends a sleep, one that misses too, and any damage ends a root. A person is immune to the same kind for a minute after it ends. A monster is not: each hold lasts a half, a quarter, a sixth of the first, and one under 75% of its health does not fall asleep. Nobody who charges is held, and nobody who is held can begin a charge.
 - **_Break free_** (D-1385, open) ends all of it at once, every 15 minutes.
 - **Scripts** (D-1383) may ask what lies on a member or on the target (_my target is slowed_, _a friend is asleep_), whether it casts, and its role or class; and may say _sleep a spare foe_, _root a foe on me_, _stun a casting foe_, _break free_. Members leave a sleeping foe alone while another stands, and one that a friend is putting to sleep.
