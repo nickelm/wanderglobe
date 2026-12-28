@@ -7,11 +7,13 @@
  *
  * ALIGNMENTS is a whole record of SEED (1983) from `timings.preview.ts` (SAVE=path). The sample is
  * SAMPLE (240) tracks to hamlets drawn at random and STEEP (60) more whose record climbs most over
- * 50 m. Where the body is held it is set on 2 m farther and the place is told with what held it. A
+ * 50 m. Where the body is held on the line it goes round the place as a player does, by a way beside
+ * the line (`ASIDE`): within the track's own width, or up to 8 m off it. Where none is found it is set
+ * on 2 m farther and the place is told as a stop, with what held it. A
  * footbridge carries it over its span; at a ford the bed's depth under the water plan is told where a
  * body does not wade it (over 1.1 m) and no stones lie. Trees, houses and rocks are not in the ground:
  * they keep off a track by its clearing. First, of all tracks, what the record itself says. ONLY=line,line
- * walks those alone. Writes `tools/out/wp2191/walk-<seed>.json`.
+ * walks those alone; RELAY=1 lays the sample again first, to try a change of the router on it. Writes `tools/out/wp2191/walk-<seed>.json`.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,11 +25,13 @@ import type { TileKey } from '../src/core/tiles';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { KinematicBody } from '../src/world/body';
+import { localFrame } from '../src/world/edits/frame';
 import { hamletStart } from '../src/world/graph/graph';
 import { STRUCTURE } from '../src/world/networks/alignment';
 import { alignedPoint } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
 import { CROSSING_FIELDS, NETWORK } from '../src/world/networks/link';
+import { linkTasks } from '../src/world/networks/tasks';
 import { walkHostOf } from '../src/world/open/walkHost';
 import { SettlementFrame } from '../src/world/settlements/frame';
 import { fordRecords } from '../src/world/structures/bridgeRecords';
@@ -42,6 +46,9 @@ const SEED = env.SEED ?? '1983';
 const OUT = join(import.meta.dirname, 'out/wp2191');
 /** The body goes on by so much a tick, its aim so far ahead (m). */
 const [AHEAD, STRIDE] = [0.5, 0.15];
+/** How far aside of the line a held body tries to pass (m), and over how long a stretch. */
+const ASIDE = [0.5, 1, 2, 4, 8];
+const STRETCH = [4, 10, 24];
 
 interface Held {
   lat: number;
@@ -50,6 +57,10 @@ interface Held {
   why: string;
   /** The rise over the next 0.6 m of its way (rise over run). */
   grade: number;
+  /** How far aside of the line the body passed (m); null where it did not. */
+  aside: number | null;
+  /** The slope of the hill there over 100 m (rise over run). */
+  hill?: number;
   /** Within 30 m of a crossing's middle, its stream's width (m). */
   stream?: number;
 }
@@ -61,7 +72,7 @@ const latLon = (d: Readonly<Vec3d>) => ({
 
 it('walks the tracks', async () => {
   mkdirSync(OUT, { recursive: true });
-  const al = deserialize(readFileSync(env.ALIGNMENTS!)) as Alignments;
+  const record = deserialize(readFileSync(env.ALIGNMENTS!)) as Alignments;
   const w = await walkabilityWorld(SEED, { kept: true });
   const R = w.params.radius;
   const { graph } = w.built;
@@ -75,43 +86,49 @@ it('walks the tracks', async () => {
       hamlets.get(key(points, offsets[line]!)) ?? hamlets.get(key(points, offsets[line + 1]! - 1))
     );
   };
-  const tracks = [...al.network.keys()].filter((k) => al.network[k] === NETWORK.Track);
-  const crossings = new Map<number, number[]>();
-  al.crossingLink.forEach((k, c) => crossings.set(k, [...(crossings.get(k) ?? []), c]));
+  const tracks = [...record.network.keys()].filter((k) => record.network[k] === NETWORK.Track);
+  const crossingsOf = (of: Alignments) => {
+    const by = new Map<number, number[]>();
+    of.crossingLink.forEach((k, c) => by.set(k, [...(by.get(k) ?? []), c]));
+    return by;
+  };
 
   // What the record says of all.
   const steepest = new Map<number, number>();
   const reached = new Set<number>();
   for (const k of tracks) {
-    const h = hamletOf(al.line[k]!);
+    const h = hamletOf(record.line[k]!);
     if (h !== undefined) reached.add(h);
-    const [o, e] = [al.offsets[k]!, al.offsets[k + 1]!];
+    const [o, e] = [record.offsets[k]!, record.offsets[k + 1]!];
     let most = 0;
     let [i, run] = [o, 0];
-    const p = alignedPoint(al, k, o);
+    const p = alignedPoint(record, k, o);
     const steps: number[] = [];
     for (let q = o + 1; q < e; q++) {
-      const n = alignedPoint(al, k, q);
+      const n = alignedPoint(record, k, q);
       steps.push(n.distanceTo(p) * R);
       run += steps.at(-1)!;
       p.copy(n);
       while (run - steps[i - o]! >= 50) run -= steps[i++ - o]!;
-      if (run >= 50) most = Math.max(most, Math.abs(al.ground[q]! - al.ground[i]!) / run);
+      if (run >= 50) most = Math.max(most, Math.abs(record.ground[q]! - record.ground[i]!) / run);
     }
     steepest.set(k, most);
   }
   const grades = [...steepest.values()].sort((a, b) => a - b);
   const share = (q: number) => (100 * grades[Math.floor(q * (grades.length - 1))]!).toFixed(0);
-  const width = (c: number) => al.crossings[c * CROSSING_FIELDS + 5]!;
-  const own = [...crossings].filter(([k]) => al.network[k] === NETWORK.Track).flatMap(([, c]) => c);
+  const ownCrossings = crossingsOf(record);
+  const recorded = (c: number) => record.crossings[c * CROSSING_FIELDS + 5]!;
+  const own = [...ownCrossings]
+    .filter(([k]) => record.network[k] === NETWORK.Track)
+    .flatMap(([, c]) => c);
   console.log(
     `${tracks.length} tracks laid of ${graph.tracks.count}; ${reached.size} of ${hamlets.size} hamlets ` +
       `have one. Steepest 50 m by the record: median ${share(0.5)}%, 95% under ${share(0.95)}%, ` +
-      `most ${share(1)}%. Crossings ${own.length}, ${own.filter((c) => width(c) > 24).length} by footbridge`,
+      `most ${share(1)}%. Crossings ${own.length}, ${own.filter((c) => recorded(c) > 24).length} by footbridge`,
   );
 
   const r = rng(1983, 'track-walk');
-  const toHamlets = tracks.filter((k) => hamletOf(al.line[k]!) !== undefined);
+  const toHamlets = tracks.filter((k) => hamletOf(record.line[k]!) !== undefined);
   const drawn = toHamlets
     .map((k) => ({ k, at: r.nextFloat() }))
     .sort((a, b) => a.at - b.at)
@@ -122,9 +139,32 @@ it('walks the tracks', async () => {
     .filter((k) => !drawn.includes(k))
     .slice(0, Number(env.STEEP ?? 60));
   const only = env.ONLY?.split(',').map(Number);
-  const asked = only ? tracks.filter((k) => only.includes(al.line[k]!)) : [...drawn, ...steep];
+  const asked = only ? tracks.filter((k) => only.includes(record.line[k]!)) : [...drawn, ...steep];
 
-  const world = await w.whole(al);
+  // RELAY=1: the sample laid again by the code as it is, over the record's roads.
+  const lines = asked.map((k) => record.line[k]!);
+  const relaid = env.RELAY
+    ? await w.lay(
+        linkTasks(graph, R, { paths: true, tracks: record }).filter(
+          (t) => t.network === NETWORK.Track && lines.includes(t.line),
+        ),
+      )
+    : null;
+  const al = relaid ?? record;
+  const placeOf = new Map(
+    [...al.line.keys()].flatMap((k) =>
+      al.network[k] === NETWORK.Track ? [[al.line[k]!, k] as const] : [],
+    ),
+  );
+  const crossings = crossingsOf(al);
+  const width = (c: number) => al.crossings[c * CROSSING_FIELDS + 5]!;
+  if (relaid)
+    console.log(
+      `${relaid.count} laid again in ${(relaid.ms / 1000).toFixed(0)} s: ` +
+        `${relaid.forced.reduce((a, b) => a + b, 0)} over any slope`,
+    );
+
+  const world = await w.whole(record);
   const host = walkHostOf(world, { trimStreams: true });
   const relief = walkRelief(host.data);
   const fords = new Set(fordRecords(al).map((f) => f.crossing));
@@ -134,7 +174,9 @@ it('walks the tracks', async () => {
   const rows = [];
   let km = 0;
   const t0 = performance.now();
-  for (const k of asked) {
+  for (const was of asked) {
+    const k = placeOf.get(record.line[was]!);
+    if (k === undefined) continue;
     const [o, e] = [al.offsets[k]!, al.offsets[k + 1]!];
     const points = Array.from({ length: e - o }, (_, i) => alignedPoint(al, k, o + i));
     const mid = points[0]!.clone().add(points.at(-1)!).normalize();
@@ -173,6 +215,23 @@ it('walks the tracks', async () => {
     const held = [false, true].flatMap((back) =>
       runs.filter((run) => run.length > 1).flatMap((run) => walked(frame, ground, run, R, back)),
     );
+    // How steep the hill is that the line crosses, over 100 m, every 50 m of it (rise over run).
+    const hill = (d: Vec3d): number => {
+      const { east, north } = localFrame(d);
+      const rise = (v: Vec3d) => {
+        const [a, b] = [1, -1].map((q) =>
+          ground.height(
+            d
+              .clone()
+              .addScaled(v, (q * 50) / R)
+              .normalize(),
+          ),
+        );
+        return ((a ?? 0) - (b ?? 0)) / 100;
+      };
+      const [x, y] = [rise(east), rise(north)];
+      return Math.sqrt(x * x + y * y);
+    };
     for (const h of held) {
       const d = new Vec3d(
         Math.cos(h.lat * DEG) * Math.sin(h.lon * DEG),
@@ -181,6 +240,7 @@ it('walks the tracks', async () => {
       );
       const near = streams.find((q) => q.p.distanceTo(d) * R < 30);
       if (near) h.stream = Math.round(width(near.c));
+      h.hill = Number(hill(d).toFixed(2));
     }
     // Water over a body's wade where no stones and no bridge help it over.
     const deep: { lat: number; lon: number; depth: number }[] = [];
@@ -205,23 +265,39 @@ it('walks the tracks', async () => {
         since = 0;
       }
     }
+    const hills: number[] = [];
+    for (let i = 1, run = 0; i < points.length; i++) {
+      const step = points[i]!.distanceTo(points[i - 1]!) * R;
+      for (; run < step; run += 50)
+        hills.push(
+          hill(
+            points[i - 1]!.clone()
+              .scale(1 - run / step)
+              .addScaled(points[i]!, run / step)
+              .normalize(),
+          ),
+        );
+      run -= step;
+    }
     const long = points.reduce((n, p, i) => n + (i ? p.distanceTo(points[i - 1]!) * R : 0), 0);
     km += long / 1000;
     const line = al.line[k]!;
     const row = {
       line,
       hamlet: s.names[hamletOf(line) ?? 0] ?? '',
-      sample: drawn.includes(k) ? 'drawn' : 'steep',
+      sample: drawn.includes(was) ? 'drawn' : 'steep',
       m: Math.round(long),
-      steepest: Number(steepest.get(k)!.toFixed(3)),
+      steepest: Number(steepest.get(was)!.toFixed(3)),
+      hills: hills.map((v) => Number(v.toFixed(2))),
       held,
       deep,
     };
     rows.push(row);
-    if (held.length + deep.length > 0)
+    const stops = held.filter((h) => h.aside === null);
+    if (stops.length + deep.length > 0)
       console.log(
-        `track ${line} to ${row.hamlet}, ${row.m} m: held ${held.length} times ` +
-          `${held
+        `track ${line} to ${row.hamlet}, ${row.m} m: ${stops.length} stops ` +
+          `${stops
             .slice(0, 3)
             .map(
               (h) =>
@@ -232,10 +308,14 @@ it('walks the tracks', async () => {
   }
   for (const sample of ['drawn', 'steep']) {
     const of = rows.filter((q) => q.sample === sample);
+    const by = (f: (h: Held) => boolean) => of.filter((q) => q.held.some(f)).length;
+    const on = of.filter((q) => q.held.every((h) => h.aside !== null && h.aside <= 1));
+    const beside = of.filter((q) => q.held.every((h) => h.aside !== null));
     console.log(
-      `${sample}: ${of.length} tracks, ${of.filter((q) => q.held.length + q.deep.length === 0).length} walked ` +
-        `both ways without a stop; held on ${of.filter((q) => q.held.length > 0).length}, ` +
-        `deep water on ${of.filter((q) => q.deep.length > 0).length}`,
+      `${sample}: ${of.length} tracks; ${of.length - by(() => true)} walked both ways on the line, ` +
+        `${on.length} within the track's width, ${beside.length} up to 8 m beside it; ` +
+        `${by((h) => h.aside === null)} with a stop; water over ${PATH_LIMITS.wade} m on ` +
+        `${of.filter((q) => q.deep.length > 0).length}`,
     );
   }
   console.log(
@@ -269,12 +349,47 @@ function walked(
     s.push(s[i - 1]! + Math.hypot(P[i]![0] - P[i - 1]![0], P[i]![1] - P[i - 1]![1]));
   const total = s.at(-1)!;
   let k = 1;
-  const at = (m: number): Vec3d => {
+  const at = (m: number, off = 0): Vec3d => {
     while (k < P.length - 1 && s[k]! < m) k++;
     while (k > 1 && s[k - 1]! > m) k--;
-    const t = Math.min(1, (m - s[k - 1]!) / Math.max(1e-9, s[k]! - s[k - 1]!));
+    const long = Math.max(1e-9, s[k]! - s[k - 1]!);
+    const t = Math.max(0, Math.min(1, (m - s[k - 1]!) / long));
     const [a, b] = [P[k - 1]!, P[k]!];
-    return new Vec3d(...frame.toSphere(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t));
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    return new Vec3d(
+      ...frame.toSphere(a[0] + dx * t - (dy / long) * off, a[1] + dy * t + (dx / long) * off),
+    );
+  };
+  /** Whether a body gets from `from` to `to` (m along the line) by a way `off` m aside of it. */
+  const passes = (from: number, to: number, off: number): boolean => {
+    const ease = Math.max(2, Math.abs(off));
+    const aside = (m: number) => {
+      const t = Math.max(0, Math.min(1, (m - from) / ease, (to - m) / ease));
+      return off * t * t * (3 - 2 * t);
+    };
+    body.place(at(from));
+    let aim = from + AHEAD;
+    for (let ticks = 0; aim < to && ticks < 40 * (to - from + 2 * Math.abs(off)); ticks++) {
+      const goal = at(aim, aside(aim));
+      move.copy(goal).addScaled(body.spot, -goal.dot(body.spot)).scale(R);
+      const left = move.length();
+      if (left < AHEAD - 0.1) {
+        aim += 0.1;
+        continue;
+      }
+      const step = body.step(move.clone().scale(STRIDE / left), 1 / 60);
+      if (step.moved < 0.01) return false;
+    }
+    return aim >= to;
+  };
+  const round = (m: number): { to: number; aside: number } | null => {
+    for (const aside of ASIDE)
+      for (const long of STRETCH) {
+        const from = Math.max(0, m - Math.max(3, aside + 1));
+        const to = Math.min(total, m + long + aside);
+        if (passes(from, to, aside) || passes(from, to, -aside)) return { to, aside };
+      }
+    return null;
   };
   const held: Held[] = [];
   const move = new Vec3d();
@@ -294,14 +409,18 @@ function walked(
     if (step.moved >= 0.01 || step.blocked === null) continue;
     const on = spot.addScaled(move, 0.6 / left / R).normalize();
     const grade = ((ground.height(on) ?? NaN) - was) / 0.6;
+    const where = latLon(body.spot);
+    const why = String(step.blocked);
+    const way = round(aim);
     held.push({
-      ...latLon(body.spot),
+      ...where,
       at: Math.round(back ? total - aim : aim),
-      why: String(step.blocked),
+      why,
       grade: Number(grade.toFixed(3)),
+      aside: way?.aside ?? null,
     });
-    aim += 2;
-    body.place(at(aim - AHEAD));
+    aim = way ? way.to + AHEAD : aim + 2;
+    body.place(at(Math.min(total, aim - AHEAD)));
   }
   if (aim < total) throw new Error('a body did not come to the end of its line');
   return held;

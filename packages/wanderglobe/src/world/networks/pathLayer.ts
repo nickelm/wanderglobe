@@ -26,7 +26,8 @@ import { Vec3d } from '../../core/vec3d';
 import { firstLinks, joinAlignments, packAlignments, pickLinks, withoutTracks } from './alignments';
 import type { Alignments } from './alignments';
 import { isFirst, taskLength } from './build';
-import { bandForTask, NETWORK, pathLink } from './link';
+import { PROFILE_GROUND_LEVEL } from './fineGround';
+import { bandForTask, NETWORK, pathLink, wantsDrawnGround } from './link';
 import type { AlignedLink, LinkPlan, LinkTask } from './link';
 import type { TaskRivers } from './riverCrossings';
 import { tileCache } from './tileCache';
@@ -50,7 +51,13 @@ export const PATH_LAYER = {
 
 /** The workers that plan paths (`AlignmentPool`). */
 export interface PathPool {
-  plan(task: LinkTask, tiles: [string, TileGround][], rivers: TaskRivers | null): Promise<LinkPlan>;
+  /** `drawn`: the tiles are level-6 data tiles, and the line is routed over the ground as drawn. */
+  plan(
+    task: LinkTask,
+    tiles: [string, TileGround][],
+    rivers: TaskRivers | null,
+    drawn?: boolean,
+  ): Promise<LinkPlan>;
   dispose(): void;
 }
 
@@ -61,7 +68,7 @@ export interface PathLayerOptions {
   record: Alignments;
   /** The planet's radius (m). */
   radius: number;
-  /** The ground of these level-5 tiles, in order. */
+  /** The ground of these tiles, in order: level 5, and level 6 for a track over steep hills. */
   synthesize: (keys: TileKey[]) => Promise<TileGround[]>;
   /** The rivers near these tiles; none by default. */
   rivers?: (keys: TileKey[]) => TaskRivers;
@@ -147,6 +154,8 @@ export class PathLayer {
   private packed: Alignments | null = null;
   private readonly ground: ReturnType<typeof tileCache<TileGround>>;
   private idlers: (() => void)[] = [];
+  /** The tracks routed again over the drawn ground. */
+  again = 0;
   /** The paths given up. */
   private given = 0;
   private over = false;
@@ -501,21 +510,30 @@ export class PathLayer {
   }
 
   private async layOne(task: LinkTask): Promise<AlignedLink> {
-    const keys = taskTiles(task, this.o.radius);
+    const plan = await this.plan(task, false);
+    // A track over steep hills is routed again over the ground as drawn (WP-2.191a): the level-5
+    // relief has no banks, and a track cuts none away.
+    const drawn = task.network === NETWORK.Track && wantsDrawnGround(plan);
+    if (drawn) this.again++;
+    const line = drawn ? await this.plan(task, true) : plan;
+    const t0 = performance.now();
+    const link = pathLink(line, this.o.radius);
+    this.spent.main += performance.now() - t0;
+    return link;
+  }
+
+  private async plan(task: LinkTask, drawn: boolean): Promise<LinkPlan> {
+    const keys = taskTiles(task, this.o.radius, drawn ? PROFILE_GROUND_LEVEL : undefined);
     const tiles = await this.ground.ensure(keys);
     if (this.over) throw new Error('The paths’ world is gone');
     const t0 = performance.now();
     const rivers = this.o.rivers?.(keys) ?? null;
     const gear = this.shift();
     gear.busy++;
-    const planning = gear.pool.plan(task, tiles, rivers);
+    const planning = gear.pool.plan(task, tiles, rivers, drawn);
     this.spent.main += performance.now() - t0;
     try {
-      const plan = await planning;
-      const t1 = performance.now();
-      const link = pathLink(plan, this.o.radius);
-      this.spent.main += performance.now() - t1;
-      return link;
+      return await planning;
     } finally {
       gear.busy--;
       if (gear !== this.gear && gear.busy === 0) gear.pool.dispose();

@@ -128,7 +128,7 @@ export const LINK_TUNING = {
     local: { min: 1500, share: 0.3 },
     mountainRoad: { min: 1500, share: 0.3 },
     // A track hugs the ground too (D-1220): room to climb in bends, no corridor to search.
-    track: { min: 400, share: 0.12 },
+    track: { min: 600, share: 0.2 },
     footpath: { min: 150, share: 0.06 },
     trail: { min: 250, share: 0.03 },
   } as Record<ClassKey, { min: number; share: number }>,
@@ -261,6 +261,13 @@ export const GROUND_TUNING = {
   } as Record<ClassKey, number>,
   /** Open water (lakes, the sea) and river channels, per meter. */
   water: 60,
+  /**
+   * What a hillside costs a track per meter (WP-2.191a): so much for each unit its slope over
+   * 2 × `over` m stands above `from`, whichever way the track crosses it. The drawn ground has banks
+   * the level-5 relief does not show, and on a steep hill they are too steep to climb. A track whose
+   * line meets a hill over `drawn` is routed again over the drawn ground (`PathLayer`).
+   */
+  hill: { from: 0.25, weight: 14, over: 48, drawn: 0.2 },
   /** The seeded field's share: 0..`field` on top. */
   field: 0.3,
   /** Its wavelengths (m): two octaves. */
@@ -373,6 +380,29 @@ export interface LinkPlan {
   unrouted: number;
   violations: number;
   expansions: number;
+  /** A track's: the slope of the steepest hillside its line crosses (`GROUND_TUNING.hill`). */
+  hill?: number;
+}
+
+/** Whether a track's line meets ground that the level-5 relief does not tell well enough. */
+export const wantsDrawnGround = (p: Pick<LinkPlan, 'hill'>): boolean =>
+  (p.hill ?? 0) > GROUND_TUNING.hill.drawn;
+
+/** The slope at `d` of the hillside, over 2 × `GROUND_TUNING.hill.over` m, from `height`. */
+function hillAt(
+  d: Readonly<Vec3d>,
+  height: (d: Readonly<Vec3d>) => number,
+  radius: number,
+): number {
+  const f = gnomonic(d, radius);
+  return hillSlope((x, y) => height(f.toSphere(x, y)), 0, 0);
+}
+
+function hillSlope(at: (x: number, y: number) => number, x: number, y: number): number {
+  const { over } = GROUND_TUNING.hill;
+  const dx = at(x + over, y) - at(x - over, y);
+  const dy = at(x, y + over) - at(x, y - over);
+  return Math.sqrt(dx * dx + dy * dy) / (2 * over);
 }
 
 /**
@@ -473,6 +503,8 @@ export function planLink(
     // a path follows the ground.
     const checked = task.network === NETWORK.Road;
     let first: { r: RoutedPiece; c: number } | null = null;
+    const lie = (x: number, y: number) => height(frame.toSphere(x, y, at));
+    const { from, weight } = GROUND_TUNING.hill;
     for (let c = 0; c <= classes.length && !r; c++) {
       if (c === classes.length && first) break;
       const key = classes[Math.min(c, classes.length - 1)]!;
@@ -491,6 +523,7 @@ export function planLink(
               }
               if (rivers?.inside(x, y)) return 1 + GROUND_TUNING.water;
               if (G.field) f += GROUND_TUNING.field * G.field(at);
+              if (key === 'track') f += weight * Math.max(0, hillSlope(lie, x, y) - from);
               return f;
             }
           : undefined;
@@ -506,7 +539,8 @@ export function planLink(
           spacing: ROUTE_SPACING[key],
           band: bandFor(key, chord),
           maxExpansions: LINK_TUNING.maxExpansions,
-          relax: LINK_TUNING.relax,
+          // A track cuts nothing, so its ends must be on ground it can climb too.
+          relax: key === 'track' ? 0 : LINK_TUNING.relax,
           greed: LINK_TUNING.greed,
           anyGrade: c === classes.length,
           factor,
@@ -699,6 +733,11 @@ export function planLink(
         ],
       });
     }
+  // Every third sample (24 m) tells the hills of a line.
+  const hill =
+    task.network === NETWORK.Track
+      ? points.reduce((m, p, i) => (i % 3 ? m : Math.max(m, hillAt(p, height, radius))), 0)
+      : undefined;
   const flat = new Float64Array(points.length * 3);
   points.forEach((p, i) => flat.set([p.x, p.y, p.z], i * 3));
   return {
@@ -718,6 +757,7 @@ export function planLink(
     unrouted,
     violations,
     expansions,
+    hill,
   };
 }
 

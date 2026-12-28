@@ -287,6 +287,28 @@ describe('a part of the paths', () => {
     expect(paths.inView.reduce((n, al) => n + al.count, 0)).toBe(TASKS.length);
   });
 
+  it('routes a track over steep hills again on the drawn ground, and nothing else', async () => {
+    const asked: [number, boolean, number][] = [];
+    const { paths } = layer({
+      pool: () => ({
+        plan: async (task, tiles, _rivers, drawn = false) => {
+          asked.push([task.id, drawn, Number(tiles[0]![0].split('/')[1])]);
+          const plan = planLink(task, tileHeightSampler(new Map(tiles)).height, R);
+          // Hills on every line but one's.
+          return { ...plan, hill: task.id === 12 ? 0.1 : 0.5 };
+        },
+        dispose: () => undefined,
+      }),
+    });
+    await finish(paths, 2);
+    const again = TASKS.filter((t) => t.network === NETWORK.Track && t.id !== 12).map((t) => t.id);
+    const drawn = asked.filter(([, d]) => d);
+    expect(drawn.map(([id]) => id).sort((a, b) => a - b)).toEqual(again);
+    expect(asked.every(([, d, level]) => level === (d ? 6 : 5))).toBe(true);
+    expect(paths.again).toBe(again.length);
+    expect(paths.isWhole).toBe(true);
+  });
+
   it('stays one where a path cannot be laid: tried twice, then the world is not whole', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     let tried = 0;

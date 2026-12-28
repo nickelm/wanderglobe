@@ -21,7 +21,6 @@ import { tileForDirection, tileKeyString } from '../src/core/tiles';
 import { DEG, KM } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { EDGE } from '../src/render/trailFollower';
-
 import { firstLinks } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
 import { planLink, NETWORK } from '../src/world/networks/link';
@@ -29,8 +28,10 @@ import type { LinkTask } from '../src/world/networks/link';
 import { PathLayer } from '../src/world/networks/pathLayer';
 import { linkTasks } from '../src/world/networks/tasks';
 import type { TileGround } from '../src/world/networks/tileHeights';
-import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
+import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { buildWorld } from '../src/world/worldBuild';
+import { testGpu } from '../tests/gpu/device';
+import { previewWorld } from './previewWorld';
 
 const env = process.env;
 const SPEEDS = [9, 20, 40, 80, 160, 320, 480, 640, 960, 1280, 1920, 2560, 5120, 10_240, 20_480];
@@ -61,12 +62,17 @@ class Clock {
 }
 
 it('finds the speed the laid paths stay ahead of', async () => {
-  const seed = env.SEED ?? '1983';
   const costs = JSON.parse(readFileSync(env.COSTS!, 'utf8')) as {
     links: Record<number, number>;
     tiles: { count: number; ms: number };
   };
-  const { graph } = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
+  const gpu = await testGpu();
+  if (!gpu) return;
+  const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: Number(env.SEED ?? 1983) });
+  const { graph } = built;
+  // The settlements as the record has them (`foundAshore`).
+  const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
+  await previewWorld(gpu, params, graph.resolution, DEFAULT_GLOBAL_RESOLUTION, graph);
   const R = DEFAULT_PLANET_PARAMS.radius;
   const laid = firstLinks(
     deserialize(readFileSync(env.ALIGNMENTS!)) as Alignments,

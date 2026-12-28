@@ -616,10 +616,12 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     const partOf = (l: { network: Network }) =>
       l.network === NETWORK.Road ? clock.roads : clock.paths;
     for (const l of found) partOf(l).kept++;
-    const generate = (keys: TileKey[]) => clock.ground(() => terrain.synth.generate(keys));
+    const generate = (keys: TileKey[], streams = true) =>
+      clock.ground(() => terrain.synth.generate(keys, streams));
     const synthesize = async (keys: TileKey[]) => {
       const byKey = new Map(
-        (await generate(keys)).map((t) => [
+        // Level-5 tiles hold no streams; the tracks' level-6 tiles do without.
+        (await generate(keys, false)).map((t) => [
           tileKeyString(t.key),
           { height: t.height, cover: groundCover(t.material) },
         ]),
