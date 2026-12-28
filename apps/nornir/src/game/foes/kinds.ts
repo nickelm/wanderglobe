@@ -14,6 +14,8 @@
  * be able to have wild/evil individuals"): one kind, rövare, over all five peoples (D-1013), each
  * with numbers of its own (`numbers.ts`).
  */
+import type { ClassId } from '../classes';
+import { MEMBER_KINDS } from './members';
 
 /** A Swedish noun's gender: _en_ words are utrum, _ett_ words neutrum. */
 export type Gender = 'utrum' | 'neutrum';
@@ -49,9 +51,11 @@ export const FOE_KIND_IDS = [
   'rovare',
 ] as const;
 export type FoeKindId = (typeof FOE_KIND_IDS)[number];
+/** And the members of a group, by their classes (`members.ts`, WP-2.220). */
+export type KindId = FoeKindId | ClassId;
 
 export interface FoeKind {
-  id: FoeKindId;
+  id: KindId;
   name: KindName;
   /** An animal, a monster, or members of the peoples. */
   being: 'animal' | 'monster' | 'people';
@@ -306,18 +310,18 @@ export const FOE_KINDS: readonly FoeKind[] = [
   },
 ];
 
-const BY_ID = new Map<string, FoeKind>(FOE_KINDS.map((k) => [k.id, k]));
+const BY_ID = new Map<string, FoeKind>([...FOE_KINDS, ...MEMBER_KINDS].map((k) => [k.id, k]));
 
 /** The kind of an id; throws on one there is not. */
-export function foeKind(id: FoeKindId): FoeKind {
+export function foeKind(id: KindId): FoeKind {
   const k = BY_ID.get(id);
   if (!k) throw new Error(`foes: no kind ${String(id)}`);
   return k;
 }
 
-/** Whether `id` names a kind. */
+/** Whether `id` names a kind of foe. */
 export function isFoeKind(id: string): id is FoeKindId {
-  return BY_ID.has(id);
+  return (FOE_KIND_IDS as readonly string[]).includes(id);
 }
 
 /** A kind's name as a label: the singular with a capital, "Rövare". */

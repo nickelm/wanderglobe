@@ -7828,6 +7828,116 @@ Niklas, 2026-12-28: "Raised is a resurrect; different amount of health back depe
 
 **Accepted as recommended** (Niklas, 2026-12-28).
 
+### D-1359 · 2026-12-28 · holds · Whom a group strikes, and when it begins
+
+**Question** (WP-2.220). The original has no group that acts alone, so the rules are ours. **As built.** The main assist is whoever has the star, else the first living tank, else the player. The group fights once a foe is after one of it, or once the player or the main assist has struck; it helps within 40 m. The tank first turns to a foe that is after a member who is no tank. **Recommendation.** Keep it. The stances of package 2 (attack on sight, defend, keep still) then change when it begins.
+
+**Accepted as recommended** (Niklas, 2026-12-28).
+
+### D-1360 · 2026-12-28 · holds · When a healer of the group heals
+
+**Question** (WP-2.220). From what share of health does a helare heal, and with what? **As built.** At once under 30%; the great heal under 55%; then it raises the fallen; the plain heal under 80%; the group's heal once two have less than 75%. Buffs are given out of the fight alone. **Recommendation.** Keep the shares; the healer's orders in package 2 move them.
+
+**Accepted as recommended** (Niklas, 2026-12-28).
+
+### D-1361 · 2026-12-28 · holds · A bågskytt of the group changes weapon by itself
+
+**Question** (WP-2.220). Under melee hits nobody can shoot (D-1345). Should a bågskytt in the group take its spear by itself? **As built.** Yes: once a foe within 6 m has struck it, it fights that foe with the spear, and takes the bow again when none is on it. **Recommendation.** Keep it. In 20 fights each against four bärsärkar, a bärsärk with a huskarl and a bågskytt won 10 before the change and 15 after.
+
+**Accepted as recommended** (Niklas, 2026-12-28).
+
+### D-1362 · 2026-12-28 · holds · How long the fallen of a group lie
+
+**Question** (WP-2.220). How long may a fallen member be raised? **As built.** For 5 min; then it is gone from the proving ground until the reset. **Recommendation.** Keep it until members have lives of their own (P-070, package 4), where a fallen hero wakes at an inn instead.
+
+**Accepted as recommended** (Niklas, 2026-12-28).
+
+### D-1363 · 2026-12-28 · holds · What a member is called
+
+**Question** (WP-2.220). A frame says the class, _Huskarl 30_, so that two of a class look alike. **Recommendation.** Leave it on the proving ground. Heroes come with names from the population (P-027), and the frame then has the name with the class under it.
+
+**Accepted as recommended** (Niklas, 2026-12-28).
+
+### D-1367 · 2026-12-28 · holds · The game is Dark Age of Camelot for one player
+
+**Decision** (Niklas, 2026-12-28). "I've decided that we're doing these single-user version of DAoC"; "DAoC with a new client (web-based), new look, and a lot of quality of life improvements". **Consequences** (P-072). It overrules `design.md` where they differ; the document changes once D-1373 to D-1379 are answered and he has approved the text.
+
+### D-1368 · 2026-12-28 · holds · Three realms
+
+**Decision** (Niklas, 2026-12-28). "We will do all three realms." This takes the place of three to five factions formed round the shards (D-205).
+
+### D-1369 · 2026-12-28 · holds · Groups and companions run on scripts that players may write
+
+**Decision** (Niklas, 2026-12-28). "We will have companions controlled by a simple language so you can write custom group and companion scripts"; "We will allow players to change and upload their own scripts". Builds on D-1354.
+
+### D-1370 · 2026-12-28 · holds · Realm against realm is the end of the game
+
+**Decision** (Niklas, 2026-12-28). "We will do RvR as the endgame after L50", "close to real 8v8". How: D-1380.
+
+### D-1371 · 2026-12-28 · holds · A server for several players, at some point
+
+**Decision** (Niklas, 2026-12-28). "We will even look at multiplayer with a server at some point." Until then the site stays static (Rule 8).
+
+### D-1372 · 2026-12-28 · holds · Same rules, new world
+
+**Decision** (Niklas, 2026-12-28). "Our goal is same rules, new world"; "Spells are the same but just scales with level instead of new ones every few level. Most everything else is the same." The world and the client are ours. **Consequences.** "Just DAoC" stands for the rules. His words earlier that day, "Not slavish to the original rulesey, but our own improvement", allow exceptions; each is recorded with its reason. For spells, D-1282 has it already.
+
+### D-1373 · 2026-12-28 · holds · Which part comes first
+
+**Question** (P-072). The way to level 50, or the fight of eight against eight? **Recommendation.** The fight, on the proving ground, north against north. It is the least certain part, and needs no world.
+
+**Accepted as recommended** (Niklas, 2026-12-28).
+
+### D-1374 · 2026-12-28 · open · Eight in a group
+
+**Question** (P-072). Does a group hold eight with the player, in place of D-1350's five? **Recommendation.** Eight. The way to 50 is balanced for one to five.
+
+**Kept open** (Niklas, 2026-12-28: "Let's see if we do 5v5 or 8v8"). The rules and the page take any size up to eight, and the first realm fights on the proving ground are measured and played at both. D-1350's five stands until then.
+
+### D-1375 · 2026-12-28 · holds · Classes in a realm
+
+**Question** (P-072). How many classes has each realm? The original has about 15. **Recommendation.** Eight, one for each place in a full group: tank, light tank, mage, pet and burst, healer, music, archer, assassin.
+
+**Accepted as recommended** (Niklas, 2026-12-28).
+
+### D-1376 · 2026-12-28 · holds · The world is generated
+
+**Question** (P-072). Is the world of the three realms generated from a seed, or one fixed map? **Decided** (Niklas, 2026-12-28): "The world is procedural and has a lot to discover."
+
+### D-1377 · 2026-12-28 · holds · What becomes of the sundered god
+
+**Question** (P-072). Does the main story with its final battle and ending stay (D-211)? **Recommendation.** The sundering stays as the first event of history, to be discovered, and the game has no ending. The shards may become relics if large battles come.
+
+**Accepted as recommended** (Niklas, 2026-12-28).
+
+### D-1378 · 2026-12-28 · holds · Names in the new game
+
+**Question** (P-072). May the realms and classes have the original's names? **Recommendation.** No. Rules and figures are taken; names, texts, maps and pictures are our own, since the site is public.
+
+**Accepted as recommended** (Niklas, 2026-12-28).
+
+### D-1379 · 2026-12-28 · holds · How much the script language can do
+
+**Question** (P-072). Rules in order, or general programming? **Recommendation.** Rules in order, read as data and never run as code, with what a player could see as their only knowledge.
+
+**Accepted as recommended** (Niklas, 2026-12-28).
+
+### D-1380 · 2026-12-28 · holds · Realm fights take place in zones that shrink
+
+**Decision** (Niklas, 2026-12-28). "We try to find zones (battle royale style, shrinking) for RvR as 8v8. Zerg vs Zerg we consider later." **Consequences** (P-072). The director finds a zone in the generated world. Keeps, relics and large battles are not planned now.
+
+_Refined 2026-12-28 by D-1382: frontier zones with keeps are not ruled out._
+
+### D-1382 · 2026-12-28 · open · Frontier zones with keeps, and how many fighters the engine can take
+
+**Question** (Niklas, 2026-12-28). "We might have frontier zones with keeps. Let's not rule that out. I just don't know how the engine will scale to Zerg vs Zerg." **Recommendation.** Measure before deciding: the time of the rules and the drawing with 16, 32, 64 and 128 fighters, once two groups fight on the proving ground, and on a real GPU as well as headless. Nothing built for the zones may assume that there are no more than two groups.
+
+### D-1381 · 2026-12-28 · holds · How one enters a zone, and how many groups are in it
+
+**Question** (P-072). Is a fight called up, or walked to; and is it two groups or more? **Recommendation.** Called up from anywhere, with two groups at first and three to six later. Falling in one costs nothing but the fight.
+
+**Accepted as recommended** (Niklas, 2026-12-28).
+
 ### D-1220 · 2026-12-25 · holds · The tracks lie on the ground without earthworks
 
 **Question** (P-067 (1)). May the tracks to hamlets and small villages lie on the ground as footpaths do? D-495 allows them 4 m of cut and 2 m of fill, and an edit to the ground cannot be laid late (P-058, stage 7). **Recommendation.** Yes: a class of their own, two worn ruts at a cart's width, laid late by WP-2.174b's queue, with bends where the ground is steep, fords through small streams and the footbridge kit over wider water. Amends D-495 and D-503 for tracks, and takes the tracks out of WP-2.5 (D-140).

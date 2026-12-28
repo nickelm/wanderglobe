@@ -64,13 +64,16 @@ import {
   styleColor,
   swingLook,
 } from './styleText';
+import type { Company } from '../../game/group';
+import { GroupFrames } from './groupFrames';
+import type { GroupActions } from './groupFrames';
 import { SignRow, signColor, signOf, signPicture, signsOn } from './icons';
 import type { SignId } from './icons';
 import { swingsOtherwise, swingWords } from './swingText';
 import type { AbilityLook } from './styleText';
 import type { SwingWords } from './swingText';
 
-export interface HudActions {
+export interface HudActions extends GroupActions {
   ability(a: AbilityId): void;
   /** The style that a slot of the lines' offers, or that is held in it. */
   slot(s: StyleSlot): void;
@@ -198,9 +201,12 @@ export class FightHud {
   /** The weapon the player may change to, for who has two; null for who has not. */
   other: string | null = null;
   private readonly cares = new Map<Care, AbilityButton>();
-  /** The friend at the player's side (WP-2.198), if there is one. */
-  friend: string | null = null;
-  private readonly friendLine = div('pg-friend');
+  /** The player's group (WP-2.220). */
+  group: Company | null = null;
+  /** Who was chosen for the player's heals and cares: a member, or the player; null for none. */
+  chosen: string | null = null;
+  private readonly groupFrames: GroupFrames;
+  private readonly myFrame: HTMLDivElement;
   /** What lies on the player, and on the target (WP-2.214). */
   private readonly mySigns = new SignRow();
   private readonly targetSigns = new SignRow();
@@ -238,8 +244,10 @@ export class FightHud {
       this.playerVigor.el,
       this.playerSwing.el,
       this.mySigns.el,
-      this.friendLine,
     );
+    this.myFrame = me;
+    me.addEventListener('pointerdown', () => actions.choose(this.playerId));
+    this.groupFrames = new GroupFrames(actions);
 
     this.targetFrame = div('pg-unit pg-target');
     const head = div('pg-unit-name');
@@ -331,7 +339,7 @@ export class FightHud {
     this.fallen.append(words, rise);
     this.fallen.hidden = true;
 
-    this.el.append(frames, bar, this.refusal, this.floatLayer, this.fallen);
+    this.el.append(frames, this.groupFrames.el, bar, this.refusal, this.floatLayer, this.fallen);
   }
 
   /**
@@ -424,6 +432,31 @@ export class FightHud {
     }
   }
 
+  /** Chooses who the player's heals and cares go to; the same again leaves it to the rule. */
+  choose(id: string): void {
+    this.chosen = this.chosen === id ? null : id;
+  }
+
+  /** The members of the group, without the player. */
+  private get friends(): Fighter[] {
+    return this.group?.members.map((m) => m.fighter) ?? [];
+  }
+
+  /** The member that was chosen, if one was. */
+  private get picked(): Fighter | null {
+    return this.friends.find((f) => f.id === this.chosen) ?? null;
+  }
+
+  /** Whom the player guards, protects and steps in for: the chosen, or whoever is struck most easily. */
+  get caredFor(): string | null {
+    const { friends, picked } = this;
+    if (picked) return picked.id;
+    const me = this.combat.get(this.playerId);
+    return (
+      (this.group?.byWeakness(me)[0] ?? friends.find((f) => !f.dead) ?? friends[0])?.id ?? null
+    );
+  }
+
   /** Says what the player is over its bars. */
   setClass({ class: id, level }: Pick<Build, 'class' | 'level'>): void {
     this.className.textContent = `You, ${CLASSES[id].name.one} ${level}`;
@@ -461,7 +494,8 @@ export class FightHud {
       const far = me.spec.spells?.some((x) => c.distance(me, t) <= x.range);
       const s = state === 'range' && far ? '' : SWING_WORDS[state];
       if (s) parts.push(s);
-      if (t.target !== null && t.target === this.friend && !t.dead) parts.unshift('on your friend');
+      if (t.target !== this.playerId && this.group?.has(t.target) && !t.dead)
+        parts.unshift(`on ${c.get(t.target!).name}`);
       setText(this.targetLine, parts.join(' · '));
       this.targetSigns.show(signsOn(t, c.time));
       this.targetSwing.show(
@@ -473,21 +507,18 @@ export class FightHud {
       );
     }
 
-    const friend = this.friend === null ? undefined : c.fighters.get(this.friend);
-    this.friendLine.hidden = !friend;
-    const sick = (friend?.sickUntil ?? 0) - c.time;
-    if (friend)
-      setText(
-        this.friendLine,
-        friend.dead
-          ? 'Friend: fallen'
-          : `Friend: ${friend.name} ${Math.ceil((100 * friend.health) / friend.full)}%${sick > 0 ? `, sick ${Math.ceil(sick)} s` : ''}`,
-      );
+    if (this.chosen !== this.playerId && !this.picked) this.chosen = null;
+    this.groupFrames.show(c, me, this.group, this.chosen);
+    this.myFrame.classList.toggle(
+      'pg-chosen',
+      this.chosen === this.playerId && this.friends.length > 0,
+    );
+    const { caredFor } = this;
     for (const [care, b] of this.cares) {
-      b.el.hidden = !friend || !me.spec.cares?.[care];
+      b.el.hidden = caredFor === null || !me.spec.cares?.[care];
       if (b.el.hidden) continue;
       const on = me.cares[care] !== null;
-      const no = on ? null : c.checkCare(this.playerId, care, friend!.id);
+      const no = on ? null : c.checkCare(this.playerId, care, caredFor);
       b.show({
         cost: '',
         held: on,
@@ -571,15 +602,19 @@ export class FightHud {
   }
 
   /**
-   * Whom a heal for one goes to: the friend at the player's side where that is the more hurt of the
-   * two, null for the player (D-1347); one that raises to the friend. So it is there are frames of a party to choose in.
+   * Whom a heal for one goes to: who was chosen, or without a choice the most hurt of the group, null
+   * for the player (D-1347); one that raises to who has fallen.
    */
   mended({ raises, heals }: Spell): string | null {
-    if (raises || heals?.own) return this.friend;
-    const friend = this.friend === null ? undefined : this.combat.fighters.get(this.friend);
-    if (!friend || friend.dead) return null;
-    const me = this.combat.get(this.playerId);
-    return friend.health / friend.full < me.health / me.full ? friend.id : null;
+    const { friends, picked } = this;
+    if (raises)
+      return (picked?.dead ? picked : (friends.find((f) => f.dead) ?? friends[0]))?.id ?? null;
+    if (picked && !picked.dead) return picked.id;
+    if (this.chosen === this.playerId && !heals?.own) return null;
+    const share = (f: Fighter) => f.health / f.full;
+    const [most] = friends.filter((f) => !f.dead).sort((a, b) => share(a) - share(b));
+    if (!most) return null;
+    return heals?.own || share(most) < share(this.combat.get(this.playerId)) ? most.id : null;
   }
 
   /** The curses', the ward's and the chant's buttons (WP-2.213). */
@@ -612,8 +647,7 @@ export class FightHud {
 
   /** The strengthening that is wanting next, null for none. */
   wanting(): Wanting | null {
-    const friend = this.friend === null ? undefined : this.combat.fighters.get(this.friend);
-    return wanting(this.combat.get(this.playerId), friend ? [friend] : [], this.combat.time);
+    return wanting(this.combat.get(this.playerId), this.friends, this.combat.time);
   }
 
   private showStrengths(me: Fighter): void {

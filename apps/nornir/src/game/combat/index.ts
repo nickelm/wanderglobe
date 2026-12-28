@@ -12,6 +12,7 @@ export type {
   StyleAccount,
   SwingState,
 } from './combat';
+export { arm } from './arm';
 export { classSwing, playerSwing } from './weapon';
 export type { Avoided, Guard, SwingAccount, SwingSpec } from '../rules';
 export {

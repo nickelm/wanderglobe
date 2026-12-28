@@ -38,10 +38,13 @@ import {
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { localFrame } from '@nickelm/wanderglobe/edits';
 import { placeCameraRelative } from '@nickelm/wanderglobe/render';
-import { PLAIN } from '../../game/classes';
+import { CLASS_IDS, CLASSES, PLAIN } from '../../game/classes';
+import type { ClassId } from '../../game/classes';
 import type { Combat, CombatEvent } from '../../game/combat';
 import { foeKind, Foes, FOES, isFoeKind } from '../../game/foes';
-import type { Foe, FoeKindId, FoeObstacles } from '../../game/foes';
+import type { Foe, FoeKindId, FoeObstacles, KindId } from '../../game/foes';
+import { GROUP } from '../../game/group';
+import type { Company } from '../../game/group';
 import { PEOPLES } from '../../game/character/peoples';
 import { phonemeNameSource } from '../../game/items';
 import {
@@ -59,6 +62,7 @@ import type { CharacterSurface } from '../character/material';
 import type { FloorAt } from '../character/playerGround';
 import type { TraceActor } from '../fx/styleTraces';
 import { BjaraView } from './bjaraView';
+import { firstLine } from './classRow';
 import type { PickShape } from './fight';
 import type { Projector } from './fightHud';
 import { FoeFigure } from './foeFigure';
@@ -107,9 +111,12 @@ export function dozenAsks(): FoeAsk[] {
   }));
 }
 
-/** The kinds a friend at the player's side may be (WP-2.198): of the two classes that fight so. */
-export const FRIENDS = ['barsark', 'huskarl'] as const satisfies readonly FoeKindId[];
-export type Friend = (typeof FRIENDS)[number];
+/** The classes `?friend=huskarl,helare` names by their Swedish names, as many as there may be here. */
+export const friendsOf = (text: string | null): ClassId[] =>
+  plain(text ?? '')
+    .split(',')
+    .flatMap((w) => CLASS_IDS.filter((id) => plain(CLASSES[id].name.one) === w.trim()))
+    .slice(0, GROUP.proving - 1);
 
 /** A kind's or a people's name as an address may spell it: capitals and the Swedish letters. */
 const plain = (word: string) => word.toLowerCase().replace(/[äå]/g, 'a').replace(/ö/g, 'o');
@@ -202,7 +209,7 @@ const MOOD_WORDS = {
 /** What it says of one in a shape that does not rage in it, by the shape. */
 const SHAPE_WORDS: Readonly<Record<string, string>> = { stag: 'as a stag' };
 /** What a kind does in place of roaring. */
-const CALLS: Partial<Record<FoeKindId, string>> = {
+const CALLS: Partial<Record<KindId, string>> = {
   ulvhedin: 'howls',
   huskarl: 'bellows',
 };
@@ -326,22 +333,34 @@ export class ProvingFoes implements SceneExtra {
     this.sync();
   }
 
-  /** The friend at a fighter's side (WP-2.198), or null. */
-  friendOf(leader: string): string | null {
-    for (const f of this.rules.all) if (f.group.friendOf === leader && !f.removed) return f.id;
-    return null;
+  /** The group a fighter leads (WP-2.220). */
+  companyOf(leader: string): Company {
+    return this.rules.companyOf(leader);
   }
 
-  /** Calls a friend of `kind` to `leader`'s side, in place of the one it has; none sends that away. */
-  befriend(leader: string, kind: Friend | null, level = this.level): void {
-    this.rules.dismissFriends(leader);
-    if (kind !== null) {
+  /**
+   * Calls one of a class to `leader`'s group; where that is full, in place of who came first. Null
+   * sends all of them away.
+   */
+  befriend(leader: string, of: ClassId | null, level = this.level): void {
+    const { members } = this.companyOf(leader);
+    if (of === null) this.rules.dismissFriends(leader);
+    else {
+      if (members.length >= GROUP.proving - 1) this.rules.dismissFriend(members[0]);
       const { feet, up, forward } = this.combat.get(leader);
-      // Two steps to the right of where it looks.
-      const at = feet.clone().addScaled(new Vec3d().copy(forward).cross(up), 2).normalize();
-      this.rules.spawn(kind, at, { count: 1, level, friendOf: leader });
+      // Two steps to the right of where it looks, the next one to the left.
+      const side = members.some((m) => this.sideOf(leader, m) > 0) ? -2 : 2;
+      const at = feet.clone().addScaled(new Vec3d().copy(forward).cross(up), side).normalize();
+      this.rules.spawn(of, at, { count: 1, level, friendOf: leader, trains: firstLine(of) });
     }
     this.sync();
+  }
+
+  /** How far to the right of a leader a member stands (m). */
+  private sideOf(leader: string, m: Foe): number {
+    const { feet, up, forward } = this.combat.get(leader);
+    const right = new Vec3d().copy(forward).cross(up);
+    return m.fighter.feet.clone().sub(feet).dot(right);
   }
 
   clear(): void {

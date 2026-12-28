@@ -4131,6 +4131,40 @@ _P-066, part F, its second half; on the game track, after WP-2.218 (Niklas, 2026
 - **Left out.** The group's resistances, until there are resistances; choosing one buff for one friend, until there is a group window (P-070).
 - **Known gaps.** Not seen in motion on a GPU or a phone.
 
+### WP-2.220 Three in a group
+
+_P-070, package 1; on the game track, after WP-2.219 (Niklas, 2026-12-28: "Accept as recommended, sign off on WP-2.219, merge and proceed")._
+
+**Built 2026-12-28; signed off 2026-12-28.**
+
+- **Any of the seven classes** joins the player, armed, armored and trained by the same function as the player. The proving ground holds two beside the player; the record takes four (D-1350).
+- **Frames**, one a member: name, level, health, mana, signs, and whom it fights or what it casts. A click chooses the member for the player's heals and for guard, protect and intercept; a click on its figure does the same, and a second click lets it be. A click on the frame's last line takes its target. The star makes it the main assist. Without a choice a heal goes to the most hurt of the three.
+- **Tank and assist**, the first plan, as lists of rules in `lists.ts` (D-1354). The tank cares for the healer, taunts foes off the others and holds them. The others strike the main assist's target; those with weapons stand behind it, casters off from it. The healer heals, raises and hastens in the fight, and strengthens all when it is quiet.
+- **The bågskytt** of a group takes its spear while a foe is on it, and its bow again after (D-1361).
+- **Fixed.** A friend turned on whoever angered it most, whatever the group fought.
+- **Measured** in 40 fights each against bärsärkar of the group's own level, by day; the player, by a simple script, strikes what the tank strikes. "Fell" is how many of the group fell in a fight.
+
+| Player, level 30 | With                 | Foes | Won of 40 | Fell |
+| ---------------- | -------------------- | ---- | --------- | ---- |
+| Bärsärk          | Nobody               | 3    | 0         | 1.0  |
+| Bärsärk          | Huskarl              | 3    | 23        | 0.9  |
+| Bärsärk          | Huskarl, helare      | 3    | 40        | 0.0  |
+| Bärsärk          | Huskarl, helare      | 4    | 40        | 0.1  |
+| Bärsärk          | Huskarl, helare      | 5    | 32        | 0.6  |
+| Bärsärk          | Huskarl, bågskytt    | 4    | 32        | 1.1  |
+| Bärsärk          | Huskarl, runristare  | 4    | 23        | 1.6  |
+| Bärsärk          | Huskarl, besvärjare  | 4    | 23        | 1.7  |
+| Runristare       | Huskarl, helare      | 4    | 35        | 0.4  |
+| Runristare       | Huskarl, bågskytt    | 4    | 29        | 1.6  |
+| Runristare       | Huskarl, lönnmördare | 4    | 26        | 1.8  |
+
+At levels 10 and 50, against four: a bärsärk with huskarl and helare wins 33 and 40; with huskarl and bågskytt 29 and 35; with huskarl and runristare 16 and 32; a runristare with huskarl and helare 9 and 39.
+
+- **Files.** `src/game/group/`, `src/game/combat/arm.ts`, `src/game/foes/members.ts`, `kinds.ts`, `looks.ts`, `numbers.ts`, `foes.ts`, `src/app/proving/groupFrames.ts`, `fightHud.ts`, `fight.ts`, `foeFigure.ts`, `provingFoes.ts`, `main.ts`, `proving.css`; `tests/group.test.ts`.
+- **Look at.** `proving.html?class=lightTank&friend=huskarl,helare&foes=barsark:3`: three foes come, and the huskarl takes them one by one. `?class=priest&friend=huskarl,runristare`: click a frame, then heal. The _Group_ row of the panel adds others.
+- **Left out.** Orders, formation, stance, five on the page and taking over a member (P-070, package 2); names of their own (D-1363); recruiting (package 4).
+- **Known gaps.** Not seen in motion on a GPU or a phone. At level 10 a runristare who leads loses most fights with four (9 of 40 won).
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
@@ -4276,7 +4310,7 @@ Peoples, cultures, factions, religions, wars and ruins over simulated millennia,
 
 Niklas approved this order on 2026-12-26, after the gap check (`docs/history/phase-3-gap-check.md`). It replaces the order of the paragraph above and of the naming section below; the scopes there still hold.
 
-- **WP-3.1 The historian lands on `main`.** Merges after WP-2.124a and WP-2.174, off by default. _Done when:_ `npm run check` and the GPU tests pass, and without a history the pinned digests of seeds 1983, 4 and 7 are unchanged.
+- **WP-3.1 The historian lands on `main`.** Landed 2026-12-28, approved with D-1160. Merges after WP-2.124a and WP-2.174, off by default. _Done when:_ `npm run check` and the GPU tests pass, and without a history the pinned digests of seeds 1983, 4 and 7 are unchanged.
 - **WP-3.2 Ten worlds.** Signed off 2026-12-27, on the historian's branch (`docs/history/ten-worlds.md`). The soak runs on ten worlds as well as on 30 histories; the drift toward the patron shard is repaired; a report of the arc of empires per world (P-031.2). _Files:_ `apps/nornir/src/history/`, `apps/nornir/tools/history/`. _Done when:_ every criterion of the gap check's first table passes on worlds 1 to 10, and on five that nobody tuned on.
 - **WP-3.3 The population prototype** (P-027.1). Built 2026-12-27 on the history's own districts, factions and deeds (D-1166 to D-1169), signed off 2026-12-27; report in `docs/history/population.md`. _Done when:_ P-027's automated checks pass for one region.
 - **WP-3.4 Schools, sanctuaries and starts.** Signed off 2026-12-28; report in `docs/history/schools.md`. The rest of P-030.2 and P-031.1; P-030.1 is retired (D-1330). _Done when:_ each field stays above 0.8 on its home continent, hybrids appear where fields overlap, and each faction has a sanctuary and a start candidate.

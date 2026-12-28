@@ -40,7 +40,8 @@ import { COMBAT, SHAPE_RULE, STAG_RULE } from '../combat';
 import { build, buildPerSecond, PLAIN, shareAt } from '../classes';
 import type { ClassId } from '../classes';
 import type { ArmorWeight, OffHandClass, WeaponClass } from '../items';
-import type { FoeKindId } from './kinds';
+import type { KindId } from './kinds';
+import { isMember, MEMBER_GEAR } from './members';
 
 const DEG = Math.PI / 180;
 
@@ -528,8 +529,30 @@ export const FOES = {
 };
 
 /** The row of a kind on a people's body: the kind's own for its usual people or for none. */
-export function foeVariant(kind: FoeKindId, people?: string | null, usual?: string): FoeVariant {
+/** A member of a group has the body of its people's rövare. */
+export function foeVariant(of: KindId, people?: string | null, usual?: string): FoeVariant {
+  const kind = isMember(of) ? 'rovare' : of;
   const id = !people || people === usual ? kind : `${kind}.${people}`;
   if (!Object.hasOwn(FOES.variants, id)) throw new Error(`foes: no numbers for ${id}`);
   return id as FoeVariant;
+}
+
+/**
+ * The numbers of a kind on a people's body, of `variants`: the table's row, or for a member of a group
+ * (WP-2.220) its body with its class and what that carries. Nothing thicker than leather fits a troll.
+ */
+export function foeRow(
+  of: KindId,
+  people?: string | null,
+  usual?: string,
+  variants: Readonly<Record<FoeVariant, FoeNumbers>> = FOES.variants,
+): FoeNumbers {
+  const row = variants[foeVariant(of, people, usual)];
+  if (!isMember(of)) return row;
+  const gear = MEMBER_GEAR[of];
+  return {
+    ...row,
+    ...foeBuild(of, PLAIN.level, people ?? 'human'),
+    gear: people === 'troll' && gear.weight === 'mail' ? { ...gear, weight: 'leather' } : gear,
+  };
 }

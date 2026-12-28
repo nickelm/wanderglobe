@@ -4,7 +4,7 @@
  * the foe it concerns (`id`, its fighter's).
  */
 import type { FigureShape } from '../character/shapes';
-import type { FoeKindId } from './kinds';
+import type { KindId } from './kinds';
 
 /**
  * What a foe is doing. The base machine of every two-legged foe has rest, alert, chase, held,
@@ -33,7 +33,7 @@ export type FoeEvent =
       time: number;
       id: string;
       group: number;
-      kind: FoeKindId;
+      kind: KindId;
       /** The people of its body, null for a body that is no people's. */
       people: string | null;
     }

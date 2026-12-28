@@ -87,4 +87,4 @@ The general idea: **a group's behavior is data that does not know who runs it.**
 
 ## Decision
 
-Accepted as recommended (Niklas, 2026-12-28): five with the player, the level of the hero one plays, only the followed may be taken over, and members come within 5 min out of sight (D-1350 to D-1354). Package 1 is the next on the game track. The paragraph _Groups_ of `design.md` still has D-198's wording; its change waits for his word.
+Accepted as recommended (Niklas, 2026-12-28): five with the player, the level of the hero one plays, only the followed may be taken over, and members come within 5 min out of sight (D-1350 to D-1354). Package 1 is WP-2.220 (built 2026-12-28). The paragraph _Groups_ of `design.md` still has D-198's wording; its change waits for his word.

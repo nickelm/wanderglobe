@@ -53,7 +53,8 @@ import { shapeById } from '../../game/character/shapes';
 import { foeKilt, foeOutfit, FOES } from '../../game/foes';
 import type { Foe, FoeEvent, FoeState } from '../../game/foes';
 import { setDrawn } from '../../game/items';
-import type { NameSource } from '../../game/items';
+import type { Equipment, NameSource } from '../../game/items';
+import type { WeaponTypeId } from '../../game/rules';
 import type { CharacterAssets } from '../character/assets';
 import { CharacterFigure, FIGURE_TUNING } from '../character/figure';
 import type { CharacterSurface } from '../character/material';
@@ -132,6 +133,9 @@ export class FoeFigure implements FoeView {
   private readonly acts: CombatDrive;
   /** Takes what happens while there is no figure to act it. */
   private readonly waiting = createDrive();
+  /** A friend's weapon as it is drawn, and its outfit with another in its place (WP-2.220). */
+  private held: WeaponTypeId | null = null;
+  private outfit: ((weapon: WeaponTypeId | null) => Equipment) | null = null;
   private readonly probe: FootProbe;
   private readonly trace: TraceActor | null;
   private coming: CharacterFigure | null = null;
@@ -202,16 +206,20 @@ export class FoeFigure implements FoeView {
     const { foe, stage } = this;
     const { appearance, people } = foe;
     if (this.figure || this.coming || this.disposed || !appearance || !people) return;
-    const outfit = foeOutfit(
-      foe.kind,
-      people,
-      foe.rolls.fork('outfit'),
-      stage.seed,
-      assets.catalog,
-      stage.names,
-      foe.hamn,
-    );
-    const equipment = setDrawn(outfit, false);
+    const outfit = (instead: WeaponTypeId | null = null) =>
+      foeOutfit(
+        foe.kind,
+        people,
+        foe.rolls.fork('outfit'),
+        stage.seed,
+        assets.catalog,
+        stage.names,
+        foe.hamn,
+        instead,
+      );
+    this.held = foe.arms[0] ?? null;
+    this.outfit = (weapon) => setDrawn(outfit(weapon), this.armed);
+    const equipment = setDrawn(outfit(this.held), false);
     const stagger = foe.index + foe.group.id;
     const figure = (this.coming = new CharacterFigure(assets, surface, {
       appearance,
@@ -358,6 +366,11 @@ export class FoeFigure implements FoeView {
       this.box.castShadow = fade < 0.5;
       this.standIn.visible = !this.gone;
       return;
+    }
+    const weapon = foe.arms[0] ?? null;
+    if (weapon !== this.held && this.outfit) {
+      this.held = weapon;
+      void f.setEquipment(this.outfit(weapon));
     }
     f.object.quaternion.setFromRotationMatrix(this.basis);
     // What it leaves in the air is the weapon's that is seen: the beast's, once that has it.

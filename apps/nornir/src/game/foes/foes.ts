@@ -70,15 +70,18 @@ import { CharacterController, CHARACTER_TUNING } from '../character/controller';
 import type { CharacterGround, CharacterTuning } from '../character/controller';
 import { peopleById } from '../character/peoples';
 import type { People } from '../character/peoples';
+import { arm } from '../combat';
 import type { Combat, CombatEvent, Fighter, FighterSpec } from '../combat';
-import { build, guardOf, PLAIN, trainingWith } from '../classes';
-import { attributesOf, trainedRange, weaponSwing } from '../rules';
+import { build, guardOf, heaviestAt, PLAIN, trainingWith } from '../classes';
+import type { Build, LineId } from '../classes';
+import { Company, GROUP } from '../group';
+import { attributesOf, trainedRange, WEAPONS, weaponSwing } from '../rules';
 import type { Guard, SwingSpec, WeaponTypeId } from '../rules';
 import type { FoeEvent, FoeMood, FoeState } from './events';
 import { foeKind, kindLabel } from './kinds';
-import type { FoeKind, FoeKindId } from './kinds';
+import type { FoeKind, KindId } from './kinds';
 import { foeAppearance, foeShape, foeWeapons } from './looks';
-import { atLevel, FOES, foeVariant } from './numbers';
+import { atLevel, foeRow, FOES, foeVariant } from './numbers';
 import type { FoeNumbers, FoeVariant } from './numbers';
 import { FOE_OVERLAYS } from './overlays';
 import { along, drive, offset, toward, towardDir, turnTo } from './steer';
@@ -139,7 +142,7 @@ export interface FoesOptions {
   /** The table to run on; `FOES` by default. */
   numbers?: typeof FOES;
   /** The kinds' overlays; `FOE_OVERLAYS` by default. */
-  overlays?: Partial<Record<FoeKindId, FoeOverlay>>;
+  overlays?: Partial<Record<KindId, FoeOverlay>>;
   /** What stands on the ground: an `ObstacleField` keeps its records round every foe. */
   obstacles?: FoeObstacles | null;
 }
@@ -161,10 +164,12 @@ export interface SpawnOptions {
   /** The radius (m) round the home that is the group's ruin (the draug's); none if left out. */
   ruin?: number;
   /**
-   * The fighter whose friends they are (WP-2.198): on the player's side, they go with it and fight
-   * what it fights. Foes to everybody on that side if left out.
+   * The fighter whose friends they are (WP-2.198): on the player's side, members of its group, who go
+   * along and do as that says (`../group`). Foes to everybody on that side if left out.
    */
   friendOf?: string;
+  /** The line a friend trains, where its class has several; its sheet's if left out. */
+  trains?: LineId;
 }
 
 /** A group: its home, its foes, and the fight it is in. */
@@ -222,6 +227,9 @@ export class Foe {
   shape: FigureShape | null = null;
   /** The capsule the combat rules measure (m): its own body's, or the shape's while it is in one. */
   capsule: { readonly radius: number; readonly height: number };
+  /** What a friend is, and what it has in its hands now (WP-2.220); null for a foe. */
+  of: Build | null = null;
+  arms: readonly WeaponTypeId[] = [];
   /** Its kind's overlay's own record of it; the base machine never reads it. */
   own: unknown = null;
   /** Its own place by the group's home (unit direction), where it was put: it comes back to it. */
@@ -299,7 +307,7 @@ export class Foe {
 
   /** Seconds from its fall until it is gone. */
   get gone(): number {
-    return this.group.friendOf === null ? this.n.gone : FRIEND.lies;
+    return this.group.friendOf === null ? this.n.gone : GROUP.lies;
   }
 
   get alive(): boolean {
@@ -321,13 +329,6 @@ export class Foe {
     return this.controller.walked;
   }
 }
-
-/**
- * A friend goes along once its leader is `go` m off, until it is `stay` m from it; it stands to a foe
- * `side` round from its leader (rad), and helps against what is within `helps` m. Fallen, it lies there
- * for `lies` s, for whoever can raise it (WP-2.218).
- */
-const FRIEND = { go: 4.5, stay: 2.5, side: Math.PI / 2, helps: 30, lies: 300 } as const;
 
 // Scratch, so a step allocates no vectors.
 const d = new Vec3d();
@@ -373,6 +374,9 @@ export function foeGuard(
   );
 }
 
+const twoHanded = (weapons: readonly WeaponTypeId[]): boolean =>
+  weapons.some((w) => w === 'bow' || 'bothHands' in WEAPONS[w]);
+
 /** The body's tuning from a row and a capsule: the player's own rules, without jump or swim. */
 function bodyTuning(n: FoeNumbers, radius: number, height: number, top: number): CharacterTuning {
   return {
@@ -415,13 +419,14 @@ export class Foes {
   readonly radius: number;
   private readonly ground: CharacterGround;
   private readonly obstacles: FoeObstacles | null;
-  private readonly overlays: Partial<Record<FoeKindId, FoeOverlay>>;
+  private readonly overlays: Partial<Record<KindId, FoeOverlay>>;
   private readonly rolls: Rng;
+  private readonly companies = new Map<string, Company>();
   private acc = 0;
   private groupCount = 0;
   private events: FoeEvent[] = [];
   /** What was spawned since the last clear, for the reset: the fallen groups too. */
-  private placed: { kind: FoeKindId; home: Vec3d; opts: SpawnOptions }[] = [];
+  private placed: { kind: KindId; home: Vec3d; opts: SpawnOptions }[] = [];
 
   constructor(opts: FoesOptions) {
     this.numbers = opts.numbers ?? FOES;
@@ -456,7 +461,7 @@ export class Foes {
    * ids `foe-<group>-<n>`. Throws for a kind whose rules are not these: the varg and the
    * jättevarg are the wolves', and a body that is no people's needs its kind's overlay.
    */
-  spawn(kind: FoeKindId, home: Readonly<Vec3d>, opts: SpawnOptions = {}): FoeGroup {
+  spawn(kind: KindId, home: Readonly<Vec3d>, opts: SpawnOptions = {}): FoeGroup {
     const k = foeKind(kind);
     const overlay = this.overlays[kind];
     if (k.body === 'wolf') throw new Error(`foes: the ${k.name.singular} is the wolves' to spawn`);
@@ -471,7 +476,7 @@ export class Foes {
     const people = k.peoples ? peopleById(peopleId!) : null;
     if (k.peoples && !people) throw new Error(`foes: no people ${String(peopleId)}`);
     const variant = foeVariant(kind, people?.id, usual);
-    const row: FoeNumbers = this.numbers.variants[variant];
+    const row = foeRow(kind, people?.id, usual, this.numbers.variants);
     const n: FoeNumbers = opts.level === undefined ? row : atLevel(row, opts.level, people?.id);
     const size = Math.max(
       n.group.min,
@@ -488,6 +493,7 @@ export class Foes {
       rolls,
       opts.friendOf ?? null,
     );
+    const friendly = opts.friendOf !== undefined;
     const top =
       Math.max(n.speed.chase, n.speed.walk, n.speed.back, n.speed.flee, n.speed.circle) *
       this.numbers.burst;
@@ -502,13 +508,14 @@ export class Foes {
         id: fid,
         name: kindLabel(k),
         level: n.level ?? PLAIN.level,
-        side: opts.friendOf === undefined ? 'hostile' : 'player',
+        side: friendly ? 'player' : 'hostile',
         health: n.health,
         radius: capsule.radius,
         height: capsule.height,
         regen: n.regen,
         swing: foeSwing(n, people, weapons),
         guard: foeGuard(n, people, weapons),
+        ...(friendly ? { vigor: true } : {}),
       };
       const fighter = this.combat.add(spec);
       // Nobody of a people is put through a gap a man has to walk round (`playerBody`).
@@ -542,6 +549,10 @@ export class Foes {
         this.radius,
         new Vec3d(),
       );
+      if (friendly && n.class) {
+        f.of = { class: n.class, level: spec.level!, people: people?.id, trains: opts.trains };
+        this.rearm(f, weapons);
+      }
       f.controller.obstacles = this.obstacles;
       this.obstacles?.follow?.(f.controller.body);
       f.controller.place(dir, r.range(-Math.PI, Math.PI));
@@ -561,6 +572,7 @@ export class Foes {
         kind,
         people: people?.id ?? null,
       });
+      if (friendly) this.companyOf(opts.friendOf!).add(f);
       overlay?.spawned?.(f, this);
     }
     this.groups.push(group);
@@ -572,10 +584,21 @@ export class Foes {
         people: people?.id,
         ruin: opts.ruin,
         level: opts.level,
-        ...(opts.friendOf === undefined ? {} : { friendOf: opts.friendOf }),
+        ...(friendly ? { friendOf: opts.friendOf, trains: opts.trains } : {}),
       },
     });
     return group;
+  }
+
+  /**
+   * Puts weapons into a friend's hands (WP-2.220): it is armed by its class as the player is, and as
+   * well armored as that may be (D-1244).
+   */
+  rearm(f: Foe, weapons: readonly WeaponTypeId[]): void {
+    if (!f.of) return;
+    f.arms = weapons;
+    const shield = f.n.gear?.offHand === 'shield' && !twoHanded(weapons);
+    arm(this.combat, f.id, f.of, { weapons, shield, armor: heaviestAt(f.of) });
   }
 
   /** Takes every foe out of the fight and the scene. */
@@ -590,7 +613,7 @@ export class Foes {
    * reset: of `people`'s bodies where one is named; otherwise of the kind's usual people, or all of
    * a kind that is of any (the page puts a kind's group anew and leaves the others as they are).
    */
-  dismiss(kind: FoeKindId, people?: string): void {
+  dismiss(kind: KindId, people?: string): void {
     const { mixed, peoples } = foeKind(kind);
     const all = mixed && people === undefined;
     const of = people ?? peoples?.[0];
@@ -598,11 +621,18 @@ export class Foes {
   }
 
   /** The same for the groups of `kind` whose home is the place `home`, whatever their people. */
-  dismissAt(kind: FoeKindId, home: Readonly<Vec3d>): void {
+  dismissAt(kind: KindId, home: Readonly<Vec3d>): void {
     const at = home.clone().normalize();
     this.dismissThose(
       (k, _who, of, friend) => !friend && k === kind && of.distanceTo(at) * this.radius < 1,
     );
+  }
+
+  /** The group a fighter leads (WP-2.220): its friends, and none at first. */
+  companyOf(leader: string): Company {
+    let c = this.companies.get(leader);
+    if (!c) this.companies.set(leader, (c = new Company(leader, this)));
+    return c;
   }
 
   /** Takes the friends of a fighter out of the fight and the scene. */
@@ -610,9 +640,19 @@ export class Foes {
     this.dismissThose((_kind, _who, _home, friend) => friend === of);
   }
 
+  /** Takes one friend out of its group, the fight and the scene. */
+  dismissFriend(f: Foe): void {
+    const at = this.groups.indexOf(f.group);
+    if (at < 0 || f.group.friendOf === null) return;
+    const { home, kind } = f.group;
+    this.remove(f);
+    this.groups.splice(at, 1);
+    this.placed = this.placed.filter((p) => p.kind !== kind.id || !p.home.equals(home));
+  }
+
   private dismissThose(
     those: (
-      kind: FoeKindId,
+      kind: KindId,
       people: string | undefined,
       home: Readonly<Vec3d>,
       friendOf: string | null,
@@ -722,9 +762,9 @@ export class Foes {
           // It stands and does nothing, and that is no chase without progress.
           f.bestAt = now;
           this.halt(f, dt);
-        } else if (group.friendOf !== null) this.accompany(f, group.friendOf, dt);
+        } else if (group.friendOf !== null) this.companyOf(group.friendOf).step(f, dt);
         else if (!overlay?.step?.(f, dt, this)) this.base(f, dt);
-        this.turnOn(f);
+        if (group.friendOf === null) this.turnOn(f);
         if (f.state === 'held') held = true;
         if (!f.removed) this.pose(f);
       }
@@ -781,56 +821,6 @@ export class Foes {
     if (next === null || next === f.fighter.target) return;
     this.combat.engage(f.id, next);
     this.startChase(f);
-  }
-
-  // --- A friend (WP-2.198) ------------------------------------------------------------------
-
-  /** One step of a friend of `leader`: it fights what they fight, else goes along a few steps off. */
-  private accompany(f: Foe, leader: string, dt: number): void {
-    const { go, stay, side } = FRIEND;
-    const lead = this.combat.fighters.get(leader);
-    if (!lead) return this.halt(f, dt);
-    const { chase } = f.n.speed;
-    const pace = f.fighter.speedFactor(this.combat.time);
-    const t = this.foeOf(f, lead);
-    this.combat.engage(f.id, t?.id ?? null);
-    this.setState(f, t ? 'chase' : 'rest');
-    if (!t) {
-      const { e, nn, dist } = this.toward(f, lead.feet);
-      f.hasGoal = dist > (f.hasGoal ? stay : go);
-      if (!f.hasGoal) return this.halt(f, dt);
-      // As fast as its leader goes, and a little faster to catch up.
-      const keeps = Math.min(f.top, Math.max(chase, 1.1 * lead.velocity.length()));
-      this.drive(f, e / dist, nn / dist, Math.min(keeps, (dist - stay + 0.5) * 2) * pace, dt);
-      return;
-    }
-    // To the foe's side, seen from the leader, so that the two do not stand in one place.
-    const { e, nn, dist } = this.toward(f, t.feet);
-    const l = this.toward(f, lead.feet);
-    const a = Math.atan2(l.e - e, l.nn - nn) + side;
-    const ring = t.spec.radius + f.fighter.spec.radius + f.n.stand;
-    const se = e + Math.sin(a) * ring;
-    const sn = nn + Math.cos(a) * ring;
-    const sd = Math.hypot(se, sn);
-    const reach = this.combat.distance(f.fighter, t) <= f.n.swing.reach;
-    if (reach || dist < ring * 2) this.face(f, t);
-    if (sd < f.n.slot.hold || (reach && this.striking(f))) return this.halt(f, dt);
-    this.drive(f, se / sd, sn / sd, Math.min(chase, Math.max(1.5, sd * 4)) * pace, dt, reach);
-  }
-
-  /** What a friend fights: its leader's target in a fight, or the nearest that is after either. */
-  private foeOf(f: Foe, lead: Fighter): Fighter | null {
-    const own = this.living(lead.target);
-    if (own && lead.inCombat && this.combat.hostile(f.fighter, own)) return own;
-    let best: Fighter | null = null;
-    let near: number = FRIEND.helps;
-    for (const o of this.combat.fighters.values()) {
-      if (o.dead || !this.combat.hostile(f.fighter, o)) continue;
-      if (o.target !== f.id && o.target !== lead.id) continue;
-      const dist = o.feet.distanceTo(f.fighter.feet);
-      if (dist < near) [best, near] = [o, dist];
-    }
-    return best;
   }
 
   /** The base machine's step of a living foe. */
@@ -1078,6 +1068,7 @@ export class Foes {
   private remove(f: Foe): void {
     if (f.removed) return;
     f.removed = true;
+    if (f.group.friendOf !== null) this.companyOf(f.group.friendOf).drop(f);
     this.obstacles?.unfollow?.(f.controller.body);
     this.combat.remove(f.id);
     this.emit({ type: 'gone', time: this.time, id: f.id });
