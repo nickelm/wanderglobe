@@ -115,6 +115,7 @@ import { InputManager } from '../input/inputManager';
 import { hasTouch } from '../touchControls';
 import { PROVING_RIG, ProvingCameras } from './cameras';
 import { PLAYER, ProvingFight } from './fight';
+import type { Trained } from './fight';
 import { FightTraces } from './fightTraces';
 import { ProvingHero, provingFloor, sharedSurface } from './hero';
 import { ProvingPanel } from './panel';
@@ -128,7 +129,7 @@ import { peopleById } from '../../game/character/peoples';
 import { shapeNamed } from '../../game/character/shapes';
 import { foeKind, kindLabel } from '../../game/foes';
 import type { StyleMode } from '../../game/combat';
-import { startingChoiceOf } from '../../game/items';
+import { heldWeapons, startingChoiceOf } from '../../game/items';
 import { ActionMenu } from '../character/actionMenu';
 import { loadCharacterAssets } from '../character/assets';
 import { sceneSurface } from '../character/material';
@@ -155,6 +156,9 @@ import { changed, next, wardrobeOf } from '../character/wardrobe';
 import { ProvingSaves } from './saves';
 import { asksFresh, ProvingSession, STORE_TIMEOUT, withTimeout } from './session';
 
+/** What a class takes in hand unless it is told otherwise: a staff to cast with, a bow. */
+const armsOf = (of: Trained): string | null =>
+  manaOf(of) ? 'staff' : of.class === 'archer' ? 'bow' : null;
 /** The abilities come first: a screen of 720 px shows the line's beginning alone. */
 const HELP_KEYS = (mode: StyleMode, casts: boolean) =>
   `${abilityHelp(mode, casts)} · Y emotes, sit · Z draw weapon · W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear`;
@@ -271,7 +275,7 @@ async function start(): Promise<void> {
   // keeps that one.
   const worn = wardrobeOf(query);
   // Who casts holds a staff, unless the address says otherwise.
-  if (!query.get('weapon') && manaOf(classOf(query))) worn.weapon = 'staff';
+  if (!query.get('weapon')) worn.weapon = armsOf(classOf(query)) ?? worn.weapon;
   const dressed = changed(currentCharacter(), worn);
   if (dressed !== currentCharacter()) setCurrentCharacter(dressed);
   // Its weapon and its people make its swing, whoever changes them: a button, a load, the creator's.
@@ -359,7 +363,10 @@ async function start(): Promise<void> {
   const touch = new ProvingTouch(canvas);
   touch.visible = touchOn;
   const help = () =>
-    (touchOn ? HELP_TOUCH : HELP_KEYS)(fight!.combat.styles, manaOf(fight!.playerClass) > 0);
+    (touchOn ? HELP_TOUCH : HELP_KEYS)(
+      fight!.combat.styles,
+      fight!.combat.get(PLAYER).spec.spells?.some((s) => s.damage) === true,
+    );
   const panel = new ProvingPanel(document.body, help(), ground.elevation);
   panel.el.classList.toggle('pg-panel-touch', touchOn);
   // A narrow touch screen starts with the readout folded, so the fight's frames have the room.
@@ -534,13 +541,18 @@ async function start(): Promise<void> {
       train(of) {
         const other = of.class !== trainer.playerClass.class;
         trainer.train(of);
-        if (!other || !manaOf(of)) return;
-        arms = 'staff';
+        const own = armsOf(of);
+        if (!other || !own) return;
+        arms = own;
         setCurrentCharacter(changed(currentCharacter(), { weapon: arms }));
       },
     }),
   );
   panel.addRow(styleRow(fight.combat));
+  fight.onSwap = () => {
+    arms = heldWeapons(currentCharacter().equipment)[0] === 'bow' ? 'sword' : 'bow';
+    setCurrentCharacter(changed(currentCharacter(), { weapon: arms }));
+  };
 
   // ---- Saving (WP-2.130): the attempt's slot in the saves' store, the autosave and the quiet.
   let store: ProvingSaves | null = null;

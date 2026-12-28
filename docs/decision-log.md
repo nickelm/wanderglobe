@@ -7718,6 +7718,30 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.213, merge and proceed"). Holds as recommended, option (2); it is built in WP-2.214.
 
+### D-1340 · 2026-12-27 · holds · How the bow's own damage enters a shot
+
+**Question** (WP-2.214). The maker's page gives each shot's points, and we found no rule for what the bow adds. **Built and recommended.** A shot is a whole blow of the bow with the shot's points on top. It then does about as much a second as the runristare's _Shard strike_: 17, 47 and 80 against 15, 47 and 84 at levels 10, 30 and 50.
+
+**Decided** 2026-12-28 (Niklas: "I accept: let's sign off and proceed."). Holds as recommended.
+
+### D-1341 · 2026-12-27 · holds · What stops an arrow
+
+**Question** (WP-2.214). May a shot be evaded, parried or blocked as a blow is? **Built and recommended.** A shield blocks it, it misses one time in twenty, a ward turns it but for the power shot's, and armor lightens it. Nothing evades or parries it.
+
+**Decided** 2026-12-28 (Niklas: "I accept: let's sign off and proceed."). Holds as recommended.
+
+### D-1342 · 2026-12-27 · holds · The bow is not swung
+
+**Question** (WP-2.214). What does a bågskytt do with a foe upon it? Before this package it swung the bow by itself. **Built and recommended.** It shoots, and a blow may interrupt it; or it takes its sword in hand (6) with the sword's styles. Against a draug at level 30 it won 80 fights of 80 with the sword and 59 with the bow alone.
+
+**Decided** 2026-12-28 (Niklas: "I accept: let's sign off and proceed."). Holds as recommended, and he adds to it: "Up close they can't fire when they are being hit by melee." That rule is built after WP-2.214.
+
+### D-1343 · 2026-12-27 · holds · What shots and the burst of running cost
+
+**Question** (WP-2.214). The bågskytt has no mana. **Built and recommended.** The shots after the first cost 8 vigor, the original's figure, which comes back in under a second and so seldom matters; the burst costs nothing and waits ten minutes.
+
+**Decided** 2026-12-28 (Niklas: "I accept: let's sign off and proceed."). Holds as recommended.
+
 ## Decisions on P-067, footpaths that crisscross the land
 
 ### D-1220 · 2026-12-25 · holds · The tracks lie on the ground without earthworks
@@ -8054,3 +8078,11 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (WP-2.209, D-1268). May the earthen houses wear a finer, noisier surface than the style guide allowed? **As built.** They have materials and a baked tile set of their own: plaster, brick, trodden earth, wood and a broad layer of wear, with a shallow relief. The guide's line against noisy texture now excepts them: legible as straw, crack or brick near by, calm from afar. A profile's `earthTexels` sets the tiles' size, 512 on a computer (6.7 MB) and 256 without relief on a phone (1.7 MB). The northern houses keep their look to the byte. On the software renderer a frame of the street takes about 15 to 50% longer; no real GPU has measured it. **Recommendation.** Yes, measured on the laptop before towns are planned with the houses (WP-2.210).
 
 **Decided** 2026-12-27 (Niklas: "They look great. Signing off. We will need ground cover and ground/terrain textures to match, as it looks like a weird contrast at presetn."). As recommended; the ground round the houses comes to match in WP-2.210. The cost on a real GPU is still to be measured.
+
+### D-1309 · 2026-12-28 · open · Where the earthen towns stand
+
+**Question** (WP-2.210, D-1263). Which settlements take the earthen kit when the switch goes on? D-1263 gives it to the Arid style and, as a variant, to the Mediterranean. Most Arid settlements stand in savanna (1,739 of about 2,400 on seed 3), and many Mediterranean ones in temperate grassland and forest, where bare earth looks out of place. **Recommendation.** Desert, dry grassland and savanna take it; a Mediterranean settlement in a wet temperate place stays northern until the region rule (WP-2.211). A town wall of earth stands round every city, some towns and no village.
+
+### D-1310 · 2026-12-28 · open · The ground and the trees of a dry settlement
+
+**Question** (WP-2.210). What lies between the earthen houses? **As built**, behind a switch. One dust for each settlement, from its own ground, covers lanes, squares, yards, court floors and walls' feet; no lawns, and commons half bare; drifts along walls, dry tufts, bushes and stones by walls, in corners and at the edge. The trees are still the round green ones of the north. **Recommendation.** Keep the ground as built. Few trees, of dry-land kinds, in courts and by water.

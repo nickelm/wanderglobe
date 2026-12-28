@@ -9,6 +9,8 @@
  *        street, `street`, `streetnight` in the evening, `streetmidnight`, and `far` in place of the stage town),
  *        PACK=earthen-courts (another pack: one street of all its house types on bare earth, with
  *        people of 1.8 m; SHOTS=street,streetlow,roof,rooflow,above,abovelow,court,courtlow),
+ *        BESIDE=earthen-courts (another pack's street 195 m south of the town; SHOTS=both,bothlow;
+ *        TOWN=0 leaves the town out),
  *        SCARS=1 (a late fire, siege and decline), also `gate`, `breach`, `burnt`, `empty` and `inn`,
  *        EYES=name:x,y,up,x,y,up;… (more views, named in SHOTS), OUT (tools/out/kit)
  *
@@ -368,6 +370,11 @@ it('renders the kit', async () => {
   if (found) stage.layer.setKit(found.kit, found.manifest);
   console.log(found ? `kit: ${found.kit.size} parts` : 'no kit: boxes');
   const street = own ? stageStreet(PACK) : null;
+  if (process.env.BESIDE)
+    Object.assign(TOWN, {
+      both: { sun: [42, 215], from: [-215, -140, 22], to: [0, -138, 0], fov: 36 },
+      bothlow: { sun: [9, 200], from: [-215, -140, 22], to: [0, -138, 0], fov: 36 },
+    } satisfies Record<string, Shot>);
   const views = street ? streetShots(street) : null;
   const shots = views?.shots ?? (site ? siteShots(site.plan, site.ground) : TOWN);
   if (views) stage.addPeople(views.people);
@@ -410,6 +417,12 @@ it('renders the kit', async () => {
         `by level ${s.byLevel.join('/')}; rendered in all ${stage.counted.draws} draws, ` +
         `${stage.counted.triangles} triangles, of them shadow ${stage.counted.shadowDraws} and ` +
         `${stage.counted.shadowTriangles}; ${s.instances} instances, ${s.cells} cells, ${s.smokes} smokes → ${file}`,
+    );
+    const mb = (bytes: number) => (bytes / 1e6).toFixed(1);
+    const { memory } = head.renderer.info as unknown as { memory: Record<string, number> };
+    console.log(
+      `${name}: kits ${stage.layer.loadedKits.join(', ') || 'none'}; GPU memory ` +
+        `${mb(memory.total!)} MB, of it textures ${mb(memory.texturesSize!)} MB`,
     );
     if (gpu.errors.length) throw new Error(gpu.errors.join('\n'));
   };
@@ -461,7 +474,12 @@ it('renders the kit', async () => {
     const h = town.grown.houses[k * 5 + 80];
     if (h) Object.assign(h, { ...record(k * 5 + 80, type, h.x, h.y, h.angle) });
   }
-  stage.layer.setPlan(0, stage.frame, town, site ? undefined : roll);
+  if (process.env.TOWN !== '0') stage.layer.setPlan(0, stage.frame, town, site ? undefined : roll);
+  if (process.env.BESIDE) {
+    const other = readKit(process.env.BESIDE);
+    if (other) stage.layer.setKit(other.kit, other.manifest);
+    stage.layer.setPlan(1, stage.beside(), stageStreet(process.env.BESIDE), roll);
+  }
   console.log(`town: ${town.grown.houses.length} houses, ${town.grown.props.length} props`);
   for (const [name, shot] of Object.entries(shots))
     if (names.includes(name)) await shoot(name, shot);

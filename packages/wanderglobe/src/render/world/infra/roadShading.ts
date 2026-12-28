@@ -1307,6 +1307,10 @@ export class LightShading {
       const near = float(1).sub(smoothstep(this.groundRange.mul(0.8), this.groundRange, distance));
       If(planned.w.greaterThan(0.4), () => {
         out.assign(mix(roofs, planned.xyz, near));
+        // An earthen settlement's dust runs out into the natural ground.
+        If(planned.w.greaterThan(1.5), () => {
+          keep.assign(mix(float(1), planned.w.sub(2), near));
+        });
         // The plan's surface near the camera only: from afar the roofs.
         if (surface) {
           surface.soil.assign(surface.soil.mul(near));
@@ -1367,7 +1371,8 @@ export class LightShading {
     count: F,
     footprint: F,
     edgeNoise: F,
-    planned?: { city: CityGround; keep: F; near: F } | null,
+    /** `dusty`, a variable, is set near an earthen settlement: its plan says how far its ground goes. */
+    planned?: { city: CityGround; keep: F; near: F; dusty?: F } | null,
     /** 0 turns the reach test off, so every light in the list is evaluated (the benchmark's). */
     reachTest: F = float(1) as F,
   ): V4 {
@@ -1432,6 +1437,10 @@ export class LightShading {
             : float(1);
           const settled = select(b.z.lessThan(1.5), mix(halo, points, c).mul(own), float(1));
           total.addAssign(b.x.mul(x.mul(x)).mul(scale.mul(scale).mul(0.7).add(0.3)).mul(settled));
+          if (planned?.dusty) {
+            const near = planned.city.dusty(id).mul(smoothstep(0.7, 1, planned.near));
+            planned.dusty.assign(max(planned.dusty, near));
+          }
           // A hamlet's disc shows its plan near the camera, and nothing without one.
           const hamlet = planned
             ? planned.city.planned(id).mul(planned.near)

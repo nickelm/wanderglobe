@@ -25,6 +25,7 @@ import {
   COVER_TILE_LEVEL,
   placeCoverChunk,
 } from '../src/render/world/ground/groundCoverLayer';
+import type { PlantedCover } from '../src/world/placement/cover';
 import type { CoverContext } from '../src/render/world/ground/groundCoverLayer';
 import { Biome } from '../src/world/biomes';
 import { NO_LAKE } from '../src/world/gpu/tileSynth';
@@ -102,6 +103,28 @@ describe('ground cover chunks', () => {
     ).toBe(0);
     // Closed forest: nothing.
     expect(placeCoverChunk(t, { i: 3, j: 4 }, data(k7, 0.9), opts, 7, ctx).lists.size).toBe(0);
+  });
+
+  it("carries the settlement's dust on the stones a plan sets, told by its sign", () => {
+    const plain = placeCoverChunk(t, { i: 3, j: 4 }, d7, opts, 7, ctx);
+    const d = feet(plain, 1)[0]!.normalize();
+    const tone = [0.5, 0.25, 0.125] as const;
+    const stone = { kind: 'cover-boulder-small', d, scale: 1, angle: 0 } as const;
+    const at = (planted: PlantedCover) =>
+      placeCoverChunk(t, { i: 3, j: 4 }, d7, opts, 7, { ...ctx, planted: () => [planted] });
+    const colors = (chunk: ReturnType<typeof at>) => {
+      const list = chunk.lists.get('cover-boulder-small')!;
+      const out: number[][] = [];
+      for (let o = 0; o < list.length; o += COVER_FLOATS)
+        out.push([...list.subarray(o + 13, o + 16)]);
+      return out;
+    };
+    expect(colors(at({ ...stone, tone }))).toContainEqual([-0.5, -0.25, -0.125]);
+    expect(
+      colors(at(stone))
+        .flat()
+        .every((c) => c >= 0),
+    ).toBe(true);
   });
 
   it("stands every item on the finest mesh's drawn triangle, at any exaggeration", () => {

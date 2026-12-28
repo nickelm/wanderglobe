@@ -18,12 +18,15 @@ import { ranksAt } from './guard';
 import { checkLevel, LEVELS } from './levels';
 import type { LineId } from './lines';
 import { CLASSES } from './sheets';
+import { SHOTS } from './shots';
 import type { ClassId } from './sheets';
 
 /** The spells that do damage. */
 export type StrikeId =
   'shardStrike' | 'shardBolt' | 'heavyStrike' | 'greatBolt' | 'slowingStrike' | 'drain';
-export type SpellId = StrikeId | CharmId;
+/** And the archer's shots (`shots.ts`). */
+export type ShotId = 'shot' | 'closeShot' | 'powerShot' | 'longShot';
+export type SpellId = StrikeId | CharmId | ShotId;
 interface SpellRule {
   name: string;
   /** Seconds to cast it before dexterity. */
@@ -124,6 +127,12 @@ export interface Spell {
   waits?: number;
   slows?: { factor: number; lasts: number };
   drains?: number;
+  /**
+   * One shot with a bow (WP-2.214): its mean points, which go on top of the bow's own blow. `damage`
+   * is theirs alone. It costs vigor in place of mana.
+   */
+  shot?: { points: number; breaksWard?: true };
+  vigor?: number;
   /** What a charm does in place of damage (WP-2.213), and whether its caster casts it on itself. */
   does?: Enchantment;
   own?: boolean;
@@ -135,10 +144,14 @@ export interface Strike extends Spell {
 }
 
 export const spellName = (id: SpellId): string =>
-  id in SPELLS ? SPELLS[id as StrikeId].name : CHARMS[id as CharmId].name;
+  id in SPELLS
+    ? SPELLS[id as StrikeId].name
+    : id in SHOTS
+      ? SHOTS[id as ShotId].name
+      : CHARMS[id as CharmId].name;
 /** Whether an id is a spell's. */
 export const isSpell = (id: string): id is SpellId =>
-  Object.hasOwn(SPELLS, id) || Object.hasOwn(CHARMS, id);
+  Object.hasOwn(SPELLS, id) || Object.hasOwn(CHARMS, id) || Object.hasOwn(SHOTS, id);
 
 /** The share of its time a cast takes with that much dexterity. */
 export function dexterityFactor(dexterity: number): number {
@@ -179,7 +192,7 @@ export function spellsOf(of: Build): Strike[] {
   });
 }
 
-/** And its curses, its armor, its wards and its chant. */
+/** And its curses, its armor, its wards and its chant, or an archer's burst of running. */
 export function charmsOf(of: Build): Spell[] {
   const quick = dexterityFactor(build(of).attributes.dexterity);
   return charmsAt(of, manaOf(of)).map((charm) => {

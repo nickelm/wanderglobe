@@ -1479,6 +1479,7 @@ export class TerrainRenderer {
             near: float(1).sub(
               smoothstep(lights.groundRange.mul(0.8), lights.groundRange, distance),
             ),
+            dusty: float(0).toVar(),
           }
         : null;
       const built = vec4(0).toVar();
@@ -1716,7 +1717,9 @@ export class TerrainRenderer {
       // and the shares the paint's dirt and grass wear.
       const urban = vec4(0).toVar();
       const town = { soil: float(0).toVar(), dirt: float(0).toVar(), grass: float(0).toVar() };
-      If(builtCover.greaterThan(0), () => {
+      // An earthen settlement's dust goes as far as its plan, past the built-up disc.
+      const townCover = planned ? max(builtCover, planned.dusty.mul(dry)) : builtCover;
+      If(townCover.greaterThan(0), () => {
         urban.assign(
           lights.urbanGround(
             planet,
@@ -1729,7 +1732,7 @@ export class TerrainRenderer {
           ),
         );
       });
-      const urbanShare = builtCover.mul(urban.w).toVar();
+      const urbanShare = townCover.mul(urban.w).toVar();
       const townPaint = clamp(town.dirt.add(town.grass), 0, 1).toVar();
       // The painted ground near the camera (WP-2.43b): its two strongest materials by cover
       // modulate the albedo and tilt the normal, on dry land, towns' own ground of earth and grass and their lanes, outside faced banks.
@@ -1952,7 +1955,8 @@ export class TerrainRenderer {
       // paler mix of soil and stone #B4AA96, cobbles near towns stone #958B7C.
       const setts = vec3(0.292, 0.258, 0.202);
       const gravel = mix(soil, vec3(0.456, 0.402, 0.305), 0.5);
-      const dirt = soil;
+      // On an earthen settlement's ground the road wears that dust, and fades out of it.
+      const dirt = planned ? mix(soil, urban.xyz, planned.dusty.mul(town.dirt).mul(0.8)) : soil;
       const surfaceCode = paved.w;
       const roadSurface = mix(
         mix(setts, gravel, step(0.5, surfaceCode)),

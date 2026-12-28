@@ -25,7 +25,13 @@
  * Positions are taken in float64 (Rule 4): a cell's mesh moves by its origin, an instance by its
  * cell's slot in one uniform array, so nothing is rewritten as the eye moves.
  */
-import { Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh } from 'three/webgpu';
+import {
+  Group,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  Mesh,
+  Vector3,
+} from 'three/webgpu';
 import type { MeshBasicNodeMaterial } from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import { Vec3d } from '../../../core/vec3d';
@@ -37,7 +43,7 @@ import { meshHouse, planOf } from '../../../world/settlements/grown/composeMesh'
 import type { GeometryOf, HouseMesh } from '../../../world/settlements/grown/composeMesh';
 import type { HouseBuild } from '../../../world/settlements/grown/composeTypes';
 import type { KitManifest } from '../../../world/settlements/grown/kitManifest';
-import { PACKS } from '../../../world/settlements/grown/packs';
+import { kitOf, PACKS } from '../../../world/settlements/grown/packs';
 import type { StylePack } from '../../../world/settlements/grown/stylePack';
 import type { GrownPlan, HouseState } from '../../../world/settlements/grown/types';
 import type { V3 } from '../../../world/settlements/grown/warp';
@@ -88,6 +94,8 @@ import {
   landWeather,
   shellMaterial,
 } from './kitMaterial';
+import { driftsByHouse } from './drifts';
+import { PLAIN_DUST } from './dustTone';
 import { setEarthDetail } from './earthMaterial';
 import type { KitMeshState, KitWeather } from './kitMaterial';
 import { KitLibrary, KitPools } from './kitProps';
@@ -101,6 +109,18 @@ import { ROOM_REACH, RoomLight } from './roomLight';
 const SHAPES_KEPT = 96;
 /** Hearths that smoke at a time, and how far off (m). */
 export const SMOKES = { count: 6, reach: 250 } as const;
+/** The kit whose boats lie at every harbor and pile village. */
+const BOATS = 'medieval-north';
+
+/** One kit of the layer: its parts, and the composer that builds with them. */
+interface KitSet {
+  library: KitLibrary;
+  modeler: HouseModeler;
+  /** Asked for by `useKit`, and under way. */
+  asked: boolean;
+  loading: boolean;
+}
+
 /** Added to a cell's distance when choosing what to build next (m): the coarse levels first. */
 const PATIENCE = {
   [Level.Far]: 0,
@@ -116,6 +136,8 @@ const KEPT = 1.2;
 interface PlanState {
   index: number;
   plan: GrownPlan;
+  /** The kit of its pack. */
+  kit: KitSet;
   frame: SettlementFrame;
   source: CellSource;
   /** Everything the plan holds lies within `reach` of (cx, cy); its middle height is `z` (m). */
@@ -138,6 +160,8 @@ interface PlanState {
   /** The decks of a village on piles or of a harbor, and whether they are in reach. */
   piles: PileWorks | null;
   decked: boolean;
+  /** An earthen plan's dust (`setDust`). */
+  dust: Vector3;
   /** Where the far level of a village on piles ends in place of the ranges'. */
   far: number | null;
 }
@@ -232,8 +256,8 @@ export class GrownLayer {
   /** The world view's shared build budget; null: one of its own, `buildBudgetMs`. */
   builds: BuildScheduler | null = null;
   buildBudgetMs = 6;
-  /** The kit's parts, shared by every plan. */
-  readonly kit = new KitLibrary();
+  /** The kits by id, each shared by the plans of its packs; one is loaded when `useKit` asks. */
+  private readonly kits = new Map<string, KitSet>();
   readonly stats: GrownStats = {
     draws: 0,
     triangles: 0,
@@ -250,7 +274,6 @@ export class GrownLayer {
     pending: 0,
   };
   private ranges_: GrownRanges = { ...GROWN_RANGES };
-  private modeler: HouseModeler;
   private readonly ownBuilds = new BuildScheduler();
   private readonly plans = new Map<number, PlanState>();
   private readonly slots = new KitSlots();
@@ -276,7 +299,6 @@ export class GrownLayer {
   private readonly room = new RoomLight();
   private readonly smokes = new Set<string>();
   private smokeEye = new Vec3d(Infinity, 0, 0);
-  private loading = false;
 
   /**
    * @param weather Where the snow, rain and season come from (the terrain's own rules); null for
@@ -292,7 +314,6 @@ export class GrownLayer {
   ) {
     const w = weather ? landWeather(weather.land, weather.climate) : null;
     this.weather = w;
-    this.modeler = grammarModeler(null);
     this.shell = shellMaterial(lighting, w, false, this.room);
     this.paving = shellMaterial(lighting, w, true);
     this.parts = new KitPools(
@@ -305,7 +326,7 @@ export class GrownLayer {
       (mesh) => castShadows(mesh, 'trees'),
     );
     this.impostors = weather
-      ? new KitImpostors(lighting, weather.climate, weather.land, this.kit, this.ranges_)
+      ? new KitImpostors(lighting, weather.climate, weather.land, this.ranges_)
       : null;
     this.lanternMaterial = lightPointMaterial(
       lighting,
@@ -335,27 +356,49 @@ export class GrownLayer {
   /** Reads a kit; the headless tools, which cannot fetch a file, put their own here. */
   readKit: (id: string) => Promise<Kit | null> = loadKit;
 
-  /** Loads a kit by id in the background; boxes stand in until it is there, and if it fails. */
+  /** The kit named `id` ('' that of a pack without one), as boxes until it is given one. */
+  private kitSet(id: string): KitSet {
+    let k = this.kits.get(id);
+    if (!k) {
+      const modeler = grammarModeler(null);
+      k = { library: new KitLibrary(id), modeler, asked: false, loading: false };
+      this.kits.set(id, k);
+    }
+    return k;
+  }
+
+  /** The ids of the kits that are loaded. */
+  get loadedKits(): string[] {
+    return [...this.kits].filter(([, k]) => k.library.loaded).map(([id]) => id);
+  }
+
+  /**
+   * Loads a kit by id in the background, once; boxes stand in until it is there, and if it
+   * fails. The other kits' settlements are not touched.
+   */
   async useKit(id: string, manifest: KitManifest | null): Promise<void> {
-    this.loading = true;
+    const k = this.kitSet(id);
+    if (k.asked) return;
+    k.asked = k.loading = true;
     try {
       const kit = await this.readKit(id);
-      if (kit) this.setKit(kit, manifest);
+      if (kit) this.setKit(kit, manifest, id);
     } finally {
-      this.loading = false;
+      k.loading = false;
     }
   }
 
-  /** Takes a kit and its manifest (null: boxes) and builds everything anew, a cell at a time. */
-  setKit(kit: Kit | null, manifest: KitManifest | null): void {
-    this.setModeler(grammarModeler(manifest), kit);
-  }
-
-  /** Takes another composer (the tools' and the tests' stand-ins), with a kit or without. */
-  setModeler(modeler: HouseModeler, kit: Kit | null): void {
-    this.modeler = modeler;
-    this.kit.setKit(kit);
+  /**
+   * Gives the packs of kit `id` their parts and manifest (null: boxes) and builds their
+   * settlements anew, a cell at a time.
+   */
+  setKit(kit: Kit | null, manifest: KitManifest | null, id = manifest?.kit ?? ''): void {
+    const k = this.kitSet(id);
+    k.asked ||= kit !== null;
+    k.modeler = grammarModeler(manifest);
+    k.library.setKit(kit);
     for (const s of this.plans.values()) {
+      if (s.kit !== k) continue;
       s.shapes.clear();
       s.revision++;
     }
@@ -397,17 +440,19 @@ export class GrownLayer {
     const cy = (box[1]! + box[3]!) / 2;
     const reach = Math.sqrt((box[2]! - cx) ** 2 + (box[3]! - cy) ** 2) + 30;
     const [ox, oy, oz] = planPoint(frame, cx, cy, z);
+    const kit = this.kitSet(pack?.kit ?? '');
     const context: HouseContext = {
       pack,
       stone: g.past.stone,
       year: g.past.presentYear,
-      kit: this.kit,
+      kit: kit.library,
       ground: groundAt,
     };
     const origin = new Vec3d(ox, oy, oz);
     const state: PlanState = {
       index,
       plan,
+      kit,
       frame,
       cx,
       cy,
@@ -423,8 +468,11 @@ export class GrownLayer {
       lanterns: null,
       covered: false,
       rooms: g.houses.flatMap((h, k) => (pack?.houses[h.type]?.interior ? [k] : [])),
-      piles: decks ? new PileWorks(decks, frame, origin, this.shell, this.group, this.kit) : null,
+      piles: decks
+        ? new PileWorks(decks, frame, origin, this.shell, this.group, this.kitSet(BOATS).library)
+        : null,
       decked: false,
+      dust: new Vector3(...PLAIN_DUST),
       far: g.piles ? PILE_RANGES.far : null,
       source: {
         plan,
@@ -432,13 +480,17 @@ export class GrownLayer {
         stone: BUILDING_STONE[g.past.stone] ?? BUILDING_STONE[RockKind.None]!,
         frame,
         ground: groundAt,
-        kit: this.kit,
+        kit: kit.library,
         ranges: this.ranges_,
         shape: (house) => this.shapeOf(state, house, context),
+        ...(g.dressing ? { drifts: driftsByHouse(g.dressing.drifts) } : {}),
       },
     };
     this.plans.set(index, state);
-    this.impostors?.setPlan(index, { plan, frame, origin: state.origin, reach });
+    // The northern kit brings its own boats; another's harbor sends for them.
+    if (decks?.boats.length && pack?.kit && pack.kit !== BOATS)
+      void this.useKit(BOATS, kitOf(PACKS[BOATS]!));
+    this.impostors?.setPlan(index, { plan, frame, origin: state.origin, reach, kit: kit.library });
   }
 
   removePlan(index: number): void {
@@ -482,9 +534,17 @@ export class GrownLayer {
     }
   }
 
-  /** The finished ground has changed under a plan: its paving is laid again. */
+  /** The dust of an earthen settlement's ground, linear (dustTone.ts). */
+  setDust(index: number, dust: readonly [number, number, number]): void {
+    this.plans.get(index)?.dust.set(...dust);
+  }
+
+  /** The finished ground has changed under a plan: its paving and its drifts are laid again. */
   groundChanged(index: number): void {
-    for (const c of this.plans.get(index)?.cells.get(Level.Paving)?.values() ?? []) stale(c);
+    const s = this.plans.get(index);
+    if (!s) return;
+    const levels = s.source.drifts ? [Level.Paving, Level.Near, Level.Mid] : [Level.Paving];
+    for (const level of levels) for (const c of s.cells.get(level)!.values()) stale(c);
   }
 
   /**
@@ -500,7 +560,7 @@ export class GrownLayer {
     if (shape) return shape;
     const record = s.plan.grown.houses[index]!;
     const state = s.ruins.get(index);
-    shape = this.modeler(state ? { ...record, state } : record, context);
+    shape = s.kit.modeler(state ? { ...record, state } : record, context);
     if (s.shapes.size >= SHAPES_KEPT) s.shapes.delete(s.shapes.keys().next().value!);
     s.shapes.set(index, shape);
     return shape;
@@ -573,7 +633,8 @@ export class GrownLayer {
     this.lightLanterns(eye);
     this.updateSmoke(eye);
     this.measure(eye, view);
-    stats.pending += queue.length + (this.impostors?.pending ?? 0) + (this.loading ? 1 : 0);
+    const loading = [...this.kits.values()].filter((k) => k.loading).length;
+    stats.pending += queue.length + (this.impostors?.pending ?? 0) + loading;
   }
 
   /** The cells of a plan within reach: kept, made, dropped, and those to build queued. */
@@ -706,8 +767,11 @@ export class GrownLayer {
         at.set(c.origin[0], c.origin[1], c.origin[2]);
         if (c.mesh) {
           placeCameraRelative(c.mesh, at, eye);
-          (c.mesh.userData.kit as KitMeshState).level = level;
+          const kit = c.mesh.userData.kit as KitMeshState;
+          kit.level = level;
+          kit.dust = s.dust;
         }
+        if (c.slot >= 0) this.slots.dust[c.slot]!.set(s.dust.x, s.dust.y, s.dust.z, 0);
         if (c.slot >= 0)
           this.slots.values[c.slot]!.set(
             at.x - eye.x,
@@ -878,15 +942,17 @@ export class GrownLayer {
           );
           const d = center.distanceTo(eye) - sphere.radius;
           const triangles = c.mesh.geometry.index!.count / 3;
-          // A cell wholly past its band, or before it, is not drawn at all.
-          c.mesh.visible = d < c.band.w && d + 2 * sphere.radius > c.band.x;
+          // A cell wholly past its band, or before it, is not drawn at all; but a far shell near the
+          // eye casts the shadows of every level, so it stays, its own pixels all let go.
+          const casts = c.mesh.castShadow && d < SHADOW_REACH * 1.4;
+          c.mesh.visible = d < c.band.w && (casts || d + 2 * sphere.radius > c.band.x);
           if (c.mesh.visible && !(view && sphereOutsideView(center, sphere.radius, view))) {
             stats.draws++;
             stats.triangles += triangles;
             stats.byLevel[c.level]! += triangles;
             stats.drawsBy[c.level]!++;
           }
-          if (c.mesh.castShadow && d < SHADOW_REACH * 1.4) {
+          if (casts) {
             stats.shadowDraws++;
             stats.shadowTriangles += triangles;
           }

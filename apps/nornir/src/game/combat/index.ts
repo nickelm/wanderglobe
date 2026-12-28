@@ -47,6 +47,7 @@ export { ABILITY_IDS, COMBAT, isStyle } from './numbers';
 export type { AbilityId, AttackId, CombatNumbers, StyleId, StyleMode } from './numbers';
 export {
   CHARGE_TRACE,
+  arrowTrace,
   charmBurst,
   CRITICAL_COLORS,
   CRITICAL_TRACE,

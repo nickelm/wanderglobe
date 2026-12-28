@@ -22,7 +22,7 @@
  * - **Shadow.** `castShadowPositionNode` moves vertices only: no air, no bands, so a level casts
  *   for the nearer level that stands in for it (grownLayer.ts).
  */
-import { DoubleSide, MeshBasicNodeMaterial, Vector4 } from 'three/webgpu';
+import { DoubleSide, MeshBasicNodeMaterial, Vector3, Vector4 } from 'three/webgpu';
 import type { Node, Object3D } from 'three/webgpu';
 import {
   abs,
@@ -67,6 +67,7 @@ import { CROWN_RECEIVE } from '../lighting/objectShadow';
 import { RAMP } from '../lighting/planetLighting';
 import type { LightAt, PlanetLighting } from '../lighting/planetLighting';
 import type { LandShading } from '../terrain/landShading';
+import { PLAIN_DUST } from './dustTone';
 import { earthSurface } from './earthMaterial';
 import type { EarthSurface } from './earthMaterial';
 import type { RoomLight } from './roomLight';
@@ -129,12 +130,15 @@ export interface KitMeshState {
   band: Vector4;
   /** The settlement's lighting level, 0..1 (shells; instances have it in their slot). */
   level: number;
+  /** An earthen settlement's dust (dustTone.ts), linear. */
+  dust?: Vector3;
 }
 
 /** A band that draws at every distance. */
 export const ALWAYS = () => new Vector4(-2, -1, 1e8, 2e8);
 
 const OPEN = ALWAYS();
+const NO_DUST = new Vector3(...PLAIN_DUST);
 const stateOf = (o: Object3D | null): KitMeshState | undefined =>
   (o?.userData as { kit?: KitMeshState } | undefined)?.kit;
 
@@ -214,6 +218,8 @@ interface Painted {
   isPane: F;
   spots: F;
   albedo: V3;
+  /** The share of it that is ground, and the normal the light falls on there; none where absent. */
+  soil?: { share: F; normal: V3 };
 }
 
 /** Rain and snow on a built surface, the light on it, its panes' own, and the air before it. */
@@ -221,7 +227,7 @@ function lightBuilt(
   L: PlanetLighting,
   weather: KitWeather | null,
   s: Surface,
-  { at, up, facing, isPane, spots, albedo: painted }: Painted,
+  { at, up, facing, isPane, spots, albedo: painted, soil }: Painted,
   room: RoomLight | null,
 ): V3 {
   const relative = positionWorld as unknown as V3;
@@ -261,7 +267,18 @@ function lightBuilt(
   const fill = albedo
     .mul(at.sunlight)
     .mul(max(least.sub(max(dot(s.normal, L.sunDirection), 0)), 0));
-  const outside = lightOn.add(fill).add(bounce) as V3;
+  let outside = lightOn.add(fill).add(bounce) as V3;
+  if (soil) {
+    const mixed = outside.toVar();
+    // Dust on the ground and against a wall's foot takes light and shadow as the ground does:
+    // lit as the wall it glowed under a low sun beside dark ground.
+    If(soil.share.greaterThan(0.01), () => {
+      const level = L.at(relative, up);
+      const lit = L.shadeDiffuse(albedo, soil.normal, relative, level, RAMP.ground);
+      mixed.assign(mix(mixed, lit, soil.share));
+    });
+    outside = mixed as unknown as V3;
+  }
   const inside = room?.shade(relative, s.normal);
   const taken = inside
     ? (outside.mul(inside.outdoors).add(albedo.mul(inside.warm)) as V3)
@@ -277,8 +294,8 @@ function shadeEarthen(
   e: Omit<EarthSurface, 'color' | 'normal' | 'uv' | 'id' | 'facing'>,
   room: RoomLight | null,
 ): V3 {
-  const at = L.at(positionWorld as unknown as V3, s.normal);
-  const { up } = at;
+  const relative = positionWorld as unknown as V3;
+  const up = normalize(L.planetPosition(relative)) as V3;
   const facing = dot(s.normal, up).toVar();
   const isPane = step(0.25, s.pane).toVar();
   const spots = blotch(s.uv, s.id.y).toVar();
@@ -290,8 +307,10 @@ function shadeEarthen(
     clamp(sooty, 0, 0.97),
   ) as V3;
   // The shadow is taken by the wall's own face, the light by the relief on it.
+  const at = L.at(relative, s.normal);
   const lit = { ...s, normal: worn.normal };
-  return lightBuilt(L, weather, lit, { at, up, facing, isPane, spots, albedo }, room);
+  const soil = { share: worn.soil, normal: normalize(mix(worn.normal, up, worn.level)) as V3 };
+  return lightBuilt(L, weather, lit, { at, up, facing, isPane, spots, albedo, soil }, room);
 }
 
 /** Per-vertex snow and the air between a vertex and the eye, into varyings. */
@@ -337,6 +356,11 @@ export function shellMaterial(
   const level = uniform(1).onObjectUpdate(
     ({ object }) => stateOf(object as Object3D | null)?.level ?? 1,
   );
+  const dust =
+    earthen &&
+    (uniform(new Vector3(...PLAIN_DUST)).onObjectUpdate(
+      ({ object }) => stateOf(object as Object3D | null)?.dust ?? NO_DUST,
+    ) as unknown as V3);
   const air = vertexAir(L, weather, ground ? 'KitGround' : earthen ? 'KitEarth' : 'KitShell');
   const local = attribute('position', 'vec3') as V3;
   m.positionNode = Fn(() => {
@@ -369,8 +393,9 @@ export function shellMaterial(
       inscatter: air.inscatter,
       transmittance: air.transmittance,
     };
-    if (vEarth && vWear) {
+    if (vEarth && vWear && dust) {
       const e = {
+        dust,
         place: vEarth.xyz as V3,
         over: vEarth.w as F,
         side: vWear.xy as V2,
@@ -434,6 +459,9 @@ const turned = (q: V4, v: V3): V3 =>
 export class KitSlots {
   readonly values = Array.from({ length: KIT_SLOT_COUNT }, () => new Vector4(0, 0, 0, -1));
   readonly node = uniformArray(this.values, 'vec4');
+  /** The dust of each cell's settlement, read by the earthen parts alone. */
+  readonly dust = Array.from({ length: KIT_SLOT_COUNT }, () => new Vector4(...PLAIN_DUST, 0));
+  readonly dustNode = uniformArray(this.dust, 'vec4');
   private readonly free = Array.from({ length: KIT_SLOT_COUNT }, (_, i) => KIT_SLOT_COUNT - 1 - i);
 
   /** A slot, hidden until its offset is set, or −1 when none is left. */
@@ -544,6 +572,12 @@ export function instanceMaterial(
   const vLocal = varying(vec4(I.local.mul(I.size.xyz), I.slot.w), 'vPartLocal') as V4;
   const vSeed = varying(vec2(state.x, 0), 'vPartSeed') as V2;
   const vOwn = earthen && (varying(normalize(sheared), 'vPartOwn') as V3);
+  const vDust =
+    earthen &&
+    (varying(
+      (slots.dustNode.element(int(max(I.iAt.w, 0))) as unknown as V4).xyz,
+      'vPartDust',
+    ) as unknown as V3);
   m.colorNode = Fn(() => {
     applyBand(band, length(positionWorld) as F);
     const normal = normalize(vNormal.xyz) as V3;
@@ -601,9 +635,10 @@ export function instanceMaterial(
       inscatter: air.inscatter,
       transmittance: air.transmittance,
     };
-    if (vOwn) {
+    if (vOwn && vDust) {
       // A part of its own has no wall over it and stands on its foot; its moss is its neglect.
       const e = {
+        dust: vDust,
         place: vLocal.xyz.add(vec3(vSeed.x.mul(23), 0, vSeed.x.mul(41))) as V3,
         over: vLocal.y.add(0.12) as F,
         side: vOwn.xz as V2,

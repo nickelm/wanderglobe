@@ -1,0 +1,149 @@
+/**
+ * The signs of what lies on a fighter (WP-2.214), drawn here in code: a curse, a slow, a stun, a
+ * wound, armor, a ward, speed. They stand in a frame with a number under each, and float over
+ * whoever one takes hold of, in place of words (Niklas, 2026-12-27).
+ */
+import type { Enchantment } from '../../game/classes';
+import type { Fighter } from '../../game/combat';
+
+export type SignId =
+  'strength' | 'dexterity' | 'sluggish' | 'slow' | 'stun' | 'bleed' | 'armor' | 'ward' | 'speed';
+
+/** A sign: its name for who points at it, its color, and its strokes in a square of 24. */
+const SIGNS: Readonly<Record<SignId, { name: string; color: string; path: string }>> = {
+  // A dumbbell, over an arrow down.
+  strength: {
+    name: 'Weakened',
+    color: '#ff8f86',
+    path: 'M3 5v8M6 3v12M18 3v12M21 5v8M6 9h12M9 18l3 3 3-3',
+  },
+  // An open hand, over an arrow down.
+  dexterity: {
+    name: 'Clumsy',
+    color: '#f2c14e',
+    path: 'M8 15V6M11 14V3M14 14V4M17 14V7M8 11l-3-2M8 15h9M9 18l3 3 3-3',
+  },
+  // An hourglass.
+  sluggish: {
+    name: 'Swings slower',
+    color: '#a7b6ff',
+    path: 'M6 3h12M6 21h12M7 3l10 18M17 3L7 21',
+  },
+  // A boot, and the ground that holds it.
+  slow: { name: 'Slowed', color: '#8fd0ff', path: 'M8 3v11l9 1v3H5V3zM3 21h18' },
+  stun: {
+    name: 'Stunned',
+    color: '#ffe08a',
+    path: 'M12 2l2.6 6.6 7 .5-5.4 4.5 1.8 6.9-6-3.8-6 3.8 1.8-6.9L2.4 9.1l7-.5z',
+  },
+  bleed: {
+    name: 'Bleeding',
+    color: '#ff7a6b',
+    path: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z',
+  },
+  // A cuirass.
+  armor: {
+    name: 'Armored',
+    color: '#7fe0f0',
+    path: 'M7 3L3 7l3 3v11h12V10l3-3-4-4c-1 3-9 3-10 0zM12 9v12',
+  },
+  // A shield.
+  ward: { name: 'Warded', color: '#c9dbff', path: 'M12 2l8 3v6c0 5-3 9-8 11-5-2-8-6-8-11V5z' },
+  // Two chevrons.
+  speed: { name: 'Faster', color: '#a8e6a0', path: 'M4 4l8 8-8 8M12 4l8 8-8 8' },
+};
+
+export interface Sign {
+  id: SignId;
+  /** What stands under it: seconds, points, a share. */
+  text: string;
+}
+
+const NS = 'http://www.w3.org/2000/svg';
+
+/** A sign's picture, `size` px a side. */
+export function signPicture(id: SignId, size: number): SVGSVGElement {
+  const { name, color, path } = SIGNS[id];
+  const svg = document.createElementNS(NS, 'svg');
+  for (const [k, v] of Object.entries({
+    viewBox: '0 0 24 24',
+    width: `${size}`,
+    height: `${size}`,
+    fill: 'none',
+    stroke: color,
+    'stroke-width': '2.4',
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    role: 'img',
+    'aria-label': name,
+  }))
+    svg.setAttribute(k, v);
+  const line = document.createElementNS(NS, 'path');
+  line.setAttribute('d', path);
+  svg.append(line);
+  return svg;
+}
+export const signColor = (id: SignId): string => SIGNS[id].color;
+
+/** The sign of a charm that is laid on a foe. */
+export const signOf = (does: Enchantment): Sign | null =>
+  does.kind === 'curse'
+    ? { id: does.attribute, text: `−${does.points}` }
+    : does.kind === 'sloth'
+      ? { id: 'sluggish', text: `−${Math.round(100 * does.share)}%` }
+      : null;
+
+/** Seconds, or minutes where there are more than one and a half. */
+const left = (s: number): string => (s > 90 ? `${Math.ceil(s / 60)}m` : `${Math.ceil(s)}`);
+
+/** All that lies on a fighter at `now`, what harms it first. */
+export function signsOn(f: Fighter, now: number): Sign[] {
+  const { charmed } = f;
+  const less = charmed.less(now);
+  const until = (id: SignId, end: number): Sign[] =>
+    end > now ? [{ id, text: left(end - now) }] : [];
+  const points = (id: 'strength' | 'dexterity'): Sign[] =>
+    less?.[id] ? [{ id, text: `−${less[id]}` }] : [];
+  return [
+    ...until('stun', f.stunUntil),
+    ...(f.slowed(now) ? until('slow', f.slowUntil) : []),
+    ...until('bleed', f.wound?.until ?? 0),
+    ...points('strength'),
+    ...points('dexterity'),
+    ...until('sluggish', f.sluggishUntil),
+    ...until('armor', charmed.armor?.until ?? 0),
+    ...(charmed.ward > now ? [{ id: 'ward' as const, text: '' }] : []),
+    ...(charmed.travel.until > now
+      ? [{ id: 'speed' as const, text: `+${Math.round(100 * (charmed.travel.speed - 1))}%` }]
+      : []),
+  ];
+}
+
+/** A row of signs in a frame, made anew when something of it changes. */
+export class SignRow {
+  readonly el = document.createElement('div');
+  private last = '';
+
+  constructor() {
+    this.el.className = 'pg-signs';
+    this.el.hidden = true;
+  }
+
+  show(signs: readonly Sign[]): void {
+    const now = signs.map((s) => `${s.id} ${s.text}`).join();
+    if (now === this.last) return;
+    this.last = now;
+    this.el.hidden = signs.length === 0;
+    this.el.replaceChildren(
+      ...signs.map(({ id, text }) => {
+        const one = document.createElement('div');
+        one.className = 'pg-sign';
+        one.title = SIGNS[id].name;
+        const under = document.createElement('span');
+        under.textContent = text;
+        one.append(signPicture(id, 18), under);
+        return one;
+      }),
+    );
+  }
+}

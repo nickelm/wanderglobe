@@ -57,6 +57,7 @@ export {
   SPELLS,
   spellsOf,
 } from './spells';
-export type { Spell, SpellId, Strike, StrikeId } from './spells';
+export type { ShotId, Spell, SpellId, Strike, StrikeId } from './spells';
+export { isShot, SHOT_IDS, SHOT_POINTS, SHOTS, shotsOf } from './shots';
 export { CHARM_IDS, CHARMS, WARDS } from './charms';
 export type { CharmId, Enchantment } from './charms';

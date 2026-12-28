@@ -19,11 +19,11 @@ const words = (weapons: WeaponTypeId[], people = 'human', on = calm) =>
 describe('a swing in words', () => {
   it('says how often and how hard, and what makes it so', () => {
     expect(words(['sword'])).toEqual({
-      swing: 'Swing 3.5 s · blow 78–116',
+      swing: '78–116 · 3.5 s',
       made: 'sword 3.6 s, quickness −0.1 s',
     });
     expect(words(['maul'], 'troll')).toEqual({
-      swing: 'Swing 5.7 s · blow 159–238',
+      swing: '159–238 · 5.7 s',
       made: 'maul 5.5 s, quickness +0.2 s',
     });
     expect(words(['sword', 'dagger'], 'alv').made).toBe('sword and dagger 3.0 s, quickness −0.2 s');
@@ -34,15 +34,15 @@ describe('a swing in words', () => {
 
   it('says what hastens it, slows it and makes it critical', () => {
     const wolf = words(['sword'], 'human', { ...calm, ...IN_SHAPE, ...SHAPE_GIFTS.wolf });
-    expect(wolf.swing).toMatch(/^Swing 2.4 s · blow 85–233 critical$/);
+    expect(wolf.swing).toMatch(/^85–233 critical · 2.4 s$/);
     expect(wolf.made).toBe('sword 3.6 s, quickness −0.1 s, haste −1.2 s');
     const bear = words(['axe', 'axe'], 'human', { ...calm, ...IN_SHAPE, ...SHAPE_GIFTS.bear });
     expect(bear).toEqual({
-      swing: 'Swing 3.7 s · blow 136–371 critical',
+      swing: '136–371 critical · 3.7 s',
       made: 'axe and axe 3.8 s, quickness −0.1 s, blow +50%',
     });
     expect(words(['sword'], 'human', { ...calm, haste: -1 / 3 })).toEqual({
-      swing: 'Swing 4.7 s · blow 78–116',
+      swing: '78–116 · 4.7 s',
       made: 'sword 3.6 s, quickness −0.1 s, slow swing +1.2 s',
     });
     expect(words(['dagger'], 'human', { ...calm, haste: 0.6 }).made).toBe(
@@ -50,7 +50,7 @@ describe('a swing in words', () => {
     );
     // A beast has teeth, and nothing of a weapon to tell.
     const bite = explainSwing({ interval: 1.8, damage: [9, 13], windup: 0.5, arc: 1 });
-    expect(swingWords(bite)).toEqual({ swing: 'Swing 1.8 s · blow 9–13', made: '' });
+    expect(swingWords(bite)).toEqual({ swing: '9–13 · 1.8 s', made: '' });
   });
 
   it('is told of a foe only while something lies on it', () => {

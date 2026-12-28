@@ -2,8 +2,14 @@
  * Lays out the pictures of the settlement report (P-065): for each recorded site a street, a
  * rooftop and a vista, their cameras found from the plan, as shots `VIEWS=biomeshots
  * BIOME_SHOTS=<file>` of the render preview draws. Env: `PATCHES` the folder of the recorded
- * sites, `SITES`, `SHOTS_OUT` the file.
+ * sites, `SITES`, `SHOTS_OUT` the file, `PACK` the style pack (medieval-north).
+ *
+ * `SET=ground` lays out instead what shows whether a settlement belongs to its ground (WP-2.210):
+ * a street, a roof, a wall's foot, a lane, a court and the settlement's edge, each at noon and
+ * in a low sun (`HOURS`, 12 and 17.2).
  */
+import { composeHouse } from '../src/world/settlements/grown/compose';
+import { houseSolids } from '../src/world/settlements/grown/solids';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { it } from 'vitest';
@@ -11,7 +17,7 @@ import { Vec3d } from '../src/core/vec3d';
 import { SettlementFrame } from '../src/world/settlements/frame';
 import { growSettlement } from '../src/world/settlements/grown';
 import { patchHeight } from '../src/world/settlements/grown/groundPatch';
-import { PACKS } from '../src/world/settlements/grown/packs';
+import { kitOf, PACKS } from '../src/world/settlements/grown/packs';
 import type { GrownPlan, House } from '../src/world/settlements/grown/types';
 import { loadSite } from './grownSites';
 
@@ -81,11 +87,191 @@ function street(plan: GrownPlan): Eye {
   return best;
 }
 
+interface Shot {
+  kind: string;
+  x: number;
+  y: number;
+  heading: number;
+  /** Over the drawn ground (m). */
+  height: number;
+  pitch: number;
+  fov: number;
+}
+
+/** The ground's own shots of a plan, by the houses' walls as a body meets them. */
+function groundShots(plan: GrownPlan, h: (x: number, y: number) => number): Shot[] {
+  const pack = PACKS[plan.grown.pack]!;
+  const { houses, doors, streets } = plan.grown;
+  const builds = houses.map((q) => composeHouse(q, pack, kitOf(pack), plan.grown.past.stone));
+  const solids = houses.flatMap((q, k) => houseSolids(q, builds[k]!));
+  const blocked = (x: number, y: number, gap: number) =>
+    solids.some((q) => {
+      const c = Math.cos(q.angle);
+      const s = Math.sin(q.angle);
+      const [dx, dy] = [x - q.x, y - q.y];
+      return (
+        q.top - q.base > 0.5 &&
+        Math.abs(dx * c + dy * s) < q.halfLength + gap &&
+        Math.abs(-dx * s + dy * c) < q.halfWidth + gap
+      );
+    });
+  const clear = (x: number, y: number, a: number, far: number) => {
+    let t = 0.4;
+    while (t < far && !blocked(x + Math.sin(a) * t, y + Math.cos(a) * t, 0.05)) t += 0.4;
+    return t;
+  };
+  const out: Shot[] = [];
+  const s = street(plan);
+  out.push({ kind: 'street', ...s, height: 1.7, pitch: -0.05, fov: 1.15 });
+  const mx = houses.reduce((a, q) => a + q.x, 0) / houses.length;
+  const my = houses.reduce((a, q) => a + q.y, 0) / houses.length;
+  // From the tallest house near the middle, over its parapet toward most of the others.
+  const roofs = houses.map((q, k) => {
+    const top = Math.max(...builds[k]!.masses.map((m) => m.y1));
+    const d = Math.hypot(q.x - mx, q.y - my);
+    return { q, m: builds[k]!.masses.find((b) => b.y1 === top)!, top, score: top * 6 - d };
+  });
+  const r = roofs.sort((a, b) => b.score - a.score)[0]!;
+  let look = { a: 0, n: -1 };
+  for (let k = 0; k < 24; k++) {
+    const a = (k * Math.PI) / 12;
+    const n = houses.filter((q) => {
+      const [dx, dy] = [q.x - r.q.x, q.y - r.q.y];
+      const ahead = dx * Math.sin(a) + dy * Math.cos(a);
+      return (
+        ahead > 12 && ahead < 110 && Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) < ahead * 0.7
+      );
+    }).length;
+    if (n > look.n) look = { a, n };
+  }
+  const [cu, cz] = [(r.m.x0 + r.m.x1) / 2, (r.m.z0 + r.m.z1) / 2];
+  const [ca, sa] = [Math.cos(r.q.angle), Math.sin(r.q.angle)];
+  const reach = Math.max(r.m.x1 - r.m.x0, r.m.z1 - r.m.z0) / 2 + 0.6;
+  const rx = r.q.x + ca * cu + sa * cz + Math.sin(look.a) * reach;
+  const ry = r.q.y + sa * cu - ca * cz + Math.cos(look.a) * reach;
+  out.push({
+    kind: 'rooftop',
+    x: rx,
+    y: ry,
+    heading: look.a,
+    height: r.q.floorZ + r.top + 1.7 - h(rx, ry),
+    pitch: -0.24,
+    fov: 1.15,
+  });
+  // A house's back or side wall with open ground before it, its foot from 2.6 m.
+  const foot = houses
+    .flatMap((q, k) => {
+      if (q.state === 'ruined' || q.state === 'burnt' || q.type === 'shed') return [];
+      const b = builds[k]!.base;
+      return [-1, 1].map((side) => {
+        const u = side > 0 ? b.x1 : b.x0;
+        const w = (b.z0 + b.z1) / 2;
+        const px = q.x + Math.cos(q.angle) * u + Math.sin(q.angle) * w;
+        const py = q.y + Math.sin(q.angle) * u - Math.cos(q.angle) * w;
+        const a = Math.atan2(Math.cos(q.angle) * side, Math.sin(q.angle) * side);
+        return { px, py, a, open: clear(px, py, a, 9), d: Math.hypot(px - mx, py - my) };
+      });
+    })
+    .sort((a, b) => b.open - b.d * 0.05 - (a.open - a.d * 0.05))[0]!;
+  const fa = foot.a + 0.75;
+  const [fx, fy] = [foot.px + Math.sin(fa) * 2.9, foot.py + Math.cos(fa) * 2.9];
+  out.push({
+    kind: 'foot',
+    x: fx,
+    y: fy,
+    heading: fa + Math.PI,
+    height: 1.4,
+    pitch: -0.36,
+    fov: 0.95,
+  });
+  // Down a lane, a little to its side.
+  let lane = { x: 0, y: 0, a: 0, score: -1 };
+  plan.streets.forEach((t, k) => {
+    const g = streets[k]!;
+    if (g.role !== 'lane' && g.role !== 'alley' && g.role !== 'street') return;
+    for (let i = 0; i + 3 < t.points.length; i += 2) {
+      const [ax, ay, bx, by] = t.points.slice(i, i + 4) as [number, number, number, number];
+      if (Math.hypot(bx - ax, by - ay) < 0.5) continue;
+      for (const way of [1, -1]) {
+        const a = Math.atan2(way * (bx - ax), way * (by - ay));
+        if (blocked(ax, ay, 0.6) || Math.hypot(ax - s.x, ay - s.y) < 15) continue;
+        const free = clear(ax, ay, a, 30);
+        const beside = [-3, 3].reduce(
+          (n, o) =>
+            n +
+            [4, 8, 12, 16].filter((f) =>
+              blocked(
+                ax + Math.sin(a) * f + Math.cos(a) * o,
+                ay + Math.cos(a) * f - Math.sin(a) * o,
+                0.8,
+              ),
+            ).length,
+          0,
+        );
+        const score = Math.min(free, 25) / 10 + beside;
+        if (score > lane.score) lane = { x: ax, y: ay, a, score };
+      }
+    }
+  });
+  out.push({
+    kind: 'lane',
+    x: lane.x,
+    y: lane.y,
+    heading: lane.a,
+    height: 1.6,
+    pitch: -0.2,
+    fov: 1.1,
+  });
+  // Into a court from over its gate, so that the lane and the court's floor show together.
+  const courts = houses.flatMap((q, k) => {
+    const c = builds[k]!.court;
+    if (!c || q.state === 'ruined' || q.state === 'burnt') return [];
+    const door = doors.find((e) => e.house === k && e.main);
+    return [{ q, c, size: (c.x1 - c.x0) * (c.z1 - c.z0), door, d: Math.hypot(q.x - mx, q.y - my) }];
+  });
+  const yard = courts.sort((a, b) => b.size - b.d * 0.3 - (a.size - a.d * 0.3))[0];
+  if (yard) {
+    const { q, c } = yard;
+    const [u, w] = [(c.x0 + c.x1) / 2, c.z1 + 3.4];
+    const x = q.x + Math.cos(q.angle) * u + Math.sin(q.angle) * w;
+    const y = q.y + Math.sin(q.angle) * u - Math.cos(q.angle) * w;
+    const a = Math.atan2(-Math.sin(q.angle), Math.cos(q.angle));
+    out.push({
+      kind: 'court',
+      x,
+      y,
+      heading: a,
+      height: q.floorZ + 3.3 - h(x, y),
+      pitch: -0.42,
+      fov: 1.15,
+    });
+  }
+  // The outermost house from the open side, the desert behind it to both sides.
+  const edge = houses
+    .map((q) => ({ q, d: Math.hypot(q.x - mx, q.y - my) }))
+    .filter((e) => e.q.state !== 'ruined')
+    .sort((a, b) => b.d - a.d)[Math.floor(houses.length * 0.12)]!.q;
+  const ea = Math.atan2(edge.x - mx, edge.y - my) + 1.15;
+  const [ex, ey] = [edge.x + Math.sin(ea) * 21, edge.y + Math.cos(ea) * 21];
+  out.push({
+    kind: 'edge',
+    x: ex,
+    y: ey,
+    heading: ea + Math.PI - 0.12,
+    height: 1.7,
+    pitch: -0.08,
+    fov: 1.15,
+  });
+  return out;
+}
+
 it('lays out the settlement report’s shots', () => {
   const shots: unknown[] = [];
+  let world = '1983';
   for (const id of (process.env.SITES ?? '').split(',').map(Number)) {
     const { input, patch, seed, radius } = loadSite(id);
-    const plan = growSettlement(input, patch, seed, PACKS['medieval-north']!);
+    world = String(seed);
+    const plan = growSettlement(input, patch, seed, PACKS[process.env.PACK ?? 'medieval-north']!);
     const frame = new SettlementFrame(plan.center, radius);
     const h = (x: number, y: number) => patchHeight(patch, x, y);
     const out: [number, number, number] = [0, 0, 0];
@@ -115,6 +301,25 @@ it('lays out the settlement report’s shots', () => {
         pose: { lat, lon, heading, pitch, height, fov },
       });
     };
+    if (process.env.SET === 'ground') {
+      for (const q of groundShots(plan, h))
+        for (const hours of (process.env.HOURS ?? '12,17.2').split(',').map(Number))
+          put(
+            `${q.kind}-${hours < 15 ? 'noon' : 'low'}`,
+            q.x,
+            q.y,
+            q.heading,
+            q.height,
+            q.pitch,
+            q.fov,
+            hours,
+          );
+      const g = plan.grown;
+      console.log(
+        `${id} ${plan.name}: ${g.houses.length} houses, ${g.streets.length} streets, ${g.props.length} props`,
+      );
+      continue;
+    }
     // The middle of the houses, and how far most of them lie.
     const hs = plan.grown.houses;
     const mx = hs.reduce((a, q) => a + q.x, 0) / hs.length;
@@ -150,5 +355,5 @@ it('lays out the settlement report’s shots', () => {
     );
   }
   mkdirSync(dirname(OUT), { recursive: true });
-  writeFileSync(OUT, `${JSON.stringify({ seed: '1983', shots }, null, 1)}\n`);
+  writeFileSync(OUT, `${JSON.stringify({ seed: world, shots }, null, 1)}\n`);
 }, 600_000);
