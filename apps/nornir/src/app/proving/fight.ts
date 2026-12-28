@@ -47,7 +47,7 @@ import type { ProvingDummy, ProvingGround } from '../../game/proving';
 import type { BodyFall } from '@nickelm/wanderglobe/body';
 import { fallHarm } from '../../game/character/controller';
 import type { PlayerCharacter } from '../../game/character/player';
-import { heldWeapons } from '../../game/items';
+import { gearSwiftness, heldSpeeds, heldWeapons } from '../../game/items';
 import type { Action } from '../input/actions';
 import { FightHud } from './fightHud';
 import type { Projector } from './fightHud';
@@ -163,7 +163,11 @@ export class ProvingFight {
     const { appearance, equipment } = character;
     const held = heldWeapons(equipment);
     const of = { ...this.of, people: appearance.people };
-    this.combat.wield(PLAYER, classSwing(held, of));
+    this.combat.wield(PLAYER, classSwing(held, of, {
+        speeds: heldSpeeds(equipment),
+        gear: gearSwiftness(equipment),
+      }),
+    );
     this.combat.endow(PLAYER, build(of).health);
     const { offHand, chest } = equipment.items;
     const worn = {

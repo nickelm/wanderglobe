@@ -7746,13 +7746,21 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Question** (WP-2.217). The bågskytt's spear needs a speed and a hold. **Built and recommended.** 5 s, between the greatsword's 4.7 and the greataxe's 5.1; by strength and dexterity in halves, as the original has its thrusting weapons. It is held and carried as a staff, and two blows in three are thrusts: no new clips. The speed is ours.
 
-**Decided** 2026-12-28. Niklas: "Yes. Spear swing speed depends on the actual weapon and the quickness". Quickness counts already, as for every weapon (D-1038). A speed of each weapon's own is still to build, in WP-2.218; until then every spear has the type's 5 s.
+**Decided** 2026-12-28. Niklas: "Yes. Spear swing speed depends on the actual weapon and the quickness". Quickness counts already, as for every weapon (D-1038). Each weapon has had a speed of its own since WP-2.218 (D-1346), and the plain spear 4.7 s in place of 5, the middle of the original's.
 
 ### D-1345 · 2026-12-28 · holds · What keeps a bågskytt from shooting
 
 **Question** (WP-2.217). Niklas: "Up close they can't fire when they are being hit by melee." What counts, and for how long? **Built and recommended.** A melee blow that hits ends a shot, however far it was drawn, and none begins for 3 s, the time casters wait. A blow that misses, is evaded or is turned by a ward, and an arrow or a spell, interrupt by the casters' chance, as before.
 
 **Decided** 2026-12-28, as recommended (Niklas: "Yes.").
+
+### D-1346 · 2026-12-28 · holds · A weapon's own speed, and what gear takes off a swing
+
+**Decision** (Niklas, 2026-12-28): "Spear swing speed depends on the actual weapon and the quickness", and "ToA bonuses affect swing speed too." Each weapon made has a speed of its own, by tenths of a second, within its type's range; one without (the starting sets, older saves) has its type's. The ranges hold nine in ten of the original's weapons of the kind, counted in the item table of OpenDAoC, the open server he named: dagger 2.2 to 3.5 s, sword 2.3 to 4.3, axe 2.7 to 4.8, mace 2.8 to 4.3, greatsword and maul 4.5 to 5.7, greataxe 4.6 to 5.7, spear 3.9 to 5.4, bow 4 to 5.9, staff 3 to 5.
+
+**The formula**, as that server has it: speed × quickness × haste × gear, each a factor of its own, never under 1.5 s; gear takes off 10% at the most. A piece of gear can carry the bonus (`stats.swiftness`, percent). Nothing is made with it yet: which finds do is for loot (phase 5).
+
+**The source.** OpenDAoC's code and data are under the GPL. We take rules and figures from them, never code or text.
 
 ## Decisions on P-067, footpaths that crisscross the land
 

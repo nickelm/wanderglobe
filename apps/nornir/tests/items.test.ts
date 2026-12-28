@@ -28,6 +28,7 @@ import {
   WEAPON_CLASSES,
   wornMaterial,
 } from '../src/game/items';
+import { WEAPONS } from '../src/game/rules';
 import { PEOPLES } from '../src/game/character/peoples';
 import type { Item, ItemRequest, Rarity, Slot } from '../src/game/items';
 
@@ -50,6 +51,17 @@ const chroma = (hex: string): number => {
 };
 
 describe('generated items', () => {
+  it('have a speed of their own when they are weapons, within their type’s', () => {
+    for (const type of ['spear', 'dagger'] as const) {
+      const made = Array.from({ length: 60 }, (_, i) => draw(`speed/${i}`, { type })!.speed!);
+      const [least, most] = WEAPONS[type].speeds;
+      expect(Math.min(...made)).toBeGreaterThanOrEqual(least);
+      expect(Math.max(...made)).toBeLessThanOrEqual(most);
+      expect(new Set(made).size, type).toBeGreaterThan(5);
+    }
+    expect(draw('speed/hat', { type: 'hat' })!.speed).toBeUndefined();
+  });
+
   it('have no part that does not go with the others', () => {
     const base = { types: ['shield'], covers: [], channels: [] } as const;
     const parts = partCatalog([
