@@ -3,6 +3,32 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-2.174b",
+      "date": "2026-12-28",
+      "name": "a late footpath near a likely start, Weikberdby",
+      "look": "Clear the world cache, build the world and jump here as soon as the map is there. The footpath to the village must be on the ground when the cover goes, and nothing may come up on the ground after that.",
+      "cam": "-65.815008,-131.050195,114.00,262.60,-8.00,60.0",
+      "clock": {
+        "day": 100,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.174b",
+      "date": "2026-12-28",
+      "name": "a late footpath on the far side of the world, Krimeikberg",
+      "look": "Jump here straight from Weikberdby. A short cover, then the footpath over the snow to the village.",
+      "cam": "52.633333,-55.421811,449.50,253.60,-8.00,60.0",
+      "clock": {
+        "day": 100,
+        "hour": 12
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.174a",
       "date": "2026-12-27",
       "name": "a road cut whose banks changed",

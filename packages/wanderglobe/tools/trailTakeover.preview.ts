@@ -7,7 +7,8 @@
  * then, and the frames and the time until nothing is pending; the room the trails take; and how far the two pictures differ. Env: `SEED` (1983), `PLACE`
  * (Kyklivets), `ALONG` (m along the nearest trail, 60), `W`, `H` (640 × 320); with `ALIGNMENTS` (a
  * whole record of `timings.preview.ts`) and `AT=lat,lon,heading` (degrees) the view stands there, the
- * world has its roads alone and takes the footpaths within `SHOWN` instead (WP-2.174b). Writes
+ * world has its roads alone and takes the footpaths within `SHOWN` instead (WP-2.174b); `SETWORLD=0` ends before the world is set
+ * again. Writes
  * `tools/out/wp2124/takeover-<seed>-<place>.json` and its pictures.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -176,12 +177,37 @@ it('trails brought into a view', async () => {
     lists += spans?.lists.count ?? 0;
     return spans;
   };
+  // The call by its parts.
+  const parts: Record<string, number> = {};
+  const listen = (name: string, on: object, key: string) => {
+    const of = on as Record<string, (...args: unknown[]) => unknown>;
+    const call = of[key]!;
+    of[key] = (...args) => {
+      const t = performance.now();
+      try {
+        return call.apply(on, args);
+      } finally {
+        parts[name] = num((parts[name] ?? 0) + performance.now() - t);
+      }
+    };
+  };
+  listen('infra', b.infra, 'addWalks');
+  listen('bridges', s.bridges, 'addPaths');
+  listen('farmland', s.terrain.currentWorld!.farmland!, 'addPaths');
+  listen('terrain', s.terrain, 'addWalks');
+  for (const k of ['forest', 'groundCover', 'grass', 'fieldBoundaries'] as const)
+    listen(k, s[k], 'dropNear');
   const walks = timed(() => s.addWalks(trails, paths || null));
   PathTables.prototype.append = take;
   const leaves = s.terrain.drawnLeaves().length;
   const walksFrames = await follow();
   const walksSettle = await settle();
   const late = await shot('late');
+  if (env.SETWORLD === '0') {
+    console.log(JSON.stringify({ paths: paths ? paths.count : 0, walks, parts, walksFrames }));
+    b.dispose();
+    return;
+  }
   const world = timed(() => {
     s.terrain.setWorld(s.terrain.currentWorld);
     s.setInfrastructure(b.infra);
@@ -202,6 +228,7 @@ it('trails brought into a view', async () => {
     usual,
     addWalks: {
       ms: walks.ms,
+      parts,
       setWorldInstead: walks.gave,
       leaves,
       frames: walksFrames,

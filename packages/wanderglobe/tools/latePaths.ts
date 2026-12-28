@@ -2,7 +2,7 @@
  * What the paths laid after the opening cost (WP-2.174b), for `timings.preview.ts` with LATE=1: two
  * visits of one world. The first opens with the roads, waits at three places as "Walk here" does,
  * each cold, takes their paths into the view and ends; the second takes the rest up from another
- * start and lays them with every worker.
+ * start and lays them with every worker, and a third opens the finished world.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { deserialize } from 'node:v8';
@@ -123,7 +123,16 @@ export async function timeLatePaths(o: {
   }
   heard.stop();
   if (o.costs) writeFileSync(o.costs, JSON.stringify(heard.costs));
-  if (o.eager) compare(whole, deserialize(readFileSync(o.eager)) as Alignments);
+  const eager = o.eager ? (deserialize(readFileSync(o.eager)) as Alignments) : whole;
+  compare(whole, eager);
+  // The finished world is stored, and opens with all its paths.
+  rest.dispose();
+  again.trails?.dispose();
+  t = performance.now();
+  const last = (await o.open())!;
+  if (last.paths) throw new Error('the finished world opened without its paths');
+  compare(last.alignments!, eager);
+  console.log(`opened whole in ${secs(performance.now() - t)}`);
 }
 
 /** Throws where two records differ in anything but their clocks. */
