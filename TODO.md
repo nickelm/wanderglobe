@@ -556,6 +556,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [ ] **WP-3.6** the history on by default: built 2026-12-28 on the branch, awaiting sign-off (`docs/history/on-by-default.md`; D-1337 and D-1338 open).
 - [ ] **P-073** three realms in the history, and the order of phase 3's remaining packages: written 2026-12-28 with D-1339, two questions for Niklas.
 - [ ] A road in a cut meets a small stream with no bridge or ford: the stream's protected strip keeps its natural height and stands across the road as a bank 2.6 m high (seed 1983 with its history, 43.579574, −159.544081, between Kespre and Shrumunk; found by `roadWalk.preview.ts`). For the world track.
+- [ ] The headless ground (`tileGround`, read by workers and tools) differs from the drawn ground by 4 to 15 cm at 4 of 4,005 points on a steep slope of seed 1983 (tiles 3/12/1426/367 and 1427/367, −51.690, −162.102), against the centimeter of D-079; the renderer's own source agrees there. Found on lavapipe when the _walk_ path moved (WP-3.6). `worldQuery.test.ts` keeps the old route. For the world track.
 - [ ] **P-071** languages you know: written 2026-12-28, three questions for Niklas.
 - [x] **D-1168** slower lives for adventurers: decided 2026-12-27, built at the start of WP-3.9.
 - [x] **D-1169** six smaller rules of the population: kept, 2026-12-27.
