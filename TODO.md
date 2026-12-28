@@ -381,6 +381,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.175: `claude/vigilant-bohr-26kl2c`, a spare for the paths laid after the start (P-058), 2026-12-25.
 - D-1227 to D-1231: `claude/vigilant-bohr-26kl2c`, spares for the dense footpaths (P-067), 2026-12-25.
 - WP-2.212: `ccr-53dac411-bt2g4y`, a spare for the building styles (P-069), 2026-12-26.
+- D-1356 to D-1358: `ccr-53dac411-bt2g4y`, the earthen towns' layout (WP-2.210), 2026-12-28.
 - WP-2.219, D-1355: `claude/dazzling-bohr-upjos0`, the strengthening spells (P-066, part F), 2026-12-28.
 
 ## Known Gaps
