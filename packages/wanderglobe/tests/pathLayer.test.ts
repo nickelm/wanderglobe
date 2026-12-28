@@ -231,6 +231,7 @@ describe('a part of the paths', () => {
     expect(part.count).toBe(ROADS + laid.length);
     expect(isWhole(part, TASKS)).toBe(false);
     expect(isWhole(part, roadTasks)).toBe(false);
+    expect(paths.report()).toContain(`${laid.length} of 12 footpaths and game trails laid`);
     // Nor are the roads with one broken off, or a record in another order.
     const lack = packAlignments(roadTasks.slice(1).map(linkAlone), R, { ms: 0, tiles: 0 });
     expect(isWhole(lack, roadTasks)).toBe(false);

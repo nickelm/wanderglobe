@@ -50,6 +50,7 @@ function stage(o: { mode?: string; laid?: boolean; total?: number } = {}) {
     edge: () => s.edge,
     laidSince: (from: number) => ({ count: paths.done - from }) as Alignments,
     unlaid: () => Array.from({ length: paths.total - paths.done }, () => ({}) as LinkTask),
+    seen: { waits: [] as number[], takeovers: [] as number[] },
     dispose: vi.fn(),
   };
   const trails = {
@@ -96,7 +97,7 @@ function stage(o: { mode?: string; laid?: boolean; total?: number } = {}) {
 
 describe('a place the player goes to', () => {
   it('is covered until its paths are laid, and they come in one takeover', async () => {
-    const { s, f, stand, arrive } = stage();
+    const { s, f, paths, stand, arrive } = stage();
     await f.ready;
     stand(0);
     expect(s.lines).toEqual(['Laying the paths…']);
@@ -107,6 +108,7 @@ describe('a place the player goes to', () => {
     stand(5);
     expect(s.takes).toHaveLength(1);
     expect(f.lastCut.paths).toBe(7);
+    expect([paths.seen.waits.length, paths.seen.takeovers.length]).toEqual([1, 1]);
     // The first frames after it are covered too.
     expect(f.covered).toBe(true);
     for (let i = 0; i < 4; i++) stand(5);

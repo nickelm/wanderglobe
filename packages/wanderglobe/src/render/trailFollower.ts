@@ -279,6 +279,7 @@ export class TrailFollower {
       this.restUntil = this.now() + REST;
     }
     a.frames = 0;
+    if (a.covered) this.paths!.seen.waits.push(this.now() - a.since);
     // The free camera has flown on.
     this.show(at);
     if (a.covered) this.tidy();
@@ -321,6 +322,7 @@ export class TrailFollower {
     this.lastCut.trails = add.length;
     this.lastCut.paths = paths?.count ?? 0;
     this.lastCut.ms = performance.now() - t;
+    if (paths) this.paths!.seen.takeovers.push(this.lastCut.ms);
   }
 
   /** Ends the laying with its world; the next one's follower takes the frames over. */

@@ -90,6 +90,8 @@ export class PathLayer {
   readonly shown: Alignments[] = [];
   /** Wall time with something being laid (ms), and the time of the main thread's own part of it. */
   readonly spent = { ms: 0, main: 0 };
+  /** What the player saw of it, for the report (ms): the waits under the cover and the view's takeovers. */
+  readonly seen = { waits: [] as number[], takeovers: [] as number[] };
   /**
    * Stores the finished world; null before the last path is laid, once it is stored and where
    * nothing is. It copies the whole world on the main thread, so the host calls it while the map is
@@ -116,7 +118,6 @@ export class PathLayer {
   private lanes = 0;
   private gear: Gear | null = null;
   private packed: Alignments | null = null;
-  private part: { count: number; al: Alignments } | null = null;
   private readonly ground: ReturnType<typeof tileCache<TileGround>>;
   private idlers: (() => void)[] = [];
   /** The paths given up. */
@@ -165,6 +166,19 @@ export class PathLayer {
     return [this.o.roads, ...this.shown];
   }
 
+  /** How the laying stands, as lines under the build's timings. */
+  report(): string {
+    const s = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+    const { waits, takeovers } = this.seen;
+    const spent = this.spent.ms + (this.since > 0 ? performance.now() - this.since : 0);
+    return [
+      `After the opening: ${this.done} of ${this.count} footpaths and game trails laid`,
+      `  time with some being laid: ${s(spent)}; the main thread's part, without tiles: ${s(this.spent.main)}`,
+      `  waits under the cover: ${waits.map(s).join(', ') || 'none'}`,
+      `  taken into the view ${takeovers.length} times, ${Math.max(0, ...takeovers).toFixed(0)} ms at most`,
+    ].join('\n');
+  }
+
   /** Whether paths are still to be laid. */
   get busy(): boolean {
     return !this.over && this.laid.size + this.given < this.paths.length;
@@ -178,15 +192,12 @@ export class PathLayer {
     if (!this.packed && !this.over && this.laid.size === this.paths.length) this.complete();
   }
 
-  /** The roads and the paths laid so far: no world's record, but what a trail may be laid by. */
+  /**
+   * The roads and the paths laid so far, packed anew for each caller: no world's record, but what a
+   * trail may be laid by.
+   */
   get partial(): Alignments {
-    if (this.packed) return this.packed;
-    if (this.part?.count !== this.laid.size)
-      this.part = {
-        count: this.laid.size,
-        al: joinAlignments(this.o.roads, this.pack([...this.links.values()])),
-      };
-    return this.part.al;
+    return this.packed ?? joinAlignments(this.o.roads, this.pack([...this.links.values()]));
   }
 
   /** The workers that lay what nobody waits for; what is waited for has every one. */
@@ -498,12 +509,11 @@ export class PathLayer {
   }
 
   private complete(): void {
-    this.packed = joinAlignments(this.o.roads, this.pack([...this.links.values()]));
+    this.packed = this.partial;
     this.packed.ms = this.o.roads.ms + this.spent.ms;
     this.packed.tiles = this.o.roads.tiles + this.ground.synthesized();
     this.links.clear();
     this.tilesOf.clear();
-    this.part = null;
     this.finish(this.packed);
   }
 }

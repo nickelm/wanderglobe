@@ -448,7 +448,15 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   let lastBerms: readonly BermEdit[] | null = null;
   const recordTimings = (title: string, { mark }: Terrain, phases: TimingPhase[]) => {
     const text = (mark ? `${riverLine(mark)}\n` : '') + formatTimingReport(timingReport(phases));
-    options.onTimings?.({ title, text, phases });
+    const layer = paths;
+    // What is laid after the opening is told as it stands when the report is read.
+    options.onTimings?.({
+      title,
+      phases,
+      get text() {
+        return layer ? `${text}\n\n${layer.report()}` : text;
+      },
+    });
     console.info(`${title}\n${text}`);
   };
 

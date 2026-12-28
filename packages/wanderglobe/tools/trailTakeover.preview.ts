@@ -5,15 +5,25 @@
  * (`terrain.setWorld`), the way there was before. For each the call's time, the main thread's time in
  * the `FRAMES` (50) frames after it at the app's own build budget, with what stands near the eye
  * then, and the frames and the time until nothing is pending; the room the trails take; and how far the two pictures differ. Env: `SEED` (1983), `PLACE`
- * (Kyklivets), `ALONG` (m along the nearest trail, 60), `W`, `H` (640 × 320). Writes
+ * (Kyklivets), `ALONG` (m along the nearest trail, 60), `W`, `H` (640 × 320); with `ALIGNMENTS` (a
+ * whole record of `timings.preview.ts`) and `AT=lat,lon,heading` (degrees) the view stands there, the
+ * world has its roads alone and takes the footpaths within `SHOWN` instead (WP-2.174b). Writes
  * `tools/out/wp2124/takeover-<seed>-<place>.json` and its pictures.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { deserialize } from 'node:v8';
 import { it } from 'vitest';
-import { DEG } from '../src/core/units';
+import { latLonToDirection } from '../src/core/coords';
+import { DEG, KM } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
-import { PathTables } from '../src/render/world/infra/pathTables';
+import { SHOWN } from '../src/render/trailFollower';
+import { PathTables, roomForPaths } from '../src/render/world/infra/pathTables';
+import { pickLinks } from '../src/world/networks/alignments';
+import type { Alignments } from '../src/world/networks/alignments';
+import { NETWORK } from '../src/world/networks/link';
+import { linkTasks } from '../src/world/networks/tasks';
+import { taskOff } from '../src/world/networks/tileHeights';
 import { SettlementFrame } from '../src/world/settlements/frame';
 import { trailDrawn } from '../src/world/walk';
 import { testGpu } from '../tests/gpu/device';
@@ -29,24 +39,49 @@ const num = (v: number, d = 1) => Number(v.toFixed(d));
 
 it('trails brought into a view', async () => {
   mkdirSync(OUT, { recursive: true });
-  const near = await trailsAt(SEED, PLACE);
-  const trails = near.trails.filter(trailDrawn);
+  const spot = env.AT?.split(',').map((v) => Number(v) * DEG);
+  const whole = env.ALIGNMENTS && (deserialize(readFileSync(env.ALIGNMENTS)) as Alignments);
+  const near = whole ? null : await trailsAt(SEED, PLACE);
+  const trails = near?.trails.filter(trailDrawn) ?? [];
+  const links = whole ? Array.from({ length: whole.count }, (_, k) => k) : [];
+  const roads =
+    whole &&
+    pickLinks(
+      whole,
+      links.filter((k) => whole.network[k] === NETWORK.Road),
+    );
   const gpu = (await testGpu())!;
   const [width, height] = [Number(env.W ?? 640), Number(env.H ?? 320)];
-  const b = await benchScene(gpu, { seed: SEED, width, height, alignments: near.alignments });
+  const b = await benchScene(gpu, {
+    seed: SEED,
+    width,
+    height,
+    alignments: near?.alignments ?? (roads as Alignments),
+    pathRoom: whole ? roomForPaths(15_000 * KM) : null,
+  });
   const s = b.scene;
   const R = b.params.radius;
   // At the foot of the first trail, looking up along it.
-  const line = trails[0]!.points;
+  const line = trails[0]?.points ?? new Float64Array(0);
   const at = (i: number) => new Vec3d(line[i * 3]!, line[i * 3 + 1]!, line[i * 3 + 2]!);
   let from = 0;
-  for (let run = 0; run < Number(env.ALONG ?? 60); from++)
-    run += at(from).distanceTo(at(from + 1)) * R;
-  const eye = at(from);
-  const plane = new SettlementFrame([eye.x, eye.y, eye.z], R);
-  const ahead = at(from + 2);
-  const [x, y] = plane.toPlane(ahead.x, ahead.y, ahead.z);
-  const heading = Math.atan2(x, y);
+  if (!spot)
+    for (let run = 0; run < Number(env.ALONG ?? 60); from++)
+      run += at(from).distanceTo(at(from + 1)) * R;
+  const eye = spot ? latLonToDirection(spot[0]!, spot[1]!) : at(from);
+  let heading = spot?.[2] ?? 0;
+  if (!spot) {
+    const plane = new SettlementFrame([eye.x, eye.y, eye.z], R);
+    const ahead = at(from + 2);
+    heading = Math.atan2(...plane.toPlane(ahead.x, ahead.y, ahead.z));
+  }
+  const tasks = whole ? linkTasks(b.built.graph, R, { paths: true }) : [];
+  const paths =
+    whole &&
+    pickLinks(
+      whole,
+      links.filter((k) => whole.network[k] === NETWORK.Path && taskOff(tasks[k]!, eye, R) <= SHOWN),
+    );
   s.cameraMode = 'observer';
   s.volumetrics.skipWarmUp();
   b.setTime(benchTime(b, Math.atan2(eye.x, eye.z), 11));
@@ -141,7 +176,7 @@ it('trails brought into a view', async () => {
     lists += spans?.lists.count ?? 0;
     return spans;
   };
-  const walks = timed(() => s.addWalks(trails));
+  const walks = timed(() => s.addWalks(trails, paths || null));
   PathTables.prototype.append = take;
   const leaves = s.terrain.drawnLeaves().length;
   const walksFrames = await follow();
@@ -160,6 +195,7 @@ it('trails brought into a view', async () => {
   const report = {
     place: PLACE,
     trails: trails.length,
+    paths: paths ? paths.count : 0,
     segments: b.infra.pathSegments.count - segments,
     lists,
     first,
