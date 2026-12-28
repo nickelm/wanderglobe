@@ -471,9 +471,9 @@ export class Wolves {
           if (w.leader) this.rout(pack, w);
           else pack.fallen++;
         }
-        const stunned = w.state !== 'dead' && w.fighter.stunned(this.combat.time);
-        if (stunned) {
-          w.bestAt = now;
+        const out = w.state !== 'dead' && w.fighter.out(this.combat.time) !== null;
+        if (out || w.fighter.rooted(this.combat.time)) w.bestAt = now;
+        if (out) {
           this.drive(w, 0, 0, 0, dt);
         } else
           switch (w.state) {

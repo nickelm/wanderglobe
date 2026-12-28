@@ -93,13 +93,14 @@ import {
   weaponSeconds,
 } from '../rules';
 import type { Avoided, Guard, SwingAccount, SwingSpec } from '../rules';
-import { CARES, LEVELS, PLAIN, SICKNESS } from '../classes';
+import { CARES, HOLDS, LEVELS, PLAIN, SICKNESS } from '../classes';
 import type { Care, ClassId, LineStyle, LineStyleId, Spell, SpellId } from '../classes';
 import { Casting } from './casting';
 import type { Cast } from './casting';
 import { spread } from './heals';
 import { holding } from './strengths';
 import { Charmed, Charms } from './charms';
+import { Held, Holds } from './holds';
 import { refusalText } from './events';
 import type {
   ChargeEnd,
@@ -158,6 +159,8 @@ export interface FighterSpec {
   styles?: readonly LineStyle[];
   /** The rank it has of _Charge_, the run that nothing holds (WP-2.205); none if left out. */
   surge?: number;
+  /** Whether it can break free of what holds it (WP-2.222). */
+  breaksFree?: boolean;
   /** The spells it has, the most of its mana, and whether it has _Quick Cast_ (WP-2.206). */
   spells?: readonly Spell[];
   mana?: number;
@@ -246,9 +249,12 @@ export class Fighter {
   defended: { how: 'block' | 'parry' | 'evade'; from: string } | null = null;
   /** The line's style that landed with its last swing, and on whom: it opens what follows it. */
   landed: { style: LineStyleId; on: string } | null = null;
-  /** Stunned until then (s), and not again before `stunSafe`. */
-  stunUntil = -Infinity;
-  stunSafe = -Infinity;
+  /** Its sleep, root and stun, and what it is immune to (WP-2.222). */
+  readonly holds = new Held();
+  /** When it may break free again (s). */
+  freeAt = -Infinity;
+  /** Whom it put to sleep last: it does not swing at that one unasked while it sleeps. */
+  spares: string | null = null;
   /** The wound it bleeds from. */
   wound: { by: string; points: number; at: number; until: number } | null = null;
   /** A style has made its swing the longer by this share, until `sluggishUntil` (s). */
@@ -325,14 +331,18 @@ export class Fighter {
     return now < this.slowUntil && !this.unstoppable;
   }
 
-  /** Whether it is stunned now. */
-  stunned(now: number): boolean {
-    return now < this.stunUntil;
+  /** Why it can do nothing at all now, or null. */
+  out(now: number): 'stunned' | 'asleep' | null {
+    return this.holds.on('stun', now) ? 'stunned' : this.holds.on('sleep', now) ? 'asleep' : null;
   }
 
-  /** The share of its speed it moves at: under 1 while slowed, none while stunned, over 1 in _Charge_ or by a chant. */
+  rooted(now: number): boolean {
+    return this.holds.on('root', now);
+  }
+
+  /** The share of its speed it moves at: under 1 while slowed, none while held, over 1 in _Charge_ or by a chant. */
   speedFactor(now: number): number {
-    if (this.stunned(now)) return 0;
+    if (this.out(now) || this.rooted(now)) return 0;
     if (this.surging !== null) return COMBAT.surge.speed;
     if (this.slowed(now)) return this.slowFactor;
     return now < this.charmed.travel.until ? this.charmed.travel.speed : 1;
@@ -408,6 +418,7 @@ export class Combat {
   private readonly luck: Rng | null;
   private readonly casting: Casting;
   private readonly charms: Charms;
+  private readonly holds: Holds;
   private readonly blows: Blow[] = [];
   private events: CombatEvent[] = [];
 
@@ -437,7 +448,11 @@ export class Combat {
           this.revive(to.id, { ...raises!, by: from.id, spell: id }),
         heals: (from, to, spell, draw) => this.heals(from, to, spell, draw),
         holds: (f, spell, friend) => this.holdRefusal(f, spell, friend),
-        enchants: (from, to, spell) => this.charms.lay(from, to, spell),
+        enchants: (from, to, spell) => {
+          if (spell.does?.kind === 'hold') this.holds.lay(from, to, spell);
+          else if (spell.does?.kind === 'wake') this.wakes(from, to, spell);
+          else this.charms.lay(from, to, spell);
+        },
         sings: (f, spell) => this.charms.sings(f, spell),
       },
       this.rolls.fork('cast'),
@@ -455,6 +470,26 @@ export class Combat {
         this.fought(by, f);
         this.anger(f, by, this.n.anger.curse);
         if (f.spec.retaliates && f.target === null) this.setTarget(f, by.id, 'retaliate');
+        // A curse wakes a monster, and not a person: the original's rule.
+        if (f.spec.class === undefined) this.holds.end(f, 'sleep', 'broken');
+      },
+    });
+    this.holds = new Holds({
+      get time() {
+        return time();
+      },
+      n: this.n,
+      emit: (e) => this.emit(e),
+      provoked: (f, by) => {
+        this.fought(by, f);
+        this.anger(f, by, this.n.anger.curse);
+        if (f.spec.retaliates && f.target === null) this.setTarget(f, by.id, 'retaliate');
+        this.casting.struck(f, by);
+      },
+      drops: (f) => {
+        this.interrupt((b) => b.from === f);
+        this.casting.stop(f, 'stunned');
+        this.hold(f, null, 'opening');
       },
     });
   }
@@ -571,6 +606,56 @@ export class Combat {
   /** How much concentration a fighter uses. */
   holding(id: string): number {
     return holding(id, this.fighters.values());
+  }
+
+  // --- Sleep, root and stun (WP-2.222) -------------------------------------------------------
+
+  /** How long a spell's hold would last on a fighter now (s): 0 where it would not take. */
+  wouldHold(id: string, { does }: Spell): number {
+    return does?.kind === 'hold' ? this.holds.takes(this.get(id), does.hold, does.lasts) : 0;
+  }
+
+  /** A friend is awake again. */
+  private wakes(from: Fighter, to: Fighter, spell: Spell): void {
+    if (!this.holds.end(to, 'sleep', 'woken')) return;
+    const both = { time: this.time, id: from.id, target: to.id };
+    this.emit({ type: 'enchant', ...both, spell: spell.id, does: spell.does!, on: true });
+  }
+
+  /** Why a fighter may not break free now, or null. */
+  checkFree(id: string): Refusal | null {
+    const f = this.get(id);
+    const { time } = this;
+    if (f.dead) return { reason: 'dead' };
+    if (!f.spec.breaksFree) return { reason: 'notLearned' };
+    const wait = f.freeAt - time;
+    if (wait > EPS) return { reason: 'cooldown', value: wait };
+    const hampered =
+      f.slowed(time) ||
+      f.wound !== null ||
+      time < f.sluggishUntil ||
+      Object.values(f.charmed.curses).some((c) => time < c.until);
+    return f.out(time) || f.rooted(time) || hampered ? null : { reason: 'free' };
+  }
+
+  /** Breaks free of every hold, slow, curse and wound at once, asleep or stunned too. */
+  breakFree(id: string): boolean {
+    const f = this.get(id);
+    const r = this.checkFree(id);
+    if (r) return this.refuse(f, 'breakFree', r);
+    f.freeAt = this.time + this.n.free.waits;
+    for (const hold of HOLDS) this.holds.end(f, hold, 'freed');
+    if (f.slowUntil > this.time) {
+      f.slowUntil = -Infinity;
+      f.slowFactor = 1;
+      this.emit({ type: 'slowEnd', time: this.time, id });
+    }
+    f.wound = null;
+    f.sluggish = 0;
+    f.sluggishUntil = -Infinity;
+    f.charmed.uncurse();
+    this.emit({ type: 'free', time: this.time, id });
+    return true;
   }
 
   // --- Spells (WP-2.206) ---------------------------------------------------------------------
@@ -813,6 +898,8 @@ export class Combat {
     const f = this.get(id);
     if (target === id || !this.fighters.has(target)) return false;
     if (f.dead) return this.refuse(f, 'select', { reason: 'dead' });
+    // To choose the sleeper again is to ask for the blow.
+    f.spares = null;
     this.setTarget(f, target, 'click');
     return true;
   }
@@ -850,7 +937,7 @@ export class Combat {
   /** Who cares so for `friend`, awake and within `reach` m of it. */
   private carer(care: Care, friend: Fighter, reach: number): Fighter | null {
     for (const g of this.fighters.values())
-      if (g.cares[care] === friend.id && !g.dead && !g.stunned(this.time))
+      if (g.cares[care] === friend.id && !g.dead && !g.out(this.time))
         if (this.distance(g, friend) <= reach) return g;
     return null;
   }
@@ -859,7 +946,8 @@ export class Combat {
   checkCare(id: string, care: Care, friend: string | null): Refusal | null {
     const f = this.get(id);
     if (f.dead) return { reason: 'dead' };
-    if (f.stunned(this.time)) return { reason: 'stunned' };
+    const out = f.out(this.time);
+    if (out) return { reason: out };
     if (!f.spec.cares?.[care]) return { reason: 'notLearned' };
     const g = friend === null ? undefined : this.fighters.get(friend);
     if (!g || g === f || g.dead || this.hostile(f, g)) return { reason: 'noFriend' };
@@ -952,7 +1040,8 @@ export class Combat {
     const f = this.get(id);
     const a = this.n.abilities[ability];
     if (f.dead) return { reason: 'dead' };
-    if (f.stunned(this.time)) return { reason: 'stunned' };
+    const out = f.out(this.time);
+    if (out) return { reason: out };
     if (this.withSwing(ability)) {
       if (f.held === ability) return null;
       return this.vigorRefusal(f, ability);
@@ -1040,7 +1129,8 @@ export class Combat {
   checkStyle(id: string, style: LineStyleId): Refusal | null {
     const f = this.get(id);
     if (f.dead) return { reason: 'dead' };
-    if (f.stunned(this.time)) return { reason: 'stunned' };
+    const out = f.out(this.time);
+    if (out) return { reason: out };
     if (f.held === style) return null;
     if (f.target === null) return { reason: 'noTarget' };
     const s = this.lineStyle(f, style);
@@ -1068,7 +1158,8 @@ export class Combat {
   checkSurge(id: string): Refusal | null {
     const f = this.get(id);
     if (f.dead) return { reason: 'dead' };
-    if (f.stunned(this.time)) return { reason: 'stunned' };
+    const out = f.out(this.time);
+    if (out) return { reason: out };
     if (!f.spec.surge) return { reason: 'notLearned' };
     if (f.speedFactor(this.time) === 0) return { reason: 'held' };
     const wait = f.surgeAt - this.time;
@@ -1110,8 +1201,10 @@ export class Combat {
     const f = this.get(id);
     const { arc, range } = this.n.charge;
     if (f.dead) return { reason: 'dead' };
-    if (f.stunned(this.time)) return { reason: 'stunned' };
+    const out = f.out(this.time);
+    if (out) return { reason: out };
     if (f.charges <= 0 || f.charging) return { reason: 'noCharge' };
+    if (f.rooted(this.time)) return { reason: 'held' };
     const r = this.attackRefusal(f, arc, range[1]);
     if (r) return r;
     const dist = this.distance(f, this.get(f.target!));
@@ -1140,7 +1233,7 @@ export class Combat {
   swingState(id: string): SwingState {
     const f = this.get(id);
     if (f.dead) return 'dead';
-    if (f.target === null || this.shoots(f)) return 'none';
+    if (f.target === null || this.shoots(f) || this.sparing(f)) return 'none';
     const s = this.swingOf(f);
     const r = this.attackRefusal(f, s.arc, s.reach ?? this.n.melee.reach);
     if (!r) return 'swinging';
@@ -1209,7 +1302,9 @@ export class Combat {
     f.slowUntil = -Infinity;
     f.slowFactor = 1;
     this.clean(f);
-    f.stunSafe = -Infinity;
+    f.holds.clear(true);
+    f.freeAt = -Infinity;
+    f.spares = null;
     f.heal = null;
     f.lastFight = -Infinity;
     f.unseenSince = null;
@@ -1264,10 +1359,7 @@ export class Combat {
       }
       this.bleed(f, now);
       if (f.dead) continue;
-      if (f.stunUntil > -Infinity && now >= f.stunUntil) {
-        f.stunUntil = -Infinity;
-        this.emit({ type: 'stunEnd', time: now, id: f.id });
-      }
+      this.holds.step(f);
       if (f.charging && now > f.charging.until + EPS) this.stopCharge(f, 'time');
       if (f.surging !== null && now >= f.surging - EPS) this.stopSurge(f);
       // In combat or out of it, and what each regenerates.
@@ -1290,7 +1382,8 @@ export class Combat {
     for (const f of this.fighters.values()) if (!f.dead) this.casting.step(f);
     // Auto-attacks, after the targets are settled.
     for (const f of this.fighters.values()) {
-      if (f.dead || f.target === null || f.casting || f.stunned(now) || this.shoots(f)) continue;
+      if (f.dead || f.target === null || f.casting || f.out(now) || this.shoots(f)) continue;
+      if (this.sparing(f)) continue;
       if (now + EPS < f.swingAt) continue;
       const s = this.swingOf(f);
       if (this.attackRefusal(f, s.arc, s.reach ?? this.n.melee.reach)) continue;
@@ -1336,6 +1429,12 @@ export class Combat {
     if (dist > reach) return { reason: 'range', value: dist };
     if (this.offFacing(f, t) > arc / 2 + EPS) return { reason: 'facing' };
     return null;
+  }
+
+  /** Whether its target sleeps by its own spell, and no style is asked for that would wake it. */
+  private sparing(f: Fighter): boolean {
+    if (f.target === null || f.spares !== f.target || f.held !== null) return false;
+    return this.get(f.target).holds.on('sleep', this.time);
   }
 
   /** Whether it has a bow in its hands and shots for it: it swings at nobody then. */
@@ -1512,6 +1611,8 @@ export class Combat {
     this.fought(from, to);
     if (to.spec.retaliates && to.target === null) this.setTarget(to, from.id, 'retaliate');
     const avoided = this.avoided(b);
+    // It has not defended itself, and is awake now, whatever comes of the blow.
+    this.holds.end(to, 'sleep', 'broken');
     if (avoided) {
       if (style) from.vigor = Math.max(0, from.vigor - style.vigor);
       if (avoided !== 'missed') to.defended = { how: ANSWERS[avoided], from: from.id };
@@ -1626,7 +1727,7 @@ export class Combat {
     const guard = clumsy ? { ...own, dexterity: Math.max(0, (own.dexterity ?? 50) - clumsy) } : own;
     const falls = (chance: number) => chance > 0 && luck.nextFloat() < chance;
     const { made } = swing;
-    if (to.stunned(this.time)) return falls(DEFENSE.miss) ? 'missed' : null;
+    if (to.out(this.time)) return falls(DEFENSE.miss) ? 'missed' : null;
     const before = this.offFacing(to, from) <= DEFENSE.arc / 2 + EPS;
     // An arrow is neither evaded nor parried: a shield alone stops it.
     if (!shot && !to.unguarded && (before || guard.evadesAround))
@@ -1674,15 +1775,11 @@ export class Combat {
         break;
       case 'stun': {
         if (!this.stunnable(to)) {
-          this.emit({ type: 'immune', ...both, ability, hit: true, stun: true });
+          this.emit({ type: 'immune', ...both, ability, hit: true, hold: 'stun' });
           break;
         }
-        to.stunUntil = now + does.lasts;
-        to.stunSafe = to.stunUntil + this.n.styles.stunAgain * does.lasts;
-        this.interrupt((b) => b.from === to);
-        this.casting.stop(to, 'stunned');
-        this.hold(to, null, 'opening');
-        this.emit({ type: 'stun', ...both, duration: does.lasts });
+        to.holds.safe.stun = now + (1 + this.n.styles.stunAgain) * does.lasts;
+        this.holds.hold(from, to, 'stun', does.lasts, false);
         break;
       }
       case 'bleed': {
@@ -1704,7 +1801,7 @@ export class Combat {
 
   /** Whether a stun would take: not in a charge, nor so soon after another. */
   private stunnable(f: Fighter): boolean {
-    return !f.unstoppable && this.time >= f.stunSafe;
+    return !f.unstoppable && this.time >= f.holds.safe.stun && !f.holds.on('stun', this.time);
   }
 
   /** A wound's ticks that are due. */
@@ -1728,7 +1825,8 @@ export class Combat {
     f.charmed.clear();
     f.wound = f.landed = f.defended = null;
     f.sluggish = 0;
-    f.sluggishUntil = f.stunUntil = -Infinity;
+    f.sluggishUntil = -Infinity;
+    f.holds.clear(false);
   }
 
   /**
@@ -1767,6 +1865,7 @@ export class Combat {
     to.health = Math.max(0, to.health - amount);
     const angers = by === null ? undefined : this.fighters.get(by);
     if (angers) this.anger(to, angers, amount);
+    if (by !== null) this.holds.hurt(to);
     if (by !== null && ability)
       this.emit({
         type: 'hit',

@@ -49,9 +49,13 @@ export class Charmed {
     return more ? { factor: (own?.factor ?? 0) + more, absorbs: own?.absorbs ?? 0 } : own;
   }
 
-  clear(): void {
+  uncurse(): void {
     this.curses.strength = { points: 0, until: -Infinity };
     this.curses.dexterity = { points: 0, until: -Infinity };
+  }
+
+  clear(): void {
+    this.uncurse();
     this.armor = this.chant = null;
     this.strengths.drop(() => true);
     this.ward = this.travel.until = -Infinity;
@@ -224,11 +228,13 @@ export class Charms {
 
 /** What an interface offers in one place of its bar: the curses, one's own armor and ward, the chant for the road. */
 export const CHARM_SLOTS = ['curse', 'ward', 'travel'] as const;
-/** All but what strengthens, which has places of its own (`strengths.ts`). */
-type Lone = Exclude<Enchantment, { kind: 'strengthen' }>;
+/** All but what strengthens and what holds, which have places of their own (`strengths.ts`, `holds.ts`). */
+type Lone = Exclude<Enchantment, { kind: 'strengthen' | 'hold' | 'wake' }>;
+export const isCharm = (does: Enchantment | undefined): does is Lone =>
+  does !== undefined && does.kind in SLOT_OF;
 export type CharmSlot = (typeof CHARM_SLOTS)[number];
 
-const SLOT_OF: Readonly<Record<Exclude<Enchantment['kind'], 'strengthen'>, CharmSlot>> = {
+const SLOT_OF: Readonly<Record<Lone['kind'], CharmSlot>> = {
   curse: 'curse',
   sloth: 'curse',
   armor: 'ward',
@@ -267,9 +273,7 @@ export function charmOffered(
   slot: CharmSlot,
   now: number,
 ): Spell | null {
-  const all = (f.spec.spells ?? []).filter(
-    (s) => s.does && s.does.kind !== 'strengthen' && SLOT_OF[s.does.kind] === slot,
-  );
+  const all = (f.spec.spells ?? []).filter((s) => isCharm(s.does) && SLOT_OF[s.does.kind] === slot);
   const until = (s: Spell) => Math.max(now, charmUntil(s.own ? f : target, s.does as Lone));
   // A chant that is on comes first of those that lie there.
   const ends = (s: Spell) => (until(s) === Infinity ? 0 : until(s));

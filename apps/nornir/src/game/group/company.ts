@@ -12,11 +12,22 @@
  */
 import { CARES, CLASSES } from '../classes';
 import type { LineStyleId, Spell, SpellId } from '../classes';
-import { charmOffered, charmUntil, slotOf, wanting } from '../combat';
+import { charmOffered, charmUntil, isCharm, slotOf, wanting } from '../combat';
 import type { Combat, Fighter, Refusal } from '../combat';
 import type { Foe, Foes } from '../foes';
 import { listFor } from './lists';
-import type { Action, Aim, Condition, For, Plan, Role, Rule, Who } from './lists';
+import type {
+  Action,
+  Aim,
+  Condition,
+  Foe as FoeOf,
+  For,
+  Plan,
+  Role,
+  Rule,
+  State,
+  Who,
+} from './lists';
 import { TANK_AND_ASSIST } from './plans';
 
 export const GROUP = {
@@ -39,6 +50,8 @@ export const GROUP = {
   /** One with spells stands within this share of their reach, and a healer so far from others (m). */
   off: 0.8,
   near: 22,
+  /** A hold has to last this many times its cast to be worth it. */
+  worth: 2,
   /** A leader so far off (m) is run after, whatever is being cast. */
   left: 35,
 } as const;
@@ -49,14 +62,35 @@ const SLOTS = ['follow', 'answer', 'place', 'plain'] as const;
 
 const share = (f: Fighter): number => f.health / f.full;
 
+/** What a player sees on a fighter at `now`. */
+export function shows(f: Fighter, state: State, now: number): boolean {
+  switch (state) {
+    case 'asleep':
+      return f.holds.on('sleep', now);
+    case 'stunned':
+      return f.holds.on('stun', now);
+    case 'rooted':
+      return f.rooted(now);
+    case 'held':
+      return f.rooted(now) || f.out(now) !== null;
+    case 'slowed':
+      return f.slowed(now);
+    case 'cursed':
+      return now < f.sluggishUntil || Object.values(f.charmed.curses).some((c) => now < c.until);
+    case 'casting':
+      return f.casting !== null;
+  }
+}
+
 /** What a member keeps between two readings of its list. */
 interface Mind {
   thinkAt: number;
   /** Whom it has to go to before it can help them. */
   errand: string | null;
   goes: boolean;
-  /** It is about to cast, and has to stand still for it. */
+  /** It is about to cast, and has to stand still for it; and the foe it has to face for that. */
   stands: boolean;
+  faces: string | null;
   /** The rule it last did, and whether one was done beside the others: a care, another weapon. */
   did: Rule | null;
   beside: boolean;
@@ -85,6 +119,7 @@ export class Company {
       errand: null,
       goes: false,
       stands: false,
+      faces: null,
       did: null,
       beside: false,
     });
@@ -127,6 +162,46 @@ export class Company {
     );
   }
 
+  /**
+   * Of those foes the ones that neither sleep nor are being put to sleep, by the leader too, or all
+   * where all are: nobody wakes one without need.
+   */
+  private awake(after: readonly Fighter[]): readonly Fighter[] {
+    const soon = new Set(
+      this.all.map(({ casting: c }) => (c?.spell.id === 'sleep' ? c.target : null)),
+    );
+    const up = after.filter((o) => !soon.has(o.id) && !shows(o, 'asleep', this.combat.time));
+    return up.length ? up : after;
+  }
+
+  /** A foe to be held, whom that would take, near enough and in sight; null for none. */
+  private toHold(f: Fighter, foe: FoeOf, s: Spell, after: readonly Fighter[]): Fighter | null {
+    const { combat } = this;
+    const fought = new Set(this.all.filter((g) => !g.dead).map((g) => this.targetOf(g)?.id));
+    const meant = new Set(
+      this.members.filter((m) => m.fighter !== f).map((m) => m.fighter.casting?.target),
+    );
+    const fits = after.filter((o) => {
+      if (foe === 'spare' && (fought.has(o.id) || shows(o, 'held', combat.time) || o.wound))
+        return false;
+      if (foe === 'mine' && o.target !== f.id) return false;
+      if (foe === 'casting' && !o.casting) return false;
+      return (
+        !meant.has(o.id) &&
+        combat.distance(f, o) <= s.range &&
+        combat.sight(f, o) &&
+        combat.wouldHold(o.id, s) >= GROUP.worth * s.cast
+      );
+    });
+    // It keeps to the one it is turning to or casts at.
+    const now = this.minds.get(f.id)?.faces ?? f.casting?.target;
+    return (
+      fits.find((o) => o.id === now) ??
+      fits.sort((a, b) => a.feet.distanceTo(f.feet) - b.feet.distanceTo(f.feet))[0] ??
+      null
+    );
+  }
+
   /** Whom one fights: its target, alive, once it has struck or that is after one of the group. */
   private targetOf(f: Fighter | null): Fighter | null {
     const t = f?.target == null ? undefined : this.combat.fighters.get(f.target);
@@ -144,13 +219,17 @@ export class Company {
       }
       return best;
     };
+    // Another's target is left alone while it sleeps and somebody else is awake.
+    const attackers = this.attackers();
+    const spared = (t: Fighter | null) =>
+      t && attackers.includes(t) && !after.includes(t) ? null : t;
     switch (aim) {
       case 'assist': {
         const { assist } = this;
-        return assist === f ? null : this.targetOf(assist);
+        return assist === f ? null : spared(this.targetOf(assist));
       }
       case 'leader':
-        return this.targetOf(this.combat.fighters.get(this.leader) ?? null);
+        return spared(this.targetOf(this.combat.fighters.get(this.leader) ?? null));
       case 'nearest':
         return near(after);
       case 'mine':
@@ -176,6 +255,24 @@ export class Company {
     return this.minds.get(id)?.did ?? null;
   }
 
+  /** One step of a member that is asleep or stunned: of all its rules it can do one, break free. */
+  struggle(m: Foe): void {
+    const mind = this.minds.get(m.id)!;
+    if (this.foes.time < mind.thinkAt) return;
+    mind.thinkAt = this.foes.time + GROUP.every;
+    const f = m.fighter;
+    const after = this.attackers();
+    const fights = after.length > 0;
+    const { target } = f;
+    const t = target === null ? null : (this.combat.fighters.get(target) ?? null);
+    for (const rule of listFor(this.plan, f.spec.class, roleOf(f)).rules) {
+      if (rule.act.do !== 'breakFree') continue;
+      if (this.holdsFor(f, rule.when, t, fights, after) === undefined) continue;
+      if (this.does(m, rule.act, t, null, mind, after)) mind.did = rule;
+      return;
+    }
+  }
+
   /** One step of a member: its target, its list and its body. */
   step(m: Foe, dt: number): void {
     const { combat, foes } = this;
@@ -189,16 +286,18 @@ export class Company {
       let t: Fighter | null = null;
       // With its spear in hand it fights who is on it.
       if (m.arms[0] === 'spear') t = after.find((o) => o.target === f.id) ?? null;
-      for (const aim of t ? [] : list.aims) if ((t = this.aim(f, aim, after))) break;
+      const awake = this.awake(after);
+      for (const aim of t ? [] : list.aims) if ((t = this.aim(f, aim, awake))) break;
       if ((t?.id ?? null) !== f.target) combat.engage(m.id, t?.id ?? null);
       foes.setState(m, t ? 'chase' : fights ? 'alert' : 'rest');
       mind.errand = null;
       mind.stands = false;
+      mind.faces = null;
       for (const rule of list.rules) {
         const them = this.holdsFor(f, rule.when, t, fights, after);
         if (them === undefined) continue;
         mind.beside = false;
-        const done = this.does(m, rule.act, t, them, mind);
+        const done = this.does(m, rule.act, t, them, mind, after);
         if (done || mind.beside) mind.did = rule;
         if (done) break;
       }
@@ -268,6 +367,24 @@ export class Company {
         case 'after':
           if (!t || (t.target === f.id) !== c.me) return undefined;
           break;
+        case 'state': {
+          const { state, not = false } = c;
+          const is = (g: Fighter | null) => g !== null && shows(g, state, this.combat.time);
+          if (c.of === 'friend') {
+            const one = this.all.find((g) => g !== f && !g.dead && is(g));
+            if ((one !== undefined) === not) return undefined;
+            if (one) them ??= one;
+            break;
+          }
+          const of = c.of === 'target' ? t : this.one(f, c.of);
+          if (!of || is(of) === not) return undefined;
+          if (c.of !== 'target' && !not) them ??= of;
+          break;
+        }
+        case 'kind':
+          if (!t?.spec.class) return undefined;
+          if ('role' in c ? roleOf(t) !== c.role : t.spec.class !== c.class) return undefined;
+          break;
         case 'beset': {
           const of = this.one(f, c.of);
           const on = of ? after.filter((o) => o.target === of.id).length : -1;
@@ -280,7 +397,14 @@ export class Company {
   }
 
   /** Does what a rule says; false where it does not fit. */
-  private does(m: Foe, act: Action, t: Fighter | null, them: Fighter | null, mind: Mind): boolean {
+  private does(
+    m: Foe,
+    act: Action,
+    t: Fighter | null,
+    them: Fighter | null,
+    mind: Mind,
+    after: readonly Fighter[],
+  ): boolean {
     const { combat } = this;
     const f = m.fighter;
     const now = combat.time;
@@ -293,8 +417,9 @@ export class Company {
         if (act.on && !to) return false;
         return act.spells.some((id) => {
           const s = own(id);
-          if (!s || (s.damage && !t)) return false;
-          return this.casts(f, s, s.own || s.damage ? null : to, mind);
+          const atFoe = s && (s.damage || s.does?.kind === 'hold' || (isCharm(s.does) && !s.own));
+          if (!s || (atFoe && !t)) return false;
+          return this.casts(f, s, s.own || atFoe ? null : to, mind);
         });
       }
       case 'raise': {
@@ -303,6 +428,22 @@ export class Company {
       }
       case 'secondWind':
         return combat.check(f.id, 'secondWind') === null && combat.use(f.id, 'secondWind');
+      case 'breakFree':
+        return combat.checkFree(f.id) === null && combat.breakFree(f.id);
+      case 'hold': {
+        const s = spells.find((x) => x.does?.kind === 'hold' && x.does.hold === act.hold);
+        if (!s) return false;
+        // The cast under way goes on, whatever it is.
+        if (f.casting) return f.casting.spell === s;
+        const foe = this.toHold(f, act.foe, s, after);
+        if (!foe) return false;
+        const no = combat.checkSpell(f.id, s.id, foe.id);
+        if (!no) return combat.cast(f.id, s.id, foe.id);
+        if (no.reason !== 'moving' && no.reason !== 'facing') return false;
+        mind.stands = true;
+        mind.faces = foe.id;
+        return true;
+      }
       case 'keep': {
         const friend = this.one(f, act.on);
         const { care } = act;
@@ -359,7 +500,7 @@ export class Company {
       }
       case 'curse': {
         const s = t ? charmOffered(f, t, 'curse', now) : null;
-        if (!t || !s || s.does?.kind === 'strengthen' || charmUntil(t, s.does!) > now) return false;
+        if (!t || !s || !isCharm(s.does) || charmUntil(t, s.does) > now) return false;
         return this.casts(f, s, null, mind);
       }
       case 'strike': {
@@ -371,7 +512,7 @@ export class Company {
       }
       case 'ward': {
         const s = charmOffered(f, null, 'ward', now);
-        if (!s || s.does?.kind === 'strengthen' || charmUntil(f, s.does!) > now) return false;
+        if (!s || !isCharm(s.does) || charmUntil(f, s.does) > now) return false;
         return this.casts(f, s, null, mind);
       }
       case 'haste': {
@@ -438,6 +579,11 @@ export class Company {
     }
     const pace = f.speedFactor(combat.time);
     const run = Math.min(m.top, Math.max(m.n.speed.chase, 1.1 * lead.velocity.length()));
+    const faced = mind.faces === null ? undefined : combat.fighters.get(mind.faces);
+    if (faced) {
+      foes.face(m, faced);
+      return foes.halt(m, dt);
+    }
     const errand = mind.errand === null ? undefined : combat.fighters.get(mind.errand);
     if (errand) return this.goTo(m, errand, 2, run * pace, dt);
     // For a spell it stops, but not while a leader who fights nobody goes on.

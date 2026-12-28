@@ -4180,6 +4180,22 @@ _P-072, the first of its order of work; on the game track, after WP-2.220 (Nikla
 - **Look at.** `proving.html?class=lightTank&friend=huskarl,helare,runristare,bagskytt&foes=barsark:5`: press _Script_, change `under 55%` for the healer to `under 90%`, _Use it_, and watch its mana.
 - **Left out.** Orders and formation from the window, and taking over a member (P-070, package 2); a script for a companion, which waits for companions; picking rules from lists on a phone, where one types them today; foes with scripts, which come with eight against eight.
 
+### WP-2.222 Sleep, root and stun, and breaking free
+
+_P-072, the second of its order of work, without the areas, which are WP-2.223; P-066, part G; on the game track, after WP-2.221 (Niklas, 2026-12-28: "Accept as recommended, sign off on WP-2.221, merge and proceed")._
+
+**Built 2026-12-28; waits for sign-off.**
+
+- **Who has what**, one of each, growing with the level or the line's rank (D-1282): _Sleep_ (helare; besvärjare by _Binding_), _Root_ (runristare, besvärjare; helare by _Frid_), _Stun_ (helare), _Wake_ for a friend (helare; besvärjare by _Binding_). The lengths lie within an eighth of the original's versions: a sleep of 21 to 80 s, a root of 9 to 74, a stun of 6 to 11.
+- **The rules** are the original's. Asleep or stunned, one does nothing and does not defend itself; rooted, one does all but move. Any blow ends a sleep, one that misses too, and any damage ends a root. A person is immune to the same kind for a minute after it ends. A monster is not: each hold lasts a half, a quarter, a sixth of the first, and one under 75% of its health does not fall asleep. Nobody who charges is held, and nobody who is held can begin a charge.
+- **_Break free_** (D-1385, open) ends all of it at once, every 15 minutes.
+- **Scripts** (D-1383) may ask what lies on a member or on the target (_my target is slowed_, _a friend is asleep_), whether it casts, and its role or class; and may say _sleep a spare foe_, _root a foe on me_, _stun a casting foe_, _break free_. Members leave a sleeping foe alone while another stands, and one that a friend is putting to sleep.
+- **The first plan** uses them. In 120 hard fights at level 30, five groups against five to eight bärsärkar, it wins 116 in place of 91.
+- **On the screen**: F, G, B and N, `=` to break free; the seconds left over the head of whoever is held; _immune_ on the button where a spell would not take.
+- **Files.** `src/game/classes/holds.ts`, `src/game/combat/holds.ts`, `combat.ts`, `casting.ts`, `events.ts`; `src/game/group/`; `src/app/proving/fightHud.ts`, `icons.ts`; `tests/holds.test.ts`, `tests/group.test.ts`, `tests/script.test.ts`.
+- **Look at.** `proving.html?class=helare&line=frid&friend=huskarl,runristare&foes=barsark:3`: put one to sleep with F and fight the others.
+- **Left out.** Sleep for a crowd (WP-2.223); confusion, dulled sight and a foe that forgets whom it hated; the chance to resist a spell by level, which goes for every spell and not for these alone; a figure's own pose for sleep, which has the stun's; whether a blow ends a slow (D-1386, open).
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
