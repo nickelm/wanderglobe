@@ -26,7 +26,7 @@ export interface WorldPlaces {
   /** The places again with the summit and the landforms checked on the tiles, and a line for the console. */
   onTiles: Promise<{ places: Place[]; line: string }>;
   /**
-   * The places once every footpath is laid (WP-2.174b), the fords and footbridges among them
+   * The places once every footpath and track is laid (WP-2.174b), the fords and footbridges among them
    * (`PATH_KINDS`), numbered as in a world opened with its paths; null where they are listed already.
    */
   onPaths: Promise<Place[]> | null;

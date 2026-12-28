@@ -15,8 +15,9 @@
  *   time; behind the walk as many workers as the profile has for it: one, and none on a phone. The
  *   footpaths go first there, since the trails' searches read them; a trail whose own are laid is
  *   laid when nothing is left of them.
- * - **On the map.** The lines of the paths laid since come every `REDRAW` while it is open, and the
- *   straight dashes of the rest go down with them.
+ * - **On the map.** The lines of the paths laid since come every `REDRAW` while it is open. The
+ *   straight dashes of the rest are made again more seldom (`DASHES`), since a world with its tracks
+ *   has some 20,000 of them; till then a dash lies beside its path's line.
  */
 import { Vec3d } from '../core/vec3d';
 import { KM } from '../core/units';
@@ -38,6 +39,8 @@ export const EDGE = 5 * KM;
 const LOOK = 250;
 /** The time between two lots of lines on the open map (ms). */
 const REDRAW = 5000;
+/** The time between two looks at which dashes are left, while paths are being laid (ms). */
+const DASHES = 30_000;
 /** The longest a player waits under the cover (ms), and the time after it before the edge asks again. */
 const PATIENCE = 20_000;
 const REST = 60_000;
@@ -104,6 +107,9 @@ export class TrailFollower {
   /** How many of the paths' lines the map has, and when it got the last. */
   private onMapDone = 0;
   private drawnAt = -Infinity;
+  /** How many of the paths have no dash any more, and since when. */
+  private undashed = -1;
+  private dashedAt = -Infinity;
   /** How many paths were laid when the trails were last looked at again. */
   private trailsAt = 0;
   private readonly paths: PathLayer | null;
@@ -127,6 +133,7 @@ export class TrailFollower {
       trails.onLaid(onMap);
     }
     this.drawPaths();
+    this.drawDashes();
     view.onFrame = (eye) => this.viewFrame(eye);
     map.onFrame = () => this.mapFrame();
     // The trails of earlier visits are there from the first frame after they are read, even where a
@@ -173,7 +180,10 @@ export class TrailFollower {
       if (this.wasLaying && !this.paths.busy) this.trailsAgain();
       this.wasLaying = this.paths.busy;
       this.paths.pace = this.o.onMap ?? 1;
-      if (this.now() - this.drawnAt >= REDRAW) this.drawPaths();
+      if (this.now() - this.drawnAt >= REDRAW) {
+        this.drawPaths();
+        this.drawDashes();
+      }
       this.tidy();
     }
     const at = this.map.selection;
@@ -183,7 +193,7 @@ export class TrailFollower {
       void this.paths?.near(at)?.then((laid) => {
         if (!laid || this.over) return;
         this.trailsAgain();
-        this.drawnAt = -Infinity;
+        this.drawnAt = this.dashedAt = -Infinity;
       });
     }
     this.picked = at;
@@ -196,6 +206,15 @@ export class TrailFollower {
     this.drawnAt = this.now();
     if (paths.done > this.onMapDone) map.addPaths?.(paths.laidSince(this.onMapDone));
     this.onMapDone = paths.done;
+  }
+
+  /** Takes the dashes of the paths whose lines the map has away. */
+  private drawDashes(): void {
+    const { paths, map } = this;
+    if (!paths || this.undashed === this.onMapDone) return;
+    if (paths.busy && this.now() - this.dashedAt < DASHES) return;
+    this.dashedAt = this.now();
+    this.undashed = this.onMapDone;
     map.setUnlaid?.(paths.unlaid());
   }
 

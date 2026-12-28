@@ -1758,7 +1758,8 @@ export class TerrainRenderer {
           dry: ground.layered,
           strata: inputs.strata,
           canopy,
-          farm: ground.farm,
+          // No crop's rows run over a cart track.
+          farm: ground.farm.mul(float(1).sub(worn.grass)),
           crop: ground.crop,
           // Rubble is no grass whatever grew there.
           base: mix(inputs.color, vec3(0.2), inputs.fan),

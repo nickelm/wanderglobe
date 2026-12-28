@@ -120,7 +120,7 @@ describe('a laid track', () => {
       );
   });
 
-  it('keeps trees and tall cover off, and the grass off its ruts alone', () => {
+  it('keeps trees and all cover off, and lets the cover stand beside it', () => {
     const scene = new InfraScene(g, R, al);
     expect(scene.isClear(across(0), false)).toBe(true);
     expect(scene.isClear(across(1.8), false)).toBe(true);
@@ -130,8 +130,8 @@ describe('a laid track', () => {
       expect(scene.isClear(across(side * 1.7), false, 0, 'grass')).toBe(false);
       expect(scene.isClear(across(side * 6), false)).toBe(false);
     }
-    // Grass stands in the middle.
-    expect(scene.isClear(across(0.1), true, 0, 'grass')).toBe(false);
+    // Nor does a tuft stand in the cart's way: the middle's short grass is the grass layer's.
+    expect(scene.isClear(across(0.1), true, 0, 'grass')).toBe(true);
   });
 
   it('fords a stream, crosses a wide one on a footbridge, and edits no ground', () => {

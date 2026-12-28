@@ -105,7 +105,7 @@ export const RUTS = {
   /** How far a rut's edge takes to fade into the grass beside it. */
   soft: 0.2,
   /** The least and the most a rut is worn, coming and going over cells of 32 m. */
-  worn: [0.62, 0.95],
+  worn: [0.78, 1],
   /** How much the middle is trodden, by the beast that draws the cart. */
   middle: 0.12,
   /** How much its floor's grain lightens and darkens a rut, near the eye. */

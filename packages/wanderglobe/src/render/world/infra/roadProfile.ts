@@ -145,14 +145,14 @@ export const ROAD_PROFILES: Readonly<Record<RoadSurface, RoadProfile>> = {
  * A cart track (WP-2.191a, D-1220): two worn ruts at a cart's gauge with grass between them and grass
  * to their edge, on the ground as it lies. Nothing of it is dug or built, so there is no crown, no
  * verge and no pothole; the terrain draws it by `cartTrack` (pathTread.ts), the ground cover keeps
- * to it.
+ * to it: no tuft stands in its middle, where a cart's bed and the beast go, only the short grass.
  */
 export const TRACK_PROFILE: RoadProfile = {
   track: 0,
   rutHalf: 0.27,
   rutShade: 0.9,
   rutWall: 0.3,
-  median: 0.5,
+  median: 0,
   crown: 0,
   verge: 0.4,
   grassVerge: 0.8,
