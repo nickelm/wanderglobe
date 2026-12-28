@@ -8,6 +8,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deserialize, serialize } from 'node:v8';
+import { tileKeyString } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
@@ -35,15 +36,23 @@ import {
   drawnLakeSampler,
   drawnRouterGround,
   drawnTileOf,
+  PROFILE_GROUND_LEVEL,
   organicProfile,
   renderDetailNoise,
 } from '../src/world/networks/fineGround';
-import { groundField, NETWORK, planLink } from '../src/world/networks/link';
+import {
+  groundField,
+  NETWORK,
+  pathLink,
+  planLink,
+  wantsDrawnGround,
+} from '../src/world/networks/link';
+import type { LinkTask } from '../src/world/networks/link';
 import { ORGANIC_SWITCHES } from '../src/world/networks/organicRoads';
 import { taskRivers } from '../src/world/networks/riverCrossings';
 import { linkSides, softHeight } from '../src/world/networks/sides';
 import { linkTasks } from '../src/world/networks/tasks';
-import { groundCover, tileHeightSampler } from '../src/world/networks/tileHeights';
+import { groundCover, taskTiles, tileHeightSampler } from '../src/world/networks/tileHeights';
 import { boreHolds, tunnelInteriors, tunnelRecords } from '../src/world/networks/tunnels';
 import { BUILD_STREAMS } from '../src/world/open/openWorld';
 import type { WalkedWorld } from '../src/world/open/walkHost';
@@ -82,9 +91,13 @@ export interface WalkabilityWorld {
   index: RiverIndex;
   water: WaterIndex | null;
   /** The data tiles of some keys. */
-  tiles(keys: TileKey[]): Promise<TileData[]>;
+  tiles(keys: TileKey[], streams?: boolean): Promise<TileData[]>;
   /** The world opened with the roads within `reach` m of `center`. */
   open(center: Readonly<Vec3d>, reach: number): Promise<WalkedWorld>;
+  /** The world opened with a whole record of it, as the app has it: its roads' ground and its terraces. */
+  whole(al: Alignments): Promise<WalkedWorld>;
+  /** Lays footpaths, trails or tracks alone, on this thread, as the app's workers do. */
+  lay(tasks: readonly LinkTask[]): Promise<Alignments>;
   /** The world without roads, paths and terraces: its channels and dams alone. */
   bare(): WalkedWorld;
 }
@@ -152,9 +165,9 @@ export async function walkabilityWorld(
     early?.keepPeaks(built.graph.features);
   }
   peakTrails(built.graph, drawn && pairGround(drawn, global), R);
-  const tiles = (keys: TileKey[]) => {
+  const tiles = (keys: TileKey[], streams = true) => {
     water?.trimStreams(BUILD_STREAMS);
-    return synth.generate(keys);
+    return synth.generate(keys, streams);
   };
   const kept = (what: string, center: Readonly<Vec3d>, reach: number) => {
     const at = [center.x, center.y, center.z].map((v) => v.toFixed(5)).join(',');
@@ -261,9 +274,40 @@ export async function walkabilityWorld(
     alignments: null,
     edits: terrainEditsFor({ radius: R, channels: index, operators: dams }),
   });
-  const open = async (center: Readonly<Vec3d>, reach: number): Promise<WalkedWorld> => {
-    const al = { ...(await alignments(center, reach)), water: version };
-    const terraces = await terracesOf(al, kept('terraces', center, reach));
+  const lay = (tasks: readonly LinkTask[]): Promise<Alignments> => {
+    const field = groundField(params.seed, R);
+    return buildAlignments({
+      tasks: tasks.map((t, id) => ({ ...t, id })),
+      radius: R,
+      workers: 1,
+      synthesize: async (keys) =>
+        (await tiles(keys)).map((t) => ({ height: t.height, cover: groundCover(t.material) })),
+      rivers: (keys) => taskRivers(index, keys, R),
+      run: async (task, got, rivers) => {
+        const { height, cover } = tileHeightSampler(new Map(got));
+        const rest = { rivers: rivers ?? undefined, field, seed: params.seed };
+        const plan = planLink(task, { height, cover, ...rest }, R);
+        // As `PathLayer` does.
+        if (task.network === NETWORK.Track && wantsDrawnGround(plan)) {
+          const keys = taskTiles(task, R, PROFILE_GROUND_LEVEL);
+          const fine = new Map(
+            (await tiles(keys, false)).map((t) => [tileKeyString(t.key), drawnTileOf(t)]),
+          );
+          const noise = renderDetailNoise(params.seed);
+          const ground = drawnRouterGround(fine, R, noise, true);
+          return pathLink(planLink(task, { ...ground, ...rest }, R), R);
+        }
+        return pathLink(plan, R);
+      },
+    });
+  };
+  const open = async (center: Readonly<Vec3d>, reach: number): Promise<WalkedWorld> =>
+    using(await alignments(center, reach), kept('terraces', center, reach));
+  const whole = (al: Alignments): Promise<WalkedWorld> =>
+    using(al, kept('terraces', new Vec3d(0, 1, 0), 0));
+  const using = async (record: Alignments, file: string): Promise<WalkedWorld> => {
+    const al = { ...record, water: version };
+    const terraces = await terracesOf(al, file);
     water?.trimStreams(0, BUILD_STREAMS);
     const tunnels = tunnelRecords(al);
     return {
@@ -281,5 +325,5 @@ export async function walkabilityWorld(
       }),
     };
   };
-  return { params, key, built, global, index, water, tiles, open, bare };
+  return { params, key, built, global, index, water, tiles, open, whole, lay, bare };
 }

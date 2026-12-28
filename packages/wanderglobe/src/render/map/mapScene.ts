@@ -58,6 +58,7 @@ import { buildDashOverlays, buildPathOverlays, buildTrailOverlays } from './infr
 import type { PathLayer, TrailLine } from './infra/pathModel';
 import { layoutCityGlyphs } from './infra/cityGlyphs';
 import type { Alignments } from '../../world/networks/alignments';
+import { NETWORK } from '../../world/networks/link';
 import type { LinkTask } from '../../world/networks/link';
 import { SETTLEMENT_GLYPHS } from './glyphLayout';
 
@@ -363,6 +364,7 @@ export class WorldMapScene {
     // Urban extents for the urban fill.
     this.relief.urban.set(graph?.urban ?? null);
     this.graphData = graph ? { graph } : null;
+    this.unlaidDirty = true;
     this.lightsDirty = true;
   }
 
@@ -375,7 +377,8 @@ export class WorldMapScene {
     this.pendingPaths = al;
     this.pathsDirty = true;
     this.laidSince = [];
-    this.setUnlaid([]);
+    this.unlaid = null;
+    this.unlaidDirty = true;
   }
 
   /**
@@ -387,17 +390,30 @@ export class WorldMapScene {
     this.laidDrawn = false;
   }
 
-  /** The paths not laid yet, each a straight dash (D-1120), in place of those before. */
+  /**
+   * The paths and tracks not laid yet, each a straight dash (D-1120), in place of those before. Where
+   * nobody says, the graph's tracks are dashes unless the record has them.
+   */
   setUnlaid(tasks: readonly Pick<LinkTask, 'anchors' | 'cls'>[]): void {
     this.unlaid = tasks;
     this.unlaidDirty = true;
+  }
+
+  private dashesNow(): readonly Pick<LinkTask, 'anchors' | 'cls'>[] {
+    if (this.unlaid) return this.unlaid;
+    const tracks = this.graphData?.graph.tracks;
+    if (!tracks || this.pendingPaths?.network.includes(NETWORK.Track)) return [];
+    return Array.from({ length: tracks.count }, (_, k) => ({
+      anchors: tracks.points.slice(3 * tracks.offsets[k]!, 3 * tracks.offsets[k + 1]!),
+      cls: 'track' as const,
+    }));
   }
 
   /** What `addPaths` brought since `setAlignments`: a new world drapes it all again. */
   private laidSince: Alignments[] = [];
   private laidDrawn = true;
   private drawnParts = 0;
-  private unlaid: readonly Pick<LinkTask, 'anchors' | 'cls'>[] = [];
+  private unlaid: readonly Pick<LinkTask, 'anchors' | 'cls'>[] | null = null;
   private unlaidDirty = false;
 
   private pendingPaths: Alignments | null = null;
@@ -582,8 +598,9 @@ export class WorldMapScene {
     }
     if (draped && this.unlaidDirty) {
       this.unlaidDirty = false;
+      const dashes = this.dashesNow();
       this.dashes.setOverlays(
-        this.unlaid.length > 0 ? buildDashOverlays(this.unlaid) : null,
+        dashes.length > 0 ? buildDashOverlays(dashes) : null,
         this.dryGround(world),
       );
     }

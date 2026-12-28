@@ -2,6 +2,150 @@
   "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). town names what it shows in a grown settlement, found in its plan (townStops.ts). An entry may set the clock: day (whole days since the world began) and local hour. See src/dev/reviewPlaces.ts.",
   "places": [
     {
+      "seed": "1983",
+      "package": "WP-2.191a",
+      "date": "2026-12-28",
+      "name": "the track to a hamlet, Stukost",
+      "look": "Two worn ruts with short grass between them lead down to the hamlet. Their edges should be soft and their line smooth. Walk along them to the houses.",
+      "eye": {
+        "lat": 27.646739,
+        "lon": -50.249614,
+        "height": 1.7,
+        "heading": 333.4,
+        "pitch": -10.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.191a",
+      "date": "2026-12-28",
+      "name": "a hamlet's track in farmland, Fonnaath",
+      "look": "Stand on the track and look at the ruts: soft edges, short grass between them, no pattern and no hard line. The furrows of the fields stop at the grass, and the wall has a gate. Walk on toward the hamlet of Fonnaath.",
+      "eye": {
+        "lat": 45.342694,
+        "lon": 179.596118,
+        "height": 1.7,
+        "heading": 295.4,
+        "pitch": -10.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.191a",
+      "date": "2026-12-28",
+      "name": "a track in the forest",
+      "look": "The forest's floor lies between the ruts, with no bright strip through the shade, and no trunk or bush stands in them.",
+      "eye": {
+        "lat": 44.688435,
+        "lon": 80.073938,
+        "height": 1.7,
+        "heading": 89.9,
+        "pitch": -9.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.191a",
+      "date": "2026-12-28",
+      "name": "a track on a forested slope",
+      "look": "The track lies on the hillside as it is, without a cutting or a bank, and bends where the hill is steep.",
+      "eye": {
+        "lat": 31.390364,
+        "lon": 73.578937,
+        "height": 4,
+        "heading": 301.7,
+        "pitch": -12.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.191a",
+      "date": "2026-12-28",
+      "name": "a track's ford",
+      "look": "The ruts run into the stream over its gravel, and stepping stones between the wheels' lines break the water from bank to bank.",
+      "eye": {
+        "lat": 20.369869,
+        "lon": -70.575623,
+        "height": 1.7,
+        "heading": 321.6,
+        "pitch": -10.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.191a",
+      "date": "2026-12-28",
+      "name": "a track's footbridge",
+      "look": "Stone steps lead up to the landing and a rope footbridge over the river, on water too wide for a ford. Walk over it: no step should stop you.",
+      "eye": {
+        "lat": -36.878019,
+        "lon": 179.007128,
+        "height": 6,
+        "heading": 276.4,
+        "pitch": -10.0
+      },
+      "clock": {
+        "day": 17,
+        "hour": 15
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.191a",
+      "date": "2026-12-28",
+      "name": "the track to Fonnaath from 30 m up",
+      "look": "The two ruts can still be told apart below and run together farther off, without a step and without a flicker while the camera moves.",
+      "eye": {
+        "lat": 45.342694,
+        "lon": 179.596118,
+        "height": 30,
+        "heading": 295.4,
+        "pitch": -24.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.191a",
+      "date": "2026-12-28",
+      "name": "a track from 250 m up",
+      "look": "The ruts are one faint line that fades out and does not flicker. Then open the map there (M): the track is an unbroken thin line where it is laid, and a sparse dash where it is not yet.",
+      "eye": {
+        "lat": 26.163437,
+        "lon": -73.951053,
+        "height": 250,
+        "heading": 29.9,
+        "pitch": -22.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      }
+    },
+    {
       "seed": "3",
       "package": "WP-2.210",
       "date": "2026-12-28",

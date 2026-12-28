@@ -11,7 +11,8 @@
  * Env: SEED (1983), TECT (128, the coarse grid), GRES (512, the global grid: the app's
  * default), RUNS (1; with more, each stage's median). With ALIGN=1: KEPT=1 begins with the world
  * the tools keep (`previewWorld`), as a visit does that finds the physical world in the cache and
- * no roads, which spares a software GPU the erosion; WORKERS (the app's number for this machine),
+ * no roads, which spares a software GPU the erosion; RECORD=path (with KEPT=1) puts a record of SAVE
+ * beside it, its roads and paths or all, as a world stored before has them (WP-2.191a); WORKERS (the app's number for this machine),
  * STOP=0.4 ends a first visit with that share of the roads and paths laid and times the next,
  * LATE=1 opens with the roads alone and measures the paths laid after it (`latePaths.ts`; EAGER=path a
  * record of SAVE to compare with, COSTS=path each path's time, as JSON),
@@ -22,10 +23,10 @@
  * rows stand for no disk. Nothing else is cached: every run generates.
  */
 import { IDBFactory } from 'fake-indexeddb';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus, platform, release, totalmem } from 'node:os';
 import { join } from 'node:path';
-import { serialize } from 'node:v8';
+import { deserialize, serialize } from 'node:v8';
 import { it } from 'vitest';
 import { CubeGrid } from '../src/core/cubeGrid';
 import { WorldMapScene } from '../src/render/map/mapScene';
@@ -50,6 +51,7 @@ import type { TimingPhase } from '../src/world/timingReport';
 import { WeatherGrid } from '../src/world/weather/grid';
 import { buildWorld, graphWorld } from '../src/world/worldBuild';
 import { GENERATOR_VERSION, WorldStore, worldKey } from '../src/world/worldStore';
+import type { StoredWorld } from '../src/world/worldStore';
 import { WorldgenClient } from '../src/workers/worldgenClient';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
@@ -98,6 +100,9 @@ async function keptWorld(
     tectonic: world,
     map: graphWorld(built),
     global: { n: global.n, height: global.height, uplift: global.uplift, finish: global.finish },
+    ...(env.RECORD
+      ? { alignments: deserialize(readFileSync(env.RECORD)) as StoredWorld['alignments'] }
+      : {}),
   });
   global.grid.dispose();
 }
@@ -165,6 +170,7 @@ async function timeOpening(
       view: drawn?.view ?? null,
       eager: env.EAGER,
       costs: env.COSTS,
+      save: env.SAVE,
     });
     worldgen.dispose();
     return first!;

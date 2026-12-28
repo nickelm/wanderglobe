@@ -288,9 +288,10 @@ export class WaterPools {
 
   /**
    * The records that reach tile `k`: the forms with outskirts first, so that what they do to the
-   * ground is done when a pool beside them sets its rim.
+   * ground is done when a pool beside them sets its rim. The kettles ask for the streams near them;
+   * `kettles` false leaves them out.
    */
-  records(k: TileKey): number[][] {
+  records(k: TileKey, kettles = true): number[][] {
     const R = this.radius;
     const cap = tileCap(k);
     const texel = texelSizeAtLevel(k.level, R);
@@ -306,16 +307,16 @@ export class WaterPools {
       if (across > texel) out.push(...s.records);
     }
     out.sort((a, b) => ORDER[a[PR.kind]!]! - ORDER[b[PR.kind]!]!);
-    if (k.level >= KETTLES.level)
+    if (kettles && k.level >= KETTLES.level)
       for (const q of this.kettles(cap.center, span + 2.4 * KETTLES.radius[1] + KETTLES.banks))
         if (2 * q.record[PR.r]! > texel) out.push(q.record);
     return out;
   }
 
   /** A tile's block for the kernel's storage buffer: the records' count, then the records. */
-  block(k: TileKey): Float32Array {
+  block(k: TileKey, kettles = true): Float32Array {
     const t0 = performance.now();
-    const recs = this.records(k);
+    const recs = this.records(k, kettles);
     const out = new Float32Array(1 + recs.length * POOL_RECORD);
     out[0] = recs.length;
     recs.forEach((r, i) => out.set(r, 1 + i * POOL_RECORD));

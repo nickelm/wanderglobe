@@ -22,7 +22,8 @@ import { Vec3d } from '../../core/vec3d';
 import { STRUCTURE } from '../networks/alignment';
 import { alignedPoint, archSites, crossingKind, structureRuns } from '../networks/alignments';
 import type { Alignments, NetworkBridges } from '../networks/alignments';
-import { CLASS_KEYS, CROSSING_FIELDS, NETWORK, UNROUTED } from '../networks/link';
+import { CLASS_KEYS, CROSSING_FIELDS, NETWORK, onGround, UNROUTED } from '../networks/link';
+import type { Network } from '../networks/link';
 import { FORMATION_HALF_WIDTH } from '../networks/pieces';
 import { CROSSING_TUNING } from '../networks/riverCrossings';
 import { BRIDGE_KIND_NAMES, BridgeKind } from '../graph/graph';
@@ -136,7 +137,8 @@ export function bridgeRecords(al: Alignments, nb: NetworkBridges | null = null):
     // walk's width — the kit's plank deck, hand ropes and gates — never a road's structure.
     // A trail wades every stream and a footpath the narrow ones (the fords, `fordRecords`),
     // so only a footbridge leaves a Bridge run to find here.
-    if (al.network[k] === NETWORK.Path) {
+    // A track's is the same, as wide as the track (WP-2.191a, D-1220).
+    if (onGround(al.network[k] as Network)) {
       const span = al.crossings[o + 6]!;
       const line = {
         ...lineOf(al, k, best[0], best[1], styleOf(BridgeKind.Rope)),
@@ -232,10 +234,11 @@ export interface FordRecord {
 }
 
 /**
- * The paths' fords: every crossing a footpath wades — a stream up to the ford width
+ * The paths' fords: every crossing a footpath or a track wades — a stream up to the ford width
  * (`CROSSING_TUNING.fordWidth`; wider, it takes a footbridge in `bridgeRecords`) and at
  * least `FORD_MIN_WIDTH` m wide, so a hop stays a hop. A trail wades with nothing
- * (P-016). The stones' line is a chord across the crossing — the record's own point
+ * (P-016). A cart takes the stones between its wheels, so a track's lie in its middle, where they lie
+ * on a footpath (WP-2.191a). The stones' line is a chord across the crossing — the record's own point
  * along the path's direction there, out to the stream's width and a step beyond: the
  * stored points are thinned too far apart to follow, and a ford crosses straight. Its
  * deck is the walked line's own heights across, from the link's stored grounds, so the
@@ -248,7 +251,7 @@ export interface FordRecord {
 export function fordRecords(al: Alignments): FordRecord[] {
   const R = al.radius;
   const out: FordRecord[] = [];
-  const foot = CLASS_KEYS.indexOf('footpath');
+  const trail = CLASS_KEYS.indexOf('trail');
   const p = new Vec3d();
   const q = new Vec3d();
   const a = new Vec3d();
@@ -257,10 +260,10 @@ export function fordRecords(al: Alignments): FordRecord[] {
   for (let c = 0; c < al.crossingLink.length; c++) {
     const k = al.crossingLink[c]!;
     if (k !== al.crossingLink[first]) first = c;
-    if (al.network[k] !== NETWORK.Path) continue;
+    if (!onGround(al.network[k] as Network)) continue;
     const o = c * CROSSING_FIELDS;
     const width = al.crossings[o + 5]!;
-    if (al.cls[al.offsets[k]!] !== foot) continue;
+    if (al.cls[al.offsets[k]!] === trail) continue;
     if (width < FORD_MIN_WIDTH || width > CROSSING_TUNING.fordWidth) continue;
     p.set(al.crossings[o + 1]!, al.crossings[o + 2]!, al.crossings[o + 3]!);
     // The path's nearest stored point, for the chord's direction: the record's own
@@ -331,7 +334,7 @@ export function fordRecords(al: Alignments): FordRecord[] {
       span: width,
       river: true,
     };
-    const key = `${al.line[k]!}/${c - first}`;
+    const key = `${al.network[k] === NETWORK.Track ? 't' : ''}${al.line[k]!}/${c - first}`;
     out.push({ line, span: width, crossing: c, key, ...measure(line, R) });
   }
   return out;

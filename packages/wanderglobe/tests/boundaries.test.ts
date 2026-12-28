@@ -224,6 +224,19 @@ describe('field boundaries', () => {
     });
   }
 
+  it('a cart track meets no stile', () => {
+    const kinds = (half: number) => {
+      const ctx = {
+        ...context(BoundaryStyle.Wall, FieldSystem.SmallWalled),
+        linesNear: () => [{ ...path, halfWidth: half }],
+      };
+      return cells(ctx, 1200).flatMap((c) => cellBoundaries(c, ctx).marks.map((m) => m.kind));
+    };
+    expect(kinds(0.8)).toContain(BoundaryMarkKind.Stile);
+    expect(kinds(1.1)).toContain(BoundaryMarkKind.Gate);
+    expect(kinds(1.1)).not.toContain(BoundaryMarkKind.Stile);
+  });
+
   it('cairns stand only in small walled fields', () => {
     const walled = context(BoundaryStyle.Wall, FieldSystem.SmallWalled);
     const enclosed = context(BoundaryStyle.Wall, FieldSystem.Enclosed);

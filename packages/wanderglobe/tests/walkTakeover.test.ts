@@ -44,6 +44,10 @@ describe('the paths laid after the world was shown', () => {
     const some = roomForPaths(15_000_000);
     expect(some.segments - none.segments).toBe(150_000);
     expect(some.lists).toBeGreaterThan(4 * 150_000);
+    // With the tracks, 16 MB at most (WP-2.191a).
+    const most = roomForPaths(1e9);
+    expect(most).toEqual(roomForPaths(75_000_000));
+    expect(most.segments * 32 + most.lists * 4).toBeLessThan(18e6);
   });
 });
 

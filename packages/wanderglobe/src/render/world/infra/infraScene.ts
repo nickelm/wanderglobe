@@ -39,12 +39,13 @@ import { STRUCTURE } from '../../../world/networks/alignment';
 import { alignedPoint, linksByLine } from '../../../world/networks/alignments';
 import type { Alignments } from '../../../world/networks/alignments';
 import { CLASS_KEYS, NETWORK } from '../../../world/networks/link';
+import { tracksAtSettlements } from '../../../world/networks/trackEnds';
 import { FORMATION_HALF_WIDTH } from '../../../world/networks/pieces';
 import { BRIDGE_KIT, STONE } from './bridgeKit';
 import { bridgeRecords } from './bridgeRecords';
 import type { PathRoom } from './pathTables';
-import { causewayFill, decodeRoadCode, roadCode, segmentFill } from './causeways';
-import { profileKeepsOff } from './roadProfile';
+import { causewayFill, decodeRoadCode, roadCode, segmentFill, TRACK_CODE } from './causeways';
+import { profileKeepsOff, TRACK_PROFILE } from './roadProfile';
 import type { CoverClass } from '../../../world/groundCover';
 import { blockHash, foldGridAngle, urbanSpacing } from './urbanPattern';
 import {
@@ -244,7 +245,50 @@ export const ROPE_CLEARING_HEIGHT = 45;
 export const PATH_CLEARING = {
   footpath: { clear: 0.35, thin: { to: 2.2, share: 0.7 } },
   trail: { clear: 0.2, thin: { to: 1.2, share: 0.45 } },
+  // A cart needs room for its load and its ox (WP-2.191a).
+  track: { clear: 0.9, thin: { to: 3.6, share: 0.6 } },
 } as const;
+
+/**
+ * How far (m) a track's ruts fade out before a settlement, where carts turn off to the houses, and
+ * their strength at its very end. A segment's width carries it: a track's is `FORMATION_HALF_WIDTH`'s
+ * where the ruts are worn in full.
+ */
+const TRACK_FADE = { over: 18, end: 0.1 };
+
+/** The most a track's paint turns from one chord to the next (rad) where its line bends. */
+const TRACK_TURN = (6 * Math.PI) / 180;
+
+/**
+ * A track's line as it is painted: a smooth curve from the middle of each leg to the middle of the
+ * next by the corner between them, for a cart cuts no corner and a rut shows every one. The ends stay.
+ */
+export function roundedTrack(points: readonly Vec3d[]): Vec3d[] {
+  if (points.length < 3) return [...points];
+  const out = [points[0]!];
+  const mid = (a: Vec3d, b: Vec3d) => a.clone().add(b).normalize();
+  for (let i = 1; i + 1 < points.length; i++) {
+    const c = points[i]!;
+    const a = i === 1 ? points[0]! : mid(points[i - 1]!, c);
+    const b = i + 2 === points.length ? points[i + 1]! : mid(c, points[i + 1]!);
+    const [u, v] = [c.clone().sub(a), b.clone().sub(c)];
+    const cos = u.dot(v) / Math.max(u.length() * v.length(), 1e-30);
+    const turn = Math.acos(Math.max(-1, Math.min(1, cos)));
+    const n = Math.max(1, Math.ceil(turn / TRACK_TURN));
+    for (let q = 1; q <= n; q++) {
+      const t = q / n;
+      out.push(
+        a
+          .clone()
+          .scale((1 - t) * (1 - t))
+          .addScaled(c, 2 * t * (1 - t))
+          .addScaled(b, t * t)
+          .normalize(),
+      );
+    }
+  }
+  return out;
+}
 
 /** A paint chord skips stored points while it stays this close to them (m). */
 const PATH_CHORD = 0.25;
@@ -376,13 +420,20 @@ export function withTurningPlaces(chords: readonly WalkChord[], radius: number):
   return out;
 }
 
+/** What a paint chord is worn by: hooves, feet or wheels. */
+type Wear = 'trail' | 'footpath' | 'track';
 /** Paints a `WalkChord` by its parts. A world has some 600,000: none is an object that is kept. */
 type Paint = (
   a: Readonly<Vec3d>,
   b: Readonly<Vec3d>,
-  foot: boolean,
+  wear: Wear,
   wider: WalkChord['wider'],
 ) => void;
+const WEAR_CODE: Record<Wear, number> = {
+  trail: roadCode(RoadSurface.Trail),
+  footpath: roadCode(RoadSurface.Footpath),
+  track: TRACK_CODE,
+};
 const PLAIN: WalkChord['wider'] = [0, 0];
 
 /** A line walked in stretches, as a trail up a peak is laid (`LaidTrail`, WP-2.124a). */
@@ -443,6 +494,8 @@ export class InfraScene {
   private readonly segRoad: Int32Array;
   private readonly roadClasses: readonly number[];
   private readonly alignments: Alignments | null;
+  /** Per track of the graph which of its ends lie at a settlement (`tracksAtSettlements`). */
+  private readonly trackEnds: Uint8Array;
   /**
    * The paths' paint segments (WP-2.6): the record's footpaths and trails, thinned runs of
    * their stored points, off their footbridges' spans. The roads' `segments` stay the
@@ -512,6 +565,7 @@ export class InfraScene {
     unpaved?: (settlement: number) => boolean,
   ) {
     this.alignments = alignments;
+    this.trackEnds = tracksAtSettlements(graph);
     this.habitability = graph.habitability;
     this.habitabilityResolution = graph.resolution;
     const segs: number[] = [];
@@ -830,7 +884,7 @@ export class InfraScene {
             chords.push({ a: a.clone(), b: b.clone(), foot: isFoot > 0, wider: [0, 0] }),
         );
         for (const { a, b, foot, wider } of withTurningPlaces(chords, this.radius))
-          paint(a, b, foot, wider);
+          paint(a, b, foot ? 'footpath' : 'trail', wider);
       }
     });
   }
@@ -849,7 +903,50 @@ export class InfraScene {
       const corridor = (q: number) => al.structure[q] === STRUCTURE.Corridor;
       const drawn = (q: number) => (corridor(q) && corridor(q + 1) ? 0 : -1);
       const at = (q: number, p: Vec3d) => void alignedPoint(al, k, q, p);
-      pathChords(o, e, drawn, at, this.radius, (a, b) => paint(a, b, foot, PLAIN));
+      const wear = foot ? 'footpath' : 'trail';
+      pathChords(o, e, drawn, at, this.radius, (a, b) => paint(a, b, wear, PLAIN));
+    }
+    for (const [line, k] of linksByLine(al, NETWORK.Track)) this.trackChords(al, k, line, paint);
+  }
+
+  /** Track `line`'s marks, link `k` of `al`: a path's chords, their ruts fading out at a settlement. */
+  private trackChords(al: Alignments, k: number, line: number, paint: Paint): void {
+    const R = this.radius;
+    const [o, e] = [al.offsets[k]!, al.offsets[k + 1]!];
+    const at = (q: number, p: Vec3d) => void alignedPoint(al, k, q, p);
+    const [first, last] = [new Vec3d(), new Vec3d()];
+    at(o, first);
+    at(e - 1, last);
+    const ends = this.trackEnds[line] ?? 0;
+    const half = FORMATION_HALF_WIDTH.track;
+    const { over, end } = TRACK_FADE;
+    /** What a place's ruts lack of the full width (m), by how near a settlement's end it is. */
+    const less = (p: Readonly<Vec3d>) => {
+      let near = Infinity;
+      if (ends & 1) near = p.distanceTo(first) * R;
+      if (ends & 2) near = Math.min(near, p.distanceTo(last) * R);
+      return half * (1 - end) * (Math.min(1, near / over) - 1);
+    };
+    const lerp = (a: Readonly<Vec3d>, b: Readonly<Vec3d>, t: number) =>
+      new Vec3d(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t).normalize();
+    const chord = (a: Vec3d, b: Vec3d) => {
+      // The chord ends where the fade does, so that it takes no longer than it should.
+      const long = a.distanceTo(b) * R;
+      const cuts = [0, 1];
+      if (ends & 1) cuts.push((over - a.distanceTo(first) * R) / long);
+      if (ends & 2) cuts.push(1 - (over - b.distanceTo(last) * R) / long);
+      const ts = cuts.filter((t) => t >= 0 && t <= 1).sort((s, t) => s - t);
+      for (let i = 0; i + 1 < ts.length; i++) {
+        const [p, q] = [lerp(a, b, ts[i]!), lerp(a, b, ts[i + 1]!)];
+        if (ts[i + 1]! > ts[i]!) paint(p, q, 'track', [less(p), less(q)]);
+      }
+    };
+    // On the ground alone: a footbridge carries the track over what it spans.
+    for (let i = o; i + 1 < e; i++) {
+      const run: Vec3d[] = [];
+      for (; i < e && al.structure[i] === STRUCTURE.Corridor; i++) run.push(alignedPoint(al, k, i));
+      const line = roundedTrack(run);
+      for (let q = 1; q < line.length; q++) chord(line[q - 1]!, line[q]!);
     }
   }
 
@@ -862,11 +959,11 @@ export class InfraScene {
     const first = old.count;
     const segs: number[] = [];
     const added: number[] = [];
-    draw((a, b, foot, wider) => {
-      const half = foot ? FORMATION_HALF_WIDTH.footpath : FORMATION_HALF_WIDTH.trail;
+    draw((a, b, wear, wider) => {
+      const half = FORMATION_HALF_WIDTH[wear];
       segs.push(a.x, a.y, a.z, b.x, b.y, b.z, 2 * (half + wider[0]), 2 * (half + wider[1]));
-      added.push(roadCode(foot ? RoadSurface.Footpath : RoadSurface.Trail));
-      const tune = foot ? PATH_CLEARING.footpath : PATH_CLEARING.trail;
+      added.push(WEAR_CODE[wear]);
+      const tune = PATH_CLEARING[wear];
       // `paved` like a road's clearing (Niklas, 2026-12-14: the grass carpet grew over a ford): the
       // carpet and the buildings heed only the built works' clearings.
       const r = Math.max(half + Math.max(wider[0], wider[1]) + tune.clear, tune.thin.to);
@@ -1142,9 +1239,15 @@ export class InfraScene {
 
   /** A path segment's clearing and thinning (PATH_CLEARING), by its surface. */
   private pathTune(i: number) {
-    return this.pathSegments.codes![i] === RoadSurface.Footpath
-      ? PATH_CLEARING.footpath
-      : PATH_CLEARING.trail;
+    const code = this.pathSegments.codes![i];
+    if (code === TRACK_CODE) return PATH_CLEARING.track;
+    return code === RoadSurface.Footpath ? PATH_CLEARING.footpath : PATH_CLEARING.trail;
+  }
+
+  /** A path segment's half-width (m) at its first end; a track is as wide where its ruts fade out. */
+  private pathHalf(i: number): number {
+    if (this.pathSegments.codes![i] === TRACK_CODE) return FORMATION_HALF_WIDTH.track;
+    return this.pathSegments.data[i * 8 + 6]! / 2;
   }
 
   /** Whether clearing `id` is a road's or a path's, or pavement. */
@@ -1161,7 +1264,7 @@ export class InfraScene {
       case CLEARING_KIND.road:
         return this.segments.data[i * 8 + 6]! / 2 + ROAD_CLEARING;
       case CLEARING_KIND.path:
-        return this.pathSegments.data[i * 8 + 6]! / 2 + this.pathTune(i).clear;
+        return this.pathHalf(i) + this.pathTune(i).clear;
       case CLEARING_KIND.bank:
         return this.bankRadius![i]!;
       default:
@@ -1178,10 +1281,12 @@ export class InfraScene {
     if (!this.inClearing(id, d, extra)) return false;
     if (!cover || kind === CLEARING_KIND.bank || kind === CLEARING_KIND.other) return true;
     // A road's or a path's own clearing: the ground cover keeps to its profile.
-    const from = kind === CLEARING_KIND.road ? this.segments : this.pathSegments;
-    const surface = decodeRoadCode(from.codes![i]!).surface as RoadSurface;
+    const road = kind === CLEARING_KIND.road;
+    const code = (road ? this.segments : this.pathSegments).codes![i]!;
+    const surface =
+      !road && code === TRACK_CODE ? TRACK_PROFILE : (decodeRoadCode(code).surface as RoadSurface);
     const u = Math.sqrt(this.clearingDistance2(id, d));
-    const half = from.data[i * 8 + 6]! / 2;
+    const half = road ? this.segments.data[i * 8 + 6]! / 2 : this.pathHalf(i);
     return profileKeepsOff(cover, u, half, surface, this.clearingRadius(id) + extra);
   }
 
@@ -1201,7 +1306,7 @@ export class InfraScene {
         break;
       case CLEARING_KIND.path:
         p = this.pathSegments.data;
-        r = p[o + 6]! / 2 + this.pathTune(i).clear + extra;
+        r = this.pathHalf(i) + this.pathTune(i).clear + extra;
         break;
       case CLEARING_KIND.bank:
         p = this.segments.data;

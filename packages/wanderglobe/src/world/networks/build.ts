@@ -10,8 +10,8 @@
  * with the task. With `plan` and `profile` (WP-2.93a, the app and the tools) a link takes two
  * trips: the worker plans it over the router's tiles, the stage synthesizes the data tiles
  * under the plan's points (`synthesizeGround`, a cache of their own on the same GPU chain),
- * and a worker designs its profile over that ground. A path takes one trip: it edits no
- * ground (D-066), so its plan is its store (`pathLink`, D-582) and no data tiles or profile
+ * and a worker designs its profile over that ground. A path or a track takes one trip: it edits no
+ * ground (D-066, D-1220), so its plan is its store (`pathLink`, D-582) and no data tiles or profile
  * follow. Results are packed by the tasks' ids, so the record does not depend on the order the
  * links were laid in, on which worker finished first, or on how many a visit before had laid
  * (`kept`, WP-2.174a).
@@ -22,7 +22,7 @@ import type { Alignments } from './alignments';
 import { packAlignments } from './alignments';
 import { planGroundTiles, PROFILE_GROUND_LEVEL, profileTile, ROUTER_GROUND } from './fineGround';
 import type { DrawnTile } from './fineGround';
-import { NETWORK, pathLink } from './link';
+import { NETWORK, onGround, pathLink } from './link';
 import type { AlignedLink, LinkPlan, LinkTask } from './link';
 import type { TaskRivers } from './riverCrossings';
 import { tileCache } from './tileCache';
@@ -157,9 +157,9 @@ export async function buildAlignments(o: AlignmentBuildOptions): Promise<Alignme
       if (two && drawn) {
         const plan = await two.plan(task, tiles, rivers);
         if (o.cancelled?.()) throw new AlignmentCancelled();
-        // A path edits no ground (D-066): the plan is its store, and no data
+        // A path or a track edits no ground (D-066): the plan is its store, and no data
         // tiles or profile follow (D-582, eager with the roads).
-        if (task.network === NETWORK.Path) link = pathLink(plan, o.radius);
+        if (onGround(task.network)) link = pathLink(plan, o.radius);
         else {
           const ground = await drawn.ensure(planGroundTiles(plan.points));
           if (o.cancelled?.()) throw new AlignmentCancelled();
@@ -194,6 +194,15 @@ export async function buildAlignments(o: AlignmentBuildOptions): Promise<Alignme
     groundTiles: drawn?.synthesized() ?? 0,
   });
 }
+
+/**
+ * Whether a record holds the links of the first tasks, as many as it has, each in its place: what a
+ * visit left that ended before the rest was laid, or a build that did not know of them.
+ */
+export const isFirst = (
+  al: Pick<Alignments, 'count' | 'network' | 'line'>,
+  tasks: readonly LinkTask[],
+): boolean => al.count <= tasks.length && isWhole(al, tasks.slice(0, al.count));
 
 /** Whether a record holds the link of every task, each in its place, and nothing else. */
 export function isWhole(

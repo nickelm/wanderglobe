@@ -1,0 +1,18 @@
+{
+  "name": "Boulder under a stepping stone (0.9 m along x, 1 m tall from y = 0)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "stone": "stone-wet"
+  },
+  "parts": [
+    {
+      "type": "blob",
+      "group": "stone",
+      "center": [0, 0.44, 0],
+      "radius": [0.45, 0.56, 0.34],
+      "jitter": 0.2,
+      "seed": 67
+    }
+  ]
+}

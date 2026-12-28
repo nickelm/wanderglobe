@@ -15,7 +15,6 @@ import { makeZoneShift } from './common/zoneLook';
 import { globalMapSampler, HeightService } from '../world/edits';
 import { roadExposure } from '../world/edits/exposure';
 import { archSites } from '../world/networks/alignments';
-import { taskLength } from '../world/networks/build';
 import { seamHoles, tunnelRecords } from '../world/networks/tunnels';
 import { fineReliefOf } from '../world/fineRelief';
 import { nameArches } from '../world/names';
@@ -44,7 +43,10 @@ export function showWorld(
   weatherGrid: WeatherGrid,
   onPart?: (part: string) => void,
 ): ShownWorld {
-  const { params, global, alignments, seams, riverIndex, synth, edits } = w;
+  const { params, global, seams, riverIndex, synth, edits } = w;
+  // Where the host lays the paths and the tracks, the view and the map open with the roads and take
+  // the rest from the layer in parts (`TrailFollower`), in a finished world too.
+  const alignments = w.paths?.roads ?? w.alignments;
   const world = w.tectonic;
   const gw = w.graphWorld;
   onPart?.('roads');
@@ -56,11 +58,8 @@ export function showWorld(
     view.cities.earthen ? earthenSettlements(gw.graph, world.maps) : undefined,
   );
   // The banks' exposure from the corridors the edits carve (WP-2.95b, D-589 (c)).
-  // The paths laid from now on have room behind the record's own (WP-2.174b).
-  if (w.paths)
-    infra.pathRoom = roomForPaths(
-      w.paths.unlaid().reduce((sum, t) => sum + taskLength(t), 0) * params.radius,
-    );
+  // The paths the view takes from now on have room behind the record's own (WP-2.174b).
+  if (w.paths) infra.pathRoom = roomForPaths(w.paths.length * params.radius);
   if (alignments)
     infra.setExposure(roadExposure(alignments.design.length, edits.corridors, params.radius));
   // The one height function, its residual settled at load (`settle`).
@@ -170,8 +169,8 @@ export function showWorld(
   view.globe.setWorld(display);
   map.setWorld(display);
   map.setGraph(gw.graph);
-  // The paths' own lines on the map (WP-2.6 part E), as far as they are laid; the rest come with the
-  // follower (`TrailFollower`).
+  // The roads' record: the paths' own lines on the map (WP-2.6 part E) come with the follower
+  // (`TrailFollower`) unless they are in it.
   map.setAlignments(alignments);
   return { infra, heights };
 }

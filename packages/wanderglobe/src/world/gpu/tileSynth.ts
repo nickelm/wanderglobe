@@ -3075,10 +3075,15 @@ ${
     return this.forms;
   }
 
-  /** Generates `keys` in one batch and reads them back. Levels must not exceed MAX_BAKED_LEVEL. */
-  async generate(keys: readonly TileKey[]): Promise<TileData[]> {
+  /**
+   * Generates `keys` in one batch and reads them back. Levels must not exceed MAX_BAKED_LEVEL.
+   * `streams` false leaves out the water plan's small streams and the kettles beside them: a data
+   * tile's take tens of milliseconds and a megabyte that stays, too much for who reads the ground of
+   * a whole world and stops at no brook (the tracks' router, WP-2.191a).
+   */
+  async generate(keys: readonly TileKey[], streams = true): Promise<TileData[]> {
     if (keys.length === 0) return [];
-    const out = this.dispatchBatch(keys);
+    const out = this.dispatchBatch(keys, false, this.drawing(), streams);
     const data = await this.grid.gpu.readWith(out, out.size, 0, (raw) => this.unpack(keys, raw));
     out.destroy();
     return data;
@@ -3147,6 +3152,7 @@ ${
     keys: readonly TileKey[],
     dry = false,
     kernel: GPUComputePipeline = this.drawing(),
+    streams = true,
   ): GPUBuffer {
     const gpu = this.grid.gpu;
     const t = this.tuning;
@@ -3204,7 +3210,9 @@ ${
     const blocks = this.planned
       ? keys.map((k, slot) => {
           const block =
-            water && k.level >= RIVER_INDEX_LEVEL ? water.block(k, words) : emptyWaterBlock(words);
+            water && k.level >= RIVER_INDEX_LEVEL
+              ? water.block(k, words, streams)
+              : emptyWaterBlock(words);
           tileWords[slot * TILE_WORDS + 11] = words;
           words += block.length;
           return block;
@@ -3212,7 +3220,7 @@ ${
       : [];
     const pools = this.pools
       ? keys.map((k, slot) => {
-          const block = water ? water.pools!.block(k) : new Float32Array(1);
+          const block = water ? water.pools!.block(k, streams) : new Float32Array(1);
           tileWords[slot * TILE_WORDS + 12] = words;
           words += block.length;
           return block;

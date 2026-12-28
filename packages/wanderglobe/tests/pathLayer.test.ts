@@ -11,7 +11,7 @@ import { tileKeyString } from '../src/core/tiles';
 import { KM } from '../src/core/units';
 import { packAlignments } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
-import { buildAlignments, isWhole } from '../src/world/networks/build';
+import { buildAlignments, isFirst, isWhole } from '../src/world/networks/build';
 import type { AlignmentBuildOptions } from '../src/world/networks/build';
 import { NETWORK, pathLink, planLink } from '../src/world/networks/link';
 import type { AlignedLink, LinkTask } from '../src/world/networks/link';
@@ -25,15 +25,18 @@ import type { StoredWorld } from '../src/world/worldStore';
 import { alignOn, bytes, frame, linkAlone, linkTaskAt, R, tileOf } from './madeLinks';
 
 const ROADS = 3;
-/** Three roads, then twelve paths in a row 30 km apart. */
+/** Three roads, then twelve in a row 30 km apart: eight paths and four tracks (WP-2.191a). */
+const netOf = (row: number) => (row < 8 ? NETWORK.Path : NETWORK.Track);
 const TASKS = Array.from({ length: ROADS + 12 }, (_, id) =>
-  id < ROADS ? linkTaskAt(id, NETWORK.Road, id) : linkTaskAt(id, NETWORK.Path, id - ROADS, 30 * KM),
+  id < ROADS
+    ? linkTaskAt(id, NETWORK.Road, id)
+    : linkTaskAt(id, netOf(id - ROADS), id - ROADS, 30 * KM),
 );
 const roadTasks = TASKS.slice(0, ROADS);
 const pathIds = TASKS.slice(ROADS).map((t) => t.id);
 const roads = packAlignments(roadTasks.map(linkAlone), R, { ms: 0, tiles: 0 });
-/** The place of path `line`. */
-const by = (line: number) => frame.toSphere(line * 30 * KM, 6000 + 9000 * line);
+/** The place of the row's `line`. */
+const by = (line: number) => frame.toSphere(line * 30 * KM, 6000 * netOf(line) + 9000 * line);
 
 /** A path as the workers and the stage lay it. */
 const lay = (t: LinkTask, tiles: [string, TileGround][]): AlignedLink =>
@@ -62,7 +65,7 @@ function layer(more: Partial<PathLayerOptions> = {}) {
   const most = { now: 0 };
   const paths = new PathLayer({
     tasks: TASKS,
-    roads,
+    record: roads,
     radius: R,
     synthesize: async (keys) => keys.map(tileOf),
     most: 3,
@@ -150,7 +153,7 @@ describe('the paths laid after the opening', () => {
     const next = new LinkShelf(again, on);
     const kept = await next.restore();
     expect(kept.map((l) => l.id).sort()).toEqual([...one.laid].sort());
-    const two = layer({ roads: stored.alignments!, kept });
+    const two = layer({ record: stored.alignments!, kept });
     expect(two.paths.done).toBe(had);
     two.paths.center(by(2));
     expect(bytes(await finish(two.paths, 2))).toEqual(await usual);
@@ -159,6 +162,25 @@ describe('the paths laid after the opening', () => {
     expect(await again.complete({ ...stored, alignments: two.paths.record })).toBe(true);
     expect(await again.linkKeys()).toEqual([]);
     expect(isWhole((await again.load('w-1'))!.alignments!, TASKS)).toBe(true);
+  });
+
+  it('lay the tracks alone behind a world stored with its paths (WP-2.191a)', async () => {
+    const before = packAlignments(
+      TASKS.slice(0, ROADS + 8).map((t) => (t.network === NETWORK.Road ? linkAlone(t) : alone(t))),
+      R,
+      { ms: 0, tiles: 0 },
+    );
+    expect(isFirst(before, TASKS)).toBe(true);
+    const { paths, laid } = layer({ record: before });
+    expect([paths.done, paths.roads.count]).toEqual([8, ROADS]);
+    expect(bytes(await finish(paths, 2))).toEqual(await usual);
+    expect(laid.sort((a, b) => a - b)).toEqual(pathIds.slice(8));
+    // A whole one lays nothing and still gives the view its parts.
+    const done = layer({ record: paths.record });
+    expect(done.paths.isWhole).toBe(true);
+    expect(done.paths.inView.map((al) => al.count)).toEqual([ROADS]);
+    expect(done.paths.take(by(9), 1 * KM)!.count).toBe(1);
+    expect(done.laid).toEqual([]);
   });
 
   it('are whole at once where an earlier visit laid every one', async () => {
@@ -229,9 +251,15 @@ describe('a part of the paths', () => {
     expect(paths.record).toBe(roads);
     const part = paths.partial;
     expect(part.count).toBe(ROADS + laid.length);
+    // What a trail up a peak is laid by holds no track (WP-2.191a).
+    const east = layer();
+    await east.paths.near(by(9));
+    await east.paths.idle();
+    expect(east.laid.some((id) => TASKS[id]!.network === NETWORK.Track)).toBe(true);
+    expect([...east.paths.partial.network]).not.toContain(NETWORK.Track);
     expect(isWhole(part, TASKS)).toBe(false);
     expect(isWhole(part, roadTasks)).toBe(false);
-    expect(paths.report()).toContain(`${laid.length} of 12 footpaths and game trails laid`);
+    expect(paths.report()).toContain(`${laid.length} of 12 footpaths, game trails and tracks laid`);
     // Nor are the roads with one broken off, or a record in another order.
     const lack = packAlignments(roadTasks.slice(1).map(linkAlone), R, { ms: 0, tiles: 0 });
     expect(isWhole(lack, roadTasks)).toBe(false);
@@ -257,6 +285,28 @@ describe('a part of the paths', () => {
     paths.take(by(6), 1000 * KM);
     expect(paths.edge(by(3))).toBe(Infinity);
     expect(paths.inView.reduce((n, al) => n + al.count, 0)).toBe(TASKS.length);
+  });
+
+  it('routes a track over steep hills again on the drawn ground, and nothing else', async () => {
+    const asked: [number, boolean, number][] = [];
+    const { paths } = layer({
+      pool: () => ({
+        plan: async (task, tiles, _rivers, drawn = false) => {
+          asked.push([task.id, drawn, Number(tiles[0]![0].split('/')[1])]);
+          const plan = planLink(task, tileHeightSampler(new Map(tiles)).height, R);
+          // Hills on every line but one's.
+          return { ...plan, hill: task.id === 12 ? 0.1 : 0.5 };
+        },
+        dispose: () => undefined,
+      }),
+    });
+    await finish(paths, 2);
+    const again = TASKS.filter((t) => t.network === NETWORK.Track && t.id !== 12).map((t) => t.id);
+    const drawn = asked.filter(([, d]) => d);
+    expect(drawn.map(([id]) => id).sort((a, b) => a - b)).toEqual(again);
+    expect(asked.every(([, d, level]) => level === (d ? 6 : 5))).toBe(true);
+    expect(paths.again).toBe(again.length);
+    expect(paths.isWhole).toBe(true);
   });
 
   it('stays one where a path cannot be laid: tried twice, then the world is not whole', async () => {

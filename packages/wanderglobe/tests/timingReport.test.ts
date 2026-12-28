@@ -153,7 +153,7 @@ describe("the links' clock", () => {
     await make(5);
     t += 7;
     const work = {
-      planMs: [100, 200] as const,
+      planMs: [100, 200, 50] as const,
       groundMs: 1,
       profileMs: 2,
       slowestMs: 3,
@@ -163,6 +163,9 @@ describe("the links' clock", () => {
     expect(paths!.stages.map((s) => s.ms)).toEqual([5, 0, 7]);
     expect(timingReport([roads!, paths!]).totalMs).toBe(t);
     expect(roads!.beside![0]!.ms).toBe(work.planMs[NETWORK.Road]);
-    expect(paths!.beside).toEqual([{ stage: 'routing', ms: 200 }]);
+    expect(paths!.beside).toEqual([
+      { stage: 'routing', ms: 200 },
+      { stage: 'routing the tracks', ms: 50 },
+    ]);
   });
 });

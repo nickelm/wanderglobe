@@ -45,7 +45,7 @@ import type { Alignments } from './alignments';
 import { bermBalance } from './berms';
 import type { BermEdit } from './berms';
 import { channelRaises, GRADE_SLACK, gradeHistograms } from './editChecks';
-import { NETWORK } from './link';
+import { onGround } from './link';
 import { crownHeight, tunnelRecords } from './tunnels';
 
 /** The checks' figures (tuning values). */
@@ -104,7 +104,7 @@ export function tunnelSteep(
   let over = 0;
   let steepest = 0;
   for (let k = 0; k < al.count; k++) {
-    if (al.network[k] === NETWORK.Path) continue;
+    if (onGround(al.network[k]!)) continue;
     for (let i = al.offsets[k]! + 1; i < al.offsets[k + 1]!; i++) {
       if (al.structure[i - 1] !== STRUCTURE.Tunnel && al.structure[i] !== STRUCTURE.Tunnel)
         continue;

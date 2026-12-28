@@ -7,6 +7,7 @@
 import { ORGANIC_SWITCHES } from '../world/networks/organicRoads';
 import type { WorldSeed } from '../core/rng';
 import { planBuffers, ROUTER_GROUND } from '../world/networks/fineGround';
+import { NETWORK } from '../world/networks/link';
 import type { DrawnTile } from '../world/networks/fineGround';
 import type { AlignedLink, LinkPlan, LinkTask } from '../world/networks/link';
 import type { TaskRivers } from '../world/networks/riverCrossings';
@@ -53,8 +54,8 @@ export class AlignmentPool {
   private nextId = 1;
   /** Height lookups that fell outside the tiles sent (should stay 0). */
   missing = 0;
-  /** Time the workers spent planning links, by network: roads, then paths (ms). */
-  readonly planMs: [number, number] = [0, 0];
+  /** Time the workers spent planning links, by network: roads, paths, tracks (ms). */
+  readonly planMs: [number, number, number] = [0, 0, 0];
   /** Time the workers spent reading the profile's ground, and designing profiles (ms). */
   groundMs = 0;
   profileMs = 0;
@@ -124,12 +125,14 @@ export class AlignmentPool {
 
   /**
    * Plans a task over the router's tiles (copied: they stay in the stage's cache): a road's
-   * the data tiles under its bands (WP-2.112), a path's the level-5 tiles.
+   * the data tiles under its bands (WP-2.112), a path's the level-5 tiles; with `fine` the data tiles
+   * too, for a track over steep hills, routed over the ground with the render detail.
    */
   plan(
     task: LinkTask,
     tiles: [string, TileGround | DrawnTile][],
     rivers: TaskRivers | null,
+    fine = false,
   ): Promise<LinkPlan> {
     return this.send((id) => ({
       kind: 'plan',
@@ -138,8 +141,8 @@ export class AlignmentPool {
       radius: this.radius,
       seed: this.seed,
       tiles,
-      drawn: ROUTER_GROUND.drawn,
-      detail: ROUTER_GROUND.detail,
+      drawn: fine || (ROUTER_GROUND.drawn && task.network === NETWORK.Road),
+      detail: fine || ROUTER_GROUND.detail,
       rivers,
     }));
   }
