@@ -14,20 +14,31 @@ import { RUN, WEAR } from '../../../world/settlements/grown/weathering';
 
 /** Across a drift: share of its reach, and of its height over the ground. */
 const PROFILE = [
-  [-0.16, 1.02],
-  [0.05, 1],
-  [0.28, 0.6],
-  [0.6, 0.2],
+  [-0.16, 1.04],
+  [0.06, 1],
+  [0.2, 0.86],
+  [0.38, 0.55],
+  [0.62, 0.22],
+  [0.82, 0.06],
   [1, 0],
 ] as const;
 /** Along it, a row every so far (m), by level: near, middle. */
-const STEP = [0.4, 0.8] as const;
+const STEP = [0.22, 0.8] as const;
+/** Its hollows and swells: a pitch along it (m), and how much they change its height and reach. */
+const SWELL = { pitch: 0.62, high: 0.5, wide: 0.45, across: 0.16 } as const;
 /** Its rim lies this far under the ground, so that no gap shows (m). */
 const RIM = 0.035;
 
 const smooth = (t: number) => {
   const x = Math.min(1, Math.max(0, t));
   return x * x * (3 - 2 * x);
+};
+
+/** Smooth noise 0..1 along a drift, `t` in pitches; the same at both levels. */
+const swell = (key: number, t: number, salt: number) => {
+  const i = Math.floor(t);
+  const a = hash01(key, i, salt);
+  return a + (hash01(key, i + 1, salt) - a) * smooth(t - i);
 };
 
 /** Indices of a plan's drifts by house. */
@@ -87,9 +98,14 @@ export function driftMesh(
         h1 * smooth(1 - (1 - t) * 1.6),
       );
       const share = rise / Math.max(high, h0, h1);
-      const rough = 0.82 + 0.36 * hash01(key, i);
-      const wide = reach * (0.35 + 0.65 * Math.sqrt(share)) * (0.85 + 0.3 * hash01(key, i, 7));
-      for (const [a, b] of PROFILE) {
+      const along = (length * t) / SWELL.pitch;
+      const rough = 1 + SWELL.high * (swell(key, along, 1) - 0.4);
+      const ragged = 1 + SWELL.wide * (swell(key, along * 1.3, 7) - 0.5);
+      const wide = reach * (0.35 + 0.65 * Math.sqrt(share)) * ragged;
+      for (const [k, [a, b0]] of PROFILE.entries()) {
+        // Small swells between the wall and the rim.
+        const own = (swell(key, along * 2, 11 + k) - 0.5) * SWELL.across;
+        const b = b0 > 0.03 && b0 < 1 ? b0 + own * Math.min(1, b0 * 2.5) : b0;
         const px = x0 + ux * length * t + ox * wide * a;
         const py = y0 + uy * length * t + oy * wide * a;
         const lies = floor === DRIFT_OPEN || floor < DRIFT_OPEN / 2 ? null : floor;

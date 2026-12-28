@@ -295,6 +295,9 @@ export function stageStreet(id: string, surface: GrownStreet['surface'] = 'dirt'
   return planOfParts({ houses, lanterns, streets: [{ points, halfWidth: HALF, surface }] }, id);
 }
 
+/** How far south of the first plan a second one lies (m): a whole wave of `roll`. */
+export const BESIDE = -2 * Math.PI * 31;
+
 /** Where the stage's further houses front the open ground behind its street (y, m). */
 export const BEHIND = -78;
 
@@ -388,6 +391,11 @@ export class KitStage {
   point(x: number, y: number, z: number): Vec3d {
     const d = this.frame.toSphere(x, y);
     return new Vec3d(d[0], d[1], d[2]).scale(PLANET_RADIUS + z);
+  }
+
+  /** The frame of a second plan, `BESIDE` m off, on the same ground. */
+  beside(): SettlementFrame {
+    return new SettlementFrame(this.frame.toSphere(0, BESIDE), PLANET_RADIUS);
   }
 
   /** The sun at an elevation and a compass azimuth (degrees). */

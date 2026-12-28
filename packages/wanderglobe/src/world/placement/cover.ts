@@ -74,6 +74,8 @@ export interface PlantedCover {
   d: Readonly<Vec3d>;
   scale: number;
   angle: number;
+  /** The color (linear) its stone lies under and is of, where it is not the kit's own gray. */
+  tone?: readonly [number, number, number];
 }
 
 /** A cell inside a field (farmland at least half, away from the field's boundary). */

@@ -127,6 +127,9 @@ type V3 = Node<'vec3'>;
 type V2 = Node<'vec2'>;
 type F = Node<'float'>;
 
+/** What of an earthen plan's cover is stone. */
+const STONES: ReadonlySet<string> = new Set(['cover-pebbles', 'cover-boulder-small']);
+
 /** The dry lands' styles in the earthen pack, for `CityLayer.stylePacks` (WP-2.210). */
 export const EARTHEN: CityLayer['stylePacks'] = {
   [Style.Arid]: 'earthen-courts',
@@ -409,8 +412,6 @@ export class CityLayer {
   citiesAhead = true;
   plannerRest = Infinity;
   private readonly patches: SitePatchSampler;
-  /** The kit is loaded with the first settlement that needs it. */
-  private kitAsked: string | null = null;
   /**
    * The packs settlements of a style are grown with in place of their own, by style (WP-2.210:
    * `EARTHEN` lets the dry lands' towns grow before `packForStyle` does). Set before the world.
@@ -576,11 +577,8 @@ export class CityLayer {
     let patch: GroundPatch | null;
     if (this.grows(input)) {
       const pack = packFor(input)!;
-      // One kit at a time: a pack put in by `stylePacks` takes the place of another's.
-      if (pack.kit && (!this.kitAsked || (input.pack && this.kitAsked !== pack.kit))) {
-        this.kitAsked = pack.kit;
-        void this.grown!.useKit(pack.kit, kitOf(pack));
-      }
+      // A kit is loaded with the first settlement that needs it.
+      if (pack.kit) void this.grown!.useKit(pack.kit, kitOf(pack));
       patch = this.patches.sample(input, budgetMs, priority, this.world!.highWater?.(i));
       if (!patch) return false;
     } else {
@@ -867,7 +865,13 @@ export class CityLayer {
         const [kind, x, y, angle, scale] = plants.subarray(o, o + PLANT_FIELDS);
         if (Math.abs(x! - cx) > reach || Math.abs(y! - cy) > reach) continue;
         p.frame.toSphere(x!, y!, at);
-        out.push({ kind: DRESS_KINDS[kind!]!, d: new Vec3d(...at), angle: angle!, scale: scale! });
+        const item = {
+          kind: DRESS_KINDS[kind!]!,
+          d: new Vec3d(...at),
+          angle: angle!,
+          scale: scale!,
+        };
+        out.push(p.dust && STONES.has(item.kind) ? { ...item, tone: p.dust.seen } : item);
       }
     }
     return out;
@@ -882,7 +886,11 @@ export class CityLayer {
     if (!p.dust) return;
     this.grown?.setDust(p.index, p.dust.seen);
     if (p.slot >= 0) this.terrain.cityGround?.setDust(p.slot, p.dust.ground);
+    this.onDust?.();
   }
+
+  /** Called when a plan's dust is found (the scene plants its stones anew, in that tone). */
+  onDust: (() => void) | null = null;
 
   /** Called when a plan arrives near the camera (the scene rebuilds the trees there). */
   onNearPlan: (() => void) | null = null;

@@ -19,6 +19,7 @@ import {
 import { packFor, PACKS } from '../src/world/settlements/grown/packs';
 import type { GrownPlan } from '../src/world/settlements/grown/types';
 import { Ground, Style } from '../src/world/settlements/types';
+import { worldSwitches } from '../src/world/open/openWorld';
 import { made, place } from './grownSites';
 
 const earth = PACKS['earthen-courts']!;
@@ -102,6 +103,21 @@ describe('the dressing of an earthen settlement', () => {
     expect(mid.index.length).toBeLessThan(near.index.length);
     for (let i = 1; i < near.normal.length; i += 3) expect(near.normal[i]).toBeGreaterThan(0.15);
     expect([...near.position].every(Number.isFinite)).toBe(true);
+    // No taller nor wider than its plan says by more than its swells.
+    const high = Math.max(...list.map((o) => Math.max(...drifts.subarray(o + 6, o + 9))));
+    const tall = (m: typeof near) => {
+      let top = -Infinity;
+      for (let i = 0; i < m.position.length; i += 3) {
+        const [x, up, z] = m.position.subarray(i, i + 3) as unknown as [number, number, number];
+        const h = g.houses[k]!;
+        const [c, s] = [Math.cos(h.angle), Math.sin(h.angle)];
+        const z0 = ground(h.x + c * x + s * z, h.y + s * x - c * z) - h.floorZ;
+        top = Math.max(top, up - z0);
+      }
+      return top;
+    };
+    // Those on a court's floor lie higher than the open ground by up to the plinth.
+    expect(tall(near)).toBeLessThan(1.45 * high + 0.6);
   });
 
   it('comes with bare yards, and only where the walls are earthen', () => {
@@ -119,6 +135,14 @@ describe('a pack asked for by name', () => {
     expect(packFor({ style: Style.Arid })).toBeNull();
     expect(packFor({ style: Style.Mediterranean })).toBeNull();
     expect(packFor({ style: Style.Nordic })?.id).toBe('medieval-north');
+  });
+
+  it('is asked for by ?earthen, off by default', () => {
+    const at = (value: string | null) => worldSwitches((k) => (k === 'earthen' ? value : null));
+    expect(at(null).earthen).toBe(false);
+    expect(at('0').earthen).toBe(false);
+    expect(at('').earthen).toBe(true);
+    expect(at('1').earthen).toBe(true);
   });
 });
 

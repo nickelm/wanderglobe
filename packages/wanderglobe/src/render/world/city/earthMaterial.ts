@@ -177,8 +177,19 @@ export interface EarthSurface {
 /** More of the splash's spatters low on a wall, `h` m over the floor. */
 const splashRise = (h: F): F => smoothstep(0.45, 0.05, h).mul(0.35) as F;
 
-/** The surface's color and its normal with the relief on it. Call it in uniform control flow. */
-export function earthSurface(s: EarthSurface): { albedo: V3; normal: V3 } {
+/** An earthen surface as it is lit. */
+export interface EarthLook {
+  albedo: V3;
+  /** The normal with the relief on it. */
+  normal: V3;
+  /** 0..1: how far the point is the ground's own dust, which takes the ground's light and shadow. */
+  soil: F;
+  /** 0..1: how far its light leans to level ground's. */
+  level: F;
+}
+
+/** The surface's color, normal and share of ground. Call it in uniform control flow. */
+export function earthSurface(s: EarthSurface): EarthLook {
   const tex = earthTexture();
   const [dx, dy] = [dFdx(s.place).toVar(), dFdy(s.place).toVar()];
   const [ux, uy] = [dFdx(s.uv).toVar(), dFdy(s.uv).toVar()];
@@ -195,14 +206,19 @@ export function earthSurface(s: EarthSurface): { albedo: V3; normal: V3 } {
   const albedo = s.color.mul(plainTone).toVar();
   // The relief's rise from pixel to pixel across and down the screen (m).
   const rise = vec2(0).toVar();
-  const isTop = smoothstep(0.55, 0.8, abs(s.facing)).toVar();
+  const isEarth = is(MATERIAL.earth);
+  // Trodden earth low in the house's frame: a court's floor, and the drifts against the walls.
+  const low = select(isEarth, smoothstep(1.6, 0.9, s.place.y), float(0)).toVar();
+  const isTop = max(smoothstep(0.55, 0.8, abs(s.facing)), low.mul(step(0, s.facing))).toVar();
+  const soil = low.toVar();
+  const level = low.mul(0.7).toVar();
   // Dust lies on what looks up, not on the underside of an arch.
   const lying = isTop.mul(step(0, s.facing)).toVar();
   const dust = s.dust;
   const neglect = clamp(s.neglect, 0, 1).toVar();
   const over = s.over.toVar();
 
-  If(is(MATERIAL.plaster).or(is(MATERIAL.earth)), () => {
+  If(is(MATERIAL.plaster).or(isEarth), () => {
     const mud = select(is(MATERIAL.plaster), float(1), float(0)).toVar();
     const tone = float(0).toVar();
     const hair = float(0).toVar();
@@ -277,7 +293,7 @@ export function earthSurface(s: EarthSurface): { albedo: V3; normal: V3 } {
       .mul(strength)
       .mul(whole);
     // A court's floor and the drifts are the ground's own dust; a roof keeps the clay's color.
-    const onFloor = mud.oneMinus().mul(smoothstep(1.6, 0.9, s.place.y));
+    const onFloor = low;
     const clay = mix(
       s.color,
       dust.mul(clamp(s.color.y.div(EARTH_GREEN), 0.6, 1.25)),
@@ -336,6 +352,8 @@ export function earthSurface(s: EarthSurface): { albedo: V3; normal: V3 } {
       .mul(onWall)
       .mul(0.85);
     c.assign(mix(c, dust.mul(tone.mul(0.4).add(0.6)), laid));
+    soil.assign(max(low, max(laid, splash.mul(0.6))));
+    level.assign(mix(level, float(1), step(0.001, laid)));
     const damp = smoothstep(0.34, 0.12, h.add(0.05))
       .mul(smoothstep(0.52, 0.72, large.x))
       .mul(onWall)
@@ -409,5 +427,10 @@ export function earthSurface(s: EarthSurface): { albedo: V3; normal: V3 } {
   const steep = max(length(lean), 1e-6);
   const most = lean.mul(clamp(steep, 0, 0.8).div(steep)).mul(EARTH_LOOK.relief);
   const normal = normalize(n.sub(most.mul(on).mul(FULL))) as V3;
-  return { albedo: mix(s.color, albedo, on) as V3, normal };
+  return {
+    albedo: mix(s.color, albedo, on) as V3,
+    normal,
+    soil: soil.mul(on),
+    level: level.mul(on),
+  };
 }

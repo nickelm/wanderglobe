@@ -218,6 +218,8 @@ interface Painted {
   isPane: F;
   spots: F;
   albedo: V3;
+  /** The share of it that is ground, and the normal the light falls on there; none where absent. */
+  soil?: { share: F; normal: V3 };
 }
 
 /** Rain and snow on a built surface, the light on it, its panes' own, and the air before it. */
@@ -225,7 +227,7 @@ function lightBuilt(
   L: PlanetLighting,
   weather: KitWeather | null,
   s: Surface,
-  { at, up, facing, isPane, spots, albedo: painted }: Painted,
+  { at, up, facing, isPane, spots, albedo: painted, soil }: Painted,
   room: RoomLight | null,
 ): V3 {
   const relative = positionWorld as unknown as V3;
@@ -265,7 +267,18 @@ function lightBuilt(
   const fill = albedo
     .mul(at.sunlight)
     .mul(max(least.sub(max(dot(s.normal, L.sunDirection), 0)), 0));
-  const outside = lightOn.add(fill).add(bounce) as V3;
+  let outside = lightOn.add(fill).add(bounce) as V3;
+  if (soil) {
+    const mixed = outside.toVar();
+    // Dust on the ground and against a wall's foot takes light and shadow as the ground does:
+    // lit as the wall it glowed under a low sun beside dark ground.
+    If(soil.share.greaterThan(0.01), () => {
+      const level = L.at(relative, up);
+      const lit = L.shadeDiffuse(albedo, soil.normal, relative, level, RAMP.ground);
+      mixed.assign(mix(mixed, lit, soil.share));
+    });
+    outside = mixed as unknown as V3;
+  }
   const inside = room?.shade(relative, s.normal);
   const taken = inside
     ? (outside.mul(inside.outdoors).add(albedo.mul(inside.warm)) as V3)
@@ -281,8 +294,8 @@ function shadeEarthen(
   e: Omit<EarthSurface, 'color' | 'normal' | 'uv' | 'id' | 'facing'>,
   room: RoomLight | null,
 ): V3 {
-  const at = L.at(positionWorld as unknown as V3, s.normal);
-  const { up } = at;
+  const relative = positionWorld as unknown as V3;
+  const up = normalize(L.planetPosition(relative)) as V3;
   const facing = dot(s.normal, up).toVar();
   const isPane = step(0.25, s.pane).toVar();
   const spots = blotch(s.uv, s.id.y).toVar();
@@ -294,8 +307,10 @@ function shadeEarthen(
     clamp(sooty, 0, 0.97),
   ) as V3;
   // The shadow is taken by the wall's own face, the light by the relief on it.
+  const at = L.at(relative, s.normal);
   const lit = { ...s, normal: worn.normal };
-  return lightBuilt(L, weather, lit, { at, up, facing, isPane, spots, albedo }, room);
+  const soil = { share: worn.soil, normal: normalize(mix(worn.normal, up, worn.level)) as V3 };
+  return lightBuilt(L, weather, lit, { at, up, facing, isPane, spots, albedo, soil }, room);
 }
 
 /** Per-vertex snow and the air between a vertex and the eye, into varyings. */

@@ -389,6 +389,7 @@ export class WorldScene {
       this.groundCover.clear();
       this.grass.refresh();
     };
+    this.cities.onDust = () => this.groundCover.clear();
     this.grass.townGrass = (c, reach) =>
       this.cities.enabled ? this.cities.grassTester(c, reach) : null;
     this.bridges = new BridgeLayer(this.terrain, this.lighting);

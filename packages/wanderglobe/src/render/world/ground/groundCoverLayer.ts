@@ -40,6 +40,7 @@ import {
 } from 'three/webgpu';
 import type { ComputeNode, Node, StorageBufferNode } from 'three/webgpu';
 import {
+  abs,
   attribute,
   clamp,
   cos,
@@ -238,6 +239,9 @@ const GRASS_REFERENCE = new Color().setHex(0x7a8c4a);
 /** How far the shading normal bends toward the vertical (0: the face's own normal). */
 const BEND = 0.45;
 
+/** How far a stone under a settlement's dust takes its tone. */
+const STONE_DUST = 0.85;
+
 /** Groups of the kit that take the ground's color (the rest keep their own: flowers, rock). */
 const TINTED_GROUPS = new Set(['dark', 'mid', 'light']);
 
@@ -326,6 +330,8 @@ export function* coverPlacer(
       const m = Math.min(1, Math.max(0, cell.climate[2]! * 1.6 - 0.2));
       tint = [1.12 + (0.88 - 1.12) * m, 1.06 + (0.97 - 1.06) * m, 0.9];
     }
+    // A stone under a settlement's dust carries that color, negative to tell it by.
+    const { tone } = it;
     let list = out.get(it.kind);
     if (!list) out.set(it.kind, (list = []));
     list.push(
@@ -342,9 +348,9 @@ export function* coverPlacer(
       it.angle,
       cell.meanT,
       cell.climate[1]!,
-      srgbToLinear(rgb[0]) * tint[0]! * it.shade,
-      srgbToLinear(rgb[1]) * tint[1]! * it.shade,
-      srgbToLinear(rgb[2]) * tint[2]! * it.shade,
+      ...(tone
+        ? ([-tone[0], -tone[1], -tone[2]] as const)
+        : ([0, 1, 2] as const).map((c) => srgbToLinear(rgb[c]) * tint[c]! * it.shade)),
       at.depth(),
     );
     if (!ROOTED_KINDS.has(it.kind)) return;
@@ -526,7 +532,9 @@ export class GroundCoverLayer {
     const disp = attribute('iDisp', 'vec3');
     const up = normalize(attribute('iUp', 'vec3'));
     const params = attribute('iParams', 'vec4'); // scale, angle, mean T, half-range
-    const ground = attribute('iColor', 'vec3');
+    const carried = attribute('iColor', 'vec3');
+    const ground = abs(carried);
+    const dusted = carried.x.lessThan(0);
     const depth = attribute('iDepth', 'float');
     const ex = this.terrain.exaggerationUniform;
     const { low } = this.terrain.water;
@@ -708,7 +716,13 @@ export class GroundCoverLayer {
     const full = ground.div(reference);
     const brightness = luma(ground as V3).div(luma(reference as V3));
     const ratio = clamp(mix(vec3(brightness), full, 0.5), 0.5, 1.8);
-    const own = mix(model, model.mul(ratio), tint) as V3;
+    // Stones of an earthen settlement (WP-2.210) are of its earth, a little grayer and as light or
+    // dark as the kit's: `STONE_DUST` of the way.
+    const stony = mix(ground, vec3(luma(ground as V3)), 0.25).mul(
+      clamp(luma(model).mul(2.2).add(0.42), 0.5, 1.05),
+    );
+    const kept = mix(model, model.mul(ratio), tint) as V3;
+    const own = select(dusted, mix(kept, stony, STONE_DUST), kept) as V3;
     m.colorNode = Fn(() => {
       // The materials' textures (WP-2.54b, coverPaint.ts): rock, wood and mushrooms, in the
       // item's own frame, faded to the mean by the pixel's footprint.

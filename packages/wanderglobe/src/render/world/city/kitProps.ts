@@ -189,14 +189,27 @@ export function plantModel(part: string): string | null {
   return m[1] === 'tree' ? 'tree-broadleaf' : 'tree-shrub';
 }
 
+/** The plants' models by id, the same with every kit. */
+const PLANTS = new Map<string, KitMesh>();
+
 /** Parts by id: the kit's once it is loaded, plain boxes of their size before and without it. */
 export class KitLibrary {
   private kit: Kit | null = null;
   /** Counts the kits set, so that what was built of the last one is known to be stale. */
   version = 0;
   private readonly boxes = new Map<string, KitMesh>();
-  private readonly plants = new Map<string, KitMesh>();
   private readonly parts = new Map<string, PartGeometry>();
+
+  /** `id` tells the kits of a layer apart. */
+  constructor(readonly id = '') {}
+
+  /**
+   * The name of a part's pool of instances: a plant's is any kit's; another part's is this kit's
+   * as it now is, so that what stood in as a box does not stay one.
+   */
+  poolKey(part: string, lod: number): string {
+    return plantModel(part) ? `${part}/${lod}` : `${part}/${lod} ${this.id}:${this.version}`;
+  }
 
   setKit(kit: Kit | null): void {
     this.kit = kit;
@@ -235,7 +248,7 @@ export class KitLibrary {
 
   /** A plant's model: its colors are its own, so its slot is one no tint reaches. */
   private plant(id: string): KitMesh {
-    let m = this.plants.get(id);
+    let m = PLANTS.get(id);
     if (!m) {
       const b = buildModel(MODEL_SPECS[id]!);
       const n = b.position.length / 3;
@@ -248,7 +261,7 @@ export class KitLibrary {
         slot: new Uint8Array(n).fill(SLOT_INDEX.pane),
         index: Uint32Array.from({ length: n }, (_, i) => i),
       };
-      this.plants.set(id, m);
+      PLANTS.set(id, m);
     }
     return m;
   }

@@ -479,7 +479,7 @@ export class CityGround {
                 // Bare yards; the commons between them half bare; nothing beyond.
                 const bare = (t: Node<'uint'>) => {
                   const g = t.shiftRight(uint(16)).bitAnd(uint(255));
-                  const some = select(g.equal(uint(Ground.Croft)), float(0.52), float(1));
+                  const some = select(g.equal(uint(Ground.Croft)), float(0.6), float(1));
                   return select(g.equal(uint(NO_BLOCK)), float(0), some);
                 };
                 const yard = mix(
@@ -499,8 +499,8 @@ export class CityGround {
                   .add(wave(1.9, 1.3, 1.1).mul(0.35))
                   .div(1.95)
                   .toVar();
-                const trod = smoothstep(7.5, 0.5, d.add(ragged.mul(2.2)));
-                const share = smoothstep(0.12, 0.88, max(yard.add(ragged.mul(0.3)), trod)).toVar();
+                const trod = smoothstep(12, 0.5, d.add(ragged.mul(3)));
+                const share = smoothstep(0.05, 0.95, max(yard.add(ragged.mul(0.24)), trod)).toVar();
                 // Packed and paler where feet go, loose and darker beside it.
                 const worn = smoothstep(0.6, -0.9, d.add(ragged.mul(0.4)));
                 const tone = worn.mul(0.1).add(ragged.mul(0.05)).add(0.95);

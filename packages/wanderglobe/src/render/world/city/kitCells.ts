@@ -445,7 +445,7 @@ export class CellJob {
   ): void {
     const g = this.src.kit.packed(part, 0);
     if (!g) return;
-    const key = `${part}/0`;
+    const key = this.src.kit.poolKey(part, 0);
     let list = this.instances.get(key);
     if (!list) this.instances.set(key, (list = { part, lod: 0, floats: [] }));
     writeInstance(list.floats, g, b.o, basisTurn(b), scale, {
