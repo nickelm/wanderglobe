@@ -44,4 +44,4 @@ The last two miss what P-053 asked; D-1336 recommends accepting them. One langua
 
 ## Decisions
 
-D-1333 (how near is too near), D-1334 (what gear is named from), D-1335 (one version) and D-1336 (the two missed measures) are open, each with a recommendation to keep what is built.
+D-1333 (how near is too near), D-1334 (what gear is named from), D-1335 (one version) and D-1336 (the two missed measures) hold since 2026-12-28: what is built stays.

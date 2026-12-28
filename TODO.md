@@ -531,7 +531,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.2** ten worlds: signed off 2026-12-27 (`docs/history/ten-worlds.md`, D-1163 to D-1165).
 - [x] **WP-3.3** the population prototype: signed off 2026-12-27 (`docs/history/population.md`, D-1166 to D-1169).
 - [x] **WP-3.4** schools, sanctuaries and starts: signed off 2026-12-28 (`docs/history/schools.md`; D-1300 to D-1302, D-1332). For the game track: `sheets.ts` and P-066 still say that the shards' schools stand in for runes and that the companion is of its school (D-1330).
-- [ ] **WP-3.5** the names finished: built 2026-12-28, waits for sign-off (`docs/history/names.md`; D-1333 to D-1336 open). For Niklas: read `docs/history/names-samples.md` aloud, or open `/names.html`. The game's credits have to name the CC BY list of offensive words (`src/naming/PROVENANCE.md`).
+- [x] **WP-3.5** the names finished: signed off 2026-12-28 (`docs/history/names.md`; D-1333 to D-1336 hold). The game's credits have to name the CC BY list of offensive words (`src/naming/PROVENANCE.md`).
 - [ ] **P-070** languages you know: written 2026-12-28, three questions for Niklas.
 - [x] **D-1168** slower lives for adventurers: decided 2026-12-27, built at the start of WP-3.9.
 - [x] **D-1169** six smaller rules of the population: kept, 2026-12-27.
