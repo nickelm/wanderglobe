@@ -101,6 +101,20 @@ describe.skipIf(!gpu)('a grown town on the GPU', () => {
     stage.settle();
   }, 120_000);
 
+  it('covers a town a walker has moved in, its finer cells still to be built', () => {
+    const { layer } = stage;
+    stage.look([-52, 1.5, 1.7], [0, 3, 3.4], 60);
+    stage.settle();
+    const budget = layer.buildBudgetMs;
+    layer.buildBudgetMs = 0;
+    stage.look([20, 2, 1.7], [60, 3, 3.4], 60);
+    stage.updateLayer();
+    expect(layer.stats.pending).toBeGreaterThan(3);
+    expect(layer.covers(0)).toBe(true);
+    layer.buildBudgetMs = budget;
+    stage.settle();
+  }, 120_000);
+
   it('draws a northern and an earthen settlement together, each with its own kit', async () => {
     const { layer } = stage;
     stage.setSun(42, 215);

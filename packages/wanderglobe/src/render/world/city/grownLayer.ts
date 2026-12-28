@@ -121,7 +121,11 @@ interface KitSet {
   loading: boolean;
 }
 
-/** Added to a cell's distance when choosing what to build next (m): the coarse levels first. */
+/**
+ * Added to a cell's distance when choosing what to build next (m): the coarse levels first. The far
+ * shells within their range come before all else (`queueScore`), since the city layer's boxes stand
+ * until they do.
+ */
 const PATIENCE = {
   [Level.Far]: 0,
   [Level.Mid]: 40,
@@ -132,6 +136,8 @@ const PATIENCE = {
 /** Cells are built this far before they are drawn, and kept this far after (shares of a cell). */
 const AHEAD = 0.35;
 const KEPT = 1.2;
+/** Once a plan's houses stand, its boxes come back only for a far shell missing nearer than this share of its range. */
+const HELD = 0.6;
 
 interface PlanState {
   index: number;
@@ -659,6 +665,9 @@ export class GrownLayer {
     }
     const [ex, ey] = s.frame.toPlane(eye.x, eye.y, eye.z);
     const ez = eye.length() - s.frame.radius;
+    // The far shells alone decide: they stand in for every finer level until it is built, and a
+    // walker always has some fine cell under way (WP-2.225).
+    const needed = far * (s.covered ? HELD : 1);
     s.covered = true;
     for (const level of LEVELS) {
       let contents = s.contents.get(level);
@@ -679,9 +688,9 @@ export class GrownLayer {
         }
         if (cell.version !== s.revision) {
           if (cell.job && cell.job.version !== s.revision) cell.job = null;
-          queue.push({ s, cell, score: d + PATIENCE[level] });
+          queue.push({ s, cell, score: queueScore(level, d, far) });
         }
-        if (!cell.built && d < reach && level !== Level.Paving) s.covered = false;
+        if (!cell.built && level === Level.Far && d < needed) s.covered = false;
       }
       if (wanted.size !== cells.size) this.dropCells(s, level, (key) => wanted.has(key));
     }
@@ -1023,6 +1032,11 @@ const NOTHING = {
 function stale(c: Cell): void {
   c.version = -1;
   c.job = null;
+}
+
+/** What is built first: a plan's far shells within `far` m, then the rest by distance and level. */
+export function queueScore(level: Level, d: number, far: number): number {
+  return level === Level.Far && d < far ? d - far : d + PATIENCE[level];
 }
 
 /** Distance (m) from the eye, in a plan's frame, to the nearest a cell's content may come. */

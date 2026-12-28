@@ -1446,6 +1446,7 @@ export class CityLayer {
   private writer(p: PlanState, c: { origin: Vec3d }): GeometryWriter {
     const w = new GeometryWriter(p.frame, [c.origin.x, c.origin.y, c.origin.z]);
     const plan = p.plan?.grown;
+    w.plain = !!plan;
     const mud = plan && mudOf(plan, PACKS[plan.grown.pack]);
     if (mud) w.earth = srgb(parseInt(mud.slice(1), 16));
     return w;
