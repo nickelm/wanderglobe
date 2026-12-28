@@ -91,10 +91,11 @@ export function worldPlaces(w: OpenedWorld): WorldPlaces {
       line: `Places: the summit and ${seen.length} of ${landforms.length} landforms checked on the tiles in ${(performance.now() - t0).toFixed(0)} ms`,
     };
   })();
+  const later = w.paths && !w.paths.isWhole ? w.paths : null;
   const onPaths =
-    w.paths &&
+    later &&
     (async () => {
-      const whole = await w.paths!.whole;
+      const whole = await later.whole;
       await onTiles.catch(() => {});
       return placeRegistry({ ...placeWorld, ...checked, alignments: whole });
     })();

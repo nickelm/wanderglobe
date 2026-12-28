@@ -3,15 +3,17 @@
  * D-1226): the real queue (`PathLayer`) on a clock of its own, with the time each path took one
  * worker and each tile the GPU in a run of `timings.preview.ts` (LATE=1, COSTS=path).
  *
- *   COSTS=path npx vitest run --config vitest.tools.config.ts tools/pathPace.preview.ts --disable-console-intercept
+ *   COSTS=path ALIGNMENTS=path npx vitest run --config vitest.tools.config.ts tools/pathPace.preview.ts --disable-console-intercept
  *
  * A traveler starts at a village once the paths of its nine tiles are laid, and goes straight on for
  * REACH km (120) with one worker behind. They are outrun when an unlaid path comes nearer than `EDGE`.
- * Prints, for villages of median and of dense country (STARTS each, 6, and two ways from each), the
+ * ALIGNMENTS is a record of the same world, whose roads give the tracks their ends (WP-2.191a);
+ * NETWORKS=1 or 2 leaves all but the paths or the tracks out. Prints, for villages of median and of dense country (STARTS each, 6, and two ways from each), the
  * fastest speed on a ladder that is not. Env: SEED (1983), SCALE (1) multiplies the worker's times,
  * TILE_MS a tile's time in place of the measured one.
  */
 import { readFileSync } from 'node:fs';
+import { deserialize } from 'node:v8';
 import { it } from 'vitest';
 import { latLonToDirection } from '../src/core/coords';
 import { ALIGN_LEVEL, taskOff, taskTiles } from '../src/world/networks/tileHeights';
@@ -20,6 +22,7 @@ import { DEG, KM } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { EDGE } from '../src/render/trailFollower';
 
+import { firstLinks } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
 import { planLink, NETWORK } from '../src/world/networks/link';
 import type { LinkTask } from '../src/world/networks/link';
@@ -65,13 +68,22 @@ it('finds the speed the laid paths stay ahead of', async () => {
   };
   const { graph } = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
   const R = DEFAULT_PLANET_PARAMS.radius;
-  const tasks = linkTasks(graph, R, { paths: true });
-  const paths = tasks.filter((t) => t.network === NETWORK.Path);
-  const roads = { count: tasks.length - paths.length } as Alignments;
+  const laid = firstLinks(
+    deserialize(readFileSync(env.ALIGNMENTS!)) as Alignments,
+    linkTasks(graph, R).length,
+  );
+  const only = env.NETWORKS?.split(',').map(Number) ?? [NETWORK.Path, NETWORK.Track];
+  const tasks = linkTasks(graph, R, { paths: true, tracks: laid });
+  // Those left out are not in the list: the layer reads no more of a task than its own.
+  const paths = tasks.filter((t) => t.network !== NETWORK.Road && only.includes(t.network));
+  const list = tasks
+    .slice(0, laid.count)
+    .concat(paths.map((t, i) => ({ ...t, id: laid.count + i })));
+  const was = new Map(paths.map((t, i) => [laid.count + i, t.id]));
   const known = paths.flatMap((t) => costs.links[t.id] ?? []);
   const mean = known.reduce((a, b) => a + b, 0) / known.length;
   const scale = Number(env.SCALE ?? 1);
-  const cost = (t: LinkTask) => scale * (costs.links[t.id] ?? mean);
+  const cost = (t: LinkTask) => scale * (costs.links[was.get(t.id)!] ?? mean);
   const tileMs = env.TILE_MS ? Number(env.TILE_MS) : costs.tiles.ms / costs.tiles.count;
   console.log(
     `${known.length} of ${paths.length} paths timed, ${mean.toFixed(0)} ms on one worker (×${scale}); ` +
@@ -86,8 +98,8 @@ it('finds the speed the laid paths stay ahead of', async () => {
     let worker = 0;
     let gpu = 0;
     const layer = new PathLayer({
-      tasks,
-      roads,
+      tasks: list,
+      record: laid,
       radius: R,
       synthesize: async (keys) => {
         gpu = Math.max(gpu, clock.now) + keys.length * tileMs;

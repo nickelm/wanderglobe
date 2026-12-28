@@ -1,6 +1,7 @@
 /**
- * The footpaths and game trails of a world laid after it is shown, nearest first (WP-2.174b, P-058,
- * D-1118). One queue holds every path that is not laid. It is ordered round a place (`center`) in
+ * The footpaths, the game trails and the tracks (WP-2.191a) of a world laid after it is shown,
+ * nearest first (WP-2.174b, P-058, D-1118). One queue holds every one that is not laid; here all of
+ * them are paths, and the tracks' tasks are the list's last. It is ordered round a place (`center`) in
  * rings, and within a ring along the curve of the paths' ids, so that links which share tiles follow
  * one another. `near` puts the paths of the nine level-5 tiles round a place before all others and
  * lays them with every worker; `lay` does the same for paths a trail up a peak waits for. The rest
@@ -9,18 +10,23 @@
  * A path is planned over the router's level-5 tiles and the rivers alone, as in `buildAlignments`,
  * and reads no other link. So the record is the same to the byte whatever the order, however many
  * workers lay it and over however many visits (`kept`). Until every path is laid there is no such
- * record: `record` is the roads', and `partial` says by its name what it is.
+ * record: `record` is the one the visit began with, and `partial` says by its name what it is.
  *
- * The view takes paths in parts (`take`): those near a place, all it lacks there. `shown` lists the
- * parts, and `edge` says how far off the nearest path is that the view does not show.
+ * That one holds the roads at least, and whatever of the list follows them: a finished world's all,
+ * and one stored before the tracks were laid its paths.
+ *
+ * The view takes paths in parts (`take`): those near a place, all it lacks there, in a finished
+ * world too, for a world's tracks and paths are too many to draw. `shown` lists the parts, and `edge` says how far off the nearest path is that the view does not show.
  */
+import * as exact from '../../core/exact';
 import { neighborTile, tileForDirection, tileKeyString } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import { KM } from '../../core/units';
 import { Vec3d } from '../../core/vec3d';
-import { joinAlignments, packAlignments, pickLinks } from './alignments';
+import { firstLinks, joinAlignments, packAlignments, pickLinks, withoutTracks } from './alignments';
 import type { Alignments } from './alignments';
-import { NETWORK, pathLink } from './link';
+import { isFirst, taskLength } from './build';
+import { bandForTask, NETWORK, pathLink } from './link';
 import type { AlignedLink, LinkPlan, LinkTask } from './link';
 import type { TaskRivers } from './riverCrossings';
 import { tileCache } from './tileCache';
@@ -51,8 +57,8 @@ export interface PathPool {
 export interface PathLayerOptions {
   /** The world's whole list, the roads first (`linkTasks` with `paths`). */
   tasks: readonly LinkTask[];
-  /** The roads' record: the links of the list's first tasks, all of them. */
-  roads: Alignments;
+  /** The links of the list's first tasks: every road, and what is stored of the rest. */
+  record: Alignments;
   /** The planet's radius (m). */
   radius: number;
   /** The ground of these level-5 tiles, in order. */
@@ -83,6 +89,23 @@ interface Want {
   done: (laid: boolean) => void;
 }
 
+/** The middle of a task's anchors and how far its search bands reach from it (unit sphere). */
+function capOf(t: LinkTask, radius: number): [number, number, number, number] {
+  const p = t.anchors;
+  const n = p.length / 3;
+  const m = [0, 0, 0] as [number, number, number];
+  for (let i = 0; i < p.length; i++) m[i % 3]! += p[i]! / n;
+  let reach = 0;
+  for (let i = 0; i < n; i++) {
+    const [x, y, z] = [p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!];
+    const off = exact.hypot(x - m[0], y - m[1], z - m[2]);
+    const j = Math.min(i + 1, n - 1) * 3;
+    const chord = exact.hypot(p[j]! - x, p[j + 1]! - y, p[j + 2]! - z);
+    reach = Math.max(reach, off + chord + bandForTask(t, chord * radius) / radius);
+  }
+  return [...m, reach];
+}
+
 export class PathLayer {
   /** Resolves with the whole record once it is made (`seal`); never where a path could not be laid. */
   readonly whole: Promise<Alignments>;
@@ -90,6 +113,8 @@ export class PathLayer {
   readonly shown: Alignments[] = [];
   /** Wall time with something being laid (ms), and the time of the main thread's own part of it. */
   readonly spent = { ms: 0, main: 0 };
+  /** The roads alone, which the view opens with. */
+  readonly roads: Alignments;
   /** What the player saw of it, for the report (ms): the waits under the cover and the view's takeovers. */
   readonly seen = { waits: [] as number[], takeovers: [] as number[] };
   /**
@@ -100,7 +125,7 @@ export class PathLayer {
   store: (() => Promise<void>) | null = null;
   private readonly paths: readonly LinkTask[];
   private readonly byId: Map<number, LinkTask>;
-  /** The links laid, by id; let go once the whole record is packed. */
+  /** The links laid that `o.record` lacks, by id; let go once the whole record is packed. */
   private links = new Map<number, AlignedLink>();
   /** The laid ids in the order they were laid. */
   private readonly order: number[] = [];
@@ -109,6 +134,8 @@ export class PathLayer {
   private readonly running = new Set<number>();
   private readonly taken = new Set<number>();
   private readonly tilesOf = new Map<number, Set<string>>();
+  /** Per path: the middle of its anchors' box and how far its bands reach from there (unit sphere). */
+  private readonly caps: Float64Array;
   private queue: LinkTask[] | null = null;
   private at = 0;
   private place: Vec3d | null = null;
@@ -128,9 +155,12 @@ export class PathLayer {
 
   constructor(private readonly o: PathLayerOptions) {
     this.whole = new Promise((resolve) => (this.finish = resolve));
-    this.paths = o.tasks.filter((t) => t.network === NETWORK.Path);
-    if (o.roads.count + this.paths.length !== o.tasks.length)
+    this.paths = o.tasks.filter((t) => t.network !== NETWORK.Road);
+    const roads = o.tasks.length - this.paths.length;
+    if (o.record.count < roads || !isFirst(o.record, o.tasks))
       throw new Error('The paths are laid behind the whole of the roads');
+    this.roads = firstLinks(o.record, roads);
+    this.caps = Float64Array.from(this.paths.flatMap((t) => capOf(t, o.radius)));
     this.byId = new Map(this.paths.map((t) => [t.id, t]));
     this.ground = tileCache(
       o.synthesize,
@@ -138,11 +168,18 @@ export class PathLayer {
       () => (this.hurried ? PATH_LAYER.allBatch : PATH_LAYER.walkBatch),
       { chain: Promise.resolve() },
     );
+    for (let id = roads; id < o.record.count; id++) this.mark(id);
     for (const l of o.kept ?? []) {
       const t = this.byId.get(l.id);
-      if (t && t.line === l.line && l.network === NETWORK.Path && !this.laid.has(l.id)) this.add(l);
+      if (t && t.line === l.line && l.network === t.network && !this.laid.has(l.id)) this.add(l);
     }
+    if (o.record.count === o.tasks.length) this.packed = o.record;
     this.seal();
+  }
+
+  /** The length of all the paths along their tasks' chords, in radii. */
+  get length(): number {
+    return this.paths.reduce((sum, t) => sum + taskLength(t), 0);
   }
 
   /** How many paths there are, and how many are laid. */
@@ -153,9 +190,9 @@ export class PathLayer {
     return this.laid.size;
   }
 
-  /** The world's record: whole once every path is laid, the roads' alone until then. */
+  /** The world's record: whole once every path is laid, the one the visit began with until then. */
   get record(): Alignments {
-    return this.packed ?? this.o.roads;
+    return this.packed ?? this.o.record;
   }
   get isWhole(): boolean {
     return this.packed !== null;
@@ -163,7 +200,7 @@ export class PathLayer {
 
   /** The roads' record and the parts the view has taken: what a body on the ground meets. */
   get inView(): readonly Alignments[] {
-    return [this.o.roads, ...this.shown];
+    return [this.roads, ...this.shown];
   }
 
   /** How the laying stands, as lines under the build's timings. */
@@ -172,7 +209,7 @@ export class PathLayer {
     const { waits, takeovers } = this.seen;
     const spent = this.spent.ms + (this.since > 0 ? performance.now() - this.since : 0);
     return [
-      `After the opening: ${this.done} of ${this.count} footpaths and game trails laid`,
+      `After the opening: ${this.done} of ${this.count} footpaths, game trails and tracks laid`,
       `  time with some being laid: ${s(spent)}; the main thread's part, without tiles: ${s(this.spent.main)}`,
       `  waits under the cover: ${waits.map(s).join(', ') || 'none'}`,
       `  taken into the view ${takeovers.length} times, ${Math.max(0, ...takeovers).toFixed(0)} ms at most`,
@@ -189,15 +226,24 @@ export class PathLayer {
    * as `store` is.
    */
   seal(): void {
+    if (this.packed && this.laid.size === this.paths.length) this.finish(this.packed);
     if (!this.packed && !this.over && this.laid.size === this.paths.length) this.complete();
   }
 
   /**
-   * The roads and the paths laid so far, packed anew for each caller: no world's record, but what a
-   * trail may be laid by.
+   * The roads and the paths laid so far without the tracks, packed anew for each caller: no world's
+   * record, but what a trail up a peak may be laid by. It reads no track (`trailNeeds.ts`).
    */
   get partial(): Alignments {
-    return this.packed ?? joinAlignments(this.o.roads, this.pack([...this.links.values()]));
+    if (this.packed) return withoutTracks(this.packed);
+    return withoutTracks(
+      this.join([...this.links.values()].filter((l) => l.network !== NETWORK.Track)),
+    );
+  }
+
+  private join(links: readonly AlignedLink[]): Alignments {
+    const { record } = this.o;
+    return links.length === 0 ? record : joinAlignments(record, this.pack(links));
   }
 
   /** The workers that lay what nobody waits for; what is waited for has every one. */
@@ -260,11 +306,18 @@ export class PathLayer {
       for (let x = -1; x <= 1; x++)
         if (x !== 0 || y !== 0) nine.add(tileKeyString(neighborTile(middle, x, y)));
     return this.paths
-      .filter((t) => this.open(t.id))
+      .filter((t, i) => this.open(t.id) && this.atLeast(i, dir) < PATH_LAYER.nine)
       .map((t) => ({ t, off: taskOff(t, dir, this.o.radius) }))
       .filter(({ t, off }) => off < PATH_LAYER.nine && [...this.tiles(t)].some((k) => nine.has(k)))
       .sort((a, b) => a.off - b.off)
       .map(({ t }) => t.id);
+  }
+
+  /** At most how near (m) path `i` of the list comes to `dir`: a quick look before `taskOff`. */
+  private atLeast(i: number, dir: Readonly<Vec3d>): number {
+    const c = this.caps;
+    const [x, y, z] = [c[i * 4]! - dir.x, c[i * 4 + 1]! - dir.y, c[i * 4 + 2]! - dir.z];
+    return (Math.sqrt(x * x + y * y + z * z) - c[i * 4 + 3]!) * this.o.radius;
   }
 
   private tiles(t: LinkTask): Set<string> {
@@ -281,8 +334,11 @@ export class PathLayer {
   take(dir: Readonly<Vec3d>, reach: number): Alignments | null {
     const ids = this.paths
       .filter(
-        (t) =>
-          this.laid.has(t.id) && !this.taken.has(t.id) && taskOff(t, dir, this.o.radius) <= reach,
+        (t, i) =>
+          this.laid.has(t.id) &&
+          !this.taken.has(t.id) &&
+          this.atLeast(i, dir) <= reach &&
+          taskOff(t, dir, this.o.radius) <= reach,
       )
       .map((t) => t.id);
     if (ids.length === 0) return null;
@@ -295,9 +351,11 @@ export class PathLayer {
   /** How far from `dir` (m) the nearest path is that the view does not show; Infinity for none. */
   edge(dir: Readonly<Vec3d>): number {
     let least = Infinity;
-    for (const t of this.paths)
-      if (!this.taken.has(t.id) && (this.laid.has(t.id) || this.open(t.id)))
+    this.paths.forEach((t, i) => {
+      if (this.taken.has(t.id) || this.atLeast(i, dir) >= least) return;
+      if (this.laid.has(t.id) || this.open(t.id))
         least = Math.min(least, taskOff(t, dir, this.o.radius));
+    });
     return least;
   }
 
@@ -355,11 +413,16 @@ export class PathLayer {
     return packAlignments(links, this.o.radius, { ms: 0, tiles: 0 });
   }
 
-  /** The laid paths `ids` as a record of their own. */
+  /** The laid paths `ids` as a record of their own, in the ids' order. */
   private of(ids: readonly number[]): Alignments {
-    return this.packed
-      ? pickLinks(this.packed, ids)
-      : this.pack(ids.map((id) => this.links.get(id)!));
+    const stored = this.packed ?? this.o.record;
+    const sorted = [...ids].sort((a, b) => a - b);
+    const had = sorted.filter((id) => id < stored.count);
+    const rest = sorted.slice(had.length).map((id) => this.links.get(id)!);
+    if (rest.length === 0) return pickLinks(stored, had);
+    return had.length === 0
+      ? this.pack(rest)
+      : joinAlignments(pickLinks(stored, had), this.pack(rest));
   }
 
   private get waited(): boolean {
@@ -471,9 +534,13 @@ export class PathLayer {
 
   private add(link: AlignedLink): void {
     this.links.set(link.id, link);
-    this.laid.add(link.id);
-    this.order.push(link.id);
+    this.mark(link.id);
     this.settle(link.id);
+  }
+
+  private mark(id: number): void {
+    this.laid.add(id);
+    this.order.push(id);
   }
 
   private fail(task: LinkTask, err: unknown): void {
@@ -509,9 +576,10 @@ export class PathLayer {
   }
 
   private complete(): void {
-    this.packed = this.partial;
-    this.packed.ms = this.o.roads.ms + this.spent.ms;
-    this.packed.tiles = this.o.roads.tiles + this.ground.synthesized();
+    const { ms, tiles } = this.o.record;
+    this.packed = { ...this.join([...this.links.values()]), ms: 0 };
+    this.packed.ms = ms + this.spent.ms;
+    this.packed.tiles = tiles + this.ground.synthesized();
     this.links.clear();
     this.tilesOf.clear();
     this.finish(this.packed);

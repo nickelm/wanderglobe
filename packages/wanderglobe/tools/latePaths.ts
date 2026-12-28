@@ -2,15 +2,18 @@
  * What the paths laid after the opening cost (WP-2.174b), for `timings.preview.ts` with LATE=1: two
  * visits of one world. The first opens with the roads, waits at three places as "Walk here" does,
  * each cold, takes their paths into the view and ends; the second takes the rest up from another
- * start and lays them with every worker, and a third opens the finished world.
+ * start and lays them with every worker, and a third opens the finished world. With RECORD the first
+ * opens a world stored with its footpaths and lays the tracks.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { deserialize } from 'node:v8';
+import { deserialize, serialize } from 'node:v8';
 import { Vec3d } from '../src/core/vec3d';
 import { buildPathOverlays } from '../src/render/map/infra/pathModel';
 import { SHOWN } from '../src/render/trailFollower';
 import type { WorldScene } from '../src/render/world/worldScene';
 import type { Alignments } from '../src/world/networks/alignments';
+import { NETWORK } from '../src/world/networks/link';
+import type { PathLayer } from '../src/world/networks/pathLayer';
 import { ALIGN_LEVEL, taskTiles } from '../src/world/networks/tileHeights';
 import { tileForDirection, tileKeyString } from '../src/core/tiles';
 import type { OpenedWorld } from '../src/world/open/openWorld';
@@ -30,7 +33,7 @@ function listen(): { costs: Costs; stop: () => void } {
   AlignmentPool.prototype.plan = async function (task, ...rest) {
     const out = await plan.call(this, task, ...rest);
     // The pool adds a plan's time as its answer comes, and no other answer comes between.
-    const now = this.planMs[1];
+    const now = this.planMs[1] + this.planMs[2];
     costs.links[task.id] = now - (before.get(this) ?? 0);
     before.set(this, now);
     return out;
@@ -46,12 +49,18 @@ export async function timeLatePaths(o: {
   /** An eager build's record to compare with (`SAVE`), and where the paths' costs go. */
   eager?: string;
   costs?: string;
+  /** Where the finished record goes (v8), for the other tools. */
+  save?: string;
 }): Promise<void> {
   const heard = listen();
   let t = performance.now();
   const world = (await o.open())!;
   const paths = world.paths!;
-  console.log(`opened with the roads in ${secs(performance.now() - t)}; ${paths.count} paths left`);
+  const tracks = (l: PathLayer) => l.unlaid().filter((x) => x.network === NETWORK.Track).length;
+  console.log(
+    `opened in ${secs(performance.now() - t)}; ${paths.unlaid().length} of ${paths.count} paths left, ` +
+      `${tracks(paths)} of them tracks`,
+  );
 
   // The villages by how many paths the nine tiles round them wait for.
   const { graph } = world.graphWorld;
@@ -101,9 +110,11 @@ export async function timeLatePaths(o: {
   };
   rest.center(dir(villages.at(-1)!).scale(-1));
   const left = rest.count - rest.done;
+  const leftTracks = tracks(rest);
   t = performance.now();
   const whole = await rest.all();
-  console.log(`${left} paths laid in ${secs(performance.now() - t)}`);
+  console.log(`${left} paths laid in ${secs(performance.now() - t)}, ${leftTracks} of them tracks`);
+  if (o.save) writeFileSync(o.save, serialize(whole));
   const main = first.main + rest.spent.main;
   console.log(
     `the main thread's own part: ${(main / (first.done + left)).toFixed(2)} ms a path, without the tiles`,
@@ -130,7 +141,7 @@ export async function timeLatePaths(o: {
   again.trails?.dispose();
   t = performance.now();
   const last = (await o.open())!;
-  if (last.paths) throw new Error('the finished world opened without its paths');
+  if (!last.paths?.isWhole) throw new Error('the finished world opened without its paths');
   compare(last.alignments!, eager);
   console.log(`opened whole in ${secs(performance.now() - t)}`);
 }

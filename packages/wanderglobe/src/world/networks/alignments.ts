@@ -19,7 +19,7 @@ import { TERRAFORM } from '../edits/mouth';
 import type { MouthEdit } from '../edits/mouth';
 import { boreHalfWidth, STRUCTURE } from './alignment';
 import type { AlignedLink, ClassKey, Network } from './link';
-import { CLASS_KEYS, CROSSING_FIELDS, NETWORK, UNROUTED } from './link';
+import { CLASS_KEYS, CROSSING_FIELDS, NETWORK, onGround, UNROUTED } from './link';
 import { BridgeKind, RoadClass } from '../graph/graph';
 import type { BridgeList } from '../graph/graph';
 import { archCount, bridgeKind } from '../graph/bridges';
@@ -204,6 +204,47 @@ export function joinAlignments(a: Alignments, b: Alignments): Alignments {
     ),
     crossingBridge: join(a.crossingBridge, b.crossingBridge),
   };
+}
+
+/**
+ * The first `n` links of `al` as a record of their own, over the same memory: not to be stored or
+ * sent, which would take the whole along.
+ */
+export function firstLinks(al: Alignments, n: number): Alignments {
+  if (n >= al.count) return al;
+  const points = al.offsets[n]!;
+  let c = 0;
+  while (c < al.crossingLink.length && al.crossingLink[c]! < n) c++;
+  return {
+    ...al,
+    count: n,
+    network: al.network.subarray(0, n),
+    line: al.line.subarray(0, n),
+    offsets: al.offsets.subarray(0, n + 1),
+    origin: al.origin.subarray(0, n * 3),
+    offset: al.offset.subarray(0, points * 3),
+    design: al.design.subarray(0, points),
+    ground: al.ground.subarray(0, points),
+    ...(al.side ? { side: al.side.subarray(0, points * 2) } : {}),
+    structure: al.structure.subarray(0, points),
+    cls: al.cls.subarray(0, points),
+    fellBack: al.fellBack.subarray(0, n),
+    forced: al.forced.subarray(0, n),
+    unrouted: al.unrouted.subarray(0, n),
+    crossings: al.crossings.subarray(0, c * CROSSING_FIELDS),
+    crossingLink: al.crossingLink.subarray(0, c),
+    crossingBridge: al.crossingBridge.subarray(0, c),
+  };
+}
+
+/**
+ * The roads and the paths of `al` without its tracks, which are its last links: what the trails up
+ * the peaks are laid by (WP-2.191a).
+ */
+export function withoutTracks(al: Alignments): Alignments {
+  let n = al.count;
+  while (n > 0 && al.network[n - 1] === NETWORK.Track) n--;
+  return firstLinks(al, n);
 }
 
 /** A record of the links `ks` of `al` alone, in that order; its clocks are none. */
@@ -481,9 +522,9 @@ export function alignmentCorridors(
     coneAt.set(`${m.link}:${m.apex}:${m.out}`, polylineLength(c.points, al.radius) + c.reach);
   }
   for (let k = 0; k < al.count; k++) {
-    // A path edits no ground (D-066): its links ride the record (D-582, eager) but
+    // A path or a track edits no ground (D-066): its links ride the record (D-582, eager) but
     // never the edit stack — the marks and the map read them, the terrain does not.
-    if (al.network[k] === NETWORK.Path) continue;
+    if (onGround(al.network[k]!)) continue;
     const end = al.offsets[k + 1]!;
     let i = al.offsets[k]!;
     while (i < end) {

@@ -62,7 +62,7 @@ function layer(more: Partial<PathLayerOptions> = {}) {
   const most = { now: 0 };
   const paths = new PathLayer({
     tasks: TASKS,
-    roads,
+    record: roads,
     radius: R,
     synthesize: async (keys) => keys.map(tileOf),
     most: 3,
@@ -150,7 +150,7 @@ describe('the paths laid after the opening', () => {
     const next = new LinkShelf(again, on);
     const kept = await next.restore();
     expect(kept.map((l) => l.id).sort()).toEqual([...one.laid].sort());
-    const two = layer({ roads: stored.alignments!, kept });
+    const two = layer({ record: stored.alignments!, kept });
     expect(two.paths.done).toBe(had);
     two.paths.center(by(2));
     expect(bytes(await finish(two.paths, 2))).toEqual(await usual);
@@ -231,7 +231,7 @@ describe('a part of the paths', () => {
     expect(part.count).toBe(ROADS + laid.length);
     expect(isWhole(part, TASKS)).toBe(false);
     expect(isWhole(part, roadTasks)).toBe(false);
-    expect(paths.report()).toContain(`${laid.length} of 12 footpaths and game trails laid`);
+    expect(paths.report()).toContain(`${laid.length} of 12 footpaths, game trails and tracks laid`);
     // Nor are the roads with one broken off, or a record in another order.
     const lack = packAlignments(roadTasks.slice(1).map(linkAlone), R, { ms: 0, tiles: 0 });
     expect(isWhole(lack, roadTasks)).toBe(false);

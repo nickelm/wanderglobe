@@ -1,6 +1,6 @@
 /**
  * Where the alignment's wall time goes (WP-2.174a), as two phases of the timing report: the roads,
- * then the footpaths and game trails. Every moment is counted once: as a river lookup while the main
+ * then the footpaths, game trails and tracks. Every moment is counted once: as a river lookup while the main
  * thread does one, else as ground tiles while the GPU makes some, else as waiting for the workers
  * alone. So each phase's stages add up to its wall time, and the two phases to the alignment's. What
  * the workers do meanwhile is summed over the pool and listed beside the stages, not among them.
@@ -21,7 +21,7 @@ const part = (): Part => ({ ms: { rivers: 0, tiles: 0, workers: 0 }, laid: 0, ke
 /** What the pool's workers spent on a kind of link, summed over them (ms). */
 export interface PoolWork {
   /** Routing by network (`NETWORK`). */
-  planMs: readonly [number, number];
+  planMs: readonly [number, number, number];
   /** The roads' profiles: their ground, and the design with the structures; the slowest road's two. */
   groundMs: number;
   profileMs: number;
@@ -102,8 +102,9 @@ export class LinkClock {
         { stage: 'profiles and structures', ms: work.profileMs },
         { stage: 'of these, the slowest road', ms: work.slowestMs },
       ]),
-      phase('Footpaths and game trails', this.paths, 'tiles of 24 km (GPU)', [
+      phase('Footpaths, game trails and tracks', this.paths, 'tiles of 24 km (GPU)', [
         { stage: 'routing', ms: work.planMs[1] },
+        { stage: 'routing the tracks', ms: work.planMs[2] },
       ]),
     ];
   }

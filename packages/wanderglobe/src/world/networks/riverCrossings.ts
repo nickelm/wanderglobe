@@ -60,7 +60,8 @@ export const CROSSING_TUNING = {
    * The paths' crossings (WP-2.6, P-016): a footpath wades a stream up to
    * `fordWidth` m wide on stepping stones and crosses a wider one on a
    * footbridge, which costs `pathBase` plus `pathPerMeter` of span; a trail
-   * wades anything. A wading crossing still prefers the square, narrow
+   * wades anything. A track fords and bridges as a footpath does (D-1220).
+   * A wading crossing still prefers the square, narrow
    * reaches a bridge does (`wadePerMeter` of span), so paths cross where the
    * water is easy, not where the line happens to run.
    */
@@ -266,7 +267,7 @@ export function spanOf(width: number, sin: number): number {
 /** The cost of crossing (as meters of route), by the class crossing. */
 export function crossingCost(cls: ClassKey, c: PlaneCrossing): number {
   const T = CROSSING_TUNING;
-  if (cls === 'footpath') {
+  if (cls === 'footpath' || cls === 'track') {
     // Stepping stones over a narrow stream, a footbridge over a wide one.
     return c.width <= T.fordWidth
       ? T.wadePerMeter * c.span + 30

@@ -3,7 +3,7 @@
  * read is in the record. A search reads the lines in its box and the ground they change, so a
  * trail laid before one of them would not be the trail laid after it. The roads are laid as the
  * world opens, the footpaths after it (WP-2.174b). Another trail is never read (`NearLines`), so
- * none is waited for.
+ * none is waited for; nor is a track (WP-2.191a), which is laid after both.
  */
 import * as exact from '../../core/exact';
 import { tileKeyString } from '../../core/tiles';
@@ -14,7 +14,7 @@ import { linksByLine } from '../networks/alignments';
 import type { Alignments } from '../networks/alignments';
 import { PROFILE_GROUND_LEVEL } from '../networks/fineGround';
 import { NETWORK } from '../networks/link';
-import type { LinkTask } from '../networks/link';
+import type { LinkTask, Network } from '../networks/link';
 import { linkTasks } from '../networks/tasks';
 import { taskOff, taskTiles } from '../networks/tileHeights';
 import { tilesUnder } from './build';
@@ -38,7 +38,7 @@ export class TrailNeeds {
     private readonly radius: number,
     alignments: Alignments | null,
   ) {
-    const laid = {
+    const laid: Partial<Record<Network, Map<number, number> | null>> = {
       [NETWORK.Road]: alignments && linksByLine(alignments, NETWORK.Road),
       [NETWORK.Path]: alignments && linksByLine(alignments, NETWORK.Path),
     };
