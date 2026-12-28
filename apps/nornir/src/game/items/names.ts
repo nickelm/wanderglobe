@@ -182,7 +182,14 @@ export interface NamedPiece {
 }
 
 /** The types that cut. */
-const EDGED: ReadonlySet<string> = new Set(['sword', 'dagger', 'axe', 'greatsword', 'greataxe']);
+const EDGED: ReadonlySet<string> = new Set([
+  'sword',
+  'dagger',
+  'axe',
+  'greatsword',
+  'greataxe',
+  'spear',
+]);
 
 /** Names a piece from its own stream. */
 export function itemName(r: Rng, piece: NamedPiece, names: NameSource): string {

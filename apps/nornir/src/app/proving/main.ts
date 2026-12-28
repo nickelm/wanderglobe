@@ -107,7 +107,7 @@ import {
   showWebGpuRequired,
 } from '@nickelm/wanderglobe/render';
 import type { CharacterController } from '../../game/character/controller';
-import { manaOf } from '../../game/classes';
+import type { ClassId } from '../../game/classes';
 import { ProvingGround } from '../../game/proving';
 import { ChaseControls } from '../input/chaseControls';
 import type { CameraFollow } from '../input/chaseControls';
@@ -115,7 +115,6 @@ import { InputManager } from '../input/inputManager';
 import { hasTouch } from '../touchControls';
 import { PROVING_RIG, ProvingCameras } from './cameras';
 import { PLAYER, ProvingFight } from './fight';
-import type { Trained } from './fight';
 import { FightTraces } from './fightTraces';
 import { ProvingHero, provingFloor, sharedSurface } from './hero';
 import { ProvingPanel } from './panel';
@@ -156,9 +155,16 @@ import { changed, next, wardrobeOf } from '../character/wardrobe';
 import { ProvingSaves } from './saves';
 import { asksFresh, ProvingSession, STORE_TIMEOUT, withTimeout } from './session';
 
-/** What a class takes in hand unless it is told otherwise: a staff to cast with, a bow. */
-const armsOf = (of: Trained): string | null =>
-  manaOf(of) ? 'staff' : of.class === 'archer' ? 'bow' : null;
+/** What a class takes in hand unless it is told otherwise (`P-066`). */
+const ARMS_OF: Readonly<Record<ClassId, string>> = {
+  tank: 'shield',
+  lightTank: 'dual',
+  mage: 'staff',
+  summoner: 'staff',
+  priest: 'mace.shield',
+  archer: 'bow',
+  assassin: 'sword.dagger',
+};
 /** The abilities come first: a screen of 720 px shows the line's beginning alone. */
 const HELP_KEYS = (mode: StyleMode, casts: boolean) =>
   `${abilityHelp(mode, casts)} · Y emotes, sit · Z draw weapon · W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear`;
@@ -274,8 +280,9 @@ async function start(): Promise<void> {
   // The player's character (P-051); the plain figure walks until it is there. `?figure=plain`
   // keeps that one.
   const worn = wardrobeOf(query);
-  // Who casts holds a staff, unless the address says otherwise.
-  if (!query.get('weapon')) worn.weapon = armsOf(classOf(query)) ?? worn.weapon;
+  // A class that is asked for comes with its own arms, unless the address says otherwise.
+  const asked = query.get('weapon') ?? (query.get('class') && ARMS_OF[classOf(query).class]);
+  if (asked) worn.weapon = asked;
   const dressed = changed(currentCharacter(), worn);
   if (dressed !== currentCharacter()) setCurrentCharacter(dressed);
   // Its weapon and its people make its swing, whoever changes them: a button, a load, the creator's.
@@ -495,10 +502,18 @@ async function start(): Promise<void> {
   panel.addRow(friendRow);
   // The character's buttons: the next people, clothes or weapon. The choice is saved with the
   // attempt and not kept for other pages (the creator's character is).
-  let arms = query.get('weapon');
+  let arms = asked;
   const complain = (e: unknown) => console.warn('No arms:', e);
+  /** Puts these arms into the player's hands, once the parts' catalog is there. */
+  const take = (what: string) => {
+    arms = what;
+    void loadCharacterAssets().then(({ catalog }) => {
+      if (arms !== what) return;
+      const c = armedWith(currentCharacter(), what, catalog);
+      if (c) setCurrentCharacter(c);
+    }, complain);
+  };
   // `?weapon=` of the armory waits for the parts' catalog.
-  const asked = arms;
   if (asked && inArmory(asked))
     void loadCharacterAssets().then(({ catalog }) => {
       // A button or a load since has its own.
@@ -541,17 +556,13 @@ async function start(): Promise<void> {
       train(of) {
         const other = of.class !== trainer.playerClass.class;
         trainer.train(of);
-        const own = armsOf(of);
-        if (!other || !own) return;
-        arms = own;
-        setCurrentCharacter(changed(currentCharacter(), { weapon: arms }));
+        if (other) take(ARMS_OF[of.class]);
       },
     }),
   );
   panel.addRow(styleRow(fight.combat));
   fight.onSwap = () => {
-    arms = heldWeapons(currentCharacter().equipment)[0] === 'bow' ? 'sword' : 'bow';
-    setCurrentCharacter(changed(currentCharacter(), { weapon: arms }));
+    take(heldWeapons(currentCharacter().equipment)[0] === 'bow' ? 'spear' : 'bow');
   };
 
   // ---- Saving (WP-2.130): the attempt's slot in the saves' store, the autosave and the quiet.

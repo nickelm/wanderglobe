@@ -194,6 +194,7 @@ describe('assembled items', () => {
       ['greataxe', 1, 1.5],
       ['maul', 1, 1.5],
       ['staff', 1.5, 2.1],
+      ['spear', 1.9, 2.5],
       ['bow', 1.2, 1.9],
       ['shield', 0.35, 1],
     ] as const)

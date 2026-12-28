@@ -378,7 +378,7 @@ describe('the armory', () => {
       const seen = new Set<string>();
       let now = '';
       // The starting ones, the armory's and none: once round at the most.
-      for (let i = 0; i < 16; i++) {
+      for (let i = 0; i < 18; i++) {
         const on = nextArms(c, now, assets.catalog);
         now = on.id;
         c = on.character;

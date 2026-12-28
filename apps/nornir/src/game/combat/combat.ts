@@ -1435,9 +1435,10 @@ export class Combat {
       to = stepsIn;
       this.fought(from, to);
     }
-    this.casting.struck(to, from);
+    const turned = this.charms.turns(to) && !shot?.shot?.breaksWard;
+    this.casting.struck(to, from, !shot && !turned);
     // A power shot breaks the ward it meets and goes on.
-    if (this.charms.turns(to) && !shot?.shot?.breaksWard) {
+    if (turned) {
       if (style) from.vigor = Math.max(0, from.vigor - style.vigor);
       const both = { time: this.time, id: from.id, target: to.id };
       this.emit({ type: 'miss', ...both, ability, reason: 'turned' });

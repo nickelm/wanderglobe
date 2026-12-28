@@ -80,6 +80,7 @@ const ARMS = {
   greatsword: 'greatsword',
   greataxe: 'greataxe',
   maul: 'maul',
+  spear: 'spear',
 } as const;
 
 /**
