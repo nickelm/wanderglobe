@@ -78,16 +78,16 @@
       "package": "WP-2.191a",
       "date": "2026-12-28",
       "name": "a track's footbridge",
-      "look": "A rope footbridge as wide as the track, over water too wide for a ford. Walk over it.",
+      "look": "Stone steps lead up to the landing and a rope footbridge over the river, on water too wide for a ford. Walk over it: no step should stop you.",
       "eye": {
-        "lat": 25.631632,
-        "lon": -45.869883,
+        "lat": -36.878019,
+        "lon": 179.007128,
         "height": 6,
-        "heading": 205.4,
+        "heading": 276.4,
         "pitch": -10.0
       },
       "clock": {
-        "day": 200,
+        "day": 17,
         "hour": 15
       }
     },
