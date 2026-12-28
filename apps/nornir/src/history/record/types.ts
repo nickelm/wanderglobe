@@ -11,7 +11,7 @@
  * each an earlier event or a fact of the land; and it lists what it changed. Nothing else in the
  * record changes without one.
  */
-import type { Language, Name, NameId } from '../../naming/types';
+import type { Language, Lexicon, Name, NameId } from '../../naming/types';
 import type { PlaceKind } from '../snapshot/format';
 
 export const RECORD_FORMAT = 'nornir-history';
@@ -1033,6 +1033,8 @@ export interface HistoryRecord {
   god: NameId;
   names: Name[];
   languages: Language[];
+  /** By language: every word and how it changed. */
+  lexicons: Lexicon[];
   events: HistoryEvent[];
   shards: Shard[];
   /** One for each shard, in their order. */

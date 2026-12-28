@@ -74,9 +74,9 @@ export default defineConfig(({ command, isPreview }) => ({
   build: {
     // WebGPU-only project: every supported browser handles modern syntax and top-level await.
     target: 'esnext',
-    // Six pages: the shell, the model viewer, the effects sandbox, the proving ground (WP-2.143),
+    // Seven pages: the shell, the model viewer, the effects sandbox, the proving ground (WP-2.143),
     // which loads only the engine modules it uses (the engine's `sideEffects`, D-790), the
-    // character gallery (P-051) and the history viewer.
+    // character gallery (P-051), the history viewer and the names' viewer (P-053).
     rollupOptions: {
       input: {
         main: join(import.meta.dirname, 'index.html'),
@@ -85,6 +85,7 @@ export default defineConfig(({ command, isPreview }) => ({
         proving: join(import.meta.dirname, 'proving.html'),
         gallery: join(import.meta.dirname, 'gallery.html'),
         history: join(import.meta.dirname, 'history.html'),
+        names: join(import.meta.dirname, 'names.html'),
       },
     },
     // three/webgpu alone is ~850 kB minified.

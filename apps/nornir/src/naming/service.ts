@@ -12,6 +12,7 @@ import {
   affixable,
   canModify,
   concept,
+  CONCEPTS,
   goTogether,
   HEADS,
   leadsPerson,
@@ -55,6 +56,7 @@ import type {
   ComposeRequest,
   Language,
   LanguageId,
+  Lexicon,
   Morpheme,
   Name,
   NameId,
@@ -298,6 +300,37 @@ export class Naming implements NamingService {
         draws: t.tally.draws,
         refused: { ...t.tally.refused },
       })),
+    };
+  }
+
+  lexicon(language: LanguageId): Lexicon {
+    const t = this.tongue(language);
+    const eras = t.turns.map((year) => [year, t.at(year)] as const);
+    const words = CONCEPTS.map((c) => {
+      const forms: { year: number; text: string; anew?: true }[] = [];
+      const anew = new Set(
+        t.exceptions
+          .filter((x) => x.concept === c.id && x.why === 'taboo')
+          .map((x) => t.laws.find((l) => l.id === x.law)?.year),
+      );
+      for (const [year, then] of eras) {
+        const text = t.spell(then.free[c.index]);
+        if (forms.at(-1)?.text !== text)
+          forms.push({ year, text, ...(anew.has(year) ? { anew: true as const } : {}) });
+      }
+      return { concept: c.id, forms };
+    });
+    return {
+      language,
+      words,
+      suffixes: Object.fromEntries(
+        Object.entries(t.affixes).map(([k, v]) => [k, v.map((a) => t.spell(a))]),
+      ),
+      modifierFirst: t.palette.order === 'modifier',
+      note: t.palette.note,
+      exclusions: t.palette.exclusions,
+      draws: t.tally.draws,
+      refused: { ...t.tally.refused },
     };
   }
 

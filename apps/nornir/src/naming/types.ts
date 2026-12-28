@@ -166,6 +166,27 @@ export interface Language {
   samples: readonly (readonly [concept: ConceptId, form: string])[];
 }
 
+/** A language's words as they changed, for whoever would follow one (P-053, Section 6). */
+export interface Lexicon {
+  language: LanguageId;
+  /** Every concept's word with the year of each form, the first with the language's own birth. */
+  words: readonly {
+    concept: ConceptId;
+    /** `anew` where speakers took another word, since a law had made the old one ugly. */
+    forms: readonly { year: number; text: string; anew?: true }[];
+  }[];
+  /** Today's suffixes, by what they make: a place, a water, a people, a woman's name. */
+  suffixes: Readonly<Record<string, readonly string[]>>;
+  /** Whether a compound says its modifier first: "Oldford", or "Ford Old". */
+  modifierFirst: boolean;
+  /** What the palette leans on and what it leaves out, in a sentence each. */
+  note: string;
+  exclusions: string;
+  /** Draws asked for, and how many each list or rule refused. */
+  draws: number;
+  refused: Readonly<Record<string, number>>;
+}
+
 export interface NamingReport {
   /** Per language: draws asked for and draws the filters refused, by list. */
   languages: readonly {
@@ -198,4 +219,5 @@ export interface NamingService {
   /** 0 for one language, near 1 for strangers. */
   distance(a: LanguageId, b: LanguageId): number;
   report(): NamingReport;
+  lexicon(language: LanguageId): Lexicon;
 }

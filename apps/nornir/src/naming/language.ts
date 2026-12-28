@@ -156,6 +156,11 @@ export class Tongue {
     return view;
   }
 
+  /** The years its words changed in, its birth first. */
+  get turns(): number[] {
+    return [...new Set([this.born, ...this.past.map((p) => p.until)])];
+  }
+
   /** Takes back the laws after a year. */
   rewind(year: number): void {
     const then = this.at(year);

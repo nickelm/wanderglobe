@@ -184,6 +184,7 @@ export function simulateHistory(
     god: sim.god,
     names: [...sim.names.names],
     languages: [...sim.names.languages],
+    lexicons: sim.names.languages.map((l) => sim.names.lexicon(l.id)),
     events: sim.events,
     shards: sim.shards.map((x) => x.rec),
     schools,

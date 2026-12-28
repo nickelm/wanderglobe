@@ -8,18 +8,15 @@
  * where they were changed). `<html data-ready="true">` says that everything is drawn.
  */
 import { splitRef } from '../../history/chronicle/prose';
-import type { EntityKind, EntityRef, HistoryRecord } from '../../history/record/types';
-import { decodeSnapshot } from '../../history/snapshot/format';
-import type { HistorySnapshot } from '../../history/snapshot/format';
-import type { HistoryAnswer, HistoryAsk } from '../../workers/history.worker';
+import type { EntityKind, EntityRef } from '../../history/record/types';
 import { cap, h } from './dom';
 import { Legend } from './legend';
 import { MapView, MARKS } from './mapView';
 import type { MarkKind, Shown, Under } from './mapView';
 import { LAYERS, Model } from './model';
 import type { Layer } from './model';
-import { css, themeOf } from './palette';
-import type { Theme } from './palette';
+import { applyTheme, openHistory } from './open';
+import { themeOf } from './palette';
 import { Panel } from './panel';
 import { latLonOf } from './projection';
 import { SearchBox } from './search';
@@ -61,58 +58,11 @@ const DEFAULT_SHOWN: Shown = {
 const root = document.getElementById('history')!;
 const darkMode = window.matchMedia('(prefers-color-scheme: dark)');
 
-function applyTheme(t: Theme): void {
-  const style = document.documentElement.style;
-  for (const [name, color] of Object.entries(t))
-    if (Array.isArray(color)) style.setProperty(`--${name}`, css(color as Theme['ink']));
-}
-
-/** The record from the worker, with a word on how far it has come. */
-function simulate(
-  snapshot: Readonly<HistorySnapshot>,
-  seed: string | undefined,
-  progress: (fraction: number, year: number) => void,
-): Promise<HistoryRecord> {
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('../../workers/history.worker.ts', import.meta.url), {
-      type: 'module',
-    });
-    worker.onmessage = (e: MessageEvent<HistoryAnswer>) => {
-      const a = e.data;
-      if (a.kind === 'progress') return progress(a.fraction, a.year);
-      worker.terminate();
-      if (a.kind === 'error') reject(new Error(a.message));
-      else resolve(a.record);
-    };
-    worker.onerror = (e) => reject(new Error(e.message || 'The history worker did not start.'));
-    worker.postMessage({ snapshot, seed } satisfies HistoryAsk);
-  });
-}
-
 async function boot(): Promise<void> {
   applyTheme(themeOf(darkMode.matches));
   const params = new URLSearchParams(location.search);
   const seed = params.get('seed') ?? undefined;
-  const bar = h('progress', { max: 1, value: 0, 'aria-label': 'Simulating' });
-  const line = h('p', {}, 'Reading the world …');
-  root.append(
-    h(
-      'div',
-      { class: 'loading', role: 'status' },
-      h('h1', {}, 'A history of the world'),
-      bar,
-      line,
-    ),
-  );
-  const response = await fetch(`${import.meta.env.BASE_URL}history/snapshot-1983.json`);
-  if (!response.ok) throw new Error(`The world's snapshot did not load (${response.status}).`);
-  const snapshot = decodeSnapshot(await response.text());
-  line.textContent = 'The years go by …';
-  const record = await simulate(snapshot, seed, (fraction, year) => {
-    bar.value = fraction;
-    line.textContent = `The year ${year}`;
-  });
-  root.replaceChildren();
+  const { snapshot, record } = await openHistory(root, seed, 'A history of the world');
   open(new Model(snapshot, record), params);
 }
 
