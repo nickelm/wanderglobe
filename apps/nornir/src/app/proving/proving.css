@@ -695,6 +695,11 @@ body {
     width: 60px;
     height: 60px;
   }
+
+  /* A caster has a bar more in its frame, and two full rows. */
+  .pg-fight-touch.pg-casts .pg-ability {
+    height: 46px;
+  }
 }
 
 .pg-fight-touch .pg-name {

@@ -97,6 +97,7 @@ import { CARES, PLAIN } from '../classes';
 import type { Care, LineStyle, LineStyleId, Spell, SpellId } from '../classes';
 import { Casting } from './casting';
 import type { Cast } from './casting';
+import { spread } from './heals';
 import { Charmed, Charms } from './charms';
 import { refusalText } from './events';
 import type {
@@ -224,6 +225,8 @@ export class Fighter {
   /** The spell it is casting, and the one that waits for its end (WP-2.206). */
   casting: Cast | null = null;
   next: SpellId | null = null;
+  /** The friend that one is for, where it is a heal. */
+  nextFor: string | null = null;
   /** When it may cast again after a blow broke one off, and when it last moved (s). */
   castAt = -Infinity;
   movedAt = -Infinity;
@@ -420,6 +423,10 @@ export class Combat {
         strikes: (from, to, amount, spell) => this.spellStrikes(from, to, amount, spell),
         shoots: (from, to, shot) =>
           this.land({ from, to, ability: 'spell', at: this.time, swing: this.swingOf(from), shot }),
+        tends: (f, target, spell, range) => this.tendRefusal(f, target, spell, range),
+        raises: (from, to, { id, raises }) =>
+          this.revive(to.id, { ...raises!, by: from.id, spell: id }),
+        heals: (from, to, spell, draw) => this.heals(from, to, spell, draw),
         enchants: (from, to, spell) => this.charms.lay(from, to, spell),
         sings: (f, spell) => this.charms.sings(f, spell),
       },
@@ -537,13 +544,16 @@ export class Combat {
   // --- Spells (WP-2.206) ---------------------------------------------------------------------
 
   /** Why a spell would be refused now, or null if it would begin, or wait for the end of a cast. */
-  checkSpell(id: string, spell: SpellId): Refusal | null {
-    return this.casting.check(this.get(id), spell);
+  checkSpell(id: string, spell: SpellId, friend: string | null = null): Refusal | null {
+    return this.casting.check(this.get(id), spell, friend);
   }
 
-  /** Casts a spell at the target; false, with a `refused` event, if it may not. */
-  cast(id: string, spell: SpellId): boolean {
-    return this.casting.cast(this.get(id), spell);
+  /**
+   * Casts a spell at the target, or a heal for `friend`, or for its caster without one; false, with a
+   * `refused` event, if it may not.
+   */
+  cast(id: string, spell: SpellId, friend: string | null = null): boolean {
+    return this.casting.cast(this.get(id), spell, friend);
   }
 
   checkQuick(id: string): Refusal | null {
@@ -574,6 +584,55 @@ export class Combat {
     from.health += back;
     const both = { id: from.id, target: from.id };
     this.emit({ type: 'heal', time: this.time, ...both, amount: back, health: from.health });
+  }
+
+  /**
+   * Why `f` may not heal or raise `target`: it has to be its friend, or itself, near and in sight, and
+   * alive for the one and fallen for the other.
+   */
+  private tendRefusal(f: Fighter, target: string, spell: Spell, range: number): Refusal | null {
+    const to = this.fighters.get(target);
+    if (to === f) return spell.raises ? { reason: 'noneFallen' } : null;
+    if (!to || this.hostile(f, to)) return { reason: 'noFriend' };
+    if (to.dead !== (spell.raises !== undefined))
+      return { reason: to.dead ? 'targetDead' : 'noneFallen' };
+    if (this.distance(f, to) > range) return { reason: 'friendFar' };
+    return this.sight(f, to) ? null : { reason: 'sight' };
+  }
+
+  /** A heal ends at whom it is for. One that heals nobody gives back half its mana, or its wait. */
+  private heals(from: Fighter, to: Fighter, spell: Spell, draw: number): void {
+    const { to: whom, points, share = 0 } = spell.heals!;
+    const amount = points ? points[0] + draw * (points[1] - points[0]) : share * from.full;
+    const group =
+      whom === 'one' ? [to] : [...this.fighters.values()].filter((f) => this.near(from, f, spell));
+    const each =
+      whom === 'spread' ? spread(group, amount) : new Map(group.map((f) => [f, amount] as const));
+    let healed = false;
+    for (const [f, most] of each) healed = this.gives(from, f, most, spell.id) || healed;
+    if (healed) return;
+    if (spell.cast === 0) from.spellAt.delete(spell.id);
+    else if (whom === 'one') from.mana += Math.floor(spell.mana / 2);
+  }
+
+  /** Whether `f` is of the healer's group: itself, or a friend its spell reaches. */
+  private near(from: Fighter, f: Fighter, { range }: Spell): boolean {
+    return f === from || (!f.dead && !this.hostile(from, f) && this.distance(from, f) <= range);
+  }
+
+  /** Gives `to` so many points, whole ones, and angers whoever is angry at it. */
+  private gives(from: Fighter, to: Fighter, points: number, spell: SpellId): boolean {
+    const amount = Math.min(Math.floor(points), to.full - to.health);
+    if (amount <= 0) return false;
+    to.health += amount;
+    const { time } = this;
+    this.emit({ type: 'heal', time, id: from.id, target: to.id, amount, health: to.health, spell });
+    for (const g of this.fighters.values()) {
+      if (g.dead || !this.hostile(g, from) || !(g.anger.get(to.id)! > 0)) continue;
+      this.anger(g, from, this.n.anger.heal * amount);
+      from.lastFight = time;
+    }
+    return true;
   }
 
   /** Gives a fighter another guard and level: other armor, another weapon, another class. */
@@ -1082,9 +1141,9 @@ export class Combat {
   /**
    * Stands a fighter up again at full health and vigor, its cooldowns cleared. Blows on their way
    * from it or to it come to nothing: they were of the fight before, and its host may have put it
-   * elsewhere.
+   * elsewhere. One that a spell raised has a share of its health, and of its mana and vigor.
    */
-  revive(id: string): void {
+  revive(id: string, raised?: { by: string; spell: SpellId; health: number; mana: number }): void {
     const f = this.get(id);
     this.interrupt((b) => b.from === f || b.to === f);
     this.stopCharge(f, 'broken');
@@ -1092,10 +1151,11 @@ export class Combat {
     f.surgeAt = f.interceptAt = -Infinity;
     this.hold(f, null, 'revive');
     f.dead = false;
-    f.health = f.spec.health;
-    f.vigor = f.spec.vigor ? this.n.vigor.max : 0;
+    const { health = 1, mana = 1 } = raised ?? {};
+    f.health = Math.max(1, Math.round(health * f.spec.health));
+    f.vigor = f.spec.vigor ? mana * this.n.vigor.max : 0;
     this.casting.stop(f, 'death');
-    f.mana = f.spec.mana ?? 0;
+    f.mana = mana * (f.spec.mana ?? 0);
     f.quick = false;
     f.castAt = f.quickAt = -Infinity;
     f.spellAt.clear();
@@ -1114,7 +1174,8 @@ export class Combat {
     f.dealt = f.taken = 1;
     f.haste = 0;
     Object.assign(f, NO_SHAPE);
-    this.emit({ type: 'revive', time: this.time, id });
+    const from = raised && { by: raised.by, spell: raised.spell };
+    this.emit({ type: 'revive', time: this.time, id, ...from });
   }
 
   // --- The clock -----------------------------------------------------------------------------

@@ -30,7 +30,9 @@ import {
   caresAt,
   charmsOf,
   guardOf,
+  healsOf,
   manaOf,
+  placed,
   PLAIN,
   quickCastAt,
   shotsOf,
@@ -86,7 +88,17 @@ const SLOT_KEYS: readonly (readonly [Action, StyleSlot])[] = [
   ['ability4', 'follow'],
 ];
 /** Whoever has spells has them there in place of the styles, and _Quick Cast_ after them (WP-2.206). */
-const SPELL_KEYS: readonly Action[] = ['ability1', 'ability2', 'ability3', 'ability4'];
+const SPELL_KEYS: readonly Action[] = [
+  'ability1',
+  'ability2',
+  'ability3',
+  'ability4',
+  // A helare's heals go on where the charms of the others are (WP-2.218).
+  'ability6',
+  'ability7',
+  'ability8',
+  'ability9',
+];
 const CARE_KEYS: readonly Action[] = ['ability6', 'ability7', 'ability8'];
 
 export class ProvingFight {
@@ -163,7 +175,9 @@ export class ProvingFight {
     const { appearance, equipment } = character;
     const held = heldWeapons(equipment);
     const of = { ...this.of, people: appearance.people };
-    this.combat.wield(PLAYER, classSwing(held, of, {
+    this.combat.wield(
+      PLAYER,
+      classSwing(held, of, {
         speeds: heldSpeeds(equipment),
         gear: gearSwiftness(equipment),
       }),
@@ -177,7 +191,7 @@ export class ProvingFight {
     };
     this.combat.protect(PLAYER, guardOf(of, worn), of.level);
     this.combat.teach(PLAYER, stylesOf(of, worn), caresAt(of), surgeAt(of));
-    const spells = [...spellsOf(of), ...shotsOf(of, held), ...charmsOf(of)];
+    const spells = [...spellsOf(of), ...shotsOf(of, held), ...charmsOf(of), ...healsOf(of)];
     this.combat.learn(PLAYER, spells, manaOf(of), quickCastAt(of));
     this.hud.other = of.class !== 'archer' ? null : held[0] === 'bow' ? 'Spear' : 'Bow';
     this.hud.bare = held.length === 0;
@@ -193,8 +207,8 @@ export class ProvingFight {
 
   /** Casts the spell that stands at a place of the bar. */
   private spell(i: number): void {
-    const spell = this.combat.get(PLAYER).spec.spells?.filter((s) => s.damage)[i];
-    if (spell) this.combat.cast(PLAYER, spell.id);
+    const spell = placed(this.combat.get(PLAYER).spec.spells)[i];
+    if (spell) this.combat.cast(PLAYER, spell.id, this.hud.mended(spell));
   }
 
   /** Casts what a place for charms offers. */
@@ -225,6 +239,12 @@ export class ProvingFight {
     this.combat.clear(PLAYER);
   }
 
+  /** Tells the rules where the player stands. */
+  stand({ controller: c }: ProvingPlayer): void {
+    this.feet.copy(c.spot).scale(this.ground.radius + c.height);
+    this.combat.pose(PLAYER, this.feet, c.heading);
+  }
+
   /**
    * One frame of `dt` seconds: the player posed from the controller, the actions asked for, the
    * rules' clock, and their events to the view and the interface.
@@ -238,8 +258,7 @@ export class ProvingFight {
     this.now += dt;
     this.obstacles.update();
     const c = player.controller;
-    this.feet.copy(c.spot).scale(this.ground.radius + c.height);
-    this.combat.pose(PLAYER, this.feet, c.heading);
+    this.stand(player);
     for (const p of picks) {
       const id = this.pick(p.x, p.y);
       if (id) this.combat.select(PLAYER, id);
@@ -248,7 +267,7 @@ export class ProvingFight {
     if (pressed.has('clearTarget')) this.combat.clear(PLAYER);
     if (pressed.has('targetNext')) this.combat.tab(PLAYER);
     const { spells, quickCast } = this.combat.get(PLAYER).spec;
-    if (spells?.some((s) => s.damage)) {
+    if (spells?.some((s) => s.damage || s.heals)) {
       // Quick Cast before the spell: both within one frame go together.
       if (quickCast && pressed.has('ability4')) this.combat.quicken(PLAYER);
       SPELL_KEYS.forEach((key, i) => pressed.has(key) && this.spell(i));

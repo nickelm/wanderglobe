@@ -28,7 +28,7 @@
  * - **A fall.** _You have fallen_ and a _Rise_ button.
  */
 import type { Vec3d } from '@nickelm/wanderglobe/core';
-import { CARES } from '../../game/classes';
+import { CARES, placed } from '../../game/classes';
 import type { Care } from '../../game/classes';
 import {
   ABILITY_IDS,
@@ -261,8 +261,9 @@ export class FightHud {
     this.castLine.append(this.castFill, this.castText);
     this.castLine.hidden = true;
     bar.appendChild(this.castLine);
-    for (let i = 0; i < 4; i++) {
-      const b = new AbilityButton(String(i + 1), '', () => actions.spell(i));
+    // 5 is _Second wind_'s.
+    for (let i = 0; i < 8; i++) {
+      const b = new AbilityButton(String(i < 4 ? i + 1 : i + 2), '', () => actions.spell(i));
       this.spells.push(b);
       bar.appendChild(b.el);
     }
@@ -497,7 +498,7 @@ export class FightHud {
       if (left > 0) this.surge.cooldown(left, lasts);
       else this.surge.cooldown(me.surgeAt - c.time, c.surgeWait(this.playerId));
     }
-    const known = (me.spec.spells ?? []).filter((s) => s.damage);
+    const known = placed(me.spec.spells);
     const casts = known.length > 0;
     this.showCharms(me, t);
     this.showCasting(me, known);
@@ -550,6 +551,18 @@ export class FightHud {
     }
   }
 
+  /**
+   * Whom a heal for one goes to: the friend at the player's side where that is the more hurt of the
+   * two, null for the player (D-1347); one that raises to the friend. So it is there are frames of a party to choose in.
+   */
+  mended({ raises }: Spell): string | null {
+    if (raises) return this.friend;
+    const friend = this.friend === null ? undefined : this.combat.fighters.get(this.friend);
+    if (!friend || friend.dead) return null;
+    const me = this.combat.get(this.playerId);
+    return friend.health / friend.full < me.health / me.full ? friend.id : null;
+  }
+
   /** The curses', the ward's and the chant's buttons (WP-2.213). */
   private showCharms(me: Fighter, target: Fighter | null): void {
     const { combat: c, playerId } = this;
@@ -567,9 +580,10 @@ export class FightHud {
   }
 
   /** The spells' buttons, _Quick Cast_, the mana and the cast under way (WP-2.206). */
-  private showCasting(me: Fighter, known: readonly Spell[]): void {
+  private showCasting(me: Fighter, known: readonly (Spell | undefined)[]): void {
     const { combat: c, playerId } = this;
     this.playerMana.el.hidden = !me.spec.mana;
+    this.el.classList.toggle('pg-casts', me.spec.mana !== undefined && me.spec.mana > 0);
     if (me.spec.mana) this.playerMana.set(me.mana, me.spec.mana);
     this.spells.forEach((b, i) => {
       const spell = known[i];
@@ -577,7 +591,7 @@ export class FightHud {
       if (!spell) return;
       b.name = spell.name;
       b.el.style.setProperty('--pg-style', SPELL_COLORS[spell.id].body);
-      b.show(spellLook(c, playerId, spell, b.key));
+      b.show(spellLook(c, playerId, spell, b.key, this.mended(spell)));
       // The wait after an interruption, which Quick Cast passes over, or the spell's own.
       const broken = me.quick ? 0 : me.castAt - c.time;
       const own = (me.spellAt.get(spell.id) ?? 0) - c.time;
@@ -600,12 +614,16 @@ export class FightHud {
     const { casting } = me;
     this.castLine.hidden = !casting;
     if (!casting) return;
-    const { spell, from, until, quick } = casting;
+    const { spell, from, until, quick, target } = casting;
     const done = Math.min(1, (c.time - from) / (until - from));
     this.castLine.style.setProperty('--pg-style', SPELL_COLORS[spell.id].body);
     this.castFill.style.transform = `scaleX(${done.toFixed(3)})`;
     const left = Math.max(0, until - c.time).toFixed(1);
-    setText(this.castText, `${spell.name}${quick ? ', quick' : ''} ${left} s`);
+    const to =
+      target !== playerId && (spell.heals || spell.raises)
+        ? `, ${c.fighters.get(target)?.name}`
+        : '';
+    setText(this.castText, `${spell.name}${to}${quick ? ', quick' : ''} ${left} s`);
   }
 
   /** `part`: a line in small under the text, in `color`. */

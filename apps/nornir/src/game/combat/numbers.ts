@@ -119,9 +119,10 @@ export const COMBAT = {
   },
   /**
    * Whom a foe attacks: the one it is angriest at (WP-2.198). A point of damage is one of anger, and
-   * a taunt that lands adds the original's 75.
+   * a taunt that lands adds the original's 75. A heal angers whoever is angry at the one it heals
+   * by this share of what it gives (OpenDAoC's figure).
    */
-  anger: { taunt: 75, curse: 5 },
+  anger: { taunt: 75, curse: 5, heal: 0.5 },
   /**
    * What one does for a friend (WP-2.198). The original gives no figure that we found for any of
    * these: they are ours. Reaches are between the two bodies (m).

@@ -7764,6 +7764,14 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 ## Decisions on P-067, footpaths that crisscross the land
 
+### D-1347 · 2026-12-28 · open · Whom a heal goes to, until there is a party
+
+**Question** (WP-2.218). In the original one heals one's target, and the target is a friend picked in the party's window. We have no such window, and the player's target is the foe. **As built.** A heal for one goes to the more hurt of the two, the player or the friend, and the foe stays the target; _Raise_ goes to the fallen friend. A group heal reaches the healer and every friend within the heal's 40 m. **Recommendation.** Keep it for the proving ground; with the party's window (part I) a click on a frame chooses, and without a choice this rule stays.
+
+### D-1348 · 2026-12-28 · open · What raising costs, and how long the fallen lie
+
+**Question** (WP-2.218). The shares of health and mana, the 4 s and the 30 m are the original's. OpenDAoC has a cost of half the healer's full mana for one of the healer's level, more or less by the difference in levels, brings the fallen to the healer, and leaves them weakened for a while. **As built.** Half the full mana, whatever the levels; the friend stands up where it lies and is not weakened; a fallen friend lies there for 5 min and is then gone. **Recommendation.** Keep it, and decide the cost by level and the weakness with the party.
+
 ### D-1220 · 2026-12-25 · holds · The tracks lie on the ground without earthworks
 
 **Question** (P-067 (1)). May the tracks to hamlets and small villages lie on the ground as footpaths do? D-495 allows them 4 m of cut and 2 m of fill, and an edit to the ground cannot be laid late (P-058, stage 7). **Recommendation.** Yes: a class of their own, two worn ruts at a cart's width, laid late by WP-2.174b's queue, with bends where the ground is steep, fords through small streams and the footbridge kit over wider water. Amends D-495 and D-503 for tracks, and takes the tracks out of WP-2.5 (D-140).
