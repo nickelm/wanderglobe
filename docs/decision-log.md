@@ -8079,10 +8079,14 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-27 (Niklas: "They look great. Signing off. We will need ground cover and ground/terrain textures to match, as it looks like a weird contrast at presetn."). As recommended; the ground round the houses comes to match in WP-2.210. The cost on a real GPU is still to be measured.
 
-### D-1309 · 2026-12-28 · open · Where the earthen towns stand
+### D-1309 · 2026-12-28 · holds · Where the earthen towns stand
 
 **Question** (WP-2.210, D-1263). Which settlements take the earthen kit when the switch goes on? D-1263 gives it to the Arid style and, as a variant, to the Mediterranean. Most Arid settlements stand in savanna (1,739 of about 2,400 on seed 3), and many Mediterranean ones in temperate grassland and forest, where bare earth looks out of place. **Recommendation.** Desert, dry grassland and savanna take it; a Mediterranean settlement in a wet temperate place stays northern until the region rule (WP-2.211). A town wall of earth stands round every city, some towns and no village.
 
-### D-1310 · 2026-12-28 · open · The ground and the trees of a dry settlement
+**Decided** 2026-12-28 (Niklas: "Yes to all four, build the town layouts"). As recommended: desert, dry grassland and savanna; walls round every city, some towns and no village.
+
+### D-1310 · 2026-12-28 · holds · The ground and the trees of a dry settlement
 
 **Question** (WP-2.210). What lies between the earthen houses? **As built**, behind a switch. One dust for each settlement, from its own ground, covers lanes, squares, yards, court floors and walls' feet; no lawns, and commons half bare; drifts along walls, dry tufts, bushes and stones by walls, in corners and at the edge. The trees are still the round green ones of the north. **Recommendation.** Keep the ground as built. Few trees, of dry-land kinds, in courts and by water.
+
+**Decided** 2026-12-28 (Niklas: "Yes to all four, build the town layouts"). As recommended: the ground as built; few trees, of dry-land kinds, in courts and by water.
