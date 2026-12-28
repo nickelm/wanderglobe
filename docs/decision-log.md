@@ -8394,13 +8394,17 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** (Niklas, 2026-12-28: "Yes; signing off. Go ahead."): as recommended.
 
-### D-1337 · 2026-12-28 · open · The history settles every world unless asked not to
+### D-1337 · 2026-12-28 · holds · The history settles every world unless asked not to
 
 **Question.** What does WP-3.6 change for somebody who opens the site? **Today** (on the branch). A new world is settled by its history; the start screen's box and `?history=0` give the engine's own towns, and an address with `history=1` still works. A save opens the world it was made in, whichever that was. Where the history fails, the page says so and offers the world without it, and does not swap one for the other on its own. **Recommendation.** Keep. The engine's own towns stay for the world track's tests and for a game without a history.
 
-### D-1338 · 2026-12-28 · open · A review place says which towns it needs
+**Decided** (Niklas, 2026-12-28, signing off WP-3.6): as recommended.
+
+### D-1338 · 2026-12-28 · holds · A review place says which towns it needs
 
 **Question.** A history moves every town and road and leaves the land alone, so the world track's review places in towns would show empty fields. **Today.** An entry of `reviewPlaces.json` may say `settled`: `any` for the land (53 of the 137), `given` for a place of the history's world; without it the entry needs the engine's own towns. The Places list shows those that hold in the open world and links to the other one with the count of what it has. A benchmark path says the same with `given`. **Recommendation.** Keep. A package of the world track that shows a town gives its places as before and adds `history=0` to an address it quotes.
+
+**Decided** (Niklas, 2026-12-28, signing off WP-3.6): as recommended.
 
 ### D-1339 · 2026-12-28 · holds · Three realms after Albion, Midgard and Hibernia, and neutral factions beside them
 
