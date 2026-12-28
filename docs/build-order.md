@@ -4028,7 +4028,7 @@ _By Niklas's word of 2026-12-28: "they can both melee (s/s for scouts, spear 2h 
 
 _By Niklas's words of 2026-12-28: "Spear swing speed depends on the actual weapon and the quickness"; "ToA bonuses affect swing speed too"; "The Open DAoC project should also have source implementations of the ruleset". P-066, part F, its first half; the strengthening spells are WP-2.219. On the game track, after WP-2.217._
 
-**Built 2026-12-28; waits for sign-off.**
+**Built 2026-12-28; signed off 2026-12-28.**
 
 - **A weapon's own speed** (D-1346). Every weapon found has a speed drawn from its kind's range, a spear 3.9 to 5.4 s; the plain spear swings every 4.7 s. Damage a second stays the same. Gear may take up to 10% off a swing; no item is made with it yet.
 - **Seven heals, one version of each** (D-1282): small, plain and great for one; one for the group; one spread over it, the most hurt first; and two at once, every 10 and 15 min, that cost nothing. Points, mana, times and ranks are straight lines through the versions of the maker's Healer page. Where the page has a base spell and a stronger one of the line for the same use, one button holds both.
