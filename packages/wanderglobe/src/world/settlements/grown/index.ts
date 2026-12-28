@@ -19,6 +19,7 @@ import { kitId } from './grammarParts';
 import { housed, housesFor, settle } from './growth';
 import { buildHouses, buildYards } from './houses';
 import { composeHouse } from './compose';
+import { dressGround } from './dressing';
 import { cutTerraces, finishedGround, setFloors } from './levels';
 import { onLine } from './lines';
 import { bringLife } from './life';
@@ -358,6 +359,10 @@ export function growSettlement(
   plan.grown.props = [...works.props, ...life.props];
   plan.grown.lanterns = [...works.lanterns, ...life.lanterns];
   plan.grown.hearths = life.hearths;
+  if (pack.massive) {
+    const dust = rng(seed, 'settlements/grown/dressing').fork(input.key);
+    plan.grown.dressing = dressGround(plan, builds, life.room, ground, dust);
+  }
   return plan;
 }
 

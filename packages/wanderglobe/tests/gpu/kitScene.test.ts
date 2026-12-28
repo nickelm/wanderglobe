@@ -6,7 +6,7 @@
  * towns take about 600,000 triangles at street level where it takes 700,000.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { KitStage, readKit, roll, stageTown } from '../../tools/grownKit.scene';
+import { KitStage, readKit, roll, stageStreet, stageTown } from '../../tools/grownKit.scene';
 import { testGpu } from './device';
 import { headlessRenderer } from './renderer';
 import type { HeadlessRenderer } from './renderer';
@@ -100,6 +100,70 @@ describe.skipIf(!gpu)('a grown town on the GPU', () => {
     stage.layer.setRuin(0, 80, null);
     stage.settle();
   }, 120_000);
+
+  it('draws a northern and an earthen settlement together, each with its own kit', async () => {
+    const { layer } = stage;
+    stage.setSun(42, 215);
+    // From over the open ground between them, both in view.
+    stage.look([-128, -138, 13], [20, -134, 0], 62);
+    const alone = await frame();
+    const one = { ...layer.stats };
+    // Nothing of a kit that no settlement needs: not read, no pools, no material.
+    const pools = () => {
+      const names: string[] = [];
+      layer.group.traverse((o) => {
+        if (o.name.startsWith('kit:') && o.visible) names.push(o.name);
+      });
+      return names;
+    };
+    const earthen = (n: string) => n.includes('earthen-courts:');
+    const material = (name: string) => {
+      let found = 0;
+      layer.group.traverse((o) => {
+        if ((o as { material?: { name?: string } }).material?.name === name) found++;
+      });
+      return found;
+    };
+    expect(layer.loadedKits).toEqual(['medieval-north']);
+    expect(pools().some(earthen)).toBe(false);
+    expect(material('kitEarthShell')).toBe(0);
+    const northern = pools().filter((n) => n.includes('medieval-north:'));
+    const asked: string[] = [];
+    layer.readKit = (id) => {
+      asked.push(id);
+      return Promise.resolve(readKit(id)?.kit ?? null);
+    };
+    layer.setPlan(1, stage.beside(), stageStreet('earthen-courts'), roll);
+    const { manifest } = readKit('earthen-courts')!;
+    await Promise.all([
+      layer.useKit('earthen-courts', manifest),
+      layer.useKit('earthen-courts', manifest),
+      layer.useKit('medieval-north', null),
+    ]);
+    expect(asked).toEqual(['earthen-courts']);
+    // The other town's cells stand as they were: only the new plan's are pending.
+    stage.updateLayer();
+    expect(layer.covers(0)).toBe(true);
+    const both = await frame();
+    expect(layer.loadedKits.sort()).toEqual(['earthen-courts', 'medieval-north']);
+    expect(pools().filter((n) => n.includes('medieval-north:'))).toEqual(northern);
+    expect(material('kitShell')).toBeGreaterThan(0);
+    expect(material('kitEarthShell')).toBeGreaterThan(0);
+    expect(layer.stats.draws).toBeGreaterThan(one.draws);
+    // The town in the picture's left half is the same picture; the right half has a new street.
+    const differs = (x0: number, x1: number, both: number[][]) => {
+      let n = 0;
+      for (let y = 0; y < H; y++)
+        for (let x = x0; x < x1; x++)
+          if (both[y * W + x]!.some((v, c) => Math.abs(v - alone[y * W + x]![c]!) > 3)) n++;
+      return n / (H * (x1 - x0));
+    };
+    expect(differs(0, W >> 2, both)).toBeLessThan(0.01);
+    expect(differs(W >> 1, W, both)).toBeGreaterThan(0.08);
+    // Without it the picture is the one before, but for the smoke.
+    layer.removePlan(1);
+    expect(differs(0, W, await frame())).toBeLessThan(0.01);
+  }, 300_000);
 
   it('gives everything back when the plan goes', () => {
     const before = stage.layer.stats.cells;

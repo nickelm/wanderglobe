@@ -5,7 +5,8 @@
  *
  * Buffers, written in place with update ranges:
  * - `recordPlan`: per light record, 0, or 1 + the plan slot drawing its ground;
- * - `plans`: per plan slot, (first chunk index i, j, chunks across, table base);
+ * - `plans`: per plan slot, (first chunk index i, j, chunks across, table base), its mask, and
+ *   an earthen settlement's dust (`setDust`);
  * - `chunks`: per plan slot, CHUNKS_PER_PLAN entries: the field slot of each chunk or −1;
  * - `fields`: FIELD_SLOTS fields of FIELD_TEXELS² u32 texels.
  *
@@ -28,6 +29,8 @@ import {
   mix,
   normalize,
   select,
+  sin,
+  smoothstep,
   storage,
   uint,
   uintBitsToFloat,
@@ -60,8 +63,12 @@ export const CHUNKS_PER_PLAN = 24 * 24;
 export const FIELD_SLOTS = 128;
 /** Chunk indices are stored biased, so negative ones fit a u32. */
 const BIAS = 1 << 15;
-/** Words per plan slot: chunk grid (i0, j0, across, table base), mask (x0, y0, nx, ny). */
-const PLAN_WORDS = 8;
+/**
+ * Words per plan slot: chunk grid (i0, j0, across, table base), mask (x0, y0, nx, ny), dust (linear
+ * rgb and 1, as floats, where the settlement is earthen; else 0).
+ */
+const PLAN_WORDS = 12;
+const DUST_AT = 8;
 const MASK_WORDS = MASK_MAX_CELLS / 32;
 
 const lin = (h: number) => {
@@ -119,6 +126,7 @@ export class CityGround {
   readonly tail: GroundTail | null;
   private readonly data;
   private readonly words: Uint32Array;
+  private readonly floats: Float32Array;
   private readonly plansAt: number;
   private readonly chunksAt: number;
   private readonly fieldsAt: number;
@@ -135,6 +143,7 @@ export class CityGround {
     this.fieldsAt = this.masksAt + PLAN_SLOTS * MASK_WORDS;
     const tailAt = this.fieldsAt + FIELD_SLOTS * FIELD_WORDS;
     this.words = new Uint32Array(tailAt + tailVec4s * 4);
+    this.floats = new Float32Array(this.words.buffer);
     this.attr = new StorageBufferAttribute(this.words, 1);
     this.data = storage(this.attr, 'uint', this.words.length).toReadOnly();
     const data = this.data;
@@ -186,6 +195,10 @@ export class CityGround {
         mask.maskY0 + BIAS,
         mask.maskNx,
         mask.maskNy,
+        0,
+        0,
+        0,
+        0,
       ],
       at,
     );
@@ -197,6 +210,16 @@ export class CityGround {
     const c = this.chunksAt + slot * CHUNKS_PER_PLAN;
     this.words.fill(0, c, c + CHUNKS_PER_PLAN);
     this.touch(c, CHUNKS_PER_PLAN);
+  }
+
+  /**
+   * The ground of plan slot `slot` is trodden dust of this color (linear, before the terrain's own
+   * tint for moisture): an earthen settlement's (WP-2.210).
+   */
+  setDust(slot: number, dust: readonly [number, number, number]): void {
+    const at = this.plansAt + slot * PLAN_WORDS + DUST_AT;
+    this.floats.set([...dust, 1], at);
+    this.touch(at, 4);
   }
 
   /** Chunk `index` of plan slot `slot` reads field slot `field` (−1: none). */
@@ -240,6 +263,19 @@ export class CityGround {
     return select(this.data.element(record).greaterThan(uint(0)), float(1), float(0)) as F;
   }
 
+  /** 1 where light record `record`'s plan is an earthen settlement's with its dust set, else 0. */
+  dusty(record: I): F {
+    const slot = int(this.data.element(record)).sub(1);
+    const flag = int(this.plansAt)
+      .add((select(slot.greaterThan(0), slot, int(0)) as I).mul(PLAN_WORDS))
+      .add(DUST_AT + 3);
+    return select(
+      slot.greaterThanEqual(0).and(this.data.element(flag).notEqual(uint(0))),
+      float(1),
+      float(0),
+    ) as F;
+  }
+
   /**
    * For the canopy shell: 1 where planned town `record` (centered on `c`)
    * builds at `p`, 0 where it leaves the natural ground, −1 for an unplanned town.
@@ -268,7 +304,8 @@ export class CityGround {
    * The planned ground at unit direction `p` for light record `record` centered on
    * `c`: vec4(albedo, 1) where a field covers it; (neutral, 0.5) where the chunk's field
    * is not built (far from the camera); (0, 0.25) off the plan's blocks and streets or
-   * outside its chunks, where the natural ground shows; (0, 0) for unplanned towns.
+   * outside its chunks, where the natural ground shows; (0, 0) for unplanned towns. In an earthen
+   * settlement, near the camera, (dust, 2 + the share of the ground that is trodden).
    */
   ground(p: V3, c: V3, record: I, footprint: F, surface?: TownSurface): V4 {
     return Fn(() => {
@@ -434,6 +471,46 @@ export class CityGround {
                 surface.dirt.assign(mix(blockDirt, earth, cover).mul(on));
                 surface.grass.assign(blockGrass.mul(float(1).sub(cover)).mul(on));
               }
+              // An earthen settlement (WP-2.210): one dust over lanes, squares and yards, which
+              // runs out raggedly into the open ground.
+              const word = (i: number) =>
+                uintBitsToFloat(this.data.element(pa.add(DUST_AT + i))) as unknown as F;
+              If(word(3).greaterThan(0.5), () => {
+                // Bare yards; the commons between them half bare; nothing beyond.
+                const bare = (t: Node<'uint'>) => {
+                  const g = t.shiftRight(uint(16)).bitAnd(uint(255));
+                  const some = select(g.equal(uint(Ground.Croft)), float(0.6), float(1));
+                  return select(g.equal(uint(NO_BLOCK)), float(0), some);
+                };
+                const yard = mix(
+                  mix(bare(t00), bare(t10), fx),
+                  mix(bare(t01), bare(t11), fx),
+                  fy,
+                ).toVar();
+                const wave = (u: number, v: number, w: number) =>
+                  sin(
+                    x
+                      .mul(u)
+                      .add(y.mul(v))
+                      .add(sin(x.mul(-v).add(y.mul(u)).mul(w)).mul(1.7)),
+                  );
+                const ragged = wave(0.31, 0.19, 1.7)
+                  .add(wave(-0.53, 0.77, 1.3).mul(0.6))
+                  .add(wave(1.9, 1.3, 1.1).mul(0.35))
+                  .div(1.95)
+                  .toVar();
+                const trod = smoothstep(12, 0.5, d.add(ragged.mul(3)));
+                const share = smoothstep(0.05, 0.95, max(yard.add(ragged.mul(0.24)), trod)).toVar();
+                // Packed and paler where feet go, loose and darker beside it.
+                const worn = smoothstep(0.6, -0.9, d.add(ragged.mul(0.4)));
+                const tone = worn.mul(0.1).add(ragged.mul(0.05)).add(0.95);
+                out.assign(vec4(vec3(word(0), word(1), word(2)).mul(tone), share.add(2)));
+                if (surface) {
+                  surface.soil.assign(0);
+                  surface.dirt.assign(share);
+                  surface.grass.assign(0);
+                }
+              });
             });
           },
         );

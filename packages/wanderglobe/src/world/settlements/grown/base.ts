@@ -82,6 +82,7 @@ export function blocksOf(
   plots: readonly Plot[],
   heightAt: (plot: number) => number,
 ): { blocks: Block[]; parcels: Parcel[] } {
+  const surface = t.pack.massive ? bareOf : groundOf;
   const blocks: Block[] = [];
   const of = new Array<number>(plots.length).fill(-1);
   const add = (polygon: Poly, district: District, ground: Ground, mine: number[]): void => {
@@ -114,7 +115,7 @@ export function blocksOf(
       front.push(...p.slice(0, -4));
       rear.unshift(...p.slice(-4));
     }
-    add([...front, ...rear], DISTRICTS[l.kind], groundOf(l), run);
+    add([...front, ...rear], DISTRICTS[l.kind], surface(l), run);
     run = [];
   };
   for (const k of order) {
@@ -126,7 +127,7 @@ export function blocksOf(
       last.side === l.side &&
       l.a1 - l.a0 > 0.1 &&
       Math.abs(last.a1 - l.a0) < 0.02 &&
-      groundOf(last) === groundOf(l) &&
+      surface(last) === surface(l) &&
       DISTRICTS[last.kind] === DISTRICTS[l.kind] &&
       run.length < 10;
     if (!goes) close();
@@ -149,6 +150,9 @@ export function blocksOf(
 }
 
 const groundOf = (l: Lot): Ground => (l.use === 'burnt' ? Ground.Yard : GROUNDS[l.kind]);
+
+/** The same in an earthen settlement, where feet keep every yard bare (WP-2.210). */
+const bareOf = (l: Lot): Ground => (groundOf(l) === Ground.Croft ? Ground.Yard : groundOf(l));
 
 const KINDS: Record<HouseType, BuildingKind> = {
   cottage: BuildingKind.House,

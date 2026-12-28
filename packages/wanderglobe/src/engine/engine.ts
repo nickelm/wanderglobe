@@ -42,6 +42,7 @@ import { WorldMapScene } from '../render/map/mapScene';
 import type { ObserverCamera } from '../render/world/camera/observerCamera';
 import { showWorld } from '../render/showWorld';
 import type { ShownWorld } from '../render/showWorld';
+import { EARTHEN } from '../render/world/city/cityLayer';
 import { TrailFollower } from '../render/trailFollower';
 import { GROUND_PROFILE } from '../profiles/ground';
 import type { EngineProfile } from '../profiles/profile';
@@ -282,6 +283,7 @@ export class Engine {
           this.view.resetAtmosphere();
         }),
       show: (world, part) => {
+        if (options.switches) this.view.cities.stylePacks = options.switches.earthen ? EARTHEN : {};
         const shown = showWorld(this.view, this.map, world, this.weatherGrid, (name) => {
           options.onPart?.(name);
           part(name);

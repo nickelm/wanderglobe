@@ -9,6 +9,7 @@
  */
 import type { Poly } from '../geom';
 import type { RockKind } from '../../geology/rocks';
+import type { Dressing } from './dressing';
 import type { PileWork } from '../../structures/piles';
 import type { SettlementPlan } from '../types';
 
@@ -409,6 +410,8 @@ export interface GrownDetail {
   oldWalls?: { ring: Poly; year: number }[];
   /** The decks a settlement on piles stands on (P-068); none on land. */
   piles?: PileVillage;
+  /** Dust, tufts and stones round an earthen settlement's walls (WP-2.210); none in another's. */
+  dressing?: Dressing;
   /** A port's harbor (WP-2.201): its wharf, jetties and boats; none where no shore is in reach. */
   harbor?: Harbor;
 }

@@ -138,6 +138,11 @@ export interface WorldSwitches {
    * aligned anew round them and nothing made with them is stored.
    */
   bigForms: boolean;
+  /**
+   * `?earthen`: the dry lands' settlements stand in the earthen pack (WP-2.210; off until
+   * `packForStyle` gives it to them). Read where the world is shown (`Engine.openWorld`).
+   */
+  earthen: boolean;
   /** `?deform=…&deformAt=lat,lon[&deformHeading=deg]` (WP-2.101b): layer 0's sample records, for review. */
   deform: { kind: DeformSample; at: Vec3d; heading: number } | null;
   /** `?settle=1`: the settle pass over the banks (D-580; off by default). */
@@ -181,6 +186,7 @@ export function worldSwitches(get: (name: string) => string | null): WorldSwitch
     berms: bermsWanted(get('berms')),
     retainingWalls: get('retainingWalls') === '1',
     bigForms: get('bigForms') === '1',
+    earthen: (get('earthen') ?? '0') !== '0',
     deform,
     settle: get('settle') === '1',
     checks: checks === null ? null : checks !== '0',

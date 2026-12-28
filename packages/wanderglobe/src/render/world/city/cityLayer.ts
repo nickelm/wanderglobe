@@ -80,8 +80,10 @@ import type { Freeboard, ShoreTile } from '../../../world/settlements/shore';
 import { BUILDING_FIELDS, CHUNK, MASK_CELL, maskBuilt } from '../../../world/settlements/pack';
 import type { TownPlace } from '../../../world/obstacles';
 import type { PackedPlan } from '../../../world/settlements/pack';
-import { Ground, STREET_HALF_WIDTH, StreetKind } from '../../../world/settlements/types';
+import { Ground, STREET_HALF_WIDTH, StreetKind, Style } from '../../../world/settlements/types';
 import { groundContext, groundOperators } from '../../../world/settlements/grown/groundOps';
+import { DRESS_KINDS, PLANT_FIELDS } from '../../../world/settlements/grown/dressing';
+import type { PlantedCover } from '../../../world/placement/cover';
 import { kitOf, packFor } from '../../../world/settlements/grown/packs';
 import type { GroundPatch, SettlementPast } from '../../../world/settlements/grown/types';
 import { pointInPoly, segDist } from '../../../world/settlements/geom';
@@ -97,6 +99,8 @@ import type { EffectsSystem } from '../effects/effectsSystem';
 import type { PlanetLighting } from '../lighting/planetLighting';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
 import { CHUNKS_PER_PLAN, FIELD_SLOTS, PLAN_SLOTS } from './cityGround';
+import { dustAt } from './dustTone';
+import type { Dust } from './dustTone';
 import {
   Ruin,
   GeometryWriter,
@@ -122,6 +126,15 @@ import { dropMesh } from '../../common/dropMesh';
 type V3 = Node<'vec3'>;
 type V2 = Node<'vec2'>;
 type F = Node<'float'>;
+
+/** What of an earthen plan's cover is stone. */
+const STONES: ReadonlySet<string> = new Set(['cover-pebbles', 'cover-boulder-small']);
+
+/** The dry lands' styles in the earthen pack, for `CityLayer.stylePacks` (WP-2.210). */
+export const EARTHEN: CityLayer['stylePacks'] = {
+  [Style.Arid]: 'earthen-courts',
+  [Style.Mediterranean]: 'earthen-courts',
+};
 
 /** Field chunks are built within this distance (m) of the camera. */
 const FIELD_RANGE = 4500;
@@ -207,6 +220,8 @@ interface PlanState {
   patch: GroundPatch | null;
   /** The drawn ground's reader a grown plan's paving asks, and whether it has lacked a tile. */
   paved: { at: GroundAt; missed: boolean; since: number } | null;
+  /** An earthen plan's dust (dustTone.ts), once its ground is known. */
+  dust: Dust | null;
   lastUsed: number;
 }
 
@@ -397,8 +412,11 @@ export class CityLayer {
   citiesAhead = true;
   plannerRest = Infinity;
   private readonly patches: SitePatchSampler;
-  /** The kit is loaded with the first settlement that needs it. */
-  private kitAsked = false;
+  /**
+   * The packs settlements of a style are grown with in place of their own, by style (WP-2.210:
+   * `EARTHEN` lets the dry lands' towns grow before `packForStyle` does). Set before the world.
+   */
+  stylePacks: Readonly<Partial<Record<Style, string>>> = {};
   /** The world view's shared build budget (WP-2.12a); null: one of its own, `buildBudgetMs`. */
   builds: BuildScheduler | null = null;
   private readonly ownBuilds = new BuildScheduler();
@@ -519,7 +537,7 @@ export class CityLayer {
     while (this.prefetchQueue.length) {
       const i = this.prefetchQueue.shift()!;
       if (this.plans.has(i) || this.delivered.has(i)) continue;
-      const input = settlementInput(this.sw, i, this.world!.anchorsOf?.(i) ?? []);
+      const input = this.inputOf(i);
       // One that grows waits for its ground, while the settlements near the eye do not.
       if (this.grows(input) && this.wanting) {
         this.prefetchQueue.push(i);
@@ -539,8 +557,15 @@ export class CityLayer {
     }
   }
 
+  /** What settlement `i` is planned from. */
+  private inputOf(i: number): SettlementInput {
+    const input = settlementInput(this.sw!, i, this.world!.anchorsOf?.(i) ?? []);
+    const pack = input.piles ? undefined : this.stylePacks[input.style];
+    return pack ? { ...input, pack } : input;
+  }
+
   /** Whether a settlement is grown (P-065) or laid out in wards. */
-  private grows(input: Pick<SettlementInput, 'style' | 'piles'>): boolean {
+  private grows(input: Pick<SettlementInput, 'style' | 'piles' | 'pack'>): boolean {
     return this.grown !== null && this.terrain.edits !== null && packFor(input) !== null;
   }
 
@@ -552,10 +577,8 @@ export class CityLayer {
     let patch: GroundPatch | null;
     if (this.grows(input)) {
       const pack = packFor(input)!;
-      if (pack.kit && !this.kitAsked) {
-        this.kitAsked = true;
-        void this.grown!.useKit(pack.kit, kitOf(pack));
-      }
+      // A kit is loaded with the first settlement that needs it.
+      if (pack.kit) void this.grown!.useKit(pack.kit, kitOf(pack));
       patch = this.patches.sample(input, budgetMs, priority, this.world!.highWater?.(i));
       if (!patch) return false;
     } else {
@@ -635,6 +658,7 @@ export class CityLayer {
       ruin: null,
       patch: null,
       paved: null,
+      dust: null,
       lastUsed: this.frame,
     };
   }
@@ -787,6 +811,8 @@ export class CityLayer {
           streets.push([w.x - u, w.y - v, w.x + u, w.y + v, w.halfWidth + 1]);
       }
       const marks = plan.landmarks.filter((l) => l.building < 0 && near(l.x, l.y, l.size));
+      // Feet keep an earthen settlement bare; between its yards the open ground's own grass grows.
+      const earthen = !!plan.grown?.grown.dressing;
       tests.push((d) => {
         const [x, y] = f.toPlane(d.x, d.y, d.z);
         for (const [ax, ay, bx, by, half] of streets)
@@ -804,7 +830,8 @@ export class CityLayer {
         }
         for (const l of marks) if (Math.hypot(x - l.x, y - l.y) < l.size + 0.8) return 0;
         for (const [pts, ground] of blocks)
-          if (pointInPoly(x, y, pts))
+          if (pointInPoly(x, y, pts) && earthen) return ground === Ground.Croft ? 0.3 : 0;
+          else if (pointInPoly(x, y, pts))
             return ground === Ground.Green || ground === Ground.Croft
               ? TOWN_GREEN
               : ground === Ground.Park
@@ -822,6 +849,48 @@ export class CityLayer {
       return w >= TOWN_GREEN || w < 1 ? w : 1;
     };
   }
+
+  /**
+   * The tufts, bushes and stones of the earthen plans within `reach` m of `center`
+   * (`Dressing.plants`), for the ground cover to draw.
+   */
+  planted(center: Readonly<Vec3d>, reach: number): PlantedCover[] {
+    const out: PlantedCover[] = [];
+    const at: [number, number, number] = [0, 0, 0];
+    for (const p of this.plans.values()) {
+      const plants = p.plan?.grown?.grown.dressing?.plants;
+      if (!plants) continue;
+      const [cx, cy] = p.frame.toPlane(center.x, center.y, center.z);
+      for (let o = 0; o < plants.length; o += PLANT_FIELDS) {
+        const [kind, x, y, angle, scale] = plants.subarray(o, o + PLANT_FIELDS);
+        if (Math.abs(x! - cx) > reach || Math.abs(y! - cy) > reach) continue;
+        p.frame.toSphere(x!, y!, at);
+        const item = {
+          kind: DRESS_KINDS[kind!]!,
+          d: new Vec3d(...at),
+          angle: angle!,
+          scale: scale!,
+        };
+        out.push(p.dust && STONES.has(item.kind) ? { ...item, tone: p.dust.seen } : item);
+      }
+    }
+    return out;
+  }
+
+  /** Finds the dust of an earthen plan's ground, once its tile is in, and gives it to what wears it. */
+  private findDust(p: PlanState): void {
+    if (p.dust || !p.plan?.grown?.grown.dressing) return;
+    const [x0, y0, x1, y1] = p.plan.bounds;
+    const reach = Math.min(160, 0.35 * Math.min(x1 - x0, y1 - y0));
+    p.dust = dustAt(this.terrain, new Vec3d(...p.plan.center), reach);
+    if (!p.dust) return;
+    this.grown?.setDust(p.index, p.dust.seen);
+    if (p.slot >= 0) this.terrain.cityGround?.setDust(p.slot, p.dust.ground);
+    this.onDust?.();
+  }
+
+  /** Called when a plan's dust is found (the scene plants its stones anew, in that tone). */
+  onDust: (() => void) | null = null;
 
   /** Called when a plan arrives near the camera (the scene rebuilds the trees there). */
   onNearPlan: (() => void) | null = null;
@@ -1051,6 +1120,7 @@ export class CityLayer {
       return h;
     });
     grown.setLighting(p.index, this.levels.get(p.index) ?? 1);
+    if (p.dust) grown.setDust(p.index, p.dust.seen);
   }
 
   /** Paving laid where a tile's data was missing is laid again, once it may have come. */
@@ -1121,7 +1191,7 @@ export class CityLayer {
         if (!this.planner || this.planner.inFlight > 0) continue;
         // One settlement's ground is read at a time, the nearest first.
         if (this.wanting) continue;
-        const input = settlementInput(this.sw, i, this.world!.anchorsOf?.(i) ?? []);
+        const input = this.inputOf(i);
         if (!this.request(i, input, this.planner.async ? 3 : 200, 1e5)) {
           this.wanting = true;
           continue;
@@ -1138,6 +1208,7 @@ export class CityLayer {
     }
     // Ground slots for the nearest planned settlements.
     const planned = near.filter((x) => this.plans.get(x.i)?.plan).slice(0, PLAN_SLOTS);
+    for (const { i } of planned) this.findDust(this.plans.get(i)!);
     const want = new Set(planned.map((x) => x.i));
     for (let s = 0; s < PLAN_SLOTS; s++) {
       const owner = this.planSlots[s];
@@ -1157,6 +1228,7 @@ export class CityLayer {
         // A village on piles builds nothing on the ground: at its shore the natural ground shows.
         const built = p.plan!.grown?.grown.piles ? { ...p.plan!, maskNx: 0, maskNy: 0 } : p.plan!;
         ground.setPlan(free, p.i0, p.j0, p.across, built);
+        if (p.dust) ground.setDust(free, p.dust.ground);
         ground.setRecord(world.recordOf(i), free);
       }
     }
