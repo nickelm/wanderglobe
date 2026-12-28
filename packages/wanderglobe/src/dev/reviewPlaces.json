@@ -12,7 +12,7 @@
         "lon": -50.249614,
         "height": 1.7,
         "heading": 333.4,
-        "pitch": -10.0
+        "pitch": -10
       },
       "clock": {
         "day": 200,
@@ -30,7 +30,7 @@
         "lon": 179.596118,
         "height": 1.7,
         "heading": 295.4,
-        "pitch": -10.0
+        "pitch": -10
       },
       "clock": {
         "day": 200,
@@ -48,7 +48,7 @@
         "lon": 80.073938,
         "height": 1.7,
         "heading": 89.9,
-        "pitch": -9.0
+        "pitch": -9
       },
       "clock": {
         "day": 200,
@@ -66,7 +66,7 @@
         "lon": 73.578937,
         "height": 4,
         "heading": 301.7,
-        "pitch": -12.0
+        "pitch": -12
       },
       "clock": {
         "day": 200,
@@ -84,7 +84,7 @@
         "lon": -70.575623,
         "height": 1.7,
         "heading": 321.6,
-        "pitch": -10.0
+        "pitch": -10
       },
       "clock": {
         "day": 200,
@@ -102,7 +102,7 @@
         "lon": 179.007128,
         "height": 6,
         "heading": 276.4,
-        "pitch": -10.0
+        "pitch": -10
       },
       "clock": {
         "day": 17,
@@ -120,7 +120,7 @@
         "lon": 179.596118,
         "height": 30,
         "heading": 295.4,
-        "pitch": -24.0
+        "pitch": -24
       },
       "clock": {
         "day": 200,
@@ -138,7 +138,7 @@
         "lon": -73.951053,
         "height": 250,
         "heading": 29.9,
-        "pitch": -22.0
+        "pitch": -22
       },
       "clock": {
         "day": 200,
@@ -357,7 +357,7 @@
         "lon": -52.383114,
         "height": 1.7,
         "heading": 241.58,
-        "pitch": 2.0
+        "pitch": 2
       },
       "view": "guild-door",
       "town": "guildhall door"
@@ -383,7 +383,7 @@
         "lon": -88.906567,
         "height": 1.7,
         "heading": 181.82,
-        "pitch": 2.0
+        "pitch": 2
       },
       "view": "smithy",
       "town": "smithy"
@@ -399,7 +399,7 @@
         "lon": -88.90546,
         "height": 1.7,
         "heading": 174.01,
-        "pitch": 2.0
+        "pitch": 2
       },
       "view": "practice-yard",
       "town": "practice yard"
@@ -415,7 +415,7 @@
         "lon": 138.871384,
         "height": 1.7,
         "heading": 302.57,
-        "pitch": 2.0
+        "pitch": 2
       },
       "view": "notice-board",
       "town": "notice board"
@@ -431,7 +431,7 @@
         "lon": -54.478044,
         "height": 1.7,
         "heading": 295.48,
-        "pitch": 2.0
+        "pitch": 2
       },
       "view": "specialty",
       "town": "specialty"
@@ -447,7 +447,7 @@
         "lon": -52.383409,
         "height": 1.7,
         "heading": 241.58,
-        "pitch": 2.0
+        "pitch": 2
       },
       "view": "inn-door",
       "town": "inn door"
@@ -1874,6 +1874,53 @@
         "hour": 11
       },
       "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.6",
+      "date": "2026-12-28",
+      "name": "the village of Auvoem, from its road",
+      "look": "A village of 706 people that the history of the world founded, seen over its fields. Walk in along the road, then turn round and walk 10.6 km the other way to Kesveg.",
+      "eye": {
+        "lat": 51.480478,
+        "lon": 96.56703,
+        "height": 2,
+        "heading": 80.03,
+        "pitch": -0.57
+      },
+      "settled": "given",
+      "view": "auvoem"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.6",
+      "date": "2026-12-28",
+      "name": "the town of Kesveg, from its road",
+      "look": "The end of that walk: a walled town of 6,145 people at the end of a paved, tree-lined road. Walk in through the gate.",
+      "eye": {
+        "lat": 51.483015,
+        "lon": 94.796367,
+        "height": 2,
+        "heading": 31.11,
+        "pitch": -0.57
+      },
+      "settled": "given",
+      "view": "kesveg"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.6",
+      "date": "2026-12-28",
+      "name": "the city of Predizhon, from its road",
+      "look": "The largest city of the history, 10,213 people. No picture was made of it beforehand: the software renderer was too slow. Look for anything that should not be there, and at the frame rate.",
+      "eye": {
+        "lat": 26.536812,
+        "lon": -67.875874,
+        "height": 2,
+        "heading": 8.93,
+        "pitch": -0.57
+      },
+      "settled": "given"
     }
   ]
 }
