@@ -29,7 +29,7 @@
  * the canvas presents; all modes therefore start the full Chromium (`channel: 'chromium'`).
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, linkSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -81,11 +81,17 @@ export function lavapipeChromium(chromium) {
     throw new Error(`${LAVAPIPE} is missing: apt-get install -y mesa-vulkan-drivers`);
   }
   const exe = chromium.executablePath();
-  const source = dirname(exe);
-  const copy = join(tmpdir(), 'wanderglobe-browser', `${basename(dirname(source))}-lavapipe`);
+  // Cloud sessions have a starter there, with links to the build beside it that it starts with a
+  // SwiftShader of its own: a copy of those would run that build, so the build itself is copied.
+  const home = dirname(exe);
+  const beside = join(dirname(home), 'real', basename(home));
+  const source = existsSync(join(beside, basename(exe))) ? beside : home;
+  const build = basename(dirname(dirname(exe)));
+  const copy = join(tmpdir(), 'wanderglobe-browser', `${build}-lavapipe`);
   const stamp = join(copy, 'wanderglobe-lavapipe');
   const target = join(copy, basename(exe));
-  if (existsSync(stamp)) return target;
+  if (existsSync(stamp) && statSync(target).size === statSync(join(source, basename(exe))).size)
+    return target;
   rmSync(copy, { recursive: true, force: true });
   mkdirSync(dirname(copy), { recursive: true });
   try {

@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { tileKeyString } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
+import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { STRUCTURE } from '../src/world/networks/alignment';
 import { alignedPoint } from '../src/world/networks/alignments';
@@ -196,7 +197,20 @@ it('walks from villages to towns', async () => {
           tiles.push(...(await host.synthesize(list.slice(i, i + 8))));
         const under = walkGround(host.data, relief, plainGround(host, tiles));
         for (const run of runs)
-          if (run.length > 1) held.push(...walked(frame, under, run, R, to < from));
+          if (run.length > 1)
+            for (const h of walked(frame, under, run, R, to < from)) {
+              const at = new Vec3d(
+                Math.cos(h.lat * DEG) * Math.sin(h.lon * DEG),
+                Math.sin(h.lat * DEG),
+                Math.cos(h.lat * DEG) * Math.cos(h.lon * DEG),
+              );
+              const p = frame.toPlane(at.x, at.y, at.z);
+              // How far off a bridge or a tunnel begins or ends (m); null where the road has none near.
+              const near = places
+                .filter((_, i) => al.structure[o + i] !== STRUCTURE.Corridor)
+                .reduce((n, q) => Math.min(n, Math.hypot(q[0] - p[0], q[1] - p[1])), Infinity);
+              held.push({ ...h, structure: near < 200 ? Math.round(near) : null });
+            }
       }
     }
     const stops = held.filter((h) => h.aside === null);
