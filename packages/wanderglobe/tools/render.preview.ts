@@ -642,6 +642,8 @@ function writeReviewPlace(
       ? { eye: eyeOf(ob.spot, p.heading, p.pitch, ob.height) }
       : { cam: camOf(p.lat, p.lon, p.altitude, p.heading, p.pitch, p.fov) }),
     ...(trail && { trail }),
+    // A world its history settled has other towns (D-1338).
+    ...(previewGiven && { settled: 'given' as const }),
     view,
   };
   const before = JSON.parse(readFileSync(file, 'utf8')) as ReviewFile;

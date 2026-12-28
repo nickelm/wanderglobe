@@ -548,11 +548,14 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **D-1156** how many great works a history has and how many still stand: kept as they are, 2026-12-25.
 - [ ] **D-1157** the rock function in the contract. A recommendation stands with it.
 - [x] **D-1160** the order of phase 3's packages, approved 2026-12-26: WP-3.1 to WP-3.9 (`docs/build-order.md`).
-- [x] **WP-3.1** the historian on `main`: landed 2026-12-28, off by default (the start screen's box, or `?history=1`).
+- [x] **WP-3.1** the historian on `main`: landed 2026-12-28, off by default; WP-3.6 turns it on.
 - [x] **WP-3.2** ten worlds: signed off 2026-12-27 (`docs/history/ten-worlds.md`, D-1163 to D-1165).
 - [x] **WP-3.3** the population prototype: signed off 2026-12-27 (`docs/history/population.md`, D-1166 to D-1169).
 - [x] **WP-3.4** schools, sanctuaries and starts: signed off 2026-12-28 (`docs/history/schools.md`; D-1300 to D-1302, D-1332). For the game track: `sheets.ts` and P-066 still say that the shards' schools stand in for runes and that the companion is of its school (D-1330).
 - [x] **WP-3.5** the names finished: signed off 2026-12-28 (`docs/history/names.md`; D-1333 to D-1336 hold). The game's credits have to name the CC BY list of offensive words (`src/naming/PROVENANCE.md`).
+- [ ] **WP-3.6** the history on by default: built 2026-12-28 on the branch, awaiting sign-off (`docs/history/on-by-default.md`; D-1337 and D-1338 open).
+- [ ] **P-073** three realms in the history, and the order of phase 3's remaining packages: written 2026-12-28, three questions for Niklas.
+- [ ] A road in a cut meets a small stream with no bridge or ford: the stream's protected strip keeps its natural height and stands across the road as a bank 2.6 m high (seed 1983 with its history, 43.579574, −159.544081, between Kespre and Shrumunk; found by `roadWalk.preview.ts`). For the world track.
 - [ ] **P-071** languages you know: written 2026-12-28, three questions for Niklas.
 - [x] **D-1168** slower lives for adventurers: decided 2026-12-27, built at the start of WP-3.9.
 - [x] **D-1169** six smaller rules of the population: kept, 2026-12-27.
