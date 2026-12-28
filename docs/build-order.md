@@ -4054,7 +4054,7 @@ _By Niklas's words of 2026-12-28: "Spear swing speed depends on the actual weapo
 
 _P-066, part F, its second half; on the game track, after WP-2.218 (Niklas, 2026-12-28: "Sign off on WP-2.218, merge to main and proceed")._
 
-**Built 2026-12-28; waits for sign-off.**
+**Built 2026-12-28; signed off 2026-12-28.**
 
 - **The helare's base ones**, by the level: armor, strength, constitution and dexterity, for a friend or itself. **Its line's**, by the rank in _Strengthening_: haste and more armor for a friend; for itself alone strength with constitution, more damage a second, and thorns that hurt whoever strikes it. In _Frid_: haste for the whole group, 20 s; and by the level the chant for the road.
 - **Concentration** holds most of them, without mana and without end: 4.4 a level and 1.4 for each point of piety over 50. At level 50 that is 297, and all of them on one friend take 127. They end as their caster falls, and are not felt more than 100 m from it.
