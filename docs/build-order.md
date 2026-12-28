@@ -3263,6 +3263,59 @@ World track, after WP-2.155 (P-058, D-1118 to D-1124, D-1056). Two parts.
 
 **Signed off** 2026-12-27 on headless evidence (Niklas: "I sign off with your recommendations so we can proceed."). The questions hold as D-1123 (confirmed) and D-1125. The timings on the G14 and the resume on the phone are owed (`TODO.md`, Known Gaps).
 
+**Handover of WP-2.174b** (2026-12-28, `claude/vigilant-bohr-26kl2c`; world track; no new ids; `GENERATOR_VERSION` stays 45 and the contract's digests did not move). **Built.**
+
+- **The opening.** `Engine.openWorld` opens a world with its roads alone. `networks/pathLayer.ts` lays the footpaths and game trails after it, in rings of 24 km round the picked place, with every worker while the map is open and one behind the walk. On a phone it rests behind the walk, except for the nine tiles a walk or jump needs. `?latePaths=0` lays them before the map as before, and the bench does so by itself.
+- **Walk and jump.** A picked place has the paths of its nine level-5 tiles laid first. If they are not there when the walk begins, the cover says "Laying the paths…" and the character stands until they are, at most 20 s. The queue centers again every 2 km. Where a path the view lacks comes within 5 km, the view takes the next ones under the same cover.
+- **Into the view** they go by WP-2.124a's takeover (`WorldScene.addWalks`), with their footbridges and fords. The tables keep room for a quarter of the paths still to be laid; when it is full, the world is set again, which takes seconds.
+- **The map** draws a straight dash for a path not laid yet and adds the laid lines every 5 s, instead of building all lines again.
+- **Trails up the peaks** wait until every footpath their search reads is laid. A test shows that a trail laid earlier would get other points.
+- **The store.** Laid paths go to the shelf. A world stored with its roads opens as such and goes on where it stopped. The whole record replaces it in one transaction after the last path. `isWhole` accepts the roads' record only when asked for the roads' tasks, so a part never opens as the whole. Tests cover a closed tab, a cleared cache, a second world opened midway, and a full or silent store.
+- **Who waits for the paths.** The places list gets its fords and footbridges when the last path is laid, and `?goto=ford` waits for that. The walk field has another key while paths are missing. The world query's `surface` and the obstacles know the paths the view has taken. The corridors, tunnels, seams and checks read roads only. The bench opens with all paths.
+- **Build timings** (`?dev`) ends with how the late paths stand when it is opened: how many are laid, the time it took, each wait under the cover, and the longest takeover.
+
+**Checks.** Type check and lint pass. The full suite passes but for `tests/gpu/openWorldSave.test.ts`, which ran into its 300 s limit beside the others on this machine's software GPU (4,315 of 4,316 tests pass) and passes alone in 230 s.
+
+**Changed in the app**, `apps/nornir/src/app/` only: `main.ts` (the bench turns the late paths off; the places are listed again when the paths are laid, and `?goto=ford` or `footbridge` waits; the character stands under the cover) and `walkGround.ts` (the query reads the paths the view has taken).
+
+**Measured** (seed 1983, coarse 128², global 512², a software GPU on 4 cores, 3 workers, from a stored world without its roads; one run before, two after).
+
+| Row                                             | Before (WP-2.174a) | After, run 1 | After, run 2 |
+| ----------------------------------------------- | ------------------ | ------------ | ------------ |
+| Until the map                                   | 809.0 s            | 596.5 s      | 528.8 s      |
+| Of it, roads                                    | 445.2 s            | 469.2 s      | 404.0 s      |
+| Of it, footpaths and game trails                | 219.0 s            | none         | none         |
+| A second visit with 148 paths laid              | not possible       | 125.2 s      | 112.2 s      |
+| The other 6,345 paths, 3 workers, map open      | in the row above   | 209.6 s      | 193.9 s      |
+| Until all paths are laid (the sum of the parts) | 809.0 s            | about 813 s  | about 730 s  |
+| "Walk here", sparse country (34 paths)          | none               | 2.3 s        | 2.4 s        |
+| "Walk here", median country (29 paths)          | none               | 1.7 s        | 1.9 s        |
+| "Walk here", dense country (85 paths)           | none               | 3.2 s        | 3.2 s        |
+| Map lines of 148 paths                          | 178 to 238 ms, all | 10 ms        | 13 ms        |
+
+- The roads' row alone scatters by 65 s between the runs, so of the time to the map only the paths' own row, about 200 s here, can be put down to this package. The waits at "Walk here" are for a place picked at the moment of the click; a place looked at for a few seconds first has none.
+- **The takeover's longest step.** Right after the opening, with nothing built near the player, the call takes 24 to 44 ms. In a view that stands and is fully built (79 paths near Weikberdby) it took 474 and 561 ms in two runs, in one step: 286 ms of the second for the terrain's lists, 137 ms grass, 56 ms ground cover, 34 ms trees, 25 ms field boundaries, 18 ms the path tables. The first frame after it takes 51 ms, and the frames after it stay within what this view does without a change (344 to 371 ms at most, against 328 ms). Setting the whole world again takes 3.7 s and 5.0 s in one frame after it. For a walker the cover hides the step; a free camera sees it as a stutter.
+- **Pace.** `tools/pathPace.preview.ts` walks a straight line of 120 km through the real queue on a simulated clock, with the costs measured here: 49 ms a path on one worker and 124 ms a tile. From six median and six dense villages, in two directions each, one worker stays ahead at 10,000 m/s at worst and at 20,000 m/s, the highest speed tried, at the median. With a worker 40 times slower (three villages of each kind) it stays ahead at 480 m/s at worst on both. A run is 9 m/s and the trial riding speed 20 m/s, so the laying sets no limit to either. No speed was changed.
+- **Bytes.** The record laid late equals the eager one byte for byte (7,343 links, seed 1983 on real tiles), in both runs: nine tiles round three villages, a stop, a second visit from another start, then the rest. The finished world opens a third time as whole, with the same bytes. In the unit tests today's order, a shuffled one and two starts outward, one with a stop and a resume, give the same bytes.
+
+**Frames.** The map near Weikberdby with no path laid, with 30 km laid and with all laid: on the map the three differ only in thin lines, since a dash and its path lie within a few pixels of each other. With all laid the map is the eager map to the pixel at both zooms, and so is the ground view of a late footpath near Weikberdby.
+
+**To look at.** Two places under WP-2.174b, seed 1983: _a late footpath near a likely start, Weikberdby_ and _a late footpath on the far side of the world, Krimeikberg_.
+
+**To time it (Niklas).** On the G14: `?dev`, a seed not in the cache; note the clock when the map comes, press "Walk here" at once, run for a minute, then open _Build timings_ and read the total and the lines under _After the opening_. Do it again with `&latePaths=0` and _Clear world cache_ before it, for the time before. On the iPhone: the same with `?dev`; then stay on the map until the paths are laid, reload in the middle once, and see that the count goes on. Then walk 15 km or jump far, and see whether the cover comes and how long it stays.
+
+**Not verified.** The app has not run in a browser: the cover's look, the jump, the walker standing under it, the places list growing and the store there are tested in Node only. No figure is from a real GPU or a phone. The first frame's shaders are in no row. The time a phone's paths take under the map is unknown, and so is its memory while they are laid.
+
+**Open questions.**
+
+1. **A phone meets the cover again** some 12 km or more from where the walk began, since it lays nothing behind the walk (D-1121). On a computer it comes there too if the walk began before more than the nine tiles were laid, but it is brief, since the next paths are laid by then, and the view then takes those within 60 km. Recommendation: keep it, and look at it on the iPhone; if the covers disturb, let one worker lay the ring ahead on the phone too.
+2. **The takeover's half second in one step** in a built view. Recommendation: leave it under the cover, and split it over frames only if the G14 shows more than 100 ms.
+3. **Peak trails and paths share the walk's worker budget**, and a trail that needs unlaid paths waits for the queue unless a jump asks for it. Recommendation: keep it; a jump to a trail lays its paths first.
+4. **Room in the tables for a quarter of the paths to come.** A player who sees more in one visit without a new opening has the world set again, once, under the next cover. Recommendation: keep it, since full room costs memory on every visit.
+5. **D-1123, the map before the roads.** After this package the roads are 76 to 79% of the wait here. Recommendation: judge it from the G14's rows, as decided.
+
+**Merged for the test** 2026-12-28 (Niklas: "please merge to main and proceed."). Not signed off; the open questions wait for his test on the G14 and the iPhone, and WP-2.191 goes on meanwhile.
+
 ### WP-2.191 The tracks on the ground
 
 World track, after WP-2.174b (P-067, D-1220). The 13,704 tracks of seed 1983 link hamlets and small villages to the roads but are only straight lines in the graph. They join WP-2.174b's queue as a class of their own and are drawn as two worn ruts that follow the ground without cutting it, with fords, footbridges and a way into the settlement. The map draws the laid line in place of the dash. WP-2.5 keeps the rest of the zone tier.

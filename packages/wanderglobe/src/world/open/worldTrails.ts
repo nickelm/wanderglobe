@@ -6,6 +6,7 @@ import { WalkWorkers } from '../../workers/walkPool';
 import type { WalkRunner } from '../walk/jobs';
 import { PeakTrailLayer } from '../walk/trailLayer';
 import type { TrailShelf } from '../walk/trailLayer';
+import type { Alignments } from '../networks/alignments';
 import type { WorldStore } from '../worldStore';
 import { walkHostOf } from './walkHost';
 import type { WalkedWorld } from './walkHost';
@@ -20,6 +21,8 @@ export function trailLayerOf(
   o: {
     store: Pick<WorldStore, 'loadTrails' | 'saveTrail'> | null;
     runner?: () => WalkRunner;
+    /** The roads and the paths laid so far, where the paths are laid after the opening (WP-2.174b). */
+    laid?: () => Alignments;
   },
 ): PeakTrailLayer | null {
   const { alignments: al, edits, key } = world;
@@ -34,7 +37,7 @@ export function trailLayerOf(
   return new PeakTrailLayer({
     graph,
     radius: world.params.radius,
-    host: () => walkHostOf(world),
+    host: () => walkHostOf(o.laid ? { ...world, alignments: o.laid() } : world),
     runner: o.runner ?? (() => new WalkWorkers(1)),
     shelf,
   });

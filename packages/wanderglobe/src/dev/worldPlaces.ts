@@ -15,7 +15,7 @@ import type { OpenedWorld } from '../world/open/openWorld';
 import { roadStations, wonderStations } from '../render/world/camera/observerStations';
 import type { ObserverStation } from '../render/world/camera/observerStations';
 import { placeRegistry } from './places';
-import type { Place } from './places';
+import type { Place, PlaceWorld } from './places';
 
 /** A world's places now, and once checked on the tiles. */
 export interface WorldPlaces {
@@ -25,6 +25,11 @@ export interface WorldPlaces {
   places: Place[];
   /** The places again with the summit and the landforms checked on the tiles, and a line for the console. */
   onTiles: Promise<{ places: Place[]; line: string }>;
+  /**
+   * The places once every footpath is laid (WP-2.174b), the fords and footbridges among them
+   * (`PATH_KINDS`), numbered as in a world opened with its paths; null where they are listed already.
+   */
+  onPaths: Promise<Place[]> | null;
 }
 
 export function worldPlaces(w: OpenedWorld): WorldPlaces {
@@ -75,14 +80,23 @@ export function worldPlaces(w: OpenedWorld): WorldPlaces {
     landforms,
   };
   const synth = w.synth;
+  let checked: Partial<PlaceWorld> = {};
   const onTiles = (async () => {
     const t0 = performance.now();
     const s = summit ? await summitOnTiles(synth, summit, params.radius) : null;
     const seen = await landformsOnTiles(synth, landforms, params.radius);
+    checked = { summit: s, landforms: seen };
     return {
-      places: placeRegistry({ ...placeWorld, summit: s, landforms: seen }),
+      places: placeRegistry({ ...placeWorld, ...checked }),
       line: `Places: the summit and ${seen.length} of ${landforms.length} landforms checked on the tiles in ${(performance.now() - t0).toFixed(0)} ms`,
     };
   })();
-  return { stations, places: placeRegistry(placeWorld), onTiles };
+  const onPaths =
+    w.paths &&
+    (async () => {
+      const whole = await w.paths!.whole;
+      await onTiles.catch(() => {});
+      return placeRegistry({ ...placeWorld, ...checked, alignments: whole });
+    })();
+  return { stations, places: placeRegistry(placeWorld), onTiles, onPaths };
 }

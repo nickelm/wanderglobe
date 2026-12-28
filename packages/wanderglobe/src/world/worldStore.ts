@@ -328,8 +328,10 @@ export class WorldStore {
    * Writes `world` (some 100 MB with its seams). Nothing once the store is closed: a write
    * begun as the page closes would only hold its shutdown up (D-642). A world with its roads
    * takes the place of the links stored while they were laid: they go in the same transaction.
+   * Where it holds the roads alone, its paths still to be laid (WP-2.174b), `pathsFrom` is the
+   * first path's id, and the batches that begin with a path stay.
    */
-  async save(world: StoredWorld): Promise<void> {
+  async save(world: StoredWorld, pathsFrom = Infinity): Promise<void> {
     if (this.closed) return;
     const db = await this.open();
     if (this.closed) return;
@@ -338,8 +340,34 @@ export class WorldStore {
     tx.objectStore(STORE).put(world);
     // What stops the writing is the transaction's to say.
     if (world.alignments)
-      drop(tx, LINKS.name, (k) => k.startsWith(`${world.key}/`)).catch(() => undefined);
+      drop(
+        tx,
+        LINKS.name,
+        (k) => k.startsWith(`${world.key}/`) && Number(k.slice(k.lastIndexOf('/') + 1)) < pathsFrom,
+      ).catch(() => undefined);
     await written;
+  }
+
+  /**
+   * Writes `world` over the record it has here, now that its paths are laid (WP-2.174b), and
+   * deletes the links; nothing, and false, where it has none: a cache cleared meanwhile, by this
+   * page or another, stays clear.
+   */
+  async complete(world: StoredWorld): Promise<boolean> {
+    if (this.closed) return false;
+    const db = await this.open();
+    if (this.closed) return false;
+    const tx = db.transaction(cacheStores(db), 'readwrite');
+    const written = complete(tx);
+    // Should the transaction fail while the key is read, that is said below.
+    written.catch(() => undefined);
+    const there = (await request(tx.objectStore(STORE).count(world.key))) > 0;
+    if (there) {
+      tx.objectStore(STORE).put(world);
+      drop(tx, LINKS.name, (k) => k.startsWith(`${world.key}/`)).catch(() => undefined);
+    }
+    await written;
+    return there;
   }
 
   async keys(): Promise<string[]> {
@@ -373,14 +401,21 @@ export class WorldStore {
     return ((await request(store.get(key))) as StoredLinks | undefined) ?? null;
   }
 
-  /** Writes a batch of links whole, or not at all. Nothing once the store is closed. */
-  async saveLinks(batch: StoredLinks): Promise<void> {
-    if (this.closed) return;
+  /**
+   * Writes a batch of links whole, or not at all. Nothing once the store is closed. With `of` only
+   * while the world of that key is stored; false where it is not.
+   */
+  async saveLinks(batch: StoredLinks, of?: string): Promise<boolean> {
+    if (this.closed) return true;
     const db = await this.beside.open();
-    if (this.closed) return;
-    const tx = db.transaction(LINKS.name, 'readwrite');
-    tx.objectStore(LINKS.name).put(batch);
-    await complete(tx);
+    if (this.closed) return true;
+    const tx = db.transaction(of === undefined ? LINKS.name : [STORE, LINKS.name], 'readwrite');
+    const written = complete(tx);
+    written.catch(() => undefined);
+    const wanted = of === undefined || (await request(tx.objectStore(STORE).count(of))) > 0;
+    if (wanted) tx.objectStore(LINKS.name).put(batch);
+    await written;
+    return wanted;
   }
 
   /** Deletes the batches of links whose keys pass `gone`. */

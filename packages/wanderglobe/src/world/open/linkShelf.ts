@@ -3,8 +3,9 @@
  * links goes into a store of its own, so a visit that ends among them resumes where it stopped. A
  * set is what one world's links were laid on: the world's key (its seed, its parameters and
  * `GENERATOR_VERSION`), `ALIGNMENT_VERSION`, whether the roads wander and the rivers' version, as
- * the trails' keys have it. It is no world: the world's record gets its roads and paths only when
- * all are laid, in the one write that also deletes the set (`WorldStore.save`).
+ * the trails' keys have it. It is no world: the world's record gets its roads when all are laid, in
+ * the write that also deletes their batches (`WorldStore.save`), and its paths when all of those are,
+ * in the write that deletes the rest (`WorldStore.complete`, WP-2.174b).
  *
  * One set is kept at a time, the newest. A visit that lays another world, or the same world under
  * another version, deletes it first, so what is left behind never comes to more than one world's
@@ -51,7 +52,9 @@ async function within<T>(work: Promise<T>, ms: number): Promise<T> {
   }
 }
 
-export type LinkStore = Pick<WorldStore, 'linkKeys' | 'loadLinks' | 'saveLinks' | 'dropLinks'>;
+export type LinkStore = Pick<WorldStore, 'linkKeys' | 'loadLinks' | 'dropLinks'> & {
+  saveLinks(batch: StoredLinks, of?: string): Promise<boolean | void>;
+};
 
 export class LinkShelf {
   private pending: { link: AlignedLink; bytes: number }[] = [];
@@ -62,6 +65,11 @@ export class LinkShelf {
   private given = false;
   /** Batches of this set in the store. */
   private held = 0;
+  /**
+   * The world the links belong to, once its record with the roads is stored and paths follow
+   * (WP-2.174b): they are kept only while it is there, so a cleared cache stays clear.
+   */
+  of: string | undefined;
 
   constructor(
     private readonly store: LinkStore,
@@ -165,7 +173,10 @@ export class LinkShelf {
     this.last = performance.now();
     this.held++;
     this.writing = this.store
-      .saveLinks({ key: `${this.set}${links[0]!.id}`, links })
+      .saveLinks({ key: `${this.set}${links[0]!.id}`, links }, this.of)
+      .then((kept) => {
+        if (kept === false) this.stop();
+      })
       .catch((err: unknown) => this.giveUp('The links laid could not be stored', err))
       .finally(() => {
         this.writing = null;

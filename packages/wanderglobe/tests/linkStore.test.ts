@@ -5,82 +5,26 @@
  */
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it, vi } from 'vitest';
-import { latLonToDirection } from '../src/core/coords';
 import { rng } from '../src/core/rng';
-import {
-  TILE_BORDER,
-  TILE_STRIDE,
-  tileKeyString,
-  tileSampleDirection,
-  tileSampleIndex,
-} from '../src/core/tiles';
-import type { TileKey } from '../src/core/tiles';
-import { DEG, PLANET_RADIUS } from '../src/core/units';
-import type { Vec3d } from '../src/core/vec3d';
 import { alignmentCorridors, packAlignments } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
 import { AlignmentCancelled, buildAlignments, isWhole } from '../src/world/networks/build';
 import type { AlignmentBuildOptions } from '../src/world/networks/build';
-import { alignLink, NETWORK } from '../src/world/networks/link';
+import { NETWORK } from '../src/world/networks/link';
 import type { AlignedLink, LinkTask } from '../src/world/networks/link';
-import { taskTiles, tileHeightSampler } from '../src/world/networks/tileHeights';
-import type { TileGround } from '../src/world/networks/tileHeights';
-import { gnomonic } from '../src/world/networks/pieces';
 import { LINK_BATCH, LinkShelf, linkSet } from '../src/world/open/linkShelf';
 import type { LinkStore, StoredLinks } from '../src/world/open/linkShelf';
 import { GENERATOR_VERSION, WorldStore } from '../src/world/worldStore';
 import type { StoredWorld } from '../src/world/worldStore';
+import { alignOn, bytes, linkAlone, linkTaskAt, R, tileOf } from './madeLinks';
 
-const R = PLANET_RADIUS;
 const SEED = 1983;
-const frame = gnomonic(latLonToDirection(10 * DEG, 20 * DEG), R);
-const hills = (d: Readonly<Vec3d>) => {
-  const [x, y] = frame.toPlane(d);
-  return 300 + 90 * Math.sin(x / 900) + 60 * Math.cos(y / 700);
-};
-
-function task(id: number, network: LinkTask['network'], line: number): LinkTask {
-  const anchors = new Float64Array(6);
-  [0, 2500].forEach((x, i) => {
-    const d = frame.toSphere(x + line * 14_000, 6000 * network + 9000 * line + 0.3 * x);
-    anchors.set([d.x, d.y, d.z], i * 3);
-  });
-  return network === NETWORK.Road
-    ? { id, network, line, anchors, cls: 'local', fallback: ['mountainRoad'] }
-    : { id, network, line, anchors, cls: 'footpath', fallback: [] };
-}
-
 /** Four roads and then four paths, as `linkTasks` numbers them. */
 const TASKS = [0, 1, 2, 3, 4, 5, 6, 7].map((id) =>
-  task(id, id < 4 ? NETWORK.Road : NETWORK.Path, id % 4),
+  linkTaskAt(id, id < 4 ? NETWORK.Road : NETWORK.Path, id % 4),
 );
-/** The hills' tiles, made once: the stage asks for one again where its cache let it go. */
-const made = new Map<string, TileGround>();
-const tileOf = (k: TileKey): TileGround => {
-  const name = tileKeyString(k);
-  let t = made.get(name);
-  if (!t) {
-    const height = new Float32Array(TILE_STRIDE * TILE_STRIDE);
-    for (let y = -TILE_BORDER; y < TILE_STRIDE - TILE_BORDER; y++)
-      for (let x = -TILE_BORDER; x < TILE_STRIDE - TILE_BORDER; x++)
-        height[tileSampleIndex(x, y)] = hills(tileSampleDirection(k, x, y));
-    made.set(name, (t = { height }));
-  }
-  return t;
-};
-const alignOn = (t: LinkTask, tiles: [string, TileGround][]): AlignedLink => {
-  const ground = tileHeightSampler(new Map(tiles));
-  const l = alignLink(t, ground.height, R);
-  expect(ground.missing()).toBe(0);
-  return l;
-};
 /** Every link laid by itself. */
-const LINKS = TASKS.map((t) =>
-  alignOn(
-    t,
-    taskTiles(t, R).map((k) => [tileKeyString(k), tileOf(k)]),
-  ),
-);
+const LINKS = TASKS.map(linkAlone);
 
 const lay = (
   tasks: readonly LinkTask[],
@@ -101,9 +45,6 @@ const lay = (
     },
     ...more,
   } as AlignmentBuildOptions);
-
-/** The record without what only says how long the laying took and what it read. */
-const bytes = (al: Alignments) => ({ ...al, ms: 0, tiles: 0, groundTiles: 0 });
 
 const shuffled = (salt: string): LinkTask[] => {
   const r = rng(SEED, 'link-order').fork(salt);

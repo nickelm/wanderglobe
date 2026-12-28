@@ -26,6 +26,7 @@ import type { World } from '../world/pipeline';
 import { WeatherGrid } from '../world/weather/grid';
 import { WorldStore } from '../world/worldStore';
 import { WorldgenClient } from '../workers/worldgenClient';
+import { alignPoolSize } from '../workers/alignmentPool';
 import { openWorld } from '../world/open/openWorld';
 import type { OpenedWorld, OpenWorldOptions } from '../world/open/openWorld';
 import {
@@ -145,6 +146,27 @@ export class Engine {
    * world open, or one that lays none (`switches.trails`).
    */
   trailFollower: TrailFollower | null = null;
+  /**
+   * Covers the view while the paths of a new place are laid, with a line that says so, and takes the
+   * cover off (null). A host may put its own in place of the engine's plain one.
+   */
+  onCover: (line: string | null) => void = (line) => {
+    if (line === null) {
+      this.cover?.remove();
+      this.cover = null;
+      return;
+    }
+    if (!this.cover) {
+      this.cover = document.createElement('div');
+      this.cover.className = 'wg-cover';
+      this.cover.style.cssText =
+        'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;' +
+        'background:#1c2126;color:#e8e2d4;font:16px/1.4 system-ui,sans-serif;pointer-events:none';
+      this.renderer.domElement.after(this.cover);
+    }
+    this.cover.textContent = line;
+  };
+  private cover: HTMLElement | null = null;
   private ownStore: WorldStore | null = null;
   private ownWorldgen: WorldgenClient | null = null;
 
@@ -251,6 +273,8 @@ export class Engine {
       store: options.store ?? (this.ownStore ??= new WorldStore(indexedDB)),
       worldgen: options.worldgen ?? (this.ownWorldgen ??= new WorldgenClient()),
       settle: settleBanks,
+      // The follower below lays them and shows them.
+      latePaths: options.latePaths ?? true,
       onCoarse:
         options.onCoarse ??
         ((world) => {
@@ -263,14 +287,14 @@ export class Engine {
           part(name);
         });
         part('trails up the peaks');
-        if (world.trails)
-          this.trailFollower = new TrailFollower(
-            this.view,
-            this.map,
-            world.trails,
-            world.params.radius,
-            this.view.profile.budgets.memory.trailWorkers,
-          );
+        if (world.trails || world.paths)
+          this.trailFollower = new TrailFollower(this.view, this.map, world.trails, {
+            radius: world.params.radius,
+            behindWalk: this.view.profile.budgets.memory.trailWorkers,
+            onMap: options.switches?.alignWorkers ?? alignPoolSize(),
+            paths: world.paths,
+            cover: (line) => this.onCover(line),
+          });
         part("the game's own");
         options.shown?.(world, shown);
       },

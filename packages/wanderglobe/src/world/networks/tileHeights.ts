@@ -74,6 +74,26 @@ export function taskTiles(task: LinkTask, radius: number, level = ALIGN_LEVEL): 
   return [...keys.values()];
 }
 
+/**
+ * How far (m) unit direction `d` lies outside a task's search bands, along straight chords; 0 or
+ * less within one. Exact enough within some hundred kilometers, and never far less than it is.
+ */
+export function taskOff(task: LinkTask, d: Readonly<Vec3d>, radius: number): number {
+  const p = task.anchors;
+  let off = Infinity;
+  for (let i = 0; i + 3 < p.length; i += 3) {
+    const [ax, ay, az] = [p[i]!, p[i + 1]!, p[i + 2]!];
+    const [bx, by, bz] = [p[i + 3]! - ax, p[i + 4]! - ay, p[i + 5]! - az];
+    const [dx, dy, dz] = [d.x - ax, d.y - ay, d.z - az];
+    const l2 = bx * bx + by * by + bz * bz;
+    const t = l2 > 0 ? Math.min(1, Math.max(0, (dx * bx + dy * by + dz * bz) / l2)) : 0;
+    const [ex, ey, ez] = [dx - t * bx, dy - t * by, dz - t * bz];
+    const away = Math.sqrt(ex * ex + ey * ey + ez * ez) * radius;
+    off = Math.min(off, away - bandForTask(task, Math.sqrt(l2) * radius));
+  }
+  return off;
+}
+
 /** One tile's ground for the router: heights and the cover byte per sample (`groundCover`). */
 export interface TileGround {
   /** TILE_STRIDE² heights (m). */
