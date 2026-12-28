@@ -220,6 +220,8 @@ export interface CoverItem {
   angle: number;
   shade: number;
   height: number;
+  /** A stone's color (linear) by its settlement's dust (`PlantedCover.tone`). */
+  tone?: readonly [number, number, number];
 }
 
 type Mix = Partial<Record<CoverKind | 'flowers', number>>;

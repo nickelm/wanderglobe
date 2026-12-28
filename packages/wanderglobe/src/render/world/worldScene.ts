@@ -383,11 +383,14 @@ export class WorldScene {
     this.forest.cityBuilt = cityBuilt;
     this.terrain.cityBuilt = cityBuilt;
     this.groundCover.cityBuilt = cityBuilt;
+    this.groundCover.planted = (c, reach) =>
+      this.cities.enabled ? this.cities.planted(c, reach) : [];
     this.cities.onNearPlan = () => {
       this.forest.clear();
       this.groundCover.clear();
       this.grass.refresh();
     };
+    this.cities.onDust = () => this.groundCover.clear();
     this.grass.townGrass = (c, reach) =>
       this.cities.enabled ? this.cities.grassTester(c, reach) : null;
     this.bridges = new BridgeLayer(this.terrain, this.lighting);

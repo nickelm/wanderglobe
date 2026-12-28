@@ -4092,6 +4092,10 @@ World track, after WP-2.209. Lanes, a market, granaries and walls; the pack serv
 
 - **The ground to match** (Niklas, 2026-12-27: "We will need ground cover and ground/terrain textures to match, as it looks like a weird contrast at presetn"). The stage of WP-2.209 has a bare floor of one color. The world has painted sand and dirt and dry tufts, bushes and stones; the package draws the houses on that ground first, then brings the two together: lanes and squares of trodden earth, dust drifted against the walls, the same tone in the plaster's foot and the ground beside it, and dry cover along walls and in corners.
 
+- **First half, built** (2026-12-28, waits for review). The houses stand on the world's ground behind a switch (`CityLayer.stylePacks`; `EARTHEN=1` in `tools/render.preview.ts`, `PACK=earthen-courts SET=ground` in `tools/grownShots.preview.ts` for the cameras; `?earthen` in the browser). One dust per settlement, from its own ground, over lanes, squares, yards, court floors, walls' feet and drifts; dry cover from the plan. No style chooses the pack yet.
+- **Two kits at once, built** (2026-12-28, waits for review). `GrownLayer` holds a kit per pack, each loaded with the first settlement that needs it, so a northern and an earthen settlement in view together draw with their own parts, material and textures (`BESIDE=earthen-courts` in `tools/grownKit.preview.ts`). `?earthen` switches the pack on in the browser. Dust on the ground and at walls' feet takes level ground's light, drifts are rounder, and the plan's stones take the dust's color.
+- **Second half.** The pack's own layout: lanes, a market, granaries and walls, dry-land trees in place of the northern orchard's, and the switch in `packForStyle`.
+
 _Done when_ house and ground read as one place at eye height, with pictures in the world itself, and a hamlet, a village, a town and a city of it stand on seeds 3 and 4, every door can be reached, and northern plans are unchanged.
 
 ### WP-2.211 Style regions and mixed borders

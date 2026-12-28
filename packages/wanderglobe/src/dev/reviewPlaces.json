@@ -2,6 +2,114 @@
   "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). town names what it shows in a grown settlement, found in its plan (townStops.ts). An entry may set the clock: day (whole days since the world began) and local hour. See src/dev/reviewPlaces.ts.",
   "places": [
     {
+      "seed": "3",
+      "package": "WP-2.210",
+      "date": "2026-12-28",
+      "name": "a lane, Chushakensar",
+      "look": "The switch ?earthen is needed (add it to the page's address; the town is a northern one without it). A lane between earthen houses: the ground, the drifts against the walls and the walls' feet should be one dust, the stones of its color.",
+      "eye": {
+        "lat": 18.493882,
+        "lon": -55.189679,
+        "height": 1.6,
+        "heading": 45.33,
+        "pitch": -11.46
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      }
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.210",
+      "date": "2026-12-28",
+      "name": "the edge of the town in a low sun, Chushakensar",
+      "look": "The switch ?earthen is needed. The town's dust should run out raggedly into the pasture and the road, without a hard line, and the drifts and the walls' feet should be no brighter than the ground beside them.",
+      "eye": {
+        "lat": 18.513343,
+        "lon": -55.225095,
+        "height": 1.7,
+        "heading": 175.98,
+        "pitch": -4.58
+      },
+      "clock": {
+        "day": 200,
+        "hour": 17.2
+      }
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.210",
+      "date": "2026-12-28",
+      "name": "a lane, Tiotria",
+      "look": "The switch ?earthen is needed. A lane of an earthen town on red ground: walls, drifts and stones against the open ground's color.",
+      "eye": {
+        "lat": -23.426139,
+        "lon": -121.950307,
+        "height": 1.6,
+        "heading": 87.03,
+        "pitch": -11.46
+      },
+      "clock": {
+        "day": 17,
+        "hour": 12
+      }
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.210",
+      "date": "2026-12-28",
+      "name": "the edge of the town in a low sun, Tiotria",
+      "look": "The switch ?earthen is needed. Where the town ends on open desert: long shadows, the feet of the walls, dry bushes and stones.",
+      "eye": {
+        "lat": -23.432331,
+        "lon": -121.972479,
+        "height": 1.7,
+        "heading": 122.91,
+        "pitch": -4.58
+      },
+      "clock": {
+        "day": 17,
+        "hour": 17.2
+      }
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.210",
+      "date": "2026-12-28",
+      "name": "a lane, Gukra",
+      "look": "The switch ?earthen is needed. A village lane on pale sand: worn plaster, bricks behind it, steps and drifts.",
+      "eye": {
+        "lat": 13.103388,
+        "lon": -163.493572,
+        "height": 1.6,
+        "heading": 197.01,
+        "pitch": -11.46
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      }
+    },
+    {
+      "seed": "4",
+      "package": "WP-2.210",
+      "date": "2026-12-28",
+      "name": "over the roofs in a low sun, Gukra",
+      "look": "The switch ?earthen is needed. Roofs, courts and lanes from above, and the open country behind them.",
+      "eye": {
+        "lat": 13.101975,
+        "lon": -163.493328,
+        "height": 5.35,
+        "heading": 0.0,
+        "pitch": -13.75
+      },
+      "clock": {
+        "day": 200,
+        "hour": 17.2
+      }
+    },
+    {
       "seed": "1983",
       "package": "WP-2.174b",
       "date": "2026-12-28",
