@@ -570,7 +570,9 @@ export class Model {
     if (schools.length === 0) return 'no school reaches here';
     return (
       schools.join(', ') +
-      (hybrids.length > 0 ? `; here grows ${hybrids.map((x) => x.kind).join(' and ')}` : '')
+      (hybrids.length > 0
+        ? `; here grows ${hybrids.map((x) => `${x.kind}, called ${this.record.names[x.name].text}`).join(' and ')}`
+        : '')
     );
   }
   /** What speaks for a start, in a few words. */

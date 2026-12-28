@@ -92,8 +92,16 @@ class NearSet {
     else at.push({ word, list });
   }
 
-  /** The list a word comes too near to, or null. */
+  /** The list a word comes too near to, in any of its forms, or null. */
   near(word: string): Refusal | null {
+    for (const form of nearForms(word)) {
+      const list = this.nearForm(form);
+      if (list !== null) return list;
+    }
+    return null;
+  }
+
+  private nearForm(word: string): Refusal | null {
     if (word.length < 4) return null;
     const whole = this.hit(word, word);
     if (whole !== null) return whole;
@@ -131,22 +139,25 @@ const shortStem = (word: string): boolean => {
   return shortAnywhere.test(w) || shortLeading.test(w);
 };
 
+/**
+ * A word as the near misses read it: x is one letter there, or "Saxan" would be two edits from the
+ * word it is one letter from.
+ */
+const nearForms = (word: string): readonly string[] => {
+  const full = fold(word);
+  if (!word.includes('x')) return [full];
+  return [full, undouble(word.split('x').map(softFold).join('x'))];
+};
+const withX = (words: readonly string[], from: number): string[] =>
+  words.flatMap(nearForms).filter((w) => w.length >= from);
+
 const nearOffensive = new NearSet();
-nearOffensive.add(
-  offensive.map(fold).filter((w) => w.length >= NEAR_FROM),
-  'offensive',
-);
+nearOffensive.add(withX(offensive, NEAR_FROM), 'offensive');
 /** The offensive ones, and figures and franchises, for a borrowed hero with one letter changed. */
 const nearAny = new NearSet();
-nearAny.add(
-  offensive.map(fold).filter((w) => w.length >= NEAR_FROM),
-  'offensive',
-);
+nearAny.add(withX(offensive, NEAR_FROM), 'offensive');
 for (const id of ['myth', 'franchise'] as const) {
-  nearAny.add(
-    LISTS[id].map(fold).filter((w) => w.length > NEAR_FROM),
-    id,
-  );
+  nearAny.add(withX(LISTS[id], NEAR_FROM + 1), id);
 }
 
 const whole = new Map<string, Refusal>();
@@ -156,6 +167,9 @@ for (const id of ['offensive', 'places', 'persons', 'myth', 'franchise', 'common
     if (!whole.has(f)) whole.set(f, id);
   }
 }
+// Alone, an ending is a word of a real language too: "Stad", "Dal".
+for (const e of LISTS.endings)
+  if (e.length >= 3 && !whole.has(fold(e))) whole.set(fold(e), 'endings');
 /** English words, matched as spelled: nearly any sound is like some English word. */
 const english = new Set(ENGLISH);
 const uglyMorphemes = new Set(offensive.map(fold));
@@ -180,7 +194,7 @@ export function wordRefusal(word: string, palette?: PaletteId): Refusal | null {
   if (rawInside.within(word) || softInside.within(soft) || fullInside.within(full)) {
     return 'offensive';
   }
-  const near = nearAny.near(full);
+  const near = nearAny.near(word);
   if (near !== null) return near;
   for (const e of LISTS.endings) {
     if (word.length > e.length + 1 && word.endsWith(e)) return 'endings';
@@ -193,7 +207,7 @@ export function wordRefusal(word: string, palette?: PaletteId): Refusal | null {
 /** Why a morpheme may not be used, or null: the offensive ones, whole or near. */
 export function morphemeRefusal(morpheme: string): Refusal | null {
   const f = fold(morpheme);
-  return uglyMorphemes.has(f) || shortStem(morpheme) ? 'offensive' : nearOffensive.near(f);
+  return uglyMorphemes.has(f) || shortStem(morpheme) ? 'offensive' : nearOffensive.near(morpheme);
 }
 
 /** Why a root may not enter a language: it must do both as a morpheme and alone. */

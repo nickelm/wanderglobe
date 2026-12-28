@@ -274,6 +274,7 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
     const [a, b] = h.parents.map((k) => record.schools[k]);
     if (h.regions.some((i) => a.strength[i] < 127 || b.strength[i] < 127))
       say(`hybrid ${h.id} grows where a parent is weak`);
+    need(`hybrid ${h.id}`, h.name);
   }
   for (const f of record.factions) {
     if (f.sanctuary) {
@@ -289,6 +290,20 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
       if (!s || !standing(s.id) || s.region !== c.region || !f.regions.includes(c.region))
         say(`a start of faction ${f.id} is no village of theirs`);
     }
+  }
+  // ---- Heirlooms ----
+  for (const h of record.heirlooms) {
+    const at = `heirloom ${h.id}`;
+    need(at, h.name);
+    const e = events[h.event];
+    const p = record.persons[h.bearer];
+    if (!e?.who.some((w) => w.ref === `person/${h.bearer}`))
+      say(`${at} was at no event of its bearer`);
+    else if (e.year < p.born || (p.died >= 0 && e.year > p.died))
+      say(`${at} was borne in ${e.year}, outside the life of person ${h.bearer}`);
+    if (p?.culture !== h.culture) say(`${at} is of another people than its bearer`);
+    if (names[h.name]?.year !== e?.year) say(`${at} was not named in the year of its event`);
+    refs(h.because).forEach((r) => chronicle.exists(r) || say(`${at} names ${r}`));
   }
   // ---- Roads of today ----
   for (const t of record.traces)

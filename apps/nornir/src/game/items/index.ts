@@ -9,6 +9,7 @@ export * from './types';
 export * from './catalog';
 export * from './materials';
 export * from './names';
+export * from './historyNames';
 export * from './nameCheck';
 export * from './generate';
 export * from './equipment';

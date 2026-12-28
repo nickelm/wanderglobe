@@ -127,6 +127,9 @@ export const HEADS: Readonly<Record<NameType, ReadonlySet<ConceptId>>> = {
   monument: new Set(words('stone tower gate watch hall grave beacon shrine wall oath eye')),
   ruin: new Set(words(`${LAND_HEADS} ${WORK_HEADS} home farm village town hall`)),
   age: new Set(words('winter summer dawn peace dream light shadow')),
+  // Neither has a head of a faith's alone: what a hand can work, and what a blade or a cloak is told as.
+  magic: new Set(words('hand song dream wind rain fire frost light')),
+  heirloom: new Set(words('oath song light star heart eye storm frost thunder dawn dream winter shadow')),
 }; // prettier-ignore
 
 /** Heads that are true of anything of the type. */
@@ -153,6 +156,8 @@ export const NEUTRAL_HEADS: Readonly<Record<NameType, Weighted>> = {
   monument: weigh('stone:3 tower:1 gate:1 watch:1 oath:1'),
   ruin: weigh('home:2 hall:3 fort:1'),
   age: weigh('winter:1 summer:1 peace:1 dream:1'),
+  magic: weigh('hand:3 song:2 dream:1'),
+  heirloom: weigh('oath:2 song:2 light:1 star:1 heart:1 eye:0.6 dawn:1 dream:0.6'),
 };
 
 /** Modifiers nobody can call false: a wish or a feeling, not a fact of the land. */
@@ -181,6 +186,8 @@ export const NEUTRAL_MODIFIERS: Readonly<Record<NameType, Weighted>> = {
   monument: weigh('old quiet great high lonely first'),
   ruin: weigh('old:2 lonely quiet broken:2 hidden'),
   age: weigh('long:2 quiet golden:2 bright gray cold last'),
+  magic: weigh('old quiet hidden far'),
+  heirloom: weigh('bright:2 long old first last quiet golden silver cold broken lonely'),
 };
 
 /** Wishes, beasts and lights a child is named for. */
@@ -216,6 +223,8 @@ export const PLACE_WORD: Readonly<Partial<Record<NameType, string>>> = {
   plague: 'sickness',
   monument: 'stone',
   age: 'age',
+  magic: 'art',
+  heirloom: 'heirloom',
 };
 
 /** What people build and own, on which a wish may stand; "Hopemarsh" would promise too much. */
@@ -228,7 +237,14 @@ const PLAIN = new Set(
   words(`law oath exile victory battle hope gift field farm village town market clan hall mill mine
     quarry bridge ship honey barley wine apple flax goat ox bee hare clay`),
 );
-const VOWED: ReadonlySet<NameType> = new Set(['faith', 'faction', 'shard', 'age', 'plague']);
+const VOWED: ReadonlySet<NameType> = new Set([
+  'faith',
+  'faction',
+  'shard',
+  'age',
+  'plague',
+  'heirloom',
+]);
 /** Whether a modifier makes sense on a head in a name of a type, licensed or not. */
 export const suits = (modifier: ConceptId, head: ConceptId, type: NameType): boolean =>
   VOWED.has(type) ? !PLAIN.has(modifier) : !SOCIAL.has(modifier) || !LANDFORMS.has(head);

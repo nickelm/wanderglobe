@@ -25,6 +25,7 @@ import type {
   Effect,
   EntityRef,
   HallHistory,
+  Heirloom,
   HistoryEvent,
   Settlement,
   SiegeEnd,
@@ -1159,11 +1160,25 @@ export class Panel {
     ].filter((x): x is HTMLElement => x instanceof HTMLElement);
   }
 
+  /** An heirloom in a line: its name, what the name means and what is told of it. */
+  private heirloom(x: Heirloom): HTMLElement {
+    const name = this.model.record.names[x.name];
+    const { end } = this.model;
+    return h(
+      'div',
+      {},
+      h('i', {}, name.text),
+      ` “${name.translation}”. `,
+      this.sentence(x.because, end),
+    );
+  }
+
   private person(id: number, events: HistoryEvent[]): HTMLElement[] {
     const { model } = this;
     const { record } = model;
     const p = record.persons[id];
     const children = record.persons.filter((x) => x.parents.includes(id));
+    const borne = record.heirlooms.filter((x) => x.bearer === id);
     const age = (p.died < 0 ? model.end : p.died) - p.born;
     return [
       this.header(
@@ -1209,6 +1224,7 @@ export class Panel {
             ),
         ],
         ['Called', p.epithet && [`${p.epithet.text}: `, this.brief(p.epithet.event)]],
+        ['Remembered', borne.length > 0 && borne.map((x) => this.heirloom(x))],
         [
           'Died',
           p.died >= 0 && [
@@ -1329,7 +1345,7 @@ export class Panel {
           hybrids.length > 0 &&
             hybrids.map((x, i) => [
               i > 0 ? ', ' : null,
-              `${x.kind} with `,
+              `${record.names[x.name].text}, “${record.names[x.name].translation}”, ${x.kind} with `,
               this.link(`shard/${x.parents[x.parents[0] === id ? 1 : 0]}`),
             ]),
         ],
@@ -1385,6 +1401,7 @@ export class Panel {
     const c = record.cultures[id];
     const daughters = record.cultures.filter((x) => x.parent === id);
     const language = record.languages[c.language];
+    const heirlooms = this.model.record.heirlooms.filter((x) => x.culture === id);
     return [
       this.header(
         `culture/${id}`,
@@ -1439,6 +1456,9 @@ export class Panel {
         ['Homeland', this.link(`region/${c.homeland}`, c.born)],
       ]),
       this.section('Character', this.traits(c.traitsAtBirth, c.traits, c.born, c.died)),
+      ...(heirlooms.length > 0
+        ? [this.section('Heirlooms', ...heirlooms.map((x) => this.heirloom(x)))]
+        : []),
       this.events(events),
     ];
   }

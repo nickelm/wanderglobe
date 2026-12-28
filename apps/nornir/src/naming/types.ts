@@ -54,7 +54,10 @@ export type NameType =
   | 'plague'
   | 'monument'
   | 'ruin'
-  | 'age';
+  | 'age'
+  /** A hybrid school of magic, and a famed piece of gear. */
+  | 'magic'
+  | 'heirloom';
 
 /** Why a name was given: an event of the record, or a fact of the land or the person. */
 export type NameReason = { event: number } | { fact: string };

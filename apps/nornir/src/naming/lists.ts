@@ -6,6 +6,7 @@
  * English ones, which come from a word list in the public domain (CC0, `atebits/Words`). They
  * lower the risk of an unhappy name and promise nothing (P-053, "What the filter cannot promise").
  */
+import { PUBLIC_OFFENSIVE } from './publicLists';
 import type { PaletteId } from './types';
 
 /** Offensive stems of fifteen languages. */
@@ -1668,7 +1669,7 @@ export type ListId =
   'offensive' | 'places' | 'persons' | 'myth' | 'franchise' | 'common' | 'endings';
 
 export const LISTS: Readonly<Record<ListId, readonly string[]>> = {
-  offensive: list(OFFENSIVE),
+  offensive: [...new Set([...list(OFFENSIVE), ...list(PUBLIC_OFFENSIVE)])],
   places: list(PLACES),
   persons: list(PERSONS),
   myth: list(MYTH),

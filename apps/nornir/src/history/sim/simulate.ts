@@ -20,6 +20,7 @@ import { doDeeds } from './deeds';
 import { formFactions } from './factions';
 import { keep, trouble } from './halls';
 import { stockNames } from './gazetteer';
+import { rememberHeirlooms } from './heirlooms';
 import { considerWorks, labor, wear } from './greatWorks';
 import { moveFaiths, raiseCults } from './faiths';
 import { Land } from './land';
@@ -168,6 +169,7 @@ export function simulateHistory(
   const tribes = gatherTribes(sim, factions);
   const traces = leaveTraces(sim);
   const ages = tellAges(sim);
+  const heirlooms = rememberHeirlooms(sim);
   stockNames(sim);
   closePersons(sim);
   closeCultures(sim);
@@ -186,6 +188,7 @@ export function simulateHistory(
     shards: sim.shards.map((x) => x.rec),
     schools,
     hybrids,
+    heirlooms,
     cultures: sim.cultures.map((x) => x.rec),
     faiths: sim.faiths.map((x) => x.rec),
     settlements: sim.settlements.map((x) => x.rec),

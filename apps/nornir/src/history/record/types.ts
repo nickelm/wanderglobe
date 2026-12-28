@@ -15,7 +15,7 @@ import type { Language, Name, NameId } from '../../naming/types';
 import type { PlaceKind } from '../snapshot/format';
 
 export const RECORD_FORMAT = 'nornir-history';
-export const RECORD_VERSION = 5;
+export const RECORD_VERSION = 6;
 
 export type EntityKind =
   | 'region'
@@ -820,6 +820,19 @@ export interface Deed {
   what: string;
 }
 
+/** A weapon or a piece of gear a people tells of (P-053): what the finest gear is named from. */
+export interface Heirloom {
+  id: number;
+  /** In the tongue of its bearer's people, as it was in the year of the event. */
+  name: NameId;
+  /** Who bore it, and in what event of the record. */
+  bearer: number;
+  culture: number;
+  event: number;
+  /** What it is told for, after its name: "carried at {event/817}". */
+  because: string;
+}
+
 /** What grows where the schools of two aspects meet (D-203), by the aspects' properties. */
 export type HybridKind =
   | 'steam'
@@ -857,6 +870,8 @@ export interface School {
 /** A school that exists only where two others are both over a half. */
 export interface Hybrid {
   id: number;
+  /** In the tongue of the people most of those who live there belong to; their word for the craft. */
+  name: NameId;
   kind: HybridKind;
   parents: [shard: number, shard: number];
   regions: number[];
@@ -1023,6 +1038,7 @@ export interface HistoryRecord {
   /** One for each shard, in their order. */
   schools: School[];
   hybrids: Hybrid[];
+  heirlooms: Heirloom[];
   cultures: Culture[];
   faiths: Faith[];
   settlements: Settlement[];

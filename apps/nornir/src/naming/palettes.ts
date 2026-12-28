@@ -368,8 +368,8 @@ export const PALETTES: Readonly<Record<PaletteId, Palette>> = {
 export const ECHOES: Readonly<Partial<Record<ConceptId, string>>> = {
   stone: 'kess', marsh: 'moor', old: 'gar', ford: 'ress',
   river: 'strem strumm', stream: 'brekk', lake: 'vaan vaur', sea: 'hauv', bay: 'vigg', harbor: 'hamm',
-  island: 'eil', mountain: 'skarn', hill: 'holl hilm', ridge: 'torv', valley: 'Tael dael', plain: 'velt flann',
-  forest: 'skoT wuld', grove: 'lunn', field: 'fald', meadow: 'maeT', cape: 'noss', cave: 'hool',
+  island: 'eil', mountain: 'skarn', hill: 'hulm hilm', ridge: 'torv', valley: 'Tael dael', plain: 'velt flann',
+  forest: 'skoT wuld', grove: 'lunn', field: 'fald', meadow: 'maeT', cape: 'noss', cave: 'holv',
   home: 'heem hoem', farm: 'tunn tegg', village: 'grenn Tarp', town: 'staw', hall: 'sall hael', fort: 'hald',
   tower: 'Turn', wall: 'vaal', bridge: 'bregg', road: 'vaeg', new: 'nev nyv', high: 'hev',
   red: 'ros', white: 'viT', black: 'svarg', cold: 'kel', winter: 'vinT', iron: 'eirn',

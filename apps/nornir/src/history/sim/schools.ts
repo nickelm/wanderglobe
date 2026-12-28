@@ -15,6 +15,7 @@
  *
  * The fields follow from the land and the places of the shards alone, not from what peoples did there.
  */
+import type { ConceptId } from '../../naming/types';
 import { exp } from '../maths';
 import type { Sim } from './state';
 import type { Aspect, HistoryRecord, Hybrid, HybridKind, School } from '../record/types';
@@ -145,6 +146,57 @@ export const schoolsOf = (record: HistoryRecord, snapshot: Readonly<HistorySnaps
     record.shards.map((s) => s.region),
   );
 
+/** What a hybrid is like, in the words a people has. */
+const LIKE: Readonly<Record<HybridKind, readonly ConceptId[]>> = {
+  steam: ['misty', 'rain', 'warm'],
+  magma: ['fire', 'stone', 'red'],
+  blizzard: ['snow', 'white', 'wind'],
+  mire: ['marsh', 'moss', 'reed'],
+  lightning: ['thunder', 'storm', 'bright'],
+  glass: ['sand', 'bright', 'fire'],
+  thaw: ['ice', 'warm', 'fire'],
+  ember: ['ash', 'red', 'warm'],
+  rime: ['frost', 'misty', 'white'],
+  glacier: ['glacier', 'ice', 'stone'],
+  frostflower: ['frost', 'bloom', 'rose'],
+  salt: ['salt', 'white', 'dry'],
+  tide: ['sea', 'moon', 'storm'],
+  clay: ['clay', 'wet', 'stone'],
+  silt: ['sand', 'river', 'wet'],
+  thunder: ['thunder', 'stone', 'storm'],
+  pollen: ['bloom', 'wind', 'golden'],
+  'dust storm': ['dust', 'storm', 'sand'],
+  root: ['oak', 'moss', 'stone'],
+  dune: ['dune', 'sand', 'stone'],
+  thorn: ['thorn', 'dry', 'bloom'],
+};
+
+/** What the people most of those who live there belong to call it (D-1301). */
+function nameHybrid(
+  sim: Sim,
+  id: number,
+  kind: HybridKind,
+  parents: readonly [number, number],
+  regions: readonly number[],
+): number {
+  const living = new Map<number, number>();
+  for (const i of regions)
+    if (sim.culture[i] >= 0)
+      living.set(sim.culture[i], (living.get(sim.culture[i]) ?? 0) + sim.people[i]);
+  // Where nobody lives, the oldest people alive have the word.
+  const culture =
+    [...living].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ??
+    sim.cultures.find((c) => c.rec.died < 0)!.rec.id;
+  return sim.names.coin({
+    entity: `hybrid/${id}`,
+    type: 'magic',
+    language: sim.tongue(culture),
+    year: sim.year,
+    reason: { fact: `there the fields of {shard/${parents[0]}} and {shard/${parents[1]}} meet` },
+    licensed: LIKE[kind].map((c, k) => [c, 3 - k] as const),
+  }).id;
+}
+
 /** The schools and hybrids of the present, with who lives under them. */
 export function tellSchools(sim: Sim): { schools: School[]; hybrids: Hybrid[] } {
   const { land, shards } = sim;
@@ -168,9 +220,12 @@ export function tellSchools(sim: Sim): { schools: School[]; hybrids: Hybrid[] } 
     for (let b = a + 1; b < shards.length; b++) {
       const regions = strong[a].filter((i) => fields[b].strength[i] > SCHOOL_TUNING.hybrid);
       if (regions.length === 0) continue;
+      const id = hybrids.length;
+      const kind = hybridOf(shards[a].rec.aspect, shards[b].rec.aspect);
       hybrids.push({
-        id: hybrids.length,
-        kind: hybridOf(shards[a].rec.aspect, shards[b].rec.aspect),
+        id,
+        name: nameHybrid(sim, id, kind, [shards[a].rec.id, shards[b].rec.id], regions),
+        kind,
         parents: [a, b],
         regions,
         people: count(regions),
