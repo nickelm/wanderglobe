@@ -296,7 +296,7 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **D-159** what normal speed is (1:1 or a compressed day), and with it the historian's tick over the population field: recommended, prototype both in phase 5.
 - [ ] **P-028** cozy houses: recommended, proportions and a warm palette at every level in a small package after WP-2.39, then a house grammar under 1 km with WP-2.7.
 - [ ] **D-183** whether adventurers have children: recommended, no births; kin by claim through the record.
-- [ ] **P-030** and **P-031**'s remaining open questions (what a shard does in a fight, D-1332; a claimed shard's field, raid size, the new age's threat; aspect opposition, borderland depth, keeps' guards, the history's length).
+- [ ] **P-030** and **P-031**'s remaining open questions (a claimed shard's field, raid size, the new age's threat; aspect opposition, borderland depth, keeps' guards, the history's length).
 - [ ] **P-027**'s other open questions (observer mode's clock, rally flags taken down or merged, several starts, the race's end, knowledge after a jump, Follow ticked on leaving and a cap on followed heroes, seeded combat, hostile factions in the roll, portal reach, gating high-level takeovers, multiplayer transport, the experience a grave holds, who takes a grave's gear, the party's size, crowding, the default population; armies and battles later).
 
 Decided on 2026-12-12: P-043, terrain deformation brushes, from Niklas's brief (D-530 to D-540) and its open questions as recommended (D-541 to D-549): the amplitudes per road class, rivers as a hybrid study, a road's age settling its banks and ruts, analytic records and baked pages, the Jacobian bounds, the band split by kernel component, berms downhill with bulking, the composition brushes' bounds, the packages after WP-2.98; D-111, D-492 and D-494 amended.
@@ -529,7 +529,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [ ] **WP-3.1** the historian on `main`: waits for WP-2.124a and WP-2.174.
 - [x] **WP-3.2** ten worlds: signed off 2026-12-27 (`docs/history/ten-worlds.md`, D-1163 to D-1165).
 - [x] **WP-3.3** the population prototype: signed off 2026-12-27 (`docs/history/population.md`, D-1166 to D-1169).
-- [ ] **WP-3.4** schools, sanctuaries and starts: built, awaiting sign-off (`docs/history/schools.md`; open: D-1300 to D-1302, D-1332). For the game track: `sheets.ts` and P-066 still say that the shards' schools stand in for runes and that the companion is of its school (D-1330).
+- [x] **WP-3.4** schools, sanctuaries and starts: signed off 2026-12-28 (`docs/history/schools.md`; D-1300 to D-1302, D-1332). For the game track: `sheets.ts` and P-066 still say that the shards' schools stand in for runes and that the companion is of its school (D-1330).
 - [x] **D-1168** slower lives for adventurers: decided 2026-12-27, built at the start of WP-3.9.
 - [x] **D-1169** six smaller rules of the population: kept, 2026-12-27.
 - [ ] The engine's `geography/shape.ts` line 166 takes `acos` without a lower clamp at −1, so an ocean round the globe gets a NaN extent (world 22): a fix for the world track; the snapshot guards itself meanwhile.

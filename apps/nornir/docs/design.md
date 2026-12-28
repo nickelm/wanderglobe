@@ -155,7 +155,6 @@ The repository holds this design document plus four living files. A **build orde
 - [ ] Ability design. (The class list is decided: P-003, D-1147 to D-1152.)
 - [ ] Combat details: facing and range rules, positional abilities, global cooldown.
 - [ ] Number of god aspects, and whether binding or defeating them differs.
-- [ ] What a shard's aspect does in a fight (D-1332).
 - [ ] Role of an LLM, if any, in naming, dialogue or quest text.
 - [ ] Full list of director specialists and the format of zone briefs.
 - [ ] Whether sea and air crossings play in real time or use transitions.
@@ -212,7 +211,7 @@ The design is in P-027 (`docs/proposals/P-027-living-adventurers.md`); the decis
 
 **Spells and styles.** What an adventurer can do comes from their class and the lines they train, after Dark Age of Camelot (P-066, D-1330), and is the same in every world. The schools belong to the land: they shape its peoples, faiths, creatures and look, and give the director and the quests their themes.
 
-**Shards as relics.** The shards a faction holds strengthen the damage of all its adventurers, in magic and melee, as relics do in Dark Age of Camelot (D-1331).
+**Shards as relics.** The shards a faction holds strengthen the damage of all its adventurers, in magic and melee, as relics do in Dark Age of Camelot (D-1331). A shard's aspect also sets a kind of damage, heat for fire and cold for ice: the creatures of its land deal it and resist it, and the faction that holds the shard resists it too (D-1332).
 
 **The race and the ending.** Rival factions pursue the shards at the director's pace; a claimed shard moves to the rival's stronghold and becomes endgame content; only the player's faction can bind the god; and after the ending a new age may begin (Section 6; D-210 to D-212).
 

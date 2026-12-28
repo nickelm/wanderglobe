@@ -8024,17 +8024,23 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-27 (Niklas: "Sign off WP-3.3, accept your recommendations, start WP-3.4"): all six stay.
 
-### D-1300 · 2026-12-27 · open · Shards of one continent share it
+### D-1300 · 2026-12-27 · holds · Shards of one continent share it
 
 **Question.** P-030 asks that a school stays above 0.8 over the whole home continent of its shard. Most of our worlds have one great continent with several shards on it. May the shards divide it? **Measured** on worlds 1 to 10: under the rule as written, 76% to 99% of all people live under two or more schools at full strength, up to 6.4 on average, so no land has a magic of its own and hybrids are everywhere. **Today** (WP-3.4). Each district belongs to the shard of its landmass that is nearest overland. A school falls from 1 at its shard to 0.8 at the far edge of its own part, and beyond it fades by P-030's 200 km. On fifteen worlds 60% to 81% of the people then live under one strong school, 10% to 34% under two, and at most 7% under more. A continent with a single shard gets P-030's rule unchanged. **Options.** (a) As built. (b) P-030 as written. (c) As built with a faster fade: at 80 km only 1% to 8% live under two (worlds 1 to 6), and hybrids become rare. **Recommendation.** (a).
 
-### D-1301 · 2026-12-27 · open · Hybrids are named by likeness, not from a table
+**Decided** (Niklas, 2026-12-28: "Your recommendations are good"): as recommended.
+
+### D-1301 · 2026-12-27 · holds · Hybrids are named by likeness, not from a table
 
 **Question.** What is a hybrid called? **Today.** Each aspect has five properties (heat, wet, motion, solidity, life), and so has each of 21 words such as steam, magma, blizzard, mire, glass, tide and thorn. A hybrid takes the word most like the mean of its parents, and the 21 pairs of today's seven aspects get 21 different words. It is a plain word for now; names in the tongues of the peoples who live there (P-030, section 3) belong to WP-3.5. **Recommendation.** Keep.
 
-### D-1302 · 2026-12-27 · open · What the history says of starts and sanctuaries
+**Decided** (Niklas, 2026-12-28: "Your recommendations are good"): as recommended.
+
+### D-1302 · 2026-12-27 · holds · What the history says of starts and sanctuaries
 
 **Question.** What does the history hand to the director (D-033, phase 4)? **Today.** A faction's sanctuary is its capital: the town's extent at 90 m² a head and 500 m more, 0.9 to 1.3 km in all, with the reason it is holy to them. Its starts are the three best villages of 80 to 1,500 people, 40 km apart, scored for homely climate and landscape, gentle ground, water, room for the first levels and a landmark on the horizon; nearness of an enemy (50 to 170 km) or a shard's corruption lowers the whole score. Every part of the score is kept. The history knows districts of about 500 km², so slopes and the view are estimates that the director has to confirm on the ground. A vätte village under the ground may be a start. **Recommendation.** Keep; the director chooses and may look elsewhere.
+
+**Decided** (Niklas, 2026-12-28: "Your recommendations are good"): as recommended.
 
 ### D-1330 · 2026-12-27 · holds · The lines of Dark Age of Camelot, no resonance and no generated spells
 
@@ -8044,9 +8050,11 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decision** (Niklas, 2026-12-27): "Relics already provide more magic or melee dmg. We could easily have collected shards affect magic and melee similarly." In Dark Age of Camelot, a realm that holds its own relics and an enemy's of the same type [strengthens all its members](https://www.darkageofcamelot.com/rvr-server-types/). Here the shards a faction holds strengthen the damage of all its adventurers, in magic and in melee, and a shard lost takes its share away. It replaces the bonus to a school in D-215. How much, and whether by kind of damage, is D-1332. It is built with the shard forts (P-031.6, phase 9).
 
-### D-1332 · 2026-12-27 · open · What a shard's aspect does in a fight
+### D-1332 · 2026-12-27 · holds · What a shard's aspect does in a fight
 
 **Question** (Niklas, 2026-12-27): "Could potentially just be cold, fire, spirit, body, and whatever else magic dmg (slash, thrust, crush for melee)" that the original uses. Its kinds are heat, cold, matter, body, spirit and energy for magic, and crush, slash and thrust for melee. Which does a shard give? **Today** no code: blows and spells have no kinds until there are resistances (P-066). Our casters follow the Runemaster and the Spiritmaster, whose strikes are of cold, spirit and energy, so a fire shard that strengthened heat alone would strengthen nobody. **Options.** (a) A shard strengthens the damage of its own kind only. (b) Every shard strengthens all magic and melee alike, and its aspect does nothing in a fight. (c) Every shard strengthens all magic and melee a little, and its aspect sets a kind: the creatures of its land deal that kind and resist it, and the faction that holds it resists it too. **Recommendation.** (c): every class gains from every shard, and which line one trained still matters by land. The kinds would be fire: heat; ice: cold; storm: energy; stone and sand: matter; bloom: body; the deep: spirit. Crush, slash and thrust stay with the weapons.
+
+**Decided** (Niklas, 2026-12-28: "Your recommendations are good"): as recommended.
 
 ## Settlements on a phone (2026-12-26)
 
