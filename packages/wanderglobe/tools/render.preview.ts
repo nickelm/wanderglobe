@@ -2951,7 +2951,9 @@ const env = (k: string, d: string) => process.env[k] ?? d;
 // The retaining walls over the mouths (WP-2.134, off by default, D-745): RETAINING_WALLS=1 builds them.
 RETAIN.enabled = process.env.RETAINING_WALLS === '1';
 
-it('renders preview views', async () => {
+const timeout = Number(process.env.LIMIT ?? 600) * 1000;
+
+it('renders preview views', { timeout }, async () => {
   const gpu = await testGpu();
   if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
   const seed = Number(env('SEED', '1983'));

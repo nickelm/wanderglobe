@@ -1689,7 +1689,7 @@ export class TerrainRenderer {
           };
           const at = { ...frame, up: radial, normal, wrapped, footprint };
           // Wheels wear two ruts (WP-2.191a), feet and hooves one line.
-          If(frame.track.greaterThan(0.5), () => put(cartTrack(at))).Else(() =>
+          If(frame.track.greaterThan(0.5), () => put(cartTrack({ ...at, canopy }))).Else(() =>
             put(pathTread({ ...at, goat: worn.goat })),
           );
         },

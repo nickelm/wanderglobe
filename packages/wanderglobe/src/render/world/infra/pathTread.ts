@@ -112,6 +112,12 @@ export const RUTS = {
   grain: 0.12,
   /** How far beyond the ruts the track's grass reaches, and what it takes to end. */
   edge: [0.1, 0.8],
+  /**
+   * Under the crowns of a forest: what is left of its grass, for there the forest's floor lies
+   * between the ruts, and the factor of the damp soil in them.
+   */
+  shaded: 0.15,
+  damp: 0.78,
   /** What a rut narrower than a pixel keeps of its strength beyond its own share of it. */
   far: 0.3,
 } as const;
@@ -122,7 +128,7 @@ export const RUTS = {
  * takes its share of, so that far off the two run together into one faint line without a step.
  * Declares variables; call it inside the shader function.
  */
-export function cartTrack(i: Omit<TreadInput, 'goat'>): TreadOutput {
+export function cartTrack(i: Omit<TreadInput, 'goat'> & { canopy: F }): TreadOutput {
   const rise = (v: V3) =>
     dot(i.normal, v)
       .div(max(dot(i.normal, i.up), 0.2))
@@ -157,7 +163,8 @@ export function cartTrack(i: Omit<TreadInput, 'goat'>): TreadOutput {
   const tread = max(ruts.mul(worn), across.mul(RUTS.middle)).mul(strength).toVar();
   const grass = float(1)
     .sub(smoothstep(outer.add(RUTS.edge[0]), outer.add(RUTS.edge[1]), aside))
-    .mul(strength);
+    .mul(strength)
+    .mul(mix(float(1), float(RUTS.shaded), i.canopy));
 
   // Near the eye the rut's floor lies under its edges and is a little darker, with a fine even grain.
   const close = float(1)
@@ -182,6 +189,7 @@ export function cartTrack(i: Omit<TreadInput, 'goat'>): TreadOutput {
       ),
     );
   });
+  shade.mulAssign(mix(float(1), float(RUTS.damp), i.canopy));
   const none = float(0);
   return { tread, bank: none, spill: none, shade, normal, grass } as unknown as TreadOutput;
 }
