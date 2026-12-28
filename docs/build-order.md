@@ -3324,6 +3324,60 @@ It also joins the grown villages to their paths (D-1063): a lane leads to each t
 
 **Done when:** every hamlet that has a track can be walked to on it; late equals eager, byte for byte; Niklas has seen frames of a hamlet's track in farmland, in forest and on a slope; `npm run check` passes.
 
+**Split in two** (2026-12-28). **WP-2.191a**, the tracks themselves: the queue, the ground, the look, the map, the queries, the walk. **WP-2.191b**, later, the lanes of D-1063: a grown village leads a lane to each track and peak trail that reaches it, and its houses stay off the line. WP-2.210 changes the grown settlements meanwhile, so 191a touches nothing under `world/settlements/` or `render/world/city/`.
+
+**Handover of WP-2.191a** (2026-12-28, `claude/vigilant-bohr-26kl2c`; world track; no new ids; `GENERATOR_VERSION` stays 45, the contract's digests did not move, nothing under `apps/nornir` changed). **Built.**
+
+- **The queue.** The tracks are a third class of `PathLayer`, laid nearest first with the footpaths and game trails, stored on the same shelf and resumed the same way. The record holds roads, then paths, then tracks, so every road and path keeps its number and its bytes. A world stored before this package opens with what it has and lays only its tracks, so the generator's version did not change.
+- **Order.** A track's end at a road is on that road's laid line, and all roads are laid before the first track. A track reads no footpath and no other track. The searches of the trails up the peaks read roads and footpaths as before and **no tracks**, so every peak trail stays as it was and waits for no track. The price is that a peak trail does not know a track it runs beside, and may cross it.
+- **The line.** The paths' router, with curves of 8 m radius. A steep hillside costs a track more, so it goes round where it can. Where its line still crosses a hillside over 0.3, it is routed again over the ground as drawn (19% of 240 tracks), because the coarse ground of the first search does not show the banks that stop a walker.
+- **Ends.** A track ends where its straight line leaves the settlement's built-up outline, which the graph alone gives. Seed 1983 has 13,796 tracks today (the scope says 13,704). 183 of them have less than 25 m left between their ends and are not laid.
+- **On the ground.** Two ruts at a cart's gauge with grass between them; the ground is not changed. Streams up to 24 m wide have stepping stones between the wheels, wider ones the rope footbridge. Field rows stop at the track's grass, and a wall or hedge has a gate on a track, never a stile. Trees and standing cover keep off it; the grass grows in the middle.
+- **Paths gained too.** Three faults showed on the tracks and were the footpaths' as well. A ford's stones lay on the river's bed, up to 1.2 m under the planned water; they now stand on boulders and break it. A footbridge's landing, up to a few meters over the bank, had a ramp for a body but nothing to see; it now has stone steps. On pale gravel a path was as red as the soil; it is now the gravel's color, darker.
+- **The map** draws the laid line, unbroken. A track not laid yet is a sparse dash, like a path's. The dashes are made again every 30 s and not every 5 s, because there are up to 20,000 of them.
+- **The rest.** The world query's `surface`, the obstacles (footbridges, stones), the walk field, the places list (the tracks' fords and footbridges, after the footpaths') and saved worlds take the tracks as they take footpaths. The places list has no kind of its own for tracks.
+
+**Checked.** On seed 1983 the record laid late, from three starts and over two visits, is the eager build's to the byte (20,956 links), and its first 7,343 links are the bytes of the record before this package. `tools/trackWalk.preview.ts` walks tracks with the kinematic body and the character's limits, both ways, over the real tiles:
+
+- **240 tracks drawn at random:** 223 can be walked on the line, 228 within the track's width, 233 (97%) with a sidestep of up to 8 m. **7 have a place that stops a walker**, all on ground steeper than 40° (tracks 2095, 5741, 9830, 10089, 11004, 11370 and 13763). Four run on hills where the drawn ground offers no gentle way within the search; the first search saw no steep hill at the other three (2095, 5741, 13763), so they were not routed again. 17 cross water deeper than 1.1 m (up to 1.4 m), which the character swims.
+- **The 60 steepest of the record:** 3 can be walked, 57 have a stop. They cross mountainsides steeper than 40°.
+- So the _done when_ is met for about 97 of 100 hamlets, not for all. 11,726 of the 11,877 hamlets have a laid track; the others have a link too short to lay.
+
+**Measured** on seed 1983, four cores, no GPU (software Vulkan, on which a tile takes about 140 ms), three workers. "Before" is WP-2.174b. Times scatter by about 10% between runs.
+
+|                                                             | before                                | now                                                                                      |
+| ----------------------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------- |
+| lines after the opening                                     | 6,493                                 | 20,106                                                                                   |
+| all of them laid behind the walk                            | 194–210 s                             | the paths as before, the tracks 661 s more (626 s in the eager build, 507 s of it tiles) |
+| "Walk here", the nine tiles: sparse, median, dense          | 2.3, 1.8, 3.2 s                       | tracks alone: 2.5, 4.6, 7.9 s                                                            |
+| the record                                                  | 30.0 MB                               | 58.9 MB                                                                                  |
+| the drawing tables                                          | 12.2 MB with a finished world's paths | 16.9 MB                                                                                  |
+| the main thread's part of a line, without its tiles         | 0.6 ms                                | 0.8 ms                                                                                   |
+| the map's dashes made again                                 | 15–22 ms, every 5 s                   | 55–99 ms, every 30 s                                                                     |
+| the map's lines of 230 paths added; of about 6,800          | – ; 200–260 ms                        | 8–11 ms; 230–300 ms                                                                      |
+| the takeover's longest step in a built view near Weikberdby | 675 ms for 79 lines                   | 474 ms for 190 lines (one run; 1,567 and 1,795 ms before the speed-up below)             |
+| the first frame after it; the longest of the 50 after       | 66; 397 ms                            | 260; 388 ms                                                                              |
+
+- **The pace** (D-1226): one worker stays ahead of a straight flight at 5,000 m/s in dense country and in median country at worst. One 40 times slower stays ahead at 80 m/s at worst and at 320 m/s in the middle case, so walking (9 m/s) and riding (20 m/s) need no limit.
+- **The tables' room.** A quarter of all lines, but at most 320,000 segments. Four straight walks of 600 km used 94,000 to 178,000 and never filled it, so a walk never causes the full reset of 4 to 5 s. Far jumps can: the ninth distinct far place filled it, and the view is then set again under the cover of the jump.
+- **The ground's paint.** Frames of 960 × 512 with a track in the foreground took 1,662 and 1,600 ms, without it 1,610 and 1,671 ms. The scatter of 4% is larger than the difference, so the cost on a real GPU is still to be read.
+- **The takeover's step.** With the tracks it had grown to 1.6–1.8 s, because each new line was looked at along its whole length for every level of tiles. `WalkTiles` now sorts the lines by tiles 3 km wide and looks finely only near what stands. Its answers are the same, tested against each segment on its own.
+
+**What WP-2.191b needs.** A plan may depend only on the graph, never on whether a late line is laid. `trackEnds.ts` gives that: `edgeToward` and `trackEnds` take the settlement's outline and the track's straight link, both from the graph, and return the point where the track ends, the same before and after it is laid. A village's plan should lead a lane to that point and keep its houses off the lane; it must not read `Alignments` or `PathLayer`. Today a grown village's own way leaves along the link's bearing to 40 m past its ground, so it can end 22 to 54 m beside the track's end. For a peak trail the graph gives the pair and its foot, not the line, so 191b must aim at the foot. The router should then start a track in the lane's direction.
+
+**Not verified.** The app itself (it cannot run here): the look in motion, the frame time and the takeover on the G14 and the iPhone, and the laying time with a real GPU. Seeds other than 1983 were not laid whole. Flicker at a distance was judged on still frames. The walk test knows the ground, the footbridges and the stones, but no trunks and no field walls (a field wall has no collision today).
+
+**Open questions** (each with a recommendation).
+
+1. **The last three hamlets in a hundred.** Routing every track over a hillside above 0.2 again brought the sample from 233 to 236 of 240 and made the laying 1.7 times as long again. Another way is to repair the steep place alone with the peak trails' search, which bends back and forth. Recommendation: leave it until play shows that it matters, then do the repair.
+2. **The room's cap.** Room for every far jump of a session would take 45 MB. Recommendation: keep 16.9 MB.
+3. **Peak trails and tracks.** Recommendation: leave the trails as they are now, and let WP-2.192's path cells join them.
+4. **The laying's length.** All tracks of the planet take a few times as long as the paths did. The near ones come first. Recommendation: look at the phone's heat in Niklas's test; if it matters, the queue can rest once everything within some 100 km is laid.
+
+**How to check it.** Open the site, seed 1983, and press L: the places of WP-2.191a are at the top. In each, look at the ruts' edges (soft, no line) and at the middle (grass). Walk along the track into the hamlet. Rise to 30 m and to 250 m over it: the ruts should merge into one line that does not flicker. On the map, a laid track is an unbroken thin line. On the iPhone, press "Walk here" in dense country and watch how long the cover stays, then ride for ten minutes and feel whether the phone gets warm or a frame stalls when tracks arrive.
+
+**Frames** (seed 1983, 960 × 512, software Vulkan; in the session's scratch folder, not committed): the track to Stukost, farmland with a gate, forest, a slope, a ford, two footbridges, from 30 m and from 250 m, and the map. Before frames from the same camera exist for the farmland gate, the forest, the slope, 30 m up and the map. The one on the slope shows only the inside of a tree's crown, because trees stand there where the track now keeps them off.
+
 ### WP-2.192 The path cell
 
 World track, after WP-2.168 (P-067, D-1221 to D-1223). For one level-6 tile: the gates on its edges, its destinations, which of them are linked, and the lines, laid in a fixed order so that later ones join earlier ones. A tool draws the result as a plan on relief; nothing is rendered in the world.
