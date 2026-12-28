@@ -26,7 +26,7 @@
  * their own, so that a fight without spells rolls as it did.
  */
 import type { Rng } from '@nickelm/wanderglobe/core';
-import { PLAIN } from '../classes';
+import { dexterityFactor, PLAIN } from '../classes';
 import type { Spell, SpellId } from '../classes';
 import type { Fighter } from './combat';
 import type { CastEnd, CombatAction, CombatEvent, Refusal } from './events';
@@ -63,6 +63,8 @@ export interface CastingHost {
   heals(from: Fighter, to: Fighter, spell: Spell, draw: number): void;
   /** A fallen friend stands up again. */
   raises(from: Fighter, to: Fighter, spell: Spell): void;
+  /** Why `f` cannot hold one more strengthening, or null. */
+  holds(f: Fighter, spell: Spell, friend: string | null): Refusal | null;
   /** A charm takes hold. */
   enchants(from: Fighter, to: Fighter, spell: Spell): void;
   /** Whether it is singing that already, so that casting it again ends it. */
@@ -70,6 +72,10 @@ export interface CastingHost {
 }
 
 const EPS = 1e-9;
+
+/** Whether a spell is for a friend, or for its caster, whatever the target is. */
+const kindly = (s: Spell): boolean =>
+  s.heals !== undefined || s.raises !== undefined || s.does?.kind === 'strengthen';
 
 export class Casting {
   constructor(
@@ -93,6 +99,10 @@ export class Casting {
       return { reason: 'cooldown', value: Math.max(again, 0) || spell.waits! };
     if (this.host.sings(f, spell)) return null;
     const { kind } = spell.does ?? {};
+    if (kind === 'strengthen') {
+      const r = this.host.holds(f, spell, friend);
+      if (r) return r;
+    }
     if ((kind === 'travel' || kind === 'burst') && f.inCombat) return { reason: 'fighting' };
     const vigor = (f.casting?.spell.vigor ?? 0) + (spell.vigor ?? 0);
     if (spell.vigor && f.vigor < vigor) return { reason: 'vigor', value: spell.vigor };
@@ -105,16 +115,23 @@ export class Casting {
     return this.aimed(f, spell, friend);
   }
 
+  /** How its curses and what strengthens it change the time of its casts, by its dexterity. */
+  private pace(f: Fighter): number {
+    const { dexterity: less = 0 } = f.charmed.less(this.host.time) ?? {};
+    const { dexterity: own = 50 } = f.spec.guard ?? {};
+    return less ? dexterityFactor(Math.max(0, own - less)) / dexterityFactor(own) : 1;
+  }
+
   /** Whom a spell goes to: its caster, the friend named, or the target. */
   private whom(f: Fighter, spell: Spell, friend: string | null): string | null {
     if (spell.own) return f.id;
     if (spell.raises) return friend;
-    return spell.heals ? (friend ?? f.id) : f.target;
+    return kindly(spell) ? (friend ?? f.id) : f.target;
   }
 
   private aimed(f: Fighter, spell: Spell, friend: string | null): Refusal | null {
     if (spell.own) return null;
-    if (spell.heals || spell.raises) return this.host.tends(f, friend ?? f.id, spell, spell.range);
+    if (kindly(spell)) return this.host.tends(f, friend ?? f.id, spell, spell.range);
     return this.host.reaches(f, f.target, spell.range);
   }
 
@@ -139,7 +156,7 @@ export class Casting {
       return true;
     }
     const { quick } = f;
-    const duration = quick ? host.n.casting.quick.lasts : spell.cast;
+    const duration = quick ? host.n.casting.quick.lasts : spell.cast * this.pace(f);
     if (quick) {
       f.quick = false;
       f.quickAt = host.time + host.n.casting.quick.waits;
@@ -216,7 +233,7 @@ export class Casting {
     // Whom it cannot see any more, or has behind it, it does not strike; how far it is by now is no matter.
     const r = spell.own
       ? null
-      : spell.heals || spell.raises
+      : kindly(spell)
         ? host.tends(f, casting.target, spell, Infinity)
         : host.reaches(f, casting.target, Infinity);
     if (r) {

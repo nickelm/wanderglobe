@@ -27,8 +27,8 @@ An appendix to [P-066](P-066-seven-class-sheets.md), part E, begun 2026-12-27 fo
 | Darkness (Strikes)    | Line | Strike, 2.8 s, cold                      | 1, 3, 6, 10, 13, 17, 23, 30, 37, 47 | 5 to 219 damage                       | _Heavy strike_                 |
 |                       | Line | Strike that opens a foe to cold, 3 s     | 4, 8, 12, 16, 22, 29, 38, 48        | 16 to 175 damage, 10% less resistance | Until there are resistances    |
 |                       | Line | The same over an area                    | 9, 14, 19, 25, 32, 40, 50           | 28 to 140 damage                      | Part H                         |
-|                       | Line | A friend's weapon strikes harder         | 5, 11, 18, 24, 31, 39, 49           | 1.8 to 11.1 a second, 10 min          | Part F                         |
-|                       | Line | The same for the group                   | 33, 41                              | 7.9 and 10 a second                   | Part F                         |
+|                       | Line | A friend's weapon strikes harder         | 5, 11, 18, 24, 31, 39, 49           | 1.8 to 11.1 a second, 10 min          | _Keen edge_                    |
+|                       | Line | The same for the group                   | 33, 41                              | 7.9 and 10 a second                   | _Keen edge_                    |
 | Suppression (Binding) | Line | Strike that slows by 35%, 2.8 s          | 1, 5, 9, 13, 17, 23, 33, 41, 50     | 5 to 179 damage, 30 s                 | _Slowing strike_               |
 |                       | Line | The same over an area                    | 7, 14, 20, 27, 36, 46               | 22 to 130 damage                      | Part H                         |
 |                       | Line | Wards that turn a blow                   | 2, 10, 16; 26, 34, 44               | Self, friend, group; every 10 to 6 s  | _Ward_                         |
@@ -56,7 +56,7 @@ An appendix to [P-066](P-066-seven-class-sheets.md), part E, begun 2026-12-27 fo
 |                       | Line | A burst round itself, 2.5 s                           | 8, 14, 20, 26, 34, 41, 49           | 59 to 331 damage                          | Part H                         |
 |                       | Line | Sleep for one foe, 3 s                                | 1, 4, 10, 15, 24, 31, 40, 50        | 16 to 80 s                                | Part G                         |
 |                       | Line | Less strength and constitution over an area           | Seven ranks to 43                   | 16 to 66 points                           | Part H                         |
-|                       | Line | Gives a friend its own health                         | 11, 17, 21, 27, 32, 37, 46          | 50 to 193 points                          | Part F                         |
+|                       | Line | Gives a friend its own health                         | 11, 17, 21, 27, 32, 37, 46          | 50 to 193 points                          | _Give health_                  |
 |                       | Line | Wakes a friend                                        | 19                                  |                                           | Part G                         |
 | Summoning (Companion) | Base | The companion, 6 s                                    | Six forms to 32                     | 88% of its caller's level                 | Part I                         |
 |                       | Base | Mends the companion                                   | Nine ranks to 44                    | To 226 health                             | Part I                         |
@@ -64,7 +64,7 @@ An appendix to [P-066](P-066-seven-class-sheets.md), part E, begun 2026-12-27 fo
 |                       | Line | The companion: stronger, quicker, faster blows        | 1 to 43                             | 18 to 64, 15 to 66 points; 8 to 20%       | Part I                         |
 |                       | Line | Whoever strikes it is hurt                            | 2 to 50                             | 1.5 to 33.9 a second                      | Part I                         |
 |                       | Line | Its blows slow a foe; it is hard to put to sleep      | 5 to 48                             | 35, 60, 85%                               | Part I                         |
-|                       | Line | Raises the fallen                                     | 23                                  | With 10% health                           | Part F                         |
+|                       | Line | Raises the fallen                                     | 23                                  | With 10% health                           | _Resurrect_                    |
 
 ## What to check
 

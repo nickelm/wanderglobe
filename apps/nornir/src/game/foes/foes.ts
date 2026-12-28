@@ -664,7 +664,7 @@ export class Foes {
    */
   observe(events: readonly CombatEvent[]): void {
     for (const e of events) {
-      const curses = e.type === 'enchant' && e.target !== e.id;
+      const curses = e.type === 'enchant' && e.target !== e.id && e.does.kind !== 'strengthen';
       if (e.type !== 'hit' && e.type !== 'slow' && e.type !== 'windup' && !curses) continue;
       if (e.type === 'windup') {
         const own = this.find(e.id);

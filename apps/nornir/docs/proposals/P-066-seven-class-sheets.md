@@ -282,7 +282,9 @@ A style grows with its line, and training steadies and strengthens a blow (WP-2.
 
 **The bågskytt up close** (WP-2.217). A melee hit ends a shot and none begins for 3 s (Niklas, 2026-12-28); the spear is in the game.
 
-**Part F, as built, the heals** (WP-2.218). Seven heals and _Resurrect_, each one version that grows (D-1282), by the maker's Healer page; how much a heal varies, whom it angers and what a resurrection gives and the sickness after it are OpenDAoC's rules. Whom a heal goes to without a party's window is ours (D-1347). The strengthening spells follow in WP-2.219.
+**Part F, as built, the heals** (WP-2.218). Seven heals and _Resurrect_, each one version that grows (D-1282), by the maker's Healer page; how much a heal varies, whom it angers and what a resurrection gives and the sickness after it are OpenDAoC's rules. Whom a heal goes to without a party's window is ours (D-1347).
+
+**Part F, as built, the strengthening spells** (WP-2.219). The helare's buffs, most of them held by concentration; the runristare's keen edge; the besvärjare's gift of its own health and its raising of the fallen. The figures are the maker's, the concentration and what ends a buff OpenDAoC's. One button gives what is wanting (D-1355). The group's resistances wait until there are resistances.
 
 **After the seven.** Niklas, 2026-12-28: once every class can be tried on the proving ground, the classes of the original's other two realms come, a reduced number of them. Their archers differ up close: sword and shield, or two weapons, where the bågskytt has the spear. Which classes is open.
 

@@ -6,7 +6,7 @@
  * by. No DOM here.
  */
 import { LINE_STYLES, spellName } from '../../game/classes';
-import type { Enchantment, Healing, LineStyle, Spell } from '../../game/classes';
+import type { Enchantment, Healing, LineStyle, Spell, Strengthening } from '../../game/classes';
 import { isStyle, slotOf, STYLE_TRACES } from '../../game/combat';
 import type {
   AbilityId,
@@ -255,13 +255,27 @@ export function spellLook(
 }
 
 /** What a heal gives, in figures (WP-2.218). */
-export function healWords({ to, points, share }: Healing): string {
+export function healWords({ to, points, share, own }: Healing): string {
+  if (own) return `gives ${percent(share!)} of your health, costs ${percent(share! / 2)}`;
   const much = points ? `+${range(points[0], points[1])}` : `+${percent(share!)} of your health`;
   return to === 'one'
     ? much
     : to === 'group'
       ? `${much}, group`
       : `${much}, group, most hurt first`;
+}
+
+/** What strengthens, in figures (WP-2.219). */
+function giftWords({ gives, lasts, group }: Strengthening): string {
+  const share = (x: number) => `+${Math.round(100 * x)}%`;
+  const all = Object.entries(gives).map(([k, x]) => {
+    if (k === 'haste') return `${share(x)} swing speed`;
+    if (k === 'edge') return `+${x.toFixed(1)} damage a second`;
+    if (k === 'thorns') return `${x.toFixed(1)} a second to who strikes`;
+    return `+${Math.round(x)} ${k}`;
+  });
+  const long = lasts === undefined ? 'held' : lasts < 60 ? `${lasts} s` : `${lasts / 60} min`;
+  return `${all.join(', ')}${group ? ', group' : ''}, ${long}`;
 }
 
 /** What a charm does, in figures (WP-2.213). */
@@ -277,6 +291,8 @@ export function charmWords(does: Enchantment): string {
       return `turns 1 blow, ${does.chant ? `group, again every ${does.chant.every} s for ${does.chant.mana} mana` : does.friend ? 'you and a friend' : 'you'}`;
     case 'travel':
       return `+${percent(does.speed - 1)} speed, group, out of combat`;
+    case 'strengthen':
+      return giftWords(does);
     case 'burst':
       return `+${percent(does.speed - 1)} speed, ${Math.round(does.lasts)} s, out of combat`;
   }

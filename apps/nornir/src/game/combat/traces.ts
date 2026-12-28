@@ -110,6 +110,8 @@ export const STYLE_TRACES: Readonly<Record<AbilityId, StyleTrace>> = {
 
 /** Every heal's: a warm white over green. */
 const MEND: TraceColors = { core: '#fffbe6', body: '#8fdc7a', rim: '#2f7a4a' };
+/** What makes stronger: gold. */
+const GIFT: TraceColors = { core: '#fffbe0', body: '#f2c85a', rim: '#8a5a1a' };
 const FLETCH: TraceColors = { core: '#fffaf0', body: '#d8c7a0', rim: '#6d5a3a' };
 /** The colors of each spell: the slowing one's are the cut's that slows (WP-2.206). */
 export const SPELL_COLORS: Readonly<Record<SpellId, TraceColors>> = {
@@ -132,7 +134,19 @@ export const SPELL_COLORS: Readonly<Record<SpellId, TraceColors>> = {
   groupHeal: MEND,
   spreadHeal: MEND,
   instantHeal: MEND,
+  giveHealth: MEND,
   instantGroupHeal: MEND,
+  lendArmor: GIFT,
+  lendStrength: GIFT,
+  lendConstitution: GIFT,
+  lendDexterity: GIFT,
+  hardArmor: GIFT,
+  haste: GIFT,
+  ownMight: GIFT,
+  ownEdge: GIFT,
+  groupHaste: GIFT,
+  keenEdge: GIFT,
+  thorns: { core: '#fff0ea', body: '#e0764a', rim: '#5a2320' },
   raise: { core: '#ffffff', body: '#ffe08a', rim: '#8a6a24' },
   shot: FLETCH,
   closeShot: FLETCH,

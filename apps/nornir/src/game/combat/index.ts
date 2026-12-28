@@ -30,6 +30,8 @@ export { isAvoided, refusalText } from './events';
 export type { Cast } from './casting';
 export { CHARM_SLOTS, charmOffered, charmUntil } from './charms';
 export type { CharmSlot } from './charms';
+export { wanting } from './strengths';
+export type { Wanting } from './strengths';
 export type {
   CastEnd,
   ChargeEnd,
