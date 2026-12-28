@@ -15,6 +15,10 @@ Niklas, 2026-12-28, while this was being written:
 
 So the three are modeled on Albion, Midgard and Hibernia, whatever else a history holds, and lands outside them may be neutral (D-1339). I read this as the models and not the names: D-1378 keeps names of our own on the public site.
 
+On names, later the same day:
+
+> Let's let the historian generate names. We will match alb, hib, and mid to the faction that best matches. Could even place at year 0. But we don't have to use the A, H, and M names; just that we have an English, Celtic, and Norse base for the three. Classes and races per realm will keep fixed names, but not the geography.
+
 ## What the history has today
 
 The realms that stand at the end of a history gather into blocs, one to a patron shard, and the blocs draw together until three to five are left. Of worlds 1 to 7, one ends with three, four with four and two with five.
@@ -29,6 +33,8 @@ I ran worlds 1 to 10 with the count held at three and nothing else changed. Ever
 | Largest share of a realm's people on one continent      | over 90% in 23 of 30; the lowest is 59%      |
 
 World 5 shows both faults: one realm holds 49% of the people, the second lies in two halves, and the third holds 9%.
+
+The historian has ten families of languages. The Norse one is in every world, always as the first homeland's. The Celtic one appears in some worlds, since the other families are drawn by lot, and an English one does not exist.
 
 The histories also know one mythology. Each people is Norse, wherever it lives, while P-072 gives the second realm beings of Irish and Gaelic folklore and the third those of Britain and France.
 
@@ -47,9 +53,11 @@ The histories also know one mythology. Each people is Norse, wherever it lives, 
 3. States within one mythology may fight, split and unite as today. At the end each mythology's heartland makes one realm.
 4. Lands that belong to no heartland are **neutral factions**: distant islands, mixed borderlands, a people that broke away. They trade with all three and fight for none.
 5. The list of realms is data, so that a fourth can be added later without touching the simulation.
-6. The shards stay as history and as holy places. They no longer decide who stands with whom.
+6. Each cradle has one family of languages: Norse, Celtic or a new English one. The family decides which model the realm follows, so nothing has to be matched afterwards. The historian names the realm, its towns, rivers and people from that family, new in each world. The remaining eight families are for neutral lands.
+7. Names of races and classes come from a fixed table per realm and never from the historian.
+8. The shards stay as history and as holy places. They no longer decide who stands with whom.
 
-_Done when:_ on worlds 1 to 10, and on five that nobody tuned on, there are three realms, each with 20% to 40% of the people, 80% of them in one connected piece, and three candidate starts in each homeland; whoever is left over is neutral.
+_Done when:_ on worlds 1 to 10, and on five that nobody tuned on, there are three realms, each with 20% to 40% of the people, 80% of them in one connected piece, and three candidate starts in each homeland, and one realm each with English, Celtic and Norse names; whoever is left over is neutral.
 
 The order after it would be:
 
@@ -63,7 +71,7 @@ The order after it would be:
 
 ## Risks
 
-- The peoples of the second and third realm need reading and word tables, as P-053 and P-054 did for the north. The languages of the history are invented, so only the kinds of beings and their names come from the sources.
+- The peoples of the second and third realm need reading and word tables, as P-053 and P-054 did for the north. The languages of the history are invented, so only the kinds of beings and their names come from the sources. The English palette needs an ear: names built on English sounds are the easiest to mistake for real towns, so the filter against real places has to be run on it first.
 - Whatever changes the history changes every world's towns and names, so `HISTORY_VERSION` rises and saves made before it open in a changed world.
 - Three realms of like size are against the grain of the simulation. Neutral lands help, since a scattered piece need not be forced into a realm. If the check still fails on some worlds, a stronger start for the small realm is the first remedy.
 
@@ -74,4 +82,4 @@ The order after it would be:
 
 ## Decision
 
-Three realms in conflict, modeled on Albion, Midgard and Hibernia, with neutral factions allowed and more realms possible later: decided by Niklas, 2026-12-28 (D-1339). Options and order: open.
+Three realms in conflict, modeled on Albion, Midgard and Hibernia, with neutral factions allowed and more realms possible later: decided by Niklas, 2026-12-28 (D-1339). The historian names the realms and the geography, on an English, a Celtic and a Norse base; races and classes have fixed names (same entry). He leans toward placing the realms at year 0 ("could even"), which the recommendation takes up. The order of the packages is open.

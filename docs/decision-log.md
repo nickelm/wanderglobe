@@ -8406,6 +8406,8 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decision.** Three realms are in conflict in every world, modeled on the original's Albion, Midgard and Hibernia. A history may hold further factions, which are neutral. Each realm starts with a subset of the original's classes (D-1375), and realms and classes may be added later. **Rationale.** Niklas, 2026-12-28: "Three realms in conflict; there may be more neutral factions. But they should be the alb, mid, and hib ones we used to have. Subset of original classes to start. We may introduce new realms and or classes later." It makes D-1368 more exact. D-1378, names of our own on the site, is read as unchanged. How the history forms them is P-073.
 
+**Names** (Niklas, 2026-12-28, later the same day: "Let's let the historian generate names. We will match alb, hib, and mid to the faction that best matches. Could even place at year 0. But we don't have to use the A, H, and M names; just that we have an English, Celtic, and Norse base for the three. Classes and races per realm will keep fixed names, but not the geography."). The historian names the three realms and everything on their map, new in each world. One realm's names rest on English sounds, one on Celtic and one on Norse, and that says which of the three models it follows. Races and classes have the same names in every world.
+
 ### D-1255 · 2026-12-26 · holds · A phone plans no city ahead
 
 **Question** (WP-2.208). The map draws a city from its blocks once the city is planned, and asked for every city as a world opened. Growing five of them added some 450 MiB to the process in Node, and Niklas's iPhone reset at Taunmath before anything was drawn. What gives way on a phone?
