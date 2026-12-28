@@ -35,6 +35,7 @@ export type RefusalReason =
   | 'notLearned'
   | 'noFriend'
   | 'noneFallen'
+  | 'concentration'
   | 'friendFar'
   | 'noShield'
   /** A spell (WP-2.206): short of mana, on the move, or a blow has just broken one off. */
@@ -332,6 +333,8 @@ export function refusalText(r: Refusal, action: CombatAction): string {
       return 'Not learned yet';
     case 'noFriend':
       return 'No friend here';
+    case 'concentration':
+      return 'You can hold no more';
     case 'noneFallen':
       return 'No fallen friend';
     case 'friendFar':

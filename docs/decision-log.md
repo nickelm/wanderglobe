@@ -7776,6 +7776,10 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 Niklas, 2026-12-28: "Raised is a resurrect; different amount of health back depending on level (and with rez sickness unless you use PR or cure rs). You can't heal a downed person." **As built** (WP-2.218), by OpenDAoC's figures: from level 6 on, the blows, spells and heals of one resurrected are worth 30% less for 60 s, and for 30 s after a resurrection with full health. A sign and the friend's line show it. **Question.** Where do Perfect Recovery and the cure live? In the original the first is a realm ability (at once, full health and mana, no sickness, every 30 min), and a healer in a town takes the sickness away for money. **Recommendation.** Perfect Recovery comes with the abilities that fighting other factions earns, which no package has yet; the cure with the healers of settlements. Until then nothing spares one the sickness.
 
+### D-1355 · 2026-12-28 · open · One button for all buffs, until there is a group window
+
+**Question** (WP-2.219). In the original each strengthening spell has a button of its own and goes to the friend one has picked. A helare has eleven of them, beside eight heals. **As built.** One button (0) casts whatever is wanting, one after another: the friend first, then the player, by a fixed order that begins with haste. It stops when nothing is wanting, when the concentration is used up, or when the player moves or presses it again. The haste for the group has a button of its own, since it is for the fight. **Recommendation.** Keep it; the group window (P-070) adds a choice of buffs for each member, as orders to a companion need it too.
+
 ### D-1350 · 2026-12-28 · open · How large a group is
 
 **Question** (P-070). Three, five or eight, the player included? **Recommendation.** Five: a tank, a healer and three others. It is P-027's figure, it leaves room for every plan of P-070, and five frames fit a phone. The proving ground starts with three.

@@ -36,6 +36,8 @@ export interface Healing {
   /** The least and the most it gives each (points); or a share of its healer's full health. */
   points?: readonly [number, number];
   share?: number;
+  /** Its own health: half of what it gives is taken from who gives it (WP-2.219). */
+  own?: true;
 }
 
 /** What a raised friend has of its health, and of its mana and vigor (shares). */
@@ -168,6 +170,27 @@ export const healRange = (rank: number, of: number): readonly [least: number, mo
 ];
 
 const on = ([flat, each]: Line, at: number): number => flat + each * at;
+
+/**
+ * A besvärjare gives a friend its own health, by its rank in _Binding_: twice the share it loses
+ * itself, and never its last point (WP-2.219; OpenDAoC's rule, the maker's figures).
+ */
+export const GIVING = { id: 'giveHealth', name: 'Give health', from: 11, cast: 3 } as const;
+export function givingAt(of: Build): (Omit<Heal, 'id'> & { id: 'giveHealth' }) | null {
+  const level = checkLevel(of.level);
+  const rank = level < LEVELS.classAt || of.class !== 'summoner' ? 0 : (ranksAt(of).binding ?? 0);
+  if (rank < GIVING.from) return null;
+  const { id, name, cast } = GIVING;
+  const share = 2 * (0.006 + 0.004 * rank);
+  return { id, name, cast, mana: Math.round(0.52 * rank), heals: { to: 'one', share, own: true } };
+}
+
+/** And by its rank in _Companion_ it raises the fallen, for the mana a helare pays (D-1348). */
+export const RESTORING = { from: 23, at: { health: 0.1, mana: 0 } } as const;
+export const restores = (of: Build): boolean =>
+  of.class === 'summoner' &&
+  checkLevel(of.level) >= LEVELS.classAt &&
+  (ranksAt(of).companion ?? 0) >= RESTORING.from;
 
 /** The heals one of a class has by its level and its rank in the line. */
 export function healsAt(of: Build): Heal[] {

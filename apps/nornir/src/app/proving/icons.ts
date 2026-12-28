@@ -16,7 +16,9 @@ export type SignId =
   | 'armor'
   | 'ward'
   | 'speed'
-  | 'sick';
+  | 'sick'
+  | 'strong'
+  | 'haste';
 
 /** A sign: its name for who points at it, its color, and its strokes in a square of 24. */
 const SIGNS: Readonly<Record<SignId, { name: string; color: string; path: string }>> = {
@@ -55,6 +57,14 @@ const SIGNS: Readonly<Record<SignId, { name: string; color: string; path: string
     name: 'Resurrection sickness',
     color: '#c5d86d',
     path: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8.5 9.5h.01M15.5 9.5h.01M8 16.5c2-3 6-3 8 0',
+  },
+  // An arrow up, on a line.
+  strong: { name: 'Strengthened', color: '#f2c85a', path: 'M12 18V4M6 10l6-6 6 6M5 21h14' },
+  // A blade, and what trails it.
+  haste: {
+    name: 'Swings faster',
+    color: '#ffd88a',
+    path: 'M20 4L9 15M7 13l4 4M4 20l4-4M3 5h7M3 9h4',
   },
   // A cuirass.
   armor: {
@@ -114,12 +124,17 @@ const left = (s: number): string => (s > 90 ? `${Math.ceil(s / 60)}m` : `${Math.
 /** All that lies on a fighter at `now`, what harms it first. */
 export function signsOn(f: Fighter, now: number): Sign[] {
   const { charmed } = f;
-  const less = charmed.less(now);
   const until = (id: SignId, end: number): Sign[] =>
     end > now ? [{ id, text: left(end - now) }] : [];
   const points = (id: 'strength' | 'dexterity'): Sign[] =>
-    less?.[id] ? [{ id, text: `−${less[id]}` }] : [];
+    now < charmed.curses[id].until ? [{ id, text: `−${charmed.curses[id].points}` }] : [];
+  // What lasts for seconds has its own sign; the rest is counted.
+  const gifts = [...charmed.strengths.held.values()].filter((h) => h.felt);
+  const brief = gifts.find((h) => (h.does.lasts ?? Infinity) < 60);
+  const strong = gifts.length - (brief ? 1 : 0);
   return [
+    ...until('haste', brief?.until ?? 0),
+    ...(strong ? [{ id: 'strong' as const, text: `${strong}` }] : []),
     ...until('stun', f.stunUntil),
     ...(f.slowed(now) ? until('slow', f.slowUntil) : []),
     ...until('bleed', f.wound?.until ?? 0),
