@@ -151,10 +151,7 @@ describe('the paved floor before a face (D-634)', () => {
         // Where no verge runs on past the kerbs (a cutting as wide as the throat), the outer end's
         // kerb runs across the paving, a block like the side kerbs (WP-2.133): a top over the
         // road's middle and an inner face a kerb's width in.
-        const k = Math.max(
-          0.5,
-          Math.min(H - PAVING.kerbWidth, box - PAVING.kerbInside),
-        );
+        const k = Math.max(0.5, Math.min(H - PAVING.kerbWidth, box - PAVING.kerbInside));
         if (k + PAVING.kerbWidth >= H - 1e-3) {
           const prev = stations[stations.length - 2]!.s;
           const K = TUNNEL.pave + PAVING.kerbHeight;
@@ -167,9 +164,9 @@ describe('the paved floor before a face (D-634)', () => {
               tri.q.some(([, u]) => u > 0),
           );
           expect(top.length).toBeGreaterThan(0);
-          const innerS = top.flatMap((tri) => tri.q.map(([s]) => s)).find(
-            (s) => Math.abs(s - outer) > 1e-3,
-          )!;
+          const innerS = top
+            .flatMap((tri) => tri.q.map(([s]) => s))
+            .find((s) => Math.abs(s - outer) > 1e-3)!;
           expect(Math.abs(innerS - outer)).toBeLessThanOrEqual(Math.abs(prev - outer) + 1e-6);
           const face = tris.filter(
             (tri) =>

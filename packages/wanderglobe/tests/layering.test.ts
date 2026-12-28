@@ -143,6 +143,7 @@ describe('layering rules', () => {
   it.each([
     `${N}/src/history/x.ts`,
     `${N}/src/game/director/x.ts`,
+    `${N}/src/game/population/x.ts`,
     `${E}/src/core/x.ts`,
     `${E}/src/world/x.ts`,
   ])('Math.random is banned in %s', async (file) => {

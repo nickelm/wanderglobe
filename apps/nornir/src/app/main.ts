@@ -188,6 +188,8 @@ import { OrientationHud, headingOf, hudModes, pitchOf } from './hud';
 import type { HudSnapshot } from './hud';
 import { PlacesPanel } from './placesPanel';
 import type { PlaceFilter } from './placesPanel';
+import { settleLand } from './worldHistory';
+import { historyKey } from '../history/version';
 import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
 import {
@@ -809,11 +811,15 @@ async function main(): Promise<void> {
     globe.inputEnabled = listening;
   }
 
+  // Whether the world on screen, or being built, is one its history settled: the box, as it was at Generate.
+  let told = false;
   const writeUrl = () => {
     const url = new URL(location.href);
     url.searchParams.set('seed', worldParams.seed);
     url.searchParams.set('gres', String(worldParams.globalResolution));
     url.searchParams.set('mode', viewParams.mode);
+    if (told) url.searchParams.set('history', '1');
+    else url.searchParams.delete('history');
     // A challenge comes back from its slot, not from a place in the URL.
     if (challenge.playing) url.searchParams.set('challenge', '');
     else if (shown) url.searchParams.delete('challenge');
@@ -870,8 +876,13 @@ async function main(): Promise<void> {
   // ---- Saves (./saves.ts, SaveStore, in the world database's `saves` store)
   const saves = new SaveStore();
   /** The world on screen: its key and what built it, once its terrain is ready. */
-  let shown: { key: string; params: PlanetParams; tectonicN: number; globalN: number } | null =
-    null;
+  let shown: {
+    key: string;
+    params: PlanetParams;
+    tectonicN: number;
+    globalN: number;
+    history?: string;
+  } | null = null;
   /** Whether this world has been walked, and where the walk was left for the map. */
   let walked = false;
   let lastPlace: { dir: Vec3d; heading: number; feet: number } | null = null;
@@ -993,6 +1004,7 @@ async function main(): Promise<void> {
         tectonicN: shown.tectonicN,
         globalN: shown.globalN,
         generatorVersion: GENERATOR_VERSION,
+        ...(shown.history ? { history: shown.history } : {}),
       },
       character: { position: [position.x, position.y, position.z], heading: place.heading },
       worldTime: gameTime,
@@ -1067,6 +1079,7 @@ async function main(): Promise<void> {
     worldParams.moistureScale = p.moistureScale;
     worldParams.erosionStrength = p.erosionStrength;
     start.seed = worldParams.seed;
+    start.setHistory(!!sv.world.history);
     gui.refresh();
     await regenerate({ params: p, walk: { dir, at }, save: { id: sv.id, name: sv.name } });
   };
@@ -1188,6 +1201,8 @@ async function main(): Promise<void> {
   onCharacterChange(nameCharacter);
   if (characterIsMade()) nameCharacter();
   start.options.weather = weatherPreset;
+  // The benchmark's paths are laid out on the engine's own towns and roads.
+  start.setHistory(query.get('history') === '1' && !query.has('bench'));
   if (query.has('tod')) start.options.timeOfDay = Number(query.get('tod'));
   const help = document.createElement('div');
   help.className = 'wg-panel wg-help';
@@ -1486,7 +1501,9 @@ async function main(): Promise<void> {
       erosionStrength: worldParams.erosionStrength,
     };
     const resolution = worldParams.resolution;
-    const key = worldKey(params, resolution, worldParams.globalResolution);
+    told = start.options.history;
+    const history = told ? historyKey() : undefined;
+    const key = worldKey(params, resolution, worldParams.globalResolution, undefined, history);
     globe.terrainReady = false;
     heights = null;
     walk.close();
@@ -1641,7 +1658,7 @@ async function main(): Promise<void> {
           (rivers.kernels === 'guarded' ? '' : `, ${rivers.kernels} kernels`)
         : '';
       start.setStatus(`World ${worldParams.seed} is ready${mark}. Click the map, then Walk here.`);
-      shown = { key: w.key, params, tectonicN: w.tectonicN, globalN: w.globalN };
+      shown = { key: w.key, params, tectonicN: w.tectonicN, globalN: w.globalN, history };
       challenge.open(w, params.seed);
       void saves
         .load(slotOf(w.key))
@@ -1680,6 +1697,18 @@ async function main(): Promise<void> {
         worldgen,
         switches,
         label: `World ${worldParams.seed}`,
+        history: history
+          ? {
+              key: history,
+              settle: (land) =>
+                settleLand(land, {
+                  // The coarse pass has reached 0.85 of its bar when the land is known.
+                  progress: (f, year) =>
+                    status(`its history: year ${year}`, 0.85 + 0.15 * f, 0, 'its history'),
+                  cancelled: () => token !== generation,
+                }),
+            }
+          : undefined,
         cancelled: () => token !== generation,
         onStep: (step) => {
           if (token === generation) visit.reach(step, String(params.seed), key);

@@ -1,11 +1,11 @@
 # P-053: The naming system
 
-Status: in build order (P-053.1 to P-053.7, the start of phase 3)
+Status: in build order (P-053.1 to P-053.6 built with WP-3.5, 2026-12-28; P-053.7 open)
 Date: 2026-12-23
 Origin: Niklas, 2026-12-23; expands P-013 (D-062)
 Phase: 3, first, before the historian's culture layer; read by phases 4 to 9
 
-Niklas named the path `docs/proposals/naming.md`. The proposal changes the game, so it lives in Nornir's `docs/proposals/` (D-681) and keeps the file name he gave it, as P-048 and P-049 do. Decisions D-972 to D-992 record its parts: D-972 to D-978 are Niklas's brief, D-979 to D-992 the recommendations he accepted the same day. Nothing here is built. Every number is a starting value for tuning.
+Niklas named the path `docs/proposals/naming.md`. The proposal changes the game, so it lives in Nornir's `docs/proposals/` (D-681) and keeps the file name he gave it, as P-048 and P-049 do. Decisions D-972 to D-992 record its parts: D-972 to D-978 are Niklas's brief, D-979 to D-992 the recommendations he accepted the same day. What was built and where it differs is in `docs/history/names.md`. Every number is a starting value for tuning.
 
 ## Question
 

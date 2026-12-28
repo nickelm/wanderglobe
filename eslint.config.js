@@ -307,6 +307,28 @@ export default tseslint.config(
     },
   },
   {
+    // The naming system: words from a seed, for history now and the director later. It knows neither.
+    files: [`${GAME}/src/naming/**`],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: GRAPHICS_PACKAGES,
+          patterns: [
+            RENDER_APP,
+            WORLD_THROUGH_CONTRACT,
+            NO_ENGINE_PATHS,
+            {
+              group: [...layer('workers'), ...layer('game'), ...layer('history')],
+              message: 'The naming system sits below the history simulation and the game.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-properties': NO_MATH_RANDOM,
+    },
+  },
+  {
     // The history simulation: a deterministic, headless stage between the world and the game.
     files: [`${GAME}/src/history/**`],
     rules: {
@@ -351,8 +373,9 @@ export default tseslint.config(
     },
   },
   {
-    // The director is a deterministic stage of the world; the rest of the game may roll freely.
-    files: [`${GAME}/src/game/director/**`],
+    // The director is a deterministic stage of the world, and the population must give the same heroes for
+    // the same game (P-027, section 14); the rest of the game may roll freely.
+    files: [`${GAME}/src/game/director/**`, `${GAME}/src/game/population/**`],
     rules: { 'no-restricted-properties': NO_MATH_RANDOM },
   },
   {

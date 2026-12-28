@@ -2,10 +2,11 @@
  * The names of items (P-051). The rarity sets the pattern: a common piece is named by its state
  * and stuff ("Worn Leather Gloves"), a legendary one has a name of its own and an epithet.
  *
- * Proper names come from a `NameSource`, which a culture's word lists will implement once the
- * history simulation writes them. Until then `phonemeNameSource` invents a tongue per id. The
- * engine's own name generator is not among the entries the game may import, hence a small one
- * here. Every name is invented; none is taken from a place, a language or another game.
+ * Proper names come from a `NameSource`. Where there is a history, `historyNameSource`
+ * (`historyNames.ts`) gives those of its people: a rare piece is of a place of theirs, an epic one
+ * was somebody's, and a legendary one is an heirloom they tell of (P-053). `phonemeNameSource`
+ * stands in where there is none, as in the proving ground and the gallery. Every name is invented;
+ * none is taken from a place, a language or another game.
  */
 import { rng } from '@nickelm/wanderglobe/core';
 import type { Rng, WorldSeed } from '@nickelm/wanderglobe/core';
@@ -20,6 +21,12 @@ export interface NameSource {
   proper(r: Rng): string;
   /** What a famed item is called after its name: "the Lantern of Long Roads". */
   epithet(r: Rng): string;
+  /** A place a piece is from; `proper` without it. */
+  place?(r: Rng): string;
+  /** Someone a piece belonged to; `proper` without it. */
+  owner?(r: Rng): string;
+  /** A famed piece in full, its name and what is told of it; `proper` and `epithet` without it. */
+  famed?(r: Rng): string;
 }
 
 const words = (s: string): readonly string[] => s.split(' ');
@@ -211,9 +218,14 @@ export function itemName(r: Rng, piece: NamedPiece, names: NameSource): string {
         noun,
       );
     case 'rare':
-      return join(words.pick(said(RARE_WORDS, stuff)), noun, 'of', names.proper(r.fork('proper')));
+      return join(
+        words.pick(said(RARE_WORDS, stuff)),
+        noun,
+        'of',
+        names.place?.(r.fork('proper')) ?? names.proper(r.fork('proper')),
+      );
     case 'epic': {
-      const owner = names.proper(r.fork('proper'));
+      const owner = names.owner?.(r.fork('proper')) ?? names.proper(r.fork('proper'));
       return join(
         `${owner}${owner.endsWith('s') ? '’' : '’s'}`,
         words.pick([...said(RARE_WORDS, stuff), primary?.label ?? '']),
@@ -221,6 +233,9 @@ export function itemName(r: Rng, piece: NamedPiece, names: NameSource): string {
       );
     }
     case 'legendary':
-      return `${names.proper(r.fork('proper'))}, ${names.epithet(r.fork('epithet'))}`;
+      return (
+        names.famed?.(r.fork('proper')) ??
+        `${names.proper(r.fork('proper'))}, ${names.epithet(r.fork('epithet'))}`
+      );
   }
 }

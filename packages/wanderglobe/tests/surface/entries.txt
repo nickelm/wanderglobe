@@ -11,16 +11,21 @@
   DEFAULT_PLANET_PARAMS
   type FoundingKind
   GENERATOR_VERSION
+  type GivenCulture
+  type GivenSettlements
   GroundLayers
   HeightService
   LayeredGround
   NO_INTERIORS
   type PastEvent
   type PastEventKind
+  type PhysicalWorld
   type PlanetParams
   RockKind
   type SettlementPast
+  type StyleName
   Vec3d
+  type WorldGiven
   type WorldGraph
   type WorldGraphInput
   buildWorld
@@ -163,6 +168,7 @@
   type PlanetParams
   RiverIndex
   type SettleInput
+  type SettleLand
   type StageTiming
   type StoredWorld
   type Summit

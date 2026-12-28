@@ -76,10 +76,7 @@ describe('boreHold', () => {
     const fading = boreHoldRaise(seg, id, across(r0 + BORE_HOLD.fade * 0.4), under, R);
     expect(fading).toBeGreaterThan(under + 1);
     expect(fading).toBeLessThan(cap - 5);
-    expect(boreHoldRaise(seg, id, across(r0 + BORE_HOLD.fade + 5), under, R)).toBeCloseTo(
-      under,
-      6,
-    );
+    expect(boreHoldRaise(seg, id, across(r0 + BORE_HOLD.fade + 5), under, R)).toBeCloseTo(under, 6);
   });
 
   it("ramps in from each mouth's face", () => {

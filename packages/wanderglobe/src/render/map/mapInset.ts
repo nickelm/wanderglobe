@@ -13,13 +13,7 @@
  * three's output conversion, which encodes sRGB exactly as the map view's own
  * frames do.
  */
-import {
-  NoBlending,
-  NoToneMapping,
-  NodeMaterial,
-  QuadMesh,
-  RenderTarget,
-} from 'three/webgpu';
+import { NoBlending, NoToneMapping, NodeMaterial, QuadMesh, RenderTarget } from 'three/webgpu';
 import type { WebGPURenderer } from 'three/webgpu';
 import { texture, uv } from 'three/tsl';
 import type { WorldMapScene } from './mapScene';

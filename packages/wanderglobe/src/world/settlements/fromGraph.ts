@@ -6,7 +6,7 @@
 import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import type { RiverSegments } from '../riverIndex';
-import { roadStart, SETTLEMENT_PILES, SETTLEMENT_PORT, URBAN_VERTICES } from '../graph/graph';
+import { SETTLEMENT_PILES, SETTLEMENT_PORT, URBAN_VERTICES } from '../graph/graph';
 import { builtUpRadius } from '../graph/urban';
 import type { WorldGraph } from '../graph/graph';
 import { SettlementFrame } from './frame';
@@ -14,7 +14,7 @@ import { earthenAt } from './grown/dryLands';
 import { PILE_REACH } from './grown/piles/sites';
 import { simplify } from './geom';
 import { specialtiesOf } from './specialties';
-import { styleFor, styleRegions } from './styles';
+import { settlementStyles } from './styles';
 import { tierOf } from './tiers';
 import type { SettlementInput } from './types';
 
@@ -49,15 +49,6 @@ export interface SettlementWorld {
   roads: { points: Float64Array; roadClass: number }[];
 }
 
-/** The style of every settlement, by the biomes they stand in. */
-function stylesOf(graph: WorldGraph, biomes: Uint8Array): Uint8Array {
-  const s = graph.settlements;
-  const regions = styleRegions(s.node, s.population, s.points, roadStart(s));
-  return biomes.map((biome, i) =>
-    styleFor(graph.nodes[s.node[i]!]?.flavor ?? 4, regions[i]!, biome),
-  );
-}
-
 /** Which settlements build in earth (`earthenAt`), by the coarse world's maps. */
 export function earthenSettlements(
   graph: WorldGraph,
@@ -65,7 +56,7 @@ export function earthenSettlements(
 ): (i: number) => boolean {
   const { cells } = graph.settlements;
   const biomes = Uint8Array.from(cells, (c) => maps.biome[c] ?? 0);
-  const styles = stylesOf(graph, biomes);
+  const styles = settlementStyles(graph, (i) => biomes[i]!);
   return (i) => earthenAt(styles[i]!, biomes[i]!, maps.moisture[cells[i]!] ?? 1);
 }
 
@@ -85,7 +76,7 @@ export function settlementWorld(
   const n = s.cells.length;
   const biomes = new Uint8Array(n);
   for (let i = 0; i < n; i++) biomes[i] = biomeOf(i);
-  const styles = stylesOf(graph, biomes);
+  const styles = settlementStyles(graph, (i) => biomes[i]!);
   const roadLines =
     roads ??
     Array.from({ length: graph.roads.count }, (_, k) => ({

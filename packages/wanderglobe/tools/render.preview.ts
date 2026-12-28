@@ -317,7 +317,7 @@ import type { VolumetricQuality } from '../src/render/world/clouds/volumetrics';
 import { encodePng } from './png';
 import { ImageChecks } from './bench/imageChecks';
 import { composeSheet } from './sheet';
-import { previewWorld } from './previewWorld';
+import { previewGiven, previewWorld } from './previewWorld';
 import { makeDepthPass } from './artloop/depth';
 import { buildWorld } from '../src/world/worldBuild';
 import {
@@ -3234,12 +3234,12 @@ it('renders preview views', { timeout }, async () => {
   );
 
   // The coarse pass first: the graph the scene draws its roads and settlements from.
-  const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
+  const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed }, { given: previewGiven });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const { world, global } = await previewWorld(gpu, params, tres, gres, built.graph);
   // The named relief on the final world, as the app finds it (WP-2.87); the peaks' tops are read
   // from the tiles where a view needs them (the map, the places).
-  finalReliefOf(built.graph, global, params);
+  finalReliefOf(built.graph, global, params, previewGiven);
   // TRAILS=place: the trails up the peaks near a settlement (its name, or lat,lon), and the roads
   // round it where ALIGNMENTS names none (tools/trailsNear.ts, WP-2.124a).
   const near = process.env.TRAILS ? await trailsAt(String(seed), process.env.TRAILS) : null;

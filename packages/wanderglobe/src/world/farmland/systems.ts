@@ -27,9 +27,9 @@ import type { WorldSeed } from '../../core/rng';
 import { Vec3d } from '../../core/vec3d';
 import { Biome } from '../biomes';
 import type { WorldGraph } from '../graph/graph';
-import { roadStart, SETTLEMENT_RIVER } from '../graph/graph';
+import { SETTLEMENT_RIVER } from '../graph/graph';
 import { Rock, rockOf } from '../lithology';
-import { styleFor, styleRegions } from '../settlements/styles';
+import { settlementStyles } from '../settlements/styles';
 import { Style } from '../settlements/types';
 
 /** The field systems of P-039's table. */
@@ -301,14 +301,12 @@ export function settlementFields(
     boundary: new Uint8Array(count),
     style: new Uint8Array(count),
   };
-  const regions = styleRegions(s.node, s.population, s.points, roadStart(s));
+  const styles = settlementStyles(graph, (i) => maps.biome[s.cells[i]!] ?? 0);
   const r = rng(seed, 'field-systems');
   const p = new Vec3d();
   for (let i = 0; i < count; i++) {
     const draw = r.nextFloat();
-    const biome = maps.biome[s.cells[i]!] ?? 0;
-    const flavor = graph.nodes[s.node[i]!]?.flavor ?? 4;
-    const style = styleFor(flavor, regions[i]!, biome);
+    const style = styles[i]! as Style;
     const t = TRADITIONS[style];
     p.set(s.points[i * 3]!, s.points[i * 3 + 1]!, s.points[i * 3 + 2]!);
     const g = settlementGround(maps, p, radius, (s.flags[i]! & SETTLEMENT_RIVER) !== 0);

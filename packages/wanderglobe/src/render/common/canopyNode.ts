@@ -300,7 +300,9 @@ export function forestCoverNode(p: V3, forest0: F, slope: F, seed: U, steepCut =
     .mul(CLEARING.dense - CLEARING.sparse)
     .add(CLEARING.sparse);
   const gap = smoothstep(t0, t0.add(CLEARING.width), n);
-  const steep = steepCut ? smoothstep(STEEP.from, STEEP.to, slope.add(n.mul(STEEP.spots))) : float(0);
+  const steep = steepCut
+    ? smoothstep(STEEP.from, STEEP.to, slope.add(n.mul(STEEP.spots)))
+    : float(0);
   return max(forest.mul(float(1).sub(steep)).sub(gap.mul(CLEARING.depth)), 0).mul(
     select(forest0.greaterThan(0), float(1), float(0)),
   ) as F;

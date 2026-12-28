@@ -24,8 +24,7 @@ function seam(
   const step = (j: number) => {
     let sum = 0;
     for (let i = 0; i < m; i++)
-      for (let c = 0; c < channels; c++)
-        sum += Math.abs(at(i, j, 0, c) - at(i, (j + 1) % n, 0, c));
+      for (let c = 0; c < channels; c++) sum += Math.abs(at(i, j, 0, c) - at(i, (j + 1) % n, 0, c));
     return sum;
   };
   let inside = 0;

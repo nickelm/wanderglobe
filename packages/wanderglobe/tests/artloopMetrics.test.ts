@@ -157,13 +157,8 @@ describe('the band metrics', () => {
         const v = x < width / 2 ? 20 : 220;
         rgb[i] = rgb[i + 1] = rgb[i + 2] = v;
       }
-    const flat = measure(
-      new Uint8Array(rgb.length).fill(20),
-      depth,
-      sky,
-      width,
-      height,
-    ).metrics.bands.near!;
+    const flat = measure(new Uint8Array(rgb.length).fill(20), depth, sky, width, height).metrics
+      .bands.near!;
     const seam = measure(rgb, depth, sky, width, height).metrics.bands.near!;
     expect(flat.edge.gradientEnergy).toBeCloseTo(0, 5);
     expect(flat.edge.laplacianVariance).toBeCloseTo(0, 5);
@@ -239,7 +234,7 @@ describe('the band metrics', () => {
     expect(m.chromaSlope).toBeCloseTo(slope, 4);
     expect(slope).toBeLessThan(0);
     const wrap = (d: number) =>
-      ((d + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+      ((((d + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
     const hue = (c: [number, number, number]) => hueOf(byteToOklab(...c));
     expect(m.hueShift['near-middle']).toBeCloseTo(wrap(hue(rows[1]![1]) - hue(rows[0]![1])), 3);
     expect(m.hueShift['middle-far']).toBeCloseTo(wrap(hue(rows[2]![1]) - hue(rows[1]![1])), 3);

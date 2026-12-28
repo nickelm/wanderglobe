@@ -27,6 +27,11 @@ describe('worldKey', () => {
     expect(worldKey({ ...p, seed: 'x' }, 256, 1024)).not.toBe(k);
     expect(worldKey(p, 128, 1024)).not.toBe(k);
     expect(worldKey(p, 256, 2048)).not.toBe(k);
+    // A history of its own gives a world of its own; none leaves the key as it was (P-059).
+    expect(worldKey(p, 256, 1024, undefined, undefined)).toBe(k);
+    const told = worldKey(p, 256, 1024, undefined, 'saga-1');
+    expect(told).not.toBe(k);
+    expect(worldKey(p, 256, 1024, undefined, 'saga-2')).not.toBe(told);
     expect(k.startsWith(`${p.seed}-`)).toBe(true);
   });
 });

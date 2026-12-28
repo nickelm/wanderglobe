@@ -70,7 +70,7 @@ At each connecting point, on the inner edge of the borderland, the director plac
 
 ### 6. Shard forts
 
-A shard that a faction holds within its borderlands, or within a few zones of a border, sits in a fort (D-215). The fort's state (holder, garrison, walls) lives in the live record (P-027, package 3). Hostile factions raid it: in the field, as P-027's fortress fall (pressure against defense over ticks); at full fidelity, when the player's heroes join the attack or the defense. Holding the fort gives the holder's school a bonus (+10% recommended) on top of P-030's field and resonance, inside their combined cap; losing it takes the bonus away. A fort that changes hands is a world event, and the news reaches the player: "The Ember Covenant took the Glass Fort; fire burns hotter in the Covenant's hands."
+A shard that a faction holds within its borderlands, or within a few zones of a border, sits in a fort (D-215). The fort's state (holder, garrison, walls) lives in the live record (P-027, package 3). Hostile factions raid it: in the field, as P-027's fortress fall (pressure against defense over ticks); at full fidelity, when the player's heroes join the attack or the defense. Holding the fort strengthens the damage of all the holder's adventurers, as a relic does (D-1331); losing it takes that away. A fort that changes hands is a world event, and the news reaches the player: "The Ember Covenant took the Glass Fort; fire burns hotter in the Covenant's hands."
 
 ### 7. Conflicting quests
 
@@ -100,7 +100,7 @@ Numbered here; each takes a `WP-<phase>.<n>` id when its phase opens (D-157).
 
 **Phase 9, The sundered god**
 
-6. **Shard forts.** Forts round shards near borders, their state in the live record, raids in the field and at full fidelity, the school bonus. _Needs:_ package 4, P-030 package 4, P-027 packages 13 and 19. _Done when:_ in a soak of a simulated year, forts change hands as world events, the holder's school bonus follows, and the news reports each change.
+6. **Shard forts.** Forts round shards near borders, their state in the live record, raids in the field and at full fidelity, the relic's bonus. _Needs:_ package 4, P-027 packages 13 and 19. _Done when:_ in a soak of a simulated year, forts change hands as world events, the holder's bonus follows, and the news reports each change.
 
 ## Open questions
 

@@ -3,8 +3,10 @@
  * and transfers the resulting typed arrays without copying. To cancel a
  * run, the main thread terminates the worker.
  */
-import { buildWorld, graphWorld, graphWorldBuffers } from '../world/worldBuild';
-import { COARSE_RESOLUTION } from '../world/coarsePass';
+import { graphWorld, graphWorldBuffers } from '../world/worldBuild';
+import { COARSE_RESOLUTION, coarseGraph, coarseLand } from '../world/coarsePass';
+import type { CoarseStart } from '../world/coarsePass';
+import type { WorldGiven } from '../world/graph/given';
 import { finishWorld } from '../world/finishWorld';
 import type { FinishResult } from '../world/finishWorld';
 import { generateWorld, worldBuffers } from '../world/pipeline';
@@ -12,12 +14,41 @@ import { geologyBuffers } from '../world/geology/record';
 import { RockFunction } from '../world/geology/rockAt';
 import { buildRockMap, rockMapBuffers } from '../world/geology/rockMap';
 import { riverBuffers } from '../world/rivers';
-import type { FromWorldgenWorker, ToWorldgenWorker } from './worldgenProtocol';
+import type { FromWorldgenWorker, GenerateRequest, ToWorldgenWorker } from './worldgenProtocol';
 
 const ctx = self as unknown as {
   onmessage: ((e: MessageEvent<ToWorldgenWorker>) => void) | null;
   postMessage(message: FromWorldgenWorker, transfer?: Transferable[]): void;
 };
+
+/** The run that waits for what the land's peoples made of it: its first half, and when that ended. */
+let waiting: { request: GenerateRequest; start: CoarseStart; ms: number } | null = null;
+
+const progressOf = (id: number) => (stage: string, fraction: number) =>
+  ctx.postMessage({ type: 'progress', id, stage, fraction });
+
+/** The coarse pass's second half, and the displayed tectonic world at the requested resolution. */
+function complete(
+  request: GenerateRequest,
+  start: CoarseStart,
+  landMs: number,
+  given?: WorldGiven,
+) {
+  const { id, params, resolution } = request;
+  const t0 = performance.now();
+  const map = graphWorld({ ...coarseGraph(start, given), seed: params.seed });
+  map.timings.push({ stage: 'coarse pass total', ms: landMs + performance.now() - t0 });
+  const world =
+    resolution === COARSE_RESOLUTION
+      ? start.land.world
+      : generateWorld(params, { resolution, onProgress: progressOf(id) });
+  const transfer = new Set<ArrayBuffer>([
+    ...worldBuffers(world.maps),
+    ...graphWorldBuffers(map),
+    ...(world.info.geology ? geologyBuffers(world.info.geology) : []),
+  ]);
+  ctx.postMessage({ type: 'result', id, maps: world.maps, info: world.info, map }, [...transfer]);
+}
 
 ctx.onmessage = (e) => {
   const msg = e.data;
@@ -41,26 +72,22 @@ ctx.onmessage = (e) => {
   }
 
   try {
-    const progress = (stage: string, fraction: number) =>
-      ctx.postMessage({ type: 'progress', id: msg.id, stage, fraction });
+    if (msg.type === 'given') {
+      const run = waiting;
+      waiting = null;
+      if (run?.request.id === msg.id) complete(run.request, run.start, run.ms, msg.given);
+      return;
+    }
     // The coarse pass: the pipeline on the coarse grid, then the world graph.
     const t0 = performance.now();
-    const built = buildWorld(msg.params, { resolution: COARSE_RESOLUTION, onProgress: progress });
-    const map = graphWorld(built);
-    map.timings.push({ stage: 'coarse pass total', ms: performance.now() - t0 });
-    // The displayed tectonic world at the requested resolution.
-    const world =
-      msg.resolution === COARSE_RESOLUTION
-        ? built.world
-        : generateWorld(msg.params, { resolution: msg.resolution, onProgress: progress });
-    const transfer = new Set<ArrayBuffer>([
-      ...worldBuffers(world.maps),
-      ...graphWorldBuffers(map),
-      ...(world.info.geology ? geologyBuffers(world.info.geology) : []),
-    ]);
-    ctx.postMessage({ type: 'result', id: msg.id, maps: world.maps, info: world.info, map }, [
-      ...transfer,
-    ]);
+    const start = coarseLand(msg.params, {
+      resolution: COARSE_RESOLUTION,
+      onProgress: progressOf(msg.id),
+    });
+    const ms = performance.now() - t0;
+    if (!msg.settled) return complete(msg, start, ms);
+    waiting = { request: msg, start, ms };
+    ctx.postMessage({ type: 'land', id: msg.id, land: start.land });
   } catch (err) {
     ctx.postMessage({ type: 'error', id: msg.id, message: String(err) });
   }

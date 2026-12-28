@@ -449,7 +449,7 @@ Numbered as packages here; each takes a `WP-<phase>.<n>` id when its phase opens
 
 2. **Factions round the shards.** The derivation of section 6 as P-031 revises it (D-205, D-218): blocs nucleated round the shards, names, capitals, sanctuaries, attitudes, territories; needs the shards placed (P-030, package 2); P-031 holds this package as its package 1; in the record's public face; a map overlay. _Done when:_ on ten seeds every world has 3–5 factions, each with a capital, at least 15% of the population and a start-zone candidate.
 3. **The live record and deeds.** The history record accepts events appended during play, deeds with claimants, and world-state edits through the graph (settlement states, zone control, camps, graves), saved incrementally. _Done when:_ a scripted fortress fall changes the settlement's state in the world view and the map, survives a reload and appears in the record as a claimable deed.
-4. **The field at world scale.** The prototype's field over the whole world, the historian's tick during play, the warm-up, the world-level effects (control, camps, losses, spell use for P-030's resonance; the shards race waits for phase 9). _Done when:_ a simulated year at world scale passes package 1's checks within the budgets.
+4. **The field at world scale.** The prototype's field over the whole world, the historian's tick during play, the warm-up, the world-level effects (control, camps, losses; the shards race waits for phase 9). _Done when:_ a simulated year at world scale passes package 1's checks within the budgets.
 
 **Phase 4, Director and zones**
 

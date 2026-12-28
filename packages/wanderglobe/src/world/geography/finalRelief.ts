@@ -29,6 +29,7 @@
  *
  * Deterministic: no randomness but the names' stream; ties break by cell index.
  */
+import * as exact from '../../core/exact';
 import { CubeGrid } from '../../core/cubeGrid';
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
@@ -41,6 +42,8 @@ import type { SightTiles, Summit } from '../geology/landformSites';
 import { FEATURE_LAYER, FeatureKind } from '../graph/graph';
 import type { FeatureLayer, FeatureList, WorldGraph } from '../graph/graph';
 import { featureName } from '../names';
+import type { WorldGiven } from '../graph/given';
+import { CountryNames } from '../names/country';
 import { LAND_FLAVORS } from '../names/flavors';
 import { Toponymy } from '../names/toponymy';
 import { FeatureBuilder } from './builder';
@@ -79,6 +82,8 @@ export interface FinalReliefInput {
   seed: WorldSeed;
   /** The coarse grid, if the caller has one. */
   grid?: CubeGrid;
+  /** What the world was given (P-059): its names for the relief. */
+  given?: WorldGiven;
 }
 
 /** The final grid summarized on the coarse grid, and each coarse cell's highest global cell. */
@@ -209,8 +214,9 @@ export function applyFinalRelief(input: FinalReliefInput): FinalRelief {
   for (let i = 0; i < before.count; i++)
     if (FINAL_RELIEF_KINDS.includes(before.kind[i] as FeatureKind)) replaced++;
   const relief = fb.pack();
+  const known = input.given && knownRelief(before, input.given);
   const offset = replaceRelief(graph, relief);
-  nameRelief(graph, offset, input.seed);
+  nameRelief(graph, offset, input.seed, input.given, known);
   lap('swap and names');
   const peaks: { feature: number; cell: number }[] = [];
   let p = 0;
@@ -313,14 +319,72 @@ export function replaceRelief(graph: WorldGraph, relief: FeatureList): number {
   return offset;
 }
 
+/** A height of the coarse pass that its people have a name for. */
+interface KnownRelief {
+  kind: number;
+  name: string;
+  at: Vec3d;
+}
+
+/** How far the erosion may have moved a height that still bears its name (m). */
+const RECOGNIZED = 40e3;
+
+function knownRelief(f: FeatureList, given: WorldGiven): KnownRelief[] {
+  const out: KnownRelief[] = [];
+  given.featureNames?.forEach((name, i) => {
+    if (name && FINAL_RELIEF_KINDS.includes(f.kind[i] as FeatureKind))
+      out.push({
+        kind: f.kind[i]!,
+        name,
+        at: new Vec3d(f.anchor[i * 3]!, f.anchor[i * 3 + 1]!, f.anchor[i * 3 + 2]!),
+      });
+  });
+  return out;
+}
+
+/** Gives each known name to the nearest feature of its kind from `offset` on, if one is near. */
+function recognize(
+  f: FeatureList,
+  offset: number,
+  known: readonly KnownRelief[],
+  radius: number,
+): void {
+  const least = exact.cos(RECOGNIZED / radius);
+  const pairs: { dot: number; k: number; i: number }[] = [];
+  known.forEach(({ kind, at }, k) => {
+    for (let i = offset; i < f.count; i++) {
+      if (f.kind[i] !== kind) continue;
+      const dot =
+        at.x * f.anchor[i * 3]! + at.y * f.anchor[i * 3 + 1]! + at.z * f.anchor[i * 3 + 2]!;
+      if (dot >= least) pairs.push({ dot, k, i });
+    }
+  });
+  pairs.sort((a, b) => b.dot - a.dot || a.k - b.k || a.i - b.i);
+  const used = new Set<number>();
+  for (const { k, i } of pairs) {
+    if (used.has(k) || f.names[i]) continue;
+    used.add(k);
+    f.names[i] = known[k]!.name;
+  }
+}
+
 /**
  * Names the relief features from `offset` on: `rng(seed, "names").fork("relief")` in id order,
- * in the flavor of each one's region, never a name the graph already holds.
+ * in the flavor of each one's region, never a name the graph already holds. In a given world the
+ * heights its peoples knew before the erosion (`known`) keep their names, and the others are called
+ * after the country they lie in (`CountryNames`).
  */
-export function nameRelief(graph: WorldGraph, offset: number, seed: WorldSeed): void {
+export function nameRelief(
+  graph: WorldGraph,
+  offset: number,
+  seed: WorldSeed,
+  given?: WorldGiven,
+  known: readonly KnownRelief[] = [],
+): void {
   const f = graph.features;
+  recognize(f, offset, known, graph.radius);
   const taken = new Set<string>([
-    ...f.names.slice(0, offset),
+    ...f.names,
     ...graph.settlements.names,
     ...graph.routes.names,
     ...graph.bridges.names,
@@ -329,7 +393,10 @@ export function nameRelief(graph: WorldGraph, offset: number, seed: WorldSeed): 
   const t = new Toponymy(rng(seed, 'names').fork('relief'));
   const flavorOf = (region: number) =>
     region >= 0 ? (graph.nodes[region]?.flavor ?? LAND_FLAVORS[0]!) : LAND_FLAVORS[0]!;
+  const country = given?.cultures && new CountryNames(given, graph);
   for (let i = offset; i < f.count; i++) {
+    if (f.names[i]) continue;
+    country?.serve(t, f.anchor, i * 3);
     const info = { size: f.size[i]!, measure: f.measure[i]!, parent: f.parent[i]! };
     let name = featureName(t, f.kind[i] as FeatureKind, flavorOf(f.region[i]!), info);
     while (taken.has(name))
@@ -390,6 +457,7 @@ export function finalReliefOf(
     finish: { display: { valleyFloor?: Float32Array } };
   },
   params: { reliefScale: number; radius: number; seed: WorldSeed },
+  given?: WorldGiven,
 ): FinalRelief {
   return applyFinalRelief({
     graph,
@@ -400,6 +468,7 @@ export function finalReliefOf(
     reliefScale: params.reliefScale,
     radius: params.radius,
     seed: params.seed,
+    given,
   });
 }
 

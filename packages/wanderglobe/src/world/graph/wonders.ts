@@ -17,7 +17,10 @@ const SPACING = 120e3;
 /** At most this many wonders of one kind. */
 const PER_KIND = 2;
 
-export function selectWonders(graph: WorldGraph, seed: WorldSeed): number[] {
+export function selectWonders(
+  graph: Pick<WorldGraph, 'features' | 'radius'>,
+  seed: WorldSeed,
+): number[] {
   const f = graph.features;
   const ids: number[] = [];
   for (let i = 0; i < f.count; i++) if (f.kind[i] === FeatureKind.Wonder) ids.push(i);

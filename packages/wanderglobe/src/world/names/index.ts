@@ -25,6 +25,8 @@ import {
   WonderKind,
 } from '../graph/graph';
 import type { BridgeList, SettlementList, WorldGraph } from '../graph/graph';
+import type { WorldGiven } from '../graph/given';
+import { CountryNames } from './country';
 import { ISLAND_FLAVOR, LAND_FLAVORS } from './flavors';
 import { Toponymy } from './toponymy';
 
@@ -226,8 +228,47 @@ export function nameArches(
   });
 }
 
-/** Names features, settlements, corridors and pass and coast roads in place. */
-export function nameWorld(graph: WorldGraph, seed: WorldSeed): void {
+/** Two hamlets of one name lie at least this far apart, where the list allows it (m). */
+export const NAMESAKE_RANGE = 15e3;
+
+/**
+ * Names for a culture's hamlets, in the order given; those borne already are passed over. A list
+ * that runs out begins again, since hamlets far apart may well be called the same: the next name
+ * that no one within `NAMESAKE_RANGE` bears, or else the one whose nearest bearer is farthest.
+ */
+function folkNames(
+  names: readonly string[],
+  taken: ReadonlySet<string>,
+  radius: number,
+): (p: Float64Array, i: number) => string | undefined {
+  const free = names.filter((name) => !taken.has(name));
+  const borne: number[][] = free.map(() => []);
+  const range = NAMESAKE_RANGE / radius;
+  let k = 0;
+  return (p, i) => {
+    let best = -1;
+    let far = -1;
+    for (let tries = 0; tries < free.length && far < range * range; tries++) {
+      const at = k++ % free.length;
+      let near = 4;
+      for (const j of borne[at]!) {
+        const dx = p[i * 3]! - p[j * 3]!;
+        const dy = p[i * 3 + 1]! - p[j * 3 + 1]!;
+        const dz = p[i * 3 + 2]! - p[j * 3 + 2]!;
+        near = Math.min(near, dx * dx + dy * dy + dz * dz);
+      }
+      if (near > far) [best, far] = [at, near];
+    }
+    borne[best]?.push(i);
+    return free[best];
+  };
+}
+
+/**
+ * Names features, settlements, corridors and pass and coast roads in place. What was given its
+ * name (`WorldGiven`) keeps it; the rest draws from its stream as without.
+ */
+export function nameWorld(graph: WorldGraph, seed: WorldSeed, given: WorldGiven = {}): void {
   const flavors = assignFlavors(graph, seed);
   graph.nodes.forEach((n, id) => (n.flavor = flavors[id]!));
   const flavorOf = (region: number) => (region >= 0 ? flavors[region]! : LAND_FLAVORS[0]!);
@@ -246,15 +287,47 @@ export function nameWorld(graph: WorldGraph, seed: WorldSeed): void {
   }
   // Natural wonders from their own stream, so the others keep their names.
   const tw = new Toponymy(base.fork('wonders'));
+  for (let i = 0; i < f.count; i++)
+    if (f.kind[i] === FeatureKind.Wonder)
+      f.names[i] = wonderName(tw, f.measure[i] as WonderKind, flavorOf(f.region[i]!));
+  // Someone's name for it stands; else it is called after the country it lies in, where its people
+  // have names left. What the engine named is named anew if someone uses that name elsewhere.
+  const said = new Set(given.featureNames?.filter((name): name is string => !!name));
+  const country =
+    given.cultures &&
+    new CountryNames(given, { ...graph, features: { ...f, names: [...f.names, ...said] } });
   for (let i = 0; i < f.count; i++) {
-    if (f.kind[i] !== FeatureKind.Wonder) continue;
-    f.names[i] = wonderName(tw, f.measure[i] as WonderKind, flavorOf(f.region[i]!));
+    const own = given.featureNames?.[i];
+    if (own) {
+      f.names[i] = own;
+      continue;
+    }
+    const wonder = f.kind[i] === FeatureKind.Wonder;
+    const t = wonder ? tw : tf;
+    const served = country?.serve(t, f.anchor, i * 3);
+    for (let again = served || said.has(f.names[i]!); again; again = said.has(f.names[i]!))
+      f.names[i] = wonder
+        ? wonderName(t, f.measure[i] as WonderKind, flavorOf(f.region[i]!))
+        : featureName(t, f.kind[i] as FeatureKind, flavorOf(f.region[i]!), {
+            size: f.size[i]!,
+            measure: f.measure[i]!,
+            parent: f.parent[i]!,
+          });
+    if (served) said.add(f.names[i]!);
   }
 
   const s = graph.settlements;
   const ts = new Toponymy(base.fork('settlements'));
   const taken = new Set(f.names);
+  for (const name of given.settlements?.names ?? []) if (name) taken.add(name);
+  const pools = (given.cultures ?? []).map((c) => folkNames(c.names ?? [], taken, graph.radius));
   for (let i = 0; i < s.cells.length; i++) {
+    const own =
+      given.settlements?.names?.[s.given?.[i] ?? -1] || pools[s.culture?.[i] ?? -1]?.(s.points, i);
+    if (own) {
+      s.names[i] = own;
+      continue;
+    }
     let name = ts.town(flavorOf(s.node[i]!));
     while (taken.has(name)) name = ts.town(flavorOf(s.node[i]!));
     taken.add(name);
@@ -268,6 +341,7 @@ export function nameWorld(graph: WorldGraph, seed: WorldSeed): void {
     if (kind !== RouteKind.Pass && kind !== RouteKind.Coast) continue;
     const generic = kind === RouteKind.Pass ? 'Pass Road' : 'Coast Road';
     const flavor = flavorOf(rt.region[i]!);
+    country?.serve(tr, graph.roads.points, graph.roads.offsets[rt.roads[rt.offsets[i]!]!]! * 3);
     let name = `the ${tr.proper(flavor)} ${generic}`;
     while (taken.has(name)) name = `the ${tr.proper(flavor)} ${generic}`;
     taken.add(name);

@@ -1737,7 +1737,9 @@ Narrowed by D-1351 (Niklas, 2026-12-28): only a member the player follows may be
 
 **Decision** (Niklas, 2026-12-02). Each hero has a simple mana bar. There is no per-character corruption or madness. **Consequences** (P-030). The adventurer record gains mana beside health (P-027, section 3); corruption works on cultures and factions only (D-206). P-003 decides which classes use mana.
 
-### D-201 · 2026-12-02 · holds · Spell resonance from the population field
+### D-201 · 2026-12-02 · superseded · Spell resonance from the population field
+
+Superseded by D-1330 (2026-12-27): the classes keep the lines of Dark Age of Camelot, which leave no pool of like spells for resonance to work on.
 
 **Decision** (Niklas, 2026-12-02; inspired by Asheron's Call). A spell's strength varies with how many adventurers use it, computed from the population field: rare spells are stronger and popular spells weaker, within about ±30% of base power. Recovered spells (from dungeons, for example) start rare and potent, spread through a faction via trainers and scrolls, and weaken as they spread; forgotten spells slowly recover. The interface shows each spell's current resonance and its trend. **Consequences** (P-030). The field holds spell-use counts per faction (a few integers per spell per cell, aggregated per faction); resonance is a bounded, smooth function of a spell's share of all spell use, damped over ticks so it never jumps; it is deterministic from the field, never from `Math.random`. A spell's resonance is world-wide or per faction (P-030's open question 2).
 
@@ -1747,11 +1749,15 @@ Narrowed by D-1351 (Niklas, 2026-12-28): only a member the player follows may be
 
 Confirmed (Niklas, 2026-12-02, review): the shards are placed in phase 3.
 
+Amended by D-1330 (2026-12-27): the field is a fact about the land and its peoples and no longer changes the power of a spell.
+
 ### D-203 · 2026-12-02 · holds · Hybrid schools where fields overlap
 
 **Decision** (Niklas, 2026-12-02). Where shard fields overlap, hybrid schools arise (steam, magma), and cultures blend in those borderlands. **Consequences** (P-030, P-031). A hybrid exists where two fields both pass a threshold; its name and character come from the pair (fire and the deep make steam, fire and stone make magma). The history simulation reads the overlap as a zone of cultural blending (D-205).
 
-### D-204 · 2026-12-02 · holds · Spells are generated as combinations of schools
+### D-204 · 2026-12-02 · superseded · Spells are generated as combinations of schools
+
+Superseded by D-1330 (2026-12-27): spells and styles are those of the class sheets (P-066).
 
 **Decision** (Niklas, 2026-12-02). Spells are generated as combinations of schools, so factions develop distinct dominant magic per world. **Consequences** (P-030). A spell is a seeded combination of one to three schools with an effect form (bolt, ward, mend, snare, summon); each faction's spellbook draws mostly on the schools in its territory. Spells are a stage under Rule 5: the same seed gives the same spells.
 
@@ -1801,6 +1807,8 @@ Confirmed (Niklas, 2026-12-02, review): the shards are placed in phase 3.
 ### D-215 · 2026-12-02 · holds · Shard forts near borders; conflicting quests in the borderlands
 
 **Decision** (Niklas, 2026-12-02). Shards held near borders sit in forts that can be defended and raided, which boosts or weakens the holding faction's school of magic. Conflicting quests bring heroes of hostile factions into contact in the borderlands. **Consequences** (P-031). A fort's state is a world event in the live record; holding it adds to its school's strength for the holder (on top of D-201's resonance, within a cap), and losing it takes that away. The quest writer pairs quests across a border (light the beacon, put it out) so hostile heroes meet.
+
+Amended by D-1331 (2026-12-27): a shard held works like a relic of Dark Age of Camelot, for the whole faction, in magic and melee; there is no bonus to a school.
 
 ### D-216 · 2026-12-02 · holds · No enemies in the heartland
 
@@ -7972,6 +7980,174 @@ _Refined 2026-12-28 by D-1382: frontier zones with keeps are not ruled out._
 
 **Decided** 2026-12-25 (Niklas: "Accept P-067 with your recommendations"). Holds as recommended.
 
+## The overnight history session (2026-12-25)
+
+Niklas's brief of 2026-12-24: build a thin, end-to-end historian for Nornir on seed 1983; choose where the brief is ambiguous, record it here and continue. The entries D-1100 onward are the session's choices. Niklas reviewed them on 2026-12-25 ("Thanks. All sounds great.") and asked for three changes, which D-1126 to D-1130 record. They hold on the branch `claude/quirky-noether-jmjqxs`. The brief forbids pushing to `main`, so the ids were not reserved there (D-133); the block starts well above the ids in use, and the branch renumbers at the merge if another session took them. `docs/history/overnight-report.md` has the results. No package number was taken: the historian has none until Niklas gives it one.
+
+### D-1100 · 2026-12-25 · holds (amended by D-1126) · The historian reads a snapshot, never the engine's world
+
+**Decision.** `apps/nornir/src/history/snapshot/` turns the engine's coarse pass into one JSON file with a format version, the generator's version and a digest. The simulation takes this file, reads it only, and imports nothing else of the engine but `core`'s random streams. Seed 1983's snapshot lies in `apps/nornir/assets/history/` and the viewer fetches it. **Rationale.** The brief asks for it, and rivers are being carved at the same time. A new world needs one command (`tools/history/snapshot.preview.ts`) and no change to the code. **Consequence.** What the terrain stages add after the coarse pass reaches the historian only through the world graph. **Amended**: version 2 of the snapshot holds geography and possible sites, and none of the engine's settlements or roads (D-1126).
+
+### D-1101 · 2026-12-25 · holds · The coarse cell is a district of about 600 km²
+
+**Decision.** Districts grow over the 128² cube grid from seats spread over the land, and rivers and ridges make growth expensive, so their borders tend to run along both. Seed 1983 has 1,565. Realms, peoples, faiths and corruption hold whole districts; settlements are points in them. **Rationale.** At this size a realm's border follows the land, and 3,000 years take seconds. **Alternative.** The engine's zones: they exist for the player's path and vary too much in size.
+
+### D-1102 · 2026-12-25 · holds · Ore and salt are estimates
+
+**Decision.** The snapshot spreads ore by seeded noise weighted by the rock, and takes salt from evaporite rock, dry coasts and the graph's salt flats. **Rationale.** The contract exports no ore, trade and war need it, and the engine was off limits. **Recommendation.** Take them from the geology record once the contract carries them.
+
+### D-1103 · 2026-12-25 · holds · History and naming have their own exact mathematics
+
+**Decision.** `src/history/maths.ts` and the naming system use only `Math.sqrt`, `floor` and their kind, and compute the few functions they need. A test scans the source for the rest. **Rationale.** Rule 5 asks for the same world on every machine; `core` has `exact.ts` but does not export it. **Recommendation.** Export it from `@nickelm/wanderglobe/core` and delete `maths.ts`.
+
+### D-1104 · 2026-12-25 · holds · A history has its own seed
+
+**Decision.** `simulateHistory(snapshot, { seed })` defaults to the world's seed and takes another. **Rationale.** The soak needs many histories on one snapshot. In the game one world has one history.
+
+### D-1105 · 2026-12-25 · holds · Year 0 is the sundering, the present is year 3000
+
+**Decision.** Rulers, campaigns, crises and deeds pass by the year; people, borders, trade and unrest every 5 years; culture, faith and language every 25. **Rationale.** People live by the year and populations do not. A slower clock for the slow layers costs nothing the viewer can show.
+
+### D-1106 · 2026-12-25 · holds · Causes are remembered blows
+
+**Decision.** When something happens to a district or a realm, both remember the event, a sentence that says how it hurt, and a force that fades. Later stages act on these memories and cite the strongest as causes. A cause is an earlier event or a stated fact ("nobody else ruled there"). **Rationale.** The cause the chronicle gives is then the quantity the rule used, not a story added afterwards. **Limit.** Where chance alone decided, the record cites the condition that made the chance possible.
+
+### D-1107 · 2026-12-25 · superseded by D-1126 · What the land carries
+
+**Decision.** Half of a district's capacity comes from its own land (climate, water, soil, coast) and half from the engine's settlement pattern; the whole is 1.3 times the engine's population. **Rationale.** The land alone would put people where the engine draws no towns; the engine alone would make the past a copy of the present. **Superseded**: the history no longer reads the engine's settlements, so the land's own capacity is all there is.
+
+### D-1108 · 2026-12-25 · superseded by D-1126 · Only the engine's settlements stand today
+
+**Decision.** Early settlements also use old sites: hilltops, fords and coves the engine left empty. All of them are abandoned by the present, each with a cause, and nearly every settlement of the engine is founded by then. They empty one by one from about year 1100, mostly after a blow, and ground given up for good (a dry well, a silted cove) is never settled again. **Rationale.** The player's world has the engine's towns and no others, and ruins need places of their own. **Superseded**: Niklas wants the history to decide where the towns are.
+
+### D-1109 · 2026-12-25 · holds (amended by D-1128) · Factions: three to five, by patron shard
+
+**Decision.** Realms join blocs by the pull of the shards (P-030), shared faith and past dealings. Small blocs join the one they like best; a bloc under 15% wins realms over; the pair that likes each other least is always hostile. A realm with over 40% of the people is divided among the blocs by district. Patrons are assigned together, so that no two blocs stand for one shard while another is free, and opposed aspects (fire and ice, storm and stone, deep and sand) dislike each other. **Rationale.** P-027 and D-218 need three to five sides of playable size and at least one war. The rule guarantees both without steering the 3,000 years before.
+
+### D-1110 · 2026-12-25 · holds · Unclaimed deeds carry a level range
+
+**Decision.** A deed has a kind, a place, a year, a company size, a reason and a range of levels within 1 to 60. The chronicle lists those that fit a hero and lets one claim them. **Rationale.** D-162 lets heroes have a past; the level cap of P-027 bounds it.
+
+### D-1111 · 2026-12-25 · holds (amended by D-1129) · Traces are proposals in the edit stack's words
+
+**Decision.** Each ruin, mine, battlefield, tomb, monument, road and scar has a position, builder, age, state, cause and a proposed call (`addRuin`, `addMound`, `addRoad`, `addUnderground` and so on) with sizes. A road names its two towns, the stretches to lay and the stretches that today's roads already cover. Crypts, halls and cisterns lie under ruins (D-115). Nothing calls them. **Rationale.** The brief asks for proposals, and P-047 gives the engine the edits. The names are the historian's; whoever applies them maps them to the edit stack.
+
+### D-1112 · 2026-12-25 · holds · A person keeps the name given at birth
+
+**Decision.** Place names wear down as speech changes and pass to conquerors in a new form. Names of persons freeze at birth. **Rationale.** Without it, a queen who lived across a sound change had two names in one story.
+
+### D-1113 · 2026-12-25 · holds · The report lives in `docs/history/`
+
+**Decision.** The brief names `docs/history/overnight-report.md`; it stands at the repository's root as `docs/water/` does. The simulation is in `apps/nornir/src/history/`, the naming system in `apps/nornir/src/naming/`, since a different game on the same world would bring its own peoples and words (Rule 16).
+
+### D-1114 · 2026-12-25 · holds · Every history has a temper, and now and then a conqueror
+
+**Decision.** Each history draws once how given it is to war, sickness, hard weather, stirring shards, cohesion and zeal, and how many peoples and faiths it can hold. Now and then a young ruler of a middling realm is a conqueror: stronger, farther-reaching, and followed by heirs who seldom hold what was won. **Rationale.** Before, 24 seeds gave 24 histories with nearly the same totals. Now wars range from under 300 to over 700, and a few realms grow large and break within a lifetime of their founder's death. **Limit.** The ranges are tuning values, set by eye.
+
+### D-1115 · 2026-12-25 · holds · Tribes are derived at the present
+
+**Decision.** Where three or more neighboring peopled districts belong to no realm in year 3000, they form a tribe (D-1015), with a name, a home, a past taken from its districts' events, and a stance toward each faction. **Rationale.** The game needs them today, and simulating them through 3,000 years would add a second kind of realm. **Limit.** No tribe has a history of its own before the present.
+
+### D-1116 · 2026-12-25 · holds · Peoples learn five crafts
+
+**Decision.** A people can learn watermills, masonry arches, deep mining, ocean ships and black powder, alone or faster from a trade partner; powder stays with two peoples at most and comes late (D-209). Only arches change anything so far: without them a people builds none. **Rationale.** The smallest version that lets two peoples differ in what they know.
+
+### D-1117 · 2026-12-25 · holds · A faith's stance has effects, and its schisms teach something new
+
+**Decision.** Prayer to a shard makes it stir more often, warding makes it stir less, and a realm whose faith shuns a shard fights no war to hold it. A schism takes a first tenet that no living faith teaches, and may pass a history's number of faiths by three. **Rationale.** In the first version the stance was a label, and most schisms of the land's faiths repeated their parent's teaching.
+
+### D-1126 · 2026-12-25 · holds · The history decides the towns, from geography alone
+
+**Decision** (Niklas, 2026-12-25: "I think the history layer should decide by taking info about geography from the engine"). The snapshot's version 2 lists 4,717 places on seed 1983 where a settlement could stand (harbors, coves, river banks, fords, hilltops, open ground), and no settlement or road of the engine. The simulation founds, grows and abandons settlements on them, and `settlementPlan` gives those that stand in the present, with their people, culture and roads, for the engine to build. A village holds about 420 farmers and takes few more; a seat or a trading port feeds on other regions and becomes a town. Supersedes D-1107 and D-1108. **Rationale.** Two histories of one world now end in two different presents, and a town stands where it does because of something the chronicle can tell. **Consequence.** Towns land near D-067's targets in most histories, though not by rule. The world the player walks in keeps the engine's settlements until the engine takes the plan (P-059).
+
+### D-1127 · 2026-12-25 · holds · All five kinds of people live in every history
+
+**Decision** (Niklas, 2026-12-25: "What about vättar as people too?"). Människor, alver, dvärgar, trolls and vättar each found at least one people. The remaining founding peoples are drawn as before. **Rationale.** With eight peoples drawn freely, a kind could be missing; vättar were in seed 1983.
+
+### D-1128 · 2026-12-25 · holds · Factions may be allied
+
+**Decision** (Niklas, 2026-12-25: "allied factions might be good"). After the factions form, two that have a common enemy, or that like each other well enough, may swear a pact. A faction has at most one ally, and the pair with the worst feeling is never allied, so at least one hostile pair remains (D-218). The pact is an event with causes. Amends D-1109. **Rationale.** An alliance needs a reason the player can read. **Limit.** Of three factions, two against one can be a hard match for the one; the largest seldom finds an ally, because the pact usually forms against it.
+
+### D-1129 · 2026-12-25 · holds (awaits review) · A writer compiles traces into the edit stack's operators
+
+**Decision.** `apps/nornir/src/history/writer/` turns a proposed trace into operators that the engine already has, and a list of stones for a renderer to draw. It handles ruins, mounds and old roads; it refuses the other kinds with a sentence that says so. A trace names a place to within a district's cell, so the writer looks for level, dry and open ground within 3 km. A town's ruin opens a gate toward its oldest road, and the road is laid from that gate. An old road takes its line from the engine's aligner and follows the hill where the aligner would dig: 2 m of cut and 1.2 m of fill at most. Amends D-1111. **Rationale.** It needs no new operator and no change to the engine. **Consequence.** The writer runs after the ground exists, so it belongs to world assembly, not to the simulation. Its operators borrow the engine's source kinds `road`, `terraform` and `berm` for now; they need a kind of their own before the engine draws them (P-059, step 3).
+
+### D-1130 · 2026-12-25 · superseded by D-1141 · How the engine takes a history
+
+**Question.** The plan of D-1126 and the operators of D-1129 have no way into `openWorld`. **Today.** The engine places its own settlements, and the pictures of the first three traces come from an uncommitted copy of the render tool. **Recommendation.** P-059: given settlements as an optional input of the graph builder, the coarse pass split so that the history runs between its halves, and an `operators` option in `openWorld`, as a package on the world track. It changes the contract, which D-680 reserves for Niklas.
+
+### D-1140 · 2026-12-25 · holds · The history owns what peoples made and named
+
+**Decision** (Niklas, 2026-12-25: "the world geography gives the parameters for the history but the history will affect the world too. […] We made some fake history to get zone names and such, but this should all be refactored to be the domain of the history layer."). The land comes first and depends on no history; the history is told on it; the engine then builds the world with what the history left. Towns, villages, roads, building styles and the names of towns, hamlets, waters, heights and zones are the history's. The engine's own versions stay for a game without one. Completes D-046 and retires the interim styles of D-171 wherever a history is told. P-060.
+
+### D-1141 · 2026-12-25 · holds · The engine takes a given world between the two halves of the coarse pass
+
+**Decision** (Niklas, 2026-12-25, on P-059 with its contract change: "I approve your proposal"). The coarse pass parts into `coarseLand` and `coarseGraph`. Between them a caller may answer the land with a `WorldGiven`: settlements, cultures (a style and stocks of names), roads as lines of waypoints, and names by feature. **The contract** changes otherwise than P-059 described: `WorldGraphInput` stays as it was; `buildWorld` gains the option `given`, `SettlementList` the optional `given`, `culture` and `style`, and the entry five types. The proposal named an input field instead, so the form was put to Niklas again, and he approved it on 2026-12-25 ("I approve the form of the contract change."). The builder checks what it is given and refuses, with a reason, a place in the sea, in a lake or on another's cell. `openWorld` takes the history as a function and a key. **The key** is a token known before the history runs (`HISTORY_VERSION` and the seed), because a cached world must be found without telling its history again; P-059 had proposed a digest. Supersedes D-1130, amends D-980. **Consequence.** With nothing given, the digests at seeds 1983, 4 and 7 are the same. A change to the simulation, the naming or the plan must bump `HISTORY_VERSION`, or players keep the old world. **Limits.** Off by default (`?history=1`, or the start screen's box), and never on under `?bench`, whose paths follow the engine's roads. The record is not stored, only what it left standing.
+
+### D-1142 · 2026-12-25 · open · Great works may shape the land
+
+**Direction** (Niklas, 2026-12-25: "Yes, the world may be terraformed (Xerxes cutting canals into Greece for his fleet, the Suez Canal, the pyramids, etc), but all has its place"). **Question.** Within which bounds? D-124 lets a work only adopt what the land offers, and Rule 10 with D-045 gives the terrain's nudges to the director. **Recommendation.** A work needs a reason, a cost and consequences in the record; it is a bounded set of edit operators or a dam of the water plan; it never causes the physical world to be computed again; and where the ground refuses it, the chronicle does not claim that it stands (P-060). Accepting this amends D-124 and D-045. Until then the works exist in the simulation only.
+
+### D-1143 · 2026-12-25 · holds · Dvärgar and vättar live under the ground
+
+**Decision** (Niklas, 2026-12-25: "remember that dwarves and vättar dwell primarily underground. This should affect geography and history."). The snapshot tells where rock, hills and caves allow it; dvärgar settle in halls in the mountains and vättar in dwellings under low hills and farmland, with food, trade and dangers of their own. A minority may live above. **Rationale.** A people's homeland was drawn before its kind, and the dvärgar of seed 1983 were lowland farmers. **Consequence.** The engine builds only the gate village or the yard over a hall or dwelling, and nothing where fewer than 12 people live above; the rest waits for the underground sites (D-1145).
+
+### D-1144 · 2026-12-25 · open · One mesher for caves and halls
+
+**Question.** Niklas: "we can cut dungeons using the tunnel code. Real caves can exist and be carved into dungeons." D-113 gives natural caves a field meshed by surface nets and built spaces a kit on a grid. Which makes a cave that has been carved into a hall? **Recommendation.** One signed distance field per site, with the tunnel code's cutters, for all three; the kit supplies doors, pillars and stairs as dressing. Amends D-113.
+
+### D-1145 · 2026-12-25 · open · Underground sites move ahead
+
+**Question.** WP-2.37 (natural caves) and D-115's underground sites with their layouts (phase 4) come late in the build order, and the history's halls wait for them. **Recommendation.** The order of P-060: operators and dams first, then underground sites, then the other works, then the history as the default. All of it on the world track after WP-2.124a and WP-2.174, which edit the same files.
+
+### D-1146 · 2026-12-25 · open · The director commissions a history
+
+**Question.** How does the historian "create specific possibilities" (Niklas, 2026-12-25) for the game? **Recommendation.** The director gives a list of wishes before the history starts. Wishes raise the weight of motives, and the game keeps, of several histories told from sub-seeds, the one that grants the most. No event is ever ordered.
+
+### D-1153 · 2026-12-25 · holds · Halls in the mountain are counted beside the towns
+
+**Decision.** D-067's 40 to 80 towns count places above the ground. Halls of 1,000 people or more have a bound of their own, 10 to 140. On seed 1983 that makes 59 towns and 85 halls. Put to Niklas with this recommendation on 2026-12-25, who answered "Proceed, thanks!". **Rationale.** A dvärg hall gathers in one mountain the people that another land spreads over villages, and a few large halls make better dungeons than many small ones.
+
+### D-1154 · 2026-12-25 · holds · Sites are judged on an estimate of the finished ground
+
+**Decision.** The snapshot (version 3) reads its hall sites, low hills, caves, dam sites and necks from the coarse heights times a gain per province, and the rock from a twin of the engine's rock function. A hall needs 800 m of estimated rise. **Rationale.** The coarse grid flattens mountains, so rock told 20 m down was missing from the finished ground in 13.7% of samples; it now is in 2.0%. At 900 m, one of 30 histories kept only 0.7% dvärgar. **Consequence.** The gains were measured on seeds 1983 and 4 with generator version 41 and must be measured again when the generator changes. A neck or dam site is a candidate only: two of seed 1983's seven necks are open water on the finished grid, and the engine refuses those when it builds works (D-1142).
+
+### D-1155 · 2026-12-25 · holds · What a great work is in the simulation
+
+**Decision.** A living ruler of a realm at peace begins a canal, dam, wall, mound, causeway, terraces or drains because of an event in the record: a fleet lost on the way round, a remembered hunger, two raids by one neighbor, a conqueror's death. The ruler guesses the labor, mostly too low. The work costs hands, harvest and lives each year, and war, plague, an heir or the ground can end it. The record logs each change that a work makes to capacity, ways and ports, and `checkRecord` replays them to today's land. A work closes none of the land's own ways; a wall makes the attack harder instead. **Rationale.** D-1142's conditions: a reason, a cost, consequences, a bound. Every later event that a work led to names it as a cause.
+
+### D-1156 · 2026-12-25 · holds · How many great works, and how many still stand
+
+**Question.** Over 30 histories a typical one begins 33 works, two of them canals, and finishes one canal; 3 of 30 begin no canal. Of 171 finished dams 121 have burst by the present, and of 98 causeways 72 are broken. Is that the right measure? **Recommendation.** Keep it. A canal in two histories of three makes one worth finding, mounds never vanish, and a burst dam above a drowned village is a place to explore. `GREAT_WORKS_TUNING` changes each kind on its own.
+
+**Decided** 2026-12-25 (Niklas: "Please keep both."). Holds as recommended.
+
+### D-1157 · 2026-12-25 · open · The rock function in the contract
+
+**Question.** The historian copies the engine's rock function, because the contract does not offer it. Today the copy agrees with the engine in every sample; it will drift when the geology changes. **Recommendation.** Add the function to `@nickelm/wanderglobe/contract` with the package that builds underground sites (D-1145), which needs it too. The contract changes only with Niklas's approval (D-680).
+
+### D-1158 · 2026-12-25 · holds · Factions form round the shards, never by people
+
+**Decision** (Niklas, 2026-12-25: "Makes sense to not split by race"). The people a realm belongs to is no criterion when factions form. **Rationale.** D-205 forms them round the shards, and D-1015 makes nobody an enemy by birth. In ten histories of seed 1983 the largest people of a faction made up 56% of it at the median, and människor were the largest people in 30 of 36 factions. **Open point.** Dvärgar led none of the 36. On ten other worlds they led 8 of 45, as many as the alver, so the rule does not hold them back.
+
+### D-1159 · 2026-12-25 · holds · The historian goes on in numbered packages
+
+**Decision** (Niklas, 2026-12-25: "I agree with your plan"). The step on rule below the ground and fallen halls is the last one without a package number, and no feature joins it. A gap check then compares the historian with the design's phase 3; what remains is split into packages, each with a _done when_, and nothing new starts until Niklas has approved their order. New ideas become proposals and wait their turn. **Rationale.** The branch grew with each exchange and without a place in the build order.
+
+### D-1160 · 2026-12-25 · holds · The order of phase 3's packages
+
+**Question.** In which order does the historian's remaining work go on (D-1159)? `docs/history/phase-3-gap-check.md` compares the branch with phase 3 and proposes nine packages. **Recommendation.** Land the historian on `main`, off by default; make ten worlds the standard test; then the population prototype, because every later package about adventurers waits for it (D-165). Schools and starts, the names, the history on by default, the live record, traces in the ground and the field at world scale follow. Underground sites, canals and dams in the ground and commissions wait for phase 4; that replaces D-1145's recommendation to move the sites ahead.
+
+**Decided** 2026-12-26 (Niklas: "I approve. Let's proceed."): the order as recommended, WP-3.1 to WP-3.9 in `docs/build-order.md`; the historian merges into `main` once WP-2.124a and WP-2.174 are in; WP-3.2 starts meanwhile, since it touches only the game.
+
+### D-1161 · 2026-12-26 · holds · Rule below the ground, and how a hall falls
+
+**Decision.** Each district has a second layer below, with its own people, lord and faith. Those below come to terms with a lord of another kind: what they pay, and what they get. A hall may hold out under conquered fields. Only a hall that reached three levels and 300 people falls as a hall, by one of six causes: water, collapse, greed, siege, plague or a spent vein. The record keeps each floor, each gate, what was left behind and who has held it since. **Rationale.** Niklas: dvärgar and vättar "dwell primarily underground. This should affect geography and history", and halls should be able to become dungeons. A dungeon needs size and a story that agrees with its layout. **Consequence.** The plan lists them as `dungeons` and `deepRoads`; nothing below the ground reaches the world until underground sites are built (D-1145).
+
+### D-1162 · 2026-12-26 · holds · A fault that a review finds gets its check first
+
+**Decision.** When a review finds a fault in the record that a rule can catch, the check comes first and must fail on the old record; then the code is repaired. **Rationale.** `checkRecord` had passed all 41 histories in which a reviewer found 25 faults on 2026-12-25.
+
 ## The grown settlements (2026-12-25)
 
 Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). The brief decides the architecture, the stages and the look; the entries below are what it left open. He signed the package off on 2026-12-26, and WP-2.207 (D-1183, D-1184, D-1186 to D-1189) the same day. WP-2.207 was WP-2.203 on its branch, a number `main` took first.
@@ -8126,7 +8302,97 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-26 (Niklas: "Yes, merge to main, and fix the wedges later as you recommend"). Holds as recommended. Amended 2026-12-27: WP-2.202's cure looked worse beside the tallest fall and was taken out, so the wedges stay open (D-1289).
 
+### D-1163 · 2026-12-26 · holds · A people grows like the shard it prays to
+
+**Decision.** People who worship a shard or keep watch over it from afar take on its aspect, as those at the edge of its corruption do (`FROM_AFAR`, 0.08); whoever shuns it does not. A patron is chosen also by the mark the shard has left on the people who would lead, and the leading culture may be one at least half as large as the largest. **Rationale.** In 79 histories on 30 worlds 37 of 314 factions had not drifted toward their patron; in 24 of them the shard lay 270 to 750 km off, where corruption fades over 85 km, and chance decided. P-031 speaks of devotion and distance. **Consequence.** The criterion can hardly fail any more, since patron and leader are chosen by what it measures. The soak therefore also reports each faction's largest culture, which nothing chooses that way: 57 of 61 on 15 worlds. `HISTORY_VERSION` 7.
+
+### D-1164 · 2026-12-26 · holds · A side whose shard has left no mark on it dissolves
+
+**Question.** Of more than three factions, one whose patron has left no mark on its people joins the side it likes best. May the rule stay? **Today.** It is built and rarely acts: 198 factions became 197 over 49 histories. **Recommendation.** Keep it: a faction is a people that a shard has made (D-206). Against it speaks that it also helps the criterion to pass.
+
+**Decided** 2026-12-27 (Niklas: "Sign off WP-3.2, keep the rule, start WP-3.3"): the rule stays.
+
+### D-1165 · 2026-12-26 · holds · An event weighs its dead against those alive that year
+
+**Decision.** Plagues, famines, battles and sieges are weighed against the people of their own year. **Rationale.** Against today's two million, the early disasters never counted: a plague in 696 that killed 8% of everyone left a "quiet" stretch of 190 years.
+
+### D-1166 · 2026-12-27 · holds · The population prototype stands on the history
+
+**Decision.** P-027.1 asked for stand-in cells, factions and deeds because no history existed. The prototype (WP-3.3) takes the real ones: a cell is a district of the history (about 600 km², near a zone's size), factions, homes, names and unclaimed deeds are the record's, and classes are the game's seven (`src/game/classes/`) in place of the trinity. Level bands by road distance stay a stand-in until phase 4. A small synthetic region serves the unit tests. **Rationale.** The checks then test what later packages will use.
+
+### D-1167 · 2026-12-27 · holds · A hero let go stays one of the count
+
+**Decision.** P-027 works out where a released hero has got to when they are next found. The prototype instead moves everyone with a record a day at a time, by the law that the counts follow, and counts them where they stand. **Rationale.** A stratum of a district holds 0.15 to 0.19 people on average, so a hero worked out later would seldom find room where they should be. The cost is bounded by the living adventurers who have been met: 5.5 ms a tick in the largest region. **Consequence.** The rest of the level band in which someone is first met passes by a law of its own (`laws.ts`), since people drawn from a count otherwise rise up to twice as fast as the count.
+
+### D-1168 · 2026-12-27 · holds · How fast adventurers live and die
+
+**Question.** How long does an adventurer's career last, and how fast do they level? **Today.** As P-027 has it: half survive 250 active hours, 8 of them a day; level 50 takes about 100 days, a choice of the prototype. A career lasts some 45 days on average, and 13% to 15% of a side's whole people fall as adventurers in a year. **Options.** (a) Keep it: quick turnover, which the player sees whenever time is compressed. (b) Slow both: half survive 1,500 active hours, about half a year, and level 50 takes about 400 days; by estimate under 3% of the people fall in a year. (c) Keep the pace and lower the share of adventurers from 2% to 0.4%: the same toll as (b), but a world with a fifth of the adventurers. **Recommendation.** (b), run through the seven checks at the start of WP-3.9 (the field at world scale); nothing before it depends on the rates.
+
+**Decided** 2026-12-27 (Niklas: "Sign off WP-3.3, accept your recommendations, start WP-3.4"): (b), at the start of WP-3.9.
+
+### D-1169 · 2026-12-27 · holds · Six smaller rules of the population
+
+**Question.** May these stay as built? (1) A hero the player has played can be taken back after outgrowing the highest level the player has reached; only levels gained while playing raise that gate. (2) Followed heroes who rest or have settled count toward a faction's total, the retired do not. (3) A search shows familiar faces first, before a fair sample of the rest. (4) A first rally flag stands at the faction's start, before the player has left anyone. (5) A traveler counts in the district they are heading for. (6) A flag may stand in foreign land, and still finds only the player's own side. **Recommendation.** Keep all six.
+
+**Decided** 2026-12-27 (Niklas: "Sign off WP-3.3, accept your recommendations, start WP-3.4"): all six stay.
+
+### D-1300 · 2026-12-27 · holds · Shards of one continent share it
+
+**Question.** P-030 asks that a school stays above 0.8 over the whole home continent of its shard. Most of our worlds have one great continent with several shards on it. May the shards divide it? **Measured** on worlds 1 to 10: under the rule as written, 76% to 99% of all people live under two or more schools at full strength, up to 6.4 on average, so no land has a magic of its own and hybrids are everywhere. **Today** (WP-3.4). Each district belongs to the shard of its landmass that is nearest overland. A school falls from 1 at its shard to 0.8 at the far edge of its own part, and beyond it fades by P-030's 200 km. On fifteen worlds 60% to 81% of the people then live under one strong school, 10% to 34% under two, and at most 7% under more. A continent with a single shard gets P-030's rule unchanged. **Options.** (a) As built. (b) P-030 as written. (c) As built with a faster fade: at 80 km only 1% to 8% live under two (worlds 1 to 6), and hybrids become rare. **Recommendation.** (a).
+
+**Decided** (Niklas, 2026-12-28: "Your recommendations are good"): as recommended.
+
+### D-1301 · 2026-12-27 · holds · Hybrids are named by likeness, not from a table
+
+**Question.** What is a hybrid called? **Today.** Each aspect has five properties (heat, wet, motion, solidity, life), and so has each of 21 words such as steam, magma, blizzard, mire, glass, tide and thorn. A hybrid takes the word most like the mean of its parents, and the 21 pairs of today's seven aspects get 21 different words. It is a plain word for now; names in the tongues of the peoples who live there (P-030, section 3) belong to WP-3.5. **Recommendation.** Keep.
+
+**Decided** (Niklas, 2026-12-28: "Your recommendations are good"): as recommended.
+
+### D-1302 · 2026-12-27 · holds · What the history says of starts and sanctuaries
+
+**Question.** What does the history hand to the director (D-033, phase 4)? **Today.** A faction's sanctuary is its capital: the town's extent at 90 m² a head and 500 m more, 0.9 to 1.3 km in all, with the reason it is holy to them. Its starts are the three best villages of 80 to 1,500 people, 40 km apart, scored for homely climate and landscape, gentle ground, water, room for the first levels and a landmark on the horizon; nearness of an enemy (50 to 170 km) or a shard's corruption lowers the whole score. Every part of the score is kept. The history knows districts of about 500 km², so slopes and the view are estimates that the director has to confirm on the ground. A vätte village under the ground may be a start. **Recommendation.** Keep; the director chooses and may look elsewhere.
+
+**Decided** (Niklas, 2026-12-28: "Your recommendations are good"): as recommended.
+
+### D-1330 · 2026-12-27 · holds · The lines of Dark Age of Camelot, no resonance and no generated spells
+
+**Question** (Niklas, 2026-12-27): "Our classes should have options to choose from schools. Right now the daoc influences may not be fully compatible with this", and later: "I am not sure about the resonance given the new approach we are taking with inspiration from DAoC. The histories and quests and director are great, but perhaps we should stick to the spell and melee lines of that game?" P-030 generates many spells from the shards' schools and lets each weaken as more adventurers use it. P-066 gives a class a few lines by function, each with one spell of a kind that grows with rank. **Measured** (P-030.1, built and withdrawn the same day; merge 8b5da524): resonance held to its bounds on sixteen worlds, but the spells in daily use stayed within about 8% of their base, so a player would seldom notice it. **Decision** (Niklas, 2026-12-27: "Yes, let us do it"). The choice a class has is which lines it trains. Resonance (D-201), generated spells (D-204), the field's factor on a spell's power (P-030, section 2) and recovered spells are retired. The schools' fields and hybrids (D-202, D-203) stay as facts about the world, for the history, the look of the land, the director and quests. The prototype is out of the code and stays in git's history.
+
+### D-1331 · 2026-12-27 · holds · A shard held is a relic
+
+**Decision** (Niklas, 2026-12-27): "Relics already provide more magic or melee dmg. We could easily have collected shards affect magic and melee similarly." In Dark Age of Camelot, a realm that holds its own relics and an enemy's of the same type [strengthens all its members](https://www.darkageofcamelot.com/rvr-server-types/). Here the shards a faction holds strengthen the damage of all its adventurers, in magic and in melee, and a shard lost takes its share away. It replaces the bonus to a school in D-215. How much, and whether by kind of damage, is D-1332. It is built with the shard forts (P-031.6, phase 9).
+
+### D-1332 · 2026-12-27 · holds · What a shard's aspect does in a fight
+
+**Question** (Niklas, 2026-12-27): "Could potentially just be cold, fire, spirit, body, and whatever else magic dmg (slash, thrust, crush for melee)" that the original uses. Its kinds are heat, cold, matter, body, spirit and energy for magic, and crush, slash and thrust for melee. Which does a shard give? **Today** no code: blows and spells have no kinds until there are resistances (P-066). Our casters follow the Runemaster and the Spiritmaster, whose strikes are of cold, spirit and energy, so a fire shard that strengthened heat alone would strengthen nobody. **Options.** (a) A shard strengthens the damage of its own kind only. (b) Every shard strengthens all magic and melee alike, and its aspect does nothing in a fight. (c) Every shard strengthens all magic and melee a little, and its aspect sets a kind: the creatures of its land deal that kind and resist it, and the faction that holds it resists it too. **Recommendation.** (c): every class gains from every shard, and which line one trained still matters by land. The kinds would be fire: heat; ice: cold; storm: energy; stone and sand: matter; bloom: body; the deep: spirit. Crush, slash and thrust stay with the weapons.
+
+**Decided** (Niklas, 2026-12-28: "Your recommendations are good"): as recommended.
+
 ## Settlements on a phone (2026-12-26)
+
+### D-1333 · 2026-12-28 · holds · How near is too near for a name
+
+**Question.** From how many letters does one changed letter still make a bad name, and which lists count? **Today.** Letters are counted by sound, a doubled one once. An offensive word of five or more is refused with one letter changed, and a figure of myth or a famous game from six; shorter words are refused whole, since nearly every short syllable is one letter from some word. An _x_ counts as one letter, and an ending of real places is refused as a whole name too. The long lists from Wikidata (D-988: 15,000 places, given names, surnames, figures and games) and the everyday English words are refused as whole words only. **Recommendation.** Keep.
+
+**Decided** (Niklas, 2026-12-28: "Yes; signing off. Go ahead."): as recommended.
+
+### D-1334 · 2026-12-28 · holds · What the finest gear is named from
+
+**Question.** P-053.4 asks for gear named from recorded makers, places and deeds. The record has no smiths. **Today.** A rare piece is of a town that once had 1,000 people, an epic one belonged to somebody who ruled or led, and a legendary one is an heirloom: the history keeps up to 14 for each people, each with a name in its bearer's tongue and an event it was carried in ("Bachlyn, carried at the Battle of Crilthrada"). The old invented tongue (`phonemeNameSource`) stays for scenes without a history, the proving ground and the gallery, and goes when they read one. **Recommendation.** Keep, and let the game's items take `historyNameSource` when loot arrives (phase 5).
+
+**Decided** (Niklas, 2026-12-28: "Yes; signing off. Go ahead."): as recommended.
+
+### D-1335 · 2026-12-28 · holds · One version for the history and its names
+
+**Question.** P-053 foresaw a `NAMING_VERSION` in the cache's key. **Today.** `HISTORY_VERSION` (now 9) covers the simulation, the names and the plan, since a changed name changes the record as much as a changed war does. **Recommendation.** Keep the one number.
+
+**Decided** (Niklas, 2026-12-28: "Yes; signing off. Go ahead."): as recommended.
+
+### D-1336 · 2026-12-28 · holds · Two measures of sound the languages miss
+
+**Question.** P-053 wants two languages to sound less alike the further apart they stand in their family tree (rank correlation 0.6), and a language to sound stranger with each ring. **Today.** Over ten seeds and ten families each, the correlation is 0.31 to 0.57 on average, and as low as −0.12 for one family; the third ring is as strange as the second and no stranger. The coarser claims hold: every two kin are closer than any two strangers, and a classifier finds the right family 98% of the time. One reason is that sisters often undergo the same sound laws in another order and so meet again. **Recommendation.** Accept both. A player hears who is kin, and few would hear which of two cousins is the nearer. The remedy would be to deal sisters different laws, which might make kin harder to hear.
+
+**Decided** (Niklas, 2026-12-28: "Yes; signing off. Go ahead."): as recommended.
 
 ### D-1255 · 2026-12-26 · holds · A phone plans no city ahead
 

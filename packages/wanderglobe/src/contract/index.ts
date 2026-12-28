@@ -7,10 +7,13 @@
  * settlement, its `SettlementPast` (D-1176), with the rock kinds its building stone is named by. `tests/contract.test.ts` imports only this
  * entry and pins three things: the types (through its fixtures), the surface (the names this
  * entry exports) and the values (the digests for seeds 1983, 4 and 7 at `GENERATOR_VERSION`).
+ * What the game answers the land with (`WorldGiven`, P-059) enters through `buildWorld`'s `given`
+ * here and `openWorld`'s `history` in the app; a world to which nothing is given keeps its digests.
  * A change to any of the three needs Niklas's approval, named in the commit.
  */
 export { Vec3d } from '../core/vec3d';
 export { COARSE_RESOLUTION } from '../world/coarsePass';
+export type { PhysicalWorld } from '../world/coarsePass';
 export {
   GroundLayers,
   HeightService,
@@ -19,6 +22,7 @@ export {
   NO_INTERIORS,
   terrainEditsFor,
 } from '../world/edits';
+export type { GivenCulture, GivenSettlements, StyleName, WorldGiven } from '../world/graph/given';
 export { RockKind } from '../world/geology/rocks';
 export type { WorldGraph } from '../world/graph/graph';
 export type { WorldGraphInput } from '../world/graph/input';
