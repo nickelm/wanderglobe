@@ -235,7 +235,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **D-1373 to D-1379** the new direction's seven questions (P-072): eight against eight first, eight in a group, eight classes a realm, a generated world, the god as the relics' past, names of our own, scripts as rules.
+- [ ] **D-1373 to D-1375, D-1377 to D-1379, D-1381** the new direction's seven questions (P-072): eight against eight first, eight in a group, eight classes a realm, the god as history, names of our own, scripts as rules, how one enters a zone.
 - [ ] **D-1359 to D-1363** and the sign-off of WP-2.220. If D-1374 is accepted, the _Groups_ paragraph offered for `design.md` says seven heroes, not four.
 - [x] **D-1170 to D-1189** the grown settlements' choices. Decided 2026-12-26 with the sign-off of WP-2.190 and WP-2.207: as built.
 - [x] **D-1255, D-1256** settlements on a phone, and rooms for the tallest people (WP-2.208). Hold as built (Niklas, 2026-12-26).
@@ -377,7 +377,7 @@ Decided on 2026-12-01: D-131 (the shared build budget stays at 8 ms), D-132 (zon
 
 Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): one line each, with the ids, the branch, the subject and the date. The merge that brings an id to `main` deletes its line.
 
-- D-1380 to D-1384: `claude/dazzling-bohr-upjos0`, the game as a single-player Dark Age of Camelot of our own (Niklas's words), 2026-12-28.
+- D-1382 to D-1384: `claude/dazzling-bohr-upjos0`, the game as a single-player Dark Age of Camelot of our own (Niklas's words), 2026-12-28.
 - WP-2.110e, D-628 to D-632: `wp-2.110e-runner`, the art loop's runner side — the gates runner, the path check, the queue, journal, taste and performance-log formats, the supervisor, the loop's configuration and account (WP-2.110, P-046, D-595 to D-609; starts when the measurement side lands), 2026-12-15.
 - D-690 to D-692, WP-2.117: `claude/brave-albattani-ixres7`, spares for the engine–game split's follow-ups (P-047; WP-2.115 and WP-2.116 are named in it), 2026-12-17.
 - D-968 to D-971, WP-2.158 to WP-2.160: `claude/vigilant-bohr-26kl2c`, spares for the epic terrain's packages (P-052), 2026-12-23.

@@ -9,34 +9,40 @@ Phase: all of the game's phases, 3 to 10; the engine's track is not touched
 
 > I've decided that we're doing these single-user version of DAoC. We will do all three realms. We will have companions controlled by a simple language so you can write custom group and companion scripts. We will do RvR as the endgame after L50. We will allow players to change and upload their own scripts. We will even look at multiplayer with a server at some point. We will try to do DAoC with a new client (web-based), new look, and a lot of quality of life improvements. Not slavish to the original rulesey, but our own improvement. We will do the way we want to play DAoC in a single player game with RvR close to real 8v8.
 
+And later the same day:
+
+> Our goal is same rules, new world. The world is procedural and has a lot to discover. We have companions where you can always find a group. Our client is also a new interpretation. Spells are the same but just scales with level instead of new ones every few level. Most everything else is the same. We try to find zones (battle royale style, shrinking) for RvR as 8v8. Zerg vs Zerg we consider later.
+
 What does this change in the design, what does it leave standing, and what do we build first?
 
 ## What is decided
 
-| Decision | In short                                                                                                   |
-| -------- | ---------------------------------------------------------------------------------------------------------- |
-| D-1367   | Nornir is Dark Age of Camelot for one player, in the browser, with a look and improvements of its own      |
-| D-1368   | Three realms                                                                                               |
-| D-1369   | Companions and groups run on scripts in a simple language; players write, change and share them            |
-| D-1370   | After level 50 the game is realm against realm, close to real fights of eight against eight                |
-| D-1371   | A server for several players comes at some point                                                           |
-| D-1372   | The original's rules are where we begin, and no longer the law: a better rule may replace one, and says so |
+| Decision | In short                                                                                                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------------------ |
+| D-1367   | Nornir is Dark Age of Camelot for one player, in the browser, with a look and improvements of its own                    |
+| D-1368   | Three realms                                                                                                             |
+| D-1369   | Companions and groups run on scripts in a simple language; players write, change and share them                          |
+| D-1370   | After level 50 the game is realm against realm, close to real fights of eight against eight                              |
+| D-1371   | A server for several players comes at some point                                                                         |
+| D-1372   | Same rules, new world: the original's rules hold, and a departure is an exception with its reason written down           |
+| D-1376   | The world is procedural, with much to discover                                                                           |
+| D-1380   | Realm fights take place in zones found in the world that shrink, eight against eight; large battles are considered later |
 
 ## What stands and what gives way
 
-| Today                                                                   | From now on                                                             |
-| ----------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Attributes, swings, styles, spells, anger, heals, buffs, level 50       | Stands. It is the original's rules already                              |
-| Seven classes of the north                                              | Stand as the first realm; the skald (D-1217) joins them                 |
-| Plans as lists of rules (D-1354, WP-2.220)                              | Stand. The language is a way to write such lists                        |
-| Generated globe, history, names, director                               | Stand (question 4)                                                      |
-| Simulated adventurers, following, recruiting (P-027, P-070)             | Stand. They are the enemy's groups as well as the player's friends      |
-| Three to five factions formed round the shards (D-205)                  | Three realms, always the same three kinds                               |
-| Borderlands at each border (D-213), armies "later"                      | One frontier between the three, with keeps: the center of the late game |
-| The sundered god as main story and ending (Section 6; D-211)            | No longer the end of the game (question 5)                              |
-| Schools of magic by shard, generated spells, resonance (D-201 to D-204) | Give way to each class's own lists, as built since WP-2.203             |
-| Five in a group (D-1350)                                                | Eight (question 2)                                                      |
-| "Just DAoC", and Midgard decides where the realms differ (P-066)        | Each realm has its own classes; D-1372 for the rest                     |
+| Today                                                                   | From now on                                                                       |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Attributes, swings, styles, spells, anger, heals, buffs, level 50       | Stands. It is the original's rules already                                        |
+| Seven classes of the north                                              | Stand as the first realm; the skald (D-1217) joins them                           |
+| Plans as lists of rules (D-1354, WP-2.220)                              | Stand. The language is a way to write such lists                                  |
+| Generated globe, history, names, director                               | Stand (D-1376)                                                                    |
+| Simulated adventurers, following, recruiting (P-027, P-070)             | Stand. They are the enemy's groups as well as the player's friends                |
+| Three to five factions formed round the shards (D-205)                  | Three realms, always the same three kinds                                         |
+| Borderlands at each border (D-213), armies "later"                      | Shrinking zones for fights of eight; keeps and large battles are considered later |
+| The sundered god as main story and ending (Section 6; D-211)            | No longer the end of the game (question 4)                                        |
+| Schools of magic by shard, generated spells, resonance (D-201 to D-204) | Give way to each class's own lists, as built since WP-2.203                       |
+| Five in a group (D-1350)                                                | Eight (question 2)                                                                |
+| "Just DAoC", and Midgard decides where the realms differ (P-066)        | The first stands; each realm now has its own classes                              |
 
 ## Recommendation
 
@@ -104,13 +110,20 @@ Eight places, one class for each, and the same eight in each realm: every class 
 
 The realms should differ in who holds the tools. In the original the Bard and not the Druid puts crowds to sleep, for example, so that a group of the second realm is played differently though it has the same eight places. The second realm draws its beings from Irish and Gaelic folklore, the third from British and French, each true to its own sources and apart (D-916). What the north has as hamnar, the others get as something of their own: the stag goes to the second realm's tank, as in the original.
 
-### 4. The world
+### 4. The world, and the zones of realm war
 
-One globe from a seed, as now. Each realm has a homeland with its own look, from its climate and the engine's settlement styles; levels 1 to 50 are played there. Between the three lies the frontier, whose keeps and towers the director places on passes, fords and coasts. A generated frontier is our largest difference from the original: no two worlds are fought over in the same way.
+One globe from a seed, as now, with a homeland for each realm where levels 1 to 50 are played. That no two worlds are alike is our largest difference from the original, and what there is to discover.
 
-The shards of the god become the realms' **relics**: one of strength and one of magic a realm, kept in a fortress. To carry one home is the largest deed of the late game, and the whole realm is stronger for it. The history keeps the sundering as its first event, so the relics have a past.
+**A zone** is a piece of that world, chosen for a fight. From 50 on (question 5):
 
-**After level 50:** roaming the frontier for other groups; keeps, taken and held; relics; and realm points and ranks, which buy abilities. The simulated adventurers of three realms do the same whether the player looks or not.
+1. The director looks for a stretch of about 1 km with something to fight over and round: a ford, a pass, a ruin, a wood with a clearing. It scores sight lines, cover and slopes, and refuses ground that favors one side.
+2. Groups of eight from the three realms enter at its edge, far apart and out of sight of each other. Two groups make the plain eight against eight; with more, a third may arrive in the middle of a fight, as in the original.
+3. The edge closes in stages, on a clock that all can see. Outside it one loses health. Whoever has not found the others is brought to them, within about 10 min.
+4. The last group standing wins. Realm points and ranks come from kills, as in the original.
+
+This answers what makes roaming hard for one player: hours without meeting anyone. It also needs a small piece of ground and at most a few dozen fighters, where a war over keeps needs hundreds. Hiding, speed and range keep their worth, since the zone is wide at first and the last ring must still leave a caster the length of a spell.
+
+Keeps, relics and large battles wait. The shards of the god could then become relics; nothing needs to be built for it now.
 
 ### 5. A server later: what it asks of us now
 
@@ -118,7 +131,7 @@ A server costs money and moderation, and the site is static today (Rule 8). We d
 
 ### 6. Improvements
 
-A first list, to be grown by Niklas from play. Several are built: one spell that grows in place of ten (D-1282), one button for all buffs (D-1355), nobody walks slowly for being a troll, signs in place of sentences. To come: respecialize at any trainer; companions in minutes and no waiting for a group; no lost evening after a death; a log that says why one lost.
+The improvements are in the client and round the rules: one spell that grows in place of ten (D-1282), one button for all buffs (D-1355), signs in place of sentences, companions in minutes so that there is always a group, and a log that says why one lost. The rules of a fight stay the original's.
 
 ### 7. Names
 
@@ -128,20 +141,20 @@ The rules of a game may be learned from. Its names, texts, maps, pictures and co
 
 1. **WP-2.221, eight in a group, and the language.** Eight frames; formation and stance; the lists written and read as text; an editor on the proving ground.
 2. **Sleep, root, stun and areas** (P-066, parts G and H), immunity, and the way out.
-3. **The skald** (part I's songs) and **eight against eight** on the proving ground, north against north, with the bench for balance. _Here we judge whether the end game is fun._
+3. **The skald** (part I's songs) and **eight against eight** on the proving ground, north against north, inside a ring that shrinks, with the bench for balance. _Here we judge whether the end game is fun._
 4. **Hiding, poison and pets** (the rest of P-066), so that all eight are whole.
 5. **The second realm, then the third**: peoples, classes, beings, looks.
 6. **Levels 1 to 50**: homelands, camps, quests, gear (phases 3 to 7, cut to what this game needs).
-7. **The frontier**: keeps, relics, ranks.
-8. **The server.**
+7. **Zones in the generated world**: choosing them, realm points and ranks.
+8. **The server**; large battles, keeps and relics, if wanted.
 
 ## Questions for Niklas
 
 1. **Eight against eight before leveling?** I recommend it, for the reasons in section 1. (D-1373)
-2. **Eight in a group with the player, in place of five?** I recommend it: "close to real 8v8" asks for it. A smaller group stays possible, and the way to 50 is balanced for one to five. (D-1374)
+2. **Eight in a group with the player, in place of five, on the way to 50 too?** I recommend it. A smaller group stays possible, and that way is balanced for one to five. (D-1374)
 3. **Eight classes a realm, 24 in all?** I recommend it. (D-1375)
-4. **A generated world, and not one fixed map that all players share?** I recommend generated. The price: players cannot talk about the same places, unless the server later has one chosen seed. (D-1376)
-5. **The sundered god as the relics' past, with no final battle and no ending?** I recommend it: realm war has no end, and one story less is much less to build. (D-1377)
+4. **The sundered god as history to discover, with no final battle and no ending?** I recommend it: one story less is much less to build. (D-1377)
+5. **How does one enter a zone, and how many groups are in it?** I recommend that a fight is called up from anywhere, starts with two groups, and later takes three to six. Falling in one costs nothing but the fight. (D-1381)
 6. **Names of our own for realms and classes?** I recommend it strongly. (D-1378)
 7. **Scripts as rules without general programming?** I recommend it; a full language can come later if the rules prove too narrow. (D-1379)
 
@@ -149,4 +162,4 @@ Once these are answered I write the new text of `design.md` (Sections 1, 2, 5, 6
 
 ## Decision
 
-The direction is Niklas's of 2026-12-28 (D-1367 to D-1372). The questions wait.
+The direction is Niklas's of 2026-12-28 (D-1367 to D-1372, D-1376, D-1380). The questions wait.

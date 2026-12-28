@@ -7854,15 +7854,15 @@ Niklas, 2026-12-28: "Raised is a resurrect; different amount of health back depe
 
 ### D-1370 · 2026-12-28 · holds · Realm against realm is the end of the game
 
-**Decision** (Niklas, 2026-12-28). "We will do RvR as the endgame after L50", "close to real 8v8".
+**Decision** (Niklas, 2026-12-28). "We will do RvR as the endgame after L50", "close to real 8v8". How: D-1380.
 
 ### D-1371 · 2026-12-28 · holds · A server for several players, at some point
 
 **Decision** (Niklas, 2026-12-28). "We will even look at multiplayer with a server at some point." Until then the site stays static (Rule 8).
 
-### D-1372 · 2026-12-28 · holds · The original's rules are a beginning, not the law
+### D-1372 · 2026-12-28 · holds · Same rules, new world
 
-**Decision** (Niklas, 2026-12-28). "Not slavish to the original rulesey, but our own improvement." This relaxes his earlier "Just DAoC". A rule that departs is recorded with its reason, as before.
+**Decision** (Niklas, 2026-12-28). "Our goal is same rules, new world"; "Spells are the same but just scales with level instead of new ones every few level. Most everything else is the same." The world and the client are ours. **Consequences.** "Just DAoC" stands for the rules. His words earlier that day, "Not slavish to the original rulesey, but our own improvement", allow exceptions; each is recorded with its reason. For spells, D-1282 has it already.
 
 ### D-1373 · 2026-12-28 · open · Which part comes first
 
@@ -7876,13 +7876,13 @@ Niklas, 2026-12-28: "Raised is a resurrect; different amount of health back depe
 
 **Question** (P-072). How many classes has each realm? The original has about 15. **Recommendation.** Eight, one for each place in a full group: tank, light tank, mage, pet and burst, healer, music, archer, assassin.
 
-### D-1376 · 2026-12-28 · open · A generated world or one map
+### D-1376 · 2026-12-28 · holds · The world is generated
 
-**Question** (P-072). Is the world of the three realms generated from a seed, or one fixed map? **Recommendation.** Generated, with a homeland for each realm and one frontier between them. A server may later choose one seed for all.
+**Question** (P-072). Is the world of the three realms generated from a seed, or one fixed map? **Decided** (Niklas, 2026-12-28): "The world is procedural and has a lot to discover."
 
 ### D-1377 · 2026-12-28 · open · What becomes of the sundered god
 
-**Question** (P-072). Does the main story with its final battle and ending stay (D-211)? **Recommendation.** The sundering stays as the first event of history, the shards become the realms' relics, and the game has no ending.
+**Question** (P-072). Does the main story with its final battle and ending stay (D-211)? **Recommendation.** The sundering stays as the first event of history, to be discovered, and the game has no ending. The shards may become relics if large battles come.
 
 ### D-1378 · 2026-12-28 · open · Names in the new game
 
@@ -7891,6 +7891,14 @@ Niklas, 2026-12-28: "Raised is a resurrect; different amount of health back depe
 ### D-1379 · 2026-12-28 · open · How much the script language can do
 
 **Question** (P-072). Rules in order, or general programming? **Recommendation.** Rules in order, read as data and never run as code, with what a player could see as their only knowledge.
+
+### D-1380 · 2026-12-28 · holds · Realm fights take place in zones that shrink
+
+**Decision** (Niklas, 2026-12-28). "We try to find zones (battle royale style, shrinking) for RvR as 8v8. Zerg vs Zerg we consider later." **Consequences** (P-072). The director finds a zone in the generated world. Keeps, relics and large battles are not planned now.
+
+### D-1381 · 2026-12-28 · open · How one enters a zone, and how many groups are in it
+
+**Question** (P-072). Is a fight called up, or walked to; and is it two groups or more? **Recommendation.** Called up from anywhere, with two groups at first and three to six later. Falling in one costs nothing but the fight.
 
 ### D-1220 · 2026-12-25 · holds · The tracks lie on the ground without earthworks
 
