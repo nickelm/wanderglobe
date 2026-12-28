@@ -5,6 +5,24 @@
       "seed": "1983",
       "package": "WP-2.191a",
       "date": "2026-12-28",
+      "name": "the track to a hamlet, Stukost",
+      "look": "Two worn ruts with short grass between them lead down to the hamlet. Their edges should be soft and their line smooth. Walk along them to the houses.",
+      "eye": {
+        "lat": 27.646739,
+        "lon": -50.249614,
+        "height": 1.7,
+        "heading": 333.4,
+        "pitch": -10.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.191a",
+      "date": "2026-12-28",
       "name": "a hamlet's track in farmland, Fonnaath",
       "look": "Stand on the track and look at the ruts: soft edges, short grass between them, no pattern and no hard line. The furrows of the fields stop at the grass, and the wall has a gate. Walk on toward the hamlet of Fonnaath.",
       "eye": {
