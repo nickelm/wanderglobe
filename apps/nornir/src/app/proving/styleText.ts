@@ -6,7 +6,7 @@
  * by. No DOM here.
  */
 import { LINE_STYLES, spellName } from '../../game/classes';
-import type { Enchantment, LineStyle, Spell } from '../../game/classes';
+import type { Enchantment, Healing, LineStyle, Spell } from '../../game/classes';
 import { isStyle, slotOf, STYLE_TRACES } from '../../game/combat';
 import type {
   AbilityId,
@@ -165,6 +165,7 @@ export interface AbilityLook {
 
 const OUT: readonly (RefusalReason | undefined)[] = [
   'range',
+  'friendFar',
   'facing',
   'noTarget',
   'targetDead',
@@ -217,10 +218,16 @@ const percent = (x: number): string => `${Math.round(100 * x)}%`;
 const range = (least: number, most: number): string => `${Math.round(least)}–${Math.round(most)}`;
 
 /** How a spell's button looks and what it says (WP-2.206). */
-export function spellLook(combat: Combat, id: string, spell: Spell, key: string): AbilityLook {
+export function spellLook(
+  combat: Combat,
+  id: string,
+  spell: Spell,
+  key: string,
+  friend: string | null = null,
+): AbilityLook {
   const { casting, next, spec } = combat.get(id);
-  const reason = combat.checkSpell(id, spell.id)?.reason;
-  const { damage, slows, drains, does: charm, shot, mana, vigor } = spell;
+  const reason = combat.checkSpell(id, spell.id, friend)?.reason;
+  const { damage, heals, raises, slows, drains, does: charm, shot, mana, vigor } = spell;
   // A shot is a blow of the bow besides.
   const [least, most] = (shot && spec.swing?.damage) || [0, 0];
   return {
@@ -232,6 +239,9 @@ export function spellLook(combat: Combat, id: string, spell: Spell, key: string)
     out: OUT.includes(reason),
     title: facts(spell.name, key, [
       damage && range(damage[0] + least, damage[1] + most),
+      heals && healWords(heals),
+      raises &&
+        `raises a friend with ${percent(raises.health)} health, ${percent(raises.mana)} mana`,
       charm && charmWords(charm),
       slows && `slow ${percent(1 - slows.factor)}, ${slows.lasts} s`,
       drains !== undefined && `heals ${percent(drains)}`,
@@ -242,6 +252,16 @@ export function spellLook(combat: Combat, id: string, spell: Spell, key: string)
       spell.waits !== undefined && `every ${spell.waits} s`,
     ]),
   };
+}
+
+/** What a heal gives, in figures (WP-2.218). */
+export function healWords({ to, points, share }: Healing): string {
+  const much = points ? `+${range(points[0], points[1])}` : `+${percent(share!)} of your health`;
+  return to === 'one'
+    ? much
+    : to === 'group'
+      ? `${much}, group`
+      : `${much}, group, most hurt first`;
 }
 
 /** What a charm does, in figures (WP-2.213). */

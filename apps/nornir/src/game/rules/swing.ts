@@ -3,7 +3,8 @@
  * P-057 has them, with the numbers of `numbers.ts`. Pure functions: whoever swings hands in its
  * weapons, its attributes and its haste.
  *
- *     swing = speed × (1 − (min(250, quickness) − 50) / 500) × (1 − haste), never under 1.5 s
+ *     swing = speed × (1 − (min(250, quickness) − 50) / 500) × (1 − gear) × (1 − haste),
+ *             never under 1.5 s; the speed is the weapon's own, and gear is 10% at the most
  *     blow  = damage a second × speed × (0.94 + 0.03 × speed) × (1.1 + 0.005 × training, both hands)
  *             × (1 + attribute / 200), against the same at an attribute of 60
  *             × a draw by its training, against the mean of one fully trained (`training.ts`)
@@ -41,6 +42,10 @@ export interface SwingSpec {
 export interface SwingMade {
   /** What it swings, the main hand's first: one weapon, or one in each hand. */
   readonly weapons: readonly WeaponTypeId[];
+  /** How fast each of them is (s); the types' own speeds when left out. */
+  readonly speeds?: readonly number[];
+  /** What the gear worn takes off the swing: a fraction, capped by the rules. */
+  readonly gear?: number;
   readonly attributes: Attributes;
   /** The weapons' damage a second, before speed, hands and attribute weigh in. */
   readonly perSecond: number;
@@ -70,8 +75,11 @@ export const swingTime = (speed: number, quickness: number, haste = 0): number =
  * The speed (s) of what is in the hands: with a weapon in each, the mean of the two, for the next
  * swing waits for both.
  */
-export const speedOf = (weapons: readonly WeaponTypeId[]): number =>
-  mean(weapons.map((w) => rule(w).speed));
+export const speedOf = (weapons: readonly WeaponTypeId[], speeds?: readonly number[]): number =>
+  mean(speeds ?? weapons.map((w) => rule(w).speed));
+
+/** What the gear leaves of a swing: 1 without any that hastens, never under 0.9. */
+export const gearFactor = (gear = 0): number => 1 - Math.max(0, Math.min(RULES.swing.gear, gear));
 
 /** What a weapon of `speed` does in a blow (points) before its bearer's attribute counts. */
 export function weaponDamage(
@@ -107,10 +115,10 @@ export const attributeFor = (weapons: readonly WeaponTypeId[], attributes: Attri
  * damage in it, as if of one weapon of their mean speed: the event stays one hit a swing, as it is
  * drawn, until phase 5 gives each hand its own.
  */
-export function meanBlow({ weapons, attributes, perSecond }: SwingMade): number {
+export function meanBlow({ weapons, speeds, attributes, perSecond }: SwingMade): number {
   const bothHands = weapons.length === 1 && rule(weapons[0]).bothHands === true;
   return (
-    weaponDamage(perSecond, speedOf(weapons), bothHands) *
+    weaponDamage(perSecond, speedOf(weapons, speeds), bothHands) *
     attributeFactor(attributeFor(weapons, attributes))
   );
 }
@@ -133,7 +141,10 @@ export function weaponSwing(
   const blow = meanBlow(made);
   return {
     ...rest,
-    interval: speedOf(made.weapons) * quicknessFactor(made.attributes.quickness),
+    interval:
+      speedOf(made.weapons, made.speeds) *
+      quicknessFactor(made.attributes.quickness) *
+      gearFactor(made.gear),
     damage: [blow * range[0], blow * range[1]],
     made,
   };

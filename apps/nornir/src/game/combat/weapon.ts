@@ -7,7 +7,7 @@
 import { build, buildPerSecond, trainingWith } from '../classes';
 import type { Build } from '../classes';
 import { attributesOf, trainedRange, weaponSwing } from '../rules';
-import type { SwingSpec, WeaponTypeId } from '../rules';
+import type { SwingMade, SwingSpec, WeaponTypeId } from '../rules';
 import { COMBAT } from './numbers';
 import type { CombatNumbers } from './numbers';
 
@@ -34,11 +34,13 @@ export function playerSwing(
 
 /**
  * The swing of a player of a class and a level (WP-2.195), by its people's attributes as grown, and as
- * steady as its training with what it holds makes it (WP-2.215).
+ * steady as its training with what it holds makes it (WP-2.215). `speeds` are those of the very
+ * weapons, and `gear` what is worn takes off the swing (WP-2.218).
  */
 export function classSwing(
   weapons: readonly WeaponTypeId[],
   of: Build,
+  { speeds, gear }: Pick<SwingMade, 'speeds' | 'gear'> = {},
   numbers: CombatNumbers = COMBAT,
 ): SwingSpec {
   const { plain, windup } = numbers.weapon;
@@ -46,6 +48,8 @@ export function classSwing(
   return weaponSwing(
     {
       weapons: held,
+      ...(speeds && speeds.length === weapons.length && speeds.length > 0 ? { speeds } : {}),
+      ...(gear ? { gear } : {}),
       attributes: build(of).attributes,
       perSecond: buildPerSecond(of, held),
     },

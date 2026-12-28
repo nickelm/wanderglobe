@@ -6,7 +6,7 @@
  * hands: they push out what the off hand holds, and an off-hand piece pushes them out. A second
  * one-handed weapon goes in the off hand only beside a one-handed main weapon.
  */
-import { isWeapon } from '../rules';
+import { isWeapon, WEAPONS } from '../rules';
 import type { WeaponTypeId } from '../rules';
 import { itemType, partFitsPeople, slotFitsPeople } from './catalog';
 import type { ItemType, PartCatalog, Wearer } from './catalog';
@@ -188,6 +188,18 @@ export function heldWeapons(equipment: Equipment): WeaponTypeId[] {
   const { mainHand, offHand } = equipment.items;
   return [mainHand, offHand].flatMap((i) => (i && isWeapon(i.type) ? [i.type] : []));
 }
+
+/** How fast the very weapons in the hands are (s), in the order of `heldWeapons`. */
+export function heldSpeeds(equipment: Equipment): number[] {
+  const { mainHand, offHand } = equipment.items;
+  return [mainHand, offHand].flatMap((i) =>
+    i && isWeapon(i.type) ? [i.speed ?? WEAPONS[i.type].speed] : [],
+  );
+}
+
+/** What all that is worn and held takes off a swing (a fraction); the rules cap it. */
+export const gearSwiftness = (equipment: Equipment): number =>
+  Object.values(equipment.items).reduce((s, i) => s + (i?.stats.swiftness ?? 0), 0) / 100;
 
 /** The weapon class that animates the body; `unarmed` with empty hands or a sheathed weapon. */
 export type ActiveWeapon = WeaponClass | 'unarmed';

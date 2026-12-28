@@ -297,6 +297,11 @@ export class Foe {
     return this.group.people;
   }
 
+  /** Seconds from its fall until it is gone. */
+  get gone(): number {
+    return this.group.friendOf === null ? this.n.gone : FRIEND.lies;
+  }
+
   get alive(): boolean {
     return this.state !== 'dead';
   }
@@ -319,9 +324,10 @@ export class Foe {
 
 /**
  * A friend goes along once its leader is `go` m off, until it is `stay` m from it; it stands to a foe
- * `side` round from its leader (rad), and helps against what is within `helps` m.
+ * `side` round from its leader (rad), and helps against what is within `helps` m. Fallen, it lies there
+ * for `lies` s, for whoever can raise it (WP-2.218).
  */
-const FRIEND = { go: 4.5, stay: 2.5, side: Math.PI / 2, helps: 30 } as const;
+const FRIEND = { go: 4.5, stay: 2.5, side: Math.PI / 2, helps: 30, lies: 300 } as const;
 
 // Scratch, so a step allocates no vectors.
 const d = new Vec3d();
@@ -708,9 +714,10 @@ export class Foes {
           f.diedAt = now;
           this.setState(f, 'dead');
         }
+        if (f.state === 'dead' && !f.fighter.dead) this.setState(f, 'rest');
         if (f.state === 'dead') {
           this.halt(f, dt);
-          if (now - f.diedAt >= f.n.gone) this.remove(f);
+          if (now - f.diedAt >= f.gone) this.remove(f);
         } else if (f.fighter.stunned(this.combat.time)) {
           // It stands and does nothing, and that is no chase without progress.
           f.bestAt = now;

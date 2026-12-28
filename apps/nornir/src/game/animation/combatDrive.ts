@@ -117,11 +117,15 @@ export class CombatDrive {
       case 'revive':
         drive.events.push({ type: 'revive' });
         break;
+      case 'heal':
+        // One laid at once is flung; one that was cast has been let go already.
+        if (e.spell && e.id === id && !drive.events.some((x) => x.type === 'castRelease'))
+          drive.events.push({ type: 'castRelease' });
+        break;
       case 'target':
       case 'held':
       case 'slow':
       case 'slowEnd':
-      case 'heal':
       case 'refused':
         break;
     }

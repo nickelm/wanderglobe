@@ -276,6 +276,7 @@ export class FoeFigure implements FoeView {
     const { id } = this.foe;
     if (e.type === 'hit' && e.target === id && e.amount > 0) this.flash = FOE_FIGURE.flash;
     if (e.type === 'death' && e.id === id) this.fall();
+    if (e.type === 'revive' && e.id === id) this.diedAt = null;
     this.acts.take(e, this.actor, now);
   }
 
@@ -306,6 +307,8 @@ export class FoeFigure implements FoeView {
         break;
       case 'state':
         if (e.state === 'dead') this.fall();
+        // Raised (WP-2.218).
+        else if (e.from === 'dead') this.diedAt = null;
         break;
       case 'spawn':
       case 'shout':
@@ -329,7 +332,7 @@ export class FoeFigure implements FoeView {
         ? 0
         : foe.kind.id === 'draug'
           ? Math.min(1, t / FOES.draug.dissolve)
-          : fallenFade(t, foe.n.gone);
+          : fallenFade(t, foe.gone);
     if (fade >= 1) this.gone = true;
 
     const d = this.actor;

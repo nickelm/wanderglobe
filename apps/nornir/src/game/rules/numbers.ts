@@ -29,6 +29,8 @@ export const RULES = {
     least: 1.5,
     /** Quickness over `plain` takes a share of 1/`per` a point off a swing; over `most` no more. */
     quickness: { plain: 50, most: 250, per: 500 },
+    /** The most that what is worn takes off a swing, however much of it there is. */
+    gear: 0.1,
   },
   blow: {
     /** A slow weapon's blow is heavier than its speed alone makes it: base + growth × speed. */
@@ -63,8 +65,13 @@ export const RULES = {
 
 /** What the rules know of a type of weapon. */
 export interface WeaponRule {
-  /** Its swing (s) in the hands of one with a quickness of 50 and without haste. */
+  /**
+   * The swing (s) of a plain one in the hands of one with a quickness of 50 and without haste. Each
+   * weapon has a speed of its own (`Item.speed`); this is that of one without.
+   */
   readonly speed: number;
+  /** The least and the most (s) that a weapon of the type is made with. */
+  readonly speeds: readonly [number, number];
   /** The attributes its blow goes by, and how much of it by each: the shares sum to 1. */
   readonly by: Readonly<Partial<Record<AttributeId, number>>>;
   /** It takes both hands, and its blow is the heavier by the training with it. */
@@ -78,19 +85,20 @@ const THRUST = { strength: 0.5, dexterity: 0.5 } as const;
 /**
  * Every weapon type of the items' table (`ITEM_TYPES`), by its id. There is no thrusting
  * blade yet; what thrusts goes by strength and dexterity in halves, as in the original. A bow is not
- * swung and has no share in the bonus of both hands. The spear's speed is ours (D-1344).
+ * swung and has no share in the bonus of both hands. The ranges hold nine in ten of the original's
+ * weapons of the kind, and the spear's own speed is the middle one of its (D-1344).
  */
 export const WEAPONS = {
-  dagger: { speed: 2.4, by: STRENGTH },
-  sword: { speed: 3.6, by: STRENGTH },
-  axe: { speed: 3.8, by: STRENGTH },
-  mace: { speed: 3.9, by: STRENGTH },
-  greatsword: { speed: 4.7, by: STRENGTH, bothHands: true },
-  greataxe: { speed: 5.1, by: STRENGTH, bothHands: true },
-  maul: { speed: 5.5, by: STRENGTH, bothHands: true },
-  spear: { speed: 5, by: THRUST, bothHands: true },
-  bow: { speed: 4.5, by: DEXTERITY },
-  staff: { speed: 4.2, by: DEXTERITY, bothHands: true },
+  dagger: { speed: 2.4, speeds: [2.2, 3.5], by: STRENGTH },
+  sword: { speed: 3.6, speeds: [2.3, 4.3], by: STRENGTH },
+  axe: { speed: 3.8, speeds: [2.7, 4.8], by: STRENGTH },
+  mace: { speed: 3.9, speeds: [2.8, 4.3], by: STRENGTH },
+  greatsword: { speed: 4.7, speeds: [4.5, 5.7], by: STRENGTH, bothHands: true },
+  greataxe: { speed: 5.1, speeds: [4.6, 5.7], by: STRENGTH, bothHands: true },
+  maul: { speed: 5.5, speeds: [4.5, 5.7], by: STRENGTH, bothHands: true },
+  spear: { speed: 4.7, speeds: [3.9, 5.4], by: THRUST, bothHands: true },
+  bow: { speed: 4.5, speeds: [4, 5.9], by: DEXTERITY },
+  staff: { speed: 4.2, speeds: [3, 5], by: DEXTERITY, bothHands: true },
 } as const satisfies Record<string, WeaponRule>;
 export type WeaponTypeId = keyof typeof WEAPONS;
 
