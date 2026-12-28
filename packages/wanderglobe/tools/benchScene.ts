@@ -50,7 +50,7 @@ import { buildWorld } from '../src/world/worldBuild';
 import type { BuiltWorld } from '../src/world/worldBuild';
 import { riverTerrain } from '../src/world/water/worldRivers';
 import { headlessRenderer } from '../tests/gpu/renderer';
-import { previewWorld } from './previewWorld';
+import { previewGiven, previewWorld } from './previewWorld';
 import { tileTuningFromEnv } from './tileTuning';
 import { keptGround } from './keptGround';
 
@@ -91,7 +91,7 @@ export interface BenchSceneOptions {
 }
 
 export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise<BenchScene> {
-  const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: o.seed });
+  const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: o.seed }, { given: previewGiven });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const { world, global } = await previewWorld(
     gpu,

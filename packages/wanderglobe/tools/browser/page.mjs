@@ -94,6 +94,16 @@ export async function importWorld(page, app, prefix) {
   }
 }
 
+/**
+ * Asks the app for the world a file holds: one that no history settled is only found with
+ * `history=0`, since the app's own worlds are settled by theirs.
+ */
+export function askFor(query, prefix) {
+  if (!prefix) return;
+  const { map } = JSON.parse(readFileSync(`${prefix}.json`, 'utf8'));
+  if (!map.graph.settlements.given?.$array) query.set('history', '0');
+}
+
 /** Runs in the page before the app's scripts (page.addInitScript). */
 export function probe() {
   const g = (window.__probe = {

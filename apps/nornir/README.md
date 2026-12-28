@@ -15,7 +15,7 @@ src/app/                              the shell: main, the walk's ground (walkGr
                                       touch controls, debug panel, input, the free camera, the places panel;
                                       proving/, the proving ground's page
 src/pages/                            the dev pages' entries
-src/history/                          the history simulation (phase 3; empty for now)
+src/history/                          the history simulation, which settles the world
 src/game/                             the director, characters, combat and quests (phases 4–9; so far the character controller, the proving ground and combat/, the minimal combat rules)
 tests/                                Vitest
 docs/                                 design.md, the game's proposals, trouble/ (trouble logs handed over as review places)

@@ -62,7 +62,7 @@ packages/wanderglobe/        Wanderglobe, the world engine (its README gives the
 apps/nornir/                 Nornir, the game, and the deployed site
   index.html, viewer.html, effects.html, vite.config.ts
   src/app/                   the shell: start screen, HUD, debug panel, input, the free camera
-  src/history/               the history simulation (phase 3; empty for now)
+  src/history/               the history simulation, which settles the world
   src/game/                  the director, characters, combat and quests (phases 4–9; so far the character controller)
   tests/
   docs/                      design.md, the game's proposals

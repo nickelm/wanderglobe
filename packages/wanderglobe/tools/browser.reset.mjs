@@ -21,7 +21,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch } from './browser/launch.mjs';
-import { importWorld, probe } from './browser/page.mjs';
+import { askFor, importWorld, probe } from './browser/page.mjs';
 import { paceFrames, standInTiles } from './browser/memory.mjs';
 
 const env = process.env;
@@ -52,6 +52,7 @@ const { context, page: first } = await launch({
   args: ['--disable-gpu-watchdog', '--disable-hang-monitor'],
 });
 const query = new URLSearchParams({ seed: env.SEED ?? '1983', dev: '', software: '' });
+askFor(query, env.WORLD);
 if (env.ALIGN !== '1') query.set('align', '0');
 for (const [k, v] of new URLSearchParams(env.QUERY ?? '')) query.set(k, v);
 const url = `${APP}?${query}`;

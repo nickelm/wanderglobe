@@ -66,7 +66,7 @@ export async function previewWorld(
   graph?: WorldGraph,
 ): Promise<PreviewWorld> {
   const made = await cachedWorld(gpu, params, tectonicN, globalN);
-  if (graph) await ashore(graph, made, params, worldKey(params, tectonicN, globalN));
+  if (graph) await ashore(graph, made, params, previewKey(params, tectonicN, globalN));
   return made;
 }
 

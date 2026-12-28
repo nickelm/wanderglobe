@@ -97,6 +97,7 @@ import {
   switchOn,
   timeSections,
 } from '../src/dev/bench/benchStats';
+import { previewGiven } from './previewWorld';
 import type { BenchPath } from '../src/dev/bench/path';
 import { DEVICE_PROFILE } from '../src/profiles';
 import type { Alignments } from '../src/world/networks/alignments';
@@ -310,6 +311,11 @@ it(
       ) as BenchPath;
       if (!alignments && path.keys.some((k) => k.floor !== undefined))
         throw new Error(`${name} runs through a tunnel: it needs ALIGNMENTS=<record>`);
+      if (!!path.given !== !!previewGiven)
+        console.warn(
+          `${name}: laid out on a world ${path.given ? 'its history settled; GIVEN names none' : 'with its own towns; GIVEN names a history'}: ` +
+            'the path may run elsewhere than its description says',
+        );
       if (path.generatorVersion !== GENERATOR_VERSION)
         console.warn(
           `${name}: laid out on generator ${path.generatorVersion}, the world is ${GENERATOR_VERSION}; ` +

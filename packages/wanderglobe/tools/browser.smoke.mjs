@@ -20,7 +20,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch } from './browser/launch.mjs';
-import { button, capture, importWorld, probe } from './browser/page.mjs';
+import { askFor, button, capture, importWorld, probe } from './browser/page.mjs';
 
 const env = process.env;
 const APP = env.APP ?? 'http://localhost:4173/wanderglobe/';
@@ -47,6 +47,7 @@ try {
   await page.addInitScript(probe);
   const query = new URLSearchParams({ seed: SEED });
   query.set('dev', '');
+  askFor(query, env.WORLD);
   if (mode !== 'gpu') query.set('software', '');
   if (env.GRES) query.set('gres', env.GRES);
   // Aligning every road takes the software driver longer than the tab's memory lasts: on

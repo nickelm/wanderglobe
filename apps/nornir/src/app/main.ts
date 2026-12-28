@@ -5,7 +5,8 @@
  * from standing height to orbit, and a debug panel for time of day, weather and the look.
  *
  * URL: ?seed=, ?gres=512|1024|2048, ?mode=map|walk|fly, ?lat=&lon= (degrees), ?tod= (hours),
- * ?weather=<preset>, ?hud=off|data|on (the orientation HUD, WP-2.100: on by default, `data`
+ * ?weather=<preset>, ?history=0 (the engine's own towns, roads and names in place of those the
+ * world's history left, P-059), ?hud=off|data|on (the orientation HUD, WP-2.100: on by default, `data`
  * without the moving map inset, `off` — and off under ?bench unless it says otherwise), ?dev (the debug panel and `window.wanderglobe`), ?bench=all|walk,summit,…
  * (the terrain benchmark, bench/browserBench.ts; ?benchSettle= seconds, ?benchOff=cover,trees
  * switches layers off, ?benchTry=prepass switches trials on, ?timestamps=0 runs without GPU
@@ -125,6 +126,7 @@ import {
   prepareTrials,
   readAtmosphere,
   resolveGoto,
+  reviewsOfOther,
   runComputeSmokeTest,
   runSelfTest,
   sagaTrialNames,
@@ -818,8 +820,8 @@ async function main(): Promise<void> {
     url.searchParams.set('seed', worldParams.seed);
     url.searchParams.set('gres', String(worldParams.globalResolution));
     url.searchParams.set('mode', viewParams.mode);
-    if (told) url.searchParams.set('history', '1');
-    else url.searchParams.delete('history');
+    if (told) url.searchParams.delete('history');
+    else url.searchParams.set('history', '0');
     // A challenge comes back from its slot, not from a place in the URL.
     if (challenge.playing) url.searchParams.set('challenge', '');
     else if (shown) url.searchParams.delete('challenge');
@@ -1201,8 +1203,13 @@ async function main(): Promise<void> {
   onCharacterChange(nameCharacter);
   if (characterIsMade()) nameCharacter();
   start.options.weather = weatherPreset;
-  // The benchmark's paths are laid out on the engine's own towns and roads.
-  start.setHistory(query.get('history') === '1' && !query.has('bench'));
+  // The world's history settles it unless the address says no (`?history=0`, the engine's own towns);
+  // a benchmark path says which of the two it was laid out on.
+  start.setHistory(
+    query.has('history') || !benchPaths
+      ? query.get('history') !== '0'
+      : benchPaths.some((p) => p.given),
+  );
   if (query.has('tod')) start.options.timeOfDay = Number(query.get('tod'));
   const help = document.createElement('div');
   help.className = 'wg-panel wg-help';
@@ -1604,6 +1611,12 @@ async function main(): Promise<void> {
       // The world's places and stations (`worldPlaces`): the summit's top and viewpoint, and the
       // landforms' viewpoints, checked on a few tiles; a `?goto=` of those kinds waits for them.
       const sights = worldPlaces(w);
+      // The review places that need this land with its other towns, and the way there.
+      const otherReviews = (): [number, boolean, string] => [
+        reviewsOfOther(params.seed, !!history),
+        !!history,
+        `?seed=${encodeURIComponent(String(params.seed))}${history ? '&history=0' : ''}`,
+      ];
       stations = sights.stations;
       const sightSynth = synth;
       sightsPending = true;
@@ -1613,8 +1626,8 @@ async function main(): Promise<void> {
           console.info(seen.line);
           places = seen.places;
           lastJump = -1;
-          panel.setPlaces(places);
-          start.setPlaces(places);
+          panel.setPlaces(places, otherReviews);
+          start.setPlaces(places, otherReviews);
           sightsPending = false;
           jumpPending();
         })
@@ -1629,15 +1642,15 @@ async function main(): Promise<void> {
         const last = places[lastJump]?.label;
         places = all;
         lastJump = places.findIndex((p) => p.label === last);
-        panel.setPlaces(places);
-        start.setPlaces(places);
+        panel.setPlaces(places, otherReviews);
+        start.setPlaces(places, otherReviews);
         pathsPending = false;
         jumpPending();
       });
       places = sights.places;
       lastJump = -1;
-      panel.setPlaces(places);
-      start.setPlaces(places);
+      panel.setPlaces(places, otherReviews);
+      start.setPlaces(places, otherReviews);
       if (old || oldSynth) {
         setTimeout(() => {
           oldSynth?.dispose();
@@ -1740,7 +1753,11 @@ async function main(): Promise<void> {
         start.setStatus('Generation cancelled.');
       } else {
         gui.status.generation = 'error (see console)';
-        start.setStatus('Generation failed (see the console).');
+        start.setStatus(
+          told
+            ? 'Generation failed (see the console). Without its own history the world may still open: untick the box and generate again.'
+            : 'Generation failed (see the console).',
+        );
         console.error(err);
       }
     }

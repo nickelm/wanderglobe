@@ -16,6 +16,7 @@ export class PlaceList {
   readonly el: HTMLDivElement;
   private readonly filter: HTMLSelectElement;
   private readonly list: HTMLDivElement;
+  private readonly elsewhere: HTMLDivElement;
   private places: readonly Place[] = [];
   private selected: Place | null = null;
   /** Whether the filter was set by hand, which `prefer` then leaves alone. */
@@ -36,8 +37,24 @@ export class PlaceList {
     });
     this.list = document.createElement('div');
     this.list.className = 'wg-place-rows';
-    el.append(this.filter, this.list);
+    this.elsewhere = document.createElement('div');
+    this.elsewhere.className = 'wg-note';
+    this.elsewhere.hidden = true;
+    el.append(this.filter, this.list, this.elsewhere);
     this.setPlaces([]);
+  }
+
+  /** Tells of the review places that need the same land with its other towns, and links to it. */
+  setElsewhere(count: number, told: boolean, href: string): void {
+    this.elsewhere.hidden = count === 0;
+    const link = document.createElement('a');
+    link.href = href;
+    link.textContent = told ? 'the world without its history' : 'the world with its history';
+    this.elsewhere.replaceChildren(
+      `${count} more review ${count === 1 ? 'place is' : 'places are'} in `,
+      link,
+      '.',
+    );
   }
 
   /** The kind filtered (every kind: 'all'). */
@@ -173,7 +190,8 @@ export class PlacesPanel {
     this.el.hidden = !this.el.hidden;
   }
 
-  setPlaces(places: readonly Place[]): void {
+  setPlaces(places: readonly Place[], elsewhere: () => [number, boolean, string]): void {
+    this.list.setElsewhere(...elsewhere());
     this.list.setPlaces(places);
   }
 }

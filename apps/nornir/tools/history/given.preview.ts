@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { serialize } from 'node:v8';
 import { buildWorld, DEFAULT_PLANET_PARAMS } from '@nickelm/wanderglobe/contract';
 import { it } from 'vitest';
-import { simulateHistory, worldGiven } from '../../src/history';
+import { historyKey, simulateHistory, worldGiven } from '../../src/history';
 import { buildSnapshot } from '../../src/history/snapshot/build';
 
 it('writes what the history of a world leaves standing', () => {
@@ -27,7 +27,9 @@ it('writes what the history of a world leaves standing', () => {
         const given = worldGiven(simulateHistory(snapshot, { seed: HISTORY }), snapshot);
         mkdirSync(dirname(file), { recursive: true });
         writeFileSync(file, serialize(given));
-        console.log(`${file}: ${given.settlements.population.length} places`);
+        console.log(
+          `${file}: ${given.settlements.population.length} places; GIVEN_KEY=${historyKey(HISTORY)}`,
+        );
         return given;
       },
     },
