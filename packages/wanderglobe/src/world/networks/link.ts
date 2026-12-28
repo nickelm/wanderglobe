@@ -267,7 +267,7 @@ export const GROUND_TUNING = {
    * the level-5 relief does not show, and on a steep hill they are too steep to climb. A track whose
    * line meets a hill over `drawn` is routed again over the drawn ground (`PathLayer`).
    */
-  hill: { from: 0.25, weight: 14, over: 48, drawn: 0.2 },
+  hill: { from: 0.25, weight: 14, over: 48, drawn: 0.3 },
   /** The seeded field's share: 0..`field` on top. */
   field: 0.3,
   /** Its wavelengths (m): two octaves. */
@@ -503,8 +503,23 @@ export function planLink(
     // a path follows the ground.
     const checked = task.network === NETWORK.Road;
     let first: { r: RoutedPiece; c: number } | null = null;
-    const lie = (x: number, y: number) => height(frame.toSphere(x, y, at));
-    const { from, weight } = GROUND_TUNING.hill;
+    // The hills' slopes at a lattice of `over` m: the router asks at every node, 20 m apart.
+    const { from, weight, over } = GROUND_TUNING.hill;
+    const hills = new Map<number, number>();
+    const lattice = new Map<number, number>();
+    const lie = (x: number, y: number): number => {
+      const k = Math.round(x / over) * 65_536 + Math.round(y / over);
+      let z = lattice.get(k);
+      if (z === undefined) lattice.set(k, (z = height(frame.toSphere(x, y, at))));
+      return z;
+    };
+    const hillNear = (x: number, y: number): number => {
+      const [i, j] = [Math.round(x / over), Math.round(y / over)];
+      const k = i * 65_536 + j;
+      let slope = hills.get(k);
+      if (slope === undefined) hills.set(k, (slope = hillSlope(lie, i * over, j * over)));
+      return slope;
+    };
     for (let c = 0; c <= classes.length && !r; c++) {
       if (c === classes.length && first) break;
       const key = classes[Math.min(c, classes.length - 1)]!;
@@ -523,7 +538,7 @@ export function planLink(
               }
               if (rivers?.inside(x, y)) return 1 + GROUND_TUNING.water;
               if (G.field) f += GROUND_TUNING.field * G.field(at);
-              if (key === 'track') f += weight * Math.max(0, hillSlope(lie, x, y) - from);
+              if (key === 'track') f += weight * Math.max(0, hillNear(x, y) - from);
               return f;
             }
           : undefined;
