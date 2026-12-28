@@ -11,8 +11,9 @@ import { Land } from './net';
 import type { Way, WayKind } from './net';
 import type { PathRule } from './paths';
 import { bedMiss, cartWay, leastWay, ROAD_SHIFT, wander, worn } from './paths';
-import { TOWNLY } from './town';
+import { plotRule, TOWNLY } from './town';
 import type { Town } from './town';
+import type { WebRule } from './stylePack';
 import type { StreetRole } from './types';
 
 /** Lays a street and opens places for lanes along its sides. */
@@ -36,11 +37,37 @@ export function layWay(
     regular: t.regular,
     closed: o.closed,
   });
+  const own = web(t);
+  if (own && w.weight < 1) w.weight = own.road;
   if (o.joinTo) t.net.join(o.joinTo.way.index, o.joinTo.a, w.index, 0);
   if (o.endTo) t.net.join(o.endTo.way.index, o.endTo.a, w.index, w.length);
   w.tip.open = !o.endTo && (kind === 'lane' || kind === 'back' || kind === 'track');
   openMouths(t, w);
   return w;
+}
+
+/** The pack's rule for a town's lanes, where it has its own. */
+export const web = (t: Town): WebRule | null => (t.peak >= TOWNLY && t.pack.layout.web) || null;
+
+/** How far from the market a town of close lanes is close built (m). */
+export const closeBuilt = (t: Town): number => (web(t)?.crowd ?? 0) * Math.sqrt(t.homes);
+
+/**
+ * What living far out weighs in a town of close lanes, as walking distance (m): beyond the round
+ * that its people fill, a front on a main road is no better than one up three more lanes.
+ */
+export function outlying(t: Town, x: number, y: number): number {
+  const own = web(t);
+  if (!own) return 0;
+  const r = closeBuilt(t);
+  let d = exact.hypot(x - t.site.x, y - t.site.y);
+  // A harbor is a second heart.
+  const quay = t.harbor?.line;
+  if (quay) {
+    const k = 2 * (quay.length >> 2);
+    d = Math.min(d, exact.hypot(x - quay[k]!, y - quay[k + 1]!) + 0.4 * r);
+  }
+  return 4 * Math.max(0, d - r);
 }
 
 /** The distance (m) between lanes that leave a street, from the heart's to the edge's. */
@@ -55,7 +82,7 @@ export function openMouths(t: Town, w: Way): void {
   if (w.role === 'path' || w.role === 'alley' || w.kind === 'wall') return;
   const r = t.rng.lanes;
   const half = t.pack.layout.streets.lane.halfWidth + 0.5;
-  const depth = t.pack.layout.plots.homes.depth;
+  const depth = plotRule(t, 'homes').depth;
   for (const s of w.sides) {
     if (s.closed) continue;
     const other = w.sides[s === w.sides[0] ? 1 : 0];
@@ -404,7 +431,7 @@ export function firstStreets(t: Town, boats = false): void {
   const angles: number[] = [];
   for (const arm of near) {
     // Within the town a road that carts have worn bends from house to house.
-    arm.points = wander(g, arm.points, grid ? 0 : 3.4);
+    arm.points = wander(g, arm.points, grid ? 0 : (web(t)?.wander ?? 3.4));
     if (addArm(t, arm.points, arm.main ? 'main' : 'street', 'road'))
       angles.push(heading(arm.points));
   }

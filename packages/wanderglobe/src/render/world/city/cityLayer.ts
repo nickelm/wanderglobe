@@ -80,11 +80,12 @@ import type { Freeboard, ShoreTile } from '../../../world/settlements/shore';
 import { BUILDING_FIELDS, CHUNK, MASK_CELL, maskBuilt } from '../../../world/settlements/pack';
 import type { TownPlace } from '../../../world/obstacles';
 import type { PackedPlan } from '../../../world/settlements/pack';
-import { Ground, STREET_HALF_WIDTH, StreetKind, Style } from '../../../world/settlements/types';
+import { Ground, STREET_HALF_WIDTH, StreetKind } from '../../../world/settlements/types';
 import { groundContext, groundOperators } from '../../../world/settlements/grown/groundOps';
 import { DRESS_KINDS, PLANT_FIELDS } from '../../../world/settlements/grown/dressing';
 import type { PlantedCover } from '../../../world/placement/cover';
-import { kitOf, packFor } from '../../../world/settlements/grown/packs';
+import { kitOf, packFor, PACKS } from '../../../world/settlements/grown/packs';
+import { EARTHEN_BY_DEFAULT, earthenAt } from '../../../world/settlements/grown/dryLands';
 import type { GroundPatch, SettlementPast } from '../../../world/settlements/grown/types';
 import { pointInPoly, segDist } from '../../../world/settlements/geom';
 import type { SettlementInput, SiteAnchor } from '../../../world/settlements/types';
@@ -106,6 +107,7 @@ import {
   GeometryWriter,
   Lod,
   patchRange,
+  srgb,
   writeBuilding,
   writeLandmark,
   writePrisms,
@@ -117,6 +119,8 @@ import type { GroundAt } from './cityMesh';
 import { screenDither } from '../forest/impostorMaterial';
 import type { GrownLayer } from './grownLayer';
 import { GROWN_RANGES } from './kitCells';
+import { bounceOn, fillOn } from './kitMaterial';
+import { mudOf } from './mud';
 import { SitePatchSampler } from './sitePatch';
 import { castShadows } from '../lighting/objectShadow';
 import { workerFromBase } from '../../../core/assets';
@@ -129,12 +133,6 @@ type F = Node<'float'>;
 
 /** What of an earthen plan's cover is stone. */
 const STONES: ReadonlySet<string> = new Set(['cover-pebbles', 'cover-boulder-small']);
-
-/** The dry lands' styles in the earthen pack, for `CityLayer.stylePacks` (WP-2.210). */
-export const EARTHEN: CityLayer['stylePacks'] = {
-  [Style.Arid]: 'earthen-courts',
-  [Style.Mediterranean]: 'earthen-courts',
-};
 
 /** Field chunks are built within this distance (m) of the camera. */
 const FIELD_RANGE = 4500;
@@ -164,6 +162,8 @@ export interface CityWorld {
   highWater?: (i: number) => number;
   /** Biome of settlement i (from the coarse world's map at its cell). */
   biomeOf: (i: number) => number;
+  /** Its moisture there (0..1), which says whether grassland is dry land (`earthenAt`). */
+  moistureOf?: (i: number) => number;
   rivers: RiverSegments | null;
   /** The small streams near a place (`SettlementWorld.brooks`), where the world has them. */
   brooks?: SettlementWorld['brooks'];
@@ -412,11 +412,8 @@ export class CityLayer {
   citiesAhead = true;
   plannerRest = Infinity;
   private readonly patches: SitePatchSampler;
-  /**
-   * The packs settlements of a style are grown with in place of their own, by style (WP-2.210:
-   * `EARTHEN` lets the dry lands' towns grow before `packForStyle` does). Set before the world.
-   */
-  stylePacks: Readonly<Partial<Record<Style, string>>> = {};
+  /** Whether the dry lands' settlements stand in the earthen pack (`earthenAt`). Set before the world. */
+  earthen = EARTHEN_BY_DEFAULT;
   /** The world view's shared build budget (WP-2.12a); null: one of its own, `buildBudgetMs`. */
   builds: BuildScheduler | null = null;
   private readonly ownBuilds = new BuildScheduler();
@@ -560,8 +557,10 @@ export class CityLayer {
   /** What settlement `i` is planned from. */
   private inputOf(i: number): SettlementInput {
     const input = settlementInput(this.sw!, i, this.world!.anchorsOf?.(i) ?? []);
-    const pack = input.piles ? undefined : this.stylePacks[input.style];
-    return pack ? { ...input, pack } : input;
+    const { biomeOf, moistureOf } = this.world!;
+    const dry =
+      this.earthen && !input.piles && earthenAt(input.style, biomeOf(i), moistureOf?.(i) ?? 1);
+    return dry ? { ...input, pack: 'earthen-courts' } : input;
   }
 
   /** Whether a settlement is grown (P-065) or laid out in wards. */
@@ -1445,7 +1444,11 @@ export class CityLayer {
   }
 
   private writer(p: PlanState, c: { origin: Vec3d }): GeometryWriter {
-    return new GeometryWriter(p.frame, [c.origin.x, c.origin.y, c.origin.z]);
+    const w = new GeometryWriter(p.frame, [c.origin.x, c.origin.y, c.origin.z]);
+    const plan = p.plan?.grown;
+    const mud = plan && mudOf(plan, PACKS[plan.grown.pack]);
+    if (mud) w.earth = srgb(parseInt(mud.slice(1), 16));
+    return w;
   }
 
   private buildChunk(p: PlanState, c: Chunk, lod: Lod): Mesh | null {
@@ -1534,6 +1537,7 @@ export class CityLayer {
     if (!p.plan?.grown) castShadows(mesh, 'buildings');
     const up = origin.clone().normalize();
     mesh.userData.up = new Vector3(up.x, up.y, up.z);
+    mesh.userData.earth = w.earth ? 1 : 0;
     mesh.userData.triangles = g.triangles;
     // The ground's range under it and the tallest rise, for the cull sphere.
     let lo = Infinity;
@@ -1695,6 +1699,9 @@ export class CityLayer {
     const from = uniform(0).onObjectUpdate(
       ({ object }) => (object?.userData.from as number | undefined) ?? 0,
     );
+    const earth = uniform(0).onObjectUpdate(
+      ({ object }) => (object?.userData.earth as number | undefined) ?? 0,
+    );
     const apIn = varyingProperty('vec3', 'vCityInscatter');
     const apTr = varyingProperty('vec3', 'vCityTransmittance');
     const groundH = attribute('cityGround', 'float');
@@ -1741,7 +1748,17 @@ export class CityLayer {
       albedo.assign(albedo.mul(materialTone(paint.z as F, paint.xy as V2)));
       const glass = vec3(0.09, 0.1, 0.12);
       albedo.assign(mix(albedo, glass, pane.mul(near).mul(0.7)));
-      const shaded = L.shadeDiffuse(albedo as unknown as V3, normal, positionWorld as V3);
+      const relative = positionWorld as unknown as V3;
+      const at = L.at(relative, normal);
+      const shaded = L.shadeDiffuse(albedo as unknown as V3, normal, relative, at).toVar();
+      // Pale mud in the shade takes the light of the ground before it, as the near walls do
+      // (`lightBuilt`): without it a town's far half stood black behind its near one.
+      If(earth.greaterThan(0), () => {
+        const mud = albedo as unknown as V3;
+        const facing = normal.dot(at.up) as F;
+        shaded.addAssign(fillOn(L, mud, facing, normal, at));
+        shaded.addAssign(bounceOn(L, mud, facing, at.up, relative, at));
+      });
       // Lit windows at night: about a third of panes, by floor, bay and building.
       const cell = floor(v.div(3))
         .mul(57.3)

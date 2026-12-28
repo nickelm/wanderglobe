@@ -192,7 +192,7 @@ export function buildingOf(
   const slot =
     rule?.walls[0]?.part === 'stone'
       ? 'stone'
-      : rule?.walls[0]?.part === 'plaster'
+      : t.pack.massive || rule?.walls[0]?.part === 'plaster'
         ? 'plaster'
         : 'board';
   const cover = roof === 'thatch' || roof === 'turf' ? roof : 'shingle';
@@ -207,11 +207,11 @@ export function buildingOf(
     halfWidth: h.gableFront ? h.halfLength : h.halfWidth,
     height: wall + Math.max(0, ruleOf(t.pack, h.type).plinth),
     floors: h.stories,
-    roof: Roof.Gable,
-    roofHeight: Math.min(1.9 * span, (span * s) / Math.max(0.2, c)),
+    roof: t.pack.massive ? Roof.Flat : Roof.Gable,
+    roofHeight: t.pack.massive ? 0 : Math.min(1.9 * span, (span * s) / Math.max(0.2, c)),
     wall: hex(pick(t.pack.palette[slot]), 0xb8a88c),
-    roofColor: hex(pick(t.pack.palette[cover]), 0x7a6a4c),
-    extras: h.type === 'barn' || h.type === 'shed' ? 0 : Extra.Chimney,
+    roofColor: hex(pick(t.pack.palette[t.pack.massive ? 'plaster' : cover]), 0x7a6a4c),
+    extras: t.pack.massive || h.type === 'barn' || h.type === 'shed' ? 0 : Extra.Chimney,
     parcel,
     block,
     landmark,

@@ -1950,7 +1950,8 @@ export class TerrainRenderer {
       const gravel = mix(soil, vec3(0.456, 0.402, 0.305), 0.5);
       // On an earthen settlement's ground the road wears that dust, and fades out of it.
       const dirt = planned ? mix(soil, urban.xyz, planned.dusty.mul(town.dirt).mul(0.8)) : soil;
-      const surfaceCode = paved.w;
+      // Its roads are earth to their very edge, where the profile is wider than the record's code.
+      const surfaceCode = planned ? max(paved.w, planned.dusty.mul(2)) : paved.w;
       const roadSurface = mix(
         mix(setts, gravel, step(0.5, surfaceCode)),
         dirt,

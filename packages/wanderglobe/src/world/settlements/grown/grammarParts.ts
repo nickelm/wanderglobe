@@ -156,6 +156,20 @@ export const EXPECTED_MASSIVE: Readonly<Record<string, Expected>> = {
   'oven-mud': prop([1.2, 1.05, 1.2], 'plaster'),
   'jars-mud': prop([1.3, 0.85, 0.7], 'earth'),
   'bench-mud': proud('prop', [1.8, 0.46, 0.55], 'plaster'),
+  // Out of doors: the town's wall, the yards' and the market's goods.
+  'town-wall-bay': { cls: 'shell', size: [7.2, 8.1, 2.4], slot: 'plaster', lie: 'foot' },
+  'town-wall-tower': { cls: 'shell', size: [7, 11.2, 7], slot: 'plaster', lie: 'foot' },
+  'town-wall-ruin': { cls: 'shell', size: [3.6, 6.4, 3.4], slot: 'plaster', lie: 'foot' },
+  'town-gate': { cls: 'shell', size: [10.1, 10.2, 6.4], slot: 'plaster', lie: 'foot' },
+  'yard-wall': { cls: 'shell', size: [2.4, 2.4, 0.5], slot: 'plaster', lie: 'foot' },
+  'garden-gate': { cls: 'prop', size: [1.3, 1.85, 1], slot: 'board', lie: 'foot' },
+  'market-stall': { cls: 'prop', size: [3, 2.75, 2.2], slot: 'cloth', lie: 'foot' },
+  'well-roofed': { cls: 'prop', size: [2.7, 3.1, 2.2], slot: 'plaster', lie: 'foot' },
+  'cistern-mud': { cls: 'prop', size: [4.4, 1.9, 4.4], slot: 'plaster', lie: 'foot' },
+  'granary-mud': { cls: 'prop', size: [2.5, 3.7, 2.5], slot: 'plaster', lie: 'foot' },
+  trough: { cls: 'prop', size: [2, 0.6, 0.7], slot: 'plaster', lie: 'foot' },
+  'notice-board': { cls: 'prop', size: [1.6, 2.3, 0.6], slot: 'board', lie: 'foot' },
+  'lantern-post': { cls: 'prop', size: [0.6, 2.7, 0.6], slot: 'post', lie: 'foot' },
 };
 
 /**

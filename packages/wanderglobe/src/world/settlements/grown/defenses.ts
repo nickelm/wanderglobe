@@ -35,6 +35,8 @@ export function layDefenses(
   if (!wall) return { props, lanterns };
   const timber = plan.grown.palisade === true;
   const has = (id: string) => kitId(kit, id) !== null;
+  // Smooth earth shows an open joint that courses of stone hide.
+  const massive = has('parapet-mud-bay');
   const add = (p: Omit<Prop, 'seed' | 'solid'>): void => {
     if (has(p.part)) props.push({ ...p, seed: r.nextUint32(), solid: true });
   };
@@ -76,7 +78,7 @@ export function layDefenses(
         z: 0.5 * (z0 + z1) + Math.min(0, ground(x, y) - 0.5 * (z0 + z1)),
         angle,
         // A hand's breadth of overlap hides the joints where the line bends.
-        stretch: (d / n / bay + 0.012) / scale,
+        stretch: (d / n / bay + (massive ? 0.05 : 0.012)) / scale,
         scale,
         grade: (z1 - z0) / (d / n),
       });
@@ -101,7 +103,7 @@ export function layDefenses(
       const since = mended ? plan.grown.past.presentYear - mended.year : 0;
       if (timber) run('palisade-bay', PARTS.timberBay, a.x, a.y, b.x, b.y);
       // Closed with timber at first; built up again in stone later, and never as high.
-      else if (mended && since < TIMBER)
+      else if (mended && since < TIMBER && has('palisade-bay'))
         run('palisade-bay', PARTS.timberBay, a.x, a.y, b.x, b.y, 1.75);
       else if (mended) run('town-wall-bay', PARTS.bay, a.x, a.y, b.x, b.y, 0.9);
       else run('town-wall-bay', PARTS.bay, a.x, a.y, b.x, b.y);

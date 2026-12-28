@@ -10,6 +10,7 @@ import { roadStart, SETTLEMENT_PILES, SETTLEMENT_PORT, URBAN_VERTICES } from '..
 import { builtUpRadius } from '../graph/urban';
 import type { WorldGraph } from '../graph/graph';
 import { SettlementFrame } from './frame';
+import { earthenAt } from './grown/dryLands';
 import { PILE_REACH } from './grown/piles/sites';
 import { simplify } from './geom';
 import { specialtiesOf } from './specialties';
@@ -48,6 +49,26 @@ export interface SettlementWorld {
   roads: { points: Float64Array; roadClass: number }[];
 }
 
+/** The style of every settlement, by the biomes they stand in. */
+function stylesOf(graph: WorldGraph, biomes: Uint8Array): Uint8Array {
+  const s = graph.settlements;
+  const regions = styleRegions(s.node, s.population, s.points, roadStart(s));
+  return biomes.map((biome, i) =>
+    styleFor(graph.nodes[s.node[i]!]?.flavor ?? 4, regions[i]!, biome),
+  );
+}
+
+/** Which settlements build in earth (`earthenAt`), by the coarse world's maps. */
+export function earthenSettlements(
+  graph: WorldGraph,
+  maps: { biome: ArrayLike<number>; moisture: ArrayLike<number> },
+): (i: number) => boolean {
+  const { cells } = graph.settlements;
+  const biomes = Uint8Array.from(cells, (c) => maps.biome[c] ?? 0);
+  const styles = stylesOf(graph, biomes);
+  return (i) => earthenAt(styles[i]!, biomes[i]!, maps.moisture[cells[i]!] ?? 1);
+}
+
 /**
  * Builds the per-world facts. `biomeOf(i)` gives settlement i's biome (the graph
  * holds none; the caller reads it from the biome map at the settlement's cell).
@@ -64,13 +85,7 @@ export function settlementWorld(
   const n = s.cells.length;
   const biomes = new Uint8Array(n);
   for (let i = 0; i < n; i++) biomes[i] = biomeOf(i);
-  const regions = styleRegions(s.node, s.population, s.points, roadStart(s));
-  const styles = new Uint8Array(n);
-  for (let i = 0; i < n; i++) {
-    const node = graph.nodes[s.node[i]!];
-    const flavor = node?.flavor ?? 4;
-    styles[i] = styleFor(flavor, regions[i]!, biomes[i]!);
-  }
+  const styles = stylesOf(graph, biomes);
   const roadLines =
     roads ??
     Array.from({ length: graph.roads.count }, (_, k) => ({

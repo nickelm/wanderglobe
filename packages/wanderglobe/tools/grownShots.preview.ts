@@ -6,7 +6,8 @@
  *
  * `SET=ground` lays out instead what shows whether a settlement belongs to its ground (WP-2.210):
  * a street, a roof, a wall's foot, a lane, a court and the settlement's edge, each at noon and
- * in a low sun (`HOURS`, 12 and 17.2).
+ * in a low sun (`HOURS`, 12 and 17.2). `SET=town` lays out its streets (`grownTownShots.ts`): a
+ * lane, a dead end, the market, a gate from the road, the settlement from afar and from above.
  */
 import { composeHouse } from '../src/world/settlements/grown/compose';
 import { houseSolids } from '../src/world/settlements/grown/solids';
@@ -20,6 +21,7 @@ import { patchHeight } from '../src/world/settlements/grown/groundPatch';
 import { kitOf, PACKS } from '../src/world/settlements/grown/packs';
 import type { GrownPlan, House } from '../src/world/settlements/grown/types';
 import { loadSite } from './grownSites';
+import { townShots } from './grownTownShots';
 
 const OUT = process.env.SHOTS_OUT ?? 'tools/out/grown/shots.json';
 const SHOWN: Partial<Record<House['type'], number>> = {
@@ -301,8 +303,8 @@ it('lays out the settlement report’s shots', () => {
         pose: { lat, lon, heading, pitch, height, fov },
       });
     };
-    if (process.env.SET === 'ground') {
-      for (const q of groundShots(plan, h))
+    if (process.env.SET === 'ground' || process.env.SET === 'town') {
+      for (const q of (process.env.SET === 'town' ? townShots : groundShots)(plan, h))
         for (const hours of (process.env.HOURS ?? '12,17.2').split(',').map(Number))
           put(
             `${q.kind}-${hours < 15 ? 'noon' : 'low'}`,

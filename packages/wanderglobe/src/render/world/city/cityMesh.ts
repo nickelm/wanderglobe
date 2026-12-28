@@ -131,7 +131,7 @@ export interface CityGeometry {
   triangles: number;
 }
 
-const srgb = (c: number) => {
+export const srgb = (c: number) => {
   const f = (v: number) => {
     v /= 255;
     return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
@@ -196,6 +196,11 @@ export class GeometryWriter {
    * house's walls from the floor to the eaves, its roof from the eaves to the ridge), or null.
    */
   gradeRise: [number, number] | null = null;
+  /**
+   * The mud of an earthen settlement (WP-2.210): its far wall, towers and blocks are of it, and its
+   * shrines and halls stand as their houses' boxes, without the landmark kit's spires. Null elsewhere.
+   */
+  earth: readonly [number, number, number] | null = null;
   /** The frame linearized at the chunk: its point, the local x and y axes and the up (world). */
   private readonly x0: number;
   private readonly y0: number;
@@ -701,12 +706,12 @@ export function writeWallSection(
         const xs = [pos[o]!, pos[o + 3]!, pos[o + 6]!];
         if (xs.every((x) => x <= -B / 2 + 1e-3) && cullStart) continue;
         if (xs.every((x) => x >= B / 2 - 1e-3) && cullEnd) continue;
-        w.material = m.material[tr]!;
+        w.material = w.earth ? MATERIAL.plaster : m.material[tr]!;
         // The soft forms (WP-2.55b): the curtain's gradient; its faces are planes, sheared
         // along the ground, and keep their own normals.
         modelGrades(m, tr, grades);
         w.grades = grades;
-        w.tri(v(o), v(o + 3), v(o + 6), [col[o]!, col[o + 1]!, col[o + 2]!], g0);
+        w.tri(v(o), v(o + 3), v(o + 6), w.earth ?? [col[o]!, col[o + 1]!, col[o + 2]!], g0);
       }
     }
   }
@@ -757,9 +762,36 @@ export function writeWallTower(
   const g = footGround(ground, t.x, t.y, Math.max(t.size, modelFoot(id) * scale));
   if (!g) return false;
   const [h0, lo] = g;
+  if (w.earth) {
+    writeDrum(
+      w,
+      w.earth,
+      t.x,
+      t.y,
+      0.95 * t.size,
+      [lo - h0 - PLINTH[lod]!, 1.35 * wall.height],
+      h0,
+    );
+    return true;
+  }
   const m = kitModel(id);
   writeModel(w, m, t.x, t.y, t.angle, scale, h0, h0 - lo + PLINTH[lod]!, true);
   return true;
+}
+
+/** A round tower of earth from afar: a drum with a flat top, its rise from and to `rise` m. */
+function writeDrum(
+  w: GeometryWriter,
+  color: readonly [number, number, number],
+  x: number,
+  y: number,
+  r: number,
+  rise: readonly [number, number],
+  ground: number,
+): void {
+  w.material = MATERIAL.plaster;
+  const ring = circle(x, y, r).filter((_, i) => i % 4 < 2);
+  w.box(ring, rise[0], rise[1], color, dim(color, 1.1), ground);
 }
 
 /** One of a wall's gatehouses (WP-2.39), its passage along the street, at every level. */
@@ -776,6 +808,24 @@ export function writeWallGate(
   const g = footGround(ground, gate.x, gate.y, Math.max(gate.halfLength, modelFoot(id) * scale));
   if (!g) return false;
   const [h0, lo] = g;
+  if (w.earth) {
+    const [c, s] = [Math.cos(gate.angle), Math.sin(gate.angle)];
+    const foot = lo - h0 - PLINTH[lod]!;
+    const top = 1.2 * wall.height;
+    for (const k of [-0.68, 0.68])
+      writeDrum(
+        w,
+        w.earth,
+        gate.x + k * gate.halfLength * c,
+        gate.y + k * gate.halfLength * s,
+        0.33 * gate.halfLength,
+        [foot, top],
+        h0,
+      );
+    const body = corners(gate.x, gate.y, gate.angle, 0.6 * gate.halfLength, 0.7 * wall.thickness);
+    w.box(body, foot, wall.height * 1.08, w.earth, dim(w.earth, 1.1), h0);
+    return true;
+  }
   writeModel(w, kitModel(id), gate.x, gate.y, gate.angle, scale, h0, h0 - lo + PLINTH[lod]!, true);
   return true;
 }
@@ -788,6 +838,7 @@ export function writeLandmark(
   lod: Lod,
   ground: GroundAt,
 ): boolean {
+  if (w.earth) return true;
   w.material = MATERIAL.stone;
   const l = plan.landmarks[li]!;
   const h0 = ground(l.x, l.y);
@@ -921,11 +972,13 @@ export function writePrisms(
     const top = h * built;
     if (top < 1) continue;
     const d = bi[b * 4]!;
-    const c = srgb(
-      d === District.Crafts || d === District.Waterfront || d === District.Civic
-        ? 0x8e8a82
-        : 0x9a6a58,
-    );
+    const c =
+      w.earth ??
+      srgb(
+        d === District.Crafts || d === District.Waterfront || d === District.Civic
+          ? 0x8e8a82
+          : 0x9a6a58,
+      );
     const wall = dim(c, 0.9);
     const ref = gs[0]!;
     const n = poly.length / 2;

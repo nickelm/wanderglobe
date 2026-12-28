@@ -190,6 +190,8 @@ export type HouseState =
  * left of it; the front, with the main door, is the −v side.
  */
 export interface House {
+  /** Nobody can walk to its back: it is shut in by its neighbors (`backs.ts`, WP-2.210). */
+  shutBack?: true;
   /** Stable: `<settlement>/building/<n>` in the order of its building. */
   id: string;
   type: HouseType;

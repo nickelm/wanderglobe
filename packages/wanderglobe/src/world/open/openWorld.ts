@@ -13,6 +13,7 @@
  * The order, the stages and their timings are the shell's of WP-2.116 exactly; the hooks are
  * where the shell drew its build screen, its status line and its scenes.
  */
+import { EARTHEN_BY_DEFAULT } from '../settlements/grown/dryLands';
 import { DEG } from '../../core/units';
 import { latLonToDirection } from '../../core/coords';
 import type { Vec3d } from '../../core/vec3d';
@@ -139,8 +140,8 @@ export interface WorldSwitches {
    */
   bigForms: boolean;
   /**
-   * `?earthen`: the dry lands' settlements stand in the earthen pack (WP-2.210; off until
-   * `packForStyle` gives it to them). Read where the world is shown (`Engine.openWorld`).
+   * `?earthen`: the dry lands' settlements stand in the earthen pack (WP-2.210, `earthenAt`; off
+   * unless `EARTHEN_BY_DEFAULT` says so). Read where the world is shown (`Engine.openWorld`).
    */
   earthen: boolean;
   /** `?deform=…&deformAt=lat,lon[&deformHeading=deg]` (WP-2.101b): layer 0's sample records, for review. */
@@ -186,7 +187,7 @@ export function worldSwitches(get: (name: string) => string | null): WorldSwitch
     berms: bermsWanted(get('berms')),
     retainingWalls: get('retainingWalls') === '1',
     bigForms: get('bigForms') === '1',
-    earthen: (get('earthen') ?? '0') !== '0',
+    earthen: get('earthen') === null ? EARTHEN_BY_DEFAULT : get('earthen') !== '0',
     deform,
     settle: get('settle') === '1',
     checks: checks === null ? null : checks !== '0',

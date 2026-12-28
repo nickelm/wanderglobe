@@ -19,6 +19,7 @@ import { taskLength } from '../world/networks/build';
 import { seamHoles, tunnelRecords } from '../world/networks/tunnels';
 import { fineReliefOf } from '../world/fineRelief';
 import { nameArches } from '../world/names';
+import { earthenSettlements } from '../world/settlements/fromGraph';
 import { CITY_POPULATION } from '../world/settlements/tiers';
 import { meanGround } from '../world/weather/climate';
 import { WaterIndex } from '../world/water/waterIndex';
@@ -52,6 +53,7 @@ export function showWorld(
     params.radius,
     alignments,
     alignments ? seamHoles(tunnelRecords(alignments), params.radius, seams) : undefined,
+    view.cities.earthen ? earthenSettlements(gw.graph, world.maps) : undefined,
   );
   // The banks' exposure from the corridors the edits carve (WP-2.95b, D-589 (c)).
   // The paths laid from now on have room behind the record's own (WP-2.174b).
@@ -109,6 +111,7 @@ export function showWorld(
     freeboard: (i, keys) => synth.freeboard(keys, synth.highWater(i)),
     highWater: (i) => synth.highWater(i),
     biomeOf: (i) => world.maps.biome[gw.graph.settlements.cells[i]!] ?? 0,
+    moistureOf: (i) => world.maps.moisture[gw.graph.settlements.cells[i]!] ?? 1,
     rivers: riverIndex.segments,
     ...(riverIndex instanceof WaterIndex
       ? { brooks: (c, reach) => riverIndex.source.brooks(c, reach, params.radius) }

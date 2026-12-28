@@ -1,6 +1,8 @@
 /**
  * Walks the recorded sites' plans (P-065): the doors no body can reach, and the network's health.
  *
+ * PACK=earthen-courts walks the dry-land pack, whose stairs, ladders and courts are looked at too.
+ *
  *   SITES=386,840 GROWN_SITES=<dir> npx vitest run --config vitest.tools.config.ts tools/grownWalk.preview.ts
  */
 import { it } from 'vitest';
@@ -10,7 +12,7 @@ import { loadSite } from './grownSites';
 import { walkPlan } from './grownWalk';
 
 it('walks the plans', () => {
-  const pack = PACKS['medieval-north']!;
+  const pack = PACKS[process.env.PACK ?? 'medieval-north']!;
   for (const id of (process.env.SITES ?? '386').split(',')) {
     const s = loadSite(Number(id), process.env.GROWN_SITES);
     const t0 = performance.now();
@@ -23,6 +25,16 @@ it('walks the plans', () => {
         `${w.crossed} of ${g.walk.links.length / 2} links blocked; ${g.shops.length} shops, ${g.spawns.length} spawns, ` +
         `${g.props.filter((p) => p.part === 'garden-gate').length} garden gates, ${g.props.length} props; ${ms.toFixed(0)} ms`,
     );
+    if (w.climbs || w.courts)
+      console.log(
+        `  ${w.climbs} stairs and ladders, ${w.lost.length} out of reach; ${w.courts} courts, ${w.closed.length} out of reach`,
+      );
+    for (const q of w.lost.slice(0, Number(process.env.LIST ?? 5)))
+      console.log(
+        `  out of reach: ${q.what} of a ${g.houses[q.house]!.type} at ${q.x.toFixed(1)}, ${q.y.toFixed(1)}`,
+      );
+    for (const k of w.closed.slice(0, Number(process.env.LIST ?? 5)))
+      console.log(`  out of reach: court of ${g.houses[k]!.type} ${k}, ${g.houses[k]!.state}`);
     for (const [what, list] of [
       ['shut', w.shut],
       ['apart', w.apart],

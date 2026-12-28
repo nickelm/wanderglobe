@@ -13,18 +13,18 @@ import { SPECIALTIES } from '../specialties';
 import { apart, layWay, pathRule } from './streets';
 import { PORCH_ROOM } from './stylePack';
 import type { StylePack } from './stylePack';
-import { beyondWall } from './town';
+import { beyondWall, isSolid, plotRule } from './town';
 import type { Lot, Town } from './town';
 import type { HouseType, SettlementPast } from './types';
 
 /** The front and depth (m) a building's lot needs, from the pack's sizes. */
-function needs(pack: StylePack, type: HouseType): { front: number; depth: number } {
+function needs(pack: StylePack, type: HouseType, spare: number): { front: number; depth: number } {
   const rule = pack.houses[type];
   if (!rule) return { front: 8, depth: 12 };
   const gable = rule.ridge === 'across';
   const u = gable ? rule.width[0] : rule.length[0];
   const v = gable ? rule.length[0] : rule.width[0];
-  return { front: u + 1.2, depth: v + (rule.wing > 0.7 ? 9 : 3) + PORCH_ROOM[rule.porch] };
+  return { front: u + 1.2, depth: v + (rule.wing > 0.7 ? 9 : spare) + PORCH_ROOM[rule.porch] };
 }
 
 /** How well a lot suits a building; below 0 never. */
@@ -138,7 +138,7 @@ export function claimServices(t: Town, past: SettlementPast): void {
       placeMill(t, s.trade);
       continue;
     }
-    const need = needs(t.pack, s.type);
+    const need = needs(t.pack, s.type, isSolid(t) ? 0.6 : 3);
     const key = `${s.type}/${s.trade ?? ''}${s.known ? '/known' : ''}${s.quay ? '/quay' : ''}`;
     const others = placed.get(key) ?? [];
     const ranked = t.lots
@@ -274,12 +274,13 @@ function placeMill(t: Town, trade: string | null): void {
 
 /** Lots run back into free land behind them once nobody else wants it: gardens and orchards. */
 export function growGardens(t: Town): void {
+  if (isSolid(t)) return;
   for (const l of t.lots) {
     if (l.gone || l.claim?.type === 'mill') continue;
     const w = t.net.ways[l.way]!;
     const s = w.sides[l.side];
     const way = s.way;
-    const most = t.pack.layout.plots[l.kind].depth[1] * 1.5;
+    const most = plotRule(t, l.kind).depth[1] * 1.5;
     let more = most - l.depth;
     if (more < 3) continue;
     for (const f of [0.08, 0.5, 0.92]) {

@@ -174,6 +174,30 @@ export interface WarpRule {
   wobble: number;
 }
 
+/** How lanes run where houses stand wall to wall (WP-2.210); without it, as in the north. */
+export interface WebRule {
+  /** Ground a row wants on each side of a lane (m). */
+  room: number;
+  /** Largest turn of a lane (rad per m), and how strongly it sways of itself. */
+  bend: number;
+  sway: number;
+  /** The shortest lane worth opening (m), and what meeting another street is worth against a dead end. */
+  least: number;
+  join: number;
+  /** Short cuts opened, as a share of the north's. */
+  links: number;
+  /** How far main roads wander within the town (m). */
+  wander: number;
+  /** How much farther people walk along the streets there are before a lane opens (m). */
+  wait: number;
+  /** How far out the town is close built (m), by the root of its homes' number. */
+  crowd: number;
+  /** The walk (m) at which a lane is worth half of one by the market. */
+  near: number;
+  /** What a meter of a main road weighs as walking: the lower, the more a town strings out. */
+  road: number;
+}
+
 export interface StylePack {
   id: string;
   title: string;
@@ -196,6 +220,14 @@ export interface StylePack {
     plots: Record<QuarterKind, PlotRule>;
     /** What stands on a quarter's plots, with weights. */
     mix: Record<QuarterKind, Partial<Record<HouseType, number>>>;
+    /** The plots and what stands on them in a village or a hamlet, where they differ (WP-2.210). */
+    loose?: {
+      plots?: Partial<Record<QuarterKind, PlotRule>>;
+      mix?: Partial<Record<QuarterKind, Partial<Record<HouseType, number>>>>;
+    };
+    web?: WebRule;
+    /** In a town the houses round courts fill their lots, and lots keep no gardens behind. */
+    solid?: true;
     /** One of each per so many people; the first from the least size named. */
     /** A building per so many people, from a population on and, with `to`, below another. */
     services: {
@@ -219,6 +251,8 @@ export interface StylePack {
     /** Least population for a palisade and for a stone wall. */
     palisade: number;
     wall: number;
+    /** Of the smaller towns with close lanes (WP-2.210), the share that has a wall all the same. */
+    some?: number;
     height: number;
     thickness: number;
     towerSpacing: number;
@@ -233,12 +267,22 @@ export interface StylePack {
   massive?: { corner: number };
   /** Colors (sRGB hex) to draw from per slot; 'stone' is the settlement's own rock. */
   palette: Partial<Record<Slot, string[]>>;
+  /** A massive pack's: the settlement's own walls and banks take one of these for `plaster`. */
+  mud?: string[];
   life: {
     /** Chance per plot or count per 100 m, by what it is; a missing one is never placed. */
     [prop: string]: number;
   };
   /** The trees (`tree:<species>`) of greens, streets and orchards, the first the greatest. */
-  plants?: { green: string[]; street: string[]; orchard: string[] };
+  plants?: {
+    green: string[];
+    street: string[];
+    orchard: string[];
+    /** A dry land's: trees in the courts and by the water alone, and what grows wild. */
+    dry?: { court: string[]; water: string[]; wild: [string, string] };
+  };
+  /** The kit's own parts for things the settlement keeps, by the names `life.ts` uses. */
+  props?: Record<string, string>;
   names: {
     /** Inn signs: "the {adjective} {thing}". */
     signs: { adjectives: string[]; things: string[] };

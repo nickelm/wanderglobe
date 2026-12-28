@@ -17,6 +17,7 @@ import type { Era } from './eras';
 import { gameData } from './gameData';
 import { kitId } from './grammarParts';
 import { housed, housesFor, settle } from './growth';
+import { markBacks } from './backs';
 import { buildHouses, buildYards } from './houses';
 import { composeHouse } from './compose';
 import { dressGround } from './dressing';
@@ -34,10 +35,10 @@ import { harborOf } from './harbor/works';
 import { growOnPiles } from './piles';
 import { onPiles } from './piles/sites';
 import { layQuarters } from './quarters';
-import { townWall, wallTown } from './ramparts';
+import { keepWithin, townWall, wallTown } from './ramparts';
 import { claimServices, growGardens } from './services';
 import { siteFor, SiteGround } from './site';
-import { firstStreets } from './streets';
+import { firstStreets, web } from './streets';
 import type { StylePack } from './stylePack';
 import { TOWNLY } from './town';
 import type { Lot, Town } from './town';
@@ -84,6 +85,7 @@ export function growTown(
     square: null,
     walls: [],
     people: eras[0]!.most,
+    homes: 1,
     peak,
     era: 0,
     year: past.founded,
@@ -110,14 +112,16 @@ export function growTown(
     t.people = e.most;
     const from = k ? eras[k - 1]!.year : past.founded;
     t.year = Math.round(0.5 * (from + e.year));
-    t.regular = pack.layout.plan === 'grid' || (k > 0 && e.event?.kind === 'boom');
+    t.regular =
+      pack.layout.plan === 'grid' || (!pack.layout.web && k > 0 && e.event?.kind === 'boom');
     // What found no room in the last age may find some now.
     for (const w of t.net.ways) {
       w.tip.tries = 0;
       for (const s of w.sides) for (const m of s.mouths) m.tries = 0;
     }
-    settle(t, Math.round(housesFor(t, e.most) * share) - housed(t));
-    if (k) linkUp(t, 3 + Math.round(t.net.ways.length / 5));
+    t.homes = Math.round(housesFor(t, e.most) * share);
+    settle(t, t.homes - housed(t));
+    if (k) linkUp(t, Math.ceil((web(t)?.links ?? 1) * (3 + Math.round(t.net.ways.length / 5))));
     walls(t, eras, k, share);
   });
   return { town: t, eras };
@@ -162,9 +166,26 @@ function quarters(t: Town): void {
   }
 }
 
+/** Whether a town of close lanes has a wall: every city, the larger towns, and some of the rest. */
+function walled(t: Town): boolean {
+  const { wall, some = 0 } = t.pack.defenses;
+  if (t.input.tier === Tier.City || t.peak >= wall) return true;
+  return t.input.tier === Tier.Town && t.rng.marks.fork('wall').chance(some);
+}
+
 /** Raises the walls the pack asks for, when the town has the people for one. */
 function walls(t: Town, eras: Era[], k: number, share: number): void {
   const rule = t.pack.defenses;
+  if (web(t)) {
+    // Built close from the start, such a town raises one wall round all it has when it is grown;
+    // who lost a house to it finds room within, or before a gate.
+    if (k < eras.length - 1 || t.lots.length < 40 || !walled(t)) return;
+    const homes = housed(t);
+    wallTown(t, true);
+    settle(t, Math.min(homes - housed(t), Math.ceil(0.06 * homes)));
+    keepWithin(t);
+    return;
+  }
   if (k === eras.length - 1 || t.lots.length < 40) return;
   const last = t.walls[t.walls.length - 1];
   const stone = t.peak >= rule.wall;
@@ -243,6 +264,16 @@ export function growSettlement(
     plot: plotOf.get(d.lot.index)!,
     quarter: quarters.of[d.lot.index]!,
   }));
+  if (pack.massive)
+    markBacks(
+      houses,
+      beds.list,
+      [
+        ...levels.walls.map((w) => ({ points: w.points, half: 0.45 })),
+        ...(wall?.sections ?? []).map((s) => ({ points: s.points, half: 1.3 })),
+      ],
+      (x, y) => patchWater(patch, x, y),
+    );
   const tall = new Map<number, number[]>();
   const landmarks = landmarksOf(t, houses);
   const standsFor = new Map(landmarks.map((l, k) => [l.building, k]));

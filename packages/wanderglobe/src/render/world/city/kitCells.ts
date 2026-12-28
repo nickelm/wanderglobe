@@ -16,6 +16,7 @@
  */
 import type { LitRoom } from './roomLight';
 import { driftMesh } from './drifts';
+import { mudOf } from './mud';
 import { EARTH_GREEN } from './dustTone';
 import { BufferGeometry, Mesh, Vector4 } from 'three/webgpu';
 import { Sphere, Vector3 } from 'three/webgpu';
@@ -484,7 +485,7 @@ export class CellJob {
       return;
     }
     const dress: Dress = {
-      colors: paletteColors(src.pack, p.seed, src.stone),
+      colors: paletteColors(src.pack, p.seed, src.stone, mudOf(src.plan, src.pack)),
       lit: 1,
       seed: p.seed,
       moss: 0.35 * hash01(p.seed, 9),
@@ -518,13 +519,17 @@ export class CellJob {
     const { spot, basis } = this.spot();
     const mesh = new PlanMesh(spot);
     for (const k of cell.content.stairs) layStair(mesh, src.plan.grown.stairs[k]!);
-    for (const k of cell.content.walls) layRetaining(mesh, src.plan.grown.walls[k]!, k);
+    // A dry land banks its levels with the mud of its walls, not with dressed stone.
+    const mud = mudOf(src.plan, src.pack);
+    const slot = SLOT_INDEX[mud ? 'plaster' : 'stone'];
+    for (const k of cell.content.walls) layRetaining(mesh, src.plan.grown.walls[k]!, k, slot);
     if (mesh.empty) return;
     writer.add(mesh.finish(), basis, {
-      colors: stoneColors(src.stone, 0.94),
+      colors: mud ? paletteColors(src.pack, 1, src.stone, mud) : stoneColors(src.stone, 0.94),
       lit: 0,
       seed: 1,
-      moss: 0.4,
+      moss: mud ? 0 : 0.4,
+      ...(mud ? { earth: { house: basis, seed: 0.37, neglect: 0.6 } } : {}),
     });
   }
 
@@ -534,13 +539,16 @@ export class CellJob {
     const cobbles = new PlanMesh(spot);
     const flags = new PlanMesh(spot);
     const { grown, streets } = src.plan;
-    for (const k of cell.content.streets) {
+    // A dry land's squares and lanes are trodden earth, the terrain's own; a quay is stone.
+    const bare = !!src.pack?.massive;
+    for (const k of bare ? [] : cell.content.streets) {
       const s = grown.streets[k]!;
       const strip = { points: streets[k]!.points, z: s.z, halfWidth: s.halfWidth, key: k };
       layStrip(s.surface === 'flags' ? flags : cobbles, strip, src.ground, SLOT_INDEX.stone);
     }
     for (const k of cell.content.areas) {
       const a = grown.walk.areas[k]!;
+      if (bare && a.kind !== 'quay') continue;
       layArea(a.kind === 'quay' ? flags : cobbles, a.outline, a.z, src.ground, SLOT_INDEX.stone);
     }
     const dress = { colors: stoneColors(src.stone, 0.92), lit: 0, seed: 2, moss: 0.18 };

@@ -508,6 +508,8 @@ export class InfraScene {
     alignments: Alignments | null = null,
     /** Each portal's hole reach (`seamHoles`, WP-2.96b): its openings are cut to it. */
     holes?: ArrayLike<number>,
+    /** Towns that pave no road: the dry lands' (WP-2.210). */
+    unpaved?: (settlement: number) => boolean,
   ) {
     this.alignments = alignments;
     this.habitability = graph.habitability;
@@ -520,22 +522,26 @@ export class InfraScene {
     // Cobbles near towns and cities (Niklas, 2026-11-30): a stretch whose middle lies within
     // COBBLE_RANGE of a town's or city's center is paved, whatever its road's surface beyond.
     const cobbleSites: { c: Vec3d; r: number }[] = [];
+    // Within the same reach of an earthen town a road is the dust its lanes are.
+    const dustSites: typeof cobbleSites = [];
     {
       const st = graph.settlements;
       for (let i = 0; i < st.cells.length; i++) {
         const kind = settlementKind(st.population[i]!);
         if (kind !== 'town' && kind !== 'city') continue;
-        cobbleSites.push({
+        (unpaved?.(i) ? dustSites : cobbleSites).push({
           c: new Vec3d(st.points[i * 3]!, st.points[i * 3 + 1]!, st.points[i * 3 + 2]!),
           r: COBBLE_RANGE[kind] / radius,
         });
       }
     }
     const mid = new Vec3d();
-    const cobbled = (a: Vec3d, b: Vec3d) => {
+    const near = (sites: typeof cobbleSites): boolean =>
+      sites.some((s) => mid.distanceTo(s.c) < s.r);
+    const surfaceAt = (a: Vec3d, b: Vec3d, own: RoadSurface): RoadSurface => {
       mid.copy(a).add(b).normalize();
-      for (const s of cobbleSites) if (mid.distanceTo(s.c) < s.r) return true;
-      return false;
+      if (near(cobbleSites)) return RoadSurface.Paved;
+      return own < RoadSurface.Dirt && near(dustSites) ? RoadSurface.Dirt : own;
     };
     let roadIndex = 0;
     // Aligned links replace the coarse polylines they align.
@@ -614,7 +620,7 @@ export class InfraScene {
           segs.push(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!, w, w);
           segPoint.push(pointOf(i));
           segRoad.push(road);
-          codes.push(roadCode(cobbled(va, vb) ? RoadSurface.Paved : surface, fill(i)));
+          codes.push(roadCode(surfaceAt(va, vb, surface), fill(i)));
         }
       }
     };

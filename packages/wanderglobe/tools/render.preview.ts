@@ -11,7 +11,7 @@
  *          and setts near a town; `rocks` WP-2.42's granite ridge and sandstone cliff from ROCKS,
  *          tools/rocks.preview.ts's file), W × H image size (1024 × 576),
  *        EX exaggeration (1, the world view's true scale), EDITS=0 leaves the terrain edits out (files get -unedited), CARVE=0 keeps the plain banks (no carving by the ground, WP-2.95a), SETTLE=1 bakes the settle pass round the seams (off by default),
- *        EARTHEN=1 grows the Arid and Mediterranean settlements with the earthen pack (WP-2.210),
+ *        EARTHEN=1 grows the dry lands' settlements with the earthen pack (WP-2.210),
  *        BUDGET=device draws the world view and the map under the device profile (WP-2.153),
  *        WATER_SURFACE=1 draws the water's own surface (docs/water/water-surface.md), WATER_TIDE=-1..1
  *          its tide, WATER_WIND=<m/s>[,<deg toward>] and WATER_RAIN=0..1 its wind and rain in place
@@ -322,13 +322,17 @@ import {
   settlementPoint,
   VILLAGE_MIN_POPULATION,
 } from '../src/world/graph/graph';
-import { EARTHEN, recordsOf, hamletRecords } from '../src/render/world/city/cityLayer';
+import { recordsOf, hamletRecords } from '../src/render/world/city/cityLayer';
 import type { WorldSeed } from '../src/core/rng';
 import { localFrame } from '../src/world/edits/frame';
 import type { DeformOperator, DeformPin } from '../src/world/edits/deform';
 import { DEFORM_SAMPLES, deformSample } from '../src/world/edits/deformStress';
 import type { DeformSample } from '../src/world/edits/deformStress';
-import { settlementInput, settlementWorld } from '../src/world/settlements/fromGraph';
+import {
+  earthenSettlements,
+  settlementInput,
+  settlementWorld,
+} from '../src/world/settlements/fromGraph';
 import { shoreTiles, shoreWater } from '../src/world/settlements/shore';
 import type { SettlementWorld, WorldGround } from '../src/world/settlements/fromGraph';
 import { SettlementFrame } from '../src/world/settlements/frame';
@@ -3246,7 +3250,13 @@ it('renders preview views', async () => {
     throw new Error(
       `ALIGNMENTS crosses the rivers of water version ${alignments.water ?? 0}, and this draws ${rivers}: align again (tools/alignment.preview.ts)`,
     );
-  const infra = new InfraScene(built.graph, params.radius, alignments);
+  const infra = new InfraScene(
+    built.graph,
+    params.radius,
+    alignments,
+    undefined,
+    process.env.EARTHEN === '1' ? earthenSettlements(built.graph, built.world.maps) : undefined,
+  );
   infra.addWalks(trails);
   if (late) infra.pathRoom = roomForPaths(15_000 * KM);
 
@@ -3681,7 +3691,7 @@ it('renders preview views', async () => {
   // The kit from the disk: Node does not fetch a file.
   scene.grown.readKit = async (id) => readKit(id)?.kit ?? null;
   // EARTHEN=1 grows the dry lands' settlements in the earthen pack (WP-2.210).
-  if (process.env.EARTHEN === '1') scene.cities.stylePacks = EARTHEN;
+  if (process.env.EARTHEN === '1') scene.cities.earthen = true;
   scene.cities.setWorld({
     graph: built.graph,
     radius: params.radius,
@@ -3692,6 +3702,7 @@ it('renders preview views', async () => {
     freeboard: (i, keys) => synth.freeboard(keys, synth.highWater(i)),
     highWater: (i) => synth.highWater(i),
     biomeOf: (i) => built.world.maps.biome[built.graph.settlements.cells[i]!] ?? 0,
+    moistureOf: (i) => built.world.maps.moisture[built.graph.settlements.cells[i]!] ?? 1,
     rivers: riverIndex.segments,
     ...(riverIndex instanceof WaterIndex
       ? { brooks: (c, reach) => riverIndex.source.brooks(c, reach, params.radius) }

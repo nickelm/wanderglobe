@@ -54,13 +54,19 @@ export function slotColors(hex: Partial<Record<Slot, string>>): SlotColors {
 }
 
 /** A freestanding part's colors: one of the palette's per slot, by its seed; `stone` its rock. */
-export function paletteColors(pack: StylePack | null, seed: number, stone?: string): SlotColors {
+export function paletteColors(
+  pack: StylePack | null,
+  seed: number,
+  stone?: string,
+  plaster?: string,
+): SlotColors {
   const hex: Partial<Record<Slot, string>> = {};
   for (const s of KIT_SLOTS) {
     const list = pack?.palette[s];
     if (list?.length) hex[s] = list[Math.floor(hash01(seed, SLOT_INDEX[s]) * list.length)]!;
   }
   if (stone) hex.stone = stone;
+  if (plaster) hex.plaster = plaster;
   return slotColors(hex);
 }
 
