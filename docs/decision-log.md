@@ -7694,6 +7694,30 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decided** 2026-12-27 (Niklas: "I accept your decisions and ask you to merge to main"). Holds as recommended.
 
+### D-1303 · 2026-12-27 · holds · What a caster's own armor is worth
+
+**Question** (WP-2.213). The maker gives a caster's own armor as 17 to 250 points of armor, five a level, hardened by 5% at level 30 and 10% at 41. How much is that beside the armor it wears? **From the original:** we found no published figure. That such points count a fifth of those on the item itself is from memory, and no source confirms it. **Ours today:** a fifth, so one point a level, which doubles cloth. At level 50, hardened, cloth is then worth unenchanted leather, and a blow does half of what it did. The hardening rises evenly from 30 to 41 in place of two steps. **Recommendation.** Keep it, until Niklas's own rules say otherwise.
+
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.213, merge and proceed"). Holds as recommended.
+
+### D-1304 · 2026-12-27 · holds · How much a curse takes
+
+**Question** (WP-2.213). The curses take 10 to 50 points of strength or dexterity for a minute, 0.8 a level. The maker says that they are designed to do less to one who carries no strengthening spell ([grab bag, March 14, 2008](https://www.darkageofcamelot.com/grab-bag-march-14-2008/)), but not how much less. **Ours today:** (1) The whole of the points, for nobody can be strengthened before the helare's spells (part F). A curse of level 50 takes 8% from the blow of a troll of 400 strength and 19% from teeth. (2) A curse is laid at once, also while moving or casting. (3) The curses on strength, dexterity and the swing stand side by side, and of two on the swing, a style's among them, the stronger holds. (4) It draws 5 points of anger. **Recommendation.** Keep all four, and halve the points for one without a strengthening spell when part F brings those.
+
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.213, merge and proceed"). Holds as recommended.
+
+### D-1305 · 2026-12-27 · holds · Whom a ward and a chant reach
+
+**Question** (WP-2.213). The original has seven versions of the ward: for oneself, for a friend, and for the group by a chant that renews it. How are they one spell (D-1282)? **Ours today:** (1) It is for its caster; from rank 16 in _Binding_ for the nearest friend too; from 26 it is a chant for all within 15 m, renewed every 10, 8 and 6 s for 4, 5 and 7 mana, the maker's steps. The besvärjare's stays its own. (2) A blow that is turned leaves nothing behind, but may still break off a cast. A spell goes through. (3) One sings one chant at a time, so the ward or the road. (4) The travel chant makes its singer and all within 15 m 26 to 56% faster, the maker's figures; it cannot begin in a fight and ends with one. **Recommendation.** Keep all four. The original lets a lönnmördare's strike from hiding and foes of a far higher level through a ward; the first comes with part J.
+
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.213, merge and proceed"). Holds as recommended.
+
+### D-1306 · 2026-12-27 · holds · A draug by day and a caster out of its reach
+
+**Question** (WP-2.213). By day a draug keeps within 25 m of its ruin, and a spell reaches 30 m, a bolt 37.5. A caster who stands off fells it without a scratch. **Options.** (1) Leave it: it heals as it goes home. (2) One that is struck from beyond its bounds follows as far as by night. (3) One that is struck from beyond its bounds goes home and nothing hurts it until it is there, as is common in such games. **Recommendation.** (2): the draug's own rule stays for whoever wakes it by coming near, and whoever strikes it from afar has chosen the fight. The archer needs the same (WP-2.214).
+
+**Decided** 2026-12-27 (Niklas: "Accept as recommended, sign off on WP-2.213, merge and proceed"). Holds as recommended, option (2); it is built in WP-2.214.
+
 ## Decisions on P-067, footpaths that crisscross the land
 
 ### D-1220 · 2026-12-25 · holds · The tracks lie on the ground without earthworks
@@ -8010,3 +8034,23 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 ### D-1226 · 2026-12-27 · holds · The laying of paths stays ahead of the player on the ground
 
 **Question** (WP-2.174b). Footpaths are laid while the player explores. How fast may the player move? **Decided** 2026-12-27 (Niklas: "Should be fine when walking or riding. We should make sure the speed is not too fast [when] moving."). A traveler on the ground must not outrun the laid paths. The paths laid first reach at least 17 km from the picked place, 32 minutes at today's run of 9 m/s (P-058). WP-2.174b measures how fast the laying advances against the run and against a trial riding speed, and hands over the fastest speed it keeps ahead of. The speed of mounts is chosen below that figure when they are built.
+
+## Earthen houses (2026-12-27)
+
+### D-1268 · 2026-12-27 · holds · The look of the earthen houses
+
+**Question** (WP-2.209, D-1263). Does the look of the first earthen houses pass, so that towns may be planned with them (WP-2.210)? **As built.** Thick plastered walls with soft corners in ochre, umber and pale straw; doors in faded blue, green and red-brown; beam ends, parapets and roof terraces that an outside stair may reach; courts with a wall and a gate; plain domes on low roofs only. The shrine is a plain walled court with an open arcade and a lamp, without dome, tower or niche. Corners drawn up to blunt horns and a row of small hollows over great doors are our own motifs. No wind catchers, no rooms behind the doors but the arcades, and no wheel at the mill. **Recommendation.** Yes, with burnt and ruined houses that break down as earth does, and a worn patch in several shapes, mended before the towns.
+
+**Decided** 2026-12-27 (Niklas: "Nice, but probably needs more detail (textures) so they look more real and worn and dusty. I approve the general look. We should have ladders to get to roofs too. And courtyards you can enter without doors."). The general look holds. Three things are added within WP-2.209, before it is signed off: surface detail that makes the walls look real, worn and dusty; ladders to the roofs beside the stairs; and courts with an open entrance beside those with a gate.
+
+### D-1307 · 2026-12-27 · holds · Ladders are walked, and open courts are common among the poor
+
+**Question** (WP-2.209, D-1268). How does a body get up a ladder, and how often does a house have one, or a court without doors? **As built.** No body climbs, so a hidden flight of thin floors lies under each ladder, one a rung, at the angle the ladder is drawn at (about 67°); it stops nobody from the side. A strip behind some houses stays free for a ladder. A house without a stair has a ladder with a chance by type, from 0.35 (barn, hall, storehouse) to 0.85 (cottage). A court's entrance has no doors, and its wall is low, with a chance of 0.7 and 0.5 at a farmhouse, 0.8 and 0.6 at a shrine; an inn, a hall and a guildhall have an open entrance with 0.35, 0.35 and 0.3 and never a low wall. Every gate that has doors stands open. A ruin can be walked into. **Recommendation.** Yes to all; a real climbing motion, with hands on the rungs, belongs to the game track if it is wanted.
+
+**Decided** 2026-12-27 (Niklas: "They look great. Signing off."). As recommended.
+
+### D-1308 · 2026-12-27 · holds · Worn surfaces on the earthen houses
+
+**Question** (WP-2.209, D-1268). May the earthen houses wear a finer, noisier surface than the style guide allowed? **As built.** They have materials and a baked tile set of their own: plaster, brick, trodden earth, wood and a broad layer of wear, with a shallow relief. The guide's line against noisy texture now excepts them: legible as straw, crack or brick near by, calm from afar. A profile's `earthTexels` sets the tiles' size, 512 on a computer (6.7 MB) and 256 without relief on a phone (1.7 MB). The northern houses keep their look to the byte. On the software renderer a frame of the street takes about 15 to 50% longer; no real GPU has measured it. **Recommendation.** Yes, measured on the laptop before towns are planned with the houses (WP-2.210).
+
+**Decided** 2026-12-27 (Niklas: "They look great. Signing off. We will need ground cover and ground/terrain textures to match, as it looks like a weird contrast at presetn."). As recommended; the ground round the houses comes to match in WP-2.210. The cost on a real GPU is still to be measured.

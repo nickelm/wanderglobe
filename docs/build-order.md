@@ -3898,6 +3898,28 @@ _D-1282, the melee side: Niklas, 2026-12-27: "they all scale with level. spec le
 
 - **Known gaps.** The besvärjare in _Companion_ cannot fight alone before its companion comes (part I), nor the helare before its spells (part F). A runristare in _Binding_ has its wards from WP-2.213 and its roots from part G.
 
+### WP-2.213 The casters' wards, armor, curses and travel
+
+_P-066, part E, the second of its three packages. After WP-2.215, on the game track, before WP-2.214._
+
+**Built and signed off 2026-12-27** (Niklas: "Accept as recommended, sign off on WP-2.213, merge and proceed"). D-1303 to D-1306 hold; the draug of D-1306 is built in WP-2.214, with his word on the page: no line between caster and target, and fewer words.
+
+- **Scope.** The two casters' other spells of part E, one version of each that grows with the level or its line (D-1282): curses on strength and dexterity, the besvärjare's curse on a foe's swing, armor of their own, wards that turn a blow, and the runristare's chant for the road. The staff strikes again (D-1283, as amended): at a foe in reach while nothing is cast, with the range of one untrained. The helare does the same.
+- **Files.** `src/game/classes/charms.ts` (the spells as data), `src/game/combat/charms.ts` (what they lay on fighters, and what a button offers), `casting.ts`, `combat.ts`, `events.ts` (`enchant`, a blow `turned`), `rules/defense.ts` (armor over armor), `rules/swing.ts` (`weakened`), the foes' and the vargs' `observe`, the traces, and the proving ground's bar; `tests/charms.test.ts`.
+- **Done when.** The figures lie within a point of the maker's versions, each spell does what its button says, and a caster who uses them lives longer than one who does not.
+- **Measured** in 80 fights each at levels 10, 30 and 50, from 20 m; "without" has strikes and staff alone, "with" has armor and ward laid on before the fight and curses in it. The draug was met at 28 m in WP-2.206, where it turned home by its day's leash; from 20 m it fights to the end. The runristare in _Bolts_ at level 10 wins fewer against a bärsärk with the charms than without: why was not looked into.
+
+| Fights won of 80, levels 10, 30, 50 | Draug, without | Draug, with | Rövare, without | Rövare, with | Bärsärk, without | Bärsärk, with |
+| ----------------------------------- | -------------- | ----------- | --------------- | ------------ | ---------------- | ------------- |
+| Runristare, _Bolts_                 | 24, 45, 59     | 61, 76, 80  | 79, 79, 80      | 80, 80, 80   | 27, 19, 15       | 19, 44, 52    |
+| Runristare, _Strikes_               | 15, 17, 20     | 42, 69, 76  | 56, 47, 37      | 77, 80, 80   | 9, 8, 7          | 15, 26, 35    |
+| Runristare, _Binding_               | 14, 16, 21     | 59, 80, 80  | 43, 36, 28      | 78, 80, 80   | 2, 1, 3          | 12, 52, 76    |
+| Besvärjare, _Strikes_               | 48, 57, 67     | 67, 80, 80  | 61, 58, 59      | 72, 78, 80   | 12, 7, 7         | 26, 43, 54    |
+| Besvärjare, _Binding_               | 16, 14, 15     | 29, 80, 80  | 50, 43, 31      | 65, 80, 80   | 3, 2, 2          | 8, 35, 45     |
+
+- **Look at.** `proving.html?class=mage&level=30&line=binding`: 7 for the armor, 7 again for the ward, 6 for a curse, 8 for the chant; and `?class=summoner&level=30&line=binding` for the curse on a swing.
+- **Known gaps.** A spell reaches 30 m, and by day a draug keeps within 25 m of its ruin: whoever stands farther off strikes it unpunished (D-1306). Nothing says to the eye that a ward or the armor still lies on one, but for the frame. No foe has these spells. A load ends them. A bolt, a strike or a curse of another kind cannot be resisted yet.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
@@ -3971,9 +3993,24 @@ World track, unscheduled (D-1289). First a cover: rock models along the wedge's 
 
 World track, after WP-2.202 (P-069, D-1263, D-1264). The first half of the earthen kit in `tools/settlementKit/`, a second GLB in `assets/kits/`, and what the house grammar lacks: courts, roof terraces and domes. _Done when_ Niklas approves the look from pictures of a street of houses on a stage, before any town is planned with it, and the northern houses are the same byte for byte.
 
+**Built and signed off 2026-12-27** (Niklas: "They look great. Signing off."; D-1268, D-1307, D-1308). The general look was approved after the first round. `src/data/settlements/earthen-courts.*.json` and `assets/kits/earthen-courts.glb` (44 parts, 0.8 MB) are a second pack that no style chooses. The grammar has courts, terraces with a stair, and domes, each asked for by the pack's data. The second round adds:
+
+- **A worn, dusty surface** (`workers/earthKit.ts`, `render/world/city/earthMaterial.ts`, `world/settlements/grown/weathering.ts`): five tiles baked by code and per-vertex wear, more or less of it by the house's wealth, state and seed. A phone gets smaller tiles without relief (`earthTexels`).
+- **Ladders** (`composeLadders.ts`) to roofs without a stair and from terrace to terrace, walked on a hidden flight of floors, since no body climbs.
+- **Open courts**: an arch or a plain gap without leaves, low walls, and gates that stand open.
+- **Ruins** (`composeRuin.ts`): melted stumps and heaps, with solids to match.
+
+The northern GLB, houses, solids, plans and pictures are unchanged. In tests a body walks from the street through the gate and into open courts, up the stair and the ladders and down again, and into ruins. `PACK=earthen-courts` with `tools/grownKit.preview.ts` renders the street and what stands behind it (`SHOTS=wall,door,corner,ladder,open,row,ruin,burnt`).
+
+- **Left.** No rooms behind the doors. The cost of the surface is measured on a software renderer only. The pack's layout is the northern one with narrower lanes and other plots, for WP-2.210 to replace.
+
 ### WP-2.210 Earthen courts: the towns
 
-World track, after WP-2.209. Lanes, a market, granaries and walls; the pack serves the Arid and Mediterranean styles. _Done when_ a hamlet, a village, a town and a city of it stand on seeds 3 and 4, every door can be reached, and northern plans are unchanged.
+World track, after WP-2.209. Lanes, a market, granaries and walls; the pack serves the Arid and Mediterranean styles.
+
+- **The ground to match** (Niklas, 2026-12-27: "We will need ground cover and ground/terrain textures to match, as it looks like a weird contrast at presetn"). The stage of WP-2.209 has a bare floor of one color. The world has painted sand and dirt and dry tufts, bushes and stones; the package draws the houses on that ground first, then brings the two together: lanes and squares of trodden earth, dust drifted against the walls, the same tone in the plaster's foot and the ground beside it, and dry cover along walls and in corners.
+
+_Done when_ house and ground read as one place at eye height, with pictures in the world itself, and a hamlet, a village, a town and a city of it stand on seeds 3 and 4, every door can be reached, and northern plans are unchanged.
 
 ### WP-2.211 Style regions and mixed borders
 

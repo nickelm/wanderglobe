@@ -9,22 +9,17 @@ import { toward } from './composeColors';
 import { onRun, OUT, runOf, UP, type Draft } from './composeDraft';
 import { onSlope, spansOf, type Roofs, type Slope } from './composeRoof';
 import { FAR, skirtOf, type V3 } from './composeTypes';
-import { standing } from './composeWalls';
-import { HIP_PITCH, rectOf, SIDES, type Level, type Side } from './grammarMasses';
+import { farTerraces } from './composeTerraces';
+import { slotOf, standing } from './composeWalls';
+import { HIP_PITCH, rectOf, SIDES, type Side } from './grammarMasses';
 import type { Slot } from './stylePack';
 import { cross } from './warp';
-
-const SLOT_OF: Record<Level['kind'], Slot> = {
-  board: 'board',
-  log: 'board',
-  plaster: 'plaster',
-  stone: 'stone',
-};
 
 /** Longest stretch of roof or wall between two cuts (m). */
 const CUT = 5;
 
 export function composeFar(d: Draft, roofs: Roofs): void {
+  if (d.shape.roof.rule.terrace) return farTerraces(d);
   walls(d);
   if (!standing(d)) return;
   if (d.shape.main.pitch >= 0.05) for (const s of roofs.slopes) slope(d, s, roofs);
@@ -71,7 +66,7 @@ function walls(d: Draft): void {
             onRun(run, run.length, y1),
             onRun(run, 0, y1),
           ),
-          SLOT_OF[l.kind],
+          slotOf(l.kind),
           { cut: CUT, lods: FAR, ...(l.kind === 'plaster' ? { tint: framed } : {}) },
         );
       }

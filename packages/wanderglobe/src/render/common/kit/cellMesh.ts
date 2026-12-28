@@ -10,6 +10,7 @@
 import { MATERIAL } from '../../../workers/materialKit';
 import type { SettlementFrame } from '../../../world/settlements/frame';
 import type { Slot } from '../../../world/settlements/grown/stylePack';
+import { RUN, WEAR } from '../../../world/settlements/grown/weathering';
 import type { Quat, V3 } from '../../../world/settlements/grown/warp';
 import { KIT_SLOTS, SLOT_INDEX } from './kitGlb';
 import type { KitMesh } from './kitGlb';
@@ -34,6 +35,7 @@ export const SLOT_MATERIAL: Readonly<Record<Slot, number>> = {
 };
 const MATERIALS = KIT_SLOTS.map((s) => SLOT_MATERIAL[s]);
 const PANE_SLOT = SLOT_INDEX.pane;
+const PAINT_SLOT = SLOT_INDEX.paint;
 
 /** What a normal's fourth byte holds (−127..127, read over 127). */
 export const PANE = { none: 0, window: 64, lantern: 127 } as const;
@@ -148,6 +150,8 @@ export interface TintedMesh extends KitMesh {
   tint?: Uint8Array;
   /** A byte per vertex, one over each part: which panes light. */
   hash?: Uint8Array;
+  /** What the weather left at each vertex (`WEAR`), read by a writer of earthen houses. */
+  wear?: Float32Array;
 }
 
 /** Colors per slot, linear rgb in `KIT_SLOTS` order: a factor's tint. */
@@ -167,6 +171,8 @@ export interface Dress {
   moss?: number;
   /** One painted material (`MATERIAL`) for every face, in place of the slots' own. */
   material?: number;
+  /** The house a piece belongs to, its hash and its neglect (0..1), where the writer is earthen. */
+  earth?: { house: Basis; seed: number; neglect: number };
 }
 
 /** A hash of integers as a number in [0, 1). */
@@ -215,6 +221,10 @@ export interface PackedMesh {
   kitUv: Int16Array;
   kitId: Uint8Array;
   index: Uint32Array;
+  /** Of earthen houses: the place in the house's frame and the height over the floor (over `UV_SPAN`). */
+  kitEarth?: Int16Array;
+  /** The normal's x and z in that frame, neglect, and wear (under 0) or hands (over 0). */
+  kitWear?: Int8Array;
 }
 
 /** Grows as meshes are written into it. */
@@ -227,6 +237,8 @@ export class CellWriter {
   private uv = new Int16Array(2 * 4096);
   private id = new Uint8Array(4 * 4096);
   private index = new Uint32Array(3 * 4096);
+  private earth: Int16Array | null;
+  private wear: Int8Array | null;
   /** Reach of the vertices about the origin (m): min xyz, max xyz. */
   readonly bounds = new Float32Array([
     Infinity,
@@ -236,6 +248,12 @@ export class CellWriter {
     -Infinity,
     -Infinity,
   ]);
+
+  /** `earthen`: with the 12 bytes a vertex more that earthMaterial.ts reads. */
+  constructor(readonly earthen = false) {
+    this.earth = earthen ? new Int16Array(4 * 4096) : null;
+    this.wear = earthen ? new Int8Array(4 * 4096) : null;
+  }
 
   get triangles(): number {
     return this.indices / 3;
@@ -299,6 +317,7 @@ export class CellWriter {
         : byte(paneHash(seed));
       this.id[o + 2] = soot;
       this.id[o + 3] = moss;
+      if (this.earthen) this.weather(mesh, i, slot, pane, dress, b);
     }
     // A mirrored part's triangles are turned round, so that every face winds outward.
     const flip = sx * sy * sz < 0;
@@ -308,6 +327,45 @@ export class CellWriter {
       this.index[this.indices + 2] = mesh.index[t + (flip ? 1 : 2)]! + first;
       this.indices += 3;
     }
+  }
+
+  /** The last vertex as an earthen house's: where it is on the house, and its wear. */
+  private weather(
+    mesh: TintedMesh,
+    i: number,
+    slot: number,
+    pane: boolean,
+    dress: Dress,
+    own: Basis,
+  ): void {
+    const v = this.vertices - 1;
+    const o = v * 4;
+    const h = dress.earth?.house ?? own;
+    const d: V3 = [0, 1, 2].map((c) => this.position[v * 3 + c]! - h.o[c]!) as V3;
+    const n: V3 = [0, 1, 2].map((c) => this.normal[o + c]!) as V3;
+    const by = (a: Readonly<V3>, q: Readonly<V3>) => a[0] * q[0] + a[1] * q[1] + a[2] * q[2];
+    const w = mesh.wear;
+    const k = i * WEAR.stride;
+    const y = by(d, h.y);
+    this.earth![o] = packUv(by(d, h.x));
+    this.earth![o + 1] = packUv(y);
+    this.earth![o + 2] = packUv(by(d, h.z));
+    this.earth![o + 3] = packUv(w ? w[k + WEAR.over]! : y + 0.3);
+    const sign = (x: number) => Math.max(-127, Math.min(127, Math.round(x)));
+    this.wear![o] = sign(by(n, h.x));
+    this.wear![o + 1] = sign(by(n, h.z));
+    this.wear![o + 2] = sign((dress.earth?.neglect ?? 0.4) * 127);
+    this.wear![o + 3] = sign((w ? w[k + WEAR.stain]! : 0) * 127);
+    if (pane) return;
+    const mud = MATERIALS[slot] === MATERIAL.plaster || MATERIALS[slot] === MATERIAL.earth;
+    if (mud) {
+      // Mud is laid out by its place on the house: its coordinates say where rain runs from.
+      this.uv[o / 2] = packUv(w ? w[k + WEAR.runU]! : 0);
+      this.uv[o / 2 + 1] = packUv(w ? w[k + WEAR.runV]! : RUN.none);
+      this.id[o + 1] = byte(dress.earth?.seed ?? 0.5);
+      this.id[o + 3] = byte(w ? w[k + WEAR.bare]! : 0);
+    } else this.id[o + 3] = slot === PAINT_SLOT ? 255 : 0;
+    if (w) this.id[o + 2] = Math.max(this.id[o + 2]!, byte(w[k + WEAR.soot]!));
   }
 
   private vertex(x: number, y: number, z: number): void {
@@ -334,6 +392,8 @@ export class CellWriter {
       this.color = grown(this.color, cap * 4);
       this.uv = grown(this.uv, cap * 2);
       this.id = grown(this.id, cap * 4);
+      if (this.earth) this.earth = grown(this.earth, cap * 4);
+      if (this.wear) this.wear = grown(this.wear, cap * 4);
     }
     const i = this.indices + indices;
     if (i > this.index.length) this.index = grown(this.index, Math.max(i, this.index.length * 2));
@@ -349,6 +409,9 @@ export class CellWriter {
       kitUv: this.uv.slice(0, v * 2),
       kitId: this.id.slice(0, v * 4),
       index: this.index.slice(0, this.indices),
+      ...(this.earth && this.wear
+        ? { kitEarth: this.earth.slice(0, v * 4), kitWear: this.wear.slice(0, v * 4) }
+        : {}),
     };
   }
 }

@@ -1,0 +1,678 @@
+{
+  "id": "earthen-courts",
+  "title": "Earthen courts",
+  "kit": "earthen-courts",
+  "sources": {
+    "drawsOn": ["the Sahel", "the Maghreb", "Persia", "Central Asia"],
+    "takes": [
+      "thick walls of plastered or bare mud brick",
+      "roof poles left long",
+      "flat roofs lived on, behind parapets",
+      "rooms round a walled court",
+      "plain domes over stores and rooms",
+      "reed shades and cloth awnings"
+    ],
+    "leavesOut": [
+      "places of worship and their forms: minarets, prayer niches, the towers and pegged fronts of the great mud mosques, saints' tombs",
+      "masks, carved figures, script and calligraphy",
+      "tile, painted and geometric ornament of known schools",
+      "any one building's plan or front"
+    ]
+  },
+  "massive": {
+    "corner": 0.35
+  },
+  "houses": {
+    "cottage": {
+      "length": [7.4, 10],
+      "width": [6.2, 8],
+      "stories": [1, 1],
+      "ground": 3,
+      "upper": 2.8,
+      "plinth": 0.35,
+      "ridge": "along",
+      "roof": [
+        ["earth", 0.8],
+        ["horned", 1]
+      ],
+      "walls": [
+        {
+          "part": "mud",
+          "weight": 3
+        },
+        {
+          "part": "brick",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [1, 1],
+      "door": "door-mud-bay",
+      "window": "wall-mud-window-bay",
+      "extras": ["bench"],
+      "windows": 0.45,
+      "lit": 0.35,
+      "stair": 0.7,
+      "beams": 0.7,
+      "domes": {
+        "chance": 0.12,
+        "size": [2.8, 3.6]
+      },
+      "ladder": 0.85
+    },
+    "farmhouse": {
+      "length": [13.5, 18],
+      "width": [13, 17],
+      "stories": [1, 2],
+      "ground": 3,
+      "upper": 2.8,
+      "plinth": 0.35,
+      "ridge": "along",
+      "roof": [
+        ["earth", 0.62],
+        ["horned", 1]
+      ],
+      "walls": [
+        {
+          "part": "mud",
+          "weight": 3
+        },
+        {
+          "part": "brick",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [1, 2],
+      "door": "door-mud-bay",
+      "window": "wall-mud-window-bay",
+      "extras": [],
+      "upperWindow": "wall-mud-upper-window-bay",
+      "windows": 0.45,
+      "lit": 0.35,
+      "court": {
+        "chance": 1,
+        "back": [4.6, 6],
+        "side": [3.2, 4.4],
+        "sides": [1, 2],
+        "apart": 0.35,
+        "gate": "gate-mud",
+        "gear": ["jars-mud", "oven-mud", "bench-mud"],
+        "shade": 0.6,
+        "open": 0.7,
+        "low": 0.5
+      },
+      "stair": 0.85,
+      "beams": 0.8,
+      "domes": {
+        "chance": 0.2,
+        "size": [2.6, 3.4]
+      },
+      "ladder": 0.8
+    },
+    "barn": {
+      "length": [9.6, 14.4],
+      "width": [6, 7.8],
+      "stories": [1, 1],
+      "ground": 3.2,
+      "upper": 2.8,
+      "plinth": 0.25,
+      "ridge": "along",
+      "roof": [["earth", 1]],
+      "walls": [
+        {
+          "part": "brick",
+          "weight": 3
+        },
+        {
+          "part": "mud",
+          "weight": 2
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-mud-great-bay",
+      "window": "wall-mud-vent-bay",
+      "extras": [],
+      "windows": 0.5,
+      "lit": 0,
+      "beams": 0.9,
+      "stair": 0.3,
+      "ladder": 0.35
+    },
+    "shed": {
+      "length": [3.6, 5],
+      "width": [3.2, 4.2],
+      "stories": [1, 1],
+      "ground": 2.5,
+      "upper": 2.8,
+      "plinth": 0.2,
+      "ridge": "along",
+      "roof": [["earth", 1]],
+      "walls": [
+        {
+          "part": "brick",
+          "weight": 3
+        },
+        {
+          "part": "mud",
+          "weight": 2
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-mud-bay",
+      "window": "wall-mud-vent-bay",
+      "extras": [],
+      "windows": 0.4,
+      "lit": 0,
+      "beams": 0.5
+    },
+    "townhouse": {
+      "length": [8, 11],
+      "width": [7, 9],
+      "stories": [2, 2],
+      "ground": 3,
+      "upper": 2.8,
+      "plinth": 0.35,
+      "ridge": "along",
+      "roof": [
+        ["earth", 0.62],
+        ["horned", 1]
+      ],
+      "walls": [
+        {
+          "part": "mud",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [1, 1],
+      "door": "door-mud-bay",
+      "window": "wall-mud-window-bay",
+      "extras": ["bench"],
+      "upperWindow": "wall-mud-upper-window-bay",
+      "windows": 0.5,
+      "lit": 0.4,
+      "setback": {
+        "chance": 0.75,
+        "share": [0.3, 0.42]
+      },
+      "stair": 0.75,
+      "beams": 0.75,
+      "ladder": 0.75
+    },
+    "workshop": {
+      "length": [8.4, 11],
+      "width": [7, 8.6],
+      "stories": [1, 2],
+      "ground": 3,
+      "upper": 2.8,
+      "plinth": 0.35,
+      "ridge": "along",
+      "roof": [
+        ["earth", 0.62],
+        ["horned", 1]
+      ],
+      "walls": [
+        {
+          "part": "mud",
+          "weight": 3
+        },
+        {
+          "part": "brick",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0.35,
+      "chimneys": [1, 1],
+      "door": "door-mud-bay",
+      "window": "wall-mud-window-bay",
+      "extras": ["sign"],
+      "upperWindow": "wall-mud-upper-window-bay",
+      "windows": 0.45,
+      "lit": 0.3,
+      "setback": {
+        "chance": 0.7,
+        "share": [0.32, 0.45]
+      },
+      "stair": 0.7,
+      "beams": 0.7,
+      "ladder": 0.65
+    },
+    "shop": {
+      "length": [7.6, 10],
+      "width": [6.6, 8.4],
+      "stories": [1, 2],
+      "ground": 3,
+      "upper": 2.8,
+      "plinth": 0.35,
+      "ridge": "along",
+      "roof": [
+        ["earth", 0.62],
+        ["horned", 1]
+      ],
+      "walls": [
+        {
+          "part": "mud",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [1, 1],
+      "door": "door-mud-bay",
+      "window": "wall-mud-window-bay",
+      "extras": ["shop front", "awning", "sign"],
+      "upperWindow": "wall-mud-upper-window-bay",
+      "windows": 0.45,
+      "lit": 0.45,
+      "setback": {
+        "chance": 0.6,
+        "share": [0.35, 0.45]
+      },
+      "stair": 0.6,
+      "beams": 0.7,
+      "ladder": 0.65
+    },
+    "inn": {
+      "length": [20, 24],
+      "width": [18, 22],
+      "stories": [2, 2],
+      "ground": 3.3,
+      "upper": 2.8,
+      "plinth": 0.4,
+      "ridge": "along",
+      "roof": [
+        ["earth", 0.62],
+        ["horned", 1]
+      ],
+      "walls": [
+        {
+          "part": "mud",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [2, 3],
+      "door": "door-mud-great-bay",
+      "window": "wall-mud-window-bay",
+      "extras": ["sign"],
+      "upperWindow": "wall-mud-upper-window-bay",
+      "windows": 0.6,
+      "lit": 0.8,
+      "court": {
+        "chance": 1,
+        "back": [6, 7],
+        "side": [4, 5],
+        "sides": [2, 2],
+        "apart": 0,
+        "gate": "gate-mud",
+        "gear": ["bench-mud", "jars-mud", "oven-mud", "bench-mud"],
+        "shade": 1,
+        "arcade": 0.55,
+        "open": 0.35,
+        "low": 0
+      },
+      "stair": 1,
+      "beams": 1,
+      "late": 0.2,
+      "ladder": 0.5
+    },
+    "smithy": {
+      "length": [10.8, 12.4],
+      "width": [8, 9.2],
+      "stories": [1, 1],
+      "ground": 3.1,
+      "upper": 2.8,
+      "plinth": 0.35,
+      "ridge": "along",
+      "roof": [["earth", 1]],
+      "walls": [
+        {
+          "part": "mud",
+          "weight": 3
+        },
+        {
+          "part": "brick",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-mud-bay",
+      "window": "wall-mud-window-bay",
+      "extras": ["forge", "sign"],
+      "windows": 0.45,
+      "lit": 0.5,
+      "workBay": 5.2,
+      "beams": 0.8
+    },
+    "mill": {
+      "length": [9, 11],
+      "width": [7.4, 8.4],
+      "stories": [1, 1],
+      "ground": 3.3,
+      "upper": 2.8,
+      "plinth": 0.35,
+      "ridge": "along",
+      "roof": [["earth", 1]],
+      "walls": [
+        {
+          "part": "mud",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-mud-great-bay",
+      "window": "wall-mud-vent-bay",
+      "extras": [],
+      "windows": 0.6,
+      "lit": 0.3,
+      "domes": {
+        "chance": 1,
+        "size": [5, 5.8]
+      }
+    },
+    "shrine": {
+      "length": [11, 13],
+      "width": [11.5, 13],
+      "stories": [1, 1],
+      "ground": 3.2,
+      "upper": 2.8,
+      "plinth": 0.45,
+      "ridge": "along",
+      "roof": [["horned", 1]],
+      "walls": [
+        {
+          "part": "mud",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-mud-great-bay",
+      "window": "wall-mud-window-bay",
+      "extras": ["lamp"],
+      "windows": 0.2,
+      "lit": 1,
+      "court": {
+        "chance": 1,
+        "back": [4.4, 5],
+        "side": [3, 3.4],
+        "sides": [0, 0],
+        "apart": 0,
+        "gate": "gate-mud",
+        "gear": ["bench-mud", "bench-mud"],
+        "shade": 0,
+        "arcade": 1,
+        "open": 0.8,
+        "low": 0.6
+      },
+      "late": 0.1
+    },
+    "hall": {
+      "length": [20, 24],
+      "width": [17, 20],
+      "stories": [1, 1],
+      "ground": 3.6,
+      "upper": 2.8,
+      "plinth": 0.5,
+      "ridge": "along",
+      "roof": [["horned", 1]],
+      "walls": [
+        {
+          "part": "mud",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [1, 2],
+      "door": "door-mud-great-bay",
+      "window": "wall-mud-window-bay",
+      "extras": [],
+      "windows": 0.5,
+      "lit": 0.6,
+      "court": {
+        "chance": 1,
+        "back": [7, 8],
+        "side": [3.8, 4.6],
+        "sides": [1, 2],
+        "apart": 0,
+        "gate": "gate-mud",
+        "gear": ["bench-mud", "jars-mud", "bench-mud"],
+        "shade": 0.8,
+        "arcade": 0.6,
+        "open": 0.35,
+        "low": 0
+      },
+      "stair": 1,
+      "beams": 1,
+      "late": 0.6,
+      "ladder": 0.35
+    },
+    "guildhall": {
+      "length": [20, 24],
+      "width": [16, 19],
+      "stories": [2, 2],
+      "ground": 3.5,
+      "upper": 2.8,
+      "plinth": 0.5,
+      "ridge": "along",
+      "roof": [["horned", 1]],
+      "walls": [
+        {
+          "part": "mud",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [1, 2],
+      "door": "door-mud-great-bay",
+      "window": "wall-mud-window-bay",
+      "extras": ["sign"],
+      "upperWindow": "wall-mud-upper-window-bay",
+      "windows": 0.6,
+      "lit": 0.7,
+      "court": {
+        "chance": 1,
+        "back": [7, 8],
+        "side": [4, 4.8],
+        "sides": [2, 2],
+        "apart": 0,
+        "gate": "gate-mud",
+        "gear": ["bench-mud", "jars-mud"],
+        "shade": 0.5,
+        "arcade": 0.5,
+        "open": 0.3,
+        "low": 0
+      },
+      "stair": 1,
+      "beams": 1,
+      "late": 0.4,
+      "ladder": 0.45
+    },
+    "storehouse": {
+      "length": [9.6, 14.4],
+      "width": [6, 7.6],
+      "stories": [1, 1],
+      "ground": 3.4,
+      "upper": 2.8,
+      "plinth": 0.3,
+      "ridge": "along",
+      "roof": [["earth", 1]],
+      "walls": [
+        {
+          "part": "mud",
+          "weight": 3
+        },
+        {
+          "part": "brick",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-mud-great-bay",
+      "window": "wall-mud-vent-bay",
+      "extras": [],
+      "windows": 0.6,
+      "lit": 0.05,
+      "domes": {
+        "chance": 0.8,
+        "size": [3.4, 4.4]
+      },
+      "beams": 0.4,
+      "stair": 0.4,
+      "ladder": 0.35
+    },
+    "gatehouse": {
+      "length": [8, 10],
+      "width": [6.4, 7.6],
+      "stories": [2, 2],
+      "ground": 3.2,
+      "upper": 2.8,
+      "plinth": 0.3,
+      "ridge": "along",
+      "roof": [["horned", 1]],
+      "walls": [
+        {
+          "part": "mud",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-mud-bay",
+      "window": "wall-mud-window-bay",
+      "extras": [],
+      "upperWindow": "wall-mud-upper-window-bay",
+      "windows": 0.4,
+      "lit": 0.6,
+      "setback": {
+        "chance": 0.4,
+        "share": [0.3, 0.36]
+      },
+      "beams": 1,
+      "late": 0.2
+    }
+  },
+  "roofs": {
+    "earth": {
+      "pitch": 0,
+      "eaves": 0,
+      "gable": 0,
+      "parts": null,
+      "slot": "plaster",
+      "thickness": 0.3,
+      "terrace": {
+        "parapet": "parapet-mud-bay",
+        "corner": "parapet-corner",
+        "height": 0.72
+      }
+    },
+    "horned": {
+      "pitch": 0,
+      "eaves": 0,
+      "gable": 0,
+      "parts": null,
+      "slot": "plaster",
+      "thickness": 0.3,
+      "terrace": {
+        "parapet": "parapet-mud-bay",
+        "corner": "parapet-horn",
+        "height": 0.9
+      }
+    }
+  },
+  "warp": {
+    "sag": [0, 0],
+    "sagMax": 0,
+    "lean": [0, 0.004],
+    "bulge": 0,
+    "wobble": 0.02
+  },
+  "palette": {
+    "post": ["#6B4F35", "#5C4330", "#74563A"],
+    "board": ["#8C7252", "#7D6143", "#92714A"],
+    "plaster": [
+      "#94703F",
+      "#A07A48",
+      "#A2744A",
+      "#A97F4C",
+      "#8C6540",
+      "#B58E58",
+      "#AC7E50",
+      "#C2A06B"
+    ],
+    "stone": ["#A08C70"],
+    "thatch": ["#A08B5A", "#B29A66", "#8F7B50"],
+    "paint": ["#6E4E34", "#3F6673", "#4F7061", "#8A4A32", "#5E4230"],
+    "iron": ["#2C2A28"],
+    "pane": ["#6E4F2E"],
+    "cloth": ["#A9553A", "#C08A3E", "#3F6472", "#8C4A44"],
+    "canvas": ["#D8C49A", "#C9A25E"],
+    "leaf": ["#6E7A44"],
+    "earth": ["#A07E56", "#94724C"]
+  }
+}

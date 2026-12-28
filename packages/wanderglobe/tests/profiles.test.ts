@@ -114,6 +114,7 @@ describe('the memory budget (WP-2.153)', () => {
       terrainPages: 512,
       terrainSamples: 24,
       objectShadowTexels: 2048,
+      earthTexels: 512,
       mapDataMiB: 80,
       mapMeshMiB: 120,
       mapTownTexels: 2048,

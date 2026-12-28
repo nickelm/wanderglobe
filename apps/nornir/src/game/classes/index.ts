@@ -46,5 +46,17 @@ export { GROWTH, grownStyle, LINE_STYLES, stylesOf } from './styles';
 export type { LineStyle, LineStyleId, StyleEffect, StyleLineId, StyleOpening } from './styles';
 export { CARES, caresAt, surgeAt } from './guard';
 export type { Care } from './guard';
-export { CASTING, dexterityFactor, manaOf, quickCastAt, SPELLS, spellsOf } from './spells';
-export type { Spell, SpellId } from './spells';
+export {
+  CASTING,
+  charmsOf,
+  dexterityFactor,
+  isSpell,
+  manaOf,
+  quickCastAt,
+  spellName,
+  SPELLS,
+  spellsOf,
+} from './spells';
+export type { Spell, SpellId, Strike, StrikeId } from './spells';
+export { CHARM_IDS, CHARMS, WARDS } from './charms';
+export type { CharmId, Enchantment } from './charms';

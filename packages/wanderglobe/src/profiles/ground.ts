@@ -39,6 +39,7 @@ export const GROUND_PROFILE: EngineProfile = publishProfile({
       // The tiles under the finest leaves stay; a tile with edits is read once (WP-2.14b).
       terrainSamples: 24,
       objectShadowTexels: 2048,
+      earthTexels: 512,
       mapDataMiB: 80,
       mapMeshMiB: 120,
       mapTownTexels: 2048,

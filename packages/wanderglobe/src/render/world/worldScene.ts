@@ -362,6 +362,7 @@ export class WorldScene {
       this.lighting,
       { land: this.terrain.land, climate: this.climate },
       this.terrain.exaggerationUniform,
+      (options.profile ?? GROUND_PROFILE).budgets.memory.earthTexels,
     );
     this.cities.grown = this.grown;
     this.cities.group.add(this.grown.group);
