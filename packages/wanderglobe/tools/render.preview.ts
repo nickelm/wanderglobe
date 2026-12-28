@@ -17,6 +17,7 @@
  *          its tide, WATER_WIND=<m/s>[,<deg toward>] and WATER_RAIN=0..1 its wind and rain in place
  *          of the weather's, WATER_OFF=waves,ripples,rings,mirror without these; WATER_FILM=frames,fps[,from,to] also each view's water in motion while all else
  *          stands still, a PNG per frame (WATER_TIDE=1,-1 lets the tide run out over the film),
+ *        LIMIT the longest a run may take (s, 600),
  *        PERF=n times n more frames per view once loaded: ms per frame until the GPU is
  *          done, CPU in scene.render and its parts, terrain loop lengths, draw statistics
  *          (on a software adapter only the ratios mean anything); PERF_MOVE=<m/s> flies the
