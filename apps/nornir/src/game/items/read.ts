@@ -6,6 +6,7 @@
  * Part ids are kept as they are: whether an asset still exists is the catalog's to say
  * (`itemProblems`), not the save's.
  */
+import { isWeapon, WEAPONS } from '../rules';
 import { itemType } from './catalog';
 import { emptyEquipment, equip } from './equipment';
 import { DYE_MATERIALS } from './materials';
@@ -73,6 +74,7 @@ export function readItem(raw: unknown): ItemRead {
   const trim = oneOf(TRIM_IDS, raw.trim);
   if (!trim) notes.push(`${called} had no known trim; read as plain`);
   if (!finite(raw.wear)) notes.push(`${called} had no wear; read as new`);
+  const speeds = isWeapon(type.id) ? WEAPONS[type.id].speeds : null;
   if (!text(raw.name)) notes.push(`an item had no name; read as “${type.nouns[0]}”`);
   if (!finite(raw.level)) notes.push(`${called} had no level; read as level 1`);
   return {
@@ -92,6 +94,10 @@ export function readItem(raw: unknown): ItemRead {
       name: text(raw.name) ? raw.name : type.nouns[0],
       stats,
       level: finite(raw.level) ? Math.max(1, Math.min(MAX_ITEM_LEVEL, Math.round(raw.level))) : 1,
+      // One made before weapons had speeds of their own has its type's.
+      ...(speeds && finite(raw.speed)
+        ? { speed: Math.max(speeds[0], Math.min(speeds[1], raw.speed)) }
+        : {}),
     },
     notes,
   };

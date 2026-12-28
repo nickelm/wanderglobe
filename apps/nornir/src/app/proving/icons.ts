@@ -7,7 +7,16 @@ import type { Enchantment } from '../../game/classes';
 import type { Fighter } from '../../game/combat';
 
 export type SignId =
-  'strength' | 'dexterity' | 'sluggish' | 'slow' | 'stun' | 'bleed' | 'armor' | 'ward' | 'speed';
+  | 'strength'
+  | 'dexterity'
+  | 'sluggish'
+  | 'slow'
+  | 'stun'
+  | 'bleed'
+  | 'armor'
+  | 'ward'
+  | 'speed'
+  | 'sick';
 
 /** A sign: its name for who points at it, its color, and its strokes in a square of 24. */
 const SIGNS: Readonly<Record<SignId, { name: string; color: string; path: string }>> = {
@@ -40,6 +49,12 @@ const SIGNS: Readonly<Record<SignId, { name: string; color: string; path: string
     name: 'Bleeding',
     color: '#ff7a6b',
     path: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z',
+  },
+  // A face with its mouth turned down.
+  sick: {
+    name: 'Resurrection sickness',
+    color: '#c5d86d',
+    path: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8.5 9.5h.01M15.5 9.5h.01M8 16.5c2-3 6-3 8 0',
   },
   // A cuirass.
   armor: {
@@ -111,6 +126,7 @@ export function signsOn(f: Fighter, now: number): Sign[] {
     ...points('strength'),
     ...points('dexterity'),
     ...until('sluggish', f.sluggishUntil),
+    ...until('sick', f.sickUntil),
     ...until('armor', charmed.armor?.until ?? 0),
     ...(charmed.ward > now ? [{ id: 'ward' as const, text: '' }] : []),
     ...(charmed.travel.until > now

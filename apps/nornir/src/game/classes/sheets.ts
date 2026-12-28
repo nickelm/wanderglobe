@@ -283,14 +283,14 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
     lines: ['healing', 'strengthening', 'frid'],
     reaches: { healing: 50 },
     abilities: [
-      ability('heal', 'F', [1, 4, 5, 10], 'Heals a friend', { line: 'healing' }),
+      ability('heal', 'built', [1, 4, 5, 10], 'Heals a friend', { line: 'healing' }),
       ability('sleep', 'G', [5, 6], 'Sleep for one foe, then for a crowd', { line: 'frid' }),
       ability('stun', 'G', [5], 'A stun of 6 s, at the end 11', { line: 'frid' }),
-      ability('raise', 'F', [10, 15, 24, 40], 'Raises the fallen', { line: 'healing' }),
-      ability('instantHeal', 'F', [12, 21], 'An instant heal, then one for the group', {
+      ability('raise', 'built', [10, 15, 24, 40], 'Raises the fallen', { line: 'healing' }),
+      ability('instantHeal', 'built', [12, 21], 'An instant heal, then one for the group', {
         line: 'healing',
       }),
-      ability('groupHeal', 'F', [16], 'Heals the group', { line: 'healing' }),
+      ability('groupHeal', 'built', [16], 'Heals the group', { line: 'healing' }),
       ability('groupHaste', 'F', [18], 'The group swings faster for 20 s', { line: 'frid' }),
     ],
     departs: [],

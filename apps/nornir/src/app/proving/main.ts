@@ -687,7 +687,11 @@ async function start(): Promise<void> {
   // After the pack: a jättevarg among the foes takes the den.
   start(foesOf(query.get('foes')));
   const friend = FRIENDS.find((kind) => kind === query.get('friend'));
-  if (friend) befriend(friend);
+  if (friend) {
+    // Before the first frame: the friend comes to where the player is.
+    fight.stand(player);
+    befriend(friend);
+  }
   if (query.has('night')) setNight(query.get('night') !== '0');
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) reset();

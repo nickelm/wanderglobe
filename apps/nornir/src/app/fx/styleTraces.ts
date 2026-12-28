@@ -768,6 +768,13 @@ export class StyleTraces {
         this.burst(charmBurst(e.spell), on, this.bodyOf(e.id), this.time);
         break;
       }
+      case 'heal': {
+        const on = e.spell ? this.bodyOf(e.target) : null;
+        if (!on) break;
+        this.settle(on.feet);
+        this.burst(charmBurst(e.spell!), on, this.bodyOf(e.id), this.time);
+        break;
+      }
       case 'miss': {
         const on = e.reason === 'turned' ? this.bodyOf(e.target) : null;
         if (!on) break;
@@ -791,9 +798,14 @@ export class StyleTraces {
         this.unwind(e.id);
         this.actors.get(e.id)?.finish();
         break;
-      case 'revive':
+      case 'revive': {
         this.unwind(e.id);
+        const on = e.spell && e.by ? this.bodyOf(e.id) : null;
+        if (!on) break;
+        this.settle(on.feet);
+        this.burst(charmBurst(e.spell!), on, this.bodyOf(e.by!), this.time);
         break;
+      }
       default:
         break;
     }

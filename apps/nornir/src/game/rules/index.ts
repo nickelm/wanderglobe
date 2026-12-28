@@ -14,6 +14,7 @@ export {
   isWeapon,
   meanBlow,
   quicknessFactor,
+  gearFactor,
   speedOf,
   styleDamage,
   styleVigor,

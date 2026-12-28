@@ -17,6 +17,9 @@
  * - **A charm** (WP-2.213) is cast the same way, on oneself without a target. A curse is laid at once,
  *   whatever its caster is doing, but for being stunned; it neither breaks off a cast nor waits for one.
  *
+ * - **A heal** (WP-2.218) goes to a friend or to its caster, whatever its target is; its healer need
+ *   not face the one it heals.
+ *
  * - **A shot** (WP-2.214) is drawn the same way and lands as a blow of the bow (`Combat.land`).
  *
  * Armor does nothing against a spell, and nobody evades or blocks one. The draws come from a fork of
@@ -54,6 +57,12 @@ export interface CastingHost {
   strikes(from: Fighter, to: Fighter, amount: number, spell: Spell): void;
   /** An arrow flies at `to`. */
   shoots(from: Fighter, to: Fighter, shot: Spell): void;
+  /** Why `f` may not heal `target` with a spell that goes so far. */
+  tends(f: Fighter, target: string, spell: Spell, range: number): Refusal | null;
+  /** A heal is let go: at `to`, or at the group; `draw` (0 to 1) is how much of it. */
+  heals(from: Fighter, to: Fighter, spell: Spell, draw: number): void;
+  /** A fallen friend stands up again. */
+  raises(from: Fighter, to: Fighter, spell: Spell): void;
   /** A charm takes hold. */
   enchants(from: Fighter, to: Fighter, spell: Spell): void;
   /** Whether it is singing that already, so that casting it again ends it. */
@@ -73,7 +82,7 @@ export class Casting {
   }
 
   /** Why a fighter may not cast a spell now, or null if it may, or may have it wait for its cast's end. */
-  check(f: Fighter, id: SpellId): Refusal | null {
+  check(f: Fighter, id: SpellId, friend: string | null = null): Refusal | null {
     const { time, n } = this.host;
     if (f.dead) return { reason: 'dead' };
     if (f.stunned(time)) return { reason: 'stunned' };
@@ -89,28 +98,44 @@ export class Casting {
     if (spell.vigor && f.vigor < vigor) return { reason: 'vigor', value: spell.vigor };
     if (f.mana < (f.casting?.spell.mana ?? 0) + spell.mana)
       return { reason: 'mana', value: spell.mana };
-    if (spell.cast === 0) return spell.own ? null : this.host.reaches(f, f.target, spell.range);
+    if (spell.cast === 0) return this.aimed(f, spell, friend);
     if (f.casting) return null;
     if (time - f.movedAt < n.casting.still - EPS) return { reason: 'moving' };
     if (f.castAt - time > EPS && !f.quick) return { reason: 'interrupted', value: f.castAt - time };
-    return spell.own ? null : this.host.reaches(f, f.target, spell.range);
+    return this.aimed(f, spell, friend);
   }
 
-  /** Begins a spell, or has it wait for the end of the one under way; the same again lets that go. */
-  cast(f: Fighter, id: SpellId): boolean {
+  /** Whom a spell goes to: its caster, the friend named, or the target. */
+  private whom(f: Fighter, spell: Spell, friend: string | null): string | null {
+    if (spell.own) return f.id;
+    if (spell.raises) return friend;
+    return spell.heals ? (friend ?? f.id) : f.target;
+  }
+
+  private aimed(f: Fighter, spell: Spell, friend: string | null): Refusal | null {
+    if (spell.own) return null;
+    if (spell.heals || spell.raises) return this.host.tends(f, friend ?? f.id, spell, spell.range);
+    return this.host.reaches(f, f.target, spell.range);
+  }
+
+  /** Begins a spell, or has it wait for the end of the one under way; the same again lets that go.
+   * A heal for one goes to `friend`, or to its caster without one. */
+  cast(f: Fighter, id: SpellId, friend: string | null = null): boolean {
     const { host } = this;
-    const r = this.check(f, id);
+    const r = this.check(f, id, friend);
     if (r) return host.refuse(f, id, r);
     const spell = this.spell(f, id)!;
     // One laid at once, and a chant that ends.
     if (spell.cast === 0 || host.sings(f, spell)) {
-      const to = spell.own ? f : host.fighters.get(f.target!)!;
+      const to = host.fighters.get(this.whom(f, spell, friend)!)!;
       if (spell.cast === 0) this.pay(f, spell);
-      host.enchants(f, to, spell);
+      if (spell.heals) host.heals(f, to, spell, 0);
+      else host.enchants(f, to, spell);
       return true;
     }
     if (f.casting) {
       f.next = f.next === id ? null : id;
+      f.nextFor = friend;
       return true;
     }
     const { quick } = f;
@@ -119,7 +144,7 @@ export class Casting {
       f.quick = false;
       f.quickAt = host.time + host.n.casting.quick.waits;
     }
-    const target = spell.own ? f.id : f.target!;
+    const target = this.whom(f, spell, friend)!;
     host.stay(f);
     f.casting = { spell, target, from: host.time, until: host.time + duration, quick };
     host.emit({ type: 'cast', time: host.time, id: f.id, target, spell: id, duration, quick });
@@ -184,26 +209,32 @@ export class Casting {
     const { host } = this;
     if (!casting) return;
     const to = host.fighters.get(casting.target);
-    if (!to || to.dead) return this.stop(f, 'target');
+    if (!to || to.dead !== (casting.spell.raises !== undefined)) return this.stop(f, 'target');
     if (f.movedAt > casting.from + EPS) return this.stop(f, 'moved');
     if (host.time < casting.until - EPS) return;
     const { spell } = casting;
     // Whom it cannot see any more, or has behind it, it does not strike; how far it is by now is no matter.
-    const r = spell.own ? null : host.reaches(f, casting.target, Infinity);
+    const r = spell.own
+      ? null
+      : spell.heals || spell.raises
+        ? host.tends(f, casting.target, spell, Infinity)
+        : host.reaches(f, casting.target, Infinity);
     if (r) {
       this.stop(f, r.reason === 'facing' ? 'facing' : 'sight');
       return;
     }
-    const { next } = f;
+    const { next, nextFor } = f;
     f.casting = f.next = null;
     this.pay(f, spell);
     this.end(f, casting, 'done');
     if (spell.shot) host.shoots(f, to, spell);
+    else if (spell.heals) host.heals(f, to, spell, this.rolls.nextFloat());
+    else if (spell.raises) host.raises(f, to, spell);
     else if (spell.damage) {
       const [lo, hi] = spell.damage;
       host.strikes(f, to, lo + this.rolls.nextFloat() * (hi - lo), spell);
     } else host.enchants(f, to, spell);
-    if (next && !f.dead) this.cast(f, next);
+    if (next && !f.dead) this.cast(f, next, nextFor);
   }
 
   private pay(f: Fighter, spell: Spell): void {

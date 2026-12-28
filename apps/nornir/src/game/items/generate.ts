@@ -8,6 +8,8 @@
  */
 import { hashString64, rng } from '@nickelm/wanderglobe/core';
 import type { Rng, WorldSeed } from '@nickelm/wanderglobe/core';
+import { isWeapon, WEAPONS } from '../rules';
+import type { WeaponTypeId } from '../rules';
 import { canMake, ITEM_TYPES, itemType, partGoesOn, slotFitsPeople } from './catalog';
 import type { ItemType, Part, PartCatalog, Wearer } from './catalog';
 import { emptyEquipment, equip } from './equipment';
@@ -132,6 +134,13 @@ function placeholderStats(type: ItemType, level: number, rarity: Rarity): StatBl
   if (type.offHandClass === 'focus') stats.vigor = points(4);
   if (rarity !== 'common' && type.armorWeight) stats.health = points(2);
   return stats;
+}
+
+/** How fast a weapon is made (s, by tenths): between its type's ends, the middle likelier. */
+function drawSpeed(r: Rng, type: WeaponTypeId): number {
+  const [least, most] = WEAPONS[type].speeds;
+  const at = (r.nextFloat() + r.nextFloat()) / 2;
+  return Math.round((least + (most - least) * at) * 10) / 10;
 }
 
 type Cloth = (typeof CLOTHS)[number];
@@ -328,6 +337,7 @@ function makeItem(
     name: itemName(stream.fork('name'), { type, rarity, materials, wear, trim }, names),
     stats: placeholderStats(type, level, rarity),
     level,
+    ...(isWeapon(type.id) ? { speed: drawSpeed(stream.fork('speed'), type.id) } : {}),
   };
 }
 

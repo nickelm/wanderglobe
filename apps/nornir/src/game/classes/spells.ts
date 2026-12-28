@@ -15,6 +15,8 @@ import type { Build } from './build';
 import { CHARMS, charmsAt } from './charms';
 import type { CharmId, Enchantment } from './charms';
 import { ranksAt } from './guard';
+import { HEAL_IDS, HEALS, healsAt, isHealer, RAISING } from './heals';
+import type { Healing, HealId, Raising } from './heals';
 import { checkLevel, LEVELS } from './levels';
 import type { LineId } from './lines';
 import { CLASSES } from './sheets';
@@ -26,7 +28,7 @@ export type StrikeId =
   'shardStrike' | 'shardBolt' | 'heavyStrike' | 'greatBolt' | 'slowingStrike' | 'drain';
 /** And the archer's shots (`shots.ts`). */
 export type ShotId = 'shot' | 'closeShot' | 'powerShot' | 'longShot';
-export type SpellId = StrikeId | CharmId | ShotId;
+export type SpellId = StrikeId | CharmId | ShotId | HealId;
 interface SpellRule {
   name: string;
   /** Seconds to cast it before dexterity. */
@@ -56,9 +58,12 @@ export const CASTING = {
    * within Tab's 40.
    */
   range: 30,
+  /** How far a heal goes, and how near a friend has to be for the group's (m): a third farther. */
+  heals: 40,
+  raises: 30,
   /** Dexterity over `plain` takes 1/`per` a point off a cast; over `most` no more. */
   dexterity: { plain: 60, per: 600, most: 390 },
-  /** Mana: so much a level, and a point for each point of intelligence over `plain`. */
+  /** Mana: so much a level, and a point for each point of intelligence, or of a helare's piety, over `plain`. */
   mana: { level: 5, plain: 50 },
   /** What every spell costs for each level or rank it has, however hard it hits. */
   costs: 0.64,
@@ -133,6 +138,10 @@ export interface Spell {
    */
   shot?: { points: number; breaksWard?: true };
   vigor?: number;
+  /** What a heal gives, and to whom (WP-2.218). One for `one` goes to a friend or to its caster. */
+  heals?: Healing;
+  /** What a fallen friend that it raises has. */
+  raises?: Raising;
   /** What a charm does in place of damage (WP-2.213), and whether its caster casts it on itself. */
   does?: Enchantment;
   own?: boolean;
@@ -148,10 +157,12 @@ export const spellName = (id: SpellId): string =>
     ? SPELLS[id as StrikeId].name
     : id in SHOTS
       ? SHOTS[id as ShotId].name
-      : CHARMS[id as CharmId].name;
+      : id in HEALS
+        ? HEALS[id as HealId].name
+        : CHARMS[id as CharmId].name;
 /** Whether an id is a spell's. */
 export const isSpell = (id: string): id is SpellId =>
-  Object.hasOwn(SPELLS, id) || Object.hasOwn(CHARMS, id) || Object.hasOwn(SHOTS, id);
+  [SPELLS, CHARMS, SHOTS, HEALS].some((all) => Object.hasOwn(all, id));
 
 /** The share of its time a cast takes with that much dexterity. */
 export function dexterityFactor(dexterity: number): number {
@@ -206,11 +217,34 @@ export function charmsOf(of: Build): Spell[] {
   });
 }
 
+/** And a helare's heals (WP-2.218). */
+export function healsOf(of: Build): Spell[] {
+  const quick = dexterityFactor(build(of).attributes.dexterity);
+  const mana = manaOf(of);
+  return healsAt(of).map((heal) => ({
+    ...heal,
+    cast: heal.cast * quick,
+    range: heal.raises ? CASTING.raises : CASTING.heals,
+    ...(heal.raises ? { mana: Math.round(RAISING.mana * mana) } : {}),
+    ...(heal.heals && heal.heals.to !== 'one' ? { own: true } : {}),
+  }));
+}
+
+/**
+ * What stands at each place of a bar, a hole where one has nothing yet: the strikes or the shots as
+ * they come, and each heal in its own place.
+ */
+export function placed(spells: readonly Spell[] = []): (Spell | undefined)[] {
+  if (spells.some((s) => s.heals)) return HEAL_IDS.map((id) => spells.find((s) => s.id === id));
+  return spells.filter((s) => s.damage);
+}
+
 /** The most mana one has: none for who has no spell. */
 export function manaOf(of: Build): number {
-  if (!OF[of.class]) return 0;
+  const by = OF[of.class] ? 'intelligence' : isHealer(of.class) ? 'piety' : null;
+  if (!by) return 0;
   const { level, plain } = CASTING.mana;
-  return of.level * level + Math.max(0, build(of).attributes.intelligence - plain);
+  return of.level * level + Math.max(0, build(of).attributes[by] - plain);
 }
 
 /** Whether a class has _Quick Cast_ by a level: the two casters alone (Niklas, 2026-12-26). */
