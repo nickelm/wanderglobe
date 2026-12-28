@@ -965,6 +965,9 @@ function pairNamed(g: PlaceWorld['graph'], name: string): number | undefined {
 /** The kinds whose places are checked on the tiles after start (the summit and the landforms). */
 export const SIGHT_KINDS: readonly PlaceKind[] = ['summit', 'cuesta', 'hogback', 'mesa', 'butte'];
 
+/** The kinds on the footpaths: listed once every path is laid (WP-2.174b). */
+export const PATH_KINDS: readonly PlaceKind[] = ['footbridge', 'ford'];
+
 /** The kinds of place, in the lists' order: a new kind is an entry here. */
 export const PLACE_SOURCES: readonly PlaceSource[] = [
   reviewSource,

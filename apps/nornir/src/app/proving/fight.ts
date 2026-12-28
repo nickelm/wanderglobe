@@ -33,6 +33,7 @@ import {
   manaOf,
   PLAIN,
   quickCastAt,
+  shotsOf,
   spellsOf,
   stylesOf,
   surgeAt,
@@ -85,7 +86,7 @@ const SLOT_KEYS: readonly (readonly [Action, StyleSlot])[] = [
   ['ability4', 'follow'],
 ];
 /** Whoever has spells has them there in place of the styles, and _Quick Cast_ after them (WP-2.206). */
-const SPELL_KEYS: readonly Action[] = ['ability1', 'ability2', 'ability3'];
+const SPELL_KEYS: readonly Action[] = ['ability1', 'ability2', 'ability3', 'ability4'];
 const CARE_KEYS: readonly Action[] = ['ability6', 'ability7', 'ability8'];
 
 export class ProvingFight {
@@ -100,6 +101,8 @@ export class ProvingFight {
    * once the page hands them over.
    */
   readonly hunters: Hunters[] = [];
+  /** Takes the bågskytt's other weapon in hand, the bow or the sword (WP-2.214). */
+  onSwap: (() => void) | null = null;
   /** Told each of the frame's events: the player's figure acts them. */
   onEvent: ((e: Readonly<CombatEvent>) => void) | null = null;
   /** The eye of the last frame drawn, planet-centered (m), for the projection. */
@@ -133,6 +136,7 @@ export class ProvingFight {
         slot: (s) => this.asked.push(() => this.slot(s)),
         spell: (i) => this.asked.push(() => this.spell(i)),
         charm: (slot) => this.asked.push(() => this.charm(slot)),
+        swap: () => this.asked.push(() => this.onSwap?.()),
         quick: () => this.asked.push(() => this.combat.quicken(PLAYER)),
         surge: () => this.asked.push(() => this.combat.surge(PLAYER)),
         care: (c) => this.asked.push(() => this.combat.care(PLAYER, c, this.hud.friend)),
@@ -169,7 +173,9 @@ export class ProvingFight {
     };
     this.combat.protect(PLAYER, guardOf(of, worn), of.level);
     this.combat.teach(PLAYER, stylesOf(of, worn), caresAt(of), surgeAt(of));
-    this.combat.learn(PLAYER, [...spellsOf(of), ...charmsOf(of)], manaOf(of), quickCastAt(of));
+    const spells = [...spellsOf(of), ...shotsOf(of, held), ...charmsOf(of)];
+    this.combat.learn(PLAYER, spells, manaOf(of), quickCastAt(of));
+    this.hud.other = of.class !== 'archer' ? null : held[0] === 'bow' ? 'Sword' : 'Bow';
     this.hud.bare = held.length === 0;
     this.hud.setClass(of);
   }
@@ -237,12 +243,11 @@ export class ProvingFight {
     // Escape before Tab: both within one frame leave a target.
     if (pressed.has('clearTarget')) this.combat.clear(PLAYER);
     if (pressed.has('targetNext')) this.combat.tab(PLAYER);
-    if (this.combat.get(PLAYER).spec.spells?.length) {
+    const { spells, quickCast } = this.combat.get(PLAYER).spec;
+    if (spells?.some((s) => s.damage)) {
       // Quick Cast before the spell: both within one frame go together.
-      if (pressed.has('ability4')) this.combat.quicken(PLAYER);
+      if (quickCast && pressed.has('ability4')) this.combat.quicken(PLAYER);
       SPELL_KEYS.forEach((key, i) => pressed.has(key) && this.spell(i));
-      // Where whoever has a shield has its cares for a friend.
-      CARE_KEYS.forEach((key, i) => pressed.has(key) && this.charm(CHARM_SLOTS[i]));
       if (pressed.has('ability5')) this.combat.use(PLAYER, 'secondWind');
     } else if (this.combat.styles === 'lines') {
       for (const [key, slot] of SLOT_KEYS) if (pressed.has(key)) this.slot(slot);
@@ -250,6 +255,10 @@ export class ProvingFight {
     } else
       for (const [key, ability] of ABILITY_KEYS)
         if (pressed.has(key)) this.combat.use(PLAYER, ability);
+    // Where whoever has a shield has its cares for a friend.
+    if (spells?.length)
+      CARE_KEYS.forEach((key, i) => pressed.has(key) && this.charm(CHARM_SLOTS[i]));
+    if (this.hud.other && pressed.has('ability6')) this.onSwap?.();
     if (this.hud.friend !== null)
       CARES.forEach((care, i) => {
         if (pressed.has(CARE_KEYS[i]) && this.combat.get(PLAYER).spec.cares?.[care])

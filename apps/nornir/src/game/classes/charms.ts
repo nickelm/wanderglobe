@@ -11,6 +11,8 @@
  *   on a friend too, and from `WARDS.chant` on it is a chant, which renews it on all near while the
  *   mana lasts.
  * - **The travel chant** makes its singer and the friends near faster until they fight.
+ *
+ * And the bågskytt's burst of running (WP-2.214), which is laid as they are and costs it nothing.
  */
 import type { Build } from './build';
 import { ranksAt } from './guard';
@@ -18,7 +20,8 @@ import { checkLevel, LEVELS } from './levels';
 import type { LineId } from './lines';
 import type { ClassId } from './sheets';
 
-export type CharmId = 'weakness' | 'clumsiness' | 'sloth' | 'shardArmor' | 'ward' | 'travel';
+export type CharmId =
+  'weakness' | 'clumsiness' | 'sloth' | 'shardArmor' | 'ward' | 'travel' | 'burst';
 
 /** What a charm does. */
 export type Enchantment =
@@ -31,7 +34,9 @@ export type Enchantment =
   /** Turns a blow. `friend`: one near too. `chant`: renewed on all near every so often, for so much mana. */
   | { kind: 'ward'; lasts: number; friend: boolean; chant?: { every: number; mana: number } }
   /** This many times the speed, for all near, out of a fight. */
-  | { kind: 'travel'; speed: number; chant: { every: number; mana: number } };
+  | { kind: 'travel'; speed: number; chant: { every: number; mana: number } }
+  /** This many times its own speed for a while, out of a fight (WP-2.214). */
+  | { kind: 'burst'; speed: number; lasts: number };
 
 /** A charm as one of a class and level casts it. */
 export interface Charm {
@@ -159,6 +164,20 @@ export const CHARMS: Readonly<Record<CharmId, CharmRule>> = {
         kind: 'travel',
         speed: Math.min(1.56, 1.26 + 0.0075 * (level - 5)),
         chant: { every: 5, mana: 0 },
+      },
+    }),
+  },
+  burst: {
+    name: 'Burst of running',
+    from: { archer: 9 },
+    of: (level) => ({
+      cast: 0,
+      waits: 10 * MINUTE,
+      mana: 0,
+      does: {
+        kind: 'burst',
+        speed: Math.min(1.95, 1.4 + 0.0155 * (level - 9)),
+        lasts: Math.min(50, 20 + 0.9 * (level - 9)),
       },
     }),
   },

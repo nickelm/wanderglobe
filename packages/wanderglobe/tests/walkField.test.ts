@@ -442,7 +442,7 @@ describe('the record', () => {
   it('is keyed by the world, the roads, the region and the limits', () => {
     const o = {
       world: '1983-abc',
-      alignments: { version: 11, water: 2 },
+      alignments: { version: 11, water: 2, count: 90 },
       center: CENTER,
       limits: LIMITS,
     };
@@ -450,7 +450,9 @@ describe('the record', () => {
       o,
       { ...o, world: '4-abc' },
       { ...o, alignments: null },
-      { ...o, alignments: { version: 12, water: 2 } },
+      { ...o, alignments: { version: 12, water: 2, count: 90 } },
+      // The roads alone, before the footpaths are laid.
+      { ...o, alignments: { version: 11, water: 2, count: 9 } },
       { ...o, center: at(100, 0) },
       { ...o, side: 20_000 },
       { ...o, limits: { ...LIMITS, climb: 0.7 } },

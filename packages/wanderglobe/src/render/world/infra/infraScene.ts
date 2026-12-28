@@ -42,6 +42,7 @@ import { CLASS_KEYS, NETWORK } from '../../../world/networks/link';
 import { FORMATION_HALF_WIDTH } from '../../../world/networks/pieces';
 import { BRIDGE_KIT, STONE } from './bridgeKit';
 import { bridgeRecords } from './bridgeRecords';
+import type { PathRoom } from './pathTables';
 import { causewayFill, decodeRoadCode, roadCode, segmentFill } from './causeways';
 import { profileKeepsOff } from './roadProfile';
 import type { CoverClass } from '../../../world/groundCover';
@@ -375,6 +376,15 @@ export function withTurningPlaces(chords: readonly WalkChord[], radius: number):
   return out;
 }
 
+/** Paints a `WalkChord` by its parts. A world has some 600,000: none is an object that is kept. */
+type Paint = (
+  a: Readonly<Vec3d>,
+  b: Readonly<Vec3d>,
+  foot: boolean,
+  wider: WalkChord['wider'],
+) => void;
+const PLAIN: WalkChord['wider'] = [0, 0];
+
 /** A line walked in stretches, as a trail up a peak is laid (`LaidTrail`, WP-2.124a). */
 export interface WalkedLine {
   /** Unit directions. */
@@ -437,9 +447,14 @@ export class InfraScene {
    * The paths' paint segments (WP-2.6): the record's footpaths and trails, thinned runs of
    * their stored points, off their footbridges' spans. The roads' `segments` stay the
    * roads' alone, so their tables and paint are unchanged by the paths beside them. `addWalks`
-   * puts the trails up the peaks behind them.
+   * puts what is laid after the world is shown behind them.
    */
   pathSegments: RiverSegments;
+  /**
+   * Room the terrain's tables keep behind the paths (`PathTables`): for the trails up the peaks
+   * alone, or for paths still to be laid too (`roomForPaths`), set before the terrain takes the world.
+   */
+  pathRoom: PathRoom | null = null;
   /**
    * The terrain's openings: the tunnels' mouths (`tunnelMouthSegments`, plugs 0 to twice the
    * tunnels' count less one), then the sites added (`addSites`), each its own plug.
@@ -604,69 +619,11 @@ export class InfraScene {
       }
     };
     addRoads(graph.roads);
-    // The paths' marks (WP-2.6): the record's path links, off their footbridges' spans, as
-    // merged paint segments — a chord skips stored points while it keeps within PATH_CHORD m
-    // of them, so a contouring path costs the fragment shader a fraction of its points —
-    // and as clearings, so the walked line is bare of cover and the trees beside it thin.
-    const pathSegs: number[] = [];
-    const pathCodes: number[] = [];
-    {
-      const aligned = alignments ? linksByLine(alignments, NETWORK.Path) : null;
-      const foot = CLASS_KEYS.indexOf('footpath');
-      for (const k of aligned?.values() ?? []) {
-        const o = alignments!.offsets[k]!;
-        const e = alignments!.offsets[k + 1]!;
-        const isFoot = alignments!.cls[o]! === foot;
-        const surface = isFoot ? RoadSurface.Footpath : RoadSurface.Trail;
-        const half = isFoot ? FORMATION_HALF_WIDTH.footpath : FORMATION_HALF_WIDTH.trail;
-        const tune = isFoot ? PATH_CLEARING.footpath : PATH_CLEARING.trail;
-        const corridor = (q: number) => alignments!.structure[q] === STRUCTURE.Corridor;
-        const drawn = (q: number) => (corridor(q) && corridor(q + 1) ? 0 : -1);
-        const at = (q: number, out: Vec3d) => void alignedPoint(alignments!, k, q, out);
-        pathChords(o, e, drawn, at, radius, (pa, pb) => {
-          // `paved` like a road's clearing (Niklas, 2026-12-14: the grass carpet grew over
-          // a ford): the carpet and the buildings heed only the built works' clearings.
-          this.indexClearing(
-            pa,
-            pb,
-            Math.max(half + tune.clear, tune.thin.to),
-            CLEARING_KIND.path,
-            pathCodes.length,
-          );
-          pathSegs.push(pa.x, pa.y, pa.z, pb.x, pb.y, pb.z, 2 * half, 2 * half);
-          pathCodes.push(roadCode(surface));
-        });
-      }
+    this.pathSegments = { count: 0, data: new Float64Array(0), codes: new Uint8Array(0) };
+    if (alignments) {
+      this.appendPaths((paint) => this.chordsOf(alignments, paint));
+      this.clearBridges(alignments);
     }
-    this.pathSegments = {
-      count: pathSegs.length / 8,
-      data: Float64Array.from(pathSegs),
-      codes: Uint8Array.from(pathCodes),
-    };
-    // The bridges' footprints (WP-2.101b, D-654): the road's and path's clearings stop at a
-    // bridge, and the forest grew inside a valley bridge's arcades and poked out over its deck.
-    // Trees keep off every bridge's widest part, its lower tiers' set-offs and its piers'
-    // pilasters, plus a crown's reach; a rope bridge's only where its deck hangs low.
-    if (alignments)
-      for (const rec of bridgeRecords(alignments)) {
-        const line = rec.line;
-        if (line.style === 'ford') continue;
-        const W = BRIDGE_KIT[line.style].width(line.width);
-        const widest =
-          line.style === 'stone'
-            ? W * (1 + STONE.setOff * (STONE.maxTiers - 1)) + STONE.pierProud
-            : W;
-        const r = widest / 2 + BRIDGE_CLEARING;
-        for (let i = 0; i + 1 < line.points.length; i++) {
-          if (
-            line.style === 'rope' &&
-            Math.min(line.deck[i]! - line.ground[i]!, line.deck[i + 1]! - line.ground[i + 1]!) >
-              ROPE_CLEARING_HEIGHT
-          )
-            continue;
-          this.clear(line.points[i]!.clone(), line.points[i + 1]!.clone(), r, false, true);
-        }
-      }
     // Tunnel portals: no trees, cover or buildings on the portal, over its headwall, or on
     // the cutting the re-cut opened before it (D-471).
     this.openings = tunnelMouthSegments(tunnels, radius, holes);
@@ -846,43 +803,105 @@ export class InfraScene {
   }
 
   /**
-   * Adds lines walked after the world was shown (the trails up the peaks, WP-2.124a) behind the
-   * paths, with their clearings, and gives the first segment added: the layers that read the paths
-   * take them from there (`WorldScene.addWalks`).
+   * Adds lines walked after the world was shown behind the paths, with their clearings: the trails up
+   * the peaks (WP-2.124a) and `paths`, a part of the world's footpaths and game trails laid since
+   * (WP-2.174b, `PathLayer.take`), drawn as the record's own are. Gives the first segment added: the
+   * layers that read the paths take them from there (`WorldScene.addWalks`).
    */
-  addWalks(lines: readonly WalkedLine[]): number {
+  addWalks(lines: readonly WalkedLine[], paths: Alignments | null = null): number {
+    if (paths) this.clearBridges(paths);
+    return this.appendPaths((paint) => {
+      if (paths) this.chordsOf(paths, paint);
+      for (const { points, soft } of lines) {
+        const chords: WalkChord[] = [];
+        pathChords(
+          0,
+          points.length / 3,
+          (i) => soft[i]!,
+          (i, out) => void out.set(points[i * 3]!, points[i * 3 + 1]!, points[i * 3 + 2]!),
+          this.radius,
+          (a, b, isFoot) =>
+            chords.push({ a: a.clone(), b: b.clone(), foot: isFoot > 0, wider: [0, 0] }),
+        );
+        for (const { a, b, foot, wider } of withTurningPlaces(chords, this.radius))
+          paint(a, b, foot, wider);
+      }
+    });
+  }
+
+  /**
+   * The paths' marks (WP-2.6): a record's path links, off their footbridges' spans, as merged paint
+   * segments: a chord skips stored points while it keeps within PATH_CHORD m of them, so a contouring
+   * path costs the fragment shader a fraction of its points.
+   */
+  private chordsOf(al: Alignments, paint: Paint): void {
+    const footpath = CLASS_KEYS.indexOf('footpath');
+    for (const k of linksByLine(al, NETWORK.Path).values()) {
+      const o = al.offsets[k]!;
+      const e = al.offsets[k + 1]!;
+      const foot = al.cls[o]! === footpath;
+      const corridor = (q: number) => al.structure[q] === STRUCTURE.Corridor;
+      const drawn = (q: number) => (corridor(q) && corridor(q + 1) ? 0 : -1);
+      const at = (q: number, p: Vec3d) => void alignedPoint(al, k, q, p);
+      pathChords(o, e, drawn, at, this.radius, (a, b) => paint(a, b, foot, PLAIN));
+    }
+  }
+
+  /**
+   * Puts the chords that `draw` paints behind the paths' segments, each with its clearing, so the
+   * walked line is bare of cover and the trees beside it thin. Gives the first segment added.
+   */
+  private appendPaths(draw: (paint: Paint) => void): number {
     const old = this.pathSegments;
     const first = old.count;
     const segs: number[] = [];
-    const codes: number[] = [];
-    for (const { points, soft } of lines) {
-      const chords: WalkChord[] = [];
-      pathChords(
-        0,
-        points.length / 3,
-        (i) => soft[i]!,
-        (i, out) => void out.set(points[i * 3]!, points[i * 3 + 1]!, points[i * 3 + 2]!),
-        this.radius,
-        (a, b, isFoot) =>
-          chords.push({ a: a.clone(), b: b.clone(), foot: isFoot > 0, wider: [0, 0] }),
-      );
-      for (const { a, b, foot, wider } of withTurningPlaces(chords, this.radius)) {
-        const half = foot ? FORMATION_HALF_WIDTH.footpath : FORMATION_HALF_WIDTH.trail;
-        segs.push(a.x, a.y, a.z, b.x, b.y, b.z, 2 * (half + wider[0]), 2 * (half + wider[1]));
-        codes.push(roadCode(foot ? RoadSurface.Footpath : RoadSurface.Trail));
-        const tune = foot ? PATH_CLEARING.footpath : PATH_CLEARING.trail;
-        const r = Math.max(half + Math.max(...wider) + tune.clear, tune.thin.to);
-        this.indexClearing(a, b, r, CLEARING_KIND.path, first + codes.length - 1);
-      }
-    }
+    const added: number[] = [];
+    draw((a, b, foot, wider) => {
+      const half = foot ? FORMATION_HALF_WIDTH.footpath : FORMATION_HALF_WIDTH.trail;
+      segs.push(a.x, a.y, a.z, b.x, b.y, b.z, 2 * (half + wider[0]), 2 * (half + wider[1]));
+      added.push(roadCode(foot ? RoadSurface.Footpath : RoadSurface.Trail));
+      const tune = foot ? PATH_CLEARING.footpath : PATH_CLEARING.trail;
+      // `paved` like a road's clearing (Niklas, 2026-12-14: the grass carpet grew over a ford): the
+      // carpet and the buildings heed only the built works' clearings.
+      const r = Math.max(half + Math.max(wider[0], wider[1]) + tune.clear, tune.thin.to);
+      this.indexClearing(a, b, r, CLEARING_KIND.path, first + added.length - 1);
+    });
     const data = new Float64Array(old.data.length + segs.length);
     data.set(old.data);
     data.set(segs, old.data.length);
-    const all = new Uint8Array(first + codes.length);
-    all.set(old.codes!);
-    all.set(codes, first);
-    this.pathSegments = { count: all.length, data, codes: all };
+    const codes = new Uint8Array(first + added.length);
+    codes.set(old.codes!);
+    codes.set(added, first);
+    this.pathSegments = { count: codes.length, data, codes };
     return first;
+  }
+
+  /**
+   * The bridges' footprints (WP-2.101b, D-654): the road's and path's clearings stop at a bridge,
+   * and the forest grew inside a valley bridge's arcades and poked out over its deck. Trees keep off
+   * every bridge's widest part, its lower tiers' set-offs and its piers' pilasters, plus a crown's
+   * reach; a rope bridge's only where its deck hangs low.
+   */
+  private clearBridges(al: Alignments): void {
+    for (const rec of bridgeRecords(al)) {
+      const line = rec.line;
+      if (line.style === 'ford') continue;
+      const W = BRIDGE_KIT[line.style].width(line.width);
+      const widest =
+        line.style === 'stone'
+          ? W * (1 + STONE.setOff * (STONE.maxTiers - 1)) + STONE.pierProud
+          : W;
+      const r = widest / 2 + BRIDGE_CLEARING;
+      for (let i = 0; i + 1 < line.points.length; i++) {
+        if (
+          line.style === 'rope' &&
+          Math.min(line.deck[i]! - line.ground[i]!, line.deck[i + 1]! - line.ground[i + 1]!) >
+            ROPE_CLEARING_HEIGHT
+        )
+          continue;
+        this.clear(line.points[i]!.clone(), line.points[i + 1]!.clone(), r, false, true);
+      }
+    }
   }
 
   /** Adds a clearing that lies on no segment. */

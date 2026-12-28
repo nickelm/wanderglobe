@@ -2535,7 +2535,7 @@ export class TerrainRenderer {
     // nothing. The marks then ride the road tables' two buffers, after the roads' and
     // the openings' segments: the fragment stage has no storage-buffer pair to spare.
     this.paths =
-      world?.infra && world.infra.pathSegments.count > 0
+      world?.infra && (world.infra.pathSegments.count > 0 || world.infra.pathRoom)
         ? new RiverTables({ segments: world.infra.pathSegments }, world.radius, {
             coarseMinWidth: 30,
           })
@@ -2552,7 +2552,7 @@ export class TerrainRenderer {
       mouths && mouths.count > 0 ? new TunnelTables(roadBase, mouths, world.radius) : null;
     this.pathAll =
       this.paths && roadBase
-        ? new PathTables(this.paths, this.tunnels ?? roadBase, WALK_ROOM)
+        ? new PathTables(this.paths, this.tunnels ?? roadBase, world?.infra?.pathRoom ?? WALK_ROOM)
         : null;
     const merged = this.pathAll ?? this.tunnels ?? this.exposed;
     if (merged) for (const t of [this.tunnels, this.exposed, this.roads]) shareTables(merged, t);

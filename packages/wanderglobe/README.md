@@ -52,15 +52,16 @@ interface OpenWorldOptions {
   switches?: Partial<WorldSwitches>   // align, alignWorkers, water, organic, terraces, carve, berms, retainingWalls,
                                       // deform, settle, checks, logChecks, tileOff; worldSwitches(get) reads them from a URL
   label?: string; settle?: (input: SettleInput) => Promise<void>; cancelled?: () => boolean
+  latePaths?: boolean                 // the host lays the footpaths (OpenedWorld.paths); Engine.openWorld does
   onBegin?, onProgress?, onPhaseDone?, onCoarse?, show?, onChecks?, onDone?, onTimings?   // the build screen's hooks
 }
 interface OpenedWorld {
   key, params, tectonicN, globalN, tectonic, graphWorld, global, riverIndex, synth, wonders, alignments, edits,
-  seams, fromCache
+  seams, trails, paths, fromCache     // paths: null where the footpaths were laid before
 }
 ```
 
-`openWorld` runs, from the cache or by generation, the coarse pass, the global pass, the alignments on their worker pool, the terraces, the berms and the deformation, the seams, the settle blocks and the cuttings' exposure, in the order Nornir's shell ran them before WP-2.136, and saves a generated world to the cache. A game that draws calls `engine.openWorld`; a headless one calls `openWorld` from `/world` with its own `GpuContext` (the settle kernel is the renderer's, `settleBanks` on `/render`, passed in as `settle`).
+`openWorld` runs, from the cache or by generation, the coarse pass, the global pass, the alignments on their worker pool, the terraces, the berms and the deformation, the seams, the settle blocks and the cuttings' exposure, in the order Nornir's shell ran them before WP-2.136, and saves a generated world to the cache. With `latePaths` (the default of `engine.openWorld`, WP-2.174b) it opens with the roads alone: `opened.alignments` is the roads' record until the footpaths and game trails are laid, and the whole one after it (`await opened.paths?.whole`). A game that draws calls `engine.openWorld`; a headless one calls `openWorld` from `/world` with its own `GpuContext` (the settle kernel is the renderer's, `settleBanks` on `/render`, passed in as `settle`).
 
 ### What is to build
 
@@ -161,7 +162,8 @@ const query = new WorldQuery({
   ground: drawnGround(view.terrain), // or tileGround({ radius, seed, edits, fineRelief, tile: (key) => … })
   layers: opened.edits.layers, // tunnels and openings; the open ground alone without them
   rivers: opened.riverIndex, // the rivers' water
-  roads: opened.alignments, // the road under the feet
+  // The road or path under the feet; while the footpaths are laid, those the view has taken.
+  roads: opened.paths ? () => opened.paths!.inView : opened.alignments,
   geology: opened.global.geology, // the rock under the feet
   tide: { now: () => time, orbit, calendar }, // the sea at the tide's level; without it at its mean
 });
@@ -207,6 +209,7 @@ import type { WalkFieldRecord } from '@nickelm/wanderglobe/query';
 import { GameStore, walkHostOf, WalkWorkers } from '@nickelm/wanderglobe/world';
 
 const limits = { climb: Math.tan(40 * DEG), stand: Math.tan(46 * DEG), wade: 1.1, footprint: 0.5 };
+await opened.paths?.whole; // the fords and footbridges come with the last footpath
 const host = walkHostOf(opened, { trimStreams: true }); // trimStreams only while nothing draws the world
 const runner = new WalkWorkers(); // one less than the machine's threads, at most 6
 const store = new GameStore<WalkFieldRecord>({ name: 'walks', keyPath: 'key' }); // the game's own store
@@ -229,6 +232,7 @@ runner.dispose(); // ends the workers and their memory
 ```
 
 - **`layPeakTrails`** (WP-2.124) lays the lines of `WorldGraph.peakTrails`, a trail from a village to each named peak near one, on the same `host` and `runner`, under the limits `PATH_LIMITS`: to the top, to a shoulder near it, or to the best place its search came to, with the reason (`effort`: the search stopped at its count, and there may be a way), its turns under 1 m of radius counted and every place of it that a walker does not pass. It takes 180 to 360 core-seconds on a whole world (44 to 54 trails), and opening a world does not run it.
+- **`opened.paths`** (WP-2.174b) lays the footpaths and game trails after the world is open, and the record is the eager build's to the byte: `pace` workers lay them, the nearest to `center(dir)` first; `await paths.near(dir)` lays those of the nine level-5 tiles round a place before all others; `all()` lays every one; `whole` resolves with the finished record. With `Engine`, `engine.trailFollower` does all of that, covers the view while the paths of a new place are laid (`engine.onCover`, which a host may replace) and says so in `covered`: hold the character meanwhile.
 - **`opened.trails`** (WP-2.124a) lays the same trails on demand, byte for byte, on workers of its own, and keeps them beside the world in the cache: `near(dir)` asks for those within 20 km, nearest first, `trails.pace` of them at a time; `await trails.trail(peak)` lays one before all others, at any pace; `cancel()`, `progress`, `onLaid(told)`. It is null with `?trails=0`. `peakTrailOf(opened, peak)` answers at once: `state` `'laid'` with the trail's ends, length, climb, line, how it ends (`'top'`, `'shoulder'`, `'short'`) and why, `'not laid'`, or `'none'`. `trailLayerOf(world, { store })` (`/world`) makes the layer over a world a tool assembled itself. With `Engine`, a host need call none of these: `engine.trailFollower` asks for the trails near the place picked on the map and near the view's eye, lays them by the profile's `trailWorkers` behind the walk (none on `DEVICE_PROFILE`: only while the map is drawn), draws them on the map and takes them into the view when the map closes or the eye jumps. Before a jump to a place that shows a trail, `await engine.trailFollower.arrive(peak, onWait)` lays that one first and has the view take it with its next frame; `PlaceTrip` (`/dev`) does so for the places list.
 - **`WalkLimits`** are the walker's: `climb` the steepest rise along a move and `stand` the steepest full gradient it stands on (rise over run), `wade` the deepest water it walks in, `footprint` the reach the gradient is read over (m). A field holds for its limits only; they are part of its key. `side` sets the region's size (40 km by default).
 - **`WalkField`** reads a field: `cellAt(d)`, `slope(c)` (`SLOPE_CLASS`: under 10°, 20°, 30°, up to `climb`, up to `stand`, up to 60°, over it, unknown), `water(c)` (`WATER_CLASS`), `blocked(c)`, `height(c)`. The data (`WalkFieldData`) is plain and may be posted or stored.

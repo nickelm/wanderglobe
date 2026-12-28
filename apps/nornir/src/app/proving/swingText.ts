@@ -7,7 +7,7 @@
 import type { SwingAccount } from '../../game/combat';
 
 export interface SwingWords {
-  /** `Swing 3.5 s · blow 27–37`. */
+  /** `27–37 · 3.5 s`: the blow, and how often. */
   swing: string;
   /** `sword 3.6 s, quickness −0.1 s`; empty for one that strikes with neither weapon nor haste. */
   made: string;
@@ -38,7 +38,7 @@ export function swingWords(a: Readonly<SwingAccount>, bare = false): SwingWords 
   if (might) parts.push(`blow ${might}%`);
   if (a.floor) parts.push(`no swing is under ${seconds(a.every)}`);
   return {
-    swing: `Swing ${seconds(a.every)} · blow ${least}–${most}${a.critical ? ' critical' : ''}`,
+    swing: `${least}–${most}${a.critical ? ' critical' : ''} · ${seconds(a.every)}`,
     made: parts.join(', '),
   };
 }

@@ -82,12 +82,12 @@ describe('the switch between the rules', () => {
   });
 
   it('is told in the help line', () => {
-    expect(abilityHelp('lines')).toMatch(/^1 to 4 hold a style/);
+    expect(abilityHelp('lines')).toMatch(/^1–4 styles/);
     expect(abilityHelp('atOnce')).toBe('1 2 3 abilities');
-    expect(abilityHelp('swing')).toMatch(/1 2 hold a style for the next swing, again to let it go/);
+    expect(abilityHelp('swing')).toBe('1 2 styles · 3 second wind');
     // The other buttons a thumb has are not the styles'.
-    expect(abilityHelpTouch('atOnce')).toBe('Strike and Hamstring cut strike at once');
-    expect(abilityHelpTouch('swing')).toMatch(/^Tap Strike or Hamstring cut to hold it/);
+    expect(abilityHelpTouch('atOnce')).toBe('Styles strike at once');
+    expect(abilityHelpTouch('swing')).toBe('Styles go with the next swing');
   });
 });
 
@@ -155,9 +155,7 @@ describe('a style’s button with the swing', () => {
   it('is lit while it is held, says whether it goes or waits, and goes out again', () => {
     const a = duel('swing', 30);
     expect(a.look('strike')).toMatchObject({ held: false, badge: '', short: false, out: false });
-    expect(a.look('strike').title).toBe(
-      'Strike (1): goes with your next swing and adds 110–165, for 35 vigor as it lands',
-    );
+    expect(a.look('strike').title).toBe('Strike (1): +110–165 · 35 vigor');
     a.combat.use('player', 'strike');
     // Nobody to strike, and then one too far off: it waits, and nothing is red.
     expect(a.look('strike')).toMatchObject({ held: true, badge: 'waits', out: false });
@@ -165,13 +163,12 @@ describe('a style’s button with the swing', () => {
     expect(a.look('strike')).toMatchObject({ held: true, badge: 'waits', out: false });
     a.stand(1.4);
     expect(a.look('strike')).toMatchObject({ held: true, badge: 'next' });
-    expect(a.look('strike').title).toMatch(/Press again to let it go$/);
     // Another takes its place.
     a.combat.use('player', 'hamstring');
     expect([a.look('strike').held, a.look('hamstring').held]).toEqual([false, true]);
     a.combat.use('player', 'hamstring');
     expect(a.look('hamstring')).toMatchObject({ held: false, badge: '' });
-    expect(a.look('hamstring').title).toMatch(/next swing and slows, for 25 vigor/);
+    expect(a.look('hamstring').title).toMatch(/: slows · 25 vigor$/);
   });
 
   it('is dim only where the vigor will not suffice by the swing, whatever Second wind started', () => {
@@ -206,7 +203,7 @@ describe('a style’s button with the swing', () => {
     expect(costs()).toEqual(['35', '25', '']);
     a.combat.wield('player', playerSwing(['maul'], 'human'));
     expect(costs()).toEqual(['53', '38', '']);
-    expect(a.look('strike').title).toMatch(/, for 53 vigor as it lands$/);
+    expect(a.look('strike').title).toMatch(/ · 53 vigor$/);
     new ShapeClock(SHAPE_RULE, a.player).take(0, 'wolf');
     expect(costs()).toEqual(['35', '25', '']);
     a.combat.wield('player', playerSwing(['dagger'], 'human'));
@@ -234,9 +231,7 @@ describe('a style’s button with the swing', () => {
     expect(a.look('strike').out).toBe(true);
     a.stand(1.4);
     expect(a.look('strike').out).toBe(false);
-    expect(a.look('strike').title).toBe(
-      'Strike (1): strikes at once, beside the swing, for 35 vigor',
-    );
+    expect(a.look('strike').title).toBe('Strike (1): at once · 35 vigor');
     a.player.vigor = 20;
     expect(a.look('strike').short).toBe(true);
     expect(a.look('secondWind')).toMatchObject({ short: false, out: false });
@@ -268,7 +263,7 @@ describe('a hit in words', () => {
   it('is one number, with the style’s part beside it', () => {
     expect(of({ style: 35 })).toEqual({
       amount: '67',
-      part: 'Strike +35',
+      part: '+35',
       color: styleColor('strike'),
       log: 'Strike 67 (35 of it the style)',
     });

@@ -179,6 +179,8 @@ interface Blow {
    * they were when the swing began.
    */
   style?: { vigor: number; every: number; line?: LineStyle };
+  /** The shot it is (WP-2.214): it lands as a blow of the bow with the shot's points on top. */
+  shot?: Spell;
 }
 
 /** A charge under way: at whom, and until when at the latest (s). */
@@ -416,6 +418,8 @@ export class Combat {
         refuse: (f, action, r) => this.refuse(f, action, r),
         reaches: (f, target, range) => this.attackRefusal(f, this.n.melee.arc, range, target),
         strikes: (from, to, amount, spell) => this.spellStrikes(from, to, amount, spell),
+        shoots: (from, to, shot) =>
+          this.land({ from, to, ability: 'spell', at: this.time, swing: this.swingOf(from), shot }),
         enchants: (from, to, spell) => this.charms.lay(from, to, spell),
         sings: (f, spell) => this.charms.sings(f, spell),
       },
@@ -1034,7 +1038,7 @@ export class Combat {
   swingState(id: string): SwingState {
     const f = this.get(id);
     if (f.dead) return 'dead';
-    if (f.target === null) return 'none';
+    if (f.target === null || this.shoots(f)) return 'none';
     const s = this.swingOf(f);
     const r = this.attackRefusal(f, s.arc, s.reach ?? this.n.melee.reach);
     if (!r) return 'swinging';
@@ -1178,7 +1182,7 @@ export class Combat {
     for (const f of this.fighters.values()) if (!f.dead) this.casting.step(f);
     // Auto-attacks, after the targets are settled.
     for (const f of this.fighters.values()) {
-      if (f.dead || f.target === null || f.casting || f.stunned(now)) continue;
+      if (f.dead || f.target === null || f.casting || f.stunned(now) || this.shoots(f)) continue;
       if (now + EPS < f.swingAt) continue;
       const s = this.swingOf(f);
       if (this.attackRefusal(f, s.arc, s.reach ?? this.n.melee.reach)) continue;
@@ -1224,6 +1228,11 @@ export class Combat {
     if (dist > reach) return { reason: 'range', value: dist };
     if (this.offFacing(f, t) > arc / 2 + EPS) return { reason: 'facing' };
     return null;
+  }
+
+  /** Whether it has a bow in its hands and shots for it: it swings at nobody then. */
+  private shoots(f: Fighter): boolean {
+    return f.spec.spells?.some((s) => s.shot) === true;
   }
 
   private swingOf(f: Fighter): SwingSpec {
@@ -1378,7 +1387,7 @@ export class Combat {
 
   /** A blow at the end of its wind-up: it lands, unless one of the two is dead by then. */
   private land(b: Blow): void {
-    const { from, ability, swing, style } = b;
+    const { from, ability, swing, style, shot } = b;
     let { to } = b;
     if (from.dead || to.dead) {
       this.emit({
@@ -1411,7 +1420,7 @@ export class Combat {
       this.emit({ type: 'miss', ...both, ability, reason: 'blocked', by: guard.id });
       return;
     }
-    const stepsIn = this.carer('intercept', to, this.n.care.intercept.reach);
+    const stepsIn = !shot && this.carer('intercept', to, this.n.care.intercept.reach);
     if (stepsIn) {
       // The blow is on it from here, as if it had been meant for it, and it does not defend itself.
       stepsIn.interceptAt = this.time + this.n.care.intercept.wait;
@@ -1427,7 +1436,8 @@ export class Combat {
       this.fought(from, to);
     }
     this.casting.struck(to, from);
-    if (this.charms.turns(to)) {
+    // A power shot breaks the ward it meets and goes on.
+    if (this.charms.turns(to) && !shot?.shot?.breaksWard) {
       if (style) from.vigor = Math.max(0, from.vigor - style.vigor);
       const both = { time: this.time, id: from.id, target: to.id };
       this.emit({ type: 'miss', ...both, ability, reason: 'turned' });
@@ -1442,7 +1452,8 @@ export class Combat {
     let amount = lo + this.rolls.nextFloat() * (hi - lo);
     // The style's part of it, by the same draw: no might is in it, for that is the weapon's.
     let part = 0;
-    if (style && ability !== 'auto' && ability !== 'spell') {
+    if (shot) amount = amount * from.might + (shot.shot!.points * amount) / ((lo + hi) / 2);
+    else if (style && ability !== 'auto' && ability !== 'spell') {
       from.vigor = Math.max(0, from.vigor - style.vigor);
       const rule = style.line ?? this.n.abilities[ability];
       part = this.styleAdds(rule, swing, style.every, amount / ((lo + hi) / 2));
@@ -1465,6 +1476,7 @@ export class Combat {
       from.critical,
       style && scaled(part),
       line?.id,
+      shot?.id,
     );
     if (line) {
       from.landed = { style: line.id, on: to.id };
@@ -1474,7 +1486,7 @@ export class Combat {
   }
 
   /** Whether a blow that lands now comes to nothing, and how: evaded, parried, blocked or missed. */
-  private avoided({ from, to, swing }: Blow): Avoided | null {
+  private avoided({ from, to, swing, shot }: Blow): Avoided | null {
     const { luck } = this;
     if (!luck || !to.spec.guard) return null;
     const { guard: own } = to.spec;
@@ -1484,10 +1496,11 @@ export class Combat {
     const { made } = swing;
     if (to.stunned(this.time)) return falls(DEFENSE.miss) ? 'missed' : null;
     const before = this.offFacing(to, from) <= DEFENSE.arc / 2 + EPS;
-    if (!to.unguarded && (before || guard.evadesAround))
+    // An arrow is neither evaded nor parried: a shield alone stops it.
+    if (!shot && !to.unguarded && (before || guard.evadesAround))
       if (falls(evadeChance(guard, made))) return 'evaded';
     if (!to.unguarded && before) {
-      if (falls(parryChance(guard, made, this.attackers(to)))) return 'parried';
+      if (!shot && falls(parryChance(guard, made, this.attackers(to)))) return 'parried';
       if (guard.block && this.meets(to, from, guard.block.attackers))
         if (falls(blockChance(guard, made))) return 'blocked';
     }

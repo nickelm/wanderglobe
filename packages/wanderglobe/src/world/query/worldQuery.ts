@@ -26,6 +26,7 @@ import { lineOfSight } from '../edits/lineOfSight';
 import type { GeologyRecord } from '../geology/record';
 import { newRockSample, RockFunction } from '../geology/rockAt';
 import { RockKind } from '../geology/rocks';
+import { CLASS_PRIORITY } from '../networks/alignments';
 import type { Alignments } from '../networks/alignments';
 import { plannedSource } from '../water/plannedWater';
 import { newGroundRead } from './ground';
@@ -183,8 +184,11 @@ export interface WorldQueryOptions {
   layers?: GroundLayers | null;
   /** The river index; without it no river has water. */
   rivers?: ChannelSource | null;
-  /** The aligned roads and paths, for `surface`. */
-  roads?: Alignments | null;
+  /**
+   * The aligned roads and paths, for `surface`; or what gives the records there are, where paths come
+   * later (`PathLayer.inView`): a record given once is given again, the new ones behind it.
+   */
+  roads?: Alignments | null | (() => readonly Alignments[]);
   /** The world's geology, for `surface`. */
   geology?: GeologyRecord | null;
   /** What stands on the ground; `WorldQuery.obstacles` sets it later. */
@@ -229,7 +233,8 @@ export class WorldQuery {
   private readonly layers: GroundLayers | null;
   private readonly rivers: RiverWater | null;
   private readonly tide: TideWater | null;
-  private readonly roads: RoadLines | null;
+  private readonly records: () => readonly Alignments[];
+  private readonly roads: RoadLines[] = [];
   private readonly rocks: RockFunction | null;
   private readonly rock = newRockSample();
   private readonly read = newGroundRead();
@@ -257,7 +262,9 @@ export class WorldQuery {
           (d, out) => this.readInto(d, out),
         )
       : null;
-    this.roads = opts.roads ? new RoadLines(opts.roads) : null;
+    const roads = opts.roads ?? null;
+    const list = roads === null || typeof roads === 'function' ? [] : [roads];
+    this.records = typeof roads === 'function' ? roads : () => list;
     this.rocks = opts.geology ? new RockFunction(opts.geology) : null;
     this.obstacles = opts.obstacles ?? null;
     this.overWater = this.layers
@@ -284,6 +291,19 @@ export class WorldQuery {
       },
       waterLevel: (d) => this.column(d)?.top ?? null,
     };
+  }
+
+  /** The highest class of road or path at `d`; null off every one. */
+  private roadAt(d: Readonly<Vec3d>): RoadClass | null {
+    const records = this.records();
+    while (this.roads.length < records.length)
+      this.roads.push(new RoadLines(records[this.roads.length]!));
+    let best: RoadClass | null = null;
+    for (const lines of this.roads) {
+      const key = lines.at(d);
+      if (key && (best === null || CLASS_PRIORITY[key] > CLASS_PRIORITY[best])) best = key;
+    }
+    return best;
   }
 
   /** The drawn ground at `d`, null where it is not known. */
@@ -400,7 +420,7 @@ export class WorldQuery {
       biome: null,
       cover: null,
       rock: null,
-      road: this.roads?.at(d) ?? null,
+      road: this.roadAt(d),
       water: c.kind,
       forest: 0,
       level: c.level,

@@ -5,8 +5,9 @@
  * - **A cast.** A ring before the caster's hands, turned to its target, that closes as the cast goes
  *   on: whole, the spell is let go. Motes drift in to its middle. One broken off scatters.
  * - **A cast on oneself** (WP-2.213) has its ring level about the body in place of that.
- * - **A spell let go.** A streak from the ring to the target's breast, and a flash there. A
- *   draining one has a second streak, back to the caster.
+ *
+ * Where a spell strikes there is a flash (`StyleTraces`), and no line goes there from its caster
+ * (Niklas, 2026-12-27).
  *
  * Places are kept planet-centered and in float64, and laid against the traces' own anchor (Rule 4).
  */
@@ -26,16 +27,9 @@ const LOOK = {
   line: 0.09,
   /** Motes a second while a cast goes on. */
   motes: 26,
-  /** A streak: how fast it goes (m/s), the most it takes (s), how long it is seen after, its line (m). */
-  speed: 110,
-  most: 0.22,
-  life: 0.22,
-  width: 0.2,
 } as const;
 const CASTS = 6;
-const STREAKS = 8;
 const AROUND = 40;
-const ALONG = 16;
 
 interface Casting {
   id: string | null;
@@ -44,14 +38,6 @@ interface Casting {
   from: number;
   until: number;
   shed: number;
-}
-
-interface Streak {
-  colors: TraceColors | null;
-  from: Vec3d;
-  to: Vec3d;
-  at: number;
-  lands: number;
 }
 
 type BodyOf = (id: string) => TraceBody | null;
@@ -65,13 +51,6 @@ export class SpellTraces {
     until: 0,
     shed: 0,
   }));
-  private readonly streaks = Array.from({ length: STREAKS }, (): Streak => ({
-    colors: null,
-    from: new Vec3d(),
-    to: new Vec3d(),
-    at: 0,
-    lands: 0,
-  }));
   private readonly mid = new Vec3d();
   private readonly way = new Vec3d();
   private readonly side = new Vec3d();
@@ -84,7 +63,7 @@ export class SpellTraces {
   ) {}
 
   get busy(): boolean {
-    return this.casts.some((c) => c.id !== null) || this.streaks.some((s) => s.colors !== null);
+    return this.casts.some((c) => c.id !== null);
   }
 
   /** How many casts are drawn. */
@@ -94,7 +73,6 @@ export class SpellTraces {
 
   clear(): void {
     for (const c of this.casts) c.id = null;
-    for (const s of this.streaks) s.colors = null;
   }
 
   begin(id: string, target: string, colors: TraceColors, from: number, until: number): void {
@@ -115,19 +93,6 @@ export class SpellTraces {
     }
   }
 
-  /** A streak from one body to another, from `at` on; when it is there (s). */
-  streak(by: string, on: string, colors: TraceColors, at: number, bodyOf: BodyOf): number {
-    if (!this.ring(by, on, bodyOf)) return at;
-    const s = this.streaks.find((x) => x.colors === null) ?? this.streaks[0];
-    const struck = bodyOf(on)!;
-    s.colors = colors;
-    s.from.copy(this.mid);
-    s.to.copy(struck.feet).addScaled(struck.up, 0.62 * struck.height);
-    s.at = at;
-    s.lands = at + Math.min(LOOK.most, s.from.distanceTo(s.to) / LOOK.speed);
-    return s.lands;
-  }
-
   lay(ribbons: Ribbons, anchor: Readonly<Vec3d>, now: number, bodyOf: BodyOf): void {
     for (const c of this.casts) {
       if (c.id === null) continue;
@@ -136,11 +101,6 @@ export class SpellTraces {
         continue;
       }
       this.layRing(ribbons, anchor, now, c);
-    }
-    for (const s of this.streaks) {
-      if (!s.colors || now < s.at) continue;
-      if (now > s.lands + LOOK.life) s.colors = null;
-      else this.layStreak(ribbons, anchor, now, s, s.colors);
     }
   }
 
@@ -215,36 +175,6 @@ export class SpellTraces {
         y * v,
         z * v,
         0.035,
-      );
-    }
-  }
-
-  private layStreak(
-    ribbons: Ribbons,
-    anchor: Readonly<Vec3d>,
-    now: number,
-    s: Streak,
-    colors: TraceColors,
-  ): void {
-    const { way } = this;
-    way.copy(s.to).sub(s.from);
-    const head = Math.min(1, (now - s.at) / Math.max(1e-3, s.lands - s.at));
-    const old = Math.max(0, (now - s.lands) / LOOK.life);
-    ribbons.band(colors, 5.7);
-    for (let i = 0; i <= ALONG; i++) {
-      const u = (head * i) / ALONG;
-      const thick = (0.25 + (0.75 * i) / ALONG) * (1 - 0.6 * old);
-      ribbons.line(
-        s.from.x + way.x * u - anchor.x,
-        s.from.y + way.y * u - anchor.y,
-        s.from.z + way.z * u - anchor.z,
-        way.x,
-        way.y,
-        way.z,
-        (LOOK.width / 2) * thick,
-        Math.min(1, 0.05 + old + 0.3 * (1 - i / ALONG)),
-        u * 3,
-        1,
       );
     }
   }

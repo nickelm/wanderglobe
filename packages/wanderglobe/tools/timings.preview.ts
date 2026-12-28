@@ -13,6 +13,8 @@
  * the tools keep (`previewWorld`), as a visit does that finds the physical world in the cache and
  * no roads, which spares a software GPU the erosion; WORKERS (the app's number for this machine),
  * STOP=0.4 ends a first visit with that share of the roads and paths laid and times the next,
+ * LATE=1 opens with the roads alone and measures the paths laid after it (`latePaths.ts`; EAGER=path a
+ * record of SAVE to compare with, COSTS=path each path's time, as JSON),
  * AGAIN=1 the visit after the last, which finds all in the cache, SCENES=0 leaves the scenes out, SAVE=path (the record of the last run, v8, for the other tools).
  *
  * Differences from the app: without ALIGN=1 the coarse pass and the finish stage run on Node's
@@ -51,6 +53,7 @@ import { GENERATOR_VERSION, WorldStore, worldKey } from '../src/world/worldStore
 import { WorldgenClient } from '../src/workers/worldgenClient';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
+import { timeLatePaths } from './latePaths';
 import { nodeWorkers } from './nodeWorkers';
 import { previewWorld } from './previewWorld';
 
@@ -100,16 +103,22 @@ async function keptWorld(
 }
 
 /** What shows the world as `Engine.openWorld` does, but for the trails and what is the game's. */
-async function scenes(gpu: Gpu, tectonicN: number): Promise<NonNullable<OpenWorldOptions['show']>> {
+async function scenes(
+  gpu: Gpu,
+  tectonicN: number,
+): Promise<{ view: WorldScene; show: NonNullable<OpenWorldOptions['show']> }> {
   const { renderer } = await headlessRenderer(gpu.device, 640, 384);
   const { radius } = DEFAULT_PLANET_PARAMS;
   const grid = new CubeGrid(tectonicN);
   const view = new WorldScene(renderer, { radius, grid, input: false });
   const map = new WorldMapScene(renderer, { radius, grid, input: false, weather: view.clouds });
   const weather = new WeatherGrid();
-  return (world, part) => {
-    view.climate.setWorld(world.tectonic);
-    showWorld(view, map, world, weather, part);
+  return {
+    view,
+    show: (world, part) => {
+      view.climate.setWorld(world.tectonic);
+      showWorld(view, map, world, weather, part);
+    },
   };
 }
 
@@ -126,6 +135,7 @@ async function timeOpening(
   let phases: readonly TimingPhase[] = [];
   let told = 0;
   let laid = 0;
+  const drawn = env.SCENES === '0' ? null : await scenes(gpu, tectonicN);
   const options: OpenWorldOptions = {
     params: { ...DEFAULT_PLANET_PARAMS, seed },
     resolution: tectonicN,
@@ -134,7 +144,8 @@ async function timeOpening(
     store,
     worldgen,
     switches: { alignWorkers: env.WORKERS ? Number(env.WORKERS) : null },
-    show: env.SCENES === '0' ? undefined : await scenes(gpu, tectonicN),
+    show: drawn?.show,
+    latePaths: env.LATE === '1',
     onProgress: (stage, share) => {
       if (stage.startsWith('aligning')) laid = share;
       if (performance.now() - told < 30_000) return;
@@ -143,6 +154,21 @@ async function timeOpening(
     },
     onTimings: (t) => (phases = t.phases),
   };
+  if (env.LATE === '1') {
+    let first: TimingPhase[] | null = null;
+    await timeLatePaths({
+      open: async () => {
+        const world = await openWorld(options);
+        first ??= [...phases];
+        return world;
+      },
+      view: drawn?.view ?? null,
+      eager: env.EAGER,
+      costs: env.COSTS,
+    });
+    worldgen.dispose();
+    return first!;
+  }
   if (env.STOP) {
     const cancelled = () => laid >= Number(env.STOP);
     await openWorld({ ...options, cancelled }).catch((err: unknown) => {
