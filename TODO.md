@@ -376,6 +376,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.214, D-1340 to D-1343: `claude/dazzling-bohr-upjos0`, the archer's shots (P-066, part E), 2026-12-27.
 - WP-2.212: `ccr-53dac411-bt2g4y`, a spare for the building styles (P-069), 2026-12-26.
 - D-1309, D-1310: `ccr-53dac411-bt2g4y`, spares for the earthen towns (WP-2.210, P-069), 2026-12-27.
+- WP-2.217, WP-2.218, WP-2.219, D-1344 to D-1355: `claude/dazzling-bohr-upjos0`, the archer up close, and the helare's heals (P-066, part F), 2026-12-28.
 
 ## Known Gaps
 
