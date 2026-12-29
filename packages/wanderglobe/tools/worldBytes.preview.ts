@@ -10,24 +10,27 @@
  * parts that differ are listed and the tool fails), KERNELS (a folder for the longer kernels'
  * texts), GIVEN (what a history left, by Nornir's `tools/history/given.preview.ts`: it is handed
  * over GIVEN_MS, 15,000, after the land is there). The paths laid after the opening are left out: a
- * world opens with its roads.
+ * world opens with its roads. URL (the app's switches, `bigForms=1&terraces=0`), OPENS (2: the world is
+ * opened that often, from the browser's cache after the first time, and each must be the first's in
+ * every part), CACHE (a file: the browser's cache is read from it where it is there, and written to
+ * it at the end).
  */
 import { IDBFactory } from 'fake-indexeddb';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { deserialize } from 'node:v8';
+import { deserialize, serialize } from 'node:v8';
 import { expect, it } from 'vitest';
 import { tileKeyString } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { encodeSeams } from '../src/world/edits/seams';
 import { TileSynthesizer } from '../src/world/gpu/tileSynth';
-import { openWorld } from '../src/world/open/openWorld';
+import { openWorld, worldSwitches } from '../src/world/open/openWorld';
 import type { OpenedWorld } from '../src/world/open/openWorld';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import type { WorldGiven } from '../src/world/graph/given';
 import type { TimingPhase } from '../src/world/timingReport';
 import { fingerprintOf, riverFingerprint } from '../src/world/water/fingerprint';
-import { WorldStore } from '../src/world/worldStore';
+import { DB_NAME, WorldStore } from '../src/world/worldStore';
 import { WorldgenClient } from '../src/workers/worldgenClient';
 import { testGpu } from '../tests/gpu/device';
 import { nodeWorkers } from './nodeWorkers';
@@ -71,6 +74,8 @@ function partsOf(w: OpenedWorld): Record<string, string> {
   out.wonders = fingerprintOf(plain(w.wonders));
   each('alignments', w.alignments ?? {});
   out.terraces = fingerprintOf(plain(w.edits.terraces));
+  const forms = w.synth.bigForms;
+  if (forms) out.forms = fingerprintOf(plain([forms.countries, forms.forms]));
   out.seams = fingerprintOf(new Uint8Array(encodeSeams(w.seams)));
   for (const k of COUNTS) delete out[k];
   return out;
@@ -173,6 +178,43 @@ function watch(device: GPUDevice) {
   return { gpu, tiles, kernels };
 }
 
+const asked = <T>(r: IDBRequest<T>): Promise<T> =>
+  new Promise((resolve, reject) => {
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+
+/** The records of the browser's cache by store, and back into a new one. */
+async function cacheOf(factory: IDBFactory): Promise<Record<string, unknown[]>> {
+  const db = await asked(factory.open(DB_NAME));
+  const out: Record<string, unknown[]> = {};
+  for (const name of [...db.objectStoreNames])
+    out[name] = (await asked(db.transaction(name).objectStore(name).getAll())) as unknown[];
+  db.close();
+  return out;
+}
+
+async function cacheWith(records: Record<string, unknown[]>): Promise<IDBFactory> {
+  const factory = new IDBFactory();
+  const opening = factory.open(DB_NAME, 9);
+  opening.onupgradeneeded = () => {
+    for (const name of Object.keys(records))
+      opening.result.createObjectStore(name, { keyPath: 'key' });
+  };
+  const db = await asked(opening);
+  for (const [name, all] of Object.entries(records))
+    for (const v of all) await asked(db.transaction(name, 'readwrite').objectStore(name).put(v));
+  db.close();
+  return factory;
+}
+
+/** The bytes of a record's arrays and buffers. */
+function bytesOf(v: unknown): number {
+  if (ArrayBuffer.isView(v) || v instanceof ArrayBuffer) return v.byteLength;
+  if (typeof v !== 'object' || v === null) return 8;
+  return Object.values(v).reduce<number>((s, x) => s + bytesOf(x), 0);
+}
+
 it('builds a world and fingerprints it', async (ctx) => {
   const gpu = await testGpu();
   if (!gpu) return ctx.skip();
@@ -203,58 +245,105 @@ it('builds a world and fingerprints it', async (ctx) => {
       held: (heapUsed + external) / 2 ** 20,
     });
   };
-  const world = await openWorld({
-    params: { ...DEFAULT_PLANET_PARAMS, seed },
-    resolution: Number(env.TECT ?? 128),
-    globalResolution: Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
-    gpu,
-    store: new WorldStore(new IDBFactory()),
-    worldgen,
-    // As the game opens a world: its history tells while the land lies there (P-059).
-    history: env.GIVEN
-      ? {
-          key: 'given',
-          settle: async () => {
-            await new Promise((r) => setTimeout(r, Number(env.GIVEN_MS ?? 15_000)));
-            return deserialize(readFileSync(env.GIVEN!)) as WorldGiven;
-          },
-        }
-      : undefined,
-    switches: { alignWorkers: env.WORKERS ? Number(env.WORKERS) : null },
-    latePaths: true,
-    onStep: mark,
-    onProgress: (stage) => {
-      if (performance.now() - told < 20_000) return;
-      told = performance.now();
-      console.log(`${((told - t0) / 1000).toFixed(0)} s: ${stage}`);
-    },
-    onTimings: (t) => {
-      phases = t.phases;
-      text = t.text;
-    },
-  });
+  const factory =
+    env.CACHE && existsSync(env.CACHE)
+      ? await cacheWith(deserialize(readFileSync(env.CACHE)) as Record<string, unknown[]>)
+      : new IDBFactory();
+  const url = new URLSearchParams(env.URL ?? '');
+  const switches = {
+    ...worldSwitches((k) => url.get(k)),
+    alignWorkers: env.WORKERS ? Number(env.WORKERS) : null,
+  };
+  const open = (): ReturnType<typeof openWorld> =>
+    openWorld({
+      params: { ...DEFAULT_PLANET_PARAMS, seed },
+      resolution: Number(env.TECT ?? 128),
+      globalResolution: Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION),
+      gpu,
+      store: new WorldStore(factory),
+      worldgen,
+      // As the game opens a world: its history tells while the land lies there (P-059).
+      history: env.GIVEN
+        ? {
+            key: 'given',
+            settle: async () => {
+              await new Promise((r) => setTimeout(r, Number(env.GIVEN_MS ?? 15_000)));
+              return deserialize(readFileSync(env.GIVEN!)) as WorldGiven;
+            },
+          }
+        : undefined,
+      switches,
+      latePaths: true,
+      onStep: mark,
+      onProgress: (stage) => {
+        if (performance.now() - told < 20_000) return;
+        told = performance.now();
+        console.log(`${((told - t0) / 1000).toFixed(0)} s: ${stage}`);
+      },
+      onTimings: (t) => {
+        phases = t.phases;
+        text = t.text;
+      },
+    });
+  const world = await open();
   mark('end');
-  worldgen.dispose();
   const status = readFileSync('/proc/self/status', 'utf8');
   const peakMiB = Number(/VmHWM:\s+(\d+)/.exec(status)?.[1] ?? 0) / 1024;
   const parts = partsOf(world!);
+  /** Later openings of the same world from the cache: what differs from the first. */
+  const again: {
+    differ: string[];
+    fromCache: boolean;
+    kernels: typeof watched.kernels;
+    text: string;
+  }[] = [];
+  const first = { gpu: { ...watched.gpu }, tiles: structuredClone(watched.tiles) };
+  const built = { phases, text, steps: [...steps], kernels: [...watched.kernels] };
+  for (let k = 1; k < Number(env.OPENS ?? 1); k++) {
+    // The ground is packed and written beside the build.
+    for (let i = 0; i < 60 && !(await cacheOf(factory)).grounds?.length; i++)
+      await new Promise((r) => setTimeout(r, 5000));
+    await new Promise((r) => setTimeout(r, Number(env.WAIT_MS ?? 5000)));
+    const from = watched.kernels.length;
+    const w = await open();
+    const now = partsOf(w!);
+    again.push({
+      differ: [...new Set([...Object.keys(parts), ...Object.keys(now)])].filter(
+        (p) => parts[p] !== now[p] && !p.startsWith('coarse.'),
+      ),
+      fromCache: w!.fromCache,
+      kernels: watched.kernels.slice(from).filter((q) => q.chars > 5000),
+      text,
+    });
+    console.log(`opened again:\n${text}`);
+  }
+  worldgen.dispose();
+  const cache = await cacheOf(factory);
+  if (env.CACHE) writeFileSync(env.CACHE, serialize(cache));
+  const stored = Object.fromEntries(
+    Object.entries(cache).map(([name, all]) => [name, all.map((v) => bytesOf(v) / 1e6)]),
+  );
   const out = env.OUT ?? join(import.meta.dirname, 'out', 'bytes');
   mkdirSync(out, { recursive: true });
   const file = join(out, `${seed}${env.TAG ? `-${env.TAG}` : ''}.json`);
   const report = {
     seed,
     parts,
-    gpu: watched.gpu,
-    tiles: watched.tiles,
-    kernels: watched.kernels,
-    steps,
+    ...first,
+    kernels: built.kernels,
+    steps: built.steps,
     peakMiB,
-    phases,
+    phases: built.phases,
+    stored,
+    again,
   };
   writeFileSync(file, JSON.stringify(report, null, 1));
-  console.log(text);
-  console.log(JSON.stringify({ gpu: watched.gpu, tiles: watched.tiles, peakMiB }, null, 1));
+  console.log(built.text);
+  console.log(JSON.stringify({ ...first, peakMiB, stored }, null, 1));
   console.log(`${Object.keys(parts).length} parts, all: ${fingerprintOf(parts)}; ${file}`);
+  for (const { differ, kernels } of again)
+    console.log(`again: ${JSON.stringify({ differ, kernels })}`);
+  expect(again.map((a) => [a.fromCache, a.differ])).toEqual(again.map(() => [true, []]));
   if (env.AGAINST) {
     const { parts: was } = JSON.parse(readFileSync(env.AGAINST, 'utf8')) as typeof report;
     const differ = [...new Set([...Object.keys(was), ...Object.keys(parts)])].filter(

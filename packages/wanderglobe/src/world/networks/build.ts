@@ -25,7 +25,7 @@ import type { DrawnTile } from './fineGround';
 import { NETWORK, onGround, pathLink } from './link';
 import type { AlignedLink, LinkPlan, LinkTask } from './link';
 import type { TaskRivers } from './riverCrossings';
-import { tileCache } from './tileCache';
+import { Calls, tileCache } from './tileCache';
 import { taskTiles } from './tileHeights';
 import type { TileGround } from './tileHeights';
 
@@ -60,6 +60,8 @@ interface AlignmentBuildCommon {
   cacheTiles?: number;
   /** Tiles per synthesizer call. */
   batch?: number;
+  /** Synthesizer calls under way at once (1). */
+  atOnce?: number;
 }
 
 /** One step per link: the profile reads the plan's own ground (the router's level-5 relief). */
@@ -112,12 +114,12 @@ export function taskLength(t: LinkTask): number {
 export async function buildAlignments(o: AlignmentBuildOptions): Promise<Alignments> {
   const t0 = performance.now();
   const batch = o.batch ?? 8;
-  // One synthesizer call at a time, whichever tiles.
-  const gpu = { chain: Promise.resolve() as Promise<unknown> };
-  const routed = tileCache(o.synthesize, o.cacheTiles ?? 192, batch, gpu);
+  // One synthesizer call at a time, whichever tiles, unless their streams are made elsewhere.
+  const calls = new Calls(o.atOnce);
+  const routed = tileCache(o.synthesize, o.cacheTiles ?? 192, batch, calls);
   const two = 'plan' in o ? o : null;
   const drawn = two
-    ? tileCache(two.synthesizeGround, two.cacheGroundTiles ?? 384, batch, gpu)
+    ? tileCache(two.synthesizeGround, two.cacheGroundTiles ?? 384, batch, calls)
     : null;
 
   const byId = new Map(o.tasks.map((t) => [t.id, t]));

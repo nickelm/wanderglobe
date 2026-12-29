@@ -343,10 +343,12 @@ fn lsRisesKind(kind: u32, d: vec3f, spacing: f32, best: ptr<function, vec4f>) {
 
 fn stampRises(d: vec3f, spacing: f32, near: u32) -> vec4f {
   var best = vec4f(0.0);
-${[0, 1, 3]
-  .filter((k) => drawn(WIDEST.all, k))
-  .map((k) => `  if ((near & ${1 << k}u) != 0u) { lsRisesKind(${k}u, d, spacing, &best); }\n`)
-  .join('')}  return best;
+  // In a loop: a compiler lays the kinds' whole search out for every call (WP-2.175).
+  for (var kind = 0u; kind < 4u; kind++) {
+    if ((near & ${u([0, 1, 3].filter((k) => drawn(WIDEST.all, k)).reduce((m, k) => m | (1 << k), 0))} & (1u << kind)) == 0u) { continue; }
+    lsRisesKind(kind, d, spacing, &best);
+  }
+  return best;
 }
 ${spacing === null ? kettlesWgsl(L.n) : ''}`;
 }

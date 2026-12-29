@@ -24,6 +24,7 @@ import type { PlanetParams } from './params';
 import type { World } from './pipeline';
 import type { StoredTrail } from './walk/trailRecord';
 import type { StoredLinks } from './open/linkShelf';
+import type { StoredGround, StoredRoads, StoredTerraces } from './open/storedParts';
 
 /**
  * Bump whenever generation output changes, so cached worlds are regenerated. 45: the roads
@@ -134,8 +135,14 @@ const TRAILS: GameStoreSpec = { name: 'trails', keyPath: 'key' };
  * opened from them: `load` never looks here, and writing the world with its roads deletes them.
  */
 const LINKS: GameStoreSpec = { name: 'links', keyPath: 'key' };
+/**
+ * What takes a world long to make and is no part of its record (WP-2.175, `open/storedParts.ts`): its
+ * drawn ground and water plan, and the roads, seams and terraces round the big forms.
+ */
+const GROUNDS: GameStoreSpec = { name: 'grounds', keyPath: 'key' };
+const ROADS: GameStoreSpec = { name: 'roads', keyPath: 'key' };
 /** The cache's own stores beside the worlds. */
-const BESIDE = [TRAILS, LINKS];
+const BESIDE = [TRAILS, LINKS, GROUNDS, ROADS];
 
 /** An object store a game names in the world database: its name and its records' key path. */
 export interface GameStoreSpec {
@@ -163,6 +170,8 @@ export interface StoredWorld {
    * `encodeSeams`); absent with no alignments, or until traced.
    */
   seams?: StoredSeams;
+  /** The terraces planned beside these roads (WP-2.175); absent until planned. */
+  terraces?: StoredTerraces;
 }
 
 /**
@@ -302,6 +311,12 @@ async function drop(
   for (const k of (await request(store.getAllKeys())) as string[]) if (gone(k)) store.delete(k);
 }
 
+/** The batches of links laid for the roads of `key` that begin before link `from`. */
+const linksOf =
+  (key: string, from: number) =>
+  (k: string): boolean =>
+    k.startsWith(`${key}/`) && Number(k.slice(k.lastIndexOf('/') + 1)) < from;
+
 export class WorldStore {
   private readonly connection: Connection;
   /** The connection that has the cache's stores beside the worlds, made when one is first asked for. */
@@ -345,11 +360,7 @@ export class WorldStore {
     tx.objectStore(STORE).put(world);
     // What stops the writing is the transaction's to say.
     if (world.alignments)
-      drop(
-        tx,
-        LINKS.name,
-        (k) => k.startsWith(`${world.key}/`) && Number(k.slice(k.lastIndexOf('/') + 1)) < pathsFrom,
-      ).catch(() => undefined);
+      drop(tx, LINKS.name, linksOf(world.key, pathsFrom)).catch(() => undefined);
     await written;
   }
 
@@ -431,6 +442,70 @@ export class WorldStore {
     const done = complete(tx);
     drop(tx, LINKS.name, gone).catch(() => undefined);
     await done;
+  }
+
+  /** The ground stored under `key`; null where there is none. */
+  async loadGround(key: string): Promise<StoredGround | null> {
+    return this.loadBeside<StoredGround>(GROUNDS.name, key);
+  }
+
+  /** Writes a world's ground in place of any other it had; false where its world is not stored. */
+  async saveGround(ground: StoredGround): Promise<boolean> {
+    return this.saveBeside(GROUNDS.name, ground);
+  }
+
+  /** Deletes the ground of world `key`, to make room. */
+  async dropGround(key: string): Promise<void> {
+    if (this.closed) return;
+    const db = await this.beside.open();
+    const tx = db.transaction(GROUNDS.name, 'readwrite');
+    const done = complete(tx);
+    drop(tx, GROUNDS.name, (k) => k.startsWith(`${key}/`)).catch(() => undefined);
+    await done;
+  }
+
+  /** The roads stored under `key` beside a world's own; null where there are none. */
+  async loadRoads(key: string): Promise<StoredRoads | null> {
+    return this.loadBeside<StoredRoads>(ROADS.name, key);
+  }
+
+  /**
+   * Writes such roads in place of any others of their world, and deletes the links stored while they
+   * were laid, but for the batches that begin with a path (`save`); false where the world is not
+   * stored.
+   */
+  async saveRoads(roads: StoredRoads, pathsFrom = Infinity): Promise<boolean> {
+    return this.saveBeside(ROADS.name, roads, linksOf(roads.key, pathsFrom));
+  }
+
+  private async loadBeside<T>(name: string, key: string): Promise<T | null> {
+    if (this.closed) return null;
+    const db = await this.beside.open();
+    const store = db.transaction(name).objectStore(name);
+    return ((await request(store.get(key))) as T | undefined) ?? null;
+  }
+
+  /** Writes a part of a world, while that world is stored. */
+  private async saveBeside(
+    name: string,
+    record: { key: string; world: string },
+    links?: (key: string) => boolean,
+  ): Promise<boolean> {
+    if (this.closed) return false;
+    const db = await this.beside.open();
+    if (this.closed) return false;
+    const tx = db.transaction([STORE, name, LINKS.name], 'readwrite');
+    const written = complete(tx);
+    // Should the transaction fail while the keys are read, that is said below.
+    written.catch(() => undefined);
+    const there = (await request(tx.objectStore(STORE).count(record.world))) > 0;
+    if (there) {
+      await drop(tx, name, (k) => k.startsWith(`${record.world}/`) && k !== record.key);
+      tx.objectStore(name).put(record);
+      if (links) await drop(tx, LINKS.name, links);
+    }
+    await written;
+    return there;
   }
 
   /** Writes a trail's record (`trailRecord.ts`). Nothing once the store is closed. */
