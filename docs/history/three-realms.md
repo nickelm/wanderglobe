@@ -28,7 +28,7 @@ The test asked for ten worlds and five that nobody had tuned on. I looked at wor
 
 **I added a condition of my own**: at least 80% of a realm's people should be of its own peoples, so that the Celtic realm is Celtic. 19 of 20 worlds meet it, and 49 of 60 realms exceed 90%. World 8 does not: its Celtic realm is 78% Celtic, because Norse people settled in its mountains.
 
-World 19 first failed on a fault in the record, terms between a lord and the folk beneath that ended before they began. The fault is fixed and the world passes. Nothing else changed after worlds 16 to 20 were opened.
+World 19 first failed on a fault in the record, terms between a lord and the folk beneath that ended before they began. The fault is fixed and the world passes. One rule came later still: on a land too small to feed 400 people somebody now lives all the same, where the history used to crash. I judged worlds 16 to 20 again on the final code, and their figures are the same as before.
 
 ## Who lives where
 
