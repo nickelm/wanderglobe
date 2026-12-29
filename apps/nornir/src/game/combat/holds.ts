@@ -8,9 +8,10 @@
  *   stun lasts its time. So does each of them, unless it is ended by a friend's spell or by breaking
  *   free.
  * - **Immune.** After a spell has held a person, the same kind does not take again for a minute; after
- *   a style's stun it is five times as long as that lasted. A monster is not immune: each hold after
- *   the first lasts a half, a quarter, a sixth, until none has held it for a minute. One that has lost
- *   a quarter of its health does not fall asleep.
+ *   a style's stun it is five times as long as that lasted. A monster is not immune: a second hold of
+ *   a kind lasts half as long as the first, a third a quarter, and a fourth does not take, until none
+ *   has held it for a minute (D-1389). Each kind has its own count. One that has lost a quarter of its
+ *   health does not fall asleep.
  * - **Whoever charges** is not held (D-1070, D-1274).
  * - **Breaking free** ends all that holds or hampers one, at once and even in a sleep, and has a long
  *   wait.
@@ -72,9 +73,9 @@ export class Holds {
     if (f.unstoppable || time < held.safe[hold]) return 0;
     if (person(f)) return held.on(hold, time) ? 0 : lasts;
     if (hold === 'sleep' && f.health < n.holds.awake * f.full) return 0;
-    // Nothing wears off a root.
-    const before = hold === 'root' || time >= held.counts[hold] ? 0 : held.times[hold];
-    const left = before ? lasts / (2 * before) : lasts;
+    const before = time >= held.counts[hold] ? 0 : held.times[hold];
+    if (before >= n.holds.times) return 0;
+    const left = lasts / 2 ** before;
     return left < n.holds.least || time + left <= held.until[hold] ? 0 : left;
   }
 
@@ -93,19 +94,28 @@ export class Holds {
       host.emit({ type: 'immune', ...both, ability: 'spell', hold });
       return;
     }
-    const { holds: held } = to;
-    if (!person(to)) {
-      held.times[hold] = host.time < held.counts[hold] ? held.times[hold] + 1 : 1;
-      held.counts[hold] = host.time + lasts + host.n.holds.immune;
-    }
     host.emit({ type: 'enchant', ...both, spell: spell.id, does, on: true });
     this.hold(from, to, hold, lasts, true);
     if (hold === 'sleep') from.spares = to.id;
   }
 
+  /** A style that landed stuns for as long as it would now; false where it does not take. */
+  stun(from: Fighter, to: Fighter, lasts: number, again: number): boolean {
+    const left = this.takes(to, 'stun', lasts);
+    if (left <= 0) return false;
+    if (person(to)) to.holds.safe.stun = this.host.time + (1 + again) * left;
+    this.hold(from, to, 'stun', left, false);
+    return true;
+  }
+
   /** It is held from now, whatever did it. */
-  hold(from: Fighter, to: Fighter, hold: Hold, lasts: number, bySpell: boolean): void {
-    const { time } = this.host;
+  private hold(from: Fighter, to: Fighter, hold: Hold, lasts: number, bySpell: boolean): void {
+    const { time, n } = this.host;
+    if (!person(to)) {
+      const { times, counts } = to.holds;
+      times[hold] = time < counts[hold] ? times[hold] + 1 : 1;
+      counts[hold] = time + lasts + n.holds.immune;
+    }
     to.holds.until[hold] = time + lasts;
     to.holds.bySpell[hold] = bySpell;
     if (hold !== 'root') this.host.drops(to);
@@ -118,9 +128,8 @@ export class Holds {
     const { time, n } = this.host;
     if (held.until[hold] === -Infinity) return false;
     held.until[hold] = -Infinity;
-    if (held.bySpell[hold])
-      if (person(f)) held.safe[hold] = Math.max(held.safe[hold], time + n.holds.immune);
-      else held.counts[hold] = time + n.holds.immune;
+    if (!person(f)) held.counts[hold] = time + n.holds.immune;
+    else if (held.bySpell[hold]) held.safe[hold] = Math.max(held.safe[hold], time + n.holds.immune);
     const still = hold !== 'root' && f.out(time) !== null;
     this.host.emit({ type: `${hold}End`, time, id: f.id, how, ...(still ? { still } : {}) });
     return true;

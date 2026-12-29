@@ -439,15 +439,17 @@ describe('Quick Cast', () => {
 });
 
 describe('what a spell leaves', () => {
-  it('slows by 35% for 30 s, and never lightens a heavier slow', () => {
+  it('slows by 35% for 30 s, until damage of any kind ends it (D-1386)', () => {
     const { combat, foe, run } = duel();
     combat.cast('player', 'slowingStrike');
     run(3);
     expect(foe.speedFactor(combat.time)).toBe(0.65);
-    foe.slowFactor = 0.4;
+    combat.hurt('foe', 1, 'player');
+    expect(foe.speedFactor(combat.time)).toBe(1);
+    // Its own damage ends the slow before it, and lays another.
     combat.cast('player', 'slowingStrike');
     run(3);
-    expect(foe.speedFactor(combat.time)).toBe(0.4);
+    expect(foe.speedFactor(combat.time)).toBe(0.65);
   });
 
   it('brings four fifths of the damage back as health at 30, and no more than was there to take', () => {

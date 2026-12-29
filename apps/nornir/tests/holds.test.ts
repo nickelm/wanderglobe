@@ -195,16 +195,36 @@ describe('a hold', () => {
     expect(d.on('sleep')).toBe(true);
   });
 
-  it('wears off a monster by halves, and does not put one to sleep that is hurt', () => {
-    const d = duel();
-    const full = lasts(HEALER, 'stun');
-    for (const share of [1, 1 / 2, 1 / 4, 1 / 6]) {
+  it('wears off a monster by halves, each kind by itself, and does not take a fourth time (D-1389)', () => {
+    for (const id of ['stun', 'root', 'sleep'] as const) {
+      const d = duel();
+      const full = lasts(HEALER, id);
+      for (const share of [1, 1 / 2, 1 / 4]) {
+        d.events.length = 0;
+        d.cast(id);
+        expect(d.told(id)[0].duration, id).toBeCloseTo(full * share, 5);
+        d.foe.holds.until[id] = d.combat.time;
+        d.run(0.1);
+        expect(d.on(id)).toBe(false);
+      }
+      d.cast(id);
+      expect(d.on(id)).toBe(false);
+      expect(d.told('immune').at(-1)).toMatchObject({ hold: id });
+      // Another kind has a count of its own.
+      const other = id === 'root' ? 'stun' : 'root';
       d.events.length = 0;
-      d.cast('stun');
-      expect(d.told('stun')[0].duration).toBeCloseTo(full * share, 5);
-      d.run(full * share + 0.1);
+      d.cast(other);
+      expect(d.told(other)[0].duration).toBeCloseTo(lasts(HEALER, other), 5);
+      d.run(61);
+      d.events.length = 0;
+      d.cast(id);
+      expect(d.told(id)[0].duration, id).toBeCloseTo(full, 5);
     }
-    d.foe.health = 0.7 * d.foe.full;
+  });
+
+  it('does not put a monster to sleep that is hurt', () => {
+    const d = duel();
+    d.foe.health = 0.5 * d.foe.full;
     d.cast('sleep');
     expect(d.told('immune').at(-1)).toMatchObject({ hold: 'sleep' });
   });

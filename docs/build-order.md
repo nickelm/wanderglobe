@@ -4197,6 +4197,13 @@ _P-072, the second of its order of work, without the areas, which are WP-2.223; 
 - **Look at.** `proving.html?class=helare&line=frid&friend=huskarl,runristare&foes=barsark:3`: put one to sleep with F and fight the others.
 - **Left out.** Sleep for a crowd (WP-2.223); confusion, dulled sight and a foe that forgets whom it hated; the chance to resist a spell by level, which goes for every spell and not for these alone; a figure's own pose for sleep, which has the stun's; a blow that ends a slow (D-1386).
 
+### WP-2.223 Areas, and how holds wear off
+
+_P-072, the second of its order of work, its other half; P-066, part H; on the game track, after WP-2.222._
+
+- **a. How holds wear off** (Niklas, 2026-12-29). **Built 2026-12-29.** Damage of any kind ends a slow, a style's too (D-1386). On a monster a second sleep, root or stun lasts half as long, a third a quarter, and a fourth does not take until a minute has passed; each kind has a count of its own, and a style's stun shares the stun spell's (D-1389). Disease, a slow of about 15% that damage does not end, comes with poisons and diseases. No group in our test fights casts _Slowing strike_, so they show nothing of what D-1386 costs the runristare.
+- **b. Areas.** Sleep for a crowd at a distance and round the caster, a stun for a crowd, and the bursts of runristare and besvärjare. Not begun.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
