@@ -170,6 +170,7 @@ export function composeInterior(d: Draft, door: MainDoor, warp: WarpParams): Int
   if (guild) {
     if (gallery) {
       stair(room, at, inner, edge, second.y0, risers);
+      underStair(room, at, inner, edge, second.y0);
       landing(room, at, inner, edge, long, second.y0, r, 2);
     }
     guildHall(room, at, inner, door, gallery ? edge : long * 0.62, long, gallery ? run : 0, r);
@@ -177,6 +178,7 @@ export function composeInterior(d: Draft, door: MainDoor, warp: WarpParams): Int
     hearth(room, at, inner, r);
     if (gallery) {
       stair(room, at, inner, edge, second.y0, risers);
+      underStair(room, at, inner, edge, second.y0);
       landing(room, at, inner, edge, long, second.y0, r);
     }
     const barFrom = gallery ? edge : long - Math.min(4.5, long * 0.35);
@@ -595,6 +597,57 @@ function stair(
     const y = (Math.min(n, i + 3) * top) / n;
     room.solid('rail', 'block', [at(s0), y - 0.55, z1], [at(s1), y + 0.95, z1 + 0.1]);
   }
+}
+
+/**
+ * The stair's high end, toward the space under the gallery: upright boards from the floor to the
+ * gallery's edge, and a low door in them to the stores behind. It all lies within the last step's
+ * solid, which fills the stair down to the floor, so what is seen is where a body stops.
+ */
+function underStair(
+  room: Room,
+  at: (s: number) => number,
+  inner: Rect,
+  edge: number,
+  top: number,
+): void {
+  const z0 = inner.z0;
+  const z1 = inner.z0 + STAIR;
+  const head = top - SLAB - BEAM;
+  const [back, face] = [edge - 0.09, edge - 0.035];
+  room.box('stair boards', 'board', [at(back), 0, z0], [at(face), head, z1], {
+    shade: 0.66,
+    chamfer: 0,
+  });
+  // Battens over the joints, and a corner post where the side's boards meet these.
+  const post = { shade: 0.8, chamfer: 0.015 };
+  for (const [a, b] of [
+    [z0, z0 + 0.1],
+    [z1 - 0.12, z1 + 0.02],
+  ] as const)
+    room.box('stair post', 'post', [at(back), 0, a], [at(edge + 0.015), head, b], post);
+  room.box('stair rail', 'post', [at(back), 2.02, z0], [at(edge + 0.01), 2.14, z1], post);
+  // The door: a man stoops through it.
+  const [d0, d1] = [z0 + 0.42, z0 + 1.32];
+  room.box('stair door', 'paint', [at(back), 0.05, d0], [at(edge), 1.78, d1], {
+    shade: 0.85,
+    chamfer: 0.02,
+  });
+  for (const [a, b, lo, hi] of [
+    [d0 - 0.09, d0, 0, 1.87],
+    [d1, d1 + 0.09, 0, 1.87],
+    [d0, d1, 1.78, 1.87],
+  ] as const)
+    room.box('door frame', 'post', [at(back), lo, a], [at(edge + 0.015), hi, b], post);
+  for (const y of [0.36, 1.4])
+    room.box('strap', 'iron', [at(face), y, d0], [at(edge + 0.012), y + 0.06, d0 + 0.62], {
+      shade: 0.9,
+      chamfer: 0,
+    });
+  room.box('latch', 'iron', [at(face), 0.92, d1 - 0.16], [at(edge + 0.018), 1.06, d1 - 0.09], {
+    shade: 1.1,
+    chamfer: 0,
+  });
 }
 
 /** The gallery: its floor, the rail toward the hall, and the closed doors of the guest rooms. */

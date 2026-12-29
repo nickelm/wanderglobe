@@ -500,8 +500,8 @@
       "ladder": 0.35
     },
     "guildhall": {
-      "length": [20, 24],
-      "width": [16, 19],
+      "length": [13, 24],
+      "width": [15.5, 19],
       "stories": [2, 2],
       "ground": 3.5,
       "upper": 2.8,
@@ -522,14 +522,14 @@
       "chimneys": [1, 2],
       "door": "door-mud-great-bay",
       "window": "wall-mud-window-bay",
-      "extras": ["sign"],
+      "extras": ["sign", "guild"],
       "upperWindow": "wall-mud-upper-window-bay",
       "windows": 0.6,
       "lit": 0.7,
       "court": {
         "chance": 1,
         "back": [7, 8],
-        "side": [4, 4.8],
+        "side": [3.4, 4.8],
         "sides": [2, 2],
         "apart": 0,
         "gate": "gate-mud",
@@ -668,12 +668,20 @@
     ],
     "stone": ["#A08C70"],
     "thatch": ["#A08B5A", "#B29A66", "#8F7B50"],
-    "paint": ["#6E4E34", "#3F6673", "#4F7061", "#8A4A32", "#5E4230"],
+    "paint": ["#6E4E34", "#5E4230"],
     "iron": ["#2C2A28"],
     "pane": ["#6E4F2E"],
-    "cloth": ["#A9553A", "#C08A3E", "#3F6472", "#8C4A44"],
+    "cloth": ["#C9B48A"],
     "canvas": ["#D8C49A", "#C9A25E"],
-    "leaf": ["#6E7A44"],
+    "leaf": ["#B0241C"],
     "earth": ["#A07E56", "#94724C"]
-  }
+  },
+  "dyes": [
+    ["#2B4F9A", "#E0A11C", "#2A8E88"],
+    ["#1F8F8C", "#CF6A22", "#7A3468"],
+    ["#4C8C3C", "#E0A11C", "#C2587C"],
+    ["#7A3468", "#5A9AC4", "#DDA62A"],
+    ["#2B4F9A", "#CF6A22", "#6E9A3E"],
+    ["#1F8F8C", "#C2587C", "#DDA62A"]
+  ]
 }

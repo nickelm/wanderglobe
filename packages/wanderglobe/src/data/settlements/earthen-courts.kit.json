@@ -1,7 +1,7 @@
 {
   "kit": "earthen-courts",
   "blender": "5.3.1",
-  "sha256": "b9e27ba8c59d3c3db32c9c252831ef56dbd9c7ca4a40131401506968fb4fd8b7",
+  "sha256": "5beb6922cde86e8eacb426e19cface897d5ab342adc54c54dffb6085f167aa29",
   "bay": 2.4,
   "parts": {
     "anvil": {
@@ -217,6 +217,15 @@
         }
       ]
     },
+    "door-surround": {
+      "class": "shell",
+      "size": [1.8, 2.75, 0.2],
+      "min": [-0.86, 0, 0],
+      "max": [0.86, 2.62, 0.13],
+      "triangles": [32, 24, 8],
+      "slots": ["paint"],
+      "anchors": {}
+    },
     "drying-line": {
       "class": "prop",
       "size": [2.8, 1.75, 0.34],
@@ -394,6 +403,52 @@
         }
       ]
     },
+    "guild-banner": {
+      "class": "shell",
+      "size": [1.1, 3.9, 0.3],
+      "min": [-0.6, 0.28, 0.075],
+      "max": [0.6, 3.835, 0.245],
+      "triangles": [244, 100, 12],
+      "slots": ["canvas", "leaf", "post"],
+      "anchors": {}
+    },
+    "guild-mast": {
+      "class": "prop",
+      "size": [1.7, 10, 0.4],
+      "min": [-0.251, 0, -0.13],
+      "max": [1.401, 10, 0.13],
+      "triangles": [324, 180, 22],
+      "slots": ["canvas", "leaf", "post"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 1.2, 0],
+          "half": [0.12, 1.2, 0.12],
+          "kind": "block"
+        }
+      ]
+    },
+    "guild-portal": {
+      "class": "shell",
+      "size": [3.4, 4.7, 0.55],
+      "min": [-1.65, -0.3, -0.12],
+      "max": [1.65, 4.66, 0.41],
+      "triangles": [214, 129, 24],
+      "slots": ["canvas", "leaf", "plaster"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [-1.33, 1.9, 0.2],
+          "half": [0.3, 1.9, 0.2],
+          "kind": "block"
+        },
+        {
+          "at": [1.33, 1.9, 0.2],
+          "half": [0.3, 1.9, 0.2],
+          "kind": "block"
+        }
+      ]
+    },
     "heap-mud": {
       "class": "shell",
       "size": [1.7, 0.5, 1.7],
@@ -440,6 +495,15 @@
       "max": [0.45, 0, 0.322],
       "triangles": [60, 48, 2],
       "slots": ["board", "post"],
+      "anchors": {}
+    },
+    "lane-cloth": {
+      "class": "prop",
+      "size": [4, 0.7, 2.4],
+      "min": [-2.025, -0.651, -0.986],
+      "max": [2.025, 0.022, 0.986],
+      "triangles": [344, 120, 8],
+      "slots": ["cloth", "post"],
       "anchors": {}
     },
     "lantern-bracket": {
@@ -623,6 +687,22 @@
       "slots": ["plaster"],
       "anchors": {}
     },
+    "pots-dyed": {
+      "class": "prop",
+      "size": [1.3, 0.95, 0.7],
+      "min": [-0.617, 0, -0.25],
+      "max": [0.621, 0.88, 0.29],
+      "triangles": [390, 162, 48],
+      "slots": ["earth", "paint"],
+      "anchors": {},
+      "solids": [
+        {
+          "at": [0, 0.35, 0],
+          "half": [0.6, 0.35, 0.28],
+          "kind": "block"
+        }
+      ]
+    },
     "roof-vent": {
       "class": "detail",
       "size": [0.6, 0.85, 0.6],
@@ -640,6 +720,15 @@
           "kind": "block"
         }
       ]
+    },
+    "rug-parapet": {
+      "class": "shell",
+      "size": [1.1, 1.5, 0.45],
+      "min": [-0.55, -1.45, -0.35],
+      "max": [0.55, 0.05, 0.075],
+      "triangles": [48, 30, 4],
+      "slots": ["canvas", "cloth"],
+      "anchors": {}
     },
     "shade-bay": {
       "class": "shell",
@@ -672,7 +761,7 @@
       "min": [-1.2, 0, -0.8],
       "max": [1.2, 3, 0.42],
       "triangles": [1011, 96, 18],
-      "slots": ["board", "canvas", "cloth", "earth", "leaf", "paint", "plaster", "post", "thatch"],
+      "slots": ["board", "canvas", "cloth", "earth", "paint", "plaster", "post", "thatch"],
       "anchors": {
         "far": [0, 0.95, 0]
       },
@@ -843,6 +932,24 @@
           "kind": "block"
         }
       ]
+    },
+    "wall-band": {
+      "class": "shell",
+      "size": [2.4, 0.42, 0.08],
+      "min": [-1.2, 0, 0],
+      "max": [1.2, 0.42, 0.05],
+      "triangles": [18, 2, 2],
+      "slots": ["paint"],
+      "anchors": {}
+    },
+    "wall-banner": {
+      "class": "prop",
+      "size": [1, 3.2, 0.3],
+      "min": [-0.56, 0, 0.089],
+      "max": [0.56, 3.15, 0.179],
+      "triangles": [120, 32, 4],
+      "slots": ["cloth", "post"],
+      "anchors": {}
     },
     "wall-mud-bay": {
       "class": "shell",

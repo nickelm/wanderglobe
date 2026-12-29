@@ -704,7 +704,11 @@ export class Foes {
    */
   observe(events: readonly CombatEvent[]): void {
     for (const e of events) {
-      const curses = e.type === 'enchant' && e.target !== e.id && e.does.kind !== 'strengthen';
+      const curses =
+        e.type === 'enchant' &&
+        e.target !== e.id &&
+        e.does.kind !== 'strengthen' &&
+        e.does.kind !== 'wake';
       if (e.type !== 'hit' && e.type !== 'slow' && e.type !== 'windup' && !curses) continue;
       if (e.type === 'windup') {
         const own = this.find(e.id);
@@ -758,12 +762,16 @@ export class Foes {
         if (f.state === 'dead') {
           this.halt(f, dt);
           if (now - f.diedAt >= f.gone) this.remove(f);
-        } else if (f.fighter.stunned(this.combat.time)) {
+        } else if (f.fighter.out(this.combat.time)) {
           // It stands and does nothing, and that is no chase without progress.
           f.bestAt = now;
           this.halt(f, dt);
-        } else if (group.friendOf !== null) this.companyOf(group.friendOf).step(f, dt);
-        else if (!overlay?.step?.(f, dt, this)) this.base(f, dt);
+          if (group.friendOf !== null) this.companyOf(group.friendOf).struggle(f);
+        } else {
+          if (f.fighter.rooted(this.combat.time)) f.bestAt = now;
+          if (group.friendOf !== null) this.companyOf(group.friendOf).step(f, dt);
+          else if (!overlay?.step?.(f, dt, this)) this.base(f, dt);
+        }
         if (group.friendOf === null) this.turnOn(f);
         if (f.state === 'held') held = true;
         if (!f.removed) this.pose(f);

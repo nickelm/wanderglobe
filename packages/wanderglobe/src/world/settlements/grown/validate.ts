@@ -36,6 +36,7 @@ const EXTRAS = new Set([
   'awning',
   'bench',
   'lamp',
+  'guild',
 ]);
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 
@@ -139,6 +140,11 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
     for (const c of q.tints ?? []) if (!HEX.test(c)) say(`${m}.tints`, c);
   };
   for (const [m, q] of Object.entries(pack.roofs ?? {})) if (q) roof(m, q);
+
+  for (const set of pack.dyes ?? []) {
+    if (set.length !== 3) say('dyes', 'three to a set');
+    for (const c of set) if (!HEX.test(c)) say('dyes', c);
+  }
 
   if (!pack.warp) say('warp', 'none');
   else {

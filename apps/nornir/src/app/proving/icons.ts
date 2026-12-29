@@ -12,6 +12,8 @@ export type SignId =
   | 'sluggish'
   | 'slow'
   | 'stun'
+  | 'sleep'
+  | 'root'
   | 'bleed'
   | 'armor'
   | 'ward'
@@ -46,6 +48,14 @@ const SIGNS: Readonly<Record<SignId, { name: string; color: string; path: string
     name: 'Stunned',
     color: '#ffe08a',
     path: 'M12 2l2.6 6.6 7 .5-5.4 4.5 1.8 6.9-6-3.8-6 3.8 1.8-6.9L2.4 9.1l7-.5z',
+  },
+  // A moon.
+  sleep: { name: 'Asleep', color: '#b9b4ff', path: 'M20 14A9 9 0 1 1 10 4a7 7 0 0 0 10 10z' },
+  // A stem, and the roots under the ground.
+  root: {
+    name: 'Rooted',
+    color: '#d2b56a',
+    path: 'M12 3v9M3 12h18M12 12v9M12 14l-5 6M12 14l5 6',
   },
   bleed: {
     name: 'Bleeding',
@@ -135,7 +145,9 @@ export function signsOn(f: Fighter, now: number): Sign[] {
   return [
     ...until('haste', brief?.until ?? 0),
     ...(strong ? [{ id: 'strong' as const, text: `${strong}` }] : []),
-    ...until('stun', f.stunUntil),
+    ...until('sleep', f.holds.until.sleep),
+    ...until('stun', f.holds.until.stun),
+    ...until('root', f.holds.until.root),
     ...(f.slowed(now) ? until('slow', f.slowUntil) : []),
     ...until('bleed', f.wound?.until ?? 0),
     ...points('strength'),

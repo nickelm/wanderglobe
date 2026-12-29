@@ -2,14 +2,17 @@
  * The dry lands' settlements as they are laid out (WP-2.210): the same twice, every door, court,
  * stair and ladder within reach on foot, a wall round a town with a gate where each street leaves
  * it and none round a village, few trees and no garden, and the rule by style and climate that
- * gives them their pack, off until sign-off.
+ * gives them their pack, off until sign-off; and the guild's flags, the cloths and the dyes
+ * (WP-2.225).
  */
 import { describe, expect, it } from 'vitest';
+import { dyedPack } from '../src/render/world/city/dyes';
 import { MODEL_SPECS } from '../src/render/common/models/library';
 import { Biome } from '../src/world/biomes';
-import { segDist } from '../src/world/settlements/geom';
+import { polyCentroid, segDist } from '../src/world/settlements/geom';
 import { growSettlement } from '../src/world/settlements/grown';
 import { EARTHEN_BY_DEFAULT, earthenAt } from '../src/world/settlements/grown/dryLands';
+import { patchHeight } from '../src/world/settlements/grown/groundPatch';
 import { kitOf, PACKS } from '../src/world/settlements/grown/packs';
 import type { GrownPlan } from '../src/world/settlements/grown/types';
 import { Style } from '../src/world/settlements/types';
@@ -84,6 +87,51 @@ describe.each(sites)('%s', (_, site, town) => {
       );
       expect(d).toBeLessThan(1);
     }
+  });
+});
+
+describe('the color of a town', () => {
+  const site = place('town', 3000, sloped());
+  const g = grow(site).grown;
+  const of = (part: string) => g.props.filter((p) => p.part === part);
+
+  it('flies the guild on the hall by the market and along the main streets', () => {
+    const hall = g.houses.find((h) => h.type === 'guildhall')!;
+    const market = g.plots.find((p) => p.use === 'market')!;
+    const [cx, cy] = polyCentroid(market.polygon);
+    expect(Math.hypot(hall.x - cx, hall.y - cy)).toBeLessThan(90);
+    const masts = of('guild-mast');
+    // On its roof: well over the tops of the houses round it.
+    const high = masts.filter((p) => p.z > hall.floorZ + 3);
+    expect(high.length).toBeGreaterThanOrEqual(2);
+    expect(masts.length).toBeGreaterThan(high.length);
+    expect(earth.houses.guildhall!.extras).toContain('guild');
+    for (const [type, rule] of Object.entries(earth.houses))
+      if (type !== 'guildhall') expect(rule!.extras).not.toContain('guild');
+  });
+
+  it('hangs its cloths over the heads of those who walk under them', () => {
+    const cloths = of('lane-cloth');
+    expect(cloths.length).toBeGreaterThan(0);
+    for (const p of cloths) {
+      expect(p.solid).toBe(false);
+      const low = p.z - 0.68;
+      for (const e of [-1.2, 0, 1.2]) {
+        const [x, y] = [p.x - Math.sin(p.angle) * e, p.y + Math.cos(p.angle) * e];
+        expect(low - patchHeight(site.patch, x, y)).toBeGreaterThan(2.2);
+      }
+    }
+  });
+
+  it('draws its dyes from the plan, bare wood and undyed cloth first', () => {
+    const plan = grow(site);
+    const pack = dyedPack(plan, earth);
+    expect(dyedPack(plan, earth).palette).toEqual(pack.palette);
+    expect(pack.palette.paint![0]).toBe(earth.palette.paint![0]);
+    expect(pack.palette.cloth![0]).toBe(earth.palette.cloth![0]);
+    expect(earth.dyes!.some((set) => pack.palette.paint!.includes(set[0]!))).toBe(true);
+    const north = PACKS['medieval-north']!;
+    expect(dyedPack(plan, north)).toBe(north);
   });
 });
 

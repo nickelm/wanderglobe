@@ -148,6 +148,11 @@ export const SPELL_COLORS: Readonly<Record<SpellId, TraceColors>> = {
   keenEdge: GIFT,
   thorns: { core: '#fff0ea', body: '#e0764a', rim: '#5a2320' },
   raise: { core: '#ffffff', body: '#ffe08a', rim: '#8a6a24' },
+  // Night, the ground, and a flash: asleep, rooted, stunned.
+  sleep: { core: '#f0f0ff', body: '#7f8fe6', rim: '#272a6b' },
+  root: { core: '#f3ecd0', body: '#9a8447', rim: '#3c3016' },
+  stun: { core: '#fffde8', body: '#ffd84a', rim: '#7d5a10' },
+  wake: { core: '#ffffff', body: '#ffe9b0', rim: '#7f8fe6' },
   shot: FLETCH,
   closeShot: FLETCH,
   powerShot: { core: '#fff3d0', body: '#e8a13a', rim: '#7a4212' },

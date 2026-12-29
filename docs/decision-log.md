@@ -7938,6 +7938,32 @@ _Refined 2026-12-28 by D-1382: frontier zones with keeps are not ruled out._
 
 **Accepted as recommended** (Niklas, 2026-12-28).
 
+### D-1385 · 2026-12-28 · holds · Breaking free of sleep, stun and roots
+
+**Question** (WP-2.222). Who can end what holds them, and how often? In the original it is _Purge_, bought with the points one earns in realm fights: at first every 15 minutes, at the last rank every 5. **As built.** _Break free_: everybody of a class has it from level 5, at once, asleep and stunned too. It ends sleep, stun, root, slows, curses and wounds, and is ready again after 15 minutes. **Recommendation.** As built until there are realm points; then they buy the shorter waits, down to 5 minutes, as in the original.
+
+**Accepted as recommended** (Niklas, 2026-12-29).
+
+### D-1386 · 2026-12-28 · holds · Whether a blow ends a slow
+
+**Question** (WP-2.222). In OpenDAoC any damage ends a slow as it ends a root, but for the few that are said to be unbreakable. **Today** ours last their time: a runristare's _Slowing strike_ 30 s, a style's snare its own. **Recommendation.** Follow the original for the slow of a spell, and leave a style's alone: whoever cuts a foe's leg goes on striking it, and its slow would never be felt. We measure the runristare's wins before and after, since it leans on its slow alone.
+
+**Decided** (Niklas, 2026-12-29): "yes, damage ends slows except disease (which is like a 15% slow)". This goes for the slow of a style too, against the recommendation. Disease does not exist yet.
+
+### D-1387 · 2026-12-28 · holds · Whoever puts a foe to sleep does not strike it
+
+**Question** (WP-2.222). A helare with a mace puts the foe before it to sleep, and its own next swing, which comes by itself, wakes it. **As built.** Whoever put its target to sleep swings at it no more while it sleeps, until it chooses that target again or asks for a style. Members of a group leave the leader's target alone while it sleeps and another foe is awake. **Recommendation.** As built: one never wants that swing, and in the original one stops it by hand.
+
+**Accepted as recommended** (Niklas, 2026-12-29).
+
+### D-1388 · 2026-12-29 · holds · Realms after the first three
+
+**Decision** (Niklas, 2026-12-29). "We will need to be able to introduce other kingdoms/realms later; maybe Chinese and/or Japanese, Norther American natives, Innuits, etc. No need to build for these now, but later maybe." So nothing may assume that there are exactly three: the list of realms, their classes, peoples, beings and languages are data, as P-073 has it for the history. Each new realm keeps to D-916 and D-974: beings true to their own sources, and no gods, heroes or stories. Several of these are living traditions, so each gets a proposal with its sources before anything is built.
+
+### D-1389 · 2026-12-29 · holds · How a hold wears off a monster
+
+**Decision** (Niklas, 2026-12-29). On a monster a second sleep, root or stun lasts half as long as the first, and each kind has a clock of its own. "But maybe after 3 roots/sleeps they are no longer effective." Read as: the first at full length, the second at a half, the third at a quarter, and a fourth does not take until a minute has passed after the last ended. Persons are immune instead, as D-1385's package has it. This changes WP-2.222, where a root never wore off and a fourth sleep or stun lasted a sixth.
+
 ### D-1381 · 2026-12-28 · holds · How one enters a zone, and how many groups are in it
 
 **Question** (P-072). Is a fight called up, or walked to; and is it two groups or more? **Recommendation.** Called up from anywhere, with two groups at first and three to six later. Falling in one costs nothing but the fight.
@@ -8578,3 +8604,15 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (WP-2.210). A city's lanes read as dense at eye height, but from above about a third of its ground is open, and its middle is no denser than its rim: Kel's middle is 23 to 30% built, against 7 to 12% in the northern plan. The layout's values hardly move it; closing it means a new step that fills the ground behind the rows with houses and courts. That costs plan time and triangles. **Recommendation.** Sign off the towns as they are and fill the ground in a follow-up package, after the laptop has measured a frame in Kel.
 
 **Decided** 2026-12-28 (Niklas, signing off WP-2.210: "Yes, I approve. Please merge to main."). As recommended: the towns stand as they are, the filling is a later package.
+
+### D-1391 · 2026-12-29 · holds · Color and signs in an earthen town
+
+**Question** (WP-2.225). Do these choices, made while building, hold? **As built**, behind the switch. Red is the guild's alone, with one sign in every town: a banner with three steps. The guild hall has a 13 m front on the market, where a 21 m front fits no lot and put Kel's hall 236 m away. Six sets of three dyes, one set drawn for each town. Masts with the guild's banner stand at least 42 m apart along main streets, within 260 m of the hall. Whatever hangs over a lane leaves 2.4 m. Trodden earth replaces a road's own ruts inside a town. **Recommendation.** Yes to all; judge the amount of color in the browser.
+
+**Decided** 2026-12-29 (Niklas, signing off WP-2.225 and WP-2.226: "Yes. Signing off; merge to main."). As recommended.
+
+### D-1392 · 2026-12-29 · holds · Light, fire and windows in a room
+
+**Question** (WP-2.226). Do these choices, made while building, hold? **As built.** 13% of the sky's light is left in a room, down from 45%, so that the fire reads at noon. A hearth in a room one can enter burns at every hour. Chimneys rest: about a tenth of the hearths are out at a time, on cycles of 8 to 15 minutes. From inside, a window shows the world as it is, behind lozenge leading. The inn's stair is boarded up like the guild hall's, since Gauthur, where the open space was seen, has only an inn. **Recommendation.** Yes to all; the room's darkness is one number (`ROOM_LOOK.sky`).
+
+**Decided** 2026-12-29 (Niklas, signing off WP-2.225 and WP-2.226: "Yes. Signing off; merge to main."). As recommended.

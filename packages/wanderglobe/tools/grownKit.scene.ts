@@ -384,6 +384,7 @@ export class KitStage {
     this.plain = this.makePlain();
     this.scene.add(this.plain);
     this.pipeline = post ? new PostPipeline(renderer) : null;
+    this.effects.overlay = this.pipeline;
     this.setSun(38, 200);
   }
 

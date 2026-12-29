@@ -4,7 +4,7 @@
  * hit flashes the target and floats its number, a refusal shows its reason. Every event carries
  * the rules' clock (`time`, s) and the fighter it concerns (`id`).
  */
-import type { Care, Enchantment, LineStyleId, SpellId } from '../classes';
+import type { Care, Enchantment, Hold, LineStyleId, SpellId } from '../classes';
 import { isSpell, spellName } from '../classes';
 import type { Avoided } from '../rules';
 import { COMBAT } from './numbers';
@@ -29,6 +29,9 @@ export type RefusalReason =
   /** A style whose opening is not there (WP-2.197). */
   | 'opening'
   | 'stunned'
+  | 'asleep'
+  /** Breaking free, where nothing holds or hampers one (WP-2.222). */
+  | 'free'
   /** Something keeps it where it is: a root, a sleep. */
   | 'held'
   /** A care for a friend (WP-2.198): not its class's yet, no friend, too far from it, no shield. */
@@ -47,7 +50,7 @@ export type RefusalReason =
 
 /** An action the player asks for: an ability, Tab, or a selection. */
 export type CombatAction =
-  AbilityId | LineStyleId | Care | SpellId | 'quickCast' | 'surge' | 'tab' | 'select';
+  AbilityId | LineStyleId | Care | SpellId | 'quickCast' | 'surge' | 'breakFree' | 'tab' | 'select';
 
 /** What may be held for the next swing: one of the two styles, or one of a line's. */
 export type HeldStyle = StyleId | LineStyleId;
@@ -77,6 +80,9 @@ export type CastEnd =
   | 'facing'
   /** The caster fell, or was stood up anew. */
   | 'death';
+
+/** How a sleep, a root or a stun ended (WP-2.222): by its time, a blow, a friend, or its own strength. */
+export type HoldEnd = 'time' | 'broken' | 'woken' | 'freed';
 
 /** How a charge ended (WP-2.170). */
 export type ChargeEnd =
@@ -227,16 +233,20 @@ export type CombatEvent =
   | { type: 'care'; time: number; id: string; care: Care; friend: string; on: boolean }
   /** It took a blow of `from` that was meant for `friend`: the `hit` comes next, on it. */
   | { type: 'intercept'; time: number; id: string; friend: string; from: string }
-  /** What a line's style did to whom it hit, after its `hit` (WP-2.197). */
-  | { type: 'stun'; time: number; id: string; target: string; duration: number }
-  | { type: 'stunEnd'; time: number; id: string }
+  /** Asleep, rooted or stunned: by a spell (WP-2.222), or by a line's style after its `hit` (WP-2.197). */
+  | { [H in Hold]: { type: H; time: number; id: string; target: string; duration: number } }[Hold]
+  /** `still`: something else keeps it from doing anything yet. */
+  | { [H in Hold]: { type: `${H}End`; time: number; id: string; how: HoldEnd; still?: true } }[Hold]
+  /** It has broken free of all that held or hampered it. */
+  | { type: 'free'; time: number; id: string }
+  /** What else a line's style did to whom it hit. */
   | { type: 'wound'; time: number; id: string; target: string; points: number; duration: number }
   | { type: 'slowSwing'; time: number; id: string; target: string; share: number; duration: number }
   /** A wound's tick; `health` is what is left. */
   | { type: 'bleed'; time: number; id: string; target: string; amount: number; health: number }
   /**
    * A slow of `ability` that did not take, in place of `slow`: its target was charging. `hit` as
-   * there. `stun` where it was a stun that did not take, for that or for one just before.
+   * there. `hold` where it was one of those that did not take, for that or for one before.
    */
   | {
       type: 'immune';
@@ -245,7 +255,7 @@ export type CombatEvent =
       target: string;
       ability: AttackId;
       hit?: true;
-      stun?: true;
+      hold?: Hold;
     }
   /** It charges at its target from here, `distance` m between the bodies, at `speed` (m/s). */
   | {
@@ -327,6 +337,10 @@ export function refusalText(r: Refusal, action: CombatAction): string {
       return 'No opening for that now';
     case 'stunned':
       return 'You are stunned';
+    case 'asleep':
+      return 'You are asleep';
+    case 'free':
+      return 'Nothing holds you';
     case 'held':
       return 'You cannot move';
     case 'notLearned':
@@ -356,6 +370,7 @@ function actionName(a: CombatAction): string {
   if (a === 'tab') return 'Tab';
   if (a === 'select') return 'Selection';
   if (a === 'surge') return 'Charge';
+  if (a === 'breakFree') return 'Break free';
   if (a === 'quickCast') return 'Quick Cast';
   if (a === 'guard' || a === 'protect' || a === 'intercept') return a[0].toUpperCase() + a.slice(1);
   if (isSpell(a)) return spellName(a);

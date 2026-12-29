@@ -201,6 +201,11 @@ export class GeometryWriter {
    * shrines and halls stand as their houses' boxes, without the landmark kit's spires. Null elsewhere.
    */
   earth: readonly [number, number, number] | null = null;
+  /**
+   * Whether the settlement is a grown one, whose shrines and halls stand as their houses' boxes:
+   * the landmark kit's towers and spires are not on the houses one meets near by (WP-2.225).
+   */
+  plain = false;
   /** The frame linearized at the chunk: its point, the local x and y axes and the up (world). */
   private readonly x0: number;
   private readonly y0: number;
@@ -838,7 +843,7 @@ export function writeLandmark(
   lod: Lod,
   ground: GroundAt,
 ): boolean {
-  if (w.earth) return true;
+  if (w.earth || w.plain) return true;
   w.material = MATERIAL.stone;
   const l = plan.landmarks[li]!;
   const h0 = ground(l.x, l.y);
