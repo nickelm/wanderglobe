@@ -249,6 +249,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
+- [ ] **D-1437** longhouses for the Norse villages (recommended: a second list of houses and a layout on the northern kit, for the peoples the game names; WP-2.250).
 - [ ] **D-1432 to D-1436** flags of towns without a realm (recommended: undyed linen), where palms grow (as built), a bell tower on large towns' guild halls, a kitchen behind the bar, streets on uneven ground (pictures first, a gentle swell with WP-2.230).
 - [ ] **P-077** temples with healers: five questions (which settlements, the open roof as the common sign, signs by faith, which services first, whether a death takes constitution). Recommended: temples from 1,000 people, the shrine in villages, the cure and the bind point first, and no loss of constitution yet.
 - [ ] **P-074, to be written: the game's interface.** Niklas, 2026-12-29: quickbars one fills and locks oneself, more than one of them (Ctrl and Alt with a number for the second and third), and later binds one programs, such as Shift-E for the great heal and Shift-W for the group's.
@@ -406,8 +407,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-3.11, P-075, D-1415 to D-1420: `claude/quirky-noether-jmjqxs`, the races that live in the three realms, 2026-12-29.
 - P-076, D-1421 to D-1424: `claude/quirky-noether-jmjqxs`, any race and any class in any realm, 2026-12-29.
 - WP-2.231 to WP-2.233, D-1425 to D-1430: `claude/vigilant-bohr-26kl2c`, forest floors, night light in the woods, titles of areas, 2026-12-29.
-- WP-2.238, WP-2.239, D-1437 to D-1440: `ccr-53dac411-bt2g4y`, temples (P-077) and what follows from it, 2026-12-29.
-- WP-2.250 to WP-2.253: `ccr-53dac411-bt2g4y`, longhouses for the Norse villages, guild hall towers, kitchens, streets on uneven ground, 2026-12-29.
+- WP-2.238, WP-2.239, D-1438 to D-1440: `ccr-53dac411-bt2g4y`, temples (P-077) and what follows from it, 2026-12-29.
 - WP-2.240 to WP-2.244, D-1441 to D-1448: `claude/dazzling-bohr-upjos0`, the fight at full speed, the creator, the shaman, the firbolg, 2026-12-29.
 - WP-2.245 to WP-2.249, P-078, D-1449 to D-1456: `claude/vigilant-bohr-26kl2c`, rolling fields, the camera and the houses, hedges, trees (P-078), 2026-12-29.
 - D-1457 to D-1468, P-079: `claude/quirky-noether-jmjqxs`, the size of starting villages, and traces in the ground (WP-3.8), 2026-12-29.

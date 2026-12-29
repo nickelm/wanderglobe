@@ -8687,7 +8687,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 ### D-1432 · 2026-12-29 · open · Flags where no realm is given
 
-**Question** (WP-2.235, D-1431). What does a town fly whose people belong to none of the three realms? **As built.** Until the game gives a color (`CityLayer.setBanner`), the Nordic style flies blue and every other style red. So Puradach, a Celtic town, flies red until the game sets its green. A traveler would take an earthen or a raised town for an English one. **Recommendation.** Undyed linen with dark steps for the peoples of no realm, once the game says who they are; blue, green and red then always mean a realm.
+**Question** (WP-2.235, D-1431). What does a town fly whose people belong to none of the three realms? **As built.** Until the game gives a color (`CityLayer.setBanner`), the Nordic style flies blue and every other style red. On seed 1983 Snatael, Puradach and Othlay are all Nordic to the engine, so all three fly blue until the game sets green and red. A traveler would take an earthen or a raised town for an English one. **Recommendation.** Undyed linen with dark steps for the peoples of no realm, once the game says who they are; blue, green and red then always mean a realm.
 
 ### D-1433 · 2026-12-29 · open · Where palms grow
 
@@ -8704,6 +8704,10 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 ### D-1436 · 2026-12-29 · open · Streets on uneven and steep ground
 
 **Question** (Niklas, 2026-12-29: "Even the street in the town could perhaps undulate a bit...? Or maybe that is asking for trouble." and "I am curious how streets work out in mountainous areas."). **Today.** Streets lie on graded beds; where the ground is steep the plots stand on benches with walls up to 2.5 m, and lanes climb by flights of steps. **Recommendation.** First pictures of the steepest towns of seeds 3 and 1983, to see what is wrong. A gentle swell along the streets, some 0.2 m over 30 to 50 m, is safe where houses stand clear of the bed; it comes with WP-2.230, which rebuilds the beds anyway, and stays out of squares and off doors that open on the street.
+
+### D-1437 · 2026-12-29 · open · Longhouses for the Norse
+
+**Question** (Niklas, 2026-12-29: "should there not also be a northern village type, i.e. with longhouses? Maybe just an addition to something already existing."). **Today.** One kit, `medieval-north`, serves every people of the Nordic and the Western style, by one list of houses. It has log and board walls, turf and thatch, and a single long hall in some places; the dwellings are cottages and farmhouses of 7 to 17 m. On seed 1983 the starting villages of all three realms, Snatael, Puradach and Othlay, are Nordic to the engine and so are built alike, as are 14 of the 18 peoples. **Recommendation.** An addition, as Niklas suggests: a second pack, `norse-longhouses`, on the same kit, with its own list of houses and its own layout. The longhouse is 18 to 30 m by 6 to 7, its long walls slightly bowed, its turf or thatch roof coming down almost to the ground, smoke from an opening in the ridge, people at one end and cattle at the other, and crossed boards on the gables in a pattern of our own. A chieftain's hall stands on the highest ground, and small sheds stand round each longhouse. A village is loose farmsteads along a track or a shore with boathouses, without rows of townhouses. A Norse town keeps its streets and builds narrow plank houses, gable to the street. The game names the peoples that take it, as it may name a pack already (`packs.ts`), so the Norse realm has it and the other two keep today's houses. The style alone cannot decide, or longhouses would stand nearly everywhere. Pictures of the houses first, as with the other kits.
 
 ### D-1411 · 2026-12-29 · holds · A strait under 60 km joins two pieces of a realm
 

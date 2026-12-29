@@ -4666,6 +4666,14 @@ World track (D-1410). A village on piles in the regions of the wet tropics takes
 
 World track, after WP-2.236 (Niklas, 2026-12-29: "We have jetties to use for the lake towns maybe?"). A settlement on a lake gets the harbors' quay and jetties at its size. _Done when_ the lake towns of seeds 3 and 1983 have them, on water deep enough for a boat.
 
+### WP-2.250 Longhouses for the Norse villages
+
+World track (D-1437, once Niklas has decided; "should there not also be a northern village type, i.e. with longhouses?"). A second pack on the northern kit: the longhouse, the chieftain's hall, the boathouse and the sheds round them, and a layout of loose farmsteads. Pictures of the houses first. _Done when_ Snatael stands in longhouses, Puradach and Othlay are unchanged, and every door is within reach on foot.
+
+### WP-2.251 Towers on the guild halls, WP-2.252 Kitchens, WP-2.253 Streets on uneven ground
+
+World track, once D-1434, D-1435 and D-1436 are decided. Each _done when_ its decision stands in pictures and a body walks it.
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).
