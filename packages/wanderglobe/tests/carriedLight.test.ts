@@ -27,7 +27,7 @@ describe('the carried light', () => {
     expect(at(end - 1)).toBeLessThan(0.001);
     // The ground round whoever carries it is lit plainly, and what is near is not burnt out.
     expect(CARRIED_LOOK.strength * at(2.2)).toBeGreaterThan(0.4);
-    expect(CARRIED_LOOK.strength).toBeLessThan(1);
+    expect(CARRIED_LOOK.strength).toBeLessThan(1.3);
   });
 
   it('is off until it is raised, then stands about the eye at its level', () => {

@@ -45,16 +45,16 @@ type V4 = Node<'vec4'>;
 export const CARRIED_LOOK = {
   /** Its light (linear, display units): warm white-gold. */
   color: [1, 0.7, 0.37] as const,
-  strength: 0.7,
+  strength: 1.1,
   /** The distance (m) over which it falls to a half, and where it ends. */
-  half: 3.4,
+  half: 4,
   end: 18,
   /** The share of it a face takes whichever way it looks; faces turned well away take none. */
   wrap: 0.35,
   /** The wisp: its grain's and its halo's width (m), and how bright its middle is. */
   grain: 0.12,
   halo: 0.9,
-  bright: 1.7,
+  bright: 1.5,
   /** The wisp is gone this near the camera (m), and whole from the second on. */
   near: [0.45, 1.1] as const,
 } as const;
@@ -190,12 +190,12 @@ function wispMaterial(
       .add(1);
     const k = (L.halo / L.grain) ** 2;
     const grain = exp(r2.mul(-1.4 * k)).mul(L.bright);
-    const inner = exp(r2.mul(-0.2 * k)).mul(0.34);
+    const inner = exp(r2.mul(-0.2 * k)).mul(0.45);
     const halo = exp(r2.mul(-5)).mul(0.07);
     const edge = clamp(float(1).sub(r2), 0, 1);
-    // The grain is paler than the light; what is round it is deeper, the light's color squared.
+    // The grain is deeper than the light, since the tone curve pales it; what is round it deeper yet.
     const tint = color as unknown as V3;
-    const pale = tint.mul(0.7).add(0.3);
+    const pale = tint.mul(tint.mul(0.4).add(0.6)) as V3;
     const lit = pale.mul(grain).add(tint.mul(tint).mul(inner.add(halo) as F));
     return vec4(lit.mul(edge.mul(edge).mul(breath).mul(shown)), 1);
   })();
