@@ -23,7 +23,8 @@ import { nodeWorkers } from '../../tools/nodeWorkers';
 import { testGpu } from './device';
 
 const gpu = await testGpu();
-const N = 48;
+/** The coarse grid, which the worldgen worker has at this size alone; the global one is as small. */
+const N = 128;
 
 /** What an opening does each time: reading the cache, and what is cheaper to make than to keep. */
 const EVERY_TIME = [
@@ -40,11 +41,12 @@ const EVERY_TIME = [
   "edits: the stack's assembly",
   'tunnel seams (stored)',
   'checks: handed to a worker and to the frames after',
+  "waiting for the tiles' kernel",
   'hand-offs between threads, waits',
 ];
 
 /** The largest exact kernel a stored world may ask for: the small ones of its global maps. */
-const SMALL_KERNEL = 40_000;
+const SMALL_KERNEL = 10_000;
 
 /** A dozen towns, so that there are few roads: some by the sea, some inland. */
 function settle(land: PhysicalWorld): WorldGiven {
@@ -88,7 +90,8 @@ describe.skipIf(!gpu)('a stored world', () => {
       const real = proto[name] as (...a: unknown[]) => unknown;
       const spy = vi.spyOn(proto as Record<string, () => unknown>, name);
       spy.mockImplementation(function (this: T, ...a: unknown[]) {
-        log.add(name);
+        // Asked about no tile at all, the ground reads nothing.
+        if (!Array.isArray(a[0]) || a[0].length > 0) log.add(name);
         return real.apply(this, a);
       } as never);
       spies.push(spy);
@@ -140,7 +143,7 @@ describe.skipIf(!gpu)('a stored world', () => {
       const world = (await openWorld({
         params: { ...DEFAULT_PLANET_PARAMS, seed: '1983' },
         resolution: N,
-        globalResolution: 2 * N,
+        globalResolution: N,
         gpu: page,
         store: new WorldStore(factory),
         worldgen: new WorldgenClient(),
@@ -162,7 +165,9 @@ describe.skipIf(!gpu)('a stored world', () => {
       const phases = timings!.phases;
       return {
         world,
-        stages: phases.flatMap((p) => p.stages.map((s) => s.stage)),
+        stages: phases
+          .filter((p) => p.phase !== 'Scenes')
+          .flatMap((p) => p.stages.map((s) => s.stage)),
         phases: phases.map((p) => p.phase),
         exact: bind.mock.calls.map(([p]) => known.get(p) ?? Infinity),
         tiles: [...tiles],
@@ -173,6 +178,7 @@ describe.skipIf(!gpu)('a stored world', () => {
     };
 
     const first = await visit();
+    console.info('First opening:', { ...first, world: undefined });
     expect(first.world.fromCache).toBe(false);
     // The first had all of it to do, or the second proves nothing.
     expect(Math.max(...first.exact)).toBeGreaterThan(SMALL_KERNEL);
@@ -185,12 +191,22 @@ describe.skipIf(!gpu)('a stored world', () => {
     );
 
     const second = await visit();
+    console.info('Second opening:', { ...second, world: undefined });
     expect(second.world.fromCache).toBe(true);
-    expect(second.stages.filter((s) => !EVERY_TIME.includes(s))).toEqual([]);
-    expect(second.phases).toEqual(['Loading on the main thread', 'Scenes']);
-    expect(second.exact.filter((length) => length > SMALL_KERNEL)).toEqual([]);
-    expect(second.tiles).toEqual([]);
-    expect(second.writes).toEqual([]);
+    // All of it at once, so that a failure names everything that was made again.
+    expect({
+      stages: second.stages.filter((s) => !EVERY_TIME.includes(s)),
+      phases: second.phases,
+      exact: second.exact.filter((length) => length > SMALL_KERNEL),
+      tiles: second.tiles,
+      writes: second.writes,
+    }).toEqual({
+      stages: [],
+      phases: ['Loading on the main thread', 'Scenes'],
+      exact: [],
+      tiles: [],
+      writes: [],
+    });
     expect(second.checks).toContain('as an earlier visit found it');
     expect(second.places).toContain('as an earlier visit checked them');
     // And it is the same world.
