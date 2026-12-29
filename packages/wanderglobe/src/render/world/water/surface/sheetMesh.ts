@@ -57,6 +57,8 @@ export const SHEET = {
   missed: 0.02,
   /** The run-up on a beach (m of height) over the highest tide that the mesh leaves room for. */
   washed: 0.8,
+  /** Waves run in on a shore from this far off (m); their fronts need the fine cells. */
+  rows: 235,
 };
 
 /** Floats per vertex of each attribute. */
@@ -498,10 +500,15 @@ export function buildSheet(
     if (draws[a] || draws[b] || draws[c]) index.push(vertex(a), vertex(b), vertex(c));
     if (draws[a] || draws[c] || draws[d]) index.push(vertex(a), vertex(c), vertex(d));
   };
-  // Open water takes one square for `open` cells each way: nothing there is as small as a cell.
+  // Open water takes one square for `open` cells each way: nothing there is as small as a cell but
+  // the fronts of the waves that run in on a shore.
   const deep = (q: number, step: number) => {
     for (let b = 0; b <= step; b++)
-      for (let a = 0; a <= step; a++) if (!(cells.depth[q + b * W + a]! > SHEET.deep)) return false;
+      for (let a = 0; a <= step; a++) {
+        const o = q + b * W + a;
+        if (!(cells.depth[o]! > SHEET.deep)) return false;
+        if (rows && Math.min(rows[3 * o]!, rows[3 * o + 1]!) < SHEET.rows) return false;
+      }
     return true;
   };
   const { open: wide } = SHEET;
@@ -659,7 +666,7 @@ export function buildSheet(
     dualS,
     dualT,
     cell,
-    reach: Math.sqrt(reach2) + 10,
+    reach: Math.sqrt(reach2) + 14,
   };
 }
 

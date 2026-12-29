@@ -62,7 +62,9 @@ import type { WaterShading } from '../waterShading';
 import { lowShare } from '../seaLevel';
 import {
   BREAKERS,
+  rowClimbNode,
   rowFoamNode,
+  rowFrontNode,
   rowHeightNode,
   rowInNode,
   rowLengthNode,
@@ -133,7 +135,7 @@ export const SURFACE_LOOK = {
   /** The brightest the sun's glint gets, over the sunlight on a white surface. */
   glint: 0.22,
   /** The light that comes through a row of waves before it breaks: added to the water's color. */
-  through: [0.03, 0.13, 0.115] as const,
+  through: [0.03, 0.2, 0.15] as const,
   /** What a tongue of water leaves on the beach: its color and its cover while it is fresh. */
   washed: [0.05, 0.045, 0.035] as const,
   washedCover: 0.34,
@@ -321,13 +323,13 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       const tongue = rowOf(rowPhaseNode(float(0) as F, at0, clock as F).toVar() as F);
       const last = tongue.row.toVar() as F;
       const strength = rowStrengthNode(number, placeAt.xy as V2).toVar() as F;
-      const here = rowInNode(high.mul(strength) as F, ground as F, off as F).height;
+      const here = rowInNode(high.mul(strength) as F, ground as F, off as F).height.toVar() as F;
       const raised = float(1).sub(smoothstep(BREAKERS.raised[0], BREAKERS.raised[1], far));
       const near = float(1).sub(smoothstep(BREAKERS.shallows[0], BREAKERS.shallows[1], off));
       const part = u.toVar() as F;
       lift.assign(
         here
-          .mul(rowShapeNode(part, float(BREAKERS.meshFront) as F).shape)
+          .mul(rowShapeNode(part, rowFrontNode(here, off as F, far as F)).shape)
           .mul(raised)
           .add(
             climb
@@ -634,6 +636,10 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     // The rows' own slopes. The way off the shore comes from the distance's change over the picture.
     const front = float(0.3).toVar();
     const broken = float(0).toVar();
+    const spilling = float(0).toVar();
+    /** How much of a row's clear front shows here, and how far up it this is. */
+    const wall = float(0).toVar();
+    const climbed = float(0).toVar();
     const rowSeen = float(0).toVar();
     const face = float(0).toVar();
     const det = across[0].x.mul(across[1].y).sub(across[0].y.mul(across[1].x));
@@ -652,14 +658,19 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       );
       const here = rowInNode(wave.y.mul(strength) as F, resting as F, wave.x as F);
       broken.assign(here.broken);
-      front.assign(mix(float(BREAKERS.front[0]), float(BREAKERS.front[1]), broken));
+      spilling.assign(here.spilling);
+      front.assign(rowFrontNode(here.height, wave.x as F, length(relative) as F));
       const { slope: leans } = rowShapeNode(u, front as F);
       const lean = here.height.mul(leans).div(long).toVar();
+      wall.assign(smoothstep(0.05, 0.3, lean).mul(rowSeen));
+      // Smooth: strokes across a front would hide its shape.
+      slopes.mulAssign(float(1).sub(wall.mul(0.8)));
       slopes.addAssign(
-        seaward.div(max(length(seaward), 1e-9)).mul(clamp(lean, -0.45, 0.7).mul(rowSeen)),
+        seaward.div(max(length(seaward), 1e-9)).mul(clamp(lean, -0.45, 0.95).mul(rowSeen)),
       );
       // The front that rises toward the shore lets the light through until it breaks.
-      face.assign(smoothstep(0.03, 0.22, lean).mul(float(1).sub(broken)).mul(rowSeen));
+      climbed.assign(rowClimbNode(u, front as F));
+      face.assign(wall.mul(smoothstep(0.4, 0.85, climbed)).mul(float(1).sub(broken.mul(0.6))));
     });
     const ringed = float(0).toVar();
     If(pocked.greaterThan(0.005).and(footprint.lessThan(RAIN_RINGS.seen[1])), () => {
@@ -753,7 +764,10 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       .add(broadTone.sub(0.5).mul(0.55))
       .mul(mix(float(1), float(0.45), smoothstep(1, 5, footprint)))
       .mul(mix(float(1), quiet, standing))
+      .mul(float(1).sub(wall.mul(0.75)))
       .add(swellTone)
+      // The foot of a front lies in its own shade.
+      .sub(wall.mul(float(1).sub(smoothstep(0.3, 0.8, climbed))).mul(0.45))
       .toVar();
     const painted = mix(mix(deep, bed, through), load, clouded).toVar() as unknown as V3;
     const body = mix(
@@ -815,7 +829,9 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     const rows = float(0).toVar();
     If(breaking.greaterThan(0), () => {
       const tone = fineTone.mul(0.65).add(broadTone.mul(0.35)).toVar() as F;
-      rows.assign(rowFoamNode(u, front as F, broken as F, strength, tone).mul(rowSeen));
+      rows.assign(
+        rowFoamNode(u, front as F, spilling as F, broken as F, strength, tone).mul(rowSeen),
+      );
       // The tongue's rim: whole while it climbs, lace as it drains.
       const rim = float(1).sub(smoothstep(0.25, 1, shore.div(max(shorePixel.mul(2), 1.1))));
       const drains = smoothstep(BREAKERS.up * 0.7, 1, ofTongue);
@@ -873,7 +889,9 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     const nDotV = max(dot(normal, v), 1e-3).toVar();
     const facing = max(dot(geometry, v), 0.02);
     const fresnel = float(0.02)
-      .add(float(0.98).mul(pow(under1(mix(facing, nDotV, 0.6) as F), look.sheen)))
+      .add(
+        float(0.98).mul(pow(under1(mix(facing, nDotV, wall.mul(0.4).add(0.6)) as F), look.sheen)),
+      )
       .toVar();
     const surface = mix(body, foamColor, foam) as unknown as V3;
     // Falling and broken water is lit through, from any side.

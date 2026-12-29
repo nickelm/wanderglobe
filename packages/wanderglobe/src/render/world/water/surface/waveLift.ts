@@ -8,6 +8,7 @@ import type { Vec3d } from '../../../../core/vec3d';
 import { LOW_SEA } from '../seaLevel';
 import {
   BREAKERS,
+  rowFront,
   rowHeight,
   rowIn,
   rowPhase,
@@ -41,6 +42,27 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/** What the tide moves the sheet's flat level by at a vertex (m), `away` m from the eye. */
+function tideLift(v: Readonly<Read>, tide: number, away: number): number {
+  const [half, , , shore] = v.tide as [number, number, number, number];
+  if (tide >= 0) return tide * half;
+  const low = tide * half * (1 - smooth(LOW_SEA.range[0], LOW_SEA.range[1], away));
+  const running = Math.max(low, Math.max(v.water[0]!, 0) * (SURFACE_LOOK.kept - 1));
+  return running + (low - running) * Math.min(1, Math.max(0, shore));
+}
+
+/** The drawn water at a place. */
+export interface WaterPlace {
+  /** The surface's distance from the planet's center (m), the tide and the waves in it. */
+  radius: number;
+  /** The waves' part of it (m). */
+  lift: number;
+  /** The sea's share, white water and turbidity, 0 to 1. */
+  sea: number;
+  white: number;
+  turbidity: number;
+}
+
 /** What the sheet's vertex stage lifts a vertex by for the waves (m), `away` m from the eye. */
 export function waveLift(
   v: Readonly<Read>,
@@ -51,12 +73,10 @@ export function waveLift(
   away: number,
 ): number {
   const { clock, tide, wind } = at;
-  const [half, shift, , shore] = v.tide as [number, number, number, number];
+  const [half, shift] = v.tide as [number, number, number, number];
   const depth0 = v.water[0]!;
-  const low = Math.min(tide * half, 0) * (1 - smooth(LOW_SEA.range[0], LOW_SEA.range[1], away));
-  const running = Math.max(low, Math.max(depth0, 0) * (SURFACE_LOOK.kept - 1));
-  const ebb = running + (low - running) * Math.min(1, Math.max(0, shore));
-  const lifted = Math.max(tide * half, 0) + ebb;
+  const lifted = tideLift(v, tide, away);
+  const ebb = Math.min(lifted, 0);
   const [offLow, offMean, offHigh, coast] = v.waves as [number, number, number, number];
   const off = offMean + ((tide < 0 ? offLow : offHigh) - offMean) * Math.abs(tide);
   const strong = v.flow[2]! * swellStrength(coast, wind) * swellShare(depth0 + ebb, off) * at.waves;
@@ -71,9 +91,10 @@ export function waveLift(
   const first = rowPhase(0, s, t, clock);
   const last = Math.floor(first);
   const here = rowIn(high * rowStrength(row, s, t), ground, off).height;
+  const front = rowFront(here, off, away);
   const lift =
     here *
-      rowShape(phase - row, BREAKERS.meshFront) *
+      rowShape(phase - row, front) *
       (1 - smooth(BREAKERS.raised[0], BREAKERS.raised[1], away)) +
     climb *
       tongueStrength(last, s, t) *
@@ -89,7 +110,7 @@ export class SheetReader {
   private readonly vertices: Int32Array;
 
   constructor(
-    private readonly sheet: Pick<SheetMesh, 'key' | 'attributes' | 'cell'>,
+    private readonly sheet: Pick<SheetMesh, 'key' | 'attributes' | 'cell' | 'origin'>,
     private readonly n: number,
   ) {
     const W = n + 2;
@@ -109,8 +130,44 @@ export class SheetReader {
    * water, or `d` lies outside its tile.
    */
   liftAt(d: Readonly<Vec3d>, radius: number, at: WaveMoment, away: number): number | null {
+    const { cell } = this.sheet;
+    const found = this.read(d);
+    return found && waveLift(found.values, cell, found.s * radius, found.t * radius, at, away);
+  }
+
+  /** The drawn water at direction `d`; null where `liftAt` is. */
+  placeAt(d: Readonly<Vec3d>, radius: number, at: WaveMoment, away: number): WaterPlace | null {
+    const found = this.read(d);
+    if (!found) return null;
+    const { values, near } = found;
+    const { origin, attributes } = this.sheet;
+    const { position } = attributes;
+    let flat = 0;
+    for (const [q, w] of near)
+      flat +=
+        w *
+        Math.hypot(
+          origin.x + position[3 * q]!,
+          origin.y + position[3 * q + 1]!,
+          origin.z + position[3 * q + 2]!,
+        );
+    const { cell } = this.sheet;
+    const lift = waveLift(values, cell, found.s * radius, found.t * radius, at, away);
+    return {
+      radius: flat + tideLift(values, at.tide, away) + lift,
+      lift,
+      sea: values.flow[2]!,
+      white: values.water[2]!,
+      turbidity: values.water[3]!,
+    };
+  }
+
+  /** The attributes at `d`, the vertices they come from, and the place along the face's axes (rad). */
+  private read(
+    d: Readonly<Vec3d>,
+  ): { values: Read; near: [number, number][]; s: number; t: number } | null {
     const { sheet, n } = this;
-    const { key, attributes, cell } = sheet;
+    const { key, attributes } = sheet;
     const { face, u, v } = directionToCubeFace(d);
     if (face !== key.face) return null;
     const x = (u * 2 ** key.level - key.x) * n;
@@ -130,8 +187,7 @@ export class SheetReader {
         ];
       }),
     ) as Read;
-    const face0 = (Math.PI / 2) * radius;
-    return waveLift(values, cell, u * face0, v * face0, at, away);
+    return { values, near: read, s: (u * Math.PI) / 2, t: (v * Math.PI) / 2 };
   }
 
   /** The four vertices round a place in cells, `step` cells apart, with their shares. */

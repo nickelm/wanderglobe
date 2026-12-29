@@ -35,6 +35,7 @@ import {
 import { canCut, cutSheet, mayHaveWaves, plainSheetWorld } from './sheetCut';
 import { sheetOver } from './sheetJob';
 import type { SheetSea } from './sheetJob';
+import { Wading } from './wading';
 import { MIRROR, mirrorMaterial, mirrorStrength, mirrorUniforms } from './mirror';
 import { breeze } from './ripples';
 import { sheetMaterial } from './sheetMaterial';
@@ -43,6 +44,7 @@ import { channelsNear, sheetReach } from './sheetReach';
 import { SHEET_ATTRIBUTES } from './sheetMesh';
 import type { SheetAttribute, SheetMesh } from './sheetMesh';
 import { SheetReader } from './waveLift';
+import type { WaterPlace, WaveMoment } from './waveLift';
 import { SHEET_LOD, sheetTiles } from './sheetTiles';
 import { WaveReach } from './shoreField';
 import type { SheetTile } from './sheetTiles';
@@ -93,7 +95,7 @@ interface Entry {
   mirror: Mesh | null;
   origin: Vec3d | null;
   /** The sheet as built, and what reads it for the figures and cameras on it, once asked. */
-  sheet: Pick<SheetMesh, 'key' | 'attributes' | 'cell'> | null;
+  sheet: Pick<SheetMesh, 'key' | 'attributes' | 'cell' | 'origin'> | null;
   reader: SheetReader | null;
   used: number;
 }
@@ -118,6 +120,7 @@ type Scene = Pick<
   | 'volumetrics'
   | 'drawnTide'
   | 'waveAt'
+  | 'entities'
 >;
 
 /**
@@ -178,6 +181,8 @@ export class WaterSurface {
   private readonly kept: number;
   private readonly look: SheetMaterial;
   private readonly mirrorLook = mirrorUniforms();
+  /** The figures' parts under water. */
+  private readonly wading = new Wading();
   /** The mirror's material, and the pipeline whose picture it reads. */
   private mirror: { material: MeshBasicNodeMaterial; of: PostPipeline } | null = null;
   private readonly entries = new Map<string, Entry>();
@@ -254,6 +259,7 @@ export class WaterSurface {
     this.mirrors.visible = false;
     if (!shown || !world) {
       this.lower(null);
+      this.wading.clear();
       return;
     }
     this.frame++;
@@ -288,6 +294,7 @@ export class WaterSurface {
     this.build(this.inTurn(wanted, eye, world.radius), now, away);
     this.place(wanted, eye);
     this.reflect(wanted, eye);
+    this.wading.update(view.entities, eye, (d, away) => this.placeAt(d, away));
     this.evict();
     this.standIn &&= wanted.some((t) => t.distance < STAND_IN.near && !this.entries.has(t.id));
   }
@@ -297,25 +304,38 @@ export class WaterSurface {
    * 0 where no sheet is drawn. The water itself, and what floats in it, knows of no waves.
    */
   waveAt(d: Readonly<Vec3d>): number {
-    const world = this.view.terrain.currentWorld;
-    if (!this.shown || !world) return 0;
+    const found = this.readerAt(d);
+    if (!found) return 0;
+    const { radius } = this.view.terrain.currentWorld!;
+    const away = Math.sqrt(radius ** 2 + this.eye.dot(this.eye) - 2 * radius * this.eye.dot(d));
+    return found.liftAt(d, radius, this.moment(), away) ?? 0;
+  }
+
+  /** The drawn water at a direction, `away` m from the eye; null where none is. */
+  private placeAt(d: Readonly<Vec3d>, away: number): WaterPlace | null {
+    const { radius } = this.view.terrain.currentWorld!;
+    return this.readerAt(d)?.placeAt(d, radius, this.moment(), away) ?? null;
+  }
+
+  private moment(): WaveMoment {
     const u = this.look.uniforms;
-    const at = {
+    return {
       clock: u.clock.value,
       tide: u.tide.value,
       wind: u.swellWind.value,
       waves: u.waves.value,
     };
+  }
+
+  /** What reads the drawn sheet over a direction; null where none is drawn. */
+  private readerAt(d: Readonly<Vec3d>): SheetReader | null {
+    if (!this.shown || !this.view.terrain.currentWorld) return null;
     for (let level = SHEET_LOD.finest; level >= SHEET_LOD.coarsest; level--) {
       const e = this.entries.get(tileKeyString(tileForDirection(d, level)));
       if (!e?.sheet || !e.mesh?.visible) continue;
-      e.reader ??= new SheetReader(e.sheet, SHEET_LOD.size);
-      const away = Math.sqrt(
-        world.radius ** 2 + this.eye.dot(this.eye) - 2 * world.radius * this.eye.dot(d),
-      );
-      return e.reader.liftAt(d, world.radius, at, away) ?? 0;
+      return (e.reader ??= new SheetReader(e.sheet, SHEET_LOD.size));
     }
-    return 0;
+    return null;
   }
 
   /**
@@ -517,7 +537,7 @@ export class WaterSurface {
       mesh,
       mirror: null,
       origin: sheet?.origin ?? null,
-      sheet: sheet && { key: sheet.key, attributes: sheet.attributes, cell: sheet.cell },
+      sheet: sheet && { key: sheet.key, attributes: sheet.attributes, cell: sheet.cell, origin: sheet.origin },
       reader: null,
       used: this.frame,
     });
@@ -700,6 +720,7 @@ export class WaterSurface {
   dispose(): void {
     this.clear();
     this.dropMirrors();
+    this.wading.dispose();
     this.workers?.dispose();
     this.workers = null;
     this.view.scene.remove(this.group);

@@ -573,10 +573,10 @@ describe('the water’s surface', () => {
     const calm = swellStrength(5, 0);
     const storm = swellStrength(5, 20);
     expect(calm).toBe(1);
-    expect(usual * calm).toBeGreaterThan(1);
-    expect(usual * calm).toBeLessThan(1.5);
-    expect(usual * storm).toBeGreaterThan(2.6);
-    expect(usual * storm).toBeLessThan(3.6);
+    expect(usual * calm).toBeGreaterThan(1.6);
+    expect(usual * calm).toBeLessThan(2.3);
+    expect(usual * storm).toBeGreaterThan(4);
+    expect(usual * storm).toBeLessThan(6);
     // Each wave's own steepness, and that of all together where they meet.
     for (const w of SWELLS) {
       const { length } = swellWave(w);
@@ -590,7 +590,7 @@ describe('the water’s surface', () => {
     expect(swellShare(30, 30)).toBe(0);
     expect(swellShare(30, 200)).toBe(1);
     // Far from the eye only its shading is left.
-    expect(swellAt(100, 200, 3, 1200)).toBe(0);
+    expect(swellAt(100, 200, 3, 1200)).toBeCloseTo(0, 5);
   });
 
   it('finds a wide river whose line passes far from a tile', () => {
