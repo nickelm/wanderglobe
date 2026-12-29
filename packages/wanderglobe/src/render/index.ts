@@ -60,6 +60,7 @@ export { MAP_FLOOR } from './map/mapCamera';
 export { loadLabelFonts } from './map/labels/loadLabelFonts';
 export type { InfraLayer } from './map/infra/infraModel';
 export type { PathLayer } from './map/infra/pathModel';
+export { CARRIED_LOOK, CarriedGlow, CarriedLight } from './world/lighting/carriedLight';
 export { PlanetLighting, RAMP } from './world/lighting/planetLighting';
 export type { RampClass } from './world/lighting/planetLighting';
 export { WeatherFeed } from './weather/weatherFeed';

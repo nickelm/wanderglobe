@@ -115,6 +115,7 @@ import { ProvingGround } from '../../game/proving';
 import { ChaseControls } from '../input/chaseControls';
 import type { CameraFollow } from '../input/chaseControls';
 import { InputManager } from '../input/inputManager';
+import { PlayerLight } from '../playerLight';
 import { hasTouch } from '../touchControls';
 import { PROVING_RIG, ProvingCameras } from './cameras';
 import { PLAYER, ProvingFight } from './fight';
@@ -171,7 +172,7 @@ const ARMS_OF: Readonly<Record<ClassId, string>> = {
 };
 /** The abilities come first: a screen of 720 px shows the line's beginning alone. */
 const HELP_KEYS = (mode: StyleMode, casts: boolean) =>
-  `${abilityHelp(mode, casts)} · Y emotes, sit · Z draw weapon · W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear`;
+  `${abilityHelp(mode, casts)} · Y emotes, sit · Z draw weapon · T light · W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear`;
 const HELP_FREE =
   'Free camera: W A S D move · Space X up, down · Q E turn · right drag looks · wheel speed · Shift ×10 · T bring the character · G collision · 1–9 bookmarks, Shift stores · F9 back';
 const HELP_TOUCH = (mode: StyleMode, casts: boolean) =>
@@ -744,6 +745,8 @@ async function start(): Promise<void> {
   window.addEventListener('resize', resize);
   resize();
 
+  /** The player's light, on T as in the world. */
+  const light = new PlayerLight();
   let last = performance.now();
   let saveShownAt = -Infinity;
   /** The figure's lean in a slide and in the water, eased. */
@@ -768,6 +771,7 @@ async function start(): Promise<void> {
     if (t.reset) reset();
     if (t.actions || intent.pressed.has('actionMenu')) menu.toggle();
     if (intent.pressed.has('drawWeapon')) hero.player.toggleWeapon();
+    if (intent.pressed.has('playerLight')) light.toggle();
     if (cameras.detached || fight.playerDead) menu.open = false;
     if (intent.pressed.has('freeCamera') && cameras.mode !== 'returning') {
       cameras.toggle();
@@ -852,6 +856,18 @@ async function start(): Promise<void> {
     // The time the body was stepped through: a longer frame drops the rest.
     const stepped = Math.min(dt, player.steps.dt * player.steps.maxSteps);
     hero.frame(player, view.eye, view.forward, !cameras.detached, stepped);
+    light.update(
+      dt,
+      {
+        spot: player.renderSpot,
+        height: player.renderHeight,
+        heading: player.renderHeading,
+        eye: player.eye,
+        radius: ground.radius,
+        ceiling: Infinity,
+      },
+      scene.carried,
+    );
     scene.draw(view.eye, view.forward, view.up, view.fov, {
       spot: player.renderSpot,
       height: player.renderHeight,

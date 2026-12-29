@@ -73,6 +73,7 @@ interface OpenedWorld {
 - **The edit API** (`edits`). To build in phase 3: a writer the historian calls (`addRoad`, `addRuin`, `addMonument`), compiling each into operators of the edit stack, graph entries and props, as a deterministic stage keyed to the seed. The protection layer still wins: no historical edit raises the ground in a river's channel.
 - **Rendering hooks** (`render`). Today: the `EntityLayer` (WP-2.120, below) for a game's figures, rigid or skinned, beside what the walker was drawn with: `placeCameraRelative` and `placePlanetCentered` (Rule 4), `libraryModel` and `modelGeometry`, `litModelMaterial` and `indoorModelMaterial`, `castShadows`, and the chase camera's `ChaseRig`. To build: a crowd drawn as instances from baked poses (P-051, Section 6), when the game needs one.
 - **Events.** `WorldEvents` (WP-2.118, below) emits the day's phases, the weather's changes, thunder a host passes on and ground made ready round a point. A game may still poll `WorldTime` and the calendar, `PlanetLighting` and the weather feed's state.
+- **A carried light** (`render`). `WorldScene.carriedLight` (`CarriedLight`) is one warm point that lights every surface by its facing, indoors and in tunnels too. A game sets `at` (planet-centered, float64) and `level` (0 to 1) each frame, and `color`, `strength`, `half` and `end` (m) if it likes; `CARRIED_LOOK` holds the defaults. `CarriedGlow` is the wisp it is seen by, for a scene of the game's own.
 
 ### A game's figures
 

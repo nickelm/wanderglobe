@@ -601,6 +601,9 @@
 @nickelm/wanderglobe/render
   BOOST
   BuildScheduler
+  CARRIED_LOOK
+  CarriedGlow
+  CarriedLight
   ChaseCamera
   type ChaseRig
   type ChaseTarget

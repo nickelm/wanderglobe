@@ -3482,6 +3482,18 @@ Of the roads' time 48.6 s went to data tiles, nearly all JavaScript on one threa
 3. **Room before saving.** Old versions go only after the new world is stored, so a full disk may refuse the new one while they lie there. Recommendation: on such a refusal delete them first and write again.
 4. **When the bare ground's kernels start.** Touching the seed's field is a sure sign of a new world, but gives them only the seconds it takes to type. Starting them whenever the page idles would cost every visitor of a stored world their compilation and its memory. Recommendation: leave it at the field.
 
+**The player's light** (2026-12-29, `claude/vigilant-bohr-26kl2c`; Niklas after his test: "enable and disable a torch (T) for the player; not equipped or an item at all, just a light"; both workspaces; no new ids; `GENERATOR_VERSION` and the contract's digests did not move). **Built.**
+
+- **T** turns a small wisp on and off that floats over the character's right shoulder, on the ground, in the air and in the water. In the free camera T still brings the character. A touch screen has a _Light_ button in the walk's bar. It is off at the start, stays as it was set from walk to walk and is not saved. The proving ground has it too, lit by a light of three's own, since that page has its own lighting.
+- **It moves with the drawn character** (`apps/nornir/src/app/playerLight.ts`): it trails by 0.16 s of the way, evenly however uneven the frames, bobs slowly, sinks under a low ceiling and fades over 0.3 s.
+- **The engine's part** is general (`lighting/carriedLight.ts`, `WorldScene.carriedLight`): one warm point light with a place, color, strength and reach, half as strong at about 3.4 m and gone at 18 m, without shadows. It enters `PlanetLighting.shadeDiffuse` by each face's normal, so every material that is lit there takes it. Rooms (after the roof has cut the outdoors' light), tunnels and the figures in them have a line of their own, since they hold that light back. In a tunnel it is turned down by the stops the view opens.
+- **Cost.** Off: one branch on a uniform for each lit fragment. On: a second branch that ends 18 m away, and within it one distance, one division, one square root and one dot product for each layer shaded, with no texture read; less than one of the 16 lanterns' loops at night. By reasoning, not measured.
+- **What does not take it:** fog, rain, snow and dust in the air, smoke and spray. The water's surface takes it in its body and foam, not as a glint. It casts no shadows, so it shines through walls onto what faces it.
+
+**To look at:** the review place _Gauthur: your own light at night_. Frames without a GPU: `TREATMENTS=carried0,carried1` with `AT_HOUR=23` (`tools/render.preview.ts`), `LIGHT=1` (`tools/grownKit.preview.ts`, `tools/tunnels.preview.ts`).
+
+**Not verified.** Not seen in a browser or on a real GPU: the wisp's motion, the touch button and the proving ground's light above all.
+
 ### WP-2.191 The tracks on the ground
 
 World track, after WP-2.174b (P-067, D-1220). The 13,704 tracks of seed 1983 link hamlets and small villages to the roads but are only straight lines in the graph. They join WP-2.174b's queue as a class of their own and are drawn as two worn ruts that follow the ground without cutting it, with fords, footbridges and a way into the settlement. The map draws the laid line in place of the dash. WP-2.5 keeps the rest of the zone tier.

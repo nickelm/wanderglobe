@@ -30,6 +30,7 @@ export type Action =
   | 'collision'
   | 'actionMenu'
   | 'drawWeapon'
+  | 'playerLight'
   | CombatKey
   | BookmarkAction;
 
@@ -101,6 +102,8 @@ export const DEFAULT_BINDINGS: Readonly<Record<Action, readonly Binding[]>> = {
   // leaves free.
   actionMenu: [{ key: 'KeyY' }],
   drawWeapon: [{ key: 'KeyZ' }],
+  // The player's light (playerLight.ts), on foot and in the water; T is `teleport` in the free camera.
+  playerLight: [{ key: 'KeyT' }],
   targetNext: [{ key: 'Tab' }],
   clearTarget: [{ key: 'Escape' }],
   ability1: [{ key: 'Digit1' }, { key: 'Numpad1' }],
@@ -174,8 +177,19 @@ export const CONTEXT_ACTIONS: Readonly<Record<InputContext, readonly Action[]>> 
     'copyView',
     'actionMenu',
     'drawWeapon',
+    'playerLight',
   ],
-  air: [...MOVEMENT, ...COMBAT_KEYS, 'jump', 'descend', 'freeCamera', 'map', 'places', 'hud'],
+  air: [
+    ...MOVEMENT,
+    ...COMBAT_KEYS,
+    'jump',
+    'descend',
+    'freeCamera',
+    'map',
+    'places',
+    'hud',
+    'playerLight',
+  ],
   swim: [
     ...MOVEMENT,
     ...COMBAT_KEYS,
@@ -186,6 +200,7 @@ export const CONTEXT_ACTIONS: Readonly<Record<InputContext, readonly Action[]>> 
     'places',
     'hud',
     'copyView',
+    'playerLight',
   ],
   freeCamera: [
     'moveForward',
