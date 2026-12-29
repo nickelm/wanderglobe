@@ -190,9 +190,11 @@ export function buildHouses(t: Town, past: SettlementPast): Built {
 function buildGuildHall(t: Town, b: Built, past: SettlementPast): void {
   const first = t.lots.find((l) => !l.gone && l.claim?.type === 'guildhall');
   if (!first) return;
+  // A pack whose halls are narrower takes a lot on the market for it.
+  const least = Math.min(HALL.length, t.pack.houses.guildhall!.length[0]);
   const on = (lot: Lot): boolean => {
     const d = buildOn(t, b, lot, 'guildhall', past, t.rng.houses.fork(`lot-${lot.index}`));
-    if (d && 2 * d.house.halfLength >= HALL.length) b.add(d);
+    if (d && 2 * d.house.halfLength >= least) b.add(d);
     else return false;
     return true;
   };

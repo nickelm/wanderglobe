@@ -135,4 +135,30 @@ describe('the alignment router', () => {
     expect(a).not.toBeNull();
     expect(a!.path).toEqual(b!.path);
   });
+
+  it('reads the ground only where it comes, and finds the same way (WP-2.175)', () => {
+    const h = (x: number, y: number) =>
+      60 * Math.abs(((x / 700) % 2) - 1) + 40 * Math.abs(((y / 450) % 2) - 1) + 0.03 * x;
+    const asked: string[] = [];
+    const bounds = { x0: -1000, y0: -1000, x1: 4000, y1: 2500 };
+    const r = route({
+      height: (x, y) => (asked.push(`${x},${y}`), h(x, y)),
+      factor: (x, y) => 1 + 0.2 * Math.abs(((x + y) / 300) % 1),
+      allowed: (x, y) => y > -900 || x > 500,
+      start: [0, 0],
+      goal: [3000, 1400],
+      spacing: 25,
+      bounds,
+      cls: ROUTE_CLASSES.main,
+      greed: 1.5,
+    })!;
+    // Recorded from the router that read every node and every midpoint.
+    expect([r.cost, r.over, r.path.length, r.path.reduce((a, [x, y]) => a + x + 3 * y, 0)]).toEqual(
+      [5490.50146484375, 0, 84, 241175],
+    );
+    const nodes = asked.filter((k) => k.split(',').every((v) => Number(v) % 25 === 0));
+    // Each node once, and not all of them.
+    expect(new Set(nodes).size).toBe(nodes.length);
+    expect(nodes.length).toBeLessThan(0.9 * 201 * 141);
+  });
 });

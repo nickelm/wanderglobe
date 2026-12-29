@@ -8578,3 +8578,15 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (WP-2.210). A city's lanes read as dense at eye height, but from above about a third of its ground is open, and its middle is no denser than its rim: Kel's middle is 23 to 30% built, against 7 to 12% in the northern plan. The layout's values hardly move it; closing it means a new step that fills the ground behind the rows with houses and courts. That costs plan time and triangles. **Recommendation.** Sign off the towns as they are and fill the ground in a follow-up package, after the laptop has measured a frame in Kel.
 
 **Decided** 2026-12-28 (Niklas, signing off WP-2.210: "Yes, I approve. Please merge to main."). As recommended: the towns stand as they are, the filling is a later package.
+
+### D-1391 · 2026-12-29 · holds · Color and signs in an earthen town
+
+**Question** (WP-2.225). Do these choices, made while building, hold? **As built**, behind the switch. Red is the guild's alone, with one sign in every town: a banner with three steps. The guild hall has a 13 m front on the market, where a 21 m front fits no lot and put Kel's hall 236 m away. Six sets of three dyes, one set drawn for each town. Masts with the guild's banner stand at least 42 m apart along main streets, within 260 m of the hall. Whatever hangs over a lane leaves 2.4 m. Trodden earth replaces a road's own ruts inside a town. **Recommendation.** Yes to all; judge the amount of color in the browser.
+
+**Decided** 2026-12-29 (Niklas, signing off WP-2.225 and WP-2.226: "Yes. Signing off; merge to main."). As recommended.
+
+### D-1392 · 2026-12-29 · holds · Light, fire and windows in a room
+
+**Question** (WP-2.226). Do these choices, made while building, hold? **As built.** 13% of the sky's light is left in a room, down from 45%, so that the fire reads at noon. A hearth in a room one can enter burns at every hour. Chimneys rest: about a tenth of the hearths are out at a time, on cycles of 8 to 15 minutes. From inside, a window shows the world as it is, behind lozenge leading. The inn's stair is boarded up like the guild hall's, since Gauthur, where the open space was seen, has only an inn. **Recommendation.** Yes to all; the room's darkness is one number (`ROOM_LOOK.sky`).
+
+**Decided** 2026-12-29 (Niklas, signing off WP-2.225 and WP-2.226: "Yes. Signing off; merge to main."). As recommended.

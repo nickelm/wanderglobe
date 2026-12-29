@@ -454,7 +454,6 @@ it('are stored for the ground every visit has alone', () => {
     ['terraces', '0'],
     ['berms', '1'],
     ['retainingWalls', '1'],
-    ['bigForms', '1'],
     ['organic', '0'],
     ['benchOff', 'stamps'],
   ] as const)

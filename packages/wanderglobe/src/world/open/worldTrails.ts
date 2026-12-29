@@ -21,6 +21,8 @@ export function trailLayerOf(
   world: WalkedWorld & { key: string },
   o: {
     store: Pick<WorldStore, 'loadTrails' | 'saveTrail'> | null;
+    /** What the trails are stored under: the world's key unless its roads have one of their own. */
+    on?: string;
     runner?: () => WalkRunner;
     /** The roads and the paths laid so far, where the paths are laid after the opening (WP-2.174b). */
     laid?: () => Alignments;
@@ -31,7 +33,12 @@ export function trailLayerOf(
   if (!graph.peakTrails?.count || !al || edits.deform || edits.residual) return null;
   const { store } = o;
   const shelf: TrailShelf | null = store && {
-    on: { world: key, alignment: al.version, wobble: al.wobble ?? false, water: al.water ?? 0 },
+    on: {
+      world: o.on ?? key,
+      alignment: al.version,
+      wobble: al.wobble ?? false,
+      water: al.water ?? 0,
+    },
     loadTrails: (keys) => store.loadTrails(keys),
     saveTrail: (record) => store.saveTrail(record),
   };

@@ -28,6 +28,8 @@ export class GpuTally {
   /** Those compiled beside its stages (`GpuContext.kernelSoon`), and the longest any took (ms). */
   kernels = 0;
   compileMs = 0;
+  /** Each of them that has a name, with its time (ms). */
+  readonly each: [string, number][] = [];
   /** The bare ground's: the wait for its kernels, its dispatches, tiles' worth of samples, all its time. */
   waitedMs = 0;
   bareCalls = 0;
@@ -101,9 +103,9 @@ export class GpuContext {
   /**
    * `kernel` without holding anything up: compiled beside the caller's thread and the device's other
    * work, so that a stage may ask for its kernel long before it needs it. Rejects where the kernel
-   * is refused.
+   * is refused. `name` lists it in the build's report.
    */
-  kernelSoon(code: string, entryPoint = 'main'): Promise<GPUComputePipeline> {
+  kernelSoon(code: string, entryPoint = 'main', name?: string): Promise<GPUComputePipeline> {
     const key = `${entryPoint}\n${code}`;
     const made = this.pipelines.get(key);
     if (made) return Promise.resolve(made);
@@ -115,7 +117,9 @@ export class GpuContext {
         .createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint } })
         .then((pipeline) => {
           this.tally.kernels++;
-          this.tally.compileMs = Math.max(this.tally.compileMs, performance.now() - t0);
+          const ms = performance.now() - t0;
+          this.tally.compileMs = Math.max(this.tally.compileMs, ms);
+          if (name) this.tally.each.push([name, ms]);
           // One the caller could not wait for is there already.
           const first = this.pipelines.get(key) ?? pipeline;
           this.pipelines.set(key, first);

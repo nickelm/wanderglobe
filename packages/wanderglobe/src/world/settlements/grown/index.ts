@@ -373,6 +373,7 @@ export function growSettlement(
     pack,
     kit,
     ground,
+    works: works.props,
     wet: (x, y) => patchWater(patch, x, y),
     rng: own,
   });

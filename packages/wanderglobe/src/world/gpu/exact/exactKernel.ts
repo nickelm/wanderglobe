@@ -98,6 +98,7 @@ export async function exactKernelSoon(
   gpu: GpuContext,
   code: string,
   entry = 'main',
+  name?: string,
 ): Promise<GPUComputePipeline> {
   await prepareExact(gpu);
   const state = ready.get(gpu)!;
@@ -105,7 +106,7 @@ export async function exactKernelSoon(
   const p = state.kernels.get(key);
   if (p) return p;
   const source = textFor(state, code, entry);
-  return keep(gpu, state, key, await gpu.kernelSoon(source.code, entry), source);
+  return keep(gpu, state, key, await gpu.kernelSoon(source.code, entry, name), source);
 }
 
 function keep(

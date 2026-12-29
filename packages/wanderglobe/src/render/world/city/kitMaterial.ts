@@ -5,13 +5,16 @@
  * merged or not.
  *
  * - **Vertex.** `position` (m, about the cell's origin, or the part frame), `kitNormal` (its w
- *   marks a pane: 0 none, about 0.5 a window, 1 a lantern), `kitColor` (the square root of the
+ *   marks a pane: 0 none, about 0.5 a window, 1 a lantern; under 0 what is inside, `PANE`), `kitColor` (the square root of the
  *   linear color, 8 bits; w the tint group of an instanced part), `kitUv` (m across the face and
  *   up it, over `UV_SPAN`) and `kitId` (painted material, the pane's share of the lighting level at
  *   which it lights, soot, moss; bytes over 255).
  * - **Color.** The tinted color times the painted material's tone (`materialTone`), darkened by
  *   soot, greened by moss where water stays, wet in rain and white on faces that look up where
  *   the ground is white (`KitWeather`).
+ * - **Inside** a house (`kitNormal`'s w under 0) neither rain nor snow lies, whatever the room's
+ *   light (roomLight.ts); embers, candles and lanterns there burn day and night, and a window seen
+ *   from the room shows the bright day, or, with the eye in the room, the world itself.
  * - **Panes** are warm by day: oiled hide in amber, with a little light from the room. After dusk
  *   those whose share lies under the settlement's lighting level glow.
  * - **Light.** The buildings' ramp (`RAMP.ground`), and the lit ground's light thrown back up on
@@ -83,6 +86,12 @@ export const KIT_LOOK = {
   glow: [1, 0.4, 0.1] as const,
   window: 0.7,
   lantern: 2,
+  /** A flame's light in a room, day and night, and the day in a window seen from there. */
+  flame: 0.8,
+  /** What is lit so, and the leading of a pane one looks out through (linear). */
+  fire: [0.95, 0.24, 0.015] as const,
+  lead: [0.02, 0.018, 0.016] as const,
+  day: 1.1,
   room: 0.16,
   /** The unlit panes' own light at night: dark, but not a hole. */
   ember: 0.012,
@@ -184,6 +193,14 @@ interface Surface {
   transmittance: V3;
 }
 
+/** 1 on a pane, inside or out, else 0. */
+const paneOf = (pane: F): F => step(0.4, abs(pane)) as F;
+/** 1 on what lies inside a house, where neither rain nor snow falls. */
+const insideOf = (pane: F): F => step(pane, -0.12) as F;
+
+/** 1 on a window seen from the room. */
+const withinOf = (pane: F): F => step(0.4, pane.negate()).mul(step(-0.75, pane)) as F;
+
 /** The lit surface of a built part. Call it in the fragment stage, in uniform control flow. */
 function shadeBuilt(
   L: PlanetLighting,
@@ -195,7 +212,7 @@ function shadeBuilt(
   const at = L.at(relative, s.normal);
   const up = at.up;
   const facing = dot(s.normal, up).toVar();
-  const isPane = step(0.25, s.pane).toVar();
+  const isPane = paneOf(s.pane).toVar();
   const seed = s.id.y;
   const spots = blotch(s.uv, seed).toVar();
   const tone = materialTone(s.id.x.mul(255) as F, s.uv);
@@ -252,9 +269,11 @@ function lightBuilt(
 ): V3 {
   const relative = positionWorld as unknown as V3;
   let albedo = painted;
+  const roofed = insideOf(s.pane).toVar();
+  const open = roofed.oneMinus();
   if (weather) {
-    albedo = weather.wet(albedo);
-    const lies = s.snow.mul(smoothstep(0.28, 0.55, facing.add(spots.mul(0.06))));
+    albedo = mix(albedo, weather.wet(albedo), open) as V3;
+    const lies = s.snow.mul(smoothstep(0.28, 0.55, facing.add(spots.mul(0.06)))).mul(open);
     albedo = mix(albedo, weather.snowColor, lies.mul(0.95).mul(float(1).sub(isPane))) as V3;
   }
   // The room's own light by day; at night the lit panes, and a trace in the others.
@@ -265,12 +284,30 @@ function lightBuilt(
   const strength = mix(float(KIT_LOOK.window), float(KIT_LOOK.lantern), lantern);
   const after = night.mul(mix(float(KIT_LOOK.ember), strength, lit));
   // Brighter in the pane's middle, where the hearth shows through.
-  const glow = vec3(...KIT_LOOK.glow)
-    .mul(s.color.mul(0.6).add(0.4))
-    .mul(after)
+  // In a room a flame burns at every hour, and a window lets the day in, not the hearth out.
+  const flame = step(s.pane, -0.75);
+  const glow = mix(
+    vec3(...KIT_LOOK.glow)
+      .mul(s.color.mul(0.6).add(0.4))
+      .mul(after.mul(open)),
+    vec3(...KIT_LOOK.fire).mul(KIT_LOOK.flame),
+    flame,
+  )
     .mul(share)
     .mul(isPane);
-  const behind = s.color.mul(at.sky).mul(KIT_LOOK.room).mul(isPane).mul(share);
+  const looking = roofed
+    .mul(isPane)
+    .mul(flame.oneMinus())
+    .mul(room?.eyeIn ?? float(0));
+  albedo = mix(albedo, vec3(...KIT_LOOK.lead), looking) as V3;
+  const day = roofed.mul(flame.oneMinus()).mul(looking.oneMinus());
+  const behind = mix(s.color, vec3(1), day.mul(0.5))
+    .mul(at.sky)
+    .mul(mix(float(KIT_LOOK.room), float(KIT_LOOK.day), day))
+    .mul(isPane)
+    .mul(flame.oneMinus())
+    .mul(looking.oneMinus())
+    .mul(share);
   const bounce = bounceOn(L, albedo, facing, up, relative, at);
   albedo = albedo.mul(mix(float(1), float(KIT_LOOK.dark), night.mul(isPane))) as V3;
   const lightOn = L.shadeDiffuse(albedo, s.normal, relative, at, RAMP.ground);
@@ -305,7 +342,7 @@ function shadeEarthen(
   const relative = positionWorld as unknown as V3;
   const up = normalize(L.planetPosition(relative)) as V3;
   const facing = dot(s.normal, up).toVar();
-  const isPane = step(0.25, s.pane).toVar();
+  const isPane = paneOf(s.pane).toVar();
   const spots = blotch(s.uv, s.id.y).toVar();
   const worn = earthSurface({ color: s.color, normal: s.normal, uv: s.uv, id: s.id, facing, ...e });
   const sooty = s.id.z.mul(smoothstep(-0.9, 0.5, spots.add(s.id.z.mul(1.4)).sub(0.7)));
@@ -390,6 +427,7 @@ export function shellMaterial(
   const vWear = earthen && (varying(attribute('kitWear', 'vec4'), 'vKitWear') as V4);
   m.colorNode = Fn(() => {
     applyBand(band, length(positionWorld) as F);
+    room?.lookOut(positionWorld as unknown as V3, withinOf(vNormal.w as F), vUv);
     const s: Surface = {
       color: vColor,
       normal: normalize(vNormal.xyz) as V3,
@@ -632,6 +670,7 @@ export function instanceMaterial(
       );
       return L.applyAerial(lit, air.inscatter, air.transmittance);
     }
+    room?.lookOut(positionWorld as unknown as V3, float(0) as F, vUv);
     const s: Surface = {
       color: vColor,
       normal,

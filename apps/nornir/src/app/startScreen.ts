@@ -35,6 +35,8 @@ export interface SaveSummary {
 export interface StartScreenEvents {
   /** Generate the world of this seed. */
   generate(seed: string): void;
+  /** The seed is about to be changed: another world may be asked for. */
+  seedTouched(): void;
   /** Walk from the spot last clicked on the map. */
   walk(): void;
   /** Walk from in front of a place, facing it. */
@@ -145,6 +147,7 @@ export class StartScreen {
     this.setSaves([]);
     const generate = () => events.generate(this.seedInput.value.trim() || '1');
     q<HTMLButtonElement>('.wg-generate').addEventListener('click', generate);
+    this.seedInput.addEventListener('focus', () => events.seedTouched());
     this.seedInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') generate();
     });

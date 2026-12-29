@@ -58,7 +58,11 @@ fn poolLobes(o: u32, p: vec2f, third: bool) -> f32 {
 
 // The shores' noise at p meters from a record's center: about -1 to 1, wavelength 'size' m.
 fn poolNoise(p: vec2f, size: f32, phase: f32) -> f32 {
-  return noise3(vec3f(p / size, phase), 512u) + 0.5 * noise3(vec3f(p * 2.3 / size, phase + 31.7), 512u);
+  var n = vec2f(0.0);
+  for (var k = 0; k < 2; k++) {
+    n[k] = noise3(select(vec3f(p / size, phase), vec3f(p * 2.3 / size, phase + 31.7), k == 1), 512u);
+  }
+  return n.x + 0.5 * n.y;
 }
 
 // 'clearOf' is 0 in a valley and 1 away from it: the forms' outskirts leave the valleys be.
@@ -194,10 +198,12 @@ ${
     if (s >= 230.0) { continue; }
     let edge = 1.0 - smoothstep(140.0, 230.0, s);
     let spread = 1.2 * (reach - 230.0);
-    var ground = ${anchor}(c);
-    for (var k = 0; k < 6; k++) {
+    // The center first, then six sides.
+    var ground = 1e30;
+    for (var k = -1; k < 6; k++) {
       let a = 0.0628 * phase + 1.0471976 * f32(k);
-      ground = min(ground, ${anchor}(normalize(c + spread / R * (cos(a) * e + sin(a) * n))));
+      let side = normalize(c + spread / R * (cos(a) * e + sin(a) * n));
+      ground = min(ground, ${anchor}(select(side, c, k < 0)));
     }
     let level = ground - ${w(PR.level)};
     let depth = ${w(PR.depth)};

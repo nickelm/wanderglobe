@@ -77,6 +77,11 @@ export interface RiverTerrainOptions extends Omit<WaterIndexOptions, 'drawn'> {
    * know); null, or without it, the plan is made here, in one call of many seconds.
    */
   elsewhere?: (input: WaterPlanInput, options: WaterIndexOptions) => Promise<FinishedWater | null>;
+  /**
+   * Does not wait for the kernel that draws the tiles: the caller does (`TileSynthesizer.ready`),
+   * before it asks for one.
+   */
+  soon?: boolean;
   /** Told of the synthesizer once the drawn ground is read: its GPU is free while the plan is made. */
   onGround?: (synth: TileSynthesizer) => void;
 }
@@ -105,7 +110,7 @@ export async function riverTerrain(
   make: (index: RiverIndex, water: 'planned' | undefined) => TileSynthesizer,
   options: RiverTerrainOptions = {},
 ): Promise<RiverTerrain> {
-  const { planned = true, kept, keep, elsewhere, onGround, ...rest } = options;
+  const { planned = true, kept, keep, elsewhere, onGround, soon, ...rest } = options;
   if (!planned) {
     const rivers = worldRivers(global, params, false);
     return { ...rivers, water: null, synth: make(rivers.index, undefined), drawn: null };
@@ -125,7 +130,7 @@ export async function riverTerrain(
   const input = waterInputOf(global, params, wanted);
   const made = (await elsewhere?.(input, wanted)) ?? undefined;
   const water = new WaterIndex(input, wanted, made);
-  await ready;
+  if (!soon) await ready;
   synth.plan(water, water.tiles);
   const version = waterVersion(rest.dams);
   return { index: water, tiles: water.tiles, version, water, synth, drawn };

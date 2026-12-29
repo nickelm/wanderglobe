@@ -221,10 +221,20 @@ It differs from the northern kit in this:
 - **Every wall bay is plain plaster.** Cracks, straw, streaks and brick showing through are the shader's (`src/render/world/city/earthMaterial.ts`), from tiles that `src/workers/earthKit.ts` bakes at run time, so no bay repeats a patch.
 - **The stair, roofs, court floor and a ruin's stumps** are drawn by the grammar (`composeTerraces.ts`, `composeRuin.ts`), not by parts.
 - **`defense` and `market` serve the towns** (WP-2.210): the town wall of rammed earth, which leans back, has two low ribs and a crown worn into waves, with round towers, an arched gate and a breach's melted end; a stall under cloth, a well, a cistern, a granary on short legs, a trough, a lamp, a notice board and the yard's wall with rounded ends. Where the north has a part for the same purpose, the part carries the north's id, so the plan's code asks for one name.
+- **`colors` holds the accents** (WP-2.225): what is painted or dyed takes `paint` and `cloth`, the town's own dyes. The guild's mast, banner and portal are the slot `leaf`, one red in every town, with three pale steps as its sign.
 - **`yard` holds what stands about**: the ladder and its sill, the open arch, the heap at a ruin's foot, a buttress, stacked fuel, a drying line, and the shade's bay and single post.
 
 | Module     | Part                      | Size (m)          | Triangles    |
 | ---------- | ------------------------- | ----------------- | ------------ |
+| `colors`   | door-surround             | 1.8 × 2.75 × 0.2  | 32/24/8      |
+| `colors`   | guild-banner              | 1.1 × 3.9 × 0.3   | 244/100/12   |
+| `colors`   | guild-mast                | 1.7 × 10 × 0.4    | 324/180/22   |
+| `colors`   | guild-portal              | 3.4 × 4.7 × 0.55  | 214/129/24   |
+| `colors`   | lane-cloth                | 4 × 0.7 × 2.4     | 344/120/8    |
+| `colors`   | pots-dyed                 | 1.3 × 0.95 × 0.7  | 390/162/48   |
+| `colors`   | rug-parapet               | 1.1 × 1.5 × 0.45  | 48/30/4      |
+| `colors`   | wall-band                 | 2.4 × 0.42 × 0.08 | 18/2/2       |
+| `colors`   | wall-banner               | 1 × 3.2 × 0.3     | 120/32/4     |
 | `court`    | bench-mud                 | 1.8 × 0.46 × 0.55 | 40/12/8      |
 | `court`    | court-wall-bay            | 2.4 × 2.1 × 0.36  | 80/20/6      |
 | `court`    | court-wall-post           | 0.52 × 2.3 × 0.52 | 110/35/12    |
