@@ -8691,7 +8691,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 ### D-1433 · 2026-12-29 · open · Where palms grow
 
-**Question** (WP-2.235). Where does the palm of the wet tropics' towns stand in the wild, and how many? **As built** (`placement/trees.ts`). By a warm sea, below 45 m and where the year's mean is over about 20 °C, up to three quarters of the trees in open land and at the forest's edge are palms. On other open ground of the wet tropics it is up to 30%, among the trees along rivers of hot country 25 to 60%, the drier the more. Savanna and dry shores have none, and the inside of a closed forest keeps its own crowns. No tree changes its place. **Recommendation.** Keep it and judge the amount in the browser.
+**Question** (WP-2.235). Where does the palm of the wet tropics' towns stand in the wild, and how many? **As built** (`placement/trees.ts`). By a warm sea, below 45 m and where the year's mean is over about 20 °C, up to three quarters of the trees in open land and at the forest's edge are palms. On other open ground of the wet tropics it is up to 30%, among the trees along rivers of hot country 25 to 60%, the drier the more. Savanna and dry shores have none, and the inside of a closed forest keeps its own crowns. On a warm beach itself, bare until now, palms stand in groves within about 250 m of the sea. No tree of today changes its place. **Recommendation.** Keep it and judge the amount in the browser.
 
 ### D-1434 · 2026-12-29 · open · A guild hall one sees from afar
 

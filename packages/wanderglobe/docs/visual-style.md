@@ -98,7 +98,7 @@ Trees are the defining element of the landscape and deserve the most care. They 
 | Conifer (fir, pine) | Boreal, temperate, mountains | The fir four tiers of drooping, rounded skirts with wavering rims on a short, flared trunk; the pine an umbrella of four flattened lumps on a tall, bent trunk with a limb | 260–340 |
 | Broadleaf, oak | Temperate, savanna edges | Five or six overlapping round lumps on a thick, flared, bent trunk; the oak broader, with a low limb | 280–390 |
 | Birch, poplar | Temperate, river banks | The birch four lumps up a pale, slender, bent trunk; the poplar four lumps stacked into a column | 200–220 |
-| Palm (WP-2.235) | Warm shores, wet tropics, rivers of hot country | A thin bent trunk of rings, about 12 m, under arched fronds | 324 |
+| Palm (WP-2.235) | Warm shores, in groves on the sand and along the forest's edge; wet tropics; rivers of hot country | A thin bent trunk of rings, about 12 m, under arched fronds | 324 |
 | Acacia | Savanna | Four flattened lumps in a flat, wide canopy on a forked trunk | 200 |
 | Shrub | All | Three low lumps | 80 |
 | Dead | Arid land, tundra, fire scars | Flared trunk with three bent limbs | 100 |

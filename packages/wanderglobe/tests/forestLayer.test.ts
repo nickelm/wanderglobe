@@ -190,6 +190,21 @@ describe('tree placement', () => {
     expect(share(grown(26, 200, wet, 0.4))).toBeLessThan(0.02);
   });
 
+  it('grows groves of palms on the bare sand of a warm beach, near the sea alone (WP-2.235)', () => {
+    /** Bare ground at `h` m, with the fixture's sea over the tile's western half or none. */
+    const beach = (t0: number, h: number, sea: boolean) => {
+      const bare = data(k7, 0, Biome.TropicalRainforest, () => h);
+      if (!sea) bare.height.fill(h);
+      return placeTrees(t, bare, opts, 1, climateOf(t0));
+    };
+    const palms = beach(26, 6, true);
+    expect(count(palms, 'tree-palm')).toBeGreaterThan(20);
+    expect(count(palms)).toBe(count(palms, 'tree-palm'));
+    expect(count(beach(26, 6, false))).toBe(0);
+    expect(count(beach(12, 6, true))).toBe(0);
+    expect(count(beach(26, 40, true))).toBe(0);
+  });
+
   it('stands each forest tree with its top at the canopy height of its stand, the trees shortened toward the treeline (WP-2.60, D-302)', () => {
     const p = placeTrees(t, data(k7, 1), opts, 1983, climateOf(0));
     const seed = canopySeed(1983);
