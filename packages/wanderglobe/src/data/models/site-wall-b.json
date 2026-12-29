@@ -47,9 +47,8 @@
     {
       "type": "blob",
       "group": "rubble",
-      "center": [-0.3, -0.75, 1.2],
-      "radius": [0.12, 0.16, 0.5],
-      "half": true,
+      "center": [-0.3, -0.88, 1.2],
+      "radius": [0.12, 0.24, 0.5],
       "jitter": 0.22,
       "seed": 5,
       "detail": 0
@@ -57,9 +56,8 @@
     {
       "type": "blob",
       "group": "rubble",
-      "center": [-0.12, -0.75, 1.45],
-      "radius": [0.06, 0.09, 0.35],
-      "half": true,
+      "center": [-0.12, -0.88, 1.45],
+      "radius": [0.06, 0.17, 0.35],
       "jitter": 0.22,
       "seed": 6,
       "detail": 0
