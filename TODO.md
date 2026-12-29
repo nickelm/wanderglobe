@@ -238,6 +238,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
+- [ ] **D-1397 to D-1400** the style regions (WP-2.211): how they form and raised timber as the next kit, dusty ground in wet country, fields and names that follow the region. Recommended: as built; fields at the next generator version, names by a small export of the contract.
 - [ ] **D-1374, D-1382** five or eight in a group, and frontier zones with keeps: decided once two groups fight on the proving ground and the cost is measured (P-072).
 - [ ] **`design.md` for P-072**: the new text, to be offered to Niklas for approval.
 - [x] **D-1170 to D-1189** the grown settlements' choices. Decided 2026-12-26 with the sign-off of WP-2.190 and WP-2.207: as built.
