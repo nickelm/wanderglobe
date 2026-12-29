@@ -58,7 +58,11 @@ const eager = (tasks: readonly LinkTask[]): Promise<Alignments> =>
       t.network === NETWORK.Road ? alignOn(t, tiles) : lay(t, tiles),
   } as AlignmentBuildOptions);
 
-function layer(more: Partial<PathLayerOptions> = {}) {
+/** `held`: what a path's planning waits for besides, or nothing. */
+function layer(
+  more: Partial<PathLayerOptions> = {},
+  held: (id: number) => Promise<void> | null = () => null,
+) {
   const laid: number[] = [];
   const pools: { size: number; over: boolean }[] = [];
   let running = 0;
@@ -77,6 +81,7 @@ function layer(more: Partial<PathLayerOptions> = {}) {
           most.now = Math.max(most.now, ++running);
           // Paths end in no order.
           await new Promise((r) => setTimeout(r, (task.id * 5) % 7));
+          await held(task.id);
           running--;
           if (pool.over) throw new Error('its workers are gone');
           return planLink(task, tileHeightSampler(new Map(tiles)).height, R);
@@ -124,7 +129,10 @@ describe('the paths laid after the opening', () => {
     const first = (l: typeof west) => l.laid.slice(0, 3).join();
     expect(new Set([plain, middle].map(first)).size).toBe(2);
     expect(middle.laid.indexOf(6 + ROADS)).toBeLessThan(3);
-    expect(west.laid.at(-1)).toBeGreaterThan(ROADS + 8);
+    // Six lanes end in no order, so the row's near half is only on the whole before its far one.
+    const half = (from: number) =>
+      pathIds.slice(from, from + 6).reduce((sum, id) => sum + west.laid.indexOf(id), 0);
+    expect(half(0)).toBeLessThan(half(6));
   });
 
   it('take no tile while the ground of the walk is missing, but for what is waited for', async () => {
@@ -215,17 +223,24 @@ const world = (key: string, alignments?: Alignments) =>
 
 describe('what is waited for', () => {
   it('goes before all others, with every worker, and the rest at the pace there is', async () => {
-    const { paths, laid, pools, most } = layer();
+    const far = TASKS.slice(ROADS).filter((t) => taskOff(t, by(8), R) > 60 * KM);
+    expect(far.length).toBeGreaterThan(2);
+    // No far path ends until the near ones are there: were one of those to wait for it, or its lanes
+    // to be taken, `near` would not end.
+    let free = () => {};
+    const gate = new Promise<void>((r) => (free = r));
+    const { paths, laid, pools, most } = layer({}, (id) =>
+      far.some((t) => t.id === id) ? gate : null,
+    );
     paths.pace = 1;
     const near = paths.near(by(8))!;
     expect(await near).toBe(true);
+    expect(laid.filter((id) => far.some((t) => t.id === id))).toEqual([]);
+    free();
     const place = laid.length;
     // All that may cross the nine tiles there; whatever was under way before may be among them.
     expect(laid).toContain(8 + ROADS);
     expect(paths.near(by(8))).toBeNull();
-    const far = TASKS.slice(ROADS).filter((t) => taskOff(t, by(8), R) > 60 * KM);
-    expect(far.length).toBeGreaterThan(2);
-    expect(laid.filter((id) => far.some((t) => t.id === id)).length).toBeLessThanOrEqual(2);
     expect(place).toBeLessThan(12);
     expect(pools.some((p) => p.size === 3)).toBe(true);
     expect(most.now).toBeGreaterThan(2);
@@ -233,6 +248,20 @@ describe('what is waited for', () => {
     expect(pools.at(-1)!.size).toBe(1);
     // No worker is left behind.
     expect(pools.every((p) => p.over)).toBe(true);
+  });
+
+  it('goes before nearer ones too, where it is asked for by itself', async () => {
+    const last = TASKS.at(-1)!.id;
+    let free = () => {};
+    const gate = new Promise<void>((r) => (free = r));
+    const { paths, laid } = layer({}, (id) => (id === last ? null : gate));
+    paths.center(by(0));
+    paths.pace = 1;
+    // Were the lanes given to the nearest first, all would wait for the gate.
+    expect(await paths.lay([TASKS.at(-1)!])).toBe(true);
+    expect(laid).toEqual([last]);
+    free();
+    expect(bytes(await finish(paths))).toEqual(await usual);
   });
 
   it('is laid at a pace of none too, and nothing else then', async () => {
