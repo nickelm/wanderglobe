@@ -410,10 +410,10 @@ export const ECHOES: Readonly<Partial<Record<PaletteId, Readonly<Partial<Record<
   english: {
     stone: 'stenn', marsh: 'marrow', old: 'eld', ford: 'warT', river: 'strame', stream: 'brukk burren', lake: 'meer',
     sea: 'say', bay: 'kuvv', harbor: 'havven', island: 'eyot', mountain: 'torr', hill: 'hollin doon', ridge: 'rigg',
-    valley: 'koom denn', plain: 'wolden', forest: 'wudden wald', grove: 'holt Saw', field: 'akker', meadow: 'lee lay',
-    cape: 'nase', cave: 'hollow', home: 'hem', farm: 'kroff', village: 'wurT Tarp', town: 'burra tun', hall: 'hallen',
-    fort: 'burrow', tower: 'towen', wall: 'wale', bridge: 'brigg', road: 'strait way', new: 'neww', high: 'hea',
-    red: 'rudd', white: 'whin', black: 'blakk', cold: 'keld', winter: 'winner', iron: 'irren', wolf: 'wulver',
-    king: 'kinn', oak: 'akken', watch: 'ward', snow: 'snaw', storm: 'sturrem',
+    valley: 'koom denn', plain: 'wolden', forest: 'wuddan wald', grove: 'holt Saw', field: 'akker', meadow: 'lee lay',
+    cape: 'nase', cave: 'hollow', home: 'hem', farm: 'kroff', village: 'wurT Tarp', town: 'burra tun', hall: 'hallan',
+    fort: 'burrow', tower: 'towern', wall: 'wale', bridge: 'brigg', road: 'strait way', new: 'neww', high: 'hea',
+    red: 'rudd', white: 'whin', black: 'blakk', cold: 'keld', winter: 'wintren', iron: 'irren', wolf: 'wulver',
+    king: 'kinn', oak: 'akkern', watch: 'ward', snow: 'snaw', storm: 'sturrem',
   },
 }; // prettier-ignore

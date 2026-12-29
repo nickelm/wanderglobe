@@ -63,13 +63,18 @@ describe('gear named from the history', () => {
 
   it.each(record.cultures.map((c) => c.id))('speaks of what was, for culture %i', (culture) => {
     const names = historyNameSource(record, culture);
+    const line = new Set<number>();
+    for (let c = culture; c >= 0; c = record.cultures[c].parent) line.add(c);
+    const hasTown = record.settlements.some((s) => line.has(s.culture) && s.peak >= 1000);
     const seen = { rare: new Set<string>(), epic: new Set<string>(), legendary: new Set<string>() };
     for (let i = 0; i < 40; i++) {
       const r = rng(5, 'gear-test').fork(`${culture}/${i}`);
       const rare = itemName(r, piece('rare'), names);
       const epic = itemName(r, piece('epic'), names);
       const legendary = itemName(r, piece('legendary'), names);
-      expect(towns, rare).toContain(rare.split(' of ').slice(1).join(' of '));
+      // A people that never had a town of any size names its blades after its great.
+      const after = rare.split(' of ').slice(1).join(' of ');
+      expect(towns.has(after) || (!hasTown && persons.has(after)), rare).toBe(true);
       expect(persons, epic).toContain(epic.split('’')[0]);
       expect(heirlooms, legendary).toContain(legendary.split(',')[0]);
       expect(rare + epic + legendary).not.toMatch(/[{}?]|undefined/);

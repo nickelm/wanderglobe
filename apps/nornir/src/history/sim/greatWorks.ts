@@ -636,7 +636,10 @@ function border(
   }
   if (path.length < 2 || length < 12) return null;
   return {
-    points: path.map((p) => p.at),
+    // Two stretches of a border may have the same middle, to the last figure.
+    points: path
+      .map((p) => p.at)
+      .filter((at, k, all) => k === 0 || at.some((x, j) => x !== all[k - 1][j])),
     bars: path.map((p) => p.bar),
     km: length,
     middle: path[path.length >> 1].at,

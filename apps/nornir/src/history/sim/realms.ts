@@ -260,6 +260,7 @@ export function surveyRealm(sim: Sim, live: LiveRealm): void {
 /** Chiefs come up where people live close and nobody rules, sooner beside another realm. */
 export function raiseChiefs(sim: Sim): void {
   const r = sim.rng('chiefs');
+  const late = ramp(sim.year, sim.end - GATHER.from, sim.end - GATHER.full);
   for (let i = 0; i < sim.land.count; i++) {
     if (sim.owner[i] >= 0 || sim.people[i] < REALM_TUNING.people || sim.culture[i] < 0) continue;
     const seat = sim.courtIn(i);
@@ -270,6 +271,7 @@ export function raiseChiefs(sim: Sim): void {
       ramp(sim.people[i], 200, 1200) *
       (beside ? 0.7 : 1) *
       ramp(sim.year, 0, 250) *
+      (1 + (sim.baseIn(i) ? GATHER.chiefs * late : 0)) *
       (1 - sim.corruption[i]);
     if (!r.chance(chance)) continue;
     const regions = [i];
@@ -788,9 +790,10 @@ export function surveyBorders(sim: Sim): void {
 /**
  * With three realms at each other's throats, no free land between them is left alone for long: in the
  * last centuries states take in what is left of their own peoples, sooner and farther out than before
- * (P-073). Years before the present in which it begins, and is at its height; and how much farther.
+ * (P-073). Years before the present in which it begins, and is at its height;
+ * how much farther; and how much sooner such lands find a chief of their own.
  */
-const GATHER = { from: 450, full: 200, reach: 0.7 } as const;
+const GATHER = { from: 450, full: 200, reach: 0.7, chiefs: 5 } as const;
 
 /** Unclaimed land beside a realm comes under it, as far as its capital can rule. */
 export function spreadRealms(sim: Sim): void {

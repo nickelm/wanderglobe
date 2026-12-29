@@ -18,6 +18,7 @@ import {
   settlementStateAt,
   sizeOf,
 } from '../../history/record/timeline';
+import { kindsOf } from '../../history/record/kinds';
 import type {
   CaveUse,
   Cause,
@@ -1581,13 +1582,14 @@ export class Panel {
     return [
       this.header(
         `faction/${id}`,
-        'Faction of the present',
+        f.base ? 'Realm of the present' : 'Neutral lands of the present',
         `as of ${model.end}`,
         factionFill(id, this.hooks.dark()),
       ),
       f.text ? h('p', {}, this.sentence(f.text, model.end)) : null,
       this.facts([
-        ['Patron shard', this.link(`shard/${f.shard}`)],
+        ['Peoples', f.base ? kindsOf(f.base).join(', ') : null],
+        ['Holiest place', this.link(`shard/${f.shard}`)],
         [
           'Also holds',
           f.shards.length > 0 &&

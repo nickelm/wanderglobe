@@ -163,12 +163,13 @@ export function foundPeoples(sim: Sim, homes: Homes): void {
     const feeds = under.feeds(i, ground.capacity[i], wayOf(kind));
     if (feeds < 400 || !under.suits(i, kind)) return 0;
     // Where their children can go: districts beside it, and beside those, that such a people can live in.
-    const beside = new Set(land.naturalWays[i].filter((w) => !w.bySea).map((w) => w.to));
-    for (const j of [...beside])
-      for (const w of land.naturalWays[j]) if (!w.bySea) beside.add(w.to);
+    const beside = new Set(ground.ways[i].filter((w) => !w.bySea).map((w) => w.to));
+    for (const j of [...beside]) for (const w of ground.ways[j]) if (!w.bySea) beside.add(w.to);
     let room = 0;
     for (const j of beside) if (j !== i && cradles.at[j] === cradles.at[i] && under.suits(j, kind)) room++; // prettier-ignore
-    return feeds * fits[i][wayOf(kind)] ** 2 * ramp(room, 1, 9);
+    const fit = fits[i][wayOf(kind)];
+    // On an islet of one district somebody lives all the same.
+    return feeds * fit * fit * (0.02 + 0.98 * ramp(room, 1, 9));
   };
   const settleIn = (
     o: { home: number; people: PeopleKind; base: Base | null },
@@ -250,7 +251,7 @@ function mainlands(sim: Sim, share: number): boolean[] {
     let sum = 0;
     for (const x of piece) {
       sum += ground.capacity[x];
-      for (const w of land.naturalWays[x])
+      for (const w of ground.ways[x])
         if (!w.bySea && !seen[w.to] && cradle[w.to] === cradle[i]) {
           seen[w.to] = 1;
           piece.push(w.to);

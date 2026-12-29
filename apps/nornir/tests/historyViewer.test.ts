@@ -260,8 +260,9 @@ describe('the colors', () => {
   });
 
   it('tell the factions apart', () => {
+    // Three realms, and three neutral sides at most.
     for (const dark of [false, true])
-      for (let i = 0; i < 5; i++)
+      for (let i = 0; i < 6; i++)
         for (let j = 0; j < i; j++) {
           const [a, b] = [toLab(factionFill(i, dark)), toLab(factionFill(j, dark))];
           expect(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])).toBeGreaterThan(0.12);
