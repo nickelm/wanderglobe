@@ -605,6 +605,8 @@ async function main(): Promise<void> {
   // The character, its figure and the cameras follow the tide the world queries answer with.
   walker.seaAt = (d) => walk.seaAt(d);
   globe.tideSurface = (d) => walk.tideSurface(d);
+  // A swimmer rides the drawn waves; the water that carries the body is flat.
+  if (waterSurface) walker.waveAt = (d) => waterSurface.ride(d, walker.body.swimming);
   /** Where the ground troubles the walk, in development builds (D-715). */
   let trouble: TroubleLog | null = null;
   const figure = new WalkerFigure(globe.lighting, globe.actorLight);
@@ -2114,6 +2116,19 @@ async function main(): Promise<void> {
     document.body.classList.add('wg-debug');
     if (viewParams.mode === 'map' && narrowWindow()) gui.gui.close();
   }
+  let waterTold = '';
+  let waterAsked = 0;
+  /** The water's state in the panel once a second, and in the console when its mirror's changes. */
+  const reportWater = (water: NonNullable<typeof waterSurface>) => {
+    const now = performance.now();
+    if (now - waterAsked < 1000) return;
+    waterAsked = now;
+    gui.status.water = water.report();
+    const mirror = `${/no mirror: [^;]*/.exec(gui.status.water)?.[0]}/${globe.volumetrics.quality}`;
+    if (mirror === waterTold) return;
+    waterTold = mirror;
+    console.info(`Water: ${gui.status.water}`);
+  };
   const overlay = new FrameTimeOverlay();
   runComputeSmokeTest(renderer)
     .then((ok) => (gui.status.compute = ok ? 'ok' : 'WRONG RESULT'))
@@ -2481,6 +2496,7 @@ async function main(): Promise<void> {
         globe.beforeDraw = (eye) => {
           figures(eye);
           waterSurface.update(eye);
+          if (dev) reportWater(waterSurface);
         };
       } else {
         // No surface of its own over the painted sea: the paint follows the tide, as the walk does.

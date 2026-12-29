@@ -186,7 +186,7 @@ describe('a sheet built from a cut of the world', () => {
     for (const level of [9, 10, 11]) {
       const k = tileForDirection(places['a river’s mouth']!, level);
       const under = tilesUnder(k, N).map((o) => w.tile(dataTileFor(o)));
-      expect(mayHaveWaves(k, under)).toBe(true);
+      expect(mayHaveWaves(under)).toBe(true);
       const a = here(k, input, waves.tile(k))!;
       same(a, there(k, shop, input, waves)!, `waves ${level}`);
       const strongest = a.attributes.waves.reduce(
@@ -195,8 +195,7 @@ describe('a sheet built from a cut of the world', () => {
       );
       expect(strongest, `${level}`).toBeGreaterThan(0.05);
     }
-    // None from afar, nor inland.
-    expect(mayHaveWaves(tileForDirection(places['a river’s mouth']!, 8), [])).toBe(false);
+    // None inland.
     const lake = tileForDirection(places['a lake']!, 10);
     expect(cutSheet(lake, N, input, w.opts, terrain(), 1, waves)!.cut.waves).toBeNull();
   }, 60_000);

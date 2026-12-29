@@ -26,6 +26,11 @@ import {
 } from '../src/render/world/water/surface/ripples';
 import { SHEET } from '../src/render/world/water/surface/sheetMesh';
 import { SHORE_FIELD, shoreFields, WaveReach } from '../src/render/world/water/surface/shoreField';
+import { swellShare, swellStrength } from '../src/render/world/water/surface/swell';
+import { SheetReader } from '../src/render/world/water/surface/waveLift';
+import { havensOf } from '../src/render/world/infra/infraScene';
+import { SETTLEMENT_PILES, SETTLEMENT_PORT } from '../src/world/graph/graph';
+import { samplePoint, SAMPLE_RADIUS } from './helpers/channels';
 import { at as tileOver, buildOnCoast } from './waterSheets';
 
 const R = 500_000;
@@ -215,6 +220,101 @@ describe('the shore the waves come in on', () => {
     expect(a[1]).toBeCloseTo(b[0]!, 6);
     expect(c[0]).toBeCloseTo(b[0]!, 6);
     expect(c[1]).toBeCloseTo((b[0]! + b[1]!) / 2, 5);
+  });
+});
+
+describe('calm water round harbors and villages on piles', () => {
+  const middle = cubeFaceUvToDirection(4, 0.5, 0.5);
+  const off = (m: number) =>
+    new Vec3d(middle.x + m / R, middle.y, middle.z).normalize() as Readonly<Vec3d>;
+  const flags = (f: number, people: number) =>
+    havensOf({
+      settlements: {
+        points: Float64Array.of(middle.x, middle.y, middle.z),
+        population: Float32Array.of(people),
+        flags: Uint8Array.of(f),
+      },
+    } as unknown as Parameters<typeof havensOf>[0]);
+
+  it('is kept for ports and pile villages alone, past their jetties', () => {
+    expect(flags(0, 5000)).toHaveLength(0);
+    expect(flags(SETTLEMENT_PILES, 90)[0]!.radius).toBeGreaterThanOrEqual(640);
+    const [town] = flags(SETTLEMENT_PORT, 5000);
+    // A quay within 1.35 built-up radii and a jetty of 84 m.
+    expect(town!.radius).toBeGreaterThan(1.35 * 10 * Math.sqrt(5000) + 84);
+  });
+
+  it('has no waves whatever the coast, wind or level of the tile, and no edge', () => {
+    const sea = { heightAt: () => -20 };
+    const haven = flags(SETTLEMENT_PILES, 90);
+    const { radius } = haven[0]!;
+    const reach = new WaveReach(sea, R, haven);
+    const open = new WaveReach(sea, R);
+    for (const level of [9, 10, 11, 12]) {
+      const n = 2 ** level;
+      const cell = ((Math.PI / 2) * R) / n;
+      const m = Math.sqrt(reach.tile({ face: 4, level, x: n / 2, y: n / 2 }).length) - 1;
+      expect(cell / m).toBeLessThan(400);
+      // From the middle out along u: what lies between two corners is the mean of theirs.
+      for (let x = 0; x * cell < radius; x++) {
+        const s = reach.tile({ face: 4, level, x: n / 2 + x, y: n / 2 });
+        for (let i = 0; i <= m; i++)
+          if ((x + (i - 1) / m) * cell < radius) expect(s[i], `${level} ${x} ${i}`).toBe(0);
+      }
+    }
+    let was = 0;
+    for (let d = 0; d < 4000; d += 50) {
+      const share = reach.openTo(off(d));
+      expect(share).toBeGreaterThanOrEqual(was);
+      expect(share - was).toBeLessThan(0.08);
+      was = share;
+    }
+    expect(was).toBe(1);
+    expect(reach.heightOf(off(5000))).toBe(open.heightOf(off(5000)));
+  });
+});
+
+describe('what floats on the drawn waves', () => {
+  const S = SAMPLE_RADIUS;
+  const moment = { clock: 12, tide: 0, wind: 14, waves: 1 };
+  /** The lift at a place of the sample, meters east and north of its origin. */
+  const lifts = (x: number, y: number, level: number, strength = 4, o = {}) => {
+    const k = tileOver(x, y, level);
+    const sheet = buildOnCoast(k, strength)!;
+    const reader = new SheetReader(sheet, 64);
+    return (e: number, clock = moment.clock) =>
+      reader.liftAt(samplePoint(x + e, y), S, { ...moment, ...o, clock }, 0);
+  };
+
+  it('goes smoothly up and down on them, and stands never under the flat water', () => {
+    // The sample's sea falls by 0.004 m/m: 13 m deep here, where the sheet's squares are wide.
+    const at = lifts(6000, -2500, 12);
+    let [lo, hi, was] = [Infinity, -Infinity, at(0, 0)!];
+    for (let t = 0.05; t < 60; t += 0.05) {
+      const h = at(0, t)!;
+      expect(Math.abs(h - was)).toBeLessThan(0.1);
+      was = h;
+      lo = Math.min(lo, h);
+      hi = Math.max(hi, h);
+    }
+    expect(lo).toBeGreaterThanOrEqual(0);
+    expect(hi - lo).toBeGreaterThan(2.4);
+    expect(hi - lo).toBeLessThan(4.2);
+  });
+
+  it('has none in sheltered water, nor with the waves off, nor off the sheet', () => {
+    expect(lifts(3400, -2500, 12, 0.05)(0)).toBeLessThan(0.02);
+    expect(lifts(3400, -2500, 12, 4, { waves: 0 })(0)).toBe(0);
+    expect(lifts(3400, -2500, 12)(5000)).toBeNull();
+  });
+
+  it('grows with the wind without moving the pattern', () => {
+    expect(swellStrength(5, 14)).toBeGreaterThan(2 * swellStrength(5, 3));
+    expect(swellShare(5, 100)).toBeGreaterThan(0);
+    const [calm, windy] = [3, 14].map((wind) => lifts(3700, -2500, 12, 4, { wind }));
+    const ratio = windy!(0)! / calm!(0)!;
+    for (let e = 0; e < 30; e += 3)
+      if (calm!(e)! > 0.02) expect(windy!(e)! / calm!(e)!).toBeCloseTo(ratio, 6);
   });
 });
 

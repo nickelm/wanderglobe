@@ -24,12 +24,15 @@ import {
   strokeBytes,
   STROKES,
 } from '../src/render/world/water/surface/brushTexture';
+import { BRUSHWORK } from '../src/render/world/water/surface/sheetMaterial';
 import {
-  BRUSHWORK,
   SWELL_HEIGHT,
   SWELLS,
   swellAt,
-} from '../src/render/world/water/surface/sheetMaterial';
+  swellShare,
+  swellStrength,
+  swellWave,
+} from '../src/render/world/water/surface/swell';
 import {
   buildSheet,
   drapeFaces,
@@ -552,18 +555,42 @@ describe('the water’s surface', () => {
     for (const w of SWELLS) expect(w.n.every(Number.isInteger)).toBe(true);
   });
 
-  it('lifts the sea by at most 0.4 m of swell, never under its level', () => {
+  it('lifts the sea by a natural swell, more in a wind, and never under its level', () => {
     let hi = -Infinity;
     let lo = Infinity;
+    let [sum, square] = [0, 0];
     for (let k = 0; k < 20000; k++) {
       const h = swellAt((k * 7.3) % 4096, (k * 3.1) % 4096, k * 0.37);
       hi = Math.max(hi, h);
       lo = Math.min(lo, h);
+      sum += h / 20000;
+      square += (h * h) / 20000;
     }
-    expect(SWELL_HEIGHT).toBeLessThanOrEqual(0.2);
-    expect(hi).toBeLessThanOrEqual(0.4);
-    expect(hi).toBeGreaterThan(0.25);
     expect(lo).toBeGreaterThanOrEqual(0);
+    expect(hi).toBeLessThanOrEqual(2 * SWELL_HEIGHT);
+    // The usual height from trough to crest: four times the spread.
+    const usual = 4 * Math.sqrt(square - sum * sum);
+    const calm = swellStrength(5, 0);
+    const storm = swellStrength(5, 20);
+    expect(calm).toBe(1);
+    expect(usual * calm).toBeGreaterThan(1);
+    expect(usual * calm).toBeLessThan(1.5);
+    expect(usual * storm).toBeGreaterThan(2.6);
+    expect(usual * storm).toBeLessThan(3.6);
+    // Each wave's own steepness, and that of all together where they meet.
+    for (const w of SWELLS) {
+      const { length } = swellWave(w);
+      expect(length).toBeGreaterThan(59);
+      expect(length).toBeLessThan(201);
+      expect((2 * w.height * storm) / length).toBeLessThan(1 / 25);
+    }
+    // Sheltered water has hardly any, and shallow water none.
+    expect(swellStrength(0.4, 20)).toBeLessThan(0.05);
+    expect(swellShare(1.4, 500)).toBe(0);
+    expect(swellShare(30, 30)).toBe(0);
+    expect(swellShare(30, 200)).toBe(1);
+    // Far from the eye only its shading is left.
+    expect(swellAt(100, 200, 3, 1200)).toBe(0);
   });
 
   it('finds a wide river whose line passes far from a tile', () => {
