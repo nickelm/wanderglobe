@@ -223,6 +223,9 @@ export function stageTown(rows = 5, length = 190, fence = 'fence-wattle'): Grown
   return planOfParts({ houses, props, streets, lanterns, hearths });
 }
 
+/** Where the middle of a pack's one street runs (y at x, m). */
+const STREET_WIND = (x: number) => 1.6 * Math.sin(x / 31);
+
 /**
  * One street of a pack's houses, every type of it once or more, at the sizes its rules ask for:
  * for a pack that no town uses yet. Homes and shops are repeated between the great houses.
@@ -240,7 +243,9 @@ export function stageStreet(id: string, surface: GrownStreet['surface'] = 'dirt'
   const houses: House[] = [];
   const lanterns: number[] = [];
   const HALF = 2.6;
-  const wind = (x: number) => 1.6 * Math.sin(x / 31);
+  const wind = STREET_WIND;
+  // A house on posts keeps room for the stair before it, and has air between it and the next.
+  const [back, gap] = pack.damp ? [2.7, 1.9] : [0.5, 0.5];
   rows.forEach((row, k) => {
     const side = k ? -1 : 1;
     let x = -86;
@@ -248,7 +253,7 @@ export function stageStreet(id: string, surface: GrownStreet['surface'] = 'dirt'
       const i = houses.length;
       const h = sampleHouse(pack, type, 11 + i, { wealth: 0.2 + 0.75 * hash01(i, 3) });
       x += h.halfLength;
-      const y = wind(x) + side * (HALF + 0.5 + h.halfWidth);
+      const y = wind(x) + side * (HALF + back + h.halfWidth);
       const front = roll(x, y - side * h.halfWidth);
       const plinth = pack.houses[type]!.plinth;
       Object.assign(h, { id: `stage/building/${i}`, plot: i, x, y, angle: side > 0 ? 0 : Math.PI });
@@ -258,8 +263,10 @@ export function stageStreet(id: string, surface: GrownStreet['surface'] = 'dirt'
       );
       h.lowZ = Math.min(front, ...corners);
       houses.push(h);
-      if (i % 3 === 0) lanterns.push(x, y - side * (h.halfWidth + 0.4), h.floorZ + 2.2);
-      x += h.halfLength + 0.5 + 0.9 * hash01(i, 2);
+      // Before the wall, or under the eave of a veranda.
+      const off = pack.damp ? -0.9 : 0.4;
+      if (i % 3 === 0) lanterns.push(x, y - side * (h.halfWidth + off), h.floorZ + 2.2);
+      x += h.halfLength + gap + 0.9 * hash01(i, 2);
     }
   });
   // Behind the second row: two fallen houses, a poor one with an open court and three in one row.
@@ -269,7 +276,8 @@ export function stageStreet(id: string, surface: GrownStreet['surface'] = 'dirt'
     const y = BEHIND + h.halfWidth;
     const z = roll(x, BEHIND);
     const own = { id: `stage/building/${i}`, plot: i, x: x + h.halfLength, y, angle: 0 };
-    houses.push({ ...h, ...own, floorZ: z + 0.3, frontZ: z, lowZ: Math.min(z, roll(x, y)) });
+    const up = pack.damp ? pack.houses[type]!.plinth : 0.3;
+    houses.push({ ...h, ...own, floorZ: z + up, frontZ: z, lowZ: Math.min(z, roll(x, y)) });
     return x + 2 * h.halfLength;
   };
   let next = apart('farmhouse', 20, 5, { state: 'ruined' }) + 4;
@@ -292,7 +300,24 @@ export function stageStreet(id: string, surface: GrownStreet['surface'] = 'dirt'
   }
   const points: number[] = [];
   for (let x = -96; x <= 96; x += 6) points.push(x, wind(x));
+  if (pack.damp) return planOfParts({ houses, lanterns, props: palms(houses), streets: [] }, id);
   return planOfParts({ houses, lanterns, streets: [{ points, halfWidth: HALF, surface }] }, id);
+}
+
+/** The trees that stand round a village in the wet tropics: behind its houses and between them. */
+function palms(houses: readonly House[]): Prop[] {
+  const out: Prop[] = [];
+  for (let i = 0; i < 150; i++) {
+    const x = -115 + 230 * hash01(i, 101);
+    const y = -62 + 124 * hash01(i, 103);
+    const clear = houses.every(
+      (h) => Math.abs(h.x - x) > h.halfLength + 2.2 || Math.abs(h.y - y) > h.halfWidth + 2.6,
+    );
+    if (!clear || Math.abs(y - STREET_WIND(x)) < 9) continue;
+    const kind = hash01(i, 107) < 0.62 ? 'tree:palm-green' : 'tree:broadleaf';
+    out.push(prop(kind, x, y, i, i, 0.75 + 0.5 * hash01(i, 109)));
+  }
+  return out;
 }
 
 /** How far south of the first plan a second one lies (m): a whole wave of `roll`. */
@@ -356,8 +381,8 @@ export class KitStage {
     post = true,
     /** The ground's height over the sphere (m) at (x, y). */
     private readonly ground: (x: number, y: number) => number = roll,
-    /** What the plain is covered with: grass, or bare earth. */
-    private readonly cover: 'leaf' | 'earth' = 'leaf',
+    /** What the plain is covered with: grass, bare earth, or grass with a trodden street in it. */
+    private readonly cover: 'leaf' | 'earth' | 'damp' = 'leaf',
     /** Texels a side of the earthen surfaces' textures. */
     earthTexels = 512,
   ) {
@@ -500,7 +525,9 @@ export class KitStage {
     const spot = { x: 0, y: 0, half: 3000, z: this.level, frame: this.frame };
     const out = new PlanMesh(spot);
     const line: number[] = [];
-    for (let v = 0; v <= 3000; v += v < 240 ? 4 : v < 480 ? 16 : 180) line.push(v);
+    const fine = this.cover === 'damp' ? 1.5 : 4;
+    for (let v = 0; v <= 3000; v += v < 100.5 ? fine : v < 240 ? 4 : v < 480 ? 16 : 180)
+      line.push(v);
     const cuts = [
       ...line
         .slice(1)
@@ -516,7 +543,7 @@ export class KitStage {
           slopeOf(this.ground, x, y),
           x,
           y,
-          SLOT_INDEX[this.cover],
+          SLOT_INDEX[this.cover === 'damp' ? this.trodden(x, y) : this.cover],
           1,
         );
     for (let j = 0; j + 1 < n; j++)
@@ -525,8 +552,18 @@ export class KitStage {
         out.triangle(a, a + 1, a + n + 1);
         out.triangle(a, a + n + 1, a + n);
       }
-    const colors = slotColors({ leaf: '#6F7C45', earth: '#A48A60' });
+    const damp = this.cover === 'damp';
+    const colors = slotColors(
+      damp ? { leaf: '#5E7038', earth: '#7D6647' } : { leaf: '#6F7C45', earth: '#A48A60' },
+    );
     return this.meshOf(out, colors);
+  }
+
+  /** Whether feet keep the grass away: on the street, and in patches before the houses. */
+  private trodden(x: number, y: number): 'leaf' | 'earth' {
+    const off = Math.abs(y - STREET_WIND(x));
+    const patch = 0.5 + 0.5 * Math.sin(x / 5.3) * Math.sin(y / 3.1 + x / 11);
+    return Math.abs(x) < 100 && off < 4 + 9 * patch ? 'earth' : 'leaf';
   }
 
   /** People of 1.8 m, for scale, at (x, y, z) triples of the plan. */

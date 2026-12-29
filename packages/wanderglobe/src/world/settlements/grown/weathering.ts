@@ -66,6 +66,35 @@ export function neglectOf(house: Pick<House, 'state' | 'wealth' | 'seed'>): numb
 /** Ground heights before the front's and the back's ends, left then right (m over the floor). */
 export type Corners = readonly [number, number, number, number];
 
+/** The ground between the corners of a house (m over its floor). */
+function between(g: Corners, house: House, x: number, z: number): number {
+  const u = clamp(x / house.halfLength / 2 + 0.5, 0, 1);
+  const v = clamp(0.5 - z / house.halfWidth / 2, 0, 1);
+  return (g[0] * (1 - u) + g[1] * u) * (1 - v) + (g[2] * (1 - u) + g[3] * u) * v;
+}
+
+/**
+ * The same for a house on posts in a wet land (WP-2.212): how high a point is over the ground, up
+ * to which mud splashes, and how near the eaves it lies on its roof (`stain`, 1 at the drip).
+ */
+export function dampWeatheringOf(b: HouseBuild, house: House, ground: Corners): Weathering {
+  const { eaves, top } = b.warp;
+  // The skirt over the verandas lies under the tall roof's own eave.
+  const drip = eaves - 0.5;
+  return {
+    neglect: neglectOf(house),
+    seed: ((house.seed >>> 7) & 255) / 255,
+    at(_part, p, _n, _shade, out, o) {
+      out[o + WEAR.runU] = 0;
+      out[o + WEAR.runV] = RUN.none;
+      out[o + WEAR.over] = p[1] - between(ground, house, p[0], p[2]);
+      out[o + WEAR.stain] = p[1] < drip ? 0.8 : clamp((top - p[1]) / (top - drip), 0, 1);
+      out[o + WEAR.bare] = 0;
+      out[o + WEAR.soot] = 0;
+    },
+  };
+}
+
 export function weatheringOf(
   b: HouseBuild,
   house: House,
@@ -76,11 +105,7 @@ export function weatheringOf(
   const front = (house.frontZ ?? house.lowZ) - house.floorZ;
   const back = house.lowZ - house.floorZ;
   const g: Corners = ground ?? [front, front, back, back];
-  const groundAt = (x: number, z: number): number => {
-    const u = clamp(x / house.halfLength / 2 + 0.5, 0, 1);
-    const v = clamp(0.5 - z / house.halfWidth / 2, 0, 1);
-    return (g[0] * (1 - u) + g[1] * u) * (1 - v) + (g[2] * (1 - u) + g[3] * u) * v;
-  };
+  const groundAt = (x: number, z: number): number => between(g, house, x, z);
   const inside = (m: MassBox, x: number, z: number, e = 0) =>
     x > m.x0 - e && x < m.x1 + e && z > m.z0 - e && z < m.z1 + e;
   const { court } = b;

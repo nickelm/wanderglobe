@@ -1,0 +1,704 @@
+{
+  "id": "raised-timber",
+  "title": "Raised timber",
+  "kit": "raised-timber",
+  "sources": {
+    "drawsOn": [
+      "mainland Southeast Asia",
+      "the islands of Southeast Asia",
+      "Micronesia and Melanesia"
+    ],
+    "takes": [
+      "floors on posts, with the ground under them in use",
+      "steep thatch of palm leaves with tall gables or full hips",
+      "a low skirt of roof over open verandas",
+      "walls of plaited mats, split bamboo and planks between posts",
+      "ladders of poles and broad open stairs",
+      "boats, looms and rice kept in the dry under the floor"
+    ],
+    "leavesOut": [
+      "places of worship and their forms: temples, stupas, spirit houses, tiered shrine roofs",
+      "carved and painted figures, masks, ancestor posts, buffalo horns, script and named textile patterns",
+      "crossed gable horns, saddle-backed and prow-gabled roofs, by which single peoples are known",
+      "any one people's house, plan or front"
+    ]
+  },
+  "damp": true,
+  "houses": {
+    "cottage": {
+      "length": [6.2, 8.2],
+      "width": [6, 7.4],
+      "stories": [1, 1],
+      "ground": 3.3,
+      "upper": 2.6,
+      "plinth": 2.35,
+      "ridge": "either",
+      "roof": [["thatch", 1]],
+      "walls": [
+        {
+          "part": "mat",
+          "weight": 3
+        },
+        {
+          "part": "split",
+          "weight": 2
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-mat",
+      "window": "window-prop",
+      "extras": [],
+      "windows": 0.5,
+      "lit": 0.35,
+      "raised": {
+        "front": [1.5, 1.9],
+        "side": [1.2, 1.5],
+        "sides": 0,
+        "back": 0,
+        "hip": 0.15,
+        "way": "ladder",
+        "rail": "rail-bay",
+        "post": "veranda-post",
+        "under": [
+          "basket-stack",
+          "firewood-stack",
+          "loom-frame",
+          "jar-cluster",
+          "rice-mortar",
+          "hen-basket",
+          "firewood-stack",
+          "mat-rolls",
+          "boat-trestle"
+        ],
+        "many": [2, 4],
+        "on": ["jar-cluster", "basket-stack", "bench-low"],
+        "yard": ["boat-trestle", "net-line", "fish-rack", "rice-mortar"],
+        "pen": 0.35
+      }
+    },
+    "townhouse": {
+      "length": [8, 10.5],
+      "width": [8, 10],
+      "stories": [1, 1],
+      "ground": 3.6,
+      "upper": 2.6,
+      "plinth": 2.45,
+      "ridge": "either",
+      "roof": [["thatch", 1]],
+      "walls": [
+        {
+          "part": "split",
+          "weight": 3
+        },
+        {
+          "part": "mat",
+          "weight": 2
+        },
+        {
+          "part": "plank",
+          "weight": 2
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-cloth",
+      "window": "window-prop",
+      "extras": [],
+      "windows": 0.5,
+      "lit": 0.35,
+      "raised": {
+        "front": [1.8, 2.3],
+        "side": [1.4, 1.8],
+        "sides": 0.7,
+        "back": 0.15,
+        "hip": 0.4,
+        "way": "stair",
+        "rail": "rail-bay",
+        "post": "veranda-post",
+        "under": [
+          "basket-stack",
+          "firewood-stack",
+          "loom-frame",
+          "jar-cluster",
+          "rice-mortar",
+          "hen-basket",
+          "firewood-stack",
+          "mat-rolls",
+          "boat-trestle"
+        ],
+        "many": [3, 5],
+        "on": ["jar-cluster", "bench-low", "mat-rolls", "basket-stack"],
+        "yard": ["boat-trestle", "rice-rack", "net-line"],
+        "pen": 0.3
+      }
+    },
+    "farmhouse": {
+      "length": [11, 14],
+      "width": [10, 12.5],
+      "stories": [1, 1],
+      "ground": 3.9,
+      "upper": 2.6,
+      "plinth": 2.6,
+      "ridge": "along",
+      "roof": [["thatch", 1]],
+      "walls": [
+        {
+          "part": "panel",
+          "weight": 4
+        },
+        {
+          "part": "plank",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-plank",
+      "window": "window-shutter",
+      "extras": [],
+      "windows": 0.6,
+      "lit": 0.5,
+      "raised": {
+        "front": [2.1, 2.5],
+        "side": [1.6, 2],
+        "sides": 1,
+        "back": 0.5,
+        "hip": 0.55,
+        "way": "stair",
+        "rail": "rail-slat-bay",
+        "post": "veranda-post-cut",
+        "under": [
+          "basket-stack",
+          "firewood-stack",
+          "loom-frame",
+          "jar-cluster",
+          "rice-mortar",
+          "hen-basket",
+          "firewood-stack",
+          "mat-rolls",
+          "boat-trestle",
+          "boat-trestle"
+        ],
+        "many": [4, 7],
+        "on": ["jar-cluster", "bench-low", "mat-rolls", "bench-low"],
+        "yard": ["rice-rack", "rice-mortar"],
+        "pen": 0.3,
+        "round": true
+      }
+    },
+    "barn": {
+      "length": [6, 7.5],
+      "width": [5.4, 6.6],
+      "stories": [1, 1],
+      "ground": 2.9,
+      "upper": 2.6,
+      "plinth": 2.5,
+      "ridge": "across",
+      "roof": [["thatch", 1]],
+      "walls": [
+        {
+          "part": "split",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-mat",
+      "window": "window-slat",
+      "extras": [],
+      "windows": 0.1,
+      "lit": 0,
+      "raised": {
+        "front": [1.2, 1.3],
+        "side": [1.1, 1.2],
+        "sides": 0,
+        "back": 0,
+        "hip": 0,
+        "way": "ladder",
+        "post": "veranda-post",
+        "under": ["firewood-stack", "rice-mortar", "basket-stack", "hen-basket"],
+        "many": [2, 3],
+        "on": ["basket-stack"],
+        "yard": ["rice-rack"],
+        "pen": 0.5
+      }
+    },
+    "shed": {
+      "length": [3.6, 4.8],
+      "width": [3.8, 4.6],
+      "stories": [1, 1],
+      "ground": 2.6,
+      "upper": 2.6,
+      "plinth": 1.2,
+      "ridge": "either",
+      "roof": [["thatch", 1]],
+      "walls": [
+        {
+          "part": "split",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-mat",
+      "window": "window-slat",
+      "extras": [],
+      "windows": 0.1,
+      "lit": 0,
+      "raised": {
+        "front": [1.0, 1.0],
+        "side": [1, 1],
+        "sides": 0,
+        "back": 0,
+        "hip": 0,
+        "way": "ladder",
+        "post": "veranda-post",
+        "under": [],
+        "many": [0, 0],
+        "on": [],
+        "yard": [],
+        "pen": 0
+      }
+    },
+    "workshop": {
+      "length": [8, 10.5],
+      "width": [8, 9.5],
+      "stories": [1, 1],
+      "ground": 3.5,
+      "upper": 2.6,
+      "plinth": 2.6,
+      "ridge": "along",
+      "roof": [["thatch", 1]],
+      "walls": [
+        {
+          "part": "split",
+          "weight": 2
+        },
+        {
+          "part": "plank",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-cloth",
+      "window": "window-slat",
+      "extras": ["sign"],
+      "windows": 0.4,
+      "lit": 0.4,
+      "raised": {
+        "front": [1.9, 2.3],
+        "side": [1.4, 1.7],
+        "sides": 0.5,
+        "back": 0,
+        "hip": 0.25,
+        "way": "stair",
+        "rail": "rail-bay",
+        "post": "veranda-post",
+        "under": [
+          "work-bench",
+          "loom-frame",
+          "work-bench",
+          "firewood-stack",
+          "basket-stack",
+          "mat-rolls",
+          "jar-cluster"
+        ],
+        "many": [4, 6],
+        "on": ["mat-rolls", "bench-low", "basket-stack"],
+        "yard": ["work-bench", "firewood-stack"],
+        "pen": 0
+      }
+    },
+    "smithy": {
+      "length": [7.5, 9.5],
+      "width": [7.5, 9],
+      "stories": [1, 1],
+      "ground": 3.5,
+      "upper": 2.6,
+      "plinth": 2.6,
+      "ridge": "along",
+      "roof": [["thatch", 1]],
+      "walls": [
+        {
+          "part": "plank",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-plank",
+      "window": "window-slat",
+      "extras": ["sign"],
+      "windows": 0.4,
+      "lit": 0.4,
+      "raised": {
+        "front": [1.8, 2.2],
+        "side": [1.4, 1.7],
+        "sides": 0.3,
+        "back": 0,
+        "hip": 0.2,
+        "way": "stair",
+        "rail": "rail-bay",
+        "post": "veranda-post",
+        "under": ["work-bench", "firewood-stack", "firewood-stack", "work-bench", "jar-cluster"],
+        "many": [3, 5],
+        "on": ["bench-low", "basket-stack"],
+        "yard": ["firewood-stack"],
+        "pen": 0
+      }
+    },
+    "shop": {
+      "length": [8, 10],
+      "width": [7.8, 9.2],
+      "stories": [1, 1],
+      "ground": 3.5,
+      "upper": 2.6,
+      "plinth": 2.6,
+      "ridge": "either",
+      "roof": [["thatch", 1]],
+      "walls": [
+        {
+          "part": "split",
+          "weight": 2
+        },
+        {
+          "part": "plank",
+          "weight": 2
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-cloth",
+      "window": "window-prop",
+      "extras": ["sign", "counter"],
+      "windows": 0.5,
+      "lit": 0.45,
+      "raised": {
+        "front": [1.9, 2.3],
+        "side": [1.4, 1.7],
+        "sides": 0.4,
+        "back": 0,
+        "hip": 0.35,
+        "way": "stair",
+        "rail": "rail-bay",
+        "post": "veranda-post",
+        "under": ["basket-stack", "mat-rolls", "jar-cluster", "basket-stack"],
+        "many": [3, 4],
+        "on": ["basket-stack", "mat-rolls", "jar-cluster"],
+        "yard": [],
+        "pen": 0
+      }
+    },
+    "storehouse": {
+      "length": [7.6, 9.4],
+      "width": [6.4, 7.8],
+      "stories": [1, 1],
+      "ground": 3.3,
+      "upper": 2.6,
+      "plinth": 2.6,
+      "ridge": "across",
+      "roof": [["thatch", 1]],
+      "walls": [
+        {
+          "part": "plank",
+          "weight": 2
+        },
+        {
+          "part": "split",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-plank",
+      "window": "window-slat",
+      "extras": [],
+      "windows": 0,
+      "lit": 0,
+      "raised": {
+        "front": [1.3, 1.5],
+        "side": [1.1, 1.3],
+        "sides": 0,
+        "back": 0,
+        "hip": 0,
+        "way": "ladder",
+        "post": "veranda-post-cut",
+        "under": ["rice-mortar", "basket-stack", "basket-stack", "firewood-stack"],
+        "many": [2, 4],
+        "on": ["basket-stack"],
+        "yard": ["rice-rack", "rice-mortar"],
+        "pen": 0
+      }
+    },
+    "hall": {
+      "length": [13, 16],
+      "width": [10, 12],
+      "stories": [1, 1],
+      "ground": 4.6,
+      "upper": 2.6,
+      "plinth": 1.5,
+      "ridge": "along",
+      "roof": [["thatch", 1]],
+      "walls": [
+        {
+          "part": "split",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-cloth",
+      "window": "window-slat",
+      "extras": ["lamp"],
+      "windows": 0.45,
+      "lit": 0.4,
+      "raised": {
+        "front": [2, 2.3],
+        "side": [1.8, 2.1],
+        "sides": 1,
+        "back": 1,
+        "hip": 1,
+        "way": "stair",
+        "rail": "rail-bay",
+        "post": "veranda-post-cut",
+        "under": [],
+        "many": [0, 0],
+        "on": ["bench-low", "jar-cluster"],
+        "yard": ["bench-low"],
+        "pen": 0,
+        "round": true,
+        "open": true
+      }
+    },
+    "inn": {
+      "length": [13, 16],
+      "width": [11, 13],
+      "stories": [1, 1],
+      "ground": 3.9,
+      "upper": 2.6,
+      "plinth": 2.6,
+      "ridge": "along",
+      "roof": [["thatch", 1]],
+      "walls": [
+        {
+          "part": "plank",
+          "weight": 2
+        },
+        {
+          "part": "split",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-cloth",
+      "window": "window-shutter",
+      "extras": ["sign", "lamp"],
+      "windows": 0.75,
+      "lit": 0.7,
+      "late": 0.5,
+      "raised": {
+        "front": [2.3, 2.6],
+        "side": [1.7, 2.1],
+        "sides": 1,
+        "back": 0.4,
+        "hip": 0.6,
+        "way": "stair",
+        "rail": "rail-slat-bay",
+        "post": "veranda-post-cut",
+        "under": [
+          "jar-cluster",
+          "firewood-stack",
+          "basket-stack",
+          "boat-trestle",
+          "mat-rolls",
+          "jar-cluster"
+        ],
+        "many": [4, 6],
+        "on": ["bench-low", "jar-cluster", "bench-low", "mat-rolls", "bench-low"],
+        "yard": ["jar-cluster"],
+        "pen": 0,
+        "round": true
+      }
+    },
+    "guildhall": {
+      "length": [13, 16],
+      "width": [14, 16.5],
+      "stories": [1, 1],
+      "ground": 4.2,
+      "upper": 2.6,
+      "plinth": 2.6,
+      "ridge": "across",
+      "roof": [["thatch", 1]],
+      "walls": [
+        {
+          "part": "panel",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-plank",
+      "window": "window-shutter",
+      "extras": ["sign", "lamp", "guild"],
+      "windows": 0.7,
+      "lit": 0.7,
+      "late": 0.4,
+      "raised": {
+        "front": [2.4, 2.6],
+        "side": [2, 2.2],
+        "sides": 1,
+        "back": 1,
+        "hip": 0,
+        "way": "stair",
+        "rail": "rail-slat-bay",
+        "post": "veranda-post-cut",
+        "under": ["firewood-stack", "jar-cluster", "basket-stack", "mat-rolls"],
+        "many": [3, 5],
+        "on": ["bench-low", "jar-cluster", "bench-low"],
+        "yard": [],
+        "pen": 0,
+        "round": true
+      }
+    },
+    "shrine": {
+      "length": [6, 7],
+      "width": [6, 7],
+      "stories": [1, 1],
+      "ground": 3.4,
+      "upper": 2.6,
+      "plinth": 1.0,
+      "ridge": "along",
+      "roof": [["thatch", 1]],
+      "walls": [
+        {
+          "part": "split",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-mat",
+      "window": "window-slat",
+      "extras": ["bowl", "lamp"],
+      "windows": 0.45,
+      "lit": 0.6,
+      "late": 0.3,
+      "raised": {
+        "front": [1.2, 1.3],
+        "side": [1.2, 1.3],
+        "sides": 1,
+        "back": 1,
+        "hip": 1,
+        "way": "stair",
+        "post": "veranda-post",
+        "under": [],
+        "many": [0, 0],
+        "on": [],
+        "yard": [],
+        "pen": 0,
+        "round": true,
+        "open": true
+      }
+    }
+  },
+  "roofs": {
+    "thatch": {
+      "pitch": 0.9076,
+      "eaves": 0.6,
+      "gable": 0.85,
+      "skirt": 0.38,
+      "parts": {
+        "eave": "palm-eave",
+        "field": "palm-field",
+        "ridge": "palm-ridge",
+        "verge": "palm-verge"
+      },
+      "slot": "thatch"
+    }
+  },
+  "warp": {
+    "sag": [0.006, 0.018],
+    "sagMax": 0.22,
+    "lean": [0, 0.012],
+    "bulge": 0.02,
+    "wobble": 0.03
+  },
+  "palette": {
+    "post": ["#75684F", "#6B5A43", "#5E4C36", "#6F5F46"],
+    "board": ["#8A7A64", "#84694C", "#7A5C40", "#94765A"],
+    "plaster": ["#A8925F", "#B29A66", "#A98B58", "#BCA672"],
+    "stone": ["#7E7A70"],
+    "thatch": ["#7C7055", "#837351", "#756B56", "#8A7853"],
+    "ridge": ["#74674B", "#7F6F4F", "#6E644F"],
+    "shingle": ["#A6935F", "#9A8A62", "#B09C68", "#8F8462"],
+    "paint": ["#5E4A36", "#2F6E68", "#C08A2A", "#33577E", "#6B7A34"],
+    "iron": ["#2C2A28"],
+    "pane": ["#38291A"],
+    "cloth": ["#C9B48A"],
+    "canvas": ["#D8C49A"],
+    "leaf": ["#B0241C"],
+    "earth": ["#7E5B40", "#8A6447"]
+  },
+  "dyes": [
+    ["#2C6F6B", "#C9942E", "#6E3D5E"],
+    ["#3A5682", "#B08A3E", "#6F8A48"],
+    ["#55803F", "#C9942E", "#A35D74"],
+    ["#6E3D5E", "#5E8FAE", "#C79A3A"],
+    ["#37688B", "#C79A3A", "#47805F"]
+  ]
+}

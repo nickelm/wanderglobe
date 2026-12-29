@@ -9,6 +9,9 @@ import earthLayout from '../../../data/settlements/earthen-courts.layout.json';
 import northHouses from '../../../data/settlements/medieval-north.houses.json';
 import northKit from '../../../data/settlements/medieval-north.kit.json';
 import northLayout from '../../../data/settlements/medieval-north.layout.json';
+import raisedHouses from '../../../data/settlements/raised-timber.houses.json';
+import raisedKit from '../../../data/settlements/raised-timber.kit.json';
+import raisedLayout from '../../../data/settlements/raised-timber.layout.json';
 import modernHouses from '../../../data/settlements/modern.houses.json';
 import modernLayout from '../../../data/settlements/modern.layout.json';
 import { Style } from '../types';
@@ -25,11 +28,13 @@ const join = (layout: object, houses: object): StylePack =>
 
 /**
  * Every pack a caller may name. `modern` is a test fixture that no style chooses (D-1177), and
- * `earthen-courts` waits for its towns (P-069, WP-2.210).
+ * `earthen-courts` and `raised-timber` stand where the region rule sets them (`regionKits.ts`),
+ * the second nowhere until its towns are planned (WP-2.212).
  */
 export const PACKS: Readonly<Record<string, StylePack>> = {
   'medieval-north': join(northLayout, northHouses),
   'earthen-courts': join(earthLayout, earthHouses),
+  'raised-timber': join(raisedLayout, raisedHouses),
   modern: join(modernLayout, modernHouses),
 };
 
@@ -56,6 +61,7 @@ export const packOf = <P extends StylePack | null>(
 const KITS: Readonly<Record<string, KitManifest>> = {
   'medieval-north': northKit as unknown as KitManifest,
   'earthen-courts': earthKit as unknown as KitManifest,
+  'raised-timber': raisedKit as unknown as KitManifest,
 };
 
 /** The manifest of a pack's kit; null where every part is a gray box. */

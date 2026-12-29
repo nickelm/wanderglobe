@@ -47,7 +47,7 @@ import { kitOf, PACKS, packOf } from '../../../world/settlements/grown/packs';
 import type { StylePack } from '../../../world/settlements/grown/stylePack';
 import type { GrownPlan, House, HouseState } from '../../../world/settlements/grown/types';
 import type { V3 } from '../../../world/settlements/grown/warp';
-import { weatheringOf } from '../../../world/settlements/grown/weathering';
+import { dampWeatheringOf, weatheringOf } from '../../../world/settlements/grown/weathering';
 import type { Corners, Weathering } from '../../../world/settlements/grown/weathering';
 import type { ClimateTexture } from '../../common/climateTexture';
 import { BuildScheduler, layerLease } from '../../common/buildScheduler';
@@ -102,7 +102,7 @@ import {
 import { driftsByHouse } from './drifts';
 import { dyedPack } from './dyes';
 import { PLAIN_DUST } from './dustTone';
-import { setEarthDetail } from './earthMaterial';
+import { setEarthDetail, type SkinName } from './earthMaterial';
 import type { KitMeshState, KitWeather } from './kitMaterial';
 import { KitLibrary, KitPools } from './kitProps';
 import { PILE_RANGES, PileWorks } from './pileWorks';
@@ -260,7 +260,11 @@ export function grammarModeler(manifest: KitManifest | null): HouseModeler {
       );
     };
     const corners = (): Corners => [corner(-1, 1), corner(1, 1), corner(-1, -1), corner(1, -1)];
-    const earth = pack.massive ? weatheringOf(build, house, manifest, corners()) : undefined;
+    const earth = pack.massive
+      ? weatheringOf(build, house, manifest, corners())
+      : pack.damp
+        ? dampWeatheringOf(build, house, corners())
+        : undefined;
     return {
       shell: (level) => shellPieces(build, kit.geometryOf, level, manifest, earth),
       ...(earth ? { earth: { seed: earth.seed, neglect: earth.neglect } } : {}),
@@ -274,7 +278,7 @@ export function grammarModeler(manifest: KitManifest | null): HouseModeler {
       moss: Math.max(left, age * 0.3),
       room: litRoomOf(build),
       shelters: sheltersOf(build),
-      base: build.base,
+      base: build.raised ? null : build.base,
     };
   };
 }
@@ -318,8 +322,8 @@ export class GrownLayer {
   private readonly parts: KitPools;
   private readonly plants: KitPools;
   private readonly impostors: KitImpostors | null;
-  /** The earthen houses' materials, made when a plan of theirs is first drawn. */
-  private earthen: { shell: MeshBasicNodeMaterial; parts: KitPools } | null = null;
+  /** The materials of packs with a skin of their own, made when a plan of theirs is first drawn. */
+  private readonly skins = new Map<SkinName, { shell: MeshBasicNodeMaterial; parts: KitPools }>();
   private readonly weather: KitWeather | null;
   private readonly lanternMaterial: MeshBasicNodeMaterial;
   private readonly lanternRange = uniform(900);
@@ -512,7 +516,8 @@ export class GrownLayer {
         : null,
       decked: false,
       dust: new Vector3(...PLAIN_DUST),
-      far: g.piles ? PILE_RANGES.far : null,
+      // Boxes would close the air under houses on posts: their shells stay, as on a deck.
+      far: g.piles || pack?.houses.cottage?.raised ? PILE_RANGES.far : null,
       guests: null,
       source: {
         plan,
@@ -659,18 +664,22 @@ export class GrownLayer {
 
   private sinks(s: PlanState): CellSinks {
     const { paving, plants } = this;
-    if (!s.source.pack?.massive) return { shell: this.shell, paving, parts: this.parts, plants };
-    if (!this.earthen) {
+    const { pack } = s.source;
+    const name: SkinName | null = pack?.massive ? 'earth' : pack?.damp ? 'damp' : null;
+    if (!name) return { shell: this.shell, paving, parts: this.parts, plants };
+    let skin = this.skins.get(name);
+    if (!skin) {
       const { lighting, weather, room } = this;
       setEarthDetail(this.earthTexels);
-      const parts = instanceMaterial(lighting, weather, this.slots, 'built', room, true);
-      this.earthen = {
-        shell: shellMaterial(lighting, weather, false, room, true),
+      const parts = instanceMaterial(lighting, weather, this.slots, 'built', room, name);
+      skin = {
+        shell: shellMaterial(lighting, weather, false, room, name),
         parts: new KitPools(parts, this.nearBand),
       };
-      this.group.add(this.earthen.parts.group);
+      this.skins.set(name, skin);
+      this.group.add(skin.parts.group);
     }
-    return { ...this.earthen, paving, plants };
+    return { ...skin, paving, plants };
   }
 
   private dropLanterns(s: PlanState): void {
@@ -1114,10 +1123,9 @@ export class GrownLayer {
     }
     for (const [pools, casts, at] of [
       [this.parts, false, 5],
-      [this.earthen?.parts, false, 5],
+      ...[...this.skins.values()].map((k) => [k.parts, false, 5] as const),
       [this.plants, true, 6],
     ] as const) {
-      if (!pools) continue;
       const n = pools.count();
       stats.drawsBy[at]! += n.draws;
       stats.draws += n.draws;
@@ -1143,8 +1151,10 @@ export class GrownLayer {
     this.plants.clear();
     this.impostors?.dispose();
     this.shell.dispose();
-    this.earthen?.parts.clear();
-    this.earthen?.shell.dispose();
+    for (const k of this.skins.values()) {
+      k.parts.clear();
+      k.shell.dispose();
+    }
     this.paving.dispose();
     this.lanternMaterial.dispose();
   }

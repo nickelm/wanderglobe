@@ -8,7 +8,9 @@
  *        SITE=<dir>/<n> (a recorded site of tools/grownSites.preview.ts: grows it and shoots its main
  *        street in its own kit and its neighbors' (`GUESTS`, grownSites.ts), `street`, `streetnight` in the evening, `streetmidnight`, and `far` in place of the stage town),
  *        PACK=earthen-courts (another pack: one street of all its house types on bare earth, with
- *        people of 1.8 m; SHOTS=street,streetlow,roof,rooflow,above,abovelow,court,courtlow),
+ *        people of 1.8 m; SHOTS=street,streetlow,roof,rooflow,above,abovelow,court,courtlow);
+ *        PACK=raised-timber (houses on posts on trodden earth in grass, with trees round them;
+ *        SHOTS=street2,above,vista,stairs,under,open,guild and each with `low`),
  *        BESIDE=earthen-courts (another pack's street 195 m south of the town; SHOTS=both,bothlow;
  *        TOWN=0 leaves the town out),
  *        SCARS=1 (a late fire, siege and decline), also `gate`, `breach`, `burnt`, `empty` and `inn`,
@@ -164,6 +166,10 @@ function streetShots(plan: GrownPlan): { shots: typeof TOWN; people: number[] } 
     [40, 1],
   ] as const)
     people.push(x, y, roll(x, y) + 0.02);
+  both('stairs', { from: [-45, -1, 1.7], to: [-52, 9, 3], fov: 60 });
+  both('under', { from: [-46, 3.2, 1.6], to: [-53, 13, 1.2], fov: 60 });
+  both('open', { from: [20, 2, 1.7], to: [28, -9, 4], fov: 60 });
+  both('guild', { from: [-24, 1, 1.7], to: [-31, -10, 4.5], fov: 60 });
   both('street2', { from: [-44, -1, 1.7], to: [-20, -0.8, 2.6], fov: 64 });
   both('street1', { from: [-14, -1, 1.7], to: [-40, 1.6, 2.6], fov: 64 });
   both('street', { from: [22, 1, 1.7], to: [0, -0.8, 2.6], fov: 64 });
@@ -393,7 +399,11 @@ it('renders the kit', async () => {
     head.renderer,
     process.env.POST !== '0',
     site?.ground,
-    own || (site && site.plan.grown.pack === 'earthen-courts') ? 'earth' : 'leaf',
+    own && PACKS[PACK]!.damp
+      ? 'damp'
+      : own || (site && site.plan.grown.pack === 'earthen-courts')
+        ? 'earth'
+        : 'leaf',
     Number(process.env.EARTH ?? 512),
   );
   stage.camera.aspect = W / H;

@@ -4584,6 +4584,29 @@ World track (the same test: smoke dissolves into dots, snow lies indoors, the he
 - **The stair** of the guild hall and the inn is boarded up under its high end, with a low door, inside the solids that were there.
 - **Left.** No frame time on a GPU. Pale smoke hardly shows against snow at noon. Water in low sun still glares a little through a window. Glass in a door leaf is opaque. Only the nearest room has its fire and light.
 
+### WP-2.212 Raised timber: the houses
+
+World track, after WP-2.211 (P-069, D-1397). The kit for the wet tropics: houses on posts, on a stage. _Done when_ Niklas approves the look from pictures of a street, before any town is planned with it, and the other two packs are the same byte for byte.
+
+**Signed off** 2026-12-29 (Niklas: "I approve the look. It looks great."). `assets/kits/raised-timber.glb` (56 parts, 1.0 MB) and the pack `raised-timber`, which no style and no region chooses yet.
+
+- **Thirteen kinds of house**, from a cottage to a guild hall, with a rice store, an open meeting hall and a shrine of our own design. Steep thatch with tall gables or full hips, a skirt of roof over the veranda, a ladder or a stair up to it.
+- **Under the floor** the ground is open: posts and goods stop a body, a boat, a loom and firewood stand there.
+- **Damp and worn** (`dampMaterial.ts`, `workers/dampKit.ts`): moss and rain runs on thatch, gray timber, mildew at the foot of mats, mud on the posts.
+- **Far away** a house is a roof over a gap with posts, never a box.
+- **Cost** on the stage, on a software renderer: 51 to 52 draws and 439,000 to 451,000 triangles in the street, about 100,000 of them trees, against 31 to 34 draws and 106,000 to 140,000 for the earthen street.
+- **Left.** No rooms, mill or gatehouse; the stage's ground is a flat color; at 300 m roofs and walls lie close in tone.
+
+`PACK=raised-timber` with `tools/grownKit.preview.ts` renders it. D-1406 to D-1408 hold.
+
+### WP-2.229 Raised timber: the towns
+
+World track, after WP-2.212 (P-069). Layouts, ground, fields' edges and trees for the wet tropics, and the pack named in `REGION_KITS`, so that its regions take it behind the earthen switch. _Done when_ a hamlet, a village, a town and a city of it stand on seeds 3 and 1983, every door can be reached, and the other packs' plans are unchanged.
+
+### WP-2.230 Streets that follow the laid road
+
+World track (Niklas's test in Kesveg, 2026-12-29). A plan's main street strays up to 5 m from the laid road, and 48 of Kesveg's houses reach over the road's edge. The street takes the road's own line and width where it runs along one. _Done when_ no house stands on a laid road's paving in the towns of seeds 3 and 1983.
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).

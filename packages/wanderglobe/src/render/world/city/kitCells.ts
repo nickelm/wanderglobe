@@ -134,8 +134,8 @@ export interface HouseShape {
   late?: number;
   /** 0..1. */
   soot: number;
-  /** What its masonry stands under (build frame); absent, the record's rectangle. */
-  base?: { x0: number; x1: number; z0: number; z1: number; top?: number };
+  /** What its masonry stands under (build frame); absent, the record's rectangle; null, posts. */
+  base?: { x0: number; x1: number; z0: number; z1: number; top?: number } | null;
   moss: number;
   /** An earthen house's hash and neglect, 0..1, for its own material. */
   earth?: { seed: number; neglect: number };
@@ -352,8 +352,10 @@ export class CellJob {
     readonly version: number,
   ) {
     const { level } = cell;
+    const worn = level !== Level.Paving && level !== Level.Plants && !!src.pack;
     this.writer = new CellWriter(
-      !!src.pack?.massive && level !== Level.Paving && level !== Level.Plants,
+      worn && !!(src.pack!.massive || src.pack!.damp),
+      worn && !!src.pack!.massive,
     );
   }
 
@@ -410,7 +412,8 @@ export class CellJob {
       writer.add(piece, basis, dress);
       yield;
     }
-    for (const m of foundation(house, FOUNDATION[level], shape.base)) writer.add(m, basis, dress);
+    if (shape.base !== null)
+      for (const m of foundation(house, FOUNDATION[level], shape.base)) writer.add(m, basis, dress);
     if (level === Level.Far) return;
     if (shape.earth && this.addDrifts(index, level, basis, dress, shape.earth.seed)) yield;
     for (const d of shape.details) {
@@ -671,7 +674,11 @@ function stoneColors(hex: string, value: number): SlotColors {
  * The masonry under a house, down past the lowest ground at its walls: boxes a little inside the
  * walls, so that they show only where the ground falls away or a coarser terrain mesh lies lower.
  */
-export function foundation(house: House, depth: number, base?: HouseShape['base']): KitMesh[] {
+export function foundation(
+  house: House,
+  depth: number,
+  base?: HouseShape['base'] | undefined,
+): KitMesh[] {
   const inset = 0.08;
   // Under a court it ends below the open ground.
   const top = base?.top ?? -0.06;

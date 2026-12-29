@@ -11,11 +11,13 @@ import { composeAccents } from './composeAccents';
 import { houseColors } from './composeColors';
 import { Draft } from './composeDraft';
 import { composeFar } from './composeFar';
-import { composeFeatures, type Anchored } from './composeFeatures';
+import { composeFeatures, type Anchored, type Features } from './composeFeatures';
+import { composeRaised } from './composeRaised';
 import { composeRoofs, planRoofs, spansOf } from './composeRoof';
 import type { HouseBuild, MassBox, PartPlacement, V3 } from './composeTypes';
-import { composeWalls, composeWindows, slotOf, standing } from './composeWalls';
+import { composeWalls, composeWindows, slotOf, standing, type MainDoor } from './composeWalls';
 import { massesOf, rectOf, shapeOf, type Shape } from './grammarMasses';
+import { UNDER } from './grammarRaised';
 import { COURT_LINE, type Court } from './grammarCourts';
 import { composeInterior } from './interior';
 import type { KitManifest } from './kitManifest';
@@ -36,16 +38,10 @@ export function composeHouse(
   const shape = shapeOf(house, rule, pack, r.fork('shape'));
   const colors = houseColors(house, pack, stone, shape.roof.rule, r.fork('colors'));
   const d = new Draft(house, rule, pack, kit, shape, r, colors);
-  const roofs = planRoofs(d);
-  const walls = composeWalls(d, roofs.hipClips);
-  const features = composeFeatures(d, walls, roofs);
-  composeWindows(d, walls);
-  composeAccents(d, walls, features.gate ?? walls.door);
-  if (standing(d)) composeRoofs(d, roofs);
-  composeFar(d, roofs);
+  const { features, door } = shape.raised ? { features: composeRaised(d), door: null } : build(d);
   const warp = warpOf(house, shape, pack, r.fork('warp'), rule.interior !== undefined);
   const bent = (a: Anchored): V3 => bentPoint(warp, d.parts[a.part]!, a.at);
-  const build: HouseBuild = {
+  const out: HouseBuild = {
     type: house.type,
     state: house.state,
     seed: house.seed,
@@ -56,7 +52,7 @@ export function composeHouse(
     clips: d.clips,
     warp,
     colors,
-    doors: [...walls.doors, ...features.doors],
+    doors: features.doors,
     smokes: features.smokes.map(bent),
     lamps: features.lamps.map(bent),
     signs: features.signs.map((s) => ({ at: bent(s), out: s.out })),
@@ -68,8 +64,9 @@ export function composeHouse(
     ...(shape.court ? { court: courtOf(shape.court) } : {}),
     ...(d.stair ? { stair: d.stair } : {}),
     ...(d.climbs.length ? { ladders: d.climbs } : {}),
-    ...(pack.massive && !standing(d) ? { fallen: true as const } : {}),
+    ...((pack.massive || shape.raised) && !standing(d) ? { fallen: true as const } : {}),
     ...(d.niches.length ? { niches: d.niches } : {}),
+    ...(shape.raised ? { raised: { under: -UNDER, open: !!shape.raised.rule.open } } : {}),
     bay: shape.leanTo?.side === 'front',
     soot: sootOf(house),
     drop: shape.drop,
@@ -77,9 +74,23 @@ export function composeHouse(
     late: rule.late ?? 1,
     interior: null,
   };
-  if (rule.interior && standing(d) && walls.door)
-    build.interior = composeInterior(d, walls.door, warp);
-  return build;
+  if (rule.interior && standing(d) && door) out.interior = composeInterior(d, door, warp);
+  return out;
+}
+
+/** An ordinary house: walls on their foot, what stands before them, a roof and its far shell. */
+function build(d: Draft): { features: Features; door: MainDoor | null } {
+  const roofs = planRoofs(d);
+  const walls = composeWalls(d, roofs.hipClips);
+  const features = composeFeatures(d, walls, roofs);
+  composeWindows(d, walls);
+  composeAccents(d, walls, features.gate ?? walls.door);
+  if (standing(d)) composeRoofs(d, roofs);
+  composeFar(d, roofs);
+  return {
+    features: { ...features, doors: [...walls.doors, ...features.doors] },
+    door: walls.door,
+  };
 }
 
 /** The house's rectangle without the ground under a lean-to, which stands on posts. */
@@ -195,20 +206,20 @@ function footprints(shape: Shape): number[][] {
 }
 
 function masses(d: Draft): MassBox[] {
-  const { drop } = d.shape;
+  const { drop, raised } = d.shape;
   const up = standing(d);
   return massesOf(d.shape).map((m) => {
     const r = up ? rectOf(m) : m.levels[0]!;
     const { kind } = m.levels[m.levels.length - 1]!;
     const brick = m.levels[0]!.kind === 'brick';
     // A fallen earthen house is only its floor; its stumps are in `outside`.
-    const y1 = up ? m.eaves : d.pack.massive ? 0.02 : m.levels[0]!.h * 0.4;
+    const y1 = up ? m.eaves : d.pack.massive || raised ? 0.02 : m.levels[0]!.h * 0.4;
     return {
       x0: r.x0,
       x1: r.x1,
       z0: r.z0,
       z1: r.z1,
-      y0: -drop,
+      y0: raised ? -UNDER : -drop,
       y1,
       ridge: m.ridge,
       top: up ? m.top : y1,

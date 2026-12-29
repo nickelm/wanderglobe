@@ -263,8 +263,14 @@ export class CellWriter {
     -Infinity,
   ]);
 
-  /** `earthen`: with the 12 bytes a vertex more that earthMaterial.ts reads. */
-  constructor(readonly earthen = false) {
+  /**
+   * `earthen`: with the 12 bytes a vertex more that earthMaterial.ts and dampMaterial.ts read;
+   * `mud`: its walls are mud, laid out by their place on the house and not by their own coordinates.
+   */
+  constructor(
+    readonly earthen = false,
+    readonly mud = earthen,
+  ) {
     this.earth = earthen ? new Int16Array(4 * 4096) : null;
     this.wear = earthen ? new Int8Array(4 * 4096) : null;
   }
@@ -381,7 +387,7 @@ export class CellWriter {
     this.wear![o + 3] = sign((w ? w[k + WEAR.stain]! : 0) * 127);
     if (pane) return;
     const mud = MATERIALS[slot] === MATERIAL.plaster || MATERIALS[slot] === MATERIAL.earth;
-    if (mud) {
+    if (mud && this.mud) {
       // Mud is laid out by its place on the house: its coordinates say where rain runs from.
       this.uv[o / 2] = packUv(w ? w[k + WEAR.runU]! : 0);
       this.uv[o / 2 + 1] = packUv(w ? w[k + WEAR.runV]! : RUN.none);
