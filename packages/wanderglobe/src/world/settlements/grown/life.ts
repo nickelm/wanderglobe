@@ -41,6 +41,8 @@ const LIFE = {
   /** How far a street's lamps and trees move out to stand beside a laid road, and by what steps. */
   aside: 7,
   asideStep: 0.5,
+  /** The open strip between a laid road's paving and a lamp beside it; a tree keeps twice as far. */
+  verge: 0.7,
 };
 
 /** Where a thing's front (+z of the part) points along a unit vector: the angle of its +x. */
@@ -87,7 +89,7 @@ export class Life {
     this.laid = new Room(o.wet);
     for (const r of o.laid ?? []) {
       this.laid.strip(Taken.Street, r.points, r.half);
-      this.room.strip(Taken.Street, r.points, r.half);
+      this.room.strip(Taken.Street, r.points, r.half + LIFE.verge / 2);
     }
     this.dry = !!o.pack.plants?.dry;
     this.town = [1, 0.75, 0.25, 0, 0][o.plan.tier]!;
@@ -931,7 +933,10 @@ function streets(l: Life, r: Rng): void {
     const lit = l.rate('lantern') * share * (s.surface === 'cobble' ? 1 : 0.35 + 0.4 * l.town);
     const post = (part: string, a: number, side: number, least: number): Prop | null => {
       const o = onLine(p, arc, a);
-      const off = l.beside(least, 0.1, (d) => [o.x - o.ty * side * d, o.y + o.tx * side * d]);
+      const off = l.beside(least, LIFE.verge, (d) => [
+        o.x - o.ty * side * d,
+        o.y + o.tx * side * d,
+      ]);
       const x = o.x - o.ty * side * off;
       const y = o.y + o.tx * side * off;
       // Its own street lies beside it; any other it must keep clear of.
@@ -965,7 +970,10 @@ function streets(l: Life, r: Rng): void {
         const o = onLine(p, arc, a);
         const least = s.halfWidth + own.range(0.7, 1.6);
         for (const q of [side, -side]) {
-          const off = l.beside(least, 0.6, (d) => [o.x - o.ty * q * d, o.y + o.tx * q * d]);
+          const off = l.beside(least, 2 * LIFE.verge, (d) => [
+            o.x - o.ty * q * d,
+            o.y + o.tx * q * d,
+          ]);
           if (
             plant(
               l,
