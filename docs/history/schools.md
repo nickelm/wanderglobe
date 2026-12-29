@@ -14,7 +14,7 @@ Schools are facts about the land. They shape peoples, faiths and creatures, and 
 
 ## Sanctuaries and starts
 
-A faction's sanctuary is its capital and the ground close round it, 0.9 to 1.3 km in radius. Its starts are up to three villages of 80 to 1,500 people, at least 40 km apart. Each is scored for climate, gentle ground, water, room for the first levels and a landmark on the horizon. A nearby enemy or a shard's corruption lowers the whole score (D-1302).
+A faction's sanctuary is its capital and the ground close round it, 0.9 to 1.3 km in radius. Its starts are up to three villages of 80 to 300 people (1,500 until WP-3.11, D-1457), at least 40 km apart. Each is scored for climate, gentle ground, water, room for the first levels and a landmark on the horizon. A nearby enemy or a shard's corruption lowers the whole score (D-1302).
 
 ## Results
 

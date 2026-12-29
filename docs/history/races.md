@@ -47,13 +47,13 @@ World 24 misses one condition: only 73% of its Celtic realm speak a Celtic langu
 
 ## Where a character could begin
 
-Three starting villages of seed 1983 are among the review places, one in each realm. Eight of the nine candidates have a road or a track to them; Berneng, an English one, lies 5 km from the nearest.
+A starting village has 80 to 300 people, so that a player can come to know it (Niklas, 2026-12-29, D-1457). Every realm of worlds 1 to 40 still has three to choose from. In seed 1983 each of the nine has a road or a path; the best of each realm is a review place.
 
-![Svarfrek, Norse](images/start-svarfrek.webp)
+![Deshe Brebarv, Norse, 221 people, most of them trolls](images/start-deshe-brebarv.webp)
 
-![Mawarth, English](images/start-mawarth.webp)
+![Bovwodan, English, 172 people](images/start-bovwodan.webp)
 
-![Paenar Carthin, Celtic](images/start-paenar-carthin.webp)
+![Dinog Lynag, Celtic, 285 people](images/start-dinog-lynag.webp)
 
 ## What else changed
 

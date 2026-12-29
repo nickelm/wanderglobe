@@ -2278,49 +2278,49 @@
       "seed": "1983",
       "package": "WP-3.11",
       "date": "2026-12-29",
-      "name": "the Norse starting village of Svarfrek",
-      "look": "The best of three places where a Norse character could begin: 523 people in a clearing of the northern woods. The view is from 30 m over its edge.",
+      "name": "the Norse starting village of Deshe Brebarv",
+      "look": "The best of three places where a Norse character could begin: 221 people, most of them trolls, in a clearing of wide woods. The view is from 30 m over its edge.",
       "eye": {
-        "lat": 41.423575,
-        "lon": -164.142353,
+        "lat": 44.53241,
+        "lon": 103.880571,
         "height": 30,
-        "heading": 298.88,
+        "heading": 189.54,
         "pitch": -11.46
       },
       "settled": "given",
-      "view": "svarfrek"
+      "view": "deshe-brebarv"
     },
     {
       "seed": "1983",
       "package": "WP-3.11",
       "date": "2026-12-29",
-      "name": "the English starting village of Mawarth",
-      "look": "The best of three places where an English character could begin: 461 people in a clearing of wide woods.",
+      "name": "the English starting village of Bovwodan",
+      "look": "The best of three places where an English character could begin: 172 people on a heather moor, with snow on the mountains behind it.",
       "eye": {
-        "lat": -14.853978,
-        "lon": 145.174181,
+        "lat": -44.562385,
+        "lon": -175.470815,
         "height": 30,
-        "heading": 140.28,
+        "heading": 80,
         "pitch": -11.46
       },
       "settled": "given",
-      "view": "mawarth"
+      "view": "bovwodan"
     },
     {
       "seed": "1983",
       "package": "WP-3.11",
       "date": "2026-12-29",
-      "name": "the Celtic starting village of Paenar Carthin",
-      "look": "The best of three places where a Celtic character could begin: 614 people between woods, below a bare red range.",
+      "name": "the Celtic starting village of Dinog Lynag",
+      "look": "The best of three places where a Celtic character could begin: 285 people on a gentle slope between woods.",
       "eye": {
-        "lat": 27.243506,
-        "lon": -49.538385,
+        "lat": 29.499817,
+        "lon": -56.577636,
         "height": 30,
-        "heading": 309.28,
+        "heading": 224.36,
         "pitch": -11.46
       },
       "settled": "given",
-      "view": "paenar-carthin"
+      "view": "dinog-lynag"
     }
   ]
 }

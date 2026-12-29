@@ -1,6 +1,6 @@
 # P-075: The races of the three realms
 
-Status: in build order (WP-3.11)
+Status: done
 Date: 2026-12-29
 Origin: Niklas, 2026-12-29, on WP-3.10
 Phase: 3
