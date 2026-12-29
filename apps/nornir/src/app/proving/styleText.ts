@@ -293,6 +293,10 @@ export function charmWords(does: Enchantment): string {
       return `+${percent(does.speed - 1)} speed, group, out of combat`;
     case 'strengthen':
       return giftWords(does);
+    case 'hold':
+      return `${Math.round(does.lasts)} s${does.hold === 'stun' ? '' : ', until hurt'}`;
+    case 'wake':
+      return 'wakes a friend';
     case 'burst':
       return `+${percent(does.speed - 1)} speed, ${Math.round(does.lasts)} s, out of combat`;
   }

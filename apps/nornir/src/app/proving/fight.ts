@@ -23,8 +23,8 @@ import { Vector3 } from 'three/webgpu';
 import type { PerspectiveCamera } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import type { ObstacleField } from '@nickelm/wanderglobe/query';
-import { armorWorn, CARES, placed, PLAIN, tending } from '../../game/classes';
-import type { Build } from '../../game/classes';
+import { armorWorn, CARES, HOLD_IDS, placed, PLAIN, tending } from '../../game/classes';
+import type { Build, HoldId } from '../../game/classes';
 import { arm, CHARM_SLOTS, charmOffered, Combat } from '../../game/combat';
 import { slotLook } from './styleText';
 import type { AbilityId, CharmSlot, CombatEvent, StyleMode, StyleSlot } from '../../game/combat';
@@ -83,6 +83,7 @@ const SPELL_KEYS: readonly Action[] = [
   'ability8',
   'ability9',
 ];
+const HOLD_KEYS: readonly Action[] = ['ability12', 'ability13', 'ability14', 'ability15'];
 const CARE_KEYS: readonly Action[] = ['ability6', 'ability7', 'ability8'];
 
 export class ProvingFight {
@@ -137,6 +138,8 @@ export class ProvingFight {
         surge: () => this.asked.push(() => this.combat.surge(PLAYER)),
         strengthen: () => this.asked.push(() => (this.hud.giving = !this.hud.giving)),
         rally: () => this.asked.push(() => this.rally()),
+        hold: (id) => this.asked.push(() => this.hold(id)),
+        breakFree: () => this.asked.push(() => this.combat.breakFree(PLAYER)),
         care: (c) => this.asked.push(() => this.combat.care(PLAYER, c, this.hud.caredFor)),
         choose: (id) => this.asked.push(() => this.hud.choose(id)),
         assist: (id) => this.asked.push(() => this.assistWith(id)),
@@ -192,6 +195,12 @@ export class ProvingFight {
   private spell(i: number): void {
     const spell = placed(this.combat.get(PLAYER).spec.spells)[i];
     if (spell) this.combat.cast(PLAYER, spell.id, this.hud.mended(spell));
+  }
+
+  /** Puts the target to sleep, roots or stuns it, or wakes a friend. */
+  private hold(id: HoldId): void {
+    if (this.combat.get(PLAYER).spec.spells?.some((s) => s.id === id))
+      this.combat.cast(PLAYER, id, id === 'wake' ? this.hud.sleeper() : null);
   }
 
   /** Takes what a member of the group fights as the player's own target. */
@@ -297,6 +306,8 @@ export class ProvingFight {
       CARE_KEYS.forEach((key, i) => pressed.has(key) && this.charm(CHARM_SLOTS[i]));
     if (pressed.has('ability10')) this.hud.giving = !this.hud.giving;
     if (pressed.has('ability11')) this.rally();
+    HOLD_KEYS.forEach((key, i) => pressed.has(key) && this.hold(HOLD_IDS[i]));
+    if (pressed.has('ability16')) this.combat.breakFree(PLAYER);
     if (this.hud.other && pressed.has('ability6')) this.onSwap?.();
     if (this.hud.caredFor !== null)
       CARES.forEach((care, i) => {

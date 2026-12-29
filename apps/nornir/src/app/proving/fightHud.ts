@@ -25,11 +25,13 @@
  *   critical hit's is larger and of a color of its own, whoever landed it (D-1029). A hit that a
  *   style went with is one number, with the style's part in small under it (_+46_). What it leaves on
  *   the struck one, or a curse, is a sign (`icons.ts`), and stands in that one's frame while it lasts.
+ * - **Held.** A sign with the seconds left stands over whoever is asleep, stunned or rooted (WP-2.222),
+ *   so that nobody wakes a foe unawares.
  * - **A fall.** _You have fallen_ and a _Rise_ button.
  */
 import type { Vec3d } from '@nickelm/wanderglobe/core';
-import { CARES, placed, tending } from '../../game/classes';
-import type { Care } from '../../game/classes';
+import { CARES, HOLD_IDS, HOLD_SPELLS, placed, tending } from '../../game/classes';
+import type { Care, HoldId } from '../../game/classes';
 import {
   ABILITY_IDS,
   CHARM_SLOTS,
@@ -88,6 +90,9 @@ export interface HudActions extends GroupActions {
   rally(): void;
   /** Casts what a place for charms offers (WP-2.213). */
   charm(slot: CharmSlot): void;
+  /** Casts what holds the target, or wakes a friend; and breaks free oneself (WP-2.222). */
+  hold(id: HoldId): void;
+  breakFree(): void;
   /** Begins the bärsärk's _Charge_. */
   surge(): void;
   /** Guards, protects or steps in for the friend, or leaves off. */
@@ -111,6 +116,9 @@ interface Float {
 /** What a number takes of the height as another comes over it (px): plain, critical, a line under it. */
 const FLOAT_TALL = { plain: 18, critical: 32, part: 13 };
 
+const HOLD_LETTERS = ['F', 'G', 'B', 'N'] as const;
+/** What stands over a head for as long as it lasts. */
+const HEAD_SIGNS: readonly SignId[] = ['sleep', 'stun', 'root'];
 const FLOAT_LIFE = 1.1;
 const REFUSAL_LIFE = 2;
 /** How many hits the log keeps. */
@@ -211,6 +219,10 @@ export class FightHud {
   private readonly mySigns = new SignRow();
   private readonly targetSigns = new SignRow();
   private readonly charms = new Map<CharmSlot, AbilityButton>();
+  private readonly holds = new Map<HoldId, AbilityButton>();
+  private readonly free: AbilityButton;
+  /** The signs over whoever is held, by its id. */
+  private readonly heads = new Map<string, SignRow>();
   private readonly refusal: HTMLDivElement;
   private refusalAt = -Infinity;
   private readonly fallen: HTMLDivElement;
@@ -315,6 +327,14 @@ export class FightHud {
     bar.append(this.strength.el, this.rally.el);
     this.surge = new AbilityButton('9', 'Charge', () => actions.surge());
     bar.appendChild(this.surge.el);
+    HOLD_IDS.forEach((id, i) => {
+      const b = new AbilityButton(HOLD_LETTERS[i], HOLD_SPELLS[id].name, () => actions.hold(id));
+      b.el.style.setProperty('--pg-style', SPELL_COLORS[id].body);
+      this.holds.set(id, b);
+      bar.appendChild(b.el);
+    });
+    this.free = new AbilityButton('=', 'Break free', () => actions.breakFree());
+    bar.appendChild(this.free.el);
     const tab = new AbilityButton('Tab', 'Target', () => actions.tab());
     tab.el.classList.add('pg-tab');
     bar.appendChild(tab.el);
@@ -404,9 +424,6 @@ export class FightHud {
           break;
         case 'intercept':
           this.float(e.id, 'Intercepts', 'avoid', now);
-          break;
-        case 'stun':
-          this.sign(e.target, 'stun', `${e.duration}`, true, now);
           break;
         case 'wound':
           this.sign(e.target, 'bleed', '', true, now);
@@ -551,6 +568,7 @@ export class FightHud {
     const casts = known.length > 0;
     this.showCharms(me, t);
     this.showStrengths(me);
+    this.showHolds(me);
     this.showCasting(me, known);
     const lines = c.styles === 'lines' || casts;
     for (const [slot, b] of this.slots) {
@@ -574,6 +592,7 @@ export class FightHud {
     this.refusal.style.opacity =
       age < REFUSAL_LIFE ? String(Math.min(1, (REFUSAL_LIFE - age) * 2)) : '0';
 
+    this.showHeads(project);
     for (let i = this.floats.length - 1; i >= 0; i--) {
       const f = this.floats[i];
       const a = (now - f.born) / FLOAT_LIFE;
@@ -643,6 +662,73 @@ export class FightHud {
     const fights = me.inCombat || (on !== null && !on.dead);
     const haste = spells.find((s) => s.id === 'groupHaste');
     return (fights ? haste : undefined) ?? spells.find((s) => s.id === 'travel') ?? haste ?? null;
+  }
+
+  /** The friend that _Wake_ goes to: the chosen, or the first that sleeps; null for none. */
+  sleeper(): string | null {
+    const { time } = this.combat;
+    const sleeps = (f: Fighter | null) => f?.holds.on('sleep', time) === true;
+    const { picked } = this;
+    return (sleeps(picked) ? picked : this.friends.find(sleeps))?.id ?? null;
+  }
+
+  /** The buttons of what holds a foe, and of breaking free (WP-2.222). */
+  private showHolds(me: Fighter): void {
+    const { combat: c, playerId } = this;
+    for (const [id, b] of this.holds) {
+      const spell = me.spec.spells?.find((s) => s.id === id);
+      const friend = id === 'wake' ? this.sleeper() : null;
+      // Nobody has a use for _Wake_ alone.
+      b.el.hidden = !spell || (id === 'wake' && this.friends.length === 0);
+      if (b.el.hidden || !spell) continue;
+      const look = spellLook(c, playerId, spell, b.key, friend);
+      const on = me.target === null ? null : c.get(me.target);
+      const immune = on !== null && !on.dead && c.hostile(me, on) && c.wouldHold(on.id, spell) <= 0;
+      if (id === 'wake') b.show({ ...look, short: look.short || friend === null });
+      else b.show({ ...look, short: look.short || immune, badge: immune ? 'immune' : look.badge });
+    }
+    this.free.el.hidden = !me.spec.breaksFree;
+    if (this.free.el.hidden) return;
+    const { waits } = c.n.free;
+    this.free.show({
+      cost: '',
+      held: false,
+      badge: '',
+      short: c.checkFree(playerId) !== null,
+      out: false,
+      title: `Break free (=): ends sleep, stun, root, slows, curses and wounds · every ${waits / 60} min`,
+    });
+    this.free.cooldown(me.freeAt - c.time, waits);
+  }
+
+  /** The signs over the heads of whoever is held, for as long as they are. */
+  private showHeads(project: Projector): void {
+    const { combat: c } = this;
+    for (const f of c.fighters.values()) {
+      const signs = f.dead ? [] : signsOn(f, c.time).filter((s) => HEAD_SIGNS.includes(s.id));
+      let row = this.heads.get(f.id);
+      const at = signs.length
+        ? project(f.feet.clone().addScaled(f.up, f.spec.height + 0.25))
+        : null;
+      if (!at) {
+        row?.el.remove();
+        this.heads.delete(f.id);
+        continue;
+      }
+      if (!row) {
+        row = new SignRow();
+        row.el.classList.add('pg-head');
+        this.heads.set(f.id, row);
+        this.floatLayer.appendChild(row.el);
+      }
+      row.show(signs);
+      row.el.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -100%)`;
+    }
+    for (const [id, row] of this.heads)
+      if (!c.fighters.has(id)) {
+        row.el.remove();
+        this.heads.delete(id);
+      }
   }
 
   /** The strengthening that is wanting next, null for none. */

@@ -581,6 +581,14 @@ body {
   margin-top: 4px;
 }
 
+/* Over the head of whoever is held. */
+.pg-signs.pg-head {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+}
+
 .pg-signs[hidden] {
   display: none;
 }

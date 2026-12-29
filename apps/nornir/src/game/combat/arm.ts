@@ -4,12 +4,14 @@
  * group are armed by it alike.
  */
 import {
+  BREAKS_FREE,
   build,
   caresAt,
   charmsOf,
   concentrationFor,
   guardOf,
   healsOf,
+  holdsOf,
   manaOf,
   quickCastAt,
   shotsOf,
@@ -32,7 +34,9 @@ export function arm(
   made: Pick<SwingMade, 'speeds' | 'gear'> = {},
 ): void {
   const { weapons } = worn;
-  combat.get(id).spec.class = of.class;
+  const { spec } = combat.get(id);
+  spec.class = of.class;
+  spec.breaksFree = of.level >= BREAKS_FREE;
   combat.wield(id, classSwing(weapons, of, made));
   combat.endow(id, build(of).health);
   combat.protect(id, guardOf(of, worn), of.level);
@@ -42,6 +46,7 @@ export function arm(
     ...shotsOf(of, weapons),
     ...charmsOf(of),
     ...healsOf(of),
+    ...holdsOf(of),
     ...strengthsOf(of),
   ];
   combat.learn(id, spells, manaOf(of), quickCastAt(of), concentrationFor(of));
