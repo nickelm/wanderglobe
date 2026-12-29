@@ -1,6 +1,6 @@
 /** The map's key: what its colors mean, and its marks, each with a switch. */
 import { splitRef } from '../../history/chronicle/prose';
-import { BASES, kindsOf } from '../../history/record/kinds';
+import { BASES, kindsOf, raceName } from '../../history/record/kinds';
 import type { EntityRef } from '../../history/record/types';
 import { CAVE_KINDS } from '../../history/snapshot/format';
 import { about, cap, count, h } from './dom';
@@ -253,8 +253,8 @@ export class Legend {
       const fill = raceFills(dark);
       this.colors.replaceChildren(
         h('p', { class: 'soft' }, 'The race most people of a district are of, by its homeland'),
-        ...BASES.flatMap((base) => [
-          h('p', {}, BASE_WORDS[base]),
+        ...[...BASES, null].flatMap((base) => [
+          h('p', {}, base ? BASE_WORDS[base] : 'Neutral lands'),
           h(
             'ul',
             {},
@@ -262,9 +262,8 @@ export class Legend {
               h(
                 'li',
                 {},
-                h('span', { class: 'swatch', style: `background:${css(fill[race])}` }),
-                cap(race),
-                race === 'humans' ? h('span', { class: 'soft' }, ' and in neutral lands') : null,
+                h('span', { class: 'swatch', style: `background:${css(fill(race, base))}` }),
+                cap(raceName(race, base)),
               ),
             ),
           ),
@@ -372,8 +371,10 @@ export class Legend {
         lines.push(cap(model.name(`region/${region}`, year)));
       const o = s.owner[region];
       if (kind !== 'realm' && o >= 0) lines.push(model.name(`realm/${o}`, year));
-      if (this.layer === 'races' && s.culture[region] >= 0)
-        lines.push(`mostly ${record.cultures[s.culture[region]].people}`);
+      if (this.layer === 'races' && s.culture[region] >= 0) {
+        const c = record.cultures[s.culture[region]];
+        lines.push(`mostly ${raceName(c.people, c.base)}`);
+      }
       const density = s.people[region] / model.snapshot.regions.area[region];
       lines.push(
         this.layer === 'corruption'

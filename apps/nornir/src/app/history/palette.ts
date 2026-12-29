@@ -3,7 +3,7 @@
  * step in lightness looks the same in every hue, so the dark theme's fills are the light ones
  * lowered by a quarter and keep their distances from each other.
  */
-import { BASES, kindsOf } from '../../history/record/kinds';
+import { BASES, kindsOf, raceName } from '../../history/record/kinds';
 import type { Base, PeopleKind } from '../../history/record/kinds';
 import type { Aspect } from '../../history/record/types';
 
@@ -220,24 +220,21 @@ const RACE_HUES: Record<Base, readonly [hue: number, turn: number]> = {
   celtic: [145, 14],
   english: [75, -16],
 };
-/** The race's color: its homeland's hue, whoever it lives with now; a step darker for each kind. */
-export const raceFills = (dark: boolean): Record<PeopleKind, Rgb> =>
-  Object.fromEntries(
-    BASES.flatMap((base) =>
-      kindsOf(base).map((kind, k) => {
-        const [hue, turn] = RACE_HUES[base];
-        const a = ((hue + turn * k) * Math.PI) / 180;
-        return [
-          kind,
-          fromLab([
-            RACE_STEPS[dark ? 'dark' : 'light'][k],
-            0.095 * Math.cos(a),
-            0.095 * Math.sin(a),
-          ]),
-        ];
-      }),
-    ),
-  ) as Record<PeopleKind, Rgb>;
+/**
+ * The race's color: its homeland's hue, whoever it lives with now; a step darker for each kind. Humans,
+ * at home in every realm, have that of the realm they belong to, and are gray in neutral lands.
+ */
+export function raceFills(dark: boolean): (race: PeopleKind, base: Base | null) => Rgb {
+  const fills = new Map<string, Rgb>([['humans', hex(dark ? '#77736a' : '#aba597')]]);
+  for (const base of BASES)
+    kindsOf(base).forEach((kind, k) => {
+      const [hue, turn] = RACE_HUES[base];
+      const a = ((hue + turn * k) * Math.PI) / 180;
+      const light = RACE_STEPS[dark ? 'dark' : 'light'][k];
+      fills.set(raceName(kind, base), fromLab([light, 0.095 * Math.cos(a), 0.095 * Math.sin(a)]));
+    });
+  return (race, base) => fills.get(raceName(race, base))!;
+}
 export const tribeFill = (dark: boolean): Rgb => hex(dark ? '#5d5a54' : '#c3bfb5');
 
 /**

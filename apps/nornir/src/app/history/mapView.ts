@@ -531,10 +531,8 @@ export class MapView {
         const fill = raceFills(dark);
         for (let r = 0; r < n; r++) {
           group[r] = s.owner[r];
-          fills[r] =
-            s.people[r] < 1 || s.culture[r] < 0
-              ? FILL_WILD
-              : rgbFill(fill[model.record.cultures[s.culture[r]].people]);
+          const c = model.record.cultures[s.culture[r]];
+          fills[r] = s.people[r] < 1 || !c ? FILL_WILD : rgbFill(fill(c.people, c.base));
         }
         break;
       }

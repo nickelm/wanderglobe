@@ -4,7 +4,8 @@
  * clan that has lived long enough in another realm's country takes up its speech and belongs to it
  * (`takeRoot`), and is of its old race still. A fourth realm is a row more.
  *
- * The names of races are the same in every world.
+ * The names of races are the same in every world. Humans are one race with a name in each realm: a clan of
+ * människor that comes to belong to the Celtic realm are celts from then on.
  */
 import type { PaletteId } from '../../naming/types';
 
@@ -16,17 +17,15 @@ export type Base = (typeof BASES)[number];
 export type Way = 'field' | 'hall' | 'wood' | 'bank' | 'stone';
 
 export const KINDS = {
-  människor: { way: 'field' },
+  /** One race everywhere, called what the country they belong to calls them (`raceName`). */
+  humans: { way: 'field' },
   dvärgar: { way: 'hall' },
   kobolds: { way: 'bank' },
   trolls: { way: 'stone' },
   frostalver: { way: 'wood' },
-  /** Also whoever lives in neutral lands, whose own beings wait for P-055. */
-  humans: { way: 'field' },
   firbolgs: { way: 'stone' },
   elves: { way: 'wood' },
   lurikeen: { way: 'bank' },
-  britons: { way: 'field' },
   highlanders: { way: 'stone' },
   avalonians: { way: 'wood' },
   inconnu: { way: 'bank' },
@@ -38,13 +37,23 @@ export const wayOf = (kind: PeopleKind): Way => KINDS[kind].way;
 
 /** The races that begin in each realm's cradle, the farmers first. */
 const NATIVE: Readonly<Record<Base, readonly PeopleKind[]>> = {
-  norse: ['människor', 'dvärgar', 'kobolds', 'trolls', 'frostalver'],
+  norse: ['humans', 'dvärgar', 'kobolds', 'trolls', 'frostalver'],
   celtic: ['humans', 'firbolgs', 'elves', 'lurikeen'],
-  english: ['britons', 'highlanders', 'avalonians', 'inconnu'],
+  english: ['humans', 'highlanders', 'avalonians', 'inconnu'],
 };
 /** The races native to a realm, or to neutral lands. */
 export const kindsOf = (base: Base | null): readonly PeopleKind[] =>
   base ? NATIVE[base] : ['humans'];
+
+/** What humans are called in each realm; `humans` in neutral lands, whose own beings wait for P-055. */
+export const HUMANS: Readonly<Record<Base, string>> = {
+  norse: 'människor',
+  celtic: 'celts',
+  english: 'britons',
+};
+/** What a race is called among the peoples of a realm. Every race but the humans has one name. */
+export const raceName = (kind: PeopleKind, base: Base | null): string =>
+  kind === 'humans' && base ? HUMANS[base] : kind;
 
 /** The sounds each realm's languages grow from. */
 export const PALETTE_OF: Readonly<Record<Base, PaletteId>> = {

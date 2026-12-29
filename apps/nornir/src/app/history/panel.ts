@@ -18,7 +18,7 @@ import {
   settlementStateAt,
   sizeOf,
 } from '../../history/record/timeline';
-import { kindsOf } from '../../history/record/kinds';
+import { kindsOf, raceName } from '../../history/record/kinds';
 import type {
   CaveUse,
   Cause,
@@ -1406,7 +1406,7 @@ export class Panel {
     return [
       this.header(
         `culture/${id}`,
-        `People, ${c.people}`,
+        `People, ${raceName(c.people, c.base)}`,
         this.span(c.born, c.died),
         this.hooks.familyColor('cultures', id),
       ),
@@ -1588,7 +1588,14 @@ export class Panel {
       ),
       f.text ? h('p', {}, this.sentence(f.text, model.end)) : null,
       this.facts([
-        ['Native races', f.base ? kindsOf(f.base).join(', ') : null],
+        [
+          'Native races',
+          f.base
+            ? kindsOf(f.base)
+                .map((k) => raceName(k, f.base))
+                .join(', ')
+            : null,
+        ],
         ['Holiest place', this.link(`shard/${f.shard}`)],
         [
           'Also holds',

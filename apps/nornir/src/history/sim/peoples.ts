@@ -408,7 +408,7 @@ export function settleHomelands(sim: Sim, sundering: number): void {
     const e = sim.emit(
       'people-arises',
       home,
-      `The {culture/${c.rec.id}}, a people of ${c.rec.people}, ${ARRIVALS[way][1]} {region/${home}}`,
+      `The {culture/${c.rec.id}}, a people of ${sim.raceOf(c.rec.id)}, ${ARRIVALS[way][1]} {region/${home}}`,
       {
         who: [['founder', `culture/${c.rec.id}`]],
         because: [
@@ -713,9 +713,11 @@ function mingle(sim: Sim): void {
     if (c < 0) continue;
     const realm = sim.owner[i];
     const ruling = realm >= 0 ? sim.realms[realm].rec.culture : -1;
-    // A rule teaches its speech to those of its own race. It makes nobody another race.
+    // A rule teaches its speech to those of its own race who belong to the same realm. It makes nobody
+    // another race, and it is a country that makes clans its own, in generations (`takeRoot`).
+    const [own, over] = [sim.cultures[c].rec, ruling >= 0 ? sim.cultures[ruling].rec : null];
     const teaches =
-      ruling >= 0 && ruling !== c && sim.cultures[ruling].rec.people === sim.cultures[c].rec.people;
+      over !== null && ruling !== c && over.people === own.people && over.base === own.base;
     if (teaches) {
       // Faster in an open culture and near the capital, slower among the insular.
       const near = 1 - 0.6 * clamp01(sim.realms[realm].far[i] / 400);
@@ -1879,12 +1881,13 @@ function root(
     ring: homes.ring[home],
   });
   const id = to.rec.id;
+  const [was, now] = [sim.raceOf(culture), sim.raceOf(id)];
   const e = sim.emit(
     born ? 'people-divides' : 'migration',
     home,
     born
-      ? `The {culture/${culture}} of {region/${home}} had lived among the {culture/${teacher}} so long that they spoke as they did; they were the {culture/${id}} now, ${people} as before`
-      : `The {culture/${culture}} of {region/${home}} had become one people with the {culture/${id}}, ${people} like them, who had come there before them`,
+      ? `The {culture/${culture}} of {region/${home}} had lived among the {culture/${teacher}} so long that they spoke as they did; they were the {culture/${id}} now, ${now === was ? `${was} as before` : `and were called ${now}`}`
+      : `The {culture/${culture}} of {region/${home}} had become one people with the {culture/${id}}, ${now === was ? `${was} like them` : now}, who had lived there before them`,
     {
       who: [
         [born ? 'founder' : 'settler', `culture/${id}`],
@@ -1937,7 +1940,7 @@ function divide(sim: Sim, parent: LiveCulture, part: number[], pole: number, hom
   const e = sim.emit(
     'people-divides',
     home,
-    `The people round {region/${home}} no longer called themselves {culture/${parent.rec.id}}; they were the {culture/${id}} now, a people of ${c.rec.people} still`,
+    `The people round {region/${home}} no longer called themselves {culture/${parent.rec.id}}; they were the {culture/${id}} now, a people of ${sim.raceOf(id)} still`,
     {
       who: [
         ['founder', `culture/${id}`],

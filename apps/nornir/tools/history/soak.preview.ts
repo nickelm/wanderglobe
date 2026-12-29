@@ -200,7 +200,7 @@ function tell(runs: readonly Run[]): string {
       all.map((s) => s.cities),
     ),
     spread(
-      'Races alive, of thirteen',
+      'Races alive, of eleven',
       all.map((s) => s.peoples),
     ),
     ...PEOPLES.map((kind) =>

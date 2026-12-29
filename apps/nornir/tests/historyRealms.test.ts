@@ -2,7 +2,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { decodeSnapshot, simulateHistory, statsOf, Timeline } from '../src/history';
-import { BASES, KINDS, kindsOf, PALETTE_OF, PEOPLES, wayOf } from '../src/history/record/kinds';
+import {
+  BASES,
+  KINDS,
+  kindsOf,
+  PALETTE_OF,
+  PEOPLES,
+  raceName,
+  wayOf,
+} from '../src/history/record/kinds';
 import { beingsAt, inTalesOf } from '../src/history/sim/beings';
 
 const snapshot = decodeSnapshot(
@@ -50,9 +58,9 @@ describe('the three realms (P-073)', () => {
 
   it('have native races of their own, each with its way of life and one of them farmers', () => {
     for (const k of PEOPLES) expect(wayOf(k)).toBe(KINDS[k].way);
-    const all = BASES.flatMap((b) => [...kindsOf(b)]);
-    expect(new Set(all).size).toBe(all.length);
-    expect(all.sort()).toEqual([...PEOPLES].sort());
+    const others = BASES.flatMap((b) => kindsOf(b).filter((k) => k !== 'humans'));
+    expect(new Set(others).size).toBe(others.length);
+    expect([...others, 'humans'].sort()).toEqual([...PEOPLES].sort());
     for (const base of BASES) {
       const ways = kindsOf(base).map(wayOf);
       expect(ways).toHaveLength(base === 'norse' ? 5 : 4);
@@ -74,6 +82,20 @@ describe('the three realms (P-073)', () => {
       expect(c.people).toBe(parent.people);
       expect(record.languages[c.language].palette).toBe(PALETTE_OF[c.base!]);
       expect(c.born).toBeGreaterThanOrEqual(240);
+    }
+  });
+
+  it('have humans under a name of their own in each', () => {
+    const names = [...BASES, null].map((b) => raceName('humans', b));
+    expect(names).toEqual(['människor', 'celts', 'britons', 'humans']);
+    for (const k of PEOPLES)
+      if (k !== 'humans') expect(new Set(BASES.map((b) => raceName(k, b)))).toEqual(new Set([k]));
+    // What a clan of them is called follows the realm it belongs to.
+    for (const e of record.events) {
+      const m = /^The \{culture\/(\d+)\}, a people of (\S+),/.exec(e.text);
+      if (!m) continue;
+      const c = record.cultures[+m[1]];
+      expect(m[2]).toBe(raceName(c.people, c.base));
     }
   });
 

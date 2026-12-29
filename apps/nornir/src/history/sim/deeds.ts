@@ -475,8 +475,8 @@ function robbers(sim: Sim): Deed | null {
   if (why.length === 0) return null;
   const place = `{settlement/${seat}}`;
   // Robbers are of whatever peoples live there; none is a robber by birth (D-1013).
-  const own = sim.cultures[sim.culture[at]].rec.people;
-  const other = sim.minority[at] >= 0 ? sim.cultures[sim.minority[at]].rec.people : own;
+  const own = sim.raceOf(sim.culture[at]);
+  const other = sim.minority[at] >= 0 ? sim.raceOf(sim.minority[at]) : own;
   const gang = `a gang of rövare, ${other === own ? `${own} from the empty farms` : `${own} and ${other} both`}`;
   const [text, what] = r.pick([
     [`cleared the road to ${place} of ${gang}`, `cleared the road to ${place}`],

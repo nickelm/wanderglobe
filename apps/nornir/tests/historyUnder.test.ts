@@ -32,7 +32,7 @@ describe('the land under the ground', () => {
     expect(halls.length).toBeGreaterThan(80);
     expect(halls.length).toBeLessThan(0.2 * land.count);
     expect(banks.length).toBeGreaterThan(0.4 * land.count);
-    expect(regions.every((i) => sim.under.suits(i, 'människor'))).toBe(true);
+    expect(regions.every((i) => sim.under.suits(i, 'humans'))).toBe(true);
     for (const i of halls) expect(land.sitesOf(i, 'hall').length).toBeGreaterThan(0);
   });
 
@@ -79,7 +79,7 @@ describe('what a hall buys and suffers', () => {
     settleHomelands(sim, sim.emit('sundering', -1, 'It broke', { because: [{ fact: 'so' }] }).id);
     const hall = sim.cultures.find((c) => c.rec.people === 'dvärgar')!.rec.homeland;
     const [{ to }] = sim.ground.ways[hall].filter((w) => !w.bySea);
-    const farmers = sim.cultures.find((c) => c.rec.people === 'människor')!.rec.id;
+    const farmers = sim.cultures.find((c) => c.rec.people === 'humans')!.rec.id;
     for (let i = 0; i < land.count; i++) if (i !== hall) sim.people[i] = 0;
     sim.people[to] = 2000;
     sim.setCulture(to, farmers, 0);
@@ -109,7 +109,7 @@ describe('peoples under the ground in a history of seed 1983', () => {
     record = simulateHistory(snapshot);
   }, 120_000);
 
-  it('has all thirteen races, and those who dig live below', () => {
+  it('has all eleven races, and those who dig live below', () => {
     const s = statsOf(record, snapshot);
     for (const kind of PEOPLES) expect(s.kinds[kind], kind).toBeGreaterThan(0.002);
     // Dvärgar by those counted in halls that have a name.
