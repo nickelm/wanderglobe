@@ -53,7 +53,7 @@ describe('where the land would bear a work', () => {
 });
 
 /** One with a canal, a dam and a causeway. */
-const SEED = 'history-1';
+const SEED = '1983';
 
 describe('the great works of a history', () => {
   let record: HistoryRecord;

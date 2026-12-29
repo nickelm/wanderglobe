@@ -90,7 +90,7 @@ describe('halls in histories of seed 1983', () => {
   it('stand, fall, are held by something and are lived in again', () => {
     each((r) => {
       const s = statsOf(r, snapshot);
-      expect(s.under.dvärgar.settlements).toBeGreaterThan(5);
+      expect(s.under.hall.settlements).toBeGreaterThan(5);
       expect(falls(r).length).toBeGreaterThan(2);
       expect(falls(r).some(([, f]) => f.holders.length > 0)).toBe(true);
     });
@@ -256,7 +256,7 @@ describe('those beneath the fields of others', () => {
 
   it('are many of the vättar', () => {
     const { below } = statsOf(record, snapshot);
-    expect(below.vättar).toBeGreaterThan(0.06);
+    expect(below.bank).toBeGreaterThan(0.06);
     expect(below.districts).toBeGreaterThan(40);
   });
 

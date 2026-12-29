@@ -96,10 +96,10 @@ const REALMS = [
 ].map(hex);
 
 /**
- * Three to five factions share the map, so these are farther apart than the realms': at least 11
+ * Three realms and up to three neutral sides share the map, so these are farther apart than the realms': at least 11
  * in OKLab (×100) between any two with red or green weakness, 18 without; the first three most.
  */
-const FACTIONS = ['#b19ff1', '#73d1b1', '#ad5e6d', '#447ab9', '#db984f'].map(hex);
+const FACTIONS = ['#b19ff1', '#73d1b1', '#ad5e6d', '#447ab9', '#db984f', '#efe6b4'].map(hex);
 
 export interface Theme {
   dark: boolean;

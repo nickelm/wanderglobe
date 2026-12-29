@@ -3,6 +3,8 @@
  * motifs, how it buries its dead, the school of magic it learned from the shard it lives by, and the
  * crafts it learns.
  */
+import { wayOf } from '../record/kinds';
+import type { Way } from '../record/kinds';
 import type { Rng } from '@nickelm/wanderglobe/core';
 import type { ConceptId } from '../../naming/types';
 import { counted } from '../chronicle/prose';
@@ -18,18 +20,18 @@ import { DWELLS } from './under';
 const AXES = ['zeal', 'insularity', 'martial', 'trade', 'piety', 'openness'] as const;
 
 /** How each people leans (P-054: no people is hostile by birth; these are habits, not fates). */
-const LEANINGS: Record<PeopleKind, Partial<Traits>> = {
-  människor: { trade: 0.1, openness: 0.1 },
-  dvärgar: { insularity: 0.25, trade: 0.2, martial: 0.05 },
-  alver: { insularity: 0.2, piety: 0.2, openness: -0.05 },
-  vättar: { insularity: 0.1, trade: 0.15, martial: -0.25 },
-  trolls: { insularity: 0.2, martial: 0.1, zeal: -0.15 },
+const LEANINGS: Record<Way, Partial<Traits>> = {
+  field: { trade: 0.1, openness: 0.1 },
+  hall: { insularity: 0.25, trade: 0.2, martial: 0.05 },
+  wood: { insularity: 0.2, piety: 0.2, openness: -0.05 },
+  bank: { insularity: 0.1, trade: 0.15, martial: -0.25 },
+  stone: { insularity: 0.2, martial: 0.1, zeal: -0.15 },
 };
 
 export function makeTraits(sim: Sim, r: Rng, people: PeopleKind, home: number): Traits {
   const { land } = sim;
   const t: Traits = { zeal: 0, insularity: 0, martial: 0, trade: 0, piety: 0, openness: 0 };
-  for (const k of AXES) t[k] = r.range(-0.45, 0.45) + (LEANINGS[people][k] ?? 0);
+  for (const k of AXES) t[k] = r.range(-0.45, 0.45) + (LEANINGS[wayOf(people)][k] ?? 0);
   const rugged = land.ruggedness(home);
   t.insularity += 0.25 * rugged;
   t.trade += 0.3 * sim.ground.harbor[home] - 0.15 * rugged;
@@ -289,12 +291,12 @@ const MOTIFS_OF_ASPECT: Record<Aspect, string> = {
   sand: 'hourglasses',
 };
 
-/** What a people carves wherever it lives; the människor take theirs from the land. */
-const MOTIF_OF_PEOPLE: Partial<Record<PeopleKind, string>> = {
-  dvärgar: 'hammers and tongs',
-  alver: 'stars among branches',
-  vättar: 'small lanterns',
-  trolls: 'knotted tails',
+/** What a people carves wherever it lives; the farmers take theirs from the land. */
+const MOTIF_OF_PEOPLE: Partial<Record<Way, string>> = {
+  hall: 'hammers and tongs',
+  wood: 'stars among branches',
+  bank: 'small lanterns',
+  stone: 'knotted tails',
 };
 
 export function motifsOf(
@@ -310,7 +312,7 @@ export function motifsOf(
   if (s.regions.coast[home] > 0.3) pool.push('fish scales', 'ship prows');
   if (land.ruggedness(home) > 0.6) pool.push('mountain lines');
   const out: string[] = [];
-  const own = MOTIF_OF_PEOPLE[people];
+  const own = MOTIF_OF_PEOPLE[wayOf(people)];
   if (own) out.push(own);
   const handed = inherited.filter((m) => m !== own);
   if (handed.length > 0) out.push(r.pick(handed));
@@ -327,7 +329,7 @@ export function motifsOf(
 const OWN_WAY = 6;
 
 export function burialOf(sim: Sim, r: Rng, home: number, people: PeopleKind): string {
-  const own = (p: PeopleKind): number => (people === p ? OWN_WAY : 0);
+  const own = (way: Way): number => (wayOf(people) === way ? OWN_WAY : 0);
   const { land } = sim;
   const s = land.s.regions;
   const words = [
@@ -345,22 +347,22 @@ export function burialOf(sim: Sim, r: Rng, home: number, people: PeopleKind): st
   ];
   const weights = [
     2 + (land.ruggedness(home) < 0.3 ? 1 : 0),
-    1 + 2 * land.ruggedness(home) + own('vättar'),
+    1 + 2 * land.ruggedness(home) + own('bank'),
     1,
     1,
-    3 * s.forest[home] + own('alver'),
+    3 * s.forest[home] + own('wood'),
     s.coast[home] > 0.3 ? 2 : 0,
     s.moisture[home] > 0.7 && s.temperature[home] < 12 ? 2 : 0,
     land.stone[home] === 'limestone' || land.stone[home] === 'dolomite' ? 3 : 0,
     land.isDry(home) || land.biome[home] === 'temperate grassland' ? 1.5 : 0,
-    own('dvärgar'),
-    own('trolls'),
+    own('hall'),
+    own('stone'),
   ];
   return words[draw(r, weights)];
 }
 
 export function buildingOf(sim: Sim, r: Rng, home: number, people: PeopleKind): string {
-  const own = (p: PeopleKind): number => (people === p ? OWN_WAY : 0);
+  const own = (way: Way): number => (wayOf(people) === way ? OWN_WAY : 0);
   const { land } = sim;
   const s = land.s.regions;
   const words: [string, number][] = [
@@ -371,10 +373,10 @@ export function buildingOf(sim: Sim, r: Rng, home: number, people: PeopleKind): 
     ['houses on stilts, joined by boardwalks', land.biome[home] === 'wetland' ? 3 : 0.1],
     ['terraces with stairs between them', s.relief[home] > 40 ? 1.5 : 0.1],
     ['gabled houses along one straight street', 1],
-    ['halls cut into the rock behind a carved gate', own('dvärgar')],
-    ['open halls among living trees', own('alver')],
-    ['low houses dug under the hill, with the farm above', own('vättar')],
-    ['great rooms of unhewn stone, dark by day', own('trolls')],
+    ['halls cut into the rock behind a carved gate', own('hall')],
+    ['open halls among living trees', own('wood')],
+    ['low houses dug under the hill, with the farm above', own('bank')],
+    ['great rooms of unhewn stone, dark by day', own('stone')],
   ];
   return words[
     draw(
@@ -566,7 +568,7 @@ export function learnCrafts(sim: Sim): void {
       const teacher = [...(partners.get(c.rec.id) ?? [])].find(
         ([id]) => sim.cultures[id].rec.died < 0 && has(id, craft),
       );
-      const gift = c.rec.people === 'dvärgar' && OF_DVARGAR.has(craft) ? 3 : 1;
+      const gift = wayOf(c.rec.people) === 'hall' && OF_DVARGAR.has(craft) ? 3 : 1;
       if (!r.chance(t.chance * gift * (teacher ? 4 : 1))) return;
       const town = `{settlement/${seat}}`;
       const because: Cause[] = teacher

@@ -1,4 +1,7 @@
 /** The shape of a history in numbers, and whether it went flat: one realm over all, or no events. */
+import { CRADLE_TUNING } from '../sim/cradles';
+import { wayOf, KINDS } from '../record/kinds';
+import type { Way } from '../record/kinds';
 import { RegionMap, settlementPeopleAt, sizeOf } from '../record/timeline';
 import { FALL_CAUSES, HALL_BEINGS, PEOPLES, SIEGE_ENDS, WORK_KINDS } from '../record/types';
 import type {
@@ -36,7 +39,13 @@ export interface HistoryStats {
   /** Shares of the people, the largest first. */
   factions: number[];
   hostilePairs: number;
-  alliedPairs: number;
+  /** How many of each realm's people are of its own peoples; 0 for neutral lands. */
+  kin: number[];
+  /**
+   * Of each side's people, how many live in its largest connected piece: by land alone, and with the
+   * narrow straits a country may span (`CRADLE_TUNING.strait`); with a snapshot.
+   */
+  whole?: { land: number; near: number }[];
   /** Kinds of people that ever had a culture, of the five. */
   peoples: number;
   /** The share each kind has of the people today, minorities counted. */
@@ -47,11 +56,11 @@ export interface HistoryStats {
    * is not found out by the history: it follows from the rule that few live over a door and that
    * of the vättar without a named dwelling 85% have a room under some farm (`peopleUnder`).
    */
-  under: Record<'dvärgar' | 'vättar', { share: number; named: number; settlements: number }>;
+  under: Record<'hall' | 'bank', { share: number; named: number; settlements: number }>;
   /** Levels of the halls that stand, sorted. */
   levels: number[];
   /** Median local relief (m) of the land dvärgar live in, by people, and of all peopled land; with a snapshot. */
-  relief?: { dvärgar: number; land: number };
+  relief?: { hall: number; land: number };
   /** Caves ever used and used today, and halls that went hungry when a war cut their roads. */
   caves: { used: number; today: number };
   hungry: number;
@@ -69,8 +78,8 @@ export interface HistoryStats {
    * the terms ever agreed and in force.
    */
   below: {
-    vättar: number;
-    dvärgar: number;
+    bank: number;
+    hall: number;
     districts: number;
     otherLord: number;
     noLord: number;
@@ -121,9 +130,9 @@ function countKinds(
   const at = (regions.sampleYears.length - 1) * n;
   const now = new RegionMap(regions.culture, n).at(record.endYear, new Int16Array(n));
   const kinds = Object.fromEntries(PEOPLES.map((k) => [k, 0])) as Record<PeopleKind, number>;
-  const dug = { dvärgar: 0, vättar: 0 };
+  const dug = { hall: 0, bank: 0 };
   /** Those of the two kinds in districts where only one of them lives, so that `under` is theirs. */
-  const alone = { dvärgar: 0, vättar: 0 };
+  const alone = { hall: 0, bank: 0 };
   const heights: [number, number][] = [];
   const land: [number, number][] = [];
   for (let r = 0; r < n; r++) {
@@ -136,16 +145,21 @@ function countKinds(
       here.set(kind, (here.get(kind) ?? 0) + people * less);
     }
     for (const [kind, x] of here) kinds[kind] += x;
-    const both = here.has('dvärgar') && here.has('vättar');
-    for (const kind of ['dvärgar', 'vättar'] as const) {
-      const x = here.get(kind) ?? 0;
+    const living = (way: Way): number => {
+      let sum = 0;
+      for (const [k, x] of here) if (wayOf(k) === way) sum += x;
+      return sum;
+    };
+    const both = living('hall') > 0 && living('bank') > 0;
+    for (const kind of ['hall', 'bank'] as const) {
+      const x = living(kind);
       if (both || x === 0) continue;
       alone[kind] += x;
       dug[kind] += Math.min(x, regions.under[at + r]);
     }
     if (!snapshot) continue;
     land.push([snapshot.regions.relief[r], 1]);
-    heights.push([snapshot.regions.relief[r], here.get('dvärgar') ?? 0]);
+    heights.push([snapshot.regions.relief[r], living('hall')]);
   }
   const all = Math.max(
     1,
@@ -154,27 +168,86 @@ function countKinds(
   const standing = settlements.filter(
     (s) => s.under && s.states[s.states.length - 1].state !== 'ruined',
   );
-  const underOf = (kind: 'dvärgar' | 'vättar'): HistoryStats['under']['dvärgar'] => {
-    const own = standing.filter((s) => cultures[s.culture].people === kind);
+  const underOf = (way: 'hall' | 'bank'): HistoryStats['under']['hall'] => {
+    const own = standing.filter((s) => wayOf(cultures[s.culture].people) === way);
     const named = own.reduce((sum, s) => sum + settlementPeopleAt(s, record.endYear) - s.above, 0);
     return {
-      share: dug[kind] / Math.max(1, alone[kind]),
-      named: Math.min(1, named / Math.max(1, kinds[kind])),
+      share: dug[way] / Math.max(1, alone[way]),
+      named: Math.min(1, named / Math.max(1, ways(kinds, way))),
       settlements: own.length,
     };
   };
-  const under = { dvärgar: underOf('dvärgar'), vättar: underOf('vättar') };
+  const under = { hall: underOf('hall'), bank: underOf('bank') };
   for (const k of PEOPLES) kinds[k] /= all;
   return {
     kinds,
     under,
     levels: standing
-      .filter((s) => cultures[s.culture].people === 'dvärgar')
+      .filter((s) => wayOf(cultures[s.culture].people) === 'hall')
       .map((s) => s.levels)
       .sort((a, b) => a - b),
-    ...(snapshot ? { relief: { dvärgar: median(heights), land: median(land) } } : {}),
+    ...(snapshot ? { relief: { hall: median(heights), land: median(land) } } : {}),
   };
 }
+
+/** How many of each realm's people are of its own peoples, minorities counted. */
+function kinOf(record: HistoryRecord): number[] {
+  const { regions, cultures } = record;
+  const n = regions.capacity.length;
+  const people = regions.people.subarray(regions.people.length - n);
+  const now = new RegionMap(regions.culture, n).at(record.endYear, new Int16Array(n));
+  return record.factions.map((f) => {
+    if (f.base === null) return 0;
+    let [own, all] = [0, 1e-9];
+    for (const r of f.regions) {
+      const less = regions.minority[r] >= 0 ? regions.minorityShare[r] / 255 : 0;
+      all += people[r];
+      if (now[r] >= 0 && cultures[now[r]].base === f.base) own += people[r] * (1 - less);
+      if (less > 0 && cultures[regions.minority[r]].base === f.base) own += people[r] * less;
+    }
+    return own / all;
+  });
+}
+
+/** How much of each side hangs together. */
+function wholeness(record: HistoryRecord, s: HistorySnapshot): { land: number; near: number }[] {
+  const n = record.regions.capacity.length;
+  const people = record.regions.people.subarray(record.regions.people.length - n);
+  const { edges, crossings } = s;
+  const join = (sea: boolean): number[][] => {
+    const near: number[][] = Array.from({ length: n }, () => []);
+    const add = (a: number, b: number): void => void (near[a].push(b), near[b].push(a));
+    for (let k = 0; k < edges.count; k++) add(edges.a[k], edges.b[k]);
+    for (let k = 0; sea && k < crossings.count; k++)
+      if (crossings.distance[k] < CRADLE_TUNING.strait * 1000) add(crossings.a[k], crossings.b[k]);
+    return near;
+  };
+  const largest = (regions: readonly number[], near: readonly number[][]): number => {
+    const left = new Set(regions);
+    let [all, most] = [1e-9, 0];
+    for (const r of regions) {
+      if (!left.delete(r)) continue;
+      const piece = [r];
+      let sum = 0;
+      for (const x of piece) {
+        sum += people[x];
+        for (const y of near[x]) if (left.delete(y)) piece.push(y);
+      }
+      all += sum;
+      most = Math.max(most, sum);
+    }
+    return most / all;
+  };
+  const [land, near] = [join(false), join(true)];
+  return record.factions.map((f) => ({
+    land: largest(f.regions, land),
+    near: largest(f.regions, near),
+  }));
+}
+
+/** The share of the people who live in one way. */
+export const ways = (kinds: Record<PeopleKind, number>, way: Way): number =>
+  PEOPLES.reduce((sum, k) => sum + (wayOf(k) === way ? kinds[k] : 0), 0);
 
 /** The fate of halls, and life beneath others. */
 function countHalls(
@@ -191,17 +264,17 @@ function countHalls(
     new RegionMap(log, n).at(record.endYear, new Int16Array(n));
   const [majority, owner] = [now(regions.culture), now(regions.owner)];
   const [culture, lord] = [now(regions.below.culture), now(regions.below.owner)];
-  const all = { dvärgar: 0, vättar: 0 };
-  const beneath = { dvärgar: 0, vättar: 0 };
+  const all = { hall: 0, bank: 0 };
+  const beneath = { hall: 0, bank: 0 };
   const below = { districts: 0, otherLord: 0, noLord: 0 };
   for (let r = 0; r < n; r++) {
     const people = regions.people[at + r];
     if (majority[r] < 0 || people === 0) continue;
     const less = regions.minority[r] >= 0 ? regions.minorityShare[r] / 255 : 0;
-    const most = cultures[majority[r]].people;
-    if (most === 'dvärgar' || most === 'vättar') all[most] += people * (1 - less);
-    const kind = less > 0 ? cultures[regions.minority[r]].people : undefined;
-    if (kind === 'dvärgar' || kind === 'vättar') {
+    const most = wayOf(cultures[majority[r]].people);
+    if (most === 'hall' || most === 'bank') all[most] += people * (1 - less);
+    const kind = less > 0 ? wayOf(cultures[regions.minority[r]].people) : undefined;
+    if (kind === 'hall' || kind === 'bank') {
       all[kind] += people * less;
       if (kind !== most) beneath[kind] += people * less;
     }
@@ -226,8 +299,8 @@ function countHalls(
     },
     below: {
       ...below,
-      vättar: beneath.vättar / Math.max(1, all.vättar),
-      dvärgar: beneath.dvärgar / Math.max(1, all.dvärgar),
+      bank: beneath.bank / Math.max(1, all.bank),
+      hall: beneath.hall / Math.max(1, all.hall),
       tenancies: record.tenancies.length,
       inForce: record.tenancies.filter((t) => t.to < 0).length,
     },
@@ -348,7 +421,8 @@ export function statsOf(record: HistoryRecord, snapshot?: Readonly<HistorySnapsh
     livingFaiths: record.faiths.filter((f) => f.died < 0).length,
     factions: record.factions.map((f) => f.share).sort((a, b) => b - a),
     hostilePairs: pairs('hostile'),
-    alliedPairs: pairs('allied'),
+    kin: kinOf(record),
+    ...(snapshot ? { whole: wholeness(record, snapshot) } : {}),
     peoples: new Set(record.cultures.map((c) => c.people)).size,
     standing: record.settlements.length - ruins.length,
     cities: record.settlements.filter(
@@ -375,18 +449,22 @@ export function statsOf(record: HistoryRecord, snapshot?: Readonly<HistorySnapsh
   if (stats.wars < 30) flags.push(`only ${stats.wars} wars`);
   if (stats.standing < 1000) flags.push(`only ${stats.standing} settlements today`);
   if (stats.living < 5) flags.push(`only ${stats.living} realms today`);
-  if (stats.factions.length < 3 || stats.factions.length > 5)
+  if (stats.factions.length < 3 || stats.factions.length > 6)
     flags.push(`${stats.factions.length} factions`);
-  if ((stats.factions[0] ?? 0) > 0.6) flags.push('one faction has over 60% of the people');
-  if ((stats.factions[stats.factions.length - 1] ?? 0) < 0.1)
-    flags.push('a faction has under 10% of the people');
   for (const kind of PEOPLES)
-    if (stats.kinds[kind] < 0.002) flags.push(`there are no ${kind} today`);
-  for (const kind of ['dvärgar', 'vättar'] as const)
-    if (stats.kinds[kind] > 0 && stats.under[kind].share < 0.7)
-      flags.push(`${Math.round(100 * stats.under[kind].share)}% of ${kind} live under the ground`);
-  if (stats.kinds.dvärgar > 0.25) flags.push('over a quarter of all people are dvärgar');
-  if (stats.relief && stats.kinds.dvärgar > 0 && stats.relief.dvärgar < 2 * stats.relief.land)
-    flags.push('dvärgar live in the lowlands');
+    if (
+      KINDS[kind].base &&
+      record.cultures.some((c) => c.people === kind) &&
+      stats.kinds[kind] < 0.002
+    )
+      flags.push(`there are no ${kind} today`);
+  for (const way of ['hall', 'bank'] as const)
+    if (ways(stats.kinds, way) > 0 && stats.under[way].share < 0.7)
+      flags.push(
+        `${Math.round(100 * stats.under[way].share)}% of the ${way} peoples live under the ground`,
+      );
+  if (ways(stats.kinds, 'hall') > 0.25) flags.push('over a quarter of all people live in halls');
+  if (stats.relief && ways(stats.kinds, 'hall') > 0 && stats.relief.hall < 2 * stats.relief.land)
+    flags.push('halls lie in the lowlands');
   return stats;
 }

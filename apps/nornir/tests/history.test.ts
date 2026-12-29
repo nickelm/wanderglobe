@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { HistoryRecord } from '../src/history';
+import { BASES, kindsOf } from '../src/history/record/kinds';
 import { PLACE_KINDS } from '../src/history/snapshot/format';
 import {
   causeText,
@@ -250,8 +251,10 @@ describe('a history of seed 1983', () => {
     expect([...a].filter((x) => b.has(x)).length).toBeLessThan(50);
   }, 60_000);
 
-  it('has all five kinds of people, vättar among them', () => {
-    expect(new Set(record.cultures.map((c) => c.people)).size).toBe(5);
+  it('has every kind of people of the three realms, and humans beside them', () => {
+    const kinds = new Set(record.cultures.map((c) => c.people));
+    for (const base of [...BASES, null])
+      for (const kind of kindsOf(base)) expect(kinds.has(kind), kind).toBe(true);
   });
 
   it('tells wars by their own reasons, and calls sworn allies to both sides', () => {
@@ -279,8 +282,8 @@ describe('a history of seed 1983', () => {
         x.state === 'declining' ? [(s.states[k + 1]?.year ?? record.endYear) - x.year] : [],
       ),
     );
-    // The longest of a history lies between 340 and 580 years over ten seeds.
-    expect(Math.max(...spans)).toBeLessThan(600);
+    // The longest of a history lies between 415 and 640 years over ten seeds (WP-3.10).
+    expect(Math.max(...spans)).toBeLessThan(700);
   });
 
   it('says of each monument and ruin what it was for and why it was left', () => {

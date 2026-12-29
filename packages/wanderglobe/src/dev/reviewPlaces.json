@@ -2105,53 +2105,6 @@
     },
     {
       "seed": "1983",
-      "package": "WP-3.6",
-      "date": "2026-12-28",
-      "name": "the village of Auvoem, from its road",
-      "look": "A village of 706 people that the history of the world founded, seen over its fields. Walk in along the road, then turn round and walk 10.6 km the other way to Kesveg.",
-      "eye": {
-        "lat": 51.480478,
-        "lon": 96.56703,
-        "height": 2,
-        "heading": 80.03,
-        "pitch": -0.57
-      },
-      "settled": "given",
-      "view": "auvoem"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.6",
-      "date": "2026-12-28",
-      "name": "the town of Kesveg, from its road",
-      "look": "The end of that walk: a walled town of 6,145 people at the end of a paved, tree-lined road. Walk in through the gate.",
-      "eye": {
-        "lat": 51.483015,
-        "lon": 94.796367,
-        "height": 2,
-        "heading": 31.11,
-        "pitch": -0.57
-      },
-      "settled": "given",
-      "view": "kesveg"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.6",
-      "date": "2026-12-28",
-      "name": "the city of Predizhon, from its road",
-      "look": "The largest city of the history, 10,213 people. No picture was made of it beforehand: the software renderer was too slow. Look for anything that should not be there, and at the frame rate.",
-      "eye": {
-        "lat": 26.536812,
-        "lon": -67.875874,
-        "height": 2,
-        "heading": 8.93,
-        "pitch": -0.57
-      },
-      "settled": "given"
-    },
-    {
-      "seed": "1983",
       "package": "WP-2.226",
       "date": "2026-12-29",
       "name": "Gauthur: the great room of the inn",
@@ -2188,6 +2141,54 @@
         "hour": 12
       },
       "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.10",
+      "date": "2026-12-29",
+      "name": "the Norse starting village of Snatael",
+      "look": "One of three places where a Norse character could begin: 499 people, turf roofs, a track between the fields. Walk in, and open the history viewer to see its realm.",
+      "eye": {
+        "lat": 41.262682,
+        "lon": -162.773611,
+        "height": 2,
+        "heading": 179.76,
+        "pitch": -0.57
+      },
+      "settled": "given",
+      "view": "snatael"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.10",
+      "date": "2026-12-29",
+      "name": "the English starting village of Othlay",
+      "look": "One of three places where an English character could begin: 146 people. It lies in the southern half of the world, so its woods are in autumn colors when Snatael's are green.",
+      "eye": {
+        "lat": -45.426975,
+        "lon": 124.576428,
+        "height": 2,
+        "heading": 192.61,
+        "pitch": -0.57
+      },
+      "settled": "given",
+      "view": "othlay"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.10",
+      "date": "2026-12-29",
+      "name": "the Celtic starting village of Puradach",
+      "look": "One of three places where a Celtic character could begin: 931 people. The road runs through a wood and the houses begin behind it; follow it in.",
+      "eye": {
+        "lat": 29.817449,
+        "lon": -57.988179,
+        "height": 2,
+        "heading": 340.96,
+        "pitch": -0.57
+      },
+      "settled": "given",
+      "view": "puradach"
     }
   ]
 }

@@ -136,6 +136,7 @@ export const SPARED: Readonly<Record<PaletteId, ReadonlySet<string>>> = {
   norse: new Set(['s-z', 'o-a', 'prothesis', 'syncope', 'breaking-o', 'sh-from-s', 'palatal-k', 'sh-s']),
   finnish: new Set(['devoicing', 'spirants', 's-z', 'v-b', 'voicing', 'softening', 'apocope', 'syncope', 'final-devoicing', 'palatal-k', 'st-sh', 'sk-sh', 'degemination', 'k-h', 'p-f', 't-th', 'sh-from-s', 'breaking-o', 'final-n']),
   celtic: new Set(['s-z', 'devoicing', 'prothesis', 'final-devoicing', 'y-i', 'p-f', 'th-d', 'sh-from-s', 'k-h']),
+  english: new Set(['s-z', 'o-a', 'a-o', 'prothesis', 'syncope', 'breaking-o', 'palatal-k', 'sh-s', 'final-devoicing', 'v-b', 'w-v', 'k-h', 'p-f']),
   slavic: new Set(['spirants', 'v-b', 'h-loss', 't-th', 'p-f', 'final-spirant', 'prothesis', 'z-s', 'v-w', 'syncope', 'ch-sh', 's-h', 'st-ss']),
   baltic: new Set(['spirants', 'o-a', 'v-b', 'i-e', 'smoothing', 'ei-i', 'final-s', 'apocope', 't-th', 'p-f', 'final-spirant', 'prothesis', 'z-s', 'v-w', 's-h', 'l-vocal', 'syncope']),
   mediterranean: new Set(['i-e', 'v-b', 'spirants', 'apocope', 'th-d', 'palatal-g', 'st-sh', 'sk-sh', 'final-s', 'v-w', 'syncope', 'k-h', 'breaking-o', 'sh-from-s', 'rs-sh']),

@@ -104,7 +104,7 @@ export function nestle(sim: Sim): void {
     if (heads < T.full) continue;
     r ??= sim.rng('below');
     if (!r.chance(T.bands)) continue;
-    const mine = sim.kindIn(i) === 'vättar' ? sim.culture[i] : sim.minority[i];
+    const mine = sim.wayIn(i) === 'bank' ? sim.culture[i] : sim.minority[i];
     const ways = sim.ground.ways[i].filter((w) => !w.bySea && w.cost <= T.walk);
     const at = draw(
       r,
@@ -263,8 +263,13 @@ function enter(sim: Sim, tenancy: number, i: number): void {
 function leave(sim: Sim, i: number, event: number): void {
   const s = sim.below[i];
   if (!s || s.tenancy < 0) return;
-  const x = sim.tenancies[s.tenancy].regions.findLast((y) => y.region === i && y.to < 0)!;
-  [x.to, x.end] = [sim.events[event].year, event];
+  const t = sim.tenancies[s.tenancy];
+  const at = t.regions.findLastIndex((y) => y.region === i && y.to < 0);
+  const x = t.regions[at];
+  // The last of them left without a word, and nothing has happened there since the district joined
+  // the terms: there is no end to tell of, so it is told as one that never joined.
+  if (sim.events[event].year < x.from && x.from > t.from) t.regions.splice(at, 1);
+  else [x.to, x.end] = [sim.events[event].year, event];
   s.tenancy = -1;
   sim.gives[i] = 0;
 }
@@ -272,7 +277,7 @@ function leave(sim: Sim, i: number, event: number): void {
 function close(sim: Sim, t: Tenancy, how: TenancyEnd, event: number): void {
   // They ended when it happened, not when a lord noticed.
   [t.to, t.end, t.how] = [sim.events[event].year, event, how];
-  for (const x of t.regions) if (x.to < 0) leave(sim, x.region, event);
+  for (const x of [...t.regions]) if (x.to < 0) leave(sim, x.region, event);
 }
 
 /** Terms wear out: too much was asked, a zealous court wanted no such neighbors, or a lord of their own kind came near. */
@@ -399,7 +404,7 @@ function driveOut(sim: Sim, i: number, culture: number, event: number, live: Liv
   let to = -1;
   for (let j = 0; j < far.length; j++) {
     if (far[j] === Infinity || j === i || sim.owner[j] === live.id) continue;
-    if (sim.kindIn(j) !== 'vättar' && !(sim.minority[j] === culture && lodges(sim, j))) continue;
+    if (sim.wayIn(j) !== 'bank' && !(sim.minority[j] === culture && lodges(sim, j))) continue;
     if (to < 0 || far[j] < far[to]) to = j;
   }
   if (to < 0) return;
@@ -579,7 +584,7 @@ export function fieldsLost(
   if (!sim.isNews(`hall holds/${hall}`, 5)) return;
   if (kin(sim, to.id, rec.culture) || !sim.rng('below').chance(T.chance)) return;
   const whole = floorsOf(sim.halls.get(hall)?.rec, rec.levels).filter((f) => f === 'open').length;
-  const culture = s?.culture ?? (sim.kindIn(i) === 'dvärgar' ? sim.culture[i] : sim.minority[i]);
+  const culture = s?.culture ?? (sim.wayIn(i) === 'hall' ? sim.culture[i] : sim.minority[i]);
   const e = sim.emit(
     'hall-holds',
     i,

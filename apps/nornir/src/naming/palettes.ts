@@ -151,6 +151,37 @@ export const PALETTES: Readonly<Record<PaletteId, Palette>> = {
     affixed: 0.18,
     twoPartPersons: 0.35,
   },
+  english: {
+    id: 'english',
+    note: 'Leans on lowland England: short plain words of one beat, w, th, sh and ch, compounds with the modifier first, given names of two halves, and some fifty hand-made words an English speaker half knows.',
+    exclusions: 'No kings, saints or knights of legend; none of the common English place-name heads or titles.',
+    onsets: 'b4 d3 f3 g2 h4 k3 l3 m3 n2 p2 r3 s3 t3 w5 T2 S2 C2 br2 dr1 fr1 gr2 kr2 st3 sw2 tr1 kl1 bl1 pl1 sn1 st1 tw1 -1',
+    vowels: 'a5 e6 i5 o5 u3 ee2 oo1 ea1 ai1',
+    weak: 'e5 a2 i2 o1',
+    middles: 'r3 l3 n3 d2 m2 v2 w1 T1 ll2 dd1 rr1 mb1 nd2 rl1 rn1 lm1 ld1 st1 nt1',
+    codas: 'n3 l3 r2 d2 T2 S1 C1 k2 m2 t1 s1 ll2 ss1 ld2 nd2 rn2 rd1 lt1 rT1 st2 lm1 mp1 nk1 ft1 rk1 v1 p1',
+    lasts: 'n3 r3 l2 d1 k1',
+    endings: '',
+    short: 'OVK9 VK1',
+    rest: 'OVK5 OVMWF3',
+    order: 'modifier',
+    linkAdjective: ['', '', ''],
+    linkNoun: ['', '', 'er'],
+    place: list('ing ern et ow'),
+    water: list('er en el'),
+    people: list('ing er iS'),
+    dynasty: list('ing ard ell'),
+    genitive: list('s'),
+    female: list('a et wen iT'),
+    male: list('- rik ard win en'),
+    seams: { bridge: '', glide: '', stops: true },
+    spelling: {
+      rules: [[/^kw/g, 'qu'], [/kk/g, 'ck'], [/(?<=[aeiou])(?<![aeiou]{2})k$/g, 'ck'], [/k(?![eiYyns]|$)/g, 'c'], [/ck?k/g, 'ck']],
+    },
+    three: 0.03,
+    affixed: 0.14,
+    twoPartPersons: 0.55,
+  },
   slavic: {
     id: 'slavic',
     note: 'Leans on the Slavic east: zh, ch and sh, bunched consonants before the vowel, adjectives with an ending of their own, heads that end in a vowel.',
@@ -360,12 +391,13 @@ export const PALETTES: Readonly<Record<PaletteId, Palette>> = {
 }; // prettier-ignore
 
 /**
- * The echo morphemes of the home palette (D-982): words that rhyme with Germanic ones without being
+ * The echo morphemes of the north and of the English-sounding realm (D-982, P-073): words that rhyme with real ones without being
  * them, so that an English speaker half hears what a place is. All are invented; the first four
  * are the proposal's own. Where several stand, a language draws one, so that home is not called
  * the same in every world.
  */
-export const ECHOES: Readonly<Partial<Record<ConceptId, string>>> = {
+export const ECHOES: Readonly<Partial<Record<PaletteId, Readonly<Partial<Record<ConceptId, string>>>>>> = {
+  norse: {
   stone: 'kess', marsh: 'moor', old: 'gar', ford: 'ress',
   river: 'strem strumm', stream: 'brekk', lake: 'vaan vaur', sea: 'hauv', bay: 'vigg', harbor: 'hamm',
   island: 'eil', mountain: 'skarn', hill: 'hulm hilm', ridge: 'torv', valley: 'Tael dael', plain: 'velt flann',
@@ -374,4 +406,14 @@ export const ECHOES: Readonly<Partial<Record<ConceptId, string>>> = {
   tower: 'Turn', wall: 'vaal', bridge: 'bregg', road: 'vaeg', new: 'nev nyv', high: 'hev',
   red: 'ros', white: 'viT', black: 'svarg', cold: 'kel', winter: 'vinT', iron: 'eirn',
   wolf: 'ulg', king: 'kenn', oak: 'aik', watch: 'varn', snow: 'snev snuv', storm: 'sturn',
+  },
+  english: {
+    stone: 'stenn', marsh: 'marrow', old: 'eld', ford: 'warT', river: 'strame', stream: 'brukk burren', lake: 'meer',
+    sea: 'say', bay: 'kuvv', harbor: 'havven', island: 'eyot', mountain: 'torr', hill: 'hollin doon', ridge: 'rigg',
+    valley: 'koom denn', plain: 'wolden', forest: 'wuddan wald', grove: 'holt Saw', field: 'akker', meadow: 'lee lay',
+    cape: 'nase', cave: 'hollow', home: 'hem', farm: 'kroff', village: 'wurT Tarp', town: 'burra tun', hall: 'hallan',
+    fort: 'burrow', tower: 'towern', wall: 'wale', bridge: 'brigg', road: 'strait way', new: 'neww', high: 'hea',
+    red: 'rudd', white: 'whin', black: 'blakk', cold: 'keld', winter: 'wintren', iron: 'irren', wolf: 'wulver',
+    king: 'kinn', oak: 'akkern', watch: 'ward', snow: 'snaw', storm: 'sturrem',
+  },
 }; // prettier-ignore
