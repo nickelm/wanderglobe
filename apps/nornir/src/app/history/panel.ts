@@ -1603,7 +1603,7 @@ export class Panel {
         ['Chiefly', f.culture >= 0 && this.link(`culture/${f.culture}`)],
         ['Faith', f.faith >= 0 && this.link(`faith/${f.faith}`)],
         [
-          'Realms',
+          'States',
           f.realms.length > 0 &&
             this.names(
               f.realms.map((r) => `realm/${r}` as EntityRef),

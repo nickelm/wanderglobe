@@ -223,7 +223,9 @@ export function foundPeoples(sim: Sim, homes: Homes): void {
   const taken = new Set<PaletteId>();
   for (let k = 0; k < wanted; k++) {
     const [kind] = kindsOf(null);
-    const at = homeFor(kind, (i) => cradles.at[i] < 0);
+    let at = homeFor(kind, (i) => cradles.at[i] < 0);
+    // On a land too small for any of this, somebody lives at its seat.
+    if (at < 0 && sim.cultures.length === 0) at = homes.seat;
     if (at < 0) break;
     const ring = Math.max(1, homes.ring[at]);
     let pool = PALETTES_OF_RING[ring].filter((p) => !taken.has(p));

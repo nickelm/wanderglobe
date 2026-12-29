@@ -1,6 +1,6 @@
 # Names to read aloud
 
-One language for each of the ten traditions, seed 1983, with forty names each and their meanings. Say them; strike what is hard to say, sounds wrong for the people, or recalls something it should not. `tools/naming/names.preview.ts` writes the longer page for any seed (`SEED=`), and `names.html` shows the languages of a whole history.
+One language for each of the eleven traditions, seed 1983, with forty names each and their meanings. Say them; strike what is hard to say, sounds wrong for the people, or recalls something it should not. `tools/naming/names.preview.ts` writes the longer page for any seed (`SEED=`), and `names.html` shows the languages of a whole history.
 
 ## Norse: Kess (home)
 
@@ -12,6 +12,16 @@ Home. Leans on the old Germanic north: short stressed words, hard clusters, comp
 - **Peoples, houses, realms and gods.** Strummari (the People of the River), Lorkungar (the Children of Lorkar), Strummesk (the Land of the Strummari), Svurseem (Svurmoor's Home), Trava (the Quiet One), Grulek (the Fire).
 - **In English.** the Hidden Song, the Frost Shard, the Silver Spear, the War of Ostauk.
 
+## English: Thoder (home)
+
+Leans on lowland England: short plain words, w, th, sh and ch, compounds with the modifier first, and some fifty hand-made words an English speaker half knows. Added 2026-12-29 (P-073).
+
+- **Places.** Foss Wolden (Horseplain), Domping (the Quiet Place), Thoderhem (Seahome), Warth Grald (the Ford Meadow), Wolden Wurth (the Plain Village), Dachwolden (the Dry Plain), Braimerhem (the Forest Home), Heahallan (the High Hall), Wulver Braim (the Wolf Forest), Ackernern (the Place of Oaks), Suthavven (the Windy Harbor), Keldavven (the Cold Harbor), Hollining (the Place by the Hill).
+- **Persons.** Fultet (Star), Grutwin (Hope), Hekith (Gold), Breenen (Rose), Waket (Summer), Galden (the Swift One), Breenet (Rose), Fadwin (Winter).
+- **Land.** the Kelburren (the Cold Stream), the Grus Strame (the Willow River), Lake Delmeer (the Deep Lake), Snawerigg (Snowridge), Gombraim (the Dark Forest).
+- **Peoples, houses, realms and gods.** Stenner (the People of Stone), Grutwinard (the Children of Grutwin), Stennsarth (the Stenner's Land), Fossarth (Foss Wolden's Land), Thodwen (the Sea), Facard (the Fire).
+- **In English.** the Quiet Road, the Frost Eye, the Silver Spear, the War of Domping.
+
 ## Finnish: Kistelet (ring 1)
 
 Leans on the Finnic north: no b, d, g or f, long vowels and long consonants, vowel harmony, words that end in vowels, suffixes for places.
@@ -22,7 +32,7 @@ Leans on the Finnic north: no b, d, g or f, long vowels and long consonants, vow
 - **Peoples, houses, realms and gods.** Rainkalat (the People of the Horse), Sarvalain (the Children of Sarvari), Rainkala (the Land of the Rainkalat), Pohkulala (the Land of Pohkula), Virve Varvu (the Sea Mother), Hirvenu (the Fire).
 - **In English.** the Quiet Oath, the Frost Eye, the Free Watch, the War of Kellelirve.
 
-## Celtic: Drannid (ring 1)
+## Celtic: Drannid (home)
 
 Leans on the Atlantic west: the head comes first, the word after it softens its first consonant, l, r, n and w abound, and k is written c.
 
