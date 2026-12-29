@@ -3739,6 +3739,8 @@ it('renders preview views', { timeout }, async () => {
         radius: builtUpRadius(people),
       })),
     );
+    // A still waits for what is near; a site then takes one frame.
+    scene.sites.budgetMs = 10_000;
     scene.sites.setSites(sites);
   }
   if (alignments) scene.tunnels.setAlignments(alignments, params.seed, worldSeams);

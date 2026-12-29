@@ -29,7 +29,7 @@ import {
   renderDetailOctaves,
 } from '../../src/render/common/terrain/tileMesh';
 import { WorldScene } from '../../src/render/world/worldScene';
-import { globalMapSampler, TerrainEdits } from '../../src/world/edits';
+import { globalMapSampler, LAYER, TerrainEdits } from '../../src/world/edits';
 import type { EditOperator } from '../../src/world/edits';
 import { finishWorld } from '../../src/world/finishWorld';
 import { buildGlobalWorld } from '../../src/world/globalPipeline';
@@ -211,6 +211,7 @@ describe.skipIf(!gpu)("a settlement's ground (GPU)", async () => {
         [12, 0, 0],
         [12, 130, 60],
         [12, -230, 20],
+        [12, 300, 40],
         [11, 0, 0],
         [10, 60, 37],
         [10, 100, 37],
@@ -222,6 +223,35 @@ describe.skipIf(!gpu)("a settlement's ground (GPU)", async () => {
       const plain = tiles.map((t) => heights(cpuOf(t)));
       await slotOf(kernels[0]!, tiles[0]!);
       edits.adoptSettlement('hill', hillTown(top, z0, 0));
+      // And a host's site beside it (P-079): an old bank, and a mound in it.
+      const plan = (x: number, y: number) => new Vec3d(...frame.toSphere(x, y));
+      const bank = [250, 280, 310, 340].map((x) => plan(x, 40));
+      edits.adoptSite('mound', [
+        {
+          layer: LAYER.landform,
+          priority: 0,
+          source: { kind: 'site', ref: 5, part: 0 },
+          footprint: { kind: 'disc', center: plan(300, 40), radius: 6 },
+          target: { kind: 'offset', delta: 4 },
+          blend: 'add',
+          falloff: { inner: 0, outer: 14, curve: 'smoother' },
+          minLevel: 10,
+        },
+        {
+          layer: LAYER.landform,
+          priority: 1,
+          source: { kind: 'site', ref: 5, part: 1 },
+          footprint: {
+            kind: 'spline',
+            points: Float64Array.from(bank.flatMap((p) => [p.x, p.y, p.z])),
+            halfWidth: new Float64Array(bank.length).fill(1.5),
+          },
+          target: { kind: 'offset', delta: 1.8 },
+          blend: 'add',
+          falloff: { inner: 0, outer: 6, curve: 'smoother' },
+          minLevel: 10,
+        },
+      ]);
       let worst = 0;
       const moved: number[] = [];
       for (const [i, t] of tiles.entries()) {
@@ -241,7 +271,7 @@ describe.skipIf(!gpu)("a settlement's ground (GPU)", async () => {
         moved.push(n);
       }
       console.log(`largest difference ${(worst * 1000).toFixed(2)} mm; values moved ${moved}`);
-      expect(moved.slice(0, 5).every((n) => n > 5)).toBe(true);
+      expect(moved.slice(0, 6).every((n) => n > 5)).toBe(true);
       // Coarser than every operator: the tile is the one before.
       expect(moved.at(-1)).toBe(0);
       expect(gpu!.errors).toEqual([]);
