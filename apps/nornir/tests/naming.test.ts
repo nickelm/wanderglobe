@@ -623,6 +623,12 @@ describe('the filter', () => {
     }
   });
 
+  it('refuses the peoples of Earth, and English words with an ending', () => {
+    for (const w of ['tsez', 'evenk', 'chechen', 'pashto', 'livonian', 'ainu', 'sami'])
+      expect(nativeRefusal(w), w).toBe('places');
+    for (const w of ['tester', 'testing']) expect(nativeRefusal(w), w).toBe('english');
+  });
+
   it('refuses the offensive ones inside a name, and the short ones as a morpheme', () => {
     for (const w of LISTS.offensive) {
       if (w.length >= 4) expect(nativeRefusal(`to${w}um`), w).not.toBeNull();
@@ -660,7 +666,7 @@ describe('the filter', () => {
     for (const [palette, { all, refused }] of draws) {
       expect(1 - refused / all, palette).toBeGreaterThan(0.7);
     }
-    expect(draws.size).toBe(10);
+    expect(draws.size).toBe(11);
   });
 });
 

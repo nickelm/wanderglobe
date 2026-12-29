@@ -1677,7 +1677,8 @@ const list = (code: string): readonly string[] => atob(code).split(' ');
 /** The filter's own tables beside the lists: see `filter.ts`. */
 /** The long lists from Wikidata, refused as whole words only. */
 export const WHOLE_ONLY = {
-  places: list(WIKIDATA.places),
+  // The last few are peoples whom Wikidata's classes leave out.
+  places: [...list(WIKIDATA.places), 'lezgi', 'rutul', 'agul', 'mingrel', 'evenk', 'yug'],
   persons: list(WIKIDATA.persons),
   myth: list(WIKIDATA.myth),
   franchise: list(WIKIDATA.franchise),

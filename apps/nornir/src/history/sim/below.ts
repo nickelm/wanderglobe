@@ -263,8 +263,13 @@ function enter(sim: Sim, tenancy: number, i: number): void {
 function leave(sim: Sim, i: number, event: number): void {
   const s = sim.below[i];
   if (!s || s.tenancy < 0) return;
-  const x = sim.tenancies[s.tenancy].regions.findLast((y) => y.region === i && y.to < 0)!;
-  [x.to, x.end] = [sim.events[event].year, event];
+  const t = sim.tenancies[s.tenancy];
+  const at = t.regions.findLastIndex((y) => y.region === i && y.to < 0);
+  const x = t.regions[at];
+  // The last of them left without a word, and nothing has happened there since the district joined
+  // the terms: there is no end to tell of, so it is told as one that never joined.
+  if (sim.events[event].year < x.from && x.from > t.from) t.regions.splice(at, 1);
+  else [x.to, x.end] = [sim.events[event].year, event];
   s.tenancy = -1;
   sim.gives[i] = 0;
 }
@@ -272,7 +277,7 @@ function leave(sim: Sim, i: number, event: number): void {
 function close(sim: Sim, t: Tenancy, how: TenancyEnd, event: number): void {
   // They ended when it happened, not when a lord noticed.
   [t.to, t.end, t.how] = [sim.events[event].year, event, how];
-  for (const x of t.regions) if (x.to < 0) leave(sim, x.region, event);
+  for (const x of [...t.regions]) if (x.to < 0) leave(sim, x.region, event);
 }
 
 /** Terms wear out: too much was asked, a zealous court wanted no such neighbors, or a lord of their own kind came near. */

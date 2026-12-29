@@ -30,7 +30,7 @@ const LAYER_NAMES: Record<Layer, string> = {
   people: 'Population',
   corruption: 'Corruption',
   schools: 'Magic',
-  factions: 'Realms today',
+  factions: 'Today',
   land: 'Land',
 };
 const LAYER_HINTS: Record<Layer, string> = {
