@@ -403,7 +403,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-3.11, P-075, D-1415 to D-1420: `claude/quirky-noether-jmjqxs`, the races that live in the three realms, 2026-12-29.
 - P-076, D-1421 to D-1424: `claude/quirky-noether-jmjqxs`, any race and any class in any realm, 2026-12-29.
 - WP-2.231 to WP-2.233, D-1425 to D-1430: `claude/vigilant-bohr-26kl2c`, forest floors, night light in the woods, titles of areas, 2026-12-29.
-- WP-2.234 to WP-2.239, P-077, D-1431 to D-1440: `ccr-53dac411-bt2g4y`, bridges in villages, flags by realm and palms, pile villages and lake jetties, temples (P-077), 2026-12-29.
+- WP-2.238, WP-2.239, P-077, D-1432 to D-1440: `ccr-53dac411-bt2g4y`, bridges in villages, flags by realm and palms, pile villages and lake jetties, temples (P-077), 2026-12-29.
 
 ## Known Gaps
 
