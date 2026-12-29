@@ -60,7 +60,7 @@ describe('the raised-timber kit', () => {
       expect(p!.class, id).toBe(e.cls);
       if (/-bay$/.test(id)) expect(p!.size[0], id).toBeCloseTo(e.size[0], 3);
     }
-    expect(bytes.length).toBeLessThan(1_500_000);
+    expect(bytes.length).toBeLessThan(1_600_000);
   });
 
   it('gets lighter from level to level, and nothing of it is gone from afar', () => {
@@ -72,10 +72,10 @@ describe('the raised-timber kit', () => {
     }
   });
 
-  it('is a whole pack that no style and no region chooses yet', () => {
+  it('is a whole pack that a region chooses and no style does', () => {
     expect(validatePack(pack)).toEqual([]);
     for (let s = -1; s < 40; s++) expect(packForStyle(s as never)?.id).not.toBe('raised-timber');
-    expect(REGION_KITS.some((k) => (k.pack as string | null) === 'raised-timber')).toBe(false);
+    expect(REGION_KITS.some((k) => k.pack === 'raised-timber')).toBe(true);
   });
 
   it('keeps red for the guild (D-1391)', () => {

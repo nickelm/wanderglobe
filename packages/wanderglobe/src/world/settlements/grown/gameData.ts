@@ -9,7 +9,7 @@ import type { Rng } from '../../../core/rng';
 import { polyArea, polyCentroid, segDist, SpatialHash } from '../geom';
 import type { Poly } from '../geom';
 import { courtWays } from './courtWays';
-import type { HouseBuild } from './composeTypes';
+import type { HouseBuild, HouseStair } from './composeTypes';
 import type { HeightAt } from './levels';
 import { footprint } from './lines';
 import { Taken } from './room';
@@ -479,6 +479,7 @@ export function gameData(o: GameDataInput): GameData {
     const inner = courtWays(b);
     /** The node on the step before the house's gate, for the ways of its court. */
     let gate = -1;
+    let climbed = false;
     b.doors.forEach((d, i) => {
       const x = h.x + c * d.at[0] + s * d.at[2];
       const y = h.y + s * d.at[0] - c * d.at[2];
@@ -501,6 +502,24 @@ export function gameData(o: GameDataInput): GameData {
       doors.push(door);
       if (d.main) frontDoor[k] = door;
       if (inner.has(i)) return;
+      // A door over the ground is gone to by the foot of its stair (WP-2.229).
+      const up = door.z - ground(x + ox * 0.75, y + oy * 0.75) > 1.2 ? climbOf(b) : null;
+      if (up) {
+        climbed = true;
+        const at = (q: readonly number[]): [number, number, number] => [
+          h.x + c * q[0]! + s * q[2]!,
+          h.y + s * q[0]! - c * q[2]!,
+          h.floorZ + q[1]!,
+        ];
+        const first = reach(o, net, grid, ...(at(up.foot).slice(0, 2) as [number, number]));
+        const step = net.node(x + ox * 0.75, y + oy * 0.75, door.z);
+        if (door.enters) steps[k] = step;
+        if (first === null) return;
+        const landing = net.node(...at(up.landing));
+        net.link(step, landing);
+        net.link(landing, first);
+        return;
+      }
       // A broad ramp or a trough before a barn may leave no room close by, a passage none to spare.
       let way: ReturnType<typeof wayFrom> = null;
       for (const [gap, body] of [
@@ -544,7 +563,7 @@ export function gameData(o: GameDataInput): GameData {
       const [u, v] = [q.foot[0], q.foot[2]];
       const inside = b.court && v < b.court.z1 && v > b.court.z0;
       // In a court, or on a terrace, it is the house's own way.
-      if (inside || q.foot[1] > 1) continue;
+      if (inside || q.foot[1] > 1 || (climbed && q === climbOf(b))) continue;
       reach(o, net, grid, h.x + c * u + s * v, h.y + s * u - c * v);
     }
     shopOf(plan, h, k, frontDoor[k], shops);
@@ -581,6 +600,12 @@ export function gameData(o: GameDataInput): GameData {
     places,
     walk: { nodes: new Float32Array(net.nodes), links: new Uint32Array(net.links), areas },
   };
+}
+
+/** The stair or the ladder up to a floor on posts, or null where the floor lies on the ground. */
+function climbOf(b: HouseBuild): HouseStair | null {
+  const q = b.stair ?? b.ladders?.[0];
+  return q && q.foot[1] < -1.2 && q.landing[1] > -0.5 ? q : null;
 }
 
 /** Whether someone can stand at a point: dry, and nothing in the way. */

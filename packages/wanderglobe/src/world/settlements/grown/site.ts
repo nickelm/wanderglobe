@@ -47,6 +47,8 @@ export class SiteGround {
     readonly patch: GroundPatch,
     readonly input: SettlementInput,
     readonly seed: WorldSeed,
+    /** Ground steeper than this carries no plot. */
+    private readonly steep: number = SITE.steep,
   ) {
     const { nx, ny, cell } = patch;
     this.nx = nx;
@@ -144,7 +146,7 @@ export class SiteGround {
 
   /** Whether a house could stand here: dry, not steep, clear of brooks. */
   buildable(x: number, y: number): boolean {
-    return this.shore(x, y) > 4 && this.slope(x, y) < SITE.steep && this.brook(x, y) > 2;
+    return this.shore(x, y) > 4 && this.slope(x, y) < this.steep && this.brook(x, y) > 2;
   }
 
   /** The share of buildable ground within `r` m. */

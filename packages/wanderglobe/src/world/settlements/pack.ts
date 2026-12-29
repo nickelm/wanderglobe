@@ -13,7 +13,7 @@
  *   for crisp street edges (per-chunk feature distance field).
  */
 import * as exact from '../../core/exact';
-import { pointInPoly, segDist, SpatialHash } from './geom';
+import { pointInPoly, segDist, simplify, SpatialHash } from './geom';
 import { Ground, STREET_HALF_WIDTH, StreetKind } from './types';
 import type { GrownPlan, Harbor } from './grown/types';
 import type { CandidatePlace, Landmark, Pad, SettlementPlan, Style, Tier, TownWall } from './types';
@@ -63,6 +63,8 @@ export interface PackedPlan {
    * `buildings`, `blocks` and `parcels` are empty.
    */
   grown?: GrownPlan;
+  /** Set where grass comes up to the ways of a wet land's settlement; kept by the ground's fields. */
+  damp?: true;
 }
 
 /** Edge of a built-mask cell (m). */
@@ -306,6 +308,7 @@ export function packPlan(p: SettlementPlan): PackedPlan {
         }
       : {}),
     ...(grown ? { grown: { ...p, grown, buildings: [], blocks: [], parcels: [] } } : {}),
+    ...(grown?.dressing?.damp ? { damp: true as const } : {}),
   };
 }
 
@@ -348,10 +351,15 @@ export class FieldIndex {
   private readonly seg: number[] = [];
 
   constructor(readonly plan: PackedPlan) {
-    const { streetPoints: sp, streetOffsets: so, streetKinds: sk } = plan;
+    const { streetPoints, streetOffsets: so, streetKinds: sk } = plan;
+    // A wet land's grass comes up to its ways' edges, so a stretch of way that no texel names
+    // would show there as a notch: fewer, longer stretches leave none out.
+    const { damp } = plan;
     for (let s = 0; s < sk.length; s++) {
       const hw = STREET_HALF_WIDTH[sk[s]!] ?? 4;
-      for (let i = so[s]!; i + 3 < so[s + 1]!; i += 2) {
+      const own = streetPoints.subarray(so[s]!, so[s + 1]!);
+      const sp = damp ? simplify([...own], 0.35) : own;
+      for (let i = 0; i + 3 < sp.length; i += 2) {
         const k = this.seg.length / 6;
         this.seg.push(sp[i]!, sp[i + 1]!, sp[i + 2]!, sp[i + 3]!, hw, sk[s]!);
         this.segs.addBox(

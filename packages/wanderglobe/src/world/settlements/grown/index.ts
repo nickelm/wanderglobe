@@ -19,7 +19,7 @@ import { kitId } from './grammarParts';
 import { housed, housesFor, settle } from './growth';
 import { markBacks } from './backs';
 import { buildHouses, buildYards } from './houses';
-import { dressGround } from './dressing';
+import { dressGreen, dressGround } from './dressing';
 import { cutTerraces, finishedGround, setFloors } from './levels';
 import { onLine } from './lines';
 import { bringLife } from './life';
@@ -65,7 +65,7 @@ export function growTown(
   past: SettlementPast,
   boats: boolean,
 ): { town: Town; eras: Era[] } {
-  const ground = new SiteGround(patch, input, seed);
+  const ground = new SiteGround(patch, input, seed, pack.layout.steep);
   const cell = input.tier === Tier.City ? 3 : input.tier === Tier.Town ? 2 : 1.5;
   const stream = (name: string) => rng(seed, `settlements/grown/${name}`).fork(input.key);
   const eras = erasOf(past, input.tier);
@@ -397,6 +397,9 @@ export function growSettlement(
   if (pack.massive) {
     const dust = rng(seed, 'settlements/grown/dressing').fork(input.key);
     plan.grown.dressing = dressGround(plan, builds, life.room, ground, dust);
+  } else if (pack.damp) {
+    const green = rng(seed, 'settlements/grown/dressing').fork(input.key);
+    plan.grown.dressing = dressGreen(plan, life.room, green);
   }
   return plan;
 }

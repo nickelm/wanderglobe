@@ -10,6 +10,7 @@ import { ROAD_WIDTH, SETTLEMENT_PILES, SETTLEMENT_PORT, URBAN_VERTICES } from '.
 import { builtUpRadius } from '../graph/urban';
 import type { WorldGraph } from '../graph/graph';
 import { SettlementFrame } from './frame';
+import { PACKS } from './grown/packs';
 import { PILE_REACH } from './grown/piles/sites';
 import { simplify } from './geom';
 import { specialtiesOf } from './specialties';
@@ -49,7 +50,10 @@ export interface SettlementWorld {
   roads: { points: Float64Array; roadClass: number }[];
 }
 
-/** Which settlements build in earth, by their regions (`regionPacks`) and the coarse world's maps. */
+/**
+ * Which settlements' roads are bare earth, whatever they are elsewhere: those that build in earth
+ * and those on posts, by their regions (`regionPacks`) and the coarse world's maps.
+ */
 export function earthenSettlements(
   graph: WorldGraph,
   maps: { biome: ArrayLike<number>; moisture: ArrayLike<number> },
@@ -60,7 +64,10 @@ export function earthenSettlements(
     (i) => maps.biome[cells[i]!] ?? 0,
     (i) => maps.moisture[cells[i]!] ?? 1,
   );
-  return (i) => packs.of(i).pack === 'earthen-courts';
+  return (i) => {
+    const { pack } = packs.of(i);
+    return !!pack && !!(PACKS[pack]?.massive || PACKS[pack]?.damp);
+  };
 }
 
 /**

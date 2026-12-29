@@ -4587,6 +4587,7 @@ World track (the same test: smoke dissolves into dots, snow lies indoors, the he
 - **Smoke** (`effects/chimneySmoke.ts`): a soft thread from every inhabited house within 650 m, in one draw; each hearth is fed, burns and rests in its own time.
 - **Rooms.** No snow or rain lies or falls in a room or an open niche. The hearth burns day and night (`effects/hearthFire.ts`), the room is darker by day so that the fire reads, and the windows show the world outside behind thin leading (D-1392). Figures take the room's light. The bloom is weaker while the eye is indoors.
 - **The stair** of the guild hall and the inn is boarded up under its high end, with a low door, inside the solids that were there.
+- **Dark at night** (2026-12-29, after Niklas's test on the G14: "it should be the light sources making the light inside"). By night a room is lit by its flames alone, in pools with dark between them; by day it is as it was. Signed off 2026-12-29 (Niklas: "Guild hall now looks great").
 - **Left.** No frame time on a GPU. Pale smoke hardly shows against snow at noon. Water in low sun still glares a little through a window. Glass in a door leaf is opaque. Only the nearest room has its fire and light.
 
 ### WP-2.212 Raised timber: the houses
@@ -4608,9 +4609,37 @@ World track, after WP-2.211 (P-069, D-1397). The kit for the wet tropics: houses
 
 World track, after WP-2.212 (P-069). Layouts, ground, fields' edges and trees for the wet tropics, and the pack named in `REGION_KITS`, so that its regions take it behind the earthen switch. _Done when_ a hamlet, a village, a town and a city of it stand on seeds 3 and 1983, every door can be reached, and the other packs' plans are unchanged.
 
+**Signed off** 2026-12-29 (Niklas: "I approve of the look"), behind the earthen switch (`?earthen`), still off.
+
+- **Layouts.** Houses stand loosely along a lane, a river or a shore, closer in a town, with palms and broadleaf trees behind them. The market has mat-roofed stalls, the open hall and the guild hall. A town of 1,000 people or more has a palisade with plain timber gates.
+- **Slopes.** The posts take the slope, up to 2.4 m down, before any ground is cut.
+- **Life.** Sheds where rice is pounded; by the water landing steps, boats, nets and fish racks.
+- **Ground.** One soft tone of the climate over the plots, trodden damp earth on the ways, no paving.
+- **Regions.** `REGION_KITS` names the pack; borders place whole houses in both directions with both other packs.
+- **Roofs** a shade grayer than the walls (D-1406).
+- **Checked.** 23 settlements walked: no door shut, no stair out of reach. Northern and earthen plans, houses and solids keep their fingerprints.
+- **Cost.** A village lane 44 draws and 191,000 triangles; town markets 56 to 67 draws and 463,000 to 682,000, Thol Tho's the most (D-1407: to be measured on the G14).
+- **Left.** No city of it stands on seeds 3 or 1983, whose largest is Thol Tho with 8,857 people; a test plans and walks one of 12,000. Two outbuildings are cut off from the ways (Kinhethar's barn, Ziqzuy's shed). A field hedge runs along the edge of Thol Tho (D-1409). Villages on piles keep the northern kit (D-1410).
+
 ### WP-2.230 Streets that follow the laid road
 
 World track (Niklas's test in Kesveg, 2026-12-29). A plan's main street strays up to 5 m from the laid road, and 48 of Kesveg's houses reach over the road's edge. The street takes the road's own line and width where it runs along one. _Done when_ no house stands on a laid road's paving in the towns of seeds 3 and 1983.
+
+### WP-2.234 Bridges within a settlement
+
+World track, before WP-2.230 (Niklas in Snatael, 2026-12-29: "This village has a river but just a ford. There should be bridges from the bridge kit (or specific to the village) when you have parts of a village across the river."). A street between houses on both banks crosses on a bridge in the settlement's own style; a ford stays where nothing stands beyond it. _Done when_ Snatael and the other settlements on both banks of seeds 3 and 1983 are crossed dry, and a body walks over.
+
+### WP-2.235 Flags by realm, and palms for all
+
+World track, small (D-1431; Niklas, 2026-12-29: "The palm trees should be exported to the main forest kit so we can use it elsewhere."). A color per settlement for its flags and banners, given by the game; the green palm in the forest's kit, with its far forms, planted where the climate allows. _Done when_ a blue, a green and a red town stand in pictures and palms grow along warm shores.
+
+### WP-2.236 Pile villages in raised timber
+
+World track (D-1410). A village on piles in the regions of the wet tropics takes the raised-timber houses. _Done when_ one stands on each of seeds 3 and 1983 that has such a village, and the northern ones are unchanged.
+
+### WP-2.237 Jetties for the towns on lakes
+
+World track, after WP-2.236 (Niklas, 2026-12-29: "We have jetties to use for the lake towns maybe?"). A settlement on a lake gets the harbors' quay and jetties at its size. _Done when_ the lake towns of seeds 3 and 1983 have them, on water deep enough for a boat.
 
 ## Phase 2 polish — later
 
