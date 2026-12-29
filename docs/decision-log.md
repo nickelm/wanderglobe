@@ -8733,4 +8733,8 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 ### D-1423 · 2026-12-29 · holds · Rulers teach their speech within their own realm's peoples only
 
-**Decision** (WP-3.11). Subjects take up the speech of a ruler of their own race. With one race of humans, a Celtic state could have made britons celts by ruling them. The rule now asks for the same realm of origin as well, so that living in a country, and not conquest, moves a clan from one realm to another.
+**Decision** (WP-3.11). Subjects take up the speech of a ruler of their own race. With one race of humans, a Celtic state could have made britons celts by ruling them. The rule now asks for the same realm of origin as well, so that living in a country, and not conquest, moves a clan from one realm to another. The humans of neutral lands belong to no realm, and any human ruler may teach them.
+
+### D-1424 · 2026-12-29 · holds · A realm short of people grows round its main part
+
+**Decision** (WP-3.11). A realm with less than its share of the world takes in neighbors. It now takes those of its main part before those of its lands beyond the water, who left three of 30 worlds with a realm in two halves.
