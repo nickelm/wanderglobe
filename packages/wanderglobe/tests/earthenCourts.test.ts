@@ -13,7 +13,8 @@ import { Vec3d } from '../src/core/vec3d';
 import earthJson from '../src/data/settlements/earthen-courts.kit.json';
 import northJson from '../src/data/settlements/medieval-north.kit.json';
 import { kitUrl } from '../src/render/common/kit/kitFiles';
-import { parseKit } from '../src/render/common/kit/kitGlb';
+import { KIT_SLOTS, parseKit } from '../src/render/common/kit/kitGlb';
+import { packPart } from '../src/render/world/city/kitProps';
 import { KinematicBody } from '../src/world/body';
 import { localFrame } from '../src/world/edits/frame';
 import { RockKind } from '../src/world/geology/rocks';
@@ -552,5 +553,19 @@ describe('the weight of earthen houses', () => {
         if (mine > theirs) over.push(`${type} LOD ${lod}: ${mine} over ${theirs}`);
       }
     expect(over).toEqual([]);
+  });
+
+  it('gives what hangs in a town its dye, not to its ropes or its signs', () => {
+    const dyed = {
+      'guild-mast': 'leaf',
+      'lane-cloth': 'cloth',
+      'wall-banner': 'cloth',
+      'pots-dyed': 'paint',
+    } as const;
+    for (const [part, slot] of Object.entries(dyed))
+      for (const lod of [0, 1, 2] as const) {
+        const owner = packPart(glb.kit.get(part)!.lods[lod]!, false).owners[0];
+        expect(`${part} ${lod} ${KIT_SLOTS[owner]}`).toBe(`${part} ${lod} ${slot}`);
+      }
   });
 });

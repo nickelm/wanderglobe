@@ -68,6 +68,12 @@ export function dustOf(open: Tone, temperature: number, moisture: number, aridit
   return { seen, ground: [seen[0] / tint[0], seen[1] / tint[1], seen[2] / tint[2]] };
 }
 
+/** What the climate alone says of the dust at `d`, for as long as the ground is not known. */
+export function climateDust(terrain: TerrainRenderer, d: Readonly<Vec3d>): Dust {
+  const c = terrain.climate.sampleAt(d);
+  return dustOf(PLAIN_DUST, c[0]!, c[2]!);
+}
+
 /** The dust at unit direction `d`, a mean over `reach` m round it; null until its tile is in. */
 export function dustAt(terrain: TerrainRenderer, d: Readonly<Vec3d>, reach: number): Dust | null {
   const opts = terrain.meshOptions();

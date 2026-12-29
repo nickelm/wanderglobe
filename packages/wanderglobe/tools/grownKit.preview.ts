@@ -12,7 +12,11 @@
  *        BESIDE=earthen-courts (another pack's street 195 m south of the town; SHOTS=both,bothlow;
  *        TOWN=0 leaves the town out),
  *        SCARS=1 (a late fire, siege and decline), also `gate`, `breach`, `burnt`, `empty` and `inn`,
- *        EYES=name:x,y,up,x,y,up;… (more views, named in SHOTS), OUT (tools/out/kit)
+ *        the rooms of a site: `guildroom`, `guilddais`, and `guild` or `inn` + `hearth`, `stairs`
+ *        or `window`,
+ *        EYES=name:x,y,up,x,y,up;… (more views, named in SHOTS), OUT (tools/out/kit),
+ *        SUN=elevation,azimuth and RUN=seconds for every shot in place of its own,
+ *        SNOW=1 (the cold: snow on whatever the sky can reach)
  *
  * Each shot prints the layer's draws and triangles, in view and in the shadow pass. On a software
  * adapter only the counts mean anything.
@@ -324,6 +328,39 @@ function siteShots(plan: GrownPlan, ground: (x: number, y: number) => number): t
       },
     });
   }
+  // Either room at its hearth, under its stair and at a window: `guildhearth`, `innstairs`, …
+  for (const [name, h] of [
+    ['guild', guild],
+    ['inn', inn],
+  ] as const) {
+    const manifest = readKit('medieval-north')?.manifest ?? null;
+    const b = h && composeHouse(h, PACKS['medieval-north']!, manifest, plan.grown.past.stone);
+    const box = b?.interior?.rooms[0];
+    const fire = b?.interior?.lights.find((l) => l.kind === 'hearth')?.at;
+    const steps = b?.interior?.solids.filter((q) => q.what === 'stair');
+    if (!h || !b?.interior || !box || !fire || !steps?.length) continue;
+    const up = h.floorZ - ground(...spot(h, 0, 0));
+    const out = Math.sign((box.min[0] + box.max[0]) / 2 - fire[0]);
+    const see = (from: readonly number[], to: readonly number[], fov: number): Shot => ({
+      sun: [42, 215],
+      from: [...spot(h, from[0]!, from[2]!), up + from[1]!],
+      to: [...spot(h, to[0]!, to[2]!), up + to[1]!],
+      fov,
+    });
+    const last = steps[steps.length - 1]!;
+    more[`${name}hearth`] = see(
+      [fire[0] + out * 2.4, fire[1] + 0.9, fire[2] - 1.5],
+      [fire[0], fire[1] + 0.1, fire[2]],
+      60,
+    );
+    more[`${name}stairs`] = see([last.x + out * 3, 1.7, last.z + 2.2], [last.x, 1.3, last.z], 65);
+    const pane = b.interior.faces.find((f) => f.slot === 'pane' && f.points[2]! > 4)?.points;
+    if (pane) {
+      const x = (pane[0]! + pane[3]!) / 2;
+      const y = (pane[1]! + pane[7]!) / 2;
+      more[`${name}window`] = see([x + out * 0.8, y + 0.1, pane[2]! - 2.6], [x, y, pane[2]!], 60);
+    }
+  }
   if (smithy)
     more.smithy = {
       sun: [42, 215],
@@ -386,13 +423,15 @@ it('renders the kit', async () => {
     shots[name!] = { sun: [42, 215], from: [a, b, c], to: [d, f, g], fov: 60 };
   }
   const names = (process.env.SHOTS ?? ['sheet', ...Object.keys(shots)].join(',')).split(',');
+  const sun = process.env.SUN?.split(',').map(Number) as [number, number] | undefined;
+  if (process.env.SNOW) stage.land.temperatureOffset.value = -40;
   const shoot = async (name: string, shot: Shot) => {
-    stage.setSun(...shot.sun);
+    stage.setSun(...(sun ?? shot.sun));
     stage.look(shot.from, shot.to, shot.fov);
     const t0 = performance.now();
     const frames = stage.settle();
     const ms = performance.now() - t0;
-    for (let t = 0; t < (shot.run ?? 0); t += 0.1) stage.step(0.1);
+    for (let t = 0; t < Number(process.env.RUN ?? shot.run ?? 0); t += 0.1) stage.step(0.1);
     stage.draw();
     stage.draw();
     await gpu.finish();

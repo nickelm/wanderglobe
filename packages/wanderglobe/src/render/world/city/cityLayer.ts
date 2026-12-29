@@ -104,7 +104,7 @@ import type { EffectsSystem } from '../effects/effectsSystem';
 import type { PlanetLighting } from '../lighting/planetLighting';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
 import { CHUNKS_PER_PLAN, FIELD_SLOTS, PLAN_SLOTS } from './cityGround';
-import { dustAt } from './dustTone';
+import { climateDust, dustAt } from './dustTone';
 import type { Dust } from './dustTone';
 import {
   Ruin,
@@ -225,8 +225,10 @@ interface PlanState {
   patch: GroundPatch | null;
   /** The drawn ground's reader a grown plan's paving asks, and whether it has lacked a tile. */
   paved: { at: GroundAt; missed: boolean; since: number } | null;
-  /** An earthen plan's dust (dustTone.ts), once its ground is known. */
+  /** An earthen plan's dust (dustTone.ts), from its climate until its ground is known. */
   dust: Dust | null;
+  /** Whether it is the ground's own: false while the climate stands in for it. */
+  dusted: boolean;
   lastUsed: number;
 }
 
@@ -702,6 +704,7 @@ export class CityLayer {
       patch: null,
       paved: null,
       dust: null,
+      dusted: false,
       lastUsed: this.frame,
     };
   }
@@ -922,11 +925,15 @@ export class CityLayer {
 
   /** Finds the dust of an earthen plan's ground, once its tile is in, and gives it to what wears it. */
   private findDust(p: PlanState): void {
-    if (p.dust || !p.plan?.grown?.grown.dressing) return;
+    if (p.dusted || !p.plan?.grown?.grown.dressing) return;
     const [x0, y0, x1, y1] = p.plan.bounds;
     const reach = Math.min(160, 0.35 * Math.min(x1 - x0, y1 - y0));
-    p.dust = dustAt(this.terrain, new Vec3d(...p.plan.center), reach);
-    if (!p.dust) return;
+    const center = new Vec3d(...p.plan.center);
+    const found = dustAt(this.terrain, center, reach);
+    // Until the ground's own tile is in, the climate's: a town does not arrive on green grass.
+    if (!found && p.dust) return;
+    p.dust = found ?? climateDust(this.terrain, center);
+    p.dusted = found !== null;
     this.grown?.setDust(p.index, p.dust.seen);
     if (p.slot >= 0) this.terrain.cityGround?.setDust(p.slot, p.dust.ground);
     this.onDust?.();
@@ -1510,6 +1517,7 @@ export class CityLayer {
   private writer(p: PlanState, c: { origin: Vec3d }): GeometryWriter {
     const w = new GeometryWriter(p.frame, [c.origin.x, c.origin.y, c.origin.z]);
     const plan = p.plan?.grown;
+    w.plain = !!plan;
     const mud = plan && mudOf(plan, PACKS[plan.grown.pack]);
     if (mud) w.earth = srgb(parseInt(mud.slice(1), 16));
     return w;

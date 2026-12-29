@@ -45,7 +45,7 @@ import type { HouseBuild } from '../../../world/settlements/grown/composeTypes';
 import type { KitManifest } from '../../../world/settlements/grown/kitManifest';
 import { kitOf, PACKS } from '../../../world/settlements/grown/packs';
 import type { StylePack } from '../../../world/settlements/grown/stylePack';
-import type { GrownPlan, HouseState } from '../../../world/settlements/grown/types';
+import type { GrownPlan, House, HouseState } from '../../../world/settlements/grown/types';
 import type { V3 } from '../../../world/settlements/grown/warp';
 import { weatheringOf } from '../../../world/settlements/grown/weathering';
 import type { Corners, Weathering } from '../../../world/settlements/grown/weathering';
@@ -59,7 +59,12 @@ import type { Kit } from '../../common/kit/kitGlb';
 import type { GroundHeight } from '../../common/kit/paving';
 import { sphereOutsideView } from '../../common/terrain/quadtree';
 import type { CullView } from '../../common/terrain/quadtree';
+import { FIRE, LIFE, since, SMOKE_LOOK } from '../effects/chimneySmoke';
+import type { Hearth } from '../effects/chimneySmoke';
 import type { EffectsSystem } from '../effects/effectsSystem';
+import type { FirePlace } from '../effects/hearthFire';
+import { INTERIOR_BOXES } from '../infra/interiorAir';
+import type { IndoorLight } from '../infra/tunnelLayer';
 import { LIGHT_KINDS, lightPointMaterial, lightQuad } from '../infra/lightPoints';
 import { castShadows, SHADOW_REACH } from '../lighting/objectShadow';
 import type { PlanetLighting } from '../lighting/planetLighting';
@@ -95,6 +100,7 @@ import {
   shellMaterial,
 } from './kitMaterial';
 import { driftsByHouse } from './drifts';
+import { dyedPack } from './dyes';
 import { PLAIN_DUST } from './dustTone';
 import { setEarthDetail } from './earthMaterial';
 import type { KitMeshState, KitWeather } from './kitMaterial';
@@ -103,12 +109,27 @@ import { PILE_RANGES, PileWorks } from './pileWorks';
 import { LANTERN_LOOK } from './lanternLights';
 import type { LanternLights } from './lanternLights';
 import { nightShare, solarHour, windowsAwake } from './nightHours';
-import { ROOM_REACH, RoomLight } from './roomLight';
+import {
+  flicker,
+  litRoomOf,
+  placeIn,
+  pushShelter,
+  ROOM_REACH,
+  RoomLight,
+  sheltersOf,
+} from './roomLight';
+import type { LitRoom, Shelter } from './roomLight';
 
 /** Composed houses kept per plan, so that a house's levels are composed once. */
 const SHAPES_KEPT = 96;
-/** Hearths that smoke at a time, and how far off (m). */
-export const SMOKES = { count: 6, reach: 250 } as const;
+/** The fire on its logs from the hearth's light (interior.ts): toward the wall, and down (m). */
+const FIRE_FROM_LIGHT = { back: 0.48, down: 0.58 } as const;
+/** Rooms and niches this near the eye keep the weather out (m, past the house's own size). */
+const SHELTERED = 30;
+/** The hearths are looked over again when the eye has moved this far (m), and that far past their reach. */
+const SMOKE_STEP = 25;
+/** A burnt, ruined or abandoned house has no fire in it. */
+const COLD: ReadonlySet<HouseState> = new Set<HouseState>(['abandoned', 'ruined', 'burnt']);
 /** The kit whose boats lie at every harbor and pile village. */
 const BOATS = 'medieval-north';
 
@@ -121,7 +142,11 @@ interface KitSet {
   loading: boolean;
 }
 
-/** Added to a cell's distance when choosing what to build next (m): the coarse levels first. */
+/**
+ * Added to a cell's distance when choosing what to build next (m): the coarse levels first. The far
+ * shells within their range come before all else (`queueScore`), since the city layer's boxes stand
+ * until they do.
+ */
 const PATIENCE = {
   [Level.Far]: 0,
   [Level.Mid]: 40,
@@ -132,6 +157,8 @@ const PATIENCE = {
 /** Cells are built this far before they are drawn, and kept this far after (shares of a cell). */
 const AHEAD = 0.35;
 const KEPT = 1.2;
+/** Once a plan's houses stand, its boxes come back only for a far shell missing nearer than this share of its range. */
+const HELD = 0.6;
 
 interface PlanState {
   index: number;
@@ -149,6 +176,8 @@ interface PlanState {
   contents: Map<Level, Map<string, CellContent>>;
   cells: Map<Level, Map<string, Cell>>;
   shapes: Map<number, HouseShape>;
+  /** The rooms and niches of the houses composed so far, kept when their shapes go. */
+  shelters: Map<number, readonly Shelter[]>;
   ruins: Map<number, HouseState>;
   /** What cells are built of; a cell of another number is built again. */
   revision: number;
@@ -157,6 +186,8 @@ interface PlanState {
   covered: boolean;
   /** The houses with a room one can enter. */
   rooms: number[];
+  /** The chimneys, which house each stands on, and whether its fire is out. */
+  hearths: { house: number; hearth: Hearth; cold: boolean }[];
   /** The decks of a village on piles or of a harbor, and whether they are in reach. */
   piles: PileWorks | null;
   decked: boolean;
@@ -239,7 +270,8 @@ export function grammarModeler(manifest: KitManifest | null): HouseModeler {
       late: build.late,
       soot: house.state === 'burnt' ? 0.5 : house.state === 'scorched' ? 0.25 : 0,
       moss: Math.max(left, age * 0.3),
-      room: build.interior,
+      room: litRoomOf(build),
+      shelters: sheltersOf(build),
       base: build.base,
     };
   };
@@ -297,8 +329,10 @@ export class GrownLayer {
   lanternLights: LanternLights | null = null;
   /** The light in the enterable room nearest the eye. */
   private readonly room = new RoomLight();
-  private readonly smokes = new Set<string>();
-  private smokeEye = new Vec3d(Infinity, 0, 0);
+  /** Where the eye was when the smoking hearths were last looked over. */
+  private readonly smokeEye = new Vec3d(Infinity, 0, 0);
+  /** Whether a chimney's first or last smoke is still in the air. */
+  private changing = false;
 
   /**
    * @param weather Where the snow, rain and season come from (the terrain's own rules); null for
@@ -441,8 +475,9 @@ export class GrownLayer {
     const reach = Math.sqrt((box[2]! - cx) ** 2 + (box[3]! - cy) ** 2) + 30;
     const [ox, oy, oz] = planPoint(frame, cx, cy, z);
     const kit = this.kitSet(pack?.kit ?? '');
+    const dyed = dyedPack(plan, pack);
     const context: HouseContext = {
-      pack,
+      pack: dyed,
       stone: g.past.stone,
       year: g.past.presentYear,
       kit: kit.library,
@@ -462,12 +497,14 @@ export class GrownLayer {
       contents: new Map(),
       cells: new Map(LEVELS.map((l) => [l, new Map()])),
       shapes: new Map(),
+      shelters: new Map(),
       ruins: new Map(),
       revision: 0,
       level: 1,
       lanterns: null,
       covered: false,
       rooms: g.houses.flatMap((h, k) => (pack?.houses[h.type]?.interior ? [k] : [])),
+      hearths: hearthsOf(index, plan, frame),
       piles: decks
         ? new PileWorks(decks, frame, origin, this.shell, this.group, this.kitSet(BOATS).library)
         : null,
@@ -476,7 +513,7 @@ export class GrownLayer {
       far: g.piles ? PILE_RANGES.far : null,
       source: {
         plan,
-        pack,
+        pack: dyed,
         stone: BUILDING_STONE[g.past.stone] ?? BUILDING_STONE[RockKind.None]!,
         frame,
         ground: groundAt,
@@ -487,6 +524,8 @@ export class GrownLayer {
       },
     };
     this.plans.set(index, state);
+    // Its chimneys smoke at once, also where the eye stands still.
+    this.smokeEye.x = Infinity;
     // The northern kit brings its own boats; another's harbor sends for them.
     if (decks?.boats.length && pack?.kit && pack.kit !== BOATS)
       void this.useKit(BOATS, kitOf(PACKS[BOATS]!));
@@ -525,6 +564,7 @@ export class GrownLayer {
     if (state) s.ruins.set(building, state);
     else s.ruins.delete(building);
     s.shapes.delete(building);
+    this.kindle(s, building, COLD.has(state ?? house.state));
     for (const level of [Level.Near, Level.Mid, Level.Far]) {
       const size = CELL[level];
       const c = s.cells
@@ -563,6 +603,8 @@ export class GrownLayer {
     shape = s.kit.modeler(state ? { ...record, state } : record, context);
     if (s.shapes.size >= SHAPES_KEPT) s.shapes.delete(s.shapes.keys().next().value!);
     s.shapes.set(index, shape);
+    if (shape.shelters?.length) s.shelters.set(index, shape.shelters);
+    else s.shelters.delete(index);
     return shape;
   }
 
@@ -659,6 +701,9 @@ export class GrownLayer {
     }
     const [ex, ey] = s.frame.toPlane(eye.x, eye.y, eye.z);
     const ez = eye.length() - s.frame.radius;
+    // The far shells alone decide: they stand in for every finer level until it is built, and a
+    // walker always has some fine cell under way (WP-2.225).
+    const needed = far * (s.covered ? HELD : 1);
     s.covered = true;
     for (const level of LEVELS) {
       let contents = s.contents.get(level);
@@ -679,9 +724,9 @@ export class GrownLayer {
         }
         if (cell.version !== s.revision) {
           if (cell.job && cell.job.version !== s.revision) cell.job = null;
-          queue.push({ s, cell, score: d + PATIENCE[level] });
+          queue.push({ s, cell, score: queueScore(level, d, far) });
         }
-        if (!cell.built && d < reach && level !== Level.Paving) s.covered = false;
+        if (!cell.built && level === Level.Far && d < needed) s.covered = false;
       }
       if (wanted.size !== cells.size) this.dropCells(s, level, (key) => wanted.has(key));
     }
@@ -830,13 +875,52 @@ export class GrownLayer {
         }
       }
     }
-    const shape = at?.s.source.shape(at.index);
-    this.room.set(
-      shape?.room ?? null,
-      at ? at.s.plan.grown.houses[at.index]! : null,
-      at?.s.frame ?? null,
-      eye,
-    );
+    const room = at?.s.source.shape(at.index).room ?? null;
+    const house = at ? at.s.plan.grown.houses[at.index]! : null;
+    const burning = flicker(this.effects?.time ?? 0);
+    const night = nightShare(eye, this.lighting.sunDirection.value);
+    this.room.set(room, house, at?.s.frame ?? null, eye, burning, night);
+    const fire = room && house && at ? fireOf(room, house, at.s.frame, eye) : null;
+    this.effects?.hearth.set(fire, burning);
+  }
+
+  /** Whether the eye is in a room. */
+  get indoors(): boolean {
+    return this.group.visible && this.room.eyeIn.value > 0;
+  }
+
+  /** The room's light at a figure in it, where no tunnel lights it (`TunnelLayer.lightFigure`). */
+  lightFigure(light: IndoorLight, eye: Readonly<Vec3d>): void {
+    if (this.group.visible) this.room.lightFigure(light, eye);
+  }
+
+  /**
+   * Appends to `out`, which holds `from` boxes, those of the rooms and niches near the eye, for
+   * `InteriorAir`: no rain, snow or fog in them. Returns how many it holds then.
+   */
+  shelters(eye: Readonly<Vec3d>, out: number[], from: number): number {
+    if (!this.group.visible) return from;
+    const near: { d: number; push: (at: number) => void }[] = [];
+    for (const s of this.plans.values()) {
+      if (!s.contents.size) continue;
+      const [ex, ey] = s.frame.toPlane(eye.x, eye.y, eye.z);
+      if (Math.max(Math.abs(ex - s.cx), Math.abs(ey - s.cy)) > s.reach + SHELTERED) continue;
+      for (const [index, shelters] of s.shelters) {
+        const h = s.plan.grown.houses[index]!;
+        const d = Math.hypot(h.x - ex, h.y - ey);
+        if (d > SHELTERED + h.halfLength + h.halfWidth) continue;
+        const place = placeIn(h, s.frame, eye);
+        for (const q of shelters) {
+          const mid = [0, 1, 2].map((k) => (q.min[k]! + q.max[k]!) / 2) as V3;
+          const away = Math.hypot(...place(...mid));
+          near.push({ d: away, push: (at) => pushShelter(q, place, out, at) });
+        }
+      }
+    }
+    near.sort((a, b) => a.d - b.d);
+    const n = Math.min(near.length, INTERIOR_BOXES - from);
+    for (let k = 0; k < n; k++) near[k]!.push(from + k);
+    return from + n;
   }
 
   /** The glow of a plan's lit lanterns, one draw; which are lit follows its lighting level. */
@@ -879,49 +963,58 @@ export class GrownLayer {
     return mesh;
   }
 
-  /** The hearths nearest the eye smoke; chosen again as the eye moves 20 m. Null stops them all. */
+  /** Puts a house's fires out, or lights them again; their smoke dies down or builds up. */
+  private kindle(s: PlanState, house: number, cold: boolean): void {
+    const now = this.effects?.chimneys.time ?? 0;
+    for (const chimney of s.hearths) {
+      if (chimney.house !== house || chimney.cold === cold) continue;
+      chimney.cold = cold;
+      const { hearth } = chimney;
+      delete hearth.from;
+      delete hearth.until;
+      if (cold) hearth.until = now;
+      else hearth.from = now;
+    }
+    this.smokeEye.x = Infinity;
+  }
+
+  /**
+   * Every hearth in reach smokes; they are looked over again as the eye moves, and while one was
+   * just lit or put out. Null stops them all.
+   */
   private updateSmoke(eye: Readonly<Vec3d> | null): void {
-    const { effects } = this;
-    if (!effects) return;
-    if (eye && eye.distanceTo(this.smokeEye) < 20) {
-      this.stats.smokes = this.smokes.size;
+    const smoke = this.effects?.chimneys;
+    if (!smoke) return;
+    if (!eye) {
+      if (smoke.stats.hearths > 0) smoke.set([], smokeless);
+      this.smokeEye.set(Infinity, 0, 0);
       return;
     }
-    const near: { key: string; d: number; pos: Vec3d; floor: number; hash: number }[] = [];
-    if (eye) {
+    if (this.changing || !(eye.distanceTo(this.smokeEye) < SMOKE_STEP)) {
       this.smokeEye.copy(eye);
+      this.changing = false;
+      const reach = SMOKE_LOOK.reach + SMOKE_STEP;
+      const near: Hearth[] = [];
       for (const s of this.plans.values()) {
-        if (eye.distanceTo(s.origin) > s.reach + SMOKES.reach) continue;
-        const h = s.plan.grown.hearths;
-        for (let i = 0; i + 2 < h.length; i += 3) {
-          const [x, y, z] = planPoint(s.frame, h[i]!, h[i + 1]!, h[i + 2]!);
-          const pos = new Vec3d(x, y, z);
-          const d = pos.distanceTo(eye);
-          // Two of three hearths burn at a time.
-          const hash = hash01(s.index, i, 29);
-          if (d < SMOKES.reach && hash < 0.66)
-            near.push({ key: `grown:${s.index}:${i}`, d, pos, floor: s.frame.radius + s.z, hash });
+        if (eye.distanceTo(s.origin) > s.reach + reach) continue;
+        for (const { hearth, cold } of s.hearths) {
+          // Once it is over the times go: the smoke's clock comes round.
+          const at = hearth.until ?? hearth.from;
+          if (at !== undefined) {
+            const ago = since(smoke.time, at);
+            if (ago >= 0 && ago < LIFE + Math.max(FIRE.dead, FIRE.lit)) this.changing = true;
+            else {
+              delete hearth.until;
+              delete hearth.from;
+            }
+          }
+          if (cold && hearth.until === undefined) continue;
+          if (hearth.pos.distanceTo(eye) < reach) near.push(hearth);
         }
       }
-      near.sort((a, b) => a.d - b.d);
-      near.length = Math.min(near.length, SMOKES.count);
-    } else this.smokeEye.set(Infinity, 0, 0);
-    const keep = new Set(near.map((n) => n.key));
-    for (const key of this.smokes)
-      if (!keep.has(key)) {
-        effects.remove(key);
-        this.smokes.delete(key);
-      }
-    for (const n of near) {
-      if (this.smokes.has(n.key)) continue;
-      this.smokes.add(n.key);
-      effects.fixed(n.key, 'hearth', {
-        pos: n.pos,
-        floor: n.floor,
-        scale: 0.85 + 0.5 * n.hash,
-      });
+      smoke.set(near, eye);
     }
-    this.stats.smokes = this.smokes.size;
+    this.stats.smokes = smoke.stats.hearths;
   }
 
   /** What the last update draws: in view, and in the shadow pass within its reach. */
@@ -1019,10 +1112,68 @@ const NOTHING = {
   pending: 0,
 };
 
+const smokeless = new Vec3d();
+
+/** Where the fire of a room's hearth burns: on the logs, behind and under the light it throws. */
+function fireOf(
+  room: LitRoom,
+  house: House,
+  frame: SettlementFrame,
+  eye: Readonly<Vec3d>,
+): FirePlace | null {
+  const light = room.lights.find((l) => l.kind === 'hearth');
+  const box = room.rooms[0];
+  if (!light || !box) return null;
+  const place = placeIn(house, frame, eye);
+  const [x, y, z] = light.at;
+  // The hearth stands at one end of the room.
+  const out = x > (box.min[0] + box.max[0]) / 2 ? -1 : 1;
+  const [bx, by, bz] = [x - out * FIRE_FROM_LIGHT.back, y - FIRE_FROM_LIGHT.down, z];
+  const at = place(bx, by, bz);
+  const unit = (p: V3) => new Vector3(p[0] - at[0], p[1] - at[1], p[2] - at[2]).normalize();
+  return {
+    at: new Vec3d(at[0] + eye.x, at[1] + eye.y, at[2] + eye.z),
+    // `along` × `out` points up at either end.
+    along: unit(place(bx, by, bz + out)),
+    out: unit(place(bx + out, by, bz)),
+  };
+}
+
+/** A plan's smoking chimneys, each with the house it stands on: the one whose walls it lies within. */
+function hearthsOf(index: number, plan: GrownPlan, frame: SettlementFrame): PlanState['hearths'] {
+  const { hearths, houses } = plan.grown;
+  const out: PlanState['hearths'] = [];
+  for (let i = 0; i + 2 < hearths.length; i += 3) {
+    const [x, y] = [hearths[i]!, hearths[i + 1]!];
+    let house = -1;
+    let least = Infinity;
+    for (const [k, h] of houses.entries()) {
+      const [dx, dy] = [x - h.x, y - h.y];
+      if (Math.abs(dx) > 40 || Math.abs(dy) > 40) continue;
+      const [c, s] = [Math.cos(h.angle), Math.sin(h.angle)];
+      const past = Math.max(
+        Math.abs(c * dx + s * dy) - h.halfLength,
+        Math.abs(c * dy - s * dx) - h.halfWidth,
+      );
+      if (past < least) [least, house] = [past, k];
+    }
+    const [px, py, pz] = planPoint(frame, x, y, hearths[i + 2]!);
+    const seed = hash01(index, i, 29);
+    const scale = 0.7 + 0.5 * hash01(index, i, 31);
+    out.push({ house, cold: false, hearth: { pos: new Vec3d(px, py, pz), seed, scale } });
+  }
+  return out;
+}
+
 /** Has a cell built again; what it draws stays until then. */
 function stale(c: Cell): void {
   c.version = -1;
   c.job = null;
+}
+
+/** What is built first: a plan's far shells within `far` m, then the rest by distance and level. */
+export function queueScore(level: Level, d: number, far: number): number {
+  return level === Level.Far && d < far ? d - far : d + PATIENCE[level];
 }
 
 /** Distance (m) from the eye, in a plan's frame, to the nearest a cell's content may come. */

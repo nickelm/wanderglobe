@@ -7,6 +7,7 @@
 import * as exact from '../../../core/exact';
 import { rng, type Rng } from '../../../core/rng';
 import type { RockKind } from '../../geology/rocks';
+import { composeAccents } from './composeAccents';
 import { houseColors } from './composeColors';
 import { Draft } from './composeDraft';
 import { composeFar } from './composeFar';
@@ -39,6 +40,7 @@ export function composeHouse(
   const walls = composeWalls(d, roofs.hipClips);
   const features = composeFeatures(d, walls, roofs);
   composeWindows(d, walls);
+  composeAccents(d, walls, features.gate ?? walls.door);
   if (standing(d)) composeRoofs(d, roofs);
   composeFar(d, roofs);
   const warp = warpOf(house, shape, pack, r.fork('warp'), rule.interior !== undefined);

@@ -9,6 +9,8 @@
  *   `track` each frame; one not tracked for `STALE` seconds stops.
  * - **Explosions** are bursts of puffs (flash, fireball, smoke), debris, a scorch and a
  *   shockwave ring (`debris.ts`) and a flash light (`flashLights.ts`), by `explosionRecipe`.
+ * - **Chimneys** (`chimneySmoke.ts`) are apart from the puffs: soft cards in one draw, for every
+ *   inhabited house of the villages near; so is the fire in the room one stands in (`hearthFire.ts`).
  * - **Events** (`world/effects/events.ts`) come in through `handle`; long-lived columns come
  *   in whole through `setColumns`, from a game layer's own states, so a burning building
  *   smokes again when the camera comes back.
@@ -23,10 +25,13 @@ import { Vec3d } from '../../../core/vec3d';
 import type { EffectEvent, EffectSink, FireColumn } from '../../../world/effects/events';
 import type { ExplosionKind } from '../../../world/effects/events';
 import type { PlanetLighting } from '../lighting/planetLighting';
+import { ChimneySmoke } from './chimneySmoke';
 import { Debris } from './debris';
 import { Emitter, seededRandom } from './emitters';
 import type { EmitterSource, WorldSpawn } from './emitters';
 import { FlashLights } from './flashLights';
+import { HearthFire } from './hearthFire';
+import type { CardOverlay } from './overlayCards';
 import { PuffPool, POOL_CAPACITY } from './pool';
 import { PuffBuffers } from './puffCompute';
 import { puffMaterial } from './puffMaterial';
@@ -51,6 +56,8 @@ export interface EffectsFrame {
   wind: Readonly<Vec3d>;
   /** Radians per pixel of the view (its vertical field over its height in pixels). */
   pixelAngle?: number;
+  /** Extinction of the weather's fog and dust (1/m); 0 without it. */
+  murk?: number;
 }
 
 export interface EffectsStats {
@@ -86,6 +93,12 @@ export class EffectsSystem implements EffectSink {
   readonly buffers: PuffBuffers;
   readonly lights: FlashLights;
   readonly debris: Debris;
+  /** The villages' chimneys: the grown settlements say which smoke. */
+  readonly chimneys: ChimneySmoke;
+  /** The fire in the hearth of the room near the eye. */
+  readonly hearth: HearthFire;
+  /** The post pipeline whose overlay the soft cards go to; null draws them in the scene. */
+  overlay: CardOverlay | null = null;
   readonly stats: EffectsStats = {
     live: 0,
     spawned: 0,
@@ -147,6 +160,8 @@ export class EffectsSystem implements EffectSink {
     this.mesh.frustumCulled = false;
     this.group.add(this.mesh);
     this.debris = new Debris(this.group, lighting);
+    this.chimneys = new ChimneySmoke(lighting, this.group);
+    this.hearth = new HearthFire(this.group);
   }
 
   /** The distance from the planet's center of the ground under a world point. */
@@ -471,6 +486,15 @@ export class EffectsSystem implements EffectSink {
       this.anchor.z - f.eye.z,
     );
     this.lights.update(f.eye, now);
+    this.chimneys.enabled = this.enabled;
+    this.chimneys.update({
+      eye: f.eye,
+      dt,
+      wind: f.wind,
+      murk: f.murk ?? 0,
+      overlay: this.overlay,
+    });
+    this.hearth.update(f.eye, now, this.overlay, this.enabled);
     const pixel = f.pixelAngle ?? 0.0012;
     this.minAngle.value = pixel * 0.9;
     this.geometry.instanceCount = this.pool.highWater;
@@ -514,5 +538,7 @@ export class EffectsSystem implements EffectSink {
     this.geometry.dispose();
     (this.mesh.material as { dispose(): void }).dispose();
     this.debris.dispose();
+    this.chimneys.dispose();
+    this.hearth.dispose();
   }
 }

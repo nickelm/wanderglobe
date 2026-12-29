@@ -126,7 +126,8 @@ import { habitabilityAt, HabitabilityTexture } from '../../common/habitabilityTe
 import { srgbToLinear } from '../../common/palette';
 import { localFrame } from '../../../world/edits/frame';
 import { EDIT_MIN_LEVEL, STACK_INDEX_LEVEL, tileCap } from '../../../world/edits/stack';
-import { CityGround } from '../city/cityGround';
+import { CityGround, NO_STREET } from '../city/cityGround';
+import { TRODDEN, troddenEarth } from '../city/troddenEarth';
 import {
   LightShading,
   LightTables,
@@ -1741,7 +1742,13 @@ export class TerrainRenderer {
       // made of near the camera (WP-2.44, D-246): its streets of beaten earth in the soil's color,
       // and the shares the paint's dirt and grass wear.
       const urban = vec4(0).toVar();
-      const town = { soil: float(0).toVar(), dirt: float(0).toVar(), grass: float(0).toVar() };
+      const town = {
+        soil: float(0).toVar(),
+        dirt: float(0).toVar(),
+        grass: float(0).toVar(),
+        street: vec4(NO_STREET, 0, 0, 0).toVar(),
+        away: vec3(0).toVar(),
+      };
       // An earthen settlement's dust goes as far as its plan, past the built-up disc.
       const townCover = planned ? max(builtCover, planned.dusty.mul(dry)) : builtCover;
       If(townCover.greaterThan(0), () => {
@@ -1806,6 +1813,28 @@ export class TerrainRenderer {
         heading: ground.heading,
       });
       drifted.assign(bumpNormal(drifted, paint.gradient));
+      // An earthen settlement's streets, trodden (WP-2.225).
+      const troddenTone = vec3(1).toVar();
+      If(
+        min(town.street.x, float(1).sub(town.street.w))
+          .lessThan(0.8)
+          .and(isDry)
+          .and(distance.lessThan(TRODDEN.range[1])),
+        () => {
+          const t = troddenEarth({
+            wrapped,
+            footprint,
+            distance,
+            edge: town.street.x,
+            middle: town.street.y,
+            through: town.street.z,
+            square: town.street.w,
+            away: town.away,
+          });
+          troddenTone.assign(t.tone);
+          drifted.assign(bumpNormal(drifted, t.gradient));
+        },
+      );
       const micro = this.micro.evaluate({
         wrapped,
         normal: drifted,
@@ -1838,7 +1867,7 @@ export class TerrainRenderer {
         grassAlbedo,
         max(prof.grass.mul(prof.on), worn.grass),
       );
-      const urbanAlbedo = mix(urban.xyz, soil, town.soil);
+      const urbanAlbedo = mix(urban.xyz, soil, town.soil).mul(troddenTone);
       const openAlbedo = mix(mix(natural, urbanAlbedo, urbanShare).mul(paint.albedo), stone, faced);
       // Sand and gravel beside planned water, under the snow; the paint's grain stays on them.
       const landAlbedo = reach
@@ -2118,7 +2147,11 @@ export class TerrainRenderer {
       // The road's share: the profile's near the camera, the plain coverage beyond. The
       // paths' share goes under the roads' and stops at the water (WP-2.135): trodden earth
       // is not drawn over a stream or a lake — a ford's stones mark the way across.
-      const roadCover = mix(paved.x, prof.road, prof.on);
+      // Within an earthen settlement its own street is the road.
+      const roadPlain = mix(paved.x, prof.road, prof.on);
+      const roadCover = planned
+        ? roadPlain.mul(float(1).sub(planned.dusty.mul(town.dirt)))
+        : roadPlain;
       const pathCover = pathShare.mul(smoothstep(-0.3, 0, near.gap));
       const wade = clamp(max(river, standing), 0, 1);
       const withPaths = mix(surface, pathRadiance, pathCover.mul(float(1).sub(wade)));

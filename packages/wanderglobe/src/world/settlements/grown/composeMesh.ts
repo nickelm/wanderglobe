@@ -45,7 +45,15 @@ export interface HouseMesh extends PartGeometry {
   hash: Uint8Array;
   /** What the weather left at each vertex (`WEAR`), where it was asked for. */
   wear?: Float32Array;
+  /** `INSIDE` per vertex; absent where the mesh has nothing under a roof one can walk beneath. */
+  inside?: Uint8Array;
 }
+
+/** Where a vertex is: in the open, in a room or a niche no snow or rain reaches, or a flame in one. */
+export const INSIDE = { none: 0, room: 1, flame: 2 } as const;
+
+/** Parts that are open rooms: what lies this far behind their face (m, the part's −z) is inside. */
+const NICHE = { part: 'arcade-', deep: 0.3 } as const;
 
 export interface MeshOptions {
   /** The house's weathering, for a pack whose material shows it. */
@@ -72,6 +80,7 @@ class Writer {
   tint = new Uint8Array(3 * 4096);
   hash = new Uint8Array(4096);
   wear: Float32Array | null;
+  inside: Uint8Array | null = null;
   index = new Uint32Array(3 * 4096);
   n = 0;
   t = 0;
@@ -97,12 +106,19 @@ class Writer {
       this.tint = grow(this.tint, size * 3);
       this.hash = grow(this.hash, size);
       if (this.wear) this.wear = grow(this.wear, size * WEAR.stride);
+      if (this.inside) this.inside = grow(this.inside, size);
     }
     if (this.t + indices > this.index.length) {
       const b = new Uint32Array(Math.max(this.t + indices, this.index.length * 2));
       b.set(this.index);
       this.index = b;
     }
+  }
+
+  /** Marks the vertices written since `from` as inside, or those `where` picks out. */
+  mark(from: number, as: number, where?: (vertex: number) => boolean): void {
+    this.inside ??= new Uint8Array(this.slot.length);
+    for (let i = from; i < this.n; i++) if (!where || where(i)) this.inside[i] = as;
   }
 
   finish(): HouseMesh {
@@ -117,6 +133,7 @@ class Writer {
       hash: this.hash.slice(0, n),
       index: this.index.slice(0, t),
       ...(this.wear ? { wear: this.wear.slice(0, n * WEAR.stride) } : {}),
+      ...(this.inside ? { inside: this.inside.slice(0, n) } : {}),
     };
   }
 }
@@ -328,16 +345,34 @@ export function meshHouse(
     }
     let m = loosen(geometry, p);
     for (const c of p.clip ?? []) m = cutBy(m, b.clips[c]!.n, b.clips[c]!.d);
+    const from = w.n;
     emit(w, b, m, tints, hash, true, p);
+    if (!p.part.startsWith(NICHE.part)) return;
+    // How far behind the part's face each vertex lay before the house was bent.
+    const back = rotate(p.turn, [0, 0, -1]);
+    w.mark(from, INSIDE.room, (i) => {
+      const o = (i - from) * STRIDE;
+      const deep =
+        (m.v[o]! - p.at[0]) * back[0] +
+        (m.v[o + 1]! - p.at[1]) * back[1] +
+        (m.v[o + 2]! - p.at[2]) * back[2];
+      return deep > NICHE.deep;
+    });
   };
   for (const p of b.parts) part(p);
   for (const f of b.faces) if (f.lods & bit) emitFace(w, b, f, colors);
   for (const x of b.boxes) if (x.lods & bit) emitBox(w, b, x, colors, lod);
   if (o.interior && b.interior) {
+    const from = w.n;
     for (const f of b.interior.faces) if (f.lods & bit) emitFace(w, b, f, colors);
+    const boxes = w.n;
     for (const x of b.interior.boxes) if (x.lods & bit) emitBox(w, b, x, colors, lod);
+    const parts = w.n;
     // What stands in a room is merged with it.
     for (const p of b.interior.parts) part(p, true);
+    w.mark(from, INSIDE.room);
+    // The panes among the boxes are embers, candles and lanterns.
+    w.mark(boxes, INSIDE.flame, (i) => i < parts && w.slot[i] === SLOT_NUMBER.pane);
   }
   return w.finish();
 }

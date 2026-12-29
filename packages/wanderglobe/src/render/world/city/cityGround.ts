@@ -25,6 +25,7 @@ import {
   Fn,
   If,
   int,
+  length,
   max,
   mix,
   normalize,
@@ -99,7 +100,17 @@ export interface TownSurface {
   soil: F;
   dirt: F;
   grass: F;
+  /**
+   * An earthen settlement's streets (WP-2.225): the distance to the nearest one's edge (m, negative
+   * inside; `NO_STREET` where there is none) and to its middle, 1 where carts pass through it, 1 on
+   * a square; and the way from its middle to the point as a unit vector.
+   */
+  street?: V4;
+  away?: V3;
 }
+
+/** `TownSurface.street`'s distance where no street is near. */
+export const NO_STREET = 1e4;
 
 /**
  * Words of the town ground's buffer lent to another ground table, as floats (the terrain's
@@ -371,6 +382,10 @@ export class CityGround {
               const ly = y.sub(cj.mul(CHUNK)).add(SEG_ORIGIN).mul(SEG_SCALE);
               const d = float(1e4).toVar();
               const kind = uint(255).toVar();
+              // From the nearest street's middle: east, north (m).
+              const from = vec3(0).toVar();
+              // 0 round its end, where no wheel turns.
+              const along = float(0).toVar();
               const segAt = int(base).add(FIELD_TEXELS * FIELD_TEXELS);
               for (const t of [t00, t10, t01, t11]) {
                 const id = t.bitAnd(uint(0xffff)).toVar();
@@ -404,6 +419,8 @@ export class CityGround {
                     .sub(float(wc.bitAnd(uint(255))).div(16));
                   If(ds.lessThan(d), () => {
                     d.assign(ds);
+                    along.assign(h.mul(float(1).sub(h)).mul(1e3).clamp(0, 1));
+                    from.assign(vec3(px, py, 0).div(SEG_SCALE));
                     kind.assign(wc.shiftRight(uint(8)).bitAnd(uint(255)));
                   });
                 });
@@ -509,6 +526,18 @@ export class CityGround {
                   surface.soil.assign(0);
                   surface.dirt.assign(share);
                   surface.grass.assign(0);
+                  if (surface.street && surface.away) {
+                    const r = length(from);
+                    // Mains and streets; lanes, alleys and paths are for feet.
+                    const through = select(
+                      kind.lessThanEqual(uint(StreetKind.Minor)),
+                      float(1),
+                      float(0),
+                    );
+                    const square = select(ground.equal(uint(Ground.Square)), float(1), float(0));
+                    surface.street.assign(vec4(d, r, through.mul(along), square));
+                    surface.away.assign(east.mul(from.x).add(north.mul(from.y)).div(max(r, 1e-3)));
+                  }
                 }
               });
             });

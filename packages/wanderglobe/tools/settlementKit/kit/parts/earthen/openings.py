@@ -171,7 +171,7 @@ def shop_front_bay(b):
         x = -0.66 + 0.33 * (k if k < 5 else k - 4.6)
         s = r.uniform(0.09, 0.14)
         jar(b, (x, y, -deep + 0.17), s, s * r.uniform(1.6, 2.2), r.choice(["earth", "cloth", "paint"]), 6)
-    for x, slot in ((-0.55, "cloth"), (0.05, "leaf"), (0.6, "canvas")):
+    for x, slot in ((-0.55, "cloth"), (0.05, "paint"), (0.6, "canvas")):
         # Flat baskets heaped with wares on the counter.
         with b.at((x, 0.95, 0.12)):
             b.lathe([(0.17, 0.0), (0.21, 0.09)], 9, "thatch", tone=0.9)
