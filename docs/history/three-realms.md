@@ -48,6 +48,16 @@ Each realm has its own beings too (`src/history/sim/beings.ts`): lindorm and rim
 
 ![The English realm of seed 1983](images/english-realm.webp)
 
+## Where a character could begin
+
+The review places have one starting village of each realm on seed 1983: Snatael in the north, Puradach in the west and Othlay in the south. The houses do not yet differ by realm; that waits for D-1266.
+
+![Snatael, Norse](images/start-snatael.webp)
+
+![Othlay, English](images/start-othlay.webp)
+
+![The road to Puradach, Celtic](images/start-puradach.webp)
+
 ## Names
 
 The English languages are new: Suthavven is the Windy Harbor and Fultet means Star (`names-samples.md`). Two gaps in the filter came up on the way:
