@@ -1389,7 +1389,9 @@ export function tileKernelText(shape: TileKernelShape, bare: BareLevel | null): 
   // What the drawing kernel works out where it is read, the bare one keeps.
   const at = (reader: string) => (bare ? `${reader}On(here)` : `${reader}(d)`);
   const lakeShare = 'lakeShare';
-  const masks2 = 'masks2';
+  // The drawing kernel is not exact: compilers rewrite its sums by the text round them. Kept in one
+  // place, these masks move heights by half a millimeter, and with them the roads (WP-2.175).
+  const masks2 = bare ? 'masks2' : 'landformMasks2(d)';
   const foldHere = 'foldHere';
   // Calm by rivers, in lakes and on their shores, by the sea and on the lowest ground.
   const calm = `hillRiver
@@ -1768,7 +1770,7 @@ ${
     let word = landformMaskWordOn(here, w);
     if (w == 0u) { masks = word; } else { masks2 = word; }
   }`
-    : '  let masks = landformMasks(d);\n  let masks2 = landformMasks2(d);'
+    : '  let masks = landformMasks(d);'
 }
 ${drawn(`  let maskBits = (u32(round(masks.x * 15.0)) << 17u) | (u32(round(masks.y * 7.0)) << 21u);
   var biomeOut = mat & 0xffu;
@@ -2481,7 +2483,7 @@ ${
   bare
     ? `  let warmCoast = masks2.x;
 `
-    : `  let warmCoast = masks2.x;
+    : `  let warmCoast = landformMasks2(d).x;
   var reefed = 0.0;
 `
 }  if (base <= 0.0 && skerry <= 0.0 && warmCoast > 0.1 && h < 0.0) {

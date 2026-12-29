@@ -43,6 +43,22 @@ export function stampsRise(spacing: number): boolean {
 }
 
 /**
+ * The search of each kind of stamp, in a loop for the exact kernels: a compiler lays the whole
+ * search out for every call (WP-2.175). The drawing kernel keeps its three calls, for its last bits
+ * hang on the text.
+ */
+const stampKindsWgsl = (kinds: readonly number[], loop: boolean): string =>
+  loop
+    ? `  for (var kind = 0u; kind < 4u; kind++) {
+    if ((near & ${kinds.reduce((m, k) => m | (1 << k), 0)}u & (1u << kind)) == 0u) { continue; }
+    lsRisesKind(kind, d, spacing, &best);
+  }
+`
+    : kinds
+        .map((k) => `  if ((near & ${1 << k}u) != 0u) { lsRisesKind(${k}u, d, spacing, &best); }\n`)
+        .join('');
+
+/**
  * `spacing`: the sample spacing (m) of the only tiles the kernel draws, whose text leaves out the
  * stamps they cannot draw, and the kettles; `slope` false leaves out the gradient. Neither moves the
  * height of a drumlin, knoll or kame. With `salts` 'given' the text names no world's salts: the
@@ -60,6 +76,7 @@ export function landformStampsWgsl(
     spacing === null || 1.001 * widths[kind]! >= spacing;
   // Of a kind whose large stamps alone are drawn, the others end before their shape is made.
   const largeOnly = [0, 1, 3].filter((k) => drawn(WIDEST.all, k) && !drawn(WIDEST.small, k));
+  const kinds = [0, 1, 3].filter((k) => drawn(WIDEST.all, k));
   const t = LANDFORM_STAMPS;
   const G = GATE_RAMPS;
   const share = (range: [number, number]) =>
@@ -343,12 +360,7 @@ fn lsRisesKind(kind: u32, d: vec3f, spacing: f32, best: ptr<function, vec4f>) {
 
 fn stampRises(d: vec3f, spacing: f32, near: u32) -> vec4f {
   var best = vec4f(0.0);
-  // In a loop: a compiler lays the kinds' whole search out for every call (WP-2.175).
-  for (var kind = 0u; kind < 4u; kind++) {
-    if ((near & ${u([0, 1, 3].filter((k) => drawn(WIDEST.all, k)).reduce((m, k) => m | (1 << k), 0))} & (1u << kind)) == 0u) { continue; }
-    lsRisesKind(kind, d, spacing, &best);
-  }
-  return best;
+${stampKindsWgsl(kinds, spacing !== null)}  return best;
 }
 ${spacing === null ? kettlesWgsl(L.n) : ''}`;
 }
