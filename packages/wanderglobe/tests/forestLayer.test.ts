@@ -26,6 +26,7 @@ import {
   treelineSize,
 } from '../src/render/world/forest/forestLayer';
 import type { TreeContext } from '../src/render/world/forest/forestLayer';
+import { palmShare } from '../src/world/placement/trees';
 import { waterDistance } from '../src/world/channels/naturalBanks';
 import { buildModel } from '../src/render/common/models/builder';
 import { MODEL_SPECS } from '../src/render/common/models/library';
@@ -163,6 +164,30 @@ describe('tree placement', () => {
       climateOf(24, 0.3),
     );
     expect(count(dryForestLand, 'tree-acacia')).toBe(0);
+  });
+
+  it('grows palms in open land by warm seas and in the wet tropics, and nowhere cool (WP-2.235)', () => {
+    expect(palmShare(26, 1, 0.6, 5)).toBeGreaterThan(palmShare(26, 1, 0.6, 200));
+    expect(palmShare(26, 1, 0.6, 200)).toBeGreaterThan(0.2);
+    expect(palmShare(15, 0, 0.6, 5)).toBe(0);
+    expect(palmShare(26, 1, 0.05, 5)).toBe(0);
+    const grown = (t0: number, h: number, biome: number, f: number) =>
+      placeTrees(
+        t,
+        data(k7, f, biome, () => h),
+        opts,
+        1,
+        climateOf(t0),
+      );
+    const share = (p: ReturnType<typeof placeTrees>) =>
+      count(p, 'tree-palm') / (count(p) - count(p, 'tree-shrub'));
+    const wet = Biome.TropicalRainforest;
+    // Open land by the sea, and the edge of a forest that comes down to it.
+    expect(share(grown(26, 5, wet, 0.05))).toBeGreaterThan(0.4);
+    expect(share(grown(26, 5, wet, 0.15))).toBeGreaterThan(0.2);
+    expect(share(grown(12, 5, Biome.TemperateForest, 0.15))).toBe(0);
+    // A forest inland keeps its own crowns.
+    expect(share(grown(26, 200, wet, 0.4))).toBeLessThan(0.02);
   });
 
   it('stands each forest tree with its top at the canopy height of its stand, the trees shortened toward the treeline (WP-2.60, D-302)', () => {

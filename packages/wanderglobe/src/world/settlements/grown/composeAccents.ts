@@ -39,6 +39,27 @@ function guild(d: Draft, w: Walls, front: MainDoor): void {
   }
 }
 
+/**
+ * A timber hall's banners (WP-2.235): one on each side of its door, before the windows take their
+ * places, and more along the front where a stretch of it stays free.
+ */
+export function hallBanners(d: Draft, w: Walls): void {
+  if (d.pack.massive || !d.rule.extras.includes('guild') || !w.door) return;
+  if (!standing(d) || d.house.state === 'abandoned' || !d.part('guild-banner').real) return;
+  const r = d.rng.fork('guild');
+  const { size } = d.part('guild-banner').info;
+  const { piece: p, s: door, width } = w.door;
+  const high = Math.min(1, (p.level.h - 0.25) / size[1]);
+  const half = (size[0] / 2) * high + 0.1;
+  const y = p.level.y0 + p.level.h - 0.1 - size[1] * high;
+  const near = width / 2 + half + 0.5;
+  for (const s of [door - near, door + near, door - near - 6.4, door + near + 6.4]) {
+    if (!free(p, s - half, s + half)) continue;
+    p.taken.push([s - half, s + half]);
+    d.put('guild-banner', onRun(p.run, s, y), facing(p.run.out), [high, high, high], r);
+  }
+}
+
 /** Everything painted or hung on a house that stands and is lived in. */
 export function composeAccents(d: Draft, w: Walls, front: MainDoor | null): void {
   if (!d.pack.massive || !standing(d) || d.house.state === 'abandoned') return;

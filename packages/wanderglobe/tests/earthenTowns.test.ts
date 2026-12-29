@@ -6,7 +6,7 @@
  * (WP-2.225).
  */
 import { describe, expect, it } from 'vitest';
-import { dyedPack } from '../src/render/world/city/dyes';
+import { bannerOf, BANNERS, dyedPack, flaggedPack } from '../src/render/world/city/dyes';
 import { MODEL_SPECS } from '../src/render/common/models/library';
 import { Biome } from '../src/world/biomes';
 import { polyCentroid, segDist } from '../src/world/settlements/geom';
@@ -132,6 +132,20 @@ describe('the color of a town', () => {
     expect(earth.dyes!.some((set) => pack.palette.paint!.includes(set[0]!))).toBe(true);
     const north = PACKS['medieval-north']!;
     expect(dyedPack(plan, north)).toBe(north);
+  });
+
+  it('flies the color of its realm, and changes no other (D-1431)', () => {
+    const pack = flaggedPack(dyedPack(grow(site), earth), BANNERS.green);
+    expect(pack.palette.leaf).toEqual([BANNERS.green]);
+    expect({ ...pack.palette, leaf: null }).toEqual({
+      ...dyedPack(grow(site), earth).palette,
+      leaf: null,
+    });
+    // The north's leaves are leaves: its halls take the color house by house.
+    const north = PACKS['medieval-north']!;
+    expect(flaggedPack(north, BANNERS.green)).toBe(north);
+    expect(bannerOf(Style.Nordic)).toBe(BANNERS.blue);
+    expect(bannerOf(Style.Arid)).toBe(BANNERS.red);
   });
 });
 

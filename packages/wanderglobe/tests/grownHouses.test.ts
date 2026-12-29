@@ -281,6 +281,21 @@ describe('meshHouse', () => {
 
 const TROLL = { height: 3.2, radius: 0.773 };
 
+describe('the guild hall of the north', () => {
+  it('hangs the guild on its front, clear of the door and the windows, and on no other house', () => {
+    for (const type of ['guildhall', 'inn', 'hall', 'townhouse'] as HouseType[])
+      for (let n = 0; n < 24; n++) {
+        const house = sampleHouse(north, type, n);
+        const b = composeHouse(house, north, kit, RockKind.Granite);
+        const hung = b.parts.filter((p) => p.part === 'guild-banner');
+        if (type !== 'guildhall') expect(hung.length, `${type} ${n}`).toBe(0);
+        else if (house.state === 'sound') expect(hung.length, `${n}`).toBeGreaterThan(0);
+        const door = b.doors.find((d) => d.main);
+        for (const p of hung) if (door) expect(Math.abs(p.at[0] - door.at[0])).toBeGreaterThan(1.5);
+      }
+  });
+});
+
 describe('the rooms', () => {
   it.each(
     ['inn', 'guildhall'].flatMap((t) =>

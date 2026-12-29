@@ -7,7 +7,7 @@
 import * as exact from '../../../core/exact';
 import { rng, type Rng } from '../../../core/rng';
 import type { RockKind } from '../../geology/rocks';
-import { composeAccents } from './composeAccents';
+import { composeAccents, hallBanners } from './composeAccents';
 import { houseColors } from './composeColors';
 import { Draft } from './composeDraft';
 import { composeFar } from './composeFar';
@@ -83,6 +83,7 @@ function build(d: Draft): { features: Features; door: MainDoor | null } {
   const roofs = planRoofs(d);
   const walls = composeWalls(d, roofs.hipClips);
   const features = composeFeatures(d, walls, roofs);
+  hallBanners(d, walls);
   composeWindows(d, walls);
   composeAccents(d, walls, features.gate ?? walls.door);
   if (standing(d)) composeRoofs(d, roofs);

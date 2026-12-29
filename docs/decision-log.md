@@ -8687,7 +8687,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 ### D-1432 · 2026-12-29 · open · Flags where no realm is given
 
-**Question** (WP-2.235, D-1431). What does a town fly whose people belong to none of the three realms? **As built.** Until the game gives a color (`CityLayer.setBanner`), the Nordic style flies blue and every other style red. A traveler would take an earthen or a raised town for an English one. **Recommendation.** Undyed linen with dark steps for the peoples of no realm, once the game says who they are; blue, green and red then always mean a realm.
+**Question** (WP-2.235, D-1431). What does a town fly whose people belong to none of the three realms? **As built.** Until the game gives a color (`CityLayer.setBanner`), the Nordic style flies blue and every other style red. So Puradach, a Celtic town, flies red until the game sets its green. A traveler would take an earthen or a raised town for an English one. **Recommendation.** Undyed linen with dark steps for the peoples of no realm, once the game says who they are; blue, green and red then always mean a realm.
 
 ### D-1433 · 2026-12-29 · open · Where palms grow
 

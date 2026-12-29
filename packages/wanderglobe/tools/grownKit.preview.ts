@@ -18,6 +18,7 @@
  *        or `window`,
  *        EYES=name:x,y,up,x,y,up;… (more views, named in SHOTS), OUT (tools/out/kit),
  *        SUN=elevation,azimuth and RUN=seconds for every shot in place of its own,
+ *        FLAG=blue, green or red (the settlement's banners),
  *        SNOW=1 (the cold: snow on whatever the sky can reach)
  *
  * Each shot prints the layer's draws and triangles, in view and in the shadow pass. On a software
@@ -26,6 +27,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { it } from 'vitest';
+import { BANNERS } from '../src/render/world/city/dyes';
 import { GROWN_RANGES } from '../src/render/world/city/kitCells';
 import { defaultPast, growSettlement } from '../src/world/settlements/grown';
 import { composeHouse } from '../src/world/settlements/grown/compose';
@@ -388,6 +390,8 @@ function siteShots(plan: GrownPlan, ground: (x: number, y: number) => number): t
   };
 }
 
+const FLAG = BANNERS[(process.env.FLAG ?? 'red') as keyof typeof BANNERS];
+
 it('renders the kit', async () => {
   const gpu = await testGpu();
   if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
@@ -521,7 +525,8 @@ it('renders the kit', async () => {
     const h = town.grown.houses[k * 5 + 80];
     if (h) Object.assign(h, { ...record(k * 5 + 80, type, h.x, h.y, h.angle) });
   }
-  if (process.env.TOWN !== '0') stage.layer.setPlan(0, stage.frame, town, site ? undefined : roll);
+  if (process.env.TOWN !== '0')
+    stage.layer.setPlan(0, stage.frame, town, site ? undefined : roll, undefined, FLAG);
   if (process.env.BESIDE) {
     const other = readKit(process.env.BESIDE);
     if (other) stage.layer.setKit(other.kit, other.manifest);

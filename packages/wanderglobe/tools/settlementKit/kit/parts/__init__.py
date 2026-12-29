@@ -10,7 +10,7 @@ GROUPS = {
     "A": ["bases", "walls", "walls_bases", "walls_bays", "walls_drum", "thatch",
           "roofs_shingle", "roofs_turf", "roofs_cone", "roofs_dormers"],
     "B": ["doors", "windows", "openings_doors", "openings_windows", "chimneys",
-          "attach_chimneys", "attach_porches", "attach_trade", "attach_signs", "attach_mill"],
+          "attach_chimneys", "attach_porches", "attach_trade", "attach_signs", "attach_mill", "attach_banners"],
     "C": ["fences", "props_fences", "props_masonry", "props_market", "props_yard", "props_training", "gardens",
           "defense_palisade", "defense_walls"],
 }

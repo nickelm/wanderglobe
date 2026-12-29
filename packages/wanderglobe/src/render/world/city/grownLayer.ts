@@ -100,7 +100,7 @@ import {
   shellMaterial,
 } from './kitMaterial';
 import { driftsByHouse } from './drifts';
-import { dyedPack } from './dyes';
+import { BANNERS, dyedPack, flaggedPack } from './dyes';
 import { PLAIN_DUST } from './dustTone';
 import { setEarthDetail, type SkinName } from './earthMaterial';
 import type { KitMeshState, KitWeather } from './kitMaterial';
@@ -162,6 +162,9 @@ const HELD = 0.6;
 
 interface PlanState {
   index: number;
+  /** The pack as it was given, and the color of its banners. */
+  pack: StylePack | null;
+  flag: string;
   plan: GrownPlan;
   /** The kit of its pack. */
   kit: KitSet;
@@ -247,7 +250,7 @@ function* shellPieces(
 
 /** The grammar as the layer's composer, by the kit's manifest (null: every part a box). */
 export function grammarModeler(manifest: KitManifest | null): HouseModeler {
-  return (house, { pack, stone, year, kit, ground }) => {
+  return (house, { pack, stone, year, kit, ground, flag }) => {
     if (!pack?.houses[house.type]) throw new Error(`grown: the pack builds no ${house.type}`);
     const build = composeHouse(house, pack, manifest, stone);
     const age = Math.min(1, Math.max(0, year - house.built) / 300);
@@ -271,7 +274,8 @@ export function grammarModeler(manifest: KitManifest | null): HouseModeler {
       details: build.parts
         .filter((p) => p.cls !== 'shell')
         .map((p) => ({ ...p, ...placeDetail(build, p) })),
-      colors: build.colors,
+      // The banners of a guild hall: their slot is nothing else's on such a house.
+      colors: house.type === 'guildhall' ? { ...build.colors, leaf: flag } : build.colors,
       lit: build.lit,
       late: build.late,
       soot: house.state === 'burnt' ? 0.5 : house.state === 'scorched' ? 0.25 : 0,
@@ -455,6 +459,8 @@ export class GrownLayer {
     plan: GrownPlan,
     groundAt: GroundHeight = () => null,
     pack: StylePack | null = PACKS[plan.grown.pack] ?? null,
+    /** The color of its flags (sRGB). */
+    flag: string = BANNERS.red,
   ): void {
     this.removePlan(index);
     const g = plan.grown;
@@ -481,18 +487,21 @@ export class GrownLayer {
     const reach = Math.sqrt((box[2]! - cx) ** 2 + (box[3]! - cy) ** 2) + 30;
     const [ox, oy, oz] = planPoint(frame, cx, cy, z);
     const kit = this.kitSet(pack?.kit ?? '');
-    const dyed = dyedPack(plan, pack);
+    const dyed = flaggedPack(dyedPack(plan, pack), flag);
     const context: HouseContext = {
       pack: dyed,
       stone: g.past.stone,
       year: g.past.presentYear,
       kit: kit.library,
       ground: groundAt,
+      flag,
     };
     const origin = new Vec3d(ox, oy, oz);
     const state: PlanState = {
       index,
       plan,
+      pack,
+      flag,
       kit,
       frame,
       cx,
@@ -545,7 +554,7 @@ export class GrownLayer {
   private guestsOf(s: PlanState, own: HouseContext): PlanState | null {
     const first = s.plan.grown.houses.find((h) => h.pack);
     if (!first) return null;
-    const pack = dyedPack(s.plan, packOf(own.pack, first));
+    const pack = flaggedPack(dyedPack(s.plan, packOf(own.pack, first)), own.flag);
     const kit = this.kitSet(pack?.kit ?? '');
     const context: HouseContext = { ...own, pack, kit: kit.library };
     const { drifts: _, ...source } = s.source;
@@ -604,6 +613,20 @@ export class GrownLayer {
       for (const cells of levels.values())
         for (const c of cells.values()) if (c.mesh) c.mesh.userData.kit.level = s.level;
     this.dropLanterns(s);
+  }
+
+  /**
+   * The color of a settlement's banners from now on (sRGB): the plan is drawn again with it, its
+   * light and its ruins as they were.
+   */
+  setBanner(index: number, flag: string): void {
+    const s = this.plans.get(index);
+    if (!s || s.flag === flag) return;
+    const { level, ruins, dust } = s;
+    this.setPlan(index, s.frame, s.plan, s.source.ground, s.pack, flag);
+    this.setLighting(index, level);
+    for (const [building, state] of ruins) this.setRuin(index, building, state);
+    this.setDust(index, [dust.x, dust.y, dust.z]);
   }
 
   /** Shows a building in another state than its record's (null: its own again). */
@@ -1219,8 +1242,10 @@ function hearthsOf(index: number, plan: GrownPlan, frame: SettlementFrame): Plan
       if (past < least) [least, house] = [past, k];
     }
     const [px, py, pz] = planPoint(frame, x, y, hearths[i + 2]!);
-    const seed = hash01(index, i, 29);
-    const scale = 0.7 + 0.5 * hash01(index, i, 31);
+    // A smith's fire never rests, and shows from down the street.
+    const forge = houses[house]?.type === 'smithy' ? 1 : 0;
+    const seed = hash01(index, i, 29) + forge;
+    const scale = (forge ? 0.95 : 0.7) + 0.5 * hash01(index, i, 31);
     out.push({ house, cold: false, hearth: { pos: new Vec3d(px, py, pz), seed, scale } });
   }
   return out;

@@ -155,6 +155,8 @@ export interface HouseContext {
   kit: KitLibrary;
   /** The finished ground at a plan's (x, y). */
   ground?: GroundHeight;
+  /** The color of the settlement's banners (sRGB). */
+  flag: string;
 }
 
 /** Composes a house: the grammar's (`grammarModeler`, grownLayer.ts), or a stand-in. */
