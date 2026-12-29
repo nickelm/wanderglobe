@@ -1,5 +1,7 @@
 # P-066: Seven classes, one design
 
+_Since D-1390 (2026-12-29) the classes and lines have the original's names; this document keeps those it was written with: huskarl is the Warrior, bärsärk the Berserker, runristare the Runemaster, besvärjare the Spiritmaster, helare the Healer, bågskytt the Hunter, lönnmördare the Shadowblade._
+
 Status: in build order (accepted 2026-12-25, D-1200 to D-1212; parts A to D now, the rest with phase 5)
 Date: 2026-12-25
 Origin: Niklas, 2026-12-25: "Stag form is good for heroes, yes. I guess we keep that. But we are a bit piecemeal with the class design. Let's be deliberate and methodical."
@@ -274,7 +276,9 @@ A style grows with its line, and training steadies and strengthens a blow (WP-2.
 
 **Part D, as built** (WP-2.198). That a taunt is worth 75 for each hit and a calming style nothing is the maker's, patch 1.125d; that Protect alone does not hold a foe is from [its grab bag of June 2017](https://www.darkageofcamelot.com/2017/06/17/saturday-grab-bag-06172017/). What a point of damage is worth, Protect's shares, and the chance, reach and wait of Guard and Intercept are ours (D-1269 to D-1271).
 
-**Part G, as built** (WP-2.222). Sleep, root and stun; confusion, dulled sight and forgetting wait. What ends a hold, the minute of immunity, the halving for monsters and the 75% are rules we read in [OpenDAoC](https://github.com/OpenDAoC/OpenDAoC-Core) and wrote anew; the lengths are the maker's class pages'.
+**Part G, as built** (WP-2.222). Sleep, root and stun; confusion, dulled sight and forgetting wait. What ends a hold, the minute of immunity, the 75% are rules we read in [OpenDAoC](https://github.com/OpenDAoC/OpenDAoC-Core) and wrote anew; the halving for monsters is Niklas's (D-1389); the lengths are the maker's class pages'.
+
+**Part H, as built** (WP-2.223). Bursts at a target and round their caster, and sleep and stun for a crowd. How they weaken toward the edge is a rule we read in OpenDAoC. An area of 350 there is 7 m here, by our 30 m for its range of 1,500.
 
 **Part E, as built, its core** (WP-2.206). Part E is three packages: the core of casting with the strikes, the bolts, the draining and _Quick Cast_; the casters' wards, armor, travel and curses (WP-2.213); the archer's shots (WP-2.214). Damage, mana, times and shares by level are the maker's class pages for the [Runemaster][rm] and the [Spiritmaster][sm]. After an interruption one waits 3 s ([maker, October 2008](https://www.darkageofcamelot.com/grab-bag-october-3-2008/)); a cast more than half done still ends ([maker, April 2017](https://www.darkageofcamelot.com/article/friday-grab-bag-04212017), read as a search's extract); the chance goes by level alone ([players quoting a developer](https://forums.freddyshouse.com/threads/spells-being-interrupted.92494/), read as an extract). _Quick Cast_ takes a fixed time, whatever the dexterity ([maker, April 2018](https://www.darkageofcamelot.com/2018/04/27/friday-grab-bag-04272018/)). What dexterity takes off a cast is [the players' formula](https://forums.freddyshouse.com/threads/dex-and-cast.169509/), an extract too. Mana returns by a fixed share of about 2.5% at a time ([maker, January 2009](https://www.darkageofcamelot.com/grab-bag-january-30-2009/)). The range in meters, the chance itself, _Quick Cast_'s length, the size of the mana and its return out of a fight are ours (D-1275 to D-1279). A caster fights at range and has no styles; its staff strikes at a foe in reach while nothing is cast, as steady as an untrained hand (D-1283, D-1284). There is one version of each spell, which grows with level or training (D-1282). What comes by level and what a line gives is in [the spell lists](P-066-spell-lists.md) (D-1280, D-1281).
 

@@ -56,7 +56,10 @@ export type CombatKey =
   | 'ability13'
   | 'ability14'
   | 'ability15'
-  | 'ability16';
+  | 'ability16'
+  | 'ability17'
+  | 'ability18'
+  | 'ability19';
 
 /** The free camera's bookmarks: a number key recalls, Shift with it stores. */
 export const BOOKMARK_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
@@ -120,6 +123,10 @@ export const DEFAULT_BINDINGS: Readonly<Record<Action, readonly Binding[]>> = {
   ability14: [{ key: 'KeyB' }],
   ability15: [{ key: 'KeyN' }],
   ability16: [{ key: 'Equal' }],
+  // What holds a crowd (WP-2.223).
+  ability17: [{ key: 'KeyJ' }],
+  ability18: [{ key: 'KeyK' }],
+  ability19: [{ key: 'KeyU' }],
   ...(Object.fromEntries(
     BOOKMARK_SLOTS.map((n) => [`bookmark${n}`, [{ key: `Digit${n}` }]]),
   ) as unknown as Record<BookmarkAction, readonly Binding[]>),
@@ -159,6 +166,9 @@ const COMBAT_KEYS: readonly CombatKey[] = [
   'ability14',
   'ability15',
   'ability16',
+  'ability17',
+  'ability18',
+  'ability19',
 ];
 
 /** The actions live in each context; the rest read as released there. */

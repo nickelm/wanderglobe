@@ -14,7 +14,7 @@ import type { LineId } from './lines';
 export type BaseId = 'fighter' | 'caster' | 'healer' | 'rogue';
 export type ClassId = 'tank' | 'lightTank' | 'mage' | 'summoner' | 'priest' | 'archer' | 'assassin';
 
-/** A Swedish noun in the two forms an interface needs. */
+/** The original's name (D-1390), in the two forms an interface needs. */
 export interface ClassName {
   one: string;
   many: string;
@@ -54,7 +54,7 @@ export interface ClassSheet {
   id: ClassId;
   base: BaseId;
   name: ClassName;
-  /** The class of Dark Age of Camelot it follows. */
+  /** The class of Dark Age of Camelot it follows, which it is named after. */
   model: string;
   /** What it is for in a group (D-198). */
   role: 'tank' | 'damage' | 'healer';
@@ -83,22 +83,22 @@ export interface ClassSheet {
 export const BASES: Readonly<Record<BaseId, BaseSheet>> = {
   fighter: {
     id: 'fighter',
-    name: { one: 'kämpe', many: 'kämpar' },
+    name: { one: 'viking', many: 'vikings' },
     lines: ['sword', 'axe', 'hammer', 'parry'],
   },
   caster: {
     id: 'caster',
-    name: { one: 'trollkunnig', many: 'trollkunniga' },
+    name: { one: 'mystic', many: 'mystics' },
     lines: ['strikes', 'binding'],
   },
   healer: {
     id: 'healer',
-    name: { one: 'läkekunnig', many: 'läkekunniga' },
+    name: { one: 'seer', many: 'seers' },
     lines: ['healing', 'strengthening'],
   },
   rogue: {
     id: 'rogue',
-    name: { one: 'smygare', many: 'smygare' },
+    name: { one: 'rogue', many: 'rogues' },
     lines: ['sword', 'axe', 'stealth'],
   },
 };
@@ -128,7 +128,7 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
   tank: {
     id: 'tank',
     base: 'fighter',
-    name: { one: 'huskarl', many: 'huskarlar' },
+    name: { one: 'warrior', many: 'warriors' },
     model: 'Warrior',
     role: 'tank',
     thing: 'Guards a friend; the longest stun',
@@ -162,7 +162,7 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
   lightTank: {
     id: 'lightTank',
     base: 'fighter',
-    name: { one: 'bärsärk', many: 'bärsärkar' },
+    name: { one: 'berserker', many: 'berserkers' },
     model: 'Berserker',
     role: 'damage',
     thing: 'The rage in its hamn',
@@ -189,7 +189,7 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
   mage: {
     id: 'mage',
     base: 'caster',
-    name: { one: 'runristare', many: 'runristare' },
+    name: { one: 'runemaster', many: 'runemasters' },
     model: 'Runemaster',
     role: 'damage',
     thing: 'The bolt from farthest away, the burst',
@@ -208,7 +208,7 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
       ability('slowingStrike', 'built', [5], 'A strike that slows by 35% for 30 s', {
         line: 'binding',
       }),
-      ability('burst', 'H', [2], 'A burst at the target', { line: 'bolts' }),
+      ability('burst', 'built', [2], 'A burst at the target', { line: 'bolts' }),
       ability('ownArmor', 'E', [2], 'Armor for itself'),
       ability('root', 'built', [3], 'Holds a foe where it stands'),
       ability('travel', 'E', [5, 45], 'The group travels at 126 to 156%'),
@@ -228,7 +228,7 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
   summoner: {
     id: 'summoner',
     base: 'caster',
-    name: { one: 'besvärjare', many: 'besvärjare' },
+    name: { one: 'spiritmaster', many: 'spiritmasters' },
     model: 'Spiritmaster',
     role: 'damage',
     thing: 'A lasting companion of its school',
@@ -247,14 +247,14 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
         line: 'strikes',
       }),
       ability('sleep', 'built', [5], 'Sleep for one foe', { line: 'binding' }),
-      ability('sleepAround', 'G', [5, 21], 'Sleep for those round it, at last for a crowd', {
+      ability('sleepAround', 'built', [5, 21], 'Sleep for those round it, at last for a crowd', {
         line: 'strikes',
       }),
       ability('mendCompanion', 'I', [6], 'Mends the companion'),
       ability('companionForms', 'I', [7, 12, 20, 32], 'The companion’s later forms'),
       ability('strengthenCompanion', 'I', [5], 'Strengthens the companion', { line: 'companion' }),
       ability('slowSwing', 'E', [7], 'A slower swing for a foe', { line: 'binding' }),
-      ability('burstRound', 'H', [8], 'A burst round itself', { line: 'binding' }),
+      ability('burstRound', 'built', [8], 'A burst round itself', { line: 'binding' }),
       ability('root', 'built', [3], 'Holds a foe where it stands'),
       ability('wake', 'built', [19], 'Wakes a friend', { line: 'binding' }),
       ability('raise', 'built', [23], 'Raises the fallen', { line: 'companion' }),
@@ -268,7 +268,7 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
   priest: {
     id: 'priest',
     base: 'healer',
-    name: { one: 'helare', many: 'helare' },
+    name: { one: 'healer', many: 'healers' },
     model: 'Healer',
     role: 'healer',
     thing: 'Heals a whole group; quiets a crowd',
@@ -288,7 +288,8 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
     abilities: [
       ability('heal', 'built', [1, 4, 5, 10], 'Heals a friend', { line: 'healing' }),
       ability('sleep', 'built', [5], 'Sleep for one foe'),
-      ability('sleepCrowd', 'H', [6], 'Sleep for a crowd', { line: 'frid' }),
+      ability('sleepCrowd', 'built', [6], 'Sleep for a crowd', { line: 'frid' }),
+      ability('stunCrowd', 'built', [2], 'A stun for a crowd', { line: 'frid' }),
       ability('stun', 'built', [5], 'A stun of 6 s, at the end 11'),
       ability('root', 'built', [5], 'Holds a foe where it stands', { line: 'frid' }),
       ability('wake', 'built', [23], 'Wakes a friend'),
@@ -304,7 +305,7 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
   archer: {
     id: 'archer',
     base: 'rogue',
-    name: { one: 'bågskytt', many: 'bågskyttar' },
+    name: { one: 'hunter', many: 'hunters' },
     model: 'Hunter',
     role: 'damage',
     thing: 'The shot from hiding',
@@ -342,7 +343,7 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
   assassin: {
     id: 'assassin',
     base: 'rogue',
-    name: { one: 'lönnmördare', many: 'lönnmördare' },
+    name: { one: 'shadowblade', many: 'shadowblades' },
     model: 'Shadowblade',
     role: 'damage',
     thing: 'The opening blow, and poison',
@@ -376,3 +377,22 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
 
 export const CLASS_IDS = Object.keys(CLASSES) as ClassId[];
 export const BASE_IDS = Object.keys(BASES) as BaseId[];
+
+/** The names the classes had until D-1390: a script or an address that has one is still understood. */
+const WERE: ReadonlyMap<string, ClassId> = new Map([
+  ['huskarl', 'tank'],
+  ['barsark', 'lightTank'],
+  ['runristare', 'mage'],
+  ['besvarjare', 'summoner'],
+  ['helare', 'priest'],
+  ['bagskytt', 'archer'],
+  ['lonnmordare', 'assassin'],
+]);
+
+/** The class a word names: by its name, its id or the name it had. */
+export function classNamed(word: string): ClassId | undefined {
+  const w = word.trim().toLowerCase().replace(/[äå]/g, 'a').replace(/ö/g, 'o');
+  return (
+    CLASS_IDS.find((id) => CLASSES[id].name.one === w || id.toLowerCase() === w) ?? WERE.get(w)
+  );
+}

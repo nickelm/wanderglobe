@@ -4449,8 +4449,33 @@ _P-072, the second of its order of work, without the areas, which are WP-2.223; 
 - **Nobody wakes a foe unawares** (D-1387): whoever put its target to sleep swings at it no more until it asks to, and a group leaves its leader's target alone while that sleeps.
 - **On the screen**: F, G, B and N, `=` to break free; the seconds left over the head of whoever is held; _immune_ on the button where a spell would not take.
 - **Files.** `src/game/classes/holds.ts`, `src/game/combat/holds.ts`, `combat.ts`, `casting.ts`, `events.ts`; `src/game/group/`; `src/app/proving/fightHud.ts`, `icons.ts`; `tests/holds.test.ts`, `tests/group.test.ts`, `tests/script.test.ts`.
-- **Look at.** `proving.html?class=helare&line=frid&friend=huskarl,runristare&foes=barsark:3`: put one to sleep with F and fight the others.
+- **Look at.** `proving.html?class=priest&line=frid&level=30&friend=huskarl,runristare&foes=barsark:3`: put one to sleep with F and fight the others.
 - **Left out.** Sleep for a crowd (WP-2.223); confusion, dulled sight and a foe that forgets whom it hated; the chance to resist a spell by level, which goes for every spell and not for these alone; a figure's own pose for sleep, which has the stun's; a blow that ends a slow (D-1386).
+
+### WP-2.223 Areas, and how holds wear off
+
+_P-072, the second of its order of work, its other half; P-066, part H; on the game track, after WP-2.222._
+
+- **a. How holds wear off** (Niklas, 2026-12-29). **Built 2026-12-29.** Damage of any kind ends a slow, a style's too (D-1386). On a monster a second sleep, root or stun lasts half as long, a third a quarter, and a fourth does not take until a minute has passed; each kind has a count of its own, and a style's stun shares the stun spell's (D-1389). Disease, a slow of about 15% that damage does not end, comes with poisons and diseases. No group in our test fights casts _Slowing strike_, so they show nothing of what D-1386 costs the runristare.
+- **b. Areas.** **Built 2026-12-29; signed off 2026-12-29.** A spell with an area comes to every foe within 5 to 7 m of its target, or of its caster. As in the original, the damage falls to nothing toward the edge, and a person at the edge is held half as long; a monster is held in full.
+  - _Shard burst_, _Heavy burst_ (every 20 s) and _Slowing burst_, one for each line of the runristare; _Ring burst_, the besvärjare's round itself (_Binding_).
+  - _Crowd sleep_ (helare by _Frid_, besvärjare by _Strikes_ from rank 21), _Sleep ring_ round the besvärjare, _Crowd stun_ (helare by _Frid_). Keys J, K and U. Each counts with the spell for one of the same kind.
+  - The bursts lie within 5% of the original's versions, and the holds within 10%.
+- **c. Scripts** may ask whether _3 foes are near my target_ or _near me_, and say _burst_, _burst around me_, _sleep the crowd_ and _stun the crowd_. A member lets no burst go where somebody sleeps, and _the crowd_ is two or more that nobody fights.
+- **The first plan** sleeps the crowd. In 64 fights against seven to ten bärsärkar at level 30 it wins 55 in place of 27. A burst at three foes made it slightly worse, so it has none.
+- **Files.** `src/game/classes/spells.ts`, `holds.ts`; `src/game/combat/combat.ts`, `holds.ts`; `src/game/group/`; `tests/areas.test.ts`, `tests/holds.test.ts`, `tests/group.test.ts`.
+- **Look at.** `proving.html?class=priest&line=frid&level=30&friend=huskarl,runristare&foes=barsark:6`: J puts the crowd to sleep.
+- **Found on the way.** The proving ground held every number in its address to a kind's own largest group, two for bärsärkar, so the links of WP-2.219 to WP-2.222 gave smaller fights than they said. A number now gives that many, up to ten.
+- **Left out.** The burst and the volley on a place on the ground, which need a way to point at the ground; curses over an area; confusion, dulled sight and forgetting; the instant holds every ten minutes of the helare's; a circle that shows an area before it is cast; a member that walks into the crowd for a burst round itself.
+
+### WP-2.224 The original's class names, and an arena
+
+**Built 2026-12-29; signed off 2026-12-29.** Niklas's words of that day: the original's names, and "a large field? Arena-like area with a few hills and bounded in size."
+
+- **Names.** The classes, their bases and their lines as D-1390 has them. Links and scripts with the old names still work, and `?class=` and `?line=` take names as well as ids.
+- **The arena.** `proving.html` opens on a round field 240 m across with a wall and four hills of 3 to 7 m, the training dummies behind the player and the foes' spots 20 to 76 m from the middle. The obstacle course is at `?ground=course`; a button in the panel changes between the two. A save from the other ground puts the player at the start.
+- **Files.** `src/game/proving/arena.ts`, `src/game/classes/sheets.ts`, `lines.ts`, `src/game/foes/members.ts`, `src/game/group/script.ts`, `src/app/proving/`; `tests/arena.test.ts`.
+- **Look at.** `proving.html?class=healer&line=pacification&level=30&friend=warrior,runemaster&foes=barsark:6`.
 
 ### WP-2.190 Grown settlements
 

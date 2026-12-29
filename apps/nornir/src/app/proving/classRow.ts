@@ -4,7 +4,7 @@
  * line, `?line=` say the same. It sets the health and how hard the
  * weapons strike, by the class's sheet; the classes' abilities come with their parts of P-066.
  */
-import { CLASS_IDS, CLASSES, LEVELS, LINES, trainable } from '../../game/classes';
+import { CLASS_IDS, classNamed, CLASSES, LEVELS, LINES, trainable } from '../../game/classes';
 import type { ClassId, LineId } from '../../game/classes';
 import { PLAIN_CLASS } from './fight';
 import type { Trained } from './fight';
@@ -15,13 +15,13 @@ const STEPS = [10, 20, 30, 40, 50] as const;
 
 /** The class and level an address asks for; the plain ones for what it does not name or misspells. */
 export function classOf(query: URLSearchParams): Trained {
-  const asked = query.get('class') as ClassId;
-  const id = CLASS_IDS.includes(asked) ? asked : PLAIN_CLASS.class;
-  const line = query.get('line') as LineId;
+  const id = classNamed(query.get('class') ?? '') ?? PLAIN_CLASS.class;
+  const word = (query.get('line') ?? '').toLowerCase();
+  const line = trainable(id).find((l) => l === word || LINES[l].name.toLowerCase() === word);
   return {
     class: id,
     level: levelOf(query.get('level')),
-    trains: trainable(id).includes(line) ? line : firstLine(id),
+    trains: line ?? firstLine(id),
   };
 }
 
@@ -35,7 +35,7 @@ export const nextClass = (id: ClassId): ClassId =>
   CLASS_IDS[(CLASS_IDS.indexOf(id) + 1) % CLASS_IDS.length];
 
 /**
- * The line a caster begins with here: the last of its sheet, but for the besvärjare its strikes, for
+ * The line a caster begins with here: the last of its sheet, but for the Spiritmaster its strikes, for
  * its companion has nothing to train until it is there (part I).
  */
 export const firstLine = (id: ClassId): LineId | undefined =>

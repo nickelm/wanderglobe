@@ -1,4 +1,4 @@
-/** The helare's heals (WP-2.218; P-066, part F): the ladders, who is healed, how much, and what it angers. */
+/** The Healer's heals (WP-2.218; P-066, part F): the ladders, who is healed, how much, and what it angers. */
 import { describe, expect, it } from 'vitest';
 import { build, HEALS, healRange, healsOf, manaOf, placed } from '../src/game/classes';
 import type { Build, HealId } from '../src/game/classes';
@@ -102,7 +102,7 @@ describe('the ladder of heals', () => {
     expect(healRange(50, 10)).toEqual([1.25, 1.25]);
   });
 
-  it('comes to the helare alone, a place each, and piety gives the mana', () => {
+  it('comes to the Healer alone, a place each, and piety gives the mana', () => {
     const ids = (level: number) => healsOf({ ...HEALER, level }).map((s) => s.id);
     expect(ids(1)).toEqual(['smallHeal']);
     expect(ids(4)).toEqual(['smallHeal', 'heal']);
@@ -116,7 +116,7 @@ describe('the ladder of heals', () => {
   });
 });
 
-/** A helare with a huskarl for a friend at 3 m, and a dummy that nobody fights far off. */
+/** A Healer with a huskarl for a friend at 3 m, and a dummy that nobody fights far off. */
 function ward(hurt = { me: 0, friend: 0 }) {
   const a = foesArena();
   const c = a.combat;

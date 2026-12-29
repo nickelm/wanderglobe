@@ -440,7 +440,10 @@ export class Combat {
         stay: (f) => this.interrupt((b) => b.from === f),
         refuse: (f, action, r) => this.refuse(f, action, r),
         reaches: (f, target, range) => this.attackRefusal(f, this.n.melee.arc, range, target),
-        strikes: (from, to, amount, spell) => this.spellStrikes(from, to, amount, spell),
+        strikes: (from, to, amount, spell) => {
+          for (const { f, off } of this.inArea(from, to, spell))
+            this.spellStrikes(from, f, amount * (1 - off), spell);
+        },
         shoots: (from, to, shot) =>
           this.land({ from, to, ability: 'spell', at: this.time, swing: this.swingOf(from), shot }),
         tends: (f, target, spell, range) => this.tendRefusal(f, target, spell, range),
@@ -449,7 +452,9 @@ export class Combat {
         heals: (from, to, spell, draw) => this.heals(from, to, spell, draw),
         holds: (f, spell, friend) => this.holdRefusal(f, spell, friend),
         enchants: (from, to, spell) => {
-          if (spell.does?.kind === 'hold') this.holds.lay(from, to, spell);
+          if (spell.does?.kind === 'hold')
+            for (const { f, off } of this.inArea(from, to, spell))
+              this.holds.lay(from, f, spell, off);
           else if (spell.does?.kind === 'wake') this.wakes(from, to, spell);
           else this.charms.lay(from, to, spell);
         },
@@ -610,6 +615,19 @@ export class Combat {
 
   // --- Sleep, root and stun (WP-2.222) -------------------------------------------------------
 
+  /**
+   * Whom a spell comes to and how far each is from its middle, as a share of the way to its edge: its
+   * target, or every foe in its area that the middle has in sight (WP-2.223).
+   */
+  inArea(from: Fighter, at: Fighter, { area }: Spell): { f: Fighter; off: number }[] {
+    if (!area) return [{ f: at, off: 0 }];
+    return [...this.fighters.values()].flatMap((f) => {
+      if (f.dead || !this.hostile(from, f)) return [];
+      const off = f.feet.distanceTo(at.feet) / area;
+      return off <= 1 && (f === at || this.sight(at, f)) ? [{ f, off }] : [];
+    });
+  }
+
   /** How long a spell's hold would last on a fighter now (s): 0 where it would not take. */
   wouldHold(id: string, { does }: Spell): number {
     return does?.kind === 'hold' ? this.holds.takes(this.get(id), does.hold, does.lasts) : 0;
@@ -645,11 +663,7 @@ export class Combat {
     if (r) return this.refuse(f, 'breakFree', r);
     f.freeAt = this.time + this.n.free.waits;
     for (const hold of HOLDS) this.holds.end(f, hold, 'freed');
-    if (f.slowUntil > this.time) {
-      f.slowUntil = -Infinity;
-      f.slowFactor = 1;
-      this.emit({ type: 'slowEnd', time: this.time, id });
-    }
+    this.endSlow(f);
     f.wound = null;
     f.sluggish = 0;
     f.sluggishUntil = -Infinity;
@@ -692,8 +706,7 @@ export class Combat {
     this.casting.struck(to, from);
     this.damage(to, amount, from.id, 'spell', false, undefined, undefined, spell.id);
     const { slows, drains } = spell;
-    // The stronger of two slows holds.
-    if (slows && !to.dead && !(to.slowed(this.time) && to.slowFactor < slows.factor))
+    if (slows && !to.dead)
       this.slow(from, to, true, { factor: slows.factor, duration: slows.lasts });
     if (!drains) return;
     const back = Math.min(drains * took, from.full - from.health);
@@ -1116,7 +1129,10 @@ export class Combat {
     const to = f.target === null ? null : this.fighters.get(f.target);
     let best: LineStyle | null = null;
     const worth = (s: LineStyle) =>
-      s.rank + (s.does?.kind === 'stun' && to && this.stunnable(to) ? 100 * s.does.lasts : 0);
+      s.rank +
+      (s.does?.kind === 'stun' && to && this.holds.takes(to, 'stun', s.does.lasts) > 0
+        ? 100 * s.does.lasts
+        : 0);
     for (const s of f.spec.styles ?? []) {
       // One that turns a foe's anger away adds no damage, and does nothing else since the original’s patch 1.125d.
       if (slotOf(s) !== slot || s.does?.kind === 'calm') continue;
@@ -1176,11 +1192,7 @@ export class Combat {
     const r = this.checkSurge(id);
     if (r) return this.refuse(f, 'surge', r);
     const { lasts } = this.n.surge;
-    if (f.slowUntil > this.time) {
-      f.slowUntil = -Infinity;
-      f.slowFactor = 1;
-      this.emit({ type: 'slowEnd', time: this.time, id });
-    }
+    this.endSlow(f);
     f.surging = this.time + lasts;
     f.surgeAt = this.time + this.surgeWait(id);
     this.emit({ type: 'surge', time: this.time, id, on: true, duration: lasts });
@@ -1774,12 +1786,8 @@ export class Combat {
         this.slow(from, to, true, { factor: does.factor, duration: does.lasts });
         break;
       case 'stun': {
-        if (!this.stunnable(to)) {
+        if (!this.holds.stun(from, to, does.lasts, this.n.styles.stunAgain))
           this.emit({ type: 'immune', ...both, ability, hit: true, hold: 'stun' });
-          break;
-        }
-        to.holds.safe.stun = now + (1 + this.n.styles.stunAgain) * does.lasts;
-        this.holds.hold(from, to, 'stun', does.lasts, false);
         break;
       }
       case 'bleed': {
@@ -1797,11 +1805,6 @@ export class Combat {
         this.emit({ type: 'slowSwing', ...both, share: does.share, duration: does.lasts });
         break;
     }
-  }
-
-  /** Whether a stun would take: not in a charge, nor so soon after another. */
-  private stunnable(f: Fighter): boolean {
-    return !f.unstoppable && this.time >= f.holds.safe.stun && !f.holds.on('stun', this.time);
   }
 
   /** A wound's ticks that are due. */
@@ -1852,6 +1855,13 @@ export class Combat {
     this.emit({ type: 'slow', ...both, ...how, ...(hit ? { hit } : {}) });
   }
 
+  private endSlow(f: Fighter): void {
+    if (f.slowUntil <= this.time) return;
+    f.slowUntil = -Infinity;
+    f.slowFactor = 1;
+    this.emit({ type: 'slowEnd', time: this.time, id: f.id });
+  }
+
   private damage(
     to: Fighter,
     amount: number,
@@ -1865,7 +1875,11 @@ export class Combat {
     to.health = Math.max(0, to.health - amount);
     const angers = by === null ? undefined : this.fighters.get(by);
     if (angers) this.anger(to, angers, amount);
-    if (by !== null) this.holds.hurt(to);
+    if (by !== null) {
+      this.holds.hurt(to);
+      // Damage of any kind ends a slow (D-1386).
+      this.endSlow(to);
+    }
     if (by !== null && ability)
       this.emit({
         type: 'hit',

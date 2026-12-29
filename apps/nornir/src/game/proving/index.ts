@@ -16,6 +16,7 @@ export {
   rampHeight,
   rampRun,
 } from './provingGround';
+export { ARENA_LAYOUT } from './arena';
 export { parseLayout, PROVING_LAYOUT } from './layout';
 export { addProvingDummies, provingDummies } from './dummies';
 export type { ProvingDummy } from './dummies';

@@ -86,7 +86,7 @@ export interface HudActions extends GroupActions {
   swap(): void;
   /** Gives the strengthenings that are wanting, one after another, or leaves off (WP-2.219). */
   strengthen(): void;
-  /** Casts what a helare has for the whole group: haste for a fight, or the chant for the road. */
+  /** Casts what a Healer has for the whole group: haste for a fight, or the chant for the road. */
   rally(): void;
   /** Casts what a place for charms offers (WP-2.213). */
   charm(slot: CharmSlot): void;
@@ -116,7 +116,7 @@ interface Float {
 /** What a number takes of the height as another comes over it (px): plain, critical, a line under it. */
 const FLOAT_TALL = { plain: 18, critical: 32, part: 13 };
 
-const HOLD_LETTERS = ['F', 'G', 'B', 'N'] as const;
+const HOLD_LETTERS = ['F', 'G', 'B', 'N', 'J', 'K', 'U'] as const;
 /** What stands over a head for as long as it lasts. */
 const HEAD_SIGNS: readonly SignId[] = ['sleep', 'stun', 'root'];
 const FLOAT_LIFE = 1.1;
@@ -476,7 +476,8 @@ export class FightHud {
 
   /** Says what the player is over its bars. */
   setClass({ class: id, level }: Pick<Build, 'class' | 'level'>): void {
-    this.className.textContent = `You, ${CLASSES[id].name.one} ${level}`;
+    const { one } = CLASSES[id].name;
+    this.className.textContent = `You, ${one[0].toUpperCase()}${one.slice(1)} ${level}`;
   }
 
   /** Redraws the frames, the bar, the refusal and the numbers; `now` in the page's seconds. */
@@ -641,7 +642,7 @@ export class FightHud {
     const { combat: c, playerId } = this;
     for (const [slot, b] of this.charms) {
       const spell = charmOffered(me, target, slot, c.time);
-      // A helare has the chant for the road beside its haste (`rallying`).
+      // A Healer has the chant for the road beside its haste (`rallying`).
       b.el.hidden = !spell || tending(me.spec.spells);
       if (b.el.hidden || !spell) continue;
       b.name = spell.name;

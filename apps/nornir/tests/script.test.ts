@@ -45,7 +45,11 @@ describe('a script', () => {
     expect(one('the healer is not held').when).toEqual([
       { is: 'state', of: 'healer', state: 'held', not: true },
     ]);
+    expect(one('my target is a runemaster').when).toEqual([{ is: 'kind', class: 'mage' }]);
+    // A name from before D-1390, and the class that is called as its role is.
     expect(one('my target is a runristare').when).toEqual([{ is: 'kind', class: 'mage' }]);
+    expect(one('my target is a healer').when).toEqual([{ is: 'kind', role: 'healer' }]);
+    expect(one('my target is a healer class').when).toEqual([{ is: 'kind', class: 'priest' }]);
     expect(one('my target is a tank').when).toEqual([{ is: 'kind', role: 'tank' }]);
     // A friend that sleeps is `them`; one that does not is nobody in particular.
     expect(one('a friend is asleep', 'cast wake on them').act).toMatchObject({ on: 'them' });
@@ -72,7 +76,7 @@ describe('a script', () => {
     expect(errors.map((e) => e.line)).toEqual([2, 3, 4, 5, 7, 10, 11]);
     expect(errors[1].says).toBe('There is no spell “fireball”');
     expect(errors[2].says).toMatch(/Who is “them”/);
-    expect(errors[4].says).toMatch(/huskarl/);
+    expect(errors[4].says).toMatch(/warrior/);
     expect(plan.roles.healer.rules).toHaveLength(1);
     expect(readScript('taunt').errors[0].says).toMatch(/stands under a role/);
     expect(readScript('tank:\n taunt\ntank:\n charge').errors[0].line).toBe(3);

@@ -228,12 +228,14 @@ describe('wolves: chase, bite and spread', () => {
     const w = pack.wolves[0];
     // Wait for the wolf in reach, then cut it.
     a.runUntil(8, () => a.combat.distance(a.player, w.fighter) < 3);
-    a.combat.select('player', w.id);
     const p = a.at();
     const q = a.at(w);
     a.pc.heading = Math.atan2(q.x - p.x, q.y - p.y);
     a.stepOnce();
+    a.combat.select('player', w.id);
     expect(a.combat.use('player', 'hamstring')).toBe(true);
+    // A blow after it would end the slow (D-1386).
+    a.combat.clear('player');
     a.runUntil(1, () => a.events.some((e) => e.type === 'slow'));
     expect(w.fighter.speedFactor(a.combat.time)).toBe(0.5);
     // The player runs; the slowed wolf follows at no more than half its speed.
