@@ -251,6 +251,7 @@ export function indoorModelMaterial(
   ramp?: RampClass,
 ): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+  m.name = 'indoor model';
   // The model's surface: its soft forms and kit material (WP-2.55b, `modelSurface`).
   const { albedo, normal } = modelSurface();
   const world = soften(
@@ -382,6 +383,7 @@ export class TunnelLayer {
   private boreMaterial(): MeshBasicNodeMaterial {
     const L = this.lighting;
     const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+    m.name = 'tunnel bore';
     const apIn = varyingProperty('vec3', 'vTunnelInscatter');
     const apTr = varyingProperty('vec3', 'vTunnelTransmittance');
     const mouthOpening = [0, 1].map((k) => varyingProperty('vec3', `vTunnelMouth${k}`));
@@ -609,6 +611,7 @@ export class TunnelLayer {
   /** The flames' material: emissive, flickering in size and brightness. */
   private flamesMaterial(): MeshBasicNodeMaterial {
     const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+    m.name = 'flames';
     const foot = attribute('foot', 'vec4');
     const flicker = sin(time.mul(11.3).add(foot.w.mul(3.1)))
       .mul(0.12)

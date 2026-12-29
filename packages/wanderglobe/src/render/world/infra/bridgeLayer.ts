@@ -92,6 +92,7 @@ export class BridgeLayer {
     lighting: PlanetLighting,
   ) {
     const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+    m.name = 'bridges';
     const apIn = varyingProperty('vec3', 'vBridgeInscatter');
     const apTr = varyingProperty('vec3', 'vBridgeTransmittance');
     const local = attribute('position', 'vec3');
