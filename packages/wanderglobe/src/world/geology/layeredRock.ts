@@ -557,10 +557,22 @@ fn geoF(i: u32) -> f32 { return bitcast<f32>(perm[i]); }
 fn geoWarp(d: vec3f) -> vec3f {
   let q = d * GEO_WARP_FREQ;
   let a = GEO_WARP_AMP;
-  return vec3f(
-    d.x + a * (noise3(q, ${noiseBase}u) + 0.5 * noise3(vec3f(2.0 * q.x + 5.2, 2.0 * q.y, 2.0 * q.z), ${noiseBase}u)),
-    d.y + a * (noise3(vec3f(q.x + 31.7, q.y, q.z), ${noiseBase}u) + 0.5 * noise3(vec3f(2.0 * q.x, 2.0 * q.y + 9.1, 2.0 * q.z), ${noiseBase}u)),
-    d.z + a * (noise3(vec3f(q.x, q.y + 47.3, q.z), ${noiseBase}u) + 0.5 * noise3(vec3f(2.0 * q.x, 2.0 * q.y, 2.0 * q.z + 3.3), ${noiseBase}u)));
+  var w = vec3f(0.0);
+  // In a loop: a compiler lays every call out anew (WP-2.175).
+  for (var k = 0; k < 3; k++) {
+    let near = select(select(vec3f(q.x, q.y + 47.3, q.z), vec3f(q.x + 31.7, q.y, q.z), k == 1), q, k == 0);
+    let fine = vec3f(
+      select(2.0 * q.x, 2.0 * q.x + 5.2, k == 0),
+      select(2.0 * q.y, 2.0 * q.y + 9.1, k == 1),
+      select(2.0 * q.z, 2.0 * q.z + 3.3, k == 2));
+    var n = 0.0;
+    for (var o = 0; o < 2; o++) {
+      let v = noise3(select(near, fine, o == 1), ${noiseBase}u);
+      if (o == 0) { n = v; } else { n += 0.5 * v; }
+    }
+    w[k] = a * n;
+  }
+  return vec3f(d.x + w.x, d.y + w.y, d.z + w.z);
 }
 
 fn geoCell(face: i32, i: i32, j: i32) -> u32 {

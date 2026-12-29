@@ -30,7 +30,7 @@ import { PROFILE_GROUND_LEVEL } from './fineGround';
 import { bandForTask, NETWORK, pathLink, wantsDrawnGround } from './link';
 import type { AlignedLink, LinkPlan, LinkTask } from './link';
 import type { TaskRivers } from './riverCrossings';
-import { tileCache } from './tileCache';
+import { Calls, tileCache } from './tileCache';
 import { ALIGN_LEVEL, taskOff, taskTiles } from './tileHeights';
 import type { TileGround } from './tileHeights';
 
@@ -184,7 +184,7 @@ export class PathLayer {
       },
       () => (this.hurried ? PATH_LAYER.allTiles : PATH_LAYER.walkTiles),
       () => (this.hurried ? PATH_LAYER.allBatch : PATH_LAYER.walkBatch),
-      { chain: Promise.resolve() },
+      new Calls(),
     );
     for (let id = roads; id < o.record.count; id++) this.mark(id);
     for (const l of o.kept ?? []) {

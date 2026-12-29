@@ -60,6 +60,12 @@ import { FIELD_BIOMES, fieldSite } from './furlongs';
 import { BoundaryStyle, coarseCellOf, FieldSystem, settlementFields } from './systems';
 import type { FieldMaps, SettlementFields } from './systems';
 
+/**
+ * Counts up with every change of the plan's rules that gives other flights: stored ones are planned
+ * anew. Its tuning values below tell themselves (`terracesVersion`).
+ */
+export const TERRACES_VERSION = 1;
+
 /** The plan's tuning values (m unless noted; D-767). */
 export const TERRACE_PLAN = {
   /** Whether the world terraces at all (`?terraces=0`, `TERRACES=0` in the tools). */

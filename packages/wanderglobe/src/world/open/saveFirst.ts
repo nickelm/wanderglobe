@@ -6,8 +6,6 @@
  * the build up for `SAVE_WAIT_MS` at most, and a save that fails (no storage, no room) leaves the
  * build as it would be without a cache.
  */
-import type { StoredWorld, WorldStore } from '../worldStore';
-
 /** The longest a build waits for its save (ms). */
 export const SAVE_WAIT_MS = 15_000;
 
@@ -15,9 +13,9 @@ export const SAVE_WAIT_MS = 15_000;
 export type SaveOutcome = 'saved' | 'failed' | 'waiting';
 
 /** Writes `record` and waits for it, at most `waitMs`; never throws. */
-export async function saveFirst(
-  store: Pick<WorldStore, 'save'>,
-  record: StoredWorld,
+export async function saveFirst<T>(
+  store: { save: (record: T) => Promise<unknown> },
+  record: T,
   waitMs = SAVE_WAIT_MS,
 ): Promise<SaveOutcome> {
   let timer: ReturnType<typeof setTimeout> | undefined;

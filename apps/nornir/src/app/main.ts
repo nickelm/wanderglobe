@@ -301,7 +301,7 @@ async function main(): Promise<void> {
   // The world's assembly's switches (`worldSwitches`, the engine's `openWorld`): the organic
   // roads' parts (WP-2.104a, D-726: `?organic=0` switches them all off and `organic=1` all on,
   // `?roadWobble=1` (off by default), `?roadUndulation=0`, `?roadCamber=0` and `?roadWidth=0` one
-  // each), `?align=0`, `?alignWorkers=`, `?terraces=0`, `?carve=0`, `?berms=1`,
+  // each), `?align=0`, `?alignWorkers=`, `?streamWorkers=`, `?terraces=0`, `?carve=0`, `?berms=1`,
   // `?retainingWalls=1`, `?deform=`, `?settle=1`, `?checks=`, `?benchOff=`'s tile switches.
   const switches = worldSwitches((k) => query.get(k));
   // A software adapter cannot generate the world (the tab hangs and eats memory): the app
@@ -392,6 +392,15 @@ async function main(): Promise<void> {
     moistureScale: DEFAULT_PLANET_PARAMS.moistureScale,
     erosionStrength: DEFAULT_PLANET_PARAMS.erosionStrength,
   };
+  // The kernels start to compile before anything else is built (WP-2.175), a new world's own once its
+  // seed is about to be typed. Not on a phone.
+  const warmKernels = (fresh: boolean) => {
+    if (onDevice) return;
+    const { reliefScale, resolution, globalResolution } = worldParams;
+    const params = { ...DEFAULT_PLANET_PARAMS, reliefScale };
+    void engine.warmKernels({ params, resolution, globalResolution, switches }, fresh);
+  };
+  warmKernels(false);
   const sceneDefaults = worldSceneDefaults(profile);
   const viewParams: ViewGuiParams = {
     mode: 'map',
@@ -1157,6 +1166,7 @@ async function main(): Promise<void> {
         gui.refresh();
         void regenerate();
       },
+      seedTouched: () => warmKernels(true),
       save: (name) => void saveGame(name),
       load: (id) => void loadSave(id),
       remove: (id) => {

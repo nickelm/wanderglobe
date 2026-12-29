@@ -723,7 +723,7 @@ describe('the stages before the rivers', () => {
     // The tile synthesizer: the bare ground is exact but where a comparison asks otherwise.
     // The two that are compiled ahead without it are the drawing kernel's text (no bare level).
     expect(read('tileSynth.ts').match(/gpu\.kernel(Soon)?\([^\n;]*/g)).toEqual([
-      "gpu.kernelSoon(tileKernelText(shape, null), 'main', DATA_TILES),",
+      "gpu.kernelSoon(tileKernelText(shape, null), 'main', DATA_TILES)] : []),",
       "gpu.kernel(text, 'main', DATA_TILES)",
       "gpu.kernelSoon(this.text, 'main', DATA_TILES)",
       'gpu.kernel(code)',

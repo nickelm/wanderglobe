@@ -37,9 +37,11 @@ export function riverLine({ print, generator, gridN, kernels }: RiverMark): stri
 /** What a build asked of its largest kernels (`GpuContext.tally`), as a line of the report. */
 export function kernelLine(t: Readonly<GpuTally>): string {
   const s = (ms: number) => (ms / 1000).toFixed(1);
+  const long = t.each.filter(([, ms]) => ms >= 500);
+  const each = long.map(([name, ms]) => `${name} ${s(ms)} s`).join(', ');
   return (
-    `Ground kernels: ${t.kernels} compiled beside the build, the slowest in ${s(t.compileMs)} s, waited for ` +
-    `${s(t.waitedMs)} s; bare ground: ${t.bareTiles.toFixed(0)} tiles in ${t.bareCalls} dispatches, ${s(t.bareMs)} s`
+    `Ground kernels: ${t.kernels} compiled beside the build, the slowest in ${s(t.compileMs)} s` +
+    `${each && ` (${each})`}, waited for ${s(t.waitedMs)} s; bare ground: ${t.bareTiles.toFixed(0)} tiles in ${t.bareCalls} dispatches, ${s(t.bareMs)} s`
   );
 }
 

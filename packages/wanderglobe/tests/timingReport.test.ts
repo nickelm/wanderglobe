@@ -103,6 +103,11 @@ describe('timing report', () => {
       'Ground kernels: 3 compiled beside the build, the slowest in 21.0 s, waited for 5.0 s; ' +
         'bare ground: 160 tiles in 40 dispatches, 12.3 s',
     );
+    // Which of them it was, where they are named (WP-2.175).
+    tally.each.push(['the tiles', 21_040], ['the bare ground at level 3', 9000]);
+    expect(kernelLine(tally)).toContain(
+      'the slowest in 21.0 s (the tiles 21.0 s, the bare ground at level 3 9.0 s), waited for 5.0 s;',
+    );
   });
 
   it('sums phases and prints the slowest stages first, the rest on one line', () => {

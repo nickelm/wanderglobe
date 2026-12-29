@@ -69,7 +69,7 @@ import type { GpuContext } from './gpuContext';
 import { WORKGROUP_SIZE } from './gpuContext';
 import { TILE_PART } from './tilePart';
 import { FACE_WGSL, gridWgsl, SPLINE_PATCH_WGSL, splineSamplerWgsl } from './gridWgsl';
-import { NOISE_WGSL, packPermutations, PERMUTATION_SIZE } from './noiseWgsl';
+import { NOISE_COMPACT_WGSL, NOISE_WGSL, packPermutations, PERMUTATION_SIZE } from './noiseWgsl';
 import { LANDFORM } from './erosion';
 import { Biome, TileCover } from '../biomes';
 import { BasinCell } from '../drainage';
@@ -77,7 +77,8 @@ import { emptyWaterBlock } from '../water/tileWater';
 import { FORESHORE, foreshoreWgsl, tideWords } from '../water/foreshore';
 import { Coast } from '../water/coast';
 import type { TileWater } from '../water/tileWater';
-import { DRAWN_GROUND } from '../water/drawnGround';
+import { moveBlock } from '../water/tileBlocks';
+import type { BlockMaker, TileBlocks } from '../water/tileBlocks';
 import type { BareTile } from '../water/drawnGround';
 import { poolsWgsl } from '../water/poolsWgsl';
 import { tileWaterWgsl } from '../water/tileWaterWgsl';
@@ -1387,9 +1388,11 @@ export function tileKernelText(shape: TileKernelShape, bare: BareLevel | null): 
     micro && !fadesOut(MICRO_RELIEF.hollowWavelength[1], bare, MICRO_RELIEF.resolve[0]);
   // What the drawing kernel works out where it is read, the bare one keeps.
   const at = (reader: string) => (bare ? `${reader}On(here)` : `${reader}(d)`);
-  const lakeShare = bare ? 'lakeShare' : 'lakeFraction(d)';
+  const lakeShare = 'lakeShare';
+  // The drawing kernel is not exact: compilers rewrite its sums by the text round them. Kept in one
+  // place, these masks move heights by half a millimeter, and with them the roads (WP-2.175).
   const masks2 = bare ? 'masks2' : 'landformMasks2(d)';
-  const foldHere = bare ? 'foldHere' : 'settlementFold(d, tile)';
+  const foldHere = 'foldHere';
   // Calm by rivers, in lakes and on their shores, by the sea and on the lowest ground.
   const calm = `hillRiver
       * (1.0 - smoothstep(${f(t.hillLake[0])}, ${f(t.hillLake[1])}, ${lakeShare}))
@@ -1405,7 +1408,11 @@ export function tileKernelText(shape: TileKernelShape, bare: BareLevel | null): 
   var ja = 0.8;
   for (var o = 0; o < 3; o++) {
     let jq = d * jf;
-    jit += ja * vec3f(noise3(jq, 512u), noise3(jq + vec3f(31.7, 0.0, 0.0), 512u), noise3(jq + vec3f(0.0, 47.3, 0.0), 512u));
+    var jn = vec3f(0.0);
+    for (var k = 0; k < 3; k++) {
+      jn[k] = noise3(jq + select(select(vec3f(0.0, 47.3, 0.0), vec3f(31.7, 0.0, 0.0), k == 1), vec3f(0.0), k == 0), 512u);
+    }
+    jit += ja * jn;
     jf *= 2.7;
     ja *= 0.55;
   }
@@ -1438,7 +1445,7 @@ fn matWord(c: i32, w: i32) -> u32 { return gMaterial[c * 5 + w]; }
 ${bare ? '// Per sample: height.' : '// Per sample: height and lake level (f32 bits), material, strata (encodeStrata).'}
 @group(0) @binding(6) var<storage, read_write> outSample: array<${bare ? 'f32' : 'vec4u'}>;
 @group(0) @binding(7) var<storage, read> gMasks: array<vec2u>;
-${NOISE_WGSL}
+${bare ? NOISE_COMPACT_WGSL : NOISE_WGSL}
 ${STRATA_WGSL}
 ${LANDFORM_MASK_WGSL}
 ${snowLineWgsl('W_CANOPY')}
@@ -1524,7 +1531,17 @@ fn heightAt(d: vec3f) -> f32 {
   let uv = projectToFace(d, face);
   return sampleHeight(face, uv.x, uv.y);
 }
-fn upliftAt(d: vec3f) -> f32 {
+${drawn(`// The heights a radians off d along e and back, then along n and back. In a loop, as every
+// helper asked for more than once: a compiler lays each call out anew (WP-2.175).
+fn heightRing(d: vec3f, e: vec3f, n: vec3f, a: f32) -> vec4f {
+  var z = vec4f(0.0);
+  for (var k = 0; k < 4; k++) {
+    let step = select(a, -a, (k & 1) == 1);
+    z[k] = heightAt(normalize(d + step * select(e, n, k > 1)));
+  }
+  return z;
+}
+`)}fn upliftAt(d: vec3f) -> f32 {
   let face = dirFace(d);
   let uv = projectToFace(d, face);
   return sampleUplift(face, uv.x, uv.y);
@@ -1606,16 +1623,17 @@ fn stampAnchor(c: vec3f) -> f32 {
   let e0 = normalize(cross(vec3f(0.0, 1.0, 0.0), c) + vec3f(1e-7, 0.0, 0.0));
   let n0 = cross(c, e0);
   let dl = 0.5 * QUARTER_PI * 2.0 / f32(N);
-  let he = heightAt(normalize(c + dl * e0)) - heightAt(normalize(c - dl * e0));
-  let hn = heightAt(normalize(c + dl * n0)) - heightAt(normalize(c - dl * n0));
+  let near4 = heightRing(c, e0, n0, dl);
+  let he = near4.x - near4.y;
+  let hn = near4.z - near4.w;
   let grad = (he * e0 + hn * n0) / (2.0 * dl * R);
   let slope = length(grad);
   let up = upliftAt(c);
   let mountain = smoothstep(500.0, 2500.0, up);
   let lowland = mix(${f(t.lowlandDetail)}, 1.0, smoothstep(${f(t.flatSlope[0])}, ${f(t.flatSlope[1])}, slope));
   let ring = ${f(t.positionRing)} * 2.0 * QUARTER_PI / f32(N);
-  let ringMean = 0.25 * (heightAt(normalize(c + ring * e0)) + heightAt(normalize(c - ring * e0))
-    + heightAt(normalize(c + ring * n0)) + heightAt(normalize(c - ring * n0)));
+  let far4 = heightRing(c, e0, n0, ring);
+  let ringMean = 0.25 * (far4.x + far4.y + far4.z + far4.w);
   let relScale = ${f(t.positionScale)} + ${f(t.positionSlope)} * slope * ring * R;
   let position = smoothstep(-1.0, 1.0, (base - ringMean) / relScale);
   let a0 = (${f(t.detailPlains)} * lowland + ${f(t.detailPerUplift)} * max(up, 0.0)) * RELIEF
@@ -1888,9 +1906,11 @@ ${
 ${drawn(`    let e0 = normalize(cross(vec3f(0.0, 1.0, 0.0), d) + vec3f(1e-7, 0.0, 0.0));
     let n0 = cross(d, e0);
     let dl = 0.5 * QUARTER_PI * 2.0 / f32(N);
-    let he = heightAt(normalize(d + dl * e0)) - heightAt(normalize(d - dl * e0));
-    let hn = heightAt(normalize(d + dl * n0)) - heightAt(normalize(d - dl * n0));
-`)}    let grad = (he * e0 + hn * n0) / (2.0 * dl * R);
+    let near4 = heightRing(d, e0, n0, dl);
+    let he = near4.x - near4.y;
+    let hn = near4.z - near4.w;
+    let lakeShare = lakeFraction(d);
+${t.hillRelief > 0 ? '    let foldHere = settlementFold(d, tile);\n' : ''}`)}    let grad = (he * e0 + hn * n0) / (2.0 * dl * R);
     let slope = length(grad);
     globalSlope = slope;
 
@@ -1907,7 +1927,7 @@ ${
   bare
     ? '    let mrFold = foldHere;'
     : `    var mrFold = 1.0;
-    if (mrHillCalm > 0.0${stamps ? ' || stampRiver > 0.0' : ''}) { mrFold = settlementFold(d, tile); }`
+    if (mrHillCalm > 0.0${stamps ? ' || stampRiver > 0.0' : ''}) { mrFold = foldHere; }`
 }
     let mrCalm = mrHillCalm * (1.0 - mrFold) * dryBed * ${f(t.microRelief)};
     let mrM2 = ${masks2};
@@ -1921,8 +1941,8 @@ ${
   bare
     ? '    let ringMean = 0.25 * ringSum;'
     : `    let ring = ${f(t.positionRing)} * 2.0 * QUARTER_PI / f32(N);
-    let ringMean = 0.25 * (heightAt(normalize(d + ring * e0)) + heightAt(normalize(d - ring * e0))
-      + heightAt(normalize(d + ring * n0)) + heightAt(normalize(d - ring * n0)));`
+    let far4 = heightRing(d, e0, n0, ring);
+    let ringMean = 0.25 * (far4.x + far4.y + far4.z + far4.w);`
 }
     let relScale = ${f(t.positionScale)} + ${f(t.positionSlope)} * slope * ring * R;
     let position = smoothstep(-1.0, 1.0, (base - ringMean) / relScale);
@@ -1987,8 +2007,12 @@ ${
           let e = select(e0, n0, k == 1);
           rise += (alpineRidge(q + dq * e, epsG) - alpineRidge(q - dq * e, epsG)) / (2.0 * dq) * e;
         }`
-    : `        let gx = (alpineRidge(q + dq * e0, epsG) - alpineRidge(q - dq * e0, epsG)) / (2.0 * dq);
-        let gy = (alpineRidge(q + dq * n0, epsG) - alpineRidge(q - dq * n0, epsG)) / (2.0 * dq);`
+    : `        var side4 = vec4f(0.0);
+        for (var k = 0; k < 4; k++) {
+          side4[k] = alpineRidge(q + select(dq, -dq, (k & 1) == 1) * select(e0, n0, k > 1), epsG);
+        }
+        let gx = (side4.x - side4.y) / (2.0 * dq);
+        let gy = (side4.z - side4.w) / (2.0 * dq);`
 }
         let pr = pa * resolved(lambda, sampleSpacing);
         peaks += pr * (rc - 0.4);
@@ -2088,8 +2112,16 @@ ${
       let swellK = ${f(t.hillRelief)} * mrHillCalm * (1.0 - mrFold) * mrSwellAmp;
       if (swellK > 0.0) {
         let st = ${f(MICRO_RELIEF.fallStep / R)};
-        let se = hillSwell(normalize(d + st * e0), sampleSpacing) - hillSwell(normalize(d - st * e0), sampleSpacing);
-        let sn = hillSwell(normalize(d + st * n0), sampleSpacing) - hillSwell(normalize(d - st * n0), sampleSpacing);
+        var se = 0.0;
+        var sn = 0.0;
+        for (var k = 0; k < 4; k++) {
+          let off = select(st, -st, (k & 1) == 1);
+          let z = hillSwell(normalize(d + off * select(e0, n0, k > 1)), sampleSpacing);
+          if (k == 0) { se = z; }
+          else if (k == 1) { se -= z; }
+          else if (k == 2) { sn = z; }
+          else { sn -= z; }
+        }
         fall += swellK * (se * e0 + sn * n0) / ${f(2 * MICRO_RELIEF.fallStep)};
       }
       let depth = mrCalm * (1.0 - mountain) * hollowDepth(masks.x, mrM2.w, length(fall))${
@@ -2253,8 +2285,9 @@ ${
     : `    let ce = normalize(cross(vec3f(0.0, 1.0, 0.0), d) + vec3f(1e-7, 0.0, 0.0));
     let cn = cross(d, ce);
     let cd = 0.5 * QUARTER_PI * 2.0 / f32(N);
-    let cgx = heightAt(normalize(d + cd * ce)) - heightAt(normalize(d - cd * ce));
-    let cgy = heightAt(normalize(d + cd * cn)) - heightAt(normalize(d - cd * cn));
+    let coast4 = heightRing(d, ce, cn, cd);
+    let cgx = coast4.x - coast4.y;
+    let cgy = coast4.z - coast4.w;
     let cslope = length(vec2f(cgx, cgy)) / (2.0 * cd * R);`
 }
     let amp = clamp(cslope * ${f(t.coastShift)}, ${f(t.coastAmp[0])}, ${f(t.coastAmp[1])});
@@ -2704,17 +2737,21 @@ ${
 /**
  * Has the kernels compiled that a build of a world of this size will ask for, beside its first
  * stages: on some drivers each takes many seconds (D-565). They hang on nothing of the world
- * (`tileKernelText`), and a wrong guess costs no more than the stage's own wait. `fresh`: a new
- * world reads the bare ground at level 6 first; a stored one reads it once it is open, for the
- * plans of its towns by the water (`freeboard`). `inTurn` compiles one after another, where memory
- * is short, and leaves that last one to who needs it.
+ * (`tileKernelText`), and a wrong guess costs no more than the stage's own wait. `drawing` is the
+ * tiles' own, which every world needs; `bare` the levels whose bare ground will be read: a new world
+ * reads level 6 and level 3, a world stored without its ground level 3, any other none. With `after`
+ * they compile one after another behind it, where memory is short. Resolves once all are there.
  */
-export function warmTileKernels(
+export async function warmTileKernels(
   gpu: GpuContext,
   world: { n: number; radius: number; reliefScale: number; geologyN: number },
-  { fresh, inTurn }: { fresh: boolean; inTurn: boolean },
+  {
+    bare,
+    drawing,
+    after,
+  }: { bare: readonly number[]; drawing: boolean; after: Promise<void> | null },
   tuning?: Partial<typeof TILE_SYNTH_TUNING>,
-): void {
+): Promise<void> {
   const shape: TileKernelShape = {
     ...world,
     tuning: { ...TILE_SYNTH_TUNING, ...tuning },
@@ -2723,22 +2760,25 @@ export function warmTileKernels(
     pools: true,
     basins: true,
   };
-  const bare = (level: number) => (): Promise<unknown> =>
-    exactKernelSoon(
-      gpu,
-      tileKernelText(shape, { spacing: sampleSpacing(level, world.radius) }),
-      `the bare ground, level ${level}`,
-    );
-  const finest = bare(MAX_BAKED_LEVEL);
-  gpu.ahead(
-    [
-      ...(fresh ? [finest] : []),
-      bare(DRAWN_GROUND.level),
-      () => gpu.kernelSoon(tileKernelText(shape, null), 'main', DATA_TILES),
-      ...(fresh || inTurn ? [] : [finest]),
-    ],
-    inTurn ? 1 : undefined,
-  );
+  const wanted = [
+    ...bare.map((level) => (): Promise<unknown> => {
+      const spacing = sampleSpacing(level, world.radius);
+      return exactKernelSoon(
+        gpu,
+        tileKernelText(shape, { spacing }),
+        `the bare ground at level ${level}`,
+      );
+    }),
+    ...(drawing ? [() => gpu.kernelSoon(tileKernelText(shape, null), 'main', DATA_TILES)] : []),
+  ];
+  // A kernel that is refused fails the stage that needs it.
+  const all: Promise<unknown>[] = [];
+  let last: Promise<unknown> = after ?? Promise.resolve();
+  for (const make of wanted) {
+    last = (after ? last.then(make) : make()).catch(() => undefined);
+    all.push(last);
+  }
+  await Promise.all([after, ...all]);
 }
 
 const SAMPLES = TILE_STRIDE * TILE_STRIDE;
@@ -2783,6 +2823,11 @@ export class TileSynthesizer {
   private readonly masks: GPUBuffer;
   /** The landform stamps' gates, two words per global cell (landforms.ts), or null without them. */
   readonly stampGates: Uint32Array | null;
+  /**
+   * Makes the water's blocks of `generate`'s tiles while a build asks for thousands (WP-2.175); null
+   * has them made here, as the renderer's own are.
+   */
+  maker: BlockMaker | null = null;
   private readonly firstWavelength: number;
   /** The settlements whose ground the kernels fold level. */
   settlements!: readonly TileSettlement[];
@@ -3179,7 +3224,7 @@ export class TileSynthesizer {
       const asked = performance.now();
       const kernel = inexact
         ? gpu.kernel(code)
-        : await exactKernelSoon(gpu, code, `the bare ground, level ${level}`);
+        : await exactKernelSoon(gpu, code, `the bare ground at level ${level}`);
       gpu.tally.waitedMs += performance.now() - asked;
       for (let first = 0; first < all.length; first += most) {
         const at = all.slice(first, first + most);
@@ -3287,7 +3332,10 @@ export class TileSynthesizer {
    */
   async generate(keys: readonly TileKey[], streams = true): Promise<TileData[]> {
     if (keys.length === 0) return [];
-    const out = this.dispatchBatch(keys, false, this.drawing(), streams);
+    // Level-6 tiles alone read the streams, and enough of them to have them made elsewhere.
+    const helped = this.maker && streams && keys.every((k) => k.level === MAX_BAKED_LEVEL);
+    const blocks = helped ? await this.maker!.make(keys) : null;
+    const out = this.dispatchBatch(keys, false, this.drawing(), streams, blocks);
     const data = await this.grid.gpu.readWith(out, out.size, 0, (raw) => this.unpack(keys, raw));
     out.destroy();
     return data;
@@ -3357,6 +3405,7 @@ export class TileSynthesizer {
     dry = false,
     kernel: GPUComputePipeline = this.drawing(),
     streams = true,
+    made: readonly TileBlocks[] | null = null,
   ): GPUBuffer {
     const gpu = this.grid.gpu;
     const t = this.tuning;
@@ -3415,7 +3464,9 @@ export class TileSynthesizer {
       ? keys.map((k, slot) => {
           const block =
             water && k.level >= RIVER_INDEX_LEVEL
-              ? water.block(k, words, streams)
+              ? made
+                ? moveBlock(made[slot]!.water, words)
+                : water.block(k, words, streams)
               : emptyWaterBlock(words);
           tileWords[slot * TILE_WORDS + 11] = words;
           words += block.length;
@@ -3424,7 +3475,11 @@ export class TileSynthesizer {
       : [];
     const pools = this.pools
       ? keys.map((k, slot) => {
-          const block = water ? water.pools!.block(k, streams) : new Float32Array(1);
+          const block = made
+            ? made[slot]!.pools
+            : water
+              ? water.pools!.block(k, streams)
+              : new Float32Array(1);
           tileWords[slot * TILE_WORDS + 12] = words;
           words += block.length;
           return block;

@@ -25,7 +25,37 @@ export function packPermutations(noises: readonly Noise3[]): Uint32Array {
   return out;
 }
 
-export const NOISE_WGSL = /* wgsl */ `
+/** The eight corners' gradients, one after another as text: the fastest to run. */
+const CORNERS = /* wgsl */ `  let x = p.x;
+  let y = p.y;
+  let z = p.z;
+  return mix(
+    mix(
+      mix(nGrad(perm[base + AA], x, y, z), nGrad(perm[base + BA], x - 1.0, y, z), f.x),
+      mix(nGrad(perm[base + AB], x, y - 1.0, z), nGrad(perm[base + BB], x - 1.0, y - 1.0, z), f.x),
+      f.y),
+    mix(
+      mix(nGrad(perm[base + AA + 1u], x, y, z - 1.0), nGrad(perm[base + BA + 1u], x - 1.0, y, z - 1.0), f.x),
+      mix(nGrad(perm[base + AB + 1u], x, y - 1.0, z - 1.0), nGrad(perm[base + BB + 1u], x - 1.0, y - 1.0, z - 1.0), f.x),
+      f.y),
+    f.z);`;
+
+/**
+ * The same in a loop, bit for bit: a third of the text a compiler lays out for every call, for the
+ * kernels that run little and compile long (the bare ground's, WP-2.175).
+ */
+const CORNERS_IN_TURN = /* wgsl */ `  let c = vec4u(AA, BA, AB, BB);
+  var g = array<f32, 8>(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+  for (var k = 0u; k < 8u; k++) {
+    let up = k >> 2u;
+    g[k] = nGrad(perm[base + c[k & 3u] + up], p.x - f32(k & 1u), p.y - f32((k >> 1u) & 1u), p.z - f32(up));
+  }
+  return mix(
+    mix(mix(g[0], g[1], f.x), mix(g[2], g[3], f.x), f.y),
+    mix(mix(g[4], g[5], f.x), mix(g[6], g[7], f.x), f.y),
+    f.z);`;
+
+const noiseWgsl = (corners: string): string => /* wgsl */ `
 fn nFade(t: vec3f) -> vec3f { return t * t * t * (t * (t * 6.0 - 15.0) + 10.0); }
 
 fn nGrad(hash: u32, x: f32, y: f32, z: f32) -> f32 {
@@ -48,19 +78,7 @@ fn noise3(q: vec3f, base: u32) -> f32 {
   let B = perm[base + X + 1u] + Y;
   let BA = perm[base + B] + Z;
   let BB = perm[base + B + 1u] + Z;
-  let x = p.x;
-  let y = p.y;
-  let z = p.z;
-  return mix(
-    mix(
-      mix(nGrad(perm[base + AA], x, y, z), nGrad(perm[base + BA], x - 1.0, y, z), f.x),
-      mix(nGrad(perm[base + AB], x, y - 1.0, z), nGrad(perm[base + BB], x - 1.0, y - 1.0, z), f.x),
-      f.y),
-    mix(
-      mix(nGrad(perm[base + AA + 1u], x, y, z - 1.0), nGrad(perm[base + BA + 1u], x - 1.0, y, z - 1.0), f.x),
-      mix(nGrad(perm[base + AB + 1u], x, y - 1.0, z - 1.0), nGrad(perm[base + BB + 1u], x - 1.0, y - 1.0, z - 1.0), f.x),
-      f.y),
-    f.z);
+${corners}
 }
 
 const OCTAVE_OFFSET: vec3f = vec3f(17.31, 9.17, 3.71);
@@ -97,3 +115,6 @@ fn ridged3(q: vec3f, base: u32, octaves: i32, lacunarity: f32, gain: f32) -> f32
   return sum / norm;
 }
 `;
+
+export const NOISE_WGSL = noiseWgsl(CORNERS);
+export const NOISE_COMPACT_WGSL = noiseWgsl(CORNERS_IN_TURN);

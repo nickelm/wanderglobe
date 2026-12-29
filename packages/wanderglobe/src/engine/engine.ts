@@ -27,7 +27,7 @@ import { WeatherGrid } from '../world/weather/grid';
 import { WorldStore } from '../world/worldStore';
 import { WorldgenClient } from '../workers/worldgenClient';
 import { alignPoolSize } from '../workers/alignmentPool';
-import { openWorld } from '../world/open/openWorld';
+import { openWorld, warmWorldKernels } from '../world/open/openWorld';
 import type { OpenedWorld, OpenWorldOptions } from '../world/open/openWorld';
 import {
   isOnWebGpuBackend,
@@ -259,6 +259,27 @@ export class Engine {
     map.setFaceSeed(seed);
     map.setWorld(world);
     view.climate.setWorld(world);
+  }
+
+  /**
+   * Has the largest kernels of a world compiled beside whatever else goes on, before one is opened
+   * (`warmWorldKernels`): some drivers take ten seconds and more for each. `fresh` adds those only a
+   * world that is not stored needs. Not on a phone, which has no memory for it beside a world.
+   */
+  warmKernels(
+    world: Pick<EngineOpenOptions, 'params' | 'resolution' | 'globalResolution' | 'switches'>,
+    fresh = false,
+  ): Promise<void> {
+    const { params, resolution, globalResolution, switches } = world;
+    return warmWorldKernels(
+      this.gpu,
+      {
+        params,
+        resolution: resolution ?? COARSE_RESOLUTION,
+        globalResolution: globalResolution ?? DEFAULT_GLOBAL_RESOLUTION,
+      },
+      { fresh, switches },
+    );
   }
 
   /**
