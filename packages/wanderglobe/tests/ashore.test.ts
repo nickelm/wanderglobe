@@ -296,6 +296,20 @@ describe('ports', () => {
     expect(spot(wet.moves[0]!.to)[1]).toBeGreaterThan(0);
   });
 
+  it('are looked at where a corner of the window lies on a sliver of a part', async () => {
+    // The net that names the parts misses that sliver, and the first point read lies on it: seed 7
+    // could not be built.
+    const over = new Float32Array(TILE_PART.samples ** 2).fill(50);
+    const flat = world(() => 50, {
+      parts: (keys) => Promise.resolve(keys.map((key) => ({ key, over }))),
+    });
+    const who = list([[0, 0, 900, SETTLEMENT_PORT]]);
+    who.points.set([0.48190589390416405, 0.743524822429568, 0.4636135760000002]);
+    const r = await new Ashore(flat).find(who);
+    expect(r.asked).toBe(1);
+    expect(r.moves).toEqual([]);
+  });
+
   it('that are none stay inland', async () => {
     expect((await find(world(coast), [[0, 2600, people]])).moves).toEqual([]);
   });
