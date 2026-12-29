@@ -2146,40 +2146,40 @@
       "seed": "1983",
       "package": "WP-3.11",
       "date": "2026-12-29",
-      "name": "the Norse starting village of Snaskael",
-      "look": "One of three places where a Norse character could begin: 526 people in a clearing of the northern woods. The view is from 30 m over its edge.",
+      "name": "the Norse starting village of Svarfrek",
+      "look": "The best of three places where a Norse character could begin: 523 people in a clearing of the northern woods. The view is from 30 m over its edge.",
       "eye": {
-        "lat": 41.422472,
-        "lon": -164.139687,
+        "lat": 41.423575,
+        "lon": -164.142353,
         "height": 30,
         "heading": 298.88,
         "pitch": -11.46
       },
       "settled": "given",
-      "view": "snaskael"
+      "view": "svarfrek"
     },
     {
       "seed": "1983",
       "package": "WP-3.11",
       "date": "2026-12-29",
-      "name": "the English starting village of Broplath",
-      "look": "One of three places where an English character could begin: 535 people among open fields in the far south, where it is summer in January.",
+      "name": "the English starting village of Mawarth",
+      "look": "The best of three places where an English character could begin: 461 people in a clearing of wide woods.",
       "eye": {
-        "lat": -44.448556,
-        "lon": 125.376887,
+        "lat": -14.853978,
+        "lon": 145.174181,
         "height": 30,
-        "heading": 74.44,
+        "heading": 140.28,
         "pitch": -11.46
       },
       "settled": "given",
-      "view": "broplath"
+      "view": "mawarth"
     },
     {
       "seed": "1983",
       "package": "WP-3.11",
       "date": "2026-12-29",
-      "name": "the Celtic starting village of Craugre",
-      "look": "One of three places where a Celtic character could begin: 600 people along one road between woods.",
+      "name": "the Celtic starting village of Paenar Carthin",
+      "look": "The best of three places where a Celtic character could begin: 614 people between woods, below a bare red range.",
       "eye": {
         "lat": 27.243506,
         "lon": -49.538385,
@@ -2188,7 +2188,7 @@
         "pitch": -11.46
       },
       "settled": "given",
-      "view": "craugre"
+      "view": "paenar-carthin"
     }
   ]
 }
