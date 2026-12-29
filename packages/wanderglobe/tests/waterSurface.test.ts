@@ -62,7 +62,7 @@ import {
   WaterKind,
 } from '../src/world/water/waterData';
 import { sampleChannels, samplePoint, SAMPLE_RADIUS, SAMPLE_RIVERS } from './helpers/channels';
-import { at, build, builtAt, input, RANGE } from './waterSheets';
+import { at, build, buildOnCoast, builtAt, input, RANGE } from './waterSheets';
 
 const R = SAMPLE_RADIUS;
 /** Every vertex by its place on the face, in whole cells. */
@@ -202,7 +202,11 @@ describe('the water’s surface', () => {
           expect(held.has(`${sheet!.key.x * 64 + i},${sheet!.key.y * 64 + j}`)).toBe(true);
     // A tile of open sea takes squares of four cells, and single ones along two of its edges.
     const open = builtAt(at(6500, -2500)).sheet!;
-    expect(open.index.length / 6).toBe((64 / SHEET.open) ** 2 + 2 * 64 + 1);
+    // Two triangles for a wide square, and three more for each side of it on the tile's edge.
+    const wide = 64 / SHEET.open;
+    expect(open.index.length / 3).toBe(
+      2 * (wide - 2) ** 2 + 7 * 4 * (wide - 2) + 10 * 4 + 2 * (2 * 64 + 1),
+    );
     // Dry ground far from water has no sheet.
     expect(buildSheet(waterCells(at(300, 2600, 12), 32, input), R)).toBeNull();
   });
@@ -580,9 +584,9 @@ describe('the water’s surface', () => {
     // Each wave's own steepness, and that of all together where they meet.
     for (const w of SWELLS) {
       const { length } = swellWave(w);
-      expect(length).toBeGreaterThan(59);
+      expect(length).toBeGreaterThan(40);
       expect(length).toBeLessThan(201);
-      expect((2 * w.height * storm) / length).toBeLessThan(1 / 25);
+      expect((2 * w.height * storm) / length).toBeLessThan(1 / 18);
     }
     // Sheltered water has hardly any, and shallow water none.
     expect(swellStrength(0.4, 20)).toBeLessThan(0.05);
@@ -591,6 +595,24 @@ describe('the water’s surface', () => {
     expect(swellShare(30, 200)).toBe(1);
     // Far from the eye only its shading is left.
     expect(swellAt(100, 200, 3, 1200)).toBeCloseTo(0, 5);
+  });
+
+  it('has no vertex of one square on the bare side of another, where waves would open a crack', () => {
+    const { index } = buildOnCoast(at(4780, -2500, 11), 4)!;
+    // Every side of a triangle is its neighbor's too, but for the sheet's outline.
+    const sides = new Map<string, number>();
+    for (let t = 0; t < index.length; t += 3)
+      for (let s = 0; s < 3; s++) {
+        const [a, b] = [index[t + s]!, index[t + ((s + 1) % 3)]!];
+        const id = a < b ? `${a}/${b}` : `${b}/${a}`;
+        sides.set(id, (sides.get(id) ?? 0) + 1);
+      }
+    const single = [...sides.values()].filter((c) => c === 1).length;
+    // Some of it is in wide squares, and some in single cells.
+    expect(index.length / 6).toBeGreaterThan(64 * 64 * 0.1);
+    expect(index.length / 6).toBeLessThan(64 * 64 * 0.9);
+    expect(Math.max(...sides.values())).toBe(2);
+    expect(single).toBe(4 * 65);
   });
 
   it('finds a wide river whose line passes far from a tile', () => {

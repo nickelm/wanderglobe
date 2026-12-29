@@ -20,21 +20,21 @@ export interface Swell {
   phase: number;
 }
 
-/** 73, 63, 86, 55 and 117 m long, their crests nearly side by side: the first is the main one. */
+/** 59, 52, 70, 44 and 101 m long, their crests nearly side by side: the first is the main one. */
 export const SWELLS: readonly Swell[] = [
-  { n: [50, 25], height: 0.52, phase: 0.4 },
-  { n: [59, 27], height: 0.32, phase: 2.1 },
-  { n: [44, 18], height: 0.3, phase: 4.4 },
-  { n: [66, 34], height: 0.12, phase: 1.3 },
-  { n: [33, 12], height: 0.18, phase: 5.2 },
+  { n: [62, 31], height: 0.5, phase: 0.4 },
+  { n: [72, 33], height: 0.28, phase: 2.1 },
+  { n: [54, 22], height: 0.3, phase: 4.4 },
+  { n: [82, 43], height: 0.1, phase: 1.3 },
+  { n: [38, 14], height: 0.18, phase: 5.2 },
 ];
 export const SWELL_HEIGHT = SWELLS.reduce((a, w) => a + w.height, 0);
 
 export const SWELL = {
   /** The exponent that makes crests peaked and troughs long and flat; 1 leaves the plain waves. */
-  sharp: 2,
+  sharp: 2.4,
   /** What a full wind makes of the calm air's height, and the winds (m/s) it grows between. */
-  windy: 2.5,
+  windy: 2.8,
   wind: [3, 14] as const,
   /** The coast's waves (m, `WaveReach`) from which there is any, and where it is whole. */
   open: [0.3, 2.4] as const,
@@ -48,16 +48,16 @@ export const SWELL = {
    * The brushwork hides slopes as long as these, so the light takes them for so much steeper, and
    * crests are painted lighter and troughs darker by so much at strength 1 and at most.
    */
-  leans: 1.5,
-  tone: [0.22, 0.5] as const,
+  leans: 1.8,
+  tone: [0.35, 0.8] as const,
   /** The slope toward the eye at which a wave's side is all in its own shade. */
-  side: 0.26,
+  side: 0.3,
   /** How much darker its foot is, how much less sky it mirrors, and the light through its crest. */
-  shade: 0.4,
-  dark: 0.6,
-  through: 0.6,
+  shade: 0.6,
+  dark: 0.8,
+  through: 0.9,
   /** The share of the brush's strokes that a full swell takes. */
-  covers: 0.5,
+  covers: 0.7,
 };
 
 const GRAVITY = 9.81;

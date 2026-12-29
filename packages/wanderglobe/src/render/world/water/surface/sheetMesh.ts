@@ -514,13 +514,37 @@ export function buildSheet(
   const { open: wide } = SHEET;
   const { border } = cells;
   const merged = new Uint8Array(count);
+  const squares: number[] = [];
   for (let y = 0; y < n; y += wide)
     for (let x = 0; x < n; x += wide) {
       const q = (y + border) * W + x + border;
       if (!deep(q, wide)) continue;
       for (let b = 0; b < wide; b++) merged.fill(1, q + b * W, q + b * W + wide);
-      quad(q, wide);
+      squares.push(q);
     }
+  // Beside single cells, and along the tile's edge, where another level may follow, a wide square
+  // has the cells' own vertices, or the swell would open cracks there: over 12 m a wave's crest
+  // stands 0.4 m over a straight line.
+  const fan = (q: number) => {
+    const row = Math.floor(q / W) - border;
+    const column = (q % W) - border;
+    const last = n - wide;
+    const single = [
+      row === 0 || !merged[q - W],
+      column === last || !merged[q + wide],
+      row === last || !merged[q + wide * W],
+      column === 0 || !merged[q - 1],
+    ];
+    if (!single.includes(true)) return quad(q, wide);
+    const corners = [q, q + wide, q + wide * (W + 1), q + wide * W];
+    const rim = corners.flatMap((corner, side) => {
+      const by = (corners[(side + 1) % 4]! - corner) / wide;
+      return Array.from({ length: single[side] ? wide : 1 }, (_, o) => vertex(corner + o * by));
+    });
+    const center = vertex(q + (wide / 2) * (W + 1));
+    rim.forEach((v, r) => index.push(v, rim[(r + 1) % rim.length]!, center));
+  };
+  squares.forEach(fan);
   for (let j = border - 1; j < border + n; j++)
     for (let i = border - 1; i < border + n; i++) if (!merged[j * W + i]) quad(j * W + i, 1);
   if (index.length === 0) return null;

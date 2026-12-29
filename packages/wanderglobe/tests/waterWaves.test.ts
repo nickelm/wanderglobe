@@ -325,14 +325,14 @@ describe('what floats on the drawn waves', () => {
     let [lo, hi, was] = [Infinity, -Infinity, at(0, 0)!];
     for (let t = 0.05; t < 60; t += 0.05) {
       const h = at(0, t)!;
-      expect(Math.abs(h - was)).toBeLessThan(0.15);
+      expect(Math.abs(h - was)).toBeLessThan(0.25);
       was = h;
       lo = Math.min(lo, h);
       hi = Math.max(hi, h);
     }
     expect(lo).toBeGreaterThanOrEqual(0);
     expect(hi - lo).toBeGreaterThan(3.5);
-    expect(hi - lo).toBeLessThan(6.5);
+    expect(hi - lo).toBeLessThan(7.5);
   });
 
   it('has none in sheltered water, nor with the waves off, nor off the sheet', () => {
