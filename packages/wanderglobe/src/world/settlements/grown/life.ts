@@ -6,6 +6,7 @@
  */
 import * as exact from '../../../core/exact';
 import { deckAt } from '../../structures/piles';
+import { hangColors } from './accents';
 import { closeRows, commons, dryTrees, waterPart } from './closeLife';
 import { claimWharf, furnishHarbor } from './harbor/goods';
 import type { Rng } from '../../../core/rng';
@@ -54,6 +55,8 @@ export interface LifeInput {
   ground: HeightAt;
   wet: (x: number, y: number) => boolean;
   rng: Rng;
+  /** The walls' and gates' own parts, which stand already. */
+  works?: readonly Prop[];
   /** The parts there are, where not all of the kit's are: no garden grows on a deck (P-068). */
   only?: ReadonlySet<string>;
 }
@@ -286,6 +289,22 @@ export class Life {
 
   plant(kind: string, x: number, y: number, r: Rng, scale: number, clear: number): boolean {
     return plant(this, kind, x, y, r, scale, clear);
+  }
+
+  /** Fixes a part to what stands already, at its own height, whatever is under it; none meets it. */
+  raise(
+    id: string,
+    x: number,
+    y: number,
+    z: number,
+    angle: number,
+    r: Rng,
+    o: { scale?: number; stretch?: number } = {},
+  ): void {
+    const seed = r.int(4294967296);
+    const { scale = 1, stretch = 1 } = o;
+    const part = this.own(id);
+    this.props.push({ part, x, y, z, angle, stretch, scale, grade: 0, seed, solid: false });
   }
 
   stand(kind: string, x: number, y: number, z: number, scale: number, r: Rng): void {
@@ -1041,6 +1060,7 @@ export function bringLife(o: LifeInput): LifeOutput {
   if (l.dry) {
     commons(l, homes, o.rng.fork('commons'));
     dryTrees(l, o.rng.fork('dry trees'));
+    hangColors(l, o.rng.fork('colors'));
   }
   g.plots.forEach((p, k) => {
     if (p.use === 'quay') quay(l, p, o.rng.fork(`quay${k}`));

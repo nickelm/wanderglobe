@@ -201,6 +201,57 @@ export function townShots(plan: GrownPlan, h: (x: number, y: number) => number):
       break;
     }
   }
+  // Color: along a lane with cloths hung over it, and the guild's flags from the square and a street.
+  let under = { x: 0, y: 0, a: 0, score: -1 };
+  const hung = g.props.filter((p) => p.part === 'lane-cloth');
+  for (const p of hung)
+    for (const way of [1, -1]) {
+      const a = Math.atan2(-Math.sin(p.angle) * way, Math.cos(p.angle) * way);
+      for (const back of [6, 8, 10]) {
+        const [x, y] = [p.x - Math.sin(a) * back, p.y - Math.cos(a) * back];
+        if (blocked(x, y, 0.5)) continue;
+        const see = free(x, y, a, 30);
+        if (see < back + 5) continue;
+        const more = hung.filter((q) => {
+          const [dx, dy] = [q.x - x, q.y - y];
+          const along = dx * Math.sin(a) + dy * Math.cos(a);
+          return along > 3 && along < 45 && Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) < 5;
+        }).length;
+        const score = more * 3 + walled(x, y, a) + see / 9;
+        if (score > under.score) under = { x, y, a, score };
+      }
+    }
+  if (under.score > 0) eye('cloths', under.x, under.y, under.a, { pitch: 0.08 });
+  const hall = g.houses.find((q) => q.type === 'guildhall');
+  if (hall && square && g.props.some((p) => p.part === 'guild-mast')) {
+    const [fx, fy] = [Math.sin(hall.angle), -Math.cos(hall.angle)];
+    for (const [kind, off, side] of [
+      ['guild', 21, 6],
+      ['guild-far', 42, -14],
+    ] as const)
+      for (const k of [1, -1, 0.5, -0.5, 0, 1.6, -1.6]) {
+        const x = hall.x + fx * (hall.halfWidth + off) - fy * side * k;
+        const y = hall.y + fy * (hall.halfWidth + off) + fx * side * k;
+        const a = Math.atan2(hall.x - x, hall.y - y);
+        if (blocked(x, y, 2.4) || free(x, y, a, 14) < 12) continue;
+        eye(kind, x, y, a, { pitch: 0.1 });
+        break;
+      }
+    let way = { x: 0, y: 0, a: 0, score: -1 };
+    plan.streets.forEach((t, k) => {
+      if (g.streets[k]!.role !== 'main') return;
+      for (let i = 0; i + 3 < t.points.length; i += 2) {
+        const [x, y, qx, qy] = t.points.slice(i, i + 4) as [number, number, number, number];
+        const d = Math.hypot(x - hall.x, y - hall.y);
+        if (d < 45 || d > 130 || blocked(x, y, 0.6)) continue;
+        const s = (hall.x - x) * (qx - x) + (hall.y - y) * (qy - y) > 0 ? 1 : -1;
+        const a = Math.atan2((qx - x) * s, (qy - y) * s);
+        const score = walled(x, y, a) + free(x, y, a, 40) / 5;
+        if (score > way.score) way = { x, y, a, score };
+      }
+    });
+    if (way.score > 0) eye('main', way.x, way.y, way.a, { pitch: 0.05 });
+  }
   // From afar: where the ground lies open and highest, and from over it.
   let best = { a: 0, score: -Infinity };
   const D = far * 1.25 + 90;
