@@ -1316,6 +1316,7 @@ export class LightShading {
           surface.soil.assign(surface.soil.mul(near));
           surface.dirt.assign(surface.dirt.mul(near));
           surface.grass.assign(surface.grass.mul(near));
+          if (surface.own) surface.own.assign(surface.own.mul(near));
         }
       })
         .ElseIf(planned.w.greaterThan(0.1), () => {

@@ -66,9 +66,10 @@ export const FIELD_SLOTS = 128;
 const BIAS = 1 << 15;
 /**
  * Words per plan slot: chunk grid (i0, j0, across, table base), mask (x0, y0, nx, ny), dust (linear
- * rgb and 1, as floats, where the settlement is earthen; else 0).
+ * rgb and 1, as floats, where the settlement is earthen, 2 where it is a wet land's; else 0), and
+ * a wet land's green (linear rgb and a spare).
  */
-const PLAN_WORDS = 12;
+const PLAN_WORDS = 16;
 const DUST_AT = 8;
 const MASK_WORDS = MASK_MAX_CELLS / 32;
 
@@ -107,6 +108,12 @@ export interface TownSurface {
    */
   street?: V4;
   away?: V3;
+  /**
+   * In a wet land's settlement (WP-2.229), the color of its bare ground, which a road through it
+   * wears, and the share of the ground that is the settlement's.
+   */
+  bare?: V3;
+  own?: F;
 }
 
 /** `TownSurface.street`'s distance where no street is near. */
@@ -206,10 +213,7 @@ export class CityGround {
         mask.maskY0 + BIAS,
         mask.maskNx,
         mask.maskNy,
-        0,
-        0,
-        0,
-        0,
+        ...new Array<number>(PLAN_WORDS - DUST_AT).fill(0),
       ],
       at,
     );
@@ -225,11 +229,17 @@ export class CityGround {
 
   /**
    * The ground of plan slot `slot` is trodden dust of this color (linear, before the terrain's own
-   * tint for moisture): an earthen settlement's (WP-2.210).
+   * tint for moisture): an earthen settlement's (WP-2.210), or with `green` a wet land's
+   * (WP-2.229), where only the ways and the ground about the houses are trodden and that color
+   * grows between them.
    */
-  setDust(slot: number, dust: readonly [number, number, number]): void {
+  setDust(
+    slot: number,
+    dust: readonly [number, number, number],
+    green?: readonly [number, number, number],
+  ): void {
     const at = this.plansAt + slot * PLAN_WORDS + DUST_AT;
-    this.floats.set([...dust, 1], at);
+    this.floats.set(green ? [...dust, 2, ...green] : [...dust, 1], at);
     this.touch(at, 4);
   }
 
@@ -493,12 +503,22 @@ export class CityGround {
               const word = (i: number) =>
                 uintBitsToFloat(this.data.element(pa.add(DUST_AT + i))) as unknown as F;
               If(word(3).greaterThan(0.5), () => {
-                // Bare yards; the commons between them half bare; nothing beyond.
+                const damp = word(3).greaterThan(1.5);
+                // Bare yards; the commons between them half bare; nothing beyond. In a wet land grass
+                // holds all but the market and thins before the workshops.
                 const bare = (t: Node<'uint'>) => {
                   const g = t.shiftRight(uint(16)).bitAnd(uint(255));
-                  const some = select(g.equal(uint(Ground.Croft)), float(0.6), float(1));
-                  return select(g.equal(uint(NO_BLOCK)), float(0), some);
+                  const croft = g.equal(uint(Ground.Croft));
+                  const some = select(croft, float(0.6), float(1));
+                  const grown = select(
+                    g.equal(uint(Ground.Square)),
+                    float(0.94),
+                    select(croft.or(g.equal(uint(Ground.Green))), float(0.16), float(0.4)),
+                  );
+                  return select(g.equal(uint(NO_BLOCK)), float(0), select(damp, grown, some));
                 };
+                const plot = (t: Node<'uint'>) =>
+                  select(t.shiftRight(uint(16)).bitAnd(uint(255)).equal(uint(NO_BLOCK)), 0, 1);
                 const yard = mix(
                   mix(bare(t00), bare(t10), fx),
                   mix(bare(t01), bare(t11), fx),
@@ -516,16 +536,41 @@ export class CityGround {
                   .add(wave(1.9, 1.3, 1.1).mul(0.35))
                   .div(1.95)
                   .toVar();
-                const trod = smoothstep(12, 0.5, d.add(ragged.mul(3)));
-                const share = smoothstep(0.05, 0.95, max(yard.add(ragged.mul(0.24)), trod)).toVar();
+                const trod = smoothstep(
+                  select(damp, float(2.6), float(12)),
+                  select(damp, float(-0.5), float(0.5)),
+                  d.add(ragged.mul(select(damp, float(1.1), float(3)))),
+                );
+                const patchy = ragged.mul(select(damp, float(0.42), float(0.24)));
+                const share = smoothstep(0.05, 0.95, max(yard.add(patchy), trod)).toVar();
                 // Packed and paler where feet go, loose and darker beside it.
                 const worn = smoothstep(0.6, -0.9, d.add(ragged.mul(0.4)));
                 const tone = worn.mul(0.1).add(ragged.mul(0.05)).add(0.95);
-                out.assign(vec4(vec3(word(0), word(1), word(2)).mul(tone), share.add(2)));
+                const all = share.toVar();
+                const laid = vec3(word(0), word(1), word(2)).mul(tone).toVar();
+                If(damp, () => {
+                  // What grows on the plots and by the ways is one, whatever lay there before, and
+                  // goes over raggedly into the open ground.
+                  const own = mix(
+                    mix(float(plot(t00)), float(plot(t10)), fx),
+                    mix(float(plot(t01)), float(plot(t11)), fx),
+                    fy,
+                  );
+                  const by = smoothstep(17, 4, d.add(ragged.mul(4)));
+                  const cover = max(own.mul(ragged.mul(0.12).add(0.8)), by.mul(0.8));
+                  all.assign(max(share, cover));
+                  const green = vec3(word(4), word(5), word(6)).mul(ragged.mul(0.05).add(1));
+                  if (surface?.bare && surface.own) {
+                    surface.bare.assign(laid);
+                    surface.own.assign(all);
+                  }
+                  laid.assign(mix(green, laid, share.div(max(all, 1e-3))));
+                });
+                out.assign(vec4(laid, all.add(2)));
                 if (surface) {
                   surface.soil.assign(0);
                   surface.dirt.assign(share);
-                  surface.grass.assign(0);
+                  surface.grass.assign(all.sub(share));
                   if (surface.street && surface.away) {
                     const r = length(from);
                     // Mains and streets; lanes, alleys and paths are for feet.

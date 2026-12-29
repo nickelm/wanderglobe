@@ -8659,6 +8659,14 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-29 (Niklas, signing off WP-2.212: "Yes."). As recommended.
 
+### D-1409 · 2026-12-29 · open · Field hedges at a settlement's edge
+
+**Question** (WP-2.229). The field boundaries do not know the planned settlements: at Thol Tho a tall hedge runs along the town's edge and hides the houses from the road. **Recommendation.** Draw no boundary within a planned settlement's outline, for every kit, in the package that makes fields follow their region (D-1399).
+
+### D-1410 · 2026-12-29 · open · Villages on piles in the wet tropics
+
+**Question** (WP-2.229, P-068). A village on piles over water is built with the northern kit everywhere, also where the houses ashore are raised timber. **Recommendation.** A small package of its own gives them the raised-timber houses there.
+
 ### D-1411 · 2026-12-29 · holds · A strait under 60 km joins two pieces of a realm
 
 **Question** (WP-3.10). P-073 asks that 80% of a realm's people live in one connected piece. Does water break a realm? **Recommendation.** A strait under 60 km does not, since people cross it by boat. By land alone only 12 of the 20 worlds judged have three such realms.

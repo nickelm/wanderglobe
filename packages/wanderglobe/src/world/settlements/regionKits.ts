@@ -1,22 +1,22 @@
 /**
  * The kits a style region may take, and which climate asks for which (WP-2.211, D-1265, P-069).
- * A kit that is not built yet has no pack: its regions wait for it, and until then each of their
- * settlements is drawn as its style and climate say (`earthenAt`, `packForStyle`). To build one is
- * to name its pack here.
+ * All three are built (raised timber since WP-2.229). One that is not has no pack here: its regions
+ * wait for it, and until then each of their settlements is drawn as its style and climate say
+ * (`earthenAt`, `packForStyle`).
  */
 import { Biome } from '../biomes';
 import { dryLand } from './grown/dryLands';
 
 export interface RegionKit {
   id: string;
-  /** Its pack (`PACKS`); null while it waits to be built. */
+  /** Its pack (`PACKS`); null while it is not built. */
   pack: string | null;
 }
 
 export const REGION_KITS = [
   { id: 'medieval-north', pack: 'medieval-north' },
   { id: 'earthen-courts', pack: 'earthen-courts' },
-  { id: 'raised-timber', pack: null },
+  { id: 'raised-timber', pack: 'raised-timber' },
 ] as const satisfies readonly RegionKit[];
 
 const [NORTH, EARTH, RAISED] = [0, 1, 2];

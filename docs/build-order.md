@@ -4609,6 +4609,18 @@ World track, after WP-2.211 (P-069, D-1397). The kit for the wet tropics: houses
 
 World track, after WP-2.212 (P-069). Layouts, ground, fields' edges and trees for the wet tropics, and the pack named in `REGION_KITS`, so that its regions take it behind the earthen switch. _Done when_ a hamlet, a village, a town and a city of it stand on seeds 3 and 1983, every door can be reached, and the other packs' plans are unchanged.
 
+**Built, waiting for sign-off** (2026-12-29), behind the earthen switch (`?earthen`), still off.
+
+- **Layouts.** Houses stand loosely along a lane, a river or a shore, closer in a town, with palms and broadleaf trees behind them. The market has mat-roofed stalls, the open hall and the guild hall. A town of 1,000 people or more has a palisade with plain timber gates.
+- **Slopes.** The posts take the slope, up to 2.4 m down, before any ground is cut.
+- **Life.** Sheds where rice is pounded; by the water landing steps, boats, nets and fish racks.
+- **Ground.** One soft tone of the climate over the plots, trodden damp earth on the ways, no paving.
+- **Regions.** `REGION_KITS` names the pack; borders place whole houses in both directions with both other packs.
+- **Roofs** a shade grayer than the walls (D-1406).
+- **Checked.** 23 settlements walked: no door shut, no stair out of reach. Northern and earthen plans, houses and solids keep their fingerprints.
+- **Cost.** A village lane 44 draws and 191,000 triangles; town markets 56 to 67 draws and 463,000 to 682,000, Thol Tho's the most (D-1407: to be measured on the G14).
+- **Left.** No city of it stands on seeds 3 or 1983, whose largest is Thol Tho with 8,857 people; a test plans and walks one of 12,000. Two outbuildings are cut off from the ways (Kinhethar's barn, Ziqzuy's shed). A field hedge runs along the edge of Thol Tho (D-1409). Villages on piles keep the northern kit (D-1410).
+
 ### WP-2.230 Streets that follow the laid road
 
 World track (Niklas's test in Kesveg, 2026-12-29). A plan's main street strays up to 5 m from the laid road, and 48 of Kesveg's houses reach over the road's edge. The street takes the road's own line and width where it runs along one. _Done when_ no house stands on a laid road's paving in the towns of seeds 3 and 1983.
