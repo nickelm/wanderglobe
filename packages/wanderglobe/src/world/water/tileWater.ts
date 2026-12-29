@@ -329,9 +329,19 @@ export class TileWater {
     return recs;
   }
 
-  /** Lets the streams' records go, with the links they were made from (`StreamNetwork.forget`). */
-  forget(): void {
-    this.links.clear();
+  /**
+   * Lets the streams' records go, with the links they were made from (`StreamNetwork.forget`), but
+   * for the latest `keep` bytes: a record names no segment, and the next tile over the same land
+   * takes it as it is, where to build the link again costs 0.4 ms.
+   */
+  forget(keep = 0): void {
+    let bytes = 0;
+    for (const r of this.links.values()) bytes += r.byteLength;
+    for (const [c, r] of this.links) {
+      if (bytes <= keep) break;
+      bytes -= r.byteLength;
+      this.links.delete(c);
+    }
     this.lacking.clear();
   }
 

@@ -181,6 +181,14 @@ describe('a water index made in a worker', () => {
     const twice = cut();
     blocks.reverse().forEach((b, i) => same(b, again[i], 'block'));
     expect(twice).toEqual(ground.reverse());
+    // The streams' records kept over it give the same blocks, without a link built again.
+    const { links } = streams!.stats;
+    here.trimStreams(0, undefined, Infinity);
+    keys.forEach((k, i) => same(here.tiles.block(k, 17), blocks[i], 'block'));
+    expect(streams!.stats.links).toBe(links);
+    here.trimStreams();
+    here.tiles.block(keys[0]!, 17);
+    expect(streams!.stats.links).toBeGreaterThan(links);
   });
 
   it('tells of its stages on the way, the share of the work growing', () => {
