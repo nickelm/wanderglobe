@@ -49,9 +49,10 @@ describe('BuildScheduler', () => {
   it('lets items that go first use the whole budget, whatever they cost and whoever waits', () => {
     const { s, advance } = setup(48);
     const tiles = (first: boolean, cost = 20) => {
+      s.first = new Set(first ? ['terrain'] : []);
       const lease = s.open('terrain');
       let n = 0;
-      while (n < 100 && lease.next(first)) {
+      while (n < 100 && lease.next()) {
         advance(cost);
         n++;
       }

@@ -64,6 +64,11 @@ export class BuildScheduler {
   /** The frame's main-thread budget for building, shared by every layer (ms). */
   budgetMs: number;
   /**
+   * Layers whose items go before every other's, by lease name: they start as long as the budget is
+   * not spent, whatever they cost and whoever waits (the ground round a walker while it is missing).
+   */
+  first: ReadonlySet<string> = new Set();
+  /**
    * The layers' weights in the reserve (rule 2), by lease name; a layer not listed weighs 1
    * (WP-2.138: the profile's shares, `settings.layers`).
    */
@@ -175,7 +180,7 @@ export class BuildScheduler {
   }
 
   /** @internal Whether the layer may start another item now; counts it if so. */
-  admit(layer: string, first = false): boolean {
+  admit(layer: string): boolean {
     const s = this.layers.get(layer)!;
     // Held back for contenders that have not run yet this frame, each by its weight.
     let total = 0;
@@ -188,7 +193,8 @@ export class BuildScheduler {
       if (cs.openedFrame !== this.frame) reserve += share * this.weightOf(c);
     }
     const fits =
-      this.spent < this.budgetMs && (first || this.spent + s.estimate <= this.budgetMs - reserve);
+      this.spent < this.budgetMs &&
+      (this.first.has(layer) || this.spent + s.estimate <= this.budgetMs - reserve);
     if (fits) {
       s.items++;
       return true;
@@ -233,14 +239,12 @@ export class BuildLease {
   /**
    * Before each item: charges the item before it, and says whether another may
    * start now. A layer that gets false stops building for this frame (it may
-   * still do work that is not building, such as placing what it has). `first` items go before every
-   * other layer's: they start as long as the budget is not spent, whatever they cost and whoever
-   * waits (the ground under a cover).
+   * still do work that is not building, such as placing what it has).
    */
-  next(first = false): boolean {
+  next(): boolean {
     this.finishItem();
     if (!this.open) return false;
-    if (!this.scheduler.admit(this.layer, first)) return false;
+    if (!this.scheduler.admit(this.layer)) return false;
     this.itemStart = this.scheduler.now();
     return true;
   }

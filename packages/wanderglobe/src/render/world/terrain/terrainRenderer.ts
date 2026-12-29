@@ -1051,6 +1051,7 @@ export class TerrainRenderer {
       if (!stack.reachedSince(tile, slot.operators)) slot.operators = count;
       else if (this.lodCut.node(tile)) {
         slot.stale = true;
+        this.nearStill = 0;
         this.refreshFrom = Math.min(this.refreshFrom ?? Infinity, slot.operators);
       } else this.slots.delete(tile);
     }
@@ -1096,7 +1097,7 @@ export class TerrainRenderer {
       if (this.fresh.has(key)) continue;
       left++;
       if (!this.canBuild(tile)) this.requestData(tile, 2 * this.lod.sseThreshold);
-      else if (lease.next(this.hurried) && this.buildSlot(tile, c, true)) left--;
+      else if (lease.next() && this.buildSlot(tile, c, true)) left--;
     }
     // A pool without room for both: what is ready goes in now, seams and all.
     if (left > 0 && c.free.length > 0) return;
@@ -3985,6 +3986,20 @@ export class TerrainRenderer {
     }
   }
 
+  /** The wanted tiles as they are built: the largest error first, and in a hurry the nearest. */
+  private inOrder(v: LodView, wanted: CutResult['wanted']): CutResult['wanted'] {
+    if (!this.hurried) return [...wanted].sort((a, b) => b.priority - a.priority);
+    const at = v.eye.clone().normalize();
+    const off = (t: TileKey) => {
+      const { c, angle } = tileCap(t);
+      return Math.max(0, c.distanceTo(at) - angle);
+    };
+    return wanted
+      .map((w) => ({ w, off: off(w.tile) }))
+      .sort((a, b) => a.off - b.off || b.w.priority - a.w.priority)
+      .map(({ w }) => w);
+  }
+
   /** Notes how the ground within `NEAR` of the eye stands after the frame's cut. */
   private watchNear(v: LodView, r: CutResult): void {
     const at = v.eye.clone().normalize();
@@ -4039,10 +4054,10 @@ export class TerrainRenderer {
     let waiting = 0;
     this.refreshSlots(lease, c);
     this.requestUnder(v);
-    for (const w of [...r.wanted].sort((a, b) => b.priority - a.priority)) {
+    for (const w of this.inOrder(v, r.wanted)) {
       if (this.slots.has(w.tile) || this.fresh.has(tileKeyString(w.tile))) continue;
       if (this.canBuild(w.tile)) {
-        if (lease.next(this.hurried)) this.buildSlot(w.tile, c, this.waitsForFresh(w.tile));
+        if (lease.next()) this.buildSlot(w.tile, c, this.waitsForFresh(w.tile));
       } else {
         this.requestData(w.tile, w.priority);
         waiting++;

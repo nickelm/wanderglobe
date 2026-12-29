@@ -123,6 +123,11 @@ export function wetnessStep(effectDt: number, gameStep: number): number {
   return effectDt > 0 && gameStep > effectDt ? gameStep : effectDt;
 }
 
+/** The layers that build before all others (`WorldScene.buildFirst`). */
+const GROUND: ReadonlySet<string> = new Set(['terrain']);
+const TREES: ReadonlySet<string> = new Set(['terrain', 'trees']);
+const COVER: ReadonlySet<string> = new Set(['terrain', 'cover']);
+const NONE: ReadonlySet<string> = new Set();
 /** The grass and its roots stand this near the eye at most (m). */
 const GRASS_NEAR = 100;
 
@@ -588,6 +593,15 @@ export class WorldScene {
     );
   }
 
+  /**
+   * What builds before all else this frame: the terrain where ground near the eye is missing, and under
+   * a cover also the trees round the body, then the ground cover there.
+   */
+  private buildFirst(): ReadonlySet<string> {
+    if (this.hurried) return this.forest.stats.ready < NEAR ? TREES : COVER;
+    return this.terrain.nearMissing ? GROUND : NONE;
+  }
+
   /** Whether ground round the eye is missing: what lies far off waits meanwhile. */
   get groundMissing(): boolean {
     const drawn = performance.now() - this.groundAt < 3000;
@@ -865,6 +879,7 @@ export class WorldScene {
       this.builds.beginFrame();
       this.groundAt = performance.now();
       this.cities.resting = this.groundMissing;
+      this.builds.first = this.buildFirst();
       // The interiors first: what they draw plugs the terrain's openings this frame (D-110).
       this.tunnels.update(o.eye, aboveGround);
       this.openings.update(o.eye, aboveGround);
