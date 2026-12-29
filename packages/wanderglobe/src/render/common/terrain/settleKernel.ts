@@ -404,10 +404,10 @@ export class SettleKernel {
     sampleCapacity = 16,
     pipelines?: { input: GPUComputePipeline; steps: Record<string, GPUComputePipeline> },
   ) {
-    this.input = pipelines?.input ?? gpu.kernel(inputOf(opts));
+    this.input = pipelines?.input ?? gpu.kernel(inputOf(opts), 'main', 'settle.main');
     this.steps =
       pipelines?.steps ??
-      Object.fromEntries(STEP_ENTRIES.map((e) => [e, gpu.kernel(STEPS_WGSL, e)]));
+      Object.fromEntries(STEP_ENTRIES.map((e) => [e, gpu.kernel(STEPS_WGSL, e, `settle.${e}`)]));
     this.perm = gpu.storageFrom(permWords(opts.detail.permutation, null), 'settle.perm');
     this.samples = new TileSamplePool(gpu, sampleCapacity);
   }

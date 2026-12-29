@@ -18,6 +18,10 @@
  * roads are laid first), `AT` (`name:lat,lon[,heading]` in degrees, more behind `;`), `MAP` (s the
  * map stays open on the place before the click, 0), `FRAMES` (the most a place gets, 6000), `STILL`
  * (frames without a change that end it, 300), `NEAR` (300 m), `FPS` (30, the most), `CHECKS=0` leaves the places' checks out,
+ * `FLY=km` comes there in flight instead, from so far off at `SPEED` m/s (600) and 60 m up, with no cover,
+ * and then stands still: what changes within `NEAR` m from then on, by its cause, and the parts of trees
+ * and ground cover that were there and are not,
+ * `KERNELS=1` lists every pipeline the device was asked for, before the opening and at each place,
  * `OUT` a JSON of the counts, `PROFILE=1` the main thread's time by the engine's functions.
  */
 import { IDBFactory } from 'fake-indexeddb';
@@ -27,7 +31,13 @@ import { deserialize } from 'node:v8';
 import { it } from 'vitest';
 import { CubeGrid } from '../src/core/cubeGrid';
 import { latLonToDirection } from '../src/core/coords';
-import { MAX_TILE_LEVEL, tileKeyString, tileSampleDirection, TILE_TEXELS } from '../src/core/tiles';
+import {
+  MAX_TILE_LEVEL,
+  tileForDirection,
+  tileKeyString,
+  tileSampleDirection,
+  TILE_TEXELS,
+} from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
@@ -46,6 +56,7 @@ import type { Alignments } from '../src/world/networks/alignments';
 import { NETWORK } from '../src/world/networks/link';
 import { openWorld } from '../src/world/open/openWorld';
 import type { OpenedWorld } from '../src/world/open/openWorld';
+import { GpuWatch } from '../src/world/gpu/gpuWatch';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { WorldQuery } from '../src/world/query';
 import { WeatherGrid } from '../src/world/weather/grid';
@@ -63,6 +74,8 @@ const SEED = env.SEED ?? '1983';
 const NEAR = Number(env.NEAR ?? 300);
 const FRAMES = Number(env.FRAMES ?? 6000);
 const STILL = Number(env.STILL ?? 300);
+const FLY = Number(env.FLY ?? 0) * 1000;
+const SPEED = Number(env.SPEED ?? 600);
 const WALL = env.CLOCK === 'wall';
 const FRAME_MS = 1000 / Number(env.FPS ?? 30);
 const PLACES = (env.AT ?? 'Stukost:27.646739,-50.249614,333;Weikberdby:-65.815008,-131.050195,262')
@@ -83,6 +96,15 @@ const lines = (t: Tally) =>
     .sort((a, b) => b[1] - a[1])
     .map(([k, n]) => `${k} ${n % 1 ? n.toFixed(0) : n}`)
     .join(', ') || 'none';
+
+/** Whether two builds are of one tile. */
+const same = (a: string, b: string) => a.split(' ')[0] === b.split(' ')[0];
+
+/** How many frames, and the seconds after the flight they lie in. */
+function spells(ms: readonly number[]): string {
+  const at = [...new Set(ms.map((t) => (t / 1000).toFixed(1)))];
+  return `${new Set(ms).size} frames${at.length ? ` (at ${at.slice(0, 30).join(', ')} s)` : ''}`;
+}
 
 /** The function of the engine that called, two or more frames up: who asked for the work. */
 function caller(...skip: string[]): string {
@@ -141,9 +163,26 @@ async function cached(gpu: NonNullable<Awaited<ReturnType<typeof testGpu>>>, sto
 
 it('walks here', async () => {
   const gpu = (await testGpu())!;
+  const watch = new GpuWatch(gpu.device, { scoped: false });
+  let listed = 0;
+  const pipelines = (when: string): void => {
+    if (env.KERNELS !== '1') return;
+    const made = watch.made.slice(listed);
+    listed = watch.made.length;
+    const of = (sync: boolean) => made.filter((c) => c.sync === sync);
+    console.log(
+      [
+        `pipelines ${when}: ${of(true).length} sync, ${of(false).length} async`,
+        ...made.map(
+          (c) => `  ${c.sync ? 'sync ' : 'async'} ${c.ms.toFixed(0).padStart(6)} ms ${c.name}`,
+        ),
+      ].join('\n'),
+    );
+  };
   await nodeWorkers();
   const store = new WorldStore(new IDBFactory());
   const params = await cached(gpu, store);
+  listed = watch.made.length;
   const R = params.radius;
   const { renderer } = await headlessRenderer(gpu.device, 320, 192);
   const grid = new CubeGrid(COARSE_RESOLUTION);
@@ -155,13 +194,16 @@ it('walks here', async () => {
   view.camera.aspect = 1.78;
   if (env.DRAW !== '1') (view as Any).draw = () => {};
   view.volumetrics.skipWarmUp();
+  // As the engine has them: compiled beside the page, the terrain's during the build.
+  view.shadows.besides = true;
+  (globalThis as Any).requestAnimationFrame ??= (f: () => void) => setTimeout(f, 0);
   let follower: TrailFollower | null = null;
   /** The time by the frames (ms). */
   let clock = 0;
   let cover: string | null = null;
   const worldgen = new WorldgenClient();
   const switches = { alignWorkers: env.WORKERS ? Number(env.WORKERS) : null };
-  const world = (await openWorld({
+  const opening = openWorld({
     params,
     resolution: COARSE_RESOLUTION,
     globalResolution: DEFAULT_GLOBAL_RESOLUTION,
@@ -186,7 +228,12 @@ it('walks here', async () => {
         cover: (line) => (cover = line),
       });
     },
-  })) as OpenedWorld;
+  });
+  const { radius, reliefScale } = params;
+  view.terrain.warm(gpu, { n: DEFAULT_GLOBAL_RESOLUTION, radius, reliefScale, forms: false });
+  const world = (await opening) as OpenedWorld;
+  pipelines('before the opening');
+  watch.opened();
   console.log(`opened; ${world.paths!.count - world.paths!.done} paths and tracks to lay`);
 
   // ---- Who asks for what
@@ -299,7 +346,7 @@ it('walks here', async () => {
   walker.groundAt = (d) => ground.height(d);
   view.obstacles.follow(walker.body);
   view.chase.rig = WALKER_RIG;
-  view.cameraMode = 'chase';
+  view.cameraMode = FLY ? 'observer' : 'chase';
   const t0 = performance.now();
   if (env.CHECKS !== '0')
     void worldPlaces(world, () => view.quiet()).onTiles().then((r) =>
@@ -362,6 +409,12 @@ it('walks here', async () => {
     let worst = 0;
     let frame = 0;
     let told = 0;
+    // What the flight's end sees: per cause, how often and in which seconds the ground there changed.
+    const after = { finer: [] as number[], again: [] as number[], stepped: [] as number[] };
+    const layers = { trees: view.forest as Any, cover: view.groundCover as Any };
+    const gone = { trees: { parts: 0, frames: 0 }, cover: { parts: 0, frames: 0 } };
+    const had = { trees: new Map<string, Vec3d>(), cover: new Map<string, Vec3d>() };
+    let under: string[] = [];
     for (; frame < FRAMES; frame++) {
       const t = performance.now();
       const now = [frame, WALL ? t - start : clock - started];
@@ -372,7 +425,17 @@ it('walks here', async () => {
       if (!known) query.request(place.dir);
       if (!stands) ready = [frame + 1, 0];
       else if (ready[0] === frame) ready[1] = now[1]!;
-      if (!at.down && (stands || now[1]! > (known ? 12_000 : 60_000))) {
+      if (FLY) {
+        const off = Math.max(0, FLY - (SPEED * frame * FRAME_MS) / 1000);
+        if (!at.uncovered) {
+          const spot = offsetPoint(place.dir, place.heading + Math.PI, off, 0, R);
+          view.observer.place(spot, place.heading, -0.25, 60);
+        }
+        if (off === 0) {
+          at.down ??= now;
+          at.uncovered ??= now;
+        }
+      } else if (!at.down && (stands || now[1]! > (known ? 12_000 : 60_000))) {
         at.down = now;
         if (!stands) console.log(`  put down as it is`);
         walker.setPlace(place.dir, place.heading);
@@ -392,6 +455,7 @@ it('walks here', async () => {
         if (off <= 0.01 || (Number.isNaN(v) && Number.isNaN(heights[i]))) return;
         final = now;
         if (off > 0.01) {
+          if (at.uncovered) after.stepped.push(now[1]! - at.uncovered[1]!);
           moved.points++;
           moved.most = Math.max(moved.most, off);
         }
@@ -411,6 +475,35 @@ it('walks here', async () => {
         moved.leaves++;
         if (at.uncovered) moved.after++;
         slots = leaves;
+      }
+      // The parts round the eye, all the way: those that were there and are not.
+      if (FLY && frame > 0) {
+        const eyeAt = view.observer.eye.clone().normalize();
+        const close = (o: Vec3d) => o.clone().normalize().distanceTo(eyeAt) * R < NEAR;
+        for (const k of ['trees', 'cover'] as const) {
+          const parts = (layers[k].tiles ?? layers[k].chunks) as Map<string, { origin: Vec3d }>;
+          for (const [key, { origin }] of parts) if (close(origin)) had[k].set(key, origin);
+          const missing = [...had[k]].filter(([key, o]) => !parts.has(key) && close(o)).length;
+          if (missing > 0) gone[k].frames++;
+          gone[k].parts = Math.max(gone[k].parts, missing);
+        }
+      }
+      if (FLY && at.uncovered) {
+        const since = now[1]! - at.uncovered[1]!;
+        // The tile drawn at each point, and which build of it.
+        const cut = view.terrain.drawnLeaves();
+        const is = near.map((d) => {
+          const l = cut.find(({ tile }) => {
+            const t = tileForDirection(d, tile.level);
+            return t.face === tile.face && t.x === tile.x && t.y === tile.y;
+          });
+          return l ? `${tileKeyString(l.tile)} ${terrain.slots.peek(l.tile)?.slot}` : '';
+        });
+        const other = is.filter((v, i) => under[i] && v !== under[i]);
+        const again = is.filter((v, i) => under[i] && v !== under[i] && same(v, under[i]!));
+        if (again.length > 0) after.again.push(since);
+        if (other.length > again.length) after.finer.push(since);
+        under = is;
       }
       if (env.TRACE && frame % 10 === 0 && frame < Number(env.TRACE))
         console.log(
@@ -470,6 +563,12 @@ it('walks here', async () => {
         `  put down ${f(at.down)}, the cover off ${f(at.uncovered)}, ready for good ${f(ready)}`,
         `  the walker's ground within ${NEAR} m final ${f(final)}; what is drawn there ${f(drawn)}; watched ${frame} frames of ${(cpu / frame).toFixed(0)} ms, ${worst.toFixed(0)} at most`,
         `  points moved ${moved.points} times, ${moved.most.toFixed(2)} m at most; the drawn tiles changed in ${moved.leaves} frames, ${moved.after} after the cover`,
+        ...(FLY
+          ? [
+              `  after the flight: finer or coarser tiles in ${spells(after.finer)}; tiles built again in ${spells(after.again)}; the ground's height another in ${spells(after.stepped)}`,
+              `  parts round the eye that were there and were not: trees ${gone.trees.parts} at once, in ${gone.trees.frames} frames; ground cover ${gone.cover.parts} of ${had.cover.size}, in ${gone.cover.frames} frames`,
+            ]
+          : []),
         `  by the wall ${secs(performance.now() - start)}; settlements' inputs made: ${lines(c.inputs)}`,
         `  tiles made: ${lines(c.tiles)}`,
         `  in calls: ${lines(c.calls)}`,
@@ -480,6 +579,7 @@ it('walks here', async () => {
         `  settlements' ground taken in ${c.adopted}; obstacles forgotten ${c.cleared} times; paths and tracks laid ${report.laid}`,
       ].join('\n'),
     );
+    pipelines(`at ${place.name}`);
     if (env.OUT) writeFileSync(env.OUT, JSON.stringify(reports, null, 1));
   }
   world.paths!.dispose();

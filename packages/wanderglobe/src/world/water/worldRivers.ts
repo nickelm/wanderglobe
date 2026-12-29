@@ -113,7 +113,9 @@ export async function riverTerrain(
   const { planned = true, kept, keep, elsewhere, onGround, soon, ...rest } = options;
   if (!planned) {
     const rivers = worldRivers(global, params, false);
-    return { ...rivers, water: null, synth: make(rivers.index, undefined), drawn: null };
+    const synth = make(rivers.index, undefined);
+    await synth.ready();
+    return { ...rivers, water: null, synth, drawn: null };
   }
   // A plan without its pools is a tool's: its kernel is not the one that waits for them.
   const synth = make(dryIndex(global, params), 'planned');

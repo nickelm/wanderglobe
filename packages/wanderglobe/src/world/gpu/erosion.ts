@@ -71,7 +71,7 @@ import * as exact from '../../core/exact';
 import { CUBE_FACE_COUNT } from '../../core/coords';
 import { ROCK_MAP_WGSL } from '../geology/rockMap';
 import type { RockMap } from '../geology/rockMap';
-import { exactKernel, prepareExact } from './exact/exactKernel';
+import { exactKernelSoon, prepareExact } from './exact/exactKernel';
 import { BLUR_WGSL } from './globalGrid';
 import type { GlobalGrid } from './globalGrid';
 import { LINEAR_ID_WGSL } from './gpuContext';
@@ -251,7 +251,8 @@ export async function runErosion(grid: GlobalGrid, opts: ErosionOptions): Promis
   const rk = { ...ROCK_EROSION, ...opts.rockTuning };
   const gpu = grid.gpu;
   await prepareExact(gpu);
-  const kernel = (code: string) => exactKernel(gpu, code);
+  // One after another, beside the page: together they would hold it up as one long compilation.
+  const kernel = (code: string) => exactKernelSoon(gpu, code, 'the erosion');
   const n = grid.n;
   if (CUBE_FACE_COUNT * n * n > RCV_MASK) throw new RangeError(`Grid ${n} too large`);
   const cellLength = ((Math.PI / 2) * opts.radius) / n;
@@ -279,7 +280,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg:
 ${body}
 }`;
 
-  const toRef = kernel(`${head}
+  const toRef = await kernel(`${head}
 @group(0) @binding(0) var<storage, read> hPhys: array<f32>;
 @group(0) @binding(1) var<storage, read_write> h: array<f32>;
 @group(0) @binding(2) var<storage, read_write> w: array<f32>;
@@ -290,7 +291,7 @@ ${main(
 )}`);
 
   // Landform relief: the valley floor V by a minimum filter, then a blur.
-  const floorMin = kernel(`${head}
+  const floorMin = await kernel(`${head}
 @group(0) @binding(0) var<storage, read> vIn: array<f32>;
 @group(0) @binding(1) var<storage, read_write> vOut: array<f32>;
 ${main(`  var m = vIn[id];
@@ -299,12 +300,12 @@ ${main(`  var m = vIn[id];
     if (nb >= 0) { m = min(m, vIn[nb]); }
   }
   vOut[id] = m;`)}`);
-  const floorBlur = kernel(`${head}
+  const floorBlur = await kernel(`${head}
 @group(0) @binding(0) var<storage, read> vIn: array<f32>;
 @group(0) @binding(1) var<storage, read_write> vOut: array<f32>;
 ${main(BLUR_WGSL)}`);
   // Relief above the floor (0 at sea), then blurred by floorBlur, then the gain.
-  const aboveFloor = kernel(`${head}
+  const aboveFloor = await kernel(`${head}
 @group(0) @binding(0) var<storage, read> h: array<f32>;
 @group(0) @binding(1) var<storage, read> valleyFloor: array<f32>;
 @group(0) @binding(2) var<storage, read_write> above: array<f32>;
@@ -312,7 +313,7 @@ ${main(`  let hc = h[id];
   // On land the floor no lower than sea level (D-409, D-415).
   let fl = ${lf.floorAtSea ? 'max(valleyFloor[id], 0.0)' : 'valleyFloor[id]'};
   above[id] = select(0.0, max(hc - min(fl, hc), 0.0), hc > 0.0);`)}`);
-  const amplify = kernel(`${head}
+  const amplify = await kernel(`${head}
 @group(0) @binding(0) var<storage, read> h: array<f32>;
 @group(0) @binding(1) var<storage, read> above: array<f32>;
 @group(0) @binding(2) var<storage, read_write> hA: array<f32>;
@@ -322,7 +323,7 @@ ${main(`  let hc = h[id];
   // amplified one must too, so the gain makes no new hollows. A lowered cell may
   // now stand above its own receiver's level; later passes carry the cut on.
   // Erosion lakes, whose routing runs uphill over the spill, are left alone.
-  const breach = kernel(`${head}
+  const breach = await kernel(`${head}
 @group(0) @binding(0) var<storage, read> h: array<f32>;
 @group(0) @binding(1) var<storage, read> rcv: array<u32>;
 @group(0) @binding(2) var<storage, read> hIn: array<f32>;
@@ -339,7 +340,7 @@ ${main(`  let hc = h[id];
     m = max(min(m, donor - ${f(lf.breachDrop)}), hc);
   }
   hOut[id] = m;`)}`);
-  const toPhys = kernel(`${head}
+  const toPhys = await kernel(`${head}
 @group(0) @binding(0) var<storage, read> hA: array<f32>;
 @group(0) @binding(1) var<storage, read_write> hPhys: array<f32>;
 ${main(`  var p = hA[id] * RELIEF;
@@ -347,7 +348,7 @@ ${main(`  var p = hA[id] * RELIEF;
   hPhys[id] = p;`)}`);
   // Glacial landforms. Ice from the Earth-like temperature of the
   // amplified surface (reference m) over the valley floor (physical m).
-  const iceSource = kernel(`${head}
+  const iceSource = await kernel(`${head}
 @group(0) @binding(0) var<storage, read> hA: array<f32>;
 @group(0) @binding(1) var<storage, read> floorPhys: array<f32>;
 @group(0) @binding(2) var<storage, read> seaT: array<f32>;
@@ -357,7 +358,7 @@ ${main(`  let h = hA[id] * RELIEF;
   let earth = min(max(h, 0.0), fl) / RELIEF + max(h - fl, 0.0);
   let t = seaT[id] - 0.0065 * earth;
   ice[id] = select(0.0, smoothstep(${f(gl.iceTemperature)}, ${f(gl.iceFull)}, t), hA[id] > 0.0);`)}`);
-  const iceSpread = kernel(`${head}
+  const iceSpread = await kernel(`${head}
 @group(0) @binding(0) var<storage, read> vIn: array<f32>;
 @group(0) @binding(1) var<storage, read_write> vOut: array<f32>;
 ${main(`  var m = 0.0;
@@ -366,7 +367,7 @@ ${main(`  var m = 0.0;
     if (nb >= 0) { m = max(m, vIn[nb]); }
   }
   vOut[id] = max(vIn[id], 0.93 * m);`)}`);
-  const localMax = kernel(`${head}
+  const localMax = await kernel(`${head}
 @group(0) @binding(0) var<storage, read> vIn: array<f32>;
 @group(0) @binding(1) var<storage, read_write> vOut: array<f32>;
 ${main(`  var m = vIn[id];
@@ -375,7 +376,7 @@ ${main(`  var m = vIn[id];
     if (nb >= 0) { m = max(m, vIn[nb]); }
   }
   vOut[id] = m;`)}`);
-  const glaciate = kernel(`${head}
+  const glaciate = await kernel(`${head}
 @group(0) @binding(0) var<storage, read> hA: array<f32>;
 @group(0) @binding(1) var<storage, read> lo: array<f32>;
 @group(0) @binding(2) var<storage, read> hi: array<f32>;
@@ -398,7 +399,7 @@ ${main(`  let h = hA[id];
   hOut[id] = select(max(hn, ${f(t.minLand)}), hn, fjord);`)}`);
 
   // The valley floor for climate: physical m on land, 0 at sea.
-  const writeFloor = kernel(`${head}
+  const writeFloor = await kernel(`${head}
 @group(0) @binding(0) var<storage, read> h: array<f32>;
 @group(0) @binding(1) var<storage, read> valleyFloor: array<f32>;
 @group(0) @binding(2) var<storage, read_write> floorPhys: array<f32>;
@@ -407,13 +408,13 @@ ${main(`  let hc = h[id];
   if (p > ${f(lf.peakSoftLimit)}) { p = ${f(lf.peakSoftLimit)} + (p - ${f(lf.peakSoftLimit)}) * ${f(lf.peakCompression)}; }
   floorPhys[id] = select(0.0, p, hc > 0.0);`)}`);
 
-  const prefill = kernel(`${head}
+  const prefill = await kernel(`${head}
 @group(0) @binding(0) var<storage, read_write> h: array<f32>;
 @group(0) @binding(1) var<storage, read> w: array<f32>;
 ${main(`  let hc = h[id];
   if (hc > 0.0) { h[id] = hc + ${f(t.prefill)} * fillGap(w[id], hc); }`)}`);
 
-  const fill = kernel(`${head}
+  const fill = await kernel(`${head}
 @group(0) @binding(0) var<storage, read> h: array<f32>;
 @group(0) @binding(1) var<storage, read> wIn: array<f32>;
 @group(0) @binding(2) var<storage, read_write> wOut: array<f32>;
@@ -426,7 +427,7 @@ ${main(`  let hc = h[id];
   }
   wOut[id] = max(hc, m + ${f(t.fillEpsilon)});`)}`);
 
-  const receivers = kernel(`${head}
+  const receivers = await kernel(`${head}
 @group(0) @binding(0) var<storage, read> h: array<f32>;
 @group(0) @binding(1) var<storage, read> w: array<f32>;
 @group(0) @binding(2) var<storage, read_write> rcv: array<u32>;
@@ -447,7 +448,7 @@ ${main(`  let wc = w[id];
   // Drainage with the karst's groundwater: soluble rock sinks a share of the surface flow (rock.z)
   // into the store, which follows the receivers underground and comes back up at the first cell
   // whose rock holds no karst.
-  const flow = kernel(`${head}
+  const flow = await kernel(`${head}
 @group(0) @binding(0) var<storage, read> rcv: array<u32>;
 @group(0) @binding(1) var<storage, read> rain: array<f32>;
 @group(0) @binding(2) var<storage, read> aIn: array<f32>;
@@ -475,7 +476,7 @@ ${main(`  let own = CELL_AREA / 1000.0 * max(rain[id], 0.0);
   aOut[id] = a;
   gOut[id] = g;`)}`);
   // Springs: the groundwater that comes back up at a cell (land whose rock holds no karst).
-  const springs = kernel(`${head}
+  const springs = await kernel(`${head}
 @group(0) @binding(0) var<storage, read> rcv: array<u32>;
 @group(0) @binding(1) var<storage, read> gIn: array<f32>;
 @group(0) @binding(2) var<storage, read> rock: array<vec4f>;
@@ -498,7 +499,7 @@ ${main(`  var g = 0.0;
       : rk.diffusionByRock === 1
         ? 'rock[id].x'
         : `pow(rock[id].x, ${f(rk.diffusionByRock)})`;
-  const incise = kernel(`${head}
+  const incise = await kernel(`${head}
 @group(0) @binding(0) var<storage, read> hIn: array<f32>;
 @group(0) @binding(1) var<storage, read> rcv: array<u32>;
 @group(0) @binding(2) var<storage, read> area: array<f32>;
@@ -525,7 +526,7 @@ ${main(`  let hc = hIn[id];
   hn += ${f(t.diffusion)} * ${diffusion} * (0.25 * sum - hc);
   hOut[id] = max(hn, ${f(t.minLand)});`)}`);
 
-  const thermal = kernel(`${head}
+  const thermal = await kernel(`${head}
 @group(0) @binding(0) var<storage, read> hIn: array<f32>;
 @group(0) @binding(1) var<storage, read_write> hOut: array<f32>;
 @group(0) @binding(2) var<storage, read> rock: array<vec4f>;
@@ -553,7 +554,7 @@ ${main(`  let hc = hIn[id];
   const peak = (v: string) =>
     `if (${v} > ${f(lf.peakSoftLimit)}) { ${v} = ${f(lf.peakSoftLimit)} + (${v} - ${f(lf.peakSoftLimit)}) * ${f(lf.peakCompression)}; }`;
   const rockAtSurface = opts.rock
-    ? kernel(`${head}
+    ? await kernel(`${head}
 @group(0) @binding(0) var<storage, read> h: array<f32>;
 @group(0) @binding(1) var<storage, read> valleyFloor: array<f32>;
 @group(0) @binding(2) var<storage, read> rmCells: array<vec4u>;
@@ -582,7 +583,7 @@ ${main(`  let hc = h[id];
   // the bed plane's step (folds, dip) to the land neighbors of the same column, and the share of
   // the flow that rock of solubility 1 sinks under the cell's rain.
   const rockGround = opts.rock
-    ? kernel(`${head}
+    ? await kernel(`${head}
 @group(0) @binding(0) var<storage, read> h: array<f32>;
 @group(0) @binding(1) var<storage, read> rmCells: array<vec4u>;
 @group(0) @binding(2) var<storage, read> rain: array<f32>;
@@ -606,7 +607,7 @@ ${main(`  let col = rockColumn(id);
   // column, which agree, takes theirs (a band one cell wide the plane's limit lets through where
   // the surface's slope narrows it).
   const rockDespeckle = opts.rock
-    ? kernel(`${head}
+    ? await kernel(`${head}
 @group(0) @binding(0) var<storage, read> rIn: array<vec4f>;
 @group(0) @binding(1) var<storage, read_write> rOut: array<vec4f>;
 ${main(`  let r = rIn[id];
@@ -630,7 +631,7 @@ ${main(`  let r = rIn[id];
   // full relief at the shore and stand half as tall again (the WP-2.70 follow-up, D-408).
   const contactBlur =
     opts.rock && rk.contactRatio > 1
-      ? kernel(`${head}
+      ? await kernel(`${head}
 @group(0) @binding(0) var<storage, read> vIn: array<f32>;
 @group(0) @binding(1) var<storage, read_write> vOut: array<f32>;
 @group(0) @binding(2) var<storage, read> rock: array<vec4f>;
@@ -644,7 +645,7 @@ ${main(`  var sum = 2.0 * vIn[id];
   vOut[id] = sum / wsum;`)}`)
       : null;
   // Worlds without a rock map: the blurred erodibility, its talus, no karst.
-  const rockLegacy = kernel(`${head}
+  const rockLegacy = await kernel(`${head}
 @group(0) @binding(0) var<storage, read> h: array<f32>;
 @group(0) @binding(1) var<storage, read> erod: array<f32>;
 @group(0) @binding(2) var<storage, read_write> rock: array<vec4f>;

@@ -3580,6 +3580,36 @@ At Stukost the cover stays 39 frames longer than before: that is the price of gr
 2. **The far trees.** Beyond some 300 m they still come in after the cover, as before. Recommendation: leave them out of the wait.
 3. **The checks' tiles in the build.** The 32 ms a data tile of the terraces took on the G14 is close to the 30 to 34 ms measured here for streams on the main thread, so it is probably not the GPU. Recommendation: WP-2.175 looks at it first.
 
+**The GPU after the opening** (Niklas, 2026-12-29, the G14: a ground kernel of 25.0 s, "The ground was not ready after 12 s", paths not laid in 20 s, a character creator that stayed dark gray). The aim: once a world is open, nothing holds the browser's GPU process for seconds. While it is held, nothing of the page is drawn or started.
+
+**The cause, found in the code.**
+
+- **Compiled twice.** `openWorld` let the exact kernels go when the world was made. The towns by the water ask for the exact kernel of level 6 right after the opening (`freeboard`), so it was compiled again, or, in a stored world without big forms, for the first time.
+- **Compiled late.** The kernel of the fine tiles was asked for only when the terrain was shown, because its text named the lengths of the world's own tables.
+- **Compiled by a synchronous call,** which holds the GPU process until it is done: the pages', the pages' summary's and the coarse mesh's kernels, the big forms' (again after the opening), the terrain shadows' 15, and in a fresh build the erosion's, the masks' and the global detail's.
+
+**Inferred, not measured:** how long Direct3D takes for each of them, and that this is what Niklas saw. There is no Direct3D compiler here.
+
+**The fix.** The terrain's kernels compile beside the build (`TerrainRenderer.warm`), behind the build's own and three at a time; the fine tiles' text no longer names anything of the one world. The exact kernels stay on a computer; a phone lets them go and compiles in turn, as before. Every kernel of the engine's own is now asked for asynchronously on the app's way, and no tile is made on the GPU before its kernels are there. The terrain shadows compile beside the page and come in when they are ready. Under the cover a body waits for its ground and its obstacles as long as the cover does, not 12 s. The creator says "The character is being drawn …" until the GPU has finished a frame with the figure.
+
+**Before and after** (`tools/walkHere.preview.ts` with `KERNELS=1`, seed 1983 from the cache without big forms, nothing drawn, software Vulkan). Counts carry over to a real GPU; the times do not, and the machine was shared.
+
+|                                            | Before                                    | After              |
+| ------------------------------------------ | ----------------------------------------- | ------------------ |
+| Synchronous pipelines before the opening   | 7                                         | 0                  |
+| Synchronous pipelines after it             | 25 (5.4 s)                                | 11 (1.6 s)         |
+| The fine tiles' kernel is ready            | 31 s after it is asked for, at the scenes | before the opening |
+| The exact kernel of level 6                | after the opening                         | before the opening |
+| Drawn changes after the cover, both places | 0                                         | 0                  |
+
+What is still synchronous belongs to three.js: small kernels for the grass, the cover's roots, the clouds and the sky, and every pipeline that draws. **These are not solved.** With the views drawn (`DRAW=1`), 58 pipelines were made synchronously after the opening at the two places, 14.2 s in all, three of them over 1 s: the bloom's first pass 4.9 s, the ground 2.5 s and one unnamed material 1.1 s. Under Direct3D they may take several times as long, and they are the next suspects if the G14 still stalls. `compileAsync` during the scenes was left out: no terrain mesh exists by then, a pipeline hangs on the targets it is drawn into, and three skips what is not ready, which a shadow map or a pass drawn once does not survive.
+
+**The watch.** After the opening the console has one `[gpu]` line whenever a pipeline took over 1 s, with its name and "sync" (nothing was drawn meanwhile) or "async" (beside the page), and whenever the GPU did not answer for over 1 s, which tells a held process from a GPU at work and from a busy page. After two minutes comes a summary, which the debug panel's _Build timings_ hold too.
+
+**Not verified.** The G14, any Direct3D machine, the app in a browser, and the creator over a world. The build asks for more kernels at once now; whether that makes the build slower there is open.
+
+**How to check it.** Open seed 1983 with `?bigForms=1` from the cache, press "Walk here", wait two minutes and send every line that starts with `[gpu]`. If the diagnosis is right there is no sync kernel over 1 s and no "the GPU process was held" for several seconds. If a "drawing pipeline" is named with seconds, three's own pipelines are next (recommendation: warm the ground's and the bloom's under the cover, as a step of its own). Then open the character creator from the world: its text must stay until the figure is there.
+
 ### WP-2.192 The path cell
 
 World track, after WP-2.168 (P-067, D-1221 to D-1223). For one level-6 tile: the gates on its edges, its destinations, which of them are linked, and the lines, laid in a fixed order so that later ones join earlier ones. A tool draws the result as a plan on relief; nothing is rendered in the world.

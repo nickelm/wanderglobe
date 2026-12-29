@@ -98,13 +98,18 @@ import {
   dataTileError,
   PAGE_BYTES,
   SAMPLE_TILE_BYTES,
+  pageKernelsAhead,
   TilePagePool,
   TileSamplePool,
 } from '../../../world/gpu/tilePages';
 import type { PageSummary } from '../../../world/gpu/tilePages';
 import type { AdoptBuffer } from '../../common/adoptBuffer';
-import { TileMeshKernel } from '../../common/terrain/meshKernel';
-import { canopyLanes, TileDetailKernel } from '../../common/terrain/detailKernel';
+import { meshKernelAhead, TileMeshKernel } from '../../common/terrain/meshKernel';
+import {
+  canopyLanes,
+  detailKernelsAhead,
+  TileDetailKernel,
+} from '../../common/terrain/detailKernel';
 import type { DetailOptions, DetailProbe, DetailWgsl } from '../../common/terrain/detailKernel';
 import { ClimateTexture } from '../../common/climateTexture';
 import { PlanetLighting, RAMP } from '../lighting/planetLighting';
@@ -120,7 +125,9 @@ import { CHANNEL_SECTION } from '../../../world/water/channelSection';
 import { WaterIndex } from '../../../world/water/waterIndex';
 import type { InfraScene } from '../infra/infraScene';
 import { FINE_STAMPS } from '../../../world/fineStamps';
+import { FINE_SCALE_ONE, fineHeights } from '../../../world/fineRelief';
 import type { FineRelief, FineScaleKind, FineScales } from '../../../world/fineRelief';
+import type { GpuContext } from '../../../world/gpu/gpuContext';
 import type { TerrainEdits } from '../../../world/edits';
 import { habitabilityAt, HabitabilityTexture } from '../../common/habitabilityTexture';
 import { srgbToLinear } from '../../common/palette';
@@ -558,6 +565,8 @@ export class TerrainRenderer {
   usePages = true;
   private pool: TilePagePool | null = null;
   private kernel: TileMeshKernel | null = null;
+  /** The pages' and the mesh kernels being compiled: no tile is made before; null once they are. */
+  private kernelsSoon: Promise<unknown> | null = null;
   /** The finest tiles and those with edits on the GPU (WP-2.14b; `?detail=0` builds them on the CPU). */
   useDetailKernel = true;
   /** The detail kernel's most edit visits per submission (WP-2.92a; null: DISPATCH_WORK). */
@@ -973,8 +982,9 @@ export class TerrainRenderer {
         for (const r of requests)
           if (r.samples !== null && r.samples !== undefined) this.freeSamples.push(r.samples);
     };
-    w.synth
-      .synthesize(requests, pool, samplePool)
+    const make = () => w.synth.synthesize(requests, pool, samplePool);
+    // Until they are there the view keeps the coarser ground it has.
+    (this.kernelsSoon?.then(() => (this.pool === pool ? make() : [])) ?? make())
       .then((results) => {
         // A world switched while generating: drop the stale batch.
         if (this.world !== w || this.pool !== pool || this.samplePool !== samplePool) return;
@@ -2718,6 +2728,7 @@ export class TerrainRenderer {
     this.pool = null;
     this.detailKernel = null;
     this.samplePool = null;
+    this.kernelsSoon = null;
     this.sampleTiles.clear();
     // The zones' shift must be known to the GPU too, or the meshes stay on the CPU.
     const zoneTable = world?.zoneShift ? (world.zoneShift.table ?? null) : null;
@@ -2729,6 +2740,11 @@ export class TerrainRenderer {
         zones: zoneTable,
         cut: this.cut !== null,
       });
+      const soon = Promise.all([this.pool.ready(), this.kernel.ready()]).then(() => {
+        if (this.kernelsSoon === soon) this.kernelsSoon = null;
+      });
+      soon.catch((e: unknown) => console.error('The terrain kernels', e));
+      this.kernelsSoon = soon;
       // The finest tiles and those with edits on the GPU, into the shared grid's slots (WP-2.14b).
       if (this.cut && this.useDetailKernel) {
         this.samplePool = new TileSamplePool(world.synth.gpu, this.pools.terrainSamples);
@@ -2749,6 +2765,35 @@ export class TerrainRenderer {
     this.visible.clear();
     this.shellsShown.clear();
     this.twinsShown.clear();
+  }
+
+  /**
+   * Has the kernels compiled that a world of this size will ask for once it is shown, while it is
+   * still being built: on Direct3D the large ones take many seconds. Their texts hang on nothing
+   * else of the world; a wrong guess costs a compilation. `n`: the global grid's cells a face;
+   * `forms`: with the big forms.
+   */
+  warm(
+    gpu: GpuContext,
+    world: { n: number; radius: number; reliefScale: number; forms: boolean },
+  ): void {
+    if (!this.adoptBuffer || !this.usePages) return;
+    const { n: zones, radius, reliefScale, forms } = world;
+    const { useCut: cut, detailWgsl: wgsl, detailProbes: probes } = this;
+    const fine = this.bandDrawn
+      ? fineHeights({ ...FINE_SCALE_ONE, ...this.scalesAsked } as FineScales)
+      : null;
+    gpu.ahead([
+      ...pageKernelsAhead(gpu, radius),
+      meshKernelAhead(gpu, { radius, reliefScale, zones, cut }),
+      ...(cut && this.useDetailKernel
+        ? detailKernelsAhead(
+            gpu,
+            { radius, reliefScale, wgsl, probes },
+            { zones, bed: true, fine, forms },
+          )
+        : []),
+    ]);
   }
 
   /**

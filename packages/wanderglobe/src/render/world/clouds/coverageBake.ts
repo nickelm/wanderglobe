@@ -148,7 +148,9 @@ export class CoverageBake {
         uvec2(col.mul(m).add(x), row.mul(m).add(y)),
         source.texel(dir),
       ).toWriteOnly();
-    })().compute(count);
+    })()
+      .compute(count)
+      .setName('cloudCover');
   }
 
   /**

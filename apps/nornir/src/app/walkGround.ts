@@ -13,7 +13,8 @@
  *   coarser tile's height and be lifted or dropped when the tile comes, and could stand in a tree.
  *   So `put` holds it until the drawn ground and everything that stands round it are known
  *   (`ready`), for at most `PUT_WAIT` seconds, `GROUND_WAIT` where the ground itself is missing, and
- *   then places it again.
+ *   then places it again. While the view is covered nobody sees it wait, so it waits as long as the
+ *   cover does, whose own limit is `TrailFollower`'s.
  * - **The tide.** The sea and the water its tide reaches stand at the level of the world's time, on
  *   every device, whether the view draws a moving surface or paints the sea.
  * - **Events** (D-696): the day's phases, the weather and the thunder the view's lightning reports,
@@ -202,8 +203,11 @@ export class WalkGround {
     else this.pending = null;
   }
 
-  /** Whether the body put last still waits at `now` (s): the host steps it only when it does not. */
-  waiting(body: PutBody, now: number): boolean {
+  /**
+   * Whether the body put last still waits at `now` (s): the host steps it only when it does not.
+   * `covered`: the view is covered while the ground here is laid.
+   */
+  waiting(body: PutBody, now: number, covered = false): boolean {
     const p = this.pending;
     if (!p) return false;
     p.since ??= now;
@@ -220,7 +224,7 @@ export class WalkGround {
     }
     const ready = this.ready(p.dir);
     const most = this.known(p.dir) ? PUT_WAIT : GROUND_WAIT;
-    if (!ready && now - p.since < most) return true;
+    if (!ready && (covered || now - p.since < most)) return true;
     if (!ready) console.warn(`The ground was not ready after ${most} s: put down as it is.`);
     this.set(body);
     this.settled();

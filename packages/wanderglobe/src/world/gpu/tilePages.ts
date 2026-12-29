@@ -39,7 +39,7 @@
 import { TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import type { GpuContext } from './gpuContext';
-import { WORKGROUP_SIZE } from './gpuContext';
+import { LazyKernel, WORKGROUP_SIZE } from './gpuContext';
 import { FACE_WGSL } from './gridWgsl';
 import { NO_LAKE, TILE_SAMPLE_DIR_WGSL } from './tileSynth';
 import type { TileData } from './tileSynth';
@@ -455,6 +455,17 @@ export class TileSamplePool {
   }
 }
 
+const pageKernel = (gpu: GpuContext, radius: number): LazyKernel =>
+  new LazyKernel(gpu, pageWgsl(radius), 'the terrain pages');
+const summaryKernel = (gpu: GpuContext): LazyKernel =>
+  new LazyKernel(gpu, SUMMARY_WGSL, 'the pages summary');
+
+/** The kernels of a pool of a planet's pages, to be compiled ahead (`GpuContext.ahead`). */
+export const pageKernelsAhead = (gpu: GpuContext, radius: number): (() => Promise<unknown>)[] => [
+  () => pageKernel(gpu, radius).ready(),
+  () => summaryKernel(gpu).ready(),
+];
+
 /**
  * A pool of pages in one GPU buffer, and the kernels that fill them. The
  * caller allocates page indices (the renderer's page cache) and keeps the
@@ -464,8 +475,8 @@ export class TilePagePool {
   readonly buffer: GPUBuffer;
   /** The pages' ninth word, the strata (WP-2.74): one u32 per entry, PAGE_ENTRIES per page. */
   readonly strata: GPUBuffer;
-  private readonly pageKernel: GPUComputePipeline;
-  private readonly summaryKernel: GPUComputePipeline;
+  private readonly pageKernel: LazyKernel;
+  private readonly summaryKernel: LazyKernel;
 
   constructor(
     private readonly gpu: GpuContext,
@@ -474,8 +485,13 @@ export class TilePagePool {
   ) {
     this.buffer = gpu.storage(capacity * PAGE_MAIN_BYTES, 'tiles.pages');
     this.strata = gpu.storage(capacity * PAGE_ENTRIES * 4, 'tiles.pageStrata');
-    this.pageKernel = gpu.kernel(pageWgsl(radius));
-    this.summaryKernel = gpu.kernel(SUMMARY_WGSL);
+    this.pageKernel = pageKernel(gpu, radius);
+    this.summaryKernel = summaryKernel(gpu);
+  }
+
+  /** Resolves once the kernels are compiled; a page waits for it before it writes the first. */
+  async ready(): Promise<void> {
+    await Promise.all([this.pageKernel.ready(), this.summaryKernel.ready()]);
   }
 
   /**
@@ -496,12 +512,12 @@ export class TilePagePool {
     );
     if (jobs.length > 0) {
       this.gpu.dispatch(
-        this.pageKernel,
+        this.pageKernel.pipeline,
         [samples, jobBuf, this.buffer, this.strata],
         [Math.ceil(PAGE_ENTRIES / WORKGROUP_SIZE), 1, jobs.length],
       );
       this.gpu.dispatch(
-        this.summaryKernel,
+        this.summaryKernel.pipeline,
         [this.buffer, jobBuf, summaries, samples],
         [jobs.length, 1, 1],
       );

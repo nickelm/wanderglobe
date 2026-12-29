@@ -458,6 +458,8 @@ export class FieldBoundaryLayer {
   private lastWorld: unknown = null;
   private lastEdits: unknown = null;
   private lastVersion = 0;
+  /** The operators the edits' stack held then. */
+  private lastOperators = 0;
   /** The chunks the last scan wanted and the eye's direction then. */
   private wanted = new Map<string, TileKey>();
   private order: [string, TileKey][] = [];
@@ -793,16 +795,22 @@ export class FieldBoundaryLayer {
     const world = this.terrain.currentWorld;
     const opts = this.terrain.meshOptions();
     const farm = world?.farmland ?? null;
-    const version = opts?.edits?.version ?? 0;
-    if (
-      world !== this.lastWorld ||
-      (opts?.edits ?? null) !== this.lastEdits ||
-      version !== this.lastVersion
-    ) {
-      this.clear();
+    const edits = opts?.edits ?? null;
+    const version = edits?.version ?? 0;
+    const other = world !== this.lastWorld || edits !== this.lastEdits;
+    if (other || version !== this.lastVersion) {
+      // A settlement's ground joined the edits: only the chunks it reaches are another's.
+      const { lastOperators } = this;
+      if (other || !edits) this.clear();
+      else {
+        this.renew((t) => edits.stack.reachedSince(t, lastOperators, MAX_TILE_LEVEL));
+        this.faces.clear();
+        this.facesDirty = true;
+      }
       this.lastWorld = world;
-      this.lastEdits = opts?.edits ?? null;
+      this.lastEdits = edits;
       this.lastVersion = version;
+      this.lastOperators = edits?.stack.operatorCount ?? 0;
     }
     const show =
       this.enabled &&
@@ -868,7 +876,8 @@ export class FieldBoundaryLayer {
         if (!this.job) {
           while (at < this.order.length) {
             const [s, k] = this.order[at++]!;
-            if (this.chunks.has(s) || (this.retry.get(s) ?? 0) > this.frame) continue;
+            if ((this.chunks.has(s) && !this.stale.has(s)) || (this.retry.get(s) ?? 0) > this.frame)
+              continue;
             this.job = { key: s, tile: k, run: boundaryChunkSteps(k, farm, ground, this.cells) };
             break;
           }
@@ -885,7 +894,8 @@ export class FieldBoundaryLayer {
         this.adopt(key, r.value);
       }
       this.stats.buildMs = performance.now() - b0;
-      if (ground) for (const [s] of this.order) if (!this.chunks.has(s)) pending++;
+      if (ground)
+        for (const [s] of this.order) if (!this.chunks.has(s) || this.stale.has(s)) pending++;
     }
     // Chunks long out of reach go, their ranges freed.
     for (const [s, b] of this.chunks)
@@ -915,6 +925,8 @@ export class FieldBoundaryLayer {
 
   /** A built chunk takes a slot; its far blocks go up with the next uploads. */
   private adopt(key: string, chunk: BoundaryChunk): void {
+    const was = this.chunks.get(key);
+    if (was) this.drop(key, was);
     if (this.freeSlots.length === 0) {
       // The least recently used chunk out of reach gives its slot up.
       let worst: [string, Built] | null = null;
@@ -949,6 +961,7 @@ export class FieldBoundaryLayer {
     (this.offsets.array as Vector4[])[b.slot]!.set(0, 0, 0, 0);
     this.freeSlots.push(b.slot);
     this.chunks.delete(key);
+    this.stale.delete(key);
     this.placeDirty = true;
     this.stats.copyMs += performance.now() - c0;
   }
@@ -1257,15 +1270,20 @@ export class FieldBoundaryLayer {
     this.faceMesh = mesh;
   }
 
-  /** Drops the chunks with a field that a walk added to the world may cross; they are built anew. */
+  /** The chunks built before their ground or their paths changed: drawn until their new ones are in. */
+  private readonly stale = new Set<string>();
+
+  /** Builds the chunks with a field that a walk added to the world may cross anew. */
   dropNear(walks: WalkTiles): void {
+    this.renew((t) => walks.touches(t, FIELD_CELL));
+  }
+
+  private renew(touched: (t: TileKey) => boolean): void {
     this.job = null;
     this.cells.clear();
-    for (const [key, b] of this.chunks)
-      if (walks.touches(parseTileKey(key), FIELD_CELL)) {
-        this.drop(key, b);
-        this.settled = false;
-      }
+    this.retry.clear();
+    this.settled = false;
+    for (const key of this.chunks.keys()) if (touched(parseTileKey(key))) this.stale.add(key);
   }
 
   clear(): void {
@@ -1277,6 +1295,7 @@ export class FieldBoundaryLayer {
     this.order = [];
     for (const b of this.chunks.values()) this.freeSlots.push(b.slot);
     this.chunks.clear();
+    this.stale.clear();
     for (const p of this.pools) p.clear();
     this.cells.clear();
     this.faces.clear();

@@ -711,7 +711,7 @@ export class ForestLayer {
       ).distanceTo(radial);
     };
     const missing = [...wanted.entries()]
-      .filter(([s]) => !this.tiles.has(s))
+      .filter(([s]) => !this.tiles.has(s) || this.old.has(s))
       // Whole parts first, then the crests', each nearest first.
       .sort(
         (a, b) =>
@@ -721,6 +721,8 @@ export class ForestLayer {
     let pending = 0;
     // The trees stand ready within the nearest whole part still missing.
     let ready = fullRange;
+    // And some stand, if only as they were, within this.
+    let standing = fullRange;
     const ctx: TreeContext = {
       climate: (dir, out) => this.climate.sampleAt(dir, out),
       clear: this.clearings,
@@ -750,15 +752,21 @@ export class ForestLayer {
         const r = it.next();
         if (r.done) {
           this.building.delete(s);
+          const was = this.tiles.get(s);
+          if (was) this.dispose(was);
           this.tiles.set(s, this.build(r.value));
+          this.old.delete(s);
           done = true;
           break;
         }
       }
       if (!done) {
         pending++;
-        if (!part.crestOnly)
-          ready = Math.min(ready, Math.max(0, center({ tile: k, part }) * R - TREE_PART_REACH));
+        if (!part.crestOnly) {
+          const off = Math.max(0, center({ tile: k, part }) * R - TREE_PART_REACH);
+          ready = Math.min(ready, off);
+          if (!this.tiles.has(s)) standing = Math.min(standing, off);
+        }
       }
     }
     lease.close();
@@ -767,7 +775,7 @@ export class ForestLayer {
     this.stats.pending = pending;
     this.stats.ready = ready;
     // The shell keeps out of the trees' reach (D-277); the old understory is gone.
-    this.terrain.canopy.treeReach.value = impostors ? Math.max(ready, 1) : 0;
+    this.terrain.canopy.treeReach.value = impostors ? Math.max(standing, 1) : 0;
     this.terrain.canopy.nearRadius.value = this.tiers.meshRange.value;
 
     // Place, and evict tiles not wanted for a while. A part in view is compacted again
@@ -805,6 +813,7 @@ export class ForestLayer {
       } else if (this.frame - tile.lastUsed > 120) {
         this.dispose(tile);
         this.tiles.delete(s);
+        this.old.delete(s);
       }
     }
     stale.sort((a, b) => a.nearest - b.nearest);
@@ -979,12 +988,14 @@ export class ForestLayer {
 
   /**
    * The trees placed whole for part (i, j) of a level-9 tile, for the obstacle records
-   * (WP-2.119): null while they are not, none with the layer off.
+   * (WP-2.119): null while they are not or are placed anew (the records keep theirs until then),
+   * none with the layer off.
    */
   placed(tile: TileKey, i: number, j: number): PlacedTrees | null {
     if (!this.enabled) return NO_TREES;
-    const t = this.tiles.get(`${tileKeyString(tile)}/${i}${j}`);
-    if (!t) return null;
+    const key = `${tileKeyString(tile)}/${i}${j}`;
+    const t = this.tiles.get(key);
+    if (!t || this.old.has(key)) return null;
     return (t.placed ??= { origin: t.origin, lists: t.lists.map((l) => [l.key, l.data] as const) });
   }
 
@@ -1096,23 +1107,25 @@ export class ForestLayer {
     this.clear();
   }
 
-  /** Drops the trees of the tiles a walk added to the world reaches; they are placed anew. */
+  /**
+   * The parts placed before what stands on them changed: drawn as they are until their new ones are
+   * in, nearest first. Dropped at once, they left a gap, and the canopy shell in it.
+   */
+  private readonly old = new Set<string>();
+
+  /** Places the trees of the tiles a walk added to the world reaches anew. */
   dropNear(walks: WalkTiles): void {
     this.drop((key) => walks.touchesKey(key, TREE_SPLIT));
   }
 
-  /** Drops the parts whose tiles `touched` names (a settlement's plan, its ground). */
+  /** Places the parts whose tiles `touched` names anew (a settlement's plan, its ground). */
   dropWhere(touched: (part: TileKey) => boolean): void {
     this.drop((key) => touched(partTile(key, TREE_SPLIT)));
   }
 
   private drop(touched: (key: string) => boolean): void {
     for (const key of this.building.keys()) if (touched(key)) this.building.delete(key);
-    for (const [key, tile] of this.tiles)
-      if (touched(key)) {
-        this.dispose(tile);
-        this.tiles.delete(key);
-      }
+    for (const key of this.tiles.keys()) if (touched(key)) this.old.add(key);
   }
 
   /** Drops all trees (world change). */
@@ -1120,6 +1133,7 @@ export class ForestLayer {
     this.building.clear();
     for (const tile of this.tiles.values()) this.dispose(tile);
     this.tiles.clear();
+    this.old.clear();
   }
 
   dispose(): void;

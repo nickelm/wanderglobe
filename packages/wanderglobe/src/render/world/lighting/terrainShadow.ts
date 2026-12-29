@@ -609,6 +609,13 @@ export class TerrainShadow {
   tiles: TileHeights | null = null;
   /** Milliseconds per frame for reading tile heights. */
   sourceBudgetMs = 1;
+  /**
+   * Compiles a grid's kernels beside the page, before its first bake, instead of holding the GPU
+   * process: the grid's shadows come in that much later. For a page; a tool bakes at once.
+   */
+  besides = false;
+  /** The grids' kernels on their way: nothing is baked meanwhile, since grids share pipelines. */
+  private compiling = 0;
   /** Multiplies the penumbra's width. */
   readonly softness = uniform(1);
   /** How strongly the field applies now, 0..1: the uniform switch of every lookup. */
@@ -898,7 +905,11 @@ export class TerrainShadow {
     this.lastSun.copy(sun);
     for (const level of this.levels) level.signature = this.signatureOf(level);
     this.schedule(sun, elevation, Infinity);
+    // Now: nothing is compiled beside it.
+    const { besides } = this;
+    this.besides = false;
     while (this.busy) this.run(renderer, Infinity, Infinity, 0);
+    this.besides = besides;
     for (const level of this.levels) if (level.baked) level.valid.value = 1;
     this.penumbra.value = SUN_DIAMETER * this.softness.value;
   }
@@ -1060,7 +1071,12 @@ export class TerrainShadow {
         level.source!.needsUpdate = true;
         level.filled = { origin: job.origin, signature: job.signature };
       }
-      const kernels = (level.kernels ??= this.buildKernels(job.level));
+      if (!level.kernels) {
+        level.kernels = this.buildKernels(job.level);
+        if (this.besides) this.compile(renderer, level.kernels);
+      }
+      if (this.besides && this.compiling > 0) return;
+      const { kernels } = level;
       this.wOrigin.value.set(job.origin[0], job.origin[1]);
       this.wSun.value.set(job.sun.x, job.sun.y, job.sun.z);
       this.wExaggeration.value = job.exaggeration;
@@ -1256,6 +1272,15 @@ export class TerrainShadow {
     return out;
   }
 
+  private compile(renderer: WebGPURenderer, kernels: Kernels): void {
+    this.compiling++;
+    renderer.compileComputeAsync(Object.values(kernels) as ComputeNode[]).then(
+      () => this.compiling--,
+      // No more shadows: three may hold a pipeline that never came, and cannot run it.
+      (e: unknown) => console.error('The terrain shadows were not compiled', e),
+    );
+  }
+
   private dropKernels(): void {
     for (const level of this.levels) {
       if (!level.kernels) continue;
@@ -1345,7 +1370,9 @@ export class TerrainShadow {
         uvec2(x, y),
         vec4(0, 0, max(ground, 0).mul(this.wExaggeration), 0),
       ).toWriteOnly();
-    })().compute(n * n);
+    })()
+      .compute(n * n)
+      .setName('terrainShadow');
 
     const stepKernel = (
       from: StorageTexture,
@@ -1424,7 +1451,9 @@ export class TerrainShadow {
         } else {
           textureStore(to, uvec2(x, y), vec4(shadow, distance, own.z, 0)).toWriteOnly();
         }
-      })().compute(n * n);
+      })()
+        .compute(n * n)
+        .setName('terrainShadowSoft');
 
     return {
       init,

@@ -167,6 +167,14 @@ export class TrailFollower {
     this.eye = null;
   }
 
+  /** Lays nothing until the view's or the map's next frame: they rest, and the GPU is another's. */
+  rest(): void {
+    if (this.trails) this.trails.pace = 0;
+    if (!this.paths) return;
+    this.paths.pace = 0;
+    this.paths.yields = true;
+  }
+
   /**
    * Lays the trail up `peak` for a player on the way there, before all others, and the footpaths it
    * reads before it; `cut` brings it into the view when the player goes. `wait` is called where it is
@@ -195,6 +203,7 @@ export class TrailFollower {
     if (this.paths) {
       if (this.wasLaying && !this.paths.busy) this.trailsAgain();
       this.wasLaying = this.paths.busy;
+      this.paths.yields = false;
       this.paths.pace = this.o.onMap ?? 1;
       if (this.now() - this.drawnAt >= REDRAW) {
         this.drawPaths();
@@ -291,6 +300,7 @@ export class TrailFollower {
   private wait(at: Vec3d, near: Promise<boolean> | null, covered: boolean, cut = false): void {
     const arrival: Arrival = { at, ready: !near, covered, cut, since: this.now(), frames: -1 };
     this.arrival = arrival;
+    if (this.paths) this.paths.yields = !covered;
     void near?.then(() => {
       arrival.ready = true;
       if (!this.over) this.trailsAgain();
@@ -323,6 +333,12 @@ export class TrailFollower {
     }
     const late = this.now() - a.since > PATIENCE;
     if (!a.ready && !late) return;
+    if (!a.ready && !a.covered) {
+      // Nobody stands under a cover for them: asked for again, round where the flight is now.
+      this.endArrival();
+      this.lookedAt = null;
+      return;
+    }
     if (!a.ready) {
       console.warn(
         `The paths here were not laid in ${PATIENCE / 1000} s: the walk goes on without`,

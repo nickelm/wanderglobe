@@ -199,7 +199,11 @@ export async function probeExact(gpu: GpuContext): Promise<boolean> {
   const input = gpu.storageFrom(given, 'exact probe');
   const output = gpu.storage(4 * RESULTS * COUNT, 'exact probe results');
   try {
-    gpu.dispatch(gpu.kernel(KERNEL()), [zero, input, output], [COUNT / 64]);
+    gpu.dispatch(
+      await gpu.kernelSoon(KERNEL(), 'main', 'the arithmetic probe'),
+      [zero, input, output],
+      [COUNT / 64],
+    );
     const want = expected(given);
     return await gpu.readWith(output, output.size, 0, (mapped) => {
       const found = new Uint32Array(mapped);

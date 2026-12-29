@@ -27,13 +27,13 @@ describe.skipIf(!gpu)('erosion (GPU)', () => {
   const run = async (tuning = {}, rock = false) => {
     const g = new GlobalGrid(gpu!, N);
     await expectNoGpuErrors(gpu!, async () => {
-      runDetailStage(
+      await runDetailStage(
         g,
         { n: T, height: world.maps.height, uplift: world.maps.uplift },
         P.seed,
         P.reliefScale,
       );
-      upsampleMap(g, T, world.maps.precipitation, 'precipitation');
+      await upsampleMap(g, T, world.maps.precipitation, 'precipitation');
     });
     const before = await g.readF32('height');
     await expectNoGpuErrors(gpu!, () =>

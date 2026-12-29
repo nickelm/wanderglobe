@@ -43,6 +43,7 @@ import type { ObserverCamera } from '../render/world/camera/observerCamera';
 import { showWorld } from '../render/showWorld';
 import type { ShownWorld } from '../render/showWorld';
 import { TrailFollower } from '../render/trailFollower';
+import { GpuWatch } from '../world/gpu/gpuWatch';
 import { GROUND_PROFILE } from '../profiles/ground';
 import type { EngineProfile } from '../profiles/profile';
 
@@ -114,6 +115,7 @@ export class Engine {
       console.error(`WebGPU device lost (${info.reason}): ${info.message || 'no message'}`);
       options.onDeviceLost?.(info);
     });
+    const watch = new GpuWatch(device);
     const profile = options.profile ?? GROUND_PROFILE;
     const renderer = new WebGPURenderer({
       antialias: true,
@@ -129,7 +131,7 @@ export class Engine {
       renderer.domElement.remove();
       return { problem: 'The renderer could not start a WebGPU device and fell back to WebGL 2.' };
     }
-    return new Engine(renderer, options.adapter, profile);
+    return new Engine(renderer, options.adapter, profile, watch);
   }
 
   /** The planet's radius (m). */
@@ -175,6 +177,8 @@ export class Engine {
     readonly adapter: GPUAdapter,
     /** The profile the view and the map take their budgets from unless `createView` names one. */
     readonly profile: EngineProfile,
+    /** What keeps the GPU from answering: the pipelines asked of it, and a question a second. */
+    readonly watch: GpuWatch,
   ) {}
 
   /** Physical pixels per CSS pixel at full scale: the screen's, up to the profile's most. */
@@ -222,6 +226,7 @@ export class Engine {
       input: options.input ?? false,
       profile: options.profile ?? this.profile,
     });
+    this.viewScene.shadows.besides = true;
     return this.viewScene;
   }
 
@@ -257,6 +262,19 @@ export class Engine {
   }
 
   /**
+   * The host draws something else on the engine's GPU while it draws neither the view nor the map
+   * (a character creator): what the engine makes beside its frames rests with them, or the other
+   * picture waits behind it. The first frame after it is set back goes on.
+   */
+  get resting(): boolean {
+    return this.view.resting;
+  }
+  set resting(on: boolean) {
+    this.view.resting = on;
+    if (on) this.trailFollower?.rest();
+  }
+
+  /**
    * Has the largest kernels of a world compiled beside whatever else goes on, before one is opened
    * (`warmWorldKernels`): some drivers take ten seconds and more for each. `fresh` adds those only a
    * world that is not stored needs. Not on a phone, which has no memory for it beside a world.
@@ -286,8 +304,22 @@ export class Engine {
     const resolution = options.resolution ?? COARSE_RESOLUTION;
     this.trailFollower?.dispose();
     this.trailFollower = null;
-    const opened = await openWorld({
+    const { watch } = this;
+    watch.closed();
+    const { onTimings, switches, params } = options;
+    const opening = openWorld({
       ...options,
+      // What the GPU was asked for is told as it stands when the report is read.
+      onTimings:
+        onTimings &&
+        ((r) =>
+          onTimings({
+            title: r.title,
+            phases: r.phases,
+            get text() {
+              return `${r.text}\n\n${watch.report()}`;
+            },
+          })),
       resolution,
       globalResolution: options.globalResolution ?? DEFAULT_GLOBAL_RESOLUTION,
       gpu: this.gpu,
@@ -322,6 +354,17 @@ export class Engine {
         options.shown?.(world, shown);
       },
     });
+    // The terrain's kernels behind the build's own, which it has just asked for. A phone compiles
+    // them once the world is made, when there is room.
+    if ((switches?.alignWorkers ?? alignPoolSize()) > 2)
+      this.view.terrain.warm(this.gpu, {
+        n: Math.max(options.globalResolution ?? DEFAULT_GLOBAL_RESOLUTION, resolution),
+        radius: params.radius,
+        reliefScale: params.reliefScale,
+        forms: switches?.bigForms ?? false,
+      });
+    const opened = await opening;
+    if (opened) watch.opened();
     // The trails of earlier visits are there with the first frame.
     await (this.trailFollower as TrailFollower | null)?.ready;
     return opened;
