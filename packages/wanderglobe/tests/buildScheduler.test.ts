@@ -46,6 +46,35 @@ describe('BuildScheduler', () => {
     }
   });
 
+  it('lets items that go first use the whole budget, whatever they cost and whoever waits', () => {
+    const { s, advance } = setup(48);
+    const tiles = (first: boolean, cost = 20) => {
+      const lease = s.open('terrain');
+      let n = 0;
+      while (n < 100 && lease.next(first)) {
+        advance(cost);
+        n++;
+      }
+      lease.close();
+      return n;
+    };
+    const wait = (layer: string) => {
+      const lease = s.open(layer);
+      if (lease.next()) advance(30);
+      lease.close();
+    };
+    for (let f = 0; f < 3; f++) {
+      s.beginFrame();
+      tiles(true);
+      wait('trees');
+      wait('cover');
+    }
+    s.beginFrame();
+    expect(tiles(true)).toBe(3);
+    s.beginFrame();
+    expect(tiles(false)).toBeLessThan(3);
+  });
+
   it('allows one guaranteed item per frame across all layers, not one per layer', () => {
     const { s, run } = setup(8);
     s.beginFrame();

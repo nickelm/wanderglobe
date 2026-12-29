@@ -37,7 +37,10 @@ import {
   OBSERVER_INSET,
 } from './camera/observerCamera';
 import { ChaseCamera, PULL_INSET } from './camera/chaseCamera';
+import { MAX_TILE_LEVEL } from '../../core/tiles';
+import type { TileKey } from '../../core/tiles';
 import { LayeredGround } from '../../world/edits/ground';
+import { tileCap } from '../../world/edits/stack';
 import type { GroundColumn } from '../../world/edits/ground';
 import { ClimateTexture } from '../common/climateTexture';
 import { CloudLayer } from './clouds/cloudLayer';
@@ -54,7 +57,7 @@ import { ObjectShadow } from './lighting/objectShadow';
 import { WeatherState } from './weather/weatherState';
 import { Lightning } from './weather/lightning';
 import { Precipitation } from './weather/precipitation';
-import { TerrainRenderer } from './terrain/terrainRenderer';
+import { HURRY, NEAR, TerrainRenderer } from './terrain/terrainRenderer';
 import { MotionEstimate } from '../common/terrain/prefetch';
 import { OrbitCamera, attachOrbitInput } from '../common/orbitCamera';
 import { CityLayer } from './city/cityLayer';
@@ -119,6 +122,9 @@ export interface WorldSceneOptions {
 export function wetnessStep(effectDt: number, gameStep: number): number {
   return effectDt > 0 && gameStep > effectDt ? gameStep : effectDt;
 }
+
+/** The grass and its roots stand this near the eye at most (m). */
+const GRASS_NEAR = 100;
 
 export class WorldScene {
   /** The engine profile the view was made with (`WorldSceneOptions.profile`). */
@@ -385,10 +391,22 @@ export class WorldScene {
     this.groundCover.cityBuilt = cityBuilt;
     this.groundCover.planted = (c, reach) =>
       this.cities.enabled ? this.cities.planted(c, reach) : [];
-    this.cities.onNearPlan = () => {
-      this.forest.clear();
-      this.groundCover.clear();
-      this.grass.refresh();
+    // What grows on a settlement's ground is placed anew, and nothing else: with every plan that
+    // came, the walker's own trees went too.
+    this.cities.onNearPlan = (center, reach, since) => {
+      const stack = this.terrain.edits?.stack;
+      const R = options.radius;
+      const touched = (t: TileKey): boolean => {
+        const { c, angle } = tileCap(t);
+        return (
+          c.distanceTo(center) < angle + reach / R ||
+          (stack?.reachedSince(t, since, MAX_TILE_LEVEL) ?? false)
+        );
+      };
+      this.forest.dropWhere(touched);
+      this.groundCover.dropWhere(touched);
+      const eye = this.scratch.copy(this.lastEye).normalize();
+      if (eye.distanceTo(center) * R < reach + GRASS_NEAR) this.grass.refresh();
     };
     this.cities.onDust = () => this.groundCover.clear();
     this.grass.townGrass = (c, reach) =>
@@ -535,6 +553,50 @@ export class WorldScene {
     this.groundCover.setInfrastructure(scene);
     this.grass.setInfrastructure(scene);
     this.openings.setSites(scene?.openingSites ?? [], this.orbit.radius);
+  }
+
+  private readonly lastEye = new Vec3d();
+  private hurried = false;
+  private groundAt = -Infinity;
+
+  /**
+   * Nothing of the view is seen (it is under a cover): a frame may then build for `HURRY` times as
+   * long, and the ground takes its levels without a morph.
+   */
+  get hurry(): boolean {
+    return this.hurried;
+  }
+  set hurry(on: boolean) {
+    if (on === this.hurried) return;
+    this.hurried = on;
+    const times = (v: number) => (on ? v * HURRY : v / HURRY);
+    this.terrain.hurried = on;
+    this.builds.budgetMs = times(this.builds.budgetMs);
+    this.obstacles.perFrame = times(this.obstacles.perFrame);
+    this.cities.patchBudgetMs = times(this.cities.patchBudgetMs);
+  }
+
+  /**
+   * Whether the ground round `d` is final, where the eye is: the tiles drawn there, the settlements
+   * whose ground may reach it, and round a followed body everything it can meet.
+   */
+  standsAt(d: Readonly<Vec3d>): boolean {
+    return (
+      this.terrain.standsAt(d) &&
+      (!this.obstacles.following || !this.obstacles.enabled || this.obstacles.ready(d)) &&
+      this.cities.plannedNear(d, NEAR)
+    );
+  }
+
+  /** Whether ground round the eye is missing: what lies far off waits meanwhile. */
+  get groundMissing(): boolean {
+    const drawn = performance.now() - this.groundAt < 3000;
+    return drawn && (this.hurried || this.terrain.nearMissing);
+  }
+
+  /** Resolves when no ground round the eye is missing: for work on tiles that nobody waits for. */
+  async quiet(): Promise<void> {
+    while (this.groundMissing) await new Promise((r) => setTimeout(r, 100));
   }
 
   /**
@@ -702,6 +764,7 @@ export class WorldScene {
     }
 
     if (this.terrainReady) this.onFrame?.(o.eye);
+    this.lastEye.copy(o.eye);
     // Camera at the origin, oriented from float64 vectors.
     this.camera.position.set(0, 0, 0);
     this.camera.up.set(o.up.x, o.up.y, o.up.z);
@@ -800,6 +863,8 @@ export class WorldScene {
     if (!tiles) this.lanternLights.finish(0);
     if (tiles) {
       this.builds.beginFrame();
+      this.groundAt = performance.now();
+      this.cities.resting = this.groundMissing;
       // The interiors first: what they draw plugs the terrain's openings this frame (D-110).
       this.tunnels.update(o.eye, aboveGround);
       this.openings.update(o.eye, aboveGround);

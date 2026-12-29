@@ -175,7 +175,7 @@ export class BuildScheduler {
   }
 
   /** @internal Whether the layer may start another item now; counts it if so. */
-  admit(layer: string): boolean {
+  admit(layer: string, first = false): boolean {
     const s = this.layers.get(layer)!;
     // Held back for contenders that have not run yet this frame, each by its weight.
     let total = 0;
@@ -187,7 +187,8 @@ export class BuildScheduler {
       const cs = this.layers.get(c)!;
       if (cs.openedFrame !== this.frame) reserve += share * this.weightOf(c);
     }
-    const fits = this.spent < this.budgetMs && this.spent + s.estimate <= this.budgetMs - reserve;
+    const fits =
+      this.spent < this.budgetMs && (first || this.spent + s.estimate <= this.budgetMs - reserve);
     if (fits) {
       s.items++;
       return true;
@@ -232,12 +233,14 @@ export class BuildLease {
   /**
    * Before each item: charges the item before it, and says whether another may
    * start now. A layer that gets false stops building for this frame (it may
-   * still do work that is not building, such as placing what it has).
+   * still do work that is not building, such as placing what it has). `first` items go before every
+   * other layer's: they start as long as the budget is not spent, whatever they cost and whoever
+   * waits (the ground under a cover).
    */
-  next(): boolean {
+  next(first = false): boolean {
     this.finishItem();
     if (!this.open) return false;
-    if (!this.scheduler.admit(this.layer)) return false;
+    if (!this.scheduler.admit(this.layer, first)) return false;
     this.itemStart = this.scheduler.now();
     return true;
   }

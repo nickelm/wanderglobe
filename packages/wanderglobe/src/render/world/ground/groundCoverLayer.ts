@@ -109,6 +109,7 @@ import { sphereOutsideView } from '../../common/terrain/quadtree';
 import type { CullView } from '../../common/terrain/quadtree';
 import { WARMEST_PHASE } from '../../common/seasons';
 import type { InfraScene } from '../infra/infraScene';
+import { partTile } from '../infra/walkTiles';
 import type { WalkTiles } from '../infra/walkTiles';
 import { RAMP } from '../lighting/planetLighting';
 import type { PlanetLighting } from '../lighting/planetLighting';
@@ -1434,10 +1435,18 @@ export class GroundCoverLayer {
 
   /** Drops the chunks of the tiles a walk added to the world reaches; they are placed anew. */
   dropNear(walks: WalkTiles): void {
-    for (const key of this.building.keys())
-      if (walks.touchesKey(key, COVER_SPLIT)) this.building.delete(key);
+    this.drop((key) => walks.touchesKey(key, COVER_SPLIT));
+  }
+
+  /** Drops the chunks whose tiles `touched` names (a settlement's plan, its ground). */
+  dropWhere(touched: (part: TileKey) => boolean): void {
+    this.drop((key) => touched(partTile(key, COVER_SPLIT)));
+  }
+
+  private drop(touched: (key: string) => boolean): void {
+    for (const key of this.building.keys()) if (touched(key)) this.building.delete(key);
     for (const key of this.chunks.keys())
-      if (walks.touchesKey(key, COVER_SPLIT)) {
+      if (touched(key)) {
         this.chunks.delete(key);
         this.dirty = true;
       }

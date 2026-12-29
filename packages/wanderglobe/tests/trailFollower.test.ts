@@ -12,7 +12,11 @@ import { at, R } from './madeWorld';
 
 const trail = (peak: number, under = 0) => ({ peak, under }) as LaidTrail;
 
-function stage(workers = 1, stored: LaidTrail[] = []) {
+function stage(
+  workers = 1,
+  stored: LaidTrail[] = [],
+  more: Partial<ConstructorParameters<typeof TrailFollower>[3]> = {},
+) {
   const asked: Vec3d[] = [];
   const laid: LaidTrail[] = [];
   const told: ((t: LaidTrail) => void)[] = [];
@@ -39,6 +43,7 @@ function stage(workers = 1, stored: LaidTrail[] = []) {
   const f = new TrailFollower(view, map, layer as unknown as PeakTrailLayer, {
     radius: R,
     behindWalk: workers,
+    ...more,
   });
   return {
     f,
@@ -130,6 +135,43 @@ describe('the trails as the player goes about', () => {
     const computer = stage(1);
     computer.stand(0);
     expect(computer.layer.pace).toBe(1);
+  });
+
+  it('wait under a cover for the ground a body stands on, and nothing is laid behind it', () => {
+    let now = 0;
+    const stands = { yes: false };
+    const covers: (string | null)[] = [];
+    const s = stage(2, [], {
+      now: () => now,
+      cover: (line) => covers.push(line),
+    });
+    Object.assign(s.view, { cameraMode: 'chase', standsAt: () => stands.yes });
+    s.stand(0);
+    expect(covers).toEqual(['Laying the ground…']);
+    expect(s.view.hurry).toBe(true);
+    expect(s.layer.pace).toBe(0);
+    for (let i = 0; i < 20; i++) s.stand(0);
+    expect(covers).toHaveLength(1);
+    stands.yes = true;
+    s.stand(0);
+    expect(covers).toEqual(['Laying the ground…', null]);
+    expect(s.view.hurry).toBe(false);
+    s.stand(0);
+    expect(s.layer.pace).toBe(2);
+    // Ground refined later, as the player walks, brings no cover back.
+    stands.yes = false;
+    for (let x = 0; x < 3000; x += 100) s.stand(x);
+    expect(covers).toHaveLength(2);
+    // Ground that never comes does not hold the player for good.
+    s.stand(9000);
+    expect(covers).toHaveLength(3);
+    now += 46_000;
+    for (let i = 0; i < 6; i++) s.stand(9000);
+    expect(covers.at(-1)).toBeNull();
+    // A free camera waits for no ground.
+    Object.assign(s.view, { cameraMode: 'free' });
+    s.stand(20_000);
+    expect(covers).toHaveLength(4);
   });
 
   it('end with their world', () => {

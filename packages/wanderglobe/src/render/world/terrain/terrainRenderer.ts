@@ -125,7 +125,7 @@ import type { TerrainEdits } from '../../../world/edits';
 import { habitabilityAt, HabitabilityTexture } from '../../common/habitabilityTexture';
 import { srgbToLinear } from '../../common/palette';
 import { localFrame } from '../../../world/edits/frame';
-import { EDIT_MIN_LEVEL, STACK_INDEX_LEVEL } from '../../../world/edits/stack';
+import { EDIT_MIN_LEVEL, STACK_INDEX_LEVEL, tileCap } from '../../../world/edits/stack';
 import { CityGround } from '../city/cityGround';
 import {
   LightShading,
@@ -210,7 +210,7 @@ import { PaintedGround } from './paintedGround';
 import { sagaStudy } from '../sagaStudy';
 import type { TownSurface } from '../city/cityGround';
 import { LodCut, MORPH_RATE } from '../../common/terrain/lodCut';
-import type { CutLeaf } from '../../common/terrain/lodCut';
+import type { CutLeaf, CutResult } from '../../common/terrain/lodCut';
 import {
   CUT_VERTEX_WORDS,
   CUT_VERTICES,
@@ -480,6 +480,15 @@ export const PREPASS_PUSH = 1e-5;
 export const MOUTH_BACK: [number, number, number] = [0.14, 0.11, 0.08];
 /** And as a share of the vertex's distance from its tile's origin: float32 rounding there. */
 export const PREPASS_ROUNDING = 1e-5;
+/** The ground round the walker that must stand still (m). */
+export const NEAR = 300;
+/** Frames without a change after which it does. */
+const STILL = 3;
+/** How many times its budgets a frame may spend while nothing of it is seen (`hurried`). */
+export const HURRY = 6;
+/** The data under the eye: asked for below this height (m), before anything the view wants. */
+const UNDER = { height: 20_000, priority: 1e5 } as const;
+
 /**
  * The pre-pass's depth bias by the triangle's depth slope (WebGPU's `depthBiasSlopeScale`, in
  * pixels' worth of the slope), and its constant bias in the depth format's steps. The push
@@ -766,6 +775,17 @@ export class TerrainRenderer {
    * value); a headless render, which waits for every tile anyway, sets Infinity.
    */
   streamBudget = 5;
+  /**
+   * Nothing drawn is seen (`WorldScene.hurry`): the tiles change at once instead of morphing, and a
+   * frame builds streams for longer.
+   */
+  hurried = false;
+  /** Whether a tile round the eye is missing, or drawn on ground that is no more (as of the last frame). */
+  nearMissing = false;
+  /** The frames since the tiles drawn round the eye last changed, and where the eye stood (unit). */
+  private nearStill = 0;
+  private nearDrawn = '';
+  private readonly nearAt = new Vec3d();
   /** The synthesis batch in flight. */
   private readonly inFlight = new Set<string>();
   private busy = false;
@@ -931,7 +951,7 @@ export class TerrainRenderer {
       .slice(0, BATCH);
     // Over new land the plan's streams come first, a few milliseconds a frame: a tile that lacks
     // some waits and is asked for again.
-    const until = performance.now() + this.streamBudget;
+    const until = performance.now() + this.streamBudget * (this.hurried ? HURRY : 1);
     const ready = batch.filter((e) => w.synth.prepare(e.key, until));
     const pool = this.pool;
     const samplePool = this.samplePool;
@@ -1076,7 +1096,7 @@ export class TerrainRenderer {
       if (this.fresh.has(key)) continue;
       left++;
       if (!this.canBuild(tile)) this.requestData(tile, 2 * this.lod.sseThreshold);
-      else if (lease.next() && this.buildSlot(tile, c, true)) left--;
+      else if (lease.next(this.hurried) && this.buildSlot(tile, c, true)) left--;
     }
     // A pool without room for both: what is ready goes in now, seams and all.
     if (left > 0 && c.free.length > 0) return;
@@ -3947,6 +3967,57 @@ export class TerrainRenderer {
     return k;
   }
 
+  /**
+   * Asks for the data of every level over the ground under the eye at once, before all else in view:
+   * the cut comes to a level only once the one above it is drawn, so that a new place took a round
+   * trip to the GPU a level.
+   */
+  private requestUnder(v: LodView): void {
+    const at = v.eye.clone().normalize();
+    if (v.eye.length() - v.radius > UNDER.height) return;
+    for (let level = 1; level <= MAX_BAKED_LEVEL; level++) {
+      const under = tileForDirection(at, level);
+      // The four of a parent come together: it splits once all are there.
+      for (let k = 0; k < 4; k++) {
+        const t = tileKey(under.face, level, (under.x & ~1) + (k & 1), (under.y & ~1) + (k >> 1));
+        if (!this.slots.has(t) && !this.canBuild(t)) this.requestData(t, UNDER.priority - level);
+      }
+    }
+  }
+
+  /** Notes how the ground within `NEAR` of the eye stands after the frame's cut. */
+  private watchNear(v: LodView, r: CutResult): void {
+    const at = v.eye.clone().normalize();
+    const near = (t: TileKey): boolean => {
+      const { c, angle } = tileCap(t);
+      return c.distanceTo(at) < angle + NEAR / v.radius;
+    };
+    this.nearMissing =
+      r.wanted.some((w) => near(w.tile) && !this.slots.has(w.tile)) ||
+      (this.refreshing && [...this.slots.values()].some((s) => s.value.stale && near(s.tile)));
+    const drawn = r.draw
+      .filter((l) => near(l.tile))
+      .map((l) => `${tileKeyString(l.tile)} ${this.slots.peek(l.tile)?.slot} ${l.morph.toFixed(2)}`)
+      .sort()
+      .join();
+    const waits = this.nearMissing || r.waiting.some(near);
+    this.nearStill = drawn === this.nearDrawn && !waits ? this.nearStill + 1 : 0;
+    this.nearDrawn = drawn;
+    this.nearAt.copy(at);
+  }
+
+  /**
+   * Whether the ground drawn within `NEAR` of `d`, where the eye stood last frame, is what stays there: every
+   * tile in at the level the view asks for, none on its way to new ground, and none changed for a
+   * few frames.
+   */
+  standsAt(d: Readonly<Vec3d>): boolean {
+    const w = this.world;
+    if (!w || !this.data.peek(tileForDirection(d, MAX_BAKED_LEVEL))) return false;
+    if (!this.cut) return true;
+    return this.nearAt.distanceTo(d) * w.radius < NEAR && this.nearStill >= STILL;
+  }
+
   /** The frame for the CDLOD cut: select, build slots, request data, write the instances. */
   private updateCut(view: TerrainView, v: LodView, c: CutState): void {
     this.slots.beginFrame();
@@ -3960,15 +4031,18 @@ export class TerrainRenderer {
     this.lodCut.rate = this.geomorph ? MORPH_RATE : Infinity;
     const lod =
       this.fit > 1 ? { ...this.lod, sseThreshold: this.lod.sseThreshold * this.fit } : this.lod;
-    const r = this.lodCut.update(v, lod, ready, view.dt ?? 0, heightRange, nodeError);
+    // Under a cover the view is a still one: it goes as far as its tiles allow in one frame.
+    const dt = this.hurried ? 0 : (view.dt ?? 0);
+    const r = this.lodCut.update(v, lod, ready, dt, heightRange, nodeError);
     // Build wanted slots whose data is cached, best first, within the frame's build budget.
     const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'terrain');
     let waiting = 0;
     this.refreshSlots(lease, c);
+    this.requestUnder(v);
     for (const w of [...r.wanted].sort((a, b) => b.priority - a.priority)) {
       if (this.slots.has(w.tile) || this.fresh.has(tileKeyString(w.tile))) continue;
       if (this.canBuild(w.tile)) {
-        if (lease.next()) this.buildSlot(w.tile, c, this.waitsForFresh(w.tile));
+        if (lease.next(this.hurried)) this.buildSlot(w.tile, c, this.waitsForFresh(w.tile));
       } else {
         this.requestData(w.tile, w.priority);
         waiting++;
@@ -3976,6 +4050,7 @@ export class TerrainRenderer {
     }
     this.renew(r.keep, ready, lease, (t) => this.buildSlot(t, c));
     lease.close();
+    this.watchNear(v, r);
     this.requestPrefetch(v, view.velocity ?? null, heightRange);
     for (const k of r.keep) this.slots.get(k);
     if (this.pools.terrainYields || this.world?.synth.bigForms) {
