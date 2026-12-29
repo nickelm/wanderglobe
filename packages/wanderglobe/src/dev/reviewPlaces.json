@@ -6,7 +6,7 @@
       "package": "WP-2.162",
       "date": "2026-12-29",
       "name": "higher waves: the swell on the open sea",
-      "look": "Long smooth waves in groups, 1 to 1.5 m high in calm air and about 3 m in a strong wind. Choose the weather Storm: they should grow in about ten seconds without a jump. Then swim: the figure and the camera ride them. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "look": "Long smooth waves in groups, about 2 m high in calm air and 5 m in a strong wind; crests break the horizon's line. Choose the weather Storm: they should grow in about ten seconds without a jump. Then swim: the figure and the camera ride them. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
       "cam": "29.416000,-155.240000,6.00,52.50,-4.00,60.0",
       "view": "cam",
       "clock": {
@@ -20,7 +20,21 @@
       "package": "WP-2.162",
       "date": "2026-12-29",
       "name": "higher waves: rows on an open beach",
-      "look": "Rows of 1 to 2 m by the wind rise 80 to 170 m out, turn steep and break white. Look for a clipped edge where they run up the sand, and for whether the rhythm feels right. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "look": "Rows of 1 to 3 m by the wind rise up to 235 m out as steep green walls and break white. Look for a clipped edge where they run up the sand, and for whether the rhythm feels right. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "cam": "29.205998,-155.554338,6.00,52.50,-8.00,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 145,
+        "hour": 15
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-29",
+      "name": "legs seen through the water",
+      "look": "Walk here, then wade into the shallows with the character: the legs should show through the water, tinted, and fade as it gets deeper. Look for a jump where they cross the surface, and for a hitch at the first step in. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
       "cam": "29.205998,-155.554338,6.00,52.50,-8.00,60.0",
       "view": "cam",
       "clock": {

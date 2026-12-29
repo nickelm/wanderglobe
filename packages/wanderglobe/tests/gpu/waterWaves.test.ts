@@ -244,7 +244,7 @@ describe.skipIf(!gpu)('waves, ripples and the mirror (TSL on Dawn)', () => {
         ),
         vec3(
           swellSlopeNode(st, float(23) as F, float(0.01) as F)
-            .xy.mul(5)
+            .xy.mul(2.5)
             .add(0.5),
           0,
         ),
@@ -267,8 +267,8 @@ describe.skipIf(!gpu)('waves, ripples and the mirror (TSL on Dawn)', () => {
         [a[3 * c]!, swellAt(400 + e, 900, 23, 3 * e) / (2 * SWELL_HEIGHT)],
         [a[3 * c + 1]!, swellStrength(e / 100, e / 15) / 3],
         [a[3 * c + 2]!, swellShare(e / 25, e)],
-        [a[low]!, (at(0.5, 0) - at(-0.5, 0)) * 5 + 0.5],
-        [a[low + 1]!, (at(0, 0.5) - at(0, -0.5)) * 5 + 0.5],
+        [a[low]!, (at(0.5, 0) - at(-0.5, 0)) * 2.5 + 0.5],
+        [a[low + 1]!, (at(0, 0.5) - at(0, -0.5)) * 2.5 + 0.5],
       ] as const;
       want.forEach(([got, v], k) => expect(Math.abs(got - encode(v)), `${c} ${k}`).toBeLessThan(3));
     }

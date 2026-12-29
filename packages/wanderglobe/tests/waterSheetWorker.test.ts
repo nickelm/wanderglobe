@@ -357,6 +357,7 @@ describe('the layer with a worker', () => {
     };
     const view = {
       scene: new Scene(),
+      entities: { eachNear: () => {} },
       camera: new PerspectiveCamera(),
       lighting,
       climate: new ClimateTexture(),

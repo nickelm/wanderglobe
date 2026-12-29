@@ -3,7 +3,7 @@
  * cell, and how strong the sea's waves run there.
  *
  * - **Distance** (`shoreFields`, in the sheet's worker). The cells know the shore only 12 cells off,
- *   18 m near the eye, and the waves roll in from 175 m. So it is measured again on a lattice of its
+ *   18 m near the eye, and the waves roll in from 235 m. So it is measured again on a lattice of its
  *   own, 12 m wide and the same for tiles of every level, from the terrain's data: once for the sea
  *   at low water, at its mean and at high water. Between the three the tide moves it evenly, so the
  *   waves come in with the tide's own shoreline.
@@ -22,7 +22,7 @@ export const SHORE_FIELD = {
   level: 9,
   cells: 128,
   /** The distance is known this many steps from the shore, and held there. */
-  reach: 15,
+  reach: 20,
   /** The coarsest tiles that have waves; from farther they are smaller than a pixel. */
   coarsest: 9,
 };

@@ -3,6 +3,7 @@ import { cubeFaceUvToDirection } from '../src/core/coords';
 import { Vec3d } from '../src/core/vec3d';
 import {
   BREAKERS,
+  rowFront,
   ROW_BENDS,
   ROW_LOBES,
   ROW_STRETCHES,
@@ -68,13 +69,41 @@ describe('rows of waves on a shore', () => {
   });
 
   it('have no height where one row ends and the next begins, and one crest between', () => {
-    for (const front of [BREAKERS.front[0], BREAKERS.front[1], BREAKERS.meshFront]) {
+    const { crest } = BREAKERS;
+    for (const front of [0.1, 0.2, BREAKERS.frontMost]) {
       expect(rowShape(0, front)).toBe(0);
       expect(rowShape(1, front)).toBe(0);
-      expect(rowShape(front, front)).toBe(1);
-      for (let u = 0.01; u < 1; u += 0.01)
-        expect(rowShape(u, front) > rowShape(u - 0.01, front)).toBe(u <= front + 1e-9);
+      expect(rowShape(crest, front)).toBe(1);
+      for (let u = 0.01; u < 1; u += 0.01) {
+        const rise = rowShape(u, front) - rowShape(u - 0.01, front);
+        if (u <= crest - front) expect(rise).toBe(0);
+        else expect(rise > 0).toBe(u <= crest + 1e-9);
+      }
     }
+    expect(BREAKERS.frontMost).toBeLessThan(crest);
+  });
+
+  it('stand up as a person on the beach sees them', () => {
+    // A beach that falls 1 in 30, from 70 m: over a person's eye on a bare coast in a storm.
+    const highest = (wind: number) => {
+      let most = 0;
+      for (let row = 0; row < 40; row++)
+        for (let x = 30; x < 110; x += 5)
+          most = Math.max(
+            most,
+            rowIn(rowHeight(3, wind) * rowStrength(row, 100, 200), x / 30, x).height,
+          );
+      return most;
+    };
+    expect(highest(14)).toBeGreaterThan(2.2);
+    expect(highest(14)).toBeLessThanOrEqual(BREAKERS.most);
+    expect(highest(2)).toBeGreaterThan(1.1);
+    expect(highest(2)).toBeLessThan(1.7);
+    // The front is a wall, not a ramp: at its middle steeper than 1 in 3, and gentler from afar.
+    const wide = (away: number) =>
+      rowFront(2, 60, away) * (BREAKERS.length[0] + 60 * BREAKERS.length[1]);
+    expect((1.5 * 2) / wide(60)).toBeGreaterThan(1 / 3);
+    expect(wide(400)).toBeGreaterThan(1.5 * wide(60));
   });
 
   it('are stronger on an open coast and in a wind, and break in shallow water only', () => {
@@ -82,7 +111,11 @@ describe('rows of waves on a shore', () => {
     expect(rowHeight(3, 15)).toBeGreaterThan(rowHeight(3, 0));
     expect(rowHeight(9, 20)).toBe(BREAKERS.most);
     expect(rowIn(0.6, 3, 20).broken).toBe(0);
-    expect(rowIn(0.6, 0.5, 8).broken).toBe(1);
+    expect(rowIn(1.2, 0.5, 8).broken).toBe(1);
+    expect(rowIn(0.6, 3, 20).spilling).toBe(0);
+    // The crest spills first, while the front is still clear.
+    expect(rowIn(1.5, 2, 60).spilling).toBeGreaterThan(0.9);
+    expect(rowIn(1.5, 2, 60).broken).toBe(0);
     // Never higher than the water carries, and none far out.
     expect(rowIn(0.6, 0.2, 3).height).toBeCloseTo(0.2 * BREAKERS.limit, 9);
     expect(rowIn(0.6, 5, BREAKERS.far[0] + 1).height).toBe(0);
@@ -292,14 +325,14 @@ describe('what floats on the drawn waves', () => {
     let [lo, hi, was] = [Infinity, -Infinity, at(0, 0)!];
     for (let t = 0.05; t < 60; t += 0.05) {
       const h = at(0, t)!;
-      expect(Math.abs(h - was)).toBeLessThan(0.1);
+      expect(Math.abs(h - was)).toBeLessThan(0.25);
       was = h;
       lo = Math.min(lo, h);
       hi = Math.max(hi, h);
     }
     expect(lo).toBeGreaterThanOrEqual(0);
-    expect(hi - lo).toBeGreaterThan(2.4);
-    expect(hi - lo).toBeLessThan(4.2);
+    expect(hi - lo).toBeGreaterThan(3.5);
+    expect(hi - lo).toBeLessThan(7.5);
   });
 
   it('has none in sheltered water, nor with the waves off, nor off the sheet', () => {
