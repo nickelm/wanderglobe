@@ -26,7 +26,6 @@ const LEANINGS: Record<Way, Partial<Traits>> = {
   wood: { insularity: 0.2, piety: 0.2, openness: -0.05 },
   bank: { insularity: 0.1, trade: 0.15, martial: -0.25 },
   stone: { insularity: 0.2, martial: 0.1, zeal: -0.15 },
-  dry: { trade: 0.3, openness: 0.05, martial: 0.05 },
 };
 
 export function makeTraits(sim: Sim, r: Rng, people: PeopleKind, home: number): Traits {
@@ -298,9 +297,11 @@ const MOTIF_OF_PEOPLE: Partial<Record<Way, string>> = {
   wood: 'stars among branches',
   bank: 'small lanterns',
   stone: 'standing stones',
-  dry: 'eight-pointed stars',
 };
-const MOTIF_OF_RACE: Partial<Record<PeopleKind, string>> = { trolls: 'knotted tails' };
+const MOTIF_OF_RACE: Partial<Record<PeopleKind, string>> = {
+  trolls: 'knotted tails',
+  frostalver: 'stars of frost',
+};
 
 export function motifsOf(
   sim: Sim,
@@ -372,7 +373,7 @@ export function buildingOf(sim: Sim, r: Rng, home: number, people: PeopleKind): 
     ['long halls of timber on stone footings', 0.5 + 2 * s.forest[home]],
     ['tower houses round a yard', 0.5 + 1.5 * land.ruggedness(home)],
     ['round houses under turf', s.temperature[home] < 6 ? 2 : 0.3],
-    ['flat-roofed houses round a shaded court', (s.moisture[home] < 0.35 ? 2.5 : 0.2) + own('dry')],
+    ['flat-roofed houses round a shaded court', s.moisture[home] < 0.35 ? 2.5 : 0.2],
     ['houses on stilts, joined by boardwalks', land.biome[home] === 'wetland' ? 3 : 0.1],
     ['terraces with stairs between them', s.relief[home] > 40 ? 1.5 : 0.1],
     ['gabled houses along one straight street', 1],

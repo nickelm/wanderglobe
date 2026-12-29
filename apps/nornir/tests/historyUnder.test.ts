@@ -109,7 +109,7 @@ describe('peoples under the ground in a history of seed 1983', () => {
     record = simulateHistory(snapshot);
   }, 120_000);
 
-  it('has all twelve races, and those who dig live below', () => {
+  it('has all thirteen races, and those who dig live below', () => {
     const s = statsOf(record, snapshot);
     for (const kind of PEOPLES) expect(s.kinds[kind], kind).toBeGreaterThan(0.002);
     // Dvärgar by those counted in halls that have a name.

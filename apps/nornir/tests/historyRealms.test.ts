@@ -48,16 +48,16 @@ describe('the three realms (P-073)', () => {
     }
   });
 
-  it('have four native races each, one of them farmers, and share none', () => {
+  it('have native races of their own, each with its way of life and one of them farmers', () => {
     for (const k of PEOPLES) expect(wayOf(k)).toBe(KINDS[k].way);
     const all = BASES.flatMap((b) => [...kindsOf(b)]);
     expect(new Set(all).size).toBe(all.length);
     expect(all.sort()).toEqual([...PEOPLES].sort());
     for (const base of BASES) {
       const ways = kindsOf(base).map(wayOf);
-      expect(ways).toHaveLength(4);
+      expect(ways).toHaveLength(base === 'norse' ? 5 : 4);
       expect(ways[0]).toBe('field');
-      expect(new Set(ways).size).toBe(4);
+      expect(new Set(ways).size).toBe(ways.length);
     }
   });
 

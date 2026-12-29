@@ -17,27 +17,17 @@ WP-3.10 gave each realm up to five kinds of people, one for each way of life, ch
 
 ## The races
 
-| Way of life           | Norse     | Celtic   | English                           |
-| --------------------- | --------- | -------- | --------------------------------- |
-| Farms                 | människor | humans   | **landfolk**, for the Britons     |
-| High and stony land   | trolls    | firbolgs | **fellfolk**, for the Highlanders |
-| Woods                 | none      | elves    | **wealdings**, for the Avalonians |
-| Banks and mounds      | kobolds   | lurikeen | none                              |
-| Halls in the mountain | dvärgar   | none     | none                              |
-| Dry country           | none      | none     | **sandfarers**, for the Saracens  |
+| Way of life           | Norse      | Celtic   | English     |
+| --------------------- | ---------- | -------- | ----------- |
+| Farms                 | människor  | humans   | britons     |
+| High and stony land   | trolls     | firbolgs | highlanders |
+| Woods                 | frostalver | elves    | avalonians  |
+| Banks and mounds      | kobolds    | lurikeen | inconnu     |
+| Halls in the mountain | dvärgar    | none     | none        |
 
-Alver leave the north, so that elves are at home in one place, and kobolds take the place of vättar.
+Kobolds take the place of vättar and frostalver that of alver. The table is Niklas's of 2026-12-29 (see the decision); where it is silent, the races of OpenDAoC decide.
 
-### Names for the English four
-
-The four original names together point at one game, and D-1378 asks for names of our own. _Saracen_ is also a medieval European word for Arabs and Muslims, and the rules exclude real peoples. The names in the code stand until Niklas chooses:
-
-| Role       | In the code | Why                                                                  | Alternatives        |
-| ---------- | ----------- | -------------------------------------------------------------------- | ------------------- |
-| Briton     | landfolk    | The people of the plowed land; WP-3.10 had the name already          | shiremen, plowfolk  |
-| Highlander | fellfolk    | A fell is a high moor in northern English                            | craigfolk, tarnfolk |
-| Avalonian  | wealdings   | The weald is the old wood; a slender, learned people among the trees | holtfolk, islefolk  |
-| Saracen    | sandfarers  | They crossed dry land by the stars, and trade is in their blood      | dunefolk, sunwards  |
+**Saracens are left out.** Niklas left it open. The other names on the list belong to folklore or to peoples of Britain. _Saracen_ was a medieval European word for Arabs and Muslims, and it would make living people one of the game's fantasy races. The English realm has four races without them. Bringing them back takes a row in the table and a way of life for dry country.
 
 ## Options for how races and realms belong together
 
@@ -60,4 +50,8 @@ _Done when:_ on worlds 1 to 20, everything WP-3.10 asked still holds; at least h
 
 ## Decision
 
-Niklas, 2026-12-29, asked whether to rebuild with these races and option C, without alver, with kobolds for vättar, and with new names proposed for the four English races: "please go ahead." The four names wait for him.
+Niklas, 2026-12-29, first asked whether to rebuild with option C, without alver and with kobolds for vättar: "please go ahead." Later the same day, on the names and the empty places in the table:
+
+> And yes, language goes to the hero and your three levels of language proficiency sounds good. Norse elves are frostalves (frostande). Look at OpenDAoC when in doubt. English small people; hmm, inconnu then. Dwarves only in Mid. Kobolds replace vättar. Saracen should be fine? Or do we just drop it since we have svalonians and inconnu. We may as well go with the original names.
+
+I read "Dwarves only in Mid" as the table's: dvärgar are native to the north alone, and spread from there like any race by option C.

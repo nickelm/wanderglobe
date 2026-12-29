@@ -39,7 +39,7 @@ export const PEOPLE_TUNING = {
   /** Homelands a realm has at least, and peoples of neutral lands. */
   least: 5,
   /** How gladly people settle in another realm's cradle, against their own, and learn a stranger's speech in theirs. */
-  foreign: 0.36,
+  foreign: 0.28,
   keeps: 0.2,
   /** Years after which a clan in another realm's country has its speech, and the fewest who are a clan. */
   roots: 240,
@@ -84,7 +84,7 @@ export const PEOPLE_TUNING = {
   ships: 0.35,
   voyages: 0.06,
   voyage: 3500,
-  landings: 3,
+  landings: 5,
   /** Years after which empty houses are roofed again, if what emptied them was not the ground. */
   haunted: 350,
   /** What a court draws of its realm's people, a port of the trade that lands there, and the most. */
@@ -173,7 +173,10 @@ export function foundPeoples(sim: Sim, homes: Homes): void {
     for (const j of [...beside]) for (const w of ground.ways[j]) if (!w.bySea) beside.add(w.to);
     let room = 0;
     for (const j of beside) if (j !== i && cradles.at[j] === cradles.at[i] && under.suits(j, kind)) room++; // prettier-ignore
-    const fit = fits[i][wayOf(kind)];
+    // Frostalver look for the cold woods, where the others are fewer.
+    const frost =
+      kind === 'frostalver' ? 0.4 + 1.1 * ramp(land.s.regions.temperature[i], 8, -4) : 1;
+    const fit = frost * fits[i][wayOf(kind)];
     // On an islet of one district somebody lives all the same.
     return feeds * fit * fit * (0.02 + 0.98 * ramp(room, 1, 9));
   };
@@ -282,7 +285,6 @@ function suits(sim: Sim, home: number): Record<Way, number> {
     // Farmland with banks to dig under, and no mountain.
     bank: 0.3 + 1.6 * ramp(s.habitability[home], 0.1, 0.4) * (1 - rugged),
     stone: 0.3 + 1.2 * ramp(s.temperature[home], 4, -6) + 0.8 * rugged,
-    dry: 0.3 + 1.6 * ramp(s.moisture[home], 0.5, 0.15) + 0.8 * ramp(s.temperature[home], 12, 24),
   };
 }
 
@@ -364,10 +366,6 @@ const ARRIVALS: [(sim: Sim, i: number, kind: PeopleKind) => boolean, string][] =
     'had sat out the dark under the hills with their seed corn, and opened their doors again in',
   ],
   [
-    (_, __, kind) => wayOf(kind) === 'dry',
-    'had crossed the dry lands by the stars while the dark lasted, and lit their fires in',
-  ],
-  [
     (sim, i) => sim.land.cavesIn[i].length > 0,
     'had sat out the dark in caves, and lit their first fires under the sky in',
   ],
@@ -392,7 +390,7 @@ const ARRIVALS: [(sim: Sim, i: number, kind: PeopleKind) => boolean, string][] =
 ];
 
 /** How many of them are one kind's own. */
-const OWN_ARRIVALS = 3;
+const OWN_ARRIVALS = 2;
 
 /** The founding peoples step out of the dark after the sundering. */
 export function settleHomelands(sim: Sim, sundering: number): void {

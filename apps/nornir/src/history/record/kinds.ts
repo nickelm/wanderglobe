@@ -12,24 +12,24 @@ import type { PaletteId } from '../../naming/types';
 export const BASES = ['norse', 'celtic', 'english'] as const;
 export type Base = (typeof BASES)[number];
 
-/** How a race lives: farmers, diggers in the mountain, folk of the woods, of banks and hills, of high and stony land, and of dry country. */
-export type Way = 'field' | 'hall' | 'wood' | 'bank' | 'stone' | 'dry';
+/** How a race lives: farmers, diggers in the mountain, folk of the woods, of banks and hills, and of high and stony land. */
+export type Way = 'field' | 'hall' | 'wood' | 'bank' | 'stone';
 
 export const KINDS = {
   människor: { way: 'field' },
   dvärgar: { way: 'hall' },
   kobolds: { way: 'bank' },
   trolls: { way: 'stone' },
+  frostalver: { way: 'wood' },
   /** Also whoever lives in neutral lands, whose own beings wait for P-055. */
   humans: { way: 'field' },
   firbolgs: { way: 'stone' },
   elves: { way: 'wood' },
   lurikeen: { way: 'bank' },
-  // The south's names are ours, for the roles of Britons, Highlanders, Avalonians and Saracens.
-  landfolk: { way: 'field' },
-  fellfolk: { way: 'stone' },
-  wealdings: { way: 'wood' },
-  sandfarers: { way: 'dry' },
+  britons: { way: 'field' },
+  highlanders: { way: 'stone' },
+  avalonians: { way: 'wood' },
+  inconnu: { way: 'bank' },
 } as const satisfies Record<string, { way: Way }>;
 
 export type PeopleKind = keyof typeof KINDS;
@@ -38,9 +38,9 @@ export const wayOf = (kind: PeopleKind): Way => KINDS[kind].way;
 
 /** The races that begin in each realm's cradle, the farmers first. */
 const NATIVE: Readonly<Record<Base, readonly PeopleKind[]>> = {
-  norse: ['människor', 'dvärgar', 'kobolds', 'trolls'],
+  norse: ['människor', 'dvärgar', 'kobolds', 'trolls', 'frostalver'],
   celtic: ['humans', 'firbolgs', 'elves', 'lurikeen'],
-  english: ['landfolk', 'fellfolk', 'wealdings', 'sandfarers'],
+  english: ['britons', 'highlanders', 'avalonians', 'inconnu'],
 };
 /** The races native to a realm, or to neutral lands. */
 export const kindsOf = (base: Base | null): readonly PeopleKind[] =>

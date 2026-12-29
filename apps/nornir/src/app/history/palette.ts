@@ -210,8 +210,11 @@ export function schoolFill(
   return fromLab(mix(wild, c, first[1]));
 }
 /** The land of the tribes, whom no faction has: one gray. */
-/** Steps of lightness of a realm's four races, those who farm first. */
-const RACE_STEPS = { light: [0.86, 0.72, 0.6, 0.47], dark: [0.72, 0.59, 0.47, 0.35] } as const;
+/** Steps of lightness of a realm's races, those who farm first. */
+const RACE_STEPS = {
+  light: [0.86, 0.72, 0.6, 0.47, 0.36],
+  dark: [0.72, 0.59, 0.47, 0.35, 0.26],
+} as const;
 const RACE_HUES: Record<Base, readonly [hue: number, turn: number]> = {
   norse: [235, 14],
   celtic: [145, 14],

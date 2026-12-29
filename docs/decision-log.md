@@ -8681,11 +8681,11 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 ### D-1415 · 2026-12-29 · holds · The races of the three realms
 
-**Decision** (Niklas, 2026-12-29; P-075). Norse: människor, trolls, kobolds, dvärgar. Celtic: humans, firbolgs, elves, lurikeen. English: four races in the roles of Britons, Highlanders, Avalonians and Saracens. Alver leave the north and kobolds take the place of vättar, which amends D-916 for the history. The foes of the proving ground and the character creator keep the older peoples until the game track takes this up.
+**Decision** (Niklas, 2026-12-29; P-075). Norse: människor, trolls, kobolds, dvärgar, frostalver. Celtic: humans, firbolgs, elves, lurikeen. English: britons, highlanders, avalonians, inconnu. Dvärgar are native to the north alone. Kobolds take the place of vättar, which amends D-916 for the history. Where a question about a race is open, OpenDAoC is the reference. The foes of the proving ground and the character creator keep the older peoples until the game track takes this up.
 
-### D-1416 · 2026-12-29 · open · Names of the English races
+### D-1416 · 2026-12-29 · holds · Races keep the original game's names, without Saracens
 
-**Question** (WP-3.11). What are the four English races called? D-1378 asks for names of our own, and _Saracen_ named real peoples. **Today** the code says landfolk, fellfolk, wealdings and sandfarers. **Recommendation.** Keep these four; P-075 has alternatives. A name is one word in `record/kinds.ts`, but a change of it bumps the history's version.
+**Decision** (Niklas, 2026-12-29). "We may as well go with the original names." It makes an exception to D-1378 for races. On Saracens Niklas left the choice open. They are left out, since the word named Arabs and Muslims in medieval Europe, and the project uses no real peoples of that kind; Niklas can bring them back.
 
 ### D-1417 · 2026-12-29 · holds · A race begins at home and history spreads it
 
@@ -8698,3 +8698,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 ### D-1419 · 2026-12-29 · holds · Peoples beyond a wide water join a realm short of people
 
 **Decision** (WP-3.11). Where a wide water parts a realm's own peoples and the realm has less than its share of the world, the nearest of those beyond join it, as many as leave four fifths of it in one piece. World 5 needed this: its English realm had 18% of the people, with 9% more across the sea.
+
+### D-1420 · 2026-12-29 · holds · The hero knows a language, in three steps
+
+**Decision** (Niklas, 2026-12-29; P-071). A language belongs to the hero who learned it, so taking over another hero changes what the player can read. Knowledge has three steps: none, some and fluent. What the kinds of beings are called in English is still open.
