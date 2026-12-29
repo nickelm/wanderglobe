@@ -1116,7 +1116,7 @@ async function main(): Promise<void> {
   let creatorOpen = false;
   const changeCharacter = async (accept: string): Promise<'taken' | 'back' | 'failed'> => {
     if (creatorOpen || buildScreen.active) return 'back';
-    creatorOpen = true;
+    creatorOpen = engine.resting = true;
     const listening = input.enabled;
     // A key held down now is let go in the creator, where the input layer does not hear it.
     input.releaseAll();
@@ -1135,7 +1135,7 @@ async function main(): Promise<void> {
       notify('The character creator did not open (see the console).');
       return 'failed';
     } finally {
-      creatorOpen = false;
+      creatorOpen = engine.resting = false;
       input.enabled = listening;
     }
   };
@@ -2448,7 +2448,8 @@ async function main(): Promise<void> {
         );
       }
       // Under the cover, while the paths of the place are laid, the character stands (WP-2.174b).
-      if (walk.waiting(walker, now / 1000) || engine.trailFollower?.covered) {
+      const covered = engine.trailFollower?.covered ?? false;
+      if (walk.waiting(walker, now / 1000, covered) || covered) {
         walkSteps.reset();
         walkedTime = 0;
         hero.snap();

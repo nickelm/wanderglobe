@@ -1334,20 +1334,20 @@ const v3 = (c: readonly number[]) => `vec3f(${c.map(f).join(', ')})`;
  * The band in WGSL, the twin of `FineSampler.at` for a vertex and its parent at once. The host
  * kernel declares `perm` (the noise's permutation first), `job`, `tables` (vec4f), `sampleAt`,
  * `strataS`, `strataCode`, `TEXELS`, `BORDER` and `NO_LAKE`. `domains` is the record's count and
- * `tableAt` the first vec4 of `FineRelief.table` in `tables`; `A` the kinds' heights
+ * `tableAt` the first vec4 of `FineRelief.table` in `tables`, both as numbers or as WGSL; `A` the kinds' heights
  * (`FineRelief.heights`), written into the text, so a change of scale makes the kernel again.
  */
 export function fineReliefWgsl(
-  tableAt: number,
-  domains: number,
+  tableAt: number | string,
+  domains: number | string,
   A: FineHeights = fineHeights(FINE_SCALE_ONE),
 ): string {
   const [L0, L1, L2] = T.lattice;
+  const at = typeof tableAt === 'number' ? `${tableAt}u` : tableAt;
+  const count = typeof domains === 'number' ? `${domains}u` : domains;
   return /* wgsl */ `
-const FINE_AT = ${tableAt}u;
 const FINE_ROCKS = ${GROUND_CODES * 2}u;
 const FINE_DOMAINS = ${GROUND_CODES * 2 + ROCK_KIND_COUNT}u;
-const FINE_DOMAIN_COUNT = ${domains}u;
 const FINE_TAU = 6.283185307179586;
 
 fn fStep(a: f32, b: f32, x: f32) -> f32 {
@@ -1484,8 +1484,8 @@ fn fineRelief(q: vec2f, h0: f32, g: vec2f, m: vec2f, tu: vec3f, tv: vec3f, up: v
     var w = w2.x * w2.y;
     let mat = e.z;
     gb.w += w * f32(mat >> 24u) * INV_255;
-    let a1 = tables[FINE_AT + (mat & 63u) * 2u];
-    let a2 = tables[FINE_AT + (mat & 63u) * 2u + 1u];
+    let a1 = tables[${at} + (mat & 63u) * 2u];
+    let a2 = tables[${at} + (mat & 63u) * 2u + 1u];
     w *= a2.x * (1.0 - fStep(0.0, 0.15, f32((mat >> 8u) & 255u) * INV_255));
     let h = bitcast<f32>(e.x);
     let l = bitcast<f32>(e.y);
@@ -1493,9 +1493,9 @@ fn fineRelief(q: vec2f, h0: f32, g: vec2f, m: vec2f, tu: vec3f, tv: vec3f, up: v
     let code = strataCode(e.w);
     var r = FINE_ROCKS;
     if (code >= ${STRATA_INTRUSION}u) { r += code - ${STRATA_INTRUSION}u; }
-    else if (code > 0u && code <= FINE_DOMAIN_COUNT) {
+    else if (code > 0u && code <= ${count}) {
       let sv = strataS(e.w);
-      let dm = tables[FINE_AT + FINE_DOMAINS + code - 1u];
+      let dm = tables[${at} + FINE_DOMAINS + code - 1u];
       r = u32(dm.x) + u32(clamp(floor(-sv * dm.y), 0.0, ${f(COLUMN_BINS - 1)}));
       let b = h - sv - h0;
       let av = select(1.0 - t, t, one);
@@ -1507,7 +1507,7 @@ fn fineRelief(q: vec2f, h0: f32, g: vec2f, m: vec2f, tu: vec3f, tv: vec3f, up: v
     ga += w * a1;
     gb.y += w * a2.y * f32((mat >> 21u) & 7u) / 7.0;
     gb.z += w * a2.z;
-    rk += w * tables[FINE_AT + r];
+    rk += w * tables[${at} + r];
   }
   let sand = ga.x;
   let bare = ga.w;

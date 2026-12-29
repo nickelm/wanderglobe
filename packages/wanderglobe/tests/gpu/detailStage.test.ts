@@ -32,7 +32,7 @@ describe.skipIf(!gpu)('detail stage (GPU)', () => {
   const run = async () => {
     const g = new GlobalGrid(gpu!, N);
     await expectNoGpuErrors(gpu!, async () => {
-      runDetailStage(g, tectonic, params.seed, params.reliefScale);
+      await runDetailStage(g, tectonic, params.seed, params.reliefScale);
     });
     const h = await g.readF32('height');
     const u = await g.readF32('uplift');

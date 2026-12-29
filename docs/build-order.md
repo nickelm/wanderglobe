@@ -3582,6 +3582,54 @@ At Stukost the cover stays 39 frames longer than before: that is the price of gr
 2. **The far trees.** Beyond some 300 m they still come in after the cover, as before. Recommendation: leave them out of the wait.
 3. **The checks' tiles in the build.** The 32 ms a data tile of the terraces took on the G14 is close to the 30 to 34 ms measured here for streams on the main thread, so it is probably not the GPU. Recommendation: WP-2.175 looks at it first.
 
+**The GPU after the opening** (Niklas, 2026-12-29, the G14: a ground kernel of 25.0 s, "The ground was not ready after 12 s", paths not laid in 20 s, a character creator that stayed dark gray). The aim: once a world is open, nothing holds the browser's GPU process for seconds. While it is held, nothing of the page is drawn or started.
+
+**The cause, found in the code.**
+
+- **Compiled twice.** `openWorld` let the exact kernels go when the world was made. The towns by the water ask for the exact kernel of level 6 right after the opening (`freeboard`), so it was compiled again, or, in a stored world without big forms, for the first time.
+- **Compiled late.** The kernel of the fine tiles was asked for only when the terrain was shown, because its text named the lengths of the world's own tables.
+- **Compiled by a synchronous call,** which holds the GPU process until it is done: the pages', the pages' summary's and the coarse mesh's kernels, the big forms' (again after the opening), the terrain shadows' 15, and in a fresh build the erosion's, the masks' and the global detail's.
+
+**Inferred, not measured:** how long Direct3D takes for each of them, and that this is what Niklas saw. There is no Direct3D compiler here.
+
+**The fix.** The terrain's kernels compile beside the build (`TerrainRenderer.warm`), behind the build's own and three at a time; the fine tiles' text no longer names anything of the one world. The exact kernels stay on a computer; a phone lets them go and compiles in turn, as before. Every kernel of the engine's own is now asked for asynchronously on the app's way, and no tile is made on the GPU before its kernels are there. The terrain shadows compile beside the page and come in when they are ready. Under the cover a body waits for its ground and its obstacles as long as the cover does, not 12 s. The creator says "The character is being drawn …" until the GPU has finished a frame with the figure.
+
+**Before and after** (`tools/walkHere.preview.ts` with `KERNELS=1`, seed 1983 from the cache without big forms, nothing drawn, software Vulkan). Counts carry over to a real GPU; the times do not, and the machine was shared.
+
+|                                            | Before                                    | After              |
+| ------------------------------------------ | ----------------------------------------- | ------------------ |
+| Synchronous pipelines before the opening   | 7                                         | 0                  |
+| Synchronous pipelines after it             | 25 (5.4 s)                                | 11 (1.6 s)         |
+| The fine tiles' kernel is ready            | 31 s after it is asked for, at the scenes | before the opening |
+| The exact kernel of level 6                | after the opening                         | before the opening |
+| Drawn changes after the cover, both places | 0                                         | 0                  |
+
+What is still synchronous belongs to three.js: small kernels for the grass, the cover's roots, the clouds and the sky, and every pipeline that draws. **These are not solved.** With the views drawn (`DRAW=1`), 58 pipelines were made synchronously after the opening at the two places, 14.2 s in all, three of them over 1 s: the bloom's first pass 4.9 s, the ground 2.5 s and one unnamed material 1.1 s. Under Direct3D they may take several times as long, and they are the next suspects if the G14 still stalls. `compileAsync` during the scenes was left out: no terrain mesh exists by then, a pipeline hangs on the targets it is drawn into, and three skips what is not ready, which a shadow map or a pass drawn once does not survive.
+
+**The watch.** After the opening the console has one `[gpu]` line whenever a pipeline took over 1 s, with its name and "sync" (nothing was drawn meanwhile) or "async" (beside the page), and whenever the GPU did not answer for over 1 s, which tells a held process from a GPU at work and from a busy page. After two minutes comes a summary, which the debug panel's _Build timings_ hold too.
+
+**Not verified.** The G14 and any Direct3D machine. The build asks for more kernels at once now; whether that makes the build slower there is open.
+
+**How to check it.** Open seed 1983 with `?bigForms=1` from the cache, press "Walk here", wait two minutes and send every line that starts with `[gpu]`. If the diagnosis is right there is no sync kernel over 1 s and no "the GPU process was held" for several seconds. If a "drawing pipeline" is named with seconds, three's own pipelines are next (recommendation: warm the ground's and the bloom's under the cover, as a step of its own). Then open the character creator from the world: its text must stay until the figure is there.
+
+**The character creator that does not load** (Niklas, 2026-12-29, twice on `main`: the status goes away and the preview stays dark gray, while the choices work).
+
+- **What the gray is.** The page's own color behind an empty canvas. The preview's first frame paints a lighter round behind the figure, so no frame had come to the screen.
+- **What it needs of the GPU, found in the code.** It draws with a renderer of its own but on the engine's device, so its pipelines and frames stand in the engine's queue. It makes its pipelines at its first frame, by synchronous calls. Its frame loop is its own, and the build does not pause it. The view and the map rest under it, but the work beside them did not: the paths went on being laid, at the open map's pace with every worker, and so did the places' check. `main` took the status away once the files were in, whether or not anything was drawn. A lost device was not told to the player, and an error in a frame was thrown again with every frame and said nothing on the page.
+- **Reproduced in part, and still open.** In Chromium over software Vulkan the preview is drawn right alone and while a world is being built. Over an opened world, by the app's own button, `main` takes the text away 1.4 s after the click and begins its first frame at 4.5 s: seconds of gray without a word. The frame read back there afterwards was empty as well, on `main` and here, with no error of the GPU. Whether that is Niklas's gray screen is being looked into.
+- **So far.** While the creator is open the engine rests whole (`Engine.resting`): no path is laid and no tile made for the places. The status stays until the GPU has finished a frame with the figure. The console then has one line, "The character creator: first picture after …", with the time for the set-up, the files and the GPU. After 20 s without a picture the page says in plain words what it waits for, and the console too. A lost GPU and a failed frame are said on the page. This does not cure an empty frame.
+
+**After a flight** (Niklas, 2026-12-29, on `main`: the ground goes up and down for long, and the larger tufts and the rocks come and go).
+
+- **Tufts, rocks and trees, found in the code.** On `main` every settlement plan that arrives within 15 km drops all trees, tufts and rocks, and so does every dust color found for a settlement; both come one after another. The branch dropped only what lay on the plan's own ground or beside a new path, but still at once, with bare ground until the new ones were placed, and the dust still dropped every tuft and rock. With the near trees gone the forest's far shell also came up to the eye. Hedges and field walls were all dropped with every settlement's ground.
+- **The fix.** All of them now stand as they are until their new ones are placed, part by part and nearest first, and only what the change reaches is placed anew. The obstacle records follow as before.
+- **The ground, measured** (`tools/walkHere.preview.ts` with `FLY=12`: 12 km at 600 m/s to two villages, software Vulkan, a shared machine). The settlements' ground came in before the arrival. After it, near the eye, no height changed, and at one village tiles were built again once, 4 s after the arrival. Finer or coarser tiles came in 10 and 9 frames, the last 15.7 and 25.9 s after the arrival. The rest of the movement is their morph.
+- **The vanishing, not reproduced.** The branch before this fix lost no tree and no tuft on the same two flights either (0 frames, before and after), so these flights do not show the fix at work. The unit tests do (`tests/walkTakeover.test.ts`); `main` itself was not flown.
+- **Who goes first.** A flight has no cover, yet the paths ahead of it were laid as if there were one, and their tiles competed with the ground under the eye. They now wait while ground near the eye is missing, and are asked for round the eye's new place every 20 s.
+- **The places' check** (59.7 s on `main`) asks for no kernel of its own: it makes its tiles with the kernel that draws the ground, never an exact one. On `main` it went to the GPU at once and shared its queue with the kernels being compiled and the ground being made; that this is the 59.7 s is inferred. Since WP-2.175 it runs only when the places are asked for, and a stored world takes an earlier visit's result. What is left of the order made here: its tiles wait while ground near the eye is missing.
+- **Not solved:** the slow rise of a finer level into place is the morph of D-574, the next package. It is what is left of the ground's movement here.
+- **How to check it.** Fly a few kilometers to a village with the free camera and stand still. Tufts, rocks, trees and hedges may change once near a village or a new path, and never vanish first.
+
 ### WP-2.192 The path cell
 
 World track, after WP-2.168 (P-067, D-1221 to D-1223). For one level-6 tile: the gates on its edges, its destinations, which of them are linked, and the lines, laid in a fixed order so that later ones join earlier ones. A tool draws the result as a plan on relief; nothing is rendered in the world.
@@ -4535,6 +4583,29 @@ World track (the same test: smoke dissolves into dots, snow lies indoors, the he
 - **Rooms.** No snow or rain lies or falls in a room or an open niche. The hearth burns day and night (`effects/hearthFire.ts`), the room is darker by day so that the fire reads, and the windows show the world outside behind thin leading (D-1392). Figures take the room's light. The bloom is weaker while the eye is indoors.
 - **The stair** of the guild hall and the inn is boarded up under its high end, with a low door, inside the solids that were there.
 - **Left.** No frame time on a GPU. Pale smoke hardly shows against snow at noon. Water in low sun still glares a little through a window. Glass in a door leaf is opaque. Only the nearest room has its fire and light.
+
+### WP-2.212 Raised timber: the houses
+
+World track, after WP-2.211 (P-069, D-1397). The kit for the wet tropics: houses on posts, on a stage. _Done when_ Niklas approves the look from pictures of a street, before any town is planned with it, and the other two packs are the same byte for byte.
+
+**Signed off** 2026-12-29 (Niklas: "I approve the look. It looks great."). `assets/kits/raised-timber.glb` (56 parts, 1.0 MB) and the pack `raised-timber`, which no style and no region chooses yet.
+
+- **Thirteen kinds of house**, from a cottage to a guild hall, with a rice store, an open meeting hall and a shrine of our own design. Steep thatch with tall gables or full hips, a skirt of roof over the veranda, a ladder or a stair up to it.
+- **Under the floor** the ground is open: posts and goods stop a body, a boat, a loom and firewood stand there.
+- **Damp and worn** (`dampMaterial.ts`, `workers/dampKit.ts`): moss and rain runs on thatch, gray timber, mildew at the foot of mats, mud on the posts.
+- **Far away** a house is a roof over a gap with posts, never a box.
+- **Cost** on the stage, on a software renderer: 51 to 52 draws and 439,000 to 451,000 triangles in the street, about 100,000 of them trees, against 31 to 34 draws and 106,000 to 140,000 for the earthen street.
+- **Left.** No rooms, mill or gatehouse; the stage's ground is a flat color; at 300 m roofs and walls lie close in tone.
+
+`PACK=raised-timber` with `tools/grownKit.preview.ts` renders it. D-1406 to D-1408 hold.
+
+### WP-2.229 Raised timber: the towns
+
+World track, after WP-2.212 (P-069). Layouts, ground, fields' edges and trees for the wet tropics, and the pack named in `REGION_KITS`, so that its regions take it behind the earthen switch. _Done when_ a hamlet, a village, a town and a city of it stand on seeds 3 and 1983, every door can be reached, and the other packs' plans are unchanged.
+
+### WP-2.230 Streets that follow the laid road
+
+World track (Niklas's test in Kesveg, 2026-12-29). A plan's main street strays up to 5 m from the laid road, and 48 of Kesveg's houses reach over the road's edge. The street takes the road's own line and width where it runs along one. _Done when_ no house stands on a laid road's paving in the towns of seeds 3 and 1983.
 
 ## Phase 2 polish — later
 

@@ -397,8 +397,8 @@ export class WorldScene {
     this.groundCover.cityBuilt = cityBuilt;
     this.groundCover.planted = (c, reach) =>
       this.cities.enabled ? this.cities.planted(c, reach) : [];
-    // What grows on a settlement's ground is placed anew, and nothing else: with every plan that
-    // came, the walker's own trees went too.
+    // What grows on a settlement's ground is placed anew, and nothing else, and stands as it was
+    // until then.
     this.cities.onNearPlan = (center, reach, since) => {
       const stack = this.terrain.edits?.stack;
       const R = options.radius;
@@ -414,7 +414,11 @@ export class WorldScene {
       const eye = this.scratch.copy(this.lastEye).normalize();
       if (eye.distanceTo(center) * R < reach + GRASS_NEAR) this.grass.refresh();
     };
-    this.cities.onDust = () => this.groundCover.clear();
+    this.cities.onDust = (center, reach) =>
+      this.groundCover.dropWhere((t) => {
+        const { c, angle } = tileCap(t);
+        return c.distanceTo(center) < angle + reach / options.radius;
+      });
     this.grass.townGrass = (c, reach) =>
       this.cities.enabled ? this.cities.grassTester(c, reach) : null;
     this.bridges = new BridgeLayer(this.terrain, this.lighting);
@@ -603,13 +607,20 @@ export class WorldScene {
     return this.terrain.nearMissing ? GROUND : NONE;
   }
 
+  /**
+   * The page draws something else over a view that stands still (Nornir's character creator): all
+   * that waits for ground here waits for that too, and leaves it the GPU.
+   */
+  resting = false;
+
   /** Whether ground round the eye is missing: what lies far off waits meanwhile. */
   get groundMissing(): boolean {
+    if (this.resting) return true;
     const drawn = performance.now() - this.groundAt < 3000;
     return drawn && (this.hurried || this.terrain.nearMissing);
   }
 
-  /** Resolves when no ground round the eye is missing: for work on tiles that nobody waits for. */
+  /** Resolves when no ground round the eye is missing: for tiles asked for beside the view's own. */
   async quiet(): Promise<void> {
     while (this.groundMissing) await new Promise((r) => setTimeout(r, 100));
   }

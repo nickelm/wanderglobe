@@ -1512,6 +1512,8 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   if (!stored?.map)
     warm(inTurn ? [MAX_BAKED_LEVEL, DRAWN_GROUND.level] : [MAX_BAKED_LEVEL], inTurn);
   else if (inTurn) warm(lacking ? [DRAWN_GROUND.level] : [], true);
+  // The towns by the water read the finest as soon as the world is open.
+  else gpu.ahead([async () => (warm([MAX_BAKED_LEVEL]), warmed)]);
   laps.push({ stage: 'world cache read', ms: performance.now() - read0 });
   if (cancelled()) return null;
   if (!stored?.map)
@@ -1548,7 +1550,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
         await makeShores(graphWorld, stored.tectonic, restored, terrain);
         await keepShores();
       });
-    releaseExact(gpu);
+    if (inTurn) releaseExact(gpu);
     pairTrails(graphWorld.graph, terrain, restored);
     if (cancelled()) return null;
     phaseDone(0, "loaded from the browser's world cache");
@@ -1776,7 +1778,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   const peaks0 = performance.now();
   await peaksOnTiles(map.graph, terrain.synth, params.radius, terrain.tops ?? undefined);
   await timedWait("the settlements' shores", () => makeShores(map, tectonic, global, terrain));
-  releaseExact(gpu);
+  if (inTurn) releaseExact(gpu);
   laps.push({
     stage: `named peaks on the tiles (${relief.peaks.length})`,
     ms: performance.now() - peaks0,

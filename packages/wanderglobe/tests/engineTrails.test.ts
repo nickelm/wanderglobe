@@ -20,6 +20,9 @@ it('ends the old world’s trails before the next world is built', async () => {
   const dispose = vi.fn();
   const engine = Object.create(Engine.prototype) as EngineType;
   Object.defineProperty(engine, 'gpu', { value: {} });
+  Object.defineProperty(engine, 'view', { value: { terrain: { warm: vi.fn() } } });
+  const watch = { opened: vi.fn(), closed: vi.fn() };
+  Object.defineProperty(engine, 'watch', { value: watch });
   engine.trailFollower = { dispose } as unknown as TrailFollower;
   opened.engine = engine;
   await engine.openWorld({
@@ -30,4 +33,7 @@ it('ends the old world’s trails before the next world is built', async () => {
   expect(dispose).toHaveBeenCalledTimes(1);
   expect(opened.during).toBeNull();
   expect(engine.trailFollower).toBeNull();
+  // Given up: there is no world to watch the GPU under.
+  expect(watch.closed).toHaveBeenCalledTimes(1);
+  expect(watch.opened).not.toHaveBeenCalled();
 });

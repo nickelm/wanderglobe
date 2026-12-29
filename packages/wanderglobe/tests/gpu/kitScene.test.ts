@@ -184,6 +184,31 @@ describe.skipIf(!gpu)('a grown town on the GPU', () => {
     expect(differs(0, W, await frame())).toBeLessThan(0.01);
   }, 300_000);
 
+  it('draws houses on posts with their own surface, made when they first come (WP-2.212)', async () => {
+    const { layer } = stage;
+    const found = readKit('raised-timber');
+    if (!found) return;
+    const material = (name: string) => {
+      let n = 0;
+      layer.group.traverse((o) => {
+        if ((o as { material?: { name?: string } }).material?.name === name) n++;
+      });
+      return n;
+    };
+    expect(material('kitDampShell')).toBe(0);
+    layer.setKit(found.kit, found.manifest);
+    layer.setPlan(1, stage.beside(), stageStreet('raised-timber'), roll);
+    stage.setSun(42, 215);
+    stage.look([-96, -190, 5], [-20, -197, 3], 62);
+    const px = await frame();
+    expect(material('kitDampShell')).toBeGreaterThan(0);
+    // Neither black nor blown out.
+    const mean = px.reduce((sum, [r, g, b]) => sum + (r! + g! + b!) / 3, 0) / px.length;
+    expect(mean).toBeGreaterThan(40);
+    expect(mean).toBeLessThan(215);
+    layer.removePlan(1);
+  }, 300_000);
+
   it('gives everything back when the plan goes', () => {
     const before = stage.layer.stats.cells;
     expect(before).toBeGreaterThan(0);
