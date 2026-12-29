@@ -398,6 +398,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.227, WP-2.228, D-1404, D-1405: `claude/vigilant-bohr-26kl2c`, the character creator on an opening screen, the shiver of edited ground, and spares for WP-2.175, 2026-12-29.
 - D-1409, D-1410: `ccr-53dac411-bt2g4y`, spares for the raised-timber towns (WP-2.229) and streets that follow the laid road (P-069), 2026-12-29.
 - WP-3.11, P-075, D-1415 to D-1420: `claude/quirky-noether-jmjqxs`, the races that live in the three realms, 2026-12-29.
+- P-076, D-1421 to D-1424: `claude/quirky-noether-jmjqxs`, any race and any class in any realm, 2026-12-29.
 
 ## Known Gaps
 
