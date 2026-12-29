@@ -276,7 +276,7 @@ it('walks here', async () => {
     );
     const had = before.map((m) => m.size);
     onNearPlan!(center, reach, since);
-    if (env.LOG)
+    if (env.LOG && center)
       console.log(
         `  ${secs(performance.now() - start)}: a plan ${(center.distanceTo(eye) * R).toFixed(0)} m off, ${reach.toFixed(0)} m wide: ${had[0]! - before[0].size} of ${had[0]} parts of trees, ${had[1]! - before[1].size} of ${had[1]} of cover go`,
       );
