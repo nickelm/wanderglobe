@@ -46,7 +46,7 @@ Kobolds take the place of vättar and frostalver that of alver. The table is Nik
 
 A character may then be of any race with a real population in its realm. That choice belongs to the package on levels 1 to 50, and so does the character creator, which still has the peoples of D-916.
 
-_Done when:_ on worlds 1 to 20, everything WP-3.10 asked still holds; at least half of each realm's people are of its native races; and each realm has a guest race with at least 1% of its people.
+_Done when:_ on worlds 1 to 25, everything WP-3.10 asked still holds; at least half of each realm's people are of its native races; and each realm has a guest race with at least 1% of its people.
 
 ## Decision
 

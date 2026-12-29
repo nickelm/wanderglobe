@@ -8689,7 +8689,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 ### D-1417 · 2026-12-29 · holds · A race begins at home and history spreads it
 
-**Decision** (Niklas, 2026-12-29; P-075, option C). A realm is an allegiance, and any race that lives in it belongs to it. A clan of 150 people or more that has lived for 240 years in another realm's country, and not under a state of its own base, takes up its neighbors' speech and keeps its race. Conquest no longer turns one race into another. In the last two thirds of a history, kobolds, lurikeen and dvärgar also go by ship to a realm where fewer than three districts have any of them.
+**Decision** (Niklas, 2026-12-29; P-075, option C). A realm is an allegiance, and any race that lives in it belongs to it. A clan of 150 people or more that has lived for 240 years in another realm's country, and not under a state of its own base, takes up its neighbors' speech and keeps its race. Conquest no longer turns one race into another. In the last two thirds of a history, kobolds, lurikeen, inconnu and dvärgar also go by ship to a realm where fewer than five districts have any of them.
 
 ### D-1418 · 2026-12-29 · holds · Native races stay the majority
 
