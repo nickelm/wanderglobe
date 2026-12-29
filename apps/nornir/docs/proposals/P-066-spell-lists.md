@@ -16,7 +16,7 @@ An appendix to [P-066](P-066-seven-class-sheets.md), part E, begun 2026-12-27 fo
 |                       | Base | Less dexterity for a foe, at once | 4, 6, 9, 13, 18, 25, 36, 46               | 13 to 46 points, 1 min             | _Curse of clumsiness_          |
 | Suppression (Binding) | Base | Strike, 2.6 s, spirit             | 4, 6, 9, 12, 16, 21, 27, 34, 43, 48       | 13 to 179 damage                   | Until there are resistances    |
 |                       | Base | Less strength for a foe, at once  | 1, 5, 11, 17, 25, 33, 45                  | 10 to 46 points, 1 min             | _Curse of weakness_            |
-|                       | Base | Root, 2.5 s                       | 3, 8, 13, 19, 26, 31, 40, 49              | 9 to 73 s                          | Part G                         |
+|                       | Base | Root, 2.5 s                       | 3, 8, 13, 19, 26, 31, 40, 49              | 9 to 73 s                          | _Root_                         |
 |                       | Base | Its own armor                     | 2, 7, 10, 14, 18, 24, 32, 42, 50          | 17 to 250 points of armor, 20 min  | _Shard armor_                  |
 |                       | Base | Hardened                          | 30, 41                                    | Takes 5%, then 10% less from blows | _Shard armor_                  |
 
@@ -54,10 +54,10 @@ An appendix to [P-066](P-066-seven-class-sheets.md), part E, begun 2026-12-27 fo
 |                       | Line | Charms a monster                                      | From 12, three ranks                | Up to its own level, at most 26, 40, 50   | Open                           |
 | Suppression (Binding) | Line | A slower swing for a foe, at once                     | 7, 9, 12, 16, 23, 30, 38, 48        | 14 to 38%, 42 to 114 s                    | _Curse of sloth_               |
 |                       | Line | A burst round itself, 2.5 s                           | 8, 14, 20, 26, 34, 41, 49           | 59 to 331 damage                          | Part H                         |
-|                       | Line | Sleep for one foe, 3 s                                | 1, 4, 10, 15, 24, 31, 40, 50        | 16 to 80 s                                | Part G                         |
+|                       | Line | Sleep for one foe, 3 s                                | 1, 4, 10, 15, 24, 31, 40, 50        | 16 to 80 s                                | _Sleep_                        |
 |                       | Line | Less strength and constitution over an area           | Seven ranks to 43                   | 16 to 66 points                           | Part H                         |
 |                       | Line | Gives a friend its own health                         | 11, 17, 21, 27, 32, 37, 46          | 50 to 193 points                          | _Give health_                  |
-|                       | Line | Wakes a friend                                        | 19                                  |                                           | Part G                         |
+|                       | Line | Wakes a friend                                        | 19                                  |                                           | _Wake_                         |
 | Summoning (Companion) | Base | The companion, 6 s                                    | Six forms to 32                     | 88% of its caller's level                 | Part I                         |
 |                       | Base | Mends the companion                                   | Nine ranks to 44                    | To 226 health                             | Part I                         |
 |                       | Base | A ward that turns a blow, itself; wakes the companion | 19; 16                              |                                           | _Ward_; part I                 |

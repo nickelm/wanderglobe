@@ -229,6 +229,60 @@ describe('tank and assist', () => {
   });
 });
 
+describe('a group that can hold a foe (WP-2.222)', () => {
+  const asleep = (a: Arena, id: string) => at(a, id).holds.on('sleep', a.combat.time);
+
+  it('puts one that nobody fights to sleep, and leaves it asleep', () => {
+    const { a, mates } = party('tank', 'priest');
+    const all = [foe(a, -4, 12), foe(a, 4, 12)];
+    for (const f of all) a.foes.engage(f, 'player');
+    a.runUntil(15, () => all.some((f) => asleep(a, f.id)));
+    const sleeper = all.find((f) => asleep(a, f.id))!;
+    const other = all.find((f) => f !== sleeper)!;
+    expect(sleeper).toBeDefined();
+    a.run(0.3);
+    // Nobody of the group takes it as a target while the other stands.
+    a.runUntil(
+      10,
+      () => at(a, other.id).dead,
+      () => {
+        if (!asleep(a, sleeper.id)) return;
+        for (const m of mates) expect(m.fighter.target).not.toBe(sleeper.id);
+      },
+    );
+    expect(at(a, sleeper.id).health).toBe(at(a, sleeper.id).full);
+  });
+
+  it('leaves the leader’s target alone while that sleeps', () => {
+    const { a, mates, me } = party('tank');
+    const all = [foe(a, -3, 8), foe(a, 3, 8)];
+    for (const f of all) a.foes.engage(f, 'player');
+    a.combat.select('player', all[0].id);
+    at(a, all[0].id).holds.until.sleep = a.combat.time + 60;
+    me.spares = all[0].id;
+    a.run(6);
+    expect(asleep(a, all[0].id)).toBe(true);
+    expect(mates[0].fighter.target).toBe(all[1].id);
+  });
+
+  it('wakes a friend that sleeps, and breaks free', () => {
+    const { a, mates } = party('tank', 'priest');
+    const [tank, healer] = mates;
+    const one = foe(a, 0, 12);
+    a.foes.engage(one, 'player');
+    a.run(1);
+    tank.fighter.freeAt = 1e9;
+    a.combat.get(one.id).spec.swing!.damage = [0, 0];
+    tank.fighter.holds.until.sleep = a.combat.time + 50;
+    a.runUntil(8, () => !asleep(a, tank.id));
+    expect(asleep(a, tank.id)).toBe(false);
+    healer.fighter.holds.until.stun = a.combat.time + 50;
+    a.run(0.5);
+    expect(healer.fighter.out(a.combat.time)).toBeNull();
+    expect(healer.fighter.freeAt).toBeGreaterThan(a.combat.time + 800);
+  });
+});
+
 it('fights the same fight twice', () => {
   const fight = () => {
     const { a, mates } = party('tank', 'priest');

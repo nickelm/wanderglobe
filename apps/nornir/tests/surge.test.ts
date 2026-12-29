@@ -67,9 +67,9 @@ describe('the bärsärk’s Charge', () => {
 
   it('is refused while stunned, when not learned and to the dead, and ends with a fall', () => {
     const { combat, player } = charger();
-    player.stunUntil = combat.time + 3;
+    player.holds.until.stun = combat.time + 3;
     expect(combat.checkSurge('player')?.reason).toBe('stunned');
-    player.stunUntil = -Infinity;
+    player.holds.until.stun = -Infinity;
     // A root, as part G will lay it: held where it stands.
     player.slowUntil = combat.time + 9;
     player.slowFactor = 0;

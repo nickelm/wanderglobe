@@ -262,7 +262,7 @@ describe('what a style does', () => {
     events.length = 0;
     d.land(stun.id);
     expect(of(events, 'stun')).toEqual([]);
-    expect(of(events, 'immune')[0]).toMatchObject({ target: 'foe', stun: true });
+    expect(of(events, 'immune')[0]).toMatchObject({ target: 'foe', hold: 'stun' });
     run(5 * lasts);
     d.land(stun.id);
     expect(of(events, 'stun').length).toBe(1);
@@ -272,7 +272,7 @@ describe('what a style does', () => {
     const d = hitBy(style('shield.42'));
     d.foe.health = 1;
     d.run(8, (e) => e.type === 'death');
-    expect(d.foe.stunned(d.combat.time)).toBe(false);
+    expect(d.foe.out(d.combat.time)).toBe(null);
     d.combat.revive('foe');
     expect(d.foe.speedFactor(d.combat.time)).toBe(1);
   });
@@ -283,7 +283,7 @@ describe('what the bar offers', () => {
     const { combat, me, foe, place, at } = duel();
     const plain = combat.offered('me', 'plain')!;
     expect(plain.does?.kind).toBe('stun');
-    foe.stunSafe = 1e9;
+    foe.holds.safe.stun = 1e9;
     const other = combat.offered('me', 'plain')!;
     expect(other.rank).toBe(
       Math.max(
@@ -332,7 +332,7 @@ describe('a stunned foe', () => {
     a.spawn('rovare', 0, 12, { people: 'human', count: 1 });
     const [f] = a.foes.all;
     a.runUntil(8, () => f.state === 'chase' && f.speed > 2);
-    f.fighter.stunUntil = a.combat.time + 2;
+    f.fighter.holds.until.stun = a.combat.time + 2;
     a.run(0.5);
     const from = a.at(f);
     a.run(1.3);
