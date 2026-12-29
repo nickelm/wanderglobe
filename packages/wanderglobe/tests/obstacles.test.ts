@@ -987,6 +987,7 @@ describe("a site's stones (P-079)", () => {
     heading: Math.PI / 2,
     size: [4.2, 0.9, 1.2],
     lean: x === 2 ? 0.15 : 0,
+    shape: 'wall',
     what: 'old wall',
   }));
   stones.push({
@@ -994,6 +995,7 @@ describe("a site's stones (P-079)", () => {
     heading: Math.PI / 2,
     size: [4, 0.6, 0.25],
     lean: 0,
+    shape: 'wall',
     what: 'sill',
   });
   const field = () => fieldOf((put) => stoneSolids(stones, () => 0, R, put));

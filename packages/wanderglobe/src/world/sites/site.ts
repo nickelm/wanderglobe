@@ -19,7 +19,7 @@ import { groundContext, GROUND } from '../settlements/grown/groundOps';
 import type { Reach } from '../settlements/grown/groundOps';
 import { PatchFiller, patchTiles } from '../settlements/grown/groundPatch';
 
-/** A block of worked stone or a boulder, standing on the edited ground. */
+/** A stretch of old masonry or a single stone, standing on the edited ground. */
 export interface SiteStone {
   /** Unit direction of its middle. */
   dir: readonly [number, number, number];
@@ -29,6 +29,8 @@ export interface SiteStone {
   size: readonly [number, number, number];
   /** How far it leans over (rad). */
   lean: number;
+  /** A stretch of a wall come down, a stone set upright, or a boulder. */
+  shape: 'wall' | 'standing' | 'boulder';
   /** What it is, as a ray's hit and a body's contact name it. */
   what: string;
 }

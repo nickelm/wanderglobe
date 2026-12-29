@@ -24,6 +24,7 @@ export interface Stone {
   size: [number, number, number];
   /** How far it leans over (rad). */
   lean: number;
+  shape: 'wall' | 'standing' | 'boulder';
   what: 'wall' | 'kerb' | 'marker' | 'milestone';
 }
 
@@ -199,7 +200,14 @@ function ruin(
     const height = tall * left.tall * r.range(0.45, 1);
     if (height < 0.25) return;
     const lean = r.range(-0.06, 0.06) * (1.4 - left.tall);
-    stones.push({ dir: plain(dir), heading, size: [long, thick, height], lean, what: 'wall' });
+    stones.push({
+      dir: plain(dir),
+      heading,
+      size: [long, thick, height],
+      lean,
+      shape: 'wall',
+      what: 'wall',
+    });
   };
 
   // The first gate looks down the first road; the others stand where the ring has room for them.
@@ -315,6 +323,7 @@ function mound(
         heading: (k / n) * 2 * PI + PI / 2,
         size: [r.range(1.4, 2.6), r.range(0.6, 1), r.range(0.7, 1.4)],
         lean: r.range(-0.2, 0.2),
+        shape: 'boulder',
         what: 'kerb',
       });
     });
@@ -324,6 +333,7 @@ function mound(
     heading: r.range(0, 2 * PI),
     size: [1.1, 0.55, 1.2 + 0.22 * edit.height],
     lean: r.range(0.04, 0.22) * (1.3 - left.tall),
+    shape: 'standing',
     what: 'marker',
   });
   return { operators, stones, gates: [], notes: [] };
@@ -409,6 +419,7 @@ function road(
         heading: r.range(0, 2 * PI),
         size: [0.6, 0.45, r.range(0.8, 1.6)],
         lean: r.range(0, 0.35),
+        shape: 'standing',
         what: 'milestone',
       });
     }

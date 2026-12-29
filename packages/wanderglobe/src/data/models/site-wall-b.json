@@ -1,0 +1,68 @@
+{
+  "name": "A stretch of a wall come down, its right end standing (WP-3.8a, P-079) (unit size, as tunnel-retaining: x 1 along it centered, y from −1 at its foot to 0 at its top with the ground at −0.75, z from 0 to 1 through it)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "stone": "#938A7E",
+    "course": "#877F75",
+    "rubble": "#7F7A72"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "stone",
+      "center": [-0.2, -0.8, 0.505],
+      "size": [0.6, 0.4, 0.95]
+    },
+    {
+      "type": "box",
+      "group": "course",
+      "center": [0.3, -0.77, 0.5],
+      "size": [0.4, 0.46, 1]
+    },
+    {
+      "type": "box",
+      "group": "course",
+      "center": [0.0, -0.5, 0.505],
+      "size": [0.28, 0.2, 0.85]
+    },
+    {
+      "type": "box",
+      "group": "stone",
+      "center": [0.315, -0.41, 0.505],
+      "size": [0.35, 0.26, 0.93]
+    },
+    {
+      "type": "box",
+      "group": "course",
+      "center": [0.285, -0.2, 0.485],
+      "size": [0.15, 0.16, 0.93]
+    },
+    {
+      "type": "box",
+      "group": "stone",
+      "center": [0.42, -0.14, 0.52],
+      "size": [0.12, 0.28, 0.92]
+    },
+    {
+      "type": "blob",
+      "group": "rubble",
+      "center": [-0.3, -0.75, 1.2],
+      "radius": [0.12, 0.16, 0.5],
+      "half": true,
+      "jitter": 0.22,
+      "seed": 5,
+      "detail": 0
+    },
+    {
+      "type": "blob",
+      "group": "rubble",
+      "center": [-0.12, -0.75, 1.45],
+      "radius": [0.06, 0.09, 0.35],
+      "half": true,
+      "jitter": 0.22,
+      "seed": 6,
+      "detail": 0
+    }
+  ]
+}

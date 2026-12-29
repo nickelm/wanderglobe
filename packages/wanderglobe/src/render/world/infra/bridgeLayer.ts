@@ -17,6 +17,7 @@ import {
 import type { Node } from 'three/webgpu';
 import {
   attribute,
+  dot,
   Fn,
   modelWorldMatrix,
   normalize,
@@ -40,6 +41,7 @@ import type { ChannelSource } from '../../../world/edits/channels';
 import { RiverWater } from '../../../world/query/river';
 import { FORD_RIVER_LEVEL, fordLine } from '../../../world/structures/fordLine';
 import type { BridgeRecord, FordRecord } from '../../../world/structures/bridgeRecords';
+import { bounceOn } from '../city/kitMaterial';
 import { castShadows } from '../lighting/objectShadow';
 import type { RetainingWall } from '../../../world/edits/retaining';
 import { finestGround } from '../terrain/finestGround';
@@ -61,7 +63,10 @@ interface Built {
 }
 
 /** The merged kit parts' material: soft forms, the painted stone and timber, the scene's light. */
-export function kitStoneMaterial(lighting: PlanetLighting): MeshBasicNodeMaterial {
+export function kitStoneMaterial(
+  lighting: PlanetLighting,
+  { bounce = false } = {},
+): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial({ side: DoubleSide });
   const apIn = varyingProperty('vec3', 'vBridgeInscatter');
   const apTr = varyingProperty('vec3', 'vBridgeTransmittance');
@@ -85,7 +90,14 @@ export function kitStoneMaterial(lighting: PlanetLighting): MeshBasicNodeMateria
   const albedo = soften(flat, round).mul(
     materialTone(paint.z as Node<'float'>, paint.xy as Node<'vec2'>),
   ) as V3;
-  const shaded = lighting.shadeDiffuse(albedo, normal, positionWorld as V3);
+  const relative = positionWorld as V3;
+  const at = lighting.at(relative, normal);
+  let shaded = lighting.shadeDiffuse(albedo, normal, relative, at) as V3;
+  // The lit ground's light on a face turned from the sun, as on the houses' walls.
+  if (bounce)
+    shaded = shaded.add(
+      bounceOn(lighting, albedo, dot(normal, at.up) as Node<'float'>, at.up, relative, at),
+    ) as V3;
   m.colorNode = lighting.applyAerial(shaded, apIn as V3, apTr as V3);
   return m;
 }

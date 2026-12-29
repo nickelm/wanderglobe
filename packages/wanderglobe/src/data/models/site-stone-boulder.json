@@ -1,0 +1,19 @@
+{
+  "name": "A boulder set in a kerb (WP-3.8a, P-079) (unit size, as tunnel-retaining: x 1 along it centered, y from −1 at its foot to 0 at its top with the ground at −0.75, z from 0 to 1 through it)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "stone": "#8C867C"
+  },
+  "parts": [
+    {
+      "type": "blob",
+      "group": "stone",
+      "center": [0, -0.52, 0.5],
+      "radius": [0.52, 0.52, 0.52],
+      "jitter": 0.12,
+      "seed": 2,
+      "detail": 1
+    }
+  ]
+}

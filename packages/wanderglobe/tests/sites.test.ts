@@ -12,6 +12,7 @@ const stone = (o: Partial<SiteStone> = {}): SiteStone => ({
   heading: 0,
   size: [4, 1, 2],
   lean: 0,
+  shape: 'wall',
   what: 'wall',
   ...o,
 });

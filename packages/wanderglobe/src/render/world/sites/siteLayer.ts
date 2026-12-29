@@ -78,7 +78,7 @@ export class SiteLayer {
     private readonly terrain: TerrainRenderer,
     lighting: PlanetLighting,
   ) {
-    this.material = kitStoneMaterial(lighting);
+    this.material = kitStoneMaterial(lighting, { bounce: true });
   }
 
   /** The settlements of the world shown, which every site keeps clear of (`showWorld`). */
