@@ -247,6 +247,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
+- [ ] **P-077** temples with healers: five questions (which settlements, the open roof as the common sign, signs by faith, which services first, whether a death takes constitution). Recommended: temples from 1,000 people, the shrine in villages, the cure and the bind point first, and no loss of constitution yet.
 - [ ] **P-074, to be written: the game's interface.** Niklas, 2026-12-29: quickbars one fills and locks oneself, more than one of them (Ctrl and Alt with a number for the second and third), and later binds one programs, such as Shift-E for the great heal and Shift-W for the group's.
 - [ ] **D-1374, D-1382** five or eight in a group, and frontier zones with keeps: decided once two groups fight on the proving ground and the cost is measured (P-072).
 - [ ] **`design.md` for P-072**: the new text, to be offered to Niklas for approval.
