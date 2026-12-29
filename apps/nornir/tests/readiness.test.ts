@@ -69,9 +69,18 @@ describe('one in the best gear and with all that strengthens', () => {
     expect(f.charmed.strengths.gifts.strength).toBe(strength! + Math.max(0, gives.strength - lent));
   });
 
+  it('keeps the buffs as its class and its spells change', () => {
+    const { combat, f } = one(at50('tank'), ['sword'] as never[], true);
+    const none = { weapons: ['mace'], shield: false, armor: null } as never;
+    for (const id of ['shaman', 'mage', 'tank'] as const) {
+      arm(combat, 'player', at50(id), none);
+      expect(f.charmed.strengths.size, id).toBe(9);
+    }
+  });
+
   it('loses the buffs, not the gear, as it falls', () => {
     const { combat, f } = one(at50('tank'), ['sword'] as never[], true);
-    expect(f.charmed.strengths.size).toBe(8);
+    expect(f.charmed.strengths.size).toBe(9);
     combat.fall('player', 99999 as never);
     combat.revive('player');
     expect(f.charmed.strengths.size).toBe(0);

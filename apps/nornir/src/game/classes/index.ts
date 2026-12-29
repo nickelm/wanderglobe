@@ -1,6 +1,6 @@
 /**
  * The classes as data (WP-2.195; P-066, part A), headless and pure: the lines a class trains
- * (`lines.ts`), the sheets of the seven and their four bases (`sheets.ts`), the pattern of a style
+ * (`lines.ts`), the sheets of the classes and their four bases (`sheets.ts`), the pattern of a style
  * line (`pattern.ts`), what a level is worth (`levels.ts`), and the fighter that class, level and
  * people make (`build.ts`).
  */
@@ -53,10 +53,13 @@ export {
   dexterityFactor,
   healsOf,
   holdsOf,
+  illsOf,
   isSpell,
   manaOf,
   placed,
+  placedSecond,
   quickCastAt,
+  SECOND_PLACES,
   spellName,
   SPELLS,
   spellsOf,
@@ -74,9 +77,11 @@ export {
   strengthsAt,
 } from './strengths';
 export type { Gifts, Strengthening, StrengthId } from './strengths';
-export { HEAL_IDS, healRange, HEALS, healsAt, RAISING, SICKNESS } from './heals';
+export { HEAL_IDS, healRange, HEALS, healsAt, RAISING, RENEWAL, SICKNESS } from './heals';
 export type { Healing, HealId, Raising } from './heals';
 export { BREAKS_FREE, HOLD_IDS, HOLD_SPELLS, HOLDS } from './holds';
 export type { Hold, HoldId, Holding } from './holds';
+export { DISEASE, ILL_IDS, ILLS, illsAt } from './ills';
+export type { Ailing, IllId } from './ills';
 export { CHARM_IDS, CHARMS, WARDS } from './charms';
 export type { CharmId, Enchantment } from './charms';

@@ -8723,7 +8723,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 ### D-1441 · 2026-12-29 · open · Gear and buffs on the proving ground
 
-**Question** (WP-2.240). What does one wear and have on it there? **As built.** The best a level allows, for the player and its group: items at the original's caps (1.5 points a level to an attribute, 4 health a level, 10% off casts and swings) and every buff that friends of the same level could hold, the Shaman's among them. Everyone is of level 50 unless the address says otherwise. Two of the original's own are left out: what later items add over the caps, some 26 points to an attribute at 50, and the buff of a caster's own attribute. Buffs that a Healer in the group casts do not add to these. **Recommendation.** Yes: it is the state in which the original is played at 50. Items that one finds take the place of `geared` when loot exists (phase 5).
+**Question** (WP-2.240). What does one wear and have on it there? **As built.** The best a level allows, for the player and its group: items at the original's caps (1.5 points a level to an attribute, 4 health a level, 10% off casts and swings) and every buff that friends of the same level could hold, the Shaman's among them (since WP-2.242 also that of a caster's own attribute). Everyone is of level 50 unless the address says otherwise. One thing of the original's is left out: what later items add over the caps, some 26 points to an attribute at 50. Buffs that a Healer in the group casts do not add to these. **Recommendation.** Yes: it is the state in which the original is played at 50. Items that one finds take the place of `geared` when loot exists (phase 5).
 
 ### D-1442 · 2026-12-29 · open · Foes against a group in full gear
 
@@ -8736,3 +8736,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 ### D-1444 · 2026-12-29 · holds · Scripts will command movement too
 
 **Decision** (Niklas, 2026-12-29): "We will need a rich language for controlling not just actions but also movement. We will consider this later: movement in 8v8 is an art form." It adds to P-072's script language; nothing is built until Niklas returns to it.
+
+### D-1445 · 2026-12-29 · open · Where our Shaman departs from the original's
+
+**Question** (WP-2.242). Which departures hold? **As built.** (1) No endurance spell: our vigor comes back by itself. (2) No resistances to heat, cold and matter: our damage has no kinds. (3) No cure for nearsight, which nothing here causes. (4) One _Cure_ in place of two spells; the ranks are the original's, 6 for disease and 7 for poison. (5) A renewal gives its figure every 6 s; the original's comes every 14 s in a fight, and ours gives 6/14 of it every 6 s there, which is the same health in smaller steps. (6) _Lend insight_ adds as many points of mana as of the attribute. **Recommendation.** Keep all six; take up resistances for all classes at once, if damage gets kinds.

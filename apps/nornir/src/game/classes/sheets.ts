@@ -1,5 +1,5 @@
 /**
- * The seven classes and their four bases as data (P-066, D-1200 to D-1217): one sheet each, the same
+ * The classes and their four bases as data (P-066, D-1200 to D-1217): one sheet each, the same
  * fields for all. What the model of a class has, ours has, at the original's ranks and levels
  * (D-1240); `departs` lists what does not follow it, with the decision that allows it.
  *
@@ -12,7 +12,8 @@ import { LEVELS } from './levels';
 import type { LineId } from './lines';
 
 export type BaseId = 'fighter' | 'caster' | 'healer' | 'rogue';
-export type ClassId = 'tank' | 'lightTank' | 'mage' | 'summoner' | 'priest' | 'archer' | 'assassin';
+export type ClassId =
+  'tank' | 'lightTank' | 'mage' | 'summoner' | 'priest' | 'shaman' | 'archer' | 'assassin';
 
 /** The original's name (D-1390), in the two forms an interface needs. */
 export interface ClassName {
@@ -299,8 +300,57 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
       }),
       ability('groupHeal', 'built', [16], 'Heals the group', { line: 'healing' }),
       ability('groupHaste', 'built', [18], 'The group swings faster for 20 s', { line: 'frid' }),
+      ability('cure', 'built', [6, 7], 'Ends a disease, then a blight too', { line: 'healing' }),
     ],
     departs: [],
+  },
+  shaman: {
+    id: 'shaman',
+    base: 'healer',
+    name: { one: 'shaman', many: 'shamans' },
+    model: 'Shaman',
+    role: 'healer',
+    thing: 'Strengthens a group the most; blight and disease',
+    grows: ['piety', 'constitution', 'strength'],
+    health: 18,
+    points: 1,
+    // As the Healer.
+    damage: { with: { mace: 18, maul: 18 }, other: 5 },
+    armor: [
+      [1, 'cloth'],
+      [5, 'leather'],
+      [10, 'mail'],
+    ],
+    lines: ['healing', 'strengthening', 'caverns'],
+    reaches: { strengthening: 50 },
+    abilities: [
+      ability('heal', 'built', [1, 4, 5], 'Heals a friend', { line: 'healing' }),
+      ability('groupHeal', 'built', [15], 'Heals the group'),
+      ability('renewal', 'built', [9], 'Health for a friend over 30 s', { line: 'healing' }),
+      ability('groupRenewal', 'built', [26], 'And for the group', { line: 'healing' }),
+      ability('raise', 'built', [10, 15], 'Raises the fallen', { line: 'healing' }),
+      ability('cure', 'built', [6, 7], 'Ends a disease, then a blight too', { line: 'healing' }),
+      ability('lendMight', 'built', [2, 3], 'Strength and constitution, dexterity and quickness', {
+        line: 'strengthening',
+      }),
+      ability('lendInsight', 'built', [12], 'Harder spells for a caster', {
+        line: 'strengthening',
+      }),
+      ability('lendEdge', 'built', [1], 'Damage with each blow', { line: 'strengthening' }),
+      ability('lendThorns', 'built', [2], 'Hurts whoever strikes a friend', { line: 'caverns' }),
+      ability('blight', 'built', [5], 'Damage every 4 s for 24 s'),
+      ability('blightCloud', 'built', [17], 'The same for a crowd', { line: 'caverns' }),
+      ability('disease', 'built', [5, 27], 'Slower, weaker and healed by half; then a crowd'),
+      ability('diseaseCloud', 'built', [27], 'The same at once, round itself', { line: 'caverns' }),
+      ability('root', 'built', [5], 'Holds a foe where it stands'),
+      ability('rootCrowd', 'built', [22], 'Holds a crowd', { line: 'caverns' }),
+      ability('stoneBolt', 'built', [2], 'A bolt, every 20 s', { line: 'caverns' }),
+      ability('stoneStrike', 'built', [2], 'A strike, every 20 s', { line: 'caverns' }),
+    ],
+    departs: [
+      'no endurance to give, for vigor comes back by itself (D-1445)',
+      'no wards against heat, cold and matter, for damage has no kinds here (D-1445)',
+    ],
   },
   archer: {
     id: 'archer',

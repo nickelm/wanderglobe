@@ -29,6 +29,7 @@ export const LINES = {
   healing: line('Mending', 'spells'),
   strengthening: line('Augmentation', 'spells'),
   frid: line('Pacification', 'spells'),
+  caverns: line('Subterranean', 'spells'),
   beasts: line('Beastcraft', 'spells'),
 } as const;
 export type LineId = keyof typeof LINES;

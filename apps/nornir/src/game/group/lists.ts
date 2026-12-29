@@ -28,7 +28,16 @@ export type Friend = 'tank' | 'healer' | 'leader' | 'assist';
 export type Who = Friend | 'me';
 
 /** What a player sees on somebody (WP-2.222; D-1383). `held` is asleep, rooted or stunned. */
-export type State = 'asleep' | 'rooted' | 'stunned' | 'held' | 'slowed' | 'cursed' | 'casting';
+export type State =
+  | 'asleep'
+  | 'rooted'
+  | 'stunned'
+  | 'held'
+  | 'slowed'
+  | 'cursed'
+  | 'diseased'
+  | 'blighted'
+  | 'casting';
 
 /** What has to hold. One about a friend also says who `them` is in what is done. */
 export type Condition =

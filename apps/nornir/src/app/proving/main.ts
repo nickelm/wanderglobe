@@ -22,7 +22,7 @@
  * a line over the bar fills until the next swing, and another weapon or people (the row _Character_)
  * changes it from the next swing on.
  *
- * The class (WP-2.195, P-066): the panel's row _Class_ has the player one of the seven at a level
+ * The class (WP-2.195, P-066): the panel's row _Class_ has the player one of the classes at a level
  * from 10 to 50. Health and blows follow from class, level and people, as the foes' do.
  *
  * Spells (WP-2.206): the Runemaster and the Spiritmaster take up a staff and have spells on 1 to 3
@@ -167,6 +167,7 @@ const ARMS_OF: Readonly<Record<ClassId, string>> = {
   mage: 'staff',
   summoner: 'staff',
   priest: 'mace.shield',
+  shaman: 'mace.shield',
   archer: 'bow',
   assassin: 'sword.dagger',
 };

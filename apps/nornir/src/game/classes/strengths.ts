@@ -1,6 +1,6 @@
 /**
- * What makes a friend stronger (WP-2.219; P-066, part F): the Healer's strengthening spells and the
- * Runemaster's keen edge. There is one of each, which grows (D-1282): a base one with the level, a
+ * What makes a friend stronger (WP-2.219; P-066, part F): the strengthening spells of the Healer
+ * and the Shaman, and the Runemaster's keen edge. There is one of each, which grows (D-1282): a base one with the level, a
  * line's with its rank. The figures are straight lines through the versions of the maker's class
  * pages (`tests/strengths.test.ts`); the names are ours.
  *
@@ -22,6 +22,9 @@ export type StrengthId =
   | 'lendDexterity'
   | 'lendMight'
   | 'lendGrace'
+  | 'lendInsight'
+  | 'lendEdge'
+  | 'lendThorns'
   | 'hardArmor'
   | 'haste'
   | 'ownMight'
@@ -36,6 +39,8 @@ export interface Gifts {
   constitution?: number;
   dexterity?: number;
   quickness?: number;
+  /** To the attribute its spells go by. */
+  acuity?: number;
   /** To what its armor is worth, as `ArmorOver.factor`. */
   armor?: number;
   /** The share its swing is the shorter by. */
@@ -115,30 +120,28 @@ export const STRENGTHS: Readonly<Record<StrengthId, StrengthRule>> = {
   },
   lendStrength: {
     name: 'Lend strength',
-    from: { priest: 2 },
+    from: { priest: 2, shaman: 2 },
     of: (l) => held({ strength: Math.round(9.6 + 0.8 * l) }, 0.365 * l),
   },
   lendArmor: {
     name: 'Lend armor',
-    from: { priest: 1 },
+    from: { priest: 1, shaman: 1 },
     of: (l) => held({ armor: FIFTH * (10 + l) }, 0.355 * l),
   },
   lendConstitution: {
     name: 'Lend constitution',
-    from: { priest: 3 },
+    from: { priest: 3, shaman: 3 },
     of: (l) => held({ constitution: Math.round(9.7 + 0.795 * l) }, 0.365 * l),
   },
   lendDexterity: {
     name: 'Lend dexterity',
-    from: { priest: 11 },
+    from: { priest: 11, shaman: 11 },
     of: (l) => held({ dexterity: Math.round(9.3 + 0.805 * l) }, 0.365 * l),
   },
-  // The two of the original's Shaman, who is still to come (D-1443): nobody has them yet, but whoever
-  // is made ready for a fight does (`readiness`).
   lendMight: {
     name: 'Lend might',
     line: 'strengthening',
-    from: {},
+    from: { shaman: 2 },
     of: (r) => {
       const points = Math.round(14.6 + 1.185 * r);
       return held({ strength: points, constitution: points }, 0.72 * r);
@@ -147,11 +150,29 @@ export const STRENGTHS: Readonly<Record<StrengthId, StrengthRule>> = {
   lendGrace: {
     name: 'Lend grace',
     line: 'strengthening',
-    from: {},
+    from: { shaman: 3 },
     of: (r) => {
       const points = Math.round(14.7 + 1.175 * r);
       return held({ dexterity: points, quickness: points }, 0.72 * r);
     },
+  },
+  lendInsight: {
+    name: 'Lend insight',
+    line: 'strengthening',
+    from: { shaman: 12 },
+    of: (r) => held({ acuity: Math.round(10 + r) }, 0.355 * r),
+  },
+  lendEdge: {
+    name: 'Lend edge',
+    line: 'strengthening',
+    from: { shaman: 1 },
+    of: (r) => timed({ edge: 0.61 + 0.0905 * r }, 0.64 * r, 20 * MINUTE),
+  },
+  lendThorns: {
+    name: 'Lend thorns',
+    line: 'caverns',
+    from: { shaman: 2 },
+    of: (r) => held({ thorns: 0.63 + 0.0905 * r }, 0.37 * r, 4),
   },
   ownMight: {
     name: 'Own might',
@@ -209,7 +230,10 @@ export function strengthsAt(of: Build, mana: number): Strength[] {
 }
 
 /** Two spells of one kind in the original: whoever has both on it feels the greater alone. */
-export const ONE_OF: readonly (readonly [StrengthId, StrengthId])[] = [['ownMight', 'lendMight']];
+export const ONE_OF: readonly (readonly [StrengthId, StrengthId])[] = [
+  ['ownMight', 'lendMight'],
+  ['thorns', 'lendThorns'],
+];
 
 /** Of these the greatest that friends of a level can hold on one, by a line trained as high as the level. */
 const READY = [
@@ -220,6 +244,7 @@ const READY = [
   'lendDexterity',
   'lendMight',
   'lendGrace',
+  'lendInsight',
   'haste',
 ] as const satisfies readonly StrengthId[];
 

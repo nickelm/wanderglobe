@@ -20,6 +20,10 @@ export interface Held {
   felt: boolean;
 }
 
+/** Whether it is of what makes one ready (`Combat.strengthen`): held by nobody, and without an end. */
+export const isReadiness = (h: Held): boolean =>
+  h.does.holds === undefined && h.does.lasts === undefined;
+
 const size = (g: Gifts): number => Object.values(g).reduce((s: number, x: number) => s + x, 0);
 const EMPTY: Readonly<Gifts> = {};
 

@@ -113,6 +113,9 @@ const MEND: TraceColors = { core: '#fffbe6', body: '#8fdc7a', rim: '#2f7a4a' };
 /** What makes stronger: gold. */
 const GIFT: TraceColors = { core: '#fffbe0', body: '#f2c85a', rim: '#8a5a1a' };
 const FLETCH: TraceColors = { core: '#fffaf0', body: '#d8c7a0', rim: '#6d5a3a' };
+const STONE: TraceColors = { core: '#f4efe6', body: '#a8937a', rim: '#43372d' };
+const SPORE: TraceColors = { core: '#f0ffd2', body: '#8bbf2f', rim: '#33501a' };
+const SICK: TraceColors = { core: '#f6f3c8', body: '#a7a63a', rim: '#4b4a1c' };
 /** The colors of each spell: the slowing one's are the cut's that slows (WP-2.206). */
 export const SPELL_COLORS: Readonly<Record<SpellId, TraceColors>> = {
   shardStrike: { core: '#ffe9ff', body: '#cf4ae2', rim: '#56209c' },
@@ -125,6 +128,13 @@ export const SPELL_COLORS: Readonly<Record<SpellId, TraceColors>> = {
   slowingBurst: COLD,
   ringBurst: { core: '#ffe9ff', body: '#cf4ae2', rim: '#56209c' },
   drain: { core: '#e2fff5', body: '#19b394', rim: '#0b4a58' },
+  // The cave's: stone, and what grows in the dark.
+  stoneStrike: STONE,
+  stoneBolt: STONE,
+  blight: SPORE,
+  blightCloud: SPORE,
+  disease: SICK,
+  diseaseCloud: SICK,
   weakness: { core: '#ffe3e0', body: '#c43d4b', rim: '#4c1030' },
   clumsiness: { core: '#fdf3d4', body: '#b98a2e', rim: '#4d3010' },
   sloth: { core: '#e6ecff', body: '#5a6fc0', rim: '#1f2357' },
@@ -139,6 +149,9 @@ export const SPELL_COLORS: Readonly<Record<SpellId, TraceColors>> = {
   spreadHeal: MEND,
   instantHeal: MEND,
   giveHealth: MEND,
+  renewal: MEND,
+  groupRenewal: MEND,
+  cure: { core: '#ffffff', body: '#bdf0e4', rim: '#2f7a78' },
   instantGroupHeal: MEND,
   lendArmor: GIFT,
   lendStrength: GIFT,
@@ -146,6 +159,8 @@ export const SPELL_COLORS: Readonly<Record<SpellId, TraceColors>> = {
   lendDexterity: GIFT,
   lendMight: GIFT,
   lendGrace: GIFT,
+  lendInsight: GIFT,
+  lendEdge: GIFT,
   hardArmor: GIFT,
   haste: GIFT,
   ownMight: GIFT,
@@ -153,6 +168,7 @@ export const SPELL_COLORS: Readonly<Record<SpellId, TraceColors>> = {
   groupHaste: GIFT,
   keenEdge: GIFT,
   thorns: { core: '#fff0ea', body: '#e0764a', rim: '#5a2320' },
+  lendThorns: { core: '#fff0ea', body: '#e0764a', rim: '#5a2320' },
   raise: { core: '#ffffff', body: '#ffe08a', rim: '#8a6a24' },
   // Night, the ground, and a flash: asleep, rooted, stunned.
   sleep: { core: '#f0f0ff', body: '#7f8fe6', rim: '#272a6b' },
@@ -160,6 +176,7 @@ export const SPELL_COLORS: Readonly<Record<SpellId, TraceColors>> = {
   stun: { core: '#fffde8', body: '#ffd84a', rim: '#7d5a10' },
   sleepCrowd: { core: '#f0f0ff', body: '#7f8fe6', rim: '#272a6b' },
   sleepRound: { core: '#f0f0ff', body: '#7f8fe6', rim: '#272a6b' },
+  rootCrowd: { core: '#f3ecd0', body: '#9a8447', rim: '#3c3016' },
   stunCrowd: { core: '#fffde8', body: '#ffd84a', rim: '#7d5a10' },
   wake: { core: '#ffffff', body: '#ffe9b0', rim: '#7f8fe6' },
   shot: FLETCH,

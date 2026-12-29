@@ -23,8 +23,8 @@ import { Vector3 } from 'three/webgpu';
 import type { PerspectiveCamera } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import type { ObstacleField } from '@nickelm/wanderglobe/query';
-import { armorWorn, CARES, HOLD_IDS, LEVELS, placed, PLAIN, tending } from '../../game/classes';
-import type { Build, HoldId } from '../../game/classes';
+import { armorWorn, CARES, LEVELS, placed, placedSecond, PLAIN, tending } from '../../game/classes';
+import type { Build } from '../../game/classes';
 import { arm, CHARM_SLOTS, charmOffered, Combat } from '../../game/combat';
 import { slotLook } from './styleText';
 import type { AbilityId, CharmSlot, CombatEvent, StyleMode, StyleSlot } from '../../game/combat';
@@ -151,7 +151,7 @@ export class ProvingFight {
         surge: () => this.asked.push(() => this.combat.surge(PLAYER)),
         strengthen: () => this.asked.push(() => (this.hud.giving = !this.hud.giving)),
         rally: () => this.asked.push(() => this.rally()),
-        hold: (id) => this.asked.push(() => this.hold(id)),
+        hold: (place) => this.asked.push(() => this.hold(place)),
         breakFree: () => this.asked.push(() => this.combat.breakFree(PLAYER)),
         care: (c) => this.asked.push(() => this.combat.care(PLAYER, c, this.hud.caredFor)),
         choose: (id) => this.asked.push(() => this.hud.choose(id)),
@@ -226,10 +226,10 @@ export class ProvingFight {
     if (spell) this.combat.cast(PLAYER, spell.id, this.hud.mended(spell));
   }
 
-  /** Puts the target to sleep, roots or stuns it, or wakes a friend. */
-  private hold(id: HoldId): void {
-    if (this.combat.get(PLAYER).spec.spells?.some((s) => s.id === id))
-      this.combat.cast(PLAYER, id, id === 'wake' ? this.hud.sleeper() : null);
+  /** Casts what stands at a place of the second bar: what holds or harms the target, or helps a friend. */
+  private hold(i: number): void {
+    const spell = placedSecond(this.combat.get(PLAYER).spec.spells)[i];
+    if (spell) this.combat.cast(PLAYER, spell.id, this.hud.helped(spell));
   }
 
   /** Takes what a member of the group fights as the player's own target. */
@@ -337,7 +337,7 @@ export class ProvingFight {
       CARE_KEYS.forEach((key, i) => pressed.has(key) && this.charm(CHARM_SLOTS[i]));
     if (pressed.has('ability10')) this.hud.giving = !this.hud.giving;
     if (pressed.has('ability11')) this.rally();
-    HOLD_KEYS.forEach((key, i) => pressed.has(key) && this.hold(HOLD_IDS[i]));
+    HOLD_KEYS.forEach((key, i) => pressed.has(key) && this.hold(i));
     if (pressed.has('ability16')) this.combat.breakFree(PLAYER);
     if (this.hud.other && pressed.has('ability6')) this.onSwap?.();
     if (this.hud.caredFor !== null)

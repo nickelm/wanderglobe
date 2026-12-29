@@ -78,7 +78,8 @@ const kindly = (s: Spell): boolean =>
   s.heals !== undefined ||
   s.raises !== undefined ||
   s.does?.kind === 'strengthen' ||
-  s.does?.kind === 'wake';
+  s.does?.kind === 'wake' ||
+  s.does?.kind === 'cure';
 
 export class Casting {
   constructor(

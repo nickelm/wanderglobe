@@ -13,7 +13,7 @@ import type { ClassId } from './sheets';
 /** The three ways to be held. */
 export const HOLDS = ['sleep', 'root', 'stun'] as const;
 export type Hold = (typeof HOLDS)[number];
-export type HoldId = Hold | 'wake' | 'sleepCrowd' | 'sleepRound' | 'stunCrowd';
+export type HoldId = Hold | 'wake' | 'sleepCrowd' | 'sleepRound' | 'stunCrowd' | 'rootCrowd';
 
 /** What such a spell does. */
 export type Holding = { kind: 'hold'; hold: Hold; lasts: number } | { kind: 'wake' };
@@ -79,6 +79,7 @@ export const HOLD_SPELLS: Readonly<Record<HoldId, HoldRule>> = {
       mage: { from: 3, cast: 2.5 },
       summoner: { from: 3, cast: 2.5 },
       priest: { line: 'frid', from: 3, cast: 2.5 },
+      shaman: { from: LEVELS.classAt, cast: 2.5, lasts: { first: 18, at: 2, each: 1.5 } },
     },
     hold: 'root',
     lasts: { first: 9, at: 3, each: 1.39 },
@@ -133,6 +134,14 @@ export const HOLD_SPELLS: Readonly<Record<HoldId, HoldRule>> = {
     lasts: { first: 6, at: 1, each: 0.104 },
     area: 5,
     costs: 0.65,
+  },
+  rootCrowd: {
+    name: 'Crowd root',
+    of: { shaman: { line: 'caverns', from: 22, cast: 3 } },
+    hold: 'root',
+    lasts: { first: 38, at: 22, each: 1.3 },
+    area: 7,
+    costs: 0.64,
   },
 };
 export const HOLD_IDS = Object.keys(HOLD_SPELLS) as HoldId[];

@@ -23,6 +23,7 @@ import {
   CLASSES,
   HEAL_IDS,
   HOLD_IDS,
+  ILL_IDS,
   LINE_STYLES,
   SHOT_IDS,
   spellName,
@@ -135,6 +136,8 @@ const STATES: readonly State[] = [
   'held',
   'slowed',
   'cursed',
+  'diseased',
+  'blighted',
   'casting',
 ];
 const CARE = { guard: 'guard', protect: 'protect', intercept: 'step in for' } as const;
@@ -146,6 +149,7 @@ const SPELL_IDS: readonly SpellId[] = [
   ...HEAL_IDS,
   ...STRENGTH_IDS,
   ...HOLD_IDS,
+  ...ILL_IDS,
   'giveHealth',
 ];
 const SPELL_BY_NAME = new Map(SPELL_IDS.map((id) => [plain(spellName(id)), id]));
@@ -197,7 +201,11 @@ function condition(words: string): Condition {
     };
   if ((m = is(/^([2-8]) foes are near (me|my target)$/)))
     return { is: 'crowd', of: m[2] === 'me' ? 'me' : 'target', count: Number(m[1]) };
-  if ((m = is(/^(i am|.+ is)( not)? (asleep|rooted|stunned|held|slowed|cursed|casting)$/))) {
+  if (
+    (m = is(
+      /^(i am|.+ is)( not)? (asleep|rooted|stunned|held|slowed|cursed|diseased|blighted|casting)$/,
+    ))
+  ) {
     const who = m[1].replace(/ is$/, '');
     const of =
       who === 'i am'
@@ -458,6 +466,8 @@ export const SCRIPT_WORDS = {
     'no foe is on me',
     'I am held',
     'a friend is asleep',
+    'a friend is diseased',
+    'my target is not blighted',
     'my target is casting',
     'my target is not slowed',
     'my target is a healer',
@@ -477,6 +487,7 @@ export const SCRIPT_WORDS = {
     'burst',
     'burst around me',
     'cast wake on them',
+    'cast cure on them',
     ...Object.values(DOES),
   ],
 } as const;

@@ -12,6 +12,7 @@ import {
   guardOf,
   healsOf,
   holdsOf,
+  illsOf,
   manaOf,
   quickCastAt,
   shotsOf,
@@ -50,6 +51,7 @@ export function arm(
     ...charmsOf(of),
     ...healsOf(of),
     ...holdsOf(of),
+    ...illsOf(of),
     ...strengthsOf(of),
   ];
   combat.learn(id, spells, manaOf(of), quickCastAt(of), concentrationFor(of));

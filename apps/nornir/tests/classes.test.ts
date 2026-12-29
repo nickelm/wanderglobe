@@ -96,8 +96,8 @@ describe('the levels', () => {
 });
 
 describe('the sheets', () => {
-  it('are seven over four bases, each line of a base trained by one of its classes', () => {
-    expect(CLASS_IDS).toHaveLength(7);
+  it('are eight over four bases, each line of a base trained by one of its classes', () => {
+    expect(CLASS_IDS).toHaveLength(8);
     expect(new Set(CLASS_IDS.map((c) => CLASSES[c].base))).toEqual(new Set(BASE_IDS));
     for (const b of BASE_IDS)
       for (const l of BASES[b].lines)
