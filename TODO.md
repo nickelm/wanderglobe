@@ -247,6 +247,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
+- [ ] **D-1432 to D-1436** flags of towns without a realm (recommended: undyed linen), where palms grow (as built), a bell tower on large towns' guild halls, a kitchen behind the bar, streets on uneven ground (pictures first, a gentle swell with WP-2.230).
 - [ ] **P-077** temples with healers: five questions (which settlements, the open roof as the common sign, signs by faith, which services first, whether a death takes constitution). Recommended: temples from 1,000 people, the shrine in villages, the cure and the bind point first, and no loss of constitution yet.
 - [ ] **P-074, to be written: the game's interface.** Niklas, 2026-12-29: quickbars one fills and locks oneself, more than one of them (Ctrl and Alt with a number for the second and third), and later binds one programs, such as Shift-E for the great heal and Shift-W for the group's.
 - [ ] **D-1374, D-1382** five or eight in a group, and frontier zones with keeps: decided once two groups fight on the proving ground and the cost is measured (P-072).
@@ -404,7 +405,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-3.11, P-075, D-1415 to D-1420: `claude/quirky-noether-jmjqxs`, the races that live in the three realms, 2026-12-29.
 - P-076, D-1421 to D-1424: `claude/quirky-noether-jmjqxs`, any race and any class in any realm, 2026-12-29.
 - WP-2.231 to WP-2.233, D-1425 to D-1430: `claude/vigilant-bohr-26kl2c`, forest floors, night light in the woods, titles of areas, 2026-12-29.
-- WP-2.238, WP-2.239, P-077, D-1432 to D-1440: `ccr-53dac411-bt2g4y`, bridges in villages, flags by realm and palms, pile villages and lake jetties, temples (P-077), 2026-12-29.
+- WP-2.238, WP-2.239, D-1437 to D-1440: `ccr-53dac411-bt2g4y`, temples (P-077) and what follows from it, 2026-12-29.
 - WP-2.240 to WP-2.244, D-1441 to D-1448: `claude/dazzling-bohr-upjos0`, the fight at full speed, the creator, the shaman, the firbolg, 2026-12-29.
 
 ## Known Gaps

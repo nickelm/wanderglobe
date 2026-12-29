@@ -4631,7 +4631,7 @@ World track, before WP-2.230 (Niklas in Snatael, 2026-12-29: "This village has a
 
 ### WP-2.235 Flags by realm, and palms for all
 
-World track, small (D-1431; Niklas, 2026-12-29: "The palm trees should be exported to the main forest kit so we can use it elsewhere."). A color per settlement for its flags and banners, given by the game; the green palm in the forest's kit, with its far forms, planted where the climate allows. _Done when_ a blue, a green and a red town stand in pictures and palms grow along warm shores.
+World track, small (D-1431; Niklas, 2026-12-29: "The palm trees should be exported to the main forest kit so we can use it elsewhere."). A color per settlement for its flags and banners, given by the game (`CityLayer.setBanner`); banners on the front of the northern guild halls, which had none; the green palm in the forest's kit, with its far forms, planted where the climate allows (D-1433). A forge's fire never rests and smokes at full strength (Niklas in Othlay, 2026-12-29: "the chimney does not seem to be smoking here"). _Done when_ a blue, a green and a red town stand in pictures and palms grow along warm shores.
 
 ### WP-2.236 Pile villages in raised timber
 
