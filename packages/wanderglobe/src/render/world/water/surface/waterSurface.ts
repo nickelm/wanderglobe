@@ -76,6 +76,8 @@ export interface WaterSurfaceStats {
   triangles: number;
   /** Sheets drawn a second time, for what is mirrored in them. */
   mirrored: number;
+  /** The cells (m) of the nearest of them: narrow water is faint, and its mirror, in wide cells. */
+  mirrorCell: number;
   /**
    * Tiles built so far, with water or without, and the time they took (ms), on whichever thread:
    * ground, cells, mesh.
@@ -162,6 +164,7 @@ export class WaterSurface {
     drawn: 0,
     triangles: 0,
     mirrored: 0,
+    mirrorCell: 0,
     built: 0,
     ms: { ground: 0, cells: 0, mesh: 0 },
     cut: 0,
@@ -608,9 +611,13 @@ export class WaterSurface {
     const none = this.whyNoMirror();
     const strength =
       mirrorStrength(breeze(u.windSpeed.value), u.rain.value, 0) * this.mirrorLook.strength.value;
+    // The sheets take the terrain's tiles, wide ones until the ground here is sharp.
+    const cell = `nearest cells ${stats.mirrorCell.toFixed(1)} m${stats.mirrorCell > 5 ? ', faint until the ground is sharp' : ''}`;
     return [
       `${stats.drawn} sheets, ${stats.pending} pending`,
-      none ? `no mirror: ${none}` : `mirror on ${stats.mirrored}, strength ${strength.toFixed(2)}`,
+      none
+        ? `no mirror: ${none}`
+        : `mirror on ${stats.mirrored}, strength ${strength.toFixed(2)}, ${cell}`,
       `wind ${u.windSpeed.value.toFixed(1)} (waves follow ${u.swellWind.value.toFixed(1)}) m/s`,
       `rain ${u.rain.value.toFixed(2)}`,
       `clouds ${view.volumetrics.quality}`,
@@ -656,7 +663,7 @@ export class WaterSurface {
       }
       placeCameraRelative(e.mirror, e.origin, eye);
       e.mirror.visible = true;
-      this.stats.mirrored++;
+      if (this.stats.mirrored++ === 0) this.stats.mirrorCell = e.mesh.userData.cell as number;
     }
     if (this.stats.mirrored === 0) return;
     if (mirrors.parent !== pipeline.overlay) pipeline.overlay.add(mirrors);

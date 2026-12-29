@@ -3146,7 +3146,7 @@ World track, by Niklas's brief of 2026-12-23: rivers, streams, lakes and coasts 
 - **The white line on the sea's horizon** from a height was the sun's glint on the painted sea, which grew without bound at a flat angle.
 - Three review places stand in the list: the swell, the rows, and the legs in the water. `docs/water/water-surface.md` has the details.
 
-**Open.** The frame time and the motion on a real GPU, and whether the governor was the only cause of the missing reflections there: at low quality, with and without multisampling, the headless renders of the lake with trees and the calm river had no reflections before and have them now.
+**Open.** The frame time and the motion on a real GPU, and whether the governor was the only cause of the missing reflections there: at low quality, with and without multisampling, the headless renders of the lake with trees and the calm river had no reflections before and have them now. The app itself, in Chromium on a software GPU at reduced quality, shows them at the lake too, but only once the ground there is sharp: while its tiles are coarse the sheets are, and narrow water and its mirror are faint. A computer whose ground is slow to come in sees that for as long.
 
 ### WP-2.167 The straight cuts in the ground
 
