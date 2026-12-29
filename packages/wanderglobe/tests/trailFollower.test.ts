@@ -174,6 +174,56 @@ describe('the trails as the player goes about', () => {
     expect(covers).toHaveLength(4);
   });
 
+  it('let the ground go first in a flight, and are asked for again where it has got to', async () => {
+    let now = 0;
+    const asked: number[] = [];
+    const taken: number[] = [];
+    let lay = () => {};
+    const paths = {
+      done: 0,
+      busy: true,
+      yields: false,
+      pace: 0,
+      seen: { waits: [], takeovers: [] },
+      center: () => {},
+      edge: () => 0,
+      near: (d: Vec3d) => {
+        asked.push(Math.round(d.distanceTo(at(0, 0)) * R));
+        return new Promise<boolean>((r) => (lay = () => r(true)));
+      },
+      take: (d: Vec3d) => {
+        taken.push(Math.round(d.distanceTo(at(0, 0)) * R));
+        return { count: 1 };
+      },
+      laidSince: () => ({}),
+      unlaid: () => [],
+      seal: () => {},
+      dispose: () => {},
+    };
+    const s = stage(1, [], { now: () => now, paths: paths as never });
+    Object.assign(s.layer, { progress: { blocked: 0 }, roadsLaid: () => {} });
+    Object.assign(s.view, { cameraMode: 'free' });
+    await s.f.ready;
+    s.stand(0);
+    // At a cut there is a cover, and nothing goes before them.
+    expect(paths.yields).toBe(false);
+    lay();
+    await new Promise((r) => setTimeout(r, 0));
+    for (let i = 0; i < 6; i++) s.stand(0);
+    for (let x = 0; x <= 3000; x += 1000) s.stand(x);
+    expect(paths.yields).toBe(true);
+    const before = asked.length;
+    now += 21_000;
+    s.stand(4000);
+    s.stand(4500);
+    expect(asked).toHaveLength(before + 1);
+    expect(asked.at(-1)).toBe(4500);
+    lay();
+    await new Promise((r) => setTimeout(r, 0));
+    s.stand(4500);
+    expect(taken.at(-1)).toBe(4500);
+  });
+
   it('end with their world', () => {
     const s = stage();
     s.lay(trail(1));

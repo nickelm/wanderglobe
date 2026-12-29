@@ -476,6 +476,18 @@ it('walks here', async () => {
         if (at.uncovered) moved.after++;
         slots = leaves;
       }
+      // The parts round the eye, all the way: those that were there and are not.
+      if (FLY && frame > 0) {
+        const eyeAt = view.observer.eye.clone().normalize();
+        const close = (o: Vec3d) => o.clone().normalize().distanceTo(eyeAt) * R < NEAR;
+        for (const k of ['trees', 'cover'] as const) {
+          const parts = (layers[k].tiles ?? layers[k].chunks) as Map<string, { origin: Vec3d }>;
+          for (const [key, { origin }] of parts) if (close(origin)) had[k].set(key, origin);
+          const missing = [...had[k]].filter(([key, o]) => !parts.has(key) && close(o)).length;
+          if (missing > 0) gone[k].frames++;
+          gone[k].parts = Math.max(gone[k].parts, missing);
+        }
+      }
       if (FLY && at.uncovered) {
         const since = now[1]! - at.uncovered[1]!;
         // The tile drawn at each point, and which build of it.
@@ -492,15 +504,6 @@ it('walks here', async () => {
         if (again.length > 0) after.again.push(since);
         if (other.length > again.length) after.finer.push(since);
         under = is;
-        for (const k of ['trees', 'cover'] as const) {
-          const parts = (layers[k].tiles ?? layers[k].chunks) as Map<string, { origin: Vec3d }>;
-          for (const [key, { origin }] of parts)
-            if (origin.clone().normalize().distanceTo(place.dir) * R < NEAR)
-              had[k].set(key, origin);
-          const missing = [...had[k].keys()].filter((key) => !parts.has(key)).length;
-          if (missing > 0) gone[k].frames++;
-          gone[k].parts = Math.max(gone[k].parts, missing);
-        }
       }
       if (env.TRACE && frame % 10 === 0 && frame < Number(env.TRACE))
         console.log(
@@ -563,7 +566,7 @@ it('walks here', async () => {
         ...(FLY
           ? [
               `  after the flight: finer or coarser tiles in ${spells(after.finer)}; tiles built again in ${spells(after.again)}; the ground's height another in ${spells(after.stepped)}`,
-              `  parts that were there and were not: trees ${gone.trees.parts} at once, in ${gone.trees.frames} frames; ground cover ${gone.cover.parts} of ${had.cover.size}, in ${gone.cover.frames} frames`,
+              `  parts round the eye that were there and were not: trees ${gone.trees.parts} at once, in ${gone.trees.frames} frames; ground cover ${gone.cover.parts} of ${had.cover.size}, in ${gone.cover.frames} frames`,
             ]
           : []),
         `  by the wall ${secs(performance.now() - start)}; settlements' inputs made: ${lines(c.inputs)}`,

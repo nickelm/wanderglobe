@@ -291,6 +291,7 @@ export class TrailFollower {
   private wait(at: Vec3d, near: Promise<boolean> | null, covered: boolean, cut = false): void {
     const arrival: Arrival = { at, ready: !near, covered, cut, since: this.now(), frames: -1 };
     this.arrival = arrival;
+    if (this.paths) this.paths.yields = !covered;
     void near?.then(() => {
       arrival.ready = true;
       if (!this.over) this.trailsAgain();
@@ -323,6 +324,12 @@ export class TrailFollower {
     }
     const late = this.now() - a.since > PATIENCE;
     if (!a.ready && !late) return;
+    if (!a.ready && !a.covered) {
+      // Nobody stands under a cover for them: asked for again, round where the flight is now.
+      this.endArrival();
+      this.lookedAt = null;
+      return;
+    }
     if (!a.ready) {
       console.warn(
         `The paths here were not laid in ${PATIENCE / 1000} s: the walk goes on without`,
