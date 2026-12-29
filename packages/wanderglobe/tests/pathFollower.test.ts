@@ -92,7 +92,7 @@ function stage(o: { mode?: string; laid?: boolean; total?: number } = {}) {
     await Promise.resolve();
     await Promise.resolve();
   };
-  return { s, f, paths, trails, map, stand, look: () => map.onFrame!(), arrive };
+  return { s, f, view, paths, trails, map, stand, look: () => map.onFrame!(), arrive };
 }
 
 describe('a place the player goes to', () => {
@@ -183,6 +183,16 @@ describe('the edge of the paths', () => {
     const g = stage({ laid: true });
     walkOn(g);
     expect(g.s.takes).toHaveLength(2);
+    expect(g.s.lines).toEqual(['Laying the paths…', null]);
+  });
+  it('waits for no ground there: it moves with the walker', () => {
+    const g = stage({ laid: true });
+    g.stand(0);
+    for (let i = 0; i < 6; i++) g.stand(0);
+    g.s.lines.length = 0;
+    Object.assign(g.view, { standsAt: () => false });
+    g.s.edge = 4 * KM;
+    for (let i = 0; i < 8; i++) g.stand(300);
     expect(g.s.lines).toEqual(['Laying the paths…', null]);
   });
   it('brings them uncovered to a free camera', () => {

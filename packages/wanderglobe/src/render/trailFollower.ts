@@ -8,6 +8,10 @@
  *   path comes up while the player looks on. A cut near the ground waits until the paths of the nine
  *   level-5 tiles round the place are laid, under a cover (`cover`), with every worker. The view gets
  *   what is laid within `SHOWN` of the place, not a world's: 600,000 segments take seconds to list.
+ * - **The ground.** A cut to where a body stands stays covered until the ground round it is final
+ *   (`TrailView.standsAt`), for at most `GROUND_PATIENCE`. While the cover is on, the view builds in a
+ *   hurry, and no path is laid that nobody waits for; behind the walk the laying makes no tile while
+ *   one is missing round the eye.
  * - **At the edge.** Where the nearest path the view does not show is less than `EDGE` off, the next
  *   ones are taken under the same cover, briefly where they are laid. A free camera is not covered:
  *   what is laid comes at that distance, where no path is seen.
@@ -44,6 +48,9 @@ const DASHES = 30_000;
 /** The longest a player waits under the cover (ms), and the time after it before the edge asks again. */
 const PATIENCE = 20_000;
 const REST = 60_000;
+/** The longest the cover waits for the ground round the player to stand still (ms). */
+const GROUND_PATIENCE = 45_000;
+const GROUND_LINE = 'Laying the ground…';
 /** Frames the cover stays after a takeover, while its uploads and the first tiles are done. */
 const SETTLE = 3;
 
@@ -54,6 +61,12 @@ export interface TrailView {
   addWalks(lines: readonly LaidTrail[], paths?: Alignments | null): unknown;
   /** The camera that draws: only one that follows a body on the ground is covered at the edge. */
   readonly cameraMode?: string;
+  /** Whether the ground round `d` (unit) is what stays there. */
+  standsAt?(d: Readonly<Vec3d>): boolean;
+  /** Nothing of the view is seen: it may build for longer in a frame. */
+  hurry?: boolean;
+  /** Whether ground round the eye is missing. */
+  readonly groundMissing?: boolean;
 }
 export interface TrailMap {
   /** Called on every frame of the map itself, not of the inset. */
@@ -84,6 +97,8 @@ interface Arrival {
   /** They are laid, or given up on. */
   ready: boolean;
   covered: boolean;
+  /** A cut: the cover also waits for the ground there. At the edge the ground is under the feet. */
+  cut: boolean;
   since: number;
   /** Frames since the takeover; −1 before it. */
   frames: number;
@@ -126,6 +141,7 @@ export class TrailFollower {
     this.radius = o.radius;
     this.paths = o.paths ?? null;
     this.trailsAt = this.paths?.done ?? 0;
+    if (this.paths) this.paths.hold = () => view.groundMissing ?? false;
     this.now = o.now ?? (() => performance.now());
     if (trails) {
       const onMap = () => map.setTrails(trails.laid().filter(trailDrawn));
@@ -222,23 +238,25 @@ export class TrailFollower {
     const { paths, trails } = this;
     const cut = !this.eye || this.eye.distanceTo(eye) > JUMP;
     (this.eye ??= new Vec3d()).copy(eye);
-    if (paths) paths.pace = this.o.behindWalk;
     const laying = paths?.busy ?? false;
     // The last footpath is there: whatever trail waited for one is laid now.
     if (this.wasLaying && !laying) this.trailsAgain();
     this.wasLaying = laying;
-    if (trails) trails.pace = laying ? 0 : this.o.behindWalk;
     // From high up there is no one place whose paths would be next.
     const low = eye.length() - this.radius <= TRAIL_REACH;
     const at = eye.clone().normalize();
     if (cut) {
       this.endArrival();
       this.lookedAt = at;
-      if (paths && low) this.arriveAt(at);
+      if (low) this.arriveAt(at);
       else this.show(null);
     }
     if (this.arrival) this.goOn(at);
     else if (paths && low && !cut) this.lookAhead(at);
+    // Under the cover only what is waited for is laid: the rest would take the tiles' turn.
+    const pace = this.covered ? 0 : this.o.behindWalk;
+    if (paths) paths.pace = pace;
+    if (trails) trails.pace = laying ? 0 : pace;
     if (!low) {
       this.lookedAt = null;
       return;
@@ -254,24 +272,32 @@ export class TrailFollower {
 
   /** The player is at a new place: the view takes its paths at once, or as soon as they are laid. */
   private arriveAt(at: Vec3d): void {
-    const near = this.paths!.near(at);
-    if (!near) {
-      this.trailsAgain();
-      this.show(at);
-      this.tidy();
-      return;
-    }
-    this.wait(at, near, true);
+    const near = this.paths?.near(at) ?? null;
+    if (near) return this.wait(at, near, true, true);
+    this.trailsAgain();
+    this.show(this.paths ? at : null);
+    this.tidy();
+    if (this.grounded(at)) return;
+    this.wait(at, null, true, true);
+    this.arrival!.frames = 0;
   }
 
-  private wait(at: Vec3d, near: Promise<boolean> | null, covered: boolean): void {
-    const arrival: Arrival = { at, ready: near === null, covered, since: this.now(), frames: -1 };
+  /** Whether the cover has no ground to wait for: it is final, or no body stands on it. */
+  private grounded(at: Vec3d): boolean {
+    const { view } = this;
+    return view.cameraMode !== 'chase' || (view.standsAt?.(at) ?? true);
+  }
+
+  private wait(at: Vec3d, near: Promise<boolean> | null, covered: boolean, cut = false): void {
+    const arrival: Arrival = { at, ready: !near, covered, cut, since: this.now(), frames: -1 };
     this.arrival = arrival;
     void near?.then(() => {
       arrival.ready = true;
       if (!this.over) this.trailsAgain();
     });
-    if (covered) this.o.cover?.('Laying the paths…');
+    if (!covered) return;
+    this.view.hurry = true;
+    this.o.cover?.(near || !cut ? 'Laying the paths…' : GROUND_LINE);
   }
 
   /** The view near the edge of what it shows: the next paths, under a brief cover for a walker. */
@@ -286,7 +312,13 @@ export class TrailFollower {
   private goOn(at: Vec3d): void {
     const a = this.arrival!;
     if (a.frames >= 0) {
-      if (++a.frames > SETTLE) this.endArrival();
+      if (++a.frames <= SETTLE) return;
+      const late = this.now() - a.since > GROUND_PATIENCE;
+      if (a.cut && !this.grounded(at)) {
+        if (!late) return;
+        console.warn('The ground here is not final yet: the walk goes on');
+      }
+      this.endArrival();
       return;
     }
     const late = this.now() - a.since > PATIENCE;
@@ -301,7 +333,9 @@ export class TrailFollower {
     if (a.covered) this.paths!.seen.waits.push(this.now() - a.since);
     // The free camera has flown on.
     this.show(at);
-    if (a.covered) this.tidy();
+    if (!a.covered) return;
+    this.tidy();
+    if (a.cut && !this.grounded(at)) this.o.cover?.(GROUND_LINE);
   }
 
   /** What the last path leaves to do on the main thread, at a moment when nothing moves. */
@@ -311,7 +345,10 @@ export class TrailFollower {
   }
 
   private endArrival(): void {
-    if (this.arrival?.covered) this.o.cover?.(null);
+    if (this.arrival?.covered) {
+      this.view.hurry = false;
+      this.o.cover?.(null);
+    }
     this.arrival = null;
   }
 

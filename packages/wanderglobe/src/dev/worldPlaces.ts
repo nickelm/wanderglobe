@@ -17,6 +17,9 @@ import type { ObserverStation } from '../render/world/camera/observerStations';
 import { placeRegistry } from './places';
 import type { Place, PlaceWorld } from './places';
 
+/** The streams built between two breaths of the main thread (ms). */
+const STREAMS_MS = 5;
+
 /** A world's places now, and once checked on the tiles. */
 export interface WorldPlaces {
   /** The observer's stations: the wonders' and the roads'. */
@@ -32,7 +35,8 @@ export interface WorldPlaces {
   onPaths: Promise<Place[]> | null;
 }
 
-export function worldPlaces(w: OpenedWorld): WorldPlaces {
+/** `turn` is awaited before each lot of tiles: a view says there when the ground it stands on is in. */
+export function worldPlaces(w: OpenedWorld, turn?: () => Promise<void>): WorldPlaces {
   const { params, global, alignments } = w;
   const gw = w.graphWorld;
   const stations = wonderStations(
@@ -79,7 +83,18 @@ export function worldPlaces(w: OpenedWorld): WorldPlaces {
     summit,
     landforms,
   };
-  const synth = w.synth;
+  // A few milliseconds of streams at a time, and the tiles only then: a site's together took a
+  // frame of hundreds.
+  const synth: Pick<typeof w.synth, 'generate'> = {
+    generate: async (keys) => {
+      await turn?.();
+      for (const k of keys)
+        while (!w.synth.prepare(k, performance.now() + STREAMS_MS))
+          await new Promise((r) => setTimeout(r, 0));
+      await turn?.();
+      return w.synth.generate(keys);
+    },
+  };
   let checked: Partial<PlaceWorld> = {};
   const onTiles = (async () => {
     const t0 = performance.now();

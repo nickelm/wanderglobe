@@ -127,6 +127,25 @@ describe('the paths laid after the opening', () => {
     expect(west.laid.at(-1)).toBeGreaterThan(ROADS + 8);
   });
 
+  it('take no tile while the ground of the walk is missing, but for what is waited for', async () => {
+    let made = 0;
+    let missing = true;
+    const s = layer({
+      synthesize: async (keys) => {
+        made += keys.length;
+        return keys.map(tileOf);
+      },
+    });
+    s.paths.hold = () => missing;
+    s.paths.pace = 1;
+    await new Promise((r) => setTimeout(r, 150));
+    expect(made).toBe(0);
+    await s.paths.near(by(0));
+    expect(made).toBeGreaterThan(0);
+    missing = false;
+    expect(bytes(await finish(s.paths))).toEqual(await usual);
+  });
+
   it('make it over two visits, from the store', async () => {
     const factory = new IDBFactory();
     const on = linkSet({ world: 'w-1', alignment: 12, wobble: false, water: 9 });

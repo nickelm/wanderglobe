@@ -1609,8 +1609,8 @@ async function main(): Promise<void> {
           : null;
       governor.warmUp(performance.now());
       // The world's places and stations (`worldPlaces`): the summit's top and viewpoint, and the
-      // landforms' viewpoints, checked on a few tiles; a `?goto=` of those kinds waits for them.
-      const sights = worldPlaces(w);
+      // landforms' viewpoints, checked on a few tiles while no ground round the eye is missing; a `?goto=` of those kinds waits for them.
+      const sights = worldPlaces(w, () => globe.quiet());
       // The review places that need this land with its other towns, and the way there.
       const otherReviews = (): [number, boolean, string] => [
         reviewsOfOther(params.seed, !!history),

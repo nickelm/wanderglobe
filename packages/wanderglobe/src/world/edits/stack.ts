@@ -780,9 +780,9 @@ export class EditStack {
 
   /**
    * Whether an operator adopted since the stack held `since` of them reaches tile `t` and is drawn
-   * at its level: a mesh built then is out of date.
+   * at its level (or `level`): a mesh built then is out of date.
    */
-  reachedSince(t: TileKey, since: number): boolean {
+  reachedSince(t: TileKey, since: number, level = t.level): boolean {
     if (since >= this.opAt.length) return false;
     const { c, angle } = tileCap(t);
     // By the chord, which is never longer than the arc: a hair more than the lists' own test.
@@ -794,7 +794,7 @@ export class EditStack {
       if (a.op + a.count <= since || !meets(a.center.x, a.center.y, a.center.z, a.angle)) continue;
       for (let p = a.piece; p < a.piece + a.pieces; p++) {
         const op = this.pieceOp[p]!;
-        if (op < since || this.ops[this.opAt[op]! + OP_MIN_LEVEL]! > t.level) continue;
+        if (op < since || this.ops[this.opAt[op]! + OP_MIN_LEVEL]! > level) continue;
         const o = 4 * p;
         const cap = this.pieceCap;
         if (meets(cap[o]!, cap[o + 1]!, cap[o + 2]!, cap[o + 3]!)) return true;

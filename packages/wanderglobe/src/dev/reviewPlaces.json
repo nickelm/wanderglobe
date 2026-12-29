@@ -2,6 +2,24 @@
   "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). town names what it shows in a grown settlement, found in its plan (townStops.ts). An entry may set the clock: day (whole days since the world began) and local hour. See src/dev/reviewPlaces.ts. settled: which towns the world must have: absent, the engine's own (the app's ?history=0); given, those its history gave (the app's default); any, for the land alone.",
   "places": [
     {
+      "seed": "2024",
+      "package": "WP-2.191a",
+      "date": "2026-12-29",
+      "name": "the ground after \"Walk here\", where the walker was lifted 17.5 m",
+      "look": "Open the map here and press \"Walk here\". A short cover, then the ground must stand still and the walker must stay at the height it is put down at.",
+      "eye": {
+        "lat": 10.67526,
+        "lon": 14.5512,
+        "height": 1.7,
+        "heading": 0,
+        "pitch": -5
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      }
+    },
+    {
       "seed": "1983",
       "package": "WP-2.191a",
       "date": "2026-12-28",

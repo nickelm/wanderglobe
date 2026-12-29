@@ -62,6 +62,7 @@ import { instanceExtent, instanceSphere } from '../instanceBounds';
 import type { InstanceExtent } from '../instanceBounds';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords';
 import type { InfraScene } from '../infra/infraScene';
+import { partTile } from '../infra/walkTiles';
 import type { WalkTiles } from '../infra/walkTiles';
 import { habitabilityAt } from '../../common/habitabilityTexture';
 import type { WorldSeed } from '../../../core/rng';
@@ -1097,10 +1098,18 @@ export class ForestLayer {
 
   /** Drops the trees of the tiles a walk added to the world reaches; they are placed anew. */
   dropNear(walks: WalkTiles): void {
-    for (const key of this.building.keys())
-      if (walks.touchesKey(key, TREE_SPLIT)) this.building.delete(key);
+    this.drop((key) => walks.touchesKey(key, TREE_SPLIT));
+  }
+
+  /** Drops the parts whose tiles `touched` names (a settlement's plan, its ground). */
+  dropWhere(touched: (part: TileKey) => boolean): void {
+    this.drop((key) => touched(partTile(key, TREE_SPLIT)));
+  }
+
+  private drop(touched: (key: string) => boolean): void {
+    for (const key of this.building.keys()) if (touched(key)) this.building.delete(key);
     for (const [key, tile] of this.tiles)
-      if (walks.touchesKey(key, TREE_SPLIT)) {
+      if (touched(key)) {
         this.dispose(tile);
         this.tiles.delete(key);
       }

@@ -12,7 +12,8 @@
  * - **Putting down.** A body set over ground whose finest tile is not in yet would stand on a
  *   coarser tile's height and be lifted or dropped when the tile comes, and could stand in a tree.
  *   So `put` holds it until the drawn ground and everything that stands round it are known
- *   (`ready`), for at most `PUT_WAIT` seconds, and then places it again.
+ *   (`ready`), for at most `PUT_WAIT` seconds, `GROUND_WAIT` where the ground itself is missing, and
+ *   then places it again.
  * - **The tide.** The sea and the water its tide reaches stand at the level of the world's time, on
  *   every device, whether the view draws a moving surface or paints the sea.
  * - **Events** (D-696): the day's phases, the weather and the thunder the view's lightning reports,
@@ -30,6 +31,11 @@ import type { OpenedWorld } from '@nickelm/wanderglobe/world';
 
 /** The longest a body waits to be put down (s): a layer that never comes must not hold the walk. */
 export const PUT_WAIT = 12;
+/**
+ * The longest it waits where the finest ground itself is not in (s): on a coarser tile it would be
+ * lifted by meters when the finest comes.
+ */
+export const GROUND_WAIT = 60;
 /** A body put at a height is put on the highest floor up to this far over it (m). */
 const PUT_REACH = 0.5;
 /** Where a body asked to stand clear looks for room: rings round the place, this far out (m). */
@@ -166,10 +172,15 @@ export class WalkGround {
 
   /** Whether the drawn ground and what stands on it are known at `d`; asks for what is missing. */
   ready(d: Readonly<Vec3d>): boolean {
-    const g = this.query?.ground(d);
-    if (g && g.level >= MAX_TILE_LEVEL) return this.view.obstacles.ready(d);
+    if (this.known(d)) return this.view.obstacles.ready(d);
     this.query?.request(d);
     return false;
+  }
+
+  /** Whether the finest ground is in at `d`. */
+  private known(d: Readonly<Vec3d>): boolean {
+    const g = this.query?.ground(d);
+    return !!g && g.level >= MAX_TILE_LEVEL;
   }
 
   /**
@@ -208,8 +219,9 @@ export class WalkGround {
       return false;
     }
     const ready = this.ready(p.dir);
-    if (!ready && now - p.since < PUT_WAIT) return true;
-    if (!ready) console.warn(`The ground was not ready after ${PUT_WAIT} s: put down as it is.`);
+    const most = this.known(p.dir) ? PUT_WAIT : GROUND_WAIT;
+    if (!ready && now - p.since < most) return true;
+    if (!ready) console.warn(`The ground was not ready after ${most} s: put down as it is.`);
     this.set(body);
     this.settled();
     return false;
