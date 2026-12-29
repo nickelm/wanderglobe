@@ -3,6 +3,7 @@
  * two sides, and the peace. Armies are levies on foot and mounted; nothing here is counted finer
  * than a battle.
  */
+import { wayOf } from '../record/kinds';
 import type { NamePart } from '../../naming/types';
 import { clamp01, exp, log, ramp } from '../maths';
 import type { Cause, Effect, HallSiege, HistoryEvent, War, WarKind } from '../record/types';
@@ -342,7 +343,7 @@ function wish(sim: Sim, a: LiveRealm, b: LiveRealm, rel: Relation): Wish | null 
 
 /** What the halls of `a` would have of `b`: the valley whose bread they eat, and a vein where their own has grown thin. */
 function hallWishes(sim: Sim, a: LiveRealm, b: LiveRealm): Wish[] {
-  if (sim.cultures[a.rec.culture].rec.people !== 'dvärgar') return [];
+  if (wayOf(sim.cultures[a.rec.culture].rec.people) !== 'hall') return [];
   const out: Wish[] = [];
   const [A, B] = [`{realm/${a.id}}`, `{realm/${b.id}}`];
   let fed: { hall: number; goal: number; share: number; hunger: Cause | null } | null = null;
@@ -1339,7 +1340,7 @@ function takeFrom(sim: Sim, s: LiveSettlement, share: number): number {
   sim.people[region] -= lost;
   s.people -= lost;
   if (lodges(sim, region))
-    sim.minorityShare[region] = clamp01((sim.kindIn(region) === 'dvärgar' ? all - within : within - lost) / (all - lost)); // prettier-ignore
+    sim.minorityShare[region] = clamp01((sim.wayIn(region) === 'hall' ? all - within : within - lost) / (all - lost)); // prettier-ignore
   return lost;
 }
 

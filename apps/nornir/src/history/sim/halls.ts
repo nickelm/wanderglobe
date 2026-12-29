@@ -13,6 +13,8 @@
  *
  * Only halls with troubles have a `HallHistory`; all chance is drawn from streams of its own.
  */
+import { wayOf } from '../record/kinds';
+import { inTalesOf } from './beings';
 import { counted, thousands } from '../chronicle/prose';
 import { clamp01, ramp } from '../maths';
 import type {
@@ -545,7 +547,7 @@ function collapseOf(sim: Sim, s: LiveSettlement, t: Trouble): void {
         const text = being === 'drake'
           ? `A drake came down on ${at} for its gold, burned the gate off its hinges and lay down in the treasury`
           : `A lindorm came up out of the dark under ${at}, coiled itself round the gold in the treasury, and nobody could move it`;
-        const e = fall(sim, id, 'greed', { ...common, text, dead: r.range(0.05, 0.2), floors: [], gate: being === 'drake' ? 'broken' : undefined });
+        const e = fall(sim, id, 'greed', { ...common, text: told(sim, id, being)(text), dead: r.range(0.05, 0.2), floors: [], gate: being === 'drake' ? 'broken' : undefined });
         moveIn(sim, id, being, e);
         return;
       }
@@ -631,7 +633,7 @@ export function fall(sim: Sim, id: number, cause: FallCause, o: Fall): number {
   sim.hoards.delete(id);
   const realm = sim.owner[region];
   const seat = realm >= 0 && sim.realms[realm].capital === id;
-  const folk = s.site.dwelling === 'hall' && sim.kindIn(region) === 'dvärgar' ? sim.culture[region] : sim.minority[region]; // prettier-ignore
+  const folk = s.site.dwelling === 'hall' && sim.wayIn(region) === 'hall' ? sim.culture[region] : sim.minority[region]; // prettier-ignore
   sim.strike(region, e.id, `{settlement/${id}} had fallen`, 0.5, 'hall');
   if (realm >= 0)
     sim.strikeRealm(sim.realms[realm], e.id, `{settlement/${id}} had been lost`, seat ? 0.7 : 0.35);
@@ -680,13 +682,13 @@ function refuge(sim: Sim, from: number, folk: number, out: number, event: number
   for (let j = 0; j < far.length; j++) {
     if (j === from || far[j] === Infinity || under.can.hall[j] === 0 || barred(sim, j)) continue;
     if (sim.shareOf(j, 'hall') > 0.02 && sim.seatOf(j, (s) => s.site.dwelling === 'hall') >= 0) near.push([far[j], j]); // prettier-ignore
-    else if (sim.culture[j] < 0 && people[j] <= 0 && sim.carries(j, 'dvärgar') > 150 && (bare < 0 || far[j] < far[bare])) bare = j; // prettier-ignore
+    else if (sim.culture[j] < 0 && people[j] <= 0 && sim.carries(j, 'hall') > 150 && (bare < 0 || far[j] < far[bare])) bare = j; // prettier-ignore
   }
   near.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const effects = sim.events[event].effects;
   // A band large enough to begin again does, where there is an empty mountain within reach.
   if (bare >= 0 && out > 120 && (near.length === 0 || far[bare] < 1.5 * near[0][0])) {
-    const band = Math.min(out * 0.5, 0.7 * sim.carries(bare, 'dvärgar'));
+    const band = Math.min(out * 0.5, 0.7 * sim.carries(bare, 'hall'));
     out -= band;
     arrive(sim, from, bare, band, folk);
   }
@@ -698,7 +700,7 @@ function refuge(sim: Sim, from: number, folk: number, out: number, event: number
     if (n < 1) continue;
     const mine = sim.shareOf(j, 'hall') * people[j];
     people[j] += n;
-    if (sim.minority[j] >= 0) sim.minorityShare[j] = sim.kindIn(j) === 'dvärgar' ? (people[j] - mine - n) / people[j] : (mine + n) / people[j]; // prettier-ignore
+    if (sim.minority[j] >= 0) sim.minorityShare[j] = sim.wayIn(j) === 'hall' ? (people[j] - mine - n) / people[j] : (mine + n) / people[j]; // prettier-ignore
     const seat = sim.seatOf(j, (s) => s.site.dwelling === 'hall');
     effects.push({ what: 'gained', ref: `settlement/${seat}`, amount: Math.round(n), text: 'people who had fled' }); // prettier-ignore
     if (j !== to[0][1] || n < 20) continue;
@@ -870,6 +872,28 @@ const TENANTS: Readonly<Record<HallBeing, Tenant>> = {
   },
 }; // prettier-ignore
 
+/** How the people who cut a hall tell of what holds it. */
+const told = (sim: Sim, id: number, being: HallBeing) => {
+  const { base } = sim.cultures[sim.settlements[id].rec.culture].rec;
+  return (text: string): string => inTalesOf(base, being, text);
+};
+function tenantOf(sim: Sim, id: number, being: HallBeing): Tenant {
+  const t = TENANTS[being];
+  const say = told(sim, id, being);
+  const pair = ([a, b]: readonly [string, string]): readonly [string, string] => [say(a), say(b)];
+  return {
+    ...t,
+    words: (n) => say(t.words(n)),
+    comes: t.comes.map(say),
+    through: say(t.through),
+    why: say(t.why),
+    preys: t.preys.map(say),
+    won: t.won.map(say),
+    deed: t.deed.map(pair),
+    walled: pair(t.walled),
+  };
+}
+
 /** Who would come to a fallen hall, by how it fell and what the land is. */
 function comer(sim: Sim, id: number, f: HallFall): HallBeing {
   const { region } = sim.settlements[id].rec;
@@ -902,19 +926,20 @@ function moveIn(sim: Sim, id: number, being: HallBeing, event?: number): void {
   const h = hallOf(sim, id);
   const f = last(h)!;
   const at = `{settlement/${id}}`;
-  const T = TENANTS[being];
+  const T = tenantOf(sim, id, being);
   const r = sim.rng('halls/tenants');
   const range = rooms(h, levels);
   if (!range) return;
   const count = being === 'draugar' ? 10 * (1 + r.int(5)) : 3 + r.int(5);
+  const say = told(sim, id, being);
   const cold = sim.land.s.regions.temperature[region] < 2;
   const kind = cold ? 'Rimtursar' : 'Bergresar';
-  const words = being === 'jättar' ? `${counted(count, '', '').trim()} ${kind.toLowerCase()}` : being === 'draugar' ? `some ${count} draugar` : T.words(count); // prettier-ignore
+  const words = being === 'jättar' ? `${counted(count, '', '').trim()} ${say(kind.toLowerCase())}` : being === 'draugar' ? `some ${T.words(count)}` : T.words(count); // prettier-ignore
   const gone = f.holders.at(-1);
   let e = event;
   if (e === undefined) {
     const shut = walled(h);
-    const x = sim.emit('hall-held', region, (shut ? T.through : r.pick(T.comes)).replace('{at}', at).replace('{Jättar}', kind), {
+    const x = sim.emit('hall-held', region, (shut ? T.through : r.pick(T.comes)).replace('{at}', at).replace('{Jättar}', say(kind)), {
       because: [
         gone
           ? { event: gone.end, how: `the halls had stood empty since they were free of ${gone.words}` }
@@ -983,7 +1008,7 @@ function spoil(sim: Sim, id: number, h: LiveHall, x: HallHolder): void {
     const e = sim.emit(
       'hall-wastes',
       j,
-      preysOf(x, h.rec.falls.length + spoils(sim, x)).replace('{at}', at).replace('{near}', `{settlement/${seat}}`),
+      preysOf(sim, id, x, h.rec.falls.length + spoils(sim, x)).replace('{at}', at).replace('{near}', `{settlement/${seat}}`),
       {
         who: [['place', `settlement/${seat}`]],
         because: [{ event: x.event, how: `${x.words} had taken the halls there` }],
@@ -1024,8 +1049,10 @@ const SEALS = [
 /** How often it has come out by now. */
 const spoils = (sim: Sim, x: HallHolder): number =>
   sim.events[x.event].led.filter((e) => sim.events[e].kind === 'hall-wastes').length;
-const preysOf = (x: HallHolder, n: number): string =>
-  TENANTS[x.being].preys[n % TENANTS[x.being].preys.length];
+const preysOf = (sim: Sim, id: number, x: HallHolder, n: number): string => {
+  const { preys } = tenantOf(sim, id, x.being);
+  return preys[n % preys.length];
+};
 
 const HOW: Readonly<Record<HallBeing, string>> = {
   draugar: 'nobody had gone in and come out again',
@@ -1047,7 +1074,7 @@ function dare(sim: Sim, id: number, h: LiveHall, f: HallFall, x: HallHolder): vo
   const roll = r.nextFloat() / quick;
   const { region, levels } = sim.settlements[id].rec;
   const at = `{settlement/${id}}`;
-  const being = TENANTS[x.being];
+  const being = tenantOf(sim, id, x.being);
   const shut = walled(h) && being.walled[0] !== '';
   const held: Cause = { event: x.event, how: `${x.words} had held it for ${counted(sim.year - x.from, 'year')}` }; // prettier-ignore
   const end = (event: number, by: EntityRef): void => {
@@ -1061,7 +1088,7 @@ function dare(sim: Sim, id: number, h: LiveHall, f: HallFall, x: HallHolder): vo
   if (roll < T.retaken) {
     const live = claimant(sim, id, region);
     if (!live) return;
-    const own = sim.cultures[live.rec.culture].rec.people === 'dvärgar';
+    const own = wayOf(sim.cultures[live.rec.culture].rec.people) === 'hall';
     // Nobody asks a gruvrå for a mine with nothing left in it.
     if (x.being === 'gruvrå' && f.cause === 'vein') return;
     const e = sim.emit(
@@ -1081,7 +1108,7 @@ function dare(sim: Sim, id: number, h: LiveHall, f: HallFall, x: HallHolder): vo
                 `the halls of {realm/${live.id}} were full`,
                 'there was still metal in the mountain',
               ]) }
-            : { fact: HOW[x.being] },
+            : { fact: told(sim, id, x.being)(HOW[x.being]) },
         ],
         effects: [{ what: 'changed', ref: `settlement/${id}`, text: 'was free again' }],
         weight: 0.24,
@@ -1121,7 +1148,7 @@ function claimant(sim: Sim, id: number, region: number): LiveRealm | null {
   let best: LiveRealm | null = null;
   let score = Infinity;
   for (const x of sim.living) {
-    if (sim.cultures[x.rec.culture].rec.people !== 'dvärgar' || !fit(x)) continue;
+    if (wayOf(sim.cultures[x.rec.culture].rec.people) !== 'hall' || !fit(x)) continue;
     const near = x.regions.reduce((d, i) => Math.min(d, far[i]), Infinity);
     // Its own people's hall is worth a longer way.
     const d = near * (x.rec.culture === sim.settlements[id].rec.culture ? 0.6 : 1);

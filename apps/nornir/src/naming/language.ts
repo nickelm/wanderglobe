@@ -190,11 +190,11 @@ export class Tongue {
 
   private coinLexicon(): void {
     const taken = new Set<string>();
-    const echo = this.palette.id === 'norse' ? (this.ring === 0 ? 0.75 : 0.35) : 0;
+    const echo = this.palette.id in ECHOES ? (this.ring === 0 ? 0.75 : 0.35) : 0;
     const echoes = this.rng.fork('echoes');
     // The echoes first, so that no coined root takes their place.
     for (const c of CONCEPTS) {
-      const word = ECHOES[c.id];
+      const word = ECHOES[this.palette.id]?.[c.id];
       if (echo === 0 || word === undefined || !echoes.chance(echo)) continue;
       const variant = echoes.pick(word.split(' '));
       this.free[c.index] = this.stem[c.index] = variant;

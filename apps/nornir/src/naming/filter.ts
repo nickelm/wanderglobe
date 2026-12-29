@@ -182,7 +182,12 @@ for (const id of ['places', 'persons', 'myth', 'franchise'] as const)
 for (const e of LISTS.endings)
   if (e.length >= 3 && !whole.has(fold(e))) whole.set(fold(e), 'endings');
 /** English words, matched as spelled: nearly any sound is like some English word. */
-const english = new Set(ENGLISH);
+const english = new Set([...ENGLISH, 'test']);
+/** An English word with one of the endings that make another: test, tester, testing. */
+const derived = (word: string): boolean => {
+  const stem = /^(.{3,}?)(?:er|ers|ing|ed)$/.exec(word)?.[1];
+  return stem !== undefined && (english.has(stem) || english.has(`${stem}e`));
+};
 const uglyMorphemes = new Set(offensive.map(fold));
 
 const ofPalette = new Map<PaletteId, ReadonlySet<string>>();
@@ -210,7 +215,7 @@ export function wordRefusal(word: string, palette?: PaletteId): Refusal | null {
   for (const e of LISTS.endings) {
     if (word.length > e.length + 1 && word.endsWith(e)) return 'endings';
   }
-  if (english.has(word)) return 'english';
+  if (english.has(word) || derived(word)) return 'english';
   if (palette !== undefined && exclusions(palette).has(full)) return 'palette';
   return null;
 }

@@ -1,6 +1,6 @@
 # P-073: Three realms in the history, and phase 3's order again
 
-Status: open
+Status: done (WP-3.10, signed off 2026-12-29)
 Date: 2026-12-28
 Origin: P-072 (Niklas, 2026-12-28), and his answer the same day (below)
 Phase: 3
@@ -82,4 +82,6 @@ The order after it would be:
 
 ## Decision
 
-Three realms in conflict, modeled on Albion, Midgard and Hibernia, with neutral factions allowed and more realms possible later: decided by Niklas, 2026-12-28 (D-1339). The historian names the realms and the geography, on an English, a Celtic and a Norse base; races and classes have fixed names (same entry). He leans toward placing the realms at year 0 ("could even"), which the recommendation takes up. The order of the packages is open.
+Three realms in conflict, modeled on Albion, Midgard and Hibernia, with neutral factions allowed and more realms possible later: decided by Niklas, 2026-12-28 (D-1339). The historian names the realms and the geography, on an English, a Celtic and a Norse base; races and classes have fixed names (same entry). He leans toward placing the realms at year 0 ("could even"), which the recommendation takes up.
+
+**Approved as it stands, option B and the order above, by Niklas on 2026-12-28.** The first package is built and waits for his sign-off: `docs/history/three-realms.md`, 2026-12-29.

@@ -3,6 +3,7 @@
  * where the land has been laid waste, the lair of something that has no business near a farm. One
  * use at a time, each begun and ended by an event.
  */
+import { lairsOf } from './beings';
 import { splitRef } from '../chronicle/prose';
 import { ramp } from '../maths';
 import type {
@@ -251,11 +252,12 @@ function tenant(sim: Sim, cave: Cave): string {
   const s = land.s.regions;
   const { region } = cave;
   const cold = ramp(s.temperature[region], 6, -6);
+  const [wood, chill, open, rock] = lairsOf(sim.baseIn(region));
   const beings: [string, number][] = [
-    ['a lindorm', 1 + s.forest[region]],
-    ['a jättevarg', 0.3 + cold],
-    ['a pack of vargar', 0.6 + 0.5 * cold],
-    ['a bergrese', 1.5 * land.ruggedness(region)],
+    [wood, 1 + s.forest[region]],
+    [chill, 0.3 + cold],
+    [open, 0.6 + 0.5 * cold],
+    [rock, 1.5 * land.ruggedness(region)],
     ['a band of robbers', sim.waste[region] > 0.1 ? 1.5 : 0.3],
   ];
   return beings[draw(sim.rng('lairs'), beings.map((x) => x[1]))][0]; // prettier-ignore

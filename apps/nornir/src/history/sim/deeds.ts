@@ -6,7 +6,8 @@
  */
 import { counted } from '../chronicle/prose';
 import { ramp } from '../maths';
-import type { Aspect, Cause, EntityRef } from '../record/types';
+import type { Cause, EntityRef } from '../record/types';
+import { beingsAt } from './beings';
 import { burialForm } from './burials';
 import type { Dwelling } from './land';
 import { draw } from './state';
@@ -40,73 +41,6 @@ interface Deed {
   /** It could only be done then: nobody finishes it later. */
   once?: true;
 }
-
-/** A being and how it is dealt with (P-054, P-055): most by arms, some by manners. */
-interface Being {
-  name: string;
-  /** The rings of strangeness it is met in (D-981). */
-  rings?: readonly [from: number, to: number];
-  /** What is done about it, where a fight is not the way; `{at}` is the place. */
-  way?: readonly [text: string, what: string];
-  danger?: number;
-}
-
-/** What a shard's land breeds: Norse everywhere, and far lands' own beings where they are at home. */
-const BEINGS: Record<Aspect, readonly Being[]> = {
-  fire: [
-    { name: 'an eldturs', danger: 6 },
-    { name: 'a djävulshund', danger: 2 },
-    { name: 'a pair of djävulshundar', danger: 6 },
-    { name: 'a lindorm', danger: 4 },
-  ],
-  ice: [
-    { name: 'a rimturs', danger: 6 },
-    { name: 'a jättevarg', danger: 2 },
-    { name: 'two rimtursar', danger: 10 },
-    { name: 'a pack of white vargar' },
-  ],
-  deep: [
-    { name: 'a bäckahäst' },
-    { name: 'a lindorm', danger: 4 },
-    { name: 'a swarm of lyktgubbar', way: ['put out the lyktgubbar that led walkers into the water at {at}', 'put out the lyktgubbar of {at}'] },
-    { name: 'a triton', rings: [2, 2], way: ['left wine on the shore below {at} and bound the triton that came to drink it', 'bound the triton of {at}'] },
-    { name: 'a skolex', rings: [3, 3], way: ['caught a skolex on hook and chain in the river below {at}', 'caught the skolex of {at}'], danger: 4 },
-  ],
-  storm: [
-    { name: 'a bergrese', danger: 4 },
-    { name: 'a pack of vargar' },
-    { name: 'a griffin', rings: [2, 3], danger: 3 },
-    { name: 'an empusa', rings: [2, 2], way: ['stood together on the night road to {at} and scolded an empusa until it fled', 'scolded the empusa from the road to {at}'] },
-  ],
-  stone: [
-    { name: 'a bergrese', danger: 4 },
-    { name: 'two bergresar', danger: 9 },
-    { name: 'a lindorm', danger: 4 },
-    { name: 'a ring of korred', rings: [1, 1], way: ['finished the verse the korred of {at} had sung for a year and a day, and they danced away', 'finished the song of the korred at {at}'] },
-  ],
-  bloom: [
-    { name: 'a lindorm', danger: 4 },
-    { name: 'a jättevarg', danger: 2 },
-    { name: 'a skogsrå', way: ['brought gifts to the skogsrå of {at}, whom the shard had soured, and made peace between her and the woodcutters', 'made peace with the skogsrå of {at}'] },
-    { name: 'a bashe', rings: [3, 3], danger: 8 },
-    { name: 'a nest of jaculi', rings: [3, 3] },
-  ],
-  sand: [
-    { name: 'an eldturs', danger: 6 },
-    { name: 'a drake', danger: 10 },
-    { name: 'a scorpion-man', rings: [2, 3], way: ['answered the scorpion-man that let nobody through the pass to {at}', 'answered the scorpion-man of {at}'] },
-    { name: 'the gold-digging ants', rings: [2, 3], way: ['led the gold-digging ants away from the wells of {at} in the hottest hour of the day', 'led the ants from the wells of {at}'] },
-    { name: 'a crocotta', rings: [3, 3] },
-  ],
-}; // prettier-ignore
-/** What troubles land that no shard has touched much. */
-const PLAIN: readonly Being[] = [
-  { name: 'a pack of vargar' },
-  { name: 'a jättevarg', danger: 4 },
-  { name: 'a bäckahäst', danger: 1 },
-  { name: 'a bjära', way: ['caught the bjära that stole milk from the byres of {at}, in a snare of yarn', 'caught the bjära of {at}'] },
-  { name: 'a gang of bärsärkar', way: ['turned back a gang of bärsärkar at the gate of {at}', 'turned back the bärsärkar at {at}'], danger: 6 },
-]; // prettier-ignore
 
 type Maker = (sim: Sim, ring: Uint8Array) => Deed | null;
 
@@ -305,10 +239,7 @@ function beast(sim: Sim, ring: Uint8Array): Deed | null {
   const shard = sim.shards[sim.corrupter[at]];
   const c = sim.corruption[at];
   const plain = c < 0.15;
-  const list = (plain ? PLAIN : BEINGS[shard.rec.aspect]).filter(
-    ({ rings }) => !rings || (ring[at] >= rings[0] && ring[at] <= rings[1]),
-  );
-  // A far land's own beings come before those told of everywhere.
+  const list = beingsAt(sim.baseIn(at), plain ? null : shard.rec.aspect, ring[at]);
   const being = list[draw(r, list.map((x) => (x.rings ? 1.2 : x.way ? 0.6 : 1)))]; // prettier-ignore
   const place = `{settlement/${seat}}`;
   const fill = (s: string): string =>

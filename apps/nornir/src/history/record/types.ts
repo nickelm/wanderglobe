@@ -15,7 +15,7 @@ import type { Language, Lexicon, Name, NameId } from '../../naming/types';
 import type { PlaceKind } from '../snapshot/format';
 
 export const RECORD_FORMAT = 'nornir-history';
-export const RECORD_VERSION = 6;
+export const RECORD_VERSION = 7;
 
 export type EntityKind =
   | 'region'
@@ -120,7 +120,6 @@ export type EventKind =
   // unnamed adventurers
   | 'deed'
   | 'faction-formed'
-  | 'faction-pact'
   | 'tribe-named';
 
 /** A cause: an earlier event, or a fact that no one did. `how` completes "because …". */
@@ -184,8 +183,9 @@ export interface Shard {
   events: number[];
 }
 
-export const PEOPLES = ['människor', 'dvärgar', 'alver', 'vättar', 'trolls'] as const;
-export type PeopleKind = (typeof PEOPLES)[number];
+import type { Base, PeopleKind } from './kinds';
+export type { Base, PeopleKind, Way } from './kinds';
+export { BASES, KINDS, kindsOf, PEOPLES, wayOf } from './kinds';
 
 /** Trait axes, −1..1: zealous, insular, martial, trading, pious, open to new things. */
 export interface Traits {
@@ -211,6 +211,8 @@ export interface Culture {
   id: number;
   name: NameId;
   people: PeopleKind;
+  /** The realm its cradle belonged to (P-073), null for a people of neutral lands. */
+  base: Base | null;
   language: number;
   /** The culture it divided from, −1 for a founding people. */
   parent: number;
@@ -914,8 +916,11 @@ export interface StartCandidate {
   enemy: number;
 }
 
+/** One side of the present: a realm, or neutral lands (P-073). */
 export interface Faction {
   id: number;
+  /** Whose peoples it is of; null for neutral lands. */
+  base: Base | null;
   name: NameId;
   /** Patron shard (D-218). */
   shard: number;
@@ -937,8 +942,8 @@ export interface Faction {
   attitudes: {
     faction: number;
     score: number;
-    /** Allied factions are sworn to each other, by the event the reason rests on (D-1128). */
-    stance: 'hostile' | 'wary' | 'friendly' | 'allied';
+    /** The realms are hostile to each other; who is neutral fights for nobody (P-073). */
+    stance: 'hostile' | 'wary' | 'friendly';
     because: string;
     /** The event the reason rests on, where it is one. */
     event?: number;

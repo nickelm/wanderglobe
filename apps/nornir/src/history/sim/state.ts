@@ -3,6 +3,8 @@
  * changing either. Every stage works through `Sim`, so that a change always has its event, an event
  * always has its causes, and the causes know what they led to.
  */
+import { wayOf } from '../record/kinds';
+import type { Base, Way } from '../record/kinds';
 import { rng } from '@nickelm/wanderglobe/core';
 import type { Rng } from '@nickelm/wanderglobe/core';
 import type { ConceptId, NamingService, NameId, NameReason, NameType } from '../../naming/types';
@@ -356,6 +358,8 @@ export class Sim {
   readonly gives: Float32Array;
   /** When a region last drove out those who lived beneath it. */
   readonly shut = new Map<number, number>();
+  /** The realm whose cradle each region is part of, null for neutral land (P-073); empty before year 0. */
+  cradle: readonly (Base | null)[] = [];
   /** What people under the ground live on beside the fields: `under.ts`. */
   readonly under: UnderLand;
   readonly blows: Blow[][];
@@ -555,14 +559,32 @@ export class Sim {
     return c >= 0 ? this.cultures[c].rec.people : undefined;
   }
 
+  /** The realm whose peoples most of a region are of; null for other peoples and where nobody lives. */
+  baseIn(region: number): Base | null {
+    const c = this.culture[region];
+    return c >= 0 ? this.cultures[c].rec.base : null;
+  }
+
+  /** Whether a region lies in another realm's cradle than the one a culture comes from. */
+  astray(region: number, culture: number): boolean {
+    const land = this.cradle[region] ?? null;
+    return land !== null && land !== this.cultures[culture].rec.base;
+  }
+
+  /** How most of a region's people live. */
+  wayIn(region: number): Way | undefined {
+    const kind = this.kindIn(region);
+    return kind && wayOf(kind);
+  }
+
   /**
    * What the region can carry this year, for the people who live there, or for a kind that thinks of
    * moving in.
    */
-  carries(region: number, kind = this.kindIn(region)): number {
+  carries(region: number, way = this.wayIn(region)): number {
     const fields = this.ground.capacity[region] * this.skill * this.harvest[region];
     return (
-      (this.under.feeds(region, fields, kind) + this.fed[region]) *
+      (this.under.feeds(region, fields, way) + this.fed[region]) *
       (1 - 0.75 * this.corruption[region]) *
       (1 - 0.6 * this.waste[region]) *
       (1 + this.gives[region])

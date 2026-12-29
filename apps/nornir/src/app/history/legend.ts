@@ -261,8 +261,8 @@ export class Legend {
               'p',
               { class: 'soft' },
               year < model.end
-                ? `Today’s factions, over the year ${model.end}’s borders: in the year shown they were not yet.`
-                : 'Today’s factions',
+                ? `Today’s realms, over the year ${model.end}’s borders: in the year shown they were not yet.`
+                : 'Today’s realms, and who stands outside them',
             ),
           ]
         : []),
@@ -283,6 +283,9 @@ export class Legend {
               { type: 'button', onclick: () => this.hooks.select(ref) },
               h('span', { class: 'swatch', style: `background:${css(c)}` }),
               cap(model.name(ref, year)),
+              kind === 'faction' && !model.record.factions[id].base
+                ? h('span', { class: 'soft' }, ' neutral')
+                : null,
             ),
           );
         }),
