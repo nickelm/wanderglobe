@@ -47,7 +47,7 @@ export interface HudSnapshot {
   eye: Vec3d;
   forward: Vec3d;
   seed: string;
-  /** The view as URL parameters (`viewQuery`), the last line of the copy block. */
+  /** The view as URL parameters (`viewQuery`), the end of the copied line. */
   url: string;
 }
 
@@ -87,19 +87,13 @@ export function formatLatLon(lat: Radians, lon: Radians): string {
   }`;
 }
 
-/** The copy block (P in both modes): every number a report needs, one field per line. */
+/**
+ * What P copies in both modes: one line, short enough to paste into a report. The address holds the
+ * seed, the place and the camera; before it stand the heights, which it does not tell.
+ */
 export function hudCopyBlock(s: Readonly<HudSnapshot>): string {
-  const heading = headingDegrees(headingOf(s.eye, s.forward));
-  const pitch = pitchOf(s.eye, s.forward) / DEG;
-  return [
-    `Nornir — seed ${s.seed} — ${s.mode}`,
-    `lat/lon ${formatLatLon(s.lat, s.lon)} · eye ${s.altitude.toFixed(0)} m above sea${
-      s.groundHeight !== null ? ` · ground ${s.groundHeight.toFixed(0)} m` : ''
-    }`,
-    `heading ${heading.toFixed(1)}° · pitch ${pitch.toFixed(1)}°`,
-    `eye ${s.eye.x.toFixed(0)} ${s.eye.y.toFixed(0)} ${s.eye.z.toFixed(0)} m (planet-centered, xyz)`,
-    `?${s.url}`,
-  ].join('\n');
+  const ground = s.groundHeight !== null ? `, ground ${s.groundHeight.toFixed(0)} m` : '';
+  return `${s.mode}, eye ${s.altitude.toFixed(0)} m${ground}: ?${s.url}`;
 }
 
 /** Which parts of the HUD `?hud=` asks for; `off` under the benchmark unless it says so. */

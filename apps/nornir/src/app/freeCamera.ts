@@ -268,17 +268,15 @@ export class FreeCamera {
 
 /** The view as URL parameters: the world, the walk's spot and the camera (`cam=`). */
 export function viewQuery(seed: string, p: ObserverPose): string {
-  const lat = (p.lat / DEG).toFixed(6);
-  const lon = (p.lon / DEG).toFixed(6);
   const cam = [
-    lat,
-    lon,
+    (p.lat / DEG).toFixed(6),
+    (p.lon / DEG).toFixed(6),
     p.altitude.toFixed(2),
     (p.heading / DEG).toFixed(2),
     (p.pitch / DEG).toFixed(2),
     (p.fov / DEG).toFixed(1),
   ].join(',');
-  return `seed=${encodeURIComponent(seed)}&mode=fly&lat=${lat}&lon=${lon}&cam=${cam}`;
+  return `seed=${encodeURIComponent(seed)}&mode=fly&cam=${cam}`;
 }
 
 /** Reads `cam=` back; null if it is not six numbers. */
