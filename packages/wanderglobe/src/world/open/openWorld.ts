@@ -123,6 +123,9 @@ import {
   terracesVersion,
 } from './storedParts';
 import type { StoredGround, StoredRoads, StoredTerraces } from './storedParts';
+import { megabytes, olderWorlds, whyGenerated } from './olderWorlds';
+import { packSights, SIGHTS_VERSION, unpackSights } from '../geology/storedSights';
+import type { SightShelf } from '../geology/storedSights';
 import { trailLayerOf } from './worldTrails';
 import { AlignmentPool, alignPoolSize } from '../../workers/alignmentPool';
 import { StreamWorkers, streamWorkersFor } from '../../workers/streamClient';
@@ -277,6 +280,8 @@ export interface OpenedWorld {
    * all of a world's are more than the drawing tables hold. Null with `align` off.
    */
   paths: PathLayer | null;
+  /** Keeps the sights checked on the tiles with the world; null where they are not this world's usual ones. */
+  sights: SightShelf | null;
   /** The one height function's edits, the seams' openings cut and the residual settled. */
   edits: TerrainEdits;
   /** The tunnel portals' seams. */
@@ -1199,9 +1204,21 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       edits,
       seams,
       trails: null,
+      sights: null,
       fromCache,
     };
     const usual = usualGround(sw, options.dams?.length ?? 0);
+    const sightsKey = `${roadsKey}/sights-${SIGHTS_VERSION}`;
+    if (usual && alignments)
+      world.sights = {
+        load: async () => {
+          const got = await store.loadSights(sightsKey);
+          return got && unpackSights(got.sights);
+        },
+        save: async (sights) => {
+          await store.saveSights({ key: sightsKey, world: key, sights: packSights(sights) });
+        },
+      };
     if (sw.trails)
       world.trails = trailLayerOf(world, {
         store: usual ? store : null,
@@ -1305,12 +1322,13 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     record: T,
     save: (record: T, pathsFrom?: number) => Promise<unknown>,
     roads?: Alignments | null,
+    onSaved?: () => void,
   ): Promise<void> => {
     step('saving');
     const s0 = performance.now();
     await links?.close();
     const from = paths?.isWhole === false ? roads?.count : undefined;
-    const write = () => saveFirst({ save: () => save(record, from) }, record);
+    const write = () => saveFirst({ save: () => save(record, from) }, record, undefined, onSaved);
     // Where there is no room for the world beside its links, it is worth more than they are; and
     // then more than its ground.
     let went = await write();
@@ -1322,7 +1340,28 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     laps.push({ stage: 'world cache write', ms: performance.now() - s0 });
   };
   const keepWorld = (record: StoredWorld): Promise<void> =>
-    keep(record, (w, from) => store.save(w, from), record.alignments);
+    keep(
+      record,
+      (w, from) => store.save(w, from),
+      record.alignments,
+      () => {
+        console.info(`World stored, ${megabytes(record).toFixed(0)} MB`);
+        void dropOlder();
+      },
+    );
+  /** The world asked for, by what its key is made of. */
+  const asked = { params, resolution, globalResolution: globalN, history: history?.key };
+  /** Deletes this world as older generators and histories made it: nothing can open those again. */
+  const dropOlder = async (): Promise<void> => {
+    try {
+      const older = olderWorlds(await store.keys(), asked);
+      for (const o of older) await store.delete(o.key);
+      if (older.length > 0)
+        console.info(`Deleted ${older.length} stored worlds of this seed that older versions made`);
+    } catch (err) {
+      console.warn('Could not delete the worlds of older versions', err);
+    }
+  };
   /**
    * Writes the roads of this visit with what was made beside them, where any of it is `fresh`: into
    * the world's record, or beside it. Returns what writes them again with all their paths; null where
@@ -1398,6 +1437,11 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   else gpu.ahead([async () => (warm([MAX_BAKED_LEVEL]), warmed)]);
   laps.push({ stage: 'world cache read', ms: performance.now() - read0 });
   if (cancelled()) return null;
+  if (!stored?.map)
+    void store.keys().then(
+      (keys) => console.info(whyGenerated(keys, asked)),
+      () => undefined,
+    );
   if (stored?.map) {
     const graphWorld = stored.map;
     options.onBegin?.(label, ['Stored world', 'Roads', 'Tunnel seams']);

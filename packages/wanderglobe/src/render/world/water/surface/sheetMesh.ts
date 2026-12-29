@@ -56,7 +56,7 @@ export const SHEET = {
   /** What the terrain's mesh has so much (m) over a line between two cells gets a vertex there. */
   missed: 0.02,
   /** The run-up on a beach (m of height) over the highest tide that the mesh leaves room for. */
-  washed: 0.4,
+  washed: 0.8,
 };
 
 /** Floats per vertex of each attribute. */
@@ -76,7 +76,7 @@ export const SHEET_ATTRIBUTES = {
   tide: 4,
   /**
    * Off the shore at low, at mean and at high water (m, positive at sea), and the coast's own waves
-   * (m), 0 where none break.
+   * (m), 0 where it has none.
    */
   waves: 4,
 } as const;
@@ -103,9 +103,9 @@ export interface SheetMesh {
 
 /** The sea's waves at a tile's cells (`shoreField.ts`). */
 export interface SheetWaves {
-  /** Per cell the distance (m) to the shore at low, mean and high water. */
-  distance: ArrayLike<number>;
-  /** The waves (m) at the tile's corners: (0, 0), (1, 0), (0, 1), (1, 1) in (u, v). */
+  /** Per cell the distance (m) to the shore at low, mean and high water; null with none near. */
+  distance: ArrayLike<number> | null;
+  /** The waves (m) on a square lattice over the tile, row by row along u (`WaveReach.tile`). */
   strength: ArrayLike<number>;
 }
 
@@ -296,6 +296,9 @@ function faceAxes(k: TileKey, n: number, radius: number): { dualS: Vec3d; dualT:
   return { dualS, dualT };
 }
 
+/** A tile with no shore near has the farthest distance the fields tell (m). */
+const OFFSHORE = [1e4, 1e4, 1e4] as const;
+
 const wrap = (x: number) => ((x % SHEET.period) + SHEET.period) % SHEET.period;
 
 /**
@@ -363,7 +366,16 @@ export function buildSheet(
   const amplitude = new Float32Array(count);
   const even = (f: ArrayLike<number>, u: number, v: number) =>
     (f[0]! * (1 - u) + f[1]! * u) * (1 - v) + (f[2]! * (1 - u) + f[3]! * u) * v;
+  /** The same on a lattice of any size. */
+  const over = (f: ArrayLike<number>, u: number, v: number) => {
+    const m = Math.round(Math.sqrt(f.length)) - 1;
+    const [i, j] = [u, v].map((x) => Math.min(m - 1, Math.max(0, Math.floor(x * m))));
+    const o = j! * (m + 1) + i!;
+    return even([f[o]!, f[o + 1]!, f[o + m + 1]!, f[o + m + 2]!], u * m - i!, v * m - j!);
+  };
   let wet = false;
+  /** Only where a shore is near do rows of waves break on it. */
+  const rows = waves?.distance;
   const draws = new Uint8Array(count);
   /** Ground past the highest tide that a wave's tongue may still reach. */
   const beach = new Uint8Array(count);
@@ -375,7 +387,7 @@ export function buildSheet(
       amplitude[q] = 0.5 * Math.max(0, range) * tideShare(level[q]!, range) * (1 - still[q]!);
       if (far(q)) {
         // The cells know no water here, but the sea's is beside it.
-        if (waves && shown && known[q] && sea[q]! > 0.5)
+        if (rows && shown && known[q] && sea[q]! > 0.5)
           beach[q] = draws[q] = depths[q]! + amplitude[q]! > -SHEET.washed ? 1 : 0;
         continue;
       }
@@ -383,7 +395,7 @@ export function buildSheet(
       if (over > -SHEET.beyond) {
         draws[q] = 1;
         wet = true;
-      } else if (waves && over > -SHEET.washed && Math.abs(level[q]!) < 0.05) {
+      } else if (rows && over > -SHEET.washed && Math.abs(level[q]!) < 0.05) {
         // A beach over the highest tide, where the waves still run up.
         draws[q] = 1;
         if (!known[q]) sea[q] = 1;
@@ -594,12 +606,9 @@ export function buildSheet(
       4 * v,
     );
     if (waves) {
-      const { distance: far3 } = waves;
-      const strength = Math.max(0, even(waves.strength, ci / n, cj / n));
-      attributes.waves.set(
-        [far3[3 * q]!, far3[3 * q + 1]!, far3[3 * q + 2]!, strength * (open?.[q] ?? 1)],
-        4 * v,
-      );
+      const strength = Math.max(0, over(waves.strength, ci / n, cj / n)) * (open?.[q] ?? 1);
+      const [a, b, c] = rows ? [rows[3 * q]!, rows[3 * q + 1]!, rows[3 * q + 2]!] : OFFSHORE;
+      attributes.waves.set([a, b, c, strength], 4 * v);
     }
   }
   /** The mean flow of the water round cell `q`: the dry cells' own is none. */

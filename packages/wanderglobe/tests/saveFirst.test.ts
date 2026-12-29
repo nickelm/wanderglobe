@@ -36,4 +36,17 @@ describe('saveFirst', () => {
     const store = { save: () => new Promise<void>(() => {}) };
     expect(await saveFirst(store, record, 10)).toBe('waiting');
   });
+
+  it('says that it no longer waits, and when the write is done after all (WP-2.175)', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    let end = (): void => {};
+    const store = { save: () => new Promise<void>((r) => (end = r)) };
+    const saved = vi.fn();
+    expect(await saveFirst(store, record, 10, saved)).toBe('waiting');
+    expect(info.mock.calls[0]![0]).toContain('still being written');
+    expect(saved).not.toHaveBeenCalled();
+    end();
+    await vi.waitFor(() => expect(saved).toHaveBeenCalledOnce());
+    info.mockRestore();
+  });
 });

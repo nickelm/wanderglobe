@@ -189,6 +189,8 @@ export interface DebugGuiStatus {
   backend: string;
   /** Drawing-buffer size and render scale. */
   resolution: string;
+  /** The water's own surface: its sheets, its mirror and the weather on it. */
+  water: string;
   compute: string;
   tiles: string;
   trees: string;
@@ -241,6 +243,7 @@ export class DebugGui {
     band: '—',
     backend: '—',
     resolution: '—',
+    water: 'painted',
     compute: 'pending',
     tiles: '—',
     trees: '—',
@@ -368,6 +371,7 @@ export class DebugGui {
     st.add(this.status, 'band').name('Zoom band').disable().listen();
     st.add(this.status, 'backend').name('Backend').disable().listen();
     st.add(this.status, 'resolution').name('Resolution').disable().listen();
+    st.add(this.status, 'water').name('Water').disable().listen();
     st.add(this.status, 'compute').name('GPU compute').disable().listen();
     st.add(this.status, 'tiles').name('Tiles').disable().listen();
     st.add(this.status, 'trees').name('Trees').disable().listen();

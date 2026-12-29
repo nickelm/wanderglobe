@@ -20,6 +20,9 @@ import type { Place, PlaceWorld } from './places';
 /** The streams built between two breaths of the main thread (ms). */
 const STREAMS_MS = 5;
 
+/** How long after the opening the first of the checks' tiles are asked for (ms). */
+const FIRST_MS = 3000;
+
 /** A world's places now, and once checked on the tiles. */
 export interface WorldPlaces {
   /** The observer's stations: the wonders' and the roads'. */
@@ -97,13 +100,25 @@ export function worldPlaces(w: OpenedWorld, turn?: () => Promise<void>): WorldPl
   };
   let checked: Partial<PlaceWorld> = {};
   const onTiles = (async () => {
+    // An earlier visit's, where the world is stored (WP-2.175).
+    const kept = await w.sights?.load().catch(() => null);
+    // Behind the ground of the first view and of a walk begun at once.
+    if (!kept && turn) await new Promise((r) => setTimeout(r, FIRST_MS));
+    await turn?.();
     const t0 = performance.now();
-    const s = summit ? await summitOnTiles(synth, summit, params.radius) : null;
-    const seen = await landformsOnTiles(synth, landforms, params.radius);
+    const s = kept ? kept.summit : summit && (await summitOnTiles(synth, summit, params.radius));
+    const seen = kept ? kept.landforms : await landformsOnTiles(synth, landforms, params.radius);
     checked = { summit: s, landforms: seen };
+    if (!kept)
+      void w.sights
+        ?.save({ summit: s, landforms: seen })
+        .catch((err: unknown) => console.warn('Could not cache the places', err));
+    const how = kept
+      ? 'as an earlier visit checked them'
+      : `checked on the tiles in ${(performance.now() - t0).toFixed(0)} ms`;
     return {
       places: placeRegistry({ ...placeWorld, ...checked }),
-      line: `Places: the summit and ${seen.length} of ${landforms.length} landforms checked on the tiles in ${(performance.now() - t0).toFixed(0)} ms`,
+      line: `Places: the summit and ${seen.length} of ${landforms.length} landforms ${how}`,
     };
   })();
   const later = w.paths && !w.paths.isWhole ? w.paths : null;

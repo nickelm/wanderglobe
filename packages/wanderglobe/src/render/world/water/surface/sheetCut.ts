@@ -30,7 +30,6 @@ import type { MeshOptions } from '../../../common/terrain/tileMesh';
 import { tilesUnder } from './sheetGround';
 import type { SheetTerrain } from './sheetGround';
 import { reachMargin, reachPonds, SHORE_MARGIN } from './sheetReach';
-import { SHORE_FIELD } from './shoreField';
 import type { WaveReach } from './shoreField';
 
 /** What every tile of a world reads, told to a worker once. */
@@ -74,7 +73,7 @@ export interface SheetCut {
   /** The render detail's finest level, and the fine relief's scales; null where it is not drawn. */
   finest: number;
   scales: FineScales | null;
-  /** The sea's waves at the tile's corners (m, `WaveReach.tile`); null where none break. */
+  /** The sea's waves over the tile (m, `WaveReach.tile`); null where there is no sea. */
   waves: Float32Array | null;
 }
 
@@ -188,9 +187,8 @@ export function plainSheetWorld(opts: MeshOptions, input: WaterDataInput): Plain
   };
 }
 
-/** Whether waves may break in tile `k`, on data tiles `under` it: by the sea, and near enough. */
-export function mayHaveWaves(k: TileKey, under: Iterable<TileData>): boolean {
-  if (k.level < SHORE_FIELD.coarsest) return false;
+/** Whether the sea may lie in a tile, on data tiles `under` it. */
+export function mayHaveWaves(under: Iterable<TileData>): boolean {
   for (const t of under) if (t.minHeight < 0) return true;
   return false;
 }
@@ -268,7 +266,7 @@ export function cutSheet(
     nodes: waterNodes(k, n, input, low),
     finest: RENDER_DETAIL.finestLevel,
     scales: opts.fineRelief ? { ...opts.fineRelief.scales } : null,
-    waves: waves && mayHaveWaves(k, tiles.values()) ? waves.tile(k) : null,
+    waves: waves && mayHaveWaves(tiles.values()) ? waves.tile(k) : null,
   };
   return { cut, tiles };
 }
