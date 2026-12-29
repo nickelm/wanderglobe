@@ -176,6 +176,7 @@ it('walks here', async () => {
   view.volumetrics.skipWarmUp();
   // As the engine has them: compiled beside the page, the terrain's during the build.
   view.shadows.besides = true;
+  (globalThis as Any).requestAnimationFrame ??= (f: () => void) => setTimeout(f, 0);
   let follower: TrailFollower | null = null;
   /** The time by the frames (ms). */
   let clock = 0;

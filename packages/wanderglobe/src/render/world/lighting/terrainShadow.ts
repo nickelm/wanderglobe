@@ -552,8 +552,6 @@ interface Level {
   /** Tile heights under the window (half floats, NO_TILE where none is cached); null for the atlas alone. */
   source: DataTexture | null;
   kernels: Kernels | null;
-  /** The kernels being compiled beside the page (`besides`): the grid is not baked meanwhile. */
-  waits: boolean;
   baked: {
     sun: Vec3d;
     origin: [number, number];
@@ -616,6 +614,8 @@ export class TerrainShadow {
    * process: the grid's shadows come in that much later. For a page; a tool bakes at once.
    */
   besides = false;
+  /** The grids' kernels on their way: nothing is baked meanwhile, since grids share pipelines. */
+  private compiling = 0;
   /** Multiplies the penumbra's width. */
   readonly softness = uniform(1);
   /** How strongly the field applies now, 0..1: the uniform switch of every lookup. */
@@ -692,7 +692,6 @@ export class TerrainShadow {
       faceV: uniform(new Vector3(0, 1, 0)),
       source: l < SHADOW_TILE_LEVELS.length - 1 ? sourceTexture() : null,
       kernels: null,
-      waits: false,
       baked: null,
       signature: '',
       wanted: [],
@@ -909,7 +908,6 @@ export class TerrainShadow {
     // Now: nothing is compiled beside it.
     const { besides } = this;
     this.besides = false;
-    for (const level of this.levels) level.waits = false;
     while (this.busy) this.run(renderer, Infinity, Infinity, 0);
     this.besides = besides;
     for (const level of this.levels) if (level.baked) level.valid.value = 1;
@@ -1075,9 +1073,9 @@ export class TerrainShadow {
       }
       if (!level.kernels) {
         level.kernels = this.buildKernels(job.level);
-        if (this.besides) this.compile(renderer, level, level.kernels);
+        if (this.besides) this.compile(renderer, level.kernels);
       }
-      if (level.waits) return;
+      if (this.besides && this.compiling > 0) return;
       const { kernels } = level;
       this.wOrigin.value.set(job.origin[0], job.origin[1]);
       this.wSun.value.set(job.sun.x, job.sun.y, job.sun.z);
@@ -1274,13 +1272,13 @@ export class TerrainShadow {
     return out;
   }
 
-  private compile(renderer: WebGPURenderer, level: Level, kernels: Kernels): void {
-    level.waits = true;
-    const done = (): void => {
-      if (level.kernels === kernels) level.waits = false;
-    };
-    // One that is refused fails again, and says so, where it is first run.
-    renderer.compileComputeAsync(Object.values(kernels) as ComputeNode[]).then(done, done);
+  private compile(renderer: WebGPURenderer, kernels: Kernels): void {
+    this.compiling++;
+    renderer.compileComputeAsync(Object.values(kernels) as ComputeNode[]).then(
+      () => this.compiling--,
+      // No more shadows: three may hold a pipeline that never came, and cannot run it.
+      (e: unknown) => console.error('The terrain shadows were not compiled', e),
+    );
   }
 
   private dropKernels(): void {
@@ -1288,7 +1286,6 @@ export class TerrainShadow {
       if (!level.kernels) continue;
       for (const k of Object.values(level.kernels) as ComputeNode[]) k.dispose();
       level.kernels = null;
-      level.waits = false;
     }
   }
 

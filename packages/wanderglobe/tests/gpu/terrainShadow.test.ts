@@ -6,7 +6,7 @@
  * reference, the shadows stay through a crossing to another anchor face, and
  * the per-frame schedule bakes only what is stale.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Vector3 } from 'three/webgpu';
 import { Fn, instanceIndex, instancedArray, uniform, vec4 } from 'three/tsl';
 import { CubeFace, cubeFaceUvToDirection } from '../../src/core/coords';
@@ -448,6 +448,8 @@ describe.skipIf(!gpu)('terrain shadows (TSL compute on Dawn)', () => {
   it('bakes the same with its kernels compiled beside the page, and holds nothing up', async () => {
     const head = await headlessRenderer(gpu!.device, 64, 64);
     const watch = new GpuWatch(gpu!.device, { scoped: false });
+    // three yields to a page's frames while it compiles.
+    vi.stubGlobal('requestAnimationFrame', (f: () => void) => setTimeout(f, 0));
     const sun = sunAt(6 * DEG);
     const eye = center.clone().scale(R + 1000);
     const shadow = new TerrainShadow(uniform(new Vector3()), R);
@@ -462,6 +464,7 @@ describe.skipIf(!gpu)('terrain shadows (TSL compute on Dawn)', () => {
     expect(watch.made.filter((c) => c.sync).map((c) => c.name)).toEqual([]);
     expect(watch.made.length).toBeGreaterThan(0);
     expect(gpu!.errors).toEqual([]);
+    vi.unstubAllGlobals();
     shadow.dispose();
     head.dispose();
   }, 240_000);
