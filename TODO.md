@@ -397,6 +397,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - P-074: `claude/dazzling-bohr-upjos0`, the game's interface: quickbars and quickbinds, 2026-12-29.
 - WP-2.227, WP-2.228, D-1401 to D-1405: `claude/vigilant-bohr-26kl2c`, the character creator before the world loads, the shiver of edited ground, and the rules for opening a stored world (WP-2.175), 2026-12-29.
 - D-1409, D-1410: `ccr-53dac411-bt2g4y`, spares for the raised-timber towns (WP-2.229) and streets that follow the laid road (P-069), 2026-12-29.
+- WP-3.10, WP-3.11, P-075, D-1411 to D-1420: `claude/quirky-noether-jmjqxs`, three realms in the history (P-073) and the races that live in them, 2026-12-29.
 
 ## Known Gaps
 
