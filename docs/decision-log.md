@@ -8683,6 +8683,8 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decision** (Niklas, 2026-12-29; P-075). Norse: människor, trolls, kobolds, dvärgar, frostalver. Celtic: humans, firbolgs, elves, lurikeen. English: britons, highlanders, avalonians, inconnu. Dvärgar are native to the north alone. Kobolds take the place of vättar, which amends D-916 for the history. Where a question about a race is open, OpenDAoC is the reference. The foes of the proving ground and the character creator keep the older peoples until the game track takes this up.
 
+**Amended** 2026-12-29 by D-1422: människor, humans and britons are one race.
+
 ### D-1416 · 2026-12-29 · holds · Races keep the original game's names, without Saracens
 
 **Decision** (Niklas, 2026-12-29). "We may as well go with the original names." It makes an exception to D-1378 for races. On Saracens Niklas left the choice open. They are left out, since the word named Arabs and Muslims in medieval Europe, and the project uses no real peoples of that kind; Niklas can bring them back.
@@ -8702,3 +8704,15 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 ### D-1420 · 2026-12-29 · holds · The hero knows a language, in three steps
 
 **Decision** (Niklas, 2026-12-29; P-071). A language belongs to the hero who learned it, so taking over another hero changes what the player can read. Knowledge has three steps: none, some and fluent. What the kinds of beings are called in English is still open.
+
+### D-1421 · 2026-12-29 · holds · Any race of a realm may take any of its classes
+
+**Decision** (Niklas, 2026-12-29). "I meant class/race combos. Same classes for the entire realm, no cross-realm classes." Eight classes belong to each realm (D-1375), and every race that lives there may take all of them. A dvärg whose clan joined the Celtic realm chooses among the Celtic classes, not the Norse. Races still differ in their attributes, so some combinations suit a class better. The original ties each class to a few races; we do not.
+
+### D-1422 · 2026-12-29 · holds · Humans are one race with a name in each realm
+
+**Decision** (Niklas, 2026-12-29). "Can't we just have humans and call them differently depending on the realm?" They are människor in the Norse realm, celts in the Celtic, britons in the English and humans in neutral lands. The name follows the realm a clan belongs to: människor who settle in the Celtic country for 240 years (D-1417) become celts. Humans are native to all three realms and count as guests in none. This leaves eleven races, and amends D-1415.
+
+### D-1423 · 2026-12-29 · holds · Rulers teach their speech within their own realm's peoples only
+
+**Decision** (WP-3.11). Subjects take up the speech of a ruler of their own race. With one race of humans, a Celtic state could have made britons celts by ruling them. The rule now asks for the same realm of origin as well, so that living in a country, and not conquest, moves a clan from one realm to another.

@@ -19,7 +19,7 @@ WP-3.10 gave each realm up to five kinds of people, one for each way of life, ch
 
 | Way of life           | Norse      | Celtic   | English     |
 | --------------------- | ---------- | -------- | ----------- |
-| Farms                 | människor  | humans   | britons     |
+| Farms                 | människor  | celts    | britons     |
 | High and stony land   | trolls     | firbolgs | highlanders |
 | Woods                 | frostalver | elves    | avalonians  |
 | Banks and mounds      | kobolds    | lurikeen | inconnu     |
@@ -55,3 +55,5 @@ Niklas, 2026-12-29, first asked whether to rebuild with option C, without alver 
 > And yes, language goes to the hero and your three levels of language proficiency sounds good. Norse elves are frostalves (frostande). Look at OpenDAoC when in doubt. English small people; hmm, inconnu then. Dwarves only in Mid. Kobolds replace vättar. Saracen should be fine? Or do we just drop it since we have svalonians and inconnu. We may as well go with the original names.
 
 I read "Dwarves only in Mid" as the table's: dvärgar are native to the north alone, and spread from there like any race by option C.
+
+Amended the same day: människor, celts and britons are one race, humans, under the name their realm gives them (D-1422). Any race of a realm may take any of its classes, and no class is shared between realms (D-1421).
