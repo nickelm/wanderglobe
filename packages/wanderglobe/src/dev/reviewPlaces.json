@@ -1921,6 +1921,45 @@
         "pitch": -0.57
       },
       "settled": "given"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.226",
+      "date": "2026-12-29",
+      "name": "Gauthur: the great room of the inn",
+      "look": "The room where snow lay (the village's one enterable house is its inn): none falls or lies in it now, the hearth burns by day and night, the room is darker so that the fire reads, and the windows show the village. Try a snowy weather, and the hour 22.",
+      "cam": "71.992148,74.161680,4.90,138.67,-4.02,70.0",
+      "clock": {
+        "day": 180,
+        "hour": 11
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.226",
+      "date": "2026-12-29",
+      "name": "Gauthur: the smoke of a village",
+      "look": "A soft thread from every inhabited house, without dither. Stay some minutes: hearths die down and are fed again one by one, none at once. Then the evening, and a strong wind.",
+      "cam": "71.983223,74.153136,16.00,20.56,-6.68,50.0",
+      "clock": {
+        "day": 180,
+        "hour": 11
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.226",
+      "date": "2026-12-29",
+      "name": "Taunmath: the guild hall, under its stair",
+      "look": "Walk round the stair to the gallery's side: boards and a low door close what was open there. The inns' stairs are closed the same way. The hearth is on the dais at the far end.",
+      "cam": "-20.838665,-52.384041,921.34,308.03,-3.00,65.0",
+      "clock": {
+        "day": 180,
+        "hour": 12
+      },
+      "view": "cam"
     }
   ]
 }

@@ -193,4 +193,16 @@ describe.skipIf(!gpu)('a grown town on the GPU', () => {
     });
     expect(stage.layer.covers(0)).toBe(false);
   });
+
+  it('smokes as soon as a plan comes, though the eye stands still', () => {
+    street();
+    stage.updateLayer();
+    expect(stage.layer.stats.smokes).toBe(0);
+    stage.layer.setPlan(0, stage.frame, stageTown(), roll);
+    stage.updateLayer();
+    expect(stage.layer.stats.smokes).toBeGreaterThan(5);
+    stage.layer.removePlan(0);
+    stage.updateLayer();
+    expect(stage.layer.stats.smokes).toBe(0);
+  });
 });

@@ -51,7 +51,7 @@ import { GlobeMesh } from '../common/globeMesh';
 import { PlanetLighting } from './lighting/planetLighting';
 import { TerrainShadow } from './lighting/terrainShadow';
 import { ObjectShadow } from './lighting/objectShadow';
-import { WeatherState } from './weather/weatherState';
+import { dustExtinction, WeatherState } from './weather/weatherState';
 import { Lightning } from './weather/lightning';
 import { Precipitation } from './weather/precipitation';
 import { TerrainRenderer } from './terrain/terrainRenderer';
@@ -59,6 +59,7 @@ import { MotionEstimate } from '../common/terrain/prefetch';
 import { OrbitCamera, attachOrbitInput } from '../common/orbitCamera';
 import { CityLayer } from './city/cityLayer';
 import { GrownLayer } from './city/grownLayer';
+import { ROOM_LOOK } from './city/roomLight';
 import { EffectsSystem } from './effects/effectsSystem';
 import { LanternLights } from './city/lanternLights';
 import { FlashLights } from './effects/flashLights';
@@ -786,11 +787,13 @@ export class WorldScene {
     // in a tunnel (as of the last frame's place).
     const w = this.weatherState.wind.value;
     const calm = 1 - shelter(this.tunnels.inward);
+    this.effects.overlay = this.postEnabled ? this.pipeline : null;
     this.effects.update(this.renderer, {
       eye: o.eye,
       dt: effectDt,
       wind: this.effectsWind.set(w.x * calm, w.y * calm, w.z * calm),
       pixelAngle: fovY / bufferHeight,
+      murk: this.weatherState.fog.value + dustExtinction(this.weatherState.dust.value),
     });
 
     // Micro-facets only while the camera is low enough to see them.
@@ -819,10 +822,9 @@ export class WorldScene {
       this.tunnels.syncRecesses();
       this.openings.syncRecesses();
       // Near a tunnel: rain, snow and fog stay outside its bore, a figure in it takes its light.
-      const boxes = this.tunnels.boxes(o.eye, this.interiorBoxes);
-      this.pipeline?.interiors.set(this.interiorBoxes, boxes);
       this.tunnels.lightFigure(this.actorLight, o.eye);
       this.entities.eachLight((l) => this.tunnels.lightFigure(l, o.eye));
+      const boxes = this.tunnels.boxes(o.eye, this.interiorBoxes);
       // Trees and buildings skip tiles outside the frustum.
       const cull = {
         eye: o.eye,
@@ -851,6 +853,14 @@ export class WorldScene {
       this.structures.update(o.eye, aboveGround, cull);
       this.grown.tide = this.drawnTide;
       this.grown.update(o.eye, aboveGround, cull);
+      // The same in a settlement's rooms.
+      this.grown.lightFigure(this.actorLight, o.eye);
+      this.entities.eachLight((l) => this.grown.lightFigure(l, o.eye));
+      const sheltered = this.grown.shelters(o.eye, this.interiorBoxes, boxes);
+      this.pipeline?.interiors.set(this.interiorBoxes, sheltered);
+      // Snow and water in the sun would burn out a dark room's windows.
+      if (this.pipeline)
+        this.pipeline.bloomThresholdScale = this.grown.indoors ? ROOM_LOOK.glare : 1;
       this.cities.update(o.eye, aboveGround, cull);
       this.bridges.update(o.eye, aboveGround);
       this.obstacleHost.update();
