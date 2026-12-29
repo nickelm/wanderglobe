@@ -20,10 +20,11 @@
  * Nothing here touches the GPU, so tests run it in Node.
  */
 import { tileNumber, tileNumberAt, tileNumberWithin } from '../../../core/tileNumber';
-import { parseTileKey } from '../../../core/tiles';
+import { parseTileKey, tileForDirection } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import { chaikin } from '../../../world/riverIndex';
 import type { RiverSegments } from '../../../world/riverIndex';
+import { tileCap } from '../../../world/edits/stack';
 import { OpeningList, siteOpenings } from '../../../world/edits/openings';
 import type { Openings, OpeningSite } from '../../../world/edits/openings';
 import {
@@ -448,6 +449,11 @@ export interface WalkedLine {
 
 /** Clearings indexed by level-CLEARING_LEVEL tile, for tree placement. */
 export const CLEARING_LEVEL = 6;
+/**
+ * `isClear` looks among the clearings near a cell of this level, about 380 m wide, and not through
+ * the thousands of its 12 km tile: placement and the canopy's lanes ask it for every tree and vertex.
+ */
+const CLEAR_CELL = { level: 11, extra: 60, kept: 4096 } as const;
 
 /**
  * The tree clearings of one mouth of `t` (WP-2.83a, D-471): the face's capsule — a little
@@ -548,6 +554,8 @@ export class InfraScene {
    * (WP-2.153: as objects they took 300 MB of a phone's page).
    */
   private readonly clearings = new Map<number, number[]>();
+  /** The clearings within `CLEAR_CELL.extra` m of a fine cell, in their tile's order, by cell. */
+  private readonly clearCells = new Map<number, number[]>();
   /** The banks' clearing half-widths (m) per road segment, once an exposure is set. */
   private bankRadius: Float64Array | null = null;
   /** The clearings that lie on no segment: bridges, tunnel mouths, towns and sites. */
@@ -1028,6 +1036,7 @@ export class InfraScene {
     const id = i * 4 + kind;
     const add = (key: number) => {
       const l = this.clearings.get(key);
+      this.clearCells.clear();
       // The clearings come one at a time: one already in a tile's list is its last.
       if (!l) this.clearings.set(key, [id]);
       else if (l[l.length - 1] !== id) l.push(id);
@@ -1161,7 +1170,10 @@ export class InfraScene {
    * the grass verge out, tall cover off the whole clearing widened by `extra`).
    */
   isClear(d: Readonly<Vec3d>, pavedOnly = false, extra = 0, cover?: CoverClass): boolean {
-    const list = this.clearings.get(tileNumberAt(d, CLEARING_LEVEL));
+    const list =
+      extra <= CLEAR_CELL.extra
+        ? this.clearingsNear(d)
+        : this.clearings.get(tileNumberAt(d, CLEARING_LEVEL));
     if (!list) return false;
     for (let i = 0; i < list.length; i++) {
       const id = list[i]!;
@@ -1169,6 +1181,20 @@ export class InfraScene {
       if (this.keepsOff(id, d, extra, cover)) return true;
     }
     return false;
+  }
+
+  /** The clearings of `d`'s tile that come within `CLEAR_CELL.extra` m of its fine cell. */
+  private clearingsNear(d: Readonly<Vec3d>): readonly number[] {
+    const key = tileNumberAt(d, CLEAR_CELL.level);
+    let near = this.clearCells.get(key);
+    if (near) return near;
+    const all = this.clearings.get(tileNumberAt(d, CLEARING_LEVEL)) ?? [];
+    const { c, angle } = tileCap(tileForDirection(d, CLEAR_CELL.level));
+    const reach = angle * this.radius + CLEAR_CELL.extra + 1;
+    near = all.filter((id) => this.inClearing(id, c, reach));
+    if (this.clearCells.size >= CLEAR_CELL.kept) this.clearCells.clear();
+    this.clearCells.set(key, near);
+    return near;
   }
 
   /**
@@ -1179,8 +1205,7 @@ export class InfraScene {
    * keeps or goes, however often the tiles rebuild.
    */
   thinnedTree(d: Readonly<Vec3d>): boolean {
-    const list = this.clearings.get(tileNumberAt(d, CLEARING_LEVEL));
-    if (!list) return false;
+    const list = this.clearingsNear(d);
     // The direction quantized to cells a few meters across: neighbors decide together,
     // as pockets — a thinned path shows gaps, not a picket line.
     const q = 1 << 20;
