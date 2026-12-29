@@ -1843,7 +1843,11 @@ function takeRoot(sim: Sim, homes: Homes): void {
     }
   }
   for (const key of sim.abroad.keys()) if (!clans.has(key)) sim.abroad.delete(key);
-  for (const [key, clan] of clans) {
+  // Those who dig come after those above them: what is written of a district's ground is the last
+  // thing that befell the people in it (`tend`).
+  const digs = (c: number): number => (DWELLS[sim.cultures[c].rec.people] === 'above' ? 0 : 1);
+  const order = [...clans].sort(([, a], [, b]) => digs(a.culture) - digs(b.culture));
+  for (const [key, clan] of order) {
     if (clan.people < T.clan) continue;
     if (!sim.abroad.has(key)) sim.abroad.set(key, sim.year);
     if (sim.year - sim.abroad.get(key)! < T.roots) continue;

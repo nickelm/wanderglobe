@@ -380,7 +380,7 @@ function patrons(sim: Sim, blocs: Bloc[]): number[] {
     });
   });
   let best: number[] = [];
-  let most = -1;
+  let most = -Infinity;
   // At most 7 × 6 × 5 × 4 × 3 × 2 ways; the first of the best wins.
   const give = (chosen: number[], sum: number): void => {
     if (chosen.length === blocs.length) {
