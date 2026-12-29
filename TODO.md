@@ -388,6 +388,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.175: `claude/vigilant-bohr-26kl2c`, a spare for the paths laid after the start (P-058), 2026-12-25.
 - D-1227 to D-1231: `claude/vigilant-bohr-26kl2c`, spares for the dense footpaths (P-067), 2026-12-25.
 - WP-2.212: `ccr-53dac411-bt2g4y`, a spare for the building styles (P-069), 2026-12-26.
+- D-1397 to D-1400: `ccr-53dac411-bt2g4y`, the style regions and mixed borders (WP-2.211, P-069), 2026-12-29.
 - WP-2.222, D-1364 to D-1366: `claude/dazzling-bohr-upjos0`, the group (P-070), 2026-12-28.
 - WP-2.223, WP-2.224, D-1385 to D-1390: `claude/dazzling-bohr-upjos0`, sleep, root, stun and areas (P-072), 2026-12-28.
 
