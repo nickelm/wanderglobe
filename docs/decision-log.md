@@ -8659,13 +8659,21 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-29 (Niklas, signing off WP-2.212: "Yes."). As recommended.
 
-### D-1409 · 2026-12-29 · open · Field hedges at a settlement's edge
+### D-1409 · 2026-12-29 · holds · Field hedges at a settlement's edge
 
 **Question** (WP-2.229). The field boundaries do not know the planned settlements: at Thol Tho a tall hedge runs along the town's edge and hides the houses from the road. **Recommendation.** Draw no boundary within a planned settlement's outline, for every kit, in the package that makes fields follow their region (D-1399).
 
-### D-1410 · 2026-12-29 · open · Villages on piles in the wet tropics
+**Decided** 2026-12-29 (Niklas, signing off WP-2.229: "Hedges [s]top at settlements edge, yes"). As recommended.
+
+### D-1410 · 2026-12-29 · holds · Villages on piles in the wet tropics
 
 **Question** (WP-2.229, P-068). A village on piles over water is built with the northern kit everywhere, also where the houses ashore are raised timber. **Recommendation.** A small package of its own gives them the raised-timber houses there.
+
+**Decided** 2026-12-29 (Niklas, signing off WP-2.229: "Yes"). As recommended.
+
+### D-1431 · 2026-12-29 · holds · The realm's color on flags
+
+**Decision** (Niklas, 2026-12-29: "The flags: blue for Midgard (equivalent), i.e. norse, green for Hibernia (Celtic), and red for Albion (English)."). The flags and banners of a settlement take the color of its realm: blue where the realm rests on Norse, green on Celtic, red on English (D-1339). It replaces the guild's red of D-1391 and D-1406 as the one color every guild hall wears; the rest of both holds. **Consequence.** The engine takes a color per settlement and knows no realm; the game says which (Rule 16). WP-2.235.
 
 ### D-1411 · 2026-12-29 · holds · A strait under 60 km joins two pieces of a realm
 
