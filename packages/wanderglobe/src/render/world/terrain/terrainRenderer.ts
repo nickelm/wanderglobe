@@ -4010,9 +4010,11 @@ export class TerrainRenderer {
     this.nearMissing =
       r.wanted.some((w) => near(w.tile) && !this.slots.has(w.tile)) ||
       (this.refreshing && [...this.slots.values()].some((s) => s.value.stale && near(s.tile)));
+    // In a hurry a morph is at its end at once, and follows a body that moves under the cover.
+    const morph = (l: CutLeaf) => (this.hurried ? '' : l.morph.toFixed(2));
     const drawn = r.draw
       .filter((l) => near(l.tile))
-      .map((l) => `${tileKeyString(l.tile)} ${this.slots.peek(l.tile)?.slot} ${l.morph.toFixed(2)}`)
+      .map((l) => `${tileKeyString(l.tile)} ${this.slots.peek(l.tile)?.slot} ${morph(l)}`)
       .sort()
       .join();
     const waits = this.nearMissing || r.waiting.some(near);

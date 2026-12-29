@@ -90,11 +90,11 @@ describe('the layers of a view that takes a walk', () => {
     const off = partOf(9, 2, 100, 5000);
     const key = ({ t, i, j }: typeof here) => `${tileKeyString(t)}/${i}${j}`;
     const keys = [key(here), `${key(here)}c`, key(off)];
-    const forest = {
+    const forest = Object.assign(Object.create(ForestLayer.prototype) as object, {
       building: new Map(keys.map((k) => [k, 0])),
       tiles: new Map(keys.map((k) => [k, k])),
       dispose: vi.fn(),
-    };
+    });
     ForestLayer.prototype.dropNear.call(forest as unknown as ForestLayer, walks());
     expect([...forest.tiles.keys()]).toEqual([key(off)]);
     expect([...forest.building.keys()]).toEqual([key(off)]);
@@ -107,7 +107,7 @@ describe('the layers of a view that takes a walk', () => {
       return `${tileKeyString(t)}/${i}/${j}`;
     };
     const [on, far] = [chunk(100, 0), chunk(100, 500)];
-    const cover = {
+    const cover = Object.assign(Object.create(GroundCoverLayer.prototype) as object, {
       building: new Map([
         [on, 0],
         [far, 0],
@@ -117,7 +117,7 @@ describe('the layers of a view that takes a walk', () => {
         [far, 0],
       ]),
       dirty: false,
-    };
+    });
     GroundCoverLayer.prototype.dropNear.call(cover as unknown as GroundCoverLayer, walks());
     expect([...cover.chunks.keys()]).toEqual([far]);
     expect([...cover.building.keys()]).toEqual([far]);

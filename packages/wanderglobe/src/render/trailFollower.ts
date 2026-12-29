@@ -97,6 +97,8 @@ interface Arrival {
   /** They are laid, or given up on. */
   ready: boolean;
   covered: boolean;
+  /** A cut: the cover also waits for the ground there. At the edge the ground is under the feet. */
+  cut: boolean;
   since: number;
   /** Frames since the takeover; −1 before it. */
   frames: number;
@@ -271,12 +273,12 @@ export class TrailFollower {
   /** The player is at a new place: the view takes its paths at once, or as soon as they are laid. */
   private arriveAt(at: Vec3d): void {
     const near = this.paths?.near(at) ?? null;
-    if (near) return this.wait(at, near, true);
+    if (near) return this.wait(at, near, true, true);
     this.trailsAgain();
     this.show(this.paths ? at : null);
     this.tidy();
     if (this.grounded(at)) return;
-    this.wait(at, null, true);
+    this.wait(at, null, true, true);
     this.arrival!.frames = 0;
   }
 
@@ -286,8 +288,8 @@ export class TrailFollower {
     return view.cameraMode !== 'chase' || (view.standsAt?.(at) ?? true);
   }
 
-  private wait(at: Vec3d, near: Promise<boolean> | null, covered: boolean): void {
-    const arrival: Arrival = { at, ready: near === null, covered, since: this.now(), frames: -1 };
+  private wait(at: Vec3d, near: Promise<boolean> | null, covered: boolean, cut = false): void {
+    const arrival: Arrival = { at, ready: !near, covered, cut, since: this.now(), frames: -1 };
     this.arrival = arrival;
     void near?.then(() => {
       arrival.ready = true;
@@ -295,7 +297,7 @@ export class TrailFollower {
     });
     if (!covered) return;
     this.view.hurry = true;
-    this.o.cover?.(near ? 'Laying the paths…' : GROUND_LINE);
+    this.o.cover?.(near || !cut ? 'Laying the paths…' : GROUND_LINE);
   }
 
   /** The view near the edge of what it shows: the next paths, under a brief cover for a walker. */
@@ -312,8 +314,10 @@ export class TrailFollower {
     if (a.frames >= 0) {
       if (++a.frames <= SETTLE) return;
       const late = this.now() - a.since > GROUND_PATIENCE;
-      if (a.covered && !late && !this.grounded(at)) return;
-      if (a.covered && late) console.warn('The ground here is not final yet: the walk goes on');
+      if (a.cut && !this.grounded(at)) {
+        if (!late) return;
+        console.warn('The ground here is not final yet: the walk goes on');
+      }
       this.endArrival();
       return;
     }
@@ -331,7 +335,7 @@ export class TrailFollower {
     this.show(at);
     if (!a.covered) return;
     this.tidy();
-    if (!this.grounded(at)) this.o.cover?.(GROUND_LINE);
+    if (a.cut && !this.grounded(at)) this.o.cover?.(GROUND_LINE);
   }
 
   /** What the last path leaves to do on the main thread, at a moment when nothing moves. */
