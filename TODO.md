@@ -256,6 +256,7 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [ ] **P-074, to be written: the game's interface.** Niklas, 2026-12-29: quickbars one fills and locks oneself, more than one of them (Ctrl and Alt with a number for the second and third), and later binds one programs, such as Shift-E for the great heal and Shift-W for the group's.
 - [ ] **D-1442** foes against a group in full gear: a Berserker alone now beats three bärsärkar of its level. Recommended: judge it in play, then give foes the same gear by rank.
 - [ ] **D-1445** where our Shaman departs from the original's: no endurance spell and no resistances, one cure for disease and poison, a renewal in smaller steps in a fight. Recommended: keep.
+- [ ] **D-1446** how the firbolg is modeled: a head of our own on the common body stretched to its shape, which every garment fits (recommended), or a whole body of its own as the troll's, with clothes made again.
 - [ ] **D-1374, D-1382** five or eight in a group, and frontier zones with keeps: decided once two groups fight on the proving ground and the cost is measured (P-072).
 - [ ] **`design.md` for P-072**: the new text, to be offered to Niklas for approval.
 - [x] **D-1170 to D-1189** the grown settlements' choices. Decided 2026-12-26 with the sign-off of WP-2.190 and WP-2.207: as built.
