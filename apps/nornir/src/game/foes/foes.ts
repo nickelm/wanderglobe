@@ -172,6 +172,9 @@ export interface SpawnOptions {
   friendOf?: string;
   /** The line a friend trains, where its class has several; its sheet's if left out. */
   trains?: LineId;
+  /** A friend comes in the best gear of its level, or with all that strengthens it on it (D-1441). */
+  geared?: boolean;
+  strengthened?: boolean;
 }
 
 /** A group: its home, its foes, and the fight it is in. */
@@ -553,7 +556,7 @@ export class Foes {
       );
       if (friendly && n.class) {
         f.of = { class: n.class, level: spec.level!, people: people?.id, trains: opts.trains };
-        this.rearm(f, weapons);
+        this.outfit(f, weapons, opts);
       }
       f.controller.obstacles = this.obstacles;
       this.obstacles?.follow?.(f.controller.body);
@@ -586,7 +589,14 @@ export class Foes {
         people: people?.id,
         ruin: opts.ruin,
         level: opts.level,
-        ...(friendly ? { friendOf: opts.friendOf, trains: opts.trains } : {}),
+        ...(friendly
+          ? {
+              friendOf: opts.friendOf,
+              trains: opts.trains,
+              geared: opts.geared,
+              strengthened: opts.strengthened,
+            }
+          : {}),
       },
     });
     return group;
@@ -601,6 +611,18 @@ export class Foes {
     f.arms = weapons;
     const shield = f.n.gear?.offHand === 'shield' && !twoHanded(weapons);
     arm(this.combat, f.id, f.of, { weapons, shield, armor: heaviestAt(f.of) });
+  }
+
+  /** Dresses a friend for the fight, with those weapons in hand or the ones it has. */
+  outfit(
+    f: Foe,
+    weapons: readonly WeaponTypeId[] = f.arms ?? [],
+    { geared, strengthened }: Pick<SpawnOptions, 'geared' | 'strengthened'> = {},
+  ): void {
+    if (!f.of) return;
+    f.of = { ...f.of, geared };
+    this.rearm(f, weapons);
+    this.combat.strengthen(f.id, strengthened === true);
   }
 
   /** Takes every foe out of the fight and the scene. */

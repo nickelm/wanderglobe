@@ -246,7 +246,7 @@ export function spellLook(
       area !== undefined && `all within ${area} m of ${spell.own ? 'you' : 'the target'}`,
       slows && `slow ${percent(1 - slows.factor)}, ${slows.lasts} s`,
       drains !== undefined && `heals ${percent(drains)}`,
-      spell.cast ? `${spell.cast.toFixed(1)} s` : 'at once',
+      spell.cast ? `${combat.castTime(id, spell).toFixed(1)} s` : 'at once',
       !spell.own && `${Math.round(spell.range)} m`,
       mana > 0 && `${mana} mana`,
       vigor !== undefined && vigor > 0 && `${vigor} vigor`,

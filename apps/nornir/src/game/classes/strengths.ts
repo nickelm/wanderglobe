@@ -20,6 +20,8 @@ export type StrengthId =
   | 'lendStrength'
   | 'lendConstitution'
   | 'lendDexterity'
+  | 'lendMight'
+  | 'lendGrace'
   | 'hardArmor'
   | 'haste'
   | 'ownMight'
@@ -33,6 +35,7 @@ export interface Gifts {
   strength?: number;
   constitution?: number;
   dexterity?: number;
+  quickness?: number;
   /** To what its armor is worth, as `ArmorOver.factor`. */
   armor?: number;
   /** The share its swing is the shorter by. */
@@ -130,6 +133,26 @@ export const STRENGTHS: Readonly<Record<StrengthId, StrengthRule>> = {
     from: { priest: 11 },
     of: (l) => held({ dexterity: Math.round(9.3 + 0.805 * l) }, 0.365 * l),
   },
+  // The two of the original's Shaman, who is still to come (D-1443): nobody has them yet, but whoever
+  // is made ready for a fight does (`readiness`).
+  lendMight: {
+    name: 'Lend might',
+    line: 'strengthening',
+    from: {},
+    of: (r) => {
+      const points = Math.round(14.6 + 1.185 * r);
+      return held({ strength: points, constitution: points }, 0.72 * r);
+    },
+  },
+  lendGrace: {
+    name: 'Lend grace',
+    line: 'strengthening',
+    from: {},
+    of: (r) => {
+      const points = Math.round(14.7 + 1.175 * r);
+      return held({ dexterity: points, quickness: points }, 0.72 * r);
+    },
+  },
   ownMight: {
     name: 'Own might',
     line: 'strengthening',
@@ -182,6 +205,31 @@ export function strengthsAt(of: Build, mana: number): Strength[] {
     const reached = line ? (ranks[line] ?? 0) : level;
     if (reached < first) return [];
     return [{ id, name, ...(self ? { self } : {}), ...make(reached, mana) }];
+  });
+}
+
+/** Two spells of one kind in the original: whoever has both on it feels the greater alone. */
+export const ONE_OF: readonly (readonly [StrengthId, StrengthId])[] = [['ownMight', 'lendMight']];
+
+/** Of these the greatest that friends of a level can hold on one, by a line trained as high as the level. */
+const READY = [
+  'lendArmor',
+  'hardArmor',
+  'lendStrength',
+  'lendConstitution',
+  'lendDexterity',
+  'lendMight',
+  'lendGrace',
+  'haste',
+] as const satisfies readonly StrengthId[];
+
+/** What makes one of a level ready for a fight (D-1441): held by nobody, until it falls. */
+export function readiness(level: number): Strength[] {
+  checkLevel(level);
+  return READY.map((id) => {
+    const { name, of } = STRENGTHS[id];
+    const { does } = of(level, 0);
+    return { id, name, cast: 0, mana: 0, does: { kind: 'strengthen', gives: does.gives } };
   });
 }
 

@@ -8704,3 +8704,19 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (WP-2.175). The build's checks took 8.8 s at every opening. **Recommendation.** A stored world that has passed them under the same version of the checks skips them; they run on each new world and whenever the checks change.
 
 **Decided** 2026-12-29 (Niklas: "Yes, accept all three."). Holds as recommended.
+
+### D-1441 · 2026-12-29 · open · Gear and buffs on the proving ground
+
+**Question** (WP-2.240). What does one wear and have on it there? **As built.** The best a level allows, for the player and its group: items at the original's caps (1.5 points a level to an attribute, 4 health a level, 10% off casts and swings) and every buff that friends of the same level could hold, the Shaman's among them. Everyone is of level 50 unless the address says otherwise. Two of the original's own are left out: what later items add over the caps, some 26 points to an attribute at 50, and the buff of a caster's own attribute. Buffs that a Healer in the group casts do not add to these. **Recommendation.** Yes: it is the state in which the original is played at 50. Items that one finds take the place of `geared` when loot exists (phase 5).
+
+### D-1442 · 2026-12-29 · open · Foes against a group in full gear
+
+**Question** (WP-2.240). Foes have no gear and no buffs, so they are now the weaker side. Measured over ten fights each at level 50: a Berserker alone beats three bärsärkar every time, in 15 s; with a Warrior and a Healer it beats four in 13 s, where it took 26 without gear and buffs; a group of four beats eight. **Recommendation.** Leave them until Niklas has played it; then give foes a share of the same gear by rank (common, leader, boss), rather than more health alone.
+
+### D-1443 · 2026-12-29 · holds · Each realm has a second healer
+
+**Decision** (Niklas, 2026-12-29): "we will need a shaman for Midgard. It is the secondary healer of Mid. Albion will need both cleric and friar, and Hib will need druid and warden." The Shaman is the eighth class of the first realm; it amends D-1390's seven. Cleric, Friar, Druid and Warden come with their realms (P-072).
+
+### D-1444 · 2026-12-29 · holds · Scripts will command movement too
+
+**Decision** (Niklas, 2026-12-29): "We will need a rich language for controlling not just actions but also movement. We will consider this later: movement in 8v8 is an art form." It adds to P-072's script language; nothing is built until Niklas returns to it.

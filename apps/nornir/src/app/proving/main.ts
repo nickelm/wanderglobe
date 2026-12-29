@@ -118,7 +118,7 @@ import type { CameraFollow } from '../input/chaseControls';
 import { InputManager } from '../input/inputManager';
 import { hasTouch } from '../touchControls';
 import { PROVING_RIG, ProvingCameras } from './cameras';
-import { PLAYER, ProvingFight } from './fight';
+import { PLAYER, ProvingFight, READY } from './fight';
 import { FightTraces } from './fightTraces';
 import { ProvingHero, provingFloor, sharedSurface } from './hero';
 import { ProvingPanel } from './panel';
@@ -294,6 +294,8 @@ async function start(): Promise<void> {
   if (dressed !== currentCharacter()) setCurrentCharacter(dressed);
   // Its weapon and its people make its swing, whoever changes them: a button, a load, the creator's.
   fight.train(classOf(query));
+  const ready = READY.find((r) => r === query.get('ready')) ?? 'full';
+  fight.ready = ready;
   fight.arm(currentCharacter());
   onCharacterChange((c) => fight!.arm(c));
   // One surface for the page's characters, the hero and the foes: one material, one set of
@@ -573,6 +575,22 @@ async function start(): Promise<void> {
     }),
   );
   panel.addRow(styleRow(fight.combat));
+  // The best gear and all that strengthens, the gear, or neither (D-1441), for the whole group.
+  foes.ready = ready;
+  const readyRow = document.createElement('div');
+  readyRow.className = 'pg-wolves';
+  const readyLabel = document.createElement('span');
+  readyLabel.textContent = 'Ready';
+  const READY_WORDS = { full: 'Gear and buffs', gear: 'Gear', none: 'Neither' };
+  readyRow.append(
+    readyLabel,
+    panelButton(READY_WORDS[ready], 'What you and your group have on you', (b) => {
+      const how = READY[(READY.indexOf(trainer.ready) + 1) % READY.length];
+      trainer.ready = foes.ready = how;
+      b.textContent = READY_WORDS[how];
+    }),
+  );
+  panel.addRow(readyRow);
   const groundRow = document.createElement('div');
   groundRow.className = 'pg-wolves';
   const groundLabel = document.createElement('span');

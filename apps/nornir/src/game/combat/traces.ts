@@ -144,6 +144,8 @@ export const SPELL_COLORS: Readonly<Record<SpellId, TraceColors>> = {
   lendStrength: GIFT,
   lendConstitution: GIFT,
   lendDexterity: GIFT,
+  lendMight: GIFT,
+  lendGrace: GIFT,
   hardArmor: GIFT,
   haste: GIFT,
   ownMight: GIFT,

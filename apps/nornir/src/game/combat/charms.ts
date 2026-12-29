@@ -40,7 +40,10 @@ export class Charmed {
     const more = this.strengths.gifts;
     const strength = of('strength') - (more.strength ?? 0);
     const dexterity = of('dexterity') - (more.dexterity ?? 0);
-    return strength || dexterity ? { strength, dexterity } : null;
+    const { quickness = 0 } = more;
+    return strength || dexterity || quickness
+      ? { strength, dexterity, ...(quickness ? { quickness: -quickness } : {}) }
+      : null;
   }
 
   over(now: number): ArmorOver | undefined {

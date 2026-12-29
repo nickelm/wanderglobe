@@ -20,19 +20,36 @@ export interface Build {
    * class, the one its sheet names.
    */
   readonly trains?: LineId;
+  /**
+   * It wears the best a level allows (D-1441): items that give the most to what its class grows by,
+   * constitution, dexterity and quickness, and to its health. Without it, items that give nothing.
+   */
+  readonly geared?: boolean;
 }
+
+const FOR_ALL = ['constitution', 'dexterity', 'quickness'] as const;
 
 export interface Built {
   readonly attributes: Attributes;
   readonly health: number;
 }
 
-export function build({ class: id, level, people }: Build): Built {
+export function build({ class: id, level, people, geared }: Build): Built {
   checkLevel(level);
   const sheet = CLASSES[id];
   const attributes = grown(attributesOf(people), sheet.grows, level);
   const { heavy } = sheet;
-  return { attributes, health: healthAt(level, sheet.health, attributes.constitution, { heavy }) };
+  if (!geared)
+    return {
+      attributes,
+      health: healthAt(level, sheet.health, attributes.constitution, { heavy }),
+    };
+  const added = Math.floor(LEVELS.items.attribute * level);
+  const items = LEVELS.items.health * level;
+  const more = { ...attributes };
+  for (const a of new Set([...sheet.grows, ...FOR_ALL])) more[a] += added;
+  const health = healthAt(level, sheet.health, attributes.constitution, { heavy, added, items });
+  return { attributes: more, health };
 }
 
 /** The class whose blow with its own weapons is the measure of the others': 22 in the table. */

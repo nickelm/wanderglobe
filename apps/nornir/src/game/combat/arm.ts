@@ -21,6 +21,7 @@ import {
   surgeAt,
 } from '../classes';
 import type { Build, Worn } from '../classes';
+import { RULES } from '../rules';
 import type { SwingMade } from '../rules';
 import type { Combat } from './combat';
 import { classSwing } from './weapon';
@@ -37,7 +38,9 @@ export function arm(
   const { spec } = combat.get(id);
   spec.class = of.class;
   spec.breaksFree = of.level >= BREAKS_FREE;
-  combat.wield(id, classSwing(weapons, of, made));
+  // The best gear hastens a swing as much as gear may (D-1441).
+  const swing = of.geared ? { ...made, gear: RULES.swing.gear } : made;
+  combat.wield(id, classSwing(weapons, of, swing));
   combat.endow(id, build(of).health);
   combat.protect(id, guardOf(of, worn), of.level);
   combat.teach(id, stylesOf(of, worn), caresAt(of), surgeAt(of));

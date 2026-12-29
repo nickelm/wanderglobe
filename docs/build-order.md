@@ -4477,6 +4477,17 @@ _P-072, the second of its order of work, its other half; P-066, part H; on the g
 - **Files.** `src/game/proving/arena.ts`, `src/game/classes/sheets.ts`, `lines.ts`, `src/game/foes/members.ts`, `src/game/group/script.ts`, `src/app/proving/`; `tests/arena.test.ts`.
 - **Look at.** `proving.html?class=healer&line=pacification&level=30&friend=warrior,runemaster&foes=barsark:6`.
 
+### WP-2.240 The fight at full speed
+
+**Built 2026-12-29; waits for sign-off.** Niklas, that day: "the swing and cast speeds are slow ... Normally you nuke at 1.5 sec at cap speed." The formulas agreed with OpenDAoC's (`GameLiving.CalculateCastingTime`, `AttackComponent`) already; what went into them did not, since our characters wore items that gave nothing and stood without buffs.
+
+- **Gear.** `Build.geared`: 1.5 points a level to what the class grows by and to constitution, dexterity and quickness; 4 health a level; 10% off casts and swings. These are the original's caps (`StatCalculator`, `MaxHealthCalculator`).
+- **Buffs.** `Combat.strengthen` lays on one all that friends of its level could hold on it (`readiness`): the Healer's, and the Shaman's two, strength with constitution and dexterity with quickness, whose class comes later (D-1443). Quickness from a buff now hastens the swing. They end as one falls; a reset on the page brings them back.
+- **What it makes** of a människa at level 50: the strike of 2.6 s takes 1.5 in place of 2.5; two axes swing in under 2.2 s in place of 3.7, and at the floor of 1.5 under the group's haste; a caster has 1,614 health in place of 608, a Warrior 2,706 in place of 1,144.
+- **The page.** Everyone starts at level 50 with gear and buffs. The button _Ready_ and `?ready=full|gear|none` take them off again; `?level=` and `?foelevel=` as before.
+- **Files.** `src/game/classes/{build,levels,spells,strengths}.ts`, `src/game/combat/{arm,combat,charms,strengths}.ts`, `src/game/foes/foes.ts`, `src/app/proving/`; `tests/readiness.test.ts`.
+- **Look at.** `proving.html?class=runemaster&friend=warrior,healer&foes=barsark:4`.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.

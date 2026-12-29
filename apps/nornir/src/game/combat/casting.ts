@@ -120,7 +120,7 @@ export class Casting {
   }
 
   /** How its curses and what strengthens it change the time of its casts, by its dexterity. */
-  private pace(f: Fighter): number {
+  pace(f: Fighter): number {
     const { dexterity: less = 0 } = f.charmed.less(this.host.time) ?? {};
     const { dexterity: own = 50 } = f.spec.guard ?? {};
     return less ? dexterityFactor(Math.max(0, own - less)) / dexterityFactor(own) : 1;

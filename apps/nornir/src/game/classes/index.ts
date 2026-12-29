@@ -65,7 +65,14 @@ export {
 } from './spells';
 export type { ShotId, Spell, SpellId, Strike, StrikeId } from './spells';
 export { isShot, SHOT_IDS, SHOT_POINTS, SHOTS, shotsOf } from './shots';
-export { concentrationOf, STRENGTH_IDS, STRENGTHS, strengthsAt } from './strengths';
+export {
+  concentrationOf,
+  ONE_OF,
+  readiness,
+  STRENGTH_IDS,
+  STRENGTHS,
+  strengthsAt,
+} from './strengths';
 export type { Gifts, Strengthening, StrengthId } from './strengths';
 export { HEAL_IDS, healRange, HEALS, healsAt, RAISING, SICKNESS } from './heals';
 export type { Healing, HealId, Raising } from './heals';

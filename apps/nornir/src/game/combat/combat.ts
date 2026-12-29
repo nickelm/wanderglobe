@@ -90,10 +90,11 @@ import {
   styleDamage,
   styleVigor,
   weakened,
+  quicknessFactor,
   weaponSeconds,
 } from '../rules';
 import type { Avoided, Guard, SwingAccount, SwingSpec } from '../rules';
-import { CARES, HOLDS, LEVELS, PLAIN, SICKNESS } from '../classes';
+import { CARES, HOLDS, LEVELS, PLAIN, readiness, SICKNESS } from '../classes';
 import type { Care, ClassId, LineStyle, LineStyleId, Spell, SpellId } from '../classes';
 import { Casting } from './casting';
 import type { Cast } from './casting';
@@ -792,12 +793,32 @@ export class Combat {
     f.health = share * health;
   }
 
+  /** How long a cast of a spell takes this fighter now (s), but for a quick one. */
+  castTime(id: string, spell: Spell): number {
+    return spell.cast * this.casting.pace(this.get(id));
+  }
+
+  /**
+   * Gives a fighter all that friends of its level could hold on it (D-1441), and its health and mana
+   * whole. It ends with its fall, as theirs would. `on` false takes it off again.
+   */
+  strengthen(id: string, on = true): void {
+    const f = this.get(id);
+    const { strengths } = f.charmed;
+    strengths.drop((h) => h.by === id && h.does.holds === undefined && !h.does.lasts);
+    if (on)
+      for (const spell of readiness(f.spec.level ?? PLAIN.level))
+        strengths.lay({ ...spell, range: 0 }, id, this.time);
+    f.health = on ? f.full : Math.min(f.health, f.full);
+    f.mana = f.spec.mana ?? 0;
+  }
+
   /** A fighter's swing as it is now, taken apart for the interface. */
   explain(id: string): SwingAccount {
     const f = this.get(id);
     const { critical } = f;
     const might = f.might * this.left(f, this.swingOf(f));
-    return explainSwing(this.swingOf(f), { haste: this.hasteOf(f), might, critical });
+    return explainSwing(this.quickened(f), { haste: this.hasteOf(f), might, critical });
   }
 
   /**
@@ -1466,7 +1487,19 @@ export class Combat {
 
   /** The time a fighter's next swing takes (s): after its haste, and never under the floor. */
   private every(f: Fighter): number {
-    return hasted(this.swingOf(f).interval, this.hasteOf(f));
+    return hasted(this.quickened(f).interval, this.hasteOf(f));
+  }
+
+  /** Its swing with the quickness that strengthens it. Teeth have none: it does nothing for them. */
+  private quickened(f: Fighter): SwingSpec {
+    const swing = this.swingOf(f);
+    const { quickness: more } = f.charmed.strengths.gifts;
+    if (!more || !swing.made) return swing;
+    const { attributes } = swing.made;
+    const quickness = attributes.quickness + more;
+    const by = quicknessFactor(quickness) / quicknessFactor(attributes.quickness);
+    const made = { ...swing.made, attributes: { ...attributes, quickness } };
+    return { ...swing, interval: swing.interval * by, made };
   }
 
   private windup(
@@ -1735,8 +1768,15 @@ export class Combat {
     const { luck } = this;
     if (!luck || !to.spec.guard) return null;
     const { guard: own } = to.spec;
-    const { dexterity: clumsy = 0 } = to.charmed.less(this.time) ?? {};
-    const guard = clumsy ? { ...own, dexterity: Math.max(0, (own.dexterity ?? 50) - clumsy) } : own;
+    const { dexterity: clumsy = 0, quickness: slow = 0 } = to.charmed.less(this.time) ?? {};
+    const guard =
+      clumsy || slow
+        ? {
+            ...own,
+            dexterity: Math.max(0, (own.dexterity ?? 50) - clumsy),
+            quickness: Math.max(0, (own.quickness ?? 50) - slow),
+          }
+        : own;
     const falls = (chance: number) => chance > 0 && luck.nextFloat() < chance;
     const { made } = swing;
     if (to.out(this.time)) return falls(DEFENSE.miss) ? 'missed' : null;

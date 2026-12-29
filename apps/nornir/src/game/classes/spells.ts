@@ -246,10 +246,14 @@ export function dexterityFactor(dexterity: number): number {
   return 1 - (Math.min(dexterity, most) - plain) / per;
 }
 
+/** The share of its time a cast takes for one of a class: by its dexterity, and by what it wears. */
+export const castFactor = (of: Build): number =>
+  dexterityFactor(build(of).attributes.dexterity) * (of.geared ? 1 - LEVELS.items.casting : 1);
+
 /** The strikes one of a class has by its level and by the line it trains. */
 export function spellsOf(of: Build): Strike[] {
   const level = checkLevel(of.level);
-  const { intelligence, dexterity } = build(of).attributes;
+  const { intelligence } = build(of).attributes;
   const strong = attributeFactor(intelligence);
   const all = ranksAt(of);
   // The first rank of every line is a gift and gives nothing: one has the spells one trains.
@@ -268,7 +272,7 @@ export function spellsOf(of: Build): Strike[] {
       {
         id,
         name,
-        cast: cast * dexterityFactor(dexterity),
+        cast: cast * castFactor(of),
         range: CASTING.range * farther,
         damage: [mean * least, mean * most],
         mana: Math.max(1, Math.round(costs * reached)),
@@ -284,7 +288,7 @@ export function spellsOf(of: Build): Strike[] {
 
 /** And its curses, its armor, its wards and its chant, or an archer's burst of running. */
 export function charmsOf(of: Build): Spell[] {
-  const quick = dexterityFactor(build(of).attributes.dexterity);
+  const quick = castFactor(of);
   return charmsAt(of, manaOf(of)).map((charm) => {
     const foe = charm.does.kind === 'curse' || charm.does.kind === 'sloth';
     return {
@@ -298,13 +302,13 @@ export function charmsOf(of: Build): Spell[] {
 
 /** And what holds a foe, or wakes a friend (WP-2.222). */
 export function holdsOf(of: Build): Spell[] {
-  const quick = dexterityFactor(build(of).attributes.dexterity);
+  const quick = castFactor(of);
   return holdsAt(of, manaOf(of)).map((s) => ({ ...s, cast: s.cast * quick, range: CASTING.range }));
 }
 
 /** And what makes a friend stronger (WP-2.219). */
 export function strengthsOf(of: Build): Spell[] {
-  const quick = dexterityFactor(build(of).attributes.dexterity);
+  const quick = castFactor(of);
   return strengthsAt(of, manaOf(of)).map(({ self, ...spell }) => ({
     ...spell,
     cast: spell.cast * quick,
@@ -325,7 +329,7 @@ export const tending = (spells: readonly Spell[] = []): boolean =>
 
 /** And a Healer's heals (WP-2.218), or what a Spiritmaster has of a healer's: the gift of its own health, or raising. */
 export function healsOf(of: Build): Spell[] {
-  const quick = dexterityFactor(build(of).attributes.dexterity);
+  const quick = castFactor(of);
   const gift = givingAt(of);
   if (gift) return [{ ...gift, cast: gift.cast * quick, range: CASTING.heals }];
   const mana = manaOf(of);
