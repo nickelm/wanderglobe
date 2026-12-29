@@ -465,7 +465,7 @@ export function foeOutfit(
   parts: PartCatalog,
   names: NameSource,
   shape: FigureShape | null = null,
-  /** What is in its main hand in place of its row's: a bågskytt's spear (WP-2.220). */
+  /** What is in its main hand in place of its row's: a Hunter's spear (WP-2.220). */
   instead: WeaponTypeId | null = null,
 ): Equipment {
   const looks = looksOf(kind, people);

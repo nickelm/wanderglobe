@@ -13,7 +13,7 @@ import type { ClassId } from './sheets';
 /** The three ways to be held. */
 export const HOLDS = ['sleep', 'root', 'stun'] as const;
 export type Hold = (typeof HOLDS)[number];
-export type HoldId = Hold | 'wake';
+export type HoldId = Hold | 'wake' | 'sleepCrowd' | 'sleepRound' | 'stunCrowd';
 
 /** What such a spell does. */
 export type Holding = { kind: 'hold'; hold: Hold; lasts: number } | { kind: 'wake' };
@@ -25,6 +25,9 @@ export interface HoldSpell {
   /** Seconds to cast it, before dexterity. */
   cast: number;
   mana: number;
+  /** It holds every foe within so far (m), of its target or, where it is its `own`, of its caster. */
+  area?: number;
+  own?: true;
   does: Holding;
 }
 
@@ -34,13 +37,26 @@ interface Source {
   /** The level or the rank it begins at. */
   from: number;
   cast: number;
+  /** Where it is another's than the rule's: how long, over how far. */
+  lasts?: Lasts;
+  area?: number;
+}
+/** Seconds: so many at the original's first version, and so many more for each level or rank after that. */
+interface Lasts {
+  first: number;
+  at: number;
+  each: number;
 }
 
 interface HoldRule {
   name: string;
   of: Partial<Record<ClassId, Source>>;
-  /** How long it holds (s): so much at the original's first version, and so much more for each level or rank after that. */
-  lasts?: { first: number; at: number; each: number };
+  /** What it does, and for how long; left out for the one that wakes. */
+  hold?: Hold;
+  lasts?: Lasts;
+  /** It holds every foe within so far (m) of its target, or `round` its caster. */
+  area?: number;
+  round?: true;
   /** Mana for each level or rank, or a share of the most one has. */
   costs?: number;
   share?: number;
@@ -53,6 +69,7 @@ export const HOLD_SPELLS: Readonly<Record<HoldId, HoldRule>> = {
       priest: { from: LEVELS.classAt, cast: 2.5 },
       summoner: { line: 'binding', from: 2, cast: 3 },
     },
+    hold: 'sleep',
     lasts: { first: 16, at: 1, each: 1.3 },
     costs: 0.62,
   },
@@ -63,12 +80,14 @@ export const HOLD_SPELLS: Readonly<Record<HoldId, HoldRule>> = {
       summoner: { from: 3, cast: 2.5 },
       priest: { line: 'frid', from: 3, cast: 2.5 },
     },
+    hold: 'root',
     lasts: { first: 9, at: 3, each: 1.39 },
     costs: 0.5,
   },
   stun: {
     name: 'Stun',
     of: { priest: { from: LEVELS.classAt, cast: 2.5 } },
+    hold: 'stun',
     lasts: { first: 6, at: 2, each: 0.104 },
     costs: 0.65,
   },
@@ -79,6 +98,41 @@ export const HOLD_SPELLS: Readonly<Record<HoldId, HoldRule>> = {
       summoner: { line: 'binding', from: 19, cast: 3 },
     },
     share: 0.06,
+  },
+  // Those for a crowd (WP-2.223).
+  sleepCrowd: {
+    name: 'Crowd sleep',
+    of: {
+      priest: { line: 'frid', from: 6, cast: 3 },
+      summoner: {
+        line: 'strikes',
+        from: 21,
+        cast: 3,
+        lasts: { first: 18, at: 21, each: 0.517 },
+        area: 6,
+      },
+    },
+    hold: 'sleep',
+    lasts: { first: 16, at: 6, each: 1.29 },
+    area: 7,
+    costs: 0.64,
+  },
+  sleepRound: {
+    name: 'Sleep ring',
+    of: { summoner: { line: 'strikes', from: 2, cast: 2 } },
+    hold: 'sleep',
+    lasts: { first: 9, at: 2, each: 0.5 },
+    area: 6,
+    round: true,
+    costs: 0.64,
+  },
+  stunCrowd: {
+    name: 'Crowd stun',
+    of: { priest: { line: 'frid', from: 2, cast: 2.5 } },
+    hold: 'stun',
+    lasts: { first: 6, at: 1, each: 0.104 },
+    area: 5,
+    costs: 0.65,
   },
 };
 export const HOLD_IDS = Object.keys(HOLD_SPELLS) as HoldId[];
@@ -91,24 +145,29 @@ export function holdsAt(of: Build, mana: number): HoldSpell[] {
   const level = checkLevel(of.level);
   const ranks = ranksAt(of);
   return HOLD_IDS.flatMap((id): HoldSpell[] => {
-    const { name, of: classes, lasts, costs = 0, share = 0 } = HOLD_SPELLS[id];
+    const { name, of: classes, hold, round, costs = 0, share = 0 } = HOLD_SPELLS[id];
     const source = classes[of.class];
     if (!source || (source.line && level < LEVELS.classAt)) return [];
     const reached = source.line ? (ranks[source.line] ?? 0) : level;
     if (reached < source.from) return [];
+    const lasts = source.lasts ?? HOLD_SPELLS[id].lasts;
+    const area = source.area ?? HOLD_SPELLS[id].area;
     return [
       {
         id,
         name,
         cast: source.cast,
         mana: Math.max(1, Math.round(costs * reached + share * mana)),
-        does: lasts
-          ? {
-              kind: 'hold',
-              hold: id as Hold,
-              lasts: lasts.first + lasts.each * (reached - lasts.at),
-            }
-          : { kind: 'wake' },
+        ...(area ? { area } : {}),
+        ...(round ? { own: true as const } : {}),
+        does:
+          hold && lasts
+            ? {
+                kind: 'hold',
+                hold,
+                lasts: lasts.first + lasts.each * (reached - lasts.at),
+              }
+            : { kind: 'wake' },
       },
     ];
   });

@@ -1,5 +1,5 @@
 /**
- * The bågskytt's shots (WP-2.214; P-066, part E), which are cast as spells are: standing still, over
+ * The Hunter's shots (WP-2.214; P-066, part E), which are cast as spells are: standing still, over
  * a time that dexterity shortens, and lost to a blow. There is one of each, which grows with the bow
  * line's rank. Times, reaches, vigor and points are the maker's Hunter page's
  * (`tests/shots.test.ts`); every other shot there does its share of the plain one's points.

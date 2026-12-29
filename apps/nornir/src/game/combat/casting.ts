@@ -53,7 +53,7 @@ export interface CastingHost {
   refuse(f: Fighter, action: CombatAction, r: Refusal): false;
   /** Why `f` may not strike at `target`, for a spell that goes so far. */
   reaches(f: Fighter, target: string | null, range: number): Refusal | null;
-  /** The spell strikes: `amount` points. */
+  /** The spell strikes: `amount` points, over its area where it has one. */
   strikes(from: Fighter, to: Fighter, amount: number, spell: Spell): void;
   /** An arrow flies at `to`. */
   shoots(from: Fighter, to: Fighter, shot: Spell): void;

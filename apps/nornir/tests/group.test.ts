@@ -9,12 +9,12 @@ import { rng } from '@nickelm/wanderglobe/core';
 import { friendsOf } from '../src/app/proving/provingFoes';
 import { doing } from '../src/app/proving/groupFrames';
 import { peopleById } from '../src/game/character/peoples';
-import { CLASS_IDS, CLASSES } from '../src/game/classes';
+import { CLASS_IDS, CLASSES, holdsOf } from '../src/game/classes';
 import type { ClassId } from '../src/game/classes';
 import { arm } from '../src/game/combat';
 import { FOE_KIND_IDS, foeKind, isFoeKind, isMember, MEMBER_KINDS } from '../src/game/foes';
 import { foeOutfit, foeWeapons } from '../src/game/foes';
-import { GROUP, roleOf, TANK_AND_ASSIST } from '../src/game/group';
+import { GROUP, readScript, roleOf, TANK_AND_ASSIST } from '../src/game/group';
 import { heldWeapons, partCatalog, phonemeNameSource } from '../src/game/items';
 import type { Part } from '../src/game/items';
 import { foesArena } from './foesArena';
@@ -91,6 +91,8 @@ describe('the members of a group as kinds', () => {
   });
 
   it('are named in an address by their Swedish names, as many as there is room for', () => {
+    expect(friendsOf('warrior,Healer')).toEqual(['tank', 'priest']);
+    // The names the classes had (D-1390), as saved links have them.
     expect(friendsOf('huskarl,helare')).toEqual(['tank', 'priest']);
     expect(friendsOf('Bärsärk,bagskytt,helare')).toEqual(['lightTank', 'archer', 'priest']);
     expect(friendsOf(Array(9).fill('helare').join())).toHaveLength(GROUP.most - 1);
@@ -251,6 +253,37 @@ describe('a group that can hold a foe (WP-2.222)', () => {
       },
     );
     expect(at(a, sleeper.id).health).toBe(at(a, sleeper.id).full);
+  });
+
+  it('puts a crowd to sleep with one spell', () => {
+    const { a, mates } = party('tank', 'summoner');
+    const [, m] = mates;
+    a.foes.companyOf('player').plan = readScript(
+      'damage:\n  fight the main assist’s target\n  sleep the crowd\ntank:\n  fight the nearest foe',
+    ).plan;
+    a.combat.learn(m.id, holdsOf({ class: 'summoner', level: 30, trains: 'strikes' }), 500);
+    const all = [foe(a, 0, 8), foe(a, -2, 17), foe(a, 0, 18), foe(a, 2, 17)];
+    for (const f of all) a.foes.engage(f, 'player');
+    a.runUntil(12, () => all.filter((f) => asleep(a, f.id)).length > 1);
+    expect(all.filter((f) => asleep(a, f.id)).length).toBeGreaterThan(1);
+    expect(
+      a.events.filter((e) => e.type === 'castEnd' && e.id === m.id && e.how === 'done'),
+    ).toHaveLength(1);
+  });
+
+  it('casts no burst where that would wake somebody', () => {
+    const { a } = party('tank', 'mage');
+    const company = a.foes.companyOf('player');
+    company.plan = readScript('damage:\n  fight the leader’s target\n  burst').plan;
+    const all = [foe(a, -2, 14), foe(a, 0, 14), foe(a, 2, 14)];
+    for (const f of all) a.foes.engage(f, 'player');
+    for (const f of all) at(a, f.id).holds.until.sleep = a.combat.time + 60;
+    a.combat.select('player', all[1].id);
+    a.run(8);
+    expect(a.events.some((e) => e.type === 'cast' && e.spell === 'shardBurst')).toBe(false);
+    for (const f of all) at(a, f.id).holds.until.sleep = -Infinity;
+    a.runUntil(8, () => a.events.some((e) => e.type === 'cast' && e.spell === 'shardBurst'));
+    expect(a.events.some((e) => e.type === 'cast' && e.spell === 'shardBurst')).toBe(true);
   });
 
   it('leaves the leader’s target alone while that sleeps', () => {
