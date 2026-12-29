@@ -13,6 +13,8 @@ import { kitUrl } from '../src/render/common/kit/kitFiles';
 import { parseKit, SLOT_INDEX } from '../src/render/common/kit/kitGlb';
 import {
   flicker,
+  lightAt,
+  lightFall,
   litRoomOf,
   placeIn,
   ROOM_LOOK,
@@ -144,6 +146,17 @@ describe('a room as it is lit', () => {
       for (const k of [0, 1, 2]) expect(q[k]!).toBeCloseTo(b.o[k]! + v[k]!, 6);
       expect(Math.hypot(...place(12, 0, 0))).toBeCloseTo(12, 5);
     }
+  });
+
+  it('is lit by its flames alone at night: bright at a lamp, near dark away from it', () => {
+    const at = (night: number, d: number): number => {
+      const f = lightFall(night);
+      return (f.even + lightAt(1, d * d, { ...f, half2: f.half ** 2 })) * f.strength;
+    };
+    expect(at(1, 1)).toBeGreaterThan(at(0, 1));
+    expect(at(1, 1) / at(1, 7)).toBeGreaterThan(15);
+    expect(at(1, 7)).toBeLessThan(at(0, 7) / 2);
+    expect(at(1, 40)).toBeLessThan(0.02);
   });
 
   it('flickers about its strength', () => {

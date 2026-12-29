@@ -140,7 +140,7 @@ export function blocksOf(
     add(
       p.polygon,
       p.use === 'quay' ? District.Waterfront : District.Civic,
-      OPEN[p.use] ?? Ground.Green,
+      t.pack.damp && p.use === 'quay' ? Ground.Yard : (OPEN[p.use] ?? Ground.Green),
       [k],
     );
   }
@@ -213,7 +213,7 @@ export function buildingOf(
     roofHeight: pack.massive ? 0 : Math.min(1.9 * span, (span * s) / Math.max(0.2, c)),
     wall: hex(pick(pack.palette[slot]), 0xb8a88c),
     roofColor: hex(pick(pack.palette[pack.massive ? 'plaster' : cover]), 0x7a6a4c),
-    extras: pack.massive || h.type === 'barn' || h.type === 'shed' ? 0 : Extra.Chimney,
+    extras: pack.massive || pack.damp || h.type === 'barn' || h.type === 'shed' ? 0 : Extra.Chimney,
     parcel,
     block,
     landmark,

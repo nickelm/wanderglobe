@@ -42,32 +42,32 @@
     },
     "climb": 1.6,
     "contour": 1,
-    "spacing": [62, 96],
+    "spacing": [50, 82],
     "household": 5,
     "plots": {
       "heart": {
-        "frontage": [11, 16],
-        "depth": [24, 40],
-        "setback": [2.6, 3.9],
-        "gap": [1.2, 3]
+        "frontage": [11.5, 16],
+        "depth": [19, 28],
+        "setback": [2.6, 4.6],
+        "gap": [1.4, 3]
       },
       "market": {
-        "frontage": [11, 16],
-        "depth": [24, 38],
-        "setback": [2.6, 3.5],
-        "gap": [1.2, 3]
+        "frontage": [11.5, 16],
+        "depth": [20, 30],
+        "setback": [2.6, 3.8],
+        "gap": [1.4, 3]
       },
       "craft": {
-        "frontage": [11, 16],
-        "depth": [20, 34],
-        "setback": [2.7, 5.0],
-        "gap": [1.2, 3]
+        "frontage": [12, 18],
+        "depth": [18, 28],
+        "setback": [2.7, 5.4],
+        "gap": [1.5, 3.4]
       },
       "harbor": {
-        "frontage": [11, 16],
-        "depth": [15, 28],
-        "setback": [2.7, 4.8],
-        "gap": [1.2, 3]
+        "frontage": [12, 17],
+        "depth": [17, 26],
+        "setback": [2.7, 5],
+        "gap": [1.5, 3.4]
       },
       "mill": {
         "frontage": [16, 22],
@@ -76,10 +76,10 @@
         "gap": [2, 5]
       },
       "homes": {
-        "frontage": [11, 16],
-        "depth": [24, 42],
-        "setback": [2.9, 6.0],
-        "gap": [1.2, 3.4]
+        "frontage": [12.5, 18.5],
+        "depth": [21, 33],
+        "setback": [2.9, 7],
+        "gap": [1.6, 4.2]
       },
       "farms": {
         "frontage": [18, 29],
@@ -88,16 +88,16 @@
         "gap": [3, 9]
       },
       "high": {
-        "frontage": [14, 21],
-        "depth": [28, 44],
-        "setback": [3.1, 7.2],
-        "gap": [2, 6]
+        "frontage": [15, 23],
+        "depth": [26, 38],
+        "setback": [3.4, 8],
+        "gap": [2.4, 6]
       },
       "suburb": {
-        "frontage": [11, 18],
-        "depth": [22, 42],
-        "setback": [3.0, 7.2],
-        "gap": [1.6, 5.5]
+        "frontage": [14, 22],
+        "depth": [22, 36],
+        "setback": [3, 9],
+        "gap": [2, 6]
       }
     },
     "mix": {
@@ -249,40 +249,97 @@
         "per": 3500,
         "from": 1500
       }
-    ]
+    ],
+    "shore": 6,
+    "steep": 0.56,
+    "loose": {
+      "plots": {
+        "heart": {
+          "frontage": [16, 24],
+          "depth": [24, 36],
+          "setback": [3.2, 7],
+          "gap": [2.6, 6]
+        },
+        "homes": {
+          "frontage": [16, 26],
+          "depth": [26, 42],
+          "setback": [3.2, 9.5],
+          "gap": [2.8, 7.5]
+        },
+        "farms": {
+          "frontage": [22, 36],
+          "depth": [32, 50],
+          "setback": [4, 13],
+          "gap": [4, 11]
+        },
+        "harbor": {
+          "frontage": [15, 24],
+          "depth": [20, 32],
+          "setback": [3, 7],
+          "gap": [2.6, 6.5]
+        }
+      },
+      "mix": {
+        "heart": {
+          "townhouse": 2,
+          "cottage": 6,
+          "farmhouse": 1,
+          "shed": 0.4
+        },
+        "homes": {
+          "cottage": 9,
+          "townhouse": 1,
+          "farmhouse": 2,
+          "workshop": 0.8,
+          "shed": 0.45,
+          "barn": 0.15
+        },
+        "harbor": {
+          "cottage": 8,
+          "workshop": 1.5,
+          "storehouse": 0.6,
+          "shed": 0.45
+        }
+      }
+    }
   },
   "levels": {
     "step": 2.4,
     "from": 0.7,
     "riser": 0.18,
-    "tread": 0.32
+    "tread": 0.32,
+    "posts": {
+      "up": 1.2,
+      "down": 2.4
+    }
   },
   "defenses": {
     "palisade": 1000,
-    "wall": 2500,
+    "wall": 1000000000,
     "height": 7.5,
     "thickness": 2.2,
     "towerSpacing": 62
   },
   "life": {
-    "fence": 0.5,
-    "hedge": 0.1,
+    "fence": 0.22,
+    "hedge": 0,
     "woodpile": 0.6,
-    "laundry": 0.18,
+    "laundry": 0.2,
     "orchard": 0.6,
     "garden": 0.8,
     "lantern": 4,
     "bench": 0.25,
-    "barrel": 0.35,
-    "cart": 0.05,
+    "barrel": 0.45,
+    "cart": 0.12,
     "stall": 6,
     "haystack": 0,
     "well": 1
   },
   "plants": {
-    "green": ["palm", "broadleaf"],
-    "street": ["palm"],
-    "orchard": ["palm", "broadleaf"]
+    "green": ["broadleaf", "palm-green"],
+    "street": [],
+    "orchard": ["palm-green", "broadleaf"],
+    "wet": ["palm-green", "palm-green", "broadleaf"]
   },
   "names": {
     "signs": {
@@ -336,6 +393,10 @@
     "barrels": "jar-cluster",
     "woodpile": "firewood-stack",
     "laundry-line": "net-line",
-    "bench": "bench-low"
+    "bench": "bench-low",
+    "yard-wall": "fence-slat",
+    "lantern-post": "lamp-stake",
+    "handcart": "basket-stack",
+    "trough": "jar-cluster"
   }
 }

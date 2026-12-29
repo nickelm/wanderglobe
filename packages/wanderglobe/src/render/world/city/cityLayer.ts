@@ -226,7 +226,7 @@ interface PlanState {
   patch: GroundPatch | null;
   /** The drawn ground's reader a grown plan's paving asks, and whether it has lacked a tile. */
   paved: { at: GroundAt; missed: boolean; since: number } | null;
-  /** An earthen plan's dust (dustTone.ts), from its climate until its ground is known. */
+  /** An earthen or a wet land's plan's soil (dustTone.ts), from its climate until its ground is known. */
   dust: Dust | null;
   /** Whether it is the ground's own: false while the climate stands in for it. */
   dusted: boolean;
@@ -860,7 +860,8 @@ export class CityLayer {
       }
       const marks = plan.landmarks.filter((l) => l.building < 0 && near(l.x, l.y, l.size));
       // Feet keep an earthen settlement bare; between its yards the open ground's own grass grows.
-      const earthen = !!plan.grown?.grown.dressing;
+      const dressing = plan.grown?.grown.dressing;
+      const earthen = !!dressing;
       tests.push((d) => {
         const [x, y] = f.toPlane(d.x, d.y, d.z);
         for (const [ax, ay, bx, by, half] of streets)
@@ -878,8 +879,16 @@ export class CityLayer {
         }
         for (const l of marks) if (Math.hypot(x - l.x, y - l.y) < l.size + 0.8) return 0;
         for (const [pts, ground] of blocks)
-          if (pointInPoly(x, y, pts) && earthen) return ground === Ground.Croft ? 0.3 : 0;
-          else if (pointInPoly(x, y, pts))
+          if (pointInPoly(x, y, pts) && earthen) {
+            // A wet land's grows wherever nobody walks, the climate's own.
+            if (dressing.damp)
+              return ground === Ground.Croft || ground === Ground.Green
+                ? 1
+                : ground === Ground.Square
+                  ? 0.03
+                  : 0.5;
+            return ground === Ground.Croft ? 0.3 : 0;
+          } else if (pointInPoly(x, y, pts))
             return ground === Ground.Green || ground === Ground.Croft
               ? TOWN_GREEN
               : ground === Ground.Park
@@ -931,13 +940,14 @@ export class CityLayer {
     const [x0, y0, x1, y1] = p.plan.bounds;
     const reach = Math.min(160, 0.35 * Math.min(x1 - x0, y1 - y0));
     const center = new Vec3d(...p.plan.center);
-    const found = dustAt(this.terrain, center, reach);
+    const damp = !!p.plan.grown.grown.dressing.damp;
+    const found = dustAt(this.terrain, center, reach, damp);
     // Until the ground's own tile is in, the climate's: a town does not arrive on green grass.
     if (!found && p.dust) return;
-    p.dust = found ?? climateDust(this.terrain, center);
+    p.dust = found ?? climateDust(this.terrain, center, damp);
     p.dusted = found !== null;
     this.grown?.setDust(p.index, p.dust.seen);
-    if (p.slot >= 0) this.terrain.cityGround?.setDust(p.slot, p.dust.ground);
+    if (p.slot >= 0) this.terrain.cityGround?.setDust(p.slot, p.dust.ground, p.dust.green);
     this.onDust?.(center, ownReach(p.plan));
   }
 
@@ -1303,7 +1313,7 @@ export class CityLayer {
         // A village on piles builds nothing on the ground: at its shore the natural ground shows.
         const built = p.plan!.grown?.grown.piles ? { ...p.plan!, maskNx: 0, maskNy: 0 } : p.plan!;
         ground.setPlan(free, p.i0, p.j0, p.across, built);
-        if (p.dust) ground.setDust(free, p.dust.ground);
+        if (p.dust) ground.setDust(free, p.dust.ground, p.dust.green);
         ground.setRecord(world.recordOf(i), free);
       }
     }
@@ -1525,6 +1535,7 @@ export class CityLayer {
     w.plain = !!plan;
     const mud = plan && mudOf(plan, PACKS[plan.grown.pack]);
     if (mud) w.earth = srgb(parseInt(mud.slice(1), 16));
+    w.filled = !!mud || (!!plan && !!PACKS[plan.grown.pack]?.damp);
     return w;
   }
 
@@ -1614,7 +1625,7 @@ export class CityLayer {
     if (!p.plan?.grown) castShadows(mesh, 'buildings');
     const up = origin.clone().normalize();
     mesh.userData.up = new Vector3(up.x, up.y, up.z);
-    mesh.userData.earth = w.earth ? 1 : 0;
+    mesh.userData.filled = w.filled ? 1 : 0;
     mesh.userData.triangles = g.triangles;
     // The ground's range under it and the tallest rise, for the cull sphere.
     let lo = Infinity;
@@ -1776,8 +1787,8 @@ export class CityLayer {
     const from = uniform(0).onObjectUpdate(
       ({ object }) => (object?.userData.from as number | undefined) ?? 0,
     );
-    const earth = uniform(0).onObjectUpdate(
-      ({ object }) => (object?.userData.earth as number | undefined) ?? 0,
+    const filled = uniform(0).onObjectUpdate(
+      ({ object }) => (object?.userData.filled as number | undefined) ?? 0,
     );
     const apIn = varyingProperty('vec3', 'vCityInscatter');
     const apTr = varyingProperty('vec3', 'vCityTransmittance');
@@ -1828,9 +1839,9 @@ export class CityLayer {
       const relative = positionWorld as unknown as V3;
       const at = L.at(relative, normal);
       const shaded = L.shadeDiffuse(albedo as unknown as V3, normal, relative, at).toVar();
-      // Pale mud in the shade takes the light of the ground before it, as the near walls do
+      // Pale mud and thatch in the shade take the light of the ground before them, as near by
       // (`lightBuilt`): without it a town's far half stood black behind its near one.
-      If(earth.greaterThan(0), () => {
+      If(filled.greaterThan(0), () => {
         const mud = albedo as unknown as V3;
         const facing = normal.dot(at.up) as F;
         shaded.addAssign(fillOn(L, mud, facing, normal, at));

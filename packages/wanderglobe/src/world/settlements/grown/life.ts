@@ -7,6 +7,7 @@
 import * as exact from '../../../core/exact';
 import { deckAt } from '../../structures/piles';
 import { hangColors } from './accents';
+import { landing, poundingSheds, waterside, wetTrees } from './wetLife';
 import { closeRows, commons, dryTrees, waterPart } from './closeLife';
 import { claimWharf, furnishHarbor } from './harbor/goods';
 import type { Rng } from '../../../core/rng';
@@ -80,6 +81,8 @@ export class Life {
   readonly plan: GrownPlan;
   /** A dry land's settlement: no gardens, no orchards, few trees. */
   readonly dry: boolean;
+  /** A wet land's: things at the water, trees behind the houses and none along the streets. */
+  readonly lush: boolean;
   /** How closely people live, and so how much they fence off: 0 a hamlet, 1 a city. */
   readonly town: number;
 
@@ -92,6 +95,7 @@ export class Life {
       this.room.strip(Taken.Street, r.points, r.half + LIFE.verge / 2);
     }
     this.dry = !!o.pack.plants?.dry;
+    this.lush = !!o.pack.plants?.wet;
     this.town = [1, 0.75, 0.25, 0, 0][o.plan.tier]!;
     this.quays = o.plan.grown.plots.filter((p) => p.use === 'quay').map((p) => p.polygon);
     this.claim();
@@ -309,7 +313,12 @@ export class Life {
   }
 
   /** `drop`, `plant`, and a tree set down where the ground is another's: a court's. */
-  scatter(part: string, p: Poly, r: Rng, o: { gap?: number; scale?: number }): Prop | null {
+  scatter(
+    part: string,
+    p: Poly,
+    r: Rng,
+    o: { gap?: number; scale?: number; tilt?: number },
+  ): Prop | null {
     return drop(this, part, p, null, r, 8, o);
   }
 
@@ -357,6 +366,7 @@ export class Life {
   ): number {
     const length = exact.hypot(bx - ax, by - ay);
     const bay = 2.4;
+    const part = this.own(kind);
     if (!this.has(kind) || (length < 1.7 && !tight)) return 0;
     const n = Math.max(1, Math.round(length / bay));
     const ux = (bx - ax) / length;
@@ -412,7 +422,7 @@ export class Life {
       const mid = this.o.ground(x, y) - 0.5 * (z0 + z1);
       if (Math.abs(mid) > 0.35) continue;
       this.props.push({
-        part: kind,
+        part,
         x,
         y,
         z: 0.5 * (z0 + z1) + Math.min(0, mid),
@@ -666,7 +676,7 @@ function households(l: Life, homes: readonly (number | undefined)[], r: Rng): vo
       if (own.nextFloat() < 0.12 * (1.2 - l.town)) drop(l, 'beehives', p, h.angle, own, 6);
     }
     // A fruit tree or two where the yard has room for its crown.
-    for (let i = 0; i < 2 && !l.dry; i++)
+    for (let i = 0; i < 2 && !l.dry && !l.lush; i++)
       if (own.nextFloat() < 0.45) tree(l, own.pick(orchard), p, own, own.range(0.3, 0.42), 1.6);
   });
   g.plots.forEach((plot, k) => {
@@ -963,7 +973,7 @@ function streets(l: Life, r: Rng): void {
         side = -side;
       }
     }
-    if (!l.dry && (s.role === 'main' || s.role === 'street' || s.role === 'lane')) {
+    if (!l.dry && trees.length && (s.role === 'main' || s.role === 'street' || s.role === 'lane')) {
       const each = s.role === 'lane' ? 26 : 13;
       let side = own.nextFloat() < 0.5 ? 1 : -1;
       for (let a = own.range(2, each); a < length - 2; a += each * own.range(0.7, 1.4)) {
@@ -1056,7 +1066,8 @@ function quay(l: Life, plot: Plot, r: Rng): void {
         const [u, v] = [x - ny * 2.3 * q, y + nx * 2.3 * q];
         if (wet(u, v)) afloat('rowboat', u, v, -0.22, turn + r.range(-0.12, 0.12), false);
       }
-    } else if (r.nextFloat() < 0.6) {
+    } else if (l.lush && landing(l, x0, y0, nx, ny, shore, r)) since = 4;
+    else if (r.nextFloat() < 0.6) {
       const [x, y] = at(Math.max(0.5, shore - 3));
       if (l.put('rowboat', x, y, facing(nx, ny) + r.range(-0.5, 0.5), r, { tilt: 0.9 })) since = 8;
     }
@@ -1086,6 +1097,7 @@ export function bringLife(o: LifeInput): LifeOutput {
   g.plots.forEach((p, k) => {
     if (p.use === 'market' || p.use === 'green') square(l, p, o.rng.fork(`square${k}`));
   });
+  if (l.lush) poundingSheds(l, homes, o.rng.fork('sheds'));
   const yards = practiceYards(
     { plan: o.plan, room: l.room, ground: o.ground, put: l.put.bind(l) },
     o.rng.fork('yards'),
@@ -1103,6 +1115,10 @@ export function bringLife(o: LifeInput): LifeOutput {
   g.plots.forEach((p, k) => {
     if (p.use === 'quay') quay(l, p, o.rng.fork(`quay${k}`));
   });
+  if (l.lush) {
+    waterside(l, o.rng.fork('waterside'));
+    wetTrees(l, homes, o.rng.fork('wet trees'));
+  }
   const { harbor } = g;
   if (harbor) {
     const r = o.rng.fork('harbor');

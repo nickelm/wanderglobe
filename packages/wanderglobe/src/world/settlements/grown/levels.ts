@@ -209,7 +209,7 @@ export function cutTerraces(t: Town, beds: Beds, drafts: readonly Draft[]): Leve
   const rule = t.pack.levels;
   const needs: Need[] = [];
   for (const d of drafts) {
-    if (d.yard) continue;
+    if (d.yard || postsOf(t, d)) continue;
     const c = footprintCorners(d.feet[0]!, 0.3);
     const hs = [0, 1, 2, 3].map((k) => bare(c[k * 2]!, c[k * 2 + 1]!));
     const relief = Math.max(...hs) - Math.min(...hs);
@@ -227,47 +227,51 @@ export function cutTerraces(t: Town, beds: Beds, drafts: readonly Draft[]): Leve
 
 /** Levels the yards' buildings and sets every house's floor on the finished ground. */
 export function setFloors(t: Town, l: Levels, drafts: readonly Draft[]): void {
-  yards(drafts, shaped(l.base, l.benches, l.strips), t.pack.levels.from, l.benches);
+  yards(t, drafts, shaped(l.base, l.benches, l.strips), l.benches);
   // Where the ground falls off by more than one lower story hides, it is raised.
   const cutGround = shaped(l.base, l.benches, l.strips);
   for (const d of drafts)
-    if (!d.yard) l.benches.push(...dugGround(d, cutGround), ...madeGround(d, cutGround));
+    if (!d.yard) {
+      const { up, down } = postsOf(t, d) ?? { up: LEVEL.dig, down: LEVEL.story };
+      l.benches.push(...dugGround(d, cutGround, up), ...madeGround(d, cutGround, down));
+    }
   const ground = shaped(l.base, l.benches, l.strips);
   floors(t, drafts, ground);
   l.walls = l.walls.map((w) => measured(w, ground));
 }
 
-/** Ground cut away under each part of a house where the slope stands over its doorstep. */
-function dugGround(d: Draft, ground: HeightAt): Bench[] {
+/** What the posts of a house take of a slope, or nothing where it stands on the ground. */
+const postsOf = (t: Town, d: Draft) => packOf(t.pack, d.house).levels.posts;
+
+/** Ground cut away under each part of a house where the slope stands `most` m over its doorstep. */
+function dugGround(d: Draft, ground: HeightAt, most: number): Bench[] {
   const main = d.feet[0]!;
   const door = ground(main.x + (main.hv + 0.6) * main.uy, main.y - (main.hv + 0.6) * main.ux);
   const out: Bench[] = [];
   for (const f of d.feet) {
     const c = footprintCorners(f, 0.25);
     const over = Math.max(...[0, 1, 2, 3].map((k) => ground(c[k * 2]!, c[k * 2 + 1]!))) - door;
-    if (over < LEVEL.dig) continue;
+    if (over < most) continue;
     out.push({ ring: footprintCorners(f, 0.6), z: door + 0.1, tilt: [0, 0] });
   }
   return out;
 }
 
 /** Ground raised under the low half of each part of a house, so that one lower story will do. */
-function madeGround(d: Draft, ground: HeightAt): Bench[] {
+function madeGround(d: Draft, ground: HeightAt, most: number): Bench[] {
   const main = d.feet[0]!;
   const door = ground(main.x + (main.hv + 0.6) * main.uy, main.y - (main.hv + 0.6) * main.ux);
   const out: Bench[] = [];
   for (const f of d.feet) {
     const c = footprintCorners(f, 0.25);
-    const low = [0, 1, 2, 3].map(
-      (k) => door - ground(c[k * 2]!, c[k * 2 + 1]!) > LEVEL.story + 0.15,
-    );
+    const low = [0, 1, 2, 3].map((k) => door - ground(c[k * 2]!, c[k * 2 + 1]!) > most + 0.15);
     if (!low.some((v) => v)) continue;
     // The wing whole; of the main mass what lies away from the door.
     const front = f === main ? -0.2 * f.hv : -f.hv;
     const depth = 0.5 * (f.hv - front);
     const mid = 0.5 * (f.hv + front);
     const back = { ...f, x: f.x - mid * f.uy, y: f.y + mid * f.ux, hv: depth };
-    out.push({ ring: footprintCorners(back, 0.9), z: door - LEVEL.story, tilt: [0, 0] });
+    out.push({ ring: footprintCorners(back, 0.9), z: door - most, tilt: [0, 0] });
   }
   return out;
 }
@@ -414,9 +418,10 @@ function outward(front: number[], rear: number[], i: number): [number, number] {
 }
 
 /** Barns and sheds on a slope get a level stand of their own. */
-function yards(drafts: readonly Draft[], ground: HeightAt, from: number, benches: Bench[]): void {
+function yards(t: Town, drafts: readonly Draft[], ground: HeightAt, benches: Bench[]): void {
   for (const d of drafts) {
     if (!d.yard) continue;
+    const from = postsOf(t, d)?.up ?? t.pack.levels.from;
     const f = d.feet[0]!;
     const c = footprintCorners(f, 0.3);
     const hs = [0, 1, 2, 3].map((k) => ground(c[k * 2]!, c[k * 2 + 1]!));
@@ -458,6 +463,7 @@ function floors(t: Town, drafts: readonly Draft[], ground: HeightAt): void {
     h.floorZ = floor;
     h.lowZ = Math.min(lo, floor);
     h.frontZ = door;
+    if (postsOf(t, d) && hi - door > 0.3) h.rise = hi - door;
     let low: NonNullable<typeof h.lowSide> = 'back';
     for (const s of ['front', 'right', 'back', 'left'] as const)
       if (side[s] < side[low] - 0.15) low = s;

@@ -55,7 +55,8 @@ export function composeRaised(d: Draft): RaisedParts {
 /** The ground before the house (m under its floor). */
 const groundOf = (d: Draft): number => -d.shape.front;
 /** Whether the ground under it is level enough to keep things on. */
-const levelUnder = (d: Draft): boolean => d.shape.drop - d.shape.front < 0.45;
+const levelUnder = (d: Draft): boolean =>
+  d.shape.drop - d.shape.front < 0.45 && (d.house.rise ?? 0) < 0.45;
 
 /** Where posts stand along one axis: at the ends, on the room's walls, and between. */
 function stations(lo: number, hi: number, inner: number[]): number[] {
@@ -576,7 +577,7 @@ function far(d: Draft, { xs, zs }: Grid, up: boolean): void {
       d.face(
         [...at(0, 0), ...at(run.length, 0), ...at(run.length, main.eaves), ...at(0, main.eaves)],
         slotOf(main.levels[0]!.kind),
-        { cut: 5, lods: FAR, shade: deep[side] ? 0.5 : 0.7 },
+        { cut: 5, lods: FAR, shade: deep[side] ? 0.42 : 0.58 },
       );
     }
   d.box(
