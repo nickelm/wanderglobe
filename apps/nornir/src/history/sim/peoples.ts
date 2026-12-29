@@ -713,11 +713,14 @@ function mingle(sim: Sim): void {
     if (c < 0) continue;
     const realm = sim.owner[i];
     const ruling = realm >= 0 ? sim.realms[realm].rec.culture : -1;
-    // A rule teaches its speech to those of its own race who belong to the same realm. It makes nobody
-    // another race, and it is a country that makes clans its own, in generations (`takeRoot`).
+    // A rule teaches its speech to those of its own race who belong to the same realm, or to none. It
+    // makes nobody another race, and only a country makes another realm's clans its own (`takeRoot`).
     const [own, over] = [sim.cultures[c].rec, ruling >= 0 ? sim.cultures[ruling].rec : null];
     const teaches =
-      over !== null && ruling !== c && over.people === own.people && over.base === own.base;
+      over !== null &&
+      ruling !== c &&
+      over.people === own.people &&
+      (over.base === own.base || own.base === null);
     if (teaches) {
       // Faster in an open culture and near the capital, slower among the insular.
       const near = 1 - 0.6 * clamp01(sim.realms[realm].far[i] / 400);
@@ -1489,6 +1492,9 @@ export function countAbove(sim: Sim): void {
 
 function note(sim: Sim, s: LiveSettlement): void {
   s.noted = s.people;
+  // A dip between two looks at its size counts as its worst, since it is written down.
+  if (s.state === 'declining' && s.people < s.least.people)
+    s.least = { people: s.people, year: sim.year };
   const list = s.rec.people;
   const entry = { year: sim.year, people: Math.round(s.people) };
   if (list.length > 0 && list[list.length - 1].year === sim.year) list[list.length - 1] = entry;

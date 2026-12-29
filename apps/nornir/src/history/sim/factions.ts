@@ -191,7 +191,9 @@ export function formFactions(sim: Sim, taught: readonly School[]): Faction[] {
       if (b.people < T.least * total && main >= T.whole * (b.people + u.people)) adopt(b, [u]);
   }
   // One too small is joined by free neighbors, its own peoples first, and then by those of a realm
-  // that has enough without them.
+  // that has enough without them; by neighbors of its main part before those of its parts beyond the
+  // water, who would leave it in two halves.
+  const stands = (list: readonly Unit[]): boolean => sizeOf(pieces(list)[0]) >= 0.98 * sizeOf(list);
   for (;;) {
     const [b] = realms
       .filter((x) => x.people < T.least * total)
@@ -199,16 +201,23 @@ export function formFactions(sim: Sim, taught: readonly School[]): Faction[] {
     if (!b) break;
     let best: { u: Unit; from: Bloc | null } | null = null;
     let most = -Infinity;
+    const [main] = pieces(b.units);
+    const holds = (u: Unit): boolean =>
+      main.some((v) => touch(u, v)) || sizeOf(main) >= T.whole * (b.people + u.people);
     const consider = (u: Unit, from: Bloc | null): void => {
       if (b.people + u.people > T.most * total || !b.units.some((v) => touch(u, v))) return;
-      const v = (2 * u.of[b.base!]) / (u.people + 1) + u.people / total - (from ? 3 : 0);
+      const v =
+        (2 * u.of[b.base!]) / (u.people + 1) +
+        u.people / total -
+        (from ? 3 : 0) -
+        (holds(u) ? 0 : 6);
       if (v > most) [best, most] = [{ u, from }, v];
     };
     for (const u of free) consider(u, null);
     for (const from of realms) {
       if (from === b) continue;
       for (const u of from.units)
-        if (from.people - u.people > T.least * total && pieces(from.units.filter((v) => v !== u)).length === 1) consider(u, from); // prettier-ignore
+        if (from.people - u.people > T.least * total && stands(from.units.filter((v) => v !== u))) consider(u, from); // prettier-ignore
     }
     if (!best) break;
     const { u, from } = best as { u: Unit; from: Bloc | null };
