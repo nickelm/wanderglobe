@@ -6,7 +6,7 @@
  *   env: SHOTS (all: sheet,row,close,ground,low,shade,night,vista,smoke), W × H (960 × 544), POST=0,
  *        KIT=0 (boxes only), PARTS=a,b (the sheet's parts),
  *        SITE=<dir>/<n> (a recorded site of tools/grownSites.preview.ts: grows it and shoots its main
- *        street, `street`, `streetnight` in the evening, `streetmidnight`, and `far` in place of the stage town),
+ *        street in its own kit and its neighbors' (`GUESTS`, grownSites.ts), `street`, `streetnight` in the evening, `streetmidnight`, and `far` in place of the stage town),
  *        PACK=earthen-courts (another pack: one street of all its house types on bare earth, with
  *        people of 1.8 m; SHOTS=street,streetlow,roof,rooflow,above,abovelow,court,courtlow),
  *        BESIDE=earthen-courts (another pack's street 195 m south of the town; SHOTS=both,bothlow;
@@ -28,7 +28,7 @@ import { GROWN_RANGES } from '../src/render/world/city/kitCells';
 import { defaultPast, growSettlement } from '../src/world/settlements/grown';
 import { composeHouse } from '../src/world/settlements/grown/compose';
 import { patchHeight } from '../src/world/settlements/grown/groundPatch';
-import { PACKS } from '../src/world/settlements/grown/packs';
+import { buildHouse, PACKS } from '../src/world/settlements/grown/packs';
 import type { GrownPlan, Prop } from '../src/world/settlements/grown/types';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
@@ -44,7 +44,7 @@ import {
   stageTown,
 } from './grownKit.scene';
 import { scarred } from './grownScars';
-import { loadSite } from './grownSites';
+import { loadSite, sitePack } from './grownSites';
 import { encodePng } from './png';
 
 const W = Number(process.env.W ?? 960);
@@ -178,7 +178,7 @@ function streetShots(plan: GrownPlan): { shots: typeof TOWN; people: number[] } 
 function grownSite(path: string) {
   const s = loadSite(Number(basename(path)), dirname(path));
   const past = defaultPast(s.input, s.patch, s.seed);
-  const plan = growSettlement(s.input, s.patch, s.seed, PACKS['medieval-north']!, {
+  const plan = growSettlement(s.input, s.patch, s.seed, sitePack(s.input), {
     past: process.env.SCARS ? scarred(past) : past,
   });
   return { plan, ground: (x: number, y: number) => patchHeight(s.patch, x, y) - 0.3 };
@@ -295,12 +295,7 @@ function siteShots(plan: GrownPlan, ground: (x: number, y: number) => number): t
   }
   if (guild) {
     // The room's own spots, on whichever side the hearth lies.
-    const spots = composeHouse(
-      guild,
-      PACKS['medieval-north']!,
-      readKit('medieval-north')?.manifest ?? null,
-      plan.grown.past.stone,
-    ).interior?.spots;
+    const spots = buildHouse(guild, PACKS[plan.grown.pack]!, plan.grown.past.stone).interior?.spots;
     const of = (what: string) => spots?.find((q) => q.what === what)?.at ?? [0, 0, 0];
     const up = guild.floorZ - ground(...spot(guild, 0, 0));
     const entry = of('entry');
@@ -333,8 +328,7 @@ function siteShots(plan: GrownPlan, ground: (x: number, y: number) => number): t
     ['guild', guild],
     ['inn', inn],
   ] as const) {
-    const manifest = readKit('medieval-north')?.manifest ?? null;
-    const b = h && composeHouse(h, PACKS['medieval-north']!, manifest, plan.grown.past.stone);
+    const b = h && buildHouse(h, PACKS[plan.grown.pack]!, plan.grown.past.stone);
     const box = b?.interior?.rooms[0];
     const fire = b?.interior?.lights.find((l) => l.kind === 'hearth')?.at;
     const steps = b?.interior?.solids.filter((q) => q.what === 'stair');
@@ -399,12 +393,16 @@ it('renders the kit', async () => {
     head.renderer,
     process.env.POST !== '0',
     site?.ground,
-    own ? 'earth' : 'leaf',
+    own || (site && site.plan.grown.pack === 'earthen-courts') ? 'earth' : 'leaf',
     Number(process.env.EARTH ?? 512),
   );
   stage.camera.aspect = W / H;
-  const found = process.env.KIT === '0' ? null : readKit(PACK);
+  const found = process.env.KIT === '0' ? null : readKit(site?.plan.grown.pack ?? PACK);
   if (found) stage.layer.setKit(found.kit, found.manifest);
+  // The neighbors' houses of a border settlement come from their own kit (WP-2.211).
+  const second = found && site?.plan.grown.houses.find((h) => h.pack)?.pack;
+  const beside = second ? readKit(second) : null;
+  if (beside) stage.layer.setKit(beside.kit, beside.manifest);
   console.log(found ? `kit: ${found.kit.size} parts` : 'no kit: boxes');
   const street = own ? stageStreet(PACK) : null;
   if (process.env.BESIDE)

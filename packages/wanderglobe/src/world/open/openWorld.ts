@@ -176,8 +176,8 @@ export interface WorldSwitches {
    */
   bigForms: boolean;
   /**
-   * `?earthen`: the dry lands' settlements stand in the earthen pack (WP-2.210, `earthenAt`; off
-   * unless `EARTHEN_BY_DEFAULT` says so). Read where the world is shown (`Engine.openWorld`).
+   * `?earthen`: settlements stand in the pack of their style region, the dry lands' in the earthen
+   * one (WP-2.210, WP-2.211, `regionPacks`; off unless `EARTHEN_BY_DEFAULT` says so). Read where the world is shown (`Engine.openWorld`).
    */
   earthen: boolean;
   /** `?deform=…&deformAt=lat,lon[&deformHeading=deg]` (WP-2.101b): layer 0's sample records, for review. */

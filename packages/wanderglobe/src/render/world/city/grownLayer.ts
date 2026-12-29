@@ -43,7 +43,7 @@ import { meshHouse, planOf } from '../../../world/settlements/grown/composeMesh'
 import type { GeometryOf, HouseMesh } from '../../../world/settlements/grown/composeMesh';
 import type { HouseBuild } from '../../../world/settlements/grown/composeTypes';
 import type { KitManifest } from '../../../world/settlements/grown/kitManifest';
-import { kitOf, PACKS } from '../../../world/settlements/grown/packs';
+import { kitOf, PACKS, packOf } from '../../../world/settlements/grown/packs';
 import type { StylePack } from '../../../world/settlements/grown/stylePack';
 import type { GrownPlan, House, HouseState } from '../../../world/settlements/grown/types';
 import type { V3 } from '../../../world/settlements/grown/warp';
@@ -195,6 +195,8 @@ interface PlanState {
   dust: Vector3;
   /** Where the far level of a village on piles ends in place of the ranges'. */
   far: number | null;
+  /** Its houses of a neighbor's pack, drawn with that pack's kit and materials (WP-2.211). */
+  guests: PlanState | null;
 }
 
 export interface GrownStats {
@@ -431,7 +433,7 @@ export class GrownLayer {
     k.asked ||= kit !== null;
     k.modeler = grammarModeler(manifest);
     k.library.setKit(kit);
-    for (const s of this.plans.values()) {
+    for (const s of this.states()) {
       if (s.kit !== k) continue;
       s.shapes.clear();
       s.revision++;
@@ -503,7 +505,7 @@ export class GrownLayer {
       level: 1,
       lanterns: null,
       covered: false,
-      rooms: g.houses.flatMap((h, k) => (pack?.houses[h.type]?.interior ? [k] : [])),
+      rooms: g.houses.flatMap((h, k) => (!h.pack && pack?.houses[h.type]?.interior ? [k] : [])),
       hearths: hearthsOf(index, plan, frame),
       piles: decks
         ? new PileWorks(decks, frame, origin, this.shell, this.group, this.kitSet(BOATS).library)
@@ -511,6 +513,7 @@ export class GrownLayer {
       decked: false,
       dust: new Vector3(...PLAIN_DUST),
       far: g.piles ? PILE_RANGES.far : null,
+      guests: null,
       source: {
         plan,
         pack: dyed,
@@ -523,6 +526,7 @@ export class GrownLayer {
         ...(g.dressing ? { drifts: driftsByHouse(g.dressing.drifts) } : {}),
       },
     };
+    state.guests = this.guestsOf(state, context);
     this.plans.set(index, state);
     // Its chimneys smoke at once, also where the eye stands still.
     this.smokeEye.x = Infinity;
@@ -532,10 +536,49 @@ export class GrownLayer {
     this.impostors?.setPlan(index, { plan, frame, origin: state.origin, reach, kit: kit.library });
   }
 
+  /** The part of a plan whose houses are a neighboring region's, with a kit of its own. */
+  private guestsOf(s: PlanState, own: HouseContext): PlanState | null {
+    const first = s.plan.grown.houses.find((h) => h.pack);
+    if (!first) return null;
+    const pack = dyedPack(s.plan, packOf(own.pack, first));
+    const kit = this.kitSet(pack?.kit ?? '');
+    const context: HouseContext = { ...own, pack, kit: kit.library };
+    const { drifts: _, ...source } = s.source;
+    const state: PlanState = {
+      ...s,
+      kit,
+      contents: new Map(),
+      cells: new Map(LEVELS.map((l) => [l, new Map()])),
+      shapes: new Map(),
+      shelters: new Map(),
+      rooms: [],
+      // Smoke, decks and lanterns are the whole plan's.
+      hearths: [],
+      piles: null,
+      source: {
+        ...source,
+        pack,
+        kit: kit.library,
+        guests: true,
+        shape: (house) => this.shapeOf(state, house, context),
+      },
+    };
+    return state;
+  }
+
+  /** The plans' states, each with its guests' after it. */
+  private *states(): Generator<PlanState> {
+    for (const s of this.plans.values()) {
+      yield s;
+      if (s.guests) yield s.guests;
+    }
+  }
+
   removePlan(index: number): void {
     const s = this.plans.get(index);
     if (!s) return;
     this.release(s);
+    if (s.guests) this.release(s.guests);
     s.piles?.dispose();
     this.impostors?.remove(index);
     this.plans.delete(index);
@@ -551,8 +594,10 @@ export class GrownLayer {
     const s = this.plans.get(index);
     if (!s || s.level === level) return;
     s.level = Math.min(1, Math.max(0, level));
-    for (const cells of s.cells.values())
-      for (const c of cells.values()) if (c.mesh) c.mesh.userData.kit.level = s.level;
+    if (s.guests) s.guests.level = s.level;
+    for (const { cells: levels } of s.guests ? [s, s.guests] : [s])
+      for (const cells of levels.values())
+        for (const c of cells.values()) if (c.mesh) c.mesh.userData.kit.level = s.level;
     this.dropLanterns(s);
   }
 
@@ -563,11 +608,13 @@ export class GrownLayer {
     if (!s || !house || (s.ruins.get(building) ?? null) === state) return;
     if (state) s.ruins.set(building, state);
     else s.ruins.delete(building);
-    s.shapes.delete(building);
+    // The guests' state shares the ruins.
+    const drawn = house.pack && s.guests ? s.guests : s;
+    drawn.shapes.delete(building);
     this.kindle(s, building, COLD.has(state ?? house.state));
     for (const level of [Level.Near, Level.Mid, Level.Far]) {
       const size = CELL[level];
-      const c = s.cells
+      const c = drawn.cells
         .get(level)!
         .get(`${Math.floor(house.x / size)}:${Math.floor(house.y / size)}`);
       if (c) stale(c);
@@ -576,6 +623,7 @@ export class GrownLayer {
 
   /** The dust of an earthen settlement's ground, linear (dustTone.ts). */
   setDust(index: number, dust: readonly [number, number, number]): void {
+    // The guests' state shares it.
     this.plans.get(index)?.dust.set(...dust);
   }
 
@@ -592,7 +640,8 @@ export class GrownLayer {
    * may leave its boxes out there.
    */
   covers(index: number): boolean {
-    return this.group.visible && (this.plans.get(index)?.covered ?? false);
+    const s = this.plans.get(index);
+    return this.group.visible && !!s?.covered && (s.guests?.covered ?? true);
   }
 
   private shapeOf(s: PlanState, index: number, context: HouseContext): HouseShape {
@@ -666,11 +715,11 @@ export class GrownLayer {
       return;
     }
     const queue: { s: PlanState; cell: Cell; score: number }[] = [];
-    for (const s of this.plans.values()) this.choose(s, eye, heightAboveGround, queue);
+    for (const s of this.states()) this.choose(s, eye, heightAboveGround, queue);
     this.build(queue);
     this.raise();
     this.impostors?.update(eye);
-    for (const s of this.plans.values()) this.place(s, eye);
+    for (const s of this.states()) this.place(s, eye);
     this.lightRoom(eye);
     this.lightLanterns(eye);
     this.updateSmoke(eye);
@@ -707,7 +756,8 @@ export class GrownLayer {
     s.covered = true;
     for (const level of LEVELS) {
       let contents = s.contents.get(level);
-      if (!contents) s.contents.set(level, (contents = sortCells(s.plan, level)));
+      if (!contents)
+        s.contents.set(level, (contents = sortCells(s.plan, level, !!s.source.guests)));
       const cells = s.cells.get(level)!;
       const reach = level === Level.Far ? far : levelReach(r, level);
       const size = CELL[level];
@@ -731,7 +781,8 @@ export class GrownLayer {
       if (wanted.size !== cells.size) this.dropCells(s, level, (key) => wanted.has(key));
     }
     if (s.piles && !s.piles.stands) s.covered = false;
-    if (!s.lanterns && s.plan.grown.lanterns.length) s.lanterns = this.makeLanterns(s);
+    if (!s.source.guests && !s.lanterns && s.plan.grown.lanterns.length)
+      s.lanterns = this.makeLanterns(s);
     this.setBands(s, ex, ey, ez);
   }
 
@@ -862,7 +913,7 @@ export class GrownLayer {
   private lightRoom(eye: Readonly<Vec3d>): void {
     let best = ROOM_REACH;
     let at: { s: PlanState; index: number } | null = null;
-    for (const s of this.plans.values()) {
+    for (const s of this.states()) {
       if (!s.contents.size) continue;
       const [ex, ey] = s.frame.toPlane(eye.x, eye.y, eye.z);
       const ez = eye.length() - s.frame.radius;
@@ -901,7 +952,7 @@ export class GrownLayer {
   shelters(eye: Readonly<Vec3d>, out: number[], from: number): number {
     if (!this.group.visible) return from;
     const near: { d: number; push: (at: number) => void }[] = [];
-    for (const s of this.plans.values()) {
+    for (const s of this.states()) {
       if (!s.contents.size) continue;
       const [ex, ey] = s.frame.toPlane(eye.x, eye.y, eye.z);
       if (Math.max(Math.abs(ex - s.cx), Math.abs(ey - s.cy)) > s.reach + SHELTERED) continue;
@@ -995,7 +1046,7 @@ export class GrownLayer {
       this.changing = false;
       const reach = SMOKE_LOOK.reach + SMOKE_STEP;
       const near: Hearth[] = [];
-      for (const s of this.plans.values()) {
+      for (const s of this.states()) {
         if (eye.distanceTo(s.origin) > s.reach + reach) continue;
         for (const { hearth, cold } of s.hearths) {
           // Once it is over the times go: the smoke's clock comes round.
@@ -1022,7 +1073,7 @@ export class GrownLayer {
     const { stats } = this;
     const center = new Vec3d();
     const r = this.ranges_;
-    for (const s of this.plans.values()) {
+    for (const s of this.states()) {
       for (const cells of s.cells.values())
         for (const c of cells.values()) {
           stats.cells++;

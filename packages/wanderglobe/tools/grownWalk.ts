@@ -5,9 +5,8 @@
  * court when it comes to any of its ground.
  */
 import { finishedGround } from '../src/world/settlements/grown';
-import { composeHouse } from '../src/world/settlements/grown/compose';
 import { patchWater } from '../src/world/settlements/grown/groundPatch';
-import { kitOf } from '../src/world/settlements/grown/packs';
+import { buildHouse, kitOf } from '../src/world/settlements/grown/packs';
 import { houseSolids } from '../src/world/settlements/grown/solids';
 import type { StylePack } from '../src/world/settlements/grown/stylePack';
 import type { Door, GroundPatch, GrownPlan } from '../src/world/settlements/grown/types';
@@ -44,7 +43,7 @@ export interface Walked {
 export function walkPlan(plan: GrownPlan, patch: GroundPatch, pack: StylePack): Walked {
   const g = plan.grown;
   const kit = pack.kit ? kitOf(pack) : null;
-  const builds = g.houses.map((h) => composeHouse(h, pack, kit, g.past.stone));
+  const builds = g.houses.map((h) => buildHouse(h, pack, g.past.stone));
   const ground = finishedGround(plan, patch);
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const h of g.houses) {

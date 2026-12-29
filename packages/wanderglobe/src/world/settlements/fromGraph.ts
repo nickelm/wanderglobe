@@ -6,14 +6,14 @@
 import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import type { RiverSegments } from '../riverIndex';
-import { SETTLEMENT_PILES, SETTLEMENT_PORT, URBAN_VERTICES } from '../graph/graph';
+import { ROAD_WIDTH, SETTLEMENT_PILES, SETTLEMENT_PORT, URBAN_VERTICES } from '../graph/graph';
 import { builtUpRadius } from '../graph/urban';
 import type { WorldGraph } from '../graph/graph';
 import { SettlementFrame } from './frame';
-import { earthenAt } from './grown/dryLands';
 import { PILE_REACH } from './grown/piles/sites';
 import { simplify } from './geom';
 import { specialtiesOf } from './specialties';
+import { regionPacks } from './regionPacks';
 import { settlementStyles } from './styles';
 import { tierOf } from './tiers';
 import type { SettlementInput } from './types';
@@ -49,15 +49,18 @@ export interface SettlementWorld {
   roads: { points: Float64Array; roadClass: number }[];
 }
 
-/** Which settlements build in earth (`earthenAt`), by the coarse world's maps. */
+/** Which settlements build in earth, by their regions (`regionPacks`) and the coarse world's maps. */
 export function earthenSettlements(
   graph: WorldGraph,
   maps: { biome: ArrayLike<number>; moisture: ArrayLike<number> },
 ): (i: number) => boolean {
   const { cells } = graph.settlements;
-  const biomes = Uint8Array.from(cells, (c) => maps.biome[c] ?? 0);
-  const styles = settlementStyles(graph, (i) => biomes[i]!);
-  return (i) => earthenAt(styles[i]!, biomes[i]!, maps.moisture[cells[i]!] ?? 1);
+  const packs = regionPacks(
+    graph,
+    (i) => maps.biome[cells[i]!] ?? 0,
+    (i) => maps.moisture[cells[i]!] ?? 1,
+  );
+  return (i) => packs.of(i).pack === 'earthen-courts';
 }
 
 /**
@@ -270,9 +273,11 @@ export function settlementInput(
   const outline = outlineOf(w, i);
   const reach = reachOf(outline);
   const arterials: SettlementInput['arterials'] = [];
+  const laid: NonNullable<SettlementInput['laid']> = [];
   for (const r of w.roads) {
     for (const piece of clipLocal(frame, r.points, reach)) {
       arterials.push({ points: simplify(densify(piece, 40), 2), roadClass: r.roadClass });
+      laid.push({ points: piece, half: ROAD_WIDTH[r.roadClass]! / 2 });
     }
   }
   const rivers: SettlementInput['rivers'] = [];
@@ -355,6 +360,7 @@ export function settlementInput(
     flavor: node?.flavor ?? 4,
     outline,
     arterials,
+    laid,
     ways,
     rivers,
     ...(brooks.length > 0 ? { brooks } : {}),
