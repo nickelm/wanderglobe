@@ -1,0 +1,201 @@
+{
+  "name": "Green palm",
+  "class": "tree",
+  "groups": {
+    "trunk": "bark",
+    "mid": "leaf-birch",
+    "core": "leaf-birch-dark",
+    "rim": "leaf-birch-light"
+  },
+  "parts": [
+    {
+      "type": "trunk",
+      "group": "trunk",
+      "from": [0, -1, 0],
+      "to": [0.7, 6.4, 0.2],
+      "radius": 0.34,
+      "radius2": 0.22,
+      "sides": 6,
+      "segments": 4,
+      "flare": 0.35,
+      "bend": 0.45,
+      "bendYaw": 160
+    },
+    {
+      "type": "trunk",
+      "group": "mid",
+      "from": [0.7, 6.5, 0.2],
+      "to": [3.4, 7.2, 0.2],
+      "radius": 0.36,
+      "radius2": 0.05,
+      "sides": 3,
+      "segments": 3,
+      "bend": 0.85,
+      "bendYaw": 270
+    },
+    {
+      "type": "trunk",
+      "group": "rim",
+      "from": [0.7, 6.5, 0.2],
+      "to": [3.23, 6.0, 1.82],
+      "radius": 0.36,
+      "radius2": 0.05,
+      "sides": 3,
+      "segments": 3,
+      "bend": 0.85,
+      "bendYaw": 270
+    },
+    {
+      "type": "trunk",
+      "group": "core",
+      "from": [0.7, 6.5, 0.2],
+      "to": [1.67, 5.0, 2.29],
+      "radius": 0.36,
+      "radius2": 0.05,
+      "sides": 3,
+      "segments": 3,
+      "bend": 0.85,
+      "bendYaw": 270
+    },
+    {
+      "type": "trunk",
+      "group": "mid",
+      "from": [0.7, 6.5, 0.2],
+      "to": [1.3, 7.2, 2.83],
+      "radius": 0.36,
+      "radius2": 0.05,
+      "sides": 3,
+      "segments": 3,
+      "bend": 0.85,
+      "bendYaw": 270
+    },
+    {
+      "type": "trunk",
+      "group": "rim",
+      "from": [0.7, 6.5, 0.2],
+      "to": [-0.31, 6.0, 3.02],
+      "radius": 0.36,
+      "radius2": 0.05,
+      "sides": 3,
+      "segments": 3,
+      "bend": 0.85,
+      "bendYaw": 270
+    },
+    {
+      "type": "trunk",
+      "group": "core",
+      "from": [0.7, 6.5, 0.2],
+      "to": [-1.12, 5.0, 1.61],
+      "radius": 0.36,
+      "radius2": 0.05,
+      "sides": 3,
+      "segments": 3,
+      "bend": 0.85,
+      "bendYaw": 270
+    },
+    {
+      "type": "trunk",
+      "group": "mid",
+      "from": [0.7, 6.5, 0.2],
+      "to": [-1.73, 7.2, 1.37],
+      "radius": 0.36,
+      "radius2": 0.05,
+      "sides": 3,
+      "segments": 3,
+      "bend": 0.85,
+      "bendYaw": 270
+    },
+    {
+      "type": "trunk",
+      "group": "rim",
+      "from": [0.7, 6.5, 0.2],
+      "to": [-2.28, 6.0, -0.16],
+      "radius": 0.36,
+      "radius2": 0.05,
+      "sides": 3,
+      "segments": 3,
+      "bend": 0.85,
+      "bendYaw": 270
+    },
+    {
+      "type": "trunk",
+      "group": "core",
+      "from": [0.7, 6.5, 0.2],
+      "to": [-1.08, 5.0, -1.26],
+      "radius": 0.36,
+      "radius2": 0.05,
+      "sides": 3,
+      "segments": 3,
+      "bend": 0.85,
+      "bendYaw": 270
+    },
+    {
+      "type": "trunk",
+      "group": "mid",
+      "from": [0.7, 6.5, 0.2],
+      "to": [-0.98, 7.2, -1.91],
+      "radius": 0.36,
+      "radius2": 0.05,
+      "sides": 3,
+      "segments": 3,
+      "bend": 0.85,
+      "bendYaw": 270
+    },
+    {
+      "type": "trunk",
+      "group": "rim",
+      "from": [0.7, 6.5, 0.2],
+      "to": [0.39, 6.0, -2.78],
+      "radius": 0.36,
+      "radius2": 0.05,
+      "sides": 3,
+      "segments": 3,
+      "bend": 0.85,
+      "bendYaw": 270
+    },
+    {
+      "type": "trunk",
+      "group": "core",
+      "from": [0.7, 6.5, 0.2],
+      "to": [1.73, 5.0, -1.86],
+      "radius": 0.36,
+      "radius2": 0.05,
+      "sides": 3,
+      "segments": 3,
+      "bend": 0.85,
+      "bendYaw": 270
+    },
+    {
+      "type": "trunk",
+      "group": "mid",
+      "from": [0.7, 6.5, 0.2],
+      "to": [2.38, 7.2, -1.91],
+      "radius": 0.36,
+      "radius2": 0.05,
+      "sides": 3,
+      "segments": 3,
+      "bend": 0.85,
+      "bendYaw": 270
+    },
+    {
+      "type": "trunk",
+      "group": "rim",
+      "from": [0.7, 6.5, 0.2],
+      "to": [3.54, 6.0, -0.77],
+      "radius": 0.36,
+      "radius2": 0.05,
+      "sides": 3,
+      "segments": 3,
+      "bend": 0.85,
+      "bendYaw": 270
+    },
+    {
+      "type": "blob",
+      "group": "core",
+      "center": [0.7, 6.4, 0.2],
+      "radius": [0.45, 0.4, 0.45],
+      "sides": 6,
+      "stacks": 3
+    }
+  ]
+}

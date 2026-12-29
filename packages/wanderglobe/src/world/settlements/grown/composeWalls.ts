@@ -153,8 +153,20 @@ function block(d: Draft, pieces: WallPiece[]): void {
 }
 
 /** The slot a kind of wall is painted by. */
-export const slotOf = (kind: Level['kind']): Slot =>
-  kind === 'log' ? 'board' : kind === 'mud' || kind === 'brick' ? 'plaster' : kind;
+const WALL_SLOT: Record<Level['kind'], Slot> = {
+  board: 'board',
+  plaster: 'plaster',
+  log: 'board',
+  stone: 'stone',
+  mud: 'plaster',
+  brick: 'plaster',
+  mat: 'plaster',
+  split: 'shingle',
+  plank: 'board',
+  panel: 'plaster',
+};
+
+export const slotOf = (kind: Level['kind']): Slot => WALL_SLOT[kind];
 
 export const WALL_PART: Record<Level['kind'], string> = {
   board: 'wall-board-bay',
@@ -163,6 +175,10 @@ export const WALL_PART: Record<Level['kind'], string> = {
   stone: 'wall-stone-bay',
   mud: 'wall-mud-bay',
   brick: 'wall-mud-bay',
+  mat: 'wall-mat-bay',
+  split: 'wall-split-bay',
+  plank: 'wall-plank-bay',
+  panel: 'wall-panel-bay',
 };
 
 /** The part that fills a bay, and the width it was made for. */

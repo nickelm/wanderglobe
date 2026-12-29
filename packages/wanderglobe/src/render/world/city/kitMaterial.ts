@@ -71,8 +71,9 @@ import { RAMP } from '../lighting/planetLighting';
 import type { LightAt, PlanetLighting } from '../lighting/planetLighting';
 import type { LandShading } from '../terrain/landShading';
 import { PLAIN_DUST } from './dustTone';
+import { dampSurface } from './dampMaterial';
 import { earthSurface } from './earthMaterial';
-import type { EarthSurface } from './earthMaterial';
+import type { EarthSurface, SkinName } from './earthMaterial';
 import type { RoomLight } from './roomLight';
 
 type F = Node<'float'>;
@@ -331,20 +332,22 @@ function lightBuilt(
   return L.applyAerial(taken.add(glow).add(behind) as V3, s.inscatter, s.transmittance);
 }
 
-/** The lit surface of an earthen house (earthMaterial.ts). As `shadeBuilt`. */
+/** The lit surface of a house whose pack has a skin of its own. As `shadeBuilt`. */
 function shadeEarthen(
   L: PlanetLighting,
   weather: KitWeather | null,
   s: Surface,
   e: Omit<EarthSurface, 'color' | 'normal' | 'uv' | 'id' | 'facing'>,
   room: RoomLight | null,
+  skin: SkinName,
 ): V3 {
   const relative = positionWorld as unknown as V3;
   const up = normalize(L.planetPosition(relative)) as V3;
   const facing = dot(s.normal, up).toVar();
   const isPane = paneOf(s.pane).toVar();
   const spots = blotch(s.uv, s.id.y).toVar();
-  const worn = earthSurface({ color: s.color, normal: s.normal, uv: s.uv, id: s.id, facing, ...e });
+  const surface = skin === 'damp' ? dampSurface : earthSurface;
+  const worn = surface({ color: s.color, normal: s.normal, uv: s.uv, id: s.id, facing, ...e });
   const sooty = s.id.z.mul(smoothstep(-0.9, 0.5, spots.add(s.id.z.mul(1.4)).sub(0.7)));
   const albedo = mix(
     worn.albedo,
@@ -357,6 +360,9 @@ function shadeEarthen(
   const soil = { share: worn.soil, normal: normalize(mix(worn.normal, up, worn.level)) as V3 };
   return lightBuilt(L, weather, lit, { at, up, facing, isPane, spots, albedo, soil }, room);
 }
+
+const SHELL_NAME = { earth: 'kitEarthShell', damp: 'kitDampShell' } as const;
+const PART_NAME = { earth: 'kitEarthPart', damp: 'kitDampPart' } as const;
 
 /** Per-vertex snow and the air between a vertex and the eye, into varyings. */
 function vertexAir(L: PlanetLighting, weather: KitWeather | null, prefix: string) {
@@ -388,10 +394,10 @@ export function shellMaterial(
   weather: KitWeather | null,
   ground = false,
   room: RoomLight | null = null,
-  earthen = false,
+  earthen: SkinName | null = null,
 ): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial({ side: DoubleSide });
-  m.name = ground ? 'kitGround' : earthen ? 'kitEarthShell' : 'kitShell';
+  m.name = ground ? 'kitGround' : earthen ? SHELL_NAME[earthen] : 'kitShell';
   if (ground) {
     m.polygonOffset = true;
     m.polygonOffsetFactor = -2;
@@ -449,7 +455,7 @@ export function shellMaterial(
         stain: vWear.w as F,
         run: vUv,
       };
-      return shadeEarthen(L, weather, s, e, room);
+      return shadeEarthen(L, weather, s, e, room, earthen!);
     }
     return shadeBuilt(L, weather, s, room);
   })();
@@ -562,10 +568,10 @@ export function instanceMaterial(
   slots: KitSlots,
   family: InstanceFamily = 'built',
   room: RoomLight | null = null,
-  earthen = false,
+  earthen: SkinName | null = null,
 ): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial({ side: DoubleSide });
-  m.name = family === 'tree' ? 'kitTree' : earthen ? 'kitEarthPart' : 'kitPart';
+  m.name = family === 'tree' ? 'kitTree' : earthen ? PART_NAME[earthen] : 'kitPart';
   const band = bandUniform();
   const air = vertexAir(
     L,
@@ -694,7 +700,7 @@ export function instanceMaterial(
         run: vec2(0, -10) as V2,
       };
       const id = vec4(vId.x, vSeed.x, vId.z, 0) as V4;
-      return shadeEarthen(L, weather, { ...s, id }, e, room);
+      return shadeEarthen(L, weather, { ...s, id }, e, room, earthen!);
     }
     return shadeBuilt(L, weather, s, room);
   })();

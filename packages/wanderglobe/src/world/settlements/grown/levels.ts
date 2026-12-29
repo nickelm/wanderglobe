@@ -12,6 +12,7 @@ import type { Beds } from './beds';
 import { patchHeight } from './groundPatch';
 import type { Draft } from './houses';
 import { ruleOf } from './houses';
+import { packOf } from './packs';
 import { footprintCorners } from './lines';
 import type { Town } from './town';
 import type { Bench, GroundPatch, GrownPlan, RetainingRun } from './types';
@@ -431,7 +432,7 @@ function floors(t: Town, drafts: readonly Draft[], ground: HeightAt): void {
   for (const d of drafts) {
     const h = d.house;
     const f = d.feet[0]!;
-    const plinth = ruleOf(t.pack, h.type).plinth;
+    const plinth = ruleOf(packOf(t.pack, h), h.type).plinth;
     const doorX = f.x + (f.hv + 0.6) * f.uy;
     const doorY = f.y - (f.hv + 0.6) * f.ux;
     const door = ground(doorX, doorY);

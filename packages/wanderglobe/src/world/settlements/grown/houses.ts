@@ -6,6 +6,7 @@
 import * as exact from '../../../core/exact';
 import type { Rng } from '../../../core/rng';
 import { pointInPoly, SpatialHash } from '../geom';
+import { packOn } from './guests';
 import { footprint, footprintCorners, footprintsMeet } from './lines';
 import { mergeLots } from './lots';
 import type { Footprint } from './lines';
@@ -50,6 +51,8 @@ const hash32 = (r: Rng): number => Math.floor(r.nextFloat() * 4294967296) >>> 0;
 
 /** Clear ground between two houses' walls that do not touch (m): their eaves and a gutter. */
 const EAVES = 1.15;
+/** How far party walls may cross (m). */
+const PARTY = 0.06;
 
 /** Houses built wall to wall (WP-2.210), m and shares. */
 const SOLID = {
@@ -63,26 +66,36 @@ const SOLID = {
 
 export class Built {
   readonly drafts: Draft[] = [];
-  private readonly hash = new SpatialHash<{ f: Footprint; k: number }>(14);
+  private readonly hash = new SpatialHash<{ f: Footprint; k: number; eaves: boolean }>(14);
   private readonly lines = new SpatialHash<[number, number, number, number]>(14);
 
   /** Between walls that do not touch, and how far party walls may cross (m). */
   private readonly gap: number;
   private readonly over: number;
+  /** Houses of two packs stand here. */
+  private readonly guests: boolean;
 
   constructor(private readonly t: Town) {
     const solid = isSolid(t);
     this.gap = solid ? SOLID.gap : EAVES;
-    this.over = solid ? SOLID.over : 0.06;
+    this.over = solid ? SOLID.over : PARTY;
+    this.guests = t.guests !== null;
   }
 
   /** Whether a footprint stands free: dry, off streets and the wall, clear of every other house. */
-  clear(f: Footprint, party: ReadonlySet<number>, gap = this.gap): boolean {
+  clear(f: Footprint, party: ReadonlySet<number>, pack = this.t.pack): boolean {
+    // A roof with eaves wants its room whatever stands beside it.
+    const eaves = !pack.massive;
+    const over = eaves ? Math.min(this.over, PARTY) : this.over;
     // The other houses first: they are in the way most often, and are the quickest to ask.
-    const r = exact.hypot(f.hu, f.hv) + 1 + Math.max(0, gap);
+    const r = exact.hypot(f.hu, f.hv) + 1 + Math.max(0, this.guests ? EAVES : this.gap);
     if (
       this.hash.near(f.x, f.y, r + 14, (o) =>
-        footprintsMeet(f, o.f, party.has(o.k) ? -this.over : gap),
+        footprintsMeet(
+          f,
+          o.f,
+          party.has(o.k) ? -over : this.guests && (eaves || o.eaves) ? EAVES : this.gap,
+        ),
       )
     )
       return false;
@@ -139,14 +152,15 @@ export class Built {
   add(d: Draft): void {
     const k = this.drafts.length;
     this.drafts.push(d);
-    for (const f of d.feet) this.hash.add(f.x, f.y, { f, k });
+    const eaves = !packOn(this.t, d.lot).massive;
+    for (const f of d.feet) this.hash.add(f.x, f.y, { f, k, eaves });
   }
 }
 
 /** What stands on a lot by its quarter's mix, the outbuildings left out. */
 function typeFor(t: Town, lot: Lot, r: Rng): HouseType {
   if (lot.claim) return lot.claim.type;
-  const mix = mixRule(t, lot.kind);
+  const mix = mixRule(t, lot.kind, packOn(t, lot));
   const list = (Object.entries(mix) as [HouseType, number][]).filter(
     ([k]) => k !== 'barn' && k !== 'shed',
   );
@@ -255,16 +269,19 @@ function buildOn(
   const vy = ux;
   const row = inRow(t, lot);
   let type = wanted;
-  const solid = isSolid(t);
+  const pack = packOn(t, lot);
+  const solid = isSolid(t) && !!pack.massive;
   if (!lot.claim && type === 'farmhouse' && front < (solid ? SOLID.court : 14)) type = 'cottage';
   // A front too wide for any single block has rooms round a court.
-  else if (solid && !lot.claim && front > 1.3 * ruleOf(t.pack, type).length[1]) type = 'farmhouse';
-  const rule = ruleOf(t.pack, type);
+  else if (solid && !lot.claim && front > 1.3 * ruleOf(pack, type).length[1]) type = 'farmhouse';
+  const rule = ruleOf(pack, type);
   const regular = lot.regular;
   const pick = (range: readonly [number, number], bias = 0.5): number =>
     range[0] + (range[1] - range[0]) * (regular ? bias : 0.5 * bias + 0.5 * r.nextFloat());
   const gap = row ? 0 : Math.max(0.4, pick(plot.gap, 0.4));
-  const room = widthAt(lot, 6) - (row ? 0.02 : 2 * gap);
+  // A guest in a row leaves the gap to a house of the other pack beside it.
+  const [left, right] = row ? strangers(t, lot) : [0, 0];
+  const room = widthAt(lot, 6) - (row ? 0.02 + left + right : 2 * gap);
   let gable = rule.ridge === 'across';
   if (rule.ridge === 'either')
     gable = room < rule.length[0] * 1.02 || (room < rule.width[1] * 1.2 && r.chance(0.55));
@@ -281,14 +298,14 @@ function buildOn(
     deep = Math.min(wide, 0.75 * lot.depth);
   }
   // Rooms round a court take the lot to its back, where the next house's wall stands.
-  const fills = solid && row && !!t.pack.houses[type]?.court && !lot.claim;
+  const fills = solid && row && !!pack.houses[type]?.court && !lot.claim;
   if (fills) deep = Math.min(SOLID.deep * rule.width[1], lot.depth - plot.setback[0] - 0.05);
   if (across < 3.6 || deep < 3.4) return null;
   // Rows whose front is wider than any house leave a passage to the yard at one end.
-  const free = Math.max(0, front - 0.02 - across);
+  const free = Math.max(0, front - 0.02 - left - right - across);
   const lean = regular ? 0 : row ? (r.chance(0.5) ? 1 : -1) : r.range(-0.75, 0.75);
   const spare = row ? free / 2 : Math.max(0, free / 2 - gap * 0.6);
-  const shift = lean * spare;
+  const shift = lean * spare + 0.5 * (left - right);
   let setback = pick(plot.setback, 0.4);
   if (fills) setback = Math.min(setback, Math.max(0, lot.depth - deep - 0.02));
   if (lot.claim?.type === 'shrine') setback = Math.max(setback, 2.2);
@@ -304,7 +321,13 @@ function buildOn(
   const party = new Set<number>();
   if (row)
     b.drafts.forEach((d, k) => {
-      if (d.lot.way === lot.way && d.lot.side === lot.side && !d.yard && inRow(t, d.lot))
+      if (
+        d.lot.way === lot.way &&
+        d.lot.side === lot.side &&
+        !d.yard &&
+        inRow(t, d.lot) &&
+        packOn(t, d.lot) === pack
+      )
         if (Math.abs(d.lot.a1 - lot.a0) < 0.3 || Math.abs(d.lot.a0 - lot.a1) < 0.3) party.add(k);
     });
   for (let tries = 0; tries < 9; tries++) {
@@ -316,8 +339,8 @@ function buildOn(
     const y = my + vy * (setback + hv);
     const f = footprint(x, y, angle, hu, hv);
     if (setback + deep > lot.depth + 1) return null;
-    if (b.clear(f, party)) {
-      const wing = wingWanted ? wingOf(b, lot, f, gable, party, r) : null;
+    if (b.clear(f, party, pack)) {
+      const wing = wingWanted ? wingOf(b, lot, f, gable, party, r, pack) : null;
       const house = record(t, lot, type, f, angle, gable, seed, past, r);
       house.wing = wing?.wing ?? null;
       house.forecourt = setback;
@@ -333,6 +356,25 @@ function buildOn(
     if (across < 3.6 || deep < 3.4) return null;
   }
   return null;
+}
+
+/** The gap (m) a guest keeps at its −u and +u ends, where the next lot's house is not a guest. */
+function strangers(t: Town, lot: Lot): [number, number] {
+  const { guests } = t;
+  if (!guests?.lots.has(lot)) return [0, 0];
+  const beside = (a: 'a0' | 'a1', b: 'a0' | 'a1') =>
+    t.lots.some(
+      (l) =>
+        !l.gone &&
+        l.way === lot.way &&
+        l.side === lot.side &&
+        l.use === 'house' &&
+        Math.abs(l[b] - lot[a]) < 0.3 &&
+        !guests.lots.has(l),
+    );
+  const low = beside('a0', 'a1') ? EAVES + 0.02 : 0;
+  const high = beside('a1', 'a0') ? EAVES + 0.02 : 0;
+  return t.net.ways[lot.way]!.sides[lot.side].way === 1 ? [low, high] : [high, low];
 }
 
 /** The lot's width (m) `d` meters behind its front. */
@@ -380,6 +422,7 @@ function wingOf(
   gable: boolean,
   party: ReadonlySet<number>,
   r: Rng,
+  pack: StylePack,
 ): { wing: NonNullable<House['wing']>; foot: Footprint } | null {
   if (gable) return null;
   const big = f.hu > 8.5;
@@ -397,7 +440,7 @@ function wingOf(
         hu: hw,
         hv: hl,
       };
-      if (!b.clear(foot, party) || !insideLot(lot, foot)) continue;
+      if (!b.clear(foot, party, pack) || !insideLot(lot, foot)) continue;
       return { wing: { u, v, halfLength: hl, halfWidth: hw }, foot };
     }
   return null;
@@ -421,7 +464,8 @@ function record(
   past: SettlementPast,
   r: Rng,
 ): House {
-  const rule = ruleOf(t.pack, type);
+  const pack = packOn(t, lot);
+  const rule = ruleOf(pack, type);
   const rich =
     past.wealth +
     (lot.kind === 'high' || lot.kind === 'market' ? 0.22 : 0) +
@@ -441,6 +485,7 @@ function record(
   const built = Math.min(now, isGreat(type) ? Math.max(lot.year, now - 60 - r.int(420)) : oldest);
   return {
     id: '',
+    ...(pack === t.pack ? {} : { pack: pack.id }),
     type,
     x: f.x,
     y: f.y,
@@ -477,7 +522,8 @@ function stateOf(lot: Lot, age: number, r: Rng): House['state'] {
 /** Barns and sheds in the yard behind a house, by the quarter's chances. */
 function outbuildings(t: Town, b: Built, d: Draft, past: SettlementPast): void {
   const { lot, house } = d;
-  const mix = mixRule(t, lot.kind);
+  const pack = packOn(t, lot);
+  const mix = mixRule(t, lot.kind, pack);
   const r = t.rng.houses.fork(`yard-${lot.index}`);
   const wants: HouseType[] = [];
   const farm = house.type === 'farmhouse' ? 1.5 : house.type === 'cottage' ? 0.6 : 0.3;
@@ -491,7 +537,7 @@ function outbuildings(t: Town, b: Built, d: Draft, past: SettlementPast): void {
   const main = d.feet[0]!;
   const behind = (main.x - ax) * -uy + (main.y - ay) * ux + main.hv;
   for (const type of wants) {
-    const rule = ruleOf(t.pack, type);
+    const rule = ruleOf(pack, type);
     let done = false;
     for (let k = 0; k < 7 && !done; k++) {
       const shrink = k < 4 ? 1 : 0.85;
@@ -512,7 +558,7 @@ function outbuildings(t: Town, b: Built, d: Draft, past: SettlementPast): void {
       const angle =
         base + (turned ? (side > 0 ? -Math.PI / 2 : Math.PI / 2) : 0) + r.range(-0.05, 0.05);
       const f = footprint(x, y, angle, hu, hv);
-      if (!insideLot(lot, f) || !b.clear(f, new Set())) continue;
+      if (!insideLot(lot, f) || !b.clear(f, new Set(), pack)) continue;
       const h = record(t, lot, type, f, angle, false, hash32(r), past, r);
       h.stories = rule.stories[0];
       h.trade = null;

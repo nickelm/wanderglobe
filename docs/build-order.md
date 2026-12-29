@@ -4298,6 +4298,18 @@ _Done when_ house and ground read as one place at eye height, with pictures in t
 
 World track, after WP-2.210 (D-1265 to D-1267). 8 to 14 regions a world, each with the kit its climate asks for, and border settlements with whole houses of the neighbor's kit. Fields follow the style, so the package measures whether a stored map moves. _Done when_ no settlement differs from its region without a reason and a walk across a border shows the change over several villages.
 
+**Signed off** 2026-12-29 (Niklas). All of it is behind the earthen switch; without it plans and houses are byte for byte those of before.
+
+- **Regions** (`regions.ts`, `regionKits.ts`, `regionPacks.ts`). Neighbors join, the cheapest pair first, by people, distance and unlike climate; in a settled world a people is a region, split only where its halves lie far apart. Seeds 1983, 3, 4 and 42, with and without a history, have 10 to 14 regions. 58 to 82% of a world's people live in a climate that asks for their region's kit; some regions win narrowly (48 against 43%).
+- **A kit that waits.** The wet tropics ask for the raised-timber kit (P-069), which is not built. Its regions, up to 22% of a world's settlements, are drawn as today.
+- **Borders** (`grown/guests.ts`). The neighbors' houses are half of all at the border and none 15 km inside: one quarter on the neighbors' side in a town, scattered in a village. Inn, guild hall, shrine, trades, harbor, walls, streets and ground stay the settlement's own.
+- **Measured.** 0.15 to 0.4 s once a world for the regions. A mixed village takes 72 draws in place of 55, on the kit stage. In 16 border settlements every door can be reached but one, which is shut without the neighbors too. No real GPU has drawn it.
+- **Fields** do not follow the region yet: 12 to 30% of the settlements would change their field system and 90 to 550 a world their terraces, which are stored (D-1399).
+
+D-1397 to D-1400 hold.
+
+With it, seen by everyone: trees, lanterns, fences and stalls keep off the paving of the laid road (Niklas's test in Kesveg, 2026-12-29). 48 of Kesveg's houses still reach over the road's edge, by up to 6 m, since the plan's street strays up to 5 m from the road; making the street follow it moves houses and is a later package.
+
 ### WP-2.225 The settlements after the laptop test: boxes and the earthen towns' look
 
 World track (Niklas, 2026-12-28, after walking on the laptop: old boxy houses stand among the new ones, streets look flat, color is missing, the guild hall cannot be found). _Done when_ no box shows inside a settlement one walks through, a guild hall is found from the market by sight, a street has texture at 0.3 to 2 m, and northern plans are unchanged.
@@ -4321,6 +4333,29 @@ World track (the same test: smoke dissolves into dots, snow lies indoors, the he
 - **Rooms.** No snow or rain lies or falls in a room or an open niche. The hearth burns day and night (`effects/hearthFire.ts`), the room is darker by day so that the fire reads, and the windows show the world outside behind thin leading (D-1392). Figures take the room's light. The bloom is weaker while the eye is indoors.
 - **The stair** of the guild hall and the inn is boarded up under its high end, with a low door, inside the solids that were there.
 - **Left.** No frame time on a GPU. Pale smoke hardly shows against snow at noon. Water in low sun still glares a little through a window. Glass in a door leaf is opaque. Only the nearest room has its fire and light.
+
+### WP-2.212 Raised timber: the houses
+
+World track, after WP-2.211 (P-069, D-1397). The kit for the wet tropics: houses on posts, on a stage. _Done when_ Niklas approves the look from pictures of a street, before any town is planned with it, and the other two packs are the same byte for byte.
+
+**Signed off** 2026-12-29 (Niklas: "I approve the look. It looks great."). `assets/kits/raised-timber.glb` (56 parts, 1.0 MB) and the pack `raised-timber`, which no style and no region chooses yet.
+
+- **Thirteen kinds of house**, from a cottage to a guild hall, with a rice store, an open meeting hall and a shrine of our own design. Steep thatch with tall gables or full hips, a skirt of roof over the veranda, a ladder or a stair up to it.
+- **Under the floor** the ground is open: posts and goods stop a body, a boat, a loom and firewood stand there.
+- **Damp and worn** (`dampMaterial.ts`, `workers/dampKit.ts`): moss and rain runs on thatch, gray timber, mildew at the foot of mats, mud on the posts.
+- **Far away** a house is a roof over a gap with posts, never a box.
+- **Cost** on the stage, on a software renderer: 51 to 52 draws and 439,000 to 451,000 triangles in the street, about 100,000 of them trees, against 31 to 34 draws and 106,000 to 140,000 for the earthen street.
+- **Left.** No rooms, mill or gatehouse; the stage's ground is a flat color; at 300 m roofs and walls lie close in tone.
+
+`PACK=raised-timber` with `tools/grownKit.preview.ts` renders it. D-1406 to D-1408 hold.
+
+### WP-2.229 Raised timber: the towns
+
+World track, after WP-2.212 (P-069). Layouts, ground, fields' edges and trees for the wet tropics, and the pack named in `REGION_KITS`, so that its regions take it behind the earthen switch. _Done when_ a hamlet, a village, a town and a city of it stand on seeds 3 and 1983, every door can be reached, and the other packs' plans are unchanged.
+
+### WP-2.230 Streets that follow the laid road
+
+World track (Niklas's test in Kesveg, 2026-12-29). A plan's main street strays up to 5 m from the laid road, and 48 of Kesveg's houses reach over the road's edge. The street takes the road's own line and width where it runs along one. _Done when_ no house stands on a laid road's paving in the towns of seeds 3 and 1983.
 
 ## Phase 2 polish — later
 

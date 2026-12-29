@@ -261,6 +261,8 @@ export interface HouseBuild {
   fallen?: true;
   /** Open rooms in the blocks' walls. */
   niches?: HouseNiche[];
+  /** On posts: the underside of its floor (m, under 0), and whether it has no walls. */
+  raised?: { under: number; open: boolean };
   /** Whether its front is open under a lean-to, for the street to look into. */
   bay: boolean;
   /** Places outside where someone stands at work, in the straight frame. */

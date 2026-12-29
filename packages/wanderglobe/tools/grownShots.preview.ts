@@ -2,14 +2,13 @@
  * Lays out the pictures of the settlement report (P-065): for each recorded site a street, a
  * rooftop and a vista, their cameras found from the plan, as shots `VIEWS=biomeshots
  * BIOME_SHOTS=<file>` of the render preview draws. Env: `PATCHES` the folder of the recorded
- * sites, `SITES`, `SHOTS_OUT` the file, `PACK` the style pack (medieval-north).
+ * sites, `SITES`, `SHOTS_OUT` the file, `PACK` the style pack (the site's own).
  *
  * `SET=ground` lays out instead what shows whether a settlement belongs to its ground (WP-2.210):
  * a street, a roof, a wall's foot, a lane, a court and the settlement's edge, each at noon and
  * in a low sun (`HOURS`, 12 and 17.2). `SET=town` lays out its streets (`grownTownShots.ts`): a
  * lane, a dead end, the market, a gate from the road, the settlement from afar and from above.
  */
-import { composeHouse } from '../src/world/settlements/grown/compose';
 import { houseSolids } from '../src/world/settlements/grown/solids';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -18,9 +17,9 @@ import { Vec3d } from '../src/core/vec3d';
 import { SettlementFrame } from '../src/world/settlements/frame';
 import { growSettlement } from '../src/world/settlements/grown';
 import { patchHeight } from '../src/world/settlements/grown/groundPatch';
-import { kitOf, PACKS } from '../src/world/settlements/grown/packs';
+import { buildHouse, PACKS } from '../src/world/settlements/grown/packs';
 import type { GrownPlan, House } from '../src/world/settlements/grown/types';
-import { loadSite } from './grownSites';
+import { loadSite, sitePack } from './grownSites';
 import { townShots } from './grownTownShots';
 
 const OUT = process.env.SHOTS_OUT ?? 'tools/out/grown/shots.json';
@@ -104,7 +103,7 @@ interface Shot {
 function groundShots(plan: GrownPlan, h: (x: number, y: number) => number): Shot[] {
   const pack = PACKS[plan.grown.pack]!;
   const { houses, doors, streets } = plan.grown;
-  const builds = houses.map((q) => composeHouse(q, pack, kitOf(pack), plan.grown.past.stone));
+  const builds = houses.map((q) => buildHouse(q, pack, plan.grown.past.stone));
   const solids = houses.flatMap((q, k) => houseSolids(q, builds[k]!));
   const blocked = (x: number, y: number, gap: number) =>
     solids.some((q) => {
@@ -273,7 +272,7 @@ it('lays out the settlement report’s shots', () => {
   for (const id of (process.env.SITES ?? '').split(',').map(Number)) {
     const { input, patch, seed, radius } = loadSite(id);
     world = String(seed);
-    const plan = growSettlement(input, patch, seed, PACKS[process.env.PACK ?? 'medieval-north']!);
+    const plan = growSettlement(input, patch, seed, sitePack(input));
     const frame = new SettlementFrame(plan.center, radius);
     const h = (x: number, y: number) => patchHeight(patch, x, y);
     const out: [number, number, number] = [0, 0, 0];

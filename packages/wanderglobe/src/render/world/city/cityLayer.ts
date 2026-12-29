@@ -85,7 +85,8 @@ import { groundContext, groundOperators } from '../../../world/settlements/grown
 import { DRESS_KINDS, PLANT_FIELDS } from '../../../world/settlements/grown/dressing';
 import type { PlantedCover } from '../../../world/placement/cover';
 import { kitOf, packFor, PACKS } from '../../../world/settlements/grown/packs';
-import { EARTHEN_BY_DEFAULT, earthenAt } from '../../../world/settlements/grown/dryLands';
+import { regionPacks } from '../../../world/settlements/regionPacks';
+import { EARTHEN_BY_DEFAULT } from '../../../world/settlements/grown/dryLands';
 import type { GroundPatch, SettlementPast } from '../../../world/settlements/grown/types';
 import { pointInPoly, segDist } from '../../../world/settlements/geom';
 import type { SettlementInput, SiteAnchor } from '../../../world/settlements/types';
@@ -162,7 +163,7 @@ export interface CityWorld {
   highWater?: (i: number) => number;
   /** Biome of settlement i (from the coarse world's map at its cell). */
   biomeOf: (i: number) => number;
-  /** Its moisture there (0..1), which says whether grassland is dry land (`earthenAt`). */
+  /** Its moisture there (0..1), which says whether grassland is dry land (`dryLand`). */
   moistureOf?: (i: number) => number;
   rivers: RiverSegments | null;
   /** The small streams near a place (`SettlementWorld.brooks`), where the world has them. */
@@ -414,7 +415,7 @@ export class CityLayer {
   citiesAhead = true;
   plannerRest = Infinity;
   private readonly patches: SitePatchSampler;
-  /** Whether the dry lands' settlements stand in the earthen pack (`earthenAt`). Set before the world. */
+  /** Whether settlements stand in their style regions' packs (`regionPacks`). Set before the world. */
   earthen = EARTHEN_BY_DEFAULT;
   /** The world view's shared build budget (WP-2.12a); null: one of its own, `buildBudgetMs`. */
   builds: BuildScheduler | null = null;
@@ -559,10 +560,9 @@ export class CityLayer {
   /** What settlement `i` is planned from. */
   private inputOf(i: number): SettlementInput {
     const input = settlementInput(this.sw!, i, this.world!.anchorsOf?.(i) ?? []);
-    const { biomeOf, moistureOf } = this.world!;
-    const dry =
-      this.earthen && !input.piles && earthenAt(input.style, biomeOf(i), moistureOf?.(i) ?? 1);
-    return dry ? { ...input, pack: 'earthen-courts' } : input;
+    if (!this.earthen) return input;
+    const { graph, biomeOf, moistureOf } = this.world!;
+    return { ...input, ...regionPacks(graph, biomeOf, (k) => moistureOf?.(k) ?? 1).of(i) };
   }
 
   /** Whether a settlement is grown (P-065) or laid out in wards. */
@@ -579,7 +579,9 @@ export class CityLayer {
     if (this.grows(input)) {
       const pack = packFor(input)!;
       // A kit is loaded with the first settlement that needs it.
-      if (pack.kit) void this.grown!.useKit(pack.kit, kitOf(pack));
+      const guests = input.guests && PACKS[input.guests.pack];
+      for (const p of guests ? [pack, guests] : [pack])
+        if (p.kit) void this.grown!.useKit(p.kit, kitOf(p));
       patch = this.patches.sample(input, budgetMs, priority, this.world!.highWater?.(i));
       if (!patch) return false;
     } else {

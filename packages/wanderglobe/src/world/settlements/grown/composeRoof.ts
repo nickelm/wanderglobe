@@ -57,7 +57,7 @@ export function onSlope(s: Slope, a: number, q: number, off = 0): V3 {
   return add([p[0] - s.out[0] * q * c, p[1] + q * v, p[2] - s.out[2] * q * c], s.normal, off);
 }
 
-function slopeOf(
+export function slopeOf(
   mass: Mass,
   out: V3,
   o: V3,
@@ -247,7 +247,11 @@ function cutsOf(d: Draft, m: Mass, roofs: Roofs): number[] {
 }
 
 /** Rows up a slope above the eave strip, stretched to end at the ridge. */
-function rowsOf(length: number, start: number, field: number): { at: number; size: number }[] {
+export function rowsOf(
+  length: number,
+  start: number,
+  field: number,
+): { at: number; size: number }[] {
   const rest = length - start;
   if (rest < 0.05) return [];
   const n = Math.max(1, Math.round(rest / field));
