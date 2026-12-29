@@ -91,9 +91,6 @@ import { HIGHEST_TIDE, tidePhase } from '../../world/water/tides';
 import { plannedCoast } from '../../world/query/tide';
 import { FloodReach, paintedSea } from './water/seaLevel';
 
-/** How long work on tiles waits for the ground round the eye to stand still, and up to which height (m). */
-const QUIET = { ms: 1000, height: 3000 } as const;
-
 export type WorldCameraMode = 'observer' | 'free' | 'chase';
 
 /** What the scene reads from either camera each frame. */
@@ -623,25 +620,9 @@ export class WorldScene {
     return drawn && (this.hurried || this.terrain.nearMissing);
   }
 
-  /**
-   * Resolves when no ground round the eye is missing, and once it stands still there or has had
-   * `QUIET.ms` to: for work on tiles that nobody waits for, which also comes between the walker's
-   * levels, whose finer one is asked for only when the last has come up.
-   */
+  /** Resolves when no ground round the eye is missing: for tiles asked for beside the view's own. */
   async quiet(): Promise<void> {
-    const soon = () => new Promise((r) => setTimeout(r, 100));
-    let from = performance.now();
-    while (this.groundMissing || (this.groundMoves && performance.now() - from < QUIET.ms)) {
-      if (this.groundMissing) from = performance.now();
-      await soon();
-    }
-  }
-
-  /** Whether the ground drawn round an eye not far over it still changes. */
-  private get groundMoves(): boolean {
-    if (performance.now() - this.groundAt > 3000) return false;
-    if (this.lastEye.length() - this.orbit.radius > QUIET.height) return false;
-    return !this.terrain.standsAt(this.lastEye.clone().normalize());
+    while (this.groundMissing) await new Promise((r) => setTimeout(r, 100));
   }
 
   /**
