@@ -75,7 +75,10 @@ const EPS = 1e-9;
 
 /** Whether a spell is for a friend, or for its caster, whatever the target is. */
 const kindly = (s: Spell): boolean =>
-  s.heals !== undefined || s.raises !== undefined || s.does?.kind === 'strengthen';
+  s.heals !== undefined ||
+  s.raises !== undefined ||
+  s.does?.kind === 'strengthen' ||
+  s.does?.kind === 'wake';
 
 export class Casting {
   constructor(
@@ -91,7 +94,8 @@ export class Casting {
   check(f: Fighter, id: SpellId, friend: string | null = null): Refusal | null {
     const { time, n } = this.host;
     if (f.dead) return { reason: 'dead' };
-    if (f.stunned(time)) return { reason: 'stunned' };
+    const out = f.out(time);
+    if (out) return { reason: out };
     const spell = this.spell(f, id);
     if (!spell) return { reason: 'notLearned' };
     const again = (f.spellAt.get(id) ?? -Infinity) - (f.casting?.until ?? time);
@@ -122,17 +126,18 @@ export class Casting {
     return less ? dexterityFactor(Math.max(0, own - less)) / dexterityFactor(own) : 1;
   }
 
-  /** Whom a spell goes to: its caster, the friend named, or the target. */
+  /** Whom a spell goes to: its caster, the friend named, or the target; a hold also to a foe named. */
   private whom(f: Fighter, spell: Spell, friend: string | null): string | null {
     if (spell.own) return f.id;
     if (spell.raises) return friend;
+    if (spell.does?.kind === 'hold') return friend ?? f.target;
     return kindly(spell) ? (friend ?? f.id) : f.target;
   }
 
   private aimed(f: Fighter, spell: Spell, friend: string | null): Refusal | null {
     if (spell.own) return null;
     if (kindly(spell)) return this.host.tends(f, friend ?? f.id, spell, spell.range);
-    return this.host.reaches(f, f.target, spell.range);
+    return this.host.reaches(f, this.whom(f, spell, friend), spell.range);
   }
 
   /** Begins a spell, or has it wait for the end of the one under way; the same again lets that go.
@@ -172,7 +177,8 @@ export class Casting {
   checkQuick(f: Fighter): Refusal | null {
     const { time } = this.host;
     if (f.dead) return { reason: 'dead' };
-    if (f.stunned(time)) return { reason: 'stunned' };
+    const out = f.out(time);
+    if (out) return { reason: out };
     if (!f.spec.quickCast) return { reason: 'notLearned' };
     const wait = f.quickAt - time;
     return wait > EPS ? { reason: 'cooldown', value: wait } : null;

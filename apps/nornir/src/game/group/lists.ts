@@ -4,7 +4,7 @@
  * list from the top and does the first that fits (`company.ts`). Nothing in a list says who runs it: a
  * band of foes or a simulated group may have the same one. Players write them as text (`script.ts`).
  */
-import type { Care, ClassId, ClassSheet, LineStyleId, SpellId } from '../classes';
+import type { Care, ClassId, ClassSheet, Hold, LineStyleId, SpellId } from '../classes';
 
 export type Role = ClassSheet['role'];
 
@@ -27,6 +27,9 @@ export type Aim =
 export type Friend = 'tank' | 'healer' | 'leader' | 'assist';
 export type Who = Friend | 'me';
 
+/** What a player sees on somebody (WP-2.222; D-1383). `held` is asleep, rooted or stunned. */
+export type State = 'asleep' | 'rooted' | 'stunned' | 'held' | 'slowed' | 'cursed' | 'casting';
+
 /** What has to hold. One about a friend also says who `them` is in what is done. */
 export type Condition =
   /** The group fights, or it does not. */
@@ -42,8 +45,19 @@ export type Condition =
   | { is: 'away'; under: boolean; m: number }
   /** Its target is after it, or after another. */
   | { is: 'after'; me: boolean }
+  /** Somebody is asleep, or casts, or is not; of `friend`, whoever of the group is, and that is `them`. */
+  | { is: 'state'; of: Who | 'friend' | 'target'; state: State; not?: true }
+  /** Its target is of a role, or of a class. */
+  | { is: 'kind'; role: Role }
+  | { is: 'kind'; class: ClassId }
   /** At least so many foes are after one; 0 is for none. */
   | { is: 'beset'; of: Who; count: number };
+
+/**
+ * A foe to be held: one that is awake and that nobody of the group fights; whoever is after the member
+ * itself; or one that is casting.
+ */
+export type Foe = 'spare' | 'mine' | 'casting';
 
 /** Whom a spell or a care is for. */
 export type For = Who | 'them';
@@ -54,6 +68,9 @@ export type Action =
   /** Whatever it has that raises, on the fallen friend. */
   | { do: 'raise' }
   | { do: 'secondWind' }
+  | { do: 'breakFree' }
+  /** Puts a foe to sleep, roots or stuns it, where that would take. */
+  | { do: 'hold'; hold: Hold; foe: Foe }
   /** Guards, protects and will step in for the member that is struck most easily. */
   | { do: 'care' }
   | { do: 'keep'; care: Care; on: Friend }

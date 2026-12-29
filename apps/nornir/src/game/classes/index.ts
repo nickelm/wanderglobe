@@ -52,6 +52,7 @@ export {
   charmsOf,
   dexterityFactor,
   healsOf,
+  holdsOf,
   isSpell,
   manaOf,
   placed,
@@ -68,5 +69,7 @@ export { concentrationOf, STRENGTH_IDS, STRENGTHS, strengthsAt } from './strengt
 export type { Gifts, Strengthening, StrengthId } from './strengths';
 export { HEAL_IDS, healRange, HEALS, healsAt, RAISING, SICKNESS } from './heals';
 export type { Healing, HealId, Raising } from './heals';
+export { BREAKS_FREE, HOLD_IDS, HOLD_SPELLS, HOLDS } from './holds';
+export type { Hold, HoldId, Holding } from './holds';
 export { CHARM_IDS, CHARMS, WARDS } from './charms';
 export type { CharmId, Enchantment } from './charms';

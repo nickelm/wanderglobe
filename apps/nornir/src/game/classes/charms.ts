@@ -19,6 +19,7 @@ import { ranksAt } from './guard';
 import { checkLevel, LEVELS } from './levels';
 import type { LineId } from './lines';
 import type { ClassId } from './sheets';
+import type { Holding } from './holds';
 import type { Strengthening } from './strengths';
 
 export type CharmId =
@@ -38,6 +39,8 @@ export type Enchantment =
   | { kind: 'travel'; speed: number; chant: { every: number; mana: number } }
   /** This many times its own speed for a while, out of a fight (WP-2.214). */
   | { kind: 'burst'; speed: number; lasts: number }
+  /** Asleep, rooted, stunned; or awake again (WP-2.222, `holds.ts`). */
+  | Holding
   /** One stronger, held or for a time (WP-2.219, `strengths.ts`). */
   | Strengthening;
 

@@ -59,7 +59,8 @@ export class CombatDrive {
       else if (e.reason === 'evaded') drive.events.push({ type: 'hit', x: 0, z: 1, severity: 0.3 });
       return;
     }
-    if (e.type === 'stun' && e.target === id) drive.events.push({ type: 'stun', on: true });
+    if ((e.type === 'stun' || e.type === 'sleep') && e.target === id)
+      drive.events.push({ type: 'stun', on: true });
     if (e.id !== id) return;
     switch (e.type) {
       case 'windup':
@@ -109,7 +110,8 @@ export class CombatDrive {
         }
         break;
       case 'stunEnd':
-        drive.events.push({ type: 'stun', on: false });
+      case 'sleepEnd':
+        if (!e.still) drive.events.push({ type: 'stun', on: false });
         break;
       case 'death':
         drive.events.push({ type: 'death' });

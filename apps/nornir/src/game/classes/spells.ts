@@ -27,6 +27,8 @@ import {
   restores,
 } from './heals';
 import type { Healing, HealId, Raising } from './heals';
+import { HOLD_SPELLS, holdsAt } from './holds';
+import type { HoldId } from './holds';
 import { concentrationOf, STRENGTHS, strengthsAt } from './strengths';
 import type { StrengthId } from './strengths';
 import { checkLevel, LEVELS } from './levels';
@@ -40,7 +42,7 @@ export type StrikeId =
   'shardStrike' | 'shardBolt' | 'heavyStrike' | 'greatBolt' | 'slowingStrike' | 'drain';
 /** And the archer's shots (`shots.ts`). */
 export type ShotId = 'shot' | 'closeShot' | 'powerShot' | 'longShot';
-export type SpellId = StrikeId | CharmId | ShotId | HealId | StrengthId | 'giveHealth';
+export type SpellId = StrikeId | CharmId | ShotId | HealId | StrengthId | HoldId | 'giveHealth';
 interface SpellRule {
   name: string;
   /** Seconds to cast it before dexterity. */
@@ -176,13 +178,15 @@ export const spellName = (id: SpellId): string =>
         ? HEALS[id as HealId].name
         : id in STRENGTHS
           ? STRENGTHS[id as StrengthId].name
-          : id === GIVING.id
-            ? GIVING.name
-            : CHARMS[id as CharmId].name;
+          : id in HOLD_SPELLS
+            ? HOLD_SPELLS[id as HoldId].name
+            : id === GIVING.id
+              ? GIVING.name
+              : CHARMS[id as CharmId].name;
 /** Whether an id is a spell's. */
 export const isSpell = (id: string): id is SpellId =>
   id === GIVING.id ||
-  [SPELLS, CHARMS, SHOTS, HEALS, STRENGTHS].some((all) => Object.hasOwn(all, id));
+  [SPELLS, CHARMS, SHOTS, HEALS, STRENGTHS, HOLD_SPELLS].some((all) => Object.hasOwn(all, id));
 
 /** The share of its time a cast takes with that much dexterity. */
 export function dexterityFactor(dexterity: number): number {
@@ -235,6 +239,12 @@ export function charmsOf(of: Build): Spell[] {
       ...(foe ? {} : { own: true }),
     };
   });
+}
+
+/** And what holds a foe, or wakes a friend (WP-2.222). */
+export function holdsOf(of: Build): Spell[] {
+  const quick = dexterityFactor(build(of).attributes.dexterity);
+  return holdsAt(of, manaOf(of)).map((s) => ({ ...s, cast: s.cast * quick, range: CASTING.range }));
 }
 
 /** And what makes a friend stronger (WP-2.219). */

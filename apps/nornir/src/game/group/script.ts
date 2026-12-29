@@ -21,14 +21,28 @@ import {
   CLASS_IDS,
   CLASSES,
   HEAL_IDS,
+  HOLD_IDS,
   LINE_STYLES,
   SHOT_IDS,
   spellName,
   SPELLS,
   STRENGTH_IDS,
 } from '../classes';
-import type { ClassId, LineStyleId, SpellId } from '../classes';
-import type { Action, Aim, Condition, For, Friend, Plan, Role, RoleList, Rule, Who } from './lists';
+import type { ClassId, Hold, LineStyleId, SpellId } from '../classes';
+import type {
+  Action,
+  Aim,
+  Condition,
+  Foe,
+  For,
+  Friend,
+  Plan,
+  Role,
+  RoleList,
+  Rule,
+  State,
+  Who,
+} from './lists';
 
 /** What a text may be at most: its characters, and the rules of one list. */
 export const SCRIPT = { length: 20_000, rules: 40, name: 60 } as const;
@@ -53,6 +67,12 @@ const plain = (s: string): string =>
     .trim();
 
 const ROLES: readonly Role[] = ['tank', 'damage', 'healer'];
+/** One of a role, as one speaks of a foe. */
+const ROLE_WORDS: Readonly<Record<Role, string>> = {
+  tank: 'tank',
+  damage: 'damage dealer',
+  healer: 'healer',
+};
 
 export const AIM_WORDS: Readonly<Record<Aim, string>> = {
   loose: 'a loose foe',
@@ -75,6 +95,7 @@ const FOR: Readonly<Record<For, string>> = { them: 'them', ...WHO };
 const DOES = {
   raise: 'raise them',
   secondWind: 'second wind',
+  breakFree: 'break free',
   care: 'care for the weakest',
   taunt: 'taunt',
   style: 'use a style',
@@ -88,6 +109,21 @@ const DOES = {
   strengthen: 'strengthen all',
 } as const;
 type Does = keyof typeof DOES;
+const HOLD: Readonly<Record<Hold, string>> = { sleep: 'sleep', root: 'root', stun: 'stun' };
+const FOES: Readonly<Record<Foe, string>> = {
+  spare: 'a spare foe',
+  mine: 'a foe on me',
+  casting: 'a casting foe',
+};
+const STATES: readonly State[] = [
+  'asleep',
+  'rooted',
+  'stunned',
+  'held',
+  'slowed',
+  'cursed',
+  'casting',
+];
 const CARE = { guard: 'guard', protect: 'protect', intercept: 'step in for' } as const;
 
 const SPELL_IDS: readonly SpellId[] = [
@@ -96,6 +132,7 @@ const SPELL_IDS: readonly SpellId[] = [
   ...SHOT_IDS,
   ...HEAL_IDS,
   ...STRENGTH_IDS,
+  ...HOLD_IDS,
   'giveHealth',
 ];
 const SPELL_BY_NAME = new Map(SPELL_IDS.map((id) => [plain(spellName(id)), id]));
@@ -145,6 +182,25 @@ function condition(words: string): Condition {
       of: whoIs(m[3]),
       count: m[1] === 'no foe is' ? 0 : Number(m[2] ?? 1),
     };
+  if ((m = is(/^(i am|.+ is)( not)? (asleep|rooted|stunned|held|slowed|cursed|casting)$/))) {
+    const who = m[1].replace(/ is$/, '');
+    const of =
+      who === 'i am'
+        ? 'me'
+        : who === 'my target'
+          ? 'target'
+          : who === 'a friend'
+            ? 'friend'
+            : whoIs(who);
+    const state = STATES.find((s) => s === m![3])!;
+    return { is: 'state', of, state, ...(m[2] ? { not: true } : {}) };
+  }
+  if ((m = is(/^my target is (?:an? )?(.+)$/))) {
+    const role = ROLES.find((r) => ROLE_WORDS[r] === m![1]);
+    if (role) return { is: 'kind', role };
+    const id = CLASS_IDS.find((c) => plain(CLASSES[c].name.one) === m![1]);
+    if (id) return { is: 'kind', class: id };
+  }
   throw new Unread(`“${words}” is nothing one can ask`);
 }
 
@@ -161,6 +217,11 @@ function action(words: string): Action {
       return id;
     });
     return { do: 'cast', spells, ...(on ? { on } : {}) };
+  }
+  if ((m = /^(sleep|root|stun) (a .+)$/.exec(words))) {
+    const foe = keyOf(FOES, m[2]);
+    if (!foe) throw new Unread(`“${m[2]}” is no foe: ${Object.values(FOES).join(', ')}`);
+    return { do: 'hold', hold: keyOf(HOLD, m[1])!, foe };
   }
   if ((m = /^(guard|protect|step in for) (.+)$/.exec(words))) {
     const on = whoIs(m[2]);
@@ -180,6 +241,7 @@ const names = (c: Condition): boolean =>
   c.is === 'hurt' ||
   c.is === 'fallen' ||
   (c.is === 'health' && c.of !== 'target') ||
+  (c.is === 'state' && c.of !== 'target' && !c.not) ||
   (c.is === 'beset' && c.count > 0);
 
 function rule(words: string, line: number): Rule {
@@ -316,6 +378,19 @@ function conditionText(c: Condition): string {
       return `my target is ${side(c.under)} ${c.m} m away`;
     case 'after':
       return `my target is after ${c.me ? 'me' : 'another'}`;
+    case 'state': {
+      const who =
+        c.of === 'me'
+          ? 'I am'
+          : c.of === 'target'
+            ? 'my target is'
+            : c.of === 'friend'
+              ? 'a friend is'
+              : `${WHO[c.of]} is`;
+      return `${who}${c.not ? ' not' : ''} ${c.state}`;
+    }
+    case 'kind':
+      return `my target is a ${'role' in c ? ROLE_WORDS[c.role] : CLASSES[c.class].name.one}`;
     case 'beset': {
       const foes = c.count === 0 ? 'no foe is' : c.count === 1 ? 'a foe is' : `${c.count} foes are`;
       return `${foes} on ${WHO[c.of]}`;
@@ -331,6 +406,8 @@ export function actionText(a: Action): string {
     }
     case 'keep':
       return `${CARE[a.care]} ${FRIENDS[a.on]}`;
+    case 'hold':
+      return `${HOLD[a.hold]} ${FOES[a.foe]}`;
     case 'use':
       return `use ${styleName(a.style).toLowerCase()}`;
     default:
@@ -358,12 +435,21 @@ export const SCRIPT_WORDS = {
     'my target is after another',
     'a foe is on the healer',
     'no foe is on me',
+    'I am held',
+    'a friend is asleep',
+    'my target is casting',
+    'my target is not slowed',
+    'my target is a healer',
   ],
   do: [
     'cast great heal or heal on them',
     'guard the healer',
     'protect the healer',
     'step in for the healer',
+    'sleep a spare foe',
+    'root a foe on me',
+    'stun a casting foe',
+    'cast wake on them',
     ...Object.values(DOES),
   ],
 } as const;

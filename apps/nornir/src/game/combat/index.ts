@@ -32,6 +32,7 @@ export type { Cast } from './casting';
 export { CHARM_SLOTS, charmOffered, charmUntil } from './charms';
 export type { CharmSlot } from './charms';
 export { wanting } from './strengths';
+export { isCharm } from './charms';
 export type { Wanting } from './strengths';
 export type {
   CastEnd,
@@ -39,6 +40,7 @@ export type {
   CombatAction,
   CombatEvent,
   HeldHow,
+  HoldEnd,
   HeldStyle,
   MissReason,
   Refusal,
