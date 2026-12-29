@@ -1139,13 +1139,17 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   };
   Object.assign(gpu.tally, new GpuTally());
   const streamsKept = STREAMS_KEPT * (sw.alignWorkers ?? alignPoolSize());
+  /**
+   * A phone's budget (`buildWorkers`): no room for several compilations at once, nor for the exact
+   * kernels once the world is made. Elsewhere they stay: the towns by the water read the finest one
+   * again as soon as the world is open, and to compile it anew takes some 25 s on Direct3D.
+   */
+  const short = (sw.alignWorkers ?? alignPoolSize()) <= 2;
   /** The large kernels start to compile now, long before the ground is read. */
   const warm = (fresh: boolean): void => {
     const { radius, reliefScale } = params;
     const size = { n: globalN, radius, reliefScale, geologyN: resolution };
-    // A phone's budget (`buildWorkers`) has no room for three compilations at once.
-    const inTurn = (sw.alignWorkers ?? alignPoolSize()) <= 2;
-    if (sw.water) warmTileKernels(gpu, size, { fresh, inTurn }, tileTuningOff(sw.tileOff));
+    if (sw.water) warmTileKernels(gpu, size, { fresh, inTurn: short }, tileTuningOff(sw.tileOff));
   };
   warm(false);
   step('reading');
@@ -1171,7 +1175,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       planning(0, 0),
       false,
     );
-    releaseExact(gpu);
+    if (short) releaseExact(gpu);
     pairTrails(graphWorld.graph, terrain, restored);
     if (cancelled()) return null;
     phaseDone(0, "loaded from the browser's world cache");
@@ -1376,7 +1380,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   if (!cancelled()) phaseDone(1, `${global.finish.rivers.count} rivers`);
   const peaks0 = performance.now();
   await peaksOnTiles(map.graph, terrain.synth, params.radius, terrain.tops ?? undefined);
-  releaseExact(gpu);
+  if (short) releaseExact(gpu);
   laps.push({
     stage: `named peaks on the tiles (${relief.peaks.length})`,
     ms: performance.now() - peaks0,

@@ -2377,7 +2377,8 @@ async function main(): Promise<void> {
         );
       }
       // Under the cover, while the paths of the place are laid, the character stands (WP-2.174b).
-      if (walk.waiting(walker, now / 1000) || engine.trailFollower?.covered) {
+      const covered = engine.trailFollower?.covered ?? false;
+      if (walk.waiting(walker, now / 1000, covered) || covered) {
         walkSteps.reset();
         walkedTime = 0;
         hero.snap();

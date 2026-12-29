@@ -18,6 +18,7 @@
  * roads are laid first), `AT` (`name:lat,lon[,heading]` in degrees, more behind `;`), `MAP` (s the
  * map stays open on the place before the click, 0), `FRAMES` (the most a place gets, 6000), `STILL`
  * (frames without a change that end it, 300), `NEAR` (300 m), `FPS` (30, the most), `CHECKS=0` leaves the places' checks out,
+ * `KERNELS=1` lists every pipeline the device was asked for, before the opening and at each place,
  * `OUT` a JSON of the counts, `PROFILE=1` the main thread's time by the engine's functions.
  */
 import { IDBFactory } from 'fake-indexeddb';
@@ -46,6 +47,7 @@ import type { Alignments } from '../src/world/networks/alignments';
 import { NETWORK } from '../src/world/networks/link';
 import { openWorld } from '../src/world/open/openWorld';
 import type { OpenedWorld } from '../src/world/open/openWorld';
+import { GpuWatch } from '../src/world/gpu/gpuWatch';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { WorldQuery } from '../src/world/query';
 import { WeatherGrid } from '../src/world/weather/grid';
@@ -141,9 +143,26 @@ async function cached(gpu: NonNullable<Awaited<ReturnType<typeof testGpu>>>, sto
 
 it('walks here', async () => {
   const gpu = (await testGpu())!;
+  const watch = new GpuWatch(gpu.device, { scoped: false });
+  let listed = 0;
+  const pipelines = (when: string): void => {
+    if (env.KERNELS !== '1') return;
+    const made = watch.made.slice(listed);
+    listed = watch.made.length;
+    const of = (sync: boolean) => made.filter((c) => c.sync === sync);
+    console.log(
+      [
+        `pipelines ${when}: ${of(true).length} sync, ${of(false).length} async`,
+        ...made.map(
+          (c) => `  ${c.sync ? 'sync ' : 'async'} ${c.ms.toFixed(0).padStart(6)} ms ${c.name}`,
+        ),
+      ].join('\n'),
+    );
+  };
   await nodeWorkers();
   const store = new WorldStore(new IDBFactory());
   const params = await cached(gpu, store);
+  listed = watch.made.length;
   const R = params.radius;
   const { renderer } = await headlessRenderer(gpu.device, 320, 192);
   const grid = new CubeGrid(COARSE_RESOLUTION);
@@ -155,13 +174,15 @@ it('walks here', async () => {
   view.camera.aspect = 1.78;
   if (env.DRAW !== '1') (view as Any).draw = () => {};
   view.volumetrics.skipWarmUp();
+  // As the engine has them: compiled beside the page, the terrain's during the build.
+  view.shadows.besides = true;
   let follower: TrailFollower | null = null;
   /** The time by the frames (ms). */
   let clock = 0;
   let cover: string | null = null;
   const worldgen = new WorldgenClient();
   const switches = { alignWorkers: env.WORKERS ? Number(env.WORKERS) : null };
-  const world = (await openWorld({
+  const opening = openWorld({
     params,
     resolution: COARSE_RESOLUTION,
     globalResolution: DEFAULT_GLOBAL_RESOLUTION,
@@ -186,7 +207,12 @@ it('walks here', async () => {
         cover: (line) => (cover = line),
       });
     },
-  })) as OpenedWorld;
+  });
+  const { radius, reliefScale } = params;
+  view.terrain.warm(gpu, { n: DEFAULT_GLOBAL_RESOLUTION, radius, reliefScale, forms: false });
+  const world = (await opening) as OpenedWorld;
+  pipelines('before the opening');
+  watch.opened();
   console.log(`opened; ${world.paths!.count - world.paths!.done} paths and tracks to lay`);
 
   // ---- Who asks for what
@@ -480,6 +506,7 @@ it('walks here', async () => {
         `  settlements' ground taken in ${c.adopted}; obstacles forgotten ${c.cleared} times; paths and tracks laid ${report.laid}`,
       ].join('\n'),
     );
+    pipelines(`at ${place.name}`);
     if (env.OUT) writeFileSync(env.OUT, JSON.stringify(reports, null, 1));
   }
   world.paths!.dispose();

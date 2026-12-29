@@ -943,7 +943,9 @@ export class GroundCoverLayer {
         outAlbedo.element(k).assign(vec4(g.albedo, 1));
         outNormal.element(k).assign(vec4(g.normal, 0));
       });
-    })().compute(ROOT_CAP, [64]);
+    })()
+      .compute(ROOT_CAP, [64])
+      .setName('coverRoots');
   }
 
   /** Builds and draws the cover around `eye`. Call once per frame after the terrain. */

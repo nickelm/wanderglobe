@@ -717,16 +717,16 @@ describe('the stages before the rivers', () => {
   it('compile their kernels exact', () => {
     for (const file of ['detailStage.ts', 'upsample.ts', 'erosion.ts', 'landformMasks.ts']) {
       const text = read(file);
-      expect(text, file).toContain('exactKernel(');
+      expect(text, file).toMatch(/exactKernel(Soon)?\(/);
       expect(text, file).not.toMatch(/\.kernel(Soon)?\(|createComputePipeline/);
     }
     // The tile synthesizer: the bare ground is exact but where a comparison asks otherwise.
     // The two that are compiled ahead without it are the drawing kernel's text (no bare level).
-    expect(read('tileSynth.ts').match(/gpu\.kernel(Soon)?\(.*/g)).toEqual([
-      'gpu.kernelSoon(tileKernelText(shape, null)),',
-      'gpu.kernel(text);',
-      'gpu.kernelSoon(this.text);',
-      'gpu.kernel(code) : await exactKernelSoon(gpu, code);',
+    expect(read('tileSynth.ts').match(/gpu\.kernel(Soon)?\([^\n;]*/g)).toEqual([
+      "gpu.kernelSoon(tileKernelText(shape, null), 'main', DATA_TILES),",
+      "gpu.kernel(text, 'main', DATA_TILES)",
+      "gpu.kernelSoon(this.text, 'main', DATA_TILES)",
+      'gpu.kernel(code)',
     ]);
   });
 });

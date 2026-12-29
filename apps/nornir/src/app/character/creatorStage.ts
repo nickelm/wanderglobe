@@ -99,6 +99,8 @@ export class CreatorStage {
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   /** Frames drawn, for the tools. */
   frames = 0;
+  /** Told once the GPU has finished the first frame with the figure in it (`seen`). */
+  private onSeen: (() => void) | null = null;
 
   /** A stage on `canvas`; on `device` where the page has one already. */
   static async create(canvas: HTMLCanvasElement, device?: GPUDevice): Promise<CreatorStage> {
@@ -110,12 +112,13 @@ export class CreatorStage {
     const renderer = new WebGPURenderer({ canvas, device, antialias: true });
     await renderer.init();
     if (!isOnWebGpuBackend(renderer)) throw new Error('WebGPU is not available here.');
-    return new CreatorStage(canvas, renderer);
+    return new CreatorStage(canvas, renderer, device);
   }
 
   private constructor(
     readonly canvas: HTMLCanvasElement,
     readonly renderer: WebGPURenderer,
+    private readonly device: GPUDevice,
   ) {
     const { scene, key, rim } = this;
     renderer.toneMapping = AgXToneMapping;
@@ -174,6 +177,14 @@ export class CreatorStage {
     await figure.ready;
     this.waits = false;
     this.settled = false;
+  }
+
+  /**
+   * Resolves once the character is on the screen: the GPU has finished a frame drawn with it. Over
+   * a world the GPU may be at that world's work for long after the figure's files are there.
+   */
+  seen(): Promise<void> {
+    return new Promise((resolve) => (this.onSeen = resolve));
   }
 
   get ready(): boolean {
@@ -405,6 +416,10 @@ export class CreatorStage {
     this.follow(dt);
     this.renderer.render(this.scene, camera);
     this.frames++;
+    const { onSeen } = this;
+    if (!onSeen || !this.ready) return;
+    this.onSeen = null;
+    void this.device.queue.onSubmittedWorkDone().then(onSeen, onSeen);
   }
 
   private gesture(dt: number): void {

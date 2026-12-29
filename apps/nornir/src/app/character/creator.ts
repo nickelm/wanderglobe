@@ -40,6 +40,9 @@ import {
 import { RETRY } from './fetches';
 import { fetchAhead } from './figure';
 
+/** The status until the GPU has finished the first frame with the figure (`CreatorStage.seen`). */
+const DRAWING = 'The character is being drawn …';
+
 export interface CreatorOptions {
   /** Whom to start from. */
   character: PlayerCharacter;
@@ -277,7 +280,10 @@ class Creator {
 
   /** The preview and the asset table; without them the controls work all the same. */
   private async load(device?: GPUDevice): Promise<void> {
-    if (this.stage?.ready) return this.say('');
+    if (this.stage?.ready) {
+      if (this.status.textContent !== DRAWING) this.say('');
+      return;
+    }
     this.say('The character is being fetched …');
     try {
       const fetched = loadCharacterAssets();
@@ -293,7 +299,11 @@ class Creator {
       this.changed();
       await stage.setAssets(assets, this.state.character);
       stage.show(this.state.character);
-      this.say('');
+      this.say(DRAWING);
+      // Not awaited: a creator closed meanwhile draws no more.
+      void stage.seen().then(() => {
+        if (this.status.textContent === DRAWING) this.say('');
+      });
     } catch (e) {
       console.error('The character creator has no preview', e);
       if (!this.stage)

@@ -26,6 +26,7 @@ import {
   SHADOW_TILE_LEVELS,
   TerrainShadow,
 } from '../../src/render/world/lighting/terrainShadow';
+import { GpuWatch } from '../../src/world/gpu/gpuWatch';
 import { testGpu } from './device';
 import { headlessRenderer } from './renderer';
 
@@ -439,6 +440,27 @@ describe.skipIf(!gpu)('terrain shadows (TSL compute on Dawn)', () => {
     // (They went out in the frame of the crossing: a difference of 1, 0.27 on average.)
     expect(worst).toBeLessThan(0.05);
     expect(worstMean).toBeLessThan(0.005);
+    expect(gpu!.errors).toEqual([]);
+    shadow.dispose();
+    head.dispose();
+  }, 240_000);
+
+  it('bakes the same with its kernels compiled beside the page, and holds nothing up', async () => {
+    const head = await headlessRenderer(gpu!.device, 64, 64);
+    const watch = new GpuWatch(gpu!.device, { scoped: false });
+    const sun = sunAt(6 * DEG);
+    const eye = center.clone().scale(R + 1000);
+    const shadow = new TerrainShadow(uniform(new Vector3()), R);
+    shadow.setHeights(globalHeights(), N);
+    shadow.besides = true;
+    for (let f = 0; f < 5000 && shadow.stats.bakes < 3; f++) {
+      shadow.update(head.renderer, eye, sun, 1 / 60);
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    expect(shadow.stats.bakes).toBe(3);
+    expect(shadow.stats.passes).toBe(3 * PASSES_PER_GRID);
+    expect(watch.made.filter((c) => c.sync).map((c) => c.name)).toEqual([]);
+    expect(watch.made.length).toBeGreaterThan(0);
     expect(gpu!.errors).toEqual([]);
     shadow.dispose();
     head.dispose();

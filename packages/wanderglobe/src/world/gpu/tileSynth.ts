@@ -104,7 +104,7 @@ import { landformStampsWgsl, stampsRise } from './landformStamps';
 import { exactKernel, exactKernelSoon, prepareExact } from './exact/exactKernel';
 import type { BigForms } from '../forms/bigForms';
 import { FORM_SHAPE } from '../forms/formShape';
-import { raiseForms } from './tileForms';
+import { formsKernel, raiseForms } from './tileForms';
 import { exactFloats } from './exact/exactF32';
 import { directionToCubeFace } from '../../core/coords';
 import type { CubeFaceUv } from '../../core/coords';
@@ -2705,8 +2705,9 @@ ${
  * Has the kernels compiled that a build of a world of this size will ask for, beside its first
  * stages: on some drivers each takes many seconds (D-565). They hang on nothing of the world
  * (`tileKernelText`), and a wrong guess costs no more than the stage's own wait. `fresh`: a new
- * world, which reads the bare ground at level 6 too; a stored one reads level 3 alone. `inTurn`
- * compiles one after another, where memory is short.
+ * world reads the bare ground at level 6 first; a stored one reads it once it is open, for the
+ * plans of its towns by the water (`freeboard`). `inTurn` compiles one after another, where memory
+ * is short, and leaves that last one to who needs it.
  */
 export function warmTileKernels(
   gpu: GpuContext,
@@ -2723,21 +2724,26 @@ export function warmTileKernels(
     basins: true,
   };
   const bare = (level: number) => (): Promise<unknown> =>
-    exactKernelSoon(gpu, tileKernelText(shape, { spacing: sampleSpacing(level, world.radius) }));
-  const wanted = [
-    ...(fresh ? [bare(MAX_BAKED_LEVEL)] : []),
-    bare(DRAWN_GROUND.level),
-    () => gpu.kernelSoon(tileKernelText(shape, null)),
-  ];
-  let last: Promise<unknown> = Promise.resolve();
-  for (const make of wanted) {
-    // A kernel that is refused fails the stage that needs it.
-    const made = (inTurn ? last.then(make) : make()).catch(() => undefined);
-    last = made;
-  }
+    exactKernelSoon(
+      gpu,
+      tileKernelText(shape, { spacing: sampleSpacing(level, world.radius) }),
+      `the bare ground, level ${level}`,
+    );
+  const finest = bare(MAX_BAKED_LEVEL);
+  gpu.ahead(
+    [
+      ...(fresh ? [finest] : []),
+      bare(DRAWN_GROUND.level),
+      () => gpu.kernelSoon(tileKernelText(shape, null), 'main', DATA_TILES),
+      ...(fresh || inTurn ? [] : [finest]),
+    ],
+    inTurn ? 1 : undefined,
+  );
 }
 
 const SAMPLES = TILE_STRIDE * TILE_STRIDE;
+/** The drawing kernel's name in the GPU's messages. */
+const DATA_TILES = 'the data tiles';
 /** Words of the kernel's `Tile`. */
 const TILE_WORDS = 14;
 
@@ -2751,7 +2757,7 @@ export function sampleSpacing(level: number, radius: number): number {
 
 export class TileSynthesizer {
   readonly tuning: typeof TILE_SYNTH_TUNING;
-  /** Compiles the drawing kernel, once: at first use where a water plan is still to come. */
+  /** The drawing kernel; compiled on the spot where nobody waited for `ready`. */
   readonly drawing: () => GPUComputePipeline;
   /** This world's own numbers in the kernels but its rock record, which its seed makes (tools). */
   readonly own: string;
@@ -2767,7 +2773,7 @@ export class TileSynthesizer {
   private index: RiverIndex;
   private water: TileWater | null;
   /** The big forms its tiles carry (WP-2.155); none until `setForms`. */
-  private forms: BigForms | null = null;
+  private forms: { forms: BigForms; kernel: GPUComputePipeline } | null = null;
   private readonly planned: boolean;
   private readonly pools: boolean;
   private readonly perm: GPUBuffer;
@@ -2940,13 +2946,12 @@ export class TileSynthesizer {
     // The kernels' text holds nothing of this one world: its own numbers are in `perm`.
     this.source = (bare) => tileKernelText(shape, bare);
     const text = (this.text = this.source(null));
-    this.drawing = () => gpu.kernel(text);
-    if (water !== 'planned') this.drawing();
+    this.drawing = () => gpu.kernel(text, 'main', DATA_TILES);
   }
 
   /** Compiles the drawing kernel beside everything else; resolves once `drawing` takes no time. */
   async ready(): Promise<void> {
-    await this.gpu.kernelSoon(this.text);
+    await this.gpu.kernelSoon(this.text, 'main', DATA_TILES);
   }
 
   /** The landform masks read back, two words per global cell (tools; landformMasks.ts). */
@@ -3172,7 +3177,9 @@ export class TileSynthesizer {
       const all = keys.flatMap((k, i) => (k.level === at ? [i] : []));
       const code = this.bareWgsl(level);
       const asked = performance.now();
-      const kernel = inexact ? gpu.kernel(code) : await exactKernelSoon(gpu, code);
+      const kernel = inexact
+        ? gpu.kernel(code)
+        : await exactKernelSoon(gpu, code, `the bare ground, level ${level}`);
       gpu.tally.waitedMs += performance.now() - asked;
       for (let first = 0; first < all.length; first += most) {
         const at = all.slice(first, first + most);
@@ -3264,13 +3271,12 @@ export class TileSynthesizer {
   /** The big forms (WP-2.155) that every data tile made from now on carries; null for none. */
   async setForms(forms: BigForms | null): Promise<void> {
     const some = forms && forms.forms.length > 0 ? forms : null;
-    if (some) await prepareExact(this.grid.gpu);
-    this.forms = some;
+    this.forms = some && { forms: some, kernel: await formsKernel(this.grid.gpu) };
   }
 
   /** The big forms the tiles carry, if any. */
   get bigForms(): BigForms | null {
-    return this.forms;
+    return this.forms?.forms ?? null;
   }
 
   /**
@@ -3471,7 +3477,7 @@ export class TileSynthesizer {
     );
     gpu.flush();
     for (const b of [tilesBuf, segBuf]) b.destroy();
-    if (this.forms && !dry) raiseForms(gpu, this.forms, keys, out);
+    if (this.forms && !dry) raiseForms(gpu, this.forms.kernel, this.forms.forms, keys, out);
     return out;
   }
 
@@ -3494,7 +3500,7 @@ export class TileSynthesizer {
         if (h < lo) lo = h;
         if (h > hi) hi = h;
       }
-      const forms = key.level === MAX_BAKED_LEVEL ? this.forms?.forTile(key) : null;
+      const forms = key.level === MAX_BAKED_LEVEL ? this.forms?.forms.forTile(key) : null;
       // What is drawn stands over the samples there: caps by their relief, tiers and crests.
       if (forms) hi += FORM_SHAPE.coarseCap + 45;
       return {

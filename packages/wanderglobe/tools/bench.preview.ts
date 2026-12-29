@@ -29,13 +29,13 @@ it('benchmark global grid', async () => {
   for (const n of sizes) {
     const g = new GlobalGrid(gpu, n);
     t0 = performance.now();
-    runDetailStage(
+    await runDetailStage(
       g,
       { n: T, height: world.maps.height, uplift: world.maps.uplift },
       P.seed,
       P.reliefScale,
     );
-    upsampleMap(g, T, world.maps.precipitation, 'precipitation');
+    await upsampleMap(g, T, world.maps.precipitation, 'precipitation');
     await gpu.finish();
     const detail = performance.now() - t0;
     t0 = performance.now();

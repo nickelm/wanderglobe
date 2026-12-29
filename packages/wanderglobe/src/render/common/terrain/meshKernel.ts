@@ -17,7 +17,7 @@ import { GROUND_BITS_WGSL } from '../../../world/groundBits';
 import type { Zones } from '../../../world/zones';
 import { NO_ZONE, ZONE_TUNING } from '../../../world/zones';
 import type { GpuContext } from '../../../world/gpu/gpuContext';
-import { WORKGROUP_SIZE } from '../../../world/gpu/gpuContext';
+import { LazyKernel, WORKGROUP_SIZE } from '../../../world/gpu/gpuContext';
 import { FACE_WGSL } from '../../../world/gpu/gridWgsl';
 import { NO_LAKE, STRATA_WGSL, TILE_SAMPLE_DIR_WGSL } from '../../../world/gpu/tileSynth';
 import { PAGE_EDGE, PAGE_SEGMENTS } from '../../../world/gpu/tilePages';
@@ -305,9 +305,24 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 `;
 }
 
+const meshKernel = (
+  gpu: GpuContext,
+  o: { radius: number; reliefScale: number; zones: number | null; cut?: boolean },
+): LazyKernel =>
+  new LazyKernel(
+    gpu,
+    kernelWgsl(o.radius, o.reliefScale, o.zones ?? 1, o.zones !== null, o.cut === true),
+    'the coarse terrain tiles',
+  );
+
+/** The mesh kernel compiled ahead (`GpuContext.ahead`); `zones`: the zone map's cells a face. */
+export const meshKernelAhead =
+  (gpu: GpuContext, o: Parameters<typeof meshKernel>[1]) => (): Promise<unknown> =>
+    meshKernel(gpu, o).ready();
+
 /** Writes tile meshes' data buffers from pages. One per world. */
 export class TileMeshKernel {
-  private readonly pipeline: GPUComputePipeline;
+  private readonly kernel: LazyKernel;
   private readonly job: GPUBuffer;
   private readonly palette: GPUBuffer;
   private readonly zoneCells: GPUBuffer;
@@ -327,9 +342,7 @@ export class TileMeshKernel {
     const z = opts.zones ?? null;
     if (z && TILE_TEXELS * 2 ** MAX_TILE_LEVEL * z.n >= 2 ** 32)
       throw new RangeError(`Zone cells of ${z.n} per face edge overflow the kernel's integers`);
-    this.pipeline = gpu.kernel(
-      kernelWgsl(opts.radius, opts.reliefScale, z?.n ?? 1, z !== null, opts.cut === true),
-    );
+    this.kernel = meshKernel(gpu, { ...opts, zones: z?.n ?? null });
     this.job = gpu.storage(32, 'tiles.meshJob');
     this.palette = gpu.storageFrom(landColorTable(), 'tiles.palette');
     if (z) {
@@ -376,7 +389,7 @@ export class TileMeshKernel {
       new Int32Array([t.face, t.level, t.x, t.y, page, parentPage, outBase, 0]),
     );
     this.gpu.dispatch(
-      this.pipeline,
+      this.kernel.pipeline,
       [
         this.pool.buffer,
         this.job,
@@ -389,6 +402,11 @@ export class TileMeshKernel {
       [Math.ceil(TILE_VERTEX_COUNT / WORKGROUP_SIZE), 1, 1],
     );
     this.gpu.flush();
+  }
+
+  /** Resolves once the kernel is compiled; a page waits for it before it builds the first mesh. */
+  ready(): Promise<void> {
+    return this.kernel.ready();
   }
 
   dispose(): void {

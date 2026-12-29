@@ -23,6 +23,9 @@ fn linearId(gid: vec3u, nwg: vec3u) -> u32 {
 
 export type Binding = GPUBuffer | { buffer: GPUBuffer; offset?: number; size?: number };
 
+/** Kernels compiled together ahead of their use (`GpuContext.ahead`). */
+const AHEAD_AT_ONCE = 3;
+
 /** What a build asked of its largest kernels, for its report (`kernelLine`). */
 export class GpuTally {
   /** Those compiled beside its stages (`GpuContext.kernelSoon`), and the longest any took (ms). */
@@ -81,13 +84,21 @@ export class GpuContext {
       throw new Error(`${what}: the GPU failed. ${this.failures.slice(since).join(' | ')}`);
   }
 
-  /** Compiles (once per source) a compute pipeline with an auto layout. */
-  kernel(code: string, entryPoint = 'main'): GPUComputePipeline {
+  /**
+   * Compiles (once per source) a compute pipeline with an auto layout, and holds the browser's GPU
+   * process while it does: nothing of the page is drawn meanwhile. A page asks for its kernels by
+   * `kernelSoon`, which makes this one a look into the cache; tests and tools need not.
+   */
+  kernel(code: string, entryPoint = 'main', label?: string): GPUComputePipeline {
     const key = `${entryPoint}\n${code}`;
     let p = this.pipelines.get(key);
     if (!p) {
-      const module = this.device.createShaderModule({ code });
-      p = this.device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint } });
+      const module = this.device.createShaderModule({ code, label });
+      p = this.device.createComputePipeline({
+        label,
+        layout: 'auto',
+        compute: { module, entryPoint },
+      });
       this.pipelines.set(key, p);
     }
     return p;
@@ -103,16 +114,16 @@ export class GpuContext {
    * work, so that a stage may ask for its kernel long before it needs it. Rejects where the kernel
    * is refused.
    */
-  kernelSoon(code: string, entryPoint = 'main'): Promise<GPUComputePipeline> {
+  kernelSoon(code: string, entryPoint = 'main', label?: string): Promise<GPUComputePipeline> {
     const key = `${entryPoint}\n${code}`;
     const made = this.pipelines.get(key);
     if (made) return Promise.resolve(made);
     let p = this.soon.get(key);
     if (!p) {
       const t0 = performance.now();
-      const module = this.device.createShaderModule({ code });
+      const module = this.device.createShaderModule({ code, label });
       p = this.device
-        .createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint } })
+        .createComputePipelineAsync({ label, layout: 'auto', compute: { module, entryPoint } })
         .then((pipeline) => {
           this.tally.kernels++;
           this.tally.compileMs = Math.max(this.tally.compileMs, performance.now() - t0);
@@ -125,6 +136,31 @@ export class GpuContext {
       this.soon.set(key, p);
     }
     return p;
+  }
+
+  private readonly queue: (() => Promise<unknown>)[] = [];
+  private under = 0;
+
+  /**
+   * Compiles kernels nobody waits for yet, in this order and at most `atOnce` together: each takes
+   * a thread and much memory. A stage that needs one meanwhile asks for it by itself and is not held
+   * up by the queue. A kernel that is refused fails whoever needs it, not this.
+   */
+  ahead(kernels: readonly (() => Promise<unknown>)[], atOnce = AHEAD_AT_ONCE): void {
+    this.queue.push(...kernels);
+    const next = (): void => {
+      while (this.under < atOnce && this.queue.length > 0) {
+        this.under++;
+        const make = this.queue.shift()!;
+        void make()
+          .catch(() => undefined)
+          .finally(() => {
+            this.under--;
+            next();
+          });
+      }
+    };
+    next();
   }
 
   /** Drops a kernel from the cache; it goes when nothing else holds it. */
@@ -280,6 +316,28 @@ export class GpuContext {
       staging.unmap();
       staging.destroy();
     }
+  }
+}
+
+/**
+ * A kernel its owner compiles beside everything else before the first dispatch (`ready`). Where
+ * nobody waited for it, as in a test, `pipeline` compiles it on the spot.
+ */
+export class LazyKernel {
+  private made: GPUComputePipeline | null = null;
+
+  constructor(
+    private readonly gpu: GpuContext,
+    private readonly code: string,
+    private readonly label: string,
+  ) {}
+
+  get pipeline(): GPUComputePipeline {
+    return (this.made ??= this.gpu.kernel(this.code, 'main', this.label));
+  }
+
+  async ready(): Promise<void> {
+    this.made ??= await this.gpu.kernelSoon(this.code, 'main', this.label);
   }
 }
 

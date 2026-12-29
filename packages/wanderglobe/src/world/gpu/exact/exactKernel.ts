@@ -56,7 +56,10 @@ export async function prepareExact(gpu: GpuContext, force?: ExactMode): Promise<
   return (await p).mode;
 }
 
-/** Lets the exact kernels go once a world is made; the next world compiles them again. */
+/**
+ * Lets the exact kernels go once a world is made, where memory is short (a phone); whoever needs one
+ * after that compiles it again, and so does the next world.
+ */
 export function releaseExact(gpu: GpuContext): void {
   const state = ready.get(gpu);
   if (!state) return;
@@ -80,14 +83,19 @@ function textFor(state: ExactState, code: string, entry: string): ExactText {
 }
 
 /** Compiles (once per source) the exact form of a kernel; `prepareExact` must have resolved. */
-export function exactKernel(gpu: GpuContext, code: string, entry = 'main'): GPUComputePipeline {
+export function exactKernel(
+  gpu: GpuContext,
+  code: string,
+  label?: string,
+  entry = 'main',
+): GPUComputePipeline {
   const state = ready.get(gpu);
   if (!state) throw new Error('prepareExact comes before the first exact kernel');
   const key = `${entry}\n${code}`;
   const p = state.kernels.get(key);
   if (p) return p;
   const source = textFor(state, code, entry);
-  return keep(gpu, state, key, gpu.kernel(source.code, entry), source);
+  return keep(gpu, state, key, gpu.kernel(source.code, entry, label), source);
 }
 
 /**
@@ -97,6 +105,7 @@ export function exactKernel(gpu: GpuContext, code: string, entry = 'main'): GPUC
 export async function exactKernelSoon(
   gpu: GpuContext,
   code: string,
+  label?: string,
   entry = 'main',
 ): Promise<GPUComputePipeline> {
   await prepareExact(gpu);
@@ -105,7 +114,7 @@ export async function exactKernelSoon(
   const p = state.kernels.get(key);
   if (p) return p;
   const source = textFor(state, code, entry);
-  return keep(gpu, state, key, await gpu.kernelSoon(source.code, entry), source);
+  return keep(gpu, state, key, await gpu.kernelSoon(source.code, entry, label), source);
 }
 
 function keep(

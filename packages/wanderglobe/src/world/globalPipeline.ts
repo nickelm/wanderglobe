@@ -26,6 +26,7 @@ import { runErosion } from './gpu/erosion';
 import type { ErosionOptions } from './gpu/erosion';
 import { GlobalGrid } from './gpu/globalGrid';
 import { prepareExact } from './gpu/exact/exactKernel';
+import { landformMaskKernels } from './gpu/landformMasks';
 import type { GpuContext } from './gpu/gpuContext';
 import { upsampleMap } from './gpu/upsample';
 import type { PlanetParams } from './params';
@@ -111,7 +112,7 @@ export async function buildGlobalWorld(
       check();
     }
     opts.onProgress?.('detail', 0);
-    runDetailStage(
+    await runDetailStage(
       grid,
       {
         n: T,
@@ -133,14 +134,14 @@ export async function buildGlobalWorld(
       seaLevel[c] =
         m.temperature[c]! + (LAPSE_RATE * Math.max(0, m.height[c]!)) / params.reliefScale;
     }
-    upsampleMap(grid, T, m.precipitation, 'precipitation');
-    upsampleMap(grid, T, m.runoff, 'runoff');
-    upsampleMap(grid, T, seaLevel, 'seaLevelTemperature');
-    upsampleMap(grid, T, m.temperatureRange, 'temperatureRange');
+    await upsampleMap(grid, T, m.precipitation, 'precipitation');
+    await upsampleMap(grid, T, m.runoff, 'runoff');
+    await upsampleMap(grid, T, seaLevel, 'seaLevelTemperature');
+    await upsampleMap(grid, T, m.temperatureRange, 'temperatureRange');
     // Erodibility from the lithology byte where there is no geology; worlds stored before it
     // erode uniformly.
     if (!rock && m.lithology)
-      upsampleMap(grid, T, erodibilityField(new CubeGrid(T), m.lithology), 'erodibility');
+      await upsampleMap(grid, T, erodibilityField(new CubeGrid(T), m.lithology), 'erodibility');
     await gpu.finish();
     lap('detail + upsample');
     check();
@@ -207,6 +208,7 @@ export async function buildGlobalWorld(
     check();
     opts.onProgress?.('done', 1);
     releaseUnused(grid);
+    await landformMaskKernels(grid);
     return { n, grid, height, uplift, finish, geology, timings };
   } catch (err) {
     grid.dispose();
@@ -245,6 +247,7 @@ export async function restoreGlobalWorld(
   const grid = new GlobalGrid(gpu, stored.n);
   grid.upload('height', stored.height);
   grid.upload('uplift', stored.uplift);
+  await landformMaskKernels(grid);
   return {
     n: stored.n,
     grid,
