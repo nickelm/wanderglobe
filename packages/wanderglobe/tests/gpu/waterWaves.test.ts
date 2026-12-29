@@ -244,7 +244,7 @@ describe.skipIf(!gpu)('waves, ripples and the mirror (TSL on Dawn)', () => {
         ),
         vec3(
           swellSlopeNode(st, float(23) as F, float(0.01) as F)
-            .mul(5)
+            .xy.mul(5)
             .add(0.5),
           0,
         ),

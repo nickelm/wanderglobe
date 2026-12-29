@@ -6,11 +6,12 @@
  * the cameras and the tests, and in TSL for the sheet's material.
  */
 import type { Node } from 'three/webgpu';
-import { cos, float, sin, smoothstep, vec2 } from 'three/tsl';
+import { cos, float, sin, smoothstep, vec3 } from 'three/tsl';
 import { SHEET } from './sheetMesh';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
+type V3 = Node<'vec3'>;
 
 /** A long wave: its heading (whole waves per period along s and t) and its height (m) in calm air. */
 export interface Swell {
@@ -19,13 +20,13 @@ export interface Swell {
   phase: number;
 }
 
-/** 187, 152, 118, 82 and 62 m long. */
+/** 143, 114, 96, 86 and 73 m long, their crests nearly side by side. */
 export const SWELLS: readonly Swell[] = [
-  { n: [20, 9], height: 0.3, phase: 0.4 },
-  { n: [25, 10], height: 0.22, phase: 2.1 },
-  { n: [29, 19], height: 0.16, phase: 4.4 },
-  { n: [48, 14], height: 0.09, phase: 1.3 },
-  { n: [55, 36], height: 0.06, phase: 5.2 },
+  { n: [26, 12], height: 0.16, phase: 0.4 },
+  { n: [33, 14], height: 0.24, phase: 2.1 },
+  { n: [38, 19], height: 0.24, phase: 4.4 },
+  { n: [44, 18], height: 0.16, phase: 1.3 },
+  { n: [50, 25], height: 0.08, phase: 5.2 },
 ];
 export const SWELL_HEIGHT = SWELLS.reduce((a, w) => a + w.height, 0);
 
@@ -43,6 +44,12 @@ export const SWELL = {
   shore: [40, 170] as const,
   /** Distances from the eye, in a wave's own lengths, over which its height gives way to shading. */
   near: [3.5, 6] as const,
+  /**
+   * The brushwork hides slopes as long as these, so the light takes them for so much steeper, and
+   * crests are painted lighter and troughs darker by so much at strength 1 and at most.
+   */
+  leans: 2.4,
+  tone: [0.3, 0.6] as const,
 };
 
 const GRAVITY = 9.81;
@@ -126,20 +133,22 @@ export function swellAtNode(st: V2, clock: F, distance: F): F {
 /** A pixel (m) from which none of the swells shows. */
 export const SWELL_SEEN = 0.3 * Math.max(...SWELLS.map((w) => swellWave(w).length));
 
-/** The swell's slopes along s and t at strength 1, for a pixel `footprint` m wide. */
-export function swellSlopeNode(st: V2, clock: F, footprint: F): V2 {
-  let sum = vec2(0) as unknown as V2;
+/**
+ * The swell's slopes along s and t at strength 1, for a pixel `footprint` m wide, and how high the
+ * place stands in it, −1 in the deepest trough to 1 on the highest crest.
+ */
+export function swellSlopeNode(st: V2, clock: F, footprint: F): V3 {
+  let sum = vec3(0) as unknown as V3;
   for (const w of SWELLS) {
     const { ks, kt, length } = swellWave(w);
     const at = phaseNode(w, st, clock).toVar();
     const seen = float(1).sub(smoothstep(0.12, 0.3, footprint.div(length)));
     // The derivative of the shape in `swellAt`.
-    const leans = cos(at).mul(
-      sin(at)
-        .mul(4 * SWELL.sharp)
-        .add(1),
-    );
-    sum = sum.add(vec2(ks, kt).mul(leans.mul(w.height).mul(seen))) as V2;
+    const high = sin(at).toVar();
+    const leans = cos(at).mul(high.mul(4 * SWELL.sharp).add(1));
+    sum = sum.add(
+      vec3(leans.mul(ks), leans.mul(kt), high.div(SWELL_HEIGHT)).mul(seen.mul(w.height)),
+    ) as V3;
   }
   return sum;
 }

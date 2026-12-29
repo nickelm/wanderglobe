@@ -79,7 +79,7 @@ import { RAIN_RINGS, rainRingsNode, RIPPLES, rippleSlopeNode } from './ripples';
 import { SHEET } from './sheetMesh';
 import { SHEET_LOD } from './sheetTiles';
 import {
-  SWELL_HEIGHT,
+  SWELL,
   SWELL_SEEN,
   swellAtNode,
   swellShareNode,
@@ -223,8 +223,8 @@ export interface SheetStand {
    * water by here (m), and the most their tongues climb (m).
    */
   wave: V4;
-  /** The swell's strength here, its part of the depth and the shore in it, and its crest, 0 to 1. */
-  swell: V2;
+  /** The swell's strength here, its part of the depth and the shore in it. */
+  swell: F;
 }
 
 /** What the material reads of the scene it is drawn in. */
@@ -276,7 +276,7 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
   /** `SheetStand.wave`. */
   const wave = varyingProperty('vec4', 'vWaterWave') as V4;
   /** `SheetStand.swell`. */
-  const swells = varyingProperty('vec2', 'vWaterSwell') as V2;
+  const swells = varyingProperty('float', 'vWaterSwell') as F;
 
   const stand = (): SheetStand => {
     const at = attribute('position', 'vec3') as V3;
@@ -358,7 +358,7 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       planet: planet as unknown as V3,
       moved: lifted as F,
       wave: vec4(off, high, lift, climb) as V4,
-      swell: vec2(strong, swell.div(2 * SWELL_HEIGHT)) as V2,
+      swell: strong as F,
     };
   };
   m.positionNode = Fn(() => {
@@ -624,8 +624,12 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       .add(along.mul(band.sub(0.5).mul(ripple).mul(look.bands)))
       .add(small.yz.mul(ripple.mul(2.2)))
       .toVar();
-    If(swells.x.greaterThan(1e-3).and(footprint.lessThan(SWELL_SEEN)), () => {
-      slopes.addAssign(swellSlopeNode(st, clock as F, footprint as F).mul(swells.x));
+    /** Lighter on the swell's crests, darker in its troughs. */
+    const swellTone = float(0).toVar();
+    If(swells.greaterThan(1e-3).and(footprint.lessThan(SWELL_SEEN)), () => {
+      const swell = swellSlopeNode(st, clock as F, footprint as F).toVar();
+      slopes.addAssign(swell.xy.mul(swells.mul(SWELL.leans)));
+      swellTone.assign(swell.z.mul(min(swells.mul(SWELL.tone[0]), SWELL.tone[1])));
     });
     // The rows' own slopes. The way off the shore comes from the distance's change over the picture.
     const front = float(0.3).toVar();
@@ -749,6 +753,7 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       .add(broadTone.sub(0.5).mul(0.55))
       .mul(mix(float(1), float(0.45), smoothstep(1, 5, footprint)))
       .mul(mix(float(1), quiet, standing))
+      .add(swellTone)
       .toVar();
     const painted = mix(mix(deep, bed, through), load, clouded).toVar() as unknown as V3;
     const body = mix(
@@ -849,7 +854,7 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       .mul(smoothstep(1.5, 4, depth))
       .toVar();
     // Most of them on the swell's crests.
-    const crested = max(swells.y.sub(0.55), 0).mul(min(swells.x, 1)).mul(0.6);
+    const crested = max(swellTone, 0).mul(0.6);
     caps.mulAssign(
       smoothstep(
         0.76,
@@ -885,7 +890,8 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
           fineTone.mul(0.3).add(broadTone.mul(0.5)).add(0.6),
           mix(float(1), quiet, standing),
         ),
-      );
+      )
+      .mul(swellTone.add(1));
     const sun = L.sunDirection;
     const half = normalize(v.add(sun));
     const nDotL = max(dot(normal, sun), 0);

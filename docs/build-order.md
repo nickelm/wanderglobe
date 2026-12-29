@@ -3137,7 +3137,7 @@ World track, by Niklas's brief of 2026-12-23: rivers, streams, lakes and coasts 
 
 **Follow-up: higher waves** (2026-12-29; Niklas after a test on the G14: "The surf seems good but no real waves", then "higher waves and bigger swell please"). No change to the world, `GENERATOR_VERSION` or the contract's digests.
 
-- **Swell** (`swell.ts`): 1 to 1.5 m from trough to crest on the open sea in calm air and 2.6 to 3.6 m at 14 m/s, where it was 0.4 m at most, in five waves of 62 to 187 m. The wind changes the height alone, over about 12 s, never the length or the clock.
+- **Swell** (`swell.ts`): 1 to 1.5 m from trough to crest on the open sea in calm air and 2.6 to 3.6 m at 14 m/s, where it was 0.4 m at most, in five waves of 73 to 143 m, whose crests and troughs are painted lighter and darker so that they show. The wind changes the height alone, over about 12 s, never the length or the clock.
 - **Surf**: rows of up to 1.1 m in calm air and 2 m at 14 m/s on an open coast (0.75 m before), every 8.5 s, from 175 m out. The tongues run up to 9 m.
 - **Calm water** round ports and villages on piles, whose quays and decks stand 1.1 to 2.1 m over the highest tide and whose boats ride the tide alone.
 - **A swimmer** is drawn on the waves, and the cameras keep over them (`waveLift.ts`). The physics stays flat.
