@@ -4285,7 +4285,7 @@ World track, after WP-2.210 (D-1265 to D-1267). 8 to 14 regions a world, each wi
 
 World track (Niklas, 2026-12-28, after walking on the laptop: old boxy houses stand among the new ones, streets look flat, color is missing, the guild hall cannot be found). _Done when_ no box shows inside a settlement one walks through, a guild hall is found from the market by sight, a street has texture at 0.3 to 2 m, and northern plans are unchanged.
 
-**Built 2026-12-29**, waiting for sign-off.
+**Built and signed off 2026-12-29** (Niklas: "Yes. Signing off; merge to main.").
 
 - **Boxes.** A settlement's boxes went and came by all its cells, so one unbuilt near cell brought every box back while one walked. Now only the far shells decide, and they are built first (`city/grownLayer.ts`). A far hall or shrine of a grown settlement wears no spire. `STEP_ON=m` in `tools/render.preview.ts` draws a view the walker has just come to.
 - **Streets** (`city/troddenEarth.ts`, earthen only): pale crust breaking to darker earth, damp patches, cracks, dents, stones and straw; ruts on through streets. Whole to 26 m, gone at 60 m.
@@ -4298,7 +4298,7 @@ World track (Niklas, 2026-12-28, after walking on the laptop: old boxy houses st
 
 World track (the same test: smoke dissolves into dots, snow lies indoors, the hearth has no fire, the space under the stair is open). _Done when_ each is gone in pictures and northern plans are unchanged.
 
-**Built 2026-12-29**, waiting for sign-off.
+**Built and signed off 2026-12-29** (Niklas: "Yes. Signing off; merge to main.").
 
 - **Smoke** (`effects/chimneySmoke.ts`): a soft thread from every inhabited house within 650 m, in one draw; each hearth is fed, burns and rests in its own time.
 - **Rooms.** No snow or rain lies or falls in a room or an open niche. The hearth burns day and night (`effects/hearthFire.ts`), the room is darker by day so that the fire reads, and the windows show the world outside behind thin leading (D-1392). Figures take the room's light. The bloom is weaker while the eye is indoors.
