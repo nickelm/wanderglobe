@@ -3,6 +3,138 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-2.229",
+      "date": "2026-12-29",
+      "name": "a village by a river, Kappi Mauvuvurtu",
+      "look": "The switch ?earthen is needed. Pale thatch over brown walls, houses loose along a lane by the water, steps with a rail, boats drawn up. Look at the ground: trodden damp earth, grass up to its edge, no line where the village ends.",
+      "eye": {
+        "lat": 5.791581,
+        "lon": 75.579838,
+        "height": 1.7,
+        "heading": 21.51,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 9
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.229",
+      "date": "2026-12-29",
+      "name": "the same village from across the river",
+      "look": "The switch ?earthen is needed. About 300 m from the village's middle: do the roofs read apart from the walls, and is no house a box?",
+      "eye": {
+        "lat": 5.820775,
+        "lon": 75.592819,
+        "height": 6,
+        "heading": 180.0,
+        "pitch": -1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 9
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.229",
+      "date": "2026-12-29",
+      "name": "the market of a town, Thol Tho",
+      "look": "The switch ?earthen is needed. The largest town of these regions, 8,900 people: mat-roofed stalls, the guild hall with the only red, the open meeting hall. Nothing is paved.",
+      "eye": {
+        "lat": -0.299493,
+        "lon": 127.592093,
+        "height": 1.7,
+        "heading": 222.34,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 17,
+        "hour": 9
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.229",
+      "date": "2026-12-29",
+      "name": "a hamlet in the rainforest, Thihoth Calag",
+      "look": "The switch ?earthen is needed. The way into a clearing. One soft ground from the lane to the forest's edge.",
+      "eye": {
+        "lat": 22.268988,
+        "lon": 136.757813,
+        "height": 1.7,
+        "heading": 303.44,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 9
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.229",
+      "date": "2026-12-29",
+      "name": "a hamlet on a hillside, Thalsath Chilvi",
+      "look": "The switch ?earthen is needed. Posts of different length take the slope, with no pad cut under a house; steps where the lane is steep. Climb a ladder to a veranda.",
+      "eye": {
+        "lat": 4.958371,
+        "lon": 130.688271,
+        "height": 1.7,
+        "heading": 56.68,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 9
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.229",
+      "date": "2026-12-29",
+      "name": "a village on the border with the north, Balvitha",
+      "look": "The switch ?earthen is needed. Northern houses with their stone feet and chimneys among houses on posts, whole houses of each, on the village's own ground.",
+      "eye": {
+        "lat": -23.666149,
+        "lon": 114.257659,
+        "height": 1.7,
+        "heading": 2.78,
+        "pitch": 2.29
+      },
+      "clock": {
+        "day": 17,
+        "hour": 9
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.229",
+      "date": "2026-12-29",
+      "name": "the market of a town, Ziqzuy",
+      "look": "The switch ?earthen is needed. The largest of these towns on seed 3, 4,800 people. Walk out by a gate of the palisade.",
+      "eye": {
+        "lat": 3.114102,
+        "lon": -79.800089,
+        "height": 1.7,
+        "heading": 269.51,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 9
+      }
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.162",
       "date": "2026-12-29",
       "name": "higher waves: the swell on the open sea",

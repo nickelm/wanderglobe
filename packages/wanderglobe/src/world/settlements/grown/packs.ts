@@ -28,8 +28,7 @@ const join = (layout: object, houses: object): StylePack =>
 
 /**
  * Every pack a caller may name. `modern` is a test fixture that no style chooses (D-1177), and
- * `earthen-courts` and `raised-timber` stand where the region rule sets them (`regionKits.ts`),
- * the second nowhere until its towns are planned (WP-2.212).
+ * `earthen-courts` and `raised-timber` stand where the region rule sets them (`regionKits.ts`).
  */
 export const PACKS: Readonly<Record<string, StylePack>> = {
   'medieval-north': join(northLayout, northHouses),

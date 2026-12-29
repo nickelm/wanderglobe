@@ -9,7 +9,7 @@
  * Writes regions-<seed>[-given]-before.png and -after.png: a dot per settlement in the color of what
  * it is built with (green: the northern kit; orange: earthen courts; dark gray: the older planner's
  * houses, where a style has no kit), over the land in the color its climate asks for (before) or
- * its region's kit (after; purple: it waits for raised timber), with the regions' borders and
+ * its region's kit (after; purple: raised timber), with the regions' borders and
  * numbers.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';

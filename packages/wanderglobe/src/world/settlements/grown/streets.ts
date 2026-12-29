@@ -630,20 +630,21 @@ function waterways(t: Town): void {
   if (o)
     way = layWay(t, resample(o.points, 6), boats ? 'street' : 'lane', 'track', { joinTo: o.from });
   if (way) way.tip.open = false;
-  if (!boats && t.peak < 2500) return;
+  const along = t.pack.layout.shore;
+  if (!boats && t.peak < 2500 && !along) return;
   const end = way
     ? { way, a: way.length, x: p[p.length - 2]!, y: p[p.length - 1]! }
     : footOn(t, p[p.length - 2]!, p[p.length - 1]!, 40);
-  if (end) quay(t, end.way, end.a);
+  if (end) quay(t, end.way, end.a, along);
 }
 
 /** A street along the shore through a place on a street, as long as the town can use. */
-function quay(t: Town, from: Way, a: number): void {
+function quay(t: Town, from: Way, a: number, along?: number): void {
   const g = t.ground;
   const o = onLine(from.points, from.arc, a);
   const half = t.pack.layout.streets.street.halfWidth;
   const off = half + 7;
-  const long = Math.min(230, 26 + 2.3 * Math.sqrt(t.peak));
+  const long = Math.min(230, 26 + (along ?? 2.3) * Math.sqrt(t.peak));
   const arm = (way: 1 | -1): number[] => {
     const p: number[] = [];
     let { x, y } = o;
@@ -669,6 +670,8 @@ function quay(t: Town, from: Way, a: number): void {
       const land = t.net.at(x, y);
       if (g.shore(x, y) < half + 2 || land === Land.Out || land === Land.Steep) break;
       if (land === Land.Street && d > 15 && t.net.whoAt(x, y) !== from.index) break;
+      // A road that runs by the water already serves for a shore lane.
+      if (along && d > 34 && t.net.nearest(x, y, 24)) break;
       p.push(x, y);
     }
     return p;

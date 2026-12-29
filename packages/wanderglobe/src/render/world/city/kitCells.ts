@@ -231,7 +231,7 @@ export function sortCells(plan: GrownPlan, level: Level, guests = false): Map<st
     }
   };
   const g = plan.grown;
-  const drifted = !!g.dressing && level !== Level.Far;
+  const drifted = !!g.dressing?.drifts.length && level !== Level.Far;
   const mine = (h: House) => (guests ? !!h.pack : !h.pack || drifted);
   if (guests) {
     if (level !== Level.Paving && level !== Level.Plants)
@@ -571,8 +571,10 @@ export class CellJob {
     const cobbles = new PlanMesh(spot);
     const flags = new PlanMesh(spot);
     const { grown, streets } = src.plan;
-    // A dry land's squares and lanes are trodden earth, the terrain's own; a quay is stone.
-    const bare = !!src.pack?.massive;
+    // A dry land's squares and lanes are trodden earth, the terrain's own; a quay is stone. In a
+    // wet land the bank is earth too.
+    const damp = !!src.pack?.damp;
+    const bare = damp || !!src.pack?.massive;
     for (const k of bare ? [] : cell.content.streets) {
       const s = grown.streets[k]!;
       const strip = { points: streets[k]!.points, z: s.z, halfWidth: s.halfWidth, key: k };
@@ -580,7 +582,7 @@ export class CellJob {
     }
     for (const k of cell.content.areas) {
       const a = grown.walk.areas[k]!;
-      if (bare && a.kind !== 'quay') continue;
+      if (damp || (bare && a.kind !== 'quay')) continue;
       layArea(a.kind === 'quay' ? flags : cobbles, a.outline, a.z, src.ground, SLOT_INDEX.stone);
     }
     const dress = { colors: stoneColors(src.stone, 0.92), lit: 0, seed: 2, moss: 0.18 };
