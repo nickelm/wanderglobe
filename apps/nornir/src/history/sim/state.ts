@@ -313,6 +313,8 @@ export class Sim {
   readonly caves = new Map<number, CaveHistory>();
   readonly ages: Age[] = [];
   readonly ownerLog = new Log();
+  /** Since when each culture has a clan in another realm's cradle, by `culture/base`. */
+  readonly abroad = new Map<string, number>();
   readonly cultureLog = new Log();
   readonly faithLog = new Log();
   /** The stratum below, where a people lives beneath others or has another lord than they: `below.ts`. */

@@ -1588,7 +1588,7 @@ export class Panel {
       ),
       f.text ? h('p', {}, this.sentence(f.text, model.end)) : null,
       this.facts([
-        ['Peoples', f.base ? kindsOf(f.base).join(', ') : null],
+        ['Native races', f.base ? kindsOf(f.base).join(', ') : null],
         ['Holiest place', this.link(`shard/${f.shard}`)],
         [
           'Also holds',

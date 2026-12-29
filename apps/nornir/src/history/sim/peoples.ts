@@ -8,7 +8,7 @@ import { closeRoads } from './deepRoads';
 import { barred, digsOn, freedBy, hallAgain, hasDark, isDeep, light, walledUp } from './halls';
 import { PALETTES_OF_RING } from '../../naming/types';
 import { clamp01, lerp, ramp } from '../maths';
-import { kindsOf, PALETTE_OF, wayOf } from '../record/kinds';
+import { BASES, kindsOf, PALETTE_OF, PEOPLES, wayOf } from '../record/kinds';
 import type { Base, Cause, PeopleKind, Settlement, Way } from '../record/types';
 import { findCradles } from './cradles';
 import type { Cradles } from './cradles';
@@ -39,10 +39,11 @@ export const PEOPLE_TUNING = {
   /** Homelands a realm has at least, and peoples of neutral lands. */
   least: 5,
   /** How gladly people settle in another realm's cradle, against their own, and learn a stranger's speech in theirs. */
-  foreign: 0.12,
+  foreign: 0.36,
   keeps: 0.2,
-  /** And how fast one kind of people takes the ways of another, against its own kind's. */
-  unlike: 0.35,
+  /** Years after which a clan in another realm's country has its speech, and the fewest who are a clan. */
+  roots: 240,
+  clan: 150,
   neutral: [2, 3],
   /** The share of its cradle that the land round a first home feeds, at least. */
   room: 0.12,
@@ -79,6 +80,11 @@ export const PEOPLE_TUNING = {
   treks: 0.1,
   trek: 320,
   trekkers: 160,
+  /** The share of the years after which ships carry a band to a realm that has few of its race, how often a tick, how far (km), and in how many districts there they are few no more. */
+  ships: 0.35,
+  voyages: 0.06,
+  voyage: 3500,
+  landings: 3,
   /** Years after which empty houses are roofed again, if what emptied them was not the ground. */
   haunted: 350,
   /** What a court draws of its realm's people, a port of the trade that lands there, and the most. */
@@ -276,6 +282,7 @@ function suits(sim: Sim, home: number): Record<Way, number> {
     // Farmland with banks to dig under, and no mountain.
     bank: 0.3 + 1.6 * ramp(s.habitability[home], 0.1, 0.4) * (1 - rugged),
     stone: 0.3 + 1.2 * ramp(s.temperature[home], 4, -6) + 0.8 * rugged,
+    dry: 0.3 + 1.6 * ramp(s.moisture[home], 0.5, 0.15) + 0.8 * ramp(s.temperature[home], 12, 24),
   };
 }
 
@@ -357,6 +364,10 @@ const ARRIVALS: [(sim: Sim, i: number, kind: PeopleKind) => boolean, string][] =
     'had sat out the dark under the hills with their seed corn, and opened their doors again in',
   ],
   [
+    (_, __, kind) => wayOf(kind) === 'dry',
+    'had crossed the dry lands by the stars while the dark lasted, and lit their fires in',
+  ],
+  [
     (sim, i) => sim.land.cavesIn[i].length > 0,
     'had sat out the dark in caves, and lit their first fires under the sky in',
   ],
@@ -381,7 +392,7 @@ const ARRIVALS: [(sim: Sim, i: number, kind: PeopleKind) => boolean, string][] =
 ];
 
 /** How many of them are one kind's own. */
-const OWN_ARRIVALS = 2;
+const OWN_ARRIVALS = 3;
 
 /** The founding peoples step out of the dark after the sundering. */
 export function settleHomelands(sim: Sim, sundering: number): void {
@@ -513,6 +524,7 @@ export function growPeoples(sim: Sim): void {
     arrive(sim, a.from, a.to, count);
   }
   trek(sim, full, seaReach);
+  voyage(sim);
   mingle(sim);
 }
 
@@ -547,6 +559,63 @@ function trek(sim: Sim, full: Float64Array, seaReach: number): void {
       if (sim.minority[at] === culture && sim.standingOf(at, 'hall').length === 0)
         settle(sim, at, [{ fact: `the halls of ${sim.place(i)} were full, and there was rock here nobody had cut` }], culture, i); // prettier-ignore
     } else arrive(sim, i, at, T.trekkers);
+  }
+}
+
+/**
+ * Those who dig go by ship, once ships are fit for it, to another realm's country where few or none
+ * of their race live: the farmers there have the fields, and the rock and the banks are free (P-075).
+ */
+function voyage(sim: Sim): void {
+  const T = PEOPLE_TUNING;
+  if (sim.year < T.ships * sim.end) return;
+  const r = sim.rng('voyages');
+  const { land, people, ground } = sim;
+  const n = land.count;
+  /** How many of a race live in a district. */
+  const of = (i: number, kind: PeopleKind): number => {
+    const less = sim.minority[i] >= 0 ? sim.minorityShare[i] : 0;
+    return (
+      people[i] *
+      ((sim.kindIn(i) === kind ? 1 - less : 0) +
+        (less > 0 && sim.cultures[sim.minority[i]].rec.people === kind ? less : 0))
+    );
+  };
+  for (const kind of PEOPLES) {
+    const dwelling = DWELLS[kind];
+    if (dwelling === 'above') continue;
+    for (const base of BASES) {
+      if (kindsOf(base).includes(kind) || !r.chance(T.voyages)) continue;
+      let from = -1;
+      let there = 0;
+      for (let i = 0; i < n && there < T.landings; i++) {
+        const x = of(i, kind);
+        if (x < 1) continue;
+        if (sim.cradle[i] === base) there++;
+        else if (x > 4 * T.trekkers && (from < 0 || x > of(from, kind))) from = i;
+      }
+      if (there >= T.landings || from < 0) continue;
+      const far = ground.reach([from], T.voyage);
+      const at = draw(
+        r,
+        Array.from(far, (d, j) => {
+          if (sim.cradle[j] !== base || d === Infinity || !sim.under.suits(j, kind)) return 0;
+          if (sim.shareOf(j, dwelling) > 0.02 || (dwelling === 'hall' && barred(sim, j))) return 0;
+          const room = sim.carries(j, wayOf(kind)) - (dwelling === 'hall' ? 0.5 : 0.8) * people[j];
+          return room < 2 * T.trekkers ? 0 : room / (200 + d);
+        }),
+      );
+      if (at < 0) continue;
+      const own = sim.kindIn(from) === kind;
+      const left = of(from, kind) - T.trekkers;
+      const culture = own ? sim.culture[from] : sim.minority[from];
+      people[from] -= T.trekkers;
+      if (sim.minority[from] >= 0) sim.minorityShare[from] = own ? 1 - left / people[from] : left / people[from]; // prettier-ignore
+      const rock = dwelling === 'hall' ? 'rock there nobody had cut' : 'banks there nobody had dug';
+      arrive(sim, from, at, T.trekkers, culture, [
+        { fact: `the ships of the day went as far as that, and a skipper had told of ${rock}` },
+      ]);
+    }
   }
 }
 
@@ -646,20 +715,16 @@ function mingle(sim: Sim): void {
     if (c < 0) continue;
     const realm = sim.owner[i];
     const ruling = realm >= 0 ? sim.realms[realm].rec.culture : -1;
-    // A rule does not make diggers of farmers, nor farmers of those who live in the mountain.
+    // A rule teaches its speech to those of its own race. It makes nobody another race.
     const teaches =
-      ruling >= 0 &&
-      ruling !== c &&
-      DWELLS[sim.cultures[ruling].rec.people] === DWELLS[sim.cultures[c].rec.people];
+      ruling >= 0 && ruling !== c && sim.cultures[ruling].rec.people === sim.cultures[c].rec.people;
     if (teaches) {
       // Faster in an open culture and near the capital, slower among the insular.
       const near = 1 - 0.6 * clamp01(sim.realms[realm].far[i] / 400);
       const yields = 1 - 0.5 * Math.max(0, sim.cultures[c].rec.traits.insularity);
       // A people in the cradle of its own kind holds to its speech under a stranger's rule.
       const holds = sim.astray(i, ruling) && !sim.astray(i, c) ? PEOPLE_TUNING.keeps : 1;
-      const alike =
-        sim.cultures[ruling].rec.people === sim.cultures[c].rec.people ? 1 : PEOPLE_TUNING.unlike;
-      const step = 0.018 * near * yields * holds * alike;
+      const step = 0.018 * near * yields * holds;
       // Where others live beneath them or over them, those are the minority still.
       if (sim.minority[i] !== ruling && lodges(sim, i)) {
         if (sim.teacher[i] !== ruling) [sim.teacher[i], sim.taught[i]] = [ruling, 0];
@@ -1301,7 +1366,7 @@ function townOf(sim: Sim, region: number): Dwelling {
 /**
  * How many live in a settlement that has this share of those of its region who live as it does.
  * Farmers live within a walk of their fields: past so many the rest have hamlets of their own; so do
- * vättar under a bank. A hall holds nearly all the dvärgar there are. Whoever eats the bread of other
+ * folk of the banks under a bank. A hall holds nearly all the dvärgar there are. Whoever eats the bread of other
  * regions lives in the town it comes to, but no town holds more than there are of its own kind.
  */
 function housed(sim: Sim, region: number, dwelling: Dwelling, share: number): number {
@@ -1404,7 +1469,7 @@ export function peopleUnder(sim: Sim, region: number): number {
       sum += s.people * (1 - outside(dwelling, sim.land.quality(s.site), late));
       rest -= s.people;
     }
-    // Vättar who live alone have a room under some farm; dvärgar outside a hall are herders.
+    // Folk of the banks who live alone have a room under some farm; dvärgar outside a hall are herders.
     if (dwelling === 'bank') sum += Math.max(0, rest) * 0.85;
   }
   return Math.min(sum, sim.people[region]);
@@ -1700,6 +1765,7 @@ const isCityEvent = (sim: Sim, e: number): boolean =>
 
 export function divideCultures(sim: Sim, homes: Homes): void {
   const r = sim.rng('dividing');
+  takeRoot(sim, homes);
   for (const c of sim.cultures) {
     c.people = 0;
   }
@@ -1740,6 +1806,115 @@ export function divideCultures(sim: Sim, homes: Homes): void {
     if (part.length < 14) continue;
     divide(sim, c, part, pole, homes);
     living++;
+  }
+}
+
+/**
+ * A clan that has lived for generations in the country of another realm speaks as the people round it
+ * do, and belongs there: it becomes a people of that realm, of its old race still (P-075). Those whom
+ * their own old rulers rule there keep their speech.
+ */
+function takeRoot(sim: Sim, homes: Homes): void {
+  const T = PEOPLE_TUNING;
+  const { land } = sim;
+  /** Whether the majority of a district, or those who live beneath it or over it, live abroad there. */
+  const abroad = (i: number, c: number): boolean => {
+    if (c < 0 || !sim.astray(i, c)) return false;
+    const ruler = sim.owner[i] >= 0 ? sim.realms[sim.owner[i]].rec.culture : -1;
+    return ruler < 0 || sim.cultures[ruler].rec.base !== sim.cultures[c].rec.base;
+  };
+  const clans = new Map<string, { culture: number; base: Base; lands: number[]; people: number }>();
+  for (let i = 0; i < land.count; i++) {
+    const less = lodges(sim, i) ? sim.minority[i] : -1;
+    for (const c of [sim.culture[i], less]) {
+      if (!abroad(i, c)) continue;
+      const base = sim.cradle[i]!;
+      const key = `${c}/${base}`;
+      const clan = clans.get(key) ?? { culture: c, base, lands: [], people: 0 };
+      clan.lands.push(i);
+      clan.people += sim.people[i] * (c === less ? sim.minorityShare[i] : 1 - sim.minorityShare[i]);
+      clans.set(key, clan);
+    }
+  }
+  for (const key of sim.abroad.keys()) if (!clans.has(key)) sim.abroad.delete(key);
+  for (const [key, clan] of clans) {
+    if (clan.people < T.clan) continue;
+    if (!sim.abroad.has(key)) sim.abroad.set(key, sim.year);
+    if (sim.year - sim.abroad.get(key)! < T.roots) continue;
+    sim.abroad.delete(key);
+    root(sim, clan, homes);
+  }
+}
+
+function root(
+  sim: Sim,
+  clan: { culture: number; base: Base; lands: number[] },
+  homes: Homes,
+): void {
+  const { culture, base, lands } = clan;
+  const old = sim.cultures[culture];
+  const home = lands.reduce((a, b) => (sim.people[b] > sim.people[a] ? b : a));
+  const { people } = old.rec;
+  // Those of their race who came before them, if any did; or else a people of their own.
+  const near = sim.ground.reach([home]);
+  const kin = sim.cultures.filter(
+    (c) => c.rec.died < 0 && c.rec.people === people && c.rec.base === base,
+  );
+  let to = kin.length > 0 ? kin.reduce((a, b) => (near[b.rec.homeland] < near[a.rec.homeland] ? b : a)) : null; // prettier-ignore
+  // The neighbors whose words they learned: the nearest of the realm's own peoples.
+  let host = -1;
+  for (let i = 0; i < sim.land.count; i++)
+    if (sim.baseIn(i) === base && near[i] < Infinity && (host < 0 || near[i] < near[host]))
+      host = i;
+  if (host < 0) return;
+  const teacher = sim.culture[host];
+  const born = to === null;
+  to ??= addCulture(sim, {
+    home,
+    people,
+    base,
+    language: sim.names.split(sim.cultures[teacher].rec.language, {
+      key: `culture/${sim.cultures.length}`,
+      year: sim.year,
+    }),
+    parent: culture,
+    ring: homes.ring[home],
+  });
+  const id = to.rec.id;
+  const e = sim.emit(
+    born ? 'people-divides' : 'migration',
+    home,
+    born
+      ? `The {culture/${culture}} of {region/${home}} had lived among the {culture/${teacher}} so long that they spoke as they did; they were the {culture/${id}} now, ${people} as before`
+      : `The {culture/${culture}} of {region/${home}} had become one people with the {culture/${id}}, ${people} like them, who had come there before them`,
+    {
+      who: [
+        [born ? 'founder' : 'settler', `culture/${id}`],
+        [born ? 'parent' : 'settled', `culture/${culture}`],
+      ],
+      because: [
+        { event: Math.max(old.rec.bornEvent, sim.lastCultureEvent[home]), how: `they had come there as {culture/${culture}}` },
+        { fact: `they had their markets, their feasts and their quarrels with the {culture/${teacher}}` },
+      ],
+      effects: [
+        born
+          ? { what: 'founded', ref: `culture/${id}` }
+          : { what: 'gained', ref: `culture/${id}`, amount: lands.length, text: 'districts' },
+        { what: 'lost', ref: `culture/${culture}`, amount: lands.length, text: 'districts' },
+      ],
+      weight: born ? 0.4 : 0.12,
+    },
+  ); // prettier-ignore
+  if (born) nameCulture(sim, to, e.id);
+  for (const i of lands) {
+    if (sim.culture[i] === culture) {
+      turnRegion(sim, i, id, e.id, true);
+      if (sim.minority[i] === id) [sim.minority[i], sim.minorityShare[i]] = [-1, 0];
+    } else if (sim.minority[i] === culture) {
+      if (sim.culture[i] === id) [sim.minority[i], sim.minorityShare[i]] = [-1, 0];
+      else sim.minority[i] = id;
+      sim.lastCultureEvent[i] = e.id;
+    }
   }
 }
 

@@ -8673,6 +8673,28 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decision** (WP-3.10, signed off by Niklas 2026-12-29). Supersedes D-1128: the three realms are hostile to each other in every world, and neutral lands fight for nobody. **Rationale.** Two realms allied against the third would be a different game from the one D-1339 describes.
 
-### D-1414 · 2026-12-29 · holds, until WP-3.11 · Four in five of a realm's people are its own
+### D-1414 · 2026-12-29 · superseded by D-1418 · Four in five of a realm's people are its own
 
 **Decision** (WP-3.10). Beside P-073's conditions the check asks that 80% of a realm's people belong to the peoples of its base. 19 of 20 worlds meet it; in world 8 the Celtic realm has 78%. The condition goes with WP-3.11, where the races spread through the realms.
+
+**Superseded** 2026-12-29 by D-1418: the measure now counts speech, and races have one of their own.
+
+### D-1415 · 2026-12-29 · holds · The races of the three realms
+
+**Decision** (Niklas, 2026-12-29; P-075). Norse: människor, trolls, kobolds, dvärgar. Celtic: humans, firbolgs, elves, lurikeen. English: four races in the roles of Britons, Highlanders, Avalonians and Saracens. Alver leave the north and kobolds take the place of vättar, which amends D-916 for the history. The foes of the proving ground and the character creator keep the older peoples until the game track takes this up.
+
+### D-1416 · 2026-12-29 · open · Names of the English races
+
+**Question** (WP-3.11). What are the four English races called? D-1378 asks for names of our own, and _Saracen_ named real peoples. **Today** the code says landfolk, fellfolk, wealdings and sandfarers. **Recommendation.** Keep these four; P-075 has alternatives. A name is one word in `record/kinds.ts`, but a change of it bumps the history's version.
+
+### D-1417 · 2026-12-29 · holds · A race begins at home and history spreads it
+
+**Decision** (Niklas, 2026-12-29; P-075, option C). A realm is an allegiance, and any race that lives in it belongs to it. A clan of 150 people or more that has lived for 240 years in another realm's country, and not under a state of its own base, takes up its neighbors' speech and keeps its race. Conquest no longer turns one race into another. In the last two thirds of a history, kobolds, lurikeen and dvärgar also go by ship to a realm where fewer than three districts have any of them.
+
+### D-1418 · 2026-12-29 · holds · Native races stay the majority
+
+**Decision** (WP-3.11). The check asks that at least half of each realm's people are of its native races, and that it has a guest race with at least 1% of them. D-1414's measure stays with a new meaning: four in five of a realm's people speak a language of its base, whatever their race.
+
+### D-1419 · 2026-12-29 · holds · Peoples beyond a wide water join a realm short of people
+
+**Decision** (WP-3.11). Where a wide water parts a realm's own peoples and the realm has less than its share of the world, the nearest of those beyond join it, as many as leave four fifths of it in one piece. World 5 needed this: its English realm had 18% of the people, with 9% more across the sea.

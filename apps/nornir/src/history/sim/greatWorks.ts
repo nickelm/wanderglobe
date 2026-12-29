@@ -66,6 +66,7 @@ const LEANS: Readonly<Record<Way, Readonly<Record<WorkKind, number>>>> = {
   wood: { canal: 0.8, dam: 0.6, wall: 0.7, mound: 0.8, causeway: 1.5, terraces: 1.6, drain: 0.7 },
   bank: { canal: 0.7, dam: 0.8, wall: 0.6, mound: 0.4, causeway: 0.7, terraces: 1.4, drain: 2 },
   stone: { canal: 0.6, dam: 0.6, wall: 1.4, mound: 2.2, causeway: 1.6, terraces: 0.6, drain: 0.5 },
+  dry: { canal: 1.8, dam: 1.6, wall: 1.1, mound: 0.6, causeway: 0.6, terraces: 1.2, drain: 0.3 },
 };
 /** Deaths a year among so many hands. */
 const DEATHS: Readonly<Record<WorkKind, number>> = {

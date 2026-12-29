@@ -46,7 +46,7 @@ it('prints chronicles', () => {
   const asked = WHO.split(',').flatMap((who): EntityRef[] => {
     if (who === 'works') return weightiest(record.works.map((w): EntityRef => `work/${w.id}`));
     if (who === 'halls') return under('dvärgar');
-    if (who === 'dwellings') return under('vättar');
+    if (who === 'dwellings') return under('kobolds');
     if (who === 'fallen')
       return weightiest(
         record.halls
@@ -55,7 +55,7 @@ it('prints chronicles', () => {
       );
     if (who === 'below') {
       const held = new Set(record.tenancies.flatMap((t) => t.regions.map((x) => x.region)));
-      return under('vättar', held);
+      return under('kobolds', held);
     }
     return [who as EntityRef];
   });

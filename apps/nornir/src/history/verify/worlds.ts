@@ -2,7 +2,7 @@
  * What phase 3 asks of the history of any world (P-031, WP-3.2), as named criteria that pass or fail.
  * `checkRecord` says whether a record is sound; these say whether it is the history we want.
  */
-import { BASES, KINDS, PALETTE_OF, PEOPLES } from '../record/kinds';
+import { BASES, PALETTE_OF, PEOPLES } from '../record/kinds';
 import type { HistoryRecord } from '../record/types';
 import type { HistoryStats } from './stats';
 
@@ -11,6 +11,7 @@ export const CRITERIA = [
   'realms',
   'shares',
   'kin',
+  'races',
   'whole',
   'crisis',
   'dynasties',
@@ -27,10 +28,16 @@ export interface Verdict {
   found: string;
 }
 
-/** Least share of the people a realm has (P-073), of a realm's that are of its own peoples and that hang together, and a people that counts as alive. */
+/**
+ * Least share of the people a realm has (P-073); of a realm's that speak as its own peoples do, that
+ * are of its native races, and that hang together; of a guest race that counts as living there
+ * (P-075); and of a people that counts as alive.
+ */
 const LEAST = {
   realm: 0.2,
   kin: 0.8,
+  native: 0.5,
+  guest: 0.01,
   whole: 0.8,
   starts: 3,
   people: 0.002,
@@ -55,10 +62,13 @@ export function judgeWorld(
     (f) => record.languages[record.names[f.name].language]?.palette !== PALETTE_OF[f.base!],
   );
   const kin = realms.map((f) => stats.kin[f.id]);
+  const races = realms.map((f) => stats.races[f.id]);
+  const guests = (x: (typeof races)[number]): [string, number][] =>
+    Object.entries(x.guests).filter(([, share]) => share >= LEAST.guest);
   const whole = realms.map((f) => stats.whole?.[f.id] ?? { land: 1, near: 1 });
   const nameless = unnamedRulers(record);
   const lines = record.dynasties.filter((d) => rulersOf(record, d.id).size > 1).length;
-  const known = PEOPLES.filter((k) => KINDS[k].base && record.cultures.some((c) => c.people === k));
+  const known = PEOPLES.filter((k) => record.cultures.some((c) => c.people === k));
   const gone = known.filter((k) => stats.kinds[k] < LEAST.people);
   const weakest = Math.min(
     ...record.schools.flatMap((x) => x.home.map((i) => x.strength[i] / 255)),
@@ -90,6 +100,12 @@ export function judgeWorld(
       passes: kin.every((x) => x >= LEAST.kin),
       found: kin.map(percent).join(' '),
     },
+    races: {
+      passes: races.every((x) => x.native >= LEAST.native && guests(x).length > 0),
+      found: races
+        .map((x) => `${percent(x.native)} native, ${guests(x).map(([k, v]) => `${k} ${percent(v)}`).join(' ') || 'no guests'}`)
+        .join('; '),
+    }, // prettier-ignore
     whole: {
       passes: whole.every((x) => x.near >= LEAST.whole),
       found: `${whole.map((x) => percent(x.near)).join(' ')}; by land alone ${whole.map((x) => percent(x.land)).join(' ')}`,

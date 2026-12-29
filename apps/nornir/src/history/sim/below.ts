@@ -1,11 +1,11 @@
 /**
- * Rule below the ground (D-1145). Who holds the fields need not hold what lies beneath them: vättar
+ * Rule below the ground (D-1145). Who holds the fields need not hold what lies beneath them: folk of the banks
  * have their doors under other peoples' farms, and a hall may keep its own lord when an army takes the
  * valley at its foot.
  *
  * The counts stay where they were: in a mixed district the largest minority and its share say how many
  * live which way. What this adds is a **stratum**, only where it says something the map above does not:
- * who lives beneath, who rules them, what they believe. Three things then happen to it. Bands of vättar
+ * who lives beneath, who rules them, what they believe. Three things then happen to it. Bands of folk of the banks
  * go and dig under the farms of others (`nestle`). Those who live under a lord of another people come
  * to terms with them for something the lord has use for (`agree`), and the terms end for a reason the
  * record holds (`part`). And when the land over their heads changes hands they go with it, or do not
@@ -22,7 +22,7 @@ import type { LiveRealm, Sim } from './state';
 import { DWELLS } from './under';
 
 export const BELOW_TUNING = {
-  /** Chance a tick that a hill full of vättar sends a band under the farms of a neighbor. */
+  /** Chance a tick that a hill full of folk of the banks sends a band under the farms of a neighbor. */
   bands: 0.3,
   band: 45,
   /** How many a hill has before some go, and how many farmers a district has that is worth going to. */
@@ -93,7 +93,7 @@ const CAME = [
   'the banks between the fields were dry and nobody used them',
 ] as const;
 
-/** Vättar whose own hills are full go and dig under the fields of farmers. */
+/** Kobolds and lurikeen whose own hills are full go and dig under the fields of farmers. */
 export function nestle(sim: Sim): void {
   const T = BELOW_TUNING;
   const { under, people } = sim;
