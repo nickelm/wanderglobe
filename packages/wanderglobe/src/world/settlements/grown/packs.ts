@@ -15,6 +15,10 @@ import { Style } from '../types';
 import type { SettlementInput } from '../types';
 import type { KitManifest } from './kitManifest';
 import type { StylePack } from './stylePack';
+import { composeHouse } from './compose';
+import type { HouseBuild } from './composeTypes';
+import type { House } from './types';
+import type { RockKind } from '../../geology/rocks';
 
 const join = (layout: object, houses: object): StylePack =>
   ({ ...layout, ...houses }) as unknown as StylePack;
@@ -43,6 +47,12 @@ export function packFor(s: Pick<SettlementInput, 'style' | 'piles' | 'pack'>): S
   return named ?? packForStyle(s.style) ?? (s.piles ? PACKS['medieval-north']! : null);
 }
 
+/** The pack one house of a settlement is built by: the settlement's, or its own (WP-2.211). */
+export const packOf = <P extends StylePack | null>(
+  own: P,
+  house: { pack?: string },
+): P | StylePack => (house.pack === undefined ? own : (PACKS[house.pack] ?? own));
+
 const KITS: Readonly<Record<string, KitManifest>> = {
   'medieval-north': northKit as unknown as KitManifest,
   'earthen-courts': earthKit as unknown as KitManifest,
@@ -51,4 +61,10 @@ const KITS: Readonly<Record<string, KitManifest>> = {
 /** The manifest of a pack's kit; null where every part is a gray box. */
 export function kitOf(pack: StylePack): KitManifest | null {
   return pack.kit === null ? null : (KITS[pack.kit] ?? null);
+}
+
+/** One house as it is built: by the settlement's pack, or by its own. */
+export function buildHouse(house: House, own: StylePack, stone: RockKind): HouseBuild {
+  const pack = packOf(own, house);
+  return composeHouse(house, pack, kitOf(pack), stone);
 }

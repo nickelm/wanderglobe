@@ -118,11 +118,16 @@ import {
   flightsOf,
   formRoadsKey,
   formsOf,
+  checksKey,
   groundKey,
+  shoresKey,
   storedForms,
   terracesVersion,
 } from './storedParts';
 import type { StoredGround, StoredRoads, StoredTerraces } from './storedParts';
+import { settlementWorld } from '../settlements/fromGraph';
+import { shoresOf } from '../settlements/storedShore';
+import type { PackedShores } from '../settlements/storedShore';
 import { megabytes, olderWorlds, whyGenerated } from './olderWorlds';
 import { packSights, SIGHTS_VERSION, unpackSights } from '../geology/storedSights';
 import type { SightShelf } from '../geology/storedSights';
@@ -176,8 +181,8 @@ export interface WorldSwitches {
    */
   bigForms: boolean;
   /**
-   * `?earthen`: the dry lands' settlements stand in the earthen pack (WP-2.210, `earthenAt`; off
-   * unless `EARTHEN_BY_DEFAULT` says so). Read where the world is shown (`Engine.openWorld`).
+   * `?earthen`: settlements stand in the pack of their style region, the dry lands' in the earthen
+   * one (WP-2.210, WP-2.211, `regionPacks`; off unless `EARTHEN_BY_DEFAULT` says so). Read where the world is shown (`Engine.openWorld`).
    */
   earthen: boolean;
   /** `?deform=…&deformAt=lat,lon[&deformHeading=deg]` (WP-2.101b): layer 0's sample records, for review. */
@@ -240,6 +245,9 @@ export interface WorldReport {
   text: string;
 }
 
+/** The same of a stored world: the plan taken up, and the wait for the kernel that draws the tiles. */
+const STORED_GROUND_STAGE = 'water plan (stored), tile kernel';
+
 /** The stage timings: the report and the phases it lists. */
 export interface WorldTimings extends WorldReport {
   phases: readonly TimingPhase[];
@@ -280,6 +288,8 @@ export interface OpenedWorld {
    * all of a world's are more than the drawing tables hold. Null with `align` off.
    */
   paths: PathLayer | null;
+  /** The shore round the settlements laid out in wards, by settlement; null where the kernel is asked. */
+  shores: PackedShores | null;
   /** Keeps the sights checked on the tiles with the world; null where they are not this world's usual ones. */
   sights: SightShelf | null;
   /** The one height function's edits, the seams' openings cut and the residual settled. */
@@ -606,36 +616,38 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     const { ground } = kept;
     let print = ground?.print ?? null;
     let tops: Promise<PeakTops> | null = null;
-    const rivers = await timedWait('drawn ground, water plan, tile kernel', () =>
-      riverTerrain(global, params, make, {
-        planned: sw.water,
-        settlements,
-        dams: options.dams,
-        kept: ground ? () => new DrawnGround(ground.tiles) : undefined,
-        // Nothing of a stored world waits for the tiles before its scenes do.
-        soon: ground !== null,
-        elsewhere: async (input, wanted) =>
-          ground?.water ??
-          planInWorker(
-            input,
-            wanted,
-            cancelled,
-            (p) => {
-              print = p;
-            },
-            keepsGround
-              ? { when: inTurn ? 'before' : 'after', packed: (p) => packing.resolve(p) }
-              : undefined,
-          ),
-        onStage: planning,
-        // The GPU has nothing to do while the plan is made.
-        onGround: (synth) => {
-          // The big forms change the ground after the plan.
-          if (!fresh || sw.bigForms) return;
-          tops = topsOfPeaks(gw.graph, synth, params.radius);
-          tops.catch(() => undefined);
-        },
-      }),
+    const rivers = await timedWait(
+      ground ? STORED_GROUND_STAGE : 'drawn ground, water plan, tile kernel',
+      () =>
+        riverTerrain(global, params, make, {
+          planned: sw.water,
+          settlements,
+          dams: options.dams,
+          kept: ground ? () => new DrawnGround(ground.tiles) : undefined,
+          // Nothing of a stored world waits for the tiles before its scenes do.
+          soon: ground !== null,
+          elsewhere: async (input, wanted) =>
+            ground?.water ??
+            planInWorker(
+              input,
+              wanted,
+              cancelled,
+              (p) => {
+                print = p;
+              },
+              keepsGround
+                ? { when: inTurn ? 'before' : 'after', packed: (p) => packing.resolve(p) }
+                : undefined,
+            ),
+          onStage: planning,
+          // The GPU has nothing to do while the plan is made.
+          onGround: (synth) => {
+            // The big forms change the ground after the plan.
+            if (!fresh || sw.bigForms) return;
+            tops = topsOfPeaks(gw.graph, synth, params.radius);
+            tops.catch(() => undefined);
+          },
+        }),
     ).catch(async (err: unknown) => {
       // Nothing may still read the ground when the caller lets it go.
       await tops?.catch(() => undefined);
@@ -1018,7 +1030,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
    * the build (D-510): the report goes to the console with `?dev` and to `onChecks`.
    * `?checks=0` leaves them out.
    */
-  const checkWorld = (
+  const checkWorld = async (
     params: PlanetParams,
     terrain: Terrain,
     alignments: Alignments | null,
@@ -1026,10 +1038,26 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     seams: readonly Seam[],
     height: Float32Array,
     n: number,
-  ): void => {
+  ): Promise<void> => {
     options.onChecks?.(null);
     if (!alignments || (sw.checks === null ? !WORLD_CHECKS.enabled : !sw.checks)) return;
     step('checks');
+    // An earlier visit's report is this one's: the same record and the same edits (`?checks=1` asks
+    // for them again).
+    const usual = usualGround(sw, options.dams?.length ?? 0);
+    if (usual && sw.checks !== true) {
+      const kept = await store.loadChecks(checksKey(roadsKey)).catch(() => null);
+      if (cancelled()) return;
+      if (kept) {
+        const report = {
+          title: kept.title,
+          text: `${kept.text}\n  (as an earlier visit found it)`,
+        };
+        options.onChecks?.(report);
+        if (sw.logChecks) console.info(`${report.title}\n${report.text}`);
+        return;
+      }
+    }
     const t0 = performance.now();
     const pool = new AlignmentPool(params.radius, params.seed, 1);
     const fromWorker = pool.checks({
@@ -1037,6 +1065,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       seams: seams.length > 0 ? encodeSeams(seams) : null,
     });
     const handOff = performance.now() - t0;
+    let whole = true;
     const fromHere = editsChecksBeside(
       {
         alignments,
@@ -1048,6 +1077,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       },
       cancelled,
     ).catch((err: unknown): CheckRow[] => {
+      whole = false;
       console.warn('The edits’ checks failed to run', err);
       return [];
     });
@@ -1065,6 +1095,11 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
         const report = { title, text: lines.join('\n') };
         options.onChecks?.(report);
         if (sw.logChecks) console.info(`${title}\n${report.text}`);
+        // One that fails is looked at again at every visit.
+        if (usual && whole && [...rows, ...main].every((r) => r.pass))
+          store
+            .saveChecks({ key: checksKey(roadsKey), world: key, ...report })
+            .catch((err: unknown) => console.warn('Could not cache the checks', err));
       })
       .catch((err: unknown) => console.warn('The record’s checks failed to run', err))
       .finally(() => pool.dispose());
@@ -1205,6 +1240,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       seams,
       trails: null,
       sights: null,
+      shores,
       fromCache,
     };
     const usual = usualGround(sw, options.dams?.length ?? 0);
@@ -1316,6 +1352,43 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
           });
       })
       .catch((err: unknown) => console.warn('Could not cache the drawn ground', err));
+  };
+  /** The settlements' shores: the cache's, or made while the kernel for them is there. */
+  let shores: PackedShores | null = null;
+  const keepsShores = keepsGround && !inTurn && !options.dams?.length;
+  const makeShores = async (
+    graphWorld: GraphWorld,
+    tectonic: World,
+    global: GlobalWorld,
+    { synth, riverIndex }: Terrain,
+  ): Promise<void> => {
+    if (shores || !keepsShores) return;
+    const height = globalMapSampler(global.height, global.n);
+    const lake = globalMapSampler(global.finish.drainage.lakeDepth, global.n);
+    const { graph } = graphWorld;
+    try {
+      shores = await shoresOf(
+        settlementWorld(
+          graph,
+          params.radius,
+          { height, water: (d) => height(d) <= 0 || lake(d) > 0.5 },
+          (i) => tectonic.maps.biome[graph.settlements.cells[i]!] ?? 0,
+          riverIndex.segments,
+          [],
+        ),
+        (i, keys) => synth.freeboard(keys, synth.highWater(i)),
+        cancelled,
+      );
+    } catch (err) {
+      console.warn("The settlements' shores are read as they are planned", err);
+    }
+  };
+  /** Writes them, once their world is stored. */
+  const keepShores = async (): Promise<void> => {
+    if (!shores || cancelled()) return;
+    await store
+      .saveShores({ key: shoresKey(key), world: key, shores })
+      .catch((err: unknown) => console.warn("Could not cache the settlements' shores", err));
   };
   /** Writes a record and waits for it (`saveFirst`), timed for the report; `roads` are its own. */
   const keep = async <T>(
@@ -1429,6 +1502,12 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       })
     : Promise.resolve(null);
   groundRead.catch(() => undefined);
+  const shoresRead = keepsShores
+    ? read('Stored shores', store.loadShores(shoresKey(key))).then((s) => {
+        shores = s?.shores ?? null;
+        if (!shores) warm([MAX_BAKED_LEVEL]);
+      })
+    : Promise.resolve();
   const stored = await read('World cache', store.load(key));
   if (!stored?.map)
     warm(inTurn ? [MAX_BAKED_LEVEL, DRAWN_GROUND.level] : [MAX_BAKED_LEVEL], inTurn);
@@ -1463,6 +1542,12 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       { ground, forms: laid && 'forms' in laid ? formsOf(laid.forms) : null },
     );
     if (!ground && terrain.mark) keepGround(terrain.mark.kernels);
+    await shoresRead;
+    if (!shores)
+      await timedWait("the settlements' shores", async () => {
+        await makeShores(graphWorld, stored.tectonic, restored, terrain);
+        await keepShores();
+      });
     releaseExact(gpu);
     pairTrails(graphWorld.graph, terrain, restored);
     if (cancelled()) return null;
@@ -1487,7 +1572,11 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       alignments,
       first ? laid?.terraces : undefined,
     );
-    laps.push({ stage: 'terraces (data tiles and plan)', ms: performance.now() - terraces0 });
+    const planned = terraces.store !== null && terraces.store !== laid?.terraces;
+    laps.push({
+      stage: planned ? 'terraces (data tiles and plan)' : 'terraces (stored)',
+      ms: performance.now() - terraces0,
+    });
     if (cancelled()) return null;
     const edits = timed("edits: the stack's assembly", () =>
       editsOf(params, terrain, alignments, restored.geology, terraces.flights),
@@ -1506,7 +1595,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     if (cancelled()) return null;
     const settle0 = performance.now();
     await settleWorld(edits, terrain, alignments, params);
-    laps.push({ stage: 'settle the banks (GPU)', ms: performance.now() - settle0 });
+    if (sw.settle) laps.push({ stage: 'settle the banks (GPU)', ms: performance.now() - settle0 });
     if (cancelled()) return null;
     // What was made anew goes into the cache before the scenes are built (`saveFirst`).
     const fresh =
@@ -1536,8 +1625,18 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     );
     step('scenes');
     const scenes = scenesOf(world);
-    timed('checks: handed to a worker and to the frames after', () =>
-      checkWorld(params, terrain, alignments, edits, sealed.seams, restored.height, restored.n),
+    timed(
+      'checks: handed to a worker and to the frames after',
+      () =>
+        void checkWorld(
+          params,
+          terrain,
+          alignments,
+          edits,
+          sealed.seams,
+          restored.height,
+          restored.n,
+        ),
     );
     const wall = performance.now() - t0;
     options.onDone?.({ fromCache: true, ms: wall });
@@ -1676,6 +1775,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   if (!cancelled()) phaseDone(1, `${global.finish.rivers.count} rivers`);
   const peaks0 = performance.now();
   await peaksOnTiles(map.graph, terrain.synth, params.radius, terrain.tops ?? undefined);
+  await timedWait("the settlements' shores", () => makeShores(map, tectonic, global, terrain));
   releaseExact(gpu);
   laps.push({
     stage: `named peaks on the tiles (${relief.peaks.length})`,
@@ -1748,6 +1848,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   };
   const complete = await keepRoads(record(), terrain, parts, true);
   if (terrain.mark) keepGround(terrain.mark.kernels);
+  await keepShores();
   // Packed long ago where roads were laid; a page that ends in its scenes has it.
   await grounded;
   if (cancelled()) {
@@ -1767,8 +1868,10 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   );
   step('scenes');
   const scenes = scenesOf(world);
-  timed('checks: handed to a worker and to the frames after', () =>
-    checkWorld(params, terrain, alignments, edits, sealed.seams, global.height, global.n),
+  timed(
+    'checks: handed to a worker and to the frames after',
+    () =>
+      void checkWorld(params, terrain, alignments, edits, sealed.seams, global.height, global.n),
   );
   const wall = performance.now() - t0;
   options.onDone?.({ fromCache: false, ms: wall });

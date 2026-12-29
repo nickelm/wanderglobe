@@ -12,6 +12,8 @@
  * Every key begins with the world's, by which a deleted world's parts go, and then names all that
  * would make another record: a part under any other key is not looked at.
  */
+import { SHORES_VERSION } from '../settlements/storedShore';
+import type { PackedShores } from '../settlements/storedShore';
 import { hashString64 } from '../../core/rng';
 import { Vec3d } from '../../core/vec3d';
 import type { TerraceFlight } from '../edits/terrace';
@@ -105,3 +107,25 @@ export function flightsOf(
   if (!t || t.version !== terracesVersion() || t.alignment !== alignment) return null;
   return t.flights.map((f) => ({ ...f, center: directed(f.center) }));
 }
+
+/** The shores a world's settlements are planned by (`settlements/storedShore.ts`). */
+export interface StoredShores {
+  key: string;
+  world: string;
+  shores: PackedShores;
+}
+
+export const shoresKey = (world: string): string => `${world}/shores-${SHORES_VERSION}`;
+
+/** Bump whenever a check of a world changes (`networks/worldChecks.ts`). */
+const CHECKS_VERSION = 1;
+
+/** What the checks said of a world's roads and edits; they are the same at every visit. */
+export interface StoredChecks {
+  key: string;
+  world: string;
+  title: string;
+  text: string;
+}
+
+export const checksKey = (roads: string): string => `${roads}/checks-${CHECKS_VERSION}`;

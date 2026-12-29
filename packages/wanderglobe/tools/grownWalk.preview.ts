@@ -7,14 +7,13 @@
  */
 import { it } from 'vitest';
 import { growSettlement } from '../src/world/settlements/grown';
-import { PACKS } from '../src/world/settlements/grown/packs';
-import { loadSite } from './grownSites';
+import { loadSite, sitePack } from './grownSites';
 import { walkPlan } from './grownWalk';
 
 it('walks the plans', () => {
-  const pack = PACKS[process.env.PACK ?? 'medieval-north']!;
   for (const id of (process.env.SITES ?? '386').split(',')) {
     const s = loadSite(Number(id), process.env.GROWN_SITES);
+    const pack = sitePack(s.input);
     const t0 = performance.now();
     const plan = growSettlement(s.input, s.patch, s.seed, pack);
     const ms = performance.now() - t0;
@@ -23,7 +22,8 @@ it('walks the plans', () => {
     console.log(
       `${id} ${plan.name}: ${g.doors.length} doors, ${w.shut.length} shut, ${(100 * w.joined).toFixed(1)}% joined, ` +
         `${w.crossed} of ${g.walk.links.length / 2} links blocked; ${g.shops.length} shops, ${g.spawns.length} spawns, ` +
-        `${g.props.filter((p) => p.part === 'garden-gate').length} garden gates, ${g.props.length} props; ${ms.toFixed(0)} ms`,
+        `${g.props.filter((p) => p.part === 'garden-gate').length} garden gates, ${g.props.length} props; ` +
+        `${g.houses.filter((h) => h.pack).length} of ${g.houses.length} houses the neighbors'; ${ms.toFixed(0)} ms`,
     );
     if (w.climbs || w.courts)
       console.log(

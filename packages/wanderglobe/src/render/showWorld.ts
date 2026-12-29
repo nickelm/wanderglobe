@@ -19,6 +19,7 @@ import { seamHoles, tunnelRecords } from '../world/networks/tunnels';
 import { fineReliefOf } from '../world/fineRelief';
 import { nameArches } from '../world/names';
 import { earthenSettlements } from '../world/settlements/fromGraph';
+import { keptShore } from '../world/settlements/storedShore';
 import { CITY_POPULATION } from '../world/settlements/tiers';
 import { meanGround } from '../world/weather/climate';
 import { WaterIndex } from '../world/water/waterIndex';
@@ -107,7 +108,8 @@ export function showWorld(
     height: global.height,
     lake: global.finish.drainage.lakeDepth,
     n: global.n,
-    freeboard: (i, keys) => synth.freeboard(keys, synth.highWater(i)),
+    freeboard: async (i, keys) =>
+      (w.shores && keptShore(w.shores, i, keys)) ?? synth.freeboard(keys, synth.highWater(i)),
     highWater: (i) => synth.highWater(i),
     biomeOf: (i) => world.maps.biome[gw.graph.settlements.cells[i]!] ?? 0,
     moistureOf: (i) => world.maps.moisture[gw.graph.settlements.cells[i]!] ?? 1,

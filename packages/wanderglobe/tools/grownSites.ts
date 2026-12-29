@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deserialize, serialize } from 'node:v8';
+import { gunzipSync } from 'node:zlib';
 import type { WorldSeed } from '../src/core/rng';
 import { tileKeyString } from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
@@ -47,7 +48,10 @@ import {
   patchTiles,
   patchWater,
 } from '../src/world/settlements/grown/groundPatch';
+import { PACKS } from '../src/world/settlements/grown/packs';
+import type { StylePack } from '../src/world/settlements/grown/stylePack';
 import type { GroundPatch } from '../src/world/settlements/grown/types';
+import { regionPacks } from '../src/world/settlements/regionPacks';
 import { settlementInput, settlementWorld } from '../src/world/settlements/fromGraph';
 import type { SettlementWorld } from '../src/world/settlements/fromGraph';
 import type { SettlementInput } from '../src/world/settlements/types';
@@ -59,7 +63,7 @@ import { buildWorld } from '../src/world/worldBuild';
 import { GENERATOR_VERSION } from '../src/world/worldStore';
 import type { BuiltWorld } from '../src/world/worldBuild';
 import { keptGround } from './keptGround';
-import { previewWorld } from './previewWorld';
+import { previewGiven, previewWorld } from './previewWorld';
 
 /** The world of the review sites, opened as the app opens it. */
 export interface SiteWorld {
@@ -101,7 +105,10 @@ export async function siteWorld(
   gpu: GpuContext,
   o: { seed?: number; alignments?: string; terraces?: boolean } = {},
 ): Promise<SiteWorld> {
-  const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: o.seed ?? 1983 });
+  const built = buildWorld(
+    { ...DEFAULT_PLANET_PARAMS, seed: o.seed ?? 1983 },
+    { given: previewGiven },
+  );
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const R = params.radius;
   const { world, global } = await previewWorld(
@@ -111,7 +118,7 @@ export async function siteWorld(
     DEFAULT_GLOBAL_RESOLUTION,
     built.graph,
   );
-  finalReliefOf(built.graph, global, params);
+  finalReliefOf(built.graph, global, params, previewGiven);
   const f = global.finish;
   const height = globalMapSampler(global.height, global.n);
   const wonders = sitedWonders(built.graph, R, height, wonderWet(global));
@@ -242,9 +249,18 @@ export interface GrownSite {
   patch: GroundPatch;
 }
 
-/** Settlement `i` of a world with its ground patch. */
-export async function readSite(w: SiteWorld, i: number): Promise<GrownSite> {
+/**
+ * Settlement `i` of a world with its ground patch; with `regions` in the kit of its region and with
+ * the houses its neighbors build in it (WP-2.211).
+ */
+export async function readSite(w: SiteWorld, i: number, regions = false): Promise<GrownSite> {
   const input = settlementInput(w.settlements, i);
+  if (regions) {
+    const { cells } = w.built.graph.settlements;
+    const { biome, moisture } = w.built.world.maps;
+    const at = (map: ArrayLike<number>) => (k: number) => map[cells[k]!]!;
+    Object.assign(input, regionPacks(w.built.graph, at(biome), at(moisture)).of(i));
+  }
   const area = patchAreaOf(input);
   await loadTiles(w, patchTiles(input.center, area, w.params.radius));
   const filler = new PatchFiller(
@@ -302,7 +318,9 @@ export function writeSite(s: GrownSite, dir = sitesDir()): void {
 /** The site of a settlement as `writeSite` kept it; its input's ground reads the patch. */
 export function loadSite(index: number, dir = sitesDir()): GrownSite {
   const head = JSON.parse(readFileSync(join(dir, `${index}.json`), 'utf8')) as GrownSite;
-  const raw = readFileSync(join(dir, `${index}.bin`));
+  const file = readFileSync(join(dir, `${index}.bin`));
+  // The tests' records are gzipped.
+  const raw = file[0] === 0x1f && file[1] === 0x8b ? gunzipSync(file) : file;
   const n = head.patch.nx * head.patch.ny;
   if (raw.length !== n * 5) throw new Error(`site ${index}: ${raw.length} bytes for ${n} nodes`);
   const bytes = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer;
@@ -311,8 +329,24 @@ export function loadSite(index: number, dir = sitesDir()): GrownSite {
     height: new Float32Array(bytes, 0, n),
     water: new Uint8Array(bytes, n * 4, n),
   };
-  return { ...head, input: onPatch(head.input, patch), patch };
+  return { ...head, input: { ...onPatch(head.input, patch), ...guestsAsked() }, patch };
 }
+
+/**
+ * `GUESTS=earthen-courts:0.5[:0.8,-0.6]`: a border settlement's houses of a neighbor's pack
+ * (WP-2.211), their share, and the direction (east, north) its people live in.
+ */
+function guestsAsked(): Pick<SettlementInput, 'guests'> {
+  const [pack, share, toward = '1,0'] = (process.env.GUESTS ?? '').split(':');
+  if (!pack) return {};
+  const [x, y] = toward.split(',').map(Number) as [number, number];
+  const l = Math.hypot(x, y) || 1;
+  return { guests: { pack, share: Number(share ?? 0.5), toward: [x / l, y / l] } };
+}
+
+/** The pack a site is built with: `PACK`, or its record's. */
+export const sitePack = (input: Pick<SettlementInput, 'pack'>): StylePack =>
+  PACKS[process.env.PACK ?? input.pack ?? 'medieval-north']!;
 
 /** Whether a site's record exists (tests skip where it does not). */
 export const hasSite = (index: number, dir = sitesDir()): boolean =>

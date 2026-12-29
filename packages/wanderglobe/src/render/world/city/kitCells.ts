@@ -180,8 +180,11 @@ const PAVED = new Set(['cobble', 'flags']);
 /** Whether a prop is a tree, a hedge or another plant of the engine's own models. */
 export const isPlant = (p: Prop) => plantModel(p.part) !== null;
 
-/** Sorts a plan into the cells of a level, by cell key. */
-export function sortCells(plan: GrownPlan, level: Level): Map<string, CellContent> {
+/**
+ * Sorts a plan into the cells of a level, by cell key: with `guests` its houses of a neighbor's pack
+ * alone, else all the rest. Those come among the rest only for the dust that lies against them.
+ */
+export function sortCells(plan: GrownPlan, level: Level, guests = false): Map<string, CellContent> {
   const size = CELL[level];
   const cells = new Map<string, CellContent & { n: number }>();
   const cell = (i: number, j: number) => {
@@ -228,7 +231,12 @@ export function sortCells(plan: GrownPlan, level: Level): Map<string, CellConten
     }
   };
   const g = plan.grown;
-  if (level === Level.Paving) {
+  const drifted = !!g.dressing && level !== Level.Far;
+  const mine = (h: House) => (guests ? !!h.pack : !h.pack || drifted);
+  if (guests) {
+    if (level !== Level.Paving && level !== Level.Plants)
+      g.houses.forEach((h, k) => mine(h) && put('houses', k, h.x, h.y, h.floorZ));
+  } else if (level === Level.Paving) {
     g.streets.forEach((s, k) => {
       if (PAVED.has(s.surface)) trace('streets', k, plan.streets[k]!.points, s.z);
     });
@@ -250,7 +258,7 @@ export function sortCells(plan: GrownPlan, level: Level): Map<string, CellConten
       if (isPlant(p) === plants) put('props', k, p.x, p.y, p.z);
     });
     if (!plants) {
-      g.houses.forEach((h, k) => put('houses', k, h.x, h.y, h.floorZ));
+      g.houses.forEach((h, k) => mine(h) && put('houses', k, h.x, h.y, h.floorZ));
       g.walls.forEach((w, k) => trace('walls', k, w.points, w.top));
       g.stairs.forEach((s, k) => put('stairs', k, (s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2, s.z0));
     }
@@ -274,6 +282,8 @@ export interface CellSource {
   shape(house: number): HouseShape;
   /** The dust drifts of an earthen plan by house (`driftsByHouse`). */
   drifts?: ReadonlyMap<number, readonly number[]>;
+  /** It draws the plan's houses of a neighbor's pack and nothing else (WP-2.211). */
+  guests?: true;
 }
 
 /** The materials and pools finished cells go to. */
@@ -377,8 +387,14 @@ export class CellJob {
   private *addHouse(index: number, level: 0 | 1 | 2): Generator<void> {
     const { src, cell, writer } = this;
     const house = src.plan.grown.houses[index]!;
-    const shape = src.shape(index);
     const basis = planBasis(src.frame, house.x, house.y, house.floorZ, house.angle, cell.origin);
+    if (house.pack && !src.guests) {
+      // The guests' own cells have it; the ground's dust is the settlement's.
+      const dress: Dress = { colors: DRIFT_COLORS, lit: 0, seed: house.seed, moss: 0 };
+      if (level !== Level.Far) this.addDrifts(index, level, basis, dress, hash01(house.seed, 41));
+      return;
+    }
+    const shape = src.shape(index);
     const colors = slotColors(shape.colors);
     const dress: Dress = {
       colors,
@@ -396,21 +412,32 @@ export class CellJob {
     }
     for (const m of foundation(house, FOUNDATION[level], shape.base)) writer.add(m, basis, dress);
     if (level === Level.Far) return;
-    const dressing = src.plan.grown.dressing;
-    const lies = dressing && src.drifts?.get(index);
-    if (dressing && lies && shape.earth) {
-      // Dust is no part of the house: its neglect is none, its shade its own.
-      const earth = { house: basis, seed: shape.earth.seed, neglect: 0 };
-      const mesh = driftMesh(dressing.drifts, lies, house, src.ground, level);
-      writer.add(mesh, basis, { ...dress, colors: DRIFT_COLORS, soot: 0, earth });
-      yield;
-    }
+    if (shape.earth && this.addDrifts(index, level, basis, dress, shape.earth.seed)) yield;
     for (const d of shape.details) {
       const own = d.tint ? { ...dress, colors: slotColors({ ...shape.colors, ...d.tint }) } : dress;
       const stand = partBasis(basis, d.at, d.turn);
       if (level === Level.Near) this.instance(d.part, stand, d.scale, d.seed, own, 0, 0);
       else this.merge(d.part, 1, stand, d.scale, d.seed, own, 0, 0);
     }
+  }
+
+  /** The dust against a house of an earthen plan; whether there is any. */
+  private addDrifts(
+    index: number,
+    level: 0 | 1,
+    basis: Basis,
+    dress: Dress,
+    seed: number,
+  ): boolean {
+    const { src, writer } = this;
+    const { dressing, houses } = src.plan.grown;
+    const lies = dressing && src.drifts?.get(index);
+    if (!dressing || !lies) return false;
+    // Dust is no part of the house: its neglect is none, its shade its own.
+    const earth = { house: basis, seed, neglect: 0 };
+    const mesh = driftMesh(dressing.drifts, lies, houses[index]!, src.ground, level);
+    writer.add(mesh, basis, { ...dress, colors: DRIFT_COLORS, soot: 0, earth });
+    return true;
   }
 
   private merge(

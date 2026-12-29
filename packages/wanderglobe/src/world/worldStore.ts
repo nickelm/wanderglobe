@@ -25,7 +25,13 @@ import type { World } from './pipeline';
 import type { StoredTrail } from './walk/trailRecord';
 import type { StoredLinks } from './open/linkShelf';
 import type { StoredSights } from './geology/storedSights';
-import type { StoredGround, StoredRoads, StoredTerraces } from './open/storedParts';
+import type {
+  StoredChecks,
+  StoredGround,
+  StoredRoads,
+  StoredShores,
+  StoredTerraces,
+} from './open/storedParts';
 
 /**
  * Bump whenever generation output changes, so cached worlds are regenerated. 45: the roads
@@ -144,8 +150,12 @@ const GROUNDS: GameStoreSpec = { name: 'grounds', keyPath: 'key' };
 const ROADS: GameStoreSpec = { name: 'roads', keyPath: 'key' };
 /** The summit and the landforms checked on a world's tiles (`geology/storedSights.ts`). */
 const SIGHTS: GameStoreSpec = { name: 'sights', keyPath: 'key' };
+/** The shore round the settlements laid out in wards (`settlements/storedShore.ts`). */
+const SHORES: GameStoreSpec = { name: 'shores', keyPath: 'key' };
+/** What the checks of a world's roads and edits found (`openWorld`). */
+const CHECKS: GameStoreSpec = { name: 'checks', keyPath: 'key' };
 /** The cache's own stores beside the worlds. */
-const BESIDE = [TRAILS, LINKS, GROUNDS, ROADS, SIGHTS];
+const BESIDE = [TRAILS, LINKS, GROUNDS, ROADS, SIGHTS, SHORES, CHECKS];
 
 /** An object store a game names in the world database: its name and its records' key path. */
 export interface GameStoreSpec {
@@ -489,6 +499,26 @@ export class WorldStore {
   /** Writes a world's checked sights in place of any it had; false where the world is not stored. */
   async saveSights(sights: StoredSights): Promise<boolean> {
     return this.saveBeside(SIGHTS.name, sights);
+  }
+
+  /** The shores stored under `key`; null where there are none. */
+  async loadShores(key: string): Promise<StoredShores | null> {
+    return this.loadBeside<StoredShores>(SHORES.name, key);
+  }
+
+  /** Writes a world's shores in place of any it had; false where the world is not stored. */
+  async saveShores(shores: StoredShores): Promise<boolean> {
+    return this.saveBeside(SHORES.name, shores);
+  }
+
+  /** The checks' report stored under `key`; null where there is none. */
+  async loadChecks(key: string): Promise<StoredChecks | null> {
+    return this.loadBeside<StoredChecks>(CHECKS.name, key);
+  }
+
+  /** Writes a world's checks in place of any it had; false where the world is not stored. */
+  async saveChecks(checks: StoredChecks): Promise<boolean> {
+    return this.saveBeside(CHECKS.name, checks);
   }
 
   private async loadBeside<T>(name: string, key: string): Promise<T | null> {

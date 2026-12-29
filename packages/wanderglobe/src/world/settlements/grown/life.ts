@@ -23,6 +23,7 @@ import { between, inside, Room, Taken } from './room';
 import { practiceYards } from './practiceYards';
 import type { Yard } from './practiceYards';
 import type { StylePack } from './stylePack';
+import type { SettlementInput } from '../types';
 import type { GrownPlan, Harbor, House, Plot, Prop } from './types';
 
 /** Lengths (m) that hold for every pack: they are a body's, not a style's. */
@@ -37,6 +38,11 @@ const LIFE = {
   tilt: 0.45,
   /** A full-grown tree's crown (m from its trunk). */
   crown: 5,
+  /** How far a street's lamps and trees move out to stand beside a laid road, and by what steps. */
+  aside: 7,
+  asideStep: 0.5,
+  /** The open strip between a laid road's paving and a lamp beside it; a tree keeps twice as far. */
+  verge: 0.7,
 };
 
 /** Where a thing's front (+z of the part) points along a unit vector: the angle of its +x. */
@@ -55,6 +61,8 @@ export interface LifeInput {
   ground: HeightAt;
   wet: (x: number, y: number) => boolean;
   rng: Rng;
+  /** The laid roads (`SettlementInput.laid`): nothing stands on their paving. */
+  laid?: SettlementInput['laid'];
   /** The walls' and gates' own parts, which stand already. */
   works?: readonly Prop[];
   /** The parts there are, where not all of the kit's are: no garden grows on a deck (P-068). */
@@ -68,6 +76,7 @@ export class Life {
   readonly trees: [number, number, number][] = [];
   readonly quays: Poly[];
   readonly room: Room;
+  private readonly laid: Room;
   readonly plan: GrownPlan;
   /** A dry land's settlement: no gardens, no orchards, few trees. */
   readonly dry: boolean;
@@ -77,11 +86,28 @@ export class Life {
   constructor(readonly o: LifeInput) {
     this.plan = o.plan;
     this.room = new Room(o.wet);
+    this.laid = new Room(o.wet);
+    for (const r of o.laid ?? []) {
+      this.laid.strip(Taken.Street, r.points, r.half);
+      this.room.strip(Taken.Street, r.points, r.half + LIFE.verge / 2);
+    }
     this.dry = !!o.pack.plants?.dry;
     this.town = [1, 0.75, 0.25, 0, 0][o.plan.tier]!;
     this.quays = o.plan.grown.plots.filter((p) => p.use === 'quay').map((p) => p.polygon);
     this.claim();
     if (o.plan.grown.harbor) claimWharf(o.plan.grown.harbor, this.room);
+  }
+
+  /**
+   * How far from a street's middle a thing stands clear of any laid road: `off`, or farther out
+   * by the road's edge where the road lies there. `gap` m stay free between the two.
+   */
+  beside(off: number, gap: number, at: (off: number) => readonly [number, number]): number {
+    for (let d = off; d < off + LIFE.aside; d += LIFE.asideStep) {
+      const [x, y] = at(d);
+      if (!this.laid.meets(footprint(x, y, 0, 0.1, 0.1), gap)) return d;
+    }
+    return off;
   }
 
   rate(id: string): number {
@@ -461,8 +487,11 @@ function enclose(l: Life, homes: readonly (number | undefined)[], r: Rng): void 
     const nx = -(by - ay) / fl;
     const ny = (bx - ax) / fl;
     const front = (x: number, y: number) => Math.abs((x - cx) * nx + (y - cy) * ny);
-    // Shops, inns and workshops keep their fronts open.
-    const open = h !== null && !['cottage', 'farmhouse', 'townhouse'].includes(h.type);
+    // Shops, inns and workshops keep their fronts open, and a house of earth among others closes its
+    // own: a gate before its gate would shut it in.
+    const open =
+      h !== null &&
+      (!['cottage', 'farmhouse', 'townhouse'].includes(h.type) || (!!h.pack && !l.dry));
     for (let i = 0; i < p.length; i += 2) {
       const j = (i + 2) % p.length;
       const [x0, y0, x1, y1] = [p[i]!, p[i + 1]!, p[j]!, p[j + 1]!];
@@ -902,8 +931,12 @@ function streets(l: Life, r: Rng): void {
     if (s.role === 'steps' || s.role === 'path' || length < 12) return;
     const share = s.role === 'main' ? 1 : s.role === 'street' ? 0.6 : 0.2;
     const lit = l.rate('lantern') * share * (s.surface === 'cobble' ? 1 : 0.35 + 0.4 * l.town);
-    const post = (part: string, a: number, side: number, off: number): Prop | null => {
+    const post = (part: string, a: number, side: number, least: number): Prop | null => {
       const o = onLine(p, arc, a);
+      const off = l.beside(least, LIFE.verge, (d) => [
+        o.x - o.ty * side * d,
+        o.y + o.tx * side * d,
+      ]);
       const x = o.x - o.ty * side * off;
       const y = o.y + o.tx * side * off;
       // Its own street lies beside it; any other it must keep clear of.
@@ -935,8 +968,12 @@ function streets(l: Life, r: Rng): void {
       let side = own.nextFloat() < 0.5 ? 1 : -1;
       for (let a = own.range(2, each); a < length - 2; a += each * own.range(0.7, 1.4)) {
         const o = onLine(p, arc, a);
-        const off = s.halfWidth + own.range(0.7, 1.6);
-        for (const q of [side, -side])
+        const least = s.halfWidth + own.range(0.7, 1.6);
+        for (const q of [side, -side]) {
+          const off = l.beside(least, 2 * LIFE.verge, (d) => [
+            o.x - o.ty * q * d,
+            o.y + o.tx * q * d,
+          ]);
           if (
             plant(
               l,
@@ -949,6 +986,7 @@ function streets(l: Life, r: Rng): void {
             )
           )
             break;
+        }
         side = -side;
       }
     }

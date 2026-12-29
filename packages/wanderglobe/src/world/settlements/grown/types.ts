@@ -192,6 +192,8 @@ export type HouseState =
 export interface House {
   /** Nobody can walk to its back: it is shut in by its neighbors (`backs.ts`, WP-2.210). */
   shutBack?: true;
+  /** Its style pack's id where it is not the settlement's: a neighbor's house by a border (WP-2.211). */
+  pack?: string;
   /** Stable: `<settlement>/building/<n>` in the order of its building. */
   id: string;
   type: HouseType;
