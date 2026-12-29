@@ -24,6 +24,7 @@ import type { PlanetParams } from './params';
 import type { World } from './pipeline';
 import type { StoredTrail } from './walk/trailRecord';
 import type { StoredLinks } from './open/linkShelf';
+import type { StoredSights } from './geology/storedSights';
 import type { StoredGround, StoredRoads, StoredTerraces } from './open/storedParts';
 
 /**
@@ -141,8 +142,10 @@ const LINKS: GameStoreSpec = { name: 'links', keyPath: 'key' };
  */
 const GROUNDS: GameStoreSpec = { name: 'grounds', keyPath: 'key' };
 const ROADS: GameStoreSpec = { name: 'roads', keyPath: 'key' };
+/** The summit and the landforms checked on a world's tiles (`geology/storedSights.ts`). */
+const SIGHTS: GameStoreSpec = { name: 'sights', keyPath: 'key' };
 /** The cache's own stores beside the worlds. */
-const BESIDE = [TRAILS, LINKS, GROUNDS, ROADS];
+const BESIDE = [TRAILS, LINKS, GROUNDS, ROADS, SIGHTS];
 
 /** An object store a game names in the world database: its name and its records' key path. */
 export interface GameStoreSpec {
@@ -476,6 +479,16 @@ export class WorldStore {
    */
   async saveRoads(roads: StoredRoads, pathsFrom = Infinity): Promise<boolean> {
     return this.saveBeside(ROADS.name, roads, linksOf(roads.key, pathsFrom));
+  }
+
+  /** The sights stored under `key`; null where there are none. */
+  async loadSights(key: string): Promise<StoredSights | null> {
+    return this.loadBeside<StoredSights>(SIGHTS.name, key);
+  }
+
+  /** Writes a world's checked sights in place of any it had; false where the world is not stored. */
+  async saveSights(sights: StoredSights): Promise<boolean> {
+    return this.saveBeside(SIGHTS.name, sights);
   }
 
   private async loadBeside<T>(name: string, key: string): Promise<T | null> {

@@ -392,6 +392,18 @@ async function main(): Promise<void> {
     moistureScale: DEFAULT_PLANET_PARAMS.moistureScale,
     erosionStrength: DEFAULT_PLANET_PARAMS.erosionStrength,
   };
+  /** Asks the browser to keep what the page stores when the disk runs short, once there is a world. */
+  const keepStorage = async (): Promise<void> => {
+    try {
+      const { storage } = navigator;
+      if ((await storage.persisted()) || (await storage.persist())) return;
+      console.info(
+        'The browser may delete the stored worlds when the disk runs short (persist refused)',
+      );
+    } catch {
+      // A browser without the call keeps to its own rules.
+    }
+  };
   // The kernels start to compile before anything else is built (WP-2.175), a new world's own once its
   // seed is about to be typed. Not on a phone.
   const warmKernels = (fresh: boolean) => {
@@ -1753,6 +1765,7 @@ async function main(): Promise<void> {
           gui.status.generation = fromCache
             ? `cached (${(ms / 1000).toFixed(1)} s)`
             : `done in ${(ms / 1000).toFixed(1)} s`;
+          if (!fromCache) void keepStorage();
         },
         onTimings: (report) => (lastTimings = report),
       });
