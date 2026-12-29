@@ -291,6 +291,7 @@ export function drawPlan(
       0.5,
     );
     d.line(c.slice(0, 4), 0.5, 0xfff6d8, 0.7);
+    if (h.pack) d.outline(c, 0.7, 0x1030c0, 1);
     if (h.state === 'scorched' || h.state === 'burnt') d.disk(h.x, h.y, 1.4, 0x101010);
     if (h.state === 'abandoned' || h.state === 'ruined') d.disk(h.x, h.y, 1.2, 0xe8e8e8);
     if (h.state === 'new') d.disk(h.x, h.y, 0.9, 0x60e060);

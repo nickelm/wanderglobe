@@ -16,13 +16,18 @@ const DESERTS: ReadonlySet<number> = new Set([
   Biome.FogDesert,
 ]);
 
+/** Whether a place is dry land: desert, savanna, and grass and scrub where little rain falls. */
+export function dryLand(biome: number, moisture: number): boolean {
+  if (DESERTS.has(biome) || biome === Biome.Savanna) return true;
+  return (biome === Biome.TemperateGrassland || biome === Biome.Shrubland) && moisture < DRY;
+}
+
 /**
  * Whether a settlement of a style builds in earth where it stands: the styles of the dry lands in
- * desert, savanna and dry grassland. One in a wet temperate place keeps its own until the region
- * rule (WP-2.211).
+ * desert, savanna and dry grassland. It decides where a region's own kit is not built yet
+ * (`regionKits.ts`, WP-2.211); one in a wet temperate place keeps its own.
  */
 export function earthenAt(style: number, biome: number, moisture: number): boolean {
   if (style !== Style.Arid && style !== Style.Mediterranean) return false;
-  if (DESERTS.has(biome) || biome === Biome.Savanna) return true;
-  return (biome === Biome.TemperateGrassland || biome === Biome.Shrubland) && moisture < DRY;
+  return dryLand(biome, moisture);
 }

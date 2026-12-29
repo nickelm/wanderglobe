@@ -49,6 +49,120 @@
     },
     {
       "seed": "1983",
+      "package": "WP-2.211",
+      "date": "2026-12-29",
+      "name": "border walk 1 of 4: the northern village Marmawunnu",
+      "look": "The switch ?earthen is needed. Four villages along one road, 21 km, from the northern region into the earthen one. Here hedges, gardens and timber houses, and among them the first mud walls on the same green ground.",
+      "eye": {
+        "lat": -10.576992,
+        "lon": 96.855916,
+        "height": 1.7,
+        "heading": 196.72,
+        "pitch": 2.29
+      },
+      "clock": {
+        "day": 17,
+        "hour": 12
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.211",
+      "date": "2026-12-29",
+      "name": "border walk 2 of 4: the northern village Zerpamma",
+      "look": "The switch ?earthen is needed. More of the neighbors' houses: three in ten. The inn and the green are the village's own. Look at an earthen house's foot in the grass and go in by its gate.",
+      "eye": {
+        "lat": -10.135586,
+        "lon": 96.41516,
+        "height": 1.7,
+        "heading": 211.6,
+        "pitch": 2.29
+      },
+      "clock": {
+        "day": 17,
+        "hour": 12
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.211",
+      "date": "2026-12-29",
+      "name": "border walk 3 of 4: the earthen village Thehuchral",
+      "look": "The switch ?earthen is needed. Over the border: bare dust, and northern houses standing on it among the courts. Dust lies against their stone feet; no lawn and no garden comes with them.",
+      "eye": {
+        "lat": -9.226778,
+        "lon": 96.466699,
+        "height": 1.7,
+        "heading": 133.96,
+        "pitch": 2.29
+      },
+      "clock": {
+        "day": 17,
+        "hour": 12
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.211",
+      "date": "2026-12-29",
+      "name": "border walk 4 of 4: the earthen village Dienal Thred",
+      "look": "The switch ?earthen is needed. Mostly courts and flat roofs, a few thatched gables left.",
+      "eye": {
+        "lat": -8.471939,
+        "lon": 96.988892,
+        "height": 1.7,
+        "heading": 40.58,
+        "pitch": 2.29
+      },
+      "clock": {
+        "day": 17,
+        "hour": 12
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.211",
+      "date": "2026-12-29",
+      "name": "a border town, northern: the earthen quarter of Irshirzu",
+      "look": "The switch ?earthen is needed. Walk up the street from the timber houses into the quarter of flat roofs. Streets, fences and lanterns stay the town's own; only the houses change.",
+      "eye": {
+        "lat": 1.793309,
+        "lon": 93.827599,
+        "height": 1.7,
+        "heading": 137.37,
+        "pitch": 2.29
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.211",
+      "date": "2026-12-29",
+      "name": "a border town, earthen: the northern quarter of Vuarizhon",
+      "look": "The switch ?earthen is needed. Gables and chimneys on the bare ground of an earthen town, inside its wall of mud.",
+      "eye": {
+        "lat": 22.099775,
+        "lon": -37.622073,
+        "height": 1.7,
+        "heading": 3.54,
+        "pitch": 2.29
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.191a",
       "date": "2026-12-28",
       "name": "the track to a hamlet, Stukost",
