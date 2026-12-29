@@ -246,15 +246,16 @@ export function treeLineShelter(
 /**
  * The tile kernel's twin (WGSL): `snowLineShift(p, up, g)` in °C, and
  * `treeLineShift(p, up, g, wind)` in physical meters (the tree line's share of the shift
- * over the lapse rate, plus its rag, plus the wind's shelter), for a world's canopy seed.
+ * over the lapse rate, plus its rag, plus the wind's shelter), for a world's canopy seed, a u32
+ * of the kernel's.
  * Needs nothing else of the kernel.
  */
-export function snowLineWgsl(canopySeed: number): string {
+export function snowLineWgsl(canopySeed: string): string {
   const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : `${x}`);
   const octaves = SNOW_LINE.noise
     .map(
       (o, k) =>
-        `  n += ${f(o.weight)} * slValueNoise(p, ${f(o.cell)}, ${(canopySeed ^ (SEED_SNOW_LINE + k)) >>> 0}u);`,
+        `  n += ${f(o.weight)} * slValueNoise(p, ${f(o.cell)}, ${canopySeed} ^ ${(SEED_SNOW_LINE + k) >>> 0}u);`,
     )
     .join('\n');
   const total = SNOW_LINE.noise.reduce((a, o) => a + o.weight, 0);
@@ -314,7 +315,7 @@ fn treeLineShelter(up: vec3f, g: vec3f, wind: vec2f) -> f32 {
   return -${f(TREE_LINE.wind.meters)} * facing * ramp;
 }
 fn treeLineShift(p: vec3f, up: vec3f, g: vec3f, wind: vec2f) -> f32 {
-  let rag = slValueNoise(p, ${f(TREE_LINE.rag.cell)}, ${(canopySeed ^ SEED_TREE_RAG) >>> 0}u);
+  let rag = slValueNoise(p, ${f(TREE_LINE.rag.cell)}, ${canopySeed} ^ ${SEED_TREE_RAG >>> 0}u);
   return ${f(TREE_LINE.share / LAPSE_RATE)} * snowLineShift(p, up, g) + ${f(TREE_LINE.rag.meters)} * rag
     + treeLineShelter(up, g, wind);
 }

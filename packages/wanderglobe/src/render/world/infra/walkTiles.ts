@@ -20,6 +20,22 @@ const REACH = 12;
  */
 const SORTED = 8;
 /**
+ * The tile a part named by its key is (the tile's key, then a digit each for its column and row):
+ * `split` parts a side, a power of two.
+ */
+export function partTile(key: string, split: number): TileKey {
+  const at = key.split('/');
+  const [i, j] = at.splice(4).join('');
+  const t = parseTileKey(at.join('/'));
+  return {
+    face: t.face,
+    level: t.level + Math.log2(split),
+    x: t.x * split + Number(i),
+    y: t.y * split + Number(j),
+  };
+}
+
+/**
  * The sorting's reach over the one asked for (m), against what its sampled points miss; one sorting
  * serves every reach up to `SORTED_LEAST`.
  */

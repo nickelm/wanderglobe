@@ -17,14 +17,21 @@ import type { ObserverStation } from '../render/world/camera/observerStations';
 import { placeRegistry } from './places';
 import type { Place, PlaceWorld } from './places';
 
+/** The streams built between two breaths of the main thread (ms). */
+const STREAMS_MS = 5;
+
 /** A world's places now, and once checked on the tiles. */
 export interface WorldPlaces {
   /** The observer's stations: the wonders' and the roads'. */
   stations: ObserverStation[];
   /** The places from the global grid. */
   places: Place[];
-  /** The places again with the summit and the landforms checked on the tiles, and a line for the console. */
-  onTiles: Promise<{ places: Place[]; line: string }>;
+  /**
+   * The places again with the summit and the landforms checked on the tiles, and a line for the
+   * console. Nothing is checked before the first call, which a host makes when the places are looked
+   * at; an earlier visit's result, stored with the world, is taken up. Every call gives the same.
+   */
+  onTiles(): Promise<{ places: Place[]; line: string }>;
   /**
    * The places once every footpath and track is laid (WP-2.174b), the fords and footbridges among them
    * (`PATH_KINDS`), numbered as in a world opened with its paths; null where they are listed already.
@@ -32,7 +39,8 @@ export interface WorldPlaces {
   onPaths: Promise<Place[]> | null;
 }
 
-export function worldPlaces(w: OpenedWorld): WorldPlaces {
+/** `turn` is awaited before each lot of tiles: a view says there when the ground it stands on is in. */
+export function worldPlaces(w: OpenedWorld, turn?: () => Promise<void>): WorldPlaces {
   const { params, global, alignments } = w;
   const gw = w.graphWorld;
   const stations = wonderStations(
@@ -79,25 +87,49 @@ export function worldPlaces(w: OpenedWorld): WorldPlaces {
     summit,
     landforms,
   };
-  const synth = w.synth;
+  // A few milliseconds of streams at a time, and the tiles only then: a site's together took a
+  // frame of hundreds.
+  const synth: Pick<typeof w.synth, 'generate'> = {
+    generate: async (keys) => {
+      await turn?.();
+      for (const k of keys)
+        while (!w.synth.prepare(k, performance.now() + STREAMS_MS))
+          await new Promise((r) => setTimeout(r, 0));
+      await turn?.();
+      return w.synth.generate(keys);
+    },
+  };
   let checked: Partial<PlaceWorld> = {};
-  const onTiles = (async () => {
+  let whole = alignments;
+  /** The list as far as it is known now. */
+  const listed = () => placeRegistry({ ...placeWorld, ...checked, alignments: whole });
+  const check = async () => {
+    // An earlier visit's, where the world is stored (WP-2.175).
+    const kept = await w.sights?.load().catch(() => null);
     const t0 = performance.now();
-    const s = summit ? await summitOnTiles(synth, summit, params.radius) : null;
-    const seen = await landformsOnTiles(synth, landforms, params.radius);
+    const s = kept ? kept.summit : summit && (await summitOnTiles(synth, summit, params.radius));
+    const seen = kept ? kept.landforms : await landformsOnTiles(synth, landforms, params.radius);
     checked = { summit: s, landforms: seen };
+    if (!kept)
+      void w.sights
+        ?.save({ summit: s, landforms: seen })
+        .catch((err: unknown) => console.warn('Could not cache the places', err));
+    const how = kept
+      ? 'as an earlier visit checked them'
+      : `checked on the tiles in ${(performance.now() - t0).toFixed(0)} ms`;
     return {
-      places: placeRegistry({ ...placeWorld, ...checked }),
-      line: `Places: the summit and ${seen.length} of ${landforms.length} landforms checked on the tiles in ${(performance.now() - t0).toFixed(0)} ms`,
+      places: listed(),
+      line: `Places: the summit and ${seen.length} of ${landforms.length} landforms ${how}`,
     };
-  })();
+  };
+  let checking: ReturnType<typeof check> | null = null;
+  const onTiles = () => (checking ??= check());
   const later = w.paths && !w.paths.isWhole ? w.paths : null;
   const onPaths =
     later &&
     (async () => {
-      const whole = await later.whole;
-      await onTiles.catch(() => {});
-      return placeRegistry({ ...placeWorld, ...checked, alignments: whole });
+      whole = await later.whole;
+      return listed();
     })();
   return { stations, places: placeRegistry(placeWorld), onTiles, onPaths };
 }

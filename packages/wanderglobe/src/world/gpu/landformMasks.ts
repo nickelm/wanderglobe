@@ -35,7 +35,7 @@
 import { Biome } from '../biomes';
 import { isLayered, rockOf, Rock } from '../lithology';
 import { Province } from '../provinces';
-import { exactKernel } from './exact/exactKernel';
+import { exactKernel, exactKernelSoon } from './exact/exactKernel';
 import { BLUR_WGSL } from './globalGrid';
 import type { GlobalGrid } from './globalGrid';
 import { LINEAR_ID_WGSL } from './gpuContext';
@@ -122,6 +122,56 @@ export const LANDFORM_MASK_TUNING = {
   seaReach: 6,
 };
 
+const MASKS = 'the landform masks';
+
+/** The kernels' WGSL. */
+function maskTexts(grid: GlobalGrid): {
+  spread: (decay: number) => string;
+  blur: string;
+  pack: string;
+} {
+  const head = /* wgsl */ `${grid.wgsl}${LINEAR_ID_WGSL}`;
+  const main = (body: string) => /* wgsl */ `
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg: vec3u) {
+  let id = linearId(gid, nwg);
+  if (id >= CELL_COUNT) { return; }
+  let c = i32(id);
+${body}
+}`;
+  const spread = (decay: number) =>
+    `${head}
+@group(0) @binding(0) var<storage, read> vIn: array<f32>;
+@group(0) @binding(1) var<storage, read_write> vOut: array<f32>;
+${main(`  var m = 0.0;
+  for (var k = 0; k < 8; k++) {
+    let nb = neighbor(c, k);
+    if (nb >= 0) { m = max(m, vIn[nb]); }
+  }
+  vOut[id] = max(vIn[id], ${decay} * m);`)}`;
+  const blur = `${head}
+@group(0) @binding(0) var<storage, read> vIn: array<f32>;
+@group(0) @binding(1) var<storage, read_write> vOut: array<f32>;
+${main(BLUR_WGSL)}`;
+  // A word per kernel: WebGPU's default allows eight storage buffers in a stage.
+  const pack = `${head}
+@group(0) @binding(0) var<storage, read> a: array<f32>;
+@group(0) @binding(1) var<storage, read> b: array<f32>;
+@group(0) @binding(2) var<storage, read> z: array<f32>;
+@group(0) @binding(3) var<storage, read> w: array<f32>;
+@group(0) @binding(4) var<storage, read_write> out: array<vec2u>;
+@group(0) @binding(5) var<storage, read> word: array<u32>;
+${main(`  out[id][word[0]] = pack4x8unorm(clamp(vec4f(a[id], b[id], z[id], w[id]), vec4f(0.0), vec4f(1.0)));`)}`;
+  return { spread, blur, pack };
+}
+
+/** Has the kernels compiled beside everything else, so that `buildLandformMasks` waits for none. */
+export async function landformMaskKernels(grid: GlobalGrid): Promise<void> {
+  const { spread, blur, pack } = maskTexts(grid);
+  const texts = [spread(0.97), spread(LANDFORM_MASK_TUNING.coastDecay), blur, pack];
+  await Promise.all(texts.map((code) => exactKernelSoon(grid.gpu, code, MASKS)));
+}
+
 /**
  * Builds the packed mask buffer (two u32 per global cell). The caller owns it. The kernels are
  * exact ones (D-1010): `prepareExact(gpu)` must have resolved, as it has once `buildGlobalWorld`
@@ -160,49 +210,12 @@ export function buildLandformMasks(
     // Dry ground has no glaciers however high it lies relative to its (low) treeline.
     ice[c] = Math.max(t.ice[b] ?? 0, Math.min(1, Math.max(0, above)) * (1 - arid[c]!));
   }
-  const head = /* wgsl */ `${grid.wgsl}${LINEAR_ID_WGSL}`;
-  const main = (body: string) => /* wgsl */ `
-@compute @workgroup_size(64)
-fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg: vec3u) {
-  let id = linearId(gid, nwg);
-  if (id >= CELL_COUNT) { return; }
-  let c = i32(id);
-${body}
-}`;
-  const spread = (decay: number) =>
-    exactKernel(
-      gpu,
-      `${head}
-@group(0) @binding(0) var<storage, read> vIn: array<f32>;
-@group(0) @binding(1) var<storage, read_write> vOut: array<f32>;
-${main(`  var m = 0.0;
-  for (var k = 0; k < 8; k++) {
-    let nb = neighbor(c, k);
-    if (nb >= 0) { m = max(m, vIn[nb]); }
-  }
-  vOut[id] = max(vIn[id], ${decay} * m);`)}`,
-    );
-  const dilate = spread(0.97);
-  const coast = spread(t.coastDecay);
-  const blur = exactKernel(
-    gpu,
-    `${head}
-@group(0) @binding(0) var<storage, read> vIn: array<f32>;
-@group(0) @binding(1) var<storage, read_write> vOut: array<f32>;
-${main(BLUR_WGSL)}`,
-  );
-  // A word per kernel: WebGPU's default allows eight storage buffers in a stage.
-  const pack = exactKernel(
-    gpu,
-    `${head}
-@group(0) @binding(0) var<storage, read> a: array<f32>;
-@group(0) @binding(1) var<storage, read> b: array<f32>;
-@group(0) @binding(2) var<storage, read> z: array<f32>;
-@group(0) @binding(3) var<storage, read> w: array<f32>;
-@group(0) @binding(4) var<storage, read_write> out: array<vec2u>;
-@group(0) @binding(5) var<storage, read> word: array<u32>;
-${main(`  out[id][word[0]] = pack4x8unorm(clamp(vec4f(a[id], b[id], z[id], w[id]), vec4f(0.0), vec4f(1.0)));`)}`,
-  );
+  const { spread, blur, pack } = maskTexts(grid);
+  const kernel = (code: string) => exactKernel(gpu, code, MASKS);
+  const dilate = kernel(spread(0.97));
+  const coast = kernel(spread(t.coastDecay));
+  const blurred = kernel(blur);
+  const packed = kernel(pack);
 
   const names = [
     'mask.arid',
@@ -231,24 +244,24 @@ ${main(`  out[id][word[0]] = pack4x8unorm(clamp(vec4f(a[id], b[id], z[id], w[id]
     }
   };
   passes(dilate, 'mask.ice', t.iceSpread);
-  passes(blur, 'mask.ice', t.blurPasses);
-  passes(blur, 'mask.arid', t.blurPasses);
-  passes(blur, 'mask.layered', t.blurPasses);
-  passes(blur, 'mask.age', t.blurPasses);
-  passes(blur, 'mask.hard', t.blurPasses);
+  passes(blurred, 'mask.ice', t.blurPasses);
+  passes(blurred, 'mask.arid', t.blurPasses);
+  passes(blurred, 'mask.layered', t.blurPasses);
+  passes(blurred, 'mask.age', t.blurPasses);
+  passes(blurred, 'mask.hard', t.blurPasses);
   passes(coast, 'mask.land', t.landReach);
-  passes(blur, 'mask.land', 2);
+  passes(blurred, 'mask.land', 2);
   passes(coast, 'mask.sea', t.seaReach);
-  passes(blur, 'mask.sea', 2);
+  passes(blurred, 'mask.sea', 2);
   passes(coast, 'mask.warm', t.landReach);
-  passes(blur, 'mask.warm', 2);
+  passes(blurred, 'mask.warm', 2);
   const out = gpu.storage(count * 8, 'tiles.landformMasks');
   const words = [0, 1].map((w) => gpu.storageFrom(new Uint32Array([w, 0, 0, 0]), 'mask.word'));
   for (const [w, names4] of [
     [0, ['mask.arid', 'mask.ice', 'mask.land', 'mask.sea']],
     [1, ['mask.warm', 'mask.layered', 'mask.age', 'mask.hard']],
   ] as const)
-    gpu.dispatchLinear(pack, [...names4.map((nm) => grid.get(nm)), out, words[w]!], count);
+    gpu.dispatchLinear(packed, [...names4.map((nm) => grid.get(nm)), out, words[w]!], count);
   gpu.flush();
   for (const b of words) b.destroy();
   for (const n of names) grid.release(n);

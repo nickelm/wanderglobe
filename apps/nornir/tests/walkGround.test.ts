@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { defaultEpoch, EARTH_ORBIT, latLonToDirection, Vec3d } from '@nickelm/wanderglobe/core';
 import { offsetPoint } from '@nickelm/wanderglobe/edits';
 import { groundOf, WorldEvents, WorldQuery } from '@nickelm/wanderglobe/query';
-import { PUT_WAIT, WalkGround } from '../src/app/walkGround';
+import { GROUND_WAIT, PUT_WAIT, WalkGround } from '../src/app/walkGround';
 import type { WalkView } from '../src/app/walkGround';
 import { CharacterController } from '../src/game/character/controller';
 import { followNight } from '../src/game/wolves';
@@ -50,6 +50,26 @@ function scene(water: number | null = null) {
 }
 
 describe('the walk is put down', () => {
+  it('not before the obstacles are known while the view is covered', () => {
+    const s = scene();
+    s.show();
+    s.around.level = 12;
+    s.walk.put(s.body, spot, 1);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(s.walk.waiting(s.body, 0, true)).toBe(true);
+    // Long over what it waits in the open.
+    expect(s.walk.waiting(s.body, 40, true)).toBe(true);
+    expect(warn).not.toHaveBeenCalled();
+    // The cover has reached its own limit and is gone.
+    expect(s.walk.waiting(s.body, 46)).toBe(false);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+    s.walk.put(s.body, spot, 1);
+    expect(s.walk.waiting(s.body, 50, true)).toBe(true);
+    s.around.in = true;
+    expect(s.walk.waiting(s.body, 51, true)).toBe(false);
+  });
+
   it('when the finest ground and the obstacles are in, on the ground as it is then', () => {
     const s = scene();
     s.walk.put(s.body, spot, 1);
@@ -117,9 +137,23 @@ describe('the walk is put down', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const s = scene();
     s.show();
+    s.around.level = 12;
     s.walk.put(s.body, spot, 0);
     expect(s.walk.waiting(s.body, 100)).toBe(true);
     expect(s.walk.waiting(s.body, 100 + PUT_WAIT + 0.1)).toBe(false);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  });
+
+  it('never on a coarser tile before a minute is over', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const s = scene();
+    s.show();
+    s.walk.put(s.body, spot, 0);
+    expect(s.walk.waiting(s.body, 100)).toBe(true);
+    expect(s.walk.waiting(s.body, 100 + PUT_WAIT + 0.1)).toBe(true);
+    expect(warn).not.toHaveBeenCalled();
+    expect(s.walk.waiting(s.body, 100 + GROUND_WAIT + 0.1)).toBe(false);
     expect(warn).toHaveBeenCalledOnce();
     warn.mockRestore();
   });

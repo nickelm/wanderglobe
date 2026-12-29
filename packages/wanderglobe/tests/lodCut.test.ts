@@ -160,6 +160,20 @@ describe('the CDLOD cut', () => {
     expect(checked).toBeGreaterThan(10_000);
   });
 
+  it('names the leaves that wait, until the finest is there', () => {
+    const cut = new LodCut();
+    const d = cubeFaceUvToDirection(4, 0.41, 0.37);
+    const v = viewAt(d.clone().scale(R + height(d, 9) + 2), new Vec3d(0, 1, 0));
+    const under = (tiles: readonly TileKey[]) =>
+      tiles.some((t) => nodeId(t) === nodeId(tileForDirection(d, t.level)));
+    // Coarse tiles alone: the leaf under the eye says it waits for its children.
+    const coarse = cut.update(v, opts, (t) => t.level <= 5, 0);
+    expect(under(coarse.waiting)).toBe(true);
+    const fine = cut.update(v, opts, () => true, 0);
+    expect(fine.waiting).toEqual([]);
+    expect(cut.node(tileForDirection(d, 9))).toMatchObject({ split: false });
+  });
+
   it('never moves the surface by more than the morph rate allows', () => {
     const cut = new LodCut();
     const all: LodOptions = { ...opts, cull: false, maxLevel: 8 };

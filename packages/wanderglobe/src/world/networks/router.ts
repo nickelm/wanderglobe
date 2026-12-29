@@ -29,7 +29,11 @@
  * - **Extra costs** (river crossings, attractors) come from the caller, as
  *   does the search's region (a band around the network's link).
  *
- * Pure and deterministic: ties break by node index.
+ * Pure and deterministic: ties break by node index. The ground is read where the search comes and
+ * nowhere else (WP-2.175): the weighted search sees a part of its band, and a move whose length alone
+ * makes it no better than the way already known is dropped before its midpoint is read. Neither
+ * changes a sum that is compared, so the routes are the same to the bit; the caller's functions must
+ * be pure and no extra cost negative.
  */
 import * as exact from '../../core/exact';
 import { MinHeap } from '../../core/heap';
@@ -344,19 +348,28 @@ export function route(p: RouteProblem): Route | null {
     return iy * nx + ix;
   };
   const h = new Float32Array(nodes);
-  const ok = new Uint8Array(nodes);
   const F = p.factor ? new Float32Array(nodes) : null;
-  for (let i = 0; i < nodes; i++) {
-    ok[i] = !p.allowed || p.allowed(X(i), Y(i)) ? 1 : 0;
-    h[i] = ok[i] ? p.height(X(i), Y(i)) : 0;
-    if (F) F[i] = ok[i] ? p.factor!(X(i), Y(i)) : 1;
-  }
+  /** 0 a node not looked at, 1 one that may be used, 2 one that may not. */
+  const ok = new Uint8Array(nodes);
+  /** Reads node `i`, at (x, y); whether it may be used. */
+  const read = (i: number, x: number, y: number): boolean => {
+    const may = !p.allowed || p.allowed(x, y);
+    ok[i] = may ? 1 : 2;
+    if (may) {
+      h[i] = p.height(x, y);
+      if (F) F[i] = p.factor!(x, y);
+    }
+    return may;
+  };
   const start = snap(p.start);
   const goal = snap(p.goal);
-  if (!ok[start]) h[start] = p.height(X(start), Y(start));
-  if (!ok[goal]) h[goal] = p.height(X(goal), Y(goal));
-  ok[start] = 1;
-  ok[goal] = 1;
+  for (const end of [start, goal]) {
+    if (ok[end] !== 0 || read(end, X(end), Y(end))) continue;
+    // An end outside the band is used all the same, at no more than its length.
+    h[end] = p.height(X(end), Y(end));
+    if (F) F[end] = 1;
+    ok[end] = 1;
+  }
   const g = new Float32Array(nodes).fill(Infinity);
   const from = new Int32Array(nodes).fill(-1);
   const dirIn = new Int8Array(nodes).fill(-1);
@@ -376,10 +389,9 @@ export function route(p: RouteProblem): Route | null {
   const relax2 = exact.pow(p.relax ?? 0, 2);
   const sx = X(start);
   const sy = Y(start);
+  const within = (x: number, y: number) => x * x + y * y <= relax2;
   const nearEnd = (i: number) =>
-    relax2 > 0 &&
-    (exact.pow(X(i) - sx, 2) + exact.pow(Y(i) - sy, 2) <= relax2 ||
-      exact.pow(X(i) - gx, 2) + exact.pow(Y(i) - gy, 2) <= relax2);
+    relax2 > 0 && (within(X(i) - sx, Y(i) - sy) || within(X(i) - gx, Y(i) - gy));
   while (heap.size > 0) {
     const node = heap.pop();
     if (closed[node]) continue;
@@ -396,7 +408,10 @@ export function route(p: RouteProblem): Route | null {
       const jy = iy + MOVES[m]![1];
       if (jx < 0 || jy < 0 || jx >= nx || jy >= ny) continue;
       const next = jy * nx + jx;
-      if (!ok[next] || closed[next]) continue;
+      if (closed[next] || ok[next] === 2) continue;
+      const x1 = b.x0 + jx * s;
+      const y1 = b.y0 + jy * s;
+      if (ok[next] === 0 && !read(next, x1, y1)) continue;
       const L = LENGTH[m]! * s;
       const grade = Math.abs(h[next]! - h[node]!) / L;
       const r = grade / cls.maxGrade;
@@ -408,19 +423,16 @@ export function route(p: RouteProblem): Route | null {
         if (turn > Math.PI) turn = 2 * Math.PI - turn;
         if (turn > maxTurn) continue;
       }
-      const q = Math.max(0, grade - free) / (cls.maxGrade - free);
-      const x1 = X(next);
-      const y1 = Y(next);
-      const mid = p.height(0.5 * (x0 + x1), 0.5 * (y0 + y1));
-      const earth = Math.abs(mid - 0.5 * (h[node]! + h[next]!));
+      const q = Math.min(Math.max(0, grade - free) / (cls.maxGrade - free), 1);
+      const steep = Math.max(0, r - 1);
       const ground = F ? 0.5 * (F[node]! + F[next]!) : 1;
       let cost =
-        L *
-          (ground +
-            cls.gradeWeight * exact.pow(Math.min(q, 1), 2) +
-            STEEP_WEIGHT * exact.pow(Math.max(0, r - 1), 2)) +
-        cls.curveWeight * cls.minRadius * turn * turn +
-        cls.earthWeight * earth * L;
+        L * (ground + cls.gradeWeight * (q * q) + STEEP_WEIGHT * (steep * steep)) +
+        cls.curveWeight * cls.minRadius * turn * turn;
+      // What is still to come only adds, and rounding keeps the order of sums.
+      if (Math.fround(g[node]! + cost) >= g[next]!) continue;
+      const mid = p.height(0.5 * (x0 + x1), 0.5 * (y0 + y1));
+      cost += cls.earthWeight * Math.abs(mid - 0.5 * (h[node]! + h[next]!)) * L;
       if (overMove) cost += L * OVER_WEIGHT * (1 + r - cls.maxOver);
       if (p.extra) cost += p.extra(x0, y0, x1, y1);
       const ng = Math.fround(g[node]! + cost);

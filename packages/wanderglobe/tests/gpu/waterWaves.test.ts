@@ -42,6 +42,16 @@ import {
   runUpShape,
   runUpShapeNode,
 } from '../../src/render/world/water/surface/breakers';
+import {
+  SWELL_HEIGHT,
+  swellAt,
+  swellAtNode,
+  swellShare,
+  swellShareNode,
+  swellSlopeNode,
+  swellStrength,
+  swellStrengthNode,
+} from '../../src/render/world/water/surface/swell';
 import { mirrorMaterial, mirrorUniforms } from '../../src/render/world/water/surface/mirror';
 import { sheetMaterial } from '../../src/render/world/water/surface/sheetMaterial';
 import type { SheetMaterial } from '../../src/render/world/water/surface/sheetMaterial';
@@ -127,7 +137,7 @@ describe.skipIf(!gpu)('waves, ripples and the mirror (TSL on Dawn)', () => {
     u.tide.value = tide;
     u.clock.value = clock;
     u.wind.value.set(0, wind, 0);
-    u.windSpeed.value = wind;
+    u.windSpeed.value = u.swellWind.value = wind;
     u.rain.value = rain;
   };
   const frame = (x: number, y: number, height: number, down: number, fov: number) => {
@@ -216,6 +226,51 @@ describe.skipIf(!gpu)('waves, ripples and the mirror (TSL on Dawn)', () => {
       want.forEach((v, k) =>
         expect(Math.abs(a[3 * c + k]! - encode(v)), `${c} ${k}`).toBeLessThan(3),
       );
+    }
+    m.dispose();
+  }, 300_000);
+
+  it('works out the swell as the CPU does', async () => {
+    const m = new MeshBasicNodeMaterial();
+    const x = screenUV.x.mul(300) as unknown as F;
+    const top = screenUV.y.lessThan(0.5);
+    const st = vec2(x.add(400), 900) as unknown as Node<'vec2'>;
+    m.colorNode = Fn(() =>
+      top.select(
+        vec3(
+          swellAtNode(st, float(23) as F, x.mul(3) as F).div(2 * SWELL_HEIGHT),
+          swellStrengthNode(x.div(100) as F, x.div(15) as F).div(3),
+          swellShareNode(x.div(25) as F, x as F),
+        ),
+        vec3(
+          swellSlopeNode(st, float(23) as F, float(0.01) as F)
+            .xy.mul(2.5)
+            .add(0.5),
+          0,
+        ),
+      ),
+    )();
+    const quad = new QuadMesh(m);
+    const { renderer } = head;
+    const mapping = renderer.toneMapping;
+    renderer.toneMapping = NoToneMapping;
+    quad.render(renderer);
+    renderer.toneMapping = mapping;
+    const a = await head.readRgb();
+    const encode = (v: number) =>
+      255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+    for (let c = 0; c < W; c++) {
+      const e = (300 * (c + 0.5)) / W;
+      const at = (ds: number, dt: number) => swellAt(400 + e + ds, 900 + dt, 23);
+      const low = 3 * ((H - 2) * W + c);
+      const want = [
+        [a[3 * c]!, swellAt(400 + e, 900, 23, 3 * e) / (2 * SWELL_HEIGHT)],
+        [a[3 * c + 1]!, swellStrength(e / 100, e / 15) / 3],
+        [a[3 * c + 2]!, swellShare(e / 25, e)],
+        [a[low]!, (at(0.5, 0) - at(-0.5, 0)) * 2.5 + 0.5],
+        [a[low + 1]!, (at(0, 0.5) - at(0, -0.5)) * 2.5 + 0.5],
+      ] as const;
+      want.forEach(([got, v], k) => expect(Math.abs(got - encode(v)), `${c} ${k}`).toBeLessThan(3));
     }
     m.dispose();
   }, 300_000);

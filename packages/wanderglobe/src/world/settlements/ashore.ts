@@ -209,6 +209,8 @@ const PART_STEP = 300;
 const FOOT = 12;
 /** Settlements whose ground is asked for together. */
 const ASK = 128;
+/** The same where each asks for a wide window (`Ground.ahead`), some 300 parts. */
+const ASK_WIDE = 32;
 
 /** Reads the ground, and holds what was read last. */
 class Ground {
@@ -233,9 +235,20 @@ class Ground {
       }
   }
 
-  /** Reads the ground of several places at once. */
-  async want(places: readonly (readonly [SettlementFrame, number])[]): Promise<void> {
-    const ids = new Set<number>();
+  /** The part under the lattice's first point (`readAround`): the net of `name` may miss its corner. */
+  private first(frame: SettlementFrame, half: number): number {
+    const at = -Math.ceil(half / ASHORE.step) * ASHORE.step;
+    const [x, y, z] = frame.toSphere(at, at);
+    const { face, u, v } = directionToCubeFace(new Vec3d(x, y, z), this.uv);
+    return partId(face, u, v);
+  }
+
+  /** Reads the ground of several places at once, and the parts `also` named. */
+  async want(
+    places: readonly (readonly [SettlementFrame, number])[],
+    also: readonly number[] = [],
+  ): Promise<void> {
+    const ids = new Set<number>(also);
     for (const [frame, reach] of places) this.name(frame, reach, ids);
     const lacks = [...ids].filter((id) => !this.held.has(id));
     if (lacks.length === 0) return;
@@ -248,9 +261,24 @@ class Ground {
     }
   }
 
-  /** The part of a number, for a place whose ground was read; the last one's edge will do beyond. */
-  async around(frame: SettlementFrame, reach: number): Promise<(id: number) => AshorePart> {
-    await this.want([[frame, reach]]);
+  /**
+   * Hands over the places in turn, the ground of many read at once ahead of them. What is read hangs
+   * on nothing found meanwhile, so it only saves the wait for each.
+   */
+  async *ahead<T extends Seeker>(places: readonly T[], reach: (a: T) => number): AsyncGenerator<T> {
+    for (let q = 0; q < places.length; q += ASK_WIDE) {
+      const some = places.slice(q, q + ASK_WIDE);
+      await this.want(some.map((a) => [a.frame, reach(a) + ASHORE.step]));
+      yield* some;
+    }
+  }
+
+  /**
+   * The part of a number, for the lattice `half` m round a place; the last one's edge will do for a
+   * sliver that was not read, so the first point's part always is.
+   */
+  async around(frame: SettlementFrame, half: number): Promise<(id: number) => AshorePart> {
+    await this.want([[frame, half + ASHORE.step]], [this.first(frame, half)]);
     let last: AshorePart | null = null;
     let lastId = -1;
     return (id) => {
@@ -534,6 +562,8 @@ export class Ashore {
     const asked: Asked[] = [];
     /** Those over calm shallows, which may stand on piles. */
     const calm: Asked[] = [];
+    /** Ports on dry ground, whose water has to be looked for. */
+    const inland: Asked[] = [];
     let looked = 0;
     const near: number[] = [];
     for (let i = 0; i < count; i++) {
@@ -557,7 +587,7 @@ export class Ashore {
             .slice(q, q + ASK)
             .map((k) => [new SettlementFrame(centers[k]!, radius), radii[k]! + ASHORE.step]),
         );
-      const around = readAround(frame, r, range / 2, await ground.around(frame, r + ASHORE.step));
+      const around = readAround(frame, r, range / 2, await ground.around(frame, r));
       const depths: number[] = [];
       let wet = 0;
       for (let k = 0; k < around.over.length; k++) {
@@ -594,13 +624,15 @@ export class Ashore {
         )
           calm.push(a);
       } else if (port && this.toRiver(at, r, ASHORE.port.river) > r) {
-        if (!(await this.hasWater(one, ground))) asked.push({ ...one, kind: 'port', ashore: true });
+        inland.push({ ...one, kind: 'port', ashore: true });
       }
     }
+    for await (const a of ground.ahead(inland, (a) => this.harborSight(a)))
+      if (!(await this.hasWater(a, ground))) asked.push(a);
 
     // On the ground as it is once none of them holds a shore.
     const bare = new Ground(this.w, new Set(calm.map((a) => a.i)));
-    for (const a of calm) {
+    for await (const a of bare.ahead(calm, () => ASHORE.windows[0])) {
       a.place = await this.pilePlace(a, bare, ways(a.i));
       if (a.place) a.kind = 'piles';
     }
@@ -627,7 +659,11 @@ export class Ashore {
       });
     const moves: AshoreMove[] = [];
     const stuck: number[] = [];
+    // Who stands on piles has its place; the rest look round the nearest window first.
+    const looking = asked.filter((a) => a.kind !== 'piles');
+    const windows = ground.ahead(looking, () => ASHORE.windows[0]);
     for (const a of asked) {
+      if (a.kind !== 'piles') await windows.next();
       let place: Place | null = a.place ?? null;
       if (a.kind === 'land') place = await this.dryPlace(a, null, ground, free);
       if (a.kind === 'port') {
@@ -676,7 +712,7 @@ export class Ashore {
   ): Promise<Place | null> {
     const P = ASHORE.piles;
     const half = ASHORE.windows[0];
-    const g = readAround(a.frame, half, a.high, await ground.around(a.frame, half + ASHORE.step));
+    const g = readAround(a.frame, half, a.high, await ground.around(a.frame, half));
     const { n } = g;
     const dry = g.over.map((o) => (o > 0 ? 1 : 0));
     const land = pieces(dry, n);
@@ -777,11 +813,15 @@ export class Ashore {
     return out;
   }
 
+  /** How far round (m) a port's water is looked at: wide enough to see that it is broad. */
+  private harborSight(a: Seeker): number {
+    return ASHORE.port.keeps * a.radius + ASHORE.port.sight;
+  }
+
   /** Whether a port has water for a harbor within reach. */
   private async hasWater(a: Seeker, ground: Ground): Promise<boolean> {
-    // Wide enough to see that the water beyond the reach is broad.
-    const half = ASHORE.port.keeps * a.radius + ASHORE.port.sight;
-    const g = readAround(a.frame, half, a.high, await ground.around(a.frame, half + ASHORE.step));
+    const half = this.harborSight(a);
+    const g = readAround(a.frame, half, a.high, await ground.around(a.frame, half));
     const mid = (g.n * g.n - 1) / 2;
     if (g.over[mid]! <= 0) return false;
     const to = distances(this.quays(a, g, true, true), g.n, g.n, ASHORE.step, 2 * half)[mid]!;
@@ -800,7 +840,7 @@ export class Ashore {
     for (const half of ASHORE.windows) {
       // A harbor is worth a middling way, not a long one.
       if (port === 'harbor' && half > ASHORE.port.search) break;
-      const g = readAround(a.frame, half, a.high, await ground.around(a.frame, half + ASHORE.step));
+      const g = readAround(a.frame, half, a.high, await ground.around(a.frame, half));
       const { n } = g;
       const dry = Float32Array.from(g.over, (o) => (o > 0 ? 1 : 0));
       const land = pieces(dry, n);

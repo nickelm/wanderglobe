@@ -3,6 +3,7 @@ import { cubeFaceUvToDirection } from '../src/core/coords';
 import { Vec3d } from '../src/core/vec3d';
 import {
   BREAKERS,
+  rowFront,
   ROW_BENDS,
   ROW_LOBES,
   ROW_STRETCHES,
@@ -26,6 +27,11 @@ import {
 } from '../src/render/world/water/surface/ripples';
 import { SHEET } from '../src/render/world/water/surface/sheetMesh';
 import { SHORE_FIELD, shoreFields, WaveReach } from '../src/render/world/water/surface/shoreField';
+import { swellShare, swellStrength } from '../src/render/world/water/surface/swell';
+import { SheetReader } from '../src/render/world/water/surface/waveLift';
+import { havensOf } from '../src/render/world/infra/infraScene';
+import { SETTLEMENT_PILES, SETTLEMENT_PORT } from '../src/world/graph/graph';
+import { samplePoint, SAMPLE_RADIUS } from './helpers/channels';
 import { at as tileOver, buildOnCoast } from './waterSheets';
 
 const R = 500_000;
@@ -63,13 +69,41 @@ describe('rows of waves on a shore', () => {
   });
 
   it('have no height where one row ends and the next begins, and one crest between', () => {
-    for (const front of [BREAKERS.front[0], BREAKERS.front[1], BREAKERS.meshFront]) {
+    const { crest } = BREAKERS;
+    for (const front of [0.1, 0.2, BREAKERS.frontMost]) {
       expect(rowShape(0, front)).toBe(0);
       expect(rowShape(1, front)).toBe(0);
-      expect(rowShape(front, front)).toBe(1);
-      for (let u = 0.01; u < 1; u += 0.01)
-        expect(rowShape(u, front) > rowShape(u - 0.01, front)).toBe(u <= front + 1e-9);
+      expect(rowShape(crest, front)).toBe(1);
+      for (let u = 0.01; u < 1; u += 0.01) {
+        const rise = rowShape(u, front) - rowShape(u - 0.01, front);
+        if (u <= crest - front) expect(rise).toBe(0);
+        else expect(rise > 0).toBe(u <= crest + 1e-9);
+      }
     }
+    expect(BREAKERS.frontMost).toBeLessThan(crest);
+  });
+
+  it('stand up as a person on the beach sees them', () => {
+    // A beach that falls 1 in 30, from 70 m: over a person's eye on a bare coast in a storm.
+    const highest = (wind: number) => {
+      let most = 0;
+      for (let row = 0; row < 40; row++)
+        for (let x = 30; x < 110; x += 5)
+          most = Math.max(
+            most,
+            rowIn(rowHeight(3, wind) * rowStrength(row, 100, 200), x / 30, x).height,
+          );
+      return most;
+    };
+    expect(highest(14)).toBeGreaterThan(2.2);
+    expect(highest(14)).toBeLessThanOrEqual(BREAKERS.most);
+    expect(highest(2)).toBeGreaterThan(1.1);
+    expect(highest(2)).toBeLessThan(1.7);
+    // The front is a wall, not a ramp: at its middle steeper than 1 in 3, and gentler from afar.
+    const wide = (away: number) =>
+      rowFront(2, 60, away) * (BREAKERS.length[0] + 60 * BREAKERS.length[1]);
+    expect((1.5 * 2) / wide(60)).toBeGreaterThan(1 / 3);
+    expect(wide(400)).toBeGreaterThan(1.5 * wide(60));
   });
 
   it('are stronger on an open coast and in a wind, and break in shallow water only', () => {
@@ -77,7 +111,11 @@ describe('rows of waves on a shore', () => {
     expect(rowHeight(3, 15)).toBeGreaterThan(rowHeight(3, 0));
     expect(rowHeight(9, 20)).toBe(BREAKERS.most);
     expect(rowIn(0.6, 3, 20).broken).toBe(0);
-    expect(rowIn(0.6, 0.5, 8).broken).toBe(1);
+    expect(rowIn(1.2, 0.5, 8).broken).toBe(1);
+    expect(rowIn(0.6, 3, 20).spilling).toBe(0);
+    // The crest spills first, while the front is still clear.
+    expect(rowIn(1.5, 2, 60).spilling).toBeGreaterThan(0.9);
+    expect(rowIn(1.5, 2, 60).broken).toBe(0);
     // Never higher than the water carries, and none far out.
     expect(rowIn(0.6, 0.2, 3).height).toBeCloseTo(0.2 * BREAKERS.limit, 9);
     expect(rowIn(0.6, 5, BREAKERS.far[0] + 1).height).toBe(0);
@@ -215,6 +253,101 @@ describe('the shore the waves come in on', () => {
     expect(a[1]).toBeCloseTo(b[0]!, 6);
     expect(c[0]).toBeCloseTo(b[0]!, 6);
     expect(c[1]).toBeCloseTo((b[0]! + b[1]!) / 2, 5);
+  });
+});
+
+describe('calm water round harbors and villages on piles', () => {
+  const middle = cubeFaceUvToDirection(4, 0.5, 0.5);
+  const off = (m: number) =>
+    new Vec3d(middle.x + m / R, middle.y, middle.z).normalize() as Readonly<Vec3d>;
+  const flags = (f: number, people: number) =>
+    havensOf({
+      settlements: {
+        points: Float64Array.of(middle.x, middle.y, middle.z),
+        population: Float32Array.of(people),
+        flags: Uint8Array.of(f),
+      },
+    } as unknown as Parameters<typeof havensOf>[0]);
+
+  it('is kept for ports and pile villages alone, past their jetties', () => {
+    expect(flags(0, 5000)).toHaveLength(0);
+    expect(flags(SETTLEMENT_PILES, 90)[0]!.radius).toBeGreaterThanOrEqual(640);
+    const [town] = flags(SETTLEMENT_PORT, 5000);
+    // A quay within 1.35 built-up radii and a jetty of 84 m.
+    expect(town!.radius).toBeGreaterThan(1.35 * 10 * Math.sqrt(5000) + 84);
+  });
+
+  it('has no waves whatever the coast, wind or level of the tile, and no edge', () => {
+    const sea = { heightAt: () => -20 };
+    const haven = flags(SETTLEMENT_PILES, 90);
+    const { radius } = haven[0]!;
+    const reach = new WaveReach(sea, R, haven);
+    const open = new WaveReach(sea, R);
+    for (const level of [9, 10, 11, 12]) {
+      const n = 2 ** level;
+      const cell = ((Math.PI / 2) * R) / n;
+      const m = Math.sqrt(reach.tile({ face: 4, level, x: n / 2, y: n / 2 }).length) - 1;
+      expect(cell / m).toBeLessThan(400);
+      // From the middle out along u: what lies between two corners is the mean of theirs.
+      for (let x = 0; x * cell < radius; x++) {
+        const s = reach.tile({ face: 4, level, x: n / 2 + x, y: n / 2 });
+        for (let i = 0; i <= m; i++)
+          if ((x + (i - 1) / m) * cell < radius) expect(s[i], `${level} ${x} ${i}`).toBe(0);
+      }
+    }
+    let was = 0;
+    for (let d = 0; d < 4000; d += 50) {
+      const share = reach.openTo(off(d));
+      expect(share).toBeGreaterThanOrEqual(was);
+      expect(share - was).toBeLessThan(0.08);
+      was = share;
+    }
+    expect(was).toBe(1);
+    expect(reach.heightOf(off(5000))).toBe(open.heightOf(off(5000)));
+  });
+});
+
+describe('what floats on the drawn waves', () => {
+  const S = SAMPLE_RADIUS;
+  const moment = { clock: 12, tide: 0, wind: 14, waves: 1 };
+  /** The lift at a place of the sample, meters east and north of its origin. */
+  const lifts = (x: number, y: number, level: number, strength = 4, o = {}) => {
+    const k = tileOver(x, y, level);
+    const sheet = buildOnCoast(k, strength)!;
+    const reader = new SheetReader(sheet, 64);
+    return (e: number, clock = moment.clock) =>
+      reader.liftAt(samplePoint(x + e, y), S, { ...moment, ...o, clock }, 0);
+  };
+
+  it('goes smoothly up and down on them, and stands never under the flat water', () => {
+    // The sample's sea falls by 0.004 m/m: 13 m deep here, where the sheet's squares are wide.
+    const at = lifts(6000, -2500, 12);
+    let [lo, hi, was] = [Infinity, -Infinity, at(0, 0)!];
+    for (let t = 0.05; t < 60; t += 0.05) {
+      const h = at(0, t)!;
+      expect(Math.abs(h - was)).toBeLessThan(0.25);
+      was = h;
+      lo = Math.min(lo, h);
+      hi = Math.max(hi, h);
+    }
+    expect(lo).toBeGreaterThanOrEqual(0);
+    expect(hi - lo).toBeGreaterThan(3.5);
+    expect(hi - lo).toBeLessThan(7.5);
+  });
+
+  it('has none in sheltered water, nor with the waves off, nor off the sheet', () => {
+    expect(lifts(3400, -2500, 12, 0.05)(0)).toBeLessThan(0.02);
+    expect(lifts(3400, -2500, 12, 4, { waves: 0 })(0)).toBe(0);
+    expect(lifts(3400, -2500, 12)(5000)).toBeNull();
+  });
+
+  it('grows with the wind without moving the pattern', () => {
+    expect(swellStrength(5, 14)).toBeGreaterThan(2 * swellStrength(5, 3));
+    expect(swellShare(5, 100)).toBeGreaterThan(0);
+    const [calm, windy] = [3, 14].map((wind) => lifts(3700, -2500, 12, 4, { wind }));
+    const ratio = windy!(0)! / calm!(0)!;
+    for (let e = 0; e < 30; e += 3)
+      if (calm!(e)! > 0.02) expect(windy!(e)! / calm!(e)!).toBeCloseTo(ratio, 6);
   });
 });
 

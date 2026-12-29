@@ -42,6 +42,13 @@ import { cellCenterDirection } from '../rivers';
 import { FORM_SHAPE, fallReach, formsWithin, packForms, rampFor, rampGround } from './formShape';
 import type { FormShape } from './formShape';
 
+/**
+ * Counts up with every change to where the forms stand or how they are shaped: the roads stored round
+ * them (`open/storedParts.ts`) are laid anew. The tuning values, here and in `FORM_SHAPE`, tell
+ * themselves.
+ */
+export const BIG_FORMS_VERSION = 1;
+
 /** Tuning, chosen for look. Lengths in meters. */
 export const MESA_COUNTRY = {
   /** Countries per world, and forms per country, at most. */

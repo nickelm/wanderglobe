@@ -68,7 +68,7 @@ export const MIRROR = {
   smear: 0.05,
   /** The share of the picture's edge over which the mirror fades. */
   rim: 0.07,
-  /** Its strength in calm air, and what is left of it in a full wind. */
+  /** Its strength in calm air, and what is left of it in a full wind; a light one takes little. */
   strength: [0.92, 0.12] as const,
   /** How far the brush's dabs turn the line (slope), in calm air and in a full wind. */
   ripple: [0.012, 0.075] as const,
@@ -80,7 +80,7 @@ export const MIRROR = {
   /** The same for white water, which tells a smooth river from rapids better than its speed, and
    *  for the height of breaking waves (m). */
   white: [0.4, 0.7] as const,
-  waves: [0.02, 0.16] as const,
+  waves: [0.06, 0.4] as const,
   /** Rain takes this much of it. */
   rain: 0.75,
 };
@@ -88,7 +88,7 @@ export const MIRROR = {
 /** How strong the mirror is on open water at a wind, a rain, a current and white water, 0 to 1. */
 export function mirrorStrength(breeze: number, rain: number, speed: number, white = 0): number {
   const m = MIRROR;
-  const calm = m.strength[0] + (m.strength[1] - m.strength[0]) * breeze;
+  const calm = m.strength[0] + (m.strength[1] - m.strength[0]) * breeze * breeze;
   const left = ([from, to]: readonly [number, number], x: number): number => {
     const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
     return 1 - t * t * (3 - 2 * t);
@@ -158,7 +158,7 @@ export function mirrorMaterial(
     );
     // The sheet has laid the sky's share over the water already: most of that goes too.
     const share = fresnel.mul(float(2).sub(fresnel));
-    const strength = mix(float(c.strength[0]), float(c.strength[1]), sheet.breeze)
+    const strength = mix(float(c.strength[0]), float(c.strength[1]), sheet.breeze.mul(sheet.breeze))
       .mul(float(1).sub(clamp(rain, 0, 1).mul(c.rain)))
       .mul(float(1).sub(smoothstep(c.current[0], c.current[1], vWater.y)))
       .mul(float(1).sub(smoothstep(c.white[0], c.white[1], vWater.z)))

@@ -9,11 +9,17 @@ import { rng } from '../src/core/rng';
 import { alignmentCorridors, packAlignments } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
 import { AlignmentCancelled, buildAlignments, isWhole } from '../src/world/networks/build';
+import type { TileKey } from '../src/core/tiles';
 import type { AlignmentBuildOptions } from '../src/world/networks/build';
 import { NETWORK } from '../src/world/networks/link';
 import type { AlignedLink, LinkTask } from '../src/world/networks/link';
 import { LINK_BATCH, LinkShelf, linkSet } from '../src/world/open/linkShelf';
 import type { LinkStore, StoredLinks } from '../src/world/open/linkShelf';
+import { flightsOf, formRoadsKey, formsOf, groundKey } from '../src/world/open/storedParts';
+import { storedForms, terracesVersion } from '../src/world/open/storedParts';
+import type { StoredForms, StoredGround } from '../src/world/open/storedParts';
+import { BigForms } from '../src/world/forms/bigForms';
+import { Vec3d } from '../src/core/vec3d';
 import { GENERATOR_VERSION, WorldStore } from '../src/world/worldStore';
 import type { StoredWorld } from '../src/world/worldStore';
 import { alignOn, bytes, linkAlone, linkTaskAt, R, tileOf } from './madeLinks';
@@ -68,6 +74,16 @@ describe('the order the links are laid in', () => {
     const usual = bytes(await lay(TASKS));
     expect(usual.count).toBe(TASKS.length);
     for (const salt of ['a', 'b', 'c']) expect(bytes(await lay(shuffled(salt)))).toEqual(usual);
+    // Whatever number of calls make its tiles at once, and in whatever order they end.
+    let [under, most, calls] = [0, 0, 0];
+    const synthesize = async (keys: TileKey[]) => {
+      most = Math.max(most, ++under);
+      await new Promise((r) => setTimeout(r, (calls++ * 3) % 7));
+      under--;
+      return keys.map(tileOf);
+    };
+    expect(bytes(await lay(TASKS, { synthesize, atOnce: 3 }))).toEqual(usual);
+    expect([most, under]).toEqual([3, 0]);
   });
 
   it('may be broken off and taken up again from the store', async () => {
@@ -229,6 +245,52 @@ describe('the store of the links', () => {
     expect(await store.linkKeys()).toEqual([]);
   });
 
+  it('holds the roads round the big forms beside the usual ones, each with its own links', async () => {
+    const factory = new IDBFactory();
+    const store = new WorldStore(factory);
+    const key = formRoadsKey(on.world, on.water);
+    const usual = packAlignments(LINKS, R, { ms: 0, tiles: 0 });
+    const forms: StoredForms = { countries: [], forms: [] };
+    const roads = { key, world: on.world, savedAt: 1, forms, alignments: usual };
+    // No part of a world that is not stored.
+    expect(await store.saveRoads(roads)).toBe(false);
+    expect(await store.loadRoads(key)).toBeNull();
+    await store.save(world(on.world));
+    await store.saveLinks({ key: `${linkSet({ ...on, world: key })}0`, links: [link(0)] });
+    await store.saveLinks({ key: `${linkSet(on)}0`, links: [link(0)] });
+    // Another version's roads of the same world go.
+    expect(await store.saveRoads({ ...roads, key: `${on.world}/forms-0` })).toBe(true);
+    expect(await store.saveRoads(roads)).toBe(true);
+    expect(await store.loadRoads(`${on.world}/forms-0`)).toBeNull();
+    expect((await store.loadRoads(key))!.alignments).toEqual(usual);
+    expect(await store.linkKeys()).toEqual([`${linkSet(on)}0`]);
+    // The world's own record knows nothing of them, and its save leaves them.
+    expect((await store.load(on.world))!.alignments).toBeUndefined();
+    await store.save(world(on.world, usual));
+    expect(await store.loadRoads(key)).not.toBeNull();
+    await store.delete(on.world);
+    expect(await store.loadRoads(key)).toBeNull();
+  });
+
+  it("holds a world's ground, one version of it, until the world goes", async () => {
+    const store = new WorldStore(new IDBFactory());
+    const ground = (key: string): StoredGround =>
+      ({ key, world: on.world, savedAt: 1, kernels: 'guarded', packed: {} }) as StoredGround;
+    const key = groundKey(on.world, 9);
+    expect(groundKey(on.world, 10)).not.toBe(key);
+    expect(await store.saveGround(ground(key))).toBe(false);
+    await store.save(world(on.world));
+    expect(await store.saveGround(ground(groundKey(on.world, 8)))).toBe(true);
+    expect(await store.saveGround(ground(key))).toBe(true);
+    expect(await store.loadGround(groundKey(on.world, 8))).toBeNull();
+    expect(await store.loadGround(key)).toEqual(ground(key));
+    await store.dropGround(on.world);
+    expect(await store.loadGround(key)).toBeNull();
+    await store.saveGround(ground(key));
+    await store.clear();
+    expect(await store.loadGround(key)).toBeNull();
+  });
+
   it('gives up where there is no room, and makes room', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     let writes = 0;
@@ -272,5 +334,28 @@ describe('the store of the links', () => {
     await shelf.close();
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
+  });
+});
+
+describe('what is stored beside the roads', () => {
+  it('comes back with its directions as directions', () => {
+    const at = new Vec3d(0.6, 0, 0.8);
+    const made = new BigForms([{ at } as never], [{ at } as never]);
+    const back = formsOf(structuredClone(storedForms(made)));
+    expect(back.countries[0]!.at).toEqual(at);
+    expect(back.countries[0]!.at).toBeInstanceOf(Vec3d);
+    expect(back.forms[0]!.at).toBeInstanceOf(Vec3d);
+    const stored = {
+      version: terracesVersion(),
+      alignment: 12,
+      flights: [{ center: at } as never],
+    };
+    const flights = flightsOf(structuredClone(stored), 12)!;
+    expect(flights[0]!.center).toBeInstanceOf(Vec3d);
+    expect(flights[0]!.center).toEqual(at);
+    // Planned beside other roads, by other rules, or never.
+    expect(flightsOf(stored, 13)).toBeNull();
+    expect(flightsOf({ ...stored, version: 'x' }, 12)).toBeNull();
+    expect(flightsOf(undefined, 12)).toBeNull();
   });
 });
