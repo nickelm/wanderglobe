@@ -2288,6 +2288,7 @@
         "pitch": -0.57
       },
       "settled": "given",
+      "history": "nornir-10",
       "view": "snatael"
     },
     {
@@ -2304,6 +2305,7 @@
         "pitch": -0.57
       },
       "settled": "given",
+      "history": "nornir-10",
       "view": "othlay"
     },
     {
@@ -2320,6 +2322,7 @@
         "pitch": -0.57
       },
       "settled": "given",
+      "history": "nornir-10",
       "view": "puradach"
     }
   ]

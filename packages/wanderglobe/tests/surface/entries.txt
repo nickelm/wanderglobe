@@ -810,7 +810,9 @@
   resolveGoto
   reviewEntriesFor
   reviewEntryProblem
+  reviewIsStale
   reviewLabel
+  reviewLine
   reviewPose
   reviewsElsewhere
   reviewsOfOther
