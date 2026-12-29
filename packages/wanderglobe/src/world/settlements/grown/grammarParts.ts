@@ -241,6 +241,16 @@ export const EXPECTED_RAISED: Readonly<Record<string, Expected>> = {
   'water-bowl': prop([1.7, 1.15, 1.7], 'earth'),
   'lamp-stake': prop([0.4, 2, 0.4], 'post'),
   'work-bench': prop([2, 1.1, 0.8], 'board'),
+  'pounding-shed': prop([6.4, 4.6, 5], 'thatch'),
+  'market-stall': prop([3, 2.9, 2.4], 'thatch'),
+  'well-roofed': prop([2.6, 3, 2.3], 'thatch'),
+  'notice-board': prop([1.7, 2.3, 0.6], 'plaster'),
+  'fence-slat': prop([2.4, 1.1, 0.2], 'shingle'),
+  'palisade-bay': prop([2.4, 3.2, 0.5], 'post'),
+  'palisade-gate': prop([4.9, 4.7, 2.3], 'post'),
+  rowboat: prop([1.2, 0.75, 4.3], 'board'),
+  'pier-bay': prop([2.4, 1, 2.4], 'shingle'),
+  'landing-steps': prop([2.6, 1, 5.4], 'shingle'),
 };
 
 /** What the grammar knows of a part, whichever kind of pack asks for it. */
