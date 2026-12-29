@@ -50,7 +50,7 @@ Each realm has its own beings too (`src/history/sim/beings.ts`): lindorm and rim
 
 ## Where a character could begin
 
-The review places have one starting village of each realm on seed 1983: Snatael in the north, Puradach in the west and Othlay in the south. The houses do not yet differ by realm; that waits for D-1266.
+The review places have one starting village of each realm on seed 1983: Snatael in the north, Puradach in the west and Othlay in the south. The houses do not yet differ by realm: joining names and building styles (D-1266) is still to do.
 
 ![Snatael, Norse](images/start-snatael.webp)
 
