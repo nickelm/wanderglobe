@@ -46,8 +46,43 @@ export interface PlotRule {
   gap: Range;
 }
 
-/** What a story's walls are made of; mud and mud brick are walls of a `massive` pack. */
-export type WallKind = 'board' | 'plaster' | 'log' | 'stone' | 'mud' | 'brick';
+/**
+ * What a story's walls are made of; mud and mud brick are walls of a `massive` pack, and mats,
+ * split bamboo, planks and panels of a `raised` house.
+ */
+export type WallKind =
+  'board' | 'plaster' | 'log' | 'stone' | 'mud' | 'brick' | 'mat' | 'split' | 'plank' | 'panel';
+
+/**
+ * A house on posts (P-069, WP-2.212): the record's rectangle is its floor, `plinth` m over the
+ * ground, with verandas along its edge and one room inside them; the ground under it is open.
+ */
+export interface RaisedRule {
+  /** Depth (m) of the front veranda and of one along a side or the back, and those two's chances. */
+  front: Range;
+  side: Range;
+  sides: number;
+  back: number;
+  /** Chance that the tall roof is hipped at both ends; else it ends in two gables. */
+  hip: number;
+  /** A low skirt of roof goes round the whole house and not over its verandas alone. */
+  round?: true;
+  /** The way up: a steep ladder of poles, or a broad stair with hand rails. */
+  way: 'ladder' | 'stair';
+  /** The parts of its veranda's rail and posts; no rail, and one looks in from every side. */
+  rail?: string;
+  post: string;
+  /** No walls: a roof over an open floor. */
+  open?: true;
+  /** Parts kept on the ground under it, how many (by its size), and those on its floor. */
+  under: string[];
+  many: Range;
+  on: string[];
+  /** What may stand on the ground before it, beside the way up. */
+  yard: string[];
+  /** Chance that a part of the ground under it is fenced for beasts. */
+  pen: number;
+}
 
 /**
  * Rooms round an open court (P-069): the record's rectangle keeps a row of rooms behind, may have
@@ -143,6 +178,8 @@ export interface HouseRule {
   domes?: { chance: number; size: Range };
   /** Chance that the ends of a roof's poles stand out of its walls. */
   beams?: number;
+  /** It stands on posts; every house of such a pack does. */
+  raised?: RaisedRule;
 }
 
 export type RoofMaterial = 'thatch' | 'shingle' | 'turf' | 'slate' | 'earth' | 'horned';
@@ -159,6 +196,8 @@ export interface RoofRule {
   tints?: string[];
   /** Thickness seen at its edges (m). */
   thickness?: number;
+  /** Pitch (rad) of the low skirt round a raised house, over its verandas. */
+  skirt?: number;
   /** A flat roof to stand on: the parapet's bay and corner parts, and its height (m). */
   terrace?: { parapet: string; corner: string; height: number };
 }
@@ -265,6 +304,11 @@ export interface StylePack {
    * their outer corners are rounded by this radius (m), which the corner parts fill.
    */
   massive?: { corner: number };
+  /**
+   * Built for a wet land (WP-2.212): its houses are drawn as rain, moss and mud leave them
+   * (`render/world/city/dampMaterial.ts`).
+   */
+  damp?: true;
   /** Colors (sRGB hex) to draw from per slot; 'stone' is the settlement's own rock. */
   palette: Partial<Record<Slot, string[]>>;
   /**

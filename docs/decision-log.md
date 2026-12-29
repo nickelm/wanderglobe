@@ -8094,7 +8094,7 @@ Niklas's brief of 2026-12-24: build a thin, end-to-end historian for Nornir on s
 
 **Decision** (Niklas, 2026-12-25: "What about vättar as people too?"). Människor, alver, dvärgar, trolls and vättar each found at least one people. The remaining founding peoples are drawn as before. **Rationale.** With eight peoples drawn freely, a kind could be missing; vättar were in seed 1983.
 
-### D-1128 · 2026-12-25 · holds · Factions may be allied
+### D-1128 · 2026-12-25 · superseded by D-1413 · Factions may be allied
 
 **Decision** (Niklas, 2026-12-25: "allied factions might be good"). After the factions form, two that have a common enemy, or that like each other well enough, may swear a pact. A faction has at most one ally, and the pair with the worst feeling is never allied, so at least one hostile pair remains (D-218). The pact is an event with causes. Amends D-1109. **Rationale.** An alliance needs a reason the player can read. **Limit.** Of three factions, two against one can be a hard match for the one; the largest seldom finds an ally, because the pact usually forms against it.
 
@@ -8626,3 +8626,81 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Decision** (Niklas, 2026-12-29): "We should probably go back to the original names. Warrior, Berserker, Spiritmaster, Healer, etc. Just makes life easier." The seven classes are the Warrior, Berserker, Runemaster, Spiritmaster, Healer, Hunter and Shadowblade; their bases the Viking, Mystic, Seer and Rogue. We read "etc." to take in the lines too: Darkness, Suppression, Runecarving, Summoning, Mending, Augmentation, Pacification, Beastcraft, Left axe, Critical strike, Composite bow, Envenom and the weapons. The ids in the code stay.
 
 **What does not change.** Spells and styles keep our names, since one spell of ours stands for many of the original's. Peoples and monsters stay Swedish (D-916), so a _bärsärk_ is a foe one meets and a _Berserker_ is the class. Realms are named by the history of each world. A script, a link or an address with an old class name is still understood. In a script, _healer_ means the role; the class alone is the _healer class_. It supersedes D-1212 and the class names of D-1151, and amends D-1378. Older documents keep the names they were written with.
+
+### D-1397 · 2026-12-29 · holds · How style regions form, and which kit comes next
+
+**Question** (WP-2.211, D-1265). Do these choices, made while building, hold? **As built**, behind the switch. A wholly different climate keeps two neighbors as far apart as 500 km of distance do. At 220 km only 60 to 68% of the people live in a climate that suits their kit; at 1,000 km 77 to 82% do, but regions grow long arms. In a settled world a people is a region; it splits only where its halves lie more than 330 km apart. The wet tropics wait for the raised-timber kit and are drawn as today. A town keeps its own inn, guild hall, shrine, trades, walls and streets; only dwellings come from the neighbors. The seat of a people does not choose between kits yet, since the engine knows no seat. **Recommendation.** Yes to all, and raised timber as the next kit: up to 22% of a world's settlements wait for it, and most narrow choices are savanna against rainforest.
+
+**Decided** 2026-12-29 (Niklas, signing off WP-2.211: "1. Yes 2. Yes, sure 3. Yes 4. Yes"). As recommended: the regions stand as built, and raised timber is the next kit.
+
+### D-1398 · 2026-12-29 · holds · Dusty ground in wet country
+
+**Question** (WP-2.211). An earthen village whose own surroundings are green stands on dust in a clearing of dense forest, because the ground follows the kit. Should the ground follow the climate of the place instead? **As built.** The ground is the settlement's. **Recommendation.** Keep it, and judge it on the walk across the border near Dienal Thred (seed 1983).
+
+**Decided** 2026-12-29 (Niklas, signing off WP-2.211: "1. Yes 2. Yes, sure 3. Yes 4. Yes"). As recommended: the ground stays the settlement's until the walk across the border says otherwise.
+
+### D-1399 · 2026-12-29 · holds · Fields follow the style region
+
+**Question** (WP-2.211). The fields' style still comes from the place's own climate, so an earthen village can lie among northern fields. Following the region changes the field system of 12 to 30% of the settlements and the terraces of 90 to 550 a world. Terraces are stored edits of the ground, so it needs a new `GENERATOR_VERSION`. **Recommendation.** Do it together with the next change that bumps the version.
+
+**Decided** 2026-12-29 (Niklas, signing off WP-2.211: "1. Yes 2. Yes, sure 3. Yes 4. Yes"). As recommended: with the next change that bumps `GENERATOR_VERSION`.
+
+### D-1400 · 2026-12-29 · holds · How names learn the kit
+
+**Question** (D-1266). The history names its peoples before the engine makes regions, so names cannot read a region's kit from the graph. **Recommendation.** Add `kitForClimate` and the kits' ids to the contract when the naming package starts, so that the history applies the same majority rule to each people. It changes the contract, which needs Niklas's approval (D-680).
+
+**Decided** 2026-12-29 (Niklas, signing off WP-2.211: "1. Yes 2. Yes, sure 3. Yes 4. Yes"). As recommended: the export is approved for the naming package, which brings the change of the contract with it.
+
+### D-1406 · 2026-12-29 · holds · The look of the raised-timber houses
+
+**Question** (WP-2.212). May towns be planned with these houses? **As built** on a stage: posts, steep thatch, verandas, damp wear; paint and cloth take the settlement's dyes, red is the guild's alone. The data names what the kit draws on and leaves out: places of worship, spirit houses, carving, masks, script, crossed gable horns, saddle-back and prow gables. **Recommendation.** Yes, with roofs a shade farther from the walls in tone, so that a village reads from 300 m.
+
+**Decided** 2026-12-29 (Niklas, signing off WP-2.212: "I approve the look. It looks great."). As recommended.
+
+### D-1407 · 2026-12-29 · holds · What the raised houses cost near the eye
+
+**Question** (WP-2.212). The houses alone cost two to three times the triangles of an earthen street, in thatch, beams and posts. Thin them now? **Recommendation.** Keep them, and measure on the G14 once a town stands.
+
+**Decided** 2026-12-29 (Niklas, signing off WP-2.212: "Yes."). As recommended.
+
+### D-1408 · 2026-12-29 · holds · What comes with the raised-timber towns
+
+**Question** (WP-2.229). **Recommendation.** A shed where rice is pounded in place of a mill, a plain timber gate, and green palms and broadleaf trees behind the houses, kept off the approach so that the roofs show from the road. Rooms in the inn and the guild hall follow in a package of their own.
+
+**Decided** 2026-12-29 (Niklas, signing off WP-2.212: "Yes."). As recommended.
+
+### D-1411 · 2026-12-29 · holds · A strait under 60 km joins two pieces of a realm
+
+**Question** (WP-3.10). P-073 asks that 80% of a realm's people live in one connected piece. Does water break a realm? **Recommendation.** A strait under 60 km does not, since people cross it by boat. By land alone only 12 of the 20 worlds judged have three such realms.
+
+**Decided** 2026-12-29 (Niklas, signing off WP-3.10). As recommended.
+
+### D-1412 · 2026-12-29 · holds · Kinds of people as rows, with five ways of life
+
+**Decision** (WP-3.10). The simulation knows a kind only by its way of life: farms, halls in the mountain, woods, banks and mounds, high and stony land. Which kinds a realm has is a table (`apps/nornir/src/history/record/kinds.ts`), so a further realm is a row more. The first table's Celtic and English kinds were chosen from folklore; Niklas named others on 2026-12-29, which WP-3.11 brings.
+
+### D-1413 · 2026-12-29 · holds · No sworn pacts between the realms
+
+**Decision** (WP-3.10, signed off by Niklas 2026-12-29). Supersedes D-1128: the three realms are hostile to each other in every world, and neutral lands fight for nobody. **Rationale.** Two realms allied against the third would be a different game from the one D-1339 describes.
+
+### D-1414 · 2026-12-29 · holds, until WP-3.11 · Four in five of a realm's people are its own
+
+**Decision** (WP-3.10). Beside P-073's conditions the check asks that 80% of a realm's people belong to the peoples of its base. 19 of 20 worlds meet it; in world 8 the Celtic realm has 78%. The condition goes with WP-3.11, where the races spread through the realms.
+
+### D-1401 · 2026-12-29 · holds · The landmarks are checked when they are needed
+
+**Question** (WP-2.175). The check of the summit and the landforms on the tiles ran at every opening and took 59.7 s on the G14 beside the ground round the player. **Recommendation.** Store its result with the world, and run it only when the places list opens or a `?goto=` names a summit or a landform.
+
+**Decided** 2026-12-29 (Niklas: "Yes, accept all three."). Holds as recommended.
+
+### D-1402 · 2026-12-29 · holds · A stored world opens within 25 s
+
+**Question** (WP-2.175). A stored world took 100.5 s to open on the G14, because each package added work to the opening that nothing stored. **Recommendation.** At most 25 s on the G14, with under 20 s as the aim, is a condition for the sign-off of any package that touches the opening; `tests/gpu/storedWorld.test.ts` fails when a second opening makes again what the first one stored.
+
+**Decided** 2026-12-29 (Niklas: "Yes, accept all three."). Holds as recommended.
+
+### D-1403 · 2026-12-29 · holds · A stored world is not checked twice
+
+**Question** (WP-2.175). The build's checks took 8.8 s at every opening. **Recommendation.** A stored world that has passed them under the same version of the checks skips them; they run on each new world and whenever the checks change.
+
+**Decided** 2026-12-29 (Niklas: "Yes, accept all three."). Holds as recommended.

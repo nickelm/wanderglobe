@@ -3,6 +3,7 @@
  * road is walked in any weather, carries grain past an army that lies before one of its gates, and is
  * walled up at the end that still stands when the other falls.
  */
+import { wayOf } from '../record/kinds';
 import { counted } from '../chronicle/prose';
 import type { Cause, DeepRoad } from '../record/types';
 import { hallOf, setGate } from './halls';
@@ -44,7 +45,7 @@ export function digRoads(sim: Sim): void {
     wall(sim, x, 0, `{war/${war}} had put its two ends on two sides`, sim.wars[war].events[0]);
   }
   for (const live of sim.living) {
-    if (sim.cultures[live.rec.culture].rec.people !== 'dvärgar' || live.regions.length < 3) continue;
+    if (wayOf(sim.cultures[live.rec.culture].rec.people) !== 'hall' || live.regions.length < 3) continue;
     if (live.cohesion < 0.5 || live.wars.size > 0 || !lives(sim, live.ruler)) continue;
     const mine = sim.deepRoads.findLast((x) => x.realm === live.id);
     if (mine && sim.year - mine.made < T.between) continue;

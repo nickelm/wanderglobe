@@ -533,7 +533,9 @@ export class SkyView {
         ),
       ).toWriteOnly();
       textureStore(this.mie, texel, vec4(air.graded(mie as V3).mul(scale), 1)).toWriteOnly();
-    })().compute(W * H);
+    })()
+      .compute(W * H)
+      .setName('skyView');
   }
 
   /** LUT coordinates of a world-space unit direction (TSL twin of model.ts's `skyViewUv`). */

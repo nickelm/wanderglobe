@@ -241,6 +241,8 @@ interface PendingWalk {
 /** Under this sine of the sun's height a review place's clock goes on, by touch, to REVIEW_HOUR there. */
 const REVIEW_SUN = 0.17;
 const REVIEW_HOUR = 15;
+/** A landform checked on the drawn ground is the one asked for within this distance (m); two of a kind are 25 km apart. */
+const SAME_SIGHT = 10 * KM;
 /** The chase camera's snapback after an orbit, kept in the browser (F8 and the debug panel). */
 const FOLLOW_KEY = 'wanderglobe.cameraFollow';
 function storedFollow(): ViewGuiParams['cameraFollow'] {
@@ -301,7 +303,7 @@ async function main(): Promise<void> {
   // The world's assembly's switches (`worldSwitches`, the engine's `openWorld`): the organic
   // roads' parts (WP-2.104a, D-726: `?organic=0` switches them all off and `organic=1` all on,
   // `?roadWobble=1` (off by default), `?roadUndulation=0`, `?roadCamber=0` and `?roadWidth=0` one
-  // each), `?align=0`, `?alignWorkers=`, `?terraces=0`, `?carve=0`, `?berms=1`,
+  // each), `?align=0`, `?alignWorkers=`, `?streamWorkers=`, `?terraces=0`, `?carve=0`, `?berms=1`,
   // `?retainingWalls=1`, `?deform=`, `?settle=1`, `?checks=`, `?benchOff=`'s tile switches.
   const switches = worldSwitches((k) => query.get(k));
   // A software adapter cannot generate the world (the tab hangs and eats memory): the app
@@ -392,6 +394,27 @@ async function main(): Promise<void> {
     moistureScale: DEFAULT_PLANET_PARAMS.moistureScale,
     erosionStrength: DEFAULT_PLANET_PARAMS.erosionStrength,
   };
+  /** Asks the browser to keep what the page stores when the disk runs short, once there is a world. */
+  const keepStorage = async (): Promise<void> => {
+    try {
+      const { storage } = navigator;
+      if ((await storage.persisted()) || (await storage.persist())) return;
+      console.info(
+        'The browser may delete the stored worlds when the disk runs short (persist refused)',
+      );
+    } catch {
+      // A browser without the call keeps to its own rules.
+    }
+  };
+  // The kernels start to compile before anything else is built (WP-2.175), a new world's own once its
+  // seed is about to be typed. Not on a phone.
+  const warmKernels = (fresh: boolean) => {
+    if (onDevice) return;
+    const { reliefScale, resolution, globalResolution } = worldParams;
+    const params = { ...DEFAULT_PLANET_PARAMS, reliefScale };
+    void engine.warmKernels({ params, resolution, globalResolution, switches }, fresh);
+  };
+  warmKernels(false);
   const sceneDefaults = worldSceneDefaults(profile);
   const viewParams: ViewGuiParams = {
     mode: 'map',
@@ -582,6 +605,8 @@ async function main(): Promise<void> {
   // The character, its figure and the cameras follow the tide the world queries answer with.
   walker.seaAt = (d) => walk.seaAt(d);
   globe.tideSurface = (d) => walk.tideSurface(d);
+  // A swimmer rides the drawn waves; the water that carries the body is flat.
+  if (waterSurface) walker.waveAt = (d) => waterSurface.ride(d, walker.body.swimming);
   /** Where the ground troubles the walk, in development builds (D-715). */
   let trouble: TroubleLog | null = null;
   const figure = new WalkerFigure(globe.lighting, globe.actorLight);
@@ -1091,7 +1116,7 @@ async function main(): Promise<void> {
   let creatorOpen = false;
   const changeCharacter = async (accept: string): Promise<'taken' | 'back' | 'failed'> => {
     if (creatorOpen || buildScreen.active) return 'back';
-    creatorOpen = true;
+    creatorOpen = engine.resting = true;
     const listening = input.enabled;
     // A key held down now is let go in the creator, where the input layer does not hear it.
     input.releaseAll();
@@ -1110,7 +1135,7 @@ async function main(): Promise<void> {
       notify('The character creator did not open (see the console).');
       return 'failed';
     } finally {
-      creatorOpen = false;
+      creatorOpen = engine.resting = false;
       input.enabled = listening;
     }
   };
@@ -1157,6 +1182,7 @@ async function main(): Promise<void> {
         gui.refresh();
         void regenerate();
       },
+      seedTouched: () => warmKernels(true),
       save: (name) => void saveGame(name),
       load: (id) => void loadSave(id),
       remove: (id) => {
@@ -1175,6 +1201,7 @@ async function main(): Promise<void> {
           if (picked && globe.terrainReady) enterWalk(picked);
         });
       },
+      placesOpened: () => void checkSights(),
       walkAt: (place) => {
         // By touch a review place is its view, as in the Places panel.
         if (touch && place.kind === 'review') {
@@ -1182,9 +1209,11 @@ async function main(): Promise<void> {
           return;
         }
         void withCharacter(() => {
-          trip.to(place, ({ walk: at }) => {
-            if (globe.terrainReady) enterWalk(at.spot, undefined, at.heading);
-          });
+          whenChecked(place, (p) =>
+            trip.to(p, ({ walk: at }) => {
+              if (globe.terrainReady) enterWalk(at.spot, undefined, at.heading);
+            }),
+          );
         });
       },
       character: () => void changeCharacter('Keep'),
@@ -1322,8 +1351,26 @@ async function main(): Promise<void> {
   let lastJump = -1;
   /** `?goto=<kind>[:n]`, an index or a name: a place to jump to once the world is ready. */
   let pendingGoto = query.get('goto');
-  /** Whether the summit and the landforms are still being checked on the tiles (WP-2.85). */
+  /** Whether the summit and the landforms are not yet checked on the tiles (WP-2.85). */
   let sightsPending = false;
+  /**
+   * Checks them, once a world: only when the places are looked at or one of those kinds is asked for,
+   * never by itself after the opening. False where there is no such result for the world shown.
+   */
+  let checkSights = (): Promise<boolean> => Promise.resolve(false);
+  /** Goes to a place once it is known to be there: `act` gets it as the drawn ground has it. */
+  const whenChecked = (p: Place, act: (p: Place) => void) => {
+    if (!sightsPending || !SIGHT_KINDS.includes(p.kind)) return act(p);
+    notice(`Looking over ${p.label} first…`);
+    void checkSights().then((known) => {
+      if (!known) return;
+      // The kind's places are numbered anew: the nearest is the one meant.
+      const kind = places.filter((q) => q.kind === p.kind);
+      const q = kind[nearestPlace(kind, p.position)];
+      if (q && q.position.distanceTo(p.position) * radius < SAME_SIGHT) act(q);
+      else notice(`The ground has no such ${p.kind} there`);
+    });
+  };
   /** Whether footpaths are still being laid, and their fords and footbridges not listed (WP-2.174b). */
   let pathsPending = false;
   /** `?goto=` once the world is ready; the summit and the landforms once they are checked. */
@@ -1339,7 +1386,10 @@ async function main(): Promise<void> {
     const p = resolveGoto(pendingGoto, places);
     const oneOf = (kinds: typeof SIGHT_KINDS) =>
       p ? kinds.includes(p.kind) : kinds.some((x) => pendingGoto!.toLowerCase().startsWith(x));
-    if (sightsPending && (!p || oneOf(SIGHT_KINDS))) return;
+    if (sightsPending && (!p || oneOf(SIGHT_KINDS))) {
+      void checkSights();
+      return;
+    }
     if (pathsPending && oneOf(PATH_KINDS)) return;
     pendingGoto = null;
     if (p) goToPlace(p);
@@ -1348,9 +1398,11 @@ async function main(): Promise<void> {
   /** Jumps the free camera to a place's view. */
   const goToPlace = (p: Place) => {
     if (!globe.terrainReady) return;
-    lastJump = places.indexOf(p);
-    panel.list.select(p);
-    trip.to(p, showPlace);
+    whenChecked(p, (q) => {
+      lastJump = places.indexOf(q);
+      panel.list.select(q);
+      trip.to(q, showPlace);
+    });
   };
   /** Stands the free camera at a view. */
   const placeCamera = (v: Place['view']) => {
@@ -1427,6 +1479,7 @@ async function main(): Promise<void> {
   };
   const panel = new PlacesPanel(
     {
+      open: () => void checkSights(),
       pick: (p) => goToPlace(p),
       nearest: (kind) => goToKind(kind, 'nearest'),
       next: (kind) => goToKind(kind, 'next'),
@@ -1609,8 +1662,8 @@ async function main(): Promise<void> {
           : null;
       governor.warmUp(performance.now());
       // The world's places and stations (`worldPlaces`): the summit's top and viewpoint, and the
-      // landforms' viewpoints, checked on a few tiles; a `?goto=` of those kinds waits for them.
-      const sights = worldPlaces(w);
+      // landforms' viewpoints, checked on a few tiles once the list is opened or a `?goto=` names one.
+      const sights = worldPlaces(w, () => globe.quiet());
       // The review places that need this land with its other towns, and the way there.
       const otherReviews = (): [number, boolean, string] => [
         reviewsOfOther(params.seed, !!history),
@@ -1619,33 +1672,37 @@ async function main(): Promise<void> {
       ];
       stations = sights.stations;
       const sightSynth = synth;
-      sightsPending = true;
-      void sights.onTiles
-        .then((seen) => {
-          if (synth !== sightSynth) return;
-          console.info(seen.line);
-          places = seen.places;
-          lastJump = -1;
-          panel.setPlaces(places, otherReviews);
-          start.setPlaces(places, otherReviews);
-          sightsPending = false;
-          jumpPending();
-        })
-        .catch((e: unknown) => {
-          sightsPending = false;
-          console.warn('Places on the tiles:', e);
-        });
-      pathsPending = sights.onPaths !== null;
-      void sights.onPaths?.then((all) => {
-        if (synth !== sightSynth) return;
-        // The place jumped to last, for Next, by its label in the longer list.
+      /** Takes a longer list; the place jumped to last stays so, for Next, by its label. */
+      const relist = (all: Place[]) => {
         const last = places[lastJump]?.label;
         places = all;
         lastJump = places.findIndex((p) => p.label === last);
         panel.setPlaces(places, otherReviews);
         start.setPlaces(places, otherReviews);
-        pathsPending = false;
         jumpPending();
+      };
+      sightsPending = true;
+      let looked: Promise<boolean> | null = null;
+      checkSights = () =>
+        (looked ??= sights
+          .onTiles()
+          .then((seen) => {
+            if (synth !== sightSynth) return false;
+            console.info(seen.line);
+            sightsPending = false;
+            relist(seen.places);
+            return true;
+          })
+          .catch((e: unknown) => {
+            if (synth === sightSynth) sightsPending = false;
+            console.warn('Places on the tiles:', e);
+            return false;
+          }));
+      pathsPending = sights.onPaths !== null;
+      void sights.onPaths?.then((all) => {
+        if (synth !== sightSynth) return;
+        pathsPending = false;
+        relist(all);
       });
       places = sights.places;
       lastJump = -1;
@@ -1741,6 +1798,7 @@ async function main(): Promise<void> {
           gui.status.generation = fromCache
             ? `cached (${(ms / 1000).toFixed(1)} s)`
             : `done in ${(ms / 1000).toFixed(1)} s`;
+          if (!fromCache) void keepStorage();
         },
         onTimings: (report) => (lastTimings = report),
       });
@@ -2058,6 +2116,19 @@ async function main(): Promise<void> {
     document.body.classList.add('wg-debug');
     if (viewParams.mode === 'map' && narrowWindow()) gui.gui.close();
   }
+  let waterTold = '';
+  let waterAsked = 0;
+  /** The water's state in the panel once a second, and in the console when its mirror's changes. */
+  const reportWater = (water: NonNullable<typeof waterSurface>) => {
+    const now = performance.now();
+    if (now - waterAsked < 1000) return;
+    waterAsked = now;
+    gui.status.water = water.report();
+    const mirror = `${/no mirror: [^;]*/.exec(gui.status.water)?.[0]}/${globe.volumetrics.quality}`;
+    if (mirror === waterTold) return;
+    waterTold = mirror;
+    console.info(`Water: ${gui.status.water}`);
+  };
   const overlay = new FrameTimeOverlay();
   runComputeSmokeTest(renderer)
     .then((ok) => (gui.status.compute = ok ? 'ok' : 'WRONG RESULT'))
@@ -2377,7 +2448,8 @@ async function main(): Promise<void> {
         );
       }
       // Under the cover, while the paths of the place are laid, the character stands (WP-2.174b).
-      if (walk.waiting(walker, now / 1000) || engine.trailFollower?.covered) {
+      const covered = engine.trailFollower?.covered ?? false;
+      if (walk.waiting(walker, now / 1000, covered) || covered) {
         walkSteps.reset();
         walkedTime = 0;
         hero.snap();
@@ -2425,6 +2497,7 @@ async function main(): Promise<void> {
         globe.beforeDraw = (eye) => {
           figures(eye);
           waterSurface.update(eye);
+          if (dev) reportWater(waterSurface);
         };
       } else {
         // No surface of its own over the painted sea: the paint follows the tide, as the walk does.

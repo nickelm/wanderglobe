@@ -6,6 +6,7 @@
  */
 import * as exact from '../../../core/exact';
 import type { Rng } from '../../../core/rng';
+import { raisedShape, type Raised } from './grammarRaised';
 import { terraced, type Court, type Dome, type Stair, type YardLadder } from './grammarCourts';
 import type { HouseRule, RoofMaterial, RoofRule, StylePack, WallKind } from './stylePack';
 import type { House } from './types';
@@ -78,6 +79,8 @@ export interface Shape {
   /** The ladder on the strip left for it behind a house without a stair. */
   ladder?: YardLadder;
   domes: Dome[];
+  /** On posts: its floor, its room and its roofs (`grammarRaised.ts`). */
+  raised?: Raised;
   bay: RoundBay | null;
   leanTo: LeanTo | null;
   roof: { material: RoofMaterial; rule: RoofRule };
@@ -140,6 +143,7 @@ const sizeAcross = (r: Rect, side: Side): number =>
 /** The house's masses. Pure in its record, the pack and the stream. */
 export function shapeOf(house: House, rule: HouseRule, pack: StylePack, r: Rng): Shape {
   const roof = roofOf(house, rule, pack, r.fork('roof'));
+  if (rule.raised) return raisedShape(house, rule, roof, r);
   const ridge = house.gableFront ? 'z' : 'x';
   const foot: Rect = {
     x0: -house.halfLength,
@@ -186,7 +190,7 @@ export function shapeOf(house: House, rule: HouseRule, pack: StylePack, r: Rng):
 }
 
 /** From the floor down to the ground before the door (m). */
-function frontOf(house: House, rule: HouseRule, drop: number): number {
+export function frontOf(house: House, rule: HouseRule, drop: number): number {
   return Math.max(0, Math.min(drop, house.floorZ - (house.frontZ ?? house.floorZ - rule.plinth)));
 }
 

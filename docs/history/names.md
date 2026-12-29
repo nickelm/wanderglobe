@@ -4,7 +4,7 @@ Package WP-3.5 (P-053.1 to P-053.6), 2026-12-28, history version 9, record versi
 
 ## Read them
 
-`names-samples.md` holds forty names from each of the ten traditions, to say aloud. `/names.html` shows the languages of a whole history: their family tree, any word from its ancestor to today, fifty names of any kind at a time, and what a name means, who gave it and why. In seed 1983 one people's word for a river, _strumm_, becomes _strum_ in the year 127, _strom_ in 1496 and _shrom_ in 1698.
+`names-samples.md` holds forty names from each of the eleven traditions, to say aloud. `/names.html` shows the languages of a whole history: their family tree, any word from its ancestor to today, fifty names of any kind at a time, and what a name means, who gave it and why. In seed 1983 one people's word for a river, _strumm_, becomes _strum_ in the year 127, _strom_ in 1496 and _shrom_ in 1698.
 
 ## The filter
 

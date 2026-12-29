@@ -220,13 +220,19 @@ export class WaterIndex extends RiverIndex {
    * Lets the small streams go once those built hold more than `most` segments (224 bytes each):
    * a build that reads the ground of a whole world would otherwise end with every stream there is,
    * about 1.4 GB. A tile that asks again gets the same water. To be called only where nothing holds
-   * segments' ids or a tile's edits over the call: between the build's batches. `room` leaves the pool room for no more than that many segments.
+   * segments' ids or a tile's edits over the call: between the build's batches. `room` leaves the pool room for no more than that many segments,
+   * and `keep` leaves the tiles that many bytes of the streams' records (`TileWater.forget`).
    */
-  trimStreams(most = 0, room?: number): void {
+  trimStreams(most = 0, room?: number, keep = 0): void {
     const { streams } = this.source;
-    if (!streams || streams.held <= most) return;
+    if (!streams) return;
+    if (streams.held <= most) {
+      // Records kept over an earlier call may be left without a link.
+      if (streams.held === 0) this.tiles.forget(keep);
+      return;
+    }
     streams.forget(room);
-    this.tiles.forget();
+    this.tiles.forget(keep);
     this.source.era++;
   }
 

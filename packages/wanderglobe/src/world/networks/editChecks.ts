@@ -340,10 +340,32 @@ export function channelRaises(
   step = 2,
   bound = 0.01,
   level = 8,
-): { checked: number; violations: number; worst: number; hits: ChannelHit[] } {
+): ChannelRaises {
+  const steps = channelRaiseSteps(edits, segments, base, step, bound, level);
+  for (;;) {
+    const { done, value } = steps.next();
+    if (done) return value;
+  }
+}
+
+export interface ChannelRaises {
+  checked: number;
+  violations: number;
+  worst: number;
+  hits: ChannelHit[];
+}
+
+/** `channelRaises` a segment at a time, for a caller that has other things to do between. */
+export function* channelRaiseSteps(
+  edits: TerrainEdits,
+  segments: RiverSegments,
+  base: (dir: Readonly<Vec3d>) => number,
+  step: number,
+  bound: number,
+  level: number,
+): Generator<void, ChannelRaises> {
   const R = edits.radius;
   const F = segments.fields ?? RIVER_SEGMENT_FIELDS;
-  const data = segments.data;
   const P = CHANNEL_PROTECTION;
   const reaches = new Map<string, boolean>();
   const a = new Vec3d();
@@ -355,6 +377,8 @@ export function channelRaises(
   let worst = 0;
   const hits: ChannelHit[] = [];
   for (let s = 0; s < segments.count; s++) {
+    // Read anew: the pool of the segments may grow between two steps.
+    const data = segments.data;
     const o = s * F;
     if (F > 8 && data[o + 8]! > NO_SURFACE * 0.5) continue;
     a.set(data[o]!, data[o + 1]!, data[o + 2]!);
@@ -363,8 +387,12 @@ export function channelRaises(
     const t = tileForDirection(m, level);
     const key = tileKeyString(t);
     let near = reaches.get(key);
-    if (near === undefined) reaches.set(key, (near = edits.tileLists(t, false) !== null));
+    if (near === undefined) {
+      yield;
+      reaches.set(key, (near = edits.tileLists(t, false) !== null));
+    }
     if (!near) continue;
+    yield;
     const len = a.distanceTo(b) * R;
     const n = Math.max(1, Math.ceil(len / step));
     const side = new Vec3d().copy(b).sub(a).cross(m).normalize();

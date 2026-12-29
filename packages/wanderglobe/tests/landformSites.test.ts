@@ -4,7 +4,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CubeGrid } from '../src/core/cubeGrid';
-import { TILE_BORDER, TILE_SAMPLES, TILE_STRIDE, tileSampleDirection } from '../src/core/tiles';
+import {
+  tileForDirection,
+  TILE_BORDER,
+  TILE_SAMPLES,
+  TILE_STRIDE,
+  tileKeyString,
+  tileSampleDirection,
+  tileSampleIndex,
+} from '../src/core/tiles';
 import type { TileKey } from '../src/core/tiles';
 import { DEG, PLANET_RADIUS } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
@@ -20,8 +28,11 @@ import {
   lineOfSight,
   SUMMIT_TILES,
   summitOnTiles,
+  topOnTiles,
+  topsOnParts,
 } from '../src/world/geology/landformSites';
-import type { LandformSite, SightTiles } from '../src/world/geology/landformSites';
+import type { LandformSite, PartTiles, SightTiles } from '../src/world/geology/landformSites';
+import { TILE_PART } from '../src/world/gpu/tilePart';
 import { RockKind } from '../src/world/geology/rocks';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { cellCenterDirection } from '../src/world/rivers';
@@ -189,6 +200,58 @@ describe('the highest summit', () => {
     const [place] = placeRegistry({ radius: R, alignments: null, graph: null, summit: s });
     expect(place!.description).toMatch(/^7,4\d\d m, the tallest mountain of the world/);
     expect(place!.view.pitch).toBeGreaterThan(0);
+  });
+});
+
+describe('the tops of many peaks from parts of their tiles', () => {
+  const hills = (d: Readonly<Vec3d>) =>
+    2000 + 900 * Math.sin(d.x * 3100) * Math.sin(d.y * 2700 + 1) + 400 * Math.sin(d.z * 9000);
+  /** The parts of the tiles `ground` gives, those past `most` left out. */
+  const partsOf = (ground: SightTiles, most = Infinity): PartTiles & { asked: TileKey[] } => {
+    const { deeper, texels, samples } = TILE_PART;
+    const asked: TileKey[] = [];
+    return {
+      asked,
+      async bareParts(parts, level) {
+        asked.push(...parts);
+        const of = (k: TileKey) => ({ ...k, level, x: k.x >> deeper, y: k.y >> deeper });
+        const wholes = new Map(parts.map((k) => [tileKeyString(of(k)), of(k)]));
+        const made = await ground.generate([...wholes.values()]);
+        const byKey = new Map(made.map((t) => [tileKeyString(t.key), t.height]));
+        return parts.slice(0, most).map((key) => {
+          const h = byKey.get(tileKeyString(of(key)))!;
+          const [i0, j0] = [(key.x % 16) * texels, (key.y % 16) * texels];
+          const height = Float32Array.from(
+            { length: samples * samples },
+            (_, q) => h[tileSampleIndex(i0 + (q % samples), j0 + Math.floor(q / samples))]!,
+          );
+          return { key, height };
+        });
+      },
+    };
+  };
+  // Inside a tile, over a tile's edge, at a face's edge and at a cube's corner.
+  const spots = [
+    new Vec3d(0.21, 0.32, 0.9),
+    tileSampleDirection(tileForDirection(new Vec3d(0.21, 0.32, 0.9).normalize(), 6), 0, 60),
+    new Vec3d(1, 0.1, 0.9999),
+    new Vec3d(1, 1, 1.0001),
+  ].map((d) => d.clone().normalize());
+
+  it('are those of the whole tiles, to the bit, and read less than half the ground', async () => {
+    const tiles = analyticTiles(hills);
+    const parts = partsOf(analyticTiles(hills));
+    const tops = await topsOnParts(parts, spots, R);
+    for (const [i, at] of spots.entries()) {
+      const top = await topOnTiles(tiles, at, R);
+      expect(tops[i], `spot ${i}`).toEqual(top);
+    }
+    expect(parts.asked.length / 16 ** 2).toBeLessThan(0.5 * tiles.read);
+  });
+
+  it('leaves a peak whose ground is not all there to the whole tiles', async () => {
+    const tops = await topsOnParts(partsOf(analyticTiles(hills), 40), spots.slice(0, 1), R);
+    expect(tops).toEqual([null]);
   });
 });
 

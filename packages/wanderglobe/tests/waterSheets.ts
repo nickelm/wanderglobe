@@ -103,8 +103,8 @@ export function buildOnCoast(k: TileKey, strength: number, n = 64): SheetMesh | 
   const { cells, shown } = build(k, n);
   const range = [RANGE, RANGE, RANGE, RANGE];
   const fields = shoreFields(k, n, cells.border, R, { height: ground }, range);
-  const waves = fields && {
-    distance: fields.distance,
+  const waves = {
+    distance: fields?.distance ?? null,
     strength: Array(4).fill(strength) as number[],
   };
   return buildSheet(cells, R, shown, undefined, undefined, undefined, waves);

@@ -2,17 +2,17 @@
  * What phase 3 asks of the history of any world (P-031, WP-3.2), as named criteria that pass or fail.
  * `checkRecord` says whether a record is sound; these say whether it is the history we want.
  */
-import { PEOPLES } from '../record/types';
+import { BASES, KINDS, PALETTE_OF, PEOPLES } from '../record/kinds';
 import type { HistoryRecord } from '../record/types';
-import { driftOf } from './drift';
 import type { HistoryStats } from './stats';
 
 export const CRITERIA = [
   'sound',
-  'factions',
+  'realms',
   'shares',
+  'kin',
+  'whole',
   'crisis',
-  'drift',
   'dynasties',
   'peoples',
   'schools',
@@ -27,8 +27,18 @@ export interface Verdict {
   found: string;
 }
 
-/** Least share of the people a faction has (P-031.1), and a people that counts as alive. */
-const LEAST = { faction: 0.15, people: 0.002, school: 0.8, start: 0.5 } as const;
+/** Least share of the people a realm has (P-073), of a realm's that are of its own peoples and that hang together, and a people that counts as alive. */
+const LEAST = {
+  realm: 0.2,
+  kin: 0.8,
+  whole: 0.8,
+  starts: 3,
+  people: 0.002,
+  school: 0.8,
+  start: 0.5,
+} as const;
+/** Most of the people a realm has. */
+const MOST = 0.4;
 /** Most of the people who may live under three strong schools and more: past it no land has its own magic. */
 const CROWDED = 0.1;
 
@@ -40,39 +50,53 @@ export function judgeWorld(
   stats: HistoryStats,
   wrong: readonly string[],
 ): Record<Criterion, Verdict> {
-  const drifts = driftOf(record);
-  const against = drifts.filter((d) => !(d.by > 0));
-  const least = Math.min(...stats.factions);
+  const realms = record.factions.filter((f) => f.base !== null);
+  const astray = realms.filter(
+    (f) => record.languages[record.names[f.name].language]?.palette !== PALETTE_OF[f.base!],
+  );
+  const kin = realms.map((f) => stats.kin[f.id]);
+  const whole = realms.map((f) => stats.whole?.[f.id] ?? { land: 1, near: 1 });
   const nameless = unnamedRulers(record);
   const lines = record.dynasties.filter((d) => rulersOf(record, d.id).size > 1).length;
-  const gone = PEOPLES.filter((k) => stats.kinds[k] < LEAST.people);
+  const known = PEOPLES.filter((k) => KINDS[k].base && record.cultures.some((c) => c.people === k));
+  const gone = known.filter((k) => stats.kinds[k] < LEAST.people);
   const weakest = Math.min(
     ...record.schools.flatMap((x) => x.home.map((i) => x.strength[i] / 255)),
   );
   const under = underSchools(record);
-  const homeless = record.factions.filter(
-    (f) => !f.sanctuary || !(f.starts[0]?.score >= LEAST.start),
+  const homeless = realms.filter(
+    (f) => !f.sanctuary || f.starts.length < LEAST.starts || !(f.starts[0].score >= LEAST.start),
   );
   return {
     sound: { passes: wrong.length === 0, found: wrong.length === 0 ? '0 wrong' : wrong.join('; ') },
-    factions: {
-      passes: stats.factions.length >= 3 && stats.factions.length <= 5,
-      found: String(stats.factions.length),
+    realms: {
+      passes:
+        realms.length === BASES.length &&
+        BASES.every((b) => realms.some((f) => f.base === b)) &&
+        astray.length === 0,
+      found: [
+        realms.map((f) => f.base).join(', '),
+        ...astray.map((f) => `${f.base} with a foreign name`),
+        `${record.factions.length - realms.length} neutral`,
+      ].join('; '),
     },
     shares: {
-      passes: stats.factions.length > 0 && least >= LEAST.faction,
-      found: `least ${percent(least)}`,
+      passes: realms.length > 0 && realms.every((f) => f.share >= LEAST.realm && f.share <= MOST),
+      found: record.factions
+        .map((f) => (f.base ? percent(f.share) : `(${percent(f.share)})`))
+        .join(' '),
+    },
+    kin: {
+      passes: kin.every((x) => x >= LEAST.kin),
+      found: kin.map(percent).join(' '),
+    },
+    whole: {
+      passes: whole.every((x) => x.near >= LEAST.whole),
+      found: `${whole.map((x) => percent(x.near)).join(' ')}; by land alone ${whole.map((x) => percent(x.land)).join(' ')}`,
     },
     crisis: {
       passes: stats.schisms + stats.collapses > 0,
       found: `${stats.schisms} schisms, ${stats.collapses} collapses`,
-    },
-    drift: {
-      passes: drifts.length > 0 && against.length === 0,
-      found: [
-        `${drifts.length - against.length} of ${drifts.length}`,
-        ...against.map((d) => `${d.aspect} ${d.by.toFixed(3)} in ${d.age} years`),
-      ].join('; '),
     },
     dynasties: {
       passes: lines > 0 && nameless === 0,
@@ -80,7 +104,7 @@ export function judgeWorld(
     },
     peoples: {
       passes: gone.length === 0,
-      found: gone.length === 0 ? 'all five' : `no ${gone.join(', ')}`,
+      found: gone.length === 0 ? `all ${known.length}` : `no ${gone.join(', ')}`,
     },
     schools: {
       passes: weakest >= LEAST.school - 1 / 255 && under.three <= CROWDED,
@@ -92,10 +116,10 @@ export function judgeWorld(
     },
     homes: {
       passes: homeless.length === 0,
-      found: record.factions
+      found: realms
         .map(
           (f) =>
-            `${f.starts[0]?.score.toFixed(2) ?? 'no start'}${f.sanctuary ? '' : ', no sanctuary'}`,
+            `${f.starts.map((x) => x.score.toFixed(2)).join(' ') || 'no start'}${f.sanctuary ? '' : ', no sanctuary'}`,
         )
         .join('; '),
     },

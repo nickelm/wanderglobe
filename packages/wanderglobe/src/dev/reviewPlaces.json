@@ -3,6 +3,180 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-29",
+      "name": "higher waves: the swell on the open sea",
+      "look": "Long smooth waves in groups, about 2 m high in calm air and 5 m in a strong wind; crests break the horizon's line. Choose the weather Storm: they should grow in about ten seconds without a jump. Then swim: the figure and the camera ride them. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "cam": "29.416000,-155.240000,6.00,52.50,-4.00,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 145,
+        "hour": 15
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-29",
+      "name": "higher waves: rows on an open beach",
+      "look": "Rows of 1 to 3 m by the wind rise up to 235 m out as steep green walls and break white. Look for a clipped edge where they run up the sand, and for whether the rhythm feels right. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "cam": "29.205998,-155.554338,6.00,52.50,-8.00,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 145,
+        "hour": 15
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-29",
+      "name": "legs seen through the water",
+      "look": "Walk here, then wade into the shallows with the character: the legs should show through the water, tinted, and fade as it gets deeper. Look for a jump where they cross the surface, and for a hitch at the first step in. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "cam": "29.205998,-155.554338,6.00,52.50,-8.00,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 145,
+        "hour": 15
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "2024",
+      "package": "WP-2.191a",
+      "date": "2026-12-29",
+      "name": "the ground after \"Walk here\", where the walker was lifted 17.5 m",
+      "look": "Open the map here and press \"Walk here\". A short cover, then the ground must stand still and the walker must stay at the height it is put down at.",
+      "eye": {
+        "lat": 10.67526,
+        "lon": 14.5512,
+        "height": 1.7,
+        "heading": 0,
+        "pitch": -5
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.211",
+      "date": "2026-12-29",
+      "name": "border walk 1 of 4: the northern village Marmawunnu",
+      "look": "The switch ?earthen is needed. Four villages along one road, 21 km, from the northern region into the earthen one. Here hedges, gardens and timber houses, and among them the first mud walls on the same green ground.",
+      "eye": {
+        "lat": -10.576992,
+        "lon": 96.855916,
+        "height": 1.7,
+        "heading": 196.72,
+        "pitch": 2.29
+      },
+      "clock": {
+        "day": 17,
+        "hour": 12
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.211",
+      "date": "2026-12-29",
+      "name": "border walk 2 of 4: the northern village Zerpamma",
+      "look": "The switch ?earthen is needed. More of the neighbors' houses: three in ten. The inn and the green are the village's own. Look at an earthen house's foot in the grass and go in by its gate.",
+      "eye": {
+        "lat": -10.135586,
+        "lon": 96.41516,
+        "height": 1.7,
+        "heading": 211.6,
+        "pitch": 2.29
+      },
+      "clock": {
+        "day": 17,
+        "hour": 12
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.211",
+      "date": "2026-12-29",
+      "name": "border walk 3 of 4: the earthen village Thehuchral",
+      "look": "The switch ?earthen is needed. Over the border: bare dust, and northern houses standing on it among the courts. Dust lies against their stone feet; no lawn and no garden comes with them.",
+      "eye": {
+        "lat": -9.226778,
+        "lon": 96.466699,
+        "height": 1.7,
+        "heading": 133.96,
+        "pitch": 2.29
+      },
+      "clock": {
+        "day": 17,
+        "hour": 12
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.211",
+      "date": "2026-12-29",
+      "name": "border walk 4 of 4: the earthen village Dienal Thred",
+      "look": "The switch ?earthen is needed. Mostly courts and flat roofs, a few thatched gables left.",
+      "eye": {
+        "lat": -8.471939,
+        "lon": 96.988892,
+        "height": 1.7,
+        "heading": 40.58,
+        "pitch": 2.29
+      },
+      "clock": {
+        "day": 17,
+        "hour": 12
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.211",
+      "date": "2026-12-29",
+      "name": "a border town, northern: the earthen quarter of Irshirzu",
+      "look": "The switch ?earthen is needed. Walk up the street from the timber houses into the quarter of flat roofs. Streets, fences and lanterns stay the town's own; only the houses change.",
+      "eye": {
+        "lat": 1.793309,
+        "lon": 93.827599,
+        "height": 1.7,
+        "heading": 137.37,
+        "pitch": 2.29
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.211",
+      "date": "2026-12-29",
+      "name": "a border town, earthen: the northern quarter of Vuarizhon",
+      "look": "The switch ?earthen is needed. Gables and chimneys on the bare ground of an earthen town, inside its wall of mud.",
+      "eye": {
+        "lat": 22.099775,
+        "lon": -37.622073,
+        "height": 1.7,
+        "heading": 3.54,
+        "pitch": 2.29
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.191a",
       "date": "2026-12-28",
       "name": "the track to a hamlet, Stukost",
@@ -1931,53 +2105,6 @@
     },
     {
       "seed": "1983",
-      "package": "WP-3.6",
-      "date": "2026-12-28",
-      "name": "the village of Auvoem, from its road",
-      "look": "A village of 706 people that the history of the world founded, seen over its fields. Walk in along the road, then turn round and walk 10.6 km the other way to Kesveg.",
-      "eye": {
-        "lat": 51.480478,
-        "lon": 96.56703,
-        "height": 2,
-        "heading": 80.03,
-        "pitch": -0.57
-      },
-      "settled": "given",
-      "view": "auvoem"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.6",
-      "date": "2026-12-28",
-      "name": "the town of Kesveg, from its road",
-      "look": "The end of that walk: a walled town of 6,145 people at the end of a paved, tree-lined road. Walk in through the gate.",
-      "eye": {
-        "lat": 51.483015,
-        "lon": 94.796367,
-        "height": 2,
-        "heading": 31.11,
-        "pitch": -0.57
-      },
-      "settled": "given",
-      "view": "kesveg"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.6",
-      "date": "2026-12-28",
-      "name": "the city of Predizhon, from its road",
-      "look": "The largest city of the history, 10,213 people. No picture was made of it beforehand: the software renderer was too slow. Look for anything that should not be there, and at the frame rate.",
-      "eye": {
-        "lat": 26.536812,
-        "lon": -67.875874,
-        "height": 2,
-        "heading": 8.93,
-        "pitch": -0.57
-      },
-      "settled": "given"
-    },
-    {
-      "seed": "1983",
       "package": "WP-2.226",
       "date": "2026-12-29",
       "name": "Gauthur: the great room of the inn",
@@ -2014,6 +2141,54 @@
         "hour": 12
       },
       "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.10",
+      "date": "2026-12-29",
+      "name": "the Norse starting village of Snatael",
+      "look": "One of three places where a Norse character could begin: 499 people, turf roofs, a track between the fields. Walk in, and open the history viewer to see its realm.",
+      "eye": {
+        "lat": 41.262682,
+        "lon": -162.773611,
+        "height": 2,
+        "heading": 179.76,
+        "pitch": -0.57
+      },
+      "settled": "given",
+      "view": "snatael"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.10",
+      "date": "2026-12-29",
+      "name": "the English starting village of Othlay",
+      "look": "One of three places where an English character could begin: 146 people. It lies in the southern half of the world, so its woods are in autumn colors when Snatael's are green.",
+      "eye": {
+        "lat": -45.426975,
+        "lon": 124.576428,
+        "height": 2,
+        "heading": 192.61,
+        "pitch": -0.57
+      },
+      "settled": "given",
+      "view": "othlay"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.10",
+      "date": "2026-12-29",
+      "name": "the Celtic starting village of Puradach",
+      "look": "One of three places where a Celtic character could begin: 931 people. The road runs through a wood and the houses begin behind it; follow it in.",
+      "eye": {
+        "lat": 29.817449,
+        "lon": -57.988179,
+        "height": 2,
+        "heading": 340.96,
+        "pitch": -0.57
+      },
+      "settled": "given",
+      "view": "puradach"
     }
   ]
 }

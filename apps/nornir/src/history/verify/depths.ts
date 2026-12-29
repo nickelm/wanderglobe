@@ -4,6 +4,7 @@
  * sets of terms, and what the world's builder is asked for is what the history left. Each of these was
  * once broken in a record that every other check let through.
  */
+import { wayOf } from '../record/kinds';
 import { settlementPlan } from '../plan';
 import type { ChangeLog, EntityRef, HistoryRecord } from '../record/types';
 import type { HistorySnapshot } from '../snapshot/format';
@@ -80,7 +81,7 @@ function checkArms(record: HistoryRecord, say: Say): void {
   for (const e of events) {
     if (e.kind !== 'settlement-sacked' || e.settlement === undefined) continue;
     const s = settlements[e.settlement];
-    if (!s.under || cultures[s.culture].people !== 'dvärgar') continue;
+    if (!s.under || wayOf(cultures[s.culture].people) !== 'hall') continue;
     const gate = by.get(s.id)?.gates[0].states.findLast((x) => x.event <= e.id)?.state;
     if (gate !== 'broken') say(`hall ${s.id} is plundered in ${e.year} and its gate is ${gate ?? 'nowhere'}`); // prettier-ignore
   }
@@ -190,7 +191,7 @@ function checkHolders(record: HistoryRecord, say: Say): void {
         if (a.id !== b.id && a.from < b.to && b.from < a.to) say(`region ${region} has halls ${a.id} and ${b.id} held at once`); // prettier-ignore
     });
     for (const s of settlements) {
-      if (s.region !== region || !s.under || cultures[s.culture].people !== 'dvärgar') continue;
+      if (s.region !== region || !s.under || wayOf(cultures[s.culture].people) !== 'hall') continue;
       for (const x of s.states)
         if (
           ['settlement-founded', 'settlement-refounded'].includes(events[x.event].kind) &&
@@ -326,7 +327,7 @@ function checkPlan(record: HistoryRecord, say: Say): void {
     sum[s.region] += p.people;
     if (p.people !== s.people.at(-1)!.people || p.people < 0) say(`settlement ${p.id} is planned for ${p.people}`); // prettier-ignore
     if (p.under !== s.under || p.levels !== s.levels || p.above > p.people) say(`settlement ${p.id} is planned otherwise than it was dug`); // prettier-ignore
-    const digs = ['dvärgar', 'vättar'].includes(cultures[p.culture].people);
+    const digs = ['hall', 'bank'].includes(wayOf(cultures[p.culture].people));
     if (digs !== p.under) say(`settlement ${p.id} is planned for ${cultures[p.culture].people}`);
     if (p.capitalOf >= 0 && regions.sampleYears[last] === endYear && realms[p.capitalOf].died >= 0) say(`settlement ${p.id} is the capital of nobody`); // prettier-ignore
   }

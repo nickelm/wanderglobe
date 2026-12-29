@@ -43,18 +43,40 @@ export function stampsRise(spacing: number): boolean {
 }
 
 /**
+ * The search of each kind of stamp, in a loop for the exact kernels: a compiler lays the whole
+ * search out for every call (WP-2.175). The drawing kernel keeps its three calls, for its last bits
+ * hang on the text.
+ */
+const stampKindsWgsl = (kinds: readonly number[], loop: boolean): string =>
+  loop
+    ? `  for (var kind = 0u; kind < 4u; kind++) {
+    if ((near & ${kinds.reduce((m, k) => m | (1 << k), 0)}u & (1u << kind)) == 0u) { continue; }
+    lsRisesKind(kind, d, spacing, &best);
+  }
+`
+    : kinds
+        .map((k) => `  if ((near & ${1 << k}u) != 0u) { lsRisesKind(${k}u, d, spacing, &best); }\n`)
+        .join('');
+
+/**
  * `spacing`: the sample spacing (m) of the only tiles the kernel draws, whose text leaves out the
  * stamps they cannot draw, and the kettles; `slope` false leaves out the gradient. Neither moves the
- * height of a drumlin, knoll or kame.
+ * height of a drumlin, knoll or kame. With `salts` 'given' the text names no world's salts: the
+ * includer declares `LS_SALT`, `LS_SWARM`, `LS_CLUSTER` and `LS_DISTRICT` and fills them.
  */
 export function landformStampsWgsl(
   L: StampLayout,
-  { spacing = null, slope = true }: { spacing?: number | null; slope?: boolean } = {},
+  {
+    spacing = null,
+    slope = true,
+    salts: from = 'layout',
+  }: { spacing?: number | null; slope?: boolean; salts?: 'layout' | 'given' } = {},
 ): string {
   const drawn = (widths: readonly number[], kind: number) =>
     spacing === null || 1.001 * widths[kind]! >= spacing;
   // Of a kind whose large stamps alone are drawn, the others end before their shape is made.
   const largeOnly = [0, 1, 3].filter((k) => drawn(WIDEST.all, k) && !drawn(WIDEST.small, k));
+  const kinds = [0, 1, 3].filter((k) => drawn(WIDEST.all, k));
   const t = LANDFORM_STAMPS;
   const G = GATE_RAMPS;
   const share = (range: [number, number]) =>
@@ -72,8 +94,15 @@ var<private> LS_SUB: array<u32, 4> = array<u32, 4>(${arr(L.sub)});
 var<private> LS_REACH: array<i32, 4> = array<i32, 4>(${L.reach.join(', ')});
 var<private> LS_DENSITY: array<u32, 4> = array<u32, 4>(${arr(L.density)});
 var<private> LS_FLANK: array<f32, 4> = array<f32, 4>(${t.flank.map(f).join(', ')});
-var<private> LS_SALT: array<vec3u, 4> = array<vec3u, 4>(${salts});
-
+${
+  from === 'given'
+    ? ''
+    : `var<private> LS_SALT: array<vec3u, 4> = array<vec3u, 4>(${salts});
+const LS_SWARM: vec3u = ${v3(L.swarmSalt)};
+const LS_CLUSTER: vec3u = ${v3(L.clusterSalt)};
+const LS_DISTRICT: vec3u = ${v3(L.districtSalt)};
+`
+}
 fn lsHash(v0: vec3u) -> vec3u {
   var v = v0 * 1664525u + 1013904223u;
   v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
@@ -144,12 +173,12 @@ fn lsCandidate(kind: u32, face: i32, i: i32, j: i32) -> LsCand {
   let py = i32(gj * 64u + ((u32(j) % sub) * 65536u + (c.h.y & 0xffffu)) / (sub * 1024u));
   let knoll = kind == 1u;
   let G = select(${L.swarm}u, ${L.cluster}u, knoll);
-  let gs = select(${v3(L.swarmSalt)}, ${v3(L.clusterSalt)}, knoll);
+  let gs = select(LS_SWARM, LS_CLUSTER, knoll);
   let si = gi / G;
   let sj = gj / G;
   c.g = lsHash(vec3u(si + gs.x, sj + gs.y, u32(face) + gs.z));
   c.g2 = lsHash(vec3u(c.g.x, c.g.y, c.g.z ^ 0x5bd1e995u));
-  let ds = ${v3(L.districtSalt)};
+  let ds = LS_DISTRICT;
   c.dist = lsHash(vec3u(gi / ${L.district}u + ds.x, gj / ${L.district}u + ds.y, u32(face) + ds.z));
   let G64 = G * 64u;
   let cx = si * G64 + G64 * (16384u + ((c.g.x & 0xffffu) >> 1u)) / 65536u;
@@ -331,10 +360,7 @@ fn lsRisesKind(kind: u32, d: vec3f, spacing: f32, best: ptr<function, vec4f>) {
 
 fn stampRises(d: vec3f, spacing: f32, near: u32) -> vec4f {
   var best = vec4f(0.0);
-${[0, 1, 3]
-  .filter((k) => drawn(WIDEST.all, k))
-  .map((k) => `  if ((near & ${1 << k}u) != 0u) { lsRisesKind(${k}u, d, spacing, &best); }\n`)
-  .join('')}  return best;
+${stampKindsWgsl(kinds, spacing !== null)}  return best;
 }
 ${spacing === null ? kettlesWgsl(L.n) : ''}`;
 }

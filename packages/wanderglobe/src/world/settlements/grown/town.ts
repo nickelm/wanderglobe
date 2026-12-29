@@ -73,6 +73,8 @@ export interface Town {
   axis: number;
   /** Where its harbor lies (WP-2.201); null inland, and where no shore is in reach. */
   harbor: HarborPlace | null;
+  /** The lots with a house of a neighboring region's pack (`guests.ts`); null away from a border. */
+  guests: { pack: StylePack; lots: ReadonlySet<Lot> } | null;
   rng: { lanes: Rng; lots: Rng; square: Rng; houses: Rng; marks: Rng; names: Rng };
 }
 
@@ -83,8 +85,12 @@ export function plotRule(t: Town, kind: QuarterKind): PlotRule {
 }
 
 /** What stands on a quarter's lots, with weights. */
-export function mixRule(t: Town, kind: QuarterKind): Partial<Record<HouseType, number>> {
-  const { mix, loose } = t.pack.layout;
+export function mixRule(
+  t: Town,
+  kind: QuarterKind,
+  pack = t.pack,
+): Partial<Record<HouseType, number>> {
+  const { mix, loose } = pack.layout;
   return (t.peak < TOWNLY && loose?.mix?.[kind]) || mix[kind];
 }
 

@@ -24,7 +24,7 @@ export function keptGround(seed: WorldSeed, n: number) {
     const own = (k: keyof typeof TILE_SYNTH_TUNING) =>
       JSON.stringify(synth.tuning[k]) !== JSON.stringify(TILE_SYNTH_TUNING[k]);
     if (keys.some(own)) return null;
-    const made = synth.bareWgsl(DRAWN_GROUND.level) + JSON.stringify(synth.settlements);
+    const made = synth.bareWgsl(DRAWN_GROUND.level) + synth.own + JSON.stringify(synth.settlements);
     const text = hashString64(made).toString(16);
     const version = `g${GENERATOR_VERSION}-v${DRAWN_GROUND.version}`;
     return join(dir, `drawn-${seed}-${n}-${version}-${text}.i16`);

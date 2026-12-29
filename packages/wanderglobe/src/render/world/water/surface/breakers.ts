@@ -23,31 +23,38 @@ type V2 = Node<'vec2'>;
 
 export const BREAKERS = {
   /** Seconds from one row to the next. */
-  period: 6.5,
+  period: 8.5,
   /** A row's length (m) at the shore, and what it is longer by per meter off it. */
-  length: [8.5, 0.16] as const,
+  length: [15, 0.24] as const,
   /** The rows rise from nothing at the first distance (m) and are whole at the second. */
-  far: [112, 45] as const,
+  far: [SHEET.rows, 130] as const,
   /** A row's height at the break (m) per meter of the coast's own waves, and the most. */
-  height: 0.17,
-  most: 0.75,
+  height: 1,
+  most: 3.2,
   /** The share of it in calm air, what wind adds, and the winds (m/s) from which and up to which. */
-  calm: 0.7,
-  windy: 0.6,
+  calm: 0.5,
+  windy: 0.5,
   wind: [3, 14] as const,
   /** No wave stands higher over the water than this share of its depth. */
-  limit: 0.7,
-  /** Height over depth from which a row breaks, and where it is all white. */
-  breaks: [0.3, 0.8] as const,
-  /** The share of a row's length its front takes: far out, and where it breaks. */
-  front: [0.38, 0.24] as const,
-  /** The mesh's own front: too steep a one would jump from vertex to vertex. */
-  meshFront: 0.38,
+  limit: 1.05,
+  /** Height over depth from which a row's crest spills, and where white water covers its front. */
+  spills: [0.35, 0.7] as const,
+  breaks: [0.9, 1.9] as const,
+  /** Where in its phase a row's crest stands: a flat trough and the front before it, then its back. */
+  crest: 0.42,
+  /**
+   * The front's width: meters, and meters per meter of the row's height; at least so many meters,
+   * and more per meter from the eye, as the mesh's cells grow: a steeper one would jump from vertex
+   * to vertex. And the most of a row's length it takes.
+   */
+  front: [0.8, 1.9] as const,
+  frontLeast: [2.2, 0.024] as const,
+  frontMost: 0.36,
   /** The mesh carries the rows' height to the first distance from the eye (m), none past the second. */
-  raised: [90, 240] as const,
+  raised: [280, 560] as const,
   /** The water runs up the beach by this share of the rows' height, over at most so many meters. */
-  runUp: 0.6,
-  tongue: 6,
+  runUp: 0.24,
+  tongue: 9,
   /** The part of the period it runs up in. */
   up: 0.42,
   /** Water within the first distance (m) of the shore rises with the tongue, none past the second. */
@@ -119,13 +126,21 @@ const along = (list: readonly Along[], row: number, s: number, t: number) => {
 
 /** How strong row number `row` is at (s, t), 0 to 1. */
 export function rowStrength(row: number, s: number, t: number): number {
-  const own = 0.6 + 0.4 * part(row * TURNS[0]);
-  return own * (0.3 + 0.7 * step01(0.1, 0.8, 0.5 + along(ROW_STRETCHES, row, s, t)));
+  const own = 0.75 + 0.25 * part(row * TURNS[0]);
+  return own * (0.55 + 0.45 * step01(0.1, 0.8, 0.5 + along(ROW_STRETCHES, row, s, t)));
 }
 
-/** The shape of a row over the parts of its phase, 0 to 1, with its crest at `front`. */
+/** The share of its length that the front of a row `height` m high takes, `away` m from the eye. */
+export function rowFront(height: number, x: number, away: number): number {
+  const b = BREAKERS;
+  const wide = Math.max(b.front[0] + b.front[1] * height, b.frontLeast[0] + b.frontLeast[1] * away);
+  return Math.min(b.frontMost, wide / (b.length[0] + b.length[1] * Math.max(x, 0)));
+}
+
+/** The shape of a row over the parts of its phase, 0 to 1: flat, up its `front`, and down its back. */
 export function rowShape(u: number, front: number): number {
-  return u < front ? step01(0, front, u) : 1 - step01(front, 1, u);
+  const { crest } = BREAKERS;
+  return u < crest ? step01(crest - front, crest, u) : 1 - step01(crest, 1, u);
 }
 
 /** How a row of height `height` (m) stands in water `depth` m deep, `x` m off the shore. */
@@ -133,12 +148,13 @@ export function rowIn(
   height: number,
   depth: number,
   x: number,
-): { height: number; broken: number } {
+): { height: number; broken: number; spilling: number } {
   const b = BREAKERS;
   const h = height * step01(-b.far[0], -b.far[1], -x);
   return {
     height: Math.min(h, b.limit * Math.max(0, depth)),
     broken: step01(b.breaks[0], b.breaks[1], h / (Math.max(0, depth) + 0.05)),
+    spilling: step01(b.spills[0], b.spills[1], h / (Math.max(0, depth) + 0.05)),
   };
 }
 
@@ -201,37 +217,55 @@ const alongNode = (list: readonly Along[], row: F, st: V2): F => {
 
 export const rowStrengthNode = (row: F, st: V2): F =>
   fract(row.mul(TURNS[0]))
-    .mul(0.4)
-    .add(0.6)
+    .mul(0.25)
+    .add(0.75)
     .mul(
       smoothstep(0.1, 0.8, alongNode(ROW_STRETCHES, row, st).add(0.5))
-        .mul(0.7)
-        .add(0.3),
+        .mul(0.45)
+        .add(0.55),
     ) as F;
 
 export const tongueStrengthNode = (strength: F, row: F, st: V2): F =>
   strength.mul(alongNode(ROW_LOBES, row, st).add(0.75)) as F;
 
+export function rowFrontNode(height: F, x: F, away: F): F {
+  const b = BREAKERS;
+  const wide = max(
+    height.mul(b.front[1]).add(b.front[0]),
+    away.mul(b.frontLeast[1]).add(b.frontLeast[0]),
+  );
+  return min(wide.div(rowLengthNode(x)), b.frontMost) as F;
+}
+
 /** A row's shape and its slope over the phase. */
 export function rowShapeNode(u: F, front: F): { shape: F; slope: F } {
-  const rise = clamp(u.div(front), 0, 1);
-  const fall = clamp(float(1).sub(u).div(float(1).sub(front)), 0, 1);
-  const before = u.lessThan(front);
+  const { crest } = BREAKERS;
+  const rise = clamp(u.sub(crest).div(front).add(1), 0, 1);
+  const fall = clamp(
+    float(1)
+      .sub(u)
+      .div(1 - crest),
+    0,
+    1,
+  );
+  const before = u.lessThan(crest);
   const part = before.select(rise, fall).toVar();
-  const long = before.select(front, front.sub(1));
+  const long = before.select(front, crest - 1);
   return {
     shape: part.mul(part).mul(part.mul(-2).add(3)) as F,
     slope: part.mul(float(1).sub(part)).mul(6).div(long) as F,
   };
 }
 
-export function rowInNode(height: F, depth: F, x: F): { height: F; broken: F } {
+export function rowInNode(height: F, depth: F, x: F): { height: F; broken: F; spilling: F } {
   const b = BREAKERS;
   const h = height.mul(smoothstep(-b.far[0], -b.far[1], x.negate()));
   const deep = max(depth, 0);
+  const over = h.div(deep.add(0.05));
   return {
     height: min(h, deep.mul(b.limit)) as F,
-    broken: smoothstep(b.breaks[0], b.breaks[1], h.div(deep.add(0.05))) as F,
+    broken: smoothstep(b.breaks[0], b.breaks[1], over) as F,
+    spilling: smoothstep(b.spills[0], b.spills[1], over) as F,
   };
 }
 
@@ -250,23 +284,30 @@ export const rowOf = (phase: F): { row: F; u: F } => ({
   u: fract(phase) as F,
 });
 
+/** How far up its front a place on a row lies: 0 at the foot, 1 at the crest and behind it. */
+export const rowClimbNode = (u: F, front: F): F =>
+  clamp(u.sub(BREAKERS.crest).div(front).add(1), 0, 1) as F;
+
 /**
- * White water on a row, 0 to 1, over the brush's tone there (0 to 1): its front, wider and whole
- * where the row is strong, with an edge as ragged as the strokes, and the lace it leaves.
+ * White water on a row, 0 to 1, over the brush's tone there (0 to 1). It spills from a lip along the
+ * crest while the front below stands dark and clear, comes down the front as the row breaks, and
+ * opens into lace on its back. Its edge is as ragged as the strokes.
  */
-export function rowFoamNode(u: F, front: F, broken: F, strength: F, tone: F): F {
-  const ragged = u.add(tone.sub(0.5).mul(0.16)).toVar();
-  const crest = smoothstep(0.04, front.mul(0.7), ragged)
-    .mul(float(1).sub(smoothstep(front.mul(0.85), front.add(strength.mul(0.2).add(0.03)), ragged)))
-    .mul(smoothstep(0.18, 0.55, strength))
-    .toVar();
-  const torn = smoothstep(0.4, 1, crest.mul(0.62).add(tone.mul(0.45)));
-  // Behind the front the foam opens and is gone before the next row's foot.
-  const gone = clamp(u.sub(front).div(float(1).sub(front)), 0, 1);
-  const from = mix(float(0.36), float(0.85), gone);
-  const lace = smoothstep(from, from.add(0.3), tone)
-    .mul(smoothstep(0.15, 0.5, strength))
-    .mul(smoothstep(front.mul(0.8), front, u))
-    .mul(float(1).sub(gone.mul(gone)));
-  return clamp(max(crest.mul(torn), lace.mul(0.75)).mul(broken), 0, 1) as F;
+export function rowFoamNode(u: F, front: F, spilling: F, broken: F, strength: F, tone: F): F {
+  const { crest } = BREAKERS;
+  const back = clamp(u.sub(crest).div(1 - crest), 0, 1).toVar();
+  const climb = rowClimbNode(u, front).add(tone.sub(0.5).mul(0.3));
+  const from = mix(float(0.8), float(0.12), broken).toVar();
+  const lip = smoothstep(from, from.add(0.12), climb)
+    .mul(
+      float(1).sub(smoothstep(0.05, broken.mul(0.12).add(0.16), back.add(tone.sub(0.5).mul(0.12)))),
+    )
+    .mul(smoothstep(0.35, 0.6, strength).mul(0.7).add(0.3));
+  // Behind the crest the foam opens and is gone before the next row's trough.
+  const open = mix(float(0.42), float(0.9), back);
+  const lace = smoothstep(open, open.add(0.28), tone)
+    .mul(smoothstep(0, 0.04, back))
+    .mul(float(1).sub(back.mul(back)))
+    .mul(broken.mul(0.5).add(0.5));
+  return clamp(max(lip, lace.mul(0.75)).mul(spilling), 0, 1) as F;
 }

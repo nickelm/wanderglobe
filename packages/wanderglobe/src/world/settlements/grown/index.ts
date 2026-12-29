@@ -19,7 +19,6 @@ import { kitId } from './grammarParts';
 import { housed, housesFor, settle } from './growth';
 import { markBacks } from './backs';
 import { buildHouses, buildYards } from './houses';
-import { composeHouse } from './compose';
 import { dressGround } from './dressing';
 import { cutTerraces, finishedGround, setFloors } from './levels';
 import { onLine } from './lines';
@@ -29,8 +28,9 @@ import { nameInns, nameStreets } from './naming';
 import { StreetNet } from './net';
 import { commonsOf } from './commons';
 import { patchWater } from './groundPatch';
-import { kitOf } from './packs';
+import { buildHouse, kitOf } from './packs';
 import { defaultPast } from './past';
+import { settleGuests } from './guests';
 import { harborOf } from './harbor/works';
 import { growOnPiles } from './piles';
 import { onPiles } from './piles/sites';
@@ -94,6 +94,7 @@ export function growTown(
     high: null,
     axis: 0,
     harbor: null,
+    guests: null,
     rng: {
       lanes: stream('lanes'),
       lots: stream('lots'),
@@ -237,6 +238,7 @@ export function growSettlement(
   const wallMarks = leaveTraces(t, past);
   growGardens(t);
   const beds = layBeds(t, paving(t, past.wealth));
+  settleGuests(t);
   const built = buildHouses(t, past);
   const levels = cutTerraces(t, beds, built.drafts);
   buildYards(t, built, levels.walls, past);
@@ -264,7 +266,7 @@ export function growSettlement(
     plot: plotOf.get(d.lot.index)!,
     quarter: quarters.of[d.lot.index]!,
   }));
-  if (pack.massive)
+  if (pack.massive || t.guests?.pack.massive)
     markBacks(
       houses,
       beds.list,
@@ -366,7 +368,7 @@ export function growSettlement(
   }
   const own = rng(seed, 'settlements/grown/life').fork(input.key);
   const works = layDefenses(plan, kit, ground, own.fork('defenses'));
-  const builds = houses.map((h) => composeHouse(h, pack, kit, past.stone));
+  const builds = houses.map((h) => buildHouse(h, pack, past.stone));
   const life = bringLife({
     plan,
     builds,
@@ -376,6 +378,7 @@ export function growSettlement(
     works: works.props,
     wet: (x, y) => patchWater(patch, x, y),
     rng: own,
+    laid: input.laid,
   });
   const game = gameData({
     plan,

@@ -22,7 +22,7 @@ import { uploadSpan } from '../src/render/world/infra/roadShading';
 import type { SegmentBuffers } from '../src/render/world/infra/tunnelTables';
 import { tileNumber } from '../src/core/tileNumber';
 import { forTilesAround } from '../src/render/common/water/riverTables';
-import { WalkTiles } from '../src/render/world/infra/walkTiles';
+import { partTile, WalkTiles } from '../src/render/world/infra/walkTiles';
 import { at, linkOf, R } from './madeWorld';
 
 const w = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: 7 }, { grid: new CubeGrid(64) });
@@ -96,6 +96,14 @@ describe('the footpaths laid after the world was shown (WP-2.174b)', () => {
         .map((d) => s.isClear(d));
     expect(clear(scene)).toEqual(clear(eager));
     expect(new Set(clear(scene)).size).toBe(2);
+  });
+});
+
+describe('a part of a tile', () => {
+  it('is the finer tile there, by the trees’ keys and the cover’s', () => {
+    expect(partTile('3/11/1000/7/10', 2)).toEqual({ face: 3, level: 12, x: 2001, y: 14 });
+    expect(partTile('3/11/1000/7/01c', 2)).toEqual({ face: 3, level: 12, x: 2000, y: 15 });
+    expect(partTile('0/10/5/6/7/3', 8)).toEqual({ face: 0, level: 13, x: 47, y: 51 });
   });
 });
 

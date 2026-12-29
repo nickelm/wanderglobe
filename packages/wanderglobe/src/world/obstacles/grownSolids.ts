@@ -9,8 +9,7 @@
  */
 import * as exact from '../../core/exact';
 import type { Vec3d } from '../../core/vec3d';
-import { composeHouse } from '../settlements/grown/compose';
-import { PACKS, kitOf } from '../settlements/grown/packs';
+import { buildHouse, kitOf, PACKS } from '../settlements/grown/packs';
 import { houseSolids } from '../settlements/grown/solids';
 import type { PlanSolid } from '../settlements/grown/solids';
 import type { GrownPlan, Prop } from '../settlements/grown/types';
@@ -32,9 +31,9 @@ function solidsOf(plan: GrownPlan, index: number): PlanSolid[] {
   if (!own) composed.set(plan, (own = new Map()));
   let list = own.get(index);
   if (!list) {
-    const pack = PACKS[plan.grown.pack]!;
     const house = plan.grown.houses[index]!;
-    list = houseSolids(house, composeHouse(house, pack, kitOf(pack), plan.grown.past.stone));
+    const build = buildHouse(house, PACKS[plan.grown.pack]!, plan.grown.past.stone);
+    list = houseSolids(house, build);
     own.set(index, list);
   }
   return list;

@@ -84,21 +84,29 @@ describe('the layers of a view that takes a walk', () => {
     expect(terrain.setWorld).toHaveBeenCalledWith(world);
   });
 
-  it('drop the parts of tiles the line reaches: trees and cover', () => {
+  it('place the parts of tiles the line reaches anew, which stand until then: trees and cover', () => {
     const here = partOf(9, 2, 100, 0);
     const beside = { ...here, i: 1 - here.i };
     const off = partOf(9, 2, 100, 5000);
     const key = ({ t, i, j }: typeof here) => `${tileKeyString(t)}/${i}${j}`;
     const keys = [key(here), `${key(here)}c`, key(off)];
-    const forest = {
+    const forest = Object.assign(Object.create(ForestLayer.prototype) as object, {
       building: new Map(keys.map((k) => [k, 0])),
-      tiles: new Map(keys.map((k) => [k, k])),
+      tiles: new Map(keys.map((k) => [k, { origin: k, lists: [] }])),
+      old: new Set<string>(),
+      enabled: true,
       dispose: vi.fn(),
-    };
+    });
     ForestLayer.prototype.dropNear.call(forest as unknown as ForestLayer, walks());
-    expect([...forest.tiles.keys()]).toEqual([key(off)]);
+    expect([...forest.tiles.keys()]).toEqual(keys);
+    expect([...forest.old]).toEqual(keys.slice(0, 2));
     expect([...forest.building.keys()]).toEqual([key(off)]);
-    expect(forest.dispose).toHaveBeenCalledTimes(2);
+    expect(forest.dispose).not.toHaveBeenCalled();
+    // The obstacle records keep theirs until the new trees are in.
+    const placed = ({ t, i, j }: typeof here) =>
+      ForestLayer.prototype.placed.call(forest as unknown as ForestLayer, t, i, j);
+    expect(placed(here)).toBeNull();
+    expect(placed(off)).not.toBeNull();
     expect(key(beside)).not.toBe(key(here));
 
     // The cover's chunks are 8 to a side: one 500 m off, in the same tile or the next, stands.
@@ -107,7 +115,7 @@ describe('the layers of a view that takes a walk', () => {
       return `${tileKeyString(t)}/${i}/${j}`;
     };
     const [on, far] = [chunk(100, 0), chunk(100, 500)];
-    const cover = {
+    const cover = Object.assign(Object.create(GroundCoverLayer.prototype) as object, {
       building: new Map([
         [on, 0],
         [far, 0],
@@ -116,15 +124,26 @@ describe('the layers of a view that takes a walk', () => {
         [on, 0],
         [far, 0],
       ]),
+      stale: new Set<string>(),
+      enabled: true,
       dirty: false,
-    };
+    });
     GroundCoverLayer.prototype.dropNear.call(cover as unknown as GroundCoverLayer, walks());
-    expect([...cover.chunks.keys()]).toEqual([far]);
+    expect([...cover.chunks.keys()]).toEqual([on, far]);
+    expect([...cover.stale]).toEqual([on]);
     expect([...cover.building.keys()]).toEqual([far]);
-    expect(cover.dirty).toBe(true);
+    expect(cover.dirty).toBe(false);
+    const { t, i, j } = partOf(9, 8, 100, 0);
+    const kept = GroundCoverLayer.prototype.placed.call(
+      cover as unknown as GroundCoverLayer,
+      t,
+      i,
+      j,
+    );
+    expect(kept).toBeNull();
   });
 
-  it('drop the fields it may cross, and leave the others up', () => {
+  it('build the fields it may cross anew, which stand until then', () => {
     const chunk = (x: number, y: number) => tileKeyString(tileForDirection(at(x, y), 11));
     const [on, far] = [chunk(100, 0), chunk(100, 4000)];
     const chunks = new Map([
@@ -132,7 +151,10 @@ describe('the layers of a view that takes a walk', () => {
       [far, { slot: 2 }],
     ]);
     const dropped: string[] = [];
-    const fields = {
+    const fields = Object.assign(Object.create(FieldBoundaryLayer.prototype) as object, {
+      stale: new Set<string>(),
+      retry: new Map([[on, 9]]),
+      freeSlots: [3],
       job: {},
       cells: new Map([['a', null]]),
       chunks,
@@ -141,12 +163,21 @@ describe('the layers of a view that takes a walk', () => {
         dropped.push(key);
         chunks.delete(key);
       },
-    };
+    });
     FieldBoundaryLayer.prototype.dropNear.call(fields as unknown as FieldBoundaryLayer, walks());
-    expect(dropped).toEqual([on]);
-    expect([...chunks.keys()]).toEqual([far]);
+    expect(dropped).toEqual([]);
+    expect([...fields.stale]).toEqual([on]);
+    expect([...chunks.keys()]).toEqual([on, far]);
     // Scanned again, and the cells looked at anew, with the line among them.
     expect([fields.settled, fields.job, fields.cells.size]).toEqual([false, null, 0]);
+    // The new one takes the old one's place.
+    const adopt = (FieldBoundaryLayer.prototype as unknown as Record<string, unknown>).adopt as (
+      key: string,
+      chunk: unknown,
+    ) => void;
+    adopt.call(fields, on, { blocks: [] });
+    expect(dropped).toEqual([on]);
+    expect(chunks.get(on)!.slot).toBe(3);
   });
 
   it('look again at the carpet near the line, and keep the rest of it', () => {

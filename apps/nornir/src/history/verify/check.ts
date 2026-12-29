@@ -4,6 +4,8 @@
  * sundering, every name means something, and no reference points nowhere. `checkRecord` returns
  * what is wrong, in words; an empty list is a sound record.
  */
+import { wayOf } from '../record/kinds';
+import type { Way } from '../record/kinds';
 import { Chronicle } from '../chronicle/chronicle';
 import { splitRef } from '../chronicle/prose';
 import { burialForm } from '../sim/burials';
@@ -233,27 +235,17 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
       if (held.has(r)) say(`region ${r} is in two factions`);
       held.add(r);
     }
-  if (
-    record.factions.length > 1 &&
-    !record.factions.some((f) => f.attitudes.some((a) => a.stance === 'hostile'))
-  )
-    say('no two factions are enemies');
   for (const f of record.factions) {
-    const allies = f.attitudes.filter((a) => a.stance === 'allied');
-    if (allies.length > 1) say(`faction ${f.id} is sworn to ${allies.length} others`);
-    for (const a of allies) {
-      const back = record.factions[a.faction].attitudes.find((x) => x.faction === f.id)!;
-      if (back.stance !== 'allied') say(`faction ${a.faction} is not sworn to ${f.id} in turn`);
-      if (a.event === undefined || events[a.event].kind !== 'faction-pact')
-        say(`factions ${f.id} and ${a.faction} are allied by no pact`);
-      else if (
-        ![f.id, a.faction].every((x) => events[a.event!].who.some((w) => w.ref === `faction/${x}`))
+    if (f.base && cultures[f.culture].base !== f.base)
+      say(`faction ${f.id} is of the ${f.base} realm and led by another people`);
+    if (f.base && record.factions.some((x) => x !== f && x.base === f.base))
+      say(`there are two ${f.base} realms`);
+    for (const a of f.attitudes)
+      if (
+        (a.stance === 'hostile') !==
+        (f.base !== null && record.factions[a.faction].base !== null)
       )
-        say(`the pact of factions ${f.id} and ${a.faction} is another pair's`);
-      const worst = Math.min(...record.factions.flatMap((x) => x.attitudes.map((y) => y.score)));
-      if (a.score <= worst)
-        say(`factions ${f.id} and ${a.faction} like each other least and are allied`);
-    }
+        say(`factions ${f.id} and ${a.faction} are ${a.stance}`);
   }
   // ---- Schools, sanctuaries and starts ----
   const standing = (id: number): boolean =>
@@ -565,9 +557,9 @@ function checkLand(record: HistoryRecord, say: (text: string) => void): void {
 
 const UNDER: ReadonlySet<string> = UNDER_KINDS;
 /** Which peoples dig, and at which places. */
-const DIGS: Readonly<Record<string, readonly string[]>> = {
-  dvärgar: ['mountain hall', 'cave'],
-  vättar: ['low hill', 'cave'],
+const DIGS: Readonly<Partial<Record<Way, readonly string[]>>> = {
+  hall: ['mountain hall', 'cave'],
+  bank: ['low hill', 'cave'],
 };
 
 /** Life under the ground: who digs and where, how deep, who lives over it; and what the caves were for. */
@@ -580,14 +572,15 @@ function checkUnder(record: HistoryRecord, say: (text: string) => void): void {
     const last = s.states[s.states.length - 1].state;
     if (s.under !== UNDER.has(s.kind)) say(`${at} is on a ${s.kind} and ${s.under ? '' : 'not '}under it`); // prettier-ignore
     // Neither dvärgar nor vättar build a village of their own in the open, and nobody else digs one.
-    if (s.under !== people in DIGS || (s.under && !DIGS[people].includes(s.kind)))
+    if (s.under !== wayOf(people) in DIGS || (s.under && !DIGS[wayOf(people)]!.includes(s.kind)))
       say(`${at} was built by ${people} on a ${s.kind}`);
     if (s.under !== s.levels > 0 || s.under !== s.depth > 0)
       say(`${at} has ${s.levels} levels down to ${s.depth} m`);
     const count = s.people[s.people.length - 1]?.people ?? 0;
     if (s.above < 0 || s.above > count) say(`${at} has ${s.above} over it of ${count}`);
     if (s.above > 0 && (!s.under || last === 'ruined')) say(`${at} has people over it`);
-    const floor = s.kind === 'low hill' || people === 'vättar' ? 1 + 3 * s.levels : 11 * s.levels;
+    const floor =
+      s.kind === 'low hill' || wayOf(people) === 'bank' ? 1 + 3 * s.levels : 11 * s.levels;
     if (s.under && s.depth !== floor) say(`${at} has ${s.levels} levels in ${s.depth} m`);
     s.digs.forEach((d, k) => {
       if (k > 0 && (d.levels <= s.digs[k - 1].levels || d.year < s.digs[k - 1].year))
@@ -615,7 +608,7 @@ function checkUnder(record: HistoryRecord, say: (text: string) => void): void {
     const sum = housed.get(s.region)!;
     const count = s.people[s.people.length - 1].people;
     const { people } = cultures[s.culture];
-    sum[people === 'dvärgar' ? 1 : people === 'vättar' ? 2 : 0] += count;
+    sum[wayOf(people) === 'hall' ? 1 : wayOf(people) === 'bank' ? 2 : 0] += count;
     if (s.under) sum[3] += count - s.above;
   }
   for (let r = 0; r < n; r++) {
@@ -628,7 +621,7 @@ function checkUnder(record: HistoryRecord, say: (text: string) => void): void {
     if (regions.sampleYears[last] !== record.endYear) continue;
     const all = regions.people[last * n + r];
     const way = (x: number): number =>
-      cultures[x].people === 'dvärgar' ? 1 : cultures[x].people === 'vättar' ? 2 : 0;
+      wayOf(cultures[x].people) === 'hall' ? 1 : wayOf(cultures[x].people) === 'bank' ? 2 : 0;
     const share = [0, 0, 0];
     if (c >= 0) share[way(c)] += 1 - less;
     if (less > 0) share[way(m)] += less;
@@ -670,7 +663,7 @@ function checkBelow(record: HistoryRecord, say: (text: string) => void): void {
       if (owner[r] >= 0 || faith[r] >= 0) say(`region ${r} has a lord below and nobody there`);
       continue;
     }
-    if (!(cultures[culture[r]].people in DIGS)) say(`region ${r} has ${cultures[culture[r]].people} beneath it`); // prettier-ignore
+    if (!(wayOf(cultures[culture[r]].people) in DIGS)) say(`region ${r} has ${cultures[culture[r]].people} beneath it`); // prettier-ignore
     if (![above[r], regions.minority[r]].includes(culture[r]))
       say(`region ${r} has culture ${culture[r]} beneath it, which does not live there`);
   }
@@ -678,7 +671,7 @@ function checkBelow(record: HistoryRecord, say: (text: string) => void): void {
     const at = `tenancy ${i}`;
     const realm = realms[t.realm];
     if (t.id !== i) say(`${at} has id ${t.id}`);
-    if (!(cultures[t.culture].people in DIGS)) say(`${at} is of people who do not dig`);
+    if (!(wayOf(cultures[t.culture].people) in DIGS)) say(`${at} is of people who do not dig`);
     if (cultures[realm.culture].people === cultures[t.culture].people)
       say(`${at} is with a lord of their own kind`);
     const [a, b] = [events[t.event], events[t.end]];
@@ -705,7 +698,7 @@ function checkHalls(record: HistoryRecord, say: (text: string) => void): void {
   for (const h of record.halls) {
     const s = settlements[h.settlement];
     const at = `hall ${h.settlement}`;
-    if (!s.under || cultures[s.culture].people !== 'dvärgar') say(`${at} is no hall`);
+    if (!s.under || wayOf(cultures[s.culture].people) !== 'hall') say(`${at} is no hall`);
     h.floors.forEach((f, k) => {
       dated(at, `floor ${f.level} ${f.state}`, f);
       if (f.level < 1 || f.level > s.levels) say(`${at} has no floor ${f.level}`);

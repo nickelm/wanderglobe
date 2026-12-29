@@ -10,7 +10,7 @@ import { parseKit } from './kitGlb';
 import type { Kit } from './kitGlb';
 
 /** The kits the package ships. */
-export const KIT_IDS = ['medieval-north', 'earthen-courts'] as const;
+export const KIT_IDS = ['medieval-north', 'earthen-courts', 'raised-timber'] as const;
 
 /** The URL of a kit's GLB, or null for a kit the package does not have. */
 export function kitUrl(id: string): URL | null {
@@ -24,6 +24,11 @@ export function kitUrl(id: string): URL | null {
     return (
       assetUrl('assets/kits/earthen-courts.glb') ??
       new URL('../../../../assets/kits/earthen-courts.glb', import.meta.url)
+    );
+  if (id === 'raised-timber')
+    return (
+      assetUrl('assets/kits/raised-timber.glb') ??
+      new URL('../../../../assets/kits/raised-timber.glb', import.meta.url)
     );
   return null;
 }

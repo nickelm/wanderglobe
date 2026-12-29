@@ -7,6 +7,11 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { KitStage, readKit, roll, stageStreet, stageTown } from '../../tools/grownKit.scene';
+import { growSettlement } from '../../src/world/settlements/grown';
+import { patchHeight } from '../../src/world/settlements/grown/groundPatch';
+import { PACKS } from '../../src/world/settlements/grown/packs';
+import type { GrownPlan } from '../../src/world/settlements/grown/types';
+import { place, plain } from '../grownSites';
 import { testGpu } from './device';
 import { headlessRenderer } from './renderer';
 import type { HeadlessRenderer } from './renderer';
@@ -179,6 +184,31 @@ describe.skipIf(!gpu)('a grown town on the GPU', () => {
     expect(differs(0, W, await frame())).toBeLessThan(0.01);
   }, 300_000);
 
+  it('draws houses on posts with their own surface, made when they first come (WP-2.212)', async () => {
+    const { layer } = stage;
+    const found = readKit('raised-timber');
+    if (!found) return;
+    const material = (name: string) => {
+      let n = 0;
+      layer.group.traverse((o) => {
+        if ((o as { material?: { name?: string } }).material?.name === name) n++;
+      });
+      return n;
+    };
+    expect(material('kitDampShell')).toBe(0);
+    layer.setKit(found.kit, found.manifest);
+    layer.setPlan(1, stage.beside(), stageStreet('raised-timber'), roll);
+    stage.setSun(42, 215);
+    stage.look([-96, -190, 5], [-20, -197, 3], 62);
+    const px = await frame();
+    expect(material('kitDampShell')).toBeGreaterThan(0);
+    // Neither black nor blown out.
+    const mean = px.reduce((sum, [r, g, b]) => sum + (r! + g! + b!) / 3, 0) / px.length;
+    expect(mean).toBeGreaterThan(40);
+    expect(mean).toBeLessThan(215);
+    layer.removePlan(1);
+  }, 300_000);
+
   it('gives everything back when the plan goes', () => {
     const before = stage.layer.stats.cells;
     expect(before).toBeGreaterThan(0);
@@ -193,6 +223,47 @@ describe.skipIf(!gpu)('a grown town on the GPU', () => {
     });
     expect(stage.layer.covers(0)).toBe(false);
   });
+
+  it('draws a border village’s neighbors’ houses from their own kit (WP-2.211)', () => {
+    const { layer } = stage;
+    const site = place('border', 300, plain());
+    const grow = (share: number) =>
+      growSettlement(
+        { ...site.input, guests: { pack: 'earthen-courts', share, toward: [1, 0] } },
+        site.patch,
+        11,
+        PACKS['medieval-north']!,
+      );
+    const found = readKit('earthen-courts');
+    if (found) layer.setKit(found.kit, found.manifest);
+    const ground = (x: number, y: number) => patchHeight(site.patch, x, y);
+    const draw = (plan: GrownPlan) => {
+      stage.look([-90, -60, 30], [0, 0, 24], 60);
+      layer.setPlan(0, stage.frame, plan, ground);
+      stage.settle();
+      stage.updateLayer();
+      expect(layer.covers(0)).toBe(true);
+      return { ...layer.stats };
+    };
+    const alone = draw(grow(0));
+    layer.removePlan(0);
+    const plan = grow(0.5);
+    const mixed = draw(plan);
+    // More pools, for the second kit's parts and materials, and no more than that.
+    expect(mixed.draws).toBeGreaterThan(alone.draws);
+    expect(mixed.draws).toBeLessThan(alone.draws * 2.5);
+    // A neighbor's house that burns is built again, and only what holds it.
+    const theirs = plan.grown.houses.findIndex((h) => h.pack && h.state === 'sound');
+    expect(theirs).toBeGreaterThanOrEqual(0);
+    layer.setRuin(0, theirs, 'burnt');
+    layer.buildBudgetMs = 0;
+    stage.updateLayer();
+    expect(layer.stats.pending).toBeGreaterThan(0);
+    expect(layer.stats.pending).toBeLessThanOrEqual(3);
+    layer.removePlan(0);
+    stage.updateLayer();
+    expect(layer.stats).toMatchObject({ cells: 0, triangles: 0, instances: 0, smokes: 0 });
+  }, 120_000);
 
   it('smokes as soon as a plan comes, though the eye stands still', () => {
     street();

@@ -179,3 +179,38 @@ describe('the middle of a place', () => {
     for (const p of plan.grown.props) expect(p.part).toMatch(/^(tree|plant):/);
   });
 });
+
+describe('a laid road that leaves the plan’s street by a few meters', () => {
+  // Wider than the street and beside it, as the simplified line and the wear of carts leave it.
+  const line: number[] = [];
+  for (let x = -900; x <= 900; x += 12) line.push(x, 3 * Math.sin(x / 40));
+  const more = {
+    arterials: [{ points: [-900, 0, 0, 0, 900, 0], roadClass: 0 }],
+    laid: [{ points: line, half: 4 }],
+  };
+  const grow = (laid: boolean): GrownPlan => {
+    const { input, patch } = place('road', 1500, plain(), laid ? more : { ...more, laid: [] });
+    return growSettlement(input, patch, SEED, NORTH);
+  };
+  const off = (p: Prop): number => {
+    let d = Infinity;
+    for (let i = 0; i + 3 < line.length; i += 2)
+      d = Math.min(d, segDist(p.x, p.y, line[i]!, line[i + 1]!, line[i + 2]!, line[i + 3]!).d);
+    return d;
+  };
+  const stands = (p: Prop): boolean => p.part.startsWith('tree:') || p.part === 'lantern-post';
+
+  it('has no tree and no lantern on its paving, and keeps its avenue', () => {
+    const [before, after] = [grow(false), grow(true)].map((p) => p.grown.props.filter(stands));
+    expect(before!.filter((p) => off(p) < 4).length).toBeGreaterThan(5);
+    expect(after!.filter((p) => off(p) < 4)).toEqual([]);
+    const along = (l: Prop[]) => l.filter((p) => off(p) < 9).length;
+    expect(along(after!)).toBeGreaterThan(0.8 * along(before!));
+  });
+
+  it('moves no house and no street', () => {
+    const [a, b] = [grow(false), grow(true)];
+    expect(b.grown.houses).toEqual(a.grown.houses);
+    expect(b.streets).toEqual(a.streets);
+  });
+});

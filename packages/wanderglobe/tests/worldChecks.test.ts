@@ -4,7 +4,15 @@ import { STRUCTURE } from '../src/world/networks/alignment';
 import { ALIGNMENT_VERSION } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
 import { CLASS_KEYS, NETWORK } from '../src/world/networks/link';
-import { checkLines, recordChecks, tunnelSteep } from '../src/world/networks/worldChecks';
+import {
+  checkLines,
+  editsChecks,
+  editsChecksBeside,
+  recordChecks,
+  tunnelSteep,
+} from '../src/world/networks/worldChecks';
+import { RIVER_SEGMENT_FIELDS } from '../src/world/riverIndex';
+import type { TerrainEdits } from '../src/world/edits/terrainEdits';
 
 const R = 6_371_000;
 
@@ -74,5 +82,41 @@ describe('the build’s cheap checks (WP-2.99)', () => {
     const lines = checkLines(rows);
     expect(lines[0]).toMatch(/^Checks: 0 of 3 pass/);
     expect(lines.filter((l) => l.includes('FAIL'))).toHaveLength(3);
+  });
+
+  it('finds the same beside a page in use as in one go, and stops when told', async () => {
+    // A river of 3,000 pieces along the equator, whose bed something raises now and then.
+    const n = 3000;
+    const data = new Float64Array(n * RIVER_SEGMENT_FIELDS);
+    for (let i = 0; i < n; i++) {
+      const [a, b] = [(i * 40) / R, ((i + 1) * 40) / R];
+      data.set(
+        [Math.sin(a), 0, Math.cos(a), Math.sin(b), 0, Math.cos(b), 30, 30, 5, 5, 4, 4],
+        i * RIVER_SEGMENT_FIELDS,
+      );
+    }
+    const input = {
+      alignments: record([0, 0.4], [STRUCTURE.Corridor, STRUCTURE.Corridor]),
+      edits: {
+        radius: R,
+        tileLists: () => [],
+        carved: (_: unknown, h: number) => h,
+        apply: (d: { x: number }, h: number) => h + (Math.floor(d.x * 1e5) % 7 === 0 ? 0.5 : 0),
+      } as unknown as TerrainEdits,
+      channels: { count: n, data, fields: RIVER_SEGMENT_FIELDS },
+      base: () => 20,
+      deform: null,
+    };
+    const rows = editsChecks(input).map((r) => ({ ...r, ms: 0 }));
+    expect(rows.map((r) => r.check)).toEqual(['channels', 'cover', 'folding']);
+    expect(rows[0]!.pass).toBe(false);
+    let turns = 0;
+    const count = setInterval(() => turns++, 5);
+    const beside = await editsChecksBeside(input, () => false);
+    clearInterval(count);
+    expect(beside!.map((r) => ({ ...r, ms: 0 }))).toEqual(rows);
+    // The page had its turns in between.
+    expect(turns).toBeGreaterThan(1);
+    expect(await editsChecksBeside(input, () => true)).toBeNull();
   });
 });

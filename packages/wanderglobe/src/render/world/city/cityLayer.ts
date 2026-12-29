@@ -73,7 +73,11 @@ import { canopySeed } from '../../../world/canopy';
 import { globalMapSampler } from '../../../world/edits/samplers';
 import type { RiverSegments } from '../../../world/riverIndex';
 import { SettlementFrame } from '../../../world/settlements/frame';
-import { settlementInput, settlementWorld } from '../../../world/settlements/fromGraph';
+import {
+  settlementInput,
+  settlementReach,
+  settlementWorld,
+} from '../../../world/settlements/fromGraph';
 import type { SettlementWorld } from '../../../world/settlements/fromGraph';
 import { nearWater, shoreKeys, shoreWater } from '../../../world/settlements/shore';
 import type { Freeboard, ShoreTile } from '../../../world/settlements/shore';
@@ -85,7 +89,8 @@ import { groundContext, groundOperators } from '../../../world/settlements/grown
 import { DRESS_KINDS, PLANT_FIELDS } from '../../../world/settlements/grown/dressing';
 import type { PlantedCover } from '../../../world/placement/cover';
 import { kitOf, packFor, PACKS } from '../../../world/settlements/grown/packs';
-import { EARTHEN_BY_DEFAULT, earthenAt } from '../../../world/settlements/grown/dryLands';
+import { regionPacks } from '../../../world/settlements/regionPacks';
+import { EARTHEN_BY_DEFAULT } from '../../../world/settlements/grown/dryLands';
 import type { GroundPatch, SettlementPast } from '../../../world/settlements/grown/types';
 import { pointInPoly, segDist } from '../../../world/settlements/geom';
 import type { SettlementInput, SiteAnchor } from '../../../world/settlements/types';
@@ -121,6 +126,7 @@ import type { GrownLayer } from './grownLayer';
 import { GROWN_RANGES } from './kitCells';
 import { bounceOn, fillOn } from './kitMaterial';
 import { mudOf } from './mud';
+import { RoadsNear } from './roadsNear';
 import { SitePatchSampler } from './sitePatch';
 import { castShadows } from '../lighting/objectShadow';
 import { workerFromBase } from '../../../core/assets';
@@ -162,7 +168,7 @@ export interface CityWorld {
   highWater?: (i: number) => number;
   /** Biome of settlement i (from the coarse world's map at its cell). */
   biomeOf: (i: number) => number;
-  /** Its moisture there (0..1), which says whether grassland is dry land (`earthenAt`). */
+  /** Its moisture there (0..1), which says whether grassland is dry land (`dryLand`). */
   moistureOf?: (i: number) => number;
   rivers: RiverSegments | null;
   /** The small streams near a place (`SettlementWorld.brooks`), where the world has them. */
@@ -378,6 +384,16 @@ export function recordsOf(
       : -1);
 }
 
+/** The inputs kept (`CityLayer.inputOf`): the settlement asked for near the eye, the map's, and a few. */
+const INPUTS_KEPT = 4;
+/** How far past a settlement's built-up ground its terraces and banks may still move the ground (m). */
+const GROUND_EDGE = 300;
+
+/** How far a plan's built-up ground reaches from its middle (m). */
+const ownReach = (p: PackedPlan): number =>
+  MASK_CELL *
+  Math.hypot(Math.max(-p.maskX0, p.maskX0 + p.maskNx), Math.max(-p.maskY0, p.maskY0 + p.maskNy));
+
 /** Where a world's hamlets have their ground's records (P-065): after its lights. */
 export const hamletRecords = (infra: {
   lights: Float32Array;
@@ -414,7 +430,7 @@ export class CityLayer {
   citiesAhead = true;
   plannerRest = Infinity;
   private readonly patches: SitePatchSampler;
-  /** Whether the dry lands' settlements stand in the earthen pack (`earthenAt`). Set before the world. */
+  /** Whether settlements stand in their style regions' packs (`regionPacks`). Set before the world. */
   earthen = EARTHEN_BY_DEFAULT;
   /** The world view's shared build budget (WP-2.12a); null: one of its own, `buildBudgetMs`. */
   builds: BuildScheduler | null = null;
@@ -480,6 +496,8 @@ export class CityLayer {
     this.world = world;
     this.planner = null;
     this.patches.cancel();
+    this.inputs.clear();
+    this.roadsNear = null;
     this.sw = null;
     if (!world) return;
     const height = globalMapSampler(world.height, world.n);
@@ -533,6 +551,8 @@ export class CityLayer {
   /** Sends the next prefetch when the planner is idle. */
   pump(): void {
     if (!this.planner || !this.sw || this.planner.inFlight > 0) return;
+    // Behind a walk the map's cities wait for the ground round the walker.
+    if (this.resting) return;
     while (this.prefetchQueue.length) {
       const i = this.prefetchQueue.shift()!;
       if (this.plans.has(i) || this.delivered.has(i)) continue;
@@ -556,13 +576,35 @@ export class CityLayer {
     }
   }
 
-  /** What settlement `i` is planned from. */
+  /**
+   * What settlement `i` is planned from: asked every frame while its ground is read, and tens of
+   * milliseconds to make, so the last few are kept.
+   */
   private inputOf(i: number): SettlementInput {
-    const input = settlementInput(this.sw!, i, this.world!.anchorsOf?.(i) ?? []);
-    const { biomeOf, moistureOf } = this.world!;
-    const dry =
-      this.earthen && !input.piles && earthenAt(input.style, biomeOf(i), moistureOf?.(i) ?? 1);
-    return dry ? { ...input, pack: 'earthen-courts' } : input;
+    let input = this.inputs.get(i);
+    if (!input) {
+      if (this.inputs.size >= INPUTS_KEPT) this.inputs.delete(this.inputs.keys().next().value!);
+      this.inputs.set(i, (input = this.makeInput(i)));
+    }
+    return input;
+  }
+  private readonly inputs = new Map<number, SettlementInput>();
+  private roadsNear: RoadsNear | null = null;
+
+  /** The world's facts with the roads alone that can come to settlement `i`. */
+  private factsFor(i: number): SettlementWorld {
+    const sw = this.sw!;
+    this.roadsNear ??= new RoadsNear(sw.roads);
+    const p = sw.graph.settlements.points;
+    const at = new Vec3d(p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!);
+    return { ...sw, roads: this.roadsNear.within(at, settlementReach(sw, i) / sw.radius) };
+  }
+
+  private makeInput(i: number): SettlementInput {
+    const input = settlementInput(this.factsFor(i), i, this.world!.anchorsOf?.(i) ?? []);
+    if (!this.earthen) return input;
+    const { graph, biomeOf, moistureOf } = this.world!;
+    return { ...input, ...regionPacks(graph, biomeOf, (k) => moistureOf?.(k) ?? 1).of(i) };
   }
 
   /** Whether a settlement is grown (P-065) or laid out in wards. */
@@ -579,7 +621,9 @@ export class CityLayer {
     if (this.grows(input)) {
       const pack = packFor(input)!;
       // A kit is loaded with the first settlement that needs it.
-      if (pack.kit) void this.grown!.useKit(pack.kit, kitOf(pack));
+      const guests = input.guests && PACKS[input.guests.pack];
+      for (const p of guests ? [pack, guests] : [pack])
+        if (p.kit) void this.grown!.useKit(p.kit, kitOf(p));
       patch = this.patches.sample(input, budgetMs, priority, this.world!.highWater?.(i));
       if (!patch) return false;
     } else {
@@ -609,7 +653,9 @@ export class CityLayer {
     const sw = this.sw!;
     this.plans.set(i, this.emptyState(i, dry.center));
     const send = (shore: ShoreTile[] | null): void => {
-      const input = shore ? settlementInput(sw, i, dry.anchors, shoreWater(shore)) : dry;
+      const input = shore
+        ? settlementInput(this.factsFor(i), i, dry.anchors, shoreWater(shore))
+        : dry;
       const { ground: _g, ...rest } = input;
       planner.send({ type: 'plan', id: this.nextId++, input: rest, shore });
     };
@@ -892,14 +938,38 @@ export class CityLayer {
     p.dusted = found !== null;
     this.grown?.setDust(p.index, p.dust.seen);
     if (p.slot >= 0) this.terrain.cityGround?.setDust(p.slot, p.dust.ground);
-    this.onDust?.();
+    this.onDust?.(center, ownReach(p.plan));
   }
 
-  /** Called when a plan's dust is found (the scene plants its stones anew, in that tone). */
-  onDust: (() => void) | null = null;
+  /**
+   * Called when the dust is found of the plan round `center`, whose own things stand within `reach`
+   * m (the scene plants its stones anew, in that tone).
+   */
+  onDust: ((center: Vec3d, reach: number) => void) | null = null;
 
-  /** Called when a plan arrives near the camera (the scene rebuilds the trees there). */
-  onNearPlan: (() => void) | null = null;
+  /**
+   * Called when a plan arrives near the camera: the scene places anew what grows within `reach` m
+   * of its middle, and where the ground's operators from `since` on reach.
+   */
+  onNearPlan: ((center: Vec3d, reach: number, since: number) => void) | null = null;
+
+  /**
+   * Whether every settlement whose ground may come within `reach` m of `d` has its plan: until then
+   * the ground there can still change.
+   */
+  plannedNear(d: Readonly<Vec3d>, reach: number): boolean {
+    if (!this.enabled || !this.world || !this.planner) return true;
+    const R = this.world.radius;
+    const p = this.points;
+    for (let i = 0; i < this.reach.length; i++) {
+      if (this.plans.get(i)?.plan) continue;
+      const dot = d.x * p[i * 3]! + d.y * p[i * 3 + 1]! + d.z * p[i * 3 + 2]!;
+      const off = Math.acos(Math.min(1, dot)) * R;
+      if (off < Math.min(this.planRange(i), reach + this.reach[i]! - 2000 + GROUND_EDGE))
+        return false;
+    }
+    return true;
+  }
 
   /** The packed plan of settlement i, if built (colliders, places, landmarks). */
   plan(i: number): PackedPlan | null {
@@ -917,13 +987,7 @@ export class CityLayer {
     for (const p of this.plans.values()) {
       const { cx, cy, cz } = p.frame;
       // The plan's own bounds, or the most its people take up before it is laid out.
-      const own = p.plan
-        ? MASK_CELL *
-          Math.hypot(
-            Math.max(-p.plan.maskX0, p.plan.maskX0 + p.plan.maskNx),
-            Math.max(-p.plan.maskY0, p.plan.maskY0 + p.plan.maskNy),
-          )
-        : this.reach[p.index]! - 2000;
+      const own = p.plan ? ownReach(p.plan) : this.reach[p.index]! - 2000;
       const center = new Vec3d(cx, cy, cz);
       if (center.distanceTo(d) * R > reach + own) continue;
       out.push({ center, reach: own, plan: p.plan });
@@ -1004,6 +1068,7 @@ export class CityLayer {
 
   private attachPlan(p: PlanState, plan: PackedPlan): void {
     p.plan = plan;
+    const since = this.terrain.edits?.stack.operatorCount ?? 0;
     this.layGround(p, plan);
     if (
       this.lastEye &&
@@ -1012,7 +1077,7 @@ export class CityLayer {
         .normalize()
         .dot(new Vec3d(...plan.center)) > Math.cos(15_000 / this.world!.radius)
     )
-      this.onNearPlan?.();
+      this.onNearPlan?.(new Vec3d(...plan.center), ownReach(plan) + GROUND_EDGE, since);
     if (!this.delivered.has(p.index)) {
       this.delivered.add(p.index);
       this.onPlan?.(p.index, plan);
@@ -1140,6 +1205,10 @@ export class CityLayer {
 
   /** Settlements near the eye wait for the ground they grow on. */
   private wanting = false;
+  /** Whether the map's cities wait (`prefetch`): the scene says so while its ground is not all there. */
+  resting = false;
+  /** The time a frame may read a settlement's ground (ms). */
+  patchBudgetMs = 3;
 
   /** Builds and places the settlements around `eye`. */
   private lastEye: Vec3d | null = null;
@@ -1198,7 +1267,7 @@ export class CityLayer {
         // One settlement's ground is read at a time, the nearest first.
         if (this.wanting) continue;
         const input = this.inputOf(i);
-        if (!this.request(i, input, this.planner.async ? 3 : 200, 1e5)) {
+        if (!this.request(i, input, this.planner.async ? this.patchBudgetMs : 200, 1e5)) {
           this.wanting = true;
           continue;
         }

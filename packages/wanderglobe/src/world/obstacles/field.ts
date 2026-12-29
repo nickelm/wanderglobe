@@ -86,6 +86,9 @@ interface Entry {
   mark: number;
 }
 
+/** The version of records that hold until they are built again (`renew`). */
+const OLD = {};
+
 interface Part {
   version: unknown;
   entries: Entry[];
@@ -134,7 +137,8 @@ export class ObstacleField implements BodyObstacles, RayObstacles {
   readonly stats = { blocks: 0, solids: 0, pending: 0 };
   private readonly sources: readonly ObstacleSource[];
   private readonly reach: number;
-  private readonly perFrame: number;
+  /** Sources built per frame; a host raises it while nothing is seen (`WorldScene.hurry`). */
+  perFrame: number;
   private readonly blocks = new Map<number, Block>();
   private readonly cells = new Map<number, Entry[]>();
   private readonly follows = new Map<FollowedBody, Follow>();
@@ -181,11 +185,16 @@ export class ObstacleField implements BodyObstacles, RayObstacles {
     this.work(Infinity);
   }
 
+  /** Whether any body is followed: without one there are no records. */
+  get following(): boolean {
+    return this.follows.size > 0;
+  }
+
   /** Whether the records round `d` are all in. */
   ready(d: Readonly<Vec3d>): boolean {
     for (const k of this.keysRound(d)) {
       const b = this.blocks.get(blockId(k));
-      if (!b || b.parts.some((p) => p === null)) return false;
+      if (!b || b.parts.some((p) => p === null || p.version === OLD)) return false;
     }
     return true;
   }
@@ -199,6 +208,18 @@ export class ObstacleField implements BodyObstacles, RayObstacles {
       f.blocks = [];
     }
     this.stats.blocks = this.stats.solids = this.stats.pending = 0;
+  }
+
+  /**
+   * The ground under the blocks `changed` names is another: their records are built again and stand
+   * as they are until then, so a body on a stair keeps it. The rest stays.
+   */
+  renew(changed: (block: TileKey) => boolean): void {
+    for (const b of this.blocks.values()) {
+      if (!changed(b.key)) continue;
+      for (const p of b.parts) if (p) p.version = OLD;
+      b.checked = -Infinity;
+    }
   }
 
   /** Calls `fn` for each solid that reaches within `reach` m of `d` in plan. */

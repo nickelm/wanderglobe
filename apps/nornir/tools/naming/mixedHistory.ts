@@ -7,7 +7,7 @@ import type { ConceptId, LanguageId, Name, NameType, PaletteId } from '../../src
 import { Naming } from '../../src/naming/service';
 
 const PALETTES: readonly PaletteId[] = [
-  'norse', 'finnish', 'celtic', 'slavic', 'baltic', 'mediterranean', 'anatolian', 'steppe', 'open', 'clipped',
+  'norse', 'english', 'celtic', 'finnish', 'slavic', 'baltic', 'mediterranean', 'anatolian', 'steppe', 'open', 'clipped',
 ]; // prettier-ignore
 const FACTS: readonly ConceptId[] = [
   'ford', 'river', 'hill', 'marsh', 'harbor', 'sea', 'forest', 'oak', 'pine', 'stone', 'granite', 'old',
@@ -28,7 +28,7 @@ export function mixedHistory(seed: string, count: number, years = 1200, step = 5
     naming.found({
       key: `people/${i}`,
       palette,
-      ring: i === 0 ? 0 : i < 5 ? 1 : i < 8 ? 2 : 3,
+      ring: i < 3 ? 0 : i < 6 ? 1 : i < 9 ? 2 : 3,
       year: 0,
     }),
   );

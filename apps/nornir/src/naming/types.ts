@@ -16,6 +16,7 @@ export type PaletteId =
   | 'norse'
   | 'finnish'
   | 'celtic'
+  | 'english'
   | 'slavic'
   | 'baltic'
   | 'mediterranean'
@@ -26,8 +27,8 @@ export type PaletteId =
 
 /** The rings of strangeness each palette may stand in (D-981). */
 export const PALETTES_OF_RING: readonly (readonly PaletteId[])[] = [
-  ['norse'],
-  ['finnish', 'celtic', 'slavic', 'baltic'],
+  ['norse', 'celtic', 'english'],
+  ['finnish', 'slavic', 'baltic'],
   ['mediterranean', 'anatolian', 'steppe'],
   ['open', 'clipped'],
 ];
