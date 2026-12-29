@@ -20,19 +20,19 @@ export interface Swell {
   phase: number;
 }
 
-/** 92, 82, 106, 70 and 138 m long, their crests nearly side by side: the first is the main one. */
+/** 73, 63, 86, 55 and 117 m long, their crests nearly side by side: the first is the main one. */
 export const SWELLS: readonly Swell[] = [
-  { n: [40, 20], height: 0.46, phase: 0.4 },
-  { n: [46, 20], height: 0.32, phase: 2.1 },
-  { n: [36, 14], height: 0.27, phase: 4.4 },
-  { n: [52, 27], height: 0.14, phase: 1.3 },
-  { n: [28, 10], height: 0.16, phase: 5.2 },
+  { n: [50, 25], height: 0.52, phase: 0.4 },
+  { n: [59, 27], height: 0.32, phase: 2.1 },
+  { n: [44, 18], height: 0.3, phase: 4.4 },
+  { n: [66, 34], height: 0.12, phase: 1.3 },
+  { n: [33, 12], height: 0.18, phase: 5.2 },
 ];
 export const SWELL_HEIGHT = SWELLS.reduce((a, w) => a + w.height, 0);
 
 export const SWELL = {
   /** The exponent that makes crests peaked and troughs long and flat; 1 leaves the plain waves. */
-  sharp: 1.6,
+  sharp: 2,
   /** What a full wind makes of the calm air's height, and the winds (m/s) it grows between. */
   windy: 2.5,
   wind: [3, 14] as const,
@@ -43,13 +43,21 @@ export const SWELL = {
   /** The same for the way off the shore (m): there the rows of waves take over. */
   shore: [40, 170] as const,
   /** Distances from the eye, in a wave's own lengths, over which its height gives way to shading. */
-  near: [4, 7] as const,
+  near: [5, 9] as const,
   /**
    * The brushwork hides slopes as long as these, so the light takes them for so much steeper, and
    * crests are painted lighter and troughs darker by so much at strength 1 and at most.
    */
   leans: 1.5,
   tone: [0.22, 0.5] as const,
+  /** The slope toward the eye at which a wave's side is all in its own shade. */
+  side: 0.26,
+  /** How much darker its foot is, how much less sky it mirrors, and the light through its crest. */
+  shade: 0.4,
+  dark: 0.6,
+  through: 0.6,
+  /** The share of the brush's strokes that a full swell takes. */
+  covers: 0.5,
 };
 
 const GRAVITY = 9.81;

@@ -537,7 +537,12 @@ export class WaterSurface {
       mesh,
       mirror: null,
       origin: sheet?.origin ?? null,
-      sheet: sheet && { key: sheet.key, attributes: sheet.attributes, cell: sheet.cell, origin: sheet.origin },
+      sheet: sheet && {
+        key: sheet.key,
+        attributes: sheet.attributes,
+        cell: sheet.cell,
+        origin: sheet.origin,
+      },
       reader: null,
       used: this.frame,
     });

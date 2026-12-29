@@ -628,10 +628,34 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       .toVar();
     /** Lighter on the swell's crests, darker in its troughs. */
     const swellTone = float(0).toVar();
+    /** How far a wave's side turns to the eye, and how much light comes through it by its crest. */
+    const side = float(0).toVar();
+    const clear = float(0).toVar();
+    /** What the swell leaves of the brush's strokes, which would hide its shape. */
+    const strokesLeft = float(1).toVar();
     If(swells.greaterThan(1e-3).and(footprint.lessThan(SWELL_SEEN)), () => {
       const swell = swellSlopeNode(st, clock as F, footprint as F).toVar();
-      slopes.addAssign(swell.xy.mul(swells.mul(SWELL.leans)));
-      swellTone.assign(swell.z.mul(min(swells.mul(SWELL.tone[0]), SWELL.tone[1])));
+      const lean = swell.xy.mul(swells).toVar();
+      strokesLeft.assign(float(1).sub(smoothstep(0.4, 2.2, swells).mul(SWELL.covers)));
+      slopes.assign(slopes.mul(strokesLeft).add(lean.mul(SWELL.leans)));
+      const eyeward = vec2(dot(v, dualS), dot(v, dualT)).toVar();
+      side.assign(
+        clamp(
+          dot(lean, eyeward)
+            .negate()
+            .div(max(length(eyeward), 1e-3))
+            .div(SWELL.side),
+          0,
+          1,
+        ),
+      );
+      const crest = smoothstep(-0.1, 0.8, swell.z);
+      clear.assign(side.mul(crest));
+      swellTone.assign(
+        swell.z
+          .mul(min(swells.mul(SWELL.tone[0]), SWELL.tone[1]))
+          .sub(side.mul(float(1).sub(crest)).mul(SWELL.shade)),
+      );
     });
     // The rows' own slopes. The way off the shore comes from the distance's change over the picture.
     const front = float(0.3).toVar();
@@ -765,6 +789,7 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       .mul(mix(float(1), float(0.45), smoothstep(1, 5, footprint)))
       .mul(mix(float(1), quiet, standing))
       .mul(float(1).sub(wall.mul(0.75)))
+      .mul(strokesLeft)
       .add(swellTone)
       // The foot of a front lies in its own shade.
       .sub(wall.mul(float(1).sub(smoothstep(0.3, 0.8, climbed))).mul(0.45))
@@ -775,7 +800,7 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       painted.mul(strokeTone.add(1)).add(vec3(...look.tint).mul(max(strokeTone, 0))),
       smoothstep(0.1, 0.9, depth),
     )
-      .add(vec3(...look.through).mul(face))
+      .add(vec3(...look.through).mul(max(face, clear.mul(SWELL.through))))
       .toVar() as unknown as V3;
 
     // White water: streaks along the flow, closing over a fall's face.
@@ -909,7 +934,8 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
           mix(float(1), quiet, standing),
         ),
       )
-      .mul(swellTone.add(1));
+      .mul(swellTone.add(1))
+      .mul(float(1).sub(side.mul(SWELL.dark)));
     const sun = L.sunDirection;
     const half = normalize(v.add(sun));
     const nDotL = max(dot(normal, sun), 0);
