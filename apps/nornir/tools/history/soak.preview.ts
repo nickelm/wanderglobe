@@ -210,7 +210,7 @@ function tell(runs: readonly Run[]): string {
         fine,
       ),
     ),
-    ...(['dvärgar', 'vättar'] as const).flatMap((kind) => [
+    ...(['hall', 'bank'] as const).flatMap((kind) => [
       spread(
         `Under the ground (mostly by rule), of the ${kind}`,
         all.map((s) => s.under[kind].share),
@@ -231,8 +231,8 @@ function tell(runs: readonly Run[]): string {
       flat((s) => s.levels),
     ),
     spread(
-      'Median relief where dvärgar live (m)',
-      all.map((s) => s.relief!.dvärgar),
+      'Median relief where hall peoples live (m)',
+      all.map((s) => s.relief!.hall),
       (x) => x.toFixed(1),
     ),
     spread(
@@ -290,7 +290,7 @@ function tell(runs: readonly Run[]): string {
       'Wars for a vein',
       all.map((s) => s.hallWars.vein),
     ),
-    ...(['vättar', 'dvärgar'] as const).map((kind) =>
+    ...(['bank', 'hall'] as const).map((kind) =>
       spread(
         `Of the ${kind}, those who live beneath others`,
         all.map((s) => s.below[kind]),
@@ -386,10 +386,6 @@ function tell(runs: readonly Run[]): string {
     spread(
       'Hostile pairs of factions',
       all.map((s) => s.hostilePairs),
-    ),
-    spread(
-      'Allied pairs of factions',
-      all.map((s) => s.alliedPairs),
     ),
     spread(
       'Ruins',

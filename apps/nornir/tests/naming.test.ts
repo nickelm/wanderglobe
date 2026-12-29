@@ -675,10 +675,11 @@ describe('the palettes', () => {
   it('have echoes that are no real word', () => {
     // The four the proposal gives are its own choice (`moor` is English).
     const given = new Set(['kess', 'moor', 'gar', 'ress']);
-    for (const w of Object.values(ECHOES).flatMap((x) => x.split(' '))) {
-      if (!given.has(w)) expect(morphemeRefusal(w), w).toBeNull();
+    for (const echoes of Object.values(ECHOES)) {
+      for (const w of Object.values(echoes).flatMap((x) => x.split(' ')))
+        if (!given.has(w)) expect(morphemeRefusal(w), w).toBeNull();
+      expect(Object.keys(echoes).length).toBeGreaterThanOrEqual(30);
     }
-    expect(Object.keys(ECHOES).length).toBeGreaterThanOrEqual(30);
   });
   it('have an English word for every concept', () => {
     for (const id of CONCEPT_IDS) {

@@ -8,8 +8,10 @@ import { closeRoads } from './deepRoads';
 import { barred, digsOn, freedBy, hallAgain, hasDark, isDeep, light, walledUp } from './halls';
 import { PALETTES_OF_RING } from '../../naming/types';
 import { clamp01, lerp, ramp } from '../maths';
-import { PEOPLES } from '../record/types';
-import type { Cause, PeopleKind, Settlement } from '../record/types';
+import { kindsOf, PALETTE_OF, wayOf } from '../record/kinds';
+import type { Base, Cause, PeopleKind, Settlement, Way } from '../record/types';
+import { findCradles } from './cradles';
+import type { Cradles } from './cradles';
 import { sizeOf } from '../record/timeline';
 import { counted, thousands } from '../chronicle/prose';
 import {
@@ -34,13 +36,20 @@ import type { LiveCulture, LiveSettlement, Sim } from './state';
 import { DWELLS, outside, roomsOf, UNDER_TUNING } from './under';
 
 export const PEOPLE_TUNING = {
-  cultures: [8, 12],
-  families: [3, 5],
+  /** Homelands a realm has at least, and peoples of neutral lands. */
+  least: 5,
+  /** How gladly people settle in another realm's cradle, against their own, and learn a stranger's speech in theirs. */
+  foreign: 0.12,
+  keeps: 0.2,
+  /** And how fast one kind of people takes the ways of another, against its own kind's. */
+  unlike: 0.35,
+  neutral: [2, 3],
+  /** The share of its cradle that the land round a first home feeds, at least. */
+  room: 0.12,
   /** Least travel cost between two homelands (km). */
   apart: 230,
-  /** On a small land they come nearer than that, down to this, until there is one for so many regions. */
+  /** On a small land they come nearer than that, down to this. */
   close: 45,
-  peopleOf: 20,
   /** Growth a tick on empty land, and dying a tick where the land is overfull. */
   growth: 0.065,
   dying: 0.3,
@@ -89,10 +98,11 @@ const RING_SHARES = [0.3, 0.6, 0.85, 1];
 
 export interface Homes {
   seat: number;
+  cradles: Cradles;
   ring: Uint8Array;
 }
 
-/** The home seat: the coldest temperate, well-peopled region of the largest landmass (D-981). */
+/** The home seat: the coldest temperate, well-peopled region of the largest landmass (D-981); and the cradles. */
 export function findHome(sim: Sim): Homes {
   const { land, ground } = sim;
   const s = land.s.regions;
@@ -114,7 +124,9 @@ export function findHome(sim: Sim): Homes {
     if (seat >= 0) break;
   }
   if (seat < 0) seat = ground.capacity.indexOf(Math.max(...ground.capacity));
-  const cost = ground.reach([seat]);
+  const cradles = findCradles(sim, seat);
+  // Strangeness grows with the way from the nearest of the three.
+  const cost = ground.reach([seat, ...cradles.of.map((c) => c.heart)]);
   const order = Array.from({ length: land.count }, (_, i) => i).sort(
     (a, b) => cost[a] - cost[b] || a - b,
   );
@@ -126,132 +138,154 @@ export function findHome(sim: Sim): Homes {
     ring[i] = RING_SHARES.findIndex((x) => sum <= x * total);
     sum += ground.capacity[i];
   }
-  return { seat, ring };
+  return { seat, cradles, ring };
 }
 
 /** Travel cost between two homelands, against the common one, where one of them is under the ground. */
 const BENEATH = 0.4;
 
 /**
- * The founding peoples: homelands apart, in families of neighbors, each with a daughter tongue. The
- * first is of människor (D-981); then each other kind has one where there is land for it, so that
- * every history has all five, a land that suits it; the rest are drawn, with their kinds.
+ * The founding peoples (P-073). Each realm's country gets a few homelands: one of its farmers in its
+ * heart, then one for each other kind it has where there is land for it, in one family of languages
+ * of the realm's own sound. Neutral lands get peoples of their own, each with a language like no other.
  */
 export function foundPeoples(sim: Sim, homes: Homes): void {
   const { land, ground, under } = sim;
+  const T = PEOPLE_TUNING;
   const r = sim.rng('peoples');
-  const kindly = sim.rng('kinds');
-  const [least, most] = PEOPLE_TUNING.cultures;
-  const wanted = least + r.int(most - least + 1);
-  const homelands = [homes.seat];
-  const kinds: PeopleKind[] = ['människor'];
-  let near = ground.reach([homes.seat]);
-  const enough = Math.min(least, 1 + Math.floor(land.count / PEOPLE_TUNING.peopleOf));
+  const { cradles } = homes;
+  sim.cradle = Array.from(cradles.at, (k) => (k < 0 ? null : cradles.of[k].base));
+  const homelands: number[] = [];
+  let near: Float64Array = new Float64Array(land.count).fill(Infinity);
   const fits = Array.from({ length: land.count }, (_, i) => suits(sim, i));
-  const settleIn = (at: number, kind: PeopleKind): void => {
-    homelands.push(at);
-    kinds.push(kind);
-    near = ground.reach(homelands);
-  };
   /** What a region is worth to a people that looks for a home. */
   const worth = (i: number, kind: PeopleKind): number => {
-    const feeds = under.feeds(i, ground.capacity[i], kind);
-    return feeds < 400 || !under.suits(i, kind) ? 0 : feeds * fits[i][kind];
+    const feeds = under.feeds(i, ground.capacity[i], wayOf(kind));
+    if (feeds < 400 || !under.suits(i, kind)) return 0;
+    // Where their children can go: districts beside it, and beside those, that such a people can live in.
+    const beside = new Set(land.naturalWays[i].filter((w) => !w.bySea).map((w) => w.to));
+    for (const j of [...beside])
+      for (const w of land.naturalWays[j]) if (!w.bySea) beside.add(w.to);
+    let room = 0;
+    for (const j of beside) if (j !== i && cradles.at[j] === cradles.at[i] && under.suits(j, kind)) room++; // prettier-ignore
+    return feeds * fits[i][wayOf(kind)] ** 2 * ramp(room, 1, 9);
   };
-  const digs = (kind: PeopleKind): boolean => DWELLS[kind] !== 'above';
-
-  // The kinds with the fewest lands choose first.
-  for (const kind of ['dvärgar', 'trolls', 'alver', 'vättar'] as const) {
-    for (let apart: number = PEOPLE_TUNING.apart; ; apart *= 0.7) {
-      const gap = apart * (digs(kind) ? BENEATH : 1);
+  const settleIn = (
+    o: { home: number; people: PeopleKind; base: Base | null },
+    root: number,
+  ): void => {
+    const language = sim.names.split(root, { key: `culture/${sim.cultures.length}`, year: 0 });
+    addCulture(sim, { ...o, language, parent: -1, ring: homes.ring[o.home] });
+    homelands.push(o.home);
+    near = ground.reach(homelands);
+  };
+  const roomy = mainlands(sim, T.room);
+  /** A home for a kind among some regions, nearer to the others where there is no better; −1 for none. */
+  const homeFor = (kind: PeopleKind, inside: (i: number) => boolean): number => {
+    for (let apart: number = T.apart; apart > T.close * 0.7; apart *= 0.7) {
+      const gap = apart * (DWELLS[kind] === 'above' ? 1 : BENEATH);
       const at = draw(
         r,
-        fits.map((x, i) => (near[i] < gap ? 0 : worth(i, kind) * x[kind])),
+        fits.map((_, i) => (!inside(i) || near[i] < gap || !roomy[i] ? 0 : worth(i, kind))),
       );
-      if (at >= 0) {
-        settleIn(at, kind);
-        break;
-      }
-      if (homelands.length >= enough || apart <= PEOPLE_TUNING.close) break;
+      if (at >= 0) return at;
     }
-  }
-  let apart: number = PEOPLE_TUNING.apart;
-  while (homelands.length < wanted) {
-    const at = draw(
-      r,
-      Array.from(ground.capacity, (c, i) =>
-        near[i] < apart || c < 400 ? 0 : c * (0.4 + land.s.regions.habitability[i]),
-      ),
-    );
-    if (at < 0) {
-      if (homelands.length >= enough || apart <= PEOPLE_TUNING.close) break;
-      apart *= 0.7;
-      continue;
-    }
-    const had = (x: PeopleKind): number => kinds.filter((y) => y === x).length;
-    const weights = PEOPLES.map((x) =>
-      worth(at, x) > 0 ? fits[at][x] / (1 + (x === 'människor' ? 0.35 : 1.6) * had(x)) : 0,
-    );
-    const drawn = draw(kindly, weights);
-    settleIn(at, drawn >= 0 ? PEOPLES[drawn] : 'människor');
-  }
+    return -1;
+  };
 
-  // Families: the first homeland, then each time the one farthest from those before.
-  const [few, many] = PEOPLE_TUNING.families;
-  const families = Math.min(homelands.length, few + r.int(many - few + 1));
-  const centers = [0];
-  const fields = [ground.reach([homelands[0]])];
-  while (centers.length < families) {
-    let next = -1;
-    let far = -1;
-    homelands.forEach((h, k) => {
-      if (centers.includes(k)) return;
-      const d = Math.min(1e9, ...fields.map((f) => f[h]));
-      if (d > far) [next, far] = [k, d];
-    });
-    centers.push(next);
-    fields.push(ground.reach([homelands[next]]));
-  }
+  cradles.of.forEach(({ base, heart }, k) => {
+    const root = sim.names.found({ key: `family/${base}`, palette: PALETTE_OF[base], ring: 0, year: 0 }); // prettier-ignore
+    const kinds = kindsOf(base);
+    const inside = (i: number): boolean => cradles.at[i] === k;
+    settleIn({ home: heart, people: kinds[0], base }, root);
+    // The kinds with the fewest lands choose first.
+    const room = (kind: PeopleKind): number =>
+      fits.filter((_, i) => inside(i) && worth(i, kind) > 0).length;
+    const rest = kinds.slice(1).map((kind) => ({ kind, room: room(kind) }));
+    rest.sort((a, b) => a.room - b.room);
+    let own = 1;
+    for (const { kind } of rest) {
+      const at = homeFor(kind, inside);
+      if (at >= 0) settleIn({ home: at, people: kind, base }, root);
+      own += at >= 0 ? 1 : 0;
+    }
+    // A realm with few kinds has a second people of its farmers.
+    for (; own < T.least; own++) {
+      const at = homeFor(kinds[0], inside);
+      if (at < 0) break;
+      settleIn({ home: at, people: kinds[0], base }, root);
+    }
+  });
+
+  const [few, many] = T.neutral;
+  const wanted = few + r.int(many - few + 1);
   const taken = new Set<PaletteId>();
-  const roots = centers.map((c, k) => {
-    const ring = homes.ring[homelands[c]];
-    let pool = PALETTES_OF_RING[k === 0 ? 0 : Math.max(1, ring)].filter((p) => !taken.has(p));
-    if (pool.length === 0) pool = PALETTES_OF_RING.flat().filter((p) => !taken.has(p));
+  for (let k = 0; k < wanted; k++) {
+    const [kind] = kindsOf(null);
+    const at = homeFor(kind, (i) => cradles.at[i] < 0);
+    if (at < 0) break;
+    const ring = Math.max(1, homes.ring[at]);
+    let pool = PALETTES_OF_RING[ring].filter((p) => !taken.has(p));
+    if (pool.length === 0) pool = PALETTES_OF_RING.slice(1).flat().filter((p) => !taken.has(p)); // prettier-ignore
     const palette = r.pick(pool);
     taken.add(palette);
-    return sim.names.found({ key: `family/${k}`, palette, ring: k === 0 ? 0 : ring, year: 0 });
-  });
-
-  homelands.forEach((home, k) => {
-    let family = 0;
-    fields.forEach((f, j) => {
-      if (f[home] < fields[family][home]) family = j;
-    });
-    if (centers.includes(k)) family = centers.indexOf(k);
-    const people = kinds[k];
-    const language = sim.names.split(roots[family], { key: `culture/${k}`, year: 0 });
-    addCulture(sim, { home, people, language, parent: -1, ring: homes.ring[home] });
-  });
+    settleIn({ home: at, people: kind, base: null }, sim.names.found({ key: `family/neutral-${k}`, palette, ring, year: 0 })); // prettier-ignore
+  }
 }
 
-/** How well a land suits each kind of people. */
-function suits(sim: Sim, home: number): Record<PeopleKind, number> {
+/**
+ * The regions with room round them: those whose land, as far as one can walk within their own cradle,
+ * feeds at least some share of the cradle. A people that begins on a small island never becomes one.
+ */
+function mainlands(sim: Sim, share: number): boolean[] {
+  const { land, ground, cradle } = sim;
+  const feeds = new Map<Base | null, number>();
+  cradle.forEach((b, i) => feeds.set(b, (feeds.get(b) ?? 0) + ground.capacity[i]));
+  const out = new Array<boolean>(land.count).fill(false);
+  const seen = new Uint8Array(land.count);
+  for (let i = 0; i < land.count; i++) {
+    if (seen[i]) continue;
+    seen[i] = 1;
+    const piece = [i];
+    let sum = 0;
+    for (const x of piece) {
+      sum += ground.capacity[x];
+      for (const w of land.naturalWays[x])
+        if (!w.bySea && !seen[w.to] && cradle[w.to] === cradle[i]) {
+          seen[w.to] = 1;
+          piece.push(w.to);
+        }
+    }
+    if (sum >= share * feeds.get(cradle[i])!) for (const x of piece) out[x] = true;
+  }
+  return out;
+}
+
+/** How well a land suits each way of life. */
+function suits(sim: Sim, home: number): Record<Way, number> {
   const { land } = sim;
   const s = land.s.regions;
   const rugged = land.ruggedness(home);
   return {
-    människor: 2.5,
-    dvärgar: 0.3 + 2.5 * rugged + 2 * s.ore[home],
-    alver: 0.3 + 2 * ramp(s.forest[home], 0.35, 0.8),
+    field: 2.5,
+    hall: 0.3 + 2.5 * rugged + 2 * s.ore[home],
+    wood: 0.3 + 2 * ramp(s.forest[home], 0.35, 0.8),
     // Farmland with banks to dig under, and no mountain.
-    vättar: 0.3 + 1.6 * ramp(s.habitability[home], 0.1, 0.4) * (1 - rugged),
-    trolls: 0.3 + 1.2 * ramp(s.temperature[home], 4, -6) + 0.8 * rugged,
+    bank: 0.3 + 1.6 * ramp(s.habitability[home], 0.1, 0.4) * (1 - rugged),
+    stone: 0.3 + 1.2 * ramp(s.temperature[home], 4, -6) + 0.8 * rugged,
   };
 }
 
 function addCulture(
   sim: Sim,
-  o: { home: number; people: PeopleKind; language: number; parent: number; ring: number },
+  o: {
+    home: number;
+    people: PeopleKind;
+    base: Base | null;
+    language: number;
+    parent: number;
+    ring: number;
+  },
 ): LiveCulture {
   const id = sim.cultures.length;
   const r = sim.rng('cultures').fork(String(id));
@@ -267,6 +301,7 @@ function addCulture(
       id,
       name: 0,
       people: o.people,
+      base: o.base,
       language: o.language,
       parent: o.parent,
       born: sim.year,
@@ -311,11 +346,11 @@ function nameCulture(sim: Sim, c: LiveCulture, event: number): void {
 /** How a people came through the first dark, where the land allows it. */
 const ARRIVALS: [(sim: Sim, i: number, kind: PeopleKind) => boolean, string][] = [
   [
-    (_, __, kind) => kind === 'dvärgar',
+    (_, __, kind) => wayOf(kind) === 'hall',
     'had shut themselves in the mountain before the dark, and opened their gate again in',
   ],
   [
-    (_, __, kind) => kind === 'vättar',
+    (_, __, kind) => wayOf(kind) === 'bank',
     'had sat out the dark under the hills with their seed corn, and opened their doors again in',
   ],
   [
@@ -350,7 +385,7 @@ export function settleHomelands(sim: Sim, sundering: number): void {
   const told = ARRIVALS.map(() => 0);
   for (const c of [...sim.cultures]) {
     const home = c.rec.homeland;
-    sim.people[home] = Math.min(1500, Math.max(300, sim.carries(home, c.rec.people) * 0.9));
+    sim.people[home] = Math.min(1500, Math.max(300, sim.carries(home, wayOf(c.rec.people)) * 0.9));
     // The way least told so far, the first of them that is true of the land; those of one kind alone first.
     let way = -1;
     ARRIVALS.forEach(([fits], k) => {
@@ -431,12 +466,12 @@ export function growPeoples(sim: Sim): void {
   const arrivals: { from: number; to: number; count: number }[] = [];
   /** How many a region would feed if some of a kind came to it; none where they cannot live. */
   const roomFor = (to: number, kind: PeopleKind): number => {
-    if (!sim.under.suits(to, kind) || (kind === 'dvärgar' && barred(sim, to))) return 0;
+    if (!sim.under.suits(to, kind) || (wayOf(kind) === 'hall' && barred(sim, to))) return 0;
     const there = sim.kindIn(to);
-    if (there === undefined || there === kind) return sim.carries(to, kind);
+    if (there === undefined || wayOf(there) === wayOf(kind)) return sim.carries(to, wayOf(kind));
     // Those who are there already eat too; who digs has room beneath them.
     const now = sim.carries(to);
-    return kind === 'dvärgar' ? Math.max(now, sim.carries(to, kind)) : now;
+    return wayOf(kind) === 'hall' ? Math.max(now, sim.carries(to, 'hall')) : now;
   };
   for (let i = 0; i < n; i++) {
     const p = people[i];
@@ -452,16 +487,19 @@ export function growPeoples(sim: Sim): void {
       const room = full[i] - people[w.to] / k;
       if (room < 0.15) continue;
       const c = sim.culture[w.to];
-      const kin = c < 0 ? 1.3 : c === sim.culture[i] ? 1 : 0.35;
+      const abroad = sim.astray(w.to, sim.culture[i]) ? PEOPLE_TUNING.foreign : 1;
+      const kin = (c < 0 ? 1.3 : c === sim.culture[i] ? 1 : 0.35) * abroad;
       const v = (room * kin * Math.sqrt(k)) / (w.bySea ? w.cost * 2.5 : w.cost);
       if (v > score) [to, score, cost] = [w.to, v, w.cost];
     }
     if (to < 0) continue;
     const room = Math.min(1, full[i] - people[to] / Math.max(1, roomFor(to, kind)));
-    let count = p * T.moves * room * Math.min(1, land.step / cost);
+    // Few leave their own cradle for another's, where every hearth has other tales (P-073).
+    const few = sim.astray(to, sim.culture[i]) ? PEOPLE_TUNING.foreign : 1;
+    let count = p * T.moves * room * Math.min(1, land.step / cost) * few;
     if (people[to] <= 0) {
       // Empty land is settled by a band that sets out together, or not at all.
-      if (p < 130 || !r.chance(0.8 * room)) continue;
+      if (p < 130 || !r.chance(0.8 * room * few)) continue;
       count = Math.max(T.band, Math.min(count * 2, 200));
     }
     if (count >= 1) arrivals.push({ from: i, to, count });
@@ -485,7 +523,7 @@ function trek(sim: Sim, full: Float64Array, seaReach: number): void {
   const { people, under, ground } = sim;
   for (let i = 0; i < sim.land.count; i++) {
     if (people[i] < 4 * T.trekkers || full[i] < 0.8 || sim.shareOf(i, 'hall') < 0.5) continue;
-    if (sim.kindIn(i) !== 'dvärgar' || !r.chance(T.treks)) continue;
+    if (sim.wayIn(i) !== 'hall' || !r.chance(T.treks)) continue;
     const far = ground.reach([i], Math.min(T.trek, 120 + seaReach));
     const at = draw(
       r,
@@ -494,12 +532,11 @@ function trek(sim: Sim, full: Float64Array, seaReach: number): void {
         const there = sim.kindIn(j);
         // A mountain that has its people already, or whose folk just moved in, is not empty rock.
         if (sim.shareOf(j, 'hall') > 0.02) return 0;
-        const room =
-          sim.carries(j, 'dvärgar') - (there === undefined ? people[j] : 0.5 * people[j]);
+        const room = sim.carries(j, 'hall') - (there === undefined ? people[j] : 0.5 * people[j]);
         return room < 2 * T.trekkers ? 0 : room / (60 + d);
       }),
     );
-    if (at < 0) continue;
+    if (at < 0 || (sim.astray(at, sim.culture[i]) && !r.chance(T.foreign))) continue;
     people[i] -= T.trekkers;
     if (sim.culture[at] >= 0) {
       const culture = sim.culture[i];
@@ -585,13 +622,13 @@ function abide(sim: Sim, i: number): void {
   // The bread of a court or a port draws those whose town it comes to.
   const town = townOf(sim, i);
   let to: number = UNDER_TUNING.lodgers;
-  if (kind === 'dvärgar' || less === 'dvärgar') {
+  if (wayOf(kind) === 'hall' || wayOf(less) === 'hall') {
     // The mountain feeds the one, the fields the other.
     const above = sim.ground.capacity[i] * sim.skill;
     const under = sim.under.table[i] * sim.skill + sim.under.bread[i];
     const court = town === 'hall' ? sim.fed[i] : 0;
     const halls = (under + court + 0.1 * fields * above) / Math.max(1, under + above + sim.fed[i]);
-    to = Math.min(0.9, less === 'dvärgar' ? halls : 1 - halls);
+    to = Math.min(0.9, wayOf(less) === 'hall' ? halls : 1 - halls);
   } else if (town === DWELLS[less]) {
     to = Math.min(0.9, to + ((1 - to) * sim.fed[i]) / Math.max(1, sim.people[i], sim.fed[i]));
   }
@@ -615,7 +652,11 @@ function mingle(sim: Sim): void {
       // Faster in an open culture and near the capital, slower among the insular.
       const near = 1 - 0.6 * clamp01(sim.realms[realm].far[i] / 400);
       const yields = 1 - 0.5 * Math.max(0, sim.cultures[c].rec.traits.insularity);
-      const step = 0.018 * near * yields;
+      // A people in the cradle of its own kind holds to its speech under a stranger's rule.
+      const holds = sim.astray(i, ruling) && !sim.astray(i, c) ? PEOPLE_TUNING.keeps : 1;
+      const alike =
+        sim.cultures[ruling].rec.people === sim.cultures[c].rec.people ? 1 : PEOPLE_TUNING.unlike;
+      const step = 0.018 * near * yields * holds * alike;
       // Where others live beneath them or over them, those are the minority still.
       if (sim.minority[i] !== ruling && lodges(sim, i)) {
         if (sim.teacher[i] !== ruling) [sim.teacher[i], sim.taught[i]] = [ruling, 0];
@@ -1708,6 +1749,7 @@ function divide(sim: Sim, parent: LiveCulture, part: number[], pole: number, hom
   const c = addCulture(sim, {
     home,
     people: parent.rec.people,
+    base: parent.rec.base,
     language,
     parent: parent.rec.id,
     ring: homes.ring[home],

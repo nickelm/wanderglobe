@@ -1608,6 +1608,19 @@ const PALETTE: Record<PaletteId, string> = {
     'ZGQgZ2xhbiBnd3luIGd3ZW4gaGFmb2QgaGVuIGlzYWYgbGx3eWQgbWFlbiBtYWVzIG1hd3IgbWVsaW4gbW9lbCBt' +
     'eW55ZGQgbmFudCBuZXd5ZGQgcGFuZHkgcGlzdHlsbCBwbGFzIHB3bGwgcmhvcyByaHlkIHNhcm4gdGlyIHR5IHVj' +
     'aGFmIHdlbiB3ZXJuIHlzdHJhZCBwb3J0aCBwb2wgcm9zIGxhbiBtZW4gZ29vbiBjaHk=',
+  english:
+    'dG9uIHRvd24gaGFtIGJ1cnkgYnVyZ2ggYm9yb3VnaCBmb3JkIHdpY2sgd2ljaCBtZXJlIGxleSBsZWlnaCB3b3J0aCBj' +
+    'b21iZSBodXJzdCB0aG9ycGUgc2hpcmUgY2hlc3RlciBjYXN0ZXIgY2VzdGVyIG1vdXRoIGZpZWxkIHdvb2Qgd29sZCB3' +
+    'ZWFsZCBkZW4gZGVuZSBkZWxsIGRvd24gaGlsbCBtb3VudCBicm9vayBib3VybmUgYnVybiBiZWNrIHdlbGwgc3ByaW5n' +
+    'IGxha2UgcG9vbCBtYXJzaCBtb29yIGZlbiBoZWF0aCBob2x0IHNoYXcgZ3JvdmUgY29wc2UgY3JvZnQgY290ZSBzdG9r' +
+    'ZSBzdG93IHN0ZWFkIGJyaWRnZSBnYXRlIHN0cmVldCBjaHVyY2ggbWluc3RlciBhYmJleSBraXJrIGNyb3NzIGNhc3Rs' +
+    'ZSB0b3dlciBoYWxsIG1hbm9yIGdyYW5nZSBnYXJ0aCBsYW5kIGlzbGFuZCBpc2xlIGV5ZSBoZWFkIHBvaW50IGNsaWZm' +
+    'IGNvdmUgYmF5IGhhdmVuIHBvcnQgc3RyYW5kIHNhbmQgc3RvbmUgcm9jayByaWRnZSBlZGdlIHRvcCBwZWFrIGNyYWcg' +
+    'dG9yIHNjYXIgcGlrZSBmZWxsIGRhbGUgZ2lsbCB0YXJuIHdhdGVyIHJpdmVyIHN0cmVhbSBtaWxsIGdyZWVuIGNvbW1v' +
+    'biBwYXJrIGtpbmcgcXVlZW4gYmlzaG9wIGVhcmwgdGhhbmUga25pZ2h0IHNoZXJpZmYgcmVldmUgbG9yZCBsYWR5IHdp' +
+    'dGFuIGZ5cmQgbW9vdCBub3J0aCBzb3V0aCBlYXN0IHdlc3QgdXBwZXIgbG93ZXIgZ3JlYXQgbGl0dGxlIGxvbmcgYnJv' +
+    'YWQgaGlnaCBvbGQgbmV3IGJsYWNrIHdoaXRlIHJlZCBncmV5IGdvbGQgc2lsdmVyIGlyb24gb2FrIGFzaCBlbG0gdGhv' +
+    'cm4gYmlyY2ggd2lsbG93IGhhemVsIGFwcGxlIHdvbGYgZm94IGhhcnQgaGluZCByYXZlbiBjcm93IHN3YW4gaGF3aw==',
   slavic:
     'Z3JhZCBnb3JvZCBnb3JhIHJla2EgbW9yZSBwb2xlIGR2b3IgbW9zdCBsZXMgYm9nIGJvZ2RhbiB2b2xraHYgdmls' +
     'YSB2ZXNuYSBrb2xvdnJhdCBrbmlheiBrbmV6IHRzYXIgYm95YXIga3JlbWxpbiBzZWxvIG9zdHJvdiBqZXplcm8g' +

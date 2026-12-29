@@ -38,10 +38,10 @@ describe('the land under the ground', () => {
 
   it('feeds more dvärgar in a mountain than its slopes feed farmers', () => {
     const halls = regions.filter((i) => sim.under.suits(i, 'dvärgar'));
-    const more = halls.filter((i) => sim.carries(i, 'dvärgar') > sim.carries(i, 'människor'));
+    const more = halls.filter((i) => sim.carries(i, 'hall') > sim.carries(i, 'field'));
     expect(more.length).toBeGreaterThan(0.6 * halls.length);
     const lowland = regions.find((i) => !sim.under.suits(i, 'dvärgar') && sim.ground.capacity[i] > 2000)!; // prettier-ignore
-    expect(sim.carries(lowland, 'dvärgar')).toBeLessThan(sim.carries(lowland, 'människor'));
+    expect(sim.carries(lowland, 'hall')).toBeLessThan(sim.carries(lowland, 'field'));
   });
 
   it('digs deeper with people and years, slower in granite than in tuff', () => {
@@ -113,12 +113,12 @@ describe('peoples under the ground in a history of seed 1983', () => {
     const s = statsOf(record, snapshot);
     for (const kind of PEOPLES) expect(s.kinds[kind], kind).toBeGreaterThan(0.002);
     // Dvärgar by those counted in halls that have a name.
-    expect(s.under.dvärgar.named).toBeGreaterThan(0.7);
+    expect(s.under.hall.named).toBeGreaterThan(0.7);
     // Of the vättar most live alone beneath some farm, and how many of those are inside is a rule
     // of `peopleUnder`; a history shows only that they have dwellings all over the land.
-    expect(s.under.vättar.settlements).toBeGreaterThan(50);
+    expect(s.under.bank.settlements).toBeGreaterThan(50);
     expect(s.kinds.dvärgar).toBeLessThan(0.25);
-    expect(s.relief!.dvärgar).toBeGreaterThan(2 * s.relief!.land);
+    expect(s.relief!.hall).toBeGreaterThan(2 * s.relief!.land);
   });
 
   it('founds each people’s settlements where it lives', () => {

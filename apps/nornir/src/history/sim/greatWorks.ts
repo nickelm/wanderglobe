@@ -9,6 +9,8 @@
  * how it is lost. `sim/workSites.ts` has the sites; the changes to the land go through `sim.ground`,
  * which keeps the log of them.
  */
+import { wayOf } from '../record/kinds';
+import type { Way } from '../record/kinds';
 import { counted, thousands } from '../chronicle/prose';
 import { clamp, clamp01, lerp, ramp } from '../maths';
 import type {
@@ -58,12 +60,12 @@ export const GREAT_WORKS_TUNING = {
 } as const;
 
 /** What each kind of people would rather do: dvärgar dam and cut, trolls raise stones. */
-const LEANS: Readonly<Record<PeopleKind, Readonly<Record<WorkKind, number>>>> = {
-  människor: { canal: 1.3, dam: 1, wall: 1.2, mound: 1, causeway: 1, terraces: 1, drain: 1.2 },
-  dvärgar: { canal: 1.5, dam: 2.4, wall: 1.1, mound: 0.6, causeway: 0.6, terraces: 0.5, drain: 0.3 }, // prettier-ignore
-  alver: { canal: 0.8, dam: 0.6, wall: 0.7, mound: 0.8, causeway: 1.5, terraces: 1.6, drain: 0.7 },
-  vättar: { canal: 0.7, dam: 0.8, wall: 0.6, mound: 0.4, causeway: 0.7, terraces: 1.4, drain: 2 },
-  trolls: { canal: 0.6, dam: 0.6, wall: 1.4, mound: 2.2, causeway: 1.6, terraces: 0.6, drain: 0.5 },
+const LEANS: Readonly<Record<Way, Readonly<Record<WorkKind, number>>>> = {
+  field: { canal: 1.3, dam: 1, wall: 1.2, mound: 1, causeway: 1, terraces: 1, drain: 1.2 },
+  hall: { canal: 1.5, dam: 2.4, wall: 1.1, mound: 0.6, causeway: 0.6, terraces: 0.5, drain: 0.3 }, // prettier-ignore
+  wood: { canal: 0.8, dam: 0.6, wall: 0.7, mound: 0.8, causeway: 1.5, terraces: 1.6, drain: 0.7 },
+  bank: { canal: 0.7, dam: 0.8, wall: 0.6, mound: 0.4, causeway: 0.7, terraces: 1.4, drain: 2 },
+  stone: { canal: 0.6, dam: 0.6, wall: 1.4, mound: 2.2, causeway: 1.6, terraces: 0.6, drain: 0.5 },
 };
 /** Deaths a year among so many hands. */
 const DEATHS: Readonly<Record<WorkKind, number>> = {
@@ -195,7 +197,7 @@ export function considerWorks(sim: Sim): void {
       if (
         (plan.motive === 'lost fleet' ||
           (rested && live.wars.size === 0 && live.cohesion > 0.45)) &&
-        r.chance(T.canal * plan.want * LEANS[kindOf(sim, live)].canal) &&
+        r.chance(T.canal * plan.want * LEANS[wayOf(kindOf(sim, live))].canal) &&
         feasible(sim, live, plan, r.range(0.35, 1))
       ) {
         begin(sim, live, plan);
@@ -217,7 +219,7 @@ export function considerWorks(sim: Sim): void {
       // Often enough a ruler looks, and lets it be.
       [
         ...plans.map((p) =>
-          feasible(sim, live, p, guess) ? p.want * LEANS[kindOf(sim, live)][p.kind] : 0,
+          feasible(sim, live, p, guess) ? p.want * LEANS[wayOf(kindOf(sim, live))][p.kind] : 0,
         ),
         0.4,
       ],
@@ -372,7 +374,7 @@ function canal(sim: Sim, live: LiveRealm, n: Neck): Plan | null {
         ? ["{0}'s Canal", ruler]
         : ['the Canal of {0}', sim.settlementName(town)],
     what: `, a canal of ${km(n.length)} for ships, through the neck of land in ${place}`,
-    verb: kindOf(sim, live) === 'dvärgar' ? 'cut' : 'dig',
+    verb: wayOf(kindOf(sim, live)) === 'hall' ? 'cut' : 'dig',
     neck: n.id,
     opens,
   };
@@ -855,7 +857,7 @@ function greatness(sim: Sim, person: number): Cause | null {
 /** A great mound for a founder or a conqueror who has died, or for one who will. */
 function burial(sim: Sim, live: LiveRealm, u: number): Plan | null {
   const T = GREAT_WORKS_TUNING;
-  const lean = LEANS[kindOf(sim, live)].mound * sim.industry;
+  const lean = LEANS[wayOf(kindOf(sim, live))].mound * sim.industry;
   const { rulers } = live.rec;
   const last = rulers[rulers.length - 2];
   const has = (p: number): boolean =>
@@ -902,13 +904,13 @@ function mound(
   const people = kindOf(sim, live);
   // A people builds its great graves one way: round, or in steps.
   const stepped =
-    people !== 'trolls' && sim.rng('great works/mounds').fork(`${culture}`).chance(0.45);
+    wayOf(people) !== 'stone' && sim.rng('great works/mounds').fork(`${culture}`).chance(0.45);
   const size = Math.min(1, live.regions.length / 90);
   const height = Math.round(stepped ? lerp(22, 58, size) : lerp(18, 45, size));
   const radius = Math.round(height * (stepped ? 1.6 : 2.3));
   const region = live.capitalRegion;
   const seat = sim.settlements[live.capital].rec;
-  const what = people === 'trolls' ? 'a hill of great stones' : stepped ? 'a stepped mound' : 'a round mound'; // prettier-ignore
+  const what = wayOf(people) === 'stone' ? 'a hill of great stones' : stepped ? 'a stepped mound' : 'a round mound'; // prettier-ignore
   return {
     kind: 'mound',
     motive,
@@ -919,11 +921,12 @@ function mound(
     line: [],
     length: radius,
     height,
-    need: (3.1416 * radius * radius * height) / 3 / (stepped || people === 'trolls' ? 18 : 30),
+    need:
+      (3.1416 * radius * radius * height) / 3 / (stepped || wayOf(people) === 'stone' ? 18 : 30),
     because,
     want: 1,
     name: [
-      people === 'trolls' ? 'the Stone Hill of {0}' : stepped ? 'the Stepped Hill of {0}' : 'the Great Mound of {0}', // prettier-ignore
+      wayOf(people) === 'stone' ? 'the Stone Hill of {0}' : stepped ? 'the Stepped Hill of {0}' : 'the Great Mound of {0}', // prettier-ignore
       sim.persons[person].rec.name,
     ],
     what: `, ${what} ${height} m high near {settlement/${live.capital}}, ${motive === 'burial' ? `over the grave of {person/${person}}` : `for the day of ${sim.persons[person].rec.sex === 'f' ? 'her' : 'his'} own death`}`, // prettier-ignore

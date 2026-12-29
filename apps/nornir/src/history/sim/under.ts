@@ -7,19 +7,19 @@
  * cut. Vättar live under low hills and banks and take their share of the harvest above them.
  */
 import { clamp01, ramp } from '../maths';
-import type { PeopleKind } from '../record/types';
+import { PEOPLES, wayOf } from '../record/types';
+import type { PeopleKind, Way } from '../record/types';
 import type { Dwelling } from './land';
 import { hungry } from './halls';
 import type { Sim } from './state';
 
 /** How each people lives. */
-export const DWELLS: Readonly<Record<PeopleKind, Dwelling>> = {
-  människor: 'above',
-  alver: 'above',
-  trolls: 'above',
-  dvärgar: 'hall',
-  vättar: 'bank',
-};
+export const DWELLS = Object.fromEntries(
+  PEOPLES.map((k) => [
+    k,
+    ({ hall: 'hall', bank: 'bank' } as Partial<Record<Way, Dwelling>>)[wayOf(k)] ?? 'above',
+  ]),
+) as Readonly<Record<PeopleKind, Dwelling>>;
 
 export const UNDER_TUNING = {
   /** People the high pastures feed (per km²), and each place for a hall, and a cave full of water. */
@@ -92,16 +92,16 @@ export class UnderLand {
     }
   }
 
-  /** People of a kind a region feeds from fields that would feed so many människor. */
-  feeds(region: number, fields: number, kind: PeopleKind | undefined): number {
+  /** People of a way of life a region feeds from fields that would feed so many farmers. */
+  feeds(region: number, fields: number, way: Way | undefined): number {
     const { sim } = this;
     const own = this.table[region] * sim.skill + this.bread[region];
     const less = sim.minority[region] >= 0 ? sim.minorityShare[region] : 0;
-    const other = less > 0 ? sim.cultures[sim.minority[region]].rec.people : kind;
+    const other = less > 0 ? wayOf(sim.cultures[sim.minority[region]].rec.people) : way;
     // A people of the other sort beside them lives on what they leave, the more the more they are.
-    if (kind === 'dvärgar')
-      return own + fields * (other === kind ? UNDER_TUNING.fields : 0.5 + Math.min(0.5, less));
-    return other === 'dvärgar' ? fields + own * Math.min(1, 2 * less) : fields;
+    if (way === 'hall')
+      return own + fields * (other === way ? UNDER_TUNING.fields : 0.5 + Math.min(0.5, less));
+    return other === 'hall' ? fields + own * Math.min(1, 2 * less) : fields;
   }
 
   /** Whether a kind can live in a region at all. */

@@ -785,15 +785,23 @@ export function surveyBorders(sim: Sim): void {
   countBelow(sim);
 }
 
+/**
+ * With three realms at each other's throats, no free land between them is left alone for long: in the
+ * last centuries states take in what is left of their own peoples, sooner and farther out than before
+ * (P-073). Years before the present in which it begins, and is at its height; and how much farther.
+ */
+const GATHER = { from: 450, full: 200, reach: 0.7 } as const;
+
 /** Unclaimed land beside a realm comes under it, as far as its capital can rule. */
 export function spreadRealms(sim: Sim): void {
   const r = sim.rng('spreading');
+  const late = ramp(sim.year, sim.end - GATHER.from, sim.end - GATHER.full);
   for (const live of sim.living) {
     if (sim.year % 50 === (live.id % 10) * TICK || live.surveyed !== sim.ground.revision)
       surveyRealm(sim, live);
     const reach = reachOf(sim, live);
-    const tries = 1 + Math.floor(live.regions.length / 10);
-    const eager = 0.4 * clamp01(live.cohesion + 0.1) * (live.wars.size > 0 ? 0.4 : 1);
+    const tries = Math.round((1 + Math.floor(live.regions.length / 10)) * (1 + 2 * late));
+    const eager = 0.4 * clamp01(live.cohesion + 0.1) * (live.wars.size > 0 ? 0.4 + 0.6 * late : 1);
     const taken: number[] = [];
     const event = sim.events.length;
     for (let k = 0; k < tries; k++) {
@@ -804,9 +812,11 @@ export function spreadRealms(sim: Sim): void {
       for (const w of sim.ground.ways[from]) {
         if (sim.owner[w.to] >= 0 || sim.people[w.to] < 30 || taken.includes(w.to)) continue;
         const far = live.far[from] + w.cost * (w.bySea ? 1.2 : 1);
-        if (!(far < reach)) continue;
+        const ours = kin(sim, live, w.to) && sim.baseIn(w.to) !== null;
+        if (!(far < reach * (ours ? 1 + GATHER.reach * late : 1))) continue;
         const v =
-          Math.sqrt(sim.people[w.to]) * (sim.culture[w.to] === live.rec.culture ? 1.5 : 0.7) +
+          Math.sqrt(sim.people[w.to]) *
+            (sim.culture[w.to] === live.rec.culture ? 1.5 : kin(sim, live, w.to) ? 0.7 : 0.3) +
           sim.land.s.regions.ore[w.to] * 10;
         if (v > score) [to, score] = [w.to, v];
       }
@@ -865,7 +875,10 @@ export function weighRealms(sim: Sim): void {
     const own = sim.cultures[live.rec.culture].rec.traits;
     // The more unlike two peoples are, the worse one bears the other's rule.
     const strange = sim.cultures.map(
-      (c) => 0.6 + 1.2 * Math.min(1, c.rec.id === live.rec.culture ? 0 : apart(own, c.rec.traits)),
+      (c) =>
+        0.6 +
+        1.2 * Math.min(1, c.rec.id === live.rec.culture ? 0 : apart(own, c.rec.traits)) +
+        (c.rec.base === sim.cultures[live.rec.culture].rec.base ? 0 : 0.6),
     );
     for (const i of live.regions) {
       carry += sim.carries(i);
@@ -929,6 +942,10 @@ export function strainRealms(sim: Sim): void {
     else if (c < 0.5 && n >= 9 && r.chance(0.01 + (0.5 - c) * 0.12)) secede(sim, live);
   }
 }
+
+/** Whether a region's people are of the same realm's peoples as those who lead a state (P-073). */
+const kin = (sim: Sim, live: LiveRealm, region: number): boolean =>
+  sim.baseIn(region) === sim.cultures[live.rec.culture].rec.base;
 
 /** A count in words, up to ten. */
 const few = (n: number): string => counted(n, 'x').split(' ')[0];

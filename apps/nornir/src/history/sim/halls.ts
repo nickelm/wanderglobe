@@ -13,6 +13,7 @@
  *
  * Only halls with troubles have a `HallHistory`; all chance is drawn from streams of its own.
  */
+import { wayOf } from '../record/kinds';
 import { counted, thousands } from '../chronicle/prose';
 import { clamp01, ramp } from '../maths';
 import type {
@@ -631,7 +632,7 @@ export function fall(sim: Sim, id: number, cause: FallCause, o: Fall): number {
   sim.hoards.delete(id);
   const realm = sim.owner[region];
   const seat = realm >= 0 && sim.realms[realm].capital === id;
-  const folk = s.site.dwelling === 'hall' && sim.kindIn(region) === 'dvärgar' ? sim.culture[region] : sim.minority[region]; // prettier-ignore
+  const folk = s.site.dwelling === 'hall' && sim.wayIn(region) === 'hall' ? sim.culture[region] : sim.minority[region]; // prettier-ignore
   sim.strike(region, e.id, `{settlement/${id}} had fallen`, 0.5, 'hall');
   if (realm >= 0)
     sim.strikeRealm(sim.realms[realm], e.id, `{settlement/${id}} had been lost`, seat ? 0.7 : 0.35);
@@ -680,13 +681,13 @@ function refuge(sim: Sim, from: number, folk: number, out: number, event: number
   for (let j = 0; j < far.length; j++) {
     if (j === from || far[j] === Infinity || under.can.hall[j] === 0 || barred(sim, j)) continue;
     if (sim.shareOf(j, 'hall') > 0.02 && sim.seatOf(j, (s) => s.site.dwelling === 'hall') >= 0) near.push([far[j], j]); // prettier-ignore
-    else if (sim.culture[j] < 0 && people[j] <= 0 && sim.carries(j, 'dvärgar') > 150 && (bare < 0 || far[j] < far[bare])) bare = j; // prettier-ignore
+    else if (sim.culture[j] < 0 && people[j] <= 0 && sim.carries(j, 'hall') > 150 && (bare < 0 || far[j] < far[bare])) bare = j; // prettier-ignore
   }
   near.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const effects = sim.events[event].effects;
   // A band large enough to begin again does, where there is an empty mountain within reach.
   if (bare >= 0 && out > 120 && (near.length === 0 || far[bare] < 1.5 * near[0][0])) {
-    const band = Math.min(out * 0.5, 0.7 * sim.carries(bare, 'dvärgar'));
+    const band = Math.min(out * 0.5, 0.7 * sim.carries(bare, 'hall'));
     out -= band;
     arrive(sim, from, bare, band, folk);
   }
@@ -698,7 +699,7 @@ function refuge(sim: Sim, from: number, folk: number, out: number, event: number
     if (n < 1) continue;
     const mine = sim.shareOf(j, 'hall') * people[j];
     people[j] += n;
-    if (sim.minority[j] >= 0) sim.minorityShare[j] = sim.kindIn(j) === 'dvärgar' ? (people[j] - mine - n) / people[j] : (mine + n) / people[j]; // prettier-ignore
+    if (sim.minority[j] >= 0) sim.minorityShare[j] = sim.wayIn(j) === 'hall' ? (people[j] - mine - n) / people[j] : (mine + n) / people[j]; // prettier-ignore
     const seat = sim.seatOf(j, (s) => s.site.dwelling === 'hall');
     effects.push({ what: 'gained', ref: `settlement/${seat}`, amount: Math.round(n), text: 'people who had fled' }); // prettier-ignore
     if (j !== to[0][1] || n < 20) continue;
@@ -1061,7 +1062,7 @@ function dare(sim: Sim, id: number, h: LiveHall, f: HallFall, x: HallHolder): vo
   if (roll < T.retaken) {
     const live = claimant(sim, id, region);
     if (!live) return;
-    const own = sim.cultures[live.rec.culture].rec.people === 'dvärgar';
+    const own = wayOf(sim.cultures[live.rec.culture].rec.people) === 'hall';
     // Nobody asks a gruvrå for a mine with nothing left in it.
     if (x.being === 'gruvrå' && f.cause === 'vein') return;
     const e = sim.emit(
@@ -1121,7 +1122,7 @@ function claimant(sim: Sim, id: number, region: number): LiveRealm | null {
   let best: LiveRealm | null = null;
   let score = Infinity;
   for (const x of sim.living) {
-    if (sim.cultures[x.rec.culture].rec.people !== 'dvärgar' || !fit(x)) continue;
+    if (wayOf(sim.cultures[x.rec.culture].rec.people) !== 'hall' || !fit(x)) continue;
     const near = x.regions.reduce((d, i) => Math.min(d, far[i]), Infinity);
     // Its own people's hall is worth a longer way.
     const d = near * (x.rec.culture === sim.settlements[id].rec.culture ? 0.6 : 1);

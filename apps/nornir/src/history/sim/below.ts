@@ -104,7 +104,7 @@ export function nestle(sim: Sim): void {
     if (heads < T.full) continue;
     r ??= sim.rng('below');
     if (!r.chance(T.bands)) continue;
-    const mine = sim.kindIn(i) === 'vättar' ? sim.culture[i] : sim.minority[i];
+    const mine = sim.wayIn(i) === 'bank' ? sim.culture[i] : sim.minority[i];
     const ways = sim.ground.ways[i].filter((w) => !w.bySea && w.cost <= T.walk);
     const at = draw(
       r,
@@ -399,7 +399,7 @@ function driveOut(sim: Sim, i: number, culture: number, event: number, live: Liv
   let to = -1;
   for (let j = 0; j < far.length; j++) {
     if (far[j] === Infinity || j === i || sim.owner[j] === live.id) continue;
-    if (sim.kindIn(j) !== 'vättar' && !(sim.minority[j] === culture && lodges(sim, j))) continue;
+    if (sim.wayIn(j) !== 'bank' && !(sim.minority[j] === culture && lodges(sim, j))) continue;
     if (to < 0 || far[j] < far[to]) to = j;
   }
   if (to < 0) return;
@@ -579,7 +579,7 @@ export function fieldsLost(
   if (!sim.isNews(`hall holds/${hall}`, 5)) return;
   if (kin(sim, to.id, rec.culture) || !sim.rng('below').chance(T.chance)) return;
   const whole = floorsOf(sim.halls.get(hall)?.rec, rec.levels).filter((f) => f === 'open').length;
-  const culture = s?.culture ?? (sim.kindIn(i) === 'dvärgar' ? sim.culture[i] : sim.minority[i]);
+  const culture = s?.culture ?? (sim.wayIn(i) === 'hall' ? sim.culture[i] : sim.minority[i]);
   const e = sim.emit(
     'hall-holds',
     i,
