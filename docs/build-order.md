@@ -3376,6 +3376,65 @@ The software GPU hides most of the gain: it takes 140 ms for a tile that a real 
 3. **The streams in a worker of their own.** It would take another 15 to 20 s of JavaScript off the main thread, for some 260 MB in that worker while the roads are laid. Recommendation: only if the G14's roads still wait for data tiles after question 2.
 4. **Terrace tiles made twice.** Of the terraces' tiles a third are made again, since batches of settlements overlap, and a cache of 128 tiles (20 MB) would save a fifth, about 2 s on the G14. Recommendation: leave it unless the terraces still show over 10 s.
 
+**Second round** (2026-12-29, the same branch, after the G14's first log: seed 1983 with `?bigForms=1` from the cache, 150.3 s; no new ids; `GENERATOR_VERSION` stays 45). **Built.**
+
+- **Why a stored world was slow.** The cache kept the planet, the global maps and the roads, but neither the drawn ground nor the water plan. Every start read the ground anew, for which it needed two of the exact kernels, and the log's 37.2 s for 320 tiles were 36.8 s of waiting for Direct3D to compile them. With `?bigForms=1` nothing of the roads was stored at all, by design, so roads, terraces, seams and forms were made at every start.
+- **1. The ground and the plan are stored** (`water/packedWater.ts`, store `grounds` beside the world's record), packed in the plan's own worker. Generator, plan version and the plan's fingerprint must match; what does not is made again. A stored world compiles only the kernel that draws the tiles. A world stored before this round makes its ground once more and then has it. It adds **54 MB** for seed 1983 (188 MB unpacked), beside a record of about 67 MB. Where the browser has no room, the ground is the first to go after the trails' links. The terraces' flights are stored with the roads.
+- **2. The big forms' roads are stored** in a store of their own (`roads`), with their seams, terraces and forms, under a key that names the switch and the forms' version. The world's own record is never touched by them.
+- **3. The data tiles' streams are made in workers** (`stream.worker.ts`): three where the pool has six workers or more, two on a smaller machine, none on a phone, which keeps today's way. The main thread uploads and dispatches; two batches per stream worker are under way at once. Each worker holds about **240 MB** while the roads and terraces are laid (720 MB with three; reckoned from its arrays, not measured in a browser), and is then ended. `?streamWorkers=0` goes back to the main thread, `?streamWorkers=n` sets the number.
+- **4. The kernels.** The slopes' heights, the ridges and swells beside a sample, the rock's warp and the kettles' anchors stood in the text many times over and are now loops; in the exact kernels the noise's eight corners and the kinds of landform stamps too. A compiler that inlines every call, as Direct3D's does, gets **37% less** for the tiles' kernel (623,000 to 393,000 characters laid out), 33% less for the bare ground's at level 6 (1,683,000 to 1,120,000) and 12% less at level 3 (1,130,000 to 995,000). They also start earlier: the tiles' kernel as the page opens, before anything else is built, and the bare ground's two when the seed's field is touched (`Engine.warmKernels`; not on a phone). A new world that is opened without touching the field starts them itself, as before.
+- **The routing.** The router read the ground at every node of its band before it began, and at the middle of every move. It now reads a node when the search comes to it, and drops a move before its middle is read where the length alone makes it no better.
+- **The places' check after the opening** (20 s on the G14: the summit and the landforms read on the tiles) runs once a world. Its result is stored beside the world, and a later start takes it from there. The one time it runs, it begins 3 s after the opening and waits before every lot of tiles until no ground round the player is missing (`WorldScene.quiet`).
+- **The cache says what it does.** Before a build one line tells what was looked for and what the seed has stored ("No stored world 1983 for generator 45, history nornir-9: generating it; stored of this seed: generator 43, history nornir-8"). After it stand "World stored, N MB", a line when the write takes over 15 s and is no longer waited for, and one when the browser refuses to keep the storage (`navigator.storage.persist()`, asked after the first new world of a visit; Firefox may show a question).
+- **Worlds of older versions are deleted** once the new one is stored: the same seed, parameters and grids under an older generator or an older history, with their trails, links, ground, roads and sights. They are told by making their keys again, not by reading 100 MB each. Saves, other grids and parameters, `?history=0` and a newer build's worlds stay. A world of an older version with other grids or parameters is not recognized and stays too.
+- **The log** names each large kernel with its own time, so that the next one tells which of them took 25 s, and has a line for the stream workers.
+
+**The same worlds.** `tools/worldBytes.preview.ts` finds every part of seed 7 at full size the same as before the package, and every part of seed 1983 on a small grid the same as before this round; opened again from the cache each equals its fresh build in every part and compiles no exact kernel, with `?bigForms=1` too. A first version of the loops moved some heights by half a millimeter on the software driver and the roads with them (the tiles' kernel is not exact, and a compiler rewrites its sums by the text round them); two of them went back. The branch held that version between `b38d852c` and `2f4bb8ed`. The exact kernels' fingerprints hold (`tests/gpu/exact*`, 69 tests with the tile synthesizer's).
+
+**Measured** on four cores with a software GPU, beside other work (load 15 to 19), so the times scatter; the counts do not.
+
+| What                                                                       | Before                               | After                                   |
+| -------------------------------------------------------------------------- | ------------------------------------ | --------------------------------------- |
+| Second start from the cache, seed 1983 on a small grid (`GRES=128`)        | its ground read again                | 6.2 s, 0 tiles of bare ground           |
+| The same with `?bigForms=1`                                                | roads, terraces and forms made again | 7.2 s (first start 754 s)               |
+| Second start, seed 7 at full size                                          | its ground read again                | 10.9 and 15.4 s, 0 tiles of bare ground |
+| Bare ground read by a stored world                                         | 320 tiles (G14's log)                | none                                    |
+| Large exact kernels compiled by a stored world                             | 2, and 3 with big forms              | none                                    |
+| Fourteen main roads routed again from their recorded ground, two runs each | 3.7 and 3.9 s                        | 1.3 and 1.9 s                           |
+| Streams' JavaScript on the main thread, a tile                             | 15 to 16 ms                          | none; 10 to 16 ms in a stream worker    |
+| Until the software driver has drawn a first tile, compilation included     | 20.6 s                               | 7.7 s                                   |
+| Peak memory of the process, seed 7                                         | 3,165 MiB                            | 4,238 MiB, the second start included    |
+
+The software GPU takes nearly all of a new world's time here: the roads of seed 7 took 291 s against 353 s before this package, on a machine that was somewhat busier (erosion, which did not change, 215 s against 184 s).
+
+**Estimate for the G14** (inferred; no figure is from a real GPU). The baseline is its log of a fresh seed 1983 with history on `main`, without any of this package: 280.9 s.
+
+| Stage                                        | The log      | Expected                                                                       |
+| -------------------------------------------- | ------------ | ------------------------------------------------------------------------------ |
+| Settlements ashore                           | 43.9 s       | 5 to 15 s                                                                      |
+| Named peaks on the tiles                     | 39.6 s       | 0 to 3 s                                                                       |
+| Drawn ground, water plan, tiles' kernel      | 37.1 s       | 5 to 20 s                                                                      |
+| Terraces                                     | 30.5 s       | about 8 s                                                                      |
+| Roads                                        | 60.6 s       | 25 to 35 s                                                                     |
+| Checks of the edits                          | 8.9 s        | 0                                                                              |
+| Terrain, history, seams, scenes and the rest | about 60 s   | about 50 s                                                                     |
+| **A new world**                              | **280.9 s**  | **about 90 to 130 s**                                                          |
+| **A stored world**                           | not measured | **12 to 20 s**, and the tiles' kernel on top where the browser has not kept it |
+| **A stored world with big forms**            | **150.3 s**  | the same 12 to 20 s from its second start on                                   |
+
+Of the roads' time 48.6 s went to data tiles, nearly all JavaScript on one thread, now on three; the 320 s of routing over eight workers (40 s each) should about halve.
+
+**Not verified.** No browser and no real GPU ran this. Direct3D's compile time is unknown: no Direct3D compiler was available, and the laid-out text and the software driver's compile time are stand-ins. Some of the loops may be unrolled again by it. What the loops cost at run time was not measured by itself. The stream workers' memory in a browser and the cache's room on an iPhone were not measured.
+
+**To time it (Niklas).** On the G14: (1) open seed 1983 with `?bigForms=1` twice, and send _Build timings_ of both; the second should say "0 tiles" of bare ground and no _Roads_ phase. (2) The same without the switch. (3) With `?dev`, _Clear world cache_, then type seed 2024 and generate; send it whole, the _Ground kernels_ and _Stream workers_ lines above all.
+
+**Open questions.**
+
+1. **Twelve routing workers (D-085).** The main thread no longer holds the roads up, so the pool may now be the limit. Recommendation: try `?alignWorkers=12` on a new world, and raise the limit if it saves 5 s or more.
+2. **Opening before the tiles' kernel is ready.** A stored world's floor is now that one kernel. The map could be shown meanwhile and only _Walk here_ wait. Recommendation: decide by the log; worth a package only if the kernel takes over 5 s on a second visit.
+3. **Room before saving.** Old versions go only after the new world is stored, so a full disk may refuse the new one while they lie there. Recommendation: on such a refusal delete them first and write again.
+4. **When the bare ground's kernels start.** Touching the seed's field is a sure sign of a new world, but gives them only the seconds it takes to type. Starting them whenever the page idles would cost every visitor of a stored world their compilation and its memory. Recommendation: leave it at the field.
+
 ### WP-2.191 The tracks on the ground
 
 World track, after WP-2.174b (P-067, D-1220). The 13,704 tracks of seed 1983 link hamlets and small villages to the roads but are only straight lines in the graph. They join WP-2.174b's queue as a class of their own and are drawn as two worn ruts that follow the ground without cutting it, with fords, footbridges and a way into the settlement. The map draws the laid line in place of the dash. WP-2.5 keeps the rest of the zone tier.
