@@ -4587,6 +4587,7 @@ World track (the same test: smoke dissolves into dots, snow lies indoors, the he
 - **Smoke** (`effects/chimneySmoke.ts`): a soft thread from every inhabited house within 650 m, in one draw; each hearth is fed, burns and rests in its own time.
 - **Rooms.** No snow or rain lies or falls in a room or an open niche. The hearth burns day and night (`effects/hearthFire.ts`), the room is darker by day so that the fire reads, and the windows show the world outside behind thin leading (D-1392). Figures take the room's light. The bloom is weaker while the eye is indoors.
 - **The stair** of the guild hall and the inn is boarded up under its high end, with a low door, inside the solids that were there.
+- **Dark at night** (2026-12-29, after Niklas's test on the G14: "it should be the light sources making the light inside"). By night a room is lit by its flames alone, in pools with dark between them; by day it is as it was. Waiting for sign-off.
 - **Left.** No frame time on a GPU. Pale smoke hardly shows against snow at noon. Water in low sun still glares a little through a window. Glass in a door leaf is opaque. Only the nearest room has its fire and light.
 
 ### WP-2.212 Raised timber: the houses
