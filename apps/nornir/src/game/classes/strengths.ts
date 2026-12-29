@@ -1,12 +1,12 @@
 /**
- * What makes a friend stronger (WP-2.219; P-066, part F): the helare's strengthening spells and the
- * runristare's keen edge. There is one of each, which grows (D-1282): a base one with the level, a
+ * What makes a friend stronger (WP-2.219; P-066, part F): the Healer's strengthening spells and the
+ * Runemaster's keen edge. There is one of each, which grows (D-1282): a base one with the level, a
  * line's with its rank. The figures are straight lines through the versions of the maker's class
  * pages (`tests/strengths.test.ts`); the names are ours.
  *
  * - **Held.** Most cost no mana and last for as long as their caster holds them: each takes some of its
  *   _concentration_, which grows with level and piety (`concentrationOf`). They end with the caster.
- * - **For a time.** What a helare lays on itself alone, and the haste for the group, cost mana and run out.
+ * - **For a time.** What a Healer lays on itself alone, and the haste for the group, cost mana and run out.
  * - **The base ones and the line's** of the same kind add up; of two hastes the greater counts.
  */
 import type { Build } from './build';
@@ -63,9 +63,9 @@ export interface Strength {
 }
 
 const MINUTE = 60;
-/** The rank from which the runristare's edge goes to the whole group. */
+/** The rank from which the Runemaster's edge goes to the whole group. */
 export const EDGE_GROUP = 33;
-/** A tenth of its caster's full mana: what the helare's own cost. */
+/** A tenth of its caster's full mana: what the Healer's own cost. */
 const TENTH = 0.1;
 
 interface StrengthRule {

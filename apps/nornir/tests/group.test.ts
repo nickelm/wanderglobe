@@ -91,6 +91,8 @@ describe('the members of a group as kinds', () => {
   });
 
   it('are named in an address by their Swedish names, as many as there is room for', () => {
+    expect(friendsOf('warrior,Healer')).toEqual(['tank', 'priest']);
+    // The names the classes had (D-1390), as saved links have them.
     expect(friendsOf('huskarl,helare')).toEqual(['tank', 'priest']);
     expect(friendsOf('Bärsärk,bagskytt,helare')).toEqual(['lightTank', 'archer', 'priest']);
     expect(friendsOf(Array(9).fill('helare').join())).toHaveLength(GROUP.most - 1);

@@ -38,7 +38,7 @@ import {
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { localFrame } from '@nickelm/wanderglobe/edits';
 import { placeCameraRelative } from '@nickelm/wanderglobe/render';
-import { CLASS_IDS, CLASSES, PLAIN } from '../../game/classes';
+import { classNamed, PLAIN } from '../../game/classes';
 import type { ClassId } from '../../game/classes';
 import type { Combat, CombatEvent } from '../../game/combat';
 import { foeKind, Foes, isFoeKind } from '../../game/foes';
@@ -111,11 +111,11 @@ export function dozenAsks(): FoeAsk[] {
   }));
 }
 
-/** The classes `?friend=huskarl,helare` names by their Swedish names, as many as there may be here. */
+/** The classes `?friend=warrior,healer` names, as many as there may be here. */
 export const friendsOf = (text: string | null): ClassId[] =>
   plain(text ?? '')
     .split(',')
-    .flatMap((w) => CLASS_IDS.filter((id) => plain(CLASSES[id].name.one) === w.trim()))
+    .flatMap((w) => classNamed(w) ?? [])
     .slice(0, GROUP.most - 1);
 
 /** A kind's or a people's name as an address may spell it: capitals and the Swedish letters. */
@@ -312,7 +312,8 @@ export class ProvingFoes implements SceneExtra {
   put(ask: FoeAsk): boolean {
     const kind = foeKind(ask.kind);
     const spot = spotOf(ask.kind, ask.people);
-    const at = ask.at ?? spot;
+    const { spread = 1 } = this.ground.layout;
+    const at = ask.at ?? (spot && { x: spot.x * spread, y: spot.y * spread });
     if (kind.body === 'wolf' || !at) return false;
     if (kind.mixed) this.rules.dismissAt(ask.kind, this.ground.direction(at.x, at.y));
     if (!kind.mixed || ask.people !== undefined) this.rules.dismiss(ask.kind, ask.people);

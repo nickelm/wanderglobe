@@ -1,4 +1,4 @@
-/** The bågskytt's shots and its burst of running (WP-2.214; P-066, part E). */
+/** The Hunter's shots and its burst of running (WP-2.214; P-066, part E). */
 import { describe, expect, it } from 'vitest';
 import {
   build,
@@ -98,7 +98,7 @@ function duel(opts: { of?: Build; held?: WeaponTypeId; far?: number; chances?: b
 const shot = (id: ShotId, of = ARCHER) => shotsOf(of, ['bow']).find((s) => s.id === id)!;
 
 describe('the shots', () => {
-  it('are the bågskytt’s, with a bow in its hands', () => {
+  it('are the Hunter’s, with a bow in its hands', () => {
     for (const id of CLASS_IDS)
       expect(shotsOf({ class: id, level: 50 }, ['bow'])).toHaveLength(id === 'archer' ? 4 : 0);
     expect(shotsOf(ARCHER, ['sword'])).toEqual([]);
@@ -210,7 +210,7 @@ describe('an arrow', () => {
   });
 });
 
-describe('a bågskytt up close', () => {
+describe('a Hunter up close', () => {
   it('does not shoot while it is struck from near, however far it had drawn', () => {
     const { waits } = COMBAT.casting.interrupted;
     const struck = (after: number, ward = false, by: 'sword' | 'bow' = 'sword') => {

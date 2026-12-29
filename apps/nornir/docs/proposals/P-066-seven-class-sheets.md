@@ -1,5 +1,7 @@
 # P-066: Seven classes, one design
 
+_Since D-1390 (2026-12-29) the classes and lines have the original's names; this document keeps those it was written with: huskarl is the Warrior, bärsärk the Berserker, runristare the Runemaster, besvärjare the Spiritmaster, helare the Healer, bågskytt the Hunter, lönnmördare the Shadowblade._
+
 Status: in build order (accepted 2026-12-25, D-1200 to D-1212; parts A to D now, the rest with phase 5)
 Date: 2026-12-25
 Origin: Niklas, 2026-12-25: "Stag form is good for heroes, yes. I guess we keep that. But we are a bit piecemeal with the class design. Let's be deliberate and methodical."

@@ -77,7 +77,7 @@ const SPELL_KEYS: readonly Action[] = [
   'ability2',
   'ability3',
   'ability4',
-  // A helare's heals go on where the charms of the others are (WP-2.218).
+  // A Healer's heals go on where the charms of the others are (WP-2.218).
   'ability6',
   'ability7',
   'ability8',
@@ -106,7 +106,7 @@ export class ProvingFight {
    * once the page hands them over.
    */
   readonly hunters: Hunters[] = [];
-  /** Takes the bågskytt's other weapon in hand, the bow or the sword (WP-2.214). */
+  /** Takes the Hunter's other weapon in hand, the bow or the sword (WP-2.214). */
   onSwap: (() => void) | null = null;
   /** Told each of the frame's events: the player's figure acts them. */
   onEvent: ((e: Readonly<CombatEvent>) => void) | null = null;

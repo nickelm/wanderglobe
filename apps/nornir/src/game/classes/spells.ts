@@ -89,7 +89,7 @@ export const CASTING = {
   holds: 100,
   /** Dexterity over `plain` takes 1/`per` a point off a cast; over `most` no more. */
   dexterity: { plain: 60, per: 600, most: 390 },
-  /** Mana: so much a level, and a point for each point of intelligence, or of a helare's piety, over `plain`. */
+  /** Mana: so much a level, and a point for each point of intelligence, or of a Healer's piety, over `plain`. */
   mana: { level: 5, plain: 50 },
   /** What every spell costs for each level or rank it has, however hard it hits. */
   costs: 0.64,
@@ -98,7 +98,7 @@ export const CASTING = {
 export const SPELLS: Readonly<Record<StrikeId, SpellRule>> = {
   shardStrike: {
     name: 'Shard strike',
-    // Both casters have a base strike in _Strikes_ and in _Binding_, and the runristare in _Bolts_.
+    // Both casters have a base strike in _Strikes_ and in _Binding_, and the Runemaster in _Bolts_.
     schools: ['strikes', 'binding', 'bolts'],
     cast: 2.6,
     damage: [4, 3.5],
@@ -134,7 +134,7 @@ export const SPELLS: Readonly<Record<StrikeId, SpellRule>> = {
     damage: [3, 3.7],
     drains: [0.7, 0.9],
   },
-  // Three bursts at a target, one a line of the runristare's, and the besvärjare's round itself. An
+  // Three bursts at a target, one a line of the Runemaster's, and the Spiritmaster's round itself. An
   // area of the original's 350 is 7 m at our 30 m for its 1,500.
   shardBurst: { name: 'Shard burst', line: 'bolts', cast: 3, damage: [2.9, 3.5], area: 7 },
   heavyBurst: {
@@ -323,7 +323,7 @@ export const concentrationFor = (of: Build): number =>
 export const tending = (spells: readonly Spell[] = []): boolean =>
   spells.some((s) => s.id === 'smallHeal');
 
-/** And a helare's heals (WP-2.218), or what a besvärjare has of a healer's: the gift of its own health, or raising. */
+/** And a Healer's heals (WP-2.218), or what a Spiritmaster has of a healer's: the gift of its own health, or raising. */
 export function healsOf(of: Build): Spell[] {
   const quick = dexterityFactor(build(of).attributes.dexterity);
   const gift = givingAt(of);

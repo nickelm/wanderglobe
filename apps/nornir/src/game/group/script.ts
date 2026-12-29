@@ -19,6 +19,7 @@
 import {
   CHARM_IDS,
   CLASS_IDS,
+  classNamed,
   CLASSES,
   HEAL_IDS,
   HOLD_IDS,
@@ -68,6 +69,17 @@ const plain = (s: string): string =>
 
 const ROLES: readonly Role[] = ['tank', 'damage', 'healer'];
 /** One of a role, as one speaks of a foe. */
+/**
+ * The word for a class. The Healer has its role's name, so where only the class is meant one says
+ * _healer class_.
+ */
+const classWord = (id: ClassId): string => {
+  const { one } = CLASSES[id].name;
+  return ROLES.some((r) => r === one) ? `${one} class` : one;
+};
+const classIn = (words: string): ClassId | undefined =>
+  CLASS_IDS.find((id) => classWord(id) === words) ?? classNamed(words);
+
 const ROLE_WORDS: Readonly<Record<Role, string>> = {
   tank: 'tank',
   damage: 'damage dealer',
@@ -201,7 +213,7 @@ function condition(words: string): Condition {
   if ((m = is(/^my target is (?:an? )?(.+)$/))) {
     const role = ROLES.find((r) => ROLE_WORDS[r] === m![1]);
     if (role) return { is: 'kind', role };
-    const id = CLASS_IDS.find((c) => plain(CLASSES[c].name.one) === m![1]);
+    const id = classIn(m[1]);
     if (id) return { is: 'kind', class: id };
   }
   throw new Unread(`“${words}” is nothing one can ask`);
@@ -283,9 +295,9 @@ type Head = { role: Role } | { class: ClassId };
 function head(words: string): Head {
   const role = ROLES.find((r) => r === words);
   if (role) return { role };
-  const id = CLASS_IDS.find((c) => plain(CLASSES[c].name.one) === words);
+  const id = classIn(words);
   if (id) return { class: id };
-  const all = [...ROLES, ...CLASS_IDS.map((c) => CLASSES[c].name.one)];
+  const all = [...ROLES, ...CLASS_IDS.map(classWord)];
   throw new Unread(`No list is called “${words}”: ${all.join(', ')}`);
 }
 
@@ -395,7 +407,7 @@ function conditionText(c: Condition): string {
       return `${who}${c.not ? ' not' : ''} ${c.state}`;
     }
     case 'kind':
-      return `my target is a ${'role' in c ? ROLE_WORDS[c.role] : CLASSES[c.class].name.one}`;
+      return `my target is a ${'role' in c ? ROLE_WORDS[c.role] : classWord(c.class)}`;
     case 'crowd':
       return `${c.count} foes are near ${c.of === 'me' ? 'me' : 'my target'}`;
     case 'beset': {

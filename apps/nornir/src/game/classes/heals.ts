@@ -1,5 +1,5 @@
 /**
- * The helare's heals (WP-2.218; P-066, part F). There is one of each, which grows (Niklas,
+ * The Healer's heals (WP-2.218; P-066, part F). There is one of each, which grows (Niklas,
  * 2026-12-27): a base one with the level, a line's with its rank in _Healing_. Where the original has
  * a base spell and a stronger one of the line for the same place, one button holds both: whoever
  * trains the line has the line's. The figures are straight lines through the maker's many versions
@@ -172,7 +172,7 @@ export const healRange = (rank: number, of: number): readonly [least: number, mo
 const on = ([flat, each]: Line, at: number): number => flat + each * at;
 
 /**
- * A besvärjare gives a friend its own health, by its rank in _Binding_: twice the share it loses
+ * A Spiritmaster gives a friend its own health, by its rank in _Binding_: twice the share it loses
  * itself, and never its last point (WP-2.219; OpenDAoC's rule, the maker's figures).
  */
 export const GIVING = { id: 'giveHealth', name: 'Give health', from: 11, cast: 3 } as const;
@@ -185,7 +185,7 @@ export function givingAt(of: Build): (Omit<Heal, 'id'> & { id: 'giveHealth' }) |
   return { id, name, cast, mana: Math.round(0.52 * rank), heals: { to: 'one', share, own: true } };
 }
 
-/** And by its rank in _Companion_ it raises the fallen, for the mana a helare pays (D-1348). */
+/** And by its rank in _Companion_ it raises the fallen, for the mana a Healer pays (D-1348). */
 export const RESTORING = { from: 23, at: { health: 0.1, mana: 0 } } as const;
 export const restores = (of: Build): boolean =>
   of.class === 'summoner' &&

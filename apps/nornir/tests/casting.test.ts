@@ -156,7 +156,7 @@ function duel(of: Build = MAGE, far = 15, combat?: CombatNumbers) {
 }
 
 describe('the spells of the two casters', () => {
-  it('are the runristare’s and the besvärjare’s alone, and Quick Cast from 5', () => {
+  it('are the Runemaster’s and the Spiritmaster’s alone, and Quick Cast from 5', () => {
     for (const id of CLASS_IDS) {
       const casts = id === 'mage' || id === 'summoner';
       expect(spellsOf({ class: id, level: 50 }).length > 0).toBe(casts);

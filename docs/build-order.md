@@ -4213,6 +4213,15 @@ _P-072, the second of its order of work, its other half; P-066, part H; on the g
 - **Found on the way.** The proving ground held every number in its address to a kind's own largest group, two for bärsärkar, so the links of WP-2.219 to WP-2.222 gave smaller fights than they said. A number now gives that many, up to ten.
 - **Left out.** The burst and the volley on a place on the ground, which need a way to point at the ground; curses over an area; confusion, dulled sight and forgetting; the instant holds every ten minutes of the helare's; a circle that shows an area before it is cast; a member that walks into the crowd for a burst round itself.
 
+### WP-2.224 The original's class names, and an arena
+
+**Built 2026-12-29; waits for sign-off.** Niklas's words of that day: the original's names, and "a large field? Arena-like area with a few hills and bounded in size."
+
+- **Names.** The classes, their bases and their lines as D-1390 has them. Links and scripts with the old names still work, and `?class=` and `?line=` take names as well as ids.
+- **The arena.** `proving.html` opens on a round field 240 m across with a wall and four hills of 3 to 7 m, the training dummies behind the player and the foes' spots 20 to 76 m from the middle. The obstacle course is at `?ground=course`; a button in the panel changes between the two. A save from the other ground puts the player at the start.
+- **Files.** `src/game/proving/arena.ts`, `src/game/classes/sheets.ts`, `lines.ts`, `src/game/foes/members.ts`, `src/game/group/script.ts`, `src/app/proving/`; `tests/arena.test.ts`.
+- **Look at.** `proving.html?class=healer&line=pacification&level=30&friend=warrior,runemaster&foes=barsark:6`.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.

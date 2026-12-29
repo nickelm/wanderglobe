@@ -1,7 +1,7 @@
 /**
  * The lines a class trains (P-066, D-1202 to D-1204). A line is a skill that training points raise,
- * rank by rank, and that has a style or a spell at set ranks. Ids are plain English words; the names
- * are the game's.
+ * rank by rank, and that has a style or a spell at set ranks. Ids are plain English words; the
+ * names are the original's (D-1390).
  */
 import type { WeaponTypeId } from '../rules';
 
@@ -11,25 +11,25 @@ export type LineKind = 'styles' | 'spells' | 'skill';
 const line = (name: string, kind: LineKind) => ({ name, kind }) as const;
 
 export const LINES = {
-  sword: line('Svärd', 'styles'),
-  axe: line('Yxa', 'styles'),
-  hammer: line('Hammare', 'styles'),
-  spear: line('Spjut', 'styles'),
-  shield: line('Sköld', 'styles'),
-  twoWeapons: line('Två vapen', 'styles'),
-  hiddenStrike: line('Lönnhugg', 'styles'),
-  bow: line('Båge', 'styles'),
-  parry: line('Parering', 'skill'),
-  stealth: line('Smygande', 'skill'),
-  poison: line('Gift', 'skill'),
-  strikes: line('Slag', 'spells'),
-  binding: line('Bindning', 'spells'),
-  bolts: line('Pilar', 'spells'),
-  companion: line('Följeslagare', 'spells'),
-  healing: line('Helande', 'spells'),
-  strengthening: line('Styrkande', 'spells'),
-  frid: line('Frid', 'spells'),
-  beasts: line('Vargen', 'spells'),
+  sword: line('Sword', 'styles'),
+  axe: line('Axe', 'styles'),
+  hammer: line('Hammer', 'styles'),
+  spear: line('Spear', 'styles'),
+  shield: line('Shield', 'styles'),
+  twoWeapons: line('Left axe', 'styles'),
+  hiddenStrike: line('Critical strike', 'styles'),
+  bow: line('Composite bow', 'styles'),
+  parry: line('Parry', 'skill'),
+  stealth: line('Stealth', 'skill'),
+  poison: line('Envenom', 'skill'),
+  strikes: line('Darkness', 'spells'),
+  binding: line('Suppression', 'spells'),
+  bolts: line('Runecarving', 'spells'),
+  companion: line('Summoning', 'spells'),
+  healing: line('Mending', 'spells'),
+  strengthening: line('Augmentation', 'spells'),
+  frid: line('Pacification', 'spells'),
+  beasts: line('Beastcraft', 'spells'),
 } as const;
 export type LineId = keyof typeof LINES;
 
