@@ -936,11 +936,14 @@ export class CityLayer {
     p.dusted = found !== null;
     this.grown?.setDust(p.index, p.dust.seen);
     if (p.slot >= 0) this.terrain.cityGround?.setDust(p.slot, p.dust.ground);
-    this.onDust?.();
+    this.onDust?.(center, ownReach(p.plan));
   }
 
-  /** Called when a plan's dust is found (the scene plants its stones anew, in that tone). */
-  onDust: (() => void) | null = null;
+  /**
+   * Called when the dust is found of the plan round `center`, whose own things stand within `reach`
+   * m (the scene plants its stones anew, in that tone).
+   */
+  onDust: ((center: Vec3d, reach: number) => void) | null = null;
 
   /**
    * Called when a plan arrives near the camera: the scene places anew what grows within `reach` m

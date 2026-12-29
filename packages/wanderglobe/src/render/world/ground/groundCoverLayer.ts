@@ -1019,7 +1019,7 @@ export class GroundCoverLayer {
         (k.y + (part.j + 0.5) / COVER_SPLIT) / size,
       );
     const missing = [...wanted.entries()]
-      .filter(([s]) => !this.chunks.has(s))
+      .filter(([s]) => !this.chunks.has(s) || this.stale.has(s))
       .map(([s, w]) => ({ s, ...w, dist: centerOf(w.tile, w.part).distanceTo(radial) }))
       .sort((a, b) => a.dist - b.dist);
     const ctx: CoverContext = {
@@ -1047,6 +1047,7 @@ export class GroundCoverLayer {
         if (r.done) {
           this.building.delete(w.s);
           this.chunks.set(w.s, { ...r.value, lastUsed: this.frame });
+          this.stale.delete(w.s);
           built++;
           done = true;
           break;
@@ -1061,7 +1062,10 @@ export class GroundCoverLayer {
     this.stats.pending = pending;
     for (const [s, c] of this.chunks) {
       if (wanted.has(s)) c.lastUsed = this.frame;
-      else if (this.frame - c.lastUsed > 120) this.chunks.delete(s);
+      else if (this.frame - c.lastUsed > 120) {
+        this.chunks.delete(s);
+        this.stale.delete(s);
+      }
     }
 
     // Re-fill the meshes when the eye has moved or turned far enough, or chunks arrived.
@@ -1340,11 +1344,13 @@ export class GroundCoverLayer {
 
   /**
    * The items placed for chunk (i, j) of a level-9 tile, for the obstacle records (WP-2.119): null
-   * while they are not, none with the layer off.
+   * while they are not or are placed anew (the records keep theirs until then), none with the layer
+   * off.
    */
   placed(tile: TileKey, i: number, j: number): PlacedItems | null {
     if (!this.enabled) return NO_ITEMS;
-    return this.chunks.get(`${tileKeyString(tile)}/${i}/${j}`) ?? null;
+    const key = `${tileKeyString(tile)}/${i}/${j}`;
+    return this.stale.has(key) ? null : (this.chunks.get(key) ?? null);
   }
 
   /**
@@ -1430,28 +1436,31 @@ export class GroundCoverLayer {
   /** Drops every chunk (world or infrastructure change). */
   clear(): void {
     this.chunks.clear();
+    this.stale.clear();
     this.building.clear();
     this.dirty = true;
     for (const m of this.meshes.values()) m.visible = false;
   }
 
-  /** Drops the chunks of the tiles a walk added to the world reaches; they are placed anew. */
+  /**
+   * The chunks placed before what stands on them changed: drawn as they are until their new ones are
+   * in, nearest first. Dropped at once, they left bare ground for as long as the placing took.
+   */
+  private readonly stale = new Set<string>();
+
+  /** Places the chunks of the tiles a walk added to the world reaches anew. */
   dropNear(walks: WalkTiles): void {
     this.drop((key) => walks.touchesKey(key, COVER_SPLIT));
   }
 
-  /** Drops the chunks whose tiles `touched` names (a settlement's plan, its ground). */
+  /** Places the chunks whose tiles `touched` names anew (a settlement's plan, its ground or dust). */
   dropWhere(touched: (part: TileKey) => boolean): void {
     this.drop((key) => touched(partTile(key, COVER_SPLIT)));
   }
 
   private drop(touched: (key: string) => boolean): void {
     for (const key of this.building.keys()) if (touched(key)) this.building.delete(key);
-    for (const key of this.chunks.keys())
-      if (touched(key)) {
-        this.chunks.delete(key);
-        this.dirty = true;
-      }
+    for (const key of this.chunks.keys()) if (touched(key)) this.stale.add(key);
   }
 
   /**

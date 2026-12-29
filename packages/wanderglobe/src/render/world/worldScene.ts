@@ -91,6 +91,9 @@ import { HIGHEST_TIDE, tidePhase } from '../../world/water/tides';
 import { plannedCoast } from '../../world/query/tide';
 import { FloodReach, paintedSea } from './water/seaLevel';
 
+/** How long work on tiles waits for the ground round the eye to stand still, and up to which height (m). */
+const QUIET = { ms: 1000, height: 3000 } as const;
+
 export type WorldCameraMode = 'observer' | 'free' | 'chase';
 
 /** What the scene reads from either camera each frame. */
@@ -397,8 +400,8 @@ export class WorldScene {
     this.groundCover.cityBuilt = cityBuilt;
     this.groundCover.planted = (c, reach) =>
       this.cities.enabled ? this.cities.planted(c, reach) : [];
-    // What grows on a settlement's ground is placed anew, and nothing else: with every plan that
-    // came, the walker's own trees went too.
+    // What grows on a settlement's ground is placed anew, and nothing else, and stands as it was
+    // until then.
     this.cities.onNearPlan = (center, reach, since) => {
       const stack = this.terrain.edits?.stack;
       const R = options.radius;
@@ -414,7 +417,11 @@ export class WorldScene {
       const eye = this.scratch.copy(this.lastEye).normalize();
       if (eye.distanceTo(center) * R < reach + GRASS_NEAR) this.grass.refresh();
     };
-    this.cities.onDust = () => this.groundCover.clear();
+    this.cities.onDust = (center, reach) =>
+      this.groundCover.dropWhere((t) => {
+        const { c, angle } = tileCap(t);
+        return c.distanceTo(center) < angle + reach / options.radius;
+      });
     this.grass.townGrass = (c, reach) =>
       this.cities.enabled ? this.cities.grassTester(c, reach) : null;
     this.bridges = new BridgeLayer(this.terrain, this.lighting);
@@ -609,9 +616,25 @@ export class WorldScene {
     return drawn && (this.hurried || this.terrain.nearMissing);
   }
 
-  /** Resolves when no ground round the eye is missing: for work on tiles that nobody waits for. */
+  /**
+   * Resolves when no ground round the eye is missing, and once it stands still there or has had
+   * `QUIET.ms` to: for work on tiles that nobody waits for, which also comes between the walker's
+   * levels, whose finer one is asked for only when the last has come up.
+   */
   async quiet(): Promise<void> {
-    while (this.groundMissing) await new Promise((r) => setTimeout(r, 100));
+    const soon = () => new Promise((r) => setTimeout(r, 100));
+    let from = performance.now();
+    while (this.groundMissing || (this.groundMoves && performance.now() - from < QUIET.ms)) {
+      if (this.groundMissing) from = performance.now();
+      await soon();
+    }
+  }
+
+  /** Whether the ground drawn round an eye not far over it still changes. */
+  private get groundMoves(): boolean {
+    if (performance.now() - this.groundAt > 3000) return false;
+    if (this.lastEye.length() - this.orbit.radius > QUIET.height) return false;
+    return !this.terrain.standsAt(this.lastEye.clone().normalize());
   }
 
   /**
