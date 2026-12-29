@@ -39,6 +39,8 @@ export interface StartScreenEvents {
   seedTouched(): void;
   /** Walk from the spot last clicked on the map. */
   walk(): void;
+  /** Someone turns to the list of places. */
+  placesOpened(): void;
   /** Walk from in front of a place, facing it. */
   walkAt(place: Place): void;
   weatherChanged(preset: WeatherPreset): void;
@@ -172,7 +174,11 @@ export class StartScreen {
       events.weatherChanged(this.options.weather);
     });
     this.walkButton.addEventListener('click', () => events.walk());
-    this.places = new PlaceList((p) => events.walkAt(p), touch ? 'review' : 'all');
+    this.places = new PlaceList(
+      (p) => events.walkAt(p),
+      touch ? 'review' : 'all',
+      () => events.placesOpened(),
+    );
     q<HTMLDivElement>('.wg-start-places').appendChild(this.places.el);
     parent.appendChild(el);
   }

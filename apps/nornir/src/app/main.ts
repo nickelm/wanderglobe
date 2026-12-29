@@ -241,6 +241,8 @@ interface PendingWalk {
 /** Under this sine of the sun's height a review place's clock goes on, by touch, to REVIEW_HOUR there. */
 const REVIEW_SUN = 0.17;
 const REVIEW_HOUR = 15;
+/** A landform checked on the drawn ground is the one asked for within this distance (m); two of a kind are 25 km apart. */
+const SAME_SIGHT = 10 * KM;
 /** The chase camera's snapback after an orbit, kept in the browser (F8 and the debug panel). */
 const FOLLOW_KEY = 'wanderglobe.cameraFollow';
 function storedFollow(): ViewGuiParams['cameraFollow'] {
@@ -1197,6 +1199,7 @@ async function main(): Promise<void> {
           if (picked && globe.terrainReady) enterWalk(picked);
         });
       },
+      placesOpened: () => void checkSights(),
       walkAt: (place) => {
         // By touch a review place is its view, as in the Places panel.
         if (touch && place.kind === 'review') {
@@ -1204,9 +1207,11 @@ async function main(): Promise<void> {
           return;
         }
         void withCharacter(() => {
-          trip.to(place, ({ walk: at }) => {
-            if (globe.terrainReady) enterWalk(at.spot, undefined, at.heading);
-          });
+          whenChecked(place, (p) =>
+            trip.to(p, ({ walk: at }) => {
+              if (globe.terrainReady) enterWalk(at.spot, undefined, at.heading);
+            }),
+          );
         });
       },
       character: () => void changeCharacter('Keep'),
@@ -1344,8 +1349,26 @@ async function main(): Promise<void> {
   let lastJump = -1;
   /** `?goto=<kind>[:n]`, an index or a name: a place to jump to once the world is ready. */
   let pendingGoto = query.get('goto');
-  /** Whether the summit and the landforms are still being checked on the tiles (WP-2.85). */
+  /** Whether the summit and the landforms are not yet checked on the tiles (WP-2.85). */
   let sightsPending = false;
+  /**
+   * Checks them, once a world: only when the places are looked at or one of those kinds is asked for,
+   * never by itself after the opening. False where there is no such result for the world shown.
+   */
+  let checkSights = (): Promise<boolean> => Promise.resolve(false);
+  /** Goes to a place once it is known to be there: `act` gets it as the drawn ground has it. */
+  const whenChecked = (p: Place, act: (p: Place) => void) => {
+    if (!sightsPending || !SIGHT_KINDS.includes(p.kind)) return act(p);
+    notice(`Looking over ${p.label} first…`);
+    void checkSights().then((known) => {
+      if (!known) return;
+      // The kind's places are numbered anew: the nearest is the one meant.
+      const kind = places.filter((q) => q.kind === p.kind);
+      const q = kind[nearestPlace(kind, p.position)];
+      if (q && q.position.distanceTo(p.position) * radius < SAME_SIGHT) act(q);
+      else notice(`The ground has no such ${p.kind} there`);
+    });
+  };
   /** Whether footpaths are still being laid, and their fords and footbridges not listed (WP-2.174b). */
   let pathsPending = false;
   /** `?goto=` once the world is ready; the summit and the landforms once they are checked. */
@@ -1361,7 +1384,10 @@ async function main(): Promise<void> {
     const p = resolveGoto(pendingGoto, places);
     const oneOf = (kinds: typeof SIGHT_KINDS) =>
       p ? kinds.includes(p.kind) : kinds.some((x) => pendingGoto!.toLowerCase().startsWith(x));
-    if (sightsPending && (!p || oneOf(SIGHT_KINDS))) return;
+    if (sightsPending && (!p || oneOf(SIGHT_KINDS))) {
+      void checkSights();
+      return;
+    }
     if (pathsPending && oneOf(PATH_KINDS)) return;
     pendingGoto = null;
     if (p) goToPlace(p);
@@ -1370,9 +1396,11 @@ async function main(): Promise<void> {
   /** Jumps the free camera to a place's view. */
   const goToPlace = (p: Place) => {
     if (!globe.terrainReady) return;
-    lastJump = places.indexOf(p);
-    panel.list.select(p);
-    trip.to(p, showPlace);
+    whenChecked(p, (q) => {
+      lastJump = places.indexOf(q);
+      panel.list.select(q);
+      trip.to(q, showPlace);
+    });
   };
   /** Stands the free camera at a view. */
   const placeCamera = (v: Place['view']) => {
@@ -1449,6 +1477,7 @@ async function main(): Promise<void> {
   };
   const panel = new PlacesPanel(
     {
+      open: () => void checkSights(),
       pick: (p) => goToPlace(p),
       nearest: (kind) => goToKind(kind, 'nearest'),
       next: (kind) => goToKind(kind, 'next'),
@@ -1631,7 +1660,7 @@ async function main(): Promise<void> {
           : null;
       governor.warmUp(performance.now());
       // The world's places and stations (`worldPlaces`): the summit's top and viewpoint, and the
-      // landforms' viewpoints, checked on a few tiles while no ground round the eye is missing; a `?goto=` of those kinds waits for them.
+      // landforms' viewpoints, checked on a few tiles once the list is opened or a `?goto=` names one.
       const sights = worldPlaces(w, () => globe.quiet());
       // The review places that need this land with its other towns, and the way there.
       const otherReviews = (): [number, boolean, string] => [
@@ -1641,33 +1670,37 @@ async function main(): Promise<void> {
       ];
       stations = sights.stations;
       const sightSynth = synth;
-      sightsPending = true;
-      void sights.onTiles
-        .then((seen) => {
-          if (synth !== sightSynth) return;
-          console.info(seen.line);
-          places = seen.places;
-          lastJump = -1;
-          panel.setPlaces(places, otherReviews);
-          start.setPlaces(places, otherReviews);
-          sightsPending = false;
-          jumpPending();
-        })
-        .catch((e: unknown) => {
-          sightsPending = false;
-          console.warn('Places on the tiles:', e);
-        });
-      pathsPending = sights.onPaths !== null;
-      void sights.onPaths?.then((all) => {
-        if (synth !== sightSynth) return;
-        // The place jumped to last, for Next, by its label in the longer list.
+      /** Takes a longer list; the place jumped to last stays so, for Next, by its label. */
+      const relist = (all: Place[]) => {
         const last = places[lastJump]?.label;
         places = all;
         lastJump = places.findIndex((p) => p.label === last);
         panel.setPlaces(places, otherReviews);
         start.setPlaces(places, otherReviews);
-        pathsPending = false;
         jumpPending();
+      };
+      sightsPending = true;
+      let looked: Promise<boolean> | null = null;
+      checkSights = () =>
+        (looked ??= sights
+          .onTiles()
+          .then((seen) => {
+            if (synth !== sightSynth) return false;
+            console.info(seen.line);
+            sightsPending = false;
+            relist(seen.places);
+            return true;
+          })
+          .catch((e: unknown) => {
+            if (synth === sightSynth) sightsPending = false;
+            console.warn('Places on the tiles:', e);
+            return false;
+          }));
+      pathsPending = sights.onPaths !== null;
+      void sights.onPaths?.then((all) => {
+        if (synth !== sightSynth) return;
+        pathsPending = false;
+        relist(all);
       });
       places = sights.places;
       lastJump = -1;

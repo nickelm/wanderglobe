@@ -20,17 +20,18 @@ import type { Place, PlaceWorld } from './places';
 /** The streams built between two breaths of the main thread (ms). */
 const STREAMS_MS = 5;
 
-/** How long after the opening the first of the checks' tiles are asked for (ms). */
-const FIRST_MS = 3000;
-
 /** A world's places now, and once checked on the tiles. */
 export interface WorldPlaces {
   /** The observer's stations: the wonders' and the roads'. */
   stations: ObserverStation[];
   /** The places from the global grid. */
   places: Place[];
-  /** The places again with the summit and the landforms checked on the tiles, and a line for the console. */
-  onTiles: Promise<{ places: Place[]; line: string }>;
+  /**
+   * The places again with the summit and the landforms checked on the tiles, and a line for the
+   * console. Nothing is checked before the first call, which a host makes when the places are looked
+   * at; an earlier visit's result, stored with the world, is taken up. Every call gives the same.
+   */
+  onTiles(): Promise<{ places: Place[]; line: string }>;
   /**
    * The places once every footpath and track is laid (WP-2.174b), the fords and footbridges among them
    * (`PATH_KINDS`), numbered as in a world opened with its paths; null where they are listed already.
@@ -99,12 +100,12 @@ export function worldPlaces(w: OpenedWorld, turn?: () => Promise<void>): WorldPl
     },
   };
   let checked: Partial<PlaceWorld> = {};
-  const onTiles = (async () => {
+  let whole = alignments;
+  /** The list as far as it is known now. */
+  const listed = () => placeRegistry({ ...placeWorld, ...checked, alignments: whole });
+  const check = async () => {
     // An earlier visit's, where the world is stored (WP-2.175).
     const kept = await w.sights?.load().catch(() => null);
-    // Behind the ground of the first view and of a walk begun at once.
-    if (!kept && turn) await new Promise((r) => setTimeout(r, FIRST_MS));
-    await turn?.();
     const t0 = performance.now();
     const s = kept ? kept.summit : summit && (await summitOnTiles(synth, summit, params.radius));
     const seen = kept ? kept.landforms : await landformsOnTiles(synth, landforms, params.radius);
@@ -117,17 +118,18 @@ export function worldPlaces(w: OpenedWorld, turn?: () => Promise<void>): WorldPl
       ? 'as an earlier visit checked them'
       : `checked on the tiles in ${(performance.now() - t0).toFixed(0)} ms`;
     return {
-      places: placeRegistry({ ...placeWorld, ...checked }),
+      places: listed(),
       line: `Places: the summit and ${seen.length} of ${landforms.length} landforms ${how}`,
     };
-  })();
+  };
+  let checking: ReturnType<typeof check> | null = null;
+  const onTiles = () => (checking ??= check());
   const later = w.paths && !w.paths.isWhole ? w.paths : null;
   const onPaths =
     later &&
     (async () => {
-      const whole = await later.whole;
-      await onTiles.catch(() => {});
-      return placeRegistry({ ...placeWorld, ...checked, alignments: whole });
+      whole = await later.whole;
+      return listed();
     })();
   return { stations, places: placeRegistry(placeWorld), onTiles, onPaths };
 }

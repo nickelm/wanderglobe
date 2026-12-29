@@ -302,7 +302,7 @@ it('walks here', async () => {
   view.cameraMode = 'chase';
   const t0 = performance.now();
   if (env.CHECKS !== '0')
-    void worldPlaces(world, () => view.quiet()).onTiles.then((r) =>
+    void worldPlaces(world, () => view.quiet()).onTiles().then((r) =>
       console.log(`${r.line}, done ${secs(performance.now() - t0)} after the opening`),
     );
   const reports: Any[] = [];
