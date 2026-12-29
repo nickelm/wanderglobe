@@ -7,7 +7,7 @@
  * how many tiles, which slots near the walker were built, by whom, and which of them again.
  *
  * Frames are updated and not drawn (`DRAW=1` draws them), since a software GPU takes seconds over
- * one; the work a frame may do on the main thread is then what the app's frame does. So frames and
+ * one; the work a frame may do on the main thread is then what the app’s frame does. So frames (roughly) and
  * counts carry over to a real GPU, times do not. The waits of the walk and the cover (12 s, 20 s, 45 s)
  * run on a clock of the frames' main thread alone, which a slow GPU does not move (`CLOCK=wall`: by
  * the wall).

@@ -3390,6 +3390,44 @@ It also joins the grown villages to their paths (D-1063): a lane leads to each t
 
 **Frames** (seed 1983, 960 × 512, software Vulkan; in the session's scratch folder, not committed): the track to Stukost, farmland with a gate, forest, a slope, a ford, two footbridges, from 30 m and from 250 m, and the map. Before frames from the same camera exist for the farmland gate, the forest, the slope, 30 m up and the map. The one on the slope shows only the inside of a tree's crown, because trees stand there where the track now keeps them off.
 
+**Follow-up after the G14 test** (Niklas, 2026-12-28/29: "like walking through jelly and the ground is not stable", 3.5 minutes on seed 2024; it also answers WP-2.174b's cover). The aim: when the cover goes, the ground under and round the walker is final.
+
+**The cause.** `tools/walkHere.preview.ts` replays "Walk here" headless, with the paths, the plans, the checks and the scenes running, and counts tiles, slots and changes near the walker. No terrain mesh near the walker was built twice. The ground arrived late, level by level, and each new level morphed in under the player's feet. Five things held it back:
+
+- **The settlements' input.** While a settlement waited for its ground, `CityLayer` worked out its input again on every frame, and for the map's towns every 50 to 400 ms. Each time it walked over every road point of the planet. In the profile of 450 frames at Stukost this took 73 of about 180 s of the main thread.
+- **The clearings.** Trees and the canopy's lanes asked `isClear` of all the clearings in a 12 km tile, thousands of them, for each tree and vertex.
+- **A settlement's ground.** Taking it in threw away all trees, all ground cover and all obstacle records, wherever they stood, and they were built again one source a frame.
+- **The tiles' turn.** Paths laid behind the walk made 38% to 57% of the tiles in two runs at Stukost, and the check of the landforms' viewpoints ran beside them. The checks built their streams on the main thread, about 30 ms a tile.
+- **The cover.** It waited for the paths alone, at most 20 s, and the body was put down after 12 s on whatever ground was there. This is the likely source of the 17.5 m lift.
+
+The walk itself takes at most eight steps a frame, so long frames slow the player down. That is likely part of the "jelly".
+
+**The fix.** One input per settlement, from the roads near it (`roadsNear.ts`); clearings looked up in cells of 380 m; only the trees, the cover and the obstacles that new ground reaches are built again, and an obstacle's old record stands until the new one is there. While ground within 300 m of the eye is missing, no path nobody waits for makes a tile, the viewpoints' checks and the far towns' plans rest, and the terrain comes first in the build budget. The cover now stays until the ground within 300 m is final, the settlements there have their ground in and the obstacles round the body are known, at most 45 s. While it is on, the view builds with six times its budget, the nearest tiles first, and its morphs end at once. Without the finest ground a body is not put down before a minute is over.
+
+**Before and after** (seed 1983, software Vulkan, a stored world with its roads alone, clicked at once). Counts carry over to a real GPU and times do not; frames do roughly, since the build budget is in milliseconds and a faster CPU does more in each frame. "Changes after the cover" are the frames in which a tile drawn within 300 m was exchanged or morphed.
+
+|                                                 | Stukost before | after | Weikberdby before | after |
+| ----------------------------------------------- | -------------- | ----- | ----------------- | ----- |
+| The cover goes at frame                         | 59             | 98    | 100               | 58    |
+| The obstacles round the body are there for good | not in 500     | 97    | 316               | 14    |
+| Last change drawn within 300 m, frame           | 421            | 69    | 494               | 53    |
+| Changes after the cover, frames                 | 70             | 0     | 63                | 0     |
+| All obstacles forgotten, times                  | 3              | 1     | 2                 | 0     |
+| Tiles made for the terrain                      | 342            | 364   | 186               | 193   |
+| Tiles made for the paths                        | 247            | 189   | 174               | 82    |
+
+At Stukost the cover stays 39 frames longer than before: that is the price of ground that is final when it goes. Seven terrain meshes near Stukost are built twice under the cover, for the canopy over new paths, and two at Weikberdby for a settlement's ground.
+
+**Not verified.** The app itself, the G14 and the iPhone: how many seconds the cover takes there, and how the walk feels. The slow frames of this machine make its seconds useless for that. Seed 2024 was not replayed. The ground still morphs as the walker moves on, by D-574, and roads and pads show it most; that shiver is its own package. In the replay the walker stands still, so it says nothing about how strong that part feels.
+
+**How to check it.** Seed 2024, the review place "the ground after Walk here" (L): open the map there and press "Walk here". Look at how long the cover stays, whether anything on the ground changes after it, and whether the walk runs at full speed from the first step. The console must not say "The ground here is not final yet" or "[trouble] lift". Then the same at Stukost, seed 1983.
+
+**Open questions.**
+
+1. **The cover's limit.** It ends after 45 s even where the ground is not final. Recommendation: keep 45 s until the G14 shows how long it takes, then lower it.
+2. **The far trees.** Beyond some 300 m they still come in after the cover, as before. Recommendation: leave them out of the wait.
+3. **The checks' tiles in the build.** The 32 ms a data tile of the terraces took on the G14 is close to the 30 to 34 ms measured here for streams on the main thread, so it is probably not the GPU. Recommendation: WP-2.175 looks at it first.
+
 ### WP-2.192 The path cell
 
 World track, after WP-2.168 (P-067, D-1221 to D-1223). For one level-6 tile: the gates on its edges, its destinations, which of them are linked, and the lines, laid in a fixed order so that later ones join earlier ones. A tool draws the result as a plan on relief; nothing is rendered in the world.
