@@ -12,6 +12,7 @@
  * total, and the global pass times the worker's whole stage, whose parts the worker reports.
  */
 import type { ExactMode } from './gpu/exact/exactLib';
+import type { GpuTally } from './gpu/gpuContext';
 import type { StageTiming } from './pipeline';
 
 /**
@@ -31,6 +32,15 @@ export interface RiverMark {
 /** The mark as a line of the report and the console. */
 export function riverLine({ print, generator, gridN, kernels }: RiverMark): string {
   return `Rivers ${print} (generator ${generator}, ${gridN}², ${kernels} kernels)`;
+}
+
+/** What a build asked of its largest kernels (`GpuContext.tally`), as a line of the report. */
+export function kernelLine(t: Readonly<GpuTally>): string {
+  const s = (ms: number) => (ms / 1000).toFixed(1);
+  return (
+    `Ground kernels: ${t.kernels} compiled beside the build, the slowest in ${s(t.compileMs)} s, waited for ` +
+    `${s(t.waitedMs)} s; bare ground: ${t.bareTiles.toFixed(0)} tiles in ${t.bareCalls} dispatches, ${s(t.bareMs)} s`
+  );
 }
 
 /** One phase of a build: its stages, and its wall time when that differs from their sum. */

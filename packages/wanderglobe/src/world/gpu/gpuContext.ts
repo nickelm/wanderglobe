@@ -23,6 +23,18 @@ fn linearId(gid: vec3u, nwg: vec3u) -> u32 {
 
 export type Binding = GPUBuffer | { buffer: GPUBuffer; offset?: number; size?: number };
 
+/** What a build asked of its largest kernels, for its report (`kernelLine`). */
+export class GpuTally {
+  /** Those compiled beside its stages (`GpuContext.kernelSoon`), and the longest any took (ms). */
+  kernels = 0;
+  compileMs = 0;
+  /** The bare ground's: the wait for its kernels, its dispatches, tiles' worth of samples, all its time. */
+  waitedMs = 0;
+  bareCalls = 0;
+  bareTiles = 0;
+  bareMs = 0;
+}
+
 export class GpuContext {
   private readonly pipelines = new Map<string, GPUComputePipeline>();
   private encoder: GPUCommandEncoder | null = null;
@@ -77,6 +89,40 @@ export class GpuContext {
       const module = this.device.createShaderModule({ code });
       p = this.device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint } });
       this.pipelines.set(key, p);
+    }
+    return p;
+  }
+
+  /** Kernels on their way (`kernelSoon`), by their key. */
+  private readonly soon = new Map<string, Promise<GPUComputePipeline>>();
+  /** What the build under way asked of its largest kernels. */
+  readonly tally = new GpuTally();
+
+  /**
+   * `kernel` without holding anything up: compiled beside the caller's thread and the device's other
+   * work, so that a stage may ask for its kernel long before it needs it. Rejects where the kernel
+   * is refused.
+   */
+  kernelSoon(code: string, entryPoint = 'main'): Promise<GPUComputePipeline> {
+    const key = `${entryPoint}\n${code}`;
+    const made = this.pipelines.get(key);
+    if (made) return Promise.resolve(made);
+    let p = this.soon.get(key);
+    if (!p) {
+      const t0 = performance.now();
+      const module = this.device.createShaderModule({ code });
+      p = this.device
+        .createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint } })
+        .then((pipeline) => {
+          this.tally.kernels++;
+          this.tally.compileMs = Math.max(this.tally.compileMs, performance.now() - t0);
+          // One the caller could not wait for is there already.
+          const first = this.pipelines.get(key) ?? pipeline;
+          this.pipelines.set(key, first);
+          return first;
+        })
+        .finally(() => this.soon.delete(key));
+      this.soon.set(key, p);
     }
     return p;
   }

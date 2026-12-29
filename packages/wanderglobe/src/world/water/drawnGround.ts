@@ -17,8 +17,8 @@ import { catmullRom, splineMapSampler } from './ground';
 
 export const DRAWN_GROUND = {
   level: 3,
-  /** Tiles generated at once: few, so that a phone's GPU is never held for long. */
-  batch: 4,
+  /** Tiles asked for at once. The synthesizer makes a few to a dispatch, so that no GPU is held for long. */
+  batch: 16,
   /** Meters per unit of the stored heights. */
   unit: 0.25,
   /** Counts up with every change of the stored form or of the kernel's ground without water. */

@@ -248,13 +248,17 @@ describe.skipIf(!gpu)('the bare ground (GPU)', async () => {
     );
     let differ = 0;
     const got = await synth!.freeboardParts(parts, 6, 0.75);
+    const bare = await synth!.bareParts(parts, 6);
+    const ground = await synth!.bare(some);
     got.forEach(({ key, height }, i) => {
       expect(key).toEqual(parts[i]);
       expect(height).toHaveLength(samples * samples);
       const tile = whole[Math.floor(i / 3)]!.height;
       const [x, y] = [(key.x % per) * texels, (key.y % per) * texels];
+      const under = ground[Math.floor(i / 3)]!.height;
       height.forEach((h, q) => {
-        if (h !== tile[tileSampleIndex(x + (q % samples), y + Math.floor(q / samples))]) differ++;
+        const at = tileSampleIndex(x + (q % samples), y + Math.floor(q / samples));
+        if (h !== tile[at] || bare[i]!.height[q] !== under[at]) differ++;
       });
     });
     expect(differ).toBe(0);
@@ -314,6 +318,31 @@ describe.skipIf(!gpu)('the bare ground (GPU)', async () => {
     expect(wide).not.toContain('microHollows(d,');
     expect(fine).toContain('microHollows(d,');
     for (const text of [wide, fine]) expect(text).not.toContain('carveRivers');
+  });
+
+  it('names nothing of its world, so that the next one finds it compiled', () => {
+    const other = new TileSynthesizer(g!.grid, {
+      seed: 4,
+      reliefScale: params.reliefScale,
+      radius: params.radius,
+      biome: g!.finish.biome,
+      lakeDepth: g!.finish.drainage.lakeDepth,
+      height: g!.height,
+      forest: g!.finish.forest,
+      treeline: g!.finish.treeline,
+      valleyFloor: g!.finish.display.valleyFloor,
+      lithology: g!.finish.lithology,
+      geology: g!.geology,
+      province: g!.finish.province,
+      basinCell: g!.finish.drainage.basinCell,
+      basinLevel: g!.finish.drainage.basinLevel,
+      index: new RiverIndex(g!.finish.rivers, { height: g!.height, radius: params.radius }),
+      water: 'planned',
+      wonders: wonders.slice(0, 2),
+      settlements: [],
+    });
+    for (const level of [3, 6]) expect(other.bareWgsl(level)).toBe(synth!.bareWgsl(level));
+    expect(other.own).not.toBe(synth!.own);
   });
 
   it('gives a batch the heights of its tiles one by one, whatever their levels', async () => {

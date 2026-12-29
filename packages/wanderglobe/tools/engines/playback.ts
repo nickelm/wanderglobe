@@ -71,6 +71,7 @@ export function playbackGpu(maps: Record<string, Float32Array | undefined>): {
       return {};
     },
     createComputePipeline: () => ({ getBindGroupLayout: () => ({}) }),
+    createComputePipelineAsync: () => Promise.resolve({ getBindGroupLayout: () => ({}) }),
     createBindGroup: () => ({}),
     createCommandEncoder: () => encoder,
     createBuffer: ({ label = '', size, usage }: GPUBufferDescriptor): Buffer => ({
