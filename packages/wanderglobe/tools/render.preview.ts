@@ -202,7 +202,7 @@ const LIGHT_SHOTS: string[] = ['lambert', 'painted'];
 import { makeZoneShift } from '../src/render/common/zoneLook';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { deserialize } from 'node:v8';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { it } from 'vitest';
 import { defaultEpoch, seasonPhase, sunDirection, withLocalTime } from '../src/core/calendar';
 import { cubeFaceUvToDirection, directionToCubeFace, latLonToDirection } from '../src/core/coords';
@@ -299,8 +299,6 @@ import { attachWaterfallMist } from '../src/render/world/water/mist/waterfallMis
 import { settleAround } from './settleBake';
 import { fineReliefOf, parseFineScales } from '../src/world/fineRelief';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
-import { builtUpRadius } from '../src/world/graph/urban';
-import type { Site } from '../src/world/sites/site';
 import { alignmentBerms, bermsWanted } from '../src/world/networks/berms';
 import type { RiverIndex } from '../src/world/riverIndex';
 import { WATER_VERSION } from '../src/world/water/types';
@@ -320,6 +318,7 @@ import type { VolumetricQuality } from '../src/render/world/clouds/volumetrics';
 import { encodePng } from './png';
 import { ImageChecks } from './bench/imageChecks';
 import { composeSheet } from './sheet';
+import { setHostSites } from './hostSites';
 import { previewGiven, previewWorld } from './previewWorld';
 import { makeDepthPass } from './artloop/depth';
 import { buildWorld } from '../src/world/worldBuild';
@@ -3727,22 +3726,10 @@ it('renders preview views', { timeout }, async () => {
   // The bridge kit and the carved tunnels along the alignments.
   if (alignments) scene.bridges.setAlignments(alignments, { road: built.graph.bridges });
   if (tracks) scene.bridges.addPaths(tracks);
-  // SITES=<module>: what a host puts on the world (P-079), laid round each view's place.
-  if (process.env.SITES) {
-    const { sites } = (await import(/* @vite-ignore */ resolve(process.env.SITES))) as {
-      sites: Site[];
-    };
-    const towns = built.graph.settlements;
-    scene.sites.setTowns(
-      Array.from(towns.population, (people, i) => ({
-        dir: new Vec3d(towns.points[3 * i]!, towns.points[3 * i + 1]!, towns.points[3 * i + 2]!),
-        radius: builtUpRadius(people),
-      })),
-    );
-    // A still waits for what is near; a site then takes one frame.
-    scene.sites.budgetMs = 10_000;
-    scene.sites.setSites(sites);
-  }
+  // SITES=<module>: what a host puts on the world (P-079, tools/hostSites.ts). A still waits for
+  // what is near, so a site takes one frame.
+  scene.sites.budgetMs = 10_000;
+  await setHostSites(scene, built.graph.settlements);
   if (alignments) scene.tunnels.setAlignments(alignments, params.seed, worldSeams);
   if (late) scene.addWalks([], late.laid);
   scene.terrainReady = true;
