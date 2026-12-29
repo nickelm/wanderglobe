@@ -105,6 +105,11 @@ export class Walker<B extends WalkerBody = ReferenceController> {
    * over it while the body swims. −Infinity on dry ground; 0, the mean sea, by default.
    */
   seaAt: (d: Readonly<Vec3d>) => number = () => 0;
+  /**
+   * What the figure and the camera are drawn over the body by (m), for a swimmer on waves that the
+   * water's level knows nothing of; asked once a pose. None by default.
+   */
+  waveAt: ((d: Readonly<Vec3d>) => number) | null = null;
   /** The pose drawn this frame, between the last two steps (`pose`). */
   readonly renderSpot = new Vec3d(0, 0, 1);
   renderHeading = 0;
@@ -232,7 +237,9 @@ export class Walker<B extends WalkerBody = ReferenceController> {
     dh -= 2 * Math.PI * Math.round(dh / (2 * Math.PI));
     this.renderHeading = this.prevHeading + dh * a;
     this.renderGround = this.prevGround + (this.body.height - this.prevGround) * a;
-    this.renderBase = Math.max(this.seaAt(this.renderSpot), this.renderGround);
+    const wave = this.waveAt?.(this.renderSpot) ?? 0;
+    this.renderBase = Math.max(this.seaAt(this.renderSpot), this.renderGround) + wave;
+    this.renderGround += wave;
     const { east, north } = localFrame(this.renderSpot);
     const sh = Math.sin(this.renderHeading);
     const ch = Math.cos(this.renderHeading);

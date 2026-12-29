@@ -32,10 +32,13 @@ import {
   hamletStart,
   roadStart,
   RoadSurface,
+  SETTLEMENT_PILES,
+  SETTLEMENT_PORT,
   settlementKind,
   URBAN_VERTICES,
 } from '../../../world/graph/graph';
 import type { RoadNetwork, WorldGraph } from '../../../world/graph/graph';
+import { PILE_REACH } from '../../../world/settlements/grown/piles/sites';
 import { STRUCTURE } from '../../../world/networks/alignment';
 import { alignedPoint, linksByLine } from '../../../world/networks/alignments';
 import type { Alignments } from '../../../world/networks/alignments';
@@ -200,6 +203,32 @@ export const BUILT_INDUSTRY = 1;
 export const BUILT_HAMLET = 0.25;
 /** The disc's radius (m): a hamlet's plan lies inside it at the edge noise's narrowest. */
 const HAMLET_DISC = 240;
+
+/**
+ * The calm water round a port and round a village on piles (m). A harbor is known only once its
+ * town is planned, but it lies within 1.35 radii of the outline (`HARBOR.reach`), which grows to
+ * about 1.6 times the built-up radius along its roads, and its jetties go out 84 m.
+ */
+const HAVEN = { port: 1.35 * 1.6, beyond: 150, piles: PILE_REACH };
+
+/** The settlements whose quays, jetties, boats and decks no wave may reach. */
+export function havensOf(
+  graph: Pick<WorldGraph, 'settlements'>,
+): { point: Vec3d; radius: number }[] {
+  const { points, population, flags } = graph.settlements;
+  const out: { point: Vec3d; radius: number }[] = [];
+  for (let i = 0; i < population.length; i++) {
+    const f = flags[i]!;
+    if (!(f & (SETTLEMENT_PORT | SETTLEMENT_PILES))) continue;
+    const port =
+      f & SETTLEMENT_PORT ? HAVEN.port * builtUpRadius(population[i]!) + HAVEN.beyond : 0;
+    out.push({
+      point: new Vec3d(points[3 * i]!, points[3 * i + 1]!, points[3 * i + 2]!),
+      radius: Math.max(port, f & SETTLEMENT_PILES ? HAVEN.piles : 0),
+    });
+  }
+  return out;
+}
 
 /** Urban radius (m) of a settlement: about 3.2 km at 100,000 people. */
 export function urbanRadius(population: number): number {
@@ -536,6 +565,8 @@ export class InfraScene {
    */
   readonly outlines: Float32Array;
   readonly sites: BuiltSite[] = [];
+  /** The harbors' and the pile villages' waters, which the sea's waves keep out of. */
+  readonly havens: { point: Vec3d; radius: number }[];
   /**
    * Roads and spurs as drawn (smoothed, or along their alignments), unit directions xyz,
    * with their class: what settlement plans take as their arterials, so houses keep
@@ -576,6 +607,7 @@ export class InfraScene {
   ) {
     this.alignments = alignments;
     this.trackEnds = tracksAtSettlements(graph);
+    this.havens = havensOf(graph);
     this.habitability = graph.habitability;
     this.habitabilityResolution = graph.resolution;
     const segs: number[] = [];

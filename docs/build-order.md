@@ -3135,6 +3135,17 @@ World track, by Niklas's brief of 2026-12-23: rivers, streams, lakes and coasts 
 
 **Open.** The frame time on a real GPU, and the surface judged in motion there. The painted water is still shaded under it. The mirror shows only what is on the screen, and the waves do not bend toward the shore. Whether phones draw it waits for the measurement.
 
+**Follow-up: higher waves** (2026-12-29; Niklas after a test on the G14: "The surf seems good but no real waves", then "higher waves and bigger swell please"). No change to the world, `GENERATOR_VERSION` or the contract's digests.
+
+- **Swell** (`swell.ts`): 1 to 1.5 m from trough to crest on the open sea in calm air and 2.6 to 3.6 m at 14 m/s, where it was 0.4 m at most, in five waves of 62 to 187 m. The wind changes the height alone, over about 12 s, never the length or the clock.
+- **Surf**: rows of up to 1.1 m in calm air and 2 m at 14 m/s on an open coast (0.75 m before), every 8.5 s, from 175 m out. The tongues run up to 9 m.
+- **Calm water** round ports and villages on piles, whose quays and decks stand 1.1 to 2.1 m over the highest tide and whose boats ride the tide alone.
+- **A swimmer** is drawn on the waves, and the cameras keep over them (`waveLift.ts`). The physics stays flat.
+- **The missing reflections.** The mirror went off with the clouds' low quality, which is the governor's first step down on a computer that struggles. It now stays, and a light wind weakens it less. Under `?dev` the debug panel's _Water_ line and the console say whether the mirror is drawn, and why not.
+- Two review places, _higher waves_, stand in the list. `docs/water/water-surface.md` has the details.
+
+**Open.** The frame time and the motion on a real GPU, and whether the governor was the only cause of the missing reflections there.
+
 ### WP-2.167 The straight cuts in the ground
 
 World track, after WP-2.123 and before WP-2.124 (D-1051). Beside great escarpments the generated ground has straight steps of about 40 m within 50 m, several hundred meters long, on the lines between two cells of the 1.5 km global grid: on seed 1983 at (0.39543, −0.16587, −0.90340) and on seed 4 near Mount Petio. The raw data tile has them before any edit, so the cause lies in the tile kernel or the maps it reads. Find it, cure it there and in the CPU twin, and keep the great cliffs as high and as sharp as they are. With it, the built dams: `damWalls` and the retaining walls share the operator kind `wall` and count apart, so `editsExcerpt` can look a dam up among the retaining walls and break a tunnel portal's seam.

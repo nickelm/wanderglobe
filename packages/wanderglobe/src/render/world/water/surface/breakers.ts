@@ -23,17 +23,17 @@ type V2 = Node<'vec2'>;
 
 export const BREAKERS = {
   /** Seconds from one row to the next. */
-  period: 6.5,
+  period: 8.5,
   /** A row's length (m) at the shore, and what it is longer by per meter off it. */
-  length: [8.5, 0.16] as const,
+  length: [15, 0.24] as const,
   /** The rows rise from nothing at the first distance (m) and are whole at the second. */
-  far: [112, 45] as const,
+  far: [175, 80] as const,
   /** A row's height at the break (m) per meter of the coast's own waves, and the most. */
-  height: 0.17,
-  most: 0.75,
+  height: 0.8,
+  most: 2,
   /** The share of it in calm air, what wind adds, and the winds (m/s) from which and up to which. */
-  calm: 0.7,
-  windy: 0.6,
+  calm: 0.55,
+  windy: 0.45,
   wind: [3, 14] as const,
   /** No wave stands higher over the water than this share of its depth. */
   limit: 0.7,
@@ -42,12 +42,12 @@ export const BREAKERS = {
   /** The share of a row's length its front takes: far out, and where it breaks. */
   front: [0.38, 0.24] as const,
   /** The mesh's own front: too steep a one would jump from vertex to vertex. */
-  meshFront: 0.38,
+  meshFront: 0.32,
   /** The mesh carries the rows' height to the first distance from the eye (m), none past the second. */
-  raised: [90, 240] as const,
+  raised: [170, 420] as const,
   /** The water runs up the beach by this share of the rows' height, over at most so many meters. */
-  runUp: 0.6,
-  tongue: 6,
+  runUp: 0.4,
+  tongue: 9,
   /** The part of the period it runs up in. */
   up: 0.42,
   /** Water within the first distance (m) of the shore rises with the tongue, none past the second. */

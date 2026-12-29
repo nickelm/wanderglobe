@@ -13,7 +13,7 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, Sphere, Vector3 } from 'three/webgpu';
 import type { MeshBasicNodeMaterial, Node } from 'three/webgpu';
 import type { TileKey } from '../../../../core/tiles';
-import { parentTile, parseTileKey, tileKeyString } from '../../../../core/tiles';
+import { parentTile, parseTileKey, tileForDirection, tileKeyString } from '../../../../core/tiles';
 import { Vec3d } from '../../../../core/vec3d';
 import { cellDirection, WATER_DATA, waterDataInput } from '../../../../world/water/waterData';
 import type { WaterDataInput } from '../../../../world/water/waterData';
@@ -35,12 +35,14 @@ import {
 import { canCut, cutSheet, mayHaveWaves, plainSheetWorld } from './sheetCut';
 import { sheetOver } from './sheetJob';
 import type { SheetSea } from './sheetJob';
-import { MIRROR, mirrorMaterial, mirrorUniforms } from './mirror';
+import { MIRROR, mirrorMaterial, mirrorStrength, mirrorUniforms } from './mirror';
+import { breeze } from './ripples';
 import { sheetMaterial } from './sheetMaterial';
 import type { SheetMaterial } from './sheetMaterial';
 import { channelsNear, sheetReach } from './sheetReach';
 import { SHEET_ATTRIBUTES } from './sheetMesh';
 import type { SheetAttribute, SheetMesh } from './sheetMesh';
+import { SheetReader } from './waveLift';
 import { SHEET_LOD, sheetTiles } from './sheetTiles';
 import { WaveReach } from './shoreField';
 import type { SheetTile } from './sheetTiles';
@@ -90,6 +92,9 @@ interface Entry {
   /** The same mesh in the pipeline's overlay (`mirror.ts`), once the eye has been near. */
   mirror: Mesh | null;
   origin: Vec3d | null;
+  /** The sheet as built, and what reads it for the figures and cameras on it, once asked. */
+  sheet: Pick<SheetMesh, 'key' | 'attributes' | 'cell'> | null;
+  reader: SheetReader | null;
   used: number;
 }
 
@@ -112,6 +117,7 @@ type Scene = Pick<
   | 'postEnabled'
   | 'volumetrics'
   | 'drawnTide'
+  | 'waveAt'
 >;
 
 /**
@@ -126,6 +132,9 @@ export function tideUnder(
 }
 const under = new Vec3d();
 
+/** The share of the way to its aim that something goes in `passed` s, with a time constant (s). */
+const ease = (passed: number, time: number) => 1 - Math.exp(-passed / time);
+
 /** How soon a tile's data is asked for. */
 const priorityOf = (t: SheetTile): number => 100 / (1 + t.distance / 1000);
 
@@ -134,6 +143,9 @@ const priorityOf = (t: SheetTile): number => 100 / (1 + t.distance / 1000);
  * first distance (m), until all the tiles nearer than the second are built.
  */
 const STAND_IN = { jump: 1000, near: 1000 };
+
+/** Seconds in which the waves' height follows the wind, and a swimmer the waves where a sheet begins. */
+const EASE = { wind: 12, ride: 0.15 };
 
 /** The highest tide anywhere (m): ground below it may flood. */
 const HIGHEST_TIDE = 4.5;
@@ -173,6 +185,13 @@ export class WaterSurface {
   private index: WaterIndex | null = null;
   /** The sea's waves along this world's coasts. */
   private waves: WaveReach | null = null;
+  private infra: TerrainWorld['infra'];
+  /** Where the last frame was seen from, and whether it drew the sheets. */
+  private readonly eye = new Vec3d();
+  private shown = false;
+  /** What a swimmer's figure stands over the flat water by (m), and when that was asked last (ms). */
+  private riding = 0;
+  private rode = Number.NaN;
   private current: { id: string; ground: SheetGround } | null = null;
   /** Tiles found to hold water, perhaps, and those a worker could not build. */
   private readonly wet = new Set<string>();
@@ -206,6 +225,7 @@ export class WaterSurface {
     this.group.name = 'water surface';
     this.mirrors.name = 'water mirror';
     view.scene.add(this.group);
+    view.waveAt = (d) => this.waveAt(d);
   }
 
   /** Builds and places the sheets for a frame seen from `eye` (m, planet-centered). */
@@ -214,19 +234,22 @@ export class WaterSurface {
     const world = view.terrain.currentWorld;
     const rivers = world?.rivers;
     const index = rivers instanceof WaterIndex ? rivers : null;
-    if (index !== this.index) {
+    if (index !== this.index || world?.infra !== this.infra) {
       this.clear();
+      this.infra = world?.infra;
       this.index = index;
       this.input = index && world ? waterDataInput(index, world.radius, () => 0) : null;
       const coast = this.input?.coast;
-      this.waves = coast && world ? new WaveReach(coast, world.radius) : null;
+      this.waves =
+        coast && world ? new WaveReach(coast, world.radius, world.infra?.havens ?? []) : null;
     }
     const shown =
       this.input !== null &&
       view.terrainReady &&
       view.useTiles &&
       view.terrain.exaggerationUniform.value === 1;
-    this.group.visible = shown;
+    this.group.visible = this.shown = shown;
+    this.eye.copy(eye);
     this.stats.drawn = this.stats.triangles = this.stats.mirrored = this.stats.pending = 0;
     this.mirrors.visible = false;
     if (!shown || !world) {
@@ -241,7 +264,7 @@ export class WaterSurface {
     const state = view.weatherState;
     const wind = this.wind ?? state.wind.value;
     u.wind.value.set(wind.x, wind.y, wind.z);
-    u.windSpeed.value = u.wind.value.length();
+    const speed = (u.windSpeed.value = u.wind.value.length());
     u.rain.value = view.volumetrics.quality === 'low' ? 0 : (this.rain ?? state.rain.value);
     // The terrain's painted sea makes way for a surface that sinks.
     if (eye.distanceTo(this.eyeWas) > STAND_IN.jump) this.standIn = true;
@@ -249,6 +272,9 @@ export class WaterSurface {
     this.setPaint(under.copy(eye).normalize(), world.radius, tide);
     const passed = Number.isFinite(this.last) ? Math.max(0, (now - this.last) / 1000) : 0;
     if (!view.paused) u.clock.value += Math.min(0.1, passed);
+    // The sea takes a while to rise and to calm; a still, and the first frame, has it as it is.
+    const followed = u.swellWind.value + (speed - u.swellWind.value) * ease(passed, EASE.wind);
+    u.swellWind.value = this.standIn || !(passed > 0) ? speed : followed;
     // A page out of sight draws no frames: its time away counts as one short wait.
     this.workers?.wait(Math.min(1, passed));
     this.last = now;
@@ -264,6 +290,45 @@ export class WaterSurface {
     this.reflect(wanted, eye);
     this.evict();
     this.standIn &&= wanted.some((t) => t.distance < STAND_IN.near && !this.entries.has(t.id));
+  }
+
+  /**
+   * How high the drawn waves stand over the flat water (its level at the tide) at a direction (m);
+   * 0 where no sheet is drawn. The water itself, and what floats in it, knows of no waves.
+   */
+  waveAt(d: Readonly<Vec3d>): number {
+    const world = this.view.terrain.currentWorld;
+    if (!this.shown || !world) return 0;
+    const u = this.look.uniforms;
+    const at = {
+      clock: u.clock.value,
+      tide: u.tide.value,
+      wind: u.swellWind.value,
+      waves: u.waves.value,
+    };
+    for (let level = SHEET_LOD.finest; level >= SHEET_LOD.coarsest; level--) {
+      const e = this.entries.get(tileKeyString(tileForDirection(d, level)));
+      if (!e?.sheet || !e.mesh?.visible) continue;
+      e.reader ??= new SheetReader(e.sheet, SHEET_LOD.size);
+      const away = Math.sqrt(
+        world.radius ** 2 + this.eye.dot(this.eye) - 2 * world.radius * this.eye.dot(d),
+      );
+      return e.reader.liftAt(d, world.radius, at, away) ?? 0;
+    }
+    return 0;
+  }
+
+  /**
+   * What a figure at `d` is drawn over the flat water by (m): on the waves while it is `afloat`,
+   * and gently on and off them. For one figure, asked once a frame.
+   */
+  ride(d: Readonly<Vec3d>, afloat: boolean, now = performance.now()): number {
+    const passed = Number.isFinite(this.rode) ? Math.max(0, (now - this.rode) / 1000) : 0;
+    this.rode = now;
+    const wanted = afloat ? this.waveAt(d) : 0;
+    this.riding += (wanted - this.riding) * ease(passed, EASE.ride);
+    if (!afloat && this.riding < 1e-3) this.riding = 0;
+    return this.riding;
   }
 
   /** The tiles in the order they are built: near ones first, those behind the camera last. */
@@ -385,7 +450,7 @@ export class WaterSurface {
       const data = terrain.dataTile(dataTileFor(o));
       return data ? [data] : [];
     });
-    const strength = this.waves && mayHaveWaves(k, under) ? this.waves.tile(k) : null;
+    const strength = this.waves && mayHaveWaves(under) ? this.waves.tile(k) : null;
     return { coarse: coarseGround(k, terrain), strength };
   }
 
@@ -452,6 +517,8 @@ export class WaterSurface {
       mesh,
       mirror: null,
       origin: sheet?.origin ?? null,
+      sheet: sheet && { key: sheet.key, attributes: sheet.attributes, cell: sheet.cell },
+      reader: null,
       used: this.frame,
     });
   }
@@ -499,16 +566,42 @@ export class WaterSurface {
     }
   }
 
+  /** Why nothing is mirrored in this frame; null where something is. */
+  private whyNoMirror(): string | null {
+    if (!this.shown) return 'the layer is hidden';
+    if (!(this.mirrorLook.strength.value > 0)) return 'set to 0';
+    if (!this.view.postEnabled) return 'post-processing is off';
+    if (!this.view.pipeline) return 'no post pipeline';
+    if (this.stats.mirrored > 0) return null;
+    return this.stats.pending > 0 ? 'the sheets are not built yet' : 'no water near';
+  }
+
+  /** One line on what is drawn, for the debug panel: the sheets, the mirror and the weather on them. */
+  report(): string {
+    const { stats, view } = this;
+    const u = this.look.uniforms;
+    const none = this.whyNoMirror();
+    const strength =
+      mirrorStrength(breeze(u.windSpeed.value), u.rain.value, 0) * this.mirrorLook.strength.value;
+    return [
+      `${stats.drawn} sheets, ${stats.pending} pending`,
+      none ? `no mirror: ${none}` : `mirror on ${stats.mirrored}, strength ${strength.toFixed(2)}`,
+      `wind ${u.windSpeed.value.toFixed(1)} (waves follow ${u.swellWind.value.toFixed(1)}) m/s`,
+      `rain ${u.rain.value.toFixed(2)}`,
+      `clouds ${view.volumetrics.quality}`,
+    ].join('; ');
+  }
+
   /**
    * Draws the sheets shown near the eye again in the pipeline's overlay, for the banks and trees
-   * mirrored in them. None without a pipeline, at a low quality or from high up.
+   * mirrored in them. None without a pipeline or from high up. The quality of the clouds has no say:
+   * a computer that struggles takes that down first, and lost its reflections with it.
    */
   private reflect(wanted: readonly SheetTile[], eye: Readonly<Vec3d>): void {
     const { view, mirrors } = this;
     const pipeline = view.postEnabled ? view.pipeline : null;
     for (const o of mirrors.children) o.visible = false;
-    if (!pipeline || view.volumetrics.quality === 'low' || !(this.mirrorLook.strength.value > 0))
-      return;
+    if (!pipeline || !(this.mirrorLook.strength.value > 0)) return;
     if (this.mirror?.of !== pipeline) {
       this.dropMirrors();
       const { clock, rain } = this.look.uniforms as { clock: unknown; rain: unknown };
@@ -610,6 +703,7 @@ export class WaterSurface {
     this.workers?.dispose();
     this.workers = null;
     this.view.scene.remove(this.group);
+    this.view.waveAt = null;
     this.lower(null);
     this.look.dispose();
   }

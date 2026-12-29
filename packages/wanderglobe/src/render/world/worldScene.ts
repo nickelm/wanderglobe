@@ -646,9 +646,15 @@ export class WorldScene {
   /** The drawn surface with its snow (WP-2.47), or the water's at the tide's level. */
   private cameraGround(d: Readonly<Vec3d>): number | null {
     const g = this.terrain.drawnSurfaceAt(d);
-    if (g === null || !this.tideSurface || g > HIGHEST_TIDE) return g;
-    return this.tideSurface(d) ?? g;
+    if (g === null || g > HIGHEST_TIDE) return g;
+    return (this.tideSurface?.(d) ?? g) + (this.waveAt?.(d) ?? 0);
   }
+
+  /**
+   * How high the drawn waves stand over the flat water at a direction (m): the cameras keep over
+   * them. Set by the water's surface while it is attached (`WaterSurface.waveAt`).
+   */
+  waveAt: ((d: Readonly<Vec3d>) => number) | null = null;
 
   /**
    * Moves the painted sea with the tide under `eye` (docs/water/water-surface.md), for a view that
