@@ -200,6 +200,11 @@ export interface SettlementInput {
   outline: Float32Array | number[];
   /** Regional roads through it, with their class (0 main road, 1 local road). */
   arterials: { points: number[]; roadClass: number }[];
+  /**
+   * The same roads as they are laid and drawn, unsimplified, with half their paving (m). A plan's
+   * street winds a little beside them, so whatever stands by a road is measured from these.
+   */
+  laid?: { points: number[]; half: number }[];
   /** The id of the pack it is grown with, in place of its style's (a debug and tool switch). */
   pack?: string;
   /**

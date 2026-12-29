@@ -378,6 +378,7 @@ export function growSettlement(
     works: works.props,
     wet: (x, y) => patchWater(patch, x, y),
     rng: own,
+    laid: input.laid,
   });
   const game = gameData({
     plan,

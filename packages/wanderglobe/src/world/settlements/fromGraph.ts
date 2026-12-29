@@ -6,7 +6,7 @@
 import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
 import type { RiverSegments } from '../riverIndex';
-import { SETTLEMENT_PILES, SETTLEMENT_PORT, URBAN_VERTICES } from '../graph/graph';
+import { ROAD_WIDTH, SETTLEMENT_PILES, SETTLEMENT_PORT, URBAN_VERTICES } from '../graph/graph';
 import { builtUpRadius } from '../graph/urban';
 import type { WorldGraph } from '../graph/graph';
 import { SettlementFrame } from './frame';
@@ -273,9 +273,11 @@ export function settlementInput(
   const outline = outlineOf(w, i);
   const reach = reachOf(outline);
   const arterials: SettlementInput['arterials'] = [];
+  const laid: NonNullable<SettlementInput['laid']> = [];
   for (const r of w.roads) {
     for (const piece of clipLocal(frame, r.points, reach)) {
       arterials.push({ points: simplify(densify(piece, 40), 2), roadClass: r.roadClass });
+      laid.push({ points: piece, half: ROAD_WIDTH[r.roadClass]! / 2 });
     }
   }
   const rivers: SettlementInput['rivers'] = [];
@@ -358,6 +360,7 @@ export function settlementInput(
     flavor: node?.flavor ?? 4,
     outline,
     arterials,
+    laid,
     ways,
     rivers,
     ...(brooks.length > 0 ? { brooks } : {}),
