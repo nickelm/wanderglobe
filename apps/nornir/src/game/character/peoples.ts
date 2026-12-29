@@ -194,6 +194,14 @@ const HAIR = [
 ];
 const EYES = ['#2f1d12', '#5a3a1f', '#7c5b2b', '#5f6b3a', '#3f6b57', '#4a7391', '#6f7f8a'];
 
+/** What some peoples have besides (Niklas, 2026-12-29): the blue of frost, the green of the woods, and purple. */
+const BLUE_HAIR = ['#24385c', '#3f6494', '#7fa3c4', '#b9d0e0'];
+const PURPLE_HAIR = ['#3a2350', '#64407f', '#9473ad'];
+const GREEN_HAIR = ['#24452f', '#47754a', '#86a873'];
+const BLUE_EYES = ['#2f5fae', '#63b0dc'];
+const PURPLE_EYES = ['#5b3b9c', '#9a6cc9'];
+const GREEN_EYES = ['#2f8a4a', '#8fbf4d'];
+
 const within = (r: number): Range => ({ min: -r, max: r });
 const HELD = { size: 1, hand: 1, trunk: 1 };
 
@@ -324,8 +332,9 @@ export const PEOPLES: readonly People[] = [
     posture: {},
     surface: { kind: 'skin', moss: 0 },
     skin: SKIN,
-    hairColors: HAIR,
-    eyeColors: EYES,
+    // Of the frost and of the woods alike, until each has a people of its own (P-076).
+    hairColors: [...HAIR, ...BLUE_HAIR, ...GREEN_HAIR, ...PURPLE_HAIR],
+    eyeColors: [...EYES, ...BLUE_EYES, ...GREEN_EYES, ...PURPLE_EYES],
     // Long and narrow, with a high brow and wide-set heavy-lidded eyes.
     face: {
       jaw: -0.5,
@@ -380,8 +389,8 @@ export const PEOPLES: readonly People[] = [
     posture: {},
     surface: { kind: 'skin', moss: 0 },
     skin: SKIN,
-    hairColors: HAIR,
-    eyeColors: EYES,
+    hairColors: [...HAIR, ...BLUE_HAIR, ...PURPLE_HAIR],
+    eyeColors: [...EYES, ...BLUE_EYES, ...PURPLE_EYES],
     // Grown, and not to be taken for children: big ears, a sharp nose, a wide mouth.
     face: {
       jaw: 0.2,

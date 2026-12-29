@@ -4488,6 +4488,18 @@ _P-072, the second of its order of work, its other half; P-066, part H; on the g
 - **Files.** `src/game/classes/{build,levels,spells,strengths}.ts`, `src/game/combat/{arm,combat,charms,strengths}.ts`, `src/game/foes/foes.ts`, `src/app/proving/`; `tests/readiness.test.ts`.
 - **Look at.** `proving.html?class=runemaster&friend=warrior,healer&foes=barsark:4`.
 
+### WP-2.241 The creator: one scale, and how axes are worn
+
+**Built 2026-12-29; waits for sign-off.** Niklas's notes of that day, after his test on the G14.
+
+- **One scale.** The camera frames 3.6 m for every people, so that a vätte is small and a troll large. Zoom is the player's and stays as one goes from people to people. A post beside the figure has a band for each half meter and the meters in figures. The face's view is as before.
+- **Straight ahead.** The character looks where its body faces, however one turns it.
+- **Colors.** Vättar may have blue and purple hair and eyes besides the natural ones; alver blue, green and purple, until the frost's and the wood's have a people each.
+- **At the hip.** An axe or a mace has its head at the waist, and the haft runs back along the thigh. Trolls wear theirs as before.
+- **Two weapons.** The right hand is held farther out at the ready, for all but trolls (`Dual_Ready`, and what begins and ends in it).
+- **Files.** `src/app/character/{creatorStage,stow,plan}.ts`, `src/game/character/peoples.ts`, `tools/characters/authoredDual.ts`, `assets/characters/clips/{dual,frenzy}`; views `axes.*` of `figure.preview.ts`.
+- **Look at.** The start page with `?creator=5`: go from _Troll_ to _Vätte_; _Clothes_, two axes, with _Weapon in hand_ on and off.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
