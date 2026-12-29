@@ -39,6 +39,7 @@ import {
 } from './current';
 import { RETRY } from './fetches';
 import { fetchAhead } from './figure';
+import { FirstFrame } from './firstFrame';
 
 /** The status until the GPU has finished the first frame with the figure (`CreatorStage.seen`). */
 const DRAWING = 'The character is being drawn …';
@@ -94,6 +95,7 @@ class Creator {
   /** What had the focus before it opened. */
   private before: Element | null = null;
   private loading: Promise<void> | null = null;
+  private first: FirstFrame | null = null;
   /** The next try after files that did not come. */
   private again: ReturnType<typeof setTimeout> | undefined;
   /** Whether the preview shares the GPU with a game, which wants its memory back. */
@@ -250,6 +252,7 @@ class Creator {
     if (!finish) return;
     this.finish = null;
     clearTimeout(this.again);
+    this.first?.stop();
     this.stage?.stop();
     this.el.remove();
     window.removeEventListener('keydown', this.stray, true);
@@ -285,11 +288,14 @@ class Creator {
       return;
     }
     this.say('The character is being fetched …');
+    this.first?.stop();
+    const first = (this.first = new FirstFrame((text) => this.say(text)));
     try {
       const fetched = loadCharacterAssets();
       fetched.catch(() => {});
       // Kept even if the files fail: a canvas takes one renderer.
       const stage = (this.stage ??= await CreatorStage.create(this.canvas, device));
+      first.next();
       stage.onProblem = (text) => this.say(text);
       stage.onWaiting = (waits) => this.say(waits ? 'Something did not load; it follows.' : '');
       const assets = (this.assets = await fetched);
@@ -299,12 +305,15 @@ class Creator {
       this.changed();
       await stage.setAssets(assets, this.state.character);
       stage.show(this.state.character);
+      first.next();
       this.say(DRAWING);
       // Not awaited: a creator closed meanwhile draws no more.
       void stage.seen().then(() => {
-        if (this.status.textContent === DRAWING) this.say('');
+        first.next();
+        if ([DRAWING, first.said].includes(this.status.textContent ?? '')) this.say('');
       });
     } catch (e) {
+      first.stop();
       console.error('The character creator has no preview', e);
       if (!this.stage)
         return this.say('No preview: ' + (e instanceof Error ? e.message : String(e)));

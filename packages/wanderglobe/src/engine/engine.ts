@@ -262,6 +262,19 @@ export class Engine {
   }
 
   /**
+   * The host draws something else on the engine's GPU while it draws neither the view nor the map
+   * (a character creator): what the engine makes beside its frames rests with them, or the other
+   * picture waits behind it. The first frame after it is set back goes on.
+   */
+  get resting(): boolean {
+    return this.view.resting;
+  }
+  set resting(on: boolean) {
+    this.view.resting = on;
+    if (on) this.trailFollower?.rest();
+  }
+
+  /**
    * Has the largest kernels of a world compiled beside whatever else goes on, before one is opened
    * (`warmWorldKernels`): some drivers take ten seconds and more for each. `fresh` adds those only a
    * world that is not stored needs. Not on a phone, which has no memory for it beside a world.

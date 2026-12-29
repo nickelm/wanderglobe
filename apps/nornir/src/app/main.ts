@@ -1114,7 +1114,7 @@ async function main(): Promise<void> {
   let creatorOpen = false;
   const changeCharacter = async (accept: string): Promise<'taken' | 'back' | 'failed'> => {
     if (creatorOpen || buildScreen.active) return 'back';
-    creatorOpen = true;
+    creatorOpen = engine.resting = true;
     const listening = input.enabled;
     // A key held down now is let go in the creator, where the input layer does not hear it.
     input.releaseAll();
@@ -1133,7 +1133,7 @@ async function main(): Promise<void> {
       notify('The character creator did not open (see the console).');
       return 'failed';
     } finally {
-      creatorOpen = false;
+      creatorOpen = engine.resting = false;
       input.enabled = listening;
     }
   };

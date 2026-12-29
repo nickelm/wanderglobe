@@ -610,8 +610,15 @@ export class WorldScene {
     return this.terrain.nearMissing ? GROUND : NONE;
   }
 
+  /**
+   * The page draws something else over a view that stands still (Nornir's character creator): all
+   * that waits for ground here waits for that too, and leaves it the GPU.
+   */
+  resting = false;
+
   /** Whether ground round the eye is missing: what lies far off waits meanwhile. */
   get groundMissing(): boolean {
+    if (this.resting) return true;
     const drawn = performance.now() - this.groundAt < 3000;
     return drawn && (this.hurried || this.terrain.nearMissing);
   }

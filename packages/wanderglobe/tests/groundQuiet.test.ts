@@ -13,13 +13,14 @@ function stage(height = 60) {
     lastEye: new Vec3d(R + height, 0, 0),
     groundAt: performance.now(),
     hurried: false,
+    resting: false,
   });
   const took = async () => {
     const t = performance.now();
     await scene.quiet();
     return performance.now() - t;
   };
-  return { terrain, took };
+  return { terrain, scene, took };
 }
 
 describe('the turn of work that nobody waits for', () => {
@@ -28,6 +29,13 @@ describe('the turn of work that nobody waits for', () => {
     const high = stage(50_000);
     high.terrain.stands = false;
     expect(await high.took()).toBeLessThan(90);
+  });
+
+  it('waits while the page draws something else', async () => {
+    const { scene, took } = stage();
+    scene.resting = true;
+    setTimeout(() => (scene.resting = false), 300);
+    expect(await took()).toBeGreaterThan(280);
   });
 
   it('waits for ground that is missing, then for it to stand still, but not for ever', async () => {

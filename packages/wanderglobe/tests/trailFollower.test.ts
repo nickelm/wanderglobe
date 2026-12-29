@@ -222,6 +222,12 @@ describe('the trails as the player goes about', () => {
     await new Promise((r) => setTimeout(r, 0));
     s.stand(4500);
     expect(taken.at(-1)).toBe(4500);
+    // While the page draws something else, nothing is laid; the map's next frame goes on.
+    paths.pace = 3;
+    s.f.rest();
+    expect([paths.pace, paths.yields, s.layer.pace]).toEqual([0, true, 0]);
+    s.look();
+    expect([paths.pace, paths.yields]).toEqual([1, false]);
   });
 
   it('end with their world', () => {

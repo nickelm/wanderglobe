@@ -99,6 +99,7 @@ export class CreatorStage {
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   /** Frames drawn, for the tools. */
   frames = 0;
+  private failed = false;
   /** Told once the GPU has finished the first frame with the figure in it (`seen`). */
   private onSeen: (() => void) | null = null;
 
@@ -112,7 +113,15 @@ export class CreatorStage {
     const renderer = new WebGPURenderer({ canvas, device, antialias: true });
     await renderer.init();
     if (!isOnWebGpuBackend(renderer)) throw new Error('WebGPU is not available here.');
-    return new CreatorStage(canvas, renderer, device);
+    const stage = new CreatorStage(canvas, renderer, device);
+    void device.lost.then((info) => {
+      if (info.reason === 'destroyed' || stage.off.signal.aborted) return;
+      console.error('The character creator lost the GPU:', info.message);
+      stage.onProblem(
+        'The graphics card gave up. Your choices count; reload the page to see them.',
+      );
+    });
+    return stage;
   }
 
   private constructor(
@@ -180,11 +189,14 @@ export class CreatorStage {
   }
 
   /**
-   * Resolves once the character is on the screen: the GPU has finished a frame drawn with it. Over
-   * a world the GPU may be at that world's work for long after the figure's files are there.
+   * Resolves once the character is on the screen: the GPU has finished a frame drawn with it, and
+   * the browser has had the time to show it. Over a world the GPU may be at that world's work for
+   * long after the figure's files are there.
    */
   seen(): Promise<void> {
-    return new Promise((resolve) => (this.onSeen = resolve));
+    return new Promise((resolve) => {
+      this.onSeen = () => requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
   }
 
   get ready(): boolean {
@@ -330,7 +342,16 @@ export class CreatorStage {
       this.running = requestAnimationFrame(frame);
       const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
       this.last = now;
-      this.draw(dt);
+      try {
+        this.draw(dt);
+      } catch (e) {
+        // Once: it would fail again with every frame.
+        if (!this.failed) {
+          console.error('The preview', e);
+          this.onProblem('The preview could not be drawn (see the console).');
+        }
+        this.failed = true;
+      }
     };
     this.running = requestAnimationFrame(frame);
   }
@@ -419,7 +440,7 @@ export class CreatorStage {
     const { onSeen } = this;
     if (!onSeen || !this.ready) return;
     this.onSeen = null;
-    void this.device.queue.onSubmittedWorkDone().then(onSeen, onSeen);
+    void this.device.queue.onSubmittedWorkDone().then(onSeen, () => {});
   }
 
   private gesture(dt: number): void {
