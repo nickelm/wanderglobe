@@ -391,6 +391,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1397 to D-1400: `ccr-53dac411-bt2g4y`, the style regions and mixed borders (WP-2.211, P-069), 2026-12-29.
 - WP-2.222, D-1364 to D-1366: `claude/dazzling-bohr-upjos0`, the group (P-070), 2026-12-28.
 - WP-2.223, WP-2.224, D-1385 to D-1390: `claude/dazzling-bohr-upjos0`, sleep, root, stun and areas (P-072), 2026-12-28.
+- P-074: `claude/dazzling-bohr-upjos0`, the game's interface: quickbars and quickbinds, 2026-12-29.
 
 ## Known Gaps
 
