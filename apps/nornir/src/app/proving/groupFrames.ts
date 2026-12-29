@@ -29,11 +29,16 @@ const text = (e: HTMLElement, words: string): void => {
 /** What a member is doing, in a few words: its spell, else whom it fights. */
 export function doing(c: Combat, f: Fighter): string {
   if (f.dead) return 'fallen';
-  if (f.stunned(c.time)) return 'stunned';
+  const out = f.out(c.time);
+  if (out) return out;
   const named = (id: string) => (id === f.id ? 'itself' : (c.fighters.get(id)?.name ?? ''));
   if (f.casting) {
     const { spell, target } = f.casting;
-    const kind = spell.heals || spell.raises || spell.does?.kind === 'strengthen';
+    const kind =
+      spell.heals ||
+      spell.raises ||
+      spell.does?.kind === 'strengthen' ||
+      spell.does?.kind === 'wake';
     return kind && !spell.own ? `${spell.name} → ${named(target)}` : spell.name;
   }
   const sick = f.sickUntil - c.time;

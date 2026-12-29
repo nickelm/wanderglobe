@@ -210,7 +210,7 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
       }),
       ability('burst', 'H', [2], 'A burst at the target', { line: 'bolts' }),
       ability('ownArmor', 'E', [2], 'Armor for itself'),
-      ability('root', 'G', [3], 'Holds a foe where it stands'),
+      ability('root', 'built', [3], 'Holds a foe where it stands'),
       ability('travel', 'E', [5, 45], 'The group travels at 126 to 156%'),
       ability('confusion', 'G', [8], 'Confuses a foe', { line: 'binding' }),
       ability('dullSight', 'G', [11], 'Dulls a foe’s sight', { line: 'binding' }),
@@ -246,7 +246,7 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
       ability('drain', 'built', [5], '70 to 90% of the damage comes back as health', {
         line: 'strikes',
       }),
-      ability('sleep', 'G', [5], 'Sleep for one foe', { line: 'binding' }),
+      ability('sleep', 'built', [5], 'Sleep for one foe', { line: 'binding' }),
       ability('sleepAround', 'G', [5, 21], 'Sleep for those round it, at last for a crowd', {
         line: 'strikes',
       }),
@@ -255,6 +255,8 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
       ability('strengthenCompanion', 'I', [5], 'Strengthens the companion', { line: 'companion' }),
       ability('slowSwing', 'E', [7], 'A slower swing for a foe', { line: 'binding' }),
       ability('burstRound', 'H', [8], 'A burst round itself', { line: 'binding' }),
+      ability('root', 'built', [3], 'Holds a foe where it stands'),
+      ability('wake', 'built', [19], 'Wakes a friend', { line: 'binding' }),
       ability('raise', 'built', [23], 'Raises the fallen', { line: 'companion' }),
       ability('giveHealth', 'built', [11], 'Gives a friend its own health', { line: 'binding' }),
       ability('quickCast', 'built', [LEVELS.classAt], 'One spell that nothing interrupts', {
@@ -285,8 +287,11 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
     reaches: { healing: 50 },
     abilities: [
       ability('heal', 'built', [1, 4, 5, 10], 'Heals a friend', { line: 'healing' }),
-      ability('sleep', 'G', [5, 6], 'Sleep for one foe, then for a crowd', { line: 'frid' }),
-      ability('stun', 'G', [5], 'A stun of 6 s, at the end 11', { line: 'frid' }),
+      ability('sleep', 'built', [5], 'Sleep for one foe'),
+      ability('sleepCrowd', 'H', [6], 'Sleep for a crowd', { line: 'frid' }),
+      ability('stun', 'built', [5], 'A stun of 6 s, at the end 11'),
+      ability('root', 'built', [5], 'Holds a foe where it stands', { line: 'frid' }),
+      ability('wake', 'built', [23], 'Wakes a friend'),
       ability('raise', 'built', [10, 15, 24, 40], 'Raises the fallen', { line: 'healing' }),
       ability('instantHeal', 'built', [12, 21], 'An instant heal, then one for the group', {
         line: 'healing',

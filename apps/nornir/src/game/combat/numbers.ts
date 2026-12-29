@@ -201,6 +201,14 @@ export const COMBAT = {
     friends: 15,
   },
   /**
+   * Sleep, root and stun (WP-2.222; `holds.ts`), by the original's rules: a person is immune for a
+   * minute (s), a monster under so much of its health does not fall asleep, and a hold of less than
+   * `least` s does not take.
+   */
+  holds: { immune: 60, awake: 0.75, least: 1 },
+  /** Breaking free: from one to the next (s), the original's first rank (D-1385). */
+  free: { waits: 900 },
+  /**
    * The training dummy (WP-2.126, D-813): three times the 70 health D-708 gave a wolf, so a kill measures
    * D-707's time-to-kill; it falls and rises again. A dummy marked `strikesBack` in the layout
    * hits back with a wolf's bite, so death, regeneration and _Second wind_ can be tried.

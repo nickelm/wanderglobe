@@ -37,6 +37,23 @@ describe('a script', () => {
     for (const f of SCRIPT_WORDS.fight) expect(wrong(`fight ${f}`), f).toEqual([]);
   });
 
+  it('asks what a player sees on a foe or a friend (D-1383)', () => {
+    const one = (when: string, does = 'taunt') => rulesOf(`when ${when}: ${does}`)[0];
+    expect(one('my target is casting').when).toEqual([
+      { is: 'state', of: 'target', state: 'casting' },
+    ]);
+    expect(one('the healer is not held').when).toEqual([
+      { is: 'state', of: 'healer', state: 'held', not: true },
+    ]);
+    expect(one('my target is a runristare').when).toEqual([{ is: 'kind', class: 'mage' }]);
+    expect(one('my target is a tank').when).toEqual([{ is: 'kind', role: 'tank' }]);
+    // A friend that sleeps is `them`; one that does not is nobody in particular.
+    expect(one('a friend is asleep', 'cast wake on them').act).toMatchObject({ on: 'them' });
+    expect(wrong('when the tank is not asleep: cast wake on them')[0].says).toMatch(/Who is/);
+    expect(wrong('when my target is a dragon: taunt')[0].says).toMatch(/nothing one can ask/);
+    expect(wrong('sleep a friend')[0].says).toMatch(/is no foe/);
+  });
+
   it('is read whatever its capitals, spaces, quotes and notes', () => {
     const { plan, errors } = readScript(
       'Script  Mine # a note\r\n\r\nBärsärk:\r\n  Fight the LEADER’s target\n  When in a fight and  I am under 40% :  Second wind # so\nlonnmordare:\n  use a style',
