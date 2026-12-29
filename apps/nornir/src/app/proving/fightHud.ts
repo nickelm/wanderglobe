@@ -116,7 +116,7 @@ interface Float {
 /** What a number takes of the height as another comes over it (px): plain, critical, a line under it. */
 const FLOAT_TALL = { plain: 18, critical: 32, part: 13 };
 
-const HOLD_LETTERS = ['F', 'G', 'B', 'N'] as const;
+const HOLD_LETTERS = ['F', 'G', 'B', 'N', 'J', 'K', 'U'] as const;
 /** What stands over a head for as long as it lasts. */
 const HEAD_SIGNS: readonly SignId[] = ['sleep', 'stun', 'root'];
 const FLOAT_LIFE = 1.1;

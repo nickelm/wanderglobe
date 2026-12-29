@@ -112,12 +112,18 @@ describe('the spells that hold', () => {
       'root',
       'wake',
     ]);
-    expect(ids({ class: 'summoner', level: 50, trains: 'strikes' })).toEqual(['root']);
+    expect(ids({ class: 'summoner', level: 50, trains: 'strikes' })).toEqual([
+      'root',
+      'sleepCrowd',
+      'sleepRound',
+    ]);
     expect(ids({ class: 'priest', level: 50, trains: 'frid' })).toEqual([
       'sleep',
       'root',
       'stun',
       'wake',
+      'sleepCrowd',
+      'stunCrowd',
     ]);
     expect(ids({ class: 'priest', level: 50, trains: 'healing' })).toEqual([
       'sleep',

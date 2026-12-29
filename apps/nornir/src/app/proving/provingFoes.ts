@@ -41,7 +41,7 @@ import { placeCameraRelative } from '@nickelm/wanderglobe/render';
 import { CLASS_IDS, CLASSES, PLAIN } from '../../game/classes';
 import type { ClassId } from '../../game/classes';
 import type { Combat, CombatEvent } from '../../game/combat';
-import { foeKind, Foes, FOES, isFoeKind } from '../../game/foes';
+import { foeKind, Foes, isFoeKind } from '../../game/foes';
 import type { Foe, FoeKindId, FoeObstacles, KindId } from '../../game/foes';
 import { GROUP } from '../../game/group';
 import type { Company } from '../../game/group';
@@ -125,8 +125,8 @@ const plain = (word: string) => word.toLowerCase().replace(/[äå]/g, 'a').repla
 const peopleOf = (word: string) =>
   PEOPLES.find((p) => p.id === word || plain(p.name) === word)?.id ?? word;
 
-/** The most a number may ask for: the largest group there is. */
-const MOST = Math.max(...Object.values(FOES.variants).map((n) => n.group.max));
+/** The most a number may ask for, whatever size a kind's groups have: enough for a whole group to fight. */
+const MOST = 10;
 
 const ITEM = /^([a-z]+)(?:\.([a-z]+))?(?::(\d+))?(?:@(-?\d+(?:\.\d+)?))?$/;
 const NUMBER = /^-?\d+(?:\.\d+)?$/;
@@ -329,7 +329,8 @@ export class ProvingFoes implements SceneExtra {
   ): void {
     // A draug's ruin is as wide as the proving ground's, wherever it is put.
     const ruin = kind === 'draug' ? PROVING_FOE_SPOTS.ruin.radius : undefined;
-    this.rules.spawn(kind, this.ground.direction(x, y), { ...opts, ruin, level: this.level });
+    const how = { ...opts, most: opts.count && MOST, ruin, level: this.level };
+    this.rules.spawn(kind, this.ground.direction(x, y), how);
     this.sync();
   }
 

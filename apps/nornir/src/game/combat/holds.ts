@@ -79,8 +79,11 @@ export class Holds {
     return left < n.holds.least || time + left <= held.until[hold] ? 0 : left;
   }
 
-  /** A spell lays a hold on a foe. */
-  lay(from: Fighter, to: Fighter, spell: Spell): void {
+  /**
+   * A spell lays a hold on a foe. `off` is how far from the middle of its area that one is: at the edge a
+   * person is held half as long.
+   */
+  lay(from: Fighter, to: Fighter, spell: Spell, off = 0): void {
     const { does } = spell;
     if (does?.kind !== 'hold') return;
     const { host } = this;
@@ -88,7 +91,7 @@ export class Holds {
     host.provoked(to, from);
     // Any other spell wakes who is asleep, whether it takes or not.
     if (hold !== 'sleep') this.end(to, 'sleep', 'broken');
-    const lasts = this.takes(to, hold, does.lasts);
+    const lasts = this.takes(to, hold, does.lasts * (person(to) ? 1 - off / 2 : 1));
     const both = { time: host.time, id: from.id, target: to.id };
     if (lasts <= 0) {
       host.emit({ type: 'immune', ...both, ability: 'spell', hold });
@@ -96,7 +99,7 @@ export class Holds {
     }
     host.emit({ type: 'enchant', ...both, spell: spell.id, does, on: true });
     this.hold(from, to, hold, lasts, true);
-    if (hold === 'sleep') from.spares = to.id;
+    if (hold === 'sleep' && (!spell.area || from.target === to.id)) from.spares = to.id;
   }
 
   /** A style that landed stuns for as long as it would now; false where it does not take. */

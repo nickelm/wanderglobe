@@ -208,7 +208,7 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
       ability('slowingStrike', 'built', [5], 'A strike that slows by 35% for 30 s', {
         line: 'binding',
       }),
-      ability('burst', 'H', [2], 'A burst at the target', { line: 'bolts' }),
+      ability('burst', 'built', [2], 'A burst at the target', { line: 'bolts' }),
       ability('ownArmor', 'E', [2], 'Armor for itself'),
       ability('root', 'built', [3], 'Holds a foe where it stands'),
       ability('travel', 'E', [5, 45], 'The group travels at 126 to 156%'),
@@ -247,14 +247,14 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
         line: 'strikes',
       }),
       ability('sleep', 'built', [5], 'Sleep for one foe', { line: 'binding' }),
-      ability('sleepAround', 'G', [5, 21], 'Sleep for those round it, at last for a crowd', {
+      ability('sleepAround', 'built', [5, 21], 'Sleep for those round it, at last for a crowd', {
         line: 'strikes',
       }),
       ability('mendCompanion', 'I', [6], 'Mends the companion'),
       ability('companionForms', 'I', [7, 12, 20, 32], 'The companion’s later forms'),
       ability('strengthenCompanion', 'I', [5], 'Strengthens the companion', { line: 'companion' }),
       ability('slowSwing', 'E', [7], 'A slower swing for a foe', { line: 'binding' }),
-      ability('burstRound', 'H', [8], 'A burst round itself', { line: 'binding' }),
+      ability('burstRound', 'built', [8], 'A burst round itself', { line: 'binding' }),
       ability('root', 'built', [3], 'Holds a foe where it stands'),
       ability('wake', 'built', [19], 'Wakes a friend', { line: 'binding' }),
       ability('raise', 'built', [23], 'Raises the fallen', { line: 'companion' }),
@@ -288,7 +288,8 @@ export const CLASSES: Readonly<Record<ClassId, ClassSheet>> = {
     abilities: [
       ability('heal', 'built', [1, 4, 5, 10], 'Heals a friend', { line: 'healing' }),
       ability('sleep', 'built', [5], 'Sleep for one foe'),
-      ability('sleepCrowd', 'H', [6], 'Sleep for a crowd', { line: 'frid' }),
+      ability('sleepCrowd', 'built', [6], 'Sleep for a crowd', { line: 'frid' }),
+      ability('stunCrowd', 'built', [2], 'A stun for a crowd', { line: 'frid' }),
       ability('stun', 'built', [5], 'A stun of 6 s, at the end 11'),
       ability('root', 'built', [5], 'Holds a foe where it stands', { line: 'frid' }),
       ability('wake', 'built', [23], 'Wakes a friend'),

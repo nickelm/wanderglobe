@@ -88,7 +88,7 @@ describe('the proving ground’s foes: what the address names', () => {
 
   it('keeps a number within one and the largest group, the five vättar', () => {
     expect(foesOf('rovare:0')).toEqual([{ kind: 'rovare', count: 1 }]);
-    expect(foesOf('rovare:40')).toEqual([{ kind: 'rovare', count: 5 }]);
+    expect(foesOf('rovare:40')).toEqual([{ kind: 'rovare', count: 10 }]);
   });
 
   it('leaves out what names no kind, a people that is not the kind’s, and half a place', () => {

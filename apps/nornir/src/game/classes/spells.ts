@@ -39,7 +39,9 @@ import type { ClassId } from './sheets';
 
 /** The spells that do damage. */
 export type StrikeId =
-  'shardStrike' | 'shardBolt' | 'heavyStrike' | 'greatBolt' | 'slowingStrike' | 'drain';
+  'shardStrike' | 'shardBolt' | 'heavyStrike' | 'greatBolt' | 'slowingStrike' | 'drain' | AreaId;
+/** Those that strike every foe in an area (WP-2.223). */
+export type AreaId = 'shardBurst' | 'heavyBurst' | 'slowingBurst' | 'ringBurst';
 /** And the archer's shots (`shots.ts`). */
 export type ShotId = 'shot' | 'closeShot' | 'powerShot' | 'longShot';
 export type SpellId = StrikeId | CharmId | ShotId | HealId | StrengthId | HoldId | 'giveHealth';
@@ -59,6 +61,13 @@ interface SpellRule {
   /** How many times as far as `CASTING.range` it goes, and how long until the next (s). */
   farther?: number;
   waits?: number;
+  /** The rank of its line it begins at, where that is not the second. */
+  from?: number;
+  /** It strikes every foe within so far (m) of its target, or `round` its caster. */
+  area?: number;
+  round?: true;
+  /** Mana for each level or rank, where it is not `CASTING.costs`. */
+  costs?: number;
   /** What it leaves on its target: this share of its speed, for so long (s). */
   slows?: { factor: number; lasts: number };
   /** The share of the damage that comes back to the caster as health, at the first rank and the last. */
@@ -125,12 +134,53 @@ export const SPELLS: Readonly<Record<StrikeId, SpellRule>> = {
     damage: [3, 3.7],
     drains: [0.7, 0.9],
   },
+  // Three bursts at a target, one a line of the runristare's, and the besvärjare's round itself. An
+  // area of the original's 350 is 7 m at our 30 m for its 1,500.
+  shardBurst: { name: 'Shard burst', line: 'bolts', cast: 3, damage: [2.9, 3.5], area: 7 },
+  heavyBurst: {
+    name: 'Heavy burst',
+    line: 'strikes',
+    from: 9,
+    cast: 3,
+    damage: [2.9, 2.72],
+    area: 7,
+    waits: 20,
+    costs: 0.84,
+  },
+  slowingBurst: {
+    name: 'Slowing burst',
+    line: 'binding',
+    from: 7,
+    cast: 3,
+    damage: [2.4, 2.74],
+    area: 7,
+    slows: { factor: 0.65, lasts: 30 },
+    costs: 0.85,
+  },
+  ringBurst: {
+    name: 'Ring burst',
+    line: 'binding',
+    from: 8,
+    cast: 2.5,
+    damage: [5.8, 6.5],
+    area: 6,
+    round: true,
+  },
 };
 
 /** The spells of a class, the base ones first, in the order an interface shows them. */
 const OF: Readonly<Partial<Record<ClassId, readonly StrikeId[]>>> = {
-  mage: ['shardStrike', 'shardBolt', 'heavyStrike', 'greatBolt', 'slowingStrike'],
-  summoner: ['shardStrike', 'drain'],
+  mage: [
+    'shardStrike',
+    'shardBolt',
+    'heavyStrike',
+    'greatBolt',
+    'slowingStrike',
+    'shardBurst',
+    'heavyBurst',
+    'slowingBurst',
+  ],
+  summoner: ['shardStrike', 'drain', 'ringBurst'],
 };
 /** What only a class has, and its base class has not (P-066). */
 const OF_THE_CLASS: readonly StrikeId[] = ['shardBolt'];
@@ -145,6 +195,8 @@ export interface Spell {
   /** The least and the most it does (points); left out where it does none. */
   damage?: readonly [number, number];
   mana: number;
+  /** It comes to every foe within so far (m) of its target, or of its caster where that is its `own`. */
+  area?: number;
   /** Until it may be cast again after it is let go (s), where that takes longer than a cast. */
   waits?: number;
   slows?: { factor: number; lasts: number };
@@ -204,9 +256,10 @@ export function spellsOf(of: Build): Strike[] {
   const trained = (line: LineId) => ((all[line] ?? 0) > 1 ? all[line]! : 0);
   return (OF[of.class] ?? []).flatMap((id): Strike[] => {
     const { name, line, schools, cast, damage, slows, drains, farther = 1, waits } = SPELLS[id];
+    const { from = 1, area, round, costs = CASTING.costs } = SPELLS[id];
     if ((line || OF_THE_CLASS.includes(id)) && level < LEVELS.classAt) return [];
     const reached = line ? trained(line) : level;
-    if (reached === 0) return [];
+    if (reached < from) return [];
     const mean = (damage[0] + damage[1] * reached) * strong;
     const school = Math.max(0, ...(schools ?? [line!]).map((l) => all[l] ?? 0));
     const [least, most] = trainedRange(school / level);
@@ -218,7 +271,9 @@ export function spellsOf(of: Build): Strike[] {
         cast: cast * dexterityFactor(dexterity),
         range: CASTING.range * farther,
         damage: [mean * least, mean * most],
-        mana: Math.max(1, Math.round(CASTING.costs * reached)),
+        mana: Math.max(1, Math.round(costs * reached)),
+        ...(area ? { area } : {}),
+        ...(round ? { own: true } : {}),
         ...(waits ? { waits } : {}),
         ...(slows ? { slows } : {}),
         ...(drains ? { drains: drains[0] + (drains[1] - drains[0]) * far } : {}),

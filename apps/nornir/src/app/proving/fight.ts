@@ -83,7 +83,15 @@ const SPELL_KEYS: readonly Action[] = [
   'ability8',
   'ability9',
 ];
-const HOLD_KEYS: readonly Action[] = ['ability12', 'ability13', 'ability14', 'ability15'];
+const HOLD_KEYS: readonly Action[] = [
+  'ability12',
+  'ability13',
+  'ability14',
+  'ability15',
+  'ability17',
+  'ability18',
+  'ability19',
+];
 const CARE_KEYS: readonly Action[] = ['ability6', 'ability7', 'ability8'];
 
 export class ProvingFight {

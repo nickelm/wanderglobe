@@ -80,6 +80,43 @@ const RUNGS: Record<StrikeId, [number, number, number][]> = {
     [41, 148, 26],
     [50, 179, 33],
   ],
+  // OpenDAoC's Runes of Destruction, of Darkness and of Suppression, and Spirit Suppression.
+  shardBurst: [
+    [2, 8, 2],
+    [5, 20, 4],
+    [7, 28, 5],
+    [12, 44, 8],
+    [18, 67, 11],
+    [24, 87, 15],
+    [32, 115, 20],
+    [44, 158, 28],
+  ],
+  heavyBurst: [
+    [9, 28, 8],
+    [14, 40, 11],
+    [19, 56, 15],
+    [25, 72, 20],
+    [32, 90, 26],
+    [40, 112, 34],
+    [50, 140, 43],
+  ],
+  slowingBurst: [
+    [7, 22, 6],
+    [14, 40, 11],
+    [20, 56, 16],
+    [27, 78, 22],
+    [36, 102, 30],
+    [46, 130, 39],
+  ],
+  ringBurst: [
+    [8, 59, 5],
+    [14, 96, 9],
+    [20, 133, 12],
+    [26, 176, 16],
+    [34, 228, 21],
+    [41, 273, 26],
+    [49, 331, 32],
+  ],
   drain: [
     [1, 4, 2],
     [3, 13, 3],
@@ -134,8 +171,15 @@ describe('the spells of the two casters', () => {
     const at = (level: number, trains?: LineId) => ids({ class: 'mage', level, trains });
     expect(at(4, 'strikes')).toEqual(['shardStrike']);
     expect(at(5, 'strikes')).toEqual(['shardStrike', 'shardBolt', 'heavyStrike']);
-    expect(at(50, 'bolts')).toEqual(['shardStrike', 'shardBolt', 'greatBolt']);
-    expect(at(50, 'binding')).toEqual(['shardStrike', 'shardBolt', 'slowingStrike']);
+    // The bursts over an area come last (WP-2.223).
+    expect(at(50, 'strikes').at(-1)).toBe('heavyBurst');
+    expect(at(50, 'bolts')).toEqual(['shardStrike', 'shardBolt', 'greatBolt', 'shardBurst']);
+    expect(at(50, 'binding')).toEqual([
+      'shardStrike',
+      'shardBolt',
+      'slowingStrike',
+      'slowingBurst',
+    ]);
     // The sheet's own line without a choice, or for a line the class has not.
     expect(at(50)).toEqual(at(50, 'bolts'));
     expect(at(50, 'companion')).toEqual(at(50, 'bolts'));
@@ -182,11 +226,12 @@ describe('the spells of the two casters', () => {
   it.each(Object.entries(RUNGS) as [StrikeId, [number, number, number][]][])(
     'lie where the original’s many versions do: %s',
     (id, rungs) => {
+      const { costs = CASTING.costs } = SPELLS[id];
       const [flat, each] = SPELLS[id].damage;
       for (const [from, damage, mana] of rungs) {
         // The first few do little more than nothing, and we are kinder there.
         if (from >= 5) expect(Math.abs((flat + each * from) / damage - 1)).toBeLessThan(0.05);
-        expect(Math.abs(Math.round(CASTING.costs * from) - mana)).toBeLessThanOrEqual(1);
+        expect(Math.abs(Math.round(costs * from) - mana)).toBeLessThanOrEqual(1);
       }
     },
   );

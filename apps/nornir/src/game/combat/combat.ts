@@ -440,7 +440,10 @@ export class Combat {
         stay: (f) => this.interrupt((b) => b.from === f),
         refuse: (f, action, r) => this.refuse(f, action, r),
         reaches: (f, target, range) => this.attackRefusal(f, this.n.melee.arc, range, target),
-        strikes: (from, to, amount, spell) => this.spellStrikes(from, to, amount, spell),
+        strikes: (from, to, amount, spell) => {
+          for (const { f, off } of this.inArea(from, to, spell))
+            this.spellStrikes(from, f, amount * (1 - off), spell);
+        },
         shoots: (from, to, shot) =>
           this.land({ from, to, ability: 'spell', at: this.time, swing: this.swingOf(from), shot }),
         tends: (f, target, spell, range) => this.tendRefusal(f, target, spell, range),
@@ -449,7 +452,9 @@ export class Combat {
         heals: (from, to, spell, draw) => this.heals(from, to, spell, draw),
         holds: (f, spell, friend) => this.holdRefusal(f, spell, friend),
         enchants: (from, to, spell) => {
-          if (spell.does?.kind === 'hold') this.holds.lay(from, to, spell);
+          if (spell.does?.kind === 'hold')
+            for (const { f, off } of this.inArea(from, to, spell))
+              this.holds.lay(from, f, spell, off);
           else if (spell.does?.kind === 'wake') this.wakes(from, to, spell);
           else this.charms.lay(from, to, spell);
         },
@@ -609,6 +614,19 @@ export class Combat {
   }
 
   // --- Sleep, root and stun (WP-2.222) -------------------------------------------------------
+
+  /**
+   * Whom a spell comes to and how far each is from its middle, as a share of the way to its edge: its
+   * target, or every foe in its area that the middle has in sight (WP-2.223).
+   */
+  inArea(from: Fighter, at: Fighter, { area }: Spell): { f: Fighter; off: number }[] {
+    if (!area) return [{ f: at, off: 0 }];
+    return [...this.fighters.values()].flatMap((f) => {
+      if (f.dead || !this.hostile(from, f)) return [];
+      const off = f.feet.distanceTo(at.feet) / area;
+      return off <= 1 && (f === at || this.sight(at, f)) ? [{ f, off }] : [];
+    });
+  }
 
   /** How long a spell's hold would last on a fighter now (s): 0 where it would not take. */
   wouldHold(id: string, { does }: Spell): number {
