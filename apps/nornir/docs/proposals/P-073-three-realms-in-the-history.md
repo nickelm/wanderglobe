@@ -1,6 +1,6 @@
 # P-073: Three realms in the history, and phase 3's order again
 
-Status: in build order
+Status: done (WP-3.10, signed off 2026-12-29)
 Date: 2026-12-28
 Origin: P-072 (Niklas, 2026-12-28), and his answer the same day (below)
 Phase: 3

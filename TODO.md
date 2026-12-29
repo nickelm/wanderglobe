@@ -397,7 +397,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - P-074: `claude/dazzling-bohr-upjos0`, the game's interface: quickbars and quickbinds, 2026-12-29.
 - WP-2.227, WP-2.228, D-1401 to D-1405: `claude/vigilant-bohr-26kl2c`, the character creator before the world loads, the shiver of edited ground, and the rules for opening a stored world (WP-2.175), 2026-12-29.
 - D-1409, D-1410: `ccr-53dac411-bt2g4y`, spares for the raised-timber towns (WP-2.229) and streets that follow the laid road (P-069), 2026-12-29.
-- WP-3.10, WP-3.11, P-075, D-1411 to D-1420: `claude/quirky-noether-jmjqxs`, three realms in the history (P-073) and the races that live in them, 2026-12-29.
+- WP-3.11, P-075, D-1415 to D-1420: `claude/quirky-noether-jmjqxs`, the races that live in the three realms, 2026-12-29.
 
 ## Known Gaps
 
@@ -566,7 +566,8 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.4** schools, sanctuaries and starts: signed off 2026-12-28 (`docs/history/schools.md`; D-1300 to D-1302, D-1332). For the game track: `sheets.ts` and P-066 still say that the shards' schools stand in for runes and that the companion is of its school (D-1330).
 - [x] **WP-3.5** the names finished: signed off 2026-12-28 (`docs/history/names.md`; D-1333 to D-1336 hold). The game's credits have to name the CC BY list of offensive words (`src/naming/PROVENANCE.md`).
 - [x] **WP-3.6** the history on by default: signed off 2026-12-28 (`docs/history/on-by-default.md`; D-1337 and D-1338 hold). Not yet measured: frame time on a real GPU, and building a history on a phone.
-- [ ] **P-073, WP-3.10** three realms in the history: approved 2026-12-28, built 2026-12-29 and waiting for sign-off (`docs/history/three-realms.md`). It needs a reservation on `main` for its package number and for decisions on the kinds of the two new realms, on straits as connections and on the end of sworn pacts (D-1128).
+- [x] **WP-3.10** three realms in the history (P-073): signed off 2026-12-29, with D-1411 to D-1414 (`docs/history/three-realms.md`). Unmeasured: frame time on the G14 and building a history on a phone.
+- [ ] **WP-3.11** the races of the three realms, which begin in their homelands and spread through the realms: approved by Niklas 2026-12-29, in progress. After it: WP-3.8.
 - [ ] A road in a cut meets a small stream with no bridge or ford: the stream's protected strip keeps its natural height and stands across the road as a bank 2.6 m high (seed 1983 with its history, 43.579574, −159.544081, between Kespre and Shrumunk; found by `roadWalk.preview.ts`). For the world track.
 - [ ] The headless ground (`tileGround`, read by workers and tools) differs from the drawn ground by 4 to 15 cm at 4 of 4,005 points on a steep slope of seed 1983 (tiles 3/12/1426/367 and 1427/367, −51.690, −162.102), against the centimeter of D-079; the renderer's own source agrees there. Found on lavapipe when the _walk_ path moved (WP-3.6). `worldQuery.test.ts` keeps the old route. For the world track.
 - [ ] **P-071** languages you know: written 2026-12-28, three questions for Niklas.

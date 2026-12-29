@@ -8090,7 +8090,7 @@ Niklas's brief of 2026-12-24: build a thin, end-to-end historian for Nornir on s
 
 **Decision** (Niklas, 2026-12-25: "What about vättar as people too?"). Människor, alver, dvärgar, trolls and vättar each found at least one people. The remaining founding peoples are drawn as before. **Rationale.** With eight peoples drawn freely, a kind could be missing; vättar were in seed 1983.
 
-### D-1128 · 2026-12-25 · holds · Factions may be allied
+### D-1128 · 2026-12-25 · superseded by D-1413 · Factions may be allied
 
 **Decision** (Niklas, 2026-12-25: "allied factions might be good"). After the factions form, two that have a common enemy, or that like each other well enough, may swear a pact. A faction has at most one ally, and the pair with the worst feeling is never allied, so at least one hostile pair remains (D-218). The pact is an event with causes. Amends D-1109. **Rationale.** An alliance needs a reason the player can read. **Limit.** Of three factions, two against one can be a hard match for the one; the largest seldom finds an ally, because the pact usually forms against it.
 
@@ -8658,3 +8658,21 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (WP-2.229). **Recommendation.** A shed where rice is pounded in place of a mill, a plain timber gate, and green palms and broadleaf trees behind the houses, kept off the approach so that the roofs show from the road. Rooms in the inn and the guild hall follow in a package of their own.
 
 **Decided** 2026-12-29 (Niklas, signing off WP-2.212: "Yes."). As recommended.
+
+### D-1411 · 2026-12-29 · holds · A strait under 60 km joins two pieces of a realm
+
+**Question** (WP-3.10). P-073 asks that 80% of a realm's people live in one connected piece. Does water break a realm? **Recommendation.** A strait under 60 km does not, since people cross it by boat. By land alone only 12 of the 20 worlds judged have three such realms.
+
+**Decided** 2026-12-29 (Niklas, signing off WP-3.10). As recommended.
+
+### D-1412 · 2026-12-29 · holds · Kinds of people as rows, with five ways of life
+
+**Decision** (WP-3.10). The simulation knows a kind only by its way of life: farms, halls in the mountain, woods, banks and mounds, high and stony land. Which kinds a realm has is a table (`apps/nornir/src/history/record/kinds.ts`), so a further realm is a row more. The first table's Celtic and English kinds were chosen from folklore; Niklas named others on 2026-12-29, which WP-3.11 brings.
+
+### D-1413 · 2026-12-29 · holds · No sworn pacts between the realms
+
+**Decision** (WP-3.10, signed off by Niklas 2026-12-29). Supersedes D-1128: the three realms are hostile to each other in every world, and neutral lands fight for nobody. **Rationale.** Two realms allied against the third would be a different game from the one D-1339 describes.
+
+### D-1414 · 2026-12-29 · holds, until WP-3.11 · Four in five of a realm's people are its own
+
+**Decision** (WP-3.10). Beside P-073's conditions the check asks that 80% of a realm's people belong to the peoples of its base. 19 of 20 worlds meet it; in world 8 the Celtic realm has 78%. The condition goes with WP-3.11, where the races spread through the realms.

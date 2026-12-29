@@ -1,6 +1,6 @@
 # Three realms
 
-Package WP-3.10 (P-073, option B), 2026-12-29, history version 10. Every history now begins in three countries, one Norse, one Celtic and one English, and ends with one realm in each. Everybody else is neutral.
+Package WP-3.10 (P-073, option B), signed off 2026-12-29, history version 10. Every history now begins in three countries, one Norse, one Celtic and one English, and ends with one realm in each. Everybody else is neutral.
 
 ![The realms of seed 1983 in the year 3000](images/three-realms-3000.webp)
 
