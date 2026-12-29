@@ -394,6 +394,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.223, WP-2.224, D-1390: `claude/dazzling-bohr-upjos0`, areas (P-072), 2026-12-28.
 - D-1397 to D-1400: `ccr-53dac411-bt2g4y`, the style regions and mixed borders (WP-2.211, P-069), 2026-12-29.
 - P-074: `claude/dazzling-bohr-upjos0`, the game's interface: quickbars and quickbinds, 2026-12-29.
+- WP-2.227, WP-2.228, D-1401 to D-1405: `claude/vigilant-bohr-26kl2c`, the character creator before the world loads, the shiver of edited ground, and the rules for opening a stored world (WP-2.175), 2026-12-29.
 
 ## Known Gaps
 
