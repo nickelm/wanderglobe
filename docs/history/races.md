@@ -45,6 +45,16 @@ World 8, which missed WP-3.10's condition on its Celtic realm, now meets it, sin
 
 **The Norse realm receives least.** The median share of natives is 83% there and about 75% in the other two. Its own dvärgar and kobolds already hold the mountains and the banks.
 
+## Where a character could begin
+
+Three starting villages of seed 1983 are among the review places, one in each realm. Every one of the nine candidates now has a road or a track to it; under the last history two had none.
+
+![Snaskael, Norse](images/start-snaskael.webp)
+
+![Broplath, English](images/start-broplath.webp)
+
+![Craugre, Celtic](images/start-craugre.webp)
+
 ## What else changed
 
 - **A sea may part a realm's peoples.** The nearest of those beyond it now join a realm that is short of people (D-1419).
@@ -54,4 +64,5 @@ World 8, which missed WP-3.10's condition on its Celtic realm, now meets it, sin
 
 - The thresholds of the race conditions, 50% and 1%, are mine. I first asked for 60% natives and lowered it when I made settling abroad easier.
 - The map colors a district by its most numerous race. The kobolds beneath a farming district do not show; a realm's page lists its native races but not its guests.
+- The six review places of WP-2.211 stand on seed 1983's older history. Their villages no longer exist there, and the places need to be picked again.
 - The creator screen and the foes on the proving ground still have alver and vättar. Playable races come with the levels package.
