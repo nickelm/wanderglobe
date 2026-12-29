@@ -1,6 +1,6 @@
 # The settlement kit
 
-Scripts that build the parts of a style pack's houses, fences and walls: `kit/parts/*.py` in, `assets/kits/<kit>.glb` and `src/data/settlements/<kit>.kit.json` out (P-065). There are two kits, `medieval-north` and `earthen-courts` (P-069, [below](#the-earthen-kit)); what follows describes the northern one, and its conventions hold for both. Every shape is our own, made here from beams, sheets and stones with seeded wobble. Nothing is downloaded, and nothing imitates another work. No runes, no readable signs, no crosses, no real emblems.
+Scripts that build the parts of a style pack's houses, fences and walls: `kit/parts/*.py` in, `assets/kits/<kit>.glb` and `src/data/settlements/<kit>.kit.json` out (P-065). There are three kits, `medieval-north`, `earthen-courts` (P-069, [below](#the-earthen-kit)) and `raised-timber` (P-069, [below](#the-raised-timber-kit)); what follows describes the northern one, and its conventions hold for all. Every shape is our own, made here from beams, sheets and stones with seeded wobble. Nothing is downloaded, and nothing imitates another work. No runes, no readable signs, no crosses, no real emblems.
 
 The look in one line: low timber houses that have settled into the ground, under roofs too big for them.
 
@@ -12,6 +12,7 @@ Blender 5.3.1 is used as a Python module (`pip install bpy`); a Blender binary w
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | The whole kit into the repository                        | `python tools/settlementKit/build.py`                                                |
 | The earthen kit                                          | add `--kit earthen-courts`                                                           |
+| The raised-timber kit                                    | add `--kit raised-timber`                                                            |
 | Look at some parts or a family, writing nothing          | `python tools/settlementKit/build.py --only door-basket,bases --sheet /tmp/s`        |
 | All three LODs side by side, and black shapes on the sky | add `--lods`, `--silhouette`                                                         |
 | The engine's own material textures in the pictures       | once `node tools/settlementKit/tones.mjs /tmp/tones`, then add `--tones /tmp/tones`  |
@@ -292,3 +293,74 @@ It differs from the northern kit in this:
 | `yard`     | ladder-sill               | 0.9 × 0.12 × 0.42 | 60/48/2      |
 | `yard`     | shade-bay                 | 2.4 × 2.4 × 2.4   | 300/60/4     |
 | `yard`     | shade-post                | 0.18 × 2.4 × 2.4  | 48/8/2       |
+
+## The raised-timber kit
+
+`kit/parts/raised/`, WP-2.212. It draws on houses of mainland and island Southeast Asia, Micronesia and Melanesia: floors on posts, steep palm thatch, light walls, verandas, and the ground underneath in use. It leaves out places of worship and their forms, spirit houses, carving, masks, script and named textile patterns, and the gable horns, saddle-backed ridges and prow gables by which single peoples are known.
+
+It differs from the northern kit in this:
+
+- **y = 0 is the floor**, and what stands on the ground hangs from it: posts and flights go down from 0. The grammar scales a flight to the house's height, one flight a meter.
+- **Round poles** come from `poles.py`: `pole`, `ring` and `tie`, a lashing.
+- **The roof is laid by the slope**: `palm-field` strips of 1.2 m, `palm-eave` at the drip, `palm-verge` at a free gable, `palm-ridge` on top. Where two slopes meet, the grammar cuts the strips on the hip's upright plane and lays `hip-roll` over the joint.
+- **Slots.** Plaited mats are `plaster`, split bamboo is `shingle`, thatch is `thatch`; the pack's `damp` skin (`src/render/world/city/dampMaterial.ts`, with tiles from `src/workers/dampKit.ts`) draws the plait, the stems and the leaves, so a wall part is flat.
+- **`kit/banner.py`** holds the guild's long banner and its three steps, which this kit and the earthen one share.
+
+| Module     | Part             | Size (m)          | Triangles  |
+| ---------- | ---------------- | ----------------- | ---------- |
+| `frame`    | beam-bay         | 2.4 × 0.24 × 0.2  | 32/8/8     |
+| `frame`    | eave-strut       | 0.1 × 0.9 × 0.9   | 16/10/2    |
+| `frame`    | edge-bay         | 2.4 × 0.3 × 0.3   | 96/36/6    |
+| `frame`    | floor-bay        | 2.4 × 0.2 × 2.4   | 56/20/4    |
+| `frame`    | foot-stone       | 0.62 × 0.3 × 0.62 | 35/15/3    |
+| `frame`    | ladder-flight    | 0.95 × 1 × 0.7    | 88/48/16   |
+| `frame`    | pen-bay          | 2.4 × 1.3 × 0.12  | 170/72/4   |
+| `frame`    | rail-bay         | 2.4 × 0.9 × 0.12  | 160/56/8   |
+| `frame`    | rail-slat-bay    | 2.4 × 0.95 × 0.14 | 224/52/8   |
+| `frame`    | stair-flight     | 1.5 × 1 × 1       | 168/72/4   |
+| `frame`    | stair-hand       | 0.12 × 2 × 1      | 36/15/8    |
+| `frame`    | stilt-post       | 0.32 × 2.4 × 0.32 | 48/10/8    |
+| `frame`    | veranda-post     | 0.2 × 2.1 × 0.2   | 54/8/6     |
+| `frame`    | veranda-post-cut | 0.24 × 2.1 × 0.24 | 76/60/8    |
+| `goods`    | basket-stack     | 1.4 × 0.9 × 0.9   | 300/132/32 |
+| `goods`    | bench-low        | 1.7 × 0.45 × 0.45 | 92/44/12   |
+| `goods`    | boat-trestle     | 5.2 × 1.05 × 1.1  | 520/216/16 |
+| `goods`    | firewood-stack   | 1.9 × 1 × 0.7     | 580/144/10 |
+| `goods`    | fish-rack        | 2.6 × 1.7 × 0.8   | 304/146/24 |
+| `goods`    | hen-basket       | 0.9 × 0.7 × 0.9   | 99/35/12   |
+| `goods`    | jar-cluster      | 1.3 × 0.95 × 0.9  | 429/147/24 |
+| `goods`    | lamp-stake       | 0.4 × 2 × 0.4     | 93/47/36   |
+| `goods`    | loom-frame       | 1.5 × 1.6 × 1.5   | 276/168/12 |
+| `goods`    | mat-rolls        | 1.5 × 0.6 × 0.7   | 84/48/12   |
+| `goods`    | net-line         | 3 × 1.9 × 0.5     | 260/64/16  |
+| `goods`    | rice-mortar      | 0.9 × 1.5 × 0.7   | 124/46/12  |
+| `goods`    | rice-rack        | 2.6 × 2.1 × 0.9   | 156/72/24  |
+| `goods`    | veranda-cloth    | 2 × 1.1 × 0.2     | 140/24/4   |
+| `goods`    | water-bowl       | 1.7 × 1.15 × 1.7  | 347/177/35 |
+| `goods`    | work-bench       | 2 × 1.1 × 0.8     | 267/134/44 |
+| `openings` | door-cloth       | 1.3 × 2.3 × 0.22  | 116/44/2   |
+| `openings` | door-mat         | 1.3 × 2.3 × 0.22  | 58/34/2    |
+| `openings` | door-plank       | 1.5 × 2.45 × 0.24 | 62/46/2    |
+| `openings` | window-prop      | 1.2 × 1.2 × 0.75  | 118/58/2   |
+| `openings` | window-shutter   | 2.1 × 1.3 × 0.2   | 100/46/2   |
+| `openings` | window-slat      | 1.1 × 1.1 × 0.16  | 78/60/2    |
+| `roofs`    | hip-roll         | 0.6 × 0.34 × 1.2  | 56/4/2     |
+| `roofs`    | palm-eave        | 2.4 × 0.58 × 1.2  | 146/18/4   |
+| `roofs`    | palm-field       | 2.4 × 0.29 × 1.2  | 60/10/2    |
+| `roofs`    | palm-ridge       | 2.4 × 0.79 × 1.1  | 212/12/6   |
+| `roofs`    | palm-ridge-end   | 0.9 × 0.99 × 1.1  | 80/22/8    |
+| `roofs`    | palm-verge       | 0.4 × 0.6 × 1.2   | 26/12/6    |
+| `roofs`    | palm-verge-foot  | 0.4 × 0.6 × 1.2   | 32/16/6    |
+| `roofs`    | ridge-sheaf      | 0.8 × 1 × 0.5     | 92/40/4    |
+| `trade`    | guild-banner     | 1.1 × 3.9 × 0.3   | 252/100/12 |
+| `trade`    | guild-mast       | 1.7 × 10 × 0.4    | 340/160/22 |
+| `trade`    | lantern-basket   | 0.4 × 0.7 × 0.6   | 124/56/40  |
+| `trade`    | shop-counter     | 2.2 × 1 × 0.8     | 285/153/10 |
+| `trade`    | sign-bracket     | 0.12 × 0.9 × 1    | 80/48/44   |
+| `walls`    | corner-post      | 0.24 × 3 × 0.24   | 48/20/8    |
+| `walls`    | gable-mat-bay    | 2.4 × 2.4 × 0.12  | 74/34/2    |
+| `walls`    | gable-slat-bay   | 2.4 × 2.4 × 0.14  | 78/26/2    |
+| `walls`    | wall-mat-bay     | 2.4 × 3 × 0.2     | 162/60/2   |
+| `walls`    | wall-panel-bay   | 2.4 × 3 × 0.22    | 198/72/4   |
+| `walls`    | wall-plank-bay   | 2.4 × 3 × 0.2     | 186/36/2   |
+| `walls`    | wall-split-bay   | 2.4 × 3 × 0.2     | 184/56/2   |

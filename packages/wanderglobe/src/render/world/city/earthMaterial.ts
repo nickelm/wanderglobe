@@ -57,6 +57,7 @@ import {
   vec4,
 } from 'three/tsl';
 import { workerFromBase } from '../../../core/assets';
+import { dampKit } from '../../../workers/dampKit';
 import { EARTH_KIT, EARTH_LAYER, earthKit } from '../../../workers/earthKit';
 import type { EarthKit } from '../../../workers/earthKit';
 import { MATERIAL } from '../../../workers/materialKit';
@@ -87,10 +88,21 @@ const BROAD = 3.7;
 /** Texels of that reading to a meter, at the full size. */
 const broadTexels = float(512 / (EARTH_KIT.meters[EARTH_LAYER.plaster] * BROAD));
 /** 1 with the relief and the second scale, 0 the light version. */
-const FULL = uniform(1);
-const READY = uniform(0);
+export const FULL = uniform(1);
 let wantedSize = 512;
-let kit: DataArrayTexture | null = null;
+
+/** The baked surface kits by name, each made when a pack that wears it is first drawn. */
+const SKINS = {
+  earth: { name: 'earthen surfaces', bake: earthKit },
+  damp: { name: 'damp surfaces', bake: dampKit },
+} as const;
+export type SkinName = keyof typeof SKINS;
+interface SkinTexture {
+  texture: DataArrayTexture;
+  /** 1 once it is baked. */
+  ready: ReturnType<typeof uniform<'float', number>>;
+}
+const made = new Map<SkinName, SkinTexture>();
 
 /**
  * The kit's texels a side, 512 or fewer; under 512 the light version. Takes effect where no
@@ -101,15 +113,16 @@ export function setEarthDetail(texels: number): void {
   FULL.value = texels < 512 ? 0 : 1;
 }
 
-function accept(t: DataArrayTexture, k: EarthKit): void {
+function accept({ texture: t, ready }: SkinTexture, k: EarthKit): void {
   t.image = { data: k.data, width: k.size, height: k.size, depth: k.layers };
   t.needsUpdate = true;
-  READY.value = 1;
+  ready.value = 1;
 }
 
-/** The kit's texture array, made on the first call: baked in a worker, in process in Node. */
-export function earthTexture(): DataArrayTexture {
-  if (kit) return kit;
+/** A kit's texture array, made on the first call: baked in a worker, in process in Node. */
+export function skinTexture(name: SkinName): SkinTexture {
+  const was = made.get(name);
+  if (was) return was;
   const n = wantedSize;
   const t = new DataArrayTexture(
     new Uint8Array(n * n * EARTH_KIT.layers * 4),
@@ -117,7 +130,7 @@ export function earthTexture(): DataArrayTexture {
     n,
     EARTH_KIT.layers,
   );
-  t.name = 'earthen surfaces';
+  t.name = SKINS[name].name;
   t.format = RGBAFormat;
   t.type = UnsignedByteType;
   t.magFilter = LinearFilter;
@@ -127,7 +140,8 @@ export function earthTexture(): DataArrayTexture {
   t.generateMipmaps = true;
   t.anisotropy = 8;
   t.needsUpdate = true;
-  kit = t;
+  const out: SkinTexture = { texture: t, ready: uniform(0) };
+  made.set(name, out);
   if (typeof Worker !== 'undefined' && typeof window !== 'undefined') {
     try {
       const worker =
@@ -136,17 +150,17 @@ export function earthTexture(): DataArrayTexture {
           type: 'module',
         });
       worker.onmessage = (e: MessageEvent<EarthKit>) => {
-        accept(t, e.data);
+        accept(out, e.data);
         worker.terminate();
       };
-      worker.postMessage({ earth: n });
-      return t;
+      worker.postMessage({ [name]: n });
+      return out;
     } catch {
       // Baked in process below.
     }
   }
-  accept(t, earthKit(n));
-  return t;
+  accept(out, SKINS[name].bake(n));
+  return out;
 }
 
 /** What the shading of an earthen surface starts from. */
@@ -190,7 +204,7 @@ export interface EarthLook {
 
 /** The surface's color, normal and share of ground. Call it in uniform control flow. */
 export function earthSurface(s: EarthSurface): EarthLook {
-  const tex = earthTexture();
+  const { texture: tex, ready } = skinTexture('earth');
   const [dx, dy] = [dFdx(s.place).toVar(), dFdy(s.place).toVar()];
   const [ux, uy] = [dFdx(s.uv).toVar(), dFdy(s.uv).toVar()];
   const [px, py] = [dFdx(positionWorld).toVar(), dFdy(positionWorld).toVar()];
@@ -415,9 +429,17 @@ export function earthSurface(s: EarthSurface): EarthLook {
       albedo.assign(mix(albedo, dust, film.mul(step(s.id.x.mul(255), 254.5).mul(0.5).add(0.5))));
     });
 
-  const on = READY.mul(OBJECT_PAINT.built);
-  // The relief as a lean of the normal, from how fast it rises over the pixel (surface gradient).
-  const n = s.normal;
+  const on = ready.mul(OBJECT_PAINT.built) as F;
+  return {
+    albedo: mix(s.color, albedo, on) as V3,
+    normal: reliefOn(s.normal, rise as unknown as V2, px as unknown as V3, py as unknown as V3, on),
+    soil: soil.mul(on),
+    level: level.mul(on),
+  };
+}
+
+/** The relief as a lean of the normal, from how fast it rises over the pixel (surface gradient). */
+export function reliefOn(n: V3, rise: V2, px: V3, py: V3, on: F): V3 {
   const [r1, r2] = [cross(py, n), cross(n, px)];
   const det = dot(px, r1).toVar();
   const lean = r1
@@ -426,11 +448,5 @@ export function earthSurface(s: EarthSurface): EarthLook {
     .div(select(abs(det).lessThan(1e-12), float(1), det));
   const steep = max(length(lean), 1e-6);
   const most = lean.mul(clamp(steep, 0, 0.8).div(steep)).mul(EARTH_LOOK.relief);
-  const normal = normalize(n.sub(most.mul(on).mul(FULL))) as V3;
-  return {
-    albedo: mix(s.color, albedo, on) as V3,
-    normal,
-    soil: soil.mul(on),
-    level: level.mul(on),
-  };
+  return normalize(n.sub(most.mul(on).mul(FULL))) as V3;
 }

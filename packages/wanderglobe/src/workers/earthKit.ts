@@ -42,15 +42,15 @@ export interface EarthKit {
   ms: number;
 }
 
-const wrap = (i: number, n: number) => ((i % n) + n) % n;
+export const wrap = (i: number, n: number) => ((i % n) + n) % n;
 const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x);
-const smooth = (a: number, b: number, x: number) => {
+export const smooth = (a: number, b: number, x: number) => {
   const t = clamp((x - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
 };
 
 /** A hash of three integers in 0..1. */
-function hash(x: number, y: number, salt: number): number {
+export function hash(x: number, y: number, salt: number): number {
   let h = Math.imul(x ^ 0x5bd1e995, 0x9e3779b1) ^ Math.imul(y ^ 0x27d4eb2f, 0x85ebca6b);
   h ^= Math.imul(salt, 0xc2b2ae35);
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
@@ -59,7 +59,7 @@ function hash(x: number, y: number, salt: number): number {
 }
 
 /** A square field that wraps, `S` m a side. */
-class Tile {
+export class Tile {
   readonly v: Float32Array;
   constructor(
     readonly n: number,
@@ -183,7 +183,7 @@ function cracks(n: number, S: number, cell: number, wide: number, salt: number, 
 }
 
 /** Writes a layer: tone (its mean brought to 1), the slope of `height` (m) and a mask 0..1. */
-function write(data: Uint8Array, layer: number, tone: Tile, height: Tile, mask: Tile): void {
+export function write(data: Uint8Array, layer: number, tone: Tile, height: Tile, mask: Tile): void {
   const { n, S } = tone;
   let mean = 0;
   for (const x of tone.v) mean += x;
@@ -373,7 +373,7 @@ function earth(data: Uint8Array, n: number): void {
   write(data, EARTH_LAYER.earth, tone, height, mask);
 }
 
-function wood(data: Uint8Array, n: number): void {
+export function wood(data: Uint8Array, n: number): void {
   const S = EARTH_KIT.meters[3];
   const tone = new Tile(n, S);
   const height = new Tile(n, S);
@@ -420,7 +420,7 @@ function wood(data: Uint8Array, n: number): void {
   write(data, EARTH_LAYER.wood, tone, height, mask);
 }
 
-function macro(data: Uint8Array, n: number): void {
+export function macro(data: Uint8Array, n: number): void {
   const S = EARTH_KIT.meters[4];
   const cloud = new Tile(n, S).fbm(2.4, 1, 131, 4).bent(0.45, 135).even();
   const ragged = new Tile(n, S)

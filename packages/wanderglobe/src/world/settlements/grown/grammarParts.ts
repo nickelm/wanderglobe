@@ -181,6 +181,72 @@ export const EXPECTED_MASSIVE: Readonly<Record<string, Expected>> = {
   'lantern-post': { cls: 'prop', size: [0.6, 2.7, 0.6], slot: 'post', lie: 'foot' },
 };
 
+const deck = (d: number, h: number, slot: Slot, w = 2.4): Expected => ({
+  cls: 'shell',
+  size: [w, h, d],
+  slot,
+  lie: 'foot',
+});
+
+/** The parts only houses on posts ask for (WP-2.212), by id. */
+export const EXPECTED_RAISED: Readonly<Record<string, Expected>> = {
+  'stilt-post': deck(0.32, 2.4, 'post', 0.32),
+  'foot-stone': prop([0.62, 0.3, 0.62], 'stone'),
+  'floor-bay': deck(2.4, 0.2, 'shingle'),
+  'beam-bay': deck(0.2, 0.24, 'post'),
+  'edge-bay': proud('shell', [2.4, 0.3, 0.3], 'board'),
+  'veranda-post': deck(0.2, 2.1, 'post', 0.2),
+  'veranda-post-cut': deck(0.24, 2.1, 'post', 0.24),
+  'rail-bay': deck(0.12, 0.9, 'post'),
+  'rail-slat-bay': deck(0.14, 0.95, 'board'),
+  'pen-bay': deck(0.12, 1.3, 'shingle'),
+  'stair-flight': proud('shell', [1.5, 1, 1], 'board'),
+  'ladder-flight': proud('shell', [0.95, 1, 0.7], 'post'),
+  'stair-hand': proud('shell', [0.12, 2, 1], 'post'),
+  'eave-strut': proud('shell', [0.1, 0.9, 0.9], 'post'),
+  'wall-mat-bay': wall(3, 'plaster'),
+  'wall-split-bay': wall(3, 'shingle'),
+  'wall-plank-bay': wall(3, 'board'),
+  'wall-panel-bay': wall(3, 'plaster'),
+  'gable-mat-bay': wall(2.4, 'plaster', 2.4, 0.12),
+  'gable-slat-bay': wall(2.4, 'shingle', 2.4, 0.14),
+  'palm-eave': strip('thatch', 0.58),
+  'palm-field': strip('thatch', 0.29),
+  'palm-ridge': { ...strip('ridge', 0.79, 'ridge'), size: [2.4, 0.79, 1.1] },
+  'palm-ridge-end': { ...strip('ridge', 0.99, 'ridge'), size: [0.9, 0.99, 1.1] },
+  'palm-verge': verge('thatch', 0.4, 0.6),
+  'palm-verge-foot': verge('thatch', 0.4, 0.6),
+  'ridge-sheaf': { cls: 'detail', size: [0.8, 1, 0.5], slot: 'thatch', lie: 'foot' },
+  'hip-roll': verge('ridge', 0.6, 0.34),
+  'door-mat': proud('detail', [1.3, 2.3, 0.22], 'pane', [1, 2.15]),
+  'door-plank': proud('detail', [1.5, 2.45, 0.24], 'paint', [1.2, 2.25]),
+  'door-cloth': proud('detail', [1.3, 2.3, 0.22], 'cloth', [1, 2.15]),
+  'window-prop': proud('detail', [1.2, 1.2, 0.75], 'pane'),
+  'window-slat': proud('detail', [1.1, 1.1, 0.16], 'pane'),
+  'window-shutter': proud('detail', [2.1, 1.3, 0.2], 'pane'),
+  'lantern-basket': proud('detail', [0.4, 0.7, 0.6], 'pane'),
+  'basket-stack': prop([1.4, 0.9, 0.9], 'shingle'),
+  'firewood-stack': prop([1.9, 1, 0.7], 'post'),
+  'boat-trestle': prop([5.2, 1.05, 1.1], 'board'),
+  'loom-frame': prop([1.5, 1.6, 1.5], 'post'),
+  'jar-cluster': prop([1.3, 0.95, 0.9], 'earth'),
+  'rice-mortar': prop([0.9, 1.5, 0.7], 'post'),
+  'fish-rack': prop([2.6, 1.7, 0.8], 'post'),
+  'net-line': prop([3, 1.9, 0.5], 'post'),
+  'rice-rack': prop([2.6, 2.1, 0.9], 'post'),
+  'hen-basket': prop([0.9, 0.7, 0.9], 'shingle'),
+  'mat-rolls': prop([1.5, 0.6, 0.7], 'plaster'),
+  'bench-low': prop([1.7, 0.45, 0.45], 'board'),
+  'veranda-cloth': proud('prop', [2, 1.1, 0.2], 'cloth'),
+  'water-bowl': prop([1.7, 1.15, 1.7], 'earth'),
+  'lamp-stake': prop([0.4, 2, 0.4], 'post'),
+  'work-bench': prop([2, 1.1, 0.8], 'board'),
+};
+
+/** What the grammar knows of a part, whichever kind of pack asks for it. */
+export const expectedOf = (id: string): Expected | undefined =>
+  EXPECTED[id] ?? EXPECTED_MASSIVE[id] ?? EXPECTED_RAISED[id];
+
 /**
  * Other names a kit may use for the same part, tried in order: the grammar and a kit are written
  * by different hands, and either may rename without breaking the other.
@@ -239,7 +305,7 @@ const boxes = new Map<string, GrammarPart>();
 /** The part `id` of a kit, or the box that stands for it. */
 export function partOf(kit: KitManifest | null, id: string): GrammarPart {
   const found = kitId(kit, id);
-  const e = EXPECTED[id] ?? EXPECTED_MASSIVE[id] ?? FALLBACK;
+  const e = expectedOf(id) ?? FALLBACK;
   if (found) return { id: found, real: true, info: kit!.parts[found]!, slot: e.slot };
   let box = boxes.get(id);
   if (!box) {

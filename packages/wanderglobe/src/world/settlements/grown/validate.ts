@@ -3,7 +3,7 @@
  * it names exists and nothing the grammar divides by is zero. Returns what is wrong as readable
  * lines, none for a sound pack. Tests run it on every pack; the game never needs to.
  */
-import { EXPECTED, EXPECTED_MASSIVE } from './grammarParts';
+import { expectedOf } from './grammarParts';
 import type { KitManifest } from './kitManifest';
 import type { HouseRule, Range, RoofRule, StylePack } from './stylePack';
 import { SLOTS } from './composeTypes';
@@ -37,6 +37,7 @@ const EXTRAS = new Set([
   'bench',
   'lamp',
   'guild',
+  'bowl',
 ]);
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 
@@ -55,7 +56,7 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
   };
   const part = (where: string, id: string | undefined) => {
     if (id === undefined) return;
-    if (!EXPECTED[id] && !EXPECTED_MASSIVE[id]) say(where, `the grammar knows no part ${id}`);
+    if (!expectedOf(id)) say(where, `the grammar knows no part ${id}`);
     else if (kit && !kit.parts[id]) say(where, `the kit has no part ${id}`);
   };
 
@@ -117,6 +118,23 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
       part(`${type}.court.gate`, c.gate);
       for (const id of c.gear) part(`${type}.court.gear`, id);
     }
+    const light = (kind: string) => ['mat', 'split', 'plank', 'panel'].includes(kind);
+    for (const w of h.walls ?? [])
+      if (light(w.part) !== !!h.raised) say(`${type}.walls`, `${w.part} on such a foot`);
+    if (h.raised) {
+      const q = h.raised;
+      for (const k of ['sides', 'back', 'hip', 'pen'] as const)
+        number(`${type}.raised.${k}`, q[k], 0, 1);
+      range(`${type}.raised.front`, q.front, 1);
+      range(`${type}.raised.side`, q.side, 1);
+      range(`${type}.raised.many`, q.many, 0);
+      number(`${type}.plinth`, h.plinth, 0.4, 3);
+      if (h.stories[1] > 1) say(`${type}.stories`, 'one floor on posts');
+      for (const id of [q.post, q.rail, ...q.under, ...q.on, ...q.yard]) part(`${type}.raised`, id);
+      for (const [m] of h.roof ?? [])
+        if (!pack.roofs[m]?.parts || !pack.roofs[m].skirt)
+          say(`${type}.roof`, `${m} has no strips or no skirt`);
+    }
     const flat = (h.roof ?? []).every(([m]) => pack.roofs[m]?.terrace);
     if ((h.court || h.setback || h.stair || h.domes) && !(flat && pack.massive))
       say(`${type}.roof`, 'courts, terraces and domes need massive walls under flat roofs');
@@ -135,6 +153,7 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
       number(`${m}.terrace.height`, q.terrace.height, 0.3, 1.6);
       if (q.pitch > 0) say(`${m}.pitch`, 'a terrace is flat');
     }
+    if (q.skirt !== undefined) number(`${m}.skirt`, q.skirt, 0.1, 0.8);
     if (q.parts) for (const id of Object.values(q.parts)) part(`${m}.parts`, id);
     if (q.slot && !SLOTS.includes(q.slot)) say(`${m}.slot`, 'no such slot');
     for (const c of q.tints ?? []) if (!HEX.test(c)) say(`${m}.tints`, c);

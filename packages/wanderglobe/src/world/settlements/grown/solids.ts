@@ -29,6 +29,7 @@ export function buildSolids(b: HouseBuild, skirt = SKIRT): HouseSolid[] {
   b.masses.forEach((m, i) => {
     // The main mass of an enterable house is its walls and what they hold.
     if (i === 0 && b.interior) out.push(...b.interior.solids);
+    else if (b.raised?.open) return;
     else {
       const f = b.footprint[i]!;
       const x0 = f[0]!;
@@ -46,7 +47,8 @@ export function buildSolids(b: HouseBuild, skirt = SKIRT): HouseSolid[] {
           base,
           top,
         });
-      const low = m.y0 - skirt;
+      // A house on posts leaves the ground under its floor open.
+      const low = b.raised ? b.raised.under : m.y0 - skirt;
       const open = (b.niches ?? []).filter((n) => n.mass === i).sort((p, q) => p.from - q.from);
       if (!open.length) {
         block(x0, x1, z0, z1, low, m.y1);
