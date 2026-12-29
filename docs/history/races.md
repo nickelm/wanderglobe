@@ -47,7 +47,7 @@ World 8, which missed WP-3.10's condition on its Celtic realm, now meets it, sin
 
 ## Where a character could begin
 
-Three starting villages of seed 1983 are among the review places, one in each realm. Every one of the nine candidates now has a road or a track to it; under the last history two had none.
+Three starting villages of seed 1983 are among the review places, one in each realm. Every one of the nine candidates has a road or a track to it.
 
 ![Snaskael, Norse](images/start-snaskael.webp)
 
