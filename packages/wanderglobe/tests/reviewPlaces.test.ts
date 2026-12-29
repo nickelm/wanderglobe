@@ -14,6 +14,7 @@ import {
   reviewEntryProblem,
   reviewLabel,
   reviewPose,
+  reviewsElsewhere,
 } from '../src/dev/reviewPlaces';
 import type { ReviewEntry, ReviewFile } from '../src/dev/reviewPlaces';
 import committed from '../src/dev/reviewPlaces.json';
@@ -62,6 +63,19 @@ describe('review places (D-643)', () => {
     ]);
     expect(reviewEntriesFor(file, '4').map((e) => e.name)).toEqual(['other world']);
     expect(reviewEntriesFor(file, undefined)).toEqual([]);
+  });
+
+  it('keeps the places of the two sets of towns apart', () => {
+    const file: ReviewFile = {
+      places: [
+        entry({ name: 'own' }),
+        entry({ name: 'told', settled: 'given' }),
+        entry({ name: 'land', settled: 'any' }),
+      ],
+    };
+    expect(reviewEntriesFor(file, '1983').map((e) => e.name)).toEqual(['own', 'land']);
+    expect(reviewEntriesFor(file, '1983', true).map((e) => e.name)).toEqual(['told', 'land']);
+    expect([true, false].map((given) => reviewsElsewhere(file, '1983', given))).toEqual([1, 1]);
   });
 
   it('frames an eye over the ground and a fixed cam', () => {

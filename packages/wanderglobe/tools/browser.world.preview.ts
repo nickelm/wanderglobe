@@ -12,7 +12,9 @@
  *
  * Env: SEED (1983), GRES (global grid, 512: the app's default; a URL with another `gres`
  * finds no cached world), OUT (directory, default tools/out/browser), ALIGNMENTS (a saved
- * record of tools/alignment.preview.ts to store with the world). Writes
+ * record of tools/alignment.preview.ts to store with the world), GIVEN with GIVEN_KEY (a world a
+ * game's history settled, previewWorld.ts, and the key the game keeps it under; Nornir's
+ * tools/history/given.preview.ts writes the one and prints the other). Writes
  * world-<seed>.json (the record without its arrays) and world-<seed>.bin (the arrays).
  *
  * The record is what the app stores after generating the seed: the coarse pass with its
@@ -66,7 +68,16 @@ it('writes a world for the browser', async () => {
   // The key the app looks the world up by: its parameters as the debug panel holds them
   // (the default relief scale unrounded, the coarse resolution; WP-2.4a found this tool
   // still keyed 256 cells and a rounded relief scale, so the app never found its world).
-  const key = worldKey({ ...DEFAULT_PLANET_PARAMS, seed }, COARSE_RESOLUTION, gres);
+  // A world settled by a game's history stands under the key the game gives it.
+  if (process.env.GIVEN && !process.env.GIVEN_KEY)
+    throw new Error('GIVEN needs GIVEN_KEY, the key under which the app keeps that history');
+  const key = worldKey(
+    { ...DEFAULT_PLANET_PARAMS, seed },
+    COARSE_RESOLUTION,
+    gres,
+    undefined,
+    process.env.GIVEN_KEY,
+  );
   const record: StoredWorld = {
     key,
     version: GENERATOR_VERSION,

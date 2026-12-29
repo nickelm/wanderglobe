@@ -76,7 +76,7 @@ import { alignedPoint } from '../world/networks/alignments';
 import type { Alignments, NetworkBridges } from '../world/networks/alignments';
 import type { WorldSeed } from '../core/rng';
 import reviewData from './reviewPlaces.json';
-import { reviewEntriesFor, reviewLabel, reviewPose } from './reviewPlaces';
+import { reviewEntriesFor, reviewLabel, reviewPose, reviewsElsewhere } from './reviewPlaces';
 import type { PlaceClock, ReviewFile } from './reviewPlaces';
 import type { TownSight } from './townStops';
 
@@ -923,7 +923,11 @@ const landformSource = (kind: PlaceKind): PlaceSource => ({
 const reviewSource: PlaceSource = {
   kind: 'review',
   collect: (w) => {
-    const entries = reviewEntriesFor(w.reviews ?? (reviewData as ReviewFile), w.seed);
+    const entries = reviewEntriesFor(
+      w.reviews ?? (reviewData as ReviewFile),
+      w.seed,
+      !!w.graph?.settlements.given,
+    );
     if (entries.length === 0) return [];
     // The other kinds' places, for the entries that name one (collected once, on demand).
     let others: Place[] | null = null;
@@ -960,6 +964,13 @@ const reviewSource: PlaceSource = {
     return out;
   },
 };
+
+/**
+ * How many review places of the seed need its other world: the one with the engine's own towns where
+ * a history settled this one (`given`), and the other way round.
+ */
+export const reviewsOfOther = (seed: WorldSeed, given: boolean): number =>
+  reviewsElsewhere(reviewData as ReviewFile, seed, given);
 
 /** The peak called `name` where a trail leads up it. */
 function pairNamed(g: PlaceWorld['graph'], name: string): number | undefined {

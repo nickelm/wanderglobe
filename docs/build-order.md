@@ -4184,18 +4184,18 @@ _P-072, the first of its order of work; on the game track, after WP-2.220 (Nikla
 
 _P-072, the second of its order of work, without the areas, which are WP-2.223; P-066, part G; on the game track, after WP-2.221 (Niklas, 2026-12-28: "Accept as recommended, sign off on WP-2.221, merge and proceed")._
 
-**Built 2026-12-28; waits for sign-off.**
+**Built 2026-12-28; signed off 2026-12-29.** Niklas's corrections, that damage ends a slow (D-1386) and how a hold wears off a monster (D-1389), come first in WP-2.223.
 
 - **Who has what**, one of each, growing with the level or the line's rank (D-1282): _Sleep_ (helare; besvärjare by _Binding_), _Root_ (runristare, besvärjare; helare by _Frid_), _Stun_ (helare), _Wake_ for a friend (helare; besvärjare by _Binding_). The lengths lie within a twentieth of the original's versions: a sleep of 21 to 80 s, a root of 9 to 74, a stun of 6 to 11.
 - **The rules** are the original's. Asleep or stunned, one does nothing and does not defend itself; rooted, one does all but move. Any blow ends a sleep, one that misses too, and any damage ends a root. A person is immune to the same kind for a minute after it ends. A monster is not: each hold lasts a half, a quarter, a sixth of the first, and one under 75% of its health does not fall asleep. Nobody who charges is held, and nobody who is held can begin a charge.
-- **_Break free_** (D-1385, open) ends all of it at once, every 15 minutes.
+- **_Break free_** (D-1385) ends all of it at once, every 15 minutes.
 - **Scripts** (D-1383) may ask what lies on a member or on the target (_my target is slowed_, _a friend is asleep_), whether it casts, and its role or class; and may say _sleep a spare foe_, _root a foe on me_, _stun a casting foe_, _break free_. Members leave a sleeping foe alone while another stands, and one that a friend is putting to sleep.
 - **The first plan** uses them. In 120 hard fights at level 30, five groups against five to eight bärsärkar, it wins 116 in place of 91.
-- **Nobody wakes a foe unawares** (D-1387, open): whoever put its target to sleep swings at it no more until it asks to, and a group leaves its leader's target alone while that sleeps.
+- **Nobody wakes a foe unawares** (D-1387): whoever put its target to sleep swings at it no more until it asks to, and a group leaves its leader's target alone while that sleeps.
 - **On the screen**: F, G, B and N, `=` to break free; the seconds left over the head of whoever is held; _immune_ on the button where a spell would not take.
 - **Files.** `src/game/classes/holds.ts`, `src/game/combat/holds.ts`, `combat.ts`, `casting.ts`, `events.ts`; `src/game/group/`; `src/app/proving/fightHud.ts`, `icons.ts`; `tests/holds.test.ts`, `tests/group.test.ts`, `tests/script.test.ts`.
 - **Look at.** `proving.html?class=helare&line=frid&friend=huskarl,runristare&foes=barsark:3`: put one to sleep with F and fight the others.
-- **Left out.** Sleep for a crowd (WP-2.223); confusion, dulled sight and a foe that forgets whom it hated; the chance to resist a spell by level, which goes for every spell and not for these alone; a figure's own pose for sleep, which has the stun's; whether a blow ends a slow (D-1386, open).
+- **Left out.** Sleep for a crowd (WP-2.223); confusion, dulled sight and a foe that forgets whom it hated; the chance to resist a spell by level, which goes for every spell and not for these alone; a figure's own pose for sleep, which has the stun's; a blow that ends a slow (D-1386).
 
 ### WP-2.190 Grown settlements
 
@@ -4298,6 +4298,30 @@ _Done when_ house and ground read as one place at eye height, with pictures in t
 
 World track, after WP-2.210 (D-1265 to D-1267). 8 to 14 regions a world, each with the kit its climate asks for, and border settlements with whole houses of the neighbor's kit. Fields follow the style, so the package measures whether a stored map moves. _Done when_ no settlement differs from its region without a reason and a walk across a border shows the change over several villages.
 
+### WP-2.225 The settlements after the laptop test: boxes and the earthen towns' look
+
+World track (Niklas, 2026-12-28, after walking on the laptop: old boxy houses stand among the new ones, streets look flat, color is missing, the guild hall cannot be found). _Done when_ no box shows inside a settlement one walks through, a guild hall is found from the market by sight, a street has texture at 0.3 to 2 m, and northern plans are unchanged.
+
+**Built and signed off 2026-12-29** (Niklas: "Yes. Signing off; merge to main.").
+
+- **Boxes.** A settlement's boxes went and came by all its cells, so one unbuilt near cell brought every box back while one walked. Now only the far shells decide, and they are built first (`city/grownLayer.ts`). A far hall or shrine of a grown settlement wears no spire. `STEP_ON=m` in `tools/render.preview.ts` draws a view the walker has just come to.
+- **Streets** (`city/troddenEarth.ts`, earthen only): pale crust breaking to darker earth, damp patches, cracks, dents, stones and straw; ruts on through streets. Whole to 26 m, gone at 60 m.
+- **The guild hall** stands on the market, with a 13 m front, a painted portal and a red banner with three steps, the same in every town, on its masts and along the main streets within 260 m (D-1391).
+- **Color**: six sets of three dyes, one set a town, on doors, bands, lattices, awnings, rugs and cloths over lanes; most by the market (D-1391).
+- **Arrival**: the climate's dust stands in until the ground tile has loaded, in place of grass. No picture shows this, since the render tool waits for the tiles.
+- **Left.** No frame time on a GPU: the software renderer took 5 to 28% longer per frame, one run each. About 40% of the main street's points in Kel and Cobrebano see no flag. Lanes far from the market have the ground but little color. One farmhouse door in Cobrebano is out of reach, as before.
+
+### WP-2.226 The northern villages' details
+
+World track (the same test: smoke dissolves into dots, snow lies indoors, the hearth has no fire, the space under the stair is open). _Done when_ each is gone in pictures and northern plans are unchanged.
+
+**Built and signed off 2026-12-29** (Niklas: "Yes. Signing off; merge to main.").
+
+- **Smoke** (`effects/chimneySmoke.ts`): a soft thread from every inhabited house within 650 m, in one draw; each hearth is fed, burns and rests in its own time.
+- **Rooms.** No snow or rain lies or falls in a room or an open niche. The hearth burns day and night (`effects/hearthFire.ts`), the room is darker by day so that the fire reads, and the windows show the world outside behind thin leading (D-1392). Figures take the room's light. The bloom is weaker while the eye is indoors.
+- **The stair** of the guild hall and the inn is boarded up under its high end, with a low door, inside the solids that were there.
+- **Left.** No frame time on a GPU. Pale smoke hardly shows against snow at noon. Water in low sun still glares a little through a window. Glass in a door leaf is opaque. Only the nearest room has its fire and light.
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).
@@ -4347,7 +4371,7 @@ Niklas approved this order on 2026-12-26, after the gap check (`docs/history/pha
 - **WP-3.3 The population prototype** (P-027.1). Built 2026-12-27 on the history's own districts, factions and deeds (D-1166 to D-1169), signed off 2026-12-27; report in `docs/history/population.md`. _Done when:_ P-027's automated checks pass for one region.
 - **WP-3.4 Schools, sanctuaries and starts.** Signed off 2026-12-28; report in `docs/history/schools.md`. The rest of P-030.2 and P-031.1; P-030.1 is retired (D-1330). _Done when:_ each field stays above 0.8 on its home continent, hybrids appear where fields overlap, and each faction has a sanctuary and a start candidate.
 - **WP-3.5 The names finished.** Signed off 2026-12-28; report in `docs/history/names.md`, names to read aloud in `docs/history/names-samples.md`. The rest of P-053.1 to P-053.6. _Done when:_ a million names pass an independent matcher, and Niklas has read the samples.
-- **WP-3.6 The history on by default.** In progress since 2026-12-28. Benchmark paths and review places laid out again. _Done when:_ a player walks from a village to a town of the history without an error, within today's frame time.
+- **WP-3.6 The history on by default.** Signed off 2026-12-28; report in `docs/history/on-by-default.md`. Benchmark paths and review places laid out again. _Done when:_ a player walks from a village to a town of the history without an error, within today's frame time.
 - **WP-3.7 The live record** (P-027.3). _Done when:_ a scripted fall of a fortress changes the world, survives a reload and can be claimed.
 - **WP-3.8 Traces in the ground.** Ruins, mounds and old roads as operators when a world opens (P-059, step 3). _Done when:_ every trace within 10 km of the player stands where the record says, or the chronicle says that nothing is left.
 - **WP-3.9 The field at world scale** (P-027.4). It begins with the slower pace of D-1168. _Done when:_ a simulated year passes the prototype's checks within the budgets.

@@ -39,7 +39,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defaultMode, launch } from './browser/launch.mjs';
-import { importWorld, probe } from './browser/page.mjs';
+import { askFor, importWorld, probe } from './browser/page.mjs';
 
 const env = process.env;
 const APP = env.APP ?? 'http://localhost:4173/wanderglobe/';
@@ -76,6 +76,7 @@ try {
   if (env.WORLD) log(await importWorld(page, APP, env.WORLD));
   await page.addInitScript(probe);
   const query = new URLSearchParams({ bench: env.PATHS ?? 'all' });
+  askFor(query, env.WORLD);
   if (mode !== 'gpu') query.set('software', '');
   if (env.ALIGN === '0' || (mode !== 'gpu' && env.ALIGN !== '1')) query.set('align', '0');
   if (env.SETTLE) query.set('benchSettle', env.SETTLE);

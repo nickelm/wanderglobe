@@ -18,6 +18,7 @@
  *          of the weather's, WATER_OFF=waves,ripples,rings,mirror without these; WATER_FILM=frames,fps[,from,to] also each view's water in motion while all else
  *          stands still, a PNG per frame (WATER_TIDE=1,-1 lets the tide run out over the film),
  *        LIMIT the longest a run may take (s, 600),
+ *        STEP_ON=m walks each observer view on once it stands and draws it with nothing more built,
  *        PERF=n times n more frames per view once loaded: ms per frame until the GPU is
  *          done, CPU in scene.render and its parts, terrain loop lengths, draw statistics
  *          (on a software adapter only the ratios mean anything); PERF_MOVE=<m/s> flies the
@@ -642,6 +643,8 @@ function writeReviewPlace(
       ? { eye: eyeOf(ob.spot, p.heading, p.pitch, ob.height) }
       : { cam: camOf(p.lat, p.lon, p.altitude, p.heading, p.pitch, p.fov) }),
     ...(trail && { trail }),
+    // A world its history settled has other towns (D-1338).
+    ...(previewGiven && { settled: 'given' as const }),
     view,
   };
   const before = JSON.parse(readFileSync(file, 'utf8')) as ReviewFile;
@@ -5720,6 +5723,19 @@ it('renders preview views', { timeout }, async () => {
           `${v.name}: did not settle: terrain ${s.pending}, settling ${s.settling}, trees ${scene.forest.stats.pending}, ` +
             `towns ${scene.cities.stats.pending} (grown ${scene.grown.stats.pending}), cover ${scene.groundCover.stats.pending}`,
         );
+    }
+    // STEP_ON=m (WP-2.225): once all stands, the observer walks on that far and a frame is drawn with
+    // no time to build anything: what a walker sees while the finer cells are still under way.
+    if (process.env.STEP_ON && station) {
+      const { budgetMs } = scene.builds;
+      scene.builds.budgetMs = 0;
+      scene.observer.walk(Number(process.env.STEP_ON), 0);
+      for (let k = 0; k < 2; k++) {
+        scene.render(0);
+        await gpu.finish();
+      }
+      scene.builds.budgetMs = budgetMs;
+      console.log(`${v.name}: walked on, ${scene.grown.stats.pending} cells to build`);
     }
     // COVER_COUNT=r1,r2 (the WP-2.79 follow-up, D-388): the cover items round the observer's
     // spot within each radius (m) along the ground, the bushes apart, printed per view.

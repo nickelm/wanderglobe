@@ -57,7 +57,7 @@ export class StartScreen {
   readonly el: HTMLDivElement;
   /** The challenge's box: its lines and its button are its own (`challenge/`). */
   readonly offer: HTMLDivElement;
-  readonly options: StartOptions = { timeOfDay: 10, weather: 'fair', history: false };
+  readonly options: StartOptions = { timeOfDay: 10, weather: 'fair', history: true };
   private readonly seedInput: HTMLInputElement;
   private readonly status: HTMLDivElement;
   private readonly historyBox: HTMLInputElement;
@@ -87,7 +87,7 @@ export class StartScreen {
         <label>Seed <input type="text" class="wg-seed" size="14" spellcheck="false"></label>
         <button class="wg-generate">Generate</button>
       </div>
-      <div class="wg-row"><label><input type="checkbox" class="wg-history"> Towns, roads and names from the world's own history (a trial; about 10 s more)</label></div>
+      <div class="wg-row"><label><input type="checkbox" class="wg-history" checked> Towns, roads and names from the world's own history</label></div>
       <div class="wg-status wg-note"></div>
       <h2>Challenge</h2>
       <div class="wg-offer"></div>
@@ -186,7 +186,8 @@ export class StartScreen {
   }
 
   /** The world's places to start at (empty until its roads are aligned). */
-  setPlaces(places: readonly Place[]): void {
+  setPlaces(places: readonly Place[], elsewhere: () => [number, boolean, string]): void {
+    this.places.setElsewhere(...elsewhere());
     this.places.setPlaces(places);
   }
 

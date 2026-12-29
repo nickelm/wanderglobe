@@ -812,6 +812,8 @@
   reviewEntryProblem
   reviewLabel
   reviewPose
+  reviewsElsewhere
+  reviewsOfOther
   roadBeyondPortal
   roadRoom
   round

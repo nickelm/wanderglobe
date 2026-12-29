@@ -1,6 +1,7 @@
 {
   "seed": "1983",
-  "generatorVersion": 43,
+  "generatorVersion": 45,
+  "given": true,
   "globalResolution": 512,
   "name": "summit",
   "description": "Up the last 500 m (330 m of climb) to the highest land (10856 m on the level-6 tiles), then a full turn",

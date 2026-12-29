@@ -14,7 +14,7 @@
  * Cell sizes nest (Near in Mid in Far), so a coarser cell gives way to a finer level only when
  * every finer cell it needs is built. The distances are `GrownRanges`.
  */
-import type { LitRoom } from './roomLight';
+import type { LitRoom, Shelter } from './roomLight';
 import { driftMesh } from './drifts';
 import { mudOf } from './mud';
 import { EARTH_GREEN } from './dustTone';
@@ -141,6 +141,8 @@ export interface HouseShape {
   earth?: { seed: number; neglect: number };
   /** The room one can enter, and what lights it. */
   room?: LitRoom | null;
+  /** Where in it neither rain nor snow falls. */
+  shelters?: readonly Shelter[];
 }
 
 /** What a house's composer is told besides its record. */

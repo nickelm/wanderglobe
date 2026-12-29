@@ -23,7 +23,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch } from './browser/launch.mjs';
-import { button, capture, importWorld, probe } from './browser/page.mjs';
+import { askFor, button, capture, importWorld, probe } from './browser/page.mjs';
 import { countGpu, paceFrames, reachableArrays, standInTiles } from './browser/memory.mjs';
 
 const env = process.env;
@@ -161,6 +161,7 @@ try {
   await page.addInitScript(paceFrames);
   if (env.REAL !== '1') await page.addInitScript(standInTiles);
   const query = new URLSearchParams({ seed: env.SEED ?? '1983', dev: '', software: '' });
+  askFor(query, env.WORLD);
   if (env.ALIGN !== '1') query.set('align', '0');
   for (const [k, v] of new URLSearchParams(env.QUERY ?? '')) query.set(k, v);
   begin('start');

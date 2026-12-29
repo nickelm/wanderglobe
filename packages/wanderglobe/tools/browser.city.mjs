@@ -16,7 +16,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch } from './browser/launch.mjs';
-import { capture, importWorld, probe } from './browser/page.mjs';
+import { askFor, capture, importWorld, probe } from './browser/page.mjs';
 
 const env = process.env;
 const APP = env.APP ?? 'http://localhost:4173/wanderglobe/';
@@ -40,6 +40,7 @@ try {
   await page.addInitScript(probe);
   const query = new URLSearchParams({ seed: SEED, goto: GOTO });
   query.set('dev', '');
+  askFor(query, env.WORLD);
   if (mode !== 'gpu') query.set('software', '');
   if (mode !== 'gpu' && env.ALIGN !== '1') query.set('align', '0');
   // OFF=trees,cover,…: layers off by the benchmark's names (?off=), to spare a software GPU.

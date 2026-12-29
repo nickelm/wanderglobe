@@ -5,7 +5,8 @@
  *
  *   npx vitest run --config vitest.tools.config.ts tools/bench.paths.preview.ts
  *
- * Env: SEED (1983), GRES (the app's default), OUT (tools/bench/paths).
+ * Env: SEED (1983), GRES (the app's default), OUT (tools/bench/paths), GIVEN (the world as its
+ * history settled it, previewWorld.ts: the app's default, so the committed paths are laid out on it).
  *
  * - walk: the walker's eye (2 m) at running speed (5.5 m/s) from a village over open ground,
  *   in through a forest edge and 200 m into closed forest, from the level-6 tiles' forest.
@@ -60,9 +61,11 @@ import { detectForms, routeSamples, sightDistance } from '../src/world/graph/int
 import { Rock, rockOf } from '../src/world/lithology';
 import { interestSynth, InterestTiles } from './interestTiles';
 import { findSpots, WorldSampler } from './landscapeSpots';
-import { previewWorld } from './previewWorld';
+import { previewGiven, previewWorld } from './previewWorld';
 
 const env = process.env;
+/** Whether the paths are laid out on a world its history settled. */
+const told = previewGiven ? { given: true } : {};
 const lat = (d: Readonly<Vec3d>) => Math.asin(Math.max(-1, Math.min(1, d.y)));
 const lon = (d: Readonly<Vec3d>) => Math.atan2(d.x, d.z);
 const key = (
@@ -85,14 +88,14 @@ it('lays out the benchmark paths', async () => {
   if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
   const seed = env.SEED ?? '1983';
   const gres = Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
-  const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
+  const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed }, { given: previewGiven });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const R = params.radius;
   const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres, built.graph);
   const sampler = new WorldSampler(global, R);
   const out = env.OUT ?? join(import.meta.dirname, 'bench', 'paths');
   mkdirSync(out, { recursive: true });
-  const base = { seed, generatorVersion: GENERATOR_VERSION, globalResolution: gres };
+  const base = { seed, generatorVersion: GENERATOR_VERSION, ...told, globalResolution: gres };
   const write = (p: BenchPath) => {
     writeFileSync(join(out, `${p.name}.json`), JSON.stringify(p, null, 2) + '\n');
     console.log(
@@ -372,6 +375,7 @@ it('lays out the tunnel path', () => {
   const p: BenchPath = {
     seed,
     generatorVersion: GENERATOR_VERSION,
+    ...told,
     globalResolution: gres,
     name: 'tunnel',
     description: `Through the entry of tunnel ${n} (the longest, ${t.length.toFixed(0)} m) from 30 m out in its cutting to 200 m in at ${speed} m/s, the eye ${eye} m over the floor; 10 s there facing in, a half turn in 4 s, 6 s facing out`,
@@ -386,7 +390,7 @@ it('lays out the ramble path', async () => {
   if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
   const seed = env.SEED ?? '1983';
   const gres = Number(env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
-  const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
+  const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed }, { given: previewGiven });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const R = params.radius;
   const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres, built.graph);
@@ -698,6 +702,7 @@ it('lays out the ramble path', async () => {
   const p: BenchPath = {
     seed,
     generatorVersion: GENERATOR_VERSION,
+    ...told,
     globalResolution: gres,
     name: 'ramble',
     description:

@@ -9,6 +9,7 @@
  */
 import { MATERIAL } from '../../../workers/materialKit';
 import type { SettlementFrame } from '../../../world/settlements/frame';
+import { INSIDE } from '../../../world/settlements/grown/composeMesh';
 import type { Slot } from '../../../world/settlements/grown/stylePack';
 import { RUN, WEAR } from '../../../world/settlements/grown/weathering';
 import type { Quat, V3 } from '../../../world/settlements/grown/warp';
@@ -37,8 +38,19 @@ const MATERIALS = KIT_SLOTS.map((s) => SLOT_MATERIAL[s]);
 const PANE_SLOT = SLOT_INDEX.pane;
 const PAINT_SLOT = SLOT_INDEX.paint;
 
-/** What a normal's fourth byte holds (−127..127, read over 127). */
-export const PANE = { none: 0, window: 64, lantern: 127 } as const;
+/**
+ * What a normal's fourth byte holds (−127..127, read over 127): a pane, or, under 0, what lies
+ * inside a house, where neither rain nor snow falls: a surface, a window seen from the room, or a
+ * flame that burns day and night.
+ */
+export const PANE = {
+  none: 0,
+  window: 64,
+  lantern: 127,
+  inside: -32,
+  within: -64,
+  flame: -127,
+} as const;
 
 /** A frame on the planet: x along, y up, z to the front, and its origin (all planet's axes). */
 export interface Basis {
@@ -152,6 +164,8 @@ export interface TintedMesh extends KitMesh {
   hash?: Uint8Array;
   /** What the weather left at each vertex (`WEAR`), read by a writer of earthen houses. */
   wear?: Float32Array;
+  /** Which vertices are inside a house (`INSIDE`, composeMesh.ts). */
+  inside?: Uint8Array;
 }
 
 /** Colors per slot, linear rgb in `KIT_SLOTS` order: a factor's tint. */
@@ -300,7 +314,16 @@ export class CellWriter {
       this.normal[o] = Math.round((b.x[0] * mx + b.y[0] * my + b.z[0] * mz) * k);
       this.normal[o + 1] = Math.round((b.x[1] * mx + b.y[1] * my + b.z[1] * mz) * k);
       this.normal[o + 2] = Math.round((b.x[2] * mx + b.y[2] * my + b.z[2] * mz) * k);
-      this.normal[o + 3] = pane ? glass : PANE.none;
+      const inside = mesh.inside?.[i];
+      this.normal[o + 3] = inside
+        ? inside === INSIDE.flame
+          ? PANE.flame
+          : pane
+            ? PANE.within
+            : PANE.inside
+        : pane
+          ? glass
+          : PANE.none;
       for (let c = 0; c < 3; c++) {
         const tint = mesh.tint ? LINEAR[mesh.tint[i * 3 + c]!]! : dress.colors[slot * 3 + c]!;
         this.color[o + c] = byte(Math.sqrt(Math.max(0, mesh.color[i * 3 + c]! * tint)));

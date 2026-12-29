@@ -38,6 +38,8 @@ export interface BenchPath {
   seed: string;
   /** GENERATOR_VERSION the path was laid out on: another one may move what it was aimed at. */
   generatorVersion: number;
+  /** Whether the world it was laid out on was settled by a game's history (P-059). */
+  given?: boolean;
   /** The global grid it was laid out on. */
   globalResolution: number;
   /**

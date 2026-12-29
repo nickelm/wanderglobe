@@ -1,5 +1,5 @@
 {
-  "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). town names what it shows in a grown settlement, found in its plan (townStops.ts). An entry may set the clock: day (whole days since the world began) and local hour. See src/dev/reviewPlaces.ts.",
+  "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). town names what it shows in a grown settlement, found in its plan (townStops.ts). An entry may set the clock: day (whole days since the world began) and local hour. See src/dev/reviewPlaces.ts. settled: which towns the world must have: absent, the engine's own (the app's ?history=0); given, those its history gave (the app's default); any, for the land alone.",
   "places": [
     {
       "seed": "1983",
@@ -12,7 +12,7 @@
         "lon": -50.249614,
         "height": 1.7,
         "heading": 333.4,
-        "pitch": -10.0
+        "pitch": -10
       },
       "clock": {
         "day": 200,
@@ -30,7 +30,7 @@
         "lon": 179.596118,
         "height": 1.7,
         "heading": 295.4,
-        "pitch": -10.0
+        "pitch": -10
       },
       "clock": {
         "day": 200,
@@ -48,7 +48,7 @@
         "lon": 80.073938,
         "height": 1.7,
         "heading": 89.9,
-        "pitch": -9.0
+        "pitch": -9
       },
       "clock": {
         "day": 200,
@@ -66,7 +66,7 @@
         "lon": 73.578937,
         "height": 4,
         "heading": 301.7,
-        "pitch": -12.0
+        "pitch": -12
       },
       "clock": {
         "day": 200,
@@ -84,7 +84,7 @@
         "lon": -70.575623,
         "height": 1.7,
         "heading": 321.6,
-        "pitch": -10.0
+        "pitch": -10
       },
       "clock": {
         "day": 200,
@@ -102,7 +102,7 @@
         "lon": 179.007128,
         "height": 6,
         "heading": 276.4,
-        "pitch": -10.0
+        "pitch": -10
       },
       "clock": {
         "day": 17,
@@ -120,7 +120,7 @@
         "lon": 179.596118,
         "height": 30,
         "heading": 295.4,
-        "pitch": -24.0
+        "pitch": -24
       },
       "clock": {
         "day": 200,
@@ -138,11 +138,65 @@
         "lon": -73.951053,
         "height": 250,
         "heading": 29.9,
-        "pitch": -22.0
+        "pitch": -22
       },
       "clock": {
         "day": 200,
         "hour": 15
+      }
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.225",
+      "date": "2026-12-29",
+      "name": "the main street and the guild's flags, Kel",
+      "look": "The switch ?earthen is needed. Trodden earth one can see: a pale crust broken along an edge, darker patches, two shallow ruts that end at the market. The red banner with three steps on a mast by the street and on the guild hall beyond; follow it.",
+      "eye": {
+        "lat": 8.840355,
+        "lon": -111.439274,
+        "height": 1.7,
+        "heading": 315.61,
+        "pitch": 2.86
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      }
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.225",
+      "date": "2026-12-29",
+      "name": "the guild hall on the market, Kel",
+      "look": "The switch ?earthen is needed. The hall by its sign: masts on its roofs, the painted portal and banners at its gate. Round it the town's own dyes on doors, bands, rugs and awnings, none of them this red.",
+      "eye": {
+        "lat": 8.84373,
+        "lon": -111.443441,
+        "height": 1.7,
+        "heading": 27.72,
+        "pitch": 5.73
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      }
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.225",
+      "date": "2026-12-29",
+      "name": "a lane under cloths, Batuchuk",
+      "look": "The switch ?earthen is needed. Cloths over ropes from wall to wall, above head height; walk under them. The earth of the lane against the plain dust of the courts.",
+      "eye": {
+        "lat": 12.715469,
+        "lon": -115.895133,
+        "height": 1.7,
+        "heading": 179.26,
+        "pitch": 4.58
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
       }
     },
     {
@@ -357,7 +411,7 @@
         "lon": -52.383114,
         "height": 1.7,
         "heading": 241.58,
-        "pitch": 2.0
+        "pitch": 2
       },
       "view": "guild-door",
       "town": "guildhall door"
@@ -383,7 +437,7 @@
         "lon": -88.906567,
         "height": 1.7,
         "heading": 181.82,
-        "pitch": 2.0
+        "pitch": 2
       },
       "view": "smithy",
       "town": "smithy"
@@ -399,7 +453,7 @@
         "lon": -88.90546,
         "height": 1.7,
         "heading": 174.01,
-        "pitch": 2.0
+        "pitch": 2
       },
       "view": "practice-yard",
       "town": "practice yard"
@@ -415,7 +469,7 @@
         "lon": 138.871384,
         "height": 1.7,
         "heading": 302.57,
-        "pitch": 2.0
+        "pitch": 2
       },
       "view": "notice-board",
       "town": "notice board"
@@ -431,7 +485,7 @@
         "lon": -54.478044,
         "height": 1.7,
         "heading": 295.48,
-        "pitch": 2.0
+        "pitch": 2
       },
       "view": "specialty",
       "town": "specialty"
@@ -447,7 +501,7 @@
         "lon": -52.383409,
         "height": 1.7,
         "heading": 241.58,
-        "pitch": 2.0
+        "pitch": 2
       },
       "view": "inn-door",
       "town": "inn door"
@@ -665,7 +719,8 @@
         "heading": 265,
         "pitch": -11
       },
-      "view": "cam"
+      "view": "cam",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -674,7 +729,8 @@
       "name": "the water's surface: a waterfall's face",
       "look": "The wide fall of river A from its pool: one curtain with narrow dark gaps, most of them at the lip, and streaks of foam on the pool. A few dark teeth stand at its foot. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
       "cam": "22.888935,-49.553566,1445.00,266.86,8.00,50.0",
-      "view": "cam"
+      "view": "cam",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -689,7 +745,8 @@
         "heading": 0,
         "pitch": -8
       },
-      "view": "cam"
+      "view": "cam",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -704,7 +761,8 @@
         "heading": 72,
         "pitch": -16
       },
-      "view": "cam"
+      "view": "cam",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -717,7 +775,8 @@
         "day": 159,
         "hour": 8.5
       },
-      "view": "cam"
+      "view": "cam",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -730,7 +789,8 @@
         "day": 159,
         "hour": 14.5
       },
-      "view": "cam"
+      "view": "cam",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -749,7 +809,8 @@
         "day": 321,
         "hour": 8.5
       },
-      "view": "cam"
+      "view": "cam",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -758,7 +819,8 @@
       "name": "River A: a mountain stream near the source",
       "look": "Near its source the river winds over an open valley floor, with a strip of gravel along the inside of the bend.",
       "cam": "20.628213,-49.998999,1755.09,213.61,-11.33,50.0",
-      "view": "a1-mountain-stream"
+      "view": "a1-mountain-stream",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -767,7 +829,8 @@
       "name": "River A: the wide waterfall",
       "look": "The river falls 17 m over a hard bed, 120 m wide, into a plunge pool.",
       "cam": "22.901315,-49.503931,1473.44,263.00,-6.60,50.0",
-      "view": "a2-waterfall"
+      "view": "a2-waterfall",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -776,7 +839,8 @@
       "name": "River A: the gorge",
       "look": "The river runs in a gorge with rapids. The forest hides most of the walls, so the depth hardly shows from here.",
       "cam": "24.256930,-48.430948,1043.81,2.00,-16.75,50.0",
-      "view": "a3-gorge"
+      "view": "a3-gorge",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -785,7 +849,8 @@
       "name": "River A: the valley below the mountains",
       "look": "The river, about 120 m wide, runs from open ground into a narrower wooded valley between slopes of bare rock.",
       "cam": "28.520134,-48.380866,675.62,71.21,-15.72,50.0",
-      "view": "a4-valley"
+      "view": "a4-valley",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -794,7 +859,8 @@
       "name": "River A: lowland meanders",
       "look": "The river winds over a green valley floor through dry land. Left of the near bend lies an old loop it has cut off.",
       "cam": "31.176844,-48.468578,1391.32,60.58,-22.27,50.0",
-      "view": "a5-meanders"
+      "view": "a5-meanders",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -803,7 +869,8 @@
       "name": "River A: the bird's-foot delta",
       "look": "The river splits into thin arms at the head of a shallow bay, in the bird's-foot form that much sediment and little wave energy give.",
       "cam": "33.099740,-46.254077,2821.09,19.83,-23.62,50.0",
-      "view": "a6-delta"
+      "view": "a6-delta",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -812,7 +879,8 @@
       "name": "River B: the headwater stream",
       "look": "A headwater stream with white water, between gravel banks in a wooded valley.",
       "cam": "22.784793,-76.683370,958.36,195.57,-11.33,50.0",
-      "view": "b1-mountain-stream"
+      "view": "b1-mountain-stream",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -821,7 +889,8 @@
       "name": "River B: a waterfall of the gorge",
       "look": "A fall of 48 m over hard rock in the gorge of river B. The gray walls beside it are the bare rock the fall has cut back.",
       "cam": "23.195640,-76.771911,596.51,157.62,-6.60,50.0",
-      "view": "b2-waterfall"
+      "view": "b2-waterfall",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -830,7 +899,8 @@
       "name": "River B: the braided reach at the mountain front",
       "look": "Where the river leaves the mountains it spreads into threads between gravel bars.",
       "cam": "24.082466,-78.720642,601.44,35.08,-17.97,50.0",
-      "view": "b3-gravel-reach"
+      "view": "b3-gravel-reach",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -839,7 +909,8 @@
       "name": "River B: meanders between bluffs",
       "look": "The sawtooth line became a river of about 200 m whose bends differ in size and shape, on a green valley floor through dry land. The brown patches are bare bluffs at the floor's edge.",
       "cam": "28.258837,-77.036365,1751.75,325.49,-22.24,50.0",
-      "view": "b4-meanders"
+      "view": "b4-meanders",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -848,7 +919,8 @@
       "name": "River B: the tidal delta",
       "look": "The river spreads into arms over land it has built out into the sea.",
       "cam": "33.318986,-78.924363,2801.00,317.53,-27.23,50.0",
-      "view": "b5-delta"
+      "view": "b5-delta",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -857,7 +929,8 @@
       "name": "River C: glacial outwash",
       "look": "Threads and bars on glacial gravel, with a patch of white water where the belt narrows.",
       "cam": "-50.795988,-178.855672,745.05,292.47,-17.82,50.0",
-      "view": "c1-outwash"
+      "view": "c1-outwash",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -866,7 +939,8 @@
       "name": "the tallest waterfall: 144 m from a hanging valley",
       "look": "The tallest fall of the world, 144 m, where a side valley hangs over the deeper main one. The wall's foot shows the facets of the terrain mesh.",
       "cam": "-52.426257,-176.250966,882.30,32.78,-2.52,50.0",
-      "view": "c2-tallest-fall"
+      "view": "c2-tallest-fall",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -875,7 +949,8 @@
       "name": "River C: the estuary",
       "look": "Little sediment reaches this coast, so the sea has drowned the lower valley and no delta fills it. The river comes in as a wide belt, among islands and flooded hollows.",
       "cam": "-48.505618,178.796062,1901.00,335.92,-21.06,50.0",
-      "view": "c3-estuary"
+      "view": "c3-estuary",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -884,7 +959,8 @@
       "name": "a braided river on a gravel plain",
       "look": "A braided river: threads between long bars of gravel, in a belt that bends away up the valley.",
       "cam": "-62.512062,-139.376762,1040.46,128.26,-22.36,50.0",
-      "view": "d1-braided"
+      "view": "d1-braided",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -893,7 +969,8 @@
       "name": "a lake district",
       "look": "The river runs from lake to lake in a channel of its own and enters each at the lake's level. The lakes keep the straight outlines of the stored world.",
       "cam": "-52.352871,175.300875,3874.80,20.35,-28.80,50.0",
-      "view": "d2-lakes"
+      "view": "d2-lakes",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -902,7 +979,8 @@
       "name": "a desert wash",
       "look": "A wide dry bed of sand and gravel with low bars, which carries water only in floods. A smaller one joins it from the left.",
       "cam": "-22.109907,109.338734,486.34,80.03,-17.48,50.0",
-      "view": "d3-wash"
+      "view": "d3-wash",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -911,7 +989,8 @@
       "name": "a river of many channels in a wetland",
       "look": "Several channels around long islands, in a wet lowland with ponds beside them.",
       "cam": "8.407378,71.596824,1521.38,4.10,-22.80,50.0",
-      "view": "d4-wetland"
+      "view": "d4-wetland",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -920,7 +999,8 @@
       "name": "a crater lake",
       "look": "A deep lake in a crater, on wooded volcanic ground.",
       "cam": "19.748423,-34.666091,446.65,29.99,-30.53,50.0",
-      "view": "e1-crater-lake"
+      "view": "e1-crater-lake",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -929,7 +1009,8 @@
       "name": "volcanic ponds: gone from this ground",
       "look": "Pale ponds on volcanic ash stood here. They are gone, and small streams drain the forest.",
       "cam": "51.817409,114.160000,641.04,360.00,-22.83,50.0",
-      "view": "e2-old-pools"
+      "view": "e2-old-pools",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -938,7 +1019,8 @@
       "name": "a lake behind a landslide",
       "look": "A landslide dams the valley. The lake behind it spills over the dam in a short white drop.",
       "cam": "-1.966163,96.982998,396.27,39.06,-20.41,50.0",
-      "view": "e3-landslide-lake"
+      "view": "e3-landslide-lake",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -947,7 +1029,8 @@
       "name": "beaver ponds on a stream",
       "look": "Beavers dam a small stream. From here one pond shows above its dam.",
       "cam": "41.702773,105.631051,600.75,215.02,-16.08,50.0",
-      "view": "e4-beaver-ponds"
+      "view": "e4-beaver-ponds",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -956,7 +1039,8 @@
       "name": "a hot-spring field on volcanic ground",
       "look": "Hot springs on a pale crust of minerals, where fields and a grove lay. From this height they read as blue ponds; their colored rims show only from nearby.",
       "cam": "44.660688,126.893532,942.44,300.05,-22.36,50.0",
-      "view": "e5-hot-springs"
+      "view": "e5-hot-springs",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -992,7 +1076,8 @@
       "name": "a great cliff: 4,000 m of wall",
       "look": "The highest wall of this world must stand as high and as steep as before.",
       "cam": "-56.042274,-147.837074,1308.9,249.28,25.17,50.0",
-      "view": "cliff1"
+      "view": "cliff1",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -1001,7 +1086,8 @@
       "name": "a great cliff: the buttresses",
       "look": "Steep faces and a sharp crest, kept as they were.",
       "cam": "50.854726,-111.649261,2538.2,180.00,8.78,50.0",
-      "view": "cliff2"
+      "view": "cliff2",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -1010,7 +1096,8 @@
       "name": "a great cliff: the escarpment over the plain",
       "look": "The long wall with its gullies, from the plain; the ground at its foot has no straight steps.",
       "cam": "-8.736181,151.658792,712.4,175.01,18.17,50.0",
-      "view": "cliff3"
+      "view": "cliff3",
+      "settled": "any"
     },
     {
       "seed": "4",
@@ -1169,7 +1256,8 @@
         "heading": 200,
         "pitch": -7
       },
-      "view": "cam"
+      "view": "cam",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -1184,7 +1272,8 @@
         "heading": 100,
         "pitch": -8
       },
-      "view": "cam"
+      "view": "cam",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -1260,7 +1349,8 @@
       "clock": {
         "day": 145,
         "hour": 15
-      }
+      },
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -1273,7 +1363,8 @@
       "clock": {
         "day": 145,
         "hour": 15
-      }
+      },
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -1286,7 +1377,8 @@
       "clock": {
         "day": 145,
         "hour": 15
-      }
+      },
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -1299,7 +1391,8 @@
       "clock": {
         "day": 145,
         "hour": 15
-      }
+      },
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -1318,7 +1411,8 @@
       "clock": {
         "day": 145,
         "hour": 11
-      }
+      },
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -1337,7 +1431,8 @@
       "clock": {
         "day": 145,
         "hour": 11
-      }
+      },
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -1356,7 +1451,8 @@
       "clock": {
         "day": 145,
         "hour": 11
-      }
+      },
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -1365,7 +1461,8 @@
       "name": "steep streams without the row of bumps",
       "look": "Two streams run down a great wall. The rows of bumps beside them are gone (D-1055); fine teeth and a dark gully remain.",
       "cam": "-55.950601,-148.483289,1250.00,285.60,11.00,50.0",
-      "view": "cam"
+      "view": "cam",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -1378,7 +1475,8 @@
         "day": 125,
         "hour": 17
       },
-      "view": "cam"
+      "view": "cam",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -1391,7 +1489,8 @@
         "day": 125,
         "hour": 16.5
       },
-      "view": "cam"
+      "view": "cam",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -1404,7 +1503,8 @@
         "day": 180,
         "hour": 16.5
       },
-      "view": "cam"
+      "view": "cam",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -1417,7 +1517,8 @@
         "day": 125,
         "hour": 12
       },
-      "view": "cam"
+      "view": "cam",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -1430,7 +1531,8 @@
         "day": 310,
         "hour": 12
       },
-      "view": "cam"
+      "view": "cam",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -1612,7 +1714,8 @@
         "day": 100,
         "hour": 7.4
       },
-      "view": "cam"
+      "view": "cam",
+      "settled": "any"
     },
     {
       "seed": "4",
@@ -1625,7 +1728,8 @@
         "day": 100,
         "hour": 16.6
       },
-      "view": "cam"
+      "view": "cam",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -1651,7 +1755,8 @@
         "day": 100,
         "hour": 16.6
       },
-      "view": "cam"
+      "view": "cam",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -1664,7 +1769,8 @@
         "day": 100,
         "hour": 7.8
       },
-      "view": "cam"
+      "view": "cam",
+      "settled": "any"
     },
     {
       "seed": "7",
@@ -1690,7 +1796,8 @@
         "day": 100,
         "hour": 7.4
       },
-      "view": "cam"
+      "view": "cam",
+      "settled": "any"
     },
     {
       "seed": "1983",
@@ -1819,6 +1926,92 @@
       "clock": {
         "day": 180,
         "hour": 11
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.6",
+      "date": "2026-12-28",
+      "name": "the village of Auvoem, from its road",
+      "look": "A village of 706 people that the history of the world founded, seen over its fields. Walk in along the road, then turn round and walk 10.6 km the other way to Kesveg.",
+      "eye": {
+        "lat": 51.480478,
+        "lon": 96.56703,
+        "height": 2,
+        "heading": 80.03,
+        "pitch": -0.57
+      },
+      "settled": "given",
+      "view": "auvoem"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.6",
+      "date": "2026-12-28",
+      "name": "the town of Kesveg, from its road",
+      "look": "The end of that walk: a walled town of 6,145 people at the end of a paved, tree-lined road. Walk in through the gate.",
+      "eye": {
+        "lat": 51.483015,
+        "lon": 94.796367,
+        "height": 2,
+        "heading": 31.11,
+        "pitch": -0.57
+      },
+      "settled": "given",
+      "view": "kesveg"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.6",
+      "date": "2026-12-28",
+      "name": "the city of Predizhon, from its road",
+      "look": "The largest city of the history, 10,213 people. No picture was made of it beforehand: the software renderer was too slow. Look for anything that should not be there, and at the frame rate.",
+      "eye": {
+        "lat": 26.536812,
+        "lon": -67.875874,
+        "height": 2,
+        "heading": 8.93,
+        "pitch": -0.57
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.226",
+      "date": "2026-12-29",
+      "name": "Gauthur: the great room of the inn",
+      "look": "The room where snow lay (the village's one enterable house is its inn): none falls or lies in it now, the hearth burns by day and night, the room is darker so that the fire reads, and the windows show the village. Try a snowy weather, and the hour 22.",
+      "cam": "71.992148,74.161680,4.90,138.67,-4.02,70.0",
+      "clock": {
+        "day": 180,
+        "hour": 11
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.226",
+      "date": "2026-12-29",
+      "name": "Gauthur: the smoke of a village",
+      "look": "A soft thread from every inhabited house, without dither. Stay some minutes: hearths die down and are fed again one by one, none at once. Then the evening, and a strong wind.",
+      "cam": "71.983223,74.153136,16.00,20.56,-6.68,50.0",
+      "clock": {
+        "day": 180,
+        "hour": 11
+      },
+      "view": "cam"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.226",
+      "date": "2026-12-29",
+      "name": "Taunmath: the guild hall, under its stair",
+      "look": "Walk round the stair to the gallery's side: boards and a low door close what was open there. The inns' stairs are closed the same way. The hearth is on the dais at the far end.",
+      "cam": "-20.838665,-52.384041,921.34,308.03,-3.00,65.0",
+      "clock": {
+        "day": 180,
+        "hour": 12
       },
       "view": "cam"
     }

@@ -65,11 +65,10 @@ import type { WaterIndex } from '../src/world/water/waterIndex';
 import { riverTerrain } from '../src/world/water/worldRivers';
 import { buildWorld } from '../src/world/worldBuild';
 import type { BuiltWorld } from '../src/world/worldBuild';
-import { worldKey } from '../src/world/worldStore';
 import { testGpu } from '../tests/gpu/device';
 import { keptGround } from './keptGround';
 import { keptWater } from './keptWater';
-import { previewWorld } from './previewWorld';
+import { previewGiven, previewKey, previewWorld } from './previewWorld';
 
 /** What a file kept, its vectors made vectors again. */
 function revived(v: unknown): unknown {
@@ -109,12 +108,12 @@ export async function walkabilityWorld(
 ): Promise<WalkabilityWorld> {
   const gpu = await testGpu();
   if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
-  const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed });
+  const built = buildWorld({ ...DEFAULT_PLANET_PARAMS, seed }, { given: previewGiven });
   const params = { ...DEFAULT_PLANET_PARAMS, seed: built.seed };
   const R = params.radius;
   const gres = Number(process.env.GRES ?? DEFAULT_GLOBAL_RESOLUTION);
   const { world, global } = await previewWorld(gpu, params, COARSE_RESOLUTION, gres, built.graph);
-  finalReliefOf(built.graph, global, params);
+  finalReliefOf(built.graph, global, params, previewGiven);
   const f = global.finish;
   const wonders = sitedWonders(
     built.graph,
@@ -123,7 +122,7 @@ export async function walkabilityWorld(
     wonderWet(global),
   );
   const settlements = tileSettlements(built.graph.settlements);
-  const key = worldKey(params, COARSE_RESOLUTION, gres);
+  const key = previewKey(params, COARSE_RESOLUTION, gres);
   const early = keep ? keptWater(key) : null;
   const finished = early?.water() ?? null;
   const { index, water, version, synth, drawn } = await riverTerrain(

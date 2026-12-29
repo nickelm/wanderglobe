@@ -1,6 +1,7 @@
 /**
  * The world queries against the ground drawn on seed 1983 (WP-2.118, D-079): along the `walk` bench
- * path and across the `gorge` path's canyon, the finest tiles' vertices are written by the GPU's
+ * path as it lay in the engine's own world (`tests/data/query/`; the bench's now lies in the world
+ * its history settled, WP-3.6) and across the `gorge` path's canyon, the finest tiles' vertices are written by the GPU's
  * detail kernel, as the terrain draws them, and both of the queries' sources — the renderer's
  * (`drawnGround`) and the headless twin (`tileGround`) — must answer with those facets within a
  * centimeter, a road across the way included. A river about 30 m wide, a stream a path fords and a
@@ -69,10 +70,9 @@ const BOUND = 0.01;
 const params = { ...DEFAULT_PLANET_PARAMS, seed: '1983' };
 const R = params.radius;
 
-/** A bench path's keys as directions, joined at `step` m. */
-function benchPath(name: string, step: number): Vec3d[] {
-  const file = join(import.meta.dirname, `../../tools/bench/paths/${name}.json`);
-  const { keys } = JSON.parse(readFileSync(file, 'utf8')) as {
+/** A path's keys as directions, joined at `step` m. */
+function pathOf(file: string, step: number): Vec3d[] {
+  const { keys } = JSON.parse(readFileSync(join(import.meta.dirname, file), 'utf8')) as {
     keys: { lat: number; lon: number }[];
   };
   const at = keys.map((k) => latLonToDirection(k.lat, k.lon));
@@ -99,8 +99,8 @@ describe.skipIf(!gpu)('the world queries on the drawn ground (GPU)', () => {
   let kernel: TileDetailKernel;
   const tiles = new Map<string, TileData>();
   const slots = new Map<string, Float64Array>();
-  const walk = benchPath('walk', 1);
-  const gorge = benchPath('gorge', 1);
+  const walk = pathOf('../data/query/walk.json', 1);
+  const gorge = pathOf('../../tools/bench/paths/gorge.json', 1);
   let queries: { name: string; q: WorldQuery }[];
 
   /** Synthesizes the data tiles under directions, each once. */
