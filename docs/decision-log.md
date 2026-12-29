@@ -8641,14 +8641,20 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-29 (Niklas, signing off WP-2.211: "1. Yes 2. Yes, sure 3. Yes 4. Yes"). As recommended: the export is approved for the naming package, which brings the change of the contract with it.
 
-### D-1406 · 2026-12-29 · open · The look of the raised-timber houses
+### D-1406 · 2026-12-29 · holds · The look of the raised-timber houses
 
 **Question** (WP-2.212). May towns be planned with these houses? **As built** on a stage: posts, steep thatch, verandas, damp wear; paint and cloth take the settlement's dyes, red is the guild's alone. The data names what the kit draws on and leaves out: places of worship, spirit houses, carving, masks, script, crossed gable horns, saddle-back and prow gables. **Recommendation.** Yes, with roofs a shade farther from the walls in tone, so that a village reads from 300 m.
 
-### D-1407 · 2026-12-29 · open · What the raised houses cost near the eye
+**Decided** 2026-12-29 (Niklas, signing off WP-2.212: "I approve the look. It looks great."). As recommended.
+
+### D-1407 · 2026-12-29 · holds · What the raised houses cost near the eye
 
 **Question** (WP-2.212). The houses alone cost two to three times the triangles of an earthen street, in thatch, beams and posts. Thin them now? **Recommendation.** Keep them, and measure on the G14 once a town stands.
 
-### D-1408 · 2026-12-29 · open · What comes with the raised-timber towns
+**Decided** 2026-12-29 (Niklas, signing off WP-2.212: "Yes."). As recommended.
+
+### D-1408 · 2026-12-29 · holds · What comes with the raised-timber towns
 
 **Question** (WP-2.229). **Recommendation.** A shed where rice is pounded in place of a mill, a plain timber gate, and green palms and broadleaf trees behind the houses, kept off the approach so that the roofs show from the road. Rooms in the inn and the guild hall follow in a package of their own.
+
+**Decided** 2026-12-29 (Niklas, signing off WP-2.212: "Yes."). As recommended.

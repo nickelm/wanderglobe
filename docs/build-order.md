@@ -4338,7 +4338,7 @@ World track (the same test: smoke dissolves into dots, snow lies indoors, the he
 
 World track, after WP-2.211 (P-069, D-1397). The kit for the wet tropics: houses on posts, on a stage. _Done when_ Niklas approves the look from pictures of a street, before any town is planned with it, and the other two packs are the same byte for byte.
 
-**Built, waiting for sign-off** (2026-12-29). `assets/kits/raised-timber.glb` (56 parts, 1.0 MB) and the pack `raised-timber`, which no style and no region chooses yet.
+**Signed off** 2026-12-29 (Niklas: "I approve the look. It looks great."). `assets/kits/raised-timber.glb` (56 parts, 1.0 MB) and the pack `raised-timber`, which no style and no region chooses yet.
 
 - **Thirteen kinds of house**, from a cottage to a guild hall, with a rice store, an open meeting hall and a shrine of our own design. Steep thatch with tall gables or full hips, a skirt of roof over the veranda, a ladder or a stair up to it.
 - **Under the floor** the ground is open: posts and goods stop a body, a boat, a loom and firewood stand there.
@@ -4347,7 +4347,7 @@ World track, after WP-2.211 (P-069, D-1397). The kit for the wet tropics: houses
 - **Cost** on the stage, on a software renderer: 51 to 52 draws and 439,000 to 451,000 triangles in the street, about 100,000 of them trees, against 31 to 34 draws and 106,000 to 140,000 for the earthen street.
 - **Left.** No rooms, mill or gatehouse; the stage's ground is a flat color; at 300 m roofs and walls lie close in tone.
 
-`PACK=raised-timber` with `tools/grownKit.preview.ts` renders it. Open: D-1406 to D-1408.
+`PACK=raised-timber` with `tools/grownKit.preview.ts` renders it. D-1406 to D-1408 hold.
 
 ### WP-2.229 Raised timber: the towns
 
