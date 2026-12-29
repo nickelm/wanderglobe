@@ -19,6 +19,7 @@
 import {
   CHARM_IDS,
   CLASS_IDS,
+  classNamed,
   CLASSES,
   HEAL_IDS,
   HOLD_IDS,
@@ -68,6 +69,17 @@ const plain = (s: string): string =>
 
 const ROLES: readonly Role[] = ['tank', 'damage', 'healer'];
 /** One of a role, as one speaks of a foe. */
+/**
+ * The word for a class. The Healer has its role's name, so where only the class is meant one says
+ * _healer class_.
+ */
+const classWord = (id: ClassId): string => {
+  const { one } = CLASSES[id].name;
+  return ROLES.some((r) => r === one) ? `${one} class` : one;
+};
+const classIn = (words: string): ClassId | undefined =>
+  CLASS_IDS.find((id) => classWord(id) === words) ?? classNamed(words);
+
 const ROLE_WORDS: Readonly<Record<Role, string>> = {
   tank: 'tank',
   damage: 'damage dealer',
@@ -114,6 +126,7 @@ const FOES: Readonly<Record<Foe, string>> = {
   spare: 'a spare foe',
   mine: 'a foe on me',
   casting: 'a casting foe',
+  crowd: 'the crowd',
 };
 const STATES: readonly State[] = [
   'asleep',
@@ -182,6 +195,8 @@ function condition(words: string): Condition {
       of: whoIs(m[3]),
       count: m[1] === 'no foe is' ? 0 : Number(m[2] ?? 1),
     };
+  if ((m = is(/^([2-8]) foes are near (me|my target)$/)))
+    return { is: 'crowd', of: m[2] === 'me' ? 'me' : 'target', count: Number(m[1]) };
   if ((m = is(/^(i am|.+ is)( not)? (asleep|rooted|stunned|held|slowed|cursed|casting)$/))) {
     const who = m[1].replace(/ is$/, '');
     const of =
@@ -198,7 +213,7 @@ function condition(words: string): Condition {
   if ((m = is(/^my target is (?:an? )?(.+)$/))) {
     const role = ROLES.find((r) => ROLE_WORDS[r] === m![1]);
     if (role) return { is: 'kind', role };
-    const id = CLASS_IDS.find((c) => plain(CLASSES[c].name.one) === m![1]);
+    const id = classIn(m[1]);
     if (id) return { is: 'kind', class: id };
   }
   throw new Unread(`“${words}” is nothing one can ask`);
@@ -218,11 +233,13 @@ function action(words: string): Action {
     });
     return { do: 'cast', spells, ...(on ? { on } : {}) };
   }
-  if ((m = /^(sleep|root|stun) (a .+)$/.exec(words))) {
+  if ((m = /^(sleep|root|stun) (a .+|the crowd)$/.exec(words))) {
     const foe = keyOf(FOES, m[2]);
     if (!foe) throw new Unread(`“${m[2]}” is no foe: ${Object.values(FOES).join(', ')}`);
     return { do: 'hold', hold: keyOf(HOLD, m[1])!, foe };
   }
+  if (words === 'burst') return { do: 'burst' };
+  if (words === 'burst around me') return { do: 'burst', round: true };
   if ((m = /^(guard|protect|step in for) (.+)$/.exec(words))) {
     const on = whoIs(m[2]);
     if (on === 'me') throw new Unread(`One cannot ${m[1]} oneself`);
@@ -278,9 +295,9 @@ type Head = { role: Role } | { class: ClassId };
 function head(words: string): Head {
   const role = ROLES.find((r) => r === words);
   if (role) return { role };
-  const id = CLASS_IDS.find((c) => plain(CLASSES[c].name.one) === words);
+  const id = classIn(words);
   if (id) return { class: id };
-  const all = [...ROLES, ...CLASS_IDS.map((c) => CLASSES[c].name.one)];
+  const all = [...ROLES, ...CLASS_IDS.map(classWord)];
   throw new Unread(`No list is called “${words}”: ${all.join(', ')}`);
 }
 
@@ -390,7 +407,9 @@ function conditionText(c: Condition): string {
       return `${who}${c.not ? ' not' : ''} ${c.state}`;
     }
     case 'kind':
-      return `my target is a ${'role' in c ? ROLE_WORDS[c.role] : CLASSES[c.class].name.one}`;
+      return `my target is a ${'role' in c ? ROLE_WORDS[c.role] : classWord(c.class)}`;
+    case 'crowd':
+      return `${c.count} foes are near ${c.of === 'me' ? 'me' : 'my target'}`;
     case 'beset': {
       const foes = c.count === 0 ? 'no foe is' : c.count === 1 ? 'a foe is' : `${c.count} foes are`;
       return `${foes} on ${WHO[c.of]}`;
@@ -406,6 +425,8 @@ export function actionText(a: Action): string {
     }
     case 'keep':
       return `${CARE[a.care]} ${FRIENDS[a.on]}`;
+    case 'burst':
+      return a.round ? 'burst around me' : 'burst';
     case 'hold':
       return `${HOLD[a.hold]} ${FOES[a.foe]}`;
     case 'use':
@@ -440,6 +461,8 @@ export const SCRIPT_WORDS = {
     'my target is casting',
     'my target is not slowed',
     'my target is a healer',
+    '3 foes are near my target',
+    '3 foes are near me',
   ],
   do: [
     'cast great heal or heal on them',
@@ -449,6 +472,10 @@ export const SCRIPT_WORDS = {
     'sleep a spare foe',
     'root a foe on me',
     'stun a casting foe',
+    'sleep the crowd',
+    'stun the crowd',
+    'burst',
+    'burst around me',
     'cast wake on them',
     ...Object.values(DOES),
   ],

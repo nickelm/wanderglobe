@@ -38,10 +38,10 @@ import {
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { localFrame } from '@nickelm/wanderglobe/edits';
 import { placeCameraRelative } from '@nickelm/wanderglobe/render';
-import { CLASS_IDS, CLASSES, PLAIN } from '../../game/classes';
+import { classNamed, PLAIN } from '../../game/classes';
 import type { ClassId } from '../../game/classes';
 import type { Combat, CombatEvent } from '../../game/combat';
-import { foeKind, Foes, FOES, isFoeKind } from '../../game/foes';
+import { foeKind, Foes, isFoeKind } from '../../game/foes';
 import type { Foe, FoeKindId, FoeObstacles, KindId } from '../../game/foes';
 import { GROUP } from '../../game/group';
 import type { Company } from '../../game/group';
@@ -111,11 +111,11 @@ export function dozenAsks(): FoeAsk[] {
   }));
 }
 
-/** The classes `?friend=huskarl,helare` names by their Swedish names, as many as there may be here. */
+/** The classes `?friend=warrior,healer` names, as many as there may be here. */
 export const friendsOf = (text: string | null): ClassId[] =>
   plain(text ?? '')
     .split(',')
-    .flatMap((w) => CLASS_IDS.filter((id) => plain(CLASSES[id].name.one) === w.trim()))
+    .flatMap((w) => classNamed(w) ?? [])
     .slice(0, GROUP.most - 1);
 
 /** A kind's or a people's name as an address may spell it: capitals and the Swedish letters. */
@@ -125,8 +125,8 @@ const plain = (word: string) => word.toLowerCase().replace(/[äå]/g, 'a').repla
 const peopleOf = (word: string) =>
   PEOPLES.find((p) => p.id === word || plain(p.name) === word)?.id ?? word;
 
-/** The most a number may ask for: the largest group there is. */
-const MOST = Math.max(...Object.values(FOES.variants).map((n) => n.group.max));
+/** The most a number may ask for, whatever size a kind's groups have: enough for a whole group to fight. */
+const MOST = 10;
 
 const ITEM = /^([a-z]+)(?:\.([a-z]+))?(?::(\d+))?(?:@(-?\d+(?:\.\d+)?))?$/;
 const NUMBER = /^-?\d+(?:\.\d+)?$/;
@@ -312,7 +312,8 @@ export class ProvingFoes implements SceneExtra {
   put(ask: FoeAsk): boolean {
     const kind = foeKind(ask.kind);
     const spot = spotOf(ask.kind, ask.people);
-    const at = ask.at ?? spot;
+    const { spread = 1 } = this.ground.layout;
+    const at = ask.at ?? (spot && { x: spot.x * spread, y: spot.y * spread });
     if (kind.body === 'wolf' || !at) return false;
     if (kind.mixed) this.rules.dismissAt(ask.kind, this.ground.direction(at.x, at.y));
     if (!kind.mixed || ask.people !== undefined) this.rules.dismiss(ask.kind, ask.people);
@@ -329,7 +330,8 @@ export class ProvingFoes implements SceneExtra {
   ): void {
     // A draug's ruin is as wide as the proving ground's, wherever it is put.
     const ruin = kind === 'draug' ? PROVING_FOE_SPOTS.ruin.radius : undefined;
-    this.rules.spawn(kind, this.ground.direction(x, y), { ...opts, ruin, level: this.level });
+    const how = { ...opts, most: opts.count && MOST, ruin, level: this.level };
+    this.rules.spawn(kind, this.ground.direction(x, y), how);
     this.sync();
   }
 

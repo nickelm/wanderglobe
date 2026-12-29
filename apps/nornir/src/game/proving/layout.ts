@@ -140,6 +140,8 @@ export interface ProvingLayout {
   /** Where the character starts and faces (m, rad). */
   spawn: { x: number; y: number; heading: number };
   pieces: ProvingPiece[];
+  /** The foes' spots are this share as far from the middle as on the course (`foes.ts`); 1 without it. */
+  spread?: number;
 }
 
 const KINDS = new Set(['ramp', 'box', 'ledge', 'bump', 'pool', 'trunk', 'boulder', 'dummy', 'den']);
@@ -159,6 +161,7 @@ export function parseLayout(data: unknown): ProvingLayout {
   finite(l.origin?.elevation, 'origin.elevation');
   finite(l.half, 'half');
   if (l.half <= 0) fail('half must be positive');
+  if (l.spread !== undefined) finite(l.spread, 'spread');
   finite(l.spawn?.x, 'spawn.x');
   finite(l.spawn?.y, 'spawn.y');
   finite(l.spawn?.heading, 'spawn.heading');

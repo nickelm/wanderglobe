@@ -7449,7 +7449,9 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
 
-### D-1212 · 2026-12-25 · holds · Runristare, besvärjare, helare
+### D-1212 · 2026-12-25 · superseded · Runristare, besvärjare, helare
+
+_Superseded by D-1390, 2026-12-29: the classes have the original's names._
 
 **Question** (Niklas, 2026-12-25): "Galdare and Sejdare are not good. Other ideas from magic: runkarvare or trollkarl or spåmästare? Helare or læknir." D-1151 had galdrare, sejdare and gode. **Recommendation:** _runristare_ for the mage, the established word for one who carves runes; _besvärjare_ for the summoner, one who calls spirits by incantation; _helare_ for the priest, which needs no form for a woman. _Trollkarl_ would read as one of the trolls and names a man alone; _spåmästare_ sees the future, which neither class does, and is kept for a later seer.
 
@@ -7913,6 +7915,8 @@ Niklas, 2026-12-28: "Raised is a resurrect; different amount of health back depe
 **Accepted as recommended** (Niklas, 2026-12-28).
 
 ### D-1378 · 2026-12-28 · holds · Names in the new game
+
+_Amended by D-1390, 2026-12-29: the classes and their lines have the original's names. The rest holds._
 
 **Question** (P-072). May the realms and classes have the original's names? **Recommendation.** No. Rules and figures are taken; names, texts, maps and pictures are our own, since the site is public.
 
@@ -8618,6 +8622,12 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (WP-2.226). Do these choices, made while building, hold? **As built.** 13% of the sky's light is left in a room, down from 45%, so that the fire reads at noon. A hearth in a room one can enter burns at every hour. Chimneys rest: about a tenth of the hearths are out at a time, on cycles of 8 to 15 minutes. From inside, a window shows the world as it is, behind lozenge leading. The inn's stair is boarded up like the guild hall's, since Gauthur, where the open space was seen, has only an inn. **Recommendation.** Yes to all; the room's darkness is one number (`ROOM_LOOK.sky`).
 
 **Decided** 2026-12-29 (Niklas, signing off WP-2.225 and WP-2.226: "Yes. Signing off; merge to main."). As recommended.
+
+### D-1390 · 2026-12-29 · holds · The classes have the original's names
+
+**Decision** (Niklas, 2026-12-29): "We should probably go back to the original names. Warrior, Berserker, Spiritmaster, Healer, etc. Just makes life easier." The seven classes are the Warrior, Berserker, Runemaster, Spiritmaster, Healer, Hunter and Shadowblade; their bases the Viking, Mystic, Seer and Rogue. We read "etc." to take in the lines too: Darkness, Suppression, Runecarving, Summoning, Mending, Augmentation, Pacification, Beastcraft, Left axe, Critical strike, Composite bow, Envenom and the weapons. The ids in the code stay.
+
+**What does not change.** Spells and styles keep our names, since one spell of ours stands for many of the original's. Peoples and monsters stay Swedish (D-916), so a _bärsärk_ is a foe one meets and a _Berserker_ is the class. Realms are named by the history of each world. A script, a link or an address with an old class name is still understood. In a script, _healer_ means the role; the class alone is the _healer class_. It supersedes D-1212 and the class names of D-1151, and amends D-1378. Older documents keep the names they were written with.
 
 ### D-1397 · 2026-12-29 · holds · How style regions form, and which kit comes next
 

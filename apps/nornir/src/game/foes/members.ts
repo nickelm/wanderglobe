@@ -3,30 +3,22 @@
  * carries. They are no foes by themselves and stand in no list of them (`FOE_KINDS`); `Foes.spawn` puts
  * one at a leader's side (`SpawnOptions.friendOf`), on the body of its people's rövare.
  */
-import type { ClassId } from '../classes';
+import { CLASS_IDS, CLASSES } from '../classes';
+import type { ClassId, ClassName } from '../classes';
 import type { FoeKind, KindName } from './kinds';
 import type { FoeGear } from './numbers';
 
-const name = (
-  singular: string,
-  plural: string,
-  definite: string,
-  definitePlural: string,
-): KindName => ({ gender: 'utrum', singular, plural, definite, definitePlural });
+const nameOf = ({ one, many }: ClassName): KindName => ({
+  gender: 'utrum',
+  singular: one,
+  plural: many,
+  definite: one,
+  definitePlural: many,
+});
 
-const NAMES: Readonly<Record<ClassId, KindName>> = {
-  tank: name('huskarl', 'huskarlar', 'huskarlen', 'huskarlarna'),
-  lightTank: name('bärsärk', 'bärsärkar', 'bärsärken', 'bärsärkarna'),
-  mage: name('runristare', 'runristare', 'runristaren', 'runristarna'),
-  summoner: name('besvärjare', 'besvärjare', 'besvärjaren', 'besvärjarna'),
-  priest: name('helare', 'helare', 'helaren', 'helarna'),
-  archer: name('bågskytt', 'bågskyttar', 'bågskytten', 'bågskyttarna'),
-  assassin: name('lönnmördare', 'lönnmördare', 'lönnmördaren', 'lönnmördarna'),
-};
-
-export const MEMBER_KINDS = Object.entries(NAMES).map(([id, names]): FoeKind => ({
-  id: id as ClassId,
-  name: names,
+export const MEMBER_KINDS = CLASS_IDS.map((id): FoeKind => ({
+  id,
+  name: nameOf(CLASSES[id].name),
   being: 'people',
   peoples: ['human', 'dvarg', 'alv', 'vatte', 'troll'],
   mixed: true,
@@ -47,4 +39,4 @@ export const MEMBER_GEAR: Readonly<Record<ClassId, FoeGear>> = {
   assassin: { weapon: 'oneHanded', offHand: 'none', weight: 'leather', wear: 0.1 },
 };
 
-export const isMember = (id: string): id is ClassId => Object.hasOwn(NAMES, id);
+export const isMember = (id: string): id is ClassId => Object.hasOwn(CLASSES, id);

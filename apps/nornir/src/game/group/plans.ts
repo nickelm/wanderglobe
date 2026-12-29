@@ -23,6 +23,7 @@ damage:
   when at rest: ward myself
   when in a fight and my target is over 12 m away: charge
   when in a fight: quick cast
+  when in a fight: sleep the crowd
   when in a fight: sleep a spare foe
   when in a fight: root a spare foe
   when in a fight and my target is over 60%: curse
@@ -36,6 +37,7 @@ healer:
   when 2 friends are under 40%: cast instant group heal
   when a friend is under 55%: cast great heal or heal or small heal on them
   when in a fight and a friend is asleep: cast wake on them
+  when in a fight: sleep the crowd
   when in a fight: sleep a spare foe
   when in a fight: root a spare foe
   when a friend has fallen: raise them
