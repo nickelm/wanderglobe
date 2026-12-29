@@ -147,6 +147,60 @@
     },
     {
       "seed": "3",
+      "package": "WP-2.225",
+      "date": "2026-12-29",
+      "name": "the main street and the guild's flags, Kel",
+      "look": "The switch ?earthen is needed. Trodden earth one can see: a pale crust broken along an edge, darker patches, two shallow ruts that end at the market. The red banner with three steps on a mast by the street and on the guild hall beyond; follow it.",
+      "eye": {
+        "lat": 8.840355,
+        "lon": -111.439274,
+        "height": 1.7,
+        "heading": 315.61,
+        "pitch": 2.86
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      }
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.225",
+      "date": "2026-12-29",
+      "name": "the guild hall on the market, Kel",
+      "look": "The switch ?earthen is needed. The hall by its sign: masts on its roofs, the painted portal and banners at its gate. Round it the town's own dyes on doors, bands, rugs and awnings, none of them this red.",
+      "eye": {
+        "lat": 8.84373,
+        "lon": -111.443441,
+        "height": 1.7,
+        "heading": 27.72,
+        "pitch": 5.73
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      }
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.225",
+      "date": "2026-12-29",
+      "name": "a lane under cloths, Batuchuk",
+      "look": "The switch ?earthen is needed. Cloths over ropes from wall to wall, above head height; walk under them. The earth of the lane against the plain dust of the courts.",
+      "eye": {
+        "lat": 12.715469,
+        "lon": -115.895133,
+        "height": 1.7,
+        "heading": 179.26,
+        "pitch": 4.58
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      }
+    },
+    {
+      "seed": "3",
       "package": "WP-2.210",
       "date": "2026-12-28",
       "name": "the market, Kel",

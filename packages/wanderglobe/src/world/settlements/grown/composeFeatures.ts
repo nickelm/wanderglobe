@@ -27,6 +27,8 @@ export interface Features {
   lamps: Anchored[];
   signs: (Anchored & { out: V3 })[];
   doors: DoorAnchor[];
+  /** The way in from the street of a house round a court. */
+  gate?: MainDoor;
 }
 
 /** The collision boxes the kit gives a part, stood where the part stands (yaw by quarter turns). */
@@ -809,6 +811,7 @@ export function composeFeatures(d: Draft, w: Walls, roofs: Roofs): Features {
   dormers(d, roofs);
   chimneys(d, f);
   const gate = d.shape.roof.rule.terrace && standing(d) ? composeTerraces(d, w, f) : null;
+  if (gate) f.gate = gate;
   hang(d, gate ? { ...w, door: gate } : w, f);
   if (d.pack.massive && !standing(d)) {
     const way = composeRuin(d, w);

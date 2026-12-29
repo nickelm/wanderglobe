@@ -100,6 +100,7 @@ import {
   shellMaterial,
 } from './kitMaterial';
 import { driftsByHouse } from './drifts';
+import { dyedPack } from './dyes';
 import { PLAIN_DUST } from './dustTone';
 import { setEarthDetail } from './earthMaterial';
 import type { KitMeshState, KitWeather } from './kitMaterial';
@@ -474,8 +475,9 @@ export class GrownLayer {
     const reach = Math.sqrt((box[2]! - cx) ** 2 + (box[3]! - cy) ** 2) + 30;
     const [ox, oy, oz] = planPoint(frame, cx, cy, z);
     const kit = this.kitSet(pack?.kit ?? '');
+    const dyed = dyedPack(plan, pack);
     const context: HouseContext = {
-      pack,
+      pack: dyed,
       stone: g.past.stone,
       year: g.past.presentYear,
       kit: kit.library,
@@ -511,7 +513,7 @@ export class GrownLayer {
       far: g.piles ? PILE_RANGES.far : null,
       source: {
         plan,
-        pack,
+        pack: dyed,
         stone: BUILDING_STONE[g.past.stone] ?? BUILDING_STONE[RockKind.None]!,
         frame,
         ground: groundAt,

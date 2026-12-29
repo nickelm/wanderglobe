@@ -4281,6 +4281,30 @@ _Done when_ house and ground read as one place at eye height, with pictures in t
 
 World track, after WP-2.210 (D-1265 to D-1267). 8 to 14 regions a world, each with the kit its climate asks for, and border settlements with whole houses of the neighbor's kit. Fields follow the style, so the package measures whether a stored map moves. _Done when_ no settlement differs from its region without a reason and a walk across a border shows the change over several villages.
 
+### WP-2.225 The settlements after the laptop test: boxes and the earthen towns' look
+
+World track (Niklas, 2026-12-28, after walking on the laptop: old boxy houses stand among the new ones, streets look flat, color is missing, the guild hall cannot be found). _Done when_ no box shows inside a settlement one walks through, a guild hall is found from the market by sight, a street has texture at 0.3 to 2 m, and northern plans are unchanged.
+
+**Built 2026-12-29**, waiting for sign-off.
+
+- **Boxes.** A settlement's boxes went and came by all its cells, so one unbuilt near cell brought every box back while one walked. Now only the far shells decide, and they are built first (`city/grownLayer.ts`). A far hall or shrine of a grown settlement wears no spire. `STEP_ON=m` in `tools/render.preview.ts` draws a view the walker has just come to.
+- **Streets** (`city/troddenEarth.ts`, earthen only): pale crust breaking to darker earth, damp patches, cracks, dents, stones and straw; ruts on through streets. Whole to 26 m, gone at 60 m.
+- **The guild hall** stands on the market, with a 13 m front, a painted portal and a red banner with three steps, the same in every town, on its masts and along the main streets within 260 m (D-1391).
+- **Color**: six sets of three dyes, one set a town, on doors, bands, lattices, awnings, rugs and cloths over lanes; most by the market (D-1391).
+- **Arrival**: the climate's dust stands in until the ground tile has loaded, in place of grass. No picture shows this, since the render tool waits for the tiles.
+- **Left.** No frame time on a GPU: the software renderer took 5 to 28% longer per frame, one run each. About 40% of the main street's points in Kel and Cobrebano see no flag. Lanes far from the market have the ground but little color. One farmhouse door in Cobrebano is out of reach, as before.
+
+### WP-2.226 The northern villages' details
+
+World track (the same test: smoke dissolves into dots, snow lies indoors, the hearth has no fire, the space under the stair is open). _Done when_ each is gone in pictures and northern plans are unchanged.
+
+**Built 2026-12-29**, waiting for sign-off.
+
+- **Smoke** (`effects/chimneySmoke.ts`): a soft thread from every inhabited house within 650 m, in one draw; each hearth is fed, burns and rests in its own time.
+- **Rooms.** No snow or rain lies or falls in a room or an open niche. The hearth burns day and night (`effects/hearthFire.ts`), the room is darker by day so that the fire reads, and the windows show the world outside behind thin leading (D-1392). Figures take the room's light. The bloom is weaker while the eye is indoors.
+- **The stair** of the guild hall and the inn is boarded up under its high end, with a low door, inside the solids that were there.
+- **Left.** No frame time on a GPU. Pale smoke hardly shows against snow at noon. Water in low sun still glares a little through a window. Glass in a door leaf is opaque. Only the nearest room has its fire and light.
+
 ## Phase 2 polish — later
 
 The open phase-2 packages that D-387 moved out of phase 2's run on 2026-12-08. Their scopes stay under phase 2 above, by id; they run after phase 3 opens, between later packages, in this order unless Niklas sets another. D-416 (2026-12-09) took WP-2.60 and WP-2.6 into the run order after the micro-terrain, with WP-2.64, WP-2.65 and WP-2.66 (D-399). Those marked _before phase 4_ are inputs of phase 4 (D-387).

@@ -267,6 +267,11 @@ export interface StylePack {
   massive?: { corner: number };
   /** Colors (sRGB hex) to draw from per slot; 'stone' is the settlement's own rock. */
   palette: Partial<Record<Slot, string[]>>;
+  /**
+   * Sets of three strong dyes, the strongest first; a settlement draws one for its painted doors
+   * and its cloth, and hangs color in its lanes (`accents.ts`). Absent, the palette is all.
+   */
+  dyes?: string[][];
   /** A massive pack's: the settlement's own walls and banks take one of these for `plaster`. */
   mud?: string[];
   life: {
