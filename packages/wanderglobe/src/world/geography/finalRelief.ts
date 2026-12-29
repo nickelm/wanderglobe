@@ -37,8 +37,8 @@ import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import { earthElevation } from '../climate';
 import { cellCenterDirection } from '../rivers';
-import { highestSummit, peakSummit, topOnTiles } from '../geology/landformSites';
-import type { SightTiles, Summit } from '../geology/landformSites';
+import { highestSummit, peakSummit, topOnTiles, topsOnParts } from '../geology/landformSites';
+import type { PartTiles, SightTiles, Summit } from '../geology/landformSites';
 import { FEATURE_LAYER, FeatureKind } from '../graph/graph';
 import type { FeatureLayer, FeatureList, WorldGraph } from '../graph/graph';
 import { featureName } from '../names';
@@ -406,28 +406,56 @@ export function nameRelief(
   }
 }
 
-/** The tiles a peak's top is read from: the synthesizer's bare ones where it has them. */
-export interface PeakTiles extends SightTiles {
+/** The tiles a peak's top is read from: the synthesizer's bare ones where it has them, in parts. */
+export interface PeakTiles extends SightTiles, Partial<PartTiles> {
   bare?(keys: readonly TileKey[]): Promise<readonly { key: TileKey; height: Float32Array }[]>;
 }
 
+/** Each named peak's top on the tiles, by feature id. */
+export type PeakTops = ReadonlyMap<number, { at: Vec3d; height: number }>;
+
 /**
- * The peaks on the tiles: each peak's top on the level-6 tiles' ground (`topOnTiles`) round its
- * anchor, the peak moved there with the tiles' height; a range's highest point is at least its
- * peaks'. Returns the peaks' lift over the global grid (m), by feature id.
+ * Where the peaks of a graph have their tops on the level-6 tiles' ground (`topOnTiles`), round
+ * their anchors. It changes nothing, so a build may look while it makes something else.
+ */
+export async function topsOfPeaks(
+  { features: f }: Pick<WorldGraph, 'features'>,
+  synth: PeakTiles,
+  radius: number,
+): Promise<PeakTops> {
+  const ground: SightTiles = { generate: (keys) => synth.bare?.(keys) ?? synth.generate(keys) };
+  const ids = Array.from({ length: f.count }, (_, i) => i).filter(
+    (i) => f.kind[i] === FeatureKind.Peak,
+  );
+  const anchors = ids.map(
+    (i) => new Vec3d(f.anchor[i * 3]!, f.anchor[i * 3 + 1]!, f.anchor[i * 3 + 2]!),
+  );
+  const some = synth.bareParts
+    ? await topsOnParts({ bareParts: synth.bareParts.bind(synth) }, anchors, radius)
+    : [];
+  const tops = new Map<number, { at: Vec3d; height: number }>();
+  for (const [k, i] of ids.entries())
+    tops.set(i, some[k] ?? (await topOnTiles(ground, anchors[k]!, radius)));
+  return tops;
+}
+
+/**
+ * The peaks on the tiles: each peak moved to its top there (`topsOfPeaks`, or those found before)
+ * with the tiles' height; a range's highest point is at least its peaks'. Returns the peaks' lift
+ * over the global grid (m), by feature id.
  */
 export async function peaksOnTiles(
   graph: WorldGraph,
   synth: PeakTiles,
   radius: number,
+  found?: PeakTops,
 ): Promise<Map<number, number>> {
-  const ground: SightTiles = { generate: (keys) => synth.bare?.(keys) ?? synth.generate(keys) };
   const f = graph.features;
+  const tops = found ?? (await topsOfPeaks(graph, synth, radius));
   const lift = new Map<number, number>();
   for (let i = 0; i < f.count; i++) {
     if (f.kind[i] !== FeatureKind.Peak) continue;
-    const at = new Vec3d(f.anchor[i * 3]!, f.anchor[i * 3 + 1]!, f.anchor[i * 3 + 2]!);
-    const top = await topOnTiles(ground, at, radius);
+    const top = tops.get(i)!;
     lift.set(i, top.height - f.height[i]!);
     f.anchor[i * 3] = top.at.x;
     f.anchor[i * 3 + 1] = top.at.y;

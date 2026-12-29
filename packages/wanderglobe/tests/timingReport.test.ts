@@ -1,3 +1,4 @@
+import { GpuTally } from '../src/world/gpu/gpuContext';
 import { describe, expect, it } from 'vitest';
 import { NETWORK } from '../src/world/networks/link';
 import { LinkClock } from '../src/world/networks/linkClock';
@@ -10,6 +11,7 @@ import {
   mainThreadPhase,
   outerStages,
   PartLaps,
+  kernelLine,
   riverLine,
   timingReport,
 } from '../src/world/timingReport';
@@ -91,6 +93,16 @@ describe('timing report', () => {
       'Rivers 1d64f4649eeb0da9 (generator 40, 512², guarded kernels)',
     );
     expect(riverLine({ ...mark, kernels: 'integer' })).toContain('integer kernels');
+  });
+
+  it('tells what the large kernels and the bare ground took', () => {
+    const tally = new GpuTally();
+    Object.assign(tally, { kernels: 3, compileMs: 21_040, waitedMs: 5000 });
+    Object.assign(tally, { bareCalls: 40, bareTiles: 160.4, bareMs: 12_300 });
+    expect(kernelLine(tally)).toBe(
+      'Ground kernels: 3 compiled beside the build, the slowest in 21.0 s, waited for 5.0 s; ' +
+        'bare ground: 160 tiles in 40 dispatches, 12.3 s',
+    );
   });
 
   it('sums phases and prints the slowest stages first, the rest on one line', () => {

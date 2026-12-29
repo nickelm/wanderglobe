@@ -209,6 +209,8 @@ const PART_STEP = 300;
 const FOOT = 12;
 /** Settlements whose ground is asked for together. */
 const ASK = 128;
+/** The same where each asks for a wide window (`Ground.ahead`), some 300 parts. */
+const ASK_WIDE = 32;
 
 /** Reads the ground, and holds what was read last. */
 class Ground {
@@ -245,6 +247,18 @@ class Ground {
     for (const id of this.held.keys()) {
       if (this.held.size <= Math.max(HELD, ids.size)) break;
       if (!ids.has(id)) this.held.delete(id);
+    }
+  }
+
+  /**
+   * Hands over the places in turn, the ground of many read at once ahead of them. What is read hangs
+   * on nothing found meanwhile, so it only saves the wait for each.
+   */
+  async *ahead<T extends Seeker>(places: readonly T[], reach: (a: T) => number): AsyncGenerator<T> {
+    for (let q = 0; q < places.length; q += ASK_WIDE) {
+      const some = places.slice(q, q + ASK_WIDE);
+      await this.want(some.map((a) => [a.frame, reach(a) + ASHORE.step]));
+      yield* some;
     }
   }
 
@@ -534,6 +548,8 @@ export class Ashore {
     const asked: Asked[] = [];
     /** Those over calm shallows, which may stand on piles. */
     const calm: Asked[] = [];
+    /** Ports on dry ground, whose water has to be looked for. */
+    const inland: Asked[] = [];
     let looked = 0;
     const near: number[] = [];
     for (let i = 0; i < count; i++) {
@@ -594,13 +610,15 @@ export class Ashore {
         )
           calm.push(a);
       } else if (port && this.toRiver(at, r, ASHORE.port.river) > r) {
-        if (!(await this.hasWater(one, ground))) asked.push({ ...one, kind: 'port', ashore: true });
+        inland.push({ ...one, kind: 'port', ashore: true });
       }
     }
+    for await (const a of ground.ahead(inland, (a) => this.harborSight(a)))
+      if (!(await this.hasWater(a, ground))) asked.push(a);
 
     // On the ground as it is once none of them holds a shore.
     const bare = new Ground(this.w, new Set(calm.map((a) => a.i)));
-    for (const a of calm) {
+    for await (const a of bare.ahead(calm, () => ASHORE.windows[0])) {
       a.place = await this.pilePlace(a, bare, ways(a.i));
       if (a.place) a.kind = 'piles';
     }
@@ -627,7 +645,11 @@ export class Ashore {
       });
     const moves: AshoreMove[] = [];
     const stuck: number[] = [];
+    // Who stands on piles has its place; the rest look round the nearest window first.
+    const looking = asked.filter((a) => a.kind !== 'piles');
+    const windows = ground.ahead(looking, () => ASHORE.windows[0]);
     for (const a of asked) {
+      if (a.kind !== 'piles') await windows.next();
       let place: Place | null = a.place ?? null;
       if (a.kind === 'land') place = await this.dryPlace(a, null, ground, free);
       if (a.kind === 'port') {
@@ -777,10 +799,14 @@ export class Ashore {
     return out;
   }
 
+  /** How far round (m) a port's water is looked at: wide enough to see that it is broad. */
+  private harborSight(a: Seeker): number {
+    return ASHORE.port.keeps * a.radius + ASHORE.port.sight;
+  }
+
   /** Whether a port has water for a harbor within reach. */
   private async hasWater(a: Seeker, ground: Ground): Promise<boolean> {
-    // Wide enough to see that the water beyond the reach is broad.
-    const half = ASHORE.port.keeps * a.radius + ASHORE.port.sight;
+    const half = this.harborSight(a);
     const g = readAround(a.frame, half, a.high, await ground.around(a.frame, half + ASHORE.step));
     const mid = (g.n * g.n - 1) / 2;
     if (g.over[mid]! <= 0) return false;
