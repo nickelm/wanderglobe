@@ -110,7 +110,16 @@ export class CreatorStage {
       if ('problem' in probe) throw new Error(probe.problem);
       device = await requestRendererDevice(probe.adapter, probe.limits);
     }
-    const renderer = new WebGPURenderer({ canvas, device, antialias: true });
+    // Reversed, as the engine's renderer in the same page is: three draws every renderer's picture
+    // onto its canvas with one camera, which the engine's turns round for all of them. Without it
+    // the canvas stays empty from the world's first frame on, and nothing says why
+    // (`secondRenderer.test.ts` of the engine).
+    const renderer = new WebGPURenderer({
+      canvas,
+      device,
+      antialias: true,
+      reversedDepthBuffer: true,
+    });
     await renderer.init();
     if (!isOnWebGpuBackend(renderer)) throw new Error('WebGPU is not available here.');
     const stage = new CreatorStage(canvas, renderer, device);
