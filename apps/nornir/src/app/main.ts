@@ -1820,13 +1820,16 @@ async function main(): Promise<void> {
       }
     }
   };
+  /** The spot the URL names, by `lat` and `lon` or as the first two numbers of `cam`. */
+  const spotOfUrl = (): Vec3d | null => {
+    if (query.has('lat') && query.has('lon'))
+      return latLonToDirection(Number(query.get('lat')) * DEG, Number(query.get('lon')) * DEG);
+    const cam = query.get('mode') === 'fly' ? parseCam(query.get('cam')) : null;
+    return cam && latLonToDirection(cam.lat, cam.lon);
+  };
+  const urlSpot = query.get('mode') !== 'map' && !query.has('challenge') ? spotOfUrl() : null;
   /** A spot from the URL or a save, walked to as soon as the terrain exists. */
-  let pendingWalk: PendingWalk | null =
-    query.has('lat') && query.has('lon') && query.get('mode') !== 'map' && !query.has('challenge')
-      ? {
-          dir: latLonToDirection(Number(query.get('lat')) * DEG, Number(query.get('lon')) * DEG),
-        }
-      : null;
+  let pendingWalk: PendingWalk | null = urlSpot && { dir: urlSpot };
 
   // ---- The debug panel
   const TILE_MODE_FOR: Record<string, TileViewMode> = {
