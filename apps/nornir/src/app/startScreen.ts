@@ -35,8 +35,12 @@ export interface SaveSummary {
 export interface StartScreenEvents {
   /** Generate the world of this seed. */
   generate(seed: string): void;
+  /** The seed is about to be changed: another world may be asked for. */
+  seedTouched(): void;
   /** Walk from the spot last clicked on the map. */
   walk(): void;
+  /** Someone turns to the list of places. */
+  placesOpened(): void;
   /** Walk from in front of a place, facing it. */
   walkAt(place: Place): void;
   weatherChanged(preset: WeatherPreset): void;
@@ -145,6 +149,7 @@ export class StartScreen {
     this.setSaves([]);
     const generate = () => events.generate(this.seedInput.value.trim() || '1');
     q<HTMLButtonElement>('.wg-generate').addEventListener('click', generate);
+    this.seedInput.addEventListener('focus', () => events.seedTouched());
     this.seedInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') generate();
     });
@@ -169,7 +174,11 @@ export class StartScreen {
       events.weatherChanged(this.options.weather);
     });
     this.walkButton.addEventListener('click', () => events.walk());
-    this.places = new PlaceList((p) => events.walkAt(p), touch ? 'review' : 'all');
+    this.places = new PlaceList(
+      (p) => events.walkAt(p),
+      touch ? 'review' : 'all',
+      () => events.placesOpened(),
+    );
     q<HTMLDivElement>('.wg-start-places').appendChild(this.places.el);
     parent.appendChild(el);
   }

@@ -12,7 +12,11 @@ import { at, R } from './madeWorld';
 
 const trail = (peak: number, under = 0) => ({ peak, under }) as LaidTrail;
 
-function stage(workers = 1, stored: LaidTrail[] = []) {
+function stage(
+  workers = 1,
+  stored: LaidTrail[] = [],
+  more: Partial<ConstructorParameters<typeof TrailFollower>[3]> = {},
+) {
   const asked: Vec3d[] = [];
   const laid: LaidTrail[] = [];
   const told: ((t: LaidTrail) => void)[] = [];
@@ -39,6 +43,7 @@ function stage(workers = 1, stored: LaidTrail[] = []) {
   const f = new TrailFollower(view, map, layer as unknown as PeakTrailLayer, {
     radius: R,
     behindWalk: workers,
+    ...more,
   });
   return {
     f,
@@ -130,6 +135,99 @@ describe('the trails as the player goes about', () => {
     const computer = stage(1);
     computer.stand(0);
     expect(computer.layer.pace).toBe(1);
+  });
+
+  it('wait under a cover for the ground a body stands on, and nothing is laid behind it', () => {
+    let now = 0;
+    const stands = { yes: false };
+    const covers: (string | null)[] = [];
+    const s = stage(2, [], {
+      now: () => now,
+      cover: (line) => covers.push(line),
+    });
+    Object.assign(s.view, { cameraMode: 'chase', standsAt: () => stands.yes });
+    s.stand(0);
+    expect(covers).toEqual(['Laying the ground…']);
+    expect(s.view.hurry).toBe(true);
+    expect(s.layer.pace).toBe(0);
+    for (let i = 0; i < 20; i++) s.stand(0);
+    expect(covers).toHaveLength(1);
+    stands.yes = true;
+    s.stand(0);
+    expect(covers).toEqual(['Laying the ground…', null]);
+    expect(s.view.hurry).toBe(false);
+    s.stand(0);
+    expect(s.layer.pace).toBe(2);
+    // Ground refined later, as the player walks, brings no cover back.
+    stands.yes = false;
+    for (let x = 0; x < 3000; x += 100) s.stand(x);
+    expect(covers).toHaveLength(2);
+    // Ground that never comes does not hold the player for good.
+    s.stand(9000);
+    expect(covers).toHaveLength(3);
+    now += 46_000;
+    for (let i = 0; i < 6; i++) s.stand(9000);
+    expect(covers.at(-1)).toBeNull();
+    // A free camera waits for no ground.
+    Object.assign(s.view, { cameraMode: 'free' });
+    s.stand(20_000);
+    expect(covers).toHaveLength(4);
+  });
+
+  it('let the ground go first in a flight, and are asked for again where it has got to', async () => {
+    let now = 0;
+    const asked: number[] = [];
+    const taken: number[] = [];
+    let lay = () => {};
+    const paths = {
+      done: 0,
+      busy: true,
+      yields: false,
+      pace: 0,
+      seen: { waits: [], takeovers: [] },
+      center: () => {},
+      edge: () => 0,
+      near: (d: Vec3d) => {
+        asked.push(Math.round(d.distanceTo(at(0, 0)) * R));
+        return new Promise<boolean>((r) => (lay = () => r(true)));
+      },
+      take: (d: Vec3d) => {
+        taken.push(Math.round(d.distanceTo(at(0, 0)) * R));
+        return { count: 1 };
+      },
+      laidSince: () => ({}),
+      unlaid: () => [],
+      seal: () => {},
+      dispose: () => {},
+    };
+    const s = stage(1, [], { now: () => now, paths: paths as never });
+    Object.assign(s.layer, { progress: { blocked: 0 }, roadsLaid: () => {} });
+    Object.assign(s.view, { cameraMode: 'free' });
+    await s.f.ready;
+    s.stand(0);
+    // At a cut there is a cover, and nothing goes before them.
+    expect(paths.yields).toBe(false);
+    lay();
+    await new Promise((r) => setTimeout(r, 0));
+    for (let i = 0; i < 6; i++) s.stand(0);
+    for (let x = 0; x <= 3000; x += 1000) s.stand(x);
+    expect(paths.yields).toBe(true);
+    const before = asked.length;
+    now += 21_000;
+    s.stand(4000);
+    s.stand(4500);
+    expect(asked).toHaveLength(before + 1);
+    expect(asked.at(-1)).toBe(4500);
+    lay();
+    await new Promise((r) => setTimeout(r, 0));
+    s.stand(4500);
+    expect(taken.at(-1)).toBe(4500);
+    // While the page draws something else, nothing is laid; the map's next frame goes on.
+    paths.pace = 3;
+    s.f.rest();
+    expect([paths.pace, paths.yields, s.layer.pace]).toEqual([0, true, 0]);
+    s.look();
+    expect([paths.pace, paths.yields]).toEqual([1, false]);
   });
 
   it('end with their world', () => {

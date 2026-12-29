@@ -8677,6 +8677,24 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decision** (WP-3.10). Beside P-073's conditions the check asks that 80% of a realm's people belong to the peoples of its base. 19 of 20 worlds meet it; in world 8 the Celtic realm has 78%. The condition goes with WP-3.11, where the races spread through the realms.
 
+### D-1401 · 2026-12-29 · holds · The landmarks are checked when they are needed
+
+**Question** (WP-2.175). The check of the summit and the landforms on the tiles ran at every opening and took 59.7 s on the G14 beside the ground round the player. **Recommendation.** Store its result with the world, and run it only when the places list opens or a `?goto=` names a summit or a landform.
+
+**Decided** 2026-12-29 (Niklas: "Yes, accept all three."). Holds as recommended.
+
+### D-1402 · 2026-12-29 · holds · A stored world opens within 25 s
+
+**Question** (WP-2.175). A stored world took 100.5 s to open on the G14, because each package added work to the opening that nothing stored. **Recommendation.** At most 25 s on the G14, with under 20 s as the aim, is a condition for the sign-off of any package that touches the opening; `tests/gpu/storedWorld.test.ts` fails when a second opening makes again what the first one stored.
+
+**Decided** 2026-12-29 (Niklas: "Yes, accept all three."). Holds as recommended.
+
+### D-1403 · 2026-12-29 · holds · A stored world is not checked twice
+
+**Question** (WP-2.175). The build's checks took 8.8 s at every opening. **Recommendation.** A stored world that has passed them under the same version of the checks skips them; they run on each new world and whenever the checks change.
+
+**Decided** 2026-12-29 (Niklas: "Yes, accept all three."). Holds as recommended.
+
 **Superseded** 2026-12-29 by D-1418: the measure now counts speech, and races have one of their own.
 
 ### D-1415 · 2026-12-29 · holds · The races of the three realms

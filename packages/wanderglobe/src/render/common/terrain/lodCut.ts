@@ -95,6 +95,8 @@ export interface CutResult {
   wanted: { tile: TileKey; priority: number }[];
   /** Ready children of leaves that want to split: they wait for siblings or for a neighbor. */
   held: TileKey[];
+  /** The leaves that want to split and could not yet: for a child, a neighbor or a morph. */
+  waiting: TileKey[];
   /** Every node of the cut, leaves and split nodes, whose meshes must stay. */
   keep: TileKey[];
   /** Nodes visited. */
@@ -247,6 +249,7 @@ export class LodCut {
       drawPrevious: [],
       wanted: [],
       held: [],
+      waiting: [],
       keep: [],
       visited: 0,
       settling: 0,
@@ -345,6 +348,7 @@ export class LodCut {
       if (missing.length < 4) for (const c of kids) if (!missing.includes(c)) out.held.push(c);
       if (missing.length > 0) {
         for (const c of missing) out.wanted.push({ tile: c, priority: Math.max(n.sse, tau) });
+        out.waiting.push(n.tile);
         if (n.visible) out.settling++;
         continue;
       }
@@ -356,6 +360,7 @@ export class LodCut {
         !complete(n) ||
         a.some((x) => x.status === 'coarser' || (x.status === 'same' && !complete(x.node!)));
       if (blocked) {
+        out.waiting.push(n.tile);
         if (n.visible) out.settling++;
         continue;
       }

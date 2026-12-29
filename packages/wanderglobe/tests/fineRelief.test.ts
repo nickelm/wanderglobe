@@ -9,15 +9,19 @@ import { Noise3 } from '../src/core/noise';
 import { rng } from '../src/core/rng';
 import { TILE_BORDER, TILE_STRIDE, TILE_TEXELS, tileKey } from '../src/core/tiles';
 import { Vec3d } from '../src/core/vec3d';
+import { detailKernelsAhead, detailKernelWgsl } from '../src/render/common/terrain/detailKernel';
 import { Biome, TileCover } from '../src/world/biomes';
 import {
   FINE_KINDS,
   FINE_SCALE_ONE,
+  fineHeights,
   FineRelief,
   fineReliefWgsl,
   parseFineScales,
 } from '../src/world/fineRelief';
 import type { CalmSite, FineData, FineKind } from '../src/world/fineRelief';
+import type { GpuContext } from '../src/world/gpu/gpuContext';
+import type { Zones } from '../src/world/zones';
 import { RockKind } from '../src/world/geology/rocks';
 import type { GeologyRecord } from '../src/world/geology/record';
 import { encodeStrata, NO_LAKE, STRATA_INTRUSION } from '../src/world/gpu/tileSynth';
@@ -310,5 +314,50 @@ describe('the fine relief', () => {
     expect(rms[1]!).toBeGreaterThan(rms[2]!);
     expect(rms[2]!).toBeGreaterThan(0);
     expect(rms[3]!).toBe(0);
+  });
+});
+
+describe('the detail kernel compiled ahead of its world', () => {
+  it('has the text its world asks for, whatever the world', async () => {
+    const shape = { radius: R, reliefScale: 0.7, probes: [], wgsl: 'current' as const };
+    const n = 8;
+    /** A world with so many zones and domains, which move the tables' starts. */
+    const text = (zones: number, w: FineRelief) =>
+      detailKernelWgsl({
+        ...shape,
+        detail: new Noise3(rng(zones, 'render-detail')),
+        octaves: () => 3,
+        zones: {
+          n,
+          zones: {
+            zone: Uint16Array.from({ length: 6 * n * n }, (_, c) => c % zones),
+            edge: new Uint8Array(6 * n * n),
+            records: [],
+          } as unknown as Zones,
+        },
+        geology: {
+          ...record(RockKind.Sandstone),
+          domainAnchor: new Float32Array(3),
+          domainDip: new Float32Array(3),
+          domainFoldAxis: new Float32Array(3),
+          domainFoldAmp: new Float32Array(1),
+          domainFoldWave: new Float32Array(1),
+          domainFoldPhase: new Float32Array(1),
+        } as unknown as GeologyRecord,
+        fineRelief: w,
+      });
+    const small = text(3, world(RockKind.Sandstone));
+    const asked: string[] = [];
+    const gpu = { kernelSoon: async (code: string) => asked.push(code) } as unknown as GpuContext;
+    const heights = fineHeights(FINE_SCALE_ONE);
+    for (const make of detailKernelsAhead(gpu, shape, {
+      zones: n,
+      bed: true,
+      fine: heights,
+      forms: false,
+    }))
+      await make();
+    expect(asked).toEqual([small.main, small.edge]);
+    expect(text(40, world(RockKind.Granite)).main).toBe(small.main);
   });
 });

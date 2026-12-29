@@ -950,7 +950,9 @@ export class GrassLayer {
           ),
         );
       });
-    })().compute(NODES, [64]);
+    })()
+      .compute(NODES, [64])
+      .setName('grass');
   }
 
   /** The clumps: one instance per cell of the lattice at `spacing` round the field. */

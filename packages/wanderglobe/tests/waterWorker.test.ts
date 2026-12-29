@@ -16,9 +16,15 @@ import type { WaterPlanInput } from '../src/world/water/plan';
 import { riverFingerprint } from '../src/world/water/fingerprint';
 import { finishedBuffers, WaterIndex } from '../src/world/water/waterIndex';
 import type { FinishedWater, WaterIndexOptions } from '../src/world/water/waterIndex';
-import { endWaterWorkers, planInWorker } from '../src/workers/waterClient';
-import { answerWater, waterRequest } from '../src/workers/waterProtocol';
+import { packGround, packedBytes, unpackGround } from '../src/world/water/packedWater';
+import type { PackedGround } from '../src/world/water/packedWater';
+import { endWaterWorkers, openStoredGround, planInWorker } from '../src/workers/waterClient';
+import { answerStored, answerWater, waterRequest } from '../src/workers/waterProtocol';
 import type { FromWaterWorker, WaterRequest } from '../src/workers/waterProtocol';
+import { StreamSide } from '../src/workers/streamProtocol';
+import type { StreamPlan, ToStreamWorker } from '../src/workers/streamProtocol';
+import { StreamWorkers, streamWorkersFor } from '../src/workers/streamClient';
+import { moveBlock } from '../src/world/water/tileBlocks';
 import { GenerationCancelled } from '../src/workers/worldgenClient';
 import { waterInput } from './helpers/waterInput';
 
@@ -79,7 +85,7 @@ function same(a: unknown, b: unknown, at: string): void {
     expect(b?.constructor, at).toBe(a.constructor);
     expect(bytes(a).equals(bytes(b as ArrayBufferView)), at).toBe(true);
   } else if (a && typeof a === 'object') {
-    expect(Object.keys(b as object), at).toEqual(Object.keys(a));
+    expect(Object.keys(b as object).sort(), at).toEqual(Object.keys(a).sort());
     for (const [k, v] of Object.entries(a))
       same(v, (b as Record<string, unknown>)[k], `${at}.${k}`);
   } else expect(b, at).toBe(a);
@@ -181,6 +187,14 @@ describe('a water index made in a worker', () => {
     const twice = cut();
     blocks.reverse().forEach((b, i) => same(b, again[i], 'block'));
     expect(twice).toEqual(ground.reverse());
+    // The streams' records kept over it give the same blocks, without a link built again.
+    const { links } = streams!.stats;
+    here.trimStreams(0, undefined, Infinity);
+    keys.forEach((k, i) => same(here.tiles.block(k, 17), blocks[i], 'block'));
+    expect(streams!.stats.links).toBe(links);
+    here.trimStreams();
+    here.tiles.block(keys[0]!, 17);
+    expect(streams!.stats.links).toBeGreaterThan(links);
   });
 
   it('tells of its stages on the way, the share of the work growing', () => {
@@ -195,6 +209,160 @@ describe('a water index made in a worker', () => {
     const buffers = finishedBuffers(parts[0]);
     expect(new Set(buffers).size).toBe(buffers.length);
   });
+});
+
+describe('the ground and the plan packed for the cache', () => {
+  const tiles = input.drawn!.tiles;
+  let packed: PackedGround;
+  let water: FinishedWater;
+  beforeAll(async () => {
+    water = new WaterIndex(input, options).finished();
+    packed = structuredClone(await packGround(tiles, water, riverFingerprint(water)));
+  }, 120_000);
+
+  it('come back to the bit, with the same water in them', async () => {
+    const got = (await unpackGround(packed))!;
+    same(tiles, got.tiles, 'ground');
+    // The room behind the last segment is empty.
+    const used = (w: FinishedWater) => ({
+      ...w,
+      data: w.data.slice(0, w.count * RIVER_SEGMENT_FIELDS),
+      extra: w.extra.slice(0, (w.extra.length / w.data.length) * w.count * RIVER_SEGMENT_FIELDS),
+    });
+    expect(got.water.data.length).toBeGreaterThan(got.water.count * RIVER_SEGMENT_FIELDS);
+    same(used(water), used(got.water), 'plan');
+    expect(got.print).toBe(riverFingerprint(water));
+    const whole = packedBytes({ ...packed, plan: water, data: [], extra: [] });
+    expect(packedBytes(packed)).toBeLessThan(0.6 * whole);
+    // Opened, they answer as the plan they were packed from.
+    const [a, b] = [
+      new WaterIndex(input, options, water),
+      new WaterIndex(input, options, got.water),
+    ];
+    const d = new Vec3d();
+    for (let i = 0; i < 30; i++) {
+      d.set(0.5 + 0.5 * Math.sin(i), 0.5 * Math.sin(2.3 * i), 0.5 + 0.5 * Math.cos(1.7 * i));
+      const k = tileForDirection(d.normalize(), 6);
+      same(a.tiles.block(k, 17), b.tiles.block(k, 17), 'block');
+    }
+  }, 120_000);
+
+  it('are refused where a bit differs, or the form is another', async () => {
+    const ground = packed.ground.slice();
+    const at = ground.findIndex((t) => t);
+    ground[at] = ground.find((t, i) => t && i > at)!;
+    expect(await unpackGround({ ...packed, ground })).toBeNull();
+    const data = packed.data.slice();
+    data[6] = packed.data[7]!;
+    expect(await unpackGround({ ...packed, data })).toBeNull();
+    expect(await unpackGround({ ...packed, version: packed.version + 1 })).toBeNull();
+    // Broken bytes: the caller is told null and plans anew.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const bytes = packed.data[0]!.bytes.slice(0, 40);
+    const torn = { ...packed, data: [{ ...packed.data[0]!, bytes }, ...packed.data.slice(1)] };
+    expect(await openStoredGround(torn)).toBeNull();
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  });
+
+  it('come from the worker after the plan, or before it where memory is short', async () => {
+    for (const pack of ['after', 'before'] as const) {
+      const said: FromWaterWorker[] = [];
+      await new Promise<void>((resolve) =>
+        answerWater(structuredClone({ ...waterRequest(input, options), pack }), (m, transfer) => {
+          if (m.type === 'stage') return;
+          said.push(structuredClone(m, { transfer: transfer as ArrayBuffer[] }));
+          if (said.length === 2) resolve();
+        }),
+      );
+      expect(said.map((m) => m.type)).toEqual(
+        pack === 'after' ? ['planned', 'packed'] : ['packed', 'planned'],
+      );
+      const got = said.find((m) => m.type === 'packed')!;
+      const back: FromWaterWorker[] = [];
+      await answerStored({ stored: got.packed! }, (m) => back.push(m));
+      const [opened] = back;
+      if (opened?.type !== 'opened') throw new Error(JSON.stringify(opened));
+      expect(opened.ground!.print).toBe(riverFingerprint(water));
+    }
+  }, 120_000);
+});
+
+describe("the workers that make the tiles' streams", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  const plan = (): StreamPlan => {
+    const index = new WaterIndex(input, options);
+    const { input: rest, ground } = waterRequest(input, options);
+    const water = index.finished();
+    return { input: rest, ground, options: {}, water, stamps: null, segments: 2000, bytes: 1e5 };
+  };
+  const keys = Array.from({ length: 24 }, (_, i) => {
+    const d = new Vec3d(0.5 + 0.5 * Math.sin(i), 0.5 * Math.sin(2.3 * i), 0.5 + 0.5 * Math.cos(i));
+    return tileForDirection(d.normalize(), 6);
+  });
+
+  it('give the blocks the main thread makes, whichever worker, in the order asked', async () => {
+    const made: number[] = [];
+    vi.stubGlobal(
+      'Worker',
+      class {
+        onmessage: (e: unknown) => void = () => {};
+        private readonly n = made.push(0) - 1;
+        private readonly side = new StreamSide((m, transfer) => {
+          const data = structuredClone(m, { transfer: transfer as ArrayBuffer[] });
+          made[this.n]!++;
+          setTimeout(() => this.onmessage({ data }), 3 * (3 - this.n));
+        });
+        postMessage(m: ToStreamWorker) {
+          this.side.hear(structuredClone(m));
+        }
+        terminate() {}
+      },
+    );
+    const workers = StreamWorkers.start(plan(), 3)!;
+    expect(workers.atOnce).toBe(6);
+    const parts = [0, 4, 8, 12, 16, 20].map((i) => keys.slice(i, i + 4));
+    const got = (await Promise.all(parts.map((p) => workers.make(p)))).flatMap((b) => b!);
+    expect(made.every((n) => n > 0)).toBe(true);
+    keys.forEach((k, i) => {
+      const at = 1000 + 7 * i;
+      same(here.tiles.block(k, at), moveBlock(got[i]!.water, at), 'block');
+      same(here.pools!.block(k), got[i]!.pools, 'ponds');
+    });
+    expect(workers.stats.tiles).toBe(keys.length);
+    workers.dispose();
+    expect(await workers.make(keys)).toBeNull();
+  }, 60_000);
+
+  it('leave the tiles to the main thread where they fail or there are none', async () => {
+    expect(streamWorkersFor(2)).toBe(0);
+    vi.stubGlobal('Worker', undefined);
+    expect(StreamWorkers.start({} as StreamPlan, 2)).toBeNull();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let ended = 0;
+    vi.stubGlobal(
+      'Worker',
+      class {
+        onmessage: (e: unknown) => void = () => {};
+        private readonly side = new StreamSide((data) =>
+          queueMicrotask(() => this.onmessage({ data })),
+        );
+        postMessage(m: ToStreamWorker) {
+          this.side.hear(m);
+        }
+        terminate() {
+          ended++;
+        }
+      },
+    );
+    const workers = StreamWorkers.start({ ...plan(), input: null as never }, 2)!;
+    expect(await Promise.all([workers.make(keys), workers.make(keys)])).toEqual([null, null]);
+    expect(ended).toBe(2);
+    expect(warn).toHaveBeenCalledOnce();
+  }, 60_000);
 });
 
 describe('the client of the water worker', () => {

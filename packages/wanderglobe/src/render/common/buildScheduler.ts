@@ -64,6 +64,11 @@ export class BuildScheduler {
   /** The frame's main-thread budget for building, shared by every layer (ms). */
   budgetMs: number;
   /**
+   * Layers whose items go before every other's, by lease name: they start as long as the budget is
+   * not spent, whatever they cost and whoever waits (the ground round a walker while it is missing).
+   */
+  first: ReadonlySet<string> = new Set();
+  /**
    * The layers' weights in the reserve (rule 2), by lease name; a layer not listed weighs 1
    * (WP-2.138: the profile's shares, `settings.layers`).
    */
@@ -187,7 +192,9 @@ export class BuildScheduler {
       const cs = this.layers.get(c)!;
       if (cs.openedFrame !== this.frame) reserve += share * this.weightOf(c);
     }
-    const fits = this.spent < this.budgetMs && this.spent + s.estimate <= this.budgetMs - reserve;
+    const fits =
+      this.spent < this.budgetMs &&
+      (this.first.has(layer) || this.spent + s.estimate <= this.budgetMs - reserve);
     if (fits) {
       s.items++;
       return true;

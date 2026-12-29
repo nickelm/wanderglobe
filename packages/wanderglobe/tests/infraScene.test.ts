@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { CubeGrid } from '../src/core/cubeGrid';
 import { latLonToDirection } from '../src/core/coords';
+import { rng } from '../src/core/rng';
+import { tileNumberAt } from '../src/core/tileNumber';
 import { tileForDirection } from '../src/core/tiles';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import {
   BUILT_INDUSTRY,
   BUILT_TOWN,
+  CLEARING_LEVEL,
   OUTLINE_REACH,
   InfraScene,
   mouthClearings,
@@ -57,6 +60,33 @@ describe('InfraScene from a generated world', () => {
   const scene = new InfraScene(w.graph, R);
   const s0 = w.graph.settlements;
   const firstTown = new Vec3d(s0.points[0]!, s0.points[1]!, s0.points[2]!);
+
+  it('looks for clearings among the near ones alone, with the same answers', () => {
+    // Each clearing of the tile asked on its own, as before the fine cells.
+    const { clearings } = scene as unknown as { clearings: Map<number, number[]> };
+    const inside = scene as unknown as {
+      inClearing(id: number, d: Vec3d, extra: number): boolean;
+      isPaved(id: number): boolean;
+    };
+    const random = rng(7, 'clearings');
+    let clear = 0;
+    for (let k = 0; k < 4000; k++) {
+      const s = Math.floor(random.nextFloat() * scene.segments.count) * 8;
+      const p = scene.segments.data;
+      const d = new Vec3d(p[s]!, p[s + 1]!, p[s + 2]!).normalize();
+      const at = offsetPoint(d, random.nextFloat() * 6.28, random.nextFloat() ** 2 * 300, 0, R);
+      const extra = [0, 3, 20, 60, 90][k % 5]!;
+      const paved = k % 2 === 0;
+      const all = clearings.get(tileNumberAt(at, CLEARING_LEVEL)) ?? [];
+      const want = all.some(
+        (id) => (!paved || inside.isPaved(id)) && inside.inClearing(id, at, extra),
+      );
+      expect(scene.isClear(at, paved, extra)).toBe(want);
+      if (want) clear++;
+    }
+    expect(clear).toBeGreaterThan(300);
+    expect(clear).toBeLessThan(3700);
+  });
 
   it('draws roads with their surfaces, with no concrete', () => {
     let concrete = 0;

@@ -30,7 +30,7 @@ import { PROFILE_GROUND_LEVEL } from './fineGround';
 import { bandForTask, NETWORK, pathLink, wantsDrawnGround } from './link';
 import type { AlignedLink, LinkPlan, LinkTask } from './link';
 import type { TaskRivers } from './riverCrossings';
-import { tileCache } from './tileCache';
+import { Calls, tileCache } from './tileCache';
 import { ALIGN_LEVEL, taskOff, taskTiles } from './tileHeights';
 import type { TileGround } from './tileHeights';
 
@@ -130,6 +130,16 @@ export class PathLayer {
    * open or at a cut.
    */
   store: (() => Promise<void>) | null = null;
+  /**
+   * Whether the ground a player stands on is missing tiles: what nobody waits for then makes none
+   * until it is there.
+   */
+  hold: (() => boolean) | null = null;
+  /**
+   * What is waited for holds too: an eye in flight sees the ground under it before the paths, where a
+   * cover hides both.
+   */
+  yields = false;
   private readonly paths: readonly LinkTask[];
   private readonly byId: Map<number, LinkTask>;
   /** The links laid that `o.record` lacks, by id; let go once the whole record is packed. */
@@ -172,10 +182,14 @@ export class PathLayer {
     this.caps = Float64Array.from(this.paths.flatMap((t) => capOf(t, o.radius)));
     this.byId = new Map(this.paths.map((t) => [t.id, t]));
     this.ground = tileCache(
-      o.synthesize,
+      async (keys) => {
+        while (!this.over && (this.yields || !this.hurried) && this.hold?.())
+          await new Promise((r) => setTimeout(r, 50));
+        return o.synthesize(keys);
+      },
       () => (this.hurried ? PATH_LAYER.allTiles : PATH_LAYER.walkTiles),
       () => (this.hurried ? PATH_LAYER.allBatch : PATH_LAYER.walkBatch),
-      { chain: Promise.resolve() },
+      new Calls(),
     );
     for (let id = roads; id < o.record.count; id++) this.mark(id);
     for (const l of o.kept ?? []) {

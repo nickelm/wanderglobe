@@ -29,10 +29,10 @@ export interface SheetTimes {
   mesh: number;
 }
 
-/** What a tile's waves are made from: the terrain's data, and the sea's strength at its corners. */
+/** What a tile's waves are made from: the terrain's data, and the sea's strength over it. */
 export interface SheetSea {
   coarse: CoarseGround;
-  /** Null where no waves break. */
+  /** `WaveReach.tile`'s; null where there is no sea. */
   strength: ArrayLike<number> | null;
 }
 
@@ -64,7 +64,7 @@ export function sheetOver(
   const strength = sea?.strength;
   const fields =
     strength && shoreFields(g.key, g.n, cells.border, input.radius, sea.coarse, cells.range);
-  const waves = fields && { distance: fields.distance, strength };
+  const waves = strength && { distance: fields?.distance ?? null, strength };
   const sheet = buildSheet(cells, input.radius, shown, open, falls.half, g.mesh(off), waves);
   ms.cells += t1 - t0;
   ms.mesh += performance.now() - t1;

@@ -10,7 +10,7 @@ import type { TileKey } from '../../core/tiles';
 import { TILE_BORDER, TILE_STRIDE } from '../../core/tiles';
 import type { BigForms } from '../forms/bigForms';
 import { formsWgsl } from '../forms/formShape';
-import { exactKernel } from './exact/exactKernel';
+import { exactKernelSoon } from './exact/exactKernel';
 import type { GpuContext } from './gpuContext';
 import { STRATA_WGSL } from './tileSynth';
 
@@ -50,9 +50,14 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 `;
 }
 
-/** Raises the forms in `out`, the samples of `keys` in turn; `prepareExact` has resolved. */
+/** The pass's kernel, an exact one. */
+export const formsKernel = (gpu: GpuContext): Promise<GPUComputePipeline> =>
+  exactKernelSoon(gpu, tileFormsWgsl(), 'the big forms');
+
+/** Raises the forms in `out`, the samples of `keys` in turn, by `formsKernel`. */
 export function raiseForms(
   gpu: GpuContext,
+  kernel: GPUComputePipeline,
   forms: BigForms,
   keys: readonly TileKey[],
   out: GPUBuffer,
@@ -62,11 +67,7 @@ export function raiseForms(
     if (!words) return;
     const block = gpu.storageFrom(words, 'tiles.forms');
     const job = gpu.uniformFrom(new Uint32Array([slot, 0, 0, 0]), 'tiles.formsJob');
-    gpu.dispatch(
-      exactKernel(gpu, tileFormsWgsl()),
-      [block, out, job],
-      [Math.ceil(SAMPLES / GROUP)],
-    );
+    gpu.dispatch(kernel, [block, out, job], [Math.ceil(SAMPLES / GROUP)]);
     gpu.flush();
     block.destroy();
     job.destroy();

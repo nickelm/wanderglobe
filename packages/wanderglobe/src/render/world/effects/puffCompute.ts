@@ -93,9 +93,9 @@ export class PuffBuffers {
     this.motionBase = curves.length / 4;
     this.tables = instancedArray(both, 'vec4').toReadOnly();
     this.staging = instancedArray(pool.staging, 'vec4').toReadOnly();
-    this.updateKernel = this.buildUpdate().compute(cap, [64]);
+    this.updateKernel = this.buildUpdate().compute(cap, [64]).setName('puffs');
     this.updateKernel.name = 'puffs: update';
-    this.spawnKernel = this.buildSpawn().compute(SPAWN_CAPACITY, [64]);
+    this.spawnKernel = this.buildSpawn().compute(SPAWN_CAPACITY, [64]).setName('puffsSpawned');
     this.spawnKernel.name = 'puffs: spawn';
   }
 

@@ -1171,6 +1171,17 @@ fn warpAtF(pp: vec3f, a: u32, gxs: f32, gys: f32, q: vec2f) -> Warp {
 `;
 }
 
+/** Where the kernel's tables begin after the palette: a vec4 of the starts, then the zones' shifts. */
+const STARTS_AT = 256;
+const ZONES_AT = STARTS_AT + 1;
+/** The starts as the kernel reads them. */
+const STARTS = {
+  zonesEnd: `u32(tables[${STARTS_AT}].x)`,
+  bed: `u32(tables[${STARTS_AT}].y)`,
+  fine: `u32(tables[${STARTS_AT}].z)`,
+  domains: `u32(tables[${STARTS_AT}].w)`,
+} as const;
+
 /** The main pass's surface: the edits' walk (D-565) and whether the fine relief is in it. */
 const surfaceWgsl = (flat: boolean, fine: boolean): string =>
   fine
@@ -1186,18 +1197,17 @@ function mainWgsl(
   reliefScale: number,
   n: number,
   zoned: boolean,
-  zonesEnd: number,
-  bedAt: number,
+  bed: boolean,
   tally: boolean,
   flat = false,
   cover = true,
-  fine: { at: number; domains: number; heights: FineHeights } | null = null,
+  fine: FineHeights | null = null,
 ): string {
   return /* wgsl */ `${DETAIL_HEADER_WGSL}
-// The tables: the palette to 256, the zones' shifts to ZONES_END, the bed slopes from BED_AT (0: none).
-const ZONES_END = ${zonesEnd}u;
-const BED_AT = ${bedAt}u;
-${bedSlopeWgsl('tables', 'BED_AT', radius)}
+// The tables: the palette to 256, then where the others are (STARTS), the zones' shifts, the bed
+// slopes and the fine relief's. The text holds nothing of the one world, so that it can be compiled
+// before there is one.
+${bedSlopeWgsl('tables', STARTS.bed, radius)}
 @group(0) @binding(0) var<storage, read> samples: array<vec4u>;
 @group(0) @binding(1) var<storage, read> pages: array<vec4u>;
 @group(0) @binding(2) var<storage, read> job: array<u32>;
@@ -1355,14 +1365,14 @@ fn depthBy(own: f32, fx: f32, fy: f32) -> f32 {
   return select(own, l, l > NO_LAKE * 0.5) - bil(fx, fy);
 }
 
-${DETAIL_ANCHOR_WGSL}${flat ? STENCIL_LAKE_WGSL : GRADED_WGSL}${GROUND_HOLLOW_WGSL}${fine ? fineReliefWgsl(fine.at, fine.domains, fine.heights) + fineStampsWgsl(fine.heights.stamps) + FINE_COMMON_WGSL : ''}
+${DETAIL_ANCHOR_WGSL}${flat ? STENCIL_LAKE_WGSL : GRADED_WGSL}${GROUND_HOLLOW_WGSL}${fine ? fineReliefWgsl(STARTS.fine, STARTS.domains, fine) + fineStampsWgsl(fine.stamps) + FINE_COMMON_WGSL : ''}
 
 // The zone's palette shift in global cell c (makeZoneShift).
 fn zoneShiftCell(rgb: vec3f, c: u32) -> vec3f {
   let cell = zoneCells[c];
   let z = cell & 0xffffu;
-  if (z == NO_ZONE || 256u + z >= ZONES_END) { return rgb; }
-  let r = tables[256u + z];
+  if (z == NO_ZONE || ${ZONES_AT}u + z >= ${STARTS.zonesEnd}) { return rgb; }
+  let r = tables[${ZONES_AT}u + z];
   if (r.w < 0.5) { return rgb; }
   let w = min(1.0, (f32(cell >> 16u) + 0.5) / EDGE_CELLS);
   let hsv = rgbToHsv(rgb);
@@ -1507,7 +1517,7 @@ ${!cover ? '' : '  forest *= 1.0 - cov;\n  gap *= 1.0 - cov;\n  fans *= 1.0 - co
   // The strata: the bed plane's rise per data sample from the domain's dip and folds.
   let near = strataNear(xw.x, xw.y);
   var bedG = vec2f(0.0);
-  if (BED_AT > 0u && near > 0u && near < ${STRATA_INTRUSION}u) {
+  if (${bed} && near > 0u && near < ${STRATA_INTRUSION}u) {
     // Where the ground came from (layer 0), as the CPU twin's strataAt reads its direction.
     let dv0 = normalize(cutDir(c.x, c.y, c.z, n) + wv.m / ${radius.toFixed(1)});
     let k = near - 1u;
@@ -2146,7 +2156,7 @@ function kernelSources(opts: DetailOptions): {
   if (z)
     for (let c = 0; c < z.zones.zone.length; c++)
       if (z.zones.zone[c]! !== NO_ZONE) count = Math.max(count, z.zones.zone[c]! + 1);
-  const zonesEnd = 256 + Math.max(1, count);
+  const zonesEnd = ZONES_AT + Math.max(1, count);
   const bed = opts.geology ? bedSlopeTable(opts.geology) : null;
   // The fine relief's table last (WP-2.145).
   const fine = opts.fineRelief ?? null;
@@ -2156,30 +2166,65 @@ function kernelSources(opts: DetailOptions): {
   );
   if (fine) tables.set(fine.table, fineAt * 4);
   tables.set(palette, 0);
+  tables.set([zonesEnd, zonesEnd, fineAt, fine?.domainCount ?? 0], STARTS_AT * 4);
   if (bed) tables.set(bed, zonesEnd * 4);
   for (let k = 0; k < count; k++) {
     const r = z!.zones.records[k]?.recipe;
-    if (r) tables.set([r.hue, r.saturation, r.value, 1], (256 + k) * 4);
+    if (r) tables.set([r.hue, r.saturation, r.value, 1], (ZONES_AT + k) * 4);
   }
   let cells: Uint32Array | null = null;
   if (z) {
     cells = new Uint32Array(z.zones.zone.length);
     for (let c = 0; c < cells.length; c++) cells[c] = z.zones.zone[c]! | (z.zones.edge[c]! << 16);
   }
+  const main = mainTextOf(opts, {
+    zones: z?.n ?? null,
+    bed: bed !== null,
+    fine: fine?.heights ?? null,
+    forms: !!opts.forms,
+  });
+  return { main, tables, cells };
+}
+
+/** What a kernel's text asks of its world: which of its parts there are, and none of their sizes. */
+interface WorldParts {
+  /** The zone map's cells a face, null without one. */
+  zones: number | null;
+  bed: boolean;
+  fine: FineHeights | null;
+  forms: boolean;
+}
+
+type TextOptions = Pick<DetailOptions, 'radius' | 'reliefScale' | 'tally' | 'wgsl' | 'probes'>;
+
+function mainTextOf(opts: TextOptions, w: WorldParts): string {
   const main = mainWgsl(
     opts.radius,
     opts.reliefScale,
-    z?.n ?? 1,
-    z !== null,
-    zonesEnd,
-    bed ? zonesEnd : 0,
+    w.zones ?? 1,
+    w.zones !== null,
+    w.bed,
     opts.tally ?? false,
     opts.wgsl === 'flat',
     !(opts.probes ?? []).includes('nocover'),
-    fine ? { at: fineAt, domains: fine.domainCount, heights: fine.heights } : null,
+    w.fine,
   );
-  return { main: opts.forms ? withFormsWgsl(main) : main, tables, cells };
+  return w.forms ? withFormsWgsl(main) : main;
 }
+
+/** The kernel compiled before its world is there (`GpuContext.ahead`), as `create` will ask for it. */
+export function detailKernelsAhead(
+  gpu: GpuContext,
+  opts: TextOptions,
+  world: WorldParts,
+): (() => Promise<unknown>)[] {
+  return [
+    () => gpu.kernelSoon(mainTextOf(opts, world), 'main', NAMES.main),
+    () => gpu.kernelSoon(EDGE_WGSL, 'main', NAMES.edge),
+  ];
+}
+
+const NAMES = { main: 'the fine terrain tiles', edge: 'the fine tiles edges' } as const;
 
 /** The detail kernel's `perm` buffer: the noise's permutation, then the residual (RESIDUAL_AT). */
 export function permWords(
@@ -2240,19 +2285,16 @@ export class TileDetailKernel {
   ): Promise<TileDetailKernel> {
     const log = opts.log ?? (() => {});
     const src = kernelSources(opts);
-    const one = async (name: string, code: string): Promise<GPUComputePipeline> => {
+    const one = async (name: keyof typeof NAMES, code: string): Promise<GPUComputePipeline> => {
       const t0 = performance.now();
       log(`creating the ${name} pipeline (${code.length} characters of WGSL)`);
-      const module = gpu.device.createShaderModule({ code, label: `tiles.detail.${name}` });
       try {
-        const p = await gpu.device.createComputePipelineAsync({
-          label: `tiles.detail.${name}`,
-          layout: 'auto',
-          compute: { module, entryPoint: 'main' },
-        });
+        // Ready at once where the build had it compiled ahead (`detailKernelsAhead`).
+        const p = await gpu.kernelSoon(code, 'main', NAMES[name]);
         log(`the ${name} pipeline is ready (${(performance.now() - t0).toFixed(0)} ms)`);
         return p;
       } catch (e) {
+        const module = gpu.device.createShaderModule({ code, label: NAMES[name] });
         const info = await module.getCompilationInfo().catch(() => null);
         const messages = info?.messages.map(
           (m) => `${m.type} ${m.lineNum}:${m.linePos} ${m.message}`,
@@ -2277,8 +2319,8 @@ export class TileDetailKernel {
     pipelines?: { main: GPUComputePipeline; edge: GPUComputePipeline },
   ) {
     const src = kernelSources(opts);
-    this.main = pipelines?.main ?? gpu.kernel(src.main);
-    this.edge = pipelines?.edge ?? gpu.kernel(EDGE_WGSL);
+    this.main = pipelines?.main ?? gpu.kernel(src.main, 'main', NAMES.main);
+    this.edge = pipelines?.edge ?? gpu.kernel(EDGE_WGSL, 'main', NAMES.edge);
     this.tables = gpu.storageFrom(src.tables, 'tiles.detailTables');
     this.zoneCells = src.cells
       ? gpu.storageFrom(src.cells, 'tiles.detailZoneCells')

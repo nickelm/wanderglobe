@@ -26,10 +26,11 @@
 import * as exact from '../../core/exact';
 import { directionToCubeFace as directionToCubeFaceInto } from '../../core/coords';
 import type { CubeFaceUv } from '../../core/coords';
-import { tileForDirection, tileKeyString } from '../../core/tiles';
+import { TILE_STRIDE, tileForDirection, tileKeyString, tileSampleIndex } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import { DEG } from '../../core/units';
 import { Vec3d } from '../../core/vec3d';
+import { TILE_PART } from '../gpu/tilePart';
 import { localFrame } from '../edits/frame';
 import { globalMapSampler } from '../edits/samplers';
 import type { RoadNetwork } from '../graph/graph';
@@ -864,14 +865,91 @@ export async function topOnTiles(
   at: Readonly<Vec3d>,
   R: number,
 ): Promise<{ at: Vec3d; height: number }> {
+  const ground = (await tileGround(synth, topPoints(at, R), SUMMIT_TILES.level)).height;
+  return topIn(ground, at, R);
+}
+
+/** The points whose tiles `topOnTiles` reads. */
+function topPoints(at: Readonly<Vec3d>, R: number): Vec3d[] {
   const T = SUMMIT_TILES;
   const pts: Vec3d[] = [];
   const step = Math.min(T.reach, 500);
   for (let y = -T.reach; y <= T.reach; y += step)
     for (let x = -T.reach; x <= T.reach; x += step)
       pts.push(aroundPoint(at, exact.atan2(x, y), exact.hypot(x, y), R));
-  const ground = (await tileGround(synth, pts, T.level)).height;
-  return topIn(ground, at, R);
+  return pts;
+}
+
+/** What gives the bare ground of parts of tiles (`TileSynthesizer.bareParts`). */
+export interface PartTiles {
+  bareParts(
+    parts: readonly TileKey[],
+    level: number,
+  ): Promise<{ key: TileKey; height: Float32Array }[]>;
+}
+
+/** Peaks whose ground `topsOnParts` asks for at once: some 6,000 parts, 7 MB. */
+const TOPS_AT_ONCE = 48;
+
+/**
+ * `topOnTiles` round many places, to the bit, from the parts of the tiles that lie in reach alone
+ * (`TILE_PART`), less than half the ground, and many places' in one call. Null for a place that needs
+ * more of its tiles than those: the caller reads them whole.
+ */
+export async function topsOnParts(
+  synth: PartTiles,
+  places: readonly Readonly<Vec3d>[],
+  R: number,
+): Promise<({ at: Vec3d; height: number } | null)[]> {
+  const T = SUMMIT_TILES;
+  const { deeper, texels, samples } = TILE_PART;
+  const out: ({ at: Vec3d; height: number } | null)[] = [];
+  for (let first = 0; first < places.length; first += TOPS_AT_ONCE) {
+    const some = places.slice(first, first + TOPS_AT_ONCE);
+    const parts = new Map<string, TileKey>();
+    /** Each place's tiles, as `topOnTiles` has them: past them the ground reads 0. */
+    const tiles = some.map(
+      (at) => new Set(topPoints(at, R).map((p) => tileKeyString(tileForDirection(p, T.level)))),
+    );
+    some.forEach((at, i) => {
+      const reach = T.reach + 2 * T.step;
+      const step = 2 * T.step;
+      for (let y = -reach; y <= reach; y += step)
+        for (let x = -reach; x <= reach; x += step) {
+          const p = aroundPoint(at, exact.atan2(x, y), exact.hypot(x, y), R);
+          const k = tileForDirection(p, T.level + deeper);
+          const of = { face: k.face, level: T.level, x: k.x >> deeper, y: k.y >> deeper };
+          if (tiles[i]!.has(tileKeyString(of))) parts.set(tileKeyString(k), k);
+        }
+    });
+    const whole = new Map<string, { height: Float32Array }>();
+    for (const { key, height } of await synth.bareParts([...parts.values()], T.level)) {
+      const [x, y] = [key.x >> deeper, key.y >> deeper];
+      const name = tileKeyString({ face: key.face, level: T.level, x, y });
+      let t = whole.get(name);
+      if (!t)
+        whole.set(name, (t = { height: new Float32Array(TILE_STRIDE * TILE_STRIDE).fill(NaN) }));
+      const [i0, j0] = [(key.x - (x << deeper)) * texels, (key.y - (y << deeper)) * texels];
+      for (let j = 0; j < samples; j++)
+        t.height.set(height.subarray(j * samples, (j + 1) * samples), tileSampleIndex(i0, j0 + j));
+    }
+    some.forEach((at, i) => {
+      const mine = new Map([...whole].filter(([name]) => tiles[i]!.has(name)));
+      const sample = tileHeightSampler(mine, T.level);
+      let lacks = mine.size < tiles[i]!.size;
+      const top = topIn(
+        (d) => {
+          const z = sample.height(d);
+          if (Number.isNaN(z)) lacks = true;
+          return z;
+        },
+        at,
+        R,
+      );
+      out.push(lacks ? null : top);
+    });
+  }
+  return out;
 }
 
 /**

@@ -5,9 +5,30 @@
 import { tileKeyString } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 
+/** Runs calls in the order they come, so many at once: the lanes' tiles take turns on the one GPU. */
+export class Calls {
+  private running = 0;
+  private readonly queue: (() => void)[] = [];
+
+  constructor(readonly atOnce = 1) {}
+
+  async run<T>(call: () => Promise<T>): Promise<T> {
+    if (this.running >= this.atOnce) await new Promise<void>((go) => this.queue.push(go));
+    else this.running++;
+    try {
+      return await call();
+    } finally {
+      // The place goes to the next one, or is free.
+      const next = this.queue.shift();
+      if (next) next();
+      else this.running--;
+    }
+  }
+}
+
 /**
  * A cache of synthesized tiles shared by the stage's lanes: `ensure` returns the tiles of
- * `keys`, synthesizing those not cached on the one GPU chain (`gpu`), most recently used
+ * `keys`, synthesizing those not cached through `calls`, most recently used
  * kept, the rest evicted past `capacity` unless a lane holds them. A lane waits for its own tiles
  * alone, those another lane has queued among them, and not at all where every one is cached
  * (WP-2.174a). `capacity` and `batch` (tiles per call) are read anew each time.
@@ -16,7 +37,7 @@ export function tileCache<T>(
   synthesize: (keys: TileKey[]) => Promise<T[]>,
   capacity: number | (() => number),
   batch: number | (() => number),
-  gpu: { chain: Promise<unknown> },
+  calls: Calls,
 ): {
   ensure: (keys: TileKey[]) => Promise<[string, T][]>;
   synthesized: () => number;
@@ -37,22 +58,21 @@ export function tileCache<T>(
     for (const s of want) pinned.set(s, (pinned.get(s) ?? 0) + 1);
     try {
       const missing = keys.filter((_, i) => !cache.has(want[i]!) && !queued.has(want[i]!));
-      if (missing.length) {
-        const job = gpu.chain.then(async () => {
+      for (let i = 0; i < missing.length;) {
+        const part = missing.slice(i, i + at());
+        i += part.length;
+        const job = calls.run(async () => {
           try {
-            for (let i = 0; i < missing.length;) {
-              const part = missing.slice(i, i + at());
-              const tiles = await synthesize(part);
-              part.forEach((k, j) => cache.set(tileKeyString(k), tiles[j]!));
-              synthesized += part.length;
-              i += part.length;
-            }
+            const tiles = await synthesize(part);
+            part.forEach((k, j) => cache.set(tileKeyString(k), tiles[j]!));
+            synthesized += part.length;
           } finally {
-            for (const k of missing) queued.delete(tileKeyString(k));
+            for (const k of part) queued.delete(tileKeyString(k));
           }
         });
-        for (const k of missing) queued.set(tileKeyString(k), job);
-        gpu.chain = job.catch(() => undefined);
+        // A lane that gave up at an earlier part does not hear of this one.
+        job.catch(() => undefined);
+        for (const k of part) queued.set(tileKeyString(k), job);
       }
       const jobs = new Set(want.flatMap((s) => queued.get(s) ?? []));
       if (jobs.size > 0) await Promise.all(jobs);

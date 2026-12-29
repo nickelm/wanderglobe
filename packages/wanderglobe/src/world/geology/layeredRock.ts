@@ -502,39 +502,51 @@ export function layeredRockNoise(r: GeologyRecord): Noise3 {
 const fl = (x: number) => (Number.isInteger(x) ? `${x}.0` : String(x));
 
 /** Whether tiles of this sample spacing (m) draw any unit's beds. */
-function bedsResolved(r: GeologyRecord, spacing: number): boolean {
+export function bedsResolved(r: GeologyRecord, spacing: number): boolean {
   const table = unitRemapTable(r);
   for (let w = 0; w < table.length; w += UNIT_WORDS)
     if (table[w + 6]! > 0 && 1.001 * T.resolve[1] * table[w + 7]! >= spacing) return true;
   return false;
 }
 
+/** What the kernel's text of the remap hangs on; the record itself is read from `perm`. */
+export interface LayeredRockText {
+  /** The record's cells per face edge, and the planet's radius (m). */
+  n: number;
+  radius: number;
+  /** Where the packed record's parts start in `perm`, as WGSL. */
+  at: Record<Exclude<keyof LayeredRockLayout, 'words'>, string>;
+  /** Where the warp's permutation starts in `perm`. */
+  noiseBase: number;
+  /** The sample spacing (m) of the only tiles the kernel draws, or null for all. */
+  spacing: number | null;
+  /** Whether the text has the units' beds; to be true where a unit has some those tiles draw. */
+  beds: boolean;
+}
+
 /**
  * WGSL for the rock function's lookup and the remap. The including kernel provides `perm`
- * (`array<u32>`) holding the warp's permutation at `noiseBase` and the packed record at `base`
+ * (`array<u32>`) holding the warp's permutation at `noiseBase` and the packed record's parts at `at`
  * (`packLayeredRock`), `noise3`, `dirFace`, `projectToFace`, `hash1` and `R`. It defines
  * `layeredRemap(d, h, base, kBed, kContact, spacing)`, which returns (the lowering, the
  * stratigraphic coordinate s = h − P of the dominant domain, its column + 1, or 0 for none and
  * 0xffff inside an intrusion, as f32).
  *
- * `spacing`: the sample spacing (m) of the only tiles the kernel draws, where it wants the lowering
- * alone. The text then leaves out the coordinate, and the beds where those tiles cannot draw them.
+ * With a `spacing` it wants the lowering alone: the text leaves out the coordinate.
  */
-export function layeredRockWgsl(
-  r: GeologyRecord,
-  layout: LayeredRockLayout,
-  base: number,
-  noiseBase: number,
-  spacing: number | null = null,
-): string {
+export function layeredRockWgsl({
+  n,
+  radius,
+  at,
+  noiseBase,
+  spacing,
+  beds,
+}: LayeredRockText): string {
   const heights = spacing !== null;
-  const beds = spacing === null || bedsResolved(r, spacing);
-  const at = (o: number) => `${base + o}u`;
   return /* wgsl */ `
-const GEO_N: i32 = ${r.n};
-const GEO_WARP_FREQ: f32 = ${fl(r.radius / DOMAIN_WARP.wavelength)};
-const GEO_WARP_AMP: f32 = ${fl(DOMAIN_WARP.amplitude / r.radius)};
-const GEO_HAS_INTRUSIONS: bool = ${r.intrusionCount > 0};
+const GEO_N: i32 = ${n};
+const GEO_WARP_FREQ: f32 = ${fl(radius / DOMAIN_WARP.wavelength)};
+const GEO_WARP_AMP: f32 = ${fl(DOMAIN_WARP.amplitude / radius)};
 // The rock of the intrusion geoIntrusion found strongest (its last call).
 var<private> geoIntrusionRock: u32 = 0u;
 
@@ -545,10 +557,22 @@ fn geoF(i: u32) -> f32 { return bitcast<f32>(perm[i]); }
 fn geoWarp(d: vec3f) -> vec3f {
   let q = d * GEO_WARP_FREQ;
   let a = GEO_WARP_AMP;
-  return vec3f(
-    d.x + a * (noise3(q, ${noiseBase}u) + 0.5 * noise3(vec3f(2.0 * q.x + 5.2, 2.0 * q.y, 2.0 * q.z), ${noiseBase}u)),
-    d.y + a * (noise3(vec3f(q.x + 31.7, q.y, q.z), ${noiseBase}u) + 0.5 * noise3(vec3f(2.0 * q.x, 2.0 * q.y + 9.1, 2.0 * q.z), ${noiseBase}u)),
-    d.z + a * (noise3(vec3f(q.x, q.y + 47.3, q.z), ${noiseBase}u) + 0.5 * noise3(vec3f(2.0 * q.x, 2.0 * q.y, 2.0 * q.z + 3.3), ${noiseBase}u)));
+  var w = vec3f(0.0);
+  // In a loop: a compiler lays every call out anew (WP-2.175).
+  for (var k = 0; k < 3; k++) {
+    let near = select(select(vec3f(q.x, q.y + 47.3, q.z), vec3f(q.x + 31.7, q.y, q.z), k == 1), q, k == 0);
+    let fine = vec3f(
+      select(2.0 * q.x, 2.0 * q.x + 5.2, k == 0),
+      select(2.0 * q.y, 2.0 * q.y + 9.1, k == 1),
+      select(2.0 * q.z, 2.0 * q.z + 3.3, k == 2));
+    var n = 0.0;
+    for (var o = 0; o < 2; o++) {
+      let v = noise3(select(near, fine, o == 1), ${noiseBase}u);
+      if (o == 0) { n = v; } else { n += 0.5 * v; }
+    }
+    w[k] = a * n;
+  }
+  return vec3f(d.x + w.x, d.y + w.y, d.z + w.z);
 }
 
 fn geoCell(face: i32, i: i32, j: i32) -> u32 {
@@ -565,16 +589,16 @@ fn geoBilinear(d: vec3f, o: u32) -> f32 {
   let j0 = i32(floor(y));
   let tx = x - f32(i0);
   let ty = y - f32(j0);
-  let a = geoF(${at(layout.cells)} + 4u * geoCell(face, i0, j0) + o);
-  let b = geoF(${at(layout.cells)} + 4u * geoCell(face, i0 + 1, j0) + o);
-  let c = geoF(${at(layout.cells)} + 4u * geoCell(face, i0, j0 + 1) + o);
-  let e = geoF(${at(layout.cells)} + 4u * geoCell(face, i0 + 1, j0 + 1) + o);
+  let a = geoF(${at.cells} + 4u * geoCell(face, i0, j0) + o);
+  let b = geoF(${at.cells} + 4u * geoCell(face, i0 + 1, j0) + o);
+  let c = geoF(${at.cells} + 4u * geoCell(face, i0, j0 + 1) + o);
+  let e = geoF(${at.cells} + 4u * geoCell(face, i0 + 1, j0 + 1) + o);
   return (a + (b - a) * tx) * (1.0 - ty) + (c + (e - c) * tx) * ty;
 }
 
 // The bed plane's height through domain k's column top at d (rockAt.ts, planeAt).
 fn geoPlane(k: u32, d: vec3f, structure: f32) -> f32 {
-  let w = ${at(layout.domains)} + ${DOMAIN_WORDS}u * k;
+  let w = ${at.domains} + ${DOMAIN_WORDS}u * k;
   let dd = d - vec3f(geoF(w), geoF(w + 1u), geoF(w + 2u));
   var plane = geoF(w + 3u) + structure - R * dot(dd, vec3f(geoF(w + 4u), geoF(w + 5u), geoF(w + 6u)));
   let amp = geoF(w + 7u);
@@ -587,7 +611,7 @@ fn geoPlane(k: u32, d: vec3f, structure: f32) -> f32 {
 
 // How far into intrusion i's plan d lies, 0 outside to 1 a blend width in.
 fn geoIntrusionPlan(i: u32, d: vec3f) -> f32 {
-  let w = ${at(layout.intrusions)} + ${INTRUSION_WORDS}u * i;
+  let w = ${at.intrusions} + ${INTRUSION_WORDS}u * i;
   let kind = geoU(w);
   let a = vec3f(geoF(w + 1u), geoF(w + 2u), geoF(w + 3u));
   let b = vec3f(geoF(w + 4u), geoF(w + 5u), geoF(w + 6u));
@@ -614,16 +638,15 @@ fn geoIntrusionPlan(i: u32, d: vec3f) -> f32 {
 // The share of d's beds an intrusion holds, read at the smooth ground's height (so the remap stays
 // monotone in h): its plan, below its roof.
 fn geoIntrusion(d: vec3f, ground: f32) -> f32 {
-  if (!GEO_HAS_INTRUSIONS) { return 0.0; }
   let face = dirFace(d);
   let uv = projectToFace(d, face);
   let c = geoCell(face, i32(floor(uv.x * f32(GEO_N))), i32(floor(uv.y * f32(GEO_N))));
-  let slots = geoU(${at(layout.cells)} + 4u * c + 3u);
+  let slots = geoU(${at.cells} + 4u * c + 3u);
   var m = 0.0;
   for (var s = 0u; s < 2u; s++) {
     let i1 = (slots >> (16u * s)) & 0xffffu;
     if (i1 == 0u) { continue; }
-    let roof = geoF(${at(layout.intrusions)} + ${INTRUSION_WORDS}u * (i1 - 1u) + 9u);
+    let roof = geoF(${at.intrusions} + ${INTRUSION_WORDS}u * (i1 - 1u) + 9u);
     // Those without a top carry 3e38, where roof + 300 and roof - 300 are one number and WGSL leaves
     // the ramp between them open; their beds are drawn through them.
     if (roof > 1.0e30) { continue; }
@@ -635,7 +658,7 @@ fn geoIntrusion(d: vec3f, ground: f32) -> f32 {
           heights
             ? ''
             : `
-        geoIntrusionRock = geoU(${at(layout.intrusions)} + ${INTRUSION_WORDS}u * (i1 - 1u) + 10u);`
+        geoIntrusionRock = geoU(${at.intrusions} + ${INTRUSION_WORDS}u * (i1 - 1u) + 10u);`
         }
       }
     }
@@ -646,14 +669,14 @@ fn geoIntrusion(d: vec3f, ground: f32) -> f32 {
 // The lowering (m) of ground at depth z below a column's top (layeredRock.ts, columnLowering).
 fn columnLowering(col: u32, z: f32, kBed: f32, kContact: f32, spacing: f32) -> f32 {
   if (!(z > 0.0)) { return 0.0; }
-  let start = geoU(${at(layout.columns)} + 2u * col);
-  let len = geoU(${at(layout.columns)} + 2u * col + 1u);
+  let start = geoU(${at.columns} + 2u * col);
+  let len = geoU(${at.columns} + 2u * col + 1u);
   var q = 0u;
   for (; q + 1u < len; q++) {
-    let w = ${at(layout.units)} + ${UNIT_WORDS}u * (start + q);
+    let w = ${at.units} + ${UNIT_WORDS}u * (start + q);
     if (z < geoF(w) + geoF(w + 1u)) { break; }
   }
-  let w = ${at(layout.units)} + ${UNIT_WORDS}u * (start + q);
+  let w = ${at.units} + ${UNIT_WORDS}u * (start + q);
   let top = geoF(w);
   let t = geoF(w + 1u);
   if (q + 1u == len && z >= top + t) { return 0.0; }
@@ -705,7 +728,7 @@ fn layeredRemap(d: vec3f, h: f32, ground: f32, kBed: f32, kContact: f32, spacing
   var dom = array<u32, 4>(0u, 0u, 0u, 0u);
   var wt = array<f32, 4>((1.0 - sx) * (1.0 - sy), sx * (1.0 - sy), (1.0 - sx) * sy, sx * sy);
   for (var c = 0; c < 4; c++) {
-    dom[c] = geoU(${at(layout.cells)} + 4u * geoCell(face, i0 + c % 2, j0 + c / 2)) & 0xffffu;
+    dom[c] = geoU(${at.cells} + 4u * geoCell(face, i0 + c % 2, j0 + c / 2)) & 0xffffu;
   }
   // Merge corners of one domain.
   for (var c = 1; c < 4; c++) {
@@ -726,7 +749,7 @@ ${
   for (var c = 0; c < 4; c++) {
     if (wt[c] <= 0.0) { continue; }
     let k = dom[c];
-    let wdm = ${at(layout.domains)} + ${DOMAIN_WORDS}u * k;
+    let wdm = ${at.domains} + ${DOMAIN_WORDS}u * k;
     let plane = geoPlane(k, d, structure);
     let ocean = geoU(wdm + 14u) != 0u;
     let column = geoU(wdm + 13u);

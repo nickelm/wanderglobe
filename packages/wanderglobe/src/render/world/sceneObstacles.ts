@@ -4,6 +4,8 @@
  * plans and the tunnel mouths' kerbs — so a body meets what is drawn and nothing is placed twice. A layer
  * switched off gives nothing; nor does any while the terrain is drawn exaggerated.
  */
+import { MAX_TILE_LEVEL } from '../../core/tiles';
+import type { TerrainEdits } from '../../world/edits';
 import { tunnelRecords } from '../../world/networks/tunnels';
 import type { Alignments } from '../../world/networks/alignments';
 import {
@@ -39,8 +41,10 @@ const NO_GROUND = () => null;
 export class SceneObstacles {
   readonly field: ObstacleField;
   private world: unknown = null;
-  private edits: unknown = null;
+  private edits: TerrainEdits | null = null;
   private version = 0;
+  /** The operators the edits' stack held then. */
+  private operators = 0;
   private relief = true;
   /** The ground under the towns, its tiles kept from block to block. */
   private drawn: FinestGround | null = null;
@@ -82,19 +86,19 @@ export class SceneObstacles {
     const relief = terrain.drawFineRelief;
     // The layers stand their things on the ground as drawn: again with the fine relief or without.
     // A settlement's ground joins the edits when its plan arrives (P-065).
-    if (
-      world !== this.world ||
-      edits !== this.edits ||
-      version !== this.version ||
-      relief !== this.relief
-    ) {
+    const other = world !== this.world || edits !== this.edits || relief !== this.relief;
+    if (other || version !== this.version) {
+      // Only the blocks that ground reaches are another's: the rest keep their records.
+      const { operators } = this;
+      if (other || !edits) this.field.clear();
+      else this.field.renew((k) => edits.stack.reachedSince(k, operators, MAX_TILE_LEVEL));
       this.world = world;
       this.relief = relief;
       this.edits = edits;
       this.version = version;
+      this.operators = edits?.stack.operatorCount ?? 0;
       this.items = null;
       this.drawn = null;
-      this.field.clear();
     }
     this.field.enabled = terrain.exaggerationUniform.value === 1;
     const items = bridges.enabled ? bridges.obstacles() : NONE;

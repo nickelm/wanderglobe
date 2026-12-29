@@ -189,6 +189,8 @@ Amended again 2026-12-25 (D-1056). WP-2.155, mesa country, moves up to follow th
 
 Amended a third time 2026-12-25 (P-067, D-1225), for the dense footpaths. **World track:** WP-2.124a, WP-2.155, WP-2.174a, WP-2.174b, WP-2.191, WP-2.124b, WP-2.168, WP-2.192, WP-2.193, WP-2.194, WP-2.154, WP-2.156, WP-2.72 and on as above.
 
+Amended a fourth time 2026-12-29, after Niklas's test on the G14 (Niklas: "Yes, please put the faster generation first. It is very long right now."). **World track:** the ground's settling after "Walk here" (part of WP-2.174b and WP-2.191a, still open) and WP-2.175, faster generation, side by side; then the shiver of edited ground (D-574; its id is reserved when it starts); then WP-2.191b, WP-2.124b and on as above.
+
 ### WP-2.143 The proving ground
 
 Game track, first (D-813). Branch `wp-2.143-proving-ground`.
@@ -3133,6 +3135,19 @@ World track, by Niklas's brief of 2026-12-23: rivers, streams, lakes and coasts 
 
 **Open.** The frame time on a real GPU, and the surface judged in motion there. The painted water is still shaded under it. The mirror shows only what is on the screen, and the waves do not bend toward the shore. Whether phones draw it waits for the measurement.
 
+**Follow-up: higher waves** (2026-12-29; Niklas after a test on the G14: "The surf seems good but no real waves", then "higher waves and bigger swell please"). No change to the world, `GENERATOR_VERSION` or the contract's digests.
+
+- **Swell** (`swell.ts`): 1.9 m from trough to crest on the open sea in calm air and 5.2 m at 14 m/s (the greatest sets 7 m), where it was 0.4 m at most, in five waves of 44 to 101 m. The side turned to the eye is dark at its foot and green by its crest, and the crests nearer than the horizon break its line. The wind changes the height alone, over about 12 s, never the length or the clock.
+- **Surf**: rows of up to 1.5 m in calm air and 3 m at 14 m/s on the most open coasts (0.75 m before), every 8.5 s, from 235 m out. Each stands as a wall: a dark, smooth front, green light near the crest, white water that spills from it and foam behind. The tongues run up to 9 m.
+- **Calm water** round ports and villages on piles, whose quays and decks stand 1.1 to 2.1 m over the highest tide and whose boats ride the tide alone.
+- **A swimmer** is drawn on the waves, and the cameras keep over them (`waveLift.ts`). The physics stays flat.
+- **The missing reflections.** The mirror went off with the clouds' low quality, which is the governor's first step down on a computer that struggles. It now stays, and a light wind weakens it less. Under `?dev` the debug panel's _Water_ line and the console say whether the mirror is drawn, and why not.
+- **Legs in the water.** The part of a figure that stands in the water shows through it, tinted and fading with the depth as the bed does (`wading.ts`): one more draw per figure in the water within 60 m, nothing else. Piles, hulls and rocks are drawn in batches and do not have it yet.
+- **The white line on the sea's horizon** from a height was the sun's glint on the painted sea, which grew without bound at a flat angle.
+- Three review places stand in the list: the swell, the rows, and the legs in the water. `docs/water/water-surface.md` has the details.
+
+**Open.** The frame time and the motion on a real GPU, and whether the governor was the only cause of the missing reflections there: at low quality, with and without multisampling, the headless renders of the lake with trees and the calm river had no reflections before and have them now. The app itself, in Chromium on a software GPU at reduced quality, shows them at the lake too, but only once the ground there is sharp: while its tiles are coarse the sheets are, and narrow water and its mirror are faint. A computer whose ground is slow to come in sees that for as long.
+
 ### WP-2.167 The straight cuts in the ground
 
 World track, after WP-2.123 and before WP-2.124 (D-1051). Beside great escarpments the generated ground has straight steps of about 40 m within 50 m, several hundred meters long, on the lines between two cells of the 1.5 km global grid: on seed 1983 at (0.39543, −0.16587, −0.90340) and on seed 4 near Mount Petio. The raw data tile has them before any edit, so the cause lies in the tile kernel or the maps it reads. Find it, cure it there and in the CPU twin, and keep the great cliffs as high and as sharp as they are. With it, the built dams: `damWalls` and the retaining walls share the operator kind `wall` and count apart, so `editsExcerpt` can look a dam up among the retaining walls and break a tunnel portal's seam.
@@ -3316,6 +3331,157 @@ World track, after WP-2.155 (P-058, D-1118 to D-1124, D-1056). Two parts.
 
 **Merged for the test** 2026-12-28 (Niklas: "please merge to main and proceed."). Not signed off; the open questions wait for his test on the G14 and the iPhone, and WP-2.191 goes on meanwhile.
 
+### WP-2.175 Faster generation
+
+World track, before WP-2.191b (Niklas, 2026-12-29). On the G14 seed 2024 took 294.2 s at generator 45, against 136.5 s for seed 1983 at generator 35. 204 s of it is spent on the main thread between the phases: the named peaks on the tiles 69.1 s, the settlements ashore 53.0 s, the drawn ground and the water plan 44.0 s, the terraces 26.8 s; the roads take 53.7 s, 44.7 s of them on data tiles. The history (WP-3.6) has joined the build since.
+
+The package finds out what each of these stages waits for and makes the waiting short: batches in place of one tile at a time, stages side by side where neither reads the other, no tile made twice, and a cheaper exact kernel where one is needed. The same seed still gives the same world on every machine (D-1010).
+
+**Done when:** the stages above take at most half their time by count of batches and by measured time here, with an estimate for the G14 of at most 120 s for a new world, or the reason why not; the contract digests have not moved; `npm run check` passes. Niklas's run on the G14 gives the real figure.
+
+**Merged for the test** 2026-12-29 (Niklas: "Merge and deploy"), both rounds, with the follow-ups after the G14 test and the higher waves; not signed off. D-1401 to D-1403 hold.
+
+**Handover of WP-2.175** (2026-12-29, `claude/vigilant-bohr-26kl2c`; world track; no new ids; `GENERATOR_VERSION` stays 45, the contract's digests did not move, nothing under `apps/nornir` changed). **Built.**
+
+- **What the stages waited for.** Three things, only two of which can be measured here. _One place at a time:_ the peaks, the ports, the settlements on piles and those that move each asked the GPU for a few tiles and waited for the answer. _JavaScript on the main thread:_ the roads' and terraces' "data tiles (GPU)" are nearly all the small streams being built for each tile's water, 21 ms a tile on the roads and 53 ms on the terraces here (seed 1983). The links were thrown away between batches and built again. _The kernels' compilation:_ the peaks, the ashore stage and the drawn ground each compiled a large exact kernel of their own when they began, and the texts held the world's own numbers, so the browser could never reuse one for the next seed. On the G14 the three stages' times fit a long compilation better than a time per tile, but nobody has measured it.
+- **Kernels.** The texts name nothing of the world any more: its seed's salts, wonders and rock addresses lie in the noise tables' buffer. One kernel per level serves both the bare ground and the freeboard. All three start to compile when the build begins, beside its first stages; one after another where the build has two workers or fewer (a phone).
+- **Many places in a call.** The peaks' tops are read from sixteenths of their tiles, 48 peaks a call, while the plan is made in its worker. The ashore stage reads ports, settlements on piles and the nearest window of those that move 32 at a time. Up to three dispatches are under way at once, and none is larger than before: four tiles, or one in integer arithmetic.
+- **The streams' records are kept** between the roads' and terraces' batches, 16 MB for each worker of the pool (128 MB with eight, 32 MB on a phone), and let go before the view is built.
+- **The global pass beside the history.** With a history, erosion runs while it is told and waits for the graph only before the zones. The bar shows the history until it is told, then the terrain at the share it has really reached.
+- **The edits' checks** run after the world is shown, 4 ms at a time, in place of one block.
+- **Build timings** has a new line under the rivers', _Ground kernels_: how many were compiled ahead, the slowest one's time, how long a stage waited for them, and the tiles of bare ground made.
+
+**The same worlds.** `tools/worldBytes.preview.ts` builds a world with the app's own `openWorld` and fingerprints some 95 parts of it: coarse maps, graph, global maps, water plan, alignments, terraces, seams. Seeds 1983 and 2024, and 2024 with its history, were built before and after. Every part is the same. Only one count differed, on seed 1983: how many data tiles the roads asked for (3,915 and 3,916), which hangs on which lane comes first; the tool leaves such counts out.
+
+**Measured** on four cores with a software GPU, three workers. Another session used the same machine, so times scatter widely (the roads' stage of seed 2024 took 411 s in one run and 580 s in the other); the counts do not.
+
+| Stage                                          | Before                  | After                                 |
+| ---------------------------------------------- | ----------------------- | ------------------------------------- |
+| Named peaks, seed 1983 / 2024                  | 32.3 / 81.4 s           | 0 / 0 s beside the plan (3.4 / 8.8 s) |
+| Their calls                                    | 78 / 122                | 2 / 3                                 |
+| Settlements ashore, 1983 / 2024                | 47.8 / 60.5 s           | 37.9 / 58.5 s                         |
+| Their calls                                    | 288 / 372               | 81 / 123                              |
+| Drawn ground, plan, kernel, 1983 / 2024        | 39.0 / 50.3 s           | 38.1 / 48.1 s                         |
+| Its calls                                      | 50 / 48                 | 13 / 12                               |
+| Terraces, 1983 / 2024                          | 82.2 / 128.0 s          | 67.8 / 136.6 s                        |
+| Streams' JavaScript a tile, roads (1983)       | 20.6–23.8 ms            | 15.1–16.4 ms                          |
+| The same, terraces (1983)                      | 52.5–59.6 ms            | 14.9 ms with room for all, 30 without |
+| Checks on the main thread before the end       | 13.1 / 9.3 s            | 0.04 s                                |
+| Large ground kernels compiled                  | 4                       | 3                                     |
+| All round trips, 1983 / 2024                   | 1,484 / 1,425           | 1,217 / 1,075                         |
+| Until the end, 2024 with an 18 s history       | 1,345 s                 | 953 s (the machine was quieter)       |
+| Peak memory: 1983, 2024, 2024 with its history | 3,031, 3,454, 3,346 MiB | 3,705, 3,161, 3,496 MiB               |
+
+The software GPU hides most of the gain: it takes 140 ms for a tile that a real one makes in a few, so the ashore stage, the drawn ground and the terraces do not halve here by time. The peaks and the checks do; by count of calls the ashore stage and the drawn ground do too. The terraces ask for as many tiles as before, and only their JavaScript shrinks. The history of seeds 1983 and 2024 takes 21 and 18 s on this machine. Peak memory is the whole process with its workers and the software driver; its scatter is larger than any difference seen, so the records' own 128 MB is the figure to go by.
+
+**Estimate for the G14**, seed 2024, from Niklas's 294.2 s: peaks 69 → 0 to 5 s; ashore 53 → 10 to 30 s; drawn ground and plan 44 → 15 to 30 s; terraces 27 → about 10 s; roads 54 → 40 to 45 s; checks 5.5 → 0; the rest stays at 42 s. That is **about 120 to 160 s**, the low end for a second world, whose kernels the browser may already have. The target of 120 s is therefore not assured. What remains is the routing: 268 s over 8 workers, a floor of 34 s.
+
+**Checks.** Lint and type check pass, and so do the 4,470 tests that need no GPU. Of the GPU tests all pass, the exact kernels' fingerprints among them, but three ran into their time limits beside other work: both of `tests/gpu/openWorldSave.test.ts` and one of `tests/gpu/tileSynth.test.ts`. The two files pass alone (511 s and 89 s; before this package 419 s and 78 s, one run each). `tools/engines/compare.mjs` finds Chromium and Bun the same as Node on seed 1983.
+
+**A crash found in the check.** Seed 7 without a history could not be built, before this package or after it: "Ground that was not read", from the stage that puts settlements ashore (WP-2.202). The parts of the ground a window needs are named by a net of points 300 m apart, and where the window's first corner lay on a sliver the net missed, nothing had been read to stand in for it. One of 391 random places for a port hit it, and a world looks at hundreds of settlements. The part under that corner is now always read. It changes no world that could be built, so the generator's version stays; `tests/ashore.test.ts` holds the case.
+
+**To time it (Niklas).** On the G14: `?dev`, _Clear world cache_, seed 2024; read _Build timings_ and send it whole, the _Ground kernels_ line above all. Then build a third seed in the same browser: if its kernels take far less, the browser keeps them. On the iPhone: one new world, and see that the page survives the start of the terrain, where the kernels now compile earlier than before.
+
+**Not verified.** No figure is from a real GPU, a browser or a phone. The time Direct3D takes to compile the kernels is unknown; measuring it here with the Windows compiler was refused by the session's permission mode and not pursued. That browsers reuse the compiled kernels from seed to seed is an expectation, not a finding. The build screen's bar with a history was not looked at.
+
+**Open questions.**
+
+1. **The kernels' compilation on the G14.** If the line says that a stage waited more than about 10 s, the start screen can begin compiling before a world is asked for, with one call in `apps/nornir/src/app/`. Recommendation: decide by the G14's line.
+2. **Eight workers (D-085).** The limit was measured when the main thread's tiles held everything up. With their JavaScript a quarter shorter, twelve workers may bring the roads from about 42 to 35 s on a machine with 24 threads. Recommendation: try `?alignWorkers=12` on the G14, and raise the limit if it saves 5 s or more.
+3. **The streams in a worker of their own.** It would take another 15 to 20 s of JavaScript off the main thread, for some 260 MB in that worker while the roads are laid. Recommendation: only if the G14's roads still wait for data tiles after question 2.
+4. **Terrace tiles made twice.** Of the terraces' tiles a third are made again, since batches of settlements overlap, and a cache of 128 tiles (20 MB) would save a fifth, about 2 s on the G14. Recommendation: leave it unless the terraces still show over 10 s.
+
+**Second round** (2026-12-29, the same branch, after the G14's first log: seed 1983 with `?bigForms=1` from the cache, 150.3 s; no new ids; `GENERATOR_VERSION` stays 45). **Built.**
+
+- **Why a stored world was slow.** The cache kept the planet, the global maps and the roads, but neither the drawn ground nor the water plan. Every start read the ground anew, for which it needed two of the exact kernels, and the log's 37.2 s for 320 tiles were 36.8 s of waiting for Direct3D to compile them. With `?bigForms=1` nothing of the roads was stored at all, by design, so roads, terraces, seams and forms were made at every start.
+- **1. The ground and the plan are stored** (`water/packedWater.ts`, store `grounds` beside the world's record), packed in the plan's own worker. Generator, plan version and the plan's fingerprint must match; what does not is made again. A stored world compiles only the kernel that draws the tiles. A world stored before this round makes its ground once more and then has it. It adds **54 MB** for seed 1983 (188 MB unpacked), beside a record of about 67 MB. Where the browser has no room, the ground is the first to go after the trails' links. The terraces' flights are stored with the roads.
+- **2. The big forms' roads are stored** in a store of their own (`roads`), with their seams, terraces and forms, under a key that names the switch and the forms' version. The world's own record is never touched by them.
+- **3. The data tiles' streams are made in workers** (`stream.worker.ts`): three where the pool has six workers or more, two on a smaller machine, none on a phone, which keeps today's way. The main thread uploads and dispatches; two batches per stream worker are under way at once. Each worker holds about **240 MB** while the roads and terraces are laid (720 MB with three; reckoned from its arrays, not measured in a browser), and is then ended. `?streamWorkers=0` goes back to the main thread, `?streamWorkers=n` sets the number.
+- **4. The kernels.** The slopes' heights, the ridges and swells beside a sample, the rock's warp and the kettles' anchors stood in the text many times over and are now loops; in the exact kernels the noise's eight corners and the kinds of landform stamps too. A compiler that inlines every call, as Direct3D's does, gets **37% less** for the tiles' kernel (623,000 to 393,000 characters laid out), 33% less for the bare ground's at level 6 (1,683,000 to 1,120,000) and 12% less at level 3 (1,130,000 to 995,000). They also start earlier: the tiles' kernel as the page opens, before anything else is built, and the bare ground's two when the seed's field is touched (`Engine.warmKernels`; not on a phone). A new world that is opened without touching the field starts them itself, as before.
+- **The routing.** The router read the ground at every node of its band before it began, and at the middle of every move. It now reads a node when the search comes to it, and drops a move before its middle is read where the length alone makes it no better.
+- **The places' check** (20 to 60 s on the G14 after every opening: the summit and the landforms read on the tiles) no longer runs by itself. It runs when someone turns to the places list, in the game or on the start screen, or when a `?goto=` names a summit or a landform, which waits for it as before; so does a pick of one of those. Its result is stored with the world, and later visits take it from there. Until it has run the list shows the global grid's landforms, some of which the drawn ground does not have. `worldPlaces` starts it in one place, `onTiles()`.
+- **Nothing after the opening asks for an exact kernel either.** A town laid out in wards near water asked the exact kernel for the drawn shore when a player came near, which compiled it again after the opening. The shores of all such towns (554 for seed 7) are now read while a world is built and stored with it, as one bit a sample and the heights along the shoreline (`settlements/storedShore.ts`), 7.4 MB for seed 7; the plans get the same answers. A phone still asks when it comes to it.
+- **The checks of the roads and edits** run for every new world. A stored world that passed them all with the same version of the checks (`CHECKS_VERSION`, `open/storedParts.ts`: raise it when a check changes) is not checked again; its report is shown as an earlier visit's. One that failed any is checked again at each visit. `?checks=1` runs them.
+- **The cache says what it does.** Before a build one line tells what was looked for and what the seed has stored ("No stored world 1983 for generator 45, history nornir-9: generating it; stored of this seed: generator 43, history nornir-8"). After it stand "World stored, N MB", a line when the write takes over 15 s and is no longer waited for, and one when the browser refuses to keep the storage (`navigator.storage.persist()`, asked after the first new world of a visit; Firefox may show a question).
+- **Worlds of older versions are deleted** once the new one is stored: the same seed, parameters and grids under an older generator or an older history, with their trails, links, ground, roads and sights. They are told by making their keys again, not by reading 100 MB each. Saves, other grids and parameters, `?history=0` and a newer build's worlds stay. A world of an older version with other grids or parameters is not recognized and stays too.
+- **The log** names each large kernel with its own time, so that the next one tells which of them took 25 s, and has a line for the stream workers.
+
+**The same worlds.** `tools/worldBytes.preview.ts` finds every part of seeds 7 and 1983 at full size the same as before the package (seed 2024 was not built again in this round), and seed 1983 on a small grid too; opened again from the cache each equals its fresh build in every part and compiles no exact kernel, with `?bigForms=1` too. A first version of the loops moved some heights by half a millimeter on the software driver and the roads with them (the tiles' kernel is not exact, and a compiler rewrites its sums by the text round them); two of them went back. The branch held that version between `b38d852c` and `2f4bb8ed`. The exact kernels' fingerprints hold (`tests/gpu/exact*`, 69 tests with the tile synthesizer's).
+
+**Measured** on four cores with a software GPU, beside other work (load 15 to 19), so the times scatter; the counts do not.
+
+| What                                                                       | Before                               | After                                         |
+| -------------------------------------------------------------------------- | ------------------------------------ | --------------------------------------------- |
+| Second start from the cache, seed 1983 on a small grid (`GRES=128`)        | its ground read again                | 6.2 s, 0 tiles of bare ground                 |
+| The same with `?bigForms=1`                                                | roads, terraces and forms made again | 7.2 s (first start 754 s)                     |
+| Second start at full size, seed 7 twice and seed 1983                      | its ground read again                | 10.9, 15.4 and 13.8 s, 0 tiles of bare ground |
+| Bare ground read by a stored world                                         | 320 tiles (G14's log)                | none                                          |
+| Large exact kernels compiled by a stored world                             | 2, and 3 with big forms              | none                                          |
+| Fourteen main roads routed again from their recorded ground, two runs each | 3.7 and 3.9 s                        | 1.3 and 1.9 s                                 |
+| Streams' JavaScript on the main thread, a tile                             | 15 to 16 ms                          | none; 10 to 16 ms in a stream worker          |
+| Until the software driver has drawn a first tile, compilation included     | 20.6 s                               | 7.7 s                                         |
+| Peak memory of the process, seed 7                                         | 3,165 MiB                            | 4,238 MiB, the second start included          |
+
+The software GPU takes nearly all of a new world's time here: the roads of seed 7 took 291 s against 353 s before this package, on a machine that was somewhat busier (erosion, which did not change, 215 s against 184 s).
+
+**Estimate for the G14** (inferred; no figure is from a real GPU). The baseline is its log of a fresh seed 1983 with history on `main`, without any of this package: 280.9 s.
+
+| Stage                                        | The log     | Expected                                                                                  |
+| -------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------- |
+| Settlements ashore                           | 43.9 s      | 5 to 15 s                                                                                 |
+| Named peaks on the tiles                     | 39.6 s      | 0 to 3 s                                                                                  |
+| Drawn ground, water plan, tiles' kernel      | 37.1 s      | 5 to 20 s                                                                                 |
+| Terraces                                     | 30.5 s      | about 8 s                                                                                 |
+| Roads                                        | 60.6 s      | 25 to 35 s                                                                                |
+| Checks of the edits                          | 8.9 s       | 0                                                                                         |
+| Terrain, history, seams, scenes and the rest | about 60 s  | about 50 s                                                                                |
+| **A new world**                              | **280.9 s** | **about 90 to 130 s**                                                                     |
+| **A stored world**                           | **100.5 s** | **13 to 16 s** from its second load on, or the tiles' kernel's own time if that is longer |
+| **A stored world with big forms**            | **150.3 s** | the same, from its second start on                                                        |
+
+Of the roads' time 48.6 s went to data tiles, nearly all JavaScript on one thread, now on three; the 320 s of routing over eight workers (40 s each) should about halve.
+
+**Rules for a stored world** (Niklas, 2026-12-29; they hold for this package and for every later one that touches the opening).
+
+1. The landmarks' check is stored with the world and runs only when the places list opens or a `?goto=` names a summit or a landform.
+2. **Sign-off condition: a stored world opens in at most 25 s on the G14.** The aim is under 20 s. It has not been measured yet; the table below is an estimate.
+3. The checks of a build are skipped for a stored world that passed them with the same version of the checks.
+
+**The acceptance test** (`tests/gpu/storedWorld.test.ts`) opens a small world with roads, terraces and towns by the sea twice, as the app does, the second time with a device context of its own. The second opening fails the test if the timing report has a stage that is not on the test's list of what every opening does, if a large exact kernel is asked for, if a tile or any bare ground is read, or if anything is written, up to the checks' and the places' results. It compares work and never seconds, so it holds on slow machines; a package that forgets to store what it plans fails it. It needs a GPU or the software driver, so CI skips it: run it before handing over a package that touches the opening. It passes, in 17 minutes on the software driver; its world has two main roads and no tunnel, so stored seams are covered by the seed 7 check below and not by the test.
+
+**What is left of the G14's load from the store** (100.5 s, seed 1983 with history, `main` without this package; the right column is inferred from it).
+
+| Row                                              | The log     | Left                      | Why                                                                                                                         |
+| ------------------------------------------------ | ----------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Terraces (data tiles and plan)                   | 43.5 s      | 0                         | their flights are stored                                                                                                    |
+| Drawn ground, water plan, tiles' kernel          | 35.5 s      | 1 to 3 s                  | both are stored and opened in a worker; no exact kernel. If the tiles' kernel is not ready yet, the wait for it stands here |
+| Checks                                           | 8.8 s       | 0                         | their report is stored                                                                                                      |
+| Scenes                                           | 6.2 s       | 6.2 s                     | not touched: terrain 4.0, roads 1.0                                                                                         |
+| Edits: the stack's assembly                      | 2.1 s       | 2.1 s                     | not touched                                                                                                                 |
+| Restore the global maps                          | 1.5 s       | 1.5 s                     | not touched                                                                                                                 |
+| Links of an earlier visit                        | 0.9 s       | 0 once all paths are laid | the links go into the world's record then                                                                                   |
+| World cache read                                 | 0.6 s       | about 0.7 s               | the ground, 54 MB, is read beside it                                                                                        |
+| Hand-offs, trails' pairs, coarse world, the rest | 1.4 s       | 1.4 s                     | not touched                                                                                                                 |
+| **Until the world is open**                      | **100.5 s** | **about 13 to 16 s**      |                                                                                                                             |
+| After it: the places' check                      | 59.7 s      | 0                         | runs once, when the places are looked at                                                                                    |
+
+**What stands in the way of less than 20 s** is the tiles' kernel alone. It is the one large kernel a stored world needs, its time on Direct3D is not known by itself, and it starts as the page opens. Chrome may have it from the last visit. If it took the full 25 s of the log's slowest kernel, the opening would take that long. After it come the terrain's scene (4 s) and the edits (2 s).
+
+**The first load of a world that today's `main` stored** makes what it lacks: both exact kernels compile once more (25 s or more, side by side), the ground and the plan are read, the towns' shores (1 to 2 s), the terraces with their streams in workers (10 to 15 s in place of 43.5), and after the opening the checks. Expect 50 to 70 s. All of it is written then, and the next load is the quick one.
+
+**Checked with a stored world, seed 7 at full size** (software GPU, without a history, no scenes drawn). A world stored without its shores, sights and checks made them at its first opening. The shores took 233 s here for 677 tiles, nearly all of it the software GPU's; a real GPU made 320 such tiles in 0.4 s (the G14's log), so 1 to 3 s are expected there. The second opening took 12.9 s. In it, and in the minute after it, no large exact kernel was compiled, no bare ground read and no check run; what was compiled were four small ones of the global maps, 1,500 to 3,100 characters each. At 86,000 points round 40 of the towns the stored shore and the kernel's agreed on land or water every time. All 6 checks pass on it.
+
+**Not verified.** No browser and no real GPU ran this. Direct3D's compile time is unknown: no Direct3D compiler was available, and the laid-out text and the software driver's compile time are stand-ins. Some of the loops may be unrolled again by it. What the loops cost at run time was not measured by itself. The stream workers' memory in a browser and the cache's room on an iPhone were not measured.
+
+**To time it (Niklas).** On the G14: (1) open seed 1983 with `?bigForms=1` twice, and send _Build timings_ of both; the second should say "0 tiles" of bare ground and no _Roads_ phase. (2) The same without the switch. (3) With `?dev`, _Clear world cache_, then type seed 2024 and generate; send it whole, the _Ground kernels_ and _Stream workers_ lines above all.
+
+**Open questions.**
+
+1. **Twelve routing workers (D-085).** The main thread no longer holds the roads up, so the pool may now be the limit. Recommendation: try `?alignWorkers=12` on a new world, and raise the limit if it saves 5 s or more.
+2. **Opening before the tiles' kernel is ready.** A stored world's floor is now that one kernel. The map could be shown meanwhile and only _Walk here_ wait. Recommendation: decide by the log; worth a package only if the kernel takes over 5 s on a second visit.
+3. **Room before saving.** Old versions go only after the new world is stored, so a full disk may refuse the new one while they lie there. Recommendation: on such a refusal delete them first and write again.
+4. **When the bare ground's kernels start.** Touching the seed's field is a sure sign of a new world, but gives them only the seconds it takes to type. Starting them whenever the page idles would cost every visitor of a stored world their compilation and its memory. Recommendation: leave it at the field.
+
 ### WP-2.191 The tracks on the ground
 
 World track, after WP-2.174b (P-067, D-1220). The 13,704 tracks of seed 1983 link hamlets and small villages to the roads but are only straight lines in the graph. They join WP-2.174b's queue as a class of their own and are drawn as two worn ruts that follow the ground without cutting it, with fords, footbridges and a way into the settlement. The map draws the laid line in place of the dash. WP-2.5 keeps the rest of the zone tier.
@@ -3379,6 +3545,95 @@ It also joins the grown villages to their paths (D-1063): a lane leads to each t
 **How to check it.** Open the site, seed 1983, and press L: the places of WP-2.191a are at the top. In each, look at the ruts' edges (soft, no line) and at the middle (grass). Walk along the track into the hamlet. Rise to 30 m and to 250 m over it: the ruts should merge into one line that does not flicker. On the map, a laid track is an unbroken thin line. On the iPhone, press "Walk here" in dense country and watch how long the cover stays, then ride for ten minutes and feel whether the phone gets warm or a frame stalls when tracks arrive.
 
 **Frames** (seed 1983, 960 × 512, software Vulkan; in the session's scratch folder, not committed): the track to Stukost, farmland with a gate, forest, a slope, a ford, two footbridges, from 30 m and from 250 m, and the map. Before frames from the same camera exist for the farmland gate, the forest, the slope, 30 m up and the map. The one on the slope shows only the inside of a tree's crown, because trees stand there where the track now keeps them off.
+
+**Follow-up after the G14 test** (Niklas, 2026-12-28/29: "like walking through jelly and the ground is not stable", 3.5 minutes on seed 2024; it also answers WP-2.174b's cover). The aim: when the cover goes, the ground under and round the walker is final.
+
+**The cause.** `tools/walkHere.preview.ts` replays "Walk here" headless, with the paths, the plans, the checks and the scenes running, and counts tiles, slots and changes near the walker. No terrain mesh near the walker was built twice. The ground arrived late, level by level, and each new level morphed in under the player's feet. Five things held it back:
+
+- **The settlements' input.** While a settlement waited for its ground, `CityLayer` worked out its input again on every frame, and for the map's towns every 50 to 400 ms. Each time it walked over every road point of the planet. In the profile of 450 frames at Stukost this took 73 of about 180 s of the main thread.
+- **The clearings.** Trees and the canopy's lanes asked `isClear` of all the clearings in a 12 km tile, thousands of them, for each tree and vertex.
+- **A settlement's ground.** Taking it in threw away all trees, all ground cover and all obstacle records, wherever they stood, and they were built again one source a frame.
+- **The tiles' turn.** Paths laid behind the walk made 38% to 57% of the tiles in two runs at Stukost, and the check of the landforms' viewpoints ran beside them. The checks built their streams on the main thread, about 30 ms a tile.
+- **The cover.** It waited for the paths alone, at most 20 s, and the body was put down after 12 s on whatever ground was there. This is the likely source of the 17.5 m lift.
+
+The walk itself takes at most eight steps a frame, so long frames slow the player down. That is likely part of the "jelly".
+
+**The fix.** One input per settlement, from the roads near it (`roadsNear.ts`); clearings looked up in cells of 380 m; only the trees, the cover and the obstacles that new ground reaches are built again, and an obstacle's old record stands until the new one is there. While ground within 300 m of the eye is missing, no path nobody waits for makes a tile, the viewpoints' checks and the far towns' plans rest, and the terrain comes first in the build budget. The cover now stays until the ground within 300 m is final, the settlements there have their ground in and the obstacles round the body are known, at most 45 s. While it is on, the view builds with six times its budget, the nearest tiles first, and its morphs end at once. Without the finest ground a body is not put down before a minute is over.
+
+**Before and after** (seed 1983, software Vulkan, a stored world with its roads alone, clicked at once). Counts carry over to a real GPU and times do not; frames do roughly, since the build budget is in milliseconds and a faster CPU does more in each frame. "Changes after the cover" are the frames in which a tile drawn within 300 m was exchanged or morphed.
+
+|                                                 | Stukost before | after | Weikberdby before | after |
+| ----------------------------------------------- | -------------- | ----- | ----------------- | ----- |
+| The cover goes at frame                         | 59             | 98    | 100               | 58    |
+| The obstacles round the body are there for good | not in 500     | 97    | 316               | 14    |
+| Last change drawn within 300 m, frame           | 421            | 69    | 494               | 53    |
+| Changes after the cover, frames                 | 70             | 0     | 63                | 0     |
+| All obstacles forgotten, times                  | 3              | 1     | 2                 | 0     |
+| Tiles made for the terrain                      | 342            | 364   | 186               | 193   |
+| Tiles made for the paths                        | 247            | 189   | 174               | 82    |
+
+At Stukost the cover stays 39 frames longer than before: that is the price of ground that is final when it goes. Seven terrain meshes near Stukost are built twice under the cover, for the canopy over new paths, and two at Weikberdby for a settlement's ground.
+
+**Not verified.** The app itself, the G14 and the iPhone: how many seconds the cover takes there, and how the walk feels. The slow frames of this machine make its seconds useless for that. Seed 2024 was not replayed. The ground still morphs as the walker moves on, by D-574, and roads and pads show it most; that shiver is its own package. In the replay the walker stands still, so it says nothing about how strong that part feels.
+
+**How to check it.** Seed 2024, the review place "the ground after Walk here" (L): open the map there and press "Walk here". Look at how long the cover stays, whether anything on the ground changes after it, and whether the walk runs at full speed from the first step. The console must not say "The ground here is not final yet" or "[trouble] lift". Then the same at Stukost, seed 1983.
+
+**Open questions.**
+
+1. **The cover's limit.** It ends after 45 s even where the ground is not final. Recommendation: keep 45 s until the G14 shows how long it takes, then lower it.
+2. **The far trees.** Beyond some 300 m they still come in after the cover, as before. Recommendation: leave them out of the wait.
+3. **The checks' tiles in the build.** The 32 ms a data tile of the terraces took on the G14 is close to the 30 to 34 ms measured here for streams on the main thread, so it is probably not the GPU. Recommendation: WP-2.175 looks at it first.
+
+**The GPU after the opening** (Niklas, 2026-12-29, the G14: a ground kernel of 25.0 s, "The ground was not ready after 12 s", paths not laid in 20 s, a character creator that stayed dark gray). The aim: once a world is open, nothing holds the browser's GPU process for seconds. While it is held, nothing of the page is drawn or started.
+
+**The cause, found in the code.**
+
+- **Compiled twice.** `openWorld` let the exact kernels go when the world was made. The towns by the water ask for the exact kernel of level 6 right after the opening (`freeboard`), so it was compiled again, or, in a stored world without big forms, for the first time.
+- **Compiled late.** The kernel of the fine tiles was asked for only when the terrain was shown, because its text named the lengths of the world's own tables.
+- **Compiled by a synchronous call,** which holds the GPU process until it is done: the pages', the pages' summary's and the coarse mesh's kernels, the big forms' (again after the opening), the terrain shadows' 15, and in a fresh build the erosion's, the masks' and the global detail's.
+
+**Inferred, not measured:** how long Direct3D takes for each of them, and that this is what Niklas saw. There is no Direct3D compiler here.
+
+**The fix.** The terrain's kernels compile beside the build (`TerrainRenderer.warm`), behind the build's own and three at a time; the fine tiles' text no longer names anything of the one world. The exact kernels stay on a computer; a phone lets them go and compiles in turn, as before. Every kernel of the engine's own is now asked for asynchronously on the app's way, and no tile is made on the GPU before its kernels are there. The terrain shadows compile beside the page and come in when they are ready. Under the cover a body waits for its ground and its obstacles as long as the cover does, not 12 s. The creator says "The character is being drawn …" until the GPU has finished a frame with the figure.
+
+**Before and after** (`tools/walkHere.preview.ts` with `KERNELS=1`, seed 1983 from the cache without big forms, nothing drawn, software Vulkan). Counts carry over to a real GPU; the times do not, and the machine was shared.
+
+|                                            | Before                                    | After              |
+| ------------------------------------------ | ----------------------------------------- | ------------------ |
+| Synchronous pipelines before the opening   | 7                                         | 0                  |
+| Synchronous pipelines after it             | 25 (5.4 s)                                | 11 (1.6 s)         |
+| The fine tiles' kernel is ready            | 31 s after it is asked for, at the scenes | before the opening |
+| The exact kernel of level 6                | after the opening                         | before the opening |
+| Drawn changes after the cover, both places | 0                                         | 0                  |
+
+What is still synchronous belongs to three.js: small kernels for the grass, the cover's roots, the clouds and the sky, and every pipeline that draws. **These are not solved.** With the views drawn (`DRAW=1`), 58 pipelines were made synchronously after the opening at the two places, 14.2 s in all, three of them over 1 s: the bloom's first pass 4.9 s, the ground 2.5 s and one unnamed material 1.1 s. Under Direct3D they may take several times as long, and they are the next suspects if the G14 still stalls. `compileAsync` during the scenes was left out: no terrain mesh exists by then, a pipeline hangs on the targets it is drawn into, and three skips what is not ready, which a shadow map or a pass drawn once does not survive.
+
+**The watch.** After the opening the console has one `[gpu]` line whenever a pipeline took over 1 s, with its name and "sync" (nothing was drawn meanwhile) or "async" (beside the page), and whenever the GPU did not answer for over 1 s, which tells a held process from a GPU at work and from a busy page. After two minutes comes a summary, which the debug panel's _Build timings_ hold too.
+
+**Not verified.** The G14 and any Direct3D machine. The build asks for more kernels at once now; whether that makes the build slower there is open.
+
+**How to check it.** Open seed 1983 with `?bigForms=1` from the cache, press "Walk here", wait two minutes and send every line that starts with `[gpu]`. If the diagnosis is right there is no sync kernel over 1 s and no "the GPU process was held" for several seconds. If a "drawing pipeline" is named with seconds, three's own pipelines are next (recommendation: warm the ground's and the bloom's under the cover, as a step of its own). Then open the character creator from the world: its text must stay until the figure is there.
+
+**The character creator that does not load** (Niklas, 2026-12-29, twice on `main`: the status goes away and the preview stays dark gray, while the choices work; alone, by `?creator`, it works).
+
+- **The cause, found and reproduced.** Not the stalls. three.js puts every renderer's finished picture onto its canvas with one camera that all renderers of a page share. The engine's renderer has a reversed depth buffer and turns that camera round at its first frame; nothing turns it back. The creator's renderer had none, so from the world's first frame on its last step drew nothing: the figure was drawn, but its canvas stayed empty, with no error, and the page's dark gray showed through. Alone, or opened before the world is drawn, the creator works, which is why `?creator` did.
+- **The fix.** The creator's renderer asks for a reversed depth buffer too (`creatorStage.ts`). A device of its own was tried and does not help: the camera is the page's, not the device's.
+- **Measured** (Chromium over software Vulkan, seed 1983 at 512², the start screen's own button over the opened world). Before, every pixel of the creator's canvas was transparent, on `main` and with this section's other fixes. After, the figure is there, first picture after 3.9 s, of which the GPU 2.9 s. `tests/gpu/secondRenderer.test.ts` holds it with two bare renderers.
+- **The stalls are a second, smaller part.** On `main` the text went away 1.4 s after the click and the first frame was only begun at 4.5 s. The creator still makes its own pipelines by synchronous calls at its first frame (the figure's took 3.6 s here once), and they wait for a synchronous one before them; the kernels compiled beside the page no longer hold them up. While the creator is open the engine now rests whole (`Engine.resting`): no path is laid and no tile made for the places.
+- **What it says.** The text stays until the GPU has finished a frame with the figure. The console then has one line, "The character creator: first picture after …", with the time for the set-up, the files and the GPU. After 20 s without a picture the page says in plain words what it waits for, and the console too. A lost GPU and a failed frame are said on the page. None of these would have told of the empty canvas.
+- **Not verified:** the G14. That its gray is this one is inferred from the same code, the same way in and the same look.
+- **How to check it.** Open the world, then the creator with the start screen's button or C: the figure must be there after the text goes away. Send the console's line. WP-2.227 will put the creator before the world.
+
+**After a flight** (Niklas, 2026-12-29, on `main`: the ground goes up and down for long, and the larger tufts and the rocks come and go).
+
+- **Tufts, rocks and trees, found in the code.** On `main` every settlement plan that arrives within 15 km drops all trees, tufts and rocks, and so does every dust color found for a settlement; both come one after another. The branch dropped only what lay on the plan's own ground or beside a new path, but still at once, with bare ground until the new ones were placed, and the dust still dropped every tuft and rock. With the near trees gone the forest's far shell also came up to the eye. Hedges and field walls were all dropped with every settlement's ground.
+- **The fix.** All of them now stand as they are until their new ones are placed, part by part and nearest first, and only what the change reaches is placed anew. The obstacle records follow as before.
+- **The ground, measured** (`tools/walkHere.preview.ts` with `FLY=12`: 12 km at 600 m/s to two villages, software Vulkan, a shared machine). The settlements' ground came in before the arrival. After it, near the eye, no height changed, and at one village tiles were built again once, 4 s after the arrival. Finer or coarser tiles came in 10 and 9 frames, the last 15.7 and 25.9 s after the arrival. The rest of the movement is their morph.
+- **The vanishing, not reproduced.** The branch before this fix lost no tree and no tuft on the same two flights either (0 frames, before and after), so these flights do not show the fix at work. The unit tests do (`tests/walkTakeover.test.ts`); `main` itself was not flown.
+- **Who goes first.** A flight has no cover, yet the paths ahead of it were laid as if there were one, and their tiles competed with the ground under the eye. They now wait while ground near the eye is missing, and are asked for round the eye's new place every 20 s.
+- **The places' check** (59.7 s on `main`) asks for no kernel of its own: it makes its tiles with the kernel that draws the ground, never an exact one. On `main` it went to the GPU at once and shared its queue with the kernels being compiled and the ground being made; that this is the 59.7 s is inferred. Since WP-2.175 it runs only when the places are asked for, and a stored world takes an earlier visit's result. What is left of the order made here: its tiles wait while ground near the eye is missing.
+- **Not solved:** the slow rise of a finer level into place is the morph of D-574, the next package. It is what is left of the ground's movement here.
+- **How to check it.** Fly a few kilometers to a village with the free camera and stand still. Tufts, rocks, trees and hedges may change once near a village or a new path, and never vanish first.
 
 ### WP-2.192 The path cell
 

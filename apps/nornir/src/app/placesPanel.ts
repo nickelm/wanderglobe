@@ -22,13 +22,19 @@ export class PlaceList {
   /** Whether the filter was set by hand, which `prefer` then leaves alone. */
   private filtered = false;
 
-  /** `prefer`: the kind the list opens on, where the world has any. */
+  /**
+   * `prefer`: the kind the list opens on, where the world has any. `onOpen`: someone is about to use
+   * the list (the pointer or the focus comes to it).
+   */
   constructor(
     private readonly onPick: (p: Place) => void,
     private readonly prefer: PlaceFilter = 'all',
+    onOpen: () => void = () => {},
   ) {
     const el = (this.el = document.createElement('div'));
     el.className = 'wg-place-list';
+    el.addEventListener('pointerenter', onOpen);
+    el.addEventListener('focusin', onOpen);
     this.filter = document.createElement('select');
     this.filter.className = 'wg-place-filter';
     this.filter.addEventListener('change', () => {
@@ -125,6 +131,8 @@ export class PlaceList {
 }
 
 export interface PlacesPanelEvents {
+  /** The list has come into view. */
+  open(): void;
   /** Jump the free camera to a place. */
   pick(p: Place): void;
   /** Jump to the place of a kind nearest the camera, or the next of it. */
@@ -141,7 +149,11 @@ export class PlacesPanel {
    * `touch`: opened by the touch menu's button (`touchMenu.ts`); it opens on the review places,
    * and a pick closes it, since on a phone it covers the view.
    */
-  constructor(events: PlacesPanelEvents, touch = false, parent: HTMLElement = document.body) {
+  constructor(
+    private readonly events: PlacesPanelEvents,
+    touch = false,
+    parent: HTMLElement = document.body,
+  ) {
     const el = (this.el = document.createElement('div'));
     el.className = 'wg-panel wg-places';
     el.hidden = true;
@@ -188,6 +200,7 @@ export class PlacesPanel {
 
   toggle(): void {
     this.el.hidden = !this.el.hidden;
+    if (!this.el.hidden) this.events.open();
   }
 
   setPlaces(places: readonly Place[], elsewhere: () => [number, boolean, string]): void {

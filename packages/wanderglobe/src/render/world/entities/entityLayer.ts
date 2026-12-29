@@ -136,7 +136,8 @@ class LayerEntity implements Entity {
 
   refresh(): void {
     this.object.traverse((o) => {
-      if (!(o as Mesh).isMesh) return;
+      // Its part under water is the water's to draw.
+      if (!(o as Mesh).isMesh || o.userData.under) return;
       o.frustumCulled = false;
       if (this.casts) castShadows(o, this.kind);
       else o.castShadow = false;
@@ -257,6 +258,15 @@ export class EntityLayer {
   /** Hands `light` each drawn entity's `IndoorLight` (`TunnelLayer.lightFigure` sets them). */
   eachLight(light: (l: IndoorLight) => void): void {
     for (const e of this.entities) if (e.light && e.visible) light(e.light);
+  }
+
+  /** Hands `f` each placed entity whose feet are nearer to `eye` than `range` (m). */
+  eachNear(
+    eye: Readonly<Vec3d>,
+    range: number,
+    f: (e: { object: Object3D; feet: Readonly<Vec3d>; up: Readonly<Vec3d> }) => void,
+  ): void {
+    for (const e of this.entities) if (e.placed && e.feet.distanceTo(eye) < range) f(e);
   }
 
   /** Takes every entity out. */

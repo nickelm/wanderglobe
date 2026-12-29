@@ -15,7 +15,8 @@
  *     of three or more; that the seams lie on the drawn surface within 1 cm is the trace's own
  *     bound, measured by `tools/seams.preview.ts`.
  * - **The edits' checks** (`editsChecks`): they read the one height function's edits, built on
- *   the main thread, so they run there:
+ *   the main thread, so they run there, a few milliseconds at a time once the world is shown
+ *   (`editsChecksBeside`, WP-2.175):
  *   - _channels_: no raise inside a protected channel (`channelRaises`, over the global grid),
  *     sampled every `channelStep` m (the stack's protection, applied last, holds it by
  *     construction; the tools check every 2 m);
@@ -44,7 +45,7 @@ import { alignedPoint } from './alignments';
 import type { Alignments } from './alignments';
 import { bermBalance } from './berms';
 import type { BermEdit } from './berms';
-import { channelRaises, GRADE_SLACK, gradeHistograms } from './editChecks';
+import { channelRaiseSteps, GRADE_SLACK, gradeHistograms } from './editChecks';
 import { onGround } from './link';
 import { crownHeight, tunnelRecords } from './tunnels';
 
@@ -90,6 +91,19 @@ const timed = (fn: () => Omit<CheckRow, 'ms'>): CheckRow => {
   const row = fn();
   return { ...row, ms: performance.now() - t0 };
 };
+
+/** `timed` for a check in steps: what the steps themselves take. */
+function* timedSteps(fn: () => Generator<void, Omit<CheckRow, 'ms'>>): Generator<void, CheckRow> {
+  const steps = fn();
+  let ms = 0;
+  for (;;) {
+    const t0 = performance.now();
+    const { done, value } = steps.next();
+    ms += performance.now() - t0;
+    if (done) return { ...value, ms };
+    yield;
+  }
+}
 
 const km = (m: number) => (m / 1000).toFixed(1);
 
@@ -212,12 +226,43 @@ export interface EditsChecksInput {
 
 /** The channels, the bores' cover, layer 0 and the berms, from the edits (main thread). */
 export function editsChecks(input: EditsChecksInput): CheckRow[] {
+  const steps = editsCheckSteps(input);
+  for (;;) {
+    const { done, value } = steps.next();
+    if (done) return value;
+  }
+}
+
+/**
+ * `editsChecks` beside a page that is in use: at most `EDITS_CHECKS_SLICE` ms at a time, with a
+ * pause as long as a frame between. Null once `stop` turns true.
+ */
+export async function editsChecksBeside(
+  input: EditsChecksInput,
+  stop: () => boolean,
+): Promise<CheckRow[] | null> {
+  const steps = editsCheckSteps(input);
+  while (!stop()) {
+    const t0 = performance.now();
+    while (performance.now() - t0 < EDITS_CHECKS_SLICE) {
+      const { done, value } = steps.next();
+      if (done) return value;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 16));
+  }
+  return null;
+}
+
+/** The longest `editsChecksBeside` holds the thread (ms), but for one step. */
+const EDITS_CHECKS_SLICE = 4;
+
+function* editsCheckSteps(input: EditsChecksInput): Generator<void, CheckRow[]> {
   const { alignments: al, edits } = input;
   const R = edits.radius;
   const rows: CheckRow[] = [];
   rows.push(
-    timed(() => {
-      const c = channelRaises(
+    yield* timedSteps(function* () {
+      const c = yield* channelRaiseSteps(
         edits,
         input.channels,
         input.base,
@@ -234,6 +279,7 @@ export function editsChecks(input: EditsChecksInput): CheckRow[] {
       };
     }),
   );
+  yield;
   rows.push(
     timed(() => {
       const d = new Vec3d();
@@ -262,6 +308,7 @@ export function editsChecks(input: EditsChecksInput): CheckRow[] {
       };
     }),
   );
+  yield;
   rows.push(
     timed(() => {
       const r = layerZeroCheck(input.deform);

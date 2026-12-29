@@ -61,7 +61,7 @@ import { planSettlement } from '../src/world/settlements/plan';
 import { Style, Tier } from '../src/world/settlements/types';
 import { pavedFloor } from '../src/render/world/infra/tunnelKit';
 import { pavedKerb } from '../src/world/structures/paving';
-import { BLOCK_LEVEL } from '../src/world/obstacles/field';
+import { BLOCK_LEVEL, inBlock } from '../src/world/obstacles/field';
 import { box, topAt } from '../src/world/obstacles/solid';
 import type { PlanPoint } from '../src/world/obstacles/solid';
 import { FORD, placeBridge } from '../src/world/structures/bridges';
@@ -930,5 +930,46 @@ describe('the field’s upkeep', () => {
     let n = 0;
     f.forEachNear(body.spot, 50, () => n++);
     expect(n).toBe(0);
+  });
+
+  it('keeps what stands where the ground changed until it is built again', () => {
+    let height = 1;
+    let built = 0;
+    const f = new ObstacleField({
+      radius: R,
+      sources: [
+        {
+          version: () => 'the same',
+          build(b, put) {
+            built++;
+            if (inBlock(b)(CENTER)) put(round('tree', 'block', CENTER, 0.5, 0, height));
+            return true;
+          },
+        },
+      ],
+    });
+    const body = { spot: at(0, 0) };
+    f.follow(body);
+    f.settle();
+    const all = built;
+    const tops: number[] = [];
+    const look = () => {
+      tops.length = 0;
+      f.forEachNear(body.spot, 5, (s) => tops.push(s.top));
+      return tops[0];
+    };
+    expect(look()).toBe(1);
+    height = 2;
+    f.renew(() => false);
+    for (let i = 0; i < 40; i++) f.update();
+    expect(built).toBe(all);
+    f.renew((b) => inBlock(b)(CENTER));
+    expect(f.ready(body.spot)).toBe(false);
+    expect(look()).toBe(1);
+    for (let i = 0; i < 40; i++) f.update();
+    expect(built).toBeLessThan(all + 9);
+    expect(built).toBeGreaterThan(all);
+    expect(f.ready(body.spot)).toBe(true);
+    expect(look()).toBe(2);
   });
 });

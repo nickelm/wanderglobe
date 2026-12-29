@@ -3,13 +3,14 @@
  * cell, and how strong the sea's waves run there.
  *
  * - **Distance** (`shoreFields`, in the sheet's worker). The cells know the shore only 12 cells off,
- *   18 m near the eye, and the waves roll in from 100 m. So it is measured again on a lattice of its
+ *   18 m near the eye, and the waves roll in from 235 m. So it is measured again on a lattice of its
  *   own, 12 m wide and the same for tiles of every level, from the terrain's data: once for the sea
  *   at low water, at its mean and at high water. Between the three the tide moves it evenly, so the
  *   waves come in with the tide's own shoreline.
  * - **Strength** (`WaveReach`, on the thread that knows the coast). As `Coast.waveHeight`, from the
  *   open water in every direction, but in steps that begin small, so that a bay a few hundred meters
- *   wide shelters its shore.
+ *   wide shelters its shore. Round harbors and villages on piles (`Haven`) the water is calm: their
+ *   decks lie a meter or two over the highest tide, and their boats ride the tide alone.
  */
 import { CUBE_FACES } from '../../../../core/coords';
 import type { TileKey } from '../../../../core/tiles';
@@ -21,7 +22,7 @@ export const SHORE_FIELD = {
   level: 9,
   cells: 128,
   /** The distance is known this many steps from the shore, and held there. */
-  reach: 10,
+  reach: 20,
   /** The coarsest tiles that have waves; from farther they are smaller than a pixel. */
   coarsest: 9,
 };
@@ -178,7 +179,17 @@ export const WAVE_REACH = {
   shore: 500,
   /** Waves (m) per root of the meters of open water, over all directions: `Coast.waveHeight`'s. */
   height: 0.0085,
+  /** Most of the corners' steps along a tile's edge that it is told. */
+  most: 4,
+  /** Round a haven the waves come back over so many meters, from past the corners that tell it. */
+  lee: 1000,
 };
+
+/** Water kept calm: a harbor's or a pile village's, `radius` m round a direction. */
+export interface Haven {
+  point: Readonly<Vec3d>;
+  radius: number;
+}
 
 /** What the strength is read from: the sea's floor and the ground, as the coast knows them. */
 export interface SeaGround {
@@ -193,7 +204,26 @@ export class WaveReach {
   constructor(
     private readonly coast: SeaGround,
     private readonly radius: number,
+    private readonly havens: readonly Haven[] = [],
   ) {}
+
+  /**
+   * The share of the waves that gets to `d`: none within a haven, nor at the corners between which
+   * its rim lies, and all of them `WAVE_REACH.lee` m farther out.
+   */
+  openTo(d: Readonly<Vec3d>): number {
+    const w = WAVE_REACH;
+    const apart = ((Math.PI / 2) * this.radius * Math.SQRT2) / 2 ** w.level;
+    let open = 1;
+    for (const { point, radius } of this.havens) {
+      const from = radius + apart;
+      const chord = Math.sqrt(Math.max(0, 2 - 2 * point.dot(d))) * this.radius;
+      if (chord >= from + w.lee) continue;
+      const t = Math.max(0, (chord - from) / w.lee);
+      open = Math.min(open, t * t * (3 - 2 * t));
+    }
+    return open;
+  }
 
   /** The waves an ordinary storm sends to `d` (m), none where no sea is near. */
   heightOf(d: Readonly<Vec3d>): number {
@@ -234,18 +264,21 @@ export class WaveReach {
       const f = CUBE_FACES[face]!;
       const tan = (g: number) => Math.tan((Math.PI / 4) * ((2 * g) / n - 1));
       const d = new Vec3d().copy(f.normal).addScaled(f.uAxis, tan(x)).addScaled(f.vAxis, tan(y));
-      this.kept.set(id, (h = this.heightOf(d.normalize())));
+      const open = this.openTo(d.normalize());
+      this.kept.set(id, (h = open > 0 ? open * this.heightOf(d) : 0));
     }
     return h;
   }
 
   /**
-   * The strength at the corners of a tile (m), (0, 0), (1, 0), (0, 1) and (1, 1) in (u, v); between
-   * them it is even. A tile finer than the corners takes its part of the coarser one's.
+   * The strength (m) at the corners that lie in a tile, row by row along u, and at least at its own
+   * four; between them it is even. A tile finer than the corners takes its part of the coarser
+   * one's, and one with more than `WAVE_REACH.most` steps to its edge takes so many of them.
    */
   tile(k: TileKey): Float32Array {
     const finer = Math.max(0, k.level - WAVE_REACH.level);
-    const wide = 2 ** Math.max(0, WAVE_REACH.level - k.level);
+    const steps = Math.min(WAVE_REACH.most, 2 ** Math.max(0, WAVE_REACH.level - k.level));
+    const wide = 2 ** Math.max(0, WAVE_REACH.level - k.level) / steps;
     const n = 2 ** finer;
     const at = (x: number, y: number) => {
       const [a, b] = [Math.floor(x / n), Math.floor(y / n)];
@@ -258,6 +291,9 @@ export class WaveReach {
       const hi = u > 0 ? read(a, b + 1) * (1 - u) + read(a + 1, b + 1) * u : read(a, b + 1);
       return lo * (1 - v) + hi * v;
     };
-    return Float32Array.of(at(k.x, k.y), at(k.x + 1, k.y), at(k.x, k.y + 1), at(k.x + 1, k.y + 1));
+    const out = new Float32Array((steps + 1) ** 2);
+    for (let j = 0, q = 0; j <= steps; j++)
+      for (let i = 0; i <= steps; i++, q++) out[q] = at(k.x * steps + i, k.y * steps + j);
+    return out;
   }
 }
