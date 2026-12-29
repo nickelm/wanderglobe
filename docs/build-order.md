@@ -3326,6 +3326,54 @@ The package finds out what each of these stages waits for and makes the waiting 
 
 **Done when:** the stages above take at most half their time by count of batches and by measured time here, with an estimate for the G14 of at most 120 s for a new world, or the reason why not; the contract digests have not moved; `npm run check` passes. Niklas's run on the G14 gives the real figure.
 
+**Handover of WP-2.175** (2026-12-29, `claude/vigilant-bohr-26kl2c`; world track; no new ids; `GENERATOR_VERSION` stays 45, the contract's digests did not move, nothing under `apps/nornir` changed). **Built.**
+
+- **What the stages waited for.** Three things, only two of which can be measured here. _One place at a time:_ the peaks, the ports, the settlements on piles and those that move each asked the GPU for a few tiles and waited for the answer. _JavaScript on the main thread:_ the roads' and terraces' "data tiles (GPU)" are nearly all the small streams being built for each tile's water, 21 ms a tile on the roads and 53 ms on the terraces here (seed 1983). The links were thrown away between batches and built again. _The kernels' compilation:_ the peaks, the ashore stage and the drawn ground each compiled a large exact kernel of their own when they began, and the texts held the world's own numbers, so the browser could never reuse one for the next seed. On the G14 the three stages' times fit a long compilation better than a time per tile, but nobody has measured it.
+- **Kernels.** The texts name nothing of the world any more: its seed's salts, wonders and rock addresses lie in the noise tables' buffer. One kernel per level serves both the bare ground and the freeboard. All three start to compile when the build begins, beside its first stages; one after another where the build has two workers or fewer (a phone).
+- **Many places in a call.** The peaks' tops are read from sixteenths of their tiles, 48 peaks a call, while the plan is made in its worker. The ashore stage reads ports, settlements on piles and the nearest window of those that move 32 at a time. Up to three dispatches are under way at once, and none is larger than before: four tiles, or one in integer arithmetic.
+- **The streams' records are kept** between the roads' and terraces' batches, 16 MB for each worker of the pool (128 MB with eight, 32 MB on a phone), and let go before the view is built.
+- **The global pass beside the history.** With a history, erosion runs while it is told and waits for the graph only before the zones. The bar shows the history until it is told, then the terrain at the share it has really reached.
+- **The edits' checks** run after the world is shown, 4 ms at a time, in place of one block.
+- **Build timings** has a new line under the rivers', _Ground kernels_: how many were compiled ahead, the slowest one's time, how long a stage waited for them, and the tiles of bare ground made.
+
+**The same worlds.** `tools/worldBytes.preview.ts` builds a world with the app's own `openWorld` and fingerprints some 95 parts of it: coarse maps, graph, global maps, water plan, alignments, terraces, seams. Seeds 1983 and 2024, and 2024 with its history, were built before and after. Every part is the same. Only one count differed, on seed 1983: how many data tiles the roads asked for (3,915 and 3,916), which hangs on which lane comes first; the tool leaves such counts out.
+
+**Measured** on four cores with a software GPU, three workers. Another session used the same machine, so times scatter widely (the roads' stage of seed 2024 took 411 s in one run and 580 s in the other); the counts do not.
+
+| Stage                                          | Before                  | After                                 |
+| ---------------------------------------------- | ----------------------- | ------------------------------------- |
+| Named peaks, seed 1983 / 2024                  | 32.3 / 81.4 s           | 0 / 0 s beside the plan (3.4 / 8.8 s) |
+| Their calls                                    | 78 / 122                | 2 / 3                                 |
+| Settlements ashore, 1983 / 2024                | 47.8 / 60.5 s           | 37.9 / 58.5 s                         |
+| Their calls                                    | 288 / 372               | 81 / 123                              |
+| Drawn ground, plan, kernel, 1983 / 2024        | 39.0 / 50.3 s           | 38.1 / 48.1 s                         |
+| Its calls                                      | 50 / 48                 | 13 / 12                               |
+| Terraces, 1983 / 2024                          | 82.2 / 128.0 s          | 67.8 / 136.6 s                        |
+| Streams' JavaScript a tile, roads (1983)       | 20.6–23.8 ms            | 15.1–16.4 ms                          |
+| The same, terraces (1983)                      | 52.5–59.6 ms            | 14.9 ms with room for all, 30 without |
+| Checks on the main thread before the end       | 13.1 / 9.3 s            | 0.04 s                                |
+| Large ground kernels compiled                  | 4                       | 3                                     |
+| All round trips, 1983 / 2024                   | 1,484 / 1,425           | 1,217 / 1,075                         |
+| Until the end, 2024 with an 18 s history       | 1,345 s                 | 953 s (the machine was quieter)       |
+| Peak memory: 1983, 2024, 2024 with its history | 3,031, 3,454, 3,346 MiB | 3,705, 3,161, 3,496 MiB               |
+
+The software GPU hides most of the gain: it takes 140 ms for a tile that a real one makes in a few, so the ashore stage, the drawn ground and the terraces do not halve here by time. The peaks and the checks do; by count of calls the ashore stage and the drawn ground do too. The terraces ask for as many tiles as before, and only their JavaScript shrinks. The history of seeds 1983 and 2024 takes 21 and 18 s on this machine. Peak memory is the whole process with its workers and the software driver; its scatter is larger than any difference seen, so the records' own 128 MB is the figure to go by.
+
+**Estimate for the G14**, seed 2024, from Niklas's 294.2 s: peaks 69 → 0 to 5 s; ashore 53 → 10 to 30 s; drawn ground and plan 44 → 15 to 30 s; terraces 27 → about 10 s; roads 54 → 40 to 45 s; checks 5.5 → 0; the rest stays at 42 s. That is **about 120 to 160 s**, the low end for a second world, whose kernels the browser may already have. The target of 120 s is therefore not assured. What remains is the routing: 268 s over 8 workers, a floor of 34 s.
+
+**Checks.** Lint and type check pass, and so do the 4,470 tests that need no GPU. Of the GPU tests all pass, the exact kernels' fingerprints among them, but three ran into their time limits beside other work: both of `tests/gpu/openWorldSave.test.ts` and one of `tests/gpu/tileSynth.test.ts`. The two files pass alone (511 s and 89 s; before this package 419 s and 78 s, one run each). `tools/engines/compare.mjs` finds Chromium and Bun the same as Node on seed 1983.
+
+**To time it (Niklas).** On the G14: `?dev`, _Clear world cache_, seed 2024; read _Build timings_ and send it whole, the _Ground kernels_ line above all. Then build a third seed in the same browser: if its kernels take far less, the browser keeps them. On the iPhone: one new world, and see that the page survives the start of the terrain, where the kernels now compile earlier than before.
+
+**Not verified.** No figure is from a real GPU, a browser or a phone. The time Direct3D takes to compile the kernels is unknown; measuring it here with the Windows compiler was refused by the session's permission mode and not pursued. That browsers reuse the compiled kernels from seed to seed is an expectation, not a finding. The build screen's bar with a history was not looked at.
+
+**Open questions.**
+
+1. **The kernels' compilation on the G14.** If the line says that a stage waited more than about 10 s, the start screen can begin compiling before a world is asked for, with one call in `apps/nornir/src/app/`. Recommendation: decide by the G14's line.
+2. **Eight workers (D-085).** The limit was measured when the main thread's tiles held everything up. With their JavaScript a quarter shorter, twelve workers may bring the roads from about 42 to 35 s on a machine with 24 threads. Recommendation: try `?alignWorkers=12` on the G14, and raise the limit if it saves 5 s or more.
+3. **The streams in a worker of their own.** It would take another 15 to 20 s of JavaScript off the main thread, for some 260 MB in that worker while the roads are laid. Recommendation: only if the G14's roads still wait for data tiles after question 2.
+4. **Terrace tiles made twice.** Of the terraces' tiles a third are made again, since batches of settlements overlap, and a cache of 128 tiles (20 MB) would save a fifth, about 2 s on the G14. Recommendation: leave it unless the terraces still show over 10 s.
+
 ### WP-2.191 The tracks on the ground
 
 World track, after WP-2.174b (P-067, D-1220). The 13,704 tracks of seed 1983 link hamlets and small villages to the roads but are only straight lines in the graph. They join WP-2.174b's queue as a class of their own and are drawn as two worn ruts that follow the ground without cutting it, with fords, footbridges and a way into the settlement. The map draws the laid line in place of the dash. WP-2.5 keeps the rest of the zone tier.
