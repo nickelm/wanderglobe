@@ -4281,7 +4281,7 @@ _Done when_ house and ground read as one place at eye height, with pictures in t
 
 World track, after WP-2.210 (D-1265 to D-1267). 8 to 14 regions a world, each with the kit its climate asks for, and border settlements with whole houses of the neighbor's kit. Fields follow the style, so the package measures whether a stored map moves. _Done when_ no settlement differs from its region without a reason and a walk across a border shows the change over several villages.
 
-**Built, waiting for sign-off** (2026-12-29), all behind the earthen switch; without it plans and houses are byte for byte those of before.
+**Signed off** 2026-12-29 (Niklas). All of it is behind the earthen switch; without it plans and houses are byte for byte those of before.
 
 - **Regions** (`regions.ts`, `regionKits.ts`, `regionPacks.ts`). Neighbors join, the cheapest pair first, by people, distance and unlike climate; in a settled world a people is a region, split only where its halves lie far apart. Seeds 1983, 3, 4 and 42, with and without a history, have 10 to 14 regions. 58 to 82% of a world's people live in a climate that asks for their region's kit; some regions win narrowly (48 against 43%).
 - **A kit that waits.** The wet tropics ask for the raised-timber kit (P-069), which is not built. Its regions, up to 22% of a world's settlements, are drawn as today.
@@ -4289,7 +4289,9 @@ World track, after WP-2.210 (D-1265 to D-1267). 8 to 14 regions a world, each wi
 - **Measured.** 0.15 to 0.4 s once a world for the regions. A mixed village takes 72 draws in place of 55, on the kit stage. In 16 border settlements every door can be reached but one, which is shut without the neighbors too. No real GPU has drawn it.
 - **Fields** do not follow the region yet: 12 to 30% of the settlements would change their field system and 90 to 550 a world their terraces, which are stored (D-1399).
 
-Open: D-1397 to D-1400.
+D-1397 to D-1400 hold.
+
+With it, seen by everyone: trees, lanterns, fences and stalls keep off the paving of the laid road (Niklas's test in Kesveg, 2026-12-29). 48 of Kesveg's houses still reach over the road's edge, by up to 6 m, since the plan's street strays up to 5 m from the road; making the street follow it moves houses and is a later package.
 
 ### WP-2.225 The settlements after the laptop test: boxes and the earthen towns' look
 

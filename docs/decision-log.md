@@ -8591,18 +8591,26 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-29 (Niklas, signing off WP-2.225 and WP-2.226: "Yes. Signing off; merge to main."). As recommended.
 
-### D-1397 · 2026-12-29 · open · How style regions form, and which kit comes next
+### D-1397 · 2026-12-29 · holds · How style regions form, and which kit comes next
 
 **Question** (WP-2.211, D-1265). Do these choices, made while building, hold? **As built**, behind the switch. A wholly different climate keeps two neighbors as far apart as 500 km of distance do. At 220 km only 60 to 68% of the people live in a climate that suits their kit; at 1,000 km 77 to 82% do, but regions grow long arms. In a settled world a people is a region; it splits only where its halves lie more than 330 km apart. The wet tropics wait for the raised-timber kit and are drawn as today. A town keeps its own inn, guild hall, shrine, trades, walls and streets; only dwellings come from the neighbors. The seat of a people does not choose between kits yet, since the engine knows no seat. **Recommendation.** Yes to all, and raised timber as the next kit: up to 22% of a world's settlements wait for it, and most narrow choices are savanna against rainforest.
 
-### D-1398 · 2026-12-29 · open · Dusty ground in wet country
+**Decided** 2026-12-29 (Niklas, signing off WP-2.211: "1. Yes 2. Yes, sure 3. Yes 4. Yes"). As recommended: the regions stand as built, and raised timber is the next kit.
+
+### D-1398 · 2026-12-29 · holds · Dusty ground in wet country
 
 **Question** (WP-2.211). An earthen village whose own surroundings are green stands on dust in a clearing of dense forest, because the ground follows the kit. Should the ground follow the climate of the place instead? **As built.** The ground is the settlement's. **Recommendation.** Keep it, and judge it on the walk across the border near Dienal Thred (seed 1983).
 
-### D-1399 · 2026-12-29 · open · Fields follow the style region
+**Decided** 2026-12-29 (Niklas, signing off WP-2.211: "1. Yes 2. Yes, sure 3. Yes 4. Yes"). As recommended: the ground stays the settlement's until the walk across the border says otherwise.
+
+### D-1399 · 2026-12-29 · holds · Fields follow the style region
 
 **Question** (WP-2.211). The fields' style still comes from the place's own climate, so an earthen village can lie among northern fields. Following the region changes the field system of 12 to 30% of the settlements and the terraces of 90 to 550 a world. Terraces are stored edits of the ground, so it needs a new `GENERATOR_VERSION`. **Recommendation.** Do it together with the next change that bumps the version.
 
-### D-1400 · 2026-12-29 · open · How names learn the kit
+**Decided** 2026-12-29 (Niklas, signing off WP-2.211: "1. Yes 2. Yes, sure 3. Yes 4. Yes"). As recommended: with the next change that bumps `GENERATOR_VERSION`.
+
+### D-1400 · 2026-12-29 · holds · How names learn the kit
 
 **Question** (D-1266). The history names its peoples before the engine makes regions, so names cannot read a region's kit from the graph. **Recommendation.** Add `kitForClimate` and the kits' ids to the contract when the naming package starts, so that the history applies the same majority rule to each people. It changes the contract, which needs Niklas's approval (D-680).
+
+**Decided** 2026-12-29 (Niklas, signing off WP-2.211: "1. Yes 2. Yes, sure 3. Yes 4. Yes"). As recommended: the export is approved for the naming package, which brings the change of the contract with it.
