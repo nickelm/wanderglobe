@@ -7,6 +7,8 @@
  */
 import type { WorldMapScene } from './map/mapScene';
 import type { WorldScene } from './world/worldScene';
+import { Vec3d } from '../core/vec3d';
+import { builtUpRadius } from '../world/graph/urban';
 import { InfraScene } from './world/infra/infraScene';
 import { roomForPaths } from './world/infra/pathTables';
 import { hamletRecords, recordsOf } from './world/city/cityLayer';
@@ -139,6 +141,13 @@ export function showWorld(
     road: gw.graph.bridges,
     arches: alignments ? nameArches(archSites(alignments), gw.graph, params.seed) : [],
   });
+  const towns = gw.graph.settlements;
+  view.sites.setTowns(
+    Array.from(towns.population, (people, i) => ({
+      dir: new Vec3d(towns.points[3 * i]!, towns.points[3 * i + 1]!, towns.points[3 * i + 2]!),
+      radius: builtUpRadius(people),
+    })),
+  );
   view.terrainReady = true;
   onPart?.('map relief');
   view.climate.setValleyFloor(global.finish.display.valleyFloor ?? null, world.maps.height);

@@ -36,7 +36,7 @@ import {
   PROFILE_GROUND_LEVEL,
   renderDetailNoise,
 } from '../../networks/fineGround';
-import { lakeAt } from '../../query/ground';
+import { lakeAt, materialNear } from '../../query/ground';
 import { NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../../riverIndex';
 import {
   dataGradient,
@@ -208,6 +208,23 @@ export class PatchFiller {
       p.lakeLevel = largest![0] / 100;
     }
     return true;
+  }
+
+  /** The ground at one place, off the patch too; null where the host holds no tile for it. */
+  read(at: Readonly<Vec3d>): { height: number; wet: boolean; forest: number } | null {
+    const d = this.dir.set(at.x, at.y, at.z);
+    const local = this.localAt(d);
+    if (!local) return null;
+    const { data } = local;
+    const height = this.height(local, d);
+    const { u, v } = directionToCubeFace(d, this.uv);
+    const n = TILE_TEXELS << data.key.level;
+    const m = materialNear(
+      data,
+      u * n - data.key.x * TILE_TEXELS,
+      v * n - data.key.y * TILE_TEXELS,
+    );
+    return { height, wet: this.wet(local, d, height), forest: (m >>> 24) / 255 };
   }
 
   private node(k: number, x: number, y: number): void {

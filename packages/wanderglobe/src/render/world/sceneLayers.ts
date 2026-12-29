@@ -59,6 +59,7 @@ type Host = Pick<
   | 'openings'
   | 'cities'
   | 'bridges'
+  | 'sites'
   | 'builds'
 > & { citiesOn: boolean };
 
@@ -185,6 +186,14 @@ const WRITERS: Record<LayerName, (s: Host, b: LayerBudget, was: LayerBudget | nu
     l.maxAltitude = b.ceiling ?? Infinity;
     if (was && !b.enabled) l.clear();
   },
+  // Switched off, the stones go and what is laid stays: the ground is the world's.
+  sites: (s, b, was) => {
+    const l = s.sites;
+    l.enabled = b.enabled;
+    l.stones = b.range[1];
+    l.maxAltitude = b.ceiling ?? Infinity;
+    if (was && !b.enabled) l.dropStones();
+  },
   // The painted ground: one uniform branch skips it. Its range is the shader's constant, read
   // when the terrain's materials are built; the paint kit's textures stay.
   fineBands: (s, b) => {
@@ -207,6 +216,7 @@ function regrow(s: Host): void {
   s.fieldBoundaries.clear();
   s.cities.clear();
   s.bridges.clear();
+  s.sites.dropStones();
 }
 
 /**

@@ -1,0 +1,151 @@
+/**
+ * Sites (P-079): what a host puts on the world by its own rules as the eye comes near — an old
+ * bank, a mound, walls that have come down. The host names each place and lays it itself, on the
+ * ground read here; the world view adds the earthworks to the one edit stack
+ * (`TerrainEdits.adoptSite`), draws the stones and gives them to the obstacle records
+ * (`render/world/sites/siteLayer.ts`).
+ *
+ * The ground a site is laid on has no settlement's and no other site's operators in it, and what
+ * is `taken` comes from the world's own records, so a site is the same whatever was seen first.
+ */
+import type { TileKey } from '../../core/tiles';
+import { Vec3d } from '../../core/vec3d';
+import type { WorldSeed } from '../../core/rng';
+import type { EditOperator, TerrainEdits } from '../edits';
+import type { FineRelief } from '../fineRelief';
+import type { TileData } from '../gpu/tileSynth';
+import { SettlementFrame } from '../settlements/frame';
+import { groundContext, GROUND } from '../settlements/grown/groundOps';
+import type { Reach } from '../settlements/grown/groundOps';
+import { PatchFiller, patchTiles } from '../settlements/grown/groundPatch';
+
+/** A block of worked stone or a boulder, standing on the edited ground. */
+export interface SiteStone {
+  /** Unit direction of its middle. */
+  dir: readonly [number, number, number];
+  /** The way its length runs (rad, clockwise from north). */
+  heading: number;
+  /** Length, thickness and height over the ground (m); a third as much again goes under it. */
+  size: readonly [number, number, number];
+  /** How far it leans over (rad). */
+  lean: number;
+  /** What it is, as a ray's hit and a body's contact name it. */
+  what: string;
+}
+
+/** The ground a site is laid on. */
+export interface SiteGround {
+  /** The planet's radius (m). */
+  radius: number;
+  /** Height above the sea (m). */
+  height(dir: Readonly<Vec3d>): number;
+  /** Whether water stands or flows there. */
+  wet(dir: Readonly<Vec3d>): boolean;
+  /** How densely trees stand there, 0 to 1. */
+  forest(dir: Readonly<Vec3d>): number;
+  /** Whether a settlement, a road or a tunnel's mouth comes within `size` m. */
+  taken(dir: Readonly<Vec3d>, size: number): boolean;
+}
+
+/** A site as the host laid it. */
+export interface LaidSite {
+  dir: readonly [number, number, number];
+  /** How far its stones and earth reach from there (m). */
+  radius: number;
+  /** Numbered operators of the kind `site` (`ref` the site's own number). */
+  operators: readonly EditOperator[];
+  stones: readonly SiteStone[];
+}
+
+/** A place of the host's. */
+export interface Site {
+  /** Its own among the host's sites. */
+  key: string;
+  /** Where it is looked for, a unit direction, and how far from there the host reads the ground (m). */
+  at: readonly [number, number, number];
+  reach: number;
+  /**
+   * Lays it, or says in words why nothing is laid. In steps: the world view goes on with them as
+   * its frames have time.
+   */
+  lay(ground: SiteGround): Generator<void, LaidSite | string>;
+}
+
+/** The settlements a site keeps clear of. */
+export interface SiteTown {
+  dir: Readonly<Vec3d>;
+  /** Its built-up reach (m). */
+  radius: number;
+}
+
+export const SITE = {
+  /** How far a site keeps from a settlement's outline and from a road's edge (m). */
+  town: 150,
+  road: 12,
+} as const;
+
+/** What the ground is read from: the world, and the data tiles held for this site. */
+export interface SiteHost {
+  radius: number;
+  seed: WorldSeed;
+  edits: TerrainEdits | null;
+  fineRelief: FineRelief | null;
+  tile(key: TileKey): TileData | null | undefined;
+  /** The settlements within `reach` m of a place. */
+  towns(at: Readonly<Vec3d>, reach: number): readonly SiteTown[];
+}
+
+/** The level-6 data tiles a site's ground needs. */
+export const siteTiles = (site: Pick<Site, 'at' | 'reach'>, radius: number): TileKey[] => {
+  const cell = 50;
+  const n = Math.ceil(site.reach / cell);
+  return patchTiles(
+    site.at as [number, number, number],
+    { x0: -n * cell, y0: -n * cell, cell, nx: 2 * n + 1, ny: 2 * n + 1 },
+    radius,
+  );
+};
+
+const far = (r: Reach, x: number, y: number): number => {
+  const [dx, dy] = [r.bx - r.ax, r.by - r.ay];
+  const l2 = dx * dx + dy * dy;
+  const t = l2 > 0 ? Math.min(1, Math.max(0, ((x - r.ax) * dx + (y - r.ay) * dy) / l2)) : 0;
+  const [ex, ey] = [x - r.ax - t * dx, y - r.ay - t * dy];
+  return Math.sqrt(ex * ex + ey * ey) - r.half;
+};
+
+/** The ground of a site; every tile of `siteTiles` must be held. Outside them all is sea. */
+export function siteGround(host: SiteHost, site: Pick<Site, 'at' | 'reach'>): SiteGround {
+  const { radius, edits } = host;
+  const at = new Vec3d(...site.at);
+  const center = site.at as [number, number, number];
+  const reader = new PatchFiller(host, center, { x0: 0, y0: 0, cell: 1, nx: 1, ny: 1 });
+  const frame = new SettlementFrame(center, radius);
+  const context = edits ? groundContext(edits, frame, site.reach) : { roads: [], mouths: [] };
+  const towns = host.towns(at, site.reach).map((t) => {
+    const [x, y] = frame.toPlane(t.dir.x, t.dir.y, t.dir.z);
+    return { ax: x, ay: y, bx: x, by: y, half: t.radius };
+  });
+  const lasts = new Vec3d(2, 0, 0);
+  let last = { height: -1, wet: true, forest: 0 };
+  // The height, the water and the trees of a place are asked one after another.
+  const read = (d: Readonly<Vec3d>): typeof last => {
+    if (d.x === lasts.x && d.y === lasts.y && d.z === lasts.z) return last;
+    lasts.set(d.x, d.y, d.z);
+    return (last = reader.read(d) ?? { height: -1, wet: true, forest: 0 });
+  };
+  return {
+    radius,
+    height: (d) => read(d).height,
+    wet: (d) => read(d).wet,
+    forest: (d) => read(d).forest,
+    taken: (d, size) => {
+      const [x, y] = frame.toPlane(d.x, d.y, d.z);
+      return (
+        towns.some((t) => far(t, x, y) < size + SITE.town) ||
+        context.roads.some((r) => far(r, x, y) < size + SITE.road) ||
+        context.mouths.some((r) => far(r, x, y) < size + GROUND.mouthClear)
+      );
+    },
+  };
+}

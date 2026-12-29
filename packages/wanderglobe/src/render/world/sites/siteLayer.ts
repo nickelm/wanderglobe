@@ -1,0 +1,290 @@
+/**
+ * The host's sites near the eye (P-079, `world/sites/site.ts`): laid one at a time as the frames
+ * have time, their earthworks added to the edit stack, their stones drawn as one merged mesh a
+ * site and handed to the obstacle records.
+ *
+ * A site is laid when the eye comes within `range`, long before its stones are drawn (`stones`),
+ * so that its ground is there before anybody stands on it. What is laid stays laid until another
+ * world is opened; the same place gives the same site whatever came before it.
+ */
+import { Group } from 'three/webgpu';
+import type { Mesh, MeshBasicNodeMaterial } from 'three/webgpu';
+import { placeCameraRelative } from '../../common/cameraRelative';
+import { dropMesh } from '../../common/dropMesh';
+import { tileKeyString } from '../../../core/tiles';
+import type { TileKey } from '../../../core/tiles';
+import { Vec3d } from '../../../core/vec3d';
+import type { TileData } from '../../../world/gpu/tileSynth';
+import type { StructureItem } from '../../../world/obstacles';
+import { siteGround, siteTiles } from '../../../world/sites/site';
+import type { LaidSite, Site, SiteTown } from '../../../world/sites/site';
+import { placeStone, stoneSolids } from '../../../world/sites/stones';
+import { mergeParts } from '../infra/bridgeKit';
+import { kitMesh, kitStoneMaterial } from '../infra/bridgeLayer';
+import type { PlanetLighting } from '../lighting/planetLighting';
+import { finestGround } from '../terrain/finestGround';
+import type { TerrainRenderer } from '../terrain/terrainRenderer';
+
+interface Held {
+  site: Site;
+  at: Vec3d;
+  laid: LaidSite | null;
+  /** Why the host laid nothing. */
+  refused: string | null;
+  mesh: Mesh | null;
+  origin: Vec3d;
+  /** The version of the edits its stones were set down on: other ground, other feet. */
+  version: number;
+  item: StructureItem | null;
+}
+
+interface Job {
+  held: Held;
+  tiles: TileKey[];
+  data: Map<string, TileData>;
+  steps: Generator<void, LaidSite | string> | null;
+}
+
+/** The priority of a site's data tiles (screen-space errors' pixels), under the settlements'. */
+const PRIORITY = 0.5;
+/** How often the nearest sites are looked for (frames). */
+const LOOK = 20;
+
+export class SiteLayer {
+  readonly group = new Group();
+  enabled = true;
+  /** Sites this near are laid, and their stones drawn, m from the eye. */
+  range = 11_000;
+  stones = 2_500;
+  /** Stones are drawn while the eye is no higher over the ground than this (m). */
+  maxAltitude = 4_000;
+  /** What a frame may spend on laying (ms). */
+  budgetMs = 1.5;
+  readonly stats = { sites: 0, laid: 0, refused: 0, drawn: 0, triangles: 0, pending: 0 };
+
+  /** Told of a site the host refused to lay, with its reason. */
+  onRefused: ((site: Site, why: string) => void) | null = null;
+
+  private held: Held[] = [];
+  private towns: readonly SiteTown[] = [];
+  private world: unknown = null;
+  private job: Job | null = null;
+  private near: Held[] = [];
+  private frame = 0;
+  private items: StructureItem[] = [];
+  private readonly material: MeshBasicNodeMaterial;
+
+  constructor(
+    private readonly terrain: TerrainRenderer,
+    lighting: PlanetLighting,
+  ) {
+    this.material = kitStoneMaterial(lighting);
+  }
+
+  /** The settlements of the world shown, which every site keeps clear of (`showWorld`). */
+  setTowns(towns: readonly SiteTown[]): void {
+    this.clear();
+    this.towns = towns;
+  }
+
+  /** The host's sites on the world shown; a new list takes the place of the old, whose ground stays. */
+  setSites(sites: readonly Site[]): void {
+    this.clear();
+    this.world = this.terrain.currentWorld;
+    this.held = sites.map((site) => ({
+      site,
+      at: new Vec3d(...site.at).normalize(),
+      laid: null,
+      refused: null,
+      mesh: null,
+      origin: new Vec3d(),
+      version: -1,
+      item: null,
+    }));
+    this.stats.sites = this.held.length;
+  }
+
+  /** What became of a site: laid, refused with the host's reason, or null while the eye was never near. */
+  answer(key: string): LaidSite | string | null {
+    const h = this.held.find((x) => x.site.key === key);
+    return h ? (h.laid ?? h.refused) : null;
+  }
+
+  /** The laid sites' stones for the obstacle records; a new list where one was laid since. */
+  obstacles(): readonly StructureItem[] {
+    return this.items;
+  }
+
+  update(eye: Readonly<Vec3d>, heightAboveGround: number): void {
+    this.frame++;
+    const world = this.terrain.currentWorld;
+    this.group.visible = false;
+    this.stats.drawn = this.stats.triangles = 0;
+    if (!this.enabled || !world || world !== this.world || this.held.length === 0) return;
+    const R = world.radius;
+    const radial = eye.clone().normalize();
+    const away = (h: Held): number =>
+      (h.laid ? new Vec3d(...h.laid.dir) : h.at).distanceTo(radial) * R;
+    if (this.frame % LOOK === 1 || !this.near.length)
+      this.near = this.held
+        .filter((h) => away(h) < this.range + (h.laid ? 0 : h.site.reach))
+        .sort((a, b) => away(a) - away(b));
+    this.lay();
+    if (heightAboveGround > this.maxAltitude || this.terrain.exaggerationUniform.value !== 1)
+      return;
+    this.group.visible = true;
+    this.draw(eye, away, R);
+  }
+
+  /** Goes on with the site being laid, or takes up the nearest that waits. */
+  private lay(): void {
+    const world = this.terrain.currentWorld!;
+    const waiting = this.near.filter((h) => !h.laid && h.refused === null);
+    this.stats.pending = waiting.length;
+    if (!this.job && waiting.length > 0) {
+      const held = waiting[0]!;
+      this.job = { held, tiles: siteTiles(held.site, world.radius), data: new Map(), steps: null };
+    }
+    const { job } = this;
+    if (!job) return;
+    for (const t of job.tiles) {
+      const key = tileKeyString(t);
+      if (job.data.has(key)) continue;
+      const data = this.terrain.dataTile(t);
+      if (data) job.data.set(key, data);
+      else this.terrain.requestDataTile(t, PRIORITY);
+    }
+    if (job.data.size < job.tiles.length) return;
+    const until = performance.now() + this.budgetMs;
+    job.steps ??= job.held.site.lay(
+      siteGround(
+        {
+          radius: world.radius,
+          seed: world.seed,
+          edits: world.edits ?? null,
+          fineRelief: world.fineRelief ?? null,
+          tile: (k) => job.data.get(tileKeyString(k)),
+          towns: (at, reach) =>
+            this.towns.filter((t) => at.distanceTo(t.dir) * world.radius < reach + t.radius),
+        },
+        job.held.site,
+      ),
+    );
+    do {
+      const s = job.steps.next();
+      if (!s.done) continue;
+      this.job = null;
+      this.take(job.held, s.value);
+      return;
+    } while (performance.now() < until);
+  }
+
+  private take(h: Held, got: LaidSite | string): void {
+    if (typeof got === 'string') {
+      h.refused = got;
+      this.stats.refused++;
+      this.onRefused?.(h.site, got);
+      return;
+    }
+    h.laid = got;
+    this.stats.laid++;
+    const edits = this.terrain.currentWorld?.edits;
+    if (edits && got.operators.length > 0)
+      this.terrain.refreshGround(edits.adoptSite(h.site.key, got.operators) ?? []);
+    if (got.stones.length === 0) return;
+    h.item = {
+      center: new Vec3d(...got.dir),
+      reach: got.radius + 20,
+      solids: (put) => {
+        const at = this.groundUnder(got);
+        if (!at) return false;
+        stoneSolids(got.stones, at, this.terrain.currentWorld!.radius, put);
+        return true;
+      },
+    };
+    this.items = [...this.items, h.item];
+  }
+
+  /** The drawn ground under a site's stones, null while any of it is loading (which is asked for). */
+  private groundUnder(s: LaidSite): ((d: Readonly<Vec3d>) => number) | null {
+    const ground = finestGround(this.terrain)?.ground;
+    if (!ground) return null;
+    const known = new Map<string, number>();
+    const name = (d: Readonly<Vec3d>): string => `${d.x},${d.y},${d.z}`;
+    for (const { dir } of s.stones) {
+      const d = new Vec3d(...dir);
+      const h = ground(d);
+      if (h === null) return null;
+      known.set(name(d), h);
+    }
+    return (d) => known.get(name(d))!;
+  }
+
+  private draw(eye: Readonly<Vec3d>, away: (h: Held) => number, R: number): void {
+    const version = this.terrain.currentWorld?.edits?.version ?? 0;
+    let building = true;
+    for (const h of this.held) {
+      if (!h.laid || h.laid.stones.length === 0) continue;
+      const seen = away(h) < this.stones + h.laid.radius;
+      if (!seen) {
+        if (h.mesh && away(h) > 1.2 * this.stones + h.laid.radius) this.drop(h);
+        if (h.mesh) h.mesh.visible = false;
+        continue;
+      }
+      // One site a frame is set down, and again where the ground under it is another's.
+      if (building && (!h.mesh || h.version !== version)) {
+        building = false;
+        this.build(h, version, R);
+      }
+      if (!h.mesh || h.version !== version) this.stats.pending++;
+      if (!h.mesh) continue;
+      placeCameraRelative(h.mesh, h.origin, eye);
+      h.mesh.visible = true;
+      this.stats.drawn++;
+      this.stats.triangles += h.mesh.geometry.getAttribute('position').count / 3;
+    }
+  }
+
+  private build(h: Held, version: number, R: number): void {
+    const { stones, dir } = h.laid!;
+    const ground = this.groundUnder(h.laid!);
+    if (!ground) return;
+    this.drop(h);
+    h.origin = new Vec3d(...dir).scale(R + ground(new Vec3d(...stones[0]!.dir)));
+    const parts = stones.map((s) => placeStone(s, ground(new Vec3d(...s.dir)), R));
+    h.mesh = kitMesh(mergeParts(parts, h.origin), this.material);
+    h.version = version;
+    this.group.add(h.mesh);
+  }
+
+  private drop(h: Held): void {
+    if (h.mesh) dropMesh(h.mesh);
+    h.mesh = null;
+  }
+
+  /** Lets the stones' meshes go; what is laid stays laid. */
+  dropStones(): void {
+    for (const h of this.held) this.drop(h);
+  }
+
+  clear(): void {
+    this.dropStones();
+    this.held = [];
+    this.near = [];
+    this.items = [];
+    this.job = null;
+    Object.assign(this.stats, {
+      sites: 0,
+      laid: 0,
+      refused: 0,
+      drawn: 0,
+      triangles: 0,
+      pending: 0,
+    });
+  }
+
+  dispose(): void {
+    this.clear();
+    this.material.dispose();
+  }
+}

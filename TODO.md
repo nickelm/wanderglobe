@@ -406,7 +406,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.250 to WP-2.253: `ccr-53dac411-bt2g4y`, longhouses for the Norse villages, guild hall towers, kitchens, streets on uneven ground, 2026-12-29.
 - WP-2.240 to WP-2.244, D-1441 to D-1448: `claude/dazzling-bohr-upjos0`, the fight at full speed, the creator, the shaman, the firbolg, 2026-12-29.
 - WP-2.245 to WP-2.249, P-078, D-1449 to D-1456: `claude/vigilant-bohr-26kl2c`, rolling fields, the camera and the houses, hedges, trees (P-078), 2026-12-29.
-- D-1458 to D-1468, P-079: `claude/quirky-noether-jmjqxs`, traces in the ground (WP-3.8), 2026-12-29.
+- D-1461 to D-1468: `claude/quirky-noether-jmjqxs`, traces in the ground (WP-3.8), 2026-12-29.
 
 ## Known Gaps
 
@@ -589,7 +589,8 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.5** the names finished: signed off 2026-12-28 (`docs/history/names.md`; D-1333 to D-1336 hold). The game's credits have to name the CC BY list of offensive words (`src/naming/PROVENANCE.md`).
 - [x] **WP-3.6** the history on by default: signed off 2026-12-28 (`docs/history/on-by-default.md`; D-1337 and D-1338 hold). Not yet measured: frame time on a real GPU, and building a history on a phone.
 - [x] **WP-3.10** three realms in the history (P-073): signed off 2026-12-29, with D-1411 to D-1414 (`docs/history/three-realms.md`). Unmeasured: frame time on the G14 and building a history on a phone.
-- [x] **WP-3.11** the races of the three realms: signed off 2026-12-29 (`docs/history/races.md`). Next: WP-3.8.
+- [x] **WP-3.11** the races of the three realms: signed off 2026-12-29 (`docs/history/races.md`).
+- [ ] **WP-3.8a** ruins and mounds in the ground (P-079): in work. Then WP-3.8b, old roads.
 - [ ] Every starting village should have a smithy (Niklas, 2026-12-29). The settlement generator places buildings, so this is for the settlements' track.
 - [ ] A road in a cut meets a small stream with no bridge or ford: the stream's protected strip keeps its natural height and stands across the road as a bank 2.6 m high (seed 1983 with its history, 43.579574, −159.544081, between Kespre and Shrumunk; found by `roadWalk.preview.ts`). For the world track.
 - [ ] The headless ground (`tileGround`, read by workers and tools) differs from the drawn ground by 4 to 15 cm at 4 of 4,005 points on a steep slope of seed 1983 (tiles 3/12/1426/367 and 1427/367, −51.690, −162.102), against the centimeter of D-079; the renderer's own source agrees there. Found on lavapipe when the _walk_ path moved (WP-3.6). `worldQuery.test.ts` keeps the old route. For the world track.

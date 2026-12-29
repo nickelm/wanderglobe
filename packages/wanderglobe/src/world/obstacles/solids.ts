@@ -441,6 +441,11 @@ function putStride(
   );
 }
 
+/** One stretched part as an upright box a body steps onto where it is low and is stopped by where it is not. */
+export function partSolid(p: Placement, what: string, R: number, put: PutSolid): void {
+  putPart(p, modelBox(p.model), what, 'step', R, put);
+}
+
 /** A retaining wall's stone and its coping (`placeRetainingWall`). */
 export function retainingSolids(parts: readonly Placement[], R: number, put: PutSolid): void {
   for (const p of parts) putPart(p, modelBox(p.model), 'wall', 'block', R, put);

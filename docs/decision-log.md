@@ -8768,3 +8768,15 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 ### D-1457 · 2026-12-29 · holds · A starting village has at most 300 people
 
 **Decision** (Niklas, 2026-12-29). After walking through Puradach, with 931 people, he found it "nice for a big town. Probably want a smaller village as a starter village though." The candidates now have 80 to 300 people; the limit was 1,500. Only the choice of villages changes, and nothing else in the history. He also asks whether every starting village should have a smithy; the settlement generator places buildings, so that is for the settlements' track.
+
+### D-1458 · 2026-12-29 · holds · Ruins and mounds arrive with the player, not when the world opens
+
+**Decision** (WP-3.8a, P-079). Step 3 of P-059 had the traces enter when the world opens. A world holds about 1,200 ruins and mounds, and finding a level, dry place for one means reading the drawn ground round it. They are now laid one at a time as the player comes within 11 km, the way a settlement's ground arrives (P-065). Opening a world takes no longer, and no stored world becomes invalid.
+
+### D-1459 · 2026-12-29 · holds · The engine knows sites, not ruins
+
+**Decision** (WP-3.8a, P-079). The engine gets a layer for places a host lays by its own rules: the host answers with earthworks and stones, and the engine adds the earth to the edit stack, draws the stones and makes them solid. What a ruin is stays in Nornir's history. By the test of Rule 16, another game on the same world would want this for its own earthworks.
+
+### D-1460 · 2026-12-29 · holds · A ruin is the same whichever way the player came
+
+**Decision** (WP-3.8a, P-079). A trace reads the ground without settlements' and other traces' earthworks, and takes only ground nearer to its own seat than to any other trace's. Traces recorded within 300 m of each other are first spread on a circle of 900 m round their place. No trace then depends on one laid before it.

@@ -202,7 +202,7 @@ const LIGHT_SHOTS: string[] = ['lambert', 'painted'];
 import { makeZoneShift } from '../src/render/common/zoneLook';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { deserialize } from 'node:v8';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { it } from 'vitest';
 import { defaultEpoch, seasonPhase, sunDirection, withLocalTime } from '../src/core/calendar';
 import { cubeFaceUvToDirection, directionToCubeFace, latLonToDirection } from '../src/core/coords';
@@ -299,6 +299,8 @@ import { attachWaterfallMist } from '../src/render/world/water/mist/waterfallMis
 import { settleAround } from './settleBake';
 import { fineReliefOf, parseFineScales } from '../src/world/fineRelief';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
+import { builtUpRadius } from '../src/world/graph/urban';
+import type { Site } from '../src/world/sites/site';
 import { alignmentBerms, bermsWanted } from '../src/world/networks/berms';
 import type { RiverIndex } from '../src/world/riverIndex';
 import { WATER_VERSION } from '../src/world/water/types';
@@ -3725,6 +3727,20 @@ it('renders preview views', { timeout }, async () => {
   // The bridge kit and the carved tunnels along the alignments.
   if (alignments) scene.bridges.setAlignments(alignments, { road: built.graph.bridges });
   if (tracks) scene.bridges.addPaths(tracks);
+  // SITES=<module>: what a host puts on the world (P-079), laid round each view's place.
+  if (process.env.SITES) {
+    const { sites } = (await import(/* @vite-ignore */ resolve(process.env.SITES))) as {
+      sites: Site[];
+    };
+    const towns = built.graph.settlements;
+    scene.sites.setTowns(
+      Array.from(towns.population, (people, i) => ({
+        dir: new Vec3d(towns.points[3 * i]!, towns.points[3 * i + 1]!, towns.points[3 * i + 2]!),
+        radius: builtUpRadius(people),
+      })),
+    );
+    scene.sites.setSites(sites);
+  }
   if (alignments) scene.tunnels.setAlignments(alignments, params.seed, worldSeams);
   if (late) scene.addWalks([], late.laid);
   scene.terrainReady = true;
@@ -5712,6 +5728,7 @@ it('renders preview views', { timeout }, async () => {
         (scene.cities.group.visible ? scene.cities.stats.pending : 0) +
         (scene.groundCover.group.visible ? scene.groundCover.stats.pending : 0) +
         (scene.bridges.group.visible ? (scene.bridges.stats.pending ?? 0) : 0) +
+        scene.sites.stats.pending +
         (scene.fieldBoundaries.group.visible ? scene.fieldBoundaries.stats.pending : 0) +
         (waterSurface?.stats.pending ?? 0);
       const idle = s.pending === 0 && treesPending === 0;

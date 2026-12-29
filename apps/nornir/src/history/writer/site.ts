@@ -18,6 +18,8 @@ export interface Ground {
   wet(dir: Readonly<Vec3d>): boolean;
   /** How densely trees stand there, 0 to 1 (`SurfaceAnswer.forest` of the world's queries); none where absent. */
   forest?(dir: Readonly<Vec3d>): number;
+  /** Whether something else has the land within `size` meters: a town, a road, a tunnel's mouth, another trace. */
+  taken?(dir: Readonly<Vec3d>, size: number): boolean;
 }
 
 export interface Site {
@@ -89,14 +91,17 @@ export function ringAt(
   });
 }
 
-/** The best spot for a footprint of `size` meters round `dir`, or null where none is dry and even. */
-export function findSite(
+/**
+ * The best spot for a footprint of `size` meters round `dir`, or null where none is dry, even and
+ * free. It yields after every spot it has weighed.
+ */
+export function* findSite(
   ground: Ground,
   dir: Readonly<Vec3d>,
   size: number,
   kind: PlaceKind | 'height' | 'any',
   sin: (x: number) => number,
-): Site | null {
+): Generator<void, Site | null> {
   const T = SITE_TUNING;
   const { radius } = ground;
   const wet = (d: Readonly<Vec3d>): boolean => ground.wet(d) || ground.height(d) < 0.5;
@@ -123,6 +128,8 @@ export function findSite(
       const far = (T.near * moved) / T.reach;
       if (far - (wantsHeight ? T.rise : 0) >= least) continue;
       const at = offsetBy(dir, i * T.step, j * T.step, radius);
+      if (ground.taken?.(at, size * 1.15)) continue;
+      yield;
       if (wet(at)) continue;
       const spots = [
         at,
