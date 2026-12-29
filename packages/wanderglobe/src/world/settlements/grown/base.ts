@@ -28,6 +28,7 @@ import type {
 import type { Bed, Beds } from './beds';
 import type { Draft } from './houses';
 import { ruleOf } from './houses';
+import { packOf } from './packs';
 import { footprintCorners, onLine } from './lines';
 import type { Lot, Town } from './town';
 import type { House, HouseType, Plot, QuarterKind } from './types';
@@ -183,16 +184,17 @@ export function buildingOf(
   block: number,
   landmark: number,
 ): Building {
-  const rule = t.pack.houses[h.type];
+  const pack = packOf(t.pack, h);
+  const rule = pack.houses[h.type];
   const wall = rule ? rule.ground + rule.upper * Math.max(0, h.stories - 1) : 2.6 * h.stories;
   const roof = rule?.roof.find(([, upTo]) => h.wealth <= upTo)?.[0] ?? rule?.roof[0]?.[0];
-  const pitch = (roof && t.pack.roofs[roof]?.pitch) ?? 0.85;
+  const pitch = (roof && pack.roofs[roof]?.pitch) ?? 0.85;
   const span = h.gableFront ? h.halfLength : h.halfWidth;
   const [c, s] = [exact.cos(pitch), exact.sin(pitch)];
   const slot =
     rule?.walls[0]?.part === 'stone'
       ? 'stone'
-      : t.pack.massive || rule?.walls[0]?.part === 'plaster'
+      : pack.massive || rule?.walls[0]?.part === 'plaster'
         ? 'plaster'
         : 'board';
   const cover = roof === 'thatch' || roof === 'turf' ? roof : 'shingle';
@@ -205,13 +207,13 @@ export function buildingOf(
     angle: h.gableFront ? h.angle + Math.PI / 2 : h.angle,
     halfLength: h.gableFront ? h.halfWidth : h.halfLength,
     halfWidth: h.gableFront ? h.halfLength : h.halfWidth,
-    height: wall + Math.max(0, ruleOf(t.pack, h.type).plinth),
+    height: wall + Math.max(0, ruleOf(pack, h.type).plinth),
     floors: h.stories,
-    roof: t.pack.massive ? Roof.Flat : Roof.Gable,
-    roofHeight: t.pack.massive ? 0 : Math.min(1.9 * span, (span * s) / Math.max(0.2, c)),
-    wall: hex(pick(t.pack.palette[slot]), 0xb8a88c),
-    roofColor: hex(pick(t.pack.palette[t.pack.massive ? 'plaster' : cover]), 0x7a6a4c),
-    extras: t.pack.massive || h.type === 'barn' || h.type === 'shed' ? 0 : Extra.Chimney,
+    roof: pack.massive ? Roof.Flat : Roof.Gable,
+    roofHeight: pack.massive ? 0 : Math.min(1.9 * span, (span * s) / Math.max(0.2, c)),
+    wall: hex(pick(pack.palette[slot]), 0xb8a88c),
+    roofColor: hex(pick(pack.palette[pack.massive ? 'plaster' : cover]), 0x7a6a4c),
+    extras: pack.massive || h.type === 'barn' || h.type === 'shed' ? 0 : Extra.Chimney,
     parcel,
     block,
     landmark,

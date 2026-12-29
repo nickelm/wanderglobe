@@ -136,7 +136,7 @@ function cloths(l: Life, near: (x: number, y: number) => number, r: Rng): void {
   if (!l.has('lane-cloth')) return;
   const g = l.plan.grown;
   const blocks = g.houses.flatMap((h, k) =>
-    h.state === 'ruined' || h.state === 'burnt' ? [] : blocksOf(h, l.o.builds[k]!),
+    h.state === 'ruined' || h.state === 'burnt' || h.pack ? [] : blocksOf(h, l.o.builds[k]!),
   );
   const reach = HANG.span[1] + 30;
   l.plan.streets.forEach((st, k) => {

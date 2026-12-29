@@ -461,8 +461,11 @@ function enclose(l: Life, homes: readonly (number | undefined)[], r: Rng): void 
     const nx = -(by - ay) / fl;
     const ny = (bx - ax) / fl;
     const front = (x: number, y: number) => Math.abs((x - cx) * nx + (y - cy) * ny);
-    // Shops, inns and workshops keep their fronts open.
-    const open = h !== null && !['cottage', 'farmhouse', 'townhouse'].includes(h.type);
+    // Shops, inns and workshops keep their fronts open, and a house of earth among others closes its
+    // own: a gate before its gate would shut it in.
+    const open =
+      h !== null &&
+      (!['cottage', 'farmhouse', 'townhouse'].includes(h.type) || (!!h.pack && !l.dry));
     for (let i = 0; i < p.length; i += 2) {
       const j = (i + 2) % p.length;
       const [x0, y0, x1, y1] = [p[i]!, p[i + 1]!, p[j]!, p[j + 1]!];

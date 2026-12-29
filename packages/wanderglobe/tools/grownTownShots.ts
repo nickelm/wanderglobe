@@ -3,8 +3,7 @@
  * market, a gate from the road, the settlement from afar and from above. No eye stands within a
  * house, a wall or what is set out in the streets.
  */
-import { composeHouse } from '../src/world/settlements/grown/compose';
-import { kitOf, PACKS } from '../src/world/settlements/grown/packs';
+import { buildHouse, kitOf, PACKS } from '../src/world/settlements/grown/packs';
 import { houseSolids } from '../src/world/settlements/grown/solids';
 import type { GrownPlan } from '../src/world/settlements/grown/types';
 
@@ -46,7 +45,7 @@ export function blockedIn(plan: GrownPlan): (x: number, y: number, gap: number) 
       }
   };
   for (const h of plan.grown.houses)
-    for (const q of houseSolids(h, composeHouse(h, pack, kit, plan.grown.past.stone)))
+    for (const q of houseSolids(h, buildHouse(h, pack, plan.grown.past.stone)))
       if (q.top - q.base > 0.5) add(q.x, q.y, q.angle, q.halfLength, q.halfWidth);
   for (const p of plan.grown.props) {
     if (p.part.includes(':')) {
@@ -251,6 +250,36 @@ export function townShots(plan: GrownPlan, h: (x: number, y: number) => number):
       }
     });
     if (way.score > 0) eye('main', way.x, way.y, way.a, { pitch: 0.05 });
+  }
+  // Where the neighbors' houses stand among the settlement's own (WP-2.211): a street that shows
+  // both, and the same from over it.
+  let border = { x: 0, y: 0, a: 0, score: 0 };
+  if (g.houses.some((q) => q.pack))
+    plan.streets.forEach((t) => {
+      for (let i = 0; i + 3 < t.points.length; i += 2) {
+        const [x, y, qx, qy] = t.points.slice(i, i + 4) as [number, number, number, number];
+        if (Math.hypot(qx - x, qy - y) < 0.5 || blocked(x, y, 0.8)) continue;
+        for (const a of [Math.atan2(qx - x, qy - y), Math.atan2(x - qx, y - qy)]) {
+          const seen = [0, 0];
+          for (const q of g.houses) {
+            const [dx, dy] = [q.x - x, q.y - y];
+            const along = dx * Math.sin(a) + dy * Math.cos(a);
+            const off = Math.abs(dx * Math.cos(a) - dy * Math.sin(a));
+            if (q.type !== 'shed' && along > 9 && along < 55 && off < Math.min(along * 0.6, 17))
+              seen[q.pack ? 1 : 0]! += 12 / (along + 6);
+          }
+          const score = Math.min(seen[0]!, seen[1]!) + Math.min(free(x, y, a, 26), 26) / 40;
+          if (score > border.score) border = { x, y, a, score };
+        }
+      }
+    });
+  if (border.score > 0) {
+    const { x, y, a } = border;
+    eye('border', x, y, a, { pitch: 0.04 });
+    eye('border-above', x - 22 * Math.sin(a), y - 22 * Math.cos(a), a, {
+      height: 22,
+      pitch: -0.36,
+    });
   }
   // From afar: where the ground lies open and highest, and from over it.
   let best = { a: 0, score: -Infinity };
