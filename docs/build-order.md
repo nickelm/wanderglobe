@@ -3635,6 +3635,32 @@ What is still synchronous belongs to three.js: small kernels for the grass, the 
 - **Not solved:** the slow rise of a finer level into place is the morph of D-574, the next package. It is what is left of the ground's movement here.
 - **How to check it.** Fly a few kilometers to a village with the free camera and stand still. Tufts, rocks, trees and hedges may change once near a village or a new path, and never vanish first.
 
+### WP-2.231 Forest floors to remember
+
+Next on the world track after WP-2.175's sign-off, before the shiver (WP-2.228; Niklas, 2026-12-29: "Forest floor first"). From his walk at Snatael: "There should be more ground cover like rocks and big rocks and stumps and fallen logs also under the foliage (inside a forest). It is too uniform at the moment, and not memorable."
+
+**Today.** `coverMix` (`src/world/groundCover.ts`) returns nothing where the forest is denser than `CANOPY_THRESHOLD`, but for a strip of `UNDERSTORY_DEPTH` inside the edge. The kit has boulders, stumps, logs of 3, 6 and 10 m, ferns and mushrooms; the 10 m log is in no mix of the ground cover.
+
+**Scope.**
+
+- A thin cover everywhere under the canopy, by forest type, moisture and rock: ferns and moss in wet woods, needles and cones in conifers, stones where the rock is near.
+- Set pieces some 40 to 150 m apart, each with a reason a walker can read: a fallen giant with its root plate and the gap it tore, a field of mossy boulders below a slope, a ring of old stumps, a nurse log with young trees, a hollow with ferns, one very large lone boulder. A piece is a group placed by one record, the same for the picture and the obstacles.
+- Stretches between them stay open, so that the floors can be walked (P-041) and the pieces stand out.
+- Logs and boulders keep off roads, tracks, footpaths and peak trails with their whole length, and off settlements; they are solid, with stumps low enough to step on.
+- A layer of its own that switches on and off (D-814), with a smaller share on phones.
+
+**Gates.** At most 0.5 ms more on the G14's graphics card in a forest, no step over 4 ms on the main thread, and no visible arrival within 60 m of the walker. The placement draws only; if a set piece shapes the ground, `GENERATOR_VERSION` moves.
+
+**Done when** frames at eye height from six forests of seeds 7 and 1983, before and after, show floors that differ from each other; a test walks each forest without being caught; a test finds no log or boulder on a path; Niklas has walked one on the G14.
+
+### WP-2.232 Night light in the woods
+
+After WP-2.231 (Niklas, 2026-12-29: "fireflies in the evening, but maybe fluorescent moss and pale moonbeams and such"). Fireflies over meadows, banks and forest edges on warm evenings; moss and mushrooms that glow faintly in old and wet woods; pale beams where a high moon stands over a gap in the canopy. Each has its season, hour and weather, each switches off, and the night stays dark enough for lanterns and the player's light to matter.
+
+### WP-2.233 The title of an area
+
+Niklas, 2026-12-29: on entering a zone, town, ruin, dungeon or other named area, its name stands in the middle of the screen above the character, with the greater region or realm. "And name should be translated if you know the language (maybe original in parentheses)." Two halves: the title and the moment it shows (once on entering, not again while crossing a border back and forth), and a stored table of names, languages, translations and realms, which the history session offers to supply. Knowledge of languages is D-1420, not built. Who builds which half is open.
+
 ### WP-2.192 The path cell
 
 World track, after WP-2.168 (P-067, D-1221 to D-1223). For one level-6 tile: the gates on its edges, its destinations, which of them are linked, and the lines, laid in a fixed order so that later ones join earlier ones. A tool draws the result as a plan on relief; nothing is rendered in the world.
