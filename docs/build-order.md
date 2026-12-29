@@ -189,6 +189,8 @@ Amended again 2026-12-25 (D-1056). WP-2.155, mesa country, moves up to follow th
 
 Amended a third time 2026-12-25 (P-067, D-1225), for the dense footpaths. **World track:** WP-2.124a, WP-2.155, WP-2.174a, WP-2.174b, WP-2.191, WP-2.124b, WP-2.168, WP-2.192, WP-2.193, WP-2.194, WP-2.154, WP-2.156, WP-2.72 and on as above.
 
+Amended a fourth time 2026-12-29, after Niklas's test on the G14 (Niklas: "Yes, please put the faster generation first. It is very long right now."). **World track:** the ground's settling after "Walk here" (part of WP-2.174b and WP-2.191a, still open) and WP-2.175, faster generation, side by side; then the shiver of edited ground (D-574; its id is reserved when it starts); then WP-2.191b, WP-2.124b and on as above.
+
 ### WP-2.143 The proving ground
 
 Game track, first (D-813). Branch `wp-2.143-proving-ground`.
@@ -3315,6 +3317,14 @@ World track, after WP-2.155 (P-058, D-1118 to D-1124, D-1056). Two parts.
 5. **D-1123, the map before the roads.** After this package the roads are 76 to 79% of the wait here. Recommendation: judge it from the G14's rows, as decided.
 
 **Merged for the test** 2026-12-28 (Niklas: "please merge to main and proceed."). Not signed off; the open questions wait for his test on the G14 and the iPhone, and WP-2.191 goes on meanwhile.
+
+### WP-2.175 Faster generation
+
+World track, before WP-2.191b (Niklas, 2026-12-29). On the G14 seed 2024 took 294.2 s at generator 45, against 136.5 s for seed 1983 at generator 35. 204 s of it is spent on the main thread between the phases: the named peaks on the tiles 69.1 s, the settlements ashore 53.0 s, the drawn ground and the water plan 44.0 s, the terraces 26.8 s; the roads take 53.7 s, 44.7 s of them on data tiles. The history (WP-3.6) has joined the build since.
+
+The package finds out what each of these stages waits for and makes the waiting short: batches in place of one tile at a time, stages side by side where neither reads the other, no tile made twice, and a cheaper exact kernel where one is needed. The same seed still gives the same world on every machine (D-1010).
+
+**Done when:** the stages above take at most half their time by count of batches and by measured time here, with an estimate for the G14 of at most 120 s for a new world, or the reason why not; the contract digests have not moved; `npm run check` passes. Niklas's run on the G14 gives the real figure.
 
 ### WP-2.191 The tracks on the ground
 
