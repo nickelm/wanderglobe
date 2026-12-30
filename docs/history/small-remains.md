@@ -53,7 +53,16 @@ The plan asked that every walk through land settled for 1,000 years pass two. On
 
 ## Cost
 
-**COST**
+The benchmark walk passes eight remains, the nearest at 132 m. It ran twice with them and twice without, on a machine without a graphics card.
+
+| Per frame, two runs each      | Without        | With           |
+| ----------------------------- | -------------- | -------------- |
+| Time to draw, median          | 637 and 676 ms | 685 and 699 ms |
+| Time to draw, mean            | 736 and 794 ms | 806 and 853 ms |
+| Game code for all sites, mean | 3.5 and 4.2 ms | 2.6 and 2.9 ms |
+| Triangles, median             | 769,000        | 784,000        |
+
+Drawing takes about 5% longer in the median and 8% in the mean, while two equal runs differ by 2% to 8%. The game code shows no extra cost. That the frame time stays within today's is therefore shown for the game code only; drawing still has to be measured on a real graphics card.
 
 ## What is left out
 
