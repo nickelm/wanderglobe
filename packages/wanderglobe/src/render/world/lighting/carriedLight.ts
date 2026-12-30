@@ -173,6 +173,7 @@ function wispMaterial(
     blending: AdditiveBlending,
     fog: false,
   });
+  m.name = 'carried light';
   const corner = attribute('position', 'vec3');
   const across = varyingProperty('vec3', 'vWisp');
   m.positionNode = Fn(() => {

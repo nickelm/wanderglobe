@@ -72,10 +72,11 @@ try {
       'warning: a software adapter in gpu mode; headless Chromium may not reach the GPU. Try HEADED=1.',
     );
   }
-  // After a run that was cut short the app asks before it builds the world again.
-  if (await page.evaluate(() => document.body.innerText.includes('Build the world again'))) {
-    log('the last visit was cut short; building again');
-    await button(page, 'Build the world again');
+  // After a run that was cut short the app asks before it opens the world again.
+  for (const again of ['Build the world again', 'Load the saved world']) {
+    if (!(await page.evaluate((t) => document.body.innerText.includes(t), again))) continue;
+    log(`the last visit was cut short: ${again}`);
+    await button(page, again);
   }
   log('app up; waiting for the world');
   await page.waitForFunction(() => window.wanderglobe.globe.terrainReady === true, null, {
