@@ -1777,7 +1777,10 @@ export interface DetailOptions {
   dispatchWork?: number;
   /** False: no run of a spline is skipped (`packAnchorEdits`); the same heights, more work. */
   cull?: boolean;
-  /** The edits' WGSL (D-565): EDITS_WGSL's walk (`current`, the default) or the flat walk. */
+  /**
+   * The edits' WGSL (D-565): the flat walk (the default: one call into the edits, which Direct3D
+   * compiles in a twentieth of the time) or EDITS_WGSL's walk (`current`). The same heights.
+   */
   wgsl?: DetailWgsl;
   /** The probes (`?detailProbe`, D-565), to find what crashes D3D12; none by default. */
   probes?: readonly DetailProbe[];
@@ -2205,7 +2208,7 @@ function mainTextOf(opts: TextOptions, w: WorldParts): string {
     w.zones !== null,
     w.bed,
     opts.tally ?? false,
-    opts.wgsl === 'flat',
+    opts.wgsl !== 'current',
     !(opts.probes ?? []).includes('nocover'),
     w.fine,
   );

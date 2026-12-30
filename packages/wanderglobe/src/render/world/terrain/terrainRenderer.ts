@@ -573,8 +573,8 @@ export class TerrainRenderer {
   detailWork: number | null = null;
   /** False: the detail kernel walks every spline segment (WP-2.92a's check). */
   detailCull = true;
-  /** The detail kernel's edit WGSL (`?detailWgsl=flat`, D-565). */
-  detailWgsl: DetailWgsl = 'current';
+  /** The detail kernel's edit WGSL (D-565): the flat walk; `?detailWgsl=current` the other. */
+  detailWgsl: DetailWgsl = 'flat';
   /** The detail kernel's probes (`?detailProbe=`, D-565); none by default. */
   detailProbes: DetailProbe[] = [];
   /**

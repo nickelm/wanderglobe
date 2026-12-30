@@ -106,8 +106,8 @@ interface Arrival {
   since: number;
   /** Frames since the takeover; −1 before it. */
   frames: number;
-  /** The cover says that the ground's kernel compiles. */
-  compiling?: boolean;
+  /** The cover says that the ground's kernel compiles: since when (ms), and the second it shows. */
+  compiling?: { from: number; shown: number };
 }
 
 export class TrailFollower {
@@ -331,13 +331,19 @@ export class TrailFollower {
       if (++a.frames <= SETTLE) return;
       if (a.cut && a.covered && this.view.groundCompiling && !this.grounded(at)) {
         // No fine tile can be drawn before the kernel is there: the patience starts after it.
-        if (!a.compiling) this.o.cover?.(COMPILING_LINE);
-        a.compiling = true;
+        // A compilation tells nothing of how far it is: the time it has taken says it goes on.
+        a.compiling ??= { from: this.now(), shown: -1 };
+        const s = Math.floor((this.now() - a.compiling.from) / 1000);
+        if (s !== a.compiling.shown) {
+          a.compiling.shown = s;
+          const clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+          this.o.cover?.(s < 3 ? COMPILING_LINE : `${COMPILING_LINE} ${clock}`);
+        }
         a.since = this.now();
         return;
       }
       if (a.compiling) {
-        a.compiling = false;
+        a.compiling = undefined;
         this.o.cover?.(GROUND_LINE);
       }
       const late = this.now() - a.since > GROUND_PATIENCE;
