@@ -29,7 +29,7 @@ export type { ShapeBearer, ShapeGift, ShapeRule } from './shapeClock';
 export { querySight, SIGHT } from './sight';
 export { isAvoided, refusalText } from './events';
 export type { Cast } from './casting';
-export { CHARM_SLOTS, charmOffered, charmUntil } from './charms';
+export { CHARM_SLOTS, charmOffered, charmSlotOf, charmUntil } from './charms';
 export type { CharmSlot } from './charms';
 export { wanting } from './strengths';
 export { isCharm } from './charms';

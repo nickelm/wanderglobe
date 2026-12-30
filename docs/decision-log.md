@@ -8891,6 +8891,12 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 
 **Decided** 2026-12-30 (Niklas: "Trees and forest floor first. The rolling hills was a spur of the moment thing. If we can retain some of the fine detail even for settlements, then that might help."). The forest floor (WP-2.231) and the trees (WP-2.248, WP-2.249) come first; how the trees are made is still P-078's open question. WP-2.245 waits and becomes smaller: the fields and the edge of a settlement keep more of the fine relief that the land has anyway. The swells of 80 to 400 m are built only if that falls short.
 
+### D-1450 · 2026-12-30 · holds · Trees are grown offline by a script in Blender
+
+**Question** (P-078, WP-2.248, WP-2.249). How do trees get many shapes: more specs by hand, trees grown offline in headless Blender, or free packs? **Recommendation.** Grown offline: a script gives a trunk with a root flare, limbs that fork by the kind's habit and leaf clusters as cards, in several shapes and ages per kind; one oak first, judged beside today's in the same light before any other is made.
+
+**Decided** 2026-12-30 (Niklas: "Yes, blender script. Sounds great!"). Holds as recommended, with P-078's gates. The trees' kit is an exception to Rule 11 of `CLAUDE.md`, as the settlements' kit is (D-1170); the rule names it when the kit reaches the engine.
+
 ### D-1457 · 2026-12-29 · holds · A starting village has at most 300 people
 
 **Decision** (Niklas, 2026-12-29). After walking through Puradach, with 931 people, he found it "nice for a big town. Probably want a smaller village as a starter village though." The candidates now have 80 to 300 people; the limit was 1,500. Only the choice of villages changes, and nothing else in the history. He also asks whether every starting village should have a smithy; the settlement generator places buildings, so that is for the settlements' track.

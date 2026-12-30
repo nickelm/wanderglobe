@@ -247,6 +247,10 @@ const SLOT_OF: Readonly<Record<Lone['kind'], CharmSlot>> = {
   burst: 'travel',
 };
 
+/** The place for charms that a spell belongs to; null for what is no charm. */
+export const charmSlotOf = ({ does }: Pick<Spell, 'does'>): CharmSlot | null =>
+  isCharm(does) ? SLOT_OF[does.kind] : null;
+
 /** Until when a spell's own charm lies on whom it is for (s); -Infinity where it does not. */
 export function charmUntil(on: Fighter | null, does: Lone): number {
   if (!on) return -Infinity;
@@ -277,7 +281,7 @@ export function charmOffered(
   slot: CharmSlot,
   now: number,
 ): Spell | null {
-  const all = (f.spec.spells ?? []).filter((s) => isCharm(s.does) && SLOT_OF[s.does.kind] === slot);
+  const all = (f.spec.spells ?? []).filter((s) => charmSlotOf(s) === slot);
   const until = (s: Spell) => Math.max(now, charmUntil(s.own ? f : target, s.does as Lone));
   // A chant that is on comes first of those that lie there.
   const ends = (s: Spell) => (until(s) === Infinity ? 0 : until(s));

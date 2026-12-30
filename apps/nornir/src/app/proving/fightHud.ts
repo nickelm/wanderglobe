@@ -13,13 +13,11 @@
  *   weapon may swing again, and is bright where it then will, dull where the target is out of reach,
  *   behind or not there. Where styles go with the swing (WP-2.173) it is pale for a plain blow and
  *   thicker and of the held style's color for that one, and hatched where the blow waits.
- * - **The bar.** _Strike_ (1), _Hamstring cut_ (2), _Second wind_ (3) and _Target_ (Tab), each
- *   a button for the mouse and the thumb: its cost, the cooldown sweeping down over it with its
- *   seconds, dimmed while vigor is short, red while the target is out of reach or behind. A style
- *   that goes with the swing asks for neither target nor cooldown: its button is dim where the vigor
- *   will not suffice by the next swing, its cost is that of the swing it would go with, by weapon and
- *   haste, and while it is held it has a thick border in its color and a word, _next_, _waits_ or
- *   _short_ (`styleText.ts`).
+ * - **The bars** are the player's own to fill (`barsView.ts`, WP-2.244): each place shows its cost, its
+ *   wait sweeping down over it with the seconds, dimmed while it cannot be done and red while the
+ *   target is out of reach or behind (`deedView.ts`). A style that goes with the swing asks for
+ *   neither target nor cooldown: while it is held it has a thick border in its color and a word,
+ *   _next_, _waits_ or _short_ (`styleText.ts`).
  * - **Refusals.** Every refusal's reason, in the middle of the view, fading after two seconds.
  * - **Numbers.** Damage, heals and a slow float up from the head of whoever took them. A
  *   critical hit's is larger and of a color of its own, whoever landed it (D-1029). A hit that a
@@ -30,74 +28,31 @@
  * - **A fall.** _You have fallen_ and a _Rise_ button.
  */
 import type { Vec3d } from '@nickelm/wanderglobe/core';
-import { CARES, placed, placedSecond, SECOND_PLACES, tending } from '../../game/classes';
-import type { Care } from '../../game/classes';
-import {
-  ABILITY_IDS,
-  CHARM_SLOTS,
-  charmOffered,
-  wanting,
-  isAvoided,
-  isStyle,
-  SPELL_COLORS,
-  STYLE_SLOTS,
-} from '../../game/combat';
 import { CLASSES } from '../../game/classes';
-import type { Build, Spell } from '../../game/classes';
-import type {
-  AbilityId,
-  CharmSlot,
-  Combat,
-  CombatEvent,
-  Fighter,
-  StyleSlot,
-  SwingState,
-  Undone,
-  Wanting,
-} from '../../game/combat';
-import {
-  abilityLook,
-  brokenWords,
-  heldColor,
-  hitWords,
-  SLOT_NAMES,
-  slotLook,
-  spellLook,
-  styleColor,
-  swingLook,
-} from './styleText';
-import type { Company } from '../../game/group';
+import type { Build } from '../../game/classes';
+import type { Deed } from '../../game/bars';
+import { isAvoided, SPELL_COLORS } from '../../game/combat';
+import type { Combat, CombatEvent, Fighter, SwingState, Undone } from '../../game/combat';
+import { BarsStore } from './barsStore';
+import { BarsView } from './barsView';
+import { Deeds } from './deedView';
+import { div, setText } from './dom';
+import { brokenWords, hitWords, swingLook } from './styleText';
 import { GroupFrames } from './groupFrames';
 import type { GroupActions } from './groupFrames';
 import { SignRow, signColor, signOf, signPicture, signsOn } from './icons';
 import type { SignId } from './icons';
 import { swingsOtherwise, swingWords } from './swingText';
-import type { AbilityLook } from './styleText';
 import type { SwingWords } from './swingText';
 
 export interface HudActions extends GroupActions {
-  ability(a: AbilityId): void;
-  /** The style that a slot of the lines' offers, or that is held in it. */
-  slot(s: StyleSlot): void;
-  /** Casts the spell at a place of the bar, or makes the next one a quick one (WP-2.206). */
-  spell(i: number): void;
-  quick(): void;
+  /** Does what stands on a place of the bars. */
+  act(deed: Deed): void;
   /** Takes the other weapon in hand. */
   swap(): void;
-  /** Gives the strengthenings that are wanting, one after another, or leaves off (WP-2.219). */
-  strengthen(): void;
-  /** Casts what a Healer has for the whole group: haste for a fight, or the chant for the road. */
-  rally(): void;
-  /** Casts what a place for charms offers (WP-2.213). */
-  charm(slot: CharmSlot): void;
-  /** Casts what holds the target, or wakes a friend; and breaks free oneself (WP-2.222). */
-  hold(place: number): void;
-  breakFree(): void;
-  /** Begins the bärsärk's _Charge_. */
-  surge(): void;
-  /** Guards, protects or steps in for the friend, or leaves off. */
-  care(c: Care): void;
   tab(): void;
+  /** Says something that is no refusal. */
+  say(text: string): void;
   clear(): void;
   rise(): void;
 }
@@ -116,23 +71,12 @@ interface Float {
 /** What a number takes of the height as another comes over it (px): plain, critical, a line under it. */
 const FLOAT_TALL = { plain: 18, critical: 32, part: 13 };
 
-const HOLD_LETTERS = ['F', 'G', 'B', 'N', 'J', 'K', 'U'] as const;
 /** What stands over a head for as long as it lasts. */
 const HEAD_SIGNS: readonly SignId[] = ['sleep', 'stun', 'root'];
 const FLOAT_LIFE = 1.1;
 const REFUSAL_LIFE = 2;
 /** How many hits the log keeps. */
 const HIT_LOG = 200;
-const CARE_NAMES: Readonly<Record<Care, string>> = {
-  guard: 'Guard',
-  protect: 'Protect',
-  intercept: 'Intercept',
-};
-const CARE_TITLES: Readonly<Record<Care, string>> = {
-  guard: 'Your shield blocks for your friend',
-  protect: 'You take a share of your friend’s threat',
-  intercept: 'You take your friend’s next blow',
-};
 /** What floats up from one that a blow did nothing to. */
 const AVOIDED: Readonly<Record<Undone, string>> = {
   evaded: 'Evaded',
@@ -141,12 +85,6 @@ const AVOIDED: Readonly<Record<Undone, string>> = {
   missed: 'Missed',
   turned: 'Warded',
 };
-const CHARM_NAMES: Readonly<Record<CharmSlot, string>> = {
-  curse: 'Curse',
-  ward: 'Ward',
-  travel: 'Travel',
-};
-
 const SWING_WORDS: Record<SwingState, string> = {
   swinging: 'attacking',
   none: '',
@@ -196,31 +134,14 @@ export class FightHud {
   private readonly targetHealth: Bar;
   private readonly targetLine: HTMLDivElement;
   private readonly targetSwing: SwingLine;
-  private readonly buttons = new Map<AbilityId, AbilityButton>();
-  private readonly slots = new Map<StyleSlot, AbilityButton>();
-  private readonly surge: AbilityButton;
-  private readonly spells: AbilityButton[] = [];
-  private readonly quick: AbilityButton;
-  private readonly swap: AbilityButton;
-  private readonly strength: AbilityButton;
-  private readonly rally: AbilityButton;
-  /** Whether the player gives the strengthenings that are wanting, one after another. */
-  giving = false;
-  /** The weapon the player may change to, for who has two; null for who has not. */
-  other: string | null = null;
-  private readonly cares = new Map<Care, AbilityButton>();
-  /** The player's group (WP-2.220). */
-  group: Company | null = null;
-  /** Who was chosen for the player's heals and cares: a member, or the player; null for none. */
-  chosen: string | null = null;
+  /** What the player can do, whom it is done to, and how it looks. */
+  readonly deeds: Deeds;
+  readonly bars: BarsView;
   private readonly groupFrames: GroupFrames;
   private readonly myFrame: HTMLDivElement;
   /** What lies on the player, and on the target (WP-2.214). */
   private readonly mySigns = new SignRow();
   private readonly targetSigns = new SignRow();
-  private readonly charms = new Map<CharmSlot, AbilityButton>();
-  private readonly holds: AbilityButton[] = [];
-  private readonly free: AbilityButton;
   /** The signs over whoever is held, by its id. */
   private readonly heads = new Map<string, SignRow>();
   private readonly refusal: HTMLDivElement;
@@ -291,52 +212,12 @@ export class FightHud {
     this.castLine.append(this.castFill, this.castText);
     this.castLine.hidden = true;
     bar.appendChild(this.castLine);
-    // 5 is _Second wind_'s.
-    for (let i = 0; i < 8; i++) {
-      const b = new AbilityButton(String(i < 4 ? i + 1 : i + 2), '', () => actions.spell(i));
-      this.spells.push(b);
-      bar.appendChild(b.el);
-    }
-    this.quick = new AbilityButton('4', 'Quick Cast', () => actions.quick());
-    bar.appendChild(this.quick.el);
-    this.swap = new AbilityButton('6', '', () => actions.swap());
-    CHARM_SLOTS.forEach((slot, i) => {
-      const b = new AbilityButton(String(i + 6), CHARM_NAMES[slot], () => actions.charm(slot));
-      this.charms.set(slot, b);
+    this.deeds = new Deeds(combat, playerId, {
+      swap: actions.swap,
+      refuse: (text, action) => this.refuse(text, combat.time, action),
     });
-    STYLE_SLOTS.forEach((slot, i) => {
-      const b = new AbilityButton(String(i + 1), SLOT_NAMES[slot], () => actions.slot(slot));
-      this.slots.set(slot, b);
-      bar.appendChild(b.el);
-    });
-    ABILITY_IDS.forEach((id, i) => {
-      const { name } = combat.n.abilities[id];
-      const b = new AbilityButton(String(i + 1), name, () => actions.ability(id));
-      if (isStyle(id)) b.el.style.setProperty('--pg-style', styleColor(id));
-      this.buttons.set(id, b);
-      bar.appendChild(b.el);
-    });
-    bar.append(this.swap.el, ...[...this.charms.values()].map((b) => b.el));
-    CARES.forEach((care, i) => {
-      const b = new AbilityButton(String(i + 6), CARE_NAMES[care], () => actions.care(care));
-      this.cares.set(care, b);
-      bar.appendChild(b.el);
-    });
-    this.strength = new AbilityButton('0', 'Buffs', () => actions.strengthen());
-    this.rally = new AbilityButton('−', '', () => actions.rally());
-    bar.append(this.strength.el, this.rally.el);
-    this.surge = new AbilityButton('9', 'Charge', () => actions.surge());
-    bar.appendChild(this.surge.el);
-    for (let i = 0; i < SECOND_PLACES; i++) {
-      const b = new AbilityButton(HOLD_LETTERS[i], '', () => actions.hold(i));
-      this.holds.push(b);
-      bar.appendChild(b.el);
-    }
-    this.free = new AbilityButton('=', 'Break free', () => actions.breakFree());
-    bar.appendChild(this.free.el);
-    const tab = new AbilityButton('Tab', 'Target', () => actions.tab());
-    tab.el.classList.add('pg-tab');
-    bar.appendChild(tab.el);
+    this.bars = new BarsView(this.deeds, new BarsStore(browserStorage), touch, actions);
+    bar.appendChild(this.bars.el);
     this.swingLine = div('pg-swing');
     this.swingFill = div('pg-swing-fill');
     this.swingLine.append(this.swingFill);
@@ -358,7 +239,16 @@ export class FightHud {
     this.fallen.append(words, rise);
     this.fallen.hidden = true;
 
-    this.el.append(frames, this.groupFrames.el, bar, this.refusal, this.floatLayer, this.fallen);
+    this.el.append(
+      frames,
+      this.groupFrames.el,
+      bar,
+      this.bars.book,
+      this.bars.ghost,
+      this.refusal,
+      this.floatLayer,
+      this.fallen,
+    );
   }
 
   /**
@@ -448,31 +338,6 @@ export class FightHud {
     }
   }
 
-  /** Chooses who the player's heals and cares go to; the same again leaves it to the rule. */
-  choose(id: string): void {
-    this.chosen = this.chosen === id ? null : id;
-  }
-
-  /** The members of the group, without the player. */
-  private get friends(): Fighter[] {
-    return this.group?.members.map((m) => m.fighter) ?? [];
-  }
-
-  /** The member that was chosen, if one was. */
-  private get picked(): Fighter | null {
-    return this.friends.find((f) => f.id === this.chosen) ?? null;
-  }
-
-  /** Whom the player guards, protects and steps in for: the chosen, or whoever is struck most easily. */
-  get caredFor(): string | null {
-    const { friends, picked } = this;
-    if (picked) return picked.id;
-    const me = this.combat.get(this.playerId);
-    return (
-      (this.group?.byWeakness(me)[0] ?? friends.find((f) => !f.dead) ?? friends[0])?.id ?? null
-    );
-  }
-
   /** Says what the player is over its bars. */
   setClass({ class: id, level }: Pick<Build, 'class' | 'level'>): void {
     const { one } = CLASSES[id].name;
@@ -511,7 +376,7 @@ export class FightHud {
       const far = me.spec.spells?.some((x) => c.distance(me, t) <= x.range);
       const s = state === 'range' && far ? '' : SWING_WORDS[state];
       if (s) parts.push(s);
-      if (t.target !== this.playerId && this.group?.has(t.target) && !t.dead)
+      if (t.target !== this.playerId && this.deeds.group?.has(t.target) && !t.dead)
         parts.unshift(`on ${c.get(t.target!).name}`);
       setText(this.targetLine, parts.join(' · '));
       this.targetSigns.show(signsOn(t, c.time));
@@ -524,69 +389,15 @@ export class FightHud {
       );
     }
 
-    if (this.chosen !== this.playerId && !this.picked) this.chosen = null;
-    this.groupFrames.show(c, me, this.group, this.chosen);
+    const { deeds } = this;
+    if (deeds.chosen !== this.playerId && !deeds.picked) deeds.chosen = null;
+    this.groupFrames.show(c, me, deeds.group, deeds.chosen);
     this.myFrame.classList.toggle(
       'pg-chosen',
-      this.chosen === this.playerId && this.friends.length > 0,
+      deeds.chosen === this.playerId && deeds.friends.length > 0,
     );
-    const { caredFor } = this;
-    for (const [care, b] of this.cares) {
-      b.el.hidden = caredFor === null || !me.spec.cares?.[care];
-      if (b.el.hidden) continue;
-      const on = me.cares[care] !== null;
-      const no = on ? null : c.checkCare(this.playerId, care, caredFor);
-      b.show({
-        cost: '',
-        held: on,
-        badge: '',
-        short: no !== null,
-        out: no?.reason === 'friendFar',
-        title: `${CARE_TITLES[care]} (${b.key})`,
-      });
-      if (care === 'intercept') b.cooldown(me.interceptAt - c.time, c.n.care.intercept.wait);
-    }
-    this.swap.el.hidden = !this.other;
-    if (this.other) this.swap.name = this.other;
-    this.surge.el.hidden = !me.spec.surge;
-    if (me.spec.surge) {
-      const { lasts, speed } = c.n.surge;
-      const left = me.surging === null ? 0 : me.surging - c.time;
-      this.surge.show({
-        cost: '',
-        held: left > 0,
-        badge: '',
-        short: left <= 0 && c.checkSurge(this.playerId) !== null,
-        out: false,
-        title: `Charge (9): +${Math.round(100 * (speed - 1))}% speed · ${lasts} s · no slow, no stun`,
-      });
-      // What is left of the run first, then the wait.
-      if (left > 0) this.surge.cooldown(left, lasts);
-      else this.surge.cooldown(me.surgeAt - c.time, c.surgeWait(this.playerId));
-    }
-    const known = placed(me.spec.spells);
-    const casts = known.length > 0;
-    this.showCharms(me, t);
-    this.showStrengths(me);
-    this.showHolds(me);
-    this.showCasting(me, known);
-    const lines = c.styles === 'lines' || casts;
-    for (const [slot, b] of this.slots) {
-      b.el.hidden = !lines || casts;
-      if (b.el.hidden) continue;
-      const look = slotLook(c, this.playerId, slot, b.key);
-      b.name = look.name;
-      if (look.style) b.el.style.setProperty('--pg-style', heldColor(look.style.id));
-      b.show(look);
-    }
-    for (const [id, b] of this.buttons) {
-      b.el.hidden = lines && isStyle(id);
-      if (id === 'secondWind') b.key = lines ? '5' : '3';
-      const left = c.cooldown(this.playerId, id);
-      const total = Math.max(c.n.globalCooldown, c.n.abilities[id].cooldown);
-      b.cooldown(left, left > c.n.globalCooldown ? c.n.abilities[id].cooldown : total);
-      b.show(abilityLook(c, this.playerId, id, b.key));
-    }
+    this.bars.update();
+    this.showCasting(me);
 
     const age = now - this.refusalAt;
     this.refusal.style.opacity =
@@ -620,110 +431,6 @@ export class FightHud {
     }
   }
 
-  /**
-   * Whom a heal for one goes to: who was chosen, or without a choice the most hurt of the group, null
-   * for the player (D-1347); one that raises to who has fallen.
-   */
-  mended({ raises, heals }: Spell): string | null {
-    const { friends, picked } = this;
-    if (raises)
-      return (picked?.dead ? picked : (friends.find((f) => f.dead) ?? friends[0]))?.id ?? null;
-    if (picked && !picked.dead) return picked.id;
-    if (this.chosen === this.playerId && !heals?.own) return null;
-    const share = (f: Fighter) => f.health / f.full;
-    const [most] = friends.filter((f) => !f.dead).sort((a, b) => share(a) - share(b));
-    if (!most) return null;
-    return heals?.own || share(most) < share(this.combat.get(this.playerId)) ? most.id : null;
-  }
-
-  /** The curses', the ward's and the chant's buttons (WP-2.213). */
-  private showCharms(me: Fighter, target: Fighter | null): void {
-    const { combat: c, playerId } = this;
-    for (const [slot, b] of this.charms) {
-      const spell = charmOffered(me, target, slot, c.time);
-      // A Healer has the chant for the road beside its haste (`rallying`).
-      b.el.hidden = !spell || tending(me.spec.spells);
-      if (b.el.hidden || !spell) continue;
-      b.name = spell.name;
-      b.el.style.setProperty('--pg-style', SPELL_COLORS[spell.id].body);
-      const look = spellLook(c, playerId, spell, b.key);
-      const sung = me.charmed.chant?.spell.id === spell.id;
-      b.show({ ...look, held: look.held || sung, badge: sung ? 'on' : look.badge });
-      b.cooldown((me.spellAt.get(spell.id) ?? 0) - c.time, spell.waits ?? 1);
-    }
-  }
-
-  /** What the button for the whole group casts now, null for who has none. */
-  rallying(): Spell | null {
-    const me = this.combat.get(this.playerId);
-    const { spells = [] } = me.spec;
-    if (!tending(spells)) return null;
-    const on = me.target === null ? null : this.combat.get(me.target);
-    const fights = me.inCombat || (on !== null && !on.dead);
-    const haste = spells.find((s) => s.id === 'groupHaste');
-    return (fights ? haste : undefined) ?? spells.find((s) => s.id === 'travel') ?? haste ?? null;
-  }
-
-  /** The friend that _Wake_ goes to: the chosen, or the first that sleeps; null for none. */
-  sleeper(): string | null {
-    const { time } = this.combat;
-    const sleeps = (f: Fighter | null) => f?.holds.on('sleep', time) === true;
-    const { picked } = this;
-    return (sleeps(picked) ? picked : this.friends.find(sleeps))?.id ?? null;
-  }
-
-  /** The friend that a cure goes to: the chosen or the first that has what it ends, else the player. */
-  private ailing(blights: boolean): string | null {
-    const ails = (f: Fighter | null) =>
-      f !== null && !f.dead && (f.ails.ill(this.combat.time) || (blights && !!f.ails.blight));
-    const { picked } = this;
-    if (ails(picked)) return picked!.id;
-    if (ails(this.combat.get(this.playerId))) return this.playerId;
-    return this.friends.find(ails)?.id ?? null;
-  }
-
-  /** The friend a spell of the second bar goes to; null for one that goes to the target, or for none. */
-  helped({ does }: Spell): string | null {
-    if (does?.kind === 'wake') return this.sleeper();
-    return does?.kind === 'cure' ? this.ailing(does.blights) : null;
-  }
-
-  /** The buttons of the second bar (`placedSecond`), and of breaking free (WP-2.222). */
-  private showHolds(me: Fighter): void {
-    const { combat: c, playerId } = this;
-    const places = placedSecond(me.spec.spells);
-    for (const [i, b] of this.holds.entries()) {
-      const spell = places[i];
-      const kind = spell?.does?.kind;
-      // Nobody has a use for _Wake_ alone.
-      b.el.hidden = !spell || (kind === 'wake' && this.friends.length === 0);
-      if (b.el.hidden || !spell) continue;
-      b.name = spell.name;
-      b.el.style.setProperty('--pg-style', SPELL_COLORS[spell.id].body);
-      const helps = kind === 'wake' || kind === 'cure';
-      const friend = this.helped(spell);
-      const look = spellLook(c, playerId, spell, b.key, friend);
-      const on = me.target === null ? null : c.get(me.target);
-      const holds = kind === 'hold' && on !== null && !on.dead && c.hostile(me, on);
-      const immune = holds && c.wouldHold(on.id, spell) <= 0;
-      b.cooldown((me.spellAt.get(spell.id) ?? 0) - c.time, spell.waits ?? 1);
-      if (helps) b.show({ ...look, short: look.short || friend === null });
-      else b.show({ ...look, short: look.short || immune, badge: immune ? 'immune' : look.badge });
-    }
-    this.free.el.hidden = !me.spec.breaksFree;
-    if (this.free.el.hidden) return;
-    const { waits } = c.n.free;
-    this.free.show({
-      cost: '',
-      held: false,
-      badge: '',
-      short: c.checkFree(playerId) !== null,
-      out: false,
-      title: `Break free (=): ends sleep, stun, root, slows, curses, wounds and illness · every ${waits / 60} min`,
-    });
-    this.free.cooldown(me.freeAt - c.time, waits);
-  }
-
   /** The signs over the heads of whoever is held, for as long as they are. */
   private showHeads(project: Projector): void {
     const { combat: c } = this;
@@ -754,72 +461,12 @@ export class FightHud {
       }
   }
 
-  /** The strengthening that is wanting next, null for none. */
-  wanting(): Wanting | null {
-    return wanting(this.combat.get(this.playerId), this.friends, this.combat.time);
-  }
-
-  private showStrengths(me: Fighter): void {
-    const { combat: c, playerId } = this;
-    const all = (me.spec.spells ?? []).filter((s) => s.does?.kind === 'strengthen');
-    const next = this.wanting();
-    this.strength.el.hidden = !all.some((s) => s.id !== 'groupHaste');
-    if (!this.strength.el.hidden) {
-      const most = me.spec.concentration ?? 0;
-      const look = next ? spellLook(c, playerId, next.spell, '0', next.friend) : null;
-      const to = next?.friend ? c.get(next.friend).name : 'yourself';
-      this.strength.el.style.setProperty('--pg-style', SPELL_COLORS.haste.body);
-      this.strength.show({
-        cost: most > 0 ? `${c.holding(playerId)}/${most}` : (look?.cost ?? ''),
-        held: this.giving,
-        badge: this.giving ? 'on' : next ? '' : 'all',
-        short: !next || look!.short,
-        out: look?.out ?? false,
-        title: look ? `${look.title} · on ${to}` : 'Nothing is wanting (0)',
-      });
-    }
-    const spell = this.rallying();
-    this.rally.el.hidden = !spell;
-    if (!spell) return;
-    this.rally.name = spell.name;
-    this.rally.el.style.setProperty('--pg-style', SPELL_COLORS[spell.id].body);
-    const look = spellLook(c, playerId, spell, '−');
-    const sung = me.charmed.chant?.spell.id === spell.id;
-    this.rally.show({ ...look, held: look.held || sung, badge: sung ? 'on' : look.badge });
-  }
-
-  /** The spells' buttons, _Quick Cast_, the mana and the cast under way (WP-2.206). */
-  private showCasting(me: Fighter, known: readonly (Spell | undefined)[]): void {
+  /** The mana and the cast under way (WP-2.206). */
+  private showCasting(me: Fighter): void {
     const { combat: c, playerId } = this;
     this.playerMana.el.hidden = !me.spec.mana;
     this.el.classList.toggle('pg-casts', me.spec.mana !== undefined && me.spec.mana > 0);
     if (me.spec.mana) this.playerMana.set(me.mana, me.fullMana);
-    this.spells.forEach((b, i) => {
-      const spell = known[i];
-      b.el.hidden = !spell;
-      if (!spell) return;
-      b.name = spell.name;
-      b.el.style.setProperty('--pg-style', SPELL_COLORS[spell.id].body);
-      b.show(spellLook(c, playerId, spell, b.key, this.mended(spell)));
-      // The wait after an interruption, which Quick Cast passes over, or the spell's own.
-      const broken = me.quick ? 0 : me.castAt - c.time;
-      const own = (me.spellAt.get(spell.id) ?? 0) - c.time;
-      if (own > broken) b.cooldown(own, spell.waits!);
-      else b.cooldown(broken, c.n.casting.interrupted.waits);
-    });
-    this.quick.el.hidden = !me.spec.quickCast;
-    if (me.spec.quickCast) {
-      const { lasts, waits } = c.n.casting.quick;
-      this.quick.show({
-        cost: '',
-        held: me.quick || me.casting?.quick === true,
-        badge: me.quick ? 'next' : '',
-        short: c.checkQuick(playerId) !== null,
-        out: false,
-        title: `Quick Cast (4): next spell in ${lasts} s, not interrupted · every ${waits} s`,
-      });
-      this.quick.cooldown(me.quickAt - c.time, waits);
-    }
     const { casting } = me;
     this.castLine.hidden = !casting;
     if (!casting) return;
@@ -876,6 +523,14 @@ export class FightHud {
   }
 }
 
+const browserStorage = (): Storage | null => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+};
+
 /** A line that breaks between its facts alone: a range and a number's name stay in one piece. */
 const whole = (text: string): string =>
   text.replaceAll('–', '\u2060–\u2060').replace(/ (?=[−+\d]|s\b)/g, '\u00a0');
@@ -917,84 +572,4 @@ class Bar {
     this.fill.style.width = `${(100 * Math.max(0, Math.min(1, v / max))).toFixed(1)}%`;
     this.text.textContent = label;
   }
-}
-
-class AbilityButton {
-  readonly el: HTMLButtonElement;
-  private readonly sweep: HTMLDivElement;
-  private readonly secs: HTMLDivElement;
-  private readonly badge: HTMLDivElement;
-  private readonly cost: HTMLDivElement;
-  private lastSecs = '';
-
-  private readonly keyEl = div('pg-key');
-  private readonly nameEl = div('pg-name');
-
-  constructor(
-    private at: string,
-    name: string,
-    act: () => void,
-  ) {
-    this.el = document.createElement('button');
-    this.el.type = 'button';
-    this.el.className = 'pg-ability';
-    this.keyEl.textContent = at;
-    this.nameEl.textContent = name;
-    this.cost = div('pg-cost');
-    this.sweep = div('pg-sweep');
-    this.secs = div('pg-secs');
-    this.badge = div('pg-badge');
-    this.el.append(this.sweep, this.keyEl, this.nameEl, this.cost, this.secs, this.badge);
-    this.el.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      act();
-    });
-  }
-
-  get key(): string {
-    return this.at;
-  }
-
-  set key(k: string) {
-    this.at = k;
-    setText(this.keyEl, k);
-  }
-
-  set name(n: string) {
-    setText(this.nameEl, n);
-  }
-
-  show(look: Readonly<AbilityLook>): void {
-    const { classList } = this.el;
-    classList.toggle('pg-short', look.short);
-    classList.toggle('pg-out', look.out);
-    classList.toggle('pg-held', look.held);
-    setText(this.badge, look.badge);
-    setText(this.cost, look.cost);
-    if (this.el.title !== look.title) this.el.title = look.title;
-    const pressed = String(look.held);
-    if (this.el.getAttribute('aria-pressed') !== pressed)
-      this.el.setAttribute('aria-pressed', pressed);
-  }
-
-  /** `left` seconds of a cooldown of `total` seconds. */
-  cooldown(left: number, total: number): void {
-    const k = total > 0 ? Math.max(0, Math.min(1, left / total)) : 0;
-    this.sweep.style.height = `${(100 * k).toFixed(1)}%`;
-    const s = left > 0.05 ? (left >= 10 ? `${Math.ceil(left)}` : left.toFixed(1)) : '';
-    if (s !== this.lastSecs) {
-      this.lastSecs = s;
-      this.secs.textContent = s;
-    }
-  }
-}
-
-function div(cls: string): HTMLDivElement {
-  const d = document.createElement('div');
-  if (cls) d.className = cls;
-  return d;
-}
-
-function setText(el: HTMLElement, text: string): void {
-  if (el.textContent !== text) el.textContent = text;
 }

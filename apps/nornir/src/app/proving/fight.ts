@@ -9,7 +9,8 @@
  * and hands their events to the view and the interface. A click or a tap selects the dummy it
  * lands on, measured on the screen with a thumb's margin.
  *
- * When a style strikes, at once or with the next swing (WP-2.173), is the rules' to know: a key or a
+ * What the thirty places of the bars do is the player's to say (`barsView.ts`, WP-2.244): a key of one
+ * does what stands there. When a style strikes, at once or with the next swing (WP-2.173), is the rules' to know: a key or a
  * button asks for the ability under either (`Combat.styles`, set by the page).
  *
  * The rules' rolls are seeded from `?seed=` (1983 by default) and `?attempt=` (1), D-710. Sight
@@ -23,17 +24,17 @@ import { Vector3 } from 'three/webgpu';
 import type { PerspectiveCamera } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import type { ObstacleField } from '@nickelm/wanderglobe/query';
-import { armorWorn, CARES, LEVELS, placed, placedSecond, PLAIN, tending } from '../../game/classes';
+import { armorWorn, LEVELS, PLAIN } from '../../game/classes';
 import type { Build } from '../../game/classes';
-import { arm, CHARM_SLOTS, charmOffered, Combat } from '../../game/combat';
-import { slotLook } from './styleText';
-import type { AbilityId, CharmSlot, CombatEvent, StyleMode, StyleSlot } from '../../game/combat';
+import { arm, Combat } from '../../game/combat';
+import type { CombatEvent, StyleMode } from '../../game/combat';
 import { addProvingDummies, provingObstacles, provingSight } from '../../game/proving';
 import type { ProvingDummy, ProvingGround } from '../../game/proving';
 import type { BodyFall } from '@nickelm/wanderglobe/body';
 import { fallHarm } from '../../game/character/controller';
 import type { PlayerCharacter } from '../../game/character/player';
 import { gearSwiftness, heldSpeeds, heldWeapons } from '../../game/items';
+import { PLACE_ACTIONS } from '../input/actions';
 import type { Action } from '../input/actions';
 import { FightHud } from './fightHud';
 import type { Projector } from './fightHud';
@@ -64,41 +65,6 @@ export interface Hunters {
   shapes(project: Projector): PickShape[];
 }
 
-const ABILITY_KEYS: readonly [Action, AbilityId][] = [
-  ['ability1', 'strike'],
-  ['ability2', 'hamstring'],
-  ['ability3', 'secondWind'],
-];
-/** And with the styles of the lines, whose four slots come first. */
-const SLOT_KEYS: readonly (readonly [Action, StyleSlot])[] = [
-  ['ability1', 'plain'],
-  ['ability2', 'place'],
-  ['ability3', 'answer'],
-  ['ability4', 'follow'],
-];
-/** Whoever has spells has them there in place of the styles, and _Quick Cast_ after them (WP-2.206). */
-const SPELL_KEYS: readonly Action[] = [
-  'ability1',
-  'ability2',
-  'ability3',
-  'ability4',
-  // A Healer's heals go on where the charms of the others are (WP-2.218).
-  'ability6',
-  'ability7',
-  'ability8',
-  'ability9',
-];
-const HOLD_KEYS: readonly Action[] = [
-  'ability12',
-  'ability13',
-  'ability14',
-  'ability15',
-  'ability17',
-  'ability18',
-  'ability19',
-];
-const CARE_KEYS: readonly Action[] = ['ability6', 'ability7', 'ability8'];
-
 export class ProvingFight {
   readonly combat: Combat;
   /** The trunks, the boulders and the standing dummies, for every body (WP-2.122). */
@@ -113,6 +79,8 @@ export class ProvingFight {
   readonly hunters: Hunters[] = [];
   /** Takes the Hunter's other weapon in hand, the bow or the sword (WP-2.214). */
   onSwap: (() => void) | null = null;
+  /** Shows what is no refusal: a new thing on the bars (WP-2.244). */
+  onSay: ((text: string) => void) | null = null;
   /** Told each of the frame's events: the player's figure acts them. */
   onEvent: ((e: Readonly<CombatEvent>) => void) | null = null;
   /** The eye of the last frame drawn, planet-centered (m), for the projection. */
@@ -143,21 +111,12 @@ export class ProvingFight {
       this.combat,
       PLAYER,
       {
-        slot: (s) => this.asked.push(() => this.slot(s)),
-        spell: (i) => this.asked.push(() => this.spell(i)),
-        charm: (slot) => this.asked.push(() => this.charm(slot)),
-        swap: () => this.asked.push(() => this.onSwap?.()),
-        quick: () => this.asked.push(() => this.combat.quicken(PLAYER)),
-        surge: () => this.asked.push(() => this.combat.surge(PLAYER)),
-        strengthen: () => this.asked.push(() => (this.hud.giving = !this.hud.giving)),
-        rally: () => this.asked.push(() => this.rally()),
-        hold: (place) => this.asked.push(() => this.hold(place)),
-        breakFree: () => this.asked.push(() => this.combat.breakFree(PLAYER)),
-        care: (c) => this.asked.push(() => this.combat.care(PLAYER, c, this.hud.caredFor)),
-        choose: (id) => this.asked.push(() => this.hud.choose(id)),
+        act: (deed) => this.asked.push(() => this.hud.deeds.act(deed)),
+        swap: () => this.onSwap?.(),
+        say: (text) => this.onSay?.(text),
+        choose: (id) => this.asked.push(() => this.hud.deeds.choose(id)),
         assist: (id) => this.asked.push(() => this.assistWith(id)),
         lead: (id) => this.asked.push(() => this.follow(id)),
-        ability: (a) => this.asked.push(() => this.combat.use(PLAYER, a)),
         tab: () => this.asked.push(() => this.combat.tab(PLAYER)),
         clear: () => this.asked.push(() => this.combat.clear(PLAYER)),
         rise,
@@ -208,28 +167,11 @@ export class ProvingFight {
       },
       { speeds: heldSpeeds(equipment), gear: gearSwiftness(equipment) },
     );
-    this.hud.other = of.class !== 'archer' ? null : held[0] === 'bow' ? 'Spear' : 'Bow';
+    this.hud.deeds.other = of.class !== 'archer' ? null : held[0] === 'bow' ? 'Spear' : 'Bow';
     this.hud.bare = held.length === 0;
     this.hud.setClass(of);
-  }
-
-  /** Holds what a slot shows for the next swing, or lets it go. */
-  private slot(slot: StyleSlot): void {
-    const { style } = slotLook(this.combat, PLAYER, slot, '');
-    if (style) this.combat.useStyle(PLAYER, style.id);
-    else this.refuse('No opening for that now', slot);
-  }
-
-  /** Casts the spell that stands at a place of the bar. */
-  private spell(i: number): void {
-    const spell = placed(this.combat.get(PLAYER).spec.spells)[i];
-    if (spell) this.combat.cast(PLAYER, spell.id, this.hud.mended(spell));
-  }
-
-  /** Casts what stands at a place of the second bar: what holds or harms the target, or helps a friend. */
-  private hold(i: number): void {
-    const spell = placedSecond(this.combat.get(PLAYER).spec.spells)[i];
-    if (spell) this.combat.cast(PLAYER, spell.id, this.hud.helped(spell));
+    // Whoever changes weapons has bars for each: a bow's shots and a spear's styles share no place.
+    this.hud.bars.take(of.class + (this.hud.deeds.other === 'Bow' ? '.spear' : ''));
   }
 
   /** Takes what a member of the group fights as the player's own target. */
@@ -240,33 +182,8 @@ export class ProvingFight {
 
   /** Makes a member the main assist, or leaves that to the tank again. */
   private follow(id: string): void {
-    const { group } = this.hud;
+    const { group } = this.hud.deeds;
     if (group) group.chosen = group.chosen === id ? null : id;
-  }
-
-  /** Haste for the group, or the chant for the road. */
-  private rally(): void {
-    const spell = this.hud.rallying();
-    if (spell) this.combat.cast(PLAYER, spell.id);
-  }
-
-  /** The next strengthening that is wanting, until none is, or something ends the round. */
-  private give(): void {
-    const me = this.combat.get(PLAYER);
-    if (!this.hud.giving || me.casting) return;
-    const next = this.hud.wanting();
-    const waits = next && this.combat.checkSpell(PLAYER, next.spell.id, next.friend)?.reason;
-    // Between two casts it stands still for a moment.
-    if (waits === 'moving' && me.velocity.length() < 0.1) return;
-    this.hud.giving = next !== null && this.combat.cast(PLAYER, next.spell.id, next.friend);
-  }
-
-  /** Casts what a place for charms offers. */
-  private charm(slot: CharmSlot): void {
-    const me = this.combat.get(PLAYER);
-    const on = me.target === null ? null : this.combat.get(me.target);
-    const spell = charmOffered(me, on, slot, this.combat.time);
-    if (spell) this.combat.cast(PLAYER, spell.id);
   }
 
   get playerClass(): Trained {
@@ -314,40 +231,18 @@ export class ProvingFight {
     for (const p of picks) {
       const id = this.pick(p.x, p.y);
       // A member of the group is chosen for what one does for a friend; a foe is the target.
-      if (id && this.hud.group?.has(id)) this.hud.choose(id);
+      if (id && this.hud.deeds.group?.has(id)) this.hud.deeds.choose(id);
       else if (id) this.combat.select(PLAYER, id);
     }
     // Escape before Tab: both within one frame leave a target.
     if (pressed.has('clearTarget')) this.combat.clear(PLAYER);
     if (pressed.has('targetNext')) this.combat.tab(PLAYER);
-    const { spells, quickCast } = this.combat.get(PLAYER).spec;
-    if (spells?.some((s) => s.damage || s.heals)) {
-      // Quick Cast before the spell: both within one frame go together.
-      if (quickCast && pressed.has('ability4')) this.combat.quicken(PLAYER);
-      SPELL_KEYS.forEach((key, i) => pressed.has(key) && this.spell(i));
-      if (pressed.has('ability5')) this.combat.use(PLAYER, 'secondWind');
-    } else if (this.combat.styles === 'lines') {
-      for (const [key, slot] of SLOT_KEYS) if (pressed.has(key)) this.slot(slot);
-      if (pressed.has('ability5')) this.combat.use(PLAYER, 'secondWind');
-    } else
-      for (const [key, ability] of ABILITY_KEYS)
-        if (pressed.has(key)) this.combat.use(PLAYER, ability);
-    // Where whoever has a shield has its cares for a friend.
-    if (spells?.length && !tending(spells))
-      CARE_KEYS.forEach((key, i) => pressed.has(key) && this.charm(CHARM_SLOTS[i]));
-    if (pressed.has('ability10')) this.hud.giving = !this.hud.giving;
-    if (pressed.has('ability11')) this.rally();
-    HOLD_KEYS.forEach((key, i) => pressed.has(key) && this.hold(i));
-    if (pressed.has('ability16')) this.combat.breakFree(PLAYER);
-    if (this.hud.other && pressed.has('ability6')) this.onSwap?.();
-    if (this.hud.caredFor !== null)
-      CARES.forEach((care, i) => {
-        if (pressed.has(CARE_KEYS[i]) && this.combat.get(PLAYER).spec.cares?.[care])
-          this.combat.care(PLAYER, care, this.hud.caredFor);
-      });
-    if (pressed.has('ability9') && this.combat.get(PLAYER).spec.surge) this.combat.surge(PLAYER);
+    // Quick Cast before the spell: both within one frame go together.
+    const keys = PLACE_ACTIONS.flatMap((a, at) => (pressed.has(a) ? [at] : []));
+    const quick = (at: number) => Number(this.hud.bars.on(at) === 'quick');
+    for (const at of keys.sort((a, b) => quick(b) - quick(a))) this.hud.bars.key(at);
     for (const ask of this.asked.splice(0)) ask();
-    this.give();
+    this.hud.deeds.give();
     this.combat.step(dt);
     const me = this.combat.get(PLAYER);
     c.pace = me.dead ? 1 : me.speedFactor(this.combat.time);

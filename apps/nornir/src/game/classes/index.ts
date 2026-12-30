@@ -59,7 +59,6 @@ export {
   placed,
   placedSecond,
   quickCastAt,
-  SECOND_PLACES,
   spellName,
   SPELLS,
   spellsOf,

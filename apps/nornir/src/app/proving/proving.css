@@ -49,9 +49,16 @@ body {
   pointer-events: auto;
 }
 
-/* On a touch screen it ends over the abilities, for one held upright, and scrolls from there. */
-.pg-panel-touch {
-  max-height: calc(100dvh - 276px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+/* Where the bars reach under it, it ends over them. */
+@media (max-width: 1480px) {
+  .pg-panel {
+    max-height: calc(100dvh - 200px);
+  }
+}
+
+/* So it does on a touch screen held upright. */
+.pg-panel.pg-panel-touch {
+  max-height: calc(100dvh - 342px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 }
 
 .pg-title {
@@ -138,7 +145,7 @@ body {
 .pg-line {
   position: fixed;
   left: 50%;
-  bottom: calc(94px + env(safe-area-inset-bottom));
+  bottom: calc(212px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   max-width: calc(100vw - 32px);
   background: rgb(0 0 0 / 0.62);
@@ -408,14 +415,71 @@ body {
   bottom: calc(16px + env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  width: max-content;
   max-width: calc(100vw - 16px);
   pointer-events: auto;
   z-index: 19;
+}
+
+/* Three bars of ten (WP-2.244), the first the lowest, and what works them beside them. */
+.pg-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.pg-rows {
+  display: grid;
+  gap: 4px;
+}
+
+.pg-row {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 66px));
+  gap: 4px;
+}
+
+.pg-row[hidden],
+.pg-book[hidden],
+.pg-ghost[hidden] {
+  display: none;
+}
+
+.pg-tools {
+  display: grid;
+  gap: 4px;
+}
+
+.pg-tool {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 28px;
+  padding: 0;
+  font: inherit;
+  font-size: 10px;
+  color: #ffb347;
+  background: rgb(0 0 0 / 0.62);
+  border: 1px solid rgb(255 255 255 / 0.45);
+  border-radius: 0;
+  touch-action: none;
+}
+
+.pg-tool svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.pg-tool[aria-pressed='false'] {
+  color: #101214;
+  background: #ffb347;
+}
+
+.pg-dots {
+  display: none;
 }
 
 .pg-ability[hidden] {
@@ -424,9 +488,9 @@ body {
 
 .pg-ability {
   position: relative;
-  width: 76px;
-  height: 66px;
-  padding: 4px 5px;
+  width: 100%;
+  height: 46px;
+  padding: 2px 4px;
   box-sizing: border-box;
   overflow: hidden;
   text-align: left;
@@ -434,6 +498,7 @@ body {
   color: #f2f2f2;
   background: rgb(0 0 0 / 0.62);
   border: 1px solid rgb(255 255 255 / 0.45);
+  border-bottom: 3px solid var(--pg-style, rgb(255 255 255 / 0.45));
   border-radius: 0;
   touch-action: none;
 }
@@ -442,25 +507,150 @@ body {
   border-color: #ffb347;
 }
 
+/* An empty place keeps its room, and shows while the bars are unlocked. */
+.pg-empty {
+  visibility: hidden;
+  border: 1px dashed rgb(255 255 255 / 0.5);
+  background: rgb(0 0 0 / 0.35);
+}
+
+.pg-unlocked .pg-empty {
+  visibility: visible;
+}
+
+.pg-unlocked .pg-ability {
+  cursor: grab;
+}
+
+.pg-ability.pg-taken {
+  outline: 2px solid #ffb347;
+}
+
+.pg-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  margin: 10px 0 0 10px;
+  padding: 3px 7px;
+  font-size: 11px;
+  color: #101214;
+  background: #ffb347;
+  pointer-events: none;
+  z-index: 40;
+}
+
+/* The book: all one can do, by kind. */
+.pg-book {
+  position: fixed;
+  left: calc(8px + env(safe-area-inset-left));
+  bottom: calc(190px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  width: min(440px, calc(100vw - 16px));
+  max-height: calc(100vh - 210px);
+  box-sizing: border-box;
+  padding: 8px 10px;
+  color: #f2f2f2;
+  background: rgb(16 18 20 / 0.97);
+  border: 1px solid rgb(255 255 255 / 0.35);
+  pointer-events: auto;
+  z-index: 22;
+}
+
+.pg-book-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pg-book-head > :first-child {
+  flex: 1;
+}
+
+.pg-book-word {
+  padding: 3px 7px;
+  font: inherit;
+  font-size: 11px;
+  color: #f2f2f2;
+  background: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.35);
+  border-radius: 0;
+}
+
+.pg-book-word[aria-pressed='true'] {
+  border-color: #ffb347;
+  color: #ffb347;
+}
+
+.pg-book-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.pg-chapter-name {
+  margin: 8px 0 4px;
+  font-size: 11px;
+  color: #ffb347;
+}
+
+.pg-chapter-all {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 4px;
+}
+
+.pg-book .pg-ability {
+  height: 40px;
+  touch-action: pan-y;
+}
+
+.pg-book .pg-key {
+  display: none;
+}
+
+.pg-book .pg-name {
+  margin-top: 10px;
+}
+
+/* What stands on no bar yet stands out from what does. */
+.pg-book .pg-on-bar {
+  opacity: 0.6;
+}
+
+.pg-book-foot {
+  margin-top: 8px;
+  min-height: 28px;
+  font-size: 11px;
+  color: #d0d6dc;
+}
+
 .pg-key {
   position: relative;
-  font-size: 10px;
+  font-size: 9px;
   color: #ffb347;
 }
 
 .pg-name {
   position: relative;
-  margin-top: 2px;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
-  line-height: 1.15;
+  line-height: 1.1;
+}
+
+/* A word that is longer than a place is wide. */
+.pg-name.pg-long {
+  font-size: 8.5px;
+  letter-spacing: -0.2px;
 }
 
 .pg-cost {
   position: absolute;
-  right: 5px;
-  bottom: 3px;
-  font-size: 10px;
+  right: 4px;
+  top: 2px;
+  font-size: 9px;
   color: #e0c35a;
 }
 
@@ -475,8 +665,8 @@ body {
 
 .pg-secs {
   position: absolute;
-  top: 3px;
-  right: 5px;
+  bottom: 1px;
+  right: 4px;
   font-size: 12px;
   font-weight: 600;
   color: #ffffff;
@@ -503,10 +693,10 @@ body {
   position: absolute;
   right: 0;
   top: 0;
-  padding: 1px 6px 2px;
+  padding: 0 4px 1px;
   background: var(--pg-style);
   color: #101214;
-  font-size: 11px;
+  font-size: 9px;
   font-weight: 700;
   line-height: 1.2;
 }
@@ -887,58 +1077,115 @@ body {
   border-radius: 0;
 }
 
-/* A touch screen: the bar at the right over Run, Reset and Jump, for the right thumb. */
+/* A touch screen: one bar in two rows at the right over Run, Reset and Jump, for the right thumb. */
 .pg-fight-touch .pg-bar {
   left: auto;
-  right: calc(20px + env(safe-area-inset-right));
+  right: calc(8px + env(safe-area-inset-right));
   transform: none;
   bottom: calc(188px + env(safe-area-inset-bottom));
-  justify-content: flex-end;
-  max-width: 210px;
+}
+
+.pg-fight-touch .pg-bars {
+  flex-direction: column-reverse;
+}
+
+.pg-fight-touch .pg-rows {
+  width: 236px;
+  touch-action: none;
+}
+
+.pg-fight-touch .pg-row {
+  grid-template-columns: repeat(5, 1fr);
 }
 
 .pg-fight-touch .pg-ability {
-  width: 66px;
-  height: 66px;
-}
-
-/* A phone on its side: two rows of up to five, below the target's frame. */
-@media (max-height: 480px) {
-  .pg-fight-touch .pg-bar {
-    max-width: 326px;
-  }
-
-  .pg-fight-touch .pg-ability {
-    width: 60px;
-    height: 60px;
-  }
-
-  /* A caster has a bar more in its frame, and two full rows, of six where there are so many. */
-  .pg-fight-touch.pg-casts .pg-bar {
-    max-width: 366px;
-  }
-  .pg-fight-touch.pg-casts .pg-ability {
-    width: 56px;
-    height: 46px;
-  }
+  height: 46px;
+  padding: 2px;
 }
 
 .pg-fight-touch .pg-name {
-  font-size: 10px;
+  margin-top: 11px;
+  font-size: 9px;
 }
 
-@media (max-height: 480px) {
-  .pg-fight-touch.pg-casts .pg-name {
-    font-size: 9px;
-  }
+.pg-fight-touch .pg-row .pg-name.pg-long {
+  font-size: 7.5px;
+  letter-spacing: -0.4px;
 }
 
 .pg-fight-touch .pg-key {
   display: none;
 }
 
-.pg-fight-touch .pg-ability.pg-tab .pg-name {
-  color: #ffb347;
+.pg-fight-touch .pg-tools {
+  display: flex;
+}
+
+.pg-fight-touch .pg-tool {
+  width: 40px;
+  height: 34px;
+}
+
+.pg-fight-touch .pg-tool.pg-tab {
+  width: 52px;
+}
+
+.pg-fight-touch .pg-dots {
+  display: flex;
+}
+
+.pg-dot {
+  width: 28px;
+  height: 34px;
+  padding: 0;
+  font: inherit;
+  font-size: 11px;
+  color: #f2f2f2;
+  background: rgb(0 0 0 / 0.45);
+  border: 1px solid rgb(255 255 255 / 0.35);
+  border-radius: 0;
+  touch-action: none;
+}
+
+.pg-dot.pg-on {
+  color: #101214;
+  background: #ffb347;
+}
+
+/* The book over all but the bar. */
+.pg-fight-touch .pg-book {
+  top: calc(8px + env(safe-area-inset-top));
+  bottom: calc(334px + env(safe-area-inset-bottom));
+  max-height: none;
+}
+
+/* On its side the book stands beside the bar, and so does what works the bar. */
+@media (max-height: 480px) {
+  .pg-panel.pg-panel-touch {
+    max-height: calc(100dvh - 150px);
+  }
+  .pg-fight-touch .pg-book {
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    width: calc(100vw - 340px);
+  }
+  .pg-fight-touch .pg-bars {
+    flex-direction: row-reverse;
+  }
+  .pg-fight-touch .pg-tools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 72px;
+  }
+  .pg-fight-touch .pg-tool,
+  .pg-fight-touch .pg-tool.pg-tab,
+  .pg-fight-touch .pg-dot {
+    width: 100%;
+    height: 29px;
+  }
+  .pg-fight-touch .pg-dots,
+  .pg-fight-touch .pg-tab {
+    grid-column: 1 / 3;
+  }
 }
 
 /* The group's: small, in a column over the stick, or beside it on a phone on its side. */

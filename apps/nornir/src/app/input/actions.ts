@@ -36,39 +36,55 @@ export type Action =
 
 /**
  * The combat bindings (P-019's reserved keys; WP-2.126, D-707): Tab cycles the hostiles ahead,
- * Escape clears the target, 1 to 3 use the abilities. A click on a target selects it (the
- * intent's `clicks`).
+ * Escape clears the target, and each of the thirty places of the three bars has an action of its
+ * own (WP-2.244, D-1448), `place1` to `place10` those of the first bar. A click on a target selects
+ * it (the intent's `clicks`).
  */
-export type CombatKey =
-  | 'targetNext'
-  | 'clearTarget'
-  | 'ability1'
-  | 'ability2'
-  | 'ability3'
-  | 'ability4'
-  | 'ability5'
-  | 'ability6'
-  | 'ability7'
-  | 'ability8'
-  | 'ability9'
-  | 'ability10'
-  | 'ability11'
-  | 'ability12'
-  | 'ability13'
-  | 'ability14'
-  | 'ability15'
-  | 'ability16'
-  | 'ability17'
-  | 'ability18'
-  | 'ability19';
+export type CombatKey = 'targetNext' | 'clearTarget' | PlaceAction;
+export type PlaceAction = `place${number}`;
+/** The bars' places in order. */
+export const PLACE_ACTIONS: readonly PlaceAction[] = Array.from(
+  { length: 30 },
+  (_, i) => `place${i + 1}` as const,
+);
 
 /** The free camera's bookmarks: a number key recalls, Shift with it stores. */
 export const BOOKMARK_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 export type BookmarkAction = `bookmark${(typeof BOOKMARK_SLOTS)[number]}`;
 const BOOKMARK_ACTIONS = BOOKMARK_SLOTS.map((n) => `bookmark${n}` as BookmarkAction);
 
-/** A physical key (`KeyboardEvent.code`) or a mouse button (`MouseEvent.button`: 3 is Mouse 4). */
-export type Binding = { key: string } | { button: number };
+/** A key held with another one. Alt stands for AltGr too, which some keyboards send as Ctrl and Alt. */
+export type Chord = 'ctrl' | 'alt';
+/**
+ * A physical key (`KeyboardEvent.code`), alone or `with` another, or a mouse button
+ * (`MouseEvent.button`: 3 is Mouse 4).
+ */
+export type Binding = { key: string; with?: Chord } | { button: number };
+
+/**
+ * The keys that worked the second bar's places before there were bars. They still do, until a player
+ * can bind them (P-074's second package).
+ */
+const SECOND_KEYS: Readonly<Record<number, string>> = {
+  11: 'KeyF',
+  12: 'KeyG',
+  13: 'KeyB',
+  14: 'KeyN',
+  15: 'KeyJ',
+  16: 'KeyK',
+  17: 'KeyU',
+  18: 'Minus',
+  20: 'Equal',
+};
+
+/** 1 to 0 for the first bar, with Ctrl for the second and with Alt for the third. */
+function placeKeys(n: number): Binding[] {
+  const digit = n % 10;
+  if (n <= 10) return [{ key: `Digit${digit}` }, { key: `Numpad${digit}` }];
+  if (n > 20) return [{ key: `Digit${digit}`, with: 'alt' }];
+  const old = SECOND_KEYS[n];
+  return [{ key: `Digit${digit}`, with: 'ctrl' }, ...(old ? [{ key: old }] : [])];
+}
 
 /** D-090's defaults: A and D sidestep, Q, E and the arrows turn, Shift toggles run. */
 export const DEFAULT_BINDINGS: Readonly<Record<Action, readonly Binding[]>> = {
@@ -109,27 +125,10 @@ export const DEFAULT_BINDINGS: Readonly<Record<Action, readonly Binding[]>> = {
   playerLight: [{ key: 'KeyT' }],
   targetNext: [{ key: 'Tab' }],
   clearTarget: [{ key: 'Escape' }],
-  ability1: [{ key: 'Digit1' }, { key: 'Numpad1' }],
-  ability2: [{ key: 'Digit2' }, { key: 'Numpad2' }],
-  ability3: [{ key: 'Digit3' }, { key: 'Numpad3' }],
-  ability4: [{ key: 'Digit4' }, { key: 'Numpad4' }],
-  ability5: [{ key: 'Digit5' }, { key: 'Numpad5' }],
-  ability6: [{ key: 'Digit6' }, { key: 'Numpad6' }],
-  ability7: [{ key: 'Digit7' }, { key: 'Numpad7' }],
-  ability8: [{ key: 'Digit8' }, { key: 'Numpad8' }],
-  ability9: [{ key: 'Digit9' }, { key: 'Numpad9' }],
-  ability10: [{ key: 'Digit0' }, { key: 'Numpad0' }],
-  ability11: [{ key: 'Minus' }],
-  // Sleep, root, stun and waking a friend, and breaking free (WP-2.222).
-  ability12: [{ key: 'KeyF' }],
-  ability13: [{ key: 'KeyG' }],
-  ability14: [{ key: 'KeyB' }],
-  ability15: [{ key: 'KeyN' }],
-  ability16: [{ key: 'Equal' }],
-  // What holds a crowd (WP-2.223).
-  ability17: [{ key: 'KeyJ' }],
-  ability18: [{ key: 'KeyK' }],
-  ability19: [{ key: 'KeyU' }],
+  ...(Object.fromEntries(PLACE_ACTIONS.map((a, i) => [a, placeKeys(i + 1)])) as Record<
+    PlaceAction,
+    readonly Binding[]
+  >),
   ...(Object.fromEntries(
     BOOKMARK_SLOTS.map((n) => [`bookmark${n}`, [{ key: `Digit${n}` }]]),
   ) as unknown as Record<BookmarkAction, readonly Binding[]>),
@@ -150,29 +149,7 @@ const MOVEMENT: readonly Action[] = [
   'snapback',
 ];
 
-const COMBAT_KEYS: readonly CombatKey[] = [
-  'targetNext',
-  'clearTarget',
-  'ability1',
-  'ability2',
-  'ability3',
-  'ability4',
-  'ability5',
-  'ability6',
-  'ability7',
-  'ability8',
-  'ability9',
-  'ability10',
-  'ability11',
-  'ability12',
-  'ability13',
-  'ability14',
-  'ability15',
-  'ability16',
-  'ability17',
-  'ability18',
-  'ability19',
-];
+const COMBAT_KEYS: readonly CombatKey[] = ['targetNext', 'clearTarget', ...PLACE_ACTIONS];
 
 /** The actions live in each context; the rest read as released there. */
 export const CONTEXT_ACTIONS: Readonly<Record<InputContext, readonly Action[]>> = {
@@ -242,7 +219,8 @@ export function actionsFor(
   const out: Action[] = [];
   for (const [action, list] of Object.entries(bindings) as [Action, readonly Binding[]][]) {
     for (const b of list) {
-      if ('key' in b && 'key' in input && b.key === input.key) out.push(action);
+      if ('key' in b && 'key' in input && b.key === input.key && b.with === input.with)
+        out.push(action);
       if ('button' in b && 'button' in input && b.button === input.button) out.push(action);
     }
   }
