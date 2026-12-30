@@ -9036,3 +9036,9 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 **Question.** The game opened with one fixed kind of weather, `fair`, whatever the climate and the season, though the weather model runs all the while and can be chosen as `live`. Which should a new game have? **Recommendation.** `live`: the pillar of a living world asks for weather that changes, and the choice of a fixed kind stays on the start screen, in the debug panel and in `?weather=`.
 
 **Decided** 2026-12-30 (Niklas: "Live weather by default"). Holds as recommended. A saved game keeps the weather it was saved with, and the benchmark in the browser keeps `fair`, so that its runs compare.
+
+### D-1428 · 2026-12-30 · holds · Roofs hold a body by the ground's own rule
+
+**Question** (WP-2.246 (a)). Longhouses' roofs fall at 42° to 49° and the northern houses' at 36° to 50°, while Nornir's body slides on more than 46°. Do roofs get a limit of their own, so that every low one bears a runner? **Recommendation.** Yes, 52° for roofs; the ground's limit stays.
+
+**Decided** 2026-12-30 (Niklas: "It's okay to slide off a steep roof; that should be the same regardless of whether it is terrain or roof. I just want the right shape for the collision."). One limit for ground and roofs: a body stands on a turf roof and slides off steep thatch. The collision follows the drawn shape of the roof.

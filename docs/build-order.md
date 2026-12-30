@@ -3781,7 +3781,7 @@ The chase camera tests the ground and the tunnels and nothing else (`chaseCamera
 
 That session can give them as `houseRoofs(build)`, on demand, with the roof's material. Its figures over 40 sample houses a type: longhouses' roofs of turf fall at about 42°, their other two at 48° and 49°; the northern houses' at about 36°, 46° and 50°. Eaves stand 1.3 to 1.5 m over the floor on the longhouse farmhouses, cottages, barns and storehouses, within the jump of 1.5 m. Nornir's body slides on more than 46°.
 
-**Open question** (WP-2.246 (a)). Which roofs bear a runner? The ground's limit of 46° lets a body stand on turf and slide off most thatch. **Recommendation.** A limit of their own for roofs, 52°, so that every low roof bears a runner; the ground's limit stays.
+**Decided** (D-1428). Roofs hold a body by the ground's own rule, 46° in Nornir: one stands on turf and slides off steep thatch. The collision follows the drawn roof.
 
 ### WP-2.247 Softer hedges
 
