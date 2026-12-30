@@ -159,6 +159,8 @@ export interface ImpostorLayer {
   grown?: boolean;
   /** The share of the snow's cover its crown takes, on the whole (all of it without). */
   snow?: number;
+  /** A leafless grown tree: from this height (m) up it is twigs, lit and snowed on as a crown is. */
+  twigs?: number;
 }
 
 export interface ImpostorDeps {
@@ -189,7 +191,7 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
     'vec4',
   );
   const fills = uniformArray(
-    d.layers.map((l) => new Vector4(l.crownFill, l.grown ? 1 : 0, l.snow ?? 1, 0)),
+    d.layers.map((l) => new Vector4(l.crownFill, l.grown ? 1 : 0, l.snow ?? 1, l.twigs ?? 0)),
     'vec4',
   );
 
@@ -216,6 +218,7 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
   // 1 on a grown tree.
   const vGrown = varyingProperty('float', 'vImpGrown');
   const vSnow = varyingProperty('float', 'vImpSnow');
+  const vTwigs = varyingProperty('float', 'vImpTwigs');
   /** What a grown tree takes in place of an older one's `was`. */
   const own = (was: F, grown: (look: GrownImpostorLook) => F): F =>
     d.grown ? (mix(was, grown(d.grown), vGrown) as F) : was;
@@ -270,6 +273,7 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
     if (d.grown) {
       vGrown.assign((fills.element(layer) as unknown as Node<'vec4'>).y);
       vSnow.assign((fills.element(layer) as unknown as Node<'vec4'>).z);
+      vTwigs.assign((fills.element(layer) as unknown as Node<'vec4'>).w.mul(s));
     }
     const ap = lighting.atmosphere.aerialPerspective(rel as V3, 3, true);
     apInscatter.assign(ap.inscatter);
@@ -405,10 +409,12 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
     // The near trees' seasons (forestLayer.ts): crowns by their green, fall colors by value.
     const green = clamp(plain.y.sub(plain.x).mul(20), 0, 1) as F;
     // A grown crown's shaded leaves are too dark for that: how green, not how much green.
-    const crown = own(
-      green,
-      () => clamp(plain.y.sub(plain.x).div(max(plain.y, 1e-4)).mul(6), 0, 1) as F,
-    ).toVar();
+    const crown = own(green, () => {
+      const leafy = clamp(plain.y.sub(plain.x).div(max(plain.y, 1e-4)).mul(6), 0, 1);
+      const height = dot(surface, tUp).add(vOffset.y);
+      const twigs = smoothstep(vTwigs, vTwigs.mul(1.12), height).mul(step(0.01, vTwigs));
+      return max(leafy, twigs) as F;
+    }).toVar();
     // The near crowns' leaf clusters (WP-2.54a) at the point the depth gives, in the tree's frame
     // from its foot, as the mesh trees read them.
     const paintMul = float(1).toVar();

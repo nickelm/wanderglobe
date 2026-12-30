@@ -4,7 +4,7 @@ The file is written here and not by Blender's exporter, so that the same habit g
 Every vertex has, beside its place and its shading normal:
 
 - `COLOR_0`: the ramp from the kind's dark to its light color; the sky it sees; on a card a shift of
-  hue (0.5 none), on wood how much of the bark's paint it shows (none where two limbs' barks meet);
+  hue (0.5 none), on wood how much of the bark's paint it shows (less where two limbs' barks meet);
   on a card how thin the leaves are, on wood the limb's radius over `GIRTH`.
 - `TEXCOORD_0`: on wood the turns round the limb and the meters along it, on a card the leaf atlas.
 - `_CARD`: a card's own plane, xyz; w tells the corner (`CORNER`); zero on wood.
@@ -27,20 +27,30 @@ from .skeleton import grow
 REACH = 2.54
 #: The radius a byte of 255 stands for (m); treeKit.ts WOOD_GIRTH.
 GIRTH = 2.55
-#: The atlas holds its tiles two by two.
-GRID = 2
+#: How much of its bark's paint a kind shows: plates have dark joints, which are cobbles at full strength.
+PAINT = {"plated": 0.62, "furrowed": 0.9, "birch": 1.0}
+#: The atlas holds its tiles three by three (leafKit.ts LEAF_GRID).
+GRID = 3
+#: What a form may cost, triangles: near, middle.
+BUDGET = (1500, 420)
 #: `_CARD` w at the corners (0, 0), (1, 0), (1, 1), (0, 1): its sign is u's, its size v's.
 CORNER = (-0.4, 0.4, 1.0, -1.0)
 
 
-def form(tree, key, ob, k):
+def form(tree, key, ob, seen, k):
     """Form `k` (0 near, 1 middle): vertices, welded, and triangles."""
     habit = tree.habit
-    skin, bvh = wood.skin(tree, ob, k)
-    parts = [skin, wood.branches(tree)] if k == 0 else [skin]
-    w = wood.join(*parts)
+    cs = crown.cards(tree, key, k)
+    thin = [wood.branches(tree)] if k == 0 and any(b.kind == "branch" for b in tree.bones) else []
+    # The body gets what the leaves and the branches leave of the budget.
+    left = BUDGET[k] - 4 - 2 * len(cs) - sum(len(p["pos"]) // 3 for p in thin)
+    skin = wood.skin(tree, ob, k, min(habit.skin[k], left))
+    see = wood.lit(seen, skin["pos"], skin["nrm"])
+    if thin:
+        thin = [wood.branches(tree, body=skin["pos"])]
+        see = np.concatenate([see, crown.sky(tree, thin[0]["pos"], thin[0]["nrm"])])
+    w = wood.join(skin, *thin)
     height = max(m.center[1] + m.tall for m in tree.masses)
-    see = crown.sky(tree, w["pos"], w["nrm"], bvh=bvh)
     # The ground takes light from the foot of the bole, and moss-dark hollows from between the roots.
     see = see * (0.62 + 0.38 * smooth(-0.1, 1.1, w["pos"][:, 1]))
     n = len(w["pos"])
@@ -51,12 +61,11 @@ def form(tree, key, ob, k):
     up = np.clip(w["nrm"][:, 1], -1, 1)
     rows = [dict(
         pos=w["pos"], nrm=w["nrm"],
-        color=np.stack([0.5 + 0.3 * up, see, w["grain"], w["rad"] / GIRTH], 1),
+        color=np.stack([0.5 + 0.3 * up, see, w["grain"] * PAINT[habit.bark], w["rad"] / GIRTH], 1),
         uv=w["uv"], card=np.zeros((n, 4)), offset=np.zeros((n, 4)),
         wind=np.stack([bend, swing, np.zeros(n), phase], 1),
     )]
     index = [np.arange(n)]
-    cs = crown.cards(tree, key, k)
     if cs:
         nrm, ramp, see = crown.shade(tree, cs)
         q = len(cs) * 4
@@ -68,13 +77,13 @@ def form(tree, key, ob, k):
             x, y = c["tile"] % GRID, c["tile"] // GRID
             square = [(0, 0), (1, 0), (1, 1), (0, 1)]
             uv.extend(((x + a) / GRID, (y + b) / GRID) for a, b in square)
-        hue = np.repeat([0.5 + 0.5 * c["hue"] for c in cs], 4)
+        hue = np.repeat(0.5 + 0.5 * np.clip(crown.tint(cs), -1, 1), 4)
         limb = np.array([tree.masses[c["mass"]].phase for c in cs])
         own = np.array([c["phase"] for c in cs])
         pos = at.reshape(-1, 3)
         rows.append(dict(
             pos=pos, nrm=nrm.reshape(-1, 3),
-            color=np.stack([ramp.ravel(), see.ravel(), hue, np.full(q, 0.6)], 1),
+            color=np.stack([ramp.ravel(), see.ravel(), hue, np.full(q, 0.3 if habit.leaf in ("fir", "pine") else 0.6)], 1),
             uv=np.array(uv), card=np.concatenate([plane, np.tile(CORNER, len(cs))[:, None]], 1),
             offset=np.concatenate([((at - mid) / REACH).reshape(-1, 3), np.ones((q, 1))], 1),
             wind=np.stack([np.clip(np.repeat(mid[:, 0, 1], 4) / height, 0, 1) ** 1.6, np.full(q, 0.7), 0.6 + 0.4 * np.repeat(own, 4), np.repeat(limb, 4)], 1),
@@ -162,9 +171,10 @@ def build(kind, name):
     key = f"{kind.id}-{name}"
     tree = grow(habit, key)
     ob = wood.body(tree)
+    seen = wood.light(tree, ob, crown.sky)
     forms, counts = [], []
     for k in (0, 1):
-        f, c = form(tree, key, ob, k)
+        f, c = form(tree, key, ob, seen, k)
         forms.append(f)
         counts.append(c)
     at = np.array([m.center for m in tree.masses])
@@ -174,6 +184,8 @@ def build(kind, name):
         "height": round(float(max(m.center[1] + m.tall for m in tree.masses)), 2),
         "spread": round(float(np.max(np.hypot(at[:, 0], at[:, 2]) + rad)), 2),
         "girth": round(float(np.interp(1.3, [y for y, _ in habit.bole], [r for _, r in habit.bole])), 2),
+        "clear": round(float(min(c["at"][:, 1].min() for c in crown.cards(tree, key, 0))), 2),
+        "wood": [c["wood"] for c in counts],
         "masses": [[round(float(v), 2) for v in (*m.center, m.radius, m.tall)] for m in tree.masses],
     }
     return {"forms": forms, "about": about, "tree": tree, "counts": counts}

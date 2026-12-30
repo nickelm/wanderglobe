@@ -65,10 +65,13 @@ const SIDE = IMPOSTOR_FRAMES * IMPOSTOR_CELL;
 export interface BakeFrame {
   center: { value: Vector3 };
   radius: { value: number };
+  /** 1 for a tree without its leaves. */
+  bare: { value: number };
 }
 export const bakeFrame = (): BakeFrame => ({
   center: uniform(new Vector3()) as unknown as { value: Vector3 },
   radius: uniform(1) as unknown as { value: number },
+  bare: uniform(0) as unknown as { value: number },
 });
 
 /** The material's side of the bake: an instance a frame, all in one target. */
@@ -94,6 +97,7 @@ export function bakeView(f: BakeFrame, reversedDepth: boolean): GrownBake {
   const second = property('vec4', 'bakeNormal');
   return {
     view: forward,
+    bare: f.bare as unknown as F,
     place(point) {
       const q = point.sub(center).div(radius);
       const own = vec2(dot(q, right), dot(q, up)).mul(0.5).add(0.5);
@@ -220,6 +224,7 @@ export interface BakeJob {
   material: GrownTreeMaterial;
   bounds: ImpostorBounds;
   layer: number;
+  bare?: boolean;
 }
 
 export class GrownBaker {
@@ -318,6 +323,7 @@ export class GrownBaker {
     const { renderer, scene } = this;
     this.frame.center.value.set(...job.bounds.center);
     this.frame.radius.value = job.bounds.radius;
+    this.frame.bare.value = job.bare ? 1 : 0;
     const g = new InstancedBufferGeometry();
     for (const [name, a] of Object.entries(job.geometry.attributes)) g.setAttribute(name, a);
     g.setIndex(job.geometry.getIndex());

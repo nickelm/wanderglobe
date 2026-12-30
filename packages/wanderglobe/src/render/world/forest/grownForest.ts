@@ -42,11 +42,16 @@ import { LUMA } from '../atmosphere/model';
 import { castShadows, SHADOW_REACH } from '../lighting/objectShadow';
 import type { PlanetLighting } from '../lighting/planetLighting';
 import type { LandShading } from '../terrain/landShading';
-import { BARK } from './forestPaint';
 import { bakeFrame, bakeView, GrownBaker } from './grownBake';
 import type { BakeJob } from './grownBake';
-import { GROWN_LOOK, grownGeometry, grownTreeMaterial, OAK_COLORS, treeWind } from './grownTree';
-import type { GrownColors, GrownTreeMaterial } from './grownTree';
+import {
+  GROWN_KINDS as KINDS,
+  GROWN_LOOK,
+  grownGeometry,
+  grownTreeMaterial,
+  treeWind,
+} from './grownTree';
+import type { GrownKind, GrownTreeMaterial } from './grownTree';
 import { forestTierShare } from './impostorMaterial';
 import type { GrownImpostorLook, ImpostorLayer, ImpostorStyle } from './impostorMaterial';
 import { IMPOSTOR_CELL, IMPOSTOR_FRAMES, IMPOSTOR_MAX_LOD } from './impostors';
@@ -66,33 +71,10 @@ export const GROWN_TIERS = {
 /** When the trees round the eye are gathered anew: moved (m), turned; and how much is taken along. */
 export const GATHER = { step: 3, turn: 8 * DEG, margin: 1.5 } as const;
 
-/** The paint of the kinds a kit may hold: today's kinds' own (`MODEL_COLORS`), and the bark's sort. */
-export const GROWN_KINDS: Partial<
-  Record<TreeKind, { colors: GrownColors; bark: number; evergreen?: boolean }>
-> = {
-  'tree-oak': { colors: OAK_COLORS, bark: BARK.furrowed },
-  'tree-broadleaf': { colors: { ...OAK_COLORS, bark: 'bark' }, bark: BARK.furrowed },
-  'tree-poplar': { colors: { ...OAK_COLORS, bark: 'bark' }, bark: BARK.furrowed },
-  'tree-birch': {
-    colors: {
-      bark: 'bark-pale',
-      dark: 'leaf-birch-dark',
-      mid: 'leaf-birch',
-      light: 'leaf-birch-light',
-    },
-    bark: BARK.birch,
-  },
-  'tree-fir': { colors: conifer(), bark: BARK.plated, evergreen: true },
-  'tree-pine': { colors: conifer(), bark: BARK.plated, evergreen: true },
-};
-function conifer(): GrownColors {
-  return {
-    bark: 'bark',
-    dark: 'leaf-conifer-dark',
-    mid: 'leaf-conifer',
-    light: 'leaf-conifer-light',
-  };
-}
+/** What the kinds a kit may hold are painted with (`GROWN_KINDS`, grownTree.ts), by the trees' kinds. */
+export const GROWN_KINDS: Partial<Record<TreeKind, GrownKind>> = Object.fromEntries(
+  Object.entries(KINDS).map(([kind, look]) => [`tree-${kind}`, look]),
+);
 
 /** The light on the grown trees' impostors: the meshes', their leaves as thin as those are on the whole. */
 export const GROWN_IMPOSTORS: GrownImpostorLook = {
@@ -123,6 +105,8 @@ interface Species {
   bounds: ImpostorBounds;
   /** Its layer in the impostors' atlas. */
   layer: number;
+  /** The layer without its leaves, of a kind that loses them. */
+  bare: number;
   /** How far a tree of scale 1 reaches from the middle of its height (m). */
   reach: number;
   /** The near form's mesh, the middle form's that casts, and its mesh past the shadows. */
@@ -263,6 +247,17 @@ export class GrownForest {
           snow: look.evergreen ? 0.76 : 0.85,
         });
         jobs.push({ geometry: forms[1], material: bake, bounds, layer });
+        let bare = layer;
+        if (!look.evergreen) {
+          bare = this.layers.length;
+          this.layers.push({
+            ...this.layers[layer]!,
+            deciduous: 0,
+            snow: 0.45,
+            twigs: tree.about.clear,
+          });
+          jobs.push({ geometry: forms[1], material: bake, bounds, layer: bare, bare: true });
+        }
         const s: Species = {
           tree,
           kind,
@@ -271,6 +266,7 @@ export class GrownForest {
           triangles: tree.forms.map((f) => f.index.length / 3) as [number, number],
           bounds,
           layer,
+          bare,
           reach: Math.hypot(shape.height / 2, shape.spread),
           bands: [null, null, null],
         };
@@ -366,9 +362,14 @@ export class GrownForest {
   }
 
   /** The atlas's layer and the size of a tree of a kind, in the shape it has. */
-  impostorOf(kind: TreeKind, own: number, scale: number): { layer: number; scale: number } {
+  impostorOf(
+    kind: TreeKind,
+    own: number,
+    scale: number,
+    bare: boolean,
+  ): { layer: number; scale: number } {
     const s = this.of.get(kind)![own]!;
-    return { layer: s.layer, scale: shapeScale(kind, s.shape, scale) };
+    return { layer: bare ? s.bare : s.layer, scale: shapeScale(kind, s.shape, scale) };
   }
 
   /** The bytes the atlas and the forms take on the GPU. */

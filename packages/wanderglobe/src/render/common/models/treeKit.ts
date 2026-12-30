@@ -1,7 +1,7 @@
 /**
- * The grown trees' file (P-078, WP-2.248a): one GLB in the package's `assets/kits/`, made by our own
+ * The grown trees' file (P-078, WP-2.248): one GLB in the package's `assets/kits/`, made by our own
  * script (`tools/treeKit/`), loaded as the settlements' kits are (`kit/kitFiles.ts`). Each tree has a
- * near and a middle form, `<kind>-<form>_lod0` and `_lod1`, grown from one skeleton. The reader is
+ * near and a middle form, `<kind>-<shape>_lod0` and `_lod1` (young, grown, broad, old), grown from one skeleton. The reader is
  * without three.js, so that the tests and the tools share it.
  */
 import { assetUrl } from '../../../core/assets';
@@ -44,6 +44,9 @@ export interface TreeAbout {
   girth: number;
   /** The crown's leaf masses: center xyz, radius, half height. */
   masses: number[][];
+  /** The height (m) of its lowest leaves at rest, and the triangles of wood in each form: they come first. */
+  clear?: number;
+  wood?: [number, number];
 }
 
 export interface GrownTree {

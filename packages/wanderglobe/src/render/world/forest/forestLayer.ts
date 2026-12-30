@@ -1013,8 +1013,7 @@ export class ForestLayer {
     for (const list of tile.lists) {
       const own = list.own;
       const d = list.data;
-      if (near && !list.meshes && (!own || this.anyLeafless(list, seasonal, offset)))
-        list.meshes = this.listMeshes(tile, list);
+      if (near && !list.meshes && !own) list.meshes = this.listMeshes(tile, list);
       const n = d.length / INSTANCE_FLOATS;
       const counts = [0, 0, 0];
       const meshes = near ? list.meshes : null;
@@ -1033,9 +1032,9 @@ export class ForestLayer {
         const dy = d[o + 1]! + d[o + 4]! * h - ey0;
         const dz = d[o + 2]! + d[o + 5]! * h - ez0;
         const dist2 = dx * dx + dy * dy + dz * dz;
-        const leafless = bareLayer >= 0 && leaflessAt(d, o, seasonal, offset);
-        if (which && !leafless && (dist2 < meshOut || !impostorsOn)) which[close++] = i;
-        if (meshes && (!own || leafless) && (dist2 < meshOut || !impostorsOn)) {
+        const leafless = (own !== null || bareLayer >= 0) && leaflessAt(d, o, seasonal, offset);
+        if (which && (dist2 < meshOut || !impostorsOn)) which[close++] = i;
+        if (meshes && (dist2 < meshOut || !impostorsOn)) {
           let slot: number = dist2 < lodAt2 || !meshes[1] ? 0 : 1;
           if (bare && leafless) slot = 2;
           const mesh = targets[slot];
@@ -1059,8 +1058,8 @@ export class ForestLayer {
           iUp!.set(d.subarray(o + 3, o + 6), imp * 3);
           iParams!.set(d.subarray(o + 6, o + GPU_FLOATS), imp * 4);
           iImp![imp * 2] = leafless ? bareLayer : kindLayer;
-          if (own && !leafless) {
-            const as = grown!.impostorOf(list.kind, own[i]!, d[o + 7]!);
+          if (own) {
+            const as = grown!.impostorOf(list.kind, own[i]!, d[o + 7]!, leafless);
             iImp![imp * 2] = as.layer;
             iParams![imp * 4 + 1] = as.scale;
           }
@@ -1097,13 +1096,6 @@ export class ForestLayer {
         ['iParams', 4],
         ['iImpostor', 2],
       ]);
-  }
-
-  private anyLeafless(list: TreeList, seasonal: number, offset: number): boolean {
-    if (!BARE[list.kind]) return false;
-    for (let o = 0; o < list.data.length; o += INSTANCE_FLOATS)
-      if (leaflessAt(list.data, o, seasonal, offset)) return true;
-    return false;
   }
 
   /**
