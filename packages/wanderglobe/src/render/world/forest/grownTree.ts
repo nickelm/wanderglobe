@@ -143,8 +143,11 @@ export const GROWN_LOOK = {
   needleRim: 1.1,
   /** The snow on leaves in the shade of others, and on bare twigs, as shares of the full cover. */
   snow: 0.35,
-  /** The most of it on needles: a bough lies flat, and would else be a white leaf. */
-  needleSnow: 0.8,
+  /**
+   * The least and the most of it on needles. The least is small: they are dark, and a third of
+   * white over them is a pale gray already.
+   */
+  needleSnow: [0.06, 0.75],
   bareSnow: 0.45,
   /** Fall colors over the painted leaves, which are lighter than today's crowns: their value, and its most. */
   fall: [0.68, 1.3],
@@ -562,9 +565,9 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
       .mul(mix(float(1), GROWN_LOOK.bareSnow, twigs))
       .mul(
         mix(
-          float(GROWN_LOOK.snow),
-          mix(float(1), GROWN_LOOK.needleSnow, evergreen),
-          smoothstep(mix(float(0.22), 0.3, evergreen), mix(float(0.46), 0.72, evergreen), leaf.x),
+          mix(float(GROWN_LOOK.snow), GROWN_LOOK.needleSnow[0], evergreen),
+          mix(float(1), GROWN_LOOK.needleSnow[1], evergreen),
+          smoothstep(mix(float(0.22), 0.34, evergreen), mix(float(0.46), 0.52, evergreen), leaf.x),
         ),
       );
     color = mix(land.wet(color), land.snowColor, snow.mul(0.95)) as V3;
