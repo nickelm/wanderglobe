@@ -4796,6 +4796,8 @@ World track, small (D-1431; Niklas, 2026-12-29: "The palm trees should be export
 
 World track (D-1410). A village on piles in the regions of the wet tropics takes the raised-timber houses. _Done when_ one stands on each of seeds 3 and 1983 that has such a village, and the northern ones are unchanged.
 
+**Built 2026-12-30, awaiting sign-off.** `regionPacks.of` gives a pile village in a raised-timber region that kit, without neighbors' houses, and every other the northern kit. Its floors lie 1.3 m over the decks (`VILLAGE.floor`), high enough that the planner brings a walker to the stair's foot. Lamps and yard goods come from the pack's own parts (`props`). Three villages change: Wuzhiz (39 houses) and Luanech Thachad (5) on seed 1983 as its history settles it, and Nim (5) on seed 3. A body on the decks reaches every door of the three (37, 5 and 5; the open hall and the open shrine have none). The plans of the ten recorded sites are byte for byte as before. Not verified: a real GPU, frame time.
+
 ### WP-2.237 Jetties for the towns on lakes
 
 World track, after WP-2.236 (Niklas, 2026-12-29: "We have jetties to use for the lake towns maybe?"). A settlement on a lake gets the harbors' quay and jetties at its size. _Done when_ the lake towns of seeds 3 and 1983 have them, on water deep enough for a boat.

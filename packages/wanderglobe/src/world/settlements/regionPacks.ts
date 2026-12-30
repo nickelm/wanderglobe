@@ -83,8 +83,10 @@ function makePacks(
     inside,
     waits: (i) => (kitOf(i).pack ? null : kitOf(i).id),
     of: (i) => {
-      // A village on piles is the northern kit's everywhere (P-068).
-      if (s.flags[i]! & SETTLEMENT_PILES) return {};
+      // A village on piles is of raised timber in that kit's regions (D-1410) and of the northern
+      // kit everywhere else (P-068), and has no neighbors' houses.
+      if (s.flags[i]! & SETTLEMENT_PILES)
+        return kitOf(i).pack === 'raised-timber' ? { pack: 'raised-timber' } : {};
       const style = styles[i]!;
       const taken = (pack: string) =>
         packForStyle(style as SettlementInput['style'])?.id === pack ? {} : { pack };

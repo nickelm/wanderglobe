@@ -435,9 +435,13 @@ function keep(d: Draft, grid: Grid): void {
       .slice(1)
       .map((z, i) => ({ z: (z + zs[i]!) / 2, wide: z - zs[i]!, from: floor.x0 }));
     // The front lane stays free before the way up, for the weaver and for whoever comes.
-    if (rule.pen && r.chance(rule.pen)) pen(d, grid, r.fork('pen'));
+    // Under a floor close to the ground go low things alone, and no hens.
+    const low = -ground < 1.5;
+    if (rule.pen && r.chance(rule.pen) && !low) pen(d, grid, r.fork('pen'));
     let many = Math.round(r.range(rule.many[0], rule.many[1] + 0.99) - 0.5);
-    const list = [...rule.under];
+    const list = low
+      ? rule.under.filter((id) => span(id)[1] < -ground - UNDER)
+      : [...rule.under];
     while (many-- > 0 && list.length) {
       const id = list.splice(r.int(list.length), 1)[0]!;
       const [w, , deepness] = span(id);

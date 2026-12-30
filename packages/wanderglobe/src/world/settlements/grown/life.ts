@@ -125,7 +125,8 @@ export class Life {
 
   has(id: string): boolean {
     const part = this.own(id);
-    if (this.o.only && !this.o.only.has(part)) return false;
+    // Named by the use, whatever the pack puts to it.
+    if (this.o.only && !this.o.only.has(id)) return false;
     return part.includes(':') || kitId(this.o.kit, part) !== null;
   }
 
