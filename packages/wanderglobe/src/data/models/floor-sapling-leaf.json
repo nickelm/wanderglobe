@@ -1,0 +1,255 @@
+{
+  "name": "Young broadleaf",
+  "class": "floor",
+  "groups": {
+    "mid": "leaf-light",
+    "light": "leaf-birch",
+    "bark": "bark"
+  },
+  "parts": [
+    {
+      "type": "trunk",
+      "group": "bark",
+      "from": [
+        0,
+        -0.1,
+        0
+      ],
+      "to": [
+        0.1,
+        1.45,
+        0.06
+      ],
+      "radius": 0.032,
+      "radius2": 0.012,
+      "sides": 5,
+      "segments": 4,
+      "bend": 0.1
+    },
+    {
+      "type": "frond",
+      "group": "mid",
+      "from": [
+        0.046,
+        0.377,
+        0.016
+      ],
+      "yaw": 359,
+      "length": 0.701,
+      "rise": 0.18,
+      "droop": 0.194,
+      "width": 0.336,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "light",
+      "from": [
+        0.051,
+        0.454,
+        0.019
+      ],
+      "yaw": 142,
+      "length": 0.604,
+      "rise": 0.189,
+      "droop": 0.189,
+      "width": 0.29,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "mid",
+      "from": [
+        0.057,
+        0.53,
+        0.022
+      ],
+      "yaw": 260,
+      "length": 0.615,
+      "rise": 0.2,
+      "droop": 0.183,
+      "width": 0.295,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "mid",
+      "from": [
+        0.062,
+        0.607,
+        0.025
+      ],
+      "yaw": 46,
+      "length": 0.651,
+      "rise": 0.213,
+      "droop": 0.178,
+      "width": 0.313,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "light",
+      "from": [
+        0.067,
+        0.684,
+        0.028
+      ],
+      "yaw": 196,
+      "length": 0.601,
+      "rise": 0.227,
+      "droop": 0.173,
+      "width": 0.288,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "mid",
+      "from": [
+        0.072,
+        0.76,
+        0.031
+      ],
+      "yaw": 329,
+      "length": 0.585,
+      "rise": 0.242,
+      "droop": 0.168,
+      "width": 0.281,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "mid",
+      "from": [
+        0.078,
+        0.837,
+        0.035
+      ],
+      "yaw": 94,
+      "length": 0.536,
+      "rise": 0.26,
+      "droop": 0.162,
+      "width": 0.257,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "light",
+      "from": [
+        0.083,
+        0.913,
+        0.038
+      ],
+      "yaw": 232,
+      "length": 0.567,
+      "rise": 0.279,
+      "droop": 0.157,
+      "width": 0.272,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "mid",
+      "from": [
+        0.088,
+        0.99,
+        0.041
+      ],
+      "yaw": 7,
+      "length": 0.533,
+      "rise": 0.3,
+      "droop": 0.152,
+      "width": 0.256,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "mid",
+      "from": [
+        0.094,
+        1.067,
+        0.044
+      ],
+      "yaw": 145,
+      "length": 0.495,
+      "rise": 0.322,
+      "droop": 0.146,
+      "width": 0.238,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "light",
+      "from": [
+        0.099,
+        1.143,
+        0.047
+      ],
+      "yaw": 290,
+      "length": 0.444,
+      "rise": 0.347,
+      "droop": 0.141,
+      "width": 0.213,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "mid",
+      "from": [
+        0.104,
+        1.22,
+        0.05
+      ],
+      "yaw": 83,
+      "length": 0.386,
+      "rise": 0.372,
+      "droop": 0.136,
+      "width": 0.185,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "mid",
+      "from": [
+        0.109,
+        1.297,
+        0.054
+      ],
+      "yaw": 197,
+      "length": 0.445,
+      "rise": 0.4,
+      "droop": 0.131,
+      "width": 0.214,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "light",
+      "from": [
+        0.115,
+        1.373,
+        0.057
+      ],
+      "yaw": 348,
+      "length": 0.352,
+      "rise": 0.429,
+      "droop": 0.125,
+      "width": 0.169,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "mid",
+      "from": [
+        0.12,
+        1.45,
+        0.06
+      ],
+      "yaw": 140,
+      "length": 0.399,
+      "rise": 0.46,
+      "droop": 0.12,
+      "width": 0.192,
+      "segments": 3
+    }
+  ]
+}

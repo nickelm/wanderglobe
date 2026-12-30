@@ -64,56 +64,72 @@ import m60 from './field-wall-far.json';
 import m61 from './field-wall-tumbled.json';
 import m62 from './field-wall-worn.json';
 import m63 from './figure-walker.json';
-import m64 from './granary.json';
-import m65 from './house.json';
-import m66 from './house-large.json';
-import m67 from './keep.json';
-import m68 from './kiln.json';
-import m69 from './market-stalls.json';
-import m70 from './monument.json';
-import m71 from './site-stone-boulder.json';
-import m72 from './site-stone-standing.json';
-import m73 from './site-wall-a.json';
-import m74 from './site-wall-b.json';
-import m75 from './site-wall-c.json';
-import m76 from './tower-house.json';
-import m77 from './townhouse.json';
-import m78 from './tree-acacia.json';
-import m79 from './tree-bare.json';
-import m80 from './tree-birch.json';
-import m81 from './tree-birch-bare.json';
-import m82 from './tree-birch-lod.json';
-import m83 from './tree-broadleaf.json';
-import m84 from './tree-broadleaf-lod.json';
-import m85 from './tree-dead.json';
-import m86 from './tree-fir.json';
-import m87 from './tree-fir-lod.json';
-import m88 from './tree-oak.json';
-import m89 from './tree-oak-lod.json';
-import m90 from './tree-palm.json';
-import m91 from './tree-palm-green.json';
-import m92 from './tree-pine.json';
-import m93 from './tree-pine-lod.json';
-import m94 from './tree-poplar.json';
-import m95 from './tree-shrub.json';
-import m96 from './tunnel-headwall.json';
-import m97 from './tunnel-portal.json';
-import m98 from './tunnel-retaining.json';
-import m99 from './tunnel-retaining-coping.json';
-import m100 from './tunnel-torch.json';
-import m101 from './tunnel-wingwall.json';
-import m102 from './wall-curtain.json';
-import m103 from './wall-curtain-lod.json';
-import m104 from './wall-gatehouse.json';
-import m105 from './wall-gatehouse-square.json';
-import m106 from './wall-tower.json';
-import m107 from './wall-tower-lod.json';
-import m108 from './wall-tower-square.json';
-import m109 from './wall-tower-square-lod.json';
-import m110 from './watchtower.json';
-import m111 from './well.json';
-import m112 from './windmill.json';
-import m113 from './workshop.json';
+import m64 from './floor-boulder.json';
+import m65 from './floor-boulder-low.json';
+import m66 from './floor-boulder-tall.json';
+import m67 from './floor-branch.json';
+import m68 from './floor-erratic.json';
+import m69 from './floor-fern.json';
+import m70 from './floor-fern-far.json';
+import m71 from './floor-giant-broad.json';
+import m72 from './floor-giant-fir.json';
+import m73 from './floor-log.json';
+import m74 from './floor-moss.json';
+import m75 from './floor-nurse.json';
+import m76 from './floor-sapling-fir.json';
+import m77 from './floor-sapling-leaf.json';
+import m78 from './floor-snag.json';
+import m79 from './floor-stump.json';
+import m80 from './granary.json';
+import m81 from './house.json';
+import m82 from './house-large.json';
+import m83 from './keep.json';
+import m84 from './kiln.json';
+import m85 from './market-stalls.json';
+import m86 from './monument.json';
+import m87 from './site-stone-boulder.json';
+import m88 from './site-stone-standing.json';
+import m89 from './site-wall-a.json';
+import m90 from './site-wall-b.json';
+import m91 from './site-wall-c.json';
+import m92 from './tower-house.json';
+import m93 from './townhouse.json';
+import m94 from './tree-acacia.json';
+import m95 from './tree-bare.json';
+import m96 from './tree-birch.json';
+import m97 from './tree-birch-bare.json';
+import m98 from './tree-birch-lod.json';
+import m99 from './tree-broadleaf.json';
+import m100 from './tree-broadleaf-lod.json';
+import m101 from './tree-dead.json';
+import m102 from './tree-fir.json';
+import m103 from './tree-fir-lod.json';
+import m104 from './tree-oak.json';
+import m105 from './tree-oak-lod.json';
+import m106 from './tree-palm.json';
+import m107 from './tree-palm-green.json';
+import m108 from './tree-pine.json';
+import m109 from './tree-pine-lod.json';
+import m110 from './tree-poplar.json';
+import m111 from './tree-shrub.json';
+import m112 from './tunnel-headwall.json';
+import m113 from './tunnel-portal.json';
+import m114 from './tunnel-retaining.json';
+import m115 from './tunnel-retaining-coping.json';
+import m116 from './tunnel-torch.json';
+import m117 from './tunnel-wingwall.json';
+import m118 from './wall-curtain.json';
+import m119 from './wall-curtain-lod.json';
+import m120 from './wall-gatehouse.json';
+import m121 from './wall-gatehouse-square.json';
+import m122 from './wall-tower.json';
+import m123 from './wall-tower-lod.json';
+import m124 from './wall-tower-square.json';
+import m125 from './wall-tower-square-lod.json';
+import m126 from './watchtower.json';
+import m127 from './well.json';
+import m128 from './windmill.json';
+import m129 from './workshop.json';
 
 /** Every model spec file, by id (its file name), unvalidated: library.ts validates them. */
 export const MODEL_FILES: Readonly<Record<string, unknown>> = {
@@ -181,54 +197,70 @@ export const MODEL_FILES: Readonly<Record<string, unknown>> = {
   'field-wall-tumbled': m61,
   'field-wall-worn': m62,
   'figure-walker': m63,
-  granary: m64,
-  house: m65,
-  'house-large': m66,
-  keep: m67,
-  kiln: m68,
-  'market-stalls': m69,
-  monument: m70,
-  'site-stone-boulder': m71,
-  'site-stone-standing': m72,
-  'site-wall-a': m73,
-  'site-wall-b': m74,
-  'site-wall-c': m75,
-  'tower-house': m76,
-  townhouse: m77,
-  'tree-acacia': m78,
-  'tree-bare': m79,
-  'tree-birch': m80,
-  'tree-birch-bare': m81,
-  'tree-birch-lod': m82,
-  'tree-broadleaf': m83,
-  'tree-broadleaf-lod': m84,
-  'tree-dead': m85,
-  'tree-fir': m86,
-  'tree-fir-lod': m87,
-  'tree-oak': m88,
-  'tree-oak-lod': m89,
-  'tree-palm': m90,
-  'tree-palm-green': m91,
-  'tree-pine': m92,
-  'tree-pine-lod': m93,
-  'tree-poplar': m94,
-  'tree-shrub': m95,
-  'tunnel-headwall': m96,
-  'tunnel-portal': m97,
-  'tunnel-retaining': m98,
-  'tunnel-retaining-coping': m99,
-  'tunnel-torch': m100,
-  'tunnel-wingwall': m101,
-  'wall-curtain': m102,
-  'wall-curtain-lod': m103,
-  'wall-gatehouse': m104,
-  'wall-gatehouse-square': m105,
-  'wall-tower': m106,
-  'wall-tower-lod': m107,
-  'wall-tower-square': m108,
-  'wall-tower-square-lod': m109,
-  watchtower: m110,
-  well: m111,
-  windmill: m112,
-  workshop: m113,
+  'floor-boulder': m64,
+  'floor-boulder-low': m65,
+  'floor-boulder-tall': m66,
+  'floor-branch': m67,
+  'floor-erratic': m68,
+  'floor-fern': m69,
+  'floor-fern-far': m70,
+  'floor-giant-broad': m71,
+  'floor-giant-fir': m72,
+  'floor-log': m73,
+  'floor-moss': m74,
+  'floor-nurse': m75,
+  'floor-sapling-fir': m76,
+  'floor-sapling-leaf': m77,
+  'floor-snag': m78,
+  'floor-stump': m79,
+  granary: m80,
+  house: m81,
+  'house-large': m82,
+  keep: m83,
+  kiln: m84,
+  'market-stalls': m85,
+  monument: m86,
+  'site-stone-boulder': m87,
+  'site-stone-standing': m88,
+  'site-wall-a': m89,
+  'site-wall-b': m90,
+  'site-wall-c': m91,
+  'tower-house': m92,
+  townhouse: m93,
+  'tree-acacia': m94,
+  'tree-bare': m95,
+  'tree-birch': m96,
+  'tree-birch-bare': m97,
+  'tree-birch-lod': m98,
+  'tree-broadleaf': m99,
+  'tree-broadleaf-lod': m100,
+  'tree-dead': m101,
+  'tree-fir': m102,
+  'tree-fir-lod': m103,
+  'tree-oak': m104,
+  'tree-oak-lod': m105,
+  'tree-palm': m106,
+  'tree-palm-green': m107,
+  'tree-pine': m108,
+  'tree-pine-lod': m109,
+  'tree-poplar': m110,
+  'tree-shrub': m111,
+  'tunnel-headwall': m112,
+  'tunnel-portal': m113,
+  'tunnel-retaining': m114,
+  'tunnel-retaining-coping': m115,
+  'tunnel-torch': m116,
+  'tunnel-wingwall': m117,
+  'wall-curtain': m118,
+  'wall-curtain-lod': m119,
+  'wall-gatehouse': m120,
+  'wall-gatehouse-square': m121,
+  'wall-tower': m122,
+  'wall-tower-lod': m123,
+  'wall-tower-square': m124,
+  'wall-tower-square-lod': m125,
+  watchtower: m126,
+  well: m127,
+  windmill: m128,
+  workshop: m129,
 };
