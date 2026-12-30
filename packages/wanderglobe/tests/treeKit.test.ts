@@ -1,0 +1,283 @@
+/**
+ * The grown trees' file (P-078, WP-2.248a) and their painted leaves, without a GPU: the budgets, a
+ * trunk that carries every branch, no leaves in the air, two forms with one outline, an atlas
+ * that keeps its cover from level to level, and the bytes the script wrote.
+ */
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { CARD_REACH, parseTrees, treeKitUrl } from '../src/render/common/models/treeKit';
+import type { GrownTree, TreeMesh } from '../src/render/common/models/treeKit';
+import { leafAtlas, LEAF_CUT, LEAF_TILES } from '../src/workers/leafKit';
+
+/**
+ * The hash of `assets/kits/trees.glb`. A change of the grower changes it: build the file again with
+ * tools/treeKit/build.py, look at the trees, and set the hash it prints.
+ */
+const SHA = '3c22894c6630aac0a1542b65291135af050c9eaee646a40f6bcd98ca7d26b3d9';
+/** Triangles: near (to 40 m) and middle (to 200 m, the class's budget in spec.ts). */
+const BUDGET = [1500, 420] as const;
+
+const bytes = readFileSync(fileURLToPath(treeKitUrl()));
+const trees = parseTrees(
+  bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
+);
+
+type P = [number, number, number];
+const at = (a: Float32Array, i: number): P => [a[i * 3]!, a[i * 3 + 1]!, a[i * 3 + 2]!];
+const isCard = (m: TreeMesh, v: number) => m.offset[v * 4 + 3]! > 0;
+
+/** The middles of a form's cards, and half their side. */
+function cards(m: TreeMesh): { mid: P; half: number }[] {
+  const out: { mid: P; half: number }[] = [];
+  for (let i = 0; i < m.index.length; i += 6) {
+    const v = m.index[i]!;
+    if (!isCard(m, v)) {
+      i -= 3;
+      continue;
+    }
+    const arm = [0, 1, 2].map((k) => (m.offset[v * 4 + k]! / 127) * CARD_REACH);
+    const p = at(m.position, v);
+    out.push({
+      mid: [p[0] - arm[0]!, p[1] - arm[1]!, p[2] - arm[2]!],
+      half: Math.hypot(arm[0]!, arm[1]!, arm[2]!) / Math.SQRT2,
+    });
+  }
+  return out;
+}
+
+/** The wood's triangles as corner positions, grouped into pieces that share corners. */
+function pieces(m: TreeMesh): P[][] {
+  const ids = new Map<string, number>();
+  const up: number[] = [];
+  const find = (i: number): number => (up[i] === i ? i : (up[i] = find(up[i]!)));
+  const corners: P[] = [];
+  const tris: number[][] = [];
+  for (let i = 0; i < m.index.length; i += 3) {
+    const v = [0, 1, 2].map((k) => m.index[i + k]!);
+    if (isCard(m, v[0]!)) continue;
+    const t = v.map((q) => {
+      const p = at(m.position, q);
+      const key = p.map((x) => x.toFixed(3)).join();
+      let id = ids.get(key);
+      if (id === undefined) {
+        ids.set(key, (id = up.length));
+        up.push(id);
+        corners.push(p);
+      }
+      return id;
+    });
+    up[find(t[1]!)] = find(t[0]!);
+    up[find(t[2]!)] = find(t[0]!);
+    tris.push(t);
+  }
+  const by = new Map<number, P[]>();
+  for (const t of tris) {
+    const list = by.get(find(t[0]!)) ?? [];
+    by.set(find(t[0]!), list);
+    list.push(...t.map((q) => corners[q]!));
+  }
+  return [...by.values()].sort((a, b) => b.length - a.length);
+}
+
+const CELL = 0.2;
+const HALF = 14;
+const N = (2 * HALF) / CELL;
+
+/** A form's outline seen from the side at `turn`: wood as it is, a card as a round of leaves. */
+function outline(m: TreeMesh, turn: number): Uint8Array {
+  const out = new Uint8Array(N * N);
+  const flat = (p: P): [number, number] => [
+    (p[0] * Math.cos(turn) + p[2] * Math.sin(turn) + HALF) / CELL,
+    (p[1] + 4) / CELL,
+  ];
+  const each = (
+    x0: number,
+    x1: number,
+    y0: number,
+    y1: number,
+    f: (x: number, y: number) => boolean,
+  ) => {
+    for (let y = Math.max(0, Math.floor(y0)); y <= Math.min(N - 1, y1); y++)
+      for (let x = Math.max(0, Math.floor(x0)); x <= Math.min(N - 1, x1); x++)
+        if (f(x + 0.5, y + 0.5)) out[y * N + x] = 1;
+  };
+  for (const c of cards(m)) {
+    const [x, y] = flat(c.mid);
+    const r = (c.half * 0.88) / CELL;
+    each(x - r, x + r, y - r, y + r, (a, b) => (a - x) ** 2 + (b - y) ** 2 < r * r);
+  }
+  for (const list of pieces(m))
+    for (let i = 0; i < list.length; i += 3) {
+      const [a, b, c] = [flat(list[i]!), flat(list[i + 1]!), flat(list[i + 2]!)];
+      const side = (p: number[], q: number[], x: number, y: number) =>
+        (q[0]! - p[0]!) * (y - p[1]!) - (q[1]! - p[1]!) * (x - p[0]!);
+      each(
+        Math.min(a[0], b[0], c[0]),
+        Math.max(a[0], b[0], c[0]),
+        Math.min(a[1], b[1], c[1]),
+        Math.max(a[1], b[1], c[1]),
+        (x, y) => {
+          const s = [side(a, b, x, y), side(b, c, x, y), side(c, a, x, y)];
+          return s.every((v) => v >= 0) || s.every((v) => v <= 0);
+        },
+      );
+    }
+  return out;
+}
+
+function segmentDistance(p: P, list: P[]): number {
+  let best = Infinity;
+  for (let i = 0; i < list.length; i += 3)
+    for (let k = 0; k < 3; k++) {
+      const a = list[i + k]!;
+      const b = list[i + ((k + 1) % 3)]!;
+      const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
+      const l = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+      const s = (p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1] + (p[2] - a[2]) * d[2];
+      const t = Math.min(1, Math.max(0, s / (l || 1)));
+      best = Math.min(best, Math.hypot(...[0, 1, 2].map((q) => p[q]! - a[q]! - d[q]! * t)));
+    }
+  return best;
+}
+
+/** Whether a point lies in a closed mesh: how often a level ray out of it crosses the skin. */
+function inside(p: P, list: P[]): boolean {
+  const d: P = [0.8123, 0.0417, 0.5817];
+  let hits = 0;
+  for (let i = 0; i < list.length; i += 3) {
+    const [a, b, c] = [list[i]!, list[i + 1]!, list[i + 2]!];
+    const e = [0, 1, 2].map((k) => b[k]! - a[k]!) as P;
+    const f = [0, 1, 2].map((k) => c[k]! - a[k]!) as P;
+    const h = cross(d, f);
+    const det = dot(e, h);
+    if (Math.abs(det) < 1e-12) continue;
+    const s = [0, 1, 2].map((k) => p[k]! - a[k]!) as P;
+    const u = dot(s, h) / det;
+    const q = cross(s, e);
+    const v = dot(d, q) / det;
+    if (u >= 0 && v >= 0 && u + v <= 1 && dot(f, q) / det > 0) hits++;
+  }
+  return hits % 2 === 1;
+}
+const dot = (a: P, b: P) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: P, b: P): P => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+
+describe.each([...trees.values()].map((t) => [t.id, t] as [string, GrownTree]))('%s', (_, tree) => {
+  const [near, middle] = tree.forms;
+
+  it('keeps its budgets', () => {
+    tree.forms.forEach((m, k) => expect(m.index.length / 3).toBeLessThanOrEqual(BUDGET[k]!));
+    for (const m of tree.forms) expect(m.position.length / 3).toBeLessThan(65536);
+  });
+
+  it('stands on the ground and reaches under it', () => {
+    for (const m of tree.forms) {
+      const y = pieces(m)[0]!.map((p) => p[1]);
+      expect(Math.min(...y)).toBeLessThan(-0.6);
+      expect(Math.max(...y)).toBeGreaterThan(tree.about.height * 0.6);
+    }
+  });
+
+  it('carries every branch on the body: nothing hangs in the air', () => {
+    const [body, ...rest] = pieces(near);
+    expect(body!.length / 3).toBeGreaterThan(300);
+    expect(rest.length).toBeGreaterThan(5);
+    // The middle of a branch's foot, a ring of three corners, lies in its limb.
+    const foot = (q: P[]) =>
+      [0, 1, 2].map((k) => (q[0]![k]! + q[6]![k]! + q[12]![k]!) / 3) as unknown as P;
+    for (const branch of rest) expect(inside(foot(branch), body!)).toBe(true);
+    // The measure itself: two meters higher, most would hang in the air.
+    const lifted = rest.map((q) => foot(q)).filter(([x, y, z]) => inside([x, y + 2, z], body!));
+    expect(lifted.length).toBeLessThan(rest.length / 3);
+    expect(pieces(middle)).toHaveLength(1);
+  });
+
+  it('keeps every spray of leaves in a mass or on the wood', () => {
+    const wood = pieces(near).flat();
+    for (const m of tree.forms)
+      for (const c of cards(m)) {
+        const inside = Math.min(
+          ...tree.about.masses.map(([x, y, z, r, tall]) =>
+            Math.hypot((c.mid[0] - x!) / r!, (c.mid[1] - y!) / tall!, (c.mid[2] - z!) / r!),
+          ),
+        );
+        expect(inside < 1.15 || segmentDistance(c.mid, wood) < 0.6).toBe(true);
+      }
+  });
+
+  it('has the same outline near and middle, from every side', () => {
+    for (const turn of [0, 0.8, 1.6, 2.4]) {
+      const [a, b] = [outline(near, turn), outline(middle, turn)];
+      let both = 0;
+      let any = 0;
+      a.forEach((v, i) => {
+        both += v & b[i]!;
+        any += v | b[i]!;
+      });
+      expect(both / any, `at ${turn} rad`).toBeGreaterThan(0.9);
+    }
+  });
+
+  it('is wider than tall, as an oak in the open is', () => {
+    expect(tree.about.spread * 2).toBeGreaterThan(tree.about.height);
+    expect(tree.about.girth * 2).toBeGreaterThan(tree.about.height / 10);
+  });
+});
+
+describe('the file', () => {
+  it('is what the script wrote', () => {
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(SHA);
+    expect(bytes.length).toBeLessThan(5e6);
+  });
+
+  // With Blender's Python named, the script itself: the same bytes again.
+  it.skipIf(!process.env.TREE_KIT_PYTHON)(
+    'is written again byte for byte',
+    { timeout: 300_000 },
+    () => {
+      const out = join(mkdtempSync(join(tmpdir(), 'trees-')), 'trees.glb');
+      const script = join(import.meta.dirname, '../tools/treeKit/build.py');
+      execFileSync(process.env.TREE_KIT_PYTHON!, [script, '--out', out]);
+      expect(createHash('sha256').update(readFileSync(out)).digest('hex')).toBe(SHA);
+    },
+  );
+});
+
+describe('the painted leaves', () => {
+  const tile = 128;
+  const atlas = leafAtlas('oak', tile);
+
+  it('are the same every time', () => {
+    leafAtlas('oak', tile).mips.forEach((m, i) => expect(m).toEqual(atlas.mips[i]));
+  });
+
+  it('fill their cards well, and leave the edge clear', () => {
+    expect(atlas.cover).toBeGreaterThan(0.55);
+    expect(atlas.cover).toBeLessThan(0.8);
+    const top = atlas.mips[0]!;
+    for (let i = 0; i < atlas.size; i++)
+      for (const e of [0, tile - 1, tile, atlas.size - 1]) {
+        expect(top[(e * atlas.size + i) * 4 + 3]).toBeLessThan(LEAF_CUT * 255);
+        expect(top[(i * atlas.size + e) * 4 + 3]).toBeLessThan(LEAF_CUT * 255);
+      }
+  });
+
+  it('keep their cover from level to level', () => {
+    for (const [i, m] of atlas.mips.entries()) {
+      const n = atlas.size >> i;
+      expect(m.length).toBe(n * n * 4);
+      let over = 0;
+      for (let k = 3; k < m.length; k += 4) if (m[k]! > LEAF_CUT * 255) over++;
+      expect(over / (n * n), `level ${i} of ${LEAF_TILES} tiles`).toBeCloseTo(atlas.cover, 1);
+    }
+  });
+});
