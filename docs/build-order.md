@@ -3779,6 +3779,10 @@ The chase camera tests the ground and the tunnels and nothing else (`chaseCamera
 
 `HouseBuild.masses` does not suffice for a foot (the settlements session, 2026-12-30): it leaves out the eaves' overhang, hips, the bend of the ridge and the walls, the thickness of turf and thatch, lean-tos, porches, dormers, chimneys and the bell tower. Asked of that session: the roofs as bent slabs, each a rectangle in plan with its fall, cut into strips that keep within 5 cm of the drawn top, which the field's sloping boxes (`grade`) take as they are.
 
+That session can give them as `houseRoofs(build)`, on demand, with the roof's material. Its figures over 40 sample houses a type: longhouses' roofs of turf fall at about 42°, their other two at 48° and 49°; the northern houses' at about 36°, 46° and 50°. Eaves stand 1.3 to 1.5 m over the floor on the longhouse farmhouses, cottages, barns and storehouses, within the jump of 1.5 m. Nornir's body slides on more than 46°.
+
+**Open question** (WP-2.246 (a)). Which roofs bear a runner? The ground's limit of 46° lets a body stand on turf and slide off most thatch. **Recommendation.** A limit of their own for roofs, 52°, so that every low roof bears a runner; the ground's limit stays.
+
 ### WP-2.247 Softer hedges
 
 Niklas at Othlay: "The hedges are not really working; they are not soft enough, they look faceted. Maybe they need texture too?" The fields' hedge is one long body of a few flat rows (`field-hedge.json`). Its leaves are painted and its light is rounded, but the edge against the sky stays a polygon. Scope: a leafy silhouette near the eye (clusters of leaf cards along the crest and flanks, or a displaced fine mesh, whichever is cheaper), uneven height, a few taller bushes and flowers. The silhouette is a shared function, which the settlements session takes for the gardens' hedges. **Done when** no straight edge shows from 2 m to 60 m in the frames, at no more than 0.3 ms on the G14.
