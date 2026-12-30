@@ -2288,6 +2288,7 @@
         "pitch": -11.46
       },
       "settled": "given",
+      "history": "nornir-12",
       "view": "deshe-brebarv"
     },
     {
@@ -2304,6 +2305,7 @@
         "pitch": -11.46
       },
       "settled": "given",
+      "history": "nornir-12",
       "view": "bovwodan"
     },
     {
@@ -2320,7 +2322,28 @@
         "pitch": -11.46
       },
       "settled": "given",
+      "history": "nornir-12",
       "view": "dinog-lynag"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.175",
+      "date": "2026-12-29",
+      "name": "Dinog Lynag: your own light at night",
+      "look": "The camera hangs over the village by night. T brings the character here, F9 (or V) walks; then T turns your light on and off. Run, jump, turn and zoom in with it; go in at a house, and down a tunnel by day.",
+      "eye": {
+        "lat": 29.499817,
+        "lon": -56.577636,
+        "height": 30,
+        "heading": 224.36,
+        "pitch": -11.46
+      },
+      "settled": "given",
+      "history": "nornir-12",
+      "clock": {
+        "day": 100,
+        "hour": 23
+      }
     }
   ]
 }

@@ -1512,8 +1512,8 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   if (!stored?.map)
     warm(inTurn ? [MAX_BAKED_LEVEL, DRAWN_GROUND.level] : [MAX_BAKED_LEVEL], inTurn);
   else if (inTurn) warm(lacking ? [DRAWN_GROUND.level] : [], true);
-  // The towns by the water read the finest as soon as the world is open.
-  else gpu.ahead([async () => (warm([MAX_BAKED_LEVEL]), warmed)]);
+  // Without stored shores the towns by the water read the finest as soon as the world is open.
+  else if (!keepsShores) gpu.ahead([async () => (warm([MAX_BAKED_LEVEL]), warmed)]);
   laps.push({ stage: 'world cache read', ms: performance.now() - read0 });
   if (cancelled()) return null;
   if (!stored?.map)
@@ -1534,6 +1534,8 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     const laid: StoredWorld | StoredRoads | null = sw.bigForms
       ? await read('Stored roads', store.loadRoads(roadsKey))
       : stored;
+    // The big forms are placed on the finest bare ground, once.
+    if (sw.bigForms && !laid && !inTurn) warm([MAX_BAKED_LEVEL]);
     const terrain = await terrainOf(
       restored,
       params,

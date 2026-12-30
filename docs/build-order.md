@@ -3490,7 +3490,7 @@ Of the roads' time 48.6 s went to data tiles, nearly all JavaScript on one threa
 - **Cost.** Off: one branch on a uniform for each lit fragment. On: a second branch that ends 18 m away, and within it one distance, one division, one square root and one dot product for each layer shaded, with no texture read; less than one of the 16 lanterns' loops at night. By reasoning, not measured.
 - **What does not take it:** fog, rain, snow and dust in the air, smoke and spray. The water's surface takes it in its body and foam, not as a glint. It casts no shadows, so it shines through walls onto what faces it.
 
-**To look at:** the review place _Gauthur: your own light at night_. Frames without a GPU: `TREATMENTS=carried0,carried1` with `AT_HOUR=23` (`tools/render.preview.ts`), `LIGHT=1` (`tools/grownKit.preview.ts`, `tools/tunnels.preview.ts`).
+**To look at:** the review place _Dinog Lynag: your own light at night_. Frames without a GPU: `TREATMENTS=carried0,carried1` with `AT_HOUR=23` (`tools/render.preview.ts`), `LIGHT=1` (`tools/grownKit.preview.ts`, `tools/tunnels.preview.ts`).
 
 **Not verified.** Not seen in a browser or on a real GPU: the wisp's motion, the touch button and the proving ground's light above all.
 
@@ -3647,7 +3647,7 @@ What is still synchronous belongs to three.js: small kernels for the grass, the 
 - **Not solved:** the slow rise of a finer level into place is the morph of D-574, the next package. It is what is left of the ground's movement here.
 - **How to check it.** Fly a few kilometers to a village with the free camera and stand still. Tufts, rocks, trees and hedges may change once near a village or a new path, and never vanish first.
 
-### WP-2.231 Forest floors to remember
+### WP-2.231 Forest floors and river banks to remember
 
 Next on the world track after WP-2.175's sign-off, before the shiver (WP-2.228; Niklas, 2026-12-29: "Forest floor first"). From his walk at Snatael: "There should be more ground cover like rocks and big rocks and stumps and fallen logs also under the foliage (inside a forest). It is too uniform at the moment, and not memorable."
 
@@ -3661,6 +3661,8 @@ Next on the world track after WP-2.175's sign-off, before the shiver (WP-2.228; 
 - Logs and boulders keep off roads, tracks, footpaths and peak trails with their whole length, and off settlements; they are solid, with stumps low enough to step on.
 - A layer of its own that switches on and off (D-814), with a smaller share on phones.
 
+**The banks (WP-2.231b).** From his walk to the lake: "As above with the forest floor, we may need more rocks and other life/ground cover along the river bank. It is too regular and boring." The bank's mix today is reeds and tufts at nearly an even chance. Its pieces: driftwood caught in a bend, half-sunk boulders, a bank cut under a tree's roots, reeds in beds with open shore between them, a trunk fallen into the water, flowers on wet meadows, lilies on still water. Each stands where the water would put it: driftwood at the outside of bends and at the heads of bars, boulders where the stream is steep, lilies out of the current.
+
 **Gates.** At most 0.5 ms more on the G14's graphics card in a forest, no step over 4 ms on the main thread, and no visible arrival within 60 m of the walker. The placement draws only; if a set piece shapes the ground, `GENERATOR_VERSION` moves.
 
 **Done when** frames at eye height from six forests of seeds 7 and 1983, before and after, show floors that differ from each other; a test walks each forest without being caught; a test finds no log or boulder on a path; Niklas has walked one on the G14.
@@ -3672,6 +3674,30 @@ After WP-2.231 (Niklas, 2026-12-29: "fireflies in the evening, but maybe fluores
 ### WP-2.233 The title of an area
 
 Niklas, 2026-12-29: on entering a zone, town, ruin, dungeon or other named area, its name stands in the middle of the screen above the character, with the greater region or realm. "And name should be translated if you know the language (maybe original in parentheses)." Two halves: the title and the moment it shows (once on entering, not again while crossing a border back and forth), and a stored table of names, languages, translations and realms, which the history session offers to supply. Knowledge of languages is D-1420, not built. Who builds which half is open.
+
+### WP-2.245 Fields that roll
+
+Niklas at Othlay, 2026-12-29: "I wish there was a little more height variation at low-level. I know I have said this before, but it's so flat. For example, the field outside Othlay could be rolling, at least a little."
+
+**Today.** Two finished packages leave the fields flat on purpose. The lowlands' hills of 1 to 6 km (WP-2.41, P-032) fade out round every settlement, over 350 m and 0.6 times its built-up radius (`settlementFold`), and near rivers, lakes and coasts. The fine relief of 6 to 50 m (WP-2.145) keeps 6% of its gentle kinds within 1,500 m of a village and 700 m of a hamlet (`FINE_RELIEF.field`). Between the two bands, from 50 m to 1 km, nothing is meant for fields.
+
+**Scope.** Swells of 80 to 400 m, some 2 to 6 m from trough to crest, in open farmland and meadows: long shallow backs and hollows that follow the drainage, so that water would run off them. They begin outside the reach of a settlement's ground operators, grow over 100 to 200 m, and end before floodplains, terraces, lakes and coasts. They belong to the tile kernel, below the roads: roads, tracks and paths are aligned on them and rise and fall with them. The slope stays under some 10%, so that fields stay fields and the walk is never blocked.
+
+**To settle first.** Measure the ground round Othlay and three other villages, by band, before anything is written. `GENERATOR_VERSION` moves. Whether the contract's sampled heights move is to be shown before the merge, since the digests need Niklas's approval. Streets that undulate are the settlements session's to judge.
+
+**Done when** frames at eye height in a low sun, before and after, show rolling fields at Othlay, Puradach and two villages of seed 7; roads and tracks lie on them without new cuttings over 1 m; the walk over the fields and the terraces' tests hold.
+
+### WP-2.246 The camera and the houses
+
+The chase camera tests the ground and the tunnels and nothing else (`chaseCamera.ts`), so it enters houses. The usual fix of third-person games: a thin sphere cast from the character's head to the camera against walls, roofs and large trunks, a quick pull in, a slow ease out, and a figure that fades when the camera is close. The obstacle field holds a house's walls up to the eaves and the rooms of the houses one can enter, but no roofs. The cast takes those from `HouseBuild.masses`, a prism per mass, outside the obstacle field, since no body needs them (the settlements session, 2026-12-29). **Done when** a walk round and through the inns and guild halls of Snatael and Puradach never shows a wall from within, and the camera does not twitch along a fence or a row of posts.
+
+### WP-2.247 Softer hedges
+
+Niklas at Othlay: "The hedges are not really working; they are not soft enough, they look faceted. Maybe they need texture too?" The fields' hedge is one long body of a few flat rows (`field-hedge.json`). Its leaves are painted and its light is rounded, but the edge against the sky stays a polygon. Scope: a leafy silhouette near the eye (clusters of leaf cards along the crest and flanks, or a displaced fine mesh, whichever is cheaper), uneven height, a few taller bushes and flowers. The silhouette is a shared function, which the settlements session takes for the gardens' hedges. **Done when** no straight edge shows from 2 m to 60 m in the frames, at no more than 0.3 ms on the G14.
+
+### WP-2.248 and WP-2.249 Better trees
+
+Proposed in P-078 (`packages/wanderglobe/docs/proposals/P-078-trees-of-many-shapes.md`), open.
 
 ### WP-2.192 The path cell
 
