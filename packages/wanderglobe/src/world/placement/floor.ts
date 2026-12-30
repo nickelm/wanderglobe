@@ -422,8 +422,11 @@ export function* floorPlanter(
 
   const half = (span * sampleM) / Math.SQRT2 + 45;
   const middle = origin.clone().normalize();
+  yield;
   const clear = ctx.clearNear ? ctx.clearNear(middle, half) : ctx.clear;
+  yield;
   const stretches = ctx.rivers?.(t) ?? [];
+  yield;
   const uv: CubeFaceUv = { face: 0, u: 0, v: 0 };
   const sample = (p: Readonly<Vec3d>): readonly [number, number] | null => {
     directionToCubeFace(p, uv);

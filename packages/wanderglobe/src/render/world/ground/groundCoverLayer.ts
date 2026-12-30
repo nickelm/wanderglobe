@@ -1364,7 +1364,8 @@ export class GroundCoverLayer {
           }
           // The same layout, the base relative to the anchor (the eye) instead of the chunk.
           const w = count * COVER_FLOATS;
-          a.set(data.subarray(o, o + COVER_FLOATS), w);
+          // Float by float: a view per item makes garbage by the thousand a fill.
+          for (let c = 3; c < COVER_FLOATS; c++) a[w + c] = data[o + c]!;
           a[w] = ox + data[o]!;
           a[w + 1] = oy + data[o + 1]!;
           a[w + 2] = oz + data[o + 2]!;
@@ -1375,14 +1376,24 @@ export class GroundCoverLayer {
             const ux = data[o + 6]!;
             const uy = data[o + 7]!;
             const uz = data[o + 8]!;
-            const raw = Math.hypot(data[o + 3]!, data[o + 4]!, data[o + 5]!);
-            rp.set([px, py, pz, raw], k);
-            ru.set([ux, uy, uz, 1], k);
+            rp[k] = px;
+            rp[k + 1] = py;
+            rp[k + 2] = pz;
+            rp[k + 3] = Math.hypot(data[o + 3]!, data[o + 4]!, data[o + 5]!);
+            ru[k] = ux;
+            ru[k + 1] = uy;
+            ru[k + 2] = uz;
+            ru[k + 3] = 1;
             const f = i * ROOT_FACTS;
-            rc.set(facts.subarray(f, f + 4), k);
-            rl.set(facts.subarray(f + 4, f + 8), k);
-            rs.set(facts.subarray(f + 8, f + 12), k);
-            rw.set([wrapWave(eye.x + px), wrapWave(eye.y + py), wrapWave(eye.z + pz), 0], k);
+            for (let c = 0; c < 4; c++) {
+              rc[k + c] = facts[f + c]!;
+              rl[k + c] = facts[f + 4 + c]!;
+              rs[k + c] = facts[f + 8 + c]!;
+            }
+            rw[k] = wrapWave(eye.x + px);
+            rw[k + 1] = wrapWave(eye.y + py);
+            rw[k + 2] = wrapWave(eye.z + pz);
+            rw[k + 3] = 0;
           }
           count++;
         }

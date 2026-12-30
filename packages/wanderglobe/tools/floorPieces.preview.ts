@@ -47,7 +47,8 @@ it('lists the forest floors', { timeout: 3_600_000 }, async () => {
     const n = Math.ceil(reach / chunkM);
     const pieces: FloorPiece[] = [];
     const counts = new Map<string, number>();
-    const steps: number[] = [];
+    /** Each step's time (ms) and which of its chunk's it was. */
+    const steps: [ms: number, step: number][] = [];
     const trunks = new TrunkSites(w.params.seed, R);
     let chunks = 0;
     for (let y = k.y - n; y <= k.y + n; y++)
@@ -66,21 +67,21 @@ it('lists the forest floors', { timeout: 3_600_000 }, async () => {
           { ...w.ctx, trunks, note: (p) => pieces.push(p) },
           (item) => counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1),
         );
-        for (;;) {
+        for (let k = 0; ; k++) {
           const t0 = performance.now();
           const done = it.next().done;
-          steps.push(performance.now() - t0);
+          steps.push([performance.now() - t0, k]);
           if (done) break;
         }
       }
     const ha = (chunks * chunkM * chunkM) / 1e4;
-    steps.sort((a, b) => b - a);
-    const sum = steps.reduce((a, b) => a + b, 0);
+    steps.sort((a, b) => b[0] - a[0]);
+    const sum = steps.reduce((a, b) => a + b[0], 0);
     console.log(
       `\n${seed} ${spot.name}: ${chunks} chunks, ${ha.toFixed(1)} ha, ${pieces.length} pieces; ` +
         `${(sum / Math.max(1, chunks)).toFixed(1)} ms a chunk, longest steps ${steps
           .slice(0, 5)
-          .map((s) => s.toFixed(1))
+          .map(([ms, k]) => `${ms.toFixed(1)} (step ${k})`)
           .join(', ')} ms`,
     );
     const near = pieces.map((p) =>
