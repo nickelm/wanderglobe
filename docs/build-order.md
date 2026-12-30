@@ -4753,6 +4753,22 @@ As built:
 
 _Done when_: Shift-E can heal the frame under the mouse without a turn or a change of pace; a key in use is not taken unasked; and the keys are there after a reload.
 
+### WP-2.261 The interface, stage 1: foundation
+
+**Status 2026-12-31: in progress.** P-084, by Niklas's brief and design of 2026-12-31 (D-1507). Scope, all in `apps/nornir/src/app/interface/`: a read-only view of the game's state; clicks that go through the input layer's named actions; three stores apart from each other (skin, layout, bindings); the skins _Vellum_, _Night_ and _Contrast_, one JSON file each; an icon registry as data; windows that are locked, dragged when unlocked, each with its own background and size, with a reset, and named layouts that a key switches.
+
+_Done when_: changing the skin leaves layout and bindings as they are, and the reverse; a moved window is where it was after a reload, and on the screen after any resize; every skin's text holds 4.5 to 1 at every background over snow, night and bright grass, by a test.
+
+### WP-2.262 The interface, stage 2: the main view
+
+**Status 2026-12-31: in progress; stops for Niklas's review.** Scope: own health, endurance and mana at the bottom center; the friendly target at its left and the enemy one at its right; the group in four rows of two; the compass ribbon with the zone's name, and the round map as an option; messages, quests and the bank of seven tabs; names and health bars above heads, on and off apart for enemies and friends, limited by distance and number. The bars stay those of WP-2.244, in the new look. On the proving ground on a computer; a phone keeps the interim interface (D-1513).
+
+_Done when_: healing a friend and striking an enemy by turns needs no change of target; every view stands in screenshots in _Vellum_ and _Night_ over grassland, snow and night; the cost a frame with eight in the group and thirty bars above heads is measured.
+
+### WP-2.263 to WP-2.265 The interface, stages 3 to 5
+
+Quickbars and actions; the main window; quality (P-084, _Stages_). They wait for Niklas's word after stage 2.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.

@@ -1,0 +1,92 @@
+# P-084: The game's interface, after Niklas's design
+
+Status: in build order
+Date: 2026-12-31
+Origin: Niklas, 2026-12-31: a brief and a design of four pages (the main view, the same unlocked, the main window, quickbinds and skins)
+Phase: 2 on the proving ground; the same parts serve the world
+
+It replaces sections 3, 5 and 6 of P-074 and the "manuscript style" that D-713 waited for. The bars and binds of P-074 (WP-2.244, WP-2.259) stay as the data beneath it.
+
+## Question
+
+How does the game look and work on the screen, so that a healer or a fighter reads everything at a glance, arranges it freely, and never loses a target?
+
+## What the code has today
+
+An audit of 2026-12-30.
+
+| Part                | Where                                                | State                                                                                                                                             |
+| ------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fight interface     | `src/app/proving/fightHud.ts`, `proving.css`         | Interim (D-713), in the debug panels' black and monospace. Reads the combat rules directly, draws them and holds state, all in one class.         |
+| Own state           | the same                                             | Health, vigor, mana, swing and signs in a frame at the top. The design has them at the bottom.                                                    |
+| Targets             | `Fighter.target`; `Deeds.chosen` (`deedView.ts`)     | Already two: an enemy in the rules, a friend in the interface. Only the enemy has a frame. A second click on a friend lets it go.                 |
+| Group               | `groupFrames.ts`                                     | A column at the right, up to eight.                                                                                                               |
+| Bars                | `src/game/bars/`, `barsView.ts`, `barsStore.ts`      | Three of ten, filled from a book, locked. Names in place of icons. Which bars are hidden is stored with the slots.                                |
+| Quickbinds          | `src/game/bars/binds.ts`                             | A key for a thing, on a chosen person. A taken key is asked about, not swapped. Mouse buttons cannot be bound.                                    |
+| Input               | `src/app/input/`                                     | Named actions and contexts (P-019). Clicks on the interface bypass them. Shift switches the pace as it is let go, if nothing was pressed with it. |
+| Compass, map        | `src/app/hud.ts` (the world), none on proving ground | A tape on a canvas with coordinates, made for reports; a square map in the view's corner.                                                         |
+| Names above heads   | none                                                 | Only the signs of whoever is held.                                                                                                                |
+| Skins, layouts      | none                                                 | Colors, sizes and places are fixed in the style sheet.                                                                                            |
+| Quests, zones, bags | none                                                 | No data on the proving ground. Quests are samples until there are some.                                                                           |
+| Phone               | `touch.ts`, `proving.css`                            | A layout of its own for the thumbs. The design does not cover it.                                                                                 |
+
+## Recommendation
+
+### 1. How it is built
+
+- **DOM over the canvas**, in `apps/nornir/src/app/interface/`. No framework.
+- **One read-only state.** `GameView` (`view.ts`) is all that the interface knows of the game: oneself, two targets, the group, whoever has a name above the head, the compass, the quests, the messages. An adapter fills it each frame, today from the proving ground (`proving/gameView.ts`), later from the world. No part of the interface imports the combat rules.
+- **One way back.** A click asks the input layer for a named action (`InputManager.ask`), the same that a key gives. What a key can do, a click does, and the reverse.
+- **Writes only on change.** Each part keeps what it last wrote. Sizes come from a `ResizeObserver`, so no frame reads the page's layout.
+
+### 2. Three stores, apart
+
+| Store    | Holds                                                                                       | Where                               |
+| -------- | ------------------------------------------------------------------------------------------- | ----------------------------------- |
+| Skin     | Colors, borders, corners, fonts, how icons are drawn                                        | One JSON file each, `skins/`        |
+| Layout   | Where each window is, its size, its background, whether it shows; which names show; by name | The browser, `layoutStore.ts`       |
+| Bindings | What stands in each slot, and the keys                                                      | The browser, `barsStore.ts` (P-074) |
+
+No store reads another. Later they move into the character's save (P-074).
+
+- **Windows** hang from the nearest edge or the middle of the screen, a distance away. So they keep their place against each other when the browser is resized, and never leave the screen.
+- **A small screen** draws all of it smaller, down to 70%, before windows would overlap.
+- **Named layouts.** _Default_ is always there; a player saves others, such as _Healer_, and a key goes to the next.
+
+### 3. Text one can read
+
+Dark ink on vellum reads well while the vellum is dense. Thin it out over a night, and it does not. So the ink gets an outline of the vellum's color as soon as the background alone no longer gives a contrast of 4.5 to 1 over the worst ground: snow, night or bright grass. A test holds every skin to that at every opacity.
+
+**State never by color alone.** An enemy has a diamond and squared bars, a friend a dot and rounded ones. Low health has a mark besides its color. A chosen cell has a thicker border.
+
+### 4. The main view
+
+As the design has it: the group at the upper left, the compass ribbon with the zone's name in the middle, quests at the right, messages at the lower left, the two targets on either side of oneself above the first bar, the second and third bars beside it, and the bank of seven tabs at the lower right with _Names_, _Map_ and _Locked_ above it.
+
+### 5. Icons
+
+Our own strokes in a square of 24, in one data file (`icons.json`). An entry may name an image in place of strokes, so painted icons need no code.
+
+### 6. Fonts
+
+The design is set in Alegreya Sans and Alegreya, by Juan Pablo del Peral, under the SIL Open Font License. See D-1509.
+
+## Stages
+
+| Stage | Package  | Scope                                                                                                                                                               |
+| ----- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | WP-2.261 | Foundation: the state, the way back, skins, layouts, icons, the windows and how they move                                                                           |
+| 2     | WP-2.262 | The main view on the proving ground; the bars there are those of WP-2.244 in the new look. **Stop for Niklas's review.**                                            |
+| 3     | WP-2.263 | Quickbars and actions: range, missing resource and the next style of a chain; Face, Stick, Follow; keys that swap; mouse buttons; Ctrl with a number in the browser |
+| 4     | WP-2.264 | The main window with seven tabs, dragging anything to a slot                                                                                                        |
+| 5     | WP-2.265 | Quality: the skins' screen with the design's fourth skin, _Fjord_; the scale setting; every measurement and screenshot of the brief                                 |
+
+## Questions for Niklas
+
+1. **Fonts under the OFL** (D-1509). D-698 allows CC0 assets alone. Recommended: allow fonts under the OFL as well; the engine ships three already.
+2. **The tabs' letters** (D-1510). P copied the place, and K, B, N and G were slots of the second bar. Recommended: the tabs have them; copying is Alt with P.
+3. **Where else** (D-1513). Recommended: the world gets the interface once stage 4 stands, and the phone a design of its own.
+
+## Decision
+
+Niklas's brief of 2026-12-31 accepts the design and its stages (D-1507). The three questions are open; the code follows the recommendations meanwhile.
