@@ -36,7 +36,7 @@ import {
   PROFILE_GROUND_LEVEL,
   renderDetailNoise,
 } from '../../networks/fineGround';
-import { lakeAt } from '../../query/ground';
+import { lakeAt, materialNear } from '../../query/ground';
 import { NO_SURFACE, RIVER_SEGMENT_FIELDS } from '../../riverIndex';
 import {
   dataGradient,
@@ -208,6 +208,38 @@ export class PatchFiller {
       p.lakeLevel = largest![0] / 100;
     }
     return true;
+  }
+
+  /** The ground at one place, off the patch too; null where the host holds no tile for it. */
+  read(at: Readonly<Vec3d>): { height: number; wet: boolean; forest: number } | null {
+    const d = this.dir.set(at.x, at.y, at.z);
+    const local = this.localAt(d);
+    if (!local) return null;
+    const { data } = local;
+    const height = this.height(local, d);
+    const { u, v } = directionToCubeFace(d, this.uv);
+    const n = TILE_TEXELS << data.key.level;
+    const m = materialNear(
+      data,
+      u * n - data.key.x * TILE_TEXELS,
+      v * n - data.key.y * TILE_TEXELS,
+    );
+    return { height, wet: this.wet(local, d, height), forest: (m >>> 24) / 255 };
+  }
+
+  /** Readies the ground round one place for `read`, in steps; what is ready takes none. */
+  *prepare(at: Readonly<Vec3d>): Generator<void> {
+    const uv = directionToCubeFace(at, this.uv);
+    const size = 1 << PATCH.editLevel;
+    const cell = (x: number): number => Math.min(size - 1, Math.max(0, Math.floor(x * size)));
+    const t = tileKey(uv.face, PATCH.editLevel, cell(uv.u), cell(uv.v));
+    const key = tileKeyString(t);
+    if (this.locals.has(key)) return;
+    const shift = t.level - PROFILE_GROUND_LEVEL;
+    const data = this.host.tile(tileKey(t.face, PROFILE_GROUND_LEVEL, t.x >> shift, t.y >> shift));
+    if (data && this.host.fineRelief) yield* this.host.fineRelief.prepare(data, t);
+    this.locals.set(key, this.makeLocal(t));
+    yield;
   }
 
   private node(k: number, x: number, y: number): void {

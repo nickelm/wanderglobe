@@ -1,0 +1,72 @@
+{
+  "name": "A stretch of a wall come down in its middle (WP-3.8a, P-079) (unit size, as tunnel-retaining: x 1 along it centered, y from −1 at its foot to 0 at its top with the ground at −0.75, z from 0 to 1 through it)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "stone": "#938A7E",
+    "course": "#877F75",
+    "rubble": "#7F7A72"
+  },
+  "parts": [
+    {
+      "type": "box",
+      "group": "course",
+      "center": [-0.33, -0.75, 0.5],
+      "size": [0.34, 0.5, 1]
+    },
+    {
+      "type": "box",
+      "group": "stone",
+      "center": [0.02, -0.82, 0.505],
+      "size": [0.36, 0.36, 0.91]
+    },
+    {
+      "type": "box",
+      "group": "stone",
+      "center": [0.35, -0.77, 0.51],
+      "size": [0.3, 0.46, 0.98]
+    },
+    {
+      "type": "box",
+      "group": "stone",
+      "center": [-0.38, -0.35, 0.5],
+      "size": [0.22, 0.3, 0.9]
+    },
+    {
+      "type": "box",
+      "group": "course",
+      "center": [-0.225, -0.43, 0.5],
+      "size": [0.09, 0.14, 0.8]
+    },
+    {
+      "type": "box",
+      "group": "course",
+      "center": [-0.405, -0.1, 0.475],
+      "size": [0.11, 0.2, 0.91]
+    },
+    {
+      "type": "box",
+      "group": "course",
+      "center": [0.375, -0.405, 0.515],
+      "size": [0.21, 0.27, 0.91]
+    },
+    {
+      "type": "blob",
+      "group": "rubble",
+      "center": [0.02, -0.88, 1.2],
+      "radius": [0.11, 0.23, 0.5],
+      "jitter": 0.22,
+      "seed": 7,
+      "detail": 0
+    },
+    {
+      "type": "blob",
+      "group": "rubble",
+      "center": [0.08, -0.88, -0.25],
+      "radius": [0.09, 0.2, 0.4],
+      "jitter": 0.22,
+      "seed": 8,
+      "detail": 0
+    }
+  ]
+}

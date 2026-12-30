@@ -1,0 +1,26 @@
+{
+  "name": "A standing stone, rough and narrower at its top (WP-3.8a, P-079) (unit size, as tunnel-retaining: x 1 along it centered, y from −1 at its foot to 0 at its top with the ground at −0.75, z from 0 to 1 through it)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "stone": "#8C867C"
+  },
+  "parts": [
+    {
+      "type": "frustum",
+      "group": "stone",
+      "center": [0, -1, 0.5],
+      "base": [1, 1],
+      "top": [0.92, 0.84],
+      "height": 0.62
+    },
+    {
+      "type": "frustum",
+      "group": "stone",
+      "center": [0.02, -0.38, 0.5],
+      "base": [0.92, 0.84],
+      "top": [0.62, 0.6],
+      "height": 0.38
+    }
+  ]
+}

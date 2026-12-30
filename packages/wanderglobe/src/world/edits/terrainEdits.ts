@@ -296,11 +296,24 @@ export class TerrainEdits {
    * meshes the renderer builds anew (`TerrainRenderer.refreshGround`). `version` goes up.
    */
   adoptSettlement(key: string, ops: readonly EditOperator[]): TileKey[] | null {
+    const tiles = this.adoptLate(key, ops);
+    if (tiles) this.markSteps(ops);
+    return tiles;
+  }
+
+  /**
+   * Adds the earthworks a host puts on the world (P-079: old banks, mounds), numbered operators of
+   * the kind `site`, as `adoptSettlement` adds a settlement's ground.
+   */
+  adoptSite(key: string, ops: readonly EditOperator[]): TileKey[] | null {
+    return this.adoptLate(`site:${key}`, ops);
+  }
+
+  private adoptLate(key: string, ops: readonly EditOperator[]): TileKey[] | null {
     if (this.adopted.has(key)) return null;
     const tiles = this.stack.adopt(ops);
     this.adopted.add(key);
     this.counts.other += ops.length;
-    this.markSteps(ops);
     this.version++;
     return tiles;
   }
@@ -407,7 +420,7 @@ export class TerrainEdits {
     return this.at(dir, h, hi, this.stack.piecesAt(dir));
   }
 
-  /** `apply` without the settlements' operators: the ground they were planned on. */
+  /** `apply` without the settlements' and sites' operators: the ground they were planned on. */
   applyBase(dir: Readonly<Vec3d>, h: number, hi = 0): number {
     return this.at(dir, h, hi, this.stack.baseOf(this.stack.piecesAt(dir)));
   }
@@ -476,7 +489,7 @@ export class TerrainEdits {
     return this.editFn(lists);
   }
 
-  /** `forTile` at the finest level's detail without the settlements' operators (`applyBase`). */
+  /** `forTile` at the finest level's detail without the settlements' and sites' operators (`applyBase`). */
   forTileBase(t: TileKey): EditFn | null {
     const lists = this.tileLists(t);
     if (!lists) return null;

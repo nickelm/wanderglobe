@@ -8689,9 +8689,11 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Question** (WP-2.235, D-1431). What does a town fly whose people belong to none of the three realms? **As built.** Until the game gives a color (`CityLayer.setBanner`), the Nordic style flies blue and every other style red. On seed 1983 Snatael, Puradach and Othlay are all Nordic to the engine, so all three fly blue until the game sets green and red. A traveler would take an earthen or a raised town for an English one. **Recommendation.** Undyed linen with dark steps for the peoples of no realm, once the game says who they are; blue, green and red then always mean a realm.
 
-### D-1433 · 2026-12-29 · open · Where palms grow
+### D-1433 · 2026-12-29 · holds · Where palms grow
 
 **Question** (WP-2.235). Where does the palm of the wet tropics' towns stand in the wild, and how many? **As built** (`placement/trees.ts`). By a warm sea, below 45 m and where the year's mean is over about 20 °C, up to three quarters of the trees in open land and at the forest's edge are palms. On other open ground of the wet tropics it is up to 30%, among the trees along rivers of hot country 25 to 60%, the drier the more. Savanna and dry shores have none, and the inside of a closed forest keeps its own crowns. On a warm beach itself, bare until now, palms stand in groves within about 250 m of the sea. No tree of today changes its place. **Recommendation.** Keep it and judge the amount in the browser.
+
+**Decided** 2026-12-30 (Niklas, signing off the flags and palms: "Yes"). As built.
 
 ### D-1434 · 2026-12-29 · open · A guild hall one sees from afar
 
@@ -8707,6 +8709,8 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Since WP-2.230** (built 2026-12-30). A town's main street is the laid road, so it is as straight as the road is: 1,009 houses of 71 towns on seed 1983 stood on that road's paving, now none, but a street that wound between the houses by up to 3.4 m no longer does. **Recommendation.** Keep the road's line now; let the roads themselves bend a little inside towns at the next generator bump, since that moves the laid roads.
 
+**Decided in part** 2026-12-30 (Niklas: "Yes, I suppose (winding was good, but you likely have a reason)"). The street keeps the road's line; the winding comes back by bending the road itself (WP-2.255, at the next generator bump). The question of uneven and steep ground stays open.
+
 ### D-1437 · 2026-12-29 · holds · Longhouses for the Norse
 
 **Question** (Niklas, 2026-12-29: "should there not also be a northern village type, i.e. with longhouses? Maybe just an addition to something already existing."). **Today.** One kit, `medieval-north`, serves every people of the Nordic and the Western style, by one list of houses. It has log and board walls, turf and thatch, and a single long hall in some places; the dwellings are cottages and farmhouses of 7 to 17 m. On seed 1983 the starting villages of all three realms, Snatael, Puradach and Othlay, are Nordic to the engine and so are built alike, as are 14 of the 18 peoples. **Recommendation.** An addition, as Niklas suggests: a second pack, `norse-longhouses`, on the same kit, with its own list of houses and its own layout. The longhouse is 18 to 30 m by 6 to 7, its long walls slightly bowed, its turf or thatch roof coming down almost to the ground, smoke from an opening in the ridge, people at one end and cattle at the other, and crossed boards on the gables in a pattern of our own. A chieftain's hall stands on the highest ground, and small sheds stand round each longhouse. A village is loose farmsteads along a track or a shore with boathouses, without rows of townhouses. A Norse town keeps its streets and builds narrow plank houses, gable to the street. The game names the peoples that take it, as it may name a pack already (`packs.ts`), so the Norse realm has it and the other two keep today's houses. The style alone cannot decide, or longhouses would stand nearly everywhere. Pictures of the houses first, as with the other kits.
@@ -8719,7 +8723,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-29 (Niklas, asked whether to turn them on for everyone now or to wait for the frame time: "Yes. [...] I will look tomorrow to see."). Every settlement stands in the kit of its region; `?earthen=0` builds as before. The frame time at Kel's market (`?seed=3`) is still to be taken.
 
-### D-1439 · 2026-12-30 · open · Choices in the longhouses
+### D-1439 · 2026-12-30 · holds · Choices in the longhouses
 
 **Question** (WP-2.250, D-1437). The houses stand in pictures; five choices are Niklas's. **As built, with recommendations.**
 
@@ -8729,9 +8733,13 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 - _Narrow lots._ Some farmhouses come out 6 to 14 m long on narrow or steep lots. **Recommendation.** Cottages there, so that whatever looks like a longhouse is one.
 - _Turf ridges._ The grass tufts on turf ridges float about 9 cm, in the northern kit too. **Recommendation.** Mended in the shared part, for every turf house.
 
-### D-1440 · 2026-12-30 · open · Which bridges a settlement builds
+**Decided** 2026-12-30 (Niklas: "Yes. They look great.", and "Yes" to the rooms, the narrow lots and the turf ridges). As recommended, all five. He also approved the optional field `pack` on the contract's `GivenCulture` ("Yes"), by which the game names a people's building style.
+
+### D-1440 · 2026-12-30 · holds · Which bridges a settlement builds
 
 **Question** (WP-2.234). How long may a village's own bridge be, over how little water does it build one, and what does an earthen town build? **As built** (`grown/crossings.ts`, `grown/bridges.ts`). A street between houses on both banks crosses on a bridge over up to 260 m of river or 60 m of brook, the longest 228 m in the samples; a bridge that joins nothing new stands 130 m or more from the next. A brook of 1 to 3 m gets the same plank bridge as a river, smaller. Earthen towns build a walk of mud brick on square piers. **Recommendation.** Keep all of it; an arched and weathered earthen bridge can follow as a small package. **Limits.** Eight short bridges in three samples, 1,106 plans in all, are steeper than 20%, the worst 43% over about 1 m, and a few over brooks lie close to the water.
+
+**Decided** 2026-12-30 (Niklas: "Yes, they look good, except the earthen bridge, which is too blocky and likely needs textures."). As built but for the earthen bridge, which WP-2.254 makes again: arches, softened edges and the walls' worn plaster.
 
 ### D-1411 · 2026-12-29 · holds · A strait under 60 km joins two pieces of a realm
 
@@ -8816,3 +8824,15 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 ### D-1457 · 2026-12-29 · holds · A starting village has at most 300 people
 
 **Decision** (Niklas, 2026-12-29). After walking through Puradach, with 931 people, he found it "nice for a big town. Probably want a smaller village as a starter village though." The candidates now have 80 to 300 people; the limit was 1,500. Only the choice of villages changes, and nothing else in the history. He also asks whether every starting village should have a smithy; the settlement generator places buildings, so that is for the settlements' track.
+
+### D-1458 · 2026-12-29 · holds · Ruins and mounds arrive with the player, not when the world opens
+
+**Decision** (WP-3.8a, P-079). Step 3 of P-059 had the traces enter when the world opens. A world holds about 1,200 ruins and mounds, and finding a level, dry place for one means reading the drawn ground round it. They are now laid one at a time as the player comes within 11 km, the way a settlement's ground arrives (P-065). Opening a world takes no longer, and no stored world becomes invalid.
+
+### D-1459 · 2026-12-29 · holds · The engine knows sites, not ruins
+
+**Decision** (WP-3.8a, P-079). The engine gets a layer for places a host lays by its own rules: the host answers with earthworks and stones, and the engine adds the earth to the edit stack, draws the stones and makes them solid. What a ruin is stays in Nornir's history. By the test of Rule 16, another game on the same world would want this for its own earthworks.
+
+### D-1460 · 2026-12-29 · holds · A ruin is the same whichever way the player came
+
+**Decision** (WP-3.8a, P-079). A trace reads the ground without settlements' and other traces' earthworks, and takes only ground nearer to its own seat than to any other trace's. Traces recorded within 300 m of each other are first spread on a circle of 900 m round their place. No trace then depends on one laid before it.

@@ -4648,15 +4648,15 @@ World track, after WP-2.212 (P-069). Layouts, ground, fields' edges and trees fo
 
 ### WP-2.230 Streets that follow the laid road
 
-World track (Niklas's test in Kesveg, 2026-12-29). A plan's main street strays up to 5 m from the laid road, and 48 of Kesveg's houses reach over the road's edge. The street takes the road's own line and width where it runs along one. _Done when_ no house stands on a laid road's paving in the towns of seeds 3 and 1983. **Built** (2026-12-30), waiting for Niklas: the street is the laid road, and paving without a street takes no plot.
+World track (Niklas's test in Kesveg, 2026-12-29). A plan's main street strays up to 5 m from the laid road, and 48 of Kesveg's houses reach over the road's edge. The street takes the road's own line and width where it runs along one. _Done when_ no house stands on a laid road's paving in the towns of seeds 3 and 1983. **Signed off** 2026-12-30 (Niklas: "Yes, I suppose (winding was good, but you likely have a reason)"): the street is the laid road, and paving without a street takes no plot. WP-2.255 brings the winding back.
 
 ### WP-2.234 Bridges within a settlement
 
-World track, before WP-2.230 (Niklas in Snatael, 2026-12-29: "This village has a river but just a ford. There should be bridges from the bridge kit (or specific to the village) when you have parts of a village across the river."). A street between houses on both banks crosses on a bridge in the settlement's own style; a ford stays where nothing stands beyond it. _Done when_ Snatael and the other settlements on both banks of seeds 3 and 1983 are crossed dry, and a body walks over. **Built** (2026-12-30), waiting for Niklas (D-1440). Of 1,106 plans of settlements on or near water, a sample, 377 have houses on both banks. On history 12 another village, Taurfrek, stands on one bank where Snatael was; Wodanreg is the place to look.
+World track, before WP-2.230 (Niklas in Snatael, 2026-12-29: "This village has a river but just a ford. There should be bridges from the bridge kit (or specific to the village) when you have parts of a village across the river."). A street between houses on both banks crosses on a bridge in the settlement's own style; a ford stays where nothing stands beyond it. _Done when_ Snatael and the other settlements on both banks of seeds 3 and 1983 are crossed dry, and a body walks over. **Signed off** 2026-12-30 but for the earthen bridge (D-1440, WP-2.254). Of 1,106 plans of settlements on or near water, a sample, 377 have houses on both banks. On history 12 another village, Taurfrek, stands on one bank where Snatael was; Wodanreg is the place to look.
 
 ### WP-2.235 Flags by realm, and palms for all
 
-World track, small (D-1431; Niklas, 2026-12-29: "The palm trees should be exported to the main forest kit so we can use it elsewhere."). A color per settlement for its flags and banners, given by the game (`CityLayer.setBanner`); banners on the front of the northern guild halls, which had none; the green palm in the forest's kit, with its far forms, planted where the climate allows (D-1433). A forge's fire never rests and smokes at full strength (Niklas in Othlay, 2026-12-29: "the chimney does not seem to be smoking here"). _Done when_ a blue, a green and a red town stand in pictures and palms grow along warm shores.
+World track, small (D-1431; Niklas, 2026-12-29: "The palm trees should be exported to the main forest kit so we can use it elsewhere."). A color per settlement for its flags and banners, given by the game (`CityLayer.setBanner`); banners on the front of the northern guild halls, which had none; the green palm in the forest's kit, with its far forms, planted where the climate allows (D-1433). A forge's fire never rests and smokes at full strength (Niklas in Othlay, 2026-12-29: "the chimney does not seem to be smoking here"). _Done when_ a blue, a green and a red town stand in pictures and palms grow along warm shores. **Signed off** 2026-12-30.
 
 ### WP-2.236 Pile villages in raised timber
 
@@ -4668,7 +4668,15 @@ World track, after WP-2.236 (Niklas, 2026-12-29: "We have jetties to use for the
 
 ### WP-2.250 Longhouses for the Norse villages
 
-World track (D-1437; "should there not also be a northern village type, i.e. with longhouses?"). A second pack on the northern kit: the longhouse, the chieftain's hall, the boathouse and the sheds round them, and a layout of loose farmsteads. The houses are built (2026-12-30) and wait for Niklas (D-1439); then the settlements, for which `GivenCulture` names a people's pack (a type of the contract, so by Niklas's approval). _Done when_ the Norse starting village of seed 1983, Deshe Brebarv since history 12, stands in longhouses, the English and the Celtic one are unchanged, and every door is within reach on foot.
+World track (D-1437; "should there not also be a northern village type, i.e. with longhouses?"). A second pack on the northern kit: the longhouse, the chieftain's hall, the boathouse and the sheds round them, and a layout of loose farmsteads. The houses are signed off (2026-12-30, Niklas: "They look great.", D-1439); then the settlements, for which `GivenCulture` names a people's pack (a type of the contract, so by Niklas's approval). _Done when_ the Norse starting village of seed 1983, Deshe Brebarv since history 12, stands in longhouses, the English and the Celtic one are unchanged, and every door is within reach on foot.
+
+### WP-2.254 The earthen bridge, made again
+
+World track (D-1440; Niklas, 2026-12-30: "too blocky and likely needs textures"). Arches between the piers, rounded and slumped edges, and the earthen houses' worn plaster and brick on it. _Done when_ Niklas approves it from pictures, a body walks it as before, and it costs no more than one more draw.
+
+### WP-2.255 Roads that bend in towns
+
+World track, at the next generator bump (D-1436), since it moves the laid roads. A road bends gently between its gates in a settlement, and the street with it. _Done when_ main streets wind on seeds 3 and 1983 and no house stands on the paving.
 
 ### WP-2.251 Towers on the guild halls, WP-2.252 Kitchens, WP-2.253 Streets on uneven ground
 
@@ -4727,7 +4735,8 @@ Niklas approved this order on 2026-12-26, after the gap check (`docs/history/pha
 - **WP-3.10 Three realms** (P-073, D-1411 to D-1414). Signed off 2026-12-29; report in `docs/history/three-realms.md`. _Done when:_ on worlds 1 to 10, and on five that nobody tuned on, three realms hold 20% to 40% of the people each, 80% of them in one connected piece, with three candidate starts and names on a Norse, a Celtic and an English base; whoever is left over is neutral. By P-073 the order after it is WP-3.8, levels 1 to 50 over the homelands (no number yet), WP-3.7, WP-3.9.
 - **WP-3.11 The races of the three realms** (P-075). Signed off 2026-12-29, with starting villages of at most 300 people (D-1457). Four or five races begin in each realm's homeland and spread through the realms; a clan takes up the speech of the realm it lives in and keeps its race. _Done when:_ on worlds 1 to 25 everything WP-3.10 asked still holds, at least half of each realm's people are of its native races, and each realm has a guest race with at least 1% of its people. 39 of 40 worlds meet all of it (`docs/history/races.md`).
 - **WP-3.7 The live record** (P-027.3). _Done when:_ a scripted fall of a fortress changes the world, survives a reload and can be claimed.
-- **WP-3.8 Traces in the ground.** Ruins, mounds and old roads as operators when a world opens (P-059, step 3). _Done when:_ every trace within 10 km of the player stands where the record says, or the chronicle says that nothing is left.
+- **WP-3.8a Ruins and mounds** (P-079; P-059, step 3). Each is laid in the ground as the player comes near (D-1458), its stones drawn and solid. _Done when:_ within 10 km of the player every ruin and mound of the record stands on the ground within 3 km of its recorded place, or is listed with the reason that nothing is left; a second visit from another side gives the same ground and stones; a body cannot walk through a wall; the frame time of the benchmark paths stays within today's. Built and signed off 2026-12-30 ([report](history/ruins.md)): 1,160 of 1,166 laid on seed 1983, none further than 3 km.
+- **WP-3.8b Old roads** (P-079). The roads nobody keeps up, on a line of their own over the ground, in stretches near the player. _Done when:_ a player can follow an abandoned road by eye from one of its ruins to the next place on it, within the same frame time.
 - **WP-3.9 The field at world scale** (P-027.4). It begins with the slower pace of D-1168. _Done when:_ a simulated year passes the prototype's checks within the budgets.
 
 Thresholds and the monument layer (P-026) follow WP-3.8. Works in the ground, underground sites and commissions wait for phase 4 (P-060).

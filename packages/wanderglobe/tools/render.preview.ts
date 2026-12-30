@@ -318,6 +318,7 @@ import type { VolumetricQuality } from '../src/render/world/clouds/volumetrics';
 import { encodePng } from './png';
 import { ImageChecks } from './bench/imageChecks';
 import { composeSheet } from './sheet';
+import { setHostSites } from './hostSites';
 import { previewGiven, previewWorld } from './previewWorld';
 import { makeDepthPass } from './artloop/depth';
 import { buildWorld } from '../src/world/worldBuild';
@@ -3725,6 +3726,10 @@ it('renders preview views', { timeout }, async () => {
   // The bridge kit and the carved tunnels along the alignments.
   if (alignments) scene.bridges.setAlignments(alignments, { road: built.graph.bridges });
   if (tracks) scene.bridges.addPaths(tracks);
+  // SITES=<module>: what a host puts on the world (P-079, tools/hostSites.ts). A still waits for
+  // what is near, so a site takes one frame.
+  scene.sites.budgetMs = 10_000;
+  await setHostSites(scene, built.graph.settlements);
   if (alignments) scene.tunnels.setAlignments(alignments, params.seed, worldSeams);
   if (late) scene.addWalks([], late.laid);
   scene.terrainReady = true;
@@ -5712,6 +5717,7 @@ it('renders preview views', { timeout }, async () => {
         (scene.cities.group.visible ? scene.cities.stats.pending : 0) +
         (scene.groundCover.group.visible ? scene.groundCover.stats.pending : 0) +
         (scene.bridges.group.visible ? (scene.bridges.stats.pending ?? 0) : 0) +
+        scene.sites.stats.pending +
         (scene.fieldBoundaries.group.visible ? scene.fieldBoundaries.stats.pending : 0) +
         (waterSurface?.stats.pending ?? 0);
       const idle = s.pending === 0 && treesPending === 0;

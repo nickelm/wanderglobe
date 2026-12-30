@@ -21,6 +21,7 @@ export const SECTIONS: readonly [string, (s: WorldScene) => object, string][] = 
   ['structures', (s) => s.structures, 'update'],
   ['cities', (s) => s.cities, 'update'],
   ['bridges', (s) => s.bridges, 'update'],
+  ['sites', (s) => s.sites, 'update'],
   ['tunnels', (s) => s.tunnels, 'update'],
   ['shadows', (s) => s.shadows, 'update'],
   ['volumetrics', (s) => s.volumetrics, 'update'],
@@ -332,6 +333,7 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   grass: layerOff('grass'),
   buildings: layerOff('buildings'),
   bridges: layerOff('bridges'),
+  sites: layerOff('sites'),
   // WP-2.64c: the fields' walls, hedges, gates, stiles, cairns and the terraces' stone faces.
   boundaries: layerOff('fieldBoundaries'),
   // The bores and, since WP-2.138, the openings' throats with them (`tunnelInteriors`).

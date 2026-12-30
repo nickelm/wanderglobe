@@ -17,6 +17,7 @@ import {
 import type { Node } from 'three/webgpu';
 import {
   attribute,
+  dot,
   Fn,
   modelWorldMatrix,
   normalize,
@@ -40,6 +41,7 @@ import type { ChannelSource } from '../../../world/edits/channels';
 import { RiverWater } from '../../../world/query/river';
 import { FORD_RIVER_LEVEL, fordLine } from '../../../world/structures/fordLine';
 import type { BridgeRecord, FordRecord } from '../../../world/structures/bridgeRecords';
+import { bounceOn } from '../city/kitMaterial';
 import { castShadows } from '../lighting/objectShadow';
 import type { RetainingWall } from '../../../world/edits/retaining';
 import { finestGround } from '../terrain/finestGround';
@@ -58,6 +60,62 @@ interface Built {
   mesh: Mesh;
   origin: Vec3d;
   lastUsed: number;
+}
+
+/** The merged kit parts' material: soft forms, the painted stone and timber, the scene's light. */
+export function kitStoneMaterial(
+  lighting: PlanetLighting,
+  { bounce = false } = {},
+): MeshBasicNodeMaterial {
+  const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+  const apIn = varyingProperty('vec3', 'vBridgeInscatter');
+  const apTr = varyingProperty('vec3', 'vBridgeTransmittance');
+  const local = attribute('position', 'vec3');
+  m.positionNode = Fn(() => {
+    const ap = lighting.atmosphere.aerialPerspective(
+      modelWorldMatrix.mul(vec4(local, 1)).xyz as V3,
+      6,
+    );
+    apIn.assign(ap.inscatter);
+    apTr.assign(ap.transmittance);
+    return local;
+  })();
+  // The soft forms (WP-2.55b): smooth normals, the soft color and occlusion.
+  const soft = attribute('soft', 'vec4');
+  const normal = normalize(soften(attribute('normal', 'vec3') as V3, soft.xyz as V3)) as V3;
+  // The painted kit's stone and timber (WP-2.55a).
+  const paint = attribute('paint', 'vec3');
+  const flat = attribute('color', 'vec3').mul(attribute('ao', 'float')) as V3;
+  const round = attribute('tint', 'vec3').mul(soft.w) as V3;
+  const albedo = soften(flat, round).mul(
+    materialTone(paint.z as Node<'float'>, paint.xy as Node<'vec2'>),
+  ) as V3;
+  const relative = positionWorld as V3;
+  const at = lighting.at(relative, normal);
+  let shaded = lighting.shadeDiffuse(albedo, normal, relative, at) as V3;
+  // The lit ground's light on a face turned from the sun, as on the houses' walls.
+  if (bounce)
+    shaded = shaded.add(
+      bounceOn(lighting, albedo, dot(normal, at.up) as Node<'float'>, at.up, relative, at),
+    ) as V3;
+  m.colorNode = lighting.applyAerial(shaded, apIn as V3, apTr as V3);
+  return m;
+}
+
+/** A mesh of merged kit parts, its attributes as `kitStoneMaterial` reads them. */
+export function kitMesh(g: BridgeGeometry, material: MeshBasicNodeMaterial): Mesh {
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new BufferAttribute(g.position, 3));
+  geo.setAttribute('normal', new BufferAttribute(g.normal, 3));
+  geo.setAttribute('color', new BufferAttribute(g.color, 3));
+  geo.setAttribute('ao', new BufferAttribute(g.ao, 1));
+  geo.setAttribute('paint', new BufferAttribute(g.paint, 3));
+  geo.setAttribute('soft', new BufferAttribute(g.soft, 4));
+  geo.setAttribute('tint', new BufferAttribute(g.tint, 3));
+  const mesh = new Mesh(geo, material);
+  mesh.frustumCulled = false;
+  castShadows(mesh, 'buildings');
+  return mesh;
 }
 
 export class BridgeLayer {
@@ -91,32 +149,7 @@ export class BridgeLayer {
     private readonly terrain: TerrainRenderer,
     lighting: PlanetLighting,
   ) {
-    const m = new MeshBasicNodeMaterial({ side: DoubleSide });
-    const apIn = varyingProperty('vec3', 'vBridgeInscatter');
-    const apTr = varyingProperty('vec3', 'vBridgeTransmittance');
-    const local = attribute('position', 'vec3');
-    m.positionNode = Fn(() => {
-      const ap = lighting.atmosphere.aerialPerspective(
-        modelWorldMatrix.mul(vec4(local, 1)).xyz as V3,
-        6,
-      );
-      apIn.assign(ap.inscatter);
-      apTr.assign(ap.transmittance);
-      return local;
-    })();
-    // The soft forms (WP-2.55b): smooth normals, the soft color and occlusion.
-    const soft = attribute('soft', 'vec4');
-    const normal = normalize(soften(attribute('normal', 'vec3') as V3, soft.xyz as V3)) as V3;
-    // The painted kit's stone and timber (WP-2.55a).
-    const paint = attribute('paint', 'vec3');
-    const flat = attribute('color', 'vec3').mul(attribute('ao', 'float')) as V3;
-    const round = attribute('tint', 'vec3').mul(soft.w) as V3;
-    const albedo = soften(flat, round).mul(
-      materialTone(paint.z as Node<'float'>, paint.xy as Node<'vec2'>),
-    ) as V3;
-    const shaded = lighting.shadeDiffuse(albedo, normal, positionWorld as V3);
-    m.colorNode = lighting.applyAerial(shaded, apIn as V3, apTr as V3);
-    this.material = m;
+    this.material = kitStoneMaterial(lighting);
   }
 
   /** The world's structures; null clears them. */
@@ -345,17 +378,7 @@ export class BridgeLayer {
   }
 
   private mesh(g: BridgeGeometry): Built {
-    const geo = new BufferGeometry();
-    geo.setAttribute('position', new BufferAttribute(g.position, 3));
-    geo.setAttribute('normal', new BufferAttribute(g.normal, 3));
-    geo.setAttribute('color', new BufferAttribute(g.color, 3));
-    geo.setAttribute('ao', new BufferAttribute(g.ao, 1));
-    geo.setAttribute('paint', new BufferAttribute(g.paint, 3));
-    geo.setAttribute('soft', new BufferAttribute(g.soft, 4));
-    geo.setAttribute('tint', new BufferAttribute(g.tint, 3));
-    const mesh = new Mesh(geo, this.material);
-    mesh.frustumCulled = false;
-    castShadows(mesh, 'buildings');
+    const mesh = kitMesh(g, this.material);
     this.group.add(mesh);
     return { mesh, origin: g.origin, lastUsed: this.frame };
   }

@@ -29,7 +29,7 @@
  * D-144), MICRO (the micro-facets' strength, 0 by
  * default; TRY=micro is 1), GROUND (0: no ground metrics), GROUND_EVERY (the flat pane on
  * every n-th frame, 10), INTEREST (0: no interest metric), APPEAR_EVERY (the drawn levels ahead on
- * every n-th frame near the ground, 10; 0: none).
+ * every n-th frame near the ground, 10; 0: none), SITES (a module of a host's sites, `hostSites.ts`).
  *
  * The interest metric (P-039, WP-2.61, src/app/bench/interestBench.ts): after a path's last
  * frame, outside the measured time, its beats, gaps, quiet share and coverage along the path's
