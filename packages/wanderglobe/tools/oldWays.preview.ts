@@ -22,6 +22,7 @@ import type { AlignedLink } from '../src/world/networks/link';
 import { headingTo } from '../src/render/world/camera/observerStations';
 import { oldWayPieces, placedPiece } from '../src/world/networks/oldWays';
 import { taskOff } from '../src/world/networks/tileHeights';
+import type { OldWayHost } from '../src/render/oldWays';
 import { readOldWays, siteLayerOf } from './hostOldWays';
 import type { SavedOldWays } from './hostOldWays';
 import { walkabilityWorld } from './walkabilityWorld';
@@ -32,17 +33,20 @@ const OUT = join(import.meta.dirname, 'out');
 
 /**
  * Views along the laid pieces for `VIEWS=biomeshots BIOME_SHOTS=<SAVE>.shots.json` of the render preview:
- * from standing height at three places of each and at a named end, and from 30 m up at its middle.
+ * from standing height at three places of each, at a named end and where the longest stretch begins
+ * of which least is left, and from 30 m up at its middle.
  */
-function shotsAlong({ record: al, pieces }: SavedOldWays): object[] {
+function shotsAlong({ record: al, pieces }: SavedOldWays, host: OldWayHost): object[] {
   const shots: object[] = [];
   for (let k = 0; k < al.count; k++) {
     const { ends } = pieces[al.line[k]!]!;
     const [o, n] = [al.offsets[k]!, al.offsets[k + 1]! - al.offsets[k]!];
     const view = (name: string, share: number, height: number, pitch: number, back = false) => {
       const i = Math.min(n - 3, Math.max(2, Math.round(share * (n - 1))));
-      const eye = alignedPoint(al, k, o + i);
       const to = alignedPoint(al, k, o + i + (back ? -2 : 2));
+      shot(name, alignedPoint(al, k, o + i), to, height, pitch);
+    };
+    const shot = (name: string, eye: Vec3d, to: Vec3d, height: number, pitch: number) => {
       shots.push({
         id: `old-${al.line[k]!}-${name}`,
         day: 200,
@@ -62,6 +66,17 @@ function shotsAlong({ record: al, pieces }: SavedOldWays): object[] {
     view('b', 0.5, 1.8, -0.12);
     view('c', 0.8, 1.8, -0.12);
     view('air', 0.5, 30, -0.35);
+    const whole = Array.from({ length: n }, (_, i) => alignedPoint(al, k, o + i));
+    const { points, left } = host.dress(pieces[al.line[k]!]!, whole).line;
+    const at = (i: number) => new Vec3d(points[3 * i]!, points[3 * i + 1]!, points[3 * i + 2]!);
+    const least = Math.min(...left);
+    let [from, long] = [0, 0];
+    for (let i = 0, start = 0; i < left.length; i++) {
+      if (left[i]! > least + 0.05) start = i + 1;
+      else if (i > start && at(i).distanceTo(at(start)) > long)
+        [from, long] = [start, at(i).distanceTo(at(start))];
+    }
+    if (from + 2 < left.length) shot('lost', at(from), at(from + 2), 1.8, -0.12);
     if (ends[0]) view('gate', 0.04, 2.5, -0.05, true);
     if (ends[1]) view('gate', 0.96, 2.5, -0.05);
   }
@@ -146,7 +161,7 @@ it('lays the old ways', async () => {
   if (env.SAVE) {
     const saved: SavedOldWays = { pieces, record: packAlignments(laid, R, { ms: 0, tiles: 0 }) };
     writeFileSync(env.SAVE, serialize(saved));
-    const shots = laid.length === 0 ? [] : shotsAlong(saved);
+    const shots = laid.length === 0 ? [] : shotsAlong(saved, host);
     writeFileSync(`${env.SAVE}.shots.json`, JSON.stringify({ seed: SEED, shots }, null, 1));
   }
   console.log(

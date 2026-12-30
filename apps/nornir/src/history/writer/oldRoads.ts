@@ -75,9 +75,12 @@ export const OLD_ROAD_TUNING = {
   /** The road was kept or lost a stretch of about so long at a time (m), and one fades into the next over so much. */
   stretch: 220,
   fade: 14,
-  /** How much is left of a stretch that was kept, and of one the plow or the forest took. */
+  /**
+   * How much is left of a stretch that was kept, and of one the plow or the forest took: there the
+   * strip of its bed still shows, and hardly a stone in it.
+   */
   kept: [0.65, 1],
-  gone: 0.12,
+  gone: 0.25,
   /** Between two milestones, and between two kerbstones of one side where all stand (m). */
   mile: 1000,
   kerb: 9,

@@ -2429,6 +2429,54 @@
       },
       "settled": "given",
       "view": "ruin-codiem"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.8b",
+      "date": "2026-12-30",
+      "name": "the Old Buaugre Road at the Ruins of Roher Thaeth",
+      "look": "An old paved road comes up to the ruin's gate: patches of paving with grass between the stones, and kerbstones at its edge. Walk on into the ruin, or turn round and follow it back into the wood.",
+      "eye": {
+        "lat": 41.738317,
+        "lon": -67.978591,
+        "height": 2.5,
+        "heading": 37.68,
+        "pitch": -2.86
+      },
+      "settled": "given",
+      "view": "old-road-gate"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.8b",
+      "date": "2026-12-30",
+      "name": "the Old Buaugre Road in the wood",
+      "look": "The same road about 2 km from the ruin: a narrow lane between the firs. Follow it by eye either way; northward it leads to the ruin.",
+      "eye": {
+        "lat": 41.507667,
+        "lon": -68.073831,
+        "height": 1.8,
+        "heading": 359.8,
+        "pitch": -6.88
+      },
+      "settled": "given",
+      "view": "old-road-wood"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.8b",
+      "date": "2026-12-30",
+      "name": "the old road west of the Ruins of Laragnath",
+      "look": "From 30 m over dry grassland: an old road on its way from the ruin, whole in places and nearly gone in others, with no break that loses it.",
+      "eye": {
+        "lat": 50.063163,
+        "lon": -60.847826,
+        "height": 30,
+        "heading": 294.97,
+        "pitch": -20.05
+      },
+      "settled": "given",
+      "view": "old-road-grass"
     }
   ]
 }
