@@ -339,6 +339,32 @@ interface Field {
   /** Nodes to compute, nearest the center first, and the next to take. */
   queue: Int32Array;
   next: number;
+  /** The next node to mow after a change (`mowNext`); n² when there is nothing to mow. */
+  mown: number;
+}
+
+/**
+ * The next of a patch's nodes, row by row from `from`, where grass stands that may not: where a
+ * town was planned since the patch was made, its paving and houses lose their grass before the
+ * whole patch is computed again, which takes many more frames (a ring of blades stood on a square
+ * meanwhile). Calls `cut` for each such node and stops when `spent` says so, asked every 16 nodes;
+ * returns where to go on.
+ */
+export function mowNext(
+  from: number,
+  nodes: number,
+  grows: (k: number) => boolean,
+  bare: (k: number) => boolean,
+  cut: (k: number) => void,
+  spent: () => boolean,
+): number {
+  let k = from;
+  for (let tried = 0; k < nodes; k++) {
+    if (!grows(k)) continue;
+    if ((tried++ & 15) === 0 && spent()) break;
+    if (bare(k)) cut(k);
+  }
+  return k;
 }
 
 export class GrassLayer {
@@ -512,9 +538,11 @@ export class GrassLayer {
     if (this.refreshIn <= 0) {
       // Towns planned and data tiles arrived since: the whole patch again, in the background.
       this.refreshIn = FIELD_REFRESH;
-      if (this.startOver) f.next = f.queue.length;
+      const changed = this.startOver;
+      if (changed) f.next = f.queue.length;
       this.startOver = false;
       this.requeue(f, () => true);
+      if (changed) f.mown = 0;
     } else if (this.missingIn <= 0 && f.next >= f.queue.length) {
       this.missingIn = 0.5;
       this.requeue(f, (k) => f.state[k] === MISSING);
@@ -522,6 +550,7 @@ export class GrassLayer {
     // A field with nothing computed yet (the first frame, a jump) is computed whole: it would
     // otherwise grow from the center over a few frames.
     const all = fresh;
+    this.mow(f, f0);
     this.computeNodes(f, R, all ? Infinity : FIELD_BUDGET_MS, f0);
     this.stats.pending = f.queue.length - f.next;
     this.sinceUpload++;
@@ -649,6 +678,8 @@ export class GrassLayer {
       state,
       queue: Int32Array.from(todo),
       next: 0,
+      // A shift while mowing: the rows not reached yet are somewhere else in the new patch.
+      mown: keep && keep.mown < n * n ? 0 : n * n,
     };
   }
 
@@ -675,6 +706,31 @@ export class GrassLayer {
       clear: this.infra?.clearTester(up0, reach, true) ?? null,
       town: this.townGrass?.(up0, reach) ?? null,
     };
+  }
+
+  /** Takes the grass off streets, houses and paving planned since the patch was made. */
+  private mow(f: Field, start: number): void {
+    const nodes = f.n * f.n;
+    if (f.mown >= nodes) return;
+    const town = this.testers?.town;
+    const clear = this.testers?.clear;
+    const { up } = f.data;
+    const d = new Vec3d();
+    const tuft = coverClass('cover-tuft');
+    f.mown = mowNext(
+      f.mown,
+      nodes,
+      (k) => f.state[k] === DONE && up[k * 4 + 3]! > 0,
+      (k) => {
+        d.set(up[k * 4]!, up[k * 4 + 1]!, up[k * 4 + 2]!);
+        return town?.(d) === 0 || (clear?.(d, 0.5, tuft) ?? false);
+      },
+      (k) => {
+        up[k * 4 + 3] = 0;
+        this.dirty = true;
+      },
+      () => performance.now() - start > FIELD_BUDGET_MS,
+    );
   }
 
   /** Computes queued nodes until `budget` ms have passed since `start`. */

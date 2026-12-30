@@ -154,6 +154,8 @@ const SPECK_CELL = 14;
 /** What the layer needs from the world. */
 /** The painterly study's grass mask on a planned town's greens and parks (`grassTester`). */
 export const TOWN_GREEN = 2;
+/** The cells `grassTester` sorts a plan's streets, houses and blocks into (m). */
+const GRASS_CELL = 8;
 /** `grassTester` on a park: a green whose ground is the park's color. */
 export const TOWN_PARK = 3;
 
@@ -879,8 +881,37 @@ export class CityLayer {
       // Feet keep an earthen settlement bare; between its yards the open ground's own grass grows.
       const dressing = plan.grown?.grown.dressing;
       const earthen = !!dressing;
+      // What reaches a cell of GRASS_CELL m, found when a point first asks for it: a town's middle
+      // has hundreds of pieces within reach, and the grass asks for some 15,000 points.
+      const half = GRASS_CELL * Math.SQRT1_2;
+      const cells = new Map<number, ReturnType<typeof piecesAt>>();
+      const piecesAt = (x: number, y: number) => ({
+        streets: streets.filter(
+          ([ax, ay, bx, by, w]) => segDist(x, y, ax, ay, bx, by).d < w + half,
+        ),
+        houses: houses.filter(
+          (i) => Math.hypot(x - b[i]!, y - b[i + 1]!) < b[i + 3]! + b[i + 4]! + 1.2 + half,
+        ),
+        marks: marks.filter((l) => Math.hypot(x - l.x, y - l.y) < l.size + 0.8 + half),
+        blocks: blocks.filter(([pts]) => {
+          let [w, s, e, n] = [Infinity, Infinity, -Infinity, -Infinity];
+          for (let q = 0; q < pts.length; q += 2) {
+            w = Math.min(w, pts[q]!);
+            e = Math.max(e, pts[q]!);
+            s = Math.min(s, pts[q + 1]!);
+            n = Math.max(n, pts[q + 1]!);
+          }
+          return x > w - half && x < e + half && y > s - half && y < n + half;
+        }),
+      });
       tests.push((d) => {
         const [x, y] = f.toPlane(d.x, d.y, d.z);
+        const [i0, j0] = [Math.floor(x / GRASS_CELL), Math.floor(y / GRASS_CELL)];
+        const key = i0 * 65536 + j0;
+        let cell = cells.get(key);
+        if (!cell)
+          cells.set(key, (cell = piecesAt((i0 + 0.5) * GRASS_CELL, (j0 + 0.5) * GRASS_CELL)));
+        const { streets, houses, marks, blocks } = cell;
         for (const [ax, ay, bx, by, half] of streets)
           if (segDist(x, y, ax, ay, bx, by).d < half) return 0;
         for (const i of houses) {
