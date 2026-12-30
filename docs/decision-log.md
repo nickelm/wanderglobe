@@ -8906,3 +8906,11 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Decision** (WP-3.8b). The wall models take the kit's masonry; they had bare colors, which carry no texture. A site may tell the engine how its stones look (`SiteLook`: a color, moss and soot, each 0 to 1), and Nornir fills it from the record: the color from the stone the town was built in, the moss from the district's moisture and the state of the ruin, the soot from an end by fire, sack or the fall of a hall, fading over 2,000 years. Every wall darkens toward its own foot.
 
 **Rationale.** Soot on every ruin would look good and say nothing. Read from the record, a black wall means that this town burned, and the chronicle can say when (pillar 1). It is rare so far, 61 of 1,035 ruins, because few towns of the history end by violence; P-080 proposes to change that. Occlusion between houses and on the ground touches every town and the frame's budget, so it is a proposal of its own (P-081).
+
+### D-1466 · 2026-12-30 · holds · Small remains, villas, tall ruins, aqueducts and burned towns
+
+**Decision** (Niklas, 2026-12-30: "I approve your three recommendations"; P-080). The land shows its three thousand years on every walk: small remains every 1 to 2 km where people farmed for long, drawn near the player from the history's counts of people; villas in belts round the capitals of fallen empires; aqueducts to large towns. More towns end in war, about one ruin in six, which changes every history, seed 1983's included. WP-3.12 to WP-3.14 come before levels 1 to 50 over the homelands. On the same day Niklas asked for tall ruins of churches and guild halls, which join WP-3.13.
+
+### D-1467 · 2026-12-30 · holds · Screen-space occlusion near the eye
+
+**Decision** (Niklas, 2026-12-30, the same approval; P-081). Occlusion within about 150 m is found in screen space at half resolution, for at most 1 ms a frame on the G14, with a switch to leave it out (WP-2.258, world track). It ends the style guide's rule that there is none, once it is built. Shade planned with the town follows only if lanes still look too bright.

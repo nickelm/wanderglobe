@@ -425,8 +425,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.238, WP-2.239: `ccr-53dac411-bt2g4y`, temples (P-077) and what follows from it, 2026-12-29.
 - WP-2.240 to WP-2.244, D-1441 to D-1448: `claude/dazzling-bohr-upjos0`, the fight at full speed, the creator, the shaman, the firbolg, 2026-12-29.
 - D-1449 to D-1456: `claude/vigilant-bohr-26kl2c`, rolling fields, the camera and the houses, hedges, trees (P-078), 2026-12-29.
-- D-1461 to D-1468: `claude/quirky-noether-jmjqxs`, traces in the ground (WP-3.8), 2026-12-29.
-- P-080, P-081, WP-3.12 to WP-3.14, WP-2.258: `claude/quirky-noether-jmjqxs`, an old world (small remains, villas, aqueducts), occlusion between houses, 2026-12-30.
+- D-1468: `claude/quirky-noether-jmjqxs`, spare, 2026-12-29.
 - WP-2.256, WP-2.257, D-1469 to D-1474: `ccr-53dac411-bt2g4y`, spares for the longhouse villages and what follows, 2026-12-30.
 
 ## Known Gaps
@@ -618,8 +617,11 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.10** three realms in the history (P-073): signed off 2026-12-29, with D-1411 to D-1414 (`docs/history/three-realms.md`). Unmeasured: frame time on the G14 and building a history on a phone.
 - [x] **WP-3.11** the races of the three realms: signed off 2026-12-29 (`docs/history/races.md`).
 - [x] **WP-3.8a** ruins and mounds in the ground (P-079): signed off 2026-12-30 ([report](docs/history/ruins.md)).
-- [ ] **WP-3.8b** old roads (P-079, D-1461 to D-1464) and the ruins' masonry, moss and soot (D-1465): built 2026-12-30, waits for sign-off ([report](docs/history/old-roads.md)).
-- [ ] **P-080** an old world (small remains, villas, aqueducts, more burned towns; WP-3.12 to WP-3.14) and **P-081** shade between houses (WP-2.258): wait for Niklas.
+- [x] **WP-3.8b** old roads (P-079, D-1461 to D-1464) and the ruins' masonry, moss and soot (D-1465): signed off 2026-12-30 ([report](docs/history/old-roads.md)).
+- [ ] **WP-3.12** small remains: next. Then **WP-3.13** villas, tall ruins, burned towns and **WP-3.14** aqueducts (P-080, D-1466).
+- [ ] **WP-2.258** occlusion near the eye (P-081, D-1467): approved 2026-12-30, for the world track.
+- [ ] **The Norse longhouses** (`GivenCulture.pack`, D-1469): the history names the pack; a change of `HISTORY_VERSION`.
+- [ ] **P-082** the explorer's path (facts, finds, scholarship; WP-3.15, WP-3.16): waits for Niklas.
 - [ ] Every starting village should have a smithy (Niklas, 2026-12-29). The settlement generator places buildings, so this is for the settlements' track.
 - [ ] A road in a cut meets a small stream with no bridge or ford: the stream's protected strip keeps its natural height and stands across the road as a bank 2.6 m high (seed 1983 with its history, 43.579574, −159.544081, between Kespre and Shrumunk; found by `roadWalk.preview.ts`). For the world track.
 - [ ] The headless ground (`tileGround`, read by workers and tools) differs from the drawn ground by 4 to 15 cm at 4 of 4,005 points on a steep slope of seed 1983 (tiles 3/12/1426/367 and 1427/367, −51.690, −162.102), against the centimeter of D-079; the renderer's own source agrees there. Found on lavapipe when the _walk_ path moved (WP-3.6). `worldQuery.test.ts` keeps the old route. For the world track.

@@ -1,6 +1,6 @@
 # P-080: An old world
 
-Status: open
+Status: in build order (WP-3.12 to WP-3.14)
 Date: 2026-12-30
 Origin: Niklas, 2026-12-30, on the ruins of WP-3.8: "We do want ruins showing up everywhere, including smaller ones and not just big cities. This is an old world. What about the equivalent of Roman aqueducts and villas like in Albion?"
 Phase: 3
@@ -52,18 +52,24 @@ On the ground the line follows the slope from the spring to the town, mostly as 
 
 If scorched ruins are to be more than one in seventeen, more towns have to end in war. Today a conquered town nearly always goes on. I propose that a sack may end a town for good, tuned so that roughly one ruin in six fell by violence. This changes every history, so names and borders of seed 1983 would change with it.
 
+### 5. Tall ruins
+
+Niklas, 2026-12-30: "church or guild hall ruins could be very tall." Today the tallest ruin is a hall with walls of 7 m, and only towns with two rings of walls have one. A town of 400 people or more had a temple of its faith, and one of 1,000 or more also a guild hall. Their ruins keep what lasts longest in stone: a gable with an empty window, a row of piers, one corner of a tower. I suggest 10 to 15 m for a small town and up to 30 m for a great one, so that a traveler sees the gable over the trees before the town.
+
 ## Packages
 
 - **WP-3.12 Small remains.** The field, six kinds shared by all and three to each base. _Done when:_ on seed 1983 a walk of 5 km through land that was settled for 1,000 years passes at least two remains, a walk through land that never was passes none, and the frame time stays within today's.
-- **WP-3.13 Villas and burned towns.** _Done when:_ nine of ten villas lie within a day's ride of a capital of the empire that built them, and one ruin in six ended in violence on worlds 1 to 25, with everything WP-3.10 and WP-3.11 asked still true.
+- **WP-3.13 Villas, tall ruins and burned towns.** _Done when:_ the gable or tower of a town of 1,000 people is seen from 1 km over open land, nine of ten villas lie within a day's ride of a capital of the empire that built them, and one ruin in six ended in violence on worlds 1 to 25, with everything WP-3.10 and WP-3.11 asked still true.
 - **WP-3.14 Aqueducts.** _Done when:_ each aqueduct of the record falls all the way from its spring to its town, stands on arches where it crosses a valley, and is seen from 3 km.
 
 ## Open questions
 
-1. **How dense?** I suggest one remain every 1 to 2 km in old farmland (WP-3.12).
-2. **May the history of seed 1983 change** (point 4)? I recommend yes, together with WP-3.13.
-3. **Order.** I recommend these three packages before levels 1 to 50 over the homelands: the levels need places to put things, and remains are such places.
+All three were answered on 2026-12-30 as recommended.
+
+1. **How dense?** One remain every 1 to 2 km in old farmland (WP-3.12).
+2. **May the history of seed 1983 change** (point 4)? Yes, together with WP-3.13.
+3. **Order.** These three packages come before levels 1 to 50 over the homelands: the levels need places to put things, and remains are such places.
 
 ## Decision
 
-Open.
+Accepted 2026-12-30 (D-1466): "I approve your three recommendations." Point 5 follows from Niklas's remark of the same day; its heights are values to try.

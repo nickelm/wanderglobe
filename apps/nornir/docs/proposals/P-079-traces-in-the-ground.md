@@ -1,6 +1,6 @@
 # P-079: Traces in the ground
 
-Status: in build order (WP-3.8a, WP-3.8b)
+Status: done (WP-3.8a, WP-3.8b)
 Date: 2026-12-29
 Origin: P-059, step 3; WP-3.8 (Niklas, 2026-12-29: "start WP-3.8")
 Phase: 3
