@@ -78,6 +78,8 @@ def sky(tree, points, normals, bvh=None):
 
 def cards(tree, key, form):
     """The cards of a form (0 near, 1 middle): corners in order, their centers and their tiles."""
+    if not tree.masses:
+        return []
     out = fans(tree, key) if tree.boughs else cushions(tree, key)
     if form == 1:
         out = gather(tree, out, key)
@@ -103,7 +105,8 @@ def cushions(tree, key):
             # The card's middle lies inside the skin, so that its leaves break the outline; one in
             # five stands out of it, smaller: no mass is a ball.
             deep = r.uniform(0.60, 0.80)
-            loose = i % 5 == 2 and d[1] > -0.2
+            # On a mass taller than wide it would be a single great leaf in the air.
+            loose = i % 5 == 2 and d[1] > -0.2 and (habit.cushion < 1.3 or habit.hang)
             if loose:
                 deep, size = r.uniform(0.92, 1.04), size * 0.74
             c = mass.center + d * np.array([mass.radius, mass.tall * (habit.under if d[1] < 0 else 1), mass.radius]) * deep

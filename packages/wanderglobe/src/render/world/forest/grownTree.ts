@@ -145,6 +145,8 @@ export const GROWN_LOOK = {
   needleRim: 1.1,
   /** The snow on leaves in the shade of others, and on bare twigs, as shares of the full cover. */
   snow: 0.35,
+  /** The most of it on needles: a bough lies flat, and would else be a white leaf. */
+  needleSnow: 0.8,
   bareSnow: 0.45,
   /** Fall colors over the painted leaves, which are lighter than today's crowns: their value, and its most. */
   fall: [0.68, 1.3],
@@ -206,6 +208,12 @@ export const GROWN_KINDS: Readonly<Record<string, GrownKind>> = {
     },
     bark: BARK.birch,
     fall: [0.05, 0.1],
+    evergreen: false,
+  },
+  poplar: {
+    colors: { ...OAK_COLORS, bark: 'bark', twig: 'bark' },
+    bark: BARK.furrowed,
+    fall: [0.08, 0.15],
     evergreen: false,
   },
   fir: { colors: NEEDLES, bark: BARK.plated, fall: [0, 0], evergreen: true },
@@ -615,7 +623,13 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
       // It lies on what faces up, and the needles and twigs under the uppermost show through it.
       .mul(smoothstep(0.05, 0.4, dot(lightNormal, up)))
       .mul(mix(float(1), GROWN_LOOK.bareSnow, twigs))
-      .mul(mix(float(GROWN_LOOK.snow), 1, smoothstep(0.22, 0.46, leaf.x)));
+      .mul(
+        mix(
+          float(GROWN_LOOK.snow),
+          mix(float(1), GROWN_LOOK.needleSnow, evergreen),
+          smoothstep(mix(float(0.22), 0.3, evergreen), mix(float(0.46), 0.72, evergreen), leaf.x),
+        ),
+      );
     color = mix(land.wet(color), land.snowColor, snow.mul(0.95)) as V3;
     const n = leanedNormal(lightNormal as V3, lean as V3, ax as V3, up as V3, az as V3);
     const at = lighting.at(positionWorld as V3, n, mix(float(1), CROWN_RECEIVE, crown));

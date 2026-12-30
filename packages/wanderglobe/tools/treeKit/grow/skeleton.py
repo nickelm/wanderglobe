@@ -64,6 +64,13 @@ class Tree:
     masses: list
     boughs: list = field(default_factory=list)
 
+    @property
+    def top(self):
+        """The height of its leaves, or of its wood if it has none."""
+        if self.masses:
+            return max(m.center[1] + m.tall for m in self.masses)
+        return max(b.curve.p[:, 1].max() for b in self.bones)
+
 
 def grow(habit, key):
     bones, masses = [], []

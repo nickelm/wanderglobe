@@ -50,7 +50,7 @@ def form(tree, key, ob, seen, k):
         thin = [wood.branches(tree, body=skin["pos"])]
         see = np.concatenate([see, crown.sky(tree, thin[0]["pos"], thin[0]["nrm"])])
     w = wood.join(skin, *thin)
-    height = max(m.center[1] + m.tall for m in tree.masses)
+    height = tree.top
     # The ground takes light from the foot of the bole, and moss-dark hollows from between the roots.
     see = see * (0.62 + 0.38 * smooth(-0.1, 1.1, w["pos"][:, 1]))
     n = len(w["pos"])
@@ -177,14 +177,16 @@ def build(kind, name):
         f, c = form(tree, key, ob, seen, k)
         forms.append(f)
         counts.append(c)
-    at = np.array([m.center for m in tree.masses])
-    rad = np.array([m.radius for m in tree.masses])
+    # Of the leaves, or of a dead tree's wood.
+    at = np.array([m.center for m in tree.masses] or [b.curve.p[-1] for b in tree.bones])
+    rad = np.array([m.radius for m in tree.masses] or [0.0] * len(tree.bones))
+    leaves = [c["at"][:, 1].min() for c in crown.cards(tree, key, 0)]
     about = {
         "kind": kind.id, "bark": habit.bark, "leaf": habit.leaf,
-        "height": round(float(max(m.center[1] + m.tall for m in tree.masses)), 2),
+        "height": round(float(tree.top), 2),
         "spread": round(float(np.max(np.hypot(at[:, 0], at[:, 2]) + rad)), 2),
         "girth": round(float(np.interp(1.3, [y for y, _ in habit.bole], [r for _, r in habit.bole])), 2),
-        "clear": round(float(min(c["at"][:, 1].min() for c in crown.cards(tree, key, 0))), 2),
+        "clear": round(float(min(leaves, default=tree.top)), 2),
         "wood": [c["wood"] for c in counts],
         "masses": [[round(float(v), 2) for v in (*m.center, m.radius, m.tall)] for m in tree.masses],
     }
