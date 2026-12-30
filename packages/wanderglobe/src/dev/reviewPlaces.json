@@ -2851,6 +2851,27 @@
       "seed": "1983",
       "package": "WP-3.13",
       "date": "2026-12-30",
+      "name": "the Ruins of Inifoze from 1 km",
+      "look": "A town of 1,283 people, seen from 1 km to the south over open land: look for the doorway, the gable and the tower of its temple on the skyline, straight ahead. Do you notice it, and would you walk there?",
+      "eye": {
+        "lat": 20.618666,
+        "lon": 91.757812,
+        "height": 1.8,
+        "heading": 0.0,
+        "pitch": 0.57
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "ruin-inifoze-km"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.13",
+      "date": "2026-12-30",
       "name": "a burned town: Halacar",
       "look": "Burned by the Hold of Laral Woda in 2944. The whole ruin is black, and most walls still stand.",
       "eye": {
@@ -3103,8 +3124,8 @@
       "seed": "1983",
       "package": "WP-3.8b",
       "date": "2026-12-30",
-      "name": "the Old Bualarog Road at the Ruins of Roher Carthin",
-      "look": "An old paved road comes up to the ruin's gate: patches of paving with grass between the stones. Walk on into the ruin and up to its temple, or turn round and follow the road back.",
+      "name": "the Old Bualarog Road and the Ruins of Roher Carthin",
+      "look": "An overgrown road crosses a sandy hollow, a few paving stones still showing, toward a ruin whose temple stands on the skyline. Follow it into the ruin.",
       "eye": {
         "lat": 33.320116,
         "lon": -75.838201,
@@ -3125,7 +3146,7 @@
       "package": "WP-3.8b",
       "date": "2026-12-30",
       "name": "the Old Bualarog Road, 1.5 km from the ruin",
-      "look": "Follow the road by eye either way; one way leads to the ruin.",
+      "look": "The same road in a wood: old paving in patches between the trunks. Follow it by eye either way; one way leads to the ruin.",
       "eye": {
         "lat": 33.443315,
         "lon": -75.586877,

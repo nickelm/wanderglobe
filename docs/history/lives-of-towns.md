@@ -53,7 +53,9 @@ A temple's height follows from how large its town once was: 10 m for 400 people,
 
 ![The Ruins of Lienar Thraeth: temple and tower on the left, the guild hall on the right](images/ruin-lienar-thraeth.webp)
 
-KMSHOT
+![Two ruins from 1 km, five times enlarged: Inifoze, a town of 1,283 people, and Lienar Thraeth](images/ruins-from-1-km.webp)
+
+Both ruins above are seen from 1 km. The temple of Inifoze is 14 m high, which makes 10 pixels in this picture and about 25 on a screen 1,440 pixels high: enough to see its doorway against the sky, though a player has to look. I took each from four sides. Lienar Thraeth shows from two of them and Inifoze clearly from one; rises, bushes and woods hide them from the others.
 
 **Burned towns.** An army that wins a battle may burn a village of the district, and most of those are never built again. A burned ruin is black; 366 of the 1,212 ruins on seed 1983 show soot.
 
@@ -77,10 +79,12 @@ KMSHOT
 | One ruin in six ended in violence                         | 25 of 25                  | 21% to 45%                                                                       |
 | Nine of ten villas lie within a day's ride of the capital | 25 of 25                  | all of them, 144 to 316 a world                                                  |
 | Everything WP-3.10 and WP-3.11 asked                      | 24 of 25                  | see below                                                                        |
-| A history takes under 15 s                                | TIMING                    |                                                                                  |
+| A history takes under 15 s                                | not on this machine       | 17 s                                                                             |
 | 100 events in a row do not feel alike                     | for Niklas to read, below | 96 of 100 sentences differ in the median, names aside; 87 or more in nine of ten |
 
 World 25 misses one condition of WP-3.10: 73.5% of its Norse realm speak a Norse language, against the 80% asked. WP-3.11 was signed off with one miss of the same size, in world 24, which now passes. Tuning for a single world reshuffles all the others, so I left it.
+
+The history of seed 1983 takes 16.6 to 17.0 s on the cloud machine I work on, where the previous version takes 18.1 to 18.8 s. It has twice the events, 60,640 against 30,771, and is about 10% faster, yet it stays above the 15 s asked here. I have not timed it on the G14 or on a phone.
 
 I tuned on these 25 worlds. Worlds 26 to 30, which this version had not seen, met every condition on their first run; the lowest share of ruins from war there was 20%.
 
