@@ -196,7 +196,7 @@ def gaps(lines, points):
     return np.array(d).T
 
 
-def between(lines, points, away=0.0, soft=0.3):
+def between(lines, points, away, soft):
     """How far points are from where two limbs' barks meet: 0 there, 1 from `soft` meters on."""
     if len(lines) < 2:
         return np.ones(len(points))
@@ -253,7 +253,8 @@ def skin(tree, ob, form, triangles):
     curves = {}
     keys = list(lines)
     away = np.array([0.0 if i == 0 else COLLAR * c.r[0] for i, c in lines.items()])
-    clear = SEAM + (1 - SEAM) * between(lines, tv, away)
+    # The fade is as wide as the fork is stout, so that a coarse triangle holds none of the break.
+    clear = SEAM + (1 - SEAM) * between(lines, tv, away, max(0.12, 0.65 * tree.habit.bole[-1][1]))
     of = np.argmin(gaps(lines, tv[tt].mean(1)) + away, 1)
     for i, c in lines.items():
         p, d, _ = c.sample(60)

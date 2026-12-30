@@ -139,6 +139,8 @@ export const GROWN_LOOK = {
    * it is): cards have so many edges that the full rim turns a whole crown to sand.
    */
   rim: 0.45,
+  /** The same on needles, which are dark against a low sun but for a thin edge. */
+  needleRim: 1.1,
   /** The snow on leaves in the shade of others, and on bare twigs, as shares of the full cover. */
   snow: 0.35,
   bareSnow: 0.45,
@@ -560,7 +562,11 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
       n,
       positionWorld as V3,
       at,
-      normalize(normalize(positionWorld.negate()).add(n.mul(crown).mul(GROWN_LOOK.rim))) as V3,
+      normalize(
+        normalize(positionWorld.negate()).add(
+          n.mul(crown).mul(mix(float(GROWN_LOOK.rim), GROWN_LOOK.needleRim, evergreen)),
+        ),
+      ) as V3,
       crown.mul(GROWN_LOOK.fill) as F,
       thin as F,
       crown as F,

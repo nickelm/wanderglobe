@@ -27,6 +27,8 @@ from .skeleton import grow
 REACH = 2.54
 #: The radius a byte of 255 stands for (m); treeKit.ts WOOD_GIRTH.
 GIRTH = 2.55
+#: How much of its bark's paint a kind shows: plates have dark joints, which are cobbles at full strength.
+PAINT = {"plated": 0.62, "furrowed": 0.9, "birch": 1.0}
 #: The atlas holds its tiles three by three (leafKit.ts LEAF_GRID).
 GRID = 3
 #: What a form may cost, triangles: near, middle.
@@ -59,7 +61,7 @@ def form(tree, key, ob, seen, k):
     up = np.clip(w["nrm"][:, 1], -1, 1)
     rows = [dict(
         pos=w["pos"], nrm=w["nrm"],
-        color=np.stack([0.5 + 0.3 * up, see, w["grain"], w["rad"] / GIRTH], 1),
+        color=np.stack([0.5 + 0.3 * up, see, w["grain"] * PAINT[habit.bark], w["rad"] / GIRTH], 1),
         uv=w["uv"], card=np.zeros((n, 4)), offset=np.zeros((n, 4)),
         wind=np.stack([bend, swing, np.zeros(n), phase], 1),
     )]
