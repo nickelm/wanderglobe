@@ -24,6 +24,8 @@ import {
   TREE_TILE_LEVEL,
   treeDataTile,
 } from '../src/render/world/forest/forestLayer';
+import { DEVICE_PROFILE, GROUND_PROFILE } from '../src/profiles';
+import { worldSwitches } from '../src/world/open/openWorld';
 import type { TreeContext, TreeKind } from '../src/render/world/forest/forestLayer';
 import type { MeshOptions } from '../src/render/common/terrain/tileMesh';
 import {
@@ -212,5 +214,12 @@ describe('the shapes of the grown trees', () => {
     const older = solids(false);
     expect(older.length).toBe(own.length);
     expect(older[0]!.radius / list[7]!).toBeCloseTo(1, 1);
+  });
+
+  it('are drawn only where a page asks for them, and never on a phone’s profile', () => {
+    const asked = (v: string | null) => worldSwitches((k) => (k === 'trees' ? v : null)).grownTrees;
+    expect([asked(null), asked('0'), asked('grown')]).toEqual([false, false, true]);
+    expect(GROUND_PROFILE.budgets.memory.grownTrees).toBe(true);
+    expect(DEVICE_PROFILE.budgets.memory.grownTrees).toBe(false);
   });
 });
