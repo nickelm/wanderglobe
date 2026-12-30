@@ -1,6 +1,6 @@
 # Ruins and mounds in the ground
 
-Package WP-3.8a (P-079, D-1458 to D-1460), history version 12, 2026-12-30; it waits for sign-off. The history of a world leaves ruined towns and grave mounds behind. Until now they existed only in its record; they now lie in the ground, and a player can walk among them.
+Package WP-3.8a (P-079, D-1458 to D-1460), history version 12, signed off on 2026-12-30. The history of a world leaves ruined towns and grave mounds behind. Until now they existed only in its record; they now lie in the ground, and a player can walk among them.
 
 ![The Ruins of Paenaruth: a ring bank with broken walls on it](images/ruin-paenaruth.webp)
 
