@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { KitLibrary } from '../src/render/world/city/kitProps';
-import { PileWorks, timberMesh } from '../src/render/world/city/pileWorks';
+import { AFLOAT, PileWorks, timberMesh } from '../src/render/world/city/pileWorks';
 import { KinematicBody } from '../src/world/body';
 import { ObstacleField, structureSource, townSolids } from '../src/world/obstacles';
 import { SettlementFrame } from '../src/world/settlements/frame';
@@ -212,7 +212,7 @@ describe.each(PLANS)('the harbor of %s', (_, site, plan) => {
     const lift = (tide: number): number => {
       const eye = origin.clone().scale(1 + 10 / R);
       w.place(eye, 0, tide);
-      return group.children.find((c) => c.name === 'grown:boats')!.position.length();
+      return group.children.find((c) => c.name === 'grown:boats')!.position.length() / AFLOAT;
     };
     // The eye is over the origin, so the boats' distance under it falls as the water rises.
     expect(lift(0) - lift(1)).toBeCloseTo(h.highWater - h.level, 3);

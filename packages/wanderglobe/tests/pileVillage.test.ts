@@ -6,9 +6,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import { Vec3d } from '../src/core/vec3d';
-import { Group, MeshBasicNodeMaterial } from 'three/webgpu';
+import { Group, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
+import type { Mesh } from 'three/webgpu';
 import { KitLibrary } from '../src/render/world/city/kitProps';
-import { PILE_RANGES, PileWorks, timberMesh } from '../src/render/world/city/pileWorks';
+import { AFLOAT, PILE_RANGES, PileWorks, timberMesh } from '../src/render/world/city/pileWorks';
+import { SURFACE_LOOK } from '../src/render/world/water/surface/sheetMaterial';
 import { SettlementFrame } from '../src/world/settlements/frame';
 import { growSettlement } from '../src/world/settlements/grown';
 import { groundOperators } from '../src/world/settlements/grown/groundOps';
@@ -226,10 +228,31 @@ describe('what is drawn of it', () => {
       return new Map(group.children.map((c) => [c.name, c.position.length()]));
     };
     const [low, mean, up] = [at(-1), at(0), at(1)];
-    expect(up.get('grown:boats')! - mean.get('grown:boats')!).toBeCloseTo(high, 4);
-    expect(low.get('grown:boats')! - mean.get('grown:boats')!).toBeCloseTo(high, 4);
+    expect(up.get('grown:boats')! - mean.get('grown:boats')!).toBeCloseTo(high * AFLOAT, 4);
+    expect(low.get('grown:boats')! - mean.get('grown:boats')!).toBeCloseTo(high * AFLOAT, 4);
     for (const level of [0, 1, 2])
       expect(up.get(`grown:decks:${level}`)).toBe(low.get(`grown:decks:${level}`));
+  });
+
+  // Seen from high up the water's surface, drawn nearer than it is, came up through their boards.
+  it('draws the boats as much nearer to the eye as the water, in the same place', () => {
+    drawn(60);
+    const boats = group.children.find((c) => c.name === 'grown:boats') as Mesh;
+    expect(AFLOAT).toBe(1 - SURFACE_LOOK.pull);
+    expect(boats.scale.toArray()).toEqual([AFLOAT, AFLOAT, AFLOAT]);
+    const p = boats.geometry.getAttribute('position');
+    const eye = over(60);
+    // At mean water, whose level is the origin's.
+    const real = new Vec3d(
+      origin.x + p.getX(0) - eye.x,
+      origin.y + p.getY(0) - eye.y,
+      origin.z + p.getZ(0) - eye.z,
+    );
+    const shown = new Vector3(p.getX(0), p.getY(0), p.getZ(0)).multiplyScalar(boats.scale.x);
+    shown.add(boats.position);
+    expect(
+      shown.distanceTo(new Vector3(real.x, real.y, real.z).multiplyScalar(AFLOAT)),
+    ).toBeLessThan(1e-3);
   });
 });
 
