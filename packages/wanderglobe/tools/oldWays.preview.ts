@@ -19,6 +19,7 @@ import { Vec3d } from '../src/core/vec3d';
 import { alignedPoint, packAlignments } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
 import type { AlignedLink } from '../src/world/networks/link';
+import { headingTo } from '../src/render/world/camera/observerStations';
 import { oldWayPieces, placedPiece } from '../src/world/networks/oldWays';
 import { taskOff } from '../src/world/networks/tileHeights';
 import { readOldWays, siteLayerOf } from './hostOldWays';
@@ -28,6 +29,44 @@ import { walkabilityWorld } from './walkabilityWorld';
 const env = process.env;
 const SEED = env.SEED ?? '1983';
 const OUT = join(import.meta.dirname, 'out');
+
+/**
+ * Views along the laid pieces for `VIEWS=biomeshots BIOME_SHOTS=<SAVE>.shots.json` of the render preview:
+ * from standing height at three places of each and at a named end, and from 30 m up at its middle.
+ */
+function shotsAlong({ record: al, pieces }: SavedOldWays): object[] {
+  const shots: object[] = [];
+  for (let k = 0; k < al.count; k++) {
+    const { ends } = pieces[al.line[k]!]!;
+    const [o, n] = [al.offsets[k]!, al.offsets[k + 1]! - al.offsets[k]!];
+    const view = (name: string, share: number, height: number, pitch: number, back = false) => {
+      const i = Math.min(n - 3, Math.max(2, Math.round(share * (n - 1))));
+      const eye = alignedPoint(al, k, o + i);
+      const to = alignedPoint(al, k, o + i + (back ? -2 : 2));
+      shots.push({
+        id: `old-${al.line[k]!}-${name}`,
+        day: 200,
+        localHours: 15,
+        weather: 'fair',
+        pose: {
+          lat: Math.asin(eye.y),
+          lon: Math.atan2(eye.x, eye.z),
+          height,
+          heading: headingTo(eye, to),
+          pitch,
+          fov: 0.87,
+        },
+      });
+    };
+    view('a', 0.2, 1.8, -0.12);
+    view('b', 0.5, 1.8, -0.12);
+    view('c', 0.8, 1.8, -0.12);
+    view('air', 0.5, 30, -0.35);
+    if (ends[0]) view('gate', 0.04, 2.5, -0.05, true);
+    if (ends[1]) view('gate', 0.96, 2.5, -0.05);
+  }
+  return shots;
+}
 
 it('lays the old ways', async () => {
   const { sites, oldRoads, oldWayHost } = await readOldWays(env.SITES!);
@@ -107,6 +146,8 @@ it('lays the old ways', async () => {
   if (env.SAVE) {
     const saved: SavedOldWays = { pieces, record: packAlignments(laid, R, { ms: 0, tiles: 0 }) };
     writeFileSync(env.SAVE, serialize(saved));
+    const shots = laid.length === 0 ? [] : shotsAlong(saved);
+    writeFileSync(`${env.SAVE}.shots.json`, JSON.stringify({ seed: SEED, shots }, null, 1));
   }
   console.log(
     `laid ${rows.length}: ${rows.filter((r) => r.unrouted).length} without a route; ` +

@@ -144,6 +144,8 @@ export class TrailFollower {
   private trailsAt = 0;
   private readonly paths: PathLayer | null;
   private old: FollowedOldWays | null = null;
+  /** The old ways came in the middle of a walk: they bring no cover before those near it are laid. */
+  private oldHeld = false;
   private readonly now: () => number;
   private wasLaying = false;
   private over = false;
@@ -173,12 +175,25 @@ export class TrailFollower {
     this.ready = (trails?.restore() ?? Promise.resolve()).then(() => this.cut());
   }
 
-  /** Follows the old ways of a host too, from the next frame on; the ones before end. */
+  /**
+   * Follows the old ways of a host too; the ones before end. Where the player walks already, those
+   * near are laid behind the walk and come in once they are there.
+   */
   setOldWays(old: FollowedOldWays | null): void {
     this.old?.paths.dispose();
     this.old = old;
-    if (old) old.paths.hold = () => this.view.groundMissing ?? false;
-    this.lookedAt = null;
+    this.oldHeld = false;
+    if (!old) return;
+    old.paths.hold = () => this.view.groundMissing ?? false;
+    const laying = this.eye && this.lookedAt && old.paths.near(this.eye.clone().normalize());
+    const shows = () => {
+      if (this.old !== old) return;
+      this.oldHeld = false;
+      this.lookedAt = null;
+    };
+    if (!laying) return shows();
+    this.oldHeld = true;
+    void laying.then(shows);
   }
 
   /** Asks for the paths and the old ways round `at`; null where all of them are laid. */
@@ -190,7 +205,8 @@ export class TrailFollower {
 
   /** How far off the nearest path or old way is that the view does not show (m). */
   private edge(at: Vec3d): number {
-    return Math.min(this.paths?.edge(at) ?? Infinity, this.old?.paths.edge(at) ?? Infinity);
+    const old = this.oldHeld ? Infinity : (this.old?.paths.edge(at) ?? Infinity);
+    return Math.min(this.paths?.edge(at) ?? Infinity, old);
   }
 
   /** Whether the cover is on: the host holds the character where it stands. */
@@ -297,7 +313,7 @@ export class TrailFollower {
       else this.show(null);
     }
     if (this.arrival) this.goOn(at);
-    else if (paths && low && !cut) this.lookAhead(at);
+    else if ((paths || this.old) && low && !cut) this.lookAhead(at);
     // Under the cover only what is waited for is laid: the rest would take the tiles' turn.
     const pace = this.covered ? 0 : this.o.behindWalk;
     if (paths) paths.pace = pace;
@@ -385,7 +401,7 @@ export class TrailFollower {
       this.restUntil = this.now() + REST;
     }
     a.frames = 0;
-    if (a.covered) this.paths!.seen.waits.push(this.now() - a.since);
+    if (a.covered) this.paths?.seen.waits.push(this.now() - a.since);
     // The free camera has flown on.
     this.show(at);
     if (!a.covered) return;

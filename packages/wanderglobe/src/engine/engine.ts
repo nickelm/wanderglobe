@@ -378,10 +378,13 @@ export class Engine {
    * through. `host` says where what stands at their ends came to stand and what is left of each
    * piece. They come into the view as the paths do, and what stands along them as the host's sites.
    */
-  setOldWays(world: OpenedWorld, ways: readonly OldWay[], host: OldWayHost): void {
-    const laid = world.oldWays?.(ways, (key, toward) => host.endAt(key, toward)) ?? null;
-    if (!laid || !this.trailFollower) return;
-    this.trailFollower.setOldWays({
+  async setOldWays(world: OpenedWorld, ways: readonly OldWay[], host: OldWayHost): Promise<void> {
+    const follower = this.trailFollower;
+    if (!world.oldWays || !follower) return;
+    const laid = await world.oldWays(ways, (key, toward) => host.endAt(key, toward));
+    // Another world may have been opened meanwhile.
+    if (this.trailFollower !== follower) return laid.paths.dispose();
+    follower.setOldWays({
       paths: laid.paths,
       lines: (part) =>
         dressOldWays(part, laid.pieces, host, (sites) => this.view.sites.addSites(sites)),

@@ -66,6 +66,9 @@ export const OLD_WAYS = {
   /** The pieces this near to the player are laid (m), by at most so many workers. */
   round: 20 * KM,
   workers: 2,
+  /** The ways are found so long at a time, with so long a rest between (ms). */
+  sliceMs: 3,
+  restMs: 12,
 } as const;
 
 /**
@@ -112,13 +115,16 @@ class Cells {
   }
 }
 
-/** Finds the ways' lines over the global grid and cuts them into pieces. */
-export function oldWayPieces(
+/** How many cells a search looks at before it lets the caller rest. */
+const REST_CELLS = 200;
+
+/** Finds the ways' lines over the global grid and cuts them into pieces, in short steps. */
+export function* findOldWays(
   ways: readonly OldWay[],
   land: OldWayLand,
   graph: Pick<WorldGraph, 'settlements' | 'urban'>,
   radius: number,
-): OldWayPiece[] {
+): Generator<void, OldWayPiece[]> {
   const { n: N, height, discharge, lakeDepth } = land;
   const T = OLD_WAYS;
   const cells = new Cells(N);
@@ -177,7 +183,7 @@ export function oldWayPieces(
     return best;
   };
   /** The cheapest cells from `a` to `b`; null where water parts them. */
-  const search = (a: number, b: number): number[] | null => {
+  const search = function* (a: number, b: number): Generator<void, number[] | null> {
     const g = new Map<number, number>([[a, 0]]);
     const from = new Map<number, number>();
     const closed = new Set<number>();
@@ -189,6 +195,7 @@ export function oldWayPieces(
       const c = heap.pop();
       if (closed.has(c)) continue;
       closed.add(c);
+      if (closed.size % REST_CELLS === 0) yield;
       if (c === b) {
         const out = [b];
         for (let x = b; x !== a;) out.push((x = from.get(x)!));
@@ -210,7 +217,8 @@ export function oldWayPieces(
   };
 
   const out: OldWayPiece[] = [];
-  ways.forEach((way, w) => {
+  for (const [w, way] of ways.entries()) {
+    yield;
     const ends = [new Vec3d(...way.from), new Vec3d(...way.to)] as const;
     const town = ends.map(townAt);
     // What the host names stands somewhere round its place and says where; a town stands where it is.
@@ -218,9 +226,9 @@ export function oldWayPieces(
       const c = cells.of(d);
       return town[e]! >= 0 ? c : settle(c);
     });
-    if (first === last) return;
-    const path = search(first!, last!);
-    if (!path) return;
+    if (first === last) continue;
+    const path = yield* search(first!, last!);
+    if (!path) continue;
     const s = [0];
     for (let i = 1; i < path.length; i++) s.push(s[i - 1]! + gap(path[i - 1]!, path[i]!));
     const total = s.at(-1)!;
@@ -275,8 +283,32 @@ export function oldWayPieces(
         ],
       });
     }
-  });
+  }
   return out;
+}
+
+/** `findOldWays` in one go. */
+export function oldWayPieces(...of: Parameters<typeof findOldWays>): OldWayPiece[] {
+  const run = findOldWays(...of);
+  for (;;) {
+    const step = run.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** `findOldWays` on the page's thread, a few milliseconds at a time between the frames. */
+export async function oldWaysBetweenFrames(
+  ...of: Parameters<typeof findOldWays>
+): Promise<OldWayPiece[]> {
+  const run = findOldWays(...of);
+  for (;;) {
+    const until = performance.now() + OLD_WAYS.sliceMs;
+    while (performance.now() < until) {
+      const step = run.next();
+      if (step.done) return step.value;
+    }
+    await new Promise((next) => setTimeout(next, OLD_WAYS.restMs));
+  }
 }
 
 /**

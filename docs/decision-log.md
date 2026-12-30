@@ -8786,3 +8786,19 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 ### D-1460 · 2026-12-29 · holds · A ruin is the same whichever way the player came
 
 **Decision** (WP-3.8a, P-079). A trace reads the ground without settlements' and other traces' earthworks, and takes only ground nearer to its own seat than to any other trace's. Traces recorded within 300 m of each other are first spread on a circle of 900 m round their place. No trace then depends on one laid before it.
+
+### D-1461 · 2026-12-30 · holds · An old road is laid like a track, by a queue of its own
+
+**Decision** (WP-3.8b, P-079). The engine's track router finds the line, in pieces of about 8 km cut along a coarse way over the global grid. A second `PathLayer` lays the pieces nearest to the player first, as the footpaths and tracks are laid (P-058), and the view takes them under the same cover. A piece depends on its two anchors and the ground alone, so a road is the same whichever way the player came. An old road is no link of the world graph: nobody plans a journey by it, no stored record holds it, and the map does not show it. What a player finds stays a find.
+
+### D-1462 · 2026-12-30 · holds · An old road ends at the ruin's gate
+
+**Decision** (WP-3.8b, P-079). Where a ruin stands is known only once it is laid (D-1458). The piece that leads to one therefore waits for the ruin, which goes ahead of the others in the sites' queue, and ends at the gate nearest to where the road comes from. At a settlement of today a road ends at the settlement's edge.
+
+### D-1463 · 2026-12-30 · holds · Neglect thins an old road and never breaks it
+
+**Decision** (WP-3.8b, P-079). A road was kept or lost a stretch of about 220 m at a time, by the state of its trace: nine tenths of a standing road is left, and a third of a buried one. A lost stretch keeps a faint strip of short grass, and a stone at its edge about every 70 m. A real road would vanish under the plow, but then nobody could follow it by eye, which is what the package is for. The stones move no earth, so an old road costs the edit stack nothing.
+
+### D-1464 · 2026-12-30 · holds · An old road crosses a river at a ford
+
+**Decision** (WP-3.8b). The bridges of an old road are gone: the line fords every river it meets, and no footbridge of today serves it. Broken bridges would be a kit of their own and wait for a package that asks for them.

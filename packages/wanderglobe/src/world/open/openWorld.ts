@@ -94,7 +94,7 @@ import { NETWORK } from '../networks/link';
 import type { AlignedLink, LinkTask, Network } from '../networks/link';
 import { LinkClock } from '../networks/linkClock';
 import { linkTasks } from '../networks/tasks';
-import { oldWayPieces, OLD_WAYS, placedPiece } from '../networks/oldWays';
+import { oldWaysBetweenFrames, OLD_WAYS, placedPiece } from '../networks/oldWays';
 import type { EndAt, OldWay, OldWayPiece } from '../networks/oldWays';
 import { PathLayer } from '../networks/pathLayer';
 import { TaskRiverLookup } from '../networks/riverCrossings';
@@ -296,7 +296,7 @@ export interface OpenedWorld {
    * Finds the lines of roads nobody keeps up any more, as the host knows them, and gives what lays
    * them where a player goes (P-079, WP-3.8b). Null with `align` off.
    */
-  oldWays: ((ways: readonly OldWay[], endAt: EndAt) => OldWaysLaid) | null;
+  oldWays: ((ways: readonly OldWay[], endAt: EndAt) => Promise<OldWaysLaid>) | null;
   /** The shore round the settlements laid out in wards, by settlement; null where the kernel is asked. */
   shores: PackedShores | null;
   /** Keeps the sights checked on the tiles with the world; null where they are not this world's usual ones. */
@@ -1267,7 +1267,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       paths: layer,
       oldWays:
         laterLayer &&
-        ((ways, endAt) => {
+        (async (ways, endAt) => {
           const { drainage } = global.finish;
           const land = {
             n: global.n,
@@ -1275,7 +1275,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
             discharge: drainage.discharge,
             lakeDepth: drainage.lakeDepth,
           };
-          const pieces = oldWayPieces(ways, land, graphWorld.graph, params.radius);
+          const pieces = await oldWaysBetweenFrames(ways, land, graphWorld.graph, params.radius);
           return { paths: laterLayer!(pieces, endAt), pieces };
         }),
       edits,

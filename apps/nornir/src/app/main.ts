@@ -191,6 +191,7 @@ import type { HudSnapshot } from './hud';
 import { PlacesPanel } from './placesPanel';
 import type { PlaceFilter } from './placesPanel';
 import { tellHistory } from './worldHistory';
+import { roadHost } from '../history/writer/oldRoads';
 import { sitesOf } from '../history/writer/sites';
 import { MARK_STORE, WorldMarks } from './worldMarks';
 import { historyKey } from '../history/version';
@@ -1736,13 +1737,20 @@ async function main(): Promise<void> {
       start.setStatus(`World ${worldParams.seed} is ready${mark}. Click the map, then Walk here.`);
       shown = { key: w.key, params, tectonicN: w.tectonicN, globalN: w.globalN, history };
       challenge.open(w, params.seed);
-      // The history's ruins and mounds, laid as the player comes near (P-079).
+      // The history's ruins, mounds and old roads, laid as the player comes near (P-079).
       if (history)
         void marks
           .of(w, () => shown?.key !== w.key)
-          .then((found) => {
-            if (shown?.key === w.key)
-              globe.sites.setSites(sitesOf(found, String(params.seed), params.radius));
+          .then(({ marks: found, roads }) => {
+            if (shown?.key !== w.key) return;
+            const told = String(params.seed);
+            globe.sites.setSites(sitesOf(found, told, params.radius));
+            // The roads nobody keeps up, from ruin to ruin and to the towns of today (WP-3.8b).
+            return engine.setOldWays(
+              w,
+              roads,
+              roadHost(roads, told, params.radius, (key) => globe.sites.want(key)),
+            );
           })
           .catch((err: unknown) => {
             if (shown?.key === w.key) console.warn('The ruins of this world are missing', err);
@@ -1795,7 +1803,7 @@ async function main(): Promise<void> {
                   cancelled: () => token !== generation,
                 });
                 await marks
-                  .keep(key, told.marks)
+                  .keep(key, told)
                   .catch((err: unknown) => console.warn('Could not keep the ruins', err));
                 return told.given;
               },
