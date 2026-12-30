@@ -19,6 +19,9 @@
  *   W × H per view (640 × 384), GRID (stand-in terrain spacing, 3 m; the world's finest is 6 m),
  *   VIEWS=portal,inside,back,nightClose,dayClose,torch,night,nightInside,above (default: all)
  */
+import { CarriedGlow, CarriedLight } from '../src/render/world/lighting/carriedLight';
+import { INDOOR } from '../src/render/world/infra/tunnelLight';
+import { carryBefore } from './carried';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
@@ -67,7 +70,11 @@ import { BORE_SEGMENT_FIELDS, boreSegments, boreHoldRaise } from '../src/world/e
 import { boreHolds } from '../src/world/networks/tunnels';
 import { mouthCut, prepareMouth } from '../src/world/edits/mouth';
 import { STRUCTURE, TUNNEL_CUT } from '../src/world/networks/alignment';
-import { alignmentCorridors, mouthTerraform, packAlignments } from '../src/world/networks/alignments';
+import {
+  alignmentCorridors,
+  mouthTerraform,
+  packAlignments,
+} from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
 import { CLASS_KEYS, NETWORK } from '../src/world/networks/link';
 import type { AlignedLink } from '../src/world/networks/link';
@@ -324,11 +331,15 @@ it('carved tunnel previews', async () => {
   const renderer = head.renderer;
   renderer.toneMapping = AgXToneMapping;
   const lighting = new PlanetLighting(R);
+  // LIGHT=1: with the light a player carries, CARRIED=ahead,right,up m from the eye.
+  const carried = new CarriedLight();
+  lighting.carried = carried;
+  const glow = new CarriedGlow(carried);
   const layer = new TunnelLayer(null, lighting);
   layer.setAlignments(al, 1983);
   const scene = new Scene();
   scene.backgroundNode = lighting.atmosphere.skyNode();
-  scene.add(layer.group);
+  scene.add(layer.group, glow.mesh);
   // The mouths' chords in a buffer of their own: the same shader as the terrain's.
   const mouths = tunnelMouthSegments(records, R);
   const segs = mouthBuffer(mouths);
@@ -432,6 +443,12 @@ it('carved tunnel previews', async () => {
     const d = v.at.clone().sub(v.eye);
     camera.lookAt(d.x, d.y, d.z);
     camera.updateProjectionMatrix();
+    if (process.env.LIGHT === '1') carryBefore(carried, v.eye, d.normalize());
+    // With LIGHT given (0 or 1), at the app's exposure inside a bore.
+    const opened = process.env.LIGHT && /inside|torch|back/i.test(v.name) ? 2 ** INDOOR.stops : 1;
+    renderer.toneMappingExposure = opened;
+    carried.update(v.eye, opened);
+    glow.update(v.eye, opened);
     renderer.render(scene, camera);
     const rgb = await head.readRgb();
     const cx = n % cols;

@@ -11,7 +11,7 @@
  *          and setts near a town; `rocks` WP-2.42's granite ridge and sandstone cliff from ROCKS,
  *          tools/rocks.preview.ts's file), W × H image size (1024 × 576),
  *        EX exaggeration (1, the world view's true scale), EDITS=0 leaves the terrain edits out (files get -unedited), CARVE=0 keeps the plain banks (no carving by the ground, WP-2.95a), SETTLE=1 bakes the settle pass round the seams (off by default),
- *        EARTHEN=1 grows the dry lands' settlements with the earthen pack (WP-2.210),
+ *        EARTHEN=0 leaves the earthen and the raised-timber packs out (WP-2.210, D-1438),
  *        BUDGET=device draws the world view and the map under the device profile (WP-2.153),
  *        WATER_SURFACE=1 draws the water's own surface (docs/water/water-surface.md), WATER_TIDE=-1..1
  *          its tide, WATER_WIND=<m/s>[,<deg toward>] and WATER_RAIN=0..1 its wind and rain in place
@@ -129,6 +129,9 @@
  *        VIEWS=cam with CAM=lat,lon,altitude,heading,pitch,fov (degrees and m, the app's `cam=`
  *          as its free camera copies a view) frames that eye at noon and with the sun 8° up to
  *          the side (render-<seed>-cam-noon.png, -cam-low.png; WP-2.93),
+ *        AT_HOUR=23 renders any view at that hour (local solar time); TREATMENTS=carried0,carried1
+ *          without and with the light a player carries, CARRIED=ahead,right,up m from the eye, or
+ *          over the walker's shoulder in a chase view (tools/carried.ts)
  *        VIEWS=sites places WP-2.35a's sample openings, a mouth in a slope and a shaft, near
  *          tunnel portal SITE_NEAR (default 0; ALIGNMENTS=path) or at SITE_AT=lat,lon (deg), on
  *          the drawn ground, and frames each from SITE_DIST (30,300,3000) m
@@ -172,6 +175,7 @@
  * Output: tools/out/render-<seed>-<view>.png, or render-<seed>-map-<view>[-<cvd>].png
  * (gitignored).
  */
+import { carryBefore } from './carried';
 import { readKit } from './grownKit.scene';
 import { roadExposure } from '../src/world/edits/exposure';
 import { RENDER_DETAIL } from '../src/render/common/terrain/tileMesh';
@@ -198,7 +202,7 @@ const SAGA_SHOTS: string[] = ['today', ...SAGA_TRIALS, 'saga'];
  * The light's shots in TREATMENTS (WP-2.51): `lambert` today's light, `painted` the painted
  * ramp (the default); each sets `PlanetLighting.painted` for its shot.
  */
-const LIGHT_SHOTS: string[] = ['lambert', 'painted'];
+const LIGHT_SHOTS: string[] = ['lambert', 'painted', 'carried0', 'carried1'];
 import { makeZoneShift } from '../src/render/common/zoneLook';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { deserialize } from 'node:v8';
@@ -3231,6 +3235,12 @@ it('renders preview views', { timeout }, async () => {
           }))
       : []),
   ];
+  // AT_HOUR=23: every view at that hour instead of its own.
+  if (process.env.AT_HOUR)
+    for (const v of views) {
+      v.localTime = Number(process.env.AT_HOUR);
+      delete v.sunElevation;
+    }
   /** The sky study's tiles as they render, for its sheet. */
   const studyTiles: (Uint8Array | null)[][] = studyElevations.map(() =>
     new Array<Uint8Array | null>(studyWeather.length * STUDY_FACES.length).fill(null),
@@ -3266,7 +3276,7 @@ it('renders preview views', { timeout }, async () => {
     params.radius,
     alignments,
     undefined,
-    process.env.EARTHEN === '1' ? earthenSettlements(built.graph, built.world.maps) : undefined,
+    process.env.EARTHEN !== '0' ? earthenSettlements(built.graph, built.world.maps) : undefined,
   );
   infra.addWalks(trails);
   if (tracks) infra.addWalks([], tracks);
@@ -3702,8 +3712,8 @@ it('renders preview views', { timeout }, async () => {
   scene.citiesOn = process.env.CITIES !== '0';
   // The kit from the disk: Node does not fetch a file.
   scene.grown.readKit = async (id) => readKit(id)?.kit ?? null;
-  // EARTHEN=1 grows the dry lands' settlements in the earthen pack (WP-2.210).
-  if (process.env.EARTHEN === '1') scene.cities.earthen = true;
+  // EARTHEN=0 leaves the earthen and the raised-timber packs out (WP-2.210, D-1438).
+  if (process.env.EARTHEN === '0') scene.cities.earthen = false;
   scene.cities.setWorld({
     graph: built.graph,
     radius: params.radius,
@@ -6348,6 +6358,12 @@ it('renders preview views', { timeout }, async () => {
       // The light (WP-2.51): each shot that names one sets it.
       if (parts.includes('lambert')) scene.lighting.painted.value = 0;
       else if (parts.includes('painted')) scene.lighting.painted.value = 1;
+      // `carried1` with the light a player carries, before the eye (tools/carried.ts).
+      if (parts.includes('carried1'))
+        if (v.stand === 'chase')
+          carryBefore(scene.carriedLight, scene.chase.target.pos, scene.chase.forward, [0, 0.42]);
+        else carryBefore(scene.carriedLight, scene.observer.eye, scene.observer.forward);
+      else scene.carriedLight.level = 0;
       // WP-2.54a: `veg0` the trees and the forest floor before it, `veg1` with it.
       if (parts.includes('veg0')) setForestPaint(scene.terrain.land.forestFloor, false);
       else if (parts.includes('veg1')) setForestPaint(scene.terrain.land.forestFloor, true);

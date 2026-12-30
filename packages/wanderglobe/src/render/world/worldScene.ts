@@ -67,6 +67,7 @@ import { GrownLayer } from './city/grownLayer';
 import { ROOM_LOOK } from './city/roomLight';
 import { EffectsSystem } from './effects/effectsSystem';
 import { LanternLights } from './city/lanternLights';
+import { CarriedGlow, CarriedLight } from './lighting/carriedLight';
 import { FlashLights } from './effects/flashLights';
 import { StructureLayer } from './infra/structureLayer';
 import { SceneObstacles } from './sceneObstacles';
@@ -296,6 +297,9 @@ export class WorldScene {
   readonly flashLights = new FlashLights();
   /** The street lanterns' light round the eye, fed by the grown settlements. */
   readonly lanternLights = new LanternLights();
+  /** A light the game carries, and the wisp it is seen by: off until its `level` is raised. */
+  readonly carriedLight = new CarriedLight();
+  readonly carriedGlow = new CarriedGlow(this.carriedLight);
   private readonly effectsWind = new Vec3d();
   /**
    * Lightning: flashes, the bolt and thunder (weather/lightning.ts). The app sets its `seed`
@@ -348,6 +352,7 @@ export class WorldScene {
     // are built.
     this.lighting.localLight = (relative) =>
       this.flashLights.at(relative).add(this.lanternLights.at(relative)) as Node<'vec3'>;
+    this.lighting.carried = this.carriedLight;
     // Clouds first: their shadow hook must be in place before lit materials are built.
     this.clouds = new CloudLayer(options.radius, this.lighting, this.weather);
     this.lighting.sunVisibility = (p) => this.clouds.shadow(p);
@@ -460,7 +465,7 @@ export class WorldScene {
       this.useTiles && this.terrainReady ? this.terrain.displayHeightAt(d) : 0;
     this.cities.effects = this.effects;
     this.grown.effects = this.effects;
-    this.scene.add(this.effects.group);
+    this.scene.add(this.effects.group, this.carriedGlow.mesh);
 
     // Scene lights serve only the M1 grid mesh (a debug view); the terrain lights itself.
     // Light directions are translation-invariant, so camera-relative offsets do not affect them.
@@ -1112,6 +1117,9 @@ export class WorldScene {
     land.objectFloor.value = os.on.value > 0 && os.casters.trees ? 1 : 0;
     land.objectFloorRange.value.set(os.reach * os.fadeStart.value, os.reach * os.fadeEnd.value);
     this.adapt(dt);
+    const opened = 2 ** this.adaptation;
+    this.carriedLight.update(o.eye, opened);
+    this.carriedGlow.update(o.eye, opened);
     this.draw(o.eye);
   }
 
@@ -1243,6 +1251,7 @@ export class WorldScene {
     this.lighting.atmosphere.dispose();
     this.precipitation?.dispose();
     this.effects.dispose();
+    this.carriedGlow.dispose();
     this.entities.dispose();
     this.lightning.dispose();
     this.pipeline?.dispose();

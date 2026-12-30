@@ -3,7 +3,7 @@
  * keyboard, as a row of buttons at the top left of the world view.
  *
  * - **Walking**: Places opens and closes the places list (`placesPanel.ts`), and −1 h and +1 h
- *   move the clock. The map has its own button beside Jump (`proving/touch.ts`).
+ *   move the clock; Light turns the player's light on and off (T). The map has its own button beside Jump (`proving/touch.ts`).
  * - **In the free camera**, where a place's view is seen from: Next jumps to the list's next
  *   place, Stand here brings the character under the camera and walks on from there, Back
  *   returns to the character where it was left, and Map opens the map.
@@ -13,15 +13,22 @@
  */
 import './touchMenu.css';
 
-export type TouchMenuAct = 'places' | 'next' | 'stand' | 'back' | 'map' | 'earlier' | 'later';
+export type TouchMenuAct =
+  'places' | 'light' | 'next' | 'stand' | 'back' | 'map' | 'earlier' | 'later';
 export type TouchMenuMode = 'walk' | 'fly' | 'map';
 
-const BUTTONS: readonly { act: TouchMenuAct; text: string; title: string; flyOnly?: true }[] = [
+const BUTTONS: readonly {
+  act: TouchMenuAct;
+  text: string;
+  title: string;
+  only?: 'walk' | 'fly';
+}[] = [
   { act: 'places', text: 'Places', title: 'Show or hide the list of places' },
-  { act: 'next', text: 'Next', title: 'Fly to the next place of the list', flyOnly: true },
-  { act: 'stand', text: 'Stand here', title: 'Walk on from under the camera', flyOnly: true },
-  { act: 'back', text: 'Back', title: 'Back to the character', flyOnly: true },
-  { act: 'map', text: 'Map', title: 'Open the map', flyOnly: true },
+  { act: 'light', text: 'Light', title: 'Your light on or off', only: 'walk' },
+  { act: 'next', text: 'Next', title: 'Fly to the next place of the list', only: 'fly' },
+  { act: 'stand', text: 'Stand here', title: 'Walk on from under the camera', only: 'fly' },
+  { act: 'back', text: 'Back', title: 'Back to the character', only: 'fly' },
+  { act: 'map', text: 'Map', title: 'Open the map', only: 'fly' },
   { act: 'earlier', text: '−1 h', title: 'An hour back' },
   { act: 'later', text: '+1 h', title: 'An hour on' },
 ];
@@ -29,7 +36,7 @@ const BUTTONS: readonly { act: TouchMenuAct; text: string; title: string; flyOnl
 /** The buttons a view shows, in their order. */
 export function touchMenuActs(mode: TouchMenuMode): TouchMenuAct[] {
   if (mode === 'map') return [];
-  return BUTTONS.filter((b) => mode === 'fly' || !b.flyOnly).map((b) => b.act);
+  return BUTTONS.filter((b) => !b.only || b.only === mode).map((b) => b.act);
 }
 
 export class TouchMenu {

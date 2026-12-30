@@ -26,6 +26,8 @@
  * `KERNELS=1` lists every pipeline the device was asked for, before the opening and at each place,
  * `BIG_FORMS=file` opens it with the big forms (`?bigForms=1`) and keeps the roads round them in that
  * file: the first run lays them, as a first visit does, and the next opens with them stored,
+ * `STALLS=ms` profiles from the start and tells what each stop of the main thread longer than that was
+ * spent on, up to the last place's end or `STALLS_FOR` seconds after the opening (120), whichever is later,
  * `OUT` a JSON of the counts, `PROFILE=1` the main thread's time by the engine's functions.
  */
 import { IDBFactory } from 'fake-indexeddb';
@@ -149,6 +151,50 @@ function profiled(profile: Any): Tally {
   return out;
 }
 
+/** The main thread's stops, by a timer that comes late, and what the profile has in each. */
+async function stalls(least: number): Promise<() => Promise<void>> {
+  const session = new Session();
+  session.connect();
+  await session.post('Profiler.enable');
+  await session.post('Profiler.setSamplingInterval', { interval: 5000 });
+  await session.post('Profiler.start');
+  // The profile's clock is the process's monotonic one (us).
+  const now = () => Number(process.hrtime.bigint() / 1000n);
+  const begun = now();
+  const found: [number, number][] = [];
+  let last = begun;
+  const beat = setInterval(() => {
+    const at = now();
+    if ((at - last) / 1000 - 50 > least) found.push([last, at]);
+    last = at;
+  }, 50);
+  return async () => {
+    clearInterval(beat);
+    const { profile } = (await session.post('Profiler.stop')) as Any;
+    session.disconnect();
+    const ends: number[] = [];
+    let at = profile.startTime;
+    for (const d of profile.timeDeltas) ends.push((at += d));
+    console.log(`stops of the main thread over ${least} ms: ${found.length}`);
+    for (const [from, to] of found) {
+      const inside = ends.flatMap((e, i) => (e > from && e <= to ? [i] : []));
+      const top = Object.entries(
+        profiled({
+          nodes: profile.nodes,
+          samples: inside.map((i) => profile.samples[i]),
+          timeDeltas: inside.map((i) => profile.timeDeltas[i]),
+        }),
+      )
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 14);
+      console.log(
+        `  at ${secs((from - begun) / 1000)}: ${((to - from) / 1000).toFixed(0)} ms: ` +
+          top.map(([k, ms]) => `${k} ${ms.toFixed(0)}`).join(', '),
+      );
+    }
+  };
+}
+
 /** The world's cache as a visit leaves it that has its roads and none of its paths. */
 async function cached(gpu: NonNullable<Awaited<ReturnType<typeof testGpu>>>, store: WorldStore) {
   const params = { ...DEFAULT_PLANET_PARAMS, seed: SEED };
@@ -232,6 +278,8 @@ it('walks here', async () => {
   };
   if (roadsFile && existsSync(roadsFile))
     await store.saveRoads(deserialize(readFileSync(roadsFile)) as StoredRoads);
+  const began = performance.now();
+  const stalled = env.STALLS ? await stalls(Number(env.STALLS)) : null;
   const ahead = drawAhead(view, { radius: R, forms: switches.bigForms });
   const opening = openWorld({
     params,
@@ -242,6 +290,7 @@ it('walks here', async () => {
     worldgen,
     switches,
     latePaths: true,
+    onChecks: (r) => r && console.log(`${r.title}\n${r.text}`),
     show: (w, part) => {
       view.climate.setWorld(w.tectonic);
       // The settlements' planner is a worker, as in a page.
@@ -284,6 +333,8 @@ it('walks here', async () => {
     pipelines('before the first picture');
   }
   watch.opened();
+  const openedAt = performance.now();
+  if (stalled) console.log(`opened ${secs(openedAt - began)} after the start`);
   console.log(`opened; ${world.paths!.count - world.paths!.done} paths and tracks to lay`);
 
   // ---- Who asks for what
@@ -633,6 +684,14 @@ it('walks here', async () => {
     );
     pipelines(`at ${place.name}`);
     if (env.OUT) writeFileSync(env.OUT, JSON.stringify(reports, null, 1));
+  }
+  if (stalled) {
+    while (performance.now() - openedAt < 1000 * Number(env.STALLS_FOR ?? 120)) {
+      view.render(FRAME_MS / 1000);
+      await gpu.finish();
+      await new Promise((r) => setTimeout(r, FRAME_MS));
+    }
+    await stalled();
   }
   world.paths!.dispose();
   world.trails?.dispose();
