@@ -33,6 +33,10 @@ import { atMouth, atMouths, fedBy, tolls } from './greatWorks';
 import { inForce } from './realms';
 import { draw, TICK } from './state';
 import type { LiveCulture, LiveSettlement, Sim } from './state';
+import { customsOf } from './customs';
+import { againWords, crowdedWords, foundingWords, leftWords } from './wording';
+import { beginEnd, newLife } from './towns';
+import type { Doom } from './towns';
 import { DWELLS, outside, roomsOf, UNDER_TUNING } from './under';
 
 export const PEOPLE_TUNING = {
@@ -331,6 +335,7 @@ function addCulture(
       motifs: motifsOf(sim, r, o.home, parent?.motifs ?? [], o.people),
       burial: burialOf(sim, r, o.home, o.people),
       building: buildingOf(sim, r, o.home, o.people, o.base),
+      customs: customsOf(sim, r.fork('customs'), o.home, o.people, parent?.customs),
       school: null,
       crafts: [...(parent?.crafts ?? [])],
       bornEvent: 0,
@@ -838,17 +843,6 @@ function rename(sim: Sim, id: number, how: Takeover, culture: number, event: num
 
 // ---- Settlements ----
 
-const PLACE_WORDS: Record<PlaceKind, string> = {
-  hilltop: 'on the hilltop',
-  'river bank': 'on the river bank',
-  cove: 'by the cove',
-  'open ground': 'on open ground',
-  harbor: 'on a good harbor',
-  ford: 'at the ford',
-  'mountain hall': 'in the mountain',
-  'low hill': 'under a low hill',
-  cave: 'in a cave',
-};
 /** What the time makes of a kind of place: heights are for the early years, harbors for the late. */
 const FASHION: Partial<Record<PlaceKind, readonly [early: number, late: number]>> = {
   hilltop: [2.2, 0.5],
@@ -959,7 +953,7 @@ const ENDINGS: readonly Ending[] = [
     why: fact('the vein they had followed into the mountain ran out'),
   },
   {
-    key: 'flood',
+    key: 'water',
     kind: ['mountain hall', 'cave'],
     when: ({ sim, region }) => sim.land.s.regions.moisture[region] > 0.35,
     why: fact('water rose in the lower halls faster than it could be carried out'),
@@ -1061,13 +1055,11 @@ const ENDINGS: readonly Ending[] = [
 ];
 
 /**
- * How an old place ends: by the last thing that struck it, or else by one of the endings that are
- * true of it, and not one that a place near it had. Those give the ground up for good; a place that was
- * struck may be lived in again.
+ * How an old place ends that nothing has struck of late: by one of the endings that are true of it, and
+ * not one that a place near it had. They give the ground up for good.
  */
-function endingOf(x: Leaving, hit: readonly Cause[]): Cause[] {
+function endingOf(x: Leaving): { key: string; why: Cause } {
   const { sim, region, s } = x;
-  if (hit.length > 0) return [...hit];
   const near = new Set(
     [region, ...sim.ground.ways[region].map((w) => w.to)].flatMap((i) =>
       sim.ruined[i].map((id) => sim.settlements[id].spent),
@@ -1083,8 +1075,7 @@ function endingOf(x: Leaving, hit: readonly Cause[]): Cause[] {
   const pool = fresh.length > 0 ? fresh : fits;
   const weights = pool.map((e) => (e.kind === undefined ? 0.55 : 1));
   const end = pool[draw(sim.rng('endings'), weights)];
-  s.spent = end.key;
-  return [end.why(x)];
+  return { key: end.key, why: end.why(x) };
 }
 
 /**
@@ -1125,13 +1116,21 @@ export function settle(
   const id = sim.settlements.length;
   const first = sim.standing[region].length === 0 && sim.culture[region] < 0;
   const beside = !first && sim.culture[region] >= 0 && settlers !== sim.culture[region];
-  const where = ` ${PLACE_WORDS[site.kind]}`;
   const e = sim.emit(
     'settlement-founded',
     region,
-    from >= 0
-      ? `The {culture/${settlers}} came from ${sim.place(from)} ${beside ? `among the {culture/${sim.culture[region]}}` : 'into empty land'} and founded {settlement/${id}}${where}`
-      : `The {culture/${settlers}} founded {settlement/${id}}${where}`,
+    foundingWords(sim, {
+      folk: `{culture/${settlers}}`,
+      at: `{settlement/${id}}`,
+      kind: site.kind,
+      dwelling,
+      ...(from >= 0
+        ? {
+            from: sim.place(from),
+            into: beside ? `among the {culture/${sim.culture[region]}}` : 'into empty land',
+          }
+        : {}),
+    }),
     {
       who: [
         ['founder', `culture/${settlers}`],
@@ -1183,6 +1182,7 @@ export function settle(
     leftBy: -1,
     dug: 0,
     spent: '',
+    life: newLife(sim.year, r),
   });
   dig(sim, sim.settlements[id], 0);
   makeHome(sim, sim.settlements[id], settlers, e);
@@ -1192,29 +1192,20 @@ export function settle(
   return id + 1;
 }
 
-/** What is done to a place to live in it again: after generations, and after some years. */
-const AGAIN: Readonly<Record<Dwelling, readonly [long: string, short: string]>> = {
-  above: ['built on the old footings', 'roofed the empty houses'],
-  hall: ['cleared the fallen gate', 'lit the fires in the dark halls'],
-  bank: ['dug out the old rooms', 'swept the empty rooms'],
-};
-
-const THROUGH = ['took down the wall in the gate', 'took down the wall in the gate'] as const;
-
 export function refound(sim: Sim, id: number, settlers: number, because: Cause[]): number {
   const s = sim.settlements[id];
   const { region } = s.rec;
   const left = lastState(s);
   const long = sim.year - left.year > 90;
-  const words = walledUp(sim, id) ? THROUGH : AGAIN[s.site.dwelling];
+  const words = walledUp(sim, id)
+    ? 'took down the wall in the gate'
+    : againWords(sim, s.site.dwelling, long);
   // Where something was driven out of it in living memory, that is why.
   const free = freedBy(sim, id);
   const e = sim.emit(
     'settlement-refounded',
     region,
-    long
-      ? `The {culture/${settlers}} ${words[0]} of {settlement/${id}} and lived there again`
-      : `The {culture/${settlers}} ${words[1]} of {settlement/${id}} and lived there again`,
+    `The {culture/${settlers}} ${words} of {settlement/${id}} and lived there again`,
     {
       who: [['founder', `culture/${settlers}`]],
       because: [
@@ -1230,6 +1221,7 @@ export function refound(sim: Sim, id: number, settlers: number, because: Cause[]
     },
   );
   setState(sim, s, 'thriving', e.id);
+  s.life = newLife(sim.year, sim.rng('towns'));
   hallAgain(sim, id, e.id);
   makeHome(sim, s, settlers, e);
   sim.ruined[region].splice(sim.ruined[region].indexOf(id), 1);
@@ -1247,7 +1239,7 @@ export function refound(sim: Sim, id: number, settlers: number, because: Cause[]
   );
   // Under a new name, the sentence says which place it was.
   if (sim.names.formAt(sim.settlementName(id), sim.year) !== was)
-    e.text = `The {culture/${settlers}} ${words[long ? 0 : 1]} of ${was}, and called the place {settlement/${id}}`;
+    e.text = `The {culture/${settlers}} ${words} of ${was}, and called the place {settlement/${id}}`;
   share(sim, region);
   return id;
 }
@@ -1276,6 +1268,8 @@ export function ruin(sim: Sim, id: number, event: number): void {
   setState(sim, s, 'ruined', event);
   s.people = 0;
   leaveHome(sim, s, event);
+  // Whoever comes back to it knows nothing of what it was.
+  s.life = newLife(sim.year, sim.rng('towns'));
   s.leftBy = sim.owner[region];
   s.rec.above = 0;
   note(sim, s);
@@ -1321,9 +1315,7 @@ export function abandon(sim: Sim, id: number, because: readonly Cause[], weight 
   const e = sim.emit(
     'settlement-abandoned',
     s.rec.region,
-    great
-      ? `The last families left {settlement/${id}}, where ${sizeWords(s.rec.peak)} had once lived`
-      : `The last families left {settlement/${id}}`,
+    leftWords(sim, s.site.dwelling, `{settlement/${id}}`, great ? sizeWords(s.rec.peak) : ''),
     {
       who: [['place', `settlement/${id}`]],
       because,
@@ -1565,7 +1557,9 @@ function spread(sim: Sim, i: number, dwelling: Dwelling, r: Rng): void {
     for (const id of [...list])
       if (!isCapital(sim, id) && r.chance(0.3)) {
         const why = sim.causesOf(sim.blowsOn(i, dwelling), 1, 0.3);
-        abandon(sim, id, [...why, { fact: `nobody was left there but the {culture/${sim.culture[i]}}, who live otherwise` }]); // prettier-ignore
+        const how = `nobody was left there but the {culture/${sim.culture[i]}}, who live otherwise`;
+        const came = sim.lastCultureEvent[i];
+        abandon(sim, id, [...why, came >= 0 ? { event: came, how } : { fact: how }]);
       }
     return;
   }
@@ -1591,7 +1585,7 @@ function spread(sim: Sim, i: number, dwelling: Dwelling, r: Rng): void {
     const full = sim.settlements[from];
     if (full.people < T.full * each) return;
     // Within living memory of its founding, that is the reason; later its size is a fact like others.
-    const how = `{settlement/${from}} had grown and ${FULL[dwelling]}`;
+    const how = crowdedWords(sim, dwelling, `{settlement/${from}}`);
     const { year, event, state } = lastState(full);
     const why = state === 'thriving' && sim.year - year <= T.told ? { event, how } : { fact: how };
     settle(sim, i, [...fedBy(sim, i), why], settlers);
@@ -1599,27 +1593,19 @@ function spread(sim: Sim, i: number, dwelling: Dwelling, r: Rng): void {
     const least = list
       .filter((id) => !isCapital(sim, id))
       .reduce((a, b) => (sim.settlements[b].people < sim.settlements[a].people ? b : a));
-    if (isDeep(sim.settlements[least])) return;
+    if (isDeep(sim.settlements[least]) || sim.settlements[least].life.doom) return;
     const most = list.reduce((a, b) =>
       sim.settlements[b].people > sim.settlements[a].people ? b : a,
     );
     const why = sim.causesOf(sim.blowsOn(i, dwelling), 2);
-    abandon(
-      sim,
-      least,
-      why.length > 0 ? why : [{ fact: `its young people had gone to {settlement/${most}}` }],
-    );
+    if (why.length > 0) abandon(sim, least, why);
+    else beginEnd(sim, least, 'young', { fact: `its young people had gone to {settlement/${most}}` }); // prettier-ignore
   }
 }
 const FIRST: Readonly<Record<Dwelling, string>> = {
   above: 'the farms had grown together',
   hall: 'the herders had cut rooms into the slope, one beside the other',
   bank: 'one family had dug beside another under the same hill',
-};
-const FULL: Readonly<Record<Dwelling, string>> = {
-  above: 'its fields were far to walk',
-  hall: 'its halls were full',
-  bank: 'its hill had no room for another door',
 };
 
 /** Settlements founded where the people have room to spread, and left where they have not. */
@@ -1636,7 +1622,7 @@ export function growSettlements(sim: Sim): void {
     for (const id of [...sim.standing[i]]) {
       const s = sim.settlements[id];
       // Nobody gives up a place they have just built, a seat, or the only one there is.
-      if (sim.year - lastState(s).year < 40 || isCapital(sim, id) || isDeep(s)) continue;
+      if (s.life.doom || sim.year - lastState(s).year < 40 || isCapital(sim, id) || isDeep(s)) continue; // prettier-ignore
       const beside = sim.standingOf(i, s.site.dwelling);
       if (beside.length < 2) continue;
       const firm =
@@ -1655,8 +1641,12 @@ export function growSettlements(sim: Sim): void {
           b !== id && (a < 0 || sim.settlements[b].people > sim.settlements[a].people) ? b : a,
         -1,
       );
-      const why = endingOf({ sim, region: i, s, to }, hit);
-      abandon(sim, id, [...why, { fact: `there was room for them in {settlement/${to}}` }]);
+      if (hit.length > 0) {
+        abandon(sim, id, [...hit, roomIn(to)]);
+        continue;
+      }
+      const { key, why } = endingOf({ sim, region: i, s, to });
+      beginEnd(sim, id, key, why);
     }
     share(sim, i);
     for (const id of sim.standing[i]) {
@@ -1664,6 +1654,23 @@ export function growSettlements(sim: Sim): void {
       markSize(sim, id);
     }
   }
+}
+
+const roomIn = (to: number): Cause => ({ fact: `there was room for them in {settlement/${to}}` });
+
+/**
+ * The last of a place that has been failing leave it, if there is still somewhere to go; false where
+ * it is worth staying after all: it is the only one left, a court has come to it, or it has grown.
+ */
+export function leave(sim: Sim, id: number, doom: Doom): boolean {
+  const s = sim.settlements[id];
+  const beside = sim.standingOf(s.rec.region, s.site.dwelling).filter((x) => x !== id);
+  if (beside.length === 0 || isCapital(sim, id) || isDeep(s) || s.people > 1.8 * doom.people)
+    return false;
+  const to = beside.reduce((a, b) => (sim.settlements[b].people > sim.settlements[a].people ? b : a)); // prettier-ignore
+  s.spent = doom.key;
+  abandon(sim, id, [{ event: doom.event, how: doom.how }, roomIn(to)]);
+  return true;
 }
 
 function isCapital(sim: Sim, id: number): boolean {

@@ -110,7 +110,7 @@ function burned(record: HistoryRecord, { edit, cause }: Trace): boolean {
   return (
     end.kind === 'settlement-sacked' ||
     end.kind === 'hall-falls' ||
-    end.because.some((b) => 'fact' in b && b.fact === BURNED)
+    end.because.some((b) => ('fact' in b ? b.fact : b.how) === BURNED)
   );
 }
 

@@ -51,6 +51,7 @@ import { tellSchools } from './schools';
 import { dropShards, nameShards, noteKeepers, spreadCorruption, stirShards } from './shards';
 import { SAMPLE_YEARS, Sim, TICK, YEARS } from './state';
 import { leaveTraces } from './traces';
+import { liveTowns } from './towns';
 import { gatherTribes } from './tribes';
 import { beginWars, campaign } from './wars';
 import { buildWorks } from './works';
@@ -124,6 +125,7 @@ export function simulateHistory(
       trouble(sim);
       keep(sim);
       growSettlements(sim);
+      liveTowns(sim);
       digRoads(sim);
       raiseChiefs(sim);
       surveyBorders(sim);

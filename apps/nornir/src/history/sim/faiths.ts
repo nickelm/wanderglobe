@@ -12,6 +12,7 @@ import { landClaims } from './realms';
 import { ASPECT_WORDS } from './shards';
 import type { LiveFaith, Sim } from './state';
 import { draw } from './state';
+import { turnedWords } from './wording';
 
 export const FAITH_TUNING = {
   /** Chance a quarter century that a district turns to a neighbor's faith, before its reasons. */
@@ -368,7 +369,7 @@ function spreadFaiths(sim: Sim): void {
     const e = sim.emit(
       'conversion',
       at,
-      `The people of ${sim.place(at)}${more} took up the {faith/${f}}`,
+      turnedWords(sim, `${sim.place(at)}${more}`, `{faith/${f}}`),
       {
         who: [['faith', `faith/${f}`]],
         because: [

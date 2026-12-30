@@ -59,6 +59,13 @@ export type EventKind =
   | 'settlement-abandoned'
   | 'settlement-sacked'
   | 'settlement-refounded'
+  // what else happens in a town (`sim/tales.ts`)
+  | 'town-raises' // it builds, is granted or takes up something
+  | 'town-struck'
+  | 'town-mends'
+  | 'town-quarrel'
+  | 'town-tale'
+  | 'town-fails' // the ground or the times begin to give it up
   | 'hall-deepened'
   // halls in trouble, and what became of them
   | 'hall-warned' // water, cracks, a thin vein: a level lost, or the first sign of a fall
@@ -207,6 +214,32 @@ export const CRAFTS = [
 ] as const;
 export type Craft = (typeof CRAFTS)[number];
 
+/** What a people is known for raising, wherever it lives. */
+export type Raises =
+  | 'towers'
+  | 'bridges'
+  | 'walls'
+  | 'standing stones'
+  | 'gardens'
+  | 'baths'
+  | 'halls'
+  | 'wells'
+  | 'roads'
+  | 'lamps';
+
+/** What a people is known by for as long as it lasts, and how it came to be so (`sim/customs.ts`). */
+export interface Customs {
+  raises: Raises;
+  raisesBecause: string;
+  /** What they fear, and what they do about it, after "they". */
+  fears: string;
+  against: string;
+  fearsBecause: string;
+  /** The feast they keep, with its article. */
+  feast: string;
+  feastBecause: string;
+}
+
 export interface Culture {
   id: number;
   name: NameId;
@@ -234,6 +267,7 @@ export interface Culture {
   /** How they bury their dead and raise their halls: one phrase each. */
   burial: string;
   building: string;
+  customs: Customs;
   school: { shard: number; because: string } | null;
   /** What it has learned to make (D-209), each with its year and event; a daughter keeps her parent's. */
   crafts: { craft: Craft; year: number; event: number }[];
