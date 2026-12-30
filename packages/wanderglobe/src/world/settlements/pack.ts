@@ -9,7 +9,7 @@
  *   each a u32: the signed distance to the nearest street's edge (byte 0, quarter
  *   meters biased by 128, negative inside the street), the ground class of the block
  *   under the texel (byte 1; NO_BLOCK outside any), the nearest street's class
- *   (byte 2) and the block's district (byte 3). The terrain shader reads it bilinearly
+ *   (byte 2) and how far inside the town's ground it lies (byte 3). The terrain shader reads it bilinearly
  *   for crisp street edges (per-chunk feature distance field).
  */
 import * as exact from '../../core/exact';
@@ -360,7 +360,7 @@ export class FieldIndex {
       if (plan.grown?.grown.streets[s]?.bridge) continue;
       const hw = STREET_HALF_WIDTH[sk[s]!] ?? 4;
       const own = streetPoints.subarray(so[s]!, so[s + 1]!);
-      const sp = damp ? simplify([...own], 0.35) : own;
+      const sp = damp || plan.grown ? simplify([...own], damp ? 0.35 : 0.2) : own;
       for (let i = 0; i + 3 < sp.length; i += 2) {
         const k = this.seg.length / 6;
         this.seg.push(sp[i]!, sp[i + 1]!, sp[i + 2]!, sp[i + 3]!, hw, sk[s]!);
@@ -419,6 +419,15 @@ export class FieldIndex {
     return id;
   }
 
+  /** The segments whose boxes come within `reach` m of (x, y). */
+  segmentsNear(x: number, y: number, reach: number): number[] {
+    const out = new Set<number>();
+    this.segs.near(x, y, reach, (k) => {
+      out.add(k);
+    });
+    return [...out].sort((a, b) => a - b);
+  }
+
   /** Segment k: ax, ay, bx, by, half-width, kind. */
   segment(k: number): number[] {
     return this.seg.slice(k * 6, k * 6 + 6);
@@ -452,12 +461,15 @@ export const SEG_SCALE = 32;
 /** Texels name the nearest street within this distance of its edge (m). */
 const STREET_REACH = 40;
 export const NO_SEGMENT = 0xffff;
+/** Over how far (m) a grown settlement's pasture gives way to the open ground (WP-2.257). */
+const EDGE_FADE = 24;
 
 /**
  * The field of chunk (ci, cj): FIELD_TEXELS² texels of CHUNK /
  * FIELD_TEXELS m, each a u32 with the nearest street segment's index in the chunk's
  * table (bits 0–15; NO_SEGMENT if none within STREET_REACH m), the ground class of the
- * block under it (bits 16–23; NO_BLOCK outside) and the block's district (bits 24–31).
+ * block under it (bits 16–23; NO_BLOCK outside) and how much of the town's ground it is (bits
+ * 24–31): 255 well inside, less over a pasture's last EDGE_FADE m, 0 outside.
  * Then the segment table: per segment its ends in chunk-local quantized meters (two
  * u16 each, x low) and its half-width in sixteenths of a meter with its class above.
  * The shader measures the exact distance to the segments of the four texels round a
@@ -520,17 +532,97 @@ export function chunkField(index: FieldIndex, ci: number, cj: number): Uint32Arr
     out[o + 2] = (Math.min(255, Math.round(hw * 16)) | (kind << 8)) >>> 0;
     return n;
   };
+  // The ground under the texels and M more on every side, so that chunks agree at their seams.
+  const M = Math.ceil(EDGE_FADE / step);
+  const W = T + 2 * M;
+  const under = new Uint8Array(W * W);
+  const grown = !!index.plan.grown;
+  for (let j = grown ? 0 : M; j < (grown ? W : W - M); j++)
+    for (let i = grown ? 0 : M; i < (grown ? W : W - M); i++) {
+      const b = index.blockAt(x0 + (i - M + 0.5) * step, y0 + (j - M + 0.5) * step);
+      under[j * W + i] = b >= 0 ? info[b * 4 + 1]! : NO_BLOCK;
+    }
+  const inside = (i: number, j: number): number => {
+    const own = under[(j + M) * W + i + M]!;
+    if (own === NO_BLOCK) return 0;
+    if (!grown || own !== Ground.Croft) return 255;
+    let d = EDGE_FADE;
+    for (let b = 0; b <= 2 * M; b++)
+      for (let a = 0; a <= 2 * M; a++)
+        if (under[(j + b) * W + i + a] === NO_BLOCK)
+          d = Math.min(d, exact.hypot(a - M, b - M) * step);
+    return Math.round((255 * d) / EDGE_FADE);
+  };
   for (let j = 0; j < T; j++) {
     for (let i = 0; i < T; i++) {
       const x = x0 + (i + 0.5) * step;
       const y = y0 + (j + 0.5) * step;
       const k = index.nearestSegment(x, y, STREET_REACH);
       const seg = k >= 0 ? add(k) : NO_SEGMENT;
-      const b = index.blockAt(x, y);
-      const ground = b >= 0 ? info[b * 4 + 1]! : NO_BLOCK;
-      const district = b >= 0 ? info[b * 4]! : 255;
-      out[j * T + i] = (seg | (ground << 16) | (district << 24)) >>> 0;
+      const ground = under[(j + M) * W + i + M]!;
+      out[j * T + i] = (seg | (ground << 16) | (inside(i, j) << 24)) >>> 0;
     }
   }
+  if (grown) nameLost(index, out, add, x0, y0);
   return out;
+}
+
+/**
+ * Names the streets' stretches that no texel round them names (WP-2.257): a lane's last few
+ * meters before another street lie nearer to that street from every texel, and went unpainted.
+ * One of the four texels round such a place takes the lane's segment, where another of them still
+ * names what it held.
+ */
+function nameLost(
+  index: FieldIndex,
+  out: Uint32Array,
+  add: (k: number) => number,
+  x0: number,
+  y0: number,
+): void {
+  const T = FIELD_TEXELS;
+  const step = CHUNK / T;
+  const table = T * T;
+  const un = (v: number) => v / SEG_SCALE - SEG_ORIGIN;
+  /** How far (x, y) lies off the edge of the segment a texel names (m). */
+  const off = (texel: number, x: number, y: number): number => {
+    const n = out[texel]! & 0xffff;
+    if (n === NO_SEGMENT) return Infinity;
+    const o = table + n * SEG_WORDS;
+    const [a, b] = [out[o]!, out[o + 1]!];
+    const { d } = segDist(x, y, un(a & 0xffff), un(a >>> 16), un(b & 0xffff), un(b >>> 16));
+    return d - (out[o + 2]! & 255) / 16;
+  };
+  const half = CHUNK / 2;
+  for (const k of index.segmentsNear(x0 + half, y0 + half, half)) {
+    const [ax, ay, bx, by] = index.segment(k) as [number, number, number, number];
+    const length = exact.hypot(bx - ax, by - ay);
+    const n = Math.max(1, Math.ceil(length));
+    for (let q = 0; q < n; q++) {
+      const x = ax + ((bx - ax) * (q + 0.5)) / n - x0;
+      const y = ay + ((by - ay) * (q + 0.5)) / n - y0;
+      if (x < 0 || y < 0 || x >= CHUNK || y >= CHUNK) continue;
+      const at = (v: number) => Math.max(0, Math.min(T - 1.001, v / step - 0.5));
+      const [tx, ty] = [at(x), at(y)];
+      const o = Math.floor(ty) * T + Math.floor(tx);
+      const round = [o, o + 1, o + T, o + T + 1];
+      if (round.some((t) => off(t, x, y) <= 0)) continue;
+      const names = round.map((t) => out[t]! & 0xffff);
+      let best = -1;
+      let near = Infinity;
+      round.forEach((t, c) => {
+        if (names[c] !== NO_SEGMENT && names.indexOf(names[c]!) === names.lastIndexOf(names[c]!))
+          return;
+        const d = exact.hypot((t % T) - tx, Math.floor(t / T) - ty);
+        if (d < near) {
+          near = d;
+          best = t;
+        }
+      });
+      // Four different ones: the one that lies farthest from here gives way.
+      if (best < 0) best = round.reduce((p, t) => (off(t, x, y) > off(p, x, y) ? t : p));
+      const seg = add(k);
+      if (seg !== NO_SEGMENT) out[best] = ((out[best]! & 0xffff0000) | seg) >>> 0;
+    }
+  }
 }

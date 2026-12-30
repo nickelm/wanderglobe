@@ -3,6 +3,10 @@
  * as pasture. It is what a closing of the built ground adds: every gap narrower than `COMMONS.gap`
  * across, and nothing outside the settlement's own outline. Without it the natural ground (moor,
  * forest floor) would show through between the gardens.
+ *
+ * Inside a standing wall two more kinds of ground are kept as pasture (WP-2.257): a strip along the
+ * wall, clear so that its defenders reach it, and ground too steep for the woods, whose floor
+ * would lie bare there.
  */
 import { pointInPoly, segDist } from '../geom';
 import type { Poly } from '../geom';
@@ -11,7 +15,13 @@ import type { GroundPatch } from './types';
 import type { Street } from '../types';
 
 /** The lattice (m), the widest gap closed (m), and the steepest ground kept as pasture. */
-export const COMMONS = { cell: 8, gap: 88, steep: 0.7 } as const;
+export const COMMONS = {
+  cell: 8,
+  gap: 88,
+  steep: 0.7,
+  /** Along a wall's inside (m); where trees give way (m/m, over `span` m), and the steepest there. */
+  wall: { along: 40, woods: 0.45, span: 24, steep: 1.1 },
+} as const;
 
 function boundsOf(p: Poly): [number, number, number, number] {
   const b: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -30,12 +40,13 @@ export function commonsOf(
   streets: readonly Pick<Street, 'points'>[],
   halfWidth: (street: number) => number,
   patch: GroundPatch,
+  wall: Poly | null = null,
 ): number[] {
   const c = COMMONS.cell;
   const r = Math.round(COMMONS.gap / 2 / c);
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
   const boxes = blocks.map((p) => boundsOf(p.polygon));
-  for (const b of boxes) {
+  for (const b of wall ? [...boxes, boundsOf(wall)] : boxes) {
     x0 = Math.min(x0, b[0]);
     y0 = Math.min(y0, b[1]);
     x1 = Math.max(x1, b[2]);
@@ -85,18 +96,35 @@ export function commonsOf(
   for (let j = 0; j < ny; j++)
     for (let i = 0; i < nx; i++) wide[j * nx + i] = Number(near(built, 1, i, j));
   const out: number[] = [];
+  /** The steepest rise from (x, y) over `span` m. */
+  const rise = (x: number, y: number, span: number): number => {
+    const h = patchHeight(patch, x, y);
+    return (
+      Math.max(
+        Math.abs(patchHeight(patch, x + span, y) - h),
+        Math.abs(patchHeight(patch, x, y + span) - h),
+      ) / span
+    );
+  };
+  const kept = (x: number, y: number): boolean => {
+    if (!wall || !pointInPoly(x, y, wall)) return false;
+    const { along, woods, span, steep } = COMMONS.wall;
+    if (rise(x, y, c) > steep) return false;
+    if (rise(x, y, span) > woods) return true;
+    for (let q = 0; q < wall.length; q += 2) {
+      const e = (q + 2) % wall.length;
+      if (segDist(x, y, wall[q]!, wall[q + 1]!, wall[e]!, wall[e + 1]!).d < along) return true;
+    }
+    return false;
+  };
   for (let j = 0; j < ny; j++) {
     let from = -1;
     for (let i = 0; i <= nx; i++) {
       let on = false;
-      if (i < nx && wide[j * nx + i] && !near(wide, 0, i, j)) {
+      if (i < nx) {
         const [x, y] = mid(i, j);
-        const h = patchHeight(patch, x, y);
-        const steep = Math.max(
-          Math.abs(patchHeight(patch, x + c, y) - h),
-          Math.abs(patchHeight(patch, x, y + c) - h),
-        );
-        on = !patchWater(patch, x, y) && steep < COMMONS.steep * c;
+        const between = wide[j * nx + i] === 1 && !near(wide, 0, i, j);
+        on = ((between && rise(x, y, c) < COMMONS.steep) || kept(x, y)) && !patchWater(patch, x, y);
       }
       if (on && from < 0) from = i;
       if (!on && from >= 0) {

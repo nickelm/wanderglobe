@@ -10,9 +10,13 @@ import {
   NO_BLOCK,
   packPlan,
 } from '../src/world/settlements/pack';
+import { segDist } from '../src/world/settlements/geom';
+import { growSettlement } from '../src/world/settlements/grown';
+import { PACKS } from '../src/world/settlements/grown/packs';
 import { planSettlement } from '../src/world/settlements/plan';
-import { Style, Tier } from '../src/world/settlements/types';
+import { Ground, Style, Tier } from '../src/world/settlements/types';
 import type { SettlementInput } from '../src/world/settlements/types';
+import { place, plain, valley } from './grownSites';
 import {
   Ruin,
   GeometryWriter,
@@ -76,6 +80,82 @@ describe('city rendering data', () => {
     expect(named).toBeGreaterThan(3000);
     expect(onStreet).toBeGreaterThan(500);
     expect(blocks).toBeGreaterThan(1000);
+  });
+
+  it("says how far inside the town's ground a texel lies, less at a pasture's edge", () => {
+    const T = 128;
+    const bytes = (f: Uint32Array) =>
+      Array.from({ length: T * T }, (_, k) => [(f[k]! >>> 16) & 255, f[k]! >>> 24] as const);
+    // The ward planner's grounds end as they are.
+    for (const [ground, inside] of bytes(chunkField(new FieldIndex(plan), 0, 0)))
+      expect(inside).toBe(ground === NO_BLOCK ? 0 : 255);
+    const site = place('town', 3000, plain());
+    const grown = growSettlement(site.input, site.patch, 1983, PACKS['medieval-north']!);
+    const index = new FieldIndex(packPlan(grown));
+    const [west, east] = [-1, 0].map((i) => bytes(chunkField(index, i, 0)));
+    const seen = new Set<number>();
+    for (const field of [west!, east!])
+      field.forEach(([ground, inside], k) => {
+        if (ground !== Ground.Croft) return expect(inside).toBe(ground === NO_BLOCK ? 0 : 255);
+        seen.add(inside);
+        const beside = k % T < T - 1 && field[k + 1]![0] === NO_BLOCK;
+        if (beside) expect(inside).toBeLessThan(90);
+      });
+    expect(seen.has(255)).toBe(true);
+    expect(seen.size).toBeGreaterThan(4);
+    // Two chunks agree at their seam: the share changes by no more than a texel's part of the fade.
+    for (let j = 0; j < T; j++) {
+      const [a, b] = [west![j * T + T - 1]!, east![j * T]!];
+      if (a[0] === Ground.Croft && b[0] === Ground.Croft)
+        expect(Math.abs(a[1] - b[1])).toBeLessThanOrEqual(90);
+    }
+  });
+
+  it("paints a grown town's lanes to where they meet others", () => {
+    const site = place('valley', 1500, valley());
+    const grown = growSettlement(site.input, site.patch, 1983, PACKS['medieval-north']!);
+    const index = new FieldIndex(packPlan(grown));
+    const fields = new Map<string, Uint32Array>();
+    const T = 128;
+    const step = CHUNK / T;
+    const un = (v: number) => v / 32 - 512;
+    let lost = 0;
+    let all = 0;
+    grown.streets.forEach(({ points: p }, k) => {
+      if (grown.grown.streets[k]!.bridge) return;
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const n = Math.ceil(Math.hypot(p[i + 2]! - p[i]!, p[i + 3]! - p[i + 1]!));
+        for (let q = 0; q < n; q++) {
+          const x = p[i]! + ((p[i + 2]! - p[i]!) * (q + 0.5)) / n;
+          const y = p[i + 1]! + ((p[i + 3]! - p[i + 1]!) * (q + 0.5)) / n;
+          const [ci, cj] = [Math.floor(x / CHUNK), Math.floor(y / CHUNK)];
+          const f = fields.get(`${ci},${cj}`) ?? chunkField(index, ci, cj);
+          fields.set(`${ci},${cj}`, f);
+          // As the shader reads it: the nearest of the streets the four texels round it name.
+          const [lx, ly] = [x - ci * CHUNK, y - cj * CHUNK];
+          const at = (v: number) => Math.floor(Math.max(0, Math.min(T - 1.001, v / step - 0.5)));
+          const o = at(ly) * T + at(lx);
+          const painted = [o, o + 1, o + T, o + T + 1].some((t) => {
+            const seg = f[t]! & 0xffff;
+            if (seg === 0xffff) return false;
+            const [a, b, c] = f.subarray(T * T + seg * 3) as unknown as [number, number, number];
+            const { d } = segDist(
+              lx,
+              ly,
+              un(a & 0xffff),
+              un(a >>> 16),
+              un(b & 0xffff),
+              un(b >>> 16),
+            );
+            return d < (c & 255) / 16;
+          });
+          all++;
+          if (!painted) lost++;
+        }
+      }
+    });
+    expect(all).toBeGreaterThan(1000);
+    expect(lost / all).toBeLessThan(0.002);
   });
 
   it('builds boxes and kits within the building budget, and prisms at about 10 triangles a block', () => {

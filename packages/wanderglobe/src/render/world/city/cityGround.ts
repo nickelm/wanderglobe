@@ -335,7 +335,8 @@ export class CityGround {
    * `c`: vec4(albedo, 1) where a field covers it; (neutral, 0.5) where the chunk's field
    * is not built (far from the camera); (0, 0.25) off the plan's blocks and streets or
    * outside its chunks, where the natural ground shows; (0, 0) for unplanned towns. In an earthen
-   * settlement, near the camera, (dust, 2 + the share of the ground that is trodden).
+   * settlement, near the camera, (dust, 2 + the share of the ground that is trodden); on a grown
+   * settlement's pasture, (albedo, 2 + its share of the ground).
    */
   ground(p: V3, c: V3, record: I, footprint: F, surface?: TownSurface): V4 {
     return Fn(() => {
@@ -507,6 +508,26 @@ export class CityGround {
                 surface.dirt.assign(mix(blockDirt, earth, cover).mul(on));
                 surface.grass.assign(blockGrass.mul(float(1).sub(cover)).mul(on));
               }
+              // A pasture's edge (WP-2.257): it gives way to the open ground raggedly, not in cells.
+              If(ground.equal(uint(Ground.Croft)).and(d.greaterThan(4)), () => {
+                const share = (t: Node<'uint'>) => float(t.shiftRight(uint(24))).div(255);
+                const inside = mix(
+                  mix(share(t00), share(t10), fx),
+                  mix(share(t01), share(t11), fx),
+                  fy,
+                );
+                const wave = (u: number, v: number, w: number) =>
+                  sin(
+                    x
+                      .mul(u)
+                      .add(y.mul(v))
+                      .add(sin(x.mul(-v).add(y.mul(u)).mul(w)).mul(1.7)),
+                  );
+                const ragged = wave(0.23, 0.14, 1.7)
+                  .add(wave(-0.53, 0.77, 1.3).mul(0.6))
+                  .div(1.6);
+                out.w.assign(float(2).add(smoothstep(0.08, 0.96, inside.add(ragged.mul(0.16)))));
+              });
               // An earthen settlement (WP-2.210): one dust over lanes, squares and yards, which
               // runs out raggedly into the open ground.
               const word = (i: number) =>

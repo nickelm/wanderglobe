@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { segDist } from '../src/world/settlements/geom';
+import { pointInPoly, segDist } from '../src/world/settlements/geom';
 import { defaultPast, finishedGround, growSettlement } from '../src/world/settlements/grown';
 
 import { patchWater } from '../src/world/settlements/grown/groundPatch';
@@ -184,6 +184,31 @@ describe('the grown planner', () => {
     expect(plan.wall!.towers.length).toBeGreaterThan(6);
     expect(plan.grown.plots.some((p) => p.use === 'market')).toBe(true);
     expect(planOf('a village on the plain').plan.wall).toBeNull();
+  });
+
+  it('keeps the ground along the inside of its wall as pasture', () => {
+    const { plan, site } = planOf('a town on the plain');
+    let open = 0;
+    let bare = 0;
+    for (const { points: p } of plan.wall!.sections)
+      for (let i = 0; i + 1 < p.length; i += 2) {
+        const r = Math.hypot(p[i]!, p[i + 1]!);
+        const [x, y] = [p[i]! * (1 - 22 / r), p[i + 1]! * (1 - 22 / r)];
+        if (patchWater(site.patch, x, y)) continue;
+        open++;
+        const street = plan.streets.some(({ points: q }, k) =>
+          q.some(
+            (_, n) =>
+              n % 2 === 0 &&
+              n + 3 < q.length &&
+              segDist(x, y, q[n]!, q[n + 1]!, q[n + 2]!, q[n + 3]!).d <
+                plan.grown.streets[k]!.halfWidth + 1,
+          ),
+        );
+        if (!street && !plan.blocks.some((b) => pointInPoly(x, y, b.polygon))) bare++;
+      }
+    expect(open).toBeGreaterThan(20);
+    expect(bare).toBe(0);
   });
 
   it('gives a city its quarters, an outgrown wall and suburbs beyond the standing one', () => {

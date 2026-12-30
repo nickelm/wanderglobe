@@ -308,6 +308,7 @@ export function growSettlement(
     streets,
     (k) => t.net.ways[beds.list[k]!.way]!.halfWidth,
     patch,
+    t.walls.filter((w) => w.standing).at(-1)?.ring ?? null,
   );
   for (let k = 0; k < between.length; k += 4) {
     const [x0, y0, x1, y1] = between.slice(k, k + 4) as [number, number, number, number];
