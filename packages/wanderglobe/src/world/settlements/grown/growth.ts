@@ -6,22 +6,25 @@
  */
 import { openLane } from './lanes';
 import { layLots, partLot } from './lots';
-import { plotRule, quarterAt, TOWNLY } from './town';
+import { farmsteads, plotRule, quarterAt, TOWNLY } from './town';
 import type { Town } from './town';
 import { beside } from './lots';
 import { web } from './streets';
 
 /** Fronts taken up by now that a household can live on. */
 export function housed(t: Town): number {
+  // Among farmsteads the lots on the shore have boathouses.
+  const boats = farmsteads(t) !== null;
   let n = 0;
-  for (const l of t.lots) if (!l.gone && l.use === 'house') n++;
+  for (const l of t.lots) if (!l.gone && l.use === 'house' && !(boats && l.kind === 'harbor')) n++;
   return n;
 }
 
 /** Houses for so many people: larger places pack more of them under a roof. */
 export function housesFor(t: Town, people: number): number {
+  const household = farmsteads(t)?.household ?? t.pack.layout.household;
   const crowd = 1 + 0.36 * Math.min(1, Math.max(0, (people - 400) / 2400));
-  return Math.max(people < 16 ? 3 : 4, Math.round(people / (t.pack.layout.household * crowd)));
+  return Math.max(people < 16 ? 3 : 4, Math.round(people / (household * crowd)));
 }
 
 /** Takes up `want` more fronts; returns how many it found. */
@@ -30,7 +33,7 @@ export function settle(t: Town, want: number): number {
   if (want <= 0) return 0;
   got += partOld(t, Math.ceil(want * 0.45));
   const small = t.people < 420;
-  const wait = web(t)?.wait ?? (small ? 80 : 16);
+  const wait = web(t)?.wait ?? farmsteads(t)?.wait ?? (small ? 80 : 16);
   const step = 22;
   const most = 3.2 * t.ground.radius + 200;
   for (let limit = 30; limit < most && got < want; limit += step) {
@@ -44,6 +47,14 @@ export function settle(t: Town, want: number): number {
   // No land left: heirs share their fathers' ground, the widest near the heart first.
   if (got < want) got += share(t, want - got);
   return got;
+}
+
+/** The boathouses of a village of farmsteads, on the shore before anyone else builds there. */
+export function boathouses(t: Town): void {
+  let want = 1 + Math.floor(Math.sqrt(t.peak) / 5);
+  for (const w of t.net.ways)
+    if (w.kind === 'quay')
+      for (const side of [0, 1] as const) want -= layLots(t, w, side, Infinity, want);
 }
 
 /** Parts wide lots into home plots; at most `want` new ones. */

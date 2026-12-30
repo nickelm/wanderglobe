@@ -205,7 +205,7 @@ export interface SettlementInput {
    * same order. A grown plan's street has this line and this width (WP-2.230).
    */
   laid?: { points: number[]; half: number }[];
-  /** The id of the pack it is grown with, in place of its style's (a debug and tool switch). */
+  /** The id of the pack it is grown with, in place of its style's: its region's or its people's. */
   pack?: string;
   /**
    * Houses of a neighboring region's among its own (WP-2.211): their pack's id, their share of its

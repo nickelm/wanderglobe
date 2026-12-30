@@ -8737,6 +8737,12 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-30 (Niklas: "Yes. They look great.", and "Yes" to the rooms, the narrow lots and the turf ridges). As recommended, all five. He also approved the optional field `pack` on the contract's `GivenCulture` ("Yes"), by which the game names a people's building style.
 
+### D-1469 · 2026-12-30 · holds · Neighbors' houses in the villages of a people with its own pack
+
+**Question** (WP-2.250). Near the border of a style region up to half of a settlement's houses are of the neighbors' kit (D-1267). A people that names its own pack lies across several regions, so nearly all its places are near a border: on seed 1983, history 12, that would put houses of a neighbor's kit into 1,199 of the Norse people's 1,284 settlements, 43% flat-roofed earthen ones into their starting village, Deshe Brebarv, and longhouses into 1,206 settlements of others. **As built.** The settlements of such a people hold its own houses alone, and everyone else's are what they were without the field. **Recommendation.** Keep it: a people that names its style is then known by it at first sight, and the English and the Celtic villages do not change. Longhouses among the neighbors' houses can follow if the borders look too sharp in play.
+
+**Decided** 2026-12-30 (Niklas: "Yes", to: should Norse settlements near a border keep only their own houses?). As recommended.
+
 ### D-1440 · 2026-12-30 · holds · Which bridges a settlement builds
 
 **Question** (WP-2.234). How long may a village's own bridge be, over how little water does it build one, and what does an earthen town build? **As built** (`grown/crossings.ts`, `grown/bridges.ts`). A street between houses on both banks crosses on a bridge over up to 260 m of river or 60 m of brook, the longest 228 m in the samples; a bridge that joins nothing new stands 130 m or more from the next. A brook of 1 to 3 m gets the same plank bridge as a river, smaller. Earthen towns build a walk of mud brick on square piers. **Recommendation.** Keep all of it; an arched and weathered earthen bridge can follow as a small package. **Limits.** Eight short bridges in three samples, 1,106 plans in all, are steeper than 20%, the worst 43% over about 1 m, and a few over brooks lie close to the water.

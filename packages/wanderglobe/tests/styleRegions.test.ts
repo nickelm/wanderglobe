@@ -242,3 +242,37 @@ describe('what a settlement takes from its region', () => {
     expect(near).toBeGreaterThan(5);
   });
 });
+
+describe('a people that names its pack', () => {
+  const plain = world(6000, 11);
+  const w = world(6000, 11);
+  const s = w.graph.settlements;
+  const before = regionPacks(plain.graph, plain.biome, plain.moisture);
+  // The people with the most villages on a border of two kits.
+  const mixed = Array.from({ length: 11 }, () => 0);
+  for (const i of all(w)) if (before.of(i).guests) mixed[s.culture![i]!]!++;
+  const people = mixed.indexOf(Math.max(...mixed));
+  s.packs = mixed.map((_, c) => (c === people ? 'norse-longhouses' : null));
+  const packs = regionPacks(w.graph, w.biome, w.moisture);
+  const theirs = (i: number) => s.culture![i] === people;
+
+  it('builds in it in every climate, and the regions stay as they were', () => {
+    expect(packs.regions).toEqual(before.regions);
+    let many = 0;
+    for (const i of all(w)) {
+      if (!theirs(i)) {
+        expect(packs.of(i).pack).toBe(before.of(i).pack);
+        continue;
+      }
+      expect(packs.of(i).pack).toBe('norse-longhouses');
+      many++;
+    }
+    expect(many).toBeGreaterThan(300);
+  });
+
+  it('has no houses of its neighbors’, and they are as they were', () => {
+    for (const i of all(w))
+      expect(packs.of(i)).toEqual(theirs(i) ? { pack: 'norse-longhouses' } : before.of(i));
+    expect(all(w).filter((i) => theirs(i) && before.of(i).guests).length).toBeGreaterThan(5);
+  });
+});

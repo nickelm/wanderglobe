@@ -13,7 +13,7 @@ import type { Footprint } from './lines';
 import { Land } from './net';
 import { PORCH_ROOM } from './stylePack';
 import type { HouseRule, StylePack } from './stylePack';
-import { isSolid, mixRule, plotRule } from './town';
+import { farmsteads, isSolid, mixRule, plotRule } from './town';
 import type { Lot, Town } from './town';
 import type { House, HouseType, RetainingRun, SettlementPast } from './types';
 
@@ -284,6 +284,11 @@ function buildOn(
   // A front too wide for any single block has rooms round a court.
   else if (solid && !lot.claim && front > 1.3 * ruleOf(pack, type).length[1]) type = 'farmhouse';
   const rule = ruleOf(pack, type);
+  // What stands here instead where it would come out short.
+  const short = lot.claim ? undefined : pack.houses[type]?.short;
+  const instead = (): Draft | null =>
+    short ? buildOn(t, b, lot, short, past, r.fork('short')) : null;
+  const loose = pack === t.pack ? farmsteads(t) : null;
   const regular = lot.regular;
   const pick = (range: readonly [number, number], bias = 0.5): number =>
     range[0] + (range[1] - range[0]) * (regular ? bias : 0.5 * bias + 0.5 * r.nextFloat());
@@ -309,6 +314,7 @@ function buildOn(
   // Rooms round a court take the lot to its back, where the next house's wall stands.
   const fills = solid && row && !!pack.houses[type]?.court && !lot.claim;
   if (fills) deep = Math.min(SOLID.deep * rule.width[1], lot.depth - plot.setback[0] - 0.05);
+  if (short && (gable ? deep : across) < rule.length[0]) return instead();
   if (across < 3.6 || deep < 3.4) return null;
   // Rows whose front is wider than any house leave a passage to the yard at one end.
   const free = Math.max(0, front - 0.02 - left - right - across);
@@ -317,13 +323,16 @@ function buildOn(
   const shift = lean * spare + 0.5 * (left - right);
   let setback = pick(plot.setback, 0.4);
   if (fills) setback = Math.min(setback, Math.max(0, lot.depth - deep - 0.02));
+  // A farmstead's house stands back on its ground, and still within it.
+  if (loose) setback = Math.min(setback, Math.max(0.6, 0.5 * (lot.depth - deep)));
   if (lot.claim?.type === 'shrine') setback = Math.max(setback, 2.2);
   if (lot.claim?.type === 'mill') setback = 3;
   // A porch stands on the plot, never in the street: a small one where there is nearly room for it.
   const porch = PORCH_ROOM[rule.porch];
   if (rule.porch === 'wide' || setback > 0.45 * porch)
     setback = Math.max(setback, Math.min(porch, lot.depth - deep));
-  const jitter = regular ? 0 : row ? r.range(-0.012, 0.012) : r.range(-0.055, 0.055);
+  const turn = (loose && !isGreat(type) && lot.kind !== 'harbor' && loose.turn) || 0.055;
+  const jitter = regular ? 0 : row ? r.range(-0.012, 0.012) : r.range(-turn, turn);
   const angle = exact.atan2(uy, ux) + jitter;
   const wingWanted = r.chance(rule.wing);
   const seed = hash32(r);
@@ -347,7 +356,7 @@ function buildOn(
     const x = mx + vx * (setback + hv);
     const y = my + vy * (setback + hv);
     const f = footprint(x, y, angle, hu, hv);
-    if (setback + deep > lot.depth + 1) return null;
+    if (setback + deep > lot.depth + 1) return instead();
     if (b.clear(f, party, pack)) {
       const wing = wingWanted ? wingOf(b, lot, f, gable, party, r, pack) : null;
       const house = record(t, lot, type, f, angle, gable, seed, past, r);
@@ -362,9 +371,10 @@ function buildOn(
       across *= 0.94;
       if (tries > 4) deep *= 0.93;
     }
+    if (short && (gable ? deep : across) < rule.length[0]) return instead();
     if (across < 3.6 || deep < 3.4) return null;
   }
-  return null;
+  return instead();
 }
 
 /** The gap (m) a guest keeps at its −u and +u ends, where the next lot's house is not a guest. */
@@ -528,10 +538,18 @@ function stateOf(lot: Lot, age: number, r: Rng): House['state'] {
   return age < 14 ? 'new' : worn && age > 40 ? 'patched' : 'sound';
 }
 
+/** Whether the long walls are too low for a door (as `validatePack` has it), so that it is in a gable. */
+const isLow = (pack: StylePack, type: HouseType): boolean =>
+  pack.houses[type]?.ridge === 'across' && pack.houses[type].ground < 1.9;
+
 /** Barns and sheds in the yard behind a house, by the quarter's chances. */
 function outbuildings(t: Town, b: Built, d: Draft, past: SettlementPast): void {
   const { lot, house } = d;
   const pack = packOn(t, lot);
+  if (pack === t.pack && farmsteads(t) && SMALL.has(house.type)) {
+    smallHouses(t, b, d, past);
+    return;
+  }
   const mix = mixRule(t, lot.kind, pack);
   const r = t.rng.houses.fork(`yard-${lot.index}`);
   const wants: HouseType[] = [];
@@ -550,8 +568,9 @@ function outbuildings(t: Town, b: Built, d: Draft, past: SettlementPast): void {
     let done = false;
     for (let k = 0; k < 7 && !done; k++) {
       const shrink = k < 4 ? 1 : 0.85;
-      const hu = 0.5 * shrink * r.range(rule.length[0], 0.5 * (rule.length[0] + rule.length[1]));
-      const hv = 0.5 * shrink * rule.width[0];
+      const long = 0.5 * shrink * r.range(rule.length[0], 0.5 * (rule.length[0] + rule.length[1]));
+      const wide = 0.5 * shrink * rule.width[0];
+      const [hu, hv] = isLow(pack, type) ? [wide, long] : [long, wide];
       // Along one side of the yard, or across its end; the doors look into the yard.
       const turned = r.chance(type === 'barn' ? 0.6 : 0.5);
       const side = r.chance(0.5) ? 1 : -1;
@@ -568,12 +587,68 @@ function outbuildings(t: Town, b: Built, d: Draft, past: SettlementPast): void {
         base + (turned ? (side > 0 ? -Math.PI / 2 : Math.PI / 2) : 0) + r.range(-0.05, 0.05);
       const f = footprint(x, y, angle, hu, hv);
       if (!insideLot(lot, f) || !b.clear(f, new Set(), pack)) continue;
-      const h = record(t, lot, type, f, angle, false, hash32(r), past, r);
+      const h = record(t, lot, type, f, angle, isLow(pack, type), hash32(r), past, r);
       h.stories = rule.stories[0];
       h.trade = null;
       h.wealth *= 0.7;
       b.add({ house: h, lot, feet: [f], yard: true });
       done = true;
+    }
+  }
+}
+
+/** The houses of a farmstead that have small ones round them. */
+const SMALL: ReadonlySet<HouseType> = new Set(['farmhouse', 'cottage', 'hall']);
+
+/**
+ * The small houses of a farmstead: a barn, and sheds beside its house's ends and behind it. The
+ * ground before the house is left open, and so is a cart's way past its ends, where the cattle
+ * go in.
+ */
+function smallHouses(t: Town, b: Built, d: Draft, past: SettlementPast): void {
+  const { lot, house } = d;
+  const pack = packOn(t, lot);
+  const r = t.rng.houses.fork(`yard-${lot.index}`);
+  const [lo, hi] = farmsteads(t)!.sheds;
+  const cottage = house.type === 'cottage';
+  const most = lo + r.int(hi - lo + 1);
+  const wants: HouseType[] = Array.from({ length: cottage ? most >> 1 : most }, () => 'shed');
+  const mix = mixRule(t, lot.kind, pack);
+  if (r.chance((mix.barn ?? 0) * (cottage ? 0.4 : 1))) wants.unshift('barn');
+  const main = d.feet[0]!;
+  const doors: Footprint[] = [];
+  for (const type of wants) {
+    const rule = ruleOf(pack, type);
+    for (let k = 0; k < 14; k++) {
+      const long = 0.5 * r.range(...rule.length);
+      const wide = 0.5 * r.range(...rule.width);
+      const [hu, hv] = isLow(pack, type) ? [wide, long] : [long, wide];
+      const turned = r.chance(0.5);
+      const [su, sv] = turned ? [hv, hu] : [hu, hv];
+      const side = r.chance(0.5) ? 1 : -1;
+      const end = r.chance(0.45);
+      const u = side * (end ? main.hu + su + r.range(3.4, 6) : r.range(0, main.hu + 3));
+      const v = end
+        ? r.range(-0.5 * main.hv, main.hv + 4)
+        : main.hv + sv + r.range(2.2, 3 + 0.4 * lot.depth);
+      const x = main.x + u * main.ux - v * main.uy;
+      const y = main.y + u * main.uy + v * main.ux;
+      // Its door looks to the house, or along the yard toward its middle.
+      const angle =
+        exact.atan2(main.uy, main.ux) + (turned ? (-side * Math.PI) / 2 : 0) + r.range(-0.22, 0.22);
+      const f = footprint(x, y, angle, hu, hv);
+      if (!insideLot(lot, f) || !b.clear(f, new Set(), pack)) continue;
+      // Nobody builds before another's door.
+      const before = footprint(x + (hv + 1) * f.uy, y - (hv + 1) * f.ux, angle, 0.8, 0.9);
+      if (!b.clear(before, new Set(), pack) || doors.some((o) => footprintsMeet(f, o, 0.4)))
+        continue;
+      doors.push(before);
+      const h = record(t, lot, type, f, angle, isLow(pack, type), hash32(r), past, r);
+      h.stories = rule.stories[0];
+      h.trade = null;
+      h.wealth *= 0.7;
+      b.add({ house: h, lot, feet: [f], yard: true });
+      break;
     }
   }
 }

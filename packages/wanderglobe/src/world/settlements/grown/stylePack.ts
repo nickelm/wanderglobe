@@ -117,6 +117,8 @@ export interface CourtRule {
 export interface HouseRule {
   /** Footprint (m), ridge along the length. */
   length: Range;
+  /** What stands in its place where a lot leaves it no room for its least length. */
+  short?: HouseType;
   width: Range;
   stories: Range;
   /** Wall height (m) of the ground floor and of each upper one. */
@@ -173,6 +175,11 @@ export interface HouseRule {
   lowerDoor?: string;
   /** What a body finds inside; absent, nobody enters. */
   interior?: 'common room' | 'guild hall';
+  /**
+   * Its room is a longhouse's: boards for lime, open windows, and in place of the fireplace a
+   * hearth in the middle of the floor, so many meters long (a guild hall's the least of them).
+   */
+  longFire?: Range;
   /** Rooms round a court; absent, one block. */
   court?: CourtRule;
   /** Chance that upper stories cover only a part of the ground floor, and the share left open. */
@@ -253,6 +260,25 @@ export interface WebRule {
   road: number;
 }
 
+/**
+ * How the villages and hamlets of loose farmsteads lie (WP-2.250): each house stands on ground of
+ * its own beside a track, with its small houses round it, and the hall has the highest ground.
+ */
+export interface FarmsteadRule {
+  /** People on a farmstead. */
+  household: number;
+  /** Open ground between one lot and the next along a track (m). */
+  apart: Range;
+  /** How far a house may stand turned from the track's line (rad). */
+  turn: number;
+  /** How much farther people walk along the tracks there are before another opens (m). */
+  wait: number;
+  /** Small houses round a farmhouse; about half as many round a cottage. */
+  sheds: Range;
+  /** The lots where the ground has no room for farmsteads: under a cliff, on a spit. */
+  close: PlotRule;
+}
+
 export interface StylePack {
   id: string;
   title: string;
@@ -280,12 +306,19 @@ export interface StylePack {
       plots?: Partial<Record<QuarterKind, PlotRule>>;
       mix?: Partial<Record<QuarterKind, Partial<Record<HouseType, number>>>>;
     };
+    /** Its villages and hamlets are loose farmsteads; absent, they stand close as in the north. */
+    farmsteads?: FarmsteadRule;
     web?: WebRule;
     /**
      * Its villages and hamlets lie along the water where there is any: how far a lane follows the
      * shore each way, by the root of the people (m).
      */
     shore?: number;
+    /**
+     * How far a mill stands from the town's wall (m), and then its lane never runs through the wall;
+     * absent, wherever its lot is free.
+     */
+    millRoom?: number;
     /** The steepest ground its houses stand on, where that is not the usual (rise over run). */
     steep?: number;
     /** In a town the houses round courts fill their lots, and lots keep no gardens behind. */

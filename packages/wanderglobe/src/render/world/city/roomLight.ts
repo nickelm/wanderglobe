@@ -100,7 +100,7 @@ export const lightAt = (
 ) => weight * MathUtils.lerp(f.wrap, 1, 1 / 3) * (q / f.half2 + 1) ** -f.fall;
 
 /** What a room is lit by: its box and lights in the house's build frame. */
-export type LitRoom = Pick<Interior, 'rooms' | 'lights'> & {
+export type LitRoom = Pick<Interior, 'rooms' | 'lights' | 'fire' | 'unglazed'> & {
   /** The panes, as they hang in the bent house: the middle and half its width and height. */
   windows?: { at: Point; across: Point; up: Point }[];
 };
@@ -108,7 +108,7 @@ export type LitRoom = Pick<Interior, 'rooms' | 'lights'> & {
 /** The room of a composed house, its windows found among its faces. */
 export function litRoomOf(b: HouseBuild): LitRoom | null {
   if (!b.interior) return null;
-  const { rooms, lights, faces } = b.interior;
+  const { rooms, lights, faces, fire, unglazed } = b.interior;
   const windows = faces
     .filter((f) => f.slot === 'pane' && f.points.length === 12)
     .map((f) => {
@@ -120,7 +120,7 @@ export function litRoomOf(b: HouseBuild): LitRoom | null {
         [0, 1, 2].map((c) => p.reduce((n, q, i) => n + q[c]! * w[i]!, 0) / 4) as Point;
       return { at: mix([1, 1, 1, 1]), across: mix([-1, 1, 1, -1]), up: mix([-1, -1, 1, 1]) };
     });
-  return { rooms, lights, windows };
+  return { rooms, lights, windows, fire, unglazed };
 }
 
 /** A box no rain or snow falls in (build frame, m; from its floor to its ceiling). */
@@ -225,6 +225,8 @@ export class RoomLight {
   private readonly panes = Array.from({ length: ROOM_WINDOWS * 3 }, () => new Vector4());
   private readonly windows = uniformArray(this.panes, 'vec4');
   private readonly windowCount = uniform(0, 'int');
+  /** 1 where the windows are leaded, 0 where they are open holes. */
+  private readonly leaded = uniform(1);
   /** How the light falls now: the half distance squared, steepness, wrap, even (`ROOM_LOOK`). */
   private readonly fall = uniform(new Vector4(2.1 ** 2, 1, 0.4, 0.06));
 
@@ -271,6 +273,7 @@ export class RoomLight {
     });
     if (this.depth(ORIGIN) <= 0) return;
     this.eyeIn.value = 1;
+    this.leaded.value = room.unglazed ? 0 : 1;
     const open = (room.windows ?? []).map((w) => {
       const at = place(...w.at);
       return { w, at, d: at[0] ** 2 + at[1] ** 2 + at[2] ** 2 };
@@ -326,11 +329,12 @@ export class RoomLight {
     // A lattice of lozenges, its bars never thinner than a pixel: far off they would shimmer.
     const across = uv.x.add(uv.y).div(size).toVar();
     const along = uv.x.sub(uv.y).div(size).toVar();
-    const wide = (q: F): F => clamp(fwidth(q).mul(1.2), bar, ROOM_LOOK.leadMost) as F;
+    const wide = (q: F): F =>
+      clamp(fwidth(q).mul(1.2), bar, ROOM_LOOK.leadMost).mul(this.leaded) as F;
     const [barA, barB] = [wide(across as F).toVar(), wide(along as F).toVar()];
     If(this.eyeIn.greaterThan(0.5), () => {
       If(within.greaterThan(0.5), () => {
-        If(fract(across).greaterThan(barA).and(fract(along).greaterThan(barB)), () => {
+        If(fract(across).greaterThanEqual(barA).and(fract(along).greaterThanEqual(barB)), () => {
           Discard();
         });
       }).Else(() => {

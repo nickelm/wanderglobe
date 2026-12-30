@@ -10,6 +10,7 @@
  */
 import type { CubeGrid } from '../../core/cubeGrid';
 import { Vec3d } from '../../core/vec3d';
+import { isPackId, PACK_IDS } from '../settlements/packIds';
 import type { STYLE_NAMES } from '../settlements/types';
 import type { GraphContext } from './input';
 
@@ -22,6 +23,11 @@ export const NO_STYLE = 255;
 export interface GivenCulture {
   /** How its people build and part their fields; absent, the engine's rule for the place. */
   style?: StyleName;
+  /**
+   * The style pack its settlements are built in, by its id (`PACK_IDS`), wherever they stand;
+   * absent, the pack of the region they lie in.
+   */
+  pack?: string;
   /**
    * Names in its language for the hamlets the engine adds round its settlements, taken in order
    * and from the start again when they run out; absent, the engine's syllables.
@@ -89,6 +95,10 @@ export function checkGiven(ctx: GraphContext, given: WorldGiven): void {
         wrong(`${what}, point ${i / 3}, is not a unit direction`);
     }
   };
+  given.cultures?.forEach(({ pack }, k) => {
+    if (pack !== undefined && !isPackId(pack))
+      wrong(`culture ${k} builds in the unknown pack '${pack}'; there are ${PACK_IDS.join(', ')}`);
+  });
   given.links?.forEach((points, k) => unit(points, `link ${k}`));
   const names = given.featureNames?.filter(Boolean) as string[] | undefined;
   if (names && new Set(names).size !== names.length) wrong('two features share a name');

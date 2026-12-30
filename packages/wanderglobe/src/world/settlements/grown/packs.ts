@@ -18,6 +18,7 @@ import modernHouses from '../../../data/settlements/modern.houses.json';
 import modernLayout from '../../../data/settlements/modern.layout.json';
 import { Style } from '../types';
 import type { SettlementInput } from '../types';
+import type { PackId } from '../packIds';
 import type { KitManifest } from './kitManifest';
 import type { StylePack } from './stylePack';
 import { composeHouse } from './compose';
@@ -31,8 +32,8 @@ const join = (layout: object, houses: object): StylePack =>
 /**
  * Every pack a caller may name. `modern` is a test fixture that no style chooses (D-1177), and
  * `earthen-courts` and `raised-timber` stand where the region rule sets them (`regionKits.ts`).
- * `norse-longhouses` is built of the northern kit (WP-2.250); nothing chooses it yet but a caller
- * that names it.
+ * `norse-longhouses` is built of the northern kit (WP-2.250); it stands where a people names it
+ * (`GivenCulture.pack`), and no region chooses it. `packIds.ts` has the names without the data.
  */
 export const PACKS: Readonly<Record<string, StylePack>> = {
   'medieval-north': join(northLayout, northHouses),
@@ -40,7 +41,7 @@ export const PACKS: Readonly<Record<string, StylePack>> = {
   'raised-timber': join(raisedLayout, raisedHouses),
   'norse-longhouses': join(norseLayout, norseHouses),
   modern: join(modernLayout, modernHouses),
-};
+} satisfies Record<PackId, StylePack>;
 
 /** The pack a style's settlements are grown with; null keeps the ward planner (D-1171). */
 export function packForStyle(style: Style): StylePack | null {

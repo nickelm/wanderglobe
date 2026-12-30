@@ -79,7 +79,13 @@ export interface FirePlace {
   at: Vec3d;
   along: Readonly<Vector3>;
   out: Readonly<Vector3>;
+  /** Fires in a row along it, and how far apart (m); absent, one. */
+  count?: number;
+  apart?: number;
 }
+
+/** The most fires in a row. */
+export const FIRES = 3;
 
 function fireMaterial(u: HearthFire['u'], sceneDistance: F | null): MeshBasicNodeMaterial {
   const look = FIRE_LOOK;
@@ -92,6 +98,8 @@ function fireMaterial(u: HearthFire['u'], sceneDistance: F | null): MeshBasicNod
   m.name = sceneDistance ? 'hearth fire' : 'hearth fire, direct';
   /** Kind, place along the bed (−1..1), place out of the wall (−1..1), seed. */
   const card = attribute('fireCard', 'vec4') as V4;
+  /** Which fire of a row it belongs to, counted from the first. */
+  const nth = attribute('fireNth', 'float') as F;
   const vCard = varyingProperty('vec4', 'vFireCard');
   const vRel = varyingProperty('vec4', 'vFireRel');
 
@@ -119,7 +127,7 @@ function fireMaterial(u: HearthFire['u'], sceneDistance: F | null): MeshBasicNod
       select(isTongue, float(0), float(0.35)),
     );
     const foot = at
-      .add(along.mul(side.mul(look.bed[0])))
+      .add(along.mul(side.mul(look.bed[0]).add(nth.mul(u.apart).add(u.first))))
       .add(out.mul(card.z.mul(look.bed[1])))
       .add(up.mul(height))
       .toVar() as unknown as V3;
@@ -209,11 +217,16 @@ export class HearthFire {
     at: uniform(new Vector3()),
     along: uniform(new Vector3(1, 0, 0)),
     out: uniform(new Vector3(0, 0, 1)),
+    /** Between the fires of a row, and where the first is along it (m). */
+    apart: uniform(0),
+    first: uniform(0),
     /** The hearth's strength now, about 1. */
     burning: uniform(1),
   };
   private readonly geometry = new InstancedBufferGeometry();
   private readonly cards: OverlayCards;
+  /** Cards of one fire. */
+  private readonly each: number;
   private place: FirePlace | null = null;
   private warm = true;
 
@@ -225,17 +238,24 @@ export class HearthFire {
     );
     g.setIndex([0, 1, 2, 2, 1, 3]);
     const { tongues, sparks } = FIRE_LOOK;
-    const list: number[] = [KIND.glow, 0, 0, 0.5];
-    for (let i = 0; i < tongues; i++) {
-      // From the back row to the front, so that the front ones lie over the others.
-      const row = Math.floor((i * 3) / tongues);
-      const k = (i % 3) - 1;
-      const side = k * 0.62 + (row - 1) * 0.24 + 0.16 * (hash01(i, 3) - 0.5);
-      list.push(KIND.tongue, side, row - 1, hash01(i, 5));
+    const list: number[] = [];
+    for (let n = 0; n < FIRES; n++) {
+      list.push(KIND.glow, 0, 0, 0.5);
+      for (let i = 0; i < tongues; i++) {
+        // From the back row to the front, so that the front ones lie over the others.
+        const row = Math.floor((i * 3) / tongues);
+        const k = (i % 3) - 1;
+        const side = k * 0.62 + (row - 1) * 0.24 + 0.16 * (hash01(i, 3 + 20 * n) - 0.5);
+        list.push(KIND.tongue, side, row - 1, hash01(i, 5 + 20 * n));
+      }
+      for (let i = 0; i < sparks; i++)
+        list.push(KIND.spark, 0, hash01(i, 7 + 20 * n) * 2 - 1, hash01(i, 11 + 20 * n));
     }
-    for (let i = 0; i < sparks; i++) list.push(KIND.spark, 0, hash01(i, 7) * 2 - 1, hash01(i, 11));
+    this.each = list.length / 4 / FIRES;
+    const nth = Float32Array.from({ length: list.length / 4 }, (_, i) => Math.floor(i / this.each));
+    g.setAttribute('fireNth', new InstancedBufferAttribute(nth, 1));
     g.setAttribute('fireCard', new InstancedBufferAttribute(Float32Array.from(list), 4));
-    g.instanceCount = list.length / 4;
+    g.instanceCount = this.each;
     this.cards = new OverlayCards(g, (d) => fireMaterial(this.u, d), home, -1, 'hearth fire');
   }
 
@@ -254,6 +274,10 @@ export class HearthFire {
       u.at.value.set(place.at.x - eye.x, place.at.y - eye.y, place.at.z - eye.z);
       u.along.value.copy(place.along);
       u.out.value.copy(place.out);
+      const { count = 1, apart = 0 } = place;
+      u.apart.value = apart;
+      u.first.value = (-(count - 1) * apart) / 2;
+      this.geometry.instanceCount = this.each * Math.min(FIRES, count);
     } else u.at.value.set(1e5, 0, 0);
     // Once at the start, far off, so that the shaders are ready before a room is near.
     if (this.lit || this.warm) this.cards.show(overlay);

@@ -11,11 +11,12 @@ import type { PhysicalWorld } from '../src/world/coarsePass';
 import { buildWorld } from '../src/world/worldBuild';
 import { NO_STYLE } from '../src/world/graph/given';
 import type { WorldGiven } from '../src/world/graph/given';
-import { FeatureKind, hamletStart, roadStart } from '../src/world/graph/graph';
+import { FeatureKind, hamletStart, roadStart, SETTLEMENT_PILES } from '../src/world/graph/graph';
 import type { WorldGraph } from '../src/world/graph/graph';
 import { nameZones } from '../src/world/names/country';
 import { Biome } from '../src/world/biomes';
 import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
+import { regionPacks } from '../src/world/settlements/regionPacks';
 import { settlementStyles } from '../src/world/settlements/styles';
 import { Style } from '../src/world/settlements/types';
 import type { ZoneRecord } from '../src/world/zones';
@@ -166,6 +167,30 @@ describe('a given world', () => {
     expect([...seen].sort()).toEqual([-1, 0, 1]);
   });
 
+  it('carries the pack a culture names to its settlements, and no trace where none names one', () => {
+    expect('packs' in s).toBe(false);
+    const cultures = [{ ...given.cultures![0]!, pack: 'norse-longhouses' }, given.cultures![1]!];
+    const norse = coarseGraph(start, { ...given, cultures }).graph;
+    expect(norse.settlements.packs).toEqual(['norse-longhouses', null]);
+    // Nothing else of the world moves.
+    const { packs: _packs, ...rest } = norse.settlements;
+    expect(digest({ ...norse, settlements: rest })).toBe(digest(graph));
+    // Each settlement's plan is grown in it, the hamlets' of that people too.
+    const packs = regionPacks(
+      norse,
+      () => Biome.TemperateForest,
+      () => 0.5,
+    );
+    let own = 0;
+    for (let i = 0; i < s.cells.length; i++) {
+      if (s.flags[i]! & SETTLEMENT_PILES) continue;
+      const theirs = s.culture![i] === 0;
+      expect(packs.of(i).pack === 'norse-longhouses').toBe(theirs);
+      if (theirs && s.given![i]! < 0) own++;
+    }
+    expect(own).toBeGreaterThan(0);
+  });
+
   it("names hamlets from the culture's list, again from its start when it runs out", () => {
     const nordic = s.names.filter((_, i) => s.given![i]! < 0 && s.culture![i] === 0);
     expect(new Set(nordic)).toEqual(new Set(['Nook', 'Dell']));
@@ -279,5 +304,10 @@ describe('a given world', () => {
     expect(refused(with_({ culture: made.culture!.map(() => 7) }))).toThrow('unknown culture 7');
     expect(refused({ links: [Float64Array.from([1, 0, 0, 2, 0, 0])] })).toThrow('link 0, point 1');
     expect(refused({ featureNames: ['A', 'A'] })).toThrow('share a name');
+    const packs = (pack: string) => ({ ...given, cultures: [given.cultures![0]!, { pack }] });
+    expect(refused(packs('longhouses'))).toThrow(
+      "culture 1 builds in the unknown pack 'longhouses'; there are medieval-north,",
+    );
+    expect(refused(packs('toString'))).toThrow('unknown pack');
   });
 });
