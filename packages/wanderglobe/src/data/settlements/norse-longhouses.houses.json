@@ -458,6 +458,7 @@
       "door": "door-great",
       "window": "window-shuttered",
       "extras": ["sign", "guild", "raking posts"],
+      "tower": 4000,
       "hip": 0,
       "windows": 0.6,
       "lit": 0.7,

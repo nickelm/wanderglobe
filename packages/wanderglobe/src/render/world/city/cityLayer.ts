@@ -728,15 +728,15 @@ export class CityLayer {
 
   /**
    * The color of settlement `i`'s flags and banners (sRGB, `BANNERS` or another), for a game whose
-   * realms have theirs; null for what its style flies (`bannerOf`). Best given before the eye comes
+   * realms have theirs; null for what its people fly (`bannerOf`). Best given before the eye comes
    * near: a settlement in view is built again.
    */
   setBanner(i: number, color: string | null): void {
     if ((this.banners.get(i) ?? null) === color) return;
     if (color === null) this.banners.delete(i);
     else this.banners.set(i, color);
-    const style = this.plans.get(i)?.plan?.style;
-    if (style !== undefined) this.grown?.setBanner(i, color ?? bannerOf(style));
+    const plan = this.plans.get(i)?.plan;
+    if (plan) this.grown?.setBanner(i, color ?? bannerOf(plan.style, plan.grown?.grown.pack));
   }
 
   /** Ruin state of building `b` of settlement `i` (Ruin.Intact, Damaged, Ruined). */
@@ -1212,7 +1212,7 @@ export class CityLayer {
     p.patch = null;
     const paved = { at: this.groundAt(p), missed: false, since: this.frame };
     p.paved = paved;
-    const flag = this.banners.get(p.index) ?? bannerOf(plan.style);
+    const flag = this.banners.get(p.index) ?? bannerOf(plan.style, plan.grown?.grown.pack);
     const ground: GroundHeight = (x, y) => {
       const h = paved.at(x, y);
       if (h === null) paved.missed = true;

@@ -7,7 +7,7 @@
  * Env: `TYPES` a list, `SEEDS` how many each (3) or `SEED` the first (1), `SLOPES` depths of
  * ground below the plinth (`0,2.2`), `STATES`, `PACK`, `LOD` (0), `W`, `H` of a cell, `YAW`,
  * `PITCH` in degrees, `ZOOM`, `KIT` a GLB other than the committed one (`none` for plain boxes),
- * `INSIDE=1` the room alone, seen through its near walls and ceiling, `INSIDE=eye` from a spot in it
+ * `TOWER=1` a bell tower on a hall, `INSIDE=1` the room alone, seen through its near walls and ceiling, `INSIDE=eye` from a spot in it
  * (`SPOT` its number or its name), `NAME` the file → `tools/out/grown-houses/`.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -326,6 +326,7 @@ it('draws a sheet of composed houses', () => {
             const house = sampleHouse(pack, type, seed, {
               slope,
               state,
+              ...(env.TOWER ? { tower: true } : {}),
               ...(env.WEALTH ? { wealth: Number(env.WEALTH) } : {}),
             });
             const t0 = performance.now();

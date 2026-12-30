@@ -100,7 +100,7 @@ import {
   shellMaterial,
 } from './kitMaterial';
 import { driftsByHouse } from './drifts';
-import { BANNERS, dyedPack, flaggedPack } from './dyes';
+import { BANNERS, dyedPack, flaggedPack, isFlag, stepsOn } from './dyes';
 import { PLAIN_DUST } from './dustTone';
 import { setEarthDetail, type SkinName } from './earthMaterial';
 import type { KitMeshState, KitWeather } from './kitMaterial';
@@ -253,6 +253,11 @@ export function grammarModeler(manifest: KitManifest | null): HouseModeler {
   return (house, { pack, stone, year, kit, ground, flag }) => {
     if (!pack?.houses[house.type]) throw new Error(`grown: the pack builds no ${house.type}`);
     const build = composeHouse(house, pack, manifest, stone);
+    // The steps on its banners are of a color that shows on them.
+    const canvas = stepsOn(flag);
+    build.parts = build.parts.map((p) =>
+      isFlag(p.part) ? { ...p, tint: { ...p.tint, canvas } } : p,
+    );
     const age = Math.min(1, Math.max(0, year - house.built) / 300);
     const left = house.state === 'abandoned' ? 0.6 : house.state === 'ruined' ? 0.85 : 0;
     // The ground before an earthen house's corners, where dust and splash reach up its walls.

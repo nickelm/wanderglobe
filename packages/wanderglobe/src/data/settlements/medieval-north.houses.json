@@ -525,6 +525,7 @@
       "door": "door-great",
       "window": "window-shuttered",
       "extras": ["sign", "guild", "ridge lamp"],
+      "tower": 4000,
       "hip": 0,
       "windows": 0.9,
       "lit": 0.7,

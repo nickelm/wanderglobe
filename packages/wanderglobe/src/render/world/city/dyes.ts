@@ -7,11 +7,35 @@ import type { GrownPlan } from '../../../world/settlements/grown/types';
  * The colors a settlement's flags may take (sRGB; D-1431): the engine knows no realm, so a game
  * says which town flies which (`CityLayer.setBanner`).
  */
-export const BANNERS = { blue: '#2B5C9E', green: '#2F7A3E', red: '#B0241C' } as const;
+export const BANNERS = {
+  blue: '#2B5C9E',
+  green: '#2F7A3E',
+  red: '#B0241C',
+  /** Undyed: a people of no realm (D-1432). */
+  linen: '#D6C49C',
+} as const;
 
-/** What a settlement flies until the game says otherwise: blue in the Nordic style, else red. */
-export const bannerOf = (style: Style): string =>
-  style === Style.Nordic ? BANNERS.blue : BANNERS.red;
+/** The packs whose peoples belong to no realm until the game says otherwise. */
+const NO_REALM: ReadonlySet<string> = new Set(['earthen-courts', 'raised-timber']);
+
+/**
+ * What a settlement flies until the game says otherwise: undyed linen where its houses are those
+ * of a people of no realm, else blue in the Nordic style and red in the others.
+ */
+export const bannerOf = (style: Style, pack?: string): string => {
+  if (pack && NO_REALM.has(pack)) return BANNERS.linen;
+  return style === Style.Nordic ? BANNERS.blue : BANNERS.red;
+};
+
+/** The steps sewn on a flag: dark on a pale one, pale on a strong color. */
+export function stepsOn(flag: string): string {
+  const v = parseInt(flag.slice(1), 16);
+  const light = 0.3 * (v >> 16) + 0.59 * ((v >> 8) & 255) + 0.11 * (v & 255);
+  return light > 140 ? '#4A3A2A' : '#E3D3B2';
+}
+
+/** A kit part that carries the flag's cloth (slot `leaf`) and its steps (slot `canvas`). */
+export const isFlag = (part: string): boolean => part.startsWith('guild-');
 
 /** A pack whose banners have `flag`'s color. Where a pack has dyes, `leaf` is its banners' alone. */
 export function flaggedPack<P extends StylePack | null>(pack: P, flag: string): P {

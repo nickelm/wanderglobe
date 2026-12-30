@@ -217,8 +217,10 @@ function buildGuildHall(t: Town, b: Built, past: SettlementPast): void {
   const least = Math.min(HALL.length, t.pack.houses.guildhall!.length[0]);
   const on = (lot: Lot): boolean => {
     const d = buildOn(t, b, lot, 'guildhall', past, t.rng.houses.fork(`lot-${lot.index}`));
-    if (d && 2 * d.house.halfLength >= least) b.add(d);
-    else return false;
+    if (!d || 2 * d.house.halfLength < least) return false;
+    const from = packOn(t, lot).houses.guildhall?.tower;
+    if (from !== undefined && t.input.population >= from) d.house.tower = true;
+    b.add(d);
     return true;
   };
   if (on(first)) return;

@@ -8693,6 +8693,8 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-30 (Niklas: "Agree with your recommendations. … And the flags."). As recommended.
 
+**As built.** The engine does not know the realms, so it goes by the houses: earthen and raised-timber settlements fly undyed linen with dark steps until the game gives another color (`bannerOf`, `dyes.ts`); the Nordic style still flies blue and the others red. The steps on a blue, green or red flag are now pale in every town. In the north they took the color of the hall's own cloth, sometimes brick red on green.
+
 ### D-1433 · 2026-12-29 · holds · Where palms grow
 
 **Question** (WP-2.235). Where does the palm of the wet tropics' towns stand in the wild, and how many? **As built** (`placement/trees.ts`). By a warm sea, below 45 m and where the year's mean is over about 20 °C, up to three quarters of the trees in open land and at the forest's edge are palms. On other open ground of the wet tropics it is up to 30%, among the trees along rivers of hot country 25 to 60%, the drier the more. Savanna and dry shores have none, and the inside of a closed forest keeps its own crowns. On a warm beach itself, bare until now, palms stand in groves within about 250 m of the sea. No tree of today changes its place. **Recommendation.** Keep it and judge the amount in the browser.
@@ -8704,6 +8706,8 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (Niklas in Puradach, 2026-12-29: "We may need to make guild halls more prominent with a clock tower or similar so you can see them from afar in a big town like Puradach."). **Today.** The hall is the longest house by the square, two stories high, and in a large town the roofs before it hide it. **Recommendation.** From 4,000 people on, the hall gets a tower at one end, about twice as high as its roof, with a bell and the realm's banner, in each kit's own way: timber on stone in the north, a stepped mud tower, a tall open lookout on posts. A bell and no clock, since the world is pre-industrial and a bell can be heard as well.
 
 **Decided** 2026-12-30 (Niklas: "Agree with your recommendations. … And the bell tower."). As recommended (WP-2.251).
+
+**As built** (`composeTower.ts`; `tower` in a guild hall's rule, 4,000 in every pack). The tower stands on the hall's roof at the end nearer its door, clear of chimneys, vents and ladders, so a plan needs no more ground and the rooms under it stay as they are. In the north and among the Norse it is boarded between posts, with an open bell loft, a rail and a shingled spire; on earthen halls it is mud in three steps with a flat head on four piers; on raised ones four leaning posts carry a thatched lookout. Its top lies 15 to 23 m over the floor, against 8 to 11 m for the hall. A banner hangs on each side, none on an abandoned hall, and a ruined hall has no tower. It is drawn at every distance, as one more box among the farthest. On seed 1983 all 21 towns of 4,000 people and more have one. Nobody climbs it and the bell has no sound yet.
 
 ### D-1435 · 2026-12-29 · holds · A kitchen behind the bar
 

@@ -19,7 +19,7 @@
  *        or `window`,
  *        EYES=name:x,y,up,x,y,up;… (more views, named in SHOTS), OUT (tools/out/kit),
  *        SUN=elevation,azimuth and RUN=seconds for every shot in place of its own,
- *        FLAG=blue, green or red (the settlement's banners),
+ *        FLAG=blue, green, red or linen (the settlement's banners; what its people fly),
  *        LIGHT=1 (each shot once more with the light a player carries, `kit-<shot>-light.png`;
  *        CARRIED=ahead,right,up m from the eye, tools/carried.ts), INN=1 (the stage town's inn from
  *        within, `innroom`),
@@ -31,7 +31,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { it } from 'vitest';
-import { BANNERS } from '../src/render/world/city/dyes';
+import { bannerOf, BANNERS } from '../src/render/world/city/dyes';
+import type { Style } from '../src/world/settlements/types';
 import { GROWN_RANGES } from '../src/render/world/city/kitCells';
 import { defaultPast, growSettlement } from '../src/world/settlements/grown';
 import { composeHouse } from '../src/world/settlements/grown/compose';
@@ -395,7 +396,9 @@ function siteShots(plan: GrownPlan, ground: (x: number, y: number) => number): t
   };
 }
 
-const FLAG = BANNERS[(process.env.FLAG ?? 'red') as keyof typeof BANNERS];
+/** The banners' color, or what a settlement of the pack flies by itself. */
+const flagOf = (pack: string, style: Style): string =>
+  process.env.FLAG ? BANNERS[process.env.FLAG as keyof typeof BANNERS] : bannerOf(style, pack);
 
 /** The stage town's inn from just inside its door, toward the hearth, at night. */
 function innRoom(h: GrownPlan['grown']['houses'][number]): Shot | null {
@@ -558,7 +561,14 @@ it('renders the kit', async () => {
     if (room) shots.innroom = room;
   }
   if (process.env.TOWN !== '0')
-    stage.layer.setPlan(0, stage.frame, town, site ? undefined : roll, undefined, FLAG);
+    stage.layer.setPlan(
+      0,
+      stage.frame,
+      town,
+      site ? undefined : roll,
+      undefined,
+      flagOf(site?.plan.grown.pack ?? PACK, town.style),
+    );
   if (process.env.BESIDE) {
     const other = readKit(process.env.BESIDE);
     if (other) stage.layer.setKit(other.kit, other.manifest);

@@ -591,6 +591,7 @@
       "door": "door-plank",
       "window": "window-shutter",
       "extras": ["sign", "lamp", "guild"],
+      "tower": 4000,
       "windows": 0.7,
       "lit": 0.7,
       "late": 0.4,
