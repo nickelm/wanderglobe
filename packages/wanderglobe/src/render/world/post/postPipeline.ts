@@ -37,6 +37,9 @@
  *    The shaders of the march are kept per source and resolution
  *    (`MARCH_SHADERS`): a source that is set again, such as a quality level
  *    chosen a second time, compiles nothing.
+ *
+ *    Before them, **occlusion** near the eye (occlusion.ts; only while its `range` is set and it is
+ *    not `idle`), at half the resolution: two small passes, which the final pass multiplies in.
  * 3. **Overlay** (only while `overlay` has a visible child): the overlay
  *    scene drawn with the same camera into its own target, cleared to
  *    transparent, so it accumulates premultiplied color and coverage.
@@ -140,6 +143,7 @@ import {
 import { Bloom, BLOOM_LEVELS, luma } from './bloom';
 import { gradeAt } from './grade';
 import type { GradeBand } from './grade';
+import { Occlusion } from './occlusion';
 import { SKY_DISTANCE, ViewRays } from './viewRays';
 
 export { SKY_DISTANCE };
@@ -345,6 +349,8 @@ export class PostPipeline {
    * black and toward white, so a night sky and unlit ground stay clean.
    */
   readonly grainAmount = uniform(0.016);
+  /** Occlusion near the eye (WP-2.258); its `range` is 0, and the stage off, until it is set. */
+  readonly occlusion: Occlusion;
   /** Stage switches. A stage that is off is left out of the frame. */
   bloom = true;
   /**
@@ -456,6 +462,7 @@ export class PostPipeline {
       samples: renderer.samples,
     });
     this.sceneTarget.texture.name = 'post scene';
+    this.occlusion = new Occlusion((pixel) => this.depthAt(pixel), this.rays, this.fullSize);
     this.sceneDistance = Fn(() => {
       const depth = this.depthAt(ivec2(screenCoordinate.xy) as IV2);
       const stretch = length(positionView).div(positionView.z.negate());
@@ -572,6 +579,10 @@ export class PostPipeline {
       }
 
       const pipelines = DrawingPipelines.of(renderer);
+      if (this.occlusion.on && this.drawOcclusion(camera)) {
+        stats.passes += Occlusion.passes;
+        stats.targets += Occlusion.passes;
+      }
       if (volumetric) {
         const before = pipelines?.skipped;
         this.drawVolumetrics();
@@ -633,6 +644,19 @@ export class PostPipeline {
     }
   }
 
+  /** On a cleared target, which darkens nothing where the shaders are not there yet. */
+  private drawOcclusion(camera: PerspectiveCamera): boolean {
+    const { renderer } = this;
+    renderer.getClearColor(this.clearColor);
+    const alpha = renderer.getClearAlpha();
+    renderer.setClearColor(0x000000, 0);
+    try {
+      return this.occlusion.render(renderer, camera);
+    } finally {
+      renderer.setClearColor(this.clearColor, alpha);
+    }
+  }
+
   private drawBloom(key: string): void {
     const { renderer, stats } = this;
     if (this.bloom) {
@@ -689,7 +713,7 @@ export class PostPipeline {
 
   /** The stage switches that select the final shader. */
   private variantKey(): string {
-    return `${this.bloom ? 'b' : '-'}${this.grading ? 'g' : '-'}${this.grain ? 'n' : '-'}${this.dither ? 'd' : '-'}${this.glow ? 'w' : ''}`;
+    return `${this.bloom ? 'b' : '-'}${this.grading ? 'g' : '-'}${this.grain ? 'n' : '-'}${this.dither ? 'd' : '-'}${this.glow ? 'w' : ''}${this.occlusion.on ? 'a' : ''}`;
   }
 
   /**
@@ -704,6 +728,7 @@ export class PostPipeline {
     this.lowRaw?.dispose();
     this.lowColor?.dispose();
     this.overlayTarget?.dispose();
+    this.occlusion.release();
     this.bloomChain?.release();
     this.glowChain?.release();
     this.directDrawn = true;
@@ -743,6 +768,7 @@ export class PostPipeline {
 
   dispose(): void {
     this.release();
+    this.occlusion.dispose();
     this.bloomChain?.dispose();
     this.glowChain?.dispose();
     for (const q of this.depthSelects.values()) disposeQuad(q);
@@ -761,6 +787,7 @@ export class PostPipeline {
     this.fullSize.value.set(width, height);
     this.sceneTarget.setSize(width, height);
     this.overlayTarget?.setSize(width, height);
+    this.occlusion.setSize(width, height);
     this.bloomChain?.setSize(width, height);
     this.glowChain?.setSize(width, height);
     this.resizeLow();
@@ -1240,10 +1267,18 @@ export class PostPipeline {
     mapping: ToneMapping,
     colorSpace: string,
   ): V4 {
-    const { bloom, grading, grain, dither, glow } = this;
+    const { bloom, grading, grain, dither, glow, occlusion } = this;
     return Fn(() => {
       const pixel = ivec2(screenCoordinate.xy).toVar();
       const color = fetch(this.sceneTarget.texture, pixel).rgb.toVar();
+      if (occlusion.on) {
+        const bright = luma(max(color, 0) as V3)
+          .mul(exposure)
+          .toVar();
+        color.mulAssign(
+          occlusion.left(pixel as IV2, this.depthAt(pixel as IV2).toVar() as F, bright as F),
+        );
+      }
       if (volumetric) {
         const v = this.airAt(pixel as IV2).toVar();
         color.assign(color.mul(v.a).add(v.rgb));

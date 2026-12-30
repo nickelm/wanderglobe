@@ -34,6 +34,8 @@ export interface AtmosphereGuiParams {
   /** Draw through the post-processing pipeline; off draws directly, without volumetrics or particles. */
   post: boolean;
   bloom: boolean;
+  /** Occlusion near the eye (WP-2.258), at the profile's range; a phone's profile has none. */
+  occlusion: boolean;
   /** Time-of-day color grade. */
   grade: boolean;
   grain: boolean;
@@ -96,6 +98,7 @@ export function readAtmosphere(
   return {
     post: scene.postEnabled && pipeline !== null,
     bloom: pipeline?.bloom ?? false,
+    occlusion: pipeline?.occlusion.on ?? false,
     grade: pipeline?.grading ?? false,
     grain: pipeline?.grain ?? false,
     autoQuality: true,
@@ -165,11 +168,16 @@ export function applyAtmosphere(
 ): boolean {
   const pipeline = scene.pipeline;
   const variant = () =>
-    `${scene.postEnabled}/${pipeline?.bloom}/${pipeline?.grading}/${scene.volumetrics.quality}`;
+    `${scene.postEnabled}/${pipeline?.bloom}/${pipeline?.occlusion.on}/${pipeline?.grading}/${scene.volumetrics.quality}`;
   const before = variant();
   scene.postEnabled = p.post;
   if (pipeline) {
     pipeline.bloom = p.bloom;
+    // Switched on where the profile has none, it reaches as far as on the ground.
+    if (p.occlusion !== pipeline.occlusion.on)
+      pipeline.occlusion.range = p.occlusion
+        ? scene.profile.budgets.occlusionRange || GROUND_PROFILE.budgets.occlusionRange
+        : 0;
     pipeline.grading = p.grade;
     pipeline.grain = p.grain;
   }
