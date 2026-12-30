@@ -11,7 +11,7 @@ import {
   PerspectiveCamera,
   Scene,
 } from 'three/webgpu';
-import { positionGeometry, vec3, vec4 } from 'three/tsl';
+import { positionGeometry, vec3, vec4, cameraNear } from 'three/tsl';
 import { StorageBufferAttribute } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { CubeGrid } from '../../src/core/cubeGrid';
@@ -119,6 +119,58 @@ describe.skipIf(!gpu)('DrawingPipelines', () => {
     expect(own()).toHaveLength(2);
     expect(gpu!.errors).toEqual([]);
     asked.stop();
+    head.dispose();
+  });
+
+  it('lets go of what was never drawn without a harm to the rest', async () => {
+    const head = await headlessRenderer(gpu!.device, 64, 64);
+    const pipelines = DrawingPipelines.on(head.renderer);
+    const scene = new Scene();
+    const camera = new PerspectiveCamera();
+    const lit = (name: string) => {
+      const material = new MeshBasicNodeMaterial({ name });
+      // The camera's uniforms are one group that all draws of a pass share.
+      material.colorNode = vec3(cameraNear.mul(10), 0, 0);
+      return material;
+    };
+    scene.add(cover(lit('stays')));
+    const draw = () => {
+      const before = pipelines.skipped;
+      pipelines.begin();
+      head.renderer.render(scene, camera);
+      return pipelines.skipped === before;
+    };
+    await untilWhole(draw, 20);
+    // Three that go before their shader is written, their pipeline made, or a frame drawn.
+    for (let i = 0; i < 3; i++) {
+      const goes = cover(lit(`goes ${i}`));
+      goes.material.colorNode = vec3(cameraNear.mul(10), i / 10, 0);
+      scene.add(goes);
+      expect(draw()).toBe(false);
+      for (let j = 0; j < i; j++) {
+        await wait(5);
+        draw();
+      }
+      scene.remove(goes);
+      goes.geometry.dispose();
+      (goes as unknown as { dispatchEvent(e: object): void }).dispatchEvent({ type: 'dispose' });
+      goes.material.dispose();
+      camera.near = 0.1 * (i + 1);
+      camera.updateProjectionMatrix();
+      draw();
+    }
+    await untilWhole(draw, 20);
+    expect((await head.readRgb())[0]).toBeGreaterThan(200);
+    // The last draw that shares them goes, and one of the same material comes: its shader is kept.
+    const [last] = scene.children as Mesh[];
+    scene.remove(last!);
+    last!.geometry.dispose();
+    (last as unknown as { dispatchEvent(e: object): void }).dispatchEvent({ type: 'dispose' });
+    draw();
+    scene.add(cover(last!.material as MeshBasicNodeMaterial));
+    expect(draw()).toBe(true);
+    expect((await head.readRgb())[0]).toBeGreaterThan(200);
+    expect(gpu!.errors).toEqual([]);
     head.dispose();
   });
 

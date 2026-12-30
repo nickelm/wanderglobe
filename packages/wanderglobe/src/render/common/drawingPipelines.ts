@@ -79,6 +79,14 @@ export class DrawingPipelines {
       const over = () => this.compiling.set(name, this.compiling.get(name)! - 1);
       Promise.all(list).then(over, over);
     };
+    // An object that goes before it was ever drawn has no part yet in the uniforms its pass shares.
+    // three counts one off all the same, and with the last of them frees what the others still read.
+    const { _bindings: bindings } = r;
+    const release = bindings.deleteForRender.bind(bindings);
+    bindings.deleteForRender = (object: Inner) => {
+      if (bindings.get(object).initialized === true) release(object);
+      else bindings.delete(object);
+    };
     // The draw asks for the same render object first of all: it is handed over, not looked up twice.
     const { _objects: objects } = r;
     const get = objects.get.bind(objects);
