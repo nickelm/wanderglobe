@@ -6,9 +6,10 @@
 import { spellName, tending } from '../../game/classes';
 import type { Care, LineStyleId, Spell, SpellId } from '../../game/classes';
 import { has } from '../../game/bars';
-import type { Deed, Having } from '../../game/bars';
-import { charmOffered, SPELL_COLORS, wanting, isStyle } from '../../game/combat';
+import type { Deed, Having, Whom } from '../../game/bars';
+import { charmOffered, charmSlotOf, SPELL_COLORS, wanting, isStyle } from '../../game/combat';
 import type { AbilityId, CharmSlot, Combat, Fighter, StyleSlot, Wanting } from '../../game/combat';
+import { roleOf } from '../../game/group';
 import type { Company } from '../../game/group';
 import {
   abilityLook,
@@ -38,6 +39,11 @@ const CHARM_NAMES: Readonly<Record<CharmSlot, string>> = {
   travel: 'Travel',
 };
 
+/** What is said where a key's person is not there. */
+const NOBODY: Readonly<Partial<Record<Whom, string>>> = {
+  chosen: 'No friend chosen',
+  tank: 'No tank in the group',
+};
 /** What the book calls what chooses for itself, whatever it would choose now. */
 const CHOOSES: Readonly<Partial<Record<Deed, string>>> = {
   'charm:curse': 'Any curse',
@@ -71,6 +77,8 @@ const PLAIN: AbilityLook = {
   title: '',
 };
 
+const isCurse = (s: Spell): boolean => charmSlotOf(s) === 'curse';
+
 /** The name of a spell or a style that one has no more. */
 const nameOf = (kind: string, id: string): string =>
   kind === 'spell' ? spellName(id as SpellId) : (lineStyle(id)?.name ?? id);
@@ -80,6 +88,8 @@ export class Deeds {
   group: Company | null = null;
   /** Who was chosen for the player's heals and cares: a member, or the player; null for none. */
   chosen: string | null = null;
+  /** Whose frame the mouse is over, null for none. */
+  under: () => string | null = () => null;
   /** Whether the player gives the strengthenings that are wanting, one after another. */
   giving = false;
   /** The weapon the player may change to, for who has two; null for who has not. */
@@ -198,12 +208,69 @@ export class Deeds {
     return this.me.spec.spells?.find((s) => s.id === id);
   }
 
-  /** Does what stands on a place, or says why not. */
-  act(deed: Deed): void {
+  /** For whom a key can do it: the ways to choose that make a difference, none but the usual for most. */
+  whoms(deed: Deed): Whom[] {
+    const [kind, what] = deed.split(':');
+    const friends: Whom[] = ['chosen', 'tank', 'weakest', 'under'];
+    if (kind === 'care') return ['usual', ...friends];
+    if (kind === 'style' || kind === 'slot' || deed === 'charm:curse') return ['usual', 'assist'];
+    if (kind === 'ability') return isStyle(what as AbilityId) ? ['usual', 'assist'] : ['usual'];
+    if (kind !== 'spell') return ['usual'];
+    const s = this.spellOf(what as SpellId);
+    if (!s) return ['usual'];
+    const does = s.does?.kind;
+    const one =
+      s.raises || (s.heals && s.heals.to !== 'group') || does === 'wake' || does === 'cure';
+    if (one || (does === 'strengthen' && !s.own))
+      return ['usual', ...friends, ...(s.raises || s.heals?.own ? [] : (['me'] as const))];
+    const harms = s.damage || s.shot || does === 'hold' || does === 'disease' || isCurse(s);
+    return harms && !s.own ? ['usual', 'assist'] : ['usual'];
+  }
+
+  /** Who that is now, null for nobody. */
+  private person(on: Whom, deed: Deed): string | null {
+    const { friends, me, picked, playerId } = this;
+    switch (on) {
+      case 'chosen':
+        return picked?.id ?? null;
+      case 'me':
+        return playerId;
+      case 'tank':
+        return friends.find((f) => roleOf(f) === 'tank')?.id ?? null;
+      case 'under':
+        return this.under();
+      default: {
+        // Whoever is hurt worst; for a care, never oneself.
+        const share = (f: Fighter) => f.health / f.full;
+        const all = deed.startsWith('care:') ? friends : [me, ...friends];
+        return all.filter((f) => !f.dead).sort((a, b) => share(a) - share(b))[0]?.id ?? null;
+      }
+    }
+  }
+
+  /** Does what a key was given to do, for whom it was meant. */
+  press(deed: Deed, on: Whom): void {
+    if (on === 'usual' || !this.whoms(deed).includes(on)) return this.act(deed);
+    if (on === 'assist') {
+      const { assist } = this.group ?? {};
+      const target = assist && assist !== this.me ? assist.target : null;
+      if (target === null) return this.host.refuse('The main assist has no target', deed);
+      this.combat.select(this.playerId, target);
+      return this.act(deed);
+    }
+    const who = this.person(on, deed);
+    // With the mouse over no frame it is as it always is.
+    if (who === null && on === 'under') return this.act(deed);
+    if (who === null) return this.host.refuse(NOBODY[on] ?? 'Nobody to help', deed);
+    this.act(deed, who);
+  }
+
+  /** Does what stands on a place, or says why not; to `who` in place of whom it would choose. */
+  act(deed: Deed, who: string | null = null): void {
     const { combat: c, playerId: id } = this;
     const [kind, what] = deed.split(':');
     const cast = (s: Spell | null | undefined) => {
-      if (s) c.cast(id, s.id, this.friendFor(s));
+      if (s) c.cast(id, s.id, who ?? this.friendFor(s));
     };
     if (!has(this.having, deed)) return this.host.refuse('You cannot do that now', deed);
     switch (kind) {
@@ -224,7 +291,7 @@ export class Deeds {
       case 'ability':
         return void c.use(id, what as AbilityId);
       case 'care': {
-        const friend = this.caredFor;
+        const friend = who ?? this.caredFor;
         if (friend !== null) c.care(id, what as Care, friend);
         else this.host.refuse('Nobody to care for', what);
         return;

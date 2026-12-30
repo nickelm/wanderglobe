@@ -4,8 +4,11 @@
  *
  * - **Keys** are held by physical code. A key typed into a field, or pressed with Ctrl, Alt or
  *   the platform key, triggers nothing (those are the shell's shortcuts).
- * - **Toggles.** Shift toggles run and walk (run by default, D-090); autorun toggles, and
- *   moving forward or back cancels it.
+ * - **Toggles.** Shift toggles run and walk (run by default, D-090) as it is let go, if no other key
+ *   went down with it; autorun toggles, and moving forward or back cancels it.
+ * - **Binds** (P-074). Keys that a player gave to something (`claims`) do that alone: they neither
+ *   move nor turn, and go to the intent as text. The key itself must go down last: who runs with W
+ *   and then holds Shift does not press Shift W. `capture` hands the next keys to a dialog instead.
  * - **The mouse.** A left or right press over the view takes the pointer lock and holds it while
  *   a button is down, so a drag never reaches the screen's edge; the lock goes when no button
  *   remains. Left drag orbits the camera, right drag is mouselook, both buttons move forward.
@@ -21,6 +24,7 @@
  */
 import { actionsFor, CONTEXT_ACTIONS, DEFAULT_BINDINGS } from './actions';
 import type { Action, Binding, Chord, InputContext } from './actions';
+import { comboOf, isHeld } from '../../game/bars';
 
 /** A press that moves less than this (px, summed) before its release is a click. */
 export const CLICK_SLOP = 4;
@@ -54,6 +58,8 @@ export interface Intent {
   clicks: { button: number; x: number; y: number }[];
   /** Actions pressed since the last sample (edges), live in the sampled context. */
   pressed: Set<Action>;
+  /** The binds pressed since the last sample, as `comboOf` writes them. */
+  binds: string[];
 }
 
 /** The events the manager reads; `KeyboardEvent` and `MouseEvent` satisfy them. */
@@ -62,6 +68,7 @@ export interface KeyLike {
   repeat?: boolean;
   ctrlKey?: boolean;
   altKey?: boolean;
+  shiftKey?: boolean;
   metaKey?: boolean;
   target?: unknown;
   preventDefault(): void;
@@ -119,6 +126,13 @@ const STEPS: ReadonlySet<Action> = new Set<Action>([
 export class InputManager {
   /** Bindings in force (the keybinding dialog replaces them, WP-2.25). */
   bindings: Readonly<Record<Action, readonly Binding[]>> = DEFAULT_BINDINGS;
+  /** Whether a player gave these keys to something. */
+  claims: (keys: string) => boolean = () => false;
+  /** Takes the next keys in place of the game, null for Escape; it ends itself by being taken off. */
+  capture: ((keys: string | null) => void) | null = null;
+  /** Whether Shift is down and nothing went down with it yet. */
+  private shiftAlone = false;
+  private binds: string[] = [];
   /** Run is the default state after loading (D-090). */
   run = true;
   /**
@@ -228,6 +242,7 @@ export class InputManager {
     const live = new Set(CONTEXT_ACTIONS[context]);
     const h = (a: Action) => live.has(a) && this.held.has(a);
     const bothButtons = this.buttons.has(0) && this.buttons.has(2);
+    const binds = live.has('targetNext') ? this.binds : [];
     const pressed = new Set([...this.pressedSince].filter((a) => live.has(a)));
     const moving = live.has('moveForward');
     const intent: Intent = {
@@ -252,17 +267,20 @@ export class InputManager {
       zoom: this.zoom,
       clicks: this.clicks,
       pressed,
+      binds,
     };
     this.orbit = { dx: 0, dy: 0 };
     this.look = { dx: 0, dy: 0 };
     this.zoom = 0;
     this.clicks = [];
     this.pressedSince.clear();
+    this.binds = [];
     return intent;
   }
 
   /** Lets go of every key and button, and of the pointer lock. */
   releaseAll(): void {
+    this.shiftAlone = false;
     this.held.clear();
     this.keys.clear();
     this.buttons.clear();
@@ -283,7 +301,7 @@ export class InputManager {
         if (![...this.keys.values()].some((l) => l.includes(a))) this.held.delete(a);
         continue;
       }
-      if (!this.held.has(a)) this.edge(a);
+      if (!this.held.has(a) && a !== 'toggleRun') this.edge(a);
       this.held.add(a);
     }
   }
@@ -299,6 +317,21 @@ export class InputManager {
 
   private keyDown(e: KeyLike): void {
     if (typing(e.target) || e.metaKey) return;
+    if (this.capture && !(isHeld(e.code) && e.code !== '')) {
+      e.preventDefault();
+      if (!e.repeat) this.capture(e.code === 'Escape' ? null : comboOf(e));
+      return;
+    }
+    const shift = e.code === 'ShiftLeft' || e.code === 'ShiftRight';
+    if (!e.repeat) this.shiftAlone = shift;
+    const keys = comboOf(e);
+    if (this.on && CONTEXT_ACTIONS[this.context].includes('targetNext') && this.claims(keys)) {
+      e.preventDefault();
+      if (e.repeat || this.keys.has(e.code)) return;
+      this.keys.set(e.code, []);
+      this.binds.push(keys);
+      return;
+    }
     // Alt alone would open the browser's menu as it is let go.
     if (this.on && (e.code === 'AltLeft' || e.code === 'AltRight')) e.preventDefault();
     const chord = e.altKey ? 'alt' : e.ctrlKey ? 'ctrl' : undefined;
@@ -333,6 +366,8 @@ export class InputManager {
     if (!actions) return;
     this.keys.delete(e.code);
     this.trigger(actions, false);
+    if (this.shiftAlone && actions.includes('toggleRun')) this.edge('toggleRun');
+    this.shiftAlone = false;
   }
 
   private mouseDown(e: MouseLike): void {

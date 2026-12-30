@@ -116,6 +116,7 @@ import { ARENA_LAYOUT, ProvingGround } from '../../game/proving';
 import { ChaseControls } from '../input/chaseControls';
 import type { CameraFollow } from '../input/chaseControls';
 import { InputManager } from '../input/inputManager';
+import { readLayout } from '../input/keyNames';
 import { PlayerLight } from '../playerLight';
 import { hasTouch } from '../touchControls';
 import { PROVING_RIG, ProvingCameras } from './cameras';
@@ -501,6 +502,8 @@ async function start(): Promise<void> {
   friendLabel.textContent = 'Group';
   friendRow.appendChild(friendLabel);
   const befriend = (of: ClassId | null) => foes.befriend(PLAYER, of);
+  fight.hud.bars.listen(input, { KeyR: 'reset', 'Ctrl+KeyS': 'save' });
+  void readLayout();
   fight.hud.deeds.group = foes.companyOf(PLAYER);
   for (const id of CLASS_IDS)
     friendRow.append(
@@ -716,7 +719,7 @@ async function start(): Promise<void> {
   );
   panel.addRow(saveRow);
   window.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
+    if (!e.defaultPrevented && (e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
       e.preventDefault();
       if (!e.repeat) askSave();
     }
@@ -750,6 +753,8 @@ async function start(): Promise<void> {
   friends.forEach(befriend);
   if (query.has('night')) setNight(query.get('night') !== '0');
   window.addEventListener('keydown', (e) => {
+    // A key that a player gave to something does no more than that.
+    if (e.defaultPrevented) return;
     if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) reset();
   });
   /** The free camera's line (speed, place, collision) and the toggles' notices. */
@@ -856,7 +861,7 @@ async function start(): Promise<void> {
         const p = ground.local(c.spot);
         copyPlace(p.x, p.y, c.heading, now);
       }
-      fight.frame(dt, player, intent.pressed, s.picks);
+      fight.frame(dt, player, intent.pressed, s.picks, intent.binds);
     } else {
       // The character stands where the free camera left it.
       c.input.forward = c.input.sidestep = c.input.turn = 0;
