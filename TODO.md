@@ -427,6 +427,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1468: `claude/quirky-noether-jmjqxs`, spare, 2026-12-29.
 - D-1475 to D-1482, WP-3.17: `claude/quirky-noether-jmjqxs`, the explorer's path, a richer history, small remains, 2026-12-30.
 - WP-2.256, WP-2.257, D-1470 to D-1474: `ccr-53dac411-bt2g4y`, spares for what follows the longhouse villages, 2026-12-30.
+- WP-2.259, WP-2.260, D-1483 to D-1486: `claude/dazzling-bohr-upjos0`, keys a player gives to things, frames that move and a layout as text (P-074), 2026-12-30.
 
 ## Known Gaps
 
