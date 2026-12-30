@@ -6747,8 +6747,14 @@ it('renders preview views', { timeout }, async () => {
       ['forest floor', scene.forestFloor.stats],
     ] as const) {
       if (!gc.instances) continue;
+      const layer = name === 'forest floor' ? scene.forestFloor : scene.groundCover;
+      let bytes = 0;
+      for (const m of layer.group.children)
+        bytes +=
+          ((m.userData.buffer as { array: Float32Array } | undefined)?.array ?? []).length * 4;
       console.log(
-        `  ${name}: ${gc.chunks} chunks, ${gc.instances} items in ${gc.draws} draws, ${(gc.triangles / 1e6).toFixed(3)} M triangles`,
+        `  ${name}: ${gc.chunks} chunks, ${gc.instances} items in ${gc.draws} draws, ${(gc.triangles / 1e6).toFixed(3)} M triangles, ` +
+          `items' buffers ${(bytes / 2 ** 20).toFixed(1)} MiB, the last fill ${gc.fillMs.toFixed(1)} ms`,
       );
     }
     if (scene.forestFloor.stats.instances) {

@@ -1316,7 +1316,7 @@ export class GroundCoverLayer {
             const y = c.origin.y - eye.y + runs[w + 1]! + runs[w + 4]! * ex;
             const z = c.origin.z - eye.z + runs[w + 2]! + runs[w + 5]! * ex;
             const r = runs[w + 6]! + runs[w + 7]! * ex + 0.01;
-            const dist = Math.hypot(x, y, z);
+            const dist = Math.sqrt(x * x + y * y + z * z);
             if (dist - r > range || dist + r < from) continue;
             const last = Math.min(items, (k + 1) * RUN);
             if (of.at(-1) === k * RUN) of[of.length - 1] = last;
@@ -1379,7 +1379,8 @@ export class GroundCoverLayer {
             rp[k] = px;
             rp[k + 1] = py;
             rp[k + 2] = pz;
-            rp[k + 3] = Math.hypot(data[o + 3]!, data[o + 4]!, data[o + 5]!);
+            // The raw height (m), by a plain root: `hypot` is several times slower.
+            rp[k + 3] = Math.sqrt(data[o + 3]! ** 2 + data[o + 4]! ** 2 + data[o + 5]! ** 2);
             ru[k] = ux;
             ru[k + 1] = uy;
             ru[k + 2] = uz;
