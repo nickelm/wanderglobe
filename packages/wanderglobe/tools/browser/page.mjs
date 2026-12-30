@@ -46,7 +46,10 @@ export async function importWorld(page, app, prefix) {
         });
       // DB_NAME and DB_VERSION of src/world/worldStore.ts, with the stores the app opens: the
       // world cache and the game's saves (Nornir's SAVE_STORE, which its WorldStore names).
-      const open = indexedDB.open('wanderglobe-worlds', 2);
+      // An earlier visit of the app may have left a later version, with a store added.
+      const NAME = 'wanderglobe-worlds';
+      const there = (await indexedDB.databases()).find((d) => d.name === NAME);
+      const open = indexedDB.open(NAME, Math.max(2, there?.version ?? 0));
       open.onupgradeneeded = () => {
         const db = open.result;
         if (!db.objectStoreNames.contains('worlds'))

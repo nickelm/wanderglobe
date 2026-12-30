@@ -36,11 +36,41 @@ export function countShader(code: string): ShaderCount {
   };
 }
 
+/**
+ * Says which calls of a device, its queue and all they make held the main thread for over `ms`: a
+ * driver that is compiling may keep any of them waiting.
+ */
+function sayHeld(of: object, ms = 500, seen = new Set<object>()): void {
+  const proto = Object.getPrototypeOf(of) as Record<string, unknown> & object;
+  if (seen.has(proto) || proto === Object.prototype || of instanceof Promise) return;
+  if (!of.constructor.name.startsWith('GPU')) return;
+  seen.add(proto);
+  for (const name of Object.getOwnPropertyNames(proto)) {
+    const { value, writable } = Object.getOwnPropertyDescriptor(proto, name)!;
+    if (name === 'constructor' || typeof value !== 'function' || !writable) continue;
+    const call = value as (...args: unknown[]) => unknown;
+    proto[name] = function (this: object, ...args: unknown[]) {
+      const t = performance.now();
+      const out = call.apply(this, args);
+      const took = performance.now() - t;
+      if (took > ms)
+        console.log(
+          `${of.constructor.name}.${name} held the main thread for ${took.toFixed(0)} ms`,
+        );
+      if (out !== null && typeof out === 'object') sayHeld(out, ms, seen);
+      return out;
+    };
+  }
+}
+
 /** Follows `device` from now on; `rows` in the order asked for. */
 export function logPipelines(device: GPUDevice, dir?: string): PipelineRow[] {
   const rows: PipelineRow[] = [];
   const texts = new WeakMap<GPUShaderModule, ShaderCount>();
   if (dir) mkdirSync(dir, { recursive: true });
+  const seen = new Set<object>();
+  sayHeld(device, 500, seen);
+  sayHeld(device.queue, 500, seen);
   const shader = device.createShaderModule.bind(device);
   device.createShaderModule = (d) => {
     const made = shader(d);
