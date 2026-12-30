@@ -404,7 +404,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-3.11, P-075, D-1415 to D-1420: `claude/quirky-noether-jmjqxs`, the races that live in the three realms, 2026-12-29.
 - P-076, D-1421 to D-1424: `claude/quirky-noether-jmjqxs`, any race and any class in any realm, 2026-12-29.
 - WP-2.231 to WP-2.233, D-1425 to D-1430: `claude/vigilant-bohr-26kl2c`, forest floors, night light in the woods, titles of areas, 2026-12-29.
-- WP-2.238, WP-2.239, P-077, D-1432 to D-1440: `ccr-53dac411-bt2g4y`, bridges in villages, flags by realm and palms, pile villages and lake jetties, temples (P-077), 2026-12-29.
+- WP-2.238, WP-2.239, P-077, D-1432 to D-1437, D-1439, D-1440: `ccr-53dac411-bt2g4y`, bridges in villages, flags by realm and palms, pile villages and lake jetties, temples (P-077), 2026-12-29.
 - WP-2.250 to WP-2.253: `ccr-53dac411-bt2g4y`, longhouses for the Norse villages, guild hall towers, kitchens, streets on uneven ground, 2026-12-29.
 - WP-2.240 to WP-2.244, D-1441 to D-1448: `claude/dazzling-bohr-upjos0`, the fight at full speed, the creator, the shaman, the firbolg, 2026-12-29.
 - WP-2.245 to WP-2.249, P-078, D-1449 to D-1456: `claude/vigilant-bohr-26kl2c`, rolling fields, the camera and the houses, hedges, trees (P-078), 2026-12-29.
@@ -412,7 +412,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 ## Known Gaps
 
-- [ ] **WP-2.210 on the G14** (signed off 2026-12-28, the switch off): `?earthen&seed=3`, the frame time in Kel's market and lanes with and without the switch. Then `EARTHEN_BY_DEFAULT` goes on with Niklas's word, and a package fills a city's open ground (D-1357).
+- [ ] **WP-2.210 on the G14** (signed off 2026-12-28; on by default since 2026-12-29, D-1438): `?seed=3`, the frame time in Kel's market and lanes, with and without `&earthen=0`. A package then fills a city's open ground (D-1357).
 - [ ] **Niklas's G14 test of 2026-12-28/29** (generator 45; seeds 2024, 1983, 4 and 3). Works well: paths and ground cover, rivers in the lowland, villages ("absolutely gorgeous"), stairs, collision and the guild hall's inside, mesa country ("something to keep"), Kel's market. 28 to 30 fps in forest, later 40 and more; 60 and more at a mesa. To do, by who owns it:
   - **The wait.** A new world took 294.2 s, 69% of it on the main thread between the phases: named peaks 69.1 s (122 peaks, one after another), settlements ashore 53.0, water plan 44.0, terraces 26.8, roads 53.7. After "Walk here" the ground needed 3.5 minutes to settle ("like walking through jelly"); at Stukost 59 s of cover, then about 2.5 minutes. The console: the ground not ready after 12 s, the paths not laid in 20 s, the summit's check 17.5 s beside them, a lift of 17.5 m (`?seed=2024&goto=body:10.675260,14.551200,0.0,872.98`).
   - **The ground shivers** along paths, road cuts and village pads as the view moves or turns, in the vertices and not the paint (D-574's morph, deferred 2026-12-14; now asked for).
