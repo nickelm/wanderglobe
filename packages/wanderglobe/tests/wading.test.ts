@@ -6,6 +6,8 @@ import { Vec3d } from '../src/core/vec3d';
 import { EntityLayer } from '../src/render/world/entities';
 import type { WaterPlace } from '../src/render/world/water/surface/waveLift';
 import { SheetReader } from '../src/render/world/water/surface/waveLift';
+import { ringStrength, WADE_RINGS, WadeRings } from '../src/render/world/water/surface/wadeRings';
+import { PlanetLighting } from '../src/render/world/lighting/planetLighting';
 import { shownUnder, Wading, WADING } from '../src/render/world/water/surface/wading';
 import { SAMPLE_RADIUS, samplePoint } from './helpers/channels';
 import { at, buildOnCoast } from './waterSheets';
@@ -85,6 +87,34 @@ describe('a figure in the water', () => {
     expect(knee[0]).toBeLessThan(knee[1]);
     expect(knee[1]).toBeGreaterThan(0.6);
     expect(shownUnder(1.4, 1, 0.5)[1]).toBeGreaterThan(chest[1]);
+    // A meter down, in the sea as in a stream, half the green light is left and a little more.
+    for (const salt of [0, 1]) {
+      expect(shownUnder(1, salt, 0.5)[1]).toBeGreaterThan(0.48);
+      expect(shownUnder(1, salt, 0.5)[1]).toBeLessThan(0.62);
+    }
+  });
+
+  it('has rings round it: more while it moves, none from afar or in rough water', () => {
+    expect(ringStrength(5, 0, 0)).toBeCloseTo(WADE_RINGS.still, 9);
+    expect(ringStrength(5, 1.5, 0)).toBe(1);
+    expect(ringStrength(45, 1.5, 0)).toBe(0);
+    expect(ringStrength(5, 1.5, 1.2)).toBe(0);
+    const rings = new WadeRings(new PlanetLighting(R));
+    const feet = new Vec3d(0, 0, R);
+    const key = {};
+    const frame = (inWater: boolean) => {
+      rings.begin();
+      if (inWater) rings.place(key, { feet, up }, { radius: R + 1, lift: 0 }, eye, 3, 1 / 60);
+      rings.end();
+      return rings.group.children[0]!;
+    };
+    expect(frame(true).visible).toBe(true);
+    // On the water, not at the feet.
+    expect(rings.group.children[0]!.position.z).toBeCloseTo(-2, 0);
+    expect(frame(false).visible).toBe(false);
+    expect(frame(true).visible).toBe(true);
+    expect(rings.group.children).toHaveLength(1);
+    rings.dispose();
   });
 });
 
