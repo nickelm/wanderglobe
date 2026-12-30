@@ -45,9 +45,10 @@ import {
   NETWORK,
   pathLink,
   planLink,
+  isCartWay,
   wantsDrawnGround,
 } from '../src/world/networks/link';
-import type { LinkTask } from '../src/world/networks/link';
+import type { AlignedLink, LinkTask } from '../src/world/networks/link';
 import { ORGANIC_SWITCHES } from '../src/world/networks/organicRoads';
 import { taskRivers } from '../src/world/networks/riverCrossings';
 import { linkSides, softHeight } from '../src/world/networks/sides';
@@ -96,7 +97,7 @@ export interface WalkabilityWorld {
   /** The world opened with a whole record of it, as the app has it: its roads' ground and its terraces. */
   whole(al: Alignments): Promise<WalkedWorld>;
   /** Lays footpaths, trails or tracks alone, on this thread, as the app's workers do. */
-  lay(tasks: readonly LinkTask[]): Promise<Alignments>;
+  lay(tasks: readonly LinkTask[], onLink?: (link: AlignedLink) => void): Promise<Alignments>;
   /** The world without roads, paths and terraces: its channels and dams alone. */
   bare(): WalkedWorld;
 }
@@ -273,7 +274,10 @@ export async function walkabilityWorld(
     alignments: null,
     edits: terrainEditsFor({ radius: R, channels: index, operators: dams }),
   });
-  const lay = (tasks: readonly LinkTask[]): Promise<Alignments> => {
+  const lay = (
+    tasks: readonly LinkTask[],
+    onLink?: (link: AlignedLink) => void,
+  ): Promise<Alignments> => {
     const field = groundField(params.seed, R);
     return buildAlignments({
       tasks: tasks.map((t, id) => ({ ...t, id })),
@@ -282,12 +286,13 @@ export async function walkabilityWorld(
       synthesize: async (keys) =>
         (await tiles(keys)).map((t) => ({ height: t.height, cover: groundCover(t.material) })),
       rivers: (keys) => taskRivers(index, keys, R),
+      onLink,
       run: async (task, got, rivers) => {
         const { height, cover } = tileHeightSampler(new Map(got));
         const rest = { rivers: rivers ?? undefined, field, seed: params.seed };
         const plan = planLink(task, { height, cover, ...rest }, R);
         // As `PathLayer` does.
-        if (task.network === NETWORK.Track && wantsDrawnGround(plan)) {
+        if (isCartWay(task.network) && wantsDrawnGround(plan)) {
           const keys = taskTiles(task, R, PROFILE_GROUND_LEVEL);
           const fine = new Map(
             (await tiles(keys, false)).map((t) => [tileKeyString(t.key), drawnTileOf(t)]),

@@ -31,7 +31,7 @@ const lay = (site: MarkSite, ground = open) => {
 
 describe("the history's marks (P-079)", () => {
   const record = simulateHistory(snapshot);
-  const marks = marksOf(record);
+  const marks = marksOf(record, snapshot);
 
   it('are every ruin and mound of the record but its great works, as plain data', () => {
     const works = new Set(record.works.map((w) => w.trace));
@@ -40,6 +40,24 @@ describe("the history's marks (P-079)", () => {
     );
     expect(marks.map((m) => m.id)).toEqual(want.map((t) => t.id));
     expect(structuredClone(marks)).toEqual(marks);
+  });
+
+  it('are sooty where the town ended in fire, mossy where it is damp, and of its own stone', () => {
+    const ruins = marks.filter((m) => m.edit.call === 'addRuin');
+    const of = (m: Mark) => record.traces[m.id];
+    const burned = ruins.filter((m) => m.look.soot > 0);
+    // Those the record says burned down, were sacked or fell with their hall.
+    expect(burned.length).toBeGreaterThan(30);
+    expect(burned.length).toBeLessThan(0.2 * ruins.length);
+    for (const m of ruins.filter((x) => record.events[of(x).cause].kind === 'settlement-sacked'))
+      expect(m.look.soot, m.name).toBeGreaterThan(0.5);
+    const damp = (m: Mark) => snapshot.regions.moisture[of(m).region];
+    for (const m of ruins) {
+      if (damp(m) < 0.2) expect(m.look.moss, m.name).toBe(0);
+      if (damp(m) > 0.6) expect(m.look.moss, m.name).toBeGreaterThan(0.3);
+      expect(m.look.color).toMatch(/^#[0-9A-F]{6}$/);
+    }
+    expect(new Set(ruins.map((m) => m.look.color)).size).toBeGreaterThan(3);
   });
 
   it('have seats of their own where the history put several at one place', () => {

@@ -8900,3 +8900,35 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 ### D-1460 · 2026-12-29 · holds · A ruin is the same whichever way the player came
 
 **Decision** (WP-3.8a, P-079). A trace reads the ground without settlements' and other traces' earthworks, and takes only ground nearer to its own seat than to any other trace's. Traces recorded within 300 m of each other are first spread on a circle of 900 m round their place. No trace then depends on one laid before it.
+
+### D-1461 · 2026-12-30 · holds · An old road is laid like a track, by a queue of its own
+
+**Decision** (WP-3.8b, P-079). The engine's track router finds the line, in pieces of about 8 km cut along a coarse way over the global grid. A second `PathLayer` lays the pieces nearest to the player first, as the footpaths and tracks are laid (P-058), and the view takes them under the same cover. A piece depends on its two anchors and the ground alone, so a road is the same whichever way the player came. An old road is no link of the world graph: nobody plans a journey by it, no stored record holds it, and the map does not show it. What a player finds stays a find.
+
+### D-1462 · 2026-12-30 · holds · An old road ends at the ruin's gate
+
+**Decision** (WP-3.8b, P-079). Where a ruin stands is known only once it is laid (D-1458). The piece that leads to one therefore waits for the ruin, which goes ahead of the others in the sites' queue, and ends at the gate nearest to where the road comes from. At a settlement of today a road ends at the settlement's edge.
+
+### D-1463 · 2026-12-30 · holds · Neglect thins an old road and never breaks it
+
+**Decision** (WP-3.8b, P-079). A road was kept or lost a stretch of about 220 m at a time, by the state of its trace: all of a standing road's stretches were kept, nine tenths of a weathered one's and a third of a buried one's. A lost stretch keeps a faint strip of short grass, and a stone at its edge about every 70 m. A real road would vanish under the plow, but then nobody could follow it by eye, which is what the package is for. The stones move no earth, so an old road costs the edit stack nothing.
+
+### D-1464 · 2026-12-30 · holds · An old road crosses a river at a ford
+
+**Decision** (WP-3.8b). The bridges of an old road are gone: the line fords every river it meets, and no footbridge of today serves it. Broken bridges would be a kit of their own and wait for a package that asks for them.
+
+### D-1465 · 2026-12-30 · holds · A ruin's stones show its rock, its climate and its end
+
+**Question.** Niklas: "The ruins look cool but more like gray boxes with no shading (ambient occlusion?) or textures. They should likely be scorched by fire or mossy."
+
+**Decision** (WP-3.8b). The wall models take the kit's masonry; they had bare colors, which carry no texture. A site may tell the engine how its stones look (`SiteLook`: a color, moss and soot, each 0 to 1), and Nornir fills it from the record: the color from the stone the town was built in, the moss from the district's moisture and the state of the ruin, the soot from an end by fire, sack or the fall of a hall, fading over 2,000 years. Every wall darkens toward its own foot.
+
+**Rationale.** Soot on every ruin would look good and say nothing. Read from the record, a black wall means that this town burned, and the chronicle can say when (pillar 1). It is rare so far, 61 of 1,035 ruins, because few towns of the history end by violence; P-080 proposes to change that. Occlusion between houses and on the ground touches every town and the frame's budget, so it is a proposal of its own (P-081).
+
+### D-1466 · 2026-12-30 · holds · Small remains, villas, tall ruins, aqueducts and burned towns
+
+**Decision** (Niklas, 2026-12-30: "I approve your three recommendations"; P-080). The land shows its three thousand years on every walk: small remains every 1 to 2 km where people farmed for long, drawn near the player from the history's counts of people; villas in belts round the capitals of fallen empires; aqueducts to large towns. More towns end in war, about one ruin in six, which changes every history, seed 1983's included. WP-3.12 to WP-3.14 come before levels 1 to 50 over the homelands. On the same day Niklas asked for tall ruins of churches and guild halls, which join WP-3.13.
+
+### D-1467 · 2026-12-30 · holds · Screen-space occlusion near the eye
+
+**Decision** (Niklas, 2026-12-30, the same approval; P-081). Occlusion within about 150 m is found in screen space at half resolution, for at most 1 ms a frame on the G14, with a switch to leave it out (WP-2.258, world track). It ends the style guide's rule that there is none, once it is built. Shade planned with the town follows only if lanes still look too bright.

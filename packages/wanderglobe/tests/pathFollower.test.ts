@@ -286,3 +286,74 @@ describe('what is laid meanwhile', () => {
     expect(s.dashes.at(-1)).toBe(0);
   });
 });
+
+describe('the old ways of a host (WP-3.8b)', () => {
+  /** A stage with old ways, laid where `laid` says. */
+  const withOld = (laid: boolean) => {
+    const st = stage({ laid: true });
+    const old = { laid, edge: Infinity, done: (_: boolean) => undefined as void, disposed: 0 };
+    const part = { count: 3 } as Alignments;
+    const paths = {
+      near: () => (old.laid ? null : new Promise<boolean>((done) => (old.done = done))),
+      take: () => part,
+      edge: () => old.edge,
+      dispose: () => void old.disposed++,
+    };
+    const lines = vi.fn(() => [{ points: new Float64Array(0), left: new Float32Array(0) }]);
+    const add = vi.spyOn(st.view, 'addWalks');
+    st.f.setOldWays({ paths: paths as unknown as PathLayer, lines });
+    return { ...st, old, part, lines, add };
+  };
+
+  it('come under the paths’ cover, in the same takeover', async () => {
+    const { s, f, old, part, lines, add, stand } = withOld(false);
+    await f.ready;
+    stand(0);
+    expect(f.covered).toBe(true);
+    expect(s.takes).toHaveLength(0);
+    old.done(true);
+    await new Promise((r) => setTimeout(r));
+    stand(0);
+    expect(s.takes).toHaveLength(1);
+    expect(lines).toHaveBeenCalledWith(part);
+    expect(add.mock.calls[0]![2]).toHaveLength(1);
+  });
+
+  it('come at their own edge too', () => {
+    const { s, old, stand } = withOld(true);
+    stand(0);
+    s.now += 10_000;
+    stand(1);
+    expect(s.takes).toHaveLength(1);
+    old.edge = 4 * KM;
+    for (let i = 0; i < 8; i++) stand(300);
+    expect(s.takes).toHaveLength(2);
+  });
+
+  it('bring no cover to a walk they come in the middle of before they are laid', async () => {
+    const { s, f, old, paths, lines, stand } = withOld(false);
+    f.setOldWays(null);
+    stand(0);
+    for (let i = 0; i < 6; i++) stand(0);
+    s.lines.length = 0;
+    old.edge = 0;
+    const way = { near: () => new Promise<boolean>((done) => (old.done = done)) };
+    f.setOldWays({
+      paths: { ...paths, take: () => null, dispose: () => undefined, edge: () => old.edge, ...way } as unknown as PathLayer, // prettier-ignore
+      lines,
+    });
+    for (let x = 0; x < 1500; x += 100) stand(x);
+    expect(s.lines).toEqual([]);
+    old.done(true);
+    way.near = () => Promise.resolve(true);
+    await new Promise((r) => setTimeout(r));
+    stand(1500);
+    expect(s.lines).toEqual(['Laying the paths…']);
+  });
+
+  it('end with their world, and where others take their place', () => {
+    const { f, old } = withOld(true);
+    f.setOldWays(null);
+    expect(old.disposed).toBe(1);
+  });
+});

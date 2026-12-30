@@ -35,6 +35,15 @@ export interface SiteStone {
   what: string;
 }
 
+/** What its stones are and what the years have done to them. */
+export interface SiteLook {
+  /** The stone's color, `#rrggbb`; the kit's gray where the host names none. */
+  color?: string;
+  /** How much moss there is on them, and how much soot of a fire, 0 to 1. */
+  moss?: number;
+  soot?: number;
+}
+
 /** The ground a site is laid on. */
 export interface SiteGround {
   /** The planet's radius (m). */
@@ -62,6 +71,7 @@ export interface LaidSite {
   /** Numbered operators of the kind `site` (`ref` the site's own number). */
   operators: readonly EditOperator[];
   stones: readonly SiteStone[];
+  look?: SiteLook;
 }
 
 /** A place of the host's. */
