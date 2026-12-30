@@ -4,7 +4,7 @@
  * uses; the build and the face are worked into the bind pose; rigid parts are bound whole to one
  * palette entry. Plain arrays: it runs in the worker, and in a tool or a test as it is.
  */
-import { deformFace } from '../../game/character/face';
+import { deformFace, fitToHead } from '../../game/character/face';
 import type { LibraryMesh, MeshLibrary } from './library';
 import { STRING_MIDDLE } from './bow';
 import { SWING_ENTRIES, swingShare } from './cloak';
@@ -137,13 +137,11 @@ export function buildLevel(plan: MeshPlan, library: MeshLibrary, level: number):
       if (seen(piece, mesh, t))
         for (let k = t * 3; k < t * 3 + 3; k++) out.index[at++] = base + map[mesh.index[k]];
     // What is in a hand lies about the origin, which is no place on a head.
-    if (!piece.rigid)
-      deformFace(
-        out.position.subarray(base * 3, (base + count) * 3),
-        normal.subarray(base * 3, (base + count) * 3),
-        plan.frame,
-        plan.face,
-      );
+    if (!piece.rigid) {
+      const own = [out.position, normal].map((a) => a.subarray(base * 3, (base + count) * 3));
+      if (piece.fit) fitToHead(own[0], own[1], plan.frame, piece.fit);
+      deformFace(own[0], own[1], plan.frame, plan.face);
+    }
     base += count;
   });
   for (let v = 0; v < vertices; v++) {

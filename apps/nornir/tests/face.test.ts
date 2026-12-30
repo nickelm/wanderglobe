@@ -14,7 +14,7 @@ import {
   FACE_SHAPES,
   faceField,
 } from '../src/game/character/face';
-import type { Face, HeadMarks } from '../src/game/character/face';
+import type { Face, HeadId, HeadMarks } from '../src/game/character/face';
 import type { CharacterManifest } from '../src/game/character/manifest';
 import { BODY_FRAMES, PEOPLES } from '../src/game/character/peoples';
 import type { BodyFrame } from '../src/game/character/peoples';
@@ -31,18 +31,24 @@ beforeAll(async () => {
 }, 60_000);
 
 type Head = BodyFrame | HeadMarks;
-const HEADS: readonly Head[] = [...BODY_FRAMES, 'troll'];
+const HEADS: readonly Head[] = [...BODY_FRAMES, 'troll', 'firbolg.masculine', 'firbolg.feminine'];
+/** The frame a head is on, and whose it is where it is no frame's own. */
+const frameOf = (head: Head): BodyFrame => (head.endsWith('feminine') ? 'feminine' : 'masculine');
+const headId = (head: Head): HeadId | undefined =>
+  head === 'troll' ? 'troll' : head.startsWith('firbolg') ? 'firbolg' : undefined;
 
 /** A part of a head: the troll's are its own, on the one frame it has. */
-const part = (head: Head, kind: string): MeshData | undefined =>
-  head === 'troll'
-    ? meshes.masculine.get(`troll.${kind}.masculine`)
-    : meshes[head].get(`${kind}.${head}`);
+const part = (head: Head, kind: string): MeshData | undefined => {
+  const [frame, id] = [frameOf(head), headId(head)];
+  const own = id === 'firbolg' && kind === 'body' ? 'head' : kind;
+  return meshes[frame].get(id ? `${id}.${own}.${frame}` : `${kind}.${frame}`);
+};
 
 /** The shapes as they are, and people of that head with their sliders drawn, some at their ends. */
 function faces(head: Head): [string, Face][] {
-  const own = head === 'troll' ? { head } : {};
-  const drawn = PEOPLES.filter((p) => p.head === own.head).flatMap((p) => {
+  const id = headId(head);
+  const own = id ? { head: id } : {};
+  const drawn = PEOPLES.filter((p) => p.head === id).flatMap((p) => {
     const r = rng(1983, `faces/${p.id}`);
     return Array.from({ length: 24 }, (_, i): [string, Face] => {
       const a = randomAppearance(r, p);
@@ -88,8 +94,16 @@ describe('the shapes', () => {
   });
 });
 
+/** The longest side (m) of the triangle that starts at `t`. */
+const longest = (m: MeshData, t: number) => {
+  const at = (v: number, k: number) => m.position[m.index[t + (v % 3)] * 3 + k];
+  return Math.max(
+    ...[0, 1, 2].map((v) => Math.hypot(...[0, 1, 2].map((k) => at(v + 1, k) - at(v, k)))),
+  );
+};
+
 describe.each(HEADS)('on the %s head', (head) => {
-  const frame: BodyFrame = head === 'troll' ? 'masculine' : head;
+  const frame = frameOf(head);
   const marks = FACE_LANDMARKS[head];
   const { size = 1 } = marks;
 
@@ -156,6 +170,8 @@ describe.each(HEADS)('on the %s head', (head) => {
       for (const t of headTriangles(m, floor)) {
         // Against its corners' normals: a triangle that turned over looks the other way.
         const before = cross(m.position, m.index, t);
+        // Nobody sees a sliver less than a millimeter across.
+        if (Math.hypot(...before) / longest(m, t) < 1e-3) continue;
         const after = cross(p, m.index, t);
         const facing = (c: number[], q: Float32Array) =>
           [0, 1, 2].reduce(

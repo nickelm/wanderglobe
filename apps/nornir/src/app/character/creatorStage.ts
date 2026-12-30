@@ -26,7 +26,7 @@ import {
 import type { Node } from 'three/webgpu';
 import { color, float, mix, positionLocal, screenUV, smoothstep, vec2 } from 'three/tsl';
 import { isOnWebGpuBackend, probeWebGpu, requestRendererDevice } from '@nickelm/wanderglobe/render';
-import { FACE_LANDMARKS } from '../../game/character/face';
+import { marksOf } from '../../game/character/face';
 import { peopleById } from '../../game/character/peoples';
 import type { PlayerCharacter } from '../../game/character/player';
 import { setDrawn, unequip } from '../../game/items';
@@ -480,7 +480,7 @@ export class CreatorStage {
       // The middle of the face as the head carries it now: a troll's lies under its brow.
       const { rig, palette } = figure!.animator;
       const { frame } = figure!.appearance.body;
-      const marks = FACE_LANDMARKS[peopleById(figure!.appearance.people)?.head ?? frame];
+      const marks = marksOf(frame, peopleById(figure!.appearance.people)?.head);
       const tall = marks.forehead[1] - marks.chin[1];
       const [y, z] = [marks.chin[1] + T.face.at * tall, marks.chin[2]];
       const m = rig.role.head * 16;

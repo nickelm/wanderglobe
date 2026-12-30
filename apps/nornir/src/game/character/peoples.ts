@@ -9,7 +9,7 @@
  * told by its proportions, never by a skin color.
  */
 
-import type { Face, HeadMarks } from './face';
+import type { Face, HeadId } from './face';
 
 /** The bone roles a proportion or a posture names; the rig's table maps them to its bones. */
 export const BONE_ROLES = [
@@ -51,7 +51,8 @@ export interface Range {
 }
 
 /** The kinds of part a head and a body are drawn from. */
-export type LookKind = 'body' | 'eyes' | 'brows' | 'hair' | 'facialHair';
+/** `head` is the body's own: its face, its ears and its scalp. */
+export type LookKind = 'body' | 'head' | 'eyes' | 'brows' | 'hair' | 'facialHair';
 
 /** A part of the people's own, beside the body, the hair and the armor: a skinned mesh. */
 export interface ExtraPart {
@@ -95,6 +96,11 @@ export interface People {
   height: Range & { mean: number };
   /** The people's own shape against the base body; a role left out is 1 and 1. */
   proportions: Partial<Record<BoneRole, BoneScale>>;
+  /**
+   * What single bones of a role have besides, times the role's: a trunk that is broad at the chest and
+   * narrow at the waist. Rig roles' names (`RIG_ROLES`).
+   */
+  bones?: Readonly<Record<string, BoneScale>>;
   /** How far each slider goes, within −1 to 1. */
   limits: Record<Slider, Range>;
   /**
@@ -123,7 +129,7 @@ export interface People {
   hairColors: readonly string[];
   eyeColors: readonly string[];
   /** The head its face lies on (`FACE_LANDMARKS`); without it that of the body's frame. */
-  head?: HeadMarks;
+  head?: HeadId;
   /** The people's own face, added to each of the shapes; past 1 where no human-like face goes. */
   face: Face;
   /** Face shape ids it may have, null for any. */
@@ -419,6 +425,57 @@ export const PEOPLES: readonly People[] = [
     forbidden: { slots: [], parts: [] },
     capsule: { radius: 0.22, height: 1.1 },
     gait: { speed: 1, rate: 1.47 },
+  },
+  {
+    id: 'firbolg',
+    name: 'Firbolg',
+    plural: 'Firbolgs',
+    frames: BODY_FRAMES,
+    build: { min: 0, max: 0.35 },
+    height: { min: 2.15, max: 2.6, mean: 2.4 },
+    // Tall and not fat: a chest like a barrel on a narrow waist, long limbs, a big round head.
+    proportions: {
+      pelvis: bone(1, 0.98),
+      spine: bone(1, 1.18),
+      neck: bone(0.7, 1.6),
+      head: bone(1.5, 1.5),
+      clavicle: bone(1.5, 1.4),
+      upperArm: bone(1.08, 1.36),
+      lowerArm: bone(1.06, 1.36),
+      hand: bone(1.42, 1.42),
+      thigh: bone(1.02, 1.16),
+      calf: bone(1.02, 1.2),
+      foot: bone(1.3, 1.3),
+    },
+    bones: { spine1: bone(1, 0.74), spine2: bone(1, 1), spine3: bone(1, 1.3) },
+    limits: { ...FULL, build: { min: -1, max: 0.5 } },
+    posture: {},
+    surface: { kind: 'skin', moss: 0 },
+    skin: SKIN,
+    hairColors: [...HAIR, ...GREEN_HAIR, ...PURPLE_HAIR],
+    eyeColors: [...EYES, ...GREEN_EYES, ...PURPLE_EYES],
+    face: {},
+    typical: {
+      face: 'round',
+      hair: { masculine: 'long', feminine: 'buns' },
+      hairColor: '#8f3f1f',
+      facialHair: 'none',
+      eyes: '#2f8a4a',
+    },
+    faces: null,
+    hair: null,
+    facialHair: null,
+    // Hair, beards and helmets are the common ones: the head is modeled over the common skull.
+    extras: [
+      { id: 'firbolg.head', name: 'Head', optional: false, dye: 'skin', replaces: ['head'] },
+      { id: 'firbolg.eyes', name: 'Eyes', optional: false, dye: 'eyes', replaces: ['eyes'] },
+      { id: 'firbolg.brows', name: 'Brows', optional: false, dye: 'hair', replaces: ['brows'] },
+    ],
+    head: 'firbolg',
+    held: HELD,
+    forbidden: { slots: [], parts: [] },
+    capsule: { radius: 0.42, height: 2.4 },
+    gait: { speed: 1, rate: 0.78 },
   },
   {
     id: 'troll',

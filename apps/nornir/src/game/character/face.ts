@@ -73,7 +73,7 @@ export type FaceFeature = (typeof FACE_FEATURES)[number];
 /** A face: its features, one left out being 0. */
 export type Face = Partial<Record<FaceFeature, number>> & {
   /** The head it lies on where that is not the frame's own. */
-  head?: HeadMarks;
+  head?: HeadId;
 };
 
 export interface FaceShape {
@@ -277,8 +277,12 @@ export interface FaceLandmarks {
   size?: number;
 }
 
-/** Heads that are no frame's own. */
-export type HeadMarks = 'troll';
+/** Heads that are no frame's own: a people's, on the one frame it has or on both. */
+export type HeadId = 'troll' | 'firbolg';
+export type HeadMarks = 'troll' | `firbolg.${BodyFrame}`;
+
+export const marksOf = (frame: BodyFrame, head?: HeadId): FaceLandmarks =>
+  FACE_LANDMARKS[head === 'firbolg' ? (`firbolg.${frame}` as const) : (head ?? frame)];
 
 /** Read off the bodies' meshes; `tests/face.test.ts` holds them to the committed ones. */
 export const FACE_LANDMARKS: Readonly<Record<BodyFrame | HeadMarks, FaceLandmarks>> = {
@@ -337,6 +341,44 @@ export const FACE_LANDMARKS: Readonly<Record<BodyFrame | HeadMarks, FaceLandmark
     skull: [0, 1.6494, 0.1424],
     size: 2,
   },
+  'firbolg.masculine': {
+    eye: [0.043, 1.697, 0.0655],
+    eyeRadius: 0.0215,
+    brow: [0.045, 1.732, 0.082],
+    nasion: [0, 1.695, 0.097],
+    noseTip: [0, 1.657, 0.1345],
+    noseWing: [0.0314, 1.649, 0.097],
+    mouth: [0, 1.624, 0.098],
+    mouthCorner: [0.045, 1.634, 0.078],
+    chin: [0, 1.593, 0.087],
+    jawCorner: [0.079, 1.63, 0.008],
+    cheekbone: [0.086, 1.683, 0.035],
+    cheek: [0.07, 1.657, 0.065],
+    ear: [0.094, 1.687, -0.01],
+    earTip: [0.128, 1.715, -0.024],
+    forehead: [0, 1.765, 0.09],
+    skull: [0, 1.745, -0.01],
+    size: 1.25,
+  },
+  'firbolg.feminine': {
+    eye: [0.043, 1.632, 0.0005],
+    eyeRadius: 0.0215,
+    brow: [0.045, 1.667, 0.017],
+    nasion: [0, 1.63, 0.032],
+    noseTip: [0, 1.592, 0.0615],
+    noseWing: [0.0207, 1.584, 0.032],
+    mouth: [0, 1.559, 0.033],
+    mouthCorner: [0.045, 1.569, 0.013],
+    chin: [0, 1.528, 0.024],
+    jawCorner: [0.0699, 1.565, -0.057],
+    cheekbone: [0.086, 1.618, -0.03],
+    cheek: [0.07, 1.592, 0],
+    ear: [0.094, 1.622, -0.075],
+    earTip: [0.128, 1.65, -0.089],
+    forehead: [0, 1.7, 0.025],
+    skull: [0, 1.68, -0.075],
+    size: 1.25,
+  },
 };
 
 // ---- The brushes ----
@@ -346,8 +388,12 @@ export const FACE_LANDMARKS: Readonly<Record<BodyFrame | HeadMarks, FaceLandmark
  * by `shift` + `scale` · (p − at) + `shear` · (p.x − at.x) in y, times the fade. A paired brush
  * works on the left side and mirrored on the right.
  */
-interface Brush {
+interface Brush extends Stroke {
   feature: FaceFeature;
+}
+
+/** What a brush does, whatever its feature. */
+interface Stroke {
   at: (l: FaceLandmarks) => Point;
   paired: boolean;
   reach: Point;
@@ -506,6 +552,18 @@ const BRUSHES: readonly Brush[] = [
   },
 ];
 
+/** How a frame's skull grows into the one a people's head is modeled over. */
+const HEAD_FITS: Partial<Record<HeadId, readonly Stroke[]>> = {
+  firbolg: [
+    {
+      at: (l) => between(l.skull, l.mouth, 0.3),
+      paired: false,
+      reach: [0.24, 0.2, 0.25],
+      scale: [0.36, 0.03, 0.04],
+    },
+  ],
+};
+
 /** What the eyes' features do at 1: m sideways, share of the size, radians, m forward. */
 const EYE = { spacing: 0.005, size: 0.26, tilt: 0.2, depth: 0.004 };
 /** The eye's rigid ball and where it has faded out, in radii of the eye. */
@@ -527,11 +585,30 @@ interface Field {
 
 function layBrushes(marks: FaceLandmarks, face: Face): Field {
   const { size = 1 } = marks;
-  const live = BRUSHES.filter((b) => (face[b.feature] ?? 0) !== 0);
-  const rows = new Float64Array(ROW * live.reduce((n, b) => n + (b.paired ? 2 : 1), 0));
+  return {
+    ...laid(
+      marks,
+      BRUSHES.map((b) => [b, face[b.feature] ?? 0] as const).filter(([, k]) => k !== 0),
+    ),
+    marks,
+    eye: {
+      x: size * EYE.spacing * (face.eyeSpacing ?? 0),
+      z: size * EYE.depth * (face.eyeDepth ?? 0),
+      size: EYE.size * (face.eyeSize ?? 0),
+      tilt: EYE.tilt * (face.eyeTilt ?? 0),
+    },
+  };
+}
+
+/** Strokes, each with how much of it, as rows of numbers at a head's measure. */
+function laid(
+  marks: FaceLandmarks,
+  live: readonly (readonly [Stroke, number])[],
+): Pick<Field, 'rows' | 'count'> {
+  const { size = 1 } = marks;
+  const rows = new Float64Array(ROW * live.reduce((n, [b]) => n + (b.paired ? 2 : 1), 0));
   let o = 0;
-  for (const b of live) {
-    const k = face[b.feature]!;
+  for (const [b, k] of live) {
     const c = b.at(marks);
     for (const side of b.paired ? [1, -1] : [1]) {
       rows.set(
@@ -549,27 +626,23 @@ function layBrushes(marks: FaceLandmarks, face: Face): Field {
       o += ROW;
     }
   }
-  return {
-    rows,
-    count: rows.length / ROW,
-    marks,
-    eye: {
-      x: size * EYE.spacing * (face.eyeSpacing ?? 0),
-      z: size * EYE.depth * (face.eyeDepth ?? 0),
-      size: EYE.size * (face.eyeSize ?? 0),
-      tilt: EYE.tilt * (face.eyeTilt ?? 0),
-    },
-  };
+  return { rows, count: rows.length / ROW };
 }
 
 /**
  * The brushes' sum at a point: `out[0..2]` the shift, `out[3..11]` its gradient, d(shift i) by
  * d(axis j) at 3 + 3 i + j.
  */
-function brushSum(f: Field, x: number, y: number, z: number, out: Float64Array): void {
+function brushSum(
+  r: Float64Array,
+  count: number,
+  x: number,
+  y: number,
+  z: number,
+  out: Float64Array,
+): void {
   out.fill(0, 0, 12);
-  const r = f.rows;
-  for (let n = 0, o = 0; n < f.count; n++, o += ROW) {
+  for (let n = 0, o = 0; n < count; n++, o += ROW) {
     const dx = x - r[o];
     const dy = y - r[o + 1];
     const dz = z - r[o + 2];
@@ -610,7 +683,7 @@ function shiftAt(
   z: number,
   out: Float64Array,
 ): void {
-  brushSum(f, x, y, z, out);
+  brushSum(f.rows, f.count, x, y, z, out);
   const { eye, eyeRadius } = f.marks;
   for (let k = 0; k < 2; k++) {
     const side = k === 0 ? 1 : -1;
@@ -662,7 +735,7 @@ export function faceField(marks: FaceLandmarks, face: Face): FaceField {
   const { eye } = marks;
   const middles = [1, -1].map((side) => {
     const m = new Float64Array(12);
-    brushSum(f, eye[0] * side, eye[1], eye[2], m);
+    brushSum(f.rows, f.count, eye[0] * side, eye[1], eye[2], m);
     return m;
   });
   return { at: (x, y, z, out) => shiftAt(f, middles, x, y, z, out) };
@@ -680,9 +753,37 @@ export function deformFace(
   frame: BodyFrame | FaceLandmarks,
   face: Face,
 ): void {
-  const marks = typeof frame === 'string' ? FACE_LANDMARKS[face.head ?? frame] : frame;
+  const marks = typeof frame === 'string' ? marksOf(frame, face.head) : frame;
   if (!FACE_FEATURES.some((k) => (face[k] ?? 0) !== 0)) return;
-  const field = faceField(marks, face);
+  deform(positions, normals, marks, faceField(marks, face));
+}
+
+/**
+ * Brings what was made for a frame's own head (hair, a beard, a hood, a helmet) onto a people's
+ * head modeled over the same skull, in place. A head without a fit takes it as it is.
+ */
+export function fitToHead(
+  positions: Float32Array,
+  normals: Float32Array | null,
+  frame: BodyFrame,
+  head: HeadId,
+): void {
+  const strokes = HEAD_FITS[head];
+  if (!strokes) return;
+  const marks = FACE_LANDMARKS[frame];
+  const { rows, count } = laid(
+    marks,
+    strokes.map((s) => [s, 1]),
+  );
+  deform(positions, normals, marks, { at: (x, y, z, out) => brushSum(rows, count, x, y, z, out) });
+}
+
+function deform(
+  positions: Float32Array,
+  normals: Float32Array | null,
+  marks: FaceLandmarks,
+  field: FaceField,
+): void {
   const { skull, size = 1 } = marks;
   const d = new Float64Array(12);
   for (let i = 0; i < positions.length; i += 3) {

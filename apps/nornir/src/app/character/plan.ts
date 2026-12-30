@@ -27,7 +27,7 @@ import type {
   SocketFrame,
 } from '../../game/character/manifest';
 import type { BodyFrame, Fur, People } from '../../game/character/peoples';
-import type { Face } from '../../game/character/face';
+import type { Face, HeadId } from '../../game/character/face';
 import {
   BODY_REGIONS,
   coveredRegions,
@@ -105,6 +105,8 @@ export interface MeshPiece {
    * middle of a bow's string goes with the entry `middle`. A held thing is drawn `large`.
    */
   rigid: { entry: number; matrix: number[]; middle?: number; large?: Large } | null;
+  /** Made for the frame's own head, and worn on this people's. */
+  fit?: HeadId;
   /** A cloak: the first of the entries its lower half hangs on. */
   swing?: number;
 }
@@ -203,6 +205,7 @@ const HAIR_OVER = RANK.chest + 6;
 
 /** Sleeves end where the hands begin, some over the glove: none is cut there. */
 const HANDS = 1 << BODY_REGIONS.indexOf('hands');
+const HEAD = bitsOf(['hair', 'ears', 'face']);
 const NECK = 1 << BODY_REGIONS.indexOf('neck');
 
 /** A bit for each of the regions. */
@@ -319,6 +322,9 @@ export class Wardrobe {
     const larger = people.held.size !== 1 && !fur ? OWN_BODY : 0;
     const pieces: MeshPiece[] = [];
     const dyes: PieceDyes[] = [];
+    /** Whether a mesh was made for the frame's own head: not the body, nor what the people grows. */
+    const fits = (mesh: SkinnedMesh | RigidMesh) =>
+      !('kind' in mesh) || (mesh.kind !== 'body' && mesh.kind !== 'extra');
     const add = (
       mesh: SkinnedMesh | RigidMesh,
       kind: PieceKind,
@@ -336,6 +342,7 @@ export class Wardrobe {
         hide: 0,
         rank: kind === 'hair' ? (larger ? HAIR_OVER : HAIR_RANK) : 0,
         rigid: null,
+        ...(people.head && fits(mesh) ? { fit: people.head } : {}),
         ...more,
       });
       dyes.push({
@@ -384,6 +391,7 @@ export class Wardrobe {
     };
     // A part the files do not have replaces nothing: the body it stands in for is drawn.
     const drawn = { ...people, extras: people.extras.filter((e) => spare(e.id)) };
+    const beheaded = drawn.extras.some((e) => e.replaces.includes('head'));
     for (const { part, dye, body } of lookParts(a, drawn)) {
       const m = spare(part);
       const hairy =
@@ -392,7 +400,7 @@ export class Wardrobe {
       if (!m || (hairy && covered.has('hair'))) continue;
       const [kind, colors] = looks[dye];
       add(m, kind, m.kind === 'brows' ? brows : colors, {
-        hide: body ? hide : 0,
+        hide: body ? hide | (part === 'body' && beheaded ? HEAD : 0) : 0,
         ...(dye === 'own' || dye === 'hide' ? { rank: RANK.legs + larger + HANGS } : {}),
       });
     }

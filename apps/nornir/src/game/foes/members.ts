@@ -20,7 +20,7 @@ export const MEMBER_KINDS = CLASS_IDS.map((id): FoeKind => ({
   id,
   name: nameOf(CLASSES[id].name),
   being: 'people',
-  peoples: ['human', 'dvarg', 'alv', 'vatte', 'troll'],
+  peoples: ['human', 'dvarg', 'alv', 'vatte', 'firbolg', 'troll'],
   mixed: true,
   body: 'humanoid',
   lands: [],

@@ -4611,6 +4611,18 @@ _P-072, the second of its order of work, its other half; P-066, part H; on the g
 - **Files.** `src/game/classes/{ills,sheets,lines,heals,holds,strengths,spells}.ts`, `src/game/combat/ills.ts`, `src/game/group/`, `src/app/proving/`; `tests/shaman.test.ts`.
 - **Look at.** `proving.html?class=shaman&line=subterranean&friend=warrior,runemaster&foes=barsark:4`, and the same with `line=mending`.
 
+### WP-2.243 The firbolg, woman and man
+
+**Built 2026-12-30; waits for sign-off.** The first people of the Celtic realm (P-075), as D-1446 decided: a head of our own on the common body, stretched.
+
+- **The body.** 2.15 to 2.6 m, usually 2.4; the chest deep, the waist narrow. All garments, weapons and clips fit it as they are.
+- **The head.** Modeled in code as the troll's is, one for each frame: big and round, with a round nose, big ears and a smile; freckles, red cheeks. Its eyes and brows are its own; hair, beards and helmets are the common ones, fitted to it (`HEAD_FITS`). Every feature of the creator works on it.
+- **Colors.** Red and brown hair for the most part; green and purple hair and eyes to choose.
+- **Attributes.** The original's: strength 90, empathy 70, dexterity and quickness 40, the rest 60.
+- **In the world.** One can create a firbolg, and firbolgs join groups. They rob, one or two of them, with a long sword in both hands; they do not rage in a beast's shape (D-1447).
+- **Files.** `tools/characters/firbolg/`, `src/game/character/{peoples,face,appearance}.ts`, `src/app/character/{plan,merge}.ts`, `src/game/foes/`; `tests/face.test.ts`; views `firbolg.*` of `figure.preview.ts`.
+- **Look at.** The start page with `?creator=5`, _Firbolg_, as woman and man; `proving.html?foes=firbolg:2`.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.

@@ -8817,6 +8817,10 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-30 (Niklas: "Accept as recommended, sign off on all three, merge and proceed."). As recommended: A, a head of our own on the common body.
 
+### D-1447 · 2026-12-30 · open · Where firbolgs are before the Celtic realm is
+
+**Question** (WP-2.243). The firbolg belongs to the Celtic realm (P-075), which does not exist yet. Where is it until then? **As built.** One can create one and play it as any class there is. Firbolgs join groups, and rob on the road with a long sword in both hands. They are never bärsärkar, ulvhednar, galtbärsärkar or huskarlar, whose beast shapes are the Norse realm's. **Recommendation.** Keep it so: the figure is seen in play from now on. When the Celtic realm comes, the choice of a realm decides which peoples and classes one may pick.
+
 ### D-1457 · 2026-12-29 · holds · A starting village has at most 300 people
 
 **Decision** (Niklas, 2026-12-29). After walking through Puradach, with 931 people, he found it "nice for a big town. Probably want a smaller village as a starter village though." The candidates now have 80 to 300 people; the limit was 1,500. Only the choice of villages changes, and nothing else in the history. He also asks whether every starting village should have a smithy; the settlement generator places buildings, so that is for the settlements' track.

@@ -36,7 +36,7 @@ export function bodyProportions(
     own[r].length /= scale;
     own[r].thickness /= scale;
   }
-  return createProportions(rig, { scale, bones: rigProportions(own) });
+  return createProportions(rig, { scale, bones: rigProportions(own, people) });
 }
 
 /** The body of a people's plain member: what clips of its own are made on. */

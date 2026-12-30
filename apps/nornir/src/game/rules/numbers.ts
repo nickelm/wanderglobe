@@ -128,6 +128,7 @@ export const PEOPLE_ATTRIBUTES = {
   dvarg: attributes(60, 80, 50, 50, 60, 60, 60, 60),
   alv: attributes(40, 40, 75, 75, 70, 60, 60, 60),
   vatte: attributes(50, 50, 70, 70, 60, 60, 60, 60),
+  firbolg: attributes(90, 60, 40, 40, 60, 60, 70, 60),
   troll: attributes(100, 70, 35, 35, 60, 60, 60, 60),
 } as const satisfies Record<string, Attributes>;
 
