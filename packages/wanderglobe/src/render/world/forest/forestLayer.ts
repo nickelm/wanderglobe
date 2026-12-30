@@ -408,6 +408,7 @@ export class ForestLayer {
     land: LandShading,
   ): MeshBasicNodeMaterial {
     const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+    m.name = 'trees';
     const base = attribute('iBase', 'vec3');
     const up = normalize(attribute('iUp', 'vec3'));
     const params = attribute('iParams', 'vec4'); // raw height, scale, angle, shade
@@ -1038,6 +1039,24 @@ export class ForestLayer {
       out.push(mesh);
     }
     return out;
+  }
+
+  /**
+   * A mesh of each sort the layer draws, of one tree at nothing's size, for whoever has their
+   * pipelines made ahead (`WorldScene.drawAhead`); its own to drop.
+   */
+  sample(): Mesh[] {
+    const id = [...this.geometries.keys()].find((k) => k.endsWith('/whole/0'));
+    if (!id) return [];
+    const tile = this.build({
+      lists: new Map([[id.slice(0, -2), new Float32Array(INSTANCE_FLOATS)]]),
+      origin: new Vec3d(),
+      part: {},
+    } as Partial<TreeInstances> as TreeInstances);
+    const list = tile.lists[0]!;
+    list.meshes = this.listMeshes(tile, list);
+    for (const m of tile.meshes) m.removeFromParent();
+    return tile.meshes;
   }
 
   /** Drops a part's mesh trees (far behind the mesh band); its impostors stay. */

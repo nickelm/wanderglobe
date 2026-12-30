@@ -54,7 +54,6 @@ import {
   smoothstep,
   sqrt,
   step,
-  storage,
   uint,
   uniform,
   vec2,
@@ -86,6 +85,7 @@ import {
 import type { RoadProfile } from './roadProfile';
 import { OPENING } from '../../../world/edits/openings';
 import type { SegmentBuffers } from './tunnelTables';
+import { TableNodes } from '../../common/tableNodes';
 import { EXPOSURE_CROSS, EXPOSURE_SHOULDER } from './exposureTables';
 import type { ExposureLayout } from './exposureTables';
 import { EXPOSURE } from '../../../world/edits/exposure';
@@ -190,6 +190,10 @@ export interface RoadNear {
 export class RoadShading {
   private readonly segments;
   private readonly lists;
+  /** `layout` for the shader: as numbers in its text each world would compile its own. */
+  private readonly from;
+  /** The last segment there is. */
+  private readonly last;
 
   /**
    * `tables` are the road tables, or `TunnelTables` holding them and the terrain's openings
@@ -200,12 +204,19 @@ export class RoadShading {
     private readonly radius: number,
     readonly style = new RoadStyle(),
     /** Where the banks' exposure lies in the segments (WP-2.95b), if they carry it. */
-    private readonly layout: ExposureLayout | null = null,
+    layout: ExposureLayout | null = null,
+    nodes = new TableNodes(),
   ) {
     const segs = tables ? segmentAttribute(tables) : new StorageBufferAttribute(2, 4);
     const lists = tables ? listAttribute(tables) : new StorageBufferAttribute(1, 1);
-    this.segments = storage(segs, 'vec4', segs.count).toReadOnly();
-    this.lists = storage(lists, 'uint', lists.count).toReadOnly();
+    this.segments = nodes.table('road segments', segs, 'vec4');
+    this.lists = nodes.table('road lists', lists, 'uint');
+    this.last = nodes.index('last road segment', segs.count / 2 - 1);
+    this.from = layout && {
+      segAt: nodes.index('exposure segments at', layout.segAt),
+      recAt: nodes.index('exposure records at', layout.recAt),
+      fine: nodes.index('exposed segments', layout.fine),
+    };
   }
 
   /**
@@ -363,10 +374,10 @@ export class RoadShading {
       rubble: float(0).toVar(),
       age: float(0).toVar(),
     };
-    const L = this.layout;
-    if (!L) return out as unknown as { steep: F; cut: F; fill: F; rock: F; rubble: F; age: F };
-    If(id.greaterThanEqual(0).and(id.lessThan(L.fine)), () => {
-      const base = int(L.segAt).add(id.mul(6)).toVar();
+    const { from } = this;
+    if (!from) return out as unknown as { steep: F; cut: F; fill: F; rock: F; rubble: F; age: F };
+    If(id.greaterThanEqual(0).and(id.lessThan(from.fine)), () => {
+      const base = from.segAt.add(id.mul(6)).toVar();
       const v = (k: number) => this.segments.element(base.add(k));
       const v1 = v(1).toVar();
       If(v1.w.greaterThan(0.5), () => {
@@ -376,9 +387,7 @@ export class RoadShading {
         const ab = b.xyz.sub(a.xyz);
         const t = clamp(dot(p.sub(a.xyz), ab).div(max(dot(ab, ab), 1e-20)), 0, 1).toVar();
         const d = length(p.sub(a.xyz.add(ab.mul(t)))).mul(this.radius);
-        const rb = int(L.recAt)
-          .add(int(v1.z.sub(1).add(0.5)).mul(6))
-          .toVar();
+        const rb = from.recAt.add(int(v1.z.sub(1).add(0.5)).mul(6)).toVar();
         const r = (k: number) => this.segments.element(rb.add(k));
         const r4 = r(4).toVar();
         const r5 = r(5).toVar();
@@ -532,9 +541,8 @@ export class RoadShading {
       1,
     ).toVar();
     If(near.greaterThan(0), () => {
-      const last = int(this.segments.bufferCount / 2 - 1);
       const beside = id.add(select(back, int(1), int(-1)) as Node<'int'>).toVar();
-      const there = beside.greaterThanEqual(0).and(beside.lessThanEqual(last));
+      const there = beside.greaterThanEqual(0).and(beside.lessThanEqual(this.last));
       const other = select(there, beside, id) as Node<'int'>;
       const [p, q] = [end(other, 0).toVar(), end(other, 1).toVar()];
       const gap = select(back, length(p.sub(b)), length(q.sub(a)));
@@ -1199,18 +1207,19 @@ export class LightShading {
   private readonly lists;
   private readonly outlines;
   /** Where the lights' reach starts in `outlines` (WP-2.48). */
-  private readonly reachStart: number;
+  private readonly reachStart;
   /** Beyond this distance (m) the urban ground gives way to its roofs. */
   readonly groundRange = uniform(11_000);
 
   constructor(
     tables: LightTables | null,
     private readonly radius: number,
+    nodes = new TableNodes(),
   ) {
     const l = tables?.lights ?? new Float32Array(8);
     const lists = tables?.lists ?? new Uint32Array(1);
-    this.lights = storage(new StorageBufferAttribute(l, 4), 'vec4', l.length / 4).toReadOnly();
-    this.lists = storage(new StorageBufferAttribute(lists, 1), 'uint', lists.length).toReadOnly();
+    this.lights = nodes.table('lights', new StorageBufferAttribute(l, 4), 'vec4');
+    this.lists = nodes.table('light lists', new StorageBufferAttribute(lists, 1), 'uint');
     // The outlines and, after them, the pattern's four floats per light: one storage
     // buffer, since the terrain's fragment stage is at WebGPU's default of 8.
     // The lights' reach after them (WP-2.48).
@@ -1221,8 +1230,8 @@ export class LightShading {
     both.set(o);
     both.set(inf, o.length);
     both.set(reach, o.length + inf.length);
-    this.reachStart = o.length + inf.length;
-    this.outlines = storage(new StorageBufferAttribute(both, 1), 'float', both.length).toReadOnly();
+    this.reachStart = nodes.index('light reach at', o.length + inf.length);
+    this.outlines = nodes.table('light outlines', new StorageBufferAttribute(both, 1), 'float');
   }
 
   /**
