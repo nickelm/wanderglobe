@@ -56,7 +56,8 @@ function shotsAlong({ record: al, pieces }: SavedOldWays, host: OldWayHost): obj
         pose: {
           lat: Math.asin(eye.y),
           lon: Math.atan2(eye.x, eye.z),
-          height,
+          // Over the finest bake's ground: `height` would count from the coarse ground drawn first.
+          ground: height,
           heading: headingTo(eye, to),
           pitch,
           fov: 0.87,
