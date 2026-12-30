@@ -24,7 +24,7 @@ import { cos, pow, sin } from '../core/exact';
 /** The kinds of leaf the atlas holds; `twig` is a leafless crown's. */
 export type LeafKind = 'oak' | 'broad' | 'birch' | 'fir' | 'pine';
 
-/** What each tile shows, row by row; tools/treeKit/grow/export.py TILES names the same places. */
+/** What each tile shows, row by row; tools/treeKit/grow/crown.py TILES names the same places. */
 export const LEAF_SHEET = [
   'oak',
   'oak',

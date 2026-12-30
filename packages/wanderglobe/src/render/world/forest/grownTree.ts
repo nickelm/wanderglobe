@@ -206,6 +206,12 @@ export const GROWN_KINDS: Readonly<Record<string, GrownKind>> = {
     fall: [0.05, 0.1],
     evergreen: false,
   },
+  poplar: {
+    colors: { ...OAK_COLORS, bark: 'bark', twig: 'bark' },
+    bark: BARK.furrowed,
+    fall: [0.08, 0.15],
+    evergreen: false,
+  },
   fir: { colors: NEEDLES, bark: BARK.plated, fall: [0, 0], evergreen: true },
   pine: { colors: NEEDLES, bark: BARK.plated, fall: [0, 0], evergreen: true },
 };
