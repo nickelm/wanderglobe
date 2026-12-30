@@ -15,7 +15,7 @@
  * - Hedgerows along the fields' boundaries, woods along rivers, and lone landmarks.
  */
 import * as exact from '../../core/exact';
-import { cubeFaceUvToDirection, projectToCubeFace } from '../../core/coords';
+import { cubeFaceUvToDirection, directionToCubeFace, projectToCubeFace } from '../../core/coords';
 import { rng } from '../../core/rng';
 import type { WorldSeed } from '../../core/rng';
 import { tileKey, tileKeyString, TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '../../core/tiles';
@@ -49,6 +49,7 @@ import { TREELINE_WARMEST_MONTH } from '../forest';
 import { MAX_BAKED_LEVEL, NO_LAKE } from '../gpu/tileSynth';
 import type { TileData } from '../gpu/tileSynth';
 import type { PlacementGround } from './ground';
+import type { FallenGiants } from './giants';
 import type { RiverStretch } from './rivers';
 import type { ShapeSite } from './treeShapes';
 
@@ -253,6 +254,8 @@ export interface TreeContext {
   rivers?: (tile: TileKey) => readonly RiverStretch[];
   /** Which of its kind's shapes a tree has (`treeShaper`, treeShapes.ts); none are told apart without. */
   shape?: (kind: TreeKind, at: Readonly<ShapeSite>) => number;
+  /** The fallen giants, for which the trees of a wood give way (WP-2.248c); none do without. */
+  giants?: FallenGiants;
 }
 
 /** Bilinear raw height (m) at fractional sample coordinates of a data tile. */
@@ -478,6 +481,14 @@ export function* treePlanter(
     meanT = climate[0]! - earthElevation(h, climate[3]!, reliefScale) * LAPSE_RATE;
     warmestT = meanT + climate[1]!;
   };
+  /** Whether the current site is in a wood, as the floor under a giant is asked. */
+  const inWood = (): boolean => {
+    const { face, u, v } = directionToCubeFace(d);
+    return (
+      face === t.face &&
+      density(u * size - t.x * TILE_TEXELS, v * size - t.y * TILE_TEXELS) >= CANOPY_THRESHOLD
+    );
+  };
   /** `open` tells the shape's choice how far the tree stands from a closed stand's inside. */
   const push = (
     kind: TreeKind,
@@ -489,6 +500,7 @@ export function* treePlanter(
     open = 1,
     lone = false,
   ) => {
+    if (ctx.giants?.over(d) && inWood()) return;
     const key = `${kind}/${variant}`;
     let list = out.get(key);
     if (!list) out.set(key, (list = []));
