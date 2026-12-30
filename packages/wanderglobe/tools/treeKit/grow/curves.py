@@ -30,6 +30,7 @@ class Curve:
         d = np.linalg.norm(np.diff(self.p, axis=0), axis=1)
         self.t = np.concatenate([[0], np.cumsum(np.maximum(d, 1e-6))])
         self.length = float(self.t[-1])
+        self._rows = {}
 
     def at(self, s):
         """Point, direction and radius at share `s` (0..1) of the length."""
@@ -54,5 +55,8 @@ class Curve:
         return (self.p[i + 1] - self.p[i - 1]) / (self.t[i + 1] - self.t[i - 1])
 
     def sample(self, n):
-        rows = [self.at(s) for s in np.linspace(0, 1, n)]
-        return np.array([r[0] for r in rows]), np.array([r[1] for r in rows]), np.array([r[2] for r in rows])
+        """n points evenly along it, with directions and radii; kept, for they are asked for often."""
+        if n not in self._rows:
+            rows = [self.at(s) for s in np.linspace(0, 1, n)]
+            self._rows[n] = tuple(np.array([r[k] for r in rows]) for k in range(3))
+        return self._rows[n]

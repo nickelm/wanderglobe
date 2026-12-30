@@ -7,12 +7,12 @@ import numpy as np
 from .curves import Curve, smooth, unit
 from .skeleton import bole_radius
 
-#: The body's grain in meters when it is joined, before it is thinned.
-VOXEL = 0.055
 #: The body reaches this far under the foot, so that a slope never shows its end.
 BELOW = 0.9
 #: How much more an error on the bole counts than one on the limbs when the body is thinned: near, middle.
-EYE_KEEPS = (0.4, 0.45)
+EYE_KEEPS = (0.5, 0.45)
+#: The least of the bark's paint where two limbs' barks meet.
+SEAM = 0.45
 #: What a corner of the wood carries; `grain` is how much of the bark's paint it shows.
 PARTS = ("pos", "nrm", "uv", "bone", "share", "rad", "grain")
 
@@ -72,8 +72,9 @@ def body(tree):
         rows.append(np.array([c[0], y, c[2]]) + ring * bole_radius(tree.habit, th, y)[:, None])
     # A rounded crotch over the fork.
     c = bole.curve.at(1)[0]
+    dome = min(0.55, tree.habit.bole[-1][1] * 0.7)
     for s in (0.35, 0.65, 0.85):
-        rows.append(np.array([c[0], top + s * 0.55, c[2]]) + ring * bole_radius(tree.habit, th, top)[:, None] * np.sqrt(1 - s * s))
+        rows.append(np.array([c[0], top + s * dome, c[2]]) + ring * bole_radius(tree.habit, th, top)[:, None] * np.sqrt(1 - s * s))
     n = len(rows)
     f = [(i * 48 + j, (i + 1) * 48 + j, (i + 1) * 48 + (j + 1) % 48, i * 48 + (j + 1) % 48) for i in range(n - 1) for j in range(48)]
     f += [tuple(range(48)), tuple((n - 1) * 48 + j for j in range(48))[::-1]]
@@ -82,10 +83,11 @@ def body(tree):
         if bone.kind not in ("leader", "limb"):
             continue
         p, d, r = bone.curve.sample(26)
-        # A collar where the limb leaves the trunk.
+        # A collar where the limb leaves the trunk, wide enough to round the fork off.
         s = np.linspace(0, bone.curve.length, 26)
-        r = r * (1 + 0.32 * np.exp(-s / 0.75)) if bone.kind == "limb" else r
-        add(*tube(p, d, r, 16))
+        r = r * (1 + 0.42 * np.exp(-s / (2.2 * r[0] + 0.05))) if bone.kind == "limb" else r
+        # Under the grain the join would lose it.
+        add(*tube(p, d, np.maximum(r, tree.habit.voxel * 0.72), 16))
 
     mesh = bpy.data.meshes.new("body")
     mesh.from_pydata(verts, [], faces)
@@ -95,9 +97,9 @@ def body(tree):
     bpy.context.view_layer.objects.active = ob
     ob.select_set(True)
     m = ob.modifiers.new("join", "REMESH")
-    m.mode, m.voxel_size, m.adaptivity = "VOXEL", VOXEL, 0
+    m.mode, m.voxel_size, m.adaptivity = "VOXEL", tree.habit.voxel, 0
     m = ob.modifiers.new("smooth", "SMOOTH")
-    m.factor, m.iterations = 0.5, 7
+    m.factor, m.iterations = 0.5, 10
     settle(ob)
     whole(ob)
     return ob
@@ -182,37 +184,54 @@ def thin(ob, triangles, eye, keeps):
     return tv, tt
 
 
-def between(lines, point, soft=0.4):
-    """How far a point is from where two limbs' barks meet: 0 there, 1 from `soft` meters on."""
+def gaps(lines, points):
+    """How far each point lies from the bark of each curve (points x curves), below 0 inside it."""
     d = []
     for c in lines.values():
-        p, _, r = c.sample(40)
-        d.append(float(np.min(np.linalg.norm(p - point, axis=1) - r)))
-    a, b = sorted(d)[:2]
-    x = min((b - a) / soft, 1)
-    return x * x * (3 - 2 * x)
+        p, _, r = c.sample(60)
+        d.append((np.linalg.norm(points[:, None] - p[None], axis=2) - r).min(1))
+    return np.array(d).T
 
 
-def nearest(lines, point):
-    """Which curve a point of the skin belongs to: the one whose surface lies nearest."""
-    best = None
-    for i, c in lines.items():
-        p, _, r = c.sample(40)
-        d = float(np.min(np.linalg.norm(p - point, axis=1) - r))
-        if best is None or d < best[0]:
-            best = (d, i)
-    return best[1]
+def between(lines, points, soft=0.3):
+    """How far points are from where two limbs' barks meet: 0 there, 1 from `soft` meters on."""
+    if len(lines) < 2:
+        return np.ones(len(points))
+    d = np.sort(gaps(lines, points), 1)
+    return smooth(0, soft, d[:, 1] - d[:, 0])
 
 
-def skin(tree, ob, form):
+def light(tree, ob, sky):
+    """The sky the body sees, at some 1,500 points of it, each with its direction: the thinned forms
+    read it as a mean over what lies round a corner, so that no single corner paints a dark patch."""
+    from mathutils.bvhtree import BVHTree
+
+    v, t, n = arrays(ob)
+    bvh = BVHTree.FromPolygons([tuple(p) for p in v], [tuple(map(int, f)) for f in t], epsilon=0.0)
+    some = np.arange(0, len(v), max(1, len(v) // 1500))
+    some = some[v[some, 1] > -0.25]
+    return v[some], n[some], sky(tree, v[some], n[some], bvh=bvh)
+
+
+def lit(seen, points, normals, wide=0.32):
+    """The mean light round each point, over bark that faces its way."""
+    at, way, see = seen
+    out = np.empty(len(points))
+    for i, (p, n) in enumerate(zip(points, normals)):
+        d = np.linalg.norm(at - p, axis=1)
+        w = np.exp(-((d / max(wide, np.partition(d, 6)[6])) ** 2)) * np.maximum(way @ n + 0.2, 0.01) ** 2
+        out[i] = float((w * see).sum() / max(w.sum(), 1e-9))
+    return out
+
+
+def skin(tree, ob, form, triangles):
     """The thinned body as triangle corners with bark coordinates: a dict of arrays."""
     from mathutils.bvhtree import BVHTree
 
-    triangles = tree.habit.skin[form]
     v, t, n = arrays(ob)
     bvh = BVHTree.FromPolygons([tuple(p) for p in v], [tuple(map(int, f)) for f in t], epsilon=0.0)
     fn = unit(np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]))
-    tv, tt = thin(ob, triangles, tree.habit.bole[-1][0], EYE_KEEPS[form])
+    tv, tt = thin(ob, triangles, min(tree.habit.bole[-1][0], 4.5), EYE_KEEPS[form])
     nrm = np.zeros_like(tv)
     for i, p in enumerate(tv):
         on, _, f, _ = bvh.find_nearest(tuple(p))
@@ -226,16 +245,17 @@ def skin(tree, ob, form):
     # The leader carries the bole on, so its bark does too.
     a, b = tree.bones[0].curve, tree.bones[1].curve
     lines = {0: Curve(np.concatenate([a.p, b.p[1:]]), np.concatenate([a.r, b.r[1:]]))}
-    lines.update({i: b.curve for i, b in enumerate(tree.bones) if b.kind == "limb"})
+    lines.update({i: b.curve for i, b in enumerate(tree.bones) if b.kind == "limb" or (i > 1 and b.kind == "leader")})
     out = {k: [] for k in PARTS}
     curves = {}
-    clear = [between(lines, q) for q in tv]
+    clear = SEAM + (1 - SEAM) * between(lines, tv)
+    keys = list(lines)
+    of = np.argmin(gaps(lines, tv[tt].mean(1)), 1)
     for i, c in lines.items():
         p, d, _ = c.sample(60)
         curves[i] = (p, d, *frame(d))
-    for f in tt:
-        mid = tv[f].mean(0)
-        b = nearest(lines, mid)
+    for f, near in zip(tt, of):
+        b = keys[near]
         p, d, a1, a2 = curves[b]
         c = lines[b]
         us, vs, ss = [], [], []
@@ -257,15 +277,16 @@ def skin(tree, ob, form):
             out["share"].append(s)
             out["rad"].append(c.at(s)[2])
             out["grain"].append(clear[q])
-    return {k: np.array(x) for k, x in out.items()}, bvh
+    return {k: np.array(x) for k, x in out.items()}
 
 
-def branches(tree, sides=3, segs=2):
-    """The thin branches as tubes, in the skin's form."""
+def branches(tree, sides=3):
+    """The thin branches as tubes that end in a point, in the skin's form."""
     out = {k: [] for k in PARTS}
     for i, bone in enumerate(tree.bones):
         if bone.kind != "branch":
             continue
+        segs = 3 if bone.curve.length > 1.5 else 2
         p, d, r = bone.curve.sample(segs + 1)
         a, b = frame(d)
         for k in range(segs):
@@ -276,7 +297,10 @@ def branches(tree, sides=3, segs=2):
                     n = np.cos(th) * a[kk] + np.sin(th) * b[kk]
                     # Three sides stand a little proud, so that the branch keeps its thickness.
                     quad.append((p[kk] + n * r[kk] * 1.2, n, (jj / sides, kk / segs * bone.curve.length), kk / segs, r[kk]))
-                for tri in ((0, 1, 2), (0, 2, 3)):
+                # The last piece runs out to a point.
+                if k == segs - 1:
+                    quad[1] = quad[2] = (p[-1], *quad[1][1:])
+                for tri in ((0, 1, 2),) if k == segs - 1 else ((0, 1, 2), (0, 2, 3)):
                     for c in tri:
                         q = quad[c]
                         out["pos"].append(q[0])

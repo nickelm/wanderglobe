@@ -10,8 +10,13 @@ import numpy as np
 
 from .curves import rng, smooth, unit
 
-#: Leaf tiles in the engine's atlas (leafKit.ts LEAF_TILES).
-TILES = 4
+#: Each leaf's tiles in the engine's atlas (leafKit.ts LEAF_SHEET).
+TILES = {"oak": (0, 1), "broad": (2, 3), "birch": (4, 5), "fir": (6,), "pine": (7,)}
+#: The tile of bare twigs, which the ends of the branches wear.
+TWIGS = 8
+#: The largest side of a card (m): its corner must fit in a byte (export.py REACH).
+WIDEST = 3.5
+UP = np.array([0, 1.0, 0])
 
 
 def ellipse(mass, habit, p):
@@ -55,13 +60,13 @@ def through(tree, points, dirs, reach=9.0):
     return total
 
 
-def sky(tree, points, normals, density=0.42, bvh=None):
+def sky(tree, points, normals, bvh=None):
     """The share of the sky each point sees past the leaves (and the wood): 0 dark, 1 open."""
     dirs = directions(96)
     face = np.maximum(normals @ dirs.T + 0.25, 0)
     # The ground gives a little light back; the sky most.
     glow = np.where(dirs[:, 1] > 0, 0.55 + 0.45 * dirs[:, 1], 0.28 * (1 + dirs[:, 1]))[None]
-    clear = np.exp(-density * through(tree, points, dirs))
+    clear = np.exp(-tree.habit.dense * through(tree, points, dirs))
     if bvh is not None:
         hit = np.ones_like(clear)
         for i, (p, n) in enumerate(zip(points, normals)):
@@ -75,6 +80,17 @@ def sky(tree, points, normals, density=0.42, bvh=None):
 
 def cards(tree, key, form):
     """The cards of a form (0 near, 1 middle): corners in order, their centers and their tiles."""
+    out = fans(tree, key) if tree.boughs else cushions(tree, key)
+    if form == 1:
+        out = gather(tree, out, key)
+    # From the crown's outside in, so that what is drawn first hides the most.
+    mid, half = bounds(tree)
+    out.sort(key=lambda c: (-round(float(np.linalg.norm((c["center"] - mid) / half)), 6), tuple(np.round(c["center"], 6))))
+    return out
+
+
+def cushions(tree, key):
+    """Leaves on the masses, and round the ends of the wood."""
     habit = tree.habit
     out = []
     for m, mass in enumerate(tree.masses):
@@ -89,71 +105,136 @@ def cards(tree, key, form):
             # The card's middle lies inside the skin, so that its leaves break the outline; one in
             # five stands out of it, smaller: no mass is a ball.
             deep = r.uniform(0.60, 0.80)
-            if i % 5 == 2 and d[1] > -0.2:
+            loose = i % 5 == 2 and d[1] > -0.2
+            if loose:
                 deep, size = r.uniform(0.92, 1.04), size * 0.74
             c = mass.center + d * np.array([mass.radius, mass.tall * (habit.under if d[1] < 0 else 1), mass.radius]) * deep
             if not buried(tree, c, m, 0.6):
-                out.append(card(r, c, unit(d / np.array([mass.radius, mass.tall, mass.radius])), size, m))
+                face = unit(d / np.array([mass.radius, mass.tall, mass.radius]))
+                out.append(card(r, habit, c, face, size, m, loose=loose))
     # Sprays round the ends of the limbs and branches, so that none shows as a bare point.
     for i, bone in enumerate(tree.bones):
         if bone.mass < 0:
             continue
         r = rng(key, habit.seed, "tuft", i)
-        for s, on in ((1.0, 0.25), (0.86, 0.0)):
+        small = min(1, tree.masses[bone.mass].radius / 1.7)
+        for s, on in ((1.0, 0.2), (0.84, 0.0)):
             # Under the wood and past its end, where a walker looks from.
             end, way, _ = bone.curve.at(s)
-            c = end + way * on + r.normal(0, 0.1, 3) - np.array([0, 0.24, 0])
-            out.append(card(r, c, unit(r.normal(0, 1, 3) - np.array([0, 0.9, 0])), habit.card * r.uniform(0.7, 0.9), bone.mass))
-    if form == 1:
-        out = gather(tree, out, key)
-    # From the crown's outside in, so that what is drawn first hides the most.
-    mid, half = bounds(tree)
-    out.sort(key=lambda c: (-round(float(np.linalg.norm((c["center"] - mid) / half)), 6), tuple(np.round(c["center"], 6))))
+            c = end + way * on + r.normal(0, 0.1, 3) - UP * 0.24 * small
+            face = unit(r.normal(0, 1, 3) - UP * 0.9)
+            out.append(card(r, habit, c, face, habit.card * r.uniform(0.7, 0.9) * small, bone.mass))
+        # The end itself frays into twigs.
+        end, way, _ = bone.curve.at(0.93)
+        q = rng(key, habit.seed, "twigs", i)
+        out.append(card(q, habit, end, unit(q.normal(0, 1, 3) - UP * 0.6), habit.card * 0.95 * small, bone.mass, twig=True))
+    return out
+
+
+def fans(tree, key):
+    """A conifer's boughs: one to three overlapping sprays along each, from the bole to the tip, a
+    curtain of twigs under some of the long ones, and the leader's shoot."""
+    habit = tree.habit
+    out = []
+    for i, b in enumerate(tree.boughs):
+        r = rng(key, habit.seed, "bough", i)
+        n = 1 if b.reach < 1.5 else 2 if b.reach < 3.4 else 3
+        side = b.reach * (1.12, 0.70, 0.52)[n - 1]
+        hue, value, phase = r.uniform(-1, 1), r.uniform(-1, 1), r.random()
+        for k in range(n):
+            # The last reaches the tip.
+            s = (1.02 * b.reach - side / 2) / b.reach * (k + 1) / n if n > 1 else 0.5
+            p, way = b.at(s)
+            size = side * (1.0 if k == n - 1 else 0.94)
+            across = unit(np.cross(way, UP)) + UP * r.uniform(-0.24, 0.24)
+            face = unit(np.cross(across, way))
+            out.append(card(r, habit, p + UP * 0.03 * k, face, size, b.mass, along=way, hue=hue, value=value, phase=phase, tip=(k + 1) / n))
+        if b.drape:
+            p, way = b.at(r.uniform(0.52, 0.7))
+            down = unit(way * r.uniform(0.7, 1.1) - UP)
+            size = min(1.9, b.reach * 0.5)
+            face = unit(np.cross(way, UP) * (1 if r.random() < 0.5 else -1) + b.out * r.uniform(-0.5, 0.5))
+            out.append(card(r, habit, p + down * size * 0.36, face, size, b.mass, along=down, hue=hue, value=value - 0.4, phase=phase, tip=0.55))
+    end = tree.bones[1].curve.at(1)[0]
+    r = rng(key, habit.seed, "shoot")
+    for k in range(3):
+        a = 2.1 * k + r.uniform(0, 1)
+        out.append(card(r, habit, end + UP * 0.12, np.array([np.cos(a), 0, np.sin(a)]), 1.15, len(tree.masses) - 1, along=UP, tip=0.9))
     return out
 
 
 def gather(tree, near, key):
     """The near form's cards gathered by neighbors, mass by mass, into fewer and larger ones, so
     that the middle form has the same outline."""
+    habit = tree.habit
     out = []
-    for m in range(len(tree.masses)):
-        own = [c for c in near if c["mass"] == m]
-        if not own:
-            continue
-        r = rng(key, tree.habit.seed, "gather", m)
+    near = [c for c in near if not c["twig"]]
+    # A storey of boughs is thin: a few of them together are gathered as one.
+    of = [c["mass"] for c in near]
+    if tree.boughs:
+        of = [m // 2 for m in of]
+    for m in sorted(set(of)):
+        own = [c for c, q in zip(near, of) if q == m]
+        r = rng(key, habit.seed, "gather", m)
         at = np.array([c["center"] for c in own])
         side = np.array([c["side"] for c in own])
-        n = max(2, int(round(len(own) / tree.habit.gather)))
-        # Seeds far from each other, then a few rounds of nearest means.
-        seeds = [int(np.argmax(np.linalg.norm(at - at.mean(0), axis=1)))]
-        while len(seeds) < min(n, len(own)):
-            seeds.append(int(np.argmax(np.min([np.linalg.norm(at - at[s], axis=1) for s in seeds], 0))))
+        n = min(max(2, int(round(len(own) / habit.gather))), len(own))
+        # Seeds far from each other, then a few rounds of nearest means. A card that stands out of
+        # its mass is no seed: alone it would be a tuft in the air.
+        calm = [i for i, c in enumerate(own) if not c["loose"]] or list(range(len(own)))
+        seeds = [calm[int(np.argmax(np.linalg.norm(at[calm] - at.mean(0), axis=1)))]]
+        while len(seeds) < min(n, len(calm)):
+            far = np.min([np.linalg.norm(at[calm] - at[s], axis=1) for s in seeds], 0)
+            seeds.append(calm[int(np.argmax(far))])
         mean = at[seeds]
         for _ in range(8):
-            of = np.argmin(np.linalg.norm(at[:, None] - mean[None], axis=2), 1)
-            mean = np.array([at[of == k].mean(0) if (of == k).any() else mean[k] for k in range(len(mean))])
+            to = np.argmin(np.linalg.norm(at[:, None] - mean[None], axis=2), 1)
+            mean = np.array([at[to == k].mean(0) if (to == k).any() else mean[k] for k in range(len(mean))])
         for k in range(len(mean)):
-            q = np.nonzero(of == k)[0]
+            q = np.nonzero(to == k)[0]
             if not len(q):
                 continue
             # As wide as the group is, on the mean over the ways it can be seen.
             wide = 2 * float(np.sqrt(np.mean(np.sum((at[q] - mean[k]) ** 2, 1)) * 0.9 + np.mean(side[q] / 2) ** 2))
             face = unit(np.sum([own[i]["normal"] for i in q], 0) + 1e-6)
-            out.append(card(r, mean[k], face, min(wide * 1.14, 3.5), m))
+            c = mean[k]
+            mass = own[int(q[0])]["mass"]
+            if len(q) == 1 and not tree.boughs:
+                c = c + (tree.masses[mass].center - c) * 0.18
+            more = {}
+            if own[int(q[0])]["along"] is not None:
+                w = side[q][:, None]
+                more = {"along": unit(np.sum([own[i]["along"] for i in q] * w, 0) + 1e-6), "tip": float(np.mean([own[i]["tip"] for i in q]))}
+            hue, value = (float(np.mean([own[i][v] for i in q])) for v in ("hue", "value"))
+            out.append(card(r, habit, c, face, min(wide * 1.14, WIDEST), mass, hue=hue, value=value, **more))
     return out
 
 
-def card(r, center, face, side, mass):
-    """A square of leaves about `center`, facing about `face`, turned any way in its plane."""
-    n = unit(face + r.normal(0, 0.42, 3))
-    t = unit(np.cross(n, unit(r.normal(0, 1, 3))))
-    b = np.cross(n, t)
+def card(r, habit, center, face, side, mass, along=None, hue=None, value=None, phase=None, tip=0.5, loose=False, twig=False):
+    """A square of leaves about `center`, facing about `face`. Its leaves lie any way in its plane;
+    a bough's point `along` it, and hanging twigs down."""
+    if along is not None:
+        b = unit(along)
+        n = unit(face - b * float(face @ b))
+        t = np.cross(b, n)
+    elif habit.hang and not twig:
+        n = unit((face + r.normal(0, 0.5, 3)) * (1, 0.25, 1) + 1e-6)
+        b = unit(UP + r.normal(0, 0.13, 3))
+        b = unit(b - n * float(b @ n))
+        t = np.cross(b, n)
+    else:
+        n = unit(face + r.normal(0, 0.42, 3))
+        t = unit(np.cross(n, unit(r.normal(0, 1, 3))))
+        b = np.cross(n, t)
     half = side / 2
     corner = [(-half, -half), (half, -half), (half, half), (-half, half)]
+    tiles = (TWIGS,) if twig else TILES[habit.leaf]
+    own = r.uniform(-1, 1, 2)
     return {
-        "center": center, "normal": n, "mass": mass, "side": side, "tile": int(r.integers(TILES)),
-        "at": np.array([center + t * x + b * y for x, y in corner]),
-        "hue": float(r.uniform(-1, 1)), "value": float(r.uniform(-1, 1)), "phase": float(r.random()),
+        "center": center, "normal": n, "mass": mass, "side": side, "tile": int(tiles[int(r.integers(len(tiles)))]),
+        "at": np.array([center + t * x + b * y for x, y in corner]), "along": along, "tip": tip, "loose": loose, "twig": twig,
+        "hue": float(own[0] if hue is None else hue), "value": float(own[1] if value is None else value),
+        "phase": float(r.random() if phase is None else phase),
     }
 
 
@@ -166,21 +247,49 @@ def buried(tree, p, own, depth):
     return False
 
 
+def tint(cs):
+    """Each card's hue: a slow drift through the crown and a little of its own, so that neighbors
+    match and no spray stands off its mass."""
+    p = np.array([c["center"] for c in cs])
+    drift = np.sin(p @ (0.55, 0.38, -0.31) + 0.6) + np.sin(p @ (-0.29, 0.33, 0.61) + 2.1)
+    return 0.27 * drift + 0.2 * np.array([c["hue"] for c in cs])
+
+
 def shade(tree, cs):
     """Per corner of the cards: the shading normal, the color ramp's place, the sky it sees."""
     mid, half = bounds(tree)
-    mid = mid - np.array([0, half[1] * 0.35, 0])
     pos = np.array([c["at"] for c in cs])
+    value = np.array([c["value"] for c in cs])[:, None]
+    if tree.boughs:
+        return needles(tree, cs, pos, mid, value)
+    mid = mid - np.array([0, half[1] * 0.35, 0])
     own = np.array([tree.masses[c["mass"]].center for c in cs])[:, None]
     rad = np.array([tree.masses[c["mass"]].radius for c in cs])[:, None, None]
     tall = np.array([tree.masses[c["mass"]].tall for c in cs])[:, None, None]
     in_mass = (pos - own + np.array([0, 0.25, 0]) * tall) / np.concatenate([rad, tall, rad], -1)
     in_crown = (pos - mid) / (half * np.array([1, 1.35, 1]))
     nrm = unit(unit(in_mass) * 0.62 + unit(in_crown) * 0.38)
-    flat = pos.reshape(-1, 3)
-    see = sky(tree, flat, nrm.reshape(-1, 3)).reshape(pos.shape[:2])
+    see = sky(tree, pos.reshape(-1, 3), nrm.reshape(-1, 3)).reshape(pos.shape[:2])
     # Dark in the crown's heart, light on top of each mass and at the crown's rim.
     deep = np.clip(np.linalg.norm(in_crown, axis=-1), 0, 1.15)
-    ramp = 0.30 + 0.34 * np.clip(in_mass[..., 1], -1, 1) + 0.42 * (deep - 0.62)
-    ramp = ramp + np.array([c["value"] for c in cs])[:, None] * 0.07
+    ramp = 0.30 + 0.34 * np.clip(in_mass[..., 1], -1, 1) + 0.42 * (deep - 0.62) + value * 0.05
+    return nrm, np.clip(ramp, 0, 1), see
+
+
+def needles(tree, cs, pos, mid, value):
+    """The same for boughs: they face up and out of the bole, dark at their foot, light at the tip."""
+    lead = np.concatenate([tree.bones[0].curve.sample(60)[0], tree.bones[1].curve.sample(60)[0]])
+    axis = lead[np.argmin(np.abs(pos[..., 1, None] - lead[:, 1]), -1)]
+    out = (pos - axis) * (1, 0, 1)
+    far = np.linalg.norm(out, axis=-1)
+    reach = np.array([tree.masses[c["mass"]].radius for c in cs])[:, None]
+    s = np.clip(far / np.maximum(reach, 0.3), 0, 1.1)
+    along = np.array([c["along"] for c in cs])[:, None]
+    # A bough's two halves lean apart, as a ridge does.
+    center = np.array([c["center"] for c in cs])[:, None]
+    ridge = (pos - center) * (1, 0, 1)
+    nrm = unit(unit(out + 1e-4) * (0.35 + 0.75 * s[..., None]) + UP * 0.72 + unit(ridge + 1e-4) * 0.22 + along * 0.12)
+    see = sky(tree, pos.reshape(-1, 3), nrm.reshape(-1, 3)).reshape(pos.shape[:2])
+    see = see * (0.42 + 0.58 * smooth(0.05, 0.75, s))
+    ramp = 0.05 + 0.66 * s**1.4 + value * 0.09
     return nrm, np.clip(ramp, 0, 1), see

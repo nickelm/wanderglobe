@@ -1,7 +1,8 @@
 /**
- * The grown trees' file (P-078, WP-2.248a) and their painted leaves, without a GPU: the budgets, a
- * trunk that carries every branch, no leaves in the air, two forms with one outline, an atlas
- * that keeps its cover from level to level, and the bytes the script wrote.
+ * The grown trees' file (P-078, WP-2.248) and their painted leaves, without a GPU: five kinds in four
+ * shapes, the budgets, a trunk that carries every branch, no leaves in the air, two forms with one
+ * outline, shapes that differ as their names say, an atlas that keeps its cover from level to level,
+ * and the bytes the script wrote.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -11,8 +12,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CARD_REACH, parseTrees, treeKitUrl } from '../src/render/common/models/treeKit';
-import type { GrownTree, TreeMesh } from '../src/render/common/models/treeKit';
-import { leafAtlas, LEAF_CUT, LEAF_TILES } from '../src/workers/leafKit';
+import type { GrownTree, TreeAbout, TreeMesh } from '../src/render/common/models/treeKit';
+import { leafAtlas, LEAF_CUT, LEAF_GRID, LEAF_SHEET } from '../src/workers/leafKit';
+import { GROWN_KINDS } from '../src/render/world/forest/grownTree';
+import { TREE_HEIGHT } from '../src/world/placement/trees';
+import type { TreeKind } from '../src/world/placement/trees';
 
 /**
  * The hash of `assets/kits/trees.glb`. A change of the grower changes it: build the file again with
@@ -171,6 +175,9 @@ const cross = (a: P, b: P): P => [
   a[0] * b[1] - a[1] * b[0],
 ];
 
+const KINDS = ['oak', 'broadleaf', 'birch', 'fir', 'pine'];
+const SHAPES = ['young', 'grown', 'broad', 'old'];
+
 describe.each([...trees.values()].map((t) => [t.id, t] as [string, GrownTree]))('%s', (_, tree) => {
   const [near, middle] = tree.forms;
 
@@ -189,15 +196,14 @@ describe.each([...trees.values()].map((t) => [t.id, t] as [string, GrownTree]))(
 
   it('carries every branch on the body: nothing hangs in the air', () => {
     const [body, ...rest] = pieces(near);
-    expect(body!.length / 3).toBeGreaterThan(300);
-    expect(rest.length).toBeGreaterThan(5);
+    expect(body!.length / 3).toBeGreaterThan(100);
     // The middle of a branch's foot, a ring of three corners, lies in its limb.
     const foot = (q: P[]) =>
       [0, 1, 2].map((k) => (q[0]![k]! + q[6]![k]! + q[12]![k]!) / 3) as unknown as P;
     for (const branch of rest) expect(inside(foot(branch), body!)).toBe(true);
-    // The measure itself: two meters higher, most would hang in the air.
-    const lifted = rest.map((q) => foot(q)).filter(([x, y, z]) => inside([x, y + 2, z], body!));
-    expect(lifted.length).toBeLessThan(rest.length / 3);
+    // The measure itself: two meters aside, most would hang in the air.
+    const aside = rest.map((q) => foot(q)).filter(([x, y, z]) => inside([x + 2, y, z], body!));
+    expect(aside.length).toBeLessThanOrEqual(rest.length / 3);
     expect(pieces(middle)).toHaveLength(1);
   });
 
@@ -227,13 +233,46 @@ describe.each([...trees.values()].map((t) => [t.id, t] as [string, GrownTree]))(
     }
   });
 
-  it('is wider than tall, as an oak in the open is', () => {
-    expect(tree.about.spread * 2).toBeGreaterThan(tree.about.height);
-    expect(tree.about.girth * 2).toBeGreaterThan(tree.about.height / 10);
+  it('says what it is made of', () => {
+    const { about } = tree;
+    expect(GROWN_KINDS[about.kind]).toBeDefined();
+    expect(LEAF_SHEET).toContain(about.leaf);
+    // The wood comes first in the index, then the cards.
+    tree.forms.forEach((m, k) => {
+      const wood = about.wood![k]! * 3;
+      expect(isCard(m, m.index[wood - 1]!)).toBe(false);
+      expect(isCard(m, m.index[wood]!)).toBe(true);
+    });
+    expect(about.clear).toBeLessThan(about.height / 2);
+  });
+});
+
+describe.each(KINDS)('the shapes of a %s', (kind) => {
+  const [young, grown, broad, old] = SHAPES.map((s) => trees.get(`${kind}-${s}`)!.about);
+
+  it('are four, told apart by their size and their width', () => {
+    for (const t of [grown!, broad!, old!]) expect(young!.height).toBeLessThan(0.75 * t.height);
+    const wide = (t: TreeAbout) => (2 * t.spread) / t.height;
+    expect(wide(broad!)).toBeGreaterThan(1.2 * wide(grown!));
+    expect(broad!.height).toBeLessThan(grown!.height);
+    expect(old!.girth).toBeGreaterThan(1.4 * grown!.girth);
+    expect(young!.girth).toBeLessThan(0.6 * grown!.girth);
+  });
+
+  it('are as tall as the kind stands today', () => {
+    const today = TREE_HEIGHT[`tree-${kind}` as TreeKind];
+    expect(grown!.height / today).toBeGreaterThan(0.8);
+    expect(grown!.height / today).toBeLessThan(1.15);
   });
 });
 
 describe('the file', () => {
+  it('holds every kind in every shape', () => {
+    expect([...trees.keys()].sort()).toEqual(
+      KINDS.flatMap((k) => SHAPES.map((s) => `${k}-${s}`)).sort(),
+    );
+  });
+
   it('is what the script wrote', () => {
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(SHA);
     expect(bytes.length).toBeLessThan(5e6);
@@ -242,11 +281,11 @@ describe('the file', () => {
   // With Blender's Python named, the script itself: the same bytes again.
   it.skipIf(!process.env.TREE_KIT_PYTHON)(
     'is written again byte for byte',
-    { timeout: 300_000 },
+    { timeout: 900_000 },
     () => {
       const out = join(mkdtempSync(join(tmpdir(), 'trees-')), 'trees.glb');
       const script = join(import.meta.dirname, '../tools/treeKit/build.py');
-      execFileSync(process.env.TREE_KIT_PYTHON!, [script, '--out', out]);
+      execFileSync(process.env.TREE_KIT_PYTHON!, [script, '--jobs', '4', '--out', out]);
       expect(createHash('sha256').update(readFileSync(out)).digest('hex')).toBe(SHA);
     },
   );
@@ -260,24 +299,39 @@ describe('the painted leaves', () => {
     leafAtlas('oak', tile).mips.forEach((m, i) => expect(m).toEqual(atlas.mips[i]));
   });
 
-  it('fill their cards well, and leave the edge clear', () => {
-    expect(atlas.cover).toBeGreaterThan(0.55);
-    expect(atlas.cover).toBeLessThan(0.8);
+  it('fill their cards well, and leave every tile’s edge clear', () => {
+    LEAF_SHEET.forEach((kind, k) => {
+      const [least, most] = kind === 'twig' ? [0.08, 0.3] : [0.3, 0.8];
+      expect(atlas.covers[k], kind).toBeGreaterThan(least!);
+      expect(atlas.covers[k], kind).toBeLessThan(most!);
+    });
     const top = atlas.mips[0]!;
+    const edges = Array.from({ length: LEAF_GRID }, (_, k) => [
+      k * tile,
+      (k + 1) * tile - 1,
+    ]).flat();
     for (let i = 0; i < atlas.size; i++)
-      for (const e of [0, tile - 1, tile, atlas.size - 1]) {
+      for (const e of edges) {
         expect(top[(e * atlas.size + i) * 4 + 3]).toBeLessThan(LEAF_CUT * 255);
         expect(top[(i * atlas.size + e) * 4 + 3]).toBeLessThan(LEAF_CUT * 255);
       }
   });
 
-  it('keep their cover from level to level', () => {
+  it('keep each tile’s cover from level to level', () => {
     for (const [i, m] of atlas.mips.entries()) {
       const n = atlas.size >> i;
       expect(m.length).toBe(n * n * 4);
-      let over = 0;
-      for (let k = 3; k < m.length; k += 4) if (m[k]! > LEAF_CUT * 255) over++;
-      expect(over / (n * n), `level ${i} of ${LEAF_TILES} tiles`).toBeCloseTo(atlas.cover, 1);
+      const side = tile >> i;
+      LEAF_SHEET.forEach((kind, k) => {
+        let over = 0;
+        for (let y = 0; y < side; y++)
+          for (let x = 0; x < side; x++) {
+            const at = (Math.floor(k / LEAF_GRID) * side + y) * n + (k % LEAF_GRID) * side + x;
+            if (m[at * 4 + 3]! > LEAF_CUT * 255) over++;
+          }
+        const off = Math.abs(over / (side * side) - atlas.covers[k]!);
+        expect(off, `${kind} at level ${i}`).toBeLessThan(0.05);
+      });
     }
   });
 });
