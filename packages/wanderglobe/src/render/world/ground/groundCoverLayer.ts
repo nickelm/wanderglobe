@@ -92,6 +92,7 @@ import type { MeshOptions } from '../../common/terrain/tileMesh';
 import { coverGround } from '../../common/terrain/placementGround';
 import { COVER_SPLIT, COVER_TILE_LEVEL, coverOrigin } from '../../../world/placement/cover';
 import type { CoverContext } from '../../../world/placement/cover';
+import type { FallenGiants } from '../../../world/placement/giants';
 import type { PlacedItems } from '../../../world/obstacles';
 import { riverStretches } from '../../../world/placement/rivers';
 import { treeDataTile } from '../../../world/placement/trees';
@@ -546,6 +547,8 @@ export class GroundCoverLayer {
   private readonly filledForward = new Vec3d();
   private clearings: CoverContext['clear'];
   private clearNear: CoverContext['clearNear'];
+  /** The fallen giants the trees give way for (`CoverContext.giants`); the forest layer's. */
+  giants: (() => FallenGiants | null) | null = null;
   /** Whether a direction lies on a planned settlement's built ground (`CityLayer.builtAt`). */
   cityBuilt: ((d: Readonly<Vec3d>) => boolean | null) | null = null;
   /** What the settlements' own plans put on their ground (the city layer's `planted`). */
@@ -1151,6 +1154,7 @@ export class GroundCoverLayer {
       fieldSeed: canopySeed(world.seed),
       understory: COVER_PLACEMENT.more,
       planted: this.planted,
+      giants: this.giants?.() ?? undefined,
     };
     const plant = (this.plant ??= this.kit.planter(world.seed, R));
     const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, this.kit.lease);

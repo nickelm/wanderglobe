@@ -26,7 +26,7 @@ import {
   Mesh,
   MeshBasicNodeMaterial,
 } from 'three/webgpu';
-import type { Node } from 'three/webgpu';
+import type { Node, WebGPURenderer } from 'three/webgpu';
 import {
   abs,
   attribute,
@@ -97,7 +97,11 @@ import type {
   TreePart,
   TreeVariant,
 } from '../../../world/placement/trees';
+import { canopySeed } from '../../../world/canopy';
+import { FallenGiants } from '../../../world/placement/giants';
 import { riverStretches } from '../../../world/placement/rivers';
+import { grownShapes, treeShaper } from '../../../world/placement/treeShapes';
+import type { GrownTree } from '../../common/models/treeKit';
 import type { PlacedTrees } from '../../../world/obstacles';
 import { WARMEST_PHASE } from '../../common/seasons';
 import { foliage, LEAFLESS_JITTER, LEAFLESS_T } from './foliage';
@@ -113,9 +117,13 @@ import {
   pixelFootprint,
   switched,
 } from './forestPaint';
+import { GROWN_IMPOSTORS, GROWN_KINDS, GrownForest } from './grownForest';
+import type { CloseTrees } from './grownForest';
+import { paintLeaves } from './grownTree';
 import { buildImpostorAtlas } from './impostors';
 import type { ImpostorAtlas } from './impostors';
 import { forestTierShare, ImpostorStyle, impostorMaterial, screenDither } from './impostorMaterial';
+import type { ImpostorLayer } from './impostorMaterial';
 import { LUMA } from '../atmosphere/model';
 import { PAINT_COVER, SHRUB_CELL } from '../ground/coverPaint';
 import type { MeshOptions } from '../../common/terrain/tileMesh';
@@ -231,6 +239,8 @@ interface TreeList {
   key: string;
   kind: TreeKind;
   data: Float32Array;
+  /** Which of its kind's shapes each tree has, where the kind has grown trees. */
+  own?: Uint8Array;
   /**
    * [near, far, leafless]; any may be absent (no geometry, or an evergreen kind). Built when
    * the part first comes within the mesh band (WP-2.50), dropped when it leaves it far behind.
@@ -246,6 +256,8 @@ interface TreeTile {
   /** The mesh trees' meshes (when built), then the impostors'. */
   meshes: Mesh[];
   lists: TreeList[];
+  /** Its grown trees near enough for a mesh (WP-2.248c). */
+  close: CloseTrees[];
   /** The part's impostors (all its trees, compacted by range). */
   impostors: Mesh | null;
   origin: Vec3d;
@@ -283,7 +295,6 @@ const TREE_MARGIN = 50;
 
 /** The atlas's species: the kit's kinds, then the leafless models. */
 const IMPOSTOR_IDS: string[] = [...TREE_KINDS, ...new Set(Object.values(BARE))];
-const layerOf = (id: string) => IMPOSTOR_IDS.indexOf(id);
 
 export class ForestLayer {
   readonly group = new Group();
@@ -327,8 +338,17 @@ export class ForestLayer {
   /** Parts being placed, a few rows per frame. */
   private readonly building = new Map<string, Generator<void, TreeInstances, void>>();
   private readonly material: MeshBasicNodeMaterial;
-  private readonly impostorMaterial: MeshBasicNodeMaterial;
-  private readonly atlas: ImpostorAtlas;
+  private impostorMaterial: MeshBasicNodeMaterial;
+  private atlas: ImpostorAtlas;
+  /** The atlas's layer by species id. */
+  private layerIds: readonly string[] = IMPOSTOR_IDS;
+  /** The grown trees (`grow`): null while they are off, or not there yet. */
+  grown: GrownForest | null = null;
+  /** The grown trees are on their way: no tree is placed before they are there, or given up. */
+  private growing = false;
+  /** Whether the grown trees were asked for: the wood's giants then lie among the trees. */
+  private asked = false;
+  private fallen: { world: object; giants: FallenGiants } | null = null;
   private readonly quad: { position: BufferAttribute; index: BufferAttribute };
   private readonly geometries = new Map<string, ReturnType<typeof treeGeometry>>();
   private frame = 0;
@@ -342,7 +362,7 @@ export class ForestLayer {
 
   constructor(
     private readonly terrain: TerrainRenderer,
-    lighting: PlanetLighting,
+    private readonly lighting: PlanetLighting,
     private readonly climate: ClimateTexture,
     private readonly land: LandShading,
   ) {
@@ -365,22 +385,23 @@ export class ForestLayer {
     );
     this.atlas = buildImpostorAtlas(sources);
     this.stats.bakeMs = this.atlas.bakeMs;
+    this.impostorLayers = IMPOSTOR_IDS.map((id, i) => {
+      const kind = id as TreeKind;
+      const fall = FALL_HUE[kind] ?? [0.5, 1];
+      return {
+        center: this.atlas.bounds[i]!.center,
+        radius: this.atlas.bounds[i]!.radius,
+        deciduous: DECIDUOUS.has(kind) ? 1 : 0,
+        fallBase: fall[0],
+        fallSpread: fall[1],
+        crownLuma: sources[i]!.crownLuma,
+        crownFill: sources[i]!.crownFill,
+      };
+    });
     this.impostorMaterial = impostorMaterial({
       style: this.tiers,
       atlas: this.atlas,
-      layers: IMPOSTOR_IDS.map((id, i) => {
-        const kind = id as TreeKind;
-        const fall = FALL_HUE[kind] ?? [0.5, 1];
-        return {
-          center: this.atlas.bounds[i]!.center,
-          radius: this.atlas.bounds[i]!.radius,
-          deciduous: DECIDUOUS.has(kind) ? 1 : 0,
-          fallBase: fall[0],
-          fallSpread: fall[1],
-          crownLuma: sources[i]!.crownLuma,
-          crownFill: sources[i]!.crownFill,
-        };
-      }),
+      layers: this.impostorLayers,
       lighting,
       climate,
       land,
@@ -390,6 +411,95 @@ export class ForestLayer {
       position: new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3),
       index: new BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1),
     };
+  }
+
+  private readonly impostorLayers: ImpostorLayer[];
+
+  /**
+   * Draws the grown trees of a kit (WP-2.248c, `grownForest.ts`) where the placement has a tree of a
+   * kind it holds, and gives every tree a shape (`treeShapes.ts`). To call before a world is shown: no
+   * tree is placed until the kit is read, its leaves are painted and its impostors baked (`step`).
+   * With no kit the trees stay the older ones.
+   */
+  grow(kit: Promise<ReadonlyMap<string, GrownTree> | null>, renderer: WebGPURenderer): void {
+    if (this.growing || this.grown) return;
+    this.growing = true;
+    this.asked = true;
+    this.clear();
+    Promise.all([kit, paintLeaves()])
+      .then(([trees]) => {
+        if (trees) this.sprout(trees, renderer);
+        else this.growing = false;
+      })
+      .catch((e: unknown) => {
+        this.growing = false;
+        console.warn('The grown trees could not be made; the forest keeps its own.', e);
+      });
+  }
+
+  /**
+   * The fallen giants of the world shown, for which its trees give way and which the forest's floor
+   * lays (WP-2.248c); null without the grown trees.
+   */
+  get giants(): FallenGiants | null {
+    const world = this.terrain.currentWorld;
+    const radius = this.terrain.meshOptions()?.radius;
+    if (!this.asked || !world || !radius) return null;
+    if (this.fallen?.world !== world)
+      this.fallen = { world, giants: new FallenGiants(world.seed, radius) };
+    return this.fallen.giants;
+  }
+
+  private sprout(trees: ReadonlyMap<string, GrownTree>, renderer: WebGPURenderer): void {
+    const shapes = grownShapes(trees.values());
+    const ids = IMPOSTOR_IDS.filter(
+      (id) => !(shapes[id as TreeKind] && GROWN_KINDS[id as TreeKind]),
+    );
+    const grown = new GrownForest(
+      trees,
+      {
+        renderer,
+        lighting: this.lighting,
+        climate: this.climate,
+        land: this.land,
+        exaggeration: this.terrain.exaggerationUniform as unknown as F,
+        tiers: this.tiers,
+        fall: (kind) => FALL_HUE[kind] ?? [0.5, 1],
+      },
+      this.atlas,
+      ids.map((id) => {
+        const layer = IMPOSTOR_IDS.indexOf(id);
+        return { layer, of: this.impostorLayers[layer]! };
+      }),
+    );
+    this.layerIds = ids;
+    this.impostorMaterial.dispose();
+    this.atlas.color.dispose();
+    this.atlas.normal.dispose();
+    this.atlas = grown.atlas;
+    this.impostorMaterial = impostorMaterial({
+      style: this.tiers,
+      atlas: grown.atlas,
+      layers: grown.layers,
+      lighting: this.lighting,
+      climate: this.climate,
+      land: this.land,
+      exaggeration: this.terrain.exaggerationUniform as unknown as F,
+      grown: GROWN_IMPOSTORS,
+    });
+    this.grown = grown;
+    this.group.add(grown.group);
+  }
+
+  /**
+   * Bakes the grown trees' impostors, a tree a call, while any is left; false until all are there (true
+   * at once with the grown trees off). Once a frame, before `update`.
+   */
+  step(): boolean {
+    if (!this.growing) return true;
+    if (!this.grown?.baker.step()) return false;
+    this.growing = false;
+    return true;
   }
 
   /** Near trees within this distance (m); the mesh band's edge (D-277). */
@@ -644,7 +754,12 @@ export class ForestLayer {
       opts.mode === 'biome' &&
       heightAboveGround < this.maxAltitude;
     this.group.visible = show;
-    if (!show) {
+    if (!show || this.growing) {
+      // Trees on their way: whatever waits for the woods waits for them.
+      if (show) {
+        this.stats.ready = 0;
+        this.stats.pending = 1;
+      }
       // The shell everywhere: no trees stand in for it.
       this.terrain.canopy.treeReach.value = 0;
       this.terrain.canopy.nearRadius.value = 0;
@@ -730,6 +845,8 @@ export class ForestLayer {
       habitability: this.habitability,
       hedgeShare: this.hedgeShareOverride ?? undefined,
       rivers: world.rivers ? (k) => riverStretches(world.rivers!, k, R) : undefined,
+      shape: this.grown ? treeShaper(this.grown.shapes, canopySeed(world.seed)) : undefined,
+      giants: this.giants ?? undefined,
     };
     for (const [s, { tile: k, part }] of missing) {
       const data = this.terrain.dataTile(treeDataTile(k));
@@ -796,6 +913,7 @@ export class ForestLayer {
     ) {
       this.compactedSeason = [phase, tempOffset];
       for (const tile of this.tiles.values()) tile.compactedAt = null;
+      this.grown?.changed();
     }
     for (const [s, tile] of this.tiles) {
       tile.seen = false;
@@ -824,6 +942,7 @@ export class ForestLayer {
       this.compact(tile, eye, ex, tile.nearest < meshReach + COMPACT_STEP);
     }
     sorts.close();
+    const { tiers } = this;
     let instances = 0;
     let triangles = 0;
     let impostorCount = 0;
@@ -837,6 +956,18 @@ export class ForestLayer {
         else triangles += g.instanceCount * (m.userData.triangles as number);
         placeCameraRelative(m, tile.origin, eye);
       }
+    }
+    if (this.grown) {
+      const { grown } = this;
+      if (grown.stale(eye, view)) {
+        const close: CloseTrees[] = [];
+        for (const tile of this.tiles.values()) close.push(...tile.close);
+        const range = tiers.meshRange.value + (impostors ? tiers.meshFade.value / 2 : 0);
+        grown.gather(close, eye, ex, range, view);
+      }
+      grown.place(eye);
+      instances += grown.stats.trees;
+      triangles += grown.stats.triangles;
     }
     this.stats.tiles = this.tiles.size;
     this.stats.instances = instances;
@@ -874,9 +1005,14 @@ export class ForestLayer {
     const iUp = ig ? (ig.getAttribute('iUp').array as Float32Array) : null;
     const iParams = ig ? (ig.getAttribute('iParams').array as Float32Array) : null;
     const iImp = ig ? (ig.getAttribute('iImpostor').array as Float32Array) : null;
+    tile.close.length = 0;
+    const { grown } = this;
+    grown?.changed();
     for (const list of tile.lists) {
-      if (near && !list.meshes) list.meshes = this.listMeshes(tile, list);
+      const own = list.own;
       const d = list.data;
+      if (near && !list.meshes && (!own || this.anyLeafless(list, seasonal, offset)))
+        list.meshes = this.listMeshes(tile, list);
       const n = d.length / INSTANCE_FLOATS;
       const counts = [0, 0, 0];
       const meshes = near ? list.meshes : null;
@@ -884,8 +1020,10 @@ export class ForestLayer {
       const far = meshes?.[1] ?? nearMesh;
       const bare = meshes?.[2] ?? null;
       const targets = [nearMesh, far, bare];
-      const bareLayer = layerOf(BARE[list.kind] ?? '');
-      const kindLayer = layerOf(list.kind);
+      const bareLayer = this.layerIds.indexOf(BARE[list.kind] ?? '');
+      const kindLayer = this.layerIds.indexOf(list.kind);
+      const which = near && own ? new Int32Array(n) : null;
+      let close = 0;
       for (let i = 0; i < n; i++) {
         const o = i * INSTANCE_FLOATS;
         const h = Math.max(d[o + 6]!, 0) * ex;
@@ -893,17 +1031,9 @@ export class ForestLayer {
         const dy = d[o + 1]! + d[o + 4]! * h - ey0;
         const dz = d[o + 2]! + d[o + 5]! * h - ez0;
         const dist2 = dx * dx + dy * dy + dz * dz;
-        // Leafless in winter: each tree below its own threshold, the
-        // surface temperature the shaders compute, takes its bare model.
-        let leafless = false;
-        if (bareLayer >= 0 && d[o + 9]! > 0) {
-          const hemisphere = Math.max(-1, Math.min(1, d[o + 4]! * 20));
-          const t = d[o + 10]! + d[o + 11]! * seasonal * hemisphere + offset;
-          const angle = d[o + 8]!;
-          const jitter = ((angle * 3.17) % 1) - 0.5;
-          leafless = t < LEAFLESS_T + 2 * LEAFLESS_JITTER * jitter;
-        }
-        if (meshes && (dist2 < meshOut || !impostorsOn)) {
+        const leafless = bareLayer >= 0 && leaflessAt(d, o, seasonal, offset);
+        if (which && !leafless && (dist2 < meshOut || !impostorsOn)) which[close++] = i;
+        if (meshes && (!own || leafless) && (dist2 < meshOut || !impostorsOn)) {
           let slot: number = dist2 < lodAt2 || !meshes[1] ? 0 : 1;
           if (bare && leafless) slot = 2;
           const mesh = targets[slot];
@@ -927,10 +1057,24 @@ export class ForestLayer {
           iUp!.set(d.subarray(o + 3, o + 6), imp * 3);
           iParams!.set(d.subarray(o + 6, o + GPU_FLOATS), imp * 4);
           iImp![imp * 2] = leafless ? bareLayer : kindLayer;
+          if (own && !leafless) {
+            const as = grown!.impostorOf(list.kind, own[i]!, d[o + 7]!);
+            iImp![imp * 2] = as.layer;
+            iParams![imp * 4 + 1] = as.scale;
+          }
           iImp![imp * 2 + 1] = d[o + 12]!;
           imp++;
         }
       }
+      if (which && close > 0)
+        tile.close.push({
+          data: d,
+          origin: tile.origin,
+          kind: list.kind,
+          own: own!,
+          which,
+          count: close,
+        });
       if (meshes)
         for (const [j, mesh] of [nearMesh, far, bare].entries()) {
           if (!mesh || (j === 1 && mesh === nearMesh)) continue;
@@ -951,6 +1095,13 @@ export class ForestLayer {
         ['iParams', 4],
         ['iImpostor', 2],
       ]);
+  }
+
+  private anyLeafless(list: TreeList, seasonal: number, offset: number): boolean {
+    if (!BARE[list.kind]) return false;
+    for (let o = 0; o < list.data.length; o += INSTANCE_FLOATS)
+      if (leaflessAt(list.data, o, seasonal, offset)) return true;
+    return false;
   }
 
   /**
@@ -997,7 +1148,14 @@ export class ForestLayer {
     const key = `${tileKeyString(tile)}/${i}${j}`;
     const t = this.tiles.get(key);
     if (!t || this.old.has(key)) return null;
-    return (t.placed ??= { origin: t.origin, lists: t.lists.map((l) => [l.key, l.data] as const) });
+    return (t.placed ??= {
+      origin: t.origin,
+      lists: t.lists.map((l) => [l.key, l.data] as const),
+      ...(this.grown && {
+        grown: this.grown.shapes,
+        shapes: new Map(t.lists.flatMap((l) => (l.own ? [[l.key, l.own] as const] : []))),
+      }),
+    });
   }
 
   /** A list's mesh trees: near, far and leafless meshes, each holding at most all its trees. */
@@ -1006,6 +1164,11 @@ export class ForestLayer {
     const out: (Mesh | null)[] = [];
     const bareId = BARE[list.kind];
     for (const lod of [0, 1, 2]) {
+      // A grown tree is drawn by the grown forest while it has its leaves.
+      if (list.own && lod < 2) {
+        out.push(null);
+        continue;
+      }
       // Every tree draws whole near the eye (WP-2.50): no understory hides the trunks.
       const geo = this.geometries.get(lod === 2 ? (bareId ?? '') : `${list.kind}/whole/${lod}`);
       if (!geo || geo.position.length === 0) {
@@ -1046,6 +1209,8 @@ export class ForestLayer {
    * pipelines made ahead (`WorldScene.drawAhead`); its own to drop.
    */
   sample(): Mesh[] {
+    // The grown trees bring other materials: none is made twice.
+    if (this.growing && !this.grown) return [];
     const id = [...this.geometries.keys()].find((k) => k.endsWith('/whole/0'));
     if (!id) return [];
     const tile = this.build({
@@ -1056,7 +1221,7 @@ export class ForestLayer {
     const list = tile.lists[0]!;
     list.meshes = this.listMeshes(tile, list);
     for (const m of tile.meshes) m.removeFromParent();
-    return tile.meshes;
+    return [...tile.meshes, ...(this.grown?.sample() ?? [])];
   }
 
   /** Drops a part's mesh trees (far behind the mesh band); its impostors stay. */
@@ -1081,7 +1246,8 @@ export class ForestLayer {
       const count = data.length / INSTANCE_FLOATS;
       if (count === 0) continue;
       const [kind] = key.split('/') as [TreeKind, TreeVariant];
-      lists.push({ key, kind, data, meshes: null });
+      const own = this.grown?.has(kind) ? inst.shapes?.get(key) : undefined;
+      lists.push({ key, kind, data, own, meshes: null });
       total += count;
     }
     // The impostors: one quad per tree, all kinds in one draw.
@@ -1104,6 +1270,7 @@ export class ForestLayer {
     return {
       meshes: impostors ? [impostors] : [],
       lists,
+      close: [],
       impostors,
       origin: inst.origin,
       lastUsed: this.frame,
@@ -1164,10 +1331,24 @@ export class ForestLayer {
       this.impostorMaterial.dispose();
       this.atlas.color.dispose();
       this.atlas.normal.dispose();
+      this.grown?.dispose();
       return;
     }
     for (const m of tile.meshes) dropMesh(m);
   }
+}
+
+/**
+ * Leafless in winter: each tree below its own threshold, the surface temperature the shaders
+ * compute, takes its bare model. `seasonal` is the season's swing (1 the warmest), `offset` the
+ * scene's temperature offset (°C).
+ */
+function leaflessAt(d: Float32Array, o: number, seasonal: number, offset: number): boolean {
+  if (!(d[o + 9]! > 0)) return false;
+  const hemisphere = Math.max(-1, Math.min(1, d[o + 4]! * 20));
+  const t = d[o + 10]! + d[o + 11]! * seasonal * hemisphere + offset;
+  const jitter = ((d[o + 8]! * 3.17) % 1) - 0.5;
+  return t < LEAFLESS_T + 2 * LEAFLESS_JITTER * jitter;
 }
 
 /** Sets an instanced geometry's count and the ranges of its instance attributes to upload. */
