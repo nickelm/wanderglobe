@@ -2819,6 +2819,10 @@ export class TerrainRenderer {
       tables.table('shell instances', cut.shellBuffers.instances, 'vec4');
       return;
     }
+    if (this.lasting && shape !== null && this.builtFor !== null)
+      console.info(
+        `The ground's shaders are made again: they were for a world of ${this.builtFor}, not ${shape}`,
+      );
     const old = [
       this.material,
       this.shellMaterial,

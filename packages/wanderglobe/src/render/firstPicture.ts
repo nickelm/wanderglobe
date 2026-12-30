@@ -4,6 +4,7 @@
  * opening comes off when they are there. Only with `DrawingPipelines` on the renderer; without it
  * both do nothing.
  */
+import { clearCanvas } from './common/clearCanvas';
 import { DrawingPipelines } from './common/drawingPipelines';
 import type { WorldMapScene } from './map/mapScene';
 import type { WorldScene } from './world/worldScene';
@@ -61,7 +62,7 @@ export async function firstPicture(
   while (!cancelled()) {
     pipelines.begin();
     map?.render(0);
-    renderer.clear();
+    clearCanvas(renderer);
     const took = performance.now() - t0;
     const { waiting } = pipelines;
     const least =

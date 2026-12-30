@@ -23,6 +23,7 @@ import {
 } from 'three/webgpu';
 import type { Mesh, Node, Object3D, WebGPURenderer } from 'three/webgpu';
 import { DrawingPipelines } from '../common/drawingPipelines';
+import { clearCanvas } from '../common/clearCanvas';
 import { dropMesh } from '../common/dropMesh';
 import { placePlanetCentered } from '../common/cameraRelative';
 import { BuildScheduler } from '../common/buildScheduler';
@@ -660,7 +661,7 @@ export class WorldScene {
       if (this.pipeline) this.pipeline.renderAhead(scene, camera);
       else renderer.render(scene, camera);
       // Nothing of it is shown, whatever lies over the canvas.
-      renderer.clear();
+      clearCanvas(renderer);
     } finally {
       hide();
       scene.remove(...this.samples);
