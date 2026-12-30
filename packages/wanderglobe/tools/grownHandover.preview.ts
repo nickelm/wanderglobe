@@ -28,7 +28,7 @@ import { grownLeafAtlas } from '../src/render/world/forest/grownTree';
 import type { TerrainRenderer } from '../src/render/world/terrain/terrainRenderer';
 import { CROWN_SPACING, INSTANCE_FLOATS, TREE_HEIGHT } from '../src/world/placement/trees';
 import type { TreeKind } from '../src/world/placement/trees';
-import { treeShaper } from '../src/world/placement/treeShapes';
+import { grownShapes, treeShaper } from '../src/world/placement/treeShapes';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
 import { KitStage, roll } from './grownKit.scene';
@@ -64,6 +64,8 @@ it('compares the forms at their hand-overs', { timeout: 3_600_000 }, async () =>
     stage.climate,
     stage.land,
   );
+  // The dead trees of the kit stand in no wood.
+  const woods = Object.values(grownShapes(kit.values())).flatMap((l) => l.map((x) => x.id));
   layer.grow(Promise.resolve(kit), head.renderer);
   await new Promise((r) => setTimeout(r, 50));
   while (!layer.step()) {
@@ -121,7 +123,7 @@ it('compares the forms at their hand-overs', { timeout: 3_600_000 }, async () =>
     return await head.readRgb();
   };
 
-  const ids = env.WOOD || env.WALK ? [] : (env.IDS?.split(',') ?? [...kit.keys()]);
+  const ids = env.WOOD || env.WALK ? [] : (env.IDS?.split(',') ?? woods);
   const angles = Number(env.ANGLES ?? 3);
   const lights = (env.LIGHTS ?? 'noon,low,against,fall').split(',');
   const tiers = layer.tiers;
@@ -132,7 +134,7 @@ it('compares the forms at their hand-overs', { timeout: 3_600_000 }, async () =>
   /** Over 40 m and over 200 m toward a row of trees, with the hand-over and without. */
   async function walk(): Promise<void> {
     const [w0, d0] = [tiers.meshRange.value, grown.near.value];
-    const all = env.IDS?.split(',') ?? [...kit.keys()].slice(0, 5);
+    const all = env.IDS?.split(',') ?? woods.slice(0, 5);
     for (const [name, from, to, step] of [
       ['near', 47, 33, 1],
       ['far', 236, 164, 4],

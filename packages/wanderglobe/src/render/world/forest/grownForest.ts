@@ -243,8 +243,9 @@ export class GrownForest {
           crownFill: GROWN_LOOK.fill,
           grown: true,
           rim: look.evergreen ? GROWN_LOOK.needleRim : GROWN_LOOK.rim,
-          // The meshes' needles carry snow on their upper sides alone; a texel is all of a fan.
-          snow: look.evergreen ? 0.76 : 0.85,
+          // The meshes' needles carry snow on their lit upper sides alone; a texel is all of a fan.
+          // Measured against them at the hand-over (`tools/grownHandover.preview.ts`, `LIGHTS=snow`).
+          snow: !look.evergreen ? 0.85 : kind === 'tree-fir' ? 0.11 : 0.18,
         });
         jobs.push({ geometry: forms[1], material: bake, bounds, layer });
         let bare = layer;
