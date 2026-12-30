@@ -22,9 +22,12 @@ import type { ForestLayer } from './forest/forestLayer';
 import { COVER_FLOATS } from './ground/groundCoverLayer';
 import type { GroundCoverLayer } from './ground/groundCoverLayer';
 import type { BridgeLayer } from './infra/bridgeLayer';
+import type { SiteLayer } from './sites/siteLayer';
 import { finestGround } from './terrain/finestGround';
 import type { FinestGround } from './terrain/finestGround';
 import type { TerrainRenderer } from './terrain/terrainRenderer';
+
+const NONE: readonly StructureItem[] = [];
 
 /** The layers the records follow; `WorldScene` is one. */
 interface ObstacleLayers {
@@ -33,6 +36,7 @@ interface ObstacleLayers {
   readonly groundCover: GroundCoverLayer;
   readonly cities: CityLayer;
   readonly bridges: BridgeLayer;
+  readonly sites: SiteLayer;
 }
 
 /** The ground before there is a world. */
@@ -49,6 +53,7 @@ export class SceneObstacles {
   /** The ground under the towns, its tiles kept from block to block. */
   private drawn: FinestGround | null = null;
   private items: readonly StructureItem[] | null = null;
+  private stones: readonly StructureItem[] = NONE;
   private roads: Alignments | null = null;
   private structures: ObstacleSource;
 
@@ -79,7 +84,7 @@ export class SceneObstacles {
 
   /** Once a frame, after the layers have placed theirs. */
   update(): void {
-    const { terrain, bridges } = this.layers;
+    const { terrain, bridges, sites } = this.layers;
     const world = terrain.currentWorld;
     const edits = terrain.meshOptions()?.edits ?? null;
     const version = edits?.version ?? 0;
@@ -102,10 +107,12 @@ export class SceneObstacles {
     }
     this.field.enabled = terrain.exaggerationUniform.value === 1;
     const items = bridges.enabled ? bridges.obstacles() : NONE;
-    if (items !== this.items || bridges.roads !== this.roads) {
+    const stones = sites.enabled ? sites.obstacles() : NONE;
+    if (items !== this.items || stones !== this.stones || bridges.roads !== this.roads) {
       this.items = items;
+      this.stones = stones;
       this.roads = bridges.roads;
-      this.structures = structureSource([...items, ...this.kerbs()], this.radius);
+      this.structures = structureSource([...items, ...stones, ...this.kerbs()], this.radius);
     }
     this.field.update();
   }
@@ -124,5 +131,3 @@ export class SceneObstacles {
     }));
   }
 }
-
-const NONE: readonly StructureItem[] = [];

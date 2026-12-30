@@ -47,6 +47,7 @@ export const GROUND_PROFILE: EngineProfile = publishProfile({
       mapCitiesAhead: true,
       plannerRest: Infinity,
       trailWorkers: 1,
+      pipelinesBeside: true,
     },
     // One main-thread budget for every layer's builds (D-094).
     buildBudgetMs: 8,
@@ -97,6 +98,8 @@ export const GROUND_PROFILE: EngineProfile = publishProfile({
       bands: { profileFrom: 1500, profileTo: 2000 },
     },
     bridges: { enabled: true, range: [0, 12_000], ceiling: 15_000, share: null },
+    // The stones; the earthworks are laid from 11 km on (`SiteLayer.range`).
+    sites: { enabled: true, range: [0, 2500], ceiling: 4000, share: null },
     // The painted ground fades out between 150 and 400 m.
     fineBands: { enabled: true, range: [150, 400], share: null },
     // In the terrain's meshes from level 10 down, which draw to about 600 m (the budgets' lod).

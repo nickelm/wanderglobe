@@ -25,6 +25,8 @@
  *   boxes and prisms far (`CityLayer`); off, the town scatter of `buildings` stands in.
  * - `roads`: the roads' paint and their profile near the camera.
  * - `bridges`: the bridge kit and the fords (`BridgeLayer`).
+ * - `sites`: the stones of the host's sites (`SiteLayer`, P-079); their earthworks are the ground's
+ *   and stay.
  * - `fineBands`: the terrain's finest band, the painted ground's albedo and normal maps near the
  *   camera (WP-2.43b).
  * - `fineRelief`: the shapes of 6 to 50 m by kind of ground, ledges, hummocks, sand ridges
@@ -45,6 +47,7 @@ export const LAYER_NAMES = [
   'settlementDetail',
   'roads',
   'bridges',
+  'sites',
   'fineBands',
   'fineRelief',
 ] as const;

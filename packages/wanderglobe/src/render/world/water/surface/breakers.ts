@@ -7,8 +7,9 @@
  * and slows as it comes in, steepens, breaks where the water is about as deep as it is high, and
  * runs up the beach as a thin tongue that drains back before the next. The tongues go by the
  * phase at the shore itself, one part of it from the shallows to their rim. Rows are numbered by the
- * whole part of their phase, and the number gives each its own strength, higher along some stretches
- * of the shore than along others. A row keeps its number all the way in, and between two rows every
+ * whole part of their phase, and the number gives each its own strength: it stands along stretches
+ * of some 40 to 120 m, tapers to nothing at their ends, and leaves gaps where the water stays low,
+ * each row's stretches beside those of the row before. A row keeps its number all the way in, and between two rows every
  * height is 0: nothing jumps where the number changes.
  *
  * All of it is written twice, in TypeScript for the tests and in TSL for both stages of the sheet's
@@ -72,13 +73,15 @@ export const ROW_BENDS = [
   { n: [47, 31], share: 0.1, phase: 3.9 },
 ] as const;
 export const ROW_STRETCHES = [
-  { n: [17, 23], share: 0.32 },
-  { n: [41, -31], share: 0.18 },
+  { n: [18, 25], share: 0.3 },
+  { n: [29, -21], share: 0.27 },
 ] as const;
+/** The sum of them, from 0 to 1, under which a row is flat, and from which it stands in full. */
+const STANDS = [0.22, 0.86] as const;
 /** The tongues' own lobes. */
 export const ROW_LOBES = [{ n: [211, 157], share: 0.25 }] as const;
 /** From one row to the next its strength and its stretches go on by these parts of a turn. */
-const TURNS = [0.618034, 0.754878, 0.56984] as const;
+const TURNS = [0.754878, 0.618034, 0.43016] as const;
 
 interface Along {
   n: readonly [number, number];
@@ -127,7 +130,7 @@ const along = (list: readonly Along[], row: number, s: number, t: number) => {
 /** How strong row number `row` is at (s, t), 0 to 1. */
 export function rowStrength(row: number, s: number, t: number): number {
   const own = 0.75 + 0.25 * part(row * TURNS[0]);
-  return own * (0.55 + 0.45 * step01(0.1, 0.8, 0.5 + along(ROW_STRETCHES, row, s, t)));
+  return own * step01(STANDS[0], STANDS[1], 0.5 + along(ROW_STRETCHES, row, s, t));
 }
 
 /** The share of its length that the front of a row `height` m high takes, `away` m from the eye. */
@@ -191,7 +194,15 @@ export function rowHeightNode(coast: F, wind: F): F {
 export const rowLengthNode = (x: F): F =>
   max(x, 0).mul(BREAKERS.length[1]).add(BREAKERS.length[0]) as F;
 
-export function rowPhaseNode(x: F, st: V2, clock: F): F {
+/** What bends the rows here, in rows: the same at every distance, so a stage needs it once. */
+export function rowBendsNode(st: V2): F {
+  let p = float(0) as F;
+  for (const { n, share, phase } of ROW_BENDS)
+    p = p.add(sin(row2(n, st).add(phase)).mul(share)) as F;
+  return p;
+}
+
+export function rowPhaseNode(x: F, bends: F, clock: F): F {
   const [a, b] = BREAKERS.length;
   const rows = log(
     max(x, 0)
@@ -200,10 +211,7 @@ export function rowPhaseNode(x: F, st: V2, clock: F): F {
   )
     .div(b)
     .add(min(x, 0).div(a));
-  let p = clock.div(BREAKERS.period).add(rows) as F;
-  for (const { n, share, phase } of ROW_BENDS)
-    p = p.add(sin(row2(n, st).add(phase)).mul(share)) as F;
-  return p;
+  return clock.div(BREAKERS.period).add(rows).add(bends) as F;
 }
 
 const alongNode = (list: readonly Along[], row: F, st: V2): F => {
@@ -219,11 +227,7 @@ export const rowStrengthNode = (row: F, st: V2): F =>
   fract(row.mul(TURNS[0]))
     .mul(0.25)
     .add(0.75)
-    .mul(
-      smoothstep(0.1, 0.8, alongNode(ROW_STRETCHES, row, st).add(0.5))
-        .mul(0.45)
-        .add(0.55),
-    ) as F;
+    .mul(smoothstep(...STANDS, alongNode(ROW_STRETCHES, row, st).add(0.5))) as F;
 
 export const tongueStrengthNode = (strength: F, row: F, st: V2): F =>
   strength.mul(alongNode(ROW_LOBES, row, st).add(0.75)) as F;
@@ -291,23 +295,35 @@ export const rowClimbNode = (u: F, front: F): F =>
 /**
  * White water on a row, 0 to 1, over the brush's tone there (0 to 1). It spills from a lip along the
  * crest while the front below stands dark and clear, comes down the front as the row breaks, and
- * opens into lace on its back. Its edge is as ragged as the strokes.
+ * opens into lace on its back. Its edge is as ragged as the strokes. Toward the ends of a stretch it
+ * draws back to the crest and is gone before the row is.
  */
 export function rowFoamNode(u: F, front: F, spilling: F, broken: F, strength: F, tone: F): F {
   const { crest } = BREAKERS;
   const back = clamp(u.sub(crest).div(1 - crest), 0, 1).toVar();
   const climb = rowClimbNode(u, front).add(tone.sub(0.5).mul(0.3));
-  const from = mix(float(0.8), float(0.12), broken).toVar();
-  const lip = smoothstep(from, from.add(0.12), climb)
-    .mul(
-      float(1).sub(smoothstep(0.05, broken.mul(0.12).add(0.16), back.add(tone.sub(0.5).mul(0.12)))),
-    )
-    .mul(smoothstep(0.35, 0.6, strength).mul(0.7).add(0.3));
+  const full = smoothstep(0.1, 0.7, strength).toVar();
+  const from = mix(float(0.8), float(0.12), broken.mul(full)).toVar();
+  const lip = smoothstep(from, from.add(0.12), climb).mul(
+    float(1).sub(
+      smoothstep(
+        0.05,
+        broken.mul(0.12).add(0.16).mul(full).add(0.06),
+        back.add(tone.sub(0.5).mul(0.12)),
+      ),
+    ),
+  );
   // Behind the crest the foam opens and is gone before the next row's trough.
   const open = mix(float(0.42), float(0.9), back);
   const lace = smoothstep(open, open.add(0.28), tone)
     .mul(smoothstep(0, 0.04, back))
     .mul(float(1).sub(back.mul(back)))
     .mul(broken.mul(0.5).add(0.5));
-  return clamp(max(lip, lace.mul(0.75)).mul(spilling), 0, 1) as F;
+  return clamp(
+    max(lip, lace.mul(0.75))
+      .mul(spilling)
+      .mul(smoothstep(0.1, 0.35, strength)),
+    0,
+    1,
+  ) as F;
 }

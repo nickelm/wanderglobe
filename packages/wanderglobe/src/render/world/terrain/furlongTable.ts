@@ -92,8 +92,6 @@ function slotOf(c: readonly number[]): number {
 const wrap = (x: number) => ((x % WAVE_PERIOD) + WAVE_PERIOD) % WAVE_PERIOD;
 
 export class FurlongTable {
-  /** 1 draws the furlongs, 0 not (`OFF=furlongs`). */
-  readonly enabled = uniform(1);
   /** Bumped when the table's records change (the CPU twin's caches key on it). */
   version = 0;
   private readonly data: Float32Array;
@@ -107,6 +105,8 @@ export class FurlongTable {
   constructor(
     readonly farmland: FarmlandContext,
     private readonly host: GroundTail,
+    /** 1 draws the furlongs, 0 not (`OFF=furlongs`). */
+    readonly enabled = uniform(1),
   ) {
     this.data = host.floats;
   }

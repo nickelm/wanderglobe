@@ -181,6 +181,7 @@ export interface CanopyShellDeps {
 export function canopyShellMaterial(d: CanopyShellDeps): MeshBasicNodeMaterial {
   const { style, exaggeration, radius, lighting: L, land } = d;
   const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+  m.name = 'canopy shell';
   const inputs = d.inputs;
   const up = inputs.up;
   const surface = inputs.surface;

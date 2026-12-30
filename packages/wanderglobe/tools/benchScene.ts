@@ -50,6 +50,7 @@ import { buildWorld } from '../src/world/worldBuild';
 import type { BuiltWorld } from '../src/world/worldBuild';
 import { riverTerrain } from '../src/world/water/worldRivers';
 import { headlessRenderer } from '../tests/gpu/renderer';
+import { setHostSites } from './hostSites';
 import { previewGiven, previewWorld } from './previewWorld';
 import { tileTuningFromEnv } from './tileTuning';
 import { keptGround } from './keptGround';
@@ -248,6 +249,8 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     scene.bridges.setAlignments(alignments, { road: built.graph.bridges });
     scene.tunnels.setAlignments(alignments, params.seed);
   }
+  // SITES=<module>: a host's sites (P-079), laid under the frame's own budget as in the app.
+  await setHostSites(scene, built.graph.settlements);
   // The kit from the disk: Node does not fetch a file.
   scene.grown.readKit = async (id) => readKit(id)?.kit ?? null;
   scene.cities.setWorld({

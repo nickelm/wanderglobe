@@ -74,6 +74,7 @@ export function litModelMaterial(
   ramp?: RampClass,
 ): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+  m.name = 'model';
   const { albedo, normal } = modelSurface();
   const world = soften(
     normalWorld as V3,

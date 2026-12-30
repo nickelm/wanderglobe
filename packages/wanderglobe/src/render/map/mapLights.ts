@@ -129,6 +129,7 @@ export class MapLights {
       depthTest: false,
       blending: AdditiveBlending,
     });
+    m.name = 'map lights';
     const corner = attribute('position', 'vec3');
     const light = attribute('iLight', 'vec4');
     const dir = normalize(light.xyz);

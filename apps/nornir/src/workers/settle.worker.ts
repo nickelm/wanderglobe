@@ -1,22 +1,44 @@
-/** Tells the history of a land off the page's thread, and answers with what stands there today. */
-import type { PhysicalWorld, WorldGiven } from '@nickelm/wanderglobe/contract';
-import { simulateHistory, worldGiven } from '../history';
+/**
+ * Tells the history of a land off the page's thread, and answers with what stands there today and
+ * with what lies there from before (`marks`, P-079).
+ *
+ * For a world opened before, the land is built again from its seed: an open world's graph has moved
+ * on since the history was told of it (peaks on the final ground, the water plan), and a history
+ * told of that would be another one.
+ */
+import { buildWorld } from '@nickelm/wanderglobe/contract';
+import type { PhysicalWorld, PlanetParams, WorldGiven } from '@nickelm/wanderglobe/contract';
+import { marksOf, simulateHistory, worldGiven } from '../history';
+import type { Mark } from '../history';
 import { buildSnapshot } from '../history/snapshot/build';
 
 export type SettleAnswer =
   | { kind: 'progress'; fraction: number; year: number }
-  | { kind: 'given'; given: WorldGiven }
+  | { kind: 'given'; given: WorldGiven; marks: Mark[] }
   | { kind: 'error'; message: string };
 
 const post = (answer: SettleAnswer): void => self.postMessage(answer);
 
-self.onmessage = (e: MessageEvent<PhysicalWorld>) => {
+/** A world whose land the worker builds itself. */
+export interface LandOf {
+  params: PlanetParams;
+  resolution: number;
+}
+
+const settle = (land: PhysicalWorld): WorldGiven => {
+  const snapshot = buildSnapshot(land);
+  const record = simulateHistory(snapshot, {
+    onProgress: (fraction, year) => post({ kind: 'progress', fraction, year }),
+  });
+  const given = worldGiven(record, snapshot);
+  post({ kind: 'given', given, marks: marksOf(record) });
+  return given;
+};
+
+self.onmessage = ({ data }: MessageEvent<PhysicalWorld | LandOf>) => {
   try {
-    const snapshot = buildSnapshot(e.data);
-    const record = simulateHistory(snapshot, {
-      onProgress: (fraction, year) => post({ kind: 'progress', fraction, year }),
-    });
-    post({ kind: 'given', given: worldGiven(record, snapshot) });
+    if ('params' in data) buildWorld(data.params, { resolution: data.resolution, given: settle });
+    else settle(data);
   } catch (error) {
     post({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
   }

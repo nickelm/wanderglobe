@@ -575,6 +575,11 @@ export class FineRelief {
     return band || list ? new GroundBand(this, data, band, list, spacing, mesh) : null;
   }
 
+  /** Does what the first `reader` of tile `t` would do at once, a few milliseconds a step. */
+  *prepare(data: FineData, t: TileKey): Generator<void> {
+    if (this.stamps) yield* this.stamps.prepare(data, t);
+  }
+
   /** `FineStamps.error` of tile `t` at the scales asked, kept per data tile. */
   stampError(data: FineData, t: TileKey, spacing: number): number {
     if (!this.stamps || t.level < FINE_STAMPS.minLevel) return 0;

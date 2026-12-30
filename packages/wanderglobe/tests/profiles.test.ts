@@ -122,6 +122,7 @@ describe('the memory budget (WP-2.153)', () => {
       mapCitiesAhead: true,
       plannerRest: Infinity,
       trailWorkers: 1,
+      pipelinesBeside: true,
     });
     expect(SHADOW_SIZE).toBe(2048);
     expect(URBAN_TEXTURE_SIZE).toBe(2048);
@@ -131,10 +132,12 @@ describe('the memory budget (WP-2.153)', () => {
     const { memory, tileMemoryMiB, ...rest } = DEVICE_PROFILE.budgets;
     const { memory: ground, tileMemoryMiB: groundTiles, ...groundRest } = GROUND_PROFILE.budgets;
     for (const k of Object.keys(ground) as (keyof typeof ground)[])
-      if (k !== 'terrainYields' && k !== 'mapCitiesAhead')
+      if (k !== 'terrainYields' && k !== 'mapCitiesAhead' && k !== 'pipelinesBeside')
         expect(memory[k], k).toBeLessThan(ground[k]);
     expect(memory.terrainYields).toBe(true);
     expect(memory.mapCitiesAhead).toBe(false);
+    // A phone's page ended when it compiled many at once: it goes on one by one, as it draws.
+    expect(memory.pipelinesBeside).toBe(false);
     expect(tileMemoryMiB).toBeLessThan(groundTiles);
     expect(rest).toEqual(groundRest);
     expect(DEVICE_PROFILE.layers).toEqual(GROUND_PROFILE.layers);
@@ -229,6 +232,7 @@ function fakeHost() {
     },
     citiesOn: true,
     bridges: { enabled: true, range: 12_000, maxAltitude: 15_000, clear: mark('bridges') },
+    sites: { enabled: true, stones: 2500, maxAltitude: 4000, dropStones: mark('sites') },
     builds: new BuildScheduler(),
   };
   return { host, released };
@@ -269,6 +273,7 @@ describe("the scene's layers", () => {
         'openings',
         'cities',
         'bridges',
+        'sites',
         // The fine relief off moves the drawn ground: everything placed on it places again.
         'grass',
         'cover-clear',
@@ -277,6 +282,7 @@ describe("the scene's layers", () => {
         'boundaries-clear',
         'cities',
         'bridges',
+        'sites',
       ].sort(),
     );
     expect(host.terrain.drawFineRelief).toBe(false);

@@ -21,7 +21,10 @@ import {
   Scene,
   Vector2,
 } from 'three/webgpu';
-import type { Node, WebGPURenderer } from 'three/webgpu';
+import type { Mesh, Node, Object3D, WebGPURenderer } from 'three/webgpu';
+import { DrawingPipelines } from '../common/drawingPipelines';
+import { clearCanvas } from '../common/clearCanvas';
+import { dropMesh } from '../common/dropMesh';
 import { placePlanetCentered } from '../common/cameraRelative';
 import { BuildScheduler } from '../common/buildScheduler';
 import { bufferAdopter } from '../common/adoptBuffer';
@@ -65,11 +68,13 @@ import { GrownLayer } from './city/grownLayer';
 import { ROOM_LOOK } from './city/roomLight';
 import { EffectsSystem } from './effects/effectsSystem';
 import { LanternLights } from './city/lanternLights';
+import { CarriedGlow, CarriedLight } from './lighting/carriedLight';
 import { FlashLights } from './effects/flashLights';
 import { StructureLayer } from './infra/structureLayer';
 import { SceneObstacles } from './sceneObstacles';
 import type { ObstacleField } from '../../world/obstacles';
 import { BridgeLayer } from './infra/bridgeLayer';
+import { SiteLayer } from './sites/siteLayer';
 import { IndoorLight, TunnelLayer } from './infra/tunnelLayer';
 import { EntityLayer } from './entities';
 import { INDOOR, shelter } from './infra/tunnelLight';
@@ -129,6 +134,11 @@ const GROUND: ReadonlySet<string> = new Set(['terrain']);
 const TREES: ReadonlySet<string> = new Set(['terrain', 'trees']);
 const COVER: ReadonlySet<string> = new Set(['terrain', 'cover']);
 const NONE: ReadonlySet<string> = new Set();
+/** Materials without which a cover does not come off (`pictureWhole`), by name. */
+const PICTURE = /^(ground|ground depth|Background.*|post .*|bloom .*|Character)$/;
+/** How long a cover stays for the pipelines of the rest, once those are there (ms). */
+const REST_PATIENCE = 4000;
+
 /** The grass and its roots stand this near the eye at most (m). */
 const GRASS_NEAR = 100;
 
@@ -202,6 +212,8 @@ export class WorldScene {
   citiesOn = true;
   /** Bridges of the aligned roads. */
   readonly bridges: BridgeLayer;
+  /** What the host puts on the world near the eye (P-079). */
+  readonly sites: SiteLayer;
   /** The fields' walls, hedges, gates, stiles and cairns, and the terraces' stone faces (WP-2.64c). */
   readonly fieldBoundaries: FieldBoundaryLayer;
   /**
@@ -289,6 +301,9 @@ export class WorldScene {
   readonly flashLights = new FlashLights();
   /** The street lanterns' light round the eye, fed by the grown settlements. */
   readonly lanternLights = new LanternLights();
+  /** A light the game carries, and the wisp it is seen by: off until its `level` is raised. */
+  readonly carriedLight = new CarriedLight();
+  readonly carriedGlow = new CarriedGlow(this.carriedLight);
   private readonly effectsWind = new Vec3d();
   /**
    * Lightning: flashes, the bolt and thunder (weather/lightning.ts). The app sets its `seed`
@@ -329,7 +344,7 @@ export class WorldScene {
   private readonly sunLight = new DirectionalLight(0xffffff, 2.5);
 
   constructor(
-    private readonly renderer: WebGPURenderer,
+    readonly renderer: WebGPURenderer,
     options: WorldSceneOptions,
   ) {
     this.camera = new PerspectiveCamera(45, 1, 1, 2);
@@ -341,6 +356,7 @@ export class WorldScene {
     // are built.
     this.lighting.localLight = (relative) =>
       this.flashLights.at(relative).add(this.lanternLights.at(relative)) as Node<'vec3'>;
+    this.lighting.carried = this.carriedLight;
     // Clouds first: their shadow hook must be in place before lit materials are built.
     this.clouds = new CloudLayer(options.radius, this.lighting, this.weather);
     this.lighting.sunVisibility = (p) => this.clouds.shadow(p);
@@ -422,6 +438,7 @@ export class WorldScene {
     this.grass.townGrass = (c, reach) =>
       this.cities.enabled ? this.cities.grassTester(c, reach) : null;
     this.bridges = new BridgeLayer(this.terrain, this.lighting);
+    this.sites = new SiteLayer(this.terrain, this.lighting);
     this.tunnels = new TunnelLayer(this.terrain, this.lighting);
     this.openings = new OpeningLayer(this.terrain, this.lighting);
     this.obstacleHost = new SceneObstacles(this, options.radius);
@@ -440,6 +457,7 @@ export class WorldScene {
       this.cities.group,
       this.fieldBoundaries.group,
       this.bridges.group,
+      this.sites.group,
       this.tunnels.group,
       this.openings.group,
       this.clouds.group,
@@ -453,7 +471,7 @@ export class WorldScene {
       this.useTiles && this.terrainReady ? this.terrain.displayHeightAt(d) : 0;
     this.cities.effects = this.effects;
     this.grown.effects = this.effects;
-    this.scene.add(this.effects.group);
+    this.scene.add(this.effects.group, this.carriedGlow.mesh);
 
     // Scene lights serve only the M1 grid mesh (a debug view); the terrain lights itself.
     // Light directions are translation-invariant, so camera-relative offsets do not affect them.
@@ -579,6 +597,7 @@ export class WorldScene {
   set hurry(on: boolean) {
     if (on === this.hurried) return;
     this.hurried = on;
+    this.partialSince = performance.now();
     const times = (v: number) => (on ? v * HURRY : v / HURRY);
     this.terrain.hurried = on;
     this.builds.budgetMs = times(this.builds.budgetMs);
@@ -594,8 +613,72 @@ export class WorldScene {
     return (
       this.terrain.standsAt(d) &&
       (!this.obstacles.following || !this.obstacles.enabled || this.obstacles.ready(d)) &&
-      this.cities.plannedNear(d, NEAR)
+      this.cities.plannedNear(d, NEAR) &&
+      this.pictureWhole()
     );
+  }
+
+  private partialSince = Infinity;
+
+  /**
+   * Whether the last frame had the pipelines of all it was to draw, or of the ground and the sky at
+   * least while the rest has been given its time (`REST_PATIENCE`).
+   */
+  private pictureWhole(): boolean {
+    const waiting = DrawingPipelines.of(this.renderer)?.waiting ?? [];
+    const now = performance.now();
+    if (waiting.length === 0 || waiting.some((name) => PICTURE.test(name))) {
+      this.partialSince = now;
+      return waiting.length === 0;
+    }
+    return now - this.partialSince > REST_PATIENCE;
+  }
+
+  private samples: Mesh[] | null = null;
+
+  /**
+   * Draws the scene before there is a world in it, with one of each mesh that every world has, so
+   * that their shaders are written and compiled beside the loading (`DrawingPipelines`). To call now
+   * and then; false while something is still on its way. Call `endAhead` once a world is in the scene.
+   */
+  drawAhead(): boolean {
+    const pipelines = DrawingPipelines.of(this.renderer);
+    if (!pipelines || this.terrain.currentWorld) return true;
+    const { renderer, scene, camera } = this;
+    this.samples ??= [
+      ...this.forest.sample(),
+      ...this.groundCover.sample(renderer),
+      ...this.grass.sample(renderer),
+    ];
+    for (const mesh of this.samples) {
+      mesh.visible = true;
+      mesh.frustumCulled = false;
+    }
+    const had = scene.children.map((c) => c.visible);
+    // The lights as they are: a shader's text is kept by the scene's.
+    const lit = (c: Object3D) => (c as { isLight?: boolean }).isLight === true;
+    for (const c of scene.children) c.visible = c === this.terrain.group || (c.visible && lit(c));
+    scene.add(...this.samples);
+    const hide = this.terrain.showAhead();
+    pipelines.begin();
+    const before = pipelines.skipped;
+    try {
+      if (this.pipeline) this.pipeline.renderAhead(scene, camera);
+      else renderer.render(scene, camera);
+      // Nothing of it is shown, whatever lies over the canvas.
+      clearCanvas(renderer);
+    } finally {
+      hide();
+      scene.remove(...this.samples);
+      scene.children.forEach((c, i) => (c.visible = had[i]!));
+    }
+    return pipelines.skipped === before;
+  }
+
+  /** Drops what `drawAhead` drew; the pipelines stay with their materials. */
+  endAhead(): void {
+    for (const mesh of this.samples ?? []) dropMesh(mesh);
+    this.samples = null;
   }
 
   /**
@@ -960,6 +1043,7 @@ export class WorldScene {
         this.pipeline.bloomThresholdScale = this.grown.indoors ? ROOM_LOOK.glare : 1;
       this.cities.update(o.eye, aboveGround, cull);
       this.bridges.update(o.eye, aboveGround);
+      this.sites.update(o.eye, aboveGround);
       this.obstacleHost.update();
       this.fieldBoundaries.update(o.eye, aboveGround);
       // Last: the cells and portals hide what the camera cannot see from inside a bore.
@@ -981,6 +1065,7 @@ export class WorldScene {
       this.entities.eachLight((l) => l.clear());
       this.tunnels.enclosure = this.tunnels.inward = 0;
       this.bridges.group.visible = false;
+      this.sites.group.visible = false;
       this.fieldBoundaries.group.visible = false;
       this.tunnels.group.visible = false;
       this.openings.group.visible = false;
@@ -1008,6 +1093,7 @@ export class WorldScene {
     if (windSpeed > 0.5) this.terrain.water.windDirection.value.copy(wind).divideScalar(windSpeed);
     else this.terrain.water.windDirection.value.set(0, 0, 0);
     this.terrain.water.seaState.value = 1 + 0.9 * this.weatherState.storm.value;
+    DrawingPipelines.of(this.renderer)?.begin();
     // The objects' shadow map, once the casters are placed for the frame (WP-2.78).
     this.objectShadows.update(
       this.renderer,
@@ -1020,6 +1106,7 @@ export class WorldScene {
             this.cities.group,
             this.fieldBoundaries.group,
             this.bridges.group,
+            this.sites.group,
             this.actors,
             this.entities.group,
           ]
@@ -1039,6 +1126,9 @@ export class WorldScene {
     land.objectFloor.value = os.on.value > 0 && os.casters.trees ? 1 : 0;
     land.objectFloorRange.value.set(os.reach * os.fadeStart.value, os.reach * os.fadeEnd.value);
     this.adapt(dt);
+    const opened = 2 ** this.adaptation;
+    this.carriedLight.update(o.eye, opened);
+    this.carriedGlow.update(o.eye, opened);
     this.draw(o.eye);
   }
 
@@ -1096,6 +1186,7 @@ export class WorldScene {
       this.cities.group,
       this.fieldBoundaries.group,
       this.bridges.group,
+      this.sites.group,
       this.openings.group,
       this.clouds.group,
       this.precipitation?.group,
@@ -1160,6 +1251,7 @@ export class WorldScene {
     this.cities.dispose();
     this.grown.dispose();
     this.bridges.dispose();
+    this.sites.dispose();
     this.fieldBoundaries.dispose();
     this.tunnels.dispose();
     this.openings.dispose();
@@ -1170,6 +1262,7 @@ export class WorldScene {
     this.lighting.atmosphere.dispose();
     this.precipitation?.dispose();
     this.effects.dispose();
+    this.carriedGlow.dispose();
     this.entities.dispose();
     this.lightning.dispose();
     this.pipeline?.dispose();

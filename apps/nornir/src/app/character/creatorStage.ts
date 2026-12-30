@@ -160,6 +160,7 @@ export class CreatorStage {
     key.shadow.normalBias = 0.02;
     key.shadow.radius = 4;
     const ground = new MeshLambertNodeMaterial({ transparent: true });
+    ground.name = 'creator ground';
     ground.colorNode = color(BACK.ground);
     // It fades into the air behind it: there is no world here to stand in.
     const r = (positionLocal.xz as Node<'vec2'>).length();

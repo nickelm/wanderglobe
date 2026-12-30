@@ -206,7 +206,8 @@ export function editsExcerpt(
       // 200 m off every mouth (farmland/terraces.ts's `TERRACE_AVOID`), past any seam's reach,
       // so the seams are traced without them, the same with either on or off. So do the
       // settlements' operators (groundOps.ts's `GROUND.mouthClear`), which come later still.
-      else if (src.kind === 'berm' || src.kind === 'terrace' || src.kind === 'settlement') continue;
+      // A host's sites keep the same distance (render/world/sites/siteLayer.ts).
+      else if (['berm', 'terrace', 'settlement', 'site'].includes(src.kind)) continue;
       else throw new Error(`editsExcerpt: an operator of kind ${src.kind} has no list here`);
     }
   }

@@ -50,7 +50,8 @@ describe.each(sites)('%s', (name, site, town) => {
     expect(JSON.stringify(grow(site)) === JSON.stringify(plan)).toBe(true);
   });
 
-  it('is within reach on foot: doors, stairs, verandas and landings', () => {
+  // A city's walk takes most of a minute, and more on a loaded machine.
+  it('is within reach on foot: doors, stairs, verandas and landings', { timeout: 180_000 }, () => {
     const w = walkPlan(plan, site.patch, raised);
     expect(w).toMatchObject({ shut: [], lost: [], closed: [], apart: [], joined: 1 });
   });

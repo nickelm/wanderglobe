@@ -164,6 +164,7 @@ export interface ImpostorDeps {
 export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
   const { style, atlas, lighting, climate, land } = d;
   const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+  m.name = d.planted ? 'planted tree impostors' : 'tree impostors';
   const N = IMPOSTOR_FRAMES;
   const bounds = uniformArray(
     d.layers.map((l) => new Vector4(l.center[0], l.center[1], l.center[2], l.radius)),

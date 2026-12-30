@@ -74,6 +74,7 @@ import { AtmosphereNodes } from '../atmosphere/atmosphere';
 import { earthLikeAtmosphere, LUMA } from '../atmosphere/model';
 import { MOON_TINT } from '../atmosphere/skyView';
 import { srgbToLinear } from '../../common/palette';
+import type { CarriedLight } from './carriedLight';
 
 export type Vec3Node = Node<'vec3'>;
 
@@ -102,6 +103,8 @@ export interface LightAt {
    * light a little toward the tint, and a pale surface in it (a birch's bark) does not turn blue.
    */
   tintLit?: Node<'float'>;
+  /** The carried light at the point (`CarriedLight.reach`), where the scene has one. */
+  carried?: Node<'vec4'>;
 }
 
 /** The share of the objects' shadow that leans the sky's light toward the shadow tint (D-360). */
@@ -458,6 +461,8 @@ export class PlanetLighting {
    * materials are built.
    */
   localLight: ((relative: Vec3Node) => Vec3Node) | null = null;
+  /** Optional light a game carries (carriedLight.ts), by each face's normal. Set likewise. */
+  carried: CarriedLight | null = null;
 
   constructor(readonly radius = PLANET_RADIUS) {
     this.atmosphere = new AtmosphereNodes(
@@ -670,7 +675,27 @@ export class PlanetLighting {
       .add(at.moonSky.mul(skyFacing));
     // By night an eye sees little color: the night's light falls on a grayer surface.
     const nightAlbedo = mix(albedo, vec3(dot(albedo, vec3(...LUMA))), NIGHT_DESATURATION);
-    return albedo.mul(direct.add(sky)).add(nightAlbedo.mul(night.add(moon))) as Vec3Node;
+    const shaded = albedo.mul(direct.add(sky)).add(nightAlbedo.mul(night.add(moon))) as Vec3Node;
+    const carried = this.carriedDiffuse(albedo, normal, at);
+    return carried ? (shaded.add(carried) as Vec3Node) : shaded;
+  }
+
+  /**
+   * The carried light's share of `shadeDiffuse`, or null without one: for a material that holds
+   * the outdoors' light back, under a roof or the rock, and still takes this.
+   */
+  carriedDiffuse(
+    albedo: Vec3Node,
+    normal: Vec3Node,
+    at: Pick<LightAt, 'carried'>,
+  ): Vec3Node | null {
+    if (!this.carried || !at.carried) return null;
+    return albedo.mul(this.carried.on(normal, at.carried)) as Vec3Node;
+  }
+
+  /** The carried light alone at a camera-relative point, for `carriedDiffuse`. */
+  carriedAt(relative: Vec3Node): Pick<LightAt, 'carried'> {
+    return this.carried ? { carried: this.carried.reach(relative).toVar() as Node<'vec4'> } : {};
   }
 
   /**
@@ -737,6 +762,8 @@ export class PlanetLighting {
       ).toVar() as Vec3Node,
       moonlight: this.moonlightAt(p).toVar() as Vec3Node,
       moonSky: this.moonSkyAt(up).toVar() as Vec3Node,
+      // Not in a vertex stage: what is lit there (smoke, spray, a tunnel's mouth) is lit whole.
+      ...(objects ? this.carriedAt(relative) : {}),
     };
   }
 

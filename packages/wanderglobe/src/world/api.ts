@@ -20,6 +20,8 @@ export { COARSE_RESOLUTION } from './coarsePass';
 export type { StageTiming, World } from './pipeline';
 export type { TimingPhase } from './timingReport';
 export type { GlobalWorld } from './globalPipeline';
+/** What a host puts on the world by its own rules, near the eye (`WorldScene.sites`, P-079). */
+export type { LaidSite, Site, SiteGround, SiteStone, SiteTown } from './sites/site';
 export { GameStore, GENERATOR_VERSION, WorldStore, worldKey } from './worldStore';
 export type { GameStoreSpec, StoredWorld } from './worldStore';
 export { GenerationCancelled, WorldgenClient } from '../workers/worldgenClient';

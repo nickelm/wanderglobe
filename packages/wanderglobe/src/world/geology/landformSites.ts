@@ -464,6 +464,8 @@ export interface SightTiles {
   generate(
     keys: readonly TileKey[],
   ): Promise<readonly { key: TileKey; height: Float32Array; material?: Uint32Array }[]>;
+  /** Awaited between the steps of a search, so that who draws beside it gets a turn. */
+  breathe?(): Promise<void> | void;
 }
 
 /** The ground and its forest (0..1) of the tiles of `level` round the points, read in one batch. */
@@ -477,16 +479,13 @@ async function tileGround(
     const k = tileForDirection(p, level);
     keys.set(tileKeyString(k), k);
   }
-  const tiles = await synth.generate([...keys.values()]);
-  const ground = tileHeightSampler(
-    new Map(
-      tiles.map((t) => [
-        tileKeyString(t.key),
-        { height: t.height, cover: t.material ? groundCover(t.material) : undefined },
-      ]),
-    ),
-    level,
-  );
+  const tiles = new Map<string, { height: Float32Array; cover?: ReturnType<typeof groundCover> }>();
+  for (const t of await synth.generate([...keys.values()])) {
+    await synth.breathe?.();
+    const cover = t.material ? groundCover(t.material) : undefined;
+    tiles.set(tileKeyString(t.key), { height: t.height, cover });
+  }
+  const ground = tileHeightSampler(tiles, level);
   return { height: (d) => ground.height(d), forest: (d) => coverForest(ground.cover(d)) };
 }
 
@@ -576,6 +575,7 @@ export async function landformsOnTiles(
     let bestRise = 0;
     let bestScore = -Infinity;
     for (const e of site.eyes) {
+      await synth.breathe?.();
       const g = ground.height(e.eye);
       // No tree beside the eye: the forest within `T.open` m of it toward the site.
       let open = true;
@@ -1002,6 +1002,7 @@ export async function summitOnTiles(synth: SightTiles, s: Summit, R: number): Pr
   let bestScore = -Infinity;
   for (const dist of T.distances)
     for (let k = 0; k < V.bearings; k++) {
+      await synth.breathe?.();
       const eye = around(at, (k / V.bearings) * 2 * Math.PI, dist);
       const g = Math.max(0, ground(eye));
       for (const below of T.below) {

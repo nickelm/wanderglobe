@@ -2,7 +2,7 @@
  * The historian's writer (P-047, P-059): a trace the history proposed, turned into operators of the
  * engine's one edit stack and the stones that stand on them. Pure: the same trace on the same
  * ground gives the same marks. It asks the ground where things fit and changes nothing itself;
- * whoever assembles the world's edits passes `operators` on (`terrainEditsFor`).
+ * whoever holds the world's edits passes `operators` on (`TerrainEdits.adoptSite`, P-079).
  */
 import { rng, Vec3d } from '@nickelm/wanderglobe/core';
 import type { Rng } from '@nickelm/wanderglobe/core';
@@ -10,7 +10,9 @@ import { bermOperator, corridorOperator, LAYER } from '@nickelm/wanderglobe/edit
 import type { EditOperator } from '@nickelm/wanderglobe/edits';
 import { clamp, lerp, sine } from '../maths';
 import type { HistoryRecord, Trace, TraceState } from '../record/types';
-import { findSite, headingTo, offsetBy, ringAt } from './site';
+import { markOf } from './marks';
+import type { Mark } from './marks';
+import { findSite, offsetBy, ringAt } from './site';
 import type { Ground } from './site';
 
 /** A block of worked stone or a boulder, standing on the edited ground. */
@@ -22,6 +24,7 @@ export interface Stone {
   size: [number, number, number];
   /** How far it leans over (rad). */
   lean: number;
+  shape: 'wall' | 'standing' | 'boulder';
   what: 'wall' | 'kerb' | 'marker' | 'milestone';
 }
 
@@ -121,59 +124,60 @@ export function writeTrace(
   ground: Ground,
   line?: RoadLine,
 ): Written | string {
-  const r = rng(record.seed, 'writer').fork(String(trace.id));
   const { edit } = trace;
-  const base = { trace: trace.id, kind: trace.kind };
-  switch (edit.call) {
-    case 'addRuin': {
-      const kind = record.settlements[trace.settlement].kind;
-      const site = findSite(ground, new Vec3d(...trace.dir), edit.radius, kind, sine);
-      if (!site) return `no dry, even ground of ${2 * edit.radius} m within reach`;
-      const marks = ruin(site.dir, edit, ground.radius, trace.id, r, roadsOf(record, trace));
-      return { ...base, dir: plain(site.dir), moved: site.moved, radius: edit.radius, ...marks };
-    }
-    case 'addMound': {
-      // Great works stay in the simulation until the engine has accepted them (D-1142).
-      if (record.works.some((w) => w.trace === trace.id))
-        return 'the writer has no hand for a great mound yet';
-      const at = new Vec3d(...trace.dir);
-      const site = findSite(ground, at, edit.radius * 1.4, 'height', sine);
-      if (!site) return `no dry, even ground of ${3 * edit.radius} m within reach`;
-      const marks = mound(site.dir, edit, ground.radius, trace.id, r);
-      return { ...base, dir: plain(site.dir), moved: site.moved, radius: edit.radius, ...marks };
-    }
-    case 'addRoad':
-      if (edit.legs.length === 0) return 'an older road runs the whole way: nothing to lay';
-      if (!line) return 'a road needs its line from the aligner';
-      return {
-        ...base,
-        dir: trace.dir,
-        moved: 0,
-        radius: edit.width / 2,
-        ...road(line, edit, ground, trace.id, r),
-      };
-    default:
-      return `the writer has no hand for ${edit.call} yet`;
+  if (edit.call === 'addRoad') {
+    if (edit.legs.length === 0) return 'an older road runs the whole way: nothing to lay';
+    if (!line) return 'a road needs its line from the aligner';
+    const r = rng(record.seed, 'writer').fork(String(trace.id));
+    const marks = road(line, edit, ground, trace.id, r);
+    const { id, kind, dir } = trace;
+    return numbered({ trace: id, kind, dir, moved: 0, radius: edit.width / 2, ...marks });
+  }
+  const mark = markOf(record, trace);
+  if (typeof mark === 'string') return mark;
+  return finish(writeMark(record.seed, mark, ground));
+}
+
+/**
+ * A ruin or a mound laid on `ground`, looked for round `seat`, or in words why none can be. In
+ * steps, so that a page may spread the search over its frames.
+ */
+export function* writeMark(
+  seed: string,
+  mark: Mark,
+  ground: Ground,
+  seat = new Vec3d(...mark.dir),
+): Generator<void, Written | string> {
+  const { edit } = mark;
+  const r = rng(seed, 'writer').fork(String(mark.id));
+  const size = edit.call === 'addRuin' ? edit.radius : edit.radius * 1.4;
+  const site = yield* findSite(ground, seat, size, mark.place, sine);
+  if (!site) return `no dry, even ground of ${Math.round(2 * size)} m within reach`;
+  yield;
+  const marks =
+    edit.call === 'addRuin'
+      ? ruin(site.dir, edit, ground.radius, mark.id, r, mark.roads)
+      : mound(site.dir, edit, ground.radius, mark.id, r);
+  const at = { dir: plain(site.dir), moved: site.moved, radius: edit.radius };
+  return numbered({ trace: mark.id, kind: mark.kind, ...at, ...marks });
+}
+
+/** Runs steps to their end. */
+export function finish<T>(steps: Generator<void, T>): T {
+  for (;;) {
+    const s = steps.next();
+    if (s.done) return s.value;
   }
 }
 
-/** The headings in which the roads of the past left a place, the oldest first. */
-function roadsOf(record: HistoryRecord, place: Trace): number[] {
-  const here = new Vec3d(...place.dir);
-  // The record's directions are of 32-bit precision: a place is itself to within a few meters.
-  const isHere = (d: Vec3d): boolean => d.sub(here).lengthSq() < 1e-10;
-  const out: number[] = [];
-  for (const { edit } of record.traces) {
-    if (edit.call !== 'addRoad') continue;
-    for (const way of [...edit.kept, ...edit.legs]) {
-      const point = (k: number): Vec3d => new Vec3d(way[3 * k], way[3 * k + 1], way[3 * k + 2]);
-      const last = way.length / 3 - 1;
-      if (isHere(point(0))) out.push(headingTo(here, point(1)));
-      else if (isHere(point(last))) out.push(headingTo(here, point(last - 1)));
-    }
-  }
-  return out;
-}
+/** Its operators as a site's, numbered: the stack takes them whenever they come (`adoptSite`). */
+const numbered = (w: Written): Written => ({
+  ...w,
+  operators: w.operators.map((op, part) => ({
+    ...op,
+    source: { kind: 'site', ref: w.trace, part },
+  })),
+});
 
 type Marks = Pick<Written, 'operators' | 'stones' | 'gates' | 'notes'>;
 
@@ -196,7 +200,14 @@ function ruin(
     const height = tall * left.tall * r.range(0.45, 1);
     if (height < 0.25) return;
     const lean = r.range(-0.06, 0.06) * (1.4 - left.tall);
-    stones.push({ dir: plain(dir), heading, size: [long, thick, height], lean, what: 'wall' });
+    stones.push({
+      dir: plain(dir),
+      heading,
+      size: [long, thick, height],
+      lean,
+      shape: 'wall',
+      what: 'wall',
+    });
   };
 
   // The first gate looks down the first road; the others stand where the ring has room for them.
@@ -312,6 +323,7 @@ function mound(
         heading: (k / n) * 2 * PI + PI / 2,
         size: [r.range(1.4, 2.6), r.range(0.6, 1), r.range(0.7, 1.4)],
         lean: r.range(-0.2, 0.2),
+        shape: 'boulder',
         what: 'kerb',
       });
     });
@@ -321,6 +333,7 @@ function mound(
     heading: r.range(0, 2 * PI),
     size: [1.1, 0.55, 1.2 + 0.22 * edit.height],
     lean: r.range(0.04, 0.22) * (1.3 - left.tall),
+    shape: 'standing',
     what: 'marker',
   });
   return { operators, stones, gates: [], notes: [] };
@@ -406,6 +419,7 @@ function road(
         heading: r.range(0, 2 * PI),
         size: [0.6, 0.45, r.range(0.8, 1.6)],
         lean: r.range(0, 0.35),
+        shape: 'standing',
         what: 'milestone',
       });
     }

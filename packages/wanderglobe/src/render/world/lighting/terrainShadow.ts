@@ -1274,7 +1274,12 @@ export class TerrainShadow {
 
   private compile(renderer: WebGPURenderer, kernels: Kernels): void {
     this.compiling++;
-    renderer.compileComputeAsync(Object.values(kernels) as ComputeNode[]).then(
+    // `ba` is `ab` with the textures the other way round, the same text: compiled after it, the
+    // browser takes the pipeline it has; at once with it, it compiles both.
+    const { ba, ...others } = kernels;
+    const compile = (k: ComputeNode[]) => renderer.compileComputeAsync(k);
+    const all = compile(Object.values(others) as ComputeNode[]).then(() => compile([ba]));
+    all.then(
       () => this.compiling--,
       // No more shadows: three may hold a pipeline that never came, and cannot run it.
       (e: unknown) => console.error('The terrain shadows were not compiled', e),

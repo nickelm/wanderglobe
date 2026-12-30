@@ -2995,11 +2995,13 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 
 **Why.** The review: "we need a moving map and a compass, lat, long, altitude, and camera dir UI (togglable) for both free camera and the walking mode. Could help in orienting yourself. Would also allow me to read altitude when seeing where I find trees." The debug panel (`?dev`) already carried the numbers, but as disabled fields on a debugging surface, not something to walk with; the altitude above sea — the one to compare with a treeline — is now in view whenever a tree line is, with the ground's beside it.
 
-### D-525 · 2026-12-12 · holds · The view copied to the clipboard: a block, not only a link
+### D-525 · 2026-12-12 · superseded · The view copied to the clipboard: a block, not only a link
 
 **Decision** (WP-2.100). P copies the view in both the walk and the free camera (`copyView` joined the ground context, where before it was the free camera's): five lines — the seed and mode, latitude and longitude with the eye's and the ground's altitudes, the heading and pitch, the eye's planet-centered xyz in meters, and the view's URL (`viewQuery`, so a paste of the last line opens the view again) — `hudCopyBlock` in `src/app/hud.ts`, tested in `tests/hud.test.ts`. The outcome toasts. The free camera's old path copied the URL alone; the block carries it as its last line, so nothing is lost.
 
 **Why.** The review: "should be able to copy view lat, long, dir, alt, pos, world seed, etc into clipboard for debugging." A link reproduces the view but not the numbers; a debugging note pasted into a report wants the numbers first and the link last.
+
+**Superseded** 2026-12-29 by D-1404: five lines are too long to paste into a report.
 
 ### D-526 · 2026-12-12 · holds · The moving map: the map view's own scene as a north-up inset at its floor band
 
@@ -8685,6 +8687,12 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decision** (Niklas, 2026-12-29: "The flags: blue for Midgard (equivalent), i.e. norse, green for Hibernia (Celtic), and red for Albion (English)."). The flags and banners of a settlement take the color of its realm: blue where the realm rests on Norse, green on Celtic, red on English (D-1339). It replaces the guild's red of D-1391 and D-1406 as the one color every guild hall wears; the rest of both holds. **Consequence.** The engine takes a color per settlement and knows no realm; the game says which (Rule 16). WP-2.235.
 
+### D-1438 · 2026-12-29 · holds · Earthen and raised-timber towns by default
+
+**Question** (WP-2.210, WP-2.211, WP-2.229). Niklas after walking the earthen towns in the browser: "Earthen looks very good in general; should we not add it to the main branch turned on?" The switch had waited for a frame time from the G14, which nobody has taken yet.
+
+**Decided** 2026-12-29 (Niklas, asked whether to turn them on for everyone now or to wait for the frame time: "Yes. [...] I will look tomorrow to see."). Every settlement stands in the kit of its region; `?earthen=0` builds as before. The frame time at Kel's market (`?seed=3`) is still to be taken.
+
 ### D-1411 · 2026-12-29 · holds · A strait under 60 km joins two pieces of a realm
 
 **Question** (WP-3.10). P-073 asks that 80% of a realm's people live in one connected piece. Does water break a realm? **Recommendation.** A strait under 60 km does not, since people cross it by boat. By land alone only 12 of the 20 worlds judged have three such realms.
@@ -8703,6 +8711,8 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decision** (WP-3.10). Beside P-073's conditions the check asks that 80% of a realm's people belong to the peoples of its base. 19 of 20 worlds meet it; in world 8 the Celtic realm has 78%. The condition goes with WP-3.11, where the races spread through the realms.
 
+**Superseded** 2026-12-29 by D-1418: the measure now counts speech, and races have one of their own.
+
 ### D-1401 · 2026-12-29 · holds · The landmarks are checked when they are needed
 
 **Question** (WP-2.175). The check of the summit and the landforms on the tiles ran at every opening and took 59.7 s on the G14 beside the ground round the player. **Recommendation.** Store its result with the world, and run it only when the places list opens or a `?goto=` names a summit or a landform.
@@ -8720,6 +8730,18 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (WP-2.175). The build's checks took 8.8 s at every opening. **Recommendation.** A stored world that has passed them under the same version of the checks skips them; they run on each new world and whenever the checks change.
 
 **Decided** 2026-12-29 (Niklas: "Yes, accept all three."). Holds as recommended.
+
+### D-1404 · 2026-12-29 · holds · The copied view is one line
+
+**Decision.** P copies the mode, the eye's height, the ground's height where it is known, and the view's address, in one line. The address holds the seed and the camera (`cam=` with latitude, longitude, height, heading, pitch and field of view), so the coordinates stand in it once; addresses with `lat` and `lon` still open. Supersedes D-525.
+
+**Why.** Niklas, 2026-12-29, after pasting one: "Maybe the copy view line should fit on a single line so that it is compact when I paste it."
+
+### D-1405 · 2026-12-30 · holds · The build's checks run for a developer alone
+
+**Question** (WP-2.175). The world's own checks (D-510, D-730) took 17 to 38 s of the main thread in slices of a few milliseconds after a first visit, beside the first walk. Should a player pay for them? **Recommendation.** No: run them with `?dev` or `?checks=1` alone. The tools and the tests run the same functions.
+
+**Decided** 2026-12-30 (Niklas: "Yes to turn off dev checks for the production build deployed on GitHub"). Holds as recommended.
 
 ### D-1415 · 2026-12-29 · holds · The races of the three realms
 
@@ -8763,13 +8785,17 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decision** (WP-3.11). A realm with less than its share of the world takes in neighbors. It now takes those of its main part before those of its lands beyond the water, who left three of 30 worlds with a realm in two halves.
 
-### D-1441 · 2026-12-29 · open · Gear and buffs on the proving ground
+### D-1441 · 2026-12-29 · holds · Gear and buffs on the proving ground
 
 **Question** (WP-2.240). What does one wear and have on it there? **As built.** The best a level allows, for the player and its group: items at the original's caps (1.5 points a level to an attribute, 4 health a level, 10% off casts and swings) and every buff that friends of the same level could hold, the Shaman's among them (since WP-2.242 also that of a caster's own attribute). Everyone is of level 50 unless the address says otherwise. One thing of the original's is left out: what later items add over the caps, some 26 points to an attribute at 50. Buffs that a Healer in the group casts do not add to these. **Recommendation.** Yes: it is the state in which the original is played at 50. Items that one finds take the place of `geared` when loot exists (phase 5).
 
-### D-1442 · 2026-12-29 · open · Foes against a group in full gear
+**Decided** 2026-12-30 (Niklas: "Accept as recommended, sign off on all three, merge and proceed."). As recommended: the best gear and all buffs, until items that one finds take their place.
+
+### D-1442 · 2026-12-29 · holds · Foes against a group in full gear
 
 **Question** (WP-2.240). Foes have no gear and no buffs, so they are now the weaker side. Measured over ten fights each at level 50: a Berserker alone beats three bärsärkar every time, in 15 s; with a Warrior and a Healer it beats four in 13 s, where it took 26 without gear and buffs; a group of four beats eight. **Recommendation.** Leave them until Niklas has played it; then give foes a share of the same gear by rank (common, leader, boss), rather than more health alone.
+
+**Decided** 2026-12-30 (Niklas: "Accept as recommended, sign off on all three, merge and proceed."). As recommended: foes stay as they are until Niklas has played against them.
 
 ### D-1443 · 2026-12-29 · holds · Each realm has a second healer
 
@@ -8779,16 +8805,30 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decision** (Niklas, 2026-12-29): "We will need a rich language for controlling not just actions but also movement. We will consider this later: movement in 8v8 is an art form." It adds to P-072's script language; nothing is built until Niklas returns to it.
 
-### D-1445 · 2026-12-29 · open · Where our Shaman departs from the original's
+### D-1445 · 2026-12-29 · holds · Where our Shaman departs from the original's
 
 **Question** (WP-2.242). Which departures hold? **As built.** (1) No endurance spell: our vigor comes back by itself. (2) No resistances to heat, cold and matter: our damage has no kinds. (3) No cure for nearsight, which nothing here causes. (4) One _Cure_ in place of two spells; the ranks are the original's, 6 for disease and 7 for poison. (5) A renewal gives its figure every 6 s; the original's comes every 14 s in a fight, and ours gives 6/14 of it every 6 s there, which is the same health in smaller steps. (6) _Lend insight_ adds as many points of mana as of the attribute. **Recommendation.** Keep all six; take up resistances for all classes at once, if damage gets kinds.
 
-### D-1446 · 2026-12-29 · open · How the firbolg is modeled
+**Decided** 2026-12-30 (Niklas: "Accept as recommended, sign off on all three, merge and proceed. ... For shamans, we will put a pin in some of these."). The six stand for now. Pinned, to be taken up again: the endurance spell (1), the resistances with kinds of damage (2), and nearsight with its cure (3).
+
+### D-1446 · 2026-12-29 · holds · How the firbolg is modeled
 
 **Question** (WP-2.243). Niklas asked for a newly modeled character "similar to the trolls", a woman and a man: "tall, not fat, broad-chested, narrow-waisted, big round heads." A troll has a body of its own and therefore wears only what was made for it. **(A)** A head of our own on the common body, whose bones are stretched to the firbolg's shape: 2.4 m tall, the chest 1.5 times as thick as the plain body's for its height, the waist 0.9 times, the head 1.5 times. Every garment, helmet and head of hair in the game fits it as it is. **(B)** Head and body both our own, as the troll's. The outline is free, but each garment has to be made again, for the woman and for the man. **As tried.** A draft of A without the new head, seen beside a human and a troll; nothing of it is in the game. **Recommendation.** A: a draft has the outline Niklas described, and what is new is the face, where a firbolg is told from a tall human.
 
-**Superseded** 2026-12-29 by D-1418: the measure now counts speech, and races have one of their own.
+**Decided** 2026-12-30 (Niklas: "Accept as recommended, sign off on all three, merge and proceed."). As recommended: A, a head of our own on the common body.
 
 ### D-1457 · 2026-12-29 · holds · A starting village has at most 300 people
 
 **Decision** (Niklas, 2026-12-29). After walking through Puradach, with 931 people, he found it "nice for a big town. Probably want a smaller village as a starter village though." The candidates now have 80 to 300 people; the limit was 1,500. Only the choice of villages changes, and nothing else in the history. He also asks whether every starting village should have a smithy; the settlement generator places buildings, so that is for the settlements' track.
+
+### D-1458 · 2026-12-29 · holds · Ruins and mounds arrive with the player, not when the world opens
+
+**Decision** (WP-3.8a, P-079). Step 3 of P-059 had the traces enter when the world opens. A world holds about 1,200 ruins and mounds, and finding a level, dry place for one means reading the drawn ground round it. They are now laid one at a time as the player comes within 11 km, the way a settlement's ground arrives (P-065). Opening a world takes no longer, and no stored world becomes invalid.
+
+### D-1459 · 2026-12-29 · holds · The engine knows sites, not ruins
+
+**Decision** (WP-3.8a, P-079). The engine gets a layer for places a host lays by its own rules: the host answers with earthworks and stones, and the engine adds the earth to the edit stack, draws the stones and makes them solid. What a ruin is stays in Nornir's history. By the test of Rule 16, another game on the same world would want this for its own earthworks.
+
+### D-1460 · 2026-12-29 · holds · A ruin is the same whichever way the player came
+
+**Decision** (WP-3.8a, P-079). A trace reads the ground without settlements' and other traces' earthworks, and takes only ground nearer to its own seat than to any other trace's. Traces recorded within 300 m of each other are first spread on a circle of 900 m round their place. No trace then depends on one laid before it.

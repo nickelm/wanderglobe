@@ -31,7 +31,7 @@ import '@nickelm/wanderglobe/dev/style.css';
 import './app.css';
 import { Vector2, setConsoleFunction } from 'three/webgpu';
 import { Engine } from '@nickelm/wanderglobe';
-import { DEVICE_PROFILE, GROUND_PROFILE } from '@nickelm/wanderglobe/profiles';
+import { defineProfile, DEVICE_PROFILE, GROUND_PROFILE } from '@nickelm/wanderglobe/profiles';
 import {
   daysPerYear,
   defaultEpoch,
@@ -190,7 +190,9 @@ import { OrientationHud, headingOf, hudModes, pitchOf } from './hud';
 import type { HudSnapshot } from './hud';
 import { PlacesPanel } from './placesPanel';
 import type { PlaceFilter } from './placesPanel';
-import { settleLand } from './worldHistory';
+import { tellHistory } from './worldHistory';
+import { sitesOf } from '../history/writer/sites';
+import { MARK_STORE, WorldMarks } from './worldMarks';
 import { historyKey } from '../history/version';
 import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
@@ -207,6 +209,7 @@ import { downloadJson, troubleReview } from './troubleReport';
 import { ChallengeGame, PLAYER, slotOf } from './challenge';
 import { ProvingTouch } from './proving/touch';
 import { hasTouch, TouchControls } from './touchControls';
+import { PlayerLight } from './playerLight';
 import { TouchMenu } from './touchMenu';
 import { WalkGround } from './walkGround';
 import { weatherLine } from './weatherLine';
@@ -335,7 +338,12 @@ async function main(): Promise<void> {
   });
   // The device budget (WP-2.153): the engine's smaller profile on a phone or a tablet.
   const onDevice = deviceBudget(query.get('device'), thisDevice());
-  const profile = onDevice ? DEVICE_PROFILE : GROUND_PROFILE;
+  const budget = onDevice ? DEVICE_PROFILE : GROUND_PROFILE;
+  // `?beside=0` draws as before WP-2.175's follow-up: each material compiled where it is first drawn.
+  const profile =
+    query.get('beside') === '0'
+      ? defineProfile(budget, budget.id, { budgets: { memory: { pipelinesBeside: false } } })
+      : budget;
   if (onDevice) switches.alignWorkers ??= profile.budgets.memory.buildWorkers;
 
   const container = document.getElementById('app')!;
@@ -626,6 +634,25 @@ async function main(): Promise<void> {
     },
     { standIn: figure.group },
   );
+  /** The player's light, on T: a wisp over the shoulder (playerLight.ts). */
+  const playerLight = new PlayerLight();
+  /** Moves the light on with the drawn character, `dt` s after the last frame. */
+  const carryLight = (dt: number) => {
+    const height = walker.renderBase;
+    const ceiling = playerLight.on && walk.query?.floorAt(walker.renderSpot, height, 0.5)?.ceiling;
+    playerLight.update(
+      dt,
+      {
+        spot: walker.renderSpot,
+        height,
+        heading: walker.renderHeading,
+        eye: hero.eye,
+        radius,
+        ceiling: ceiling || Infinity,
+      },
+      globe.carriedLight,
+    );
+  };
   const heroPose = { spot: walker.renderSpot, heading: 0, height: 0, radius };
   const heroView = {
     eye: globe.chase.eye as Readonly<Vec3d>,
@@ -795,7 +822,7 @@ async function main(): Promise<void> {
         hero.visible = true;
         loadHero();
         helpKeys.innerHTML =
-          '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · left drag orbits · right drag looks · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · <kbd>Backspace</kbd> camera back · <kbd>F8</kbd> snapback · <kbd>F9</kbd> fly · <kbd>M</kbd> map · <kbd>L</kbd> places · <kbd>H</kbd> HUD · <kbd>C</kbd> character · <kbd>Y</kbd> emotes · <kbd>Z</kbd> weapon · <kbd>P</kbd> copy view · <kbd>Ctrl S</kbd> save';
+          '<kbd>W S</kbd> move · <kbd>A D</kbd> sidestep · <kbd>Q E</kbd> turn · <kbd>Space</kbd> jump · left drag orbits · right drag looks · <kbd>Shift</kbd> walk/run · <kbd>Num Lock</kbd> autorun · <kbd>Backspace</kbd> camera back · <kbd>F8</kbd> snapback · <kbd>F9</kbd> fly · <kbd>M</kbd> map · <kbd>L</kbd> places · <kbd>H</kbd> HUD · <kbd>C</kbd> character · <kbd>Y</kbd> emotes · <kbd>Z</kbd> weapon · <kbd>T</kbd> light · <kbd>P</kbd> copy view · <kbd>Ctrl S</kbd> save';
       } else {
         // The free camera (WP-2.22): from the character's camera, which stays put, or over
         // the character when the walk has not drawn yet.
@@ -1496,7 +1523,8 @@ async function main(): Promise<void> {
           if (free.returning) return;
           standUnderCamera();
           returnToCharacter();
-        } else if (fair()) return;
+        } else if (act === 'light') playerLight.toggle();
+        else if (fair()) return;
         else if (act === 'places') panel.toggle();
         else if (act === 'next') goToKind(panel.list.kind, 'next');
         else jumpTime(stepTime(gameTime, 'hour', act === 'later' ? 1 : -1, orbitParams));
@@ -1509,7 +1537,11 @@ async function main(): Promise<void> {
     teleported = true;
   };
   // The world cache, which creates the saves' store with it in a new database (WP-2.116).
-  const store = new WorldStore(indexedDB, [SAVE_STORE]);
+  const store = new WorldStore(indexedDB, [SAVE_STORE, MARK_STORE]);
+  /** The ruins and mounds of the worlds' histories (P-079). */
+  const marks = new WorldMarks();
+  globe.sites.onRefused = (site, why) =>
+    console.info(`[history] nothing is left of ${site.key} above the ground: ${why}`);
   const buildScreen = new BuildScreen();
   /** The start screen's word on the last visit, until a world is built. */
   let lastVisit: HTMLElement | null = null;
@@ -1663,7 +1695,7 @@ async function main(): Promise<void> {
       governor.warmUp(performance.now());
       // The world's places and stations (`worldPlaces`): the summit's top and viewpoint, and the
       // landforms' viewpoints, checked on a few tiles once the list is opened or a `?goto=` names one.
-      const sights = worldPlaces(w, () => globe.quiet());
+      const sights = worldPlaces(w, () => globe.quiet(), history);
       // The review places that need this land with its other towns, and the way there.
       const otherReviews = (): [number, boolean, string] => [
         reviewsOfOther(params.seed, !!history),
@@ -1730,6 +1762,17 @@ async function main(): Promise<void> {
       start.setStatus(`World ${worldParams.seed} is ready${mark}. Click the map, then Walk here.`);
       shown = { key: w.key, params, tectonicN: w.tectonicN, globalN: w.globalN, history };
       challenge.open(w, params.seed);
+      // The history's ruins and mounds, laid as the player comes near (P-079).
+      if (history)
+        void marks
+          .of(w, () => shown?.key !== w.key)
+          .then((found) => {
+            if (shown?.key === w.key)
+              globe.sites.setSites(sitesOf(found, String(params.seed), params.radius));
+          })
+          .catch((err: unknown) => {
+            if (shown?.key === w.key) console.warn('The ruins of this world are missing', err);
+          });
       void saves
         .load(slotOf(w.key))
         .then((read) => {
@@ -1770,13 +1813,18 @@ async function main(): Promise<void> {
         history: history
           ? {
               key: history,
-              settle: (land) =>
-                settleLand(land, {
+              settle: async (land) => {
+                const told = await tellHistory(land, {
                   // The coarse pass has reached 0.85 of its bar when the land is known.
                   progress: (f, year) =>
                     status(`its history: year ${year}`, 0.85 + 0.15 * f, 0, 'its history'),
                   cancelled: () => token !== generation,
-                }),
+                });
+                await marks
+                  .keep(key, told.marks)
+                  .catch((err: unknown) => console.warn('Could not keep the ruins', err));
+                return told.given;
+              },
             }
           : undefined,
         cancelled: () => token !== generation,
@@ -1820,13 +1868,16 @@ async function main(): Promise<void> {
       }
     }
   };
+  /** The spot the URL names, by `lat` and `lon` or as the first two numbers of `cam`. */
+  const spotOfUrl = (): Vec3d | null => {
+    if (query.has('lat') && query.has('lon'))
+      return latLonToDirection(Number(query.get('lat')) * DEG, Number(query.get('lon')) * DEG);
+    const cam = query.get('mode') === 'fly' ? parseCam(query.get('cam')) : null;
+    return cam && latLonToDirection(cam.lat, cam.lon);
+  };
+  const urlSpot = query.get('mode') !== 'map' && !query.has('challenge') ? spotOfUrl() : null;
   /** A spot from the URL or a save, walked to as soon as the terrain exists. */
-  let pendingWalk: PendingWalk | null =
-    query.has('lat') && query.has('lon') && query.get('mode') !== 'map' && !query.has('challenge')
-      ? {
-          dir: latLonToDirection(Number(query.get('lat')) * DEG, Number(query.get('lon')) * DEG),
-        }
-      : null;
+  let pendingWalk: PendingWalk | null = urlSpot && { dir: urlSpot };
 
   // ---- The debug panel
   const TILE_MODE_FOR: Record<string, TileViewMode> = {
@@ -2395,6 +2446,7 @@ async function main(): Promise<void> {
     if (viewParams.mode !== 'walk') actionMenu.open = false;
     else if (intent.pressed.has('actionMenu') || fingers?.actions) actionMenu.toggle();
     else if (intent.pressed.has('drawWeapon')) hero.toggleWeapon();
+    if (intent.pressed.has('playerLight')) playerLight.toggle();
     // The orientation HUD (WP-2.100): H toggles it in both the walk and the free camera;
     // P copies the view block everywhere (below, in each mode's branch).
     if (intent.pressed.has('hud')) {
@@ -2521,6 +2573,7 @@ async function main(): Promise<void> {
       map.setHere(v?.dir ?? null, v?.heading);
       map.render(dt);
     } else {
+      carryLight(dt);
       globe.render(dt);
       // The map's here-mark follows the active camera's ground place, as the map view's
       // does (WP-2.88), so the inset's dot sits where the camera stands.
