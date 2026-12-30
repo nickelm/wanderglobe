@@ -24,12 +24,14 @@
  * `WGSL=dir` keeps every shader's text there and counts what is in it (`pipelineLog.ts`),
  * `BESIDE=1` compiles as a page does (`DrawingPipelines`), the materials of every world while it opens,
  * `KERNELS=1` lists every pipeline the device was asked for, before the opening and at each place,
+ * `BIG_FORMS=file` opens it with the big forms (`?bigForms=1`) and keeps the roads round them in that
+ * file: the first run lays them, as a first visit does, and the next opens with them stored,
  * `OUT` a JSON of the counts, `PROFILE=1` the main thread's time by the engine's functions.
  */
 import { IDBFactory } from 'fake-indexeddb';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { Session } from 'node:inspector/promises';
-import { deserialize } from 'node:v8';
+import { deserialize, serialize } from 'node:v8';
 import { it } from 'vitest';
 import { CubeGrid } from '../src/core/cubeGrid';
 import { latLonToDirection } from '../src/core/coords';
@@ -59,10 +61,13 @@ import { firstLinks } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
 import { NETWORK } from '../src/world/networks/link';
 import { openWorld } from '../src/world/open/openWorld';
+import { formRoadsKey } from '../src/world/open/storedParts';
+import type { StoredRoads } from '../src/world/open/storedParts';
 import type { OpenedWorld } from '../src/world/open/openWorld';
 import { GpuWatch } from '../src/world/gpu/gpuWatch';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { WorldQuery } from '../src/world/query';
+import { waterVersion } from '../src/world/water/worldRivers';
 import { WeatherGrid } from '../src/world/weather/grid';
 import { buildWorld, graphWorld } from '../src/world/worldBuild';
 import { GENERATOR_VERSION, WorldStore, worldKey } from '../src/world/worldStore';
@@ -220,8 +225,14 @@ it('walks here', async () => {
   let clock = 0;
   let cover: string | null = null;
   const worldgen = new WorldgenClient();
-  const switches = { alignWorkers: env.WORKERS ? Number(env.WORKERS) : null };
-  const ahead = drawAhead(view, { radius: R, forms: false });
+  const roadsFile = env.BIG_FORMS;
+  const switches = {
+    alignWorkers: env.WORKERS ? Number(env.WORKERS) : null,
+    bigForms: roadsFile !== undefined,
+  };
+  if (roadsFile && existsSync(roadsFile))
+    await store.saveRoads(deserialize(readFileSync(roadsFile)) as StoredRoads);
+  const ahead = drawAhead(view, { radius: R, forms: switches.bigForms });
   const opening = openWorld({
     params,
     resolution: COARSE_RESOLUTION,
@@ -249,8 +260,23 @@ it('walks here', async () => {
     },
   });
   const { radius, reliefScale } = params;
-  view.terrain.warm(gpu, { n: DEFAULT_GLOBAL_RESOLUTION, radius, reliefScale, forms: false });
+  view.terrain.warm(gpu, {
+    n: DEFAULT_GLOBAL_RESOLUTION,
+    radius,
+    reliefScale,
+    forms: switches.bigForms,
+  });
   const world = (await opening) as OpenedWorld;
+  if (roadsFile && !existsSync(roadsFile)) {
+    const key = worldKey(params, COARSE_RESOLUTION, DEFAULT_GLOBAL_RESOLUTION);
+    let roads: StoredRoads | null = null;
+    for (let i = 0; i < 120 && !roads; i++) {
+      roads = await store.loadRoads(formRoadsKey(key, waterVersion(undefined)));
+      if (!roads) await new Promise((r) => setTimeout(r, 500));
+    }
+    console.log(roads ? 'the roads round the forms are stored' : 'NO roads stored round the forms');
+    if (roads) writeFileSync(roadsFile, serialize(roads));
+  }
   pipelines('before the opening');
   if (beside) {
     await firstPicture(view, map);

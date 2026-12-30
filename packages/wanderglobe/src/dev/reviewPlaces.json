@@ -2288,6 +2288,7 @@
         "pitch": -11.46
       },
       "settled": "given",
+      "history": "nornir-12",
       "view": "deshe-brebarv"
     },
     {
@@ -2304,6 +2305,7 @@
         "pitch": -11.46
       },
       "settled": "given",
+      "history": "nornir-12",
       "view": "bovwodan"
     },
     {
@@ -2320,6 +2322,7 @@
         "pitch": -11.46
       },
       "settled": "given",
+      "history": "nornir-12",
       "view": "dinog-lynag"
     }
   ]

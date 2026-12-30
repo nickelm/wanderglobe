@@ -12,7 +12,9 @@ import {
   eyeOf,
   reviewEntriesFor,
   reviewEntryProblem,
+  reviewIsStale,
   reviewLabel,
+  reviewLine,
   reviewPose,
   reviewsElsewhere,
 } from '../src/dev/reviewPlaces';
@@ -76,6 +78,47 @@ describe('review places (D-643)', () => {
     expect(reviewEntriesFor(file, '1983').map((e) => e.name)).toEqual(['own', 'land']);
     expect(reviewEntriesFor(file, '1983', true).map((e) => e.name)).toEqual(['told', 'land']);
     expect([true, false].map((given) => reviewsElsewhere(file, '1983', given))).toEqual([1, 1]);
+  });
+
+  it('says which places an older history left behind', () => {
+    const told = entry({ settled: 'given', history: 'nornir-10' });
+    const undated = entry({ settled: 'given' });
+    expect(reviewIsStale(told, 'nornir-10')).toBe(false);
+    expect(reviewIsStale(told, 'nornir-11')).toBe(true);
+    expect(reviewIsStale(undated, 'nornir-10')).toBe(true);
+    // The land and the engine's own towns do not move with a history, and an unknown one says nothing.
+    expect(reviewIsStale(entry({ settled: 'any' }), 'nornir-11')).toBe(false);
+    expect(reviewIsStale(entry({}), 'nornir-11')).toBe(false);
+    expect(reviewIsStale(told, undefined)).toBe(false);
+    expect(reviewLine(told, 'nornir-10')).toBe('what to see');
+    expect(reviewLine(told, 'nornir-11')).toMatch(/^Out of date: .*what to see$/);
+    expect(reviewEntryProblem(told)).toBe('');
+    expect(reviewEntryProblem(entry({ history: 'nornir-10' }))).not.toBe('');
+    expect(reviewEntryProblem(entry({ settled: 'given', history: '10' }))).not.toBe('');
+  });
+
+  it('warns in the list of a place an older history left behind', () => {
+    const file: ReviewFile = {
+      places: [entry({ name: 'told', settled: 'given', history: 'nornir-10' })],
+    };
+    const line = (history: string) =>
+      placesOf(
+        placeRegistry({
+          radius: R,
+          seed: '1983',
+          history,
+          alignments: null,
+          graph: {
+            settlements: { given: new Int32Array(1), cells: [] },
+            features: { count: 0, names: [] },
+            wonders: [],
+          } as unknown as Parameters<typeof placeRegistry>[0]['graph'],
+          reviews: file,
+        }),
+        'review',
+      ).map((p) => p.description);
+    expect(line('nornir-10')).toEqual(['what to see']);
+    expect(line('nornir-11')[0]).toMatch(/^Out of date/);
   });
 
   it('frames an eye over the ground and a fixed cam', () => {

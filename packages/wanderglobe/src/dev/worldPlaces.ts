@@ -46,8 +46,15 @@ export interface WorldPlaces {
 
 const rest = () => new Promise<void>((r) => setTimeout(r, 0));
 
-/** `turn` is awaited before each lot of tiles: a view says there when the ground it stands on is in. */
-export function worldPlaces(w: OpenedWorld, turn?: () => Promise<void>): WorldPlaces {
+/**
+ * `turn` is awaited before each lot of tiles: a view says there when the ground it stands on is in.
+ * `history` is the key of the history that settled the world, where one did.
+ */
+export function worldPlaces(
+  w: OpenedWorld,
+  turn?: () => Promise<void>,
+  history?: string,
+): WorldPlaces {
   const { params, global, alignments } = w;
   const gw = w.graphWorld;
   const stations = wonderStations(
@@ -81,6 +88,7 @@ export function worldPlaces(w: OpenedWorld, turn?: () => Promise<void>): WorldPl
   const placeWorld = {
     radius: params.radius,
     seed: params.seed,
+    history,
     alignments,
     bridges: alignments
       ? {
