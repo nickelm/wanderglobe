@@ -72,7 +72,8 @@ try {
       'warning: a software adapter in gpu mode; headless Chromium may not reach the GPU. Try HEADED=1.',
     );
   }
-  // After a run that was cut short the app asks before it opens the world again.
+  // After a run that was cut short the app asks, a moment later, before it opens the world again.
+  await page.waitForTimeout(3000);
   for (const again of ['Build the world again', 'Load the saved world']) {
     if (!(await page.evaluate((t) => document.body.innerText.includes(t), again))) continue;
     log(`the last visit was cut short: ${again}`);
@@ -119,6 +120,17 @@ try {
   await page.waitForTimeout(Number(env.WALK ?? 6) * 1000);
   // At least a few frames of walking, however slow they come.
   await page.waitForFunction((f) => window.__probe.frames > f + 10, f1, { timeout, polling: 1000 });
+  // And until the cover is off: under it the walker stands still, however many frames are drawn.
+  await page
+    .waitForFunction(
+      ([x, y, z]) => {
+        const { spot: s, radius } = window.wanderglobe.walker;
+        return Math.hypot(s.x - x, s.y - y, s.z - z) * radius > 1;
+      },
+      before,
+      { timeout: 120_000, polling: 1000 },
+    )
+    .catch(() => {});
   await page.keyboard.up('KeyW');
   const after = await place();
   const radius = await page.evaluate(() => window.wanderglobe.walker.radius);
