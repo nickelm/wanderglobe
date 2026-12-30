@@ -95,7 +95,7 @@ describe('what is held', () => {
     expect(human.radius[0]).toBeCloseTo(human.radius[4], 1);
     expect(bare('troll').radius[0]).toBeGreaterThan(human.radius[0]);
     const robed = wholeOutfits(48, assets.catalog, assets.available).filter(
-      (o) => o.appearance.people === 'human' && o.appearance.body.frame === 'masculine',
+      (o) => o.appearance.people !== 'troll' && o.appearance.body.frame === 'masculine',
     );
     const plans = robed
       .map((o) => assets.wardrobe.plan(o.appearance, peopleOf(o), o.equipment))

@@ -61,7 +61,7 @@
     "wolf.masculine": "skins/wolf.masculine.f08c4344b5.glbz",
     "boar.masculine": "skins/boar.masculine.70c3e7063e.glbz",
     "stag.masculine": "skins/stag.masculine.ab96738455.glbz",
-    "firbolg.masculine": "skins/firbolg.masculine.da5c183e28.glbz",
+    "firbolg.masculine": "skins/firbolg.masculine.c5106e43a3.glbz",
     "body.feminine": "skins/body.feminine.e31100dde1.glbz",
     "parted.feminine": "skins/parted.feminine.54d07881e9.glbz",
     "long.feminine": "skins/long.feminine.12af513cc7.glbz",
@@ -103,7 +103,7 @@
     "nornir.sabatons.feminine": "skins/nornir.sabatons.feminine.c68be530ea.glbz",
     "nornir.helm.feminine": "skins/nornir.helm.feminine.1bde266449.glbz",
     "greatbeard.feminine": "skins/greatbeard.feminine.8b73f5b9f2.glbz",
-    "firbolg.feminine": "skins/firbolg.feminine.9261e7b821.glbz",
+    "firbolg.feminine": "skins/firbolg.feminine.df37cf4e17.glbz",
     "rigid.sword": "rigid/sword.3d1f90b154.glbz",
     "rigid.dagger": "rigid/dagger.8c19d3cd5f.glbz",
     "rigid.greatsword": "rigid/greatsword.78a42562df.glbz",
@@ -690,8 +690,8 @@
     },
     {
       "id": "firbolg",
-      "mask": "textures/firbolg.mask.4318a3e950.webp",
-      "surface": "textures/firbolg.surface.695ffa1530.webp",
+      "mask": "textures/firbolg.mask.7062e58301.webp",
+      "surface": "textures/firbolg.surface.2f1bcc8141.webp",
       "colors": { "primary": "#c99a78", "accent": "#b86a55" },
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/firbolg/paint.ts" }
     },
@@ -1897,7 +1897,7 @@
       "part": "firbolg.head",
       "texture": "firbolg",
       "build": false,
-      "triangles": [3700, 1199, 359],
+      "triangles": [3703, 1285, 446],
       "doubleSided": false,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/firbolg/head.ts" }
     },
@@ -2449,7 +2449,7 @@
       "part": "firbolg.head",
       "texture": "firbolg",
       "build": false,
-      "triangles": [3677, 1200, 360],
+      "triangles": [3974, 1378, 486],
       "doubleSided": false,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/firbolg/head.ts" }
     },

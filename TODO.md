@@ -261,7 +261,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
-- [ ] **P-074, to be written: the game's interface.** Niklas, 2026-12-29: quickbars one fills and locks oneself, more than one of them (Ctrl and Alt with a number for the second and third), and later binds one programs, such as Shift-E for the great heal and Shift-W for the group's.
+- [ ] **P-074, D-1448, the game's interface** (written 2026-12-30, open): three bars one fills and locks oneself (1 to 0, with Ctrl, with Alt), binds such as Shift-E for the great heal, one bar at a time on a phone. Four questions; three packages.
 - [x] **D-1442** foes against a group in full gear: a Berserker alone now beats three bärsärkar of its level. Decided 2026-12-30: as recommended.
 - [x] **D-1445** where our Shaman departs from the original's: no endurance spell and no resistances, one cure for disease and poison, a renewal in smaller steps in a fight. Decided 2026-12-30: as recommended.
 - [ ] **D-1447** where firbolgs are before the Celtic realm exists: to create, as companions and as robbers, but never as those who take a beast's shape. Recommended: keep it so.
@@ -415,7 +415,6 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1064: `claude/vigilant-bohr-26kl2c`, a spare for the ledges (WP-2.124b), 2026-12-24.
 - D-1227 to D-1231: `claude/vigilant-bohr-26kl2c`, spares for the dense footpaths (P-067), 2026-12-25.
 - D-1364 to D-1366: `claude/dazzling-bohr-upjos0`, the group (P-070), 2026-12-28.
-- P-074: `claude/dazzling-bohr-upjos0`, the game's interface: quickbars and quickbinds, 2026-12-29.
 - WP-2.227, WP-2.228: `claude/vigilant-bohr-26kl2c`, the character creator on an opening screen, the shiver of edited ground, 2026-12-29.
 - D-1425 to D-1430: `claude/vigilant-bohr-26kl2c`, forest floors, night light in the woods, titles of areas, 2026-12-29.
 - WP-2.238, WP-2.239, P-077, D-1432 to D-1437, D-1439, D-1440: `ccr-53dac411-bt2g4y`, bridges in villages, flags by realm and palms, pile villages and lake jetties, temples (P-077), 2026-12-29.
@@ -427,6 +426,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 ## Known Gaps
 
+- **Clothes on a firbolg** (WP-2.243, 2026-12-30): layers show through each other more than on a human, on whom 7 cm² do in a mean pose, against 40 cm²: a cloak over shoulder plates, and a robe under a cloak in a sprint. A mending of the garments' weights at the shoulders would help every broad people.
 - **Pinned for the Shaman** (Niklas, 2026-12-30; D-1445): an endurance spell, resistances to heat, cold and matter (which need kinds of damage), and nearsight with its cure.
 - [ ] **WP-2.210 on the G14** (signed off 2026-12-28; on by default since 2026-12-29, D-1438): `?seed=3`, the frame time in Kel's market and lanes, with and without `&earthen=0`. A package then fills a city's open ground (D-1357).
 - [ ] **Niklas's G14 test of 2026-12-28/29** (generator 45; seeds 2024, 1983, 4 and 3). Works well: paths and ground cover, rivers in the lowland, villages ("absolutely gorgeous"), stairs, collision and the guild hall's inside, mesa country ("something to keep"), Kel's market. 28 to 30 fps in forest, later 40 and more; 60 and more at a mesa. To do, by who owns it:

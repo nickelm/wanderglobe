@@ -4616,7 +4616,7 @@ _P-072, the second of its order of work, its other half; P-066, part H; on the g
 **Built 2026-12-30; waits for sign-off.** The first people of the Celtic realm (P-075), as D-1446 decided: a head of our own on the common body, stretched.
 
 - **The body.** 2.15 to 2.6 m, usually 2.4; the chest deep, the waist narrow. All garments, weapons and clips fit it as they are.
-- **The head.** Modeled in code as the troll's is, one for each frame: big and round, with a round nose, big ears and a smile; freckles, red cheeks. Its eyes and brows are its own; hair, beards and helmets are the common ones, fitted to it (`HEAD_FITS`). Every feature of the creator works on it.
+- **The head.** Modeled in code as the troll's is, one for each frame: big and round, with a round nose, big ears and a smile; freckles, red cheeks. Its eyes and brows are its own; hair, beards and helmets are the common ones, fitted to it (`HEAD_FITS`). Every feature of the creator works on it. Under a hood or helmet the ears come off whole.
 - **Colors.** Red and brown hair for the most part; green and purple hair and eyes to choose.
 - **Attributes.** The original's: strength 90, empathy 70, dexterity and quickness 40, the rest 60.
 - **In the world.** One can create a firbolg, and firbolgs join groups. They rob, one or two of them, with a long sword in both hands; they do not rage in a beast's shape (D-1447).

@@ -552,16 +552,23 @@ const BRUSHES: readonly Brush[] = [
   },
 ];
 
+/** A stroke that widens all there is of a head by these shares, from behind the nose. */
+function wider(scale: Point): Stroke {
+  return {
+    at: (l) => between(l.skull, l.mouth, 0.3),
+    paired: false,
+    reach: [0.24, 0.2, 0.25],
+    scale,
+  };
+}
+
 /** How a frame's skull grows into the one a people's head is modeled over. */
-const HEAD_FITS: Partial<Record<HeadId, readonly Stroke[]>> = {
-  firbolg: [
-    {
-      at: (l) => between(l.skull, l.mouth, 0.3),
-      paired: false,
-      reach: [0.24, 0.2, 0.25],
-      scale: [0.36, 0.03, 0.04],
-    },
-  ],
+const HEAD_FITS: Partial<Record<HeadId, Readonly<Record<BodyFrame, readonly Stroke[]>>>> = {
+  firbolg: {
+    masculine: [wider([0.36, 0.03, 0.04])],
+    // The hair of this frame lies closer at the back.
+    feminine: [wider([0.36, 0.03, 0.1])],
+  },
 };
 
 /** What the eyes' features do at 1: m sideways, share of the size, radians, m forward. */
@@ -768,7 +775,7 @@ export function fitToHead(
   frame: BodyFrame,
   head: HeadId,
 ): void {
-  const strokes = HEAD_FITS[head];
+  const strokes = HEAD_FITS[head]?.[frame];
   if (!strokes) return;
   const marks = FACE_LANDMARKS[frame];
   const { rows, count } = laid(

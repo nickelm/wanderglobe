@@ -8817,6 +8817,10 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-30 (Niklas: "Accept as recommended, sign off on all three, merge and proceed."). As recommended: A, a head of our own on the common body.
 
+### D-1448 · 2026-12-30 · open · Bars one fills oneself, and binds
+
+P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fixed place and key. Recommended: three bars of ten places (1 to 0, alone, with Ctrl and with Alt), filled from a book and locked by a padlock; binds of a key, with or without Shift, Ctrl or Alt, to one thing, on a chosen person if one likes; one press is one act, never several; a bind may choose whoever is hurt worst; one bar at a time on a phone. The proposal asks four questions.
+
 ### D-1447 · 2026-12-30 · open · Where firbolgs are before the Celtic realm is
 
 **Question** (WP-2.243). The firbolg belongs to the Celtic realm (P-075), which does not exist yet. Where is it until then? **As built.** One can create one and play it as any class there is. Firbolgs join groups, and rob on the road with a long sword in both hands. They are never bärsärkar, ulvhednar, galtbärsärkar or huskarlar, whose beast shapes are the Norse realm's. **Recommendation.** Keep it so: the figure is seen in play from now on. When the Celtic realm comes, the choice of a realm decides which peoples and classes one may pick.

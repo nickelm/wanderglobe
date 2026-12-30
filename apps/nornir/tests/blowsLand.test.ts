@@ -55,6 +55,7 @@ const FARTHEST: Record<string, number> = {
   'rovare dvarg': 3.97,
   'rovare alv': 3.76,
   'rovare vatte': 3.6,
+  'rovare firbolg': 4.33,
   'rovare troll': 4.56,
   'barsark human': 3.86,
   'barsark dvarg': 4.59,

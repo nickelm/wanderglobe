@@ -13,11 +13,13 @@ import {
   FACE_LANDMARKS,
   FACE_SHAPES,
   faceField,
+  fitToHead,
 } from '../src/game/character/face';
 import type { Face, HeadId, HeadMarks } from '../src/game/character/face';
 import type { CharacterManifest } from '../src/game/character/manifest';
 import { BODY_FRAMES, PEOPLES } from '../src/game/character/peoples';
 import type { BodyFrame } from '../src/game/character/peoples';
+import { BODY_REGIONS } from '../src/game/items';
 import { readFrame } from '../tools/characters/skinGlb';
 import type { MeshData } from '../tools/characters/skinMesh';
 
@@ -266,5 +268,64 @@ describe.each(HEADS)('on the %s head', (head) => {
     const p = Float32Array.from([...marks.noseTip]);
     deformFace(p, null, frame, {});
     expect(p).toEqual(Float32Array.from([...marks.noseTip]));
+  });
+});
+
+describe.each(BODY_FRAMES)('hair on the firbolg’s head, %s', (frame) => {
+  it.each(['parted', 'buzzed', 'long', 'buns'])('covers the scalp at the back: %s', (style) => {
+    const head = part(`firbolg.${frame}`, 'body')!;
+    const hair = meshes[frame].get(`${style}.${frame}`)!;
+    const p = hair.position.slice();
+    fitToHead(p, null, frame, 'firbolg');
+    const { skull } = FACE_LANDMARKS[`firbolg.${frame}`];
+    const corner = (i: number) => [0, 1, 2].map((k) => p[hair.index[i] * 3 + k] - skull[k]);
+    const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const by = (a: number[], b: number[]) => [
+      a[1] * b[2] - a[2] * b[1],
+      a[2] * b[0] - a[0] * b[2],
+      a[0] * b[1] - a[1] * b[0],
+    ];
+    const tris = Array.from({ length: hair.index.length / 3 }, (_, t) => {
+      const [a, b, c] = [corner(t * 3), corner(t * 3 + 1), corner(t * 3 + 2)];
+      return { a, b, c, n: [by(a, b), by(b, c), by(c, a)], volume: dot(a, by(b, c)) };
+    });
+    let seen = 0;
+    let bare = 0;
+    for (let i = 0; i < head.position.length; i += 3) {
+      const v = [0, 1, 2].map((k) => head.position[i + k] - skull[k]);
+      // The back of the skull, over the ears and off the crown's parting.
+      if (v[2] > -0.05 || v[1] < -0.01 || v[1] > 0.05) continue;
+      seen++;
+      // Out from the skull's middle, the hair is met after the skin.
+      let out = 0;
+      for (const { n, volume } of tris) {
+        const w = n.map((m) => dot(m, v));
+        if (!w.every((x) => x >= 0) && !w.every((x) => x <= 0)) continue;
+        out = Math.max(out, volume / (w[0] + w[1] + w[2]));
+      }
+      if (out < 1) bare++;
+    }
+    expect(seen).toBeGreaterThan(40);
+    expect(bare / seen).toBeLessThan(0.05);
+  });
+});
+
+describe.each(BODY_FRAMES)('the firbolg’s ears, %s', (frame) => {
+  it('come off whole under a hood, and nothing else with them', () => {
+    const { position, region, index } = part(`firbolg.${frame}`, 'body')!;
+    const ears = BODY_REGIONS.indexOf('ears');
+    const { ear } = FACE_LANDMARKS[`firbolg.${frame}`];
+    let hidden = 0;
+    for (let t = 0; t < index.length; t += 3) {
+      const corners = [0, 1, 2].map((k) => index[t + k] * 3);
+      const middle = [0, 1, 2].map((k) => corners.reduce((s, i) => s + position[i + k] / 3, 0));
+      const out = Math.min(...corners.map((i) => Math.abs(position[i])));
+      const near = Math.hypot(middle[1] - ear[1], middle[2] - ear[2]);
+      if (region![index[t]] === ears) {
+        hidden++;
+        expect(near).toBeLessThan(0.08);
+      } else if (near < 0.08) expect(out).toBeLessThan(0.099);
+    }
+    expect(hidden).toBeGreaterThan(100);
   });
 });

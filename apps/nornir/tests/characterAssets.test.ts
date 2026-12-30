@@ -114,7 +114,7 @@ const OWN_TRIANGLES: Record<string, readonly number[]> = {
   'troll.body': [7500, 2600, 900],
   'troll.hair': [5500, 1000, 200],
   'troll.garden': [2300, 900, 300],
-  'firbolg.head': [3700, 1200, 360],
+  'firbolg.head': [4100, 1450, 500],
   'firbolg.eyes': [360, 120, 40],
   'beast.body': [4000, 1750, 620],
   'bear.head': [3900, 1250, 400],

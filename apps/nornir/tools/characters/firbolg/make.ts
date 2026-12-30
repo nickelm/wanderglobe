@@ -10,6 +10,7 @@ import { TriangleTree } from '../fitGeometry';
 import { cutAlong, plane } from '../regionsCut';
 import { cutRegions } from '../regions';
 import { HEAD_SHAPE, regionLines } from '../regionsLines';
+import type { HeadShape, RegionLines } from '../regions';
 import { levelsOf } from '../simplify';
 import type { NamedMesh } from '../skinGlb';
 import { triangleCount } from '../skinMesh';
@@ -36,16 +37,18 @@ export const FIRBOLG_TEXTURE: TextureSet = {
 };
 
 /** Triangles at the three levels: the common head has 1,100 to 1,250. */
-const TRIANGLES = { head: [3700, 1200, 360], brows: [240, 96, 44], eyes: [360, 120, 40] } as const;
+const TRIANGLES = { head: [3600, 1150, 340], brows: [240, 96, 44], eyes: [360, 120, 40] } as const;
 
 /** How the throat goes into the common neck, by the height over the line under the chin (m). */
 const THROAT = {
   over: 0.02,
+  rim: 0.004,
   seam: -0.004,
   deep: -0.012,
-  under: -0.026,
+  under: -0.021,
   proud: 0.0014,
-  sunk: 0.004,
+  clear: 0.0034,
+  sunk: 0.007,
 };
 
 type Bodies = Record<BodyFrame, { rig: Rig; body: MeshData; eyes: MeshData }>;
@@ -60,8 +63,15 @@ function throat(raw: MeshData, frame: BodyFrame, { rig, body }: Bodies[BodyFrame
   const skin = new TriangleTree(body.position, body.index);
   // Edges along the seam and under it make the line where the two skins cross a straight one.
   let m = raw;
-  for (const h of [THROAT.seam, THROAT.deep]) m = cutAlong(m, (x, y, z) => over(x, y, z) - h);
-  const out = { ...m, position: m.position.slice(), normal: m.normal.slice() };
+  for (const h of [THROAT.rim, THROAT.seam, THROAT.deep])
+    m = cutAlong(m, (x, y, z) => over(x, y, z) - h);
+  const out = {
+    ...m,
+    position: m.position.slice(),
+    normal: m.normal.slice(),
+    joints: m.joints.slice(),
+    weights: m.weights.slice(),
+  };
   for (let i = 0; i < m.position.length / 3; i++) {
     const p = [0, 1, 2].map((k) => m.position[i * 3 + k]);
     const h = over(p[0], p[1], p[2]);
@@ -73,24 +83,61 @@ function throat(raw: MeshData, frame: BodyFrame, { rig, body }: Bodies[BodyFrame
     const n = [0, 1, 2].map((k) =>
       at.reduce((s, v, c) => s + near.weights[c] * body.normal[v * 3 + k], 0),
     );
-    const lift = mix(
-      THROAT.proud,
-      -THROAT.sunk,
-      clamp01((h - THROAT.seam) / (THROAT.deep - THROAT.seam)),
-    );
+    const lift =
+      h > THROAT.seam
+        ? mix(THROAT.proud, THROAT.clear, clamp01((h - THROAT.seam) / (THROAT.rim - THROAT.seam)))
+        : mix(THROAT.proud, -THROAT.sunk, clamp01((h - THROAT.seam) / (THROAT.deep - THROAT.seam)));
+    // Over the seam nothing of the common neck's rim may come through.
+    const off = [0, 1, 2].reduce((s, k) => s + (p[k] - near.point[k]) * n[k], 0);
+    const short = h > THROAT.seam ? Math.max(0, lift - mix(off, lift, w)) : 0;
     for (let k = 0; k < 3; k++) {
-      out.position[i * 3 + k] = mix(p[k], near.point[k] + lift * n[k], w);
+      out.position[i * 3 + k] = mix(p[k], near.point[k] + lift * n[k], w) + short * n[k];
       out.normal[i * 3 + k] = mix(m.normal[i * 3 + k], n[k], w);
     }
     const l = Math.hypot(...out.normal.subarray(i * 3, i * 3 + 3)) || 1;
     for (let k = 0; k < 3; k++) out.normal[i * 3 + k] /= l;
-    if (w < 0.5) continue;
-    const best = at[near.weights.indexOf(Math.max(...near.weights))];
-    out.joints.set(body.joints.subarray(best * 4, best * 4 + 4), i * 4);
-    out.weights.set(body.weights.subarray(best * 4, best * 4 + 4), i * 4);
+    // It hangs on the bones the neck hangs on there, or the two part where the bones are stretched.
+    const bones = new Map<number, number>();
+    const hang = (of: MeshData, v: number, share: number) => {
+      for (let j = v * 4; j < v * 4 + 4; j++)
+        bones.set(of.joints[j], (bones.get(of.joints[j]) ?? 0) + share * of.weights[j]);
+    };
+    hang(m, i, 1 - w);
+    at.forEach((v, c) => hang(body, v, w * near.weights[c]));
+    const four = [...bones].sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const sum = four.reduce((s, [, x]) => s + x, 0);
+    for (let j = 0; j < 4; j++) {
+      out.joints[i * 4 + j] = four[j]?.[0] ?? 0;
+      out.weights[i * 4 + j] = (four[j]?.[1] ?? 0) / sum;
+    }
   }
   return without(out, (x, y, z) => over(x, y, z) < THROAT.under);
 }
+
+/** The ears lie beyond this distance from the middle (m), and the mesh is cut along it. */
+const EAR_OUT = 0.096;
+
+/** The regions of the common head, but for the ears, which stand out of a wider one, and the hairline. */
+function shapeOf(frame: BodyFrame, rig: Rig): HeadShape {
+  const [, y, z] = FACE_LANDMARKS[frame].skull;
+  const o = rig.index('Head') * 3;
+  const [up, front] = [y - rig.restModelT[o + 1], z - rig.restModelT[o + 2]];
+  return {
+    ...HEAD_SHAPE[frame],
+    // Farther back than the common one, or its edge is seen in a wide hood.
+    hairline: HEAD_SHAPE[frame].hairline.map(([h, d]) => [h, d - 0.04] as const),
+    ear: {
+      out: EAR_OUT,
+      low: up - 0.105,
+      high: up + 0.005,
+      back: front - 0.05,
+      front: front + 0.03,
+    },
+  };
+}
+
+/** The lines of the body, with the neck's reaching out to the ears: farther they are a shoulder's. */
+const wideLines = (l: RegionLines): RegionLines => ({ ...l, neck: { ...l.neck, half: 0.15 } });
 
 /** The pack's eyes, brought to the head's sockets. */
 function eyesOf(eyes: MeshData, frame: BodyFrame): MeshData {
@@ -173,7 +220,17 @@ export async function makeFirbolg(
     bakeSheet(images, brows, browForms(frame), browPaint);
     const own = { pack: 'nornir', file: `${FOLDER}/head.ts` };
     for (const [part, mesh, texture, from] of [
-      ['head', cutRegions(head, rig, regionLines(rig, frame), HEAD_SHAPE[frame]), 'firbolg', own],
+      [
+        'head',
+        cutRegions(
+          cutAlong(head, (x) => Math.abs(x) - EAR_OUT, 0.001),
+          rig,
+          wideLines(regionLines(rig, frame)),
+          shapeOf(frame, rig),
+        ),
+        'firbolg',
+        own,
+      ],
       ['eyes', eyesOf(eyes, frame), HEAD_SET, source(frame)],
       ['brows', brows, 'firbolg', own],
     ] as const) {
@@ -182,7 +239,10 @@ export async function makeFirbolg(
           mesh,
           TRIANGLES[part].map((n, k) => ({ triangles: n, rough: k === 2 })),
         )
-      ).map((l) => l.mesh);
+      ).map((l) =>
+        // Thinning moves the surface by more than the throat is off the neck.
+        part === 'head' ? throat(l.mesh, frame, bodies[frame]) : l.mesh,
+      );
       const id = `firbolg.${part}.${frame}`;
       meshes.push({ id, levels });
       records.push({
