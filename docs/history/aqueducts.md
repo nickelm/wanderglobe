@@ -26,22 +26,37 @@ Akewodan's aqueduct has been a ruin for nineteen centuries. In open country its 
 
 ## Result on seed 1983
 
-| Check                                         | Result                                                      |
-| --------------------------------------------- | ----------------------------------------------------------- |
-| Aqueducts laid on the world's own ground      | 78 of 78                                                    |
-| Channel falls all the way from spring to town | 78 of 78                                                    |
-| Length                                        | 4.3 km in the median, 2.0 to 6.6 km                         |
-| Tallest arch above the ground                 | 23 m in the median, 11 to 45 m                              |
-| Rows of arches                                | one in 38, two in 36, three in 4                            |
-| Work to find a line                           | 0.1 s, spread over the frames in steps of 4 to 12 ms        |
-| Triangles of a whole aqueduct                 | 55,000 in the median, 132,000 at most (a scene has 770,000) |
-| Towns, realms and names of the world          | the same as before                                          |
+| Check                                            | Result                                                      |
+| ------------------------------------------------ | ----------------------------------------------------------- |
+| Aqueducts laid on the world's own ground         | 78 of 78                                                    |
+| Channel falls all the way from spring to town    | 78 of 78                                                    |
+| Length, first stone above the ground to the last | 4.3 km in the median, 2.0 to 6.6 km                         |
+| Tallest arch above the ground                    | 23 m in the median, 11 to 45 m                              |
+| Rows of arches                                   | one in 38, two in 36, three in 4                            |
+| Work to find a line                              | 0.1 s, spread over the frames in steps of 4 to 12 ms        |
+| Triangles of a whole aqueduct                    | 55,000 in the median, 132,000 at most (a scene has 770,000) |
+| Towns, realms and names of the world             | the same as before                                          |
 
 On worlds 1 to 25 a history has 47 to 88 aqueducts, 65 on average, and half of them still run. All that was asked of those worlds before still holds, with the one miss known from WP-3.11 (world 25).
 
+## Cost
+
+The benchmark ride along the old road passes the Aqueduct of Roher Carthin, 300 m away at the nearest. It ran once with the aqueducts and twice without, on a machine without a graphics card, with forest and grass switched off.
+
+| Per frame                     | Without        | With     |
+| ----------------------------- | -------------- | -------- |
+| Time to draw, median          | 778 and 839 ms | 885 ms   |
+| Time to draw, mean            | 923 and 940 ms | 1,017 ms |
+| Draw calls, median            | 43             | 57       |
+| Triangles, median             | 720,000        | 832,000  |
+| Game code for all sites, mean | 0.8 and 0.9 ms | 1.1 ms   |
+
+Drawing takes about 9% longer near an aqueduct, while the two equal runs differ by 2% in the mean and 8% in the median. What that means on a real graphics card is unmeasured; `?bench=oldroad` shows it.
+
+An aqueduct is laid as the player comes near, and then takes its turn among the ruins within 11 km. After a jump across the world it can therefore appear some seconds late. Somebody who rides there should not notice, since the work begins kilometers ahead.
+
 ## What is left out
 
-- **Frame time.** No graphics card has measured it yet, and none of the benchmark paths is known to pass an aqueduct.
 - **Low walls at roads.** Where a road crosses a stretch that is lower than 7.5 m, the wall is left open and the water has no visible way over. Three of the 40 in use have such a gap longer than 30 m.
 - **The town's end.** The aqueduct stops at a tower at the edge of the town. It does not know the streets, and no fountain in the town shows its water.
 - **Other things in its way.** A small remain or a villa may stand in the line.

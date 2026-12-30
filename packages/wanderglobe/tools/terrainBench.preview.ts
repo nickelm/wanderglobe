@@ -11,7 +11,8 @@
  * ALIGNMENTS), ALIGNMENTS (a record of tools/alignment.preview.ts, SAVE: the roads' corridors,
  * bridges and tunnels, as the app has them once aligned), STEP (the simulated frame, s; 1/30), W and H
  * (1280×704; W a multiple of 64), WEATHER (fair), HOUR (local hour at the path's start: the path's own `hour`, else 11),
- * WARMUP (most frames to settle before the path, 900), OUT (tools/out), TAG (added to the
+ * WARMUP (most frames to settle before the path, 900), SITE_MS (ms a frame for laying the host's
+ * sites while it settles, until none waits), OUT (tools/out), TAG (added to the
  * file names), SHOTS (n: also saves n frames spread over each path, the first and the last
  * among them, as bench-<path>-<date>-<t>s.png, read back after the frame's measurement),
  * CHECKS (1: the image checks of tools/bench/imageChecks.ts, coplanarity, cracks and pops, on
@@ -483,10 +484,14 @@ it(
       const w0 = performance.now();
       let settled = 0;
       let warm = 0;
+      const siteMs = s.sites.budgetMs;
+      if (process.env.SITE_MS) s.sites.budgetMs = Number(process.env.SITE_MS);
       for (; warm < warmup && settled < 3; warm++) {
         await frame(0);
-        settled = sceneIdle(s) ? settled + 1 : 0;
+        const laid = !process.env.SITE_MS || s.sites.stats.pending === 0;
+        settled = laid && sceneIdle(s) ? settled + 1 : 0;
       }
+      s.sites.budgetMs = siteMs;
       const warmSeconds = (performance.now() - w0) / 1000;
       console.log(
         `${name}: settled in ${warm} frames, ${warmSeconds.toFixed(1)} s${settled < 3 ? ' (not idle: WARMUP reached)' : ''}`,
