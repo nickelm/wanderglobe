@@ -395,9 +395,15 @@ export class ObjectShadow {
     if (!m) {
       m = new NodeMaterial();
       m.name = 'ObjectShadowDepth';
-      const s = source as Material & { positionNode?: Node; castShadowPositionNode?: Node };
+      const s = source as Material & {
+        positionNode?: Node;
+        castShadowPositionNode?: Node;
+        maskShadowNode?: Node | null;
+      };
       const position = s.castShadowPositionNode ?? s.positionNode;
       if (position) m.positionNode = position;
+      // What is cut out of its cards (the grown trees' leaves) casts its holes too.
+      if (s.maskShadowNode) m.maskNode = s.maskShadowNode as Node<'bool'>;
       m.colorNode = vec4(0, 0, 0, 1);
       m.colorWrite = false;
       m.fog = false;

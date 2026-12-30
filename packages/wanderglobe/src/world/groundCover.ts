@@ -212,8 +212,8 @@ export interface CoverSite {
 }
 
 /** One placed item: its kind, place in the cell (0..1), scale, turn (rad), shade and height (m). */
-export interface CoverItem {
-  kind: CoverKind;
+export interface CoverItem<K extends string = CoverKind> {
+  kind: K;
   u: number;
   v: number;
   scale: number;
@@ -222,6 +222,8 @@ export interface CoverItem {
   height: number;
   /** A stone's color (linear) by its settlement's dust (`PlantedCover.tone`). */
   tone?: readonly [number, number, number];
+  /** What its frame rises per meter along its own x and z (WP-2.231a): a log lies along its slope. */
+  lean?: readonly [number, number];
 }
 
 type Mix = Partial<Record<CoverKind | 'flowers', number>>;

@@ -161,6 +161,8 @@
  *          OFF=softForms; the ink hull stays retired); TREATMENTS=soft0,soft1 renders each view
  *          without and with the soft forms,
  *        LIGHT=lambert draws today's light, before WP-2.51's painted ramp (as TRY=lambert);
+ *          TREATMENTS=floor1,floor0 renders each view with what lies on the forests' floors and
+ *          without it (WP-2.231a),
  *          TREATMENTS=lambert,painted renders each view in both lights; SAGA_SUN=noon,low
  *          renders VIEWS=saga's stills at noon and with the sun 8° up to the side in place of
  *          their own times (-noon and -low in the names; the golden variants dropped),
@@ -868,14 +870,16 @@ function bermViews(seed: string): PreviewView[] {
     cam: [number, number, number, number, number, number];
     /** Over the finest bake's ground (m) instead of the cam's altitude (WP-2.64c's close views). */
     ground?: number;
+    /** The day of the world's year, for DAY's (WP-2.231a). */
+    day?: number;
   }[];
   const only = (process.env.BERM_ONLY ?? '').split(',').filter(Boolean);
   const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, detail: true };
-  const day = Number(process.env.DAY ?? 0);
   const out: PreviewView[] = [];
   for (const v of all) {
     if (v.seed !== seed) continue;
     if (only.length > 0 && !only.some((w) => v.name.includes(w))) continue;
+    const day = v.day ?? Number(process.env.DAY ?? 0);
     const [lat, lon, altitude, heading, pitch, fov] = v.cam;
     const pose = {
       lat: lat * DEG,
@@ -3341,10 +3345,12 @@ it('renders preview views', { timeout }, async () => {
           part !== 'obj0' &&
           part !== 'obj1' &&
           part !== 'soft0' &&
-          part !== 'soft1'
+          part !== 'soft1' &&
+          part !== 'floor0' &&
+          part !== 'floor1'
         )
           throw new RangeError(
-            `TREATMENTS: ${part} is none of ${GRASS_MODES}, tips<n>, ${SAGA_SHOTS}, ${LIGHT_SHOTS}, veg0/1, cover0/1, water0/1, shadow0/1, obj0/1, soft0/1`,
+            `TREATMENTS: ${part} is none of ${GRASS_MODES}, tips<n>, ${SAGA_SHOTS}, ${LIGHT_SHOTS}, veg0/1, cover0/1, water0/1, shadow0/1, obj0/1, soft0/1, floor0/1`,
           );
       return t;
     });
@@ -5735,6 +5741,7 @@ it('renders preview views', { timeout }, async () => {
         (scene.structures.group.visible ? scene.structures.stats.pending : 0) +
         (scene.cities.group.visible ? scene.cities.stats.pending : 0) +
         (scene.groundCover.group.visible ? scene.groundCover.stats.pending : 0) +
+        (scene.forestFloor.group.visible ? scene.forestFloor.stats.pending : 0) +
         (scene.bridges.group.visible ? (scene.bridges.stats.pending ?? 0) : 0) +
         scene.sites.stats.pending +
         (scene.fieldBoundaries.group.visible ? scene.fieldBoundaries.stats.pending : 0) +
@@ -5746,7 +5753,7 @@ it('renders preview views', { timeout }, async () => {
       if (f === 399)
         console.log(
           `${v.name}: did not settle: terrain ${s.pending}, settling ${s.settling}, trees ${scene.forest.stats.pending}, ` +
-            `towns ${scene.cities.stats.pending} (grown ${scene.grown.stats.pending}), cover ${scene.groundCover.stats.pending}`,
+            `towns ${scene.cities.stats.pending} (grown ${scene.grown.stats.pending}), cover ${scene.groundCover.stats.pending}, floor ${scene.forestFloor.stats.pending}`,
         );
     }
     // The grass computed before a town was planned stands on its paving until the field has been
@@ -5848,6 +5855,7 @@ it('renders preview views', { timeout }, async () => {
           const pending =
             scene.terrain.stats.pending +
             scene.groundCover.stats.pending +
+            scene.forestFloor.stats.pending +
             scene.forest.stats.pending;
           if (f > 20 && pending === 0) break;
         }
@@ -6402,6 +6410,16 @@ it('renders preview views', { timeout }, async () => {
       // WP-2.78: `shadow0` without the objects' shadow map, `shadow1` with it.
       if (parts.includes('shadow0')) scene.objectShadows.enabled = false;
       else if (parts.includes('shadow1')) scene.objectShadows.enabled = true;
+      // WP-2.231a: `floor0` without what lies on the forests' floors, `floor1` with it.
+      if (parts.includes('floor0')) scene.settings.layers.off('forestFloor');
+      else if (parts.includes('floor1')) {
+        scene.settings.layers.apply({ forestFloor: { enabled: true } });
+        for (let f = 0; f < 3000; f++) {
+          scene.render(0);
+          await gpu.finish();
+          if (f > 2 && scene.forestFloor.stats.pending === 0) break;
+        }
+      }
       // `water0` the grass carpet in rivers and on beaches as before (D-357, D-358), `water1` not.
       if (parts.includes('water0') || parts.includes('water1')) {
         setCarpetWater(parts.includes('water1'));
@@ -6735,11 +6753,30 @@ it('renders preview views', { timeout }, async () => {
         `  trees: ${scene.forest.stats.tiles} parts, ${scene.forest.stats.instances} trees, ${(scene.forest.stats.triangles / 1e6).toFixed(2)} M triangles, ${scene.forest.stats.impostors} impostors (atlas baked in ${scene.forest.stats.bakeMs.toFixed(0)} ms), trees ready to ${scene.forest.stats.ready.toFixed(0)} m; ${scene.terrain.stats.shells} canopy shells`,
       );
     }
-    if (scene.groundCover.stats.instances) {
-      const gc = scene.groundCover.stats;
+    for (const [name, gc] of [
+      ['ground cover', scene.groundCover.stats],
+      ['forest floor', scene.forestFloor.stats],
+    ] as const) {
+      if (!gc.instances) continue;
+      const layer = name === 'forest floor' ? scene.forestFloor : scene.groundCover;
+      let bytes = 0;
+      for (const m of layer.group.children)
+        bytes +=
+          ((m.userData.buffer as { array: Float32Array } | undefined)?.array ?? []).length * 4;
       console.log(
-        `  ground cover: ${gc.chunks} chunks, ${gc.instances} items in ${gc.draws} draws, ${(gc.triangles / 1e6).toFixed(3)} M triangles`,
+        `  ${name}: ${gc.chunks} chunks, ${gc.instances} items in ${gc.draws} draws, ${(gc.triangles / 1e6).toFixed(3)} M triangles, ` +
+          `items' buffers ${(bytes / 2 ** 20).toFixed(1)} MiB, the last fill ${gc.fillMs.toFixed(1)} ms`,
       );
+    }
+    if (scene.forestFloor.stats.instances) {
+      // What lies within 30 m of the eye, by kind: what a frame should show.
+      const near = new Map<string, number>();
+      const { x, y, z } = scene.lighting.eye.value;
+      const eyeAt = new Vec3d(x, y, z);
+      scene.forestFloor.forEachItemNear(eyeAt, 30, (_, kind) =>
+        near.set(kind, (near.get(kind) ?? 0) + 1),
+      );
+      console.log(`  on the floor: ${[...near].map(([k, n]) => `${n} ${k}`).join(', ')}`);
     }
     {
       // What the volumetric marches ran over, and the camera's height: for reproducing a view

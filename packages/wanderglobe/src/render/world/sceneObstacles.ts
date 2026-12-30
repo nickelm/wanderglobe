@@ -34,6 +34,7 @@ interface ObstacleLayers {
   readonly terrain: TerrainRenderer;
   readonly forest: ForestLayer;
   readonly groundCover: GroundCoverLayer;
+  readonly forestFloor: GroundCoverLayer;
   readonly cities: CityLayer;
   readonly bridges: BridgeLayer;
   readonly sites: SiteLayer;
@@ -61,7 +62,7 @@ export class SceneObstacles {
     private readonly layers: ObstacleLayers,
     private readonly radius: number,
   ) {
-    const { terrain, forest, groundCover, cities } = layers;
+    const { terrain, forest, groundCover, forestFloor, cities } = layers;
     this.structures = structureSource([], radius);
     this.field = new ObstacleField({
       radius,
@@ -78,6 +79,7 @@ export class SceneObstacles {
         ),
         treeSource((t, i, j) => forest.placed(t, i, j)),
         coverSource((t, i, j) => groundCover.placed(t, i, j), COVER_FLOATS),
+        coverSource((t, i, j) => forestFloor.placed(t, i, j), COVER_FLOATS),
       ],
     });
   }

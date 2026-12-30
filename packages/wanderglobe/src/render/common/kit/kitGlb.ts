@@ -138,7 +138,12 @@ export function openGlb(glb: ArrayBuffer): { json: GltfJson; bin: DataView } {
 }
 
 /** An accessor's values, `width` a row, normalized integers as numbers in 0..1 or −1..1. */
-function read(json: GltfJson, bin: DataView, index: number, width: number): Float64Array {
+export function readAccessor(
+  json: GltfJson,
+  bin: DataView,
+  index: number,
+  width: number,
+): Float64Array {
   const a = json.accessors?.[index];
   const type = a && TYPES[a.componentType];
   const n = a ? COMPONENTS[a.type] : undefined;
@@ -194,13 +199,13 @@ function readMesh(json: GltfJson, bin: DataView, mesh: number, name: string): Ki
     const { POSITION, NORMAL, COLOR_0, TEXCOORD_0 } = p.attributes;
     if (POSITION === undefined || NORMAL === undefined)
       throw new Error(`kit: ${name} lacks positions or normals`);
-    const position = Float32Array.from(read(json, bin, POSITION, 3));
+    const position = Float32Array.from(readAccessor(json, bin, POSITION, 3));
     const n = position.length / 3;
-    const color = COLOR_0 === undefined ? null : read(json, bin, COLOR_0, 3);
-    const uv = TEXCOORD_0 === undefined ? null : read(json, bin, TEXCOORD_0, 2);
+    const color = COLOR_0 === undefined ? null : readAccessor(json, bin, COLOR_0, 3);
+    const uv = TEXCOORD_0 === undefined ? null : readAccessor(json, bin, TEXCOORD_0, 2);
     chunks.push({
       position,
-      normal: Float32Array.from(read(json, bin, NORMAL, 3)),
+      normal: Float32Array.from(readAccessor(json, bin, NORMAL, 3)),
       color: color
         ? Float32Array.from(color, (v) => v / KIT_NEUTRAL)
         : new Float32Array(n * 3).fill(1),
@@ -209,7 +214,7 @@ function readMesh(json: GltfJson, bin: DataView, mesh: number, name: string): Ki
       index:
         p.indices === undefined
           ? Uint32Array.from({ length: n }, (_, i) => i)
-          : Uint32Array.from(read(json, bin, p.indices, 1)),
+          : Uint32Array.from(readAccessor(json, bin, p.indices, 1)),
     });
   }
   if (chunks.length === 0) throw new Error(`kit: ${name} is empty`);

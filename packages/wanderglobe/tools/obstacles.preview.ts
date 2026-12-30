@@ -126,7 +126,9 @@ it('walks a body into, onto and through what stands in the drawn world', async (
         s.cities.stats.pending +
         s.bridges.stats.pending +
         // A forest's far chunks take minutes to place here; the near ones come first.
-        (f < 60 ? s.forest.stats.pending + s.groundCover.stats.pending : 0) +
+        (f < 60
+          ? s.forest.stats.pending + s.groundCover.stats.pending + s.forestFloor.stats.pending
+          : 0) +
         (s.obstacles.ready(body.spot) ? 0 : 1);
       const sig = `${st.drawn}/${st.meshes}`;
       stable = pending === 0 && sig === last ? stable + 1 : 0;

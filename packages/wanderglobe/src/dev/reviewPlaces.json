@@ -274,21 +274,21 @@
       "seed": "1983",
       "package": "WP-2.258",
       "date": "2026-12-30",
-      "name": "shade at a ruin’s foot: Halacar",
+      "name": "shade at a ruin's foot: Debrock",
       "look": "The grass beside the wall darkens with the moss at its foot, so the wall stands in the ground. Step back and it stays.",
       "eye": {
-        "lat": -32.205254,
-        "lon": 140.976563,
-        "height": 7,
-        "heading": 0.0,
-        "pitch": -3.44
+        "lat": -56.493497,
+        "lon": 150.832825,
+        "height": 1.8,
+        "heading": 145,
+        "pitch": -3.4
       },
       "clock": {
-        "day": 20,
-        "hour": 15
+        "day": 355,
+        "hour": 10
       },
       "settled": "given",
-      "history": "nornir-14"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -713,7 +713,7 @@
         "lat": 8.767555,
         "lon": 67.181823,
         "height": 6,
-        "heading": 255.0,
+        "heading": 255,
         "pitch": -1.15
       },
       "clock": {
@@ -1400,7 +1400,7 @@
         "lon": -88.952296,
         "height": 1.7,
         "heading": 127.47,
-        "pitch": 2.0
+        "pitch": 2
       },
       "view": "guild-door",
       "town": "guildhall door"
@@ -1458,7 +1458,7 @@
         "lon": -88.948665,
         "height": 1.7,
         "heading": 281.88,
-        "pitch": 2.0
+        "pitch": 2
       },
       "view": "notice-board",
       "town": "notice board"
@@ -1490,7 +1490,7 @@
         "lon": -88.948989,
         "height": 1.7,
         "heading": 281.88,
-        "pitch": 2.0
+        "pitch": 2
       },
       "view": "inn-door",
       "town": "inn door"
@@ -2968,7 +2968,7 @@
         "lon": -88.953324,
         "height": 1.7,
         "heading": 130.9,
-        "pitch": 9.0
+        "pitch": 9
       },
       "clock": {
         "day": 200,
@@ -2986,7 +2986,7 @@
         "lon": -88.96166,
         "height": 1.7,
         "heading": 84.01,
-        "pitch": 2.0
+        "pitch": 2
       },
       "clock": {
         "day": 200,
@@ -3023,7 +3023,7 @@
         "lat": 45.47961,
         "lon": 98.605741,
         "height": 7,
-        "heading": 0.0,
+        "heading": 0,
         "pitch": -3.44
       },
       "clock": {
@@ -3044,7 +3044,7 @@
         "lat": -31.939101,
         "lon": -60.901318,
         "height": 7,
-        "heading": 0.0,
+        "heading": 0,
         "pitch": -3.44
       },
       "clock": {
@@ -3065,7 +3065,7 @@
         "lat": -31.806318,
         "lon": -60.901318,
         "height": 1.8,
-        "heading": 180.0,
+        "heading": 180,
         "pitch": 0.57
       },
       "clock": {
@@ -3086,7 +3086,7 @@
         "lat": 20.618666,
         "lon": 91.757812,
         "height": 1.8,
-        "heading": 0.0,
+        "heading": 0,
         "pitch": 0.57
       },
       "clock": {
@@ -3107,7 +3107,7 @@
         "lat": -32.205254,
         "lon": 140.976563,
         "height": 7,
-        "heading": 0.0,
+        "heading": 0,
         "pitch": -3.44
       },
       "clock": {
@@ -3128,7 +3128,7 @@
         "lat": 33.610051,
         "lon": 86.732736,
         "height": 7,
-        "heading": 0.0,
+        "heading": 0,
         "pitch": -3.44
       },
       "clock": {
@@ -3149,7 +3149,7 @@
         "lat": -4.880764,
         "lon": 136.248299,
         "height": 7,
-        "heading": 0.0,
+        "heading": 0,
         "pitch": -3.44
       },
       "clock": {
@@ -3170,7 +3170,7 @@
         "lat": 40.347913,
         "lon": -158.174769,
         "height": 7,
-        "heading": 0.0,
+        "heading": 0,
         "pitch": -3.44
       },
       "clock": {
@@ -3191,7 +3191,7 @@
         "lat": 51.303589,
         "lon": 113.841422,
         "height": 30,
-        "heading": 0.0,
+        "heading": 0,
         "pitch": -11.46
       },
       "clock": {
@@ -3212,7 +3212,7 @@
         "lat": 35.753832,
         "lon": -60.117187,
         "height": 30,
-        "heading": 0.0,
+        "heading": 0,
         "pitch": -11.46
       },
       "clock": {
@@ -3233,7 +3233,7 @@
         "lat": -13.929964,
         "lon": 146.601564,
         "height": 48,
-        "heading": 0.0,
+        "heading": 0,
         "pitch": -17.19
       },
       "clock": {
@@ -3390,6 +3390,166 @@
       "settled": "given",
       "history": "nornir-14",
       "view": "old-road-far"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.231a",
+      "date": "2026-12-30",
+      "name": "a fallen giant in a wet wood",
+      "look": "A great tree lies across a glade with its root plate up, moss along its back and ferns in the pit. Walk along it: it blocks the whole way. Then on into the wood: moss cushions, dark bushes, a nurse log every 60 m or so.",
+      "eye": {
+        "lat": 47.991425,
+        "lon": 110.500131,
+        "height": 1.7,
+        "heading": 253,
+        "pitch": -1.7
+      },
+      "clock": {
+        "day": 150,
+        "hour": 12
+      },
+      "settled": "any",
+      "view": "wetconifer-giant1"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.231a",
+      "date": "2026-12-30",
+      "name": "boulders under the pines",
+      "look": "A dry conifer wood: gray boulders up to 4 m under low branches, cones and fallen branches between them, few ferns. Compare it with the wet wood.",
+      "eye": {
+        "lat": 50.870574,
+        "lon": 115.39561,
+        "height": 1.7,
+        "heading": 7.5,
+        "pitch": -5.2
+      },
+      "clock": {
+        "day": 150,
+        "hour": 12
+      },
+      "settled": "any",
+      "view": "dryconifer-boulders2"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.231a",
+      "date": "2026-12-30",
+      "name": "mossy boulders in a broadleaf wood",
+      "look": "A group of rounded, mossy boulders in brown litter, with ferns round their feet. Walk between them. The next pieces stand 50 to 100 m on.",
+      "eye": {
+        "lat": -30.789884,
+        "lon": 160.568594,
+        "height": 1.7,
+        "heading": 60,
+        "pitch": -6.3
+      },
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "settled": "any",
+      "view": "broadleaf-boulders1"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.231a",
+      "date": "2026-12-30",
+      "name": "boulders in the rain forest",
+      "look": "Mossy boulders between very large trunks on a slope, with dark leafy bushes and large ferns. It is the darkest of the floors.",
+      "eye": {
+        "lat": -1.301829,
+        "lon": -39.836031,
+        "height": 1.7,
+        "heading": 97.5,
+        "pitch": 2.3
+      },
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "settled": "any",
+      "view": "tropic-boulders1"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.231a",
+      "date": "2026-12-30",
+      "name": "a giant and its broken top",
+      "look": "A fallen broadleaf seen past a log in the foreground, young trees coming up in its light. Walk round the disc of earth and roots at its foot, then along the trunk to its broken top.",
+      "eye": {
+        "lat": -30.734024,
+        "lon": 160.593554,
+        "height": 1.7,
+        "heading": 60,
+        "pitch": -3.1
+      },
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "settled": "any",
+      "view": "broadleaf-giant2"
+    },
+    {
+      "seed": "7",
+      "package": "WP-2.231a",
+      "date": "2026-12-30",
+      "name": "a fallen giant on an open slope",
+      "look": "A root plate against the sky on a grassy slope at the forest’s edge. It should read as a landmark from 100 m.",
+      "eye": {
+        "lat": 42.17882,
+        "lon": 162.818897,
+        "height": 1.7,
+        "heading": 345,
+        "pitch": 0.3
+      },
+      "clock": {
+        "day": 75,
+        "hour": 12
+      },
+      "view": "slope-giant1",
+      "settled": "any"
+    },
+    {
+      "seed": "7",
+      "package": "WP-2.231a",
+      "date": "2026-12-30",
+      "name": "a lone boulder in a cold wood",
+      "look": "One boulder of about 5 m with ferns on its top and splinters round it, under spruces. The floor round it is bare litter.",
+      "eye": {
+        "lat": -54.62766,
+        "lon": 127.351853,
+        "height": 1.7,
+        "heading": 142.5,
+        "pitch": -0.1
+      },
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "coldconifer-erratic2",
+      "settled": "any"
+    },
+    {
+      "seed": "7",
+      "package": "WP-2.231a",
+      "date": "2026-12-30",
+      "name": "a ring of old stumps",
+      "look": "Low mossy stumps round mushrooms among ferns. A body steps onto the stumps.",
+      "eye": {
+        "lat": 8.033072,
+        "lon": 168.132715,
+        "height": 1.7,
+        "heading": 15,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 75,
+        "hour": 12
+      },
+      "view": "cloud-stumps1",
+      "settled": "any"
     }
   ]
 }

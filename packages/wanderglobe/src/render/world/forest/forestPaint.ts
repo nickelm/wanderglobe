@@ -268,6 +268,21 @@ export function treeOffset(angle: F): V3 {
  * the mip level the footprint gives. Inlined: call it inside a `Fn`.
  */
 export function barkTone(p: V3, kind: F, footprint: F, angle: F): V3 {
+  const radius = max(length(vec2(p.x, p.z)), 0.05) as F;
+  const around = atan(p.z, p.x).div(Math.PI * 2) as F;
+  return barkToneOn({ around, along: p.y as F, radius, over: p.y as F }, kind, footprint, angle);
+}
+
+/** A point on a trunk or a limb: turns round it, meters along it, its radius, height over the foot. */
+export interface BarkPoint {
+  around: F;
+  along: F;
+  radius: F;
+  over: F;
+}
+
+/** `barkTone` at a point given on its own limb, for wood that runs any way (the grown trees). */
+export function barkToneOn(p: BarkPoint, kind: F, footprint: F, angle: F): V3 {
   const tex = forestTextures();
   const off = treeOffset(angle);
   const layer = int(clamp(floor(kind.add(0.5)), 0, BARK_KIT.layers.length - 1)).toVar();
@@ -278,13 +293,11 @@ export function barkTone(p: V3, kind: F, footprint: F, angle: F): V3 {
       select(layer.equal(int(1)), float(f(1)), float(f(2))),
     ) as F;
   const period = byKind((k) => BARK_KIT.layers[k]!.period);
-  const around = atan(p.z, p.x).div(Math.PI * 2);
-  const radius = max(length(vec2(p.x, p.z)), 0.05);
   // The texel's size on the trunk (m), round it and up it: the level where one covers a pixel.
-  const texelU = radius.mul((Math.PI * 2) / BARK_KIT.width);
+  const texelU = p.radius.mul((Math.PI * 2) / BARK_KIT.width);
   const texelV = period.div(BARK_KIT.height);
   const lod = max(log2(footprint.div(sqrt(texelU.mul(texelV)))), 0);
-  const uv = vec2(around.add(off.x), p.y.div(period).add(off.y));
+  const uv = vec2(p.around.add(off.x), p.along.div(period).add(off.y));
   const t = texture(tex.bark, uv).depth(layer).level(lod);
   // As the pixel grows, the tone is lifted from the kind's mean to 1.
   const lift = smoothstep(BARK_LOOK.grainFade[0], BARK_LOOK.patchFade[1], footprint).toVar();
@@ -297,7 +310,7 @@ export function barkTone(p: V3, kind: F, footprint: F, angle: F): V3 {
   // Birch: more dark patches near the foot, from the blotches' noise in A.
   const B = BARK_LOOK.birch;
   const n = t.w.mul(2).sub(1);
-  const low = smoothstep(B.foot, 0.2, p.y).mul(0.35);
+  const low = smoothstep(B.foot, 0.2, p.over).mul(0.35);
   const blot = (x: Node<'float'>) => smoothstep(0.15, 0.4, x).mul(0.75);
   const foot = clamp(
     float(1.08)

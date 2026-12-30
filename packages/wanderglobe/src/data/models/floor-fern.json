@@ -1,0 +1,121 @@
+{
+  "name": "Forest fern",
+  "class": "floor",
+  "groups": {
+    "dark": "fern-dark",
+    "mid": "fern",
+    "light": "fern-light"
+  },
+  "parts": [
+    {
+      "type": "frond",
+      "group": "mid",
+      "from": [0.03, 0, 0.004],
+      "yaw": -7,
+      "length": 0.934,
+      "rise": 0.584,
+      "droop": 0.42,
+      "width": 0.177,
+      "segments": 10
+    },
+    {
+      "type": "frond",
+      "group": "light",
+      "from": [0.02, 0, -0.022],
+      "yaw": 48,
+      "length": 0.957,
+      "rise": 0.537,
+      "droop": 0.42,
+      "width": 0.181,
+      "segments": 10
+    },
+    {
+      "type": "frond",
+      "group": "dark",
+      "from": [0.007, 0, -0.029],
+      "yaw": 76,
+      "length": 1.018,
+      "rise": 0.567,
+      "droop": 0.42,
+      "width": 0.193,
+      "segments": 10
+    },
+    {
+      "type": "frond",
+      "group": "mid",
+      "from": [-0.018, 0, -0.024],
+      "yaw": 128,
+      "length": 1.063,
+      "rise": 0.6,
+      "droop": 0.42,
+      "width": 0.201,
+      "segments": 10
+    },
+    {
+      "type": "frond",
+      "group": "light",
+      "from": [-0.03, 0, 0.005],
+      "yaw": 189,
+      "length": 0.915,
+      "rise": 0.626,
+      "droop": 0.42,
+      "width": 0.173,
+      "segments": 10
+    },
+    {
+      "type": "frond",
+      "group": "dark",
+      "from": [-0.025, 0, 0.017],
+      "yaw": 215,
+      "length": 0.96,
+      "rise": 0.662,
+      "droop": 0.42,
+      "width": 0.182,
+      "segments": 10
+    },
+    {
+      "type": "frond",
+      "group": "mid",
+      "from": [0.0, 0, 0.03],
+      "yaw": 271,
+      "length": 0.99,
+      "rise": 0.631,
+      "droop": 0.42,
+      "width": 0.188,
+      "segments": 10
+    },
+    {
+      "type": "frond",
+      "group": "light",
+      "from": [0.016, 0, 0.025],
+      "yaw": 303,
+      "length": 0.995,
+      "rise": 0.619,
+      "droop": 0.42,
+      "width": 0.189,
+      "segments": 10
+    },
+    {
+      "type": "frond",
+      "group": "light",
+      "from": [0, 0, 0],
+      "yaw": 82,
+      "length": 0.522,
+      "rise": 0.694,
+      "droop": 0.168,
+      "width": 0.144,
+      "segments": 5
+    },
+    {
+      "type": "frond",
+      "group": "light",
+      "from": [0, 0, 0],
+      "yaw": 251,
+      "length": 0.522,
+      "rise": 0.694,
+      "droop": 0.168,
+      "width": 0.144,
+      "segments": 5
+    }
+  ]
+}

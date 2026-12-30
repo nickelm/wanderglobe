@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { MeshBasicNodeMaterial } from 'three/webgpu';
+import type { InstancedBufferGeometry, InstancedInterleavedBuffer, Mesh } from 'three/webgpu';
+import { describe, expect, it, vi } from 'vitest';
 import { Noise3 } from '../src/core/noise';
 import { rng } from '../src/core/rng';
 import { directionToCubeFace } from '../src/core/coords';
@@ -23,8 +25,11 @@ import {
   COVER_FLOATS,
   COVER_SPLIT,
   COVER_TILE_LEVEL,
+  FILL_STEP_MS,
+  GroundCoverLayer,
   placeCoverChunk,
 } from '../src/render/world/ground/groundCoverLayer';
+import { GROUND_KIT } from '../src/render/world/ground/coverKit';
 import type { PlantedCover } from '../src/world/placement/cover';
 import type { CoverContext } from '../src/render/world/ground/groundCoverLayer';
 import { Biome } from '../src/world/biomes';
@@ -218,5 +223,105 @@ describe('ground cover chunks', () => {
   it('cuts tiles into chunks that cover the tile once', () => {
     expect(TILE_TEXELS % COVER_SPLIT).toBe(0);
     expect((TILE_TEXELS / COVER_SPLIT) % (TILE_TEXELS / TILE_SEGMENTS)).toBe(0);
+  });
+});
+
+describe('a fill of the drawn items', () => {
+  const t = tileKey(4, COVER_TILE_LEVEL, 300, 280);
+  const chunk = placeCoverChunk(t, { i: 3, j: 4 }, data(treeDataTile(t)), opts, 7, ctx);
+  const ROOTS = ['pos', 'up', 'color', 'landform', 'slope', 'wrapped'];
+  /** What a fill touches of a layer; the clock runs a fifth of a step's budget at every look. */
+  function layer() {
+    const blank = (n: number) => new Float32Array(n);
+    const attribute = () => ({
+      array: blank(GROUND_KIT.rootCap * 4),
+      clearUpdateRanges() {},
+      addUpdateRange() {},
+    });
+    const model = {
+      position: blank(9),
+      normal: blank(9),
+      color: blank(9),
+      soft: blank(18),
+      tint: blank(3),
+      part: blank(3),
+      height: 1,
+      axisY: 0,
+    };
+    const drawn = GROUND_KIT.kinds.map((kind) => ({ kind, model: kind, from: 0, to: Infinity }));
+    const parts = {
+      kit: GROUND_KIT,
+      drawn,
+      chunks: new Map([['a', { ...chunk, lastUsed: 0, runs: null }]]),
+      meshes: new Map<string, Mesh>(),
+      geometries: new Map(drawn.map((d) => [d.model, model])),
+      material: new MeshBasicNodeMaterial(),
+      group: { add() {} },
+      anchor: new Vec3d(),
+      center: new Vec3d(),
+      filledForward: new Vec3d(),
+      spare: new Map(),
+      spareRoots: new Map(),
+      simpleFrom: null,
+      fillBudgetMs: FILL_STEP_MS,
+      stats: { fillMs: 0, instances: 0 },
+      terrain: { exaggerationUniform: { value: 1 } },
+      roots: {
+        count: { value: 0 },
+        inputs: Object.fromEntries(ROOTS.map((k) => [k, attribute()])),
+      },
+    };
+    type Inside = typeof parts & {
+      filling: Generator<void, void> | null;
+      fill(eye: Vec3d, ranges: number[]): Generator<void, void>;
+      advanceFill(): void;
+    };
+    return Object.assign(Object.create(GroundCoverLayer.prototype) as object, parts) as Inside;
+  }
+  const ranges = GROUND_KIT.kinds.map((k) => GROUND_KIT.range[k] ?? 0);
+  const eyeAt = (m: number) => {
+    const eye = feet(chunk, 1)[0]!.clone();
+    return eye.add(new Vec3d(m, 0, 0));
+  };
+  const picture = (l: ReturnType<typeof layer>) =>
+    [...l.meshes].map(([k, m]) => {
+      const n = (m.geometry as InstancedBufferGeometry).instanceCount;
+      const b = m.userData.buffer as InstancedInterleavedBuffer;
+      return [k, n, [...b.array.slice(0, n * COVER_FLOATS)], m.userData.rootBase];
+    });
+
+  it('takes a share of a frame at a time, and draws the last one until it is whole', () => {
+    let now = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => (now += FILL_STEP_MS / 5));
+    try {
+      const whole = layer();
+      whole.fillBudgetMs = Infinity;
+      whole.filling = whole.fill(eyeAt(0), ranges);
+      whole.advanceFill();
+      expect(whole.filling).toBeNull();
+      expect(whole.stats.instances).toBeGreaterThan(1000);
+
+      const l = layer();
+      const run = (m: number) => {
+        const [before, anchor] = [picture(l), { ...l.anchor }];
+        l.filling = l.fill(eyeAt(m), ranges);
+        let steps = 0;
+        for (; l.filling; steps++) {
+          expect(picture(l)).toEqual(before);
+          expect({ ...l.anchor }).toEqual(anchor);
+          l.advanceFill();
+        }
+        return steps;
+      };
+      expect(run(0)).toBeGreaterThan(4);
+      expect(picture(l)).toEqual(picture(whole));
+      expect(run(9)).toBeGreaterThan(4);
+      whole.filling = whole.fill(eyeAt(9), ranges);
+      whole.advanceFill();
+      expect(picture(l)).toEqual(picture(whole));
+      expect({ ...l.anchor }).toEqual({ ...eyeAt(9) });
+    } finally {
+      clock.mockRestore();
+    }
   });
 });

@@ -11,6 +11,8 @@
  *
  * - `grass`: the grass carpet's clumps and shells near a low camera (`GrassLayer`).
  * - `cover`: the ground cover, bushes, rocks and the understory (`GroundCoverLayer`).
+ * - `forestFloor`: what lies under the trees: ferns, moss, branches, stones and the set pieces
+ *   (`GroundCoverLayer` with the floor's kit, WP-2.231a).
  * - `buildings`: the buildings of industry sites and the town scatter where no planned
  *   settlement draws (`StructureLayer`).
  * - `trees`: the tree kit's mesh trees (`ForestLayer`).
@@ -36,6 +38,7 @@
 export const LAYER_NAMES = [
   'grass',
   'cover',
+  'forestFloor',
   'buildings',
   'trees',
   'impostors',
