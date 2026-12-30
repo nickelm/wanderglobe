@@ -6,7 +6,7 @@
       "package": "WP-2.229",
       "date": "2026-12-29",
       "name": "a village by a river, Kappi Mauvuvurtu",
-      "look": "The switch ?earthen is needed. Pale thatch over brown walls, houses loose along a lane by the water, steps with a rail, boats drawn up. Look at the ground: trodden damp earth, grass up to its edge, no line where the village ends.",
+      "look": "Pale thatch over brown walls, houses loose along a lane by the water, steps with a rail, boats drawn up. Look at the ground: trodden damp earth, grass up to its edge, no line where the village ends.",
       "eye": {
         "lat": 5.791581,
         "lon": 75.579838,
@@ -25,7 +25,7 @@
       "package": "WP-2.229",
       "date": "2026-12-29",
       "name": "the same village from across the river",
-      "look": "The switch ?earthen is needed. About 300 m from the village's middle: do the roofs read apart from the walls, and is no house a box?",
+      "look": "About 300 m from the village's middle: do the roofs read apart from the walls, and is no house a box?",
       "eye": {
         "lat": 5.820775,
         "lon": 75.592819,
@@ -44,7 +44,7 @@
       "package": "WP-2.229",
       "date": "2026-12-29",
       "name": "the market of a town, Thol Tho",
-      "look": "The switch ?earthen is needed. The largest town of these regions, 8,900 people: mat-roofed stalls, the guild hall with the only red, the open meeting hall. Nothing is paved.",
+      "look": "The largest town of these regions, 8,900 people: mat-roofed stalls, the guild hall with the only red, the open meeting hall. Nothing is paved.",
       "eye": {
         "lat": -0.299493,
         "lon": 127.592093,
@@ -63,7 +63,7 @@
       "package": "WP-2.229",
       "date": "2026-12-29",
       "name": "a hamlet in the rainforest, Thihoth Calag",
-      "look": "The switch ?earthen is needed. The way into a clearing. One soft ground from the lane to the forest's edge.",
+      "look": "The way into a clearing. One soft ground from the lane to the forest's edge.",
       "eye": {
         "lat": 22.268988,
         "lon": 136.757813,
@@ -82,7 +82,7 @@
       "package": "WP-2.229",
       "date": "2026-12-29",
       "name": "a hamlet on a hillside, Thalsath Chilvi",
-      "look": "The switch ?earthen is needed. Posts of different length take the slope, with no pad cut under a house; steps where the lane is steep. Climb a ladder to a veranda.",
+      "look": "Posts of different length take the slope, with no pad cut under a house; steps where the lane is steep. Climb a ladder to a veranda.",
       "eye": {
         "lat": 4.958371,
         "lon": 130.688271,
@@ -101,7 +101,7 @@
       "package": "WP-2.229",
       "date": "2026-12-29",
       "name": "a village on the border with the north, Balvitha",
-      "look": "The switch ?earthen is needed. Northern houses with their stone feet and chimneys among houses on posts, whole houses of each, on the village's own ground.",
+      "look": "Northern houses with their stone feet and chimneys among houses on posts, whole houses of each, on the village's own ground.",
       "eye": {
         "lat": -23.666149,
         "lon": 114.257659,
@@ -120,7 +120,7 @@
       "package": "WP-2.229",
       "date": "2026-12-29",
       "name": "the market of a town, Ziqzuy",
-      "look": "The switch ?earthen is needed. The largest of these towns on seed 3, 4,800 people. Walk out by a gate of the palisade.",
+      "look": "The largest of these towns on seed 3, 4,800 people. Walk out by a gate of the palisade.",
       "eye": {
         "lat": 3.114102,
         "lon": -79.800089,
@@ -198,7 +198,7 @@
       "package": "WP-2.211",
       "date": "2026-12-29",
       "name": "border walk 1 of 4: the northern village Marmawunnu",
-      "look": "The switch ?earthen is needed. Four villages along one road, 21 km, from the northern region into the earthen one. Here hedges, gardens and timber houses, and among them the first mud walls on the same green ground.",
+      "look": "Four villages along one road, 21 km, from the northern region into the earthen one. Here hedges, gardens and timber houses, and among them the first mud walls on the same green ground.",
       "eye": {
         "lat": -10.576992,
         "lon": 96.855916,
@@ -217,7 +217,7 @@
       "package": "WP-2.211",
       "date": "2026-12-29",
       "name": "border walk 2 of 4: the northern village Zerpamma",
-      "look": "The switch ?earthen is needed. More of the neighbors' houses: three in ten. The inn and the green are the village's own. Look at an earthen house's foot in the grass and go in by its gate.",
+      "look": "More of the neighbors' houses: three in ten. The inn and the green are the village's own. Look at an earthen house's foot in the grass and go in by its gate.",
       "eye": {
         "lat": -10.135586,
         "lon": 96.41516,
@@ -236,7 +236,7 @@
       "package": "WP-2.211",
       "date": "2026-12-29",
       "name": "border walk 3 of 4: the earthen village Thehuchral",
-      "look": "The switch ?earthen is needed. Over the border: bare dust, and northern houses standing on it among the courts. Dust lies against their stone feet; no lawn and no garden comes with them.",
+      "look": "Over the border: bare dust, and northern houses standing on it among the courts. Dust lies against their stone feet; no lawn and no garden comes with them.",
       "eye": {
         "lat": -9.226778,
         "lon": 96.466699,
@@ -255,7 +255,7 @@
       "package": "WP-2.211",
       "date": "2026-12-29",
       "name": "border walk 4 of 4: the earthen village Dienal Thred",
-      "look": "The switch ?earthen is needed. Mostly courts and flat roofs, a few thatched gables left.",
+      "look": "Mostly courts and flat roofs, a few thatched gables left.",
       "eye": {
         "lat": -8.471939,
         "lon": 96.988892,
@@ -274,7 +274,7 @@
       "package": "WP-2.211",
       "date": "2026-12-29",
       "name": "a border town, northern: the earthen quarter of Irshirzu",
-      "look": "The switch ?earthen is needed. Walk up the street from the timber houses into the quarter of flat roofs. Streets, fences and lanterns stay the town's own; only the houses change.",
+      "look": "Walk up the street from the timber houses into the quarter of flat roofs. Streets, fences and lanterns stay the town's own; only the houses change.",
       "eye": {
         "lat": 1.793309,
         "lon": 93.827599,
@@ -293,7 +293,7 @@
       "package": "WP-2.211",
       "date": "2026-12-29",
       "name": "a border town, earthen: the northern quarter of Vuarizhon",
-      "look": "The switch ?earthen is needed. Gables and chimneys on the bare ground of an earthen town, inside its wall of mud.",
+      "look": "Gables and chimneys on the bare ground of an earthen town, inside its wall of mud.",
       "eye": {
         "lat": 22.099775,
         "lon": -37.622073,
@@ -456,7 +456,7 @@
       "package": "WP-2.225",
       "date": "2026-12-29",
       "name": "the main street and the guild's flags, Kel",
-      "look": "The switch ?earthen is needed. Trodden earth one can see: a pale crust broken along an edge, darker patches, two shallow ruts that end at the market. The red banner with three steps on a mast by the street and on the guild hall beyond; follow it.",
+      "look": "Trodden earth one can see: a pale crust broken along an edge, darker patches, two shallow ruts that end at the market. The red banner with three steps on a mast by the street and on the guild hall beyond; follow it.",
       "eye": {
         "lat": 8.840355,
         "lon": -111.439274,
@@ -474,7 +474,7 @@
       "package": "WP-2.225",
       "date": "2026-12-29",
       "name": "the guild hall on the market, Kel",
-      "look": "The switch ?earthen is needed. The hall by its sign: masts on its roofs, the painted portal and banners at its gate. Round it the town's own dyes on doors, bands, rugs and awnings, none of them this red.",
+      "look": "The hall by its sign: masts on its roofs, the painted portal and banners at its gate. Round it the town's own dyes on doors, bands, rugs and awnings, none of them this red.",
       "eye": {
         "lat": 8.84373,
         "lon": -111.443441,
@@ -492,7 +492,7 @@
       "package": "WP-2.225",
       "date": "2026-12-29",
       "name": "a lane under cloths, Batuchuk",
-      "look": "The switch ?earthen is needed. Cloths over ropes from wall to wall, above head height; walk under them. The earth of the lane against the plain dust of the courts.",
+      "look": "Cloths over ropes from wall to wall, above head height; walk under them. The earth of the lane against the plain dust of the courts.",
       "eye": {
         "lat": 12.715469,
         "lon": -115.895133,
@@ -510,7 +510,7 @@
       "package": "WP-2.210",
       "date": "2026-12-28",
       "name": "the market, Kel",
-      "look": "The switch ?earthen is needed (add it to the page's address; without it the place is a northern one). Two rows of stalls under cloths on bare ground, shops round them, the road through the middle: nothing paved.",
+      "look": "Two rows of stalls under cloths on bare ground, shops round them, the road through the middle: nothing paved.",
       "eye": {
         "lat": 8.849911,
         "lon": -111.449604,
@@ -528,7 +528,7 @@
       "package": "WP-2.210",
       "date": "2026-12-28",
       "name": "a gate of the city from the road, Kel",
-      "look": "The switch ?earthen is needed. A city of 20,800 people behind a wall of earth: the road goes in under the arch, and the wall, its towers and the yard walls are one mud.",
+      "look": "A city of 20,800 people behind a wall of earth: the road goes in under the arch, and the wall, its towers and the yard walls are one mud.",
       "eye": {
         "lat": 8.845522,
         "lon": -111.503655,
@@ -546,7 +546,7 @@
       "package": "WP-2.210",
       "date": "2026-12-28",
       "name": "a lane, Batuchuk",
-      "look": "The switch ?earthen is needed. A town of 4,300 people: a narrow lane between houses that share their walls, court gates on it, yard walls closing the gaps.",
+      "look": "A town of 4,300 people: a narrow lane between houses that share their walls, court gates on it, yard walls closing the gaps.",
       "eye": {
         "lat": 12.705964,
         "lon": -115.892272,
@@ -564,7 +564,7 @@
       "package": "WP-2.210",
       "date": "2026-12-28",
       "name": "a lane, Chushakensar",
-      "look": "The switch ?earthen is needed. A lane between earthen houses: the ground, the drifts against the walls and the walls' feet should be one dust, the stones of its color.",
+      "look": "A lane between earthen houses: the ground, the drifts against the walls and the walls' feet should be one dust, the stones of its color.",
       "eye": {
         "lat": 18.490364,
         "lon": -55.198092,
@@ -582,7 +582,7 @@
       "package": "WP-2.210",
       "date": "2026-12-28",
       "name": "the edge of the town in a low sun, Chushakensar",
-      "look": "The switch ?earthen is needed. The town's dust should run out raggedly into the pasture and the road, without a hard line, and the drifts and the walls' feet should be no brighter than the ground beside them.",
+      "look": "The town's dust should run out raggedly into the pasture and the road, without a hard line, and the drifts and the walls' feet should be no brighter than the ground beside them.",
       "eye": {
         "lat": 18.497668,
         "lon": -55.208823,
@@ -600,7 +600,7 @@
       "package": "WP-2.210",
       "date": "2026-12-28",
       "name": "a lane, Tiotria",
-      "look": "The switch ?earthen is needed. A lane of a village on red ground, its houses loose: walls, drifts and stones against the open ground's color.",
+      "look": "A lane of a village on red ground, its houses loose: walls, drifts and stones against the open ground's color.",
       "eye": {
         "lat": -23.425727,
         "lon": -121.946635,
@@ -618,7 +618,7 @@
       "package": "WP-2.210",
       "date": "2026-12-28",
       "name": "the edge of the town in a low sun, Tiotria",
-      "look": "The switch ?earthen is needed. Where the town ends on open desert: long shadows, the feet of the walls, dry bushes and stones.",
+      "look": "Where the town ends on open desert: long shadows, the feet of the walls, dry bushes and stones.",
       "eye": {
         "lat": -23.43522,
         "lon": -121.97367,
@@ -636,7 +636,7 @@
       "package": "WP-2.210",
       "date": "2026-12-28",
       "name": "a lane, Gukra",
-      "look": "The switch ?earthen is needed. A hamlet on pale sand, houses apart, no wall round it: worn plaster, bricks behind it, drifts.",
+      "look": "A hamlet on pale sand, houses apart, no wall round it: worn plaster, bricks behind it, drifts.",
       "eye": {
         "lat": 13.104055,
         "lon": -163.493345,
@@ -654,7 +654,7 @@
       "package": "WP-2.210",
       "date": "2026-12-28",
       "name": "over the roofs in a low sun, Gukra",
-      "look": "The switch ?earthen is needed. Roofs, courts and yards from above, and the open country behind them.",
+      "look": "Roofs, courts and yards from above, and the open country behind them.",
       "eye": {
         "lat": 13.109397,
         "lon": -163.497498,
