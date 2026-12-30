@@ -54,9 +54,9 @@ export function leaves(b: KinematicBody, R: number, from: Readonly<Vec3d>, far =
 }
 
 /**
- * Walks from `from` toward `to` as a player does: straight on, and round what stops it, by the left
- * the whole way or by the right. The way walked over the straight line, the shorter of the two, or
- * null when it is caught both times.
+ * Walks from `from` toward `to` as a player does: straight on, and along what stops it, by the
+ * left the whole way or by the right. The way walked over the straight line, the shorter of the
+ * two, or null when it is caught both times.
  */
 export function crosses(
   b: KinematicBody,
@@ -77,21 +77,31 @@ function way(
 ): number | null {
   b.place(from);
   const line = b.spot.distanceTo(to) * R;
+  const before = new Vec3d();
+  /** A step on `heading`: whether it got on that way, and did not slide off along a wall. */
+  const tries = (heading: number): boolean => {
+    const from = b.spot.clone();
+    before.copy(from);
+    const f = localFrame(from);
+    go(b, heading, STEP);
+    before.sub(b.spot);
+    const on = -before.dot(f.north) * Math.cos(heading) - before.dot(f.east) * Math.sin(heading);
+    if (on * R > 0.6 * STEP) return true;
+    b.place(from);
+    return false;
+  };
   let walked = 0;
-  let best = line;
-  let since = 0;
-  let side = 0;
+  /** How far it turned from the goal to get along what stopped it (rad): none on open ground. */
+  let off = 0;
   while (walked < 4 * line) {
+    walked += STEP;
     const f = localFrame(b.spot);
     move.copy(to).sub(b.spot);
-    const heading = Math.atan2(move.dot(f.east), move.dot(f.north));
-    go(b, heading + (side > 0 ? turn * 1.5 : 0), STEP);
-    walked += STEP;
-    side -= STEP;
-    const d = b.spot.distanceTo(to) * R;
-    if (d < 1.5) return walked / line;
-    if (d < best - 0.3) [best, since] = [d, 0];
-    else if ((since += STEP) > 1.2 && side <= 0) side = 1.5;
+    if (move.length() * R < 1.5) return walked / line;
+    const goal = Math.atan2(move.dot(f.east), move.dot(f.north));
+    // Back toward the goal a little, then away until there is a way on.
+    off = Math.max(0, off - 0.8);
+    for (let k = 0; k < 16 && !tries(goal + turn * off); k++) off += 0.4;
   }
   return null;
 }

@@ -375,7 +375,7 @@ export function mossTone(p: V3, n: V3, footprint: F): V3 {
   const v = float(0.45).toVar();
   If(MATERIAL_KIT_READY.greaterThan(0.5), () => {
     const k = kitRock(p, n, footprint, float(1) as F);
-    v.assign(clamp(k.moss.mul(0.2).add(k.mottle.mul(1.3)).add(0.3), 0, 1));
+    v.assign(clamp(k.mottle.mul(0.9).add(0.42), 0, 1));
   });
   return mix(vec3(...MOSS_LOOK.dark), vec3(...MOSS_LOOK.light), v) as V3;
 }
@@ -395,9 +395,9 @@ export function mossOver(
   const v = float(0.45).toVar();
   If(MATERIAL_KIT_READY.greaterThan(0.5), () => {
     const k = kitRock(p, n, footprint, float(1) as F);
-    v.assign(clamp(k.moss.mul(0.2).add(k.mottle.mul(1.3)).add(0.3), 0, 1));
+    v.assign(clamp(k.mottle.mul(0.9).add(0.42), 0, 1));
   });
-  const lies = smoothstep(0.05, 0.6, upness.add(v.sub(0.45).mul(1.1)).add(wet.sub(0.75).mul(0.5)));
+  const lies = smoothstep(0.05, 0.6, upness.add(v.sub(0.42).mul(0.6)).add(wet.sub(0.75).mul(0.5)));
   return {
     color: mix(vec3(...MOSS_LOOK.dark), vec3(...MOSS_LOOK.light), v) as V3,
     share: lies

@@ -68,6 +68,8 @@ export interface CoverKit {
   moss: number;
   /** How far beyond its chunk a thing may lie (m), for what a new line or plan drops; none: a crown. */
   reach?: number;
+  /** Whether the layer looks for what is near by runs of items: for thousands of small ones a chunk. */
+  runs: boolean;
   /** The most rooted items drawn with their ground's color at once. */
   rootCap: number;
   seed(worldSeed: WorldSeed): number;
@@ -140,6 +142,7 @@ export const GROUND_KIT: CoverKit = {
   logs: new Set(['cover-log-3', 'cover-log-6']),
   far: {},
   moss: 0,
+  runs: false,
   rootCap: 32768,
   seed: coverSeed,
   planter: () => coverPlanter,
@@ -153,6 +156,7 @@ export const FLOOR_RANGE: Readonly<Record<FloorKind, number>> = {
   'floor-fern': 95,
   'floor-moss': 90,
   'floor-branch': 90,
+  'floor-cones': 45,
   'floor-log': 140,
   'floor-boulder': 170,
   'floor-boulder-tall': 200,
@@ -165,7 +169,7 @@ export const FLOOR_RANGE: Readonly<Record<FloorKind, number>> = {
   'floor-snag': 280,
   'floor-sapling-fir': 130,
   'floor-sapling-leaf': 130,
-  'cover-bush': 130,
+  'floor-bush': 150,
   'cover-mushrooms-brown': 40,
   'cover-mushrooms-red': 40,
 };
@@ -180,21 +184,23 @@ export const FLOOR_KIT: CoverKit = {
     'floor-fern': 0.35,
     'floor-sapling-fir': 0.1,
     'floor-sapling-leaf': 0.2,
-    'cover-bush': 0.15,
+    'floor-bush': 0.15,
   },
   rocks: FLOOR_ROCKS,
   solids: FLOOR_SOLIDS,
-  bushes: new Set(['cover-bush', 'floor-sapling-fir', 'floor-sapling-leaf']),
+  bushes: new Set(['floor-bush', 'floor-sapling-fir', 'floor-sapling-leaf']),
   bushScale: 1,
   logs: new Set([
     'floor-log',
     'floor-branch',
+    'floor-cones',
     'floor-nurse',
     'floor-giant-fir',
     'floor-giant-broad',
   ]),
-  far: { 'floor-fern': { model: 'floor-fern-far', from: 26 } },
+  far: { 'floor-fern': { model: 'floor-fern-far', from: 22 } },
   moss: 1,
+  runs: true,
   // A fallen giant's litter lies out to 25 m from its middle, and clearings have a width.
   reach: 34,
   rootCap: 8192,

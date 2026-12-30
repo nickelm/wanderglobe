@@ -9,16 +9,8 @@
     {
       "type": "cylinder",
       "group": "bark",
-      "from": [
-        0,
-        -0.1,
-        0
-      ],
-      "to": [
-        0,
-        1.5,
-        0
-      ],
+      "from": [0, -0.1, 0],
+      "to": [0, 1.5, 0],
       "radius": 0.035,
       "radius2": 0.0,
       "sides": 5,
@@ -27,11 +19,7 @@
     {
       "type": "skirt",
       "group": "mid",
-      "center": [
-        0,
-        1.75,
-        0
-      ],
+      "center": [0, 1.75, 0],
       "radius": 0.24,
       "height": 0.5,
       "sides": 8,
@@ -42,11 +30,7 @@
     {
       "type": "skirt",
       "group": "mid",
-      "center": [
-        0,
-        1.4,
-        0
-      ],
+      "center": [0, 1.4, 0],
       "radius": 0.4,
       "height": 0.55,
       "sides": 8,
@@ -57,11 +41,7 @@
     {
       "type": "skirt",
       "group": "mid",
-      "center": [
-        0,
-        1.0,
-        0
-      ],
+      "center": [0, 1.0, 0],
       "radius": 0.55,
       "height": 0.62,
       "sides": 8,

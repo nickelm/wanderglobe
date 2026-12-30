@@ -9,16 +9,8 @@
     {
       "type": "blob",
       "group": "rock",
-      "center": [
-        0,
-        0.42,
-        0
-      ],
-      "radius": [
-        1.08,
-        0.78,
-        0.88
-      ],
+      "center": [0, 0.42, 0],
+      "radius": [1.08, 0.78, 0.88],
       "sides": 14,
       "stacks": 8,
       "waves": 0.24,

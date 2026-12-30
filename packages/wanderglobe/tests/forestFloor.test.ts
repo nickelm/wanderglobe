@@ -17,7 +17,12 @@ import { MODEL_SPECS } from '../src/render/common/models/library';
 import { coverGround, placementGround } from '../src/render/common/terrain/placementGround';
 import type { MeshOptions } from '../src/render/common/terrain/tileMesh';
 import { FLOOR_KIT, GROUND_KIT } from '../src/render/world/ground/coverKit';
-import { COVER_FLOATS, placeCoverChunk } from '../src/render/world/ground/groundCoverLayer';
+import {
+  COVER_FLOATS,
+  placeCoverChunk,
+  RUN,
+  runsOf,
+} from '../src/render/world/ground/groundCoverLayer';
 import { Biome } from '../src/world/biomes';
 import { canopySeed } from '../src/world/canopy';
 import {
@@ -361,6 +366,32 @@ describe('the forest floor on the ground', () => {
         }
       }
     expect(things).toBeGreaterThan(50);
+  });
+
+  it('fills by runs of items whose spheres hold every one, at any exaggeration', () => {
+    const c = placeCoverChunk(
+      t,
+      { i: 3, j: 4 },
+      wood,
+      opts,
+      floorSeed(SEED),
+      ctx,
+      FLOOR_KIT.planter(SEED, R),
+    );
+    for (const l of c.lists.values()) {
+      const runs = runsOf(l);
+      const items = l.length / COVER_FLOATS;
+      expect(runs.length / 8).toBe(Math.ceil(items / RUN));
+      for (let i = 0; i < items; i++)
+        for (const ex of [1, 3]) {
+          const [o, w] = [i * COVER_FLOATS, Math.floor(i / RUN) * 8];
+          const off = (q: number) =>
+            l[o + q]! + ex * l[o + q + 3]! - runs[w + q]! - ex * runs[w + q + 3]!;
+          expect(Math.hypot(off(0), off(1), off(2))).toBeLessThan(
+            runs[w + 6]! + ex * runs[w + 7]! + 0.01,
+          );
+        }
+    }
   });
 
   it('lets a body cross the wood and leave every piece', () => {

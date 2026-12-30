@@ -23,6 +23,7 @@ export const FLOOR_KINDS = [
   'floor-fern',
   'floor-moss',
   'floor-branch',
+  'floor-cones',
   'floor-log',
   'floor-boulder',
   'floor-boulder-tall',
@@ -35,7 +36,7 @@ export const FLOOR_KINDS = [
   'floor-snag',
   'floor-sapling-fir',
   'floor-sapling-leaf',
-  'cover-bush',
+  'floor-bush',
   'cover-mushrooms-brown',
   'cover-mushrooms-red',
 ] as const;
@@ -46,6 +47,7 @@ export const FLOOR_HEIGHT: Readonly<Record<FloorKind, number>> = {
   'floor-fern': 0.68,
   'floor-moss': 0.21,
   'floor-branch': 0.36,
+  'floor-cones': 0.08,
   'floor-log': 0.9,
   'floor-boulder': 1.28,
   'floor-boulder-tall': 1.89,
@@ -58,7 +60,7 @@ export const FLOOR_HEIGHT: Readonly<Record<FloorKind, number>> = {
   'floor-snag': 7.1,
   'floor-sapling-fir': 1.75,
   'floor-sapling-leaf': 1.9,
-  'cover-bush': 0.873,
+  'floor-bush': 1.035,
   'cover-mushrooms-brown': 0.15,
   'cover-mushrooms-red': 0.12,
 };
@@ -72,6 +74,7 @@ export const FLOOR_ROCKS: ReadonlySet<string> = new Set([
 ]);
 /** Wood and mushrooms: neither rock nor plant. */
 export const FLOOR_SOLIDS: ReadonlySet<string> = new Set([
+  'floor-cones',
   'floor-branch',
   'floor-log',
   'floor-stump',
@@ -170,7 +173,7 @@ export function floorMix(s: FloorSite, p: FloorPattern): FloorMix {
     smooth(0.05, 0.5, p.spot - 0.35 * p.drift + 0.7 * (wet - 0.6)) * smooth(0.4, 0.8, wet);
   // Under conifers the ground is branches and needles; under leaves the shrubs come in.
   const litter = smooth(-0.15, 0.45, -p.bed + 0.4 * p.drift);
-  const shrubs = smooth(0.1, 0.5, p.spot + 0.5 * p.drift) * leafy;
+  const shrubs = smooth(0.1, 0.5, p.spot + 0.5 * p.drift) * (0.45 + 0.55 * leafy);
   const stones = smooth(0.25, 0.8, rock) * smooth(-0.1, 0.4, p.spot);
   // Young trees come up together where light once fell.
   const young = smooth(0.35, 0.65, p.bed - 0.6 * p.drift);
@@ -179,10 +182,11 @@ export function floorMix(s: FloorSite, p: FloorPattern): FloorMix {
     'floor-fern': 9 * ferns * (1 + 0.5 * s.tropical),
     'floor-moss': 1.6 * moss * frost,
     'floor-branch': (0.35 + 0.75 * s.conifer) * litter + 0.12,
+    'floor-cones': 1.5 * s.conifer * smooth(-0.35, 0.35, p.drift - 0.5 * p.bed),
     'floor-log': 0.03 + 0.06 * wood,
     'floor-boulder-low': 0.9 * stones,
     'floor-boulder': 0.35 * stones,
-    'cover-bush': (0.7 + 0.9 * s.tropical) * shrubs * smooth(0.25, 0.5, wet),
+    'floor-bush': (0.7 + 0.9 * s.tropical) * shrubs * smooth(0.15, 0.45, wet),
     'floor-sapling-fir': 1.1 * young * s.conifer * smooth(0.25, 0.5, wet),
     'floor-sapling-leaf': 0.8 * young * leafy * smooth(0.25, 0.5, wet),
     'cover-mushrooms-brown': 0.5 * smooth(0.2, 0.6, p.spot - p.bed) * wet * frost,

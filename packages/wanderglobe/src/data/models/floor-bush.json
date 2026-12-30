@@ -1,0 +1,162 @@
+{
+  "name": "Undergrowth bush",
+  "class": "floor",
+  "groups": {
+    "mid": "leaf-dark",
+    "light": "leaf-light",
+    "dark": "leaf-dark"
+  },
+  "parts": [
+    {
+      "type": "blob",
+      "group": "mid",
+      "center": [0.05, 0.42, 0],
+      "radius": [0.62, 0.44, 0.56],
+      "sides": 10,
+      "stacks": 6,
+      "waves": 0.26,
+      "seed": 3
+    },
+    {
+      "type": "blob",
+      "group": "dark",
+      "center": [-0.42, 0.3, 0.3],
+      "radius": [0.42, 0.33, 0.4],
+      "sides": 9,
+      "stacks": 5,
+      "waves": 0.26,
+      "seed": 8
+    },
+    {
+      "type": "blob",
+      "group": "dark",
+      "center": [0.4, 0.28, -0.36],
+      "radius": [0.4, 0.31, 0.38],
+      "sides": 9,
+      "stacks": 5,
+      "waves": 0.26,
+      "seed": 14
+    },
+    {
+      "type": "frond",
+      "group": "mid",
+      "from": [0.47, 0.38, -0.011],
+      "yaw": 1,
+      "length": 0.482,
+      "rise": 0.14,
+      "droop": 0.15,
+      "width": 0.259,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "light",
+      "from": [-0.206, 0.414, -0.293],
+      "yaw": 131,
+      "length": 0.512,
+      "rise": 0.156,
+      "droop": 0.138,
+      "width": 0.224,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "mid",
+      "from": [0.065, 0.448, 0.357],
+      "yaw": 272,
+      "length": 0.595,
+      "rise": 0.172,
+      "droop": 0.126,
+      "width": 0.207,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "light",
+      "from": [0.256, 0.482, -0.252],
+      "yaw": 51,
+      "length": 0.46,
+      "rise": 0.188,
+      "droop": 0.114,
+      "width": 0.224,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "mid",
+      "from": [-0.217, 0.516, 0.124],
+      "yaw": 205,
+      "length": 0.479,
+      "rise": 0.204,
+      "droop": 0.102,
+      "width": 0.243,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "light",
+      "from": [0.265, 0.55, 0.15],
+      "yaw": 325,
+      "length": 0.551,
+      "rise": 0.22,
+      "droop": 0.09,
+      "width": 0.231,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "mid",
+      "from": [0.029, 0.584, -0.23],
+      "yaw": 95,
+      "length": 0.498,
+      "rise": 0.236,
+      "droop": 0.078,
+      "width": 0.229,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "light",
+      "from": [-0.014, 0.618, 0.189],
+      "yaw": 251,
+      "length": 0.521,
+      "rise": 0.252,
+      "droop": 0.066,
+      "width": 0.214,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "mid",
+      "from": [0.202, 0.652, -0.072],
+      "yaw": 25,
+      "length": 0.474,
+      "rise": 0.268,
+      "droop": 0.054,
+      "width": 0.236,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "light",
+      "from": [-0.067, 0.686, -0.07],
+      "yaw": 149,
+      "length": 0.494,
+      "rise": 0.284,
+      "droop": 0.042,
+      "width": 0.255,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "mid",
+      "from": [0.095, 0.72, 0.095],
+      "yaw": 295,
+      "length": 0.555,
+      "rise": 0.3,
+      "droop": 0.03,
+      "width": 0.253,
+      "segments": 3
+    }
+  ]
+}

@@ -387,6 +387,41 @@ const NO_ITEMS: PlacedItems = { origin: new Vec3d(), lists: new Map() };
 
 interface Chunk extends CoverChunk {
   lastUsed: number;
+  /** By kind: the spheres round each `RUN` of its items (`runsOf`), where the kit asks for them. */
+  runs: Map<ItemKind, Float32Array> | null;
+}
+
+/** Items to a sphere: a chunk's are placed row by row, so a run lies along part of a row or two. */
+export const RUN = 48;
+/** A run's sphere: the middle of its bases (3) and of their rises (3), and how far they lie off these. */
+const RUN_FLOATS = 8;
+
+/**
+ * The spheres round each `RUN` items of a list, for filling a layer of thousands of small things a
+ * chunk (WP-2.231a) without a look at each: an item's place is its base and `ex` times its rise, so
+ * it lies within r + ex · s of the middle's.
+ */
+export function runsOf(data: Float32Array): Float32Array {
+  const items = data.length / COVER_FLOATS;
+  const n = Math.ceil(items / RUN);
+  const out = new Float32Array(n * RUN_FLOATS);
+  for (let k = 0; k < n; k++) {
+    const [a, b] = [k * RUN, Math.min(items, (k + 1) * RUN)];
+    const w = k * RUN_FLOATS;
+    for (let i = a; i < b; i++)
+      for (let c = 0; c < 6; c++) out[w + c]! += data[i * COVER_FLOATS + c]! / (b - a);
+    let r = 0;
+    let s = 0;
+    for (let i = a; i < b; i++) {
+      const o = i * COVER_FLOATS;
+      const off = (c: number) => data[o + c]! - out[w + c]!;
+      r = Math.max(r, Math.hypot(off(0), off(1), off(2)));
+      s = Math.max(s, Math.hypot(off(3), off(4), off(5)));
+    }
+    out[w + 6] = r;
+    out[w + 7] = s;
+  }
+  return out;
 }
 
 /** The layer re-fills its meshes after the eye moves this far (m) or turns this far (cosine). */
@@ -717,7 +752,9 @@ export class GroundCoverLayer {
       clamp(luma(model).mul(2.2).add(0.42), 0.5, 1.05),
     );
     // Under a forest they keep more of their own green: the litter's brown is not their meadow.
-    const kept = mix(model, model.mul(ratio), tint.mul(mossy.mul(-0.55).add(1))) as V3;
+    const kept = mix(model, model.mul(ratio), tint.mul(mossy.mul(-0.55).add(1))).mul(
+      mix(float(1), vec3(0.8, 0.84, 0.66), tint.mul(mossy)),
+    ) as V3;
     const own = select(dusted, mix(kept, stony, STONE_DUST), kept) as V3;
     m.colorNode = Fn(() => {
       // The materials' textures (WP-2.54b, coverPaint.ts): rock, wood and mushrooms, in the
@@ -1071,7 +1108,10 @@ export class GroundCoverLayer {
         const r = it.next();
         if (r.done) {
           this.building.delete(w.s);
-          this.chunks.set(w.s, { ...r.value, lastUsed: this.frame });
+          const runs = this.kit.runs
+            ? new Map([...r.value.lists].map(([k, l]) => [k, runsOf(l)] as const))
+            : null;
+          this.chunks.set(w.s, { ...r.value, lastUsed: this.frame, runs });
           this.stale.delete(w.s);
           built++;
           done = true;
@@ -1241,7 +1281,7 @@ export class GroundCoverLayer {
       const range = Math.min(simple(what.to), ranges[ki]! + REFILL_STEP);
       const r2 = range * range;
       const near2 = from * from;
-      const lists: { chunk: Chunk; data: Float32Array; roots?: Float32Array }[] = [];
+      const lists: { chunk: Chunk; data: Float32Array; roots?: Float32Array; of: number[] }[] = [];
       let capacity = 0;
       for (const c of this.chunks.values()) {
         const data = c.lists.get(kind);
@@ -1252,8 +1292,27 @@ export class GroundCoverLayer {
         const chunkRadius = 160 + 60 * ex;
         if (center.distanceTo(eye) - chunkRadius > range) continue;
         if (view && sphereOutsideView(center, chunkRadius, view)) continue;
-        lists.push({ chunk: c, data, roots: c.roots.get(kind) });
-        capacity += data.length / COVER_FLOATS;
+        // The stretches of its list to look at, from and to: all of it, or the runs in reach.
+        const of: number[] = [];
+        const items = data.length / COVER_FLOATS;
+        const runs = c.runs?.get(kind);
+        if (!runs) of.push(0, items);
+        else
+          for (let k = 0; k * RUN < items; k++) {
+            const w = k * RUN_FLOATS;
+            const x = c.origin.x - eye.x + runs[w]! + runs[w + 3]! * ex;
+            const y = c.origin.y - eye.y + runs[w + 1]! + runs[w + 4]! * ex;
+            const z = c.origin.z - eye.z + runs[w + 2]! + runs[w + 5]! * ex;
+            const r = runs[w + 6]! + runs[w + 7]! * ex + 0.01;
+            const dist = Math.hypot(x, y, z);
+            if (dist - r > range || dist + r < from) continue;
+            const last = Math.min(items, (k + 1) * RUN);
+            if (of.at(-1) === k * RUN) of[of.length - 1] = last;
+            else of.push(k * RUN, last);
+          }
+        if (of.length === 0) continue;
+        lists.push({ chunk: c, data, roots: c.roots.get(kind), of });
+        for (let k = 0; k < of.length; k += 2) capacity += of[k + 1]! - of[k]!;
       }
       const mesh = this.meshFor(model, capacity, kind);
       if (!mesh) return;
@@ -1271,12 +1330,16 @@ export class GroundCoverLayer {
       const rl = ri.landform.array as Float32Array;
       const rs = ri.slope.array as Float32Array;
       const rw = ri.wrapped.array as Float32Array;
-      for (const { chunk, data, roots: facts } of lists) {
+      for (const { chunk, data, roots: facts, of } of lists) {
         const ox = chunk.origin.x - eye.x;
         const oy = chunk.origin.y - eye.y;
         const oz = chunk.origin.z - eye.z;
-        const items = data.length / COVER_FLOATS;
-        for (let i = 0; i < items; i++) {
+        for (let part = 0, i = of[0]!; ; i++) {
+          if (i === of[part + 1]) {
+            part += 2;
+            if (part >= of.length) break;
+            i = of[part]!;
+          }
           const o = i * COVER_FLOATS;
           const px = ox + data[o]! + data[o + 3]! * ex;
           const py = oy + data[o + 1]! + data[o + 4]! * ex;

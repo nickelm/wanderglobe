@@ -443,10 +443,10 @@ export function validateSpec(raw: unknown, id = '?'): ModelSpec {
       !(
         Number.isInteger(part.segments) &&
         (part.segments as number) >= 1 &&
-        (part.segments as number) <= 8
+        (part.segments as number) <= (type === 'frond' ? 14 : 8)
       )
     )
-      fail(`${path}.segments`, 'must be a whole number 1–8');
+      fail(`${path}.segments`, `must be a whole number 1–${type === 'frond' ? 14 : 8}`);
     if (
       part.soft !== undefined &&
       !(part.soft === true && (type === 'blob' || type === 'skirt' || type === 'cylinder'))

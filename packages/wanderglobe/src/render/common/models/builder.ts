@@ -459,7 +459,7 @@ function frond(s: Sink, p: Extract<PartSpec, { type: 'frond' }>): void {
     const t1 = 0.12 + (0.88 * (i + 1)) / p.segments;
     const a = rib(t0);
     const b = rib(t1);
-    const reach = rib(Math.min(1, t1 + 0.35 / p.segments));
+    const reach = rib(Math.min(1, t1 + 0.35 / Math.min(p.segments, 6)));
     for (const k of [-1, 1]) {
       const w = i === p.segments - 1 ? 0.25 * p.width : wide((t0 + t1) / 2);
       // The leaflets hang a little under the midrib, so a frond has a ridge.

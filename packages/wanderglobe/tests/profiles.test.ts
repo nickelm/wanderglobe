@@ -206,7 +206,7 @@ function fakeHost() {
     forestFloor: {
       enabled: true,
       rangeScale: 1,
-      simpleFrom: 26,
+      simpleFrom: 22,
       release: mark('floor'),
       clear: mark('floor-clear'),
     },
