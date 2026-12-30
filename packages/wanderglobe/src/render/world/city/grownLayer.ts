@@ -191,8 +191,8 @@ interface PlanState {
   rooms: number[];
   /** The chimneys, which house each stands on, and whether its fire is out. */
   hearths: { house: number; hearth: Hearth; cold: boolean }[];
-  /** The decks of a village on piles or of a harbor, and whether they are in reach. */
-  piles: PileWorks | null;
+  /** The decks of a village on piles or of a harbor and the bridges, and whether they are in reach. */
+  piles: PileWorks[];
   decked: boolean;
   /** An earthen plan's dust (`setDust`). */
   dust: Vector3;
@@ -468,7 +468,9 @@ export class GrownLayer {
     let z = 0;
     const decks = g.piles ?? g.harbor ?? null;
     const { bridges = [] } = g;
-    const works = decks || bridges.length > 0;
+    const earthen = bridges.filter((b) => b.style === 'earth');
+    const timber = bridges.filter((b) => b.style !== 'earth');
+    const dust = new Vector3(...PLAIN_DUST);
     const seen = (x: number, y: number) => {
       box[0] = Math.min(box[0]!, x);
       box[1] = Math.min(box[1]!, y);
@@ -499,6 +501,7 @@ export class GrownLayer {
       flag,
     };
     const origin = new Vec3d(ox, oy, oz);
+    const boats = this.kitSet(BOATS).library;
     const state: PlanState = {
       index,
       plan,
@@ -522,19 +525,27 @@ export class GrownLayer {
       covered: false,
       rooms: g.houses.flatMap((h, k) => (!h.pack && pack?.houses[h.type]?.interior ? [k] : [])),
       hearths: hearthsOf(index, plan, frame),
-      piles: works
-        ? new PileWorks(
-            decks,
-            frame,
-            origin,
-            this.shell,
-            this.group,
-            this.kitSet(BOATS).library,
-            bridges,
-          )
-        : null,
+      piles: [
+        ...(decks || timber.length > 0
+          ? [new PileWorks(decks, frame, origin, this.shell, this.group, boats, timber)]
+          : []),
+        ...(earthen.length > 0
+          ? [
+              new PileWorks(
+                null,
+                frame,
+                origin,
+                this.skin('earth').shell,
+                this.group,
+                boats,
+                earthen,
+                dust,
+              ),
+            ]
+          : []),
+      ],
       decked: false,
-      dust: new Vector3(...PLAIN_DUST),
+      dust,
       // Boxes would close the air under houses on posts: their shells stay, as on a deck.
       far: g.piles || pack?.houses.cottage?.raised ? PILE_RANGES.far : null,
       guests: null,
@@ -578,7 +589,7 @@ export class GrownLayer {
       rooms: [],
       // Smoke, decks and lanterns are the whole plan's.
       hearths: [],
-      piles: null,
+      piles: [],
       source: {
         ...source,
         pack,
@@ -603,7 +614,7 @@ export class GrownLayer {
     if (!s) return;
     this.release(s);
     if (s.guests) this.release(s.guests);
-    s.piles?.dispose();
+    for (const w of s.piles) w.dispose();
     this.impostors?.remove(index);
     this.plans.delete(index);
     this.smokeEye.x = Infinity;
@@ -700,6 +711,11 @@ export class GrownLayer {
     const { pack } = s.source;
     const name: SkinName | null = pack?.massive ? 'earth' : pack?.damp ? 'damp' : null;
     if (!name) return { shell: this.shell, paving, parts: this.parts, plants };
+    return { ...this.skin(name), paving, plants };
+  }
+
+  /** The materials of a skin, made on the first call. */
+  private skin(name: SkinName): { shell: MeshBasicNodeMaterial; parts: KitPools } {
     let skin = this.skins.get(name);
     if (!skin) {
       const { lighting, weather, room } = this;
@@ -712,7 +728,7 @@ export class GrownLayer {
       this.skins.set(name, skin);
       this.group.add(skin.parts.group);
     }
-    return { ...skin, paving, plants };
+    return skin;
   }
 
   private dropLanterns(s: PlanState): void {
@@ -780,10 +796,10 @@ export class GrownLayer {
     const r = this.ranges_;
     const far = s.far ?? r.far;
     const most = Math.max(far, r.plants + r.plantFade);
-    if (s.piles) {
+    if (s.piles.length > 0) {
       // A harbor's decks are drawn on where the city layer's boxes have taken the houses over.
       const decked = Math.max(above, eye.distanceTo(s.origin) - s.reach) < PILE_RANGES.far;
-      if (!decked && s.decked) s.piles.dispose();
+      if (!decked && s.decked) for (const w of s.piles) w.dispose();
       s.decked = decked;
     }
     if (above > most + 200 || eye.distanceTo(s.origin) > s.reach + most + CELL[Level.Far]) {
@@ -822,7 +838,7 @@ export class GrownLayer {
       }
       if (wanted.size !== cells.size) this.dropCells(s, level, (key) => wanted.has(key));
     }
-    if (s.piles && !s.piles.stands) s.covered = false;
+    if (s.piles.some((w) => !w.stands)) s.covered = false;
     if (!s.source.guests && !s.lanterns && s.plan.grown.lanterns.length)
       s.lanterns = this.makeLanterns(s);
     this.setBands(s, ex, ey, ez);
@@ -888,8 +904,8 @@ export class GrownLayer {
 
   /** Builds the decks of villages on piles, a few timbers at a time. */
   private raise(): void {
-    const waiting = [...this.plans.values()].filter((s) => s.decked && !s.piles?.built);
-    const works = waiting.flatMap((s) => (s.piles ? [s.piles] : []));
+    const decked = [...this.plans.values()].filter((s) => s.decked);
+    const works = decked.flatMap((s) => s.piles.filter((w) => !w.built));
     if (works.length === 0) return;
     const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'grown');
     for (const w of works) while (!w.built && lease.next()) w.step();
@@ -919,8 +935,9 @@ export class GrownLayer {
           );
       }
     if (s.lanterns) placeCameraRelative(s.lanterns, s.origin, eye);
-    if (s.piles && s.decked)
-      s.piles.place(eye, Math.max(0, eye.distanceTo(s.origin) - s.reach), this.tide);
+    if (s.decked)
+      for (const w of s.piles)
+        w.place(eye, Math.max(0, eye.distanceTo(s.origin) - s.reach), this.tide);
   }
 
   /** The lighting level of a settlement's windows at its own hour; lanterns burn at any over 0. */
@@ -1143,8 +1160,8 @@ export class GrownLayer {
             stats.shadowTriangles += triangles;
           }
         }
-      if (s.piles && s.decked) {
-        const n = s.piles.count(eye, view);
+      for (const w of s.decked ? s.piles : []) {
+        const n = w.count(eye, view);
         stats.deckDraws += n.draws;
         stats.deckTriangles += n.triangles;
         stats.draws += n.draws;

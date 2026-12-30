@@ -298,10 +298,10 @@
     },
     {
       "seed": "1983",
-      "package": "WP-2.234",
-      "date": "2026-12-29",
+      "package": "WP-2.254",
+      "date": "2026-12-30",
       "name": "an earthen village's bridge, Desplatem",
-      "look": "A walk of mud brick between low walls on piers of the same. An arch would be a next step.",
+      "look": "The earthen bridge, made again: arches, rounded buttresses and the houses' worn plaster. Walk over it, and look at the arches from the water's edge.",
       "eye": {
         "lat": 6.511224,
         "lon": 103.005703,

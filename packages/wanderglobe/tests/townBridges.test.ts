@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
+import { earthBridge } from '../src/render/world/city/earthBridge';
 import { timberMesh } from '../src/render/world/city/pileWorks';
 import { KinematicBody } from '../src/world/body';
 import { ObstacleField, structureSource, townSolids } from '../src/world/obstacles';
@@ -19,6 +20,7 @@ import {
   bridgeParts,
   deckHeight,
   lineOf,
+  openings,
 } from '../src/world/settlements/grown/bridges';
 import type { TownBridge } from '../src/world/settlements/grown/bridges';
 import { allCrossings, CROSSING, layCrossings } from '../src/world/settlements/grown/crossings';
@@ -224,11 +226,44 @@ describe.each(PLANS)('the bridges of %s', (name, site, plan) => {
   it('are drawn at every distance, with few triangles', () => {
     for (const b of bridges) {
       const count = ([0, 1, 2] as const).map((level) =>
-        [...bridgeParts(b, level)].reduce((n, t) => n + timberMesh(t, level).index.length / 3, 0),
+        b.style === 'earth'
+          ? [...earthBridge(b, level)].reduce((n, t) => n + t.mesh.index.length / 3, 0)
+          : [...bridgeParts(b, level)].reduce(
+              (n, t) => n + timberMesh(t, level).index.length / 3,
+              0,
+            ),
       );
-      expect(count[0]).toBeLessThan(6000);
+      // A molded bridge takes more than one of planks, and is as long as its river.
+      expect(count[0]).toBeLessThan(b.style === 'earth' ? 3000 + 180 * lineOf(b).length : 6000);
+      expect(count[1]).toBeLessThan(0.6 * count[0]! + 1500);
       expect(count[2]).toBeGreaterThan(20);
       expect(count[2]).toBeLessThanOrEqual(count[0]!);
+    }
+  });
+
+  it('of earth stand on arches under the deck, over the water, and are whole meshes', () => {
+    for (const b of bridges.filter((q) => q.style === 'earth')) {
+      const arches = openings(b);
+      // One between every two piers, so that no water is dammed.
+      expect(arches).toHaveLength(b.bents.length - 1);
+      for (const o of arches) {
+        expect(o.spring + o.rise).toBeGreaterThan(b.water + 0.3);
+        for (let i = 1; i < 40; i++) {
+          const t = i / 20 - 1;
+          const q = (o.from + o.to) / 2 + (t * (o.to - o.from)) / 2;
+          const under = o.spring + o.rise * Math.sqrt(1 - t * t);
+          expect(under).toBeLessThan(deckHeight(b, q) - 0.9 * BRIDGE.slab);
+        }
+      }
+      for (const level of [0, 1, 2] as const)
+        for (const { mesh } of earthBridge(b, level)) {
+          expect(mesh.position.every(Number.isFinite)).toBe(true);
+          expect(mesh.wear!.every(Number.isFinite)).toBe(true);
+          for (let i = 0; i < mesh.normal.length; i += 3)
+            expect(Math.hypot(...mesh.normal.slice(i, i + 3))).toBeCloseTo(1, 3);
+          // The packing holds 64 m to either side.
+          expect(mesh.position.every((v) => Math.abs(v) < 64)).toBe(true);
+        }
     }
   });
 

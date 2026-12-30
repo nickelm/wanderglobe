@@ -4806,7 +4806,12 @@ World track (D-1437; "should there not also be a northern village type, i.e. wit
 
 ### WP-2.254 The earthen bridge, made again
 
-World track (D-1440; Niklas, 2026-12-30: "too blocky and likely needs textures"). Arches between the piers, rounded and slumped edges, and the earthen houses' worn plaster and brick on it. _Done when_ Niklas approves it from pictures, a body walks it as before, and it costs no more than one more draw.
+World track (D-1440; Niklas, 2026-12-30: "too blocky and likely needs textures"). Arches between the piers, rounded and slumped edges, and the earthen houses' worn plaster and brick on it. _Done when_ Niklas approves it from pictures, a body walks it as before, and it costs no more than one more draw. **Built** (2026-12-30), waiting for Niklas.
+
+- **Shape** (`city/earthBridge.ts`, `openings` in `grown/bridges.ts`). One molded body: arches of up to 5 m between piers 6.4 m apart, a wall with a rounded top that rises over the piers, buttresses with blunt heads, round posts at the ends, spouts. Piers grow slimmer over a brook, so that no water is dammed.
+- **Surface.** The earthen houses' worn plaster and dust, bare brick round the arches and at the piers' feet, dark clay at the water.
+- **A body** meets the piers with their buttresses, the arches' haunches and the banks' solid ends.
+- **Cost.** In a draw of its own: 6,400 triangles for a bridge of 31 m near the eye, 2,700 and 1,000 farther off; 14,400 for the longest sampled, 82 m.
 
 ### WP-2.255 Roads that bend in towns
 

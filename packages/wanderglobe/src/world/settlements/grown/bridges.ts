@@ -1,11 +1,12 @@
 /**
  * A settlement's own bridges (WP-2.234): the deck its street runs over between two banks, with its
  * rails and what carries it, in the settlement's own way of building. A deck of planks on posts for
- * the timber packs, a walk of beaten earth between low walls on mud-brick piers for the earthen one.
+ * the timber packs, a walk of beaten earth between low walls over arches for the earthen one.
  *
  * Plain records in the settlement's plane (x east, y north, meters; z the height over the sphere)
  * and the readings of them that the harbor's decks have (`structures/piles.ts`): what is drawn at
- * each level (`bridgeParts`), what a body meets (`bridgeSolids`) and the height walked on
+ * each level (`bridgeParts`; an earthen one is a mesh of its own, `earthBridge.ts` in the renderer,
+ * over the `openings` given here), what a body meets (`bridgeSolids`) and the height walked on
  * (`bridgeAt`). The bed is only read: piers stand on it, and nothing is filled (D-124).
  */
 import * as exact from '../../../core/exact';
@@ -32,7 +33,7 @@ export const BRIDGE = {
   /** The widest a deck is (half); a cart and a walker pass. */
   half: { timber: 1.9, earth: 1.9 } as Record<BridgeStyle, number>,
   /** The longest way between two rows of what carries it. */
-  bent: { timber: 6, earth: 5 } as Record<BridgeStyle, number>,
+  bent: { timber: 6, earth: 6.4 } as Record<BridgeStyle, number>,
   /** A rail begins where the deck stands this high over the ground. */
   rail: 0.35,
   /** How far each end runs on into the ground, and how much it falls there. */
@@ -40,8 +41,10 @@ export const BRIDGE = {
   dip: 0.4,
   /** An earthen bridge's low wall: height and thickness, and a pier's half length. */
   wall: 0.8,
-  thick: 0.34,
-  pier: 0.55,
+  thick: 0.36,
+  pier: 0.72,
+  /** How far its buttresses stand out at the water. */
+  out: 0.4,
 } as const;
 
 /** A row of what carries a bridge: where along it (m), and its foot's height. */
@@ -222,9 +225,6 @@ export function bridgeGround(b: TownBridge, end = 0): Footprint {
 
 // ---- What is drawn ------------------------------------------------------------------------------
 
-/** A piece of a bridge: a timber, or a block of an earthen one's masonry. */
-export type BridgePart = Timber | (Omit<Timber, 'look'> & { look: 'mud' });
-
 /** One straight stretch along a bridge, sheared to its slope: from, to (m), and the tops there. */
 interface Leg {
   a: number;
@@ -256,8 +256,9 @@ function legsOn(b: TownBridge, from: number, to: number): Leg[] {
   return out;
 }
 
-/** The parts of a bridge at a level of the pile works: near all, middle no small timber, far the masses. */
-export function* bridgeParts(b: TownBridge, level: PileLevel): Generator<BridgePart> {
+/** The timbers of a bridge of planks at a level of the pile works: near all, middle no small timber, far the masses. */
+export function* bridgeParts(b: TownBridge, level: PileLevel): Generator<Timber> {
+  if (b.style === 'earth') return;
   const { dx, dy, angle } = lineOf(b);
   const hv = b.halfWidth;
   const at = (q: number, v: number) => ({
@@ -271,8 +272,8 @@ export function* bridgeParts(b: TownBridge, level: PileLevel): Generator<BridgeP
     up: number,
     deep: number,
     half: number,
-    look: BridgePart['look'],
-  ): BridgePart => ({
+    look: Timber['look'],
+  ): Timber => ({
     look,
     ...at((l.a + l.b) / 2, v),
     z: (l.za + l.zb) / 2 + up - deep / 2,
@@ -287,7 +288,7 @@ export function* bridgeParts(b: TownBridge, level: PileLevel): Generator<BridgeP
     z1: number,
     r: number,
     look: 'post' | 'pile',
-  ): BridgePart => ({
+  ): Timber => ({
     look,
     ...at(q, v),
     z: (z0 + z1) / 2,
@@ -295,10 +296,6 @@ export function* bridgeParts(b: TownBridge, level: PileLevel): Generator<BridgeP
     grade: 0,
     half: [r, (z1 - z0) / 2, r],
   });
-  if (b.style === 'earth') {
-    yield* earthParts(b, along, at, angle);
-    return;
-  }
   const board = PILES.board;
   for (const l of legs(b)) {
     yield along(l, 0, 0, level === 2 ? BRIDGE.slab : board, hv, 'deck');
@@ -313,7 +310,7 @@ export function* bridgeParts(b: TownBridge, level: PileLevel): Generator<BridgeP
     for (const v of [-across, across])
       yield upright(row.at, v, row.foot, under(row.at) + 0.05, PILES.pile, 'pile');
     if (level > 0) continue;
-    const cross = (z0: number, z1: number, deep: number, thick: number): BridgePart => ({
+    const cross = (z0: number, z1: number, deep: number, thick: number): Timber => ({
       look: 'beam',
       ...at(row.at, 0),
       z: (z0 + z1) / 2,
@@ -348,51 +345,43 @@ export function* bridgeParts(b: TownBridge, level: PileLevel): Generator<BridgeP
   }
 }
 
-/** A walk of earth on beams between two low walls, on piers of mud brick. */
-function* earthParts(
-  b: TownBridge,
-  along: (
-    l: Leg,
-    v: number,
-    up: number,
-    deep: number,
-    half: number,
-    look: BridgePart['look'],
-  ) => BridgePart,
-  at: (q: number, v: number) => { x: number; y: number },
-  angle: number,
-): Generator<BridgePart> {
-  const hv = b.halfWidth;
-  for (const l of legs(b)) yield along(l, 0, 0, BRIDGE.slab, hv, 'mud');
-  const [r0, r1] = b.rails;
-  for (const side of [-1, 1]) {
-    const v = side * (hv - BRIDGE.thick / 2);
-    for (const l of legsOn(b, r0, r1))
-      yield along(l, v, BRIDGE.wall, BRIDGE.wall + 0.1, BRIDGE.thick / 2 + 0.03, 'mud');
-    // A stout block closes each end of the wall.
-    for (const q of [r0, r1]) {
-      const z = deckHeight(b, q);
-      yield {
-        look: 'mud',
-        ...at(q, v),
-        z: z + (BRIDGE.wall + 0.25 - 0.5) / 2,
-        angle,
-        grade: 0,
-        half: [0.3, (BRIDGE.wall + 0.25 + 0.5) / 2, 0.3],
-      };
+// ---- An earthen bridge's arches -----------------------------------------------------------------
+
+/** The air between two piers: from and to (m along the bridge), where its arch springs and its rise. */
+export interface Opening {
+  from: number;
+  to: number;
+  spring: number;
+  rise: number;
+}
+
+/** Half an earthen pier's length along its bridge: less where the next stands close, over a brook. */
+export function pierHalf(b: TownBridge, k: number): number {
+  const at = b.bents.map((row) => row.at);
+  const near = Math.min(at[k]! - (at[k - 1] ?? -Infinity), (at[k + 1] ?? Infinity) - at[k]!);
+  return Math.min(BRIDGE.pier, 0.2 * near);
+}
+
+/** The arches of an earthen bridge, as high as its deck lets them be, half round at the most. */
+export function openings(b: TownBridge): Opening[] {
+  const out: Opening[] = [];
+  for (let k = 0; k + 1 < b.bents.length; k++) {
+    const from = b.bents[k]!.at + pierHalf(b, k);
+    const to = b.bents[k + 1]!.at - pierHalf(b, k + 1);
+    if (to - from < 0.6) continue;
+    const half = (to - from) / 2;
+    const low = b.water - 0.15;
+    let rise = Infinity;
+    for (let i = 1; i < 24; i++) {
+      const t = i / 12 - 1;
+      const room = deckHeight(b, from + half * (1 + t)) - BRIDGE.slab - low;
+      rise = Math.min(rise, room / Math.sqrt(1 - t * t));
     }
+    if (rise < 0.1) continue;
+    const round = Math.min(rise, half);
+    out.push({ from, to, spring: low + rise - round, rise: round });
   }
-  for (const row of b.bents) {
-    const top = deckHeight(b, row.at) - BRIDGE.slab + 0.06;
-    yield {
-      look: 'mud',
-      ...at(row.at, 0),
-      z: (row.foot + top) / 2,
-      angle,
-      grade: 0,
-      half: [BRIDGE.pier, (top - row.foot) / 2, hv - 0.08],
-    };
-  }
+  return out;
 }
 
 // ---- What a body meets --------------------------------------------------------------------------
@@ -446,7 +435,7 @@ export function bridgeSolids(b: TownBridge): PileSolid[] {
         top,
         !earth,
       );
-  for (const row of b.bents) {
+  for (const [k, row] of b.bents.entries()) {
     const top = deckHeight(b, row.at) - BRIDGE.slab;
     const pile = (v: number, r: number): void => {
       out.push({
@@ -455,8 +444,8 @@ export function bridgeSolids(b: TownBridge): PileSolid[] {
         x: b.x0 + dx * row.at - dy * v,
         y: b.y0 + dy * row.at + dx * v,
         angle,
-        halfLength: earth ? BRIDGE.pier : 0,
-        halfWidth: earth ? b.halfWidth - 0.08 : 0,
+        halfLength: earth ? pierHalf(b, k) : 0,
+        halfWidth: earth ? b.halfWidth + BRIDGE.out : 0,
         radius: earth ? 0 : r,
         base: row.foot,
         top,
@@ -467,5 +456,38 @@ export function bridgeSolids(b: TownBridge): PileSolid[] {
     if (earth) pile(0, 0);
     else for (const v of [0.3 - b.halfWidth, b.halfWidth - 0.3]) pile(v, PILES.pile * 1.1);
   }
+  if (!earth) return out;
+  // Between its piers' arches a body stoops into a haunch, and the banks' ends are whole.
+  const fill = (from: number, to: number, base: number, top: number): void => {
+    if (to - from < 0.05 || top - base < 0.05) return;
+    const q = (from + to) / 2;
+    out.push({
+      what: 'pier',
+      cls: 'block',
+      x: b.x0 + dx * q,
+      y: b.y0 + dy * q,
+      angle,
+      halfLength: (to - from) / 2,
+      halfWidth: b.halfWidth,
+      radius: 0,
+      base,
+      top,
+      grade: 0,
+      open: false,
+    });
+  };
+  const under = (q: number, r: number): number =>
+    Math.min(deckHeight(b, q), deckHeight(b, r)) - BRIDGE.slab;
+  for (const o of openings(b)) {
+    const reach = 0.14 * (o.to - o.from);
+    // The arch's height at a haunch's far edge.
+    const base = o.spring + 0.69 * o.rise;
+    fill(o.from, o.from + reach, base, under(o.from, o.from + reach));
+    fill(o.to - reach, o.to, base, under(o.to - reach, o.to));
+  }
+  const { length } = lineOf(b);
+  const [first, last] = [b.bents[0]!, b.bents.at(-1)!];
+  fill(0, first.at, first.foot, under(0, first.at));
+  fill(last.at, length, last.foot, under(last.at, length));
   return out;
 }
