@@ -187,6 +187,8 @@ describe('what a settlement takes from its region', () => {
   const w = world(6000);
   const pile = all(w).find((i) => own(w, i) === EARTH && w.lat(i) < 0)!;
   w.graph.settlements.flags[pile] = SETTLEMENT_PILES;
+  const wet = all(w).findLast((i) => own(w, i) === RAISED)!;
+  w.graph.settlements.flags[wet] = SETTLEMENT_PILES;
   const packs = regionPacks(w.graph, w.biome, w.moisture);
   const { regions } = packs;
   const kit = (i: number) => regions.kit[regions.of[i]!]!;
@@ -206,8 +208,10 @@ describe('what a settlement takes from its region', () => {
     expect(many[RAISED]).toBeGreaterThan(300);
   });
 
-  it('is nothing for a village on piles', () => {
+  it('is nothing for a village on piles but in the wet tropics', () => {
     expect(packs.of(pile)).toEqual({});
+    expect(kit(wet)).toBe(RAISED);
+    expect(packs.of(wet)).toEqual({ pack: 'raised-timber' });
   });
 
   it('waits for no kit: each is built', () => {

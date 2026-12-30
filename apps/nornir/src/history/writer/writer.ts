@@ -11,7 +11,7 @@ import type { EditOperator } from '@nickelm/wanderglobe/edits';
 import { clamp, lerp, sine } from '../maths';
 import type { HistoryRecord, Trace, TraceState } from '../record/types';
 import { markOf } from './marks';
-import type { Mark } from './marks';
+import type { Mark, MarkLook } from './marks';
 import { findSite, offsetBy, ringAt } from './site';
 import type { Ground } from './site';
 
@@ -39,6 +39,8 @@ export interface Written {
   stones: Stone[];
   /** Where ways lead in: a road to this place is laid after it, from its nearest gate. */
   gates: [number, number, number][];
+  /** What its stones are and what the years have done to them, where they are a mark's. */
+  look?: MarkLook;
   /** What the writer could not do, or left out, in words. */
   notes: string[];
 }
@@ -159,7 +161,7 @@ export function* writeMark(
       ? ruin(site.dir, edit, ground.radius, mark.id, r, mark.roads)
       : mound(site.dir, edit, ground.radius, mark.id, r);
   const at = { dir: plain(site.dir), moved: site.moved, radius: edit.radius };
-  return numbered({ trace: mark.id, kind: mark.kind, ...at, ...marks });
+  return numbered({ trace: mark.id, kind: mark.kind, ...at, ...marks, look: mark.look });
 }
 
 /** Runs steps to their end. */

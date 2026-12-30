@@ -65,7 +65,14 @@ interface Built {
 /** The merged kit parts' material: soft forms, the painted stone and timber, the scene's light. */
 export function kitStoneMaterial(
   lighting: PlanetLighting,
-  { bounce = false } = {},
+  {
+    bounce = false,
+    aged,
+  }: {
+    bounce?: boolean;
+    /** What the years have made of the painted stone, by its normal and how far up it faces. */
+    aged?: (albedo: V3, normal: V3, facing: Node<'float'>, up: V3) => V3;
+  } = {},
 ): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial({ side: DoubleSide });
   m.name = 'kit stone';
@@ -88,17 +95,16 @@ export function kitStoneMaterial(
   const paint = attribute('paint', 'vec3');
   const flat = attribute('color', 'vec3').mul(attribute('ao', 'float')) as V3;
   const round = attribute('tint', 'vec3').mul(soft.w) as V3;
-  const albedo = soften(flat, round).mul(
+  const painted = soften(flat, round).mul(
     materialTone(paint.z as Node<'float'>, paint.xy as Node<'vec2'>),
   ) as V3;
   const relative = positionWorld as V3;
   const at = lighting.at(relative, normal);
+  const facing = dot(normal, at.up) as Node<'float'>;
+  const albedo = aged ? aged(painted, normal, facing, at.up as V3) : painted;
   let shaded = lighting.shadeDiffuse(albedo, normal, relative, at) as V3;
   // The lit ground's light on a face turned from the sun, as on the houses' walls.
-  if (bounce)
-    shaded = shaded.add(
-      bounceOn(lighting, albedo, dot(normal, at.up) as Node<'float'>, at.up, relative, at),
-    ) as V3;
+  if (bounce) shaded = shaded.add(bounceOn(lighting, albedo, facing, at.up, relative, at)) as V3;
   m.colorNode = lighting.applyAerial(shaded, apIn as V3, apTr as V3);
   return m;
 }

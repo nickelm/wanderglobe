@@ -3681,9 +3681,11 @@ What is still synchronous belongs to three.js: small kernels for the grass, the 
 - The light is to float like a will-o'-the-wisp. It now wanders round its place, 20 cm across, 18 cm along and 11 cm up at most, on rounds that share no beat, and lags 0.26 s behind (`LIGHT_RULES`, `apps/nornir/src/app/playerLight.ts`; `drift` 0 holds it still). Its color for the player to choose: later. The motion was tested, not seen.
 - The water and the rings round a wader stay.
 
+**Signed off** 2026-12-30 (Niklas: "Sign off WP-2.175"), both rounds and all follow-ups. Where he did not decide an open question above, the code stays as it is. The sluggishness he saw in mesa country is hunted apart from the package (`TODO.md`, Known Gaps).
+
 ### WP-2.231 Forest floors and river banks to remember
 
-Next on the world track after WP-2.175's sign-off, before the shiver (WP-2.228; Niklas, 2026-12-29: "Forest floor first"). From his walk at Snatael: "There should be more ground cover like rocks and big rocks and stumps and fallen logs also under the foliage (inside a forest). It is too uniform at the moment, and not memorable."
+In work on the world track since 2026-12-30, before the trees (D-1449) and the shiver (WP-2.228; Niklas, 2026-12-29: "Forest floor first"). From his walk at Snatael: "There should be more ground cover like rocks and big rocks and stumps and fallen logs also under the foliage (inside a forest). It is too uniform at the moment, and not memorable."
 
 **Today.** `coverMix` (`src/world/groundCover.ts`) returns nothing where the forest is denser than `CANOPY_THRESHOLD`, but for a strip of `UNDERSTORY_DEPTH` inside the edge. The kit has boulders, stumps, logs of 3, 6 and 10 m, ferns and mushrooms; the 10 m log is in no mix of the ground cover.
 
@@ -3710,6 +3712,8 @@ After WP-2.231 (Niklas, 2026-12-29: "fireflies in the evening, but maybe fluores
 Niklas, 2026-12-29: on entering a zone, town, ruin, dungeon or other named area, its name stands in the middle of the screen above the character, with the greater region or realm. "And name should be translated if you know the language (maybe original in parentheses)." Two halves: the title and the moment it shows (once on entering, not again while crossing a border back and forth), and a stored table of names, languages, translations and realms, which the history session offers to supply. Knowledge of languages is D-1420, not built. Who builds which half is open.
 
 ### WP-2.245 Fields that roll
+
+**Later, and smaller first** (D-1449, 2026-12-30). After the forest floor and the trees. The first step keeps more of the fine relief round settlements, by `FINE_RELIEF.field` (0.06 today) and the margin of `FINE_RELIEF.town`; the swells below follow only if that falls short. Measured on seed 1983, 24 villages of 150 to 1,500 people, 92 windows of 192 m each in the fields and 2.5 km off: the roughness under 50 m has a median of 0.09 m in the fields and 0.28 m on open land. With half of the relief kept the fields have 0.17 m, with all of it 0.25 m. Over 192 m the ground rises and falls by 7.4 m in the fields and 9.3 m outside. Two frames of one open field in the shade of a hill (1983, 11.6693, −50.3239, from about 12 m up), with 6% kept and with all of it, look almost the same: on gentle ground the relief's own swells are too low to be seen from there. The step therefore needs taller swells for fields as well, judged from frames in a low sun. To settle: whether walls, terraces, tracks and the built-up edge still sit on such ground, and whether `GENERATOR_VERSION` or the contract's heights move.
 
 Niklas at Othlay, 2026-12-29: "I wish there was a little more height variation at low-level. I know I have said this before, but it's so flat. For example, the field outside Othlay could be rolling, at least a little."
 
@@ -4826,9 +4830,13 @@ World track, small (D-1431; Niklas, 2026-12-29: "The palm trees should be export
 
 World track (D-1410). A village on piles in the regions of the wet tropics takes the raised-timber houses. _Done when_ one stands on each of seeds 3 and 1983 that has such a village, and the northern ones are unchanged.
 
+**Signed off 2026-12-30** (Niklas: "Sign off and merge"). `regionPacks.of` gives a pile village in a raised-timber region that kit, without neighbors' houses, and every other the northern kit. Its floors lie 1.3 m over the decks (`VILLAGE.floor`), high enough that the planner brings a walker to the stair's foot. Lamps and yard goods come from the pack's own parts (`props`). Three villages change: Wuzhiz (39 houses) and Luanech Thachad (5) on seed 1983 as its history settles it, and Nim (5) on seed 3. A body on the decks reaches every door of the three (37, 5 and 5; the open hall and the open shrine have none). The plans of the ten recorded sites are byte for byte as before. Not verified: a real GPU, frame time.
+
 ### WP-2.237 Jetties for the towns on lakes
 
 World track, after WP-2.236 (Niklas, 2026-12-29: "We have jetties to use for the lake towns maybe?"). A settlement on a lake gets the harbors' quay and jetties at its size. _Done when_ the lake towns of seeds 3 and 1983 have them, on water deep enough for a boat.
+
+**Signed off 2026-12-30** (Niklas: "Sign off and merge"). `harborPlace` asks a port for the sea's level and any other place for a lake's, which the patch of ground now keeps where the lake has at least 6 ha there; the rest is the harbors' own planner. Of the 34 places on such lakes on seed 1983 (history 12) 29 have a harbor, and 16 of 21 on seed 3; the others have no shore that takes one. Over the settlements measured, every door is reached, no boat has less than 0.25 m under it, and a place has at most 8 houses fewer than without its harbor and up to 20 more. A place by the sea that is no port has none, as before. Not verified: a real GPU, frame time.
 
 ### WP-2.250 Longhouses for the Norse villages
 
@@ -4905,8 +4913,13 @@ Niklas approved this order on 2026-12-26, after the gap check (`docs/history/pha
 - **WP-3.11 The races of the three realms** (P-075). Signed off 2026-12-29, with starting villages of at most 300 people (D-1457). Four or five races begin in each realm's homeland and spread through the realms; a clan takes up the speech of the realm it lives in and keeps its race. _Done when:_ on worlds 1 to 25 everything WP-3.10 asked still holds, at least half of each realm's people are of its native races, and each realm has a guest race with at least 1% of its people. 39 of 40 worlds meet all of it (`docs/history/races.md`).
 - **WP-3.7 The live record** (P-027.3). _Done when:_ a scripted fall of a fortress changes the world, survives a reload and can be claimed.
 - **WP-3.8a Ruins and mounds** (P-079; P-059, step 3). Each is laid in the ground as the player comes near (D-1458), its stones drawn and solid. _Done when:_ within 10 km of the player every ruin and mound of the record stands on the ground within 3 km of its recorded place, or is listed with the reason that nothing is left; a second visit from another side gives the same ground and stones; a body cannot walk through a wall; the frame time of the benchmark paths stays within today's. Built and signed off 2026-12-30 ([report](history/ruins.md)): 1,160 of 1,166 laid on seed 1983, none further than 3 km.
-- **WP-3.8b Old roads** (P-079). The roads nobody keeps up, on a line of their own over the ground, in stretches near the player. _Done when:_ a player can follow an abandoned road by eye from one of its ruins to the next place on it, within the same frame time.
+- **WP-3.8b Old roads** (P-079). The roads nobody keeps up, on a line of their own over the ground, in stretches near the player. _Done when:_ a player can follow an abandoned road by eye from one of its ruins to the next place on it, within the same frame time. Built 2026-12-30 (D-1461 to D-1464), with the look of the ruins' stones after Niklas's review of WP-3.8a (D-1465); signed off the same day; reports in `docs/history/old-roads.md` and `docs/history/ruins.md`.
+- **WP-3.12 Small remains** (P-080). The farms, forts and shrines of the past, drawn near the player from the history's counts of people: six kinds shared by all, three to each base. _Done when:_ on seed 1983 a walk of 5 km through land that was settled for 1,000 years passes at least two remains, a walk through land that never was passes none, and the frame time stays within today's.
+- **WP-3.13 Villas, tall ruins and burned towns** (P-080). _Done when:_ the gable or tower of a town of 1,000 people is seen from 1 km over open land, nine of ten villas lie within a day's ride of a capital of the empire that built them, and one ruin in six ended in violence on worlds 1 to 25, with everything WP-3.10 and WP-3.11 asked still true.
+- **WP-3.14 Aqueducts** (P-080). _Done when:_ each aqueduct of the record falls all the way from its spring to its town, stands on arches where it crosses a valley, and is seen from 3 km.
 - **WP-3.9 The field at world scale** (P-027.4). It begins with the slower pace of D-1168. _Done when:_ a simulated year passes the prototype's checks within the budgets.
+
+The order from here (D-1466): WP-3.12, WP-3.13, WP-3.14, levels 1 to 50 over the homelands (no number yet), WP-3.7, WP-3.9. On the world track, WP-2.258 brings occlusion near the eye (P-081, D-1467). _Done when:_ in the lanes of Puradach and at the foot of a ruin's wall the corners are visibly darker, nothing shimmers while the camera walks or turns, and the G14 spends at most 1 ms a frame on it at full screen, with a switch to leave it out.
 
 Thresholds and the monument layer (P-026) follow WP-3.8. Works in the ground, underground sites and commissions wait for phase 4 (P-060).
 

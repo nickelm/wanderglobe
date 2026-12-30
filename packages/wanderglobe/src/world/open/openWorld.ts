@@ -80,6 +80,7 @@ import {
   alignmentStats,
   matchBridges,
   mouthTerraform,
+  packAlignments,
 } from '../networks/alignments';
 import type { Alignments } from '../networks/alignments';
 import { ORGANIC_SWITCHES, organicSwitches } from '../networks/organicRoads';
@@ -93,6 +94,8 @@ import { NETWORK } from '../networks/link';
 import type { AlignedLink, LinkTask, Network } from '../networks/link';
 import { LinkClock } from '../networks/linkClock';
 import { linkTasks } from '../networks/tasks';
+import { oldWaysBetweenFrames, OLD_WAYS, placedPiece } from '../networks/oldWays';
+import type { EndAt, OldWay, OldWayPiece } from '../networks/oldWays';
 import { PathLayer } from '../networks/pathLayer';
 import { TaskRiverLookup } from '../networks/riverCrossings';
 import { drawnTileOf } from '../networks/fineGround';
@@ -289,6 +292,11 @@ export interface OpenedWorld {
    * all of a world's are more than the drawing tables hold. Null with `align` off.
    */
   paths: PathLayer | null;
+  /**
+   * Finds the lines of roads nobody keeps up any more, as the host knows them, and gives what lays
+   * them where a player goes (P-079, WP-3.8b). Null with `align` off.
+   */
+  oldWays: ((ways: readonly OldWay[], endAt: EndAt) => Promise<OldWaysLaid>) | null;
   /** The shore round the settlements laid out in wards, by settlement; null where the kernel is asked. */
   shores: PackedShores | null;
   /** Keeps the sights checked on the tiles with the world; null where they are not this world's usual ones. */
@@ -301,6 +309,12 @@ export interface OpenedWorld {
   trails: PeakTrailLayer | null;
   /** Whether the world came from the cache. */
   fromCache: boolean;
+}
+
+/** The old ways of a world: what lays them, and what each link of it (its `line`) is a piece of. */
+export interface OldWaysLaid {
+  paths: PathLayer;
+  pieces: readonly OldWayPiece[];
 }
 
 /**
@@ -538,6 +552,8 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
   let links: LinkShelf | null = null;
   /** Lays the paths and gives them to the view; null with no roads aligned. */
   let paths: PathLayer | null = null;
+  /** Lays old ways over the same ground, by workers of their own. */
+  let laterLayer: ((pieces: readonly OldWayPiece[], endAt: EndAt) => PathLayer) | null = null;
   /** The last seam trace's figures, for the report (WP-2.96b). */
   let seamStats: (SeamBakeStats & { workers: number }) | null = null;
   const seamPhase = (): TimingPhase[] =>
@@ -908,6 +924,18 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
         : `${s.links} links, ${s.km.toFixed(0)} km on ${most} workers; ${m.crossings} bridges${follow}`,
     );
     paths = layer;
+    laterLayer = (pieces, endAt) =>
+      new PathLayer({
+        tasks: pieces.map((p) => p.task),
+        record: packAlignments([], params.radius, { ms: 0, tiles: 0 }),
+        radius: params.radius,
+        synthesize,
+        rivers: (keys) => rivers.of(keys),
+        pool: poolOf,
+        most: Math.min(OLD_WAYS.workers, most),
+        placed: (task) => placedPiece(pieces[task.line]!, endAt),
+        round: OLD_WAYS.round,
+      });
     return al;
   };
   /**
@@ -1237,6 +1265,19 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
         return layer?.record ?? alignments;
       },
       paths: layer,
+      oldWays:
+        laterLayer &&
+        (async (ways, endAt) => {
+          const { drainage } = global.finish;
+          const land = {
+            n: global.n,
+            height: global.height,
+            discharge: drainage.discharge,
+            lakeDepth: drainage.lakeDepth,
+          };
+          const pieces = await oldWaysBetweenFrames(ways, land, graphWorld.graph, params.radius);
+          return { paths: laterLayer!(pieces, endAt), pieces };
+        }),
       edits,
       seams,
       trails: null,

@@ -9,4 +9,6 @@
  */
 export { Engine } from './engine/engine';
 export type { EngineFailure, EngineOpenOptions, EngineOptions } from './engine/engine';
+/** What a host says of the old ways it lays (`Engine.setOldWays`, WP-3.8b). */
+export type { OldWayHost } from './render/oldWays';
 export { assetBase, setAssetBase } from './core/assets';

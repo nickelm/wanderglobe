@@ -27,6 +27,13 @@ export const LOW_SEA = {
   deeper: 0.1,
 };
 
+/**
+ * The water's surface is drawn this share of its distance nearer to the eye than it lies, along the
+ * line of sight: a lift of a pixel uncovers the painted water at every near shore. What floats on
+ * it comes as much nearer (`city/pileWorks.ts`).
+ */
+export const SURFACE_PULL = 4e-3;
+
 /** The share of the low tide that is drawn at a distance (m) from the eye. */
 export const lowShare = (distance: F): F =>
   float(1).sub(smoothstep(LOW_SEA.range[0], LOW_SEA.range[1], distance)) as F;

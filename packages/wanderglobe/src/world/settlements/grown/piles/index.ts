@@ -52,6 +52,11 @@ import { pileHouses, pileScale } from './sites';
 export const VILLAGE = {
   /** The lowest deck's top over the highest water: a swimmer passes under it (P-068). */
   over: 1.5,
+  /**
+   * The floor of a house on posts over its platform: a short stair up, and no room to stand under
+   * it. Over 1.2 m, from where its door is come to by the stair's foot (`climbOf`, gameData.ts).
+   */
+  floor: 1.3,
   /** How deep a house's foot goes into its platform. */
   footing: 0.3,
   /** The least land a walkway starts from (m²). */
@@ -284,7 +289,7 @@ export function growOnPiles(
   });
   const { piles } = plan.grown;
   racks(plan, l, life.room, own.fork('racks'));
-  const lanterns = light(l, kit, life.room, over, own.fork('lanterns'));
+  const lanterns = light(l, pack, life.room, over, own.fork('lanterns'));
   piles!.boats = boats(l, kit, own.fork('boats'));
   const props = [...life.props, ...lanterns.props];
   const game = gameData({
@@ -482,6 +487,7 @@ export function deckIndex(
 /** A house's record before it has a place: standing on a deck at `z`. */
 function house(pack: StylePack, type: HouseType, r: Rng, past: SettlementPast, z: number): House {
   const rule = ruleOf(pack, type);
+  const posts = pack.houses[type]?.raised !== undefined;
   const gable = rule.ridge === 'across' || (rule.ridge === 'either' && r.chance(0.5));
   const long = r.range(rule.length[0], rule.length[1]);
   const wide = r.range(rule.width[0], rule.width[1]);
@@ -502,7 +508,7 @@ function house(pack: StylePack, type: HouseType, r: Rng, past: SettlementPast, z
     halfLength: 0.5 * (gable ? wide : long),
     halfWidth: 0.5 * (gable ? long : wide),
     ...(gable ? { gableFront: true } : {}),
-    floorZ: z + rule.plinth,
+    floorZ: z + (posts ? Math.min(VILLAGE.floor, rule.plinth) : rule.plinth),
     forecourt: 4,
     lowZ: z,
     frontZ: z,
@@ -734,14 +740,15 @@ function racks(plan: GrownPlan, l: PileLayout, room: Room, r: Rng): void {
 /** Lanterns inside the rails of the walkways, on alternate sides, and one on every landing. */
 function light(
   l: PileLayout,
-  kit: KitManifest | null,
+  pack: StylePack,
   room: Room,
   over: (x: number, y: number) => number | null,
   r: Rng,
 ): { props: Prop[]; lamps: number[] } {
   const props: Prop[] = [];
   const lamps: number[] = [];
-  const lamp = partOf(kit, 'lantern-post').info.anchors?.lamp ?? [0, 2.1, 0];
+  const part = pack.props?.['lantern-post'] ?? 'lantern-post';
+  const lamp = partOf(kitOf(pack), part).info.anchors?.lamp ?? [0, 2.1, 0];
   const post = (x: number, y: number, nx: number, ny: number): boolean => {
     const f = footprint(x, y, 0, 0.14, 0.14);
     const z = over(x, y);
@@ -753,7 +760,7 @@ function light(
     const [c, s] = [exact.cos(angle), exact.sin(angle)];
     lamps.push(x + c * lamp[0]! + s * lamp[2]!, y + s * lamp[0]! - c * lamp[2]!, z + lamp[1]!);
     props.push({
-      part: 'lantern-post',
+      part,
       x,
       y,
       z,

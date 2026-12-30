@@ -31,11 +31,15 @@ import type { KitMesh } from '../../common/kit/kitGlb';
 import { sphereOutsideView } from '../../common/terrain/quadtree';
 import type { CullView } from '../../common/terrain/quadtree';
 import { castShadows, SHADOW_REACH } from '../lighting/objectShadow';
+import { SURFACE_PULL } from '../water/seaLevel';
 import { earthBridge } from './earthBridge';
 import type { BridgeStretch } from './earthBridge';
 import type { KitMeshState } from './kitMaterial';
 import { setPacked, slotColors } from './kitProps';
 import type { KitLibrary } from './kitProps';
+
+/** The share of their distance at which the boats are drawn, as the water's surface is. */
+export const AFLOAT = 1 - SURFACE_PULL;
 
 /** Where the levels give way to each other (m from the eye), over how much, and the end of all. */
 export const PILE_RANGES = {
@@ -331,6 +335,11 @@ export class PileWorks {
     const water = Math.max(rest, mean + tide * (highWater - mean));
     const afloat = this.origin.clone().addScaled(this.up, water);
     placeCameraRelative(this.boats, afloat, eye);
+    // The water's surface is drawn a share of its distance nearer to the eye, which from high up
+    // would put it over the bottom boards. The boats come as much nearer, and so much smaller: they
+    // keep their place in the picture.
+    this.boats.position.multiplyScalar(AFLOAT);
+    this.boats.scale.setScalar(AFLOAT);
     this.boats.visible = d < boats;
   }
 
