@@ -8920,3 +8920,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 ### D-1467 · 2026-12-30 · holds · Screen-space occlusion near the eye
 
 **Decision** (Niklas, 2026-12-30, the same approval; P-081). Occlusion within about 150 m is found in screen space at half resolution, for at most 1 ms a frame on the G14, with a switch to leave it out (WP-2.258, world track). It ends the style guide's rule that there is none, once it is built. Shade planned with the town follows only if lanes still look too bright.
+
+### D-1468 · 2026-12-30 · holds · Every people with Norse roots builds longhouses
+
+**Decision** (on D-1469 and Niklas's sign-off of the longhouse villages). The history names the pack `norse-longhouses` for each culture on a Norse base, wherever it lives and whatever its race. A people of the open land with Norse roots is recorded as building "longhouses under turf", where a draw by its homeland's climate chose among seven kinds before, so that the chronicle and the village agree. Peoples with a way of their own, such as the dvärgar's halls in the rock, keep their words, and their villages above ground are longhouses. `HISTORY_VERSION` is 13: worlds are built anew, with the same towns, roads and names.

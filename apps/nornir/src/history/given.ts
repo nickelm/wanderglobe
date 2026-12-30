@@ -21,6 +21,9 @@ const STYLE_OF: readonly (readonly [words: RegExp, style: StyleName])[] = [
 export const styleOf = (building: string): StyleName | undefined =>
   STYLE_OF.find(([words]) => words.test(building))?.[1];
 
+/** The engine's houses for a people with Norse roots, wherever it lives (D-1469). */
+const NORSE_PACK = 'norse-longhouses';
+
 /** The fewest people over a hall or dwelling that a place is built for (the engine's smallest hamlet). */
 const LEAST_ABOVE = 12;
 /** Those of a settlement who live under the open sky. */
@@ -55,6 +58,7 @@ export function worldGiven(
     },
     cultures: record.cultures.map((c) => ({
       style: styleOf(c.building),
+      ...(c.base === 'norse' ? { pack: NORSE_PACK } : {}),
       names: stock('hamlet', c.id),
       country: stock('country', c.id),
     })),

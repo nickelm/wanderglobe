@@ -425,7 +425,6 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.238, WP-2.239: `ccr-53dac411-bt2g4y`, temples (P-077) and what follows from it, 2026-12-29.
 - WP-2.240 to WP-2.244, D-1441 to D-1448: `claude/dazzling-bohr-upjos0`, the fight at full speed, the creator, the shaman, the firbolg, 2026-12-29.
 - D-1449 to D-1456: `claude/vigilant-bohr-26kl2c`, rolling fields, the camera and the houses, hedges, trees (P-078), 2026-12-29.
-- D-1468: `claude/quirky-noether-jmjqxs`, spare, 2026-12-29.
 - WP-2.256, WP-2.257, D-1470 to D-1474: `ccr-53dac411-bt2g4y`, spares for what follows the longhouse villages, 2026-12-30.
 
 ## Known Gaps
@@ -621,7 +620,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.8b** old roads (P-079, D-1461 to D-1464) and the ruins' masonry, moss and soot (D-1465): signed off 2026-12-30 ([report](docs/history/old-roads.md)).
 - [ ] **WP-3.12** small remains: next. Then **WP-3.13** villas, tall ruins, burned towns and **WP-3.14** aqueducts (P-080, D-1466).
 - [ ] **WP-2.258** occlusion near the eye (P-081, D-1467): approved 2026-12-30, for the world track.
-- [ ] **The Norse longhouses** (`GivenCulture.pack`, D-1469): the history names the pack; a change of `HISTORY_VERSION`.
+- [x] **The Norse longhouses** (`GivenCulture.pack`, D-1468, D-1469): the history names the pack; `HISTORY_VERSION` 13, 2026-12-30.
 - [ ] **P-082** the explorer's path (facts, finds, scholarship; WP-3.15, WP-3.16): waits for Niklas.
 - [ ] Every starting village should have a smithy (Niklas, 2026-12-29). The settlement generator places buildings, so this is for the settlements' track.
 - [ ] A road in a cut meets a small stream with no bridge or ford: the stream's protected strip keeps its natural height and stands across the road as a bank 2.6 m high (seed 1983 with its history, 43.579574, −159.544081, between Kespre and Shrumunk; found by `roadWalk.preview.ts`). For the world track.
