@@ -4802,7 +4802,7 @@ World track (D-1410). A village on piles in the regions of the wet tropics takes
 
 World track, after WP-2.236 (Niklas, 2026-12-29: "We have jetties to use for the lake towns maybe?"). A settlement on a lake gets the harbors' quay and jetties at its size. _Done when_ the lake towns of seeds 3 and 1983 have them, on water deep enough for a boat.
 
-**Built 2026-12-30, awaiting sign-off.** `harborPlace` asks a port for the sea's level and any other place for a lake's, which the patch of ground now keeps where the lake has at least 6 ha there; the rest is the harbors' own planner. XXCOUNTS Over the settlements measured, every door is reached, no boat has less than 0.25 m under it, and a place has at most 8 houses fewer than without its harbor and up to 20 more. A place by the sea that is no port has none, as before. Not verified: a real GPU, frame time.
+**Built 2026-12-30, awaiting sign-off.** `harborPlace` asks a port for the sea's level and any other place for a lake's, which the patch of ground now keeps where the lake has at least 6 ha there; the rest is the harbors' own planner. Of the 34 places on such lakes on seed 1983 (history 12) 29 have a harbor, and 16 of 21 on seed 3; the others have no shore that takes one. Over the settlements measured, every door is reached, no boat has less than 0.25 m under it, and a place has at most 8 houses fewer than without its harbor and up to 20 more. A place by the sea that is no port has none, as before. Not verified: a real GPU, frame time.
 
 ### WP-2.250 Longhouses for the Norse villages
 
