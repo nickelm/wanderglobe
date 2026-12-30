@@ -4613,7 +4613,7 @@ _P-072, the second of its order of work, its other half; P-066, part H; on the g
 
 ### WP-2.243 The firbolg, woman and man
 
-**Built 2026-12-30; waits for sign-off.** The first people of the Celtic realm (P-075), as D-1446 decided: a head of our own on the common body, stretched.
+**Built and signed off 2026-12-30.** The first people of the Celtic realm (P-075), as D-1446 decided: a head of our own on the common body, stretched.
 
 - **The body.** 2.15 to 2.6 m, usually 2.4; the chest deep, the waist narrow. All garments, weapons and clips fit it as they are.
 - **The head.** Modeled in code as the troll's is, one for each frame: big and round, with a round nose, big ears and a smile; freckles, red cheeks. Its eyes and brows are its own; hair, beards and helmets are the common ones, fitted to it (`HEAD_FITS`). Every feature of the creator works on it. Under a hood or helmet the ears come off whole.
@@ -4622,6 +4622,12 @@ _P-072, the second of its order of work, its other half; P-066, part H; on the g
 - **In the world.** One can create a firbolg, and firbolgs join groups. They rob, one or two of them, with a long sword in both hands; they do not rage in a beast's shape (D-1447).
 - **Files.** `tools/characters/firbolg/`, `src/game/character/{peoples,face,appearance}.ts`, `src/app/character/{plan,merge}.ts`, `src/game/foes/`; `tests/face.test.ts`; views `firbolg.*` of `figure.preview.ts`.
 - **Look at.** The start page with `?creator=5`, _Firbolg_, as woman and man; `proving.html?foes=firbolg:2`.
+
+### WP-2.244 Bars one fills oneself
+
+**In work from 2026-12-30.** P-074's first package (D-1448). Scope: three bars of ten places as data, on 1 to 0 alone, with Ctrl and with Alt; a book of all the character has, from which one drags to a place; a lock; the bars kept with the character; one bar at a time on a phone, in two rows of five. First, a measurement of which of Ctrl and Alt with a number the browser lets through. Binds and frames that move are the next two packages.
+
+_Done when_: every ability of the eight classes can be put on any place and used from there by key, mouse and thumb; a locked bar cannot be changed; the bars are there again after a reload; and no row overlaps the figure on a phone.
 
 ### WP-2.190 Grown settlements
 

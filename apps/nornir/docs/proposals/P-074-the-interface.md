@@ -1,6 +1,6 @@
 # P-074: The game's interface: bars and binds
 
-Status: open
+Status: in build order
 Date: 2026-12-30
 Origin: Niklas, 2026-12-29 (below); builds on P-019 (controls), P-070 (the group's window) and P-072 (scripts)
 Phase: 2 on the proving ground; the same parts serve the world later
@@ -89,4 +89,4 @@ The first depends on nothing. The second brings the keybinding dialog of P-019 w
 
 ## Decision
 
-Open.
+Accepted 2026-12-30 (D-1448; Niklas: "Yes to both. Proceed. Merge to main. The bolgs look great. I will turn to game UI later for details."). All four as recommended. The bars come first (WP-2.244).
