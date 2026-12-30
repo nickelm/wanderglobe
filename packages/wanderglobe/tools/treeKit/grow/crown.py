@@ -99,8 +99,10 @@ def cards(tree, key, form):
         if bone.mass < 0:
             continue
         r = rng(key, habit.seed, "tuft", i)
-        for s in (1.0, 0.84):
-            c = bone.curve.at(s)[0] + r.normal(0, 0.14, 3) - np.array([0, 0.1, 0])
+        for s, on in ((1.0, 0.25), (0.86, 0.0)):
+            # Under the wood and past its end, where a walker looks from.
+            end, way, _ = bone.curve.at(s)
+            c = end + way * on + r.normal(0, 0.1, 3) - np.array([0, 0.24, 0])
             out.append(card(r, c, unit(r.normal(0, 1, 3) - np.array([0, 0.9, 0])), habit.card * r.uniform(0.7, 0.9), bone.mass))
     if form == 1:
         out = gather(tree, out, key)

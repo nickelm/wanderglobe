@@ -90,7 +90,7 @@ def grow(habit, key):
                     p[1] += r.uniform(-0.5, 0.5) * habit.crook * chord
                     hand = -hand
                 joints.append(p)
-                radii.append(girth * (1 - s) ** 0.62 * (1 - 0.12) + 0.06)
+                radii.append(girth * (1 - s) ** 0.62 * (1 - 0.12) + 0.035)
             bone = len(bones)
             phase = r.random()
             bones.append(Bone(Curve(joints, radii), "limb", parent, share, phase, len(masses)))
@@ -170,8 +170,8 @@ def branch(bones, mass, m, key, habit):
     side = unit(np.cross(way, [0, 1, 0]) + 1e-6)
     joints = [
         p,
-        p + unit(unit(way) * 0.75 + d * 0.5) * dist * 0.36 + side * r.uniform(-0.1, 0.1) * dist,
-        p + way * 0.72 + side * r.uniform(-0.1, 0.1) * dist + np.array([0, -0.05 * dist, 0]),
+        p + unit(unit(way) * 0.8 + d * 0.35) * dist * 0.36 + side * r.uniform(-0.05, 0.05) * dist,
+        p + way * 0.72 + side * r.uniform(-0.05, 0.05) * dist + np.array([0, -0.05 * dist, 0]),
         foot,
     ]
     return Bone(Curve(joints, [girth, girth * 0.85, girth * 0.6, 0.015]), "branch", mass.limb, s, mass.phase, m)

@@ -32,6 +32,7 @@ export function crownLayers(
   atlas: LeafAtlas | null,
   width: number,
   height: number,
+  farFirst = false,
 ): Layers {
   camera.updateMatrixWorld();
   const depth = new Float64Array(width * height).fill(Infinity);
@@ -39,7 +40,7 @@ export function crownLayers(
   let [drawn, run, lit] = [0, 0, 0];
   const project: Matrix4 = camera.projectionMatrix;
   const k = [project.elements[0]!, project.elements[5]!];
-  for (const mesh of meshes) {
+  for (const mesh of farFirst ? [...meshes].reverse() : meshes) {
     const g = mesh.geometry;
     const attr = (name: string) => g.getAttribute(name);
     const [pos, base, iUp, params] = ['position', 'iBase', 'iUp', 'iParams'].map(attr);
@@ -51,7 +52,8 @@ export function crownLayers(
     const sy = new Float64Array(n);
     const sz = new Float64Array(n);
     const face = new Float64Array(n).fill(1);
-    for (let t = 0; t < count; t++) {
+    for (let k0 = 0; k0 < count; k0++) {
+      const t = farFirst ? count - 1 - k0 : k0;
       const up = V().fromBufferAttribute(iUp!, t).normalize();
       const t0 = up
         .clone()

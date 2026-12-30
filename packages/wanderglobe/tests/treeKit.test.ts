@@ -18,7 +18,7 @@ import { leafAtlas, LEAF_CUT, LEAF_TILES } from '../src/workers/leafKit';
  * The hash of `assets/kits/trees.glb`. A change of the grower changes it: build the file again with
  * tools/treeKit/build.py, look at the trees, and set the hash it prints.
  */
-const SHA = '18934325fbbb573da13ef3869a60e22a349126d3202f1ea6226ec41ddecf9025';
+const SHA = '3c22894c6630aac0a1542b65291135af050c9eaee646a40f6bcd98ca7d26b3d9';
 /** Triangles: near (to 40 m) and middle (to 200 m, the class's budget in spec.ts). */
 const BUDGET = [1500, 420] as const;
 
@@ -145,6 +145,32 @@ function segmentDistance(p: P, list: P[]): number {
   return best;
 }
 
+/** Whether a point lies in a closed mesh: how often a level ray out of it crosses the skin. */
+function inside(p: P, list: P[]): boolean {
+  const d: P = [0.8123, 0.0417, 0.5817];
+  let hits = 0;
+  for (let i = 0; i < list.length; i += 3) {
+    const [a, b, c] = [list[i]!, list[i + 1]!, list[i + 2]!];
+    const e = [0, 1, 2].map((k) => b[k]! - a[k]!) as P;
+    const f = [0, 1, 2].map((k) => c[k]! - a[k]!) as P;
+    const h = cross(d, f);
+    const det = dot(e, h);
+    if (Math.abs(det) < 1e-12) continue;
+    const s = [0, 1, 2].map((k) => p[k]! - a[k]!) as P;
+    const u = dot(s, h) / det;
+    const q = cross(s, e);
+    const v = dot(d, q) / det;
+    if (u >= 0 && v >= 0 && u + v <= 1 && dot(f, q) / det > 0) hits++;
+  }
+  return hits % 2 === 1;
+}
+const dot = (a: P, b: P) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: P, b: P): P => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+
 describe.each([...trees.values()].map((t) => [t.id, t] as [string, GrownTree]))('%s', (_, tree) => {
   const [near, middle] = tree.forms;
 
@@ -164,11 +190,14 @@ describe.each([...trees.values()].map((t) => [t.id, t] as [string, GrownTree]))(
   it('carries every branch on the body: nothing hangs in the air', () => {
     const [body, ...rest] = pieces(near);
     expect(body!.length / 3).toBeGreaterThan(300);
-    for (const branch of rest) {
-      // Its foot stands inside a limb, so some corner of it lies within a limb's girth of the skin.
-      const d = Math.min(...branch.map((p) => segmentDistance(p, body!)));
-      expect(d).toBeLessThan(0.3);
-    }
+    expect(rest.length).toBeGreaterThan(5);
+    // The middle of a branch's foot, a ring of three corners, lies in its limb.
+    const foot = (q: P[]) =>
+      [0, 1, 2].map((k) => (q[0]![k]! + q[6]![k]! + q[12]![k]!) / 3) as unknown as P;
+    for (const branch of rest) expect(inside(foot(branch), body!)).toBe(true);
+    // The measure itself: two meters higher, most would hang in the air.
+    const lifted = rest.map((q) => foot(q)).filter(([x, y, z]) => inside([x, y + 2, z], body!));
+    expect(lifted.length).toBeLessThan(rest.length / 3);
     expect(pieces(middle)).toHaveLength(1);
   });
 

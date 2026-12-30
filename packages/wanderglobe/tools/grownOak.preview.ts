@@ -6,9 +6,9 @@
  *   env: SHOTS (names below, comma separated, or `all`), TREES (grown,today), W × H (960 × 544),
  *        KIT=<glb> (another build of the trees), FORM=0|1 (one form at every distance; else near to
  *        40 m and middle beyond), TURN=degrees, OUT (tools/out/oak), POST=0,
- *        WIND=m/s and TIME=s (its clock), HOUSES=1 (a cottage beside it), AT=x,y,up,x,y,up[,fov]
+ *        WIND=m/s and TIME=s (its clock), HOUSES=1 (a cottage beside it, for SHOTS=house), AT=x,y,up,x,y,up[,fov]
  *        (a shot `at`), SUN=elevation,azimuth, WARM=°C (the season: 18 summer, 8.5 fall),
- *        COUNT=1 (overdraw: layers a pixel of the crown is drawn, tested and shaded), TIMES=n
+ *        COUNT=1 (overdraw: layers a pixel of the trees is drawn, run and lit), TIMES=n
  *        (a frame's time on this adapter, the trees' share of it)
  *
  * Files: `<shot>-<tree>.png`. On a software adapter the times only compare the trees.
@@ -76,6 +76,7 @@ const SHOTS: Record<string, Shot> = {
   belowlow: { from: [2.4, -2.2, 1.7], to: [0.2, 1.4, 8.5], fov: 75, sun: LOW },
   under: { from: [6.5, -6, 1.7], to: [-1, 1, 5.5], fov: 70 },
   leaves: { from: [7, -9.5, 1.7], to: [4.5, -4.5, 6], fov: 45 },
+  house: { from: [-5, -23, 1.7], to: [4.5, 0, 6.2], fov: 52, sun: [24, 245] },
   stand: { from: [3, -58, 1.7], to: [0, 0, 6], fov: 55, stand: true },
   standin: { from: [5.5, -20, 1.7], to: [2, 0, 4.5], fov: 65, stand: true },
   standlow: { from: [3, -58, 1.7], to: [0, 0, 6], fov: 55, stand: true, sun: LOW },
@@ -110,7 +111,7 @@ it('draws the grown oak beside the oak of today', { timeout: 3_600_000 }, async 
   if (env.HOUSES === '1') {
     const kit = readKit('medieval-north');
     if (kit) stage.layer.setKit(kit.kit, kit.manifest);
-    const house = record(3, 'cottage', 13.5, 5, 0.25);
+    const house = record(3, 'cottage', 14.5, 5, 0.25);
     stage.layer.setPlan(0, stage.frame, planOfParts({ houses: [house] }), roll);
   }
 
@@ -249,16 +250,13 @@ it('draws the grown oak beside the oak of today', { timeout: 3_600_000 }, async 
         );
       }
       if (env.COUNT === '1') {
-        const c = crownLayers(
-          stage.camera,
-          meshes,
-          which === 'grown' ? grownLeafAtlas : null,
-          W,
-          H,
-        );
+        const atlas = which === 'grown' ? grownLeafAtlas : null;
+        const c = crownLayers(stage.camera, meshes, atlas, W, H);
+        // The stand is laid nearest row first; the other way round is the worst order.
+        const worst = shot.stand ? crownLayers(stage.camera, meshes, atlas, W, H, true).run : c.run;
         console.log(
           `${name} ${which}: ${((100 * c.covered) / (W * H)).toFixed(1)}% of the frame covered; per ` +
-            `covered pixel ${c.drawn.toFixed(2)} layers drawn, ${c.run.toFixed(2)} run past the depth ` +
+            `covered pixel ${c.drawn.toFixed(2)} layers drawn, ${c.run.toFixed(2)} run (${worst.toFixed(2)} drawn far to near) past the depth ` +
             `test, ${c.lit.toFixed(2)} lit`,
         );
       }

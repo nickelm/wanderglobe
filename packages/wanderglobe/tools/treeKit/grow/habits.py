@@ -49,12 +49,12 @@ class Habit:
     cushion: float = 0.7
     under: float = 0.45
     #: How the wood may be drawn: triangles of the skin near and middle.
-    skin: tuple = (566, 142)
+    skin: tuple = (640, 142)
     #: Cards per square meter of a mass's radius squared and their side (m), and how many of them
     #: one card of the middle form stands for.
-    cards: float = 2.3
-    card: float = 1.8
-    gather: float = 2.75
+    cards: float = 2.0
+    card: float = 1.92
+    gather: float = 2.45
     #: Free of leaves: the walker's headroom under the crown.
     clear: float = 2.9
     seed: int = 1
@@ -71,7 +71,7 @@ class Kind:
 OAK_GROWN = Habit(
     bark="furrowed",
     leaf="oak",
-    bole=((0.0, 1.12), (0.6, 0.99), (1.3, 0.86), (2.0, 0.82), (2.8, 0.93), (3.5, 0.86)),
+    bole=((0.0, 1.12), (0.6, 0.99), (1.3, 0.86), (2.0, 0.80), (2.8, 0.88), (3.5, 0.81)),
     leader=((0.12, 3.5, -0.05, 0.66), (-0.40, 5.6, 0.35, 0.48), (0.30, 8.0, 0.15, 0.33), (0.05, 10.9, -0.30, 0.15)),
     leader_mass=2.3,
     tiers=(
@@ -80,7 +80,7 @@ OAK_GROWN = Habit(
         Tier(3, 20, (5.4, 7.0), (2.4, 3.3), (10.6, 11.9), (0.21, 0.26), (-0.04, 0.03), (1.8, 2.4), 0, (1.6, 1.9), (1.8, 2.2)),
     ),
     roots=((8, 1.15), (84, 0.8), (150, 1.25), (226, 0.95), (296, 1.1)),
-    crook=0.05,
+    crook=0.036,
     seed=7,
 )
 

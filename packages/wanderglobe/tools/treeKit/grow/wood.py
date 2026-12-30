@@ -12,7 +12,7 @@ VOXEL = 0.055
 #: The body reaches this far under the foot, so that a slope never shows its end.
 BELOW = 0.9
 #: How much more an error on the bole counts than one on the limbs when the body is thinned: near, middle.
-EYE_KEEPS = (0.8, 0.45)
+EYE_KEEPS = (0.4, 0.45)
 #: What a corner of the wood carries; `grain` is how much of the bark's paint it shows.
 PARTS = ("pos", "nrm", "uv", "bone", "share", "rad", "grain")
 
@@ -99,7 +99,31 @@ def body(tree):
     m = ob.modifiers.new("smooth", "SMOOTH")
     m.factor, m.iterations = 0.5, 7
     settle(ob)
+    whole(ob)
     return ob
+
+
+def whole(ob):
+    """Drop what is not joined to the trunk: a limb's thin tip can break into crumbs when joined."""
+    import bpy
+
+    v, t, _ = arrays(ob)
+    up = np.arange(len(v))
+    while True:
+        low = np.minimum.reduce([up[t[:, 0]], up[t[:, 1]], up[t[:, 2]]])
+        new = up.copy()
+        for k in range(3):
+            np.minimum.at(new, t[:, k], low)
+        new = new[new]
+        if np.array_equal(new, up):
+            break
+        up = new
+    keep = up == up[np.argmin(v[:, 1])]
+    at = np.cumsum(keep) - 1
+    me = bpy.data.meshes.new("body")
+    me.from_pydata([tuple(p) for p in v[keep]], [], [tuple(map(int, at[f])) for f in t[keep[t[:, 0]]]])
+    me.update()
+    ob.data = me
 
 
 def settle(ob):
