@@ -3758,7 +3758,7 @@ Accepted 2026-12-30 (D-1450, P-078: `packages/wanderglobe/docs/proposals/P-078-t
 | The same in a stand of 60 from its edge              | 21.7, 2.6 near to far (7.1 far to near) | 8.2, 2.1 (4.9) |
 | Triangles in that stand; from inside it              | 37,200; 60,900                          | 23,400         |
 
-_Drawn_ counts every fragment; _run_ counts those whose shader runs, cut leaves among them. They are counted on the CPU at one sample a pixel. The stand's trees took about twice as long as today's on lavapipe, between 1.3 and 2.4 times over five runs on a shared machine. **What this does not prove:** the 1 ms gate on the G14. Lavapipe is a renderer on the CPU, whose costs are shared out otherwise than a GPU's; the counts leave out MSAA's edges, and the stand is one kind on bare ground.
+_Drawn_ counts every fragment; _run_ counts those whose shader runs, cut leaves among them. They are counted on the CPU at one sample a pixel. The stand's trees took about twice as long as today's on lavapipe, between 1.3 and 2.4 times over four runs on a shared machine. **What this does not prove:** the 1 ms gate on the G14. Lavapipe is a renderer on the CPU, whose costs are shared out otherwise than a GPU's; the counts leave out MSAA's edges, and the stand is one kind on bare ground.
 
 **Tests.** `tests/treeKit.test.ts`: the budgets, one body with every branch's foot in it, every spray in a mass or on the wood, near and middle outlines that overlap by at least 90% (93% measured, a card taken as a round), the file's hash, the atlas's cover from level to level. With `TREE_KIT_PYTHON` it runs the script and compares the bytes.
 
