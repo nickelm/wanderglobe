@@ -49,12 +49,12 @@ class Habit:
     cushion: float = 0.7
     under: float = 0.45
     #: How the wood may be drawn: triangles of the skin near and middle.
-    skin: tuple = (566, 118)
+    skin: tuple = (566, 142)
     #: Cards per square meter of a mass's radius squared and their side (m), and how many of them
     #: one card of the middle form stands for.
     cards: float = 2.3
     card: float = 1.8
-    gather: float = 2.5
+    gather: float = 2.75
     #: Free of leaves: the walker's headroom under the crown.
     clear: float = 2.9
     seed: int = 1

@@ -11,8 +11,8 @@ from .skeleton import bole_radius
 VOXEL = 0.055
 #: The body reaches this far under the foot, so that a slope never shows its end.
 BELOW = 0.9
-#: How much more an error on the bole counts than one on the limbs when the body is thinned.
-EYE_KEEPS = 0.8
+#: How much more an error on the bole counts than one on the limbs when the body is thinned: near, middle.
+EYE_KEEPS = (0.8, 0.45)
 #: What a corner of the wood carries; `grain` is how much of the bark's paint it shows.
 PARTS = ("pos", "nrm", "uv", "bone", "share", "rad", "grain")
 
@@ -84,7 +84,7 @@ def body(tree):
         p, d, r = bone.curve.sample(26)
         # A collar where the limb leaves the trunk.
         s = np.linspace(0, bone.curve.length, 26)
-        r = r * (1 + 0.45 * np.exp(-s / 0.75)) if bone.kind == "limb" else r
+        r = r * (1 + 0.32 * np.exp(-s / 0.75)) if bone.kind == "limb" else r
         add(*tube(p, d, r, 16))
 
     mesh = bpy.data.meshes.new("body")
@@ -125,14 +125,14 @@ def arrays(ob):
     return v.reshape(-1, 3).astype(float), t.reshape(-1, 3), n.reshape(-1, 3).astype(float)
 
 
-def thin(ob, triangles, eye):
+def thin(ob, triangles, eye, keeps):
     """A copy of the body with about `triangles` triangles over the ground. Up to the height `eye`,
     where a walker sees it close, it keeps more of them: there it is thinned at a larger girth, so
     that the same error counts for more."""
     import bpy
 
     def girth(y):
-        return 1 + EYE_KEEPS * (1 - smooth(eye - 0.6, eye + 1.0, y))[:, None] * np.array([1.0, 0, 1.0])
+        return 1 + keeps * (1 - smooth(eye - 0.6, eye + 1.0, y))[:, None] * np.array([1.0, 0, 1.0])
 
     v, t, _ = arrays(ob)
     v = v * girth(v[:, 1])
@@ -180,20 +180,25 @@ def nearest(lines, point):
     return best[1]
 
 
-def skin(tree, ob, triangles):
+def skin(tree, ob, form):
     """The thinned body as triangle corners with bark coordinates: a dict of arrays."""
     from mathutils.bvhtree import BVHTree
 
+    triangles = tree.habit.skin[form]
     v, t, n = arrays(ob)
     bvh = BVHTree.FromPolygons([tuple(p) for p in v], [tuple(map(int, f)) for f in t], epsilon=0.0)
     fn = unit(np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]))
-    tv, tt = thin(ob, triangles, tree.habit.bole[-1][0] if triangles > 300 else -5)
+    tv, tt = thin(ob, triangles, tree.habit.bole[-1][0], EYE_KEEPS[form])
     nrm = np.zeros_like(tv)
     for i, p in enumerate(tv):
-        _, _, f, _ = bvh.find_nearest(tuple(p))
+        on, _, f, _ = bvh.find_nearest(tuple(p))
         c = v[t[f]]
         w = 1 / np.maximum(np.linalg.norm(c - p, axis=1), 1e-4)
         nrm[i] = unit((n[t[f]] * w[:, None]).sum(0) + fn[f] * 1e-3)
+        # Thinning sets the corners outside the body to keep its volume, and fills a waist. Back on
+        # the body, few corners show the girth that many do.
+        if form == 1:
+            tv[i] = np.array(on)
     # The leader carries the bole on, so its bark does too.
     a, b = tree.bones[0].curve, tree.bones[1].curve
     lines = {0: Curve(np.concatenate([a.p, b.p[1:]]), np.concatenate([a.r, b.r[1:]]))}

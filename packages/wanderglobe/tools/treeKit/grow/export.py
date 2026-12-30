@@ -36,7 +36,7 @@ CORNER = (-0.4, 0.4, 1.0, -1.0)
 def form(tree, key, ob, k):
     """Form `k` (0 near, 1 middle): vertices, welded, and triangles."""
     habit = tree.habit
-    skin, bvh = wood.skin(tree, ob, habit.skin[k])
+    skin, bvh = wood.skin(tree, ob, k)
     parts = [skin, wood.branches(tree)] if k == 0 else [skin]
     w = wood.join(*parts)
     height = max(m.center[1] + m.tall for m in tree.masses)

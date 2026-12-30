@@ -122,7 +122,9 @@ export const GROWN_LOOK = {
    * How far the eye is taken as in front of the leaves when the low sun's warm rim is found (0 as
    * it is): cards have so many edges that the full rim turns a whole crown to sand.
    */
-  rim: 0.7,
+  rim: 0.45,
+  /** Fall colors over the painted leaves, which are lighter than today's crowns: their value, and its most. */
+  fall: [0.68, 1.3],
 } as const;
 
 /** The wind on the grown trees: m/s in the world's frame, and the clock (s). */
@@ -425,7 +427,13 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
     const hue = float(o.fall[0])
       .add(fract(params.z.mul(7.31)).sub(0.5).mul(o.fall[1]))
       .add(tint.z.sub(0.5).mul(0.25));
-    const value = clamp(dot(toned, vec3(...LUMA)).div(crownLuma), 0.25, 1.9);
+    const value = clamp(
+      dot(toned, vec3(...LUMA))
+        .div(crownLuma)
+        .mul(GROWN_LOOK.fall[0]),
+      0.2,
+      GROWN_LOOK.fall[1],
+    );
     let color: V3 = mix(
       toned,
       foliage(toned as V3, t, hue as F, value as F),
