@@ -722,8 +722,15 @@ export class WorldScene {
   /** Whether ground round the eye is missing: what lies far off waits meanwhile. */
   get groundMissing(): boolean {
     if (this.resting) return true;
+    // Ground that waits for its kernel is not on its way: what lies far off goes on meanwhile.
+    if (this.terrain.compiling) return false;
     const drawn = performance.now() - this.groundAt < 3000;
     return drawn && (this.hurried || this.terrain.nearMissing);
+  }
+
+  /** Whether the fine ground waits for its kernel, which compiles (`TerrainRenderer.compiling`). */
+  get groundCompiling(): boolean {
+    return this.terrain.compiling;
   }
 
   /** Resolves when no ground round the eye is missing: for tiles asked for beside the view's own. */
