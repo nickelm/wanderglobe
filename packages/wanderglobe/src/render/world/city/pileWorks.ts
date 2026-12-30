@@ -31,7 +31,7 @@ import type { KitMesh } from '../../common/kit/kitGlb';
 import { sphereOutsideView } from '../../common/terrain/quadtree';
 import type { CullView } from '../../common/terrain/quadtree';
 import { castShadows, SHADOW_REACH } from '../lighting/objectShadow';
-import { SURFACE_LOOK } from '../water/surface/sheetMaterial';
+import { SURFACE_PULL } from '../water/seaLevel';
 import { earthBridge } from './earthBridge';
 import type { BridgeStretch } from './earthBridge';
 import type { KitMeshState } from './kitMaterial';
@@ -39,7 +39,7 @@ import { setPacked, slotColors } from './kitProps';
 import type { KitLibrary } from './kitProps';
 
 /** The share of their distance at which the boats are drawn, as the water's surface is. */
-export const AFLOAT = 1 - SURFACE_LOOK.pull;
+export const AFLOAT = 1 - SURFACE_PULL;
 
 /** Where the levels give way to each other (m from the eye), over how much, and the end of all. */
 export const PILE_RANGES = {
