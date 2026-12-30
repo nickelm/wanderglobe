@@ -33,6 +33,7 @@ import { PlanetLighting } from '../../src/render/world/lighting/planetLighting';
 import { PostPipeline } from '../../src/render/world/post/postPipeline';
 import { LandShading } from '../../src/render/world/terrain/landShading';
 import {
+  rowBendsNode,
   rowPhase,
   rowPhaseNode,
   rowShape,
@@ -200,7 +201,7 @@ describe.skipIf(!gpu)('waves, ripples and the mirror (TSL on Dawn)', () => {
     const x = screenUV.x.mul(100) as unknown as F;
     const st = vec2(120, 340) as unknown as Node<'vec2'>;
     m.colorNode = Fn(() => {
-      const p = rowPhaseNode(x, st, float(17) as F).toVar();
+      const p = rowPhaseNode(x, rowBendsNode(st), float(17) as F).toVar();
       const u = fract(p).toVar() as F;
       return vec3(
         rowShapeNode(u, float(0.3) as F).shape,

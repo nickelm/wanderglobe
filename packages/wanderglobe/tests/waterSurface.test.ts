@@ -597,6 +597,32 @@ describe('the water’s surface', () => {
     expect(swellAt(100, 200, 3, 1200)).toBeCloseTo(0, 5);
   });
 
+  it('has short crests: each dies down along its length, and others stand beside it', () => {
+    const { ks, kt, length } = swellWave(SWELLS[0]!);
+    const [us, ut] = [ks / Math.hypot(ks, kt), kt / Math.hypot(ks, kt)];
+    // How alike the sea is `m` m on, across the crests and along them.
+    const alike = (m: number, s: number, t: number) => {
+      let [a, b, c] = [0, 0, 0];
+      const mean = 0.66;
+      for (let k = 0; k < 8000; k++) {
+        const [p, q] = [(k * 7.3) % 4096, (k * 3.1) % 4096];
+        const here = swellAt(p, q, 5) - mean;
+        const there = swellAt(p + m * s, q + m * t, 5) - mean;
+        a += here * there;
+        b += here * here;
+        c += there * there;
+      }
+      return a / Math.sqrt(b * c);
+    };
+    // A crest still stands a wave's length to either side of its middle, and is gone within two.
+    expect(alike(length, -ut, us)).toBeGreaterThan(0.4);
+    expect(Math.min(...[1.5, 1.75, 2].map((m) => alike(m * length, -ut, us)))).toBeLessThan(0.15);
+    expect(alike(length / 2, us, ut)).toBeLessThan(-0.4);
+    // Every wave runs within 20° of the main one: no crossing seas.
+    for (const { n } of SWELLS)
+      expect((n[0] * us + n[1] * ut) / Math.hypot(...n)).toBeGreaterThan(Math.cos(Math.PI / 9));
+  });
+
   it('has no vertex of one square on the bare side of another, where waves would open a crack', () => {
     const { index } = buildOnCoast(at(4780, -2500, 11), 4)!;
     // Every side of a triangle is its neighbor's too, but for the sheet's outline.

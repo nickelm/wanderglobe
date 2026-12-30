@@ -1,17 +1,18 @@
 /**
- * The swell that lifts the sheet at sea (docs/water/water-surface.md): five long waves on one
- * heading, near enough to each other in length to come in groups, with crests a little sharper than
- * their troughs. The coast's exposure and the wind set how high they are, never how long or how
+ * The swell that lifts the sheet at sea (docs/water/water-surface.md): five long waves whose
+ * headings spread by some 32°, near enough to each other in length to come in groups. Where they
+ * agree a few crests rise side by side, a little sharper than the troughs; along a crest they part
+ * again, so it dies down two to five wave lengths on and others stand beside and behind it. The coast's exposure and the wind set how high they are, never how long or how
  * fast, so the pattern grows and calms where it stands. Written twice, in TypeScript for a swimmer,
  * the cameras and the tests, and in TSL for the sheet's material.
  */
 import type { Node } from 'three/webgpu';
-import { cos, float, max, pow, sin, smoothstep, vec3 } from 'three/tsl';
+import { cos, float, length, max, pow, sin, smoothstep, vec2, vec4 } from 'three/tsl';
 import { SHEET } from './sheetMesh';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
-type V3 = Node<'vec3'>;
+type V4 = Node<'vec4'>;
 
 /** A long wave: its heading (whole waves per period along s and t) and its height (m) in calm air. */
 export interface Swell {
@@ -20,13 +21,17 @@ export interface Swell {
   phase: number;
 }
 
-/** 59, 52, 70, 44 and 101 m long, their crests nearly side by side: the first is the main one. */
+/**
+ * 59, 57, 72, 76 and 105 m long, at 0°, −15°, +14°, −18° and +6° from the first, the main one.
+ * Nearly one heading would make crests a kilometer long, like plowed rows from above; a wider
+ * spread chops the sea into pyramids. The ends come from the sum alone and need no sine of their own.
+ */
 export const SWELLS: readonly Swell[] = [
-  { n: [62, 31], height: 0.5, phase: 0.4 },
-  { n: [72, 33], height: 0.28, phase: 2.1 },
-  { n: [54, 22], height: 0.3, phase: 4.4 },
-  { n: [82, 43], height: 0.1, phase: 1.3 },
-  { n: [38, 14], height: 0.18, phase: 5.2 },
+  { n: [62, 31], height: 0.44, phase: 0.4 },
+  { n: [71, 14], height: 0.29, phase: 2.1 },
+  { n: [43, 37], height: 0.31, phase: 4.4 },
+  { n: [53, 8], height: 0.23, phase: 1.3 },
+  { n: [33, 21], height: 0.15, phase: 5.2 },
 ];
 export const SWELL_HEIGHT = SWELLS.reduce((a, w) => a + w.height, 0);
 
@@ -50,6 +55,11 @@ export const SWELL = {
    */
   leans: 1.8,
   tone: [0.35, 0.8] as const,
+  /**
+   * How high the group stands (0 to 1) from which its waves are shaded, and where they are in full:
+   * the low ridges between two groups would join the crests to lines over the whole sea.
+   */
+  group: [0.1, 0.6] as const,
   /** The slope toward the eye at which a wave's side is all in its own shade. */
   side: 0.3,
   /** How much darker its foot is, how much less sky it mirrors, and the light through its crest. */
@@ -143,21 +153,24 @@ export const SWELL_SEEN = 0.3 * Math.max(...SWELLS.map((w) => swellWave(w).lengt
 
 /**
  * The swell's slopes along s and t at strength 1, for a pixel `footprint` m wide, and how high the
- * place stands in it, −1 in the deepest trough to 1 on the highest crest.
+ * place stands in it, −1 in the deepest trough to 1 on the highest crest. The last part is the
+ * height of the group round the place, 0 to 1: the same on its crests and in its troughs.
  */
-export function swellSlopeNode(st: V2, clock: F, footprint: F): V3 {
-  let sum = vec3(0) as unknown as V3;
+export function swellSlopeNode(st: V2, clock: F, footprint: F): V4 {
+  let sum = vec4(0) as unknown as V4;
   for (const w of SWELLS) {
-    const { ks, kt, length } = swellWave(w);
+    const { ks, kt, length: long } = swellWave(w);
     const at = phaseNode(w, st, clock).toVar();
-    const seen = float(1).sub(smoothstep(0.12, 0.3, footprint.div(length)));
+    const seen = float(1).sub(smoothstep(0.12, 0.3, footprint.div(long)));
     const lean = cos(at).toVar();
     sum = sum.add(
-      vec3(lean.mul(ks), lean.mul(kt), sin(at).div(SWELL_HEIGHT)).mul(seen.mul(w.height)),
-    ) as V3;
+      vec4(lean.mul(ks), lean.mul(kt), vec2(sin(at), lean).div(SWELL_HEIGHT)).mul(
+        seen.mul(w.height),
+      ),
+    ) as V4;
   }
   const all = sum.toVar();
   // The derivative of the power in `swellAt`.
   const steeper = pow(max(all.z.mul(0.5).add(0.5), 1e-4), SWELL.sharp - 1).mul(SWELL.sharp);
-  return vec3(all.xy.mul(steeper), all.z) as V3;
+  return vec4(all.xy.mul(steeper), all.z, length(all.zw)) as V4;
 }
