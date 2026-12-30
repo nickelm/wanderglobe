@@ -4,116 +4,148 @@
     {
       "seed": "1983",
       "package": "WP-2.229",
-      "date": "2026-12-29",
-      "name": "a village by a river, Kappi Mauvuvurtu",
-      "look": "Pale thatch over brown walls, houses loose along a lane by the water, steps with a rail, boats drawn up. Look at the ground: trodden damp earth, grass up to its edge, no line where the village ends.",
+      "date": "2026-12-30",
+      "name": "a village in the wet tropics, Zhikvum",
+      "look": "Pale thatch over brown walls, houses loose along a lane. Look at the ground: trodden damp earth, grass up to its edge, no line where the village ends.",
       "eye": {
-        "lat": 5.791581,
-        "lon": 75.579838,
+        "lat": 8.763892,
+        "lon": 67.123546,
         "height": 1.7,
-        "heading": 21.51,
+        "heading": 173.08,
         "pitch": 1.15
       },
       "clock": {
         "day": 200,
-        "hour": 9
+        "hour": 10
       },
-      "settled": "given"
+      "town": "street",
+      "settled": "given",
+      "history": "nornir-12"
     },
     {
       "seed": "1983",
       "package": "WP-2.229",
-      "date": "2026-12-29",
-      "name": "the same village from across the river",
-      "look": "About 300 m from the village's middle: do the roofs read apart from the walls, and is no house a box?",
+      "date": "2026-12-30",
+      "name": "the same village from about 300 m",
+      "look": "Do the roofs read apart from the walls, and is no house a box?",
       "eye": {
-        "lat": 5.820775,
-        "lon": 75.592819,
+        "lat": 8.767555,
+        "lon": 67.181823,
         "height": 6,
-        "heading": 180.0,
+        "heading": 255.0,
         "pitch": -1.15
       },
       "clock": {
         "day": 200,
-        "hour": 9
+        "hour": 10
       },
-      "settled": "given"
+      "settled": "given",
+      "history": "nornir-12"
     },
     {
       "seed": "1983",
       "package": "WP-2.229",
-      "date": "2026-12-29",
-      "name": "the market of a town, Thol Tho",
-      "look": "The largest town of these regions, 8,900 people: mat-roofed stalls, the guild hall with the only red, the open meeting hall. Nothing is paved.",
+      "date": "2026-12-30",
+      "name": "the market of a town, Lenar Nolveg",
+      "look": "5,800 people: mat-roofed stalls, the guild hall with the only red, the open meeting hall. Nothing is paved.",
       "eye": {
-        "lat": -0.299493,
-        "lon": 127.592093,
+        "lat": -10.35906,
+        "lon": -44.680937,
         "height": 1.7,
-        "heading": 222.34,
+        "heading": 287.79,
         "pitch": 1.15
       },
       "clock": {
         "day": 17,
-        "hour": 9
+        "hour": 10
       },
-      "settled": "given"
+      "town": "street",
+      "settled": "given",
+      "history": "nornir-12"
     },
     {
       "seed": "1983",
       "package": "WP-2.229",
-      "date": "2026-12-29",
-      "name": "a hamlet in the rainforest, Thihoth Calag",
+      "date": "2026-12-30",
+      "name": "a hamlet in the rainforest, Curcholvar Cag",
       "look": "The way into a clearing. One soft ground from the lane to the forest's edge.",
       "eye": {
-        "lat": 22.268988,
-        "lon": 136.757813,
+        "lat": -13.390661,
+        "lon": -44.374472,
         "height": 1.7,
-        "heading": 303.44,
+        "heading": 36.51,
         "pitch": 1.15
       },
       "clock": {
-        "day": 200,
-        "hour": 9
+        "day": 17,
+        "hour": 10
       },
-      "settled": "given"
+      "town": "street",
+      "settled": "given",
+      "history": "nornir-12"
     },
     {
       "seed": "1983",
       "package": "WP-2.229",
-      "date": "2026-12-29",
-      "name": "a hamlet on a hillside, Thalsath Chilvi",
-      "look": "Posts of different length take the slope, with no pad cut under a house; steps where the lane is steep. Climb a ladder to a veranda.",
+      "date": "2026-12-30",
+      "name": "a hamlet on a hillside, Cuarchathi",
+      "look": "Posts of different length take the slope, with no pad cut under a house. Climb a ladder to a veranda.",
       "eye": {
-        "lat": 4.958371,
-        "lon": 130.688271,
+        "lat": -9.376809,
+        "lon": -55.644149,
         "height": 1.7,
-        "heading": 56.68,
+        "heading": 297.65,
         "pitch": 1.15
       },
       "clock": {
-        "day": 200,
-        "hour": 9
+        "day": 17,
+        "hour": 10
       },
-      "settled": "given"
+      "town": "street",
+      "settled": "given",
+      "history": "nornir-12"
     },
     {
       "seed": "1983",
       "package": "WP-2.229",
-      "date": "2026-12-29",
-      "name": "a village on the border with the north, Balvitha",
+      "date": "2026-12-30",
+      "name": "a hamlet by the water, Bunolt",
+      "look": "Houses on posts along the shore, and a landing with steps down to the water.",
+      "eye": {
+        "lat": -16.06246,
+        "lon": -31.284298,
+        "height": 1.7,
+        "heading": 203.87,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 17,
+        "hour": 10
+      },
+      "town": "street",
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.229",
+      "date": "2026-12-30",
+      "name": "a village on the border with the north, Lonalu",
       "look": "Northern houses with their stone feet and chimneys among houses on posts, whole houses of each, on the village's own ground.",
       "eye": {
-        "lat": -23.666149,
-        "lon": 114.257659,
+        "lat": 19.685252,
+        "lon": -34.81024,
         "height": 1.7,
-        "heading": 2.78,
+        "heading": 193.83,
         "pitch": 2.29
       },
       "clock": {
-        "day": 17,
-        "hour": 9
+        "day": 200,
+        "hour": 10
       },
-      "settled": "given"
+      "town": "street",
+      "settled": "given",
+      "history": "nornir-12"
     },
     {
       "seed": "3",
@@ -210,116 +242,128 @@
     {
       "seed": "1983",
       "package": "WP-2.211",
-      "date": "2026-12-29",
-      "name": "border walk 1 of 4: the northern village Marmawunnu",
-      "look": "Four villages along one road, 21 km, from the northern region into the earthen one. Here hedges, gardens and timber houses, and among them the first mud walls on the same green ground.",
+      "date": "2026-12-30",
+      "name": "border walk 1 of 4: the northern village Bleth Marshov",
+      "look": "Four settlements over 16 km, from the northern region into the earthen one. Here the first mud walls stand among timber houses.",
       "eye": {
-        "lat": -10.576992,
-        "lon": 96.855916,
+        "lat": -15.429739,
+        "lon": 152.920388,
         "height": 1.7,
-        "heading": 196.72,
+        "heading": 112.99,
         "pitch": 2.29
       },
       "clock": {
         "day": 17,
-        "hour": 12
+        "hour": 10
       },
-      "settled": "given"
+      "town": "street",
+      "settled": "given",
+      "history": "nornir-12"
     },
     {
       "seed": "1983",
       "package": "WP-2.211",
-      "date": "2026-12-29",
-      "name": "border walk 2 of 4: the northern village Zerpamma",
-      "look": "More of the neighbors' houses: three in ten. The inn and the green are the village's own. Look at an earthen house's foot in the grass and go in by its gate.",
+      "date": "2026-12-30",
+      "name": "border walk 2 of 4: the northern hamlet Blegemarn",
+      "look": "Hedges and woven fences beside mud walls. Look at an earthen house's foot in the grass and go in by its gate.",
       "eye": {
-        "lat": -10.135586,
-        "lon": 96.41516,
+        "lat": -15.130803,
+        "lon": 152.407982,
         "height": 1.7,
-        "heading": 211.6,
+        "heading": 136.07,
         "pitch": 2.29
       },
       "clock": {
         "day": 17,
-        "hour": 12
+        "hour": 10
       },
-      "settled": "given"
+      "town": "street",
+      "settled": "given",
+      "history": "nornir-12"
     },
     {
       "seed": "1983",
       "package": "WP-2.211",
-      "date": "2026-12-29",
-      "name": "border walk 3 of 4: the earthen village Thehuchral",
-      "look": "Over the border: bare dust, and northern houses standing on it among the courts. Dust lies against their stone feet; no lawn and no garden comes with them.",
+      "date": "2026-12-30",
+      "name": "border walk 3 of 4: the earthen village Tendet",
+      "look": "Over the border: bare dust, and northern houses standing on it among the courts. No lawn and no garden comes with them.",
       "eye": {
-        "lat": -9.226778,
-        "lon": 96.466699,
+        "lat": -15.240016,
+        "lon": 151.532479,
         "height": 1.7,
-        "heading": 133.96,
+        "heading": 234.52,
         "pitch": 2.29
       },
       "clock": {
         "day": 17,
-        "hour": 12
+        "hour": 10
       },
-      "settled": "given"
+      "town": "street",
+      "settled": "given",
+      "history": "nornir-12"
     },
     {
       "seed": "1983",
       "package": "WP-2.211",
-      "date": "2026-12-29",
-      "name": "border walk 4 of 4: the earthen village Dienal Thred",
-      "look": "Mostly courts and flat roofs, a few thatched gables left.",
+      "date": "2026-12-30",
+      "name": "border walk 4 of 4: the earthen hamlet Gebloncrof",
+      "look": "Courts and flat roofs, with thatched gables still among them.",
       "eye": {
-        "lat": -8.471939,
-        "lon": 96.988892,
+        "lat": -14.865395,
+        "lon": 151.500213,
         "height": 1.7,
-        "heading": 40.58,
+        "heading": 131.56,
         "pitch": 2.29
       },
       "clock": {
         "day": 17,
-        "hour": 12
+        "hour": 10
       },
-      "settled": "given"
+      "town": "street",
+      "settled": "given",
+      "history": "nornir-12"
     },
     {
       "seed": "1983",
       "package": "WP-2.211",
-      "date": "2026-12-29",
-      "name": "a border town, northern: the earthen quarter of Irshirzu",
-      "look": "Walk up the street from the timber houses into the quarter of flat roofs. Streets, fences and lanterns stay the town's own; only the houses change.",
+      "date": "2026-12-30",
+      "name": "a border town, earthen: the northern quarter of Ollond",
+      "look": "Gables and chimneys on the bare ground of an earthen town.",
       "eye": {
-        "lat": 1.793309,
-        "lon": 93.827599,
+        "lat": 37.941203,
+        "lon": 99.497307,
         "height": 1.7,
-        "heading": 137.37,
+        "heading": 36.8,
         "pitch": 2.29
       },
       "clock": {
         "day": 200,
-        "hour": 12
+        "hour": 10
       },
-      "settled": "given"
+      "town": "street",
+      "settled": "given",
+      "history": "nornir-12"
     },
     {
       "seed": "1983",
       "package": "WP-2.211",
-      "date": "2026-12-29",
-      "name": "a border town, earthen: the northern quarter of Vuarizhon",
-      "look": "Gables and chimneys on the bare ground of an earthen town, inside its wall of mud.",
+      "date": "2026-12-30",
+      "name": "a border town, northern: houses on posts in Lynaga",
+      "look": "A quarter of the houses stand on posts. Hedges, steps and streets stay the town's own; only the houses change.",
       "eye": {
-        "lat": 22.099775,
-        "lon": -37.622073,
+        "lat": -21.447991,
+        "lon": -52.375825,
         "height": 1.7,
-        "heading": 3.54,
+        "heading": 37.76,
         "pitch": 2.29
       },
       "clock": {
-        "day": 200,
-        "hour": 12
+        "day": 17,
+        "hour": 10
       },
-      "settled": "given"
+      "town": "street",
+      "settled": "given",
+      "history": "nornir-12"
     },
     {
       "seed": "1983",
@@ -724,14 +768,14 @@
       "seed": "1983",
       "package": "WP-2.207",
       "date": "2026-12-26",
-      "name": "the guild hall's door, Taunmath",
+      "name": "the guild hall's door, Grauvuth",
       "look": "Walk in, round the sparring floor to the dais, up the stair and out again. Watch how the camera follows inside. A troll fits (WP-2.208).",
       "eye": {
-        "lat": -20.838196,
-        "lon": -52.383114,
+        "lat": 43.230528,
+        "lon": -88.952296,
         "height": 1.7,
-        "heading": 241.58,
-        "pitch": 2
+        "heading": 127.47,
+        "pitch": 2.0
       },
       "view": "guild-door",
       "town": "guildhall door"
@@ -740,9 +784,9 @@
       "seed": "1983",
       "package": "WP-2.207",
       "date": "2026-12-26",
-      "name": "the guild hall's room, Taunmath",
+      "name": "the guild hall's room, Grauvuth",
       "look": "The dais with the high seat at one end, racks and practice posts at the other. Look for gaps and for light that leaks through a wall.",
-      "cam": "-20.838665,-52.384041,921.34,308.03,-3.00,65.0",
+      "cam": "43.229880,-88.951135,32.36,206.04,-3.00,65.0",
       "view": "guild-room",
       "town": "guildhall room"
     },
@@ -782,14 +826,14 @@
       "seed": "1983",
       "package": "WP-2.207",
       "date": "2026-12-26",
-      "name": "the notice board, Krenstad",
+      "name": "the notice board, Grauvuth",
       "look": "It stands by the square, clear of the stalls.",
       "eye": {
-        "lat": 14.801859,
-        "lon": 138.871384,
+        "lat": 43.233731,
+        "lon": -88.948665,
         "height": 1.7,
-        "heading": 302.57,
-        "pitch": 2
+        "heading": 281.88,
+        "pitch": 2.0
       },
       "view": "notice-board",
       "town": "notice board"
@@ -814,14 +858,14 @@
       "seed": "1983",
       "package": "WP-2.190",
       "date": "2026-12-25",
-      "name": "the inn's doorstep, Taunmath",
-      "look": "Walk in at the open door of the Woolly Hedgehog, up the stair to the gallery and out again. This was tested without the game's camera, so watch how the camera follows inside.",
+      "name": "the inn's doorstep, Grauvuth",
+      "look": "Walk in at the open door, up the stair to the gallery and out again. This was tested without the game's camera, so watch how the camera follows inside.",
       "eye": {
-        "lat": -20.838103,
-        "lon": -52.383409,
+        "lat": 43.233347,
+        "lon": -88.948989,
         "height": 1.7,
-        "heading": 241.58,
-        "pitch": 2
+        "heading": 281.88,
+        "pitch": 2.0
       },
       "view": "inn-door",
       "town": "inn door"
@@ -830,9 +874,9 @@
       "seed": "1983",
       "package": "WP-2.190",
       "date": "2026-12-25",
-      "name": "the inn's common room, Taunmath",
+      "name": "the inn's common room, Grauvuth",
       "look": "The hearth and the lamps light the room. Look for light that leaks through a wall and for gaps where the walls lean.",
-      "cam": "-20.8390132,-52.3838670,921.52,308.47,-3.00,65.0",
+      "cam": "43.233684,-88.950351,32.21,18.88,-3.00,65.0",
       "view": "inn-room",
       "town": "inn room"
     },
@@ -841,7 +885,7 @@
       "package": "WP-2.190",
       "date": "2026-12-25",
       "name": "Taunmath, a town on a hillside",
-      "look": "Benches, retaining walls and steps between the streets: no house may float or sink.",
+      "look": "Benches, retaining walls and steps between the streets: no house may float or sink. Its region is dry, so it stands in earthen houses since 2026-12-30 (D-1438); ?earthen=0 shows the northern ones this package built.",
       "eye": {
         "lat": -20.832639,
         "lon": -52.390009,
@@ -857,7 +901,7 @@
       "package": "WP-2.190",
       "date": "2026-12-25",
       "name": "Taunmath over the roofs",
-      "look": "Sagging ridges, thatch, shingle and turf, and the chimneys' smoke.",
+      "look": "Sagging ridges, thatch, shingle and turf, and the chimneys' smoke. Its region is dry, so it stands in earthen houses since 2026-12-30 (D-1438); ?earthen=0 shows the northern ones this package built.",
       "eye": {
         "lat": -20.832707,
         "lon": -52.384342,
@@ -968,7 +1012,7 @@
       "package": "WP-2.190",
       "date": "2026-12-25",
       "name": "Krenstad, a city in the mountains",
-      "look": "The heaviest view of the ten, at about 820,000 triangles: check the frame rate here too. The valley floor is nearly level, so there are few benches.",
+      "look": "The heaviest view of the ten, at about 820,000 triangles: check the frame rate here too. The valley floor is nearly level, so there are few benches. Its region is dry, so it stands in earthen houses since 2026-12-30 (D-1438); ?earthen=0 shows the northern ones this package built.",
       "eye": {
         "lat": 14.796149,
         "lon": 138.872631,
@@ -2279,9 +2323,9 @@
       "seed": "1983",
       "package": "WP-2.226",
       "date": "2026-12-29",
-      "name": "Taunmath: the guild hall, under its stair",
+      "name": "Grauvuth: the guild hall, under its stair",
       "look": "Walk round the stair to the gallery's side: boards and a low door close what was open there. The inns' stairs are closed the same way. The hearth is on the dais at the far end.",
-      "cam": "-20.838665,-52.384041,921.34,308.03,-3.00,65.0",
+      "cam": "43.229880,-88.951135,32.36,206.04,-3.00,65.0",
       "clock": {
         "day": 180,
         "hour": 12
