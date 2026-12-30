@@ -3,6 +3,122 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-2.237",
+      "date": "2026-12-30",
+      "name": "Cuarhenar: the town on a lake, from the water",
+      "look": "The largest lake town of the seed, 1,570 people. It has a quay along the shore, jetties, a crane and boats, all level with the lake.",
+      "cam": "52.562583,-52.578924,117.36,113.89,-12.61,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 172,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.237",
+      "date": "2026-12-30",
+      "name": "Cuarhenar: on the jetty",
+      "look": "Walk from the jetty's end along the quay and up into the town without a jump, and down the steps into the water.",
+      "cam": "52.553107,-52.553816,75.88,77.65,0.00,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 172,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.237",
+      "date": "2026-12-30",
+      "name": "Olf Ael: a village of 106 on a lake",
+      "look": "What a small place gets: a short quay, one jetty and rowing boats.",
+      "cam": "56.187288,169.882863,40.27,51.53,-12.61,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 172,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.237",
+      "date": "2026-12-30",
+      "name": "Gunzinul: a town of 700 on a lake",
+      "look": "Seed 3's lake harbor, with its boats afloat.",
+      "cam": "43.382665,-78.460501,58.53,99.77,-12.61,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 172,
+        "hour": 14
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.236",
+      "date": "2026-12-30",
+      "name": "Wuzhiz: a village on piles in the wet tropics",
+      "look": "From above the sea. The houses are the raised-timber kit's, 39 of them on decks over the water; each stands on its own platform and none hangs over an edge.",
+      "cam": "17.127826,72.759554,42.00,7.03,-13.75,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 172,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.236",
+      "date": "2026-12-30",
+      "name": "Wuzhiz: the way in to the open hall",
+      "look": "On the walkway. The floors lie 1.3 m over the decks with a short stair up. Walk into the hall, which has no walls, and climb a few porches.",
+      "cam": "17.143846,72.760432,4.02,31.22,1.15,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 172,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.236",
+      "date": "2026-12-30",
+      "name": "Luanech Thachad: a hamlet of five houses on piles",
+      "look": "The smallest kind, on the walkway before its houses. Look for lamps on stakes along the way and goods under the floors.",
+      "cam": "-8.533279,-51.571934,4.31,228.22,1.15,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 355,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.236",
+      "date": "2026-12-30",
+      "name": "Nim: a hamlet of raised timber on piles",
+      "look": "Seed 3's one village on piles in the wet tropics. Walk from the shore to every house.",
+      "cam": "13.335411,37.347096,4.10,2.23,1.15,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 172,
+        "hour": 14
+      }
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.162",
       "date": "2026-12-29",
       "name": "higher waves: the swell on the open sea",

@@ -61,6 +61,8 @@ export const PATCH = {
   >,
   /** Ground read beyond the built-up outline (m). */
   margin: 150,
+  /** The least water of a lake that a settlement which is no port has a harbor on (m²). */
+  lake: 60_000,
   /** Heights are kept in steps of this (m). */
   step: 1 / 64,
   /** The level of the tiles whose edits one list serves (about 400 m across). */
@@ -203,9 +205,11 @@ export class PatchFiller {
       }
       if (this.next < n && !more()) return false;
     }
-    if (p.highWater !== undefined && this.lakes.size) {
+    if (this.lakes.size) {
       const [largest] = [...this.lakes].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
-      p.lakeLevel = largest![0] / 100;
+      // Away from a port only a lake broad enough for a harbor counts, no pond (WP-2.237).
+      if (p.highWater !== undefined || largest![1] * p.cell * p.cell >= PATCH.lake)
+        p.lakeLevel = largest![0] / 100;
     }
     return true;
   }

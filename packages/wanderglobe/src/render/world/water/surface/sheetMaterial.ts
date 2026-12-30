@@ -59,7 +59,7 @@ import type { PlanetLighting } from '../../lighting/planetLighting';
 import type { LandShading } from '../../terrain/landShading';
 import { shallowDepth } from '../waterShading';
 import type { WaterShading } from '../waterShading';
-import { lowShare } from '../seaLevel';
+import { lowShare, SURFACE_PULL } from '../seaLevel';
 import {
   BREAKERS,
   rowBendsNode,
@@ -98,11 +98,8 @@ type V4 = Node<'vec4'>;
 export const SURFACE_LOOK = {
   /** The sheet stands this far over the terrain's water (m). */
   lift: 0.03,
-  /**
-   * And it is moved this share of its distance toward the eye. Along the line of sight, since a
-   * lift of a pixel uncovers the painted water at every near shore.
-   */
-  pull: 4e-3,
+  /** And it is moved this share of its distance toward the eye. */
+  pull: SURFACE_PULL,
   /** On steep faces also this many cells nearer it. */
   before: 2.5,
   /** Light lost per meter of water: rivers and lakes are greener than the sea. */

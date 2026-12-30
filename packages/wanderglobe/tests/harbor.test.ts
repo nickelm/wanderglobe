@@ -1,5 +1,5 @@
 /**
- * The harbors of ports (WP-2.201), on made shores and on Vaubaastby of seed 1983 as recorded: who
+ * The harbors of ports (WP-2.201) and of places on lakes (WP-2.237), on made shores and on Vaubaastby of seed 1983 as recorded: who
  * gets one and how large, that every deck is carried and every jetty's end reached on foot, that
  * a swimmer climbs out at low water and at high, that no house stands in the water, that
  * nothing changes where there is no port, and that a harbor draws no wall round empty ground.
@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import { KitLibrary } from '../src/render/world/city/kitProps';
-import { PileWorks, timberMesh } from '../src/render/world/city/pileWorks';
+import { AFLOAT, PileWorks, timberMesh } from '../src/render/world/city/pileWorks';
 import { KinematicBody } from '../src/world/body';
 import { ObstacleField, structureSource, townSolids } from '../src/world/obstacles';
 import { SettlementFrame } from '../src/world/settlements/frame';
@@ -90,6 +90,28 @@ describe('who has a harbor', () => {
     const h = grow(port(700, patch)).grown.harbor!;
     expect([h.level, h.highWater, h.lowWater]).toEqual([lake, lake, lake]);
     expect(h.top).toBeGreaterThan(lake + 1);
+  });
+
+  it('a place on a lake has one without being a port, on the lake alone (WP-2.237)', () => {
+    const lake = 40;
+    const { highWater: _, ...sea } = shore();
+    const raised = { ...sea, height: sea.height.map((h) => h - TIDE + lake) };
+    const at = (people: number, patch: GroundPatch) =>
+      grow(port(people, patch, { port: false })).grown;
+    for (const people of [60, 700]) {
+      const g = at(people, { ...raised, lakeLevel: lake });
+      expect([g.harbor!.level, g.harbor!.highWater, g.harbor!.lowWater]).toEqual([
+        lake,
+        lake,
+        lake,
+      ]);
+      expect(g.harbor!.boats.length).toBeGreaterThan(0);
+      for (const b of g.harbor!.boats)
+        expect(lake - patchHeight(raised, b.x, b.y)).toBeGreaterThan(HARBOR.dries - 0.1);
+      expect(at(people, raised).harbor).toBeUndefined();
+      // The water in reach lies at another level than the lake: it is a river's or the sea.
+      expect(at(people, { ...raised, lakeLevel: lake + 30 }).harbor).toBeUndefined();
+    }
   });
 });
 
@@ -190,7 +212,7 @@ describe.each(PLANS)('the harbor of %s', (_, site, plan) => {
     const lift = (tide: number): number => {
       const eye = origin.clone().scale(1 + 10 / R);
       w.place(eye, 0, tide);
-      return group.children.find((c) => c.name === 'grown:boats')!.position.length();
+      return group.children.find((c) => c.name === 'grown:boats')!.position.length() / AFLOAT;
     };
     // The eye is over the origin, so the boats' distance under it falls as the water rises.
     expect(lift(0) - lift(1)).toBeCloseTo(h.highWater - h.level, 3);

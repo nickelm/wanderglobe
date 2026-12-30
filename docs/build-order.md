@@ -4818,9 +4818,13 @@ World track, small (D-1431; Niklas, 2026-12-29: "The palm trees should be export
 
 World track (D-1410). A village on piles in the regions of the wet tropics takes the raised-timber houses. _Done when_ one stands on each of seeds 3 and 1983 that has such a village, and the northern ones are unchanged.
 
+**Signed off 2026-12-30** (Niklas: "Sign off and merge"). `regionPacks.of` gives a pile village in a raised-timber region that kit, without neighbors' houses, and every other the northern kit. Its floors lie 1.3 m over the decks (`VILLAGE.floor`), high enough that the planner brings a walker to the stair's foot. Lamps and yard goods come from the pack's own parts (`props`). Three villages change: Wuzhiz (39 houses) and Luanech Thachad (5) on seed 1983 as its history settles it, and Nim (5) on seed 3. A body on the decks reaches every door of the three (37, 5 and 5; the open hall and the open shrine have none). The plans of the ten recorded sites are byte for byte as before. Not verified: a real GPU, frame time.
+
 ### WP-2.237 Jetties for the towns on lakes
 
 World track, after WP-2.236 (Niklas, 2026-12-29: "We have jetties to use for the lake towns maybe?"). A settlement on a lake gets the harbors' quay and jetties at its size. _Done when_ the lake towns of seeds 3 and 1983 have them, on water deep enough for a boat.
+
+**Signed off 2026-12-30** (Niklas: "Sign off and merge"). `harborPlace` asks a port for the sea's level and any other place for a lake's, which the patch of ground now keeps where the lake has at least 6 ha there; the rest is the harbors' own planner. Of the 34 places on such lakes on seed 1983 (history 12) 29 have a harbor, and 16 of 21 on seed 3; the others have no shore that takes one. Over the settlements measured, every door is reached, no boat has less than 0.25 m under it, and a place has at most 8 houses fewer than without its harbor and up to 20 more. A place by the sea that is no port has none, as before. Not verified: a real GPU, frame time.
 
 ### WP-2.250 Longhouses for the Norse villages
 
