@@ -70,6 +70,29 @@ An example, a Healer's binds:
 
 With the character, in its save: bars, binds and places on the screen. It can be copied out and pasted in as text, as scripts can, so that players can share a layout.
 
+### 6. The main window (proposed 2026-12-30, D-1483, open)
+
+> I liked GhostUI for DAoC; maybe there are pictures to see? And DAoC UI had a tabbed main window where almost every item and ability could be turned into a button to place on a quickbar.
+
+**The original** has one window in the upper right corner with a row of six tabs, which its bottom bar names Attributes, Inventory, Skills, Spells, Styles and Group ([picture](https://www.darkageofcamelot.com/wp-content/uploads/2011/07/uinterace.jpg)). Its guides say that abilities, styles, spells, pet commands and usable items (scrolls, potions) go to a numbered place by dragging, and that any typed command becomes a button by `/macro` ([interface](https://www.darkageofcamelot.com/index.php/using-and-understanding-interface/), [controls](https://www.darkageofcamelot.com/?p=2731)).
+
+**Ours.** The book of WP-2.244 grows into that window, with one rule: **whatever has a sign in the window can go to a place on a bar, or have a key of its own.**
+
+| Tab        | Shows                                                   | Can go to a bar                         |
+| ---------- | ------------------------------------------------------- | --------------------------------------- |
+| Attributes | The attributes, health, armor, damage and resistances   | Sit, face, follow, stick, assist        |
+| Inventory  | What is worn and in hand; the bags, once there are bags | A weapon to draw, a potion, a scroll    |
+| Skills     | Each line with its points; abilities                    | Abilities; guard, protect and intercept |
+| Spells     | The spells by line                                      | Every spell                             |
+| Styles     | The styles by line, each with what it follows           | Every style, and the four style places  |
+| Group      | Who is in it, their roles, the main assist, the plans   | A member, an order, a plan              |
+
+- A member on a bar chooses that friend. An order or a plan on a bar gives it to the group.
+- A tab with nothing in it, such as a Warrior's Spells, is left out.
+- _Your keys_ gets a small tab of its own at the end.
+- On a phone the window fills the screen, and a tap picks up as now.
+- Signs, names and look are our own; only the arrangement is the original's.
+
 ## Packages
 
 | Package | Scope                                                                            | Size   |
@@ -77,6 +100,7 @@ With the character, in its save: bars, binds and places on the screen. It can be
 | 1       | Bars as data: three of them, filled, locked and saved; the book; the phone's bar | Large  |
 | 2       | Keys with Shift, Ctrl and Alt in the input layer; the dialog for binds; targets  | Medium |
 | 3       | Frames that move, the whole layout as text                                       | Small  |
+| 4       | The main window with its tabs (section 6); proposed to come before the third     | Medium |
 
 The first depends on nothing. The second brings the keybinding dialog of P-019 with it. Each is one review.
 

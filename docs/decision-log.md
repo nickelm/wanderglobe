@@ -8954,3 +8954,7 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 ### D-1477 · 2026-12-30 · holds · A richer history comes before the finds
 
 **Decision** (on Niklas's "Let's make the history rich", 2026-12-30). Of seed 1983's 4,896 settlements 3,081 have two events or fewer in some 2,100 years, so a timeline of them would stay empty however much a player digs. WP-3.17 gives towns lives, sends things traveling and lengthens the trails of causes. It is built together with WP-3.13's burned towns: both change every history, and the worlds then change once.
+
+### D-1483 · 2026-12-30 · open · A main window with tabs, whose signs go to the bars
+
+**Question** (Niklas, 2026-12-30: "DAoC UI had a tabbed main window where almost every item and ability could be turned into a button to place on a quickbar"). Today the book (WP-2.244) is one long list of what a character can do; attributes, equipment and the group stand in other panels of the proving ground, and nothing of them goes to a bar. **Recommended** (P-074, section 6): the book grows into one window with the original's six tabs (Attributes, Inventory, Skills, Spells, Styles, Group), and whatever has a sign in it can go to a place on a bar or have a key. It comes before the frames that move.

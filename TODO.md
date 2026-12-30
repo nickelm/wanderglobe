@@ -273,6 +273,7 @@ Open entries in `docs/decision-log.md`, each with what the code does today and a
 - [x] **D-1445** where our Shaman departs from the original's: no endurance spell and no resistances, one cure for disease and poison, a renewal in smaller steps in a fight. Decided 2026-12-30: as recommended.
 - [x] **D-1446** how the firbolg is modeled: a head of our own on the common body stretched to its shape, which every garment fits (recommended), or a whole body of its own as the troll's, with clothes made again. Decided 2026-12-30: as recommended.
 - [ ] **D-1374, D-1382** five or eight in a group, and frontier zones with keeps: decided once two groups fight on the proving ground and the cost is measured (P-072).
+- [ ] **D-1483** a main window with tabs whose signs go to the bars, before the frames that move (P-074, section 6).
 - [ ] **`design.md` for P-072**: the new text, to be offered to Niklas for approval.
 - [x] **D-1170 to D-1189** the grown settlements' choices. Decided 2026-12-26 with the sign-off of WP-2.190 and WP-2.207: as built.
 - [x] **D-1255, D-1256** settlements on a phone, and rooms for the tallest people (WP-2.208). Hold as built (Niklas, 2026-12-26).
@@ -427,7 +428,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1450 to D-1456: `claude/vigilant-bohr-26kl2c`, rolling fields, the camera and the houses, hedges, trees (P-078), 2026-12-29.
 - D-1478 to D-1482: `claude/quirky-noether-jmjqxs`, a richer history, small remains, 2026-12-30.
 - WP-2.256, WP-2.257, D-1470 to D-1474: `ccr-53dac411-bt2g4y`, spares for what follows the longhouse villages, 2026-12-30.
-- WP-2.260, D-1483 to D-1486: `claude/dazzling-bohr-upjos0`, frames that move and a layout as text (P-074), 2026-12-30.
+- WP-2.260, D-1484 to D-1486: `claude/dazzling-bohr-upjos0`, frames that move and a layout as text (P-074), 2026-12-30.
 
 ## Known Gaps
 
