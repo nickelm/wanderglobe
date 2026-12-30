@@ -15,7 +15,7 @@ import type { ArmorOver, Attributes } from '../rules';
 import type { Fighter } from './combat';
 import type { CombatEvent } from './events';
 import type { CombatNumbers } from './numbers';
-import { Strengths } from './strengths';
+import { isReadiness, Strengths } from './strengths';
 
 /** What lies on a fighter by charms, each until when (s). */
 export class Charmed {
@@ -40,7 +40,10 @@ export class Charmed {
     const more = this.strengths.gifts;
     const strength = of('strength') - (more.strength ?? 0);
     const dexterity = of('dexterity') - (more.dexterity ?? 0);
-    return strength || dexterity ? { strength, dexterity } : null;
+    const { quickness = 0 } = more;
+    return strength || dexterity || quickness
+      ? { strength, dexterity, ...(quickness ? { quickness: -quickness } : {}) }
+      : null;
   }
 
   over(now: number): ArmorOver | undefined {
@@ -167,7 +170,8 @@ export class Charms {
     for (const g of this.host.fighters.values())
       if (
         g.charmed.strengths.drop(
-          (h) => h.by === f.id && !f.spec.spells?.some((s) => s.id === h.spell.id),
+          (h) =>
+            h.by === f.id && !isReadiness(h) && !f.spec.spells?.some((s) => s.id === h.spell.id),
         )
       )
         g.health = Math.min(g.health, g.full);
@@ -228,8 +232,8 @@ export class Charms {
 
 /** What an interface offers in one place of its bar: the curses, one's own armor and ward, the chant for the road. */
 export const CHARM_SLOTS = ['curse', 'ward', 'travel'] as const;
-/** All but what strengthens and what holds, which have places of their own (`strengths.ts`, `holds.ts`). */
-type Lone = Exclude<Enchantment, { kind: 'strengthen' | 'hold' | 'wake' }>;
+/** All but what strengthens, holds or makes ill, which have places of their own (`strengths.ts`, `holds.ts`, `ills.ts`). */
+type Lone = Exclude<Enchantment, { kind: 'strengthen' | 'hold' | 'wake' | 'disease' | 'cure' }>;
 export const isCharm = (does: Enchantment | undefined): does is Lone =>
   does !== undefined && does.kind in SLOT_OF;
 export type CharmSlot = (typeof CHARM_SLOTS)[number];

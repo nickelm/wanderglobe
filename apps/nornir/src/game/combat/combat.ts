@@ -89,18 +89,22 @@ import {
   parryChance,
   styleDamage,
   styleVigor,
+  RULES,
+  attributeFactor,
   weakened,
+  quicknessFactor,
   weaponSeconds,
 } from '../rules';
 import type { Avoided, Guard, SwingAccount, SwingSpec } from '../rules';
-import { CARES, HOLDS, LEVELS, PLAIN, SICKNESS } from '../classes';
+import { CARES, HOLDS, LEVELS, PLAIN, readiness, SICKNESS } from '../classes';
 import type { Care, ClassId, LineStyle, LineStyleId, Spell, SpellId } from '../classes';
 import { Casting } from './casting';
 import type { Cast } from './casting';
 import { spread } from './heals';
-import { holding } from './strengths';
+import { holding, isReadiness } from './strengths';
 import { Charmed, Charms } from './charms';
 import { Held, Holds } from './holds';
+import { Ailments, Ills } from './ills';
 import { refusalText } from './events';
 import type {
   ChargeEnd,
@@ -249,6 +253,8 @@ export class Fighter {
   defended: { how: 'block' | 'parry' | 'evade'; from: string } | null = null;
   /** The line's style that landed with its last swing, and on whom: it opens what follows it. */
   landed: { style: LineStyleId; on: string } | null = null;
+  /** Its blight, its disease and its renewal (WP-2.242). */
+  readonly ails = new Ailments();
   /** Its sleep, root and stun, and what it is immune to (WP-2.222). */
   readonly holds = new Held();
   /** When it may break free again (s). */
@@ -344,8 +350,15 @@ export class Fighter {
   speedFactor(now: number): number {
     if (this.out(now) || this.rooted(now)) return 0;
     if (this.surging !== null) return COMBAT.surge.speed;
-    if (this.slowed(now)) return this.slowFactor;
-    return now < this.charmed.travel.until ? this.charmed.travel.speed : 1;
+    const ill = this.ails.speed(now);
+    if (this.slowed(now)) return Math.min(this.slowFactor, ill);
+    return ill * (now < this.charmed.travel.until ? this.charmed.travel.speed : 1);
+  }
+
+  /** The most of its mana (points), with what lends it insight. */
+  get fullMana(): number {
+    const { mana = 0 } = this.spec;
+    return mana && mana + (this.charmed.strengths.gifts.acuity ?? 0);
   }
 
   /** Its full health (points), with what the shape it is in gives. */
@@ -417,6 +430,7 @@ export class Combat {
   private readonly rolls: Rng;
   private readonly luck: Rng | null;
   private readonly casting: Casting;
+  private readonly ills: Ills;
   private readonly charms: Charms;
   private readonly holds: Holds;
   private readonly blows: Blow[] = [];
@@ -442,7 +456,8 @@ export class Combat {
         reaches: (f, target, range) => this.attackRefusal(f, this.n.melee.arc, range, target),
         strikes: (from, to, amount, spell) => {
           for (const { f, off } of this.inArea(from, to, spell))
-            this.spellStrikes(from, f, amount * (1 - off), spell);
+            // A blight is as strong at the edge of its area as in the middle.
+            this.spellStrikes(from, f, spell.over ? amount : amount * (1 - off), spell);
         },
         shoots: (from, to, shot) =>
           this.land({ from, to, ability: 'spell', at: this.time, swing: this.swingOf(from), shot }),
@@ -456,12 +471,22 @@ export class Combat {
             for (const { f, off } of this.inArea(from, to, spell))
               this.holds.lay(from, f, spell, off);
           else if (spell.does?.kind === 'wake') this.wakes(from, to, spell);
+          else if (spell.does?.kind === 'cure') this.ills.lay(from, to, spell);
+          else if (spell.does?.kind === 'disease')
+            for (const { f } of this.inArea(from, to, spell)) this.ills.lay(from, f, spell);
           else this.charms.lay(from, to, spell);
         },
         sings: (f, spell) => this.charms.sings(f, spell),
       },
       this.rolls.fork('cast'),
     );
+    /** A spell of `by` that is no blow came upon a fighter. */
+    const provoked = (f: Fighter, by: Fighter) => {
+      this.fought(by, f);
+      this.anger(f, by, this.n.anger.curse);
+      if (f.spec.retaliates && f.target === null) this.setTarget(f, by.id, 'retaliate');
+      this.casting.struck(f, by);
+    };
     this.charms = new Charms({
       get time() {
         return time();
@@ -479,18 +504,32 @@ export class Combat {
         if (f.spec.class === undefined) this.holds.end(f, 'sleep', 'broken');
       },
     });
+    this.ills = new Ills({
+      get time() {
+        return time();
+      },
+      emit: (e) => this.emit(e),
+      provoked: (f, by) => {
+        provoked(f, by);
+        this.holds.end(f, 'sleep', 'broken');
+      },
+      hurts: (f, points, by, spell) => {
+        f.lastFight = this.time;
+        const amount = Math.round(points * f.taken);
+        const health = Math.max(0, f.health - amount);
+        const both = { time: this.time, id: by, target: f.id };
+        this.emit({ type: 'bleed', ...both, amount, health, spell });
+        this.damage(f, amount, by);
+      },
+      gives: (from, to, points, spell) => this.gives(from ?? to, to, points, spell, true),
+    });
     this.holds = new Holds({
       get time() {
         return time();
       },
       n: this.n,
       emit: (e) => this.emit(e),
-      provoked: (f, by) => {
-        this.fought(by, f);
-        this.anger(f, by, this.n.anger.curse);
-        if (f.spec.retaliates && f.target === null) this.setTarget(f, by.id, 'retaliate');
-        this.casting.struck(f, by);
-      },
+      provoked,
       drops: (f) => {
         this.interrupt((b) => b.from === f);
         this.casting.stop(f, 'stunned');
@@ -556,6 +595,7 @@ export class Combat {
     const f = this.get(id);
     f.health = f.spec.health;
     f.wound = null;
+    f.ails.clear();
     f.anger.clear();
   }
 
@@ -652,11 +692,13 @@ export class Combat {
       f.slowed(time) ||
       f.wound !== null ||
       time < f.sluggishUntil ||
+      f.ails.ill(time) ||
+      f.ails.blight !== null ||
       Object.values(f.charmed.curses).some((c) => time < c.until);
     return f.out(time) || f.rooted(time) || hampered ? null : { reason: 'free' };
   }
 
-  /** Breaks free of every hold, slow, curse and wound at once, asleep or stunned too. */
+  /** Breaks free of every hold, slow, curse, wound and illness at once, asleep or stunned too. */
   breakFree(id: string): boolean {
     const f = this.get(id);
     const r = this.checkFree(id);
@@ -665,6 +707,7 @@ export class Combat {
     for (const hold of HOLDS) this.holds.end(f, hold, 'freed');
     this.endSlow(f);
     f.wound = null;
+    f.ails.cure(this.time);
     f.sluggish = 0;
     f.sluggishUntil = -Infinity;
     f.charmed.uncurse();
@@ -700,16 +743,21 @@ export class Combat {
   private spellStrikes(from: Fighter, to: Fighter, points: number, spell: Spell): void {
     this.fought(from, to);
     if (to.spec.retaliates && to.target === null) this.setTarget(to, from.id, 'retaliate');
-    const amount = Math.round(points * from.dealt * this.worth(from) * to.taken);
+    const { acuity } = from.charmed.strengths.gifts;
+    const { by, over } = spell;
+    if (acuity && by) points *= attributeFactor(by + acuity) / attributeFactor(by);
+    const dealt = points * from.dealt * this.worth(from);
+    const amount = Math.round(dealt * to.taken);
     // What comes back is of the health it took and no more.
     const took = Math.min(amount, to.health);
     this.casting.struck(to, from);
     this.damage(to, amount, from.id, 'spell', false, undefined, undefined, spell.id);
+    if (over) this.ills.blight(from, to, dealt, spell);
     const { slows, drains } = spell;
     if (slows && !to.dead)
       this.slow(from, to, true, { factor: slows.factor, duration: slows.lasts });
     if (!drains) return;
-    const back = Math.min(drains * took, from.full - from.health);
+    const back = Math.min(drains * took * from.ails.healed(this.time), from.full - from.health);
     if (back <= 0) return;
     from.health += back;
     const both = { id: from.id, target: from.id };
@@ -733,7 +781,7 @@ export class Combat {
 
   /** A heal ends at whom it is for. One that heals nobody gives back half its mana, or its wait. */
   private heals(from: Fighter, to: Fighter, spell: Spell, draw: number): void {
-    const { to: whom, points, share = 0, own } = spell.heals!;
+    const { to: whom, points, share = 0, own, over } = spell.heals!;
     const full = points ? points[0] + draw * (points[1] - points[0]) : share * from.full;
     // Of its own it gives twice what it loses, and keeps a point.
     const amount = own
@@ -744,7 +792,15 @@ export class Combat {
     const each =
       whom === 'spread' ? spread(group, amount) : new Map(group.map((f) => [f, amount] as const));
     let healed = false;
-    for (const [f, most] of each) healed = this.gives(from, f, most, spell.id) || healed;
+    if (over)
+      for (const [f, most] of each)
+        if (this.ills.renew(from, f, most, spell)) {
+          healed = true;
+          const { time } = this;
+          const both = { id: from.id, target: f.id, amount: 0, health: f.health };
+          this.emit({ type: 'heal', time, ...both, spell: spell.id });
+        }
+    if (!over) for (const [f, most] of each) healed = this.gives(from, f, most, spell.id) || healed;
     if (healed && own) from.health = Math.max(1, from.health - Math.floor(amount / 2));
     if (healed) return;
     if (spell.cast === 0) from.spellAt.delete(spell.id);
@@ -762,12 +818,21 @@ export class Combat {
   }
 
   /** Gives `to` so many points, whole ones, and angers whoever is angry at it. */
-  private gives(from: Fighter, to: Fighter, points: number, spell: SpellId): boolean {
-    const amount = Math.min(Math.floor(points), to.full - to.health);
+  private gives(
+    from: Fighter,
+    to: Fighter,
+    points: number,
+    spell: SpellId,
+    renewed = false,
+  ): boolean {
+    const most = Math.floor(points * to.ails.healed(this.time));
+    const amount = Math.min(most, to.full - to.health);
     if (amount <= 0) return false;
     to.health += amount;
     const { time } = this;
-    this.emit({ type: 'heal', time, id: from.id, target: to.id, amount, health: to.health, spell });
+    const both = { time, id: from.id, target: to.id };
+    // One of a renewal's shows its number alone, without the light of a spell.
+    this.emit({ type: 'heal', ...both, amount, health: to.health, ...(renewed ? {} : { spell }) });
     for (const g of this.fighters.values()) {
       if (g.dead || !this.hostile(g, from) || !(g.anger.get(to.id)! > 0)) continue;
       this.anger(g, from, this.n.anger.heal * amount);
@@ -792,12 +857,32 @@ export class Combat {
     f.health = share * health;
   }
 
+  /** How long a cast of a spell takes this fighter now (s), but for a quick one. */
+  castTime(id: string, spell: Spell): number {
+    return spell.cast * this.casting.pace(this.get(id));
+  }
+
+  /**
+   * Gives a fighter all that friends of its level could hold on it (D-1441), and its health and mana
+   * whole. It ends with its fall, as theirs would. `on` false takes it off again.
+   */
+  strengthen(id: string, on = true): void {
+    const f = this.get(id);
+    const { strengths } = f.charmed;
+    strengths.drop((h) => h.by === id && isReadiness(h));
+    if (on)
+      for (const spell of readiness(f.spec.level ?? PLAIN.level))
+        strengths.lay({ ...spell, range: 0 }, id, this.time);
+    f.health = on ? f.full : Math.min(f.health, f.full);
+    f.mana = f.fullMana;
+  }
+
   /** A fighter's swing as it is now, taken apart for the interface. */
   explain(id: string): SwingAccount {
     const f = this.get(id);
     const { critical } = f;
     const might = f.might * this.left(f, this.swingOf(f));
-    return explainSwing(this.swingOf(f), { haste: this.hasteOf(f), might, critical });
+    return explainSwing(this.quickened(f), { haste: this.hasteOf(f), might, critical });
   }
 
   /**
@@ -1370,6 +1455,7 @@ export class Combat {
         this.emit({ type: 'slowEnd', time: now, id: f.id });
       }
       this.bleed(f, now);
+      if (!f.dead) this.ills.step(f, (id) => this.fighters.get(id));
       if (f.dead) continue;
       this.holds.step(f);
       if (f.charging && now > f.charging.until + EPS) this.stopCharge(f, 'time');
@@ -1384,9 +1470,9 @@ export class Combat {
       if (f.spec.mana) {
         const { fighting: slowly, resting } = this.n.casting.mana;
         const back = (fighting ? slowly : resting) * f.spec.mana * dt;
-        f.mana = Math.min(f.spec.mana, f.mana + back);
+        f.mana = Math.min(f.fullMana, f.mana + back);
       }
-      if (!fighting && f.health < f.full)
+      if (!fighting && f.health < f.full && !f.ails.ill(now))
         f.health = Math.min(f.full, f.health + f.spec.regen * f.full * dt);
       this.charms.step(f);
       this.track(f, now);
@@ -1466,7 +1552,19 @@ export class Combat {
 
   /** The time a fighter's next swing takes (s): after its haste, and never under the floor. */
   private every(f: Fighter): number {
-    return hasted(this.swingOf(f).interval, this.hasteOf(f));
+    return hasted(this.quickened(f).interval, this.hasteOf(f));
+  }
+
+  /** Its swing with the quickness that strengthens it. Teeth have none: it does nothing for them. */
+  private quickened(f: Fighter): SwingSpec {
+    const swing = this.swingOf(f);
+    const { quickness: more } = f.charmed.strengths.gifts;
+    if (!more || !swing.made) return swing;
+    const { attributes } = swing.made;
+    const quickness = attributes.quickness + more;
+    const by = quicknessFactor(quickness) / quicknessFactor(attributes.quickness);
+    const made = { ...swing.made, attributes: { ...attributes, quickness } };
+    return { ...swing, interval: swing.interval * by, made };
   }
 
   private windup(
@@ -1735,8 +1833,15 @@ export class Combat {
     const { luck } = this;
     if (!luck || !to.spec.guard) return null;
     const { guard: own } = to.spec;
-    const { dexterity: clumsy = 0 } = to.charmed.less(this.time) ?? {};
-    const guard = clumsy ? { ...own, dexterity: Math.max(0, (own.dexterity ?? 50) - clumsy) } : own;
+    const { dexterity: clumsy = 0, quickness: slow = 0 } = to.charmed.less(this.time) ?? {};
+    const guard =
+      clumsy || slow
+        ? {
+            ...own,
+            dexterity: Math.max(0, (own.dexterity ?? 50) - clumsy),
+            quickness: Math.max(0, (own.quickness ?? 50) - slow),
+          }
+        : own;
     const falls = (chance: number) => chance > 0 && luck.nextFloat() < chance;
     const { made } = swing;
     if (to.out(this.time)) return falls(DEFENSE.miss) ? 'missed' : null;
@@ -1755,7 +1860,10 @@ export class Combat {
   /** The share of its blow that curses leave a fighter. */
   private left(f: Fighter, swing: SwingSpec): number {
     const less = f.charmed.less(this.time);
-    return less ? weakened(swing, less) : 1;
+    const ill = f.ails.weaker(this.time);
+    if (!less && !ill) return 1;
+    const strength = ill * (swing.made?.attributes.strength ?? RULES.blow.attribute.plain);
+    return weakened(swing, { ...less, strength: (less?.strength ?? 0) + strength });
   }
 
   /** How many are at a fighter now: those that have it as their target and can reach it. */
@@ -1827,6 +1935,7 @@ export class Combat {
     this.charms.silence(f);
     f.charmed.clear();
     f.wound = f.landed = f.defended = null;
+    f.ails.clear();
     f.sluggish = 0;
     f.sluggishUntil = -Infinity;
     f.holds.clear(false);

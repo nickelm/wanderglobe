@@ -1,5 +1,5 @@
 /**
- * The Healer's heals (WP-2.218; P-066, part F). There is one of each, which grows (Niklas,
+ * The heals of the Healer and the Shaman (WP-2.218; P-066, part F). There is one of each, which grows (Niklas,
  * 2026-12-27): a base one with the level, a line's with its rank in _Healing_. Where the original has
  * a base spell and a stronger one of the line for the same place, one button holds both: whoever
  * trains the line has the line's. The figures are straight lines through the maker's many versions
@@ -14,6 +14,8 @@
  *   full health. Each has a long wait.
  * - **Raising.** A fallen friend stands up again with a share of its health and mana, for a share of
  *   the healer's own full mana, and is sick for a while after (`SICKNESS`).
+ * - **Over time.** The Shaman's renewal gives its figure every 6 s for 30 s; in a fight 3/7 of it, for
+ *   there the original's comes every 14 s (WP-2.242).
  */
 import type { Build } from './build';
 import { ranksAt } from './guard';
@@ -28,6 +30,8 @@ export type HealId =
   | 'spreadHeal'
   | 'instantHeal'
   | 'instantGroupHeal'
+  | 'renewal'
+  | 'groupRenewal'
   | 'raise';
 
 /** What a heal does. */
@@ -36,6 +40,8 @@ export interface Healing {
   /** The least and the most it gives each (points); or a share of its healer's full health. */
   points?: readonly [number, number];
   share?: number;
+  /** It gives its points every so often, for so long (s), and no draw changes them. */
+  over?: { every: number; lasts: number };
   /** Its own health: half of what it gives is taken from who gives it (WP-2.219). */
   own?: true;
 }
@@ -74,6 +80,9 @@ interface HealRule {
   /** It comes with the level, and with the ranks of _Healing_. */
   base?: Grown;
   line?: Grown;
+  /** The Shaman's of the same line, where it has another or the Healer has none. */
+  shaman?: Grown;
+  over?: true;
   /** One laid at once: the share of the healer's health from each rank on, and its wait (s). */
   /** One that raises: by the level's first, then by the rank. */
   raises?: { from: number; at: Raising; line: readonly (readonly [rank: number, at: Raising])[] };
@@ -91,6 +100,7 @@ export const HEALS: Readonly<Record<HealId, HealRule>> = {
     to: 'one',
     base: { from: 4, to: 46, points: [6.5, 4.88], mana: [1.7, 0.595], cast: [2.8, 2.8] },
     line: { from: 5, to: 42, points: [10.2, 8.97], mana: [2, 0.67], cast: [3.2, 2.5] },
+    shaman: { from: 5, to: 42, points: [10.2, 8.97], mana: [5, 1.27], cast: [3.2, 3.2] },
   },
   greatHeal: {
     name: 'Great heal',
@@ -133,6 +143,18 @@ export const HEALS: Readonly<Record<HealId, HealRule>> = {
       waits: 900,
     },
   },
+  renewal: {
+    name: 'Renewal',
+    to: 'one',
+    over: true,
+    shaman: { from: 9, to: 43, points: [3, 3], mana: [0, 1.02], cast: [3, 3] },
+  },
+  groupRenewal: {
+    name: 'Group renewal',
+    to: 'group',
+    over: true,
+    shaman: { from: 26, to: 46, points: [3, 3], mana: [-7.3, 2.2], cast: [4, 4] },
+  },
   raise: {
     name: 'Resurrect',
     to: 'one',
@@ -147,6 +169,10 @@ export const HEALS: Readonly<Record<HealId, HealRule>> = {
     },
   },
 };
+/** How a renewal comes, and the share of it that comes in a fight (OpenDAoC's 14 s for 6). */
+export const RENEWAL = { every: 6, lasts: 30, fighting: 6 / 14 } as const;
+/** The best the Shaman's rank in the line does for one it raises: the rank from which. */
+const SHAMAN_RAISES = 15;
 /** Seconds to raise one, and what it costs of the healer's full mana. */
 export const RAISING = { cast: 4, mana: 0.5 } as const;
 /**
@@ -157,7 +183,7 @@ export const SICKNESS = { from: 6, less: 0.3, lasts: 60, full: 0.5 } as const;
 /** In the order an interface shows them: each keeps its place, had or not. */
 export const HEAL_IDS = Object.keys(HEALS) as HealId[];
 /** The classes that heal. */
-const HEALERS: readonly ClassId[] = ['priest'];
+const HEALERS: readonly ClassId[] = ['priest', 'shaman'];
 export const isHealer = (id: ClassId): boolean => HEALERS.includes(id);
 
 /**
@@ -198,10 +224,15 @@ export function healsAt(of: Build): Heal[] {
   if (!isHealer(of.class)) return [];
   const rank = level < LEVELS.classAt ? 0 : (ranksAt(of).healing ?? 0);
   return HEAL_IDS.flatMap((id): Heal[] => {
-    const { name, to, base, line, atOnce, raises } = HEALS[id];
+    const { name, to, base, shaman, over, raises } = HEALS[id];
+    const priest = of.class === 'priest';
+    const line = priest ? HEALS[id].line : shaman;
+    const atOnce = priest ? HEALS[id].atOnce : undefined;
     if (raises) {
       if (level < raises.from) return [];
-      const at = raises.line.findLast(([from]) => rank >= from)?.[1] ?? raises.at;
+      const at =
+        raises.line.findLast(([from]) => rank >= from && (priest || from <= SHAMAN_RAISES))?.[1] ??
+        raises.at;
       return [{ id, name, cast: RAISING.cast, mana: 0, raises: at }];
     }
     if (atOnce) {
@@ -222,7 +253,9 @@ export function healsAt(of: Build): Heal[] {
         name,
         cast: grown.cast[0] + (grown.cast[1] - grown.cast[0]) * far,
         mana: Math.max(1, Math.round(on(grown.mana, at))),
-        heals: { to, points: [points * least, points * most] },
+        heals: over
+          ? { to, points: [points, points], over: { every: RENEWAL.every, lasts: RENEWAL.lasts } }
+          : { to, points: [points * least, points * most] },
       },
     ];
   });

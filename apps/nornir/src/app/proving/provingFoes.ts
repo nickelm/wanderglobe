@@ -63,7 +63,7 @@ import type { FloorAt } from '../character/playerGround';
 import type { TraceActor } from '../fx/styleTraces';
 import { BjaraView } from './bjaraView';
 import { firstLine } from './classRow';
-import type { PickShape } from './fight';
+import type { PickShape, Ready } from './fight';
 import type { Projector } from './fightHud';
 import { FoeFigure } from './foeFigure';
 import type { FoeStage } from './foeFigure';
@@ -302,6 +302,22 @@ export class ProvingFoes implements SceneExtra {
 
   /** The level of the groups spawned from now on (D-1238): this place's. */
   level: number = PLAIN.level;
+  /** How ready the groups' members are (D-1441), those that come and those that are here. */
+  private readiness: Ready = 'full';
+
+  get ready(): Ready {
+    return this.readiness;
+  }
+
+  set ready(how: Ready) {
+    this.readiness = how;
+    for (const { foe } of this.entries.values())
+      if (foe.of && !foe.fighter.dead) this.rules.outfit(foe, undefined, this.outfit);
+  }
+
+  private get outfit() {
+    return { geared: this.readiness !== 'none', strengthened: this.readiness === 'full' };
+  }
 
   /**
    * Puts a kind's group at its spot of the proving ground, or where the ask says, in place of
@@ -353,7 +369,8 @@ export class ProvingFoes implements SceneExtra {
       // Two steps to the right of where it looks, the next one to the left.
       const side = members.some((m) => this.sideOf(leader, m) > 0) ? -2 : 2;
       const at = feet.clone().addScaled(new Vec3d().copy(forward).cross(up), side).normalize();
-      this.rules.spawn(of, at, { count: 1, level, friendOf: leader, trains: firstLine(of) });
+      const trains = firstLine(of);
+      this.rules.spawn(of, at, { count: 1, level, friendOf: leader, trains, ...this.outfit });
     }
     this.sync();
   }

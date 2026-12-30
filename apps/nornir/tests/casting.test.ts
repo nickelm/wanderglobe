@@ -4,6 +4,7 @@ import {
   CASTING,
   SPELLS,
   CLASS_IDS,
+  CLASSES,
   dexterityFactor,
   LINE_STYLES,
   manaOf,
@@ -18,8 +19,14 @@ import { DT, foesArena } from './foesArena';
 
 const MAGE: Build = { class: 'mage', level: 30, trains: 'binding' };
 const SUMMONER: Build = { class: 'summoner', level: 30, trains: 'strikes' };
-/** The versions the maker's class pages give of each: from which level or rank, damage, mana. */
-const RUNGS: Record<StrikeId, [number, number, number][]> = {
+/**
+ * The versions the maker's class pages give of each: from which level or rank, damage, mana. The
+ * Shaman's are in `shaman.test.ts`.
+ */
+const RUNGS: Record<
+  Exclude<StrikeId, 'stoneStrike' | 'stoneBolt' | 'blight' | 'blightCloud'>,
+  [number, number, number][]
+> = {
   shardStrike: [
     [1, 5, 2],
     [2, 9, 2],
@@ -155,12 +162,12 @@ function duel(of: Build = MAGE, far = 15, combat?: CombatNumbers) {
   return { ...a, foe: c.get('foe'), put, told: of1 };
 }
 
-describe('the spells of the two casters', () => {
-  it('are the Runemaster’s and the Spiritmaster’s alone, and Quick Cast from 5', () => {
+describe('the spells of the casters', () => {
+  it('are the Runemaster’s, the Spiritmaster’s and the Shaman’s, and Quick Cast is the first two’s from 5', () => {
     for (const id of CLASS_IDS) {
       const casts = id === 'mage' || id === 'summoner';
-      expect(spellsOf({ class: id, level: 50 }).length > 0).toBe(casts);
-      expect(manaOf({ class: id, level: 50 }) > 0).toBe(casts || id === 'priest');
+      expect(spellsOf({ class: id, level: 50 }).length > 0).toBe(casts || id === 'shaman');
+      expect(manaOf({ class: id, level: 50 }) > 0).toBe(casts || CLASSES[id].role === 'healer');
       expect(quickCastAt({ class: id, level: 4 })).toBe(false);
       expect(quickCastAt({ class: id, level: 5 })).toBe(casts);
     }

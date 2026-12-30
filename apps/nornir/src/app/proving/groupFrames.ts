@@ -38,7 +38,8 @@ export function doing(c: Combat, f: Fighter): string {
       spell.heals ||
       spell.raises ||
       spell.does?.kind === 'strengthen' ||
-      spell.does?.kind === 'wake';
+      spell.does?.kind === 'wake' ||
+      spell.does?.kind === 'cure';
     return kind && !spell.own ? `${spell.name} → ${named(target)}` : spell.name;
   }
   const sick = f.sickUntil - c.time;
@@ -91,7 +92,7 @@ class Frame {
     this.el.title = `${f.name}: ${Math.ceil(f.health)} of ${f.full}. Click: your heals and cares go to it`;
     this.fills[0].style.width = `${((100 * f.health) / f.full).toFixed(1)}%`;
     this.mana.hidden = !f.spec.mana;
-    if (f.spec.mana) this.fills[1].style.width = `${((100 * f.mana) / f.spec.mana).toFixed(1)}%`;
+    if (f.spec.mana) this.fills[1].style.width = `${((100 * f.mana) / f.fullMana).toFixed(1)}%`;
     text(this.line, doing(c, f) || '\u00a0');
     this.signs.show(signsOn(f, c.time));
   }

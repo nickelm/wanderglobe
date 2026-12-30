@@ -243,7 +243,16 @@ export type CombatEvent =
   | { type: 'wound'; time: number; id: string; target: string; points: number; duration: number }
   | { type: 'slowSwing'; time: number; id: string; target: string; share: number; duration: number }
   /** A wound's tick; `health` is what is left. */
-  | { type: 'bleed'; time: number; id: string; target: string; amount: number; health: number }
+  | {
+      type: 'bleed';
+      time: number;
+      id: string;
+      target: string;
+      amount: number;
+      health: number;
+      /** The blight whose tick it is. */
+      spell?: SpellId;
+    }
   /**
    * A slow of `ability` that did not take, in place of `slow`: its target was charging. `hit` as
    * there. `hold` where it was one of those that did not take, for that or for one before.

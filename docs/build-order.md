@@ -4575,6 +4575,42 @@ _P-072, the second of its order of work, its other half; P-066, part H; on the g
 - **Files.** `src/game/proving/arena.ts`, `src/game/classes/sheets.ts`, `lines.ts`, `src/game/foes/members.ts`, `src/game/group/script.ts`, `src/app/proving/`; `tests/arena.test.ts`.
 - **Look at.** `proving.html?class=healer&line=pacification&level=30&friend=warrior,runemaster&foes=barsark:6`.
 
+### WP-2.240 The fight at full speed
+
+**Built 2026-12-29; signed off 2026-12-30.** Niklas, that day: "the swing and cast speeds are slow ... Normally you nuke at 1.5 sec at cap speed." The formulas agreed with OpenDAoC's (`GameLiving.CalculateCastingTime`, `AttackComponent`) already; what went into them did not, since our characters wore items that gave nothing and stood without buffs.
+
+- **Gear.** `Build.geared`: 1.5 points a level to what the class grows by and to constitution, dexterity and quickness; 4 health a level; 10% off casts and swings. These are the original's caps (`StatCalculator`, `MaxHealthCalculator`).
+- **Buffs.** `Combat.strengthen` lays on one all that friends of its level could hold on it (`readiness`): the Healer's, and the Shaman's two, strength with constitution and dexterity with quickness, whose class comes later (D-1443). Quickness from a buff now hastens the swing. They end as one falls; a reset on the page brings them back.
+- **What it makes** of a människa at level 50: the strike of 2.6 s takes 1.5 in place of 2.5; two axes swing in under 2.2 s in place of 3.7, and at the floor of 1.5 under the group's haste; a caster has 1,614 health in place of 608, a Warrior 2,706 in place of 1,144.
+- **The page.** Everyone starts at level 50 with gear and buffs. The button _Ready_ and `?ready=full|gear|none` take them off again; `?level=` and `?foelevel=` as before.
+- **Files.** `src/game/classes/{build,levels,spells,strengths}.ts`, `src/game/combat/{arm,combat,charms,strengths}.ts`, `src/game/foes/foes.ts`, `src/app/proving/`; `tests/readiness.test.ts`.
+- **Look at.** `proving.html?class=runemaster&friend=warrior,healer&foes=barsark:4`.
+
+### WP-2.241 The creator: one scale, and how axes are worn
+
+**Built 2026-12-29; signed off 2026-12-30.** Niklas's notes of that day, after his test on the G14.
+
+- **One scale.** The camera frames 3.6 m for every people, so that a vätte is small and a troll large. Zoom is the player's and stays as one goes from people to people. A post beside the figure has a band for each half meter and the meters in figures. The face's view is as before.
+- **Straight ahead.** The character looks where its body faces, however one turns it.
+- **Colors.** Vättar may have blue and purple hair and eyes besides the natural ones; alver blue, green and purple, until the frost's and the wood's have a people each.
+- **At the hip.** An axe or a mace has its head at the waist, and the haft runs back along the thigh. Trolls wear theirs as before.
+- **Two weapons.** The right hand is held farther out at the ready, for all but trolls (`Dual_Ready`, and what begins and ends in it).
+- **Files.** `src/app/character/{creatorStage,stow,plan}.ts`, `src/game/character/peoples.ts`, `tools/characters/authoredDual.ts`, `assets/characters/clips/{dual,frenzy}`; views `axes.*` of `figure.preview.ts`.
+- **Look at.** The start page with `?creator=5`: go from _Troll_ to _Vätte_; _Clothes_, two axes, with _Weapon in hand_ on and off.
+
+### WP-2.242 The Shaman
+
+**Built 2026-12-29; signed off 2026-12-30.** Midgard's second healer (D-1443), the eighth class. Spells and figures are the original's as OpenDAoC has them, each one spell that grows (D-1282).
+
+- **Mending**, shared with the Healer: small heal, heal, group heal, resurrect (30% health at the most). Its own: _Renewal_ for a friend from rank 9 and for the group from 26. No great heal, no instant heal.
+- **Augmentation**, to 50: the Healer's four, and strength with constitution, dexterity with quickness, _Lend insight_ (a caster's attribute) and _Lend edge_ (damage with each blow).
+- **Subterranean**, a new line. By level: _Blight_ (six times, 4 s apart), _Disease_ (from 27 on all round the target), _Root_. By rank: _Stone bolt_ and _Stone strike_ (each every 20 s), _Lend thorns_, _Blight cloud_ from 17, _Crowd root_ from 22, _Disease cloud_ at once from 27.
+- **Ills** (`combat/ills.ts`). Of two blights the greater alone lies on one. A disease slows by 15%, takes 7.5% of strength, halves heals and stops health from coming back; damage does not end it (D-1386). _Cure_, also the Healer's, ends a disease from rank 6 and a blight from 7; so does breaking free.
+- **The page.** The keys F to U hold what a class has for them (`placedSecond`), no longer holds alone. Signs for blight, disease and renewal. The script knows `diseased` and `blighted`, and the Shaman has a list of its own.
+- **Mended on the way.** The buffs of WP-2.240 fell off whoever changed class or armor. They stay now, and the insight is among them.
+- **Files.** `src/game/classes/{ills,sheets,lines,heals,holds,strengths,spells}.ts`, `src/game/combat/ills.ts`, `src/game/group/`, `src/app/proving/`; `tests/shaman.test.ts`.
+- **Look at.** `proving.html?class=shaman&line=subterranean&friend=warrior,runemaster&foes=barsark:4`, and the same with `line=mending`.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
