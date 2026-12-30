@@ -250,7 +250,7 @@ function* baysOf(
 ): Generator<void, Bay[]> {
   const runs = points.slice(1).map(([bx, by], i) => {
     const [ax, ay] = points[i];
-    const long = Math.sqrt((bx - ax) ** 2 + (by - ay) ** 2);
+    const long = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
     return { ax, ay, ex: (bx - ax) / long, ey: (by - ay) / long, long };
   });
   // The spring: from the line's end back to where the channel is no deeper than its own height.
