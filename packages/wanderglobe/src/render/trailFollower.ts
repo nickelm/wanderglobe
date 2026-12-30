@@ -222,6 +222,7 @@ export class TrailFollower {
   /** Lays nothing until the view's or the map's next frame: they rest, and the GPU is another's. */
   rest(): void {
     if (this.trails) this.trails.pace = 0;
+    if (this.old) this.old.paths.yields = true;
     if (!this.paths) return;
     this.paths.pace = 0;
     this.paths.yields = true;

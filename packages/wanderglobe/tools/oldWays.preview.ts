@@ -5,7 +5,8 @@
  *   GIVEN=<file> SITES=<module> npx vitest run --config vitest.tools.config.ts tools/oldWays.preview.ts
  *
  * SITES is a module that exports `sites`, `oldRoads` and `oldWayHost` (`hostOldWays.ts`). Env: SEED
- * (1983), LIMIT (40) pieces evenly out of the list, or NEAR=lat,lon,km those round a place. With
+ * (1983), LIMIT (40) pieces evenly out of the list, NEAR=lat,lon,km those round a place, or WAYS=0,14 those of whole
+ * ways, and how far apart two that follow each other end. With
  * ALIGNMENTS, the world's record, the ruins they lead to are laid and they end at their gates. Writes
  * `tools/out/old-ways-<seed>.json`, and with SAVE=<file> the laid pieces for `OLD_WAYS` of the render
  * previews.
@@ -116,9 +117,12 @@ it('lays the old ways', async () => {
   const c = Math.cos(lat * DEG);
   const center = new Vec3d(c * Math.sin(lon * DEG), Math.sin(lat * DEG), c * Math.cos(lon * DEG));
   const step = Math.max(1, pieces.length / limit);
-  const chosen = env.NEAR
-    ? pieces.filter((p) => taskOff(p.task, center, R) < reach * 1000)
-    : pieces.filter((_, i) => Math.floor(i / step) !== Math.floor((i - 1) / step));
+  const whole = env.WAYS?.split(',').map(Number);
+  const chosen = whole
+    ? pieces.filter((p) => whole.includes(p.way))
+    : env.NEAR
+      ? pieces.filter((p) => taskOff(p.task, center, R) < reach * 1000)
+      : pieces.filter((_, i) => Math.floor(i / step) !== Math.floor((i - 1) / step));
   const rows = [];
   const laid: AlignedLink[] = [];
   for (const p of chosen) {
@@ -164,6 +168,17 @@ it('lays the old ways', async () => {
     const shots = laid.length === 0 ? [] : shotsAlong(saved, host);
     writeFileSync(`${env.SAVE}.shots.json`, JSON.stringify({ seed: SEED, shots }, null, 1));
   }
+  // Pieces that follow each other meet at their common anchor.
+  const endOf = (l: AlignedLink, last: boolean) =>
+    new Vec3d(...l.points.slice(last ? -3 : 0, last ? undefined : 3));
+  const gaps = laid.flatMap((l, i) => {
+    const [a, b] = [pieces[l.id]!, laid[i + 1] && pieces[laid[i + 1]!.id]!];
+    if (!b || b.way !== a.way || b.piece !== a.piece + 1) return [];
+    if (a.task.anchors.slice(3).join() !== b.task.anchors.slice(0, 3).join()) return [];
+    return [endOf(l, true).distanceTo(endOf(laid[i + 1]!, false)) * R];
+  });
+  if (gaps.length > 0)
+    console.log(`${gaps.length} joints, at most ${Math.max(...gaps).toFixed(2)} m apart`);
   console.log(
     `laid ${rows.length}: ${rows.filter((r) => r.unrouted).length} without a route; ` +
       `${(rows.reduce((a, r) => a + r.length / r.chord, 0) / rows.length).toFixed(2)} of its chord on average; ` +

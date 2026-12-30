@@ -6,6 +6,7 @@ export const BENCH_PATH_FILES: Readonly<Record<string, () => Promise<unknown>>> 
   glide: () => import('../../../tools/bench/paths/glide.json').then((m) => m.default),
   gorge: () => import('../../../tools/bench/paths/gorge.json').then((m) => m.default),
   ground: () => import('../../../tools/bench/paths/ground.json').then((m) => m.default),
+  oldroad: () => import('../../../tools/bench/paths/oldroad.json').then((m) => m.default),
   ramble: () => import('../../../tools/bench/paths/ramble.json').then((m) => m.default),
   saga: () => import('../../../tools/bench/paths/saga.json').then((m) => m.default),
   'saga-g12': () => import('../../../tools/bench/paths/saga-g12.json').then((m) => m.default),

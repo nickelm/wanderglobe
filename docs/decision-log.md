@@ -8797,7 +8797,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 ### D-1463 · 2026-12-30 · holds · Neglect thins an old road and never breaks it
 
-**Decision** (WP-3.8b, P-079). A road was kept or lost a stretch of about 220 m at a time, by the state of its trace: nine tenths of a standing road is left, and a third of a buried one. A lost stretch keeps a faint strip of short grass, and a stone at its edge about every 70 m. A real road would vanish under the plow, but then nobody could follow it by eye, which is what the package is for. The stones move no earth, so an old road costs the edit stack nothing.
+**Decision** (WP-3.8b, P-079). A road was kept or lost a stretch of about 220 m at a time, by the state of its trace: all of a standing road's stretches were kept, nine tenths of a weathered one's and a third of a buried one's. A lost stretch keeps a faint strip of short grass, and a stone at its edge about every 70 m. A real road would vanish under the plow, but then nobody could follow it by eye, which is what the package is for. The stones move no earth, so an old road costs the edit stack nothing.
 
 ### D-1464 · 2026-12-30 · holds · An old road crosses a river at a ford
 

@@ -36,6 +36,12 @@ Option 2, in two packages.
 
 **WP-3.8b Old roads.** An abandoned road needs a line over the ground. The engine's aligner takes about a minute and a half for 79 km, because it grades for carts; the old builders went over the hill, so a cheaper line will do. The package finds that line in stretches near the player and lays what the years have left.
 
+1. The router of the cart tracks finds the line (D-1461). It lays a piece of 8 km in about half a second, tiles included, on a machine without a graphics card. A coarse way over the global grid comes first, round lakes, steep land and towns; it is cut into pieces at anchors, and the pieces near the player are laid by workers, as the footpaths are.
+2. A road ends at the gate of its ruin, which is laid first (D-1462), and at the edge of a town of today.
+3. Roads that run together are one road until they part. Where two share a stretch, the better kept one is laid.
+4. The history decides what is left, a stretch of about 220 m at a time (D-1463): paving in patches with grass between the stones, kerbstones, a milestone about every kilometer. A lost stretch keeps a strip of short grass.
+5. Rivers are forded (D-1464).
+
 Monuments wait for P-026, underground places and mines for phase 4 (P-060), as the build order has it.
 
 _Done when_ (WP-3.8a): within 10 km of the player every ruin and mound of the record stands on the ground, within 3 km of the recorded place, or is listed with the reason that nothing is left; a second visit from another side gives the same ground and stones; a body cannot walk through a wall; the frame time of the benchmark paths stays within today's.
