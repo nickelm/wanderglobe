@@ -4668,7 +4668,7 @@ World track, after WP-2.236 (Niklas, 2026-12-29: "We have jetties to use for the
 
 ### WP-2.250 Longhouses for the Norse villages
 
-World track (D-1437; "should there not also be a northern village type, i.e. with longhouses?"). A second pack on the northern kit: the longhouse, the chieftain's hall, the boathouse and the sheds round them, and a layout of loose farmsteads. Pictures of the houses first. _Done when_ Snatael stands in longhouses, Puradach and Othlay are unchanged, and every door is within reach on foot.
+World track (D-1437; "should there not also be a northern village type, i.e. with longhouses?"). A second pack on the northern kit: the longhouse, the chieftain's hall, the boathouse and the sheds round them, and a layout of loose farmsteads. The houses are built (2026-12-30) and wait for Niklas (D-1439); then the settlements, for which `GivenCulture` names a people's pack (a type of the contract, so by Niklas's approval). _Done when_ the Norse starting village of seed 1983, Deshe Brebarv since history 12, stands in longhouses, the English and the Celtic one are unchanged, and every door is within reach on foot.
 
 ### WP-2.251 Towers on the guild halls, WP-2.252 Kitchens, WP-2.253 Streets on uneven ground
 

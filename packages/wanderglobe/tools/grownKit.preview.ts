@@ -11,6 +11,7 @@
  *        people of 1.8 m; SHOTS=street,streetlow,roof,rooflow,above,abovelow,court,courtlow);
  *        PACK=raised-timber (houses on posts on trodden earth in grass, with trees round them;
  *        SHOTS=street2,above,vista,stairs,under,open,guild and each with `low`),
+ *        PACK=norse-longhouses (houses of the north under great roofs, and a farmstead; the same),
  *        BESIDE=earthen-courts (another pack's street 195 m south of the town; SHOTS=both,bothlow;
  *        TOWN=0 leaves the town out),
  *        SCARS=1 (a late fire, siege and decline), also `gate`, `breach`, `burnt`, `empty` and `inn`,
@@ -403,7 +404,7 @@ it('renders the kit', async () => {
     head.renderer,
     process.env.POST !== '0',
     site?.ground,
-    own && PACKS[PACK]!.damp
+    own && (PACKS[PACK]!.damp || PACKS[PACK]!.kit === 'medieval-north')
       ? 'damp'
       : own || (site && site.plan.grown.pack === 'earthen-courts')
         ? 'earth'

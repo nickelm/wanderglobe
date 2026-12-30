@@ -14,7 +14,7 @@ import { composeFar } from './composeFar';
 import { composeFeatures, type Anchored, type Features } from './composeFeatures';
 import { composeRaised } from './composeRaised';
 import { composeRoofs, planRoofs, spansOf } from './composeRoof';
-import type { HouseBuild, MassBox, PartPlacement, V3 } from './composeTypes';
+import type { HouseBuild, HouseSolid, MassBox, PartPlacement, V3 } from './composeTypes';
 import { composeWalls, composeWindows, slotOf, standing, type MainDoor } from './composeWalls';
 import { massesOf, rectOf, shapeOf, type Shape } from './grammarMasses';
 import { UNDER } from './grammarRaised';
@@ -23,7 +23,7 @@ import { composeInterior } from './interior';
 import type { KitManifest } from './kitManifest';
 import type { StylePack } from './stylePack';
 import type { House } from './types';
-import { rotate, warpRigid, type Quat, type WarpParams } from './warp';
+import { rotate, warpPoint, warpRigid, type Quat, type WarpParams } from './warp';
 
 /** Composes one house. Throws only for a type the pack has no rule for. */
 export function composeHouse(
@@ -39,7 +39,7 @@ export function composeHouse(
   const colors = houseColors(house, pack, stone, shape.roof.rule, r.fork('colors'));
   const d = new Draft(house, rule, pack, kit, shape, r, colors);
   const { features, door } = shape.raised ? { features: composeRaised(d), door: null } : build(d);
-  const warp = warpOf(house, shape, pack, r.fork('warp'), rule.interior !== undefined);
+  const warp = warpOf(d, r.fork('warp'), rule.interior !== undefined);
   const bent = (a: Anchored): V3 => bentPoint(warp, d.parts[a.part]!, a.at);
   const out: HouseBuild = {
     type: house.type,
@@ -52,13 +52,15 @@ export function composeHouse(
     clips: d.clips,
     warp,
     colors,
-    doors: features.doors,
+    doors: warp.bow
+      ? features.doors.map((o) => ({ ...o, at: grounded(warp, o.at) }))
+      : features.doors,
     smokes: features.smokes.map(bent),
     lamps: features.lamps.map(bent),
     signs: features.signs.map((s) => ({ at: bent(s), out: s.out })),
     footprint: footprints(shape),
     masses: masses(d),
-    outside: d.outside,
+    outside: warp.bow ? d.outside.map((s) => beside(warp, s)) : d.outside,
     stands: d.stands,
     base: baseOf(house, shape),
     ...(shape.court ? { court: courtOf(shape.court) } : {}),
@@ -128,6 +130,18 @@ export function placeDetail(build: HouseBuild, p: PartPlacement): { at: V3; turn
   return warpRigid(build.warp, p.at, p.turn, p.about);
 }
 
+/** A point beside a bowed house, moved with its wall. */
+export function grounded(warp: WarpParams, at: Readonly<V3>): V3 {
+  const p = warpPoint(warp, at[0], 0, at[2], [0, 0, 0]);
+  return [p[0], at[1], p[2]];
+}
+
+/** A collision box beside a bowed house, moved with its wall. */
+function beside(warp: WarpParams, s: HouseSolid): HouseSolid {
+  const p = grounded(warp, [s.x, 0, s.z]);
+  return { ...s, x: p[0], z: p[2] };
+}
+
 /** A point of a part's own frame, on the bent house. */
 function bentPoint(warp: WarpParams, p: PartPlacement, at: Readonly<V3>): V3 {
   const w = warpRigid(warp, p.at, p.turn, p.about);
@@ -148,7 +162,8 @@ function sootOf(house: House): HouseBuild['soot'] {
 const SAG: Partial<Record<House['state'], number>> = { new: 0.45, patched: 1.15, abandoned: 1.7 };
 
 /** How this house is bent: by its pack's rule, its age and its neighbors. */
-function warpOf(house: House, shape: Shape, pack: StylePack, r: Rng, entered: boolean): WarpParams {
+function warpOf(d: Draft, r: Rng, entered: boolean): WarpParams {
+  const { house, shape, pack } = d;
   const { main, wing } = shape;
   const w = pack.warp;
   const s = spansOf(main);
@@ -162,6 +177,8 @@ function warpOf(house: House, shape: Shape, pack: StylePack, r: Rng, entered: bo
     Math.sqrt(main.levels.length);
   const way = r.range(0, 2 * Math.PI);
   const row = house.partyLeft || house.partyRight;
+  const rise = w.rise ? Math.min(w.rise[1], w.rise[0] * 2 * half) : 0;
+  const bow = w.bow && d.bowed ? Math.min(w.bow[1], w.bow[0] * 2 * half) : 0;
   return {
     seed: house.seed,
     ridge: main.ridge,
@@ -172,12 +189,13 @@ function warpOf(house: House, shape: Shape, pack: StylePack, r: Rng, entered: bo
     spanMid: s.mid,
     eaves: main.eaves,
     top: Math.max(main.top, main.eaves + 0.5),
-    sag: main.pitch < 0.05 ? 0 : sag,
+    sag: main.pitch < 0.05 ? 0 : sag - rise,
     leanX: row ? 0 : lean * exact.cos(way),
     leanZ: lean * exact.sin(way),
     bulge: entered ? w.bulge * 0.4 : w.bulge,
     wobble: w.wobble,
     wing: wing ? wingBend(shape, r.range(w.sag[0], w.sag[1]), w.sagMax) : null,
+    ...(bow > 0 ? { bow } : {}),
   };
 }
 

@@ -8717,6 +8717,16 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-29 (Niklas, asked whether to turn them on for everyone now or to wait for the frame time: "Yes. [...] I will look tomorrow to see."). Every settlement stands in the kit of its region; `?earthen=0` builds as before. The frame time at Kel's market (`?seed=3`) is still to be taken.
 
+### D-1439 · 2026-12-30 · open · Choices in the longhouses
+
+**Question** (WP-2.250, D-1437). The houses stand in pictures; five choices are Niklas's. **As built, with recommendations.**
+
+- _Roofs._ The poorer the house, the likelier turf; thatch and shingle above it. **Recommendation.** As built.
+- _Color._ Red, yellow and green on doors and shutters alone. **Recommendation.** As built.
+- _Inside._ The inn and the guild hall have the northern kit's rooms: plaster, lattice windows, a stone fireplace. **Recommendation.** Board walls and a long hearth in the floor, before Norse towns stand in this pack.
+- _Narrow lots._ Some farmhouses come out 6 to 14 m long on narrow or steep lots. **Recommendation.** Cottages there, so that whatever looks like a longhouse is one.
+- _Turf ridges._ The grass tufts on turf ridges float about 9 cm, in the northern kit too. **Recommendation.** Mended in the shared part, for every turf house.
+
 ### D-1411 · 2026-12-29 · holds · A strait under 60 km joins two pieces of a realm
 
 **Question** (WP-3.10). P-073 asks that 80% of a realm's people live in one connected piece. Does water break a realm? **Recommendation.** A strait under 60 km does not, since people cross it by boat. By land alone only 12 of the 20 worlds judged have three such realms.

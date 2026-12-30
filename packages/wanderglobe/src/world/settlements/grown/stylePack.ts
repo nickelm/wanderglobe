@@ -140,6 +140,13 @@ export interface HouseRule {
   /** Length (m) of an open work bay on the street under a lean-to roof; absent, none. */
   workBay?: number;
   chimneys: Range;
+  /** Openings in the ridge for the smoke of a hearth without a chimney: how many. */
+  vents?: Range;
+  /**
+   * The part that stands round the main door and breaks low eaves for it; with one, the walls may
+   * be lower than a door.
+   */
+  entry?: string;
   /** Part ids. */
   door: string;
   window: string;
@@ -191,6 +198,8 @@ export interface RoofRule {
   gable: number;
   /** Kit parts: the eave strip, the field, the ridge and the verge; null draws plain planes. */
   parts: { eave: string; field: string; ridge: string; verge: string } | null;
+  /** Boards up a free gable's edges, and the ends by which they cross over the ridge. */
+  barge?: { board: string; horn: string };
   /** The slot its faces are made of, and its colors where they differ from the slot's palette. */
   slot?: Slot;
   tints?: string[];
@@ -211,6 +220,13 @@ export interface WarpRule {
   lean: Range;
   bulge: number;
   wobble: number;
+  /**
+   * The long walls' bow of a house that nobody enters and that stands free: how far each draws in
+   * at the house's ends, as a share of its length, and at most (m).
+   */
+  bow?: Range;
+  /** How much higher the ridge is in its middle, as a share of its length, and at most (m). */
+  rise?: Range;
 }
 
 /** How lanes run where houses stand wall to wall (WP-2.210); without it, as in the north. */
