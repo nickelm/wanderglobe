@@ -137,9 +137,9 @@ describe('a pack asked for by name', () => {
     expect(packFor({ style: Style.Nordic })?.id).toBe('medieval-north');
   });
 
-  it('is asked for by ?earthen, off by default', () => {
+  it('is on by default, and off by ?earthen=0', () => {
     const at = (value: string | null) => worldSwitches((k) => (k === 'earthen' ? value : null));
-    expect(at(null).earthen).toBe(false);
+    expect(at(null).earthen).toBe(true);
     expect(at('0').earthen).toBe(false);
     expect(at('').earthen).toBe(true);
     expect(at('1').earthen).toBe(true);
