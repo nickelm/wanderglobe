@@ -294,7 +294,7 @@ import { dropMesh } from '../../common/dropMesh';
 const TREE_MARGIN = 50;
 
 /** The atlas's species: the kit's kinds, then the leafless models. */
-const IMPOSTOR_IDS: string[] = [...TREE_KINDS, ...new Set(Object.values(BARE))];
+export const IMPOSTOR_IDS: string[] = [...TREE_KINDS, ...new Set(Object.values(BARE))];
 
 export class ForestLayer {
   readonly group = new Group();
