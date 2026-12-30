@@ -8725,12 +8725,14 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided in part** 2026-12-30 (Niklas: "Yes, I suppose (winding was good, but you likely have a reason)"). The street keeps the road's line; the winding comes back by bending the road itself (WP-2.255, at the next generator bump). The question of uneven and steep ground stays open; pictures of the steepest towns come first (Niklas, 2026-12-30: "Agree with your recommendations.").
 
-**What the pictures show** (WP-2.253, 2026-12-30; the towns of seeds 3 and 1983 with the steepest ground under them, by the median slope). Shawarsonn (3, 3,500 people, 41%), Thaechor (1983, 31%), Tortant (1983, 24%), Meiga (1983, 8,600 people, 23%) and Keshaw (3, 21%); pictures so far of Shawarsonn, Keshaw and Meiga. The lanes hold up: they climb by flights of steps, and the houses stand level on plinths or posts. Four things look wrong:
+**What the pictures show** (WP-2.253, 2026-12-30; the towns of seeds 3 and 1983 with the steepest ground under them, by the median slope). Shawarsonn (3, 3,500 people, 41%), Thaechor (1983, 31%), Tortant (1983, 24%), Meiga (1983, 8,600 people, 23%) and Keshaw (3, 21%); pictures of all but Tortant. The lanes hold up: they climb by flights of steps, and the houses stand level on plinths or posts. Four things look wrong:
 
 1. The main street runs straight down the mountainside. In Shawarsonn it drops about 320 m in 844 m with hardly a bend, 38%, where a real road would turn back and forth.
 2. Where a lane of steps meets the main street or another flight, slabs lie on the paving at a slant, with open edges (Shawarsonn, Keshaw).
 3. The town's grass ends against the wild ground in a polygon with hard edges (Shawarsonn).
 4. Inside a town's wall, bare forest floor stays where the trees are gone (Shawarsonn).
+
+A fifth is mended: seen from above, worn stone steps showed ragged dark lines, since their fronts stood 1.2 cm over the hollow of the tread (`layStair`).
 
 **Recommendation.** (a) Mend the slabs, 2, and the two edges in the ground, 3 and 4, now: they are drawing and plan details that need no new world. (b) Let a road take its bends on steep ground inside a town with WP-2.255, at the next generator bump, with a limit of about 12% for a main street where the ground allows it. (c) Leave out the gentle swell along flat streets: the bends give more for the same risk.
 
