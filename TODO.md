@@ -428,6 +428,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1493 to D-1496: `claude/quirky-noether-jmjqxs`, aqueducts (WP-3.14, P-080), 2026-12-30.
 - WP-2.256, WP-2.257, D-1470 to D-1474: `ccr-53dac411-bt2g4y`, spares for what follows the longhouse villages, 2026-12-30.
 - WP-2.259, WP-2.260, D-1483 to D-1486: `claude/dazzling-bohr-upjos0`, keys a player gives to things, frames that move and a layout as text (P-074), 2026-12-30.
+- P-083, WP-3.18, WP-3.19, D-1497 to D-1506: `claude/quirky-noether-jmjqxs`, the second pass on the ruins (masonry, color, floors, full walls; then graveyards and more small remains near the starts), 2026-12-30.
 
 ## Known Gaps
 
