@@ -167,6 +167,13 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
     ruin: ['settlement-abandoned', 'settlement-sacked', 'hall-falls'],
     battlefield: ['battle'],
     villa: ['estate-built', 'estate-left', 'realm-falls'],
+    aqueduct: [
+      'aqueduct-built',
+      'aqueduct-lost',
+      'aqueduct-mended',
+      'settlement-abandoned',
+      'settlement-sacked',
+    ],
     scar: ['shard-fall', 'corruption'],
   };
   for (const t of record.traces) {

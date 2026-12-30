@@ -77,6 +77,9 @@ export type EventKind =
   | 'riddle-solved'
   | 'estate-built'
   | 'estate-left'
+  | 'aqueduct-built'
+  | 'aqueduct-lost'
+  | 'aqueduct-mended'
   | 'hall-deepened'
   // halls in trouble, and what became of them
   | 'hall-warned' // water, cracks, a thin vein: a level lost, or the first sign of a fall
@@ -590,6 +593,8 @@ export type TraceKind =
   | 'cistern'
   // a house in the country, with its court, hall and bath (WP-3.13)
   | 'villa'
+  // water brought to a town from the hills (WP-3.14)
+  | 'aqueduct'
   // great works
   | 'canal'
   | 'dam'
@@ -629,9 +634,13 @@ export type ProposedEdit =
       width: number;
       state: TraceState;
     }
-  /** A villa: a yard `width` by `depth` (m) within its wall, with a hall, a bath and a court. */
   /** A house in the country: its yard, and how far that reaches from its middle (m). */
   | { call: 'addVilla'; width: number; depth: number; radius: number; state: TraceState }
+  /**
+   * A channel from a spring in the hills to settlement `to`, on arches over low ground. The trace's
+   * place is the town; the spring and the way between are the ground's to say.
+   */
+  | { call: 'addAqueduct'; to: number; state: TraceState }
   | { call: 'addMonument'; form: string; height: number; radius: number; state: TraceState }
   /**
    * `kerb`: a ring of stones round its foot, for a mound with a chamber in it. `steps`: the terraces

@@ -51,6 +51,7 @@ import { tellSchools } from './schools';
 import { dropShards, nameShards, noteKeepers, spreadCorruption, stirShards } from './shards';
 import { SAMPLE_YEARS, Sim, TICK, YEARS } from './state';
 import { leaveTraces } from './traces';
+import { keepAqueducts } from './aqueducts';
 import { keepEstates } from './estates';
 import { passRiddles, riddlesOf } from './riddles';
 import { liveTowns } from './towns';
@@ -162,6 +163,7 @@ export function simulateHistory(
     keepEstates(sim);
     passTreasures(sim);
     passRiddles(sim);
+    keepAqueducts(sim);
   }
   sim.year = end;
 
