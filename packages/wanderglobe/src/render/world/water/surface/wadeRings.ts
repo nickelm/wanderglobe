@@ -44,8 +44,8 @@ export const WADE_RINGS = {
   length: 0.32,
   often: 0.5,
   /** How much a ring covers at most, and the part of it round a figure that stands still. */
-  cover: 0.34,
-  still: 0.55,
+  cover: 0.24,
+  still: 0.35,
   /** They lie this far over the water (m), with the sheet's own lift, or it would cover them. */
   over: 0.03,
   /** The speed (m/s) at which they are at their strongest. */
@@ -82,8 +82,10 @@ function ringMaterial(lighting: PlanetLighting): MeshBasicNodeMaterial {
     u.value.copy((f.object?.userData.ring as Vector4 | undefined) ?? new Vector4()),
   ) as unknown as V4;
   const at = positionLocal;
-  // Never a true circle, and never whole.
-  const far = length(at.xy).add(sin(at.x.mul(4.1).add(at.y.mul(2.3)).add(now.w)).mul(0.035));
+  // Never a true circle, never whole, and soft across: a swelling of the light, not a line.
+  const far = length(at.xy)
+    .add(sin(at.x.mul(4.1).add(at.y.mul(2.3)).add(now.w)).mul(0.04))
+    .add(sin(at.y.mul(5.7).sub(at.x.mul(1.9)).add(now.x.mul(0.4))).mul(0.03));
   const crest = sin(
     far
       .div(r.length)
@@ -98,7 +100,7 @@ function ringMaterial(lighting: PlanetLighting): MeshBasicNodeMaterial {
   const relative = positionWorld as unknown as V3;
   const at0 = lighting.at(relative);
   m.colorNode = lighting.shadeDiffuse(vec3(...SURFACE_LOOK.foam) as V3, at0.up, relative, at0);
-  m.opacityNode = smoothstep(0.35, 0.95, crest)
+  m.opacityNode = smoothstep(-0.35, 1, crest)
     .mul(smoothstep(...r.from, far))
     .mul(smoothstep(...r.to, far).oneMinus())
     .mul(gaps)
