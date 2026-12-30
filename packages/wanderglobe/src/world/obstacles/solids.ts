@@ -9,6 +9,7 @@
  */
 import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
+import type { FloorKind } from '../forestFloor';
 import type { CoverKind } from '../groundCover';
 import type { TunnelRecord } from '../networks/tunnels';
 import { INSTANCE_FLOATS } from '../placement/trees';
@@ -54,6 +55,8 @@ export const OBSTACLE = {
 export type PutSolid = (s: Solid) => void;
 
 const p0 = new Vec3d();
+/** The lean of what stands level. */
+const LEVEL = [0, 0] as const;
 
 /** Height (m) of a planet-frame point over the sea-level sphere. */
 const heightOf = (p: Readonly<Vec3d>, R: number): number => p.length() - R;
@@ -73,20 +76,23 @@ function putShape(
   scale: number,
   sink: number,
   put: PutSolid,
+  lean: readonly [number, number] = LEVEL,
 ): void {
   const at = new Vec3d()
     .copy(foot)
     .addScaled(x, s.x * scale)
     .addScaled(z, s.z * scale);
   // What stands on the model's ground runs on into the drawn ground under it.
-  const base = h + s.y0 * scale - (s.y0 <= 0.05 ? sink : 0);
-  const top = h + s.y1 * scale;
+  const rise = (s.x * lean[0] + s.z * lean[1]) * scale;
+  const base = h + rise + s.y0 * scale - (s.y0 <= 0.05 ? sink : 0);
+  const top = h + rise + s.y1 * scale;
   if (s.r > 0) {
     put(round(what, cls, at, s.r * scale, base, top));
     return;
   }
   const along = new Vec3d(0, 0, 0).addScaled(x, exact.cos(s.yaw)).addScaled(z, exact.sin(s.yaw));
-  put(box(what, cls, at, along, s.halfLength * scale, s.halfWidth * scale, base, top));
+  const grade = exact.cos(s.yaw) * lean[0] + exact.sin(s.yaw) * lean[1];
+  put(box(what, cls, at, along, s.halfLength * scale, s.halfWidth * scale, base, top, { grade }));
 }
 
 /** The tangents of an instance's frame at `up`, turned by its angle, as the instances' shaders have them. */
@@ -145,7 +151,7 @@ export function treeSolids(
 }
 
 /** The kinds of ground cover a body meets; the rest give nothing. */
-const COVER_WHAT: Partial<Record<CoverKind, string>> = {
+const COVER_WHAT: Partial<Record<CoverKind | FloorKind, string>> = {
   'cover-boulder-small': 'rock',
   'cover-boulder': 'rock',
   'cover-boulder-large': 'rock',
@@ -154,18 +160,33 @@ const COVER_WHAT: Partial<Record<CoverKind, string>> = {
   'cover-stump': 'stump',
   'cover-log-3': 'log',
   'cover-log-6': 'log',
+  // The forest floor's (WP-2.231a); what grows on it, its branches and its moss give nothing.
+  'floor-boulder': 'rock',
+  'floor-boulder-tall': 'rock',
+  'floor-boulder-low': 'rock',
+  'floor-erratic': 'rock',
+  'floor-stump': 'stump',
+  'floor-log': 'log',
+  'floor-nurse': 'log',
+  'floor-giant-fir': 'log',
+  'floor-giant-broad': 'log',
+  'floor-snag': 'tree',
 };
-export const COVER_OBSTACLES: readonly CoverKind[] = Object.keys(COVER_WHAT) as CoverKind[];
+export const COVER_OBSTACLES = Object.keys(COVER_WHAT) as readonly (CoverKind | FloorKind)[];
 
-/** An item of the cover on the ground: rocks, stumps and logs by their height over it. */
+/**
+ * An item of the cover or the forest's floor on the ground: rocks, stumps and logs by their height
+ * over it, `lean` what its frame rises per meter along its own x and z.
+ */
 export function coverSolid(
-  kind: CoverKind,
+  kind: CoverKind | FloorKind,
   foot: Readonly<Vec3d>,
   up: Readonly<Vec3d>,
   h: number,
   scale: number,
   angle: number,
   put: PutSolid,
+  lean: readonly [number, number] = LEVEL,
 ): void {
   const what = COVER_WHAT[kind];
   if (!what) return;
@@ -175,7 +196,7 @@ export function coverSolid(
     const top = s.y1 * scale;
     if (top < OBSTACLE.trace) continue;
     const cls = top <= OBSTACLE.step ? 'step' : 'block';
-    putShape(s, what, cls, foot, h, x, z, scale, OBSTACLE.foot, put);
+    putShape(s, what, cls, foot, h, x, z, scale, OBSTACLE.foot, put, lean);
   }
 }
 
@@ -444,6 +465,11 @@ function putStride(
 /** One stretched part as an upright box a body steps onto where it is low and is stopped by where it is not. */
 export function partSolid(p: Placement, what: string, R: number, put: PutSolid): void {
   putPart(p, modelBox(p.model), what, 'step', R, put);
+}
+
+/** A stretched part's own boxes, each as `partSolid`'s one: a wall in steps is as low as it looks. */
+export function partSolids(p: Placement, what: string, R: number, put: PutSolid): void {
+  for (const b of modelShapes(p.model)) if (b.r === 0) putPart(p, b, what, 'step', R, put);
 }
 
 /** A retaining wall's stone and its coping (`placeRetainingWall`). */

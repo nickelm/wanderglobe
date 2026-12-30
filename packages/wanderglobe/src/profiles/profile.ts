@@ -115,6 +115,11 @@ export interface EngineBudgets {
   readonly buildBudgetMs: number;
   /** The terrain's weight in the shared build budget, beside the layers' shares. */
   readonly terrainShare: number;
+  /**
+   * How far from the eye corners and the feet of walls are darkened by what stands round them (m;
+   * `render/world/post/occlusion.ts`, WP-2.258); 0 leaves the two passes out.
+   */
+  readonly occlusionRange: number;
   /** Loading ahead of the camera. */
   readonly prefetch: PrefetchBudget;
   /**

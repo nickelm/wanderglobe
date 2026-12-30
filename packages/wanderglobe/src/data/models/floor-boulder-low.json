@@ -1,0 +1,20 @@
+{
+  "name": "Low mossy boulder",
+  "class": "floor",
+  "scheme": "rock",
+  "groups": {
+    "rock": "patch"
+  },
+  "parts": [
+    {
+      "type": "blob",
+      "group": "rock",
+      "center": [0, 0.16, 0],
+      "radius": [1.35, 0.52, 1.02],
+      "sides": 14,
+      "stacks": 7,
+      "waves": 0.22,
+      "seed": 41
+    }
+  ]
+}

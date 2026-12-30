@@ -13,7 +13,7 @@ import { DAM_MOST } from '../sim/workSites';
 import { UNDER_KINDS } from '../snapshot/format';
 import type { Name } from '../../naming/types';
 import type { EntityRef, HistoryEvent, HistoryRecord } from '../record/types';
-import { RegionMap } from '../record/timeline';
+import { RegionMap, settlementStateAt } from '../record/timeline';
 import { checkDepths } from './depths';
 
 /** Roles that speak of someone who is already dead or something already gone. */
@@ -166,6 +166,7 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
   const cause: Partial<Record<string, readonly string[]>> = {
     ruin: ['settlement-abandoned', 'settlement-sacked', 'hall-falls'],
     battlefield: ['battle'],
+    villa: ['estate-built', 'estate-left', 'realm-falls'],
     scar: ['shard-fall', 'corruption'],
   };
   for (const t of record.traces) {
@@ -349,6 +350,8 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
   checkReasons(record, say);
   checkWorks(record, say);
   checkChanges(record, say);
+  checkTreasures(record, say);
+  checkRiddles(record, say);
   return wrong;
 }
 
@@ -951,6 +954,58 @@ function checkReasons(record: HistoryRecord, say: (text: string) => void): void 
 }
 
 const how = (c: HistoryEvent['because'][number]): string => ('fact' in c ? c.fact : c.how);
+
+/** Treasures: each made by someone, and every place it has been told by an event of its own. */
+function checkTreasures(record: HistoryRecord, say: (text: string) => void): void {
+  const { events, persons, settlements } = record;
+  record.treasures.forEach((t, i) => {
+    const at = `treasure ${i} (${t.kind})`;
+    if (t.id !== i) say(`${at} has id ${t.id}`);
+    if (!record.names[t.name]) say(`${at} has no name`);
+    if (!persons[t.maker]) say(`${at} has no maker`);
+    if (events[t.event]?.kind !== 'treasure-made' || events[t.event].year !== t.made)
+      say(`${at} was made by no event`);
+    if (t.places[0]?.year !== t.made) say(`${at} was nowhere when it was made`);
+    t.places.forEach((p, k) => {
+      const before = t.places[k - 1];
+      const e = events[p.event];
+      if (e?.year !== p.year) say(`${at} is ${p.state} in ${p.year} by no event`);
+      if (before && (p.year < before.year || p.event <= before.event))
+        say(`${at} goes back in time in ${p.year}`);
+      if (before?.state === 'gone') say(`${at} is ${p.state} after it was gone`);
+      const s = settlements[p.settlement];
+      if (!s || s.region !== p.region) say(`${at} is in no settlement in ${p.year}`);
+      else if (
+        p.state === 'kept' &&
+        [p.year - 1, p.year].every((y) => settlementStateAt(s, y) === 'ruined')
+      )
+        say(`${at} is kept in a ruin in ${p.year}`);
+      if ((p.state === 'hidden' || p.state === 'lost') !== (p.where !== undefined))
+        say(`${at} is ${p.state} in ${p.year}, and where is ${p.where ? 'told' : 'untold'}`);
+    });
+  });
+}
+
+/** Riddles: raised by an event, with clues after it in order and an answer that comes last. */
+function checkRiddles(record: HistoryRecord, say: (text: string) => void): void {
+  const { events } = record;
+  record.riddles.forEach((r, i) => {
+    const at = `riddle ${i} (${r.kind})`;
+    if (r.id !== i) say(`${at} has id ${r.id}`);
+    if (!events[r.opened]) say(`${at} was raised by nothing`);
+    let last = r.opened;
+    for (const c of r.clues) {
+      if (events[c]?.kind !== 'riddle-clue') say(`${at} has event ${c} for a clue`);
+      if (c <= last) say(`${at} has clue ${c} before ${last}`);
+      last = c;
+    }
+    if (r.solved >= 0 && r.solved <= last) say(`${at} is answered before its last clue`);
+    if (r.solved >= 0 && !events[r.solved]) say(`${at} is answered by nothing`);
+    if (r.question === '' || r.answer === '') say(`${at} is empty`);
+    for (const text of [r.question, r.answer])
+      if (/undefined|\{[a-z]+\}|[[\]|]/.test(text)) say(`${at} is unfinished: ${text}`);
+  });
+}
 
 /** Great works: a ruler with a reason and a site, the labor paid, and an end the events agree on. */
 function checkWorks(record: HistoryRecord, say: (text: string) => void): void {

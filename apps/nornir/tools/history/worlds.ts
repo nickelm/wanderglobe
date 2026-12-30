@@ -24,6 +24,7 @@ import {
   empireReport,
   encodeSnapshot,
   judgeWorld,
+  livesOf,
   simulateHistory,
   statsOf,
 } from '../../src/history';
@@ -73,7 +74,12 @@ export function soakWorlds(worlds: readonly string[]): void {
         const record = simulateHistory(snapshot, k === 0 ? {} : { seed: history });
         const ms = performance.now() - t0;
         const stats = statsOf(record, snapshot);
-        const verdicts = judgeWorld(record, stats, checkRecord(record));
+        const verdicts = judgeWorld(
+          record,
+          stats,
+          checkRecord(record),
+          livesOf(record, snapshot.source.radius),
+        );
         const run: Judged = {
           world,
           history,

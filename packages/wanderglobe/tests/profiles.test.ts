@@ -129,8 +129,13 @@ describe('the memory budget (WP-2.153)', () => {
   });
 
   it('is smaller in every part under the device profile, which changes nothing else', () => {
-    const { memory, tileMemoryMiB, ...rest } = DEVICE_PROFILE.budgets;
-    const { memory: ground, tileMemoryMiB: groundTiles, ...groundRest } = GROUND_PROFILE.budgets;
+    const { memory, tileMemoryMiB, occlusionRange, ...rest } = DEVICE_PROFILE.budgets;
+    const {
+      memory: ground,
+      tileMemoryMiB: groundTiles,
+      occlusionRange: groundOcclusion,
+      ...groundRest
+    } = GROUND_PROFILE.budgets;
     for (const k of Object.keys(ground) as (keyof typeof ground)[])
       if (k !== 'terrainYields' && k !== 'mapCitiesAhead' && k !== 'pipelinesBeside')
         expect(memory[k], k).toBeLessThan(ground[k]);
@@ -139,8 +144,17 @@ describe('the memory budget (WP-2.153)', () => {
     // A phone's page ended when it compiled many at once: it goes on one by one, as it draws.
     expect(memory.pipelinesBeside).toBe(false);
     expect(tileMemoryMiB).toBeLessThan(groundTiles);
+    // A phone leaves the shade between houses out (WP-2.258).
+    expect([occlusionRange, groundOcclusion]).toEqual([0, 150]);
     expect(rest).toEqual(groundRest);
-    expect(DEVICE_PROFILE.layers).toEqual(GROUND_PROFILE.layers);
+    // The one layer a phone draws less of (WP-2.231a): what is whole at 60 m on the ground is there.
+    const { forestFloor, ...layers } = DEVICE_PROFILE.layers;
+    const { forestFloor: floor, ...groundLayers } = GROUND_PROFILE.layers;
+    expect(layers).toEqual(groundLayers);
+    expect(forestFloor.enabled).toBe(true);
+    expect(forestFloor.range[1]).toBeLessThan(floor.range[1]);
+    expect(forestFloor.share!).toBeLessThan(floor.share!);
+    expect(forestFloor.bands!.simple).toBeLessThan(floor.bands!.simple!);
     expect(DEVICE_PROFILE.modules).toEqual(GROUND_PROFILE.modules);
   });
 });
@@ -195,6 +209,13 @@ function fakeHost() {
       rangeScale: 1,
       release: mark('cover'),
       clear: mark('cover-clear'),
+    },
+    forestFloor: {
+      enabled: true,
+      rangeScale: 1,
+      simpleFrom: 22,
+      release: mark('floor'),
+      clear: mark('floor-clear'),
     },
     structures: { enabled: false, range: u(12_000), maxAltitude: 15_000, clear: mark('buildings') },
     forest: {
@@ -253,7 +274,7 @@ describe("the scene's layers", () => {
     expect(released).toEqual([]);
     expect(layers.current()).toEqual(GROUND_PROFILE.layers);
     // The shares: the leasing layers weigh 1, as the scheduler's default.
-    expect([...host.builds.weights.values()]).toEqual([1, 1, 1, 1, 1]);
+    expect([...host.builds.weights.values()]).toEqual([1, 1, 1, 1, 1, 1]);
   });
 
   it('switch off, letting go of what each built, and back on', () => {
@@ -265,6 +286,7 @@ describe("the scene's layers", () => {
       [
         'grass',
         'cover',
+        'floor',
         'buildings',
         'forest',
         'forest',
@@ -277,6 +299,7 @@ describe("the scene's layers", () => {
         // The fine relief off moves the drawn ground: everything placed on it places again.
         'grass',
         'cover-clear',
+        'floor-clear',
         'buildings',
         'forest',
         'boundaries-clear',

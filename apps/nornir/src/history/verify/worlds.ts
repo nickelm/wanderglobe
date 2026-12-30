@@ -4,6 +4,7 @@
  */
 import { BASES, PALETTE_OF, PEOPLES } from '../record/kinds';
 import type { HistoryRecord } from '../record/types';
+import type { Lives } from './lives';
 import type { HistoryStats } from './stats';
 
 export const CRITERIA = [
@@ -19,6 +20,10 @@ export const CRITERIA = [
   'schools',
   'hybrids',
   'homes',
+  'towns',
+  'ruins',
+  'villas',
+  'sayings',
 ] as const;
 export type Criterion = (typeof CRITERIA)[number];
 
@@ -43,6 +48,16 @@ const LEAST = {
   people: 0.002,
   school: 0.8,
   start: 0.5,
+  /** Events of its own the median settlement has, and nine of ten have (WP-3.17). */
+  events: 6,
+  few: 4,
+  /** Of the ruins: with a trail of three steps, and ended by an army (WP-3.13). */
+  trails: 0.5,
+  violent: 1 / 6,
+  /** Of the villas: within a day's ride of the capital. */
+  villas: 0.9,
+  /** Different sentences in the median hundred events. */
+  sayings: 80,
 } as const;
 /** Most of the people a realm has. */
 const MOST = 0.4;
@@ -56,6 +71,7 @@ export function judgeWorld(
   record: HistoryRecord,
   stats: HistoryStats,
   wrong: readonly string[],
+  lives: Lives,
 ): Record<Criterion, Verdict> {
   const realms = record.factions.filter((f) => f.base !== null);
   const astray = realms.filter(
@@ -138,6 +154,22 @@ export function judgeWorld(
             `${f.starts.map((x) => x.score.toFixed(2)).join(' ') || 'no start'}${f.sanctuary ? '' : ', no sanctuary'}`,
         )
         .join('; '),
+    },
+    towns: {
+      passes: lives.events.median >= LEAST.events && lives.events.most >= LEAST.few,
+      found: `${lives.events.median} events, nine of ten ${lives.events.most}`,
+    },
+    ruins: {
+      passes: lives.trails >= LEAST.trails && lives.violent >= LEAST.violent,
+      found: `${percent(lives.trails)} with a trail, ${percent(lives.violent)} by arms`,
+    },
+    villas: {
+      passes: lives.villas.near >= LEAST.villas,
+      found: `${lives.villas.count}, ${percent(lives.villas.near)} near`,
+    },
+    sayings: {
+      passes: lives.sayings.median >= LEAST.sayings,
+      found: `${lives.sayings.median} in 100, nine of ten ${lives.sayings.most}`,
     },
   };
 }

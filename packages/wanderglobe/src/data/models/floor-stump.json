@@ -1,0 +1,130 @@
+{
+  "name": "Old stump",
+  "class": "floor",
+  "scheme": "bark",
+  "groups": {
+    "bark": "patch",
+    "wood": "#93764F",
+    "root": "#5C4B39"
+  },
+  "parts": [
+    {
+      "type": "trunk",
+      "group": "bark",
+      "from": [0, -0.25, 0],
+      "to": [0, 0.27, 0],
+      "radius": 1.0,
+      "radius2": 0.82,
+      "sides": 14,
+      "segments": 3,
+      "waves": 0.16,
+      "seed": 33
+    },
+    {
+      "type": "cylinder",
+      "group": "wood",
+      "from": [0, 0.27, 0],
+      "to": [0, 0.31, 0],
+      "radius": 0.82,
+      "radius2": 0.0,
+      "sides": 14,
+      "caps": false
+    },
+    {
+      "type": "trunk",
+      "group": "bark",
+      "from": [0.592, 0.05, -0.098],
+      "to": [1.637, -0.16, 0.06],
+      "radius": 0.24,
+      "radius2": 0.05,
+      "sides": 6,
+      "segments": 3,
+      "bend": 0.1,
+      "bendYaw": 0
+    },
+    {
+      "type": "trunk",
+      "group": "bark",
+      "from": [0.44, 0.05, 0.408],
+      "to": [1.091, -0.16, 1.516],
+      "radius": 0.24,
+      "radius2": 0.05,
+      "sides": 6,
+      "segments": 3,
+      "bend": 0.1,
+      "bendYaw": 180
+    },
+    {
+      "type": "trunk",
+      "group": "bark",
+      "from": [0.008, 0.05, 0.6],
+      "to": [-0.401, -0.16, 2.124],
+      "radius": 0.24,
+      "radius2": 0.05,
+      "sides": 6,
+      "segments": 3,
+      "bend": 0.1,
+      "bendYaw": 0
+    },
+    {
+      "type": "trunk",
+      "group": "bark",
+      "from": [-0.369, 0.05, 0.473],
+      "to": [-1.65, -0.16, 1.413],
+      "radius": 0.24,
+      "radius2": 0.05,
+      "sides": 6,
+      "segments": 3,
+      "bend": 0.1,
+      "bendYaw": 180
+    },
+    {
+      "type": "trunk",
+      "group": "bark",
+      "from": [-0.596, 0.05, 0.066],
+      "to": [-2.125, -0.16, -0.19],
+      "radius": 0.24,
+      "radius2": 0.05,
+      "sides": 6,
+      "segments": 3,
+      "bend": 0.1,
+      "bendYaw": 180
+    },
+    {
+      "type": "trunk",
+      "group": "bark",
+      "from": [-0.38, 0.05, -0.465],
+      "to": [-0.986, -0.16, -1.869],
+      "radius": 0.24,
+      "radius2": 0.05,
+      "sides": 6,
+      "segments": 3,
+      "bend": 0.1,
+      "bendYaw": 0
+    },
+    {
+      "type": "trunk",
+      "group": "bark",
+      "from": [0.071, 0.05, -0.596],
+      "to": [0.64, -0.16, -1.943],
+      "radius": 0.24,
+      "radius2": 0.05,
+      "sides": 6,
+      "segments": 3,
+      "bend": 0.1,
+      "bendYaw": 180
+    },
+    {
+      "type": "trunk",
+      "group": "bark",
+      "from": [0.405, 0.05, -0.443],
+      "to": [1.719, -0.16, -1.254],
+      "radius": 0.24,
+      "radius2": 0.05,
+      "sides": 6,
+      "segments": 3,
+      "bend": 0.1,
+      "bendYaw": 180
+    }
+  ]
+}

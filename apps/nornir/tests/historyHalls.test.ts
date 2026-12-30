@@ -188,7 +188,7 @@ describe('halls in histories of seed 1983', () => {
 });
 
 describe('what is told of halls, terms and works, against what the record holds', () => {
-  const record = simulateHistory(snapshot, { seed: 'below-1' });
+  const record = simulateHistory(snapshot, { seed: 'below-2' });
   /** What `checkRecord` says once a record has been changed by hand. */
   const after = (change: (r: HistoryRecord) => void): string => {
     const r = structuredClone(record);

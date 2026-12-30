@@ -113,10 +113,14 @@ describe('the detail kernel’s probes (D-565)', () => {
     };
     const calls = (code: string, fn: string) =>
       code.split('\n').filter((l) => l.includes(`${fn}(`) && !l.startsWith('fn ')).length;
-    const current = detailKernelWgsl(opts).main;
-    const flat = detailKernelWgsl({ ...opts, wgsl: 'flat' }).main;
+    const current = detailKernelWgsl({ ...opts, wgsl: 'current' }).main;
+    // The flat walk is the default.
+    const flat = detailKernelWgsl(opts).main;
+    expect(detailKernelWgsl({ ...opts, wgsl: 'flat' }).main).toBe(flat);
     expect(calls(current, 'editCover')).toBe(1);
-    expect(calls(detailKernelWgsl({ ...opts, probes: ['nocover'] }).main, 'editCover')).toBe(0);
+    expect(
+      calls(detailKernelWgsl({ ...opts, wgsl: 'current', probes: ['nocover'] }).main, 'editCover'),
+    ).toBe(0);
     expect(calls(flat, 'editWalk')).toBe(1);
     expect(calls(flat, 'eOp')).toBe(1);
     expect(flat).not.toMatch(/editHeight\(|editCover\(/);

@@ -18,6 +18,7 @@ export const SECTIONS: readonly [string, (s: WorldScene) => object, string][] = 
   ['terrain', (s) => s.terrain, 'update'],
   ['forest', (s) => s.forest, 'update'],
   ['cover', (s) => s.groundCover, 'update'],
+  ['floor', (s) => s.forestFloor, 'update'],
   ['structures', (s) => s.structures, 'update'],
   ['cities', (s) => s.cities, 'update'],
   ['bridges', (s) => s.bridges, 'update'],
@@ -125,7 +126,7 @@ export function sceneCounters(s: WorldScene, generatedBefore: number) {
     treeTriangles: s.forest.stats.triangles,
     /** Main-thread time the layers' builds took in the frame, under the shared budget (ms). */
     builds: s.builds.spentMs,
-    coverPending: s.groundCover.stats.pending,
+    coverPending: s.groundCover.stats.pending + s.forestFloor.stats.pending,
     cityPending: s.cities.stats.pending,
   };
 }
@@ -138,6 +139,7 @@ export function sceneIdle(s: WorldScene): boolean {
     s.terrain.stats.settling === 0 &&
     s.forest.stats.pending === 0 &&
     s.groundCover.stats.pending === 0 &&
+    s.forestFloor.stats.pending === 0 &&
     s.cities.stats.pending === 0 &&
     s.structures.stats.pending === 0
   );
@@ -311,6 +313,10 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   buildingShadows: (s) => (s.objectShadows.casters.buildings = false),
   coverShadows: (s) => (s.objectShadows.casters.cover = false),
   walkerShadows: (s) => (s.objectShadows.casters.walker = false),
+  // WP-2.258: the occlusion near the eye (both passes and what the final pass makes of them).
+  occlusion: (s) => {
+    if (s.pipeline) s.pipeline.occlusion.range = 0;
+  },
   // WP-2.80 (D-369): the pass draws the casters at their matrices of the frame before.
   shadowSync: (s) => (s.objectShadows.sync = false),
   // WP-2.80 (D-370, D-371): the snow line level as before (a uniform). The tree line's shape is
@@ -329,6 +335,8 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   // (tools/tileTuning.ts, the app's terrainOf); nothing to do in the scene.
   stamps: () => {},
   cover: layerOff('cover'),
+  // What lies under the forests' trees (WP-2.231a); `floor` above is the ground's own paint.
+  forestFloor: layerOff('forestFloor'),
   // The grass carpet (WP-2.49, on by default since D-332).
   grass: layerOff('grass'),
   buildings: layerOff('buildings'),

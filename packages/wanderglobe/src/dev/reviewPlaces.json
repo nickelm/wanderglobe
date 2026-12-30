@@ -3,6 +3,126 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-2.258",
+      "date": "2026-12-30",
+      "name": "shade between houses: a street of Paelarthod",
+      "look": "Computers only. The walls darken under the eaves and round the shutters, the fence and the hedge stand on the ground. Switch it off and on in the debug panel: Post-processing, Shade in corners.",
+      "eye": {
+        "lat": 34.303496,
+        "lon": -78.740551,
+        "height": 1.7,
+        "heading": 146.84,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "settled": "given",
+      "history": "nornir-13"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.258",
+      "date": "2026-12-30",
+      "name": "shade between houses: a yard in Paelarthod",
+      "look": "Under the thatch, in the porch and at the bench's feet it is darker; the open ground and the sky stay as they are. Walk and turn: nothing may shimmer.",
+      "eye": {
+        "lat": 34.27922,
+        "lon": -78.707757,
+        "height": 1.7,
+        "heading": 232.32,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "settled": "given",
+      "history": "nornir-13"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.258",
+      "date": "2026-12-30",
+      "name": "shade at a ruin's foot: Debrock",
+      "look": "The grass beside the wall darkens with the moss at its foot, so the wall stands in the ground. Step back and it stays.",
+      "eye": {
+        "lat": -56.493497,
+        "lon": 150.832825,
+        "height": 1.8,
+        "heading": 145,
+        "pitch": -3.4
+      },
+      "clock": {
+        "day": 355,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-13"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.250",
+      "date": "2026-12-30",
+      "name": "a Norse town, Aserv: its square",
+      "look": "The market with its stalls among longhouses, 1,510 people. Smoke rises from the openings in the roofs' ridges.",
+      "eye": {
+        "lat": 42.424902,
+        "lon": 127.05482,
+        "height": 20,
+        "heading": 227.73,
+        "pitch": -22.92
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "settled": "given",
+      "history": "nornir-13"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.250",
+      "date": "2026-12-30",
+      "name": "a lane in Aserv",
+      "look": "Longhouses with their gables to the lane, thatched, hedges in front of them. Go into one: benches along the walls and a hearth in the middle.",
+      "eye": {
+        "lat": 42.411526,
+        "lon": 127.052051,
+        "height": 1.7,
+        "heading": 124.29,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "settled": "given",
+      "history": "nornir-13"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.250",
+      "date": "2026-12-30",
+      "name": "a lane in Deshe Brebarv",
+      "look": "The starting village of the Norse: turf roofs, leaning props along a wall, wattle and rail fences, the wood behind.",
+      "eye": {
+        "lat": 44.51206,
+        "lon": 103.866499,
+        "height": 1.7,
+        "heading": 322.58,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "settled": "given",
+      "history": "nornir-13"
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.237",
       "date": "2026-12-30",
       "name": "Cuarhenar: the town on a lake, from the water",
@@ -175,57 +295,6 @@
     },
     {
       "seed": "1983",
-      "package": "WP-3.11",
-      "date": "2026-12-29",
-      "name": "the Norse starting village of Deshe Brebarv",
-      "look": "The best of three places where a Norse character could begin: 221 people, most of them trolls, in a clearing of wide woods. The view is from 30 m over its edge.",
-      "eye": {
-        "lat": 44.53241,
-        "lon": 103.880571,
-        "height": 30,
-        "heading": 189.54,
-        "pitch": -11.46
-      },
-      "settled": "given",
-      "history": "nornir-13",
-      "view": "deshe-brebarv"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.11",
-      "date": "2026-12-29",
-      "name": "the English starting village of Bovwodan",
-      "look": "The best of three places where an English character could begin: 172 people on a heather moor, with snow on the mountains behind it.",
-      "eye": {
-        "lat": -44.562385,
-        "lon": -175.470815,
-        "height": 30,
-        "heading": 80,
-        "pitch": -11.46
-      },
-      "settled": "given",
-      "history": "nornir-13",
-      "view": "bovwodan"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.11",
-      "date": "2026-12-29",
-      "name": "the Celtic starting village of Dinog Lynag",
-      "look": "The best of three places where a Celtic character could begin: 285 people on a gentle slope between woods.",
-      "eye": {
-        "lat": 29.499817,
-        "lon": -56.577636,
-        "height": 30,
-        "heading": 224.36,
-        "pitch": -11.46
-      },
-      "settled": "given",
-      "history": "nornir-13",
-      "view": "dinog-lynag"
-    },
-    {
-      "seed": "1983",
       "package": "WP-2.175",
       "date": "2026-12-29",
       "name": "Dinog Lynag: your own light at night",
@@ -243,74 +312,6 @@
         "day": 100,
         "hour": 23
       }
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.8a",
-      "date": "2026-12-30",
-      "name": "the Ruins of Paenaruth",
-      "look": "A town left 60 years ago when the harvests had failed: a ring bank with broken walls on it and the walls of houses inside. Walk up to a wall; it stops you, and a gap or a low stretch lets you through.",
-      "eye": {
-        "lat": 32.372404,
-        "lon": -74.179688,
-        "height": 14,
-        "heading": 0.0,
-        "pitch": -5.73
-      },
-      "settled": "given",
-      "history": "nornir-13",
-      "view": "ruin-paenaruth"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.8a",
-      "date": "2026-12-30",
-      "name": "the bank of the Ruins of Paenaruth",
-      "look": "The same ruin from the foot of its bank, near a walker's eye: the bank is part of the ground, and the stones stand on it with none in the air.",
-      "eye": {
-        "lat": 32.380999,
-        "lon": -74.179688,
-        "height": 2.5,
-        "heading": 42.97,
-        "pitch": -1.72
-      },
-      "settled": "given",
-      "history": "nornir-13",
-      "view": "ruin-paenaruth-bank"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.8a",
-      "date": "2026-12-30",
-      "name": "the mound on the Field of Elmaed",
-      "look": "A mound 2.7 m high over about 300 who fell here 493 years ago, with a stone on its top. It lies beside a plowed field.",
-      "eye": {
-        "lat": 48.60776,
-        "lon": 88.342089,
-        "height": 5,
-        "heading": 0.0,
-        "pitch": -4.58
-      },
-      "settled": "given",
-      "history": "nornir-13",
-      "view": "mound-elmaed"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.8a",
-      "date": "2026-12-30",
-      "name": "the Ruins of Codiem",
-      "look": "A town in the far south, left 50 years ago: the ring of its bank under snow.",
-      "eye": {
-        "lat": -52.693386,
-        "lon": 159.290849,
-        "height": 14,
-        "heading": 0.0,
-        "pitch": -5.73
-      },
-      "settled": "given",
-      "history": "nornir-13",
-      "view": "ruin-codiem"
     },
     {
       "seed": "1983",
@@ -483,7 +484,7 @@
         "lat": 8.767555,
         "lon": 67.181823,
         "height": 6,
-        "heading": 255.0,
+        "heading": 255,
         "pitch": -1.15
       },
       "clock": {
@@ -1170,7 +1171,7 @@
         "lon": -88.952296,
         "height": 1.7,
         "heading": 127.47,
-        "pitch": 2.0
+        "pitch": 2
       },
       "view": "guild-door",
       "town": "guildhall door"
@@ -1228,7 +1229,7 @@
         "lon": -88.948665,
         "height": 1.7,
         "heading": 281.88,
-        "pitch": 2.0
+        "pitch": 2
       },
       "view": "notice-board",
       "town": "notice board"
@@ -1260,7 +1261,7 @@
         "lon": -88.948989,
         "height": 1.7,
         "heading": 281.88,
-        "pitch": 2.0
+        "pitch": 2
       },
       "view": "inn-door",
       "town": "inn door"
@@ -2738,7 +2739,7 @@
         "lon": -88.953324,
         "height": 1.7,
         "heading": 130.9,
-        "pitch": 9.0
+        "pitch": 9
       },
       "clock": {
         "day": 200,
@@ -2756,7 +2757,7 @@
         "lon": -88.96166,
         "height": 1.7,
         "heading": 84.01,
-        "pitch": 2.0
+        "pitch": 2
       },
       "clock": {
         "day": 200,
@@ -2785,83 +2786,541 @@
     },
     {
       "seed": "1983",
-      "package": "WP-3.8b",
+      "package": "WP-3.13",
       "date": "2026-12-30",
-      "name": "the Old Buaugre Road at the Ruins of Roher Thaeth",
-      "look": "An old paved road comes up to the ruin's gate: patches of paving with grass between the stones, and kerbstones at its edge. Walk on into the ruin, or turn round and follow it back into the wood.",
+      "name": "the Ruins of Haelmaed: a temple's gable",
+      "look": "In 1399 the town built a temple \"whose roof could be seen from Duvmaed\"; in 2490 the Kingdom of Tulun burned the town. The gable still stands, black on its upper stones. Walk up to it and through its doorway.",
       "eye": {
-        "lat": 41.738317,
-        "lon": -67.978591,
-        "height": 2.5,
-        "heading": 37.68,
-        "pitch": -2.86
+        "lat": 45.47961,
+        "lon": 98.605741,
+        "height": 7,
+        "heading": 0,
+        "pitch": -3.44
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
       },
       "settled": "given",
+      "history": "nornir-14",
+      "view": "ruin-haelmaed"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.13",
+      "date": "2026-12-30",
+      "name": "the Ruins of Lienar Thraeth: temple, tower and guild hall",
+      "look": "A town of 2,700 people in dry country. On the left the temple's gable beside the corner of its tower, on the right the guild hall. Are they tall enough?",
+      "eye": {
+        "lat": -31.939101,
+        "lon": -60.901318,
+        "height": 7,
+        "heading": 0,
+        "pitch": -3.44
+      },
+      "clock": {
+        "day": 20,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "ruin-lienar-thraeth"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.13",
+      "date": "2026-12-30",
+      "name": "Lienar Thraeth from 1 km",
+      "look": "The same ruin from 1 km to the north: temple and guild hall stand on the skyline. Walk toward them.",
+      "eye": {
+        "lat": -31.806318,
+        "lon": -60.901318,
+        "height": 1.8,
+        "heading": 180,
+        "pitch": 0.57
+      },
+      "clock": {
+        "day": 20,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "ruin-lienar-thraeth-km"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.13",
+      "date": "2026-12-30",
+      "name": "the Ruins of Inifoze from 1 km",
+      "look": "A town of 1,283 people, seen from 1 km to the south over open land: look for the doorway, the gable and the tower of its temple on the skyline, straight ahead. Do you notice it, and would you walk there?",
+      "eye": {
+        "lat": 20.618666,
+        "lon": 91.757812,
+        "height": 1.8,
+        "heading": 0,
+        "pitch": 0.57
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "ruin-inifoze-km"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.13",
+      "date": "2026-12-30",
+      "name": "a burned town: Halacar",
+      "look": "Burned by the Hold of Laral Woda in 2944. The whole ruin is black, and most walls still stand.",
+      "eye": {
+        "lat": -32.205254,
+        "lon": 140.976563,
+        "height": 7,
+        "heading": 0,
+        "pitch": -3.44
+      },
+      "clock": {
+        "day": 20,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "ruin-halacar"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.13",
+      "date": "2026-12-30",
+      "name": "a village burned three years ago: Farv",
+      "look": "126 people lived here. A village has no temple of stone, only its houses.",
+      "eye": {
+        "lat": 33.610051,
+        "lon": 86.732736,
+        "height": 7,
+        "heading": 0,
+        "pitch": -3.44
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "ruin-farv"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.13",
+      "date": "2026-12-30",
+      "name": "a villa: the house of Gogrith",
+      "look": "Built in 2070 for a physician to the throne, left in 2215 when the empire fell: two gateposts, a yard, a colonnade, the gable of the hall, and a bath house whose round pool is sunk into the ground. Climb down into the pool and out again.",
+      "eye": {
+        "lat": -4.880764,
+        "lon": 136.248299,
+        "height": 7,
+        "heading": 0,
+        "pitch": -3.44
+      },
+      "clock": {
+        "day": 20,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "villa-gogrith"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.13",
+      "date": "2026-12-30",
+      "name": "a villa in dry country: the house of Kaltraene",
+      "look": "Left 150 years ago. The largest villa of the three empires round it, its yard wall nearly whole.",
+      "eye": {
+        "lat": 40.347913,
+        "lon": -158.174769,
+        "height": 7,
+        "heading": 0,
+        "pitch": -3.44
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "villa-kaltraene"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.11",
+      "date": "2026-12-30",
+      "name": "the Norse starting village of Freksolm",
+      "look": "The best of three places where a Norse character could begin in this history: 212 people on a river bank. The view is from 30 m over its edge.",
+      "eye": {
+        "lat": 51.303589,
+        "lon": 113.841422,
+        "height": 30,
+        "heading": 0,
+        "pitch": -11.46
+      },
+      "clock": {
+        "day": 200,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "start-freksolm"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.11",
+      "date": "2026-12-30",
+      "name": "the Celtic starting village of Pael Kych",
+      "look": "The best of three places where a Celtic character could begin: 251 people below a heather moor.",
+      "eye": {
+        "lat": 35.753832,
+        "lon": -60.117187,
+        "height": 30,
+        "heading": 0,
+        "pitch": -11.46
+      },
+      "clock": {
+        "day": 200,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "start-pael-kych"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.11",
+      "date": "2026-12-30",
+      "name": "the English starting village of Solbolcrof",
+      "look": "The best of three places where an English character could begin: 238 people in a clearing of broad woods.",
+      "eye": {
+        "lat": -13.929964,
+        "lon": 146.601564,
+        "height": 48,
+        "heading": 0,
+        "pitch": -17.19
+      },
+      "clock": {
+        "day": 20,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "start-solbolcrof"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.12",
+      "date": "2026-12-30",
+      "name": "a farm of the past, on the steppe",
+      "look": "The footings of a house and its byre in dry grassland, knee-high at most.",
+      "eye": {
+        "lat": -34.860214,
+        "lon": 133.486826,
+        "height": 3.2,
+        "heading": 159.46,
+        "pitch": -6.88
+      },
+      "clock": {
+        "day": 20,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "remains-farm"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.12",
+      "date": "2026-12-30",
+      "name": "a hall that burned",
+      "look": "A hall in a meadow, black with soot, walls waist to shoulder high.",
+      "eye": {
+        "lat": 29.448499,
+        "lon": 103.162083,
+        "height": 3.2,
+        "heading": 210.79,
+        "pitch": -6.88
+      },
+      "clock": {
+        "day": 200,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "remains-burned-hall"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.12",
+      "date": "2026-12-30",
+      "name": "a lone gable",
+      "look": "One wall that still stands on the plain, with its rubble.",
+      "eye": {
+        "lat": -36.68064,
+        "lon": 122.025672,
+        "height": 3.2,
+        "heading": 241.46,
+        "pitch": -6.88
+      },
+      "clock": {
+        "day": 20,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "remains-gable"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.12",
+      "date": "2026-12-30",
+      "name": "the footings of a longhouse",
+      "look": "Norse: low walls whose long sides bow out like a ship.",
+      "eye": {
+        "lat": 23.689785,
+        "lon": 100.410573,
+        "height": 3.2,
+        "heading": 10.55,
+        "pitch": -6.88
+      },
+      "clock": {
+        "day": 200,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "remains-longhouse"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.12",
+      "date": "2026-12-30",
+      "name": "a stone circle in the desert",
+      "look": "Celtic: a ring of standing stones, some gone.",
+      "eye": {
+        "lat": -24.850904,
+        "lon": -62.186854,
+        "height": 3.2,
+        "heading": 219.39,
+        "pitch": -6.88
+      },
+      "clock": {
+        "day": 20,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "remains-stone-circle"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.8b",
+      "date": "2026-12-30",
+      "name": "the Old Bualarog Road and the Ruins of Roher Carthin",
+      "look": "An overgrown road crosses a sandy hollow, a few paving stones still showing, toward a ruin whose temple stands on the skyline. Follow it into the ruin.",
+      "eye": {
+        "lat": 33.320116,
+        "lon": -75.838201,
+        "height": 2.5,
+        "heading": 242.56,
+        "pitch": -2.86
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
       "view": "old-road-gate"
     },
     {
       "seed": "1983",
       "package": "WP-3.8b",
       "date": "2026-12-30",
-      "name": "the Old Buaugre Road in the wood",
-      "look": "The same road about 2 km from the ruin: a narrow lane between the firs. Follow it by eye either way; northward it leads to the ruin.",
+      "name": "the Old Bualarog Road, 1.5 km from the ruin",
+      "look": "The same road in a wood: old paving in patches between the trunks. Follow it by eye either way; one way leads to the ruin.",
       "eye": {
-        "lat": 41.507667,
-        "lon": -68.073831,
+        "lat": 33.443315,
+        "lon": -75.586877,
         "height": 1.8,
-        "heading": 359.8,
+        "heading": 51.54,
         "pitch": -6.88
       },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      },
       "settled": "given",
-      "view": "old-road-wood"
+      "history": "nornir-14",
+      "view": "old-road-far"
     },
     {
       "seed": "1983",
-      "package": "WP-3.8b",
+      "package": "WP-2.231a",
       "date": "2026-12-30",
-      "name": "the old road west of the Ruins of Laragnath",
-      "look": "From 30 m over dry grassland: the Old Cuarhenar Road on its way from the ruin, its paving in patches with grass between. It can be followed to the hills.",
+      "name": "a fallen giant in a wet wood",
+      "look": "A great tree lies across a glade with its root plate up, moss along its back and ferns in the pit. Walk along it: it blocks the whole way. Then on into the wood: moss cushions, dark bushes, a nurse log every 60 m or so.",
       "eye": {
-        "lat": 50.063163,
-        "lon": -60.847826,
-        "height": 30,
-        "heading": 294.97,
-        "pitch": -20.05
+        "lat": 47.991425,
+        "lon": 110.500131,
+        "height": 1.7,
+        "heading": 253,
+        "pitch": -1.7
       },
-      "settled": "given",
-      "view": "old-road-grass"
+      "clock": {
+        "day": 150,
+        "hour": 12
+      },
+      "settled": "any",
+      "view": "wetconifer-giant1"
     },
     {
       "seed": "1983",
-      "package": "WP-3.8b",
+      "package": "WP-2.231a",
       "date": "2026-12-30",
-      "name": "a burned ruin: Enden",
-      "look": "A town that burned down, on sand: gray masonry, black with soot on the upper walls, moss on the tops. Walls are darker toward their foot. Walk up to one.",
+      "name": "boulders under the pines",
+      "look": "A dry conifer wood: gray boulders up to 4 m under low branches, cones and fallen branches between them, few ferns. Compare it with the wet wood.",
       "eye": {
-        "lat": 29.088799,
-        "lon": 131.757251,
-        "height": 7,
-        "heading": 0.0,
-        "pitch": -3.4
+        "lat": 50.870574,
+        "lon": 115.39561,
+        "height": 1.7,
+        "heading": 7.5,
+        "pitch": -5.2
       },
-      "settled": "given",
-      "view": "ruin-enden"
+      "clock": {
+        "day": 150,
+        "hour": 12
+      },
+      "settled": "any",
+      "view": "dryconifer-boulders2"
     },
     {
       "seed": "1983",
-      "package": "WP-3.8b",
+      "package": "WP-2.231a",
       "date": "2026-12-30",
-      "name": "a mossy ruin: Debrock",
-      "look": "A ruin in damp land: moss in ragged patches from the ground up the walls and on the fallen stones, clean masonry above.",
+      "name": "mossy boulders in a broadleaf wood",
+      "look": "A group of rounded, mossy boulders in brown litter, with ferns round their feet. Walk between them. The next pieces stand 50 to 100 m on.",
       "eye": {
-        "lat": -56.493497,
-        "lon": 150.832825,
-        "height": 1.8,
-        "heading": 145.0,
-        "pitch": -3.4
+        "lat": -30.789884,
+        "lon": 160.568594,
+        "height": 1.7,
+        "heading": 60,
+        "pitch": -6.3
       },
-      "settled": "given",
-      "view": "ruin-debrock"
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "settled": "any",
+      "view": "broadleaf-boulders1"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.231a",
+      "date": "2026-12-30",
+      "name": "boulders in the rain forest",
+      "look": "Mossy boulders between very large trunks on a slope, with dark leafy bushes and large ferns. It is the darkest of the floors.",
+      "eye": {
+        "lat": -1.301829,
+        "lon": -39.836031,
+        "height": 1.7,
+        "heading": 97.5,
+        "pitch": 2.3
+      },
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "settled": "any",
+      "view": "tropic-boulders1"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.231a",
+      "date": "2026-12-30",
+      "name": "a giant and its broken top",
+      "look": "A fallen broadleaf seen past a log in the foreground, young trees coming up in its light. Walk round the disc of earth and roots at its foot, then along the trunk to its broken top.",
+      "eye": {
+        "lat": -30.734024,
+        "lon": 160.593554,
+        "height": 1.7,
+        "heading": 60,
+        "pitch": -3.1
+      },
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "settled": "any",
+      "view": "broadleaf-giant2"
+    },
+    {
+      "seed": "7",
+      "package": "WP-2.231a",
+      "date": "2026-12-30",
+      "name": "a fallen giant on an open slope",
+      "look": "A root plate against the sky on a grassy slope at the forest’s edge. It should read as a landmark from 100 m.",
+      "eye": {
+        "lat": 42.17882,
+        "lon": 162.818897,
+        "height": 1.7,
+        "heading": 345,
+        "pitch": 0.3
+      },
+      "clock": {
+        "day": 75,
+        "hour": 12
+      },
+      "view": "slope-giant1",
+      "settled": "any"
+    },
+    {
+      "seed": "7",
+      "package": "WP-2.231a",
+      "date": "2026-12-30",
+      "name": "a lone boulder in a cold wood",
+      "look": "One boulder of about 5 m with ferns on its top and splinters round it, under spruces. The floor round it is bare litter.",
+      "eye": {
+        "lat": -54.62766,
+        "lon": 127.351853,
+        "height": 1.7,
+        "heading": 142.5,
+        "pitch": -0.1
+      },
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "coldconifer-erratic2",
+      "settled": "any"
+    },
+    {
+      "seed": "7",
+      "package": "WP-2.231a",
+      "date": "2026-12-30",
+      "name": "a ring of old stumps",
+      "look": "Low mossy stumps round mushrooms among ferns. A body steps onto the stumps.",
+      "eye": {
+        "lat": 8.033072,
+        "lon": 168.132715,
+        "height": 1.7,
+        "heading": 15,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 75,
+        "hour": 12
+      },
+      "view": "cloud-stumps1",
+      "settled": "any"
     }
   ]
 }

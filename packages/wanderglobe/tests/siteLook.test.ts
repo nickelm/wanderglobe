@@ -57,8 +57,40 @@ describe("a site's stones", () => {
     expect(gray.color).toEqual(same);
   });
 
+  it('have the courses of their tops along the wall, whichever way it runs', () => {
+    for (const heading of [0, 0.6, 2.2]) {
+      const stone = { ...wall(0, 3), heading, lean: 0.03 };
+      const part = placeStone(stone, 100, R);
+      const origin = new Vec3d(...wall(20, 3).dir).scale(R + 100);
+      const g = mergeParts([part], origin, true);
+      const up = origin.clone().normalize();
+      const long = part.x.clone().normalize();
+      let tops = 0;
+      for (let v = 0; v < g.position.length / 3; v++) {
+        const n = new Vec3d(...g.normal.subarray(v * 3, v * 3 + 3));
+        if (n.dot(up) < 0.99) continue;
+        const p = new Vec3d(...g.position.subarray(v * 3, v * 3 + 3));
+        const from = p.add(origin).sub(part.at);
+        // Meters along the wall from its middle, and across it from its near edge.
+        expect(g.paint[v * 3]!).toBeCloseTo(from.dot(long), 2);
+        expect(Math.abs(g.paint[v * 3 + 1]! - from.dot(part.z.clone().normalize()))).toBeLessThan(
+          0.1,
+        );
+        tops++;
+      }
+      expect(tops).toBeGreaterThan(20);
+    }
+  });
+
   it('are of the painted masonry, not of a bare color', () => {
-    for (const id of ['site-wall-a', 'site-wall-b', 'site-wall-c'])
+    for (const id of [
+      'site-wall-a',
+      'site-wall-b',
+      'site-wall-c',
+      'site-gable',
+      'site-pier',
+      'site-tower',
+    ])
       expect(kitModel(id).material, id).toContain(MATERIAL.stone);
   });
 });

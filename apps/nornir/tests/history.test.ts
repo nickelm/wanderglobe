@@ -16,6 +16,7 @@ import {
   empireReport,
   empiresOf,
   judgeWorld,
+  livesOf,
   plain,
   settlementPlan,
   schoolsOf,
@@ -82,13 +83,23 @@ describe('a history of seed 1983', () => {
   });
 
   it('meets every criterion of phase 3, as the soak judges a world', () => {
-    const verdicts = judgeWorld(record, statsOf(record, snapshot), checkRecord(record));
+    const verdicts = judgeWorld(
+      record,
+      statsOf(record, snapshot),
+      checkRecord(record),
+      livesOf(record, snapshot.source.radius),
+    );
     for (const c of CRITERIA) expect(verdicts[c].passes, `${c}: ${verdicts[c].found}`).toBe(true);
   });
 
   it('catches schools, homes and hybrids that are wrong', () => {
     const judge = (r: HistoryRecord): string[] => {
-      const verdicts = judgeWorld(r, statsOf(r, snapshot), checkRecord(r));
+      const verdicts = judgeWorld(
+        r,
+        statsOf(r, snapshot),
+        checkRecord(r),
+        livesOf(r, snapshot.source.radius),
+      );
       return CRITERIA.filter((c) => !verdicts[c].passes);
     };
     const { schools, factions } = record;

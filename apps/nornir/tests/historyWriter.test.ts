@@ -105,6 +105,49 @@ describe("the historian's writer", () => {
     expect(w.stones.every((s) => s.size.every((x) => x > 0))).toBe(true);
   });
 
+  it('leaves a gable or a tower of a town of a thousand high enough to be seen from 1 km', () => {
+    const towns = record.traces.filter((t) => t.edit.call === 'addRuin' && t.edit.guild > 0);
+    expect(towns.length).toBeGreaterThan(5);
+    for (const t of towns.slice(0, 40)) {
+      const [w] = write(t);
+      const tall = w.stones.filter((s) => s.shape === 'gable' || s.shape === 'tower');
+      // Seven meters at 1 km are a third of a degree, half as high again as the moon's radius.
+      expect(Math.max(...tall.map((s) => s.size[2])), String(t.id)).toBeGreaterThan(7);
+      // The temple's gable and the guild hall's, and all of both inside the walls.
+      expect(tall.length).toBeGreaterThanOrEqual(2);
+      const at = new Vec3d(...w.dir);
+      for (const s of tall)
+        expect(at.distanceTo(new Vec3d(...s.dir)) * radius).toBeLessThan(0.95 * w.radius);
+    }
+  });
+
+  it('gives a village no hall that it never had', () => {
+    const t = first('addRuin', (x) => x.edit.call === 'addRuin' && x.edit.temple === 0);
+    const [w] = write(t);
+    expect(w.stones.every((s) => s.shape === 'wall')).toBe(true);
+  });
+
+  it('builds a villa inside its yard, with its bath sunk and its rooms raised', () => {
+    const villas = record.traces.filter((t) => t.edit.call === 'addVilla');
+    expect(villas.length).toBeGreaterThan(20);
+    for (const t of villas.slice(0, 30)) {
+      if (t.edit.call !== 'addVilla') continue;
+      const [w, ground] = write(t);
+      const at = new Vec3d(...w.dir);
+      const far = w.stones.map((s) => at.distanceTo(new Vec3d(...s.dir)) * radius);
+      expect(Math.max(...far)).toBeLessThan(1.1 * t.edit.radius);
+      expect(w.stones.filter((s) => s.shape === 'gable')).toHaveLength(1);
+      expect(w.stones.length).toBeGreaterThan(12);
+      const up = raised(w, ground);
+      const moved = Array.from({ length: 900 }, (_, k) =>
+        up(offsetBy(at, ((k % 30) - 14.5) * 2, (Math.floor(k / 30) - 14.5) * 2, radius)),
+      );
+      expect(Math.max(...moved)).toBeGreaterThan(0.4);
+      expect(Math.min(...moved)).toBeLessThan(-0.3);
+      expect(up(offsetBy(at, 2 * t.edit.radius, 0, radius))).toBeCloseTo(0, 6);
+    }
+  });
+
   it('opens its first gate toward the oldest road that led there', () => {
     const flat = { radius, height: () => 60, wet: () => false };
     // Each way out of the ruin, as its first two points.

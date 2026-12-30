@@ -6,7 +6,9 @@ import { readFileSync } from 'node:fs';
 import {
   decodeSnapshot,
   marksOf,
+  oldLandOf,
   oldRoadsOf,
+  remainsOn,
   roadHost,
   simulateHistory,
   sitesOf,
@@ -19,6 +21,10 @@ const snapshot = decodeSnapshot(
 const record = simulateHistory(snapshot);
 export const marks: Mark[] = marksOf(record, snapshot);
 export const sites = sitesOf(marks, record.seed, snapshot.source.radius);
+
+/** The small remains near a place (WP-3.12); `standing` tells where a ruin came to stand. */
+export const field = (standing: Parameters<typeof remainsOn>[4]) =>
+  remainsOn(oldLandOf(record, snapshot), record.seed, snapshot.source.radius, sites, standing);
 
 /** The stretches of its old roads (WP-3.8b), as the engine's ways. */
 export const oldRoads = oldRoadsOf(record, marks);

@@ -176,6 +176,7 @@
   type SettleInput
   type SettleLand
   type Site
+  type SiteField
   type SiteGround
   type SiteLook
   type SiteStone

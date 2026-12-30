@@ -1,6 +1,6 @@
 # P-078: Trees of many shapes
 
-Status: open
+Status: in build order
 Date: 2026-12-29
 Origin: Niklas, walking at Othlay and Puradach (2026-12-29): "The trees are so simple that I am thinking I need to up our tree game very soon. … we need more beautiful and varied trees."
 Phase: 2
@@ -39,4 +39,4 @@ Overdraw in dense stands is the largest risk; if one oak already breaks the gate
 
 ## Decision
 
-Open.
+Accepted 2026-12-30, option 2 as recommended (D-1450; Niklas: "Yes, blender script. Sounds great!"). WP-2.248 and WP-2.249; the first oak begins at once.

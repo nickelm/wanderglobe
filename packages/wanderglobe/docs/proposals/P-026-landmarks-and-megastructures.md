@@ -398,3 +398,14 @@ Niklas finds the natural wonders a little silly: too frequent, the pillars all a
 2026-11-30, Niklas, on the first draft: agrees with the proposal and its recommendations. Works tie into the historian and the director. Broken works add mystery: a gap in a bridge, a fallen colossus. Works should work with dioramas, at a grander scale. More kinds: hill figures cut in chalk, stone circles, pyramids, great castles, great walls, terraced gardens, gigantic trees, villas, a dragon's domain. The natural wonders look out of place: too frequent, the pillars all alike. The timing is left to the recommendation, including pushing the work later.
 
 Recorded as D-123 to D-129 in `docs/decision-log.md`. The same day, Niklas approved section 10 and WP-2.38 after WP-2.17 (D-130).
+
+## Added 2026-12-30: points of interest
+
+Niklas, at the sign-off of WP-3.12: "We should maybe think about some of this being used for adding points of interest like a huge castle or fortress later. Not now, but remember that the historian may want this for dungeons and castles and magical domes and mage towers, etc." (D-1481)
+
+The catalog has the castles and fortresses. Dungeons, magical domes and mage towers are new to it; the record's halls, caves and shards are the likely reasons for them. Since this proposal was written, two packages have built machinery such places can use:
+
+- **Named places** (WP-3.8, `Site`): the history names a place, and the world lays it on good ground near there as the player comes near, with earthworks, stones and collision, the same on every visit. It suits works that are few and each have a story.
+- **Places without number** (WP-3.12, `SiteField`): a lattice over the globe draws them near the player from the history's counts. It suits lesser things, such as a hermit's tower or a robbers' den.
+
+Both build from walls, standing stones, boulders and earth, and draw stones only to 2.5 km. A castle also needs a kit of its own, rooms to enter, and the monument layer of section 9 to be seen from afar.

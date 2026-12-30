@@ -192,6 +192,7 @@ import { PlacesPanel } from './placesPanel';
 import type { PlaceFilter } from './placesPanel';
 import { tellHistory } from './worldHistory';
 import { roadHost } from '../history/writer/oldRoads';
+import { remainsOn } from '../history/writer/remains';
 import { sitesOf } from '../history/writer/sites';
 import { MARK_STORE, WorldMarks } from './worldMarks';
 import { historyKey } from '../history/version';
@@ -452,8 +453,13 @@ async function main(): Promise<void> {
     cameraFollow: storedFollow(),
   };
   const urlWeather = query.get('weather') as WeatherPreset | null;
+  // The model's own weather (D-1427); the benchmark keeps one sky, so that its runs compare.
   const weatherPreset: WeatherPreset =
-    urlWeather && WEATHER_PRESETS.includes(urlWeather) ? urlWeather : 'fair';
+    urlWeather && WEATHER_PRESETS.includes(urlWeather)
+      ? urlWeather
+      : query.has('bench')
+        ? 'fair'
+        : 'live';
   const dev = query.has('dev') || import.meta.env.DEV;
 
   // ---- The clock
@@ -530,6 +536,12 @@ async function main(): Promise<void> {
   // also logs what it does ([detail] lines); ?detailWork=n sets the most edit visits per
   // submission (D-564) and ?detailCull=0 walks every spline segment as before WP-2.92a.
   globe.terrain.useDetailKernel = query.get('detail') !== '0';
+  // While the kernel compiles (450.9 s on the G14 on 2026-12-30) its tiles wait under the cover
+  // and the CPU builds none of them; ?detailWait=0 has the CPU build them meanwhile, as before.
+  globe.terrain.detailWaits = query.get('detailWait') !== '0';
+  // The flat walk is the kernel's text since 2026-12-30: the same heights, and on the G14 it
+  // compiled in 27.2 s where the other took 544.5 s. ?detailWgsl=current compiles that one.
+  globe.terrain.detailWgsl = query.get('detailWgsl') === 'current' ? 'current' : 'flat';
   if (query.has('detailWork')) globe.terrain.detailWork = Number(query.get('detailWork'));
   globe.terrain.detailCull = query.get('detailCull') !== '0';
   // D-565's ladder for the crash: ?detailWgsl=flat compiles the edits' flat walk, and
@@ -538,7 +550,6 @@ async function main(): Promise<void> {
   // it is doing ([detail] lines), so the last line before a crash names the step.
   if (query.get('detail') === '1') {
     const { probes, unknown } = parseDetailProbes(query.get('detailProbe'));
-    globe.terrain.detailWgsl = query.get('detailWgsl') === 'flat' ? 'flat' : 'current';
     globe.terrain.detailProbes = probes;
     globe.terrain.detailLog = (line) => console.info(`[detail] ${line}`);
     console.info(
@@ -1767,10 +1778,15 @@ async function main(): Promise<void> {
       if (history)
         void marks
           .of(w, () => shown?.key !== w.key)
-          .then(({ marks: found, roads }) => {
+          .then(({ marks: found, roads, land }) => {
             if (shown?.key !== w.key) return;
             const told = String(params.seed);
-            globe.sites.setSites(sitesOf(found, told, params.radius));
+            const sites = sitesOf(found, told, params.radius);
+            globe.sites.setSites(sites);
+            // The farms and shrines of the past, only near the player (WP-3.12).
+            globe.sites.setField(
+              remainsOn(land, told, params.radius, sites, (key) => globe.sites.answer(key)),
+            );
             // The roads nobody keeps up, from ruin to ruin and to the towns of today (WP-3.8b).
             return engine.setOldWays(
               w,

@@ -388,7 +388,7 @@ export function passingObjectsNear(
     .normalize()
     .scale(planetRadius + ground);
   scene.groundCover.forEachItemNear(point, reach, (id, kind, base, height) => {
-    const counts = !PASS_EXCLUDED.has(kind) && height >= PASS_MIN_HEIGHT;
+    const counts = !PASS_EXCLUDED.has(kind as CoverKind) && height >= PASS_MIN_HEIGHT;
     out.push({ id, kind, at: base.clone(), counts });
   });
   scene.forest.forEachTreeNear(point, reach, (id, key, foot) => {

@@ -41,6 +41,7 @@ import type { Dwelling, Land, Site } from './land';
 import type { Stratum } from './below';
 import { DWELLS, UnderLand } from './under';
 import { WorkedLand } from './workedLand';
+import type { TownLife } from './towns';
 import type { Monument, Road } from './works';
 
 export const YEARS = 3000;
@@ -175,6 +176,8 @@ export interface LiveSettlement {
   dug: number;
   /** Why its ground was given up for good; '' while people may come back to it. */
   spent: string;
+  /** What has been told of it, and what is to come: `towns.ts`. */
+  life: TownLife;
 }
 
 export interface LiveCulture {
@@ -302,6 +305,9 @@ export class Sim {
   readonly cultures: LiveCulture[] = [];
   readonly faiths: LiveFaith[] = [];
   readonly settlements: LiveSettlement[] = [];
+  /** Where each settlement is, xyz after xyz, and the year something is due to be told of it: read for all of them every year. */
+  readonly spots: number[] = [];
+  readonly wakes: number[] = [];
   readonly realms: LiveRealm[] = [];
   readonly dynasties: Dynasty[] = [];
   readonly persons: LivePerson[] = [];
@@ -365,6 +371,8 @@ export class Sim {
   /** What people under the ground live on beside the fields: `under.ts`. */
   readonly under: UnderLand;
   readonly blows: Blow[][];
+  /** Blows since the towns were last asked what they were like from below. */
+  readonly heard: { region: number; event: number; how: string }[] = [];
   /** Settlements that stand, and those that fell, by region. */
   readonly standing: number[][];
   readonly ruined: number[][];
@@ -467,6 +475,7 @@ export class Sim {
     const list = this.blows[region];
     list.push({ event, year: this.year, how, force, ...(dwelling ? { dwelling } : {}) });
     if (list.length > 6) list.shift();
+    this.heard.push({ region, event, how });
   }
 
   /** The blows of a region that struck those who live in one way there. */

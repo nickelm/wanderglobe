@@ -2,6 +2,7 @@
  * Realms: how chiefs come to rule, how realms grow over empty land, crown themselves, pass from
  * parent to child, trade, marry and swear to each other, and how they tire, split and fall.
  */
+import { joinedWords, nobodyWords, rememberedWords, tradeWords } from './wording';
 import type { NameId } from '../../naming/types';
 import { countBelow, lordGone } from './below';
 import { clamp, clamp01, ramp } from '../maths';
@@ -357,7 +358,8 @@ export function succeed(sim: Sim, live: LiveRealm, slain: HistoryEvent | null): 
     die(sim, old, e.id, end.how);
     e.effects.push({ what: 'died', ref: `person/${old}` });
   };
-  const ended = `${gone} died ${end.how === 'of age' ? '' : `${end.how} `}at ${age}`;
+  const known = slain ? '' : rememberedWords(sim, was, years, age);
+  const ended = `${gone}${known} died ${end.how === 'of age' ? '' : `${end.how} `}at ${age}`;
   const died = slain ? '' : `${ended}, and `;
 
   if (!hereditary(rec.government)) {
@@ -829,11 +831,11 @@ export function spreadRealms(sim: Sim): void {
     if (taken.length === 0) continue;
     const at = taken[0];
     const more = taken.length > 1 ? ` and ${counted(taken.length - 1, 'more district')}` : '';
-    sim.emit('realm-joins', at, `${sim.place(at)}${more} came under {realm/${live.id}}`, {
+    sim.emit('realm-joins', at, joinedWords(sim, `${sim.place(at)}${more}`, `{realm/${live.id}}`), {
       who: [['realm', `realm/${live.id}`]],
       because: [
         { event: live.rec.bornEvent, how: `{realm/${live.id}} had grown up beside it` },
-        { fact: 'nobody else ruled there' },
+        { fact: nobodyWords(sim) },
       ],
       effects: [
         { what: 'gained', ref: `realm/${live.id}`, amount: taken.length, text: 'districts' },
@@ -1557,7 +1559,7 @@ function trade(sim: Sim, a: LiveRealm, b: LiveRealm, rel: Relation, u: number): 
   const e = sim.emit(
     'trade',
     a.capitalRegion,
-    `{realm/${a.id}} and {realm/${b.id}} opened their markets to each other: ${gives} for ${takes}`,
+    tradeWords(sim, { a: `{realm/${a.id}}`, b: `{realm/${b.id}}`, gives, takes }),
     {
       who: [
         ['party', `realm/${a.id}`],

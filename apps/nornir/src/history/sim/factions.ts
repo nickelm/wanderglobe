@@ -19,6 +19,10 @@ export const FACTION_TUNING = {
   most: 0.385,
   /** The least part of a realm that hangs together, a little within what is asked (0.8). */
   whole: 0.84,
+  /** What is asked, of a realm's wholeness and of the share of its own peoples in it. */
+  asked: 0.8,
+  /** How many of its peoples' other lands a realm may grow from, where its largest is shut in. */
+  hearts: 3,
   /** The size of the parts in which those beyond a wide water come to a realm short of people. */
   landing: 0.01,
   /** How many others may live on the strip that joins a realm's own to it, against those. */
@@ -72,8 +76,43 @@ export function formFactions(sim: Sim, taught: readonly School[]): Faction[] {
   let total = 0;
   for (const live of sim.living) total += live.people;
   if (sim.shards.length === 0 || !(total > 0)) return [];
+  return name(sim, sides(sim, total), total, taught);
+}
+
+/** The sides, and how near each realm comes to what is asked of it: 1 where it hangs together and is of its own peoples. */
+interface Sides {
+  blocs: Bloc[];
+  fits: Map<Base, number>;
+}
+
+/**
+ * The sides of the present. A realm grows from the largest land of its peoples; where others shut
+ * that in, so that it could grow only by scattered islands, from the next largest that does better.
+ */
+function sides(sim: Sim, total: number): Bloc[] {
   const T = FACTION_TUNING;
   const ways = closeWays(sim);
+  const worst = (x: Sides): number => Math.min(...x.fits.values());
+  let best = grow(sim, ways, total, {});
+  const from: Partial<Record<Base, number>> = {};
+  for (const base of BASES) {
+    if ((best.fits.get(base) ?? 1) >= 1) continue;
+    for (let k = 1; k <= T.hearts && worst(best) < 1; k++) {
+      const other = grow(sim, ways, total, { ...from, [base]: k });
+      if (worst(other) > worst(best)) [best, from[base]] = [other, k];
+    }
+  }
+  return best.blocs;
+}
+
+/** The sides grown from each realm's largest heartland, or from the one so many below it. */
+function grow(
+  sim: Sim,
+  ways: ReturnType<typeof closeWays>,
+  total: number,
+  from: Partial<Record<Base, number>>,
+): Sides {
+  const T = FACTION_TUNING;
   const units = sim.living.flatMap((live) => parts(sim, ways, live.id, total));
 
   // Which units touch: by land, or over a narrow strait.
@@ -111,7 +150,8 @@ export function formFactions(sim: Sim, taught: readonly School[]): Faction[] {
   };
   const free = new Set(units);
   const realms = BASES.map((base): Bloc => {
-    const [heart = []] = pieces(units.filter((u) => home(u) === base));
+    const all = pieces(units.filter((u) => home(u) === base));
+    const heart = all[Math.min(from[base] ?? 0, all.length - 1)] ?? [];
     heart.forEach((u) => free.delete(u));
     return { base, units: heart, people: sizeOf(heart) };
   }).filter((b) => b.units.length > 0);
@@ -243,7 +283,12 @@ export function formFactions(sim: Sim, taught: readonly School[]): Faction[] {
     neutral = rest;
   }
   neutral.sort((a, b) => b.people - a.people);
-  return name(sim, [...realms, ...neutral], total, taught);
+  const fits = realms.map((b): [Base, number] => {
+    const holds = sizeOf(pieces(b.units)[0]) / b.people;
+    const own = b.units.reduce((sum, u) => sum + u.of[b.base!], 0) / b.people;
+    return [b.base!, Math.min(1, holds / T.asked, own / T.asked, b.people / (T.least * total))];
+  });
+  return { blocs: [...realms, ...neutral], fits: new Map(fits) };
 }
 
 /**

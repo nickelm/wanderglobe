@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { PLANET_RADIUS } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
+import { buildModel } from '../src/render/common/models/builder';
+import { modelSpec } from '../src/render/common/models/library';
 import { siteGround, siteTiles, SITE } from '../src/world/sites/site';
 import type { SiteStone } from '../src/world/sites/site';
 import { placeStone, SITE_FOOT, stoneSolids } from '../src/world/sites/stones';
@@ -53,12 +55,79 @@ describe("a site's stones (P-079)", () => {
   it('are solids of what the host calls them', () => {
     const got: Solid[] = [];
     stoneSolids(
-      [stone(), stone({ dir: [0, 1e-4, 1], what: 'gatepost' })],
+      [stone(), stone({ dir: [0, 1e-4, 1], shape: 'standing', what: 'gatepost' })],
       () => 100,
       R,
       (s) => got.push(s),
     );
-    expect(got.map((s) => s.what)).toEqual(['wall', 'gatepost']);
+    expect([...new Set(got.map((s) => s.what))]).toEqual(['wall', 'gatepost']);
+  });
+
+  it('stop a body only as high as the wall is drawn there, and let sight pass over it', () => {
+    for (const shape of ['wall', 'gable'] as const)
+      for (const heading of [0, 0.7, 2.4]) {
+        const wall = stone({ size: [8, 1, 3], shape, heading });
+        const got: Solid[] = [];
+        stoneSolids([wall], () => 100, R, (s) => got.push(s)); // prettier-ignore
+        const part = placeStone(wall, 100, R);
+        const { position } = buildModel(modelSpec(part.model));
+        const tops: number[] = [];
+        for (let k = 0; k < 16; k++) {
+          // The highest corner of the drawn boxes over this place, which are flat on top.
+          const x = -0.463 + (0.921 * k) / 15;
+          let drawn = -Infinity;
+          for (let i = 0; i < position.length; i += 9) {
+            const c = [0, 3, 6].map((q) => position.subarray(i + q, i + q + 3));
+            const [xs, ys, zs] = [0, 1, 2].map((q) => c.map((v) => v[q]!));
+            if (Math.max(...ys!) - Math.min(...ys!) > 1e-4) continue;
+            if (Math.min(...xs!) > x || Math.max(...xs!) < x) continue;
+            if (Math.min(...zs!) > 0.5 || Math.max(...zs!) < 0.5) continue;
+            drawn = Math.max(drawn, ys![0]!);
+          }
+          const at = part.at.clone().addScaled(part.x, x).addScaled(part.z, 0.5).normalize();
+          const stops = got.filter((b) => {
+            const d = at.clone().sub(b.at);
+            return (
+              Math.abs(d.dot(b.ax)) * R <= b.halfLength &&
+              Math.abs(d.dot(b.side)) * R <= b.halfWidth
+            );
+          });
+          const top = Math.max(...stops.map((b) => b.top)) - 100;
+          expect(Math.abs(top - 3 * (1 + drawn * (1 + SITE_FOOT)))).toBeLessThan(0.02);
+          tops.push(top);
+        }
+        // From its full height down to what a jump of 1.5 m clears.
+        expect(Math.max(...tops)).toBeGreaterThan(2.9);
+        expect(Math.min(...tops)).toBeLessThan(1.5);
+      }
+  });
+
+  it("stop a body at a tower's two walls and let it into the corner between them", () => {
+    const got: Solid[] = [];
+    const tower = stone({ size: [8, 6, 12], shape: 'tower', what: 'tower' });
+    stoneSolids([tower], () => 100, R, (s) => got.push(s)); // prettier-ignore
+    const inside = (x: number, y: number): boolean =>
+      got.some((b) => {
+        const d = new Vec3d(x / R, y / R, 1).sub(b.at);
+        return (
+          Math.abs(d.dot(b.ax)) * R < b.halfLength + 0.1 &&
+          Math.abs(d.dot(b.side)) * R < b.halfWidth + 0.1
+        );
+      });
+    // Its drawn walls to a hand's breadth, each corner of them above the ground, and the empty quarter beside them.
+    const { model, at, x, y, z } = placeStone(tower, 100, R);
+    const { position } = buildModel(modelSpec(model));
+    let walls = 0;
+    for (let i = 0; i < position.length; i += 3) {
+      const [a, b, c] = position.subarray(i, i + 3);
+      if (b! < -0.6 || c! < 0.02 || Math.abs(a!) > 0.49) continue;
+      const p = local(at.clone().addScaled(x, a!).addScaled(y, b!).addScaled(z, c!)); // prettier-ignore
+      walls++;
+      expect(inside(p[0]!, p[1]!), `${a} ${b} ${c}`).toBe(true);
+    }
+    expect(walls).toBeGreaterThan(20);
+    const open = local(at.clone().addScaled(x, 0.25).addScaled(z, 0.7));
+    expect(inside(open[0]!, open[1]!)).toBe(false);
   });
 });
 

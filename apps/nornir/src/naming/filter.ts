@@ -202,6 +202,19 @@ function exclusions(palette: PaletteId): ReadonlySet<string> {
 
 /** Why one lower-case word may not stand in a name, or null. */
 export function wordRefusal(word: string, palette?: PaletteId): Refusal | null {
+  // The same roots and compounds are drawn again and again: a history asks some half a million times.
+  let known = asked.get(palette);
+  if (!known) asked.set(palette, (known = new Map()));
+  let why = known.get(word);
+  if (why === undefined) {
+    if (known.size > 100_000) known.clear();
+    known.set(word, (why = refuseWord(word, palette)));
+  }
+  return why;
+}
+const asked = new Map<PaletteId | undefined, Map<string, Refusal | null>>();
+
+function refuseWord(word: string, palette?: PaletteId): Refusal | null {
   const soft = softFold(word);
   const full = fold(word);
   const listed = whole.get(full);
@@ -222,9 +235,15 @@ export function wordRefusal(word: string, palette?: PaletteId): Refusal | null {
 
 /** Why a morpheme may not be used, or null: the offensive ones, whole or near. */
 export function morphemeRefusal(morpheme: string): Refusal | null {
-  const f = fold(morpheme);
-  return uglyMorphemes.has(f) || shortStem(morpheme) ? 'offensive' : nearOffensive.near(morpheme);
+  let why = askedParts.get(morpheme);
+  if (why === undefined) {
+    if (askedParts.size > 100_000) askedParts.clear();
+    const ugly = uglyMorphemes.has(fold(morpheme)) || shortStem(morpheme);
+    askedParts.set(morpheme, (why = ugly ? 'offensive' : nearOffensive.near(morpheme)));
+  }
+  return why;
 }
+const askedParts = new Map<string, Refusal | null>();
 
 /** Why a root may not enter a language: it must do both as a morpheme and alone. */
 export function rootRefusal(root: string, palette: PaletteId): Refusal | null {

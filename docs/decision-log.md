@@ -8891,6 +8891,12 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 
 **Decided** 2026-12-30 (Niklas: "Trees and forest floor first. The rolling hills was a spur of the moment thing. If we can retain some of the fine detail even for settlements, then that might help."). The forest floor (WP-2.231) and the trees (WP-2.248, WP-2.249) come first; how the trees are made is still P-078's open question. WP-2.245 waits and becomes smaller: the fields and the edge of a settlement keep more of the fine relief that the land has anyway. The swells of 80 to 400 m are built only if that falls short.
 
+### D-1450 · 2026-12-30 · holds · Trees are grown offline by a script in Blender
+
+**Question** (P-078, WP-2.248, WP-2.249). How do trees get many shapes: more specs by hand, trees grown offline in headless Blender, or free packs? **Recommendation.** Grown offline: a script gives a trunk with a root flare, limbs that fork by the kind's habit and leaf clusters as cards, in several shapes and ages per kind; one oak first, judged beside today's in the same light before any other is made.
+
+**Decided** 2026-12-30 (Niklas: "Yes, blender script. Sounds great!"). Holds as recommended, with P-078's gates. The trees' kit is an exception to Rule 11 of `CLAUDE.md`, as the settlements' kit is (D-1170); the rule names it when the kit reaches the engine.
+
 ### D-1457 · 2026-12-29 · holds · A starting village has at most 300 people
 
 **Decision** (Niklas, 2026-12-29). After walking through Puradach, with 931 people, he found it "nice for a big town. Probably want a smaller village as a starter village though." The candidates now have 80 to 300 people; the limit was 1,500. Only the choice of villages changes, and nothing else in the history. He also asks whether every starting village should have a smithy; the settlement generator places buildings, so that is for the settlements' track.
@@ -8954,6 +8960,82 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 ### D-1477 · 2026-12-30 · holds · A richer history comes before the finds
 
 **Decision** (on Niklas's "Let's make the history rich", 2026-12-30). Of seed 1983's 4,896 settlements 3,081 have two events or fewer in some 2,100 years, so a timeline of them would stay empty however much a player digs. WP-3.17 gives towns lives, sends things traveling and lengthens the trails of causes. It is built together with WP-3.13's burned towns: both change every history, and the worlds then change once.
+
+### D-1478 · 2026-12-30 · holds · Small remains are a lattice drawn near the player, not a list
+
+**Decision** (WP-3.12, P-080). Seed 1983 has about 1.2 million small remains, too many to name in the record or to keep. The history's counts of people become a small table by district (who lived there, from when to when, how many remains to a square kilometer; 130 KB), and a lattice of 800 m cells over the globe draws the places from it and the seed. The world view asks only for those within 2.2 km of the eye. A place is the same on every visit; it has a district, a people and a year, but no name and no event of its own.
+
+### D-1479 · 2026-12-30 · holds · One remain every kilometer and a half in old farmland
+
+**Decision** (WP-3.12, within P-080's approved 1 to 2 km). The number grows with the person-centuries a square kilometer has seen: none under 3, and it levels off at 1.4 to the square kilometer. A walk of 5 km through districts farmed for a thousand years comes within 300 m of 3.4 remains on average, and 84% of such walks pass two or more. The rest lie mostly in thinly peopled land, which the history's counts say left little.
+
+### D-1480 · 2026-12-30 · holds · Fifteen kinds: six for all, three to each base
+
+**Decision** (WP-3.12, P-080). Everybody left farm footings, wells, sheepfolds, wayside shrines, lone gables and burned halls. The English left field walls, watchtowers and forts, the Norse longhouse footings, stone ships and rune stones, the Celts ring forts, stone circles and passage graves. What stands tall (gables, towers, burned halls) is rare after a thousand years, and stones and banks last. Only forts, ring forts and passage graves move earth.
+
+### D-1481 · 2026-12-30 · open · The historian may place castles, dungeons, magical domes and mage towers
+
+**Question** (Niklas, 2026-12-30: "Not now, but remember that the historian may want this for dungeons and castles and magical domes and mage towers, etc."). Which large points of interest does the history ask for, and when? Today it lays ruins, mounds and small remains only. P-026 plans castles and fortresses as works of the record; its note of 2026-12-30 adds the other three and says which parts of WP-3.8 and WP-3.12 they can use. Recommendation: take it up as one package after levels 1 to 50 lie over the homelands, since those decide where a dungeon or a castle of a given level belongs.
+
+### D-1482 · 2026-12-30 · holds · A town has a life, told in tales that follow from one another
+
+**Decision** (WP-3.17, P-082). Every settlement wakes now and then to something worth telling: 25 to 90 years after it was founded, and then at gaps that grow threefold up to 900 years. It tells one of 120 tales whose terms it meets (its river, its trade, its neighbor, its faith, a blow the district took), and many tales ask for an earlier one, so a mill dam raises the stream and the stream takes the lowest houses. An end that nature or neglect brings has a sign and then a stand against it, up to 45 years before, and a place that could not be given up after all lives on. A tale told somewhere is less likely elsewhere for about 30 years, and its last sentence is not used twice in a row.
+
+**Rationale.** The done-when asks for the median town, not for the capital. Tales that ask for earlier tales give a trail of causes that a player can follow backward, which a longer list of single events would not.
+
+### D-1487 · 2026-12-30 · holds · Treasures travel, and the world wonders about some of them
+
+**Decision** (WP-3.17). A world has up to 95 treasures (crowns, bells, books, swords, cups, horns, cloaks, harps, lamps, chairs), each made by somebody for a reason, then given, stolen, carried off by whoever takes the town, hidden, lost and now and then found. The record knows each one's place in every year, and a realm may go to war for one it lost. Questions arise from five things (a treasure lost, an heir never seen again, a town found empty, a ruler's death, a copy said to be the original). Each riddle has its answer in the record from the day it arises and one to three clues, told later in towns that have to do with it. A quarter are solved by the world itself; the rest wait for the player (WP-3.15).
+
+### D-1488 · 2026-12-30 · holds · A people has customs, which its towns' tales follow
+
+**Decision** (WP-3.17). A people raises one kind of monument, fears one thing, does one thing against it and keeps one feast. The land it began in or its forebears gave it each. A people that parts from another keeps all but one of its parent's customs, so kinship can be read from them.
+
+### D-1489 · 2026-12-30 · holds · Armies burn villages, more where war has not been
+
+**Decision** (WP-3.13, D-1466). An army that wins a battle or walks into a district unopposed may burn a village or a small town of it, never the seat, a hall or the last of its kind there. An army always does so in country that war has not touched. Where the land lies waste already the chance falls to 0.4, since there is less left to burn, and each village burned in a war makes the next less likely, since the others are warned. Seven in eight are not built again.
+
+**Rationale.** With one chance for all, the most peaceful of the 25 worlds had 14% of its ruins from war, under the sixth that P-080 asks for, and the bloodiest had 45%. A higher chance for all would have raised both. With the falling chance the most peaceful has 21% and the bloodiest still 45%.
+
+### D-1490 · 2026-12-30 · holds · Villas belong to empires and end with them
+
+**Decision** (WP-3.13, P-080). An empire builds three to six country houses within 42 km of its capital, each by a named person with a trade, and each at least 3 km from a town. It is left when the empire falls, or before that when an army comes through. On the ground it is a walled yard with a gate, a range of five rooms on a platform with the hall's gable in the middle, a wing, and a sunken bath. No road of its own leads to it.
+
+### D-1491 · 2026-12-30 · holds · What a town's temple and guild hall were tall enough for
+
+**Decision** (WP-3.13; Niklas, 2026-12-30: "church or guild hall runs could be very tall"). The record gives the ruin of a town of 400 people a temple 10 m high, rising with the logarithm of its people to 30 m at 10,000, and one of 1,000 people a guild hall of seven tenths of that. The best masonry a town had outlasts the rest: a gable keeps nine tenths of its height for the first centuries and half of it when all else is buried. Most temples of large towns keep the corner of a tower as well.
+
+### D-1492 · 2026-12-30 · holds · A realm grows from another heartland where its largest is shut in
+
+**Decision** (WP-3.17; it extends D-1411 and D-1419). A realm of the present grows from the largest land of its peoples. Where the other realms shut that land in, so that it could reach its share only by scattered islands, the realms are drawn again from its second, third or fourth land, and the drawing in which the worst realm does best is kept. World 20 needed it: its Celtic realm hung together by 59%, and by more than 80% from its second land. A drawing is judged by how much of a realm hangs together, by the share of its own peoples in it, and by its size. A world whose realms already meet the terms is not touched.
+
+World 25 stays short: 73.5% of its Norse realm speak a Norse language, against the 80% asked, in the best of its four drawings. That is the size of the one miss WP-3.11 was signed off with.
+
+### D-1425 · 2026-12-30 · holds · A fallen giant tears a gap, and hollows with ferns stay rare
+
+**Question** (WP-2.231a). Do trees give way under a fallen giant, which today lies only where the trees leave room, so that most giants lie in glades? And are hollows with ferns made more common by shaping the ground? **Recommendation.** Trees give way, together with the new trees (WP-2.248); hollows stay as nature gives them, since shaping ground moves `GENERATOR_VERSION`.
+
+**Decided** 2026-12-30 (Niklas: "I agree with your recommendations"). Holds as recommended. A tree whose trunk would stand in a giant is left out, of the picture and of the obstacles; no other tree moves.
+
+### D-1426 · 2026-12-30 · holds · Dappled light moves on the floor of leafy woods, if it is cheap
+
+**Question** (WP-2.231a; Niklas, 2026-12-30: "Dappled light moving would be nice if not too expensive in lefty forests."). How do sunlit spots come to lie and move on a forest's floor? **Decided** on his wish. Patches of sun lie on the floor, the trunks and whatever stands on them, where broad leaves let the light through, and move with the wind. They are WP-2.232a, after the trees, since the new crowns already cast shadows with holes in them. The gate is 0.3 ms on the G14, and the layer switches off (D-814).
+
+### D-1451 · 2026-12-30 · holds · Grown trees are cards everywhere, and carry on as impostors
+
+**Question** (WP-2.248a, its open questions 1, 2 and 4 to 6). How does a grown tree go from the eye to the horizon? **Recommendation.** Cards over the whole crown, with the tiles sorted near to far, and soft masses inside the middle form only if the G14's gate fails; the near form gives way to the middle one by a dither over 36 to 44 m; impostors are baked on the GPU at load from the middle form at rest, into the frames of today's impostors; the leaf atlas is painted in the forest kit's worker; the crown's sway stays off in stands that mix grown and older trees.
+
+**Decided** 2026-12-30 (Niklas: "The oaks look great. Please proceed with the other trees. … I agree with your recommendations. Please proceed and merge to main." and "Remember that we will have to use imposters for trees that are far away."). Holds as recommended.
+
+### D-1452 · 2026-12-30 · holds · The other trees are grown at once, and the G14 decides when they are the default
+
+**Question** (WP-2.248a, its open question 3; D-1450 asked for the oak's cost on the G14 before a second kind is made). In what order do the other trees come? **Recommendation.** The oak's other three ages, then birch, then fir and pine. **Decided** 2026-12-30 (Niklas: "The oaks look great. Please proceed with the other trees. … I agree with your recommendations. Please proceed and merge to main."). In that order, without waiting for the measurement. Until the G14 has shown at most 1 ms more in a dense forest, the grown trees stand behind a switch, `?trees=grown`.
+
+### D-1427 · 2026-12-30 · holds · The game starts with the world's own weather
+
+**Question.** The game opened with one fixed kind of weather, `fair`, whatever the climate and the season, though the weather model runs all the while and can be chosen as `live`. Which should a new game have? **Recommendation.** `live`: the pillar of a living world asks for weather that changes, and the choice of a fixed kind stays on the start screen, in the debug panel and in `?weather=`.
+
+**Decided** 2026-12-30 (Niklas: "Live weather by default"). Holds as recommended. A saved game keeps the weather it was saved with, and the benchmark in the browser keeps `fair`, so that its runs compare.
 
 ### D-1483 · 2026-12-30 · open · A main window with tabs, whose signs go to the bars
 

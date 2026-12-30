@@ -1,6 +1,6 @@
 # P-081: Shade between houses
 
-Status: in build order (WP-2.258)
+Status: done (WP-2.258)
 Date: 2026-12-30
 Origin: Niklas, 2026-12-30: "Maybe ambient occlusion is needed for all cities so houses look less brightly lit uniformly."
 Phase: 2

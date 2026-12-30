@@ -9,6 +9,8 @@ import { defineProfile } from './profile';
 export const DEVICE_PROFILE = defineProfile(GROUND_PROFILE, 'device', {
   budgets: {
     tileMemoryMiB: 240,
+    // The passes read the depth a dozen times a pixel.
+    occlusionRange: 0,
     memory: {
       // Multisampled frame targets take about 56 bytes a pixel: a 402 x 874 screen at 3 asks for
       // 177 MB, at 1.5 for 44 MB.
@@ -34,5 +36,9 @@ export const DEVICE_PROFILE = defineProfile(GROUND_PROFILE, 'device', {
       // The browser ends a page that compiles many pipelines at once.
       pipelinesBeside: false,
     },
+  },
+  layers: {
+    // Three quarters of the range, simpler ferns sooner, half the building (WP-2.231a).
+    forestFloor: { range: [0, 240], share: 0.5, bands: { simple: 12 } },
   },
 });
