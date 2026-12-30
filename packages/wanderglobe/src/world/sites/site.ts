@@ -81,11 +81,26 @@ export interface Site {
   /** Where it is looked for, a unit direction, and how far from there the host reads the ground (m). */
   at: readonly [number, number, number];
   reach: number;
+  /** From how far its stones are drawn (m), where that is not the world view's own distance. */
+  seen?: number;
+  /** Sites by key that are laid, or refused, before this one, which may then ask where they stand. */
+  after?: readonly string[];
   /**
    * Lays it, or says in words why nothing is laid. In steps: the world view goes on with them as
    * its frames have time.
    */
   lay(ground: SiteGround): Generator<void, LaidSite | string>;
+}
+
+/**
+ * Sites without number, such as the farms of three thousand years: the world view asks only for
+ * those near the eye, and forgets them once it is far away.
+ */
+export interface SiteField {
+  /** How near the eye they are asked for and laid (m). */
+  range: number;
+  /** Those within `range` m of a place, each the same wherever it is asked from. */
+  near(at: Readonly<Vec3d>, range: number): readonly Site[];
 }
 
 /** The settlements a site keeps clear of. */

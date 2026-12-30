@@ -21,7 +21,15 @@ export type { StageTiming, World } from './pipeline';
 export type { TimingPhase } from './timingReport';
 export type { GlobalWorld } from './globalPipeline';
 /** What a host puts on the world by its own rules, near the eye (`WorldScene.sites`, P-079). */
-export type { LaidSite, Site, SiteGround, SiteLook, SiteStone, SiteTown } from './sites/site';
+export type {
+  LaidSite,
+  Site,
+  SiteGround,
+  SiteField,
+  SiteLook,
+  SiteStone,
+  SiteTown,
+} from './sites/site';
 /** Roads nobody keeps up, by the places they led through (`Engine.setOldWays`, WP-3.8b). */
 export type { EndAt, OldWay, OldWayPiece } from './networks/oldWays';
 export { GameStore, GENERATOR_VERSION, WorldStore, worldKey } from './worldStore';

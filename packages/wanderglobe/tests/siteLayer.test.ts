@@ -87,4 +87,46 @@ describe("the layer of a host's sites", () => {
     expect(order).toEqual(['a', 'b']);
     expect(sites.stats).toMatchObject({ sites: 2, laid: 2 });
   });
+
+  it("asks a host's field near the eye only, once each, and forgets what is far behind", () => {
+    const { sites, frames } = layer();
+    const all = [0, 1500, 3000, 9000].map((x) => site(`f${x}`, x));
+    let asked = 0;
+    sites.setSites([site('a', 5000)]);
+    sites.setField({
+      range: 2000,
+      near: (d, range) => {
+        asked++;
+        return all.filter((s) => new Vec3d(...s.at).distanceTo(d) * R < range);
+      },
+    });
+    frames(45);
+    expect(order).toEqual(['f0', 'f1500', 'a']);
+    expect(asked).toBeLessThan(5);
+    expect(sites.stats.sites).toBe(3);
+    // Past the third, and out of the first one's sight.
+    eye.set(at(4500, 0).scale(R + 2).x, at(4500, 0).scale(R + 2).y, at(4500, 0).scale(R + 2).z);
+    frames(45);
+    expect(sites.answer('f0')).toBeNull();
+    expect(sites.answer('f1500')).not.toBeNull();
+    expect(sites.answer('a')).not.toBeNull();
+    // Back again in one jump: it looks round in the same frame, and all is laid anew, the same.
+    eye.set(at(0, 0).scale(R + 2).x, at(0, 0).scale(R + 2).y, at(0, 0).scale(R + 2).z);
+    frames(1);
+    expect(sites.stats.pending).toBeGreaterThan(0);
+    frames(45);
+    expect(order).toEqual(['f0', 'f1500', 'a', 'f3000', 'f0']);
+    expect(sites.answer('f3000')).not.toBeNull();
+    sites.setField(null);
+    expect(sites.stats.sites).toBe(1);
+  });
+
+  it('lays first what a site must know the place of', () => {
+    const { sites, frames } = layer();
+    sites.setSites([site('ruin', 3000), site('other', 2000)]);
+    const farm = { ...site('farm', 500), after: ['ruin', 'nobody'] };
+    sites.setField({ range: 2000, near: () => [farm] });
+    frames(30);
+    expect(order).toEqual(['ruin', 'farm', 'other']);
+  });
 });

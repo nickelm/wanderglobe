@@ -6,7 +6,8 @@
  *   GIVEN=<file> ALIGNMENTS=<record> SITES=<module> npx vitest run --config vitest.tools.config.ts tools/sites.preview.ts
  *
  * SITES is a module that exports `sites` (`Site[]`). Env: SEED (1983), KEYS (sites by key), or LIMIT (24) of
- * them evenly out of the list, PART=k/n a share of those. Writes `tools/out/sites-<seed>.json`, and
+ * them evenly out of the list, PART=k/n a share of those, or AT=lat,lon;… (degrees) with RANGE (50 m)
+ * the sites of the module's `field` near those places, after the ruins they keep clear of. Writes `tools/out/sites-<seed>.json`, and
  * with SHOTS=<file> two views of each for the render preview (`BIOME_SHOTS=`): from outside, and
  * from 8 m before its tallest wall.
  */
@@ -19,7 +20,7 @@ import { Vec3d } from '../src/core/vec3d';
 import type { Alignments } from '../src/world/networks/alignments';
 import type { LaidSite } from '../src/world/sites/site';
 import { siteLayerOf } from './hostOldWays';
-import { readSites } from './hostSites';
+import { readField, readSites } from './hostSites';
 import { walkabilityWorld } from './walkabilityWorld';
 
 const env = process.env;
@@ -54,15 +55,28 @@ it('lays the sites', async () => {
   const limit = Number(env.LIMIT ?? 24);
   const [part, parts] = (env.PART ?? '1/1').split('/').map(Number) as [number, number];
   const step = Math.max(1, sites.length / limit);
+  const first = new Map<string, LaidSite | string>();
+  const field = env.AT ? await readField(env.SITES!, (key) => first.get(key) ?? null) : null;
+  const passing = (env.AT ?? '').split(';').flatMap((at) => {
+    const [lat, lon] = at.split(',').map((x) => Number(x) * DEG) as [number, number];
+    const d = new Vec3d(
+      Math.cos(lat) * Math.sin(lon),
+      Math.sin(lat),
+      Math.cos(lat) * Math.cos(lon),
+    );
+    return field?.near(d, Number(env.RANGE ?? 50)) ?? [];
+  });
+  const before = new Set(passing.flatMap((x) => x.after ?? []));
   const chosen = (
-    keys
-      ? sites.filter((x) => keys.includes(x.key))
-      : sites.filter((_, i) => Math.floor(i / step) !== Math.floor((i - 1) / step))
+    field
+      ? [...sites.filter((x) => before.has(x.key)), ...new Set(passing)]
+      : keys
+        ? sites.filter((x) => keys.includes(x.key))
+        : sites.filter((_, i) => Math.floor(i / step) !== Math.floor((i - 1) / step))
   ).filter((_, i) => i % parts === part - 1);
 
   const rows = [];
   const shots: object[] = [];
-  const first = new Map<string, LaidSite | string>();
   for (const site of chosen) {
     const { got, ms, steps, worst } = await lay(site);
     first.set(site.key, got);

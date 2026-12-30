@@ -1,5 +1,6 @@
 /**
- * The history's ruins and mounds in the open world (P-079), and the roads nobody keeps up: kept in the
+ * The history's ruins and mounds in the open world (P-079), the roads nobody keeps up, and the land
+ * whose farms it only counted (P-080): kept in the
  * world database beside the world, and handed to the world view, which lays them when the player comes
  * near.
  *
@@ -9,18 +10,20 @@
 import { GameStore } from '@nickelm/wanderglobe/world';
 import type { GameStoreSpec, OpenedWorld } from '@nickelm/wanderglobe/world';
 import type { Mark } from '../history/writer/marks';
+import type { OldLand } from '../history/writer/oldLand';
 import type { OldRoad } from '../history/writer/oldRoads';
 import { tellHistory } from './worldHistory';
 
 /** The marks' object store in the world database. */
 export const MARK_STORE: GameStoreSpec = { name: 'marks', keyPath: 'key' };
 /** Bump when a mark's shape or what the history leaves on the same land changes: older ones are told anew. */
-export const MARK_FORMAT = 3;
+export const MARK_FORMAT = 4;
 
 /** What the history left on the land for the world view to lay. */
 export interface Remains {
   marks: Mark[];
   roads: OldRoad[];
+  land: OldLand;
 }
 
 interface StoredMarks extends Remains {
@@ -37,8 +40,8 @@ export class WorldMarks {
   }
 
   /** Keeps what the history left on a new world. */
-  async keep(key: string, { marks, roads }: Remains): Promise<void> {
-    await this.store.put({ key, format: MARK_FORMAT, marks, roads });
+  async keep(key: string, { marks, roads, land }: Remains): Promise<void> {
+    await this.store.put({ key, format: MARK_FORMAT, marks, roads, land });
   }
 
   /** The remains in an open world: those kept, or told once more; the same seed tells the same history. */
