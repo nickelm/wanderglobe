@@ -28,12 +28,15 @@
  * file: the first run lays them, as a first visit does, and the next opens with them stored,
  * `STALLS=ms` profiles from the start and tells what each stop of the main thread longer than that was
  * spent on, up to the last place's end or `STALLS_FOR` seconds after the opening (120), whichever is later,
+ * `HEAP=1` tells how long the engine stood still collecting garbage and who made what is still held:
+ * from the opening on, with the heap's size at each full collection,
  * `OUT` a JSON of the counts, `PROFILE=1` the main thread's time by the engine's functions.
  */
 import { IDBFactory } from 'fake-indexeddb';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { Session } from 'node:inspector/promises';
-import { deserialize, serialize } from 'node:v8';
+import { constants, PerformanceObserver } from 'node:perf_hooks';
+import { deserialize, getHeapStatistics, serialize } from 'node:v8';
 import { it } from 'vitest';
 import { CubeGrid } from '../src/core/cubeGrid';
 import { latLonToDirection } from '../src/core/coords';
@@ -136,7 +139,11 @@ function profiled(profile: Any): Tally {
   const names = new Map<number, string | null>();
   const nameOf = (n: Any) => {
     const file = /([\w]+)\.ts/.exec(n.callFrame.url)?.[1];
-    return file && n.callFrame.functionName ? `${file}.${n.callFrame.functionName}` : null;
+    if (file && n.callFrame.functionName) return `${file}.${n.callFrame.functionName}`;
+    // The engine's own time: `(garbage collector)`, `(program)` (native code) and the like.
+    return n.callFrame.functionName.startsWith('(') && n.callFrame.functionName !== '(root)'
+      ? n.callFrame.functionName
+      : null;
   };
   for (const [id, n] of nodes) names.set(id, nameOf(n));
   const out: Tally = {};
@@ -192,6 +199,48 @@ async function stalls(least: number): Promise<() => Promise<void>> {
           top.map(([k, ms]) => `${k} ${ms.toFixed(0)}`).join(', '),
       );
     }
+  };
+}
+
+/**
+ * The full garbage collections, how long each held the main thread, and what the heap holds by the
+ * function that made it. The first function of ours up the stack answers for what the platform made.
+ */
+async function heap(): Promise<() => Promise<void>> {
+  const session = new Session();
+  session.connect();
+  await session.post('HeapProfiler.enable');
+  await session.post('HeapProfiler.startSampling', { samplingInterval: 262144 });
+  const mb = (b: number) => `${(b / 2 ** 20).toFixed(0)} MB`;
+  const begun = performance.now();
+  const seen = new PerformanceObserver((list) => {
+    for (const e of list.getEntries()) {
+      const d = (e as Any).detail;
+      if (d.kind !== constants.NODE_PERFORMANCE_GC_MAJOR || e.duration < 50) continue;
+      const h = getHeapStatistics();
+      console.log(
+        `[heap] at ${secs(e.startTime - begun)}: a full collection of ${e.duration.toFixed(0)} ms (flags ${d.flags}); objects ${mb(h.used_heap_size)}, buffers ${mb(h.external_memory)}`,
+      );
+    }
+  });
+  seen.observe({ entryTypes: ['gc'] });
+  return async () => {
+    seen.disconnect();
+    const { profile } = (await session.post('HeapProfiler.stopSampling')) as Any;
+    session.disconnect();
+    const held: Tally = {};
+    const visit = (n: Any, by: string) => {
+      const file = /([\w]+)\.ts/.exec(n.callFrame.url)?.[1];
+      const name = file ? `${file}.${n.callFrame.functionName || 'module'}` : by;
+      if (n.selfSize) add(held, name, n.selfSize / 2 ** 20);
+      for (const c of n.children) visit(c, name);
+    };
+    visit(profile.head, 'other');
+    console.log('[heap] objects held (MB), by who made them:');
+    for (const [k, v] of Object.entries(held)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 45))
+      console.log(`  ${v.toFixed(1).padStart(8)} ${k}`);
   };
 }
 
@@ -280,6 +329,7 @@ it('walks here', async () => {
     await store.saveRoads(deserialize(readFileSync(roadsFile)) as StoredRoads);
   const began = performance.now();
   const stalled = env.STALLS ? await stalls(Number(env.STALLS)) : null;
+  const holds = env.HEAP === '1' ? await heap() : null;
   const ahead = drawAhead(view, { radius: R, forms: switches.bigForms });
   const opening = openWorld({
     params,
@@ -693,6 +743,7 @@ it('walks here', async () => {
     }
     await stalled();
   }
+  await holds?.();
   world.paths!.dispose();
   world.trails?.dispose();
   worldgen.dispose();
