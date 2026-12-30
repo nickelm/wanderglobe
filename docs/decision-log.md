@@ -8972,3 +8972,7 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 ### D-1480 · 2026-12-30 · holds · Fifteen kinds: six for all, three to each base
 
 **Decision** (WP-3.12, P-080). Everybody left farm footings, wells, sheepfolds, wayside shrines, lone gables and burned halls. The English left field walls, watchtowers and forts, the Norse longhouse footings, stone ships and rune stones, the Celts ring forts, stone circles and passage graves. What stands tall (gables, towers, burned halls) is rare after a thousand years, and stones and banks last. Only forts, ring forts and passage graves move earth.
+
+### D-1481 · 2026-12-30 · open · The historian may place castles, dungeons, magical domes and mage towers
+
+**Question** (Niklas, 2026-12-30: "Not now, but remember that the historian may want this for dungeons and castles and magical domes and mage towers, etc."). Which large points of interest does the history ask for, and when? Today it lays ruins, mounds and small remains only. P-026 plans castles and fortresses as works of the record; its note of 2026-12-30 adds the other three and says which parts of WP-3.8 and WP-3.12 they can use. Recommendation: take it up as one package after levels 1 to 50 lie over the homelands, since those decide where a dungeon or a castle of a given level belongs.
