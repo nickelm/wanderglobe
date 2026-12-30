@@ -63,6 +63,66 @@
     },
     {
       "seed": "1983",
+      "package": "WP-2.250",
+      "date": "2026-12-30",
+      "name": "a Norse town, Aserv: its square",
+      "look": "The market with its stalls among longhouses, 1,510 people. Smoke rises from the openings in the roofs' ridges.",
+      "eye": {
+        "lat": 42.424902,
+        "lon": 127.05482,
+        "height": 20,
+        "heading": 227.73,
+        "pitch": -22.92
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "settled": "given",
+      "history": "nornir-13"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.250",
+      "date": "2026-12-30",
+      "name": "a lane in Aserv",
+      "look": "Longhouses with their gables to the lane, thatched, hedges in front of them. Go into one: benches along the walls and a hearth in the middle.",
+      "eye": {
+        "lat": 42.411526,
+        "lon": 127.052051,
+        "height": 1.7,
+        "heading": 124.29,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "settled": "given",
+      "history": "nornir-13"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.250",
+      "date": "2026-12-30",
+      "name": "a lane in Deshe Brebarv",
+      "look": "The starting village of the Norse: turf roofs, leaning props along a wall, wattle and rail fences, the wood behind.",
+      "eye": {
+        "lat": 44.51206,
+        "lon": 103.866499,
+        "height": 1.7,
+        "heading": 322.58,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "settled": "given",
+      "history": "nornir-13"
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.237",
       "date": "2026-12-30",
       "name": "Cuarhenar: the town on a lake, from the water",
