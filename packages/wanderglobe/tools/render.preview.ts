@@ -5749,6 +5749,14 @@ it('renders preview views', { timeout }, async () => {
             `towns ${scene.cities.stats.pending} (grown ${scene.grown.stats.pending}), cover ${scene.groundCover.stats.pending}`,
         );
     }
+    // The grass computed before a town was planned stands on its paving until the field has been
+    // taken again, 2 ms a frame: far too long over a software driver. Off and on takes it whole.
+    if (scene.grass.enabled && scene.grass.group.visible)
+      for (const on of [false, true, true, true]) {
+        scene.grass.enabled = on;
+        scene.render(0);
+        await gpu.finish();
+      }
     // STEP_ON=m (WP-2.225): once all stands, the observer walks on that far and a frame is drawn with
     // no time to build anything: what a walker sees while the finer cells are still under way.
     if (process.env.STEP_ON && station) {
