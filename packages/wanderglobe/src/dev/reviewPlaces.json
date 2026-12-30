@@ -149,6 +149,86 @@
       "history": "nornir-14"
     },
     {
+      "seed": "3",
+      "package": "WP-2.253",
+      "date": "2026-12-30",
+      "name": "a lane of steps in Shawarsonn",
+      "look": "The steepest town of seed 3: the ground falls 41%. Climb the steps; the houses stand level on their plinths.",
+      "eye": {
+        "lat": 13.802982,
+        "lon": -136.783972,
+        "height": 1.8,
+        "heading": 71.48,
+        "pitch": 12.0
+      },
+      "clock": {
+        "day": 172,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.253",
+      "date": "2026-12-30",
+      "name": "the main street of Shawarsonn",
+      "look": "It runs straight down the mountainside, about 320 m in 844 m. On the left, slabs of a lane lie at a slant on the paving. Both are in D-1436.",
+      "eye": {
+        "lat": 13.823292,
+        "lon": -136.781412,
+        "height": 2,
+        "heading": 315.71,
+        "pitch": -11.46
+      },
+      "clock": {
+        "day": 172,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.253",
+      "date": "2026-12-30",
+      "name": "where flights of steps meet in Keshaw",
+      "look": "At the bend the slabs of two flights overlap (D-1436).",
+      "eye": {
+        "lat": -1.762632,
+        "lon": -92.476884,
+        "height": 1.8,
+        "heading": 340.18,
+        "pitch": -8.62
+      },
+      "clock": {
+        "day": 355,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.253",
+      "date": "2026-12-30",
+      "name": "a lane of steps in Meiga",
+      "look": "A town of 8,600 people on a slope of 23%.",
+      "eye": {
+        "lat": 21.65323,
+        "lon": -70.641537,
+        "height": 1.8,
+        "heading": 95.32,
+        "pitch": 12.15
+      },
+      "clock": {
+        "day": 172,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
       "seed": "1983",
       "package": "WP-2.258",
       "date": "2026-12-30",
