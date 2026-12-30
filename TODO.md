@@ -430,6 +430,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.256, WP-2.257, D-1470 to D-1474: `ccr-53dac411-bt2g4y`, spares for what follows the longhouse villages, 2026-12-30.
 - WP-2.260, D-1484 to D-1486: `claude/dazzling-bohr-upjos0`, movement: one speed on slopes, falls, the same for every people, 2026-12-30.
 - P-083, WP-3.18, WP-3.19, D-1497 to D-1506: `claude/quirky-noether-jmjqxs`, the second pass on the ruins (masonry, color, floors, full walls; then graveyards and more small remains near the starts), 2026-12-30.
+- P-084 to P-086, WP-2.261 to WP-2.265, D-1507 to D-1526: `claude/dazzling-bohr-upjos0`, the game interface after Niklas’s design of 2026-12-31 (five stages), a first mount, the field glass, 2026-12-31.
 
 ## Known Gaps
 
