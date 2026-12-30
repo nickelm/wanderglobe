@@ -145,8 +145,38 @@ export const TREE_KINDS = [
   'tree-acacia',
   'tree-shrub',
   'tree-dead',
+  'tree-palm-green',
 ] as const;
 export type TreeKind = (typeof TREE_KINDS)[number];
+/**
+ * Palms (WP-2.235): how tall they grow (m), and to what height over the sea the shore's reach. On a
+ * warm beach, where no other tree stands, they gather in groves on ground between the heights of
+ * `beach` (m: over most tides; from where to where there are most; the last), no farther than `inland` m from the sea; the
+ * open lattice keeps `grove` of its places in a grove and `between` of them between.
+ */
+export const PALMS = {
+  top: 12.5,
+  shore: [12, 45],
+  beach: [2.5, 4, 12, 20],
+  inland: [130, 260],
+  grove: 0.5,
+  between: 0.05,
+} as const;
+
+/**
+ * The share of palms among the trees of open land (0 to 1): most on low ground by a warm sea, some
+ * on any wet tropical ground, none where it is cool. `h` in m over the sea.
+ */
+export function palmShare(meanT: number, tropical: number, moisture: number, h: number): number {
+  return Math.max(0.3 * tropical * smooth(0.12, 0.35, moisture), shorePalms(meanT, moisture, h));
+}
+
+/** The share of palms among the trees by a warm sea, in open land and at the forest's edge. */
+function shorePalms(meanT: number, moisture: number, h: number): number {
+  const low = 1 - smooth(PALMS.shore[0], PALMS.shore[1], h);
+  return 0.75 * low * smooth(19.5, 22.5, meanT) * smooth(0.12, 0.35, moisture);
+}
+
 export type TreeVariant = 'whole' | 'crown';
 /**
  * Height of each kit model (m), for scaling a tree's top to the canopy height; a test holds them
@@ -162,6 +192,7 @@ export const TREE_HEIGHT: Readonly<Record<TreeKind, number>> = {
   'tree-acacia': 9.053573917393573,
   'tree-shrub': 1.9250976303019562,
   'tree-dead': 9.433845620943195,
+  'tree-palm-green': 7.807770729064941,
 };
 
 /**
@@ -312,6 +343,15 @@ export function* treePlanter(
     let sum = 0;
     for (const [dx, dy] of RING) sum += heightAt(sx + dx!, sy + dy!);
     return heightAt(sx, sy) - sum / 8;
+  };
+  /** How near the sea is at sample (sx, sy): 1 within `PALMS.inland[0]`, 0 past the second. */
+  const seaNear = (sx: number, sy: number): number => {
+    for (const [k, reach] of PALMS.inland.entries()) {
+      const q = reach / CREST_REACH;
+      for (const [dx, dy] of RING)
+        if (heightAt(sx + dx! * q, sy + dy! * q) <= 0) return k ? 0.4 : 1;
+    }
+    return 0;
   };
   const crestOnly = part.crestOnly === true;
   let crest = 0;
@@ -524,6 +564,13 @@ export function* treePlanter(
         density(sx, sy + reach) >= CANOPY_THRESHOLD &&
         density(sx, sy - reach) >= CANOPY_THRESHOLD &&
         !ctx.clear?.(d, INTERIOR_REACH);
+      // By a warm sea the forest's edge is palms for the most part (WP-2.235).
+      const palms = shorePalms(meanT, climate[2]!, h) * (interior ? 0.6 * (1 - edgeRise(f)) : 1);
+      if (size01 < palms) {
+        const tall = (PALMS.top / TREE_HEIGHT['tree-palm-green']) * (0.8 + 0.4 * pick);
+        push('tree-palm-green', 'whole', h, tall, angle, tone * (tropical > 0.5 ? -1 : 1));
+        continue;
+      }
       push(
         kind,
         interior ? 'crown' : 'whole',
@@ -548,6 +595,31 @@ export function* treePlanter(
   const openCells = Math.min(Math.round((phaseU + span) / openStep), openFaceLast + 1) - openBaseU;
   const openCellsV = Math.min(Math.round((phaseV + span) / openStep), openFaceLast + 1) - openBaseV;
   const groveSeed = (cSeed ^ SEED_GROVE) >>> 0;
+  /** A palm on open sand by a warm sea, by its draw `keep`, at a place of the open lattice. */
+  const beachPalms = (
+    sx: number,
+    sy: number,
+    keep: number,
+    scale: number,
+    angle: number,
+    tone: number,
+  ): void => {
+    if (crestOnly || keep >= PALMS.grove) return;
+    const [wash, low, high, last] = PALMS.beach;
+    const raw = heightAt(sx, sy);
+    if (raw <= 0 || raw > last + 5) return;
+    const grove = PALMS.between + (PALMS.grove - PALMS.between) * groveAt(sx, sy);
+    if (keep >= grove) return;
+    const h = site(sx, sy);
+    if (h === null) return;
+    climateHere(h);
+    const level = smooth(wash, low, h) * (1 - smooth(high, last, h));
+    const most = (grove * level * shorePalms(meanT, climate[2]!, h)) / 0.75;
+    if (keep >= most || keep >= most * seaNear(sx, sy)) return;
+    crest = crestAt(sx, sy);
+    const tall = (PALMS.top / TREE_HEIGHT['tree-palm-green']) * scale;
+    push('tree-palm-green', 'whole', h, tall, angle, tone * (tropicalShare(meanT) > 0.5 ? -1 : 1));
+  };
   for (let b = 0; b < openCellsV; b++) {
     for (let a = 0; a < openCells; a++) {
       const jx = r.nextFloat();
@@ -565,7 +637,11 @@ export function* treePlanter(
       const sx = (openBaseU + a + 0.1 + 0.8 * jx) * openStep - t.x * TILE_TEXELS;
       const sy = (openBaseV + b + 0.1 + 0.8 * jy) * openStep - t.y * TILE_TEXELS;
       const f = coverAt(sx, sy);
-      if (f >= CANOPY_THRESHOLD || f < 0.03) continue;
+      if (f >= CANOPY_THRESHOLD) continue;
+      if (f < 0.03) {
+        beachPalms(sx, sy, kindPick, scale, angle, tone);
+        continue;
+      }
       // The fringe (within 0.15 of the threshold) is half full; open land by its density,
       // many trees in the groves and few between them.
       const fringe = smooth(CANOPY_THRESHOLD - 0.15, CANOPY_THRESHOLD, f);
@@ -588,12 +664,19 @@ export function* treePlanter(
       const moisture = climate[2]!;
       const conifers = coniferShare(meanT);
       // Toward the treeline the open land's trees shorten too (WP-2.60, D-302).
-      const size = scale * treelineSize(warmestT);
+      let size = scale * treelineSize(warmestT);
       if (fringe > 0.25 && pick >= 0.3) {
         // The fringe takes after the forest beside it: the stand's kinds, lower.
         const tropical = tropicalShare(meanT);
         const stand = treeStandAt(d.x * R, d.y * R, d.z * R, conifers, tropical, cSeed, standPick);
-        const kind = standTree(stand, tropical, (pick - 0.3) / 0.7, kindPick);
+        const own = (pick - 0.3) / 0.7;
+        // A palm here and there before the forest's edge, below its crowns.
+        if (own < 0.5 * palmShare(meanT, tropical, moisture, h)) {
+          const tall = (PALMS.top / TREE_HEIGHT['tree-palm-green']) * scale;
+          push('tree-palm-green', 'whole', h, tall, angle, tone * (tropical > 0.5 ? -1 : 1));
+          continue;
+        }
+        const kind = standTree(stand, tropical, own, kindPick);
         const top =
           stand.height *
           EDGE_TREES *
@@ -605,7 +688,13 @@ export function* treePlanter(
       }
       let kind: TreeKind;
       const biome = biomeAt(sx, sy);
+      const tropics = tropicalShare(meanT);
       if (pick < 0.4) kind = 'tree-shrub';
+      else if (
+        biome !== Biome.Savanna &&
+        (pick - 0.4) / 0.6 < palmShare(meanT, tropics, moisture, h)
+      )
+        kind = 'tree-palm-green';
       // Acacias in savanna only, not before other forest.
       else if (biome === Biome.Savanna)
         kind = pick < 0.95 || f > 0.15 ? 'tree-acacia' : 'tree-dead';
@@ -613,8 +702,10 @@ export function* treePlanter(
       // The cold is all conifer: firs and shrubs, no birch.
       else if (conifers > 0.9) kind = 'tree-fir';
       else if (conifers > 0.5) kind = pick < 0.75 ? 'tree-fir' : 'tree-birch';
+      else if (tropics > 0.5) kind = 'tree-broadleaf';
       else kind = pick < 0.6 ? 'tree-birch' : pick < 0.85 ? 'tree-broadleaf' : 'tree-oak';
-      const evergreen = tropicalShare(meanT) > 0.5 ? -1 : 1;
+      const evergreen = tropics > 0.5 ? -1 : 1;
+      if (kind === 'tree-palm-green') size *= PALMS.top / TREE_HEIGHT[kind];
       push(kind, 'whole', h, size, angle, tone * evergreen);
       // A tree in a grove gathers a few more of its kind round it, a few meters off, drawn
       // from a hash of its lattice cell so a crest-only part places the same ones (D-298).
@@ -807,8 +898,13 @@ export function* treePlanter(
           const conifers = coniferShare(meanT);
           const pick = hashBits(draw, 5);
           // The cold is all conifer, as in open land.
-          const kind: TreeKind =
-            tropical > 0.5 || meanT > 18
+          // Hot country's rivers have palms among the broadleaf trees, the drier the more.
+          const palms =
+            smooth(18, 21, meanT) * (0.25 + 0.35 * (1 - smooth(0.15, 0.4, climate[2]!)));
+          const palm = pick < palms;
+          const kind: TreeKind = palm
+            ? 'tree-palm-green'
+            : tropical > 0.5 || meanT > 18
               ? 'tree-broadleaf'
               : conifers > 0.9
                 ? 'tree-fir'
@@ -821,7 +917,9 @@ export function* treePlanter(
                     : pick < 0.75
                       ? 'tree-poplar'
                       : 'tree-birch';
-          const scale = 0.75 + 0.4 * hashBits(cellHash(draw, 1, 0, 0), 0);
+          const scale =
+            (0.75 + 0.4 * hashBits(cellHash(draw, 1, 0, 0), 0)) *
+            (palm ? PALMS.top / TREE_HEIGHT[kind] : 1);
           const tone =
             (0.88 + 0.24 * hashBits(cellHash(draw, 2, 0, 0), 0)) * (tropical > 0.5 ? -1 : 1);
           push(kind, 'whole', h, scale, hashBits(cellHash(draw, 3, 0, 0), 0) * 2 * Math.PI, tone);

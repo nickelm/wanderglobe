@@ -109,7 +109,7 @@ function waymarks(l: Life, r: Rng): void {
   const marks: [number, number][] = [];
   l.plan.streets.forEach((st, k) => {
     const s = g.streets[k]!;
-    if (s.role !== 'main') return;
+    if (s.bridge || s.role !== 'main') return;
     const own = r.fork(`${k}`);
     const arc = arcs(st.points);
     const length = arc[arc.length - 1]!;
@@ -141,7 +141,7 @@ function cloths(l: Life, near: (x: number, y: number) => number, r: Rng): void {
   const reach = HANG.span[1] + 30;
   l.plan.streets.forEach((st, k) => {
     const s = g.streets[k]!;
-    if (s.role !== 'lane' && s.role !== 'alley' && s.role !== 'street') return;
+    if (s.bridge || (s.role !== 'lane' && s.role !== 'alley' && s.role !== 'street')) return;
     const own = r.fork(`${k}`);
     const p = st.points;
     const arc = arcs(p);

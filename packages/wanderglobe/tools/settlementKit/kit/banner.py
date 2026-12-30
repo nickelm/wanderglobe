@@ -1,5 +1,5 @@
-"""The guild's banner, one and the same in every kit (D-1391): long and red, in the slot `leaf`,
-which nothing else in such a kit is made of, with three pale steps on it."""
+"""The guild's banner, one and the same in every kit (D-1391): long, in the slot `leaf`,
+to which the renderer gives the color of the settlement's realm (D-1431), with three pale steps on it."""
 
 import math
 

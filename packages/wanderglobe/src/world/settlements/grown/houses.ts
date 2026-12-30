@@ -5,7 +5,7 @@
  */
 import * as exact from '../../../core/exact';
 import type { Rng } from '../../../core/rng';
-import { pointInPoly, SpatialHash } from '../geom';
+import { LineSet, pointInPoly, SpatialHash } from '../geom';
 import { packOn } from './guests';
 import { footprint, footprintCorners, footprintsMeet } from './lines';
 import { mergeLots } from './lots';
@@ -53,6 +53,8 @@ const hash32 = (r: Rng): number => Math.floor(r.nextFloat() * 4294967296) >>> 0;
 const EAVES = 1.15;
 /** How far party walls may cross (m). */
 const PARTY = 0.06;
+/** Between a house and a street's edge, or a laid road's paving (m). */
+const PAVING = 0.12;
 
 /** Houses built wall to wall (WP-2.210), m and shares. */
 const SOLID = {
@@ -74,12 +76,18 @@ export class Built {
   private readonly over: number;
   /** Houses of two packs stand here. */
   private readonly guests: boolean;
+  /** The laid roads, each with the distance (m) from its middle that a house keeps. */
+  private readonly laid: { line: LineSet; off: number }[];
 
   constructor(private readonly t: Town) {
     const solid = isSolid(t);
     this.gap = solid ? SOLID.gap : EAVES;
     this.over = solid ? SOLID.over : PARTY;
     this.guests = t.guests !== null;
+    this.laid = (t.input.laid ?? []).map((q) => ({
+      line: new LineSet([q], 40),
+      off: q.half + PAVING,
+    }));
   }
 
   /** Whether a footprint stands free: dry, off streets and the wall, clear of every other house. */
@@ -114,7 +122,8 @@ export class Built {
         if (g.water(x, y) || g.brook(x, y) < 0.8) return false;
         // The raster is coarse, and tying the streets together moved some a little off their cells.
         const edge = Math.abs(i) === nu || Math.abs(j) === nv;
-        if ((edge || l === Land.Street) && net.onStreet(x, y, 0.12)) return false;
+        if ((edge || l === Land.Street) && net.onStreet(x, y, PAVING)) return false;
+        if (edge && this.laid.some((q) => q.line.nearest(x, y, q.off).d < q.off)) return false;
       }
     return !this.onLine(f);
   }

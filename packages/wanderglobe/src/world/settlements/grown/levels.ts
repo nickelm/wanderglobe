@@ -158,11 +158,18 @@ export function finishedGround(plan: GrownPlan, patch: GroundPatch): HeightAt {
   return shaped(
     (x, y) => patchHeight(patch, x, y),
     plan.grown.benches,
-    plan.streets.map((s, i) => ({
-      points: s.points,
-      z: plan.grown.streets[i]!.z,
-      halfWidth: plan.grown.streets[i]!.halfWidth,
-    })),
+    // Under a bridge the ground stays as it was.
+    plan.streets.flatMap((s, i) =>
+      plan.grown.streets[i]!.bridge
+        ? []
+        : [
+            {
+              points: s.points,
+              z: plan.grown.streets[i]!.z,
+              halfWidth: plan.grown.streets[i]!.halfWidth,
+            },
+          ],
+    ),
   );
 }
 
@@ -191,11 +198,13 @@ export interface Levels {
 export function cutTerraces(t: Town, beds: Beds, drafts: readonly Draft[]): Levels {
   const g = t.ground;
   const base: HeightAt = (x, y) => g.height(x, y);
-  const strips = beds.list.map((b) => ({
-    points: b.points,
-    z: b.z,
-    halfWidth: t.net.ways[b.way]!.halfWidth,
-  }));
+  const strips = beds.list
+    .filter((b) => !b.over)
+    .map((b) => ({
+      points: b.points,
+      z: b.z,
+      halfWidth: t.net.ways[b.way]!.halfWidth,
+    }));
   const benches: Bench[] = [];
   const walls: RetainingRun[] = [];
   if (t.square && beds.square) {

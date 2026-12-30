@@ -908,6 +908,10 @@ function tables(
   const s = Math.max(doorAt + doorWidth / 2 + 1.5, edge + 0.4);
   if (long - 2.9 - s > 0.3)
     table((s + long - 2.5) / 2, z1 - 1.05, Math.min(1, (long - 2.6 - s) / 2 + 0.2), 0.38);
+  // A long hall of one story has two more rows of them, by its long walls, and a way between.
+  if (room.d.rule.vents)
+    for (let k = doorAt + doorWidth / 2 + 2.6; k < edge - 1.7; k += 3.9)
+      for (const z of [z1 - 1.15, z0 + 1.15]) table(k, z, 1.3, 0.42);
 }
 
 /** A ring of candles over the hall and lanterns on the walls. */

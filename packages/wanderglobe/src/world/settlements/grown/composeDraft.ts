@@ -145,6 +145,14 @@ export class Draft {
     return this.kit?.bay ?? 2.4;
   }
 
+  /** Whether the long walls run in a curve: of a house that stands free and that nobody enters. */
+  get bowed(): boolean {
+    const { partyLeft, partyRight, wing } = this.house;
+    return (
+      !!this.pack.warp.bow && this.rule.interior === undefined && !partyLeft && !partyRight && !wing
+    );
+  }
+
   clip(n: V3, d: number): number {
     this.clips.push({ n, d });
     return this.clips.length - 1;

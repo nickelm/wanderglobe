@@ -101,6 +101,12 @@ export const EXPECTED: Readonly<Record<string, Expected>> = {
   'ridge-lantern': { cls: 'detail', size: [0.8, 1.3, 0.8], slot: 'post', lie: 'foot' },
   'mill-wheel': { cls: 'detail', size: [4.2, 4.2, 1], slot: 'board', lie: 'axle' },
   'sack-hoist': proud('detail', [0.8, 1, 1.6], 'post'),
+  'entry-gabled': proud('shell', [2.7, 3.9, 3.1], 'board'),
+  'entry-carved': proud('shell', [4.3, 6.1, 4.3], 'board'),
+  'smoke-hood': { cls: 'shell', size: [1.6, 1.6, 1.3], slot: 'board', lie: 'ridge' },
+  'post-raking': proud('shell', [0.2, 1.6, 0.95], 'post'),
+  'barge-board': { ...strip('post', 0.4), size: [0.075, 0.4, 1.2] },
+  'barge-horn': { ...strip('post', 0.4), size: [0.075, 0.4, 1.1] },
 };
 
 const round = (h: number): Expected => ({

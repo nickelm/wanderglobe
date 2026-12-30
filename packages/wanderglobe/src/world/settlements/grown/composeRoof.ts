@@ -10,6 +10,7 @@
 import * as exact from '../../../core/exact';
 import type { Rng } from '../../../core/rng';
 import { toward } from './composeColors';
+import { gableBoards } from './composeHearth';
 import { baysOf, UP, type Draft } from './composeDraft';
 import type { Tints, V3 } from './composeTypes';
 import { HIP_PITCH, rectOf, type Mass, type Side } from './grammarMasses';
@@ -214,6 +215,7 @@ export function composeRoofs(d: Draft, roofs: Roofs): void {
     });
     layRidge(d, m, slopes, cover, clip, r);
   }
+  gableBoards(d, roofs);
 }
 
 /** The planes that cut a mass's covering: its own hips', and for a wing the main slope it meets. */

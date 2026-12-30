@@ -76,6 +76,7 @@ const TALL = new Set([
   'tree-birch',
   'tree-poplar',
   'tree-acacia',
+  'tree-palm-green',
   'tree-dead',
 ]);
 

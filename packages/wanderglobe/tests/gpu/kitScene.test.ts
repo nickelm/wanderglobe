@@ -7,6 +7,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { KitStage, readKit, roll, stageStreet, stageTown } from '../../tools/grownKit.scene';
+import { BANNERS } from '../../src/render/world/city/dyes';
 import { growSettlement } from '../../src/world/settlements/grown';
 import { patchHeight } from '../../src/world/settlements/grown/groundPatch';
 import { PACKS } from '../../src/world/settlements/grown/packs';
@@ -103,6 +104,25 @@ describe.skipIf(!gpu)('a grown town on the GPU', () => {
     expect(stage.layer.stats.pending).toBeLessThanOrEqual(3);
     stage.settle();
     stage.layer.setRuin(0, 80, null);
+    stage.settle();
+  }, 120_000);
+
+  it('takes another color for its flags, its light and its ruins kept (WP-2.235)', () => {
+    stage.updateLayer();
+    stage.layer.setRuin(0, 80, 'burnt');
+    stage.settle();
+    const before = { ...stage.layer.stats };
+    stage.layer.setBanner(0, BANNERS.green);
+    stage.settle();
+    expect(stage.layer.covers(0)).toBe(true);
+    expect(stage.layer.stats).toMatchObject({
+      cells: before.cells,
+      triangles: before.triangles,
+      instances: before.instances,
+      smokes: before.smokes,
+    });
+    stage.layer.setRuin(0, 80, null);
+    stage.layer.setBanner(0, BANNERS.red);
     stage.settle();
   }, 120_000);
 

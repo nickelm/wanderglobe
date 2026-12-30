@@ -2,7 +2,8 @@
  * The bend of an assembled house (P-065, stage 4): one continuous map of the build frame that
  * sags the ridge, leans the walls and bulges them, so that a house of straight parts looks made
  * by hand and no joint between two parts can open. Everything at and under the floor's level
- * keeps its place, so plinths, thresholds and colliders stay on the plan.
+ * keeps its place, so plinths, thresholds and colliders stay on the plan; only the `bow` of a
+ * longhouse's walls moves them, and `solids.ts` follows it.
  *
  * The build frame: x along the house frame's +u, y up from the ground floor, z toward the front
  * (the house frame's −v), in meters. The renderer, the tools, the doors and the anchors all bend
@@ -50,6 +51,12 @@ export interface WarpParams {
   bulge: number;
   wobble: number;
   wing: WarpWing | null;
+  /**
+   * How far each long wall draws in at the ends of the ridge (m), so that the walls run in a slow
+   * curve and the house is widest in its middle; absent, straight. It moves the whole house alike
+   * from its foot to its ridge, the only bend that reaches the ground.
+   */
+  bow?: number;
 }
 
 /** A warp that moves nothing. */
@@ -95,10 +102,21 @@ function dip(p: WarpParams, along: number): number {
   return Math.max(-0.35, 1 - q * q);
 }
 
+/** The share of the half span a bowed house keeps at a place along its ridge. */
+export function bowAt(p: WarpParams, along: number): number {
+  if (!p.bow) return 1;
+  const q = (along - p.mid) / p.half;
+  return 1 - (p.bow / p.span) * Math.min(1.25, q * q);
+}
+
 const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
 
 /** Bends the point (x, y, z) into `out`. */
 export function warpPoint(p: WarpParams, x: number, y: number, z: number, out: V3): V3 {
+  if (p.bow) {
+    if (p.ridge === 'x') z = p.spanMid + (z - p.spanMid) * bowAt(p, x);
+    else x = p.spanMid + (x - p.spanMid) * bowAt(p, z);
+  }
   out[0] = x;
   out[1] = y;
   out[2] = z;
@@ -153,7 +171,7 @@ export function warpNormal(
   out[0] = A[0];
   out[1] = A[1];
   out[2] = A[2];
-  if (y <= 0) {
+  if (y <= 0 && !p.bow) {
     outN[0] = n[0];
     outN[1] = n[1];
     outN[2] = n[2];
@@ -252,7 +270,7 @@ export function warpRigid(
   const x = at[0] + o[0];
   const y = at[1] + o[1];
   const z = at[2] + o[2];
-  if (y <= 0) return { at: [at[0], at[1], at[2]], turn: q };
+  if (y <= 0 && !p.bow) return { at: [at[0], at[1], at[2]], turn: q };
   const c = warpPoint(p, x, y, z, [0, 0, 0]);
   const e = 0.25;
   // The bent axes, up first so that a door leans with its wall, then made square.

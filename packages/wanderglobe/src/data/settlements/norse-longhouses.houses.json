@@ -1,0 +1,608 @@
+{
+  "id": "norse-longhouses",
+  "title": "Norse longhouses",
+  "kit": "medieval-north",
+  "houses": {
+    "cottage": {
+      "length": [10, 14],
+      "width": [5, 5.8],
+      "stories": [1, 1],
+      "ground": 1.25,
+      "upper": 2.2,
+      "plinth": 0.2,
+      "ridge": "along",
+      "roof": [
+        ["turf", 0.6],
+        ["thatch", 1]
+      ],
+      "walls": [
+        {
+          "part": "board",
+          "weight": 3
+        },
+        {
+          "part": "log",
+          "weight": 1
+        },
+        {
+          "part": "stone",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "small",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-basket",
+      "window": "window-small",
+      "extras": ["raking posts"],
+      "hip": 0,
+      "windows": 0,
+      "lit": 0.35,
+      "lowerDoor": "undercroft-door-bay",
+      "entry": "entry-gabled",
+      "vents": [1, 1]
+    },
+    "farmhouse": {
+      "length": [18, 30],
+      "width": [6, 7],
+      "stories": [1, 1],
+      "ground": 1.25,
+      "upper": 2.2,
+      "plinth": 0.25,
+      "ridge": "along",
+      "roof": [
+        ["turf", 0.55],
+        ["thatch", 1]
+      ],
+      "walls": [
+        {
+          "part": "board",
+          "weight": 4
+        },
+        {
+          "part": "log",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "small",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-basket",
+      "window": "window-small",
+      "extras": ["raking posts", "byre door"],
+      "hip": 0,
+      "windows": 0,
+      "lit": 0.35,
+      "lowerDoor": "undercroft-door-bay",
+      "entry": "entry-gabled",
+      "vents": [1, 2]
+    },
+    "barn": {
+      "length": [9.6, 14.4],
+      "width": [5.4, 6.6],
+      "stories": [1, 1],
+      "ground": 1.4,
+      "upper": 2.2,
+      "plinth": 0.2,
+      "ridge": "across",
+      "roof": [
+        ["turf", 0.7],
+        ["thatch", 1]
+      ],
+      "walls": [
+        {
+          "part": "board",
+          "weight": 5
+        },
+        {
+          "part": "log",
+          "weight": 2
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-barn",
+      "window": "window-small",
+      "extras": ["raking posts"],
+      "hip": 0,
+      "windows": 0,
+      "lit": 0,
+      "lowerDoor": "undercroft-door-bay"
+    },
+    "shed": {
+      "length": [3.6, 5],
+      "width": [2.8, 3.4],
+      "stories": [1, 1],
+      "ground": 2,
+      "upper": 2,
+      "plinth": 0.15,
+      "ridge": "across",
+      "roof": [
+        ["turf", 0.7],
+        ["thatch", 1]
+      ],
+      "walls": [
+        {
+          "part": "board",
+          "weight": 4
+        },
+        {
+          "part": "log",
+          "weight": 2
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-plain",
+      "window": "window-small",
+      "extras": [],
+      "hip": 0,
+      "windows": 0,
+      "lit": 0
+    },
+    "townhouse": {
+      "length": [8, 12],
+      "width": [4.5, 5.5],
+      "stories": [1, 1],
+      "ground": 2.6,
+      "upper": 2.3,
+      "plinth": 0.3,
+      "ridge": "across",
+      "roof": [
+        ["turf", 0.45],
+        ["thatch", 0.75],
+        ["shingle", 1]
+      ],
+      "walls": [
+        {
+          "part": "board",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-basket",
+      "window": "window-shuttered",
+      "extras": [],
+      "hip": 0,
+      "windows": 0.45,
+      "lit": 0.4,
+      "lowerDoor": "undercroft-door-bay",
+      "vents": [1, 1]
+    },
+    "workshop": {
+      "length": [8, 11],
+      "width": [5, 6],
+      "stories": [1, 1],
+      "ground": 2.6,
+      "upper": 2.2,
+      "plinth": 0.3,
+      "ridge": "across",
+      "roof": [
+        ["turf", 0.45],
+        ["thatch", 0.75],
+        ["shingle", 1]
+      ],
+      "walls": [
+        {
+          "part": "board",
+          "weight": 4
+        },
+        {
+          "part": "log",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0.6,
+      "chimneys": [0, 0],
+      "door": "door-basket",
+      "window": "window-shuttered",
+      "extras": ["sign"],
+      "hip": 0,
+      "windows": 0.4,
+      "lit": 0.3,
+      "lowerDoor": "undercroft-door-bay",
+      "vents": [1, 1]
+    },
+    "shop": {
+      "length": [8, 11],
+      "width": [6, 6.6],
+      "stories": [1, 1],
+      "ground": 2.7,
+      "upper": 2.3,
+      "plinth": 0.3,
+      "ridge": "across",
+      "roof": [
+        ["thatch", 0.5],
+        ["shingle", 1]
+      ],
+      "walls": [
+        {
+          "part": "board",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-basket",
+      "window": "window-shuttered",
+      "extras": ["counter", "sign"],
+      "windows": 0.5,
+      "lit": 0.45,
+      "lowerDoor": "undercroft-door-bay",
+      "hip": 0,
+      "vents": [1, 1]
+    },
+    "inn": {
+      "length": [20.4, 24],
+      "width": [9, 9.6],
+      "stories": [1, 1],
+      "ground": 3.7,
+      "upper": 2.5,
+      "plinth": 0.4,
+      "ridge": "along",
+      "roof": [
+        ["turf", 0.35],
+        ["thatch", 1]
+      ],
+      "walls": [
+        {
+          "part": "board",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "wide",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-great",
+      "window": "window-shuttered",
+      "extras": ["sign", "raking posts"],
+      "windows": 0.6,
+      "lit": 0.8,
+      "late": 0.2,
+      "lowerDoor": "undercroft-door-bay",
+      "interior": "common room",
+      "hip": 0,
+      "vents": [2, 2]
+    },
+    "smithy": {
+      "length": [10.2, 11.4],
+      "width": [7.4, 8.2],
+      "stories": [1, 1],
+      "ground": 2.9,
+      "upper": 2.2,
+      "plinth": 0.3,
+      "ridge": "along",
+      "roof": [["turf", 1]],
+      "walls": [
+        {
+          "part": "board",
+          "weight": 3
+        },
+        {
+          "part": "log",
+          "weight": 2
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 1,
+      "chimneys": [0, 0],
+      "door": "door-basket",
+      "window": "window-small",
+      "extras": ["forge", "sign"],
+      "windows": 0.3,
+      "lit": 0.5,
+      "lowerDoor": "undercroft-door-bay",
+      "workBay": 5.4,
+      "hip": 0
+    },
+    "mill": {
+      "length": [8.4, 9.6],
+      "width": [7.2, 7.8],
+      "stories": [2, 2],
+      "ground": 2.6,
+      "upper": 2.2,
+      "plinth": 1.2,
+      "ridge": "along",
+      "roof": [
+        ["turf", 0.5],
+        ["shingle", 1]
+      ],
+      "walls": [
+        {
+          "part": "stone",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-basket",
+      "window": "window-small",
+      "extras": ["wheel"],
+      "hip": 0,
+      "windows": 0.5,
+      "lit": 0.3,
+      "upperWalls": [
+        {
+          "part": "board",
+          "weight": 1
+        }
+      ],
+      "lowerDoor": "undercroft-door-bay",
+      "vents": [1, 1]
+    },
+    "shrine": {
+      "length": [6, 8.4],
+      "width": [4.8, 6],
+      "stories": [1, 1],
+      "ground": 2.6,
+      "upper": 2.2,
+      "plinth": 0.8,
+      "ridge": "across",
+      "roof": [["shingle", 1]],
+      "walls": [
+        {
+          "part": "board",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "small",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-basket",
+      "window": "window-small",
+      "extras": ["ridge lamp"],
+      "windows": 1,
+      "lit": 1,
+      "late": 0.1,
+      "hip": 0
+    },
+    "hall": {
+      "length": [25, 33],
+      "width": [8.8, 10],
+      "stories": [1, 1],
+      "ground": 2.5,
+      "upper": 2.4,
+      "plinth": 0.5,
+      "ridge": "along",
+      "roof": [
+        ["thatch", 0.6],
+        ["shingle", 1]
+      ],
+      "walls": [
+        {
+          "part": "board",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "wide",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-great",
+      "window": "window-shuttered",
+      "extras": ["raking posts"],
+      "hip": 0,
+      "windows": 0.0,
+      "lit": 0.6,
+      "late": 0.6,
+      "lowerDoor": "door-barn",
+      "entry": "entry-carved",
+      "vents": [2, 2]
+    },
+    "guildhall": {
+      "length": [22, 26],
+      "width": [9, 9.6],
+      "stories": [1, 1],
+      "ground": 3.7,
+      "upper": 2.3,
+      "plinth": 0.5,
+      "ridge": "along",
+      "roof": [["shingle", 1]],
+      "walls": [
+        {
+          "part": "board",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "wide",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-great",
+      "window": "window-shuttered",
+      "extras": ["sign", "guild", "raking posts"],
+      "hip": 0,
+      "windows": 0.6,
+      "lit": 0.7,
+      "late": 0.4,
+      "lowerDoor": "undercroft-door-bay",
+      "interior": "guild hall",
+      "vents": [2, 2]
+    },
+    "storehouse": {
+      "length": [9, 14],
+      "width": [5.6, 6.8],
+      "stories": [1, 1],
+      "ground": 1.5,
+      "upper": 2.2,
+      "plinth": 0.55,
+      "ridge": "across",
+      "roof": [
+        ["turf", 0.6],
+        ["thatch", 1]
+      ],
+      "walls": [
+        {
+          "part": "board",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-barn",
+      "window": "window-small",
+      "extras": ["raking posts"],
+      "windows": 0,
+      "lit": 0.05,
+      "lowerDoor": "door-barn",
+      "hip": 0
+    },
+    "gatehouse": {
+      "length": [7.2, 9.6],
+      "width": [6, 7.2],
+      "stories": [2, 2],
+      "ground": 3,
+      "upper": 2.3,
+      "plinth": 0.3,
+      "ridge": "along",
+      "roof": [["shingle", 1]],
+      "walls": [
+        {
+          "part": "board",
+          "weight": 1
+        }
+      ],
+      "jetty": 0,
+      "wing": 0,
+      "dormers": [0, 0],
+      "porch": "none",
+      "leanTo": 0,
+      "chimneys": [0, 0],
+      "door": "door-basket",
+      "window": "window-small",
+      "extras": [],
+      "hip": 0,
+      "windows": 0.4,
+      "lit": 0.6,
+      "late": 0.2,
+      "lowerDoor": "undercroft-door-bay"
+    }
+  },
+  "roofs": {
+    "thatch": {
+      "pitch": 0.84,
+      "eaves": 0.72,
+      "gable": 0.5,
+      "parts": {
+        "eave": "thatch-eave",
+        "field": "thatch-field",
+        "ridge": "thatch-ridge",
+        "verge": "thatch-verge"
+      },
+      "slot": "thatch",
+      "thickness": 0.35,
+      "barge": {
+        "board": "barge-board",
+        "horn": "barge-horn"
+      }
+    },
+    "shingle": {
+      "pitch": 0.86,
+      "eaves": 0.6,
+      "gable": 0.55,
+      "parts": {
+        "eave": "shingle-eave",
+        "field": "shingle-field",
+        "ridge": "shingle-ridge",
+        "verge": "shingle-verge"
+      },
+      "slot": "shingle",
+      "thickness": 0.12,
+      "barge": {
+        "board": "barge-board",
+        "horn": "barge-horn"
+      }
+    },
+    "turf": {
+      "pitch": 0.74,
+      "eaves": 0.62,
+      "gable": 0.45,
+      "parts": {
+        "eave": "turf-eave",
+        "field": "turf-field",
+        "ridge": "turf-ridge",
+        "verge": "turf-verge"
+      },
+      "slot": "turf",
+      "thickness": 0.3,
+      "barge": {
+        "board": "barge-board",
+        "horn": "barge-horn"
+      }
+    }
+  },
+  "warp": {
+    "sag": [0, 0.008],
+    "sagMax": 0.2,
+    "lean": [0.006, 0.022],
+    "bulge": 0.05,
+    "wobble": 0.06,
+    "bow": [0.017, 0.5],
+    "rise": [0.026, 0.7]
+  },
+  "palette": {
+    "post": ["#51402F", "#453425", "#3B2C1F", "#33261B"],
+    "board": ["#77736A", "#7C7363", "#6B5E4C", "#5E4B38", "#6A5540"],
+    "plaster": ["#B8AB90", "#C2B598"],
+    "stone": ["#9D9486"],
+    "thatch": ["#625A45", "#6D634A", "#786C4E", "#827553"],
+    "ridge": ["#5F5237", "#6B5D3D", "#76673F"],
+    "shingle": ["#6C675E", "#625A4F", "#6B6052", "#544B41"],
+    "turf": ["#55692F", "#5D7234", "#67793A"],
+    "paint": ["#6B5E4C", "#8A3F30", "#3F5F6E", "#4F6B48", "#B08434", "#7A3428"],
+    "iron": ["#2C2A28"],
+    "pane": ["#C99A5E"],
+    "cloth": ["#B7A37C", "#8A3F30", "#3F5F6E", "#C9B994"],
+    "canvas": ["#B7A37C", "#8A3F30"],
+    "leaf": ["#5E6B3C", "#6B7440"],
+    "earth": ["#6B5A44"]
+  }
+}

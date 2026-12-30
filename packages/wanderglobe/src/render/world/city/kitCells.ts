@@ -155,6 +155,8 @@ export interface HouseContext {
   kit: KitLibrary;
   /** The finished ground at a plan's (x, y). */
   ground?: GroundHeight;
+  /** The color of the settlement's banners (sRGB). */
+  flag: string;
 }
 
 /** Composes a house: the grammar's (`grammarModeler`, grownLayer.ts), or a stand-in. */
@@ -238,7 +240,7 @@ export function sortCells(plan: GrownPlan, level: Level, guests = false): Map<st
       g.houses.forEach((h, k) => mine(h) && put('houses', k, h.x, h.y, h.floorZ));
   } else if (level === Level.Paving) {
     g.streets.forEach((s, k) => {
-      if (PAVED.has(s.surface)) trace('streets', k, plan.streets[k]!.points, s.z);
+      if (!s.bridge && PAVED.has(s.surface)) trace('streets', k, plan.streets[k]!.points, s.z);
     });
     g.walk.areas.forEach((a, k) => {
       if (g.piles || (a.kind !== 'square' && a.kind !== 'quay')) return;
