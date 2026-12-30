@@ -3307,6 +3307,9 @@ it('renders preview views', { timeout }, async () => {
   // The app antialiases with four samples (`antialias: true`); the previews draw one unless asked.
   const head = await headlessRenderer(gpu.device, width, height, Number(process.env.MSAA ?? 0));
   // BESIDE=1 compiles the drawing pipelines beside the frames, as the app does on a laptop.
+  // three waits for a frame of the browser's while it compiles a kernel.
+  (globalThis as Record<string, unknown>).requestAnimationFrame ??= (f: () => void) =>
+    setTimeout(f, 0);
   const beside = process.env.BESIDE === '1' ? DrawingPipelines.on(head.renderer) : null;
   // The painterly study (WP-2.49): TREATMENTS=off,g1,g1d,g2,mix renders each view once per
   // treatment of the grass, as render-<seed>-<view>-<treatment>.png (the objects' treatments
@@ -6416,7 +6419,7 @@ it('renders preview views', { timeout }, async () => {
         beside.begin();
         scene.render(0);
         await gpu.finish();
-        whole = beside.skipped === before ? whole + 1 : 0;
+        whole = beside.skipped === before && beside.kernelsAhead === 0 ? whole + 1 : 0;
         if (whole === 0) await new Promise((r) => setTimeout(r, 200));
       }
       const rgb = await head.readRgb();

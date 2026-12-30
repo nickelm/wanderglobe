@@ -41,6 +41,8 @@ const known = new WeakMap<WebGPURenderer, DrawingPipelines>();
 export class DrawingPipelines {
   /** Draws left out so far, over all passes: a pass that leaves it unchanged drew everything. */
   skipped = 0;
+  /** Kernels (`kernelReady`) that are being compiled. */
+  kernelsAhead = 0;
   /** Materials whose text is written first, by name: the picture is nothing without them. */
   first: readonly string[] = [];
   /** The longest the main thread was held by one step of writing shaders (ms), and all of it. */
@@ -315,15 +317,19 @@ export class DrawingPipelines {
     const state = this.kernels.get(kernel);
     if (state === undefined) {
       this.kernels.set(kernel, 'asked');
+      this.kernelsAhead++;
       const { backend, _pipelines: pipelines } = this.renderer as Inner;
-      (this.renderer as Inner).compileComputeAsync(kernel).then(
-        // One that failed (three has said why) is never ready: three could not dispatch it.
-        () => {
-          const { pipeline } = pipelines.get(kernel);
-          if (pipeline && backend.get(pipeline).pipeline) this.kernels.set(kernel, 'ready');
-        },
-        (e: unknown) => console.error(`The kernel ${kernel.name} was not compiled`, e),
-      );
+      (this.renderer as Inner)
+        .compileComputeAsync(kernel)
+        .then(
+          // One that failed (three has said why) is never ready: three could not dispatch it.
+          () => {
+            const { pipeline } = pipelines.get(kernel);
+            if (pipeline && backend.get(pipeline).pipeline) this.kernels.set(kernel, 'ready');
+          },
+          (e: unknown) => console.error(`The kernel ${kernel.name} was not compiled`, e),
+        )
+        .finally(() => this.kernelsAhead--);
     }
     return state === 'ready';
   }
