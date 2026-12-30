@@ -96,11 +96,22 @@ describe('a world settled by its history', () => {
     expect(s.style!.every((x) => x !== 255)).toBe(true);
   });
 
+  it('gives longhouses to the peoples with Norse roots, and to no others', () => {
+    const packs = worldGiven(record, snapshot).cultures.map((c) => c.pack);
+    expect(packs).toEqual(
+      record.cultures.map((c) => (c.base === 'norse' ? 'norse-longhouses' : undefined)),
+    );
+    expect(new Set(packs).size).toBe(2);
+    for (const c of record.cultures)
+      if (c.building === 'longhouses under turf') expect(c.base).toBe('norse');
+    expect(record.cultures.some((c) => c.building === 'longhouses under turf')).toBe(true);
+  });
+
   it('gives the same answer each time, and a key that is known beforehand', () => {
     const again = buildSnapshot(structuredClone(land));
     expect(again.digest).toBe(snapshot.digest);
     expect(worldGiven(simulateHistory(again), again)).toEqual(worldGiven(record, snapshot));
-    expect(historyKey()).toBe('nornir-12');
-    expect(historyKey('x')).toBe('nornir-12-x');
+    expect(historyKey()).toBe('nornir-13');
+    expect(historyKey('x')).toBe('nornir-13-x');
   });
 });

@@ -14,7 +14,7 @@
         "hour": 14
       },
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -29,7 +29,7 @@
         "hour": 14
       },
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -44,7 +44,7 @@
         "hour": 14
       },
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "3",
@@ -72,7 +72,7 @@
         "hour": 14
       },
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -87,7 +87,7 @@
         "hour": 14
       },
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -102,7 +102,7 @@
         "hour": 14
       },
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "3",
@@ -187,7 +187,7 @@
         "pitch": -11.46
       },
       "settled": "given",
-      "history": "nornir-12",
+      "history": "nornir-13",
       "view": "deshe-brebarv"
     },
     {
@@ -204,7 +204,7 @@
         "pitch": -11.46
       },
       "settled": "given",
-      "history": "nornir-12",
+      "history": "nornir-13",
       "view": "bovwodan"
     },
     {
@@ -221,7 +221,7 @@
         "pitch": -11.46
       },
       "settled": "given",
-      "history": "nornir-12",
+      "history": "nornir-13",
       "view": "dinog-lynag"
     },
     {
@@ -238,7 +238,7 @@
         "pitch": -11.46
       },
       "settled": "given",
-      "history": "nornir-12",
+      "history": "nornir-13",
       "clock": {
         "day": 100,
         "hour": 23
@@ -258,7 +258,7 @@
         "pitch": -5.73
       },
       "settled": "given",
-      "history": "nornir-12",
+      "history": "nornir-13",
       "view": "ruin-paenaruth"
     },
     {
@@ -275,7 +275,7 @@
         "pitch": -1.72
       },
       "settled": "given",
-      "history": "nornir-12",
+      "history": "nornir-13",
       "view": "ruin-paenaruth-bank"
     },
     {
@@ -292,7 +292,7 @@
         "pitch": -4.58
       },
       "settled": "given",
-      "history": "nornir-12",
+      "history": "nornir-13",
       "view": "mound-elmaed"
     },
     {
@@ -309,7 +309,7 @@
         "pitch": -5.73
       },
       "settled": "given",
-      "history": "nornir-12",
+      "history": "nornir-13",
       "view": "ruin-codiem"
     },
     {
@@ -330,7 +330,7 @@
         "hour": 10
       },
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -350,7 +350,7 @@
         "hour": 10
       },
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -370,7 +370,7 @@
         "hour": 14
       },
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -390,7 +390,7 @@
         "hour": 14
       },
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -410,7 +410,7 @@
         "hour": 14
       },
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -430,7 +430,7 @@
         "hour": 14
       },
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -450,7 +450,7 @@
         "hour": 14
       },
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -471,7 +471,7 @@
       },
       "town": "street",
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -491,7 +491,7 @@
         "hour": 10
       },
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -512,7 +512,7 @@
       },
       "town": "street",
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -533,7 +533,7 @@
       },
       "town": "street",
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -554,7 +554,7 @@
       },
       "town": "street",
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -575,7 +575,7 @@
       },
       "town": "street",
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -596,7 +596,7 @@
       },
       "town": "street",
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "3",
@@ -653,7 +653,7 @@
       },
       "town": "street",
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -674,7 +674,7 @@
       },
       "town": "street",
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -695,7 +695,7 @@
       },
       "town": "street",
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -716,7 +716,7 @@
       },
       "town": "street",
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -737,7 +737,7 @@
       },
       "town": "street",
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
@@ -758,7 +758,7 @@
       },
       "town": "street",
       "settled": "given",
-      "history": "nornir-12"
+      "history": "nornir-13"
     },
     {
       "seed": "1983",
