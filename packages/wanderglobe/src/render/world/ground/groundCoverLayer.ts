@@ -440,7 +440,16 @@ export class GroundCoverLayer {
   private readonly ownBuilds = new BuildScheduler();
   /** Milliseconds per frame spent placing chunks without a shared budget. */
   buildBudgetMs = 3;
-  readonly stats = { chunks: 0, instances: 0, triangles: 0, pending: 0, draws: 0, roots: 0 };
+  readonly stats = {
+    chunks: 0,
+    instances: 0,
+    triangles: 0,
+    pending: 0,
+    draws: 0,
+    roots: 0,
+    /** What the last fill of the meshes took (ms). */
+    fillMs: 0,
+  };
 
   private readonly chunks = new Map<string, Chunk>();
   /** Chunks being placed, a few rows per frame. */
@@ -1136,7 +1145,11 @@ export class GroundCoverLayer {
     const forward = view ? new Vec3d(view.forward.x, view.forward.y, view.forward.z) : null;
     const moved = !this.filledAt || this.filledAt.distanceTo(eye) > REFILL_STEP;
     const turned = forward !== null && forward.dot(this.filledForward) < REFILL_TURN;
-    if (this.dirty || moved || turned) this.fill(eye, ranges, view, forward);
+    if (this.dirty || moved || turned) {
+      const t0 = performance.now();
+      this.fill(eye, ranges, view, forward);
+      this.stats.fillMs = performance.now() - t0;
+    }
     this.updateAir(eye, heightAboveGround, R, airNow);
     // The roots' pass: after a fill, and now and then for the wetness and the season.
     const r = this.roots;

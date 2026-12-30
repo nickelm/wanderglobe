@@ -759,3 +759,57 @@ describe('the settlement kit (WP-2.4d)', () => {
     expect(top('market-stalls')).toBeLessThan(4.5);
   });
 });
+
+describe("the forest floor's parts (WP-2.231a)", () => {
+  const blob = { type: 'blob', center: [0, 0, 0], radius: [1, 1, 1], sides: 12, stacks: 8 };
+  const radii = (m: { position: Float32Array }) => {
+    const out: number[] = [];
+    for (let i = 0; i < m.position.length; i += 3)
+      out.push(Math.hypot(m.position[i]!, m.position[i + 1]!, m.position[i + 2]!));
+    return out;
+  };
+
+  it('shapes a blob by broad waves: within their amount, closed, the same each time', () => {
+    const round = buildModel(one(blob));
+    const wavy = buildModel(one({ ...blob, waves: 0.25, seed: 3 }));
+    const r = radii(wavy);
+    expect(Math.min(...r)).toBeGreaterThanOrEqual(0.75 - 1e-6);
+    expect(Math.max(...r)).toBeLessThanOrEqual(1.25 + 1e-6);
+    expect(Math.max(...r) - Math.min(...r)).toBeGreaterThan(0.15);
+    expect(wavy.position.length).toBe(round.position.length);
+    expect(signedVolume(wavy.position)).toBeGreaterThan(2);
+    // Every edge is shared by two faces: no gap opens where the waves lift a vertex.
+    const at = (i: number) =>
+      [0, 1, 2].map((k) => (Math.round(wavy.position[i * 3 + k]! * 1e5) + 0) / 1e5).join();
+    const edges = new Map<string, number>();
+    for (let f = 0; f < wavy.position.length / 9; f++)
+      for (let k = 0; k < 3; k++) {
+        const e = [at(f * 3 + k), at(f * 3 + ((k + 1) % 3))].sort().join('|');
+        edges.set(e, (edges.get(e) ?? 0) + 1);
+      }
+    expect([...edges.values()].every((n) => n === 2)).toBe(true);
+    expect(buildModel(one({ ...blob, waves: 0.25, seed: 3 })).position).toEqual(wavy.position);
+    expect(buildModel(one({ ...blob, waves: 0.25, seed: 4 })).position).not.toEqual(wavy.position);
+  });
+
+  it('draws a frond out along its yaw, both faces of each leaflet', () => {
+    const of = { type: 'frond', from: [0, 0, 0], length: 1, rise: 0.5, width: 0.2, segments: 6 };
+    const m = buildModel(one({ ...of, yaw: 90 }));
+    expect(m.position.length / 9).toBe(4 * 6);
+    let far = 0;
+    let top = 0;
+    let side = 0;
+    for (let i = 0; i < m.position.length; i += 3) {
+      far = Math.min(far, m.position[i + 2]!);
+      top = Math.max(top, m.position[i + 1]!);
+      side = Math.max(side, Math.abs(m.position[i]!));
+    }
+    // Yaw 90° points along −z; it arches over a crest and is as wide as its leaflets reach.
+    expect(far).toBeCloseTo(-1, 1);
+    expect(top).toBeGreaterThan(0.35);
+    expect(side).toBeGreaterThan(0.1);
+    expect(side).toBeLessThanOrEqual(0.2 + 1e-6);
+    expect(signedVolume(m.position)).toBeCloseTo(0, 6);
+    expect(() => one({ ...of, segments: 15 })).toThrow(ModelSpecError);
+  });
+});

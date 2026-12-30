@@ -186,6 +186,21 @@ describe('the forest floor on its own', () => {
     expect(stump * 1.1).toBeLessThan(OBSTACLE.step);
   });
 
+  it('blocks a lying trunk in boxes that taper with it', () => {
+    for (const kind of ['floor-giant-fir', 'floor-giant-broad'] as const) {
+      // Its stem: the boxes lying along x, from the root plate to the thin end.
+      const stem = modelShapes(kind)
+        .filter((s) => s.group === 'bark' && s.halfLength > 0.6 && Math.abs(Math.sin(s.yaw)) < 0.4)
+        .sort((a, b) => a.x - b.x);
+      expect(stem.length, kind).toBeGreaterThanOrEqual(3);
+      const wide = stem.map((s) => s.halfWidth);
+      if (wide[0]! < wide.at(-1)!) wide.reverse();
+      for (let i = 1; i < wide.length; i++)
+        expect(wide[i]!, `${kind} ${i}`).toBeLessThan(wide[i - 1]!);
+      expect(wide.at(-1)!).toBeLessThan(0.75 * wide[0]!);
+    }
+  });
+
   it('gives different woods different floors', () => {
     const p = floorPattern(R, 0, 0, 5);
     const site = { moisture: 0.9, meanT: 8, conifer: 0, tropical: 0, steep: 0, hollow: 0 };
