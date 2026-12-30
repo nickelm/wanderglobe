@@ -51,6 +51,7 @@ import { Volumetrics } from './clouds/volumetrics';
 import { WeatherTexture } from './clouds/weatherTexture';
 import { ForestLayer } from './forest/forestLayer';
 import { GrassLayer } from './ground/grassLayer';
+import { FLOOR_KIT } from './ground/coverKit';
 import { GroundCoverLayer } from './ground/groundCoverLayer';
 import { FieldBoundaryLayer } from './fields/boundaryLayer';
 import { GlobeMesh } from '../common/globeMesh';
@@ -132,7 +133,7 @@ export function wetnessStep(effectDt: number, gameStep: number): number {
 /** The layers that build before all others (`WorldScene.buildFirst`). */
 const GROUND: ReadonlySet<string> = new Set(['terrain']);
 const TREES: ReadonlySet<string> = new Set(['terrain', 'trees']);
-const COVER: ReadonlySet<string> = new Set(['terrain', 'cover']);
+const COVER: ReadonlySet<string> = new Set(['terrain', 'cover', 'floor']);
 const NONE: ReadonlySet<string> = new Set();
 /** Materials without which a cover does not come off (`pictureWhole`), by name. */
 const PICTURE = /^(ground|ground depth|Background.*|post .*|bloom .*|Character)$/;
@@ -196,6 +197,8 @@ export class WorldScene {
   readonly forest: ForestLayer;
   /** Ground cover near a low camera. */
   readonly groundCover: GroundCoverLayer;
+  /** What lies under the forests' trees (WP-2.231a): a second cover layer, with the floor's kit. */
+  readonly forestFloor: GroundCoverLayer;
   /** The grass carpet (WP-2.49): the mix by default (D-332); mode 'off' draws nothing. */
   readonly grass: GrassLayer;
   /** Buildings of towns and industry near the camera. */
@@ -382,6 +385,13 @@ export class WorldScene {
       this.climate,
       this.terrain.land,
     );
+    this.forestFloor = new GroundCoverLayer(
+      this.terrain,
+      this.lighting,
+      this.climate,
+      this.terrain.land,
+      FLOOR_KIT,
+    );
     this.grass = new GrassLayer(this.terrain, this.lighting);
     this.structures = new StructureLayer(this.terrain, this.lighting);
     this.cities = new CityLayer(this.terrain, this.lighting);
@@ -400,6 +410,7 @@ export class WorldScene {
       this.terrain,
       this.forest,
       this.groundCover,
+      this.forestFloor,
       this.structures,
       this.cities,
       this.grown,
@@ -411,6 +422,7 @@ export class WorldScene {
     this.forest.cityBuilt = cityBuilt;
     this.terrain.cityBuilt = cityBuilt;
     this.groundCover.cityBuilt = cityBuilt;
+    this.forestFloor.cityBuilt = cityBuilt;
     this.groundCover.planted = (c, reach) =>
       this.cities.enabled ? this.cities.planted(c, reach) : [];
     // What grows on a settlement's ground is placed anew, and nothing else, and stands as it was
@@ -427,14 +439,18 @@ export class WorldScene {
       };
       this.forest.dropWhere(touched);
       this.groundCover.dropWhere(touched);
+      this.forestFloor.dropWhere(touched);
       const eye = this.scratch.copy(this.lastEye).normalize();
       if (eye.distanceTo(center) * R < reach + GRASS_NEAR) this.grass.refresh();
     };
-    this.cities.onDust = (center, reach) =>
-      this.groundCover.dropWhere((t) => {
+    this.cities.onDust = (center, reach) => {
+      const dusted = (t: TileKey): boolean => {
         const { c, angle } = tileCap(t);
         return c.distanceTo(center) < angle + reach / options.radius;
-      });
+      };
+      this.groundCover.dropWhere(dusted);
+      this.forestFloor.dropWhere(dusted);
+    };
     this.grass.townGrass = (c, reach) =>
       this.cities.enabled ? this.cities.grassTester(c, reach) : null;
     this.bridges = new BridgeLayer(this.terrain, this.lighting);
@@ -452,6 +468,7 @@ export class WorldScene {
       this.terrain.group,
       this.forest.group,
       this.groundCover.group,
+      this.forestFloor.group,
       this.grass.group,
       this.structures.group,
       this.cities.group,
@@ -579,6 +596,7 @@ export class WorldScene {
     this.structures.setScene(scene);
     this.forest.setInfrastructure(scene);
     this.groundCover.setInfrastructure(scene);
+    this.forestFloor.setInfrastructure(scene);
     this.grass.setInfrastructure(scene);
     this.openings.setSites(scene?.openingSites ?? [], this.orbit.radius);
   }
@@ -649,6 +667,7 @@ export class WorldScene {
     this.samples ??= [
       ...this.forest.sample(),
       ...this.groundCover.sample(renderer),
+      ...this.forestFloor.sample(renderer),
       ...this.grass.sample(renderer),
     ];
     for (const mesh of this.samples) {
@@ -732,6 +751,7 @@ export class WorldScene {
     if (again) this.terrain.setWorld(world);
     this.forest.dropNear(near);
     this.groundCover.dropNear(near);
+    this.forestFloor.dropNear(near);
     this.grass.dropNear(near);
     if (world.farmland) this.fieldBoundaries.dropNear(near);
     return again;
@@ -1026,6 +1046,13 @@ export class WorldScene {
         { view: this.weatherView, gameTime: this.gameTime, dt: effectDt },
         this.renderer,
       );
+      this.forestFloor.update(
+        o.eye,
+        aboveGround,
+        cull,
+        { view: this.weatherView, gameTime: this.gameTime, dt: effectDt },
+        this.renderer,
+      );
       this.grass.update(
         o.eye,
         aboveGround,
@@ -1076,6 +1103,7 @@ export class WorldScene {
       this.openings.group.visible = false;
       this.forest.group.visible = false;
       this.groundCover.group.visible = false;
+      this.forestFloor.group.visible = false;
       this.grass.group.visible = false;
       this.structures.group.visible = false;
       this.cities.group.visible = false;
@@ -1107,6 +1135,7 @@ export class WorldScene {
         ? [
             this.forest.group,
             this.groundCover.group,
+            this.forestFloor.group,
             this.structures.group,
             this.cities.group,
             this.fieldBoundaries.group,
@@ -1186,6 +1215,7 @@ export class WorldScene {
       this.terrain.group,
       this.forest.group,
       this.groundCover.group,
+      this.forestFloor.group,
       this.grass.group,
       this.structures.group,
       this.cities.group,
@@ -1251,6 +1281,7 @@ export class WorldScene {
     this.terrain.dispose();
     this.forest.dispose();
     this.groundCover.dispose();
+    this.forestFloor.dispose();
     this.grass.dispose();
     this.structures.dispose();
     this.cities.dispose();

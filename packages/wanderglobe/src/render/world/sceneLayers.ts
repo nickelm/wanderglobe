@@ -51,6 +51,7 @@ type Host = Pick<
   WorldScene,
   | 'grass'
   | 'groundCover'
+  | 'forestFloor'
   | 'structures'
   | 'forest'
   | 'terrain'
@@ -67,11 +68,13 @@ type Host = Pick<
 const BASE_RANGE = {
   grass: GROUND_PROFILE.layers.grass.range[1],
   cover: GROUND_PROFILE.layers.cover.range[1],
+  forestFloor: GROUND_PROFILE.layers.forestFloor.range[1],
 };
 
 /** The shared build budget's lease names of the layers on it. */
 const LEASES: Partial<Record<LayerName, string>> = {
   cover: 'cover',
+  forestFloor: 'floor',
   buildings: 'buildings',
   trees: 'trees',
   fieldBoundaries: 'boundaries',
@@ -102,6 +105,15 @@ const WRITERS: Record<LayerName, (s: Host, b: LayerBudget, was: LayerBudget | nu
     const c = s.groundCover;
     c.enabled = b.enabled;
     c.rangeScale = b.range[1] / BASE_RANGE.cover;
+    if (was && !b.enabled) c.release();
+    else if (was && !sameRange(was, b)) c.clear();
+  },
+  // The forest's floor, a second cover layer with a kit of its own (WP-2.231a); as the cover.
+  forestFloor: (s, b, was) => {
+    const c = s.forestFloor;
+    c.enabled = b.enabled;
+    c.rangeScale = b.range[1] / BASE_RANGE.forestFloor;
+    if (b.bands?.simple !== undefined) c.simpleFrom = b.bands.simple;
     if (was && !b.enabled) c.release();
     else if (was && !sameRange(was, b)) c.clear();
   },
@@ -211,6 +223,7 @@ const WRITERS: Record<LayerName, (s: Host, b: LayerBudget, was: LayerBudget | nu
 function regrow(s: Host): void {
   s.grass.release();
   s.groundCover.clear();
+  s.forestFloor.clear();
   s.structures.clear();
   s.forest.clear();
   s.fieldBoundaries.clear();

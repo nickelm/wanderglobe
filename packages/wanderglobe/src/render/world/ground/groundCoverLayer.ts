@@ -78,13 +78,8 @@ import type { TileKey } from '../../../core/tiles';
 import { Vec3d } from '../../../core/vec3d';
 import { srgbToLinear } from '../../common/palette';
 import type { TileData } from '../../../world/gpu/tileSynth';
-import {
-  COVER_HEIGHT,
-  COVER_KINDS,
-  coverSeed,
-  ROCK_KINDS,
-  SOLID_KINDS,
-} from '../../../world/groundCover';
+import { FLOOR_ROCKS, FLOOR_SOLIDS } from '../../../world/forestFloor';
+import { COVER_KINDS, ROCK_KINDS, SOLID_KINDS } from '../../../world/groundCover';
 import type { CoverKind } from '../../../world/groundCover';
 import { buildModel } from '../../common/models/builder';
 import type { BuiltModel } from '../../common/models/builder';
@@ -95,13 +90,8 @@ import type { ClimateTexture } from '../../common/climateTexture';
 import { colorFor } from '../../common/terrain/tileMesh';
 import type { MeshOptions } from '../../common/terrain/tileMesh';
 import { coverGround } from '../../common/terrain/placementGround';
-import {
-  COVER_SPLIT,
-  COVER_TILE_LEVEL,
-  coverOrigin,
-  coverPlanter,
-} from '../../../world/placement/cover';
-import type { CoverContext, CoverPut } from '../../../world/placement/cover';
+import { COVER_SPLIT, COVER_TILE_LEVEL, coverOrigin } from '../../../world/placement/cover';
+import type { CoverContext } from '../../../world/placement/cover';
 import type { PlacedItems } from '../../../world/obstacles';
 import { riverStretches } from '../../../world/placement/rivers';
 import { treeDataTile } from '../../../world/placement/trees';
@@ -132,6 +122,8 @@ import {
   COVER_PLACEMENT,
   COVER_PART,
   coverPartOf,
+  mossOver,
+  mossTone,
   mushroomTone,
   PAINT_COVER,
   ROCK_LOOK,
@@ -141,11 +133,14 @@ import {
   UPRIGHT,
   woodTone,
 } from './coverPaint';
+import { GROUND_KIT } from './coverKit';
+import type { CoverKit, ItemKind, ItemPut } from './coverKit';
 import { CARPET_WATER, groundFacts, groundRootNode, ROOT_INPUTS } from './groundRoots';
 import type { FactsTile, RootInput } from './groundRoots';
 import { castShadows } from '../lighting/objectShadow';
 
 export * from '../../../world/placement/cover';
+export { COVER_RANGE } from './coverKit';
 import { dropMesh } from '../../common/dropMesh';
 
 type V3 = Node<'vec3'>;
@@ -156,69 +151,24 @@ type F = Node<'float'>;
 export const ROOTED_KINDS: ReadonlySet<CoverKind> = new Set(
   COVER_KINDS.filter((k) => !ROCK_KINDS.has(k) && !SOLID_KINDS.has(k)),
 );
-/** Grass-like kinds lit like the ground (WP-2.54b): all rooted kinds but the bushes. */
-const UPRIGHT_KINDS: ReadonlySet<CoverKind> = new Set(
-  [...ROOTED_KINDS].filter((k) => k !== 'cover-bush' && k !== 'cover-bush-dry'),
-);
-/** Bushes lit as clumps (WP-2.54b). */
-const BUSH_KINDS: ReadonlySet<CoverKind> = new Set(['cover-bush', 'cover-bush-dry']);
-/** Logs, whose axis runs along the model's x (WP-2.54b). */
-const LOG_KINDS: ReadonlySet<CoverKind> = new Set(['cover-log-3', 'cover-log-6']);
+const rootedKind = (kind: ItemKind): boolean =>
+  !ROCK_KINDS.has(kind as CoverKind) &&
+  !SOLID_KINDS.has(kind as CoverKind) &&
+  !FLOOR_ROCKS.has(kind) &&
+  !FLOOR_SOLIDS.has(kind);
 /** The facts a rooted item carries per its root: color, landform, slope (four floats each). */
 export const ROOT_FACTS = 12;
-/** The most rooted items drawn with roots at once; beyond it a kind draws its own color. */
-export const ROOT_CAP = 32768;
+/** The most rooted items the ground cover draws with roots at once; beyond it a kind draws its own color. */
+export const ROOT_CAP = GROUND_KIT.rootCap;
 /** How often the roots are evaluated again with the items unchanged (s): wetness, season. */
 const ROOT_EVERY = 0.5;
 
 /**
  * Floats per item: base (3), displacement per exaggeration (3), up (3), scale, angle, mean T,
- * half-range, color (3), the depth of the painted water it stands on (m, 0 on land).
+ * half-range, color (3), the depth of the painted water it stands on (m, 0 on land), its lean along
+ * its own x and z (m/m, 0 upright).
  */
-export const COVER_FLOATS = 17;
-
-/** Each kind's range (m): full size to 70% of it, gone at it; nothing above it either. */
-export const COVER_RANGE: Readonly<Record<CoverKind, number>> = {
-  'cover-tuft': 150,
-  'cover-tuft-dry': 150,
-  'cover-flowers-cream': 140,
-  'cover-flowers-yellow': 140,
-  'cover-flowers-violet': 140,
-  'cover-pebbles': 120,
-  'cover-tussock': 220,
-  'cover-reeds': 260,
-  'cover-bush': 450,
-  'cover-bush-dry': 450,
-  'cover-boulder-small': 300,
-  'cover-boulder': 650,
-  'cover-boulder-lichen': 650,
-  'cover-slab': 700,
-  'cover-boulder-large': 800,
-  // The understory (WP-2.54b).
-  'cover-fern': 120,
-  'cover-fern-tall': 160,
-  'cover-stump': 250,
-  'cover-log-3': 300,
-  'cover-log-6': 350,
-  'cover-mushrooms-brown': 45,
-  'cover-mushrooms-red': 45,
-  'cover-stone': 60,
-};
-
-/** How far each plant bends in the wind (1: a grass tuft; rocks do not). */
-const STIFFNESS: Partial<Record<CoverKind, number>> = {
-  'cover-tuft': 1,
-  'cover-tuft-dry': 1,
-  'cover-flowers-cream': 0.9,
-  'cover-flowers-yellow': 0.9,
-  'cover-flowers-violet': 0.9,
-  'cover-tussock': 0.8,
-  'cover-reeds': 1.1,
-  'cover-bush': 0.2,
-  'cover-bush-dry': 0.2,
-  'cover-fern': 0.5,
-  'cover-fern-tall': 0.45,
-};
+export const COVER_FLOATS = 19;
 
 /** Tip lean (fraction of the plant's height) per m/s of wind across it, and its most. */
 const LEAN_PER_SPEED = 0.05;
@@ -254,19 +204,22 @@ export interface CoverChunk {
   origin: Vec3d;
   /** Mean height of its ground (m, before exaggeration), to place its bounds. */
   lift: number;
-  lists: Map<CoverKind, Float32Array>;
+  lists: Map<ItemKind, Float32Array>;
   /**
-   * Per plant item of `lists` (the kinds of `ROOTED_KINDS`), the ground's facts at its cell for
+   * Per plant item of `lists` (the kinds that are neither rock nor solid), the ground's facts at its cell for
    * its roots (WP-2.54b, `groundRoots.ts`): ROOT_FACTS floats each, the biome's color and the
    * forest's density, the landform, the slope.
    */
-  roots: Map<CoverKind, Float32Array>;
+  roots: Map<ItemKind, Float32Array>;
   /**
    * Per cell of the chunk (row by row, `span` a side): FIELD_CELL_FIELD inside a field,
    * FIELD_CELL_VERGE on its verge near a boundary, else 0; for the ground metrics (D-135).
    */
   fields: Uint8Array;
 }
+
+/** A kit's rules, ready for a world (`CoverKit.planter`). */
+export type Planter = ReturnType<CoverKit['planter']>;
 
 /**
  * Places chunk (part.i, part.j) of level-9 tile `t`. Pure: no GPU. `seed` is
@@ -279,8 +232,9 @@ export function placeCoverChunk(
   opts: MeshOptions,
   seed: number,
   ctx: CoverContext,
+  plant: Planter = GROUND_KIT.planter(0, opts.radius),
 ): CoverChunk {
-  const it = coverPlacer(t, part, data, opts, seed, ctx);
+  const it = coverPlacer(t, part, data, opts, seed, ctx, plant);
   for (;;) {
     const r = it.next();
     if (r.done) return r.value;
@@ -298,12 +252,13 @@ export function* coverPlacer(
   opts: MeshOptions,
   seed: number,
   ctx: CoverContext,
+  plant: Planter = GROUND_KIT.planter(0, opts.radius),
 ): Generator<void, CoverChunk, void> {
   const R = opts.radius;
   const at = coverGround(t, data, opts);
   const origin = coverOrigin(t, part, R);
-  const out = new Map<CoverKind, number[]>();
-  const rootOut = new Map<CoverKind, number[]>();
+  const out = new Map<ItemKind, number[]>();
+  const rootOut = new Map<ItemKind, number[]>();
   // The ground's facts at a cell, for its plants' roots (WP-2.54b), once a cell.
   const facts = {
     slope: new Float32Array(4),
@@ -324,7 +279,7 @@ export function* coverPlacer(
   let rgb: Rgb = [0, 0, 0];
   let tint = [1, 1, 1];
   let factsDone = false;
-  const put: CoverPut = (it, p, hp, cell) => {
+  const put: ItemPut = (it, p, hp, cell) => {
     if (own.x !== cell.d.x || own.y !== cell.d.y || own.z !== cell.d.z) {
       own.copy(cell.d);
       factsDone = false;
@@ -354,8 +309,10 @@ export function* coverPlacer(
         ? ([-tone[0], -tone[1], -tone[2]] as const)
         : ([0, 1, 2] as const).map((c) => srgbToLinear(rgb[c]) * tint[c]! * it.shade)),
       at.depth(),
+      it.lean?.[0] ?? 0,
+      it.lean?.[1] ?? 0,
     );
-    if (!ROOTED_KINDS.has(it.kind)) return;
+    if (!rootedKind(it.kind)) return;
     if (!factsDone) {
       factsAt(cell.d, cell.h, cell.habitability);
       factsDone = true;
@@ -366,10 +323,10 @@ export function* coverPlacer(
       roots.push(f[0]!, f[1]!, f[2]!, f[3]!);
   };
   const banks = ctx.banks ?? CARPET_WATER.rivers;
-  const placed = yield* coverPlanter(at, part, seed, { ...ctx, banks }, put);
-  const lists = new Map<CoverKind, Float32Array>();
+  const placed = yield* plant(at, part, seed, { ...ctx, banks }, put);
+  const lists = new Map<ItemKind, Float32Array>();
   for (const [kind, list] of out) lists.set(kind, Float32Array.from(list));
-  const roots = new Map<CoverKind, Float32Array>();
+  const roots = new Map<ItemKind, Float32Array>();
   for (const [kind, list] of rootOut) roots.set(kind, Float32Array.from(list));
   return { tile: t, part, ...placed, lists, roots };
 }
@@ -442,6 +399,8 @@ export class GroundCoverLayer {
   enabled = true;
   /** Scales every kind's range (quality tiers; 1 = laptop). */
   rangeScale = 1;
+  /** Where the kinds with a simpler model change to it (m; null: the kit's own). */
+  simpleFrom: number | null = null;
   /** The world view's shared build budget (WP-2.12a); null: one of its own, `buildBudgetMs`. */
   builds: BuildScheduler | null = null;
   private readonly ownBuilds = new BuildScheduler();
@@ -452,19 +411,25 @@ export class GroundCoverLayer {
   private readonly chunks = new Map<string, Chunk>();
   /** Chunks being placed, a few rows per frame. */
   private readonly building = new Map<string, Generator<void, CoverChunk, void>>();
-  private readonly meshes = new Map<CoverKind, Mesh>();
-  private readonly geometries = new Map<CoverKind, ReturnType<typeof coverGeometry>>();
+  /** By model: a kind's own, and its simpler one from afar. */
+  private readonly meshes = new Map<string, Mesh>();
+  private readonly geometries = new Map<string, ReturnType<typeof coverGeometry>>();
+  /** What is drawn: each kind's items between two distances (m) under a model. */
+  private readonly drawn: readonly { kind: ItemKind; model: string; from: number; to: number }[];
+  /** The kit's rules for the world on screen. */
+  private plant: Planter | null = null;
   private readonly material: MeshBasicNodeMaterial;
   /**
    * The roots (WP-2.54b): the rooted items drawn, their inputs as the grass carpet's roots take
    * them (`ROOT_INPUTS`), and the ground's albedo and normal the pass writes for each.
    */
-  private readonly roots = {
+  private readonly roots: ReturnType<GroundCoverLayer['makeRoots']>;
+  private readonly makeRoots = (cap: number) => ({
     inputs: Object.fromEntries(
-      ROOT_INPUTS.map((k) => [k, new StorageBufferAttribute(new Float32Array(ROOT_CAP * 4), 4)]),
+      ROOT_INPUTS.map((k) => [k, new StorageBufferAttribute(new Float32Array(cap * 4), 4)]),
     ) as Record<RootInput, StorageBufferAttribute>,
-    albedo: new StorageBufferAttribute(new Float32Array(ROOT_CAP * 4), 4),
-    normal: new StorageBufferAttribute(new Float32Array(ROOT_CAP * 4), 4),
+    albedo: new StorageBufferAttribute(new Float32Array(cap * 4), 4),
+    normal: new StorageBufferAttribute(new Float32Array(cap * 4), 4),
     count: uniform(0, 'uint'),
     /** The anchor relative to the eye (m). */
     offset: uniform(new Vector3()),
@@ -472,7 +437,7 @@ export class GroundCoverLayer {
     /** Rooted items filled since the pass last ran, and seconds until it runs again. */
     stale: false,
     every: 0,
-  };
+  });
   /** Whether the roots' pass has run: before it, nothing knows where it stands. */
   private rooted = false;
   private rootPass: ComputeNode | null = null;
@@ -520,18 +485,28 @@ export class GroundCoverLayer {
     private readonly lighting: PlanetLighting,
     private readonly climate: ClimateTexture,
     private readonly land: LandShading,
+    private readonly kit: CoverKit = GROUND_KIT,
   ) {
-    for (const kind of COVER_KINDS)
+    this.roots = this.makeRoots(kit.rootCap);
+    this.drawn = kit.kinds.flatMap((kind) => {
+      const far = kit.far[kind];
+      if (!far) return [{ kind, model: kind, from: 0, to: Infinity }];
+      return [
+        { kind, model: kind, from: 0, to: far.from },
+        { kind, model: far.model, from: far.from, to: Infinity },
+      ];
+    });
+    for (const { kind, model } of this.drawn)
       this.geometries.set(
-        kind,
-        coverGeometry(buildModel(MODEL_SPECS[kind]!), ROCK_KINDS.has(kind)),
+        model,
+        coverGeometry(buildModel(MODEL_SPECS[model]!), kit.rocks.has(kind)),
       );
     this.material = this.buildMaterial(lighting);
   }
 
   private buildMaterial(lighting: PlanetLighting): MeshBasicNodeMaterial {
     const m = new MeshBasicNodeMaterial({ side: FrontSide });
-    m.name = 'ground cover';
+    m.name = this.kit.lease === 'cover' ? 'ground cover' : `ground cover (${this.kit.lease})`;
     const land = this.land;
     const base = attribute('iBase', 'vec3');
     const disp = attribute('iDisp', 'vec3');
@@ -540,7 +515,8 @@ export class GroundCoverLayer {
     const carried = attribute('iColor', 'vec3');
     const ground = abs(carried);
     const dusted = carried.x.lessThan(0);
-    const depth = attribute('iDepth', 'float');
+    const lying = attribute('iLying', 'vec3'); // the water's depth, the lean along x and z
+    const depth = lying.x;
     const ex = this.terrain.exaggerationUniform;
     const { low } = this.terrain.water;
     const perMesh = (key: string, fallback: number) =>
@@ -561,6 +537,9 @@ export class GroundCoverLayer {
     const log = perMesh('log', 0);
     const axisY = perMesh('axisY', 0);
     const rootBase = perMesh('rootBase', -1);
+    // The forest floor's (WP-2.231a): how far moss covers rock and wood, and a bush's size.
+    const mossy = perMesh('mossy', 0);
+    const bushScale = perMesh('bushScale', BUSH_LOOK.scale);
     const air = this.air;
 
     // The surface temperature today (as the trees' compaction and landShading.ts).
@@ -582,6 +561,12 @@ export class GroundCoverLayer {
     // A rotation (x × y = z, as the model frame), not a reflection: front faces stay front.
     const ax = t0.mul(ca).add(t1.mul(sa));
     const az = t0.mul(sa).sub(t1.mul(ca));
+    // What lies on a slope leans with it: the frame its model stands in, `ax`, `up` and `az`
+    // themselves where it stands upright.
+    const mx = normalize(ax.add(up.mul(lying.y)));
+    const mz0 = az.add(up.mul(lying.z));
+    const mz = normalize(mz0.sub(mx.mul(dot(mz0, mx))));
+    const my = cross(mz, mx);
     const local = attribute('position', 'vec3');
     // At low tide the painted sea sinks to its bed (`LowSea`), and what stands on it with it. At
     // high tide the sea closes over it.
@@ -610,12 +595,12 @@ export class GroundCoverLayer {
     const rootAlbedoV = varyingProperty('vec4', 'vCoverRootAlbedo');
     const rootNormalV = varyingProperty('vec3', 'vCoverRootNormal');
     const rootsIn = {
-      albedo: storage(this.roots.albedo, 'vec4', ROOT_CAP).toReadOnly(),
-      normal: storage(this.roots.normal, 'vec4', ROOT_CAP).toReadOnly(),
+      albedo: storage(this.roots.albedo, 'vec4', this.kit.rootCap).toReadOnly(),
+      normal: storage(this.roots.normal, 'vec4', this.kit.rootCap).toReadOnly(),
     };
     // A bush half as large again (WP-2.79, D-366): its placed scale times BUSH_LOOK.scale.
     const size = params.x.mul(
-      select(bushy.greaterThan(0.5).and(COVER_LOOK.bushes.greaterThan(0.5)), BUSH_LOOK.scale, 1),
+      select(bushy.greaterThan(0.5).and(COVER_LOOK.bushes.greaterThan(0.5)), bushScale, 1),
     );
     m.positionNode = Fn(() => {
       const rel = modelWorldMatrix.mul(vec4(foot, 1)).xyz;
@@ -676,7 +661,7 @@ export class GroundCoverLayer {
         .mul(lean.add(flutter).mul(tall).mul(w))
         .sub(up.mul(lean.mul(lean).mul(0.5).mul(tall).mul(w)));
       const p = foot
-        .add(ax.mul(local.x).add(up.mul(local.y)).add(az.mul(local.z)).mul(s))
+        .add(mx.mul(local.x).add(my.mul(local.y)).add(mz.mul(local.z)).mul(s))
         .add(sway);
       const ap = lighting.atmosphere.aerialPerspective(
         modelWorldMatrix.mul(vec4(p, 1)).xyz as V3,
@@ -692,7 +677,7 @@ export class GroundCoverLayer {
       // The ground at the root, from the roots' pass (none for a kind without roots).
       const has = rootBase.greaterThanEqual(0);
       const slot = int(max(rootBase, 0)).add(int(instanceIndex)).toVar();
-      const inside = has.and(slot.lessThan(int(ROOT_CAP)));
+      const inside = has.and(slot.lessThan(int(this.kit.rootCap)));
       const at = select(inside, slot, int(0)) as unknown as Node<'int'>;
       const A = rootsIn.albedo.element(at) as unknown as Node<'vec4'>;
       const N = rootsIn.normal.element(at) as unknown as Node<'vec4'>;
@@ -707,12 +692,17 @@ export class GroundCoverLayer {
     const n0 = varying(
       soften(attribute('normal', 'vec3') as V3, attribute('softNormal', 'vec3') as V3),
     ) as unknown as V3;
-    const normal = normalize(ax.mul(n0.x).add(up.mul(n0.y)).add(az.mul(n0.z))) as V3;
+    const normal = normalize(mx.mul(n0.x).add(my.mul(n0.y)).add(mz.mul(n0.z))) as V3;
     const model = varying(
       soften(attribute('color', 'vec3') as V3, attribute('softColor', 'vec3') as V3),
     ) as unknown as V3;
-    const tint = attribute('tint', 'float');
-    const part = attribute('part', 'float');
+    // One varying for both, the inter-stage variables being all taken: every corner of a triangle
+    // has the same.
+    const what = varying(
+      (attribute('part', 'float') as F).add((attribute('tint', 'float') as F).mul(16)),
+    ) as unknown as F;
+    const tint = select(what.greaterThan(15.5), float(1), float(0)) as F;
+    const part = what.sub(tint.mul(16)) as F;
     // Green parts take the ground's brightness and half its hue, under the model's own
     // shading: a tuft matches its meadow and pales on dry ground, but stays a plant on gray
     // alpine or desert ground instead of turning that gray.
@@ -726,7 +716,8 @@ export class GroundCoverLayer {
     const stony = mix(ground, vec3(luma(ground as V3)), 0.25).mul(
       clamp(luma(model).mul(2.2).add(0.42), 0.5, 1.05),
     );
-    const kept = mix(model, model.mul(ratio), tint) as V3;
+    // Under a forest they keep more of their own green: the litter's brown is not their meadow.
+    const kept = mix(model, model.mul(ratio), tint.mul(mossy.mul(-0.55).add(1))) as V3;
     const own = select(dusted, mix(kept, stony, STONE_DUST), kept) as V3;
     m.colorNode = Fn(() => {
       // The materials' textures (WP-2.54b, coverPaint.ts): rock, wood and mushrooms, in the
@@ -751,6 +742,7 @@ export class GroundCoverLayer {
             temperature as F,
             dot(normal, up) as F,
             soften(float(1) as F, float(0) as F),
+            mossy as F,
           );
           tone.assign(r.tone);
           overColor.assign(r.over);
@@ -767,8 +759,26 @@ export class GroundCoverLayer {
           // A log's axis along x at `axisY`: the bark's frame takes y along the trunk.
           const q = mix(p, vec3(p.y.sub(axisY), p.x, p.z), log) as V3;
           tone.assign(woodTone(q, float(part.greaterThan(2.5)) as F, footprint as F));
+          If(mossy.greaterThan(0), () => {
+            const grown = mossOver(
+              p,
+              n0 as V3,
+              footprint as F,
+              wetV as F,
+              temperature as F,
+              dot(normal, up) as F,
+            );
+            overColor.assign(grown.color);
+            overShare.assign(grown.share.mul(mossy));
+          });
         },
       );
+      // A cushion of moss (WP-2.231a).
+      If(part.greaterThan(6.5), () => {
+        tone.assign(vec3(0));
+        overColor.assign(mossTone(p, n0 as V3, footprint as F));
+        overShare.assign(1);
+      });
       const isMushroom = part.greaterThan(3.5).and(part.lessThan(5.5));
       If(PAINT_COVER.wood.greaterThan(0.5).and(isMushroom), () => {
         tone.assign(mushroomTone(p, float(part.lessThan(4.5)) as F, footprint as F));
@@ -780,7 +790,9 @@ export class GroundCoverLayer {
       // The season browns them as it browns the grass around them (landShading.ts): by how
       // green the ground is, so a tuft never turns where its meadow does not.
       const green = clamp(ground.y.sub(max(ground.x, ground.z)).mul(12), 0, 1);
-      const autumn = smoothstep(12, 4, temperature).mul(green).mul(0.8).mul(tint);
+      // Under the trees a fern turns less, and moss not at all (WP-2.231a).
+      const turns = mix(float(0.8), float(0.55), mossy).mul(select(part.greaterThan(6.5), 0, 1));
+      const autumn = smoothstep(12, 4, temperature).mul(green).mul(turns).mul(tint);
       albedo = mix(albedo, land.autumnColor, autumn) as V3;
       albedo = land.wet(albedo);
       // Snow on rocks' upward faces where it lies.
@@ -860,7 +872,7 @@ export class GroundCoverLayer {
       If(PAINT_COVER.bushes.greaterThan(0.5).and(bushy.greaterThan(0.5)), () => {
         const leaf = bushTone(p, footprint as F, BUSH_CELL);
         const round = objectPoint.sub(vec3(0, bushCenter.mul(size), 0));
-        const sphere = normalize(ax.mul(round.x).add(up.mul(round.y)).add(az.mul(round.z)));
+        const sphere = normalize(mx.mul(round.x).add(my.mul(round.y)).add(mz.mul(round.z)));
         const soft = normalize(mix(normal, sphere, BUSH_ROUND)) as V3;
         const clumped = leanedNormal(
           soft,
@@ -929,11 +941,15 @@ export class GroundCoverLayer {
     const inputs = Object.fromEntries(
       ROOT_INPUTS.map((k) => [
         k,
-        storage(r.inputs[k], 'vec4', ROOT_CAP).toReadOnly() as unknown as StorageBufferNode<'vec4'>,
+        storage(
+          r.inputs[k],
+          'vec4',
+          this.kit.rootCap,
+        ).toReadOnly() as unknown as StorageBufferNode<'vec4'>,
       ]),
     ) as Record<RootInput, StorageBufferNode<'vec4'>>;
-    const outAlbedo = storage(r.albedo, 'vec4', ROOT_CAP);
-    const outNormal = storage(r.normal, 'vec4', ROOT_CAP);
+    const outAlbedo = storage(r.albedo, 'vec4', this.kit.rootCap);
+    const outNormal = storage(r.normal, 'vec4', this.kit.rootCap);
     return Fn(() => {
       const k = instanceIndex;
       If(k.lessThan(r.count), () => {
@@ -948,7 +964,7 @@ export class GroundCoverLayer {
         outNormal.element(k).assign(vec4(g.normal, 0));
       });
     })()
-      .compute(ROOT_CAP, [64])
+      .compute(this.kit.rootCap, [64])
       .setName('coverRoots');
   }
 
@@ -975,9 +991,10 @@ export class GroundCoverLayer {
     if (world !== this.lastWorld) {
       this.clear();
       this.lastWorld = world;
-      this.seed = world ? coverSeed(world.seed) : 0;
+      this.seed = world ? this.kit.seed(world.seed) : 0;
+      this.plant = null;
     }
-    const ranges = COVER_KINDS.map((k) => COVER_RANGE[k] * this.rangeScale);
+    const ranges = this.drawn.map((k) => (this.kit.range[k.kind] ?? 0) * this.rangeScale);
     const reachAll = Math.max(...ranges.filter((r) => r > heightAboveGround), 0);
     const show =
       this.enabled && world !== null && opts !== null && opts.mode === 'biome' && reachAll > 0;
@@ -1036,7 +1053,8 @@ export class GroundCoverLayer {
       understory: COVER_PLACEMENT.more,
       planted: this.planted,
     };
-    const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'cover');
+    const plant = (this.plant ??= this.kit.planter(world.seed, R));
+    const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, this.kit.lease);
     let pending = 0;
     let built = 0;
     for (const w of missing) {
@@ -1046,7 +1064,10 @@ export class GroundCoverLayer {
       while (data && lease.next()) {
         let it = this.building.get(w.s);
         if (!it)
-          this.building.set(w.s, (it = coverPlacer(w.tile, w.part, data, opts, this.seed, ctx)));
+          this.building.set(
+            w.s,
+            (it = coverPlacer(w.tile, w.part, data, opts, this.seed, ctx, plant)),
+          );
         const r = it.next();
         if (r.done) {
           this.building.delete(w.s);
@@ -1213,9 +1234,13 @@ export class GroundCoverLayer {
     const roots = this.roots;
     const rooting = PAINT_COVER.roots.value > 0.5;
     let slots = 0;
-    COVER_KINDS.forEach((kind, ki) => {
-      const range = ranges[ki]! + REFILL_STEP;
+    const simple = (d: number) => (d > 0 && d < Infinity ? (this.simpleFrom ?? d) : d);
+    this.drawn.forEach((what, ki) => {
+      const { kind, model } = what;
+      const from = simple(what.from);
+      const range = Math.min(simple(what.to), ranges[ki]! + REFILL_STEP);
       const r2 = range * range;
+      const near2 = from * from;
       const lists: { chunk: Chunk; data: Float32Array; roots?: Float32Array }[] = [];
       let capacity = 0;
       for (const c of this.chunks.values()) {
@@ -1230,14 +1255,14 @@ export class GroundCoverLayer {
         lists.push({ chunk: c, data, roots: c.roots.get(kind) });
         capacity += data.length / COVER_FLOATS;
       }
-      const mesh = this.meshFor(kind, capacity);
+      const mesh = this.meshFor(model, capacity, kind);
       if (!mesh) return;
       const g = mesh.geometry as InstancedBufferGeometry;
       const buffer = mesh.userData.buffer as InstancedInterleavedBuffer;
       const a = buffer.array as Float32Array;
       let count = 0;
       // This kind's roots from `slots` on, if they all fit.
-      const rooted = rooting && ROOTED_KINDS.has(kind) && slots + capacity <= ROOT_CAP;
+      const rooted = rooting && rootedKind(kind) && slots + capacity <= this.kit.rootCap;
       mesh.userData.rootBase = rooted ? slots : -1;
       const ri = roots.inputs;
       const rp = ri.pos.array as Float32Array;
@@ -1257,7 +1282,7 @@ export class GroundCoverLayer {
           const py = oy + data[o + 1]! + data[o + 4]! * ex;
           const pz = oz + data[o + 2]! + data[o + 5]! * ex;
           const dist2 = px * px + py * py + pz * pz;
-          if (dist2 > r2) continue;
+          if (dist2 > r2 || dist2 < near2) continue;
           if (forward && dist2 > 100) {
             const dist = Math.sqrt(dist2);
             if ((px * forward.x + py * forward.y + pz * forward.z) / dist < coneCos) continue;
@@ -1323,7 +1348,7 @@ export class GroundCoverLayer {
   forEachItemNear(
     point: Readonly<Vec3d>,
     reach: number,
-    fn: (id: string, kind: CoverKind, base: Readonly<Vec3d>, height: number) => void,
+    fn: (id: string, kind: ItemKind, base: Readonly<Vec3d>, height: number) => void,
   ): void {
     const ex = this.terrain.exaggerationUniform.value;
     const base = new Vec3d();
@@ -1341,7 +1366,7 @@ export class GroundCoverLayer {
             c.origin.z + data[o + 2]! + data[o + 5]! * ex,
           );
           if (base.distanceTo(point) <= reach)
-            fn(`${key}:${kind}:${i}`, kind, base, COVER_HEIGHT[kind] * data[o + 9]!);
+            fn(`${key}:${kind}:${i}`, kind, base, (this.kit.height[kind] ?? 0) * data[o + 9]!);
         }
       }
     }
@@ -1381,17 +1406,17 @@ export class GroundCoverLayer {
   /** Has the roots' pass and a mesh ready ahead of the first cover, as `ForestLayer.sample`. */
   sample(renderer: { compute(node: ComputeNode): unknown }): Mesh[] {
     kernelReady(renderer, (this.rootPass ??= this.rootKernel(this.lighting)));
-    const kind = [...this.geometries.keys()].find((k) => !this.meshes.has(k));
-    if (!kind) return [];
-    const mesh = this.meshFor(kind, 1)!;
-    this.meshes.delete(kind);
+    const idle = this.drawn.find((k) => !this.meshes.has(k.model));
+    if (!idle) return [];
+    const mesh = this.meshFor(idle.model, 1, idle.kind)!;
+    this.meshes.delete(idle.model);
     mesh.removeFromParent();
     return [mesh];
   }
 
-  /** The kind's mesh, with room for at least `capacity` items (null for none). */
-  private meshFor(kind: CoverKind, capacity: number): Mesh | null {
-    let mesh = this.meshes.get(kind) ?? null;
+  /** A model's mesh for items of `kind`, with room for at least `capacity` (null for none). */
+  private meshFor(model: string, capacity: number, kind: ItemKind): Mesh | null {
+    let mesh = this.meshes.get(model) ?? null;
     if (capacity === 0) {
       if (mesh) mesh.visible = false;
       return null;
@@ -1400,7 +1425,7 @@ export class GroundCoverLayer {
     if (mesh && have >= capacity) return mesh;
     // Grow by doubling: a new geometry (attributes cannot be resized in place).
     const cap = Math.max(256, 2 ** Math.ceil(Math.log2(capacity)));
-    const geo = this.geometries.get(kind)!;
+    const geo = this.geometries.get(model)!;
     const g = new InstancedBufferGeometry();
     g.setAttribute('position', new BufferAttribute(geo.position, 3));
     g.setAttribute('normal', new BufferAttribute(geo.normal, 3));
@@ -1421,7 +1446,7 @@ export class GroundCoverLayer {
     g.setAttribute('iUp', new InterleavedBufferAttribute(buffer, 3, 6));
     g.setAttribute('iParams', new InterleavedBufferAttribute(buffer, 4, 9));
     g.setAttribute('iColor', new InterleavedBufferAttribute(buffer, 3, 13));
-    g.setAttribute('iDepth', new InterleavedBufferAttribute(buffer, 1, 16));
+    g.setAttribute('iLying', new InterleavedBufferAttribute(buffer, 3, 16));
     g.instanceCount = 0;
     if (mesh) {
       mesh.geometry.dispose();
@@ -1429,20 +1454,23 @@ export class GroundCoverLayer {
     } else {
       mesh = new Mesh(g, this.material);
       mesh.frustumCulled = false;
-      mesh.userData.plant = ROCK_KINDS.has(kind) || SOLID_KINDS.has(kind) ? 0 : 1;
-      mesh.userData.upright = UPRIGHT_KINDS.has(kind) ? 1 : 0;
-      mesh.userData.bush = BUSH_KINDS.has(kind) ? 1 : 0;
+      const { kit } = this;
+      mesh.userData.plant = kit.rocks.has(kind) || kit.solids.has(kind) ? 0 : 1;
+      mesh.userData.bush = kit.bushes.has(kind) ? 1 : 0;
+      mesh.userData.upright = mesh.userData.plant === 1 && mesh.userData.bush === 0 ? 1 : 0;
+      mesh.userData.bushScale = kit.bushScale;
+      mesh.userData.mossy = kit.moss;
       // A bush's center: a third of its height up (its lumps are domes on the ground).
       mesh.userData.bushCenterY = geo.height * 0.3;
       // Stones, logs, stumps and bushes cast the objects' shadow (WP-2.78); blades do not.
       if (mesh.userData.plant === 0 || mesh.userData.bush === 1) castShadows(mesh, 'cover');
-      mesh.userData.log = LOG_KINDS.has(kind) ? 1 : 0;
+      mesh.userData.log = kit.logs.has(kind) ? 1 : 0;
       mesh.userData.axisY = geo.axisY;
-      mesh.userData.stiffness = STIFFNESS[kind] ?? 0;
+      mesh.userData.stiffness = kit.stiffness[kind] ?? 0;
       mesh.userData.height = geo.height;
       mesh.userData.triangles = geo.position.length / 9;
       this.group.add(mesh);
-      this.meshes.set(kind, mesh);
+      this.meshes.set(model, mesh);
     }
     mesh.userData.capacity = cap;
     mesh.userData.buffer = buffer;

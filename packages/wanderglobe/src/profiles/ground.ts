@@ -60,6 +60,9 @@ export const GROUND_PROFILE: EngineProfile = publishProfile({
     grass: { enabled: true, range: [0, 60], ceiling: 60, share: null },
     // The farthest kind, the large boulders; each kind's own range is its share of it.
     cover: { enabled: true, range: [0, 800], share: 1 },
+    // The farthest kind, the great boulders; `simple` is where the ferns give way to their simpler
+    // model (WP-2.231a).
+    forestFloor: { enabled: true, range: [0, 320], share: 1, bands: { simple: 26 } },
     buildings: { enabled: true, range: [0, 12_000], ceiling: 15_000, share: 1 },
     trees: { enabled: true, range: [0, 200], ceiling: 4000, share: 1 },
     // From where the mesh trees end; the crests' trees beyond, to `crests` (D-279).

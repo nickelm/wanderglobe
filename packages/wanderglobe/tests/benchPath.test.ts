@@ -116,6 +116,7 @@ describe('the benchmark layer switch', () => {
         clear: () => {},
       },
       groundCover: { enabled: true, rangeScale: 1, clear: () => {}, release: () => {} },
+      forestFloor: { enabled: true, rangeScale: 1, clear: () => {}, release: () => {} },
       grass: {
         mode: 'mix',
         contrast: u(),

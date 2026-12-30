@@ -75,6 +75,7 @@ it('switches the profile layers off and measures what they held', async () => {
         s.structures.stats.pending +
         s.cities.stats.pending +
         s.groundCover.stats.pending +
+        s.forestFloor.stats.pending +
         (s.bridges.stats.pending ?? 0) +
         s.fieldBoundaries.stats.pending;
       const sig = `${st.drawn}/${st.deepest}/${st.meshes}`;
@@ -101,6 +102,7 @@ it('switches the profile layers off and measures what they held', async () => {
     const groups = {
       grass: s.grass.group.children.length,
       cover: s.groundCover.group.children.length,
+      forestFloor: s.forestFloor.group.children.length,
       trees: s.forest.group.children.length,
       buildings: s.structures.group.children.length,
       settlements: s.cities.group.children.length,
@@ -113,6 +115,7 @@ it('switches the profile layers off and measures what they held', async () => {
       Object.entries({
         grass: s.grass.group,
         cover: s.groundCover.group,
+        forestFloor: s.forestFloor.group,
         trees: s.forest.group,
         buildings: s.structures.group,
         settlements: s.cities.group,

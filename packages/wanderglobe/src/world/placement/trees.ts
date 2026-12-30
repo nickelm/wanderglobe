@@ -290,6 +290,47 @@ export function plantTrees(
 }
 
 /**
+ * The forest's cover at a level-9 tile's sample (D-296, D-297), as the trees read it: the map's
+ * density through the clearings and the steep ground, the slope from the bake's heights SLOPE_STEP m
+ * either side. A crown stands on its lattice's site where this is over `CANOPY_THRESHOLD`, a tree of
+ * the open lattice only where it is under it (WP-2.231a: the forest's floor asks the same).
+ */
+export function forestCoverOf(
+  at: PlacementGround,
+  cSeed: number,
+): (sx: number, sy: number) => number {
+  const { tile: t, radius: R, data } = at;
+  const size = TILE_TEXELS * (1 << t.level);
+  const k = SLOPE_STEP / (((Math.PI / 2) * R) / size);
+  const coverDir = new Vec3d();
+  const heightAt = (sx: number, sy: number) => {
+    const [fx, fy] = at.source(sx, sy);
+    return bakeHeightAt(data, fx, fy);
+  };
+  return (sx, sy) => {
+    const [fx, fy] = at.source(sx, sy);
+    const f = at.forest(fx, fy);
+    if (f <= 0) return 0;
+    const gx = (heightAt(sx + k, sy) - heightAt(sx - k, sy)) / (2 * SLOPE_STEP);
+    const gy = (heightAt(sx, sy + k) - heightAt(sx, sy - k)) / (2 * SLOPE_STEP);
+    cubeFaceUvToDirection(
+      t.face,
+      (t.x * TILE_TEXELS + sx) / size,
+      (t.y * TILE_TEXELS + sy) / size,
+      coverDir,
+    );
+    return forestCover(
+      coverDir.x * R,
+      coverDir.y * R,
+      coverDir.z * R,
+      f,
+      exact.hypot(gx, gy),
+      cSeed,
+    );
+  };
+}
+
+/**
  * `plantTrees` a lattice row at a time: yields after each row, so a caller can
  * spread a part's placement over frames (a dense part takes tens of
  * milliseconds); returns the instances.
@@ -378,32 +419,8 @@ export function* treePlanter(
       scratch,
     );
 
-  const coverDir = new Vec3d();
-  /**
-   * The forest's cover at sample (sx, sy) (D-296, D-297): the map's density through the
-   * clearings and the steep ground, the slope from the bake's heights SLOPE_STEP m either side.
-   */
-  const coverAt = (sx: number, sy: number): number => {
-    const f = density(sx, sy);
-    if (f <= 0) return 0;
-    const k = SLOPE_STEP / sampleM;
-    const gx = (heightAt(sx + k, sy) - heightAt(sx - k, sy)) / (2 * SLOPE_STEP);
-    const gy = (heightAt(sx, sy + k) - heightAt(sx, sy - k)) / (2 * SLOPE_STEP);
-    cubeFaceUvToDirection(
-      t.face,
-      (t.x * TILE_TEXELS + sx) / size,
-      (t.y * TILE_TEXELS + sy) / size,
-      coverDir,
-    );
-    return forestCover(
-      coverDir.x * R,
-      coverDir.y * R,
-      coverDir.z * R,
-      f,
-      exact.hypot(gx, gy),
-      cSeed,
-    );
-  };
+  /** The forest's cover at sample (sx, sy) (D-296, D-297). */
+  const coverAt = forestCoverOf(at, cSeed);
   /** Groves in the open (D-298): 0 between them, 1 inside, at sea-level point `p`. */
   const groveAt = (sx: number, sy: number): number => {
     const q = scratchDir(sx, sy);

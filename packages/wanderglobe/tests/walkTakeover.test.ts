@@ -68,6 +68,7 @@ describe('the layers of a view that takes a walk', () => {
       terrain,
       forest: layer('forest'),
       groundCover: layer('cover'),
+      forestFloor: layer('floor'),
       grass: layer('grass'),
       fieldBoundaries: layer('fields'),
     };
@@ -76,7 +77,7 @@ describe('the layers of a view that takes a walk', () => {
     expect(infra.addWalks).toHaveBeenCalledWith([line], null, []);
     expect(world.farmland.addPaths).toHaveBeenCalledWith(infra.pathSegments, 4);
     expect(terrain.addWalks).toHaveBeenCalledWith(4, near.forest![0]);
-    expect(Object.keys(near).sort()).toEqual(['cover', 'fields', 'forest', 'grass']);
+    expect(Object.keys(near).sort()).toEqual(['cover', 'fields', 'floor', 'forest', 'grass']);
     expect(terrain.setWorld).not.toHaveBeenCalled();
     // No room in the tables: the world is set again.
     terrain.addWalks.mockReturnValue(false);

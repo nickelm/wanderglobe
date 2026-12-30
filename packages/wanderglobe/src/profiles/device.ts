@@ -35,4 +35,8 @@ export const DEVICE_PROFILE = defineProfile(GROUND_PROFILE, 'device', {
       pipelinesBeside: false,
     },
   },
+  layers: {
+    // Three quarters of the range, simpler ferns sooner, half the building (WP-2.231a).
+    forestFloor: { range: [0, 240], share: 0.5, bands: { simple: 12 } },
+  },
 });

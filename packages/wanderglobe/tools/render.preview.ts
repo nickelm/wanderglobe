@@ -5732,6 +5732,7 @@ it('renders preview views', { timeout }, async () => {
         (scene.structures.group.visible ? scene.structures.stats.pending : 0) +
         (scene.cities.group.visible ? scene.cities.stats.pending : 0) +
         (scene.groundCover.group.visible ? scene.groundCover.stats.pending : 0) +
+        (scene.forestFloor.group.visible ? scene.forestFloor.stats.pending : 0) +
         (scene.bridges.group.visible ? (scene.bridges.stats.pending ?? 0) : 0) +
         scene.sites.stats.pending +
         (scene.fieldBoundaries.group.visible ? scene.fieldBoundaries.stats.pending : 0) +
@@ -5743,7 +5744,7 @@ it('renders preview views', { timeout }, async () => {
       if (f === 399)
         console.log(
           `${v.name}: did not settle: terrain ${s.pending}, settling ${s.settling}, trees ${scene.forest.stats.pending}, ` +
-            `towns ${scene.cities.stats.pending} (grown ${scene.grown.stats.pending}), cover ${scene.groundCover.stats.pending}`,
+            `towns ${scene.cities.stats.pending} (grown ${scene.grown.stats.pending}), cover ${scene.groundCover.stats.pending}, floor ${scene.forestFloor.stats.pending}`,
         );
     }
     // STEP_ON=m (WP-2.225): once all stands, the observer walks on that far and a frame is drawn with
@@ -5837,6 +5838,7 @@ it('renders preview views', { timeout }, async () => {
           const pending =
             scene.terrain.stats.pending +
             scene.groundCover.stats.pending +
+            scene.forestFloor.stats.pending +
             scene.forest.stats.pending;
           if (f > 20 && pending === 0) break;
         }
@@ -6724,10 +6726,13 @@ it('renders preview views', { timeout }, async () => {
         `  trees: ${scene.forest.stats.tiles} parts, ${scene.forest.stats.instances} trees, ${(scene.forest.stats.triangles / 1e6).toFixed(2)} M triangles, ${scene.forest.stats.impostors} impostors (atlas baked in ${scene.forest.stats.bakeMs.toFixed(0)} ms), trees ready to ${scene.forest.stats.ready.toFixed(0)} m; ${scene.terrain.stats.shells} canopy shells`,
       );
     }
-    if (scene.groundCover.stats.instances) {
-      const gc = scene.groundCover.stats;
+    for (const [name, gc] of [
+      ['ground cover', scene.groundCover.stats],
+      ['forest floor', scene.forestFloor.stats],
+    ] as const) {
+      if (!gc.instances) continue;
       console.log(
-        `  ground cover: ${gc.chunks} chunks, ${gc.instances} items in ${gc.draws} draws, ${(gc.triangles / 1e6).toFixed(3)} M triangles`,
+        `  ${name}: ${gc.chunks} chunks, ${gc.instances} items in ${gc.draws} draws, ${(gc.triangles / 1e6).toFixed(3)} M triangles`,
       );
     }
     {

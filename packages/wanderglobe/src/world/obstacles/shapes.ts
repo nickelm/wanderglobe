@@ -42,6 +42,7 @@ interface Part {
   radius?: number | V;
   radius2?: number;
   flare?: number;
+  segments?: number;
   roof?: number;
 }
 
@@ -53,7 +54,8 @@ const smooth01 = (x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-function shapesOfPart(p: Part): ModelShape[] {
+/** A part's shapes; `floor` for the forest floor's models (WP-2.231a), whose logs taper far. */
+function shapesOfPart(p: Part, floor = false): ModelShape[] {
   const disc = (x: number, z: number, y0: number, y1: number, r: number): ModelShape => ({
     group: p.group,
     x,
@@ -99,6 +101,8 @@ function shapesOfPart(p: Part): ModelShape[] {
       if (p.soft) return [];
       const [x, y, z] = p.center!;
       const [a, b, c] = p.radius as V;
+      // One much longer than wide (a root plate on edge) is a box, not the disc of its mean.
+      if (floor && Math.max(a, c) > 2.4 * Math.min(a, c)) return [block(x, z, y - b, y + b, a, c)];
       return [disc(x, z, y - b, y + b, Math.sqrt(a * c))];
     }
     case 'cylinder':
@@ -109,6 +113,24 @@ function shapesOfPart(p: Part): ModelShape[] {
       const r1 = p.radius2 ?? r0;
       const run = exact.hypot(bx - ax, bz - az);
       const rise = Math.abs(by - ay);
+      if (floor && run > rise && p.type === 'trunk' && (p.segments ?? 1) >= 3) {
+        // A long trunk lying, thinner toward its top: a few boxes, each as thick as it is there.
+        const n = Math.min(4, p.segments!);
+        return Array.from({ length: n }, (_, i) => {
+          const t = (i + 0.5) / n;
+          const r = r0 + (r1 - r0) * t;
+          const y = ay + (by - ay) * t;
+          return block(
+            ax + (bx - ax) * t,
+            az + (bz - az) * t,
+            y - r,
+            y + r,
+            run / 2 / n,
+            r,
+            exact.atan2(bz - az, bx - ax),
+          );
+        });
+      }
       if (run > rise) {
         // Lying: a log, as long as it is and as wide.
         const r = (r0 + r1) / 2;
@@ -145,9 +167,9 @@ export function modelShapes(id: string): readonly ModelShape[] {
   let out = cache.get(id);
   if (out) return out;
   const list: ModelShape[] = [];
-  const spec = MODEL_FILES[id] as { parts: readonly Part[] } | undefined;
+  const spec = MODEL_FILES[id] as { class?: string; parts: readonly Part[] } | undefined;
   for (const p of spec?.parts ?? [])
-    for (const s of shapesOfPart(p)) {
+    for (const s of shapesOfPart(p, spec?.class === 'floor')) {
       if (s.r > 0 ? s.r < SLIVER : Math.min(s.halfLength, s.halfWidth) < SLIVER) continue;
       list.push(s);
       if (p.mirror) list.push({ ...s, z: -s.z, yaw: -s.yaw });

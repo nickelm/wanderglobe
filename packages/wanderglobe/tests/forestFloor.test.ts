@@ -1,0 +1,395 @@
+/**
+ * The forest's floor (WP-2.231a) on a made-up wooded hillside, without a GPU: its placing is the same
+ * each time, keeps off trunks, roads and water, gives the drawn things and the obstacle records from
+ * one run of the rules, and leaves a body its way.
+ */
+import { beforeAll, describe, expect, it } from 'vitest';
+import { cubeFaceUvToDirection } from '../src/core/coords';
+import { Noise3 } from '../src/core/noise';
+import { rng } from '../src/core/rng';
+import { tileKey, tileKeyString, tileSampleDirection } from '../src/core/tiles';
+import { TILE_BORDER, TILE_STRIDE, TILE_TEXELS } from '../src/core/tiles';
+import type { TileKey } from '../src/core/tiles';
+import { PLANET_RADIUS } from '../src/core/units';
+import { Vec3d } from '../src/core/vec3d';
+import { buildModel } from '../src/render/common/models/builder';
+import { MODEL_SPECS } from '../src/render/common/models/library';
+import { coverGround, placementGround } from '../src/render/common/terrain/placementGround';
+import type { MeshOptions } from '../src/render/common/terrain/tileMesh';
+import { FLOOR_KIT, GROUND_KIT } from '../src/render/world/ground/coverKit';
+import { COVER_FLOATS, placeCoverChunk } from '../src/render/world/ground/groundCoverLayer';
+import { Biome } from '../src/world/biomes';
+import { canopySeed } from '../src/world/canopy';
+import {
+  FLOOR_HEIGHT,
+  FLOOR_KINDS,
+  FLOOR_PIECES,
+  floorMix,
+  floorPattern,
+  floorSeed,
+  pieceWeights,
+} from '../src/world/forestFloor';
+import type { FloorKind } from '../src/world/forestFloor';
+import { NO_LAKE } from '../src/world/gpu/tileSynth';
+import type { TileData } from '../src/world/gpu/tileSynth';
+import { COVER_OBSTACLES, coverSource, ObstacleField, plantedFloor } from '../src/world/obstacles';
+import type { Solid } from '../src/world/obstacles';
+import { modelShapes } from '../src/world/obstacles/shapes';
+import { OBSTACLE } from '../src/world/obstacles/solids';
+import { COVER_TILE_LEVEL } from '../src/world/placement/cover';
+import { feetOf, floorPlanter, PIECE } from '../src/world/placement/floor';
+import type { FloorContext, FloorPiece } from '../src/world/placement/floor';
+import {
+  INSTANCE_FLOATS,
+  plantTrees,
+  treeDataTile,
+  TREE_SPLIT,
+} from '../src/world/placement/trees';
+import { TrunkSites } from '../src/world/placement/trunkSites';
+import { crosses, floorBody, leaves, offsetFrom } from './floorWalk';
+
+const R = PLANET_RADIUS;
+const SEED = 7;
+const opts: MeshOptions = {
+  radius: R,
+  reliefScale: 0.157,
+  mode: 'biome',
+  detail: new Noise3(rng(1, 'test-detail')),
+};
+const t = tileKey(4, COVER_TILE_LEVEL, 300, 280);
+
+/** A wood over rolling ground: slopes to 1 in 4, `forest` its density. */
+function data(k: TileKey, forest = 0.9): TileData {
+  const n = TILE_STRIDE * TILE_STRIDE;
+  const height = new Float32Array(n);
+  const material = new Uint32Array(n);
+  for (let y = -TILE_BORDER; y <= TILE_TEXELS + TILE_BORDER; y++)
+    for (let x = -TILE_BORDER; x <= TILE_TEXELS + TILE_BORDER; x++) {
+      const i = (y + TILE_BORDER) * TILE_STRIDE + x + TILE_BORDER;
+      height[i] = 300 + 14 * Math.sin(x / 1.9) + 11 * Math.sin(y / 2.3 + x / 5);
+      material[i] = Biome.TemperateForest | (Math.round(forest * 255) << 24);
+    }
+  return {
+    key: k,
+    height,
+    material,
+    lake: new Float32Array(n).fill(NO_LAKE),
+    minHeight: 270,
+    maxHeight: 330,
+  };
+}
+
+const wood = data(treeDataTile(t));
+/** A road across the tile, 5 m to either side of its line of constant v, and a wall of its clearing. */
+const roadV = (t.y + 0.44) / 512;
+const line = (u: number) => cubeFaceUvToDirection(t.face, u, roadV);
+const uOf = (d: Readonly<Vec3d>) => (Math.atan2(d.x, d.z) / (Math.PI / 2) + 0.5) as number;
+const gapToRoad = (d: Readonly<Vec3d>) => {
+  let lo = uOf(d) - 0.002;
+  let hi = uOf(d) + 0.002;
+  for (let i = 0; i < 40; i++) {
+    const [a, b] = [lo + (hi - lo) / 3, hi - (hi - lo) / 3];
+    if (line(a).distanceTo(d) < line(b).distanceTo(d)) hi = b;
+    else lo = a;
+  }
+  return line((lo + hi) / 2).distanceTo(d) * R;
+};
+const ctx = {
+  climate: (_d: Readonly<Vec3d>, out: Float32Array) => {
+    out.set([10, 9, 0.8, 100]);
+    return out;
+  },
+  clear: (d: Readonly<Vec3d>, extra = 0) => gapToRoad(d) < 5 + extra,
+  fieldSeed: canopySeed(SEED),
+};
+const floor = (): FloorContext => ({ ...ctx, trunks: new TrunkSites(SEED, R) });
+
+interface Put {
+  kind: FloorKind;
+  p: Vec3d;
+  h: number;
+  scale: number;
+  angle: number;
+  lean: readonly [number, number];
+}
+/** Chunks of the tile's middle, placed headless. */
+function place(cells: readonly [number, number][], from = wood) {
+  const items: Put[] = [];
+  const pieces: FloorPiece[] = [];
+  for (const [i, j] of cells) {
+    const it = floorPlanter(
+      coverGround(t, from, opts),
+      { i, j },
+      floorSeed(SEED),
+      { ...floor(), note: (p) => pieces.push(p) },
+      (item, p, h) =>
+        items.push({
+          kind: item.kind,
+          p: p.clone(),
+          h,
+          scale: item.scale,
+          angle: item.angle,
+          lean: item.lean ?? [0, 0],
+        }),
+    );
+    while (!it.next().done);
+  }
+  return { items, pieces };
+}
+const ALL = Array.from({ length: 36 }, (_, k): [number, number] => [
+  1 + (k % 6),
+  1 + Math.floor(k / 6),
+]);
+
+/** The trunks' feet over the tile. */
+function trunks(): Vec3d[] {
+  const out: Vec3d[] = [];
+  for (let i = 0; i < TREE_SPLIT; i++)
+    for (let j = 0; j < TREE_SPLIT; j++)
+      for (const [key, l] of plantTrees(placementGround(t, wood, opts), SEED, ctx, { i, j })
+        .lists) {
+        if (key.startsWith('tree-shrub')) continue;
+        for (let o = 0; o < l.length; o += INSTANCE_FLOATS)
+          out.push(new Vec3d(l[o + 3]!, l[o + 4]!, l[o + 5]!).normalize());
+      }
+  return out;
+}
+
+describe('the forest floor on its own', () => {
+  it('knows its models: their heights, and what each blocks', () => {
+    for (const kind of FLOOR_KINDS) {
+      const { position } = buildModel(MODEL_SPECS[kind]!);
+      let top = 0;
+      for (let k = 1; k < position.length; k += 3) top = Math.max(top, position[k]!);
+      expect(Math.abs(FLOOR_HEIGHT[kind] / top - 1), `${kind}: ${top}`).toBeLessThan(0.08);
+      // Every kind with ground of its own is one a body meets, and the other way round.
+      const met = (COVER_OBSTACLES as readonly string[]).includes(kind);
+      expect(feetOf(kind).length > 0, kind).toBe(met);
+      expect(FLOOR_KIT.range[kind], kind).toBeGreaterThan(0);
+    }
+    // A stump of a ring is low enough to step on.
+    const stump = Math.max(...modelShapes('floor-stump').map((s) => s.y1));
+    expect(stump * 1.1).toBeLessThan(OBSTACLE.step);
+  });
+
+  it('gives different woods different floors', () => {
+    const p = floorPattern(R, 0, 0, 5);
+    const site = { moisture: 0.9, meanT: 8, conifer: 0, tropical: 0, steep: 0, hollow: 0 };
+    const beds = { ...p, bed: 0.4, spot: 0.4, drift: 0 };
+    const wet = floorMix(site, beds);
+    const dry = floorMix({ ...site, moisture: 0.3, conifer: 1 }, beds);
+    expect(wet['floor-fern']!).toBeGreaterThan(2);
+    expect(dry['floor-fern']!).toBeLessThan(0.2);
+    expect(dry['floor-moss']!).toBeLessThan(0.1);
+    // Boulders where the ground rises over the place, ferns in a hollow, neither on a level.
+    const flat = { ...site, above: 0, bowl: 0 };
+    const plain = { ...p, rock: -1, old: 0 };
+    const level = pieceWeights(flat, plain);
+    expect(level.hollow).toBe(0);
+    expect(level.boulders).toBe(0);
+    expect(pieceWeights({ ...flat, above: 0.4 }, plain).boulders).toBeGreaterThan(1.5);
+    expect(pieceWeights({ ...flat, bowl: 1.5 }, plain).hollow).toBeGreaterThan(2);
+  });
+});
+
+describe('the forest floor on the ground', () => {
+  let all: ReturnType<typeof place>;
+  let trees: Vec3d[];
+  beforeAll(() => {
+    all = place(ALL);
+    trees = trunks();
+  });
+
+  it('is the same each time, whatever was placed before it', () => {
+    const one = place([[3, 4]]);
+    const two = place([
+      [5, 1],
+      [3, 4],
+    ]);
+    expect(one.items.length).toBeGreaterThan(200);
+    expect(two.items.slice(-one.items.length)).toEqual(one.items);
+    expect(two.pieces.slice(-one.pieces.length)).toEqual(one.pieces);
+  });
+
+  it('is nothing where there is no wood', () => {
+    expect(place([[3, 4]], data(treeDataTile(t), 0.2)).items).toEqual([]);
+  });
+
+  it("draws the trees' sites again: every tree of the lattices stands on one", () => {
+    const sites = new TrunkSites(SEED, R);
+    const size = TILE_TEXELS * 512;
+    let worst = 0;
+    let seen = 0;
+    for (const [i, j] of [
+      [2.5, 2.5],
+      [4.1, 3.9],
+      [6, 6],
+    ] as const) {
+      const U = (t.x + i / 8) * TILE_TEXELS;
+      const V = (t.y + j / 8) * TILE_TEXELS;
+      const c = cubeFaceUvToDirection(t.face, U / size, V / size);
+      const near: Vec3d[] = [];
+      sites.forEachNear(t.face, U, V, 60, (u, v) =>
+        near.push(cubeFaceUvToDirection(t.face, u / size, v / size)),
+      );
+      for (const d of trees) {
+        if (d.distanceTo(c) * R > 150) continue;
+        seen++;
+        worst = Math.max(worst, Math.min(...near.map((s) => s.distanceTo(d) * R)));
+      }
+    }
+    expect(seen).toBeGreaterThan(300);
+    expect(worst).toBeLessThan(0.05);
+  });
+
+  it('sets its pieces apart, each kind somewhere, with open ground between', () => {
+    const { pieces } = all;
+    expect(pieces.length).toBeGreaterThan(30);
+    const near = pieces.map((p) =>
+      Math.min(...pieces.filter((o) => o !== p).map((o) => o.at.distanceTo(p.at) * R)),
+    );
+    // A piece may move `shift` off its place to find room.
+    expect(Math.min(...near)).toBeGreaterThan(PIECE.apart - 2 * PIECE.shift);
+    near.sort((a, b) => a - b);
+    expect(near[near.length >> 1]!).toBeLessThan(110);
+    const kinds = new Set(pieces.map((p) => p.kind));
+    expect(kinds.size).toBeGreaterThanOrEqual(FLOOR_PIECES.length - 3);
+  });
+
+  it('keeps every solid thing off the trunks, the road and the slope it would slide on', () => {
+    let logs = 0;
+    for (const it of all.items) {
+      const feet = feetOf(it.kind);
+      if (feet.length === 0) {
+        expect(gapToRoad(it.p)).toBeGreaterThan(5);
+        continue;
+      }
+      expect(Math.abs(it.lean[0])).toBeLessThanOrEqual(PIECE.lean);
+      logs++;
+    }
+    expect(logs).toBeGreaterThan(200);
+    // By the records: whole shapes, not middles.
+    const solids = records().filter((s) => s.top - s.base > 0.2);
+    for (const s of solids) {
+      const ends = s.halfLength > 0 ? [-1, -0.5, 0, 0.5, 1] : [0];
+      for (const e of ends) {
+        const p = s.at
+          .clone()
+          .addScaled(s.ax, (e * s.halfLength) / R)
+          .normalize();
+        const r = s.radius || s.halfWidth;
+        expect(gapToRoad(p), s.what).toBeGreaterThan(5 + r);
+      }
+    }
+  });
+
+  /** The records of the floor round the tile's middle, from the rules run headless. */
+  function records(reach = 350): Solid[] {
+    const field = new ObstacleField({ radius: R, sources: [headless()], reach: reach + 20 });
+    field.follow({ spot: middle });
+    field.settle();
+    const out: Solid[] = [];
+    field.forEachNear(middle, reach, (s) => out.push(s));
+    return out;
+  }
+  const middle = cubeFaceUvToDirection(t.face, (t.x + 0.5) / 512, (t.y + 0.5) / 512);
+  const groundOf = (k: TileKey) =>
+    tileKeyString(k) === tileKeyString(t) ? coverGround(k, wood, opts) : null;
+  const headless = () => plantedFloor(groundOf, floorSeed(SEED), floor());
+
+  it('gives the picture and the obstacles from one record', () => {
+    const chunks = new Map<string, ReturnType<typeof placeCoverChunk>>();
+    const planter = FLOOR_KIT.planter(SEED, R);
+    const drawn = coverSource((k, i, j) => {
+      if (tileKeyString(k) !== tileKeyString(t)) return null;
+      const id = `${i}/${j}`;
+      let c = chunks.get(id);
+      if (!c)
+        chunks.set(
+          id,
+          (c = placeCoverChunk(k, { i, j }, wood, opts, floorSeed(SEED), ctx, planter)),
+        );
+      return c;
+    }, COVER_FLOATS);
+    const field = new ObstacleField({ radius: R, sources: [drawn], reach: 270 });
+    field.follow({ spot: middle });
+    field.settle();
+    const fed: Solid[] = [];
+    field.forEachNear(middle, 250, (s) => fed.push(s));
+    const own = records(250);
+    expect(fed.length).toBeGreaterThan(100);
+    const key = (s: Solid) => [s.at.x * R, s.at.y * R, s.at.z * R] as const;
+    const sort = (l: Solid[]) =>
+      [...l].sort((a, b) => key(a)[0] - key(b)[0] || key(a)[1] - key(b)[1] || a.top - b.top);
+    const [a, b] = [sort(fed), sort(own)];
+    expect(a.length).toBe(b.length);
+    a.forEach((s, i) => {
+      expect(s.what).toBe(b[i]!.what);
+      expect(s.at.distanceTo(b[i]!.at) * R).toBeLessThan(2e-3);
+      expect(Math.abs(s.top - b[i]!.top)).toBeLessThan(2e-3);
+    });
+    // Each drawn solid thing has its record over its foot.
+    let things = 0;
+    for (const c of chunks.values())
+      for (const kind of COVER_OBSTACLES) {
+        const l = c.lists.get(kind) ?? [];
+        for (let o = 0; o < l.length; o += COVER_FLOATS) {
+          const foot = new Vec3d(
+            c.origin.x + l[o]!,
+            c.origin.y + l[o + 1]!,
+            c.origin.z + l[o + 2]!,
+          ).normalize();
+          if (foot.distanceTo(middle) * R > 230) continue;
+          const scale = l[o + 9]!;
+          const shapes = modelShapes(kind).filter((s) => s.y1 * scale >= OBSTACLE.trace);
+          if (shapes.length === 0) continue;
+          things++;
+          const wide = Math.max(...shapes.map((s) => Math.hypot(s.x, s.z) + s.halfLength + s.r));
+          expect(
+            fed.some((s) => s.at.distanceTo(foot) * R < wide * scale + 0.1),
+            kind,
+          ).toBe(true);
+        }
+      }
+    expect(things).toBeGreaterThan(50);
+  });
+
+  it('lets a body cross the wood and leave every piece', () => {
+    const field = new ObstacleField({
+      radius: R,
+      sources: [headless()],
+      reach: 420,
+    });
+    field.follow({ spot: middle });
+    field.settle();
+    const facet = coverGround(t, wood, opts).facet;
+    const body = floorBody(R, { height: (d) => facet(d) }, field);
+    let ways = 0;
+    for (let k = 0; k < 10; k++) {
+      const a = (k * Math.PI) / 5;
+      const from = offsetFrom(middle, 160 * Math.sin(a), 160 * Math.cos(a), R);
+      const to = offsetFrom(middle, -160 * Math.sin(a + 0.3), -160 * Math.cos(a + 0.3), R);
+      const way = crosses(body, R, from, to);
+      expect(way, `way ${k}`).not.toBeNull();
+      expect(way!, `way ${k}`).toBeLessThan(1.8);
+      ways++;
+    }
+    expect(ways).toBe(10);
+    const near = all.pieces.filter((p) => p.at.distanceTo(middle) * R < 300);
+    expect(near.length).toBeGreaterThan(10);
+    for (const p of near)
+      for (let q = 0; q < 6; q++) {
+        const from = offsetFrom(p.at, 4 * Math.sin(q), 4 * Math.cos(q), R);
+        expect(leaves(body, R, from), `${p.kind} from ${q}`).toBe(true);
+      }
+  });
+
+  it('leaves the ground cover as it was: two kits, apart', () => {
+    expect(GROUND_KIT.kinds.some((k) => k.startsWith('floor-'))).toBe(false);
+    const d = new Vec3d();
+    tileSampleDirection(t, 0, 0, d);
+    // In the closed wood the open land's cover places nothing: all that lies there is the floor's.
+    const c = placeCoverChunk(t, { i: 3, j: 4 }, wood, opts, 7, { ...ctx, clear: undefined });
+    expect([...c.lists.values()].reduce((n, l) => n + l.length, 0)).toBe(0);
+  });
+});
