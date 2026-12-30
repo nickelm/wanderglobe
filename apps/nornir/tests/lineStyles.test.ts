@@ -70,7 +70,7 @@ describe('the styles as data', () => {
 });
 
 /** The player with every style, before a foe that stands and, unless told, does not strike. */
-function duel({ strikes = false, health = 1e6, vigor = 1e6 } = {}) {
+function duel({ strikes = false, person = false, health = 1e6, vigor = 1e6 } = {}) {
   const combat = new Combat({ seed: 3, attempt: 1, styles: 'lines' });
   const swing = { ...playerSwing(['sword']), spread: [1, 1] as [number, number] };
   const spec = (id: string, side: 'player' | 'foe') => ({
@@ -91,7 +91,10 @@ function duel({ strikes = false, health = 1e6, vigor = 1e6 } = {}) {
     return v;
   };
   const me = combat.add(spec('me', 'player') as never);
-  const foe = combat.add(spec('foe', 'foe') as never);
+  const foe = combat.add({
+    ...spec('foe', 'foe'),
+    ...(person ? { class: 'tank' } : {}),
+  } as never);
   const place = (m: Vec3d, facing: [number, number]) => {
     me.feet.copy(m);
     foe.feet.copy(at(0));
@@ -241,9 +244,9 @@ describe('what a style does', () => {
     expect(d.combat.hasteOf(d.foe)).toBe(before);
   });
 
-  it('stuns: no step, no blow, no defense, and not again for five times as long', () => {
+  it('stuns: no step, no blow, no defense, and a person not again for five times as long', () => {
     const stun = style('shield.23');
-    const d = hitBy(stun, { strikes: true });
+    const d = hitBy(stun, { strikes: true, person: true });
     const { lasts } = stun.does as { lasts: number };
     const { combat, foe, events, run } = d;
     expect(foe.speedFactor(combat.time)).toBe(0);
@@ -266,6 +269,22 @@ describe('what a style does', () => {
     run(5 * lasts);
     d.land(stun.id);
     expect(of(events, 'stun').length).toBe(1);
+  });
+
+  it('stuns a monster for half as long again, and never a fourth time running (D-1389)', () => {
+    const stun = style('shield.23');
+    const { lasts } = stun.does as { lasts: number };
+    const d = hitBy(stun);
+    for (const share of [1, 1 / 2, 1 / 4]) {
+      if (share < 1) d.land(stun.id);
+      expect(of(d.events, 'stun')[0].duration).toBeCloseTo(lasts * share, 5);
+      d.combat.clear('me');
+      d.run(lasts + 0.1);
+      d.combat.select('me', 'foe');
+      d.events.length = 0;
+    }
+    d.land(stun.id);
+    expect(of(d.events, 'immune')[0]).toMatchObject({ target: 'foe', hold: 'stun' });
   });
 
   it('is off with death and with a new life', () => {

@@ -51,13 +51,15 @@ export type Condition =
   | { is: 'kind'; role: Role }
   | { is: 'kind'; class: ClassId }
   /** At least so many foes are after one; 0 is for none. */
-  | { is: 'beset'; of: Who; count: number };
+  | { is: 'beset'; of: Who; count: number }
+  /** At least so many foes are near its target, or near itself, near enough for one burst. */
+  | { is: 'crowd'; of: 'me' | 'target'; count: number };
 
 /**
  * A foe to be held: one that is awake and that nobody of the group fights; whoever is after the member
- * itself; or one that is casting.
+ * itself; one that is casting; or as many spare ones as one spell reaches, two at the least.
  */
-export type Foe = 'spare' | 'mine' | 'casting';
+export type Foe = 'spare' | 'mine' | 'casting' | 'crowd';
 
 /** Whom a spell or a care is for. */
 export type For = Who | 'them';
@@ -87,6 +89,8 @@ export type Action =
   | { do: 'curse' }
   /** Its strike or shot that does the most for its time. */
   | { do: 'strike' }
+  /** A burst at its target, or round itself, where nobody sleeps that it would wake. */
+  | { do: 'burst'; round?: true }
   /** Its own armor and wards. */
   | { do: 'ward' }
   /** Haste for the whole group. */

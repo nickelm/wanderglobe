@@ -264,8 +264,13 @@ function ledge(m: MeshBuilder, p: LedgePiece): void {
 
 /** The bump as a small height field over the ground under it, a centimeter proud of it. */
 function bump(m: MeshBuilder, p: BumpPiece, ground: ProvingGround): void {
-  const n = 10;
   const r = p.radius;
+  // A hill is of grass, in squares of about 2 m.
+  const hill = r > 5;
+  const n = hill ? Math.round(r) : 10;
+  const [light, dark] = hill
+    ? [PALETTE.grass, PALETTE.grassDark]
+    : [PALETTE.stone, PALETTE.stoneSide];
   const z = (x: number, y: number) => (ground.groundAt(x, y) ?? 0) + 0.01;
   for (let i = 0; i < n; i++) {
     for (let j = 0; j < n; j++) {
@@ -273,7 +278,8 @@ function bump(m: MeshBuilder, p: BumpPiece, ground: ProvingGround): void {
       const x1 = p.x - r + (2 * r * (i + 1)) / n;
       const y0 = p.y - r + (2 * r * j) / n;
       const y1 = p.y - r + (2 * r * (j + 1)) / n;
-      const c = (i + j) % 2 === 0 ? PALETTE.stone : PALETTE.stoneSide;
+      if (hill && Math.hypot((x0 + x1) / 2 - p.x, (y0 + y1) / 2 - p.y) > r + 1) continue;
+      const c = (i + j) % 2 === 0 ? light : dark;
       m.quad([x0, y0, z(x0, y0)], [x1, y0, z(x1, y0)], [x1, y1, z(x1, y1)], [x0, y1, z(x0, y1)], c);
     }
   }

@@ -31,6 +31,7 @@ import { about, count, plural } from './dom';
 
 export const LAYERS = [
   'realms',
+  'races',
   'cultures',
   'faiths',
   'people',

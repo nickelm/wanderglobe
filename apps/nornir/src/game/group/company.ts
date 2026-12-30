@@ -50,6 +50,8 @@ export const GROUP = {
   /** One with spells stands within this share of their reach, and a healer so far from others (m). */
   off: 0.8,
   near: 22,
+  /** Foes so near each other (m) are a crowd: a burst reaches them. */
+  crowd: 6,
   /** A hold has to last this many times its cast to be worth it. */
   worth: 2,
   /** A leader so far off (m) is run after, whatever is being cast. */
@@ -167,15 +169,69 @@ export class Company {
    * where all are: nobody wakes one without need.
    */
   private awake(after: readonly Fighter[]): readonly Fighter[] {
-    const soon = new Set(
-      this.all.map(({ casting: c }) => (c?.spell.id === 'sleep' ? c.target : null)),
-    );
+    const soon = this.toSleep();
     const up = after.filter((o) => !soon.has(o.id) && !shows(o, 'asleep', this.combat.time));
     return up.length ? up : after;
   }
 
+  /** Whom the sleeps come to that are being cast. */
+  private toSleep(): Set<string> {
+    const soon = new Set<string>();
+    for (const { casting: c, id } of this.all) {
+      const at = c && this.combat.fighters.get(c.target);
+      if (!at || c.spell.does?.kind !== 'hold' || c.spell.does.hold !== 'sleep') continue;
+      const from = this.combat.get(id);
+      for (const { f } of this.combat.inArea(from, at, c.spell)) soon.add(f.id);
+    }
+    return soon;
+  }
+
+  /** How many foes that fight stand so near a fighter that one burst reaches them. */
+  private crowd(at: Fighter, after: readonly Fighter[]): number {
+    return after.filter((o) => o.feet.distanceTo(at.feet) <= GROUP.crowd).length;
+  }
+
+  /**
+   * The spell for a crowd and whom to cast it at, or its caster: where it holds the most that nobody
+   * fights, two at the least. Null where there are not so many.
+   */
+  private crowdHold(
+    f: Fighter,
+    spells: readonly Spell[],
+    after: readonly Fighter[],
+  ): { s: Spell; at: Fighter } | null {
+    const { combat } = this;
+    const fought = new Set(this.all.filter((g) => !g.dead).map((g) => this.targetOf(g)?.id));
+    const soon = this.toSleep();
+    let best: { s: Spell; at: Fighter } | null = null;
+    let most = 1;
+    for (const s of spells) {
+      const spare = after.filter(
+        (o) =>
+          !fought.has(o.id) &&
+          !soon.has(o.id) &&
+          !o.wound &&
+          !shows(o, 'held', combat.time) &&
+          combat.wouldHold(o.id, s) >= GROUP.worth * s.cast,
+      );
+      const middles = s.own
+        ? [f]
+        : spare.filter((o) => combat.distance(f, o) <= s.range && combat.sight(f, o));
+      for (const at of middles) {
+        const n = spare.filter((o) => o.feet.distanceTo(at.feet) <= s.area!).length;
+        if (n > most) [best, most] = [{ s, at }, n];
+      }
+    }
+    return best;
+  }
+
   /** A foe to be held, whom that would take, near enough and in sight; null for none. */
-  private toHold(f: Fighter, foe: FoeOf, s: Spell, after: readonly Fighter[]): Fighter | null {
+  private toHold(
+    f: Fighter,
+    foe: Exclude<FoeOf, 'crowd'>,
+    s: Spell,
+    after: readonly Fighter[],
+  ): Fighter | null {
     const { combat } = this;
     const fought = new Set(this.all.filter((g) => !g.dead).map((g) => this.targetOf(g)?.id));
     const meant = new Set(
@@ -385,6 +441,11 @@ export class Company {
           if (!t?.spec.class) return undefined;
           if ('role' in c ? roleOf(t) !== c.role : t.spec.class !== c.class) return undefined;
           break;
+        case 'crowd': {
+          const at = c.of === 'me' ? f : t;
+          if (!at || this.crowd(at, after) < c.count) return undefined;
+          break;
+        }
         case 'beset': {
           const of = this.one(f, c.of);
           const on = of ? after.filter((o) => o.target === of.id).length : -1;
@@ -431,12 +492,17 @@ export class Company {
       case 'breakFree':
         return combat.checkFree(f.id) === null && combat.breakFree(f.id);
       case 'hold': {
-        const s = spells.find((x) => x.does?.kind === 'hold' && x.does.hold === act.hold);
-        if (!s) return false;
+        const crowd = act.foe === 'crowd';
+        const has = spells.filter(
+          (x) => x.does?.kind === 'hold' && x.does.hold === act.hold && !!x.area === crowd,
+        );
+        if (!has.length) return false;
         // The cast under way goes on, whatever it is.
-        if (f.casting) return f.casting.spell === s;
-        const foe = this.toHold(f, act.foe, s, after);
-        if (!foe) return false;
+        if (f.casting) return has.includes(f.casting.spell);
+        const one = act.foe === 'crowd' ? null : this.toHold(f, act.foe, has[0], after);
+        const { s, at: foe } =
+          (crowd ? this.crowdHold(f, has, after) : one && { s: has[0], at: one }) ?? {};
+        if (!s || !foe) return false;
         const no = combat.checkSpell(f.id, s.id, foe.id);
         if (!no) return combat.cast(f.id, s.id, foe.id);
         if (no.reason !== 'moving' && no.reason !== 'facing') return false;
@@ -505,10 +571,23 @@ export class Company {
       }
       case 'strike': {
         const strikes = spells
-          .filter((s) => s.damage)
+          .filter((s) => s.damage && !s.area)
           .map((s) => ({ s, worth: (s.damage![0] + s.damage![1]) / s.cast }))
           .sort((a, b) => b.worth - a.worth);
         return !!t && strikes.some(({ s }) => this.casts(f, s, null, mind));
+      }
+      case 'burst': {
+        const { round = false } = act;
+        const at = round ? f : t;
+        if (!at) return false;
+        const soon = this.toSleep();
+        const wakes = (s: Spell) =>
+          combat
+            .inArea(f, at, s)
+            .some(({ f: o }) => soon.has(o.id) || shows(o, 'asleep', combat.time));
+        return spells
+          .filter((s) => s.damage && s.area && !!s.own === round)
+          .some((s) => !wakes(s) && this.casts(f, s, null, mind));
       }
       case 'ward': {
         const s = charmOffered(f, null, 'ward', now);
@@ -628,7 +707,7 @@ export class Company {
 
   /** How far one's strikes go (m), the shortest of those it has; null for one that fights hand to hand. */
   private reachOf(f: Fighter): number | null {
-    const all = (f.spec.spells ?? []).filter((s) => s.damage).map((s) => s.range);
+    const all = (f.spec.spells ?? []).filter((s) => s.damage && !s.own).map((s) => s.range);
     // A close shot is for who is close; nobody runs up for it.
     return all.length ? Math.max(Math.min(...all), 25) : null;
   }

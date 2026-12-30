@@ -39,7 +39,7 @@ export function paving(t: Town, wealth: number): Paving {
   const runs = new Map<number, { cuts: number[]; first: boolean }>();
   for (const w of t.net.ways) {
     if (w.kind === 'ring') {
-      const paved = !t.pack.massive && t.square?.use === 'market' && wealth > 0.25;
+      const paved = !t.pack.massive && !t.pack.damp && t.square?.use === 'market' && wealth > 0.25;
       runs.set(w.index, { cuts: [], first: paved });
       continue;
     }

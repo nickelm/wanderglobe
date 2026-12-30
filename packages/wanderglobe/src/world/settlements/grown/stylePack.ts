@@ -265,6 +265,13 @@ export interface StylePack {
       mix?: Partial<Record<QuarterKind, Partial<Record<HouseType, number>>>>;
     };
     web?: WebRule;
+    /**
+     * Its villages and hamlets lie along the water where there is any: how far a lane follows the
+     * shore each way, by the root of the people (m).
+     */
+    shore?: number;
+    /** The steepest ground its houses stand on, where that is not the usual (rise over run). */
+    steep?: number;
     /** In a town the houses round courts fill their lots, and lots keep no gardens behind. */
     solid?: true;
     /** One of each per so many people; the first from the least size named. */
@@ -285,6 +292,11 @@ export interface StylePack {
     /** Riser and tread of steps (m). */
     riser: number;
     tread: number;
+    /**
+     * Its houses stand on posts, which take the slope: no bench is cut, and no ground moved until
+     * it lies more than `up` over a house's doorstep or `down` under it (m).
+     */
+    posts?: { up: number; down: number };
   };
   defenses: {
     /** Least population for a palisade and for a stone wall. */
@@ -329,6 +341,9 @@ export interface StylePack {
     orchard: string[];
     /** A dry land's: trees in the courts and by the water alone, and what grows wild. */
     dry?: { court: string[]; water: string[]; wild: [string, string] };
+    /** A wet land's (WP-2.229): trees behind the houses and between them, off the roads, so that
+     * the roofs show from the way in. */
+    wet?: string[];
   };
   /** The kit's own parts for things the settlement keeps, by the names `life.ts` uses. */
   props?: Record<string, string>;

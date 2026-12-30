@@ -1,5 +1,5 @@
 /**
- * The styles of the kämpe's lines (WP-2.197; P-066, part C): the sixteen places of each pattern line
+ * The styles of the Viking's lines (WP-2.197; P-066, part C): the sixteen places of each pattern line
  * (`pattern.ts`) with a name, what they add and what they do to a foe; and the shield's ten, which
  * have ranks of their own. All go with the swing.
  *

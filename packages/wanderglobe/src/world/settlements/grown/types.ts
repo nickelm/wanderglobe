@@ -218,6 +218,8 @@ export interface House {
   lowZ: number;
   /** Finished ground before the main door (m), set by the layout; absent, the pack's plinth height under the floor. */
   frontZ?: number;
+  /** How far the ground beside a house on posts lies over its doorstep, where it matters (m). */
+  rise?: number;
   /**
    * How deep its foot goes on under `lowZ` (m): the deck a house on piles stands on is no thicker.
    * Absent, as deep into the ground as every slope needs.

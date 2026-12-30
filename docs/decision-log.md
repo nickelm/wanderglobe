@@ -7449,7 +7449,9 @@ _Amended by D-1212, 2026-12-25: the mage is the runristare, the summoner the bes
 
 **Decided** 2026-12-25 (Niklas: "This is a good design." and "I agree with your recommendations"). Holds as recommended.
 
-### D-1212 · 2026-12-25 · holds · Runristare, besvärjare, helare
+### D-1212 · 2026-12-25 · superseded · Runristare, besvärjare, helare
+
+_Superseded by D-1390, 2026-12-29: the classes have the original's names._
 
 **Question** (Niklas, 2026-12-25): "Galdare and Sejdare are not good. Other ideas from magic: runkarvare or trollkarl or spåmästare? Helare or læknir." D-1151 had galdrare, sejdare and gode. **Recommendation:** _runristare_ for the mage, the established word for one who carves runes; _besvärjare_ for the summoner, one who calls spirits by incantation; _helare_ for the priest, which needs no form for a woman. _Trollkarl_ would read as one of the trolls and names a man alone; _spåmästare_ sees the future, which neither class does, and is kept for a later seer.
 
@@ -7913,6 +7915,8 @@ Niklas, 2026-12-28: "Raised is a resurrect; different amount of health back depe
 **Accepted as recommended** (Niklas, 2026-12-28).
 
 ### D-1378 · 2026-12-28 · holds · Names in the new game
+
+_Amended by D-1390, 2026-12-29: the classes and their lines have the original's names. The rest holds._
 
 **Question** (P-072). May the realms and classes have the original's names? **Recommendation.** No. Rules and figures are taken; names, texts, maps and pictures are our own, since the site is public.
 
@@ -8619,6 +8623,12 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-29 (Niklas, signing off WP-2.225 and WP-2.226: "Yes. Signing off; merge to main."). As recommended.
 
+### D-1390 · 2026-12-29 · holds · The classes have the original's names
+
+**Decision** (Niklas, 2026-12-29): "We should probably go back to the original names. Warrior, Berserker, Spiritmaster, Healer, etc. Just makes life easier." The seven classes are the Warrior, Berserker, Runemaster, Spiritmaster, Healer, Hunter and Shadowblade; their bases the Viking, Mystic, Seer and Rogue. We read "etc." to take in the lines too: Darkness, Suppression, Runecarving, Summoning, Mending, Augmentation, Pacification, Beastcraft, Left axe, Critical strike, Composite bow, Envenom and the weapons. The ids in the code stay.
+
+**What does not change.** Spells and styles keep our names, since one spell of ours stands for many of the original's. Peoples and monsters stay Swedish (D-916), so a _bärsärk_ is a foe one meets and a _Berserker_ is the class. Realms are named by the history of each world. A script, a link or an address with an old class name is still understood. In a script, _healer_ means the role; the class alone is the _healer class_. It supersedes D-1212 and the class names of D-1151, and amends D-1378. Older documents keep the names they were written with.
+
 ### D-1397 · 2026-12-29 · holds · How style regions form, and which kit comes next
 
 **Question** (WP-2.211, D-1265). Do these choices, made while building, hold? **As built**, behind the switch. A wholly different climate keeps two neighbors as far apart as 500 km of distance do. At 220 km only 60 to 68% of the people live in a climate that suits their kit; at 1,000 km 77 to 82% do, but regions grow long arms. In a settled world a people is a region; it splits only where its halves lie more than 330 km apart. The wet tropics wait for the raised-timber kit and are drawn as today. A town keeps its own inn, guild hall, shrine, trades, walls and streets; only dwellings come from the neighbors. The seat of a people does not choose between kits yet, since the engine knows no seat. **Recommendation.** Yes to all, and raised timber as the next kit: up to 22% of a world's settlements wait for it, and most narrow choices are savanna against rainforest.
@@ -8661,6 +8671,22 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-29 (Niklas, signing off WP-2.212: "Yes."). As recommended.
 
+### D-1409 · 2026-12-29 · holds · Field hedges at a settlement's edge
+
+**Question** (WP-2.229). The field boundaries do not know the planned settlements: at Thol Tho a tall hedge runs along the town's edge and hides the houses from the road. **Recommendation.** Draw no boundary within a planned settlement's outline, for every kit, in the package that makes fields follow their region (D-1399).
+
+**Decided** 2026-12-29 (Niklas, signing off WP-2.229: "Hedges [s]top at settlements edge, yes"). As recommended.
+
+### D-1410 · 2026-12-29 · holds · Villages on piles in the wet tropics
+
+**Question** (WP-2.229, P-068). A village on piles over water is built with the northern kit everywhere, also where the houses ashore are raised timber. **Recommendation.** A small package of its own gives them the raised-timber houses there.
+
+**Decided** 2026-12-29 (Niklas, signing off WP-2.229: "Yes"). As recommended.
+
+### D-1431 · 2026-12-29 · holds · The realm's color on flags
+
+**Decision** (Niklas, 2026-12-29: "The flags: blue for Midgard (equivalent), i.e. norse, green for Hibernia (Celtic), and red for Albion (English)."). The flags and banners of a settlement take the color of its realm: blue where the realm rests on Norse, green on Celtic, red on English (D-1339). It replaces the guild's red of D-1391 and D-1406 as the one color every guild hall wears; the rest of both holds. **Consequence.** The engine takes a color per settlement and knows no realm; the game says which (Rule 16). WP-2.235.
+
 ### D-1411 · 2026-12-29 · holds · A strait under 60 km joins two pieces of a realm
 
 **Question** (WP-3.10). P-073 asks that 80% of a realm's people live in one connected piece. Does water break a realm? **Recommendation.** A strait under 60 km does not, since people cross it by boat. By land alone only 12 of the 20 worlds judged have three such realms.
@@ -8675,7 +8701,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decision** (WP-3.10, signed off by Niklas 2026-12-29). Supersedes D-1128: the three realms are hostile to each other in every world, and neutral lands fight for nobody. **Rationale.** Two realms allied against the third would be a different game from the one D-1339 describes.
 
-### D-1414 · 2026-12-29 · holds, until WP-3.11 · Four in five of a realm's people are its own
+### D-1414 · 2026-12-29 · superseded by D-1418 · Four in five of a realm's people are its own
 
 **Decision** (WP-3.10). Beside P-073's conditions the check asks that 80% of a realm's people belong to the peoples of its base. 19 of 20 worlds meet it; in world 8 the Celtic realm has 78%. The condition goes with WP-3.11, where the races spread through the realms.
 
@@ -8697,8 +8723,56 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-29 (Niklas: "Yes, accept all three."). Holds as recommended.
 
+**Superseded** 2026-12-29 by D-1418: the measure now counts speech, and races have one of their own.
+
 ### D-1404 · 2026-12-29 · holds · The copied view is one line
 
 **Decision.** P copies the mode, the eye's height, the ground's height where it is known, and the view's address, in one line. The address holds the seed and the camera (`cam=` with latitude, longitude, height, heading, pitch and field of view), so the coordinates stand in it once; addresses with `lat` and `lon` still open. Supersedes D-525.
 
 **Why.** Niklas, 2026-12-29, after pasting one: "Maybe the copy view line should fit on a single line so that it is compact when I paste it."
+
+### D-1415 · 2026-12-29 · holds · The races of the three realms
+
+**Decision** (Niklas, 2026-12-29; P-075). Norse: människor, trolls, kobolds, dvärgar, frostalver. Celtic: humans, firbolgs, elves, lurikeen. English: britons, highlanders, avalonians, inconnu. Dvärgar are native to the north alone. Kobolds take the place of vättar, which amends D-916 for the history. Where a question about a race is open, OpenDAoC is the reference. The foes of the proving ground and the character creator keep the older peoples until the game track takes this up.
+
+**Amended** 2026-12-29 by D-1422: människor, humans and britons are one race.
+
+### D-1416 · 2026-12-29 · holds · Races keep the original game's names, without Saracens
+
+**Decision** (Niklas, 2026-12-29). "We may as well go with the original names." It makes an exception to D-1378 for races. On Saracens Niklas left the choice open. They are left out, since the word named Arabs and Muslims in medieval Europe, and the project uses no real peoples of that kind; Niklas can bring them back.
+
+### D-1417 · 2026-12-29 · holds · A race begins at home and history spreads it
+
+**Decision** (Niklas, 2026-12-29; P-075, option C). A realm is an allegiance, and any race that lives in it belongs to it. A clan of 150 people or more that has lived for 240 years in another realm's country, and not under a state of its own base, takes up its neighbors' speech and keeps its race. Conquest no longer turns one race into another. In the last two thirds of a history, kobolds, lurikeen, inconnu and dvärgar also go by ship to a realm where fewer than five districts have any of them.
+
+### D-1418 · 2026-12-29 · holds · Native races stay the majority
+
+**Decision** (WP-3.11). The check asks that at least half of each realm's people are of its native races, and that it has a guest race with at least 1% of them. D-1414's measure stays with a new meaning: four in five of a realm's people speak a language of its base, whatever their race.
+
+### D-1419 · 2026-12-29 · holds · Peoples beyond a wide water join a realm short of people
+
+**Decision** (WP-3.11). Where a wide water parts a realm's own peoples and the realm has less than its share of the world, the nearest of those beyond join it, as many as leave four fifths of it in one piece. World 5 needed this: its English realm had 18% of the people, with 9% more across the sea.
+
+### D-1420 · 2026-12-29 · holds · The hero knows a language, in three steps
+
+**Decision** (Niklas, 2026-12-29; P-071). A language belongs to the hero who learned it, so taking over another hero changes what the player can read. Knowledge has three steps: none, some and fluent. What the kinds of beings are called in English is still open.
+
+### D-1421 · 2026-12-29 · holds · Any race of a realm may take any of its classes
+
+**Decision** (Niklas, 2026-12-29). "I meant class/race combos. Same classes for the entire realm, no cross-realm classes." Eight classes belong to each realm (D-1375), and every race that lives there may take all of them. A dvärg whose clan joined the Celtic realm chooses among the Celtic classes, not the Norse. Races still differ in their attributes, so some combinations suit a class better. The original ties each class to a few races; we do not.
+
+### D-1422 · 2026-12-29 · holds · Humans are one race with a name in each realm
+
+**Decision** (Niklas, 2026-12-29). "Can't we just have humans and call them differently depending on the realm?" They are människor in the Norse realm, celts in the Celtic, britons in the English and humans in neutral lands. The name follows the realm a clan belongs to: människor who settle in the Celtic country for 240 years (D-1417) become celts. Humans are native to all three realms and count as guests in none. This leaves eleven races, and amends D-1415.
+
+### D-1423 · 2026-12-29 · holds · Rulers teach their speech within their own realm's peoples only
+
+**Decision** (WP-3.11). Subjects take up the speech of a ruler of their own race. With one race of humans, a Celtic state could have made britons celts by ruling them. The rule now asks for the same realm of origin as well, so that living in a country, and not conquest, moves a clan from one realm to another. The humans of neutral lands belong to no realm, and any human ruler may teach them.
+
+### D-1424 · 2026-12-29 · holds · A realm short of people grows round its main part
+
+**Decision** (WP-3.11). A realm with less than its share of the world takes in neighbors. It now takes those of its main part before those of its lands beyond the water, who left three of 30 worlds with a realm in two halves.
+
+### D-1457 · 2026-12-29 · holds · A starting village has at most 300 people
+
+**Decision** (Niklas, 2026-12-29). After walking through Puradach, with 931 people, he found it "nice for a big town. Probably want a smaller village as a starter village though." The candidates now have 80 to 300 people; the limit was 1,500. Only the choice of villages changes, and nothing else in the history. He also asks whether every starting village should have a smithy; the settlement generator places buildings, so that is for the settlements' track.

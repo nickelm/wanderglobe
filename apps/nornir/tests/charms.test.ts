@@ -61,9 +61,9 @@ describe('the charms of the two casters', () => {
   it('are theirs alone, by level or by the line they train', () => {
     for (const id of CLASS_IDS)
       if (id !== 'mage' && id !== 'summoner')
-        // The bågskytt's burst of running is no spell (`shots.test.ts`).
+        // The Hunter's burst of running is no spell (`shots.test.ts`).
         expect(ids({ class: id, level: 50 })).toEqual(
-          // Nor is the helare's chant for the road only a runristare's (`strengths.test.ts`).
+          // Nor is the Healer's chant for the road only a Runemaster's (`strengths.test.ts`).
           id === 'archer' ? ['burst'] : id === 'priest' ? ['travel'] : [],
         );
     expect(ids({ class: 'mage', level: 1 })).toEqual(['weakness']);
@@ -264,7 +264,7 @@ describe('armor and wards', () => {
     expect(first.type === 'miss' && first.reason).toBe('turned');
     expect(a.player.health).toBe(health);
     expect(a.strike().type).toBe('hit');
-    // The besvärjare's is for itself alone.
+    // The Spiritmaster's is for itself alone.
     expect(a.friend.charmed.ward).toBe(-Infinity);
   });
 

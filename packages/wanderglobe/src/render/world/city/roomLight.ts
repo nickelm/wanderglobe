@@ -54,10 +54,11 @@ export const ROOM_LOOK = {
   byDay: 0.62,
   /** How far the hearth's strength swings as it burns, as a share. */
   flicker: 0.14,
-  /** The distance (m) over which it falls to a half. */
-  half: 2.1,
-  /** What the walls throw on, everywhere in the room. */
-  even: 0.06,
+  /** By day: the distance (m) over which it falls to a half, how steeply it falls past that, what a
+   * surface turned from the flame still takes, and what the walls throw on everywhere. */
+  day: { half: 2.1, fall: 1, wrap: 0.4, even: 0.06, gain: 1 },
+  /** By night the flames alone light the room, in pools with dark between them. */
+  night: { half: 3.1, fall: 2.2, wrap: 0.16, even: 0.008, gain: 1.35 },
   /** The share of the outdoors' light that is left inside: small, so that the fire is seen by day. */
   sky: 0.13,
   /** Slack round the room's box (m): the house leans, its outer walls stand 0.32 m off. */
@@ -77,6 +78,26 @@ export const ROOM_LOOK = {
 
 /** The most windows one can look out of; the nearest where a room has more. */
 export const ROOM_WINDOWS = 32;
+
+/** How the light falls at a share `night` of the night (0 to 1), from `ROOM_LOOK`'s two ends. */
+export function lightFall(night: number) {
+  const { day, night: dark } = ROOM_LOOK;
+  const now = (k: keyof typeof day): number => MathUtils.lerp(day[k], dark[k], night);
+  return {
+    half: now('half'),
+    fall: now('fall'),
+    wrap: now('wrap'),
+    even: now('even'),
+    strength: ROOM_LOOK.strength * now('gain') * MathUtils.lerp(ROOM_LOOK.byDay, 1, night),
+  };
+}
+
+/** What a figure, half turned to it, takes of a light of `weight` at a squared distance `q` (m²). */
+export const lightAt = (
+  weight: number,
+  q: number,
+  f: { half2: number; fall: number; wrap: number },
+) => weight * MathUtils.lerp(f.wrap, 1, 1 / 3) * (q / f.half2 + 1) ** -f.fall;
 
 /** What a room is lit by: its box and lights in the house's build frame. */
 export type LitRoom = Pick<Interior, 'rooms' | 'lights'> & {
@@ -204,6 +225,8 @@ export class RoomLight {
   private readonly panes = Array.from({ length: ROOM_WINDOWS * 3 }, () => new Vector4());
   private readonly windows = uniformArray(this.panes, 'vec4');
   private readonly windowCount = uniform(0, 'int');
+  /** How the light falls now: the half distance squared, steepness, wrap, even (`ROOM_LOOK`). */
+  private readonly fall = uniform(new Vector4(2.1 ** 2, 1, 0.4, 0.06));
 
   get lit(): boolean {
     return this.on.value > 0;
@@ -223,7 +246,9 @@ export class RoomLight {
     const box = room?.rooms[0];
     this.on.value = box && house && frame ? 1 : 0;
     this.eyeIn.value = this.windowCount.value = 0;
-    this.strength.value = ROOM_LOOK.strength * MathUtils.lerp(ROOM_LOOK.byDay, 1, night);
+    const f = lightFall(night);
+    this.fall.value.set(f.half ** 2, f.fall, f.wrap, f.even);
+    this.strength.value = f.strength;
     if (!box || !house || !frame) return;
     const place = placeIn(house, frame, eye);
     const put = (x: number, y: number, z: number, out: Vector3 | Vector4): void => {
@@ -279,10 +304,11 @@ export class RoomLight {
     p.addScaledVector(this.axes[1]!.value, 1);
     const inside = MathUtils.smoothstep(this.depth(p), 0, ROOM_LOOK.step);
     if (inside <= 0) return;
-    let sum: number = ROOM_LOOK.even;
+    const { x: half2, y: fall, z: wrap, w: even } = this.fall.value;
+    let sum = even;
     for (const l of this.at) {
       const q = (l.x - p.x) ** 2 + (l.y - p.y) ** 2 + (l.z - p.z) ** 2;
-      sum += (l.w * 0.6) / (q / ROOM_LOOK.half ** 2 + 1);
+      sum += lightAt(l.w, q, { half2, fall, wrap });
     }
     const share = 1 - ROOM_LOOK.sky;
     light.shelter.value = inside * share;
@@ -356,13 +382,14 @@ export class RoomLight {
           )
           .reduce((a, b) => a.and(b));
         If(inside, () => {
-          const sum = float(ROOM_LOOK.even).toVar();
+          const { x: half2, y: steep, z: wrap, w: even } = this.fall;
+          const sum = float(even).toVar();
           for (let i = 0; i < ROOM_LIGHTS; i++) {
             const l = this.lights.element(i) as unknown as Node<'vec4'>;
             const to = l.xyz.sub(relative);
             const q = dot(to, to);
-            const facing = max(dot(normal, normalize(to)).mul(0.6).add(0.4), 0);
-            const fall = float(1).div(q.div(ROOM_LOOK.half ** 2).add(1));
+            const facing = max(dot(normal, normalize(to)).mul(wrap.oneMinus()).add(wrap), 0);
+            const fall = q.div(half2).add(1).pow(steep.negate());
             sum.addAssign(l.w.mul(facing).mul(fall));
           }
           warm.assign(vec3(...ROOM_LOOK.warm).mul(sum.mul(this.strength)));

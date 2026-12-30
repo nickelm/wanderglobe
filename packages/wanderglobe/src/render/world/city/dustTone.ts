@@ -21,6 +21,12 @@ export type Tone = readonly [number, number, number];
 /** The tone where no ground is known: pale ocher dust. */
 export const PLAIN_DUST: Tone = [0.44, 0.335, 0.205];
 
+/** Trodden earth that is seldom dry. */
+export const DAMP_EARTH: Tone = [0.2, 0.135, 0.078];
+
+/** Open ground in a wet land, until its own is known. */
+const WET_GREEN: Tone = [0.13, 0.21, 0.08];
+
 /** The green of the pack's trodden earth, from which a floor's own shade is read (linear). */
 export const EARTH_GREEN = 0.19;
 
@@ -53,29 +59,51 @@ export function soilTone(temperature: number, moisture: number, aridity = 0): To
 export interface Dust {
   seen: Tone;
   ground: Tone;
+  /** What grows between the houses of a wet land, trodden now and then; as the terrain takes it. */
+  green?: Tone;
 }
 
 /** The dust of ground whose open color is `open` (linear) in a climate. */
-export function dustOf(open: Tone, temperature: number, moisture: number, aridity = 0): Dust {
+export function dustOf(
+  open: Tone,
+  temperature: number,
+  moisture: number,
+  aridity = 0,
+  damp = false,
+): Dust {
   const m = Math.min(1, Math.max(0, moisture * 1.6 - 0.2));
   const tint = [1.12 + (0.88 - 1.12) * m, 1.06 + (0.97 - 1.06) * m, 0.9] as const;
   const shown: Tone = [open[0] * tint[0], open[1] * tint[1], open[2] * tint[2]];
   // Green or golden growth covers the soil; sand and rock are the soil.
   const grown = smooth(-0.1, 0.04, shown[1] - shown[0] * 0.8);
-  // Trodden and dried, the soil is paler than under a cart road.
-  const soil = mix(soilTone(temperature, moisture, aridity), PLAIN_DUST, 0.28);
-  const seen = mix(shown, soil, 0.3 + 0.55 * grown);
-  return { seen, ground: [seen[0] / tint[0], seen[1] / tint[1], seen[2] / tint[2]] };
+  // Trodden and dried, the soil is paler than under a cart road; in a wet land it is dark with
+  // rain and what rots in it, and never as red as the bare clay.
+  const soil = damp
+    ? mix(
+        mix(soilTone(temperature, moisture, aridity), DAMP_EARTH, 0.76),
+        shown,
+        0.12 + 0.4 * (1 - grown),
+      )
+    : mix(soilTone(temperature, moisture, aridity), PLAIN_DUST, 0.28);
+  const seen = damp ? soil : mix(shown, soil, 0.3 + 0.55 * grown);
+  const bare = (t: Tone): Tone => [t[0] / tint[0], t[1] / tint[1], t[2] / tint[2]];
+  if (!damp) return { seen, ground: bare(seen) };
+  return { seen, ground: bare(seen), green: bare(mix(shown, soil, 0.22)) };
 }
 
 /** What the climate alone says of the dust at `d`, for as long as the ground is not known. */
-export function climateDust(terrain: TerrainRenderer, d: Readonly<Vec3d>): Dust {
+export function climateDust(terrain: TerrainRenderer, d: Readonly<Vec3d>, damp = false): Dust {
   const c = terrain.climate.sampleAt(d);
-  return dustOf(PLAIN_DUST, c[0]!, c[2]!);
+  return dustOf(damp ? WET_GREEN : PLAIN_DUST, c[0]!, c[2]!, 0, damp);
 }
 
 /** The dust at unit direction `d`, a mean over `reach` m round it; null until its tile is in. */
-export function dustAt(terrain: TerrainRenderer, d: Readonly<Vec3d>, reach: number): Dust | null {
+export function dustAt(
+  terrain: TerrainRenderer,
+  d: Readonly<Vec3d>,
+  reach: number,
+  damp = false,
+): Dust | null {
   const opts = terrain.meshOptions();
   if (!opts) return null;
   const t = tileForDirection(d, Math.min(COVER_TILE_LEVEL, MAX_TILE_LEVEL));
@@ -115,5 +143,5 @@ export function dustAt(terrain: TerrainRenderer, d: Readonly<Vec3d>, reach: numb
     }
   if (n === 0) return { seen: PLAIN_DUST, ground: PLAIN_DUST };
   const c = terrain.climate.sampleAt(d);
-  return dustOf([sum[0]! / n, sum[1]! / n, sum[2]! / n], c[0]!, c[2]!, aridity / n);
+  return dustOf([sum[0]! / n, sum[1]! / n, sum[2]! / n], c[0]!, c[2]!, aridity / n, damp);
 }

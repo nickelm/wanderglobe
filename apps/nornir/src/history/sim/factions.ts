@@ -19,6 +19,8 @@ export const FACTION_TUNING = {
   most: 0.385,
   /** The least part of a realm that hangs together, a little within what is asked (0.8). */
   whole: 0.84,
+  /** The size of the parts in which those beyond a wide water come to a realm short of people. */
+  landing: 0.01,
   /** How many others may live on the strip that joins a realm's own to it, against those. */
   strip: 0.35,
   /** How many neutral sides there are at most, and the least part of the people that is one of its own. */
@@ -76,14 +78,19 @@ export function formFactions(sim: Sim, taught: readonly School[]): Faction[] {
 
   // Which units touch: by land, or over a narrow strait.
   const at = new Int32Array(sim.land.count).fill(-1);
-  units.forEach((u, k) => u.regions.forEach((i) => (at[i] = k)));
-  const beside = units.map((u, k) => {
-    const out = new Set<number>();
-    for (const i of u.regions)
-      for (const w of ways[i]) if (at[w.to] >= 0 && at[w.to] !== k) out.add(at[w.to]);
-    return out;
-  });
-  const index = new Map(units.map((u, k) => [u, k]));
+  let beside: Set<number>[] = [];
+  let index = new Map<Unit, number>();
+  const link = (): void => {
+    units.forEach((u, k) => u.regions.forEach((i) => (at[i] = k)));
+    beside = units.map((u, k) => {
+      const out = new Set<number>();
+      for (const i of u.regions)
+        for (const w of ways[i]) if (at[w.to] >= 0 && at[w.to] !== k) out.add(at[w.to]);
+      return out;
+    });
+    index = new Map(units.map((u, k) => [u, k]));
+  };
+  link();
   const touch = (u: Unit, v: Unit): boolean => beside[index.get(u)!].has(index.get(v)!);
   /** The units in pieces that hang together, the most peopled first. */
   const pieces = (list: readonly Unit[]): Unit[][] => {
@@ -165,8 +172,28 @@ export function formFactions(sim: Sim, taught: readonly School[]): Faction[] {
       adopt(b, piece);
     }
   }
+  // Where a wide water parts a realm's own and it is short of people, the nearest of those beyond it
+  // go with it, as many as leave it whole.
+  for (const b of realms) {
+    if (b.people >= T.least * total) continue;
+    const main = b.people;
+    const own = [...free].filter((u) => home(u) === b.base);
+    const small = own.flatMap((u) => halves(sim, u, T.landing * total));
+    if (small.length > own.length) {
+      own.forEach((u) => free.delete(u));
+      units.splice(0, units.length, ...units.filter((u) => !own.includes(u)), ...small);
+      small.forEach((u) => free.add(u));
+      link();
+    }
+    const far = sim.ground.reach(b.units.flatMap((u) => u.regions));
+    const way = (u: Unit): number => Math.min(...u.regions.map((i) => far[i]));
+    for (const u of small.sort((x, y) => way(x) - way(y) || x.regions[0] - y.regions[0]))
+      if (b.people < T.least * total && main >= T.whole * (b.people + u.people)) adopt(b, [u]);
+  }
   // One too small is joined by free neighbors, its own peoples first, and then by those of a realm
-  // that has enough without them.
+  // that has enough without them; by neighbors of its main part before those of its parts beyond the
+  // water, who would leave it in two halves.
+  const stands = (list: readonly Unit[]): boolean => sizeOf(pieces(list)[0]) >= 0.98 * sizeOf(list);
   for (;;) {
     const [b] = realms
       .filter((x) => x.people < T.least * total)
@@ -174,16 +201,23 @@ export function formFactions(sim: Sim, taught: readonly School[]): Faction[] {
     if (!b) break;
     let best: { u: Unit; from: Bloc | null } | null = null;
     let most = -Infinity;
+    const [main] = pieces(b.units);
+    const holds = (u: Unit): boolean =>
+      main.some((v) => touch(u, v)) || sizeOf(main) >= T.whole * (b.people + u.people);
     const consider = (u: Unit, from: Bloc | null): void => {
       if (b.people + u.people > T.most * total || !b.units.some((v) => touch(u, v))) return;
-      const v = (2 * u.of[b.base!]) / (u.people + 1) + u.people / total - (from ? 3 : 0);
+      const v =
+        (2 * u.of[b.base!]) / (u.people + 1) +
+        u.people / total -
+        (from ? 3 : 0) -
+        (holds(u) ? 0 : 6);
       if (v > most) [best, most] = [{ u, from }, v];
     };
     for (const u of free) consider(u, null);
     for (const from of realms) {
       if (from === b) continue;
       for (const u of from.units)
-        if (from.people - u.people > T.least * total && pieces(from.units.filter((v) => v !== u)).length === 1) consider(u, from); // prettier-ignore
+        if (from.people - u.people > T.least * total && stands(from.units.filter((v) => v !== u))) consider(u, from); // prettier-ignore
     }
     if (!best) break;
     const { u, from } = best as { u: Unit; from: Bloc | null };
@@ -346,7 +380,7 @@ function patrons(sim: Sim, blocs: Bloc[]): number[] {
     });
   });
   let best: number[] = [];
-  let most = -1;
+  let most = -Infinity;
   // At most 7 × 6 × 5 × 4 × 3 × 2 ways; the first of the best wins.
   const give = (chosen: number[], sum: number): void => {
     if (chosen.length === blocs.length) {

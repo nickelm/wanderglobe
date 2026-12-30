@@ -25,7 +25,7 @@
  * The class (WP-2.195, P-066): the panel's row _Class_ has the player one of the seven at a level
  * from 10 to 50. Health and blows follow from class, level and people, as the foes' do.
  *
- * Spells (WP-2.206): the runristare and the besvärjare take up a staff and have spells on 1 to 3
+ * Spells (WP-2.206): the Runemaster and the Spiritmaster take up a staff and have spells on 1 to 3
  * in place of the styles: their base spells, and those of the one line they train (`?line=strikes`,
  * `binding`, `bolts`, or the button after the level), _Quick Cast_ on 4 and _Second wind_ on 5, with mana under the health and
  * the cast under way over the bar. They cast standing still, and a blow may interrupt them.
@@ -74,7 +74,8 @@
  * the creator has kept another since; the page never writes its character to what the creator
  * keeps.
  *
- * URL switches: `?at=x,y,deg` starts at local (x, y) m from the patch's center facing `deg` degrees
+ * URL switches: the page opens on the arena (WP-2.224), and `?ground=course` on the obstacle course
+ * with its ramps, ledges and pool; `?at=x,y,deg` starts at local (x, y) m from the patch's center facing `deg` degrees
  * from north; `?touch=1` or `?touch=0` shows or hides the touch controls whatever the device;
  * `?shadow=n` sets the shadow map's size; `?seed=n` and `?attempt=n` seed the fight's rolls (1983
  * and 1) and the wolves' decisions; `?wolves=2|3|4` starts a pack at the den, with a `j` after the
@@ -88,8 +89,8 @@
  * character in a shape (P-056), in a coat after a dot, to look at: it moves and fights as before,
  * so its hits have no shape's mark; `?styles=swing` and `?styles=once` have the slice’s two
  * styles, with the swing or at once, in place of the lines’ (WP-2.197); `?class=tank` and `?level=40` make the player one of
- * that class (`CLASS_IDS`) and level, a bärsärk of 30 without them, and are not saved; `?foelevel=7`
- * has every foe and varg of that level, 30 without it (D-1238); `?friend=huskarl,helare`
+ * that class (`CLASS_IDS`) and level, a Berserker of 30 without them, by its name or its id, and are not saved; `?foelevel=7`
+ * has every foe and varg of that level, 30 without it (D-1238); `?friend=warrior,healer`
  * puts up to seven, of these classes, into the player's group (WP-2.220);
  * `?script=` holds the text of the group's script, as the editor's _Link_ copies it (WP-2.221); `?fresh` begins a new attempt instead of resuming
  * the last (so do `?at=`, `?wolves=`, `?foes=`, `?night=` and the wardrobe's `?people=`, `?frame=`,
@@ -111,7 +112,7 @@ import type { CharacterController } from '../../game/character/controller';
 import { CLASS_IDS } from '../../game/classes';
 import type { ClassId } from '../../game/classes';
 import { GROUP } from '../../game/group';
-import { ProvingGround } from '../../game/proving';
+import { ARENA_LAYOUT, ProvingGround } from '../../game/proving';
 import { ChaseControls } from '../input/chaseControls';
 import type { CameraFollow } from '../input/chaseControls';
 import { InputManager } from '../input/inputManager';
@@ -212,7 +213,9 @@ async function start(): Promise<void> {
 
   const touchOn = query.has('touch') ? query.get('touch') !== '0' : hasTouch();
   const shadow = Number(query.get('shadow')) || (touchOn ? 1024 : 2048);
-  const ground = new ProvingGround();
+  // The arena, or with `?ground=course` the obstacle course.
+  const course = query.get('ground') === 'course';
+  const ground = new ProvingGround(course ? undefined : ARENA_LAYOUT);
   const scene = new ProvingScene(renderer, ground, shadow);
   const player = new ProvingPlayer(ground);
   const storage = () => {
@@ -571,6 +574,20 @@ async function start(): Promise<void> {
     }),
   );
   panel.addRow(styleRow(fight.combat));
+  const groundRow = document.createElement('div');
+  groundRow.className = 'pg-wolves';
+  const groundLabel = document.createElement('span');
+  groundLabel.textContent = 'Ground';
+  const other = course ? 'arena' : 'course';
+  groundRow.append(
+    groundLabel,
+    panelButton(course ? 'Course' : 'Arena', `Opens the ${other}`, () => {
+      const url = new URL(location.href);
+      url.searchParams.set('ground', other);
+      location.assign(url);
+    }),
+  );
+  panel.addRow(groundRow);
   fight.onSwap = () => {
     take(heldWeapons(currentCharacter().equipment)[0] === 'bow' ? 'spear' : 'bow');
   };
@@ -632,7 +649,9 @@ async function start(): Promise<void> {
         cameras.attach();
         input.rightButtonOnly = false;
         // On what it stood on, a boulder's top too; a save in the air comes down under it.
-        player.place(p.x, p.y, p.heading, p.feet + 0.01);
+        if (p.layout === ground.layout.name) player.place(p.x, p.y, p.heading, p.feet + 0.01);
+        // Saved on the other ground: it begins where one begins here.
+        else player.place(spawn.x, spawn.y, spawn.heading);
         snap();
         chase.resetView();
         chase.reset();

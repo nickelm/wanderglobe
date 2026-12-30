@@ -157,6 +157,8 @@ export interface FoeObstacles extends BodyObstacles {
 export interface SpawnOptions {
   /** How many, within the row's `group.min` and `group.max`; the row's `group.usual` if left out. */
   count?: number;
+  /** The most there may be, in place of the row's `group.max`: to try a fight with more (WP-2.223). */
+  most?: number;
   /** The people of their bodies, one of the kind's; left out, its usual one or a drawn one. */
   people?: string;
   /** Their level, the place's to say (D-1238); the tables' own if left out. */
@@ -480,7 +482,7 @@ export class Foes {
     const n: FoeNumbers = opts.level === undefined ? row : atLevel(row, opts.level, people?.id);
     const size = Math.max(
       n.group.min,
-      Math.min(n.group.max, Math.round(opts.count ?? n.group.usual)),
+      Math.min(Math.max(n.group.max, opts.most ?? 0), Math.round(opts.count ?? n.group.usual)),
     );
     this.groupCount++;
     const group = new FoeGroup(

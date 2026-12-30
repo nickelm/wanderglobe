@@ -215,7 +215,10 @@ describe('a history of seed 1983', () => {
     expect(of(1_000) - halls).toBeLessThan(140);
     expect(halls).toBeGreaterThan(10);
     expect(halls).toBeLessThan(140);
-    expect(of(100)).toBeLessThan(3_300);
+    // So are the villages under the ground: D-067 counts those a traveler sees.
+    const villages = settlements.filter((s) => s.people >= 100);
+    expect(villages.filter((s) => !s.under).length).toBeLessThan(3_000);
+    expect(villages.filter((s) => s.under).length).toBeLessThan(1_200);
     expect(new Set(settlements.map((s) => s.kind))).toEqual(new Set(PLACE_KINDS));
     expect(settlements.every((s) => s.name !== '' && s.culture >= 0 && s.age >= 0)).toBe(true);
     // The capitals are among the large ones: a court feeds its town.
