@@ -19,11 +19,30 @@ export const RIDDLE_TUNING = {
   most: { heir: 16, death: 12, 'empty town': 14, copy: 9, treasure: 60 },
   /** Years after the question in which each clue comes out: soon where people still live who know. */
   clue: {
-    treasure: [[8, 90], [60, 260], [150, 480]],
-    heir: [[2, 12], [12, 25], [30, 60]],
-    'empty town': [[1, 12], [12, 60], [50, 260]],
-    death: [[1, 8], [4, 30], [18, 60]],
-    copy: [[10, 80], [60, 240]],
+    treasure: [
+      [8, 90],
+      [60, 260],
+      [150, 480],
+    ],
+    heir: [
+      [2, 12],
+      [12, 25],
+      [30, 60],
+    ],
+    'empty town': [
+      [1, 12],
+      [12, 60],
+      [50, 260],
+    ],
+    death: [
+      [1, 8],
+      [4, 30],
+      [18, 60],
+    ],
+    copy: [
+      [10, 80],
+      [60, 240],
+    ],
   },
   /** Chance that somebody answers it once all clues have been told. */
   solved: 0.25,
@@ -167,7 +186,8 @@ function ask(sim: Sim, e: HistoryEvent): void {
   } else if (e.kind === 'usurpation' && r.chance(T.heir)) {
     const realm = role(e, 'realm');
     // An heir old enough to come back with an army does so, and then nobody has to wonder.
-    if (!sim.realms[realm].pretender) missing(sim, e, role(e, 'heir'), realm, 'who should have ruled');
+    if (!sim.realms[realm].pretender)
+      missing(sim, e, role(e, 'heir'), realm, 'who should have ruled');
   } else if (e.kind === 'realm-falls' && r.chance(T.fallen)) {
     const who = role(e, 'ruler');
     const realm = role(e, 'fallen');

@@ -338,6 +338,11 @@ export class Model {
         const w = r.works[id];
         return [w.begun, w.ended < 0 ? this.end : w.ended];
       }
+      case 'treasure': {
+        const { made, places } = r.treasures[id];
+        const last = places[places.length - 1];
+        return [made, last.state === 'gone' ? last.year : this.end];
+      }
       case 'cave': {
         const uses = this.cave(id)?.uses ?? [];
         const last = uses[uses.length - 1];
@@ -421,6 +426,10 @@ export class Model {
         return r.traces[id].dir;
       case 'work':
         return r.works[id].dir;
+      case 'treasure': {
+        const at = lastAt(r.treasures[id].places, year) ?? r.treasures[id].places[0];
+        return at && at.state !== 'gone' ? r.settlements[at.settlement].dir : null;
+      }
       case 'cave':
         return this.cave(id)?.dir ?? null;
       case 'event':
@@ -537,6 +546,7 @@ export class Model {
     }
     for (const x of r.works)
       put('work', x.id, `${WORK_WORDS[x.kind]}, ${FATE_WORDS[x.fate]}, begun ${x.begun}`, 1.6);
+    for (const x of r.treasures) put('treasure', x.id, `${x.kind}, made ${x.made}`, 1.1);
     // A cave has a page of its own, and a work too, which their traces would only say again.
     const built = new Set(r.works.map((x) => x.trace));
     for (const x of r.traces)
@@ -631,6 +641,15 @@ const KIND_WORDS: Partial<Record<EventKind, string>> = {
   'town-quarrel': 'a quarrel of towns',
   'town-tale': 'a tale of a town',
   'town-fails': 'a town failing',
+  'treasure-made': 'a treasure made',
+  'treasure-moved': 'a treasure moved',
+  'treasure-tale': 'a tale of a treasure',
+  'treasure-lost': 'a treasure lost',
+  'treasure-found': 'a treasure found',
+  'riddle-clue': 'a clue',
+  'riddle-solved': 'a question answered',
+  'estate-built': 'a country house',
+  'estate-left': 'a country house left',
   'hall-deepened': 'a hall dug deeper',
   'hall-warned': 'a hall in trouble',
   'hall-mended': 'a hall mended',

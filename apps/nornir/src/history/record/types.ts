@@ -605,7 +605,15 @@ export type TraceState = 'standing' | 'weathered' | 'broken' | 'overgrown' | 'bu
  * only: nothing applies it.
  */
 export type ProposedEdit =
-  | { call: 'addRuin'; radius: number; walls: number; state: TraceState }
+  | {
+      call: 'addRuin';
+      radius: number;
+      walls: number;
+      /** How tall its temple and its guild hall were (m), 0 where it had none. */
+      temple: number;
+      guild: number;
+      state: TraceState;
+    }
   | {
       call: 'addRoad';
       class: 'road' | 'track';
@@ -622,7 +630,8 @@ export type ProposedEdit =
       state: TraceState;
     }
   /** A villa: a yard `width` by `depth` (m) within its wall, with a hall, a bath and a court. */
-  | { call: 'addVilla'; width: number; depth: number; state: TraceState }
+  /** A house in the country: its yard, and how far that reaches from its middle (m). */
+  | { call: 'addVilla'; width: number; depth: number; radius: number; state: TraceState }
   | { call: 'addMonument'; form: string; height: number; radius: number; state: TraceState }
   /**
    * `kerb`: a ring of stones round its foot, for a mound with a chamber in it. `steps`: the terraces
@@ -885,16 +894,7 @@ export interface Heirloom {
 }
 
 export type TreasureKind =
-  | 'crown'
-  | 'bell'
-  | 'book'
-  | 'sword'
-  | 'cup'
-  | 'horn'
-  | 'cloak'
-  | 'harp'
-  | 'lamp'
-  | 'chair';
+  'crown' | 'bell' | 'book' | 'sword' | 'cup' | 'horn' | 'cloak' | 'harp' | 'lamp' | 'chair';
 
 /** A thing the world tells of: who made it and for what, and every place it has been (WP-3.17). */
 export interface Treasure {

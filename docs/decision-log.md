@@ -8976,3 +8976,31 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 ### D-1481 · 2026-12-30 · open · The historian may place castles, dungeons, magical domes and mage towers
 
 **Question** (Niklas, 2026-12-30: "Not now, but remember that the historian may want this for dungeons and castles and magical domes and mage towers, etc."). Which large points of interest does the history ask for, and when? Today it lays ruins, mounds and small remains only. P-026 plans castles and fortresses as works of the record; its note of 2026-12-30 adds the other three and says which parts of WP-3.8 and WP-3.12 they can use. Recommendation: take it up as one package after levels 1 to 50 lie over the homelands, since those decide where a dungeon or a castle of a given level belongs.
+
+### D-1482 · 2026-12-30 · holds · A town has a life, told in tales that follow from one another
+
+**Decision** (WP-3.17, P-082). Every settlement wakes now and then to something worth telling: 25 to 90 years after it was founded, and then at gaps that grow threefold up to 900 years. It tells one of 120 tales whose terms it meets (its river, its trade, its neighbor, its faith, a blow the district took), and many tales ask for an earlier one, so a mill dam raises the stream and the stream takes the lowest houses. An end that nature or neglect brings has a sign and then a stand against it, up to 45 years before, and a place that could not be given up after all lives on. A tale told somewhere is less likely elsewhere for about 30 years, and its last sentence is not used twice in a row.
+
+**Rationale.** The done-when asks for the median town, not for the capital. Tales that ask for earlier tales give a trail of causes that a player can follow backward, which a longer list of single events would not.
+
+### D-1487 · 2026-12-30 · holds · Treasures travel, and the world wonders about some of them
+
+**Decision** (WP-3.17). A world has up to 95 treasures (crowns, bells, books, swords, cups, horns, cloaks, harps, lamps, chairs), each made by somebody for a reason, then given, stolen, carried off by whoever takes the town, hidden, lost and now and then found. The record knows each one's place in every year, and a realm may go to war for one it lost. Questions arise from five things (a treasure lost, an heir never seen again, a town found empty, a ruler's death, a copy said to be the original). Each riddle has its answer in the record from the day it arises and one to three clues, told later in towns that have to do with it. A quarter are solved by the world itself; the rest wait for the player (WP-3.15).
+
+### D-1488 · 2026-12-30 · holds · A people has customs, which its towns' tales follow
+
+**Decision** (WP-3.17). A people raises one kind of monument, fears one thing, does one thing against it and keeps one feast. The land it began in or its forebears gave it each. A people that parts from another keeps all but one of its parent's customs, so kinship can be read from them.
+
+### D-1489 · 2026-12-30 · holds · Armies burn villages, more where war has not been
+
+**Decision** (WP-3.13, D-1466). An army that wins a battle or walks into a district unopposed may burn a village or a small town of it, never the seat, a hall or the last of its kind there. The chance is 0.9 in country that war has not touched and falls to 0.4 where it lies waste already, since there is less left to burn. Four in five are not built again.
+
+**Rationale.** With one chance for all, the most peaceful of the 25 worlds had 14% of its ruins from war, under the sixth that P-080 asks for, and the bloodiest had 45%. The falling chance brings both ends toward the middle.
+
+### D-1490 · 2026-12-30 · holds · Villas belong to empires and end with them
+
+**Decision** (WP-3.13, P-080). An empire builds three to six country houses within 42 km of its capital, each by a named person with a trade, and each at least 3 km from a town. It is left when the empire falls, or before that when an army comes through. On the ground it is a walled yard with a gate, a range of five rooms on a platform with the hall's gable in the middle, a wing, and a sunken bath. No road of its own leads to it.
+
+### D-1491 · 2026-12-30 · holds · What a town's temple and guild hall were tall enough for
+
+**Decision** (WP-3.13; Niklas, 2026-12-30: "church or guild hall runs could be very tall"). The record gives the ruin of a town of 400 people a temple 10 m high, rising with the logarithm of its people to 30 m at 10,000, and one of 1,000 people a guild hall of seven tenths of that. The best masonry a town had outlasts the rest: a gable keeps nine tenths of its height for the first centuries and half of it when all else is buried. Most temples of large towns keep the corner of a tower as well.

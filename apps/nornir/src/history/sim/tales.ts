@@ -717,7 +717,10 @@ export const TALES: readonly Tale[] = [
     tells: [
       '{at} elected its first council, {number} households with one vote each, and the first thing it settled was [the width of the street|who feeds the bull|the price of bread]',
       'The council of {at} moved out of the inn and into a house of its own, and [drank less|decided less|met twice as often]',
-      'The women of {at} took over the [council|market|night watch] for {number} years, and the roofs were mended',
+      'The women of {at} took over the [council|market|night watch] for {number} years, and [the roofs were mended|the accounts agreed|nobody asked for it back]',
+      '{at} gave every household a turn at the keys of the granary, a week each, and has done so ever since',
+      '{at} wrote its rules on the wall of the [bakehouse|temple|bath], [nine of them|as many as there was wall for]',
+      'The elders of {at} were asked to go home, politely, and a council of [drawn lots|craft masters|widows] sat down in their chairs',
     ],
     because: ['its elders had died in one winter', 'nobody had paid the shepherd for {number} years', 'half of its men were away with the herds'],
   },

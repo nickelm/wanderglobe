@@ -18,6 +18,9 @@ export const ESTATE_TUNING = {
   clear: 3,
 } as const;
 
+/** Why one was left that an army had burned. */
+export const ARMY = 'an army had come through the country round it';
+
 export interface Estate {
   region: number;
   dir: Dir;
@@ -82,7 +85,7 @@ export function keepEstates(sim: Sim): void {
   for (const e of sim.events.slice(x.seen)) {
     if (e.kind === 'battle' || e.kind === 'siege' || e.kind === 'conquest')
       for (const v of x.all)
-        if (!v.left && v.region === e.region && r.chance(0.5)) leave(sim, v, e.id, 'an army had come through the country round it', BURNED); // prettier-ignore
+        if (!v.left && v.region === e.region && r.chance(0.5)) leave(sim, v, e.id, ARMY, BURNED); // prettier-ignore
   }
   for (const v of x.all) {
     const { died, endEvent } = sim.realms[v.realm].rec;
@@ -121,13 +124,19 @@ export function keepEstates(sim: Sim): void {
 }
 
 function leave(sim: Sim, v: Estate, event: number, how: string, lines: readonly string[]): void {
-  const e = sim.emit('estate-left', v.region, put(phrase(sim, lines[0], lines), { who: `{person/${v.person}}` }), { // prettier-ignore
-    because: [
+  const e = sim.emit(
+    'estate-left',
+    v.region,
+    put(phrase(sim, lines[0], lines), { who: `{person/${v.person}}` }),
+    {
+      // prettier-ignore
+      because: [
       { event, how },
       { event: v.event, how: 'it had been built for days when the roads were safe' },
     ],
-    weight: 0.04,
-  });
+      weight: 0.04,
+    },
+  );
   v.left = { year: sim.year, event: e.id };
 }
 

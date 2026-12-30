@@ -303,6 +303,17 @@ export function drawTrace(g: Ctx, x: number, y: number, kind: TraceKind, theme: 
           g.lineTo(x + dx + 1, y - 3);
         }
         break;
+      case 'villa':
+        // A gable and its court.
+        g.moveTo(x - 4, y + 3);
+        g.lineTo(x - 4, y - 0.6);
+        g.lineTo(x - 1.6, y - 3.4);
+        g.lineTo(x + 0.8, y - 0.6);
+        g.lineTo(x + 0.8, y + 3);
+        g.moveTo(x + 0.8, y + 0.6);
+        g.lineTo(x + 4, y + 0.6);
+        g.lineTo(x + 4, y + 3);
+        break;
       case 'cave':
         // The arch of its mouth.
         g.moveTo(x - 3.6, y + 3);

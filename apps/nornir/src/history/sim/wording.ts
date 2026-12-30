@@ -12,7 +12,7 @@ import type { LivePerson, Sim } from './state';
 export const choose = (r: Rng, line: string): string =>
   line.replace(/\[([^\]]+)\]/g, (_, all: string) => r.pick(all.split('|')));
 
-const lastOf = new WeakMap<Sim, Map<string, number[]>>();
+const lastOf = new WeakMap<Sim, Map<string, string[]>>();
 /** A line of a list, none of the last few drawn from it, with its choices made. */
 export function phrase(sim: Sim, key: string, lines: readonly string[]): string {
   const r = sim.rng('wording');
@@ -20,11 +20,11 @@ export function phrase(sim: Sim, key: string, lines: readonly string[]): string 
   if (!all) lastOf.set(sim, (all = new Map()));
   let last = all.get(key);
   if (!last) all.set(key, (last = []));
-  let k = r.int(lines.length);
-  for (let n = 0; n < 4 && last.includes(k); n++) k = r.int(lines.length);
-  last.push(k);
+  let line = r.pick(lines);
+  for (let n = 0; n < 4 && last.includes(line); n++) line = r.pick(lines);
+  last.push(line);
   if (last.length > lines.length / 2) last.shift();
-  return choose(r, lines[k]);
+  return choose(r, line);
 }
 
 const put = (line: string, words: Readonly<Record<string, string>>): string =>
@@ -43,7 +43,8 @@ const WHERE: Record<PlaceKind, readonly string[]> = {
   'low hill': ['under a low hill', 'under the bank at the edge of the fields', 'beneath a hill where hares sit'],
   cave: ['in a cave', 'behind the mouth of a cave', 'where the cave is dry'],
 }; // prettier-ignore
-export const whereWords = (sim: Sim, kind: PlaceKind): string => phrase(sim, `where ${kind}`, WHERE[kind]);
+export const whereWords = (sim: Sim, kind: PlaceKind): string =>
+  phrase(sim, `where ${kind}`, WHERE[kind]);
 
 /** Who it was that founded a place, of the people `{folk}`. */
 const FOUNDERS: Readonly<Record<Dwelling, readonly string[]>> = {
@@ -70,10 +71,23 @@ const CAME: readonly string[] = [
 
 export function foundingWords(
   sim: Sim,
-  o: { folk: string; at: string; kind: PlaceKind; dwelling: Dwelling; from?: string; into?: string },
+  o: {
+    folk: string;
+    at: string;
+    kind: PlaceKind;
+    dwelling: Dwelling;
+    from?: string;
+    into?: string;
+  },
 ): string {
   const who = put(phrase(sim, `founders ${o.dwelling}`, FOUNDERS[o.dwelling]), { folk: o.folk });
-  const words = { who, at: o.at, where: whereWords(sim, o.kind), from: o.from ?? '', into: o.into ?? '' };
+  const words = {
+    who,
+    at: o.at,
+    where: whereWords(sim, o.kind),
+    from: o.from ?? '',
+    into: o.into ?? '',
+  };
   return put(o.from ? phrase(sim, 'came', CAME) : phrase(sim, 'founded', FOUNDED), words);
 }
 
@@ -117,8 +131,8 @@ const AGAIN: Readonly<Record<Dwelling, readonly [long: readonly string[], short:
     ['built on the old footings', 'cut the trees out of the streets', 'dug down to the old floors', 'followed the old walls', 'cleared the thorns from the well'],
     ['roofed the empty houses', 'mended the roofs', 'swept out the houses', 'hung new doors in the houses'],
   ],
-  hall: [['cleared the fallen gate', 'dug through to the first hall', 'carried the rubble out'], ['lit the fires in the dark halls', 'pumped out the lower halls', 'oiled the hinges of the gate']],
-  bank: [['dug out the old rooms', 'found the old doors under the turf'], ['swept the empty rooms', 'turned the badgers out of the rooms']],
+  hall: [['cleared the fallen gate', 'dug through to the first hall', 'carried the rubble out', 'followed the old lamps in'], ['lit the fires in the dark halls', 'pumped out the lower halls', 'oiled the hinges of the gate']],
+  bank: [['dug out the old rooms', 'found the old doors under the turf', 'propped the old roofs', 'followed a badger into the old rooms'], ['swept the empty rooms', 'turned the badgers out of the rooms', 'aired the rooms for a week']],
 }; // prettier-ignore
 export const againWords = (sim: Sim, dwelling: Dwelling, long: boolean): string =>
   phrase(sim, `again ${dwelling} ${long}`, AGAIN[dwelling][long ? 0 : 1]);
@@ -131,6 +145,9 @@ const JOINED: readonly string[] = [
   '{land} paid its first dues to {realm}, [in wool|in grain|under protest]', '{realm} built a guardhouse in {land}, and nobody tore it down',
   'An oath to {realm} was sworn in {land} by [the elders|everybody over twelve|a show of hands]', '{land} promised {realm} [twenty|forty|sixty] spears when it called, and to be left alone when it did not',
   '{realm} settled a quarrel in {land}, and stayed', 'The coin of {realm} was taken in {land}, and then its law',
+  '{land} went on the map of {realm} in [red|green|a different hand], and heard of it a year later', '{realm} cleared the road to {land}, and its bailiff was the first to use it',
+  'The elders of {land} ate at the table of {realm}, and went home as its [bailiffs|wardens|debtors]', '{realm} lent {land} seed corn in a bad year, and was not paid back in corn',
+  'A weight stamped with the mark of {realm} came into use in {land}, and [nobody quarreled over flour|its tax came with it]', 'The seal of {land} was set beside that of {realm}, a good deal smaller',
 ]; // prettier-ignore
 export const joinedWords = (sim: Sim, land: string, realm: string): string =>
   put(phrase(sim, 'joined', JOINED), { land, realm });
@@ -152,6 +169,10 @@ const TURNED: readonly string[] = [
   'The people of {land} took up the {faith}', 'The {faith} came to {land}, [with a teacher who had one book|with the drovers|by way of the mill]',
   '{land} turned to the {faith} [in one summer|a house at a time|after a long argument]', 'The first houses of the {faith} were built in {land}',
   'In {land} the old prayers were put away for those of the {faith}',
+  'A preacher of the {faith} was [laughed at|pelted with turnips|listened to politely] in {land}, came back every spring, and was believed in the end',
+  'The old feast days of {land} were kept, and given to the {faith}', 'The children of {land} learned the songs of the {faith} first, and their parents after them',
+  'The temples of {land} were swept, painted and given to the {faith}', '{land} asked to be taught the {faith}, and got [an old woman and a bell|two novices|more teachers than it could feed]',
+  'By then most graves in {land} were dug the way the {faith} digs them', '{land} went over to the {faith}, all but [one valley|the shepherds|the grandmothers]',
 ]; // prettier-ignore
 export const turnedWords = (sim: Sim, land: string, faith: string): string =>
   put(phrase(sim, 'turned', TURNED), { land, faith });

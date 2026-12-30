@@ -108,7 +108,9 @@ const firstCause = (record: HistoryRecord, event: number): number => {
 /** Sieges: what is said of the hall is so, and the camp leaves for a reason that has to do with it. */
 function checkSieges(record: HistoryRecord, say: Say): void {
   const { events, settlements, realms } = record;
-  const below = new Set(record.regions.below.owner.event.map((e, i) => e * 65536 + record.regions.below.owner.region[i])); // prettier-ignore
+  const { event: changes, region: where } = record.regions.below.owner;
+  // As text: past 32,767 events a number made of both overflows the log's 32 bits.
+  const below = new Set(Array.from(changes, (e, i) => `${e} ${where[i]}`));
   for (const h of record.halls) {
     const s = settlements[h.settlement];
     const at = `hall ${s.id}`;
@@ -133,7 +135,7 @@ function checkSieges(record: HistoryRecord, say: Say): void {
         record.regions.owner.event.some(
           (y, i) => y === e.id && record.regions.owner.region[i] === s.region,
         ) || // prettier-ignore
-        below.has(e.id * 65536 + s.region);
+        below.has(`${e.id} ${s.region}`);
       if (!fits) say(`${at} is left alone in ${x.to} because of a ${e.kind} (event ${e.id})`);
     }
     for (const id of s.events)

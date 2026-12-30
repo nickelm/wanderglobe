@@ -5,7 +5,7 @@
  */
 import { wayOf } from '../record/kinds';
 import type { NamePart } from '../../naming/types';
-import { clamp01, exp, log, ramp } from '../maths';
+import { clamp01, exp, lerp, log, ramp } from '../maths';
 import type { Cause, Effect, HallSiege, HistoryEvent, War, WarKind } from '../record/types';
 import { fieldsLost, hallTaken } from './below';
 import { roadsOf } from './deepRoads';
@@ -41,9 +41,13 @@ export const WAR_TUNING = {
   chance: 0.05,
   /** Share of a people that can be called to arms. */
   levy: 0.05,
-  /** Chance that an army burns a place of a district it has won, and that nobody builds there again. */
-  burns: 0.62,
-  forGood: 0.75,
+  /**
+   * Chance that an army burns a place of a district it has won, in country that lies waste already
+   * and in country that war has not touched, where there is more to burn; and that nobody builds
+   * there again.
+   */
+  burns: [0.4, 0.9],
+  forGood: 0.8,
   /** Longest war (years). */
   longest: 18,
 } as const;
@@ -1417,7 +1421,8 @@ const WHY_BURNED: readonly string[] = [
  */
 function harry(sim: Sim, w: LiveWar, lead: LiveRealm, foe: LiveRealm, at: number, e: HistoryEvent, how: string): void {
   const r = sim.rng('harrying');
-  if (!r.chance(WAR_TUNING.burns)) return;
+  const [waste, whole] = WAR_TUNING.burns;
+  if (!r.chance(lerp(whole, waste, ramp(sim.waste[at], 0.15, 0.6)))) return;
   const seat = sim.seatOf(at);
   const can = sim.standing[at].filter((id) => {
     const { site, people } = sim.settlements[id];
