@@ -130,7 +130,7 @@ export const COVER_PART = {
   plant: 0,
   /** Rock. */
   rock: 1,
-  /** Bark (and the earth of a root plate, which takes it too). */
+  /** Bark. */
   bark: 2,
   /** Cut or broken wood: end grain. */
   wood: 3,
@@ -141,6 +141,8 @@ export const COVER_PART = {
   bloom: 6,
   /** A cushion of moss (WP-2.231a). */
   moss: 7,
+  /** A fallen tree's roots and the earth they hold (WP-2.231a). */
+  earth: 8,
 } as const;
 
 /** The part of a group of the kit, by its name (`rock` for every group of a rock kind). */
@@ -152,11 +154,14 @@ export function coverPartOf(group: string, rock: boolean): number {
     case 'light':
       return COVER_PART.plant;
     case 'bark':
-    case 'root':
       return COVER_PART.bark;
+    case 'root':
+    case 'earth':
+      return COVER_PART.earth;
     case 'wood':
       return COVER_PART.wood;
     case 'rock':
+    case 'stone':
       return COVER_PART.rock;
     case 'cap':
       return COVER_PART.cap;
@@ -400,7 +405,8 @@ export function mossTone(p: V3, n: V3, footprint: F): V3 {
 
 /**
  * Moss closing over rock and wood where a forest keeps them wet: whole on what faces up, in
- * tongues down the sides, none underneath, in the dry or in the frost. Arguments as `rockTone`'s.
+ * tongues down the sides, none underneath, in the dry or in the frost. `top` 1 keeps it to what
+ * faces up (a tree that fell not long ago). Arguments as `rockTone`'s.
  */
 export function mossOver(
   p: V3,
@@ -409,13 +415,13 @@ export function mossOver(
   wet: F,
   warm: F,
   upness: F,
+  top: F = float(0) as F,
 ): { color: V3; share: F } {
   const { color, wave } = mossAt(p, n, footprint);
   const damp = wet.sub(0.75).mul(0.5);
   // In tongues where it hangs over the side, and worn through in places on top.
-  const lies = smoothstep(0.1, 0.55, upness.add(wave.mul(0.75)).add(damp)).mul(
-    smoothstep(-0.5, -0.2, wave.add(damp)),
-  );
+  const facing = upness.sub(top.mul(0.42)).add(wave.mul(mix(float(0.75), float(0.4), top)));
+  const lies = smoothstep(0.1, 0.55, facing.add(damp)).mul(smoothstep(-0.5, -0.2, wave.add(damp)));
   return {
     color,
     share: lies
@@ -423,6 +429,21 @@ export function mossOver(
       .mul(smoothstep(-2, 5, warm))
       .mul(0.94) as F,
   };
+}
+
+/**
+ * The earth a fallen tree's roots hold, and those roots (WP-2.231a): soft clods of about 0.5, 0.15
+ * and, near the eye, 0.04 m, dark where they lie deep and paler where they dry; a multiplier as
+ * the other tones.
+ */
+export function earthTone(p: V3, footprint: F): V3 {
+  const near = smoothstep(0.05, 0.015, footprint);
+  const fine = smoothstep(0.014, 0.004, footprint);
+  const v = (mx_noise_float(p.mul(1.9)) as F)
+    .mul(0.45)
+    .add((mx_noise_float(p.mul(6.5)) as F).mul(near).mul(0.4))
+    .add((mx_noise_float(p.mul(25)) as F).mul(fine).mul(0.25));
+  return mix(vec3(0.55, 0.54, 0.54), vec3(1.45, 1.38, 1.26), clamp(v.add(0.5), 0, 1)) as V3;
 }
 
 /**

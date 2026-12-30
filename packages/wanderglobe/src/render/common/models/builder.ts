@@ -195,6 +195,17 @@ class Sink {
     this.tri(a, b, c, group, inside);
     this.tri(a, c, d, group, inside);
   }
+  /** A triangle of a smooth surface with a normal at each corner, facing the way they do. */
+  smooth(a: V, b: V, c: V, na: V, nb: V, nc: V, group: string): void {
+    const n = cross(sub(b, a), sub(c, a));
+    if (len(n) < 1e-9) return;
+    const { part, crease } = this;
+    this.tris.push(
+      dot(n, add(add(na, nb), nc)) < 0
+        ? { a, b: c, c: b, na, nb: nc, nc: nb, group, part, crease }
+        : { a, b, c, na, nb, nc, group, part, crease },
+    );
+  }
   /** A convex polygon as a fan. */
   fan(pts: V[], group: string, inside: V): void {
     for (let i = 1; i + 1 < pts.length; i++) this.tri(pts[0]!, pts[i]!, pts[i + 1]!, group, inside);
@@ -438,6 +449,211 @@ function wavesOf(amount: number, seed: number): (q: V) => number {
     for (const w of waves) v += w.share * Math.sin(dot(q, w.way) + w.phase);
     return 1 + amount * Math.max(-1, Math.min(1, v / whole));
   };
+}
+
+/**
+ * A closed surface of rings: a point, rings of `n` points each, a point (either may be left out:
+ * an open end), shaded by its own slopes. `inside` is, per ring, a point the surface faces away
+ * from; `lean` is added to its normals, to soften a broken face.
+ */
+function rings(s: Sink, rows: V[][], inside: V[], group: string, lean?: V): void {
+  const n = Math.max(...rows.map((r) => r.length));
+  const at = (i: number, k: number): V => {
+    const r = rows[Math.min(rows.length - 1, Math.max(0, i))]!;
+    return r.length === 1 ? r[0]! : r[((k % n) + n) % n]!;
+  };
+  const slopes = rows.map((r, i) =>
+    r.map((p, k): V => {
+      const out = sub(p, inside[i]!);
+      if (r.length === 1) {
+        // A pole: the mean of the slopes round it.
+        const next = i === 0 ? 1 : i - 1;
+        let sum: V = [0, 0, 0];
+        for (let j = 0; j < n; j++)
+          sum = add(sum, cross(sub(at(next, j), p), sub(at(next, j + 1), p)));
+        return norm(dot(sum, out) < 0 ? scale(sum, -1) : sum);
+      }
+      const m = cross(sub(at(i, k + 1), at(i, k - 1)), sub(at(i + 1, k), at(i - 1, k)));
+      return len(m) < 1e-12 ? norm(out) : norm(dot(m, out) < 0 ? scale(m, -1) : m);
+    }),
+  );
+  const normals = lean ? slopes.map((r) => r.map((n) => norm(add(n, lean)))) : slopes;
+  const nAt = (i: number, k: number) =>
+    rows[i]!.length === 1 ? normals[i]![0]! : normals[i]![k % n]!;
+  for (let i = 0; i + 1 < rows.length; i++)
+    for (let k = 0; k < n; k++) {
+      const [a, b, c, d] = [at(i, k), at(i, k + 1), at(i + 1, k + 1), at(i + 1, k)];
+      const [na, nb, nc, nd] = [nAt(i, k), nAt(i, k + 1), nAt(i + 1, k + 1), nAt(i + 1, k)];
+      if (rows[i]!.length > 1) s.smooth(a, b, c, na, nb, nc, group);
+      if (rows[i + 1]!.length > 1) s.smooth(a, c, d, na, nc, nd, group);
+    }
+}
+
+/** A smooth line through points of any dimension (Catmull-Rom), `t` 0..1 from end to end. */
+function along(points: readonly (readonly number[])[], t: number): number[] {
+  const n = points.length - 1;
+  const i = Math.min(n - 1, Math.floor(t * n));
+  const f = t * n - i;
+  const p = (k: number): readonly number[] => {
+    if (k < 0) return points[0]!.map((v, c) => 2 * v - points[1]![c]!);
+    if (k > n) return points[n]!.map((v, c) => 2 * v - points[n - 1]![c]!);
+    return points[k]!;
+  };
+  const [a, b, c, d] = [p(i - 1), p(i), p(i + 1), p(i + 2)];
+  return b.map(
+    (v, k) =>
+      v +
+      0.5 *
+        f *
+        (c[k]! -
+          a[k]! +
+          f * (2 * a[k]! - 5 * v + 4 * c[k]! - d[k]! + f * (3 * (v - c[k]!) + d[k]! - a[k]!))),
+  );
+}
+
+/** A limb along a smooth line (`limb`). */
+function limb(s: Sink, p: Extract<PartSpec, { type: 'limb' }>): void {
+  const { sides, segments } = p;
+  const seed = p.seed ?? 0;
+  const swell = p.waves ? wavesOf(p.waves, seed) : null;
+  const line = Array.from({ length: segments + 1 }, (_, i) => along(p.points, i / segments));
+  const center = line.map(([x, y, z]): V => [x!, y!, z!]);
+  // Its frame, carried along without a twist.
+  const way = center.map((_, i) =>
+    norm(sub(center[Math.min(segments, i + 1)]!, center[Math.max(0, i - 1)]!)),
+  );
+  const ref: V = Math.abs(way[0]![1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  let u = norm(cross(way[0]!, ref));
+  const turn = 2 * Math.PI * hash(1, 2, 3, seed);
+  let run = 0;
+  const frames = center.map((c, i) => {
+    const w = way[i]!;
+    u = norm(sub(u, scale(w, dot(u, w))));
+    if (i > 0) run += len(sub(c, center[i - 1]!));
+    return { c, w, u, v: cross(w, u), run };
+  });
+  const spoke = (f: (typeof frames)[number], th: number): V =>
+    add(scale(f.u, Math.cos(th)), scale(f.v, Math.sin(th)));
+  const ring = frames.map((f, i) => {
+    const r = Math.max(0.004, line[i]![3]!);
+    const t = i / segments;
+    return Array.from({ length: sides }, (_, k): V => {
+      const th = (2 * Math.PI * k) / sides;
+      let q = 1;
+      // Ridges wander a little round the limb, so they never run dead straight.
+      if (p.ridges)
+        q +=
+          (p.ridge ?? 0.06) *
+          (1 - 2 * Math.abs(Math.sin((p.ridges * th) / 2)) ** 1.5) *
+          (0.7 + 0.6 * hash(k, i >> 1, 5, seed));
+      if (p.lobes) q += (p.lobe ?? 0.2) * Math.cos(p.lobes * th + turn) * (1 - smooth01(4 * t));
+      if (swell) q *= swell([Math.cos(th), Math.sin(th), f.run / (3 * p.points[0]![3])]);
+      return add(f.c, scale(spoke(f, th), r * q));
+    });
+  });
+  const rows: V[][] = [...ring];
+  const inside: V[] = [...center];
+  for (const last of [false, true]) {
+    const kind = (last ? p.end : p.start) ?? 'open';
+    if (kind === 'open') continue;
+    const f = frames[last ? segments : 0]!;
+    const edge = ring[last ? segments : 0]!;
+    const r = line[last ? segments : 0]![3]!;
+    const out = scale(f.w, last ? 1 : -1);
+    const put = (row: V[], c: V) => {
+      if (last) {
+        rows.push(row);
+        inside.push(c);
+      } else {
+        rows.unshift(row);
+        inside.unshift(c);
+      }
+    };
+    if (kind === 'round') {
+      const cap = (k: number, d: number) =>
+        put(
+          edge.map((q) => add(add(f.c, scale(sub(q, f.c), k)), scale(out, d * r))),
+          f.c,
+        );
+      if (sides > 6) cap(0.86, 0.42);
+      cap(sides > 6 ? 0.55 : 0.68, sides > 6 ? 0.72 : 0.55);
+      put([add(f.c, scale(out, 0.85 * r))], f.c);
+      continue;
+    }
+    // Torn: the rim in uneven tongues, one side longest, and the torn face sunk behind them.
+    const h = (k: number) => hash(k, last ? 1 : 0, 11, seed);
+    const tongue = (th: number) =>
+      r *
+      (0.55 +
+        0.5 * Math.cos(th - 6.28 * h(0)) +
+        0.32 * Math.sin(2 * th + 6.28 * h(1)) +
+        0.24 * Math.sin(3 * th + 6.28 * h(2)) +
+        0.12 * Math.sin(5 * th + 6.28 * h(3)));
+    const rim = edge.map((q, k) => {
+      const d = Math.max(0, tongue((2 * Math.PI * k) / sides));
+      return add(add(f.c, scale(sub(q, f.c), 1 - (0.1 * d) / r)), scale(out, d));
+    });
+    put(rim, f.c);
+    const face = (share: number, sink: number) =>
+      rim.map((q, k): V => {
+        const o = sub(q, f.c);
+        const d = dot(o, out);
+        const across = sub(o, scale(out, d));
+        const up = d * (0.25 + 0.75 * share) * sink + r * 0.04 * (hash(k, 7, 3, seed) - 0.5);
+        return add(add(f.c, scale(across, share)), scale(out, up));
+      });
+    const inner = [rim, face(0.74, 0.78), face(0.38, 0.6)];
+    const mid = add(f.c, scale(out, 0.22 * r));
+    // Seen from outside: what it faces away from lies a trunk's length within.
+    const back = add(f.c, scale(out, -4 * r));
+    rings(s, [...inner, [mid]], [back, back, back, back], 'wood', scale(out, 1.4));
+  }
+  rings(s, rows, inside, p.group);
+}
+
+/** The ragged disc of earth under a fallen tree (`plate`). */
+function plate(s: Sink, p: Extract<PartSpec, { type: 'plate' }>): void {
+  const seed = p.seed ?? 0;
+  const ragged = p.ragged ?? 0.12;
+  const lumps = p.waves ?? 0.3;
+  const bands = 2 * p.rings;
+  const h = (k: number) => 2 * Math.PI * hash(k, 3, 17, seed);
+  const reach = (th: number) =>
+    1 +
+    ragged *
+      (0.4 * Math.sin(2 * th + h(0)) +
+        0.35 * Math.sin(3 * th + h(1)) +
+        0.3 * Math.sin(5 * th + h(2)) +
+        0.2 * Math.sin(7 * th + h(4)));
+  const rows: V[][] = [];
+  for (let i = 0; i <= bands; i++) {
+    const a = (Math.PI * i) / bands;
+    const pole = i === 0 || i === bands;
+    rows.push(
+      Array.from({ length: pole ? 1 : p.sides }, (_, k): V => {
+        const th = (2 * Math.PI * k) / p.sides;
+        // A disc, not a ball: wide soon, its faces nearly flat.
+        const across = pole ? 0 : Math.sin(a) ** 0.8;
+        const out = across * p.radius * (1 + (reach(th) - 1) * across ** 2);
+        const y = out * Math.sin(th);
+        const z = out * Math.cos(th);
+        const side = Math.cos(a) < 0 ? 1 : -1;
+        const q: V = [side * 9, (3.2 * y) / p.radius, (3.2 * z) / p.radius];
+        const lump =
+          1 +
+          lumps * 2 * (valueNoise(q, seed) - 0.5) +
+          lumps * (valueNoise(scale(q, 2.3), seed) - 0.5);
+        const deep = side * 0.5 * p.thickness * Math.abs(Math.cos(a)) ** 0.65 * lump;
+        return [p.center[0] + deep, p.center[1] + y, p.center[2] + z];
+      }),
+    );
+  }
+  rings(
+    s,
+    rows,
+    rows.map(() => p.center),
+    p.group,
+  );
 }
 
 /** A fern's leaf, both faces of each leaflet (`frond`). */
@@ -754,6 +970,10 @@ function emitPart(s: Sink, p: PartSpec, groups: Record<string, string>): void {
       return skirt(s, p);
     case 'trunk':
       return trunk(s, p);
+    case 'limb':
+      return limb(s, p);
+    case 'plate':
+      return plate(s, p);
     case 'frond':
       return frond(s, p);
     case 'arch':

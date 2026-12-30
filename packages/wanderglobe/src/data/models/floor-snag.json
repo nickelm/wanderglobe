@@ -5,225 +5,188 @@
   "groups": {
     "bark": "patch",
     "wood": "#93764F",
-    "root": "#5C4B39",
     "cap": "cap-tan"
   },
   "parts": [
     {
-      "type": "trunk",
+      "type": "limb",
       "group": "bark",
-      "from": [0, -0.3, 0],
-      "to": [0.22, 5.4, 0.1],
-      "radius": 0.52,
-      "radius2": 0.4,
-      "sides": 12,
-      "segments": 7,
-      "waves": 0.14,
+      "points": [
+        [0, -0.3, 0, 0.92],
+        [0.01, 0.35, 0.01, 0.68],
+        [0.04, 1.3, 0.05, 0.54],
+        [0.14, 3, 0.1, 0.48],
+        [0.2, 4.4, 0.08, 0.44],
+        [0.24, 6.3, 0.12, 0.41]
+      ],
+      "sides": 18,
+      "segments": 12,
+      "ridges": 9,
+      "ridge": 0.05,
+      "lobes": 5,
+      "lobe": 0.16,
+      "waves": 0.12,
       "seed": 44,
-      "flare": 0.7,
-      "bend": 0.12
+      "end": "broken"
     },
     {
-      "type": "cylinder",
-      "group": "wood",
-      "from": [0.46, 5.2, 0.1],
-      "to": [0.52, 7.1, 0.1],
-      "radius": 0.2,
-      "radius2": 0.0,
-      "sides": 5,
-      "caps": false
-    },
-    {
-      "type": "cylinder",
-      "group": "wood",
-      "from": [0.39, 5.2, 0.27],
-      "to": [0.432, 6.1, 0.312],
-      "radius": 0.2,
-      "radius2": 0.0,
-      "sides": 5,
-      "caps": false
-    },
-    {
-      "type": "cylinder",
-      "group": "wood",
-      "from": [0.22, 5.2, 0.34],
-      "to": [0.22, 5.75, 0.4],
-      "radius": 0.2,
-      "radius2": 0.0,
-      "sides": 5,
-      "caps": false
-    },
-    {
-      "type": "cylinder",
-      "group": "wood",
-      "from": [0.05, 5.2, 0.27],
-      "to": [0.008, 5.9, 0.312],
-      "radius": 0.2,
-      "radius2": 0.0,
-      "sides": 5,
-      "caps": false
-    },
-    {
-      "type": "cylinder",
-      "group": "wood",
-      "from": [-0.02, 5.2, 0.1],
-      "to": [-0.08, 6.3, 0.1],
-      "radius": 0.2,
-      "radius2": 0.0,
-      "sides": 5,
-      "caps": false
-    },
-    {
-      "type": "cylinder",
-      "group": "wood",
-      "from": [0.05, 5.2, -0.07],
-      "to": [0.008, 5.8, -0.112],
-      "radius": 0.2,
-      "radius2": 0.0,
-      "sides": 5,
-      "caps": false
-    },
-    {
-      "type": "cylinder",
-      "group": "wood",
-      "from": [0.22, 5.2, -0.14],
-      "to": [0.22, 6.55, -0.2],
-      "radius": 0.2,
-      "radius2": 0.0,
-      "sides": 5,
-      "caps": false
-    },
-    {
-      "type": "cylinder",
-      "group": "wood",
-      "from": [0.39, 5.2, -0.07],
-      "to": [0.432, 6.9, -0.112],
-      "radius": 0.2,
-      "radius2": 0.0,
-      "sides": 5,
-      "caps": false
-    },
-    {
-      "type": "trunk",
+      "type": "limb",
       "group": "bark",
-      "from": [0.05, 3.1, 0.2],
-      "to": [0.3, 3.9, 1.2],
-      "radius": 0.12,
-      "radius2": 0.03,
-      "sides": 6,
-      "segments": 3,
-      "bend": 0.15
+      "points": [
+        [0.35, 0.34, 0.013, 0.2],
+        [0.941, 0.05, 0.035, 0.14],
+        [1.515, -0.12, -0.1, 0.08]
+      ],
+      "sides": 7,
+      "segments": 4,
+      "waves": 0.1,
+      "seed": 50,
+      "end": "round"
     },
     {
-      "type": "trunk",
+      "type": "limb",
       "group": "bark",
-      "from": [0.1, 4.2, -0.2],
-      "to": [-0.7, 4.7, -1.0],
-      "radius": 0.1,
-      "radius2": 0.03,
-      "sides": 6,
-      "segments": 3,
-      "bend": 0.12
+      "points": [
+        [0.169, 0.34, 0.306, 0.2],
+        [0.381, 0.05, 0.69, 0.14],
+        [0.344, -0.12, 1.224, 0.08]
+      ],
+      "sides": 7,
+      "segments": 4,
+      "waves": 0.1,
+      "seed": 51,
+      "end": "round"
     },
     {
-      "type": "trunk",
+      "type": "limb",
       "group": "bark",
-      "from": [0.1, 2.2, 0.0],
-      "to": [-1.0, 2.6, 0.35],
-      "radius": 0.09,
-      "radius2": 0.03,
-      "sides": 5,
-      "segments": 2,
-      "bend": 0.1
+      "points": [
+        [-0.108, 0.34, 0.333, 0.2],
+        [-0.25, 0.05, 0.77, 0.14],
+        [-0.537, -0.12, 1.191, 0.08]
+      ],
+      "sides": 7,
+      "segments": 4,
+      "waves": 0.1,
+      "seed": 52,
+      "end": "round"
     },
     {
-      "type": "trunk",
+      "type": "limb",
       "group": "bark",
-      "from": [0.348, 0.3, 0.033],
-      "to": [1.402, -0.15, 0.131],
-      "radius": 0.2,
-      "radius2": 0.05,
-      "sides": 6,
-      "segments": 3,
-      "bend": 0.1,
-      "bendYaw": 90
+      "points": [
+        [-0.328, 0.34, 0.122, 0.2],
+        [-0.969, 0.05, 0.362, 0.14],
+        [-1.509, -0.12, 0.712, 0.08]
+      ],
+      "sides": 7,
+      "segments": 4,
+      "waves": 0.1,
+      "seed": 53,
+      "end": "round"
     },
     {
-      "type": "trunk",
+      "type": "limb",
       "group": "bark",
-      "from": [0.166, 0.3, 0.308],
-      "to": [0.676, -0.15, 1.253],
-      "radius": 0.2,
-      "radius2": 0.05,
-      "sides": 6,
-      "segments": 3,
-      "bend": 0.1,
-      "bendYaw": 90
+      "points": [
+        [-0.285, 0.34, -0.203, 0.2],
+        [-0.652, 0.05, -0.465, 0.14],
+        [-0.858, -0.12, -0.966, 0.08]
+      ],
+      "sides": 7,
+      "segments": 4,
+      "waves": 0.1,
+      "seed": 54,
+      "end": "round"
     },
     {
-      "type": "trunk",
+      "type": "limb",
       "group": "bark",
-      "from": [-0.13, 0.3, 0.325],
-      "to": [-0.437, -0.15, 1.093],
-      "radius": 0.2,
-      "radius2": 0.05,
-      "sides": 6,
-      "segments": 3,
-      "bend": 0.1,
-      "bendYaw": 90
+      "points": [
+        [-0.134, 0.34, -0.323, 0.2],
+        [-0.321, 0.05, -0.772, 0.14],
+        [-0.601, -0.12, -1.207, 0.08]
+      ],
+      "sides": 7,
+      "segments": 4,
+      "waves": 0.1,
+      "seed": 55,
+      "end": "round"
     },
     {
-      "type": "trunk",
+      "type": "limb",
       "group": "bark",
-      "from": [-0.315, 0.3, 0.153],
-      "to": [-1.065, -0.15, 0.516],
-      "radius": 0.2,
-      "radius2": 0.05,
-      "sides": 6,
-      "segments": 3,
-      "bend": 0.1,
-      "bendYaw": 90
+      "points": [
+        [0.231, 0.34, -0.263, 0.2],
+        [0.681, 0.05, -0.777, 0.14],
+        [1.158, -0.12, -1.198, 0.08]
+      ],
+      "sides": 7,
+      "segments": 4,
+      "waves": 0.1,
+      "seed": 56,
+      "end": "round"
     },
     {
-      "type": "trunk",
+      "type": "limb",
       "group": "bark",
-      "from": [-0.337, 0.3, -0.095],
-      "to": [-1.108, -0.15, -0.311],
-      "radius": 0.2,
-      "radius2": 0.05,
-      "sides": 6,
-      "segments": 3,
-      "bend": 0.1,
-      "bendYaw": 90
+      "points": [
+        [0.231, 3.1, 0.333, 0.156],
+        [0.441, 3.271, 0.874, 0.12],
+        [0.447, 3.623, 1.466, 0.09]
+      ],
+      "sides": 7,
+      "segments": 4,
+      "waves": 0.12,
+      "seed": 91,
+      "end": "broken"
     },
     {
-      "type": "trunk",
+      "type": "limb",
       "group": "bark",
-      "from": [-0.105, 0.3, -0.334],
-      "to": [-0.365, -0.15, -1.16],
-      "radius": 0.2,
-      "radius2": 0.05,
-      "sides": 6,
-      "segments": 3,
-      "bend": 0.1,
-      "bendYaw": 90
+      "points": [
+        [-0.041, 4.2, -0.072, 0.13],
+        [-0.419, 4.344, -0.43, 0.1],
+        [-0.629, 4.64, -0.886, 0.075]
+      ],
+      "sides": 7,
+      "segments": 4,
+      "waves": 0.12,
+      "seed": 102,
+      "end": "round"
     },
     {
-      "type": "trunk",
+      "type": "limb",
       "group": "bark",
-      "from": [0.225, 0.3, -0.268],
-      "to": [0.911, -0.15, -1.086],
-      "radius": 0.2,
-      "radius2": 0.05,
-      "sides": 6,
-      "segments": 3,
-      "bend": 0.1,
-      "bendYaw": 90
+      "points": [
+        [-0.096, 2.2, 0.184, 0.124],
+        [-0.661, 2.38, 0.385, 0.095],
+        [-1.283, 2.75, 0.376, 0.071]
+      ],
+      "sides": 7,
+      "segments": 4,
+      "waves": 0.12,
+      "seed": 82,
+      "end": "broken"
+    },
+    {
+      "type": "limb",
+      "group": "bark",
+      "points": [
+        [0.334, 3.7, -0.058, 0.117],
+        [0.598, 3.763, -0.272, 0.09],
+        [0.829, 3.893, -0.307, 0.068]
+      ],
+      "sides": 7,
+      "segments": 4,
+      "waves": 0.12,
+      "seed": 97,
+      "end": "round"
     },
     {
       "type": "blob",
       "group": "cap",
-      "center": [0.557, 1.3, 0.214],
+      "center": [0.587, 1.3, 0.274],
       "radius": [0.21, 0.055, 0.21],
       "sides": 8,
       "stacks": 4
@@ -231,7 +194,7 @@
     {
       "type": "blob",
       "group": "cap",
-      "center": [0.452, 1.62, 0.375],
+      "center": [0.482, 1.62, 0.435],
       "radius": [0.21, 0.055, 0.21],
       "sides": 8,
       "stacks": 4
@@ -239,7 +202,7 @@
     {
       "type": "blob",
       "group": "cap",
-      "center": [0.589, 1.95, 0.109],
+      "center": [0.619, 1.95, 0.169],
       "radius": [0.21, 0.055, 0.21],
       "sides": 8,
       "stacks": 4
@@ -247,7 +210,7 @@
     {
       "type": "blob",
       "group": "cap",
-      "center": [0.504, 2.3, 0.311],
+      "center": [0.534, 2.3, 0.371],
       "radius": [0.21, 0.055, 0.21],
       "sides": 8,
       "stacks": 4

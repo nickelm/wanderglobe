@@ -812,4 +812,64 @@ describe("the forest floor's parts (WP-2.231a)", () => {
     expect(signedVolume(m.position)).toBeCloseTo(0, 6);
     expect(() => one({ ...of, segments: 15 })).toThrow(ModelSpecError);
   });
+
+  /** How many faces share each edge: 2 all over on a closed surface. */
+  const shares = (m: ReturnType<typeof buildModel>): Set<number> => {
+    const at = (i: number) =>
+      [0, 1, 2].map((k) => (Math.round(m.position[i * 3 + k]! * 1e5) + 0) / 1e5).join();
+    const edges = new Map<string, number>();
+    for (let f = 0; f < m.triangles; f++)
+      for (let k = 0; k < 3; k++) {
+        const e = [at(f * 3 + k), at(f * 3 + ((k + 1) % 3))].sort().join('|');
+        edges.set(e, (edges.get(e) ?? 0) + 1);
+      }
+    return new Set(edges.values());
+  };
+
+  it('draws a limb along its points, closed, its ends blunt or torn', () => {
+    const of = {
+      type: 'limb',
+      points: [
+        [0, 1, 0, 0.5],
+        [2, 1.2, 0.3, 0.45],
+        [4, 1, 0, 0.4],
+      ],
+      sides: 12,
+      segments: 8,
+      ridges: 6,
+      waves: 0.1,
+      seed: 5,
+    };
+    const round = buildModel(one({ ...of, start: 'round', end: 'round' }));
+    expect([...shares(round)]).toEqual([2]);
+    // About the volume of its tube.
+    expect(signedVolume(round.position)).toBeGreaterThan(2);
+    expect(signedVolume(round.position)).toBeLessThan(3.4);
+    // Blunt: no more than its radius past its last point.
+    expect(round.bounds.max[0]).toBeLessThan(4.4);
+    const torn = buildModel(one({ ...of, start: 'round', end: 'broken' }));
+    expect([...shares(torn)]).toEqual([2]);
+    expect(torn.groupNames).toContain('wood');
+    expect(torn.bounds.max[0]).toBeGreaterThan(4.3);
+    expect(buildModel(one({ ...of, end: 'broken' })).position).toEqual(
+      buildModel(one({ ...of, end: 'broken' })).position,
+    );
+    expect(() => one({ ...of, end: 'sharp' })).toThrow(ModelSpecError);
+    expect(() => one({ ...of, points: [[0, 0, 0]] })).toThrow(ModelSpecError);
+    expect(() => one({ ...of, segments: 25 })).toThrow(ModelSpecError);
+  });
+
+  it('draws a plate as a ragged disc square to x, thin and closed', () => {
+    const of = { type: 'plate', center: [0, 1, 0], radius: 2, thickness: 0.5, sides: 24, rings: 4 };
+    const m = buildModel(one({ ...of, ragged: 0.2, waves: 0.4, seed: 7 }));
+    expect([...shares(m)]).toEqual([2]);
+    expect(m.triangles).toBe(4 * 24 * 4 - 2 * 24);
+    expect(m.bounds.max[0]! - m.bounds.min[0]!).toBeLessThan(0.8);
+    for (const k of [1, 2] as const) {
+      expect(m.bounds.max[k]! - m.bounds.min[k]!).toBeGreaterThan(3);
+      expect(m.bounds.max[k]! - m.bounds.min[k]!).toBeLessThan(5);
+    }
+    expect(signedVolume(m.position)).toBeGreaterThan(2);
+    expect(() => one({ ...of, sides: 41 })).toThrow(ModelSpecError);
+  });
 });

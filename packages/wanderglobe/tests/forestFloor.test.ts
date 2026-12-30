@@ -201,6 +201,14 @@ describe('the forest floor on its own', () => {
           kind === 'floor-giant-fir' ? wide[i - 1]! : wide[0]!,
         );
       expect(wide.at(-1)!).toBeLessThan(0.75 * wide[0]!);
+      // The disc of earth on edge at its foot, 2.4 to 3.6 times as wide as the stem and thin; the
+      // roots on it only dress it.
+      const disc = modelShapes(kind).find((s) => s.group === 'earth')!;
+      const trunk = stem.find((s) => s.x > disc.x + 3)!;
+      expect(disc.halfWidth / trunk.halfWidth, kind).toBeGreaterThan(2.4);
+      expect(disc.halfWidth / trunk.halfWidth, kind).toBeLessThan(3.6);
+      expect(disc.halfLength, kind).toBeLessThan(0.25 * disc.halfWidth);
+      expect(modelShapes(kind).filter((s) => s.group === 'root').length, kind).toBe(1);
     }
   });
 

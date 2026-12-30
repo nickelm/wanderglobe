@@ -41,6 +41,9 @@ interface Part {
   to?: V;
   radius?: number | V;
   radius2?: number;
+  points?: readonly (readonly [number, number, number, number])[];
+  thickness?: number;
+  dress?: boolean;
   flare?: number;
   segments?: number;
   roof?: number;
@@ -154,6 +157,26 @@ function shapesOfPart(p: Part, floor = false): ModelShape[] {
       const t = (y - ay) / (by - ay);
       const flare = p.flare ? 1 + p.flare * (1 - smooth01((Math.abs(t) * rise) / 2.6)) : 1;
       return [disc(ax + (bx - ax) * t, az + (bz - az) * t, lo, hi, (r0 + (r1 - r0) * t) * flare)];
+    }
+    case 'plate': {
+      // On edge, square to x; its rim is ragged and its lower part in the ground.
+      const [x, y, z] = p.center!;
+      const r = 0.94 * (p.radius as number);
+      return [block(x, z, y - r, y + r, p.thickness! / 2, r)];
+    }
+    case 'limb': {
+      if (p.dress) return [];
+      // Between each two of its points: a box lying, as thick as it is there, or a standing disc.
+      return p.points!.slice(1).map(([bx, by, bz, r1], i) => {
+        const [ax, ay, az, r0] = p.points![i]!;
+        const run = exact.hypot(bx - ax, bz - az);
+        const r = (r0 + r1) / 2;
+        const x = (ax + bx) / 2;
+        const z = (az + bz) / 2;
+        if (run <= Math.abs(by - ay)) return disc(x, z, Math.min(ay, by), Math.max(ay, by), r);
+        const y = (ay + by) / 2;
+        return block(x, z, y - r, y + r, run / 2, r, exact.atan2(bz - az, bx - ax));
+      });
     }
     default:
       return [];

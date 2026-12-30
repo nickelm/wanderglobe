@@ -122,6 +122,7 @@ import {
   COVER_PLACEMENT,
   COVER_PART,
   coverPartOf,
+  earthTone,
   mossOver,
   mossTone,
   mushroomTone,
@@ -610,6 +611,7 @@ export class GroundCoverLayer {
     const rootBase = perMesh('rootBase', -1);
     // The forest floor's (WP-2.231a): how far moss covers rock and wood, and a bush's size.
     const mossy = perMesh('mossy', 0);
+    const mossTop = perMesh('mossTop', 0);
     const bushScale = perMesh('bushScale', BUSH_LOOK.scale);
     const air = this.air;
 
@@ -840,6 +842,7 @@ export class GroundCoverLayer {
               wetV as F,
               temperature as F,
               dot(normal, up) as F,
+              mossTop as F,
             );
             overColor.assign(grown.color);
             overShare.assign(grown.share.mul(mossy));
@@ -847,10 +850,26 @@ export class GroundCoverLayer {
         },
       );
       // A cushion of moss (WP-2.231a).
-      If(part.greaterThan(6.5), () => {
+      If(part.greaterThan(6.5).and(part.lessThan(7.5)), () => {
         tone.assign(vec3(0));
         overColor.assign(mossTone(p, n0 as V3, footprint as F));
         overShare.assign(1);
+      });
+      // The earth of a root plate, a little moss along its upper rim.
+      const isEarth = part.greaterThan(7.5);
+      If(PAINT_COVER.wood.greaterThan(0.5).and(isEarth), () => {
+        tone.assign(earthTone(p, footprint as F));
+        const grown = mossOver(
+          p,
+          n0 as V3,
+          footprint as F,
+          wetV as F,
+          temperature as F,
+          dot(normal, up) as F,
+          mossTop as F,
+        );
+        overColor.assign(grown.color);
+        overShare.assign(grown.share.mul(mossy));
       });
       const isMushroom = part.greaterThan(3.5).and(part.lessThan(5.5));
       If(PAINT_COVER.wood.greaterThan(0.5).and(isMushroom), () => {
@@ -864,7 +883,9 @@ export class GroundCoverLayer {
       // green the ground is, so a tuft never turns where its meadow does not.
       const green = clamp(ground.y.sub(max(ground.x, ground.z)).mul(12), 0, 1);
       // Under the trees a fern turns less, and moss not at all (WP-2.231a).
-      const turns = mix(float(0.8), float(0.55), mossy).mul(select(part.greaterThan(6.5), 0, 1));
+      const turns = mix(float(0.8), float(0.55), mossy).mul(
+        select(part.greaterThan(6.5).and(part.lessThan(7.5)), 0, 1),
+      );
       const autumn = smoothstep(12, 4, temperature).mul(green).mul(turns).mul(tint);
       albedo = mix(albedo, land.autumnColor, autumn) as V3;
       albedo = land.wet(albedo);
@@ -924,7 +945,7 @@ export class GroundCoverLayer {
         .toVar();
       // Wood (WP-2.54b, D-355) under the forest's trunk row and its trunk fill, as the near
       // trees' trunks: the kit's dark bark browns otherwise went black on a side from the sun.
-      If(PAINT_COVER.wood.greaterThan(0.5).and(isWood), () => {
+      If(PAINT_COVER.wood.greaterThan(0.5).and(isWood.or(isEarth)), () => {
         const at = lighting.at(positionWorld as V3, bent);
         lit.assign(
           canopyLight(
@@ -1642,6 +1663,7 @@ export class GroundCoverLayer {
       mesh.userData.upright = mesh.userData.plant === 1 && mesh.userData.bush === 0 ? 1 : 0;
       mesh.userData.bushScale = kit.bushScale;
       mesh.userData.mossy = kit.moss;
+      mesh.userData.mossTop = kit.mossTop?.has(kind) ? 1 : 0;
       // A bush's center: a third of its height up (its lumps are domes on the ground).
       mesh.userData.bushCenterY = geo.height * 0.3;
       // Stones, logs, stumps and bushes cast the objects' shadow (WP-2.78); blades do not.

@@ -66,6 +66,8 @@ export interface CoverKit {
   far: Readonly<Partial<Record<ItemKind, { model: string; from: number }>>>;
   /** How far moss covers its rock and wood where it is wet (0..1; 0 the open land's few patches). */
   moss: number;
+  /** Kinds whose moss lies on top alone. */
+  mossTop?: ReadonlySet<string>;
   /** How far its plants' lighting normal leans to the ground's (D-352). */
   upright: number;
   /** How far beyond its chunk a thing may lie (m), for what a new line or plan drops; none: a crown. */
@@ -206,6 +208,7 @@ export const FLOOR_KIT: CoverKit = {
     'floor-bush': { model: 'floor-bush-far', from: 22 },
   },
   moss: 1,
+  mossTop: new Set(['floor-giant-fir', 'floor-giant-broad']),
   // The light under a canopy comes from all over: a fern's shaded leaflets are not black.
   upright: 0.7,
   runs: true,
