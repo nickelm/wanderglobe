@@ -1,6 +1,6 @@
 # Lives of towns, treasures and villas
 
-Packages WP-3.17 and WP-3.13 (P-080, P-082, D-1482, D-1487 to D-1492), history version 14, 2026-12-30; they wait for sign-off. Until now a town in the history was founded, changed hands and perhaps fell, and few had more to tell. Now most have a life of their own, and what ended them stands on the ground.
+Packages WP-3.17 and WP-3.13 (P-080, P-082, D-1482, D-1487 to D-1492), history version 14, 2026-12-30; signed off the same day. Until now a town in the history was founded, changed hands and perhaps fell, and few had more to tell. Now most have a life of their own, and what ended them stands on the ground.
 
 ## The life of a town
 
