@@ -4625,7 +4625,19 @@ _P-072, the second of its order of work, its other half; P-066, part H; on the g
 
 ### WP-2.244 Bars one fills oneself
 
-**In work from 2026-12-30.** P-074's first package (D-1448). Scope: three bars of ten places as data, on 1 to 0 alone, with Ctrl and with Alt; a book of all the character has, from which one drags to a place; a lock; the bars kept with the character; one bar at a time on a phone, in two rows of five. First, a measurement of which of Ctrl and Alt with a number the browser lets through. Binds and frames that move are the next two packages.
+**Status 2026-12-30: built, for review.** P-074's first package (D-1448). Scope: three bars of ten places as data, on 1 to 0 alone, with Ctrl and with Alt; a book of all the character has, from which one drags to a place; a lock; the bars kept with the character; one bar at a time on a phone, in two rows of five. First, a measurement of which of Ctrl and Alt with a number the browser lets through. Binds and frames that move are the next two packages.
+
+As built:
+
+- **Rules** (`src/game/bars/`). A place holds a short text, such as `spell:root` or `slot:plain`, so bars are plain data. What a class starts with stands where its keys had it. What is new goes to its own place or the first free one, and what the player took off does not come back.
+- **What chooses for itself** stays: a style's opening, a curse, _Buffs_, the group's chant. The book lists each single style and spell beside them.
+- **The page** (`barsView.ts`, `deedView.ts`). A place whose thing one cannot do is dim; an empty one keeps its room and shows only while the bars are unlocked. While they are unlocked a press picks up and does not act; the keys act throughout.
+- **A Hunter** has bars for the bow and bars for the spear, for the two share no ability.
+- **Kept in the browser, by class**, not yet in the character's save: on the proving ground the class is the page's and not the character's. The reader for a save is there (`readBars`).
+- **The letters**, minus and equals still work the second bar's places they had, until binds need them.
+- **Keys measured** in Chromium on Linux: Ctrl and Alt with 1, 2, 3, 8, 9 and 0 reach the page and change no tab. Ctrl-W closes it, and no page can prevent that; with Ctrl held the page asks before it closes. W held first and Ctrl after is no Ctrl-W. Not measured: Windows, macOS (where the system may take Ctrl with a number) and other browsers.
+- **Found on the way**: a Runemaster's _Shard burst_ and _Quick Cast_ shared key 4, and one press did both. _Quick Cast_ is on 9 there now.
+- **Short of the scope**: on a phone held upright the bar still covers the figure's legs; on its side it is clear of it.
 
 _Done when_: every ability of the eight classes can be put on any place and used from there by key, mouse and thumb; a locked bar cannot be changed; the bars are there again after a reload; and no row overlaps the figure on a phone.
 

@@ -128,7 +128,7 @@ import { actionRows } from './actions';
 import { panelButton, rowLabel } from './rows';
 import { classOf, classRow, levelOf, nextLevel } from './classRow';
 import { styleRow } from './styleRow';
-import { abilityHelp, abilityHelpTouch, stylesOf, withStyles } from './styleText';
+import { abilityHelpTouch, BARS_HELP, stylesOf, withStyles } from './styleText';
 import { peopleById } from '../../game/character/peoples';
 import { shapeNamed } from '../../game/character/shapes';
 import { foeKind, kindLabel } from '../../game/foes';
@@ -173,8 +173,7 @@ const ARMS_OF: Readonly<Record<ClassId, string>> = {
   assassin: 'sword.dagger',
 };
 /** The abilities come first: a screen of 720 px shows the line's beginning alone. */
-const HELP_KEYS = (mode: StyleMode, casts: boolean) =>
-  `${abilityHelp(mode, casts)} · Y emotes, sit · Z draw weapon · T light · W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear`;
+const HELP_KEYS = `${BARS_HELP} · Y emotes, sit · Z draw weapon · T light · W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · P copy place · R reset · Tab target, click select, Esc clear`;
 const HELP_FREE =
   'Free camera: W A S D move · Space X up, down · Q E turn · right drag looks · wheel speed · Shift ×10 · T bring the character · G collision · 1–9 bookmarks, Shift stores · F9 back';
 const HELP_TOUCH = (mode: StyleMode, casts: boolean) =>
@@ -381,10 +380,12 @@ async function start(): Promise<void> {
   const touch = new ProvingTouch(canvas);
   touch.visible = touchOn;
   const help = () =>
-    (touchOn ? HELP_TOUCH : HELP_KEYS)(
-      fight!.combat.styles,
-      fight!.combat.get(PLAYER).spec.spells?.some((s) => s.damage) === true,
-    );
+    touchOn
+      ? HELP_TOUCH(
+          fight!.combat.styles,
+          fight!.combat.get(PLAYER).spec.spells?.some((s) => s.damage) === true,
+        )
+      : HELP_KEYS;
   const panel = new ProvingPanel(document.body, help(), ground.elevation);
   panel.el.classList.toggle('pg-panel-touch', touchOn);
   // A narrow touch screen starts with the readout folded, so the fight's frames have the room.
@@ -500,7 +501,7 @@ async function start(): Promise<void> {
   friendLabel.textContent = 'Group';
   friendRow.appendChild(friendLabel);
   const befriend = (of: ClassId | null) => foes.befriend(PLAYER, of);
-  fight.hud.group = foes.companyOf(PLAYER);
+  fight.hud.deeds.group = foes.companyOf(PLAYER);
   for (const id of CLASS_IDS)
     friendRow.append(
       panelButton(
@@ -730,6 +731,15 @@ async function start(): Promise<void> {
       session = opening;
       notice(text, performance.now());
     });
+  // Ctrl W closes the page and no page can keep it from that, and a hand on the second bar's keys is
+  // soon there: with Ctrl held, the browser asks first.
+  let ctrl = false;
+  for (const type of ['keydown', 'keyup'] as const)
+    window.addEventListener(type, (e) => (ctrl = e.ctrlKey));
+  window.addEventListener('blur', () => (ctrl = false));
+  window.addEventListener('beforeunload', (e) => {
+    if (ctrl) e.preventDefault();
+  });
   const startPack = packOf(query.get('wolves'));
   if (startPack) wolves.spawn(startPack.n, startPack);
   // After the pack: a jättevarg among the foes takes the den.
@@ -753,6 +763,7 @@ async function start(): Promise<void> {
     line.hidden = false;
     noticeUntil = now + 2000;
   };
+  fight.onSay = (text) => notice(text, performance.now());
   /** Copies a link that opens the page with the character at local (x, y), facing `heading`. */
   const copyPlace = (x: number, y: number, heading: number, now: number) => {
     const url = new URL(location.href);

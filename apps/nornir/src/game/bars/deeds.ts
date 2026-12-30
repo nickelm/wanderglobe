@@ -1,0 +1,122 @@
+/**
+ * What a fighter can do (WP-2.244): all of it by kind, for the book, and what stands on a new
+ * character's bars. Where each stands is as the fixed keys had it: the first bar's keys are the
+ * digits', the second's first seven what F, G, B, N, J, K and U were.
+ */
+import { CARES, placed, placedSecond, tending } from '../classes';
+import type { Spell } from '../classes';
+import { CHARM_SLOTS, charmSlotOf, STYLE_SLOTS } from '../combat';
+import type { FighterSpec } from '../combat';
+import { BAR_PLACES } from './bars';
+import type { Deed, Homes } from './bars';
+
+export interface Having {
+  spec: Pick<FighterSpec, 'spells' | 'styles' | 'cares' | 'surge' | 'quickCast' | 'breaksFree'>;
+  /** Whether the styles are the lines' (`Combat.styles`), and whether there is another weapon to take. */
+  lines: boolean;
+  swap: boolean;
+}
+
+const spell = (s: Spell): Deed => `spell:${s.id}`;
+/** Whoever has a bar of spells has no styles. */
+export const casts = (spells?: readonly Spell[]): boolean => placed(spells).some(Boolean);
+const strengthens = (s: Spell): boolean => s.does?.kind === 'strengthen';
+
+/** The charms that choose for themselves; a healer has its chant in `rally` instead. */
+const charmsOf = ({ spells = [] }: Having['spec']) =>
+  tending(spells) ? [] : CHARM_SLOTS.filter((c) => spells.some((s) => charmSlotOf(s) === c));
+const rallies = ({ spells = [] }: Having['spec']): boolean =>
+  tending(spells) && spells.some((s) => s.id === 'groupHaste' || s.id === 'travel');
+const buffs = ({ spells = [] }: Having['spec']): boolean =>
+  spells.some((s) => strengthens(s) && s.id !== 'groupHaste');
+const caresOf = ({ cares }: Having['spec']) => CARES.filter((c) => cares?.[c]);
+
+/** What stands on the bars from the start, and where. */
+export function homesOf({ spec, lines, swap }: Having): Homes {
+  const { spells } = spec;
+  const second = (i: number) => BAR_PLACES + i;
+  const all: [Deed, number][] = [];
+  // 5 is _Second wind_'s.
+  placed(spells).forEach((s, i) => s && all.push([spell(s), i < 4 ? i : i + 1]));
+  if (!casts(spells))
+    if (lines) STYLE_SLOTS.forEach((s, i) => all.push([`slot:${s}`, i]));
+    else all.push(['ability:strike', 0], ['ability:hamstring', 1]);
+  all.push(['ability:secondWind', 4]);
+  if (swap) all.push(['swap', 5]);
+  for (const c of charmsOf(spec)) all.push([`charm:${c}`, 5 + CHARM_SLOTS.indexOf(c)]);
+  for (const c of caresOf(spec)) all.push([`care:${c}`, 5 + CARES.indexOf(c)]);
+  if (spec.surge) all.push(['surge', 8]);
+  if (buffs(spec)) all.push(['buffs', 9]);
+  placedSecond(spells).forEach((s, i) => s && all.push([spell(s), second(i)]));
+  if (rallies(spec)) all.push(['rally', second(7)]);
+  if (spec.breaksFree) all.push(['free', second(9)]);
+  // After three spells; a Runemaster has a fourth there, and _Quick Cast_ where it has nothing.
+  if (spec.quickCast) {
+    const taken = new Set(all.map(([, at]) => at));
+    all.push(['quick', [3, 8, second(8)].find((at) => !taken.has(at))!]);
+  }
+  return all;
+}
+
+/** A heading of the book, and what is under it. */
+export interface Chapter {
+  name: string;
+  deeds: Deed[];
+}
+
+/** All that one can do, by kind; no chapter is empty and nothing stands in two. */
+export function bookOf({ spec, lines, swap }: Having): Chapter[] {
+  const { spells = [], styles = [] } = spec;
+  const some = (is: (s: Spell) => boolean) => spells.filter(is).map(spell);
+  const strikes = (s: Spell) => !!(s.damage || s.shot);
+  const heals = (s: Spell) => !!(s.heals || s.raises);
+  const charm = (s: Spell) => charmSlotOf(s) !== null;
+  const chapters: Chapter[] = [
+    {
+      name: 'Always',
+      deeds: [
+        'ability:secondWind',
+        ...(spec.quickCast ? (['quick'] as const) : []),
+        ...(spec.surge ? (['surge'] as const) : []),
+        ...(spec.breaksFree ? (['free'] as const) : []),
+        ...caresOf(spec).map((c): Deed => `care:${c}`),
+        ...(swap ? (['swap'] as const) : []),
+        'target',
+      ],
+    },
+    {
+      name: 'Styles',
+      deeds: casts(spells)
+        ? []
+        : lines
+          ? [
+              ...STYLE_SLOTS.map((s): Deed => `slot:${s}`),
+              ...styles.map((s): Deed => `style:${s.id}`),
+            ]
+          : ['ability:strike', 'ability:hamstring'],
+    },
+    { name: spells.some((s) => s.shot) ? 'Shots' : 'Strikes', deeds: some(strikes) },
+    { name: 'Heals', deeds: some((s) => heals(s) && !strikes(s)) },
+    {
+      name: 'Charms',
+      deeds: [
+        ...charmsOf(spec).map((c): Deed => `charm:${c}`),
+        ...(rallies(spec) ? (['rally'] as const) : []),
+        ...some((s) => charm(s) && !strikes(s) && !heals(s)),
+      ],
+    },
+    {
+      name: 'Holds and ills',
+      deeds: some((s) => !!s.does && !charm(s) && !strengthens(s) && !strikes(s) && !heals(s)),
+    },
+    {
+      name: 'Buffs',
+      deeds: [...(buffs(spec) ? (['buffs'] as const) : []), ...some(strengthens)],
+    },
+  ];
+  return chapters.filter((c) => c.deeds.length > 0);
+}
+
+/** Whether one can do it as one is now: a class, a level or a weapon may have taken it away. */
+export const has = (having: Having, deed: Deed): boolean =>
+  bookOf(having).some((c) => c.deeds.includes(deed));

@@ -443,9 +443,6 @@ const SHAMAN_SECOND: readonly SpellId[] = [
   'rootCrowd',
   'diseaseCloud',
 ];
-/** How many places it has. */
-export const SECOND_PLACES = SECOND_BAR.length;
-
 /** What stands at each place of the second bar, a hole where one has nothing. */
 export function placedSecond(spells: readonly Spell[] = []): (Spell | undefined)[] {
   const ids = blighting(spells) ? SHAMAN_SECOND : tending(spells) ? HEALER_SECOND : SECOND_BAR;

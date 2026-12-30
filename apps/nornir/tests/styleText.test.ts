@@ -10,7 +10,6 @@ import { FightView } from '../src/app/proving/fightView';
 import { asksFresh } from '../src/app/proving/session';
 import { styleRow } from '../src/app/proving/styleRow';
 import {
-  abilityHelp,
   abilityHelpTouch,
   abilityLook,
   hitWords,
@@ -82,10 +81,6 @@ describe('the switch between the rules', () => {
   });
 
   it('is told in the help line', () => {
-    expect(abilityHelp('lines')).toMatch(/^1–4 styles/);
-    expect(abilityHelp('atOnce')).toBe('1 2 3 abilities');
-    expect(abilityHelp('swing')).toBe('1 2 styles · 3 second wind');
-    // The other buttons a thumb has are not the styles'.
     expect(abilityHelpTouch('atOnce')).toBe('Styles strike at once');
     expect(abilityHelpTouch('swing')).toBe('Styles go with the next swing');
   });

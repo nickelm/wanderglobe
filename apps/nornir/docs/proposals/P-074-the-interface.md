@@ -90,3 +90,5 @@ The first depends on nothing. The second brings the keybinding dialog of P-019 w
 ## Decision
 
 Accepted 2026-12-30 (D-1448; Niklas: "Yes to both. Proceed. Merge to main. The bolgs look great. I will turn to game UI later for details."). All four as recommended. The bars come first (WP-2.244).
+
+As built (WP-2.244): bars are kept in the browser, one set a class, until a character has a class of its own; then they move into its save.
