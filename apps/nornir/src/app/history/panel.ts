@@ -818,6 +818,44 @@ export class Panel {
           : h('p', { class: 'soft' }, 'Nothing that was remembered.'),
       ),
     );
+    const yearOf = (event: number): number => record.events[event].year;
+    const asked = record.riddles.filter(
+      (r) => yearOf(r.opened) <= year && (r.solved < 0 || yearOf(r.solved) > year),
+    );
+    if (asked.length > 0)
+      out.push(
+        this.section(
+          'Questions nobody has answered',
+          this.list(
+            [...asked].reverse().map((r) => this.sentence(r.question, year)),
+            'questions',
+            5,
+          ),
+        ),
+      );
+    const made = record.treasures.filter((t) => t.made <= year);
+    if (made.length > 0)
+      out.push(
+        this.section(
+          'Treasures',
+          this.list(
+            made.map((t) => {
+              const at = lastAt(t.places, year);
+              return [
+                this.link(`treasure/${t.id}`, year),
+                h(
+                  'span',
+                  { class: 'soft' },
+                  `, a ${t.kind}, ${at?.state === 'kept' ? 'at ' : (at?.state ?? 'new')}`,
+                ),
+                at?.state === 'kept' && this.link(`settlement/${at.settlement}`, year),
+              ];
+            }),
+            'treasures',
+            5,
+          ),
+        ),
+      );
     return out;
   }
 
