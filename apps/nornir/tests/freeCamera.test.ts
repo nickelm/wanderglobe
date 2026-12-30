@@ -170,6 +170,8 @@ describe('the free camera', () => {
     expect(back.forward.dot(ob.forward)).toBeGreaterThan(0.9999);
     expect(parseCam('1,2,3')).toBe(null);
     expect(viewQuery('a b', ob.pose)).toContain('seed=a%20b');
+    // The place stands in it once, as the camera's own.
+    expect(viewQuery('a b', ob.pose)).not.toContain('lat=');
   });
 
   it('glides back to the character’s camera, and cuts when it is far', () => {

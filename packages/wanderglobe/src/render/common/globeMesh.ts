@@ -47,6 +47,7 @@ export class GlobeMesh {
   private cellNormals!: Float32Array;
 
   private readonly solidMaterial = new MeshStandardNodeMaterial({
+    name: 'globe',
     vertexColors: true,
     roughness: 0.95,
     metalness: 0,
@@ -55,6 +56,7 @@ export class GlobeMesh {
     polygonOffsetUnits: 1,
   });
   private readonly wireMaterial = new MeshBasicNodeMaterial({
+    name: 'globe wire',
     color: 0x000000,
     wireframe: true,
     transparent: true,

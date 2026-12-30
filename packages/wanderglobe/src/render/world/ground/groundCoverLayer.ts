@@ -68,6 +68,7 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
+import { kernelReady } from '../../common/drawingPipelines';
 import { Color, Vector3 } from 'three/webgpu';
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { BuildScheduler, layerLease } from '../../common/buildScheduler';
@@ -472,6 +473,8 @@ export class GroundCoverLayer {
     stale: false,
     every: 0,
   };
+  /** Whether the roots' pass has run: before it, nothing knows where it stands. */
+  private rooted = false;
   private rootPass: ComputeNode | null = null;
   /** The water rules' version the cover was placed under (D-357). */
   private waterVersion = CARPET_WATER.version;
@@ -528,6 +531,7 @@ export class GroundCoverLayer {
 
   private buildMaterial(lighting: PlanetLighting): MeshBasicNodeMaterial {
     const m = new MeshBasicNodeMaterial({ side: FrontSide });
+    m.name = 'ground cover';
     const land = this.land;
     const base = attribute('iBase', 'vec3');
     const disp = attribute('iDisp', 'vec3');
@@ -1081,12 +1085,13 @@ export class GroundCoverLayer {
     r.offset.value.set(offset.x, offset.y, offset.z);
     r.radius.value = R;
     if (renderer && PAINT_COVER.roots.value > 0.5 && (r.stale || r.every <= 0)) {
-      r.stale = false;
-      r.every = ROOT_EVERY;
-      if (r.count.value > 0) {
-        this.rootPass ??= this.rootKernel(this.lighting);
-        void renderer.compute(this.rootPass);
-      }
+      this.rootPass ??= this.rootKernel(this.lighting);
+      if (kernelReady(renderer, this.rootPass)) {
+        r.stale = false;
+        r.every = ROOT_EVERY;
+        if (r.count.value > 0) void renderer.compute(this.rootPass);
+        this.rooted = true;
+      } else if (!this.rooted) this.group.visible = false;
     }
     let draws = 0;
     for (const mesh of this.meshes.values()) {
@@ -1371,6 +1376,17 @@ export class GroundCoverLayer {
     const c = this.chunks.get(`${tileKeyString(k)}/${i}/${j}`);
     if (!c) return null;
     return c.fields[(Math.floor(sy) - j * span) * span + (Math.floor(sx) - i * span)] ?? 0;
+  }
+
+  /** Has the roots' pass and a mesh ready ahead of the first cover, as `ForestLayer.sample`. */
+  sample(renderer: { compute(node: ComputeNode): unknown }): Mesh[] {
+    kernelReady(renderer, (this.rootPass ??= this.rootKernel(this.lighting)));
+    const kind = [...this.geometries.keys()].find((k) => !this.meshes.has(k));
+    if (!kind) return [];
+    const mesh = this.meshFor(kind, 1)!;
+    this.meshes.delete(kind);
+    mesh.removeFromParent();
+    return [mesh];
   }
 
   /** The kind's mesh, with room for at least `capacity` items (null for none). */

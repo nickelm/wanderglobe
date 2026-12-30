@@ -20,8 +20,13 @@ function rig(scoped = true) {
     createRenderPipelineAsync: vi.fn(() => new Promise((r) => pipes.push(() => r('made')))),
     pushErrorScope: vi.fn(),
     popErrorScope: vi.fn(() => new Promise((r) => scopes.push(() => r(null)))),
-    queue: { onSubmittedWorkDone: vi.fn(() => new Promise<void>((r) => queue.push(r))) },
+    queue: {
+      onSubmittedWorkDone: vi.fn(() => new Promise<void>((r) => queue.push(r))),
+      // An upload waits as long as the test says.
+      writeBuffer: vi.fn(() => (t += upload)),
+    },
   };
+  let upload = 0;
   const said: string[] = [];
   const watch = new GpuWatch(device as never, {
     scoped,
@@ -51,6 +56,10 @@ function rig(scoped = true) {
     answer,
     jump: (ms: number) => (t += ms),
     hide: (on: boolean) => (hidden = on),
+    upload: (ms: number) => {
+      upload = ms;
+      (device.queue as unknown as { writeBuffer: () => void }).writeBuffer();
+    },
   };
 }
 
@@ -134,6 +143,34 @@ describe('the watch over the GPU', () => {
     r.jump(60_000);
     r.watch.tick();
     expect(r.said).toEqual([]);
+    r.watch.closed();
+  });
+
+  it('tells a page that waits in an upload from a busy one, and hides no compilation behind it', async () => {
+    const r = rig();
+    r.watch.opened();
+    r.pass(250);
+    await r.answer(r.scopes);
+    await r.answer(r.queue);
+    // The ground compiles for 22 s, and the next upload does not return before it is done.
+    r.device.createRenderPipeline({ label: 'renderPipeline_ground_7' } as never);
+    r.upload(10);
+    r.upload(22_000);
+    await r.answer(r.scopes);
+    r.watch.tick();
+    expect(r.said).toEqual([
+      '[gpu] the drawing pipeline ground took 22.0 s to compile, and nothing was drawn meanwhile (sync)',
+      '[gpu] the page stood still for 21.8 s: its calls waited for the GPU process (writeBuffer 22.0 s)',
+    ]);
+    expect(r.watch.report()).toContain('writeBuffer 1 times, 22.0 s in all, 22.0 s at most');
+    // Its own work the next time, with a short wait in it.
+    r.said.length = 0;
+    r.upload(300);
+    r.jump(3000);
+    r.watch.tick();
+    expect(r.said).toEqual([
+      "[gpu] the page's own thread was busy for 3.0 s (not the GPU); its calls waited for the GPU process too (writeBuffer 0.3 s)",
+    ]);
     r.watch.closed();
   });
 

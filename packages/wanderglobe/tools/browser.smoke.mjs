@@ -14,7 +14,8 @@
  * MODE (gpu, lavapipe; see tools/browser/launch.mjs), ALIGN (0 skips the road alignment;
  * the default on lavapipe, whose tab runs out of memory aligning), WALK (seconds, 6), TIMEOUT (minutes to
  * wait for the world, 40: a global pass on lavapipe takes a quarter of an hour), OUT
- * (tools/out/browser). A machine without a GPU wants MODE=lavapipe and a WORLD.
+ * (tools/out/browser), CONSOLE=1 (prints the page's console). A machine without a GPU wants
+ * MODE=lavapipe and a WORLD.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -41,6 +42,7 @@ page.on('pageerror', (e) => {
   pageErrors.push(e.message);
   log('page error:', e.message.slice(0, 200));
 });
+if (env.CONSOLE) page.on('console', (m) => log(m.text().slice(0, 600)));
 try {
   log(`Chromium with WebGPU from ${mode}`);
   if (env.WORLD) log(await importWorld(page, APP, env.WORLD));
@@ -70,10 +72,12 @@ try {
       'warning: a software adapter in gpu mode; headless Chromium may not reach the GPU. Try HEADED=1.',
     );
   }
-  // After a run that was cut short the app asks before it builds the world again.
-  if (await page.evaluate(() => document.body.innerText.includes('Build the world again'))) {
-    log('the last visit was cut short; building again');
-    await button(page, 'Build the world again');
+  // After a run that was cut short the app asks, a moment later, before it opens the world again.
+  await page.waitForTimeout(3000);
+  for (const again of ['Build the world again', 'Load the saved world']) {
+    if (!(await page.evaluate((t) => document.body.innerText.includes(t), again))) continue;
+    log(`the last visit was cut short: ${again}`);
+    await button(page, again);
   }
   log('app up; waiting for the world');
   await page.waitForFunction(() => window.wanderglobe.globe.terrainReady === true, null, {
@@ -116,6 +120,17 @@ try {
   await page.waitForTimeout(Number(env.WALK ?? 6) * 1000);
   // At least a few frames of walking, however slow they come.
   await page.waitForFunction((f) => window.__probe.frames > f + 10, f1, { timeout, polling: 1000 });
+  // And until the cover is off: under it the walker stands still, however many frames are drawn.
+  await page
+    .waitForFunction(
+      ([x, y, z]) => {
+        const { spot: s, radius } = window.wanderglobe.walker;
+        return Math.hypot(s.x - x, s.y - y, s.z - z) * radius > 1;
+      },
+      before,
+      { timeout: 120_000, polling: 1000 },
+    )
+    .catch(() => {});
   await page.keyboard.up('KeyW');
   const after = await place();
   const radius = await page.evaluate(() => window.wanderglobe.walker.radius);

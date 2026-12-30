@@ -79,17 +79,7 @@ describe('the orientation HUD (WP-2.100)', () => {
       seed: '1983',
       url: 'seed=1983&mode=fly&lat=-57.3&lon=14.2&cam=-57.3,14.2,1234,90,0,50',
     };
-    const block = hudCopyBlock(snap);
-    const lines = block.split('\n');
-    expect(lines[0]).toBe('Nornir — seed 1983 — walk');
-    expect(lines[1]).toContain('57.3000° S, 14.2000° E');
-    expect(lines[1]).toContain('1234 m');
-    expect(lines[1]).toContain('ground 1201 m');
-    expect(lines[2]).toContain('heading 90.0°');
-    expect(lines[2]).toContain('pitch 0.0°');
-    expect(lines[3]).toContain('m (planet-centered, xyz)');
-    for (const v of [eye.x, eye.y, eye.z]) expect(lines[3]).toContain(v.toFixed(0));
-    expect(lines[4]).toBe(`?${snap.url}`);
+    expect(hudCopyBlock(snap)).toBe(`walk, eye 1234 m, ground 1201 m: ?${snap.url}`);
     // Without ground under the eye, the ground line is simply shorter.
     snap.groundHeight = null;
     expect(hudCopyBlock(snap)).not.toContain('ground');

@@ -32,12 +32,12 @@ import {
   select,
   sin,
   smoothstep,
-  storage,
   uint,
   uintBitsToFloat,
   vec3,
   vec4,
 } from 'three/tsl';
+import { TableNodes } from '../../common/tableNodes';
 import {
   CHUNK,
   FIELD_TEXELS,
@@ -149,21 +149,32 @@ export class CityGround {
   private readonly chunksAt: number;
   private readonly fieldsAt: number;
   private readonly masksAt: number;
+  /** The same for the shaders: as numbers in their text each world would compile its own. */
+  private readonly from;
 
   constructor(
     private readonly lightCount: number,
     private readonly radius: number,
     tailVec4s = 0,
+    nodes = new TableNodes(),
   ) {
     this.plansAt = Math.max(1, lightCount);
     this.chunksAt = this.plansAt + PLAN_SLOTS * PLAN_WORDS;
     this.masksAt = this.chunksAt + PLAN_SLOTS * CHUNKS_PER_PLAN;
     this.fieldsAt = this.masksAt + PLAN_SLOTS * MASK_WORDS;
     const tailAt = this.fieldsAt + FIELD_SLOTS * FIELD_WORDS;
+    this.from = {
+      plans: nodes.index('town plans at', this.plansAt),
+      chunks: nodes.index('town chunks at', this.chunksAt),
+      masks: nodes.index('town masks at', this.masksAt),
+      fields: nodes.index('town fields at', this.fieldsAt),
+      tail: nodes.index('town tail at', tailAt),
+    };
+    const from = this.from;
     this.words = new Uint32Array(tailAt + tailVec4s * 4);
     this.floats = new Float32Array(this.words.buffer);
     this.attr = new StorageBufferAttribute(this.words, 1);
-    this.data = storage(this.attr, 'uint', this.words.length).toReadOnly();
+    this.data = nodes.table('town ground', this.attr, 'uint');
     const data = this.data;
     const word = (i: I) => uintBitsToFloat(data.element(i)) as unknown as F;
     this.tail =
@@ -172,7 +183,7 @@ export class CityGround {
             floats: new Float32Array(this.words.buffer, tailAt * 4, tailVec4s * 4),
             touch: () => this.touch(tailAt, tailVec4s * 4),
             vec4: (i: I) => {
-              const at = int(tailAt).add(i.mul(4)).toVar();
+              const at = from.tail.add(i.mul(4)).toVar();
               return vec4(word(at), word(at.add(1)), word(at.add(2)), word(at.add(3))) as V4;
             },
           }
@@ -259,7 +270,7 @@ export class CityGround {
 
   /** Whether local (x, y) of plan slot `slot` is built by its mask (inline in a `Fn`). */
   private maskBit(slot: I, x: F, y: F): Node<'bool'> {
-    const pa = int(this.plansAt).add(slot.mul(PLAN_WORDS));
+    const pa = this.from.plans.add(slot.mul(PLAN_WORDS));
     const mx = int(floor(x.div(MASK_CELL))).sub(int(this.data.element(pa.add(4))).sub(BIAS));
     const my = int(floor(y.div(MASK_CELL))).sub(int(this.data.element(pa.add(5))).sub(BIAS));
     const nx = int(this.data.element(pa.add(6)));
@@ -271,9 +282,7 @@ export class CityGround {
       .and(my.lessThan(ny));
     const k = select(inside, my.mul(nx).add(mx), int(0));
     const word = this.data.element(
-      int(this.masksAt)
-        .add(slot.mul(MASK_WORDS))
-        .add(k.shiftRight(int(5))),
+      this.from.masks.add(slot.mul(MASK_WORDS)).add(k.shiftRight(int(5))),
     );
     const bit = word.shiftRight(uint(k.bitAnd(int(31)))).bitAnd(uint(1));
     return inside.and(bit.equal(uint(1)));
@@ -287,7 +296,7 @@ export class CityGround {
   /** 1 where light record `record`'s plan is an earthen settlement's with its dust set, else 0. */
   dusty(record: I): F {
     const slot = int(this.data.element(record)).sub(1);
-    const flag = int(this.plansAt)
+    const flag = this.from.plans
       .add((select(slot.greaterThan(0), slot, int(0)) as I).mul(PLAN_WORDS))
       .add(DUST_AT + 3);
     return select(
@@ -335,7 +344,7 @@ export class CityGround {
       If(slot.greaterThanEqual(0), () => {
         const neutral = mix(lin(GROUND_HEX[Ground.Courtyard]!), lin(0x8e8a80), 0.5);
         out.assign(vec4(neutral, 0.5));
-        const pa = int(this.plansAt).add(slot.mul(PLAN_WORDS));
+        const pa = this.from.plans.add(slot.mul(PLAN_WORDS));
         const plan = {
           x: int(this.data.element(pa)).sub(BIAS),
           y: int(this.data.element(pa.add(1))).sub(BIAS),
@@ -362,7 +371,7 @@ export class CityGround {
             .and(lj.mul(across).add(li).lessThan(CHUNKS_PER_PLAN)),
           () => {
             const field = int(
-              this.data.element(int(this.chunksAt).add(plan.w).add(lj.mul(across)).add(li)),
+              this.data.element(this.from.chunks.add(plan.w).add(lj.mul(across)).add(li)),
             )
               .sub(1)
               .toVar();
@@ -378,7 +387,7 @@ export class CityGround {
               const j0 = int(floor(ty));
               const fx = tx.sub(floor(tx));
               const fy = ty.sub(floor(ty));
-              const base = int(this.fieldsAt).add(field.mul(FIELD_WORDS));
+              const base = this.from.fields.add(field.mul(FIELD_WORDS));
               const texel = (i: I, j: I) => this.data.element(base.add(j.mul(FIELD_TEXELS)).add(i));
               const i1 = select(i0.lessThan(FIELD_TEXELS - 1), i0.add(1), i0) as I;
               const j1 = select(j0.lessThan(FIELD_TEXELS - 1), j0.add(1), j0) as I;

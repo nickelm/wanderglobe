@@ -88,6 +88,7 @@ import {
   vec4,
   vertexIndex,
 } from 'three/tsl';
+import { kernelReady } from '../../common/drawingPipelines';
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../../core/coords';
 import { MAX_TILE_LEVEL, tileForDirection } from '../../../core/tiles';
@@ -543,10 +544,14 @@ export class GrassLayer {
     const offset = f.anchor.clone().sub(eye);
     this.u.offset.value.set(offset.x, offset.y, offset.z);
     if (renderer && (rooted || this.rootsIn <= 0)) {
-      this.rootsIn = ROOT_EVERY;
-      void renderer.compute(this.kernel);
-      this.stats.computes++;
+      if (kernelReady(renderer, this.kernel)) {
+        this.rootsIn = ROOT_EVERY;
+        void renderer.compute(this.kernel);
+        this.stats.computes++;
+      } else this.rootsIn = 0;
     }
+    // Before its first pass the carpet has no place to stand.
+    if (renderer && this.stats.computes === 0) this.group.visible = false;
     this.u.range.value = t.clumps;
     this.u.shellRange.value = t.shells;
     this.updateAir(ground, f.anchor, R, dt, air);
@@ -955,6 +960,22 @@ export class GrassLayer {
       .setName('grass');
   }
 
+  /** Has the roots' pass and the carpet's two meshes ready ahead, as `ForestLayer.sample`. */
+  sample(renderer: { compute(node: ComputeNode): unknown }): Mesh[] {
+    if (!this.enabled || this.mode === 'off') return [];
+    this.materials ??= { clump: this.clumpMaterial(), shell: this.shellMaterial() };
+    kernelReady(renderer, (this.kernel ??= this.rootKernel()));
+    const clump = new InstancedBufferGeometry();
+    for (const name of ['position', 'bladeT', 'bladeTone'])
+      clump.setAttribute(name, this.clumpModel.getAttribute(name));
+    const shell = new InstancedBufferGeometry();
+    shell.setAttribute('position', new BufferAttribute(new Float32Array(9), 3));
+    shell.setAttribute('gFlat', new BufferAttribute(new Float32Array(6), 2));
+    shell.setIndex([0, 1, 2]);
+    clump.instanceCount = shell.instanceCount = 0;
+    return [new Mesh(clump, this.materials.clump), new Mesh(shell, this.materials.shell)];
+  }
+
   /** The clumps: one instance per cell of the lattice at `spacing` round the field. */
   private fillClumps(f: Field, spacing: number, range: number): void {
     if (spacing <= 0 || range <= 0) {
@@ -1066,6 +1087,7 @@ export class GrassLayer {
     const L = this.lighting;
     const u = this.u;
     const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+    m.name = 'grass clumps';
     const buf = this.nodes();
     const local = attribute('position', 'vec3');
     const tipT = attribute('bladeT', 'float');
@@ -1195,6 +1217,7 @@ export class GrassLayer {
     const L = this.lighting;
     const u = this.u;
     const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+    m.name = 'grass shells';
     const buf = this.nodes();
     const layerV = varyingProperty('float', 'vShellLayer');
     const fadeV = varyingProperty('float', 'vShellFade');

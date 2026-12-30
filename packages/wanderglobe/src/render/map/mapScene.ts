@@ -30,6 +30,7 @@ import type { MemoryBudget } from '../../profiles/profile';
 import type { World } from '../../world/pipeline';
 import type { Point, WorldGraph } from '../../world/graph/graph';
 import { placePlanetCentered } from '../common/cameraRelative';
+import { DrawingPipelines } from '../common/drawingPipelines';
 import { GlobeMesh } from '../common/globeMesh';
 import type { ViewMode } from '../common/globeMesh';
 import { attachOrbitInput } from '../common/orbitCamera';
@@ -517,7 +518,10 @@ export class WorldMapScene {
    * overlay are skipped (illegible at that size) and the caller owns the viewport.
    */
   render(dt: number, inset = false): void {
-    if (!inset) this.onFrame?.();
+    if (!inset) {
+      DrawingPipelines.of(this.renderer)?.begin();
+      this.onFrame?.();
+    }
     const cpu = this.cpu;
     cpu.begin();
     if (this.pendingGrid) {

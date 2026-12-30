@@ -24,6 +24,10 @@
  * those a game's history gave it (P-059); `any`, either, since the entry shows the land alone. The
  * list leaves out what belongs to the other world, and `reviewsElsewhere` counts it.
  *
+ * `history` goes with `given`: the key of the history the entry was written for (`nornir-10`, as the
+ * world is opened with it). A newer history moves the towns and renames them, so an entry of an older
+ * one, or of none it names, stays in the list and says that it is out of date (`reviewIsStale`).
+ *
  * An entry may also set the world's clock (`clock`: a day and a local hour), for a sight that
  * needs its hour: a coast at low tide.
  *
@@ -83,6 +87,8 @@ export interface ReviewEntry {
   town?: TownSight;
   /** The towns it needs: the engine's own (absent), those a history gave (`given`) or `any`. */
   settled?: 'given' | 'any';
+  /** With `given`: the key of the history whose towns it shows (`nornir-10`). */
+  history?: string;
   /** The time the jump sets; without it the clock stays. */
   clock?: PlaceClock;
   /** The render preview's view it frames, where one does. */
@@ -133,6 +139,19 @@ export function comparePackages(a: string, b: string): number {
 /** Whether an entry holds in a world with the engine's towns, or with those a history gave it. */
 const holdsIn = (e: ReviewEntry, given: boolean): boolean =>
   e.settled === 'any' || (e.settled === 'given') === given;
+
+/**
+ * Whether an entry shows the towns of another history than the world's, or does not say of which:
+ * its pose may then stand in an empty field. Nothing is said where the world's history is not known.
+ */
+export const reviewIsStale = (e: ReviewEntry, history: string | undefined): boolean =>
+  e.settled === 'given' && history !== undefined && e.history !== history;
+
+/** What the list says of an entry: what to look at, after a warning where it is out of date. */
+export const reviewLine = (e: ReviewEntry, history: string | undefined): string =>
+  reviewIsStale(e, history)
+    ? `Out of date: the towns have moved since this was written. ${e.look}`
+    : e.look;
 
 /** How many of a seed's entries need the other world: its own towns, or the ones a history gives. */
 export const reviewsElsewhere = (file: ReviewFile, seed: WorldSeed, given: boolean): number =>
@@ -222,6 +241,8 @@ export function reviewEntryProblem(e: ReviewEntry): string {
     return `town as one of ${TOWN_SIGHTS.join(', ')}, with a pose`;
   if (e.settled !== undefined && e.settled !== 'given' && e.settled !== 'any')
     return 'settled as given or any';
+  if (e.history !== undefined && (e.settled !== 'given' || !/^[a-z]+-\d+$/.test(e.history)))
+    return 'history as a key (nornir-10), with settled as given';
   if (e.clock && !(e.clock.day >= 0 && e.clock.hour >= 0 && e.clock.hour < 24))
     return 'clock as a day from 0 and an hour of 24';
   return '';

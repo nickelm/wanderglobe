@@ -3,6 +3,133 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-29",
+      "name": "higher waves: the swell on the open sea",
+      "look": "Smooth waves in groups, each crest dying down some 150 m along, about 2 m high in calm air and 5 m in a strong wind; crests break the horizon's line. Choose the weather Storm: they should grow in about ten seconds without a jump. Then swim: the figure and the camera ride them. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "cam": "29.416000,-155.240000,6.00,52.50,-4.00,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 145,
+        "hour": 15
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-29",
+      "name": "higher waves: rows on an open beach",
+      "look": "Rows of 1 to 3 m by the wind rise up to 235 m out as steep green walls and break white, in stretches of 40 to 120 m with thin ends and gaps, never one line round the bay. Look for a clipped edge where they run up the sand, and for whether the rhythm feels right. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "cam": "29.205998,-155.554338,6.00,52.50,-8.00,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 145,
+        "hour": 15
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-29",
+      "name": "higher waves: the sea from high up",
+      "look": "The sea by the glacier, from the place of Niklas's note, turned toward the water: single crests and patches, no long rows as on a plowed field. Fly down over the sound to 200 m and to 60 m: every crest should end within a few of its widths.",
+      "cam": "-53.488481,-132.980189,2674.99,295.69,-12.00,50.0",
+      "view": "cam",
+      "clock": {
+        "day": 145,
+        "hour": 12
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-29",
+      "name": "legs seen through the water",
+      "look": "Walk here, then wade into the shallows with the character: the legs should show through the water, tinted, and fade as it gets deeper. A thin line of foam should run round the body at the surface and slow rings go out from it; say whether you now feel in the water, and whether it is still clear enough. Look for a jump where they cross the surface, and for a hitch at the first step in. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "cam": "29.205998,-155.554338,6.00,52.50,-8.00,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 145,
+        "hour": 15
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.11",
+      "date": "2026-12-29",
+      "name": "the Norse starting village of Deshe Brebarv",
+      "look": "The best of three places where a Norse character could begin: 221 people, most of them trolls, in a clearing of wide woods. The view is from 30 m over its edge.",
+      "eye": {
+        "lat": 44.53241,
+        "lon": 103.880571,
+        "height": 30,
+        "heading": 189.54,
+        "pitch": -11.46
+      },
+      "settled": "given",
+      "history": "nornir-12",
+      "view": "deshe-brebarv"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.11",
+      "date": "2026-12-29",
+      "name": "the English starting village of Bovwodan",
+      "look": "The best of three places where an English character could begin: 172 people on a heather moor, with snow on the mountains behind it.",
+      "eye": {
+        "lat": -44.562385,
+        "lon": -175.470815,
+        "height": 30,
+        "heading": 80,
+        "pitch": -11.46
+      },
+      "settled": "given",
+      "history": "nornir-12",
+      "view": "bovwodan"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.11",
+      "date": "2026-12-29",
+      "name": "the Celtic starting village of Dinog Lynag",
+      "look": "The best of three places where a Celtic character could begin: 285 people on a gentle slope between woods.",
+      "eye": {
+        "lat": 29.499817,
+        "lon": -56.577636,
+        "height": 30,
+        "heading": 224.36,
+        "pitch": -11.46
+      },
+      "settled": "given",
+      "history": "nornir-12",
+      "view": "dinog-lynag"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.175",
+      "date": "2026-12-29",
+      "name": "Dinog Lynag: your own light at night",
+      "look": "The camera hangs over the village by night. T brings the character here, F9 (or V) walks; then T turns your light on and off. Run, jump, turn and zoom in with it; go in at a house, and down a tunnel by day.",
+      "eye": {
+        "lat": 29.499817,
+        "lon": -56.577636,
+        "height": 30,
+        "heading": 224.36,
+        "pitch": -11.46
+      },
+      "settled": "given",
+      "history": "nornir-12",
+      "clock": {
+        "day": 100,
+        "hour": 23
+      }
+    },
+    {
+      "seed": "1983",
       "package": "WP-3.8a",
       "date": "2026-12-30",
       "name": "the Ruins of Paenaruth",
@@ -15,6 +142,7 @@
         "pitch": -5.73
       },
       "settled": "given",
+      "history": "nornir-12",
       "view": "ruin-paenaruth"
     },
     {
@@ -31,6 +159,7 @@
         "pitch": -1.72
       },
       "settled": "given",
+      "history": "nornir-12",
       "view": "ruin-paenaruth-bank"
     },
     {
@@ -47,6 +176,7 @@
         "pitch": -4.58
       },
       "settled": "given",
+      "history": "nornir-12",
       "view": "mound-elmaed"
     },
     {
@@ -63,6 +193,7 @@
         "pitch": -5.73
       },
       "settled": "given",
+      "history": "nornir-12",
       "view": "ruin-codiem"
     },
     {
@@ -368,48 +499,6 @@
         "day": 200,
         "hour": 9
       }
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.162",
-      "date": "2026-12-29",
-      "name": "higher waves: the swell on the open sea",
-      "look": "Long smooth waves in groups, about 2 m high in calm air and 5 m in a strong wind; crests break the horizon's line. Choose the weather Storm: they should grow in about ten seconds without a jump. Then swim: the figure and the camera ride them. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
-      "cam": "29.416000,-155.240000,6.00,52.50,-4.00,60.0",
-      "view": "cam",
-      "clock": {
-        "day": 145,
-        "hour": 15
-      },
-      "settled": "any"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.162",
-      "date": "2026-12-29",
-      "name": "higher waves: rows on an open beach",
-      "look": "Rows of 1 to 3 m by the wind rise up to 235 m out as steep green walls and break white. Look for a clipped edge where they run up the sand, and for whether the rhythm feels right. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
-      "cam": "29.205998,-155.554338,6.00,52.50,-8.00,60.0",
-      "view": "cam",
-      "clock": {
-        "day": 145,
-        "hour": 15
-      },
-      "settled": "any"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.162",
-      "date": "2026-12-29",
-      "name": "legs seen through the water",
-      "look": "Walk here, then wade into the shallows with the character: the legs should show through the water, tinted, and fade as it gets deeper. Look for a jump where they cross the surface, and for a hitch at the first step in. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
-      "cam": "29.205998,-155.554338,6.00,52.50,-8.00,60.0",
-      "view": "cam",
-      "clock": {
-        "day": 145,
-        "hour": 15
-      },
-      "settled": "any"
     },
     {
       "seed": "2024",
@@ -2521,54 +2610,6 @@
         "hour": 12
       },
       "view": "cam"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.11",
-      "date": "2026-12-29",
-      "name": "the Norse starting village of Deshe Brebarv",
-      "look": "The best of three places where a Norse character could begin: 221 people, most of them trolls, in a clearing of wide woods. The view is from 30 m over its edge.",
-      "eye": {
-        "lat": 44.53241,
-        "lon": 103.880571,
-        "height": 30,
-        "heading": 189.54,
-        "pitch": -11.46
-      },
-      "settled": "given",
-      "view": "deshe-brebarv"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.11",
-      "date": "2026-12-29",
-      "name": "the English starting village of Bovwodan",
-      "look": "The best of three places where an English character could begin: 172 people on a heather moor, with snow on the mountains behind it.",
-      "eye": {
-        "lat": -44.562385,
-        "lon": -175.470815,
-        "height": 30,
-        "heading": 80,
-        "pitch": -11.46
-      },
-      "settled": "given",
-      "view": "bovwodan"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.11",
-      "date": "2026-12-29",
-      "name": "the Celtic starting village of Dinog Lynag",
-      "look": "The best of three places where a Celtic character could begin: 285 people on a gentle slope between woods.",
-      "eye": {
-        "lat": 29.499817,
-        "lon": -56.577636,
-        "height": 30,
-        "heading": 224.36,
-        "pitch": -11.46
-      },
-      "settled": "given",
-      "view": "dinog-lynag"
     },
     {
       "seed": "1983",

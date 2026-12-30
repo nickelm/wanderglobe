@@ -342,6 +342,7 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
       depthWrite: false,
       side: DoubleSide,
     });
+    m.name = `map lines${casingPass ? ', casing' : ''}`;
     const corner = attribute('position', 'vec3'); // x: 0 at A, 1 at B; y: −1 right, +1 left
     const iA = attribute('iA', 'vec4');
     const iB = attribute('iB', 'vec4');
@@ -451,6 +452,7 @@ export class MapOverlayLayer<L extends string = OverlayLayer> {
       depthWrite: false,
       side: DoubleSide,
     });
+    m.name = `map marks${casingPass ? ', casing' : ''}`;
     const corner = attribute('position', 'vec3'); // −1..1
     const iP = attribute('iP', 'vec4');
     const iAxis = attribute('iAxis', 'vec4'); // axis xyz (0: upright), shape (MARK_SHAPES index)

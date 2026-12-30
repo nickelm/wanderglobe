@@ -24,6 +24,7 @@ import { GrownLayer } from '../src/render/world/city/grownLayer';
 import { ALWAYS, shellMaterial } from '../src/render/world/city/kitMaterial';
 import { setPacked, slotColors } from '../src/render/world/city/kitProps';
 import { LanternLights } from '../src/render/world/city/lanternLights';
+import { CarriedGlow, CarriedLight } from '../src/render/world/lighting/carriedLight';
 import { ObjectShadow } from '../src/render/world/lighting/objectShadow';
 import { PlanetLighting } from '../src/render/world/lighting/planetLighting';
 import { PostPipeline } from '../src/render/world/post/postPipeline';
@@ -395,6 +396,9 @@ export class KitStage {
   readonly camera = new PerspectiveCamera(50, 16 / 9, 0.1, 400_000);
   readonly lighting = new PlanetLighting();
   private readonly lanterns = new LanternLights();
+  /** The light a player carries, off until raised, and its wisp. */
+  readonly carried = new CarriedLight();
+  private readonly glow = new CarriedGlow(this.carried);
   readonly shadow = new ObjectShadow(true);
   readonly land = new LandShading();
   readonly climate = new ClimateTexture();
@@ -428,6 +432,8 @@ export class KitStage {
     const lat = 52 * DEG;
     this.frame = new SettlementFrame([0, Math.sin(lat), Math.cos(lat)], PLANET_RADIUS);
     this.lighting.localLight = (relative) => this.lanterns.at(relative);
+    this.lighting.carried = this.carried;
+    this.scene.add(this.glow.mesh);
     this.lighting.objectShadow = (p, n, r, o) => this.shadow.visibility(p, n, r, o);
     this.scene.backgroundNode = this.lighting.atmosphere.skyNode();
     // The place has weather of its own only for the impostors: no snow on the stage.
@@ -543,6 +549,8 @@ export class KitStage {
   step(dt: number): void {
     const { lighting } = this;
     lighting.update(this.eye, this.sun);
+    this.carried.update(this.eye);
+    this.glow.update(this.eye);
     lighting.atmosphere.sky.setCelestial(lighting.sunElevation, lighting.night, 0.5, 0, 7.3);
     lighting.atmosphere.bakeSky(this.renderer);
     this.updateLayer();
