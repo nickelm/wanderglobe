@@ -623,6 +623,8 @@ export class WorldScene {
     this.obstacles.perFrame = times(this.obstacles.perFrame);
     this.cities.patchBudgetMs = times(this.cities.patchBudgetMs);
     this.sites.budgetMs = times(this.sites.budgetMs);
+    // The first fills, slow while their code is compiled, run under the cover.
+    for (const l of [this.groundCover, this.forestFloor]) l.fillBudgetMs = times(l.fillBudgetMs);
   }
 
   /**

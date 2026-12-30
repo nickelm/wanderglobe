@@ -382,6 +382,7 @@ export function coverGeometry(model: BuiltModel, rock: boolean) {
   };
 }
 
+const NO_FLOATS = new Float32Array(0);
 const NO_ITEMS: PlacedItems = { origin: new Vec3d(), lists: new Map() };
 
 interface Chunk extends CoverChunk {
@@ -426,6 +427,26 @@ export function runsOf(data: Float32Array): Float32Array {
 /** The layer re-fills its meshes after the eye moves this far (m) or turns this far (cosine). */
 const REFILL_STEP = 6;
 const REFILL_TURN = Math.cos(0.2);
+/** How far past the view's corner items are drawn (rad): what a turn uncovers while a fill runs. */
+const VIEW_MARGIN = 0.22;
+/**
+ * A fill's share of one frame (ms). The open land's cover takes 2 ms and more in all and up to ten
+ * times that while its code is still being compiled, so it is spread over frames: it goes into a
+ * second set of arrays, and what is drawn changes in one frame when it is done (WP-2.231a).
+ */
+export const FILL_STEP_MS = 2;
+/** Items looked at between two looks at the clock. */
+const FILL_CHECK = 128;
+
+/** One model's items as a fill leaves them, until they are drawn. */
+interface Filled {
+  model: string;
+  kind: ItemKind;
+  array: Float32Array;
+  count: number;
+  range: number;
+  rootBase: number;
+}
 
 export class GroundCoverLayer {
   readonly group = new Group();
@@ -514,6 +535,13 @@ export class GroundCoverLayer {
   private readonly wscratch = [new Vec3d(), new Vec3d(), new Vec3d(), new Vec3d(), new Vec3d()];
   private readonly center = new Vec3d();
   private filledAt: Vec3d | null = null;
+  /** The fill under way, and the arrays it may write: those last drawn, by model and by input. */
+  private filling: Generator<void, void> | null = null;
+  private readonly spare = new Map<string, Float32Array>();
+  private readonly spareRoots = new Map<RootInput, Float32Array>();
+  private fillUntil = Infinity;
+  /** What a fill may take of a frame (ms). */
+  fillBudgetMs = FILL_STEP_MS;
   private readonly filledForward = new Vec3d();
   private clearings: CoverContext['clear'];
   private clearNear: CoverContext['clearNear'];
@@ -1044,7 +1072,12 @@ export class GroundCoverLayer {
     const show =
       this.enabled && world !== null && opts !== null && opts.mode === 'biome' && reachAll > 0;
     this.group.visible = show;
-    if (!show) return;
+    if (!show) {
+      // A fill cut short starts anew where the eye is then.
+      if (this.filling) this.dirty = true;
+      this.filling = null;
+      return;
+    }
 
     // Chunks within reach of the eye's ground point.
     const R = opts.radius;
@@ -1145,11 +1178,20 @@ export class GroundCoverLayer {
     const forward = view ? new Vec3d(view.forward.x, view.forward.y, view.forward.z) : null;
     const moved = !this.filledAt || this.filledAt.distanceTo(eye) > REFILL_STEP;
     const turned = forward !== null && forward.dot(this.filledForward) < REFILL_TURN;
-    if (this.dirty || moved || turned) {
-      const t0 = performance.now();
-      this.fill(eye, ranges, view, forward);
-      this.stats.fillMs = performance.now() - t0;
-    }
+    if (!this.filling && (this.dirty || moved || turned))
+      this.filling = this.fill(
+        eye.clone(),
+        ranges,
+        view && {
+          ...view,
+          eye: view.eye.clone(),
+          forward: view.forward.clone(),
+          up: view.up.clone(),
+        },
+        forward,
+      );
+    this.advanceFill();
+    if (this.filling) this.stats.pending++;
     this.updateAir(eye, heightAboveGround, R, airNow);
     // The roots' pass: after a fill, and now and then for the wetness and the season.
     const r = this.roots;
@@ -1263,31 +1305,44 @@ export class GroundCoverLayer {
     u.along.value = ((along % swell) + swell) % swell;
   }
 
-  /** Copies the items within range and in view into the meshes, relative to an anchor at the eye. */
-  private fill(
+  /**
+   * Copies the items within range and in view into the spare arrays, relative to an anchor at the
+   * eye, a share of a frame at a time (`FILL_STEP_MS`), then draws them in place of the last ones.
+   */
+  private *fill(
     eye: Readonly<Vec3d>,
     ranges: number[],
     view?: CullView,
     forward?: Vec3d | null,
-  ): void {
+  ): Generator<void, void> {
     this.dirty = false;
     this.filledAt = (this.filledAt ?? new Vec3d()).copy(eye);
     if (forward) this.filledForward.copy(forward);
-    this.anchor.copy(eye);
     const ex = this.terrain.exaggerationUniform.value;
     // The view cone, widened by a margin, for items more than a few meters away.
     const halfDiag = view
-      ? Math.atan(Math.tan(view.fovY / 2) * Math.hypot(1, view.aspect)) + 0.15
+      ? Math.atan(Math.tan(view.fovY / 2) * Math.hypot(1, view.aspect)) + VIEW_MARGIN
       : Math.PI;
     const coneCos = Math.cos(Math.min(Math.PI, halfDiag));
-    let instances = 0;
-    let triangles = 0;
     // The rooted items' slots in the roots' buffers (WP-2.54b), kind after kind.
     const roots = this.roots;
     const rooting = PAINT_COVER.roots.value > 0.5;
     let slots = 0;
+    let looked = 0;
+    const done: Filled[] = [];
+    const rootArray = (k: RootInput): Float32Array => {
+      let to = this.spareRoots.get(k);
+      if (!to) this.spareRoots.set(k, (to = new Float32Array(this.kit.rootCap * 4)));
+      return to;
+    };
+    const rp = rootArray('pos');
+    const ru = rootArray('up');
+    const rc = rootArray('color');
+    const rl = rootArray('landform');
+    const rs = rootArray('slope');
+    const rw = rootArray('wrapped');
     const simple = (d: number) => (d > 0 && d < Infinity ? (this.simpleFrom ?? d) : d);
-    this.drawn.forEach((what, ki) => {
+    for (const [ki, what] of this.drawn.entries()) {
       const { kind, model } = what;
       const from = simple(what.from);
       const range = Math.min(simple(what.to), ranges[ki]! + REFILL_STEP);
@@ -1311,6 +1366,7 @@ export class GroundCoverLayer {
         if (!runs) of.push(0, items);
         else
           for (let k = 0; k * RUN < items; k++) {
+            if (++looked % FILL_CHECK === 0 && this.overFill()) yield;
             const w = k * RUN_FLOATS;
             const x = c.origin.x - eye.x + runs[w]! + runs[w + 3]! * ex;
             const y = c.origin.y - eye.y + runs[w + 1]! + runs[w + 4]! * ex;
@@ -1326,27 +1382,20 @@ export class GroundCoverLayer {
         lists.push({ chunk: c, data, roots: c.roots.get(kind), of });
         for (let k = 0; k < of.length; k += 2) capacity += of[k + 1]! - of[k]!;
       }
-      const mesh = this.meshFor(model, capacity, kind);
-      if (!mesh) return;
-      const g = mesh.geometry as InstancedBufferGeometry;
-      const buffer = mesh.userData.buffer as InstancedInterleavedBuffer;
-      const a = buffer.array as Float32Array;
+      if (capacity === 0) {
+        done.push({ model, kind, array: NO_FLOATS, count: 0, range: 0, rootBase: -1 });
+        continue;
+      }
+      const a = this.spareFor(model, capacity);
       let count = 0;
       // This kind's roots from `slots` on, if they all fit.
       const rooted = rooting && rootedKind(kind) && slots + capacity <= this.kit.rootCap;
-      mesh.userData.rootBase = rooted ? slots : -1;
-      const ri = roots.inputs;
-      const rp = ri.pos.array as Float32Array;
-      const ru = ri.up.array as Float32Array;
-      const rc = ri.color.array as Float32Array;
-      const rl = ri.landform.array as Float32Array;
-      const rs = ri.slope.array as Float32Array;
-      const rw = ri.wrapped.array as Float32Array;
       for (const { chunk, data, roots: facts, of } of lists) {
         const ox = chunk.origin.x - eye.x;
         const oy = chunk.origin.y - eye.y;
         const oz = chunk.origin.z - eye.z;
         for (let part = 0, i = of[0]!; ; i++) {
+          if (++looked % FILL_CHECK === 0 && this.overFill()) yield;
           if (i === of[part + 1]) {
             part += 2;
             if (part >= of.length) break;
@@ -1399,18 +1448,41 @@ export class GroundCoverLayer {
           count++;
         }
       }
+      done.push({
+        model,
+        kind,
+        array: a,
+        count,
+        range: ranges[ki]!,
+        rootBase: rooted ? slots : -1,
+      });
       if (rooted) slots += count;
-      g.instanceCount = count;
+    }
+    if (this.overFill()) yield;
+    // All of it is there: from this frame on it is drawn round its own anchor.
+    this.anchor.copy(eye);
+    let instances = 0;
+    let triangles = 0;
+    for (const f of done) {
+      const mesh = this.meshFor(f.model, f.array, f.kind);
+      if (!mesh) continue;
+      const buffer = mesh.userData.buffer as InstancedInterleavedBuffer;
+      if (buffer.array !== f.array) {
+        this.spare.set(f.model, buffer.array as Float32Array);
+        buffer.array = f.array;
+      } else this.spare.delete(f.model);
+      (mesh.geometry as InstancedBufferGeometry).instanceCount = f.count;
       buffer.clearUpdateRanges();
-      if (count > 0) {
-        buffer.addUpdateRange(0, count * COVER_FLOATS);
+      if (f.count > 0) {
+        buffer.addUpdateRange(0, f.count * COVER_FLOATS);
         buffer.needsUpdate = true;
       }
-      mesh.userData.range = ranges[ki]!;
-      mesh.visible = count > 0;
-      instances += count;
-      triangles += count * (mesh.userData.triangles as number);
-    });
+      mesh.userData.rootBase = f.rootBase;
+      mesh.userData.range = f.range;
+      mesh.visible = f.count > 0;
+      instances += f.count;
+      triangles += f.count * (mesh.userData.triangles as number);
+    }
     this.stats.instances = instances;
     this.stats.triangles = triangles;
     this.stats.roots = slots;
@@ -1418,12 +1490,39 @@ export class GroundCoverLayer {
     if (slots > 0) {
       for (const name of ROOT_INPUTS) {
         const attr = roots.inputs[name];
+        const filled = this.spareRoots.get(name)!;
+        this.spareRoots.set(name, attr.array as Float32Array);
+        attr.array = filled;
         attr.clearUpdateRanges();
         attr.addUpdateRange(0, slots * 4);
         attr.needsUpdate = true;
       }
       roots.stale = true;
     }
+  }
+
+  /** Runs the fill under way for its share of this frame. */
+  private advanceFill(): void {
+    this.stats.fillMs = 0;
+    if (!this.filling) return;
+    const t0 = performance.now();
+    this.fillUntil = t0 + this.fillBudgetMs;
+    if (this.filling.next().done) this.filling = null;
+    this.stats.fillMs = performance.now() - t0;
+  }
+
+  private overFill(): boolean {
+    return performance.now() > this.fillUntil;
+  }
+
+  /** An array for `capacity` items of a model that is not being drawn, as long as the drawn one. */
+  private spareFor(model: string, capacity: number): Float32Array {
+    const drawn = (this.meshes.get(model)?.userData.capacity as number | undefined) ?? 0;
+    const cap = drawn >= capacity ? drawn : Math.max(256, 2 ** Math.ceil(Math.log2(capacity)));
+    let a = this.spare.get(model);
+    if (a?.length !== cap * COVER_FLOATS)
+      this.spare.set(model, (a = new Float32Array(cap * COVER_FLOATS)));
+    return a!;
   }
 
   /**
@@ -1495,23 +1594,22 @@ export class GroundCoverLayer {
     kernelReady(renderer, (this.rootPass ??= this.rootKernel(this.lighting)));
     const idle = this.drawn.find((k) => !this.meshes.has(k.model));
     if (!idle) return [];
-    const mesh = this.meshFor(idle.model, 1, idle.kind)!;
+    const mesh = this.meshFor(idle.model, new Float32Array(256 * COVER_FLOATS), idle.kind)!;
     this.meshes.delete(idle.model);
     mesh.removeFromParent();
     return [mesh];
   }
 
-  /** A model's mesh for items of `kind`, with room for at least `capacity` (null for none). */
-  private meshFor(model: string, capacity: number, kind: ItemKind): Mesh | null {
+  /** A model's mesh for an array of items of `kind`, as long as the array (null for an empty one). */
+  private meshFor(model: string, items: Float32Array, kind: ItemKind): Mesh | null {
     let mesh = this.meshes.get(model) ?? null;
-    if (capacity === 0) {
+    if (items.length === 0) {
       if (mesh) mesh.visible = false;
       return null;
     }
-    const have = mesh ? (mesh.userData.capacity as number) : 0;
-    if (mesh && have >= capacity) return mesh;
-    // Grow by doubling: a new geometry (attributes cannot be resized in place).
-    const cap = Math.max(256, 2 ** Math.ceil(Math.log2(capacity)));
+    const cap = items.length / COVER_FLOATS;
+    if (mesh && (mesh.userData.capacity as number) === cap) return mesh;
+    // Another length takes a new geometry (attributes cannot be resized in place).
     const geo = this.geometries.get(model)!;
     const g = new InstancedBufferGeometry();
     g.setAttribute('position', new BufferAttribute(geo.position, 3));
@@ -1524,10 +1622,7 @@ export class GroundCoverLayer {
     g.setAttribute('tint', new BufferAttribute(geo.tint, 1));
     g.setAttribute('part', new BufferAttribute(geo.part, 1));
     // One interleaved buffer for the items (WebGPU allows only eight vertex buffers).
-    const buffer = new InstancedInterleavedBuffer(
-      new Float32Array(cap * COVER_FLOATS),
-      COVER_FLOATS,
-    );
+    const buffer = new InstancedInterleavedBuffer(items, COVER_FLOATS);
     g.setAttribute('iBase', new InterleavedBufferAttribute(buffer, 3, 0));
     g.setAttribute('iDisp', new InterleavedBufferAttribute(buffer, 3, 3));
     g.setAttribute('iUp', new InterleavedBufferAttribute(buffer, 3, 6));
@@ -1569,6 +1664,7 @@ export class GroundCoverLayer {
     this.chunks.clear();
     this.stale.clear();
     this.building.clear();
+    this.filling = null;
     this.dirty = true;
     for (const m of this.meshes.values()) m.visible = false;
   }
