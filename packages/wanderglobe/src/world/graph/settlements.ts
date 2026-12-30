@@ -191,13 +191,13 @@ function rankOrder(keys: readonly number[]): number[] {
 
 /**
  * The culture of every entry, the given ones' own and the nearest given settlement's for the
- * hamlets round them, and how each builds.
+ * hamlets round them, how each builds, and the pack of those that name one.
  */
 function cultureOf(
   entries: readonly [number, ArrayLike<number>, number, number, boolean][],
   order: readonly number[],
   { settlements, cultures = [] }: WorldGiven,
-): Pick<SettlementList, 'culture' | 'style'> {
+): Pick<SettlementList, 'culture' | 'style' | 'packs'> {
   const { points, culture: own } = settlements!;
   const count = points.length / 3;
   const culture = new Int16Array(order.length).fill(-1);
@@ -224,7 +224,10 @@ function cultureOf(
     const name = cultures[c]?.style;
     return name ? STYLE_NAMES.indexOf(name) : NO_STYLE;
   });
-  return { culture, style };
+  const packs = cultures.some((c) => c.pack !== undefined)
+    ? { packs: cultures.map((c) => c.pack ?? null) }
+    : {};
+  return { culture, style, ...packs };
 }
 
 /** The coarse cells of the nodes' port sites. */

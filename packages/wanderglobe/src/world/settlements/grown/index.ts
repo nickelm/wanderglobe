@@ -19,7 +19,7 @@ import { erasOf } from './eras';
 import type { Era } from './eras';
 import { gameData } from './gameData';
 import { kitId } from './grammarParts';
-import { housed, housesFor, settle } from './growth';
+import { boathouses, housed, housesFor, settle } from './growth';
 import { markBacks } from './backs';
 import { buildHouses, buildYards } from './houses';
 import { dressGreen, dressGround } from './dressing';
@@ -43,7 +43,7 @@ import { claimServices, growGardens } from './services';
 import { siteFor, SiteGround } from './site';
 import { firstStreets, web } from './streets';
 import type { StylePack } from './stylePack';
-import { TOWNLY } from './town';
+import { farmsteads, TOWNLY } from './town';
 import type { Lot, Town } from './town';
 import { paving } from './surfaces';
 import { tidyStreets } from './tidy';
@@ -68,6 +68,7 @@ export function growTown(
   pack: StylePack,
   past: SettlementPast,
   boats: boolean,
+  tight = false,
 ): { town: Town; eras: Era[] } {
   const ground = new SiteGround(patch, input, seed, pack.layout.steep);
   const cell = input.tier === Tier.City ? 3 : input.tier === Tier.Town ? 2 : 1.5;
@@ -98,6 +99,7 @@ export function growTown(
     high: null,
     axis: 0,
     harbor: null,
+    tight,
     guests: null,
     rng: {
       lanes: stream('lanes'),
@@ -110,6 +112,8 @@ export function growTown(
   };
   firstStreets(t, boats);
   quarters(t);
+  const loose = farmsteads(t) !== null;
+  if (loose) boathouses(t);
   const most = Math.min(MOST_HOUSES, housesFor(t, peak));
   const share = most / housesFor(t, peak);
   eras.forEach((e, k) => {
@@ -126,7 +130,9 @@ export function growTown(
     }
     t.homes = Math.round(housesFor(t, e.most) * share);
     settle(t, t.homes - housed(t));
-    if (k) linkUp(t, Math.ceil((web(t)?.links ?? 1) * (3 + Math.round(t.net.ways.length / 5))));
+    // Farmsteads have their own tracks, and nobody treads a round behind them.
+    if (k && !loose)
+      linkUp(t, Math.ceil((web(t)?.links ?? 1) * (3 + Math.round(t.net.ways.length / 5))));
     walls(t, eras, k, share);
   });
   return { town: t, eras };
@@ -236,6 +242,12 @@ export function growSettlement(
   // A harbor without a town is none: its middle lies in the water, and next to nobody settled.
   if (grown.town.harbor && housed(grown.town) < Math.max(4, input.population / 40))
     grown = growTown(input, patch, seed, pack, past, false);
+  // Between a cliff and the water there is no room for farmsteads: people live closer there.
+  if (farmsteads(grown.town) && housed(grown.town) < 0.55 * grown.town.homes) {
+    const boats = grown.town.harbor !== null;
+    const close = growTown(input, patch, seed, pack, past, boats, true);
+    if (housed(close.town) > housed(grown.town)) grown = close;
+  }
   const { town: t, eras } = grown;
   tidyStreets(t);
   claimServices(t, past);

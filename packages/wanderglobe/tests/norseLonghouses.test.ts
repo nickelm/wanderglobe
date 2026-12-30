@@ -15,6 +15,7 @@ import { localFrame } from '../src/world/edits/frame';
 import { RockKind } from '../src/world/geology/rocks';
 import { inBlock, ObstacleField, solidBox } from '../src/world/query';
 import type { ObstacleSource } from '../src/world/query';
+import { ROOM_LIGHTS } from '../src/render/world/city/roomLight';
 import { growSettlement } from '../src/world/settlements/grown';
 import { composeHouse } from '../src/world/settlements/grown/compose';
 import { meshHouse } from '../src/world/settlements/grown/composeMesh';
@@ -52,7 +53,7 @@ function anyHouse(type: HouseType, n: number): House {
 }
 
 describe('the pack of longhouses', () => {
-  it('is whole, on the kit of the north, and nothing chooses it yet', () => {
+  it('is whole, on the kit of the north, and only a people’s own word chooses it', () => {
     expect(validatePack(pack, kit)).toEqual([]);
     expect(pack.kit).toBe('medieval-north');
     expect(TYPES.sort()).toEqual(Object.keys(PACKS['medieval-north']!.houses).sort());
@@ -306,8 +307,85 @@ describe('the inn', () => {
       const [entry, bar] = [spot('entry'), spot('bar')];
       const near = bar[0] + 1.2 * Math.sign(entry[0] - bar[0]);
       const tall = { ...SPEC, height: 3.2, radius: 0.775 };
-      const got = walk(h, b, tall, [entry[0], h.halfWidth + 5], [entry[0], 0], [near, 0]);
+      // Between the hearth and the posts before the tables, to the bar, and round the fire.
+      const fire = b.interior!.solids.find((s) => s.what === 'hearth')!;
+      const post = b.interior!.solids.find((s) => s.what === 'post' && s.z > 0)!;
+      const way = (fire.z + fire.halfZ + post.z - post.halfZ) / 2;
+      const far = fire.x - Math.sign(bar[0] - fire.x) * (fire.halfX + 0.9);
+      const door = [entry[0], h.halfWidth + 5];
+      const back = 2 * fire.z - way;
+      const round = [
+        [entry[0], way],
+        [near, way],
+        [near, 0],
+        [near, back],
+        [far, back],
+        [far, way],
+        [near, way],
+      ];
+      const got = walk(h, b, tall, door, ...round);
       expect(got.short, `inn ${n}: ${got.met}`).toBeLessThan(0.15);
+    }
+  });
+});
+
+describe('the rooms of a longhouse', () => {
+  const rooms = (['inn', 'guildhall'] as const).flatMap((type) =>
+    [0, 1, 2, 3, 4, 5, 6, 7].map((n) => ({ type, n, h: sampleHouse(pack, type, n) })),
+  );
+
+  it('are of boards, with no lime, no leaded pane and no fireplace', () => {
+    for (const { type, n, h } of rooms) {
+      const { faces, boxes, unglazed } = compose(h).interior!;
+      const why = `${type} ${n}`;
+      expect([...faces, ...boxes].filter((f) => f.slot === 'plaster').length, why).toBe(0);
+      expect(unglazed, why).toBe(true);
+      expect(
+        boxes.some((x) => /mantel|breast|jamb|fireback/.test(x.what)),
+        why,
+      ).toBe(false);
+      expect(
+        boxes.some((x) => x.what === 'window bar'),
+        why,
+      ).toBe(true);
+    }
+  });
+
+  it('have a long hearth in the floor, with fire, light and smoke at the same place', () => {
+    for (const { type, n, h } of rooms) {
+      const b = compose(h);
+      const why = `${type} ${n}`;
+      const { fire, lights, solids, boxes, rooms: at } = b.interior!;
+      const hearth = solids.find((s) => s.what === 'hearth')!;
+      expect(hearth.halfX, why).toBeGreaterThan(1.5);
+      expect(hearth.halfX, why).toBeGreaterThan(2 * hearth.halfZ);
+      // In the middle of the floor, a way round it.
+      const { min, max } = at[0]!;
+      expect(Math.abs(hearth.z - (min[2] + max[2]) / 2), why).toBeLessThan(0.01);
+      expect(hearth.x - hearth.halfX - min[0], why).toBeGreaterThan(1.55);
+      expect(max[0] - hearth.x - hearth.halfX, why).toBeGreaterThan(1.55);
+      const over = (p: readonly number[], slack: number) =>
+        Math.abs(p[0]! - hearth.x) < hearth.halfX + slack &&
+        Math.abs(p[2]! - hearth.z) < hearth.halfZ + slack;
+      expect(over(fire!.at, 0), why).toBe(true);
+      expect(((fire!.count - 1) * fire!.apart) / 2, why).toBeLessThan(hearth.halfX);
+      // Each fire over embers of its own.
+      expect(boxes.filter((x) => x.what === 'ember').length, why).toBe(fire!.count);
+      const glow = lights.filter((l) => l.kind === 'hearth');
+      expect(glow.length, why).toBe(2);
+      for (const l of glow) expect(over(l.at, 0.2), why).toBe(true);
+      expect(b.smokes.length, why).toBe(2);
+      for (const s of b.smokes) expect(over(s, 0.4), why).toBe(true);
+    }
+  });
+
+  it('light no more than the shader takes, and none in the north has such a fire', () => {
+    for (const { type, n, h } of rooms) {
+      const { lights } = compose(h).interior!;
+      expect(lights.length, `${type} ${n}`).toBeLessThanOrEqual(ROOM_LIGHTS);
+      const north = PACKS['medieval-north']!;
+      const other = composeHouse(sampleHouse(north, type, n), north, kit, RockKind.Granite);
+      expect([other.interior!.fire, other.interior!.unglazed]).toEqual([undefined, undefined]);
     }
   });
 });

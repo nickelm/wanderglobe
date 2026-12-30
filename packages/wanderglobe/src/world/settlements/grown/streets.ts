@@ -11,7 +11,7 @@ import { Land } from './net';
 import type { Way, WayKind } from './net';
 import type { PathRule } from './paths';
 import { bedMiss, cartWay, leastWay, ROAD_SHIFT, wander, worn } from './paths';
-import { plotRule, TOWNLY } from './town';
+import { farmsteads, plotRule, TOWNLY } from './town';
 import type { Town } from './town';
 import type { WebRule } from './stylePack';
 import type { StreetRole } from './types';
@@ -647,7 +647,7 @@ function waterways(t: Town): void {
   const { x, y, kind } = t.site;
   const shore = g.shore(x, y);
   const boats = kind === 'harbor' || kind === 'cove';
-  if (shore >= 400 || t.peak < 60) return;
+  if (shore >= 400 || (t.peak < 60 && !farmsteads(t))) return;
   const reach = boats ? 260 : Math.min(200, 0.8 * g.radius);
   if (shore > reach) return;
   const stop = boats ? 15 : 11;

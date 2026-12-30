@@ -814,7 +814,7 @@ export function composeFeatures(d: Draft, w: Walls, roofs: Roofs): Features {
   leanTo(d);
   dormers(d, roofs);
   chimneys(d, f);
-  vents(d, f);
+  vents(d, f, w.door);
   rakingPosts(d, w);
   const gate = d.shape.roof.rule.terrace && standing(d) ? composeTerraces(d, w, f) : null;
   if (gate) f.gate = gate;

@@ -128,6 +128,11 @@ export interface SettlementList {
   culture?: Int16Array;
   /** `Style` of that culture, `NO_STYLE` where the engine's rule decides. */
   style?: Uint8Array;
+  /**
+   * The style pack of each given culture that names one (`GivenCulture.pack`), by `culture`; null
+   * where the region decides, and absent where none names any.
+   */
+  packs?: readonly (string | null)[];
 }
 
 export const SETTLEMENT_PORT = 1;
@@ -204,6 +209,7 @@ export function settlementSlice(s: SettlementList, count: number): SettlementLis
     ...(s.given ? { given: s.given.subarray(0, count) } : {}),
     ...(s.culture ? { culture: s.culture.subarray(0, count) } : {}),
     ...(s.style ? { style: s.style.subarray(0, count) } : {}),
+    ...(s.packs ? { packs: s.packs } : {}),
   };
 }
 

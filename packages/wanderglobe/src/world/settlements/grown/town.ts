@@ -11,7 +11,7 @@ import type { Poly } from '../geom';
 import type { SettlementInput } from '../types';
 import type { StreetNet, Way } from './net';
 import type { FoundingSite, SiteGround } from './site';
-import type { PlotRule, StylePack } from './stylePack';
+import type { FarmsteadRule, PlotRule, StylePack } from './stylePack';
 import type { HouseType, Plot, QuarterKind } from './types';
 
 /** A lot while the plan grows: a stretch of a street's side and the land behind it. */
@@ -73,6 +73,8 @@ export interface Town {
   axis: number;
   /** Where its harbor lies (WP-2.201); null inland, and where no shore is in reach. */
   harbor: HarborPlace | null;
+  /** No room for farmsteads here: it takes up the rule's `close` lots (`growSettlement`). */
+  tight: boolean;
   /** The lots with a house of a neighboring region's pack (`guests.ts`); null away from a border. */
   guests: { pack: StylePack; lots: ReadonlySet<Lot> } | null;
   rng: { lanes: Rng; lots: Rng; square: Rng; houses: Rng; marks: Rng; names: Rng };
@@ -81,6 +83,7 @@ export interface Town {
 /** The pack's lots for a quarter: a village's may differ from a town's. */
 export function plotRule(t: Town, kind: QuarterKind): PlotRule {
   const { plots, loose } = t.pack.layout;
+  if (t.tight && kind !== 'harbor') return t.pack.layout.farmsteads!.close;
   return (t.peak < TOWNLY && loose?.plots?.[kind]) || plots[kind];
 }
 
@@ -93,6 +96,10 @@ export function mixRule(
   const { mix, loose } = pack.layout;
   return (t.peak < TOWNLY && loose?.mix?.[kind]) || mix[kind];
 }
+
+/** The rule of a village or hamlet of loose farmsteads, in a pack that has them. */
+export const farmsteads = (t: Town): FarmsteadRule | null =>
+  (t.peak < TOWNLY && t.pack.layout.farmsteads) || null;
 
 /** Whether houses stand wall to wall and fill their lots: in the towns of such a pack. */
 export const isSolid = (t: Town): boolean => t.pack.layout.solid === true && t.peak >= TOWNLY;

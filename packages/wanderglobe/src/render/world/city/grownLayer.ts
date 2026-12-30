@@ -1225,13 +1225,31 @@ const NOTHING = {
 
 const smokeless = new Vec3d();
 
-/** Where the fire of a room's hearth burns: on the logs, behind and under the light it throws. */
+/**
+ * Where the fire of a room's hearth burns: on the logs, behind and under the light it throws, or
+ * where the room says that its long hearth lies.
+ */
 function fireOf(
   room: LitRoom,
   house: House,
   frame: SettlementFrame,
   eye: Readonly<Vec3d>,
 ): FirePlace | null {
+  if (room.fire) {
+    const { at: spot, along: dir, count, apart } = room.fire;
+    const place = placeIn(house, frame, eye);
+    const o = place(...spot);
+    const unit = (p: V3) => new Vector3(p[0] - o[0], p[1] - o[1], p[2] - o[2]).normalize();
+    const [x, y, z] = spot;
+    return {
+      at: new Vec3d(o[0] + eye.x, o[1] + eye.y, o[2] + eye.z),
+      // `along` × `out` points up here too.
+      along: unit(place(x + dir[0], y, z + dir[2])),
+      out: unit(place(x + dir[2], y, z - dir[0])),
+      count,
+      apart,
+    };
+  }
   const light = room.lights.find((l) => l.kind === 'hearth');
   const box = room.rooms[0];
   if (!light || !box) return null;

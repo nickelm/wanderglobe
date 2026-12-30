@@ -10,6 +10,7 @@ import { partSolids, ramp, steps, type Features } from './composeFeatures';
 import { free, standing, type MainDoor, type WallPiece, type Walls } from './composeWalls';
 import { FAR, NEAR, type V3 } from './composeTypes';
 import type { Mass, Side } from './grammarMasses';
+import { smokePlaces } from './interiorHall';
 import { cross, quatOfAxes } from './warp';
 
 /** The gable ends of a mass, the low one first. */
@@ -103,7 +104,7 @@ function farEntry(d: Draft, run: Run, s: number, info: { size: readonly number[]
 }
 
 /** Openings in the ridge where the smoke of the hearths goes out, over the middle of the house. */
-export function vents(d: Draft, f: Features): void {
+export function vents(d: Draft, f: Features, door: MainDoor | null = null): void {
   const { main } = d.shape;
   if (!d.rule.vents || !standing(d) || main.pitch < 0.05) return;
   const r = d.rng.fork('vents');
@@ -116,9 +117,11 @@ export function vents(d: Draft, f: Features): void {
   // A small house has a small one.
   const size = Math.max(0.7, Math.min(1.15, half / 3.2));
   const lit = d.house.state !== 'abandoned';
+  // Over a room's hearth, where one sees both.
+  const over = door ? smokePlaces(d, door.anchor.at[0], n) : null;
   for (let i = 0; i < n; i++) {
     const share = n === 1 ? 0.5 + r.range(-0.08, 0.08) : (i + 1) / (n + 1) + r.range(-0.04, 0.04);
-    const a = a0 + (a1 - a0) * share;
+    const a = over?.[i] ?? a0 + (a1 - a0) * share;
     const y = main.top + 0.16;
     const at: V3 = main.ridge === 'x' ? [a, y, mid] : [mid, y, a];
     const k = d.put('smoke-hood', at, turned, [size, size, size], r);
