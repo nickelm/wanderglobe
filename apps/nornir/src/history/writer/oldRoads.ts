@@ -30,7 +30,10 @@ export interface OldRoad {
 /** The site's key of a mark (`sitesOf`). */
 export const markKey = (id: number): string => `mark-${id}`;
 
-/** Every stretch of the record's old roads; where a road of today runs there is none. */
+/**
+ * Every stretch of the record's old roads; where a road of today runs there is none. The best kept
+ * come first: where two run together, the engine lays the one that comes before (`findOldWays`).
+ */
 export function oldRoadsOf(record: HistoryRecord, marks: readonly Mark[]): OldRoad[] {
   const ruins = marks
     .filter((m) => m.edit.call === 'addRuin')
@@ -65,7 +68,7 @@ export function oldRoadsOf(record: HistoryRecord, marks: readonly Mark[]): OldRo
         });
       }
   }
-  return out;
+  return out.sort((a, b) => LEFT[b.state].road - LEFT[a.state].road);
 }
 
 export const OLD_ROAD_TUNING = {

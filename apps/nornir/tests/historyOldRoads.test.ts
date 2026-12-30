@@ -57,6 +57,10 @@ describe('the old roads of a history', () => {
     expect(ends.length).toBeGreaterThan(20);
     for (const e of ends) expect(keys.has(e)).toBe(true);
     expect(new Set(roads.map((r) => `${r.id}/${r.part}`)).size).toBe(roads.length);
+    // The best kept first: a stretch that two share is laid as the first one's.
+    const order = ['standing', 'weathered', 'broken', 'overgrown', 'buried'];
+    const at = roads.map((r) => order.indexOf(r.state));
+    expect(at).toEqual([...at].sort((a, b) => a - b));
   });
 
   it('are left the same each time, and another way in another piece', () => {

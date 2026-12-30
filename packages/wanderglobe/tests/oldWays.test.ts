@@ -75,10 +75,30 @@ describe('the pieces of an old way', () => {
       expect(ends(p)[0].distanceTo(ends(p)[1]) * R).toBeLessThan(OLD_WAYS.piece * 1.8);
   });
 
-  it('are the same whatever other ways there are, but for their numbers', () => {
-    const alone = oldWayPieces([ways[1]!], land, graph, R);
-    const among = pieces.filter((p) => p.way === 1);
-    expect(alone.map((p) => p.task.anchors)).toEqual(among.map((p) => p.task.anchors));
+  it('are one where two ways run together, with an anchor where they part', () => {
+    // Both begin at one place and go the same way for a while.
+    const fork: OldWay[] = [
+      { from: at(20, 0), to: at(20, 6), ends: ['ruin', null] },
+      { from: at(20, 0), to: at(22, 6), ends: ['ruin', null] },
+    ];
+    const both = oldWayPieces(fork, land, graph, R);
+    const key = (d: Vec3d) => [d.x, d.y, d.z].join();
+    const [first, second] = [0, 1].map((w) => both.filter((p) => p.way === w));
+    expect(second!.length).toBeGreaterThan(0);
+    // The second leaves the first at one of the first's anchors, and no two pieces are the same.
+    const start = ends(second![0]!)[0];
+    expect(first!.flatMap((p) => ends(p).map(key))).toContain(key(start));
+    expect(start.distanceTo(new Vec3d(...at(20, 0))) * R).toBeGreaterThan(4 * KM);
+    expect(second!.flatMap((p) => p.ends).filter((e) => e !== null)).toEqual([]);
+    const all = both.map((p) => ends(p).map(key).sort().join('|'));
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  it('are one road for a way there and a way back', () => {
+    const back: OldWay = { from: ways[1]!.to, to: ways[1]!.from, ends: [null, null] };
+    expect(oldWayPieces([ways[1]!, back], land, graph, R)).toHaveLength(
+      pieces.filter((p) => p.way === 1).length,
+    );
   });
 
   it('come in short steps too', () => {

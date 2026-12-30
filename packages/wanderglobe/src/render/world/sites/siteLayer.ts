@@ -115,7 +115,7 @@ export class SiteLayer {
 
   /**
    * Lays a site before all others, however far it is, and says what became of it, as `answer` does;
-   * null where the host has no such site or its world went.
+   * null where the host has no such site, its world went or the layer is switched off.
    */
   want(key: string): Promise<LaidSite | string | null> {
     const h = this.held.find((x) => x.site.key === key);
@@ -124,6 +124,13 @@ export class SiteLayer {
     return new Promise((done) => {
       this.wanted.set(h, [...(this.wanted.get(h) ?? []), done]);
     });
+  }
+
+  /** Nobody waits for a site any longer: it stands nowhere, as far as they know. */
+  private leaveWanted(): void {
+    const waited = [...this.wanted.values()].flat();
+    this.wanted.clear();
+    for (const done of waited) done(null);
   }
 
   /** What became of a site: laid, refused with the host's reason, or null while the eye was never near. */
@@ -142,6 +149,7 @@ export class SiteLayer {
     const world = this.terrain.currentWorld;
     this.group.visible = false;
     this.stats.drawn = this.stats.triangles = 0;
+    if (!this.enabled) this.leaveWanted();
     if (!this.enabled || !world || world !== this.world || this.held.length === 0) return;
     const R = world.radius;
     const radial = eye.clone().normalize();
@@ -303,9 +311,7 @@ export class SiteLayer {
     this.near = [];
     this.items = [];
     this.job = null;
-    const waited = [...this.wanted.values()].flat();
-    this.wanted.clear();
-    for (const done of waited) done(null);
+    this.leaveWanted();
     Object.assign(this.stats, {
       sites: 0,
       laid: 0,

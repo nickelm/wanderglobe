@@ -6,6 +6,8 @@
  * (`OpenedWorld.oldWays`). They are no link of the graph: nobody plans a journey by them, the map does
  * not show them, and no stored record holds them.
  *
+ * Ways that run together are one until they part: a later way keeps to an earlier one where that costs
+ * it little, the stretch they share is the earlier one's, and both have an anchor where they meet.
  * Every piece depends on its anchors and the ground alone, so an old way is the same wherever the
  * player came from. An end at a settlement of today is its edge. An end at something the host puts
  * on the ground itself, such as a ruin, is named, and the host says where that came to stand when
@@ -59,6 +61,8 @@ export const OLD_WAYS = {
   slope: 12,
   river: 3,
   town: 20,
+  /** What a meter costs a way on the line of one before it, as a share of the open land's. */
+  shared: 0.6,
   /** The discharge from which a cell is a river's (m³/s): narrower water is a ford (`BRIDGE_MIN_DISCHARGE`). */
   wide: 40,
   /** An end this near to a settlement's middle is that settlement (m). */
@@ -182,13 +186,16 @@ export function* findOldWays(
     }
     return best;
   };
+  /** The cells of the ways found so far: the next one is drawn to them. */
+  const used = new Set<number>();
+  const wayCost = (c: number): number => cost(c) * (used.has(c) ? T.shared : 1);
   /** The cheapest cells from `a` to `b`; null where water parts them. */
   const search = function* (a: number, b: number): Generator<void, number[] | null> {
     const g = new Map<number, number>([[a, 0]]);
     const from = new Map<number, number>();
     const closed = new Set<number>();
     const heap = new MinHeap();
-    heap.push(gap(a, b), a);
+    heap.push(T.shared * gap(a, b), a);
     // Not all of a continent for a way that lakes or the sea have cut off.
     const far = 2.5 * gap(a, b) + 20 * KM;
     while (heap.size > 0) {
@@ -203,20 +210,23 @@ export function* findOldWays(
       }
       for (const n of cells.around(c)) {
         if (closed.has(n)) continue;
-        const w = n === b ? 1 : cost(n);
+        const w = n === b ? 1 : wayCost(n);
         if (w === Infinity || gap(a, n) + gap(n, b) > far) continue;
-        const own = c === a ? 1 : cost(c);
+        const own = c === a ? 1 : wayCost(c);
         const v = g.get(c)! + gap(c, n) * 0.5 * (w + own);
         if (v >= (g.get(n) ?? Infinity)) continue;
         g.set(n, v);
         from.set(n, c);
-        heap.push(v + gap(n, b), n);
+        heap.push(v + T.shared * gap(n, b), n);
       }
     }
     return null;
   };
 
-  const out: OldWayPiece[] = [];
+  // Every way's cells, and which way each step between two of them belongs to: the first that takes it.
+  const found: { w: number; town: number[]; path: number[] }[] = [];
+  const owner = new Map<number, number>();
+  const step = (a: number, b: number): number => Math.min(a, b) * (6 * N * N) + Math.max(a, b);
   for (const [w, way] of ways.entries()) {
     yield;
     const ends = [new Vec3d(...way.from), new Vec3d(...way.to)] as const;
@@ -229,59 +239,99 @@ export function* findOldWays(
     if (first === last) continue;
     const path = yield* search(first!, last!);
     if (!path) continue;
+    found.push({ w, town, path });
+    for (const c of path) used.add(c);
+    for (let i = 1; i < path.length; i++) {
+      const e = step(path[i - 1]!, path[i]!);
+      if (!owner.has(e)) owner.set(e, w);
+    }
+  }
+  /** The stretches of its path that are a way's own, as the first and the last index of each. */
+  const runsOf = ({ w, path }: (typeof found)[0]): [number, number][] => {
+    const runs: [number, number][] = [];
+    for (let i = 1; i < path.length; i++) {
+      if (owner.get(step(path[i - 1]!, path[i]!)) !== w) continue;
+      const last = runs.at(-1);
+      if (last?.[1] === i - 1) last[1] = i;
+      else runs.push([i - 1, i]);
+    }
+    return runs;
+  };
+  // Where a way joins another one or leaves it, both have an anchor.
+  const meets = new Set<number>();
+  for (const f of found)
+    for (const [a, b] of runsOf(f)) {
+      if (a > 0) meets.add(f.path[a]!);
+      if (b < f.path.length - 1) meets.add(f.path[b]!);
+    }
+
+  const out: OldWayPiece[] = [];
+  for (const f of found) {
+    yield;
+    const { w, town, path } = f;
     const s = [0];
     for (let i = 1; i < path.length; i++) s.push(s[i - 1]! + gap(path[i - 1]!, path[i]!));
-    const total = s.at(-1)!;
-    // The anchors: as many even pieces as fit, each cut moved to the best cell near it.
-    const n = Math.max(1, Math.round(total / T.piece));
-    const at = [0];
-    for (let k = 1; k < n; k++) {
-      const want = (k * total) / n;
-      let best = -1;
-      let least = Infinity;
-      for (let i = at.at(-1)! + 1; i < path.length - 1; i++) {
-        const off = Math.abs(s[i]! - want);
-        if (off > T.pick) continue;
-        const v = cost(path[i]!) + off / T.pick;
-        if (v < least) [best, least] = [i, v];
+    /** Cuts from index `a` to `b` in as many even pieces as fit, each cut moved to the best cell near it. */
+    const cuts = (a: number, b: number): number[] => {
+      const long = s[b]! - s[a]!;
+      const n = Math.max(1, Math.round(long / T.piece));
+      const at = [a];
+      for (let k = 1; k < n; k++) {
+        const want = s[a]! + (k * long) / n;
+        let best = -1;
+        let least = Infinity;
+        for (let i = at.at(-1)! + 1; i < b; i++) {
+          const off = Math.abs(s[i]! - want);
+          if (off > T.pick) continue;
+          const v = cost(path[i]!) + off / T.pick;
+          if (v < least) [best, least] = [i, v];
+        }
+        if (best > 0) at.push(best);
       }
-      if (best > 0) at.push(best);
-    }
-    at.push(path.length - 1);
-    const anchors = at.map((i) => cells.center(path[i]!));
-    for (const e of [0, 1]) {
-      const i = town[e]!;
-      if (i < 0) continue;
-      const k = e === 0 ? 0 : anchors.length - 1;
-      const next = anchors[e === 0 ? 1 : k - 1]!;
-      const { at: middle } = towns[i]!;
-      const long = middle.distanceTo(next) * radius;
-      const share = Math.min(0.45, edgeToward(graph, i, next, radius) / long);
-      anchors[k] = middle
+      return [...at, b];
+    };
+    /** Where the way is at index `i`: an end at a settlement is the settlement's edge toward `next`. */
+    const anchor = (i: number, next: number): Readonly<Vec3d> => {
+      const own = i === 0 ? town[0]! : i === path.length - 1 ? town[1]! : -1;
+      if (own < 0) return cells.center(path[i]!);
+      const { at: middle } = towns[own]!;
+      const to = cells.center(path[next]!);
+      const long = middle.distanceTo(to) * radius;
+      const share = Math.min(0.45, edgeToward(graph, own, to, radius) / long);
+      return middle
         .clone()
         .scale(1 - share)
-        .addScaled(next, share)
+        .addScaled(to, share)
         .normalize();
-    }
-    for (let k = 1; k < anchors.length; k++) {
-      const [a, b] = [anchors[k - 1]!, anchors[k]!];
-      const id = out.length;
-      out.push({
-        task: {
-          id,
-          network: NETWORK.Old,
-          line: id,
-          anchors: Float64Array.of(a.x, a.y, a.z, b.x, b.y, b.z),
-          cls: 'track',
-          fallback: [],
-        },
-        way: w,
-        piece: k - 1,
-        ends: [
-          k === 1 && town[0]! < 0 ? way.ends[0] : null,
-          k === anchors.length - 1 && town[1]! < 0 ? way.ends[1] : null,
-        ],
-      });
+    };
+    const { ends } = ways[w]!;
+    let piece = 0;
+    for (const [from, to] of runsOf(f)) {
+      const stops = [from];
+      for (let i = from + 1; i < to; i++) if (meets.has(path[i]!)) stops.push(i);
+      stops.push(to);
+      const at = stops.slice(1).flatMap((b, k) => cuts(stops[k]!, b).slice(k === 0 ? 0 : 1));
+      for (let k = 1; k < at.length; k++) {
+        const [i, j] = [at[k - 1]!, at[k]!];
+        const [a, b] = [anchor(i, j), anchor(j, i)];
+        const id = out.length;
+        out.push({
+          task: {
+            id,
+            network: NETWORK.Old,
+            line: id,
+            anchors: Float64Array.of(a.x, a.y, a.z, b.x, b.y, b.z),
+            cls: 'track',
+            fallback: [],
+          },
+          way: w,
+          piece: piece++,
+          ends: [
+            i === 0 && town[0]! < 0 ? ends[0] : null,
+            j === path.length - 1 && town[1]! < 0 ? ends[1] : null,
+          ],
+        });
+      }
     }
   }
   return out;
