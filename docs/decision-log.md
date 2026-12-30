@@ -8936,3 +8936,15 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 ### D-1468 · 2026-12-30 · holds · Every people with Norse roots builds longhouses
 
 **Decision** (on D-1469 and Niklas's sign-off of the longhouse villages). The history names the pack `norse-longhouses` for each culture on a Norse base, wherever it lives and whatever its race. A people of the open land with Norse roots is recorded as building "longhouses under turf", where a draw by its homeland's climate chose among seven kinds before, so that the chronicle and the village agree. Peoples with a way of their own, such as the dvärgar's halls in the rock, keep their words, and their villages above ground are longhouses. `HISTORY_VERSION` is 13: worlds are built anew, with the same towns, roads and names.
+
+### D-1475 · 2026-12-30 · holds · Scholarship is a skill, and knowledge belongs to the hero
+
+**Decision** (Niklas, 2026-12-30: "I approve your recommendations"; "Knowledge belongs to the hero, yes"; P-082). Any class of any realm can learn scholarship: to dig, to date, to read old scripts and to follow a cause to its source. What a hero has found out is theirs, as a language is (D-1420), and passes to another only in a book they write. Finds give experience as kills do, enough to reach level 50 by exploring alone. This settles, for the past, the design document's open question about knowledge after a jump.
+
+### D-1476 · 2026-12-30 · holds · The past is a timeline the hero fills in
+
+**Decision** (Niklas, 2026-12-30: "an in-game timeline of different civilizations and entities and towns that you can uncover to fill in the blanks. Make it immersive and interesting in its own right"; P-082, section 4). The hero's journal is a scroll of three thousand years with a band for each civilization, nearly blank at first. Unknown things show as gaps with open questions, never as a list of what is missing. Sources differ in voice and in how much they know, and none of them contradicts the record.
+
+### D-1477 · 2026-12-30 · holds · A richer history comes before the finds
+
+**Decision** (on Niklas's "Let's make the history rich", 2026-12-30). Of seed 1983's 4,896 settlements 3,081 have two events or fewer in some 2,100 years, so a timeline of them would stay empty however much a player digs. WP-3.17 gives towns lives, sends things traveling and lengthens the trails of causes. It is built together with WP-3.13's burned towns: both change every history, and the worlds then change once.
