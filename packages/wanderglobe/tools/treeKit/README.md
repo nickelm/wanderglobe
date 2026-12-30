@@ -31,7 +31,7 @@ The engine's half is `src/render/common/models/treeKit.ts` (the reader), `src/wo
 
 | Form            | Drawn       | Triangles, at most | Wood           | Cards                                  |
 | --------------- | ----------- | ------------------ | -------------- | -------------------------------------- |
-| near, `_lod0`   | to 40 m     | 1,500              | body, branches | about 1.8 m wide                       |
+| near, `_lod0`   | to 40 m     | 1,500              | body, branches | about 1.9 m wide                       |
 | middle, `_lod1` | 40 to 200 m | 420                | body           | one for 2.5 of the near, to 3.5 m wide |
 
 ## Another kind, another age

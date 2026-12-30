@@ -3739,6 +3739,42 @@ Accepted 2026-12-30 (D-1450, P-078: `packages/wanderglobe/docs/proposals/P-078-t
 
 **WP-2.248a, one oak.** Begun beside the forest floor. One grown oak from the script, near and middle form, drawn by the engine beside today's oak in the same light at 5, 20, 40 and 150 m, with its triangles and overdraw counted. Nothing changes in the world yet. _Done when_ Niklas likes it from pictures.
 
+**Handover** (2026-12-30, `local/oak`, from 12049fba; world track; no new decision ids; no change to the generator, the contract or any default path of the renderer). **Built.**
+
+- **The grower** (`tools/treeKit/`, its README). A habit as data and a seed give a skeleton of bole, leader, crooked limbs and leaf masses. Blender joins the wood into one smooth body and thins it; the crown is cards on the masses. `build.py` writes `assets/kits/trees.glb` (122 KB, one oak: 13.5 m tall, 19.3 m across, 0.8 m of trunk radius at the waist).
+- **The engine's half.** `treeKit.ts` reads the file, `leafKit.ts` paints the leaf atlas at load, `grownTree.ts` draws wood and leaves in one material with the forest's bark, leaf clusters, low sun, seasons and snow. A card turns toward the eye as it comes edge-on. Leaves are cut by MSAA's coverage, and the atlas's levels keep their cover. Shadows are cut out too. The crown sways, which today's trees do not.
+- **Three small changes to shared code**, meant to leave today's pictures as they are: `barkTone` calls a new `barkToneOn`, the shadow pass takes a material's `maskShadowNode`, and `kitGlb.ts` exports `readAccessor`. The pictures before and after were not compared.
+- **The tool.** `tools/grownOak.preview.ts` draws the two oaks from the same eye on a plain (`SHOTS=all`; `COUNT=1`, `TIMES=n`).
+
+**Numbers**, 640 × 448 on lavapipe; "today" is today's oak:
+
+| Measure                                              | Grown oak                               | Today          |
+| ---------------------------------------------------- | --------------------------------------- | -------------- |
+| Triangles                                            | near 1,482, middle 404                  | 390            |
+| Draw calls for one kind in view                      | 2 (a form each)                         | 1              |
+| Texture memory of its own                            | 5.6 MB (the leaf atlas)                 | none           |
+| Layers a covered pixel, one tree at 20 m: drawn, run | 6.5, 2.6                                | 3.4, 2.3       |
+| The same beneath the crown                           | 5.7, 2.2                                | 3.0, 2.1       |
+| The same in a stand of 60 from its edge              | 21.7, 2.6 near to far (7.1 far to near) | 8.2, 2.1 (4.9) |
+| Triangles in that stand; from inside it              | 37,200; 60,900                          | 23,400         |
+
+_Drawn_ counts every fragment; _run_ counts those whose shader runs, cut leaves among them. They are counted on the CPU at one sample a pixel. The stand's trees took about twice as long as today's on lavapipe, between 1.3 and 2.4 times over five runs on a shared machine. **What this does not prove:** the 1 ms gate on the G14. Lavapipe is a renderer on the CPU, whose costs are shared out otherwise than a GPU's; the counts leave out MSAA's edges, and the stand is one kind on bare ground.
+
+**Tests.** `tests/treeKit.test.ts`: the budgets, one body with every branch's foot in it, every spray in a mass or on the wood, near and middle outlines that overlap by at least 90% (93% measured, a card taken as a round), the file's hash, the atlas's cover from level to level. With `TREE_KIT_PYTHON` it runs the script and compares the bytes.
+
+**Not verified.** Any real GPU or browser; motion (the leaves' edges, the cards' turning and the wind were seen in still frames only); snow; the change from near to middle form in a walk: the outline agrees, but the leaf clusters inside it change place and shade.
+
+**What is weak.** From right beneath, the bole under the fork shows large soft-edged dark shapes and little bark, because few triangles carry the light there. Some thin branches are visibly three-sided. A few cards stand out as single tufts at the top of the middle form. In a stand the one shape repeats, mostly in its fork.
+
+**Open questions.**
+
+1. _Cards everywhere, or at the rim over soft masses?_ Cards everywhere is built; the hybrid was not. Recommendation: stay with cards, since the shader runs little more often per pixel than today when trees draw near to far. Measure on the G14 first in WP-2.248b, with the tiles sorted near to far, and build the hybrid for the middle form only if the gate fails.
+2. _How do impostors come from the new shapes?_ Recommendation: bake them on the GPU at load from the middle form with the cards at rest, into the frames of today's impostors. Today's baker runs on the CPU and knows no cut-out leaves.
+3. _What do the other kinds need?_ Birch: rising limbs and a hanging rule for twigs. Fir and pine: a grower of whorls, flat fans of cards and a needle tile. Recommendation: the oak's other three ages first, since they are data alone, then birch, then the conifers.
+4. _Near form to middle form._ Recommendation: dither over 36 to 44 m, as mesh trees dither into impostors.
+5. _Where is the leaf atlas painted?_ It takes about 1.1 s on this machine, on the calling thread. Recommendation: move it into the forest kit's worker in WP-2.248b.
+6. _Wind for grown trees beside still ones._ Recommendation: keep the sway off in mixed stands until all kinds have it.
+
 **WP-2.248b, trees of many shapes.** After the forest floor and the oak's approval. Oak, birch, fir and pine in four shapes each (young, grown, broad, old), about 1,500 triangles within 40 m, today's budget to 200 m, impostors from the new shapes, mixed ages in a stand and low, wide crowns at a wood's edge. Trees stand where they stand today. _Done when_ a dense forest costs at most 1 ms more on the G14, measured before the second kind is made; the kit stays under 5 MB; the collision records take the new radii; the change from near to middle form does not show in a walk.
 
 **WP-2.249, near the eye and landmark trees.** Roots that grip the slope, broken limbs, ivy and moss on the wet side, the remaining kinds, and rare great trees at places a traveler remembers.
