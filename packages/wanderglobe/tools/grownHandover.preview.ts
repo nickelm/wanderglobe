@@ -6,7 +6,10 @@
  *   npx vitest run --config vitest.tools.config.ts tools/grownHandover.preview.ts
  *   env: TREES (treeKitFile.ts; grown), IDS=oak-grown,…, LIGHTS=noon,low,against,fall,snow,
  *        ANGLES=n (the tree turned, 3), AT=near,far, OUT (tools/out/handover), ATLAS=1 (the baked
- *        frames as PNGs), SHEET=0
+ *        frames as PNGs), WOOD=leafy,fir (instead, how many layers of trees a pixel inside a dense
+ *        wood is drawn, with grown trees and with today's: grownOakCount.ts), WALK=1 (instead, a walk
+ *        toward five trees over each border, a frame a step: how much a step changes the picture,
+ *        beside the same walk with one form throughout)
  *
  * A pair's `cover` is the pixels that the tree changes over the empty plain, second form over first;
  * `luma` and `rgb` the mean over the pixels that either form changes, with the sky that shows through,
@@ -19,13 +22,17 @@ import type { InstancedBufferGeometry, Mesh, Object3D } from 'three/webgpu';
 import { float } from 'three/tsl';
 import type { Vec3d } from '../src/core/vec3d';
 import { WARMEST_PHASE } from '../src/render/common/seasons';
+import { hash01 } from '../src/render/common/kit/cellMesh';
 import { ForestLayer } from '../src/render/world/forest/forestLayer';
+import { grownLeafAtlas } from '../src/render/world/forest/grownTree';
 import type { TerrainRenderer } from '../src/render/world/terrain/terrainRenderer';
-import { INSTANCE_FLOATS, TREE_HEIGHT } from '../src/world/placement/trees';
+import { CROWN_SPACING, INSTANCE_FLOATS, TREE_HEIGHT } from '../src/world/placement/trees';
 import type { TreeKind } from '../src/world/placement/trees';
+import { treeShaper } from '../src/world/placement/treeShapes';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
 import { KitStage, roll } from './grownKit.scene';
+import { crownLayers } from './grownOakCount';
 import { encodePng } from './png';
 import { readTrees } from './treeKitFile';
 
@@ -114,12 +121,147 @@ it('compares the forms at their hand-overs', { timeout: 3_600_000 }, async () =>
     return await head.readRgb();
   };
 
-  const ids = env.IDS?.split(',') ?? [...kit.keys()];
+  for (const wood of env.WOOD?.split(',') ?? []) countWood(wood);
+  if (env.WALK) await walk();
+  const ids = env.WOOD || env.WALK ? [] : (env.IDS?.split(',') ?? [...kit.keys()]);
   const angles = Number(env.ANGLES ?? 3);
   const lights = (env.LIGHTS ?? 'noon,low,against,fall').split(',');
   const tiers = layer.tiers;
   const origin = stage.point(0, 0, roll(0, 0));
   const up = origin.clone().normalize();
+  /** Over 40 m and over 200 m toward a row of trees, with the hand-over and without. */
+  async function walk(): Promise<void> {
+    const [w0, d0] = [tiers.meshRange.value, grown.near.value];
+    const all = env.IDS?.split(',') ?? [...kit.keys()].slice(0, 5);
+    for (const [name, from, to, step] of [
+      ['near', 47, 33, 1],
+      ['far', 236, 164, 4],
+    ] as const) {
+      const lists = new Map<string, number[]>();
+      const own = new Map<string, number[]>();
+      all.forEach((id, i) => {
+        const kind = `tree-${id.slice(0, id.lastIndexOf('-'))}` as TreeKind;
+        const shape = grown.shapes[kind]!.findIndex((s) => s.id === id);
+        const e = stage
+          .point((i - (all.length - 1) / 2) * (name === 'near' ? 7 : 12), 0, roll(0, 0))
+          .sub(origin);
+        const key = `${kind}/whole`;
+        const scale = 15 / TREE_HEIGHT[kind];
+        lists.set(key, [
+          ...(lists.get(key) ?? []),
+          ...[e.x, e.y, e.z, up.x, up.y, up.z, 0, scale, 1 + i, 1, 12, 0, 0],
+        ]);
+        own.set(key, [...(own.get(key) ?? []), shape]);
+      });
+      const tile = inner.build({
+        lists: new Map([...lists].map(([k, l]) => [k, Float32Array.from(l)])),
+        shapes: new Map([...own].map(([k, l]) => [k, Uint8Array.from(l)])),
+        origin: origin.clone(),
+        part: {},
+      });
+      tile.nearest = 0;
+      const frames: Record<string, Uint8Array[]> = { handed: [], one: [] };
+      for (let d = from; d >= to; d -= step)
+        for (const how of ['handed', 'one'] as const) {
+          stage.look([0, -d, 1.7], [0, 0, 7], name === 'near' ? 50 : 17);
+          // One form throughout: the middle one, which both borders have a side of.
+          tiers.meshRange.value = how === 'one' ? 1e4 : w0;
+          grown.near.value = how === 'one' ? 0 : d0;
+          inner.compact(tile, stage.eye, 1, true);
+          grown.gather((tile as unknown as { close: never[] }).close, stage.eye, 1, 1e3);
+          grown.place(stage.eye);
+          tile.impostors.visible = how === 'handed';
+          relative(tile.impostors, origin);
+          frames[how]!.push(await draw());
+        }
+      const change = (list: Uint8Array[]) =>
+        list.slice(1).map((p, k) => {
+          let sum = 0;
+          for (let i = 0; i < p.length; i++) sum += Math.abs(p[i]! - list[k]![i]!);
+          return sum / p.length;
+        });
+      const show = (l: number[]) => l.map((x) => x.toFixed(2)).join(' ');
+      console.log(
+        `walk ${name}, ${from} to ${to} m, change a step (0 to 255): with the hand-over ` +
+          `${show(change(frames.handed!))}; one form ${show(change(frames.one!))}`,
+      );
+      writeFileSync(join(OUT, `walk-${name}.png`), sheet(frames.handed!));
+      for (const m of tile.meshes) m.removeFromParent();
+      tile.impostors.removeFromParent();
+    }
+  }
+
+  /** A dense wood on the crown lattice round an eye at a walker's height, 230 m out. */
+  function countWood(wood: string): void {
+    const shaper = treeShaper(grown.shapes, 7);
+    const mix: [TreeKind, number][] =
+      wood === 'fir'
+        ? [
+            ['tree-fir', 0.7],
+            ['tree-pine', 1],
+          ]
+        : [
+            ['tree-broadleaf', 0.45],
+            ['tree-oak', 0.8],
+            ['tree-birch', 1],
+          ];
+    const lists = new Map<string, number[]>();
+    const own = new Map<string, number[]>();
+    for (let b = -21; b <= 21; b++)
+      for (let a = -21; a <= 21; a++) {
+        const x = (a + 0.25 + 0.5 * hash01(a, b)) * CROWN_SPACING;
+        const y = (b + 0.25 + 0.5 * hash01(b, a + 99)) * CROWN_SPACING;
+        const pick = hash01(a + 7, b - 31);
+        const kind = mix.find(([, to]) => pick < to)![0];
+        const at = stage.point(x, y, roll(x, y));
+        const scale = (17 * (0.85 + 0.25 * hash01(a - 3, b + 5))) / TREE_HEIGHT[kind];
+        const key = `${kind}/whole`;
+        if (!lists.has(key)) lists.set(key, []);
+        if (!own.has(key)) own.set(key, []);
+        own.get(key)!.push(shaper(kind, { ...at, scale, open: 0, lone: false }));
+        const e = at.clone().sub(origin);
+        lists
+          .get(key)!
+          .push(e.x, e.y, e.z, up.x, up.y, up.z, 0, scale, 6.283 * hash01(a, b + 50), 1, 12, 0, 0);
+      }
+    stage.look([5.5, 5.5, 1.7], [60, 40, 4], 45);
+    for (const which of ['today', 'grown'] as const) {
+      const tile = inner.build({
+        lists: new Map([...lists].map(([k, l]) => [k, Float32Array.from(l)])),
+        shapes:
+          which === 'grown'
+            ? new Map([...own].map(([k, l]) => [k, Uint8Array.from(l)]))
+            : undefined,
+        origin: origin.clone(),
+        part: {},
+      });
+      tile.nearest = 0;
+      inner.compact(tile, stage.eye, 1, true);
+      const close = (tile as unknown as { close: never[] }).close;
+      grown.gather(which === 'grown' ? close : [], stage.eye, 1, 200);
+      grown.place(stage.eye);
+      for (const m of tile.meshes) relative(m, origin);
+      const meshes = (which === 'grown' ? (grown.group.children as Mesh[]) : tile.meshes)
+        .filter((m) => m.visible && (m.geometry as InstancedBufferGeometry).instanceCount > 0)
+        .sort((p, q) => p.renderOrder - q.renderOrder);
+      let triangles = 0;
+      for (const m of meshes) {
+        const g = m.geometry as InstancedBufferGeometry;
+        triangles += ((g.index?.count ?? g.getAttribute('position').count) / 3) * g.instanceCount;
+      }
+      const [w, h] = [640, 360];
+      stage.camera.aspect = w / h;
+      stage.camera.updateProjectionMatrix();
+      const c = crownLayers(stage.camera, meshes, grownLeafAtlas, w, h);
+      console.log(
+        `${wood} wood, ${which}: ${meshes.length} draws, ${(triangles / 1e6).toFixed(2)} M triangles; ` +
+          `${((100 * c.covered) / (w * h)).toFixed(0)}% of the frame, per pixel there ` +
+          `${c.drawn.toFixed(1)} layers, ${c.run.toFixed(2)} run, ${c.lit.toFixed(2)} lit`,
+      );
+      for (const m of tile.meshes) m.removeFromParent();
+    }
+    stage.camera.aspect = W / H;
+  }
   const sums = new Map<string, number[]>();
   for (const at of (env.AT ?? 'near,far').split(',')) {
     const d = at === 'near' ? 40 : 200;

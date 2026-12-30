@@ -3,6 +3,66 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-2.248c",
+      "date": "2026-12-30",
+      "name": "grown trees in a leafy wood",
+      "look": "Open the page with ?trees=grown, then again without. Every tree stands where it stood. Walk on and watch the trees 40 m off: no tree should jump as its near form takes over.",
+      "eye": {
+        "lat": 29.086237,
+        "lon": -96.983104,
+        "height": 2.7,
+        "heading": 266.6,
+        "pitch": 2.0
+      },
+      "clock": {
+        "day": 145,
+        "hour": 11
+      },
+      "view": "leafy-noon",
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.248c",
+      "date": "2026-12-30",
+      "name": "grown trees in a conifer wood",
+      "look": "With ?trees=grown: spires of several ages, and low sun between the trunks. Look for trees that are all alike.",
+      "eye": {
+        "lat": 53.693547,
+        "lon": -132.07505,
+        "height": 2.7,
+        "heading": 131.8,
+        "pitch": 2.0
+      },
+      "clock": {
+        "day": 145,
+        "hour": 6.3
+      },
+      "view": "taiga-low",
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.248c",
+      "date": "2026-12-30",
+      "name": "grown trees from afar",
+      "look": "With ?trees=grown, over a leafy forest from 45 m up. The impostors start at 200 m and the canopy follows at 2 km: neither border should show as a line or a change of color.",
+      "eye": {
+        "lat": 29.085951,
+        "lon": -96.982848,
+        "height": 45,
+        "heading": 220.0,
+        "pitch": -1.5
+      },
+      "clock": {
+        "day": 145,
+        "hour": 11
+      },
+      "view": "leafyvista-noon",
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.258",
       "date": "2026-12-30",
       "name": "shade between houses: a street of Paelarthod",

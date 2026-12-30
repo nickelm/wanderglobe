@@ -35,7 +35,11 @@ describe.skipIf(!gpu)('the grown trees’ impostors (GPU)', () => {
     expect(layer.grown).toBeNull();
     const was = (layer as unknown as { atlas: ImpostorAtlas }).atlas;
     const { columns } = was;
-    const old = was.color.mipmaps![0] as unknown as { data: Uint8Array; width: number };
+    // Kept here: three lets the texture's own go once it is on the GPU.
+    const { data: old, width } = was.color.mipmaps![0] as unknown as {
+      data: Uint8Array;
+      width: number;
+    };
     layer.grow(Promise.resolve(readTrees('grown')), head.renderer);
     for (let i = 0; i < 200 && !layer.step(); i++) {
       await gpu!.finish();
@@ -74,9 +78,8 @@ describe.skipIf(!gpu)('the grown trees’ impostors (GPU)', () => {
     for (let y = 0; y < SIDE; y += 7)
       for (let x = 0; x < SIDE; x += 7) {
         const from =
-          ((Math.floor(id / columns) * SIDE + y) * old.width + (id % columns) * SIDE + x) * 4;
-        for (let c = 0; c < 4; c++)
-          if (moved[(y * SIDE + x) * 4 + c] !== old.data[from + c]) differs++;
+          ((Math.floor(id / columns) * SIDE + y) * width + (id % columns) * SIDE + x) * 4;
+        for (let c = 0; c < 4; c++) if (moved[(y * SIDE + x) * 4 + c] !== old[from + c]) differs++;
       }
     expect(differs).toBe(0);
 
