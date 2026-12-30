@@ -93,7 +93,7 @@ export interface GroundPatch {
   water: Uint8Array;
   /** The highest water there (m over the mean sea), where a settlement stands in it or is a port. */
   highWater?: number;
-  /** The level of the largest lake there (m), where a port may lie on one. */
+  /** The level of the largest lake there (m): any for a port, a broad one for another place. */
   lakeLevel?: number;
 }
 

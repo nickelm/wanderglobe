@@ -3,6 +3,64 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-2.237",
+      "date": "2026-12-30",
+      "name": "Cuarhenar: the town on a lake, from the water",
+      "look": "The largest lake town of the seed, 1,570 people. It has a quay along the shore, jetties, a crane and boats, all level with the lake.",
+      "cam": "52.570018,-52.533359,117.36,216.06,-12.61,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 172,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.237",
+      "date": "2026-12-30",
+      "name": "Cuarhenar: on the jetty",
+      "look": "Walk from the jetty's end along the quay and up into the town without a jump, and down the steps into the water.",
+      "cam": "52.553107,-52.553816,75.88,355.26,0.00,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 172,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.237",
+      "date": "2026-12-30",
+      "name": "Olf Ael: a village of 106 on a lake",
+      "look": "What a small place gets: a short quay, one jetty and rowing boats.",
+      "cam": "56.199055,169.884639,40.27,138.07,-12.61,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 172,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.237",
+      "date": "2026-12-30",
+      "name": "Gunzinul: a town of 700 on a lake",
+      "look": "Seed 3's lake harbor, with its boats afloat.",
+      "cam": "43.393151,-78.449093,58.53,156.92,-12.61,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 172,
+        "hour": 14
+      }
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.236",
       "date": "2026-12-30",
       "name": "Wuzhiz: a village on piles in the wet tropics",

@@ -22,6 +22,8 @@ export const HARBOR = {
   /** Broad water (m² in the patch) and how far from every shore its middle lies (m). */
   area: 60_000,
   broad: 36,
+  /** The ground of a lake's shore lies this near its level (m). */
+  shore: 2.5,
   /** Ground this near a river's edge has the river's quay (m). */
   river: 45,
   /** A deck stands at least this far over high water, and at most (m). */
@@ -141,7 +143,11 @@ function byRiver(g: SiteGround, x: number, y: number): boolean {
 /** The water at a point of the shore: the sea and its tide, or a lake that has none. */
 function waterAt(g: SiteGround, shore: number): Water | null {
   const { highWater: high, lakeLevel: lake } = g.patch;
-  if (high === undefined) return null;
+  // A place that is no port has a harbor on a lake alone.
+  if (!g.input.port || high === undefined)
+    return lake !== undefined && Math.abs(shore - lake) < HARBOR.shore
+      ? { level: lake, high: lake, low: lake }
+      : null;
   // The ground at a lake's shore lies at the lake's own level.
   if (lake !== undefined && Math.abs(shore - lake) < Math.abs(shore - high))
     return { level: lake, high: lake, low: lake };
@@ -373,9 +379,10 @@ function longSides(p: readonly number[], least: number): number[] {
   return out;
 }
 
-/** The harbor of a port, or null where no shore within its reach can take one that `works`. */
+/** The harbor of a port or of a place on a lake (WP-2.237), or null where no shore within its reach can take one that `works`. */
 export function harborPlace(t: Town, works: (h: HarborPlace) => boolean): HarborPlace | null {
-  if (!t.input.port || t.ground.patch.highWater === undefined) return null;
+  const { highWater, lakeLevel } = t.ground.patch;
+  if ((t.input.port ? highWater : lakeLevel) === undefined) return null;
   const want = quayFor(t.peak);
   let best: HarborPlace | null = null;
   let most = -Infinity;
