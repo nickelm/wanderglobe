@@ -144,6 +144,14 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
     const flat = (h.roof ?? []).every(([m]) => pack.roofs[m]?.terrace);
     if ((h.court || h.setback || h.stair || h.domes) && !(flat && pack.massive))
       say(`${type}.roof`, 'courts, terraces and domes need massive walls under flat roofs');
+    if (h.short) {
+      const least = pack.houses[h.short]?.length[0] ?? Infinity;
+      if (!(least < h.length[0])) say(`${type}.short`, `${h.short} is no shorter`);
+    }
+    if (h.longFire) {
+      range(`${type}.longFire`, h.longFire, 2);
+      if (!h.interior || !h.vents) say(`${type}.longFire`, 'wants a room, and vents over it');
+    }
     if (h.interior && (h.ground < 3.4 || h.length[0] < 14))
       say(`${type}.interior`, 'too small to enter');
   };
@@ -170,6 +178,18 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
   for (const set of pack.dyes ?? []) {
     if (set.length !== 3) say('dyes', 'three to a set');
     for (const c of set) if (!HEX.test(c)) say('dyes', c);
+  }
+
+  if (pack.layout?.millRoom !== undefined) number('layout.millRoom', pack.layout.millRoom, 0, 60);
+  const lie = pack.layout?.farmsteads;
+  if (lie) {
+    number('farmsteads.household', lie.household, 1, 40);
+    number('farmsteads.turn', lie.turn, 0, 0.8);
+    number('farmsteads.wait', lie.wait, 0, 1000);
+    range('farmsteads.apart', lie.apart, 0);
+    range('farmsteads.sheds', lie.sheds, 0);
+    for (const k of ['frontage', 'depth', 'setback', 'gap'] as const)
+      range(`farmsteads.close.${k}`, lie.close[k], k === 'frontage' || k === 'depth' ? 4 : 0);
   }
 
   if (!pack.warp) say('warp', 'none');

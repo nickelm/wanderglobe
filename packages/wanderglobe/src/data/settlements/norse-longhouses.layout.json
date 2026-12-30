@@ -76,10 +76,10 @@
         "gap": [2, 5]
       },
       "homes": {
-        "frontage": [13, 19],
-        "depth": [24, 42],
-        "setback": [0.6, 2.8],
-        "gap": [1, 3.4]
+        "frontage": [8, 12],
+        "depth": [24, 40],
+        "setback": [0.2, 1.6],
+        "gap": [0.8, 2]
       },
       "farms": {
         "frontage": [29, 42],
@@ -131,9 +131,9 @@
         "shed": 0.5
       },
       "homes": {
-        "cottage": 8,
-        "townhouse": 2,
-        "shed": 0.6
+        "townhouse": 8,
+        "workshop": 1,
+        "shed": 0.55
       },
       "farms": {
         "farmhouse": 8,
@@ -147,14 +147,85 @@
         "shed": 0.4
       },
       "suburb": {
-        "cottage": 6,
+        "cottage": 5,
+        "townhouse": 3,
         "farmhouse": 1,
         "workshop": 1,
         "barn": 0.2,
         "shed": 0.5
       }
     },
+    "loose": {
+      "plots": {
+        "heart": {
+          "frontage": [24, 36],
+          "depth": [26, 40],
+          "setback": [3, 8],
+          "gap": [2, 5]
+        },
+        "homes": {
+          "frontage": [25, 40],
+          "depth": [28, 46],
+          "setback": [3, 12],
+          "gap": [2, 6]
+        },
+        "farms": {
+          "frontage": [30, 46],
+          "depth": [32, 54],
+          "setback": [4, 18],
+          "gap": [2, 6]
+        },
+        "harbor": {
+          "frontage": [9.5, 13],
+          "depth": [16, 24],
+          "setback": [0.6, 2.4],
+          "gap": [1.2, 2.6]
+        }
+      },
+      "mix": {
+        "heart": {
+          "farmhouse": 6,
+          "cottage": 3,
+          "barn": 0.2
+        },
+        "homes": {
+          "farmhouse": 7,
+          "cottage": 3,
+          "barn": 0.35
+        },
+        "farms": {
+          "farmhouse": 9,
+          "cottage": 2,
+          "barn": 0.55
+        },
+        "harbor": {
+          "storehouse": 1
+        }
+      }
+    },
+    "farmsteads": {
+      "household": 9,
+      "apart": [5, 26],
+      "turn": 0.38,
+      "wait": 170,
+      "sheds": [2, 4],
+      "close": {
+        "frontage": [14, 24],
+        "depth": [20, 34],
+        "setback": [0.8, 3],
+        "gap": [1, 3]
+      }
+    },
+    "shore": 1.1,
+    "millRoom": 14,
     "services": [
+      {
+        "type": "hall",
+        "trade": null,
+        "per": 20000,
+        "from": 110,
+        "to": 1000
+      },
       {
         "type": "guildhall",
         "trade": null,
@@ -184,13 +255,6 @@
         "trade": "flour",
         "per": 2500,
         "from": 150
-      },
-      {
-        "type": "hall",
-        "trade": null,
-        "per": 20000,
-        "from": 320,
-        "to": 1000
       },
       {
         "type": "shop",

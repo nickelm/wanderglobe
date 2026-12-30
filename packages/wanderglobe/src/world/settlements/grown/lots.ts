@@ -11,7 +11,7 @@ import { Land } from './net';
 import { outlying } from './streets';
 import type { Way } from './net';
 import type { PlotRule } from './stylePack';
-import { beyondWall, leastDepth, OUTSIDE, plotRule, quarterAt } from './town';
+import { beyondWall, farmsteads, leastDepth, OUTSIDE, plotRule, quarterAt } from './town';
 import type { Lot, Town } from './town';
 import type { QuarterKind } from './types';
 
@@ -138,6 +138,7 @@ export function layLots(t: Town, w: Way, side: 0 | 1, limit: number, want: numbe
   if (s.closed || w.role === 'path' || w.kind === 'alley') return 0;
   const r = t.rng.lots;
   const slack = w.kind === 'road' && w.length > 40 ? 0 : 1;
+  const loose = farmsteads(t);
   let took = 0;
   let a = Math.max(s.next, 0);
   while (took < want && a < w.length - 3) {
@@ -185,6 +186,11 @@ export function layLots(t: Town, w: Way, side: 0 | 1, limit: number, want: numbe
     }
     newLot(t, w, side, a, a + f, d, kind, n);
     a += f;
+    if (loose && !t.tight && kind !== 'harbor') {
+      // Open ground, but not where it would cost the next farmstead its front.
+      const spare = end - a - least;
+      a += spare < 0 ? 0 : Math.min(spare, r.range(...loose.apart));
+    }
     took++;
   }
   s.next = a;

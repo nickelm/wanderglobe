@@ -6,14 +6,15 @@
  */
 import * as exact from '../../../core/exact';
 import { Land } from './net';
-import { nearestOn, onLine, resample, sq } from './lines';
+import { arcs, nearestOn, onLine, resample, sq } from './lines';
 import { mergeLots } from './lots';
 import { leastWay, worn } from './paths';
+import { pointInPoly } from '../geom';
 import { SPECIALTIES } from '../specialties';
 import { apart, layWay, pathRule } from './streets';
 import { PORCH_ROOM } from './stylePack';
 import type { StylePack } from './stylePack';
-import { beyondWall, isSolid, plotRule } from './town';
+import { beyondWall, farmsteads, isSolid, plotRule } from './town';
 import type { Lot, Town } from './town';
 import type { HouseType, SettlementPast } from './types';
 
@@ -25,6 +26,24 @@ function needs(pack: StylePack, type: HouseType, spare: number): { front: number
   const u = gable ? rule.width[0] : rule.length[0];
   const v = gable ? rule.length[0] : rule.width[0];
   return { front: u + 1.2, depth: v + (rule.wing > 0.7 ? 9 : spare) + PORCH_ROOM[rule.porch] };
+}
+
+/** How high a lot lies between the lowest of the place and the highest, 0..1. */
+function highest(t: Town, lot: Lot): number {
+  const at = (l: Lot): number => {
+    const [ax, ay, bx, by] = l.frontage;
+    const k = (0.4 * l.depth) / Math.max(1, l.a1 - l.a0);
+    return t.ground.height(0.5 * (ax + bx) - (by - ay) * k, 0.5 * (ay + by) + (bx - ax) * k);
+  };
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const l of t.lots) {
+    if (l.gone || l.use !== 'house') continue;
+    const h = at(l);
+    lo = Math.min(lo, h);
+    hi = Math.max(hi, h);
+  }
+  return (at(lot) - lo) / Math.max(1, hi - lo);
 }
 
 /** How well a lot suits a building; below 0 never. */
@@ -43,6 +62,8 @@ function suits(t: Town, l: Lot, type: HouseType, far: number): number {
       );
     case 'hall':
     case 'guildhall':
+      // The hall of a village of farmsteads looks down on it.
+      if (type === 'hall' && farmsteads(t)) return 1 + 0.4 * near + 5 * highest(t, l);
       return 1 + 2.4 * ring + near + 0.03 * front;
     case 'inn': {
       // Where the road comes in: the first lots of an arm, or on the square beside its mouth.
@@ -119,6 +140,7 @@ export function claimServices(t: Town, past: SettlementPast): void {
       })),
     );
   }
+  const loose = farmsteads(t) !== null;
   /** What the ranking asks of every lot, found once. */
   const facts = new Map<Lot, { x: number; y: number; out: boolean }>();
   const factsOf = (l: Lot): { x: number; y: number; out: boolean } => {
@@ -147,6 +169,7 @@ export function claimServices(t: Town, past: SettlementPast): void {
           !l.gone &&
           !l.claim &&
           l.use === 'house' &&
+          !(loose && l.kind === 'harbor' && s.type !== 'storehouse') &&
           l.depth >= need.depth &&
           (!s.quay || t.net.ways[l.way]!.level !== undefined),
       )
@@ -183,6 +206,10 @@ function placeMill(t: Town, trade: string | null): void {
   const hl = 0.5 * rule.length[0];
   const hw = 0.5 * rule.width[0];
   const mills = t.lots.filter((l) => l.claim?.type === 'mill');
+  const { millRoom } = t.pack.layout;
+  const ring = millRoom ? t.walls.find((w) => w.standing)?.ring : undefined;
+  const wall = ring && [...ring, ring[0]!, ring[1]!];
+  const along = wall && arcs(wall);
   let best: { x: number; y: number; nx: number; ny: number; s: number } | null = null;
   const step = Math.max(6, g.radius / 60);
   const n = Math.ceil(g.radius / step);
@@ -211,6 +238,7 @@ function placeMill(t: Town, trade: string | null): void {
       if (across >= 150) continue;
       const s = -away / g.radius - across / 90 - 2 * g.slope(x, y);
       if (away < 40 || (best && s <= best.s)) continue;
+      if (wall && nearestOn(wall, along!, x, y).d < millRoom!) continue;
       best = { x, y, nx: wx / l, ny: wy / l, s };
     }
   if (!best) return;
@@ -229,6 +257,8 @@ function placeMill(t: Town, trade: string | null): void {
     pathRule(t),
   );
   if (!p) return;
+  // No gate is cut for it.
+  if (ring && pointInPoly(p[0]!, p[1]!, ring) !== pointInPoly(fx, fy, ring)) return;
   p[p.length - 2] = fx;
   p[p.length - 1] = fy;
   const o = apart(t, worn(p, g.cell));
