@@ -90,7 +90,7 @@ function tribe(
     origin,
     event: e.id,
     stances: stancesOf(sim, regions, faith, factions, factionOf),
-    text: `A tribe of the {culture/${culture.id}}, ${culture.people} by birth, in ${counted(regions.length, 'district')} no realm rules`,
+    text: `A tribe of the {culture/${culture.id}}, ${sim.raceOf(culture.id)} by birth, in ${counted(regions.length, 'district')} no realm rules`,
   };
 }
 

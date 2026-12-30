@@ -32,6 +32,8 @@ World 19 first failed on a fault in the record, terms between a lord and the fol
 
 ## Who lives where
 
+> **Superseded 2026-12-29** by WP-3.11: the races are new, and they spread through the realms. See [races.md](races.md).
+
 | Way of life           | Norse     | Celtic       | English  |
 | --------------------- | --------- | ------------ | -------- |
 | Farms                 | människor | daoine       | landfolk |

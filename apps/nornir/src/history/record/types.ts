@@ -185,7 +185,7 @@ export interface Shard {
 
 import type { Base, PeopleKind } from './kinds';
 export type { Base, PeopleKind, Way } from './kinds';
-export { BASES, KINDS, kindsOf, PEOPLES, wayOf } from './kinds';
+export { BASES, HUMANS, KINDS, kindsOf, PEOPLES, raceName, wayOf } from './kinds';
 
 /** Trait axes, −1..1: zealous, insular, martial, trading, pious, open to new things. */
 export interface Traits {

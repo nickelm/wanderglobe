@@ -52,8 +52,8 @@ describe('where the land would bear a work', () => {
   });
 });
 
-/** One with a canal, a dam and a causeway. */
-const SEED = '1983';
+/** One with every kind of work, whose canals and causeways brought trade and war. */
+const SEED = '1';
 
 describe('the great works of a history', () => {
   let record: HistoryRecord;

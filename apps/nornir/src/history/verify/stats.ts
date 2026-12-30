@@ -1,6 +1,6 @@
 /** The shape of a history in numbers, and whether it went flat: one realm over all, or no events. */
 import { CRADLE_TUNING } from '../sim/cradles';
-import { wayOf, KINDS } from '../record/kinds';
+import { kindsOf, wayOf } from '../record/kinds';
 import type { Way } from '../record/kinds';
 import { RegionMap, settlementPeopleAt, sizeOf } from '../record/timeline';
 import { FALL_CAUSES, HALL_BEINGS, PEOPLES, SIEGE_ENDS, WORK_KINDS } from '../record/types';
@@ -41,6 +41,8 @@ export interface HistoryStats {
   hostilePairs: number;
   /** How many of each realm's people are of its own peoples; 0 for neutral lands. */
   kin: number[];
+  /** Of each side, how many of its people are of races native to it (P-075), and each guest race's share. */
+  races: { native: number; guests: Partial<Record<PeopleKind, number>> }[];
   /**
    * Of each side's people, how many live in its largest connected piece: by land alone, and with the
    * narrow straits a country may span (`CRADLE_TUNING.strait`); with a snapshot.
@@ -51,10 +53,10 @@ export interface HistoryStats {
   /** The share each kind has of the people today, minorities counted. */
   kinds: Record<PeopleKind, number>;
   /**
-   * Of the dvärgar and of the vättar, how many live under the ground (`share`), and how many are
+   * Of the dvärgar and of the folk of the banks, how many live under the ground (`share`), and how many are
    * counted inside a settlement with a name (`named`); and the settlements they have there. `share`
    * is not found out by the history: it follows from the rule that few live over a door and that
-   * of the vättar without a named dwelling 85% have a room under some farm (`peopleUnder`).
+   * of the folk of the banks without a named dwelling 85% have a room under some farm (`peopleUnder`).
    */
   under: Record<'hall' | 'bank', { share: number; named: number; settlements: number }>;
   /** Levels of the halls that stand, sorted. */
@@ -120,7 +122,7 @@ function median(values: readonly (readonly [value: number, weight: number])[]): 
   return 0;
 }
 
-/** Where the peoples live today: the five kinds' shares, and who of them lives under the ground. */
+/** Where the peoples live today: the races' shares, and who of them lives under the ground. */
 function countKinds(
   record: HistoryRecord,
   snapshot: Readonly<HistorySnapshot> | undefined,
@@ -206,6 +208,31 @@ function kinOf(record: HistoryRecord): number[] {
       if (less > 0 && cultures[regions.minority[r]].base === f.base) own += people[r] * less;
     }
     return own / all;
+  });
+}
+
+/** Which races live in each side, minorities counted. */
+function racesOf(record: HistoryRecord): HistoryStats['races'] {
+  const { regions, cultures } = record;
+  const n = regions.capacity.length;
+  const people = regions.people.subarray(regions.people.length - n);
+  const now = new RegionMap(regions.culture, n).at(record.endYear, new Int16Array(n));
+  return record.factions.map((f) => {
+    const own = new Set(kindsOf(f.base));
+    const guests: Partial<Record<PeopleKind, number>> = {};
+    let [native, all] = [0, 1e-9];
+    const add = (kind: PeopleKind, x: number): void => {
+      if (own.has(kind)) native += x;
+      else if (x > 0) guests[kind] = (guests[kind] ?? 0) + x;
+    };
+    for (const r of f.regions) {
+      const less = regions.minority[r] >= 0 ? regions.minorityShare[r] / 255 : 0;
+      all += people[r];
+      if (now[r] >= 0) add(cultures[now[r]].people, people[r] * (1 - less));
+      if (less > 0) add(cultures[regions.minority[r]].people, people[r] * less);
+    }
+    for (const k of Object.keys(guests) as PeopleKind[]) guests[k] = guests[k]! / all;
+    return { native: native / all, guests };
   });
 }
 
@@ -422,6 +449,7 @@ export function statsOf(record: HistoryRecord, snapshot?: Readonly<HistorySnapsh
     factions: record.factions.map((f) => f.share).sort((a, b) => b - a),
     hostilePairs: pairs('hostile'),
     kin: kinOf(record),
+    races: racesOf(record),
     ...(snapshot ? { whole: wholeness(record, snapshot) } : {}),
     peoples: new Set(record.cultures.map((c) => c.people)).size,
     standing: record.settlements.length - ruins.length,
@@ -452,11 +480,7 @@ export function statsOf(record: HistoryRecord, snapshot?: Readonly<HistorySnapsh
   if (stats.factions.length < 3 || stats.factions.length > 6)
     flags.push(`${stats.factions.length} factions`);
   for (const kind of PEOPLES)
-    if (
-      KINDS[kind].base &&
-      record.cultures.some((c) => c.people === kind) &&
-      stats.kinds[kind] < 0.002
-    )
+    if (record.cultures.some((c) => c.people === kind) && stats.kinds[kind] < 0.002)
       flags.push(`there are no ${kind} today`);
   for (const way of ['hall', 'bank'] as const)
     if (ways(stats.kinds, way) > 0 && stats.under[way].share < 0.7)

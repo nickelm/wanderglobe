@@ -3,7 +3,7 @@
  * changing either. Every stage works through `Sim`, so that a change always has its event, an event
  * always has its causes, and the causes know what they led to.
  */
-import { wayOf } from '../record/kinds';
+import { raceName, wayOf } from '../record/kinds';
 import type { Base, Way } from '../record/kinds';
 import { rng } from '@nickelm/wanderglobe/core';
 import type { Rng } from '@nickelm/wanderglobe/core';
@@ -313,6 +313,8 @@ export class Sim {
   readonly caves = new Map<number, CaveHistory>();
   readonly ages: Age[] = [];
   readonly ownerLog = new Log();
+  /** Since when each culture has a clan in another realm's cradle, by `culture/base`. */
+  readonly abroad = new Map<string, number>();
   readonly cultureLog = new Log();
   readonly faithLog = new Log();
   /** The stratum below, where a people lives beneath others or has another lord than they: `below.ts`. */
@@ -557,6 +559,12 @@ export class Sim {
   kindIn(region: number): PeopleKind | undefined {
     const c = this.culture[region];
     return c >= 0 ? this.cultures[c].rec.people : undefined;
+  }
+
+  /** What the race of a culture is called where it belongs. */
+  raceOf(culture: number): string {
+    const { people, base } = this.cultures[culture].rec;
+    return raceName(people, base);
   }
 
   /** The realm whose peoples most of a region are of; null for other peoples and where nobody lives. */

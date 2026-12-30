@@ -11,8 +11,9 @@ const OWNERS: ReadonlySet<string> = new Set([
 
 /**
  * The names a people puts on its gear, as the record has them: towns and named battles for a rare
- * piece, those who ruled and led for an epic one, heirlooms for a legendary one. A people that
- * parted from another tells its tales too, where it has few of its own.
+ * piece, those who ruled and led for an epic one, heirlooms for a legendary one. A people with few
+ * tales of its own tells those of the people it parted from too, and after them those of all who
+ * share its speech: a clan that settled in another realm has heard them there (P-075).
  */
 export function historyNameSource(record: HistoryRecord, culture: number): NameSource {
   const end = record.endYear;
@@ -20,25 +21,30 @@ export function historyNameSource(record: HistoryRecord, culture: number): NameS
   if (!people) throw new RangeError(`no culture ${culture}`);
   const line = new Set<number>();
   for (let c = culture; c >= 0; c = record.cultures[c].parent) line.add(c);
-  /** Their own, or with those of the peoples they came from where these are fewer than eight. */
+  const speech = new Set(record.cultures.filter((c) => c.base === people.base).map((c) => c.id));
+  /** Their own, with those of the peoples they came from or share a speech with where these are fewer than eight. */
   const own = <T extends { culture: number }>(all: readonly T[]): T[] => {
     const mine = all.filter((x) => x.culture === culture);
-    return mine.length >= 8 ? mine : all.filter((x) => line.has(x.culture));
+    if (mine.length >= 8) return mine;
+    const theirs = all.filter((x) => line.has(x.culture));
+    return theirs.length >= 8
+      ? theirs
+      : all.filter((x) => line.has(x.culture) || speech.has(x.culture));
   };
   const bare = (name: string): string => name.replace(/^The /, 'the ');
   const places = [
     ...new Set(
-      own(record.settlements)
-        // A hamlet nobody remembers makes no name for a sword.
-        .filter((s) => s.peak >= 1000)
-        .map((s) => bare(nameAt(record, lastAt(s.names, end)?.name ?? s.names[0].name, end))),
+      // A hamlet nobody remembers makes no name for a sword.
+      own(record.settlements.filter((s) => s.peak >= 1000)).map((s) =>
+        bare(nameAt(record, lastAt(s.names, end)?.name ?? s.names[0].name, end)),
+      ),
     ),
   ];
   const owners = [
     ...new Set(
-      own(record.persons)
-        .filter((p) => p.roles.some((x) => OWNERS.has(x.role)))
-        .map((p) => nameAt(record, p.name, end)),
+      own(record.persons.filter((p) => p.roles.some((x) => OWNERS.has(x.role)))).map((p) =>
+        nameAt(record, p.name, end),
+      ),
     ),
   ];
   /** "carried at the Battle of Kessmoor": a clause, so it opens small. */

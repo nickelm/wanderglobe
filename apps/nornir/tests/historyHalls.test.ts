@@ -254,7 +254,7 @@ describe('what is told of halls, terms and works, against what the record holds'
 describe('those beneath the fields of others', () => {
   const record = simulateHistory(snapshot, { seed: 'below-1' });
 
-  it('are many of the vättar', () => {
+  it('are many of the folk of the banks', () => {
     const { below } = statsOf(record, snapshot);
     expect(below.bank).toBeGreaterThan(0.06);
     expect(below.districts).toBeGreaterThan(40);
