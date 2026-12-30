@@ -66,6 +66,8 @@ export interface CoverKit {
   far: Readonly<Partial<Record<ItemKind, { model: string; from: number }>>>;
   /** How far moss covers its rock and wood where it is wet (0..1; 0 the open land's few patches). */
   moss: number;
+  /** How far beyond its chunk a thing may lie (m), for what a new line or plan drops; none: a crown. */
+  reach?: number;
   /** The most rooted items drawn with their ground's color at once. */
   rootCap: number;
   seed(worldSeed: WorldSeed): number;
@@ -193,6 +195,8 @@ export const FLOOR_KIT: CoverKit = {
   ]),
   far: { 'floor-fern': { model: 'floor-fern-far', from: 26 } },
   moss: 1,
+  // A fallen giant's litter lies out to 25 m from its middle, and clearings have a width.
+  reach: 34,
   rootCap: 8192,
   seed: floorSeed,
   planter: (worldSeed, radius) => {

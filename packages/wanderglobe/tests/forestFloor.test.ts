@@ -46,6 +46,15 @@ import {
   TREE_SPLIT,
 } from '../src/world/placement/trees';
 import { TrunkSites } from '../src/world/placement/trunkSites';
+import { CubeGrid } from '../src/core/cubeGrid';
+import { InfraScene } from '../src/render/world/infra/infraScene';
+import { localFrame } from '../src/world/edits/frame';
+import { packAlignments } from '../src/world/networks/alignments';
+import { CLASS_KEYS, NETWORK } from '../src/world/networks/link';
+import { FORMATION_HALF_WIDTH } from '../src/world/networks/pieces';
+import { DEFAULT_PLANET_PARAMS } from '../src/world/params';
+import { buildWorld } from '../src/world/worldBuild';
+import { linkOf } from './madeWorld';
 import { crosses, floorBody, leaves, offsetFrom } from './floorWalk';
 
 const R = PLANET_RADIUS;
@@ -382,6 +391,92 @@ describe('the forest floor on the ground', () => {
         const from = offsetFrom(p.at, 4 * Math.sin(q), 4 * Math.cos(q), R);
         expect(leaves(body, R, from), `${p.kind} from ${q}`).toBe(true);
       }
+  });
+
+  it('keeps every shape off roads, tracks, footpaths, game trails and trails laid later', () => {
+    // A way of each kind across the wood, 130 m apart, and one walked after the world was shown.
+    const { east, north } = localFrame(middle);
+    const at = (x: number, y: number) =>
+      middle
+        .clone()
+        .addScaled(east, x / R)
+        .addScaled(north, y / R)
+        .normalize();
+    const winding = (y: number) =>
+      Array.from({ length: 71 }, (_, i) => at(-700 + i * 20, y + 30 * Math.sin(i / 5)));
+    const ways = [
+      { y: -390, cls: 'main', network: NETWORK.Road },
+      { y: -260, cls: 'local', network: NETWORK.Road },
+      { y: -130, cls: 'track', network: NETWORK.Track },
+      { y: 0, cls: 'footpath', network: NETWORK.Path },
+      { y: 130, cls: 'trail', network: NETWORK.Path },
+    ] as const;
+    const scene = new InfraScene(
+      buildWorld({ ...DEFAULT_PLANET_PARAMS, seed: 7 }, { grid: new CubeGrid(64) }).graph,
+      R,
+      packAlignments(
+        ways.map((w, id) => {
+          const l = linkOf(winding(w.y), undefined, { network: w.network, id, line: id });
+          l.cls.fill(CLASS_KEYS.indexOf(w.cls));
+          return l;
+        }),
+        R,
+        { ms: 0, tiles: 0 },
+      ),
+    );
+    const late = winding(260);
+    scene.addWalks([
+      { points: Float64Array.from(late.flatMap((d) => [d.x, d.y, d.z])), soft: new Uint8Array(71) },
+    ]);
+    const lines = [
+      ...ways.map((w) => ({
+        name: w.cls as string,
+        half: FORMATION_HALF_WIDTH[w.cls],
+        of: winding(w.y),
+      })),
+      { name: 'peak trail', half: FORMATION_HALF_WIDTH.trail, of: late },
+    ];
+    const field = new ObstacleField({
+      radius: R,
+      sources: [
+        plantedFloor(groundOf, floorSeed(SEED), {
+          ...floor(),
+          clear: (d, extra = 0, cover) => scene.isClear(d, false, extra, cover),
+          clearNear: (c, reach) => scene.clearTester(c, reach),
+        }),
+      ],
+      reach: 420,
+    });
+    field.follow({ spot: middle });
+    field.settle();
+    const near = new Map(lines.map((l) => [l.name, Infinity]));
+    let seen = 0;
+    field.forEachNear(middle, 400, (s) => {
+      seen++;
+      const shape = s.halfLength > 0 ? [-1, -0.5, 0, 0.5, 1] : [0];
+      for (const l of lines)
+        for (const e of shape) {
+          const p = s.at
+            .clone()
+            .addScaled(s.ax, (e * s.halfLength) / R)
+            .normalize();
+          let gap = Infinity;
+          for (let i = 1; i < l.of.length; i++) {
+            const a = l.of[i - 1]!;
+            const ab = l.of[i]!.clone().sub(a);
+            const u = Math.min(1, Math.max(0, p.clone().sub(a).dot(ab) / ab.dot(ab)));
+            gap = Math.min(gap, a.clone().addScaled(ab, u).distanceTo(p) * R);
+          }
+          gap -= (s.radius || s.halfWidth) + l.half;
+          near.set(l.name, Math.min(near.get(l.name)!, gap));
+        }
+    });
+    expect(seen).toBeGreaterThan(300);
+    for (const [name, gap] of near) {
+      expect(gap, name).toBeGreaterThan(0.2);
+      // And the wood closes in on it: it is a way through the floor, not a bare strip.
+      expect(gap, name).toBeLessThan(25);
+    }
   });
 
   it('leaves the ground cover as it was: two kits, apart', () => {

@@ -1494,7 +1494,7 @@ export class GroundCoverLayer {
 
   /** Places the chunks of the tiles a walk added to the world reaches anew. */
   dropNear(walks: WalkTiles): void {
-    this.drop((key) => walks.touchesKey(key, COVER_SPLIT));
+    this.drop((key) => walks.touchesKey(key, COVER_SPLIT, this.kit.reach));
   }
 
   /** Places the chunks whose tiles `touched` names anew (a settlement's plan, its ground or dust). */

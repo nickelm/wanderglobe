@@ -13,6 +13,7 @@ import { WalkTiles } from '../src/render/world/infra/walkTiles';
 import { FieldBoundaryLayer } from '../src/render/world/fields/boundaryLayer';
 import { ForestLayer } from '../src/render/world/forest/forestLayer';
 import { GrassLayer } from '../src/render/world/ground/grassLayer';
+import { GROUND_KIT } from '../src/render/world/ground/coverKit';
 import { GroundCoverLayer } from '../src/render/world/ground/groundCoverLayer';
 import { TerrainRenderer } from '../src/render/world/terrain/terrainRenderer';
 import { WorldScene } from '../src/render/world/worldScene';
@@ -117,6 +118,7 @@ describe('the layers of a view that takes a walk', () => {
     };
     const [on, far] = [chunk(100, 0), chunk(100, 500)];
     const cover = Object.assign(Object.create(GroundCoverLayer.prototype) as object, {
+      kit: GROUND_KIT,
       building: new Map([
         [on, 0],
         [far, 0],

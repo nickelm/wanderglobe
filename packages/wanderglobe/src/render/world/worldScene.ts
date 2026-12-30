@@ -430,16 +430,16 @@ export class WorldScene {
     this.cities.onNearPlan = (center, reach, since) => {
       const stack = this.terrain.edits?.stack;
       const R = options.radius;
-      const touched = (t: TileKey): boolean => {
+      const touched = (t: TileKey, more = 0): boolean => {
         const { c, angle } = tileCap(t);
         return (
-          c.distanceTo(center) < angle + reach / R ||
+          c.distanceTo(center) < angle + (reach + more) / R ||
           (stack?.reachedSince(t, since, MAX_TILE_LEVEL) ?? false)
         );
       };
-      this.forest.dropWhere(touched);
-      this.groundCover.dropWhere(touched);
-      this.forestFloor.dropWhere(touched);
+      this.forest.dropWhere((t) => touched(t));
+      this.groundCover.dropWhere((t) => touched(t));
+      this.forestFloor.dropWhere((t) => touched(t, FLOOR_KIT.reach));
       const eye = this.scratch.copy(this.lastEye).normalize();
       if (eye.distanceTo(center) * R < reach + GRASS_NEAR) this.grass.refresh();
     };
