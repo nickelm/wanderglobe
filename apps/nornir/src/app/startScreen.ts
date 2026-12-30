@@ -61,7 +61,7 @@ export class StartScreen {
   readonly el: HTMLDivElement;
   /** The challenge's box: its lines and its button are its own (`challenge/`). */
   readonly offer: HTMLDivElement;
-  readonly options: StartOptions = { timeOfDay: 10, weather: 'fair', history: true };
+  readonly options: StartOptions = { timeOfDay: 10, weather: 'live', history: true };
   private readonly seedInput: HTMLInputElement;
   private readonly status: HTMLDivElement;
   private readonly historyBox: HTMLInputElement;

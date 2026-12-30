@@ -453,8 +453,13 @@ async function main(): Promise<void> {
     cameraFollow: storedFollow(),
   };
   const urlWeather = query.get('weather') as WeatherPreset | null;
+  // The model's own weather (D-1427); the benchmark keeps one sky, so that its runs compare.
   const weatherPreset: WeatherPreset =
-    urlWeather && WEATHER_PRESETS.includes(urlWeather) ? urlWeather : 'fair';
+    urlWeather && WEATHER_PRESETS.includes(urlWeather)
+      ? urlWeather
+      : query.has('bench')
+        ? 'fair'
+        : 'live';
   const dev = query.has('dev') || import.meta.env.DEV;
 
   // ---- The clock
