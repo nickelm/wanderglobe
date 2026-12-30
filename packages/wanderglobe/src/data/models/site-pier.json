@@ -1,0 +1,44 @@
+{
+  "name": "A pier of a fallen nave, its head broken off (WP-3.13, P-080) (unit size, as tunnel-retaining: x 1 along it centered, y from −1 at its foot to 0 at its top with the ground at −0.75, z from 0 to 1 through it)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "stone": "stone",
+    "course": "stone-dark",
+    "rubble": "#7F7A72"
+  },
+  "parts": [
+    {
+      "type": "frustum",
+      "group": "course",
+      "center": [0, -1, 0.5],
+      "base": [1, 1],
+      "top": [1, 1],
+      "height": 0.36
+    },
+    {
+      "type": "frustum",
+      "group": "stone",
+      "center": [0, -0.64, 0.5],
+      "base": [0.74, 0.74],
+      "top": [0.68, 0.68],
+      "height": 0.46
+    },
+    {
+      "type": "frustum",
+      "group": "course",
+      "center": [0.01, -0.18, 0.5],
+      "base": [0.86, 0.86],
+      "top": [0.9, 0.9],
+      "height": 0.08
+    },
+    {
+      "type": "frustum",
+      "group": "stone",
+      "center": [-0.08, -0.1, 0.44],
+      "base": [0.6, 0.62],
+      "top": [0.34, 0.4],
+      "height": 0.1
+    }
+  ]
+}

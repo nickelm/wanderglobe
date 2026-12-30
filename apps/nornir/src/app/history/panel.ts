@@ -818,6 +818,44 @@ export class Panel {
           : h('p', { class: 'soft' }, 'Nothing that was remembered.'),
       ),
     );
+    const yearOf = (event: number): number => record.events[event].year;
+    const asked = record.riddles.filter(
+      (r) => yearOf(r.opened) <= year && (r.solved < 0 || yearOf(r.solved) > year),
+    );
+    if (asked.length > 0)
+      out.push(
+        this.section(
+          'Questions nobody has answered',
+          this.list(
+            [...asked].reverse().map((r) => this.sentence(r.question, year)),
+            'questions',
+            5,
+          ),
+        ),
+      );
+    const made = record.treasures.filter((t) => t.made <= year);
+    if (made.length > 0)
+      out.push(
+        this.section(
+          'Treasures',
+          this.list(
+            made.map((t) => {
+              const at = lastAt(t.places, year);
+              return [
+                this.link(`treasure/${t.id}`, year),
+                h(
+                  'span',
+                  { class: 'soft' },
+                  `, a ${t.kind}, ${at?.state === 'kept' ? 'at ' : (at?.state ?? 'new')}`,
+                ),
+                at?.state === 'kept' && this.link(`settlement/${at.settlement}`, year),
+              ];
+            }),
+            'treasures',
+            5,
+          ),
+        ),
+      );
     return out;
   }
 
@@ -891,6 +929,8 @@ export class Panel {
         return this.cave(id, events);
       case 'work':
         return this.work(id, events);
+      case 'treasure':
+        return this.treasure(id, events);
       default:
         return [h('p', {}, 'Nothing is written of this.')];
     }
@@ -1069,6 +1109,7 @@ export class Panel {
     const now = settlementPeopleAt(s, model.end);
     const traces = record.traces.filter((t) => t.settlement === id);
     const capitals = record.realms.filter((r) => r.capitals.some((c) => c.settlement === id));
+    const kept = record.treasures.filter((t) => t.places.some((p) => p.state === 'kept' && p.settlement === id)); // prettier-ignore
     const hall = record.halls.find((x) => x.settlement === id);
     const fall = hall?.falls.find((f) => f.again < 0);
     const points = [
@@ -1126,7 +1167,16 @@ export class Panel {
               model.end,
             ),
         ],
+        [
+          'Has kept',
+          kept.length > 0 &&
+            this.names(
+              kept.map((t) => `treasure/${t.id}` as EntityRef),
+              model.end,
+            ),
+        ],
       ]),
+      this.riddles(`settlement/${id}`),
       s.states.length > 1 &&
         this.section(
           'How it fared',
@@ -1159,6 +1209,97 @@ export class Panel {
         ),
       this.events(events),
     ].filter((x): x is HTMLElement => x instanceof HTMLElement);
+  }
+
+  /** A treasure's page: what it is, where it has been, and what nobody knows of it. */
+  private treasure(id: number, events: HistoryEvent[]): HTMLElement[] {
+    const { model } = this;
+    const { record } = model;
+    const t = record.treasures[id];
+    const { state } = t.places[t.places.length - 1];
+    return [
+      this.header(
+        `treasure/${id}`,
+        `Treasure, a ${t.kind}`,
+        `made ${t.made}${state === 'gone' ? `, gone since ${t.places.at(-1)!.year}` : ''}`,
+      ),
+      this.live((year) => {
+        const at = year < t.made ? null : lastAt(t.places, year);
+        if (!at) return 'not yet made.';
+        const town = this.link(`settlement/${at.settlement}`, year);
+        if (at.state === 'kept') return ['kept at ', town, '.'];
+        return at.state === 'gone'
+          ? 'there is no such thing any more.'
+          : 'lost, and nobody can say where it lies.';
+      }),
+      this.facts([
+        ['Made by', this.link(`person/${t.maker}`, t.made)],
+        ['Of the', this.link(`culture/${t.culture}`)],
+      ]),
+      this.section(
+        'Where it has been',
+        this.list(
+          t.places.map((p) => [
+            h('span', { class: 'years' }, p.year),
+            p.state === 'kept'
+              ? this.link(`settlement/${p.settlement}`, p.year)
+              : [
+                  h('span', { class: 'soft' }, `${p.state}, from `),
+                  this.link(`settlement/${p.settlement}`, p.year),
+                ],
+          ]),
+          'places',
+          8,
+        ),
+      ),
+      this.riddles(`treasure/${id}`),
+      this.events(events),
+    ].filter((x): x is HTMLElement => x instanceof HTMLElement);
+  }
+
+  /** What is asked about an entity: the question, what is known, and the answer for whoever wants it. */
+  private riddles(ref: EntityRef): HTMLElement | null {
+    const { record, end } = this.model;
+    const all = record.riddles.filter((r) => r.about.includes(ref));
+    if (all.length === 0) return null;
+    return this.section(
+      all.length > 1 ? 'Questions' : 'A question',
+      ...all.map((r) => {
+        const answer = h('p', { hidden: true }, this.sentence(r.answer, end));
+        const show = h(
+          'button',
+          {
+            type: 'button',
+            class: 'more',
+            onclick: () => {
+              answer.hidden = false;
+              show.remove();
+            },
+          },
+          'Show the answer',
+        );
+        return h(
+          'div',
+          {},
+          h('p', {}, h('b', {}, this.sentence(r.question, end))),
+          this.list(
+            r.clues.map((e) => [
+              h('span', { class: 'years' }, record.events[e].year),
+              this.sentence(record.events[e].text, record.events[e].year),
+            ]),
+            'clues',
+          ),
+          r.solved >= 0
+            ? h(
+                'p',
+                {},
+                `Answered in ${record.events[r.solved].year}: `,
+                this.sentence(r.answer, end),
+              )
+            : [show, answer],
+        );
+      }),
+    );
   }
 
   /** An heirloom in a line: its name, what the name means and what is told of it. */
@@ -1418,6 +1559,18 @@ export class Panel {
           [`${cap(c.building)}, in ${c.stone}: `, this.sentence(c.stoneBecause, model.end)],
         ],
         ['Buries its dead', c.burial],
+        [
+          'Raises',
+          [`${cap(c.customs.raises)}: `, this.sentence(c.customs.raisesBecause, model.end)],
+        ],
+        [
+          'Fears',
+          [
+            `${cap(c.customs.fears)}, and they ${c.customs.against}: `,
+            this.sentence(c.customs.fearsBecause, model.end),
+          ],
+        ],
+        ['Feasts', [`${cap(c.customs.feast)}: `, this.sentence(c.customs.feastBecause, model.end)]],
         ['Carves and weaves', c.motifs.join(', ')],
         ['Has learned', c.crafts.length > 0 && c.crafts.map((x) => x.craft).join(', ')],
         [

@@ -131,6 +131,19 @@ export function childrenOf(sim: Sim, person: number): number[] {
     .sort((a, b) => sim.persons[a].rec.born - sim.persons[b].rec.born || a - b);
 }
 
+const alive = new WeakMap<Sim, { ids: number[]; seen: number; year: number }>();
+/** Whoever may still be alive, in the order they were made: the dead are dropped once a generation. */
+function livingOf(sim: Sim): readonly number[] {
+  let x = alive.get(sim);
+  if (!x) alive.set(sim, (x = { ids: [], seen: 0, year: 0 }));
+  for (; x.seen < sim.persons.length; x.seen++) x.ids.push(x.seen);
+  if (sim.year - x.year >= 20) {
+    x.ids = x.ids.filter((id) => lives(sim, id));
+    x.year = sim.year;
+  }
+  return x.ids;
+}
+
 /** Living kin of the same house, the nearest first, and what each is to them. */
 export function kinOf(sim: Sim, person: number): { person: number; word: string }[] {
   const of = sim.persons[person].rec;
@@ -139,7 +152,8 @@ export function kinOf(sim: Sim, person: number): { person: number; word: string 
   const meet = (a: readonly number[], b: readonly number[]): boolean =>
     a.some((x) => b.includes(x));
   const found: { person: number; word: string; near: number }[] = [];
-  for (const { rec } of sim.persons) {
+  for (const x of livingOf(sim)) {
+    const { rec } = sim.persons[x];
     if (rec.dynasty !== of.dynasty || rec.id === person || !lives(sim, rec.id)) continue;
     const f = rec.sex === 'f';
     const above = rec.parents.flatMap(parents);

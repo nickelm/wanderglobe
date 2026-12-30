@@ -5,6 +5,7 @@ import { burialForm } from './burials';
 import { lives } from './persons';
 import { draw } from './state';
 import type { LiveRealm, Sim } from './state';
+import { phrase } from './wording';
 
 export interface Road {
   realm: number;
@@ -283,7 +284,15 @@ function buildRoad(sim: Sim, live: LiveRealm): void {
   const e = sim.emit(
     'road-built',
     to,
-    `{realm/${live.id}} laid a road from {settlement/${live.capital}} to {settlement/${seat}}`,
+    phrase(sim, 'road', [
+      '{realm} laid a road from {cap} to {to}',
+      'A road was laid from {cap} to {to}, straight [but for one bend, which cost the builder the post|through whatever lay in the way|as a string]',
+      '{realm} had {to} joined to {cap} by a road [wide enough for two carts|with a ditch on each side|with a milestone every hour]',
+      'Soldiers of {realm} laid a road from {cap} to {to}, there being no war that year',
+    ])
+      .replace('{realm}', `{realm/${live.id}}`)
+      .replace('{cap}', `{settlement/${live.capital}}`)
+      .replace('{to}', `{settlement/${seat}}`),
     {
       who: [
         ['builder', `realm/${live.id}`],

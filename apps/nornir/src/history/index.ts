@@ -49,6 +49,8 @@ export { empireReport, empiresOf } from './chronicle/empires';
 export type { EmpireArc } from './chronicle/empires';
 export { CRITERIA, judgeWorld } from './verify/worlds';
 export type { Criterion, Verdict } from './verify/worlds';
+export { livesOf } from './verify/lives';
+export type { Lives } from './verify/lives';
 export { quantile, statsOf } from './verify/stats';
 export type { HistoryStats } from './verify/stats';
 export { decodeSnapshot, encodeSnapshot, snapshotDigest } from './snapshot/format';

@@ -29,8 +29,11 @@ export interface SiteStone {
   size: readonly [number, number, number];
   /** How far it leans over (rad). */
   lean: number;
-  /** A stretch of a wall come down, a stone set upright, or a boulder. */
-  shape: 'wall' | 'standing' | 'boulder';
+  /**
+   * A stretch of a wall come down, a stone set upright or a boulder; of the tall ones, a gable with
+   * an empty window, a pier, or a tower's corner, whose two walls meet at the left of its near side.
+   */
+  shape: 'wall' | 'standing' | 'boulder' | 'gable' | 'pier' | 'tower';
   /** What it is, as a ray's hit and a body's contact name it. */
   what: string;
 }

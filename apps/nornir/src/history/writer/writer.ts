@@ -12,6 +12,7 @@ import { clamp, lerp, sine } from '../maths';
 import type { HistoryRecord, Trace, TraceState } from '../record/types';
 import { markOf } from './marks';
 import type { Mark, MarkLook } from './marks';
+import { Mason } from './mason';
 import { findSite, offsetBy, ringAt } from './site';
 import type { Ground } from './site';
 
@@ -24,7 +25,7 @@ export interface Stone {
   size: [number, number, number];
   /** How far it leans over (rad). */
   lean: number;
-  shape: 'wall' | 'standing' | 'boulder';
+  shape: 'wall' | 'standing' | 'boulder' | 'gable' | 'pier' | 'tower';
   what: 'wall' | 'kerb' | 'marker' | 'milestone';
 }
 
@@ -63,6 +64,15 @@ export const LEFT: Record<TraceState, { bank: number; walls: number; tall: numbe
     overgrown: { bank: 0.45, walls: 0.2, tall: 0.25, road: 0.6 },
     buried: { bank: 0.3, walls: 0.05, tall: 0.12, road: 0.35 },
   };
+
+/** What the years leave of the height of gables and towers: the best masonry a town had. */
+const TALL: Record<TraceState, number> = {
+  standing: 1,
+  weathered: 0.92,
+  broken: 0.8,
+  overgrown: 0.68,
+  buried: 0.5,
+};
 
 export const WRITER_TUNING = {
   /** The town bank: its height new, half its top's width, its flanks' fall (m, m, m per m). */
@@ -152,14 +162,16 @@ export function* writeMark(
 ): Generator<void, Written | string> {
   const { edit } = mark;
   const r = rng(seed, 'writer').fork(String(mark.id));
-  const size = edit.call === 'addRuin' ? edit.radius : edit.radius * 1.4;
+  const size = edit.call === 'addMound' ? edit.radius * 1.4 : edit.radius;
   const site = yield* findSite(ground, seat, size, mark.place, sine);
   if (!site) return `no dry, even ground of ${Math.round(2 * size)} m within reach`;
   yield;
   const marks =
     edit.call === 'addRuin'
       ? ruin(site.dir, edit, ground.radius, mark.id, r, mark.roads)
-      : mound(site.dir, edit, ground.radius, mark.id, r);
+      : edit.call === 'addVilla'
+        ? villa(site.dir, edit, ground.radius, mark.id, r)
+        : mound(site.dir, edit, ground.radius, mark.id, r);
   const at = { dir: plain(site.dir), moved: site.moved, radius: edit.radius };
   return numbered({ trace: mark.id, kind: mark.kind, ...at, ...marks, look: mark.look });
 }
@@ -185,7 +197,7 @@ type Marks = Pick<Written, 'operators' | 'stones' | 'gates' | 'notes'>;
 
 function ruin(
   center: Vec3d,
-  edit: { radius: number; walls: number; state: TraceState },
+  edit: Extract<Mark['edit'], { call: 'addRuin' }>,
   R: number,
   ref: number,
   r: Rng,
@@ -257,8 +269,14 @@ function ruin(
   // Houses in rings round the middle, their doors to it, with the ways to the gates left open.
   const most = Math.min(T.houses, Math.floor((PI * edit.radius * edit.radius) / T.plot));
   let built = 0;
+  // The temple stands in the middle, its gable to the first gate; the guild hall between two ways.
+  const temple = hallOf(edit.temple, edit.radius * (edit.walls > 1 ? 0.3 : 0.4));
+  const guild = hallOf(edit.guild, edit.radius * 0.24);
+  const guildAt = gateAt(0) + PI / gates;
+  const guildFar = edit.radius * 0.6;
+  const rows = edit.radius * (edit.walls > 1 ? 0.56 : 0.25);
   for (
-    let far = edit.radius * (edit.walls > 1 ? 0.56 : 0.25);
+    let far = edit.temple > 0 ? Math.max(rows, temple.along + 11) : rows;
     far < edit.radius * 0.86;
     far += 21
   ) {
@@ -268,12 +286,65 @@ function ruin(
       const onStreet = Array.from({ length: gates }, (_, g) =>
         Math.abs(sine((a - gateAt(g)) / 2)),
       ).some((s) => 2 * s * far < 9);
-      if (onStreet || r.nextFloat() < 0.25) continue;
+      const byGuild =
+        edit.guild > 0 &&
+        Math.abs(far - guildFar) < guild.across + 10 &&
+        2 * Math.abs(sine((a - guildAt) / 2)) * far < guild.along + 11;
+      if (onStreet || byGuild || r.nextFloat() < 0.25) continue;
       built++;
       house(at(a, far + r.range(-2, 2)), a + r.range(-0.12, 0.12), r.range(4, 6.5), r.range(3, 4));
     }
   }
-  if (edit.walls > 1) house(center, first, 11, 7);
+  const tall = r.fork('tall');
+  if (edit.temple > 0) hall(center, first, temple, edit.temple >= 14 && tall.chance(0.6));
+  if (edit.guild > 0) hall(at(guildAt, guildFar), guildAt + PI / 2, guild, false);
+
+  /** A hall of the best masonry the town had: its gable, or its tower too, outlasts all the rest. */
+  function hall(dir: Vec3d, heading: number, h: Hall, tower: boolean): void {
+    const { along, across, height } = h;
+    operators.push(raise(dir, { along, across, heading }, 1.1 * left.bank, 4, ref));
+    const s = [sine(heading), cosine(heading)];
+    const side = (x: number, y: number): Vec3d =>
+      offsetBy(dir, x * s[0] + y * s[1], x * s[1] - y * s[0], R);
+    const put = (
+      x: number,
+      y: number,
+      turn: number,
+      shape: Stone['shape'],
+      size: Stone['size'],
+    ): void => {
+      stones.push({ dir: plain(side(x, y)), heading: heading + turn, size, lean: 0, shape, what: 'wall' }); // prettier-ignore
+    };
+    const top = height * TALL[edit.state] * tall.range(0.9, 1);
+    put(along, 0, PI / 2, 'gable', [2 * across, 1.4, top]);
+    // The far end has lost its gable more often than not.
+    if (tall.chance(0.3))
+      put(-along, 0, -PI / 2, 'gable', [2 * across, 1.3, top * tall.range(0.55, 0.8)]);
+    else wall(side(-along, 0), heading + PI / 2, 2 * across, 1.2, 0.3 * height);
+    const n = Math.max(3, Math.round((2 * along) / 6));
+    const step = (2 * along) / n;
+    for (let k = 0; k < n; k++)
+      for (const e of [-1, 1])
+        wall(side(-along + (k + 0.5) * step, e * across), heading, step + 0.2, 1.1, 0.45 * height);
+    // Two rows of piers; the roof they held is gone, and some of them went with it.
+    if (across > 5)
+      for (let k = 1; k < n; k++)
+        for (const e of [-1, 1])
+          if (tall.nextFloat() < 0.35 + 0.6 * left.walls)
+            put(-along + k * step, 0.48 * e * across, 0, 'pier', [
+              1.5,
+              1.5,
+              0.42 * top * tall.range(0.35, 1),
+            ]);
+    if (tower) {
+      const wide = clamp(0.3 * height, 4.5, 8);
+      put(along - wide / 2 + 0.5, across + wide / 2 + 0.7, PI / 2, 'tower', [
+        wide,
+        wide,
+        1.2 * top,
+      ]);
+    }
+  }
 
   function house(dir: Vec3d, heading: number, along: number, across: number): void {
     const delta = T.platform * (0.5 + 0.5 * left.bank);
@@ -293,6 +364,85 @@ function ruin(
     plain(at(gateAt(k), edit.radius + T.bank.top + T.bank.height / T.bank.tan)),
   );
   return { operators, stones, gates: ways, notes: [] };
+}
+
+interface Hall {
+  /** Half its length and half its width (m). */
+  along: number;
+  across: number;
+  height: number;
+}
+/** The plan of a hall so tall, no longer than there is room for. */
+function hallOf(height: number, room: number): Hall {
+  const along = Math.min(room, clamp(0.85 * height, 8, 21));
+  return { along, across: clamp(0.36 * height, 4, 0.55 * along), height };
+}
+
+/** A house in the country: a yard with a gate, a range of rooms behind a row of piers, a wing and a bath. */
+function villa(
+  center: Vec3d,
+  edit: { width: number; depth: number; state: TraceState },
+  R: number,
+  ref: number,
+  r: Rng,
+): Marks {
+  const m = new Mason(center, r.range(0, 2 * PI), edit.state, R, ref, r);
+  const [w, d] = [edit.width / 2, edit.depth / 2];
+  // The yard's wall, open ahead.
+  const run = (x0: number, y0: number, x1: number, y1: number): void => {
+    const [dx, dy] = [x1 - x0, y1 - y0];
+    const long = Math.sqrt(dx * dx + dy * dy);
+    const n = Math.max(1, Math.round(long / 6));
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n;
+      m.wall(x0 + t * dx, y0 + t * dy, dy === 0 ? PI / 2 : 0, long / n + 0.2, 0.7, 2.2);
+    }
+  };
+  run(-w, -d, -w, d);
+  run(w, -d, w, d);
+  run(-w, -d, w, -d);
+  run(-w, d, -3, d);
+  run(3, d, w, d);
+  for (const e of [-1, 1])
+    m.put(3 * e, d, 0, { size: [1, 1, 3.4 * m.tall], lean: 0, shape: 'pier', what: 'wall' });
+  // The range at the back: rooms side by side, the hall in the middle higher than the rest.
+  const back = -d + 6.5;
+  const room = (1.5 * w) / 5;
+  const heading = m.heading;
+  const platform = (x: number, y: number, across: number, along: number, delta: number): void => {
+    m.operators.push(raise(m.at(x, y), { along, across, heading }, delta, 1.6, ref));
+  };
+  platform(0, back, 2.5 * room, 4.4, 0.6);
+  for (let k = -2; k <= 2; k++) m.room(k * room, back, 3.8, room / 2, k === 0 ? 5 : 2.8, 0.6);
+  const tall = 8 * TALL[edit.state];
+  m.put(0, back - 3.8, PI / 2, {
+    size: [room + 1.5, 0.9, tall],
+    lean: 0,
+    shape: 'gable',
+    what: 'wall',
+  });
+  for (let x = -2.4 * room; x <= 2.4 * room; x += 3.1)
+    if (r.nextFloat() < 0.3 + 0.6 * m.tall)
+      m.put(x, back + 7, 0, {
+        size: [0.6, 0.6, 3 * r.range(0.3, 1)],
+        lean: 0,
+        shape: 'pier',
+        what: 'wall',
+      });
+  // A wing on one side of the court, and on the other the bath: a warm room and a round pool.
+  const e = r.chance(0.5) ? 1 : -1;
+  const long = Math.min(6, d - 9);
+  m.room(e * (w - 5), 2, long, 2.8, 2.6, 0.6);
+  const pool = m.at(-e * (w - 6), 1);
+  m.operators.push(raise(pool, { radius: 2.4 }, -0.9 * lerp(0.4, 1, m.tall), 0.8, ref));
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * 2 * PI;
+    m.wall(-e * (w - 6) + 3.3 * sine(a), 1 + 3.3 * cosine(a), a + PI / 2, 2.1, 0.5, 0.8);
+  }
+  m.room(-e * (w - 5), 1 + 3.3 + 3.6, 2.6, 2.6, 2.6, 0.6);
+  m.rubble(0, back, 1.6 * room, 7);
+  m.rubble(0, 0, 0.6 * w, 4);
+  return { operators: m.operators, stones: m.stones, gates: [plain(m.at(0, d + 4))], notes: [] };
 }
 
 export function mound(

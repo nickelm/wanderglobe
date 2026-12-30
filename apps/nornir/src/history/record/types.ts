@@ -15,7 +15,7 @@ import type { Language, Lexicon, Name, NameId } from '../../naming/types';
 import type { PlaceKind } from '../snapshot/format';
 
 export const RECORD_FORMAT = 'nornir-history';
-export const RECORD_VERSION = 7;
+export const RECORD_VERSION = 8;
 
 export type EntityKind =
   | 'region'
@@ -35,7 +35,8 @@ export type EntityKind =
   | 'deed'
   | 'feature'
   | 'cave'
-  | 'work';
+  | 'work'
+  | 'treasure';
 export type EntityRef = `${EntityKind}/${number}`;
 
 export type EventKind =
@@ -59,6 +60,23 @@ export type EventKind =
   | 'settlement-abandoned'
   | 'settlement-sacked'
   | 'settlement-refounded'
+  // what else happens in a town (`sim/tales.ts`)
+  | 'town-raises' // it builds, is granted or takes up something
+  | 'town-struck'
+  | 'town-mends'
+  | 'town-quarrel'
+  | 'town-tale'
+  | 'town-fails' // the ground or the times begin to give it up
+  // things with a history of their own
+  | 'treasure-made'
+  | 'treasure-moved'
+  | 'treasure-tale'
+  | 'treasure-lost'
+  | 'treasure-found'
+  | 'riddle-clue'
+  | 'riddle-solved'
+  | 'estate-built'
+  | 'estate-left'
   | 'hall-deepened'
   // halls in trouble, and what became of them
   | 'hall-warned' // water, cracks, a thin vein: a level lost, or the first sign of a fall
@@ -207,6 +225,32 @@ export const CRAFTS = [
 ] as const;
 export type Craft = (typeof CRAFTS)[number];
 
+/** What a people is known for raising, wherever it lives. */
+export type Raises =
+  | 'towers'
+  | 'bridges'
+  | 'walls'
+  | 'standing stones'
+  | 'gardens'
+  | 'baths'
+  | 'halls'
+  | 'wells'
+  | 'roads'
+  | 'lamps';
+
+/** What a people is known by for as long as it lasts, and how it came to be so (`sim/customs.ts`). */
+export interface Customs {
+  raises: Raises;
+  raisesBecause: string;
+  /** What they fear, and what they do about it, after "they". */
+  fears: string;
+  against: string;
+  fearsBecause: string;
+  /** The feast they keep, with its article. */
+  feast: string;
+  feastBecause: string;
+}
+
 export interface Culture {
   id: number;
   name: NameId;
@@ -234,6 +278,7 @@ export interface Culture {
   /** How they bury their dead and raise their halls: one phrase each. */
   burial: string;
   building: string;
+  customs: Customs;
   school: { shard: number; because: string } | null;
   /** What it has learned to make (D-209), each with its year and event; a daughter keeps her parent's. */
   crafts: { craft: Craft; year: number; event: number }[];
@@ -543,6 +588,8 @@ export type TraceKind =
   | 'dwelling'
   | 'cave'
   | 'cistern'
+  // a house in the country, with its court, hall and bath (WP-3.13)
+  | 'villa'
   // great works
   | 'canal'
   | 'dam'
@@ -558,7 +605,15 @@ export type TraceState = 'standing' | 'weathered' | 'broken' | 'overgrown' | 'bu
  * only: nothing applies it.
  */
 export type ProposedEdit =
-  | { call: 'addRuin'; radius: number; walls: number; state: TraceState }
+  | {
+      call: 'addRuin';
+      radius: number;
+      walls: number;
+      /** How tall its temple and its guild hall were (m), 0 where it had none. */
+      temple: number;
+      guild: number;
+      state: TraceState;
+    }
   | {
       call: 'addRoad';
       class: 'road' | 'track';
@@ -574,6 +629,9 @@ export type ProposedEdit =
       width: number;
       state: TraceState;
     }
+  /** A villa: a yard `width` by `depth` (m) within its wall, with a hall, a bath and a court. */
+  /** A house in the country: its yard, and how far that reaches from its middle (m). */
+  | { call: 'addVilla'; width: number; depth: number; radius: number; state: TraceState }
   | { call: 'addMonument'; form: string; height: number; radius: number; state: TraceState }
   /**
    * `kerb`: a ring of stones round its foot, for a mound with a chamber in it. `steps`: the terraces
@@ -835,6 +893,58 @@ export interface Heirloom {
   because: string;
 }
 
+export type TreasureKind =
+  'crown' | 'bell' | 'book' | 'sword' | 'cup' | 'horn' | 'cloak' | 'harp' | 'lamp' | 'chair';
+
+/** A thing the world tells of: who made it and for what, and every place it has been (WP-3.17). */
+export interface Treasure {
+  id: number;
+  kind: TreasureKind;
+  /** In the tongue of whoever made it. */
+  name: NameId;
+  culture: number;
+  maker: number;
+  made: number;
+  event: number;
+  /**
+   * Where it has been, from each year on. `kept`: in a settlement, where it could be seen. `hidden`:
+   * someone put it where it is. `lost`: nobody ever knew. `gone`: there is no such thing any more.
+   */
+  places: {
+    year: number;
+    event: number;
+    state: 'kept' | 'hidden' | 'lost' | 'gone';
+    /** Where it is kept, or the settlement it lies in or near. */
+    settlement: number;
+    region: number;
+    /** Whom the place answered to. */
+    realm: number;
+    /** Where exactly something hidden or lost lies: "down the well of {settlement/3}". */
+    where?: string;
+  }[];
+}
+
+export type RiddleKind = 'treasure' | 'heir' | 'empty town' | 'death' | 'copy';
+
+/**
+ * Something the world wonders about (WP-3.17). The record knows the answer; the people of the world
+ * have only what the clues say, unless somebody has put them together.
+ */
+export interface Riddle {
+  id: number;
+  kind: RiddleKind;
+  question: string;
+  answer: string;
+  /** What raised the question. */
+  opened: number;
+  /** Events that say something of the answer, each to be asked about where it happened. */
+  clues: number[];
+  /** The event that settled it, −1 while nobody knows. */
+  solved: number;
+  /** What it is about. */
+  about: EntityRef[];
+}
+
 /** What grows where the schools of two aspects meet (D-203), by the aspects' properties. */
 export type HybridKind =
   | 'steam'
@@ -1046,6 +1156,8 @@ export interface HistoryRecord {
   schools: School[];
   hybrids: Hybrid[];
   heirlooms: Heirloom[];
+  treasures: Treasure[];
+  riddles: Riddle[];
   cultures: Culture[];
   faiths: Faith[];
   settlements: Settlement[];

@@ -5,13 +5,13 @@
  */
 import { wayOf } from '../record/kinds';
 import type { NamePart } from '../../naming/types';
-import { clamp01, exp, log, ramp } from '../maths';
+import { clamp01, exp, lerp, log, ramp } from '../maths';
 import type { Cause, Effect, HallSiege, HistoryEvent, War, WarKind } from '../record/types';
 import { fieldsLost, hallTaken } from './below';
 import { roadsOf } from './deepRoads';
 import { burnOut, hallOf, setGate } from './halls';
 import { lodges, ordinal, ruin } from './peoples';
-import { counted } from '../chronicle/prose';
+import { capital, counted } from '../chronicle/prose';
 import { bentBy } from './culture';
 import { breach, broughtTogether, cameBy, heldBehind, tollsOf, wallBefore } from './greatWorks';
 import { die, earn, GROWN, lives, makePerson } from './persons';
@@ -32,13 +32,24 @@ import {
 import type { Dwelling } from './land';
 import { lostWords } from './shards';
 import type { LiveRealm, LiveSettlement, Relation, Sim } from './state';
-import { STRAIT, TICK } from './state';
+import { draw, STRAIT, TICK } from './state';
+import { phrase } from './wording';
+import { stolenBy } from './treasures';
 
 export const WAR_TUNING = {
   /** Chance a tick of the strongest wish becoming a war. */
   chance: 0.05,
   /** Share of a people that can be called to arms. */
   levy: 0.05,
+  /**
+   * Chance that an army burns a place of a district it has won, in country that lies waste already
+   * and in country that war has not touched, where there is more to burn; how much less each village
+   * burned makes it for the rest of the war, since the others are warned; and that nobody builds
+   * there again.
+   */
+  burns: [0.4, 1],
+  warned: 0.5,
+  forGood: 0.88,
   /** Longest war (years). */
   longest: 18,
 } as const;
@@ -67,6 +78,8 @@ interface LiveWar {
   hall: HallCamp | null;
   /** Fights won in it, by who led. */
   wins: Map<number, number>;
+  /** Villages burned in it. */
+  burned: number;
   over: boolean;
 }
 interface HallCamp {
@@ -230,6 +243,15 @@ function wish(sim: Sim, a: LiveRealm, b: LiveRealm, rel: Relation): Wish | null 
     break;
   }
   wishes.push(...hallWishes(sim, a, b));
+  for (const { because, what } of stolenBy(sim, a, b))
+    wishes.push({
+      kind: 'wealth',
+      want: 0.95,
+      good: what.split(' {')[0],
+      goal: b.capitalRegion,
+      because: [because],
+      text: `${A} went to war with ${B} to bring home ${what}`,
+    });
   const toll = tollsOf(sim, a, b);
   if (toll)
     wishes.push({
@@ -453,6 +475,12 @@ export function beginWars(sim: Sim): void {
       rebel(sim, a);
       continue;
     }
+    const mood = 0.7 + 0.6 * sim.cultures[a.rec.culture].rec.traits.martial;
+    const chance =
+      WAR_TUNING.chance * sim.temper.strife * (conquering(sim, a) ? 7 : 1) * mood * TICK;
+    // Most years nothing it could want would be reason enough, and nobody need ask what it wants.
+    const roll = r.nextFloat();
+    if (roll >= chance * MOST_WANTED) continue;
     const sa = strength(sim, a);
     let best: { b: LiveRealm; w: Wish; score: number } | null = null;
     for (const [id] of a.neighbors) {
@@ -468,11 +496,11 @@ export function beginWars(sim: Sim): void {
       const score = w.want * ramp(odds, 0.3, 0.62) * (0.65 - 0.75 * rel.opinion);
       if (!best || score > best.score) best = { b, w, score };
     }
-    const chance = WAR_TUNING.chance * sim.temper.strife * (conquering(sim, a) ? 7 : 1);
-    const mood = 0.7 + 0.6 * sim.cultures[a.rec.culture].rec.traits.martial;
-    if (best && r.chance(chance * best.score * mood * TICK)) declare(sim, a, best.b, best.w);
+    if (best && roll < chance * best.score) declare(sim, a, best.b, best.w);
   }
 }
+/** No wish weighs more than this, with the odds and the anger that go with it. */
+const MOST_WANTED = 2;
 
 /** A realm under homage throws it off when its lord is weak. */
 function rebel(sim: Sim, v: LiveRealm): void {
@@ -538,7 +566,10 @@ function nameWar(sim: Sim, id: number, w: Wish, a: LiveRealm, b: LiveRealm, even
   const pick = ((): [string, NamePart] => {
     switch (w.kind) {
       case 'wealth':
-        return [`the ${w.over === 'vein' ? 'Vein' : goods[w.good ?? 'ore']} War of {0}`, place];
+        return [
+          `the ${w.over === 'vein' ? 'Vein' : (goods[w.good ?? 'ore'] ?? capital(w.good!.replace('the ', '')))} War of {0}`,
+          place,
+        ];
       case 'succession':
         return ['the War of the Throne of {0}', { name: b.country }];
       case 'holy':
@@ -681,6 +712,7 @@ function declare(sim: Sim, a: LiveRealm, b: LiveRealm, w: Wish): void {
           ? broughtTogether(sim, a.id, b.id).filter((c) => 'how' in c && /neighbors/.test(c.how))
           : []),
         ...oaths,
+        ...stolenBy(sim, a, b).map((x) => x.because),
       ],
       effects: [{ what: 'founded', ref: `war/${id}`, text: 'the war' }, ...broken],
       weight: 0.22 + Math.min(0.3, size / 200) + 0.03 * helpers.length,
@@ -717,6 +749,7 @@ function declare(sim: Sim, a: LiveRealm, b: LiveRealm, w: Wish): void {
     held: 0,
     hall: null,
     wins: new Map(),
+    burned: 0,
     over: false,
   });
 }
@@ -863,8 +896,8 @@ function march(sim: Sim, w: LiveWar): void {
       ? `{person/${ca}} of ${A} took {settlement/${seat}} from ${B} after ${r.pick(['a month', 'three months', 'a winter', 'half a year'])}${slain ? `, and {person/${cb}}, who had held it, was slain` : ''}`
       : `{person/${cb}} held {settlement/${seat}} for ${B}${slain ? `; {person/${ca}} was slain ${BEFORE[sim.settlements[seat].site.dwelling]}, and ${camp}` : `, and ${camp}`}`
     : won
-      ? `${said}, {person/${ca}} of ${A} beat {person/${cb}} of ${B}${tail}`
-      : `${said}, {person/${cb}} of ${B} threw back {person/${ca}} of ${A}${tail}`;
+      ? `${said}, ${fought(sim, `{person/${ca}} of ${A}`, `{person/${cb}} of ${B}`, slain ? WON.slice(0, 1) : WON)}${tail}`
+      : `${said}, ${fought(sim, `{person/${cb}} of ${B}`, `{person/${ca}} of ${A}`, slain ? HELD_OFF.slice(0, 1) : HELD_OFF)}${tail}`;
   const e = sim.emit(kind, at, text, {
     who: [
       ['attacker', `realm/${lead.id}`],
@@ -891,7 +924,8 @@ function march(sim: Sim, w: LiveWar): void {
   sim.fields.set(e.id, { place, from, culture: lead.rec.culture });
   sim.people[at] = Math.max(10, sim.people[at] - dead * 0.3);
   sim.people[lead.capitalRegion] = Math.max(10, sim.people[lead.capitalRegion] - dead * 0.2);
-  sim.waste[at] = Math.min(1, sim.waste[at] + 0.25);
+  const waste = sim.waste[at];
+  sim.waste[at] = Math.min(1, waste + 0.25);
   sim.strike(at, e.id, siege ? 'it had been besieged' : 'armies had fought over it', 0.4);
   us.spent += (won ? 0.09 : 0.2) + 0.3 * (dead / (sa + 1));
   them.spent += (won ? 0.2 : 0.09) + 0.3 * (dead / (sb + 1));
@@ -904,6 +938,18 @@ function march(sim: Sim, w: LiveWar): void {
   if (won) {
     if (barred) breach(sim, barred, lead, e);
     if (siege) sack(sim, w, lead, foe, seat, e);
+    harry(
+      sim,
+      w,
+      lead,
+      foe,
+      at,
+      e,
+      siege
+        ? 'the army had lain in the country round it all that time'
+        : 'the battle had been won, and the road was open',
+      waste,
+    );
     take(sim, w, us, them, lead, foe, at, e);
     w.turn = r.chance(0.75) ? w.turn : w.turn === 0 ? 1 : 0;
   } else w.turn = w.turn === 0 ? 1 : 0;
@@ -1292,6 +1338,7 @@ function walkIn(
   w.rec.events.push(e.id);
   us.spent += 0.05;
   them.spent += 0.1;
+  harry(sim, w, lead, foe, at, e, 'nobody had stood in the way', sim.waste[at]);
   take(sim, w, us, them, lead, foe, at, e);
   if (!w.over) judge(sim, w);
 }
@@ -1343,6 +1390,84 @@ function takeFrom(sim: Sim, s: LiveSettlement, share: number): number {
     sim.minorityShare[region] = clamp01((sim.wayIn(region) === 'hall' ? all - within : within - lost) / (all - lost)); // prettier-ignore
   return lost;
 }
+
+/** How a battle went, for `{a}`, who had the better of `{b}`: for one who had come, and one who had waited. */
+const WON: readonly string[] = [
+  '{a} beat {b}', '{a} beat {b}', '{a} broke the line of {b} [before noon|in the rain|at the third try]', '{a} came out of the fog behind {b} and won the day',
+  '{a} caught {b} [at breakfast|crossing a stream|with the sun in the eyes] and won', '{a} drove {b} from the field [by evening|and slept in the tents]', '{a} feigned a flight and beat {b}, who had followed',
+]; // prettier-ignore
+const HELD_OFF: readonly string[] = [
+  '{a} threw back {b}', '{a} threw back {b}', '{a} held the ridge all day, and {b} went home [in the dark|with fewer]', '{a} let {b} come up the hill three times, and down it three times',
+  '{a} dug in behind stakes and stopped {b}', '{a} had the better ground and kept it against {b}', '{a} opened the sluices on {b} and stood dry to watch',
+]; // prettier-ignore
+const fought = (sim: Sim, a: string, b: string, how: readonly string[]): string =>
+  phrase(sim, how[0], how).replace('{a}', a).replace('{b}', b);
+
+/** How an army on the march leaves a small place, by how its people live. */
+const HARRIED: Readonly<Record<Exclude<Dwelling, 'hall'>, readonly string[]>> = {
+  above: [
+    'The army of {foe} burned {at} on its way through',
+    '{foe} had the [mill|granary|great barn] of {at} fired, and the wind did the rest',
+    'Riders of {foe} came to {at} [at first light|on a feast day|in the middle of the hay], and by evening there was no {at}',
+    '{at} shut its gate on the army of {foe}, which had no time for a siege and shot fire over the wall',
+    'Soldiers of {foe} wintered at {at}, ate the seed corn and burned the houses when they left',
+    '{at} was burned so that {own} should find no roof there; the soldiers of {foe} let the people take [what they could carry|their animals|nothing]',
+    'The people of {at} [hid in the reeds|stood in the woods|went up the hill] and counted their roofs as {foe} burned them',
+    '{foe} wanted oxen of {at}; it had none left to give, and was burned for a liar',
+  ],
+  bank: ['The army of {foe} set straw alight in the doors of {at}, and those who came out did not go back', 'Soldiers of {foe} dug {at} open for its silver, found turnips, and broke the roof in', 'The horses of {foe} went through the roofs of {at}, and what they left standing was burned'],
+}; // prettier-ignore
+const WHY_BURNED: readonly string[] = [
+  'an army eats a village a day', '{own} was to have nothing to come back to', 'the riders had not been paid', 'somebody there had shot at a messenger',
+  'its people had fed the other side', 'smoke is the cheapest way to say that an army is near', 'the captain had been told to hurry, and took hostages nowhere',
+]; // prettier-ignore
+
+/**
+ * An army that has come through burns a village or a small town of the district, though never the last
+ * of its kind there. Most are never built again: they are the black ruins of the countryside (WP-3.13).
+ * `before` is how waste the district lay when the army came.
+ */
+function harry(sim: Sim, w: LiveWar, lead: LiveRealm, foe: LiveRealm, at: number, e: HistoryEvent, how: string, before: number): void {
+  const r = sim.rng('harrying');
+  const [waste, whole] = WAR_TUNING.burns;
+  const warned = 1 + WAR_TUNING.warned * w.burned;
+  if (!r.chance(lerp(whole, waste, ramp(before, 0.1, 0.45)) / warned)) return;
+  const seat = sim.seatOf(at);
+  const can = sim.standing[at].filter((id) => {
+    const { site, people } = sim.settlements[id];
+    if (id === seat || id === foe.capital || people < 20 || site.dwelling === 'hall') return false;
+    return sim.standing[at].filter((x) => sim.settlements[x].site.dwelling === site.dwelling).length > 1;
+  });
+  if (can.length === 0) return;
+  w.burned++;
+  // The larger places have more to eat in them.
+  const id = can[draw(r, can.map((x) => Math.sqrt(sim.settlements[x].people)))];
+  const s = sim.settlements[id];
+  const { dwelling } = s.site;
+  const lost = Math.min(s.people, sim.people[at] * 0.5) * r.range(0.3, 0.8);
+  const words: Record<string, string> = { foe: `{realm/${lead.id}}`, own: `{realm/${foe.id}}`, at: `{settlement/${id}}` };
+  const put = (line: string): string => line.replace(/\{([a-z]+)\}/g, (_, key: string) => words[key]);
+  const said = put(phrase(sim, `harried ${dwelling}`, HARRIED[dwelling === 'bank' ? 'bank' : 'above']));
+  const x = sim.emit('settlement-sacked', at, `${said.charAt(0).toUpperCase()}${said.slice(1)}`, {
+    who: [
+      ['attacker', `realm/${lead.id}`],
+      ['defender', `realm/${foe.id}`],
+      ['place', `settlement/${id}`],
+    ],
+    because: [{ event: e.id, how }, { fact: put(phrase(sim, 'why burned', WHY_BURNED)) }],
+    effects: [{ what: 'ruined', ref: `settlement/${id}`, amount: Math.round(lost) }],
+    weight: 0.08 + Math.min(0.2, sim.toll(lost) / 30_000),
+    settlement: id,
+    war: w.rec.id,
+  });
+  w.rec.events.push(x.id);
+  w.rec.dead += Math.round(lost * 0.3);
+  sim.people[at] = Math.max(10, sim.people[at] - lost);
+  sim.waste[at] = Math.min(1, sim.waste[at] + 0.1);
+  sim.strike(at, x.id, `{settlement/${id}} had been burned by {realm/${lead.id}}`, 0.35);
+  if (r.chance(WAR_TUNING.forGood)) s.spent = 'burned';
+  ruin(sim, id, x.id);
+} // prettier-ignore
 
 function sack(
   sim: Sim,

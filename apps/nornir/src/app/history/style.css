@@ -828,7 +828,7 @@ code {
 }
 
 /* ---- Narrower ---- */
-@media (max-width: 1280px) {
+@media (max-width: 1400px) {
   .app {
     grid-template-columns: minmax(0, 1fr) 340px;
   }
@@ -842,7 +842,7 @@ code {
     display: block;
   }
 }
-@media (max-width: 1080px) {
+@media (max-width: 1240px) {
   .top h1 {
     display: none;
   }

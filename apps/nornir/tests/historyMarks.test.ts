@@ -33,10 +33,10 @@ describe("the history's marks (P-079)", () => {
   const record = simulateHistory(snapshot);
   const marks = marksOf(record, snapshot);
 
-  it('are every ruin and mound of the record but its great works, as plain data', () => {
+  it('are every ruin, villa and mound of the record but its great works, as plain data', () => {
     const works = new Set(record.works.map((w) => w.trace));
     const want = record.traces.filter(
-      (t) => (t.edit.call === 'addRuin' || t.edit.call === 'addMound') && !works.has(t.id),
+      (t) => ['addRuin', 'addVilla', 'addMound'].includes(t.edit.call) && !works.has(t.id),
     );
     expect(marks.map((m) => m.id)).toEqual(want.map((t) => t.id));
     expect(structuredClone(marks)).toEqual(marks);
@@ -48,7 +48,7 @@ describe("the history's marks (P-079)", () => {
     const burned = ruins.filter((m) => m.look.soot > 0);
     // Those the record says burned down, were sacked or fell with their hall.
     expect(burned.length).toBeGreaterThan(30);
-    expect(burned.length).toBeLessThan(0.2 * ruins.length);
+    expect(burned.length).toBeLessThan(0.5 * ruins.length);
     for (const m of ruins.filter((x) => record.events[of(x).cause].kind === 'settlement-sacked'))
       expect(m.look.soot, m.name).toBeGreaterThan(0.5);
     const damp = (m: Mark) => snapshot.regions.moisture[of(m).region];

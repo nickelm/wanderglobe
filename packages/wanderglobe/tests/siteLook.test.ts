@@ -58,7 +58,14 @@ describe("a site's stones", () => {
   });
 
   it('are of the painted masonry, not of a bare color', () => {
-    for (const id of ['site-wall-a', 'site-wall-b', 'site-wall-c'])
+    for (const id of [
+      'site-wall-a',
+      'site-wall-b',
+      'site-wall-c',
+      'site-gable',
+      'site-pier',
+      'site-tower',
+    ])
       expect(kitModel(id).material, id).toContain(MATERIAL.stone);
   });
 });

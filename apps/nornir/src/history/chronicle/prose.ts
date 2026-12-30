@@ -51,6 +51,8 @@ export function nameIdOf(record: HistoryRecord, ref: string, year = record.endYe
       return record.traces[id]?.name ?? -1;
     case 'work':
       return record.works[id]?.name ?? -1;
+    case 'treasure':
+      return record.treasures[id]?.name ?? -1;
     case 'event':
       return record.events[id]?.name ?? -1;
     default:

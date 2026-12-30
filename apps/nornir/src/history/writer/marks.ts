@@ -8,10 +8,11 @@ import type { HistoryRecord, ProposedEdit, Trace } from '../record/types';
 import type { HistorySnapshot, PlaceKind } from '../snapshot/format';
 import { headingTo, offsetBy } from './site';
 import { clamp, lerp, sine } from '../maths';
+import { ARMY } from '../sim/estates';
 import { BURNED } from '../sim/peoples';
 
 /** The edits the writer lays as a player comes near. */
-export type SiteEdit = Extract<ProposedEdit, { call: 'addRuin' | 'addMound' }>;
+export type SiteEdit = Extract<ProposedEdit, { call: 'addRuin' | 'addMound' | 'addVilla' }>;
 
 export interface Mark {
   /** The trace's id: with the seed, what its dice are thrown from. */
@@ -21,7 +22,7 @@ export interface Mark {
   /** Where the record has it, a unit direction, good to a cell of the history's map. */
   dir: [number, number, number];
   /** The kind of place it was built at. */
-  place: PlaceKind | 'height';
+  place: PlaceKind | 'height' | 'any';
   edit: SiteEdit;
   /** The headings in which the roads of the past left it (rad), the oldest first. */
   roads: number[];
@@ -66,7 +67,7 @@ export function markOf(
   land?: Pick<HistorySnapshot, 'regions'>,
 ): Mark | string {
   const { edit } = trace;
-  if (edit.call !== 'addRuin' && edit.call !== 'addMound')
+  if (edit.call !== 'addRuin' && edit.call !== 'addMound' && edit.call !== 'addVilla')
     return `the writer has no hand for ${edit.call} yet`;
   // Great works stay in the simulation until the engine has accepted them (D-1142).
   if (record.works.some((w) => w.trace === trace.id))
@@ -77,7 +78,11 @@ export function markOf(
     kind: trace.kind,
     name: record.names[trace.name].text,
     dir: trace.dir,
-    place: ruin ? record.settlements[trace.settlement].kind : 'height',
+    place: ruin
+      ? record.settlements[trace.settlement].kind
+      : edit.call === 'addVilla'
+        ? 'any'
+        : 'height',
     edit,
     roads: ruin ? roadsOf(record, trace) : [],
     look: lookOf(record, trace, land?.regions.moisture[trace.region] ?? MARK_TUNING.damp[1]),
@@ -105,12 +110,14 @@ function lookOf(record: HistoryRecord, trace: Trace, damp: number): MarkLook {
 
 /** Whether a town ended in fire: it burned down, an enemy sacked it, or its hall fell. */
 function burned(record: HistoryRecord, { edit, cause }: Trace): boolean {
-  if (edit.call !== 'addRuin' || cause < 0) return false;
+  if (cause < 0) return false;
   const end = record.events[cause];
+  if (edit.call === 'addVilla') return end.because.some((b) => 'how' in b && b.how === ARMY);
+  if (edit.call !== 'addRuin') return false;
   return (
     end.kind === 'settlement-sacked' ||
     end.kind === 'hall-falls' ||
-    end.because.some((b) => 'fact' in b && b.fact === BURNED)
+    end.because.some((b) => ('fact' in b ? b.fact : b.how) === BURNED)
   );
 }
 

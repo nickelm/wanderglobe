@@ -20,7 +20,23 @@ const WALLS = ['site-wall-a', 'site-wall-b', 'site-wall-c'] as const;
 const modelOf = (s: SiteStone): string =>
   s.shape === 'wall'
     ? WALLS[Math.floor(Math.abs(s.heading) * 1000) % WALLS.length]!
-    : `site-stone-${s.shape}`;
+    : s.shape === 'standing' || s.shape === 'boulder'
+      ? `site-stone-${s.shape}`
+      : `site-${s.shape}`;
+
+/** How thick a tower's walls are, as a share of its sides. */
+const TOWER_WALL = 0.25;
+/** The blocks that stop a body: all of a stone, but of a tower's corner its two walls. */
+function blocksOf(s: SiteStone, part: Placement): Placement[] {
+  if (s.shape !== 'tower') return [part];
+  const near = { ...part, z: part.z.clone().scale(TOWER_WALL) };
+  const side = {
+    ...part,
+    at: part.at.clone().addScaled(part.x, -(1 - TOWER_WALL) / 2),
+    x: part.x.clone().scale(TOWER_WALL),
+  };
+  return [near, side];
+}
 
 /** The part of a stone that stands on `ground` (m over the sea). */
 export function placeStone(s: SiteStone, ground: number, R: number): Placement {
@@ -60,6 +76,7 @@ export function stoneSolids(
 ): void {
   for (const s of stones) {
     const part = placeStone(s, ground(new Vec3d(...s.dir)), R);
-    partSolid({ ...part, model: SITE_BLOCK }, s.what, R, put);
+    for (const block of blocksOf(s, part))
+      partSolid({ ...block, model: SITE_BLOCK }, s.what, R, put);
   }
 }

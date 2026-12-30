@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { PLANET_RADIUS } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
+import { buildModel } from '../src/render/common/models/builder';
+import { modelSpec } from '../src/render/common/models/library';
 import { siteGround, siteTiles, SITE } from '../src/world/sites/site';
 import type { SiteStone } from '../src/world/sites/site';
 import { placeStone, SITE_FOOT, stoneSolids } from '../src/world/sites/stones';
@@ -59,6 +61,34 @@ describe("a site's stones (P-079)", () => {
       (s) => got.push(s),
     );
     expect(got.map((s) => s.what)).toEqual(['wall', 'gatepost']);
+  });
+
+  it("stop a body at a tower's two walls and let it into the corner between them", () => {
+    const got: Solid[] = [];
+    const tower = stone({ size: [8, 6, 12], shape: 'tower', what: 'tower' });
+    stoneSolids([tower], () => 100, R, (s) => got.push(s)); // prettier-ignore
+    const inside = (x: number, y: number): boolean =>
+      got.some((b) => {
+        const d = new Vec3d(x / R, y / R, 1).sub(b.at);
+        return (
+          Math.abs(d.dot(b.ax)) * R < b.halfLength + 0.1 &&
+          Math.abs(d.dot(b.side)) * R < b.halfWidth + 0.1
+        );
+      });
+    // Its drawn walls to a hand's breadth, each corner of them above the ground, and the empty quarter beside them.
+    const { model, at, x, y, z } = placeStone(tower, 100, R);
+    const { position } = buildModel(modelSpec(model));
+    let walls = 0;
+    for (let i = 0; i < position.length; i += 3) {
+      const [a, b, c] = position.subarray(i, i + 3);
+      if (b! < -0.6 || c! < 0.02 || Math.abs(a!) > 0.49) continue;
+      const p = local(at.clone().addScaled(x, a!).addScaled(y, b!).addScaled(z, c!)); // prettier-ignore
+      walls++;
+      expect(inside(p[0]!, p[1]!), `${a} ${b} ${c}`).toBe(true);
+    }
+    expect(walls).toBeGreaterThan(20);
+    const open = local(at.clone().addScaled(x, 0.25).addScaled(z, 0.7));
+    expect(inside(open[0]!, open[1]!)).toBe(false);
   });
 });
 

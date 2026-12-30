@@ -4,6 +4,7 @@
  * done or not, each as a proposed change to the terrain with its place, age, builder and cause. The
  * record proposes; the edit writer of P-047 is what will one day apply them.
  */
+import { log, ramp } from '../maths';
 import { counted, splitRef, thousands } from '../chronicle/prose';
 import type {
   CaveHistory,
@@ -19,6 +20,7 @@ import type {
   TraceState,
 } from '../record/types';
 import { burialForm } from './burials';
+import { estatesOf } from './estates';
 import { floorsOf } from './halls';
 import { ordinal } from './peoples';
 import { outside } from './under';
@@ -34,6 +36,10 @@ export const TRACE_TUNING = {
   ruin: 90,
   fallen: 250,
 } as const;
+
+/** How tall a town's temple was, from 10 m where 400 lived to 30 m where 10,000 did. */
+const tallOf = (people: number): number =>
+  Math.round(10 + 20 * ramp(log(people), log(400), log(10_000)));
 
 /** How a work looks after so many years, in this climate. */
 function weathering(
@@ -119,6 +125,8 @@ export function leaveTraces(sim: Sim): Trace[] {
           call: 'addRuin',
           radius,
           walls: open >= 1000 ? 2 : open >= 300 ? 1 : 0,
+          temple: open >= 400 ? tallOf(open) : 0,
+          guild: open >= 1000 ? Math.round(0.7 * tallOf(open)) : 0,
           state,
         }),
       });
@@ -295,6 +303,35 @@ export function leaveTraces(sim: Sim): Trace[] {
               ),
               state,
             },
+    });
+  }
+
+  for (const v of estatesOf(sim)) {
+    const { died, endEvent } = sim.realms[v.realm].rec;
+    const left = v.left ?? (died >= 0 ? { year: died, event: endEvent } : null);
+    add({
+      kind: 'villa',
+      region: v.region,
+      dir: v.dir,
+      made: v.year,
+      left: left?.year ?? -1,
+      culture: v.culture,
+      realm: v.realm,
+      person: v.person,
+      settlement: -1,
+      cause: left?.event ?? v.event,
+      origin: v.event,
+      stone: sim.cultures[v.culture].rec.stone,
+      template: 'the House of {0}',
+      base: sim.persons[v.person].rec.name,
+      text: `{person/${v.person}}, ${v.owner} of {realm/${v.realm}}, had this house, with ${v.with}`,
+      edit: (state) => ({
+        call: 'addVilla',
+        width: v.size[0],
+        depth: v.size[1],
+        radius: Math.ceil(0.5 * Math.sqrt(v.size[0] * v.size[0] + v.size[1] * v.size[1])),
+        state,
+      }),
     });
   }
 
