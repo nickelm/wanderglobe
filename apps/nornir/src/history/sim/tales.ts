@@ -312,13 +312,22 @@ export const TALES: readonly Tale[] = [
     key: 'fire', kind: 'town-struck', weight: 1.1, asks: { dwelling: 'above', people: [120] }, harm: 0.08, again: 260,
     tells: [
       'Half of {at} burned [on the night of a wedding|while the men were at the hay|in a dry spring wind]',
-      'A fire that began in [the bakehouse|a drying barn|the smithy] took {at} from one end to the other; the only thing left standing was [the chimney of the inn|the well house|one apple tree]',
+      'A fire that began in [the bakehouse|a drying barn|the smithy|an inn] took {at} from one end to the other; the only thing left standing was [the chimney of the inn|the well house|one apple tree|a gate]',
+      '{number} houses of {at} burned, and [the people of {near} brought bread and straw|{near} sent buckets, the day after|the people slept in the temple until harvest]',
+      'Lightning struck [the granary|the tallest house|a haystack] at {at}, and the street beside it burned down',
+      'Fire ran along the roofs of {at} faster than a boy could along the street, and [the brook stopped it|stopped at the house of a widow, who never said why]',
     ],
     because: ['its roofs were thatch and stood wall to wall', 'there had been no rain for nine weeks', 'a candle had been left burning for somebody who was late', 'sparks had blown over from the charcoal pits'],
   },
   {
     key: 'flood', kind: 'town-struck', weight: 1.3, asks: { river: true, dwelling: 'above' }, harm: 0.06, again: 240,
-    tells: ['[The river|{river}] came into {at} by night and stood [knee deep in the temple|up to the window sills] for a week', 'The spring flood took the lower houses of {at}; a cradle was found two days downstream, and the child in it was well'],
+    tells: [
+      '[The river|{river}] came into {at} by night and stood [knee deep in the temple|up to the window sills] for a week',
+      'The spring flood took the lower houses of {at}; a cradle was found two days downstream, and the child in it was well',
+      '{at} woke on an island, and [ferried its cows in pairs|stayed one for a month|ate eels]',
+      'The [bridge|mill|washing place] of {at} went by [in one piece|on its side|with somebody on it] when the water rose',
+      'Brown water took {number} houses of {at} and left a field of gravel where the gardens had been',
+    ],
     because: ['snow had lain late in the hills and then gone in three days', 'the woods upstream had been felled', 'an ice jam had broken above the town'],
   },
   {
@@ -338,7 +347,13 @@ export const TALES: readonly Tale[] = [
   },
   {
     key: 'murrain', kind: 'town-struck', weight: 0.9, harm: 0.03, again: 200,
-    tells: ['The cattle of {at} died in one month, and the people drew the plows themselves', 'A sickness took the [sheep|cattle|pigs] of {at}; the first animal to stay well was carried round the fields and never slaughtered'],
+    tells: [
+      'The [cattle|oxen|draft horses] of {at} died [in one month|within a week of each other], and the people drew the plows themselves',
+      'A sickness took the [sheep|cattle|pigs|goats] of {at}; the first animal to stay well was carried round the fields and never slaughtered',
+      '{at} lost [half|two in three|all but nine] of its [cows|sheep|oxen] and ate [cabbage|turnips|the rest] that winter',
+      'The shepherds of {at} drove what was left of the flocks up to the high pastures and stayed there with them until the snow',
+      'The people of {at} burned {number} [sheds|carts of hay|barns] to be rid of a sickness of cattle, and it went on to {near}',
+    ],
     because: ['a drover had sold them a sick cow cheaply', 'the summer had been wet, and the hay was black'],
   },
   {
@@ -435,11 +450,14 @@ export const TALES: readonly Tale[] = [
     tells: ['After the shard broke out, [the milk of {at} would not sour|no two shadows at {at} fell the same way|the dead of {at} were buried face down, to be safe]', '{at} would not say what came to its wells that year; it dug new ones and filled in the old'],
   },
   {
-    key: 'own law', kind: 'town-raises', weight: 4, echo: ['realm-falls'], asks: { people: [200] },
+    key: 'own law', kind: 'town-raises', weight: 4, most: 260, echo: ['realm-falls'], asks: { people: [200] },
     tells: [
       'With {realm} gone, {at} lived by its own law for a generation, and [remembers it as the good years|wrote it on the temple door]',
       'The garrison of {at} was never told that its realm had fallen; it married into the town and kept the watch',
       'The people of {at} burned the tax rolls of the fallen realm, and then could not prove who owned what',
+      '{at} took down the arms of {realm} from its gate, [turned the board over and painted a pig on it|and put them up again whenever a stranger came]',
+      'The last judge {realm} had sent to {at} went on holding court there, unpaid, until [{number} years later|there was nobody left to judge]',
+      'The coins of {realm} went on being taken at {at} for [{number}|forty] years, by weight',
     ],
   },
   {
@@ -651,7 +669,7 @@ export const TALES: readonly Tale[] = [
     key: 'guild', kind: 'town-raises', weight: 1.6, asks: { people: [220] }, again: 500,
     tells: [
       'The {trades} of {at} formed a guild, [and a stranger with their tools was sent home without them|and would not say what it was for|with a chest that took three keys to open]',
-      'The {trades} and the {trades} of {at} fell out over [a street|a bell|who walks first in the procession], and each built a hall of its own',
+      'The {trades} and the {rivals} of {at} fell out over [a street|a bell|who walks first in the procession], and each built a hall of its own',
       'The {trades} of {at} put down their tools for {number} days, and got [a shorter day|a copper more|a new well]',
       '{at} forbade its {trades} to work [inside the gate|after dark|on feast days], and they moved to the other bank and did better',
     ],
@@ -663,13 +681,13 @@ export const TALES: readonly Tale[] = [
       '{at} became known for its {goods}, which were sold at markets where nobody could say where {at} was',
       '{at} began to live by {goods}; before that it had lived by what it could grow',
       'It was at {at} that {goods} were first marked with the maker’s sign, after {near} had sold bad ones under its name',
-      'A {trade} came to {at} for one night and stayed for good; the {goods} of the place are [her|his] doing',
+      'A {maker} came to {at} for one night and stayed for good; the {goods} of the place are [her|his] doing',
     ],
-    because: ['a {trade} from far off had married there', 'the soil was too thin to live by', 'the winters are long there, and hands get restless', '{near} paid well for them'],
+    because: ['a {maker} from far off had married there', 'the soil was too thin to live by', 'the winters are long there, and hands get restless', '{near} paid well for them'],
   },
   {
     key: 'known no more', kind: 'town-struck', weight: 1, harm: 0.04, after: { 'known for': 'it had lived by one thing' }, within: [50, 500],
-    tells: ['Nobody wanted the {goods} of {at} any longer, and the {trades} went back to digging', 'Better {goods} came up the road from {near}, at half the price of those of {at}', 'The last {trade} of {at} had no apprentice'],
+    tells: ['Nobody wanted the {goods} of {at} any longer, and the {makers} went back to digging', 'Better {goods} came up the road from {near}, at half the price of those of {at}', 'The last {maker} of {at} had no apprentice'],
   },
   {
     key: 'crop', kind: 'town-raises', weight: 1.3, asks: { dwelling: 'above' }, again: 600,
@@ -773,6 +791,11 @@ export interface Doom {
 }
 
 export const DOOMS: Readonly<Record<string, Doom>> = {
+  gone: {
+    omen: ['The people of {at} stopped coming to market[ at {near}|, and said that they were busy|, one after the other]', 'A light was seen going round the houses of {at} every night that year, always the same way'],
+    stand: ['A shepherd counted fewer lamps at {at} each week, and was told [to mind the sheep|that oil was dear]', '{at} asked its nearest neighbors for the loan of {number} carts and would not say what for'],
+    so: 'something had been wrong there for a while',
+  },
   cart: { omen: ['The first cart to try the new way up to {at} rolled back down and through the smith’s wall', 'A family of {at} moved down to the fields below the hill, and the others called them fools'], stand: ['{at} cut a road into its hillside, and [the first rain took it|carts still would not come up it in winter]'], so: 'the carts no longer came up to it' },
   'hill well': { omen: ['The well of {at} had to be let down by [two|three] more ropes that year'], stand: ['The people of {at} carried their water up from the valley, [two hundred steps|every morning], for as long as their knees allowed'], so: 'the water had sunk out of reach' },
   wind: { omen: ['The wind took the temple roof of {at} and set it down in {near}'], stand: ['{at} tied its roofs down with chains and stones'], so: 'the roofs had begun to go' },
@@ -821,7 +844,8 @@ export const WORDS: Readonly<Record<string, readonly string[]>> = {
   number: ['three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'eleven', 'twelve', 'fourteen', 'sixteen', 'nineteen', 'twenty'],
   trade: ['tanner', 'cooper', 'smith', 'weaver', 'dyer', 'mason', 'potter', 'candle maker', 'saddler', 'rope maker', 'fuller', 'baker', 'brewer', 'hatter', 'cutler', 'basket maker', 'wheelwright', 'thatcher', 'carver', 'bell founder'],
   trades: ['tanners', 'coopers', 'smiths', 'weavers', 'dyers', 'masons', 'potters', 'candle makers', 'saddlers', 'rope makers', 'fullers', 'bakers', 'brewers', 'hatters', 'cutlers', 'basket makers', 'wheelwrights', 'carters', 'carvers', 'butchers'],
-  goods: ['knives', 'cheeses', 'ropes', 'felt hats', 'saddles', 'blankets', 'candles', 'barrels', 'axes', 'combs', 'fish hooks', 'dried pears', 'honey cakes', 'glass beads', 'boots', 'drums', 'sieves', 'smoked hams', 'needles', 'gloves'],
+// maker : makers : what they make
+  goods: ['cutler:cutlers:knives', 'cheese maker:cheese makers:cheeses', 'rope maker:rope makers:ropes', 'hatter:hatters:felt hats', 'saddler:saddlers:saddles', 'weaver:weavers:blankets', 'candle maker:candle makers:candles', 'cooper:coopers:barrels', 'smith:smiths:axes', 'carver:carvers:combs', 'smith:smiths:fish hooks', 'baker:bakers:honey cakes', 'glassblower:glassblowers:glass beads', 'shoemaker:shoemakers:boots', 'drum maker:drum makers:drums', 'sieve maker:sieve makers:sieves', 'butcher:butchers:smoked hams', 'needle maker:needle makers:needles', 'glover:glovers:gloves', 'bow maker:bow makers:bows', 'lamp maker:lamp makers:lamps', 'potter:potters:jugs', 'basket maker:basket makers:baskets', 'dyer:dyers:red cloth', 'joiner:joiners:chests'],
   crop: ['barley', 'flax', 'hops', 'lentils', 'oats', 'buckwheat', 'turnips', 'peas', 'millet', 'hemp', 'cabbages', 'beans'],
   beast: ['ox', 'mule', 'sow', 'goat', 'gander', 'mare', 'ram', 'heifer'],
 }; // prettier-ignore

@@ -51,7 +51,10 @@ import { tellSchools } from './schools';
 import { dropShards, nameShards, noteKeepers, spreadCorruption, stirShards } from './shards';
 import { SAMPLE_YEARS, Sim, TICK, YEARS } from './state';
 import { leaveTraces } from './traces';
+import { keepEstates } from './estates';
+import { passRiddles, riddlesOf } from './riddles';
 import { liveTowns } from './towns';
+import { passTreasures, treasuresOf } from './treasures';
 import { gatherTribes } from './tribes';
 import { beginWars, campaign } from './wars';
 import { buildWorks } from './works';
@@ -116,6 +119,7 @@ export function simulateHistory(
     passYears(sim);
     campaign(sim);
     labor(sim);
+    liveTowns(sim);
     if (year % TICK === 0) {
       spreadCorruption(sim);
       harvests(sim);
@@ -125,7 +129,6 @@ export function simulateHistory(
       trouble(sim);
       keep(sim);
       growSettlements(sim);
-      liveTowns(sim);
       digRoads(sim);
       raiseChiefs(sim);
       surveyBorders(sim);
@@ -156,6 +159,9 @@ export function simulateHistory(
       options.onProgress?.(year / end, year);
     }
     doDeeds(sim, homes.ring);
+    keepEstates(sim);
+    passTreasures(sim);
+    passRiddles(sim);
   }
   sim.year = end;
 
@@ -192,6 +198,8 @@ export function simulateHistory(
     schools,
     hybrids,
     heirlooms,
+    treasures: treasuresOf(sim),
+    riddles: riddlesOf(sim),
     cultures: sim.cultures.map((x) => x.rec),
     faiths: sim.faiths.map((x) => x.rec),
     settlements: sim.settlements.map((x) => x.rec),

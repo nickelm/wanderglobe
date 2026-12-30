@@ -34,7 +34,7 @@ import { inForce } from './realms';
 import { draw, TICK } from './state';
 import type { LiveCulture, LiveSettlement, Sim } from './state';
 import { customsOf } from './customs';
-import { againWords, crowdedWords, foundingWords, leftWords } from './wording';
+import { againWords, crowdedWords, foundingWords, goneWords, leftWords } from './wording';
 import { beginEnd, newLife } from './towns';
 import type { Doom } from './towns';
 import { DWELLS, outside, roomsOf, UNDER_TUNING } from './under';
@@ -997,6 +997,12 @@ const ENDINGS: readonly Ending[] = [
     when: ({ sim, region }) => sim.land.s.regions.forest[region] > 0.3,
     why: fact('the roots of the wood had broken the roofs'),
   },
+  // Nobody knows: what became of them is a riddle (`riddles.ts`).
+  {
+    key: 'gone',
+    when: ({ s, sim }) => s.people < 260 && sim.rng('endings').chance(0.3),
+    why: fact('nobody who went to look could say where they had gone'),
+  },
   // What the land and the time do to any place.
   {
     key: 'fire',
@@ -1315,7 +1321,9 @@ export function abandon(sim: Sim, id: number, because: readonly Cause[], weight 
   const e = sim.emit(
     'settlement-abandoned',
     s.rec.region,
-    leftWords(sim, s.site.dwelling, `{settlement/${id}}`, great ? sizeWords(s.rec.peak) : ''),
+    s.spent === 'gone'
+      ? goneWords(sim, `{settlement/${id}}`)
+      : leftWords(sim, s.site.dwelling, `{settlement/${id}}`, great ? sizeWords(s.rec.peak) : ''),
     {
       who: [['place', `settlement/${id}`]],
       because,

@@ -13,15 +13,15 @@ import { exp } from '../maths';
 import type { Cause, Effect, EventKind, HistoryEvent, Participant } from '../record/types';
 import { lives, makePerson, die, OLD } from './persons';
 import { leave } from './peoples';
-import { draw, TICK } from './state';
+import { draw } from './state';
 import type { LiveSettlement, Sim } from './state';
 import { CHOSEN, DOOMS, SAVED, TALES, WORDS } from './tales';
 import type { Asks, Tale } from './tales';
 
 export const TOWN_TUNING = {
   /** Years from a founding to the first tale, and how the gap to the next grows. */
-  first: [12, 45],
-  grows: 2.2,
+  first: [20, 80],
+  grows: 2.6,
   /** The longest gap between two tales of a small place, and how much shorter a large town's is. */
   most: 900,
   large: 0.45,
@@ -57,14 +57,17 @@ export interface TownLife {
   /** Whoever its tale of a child is about. */
   child: number;
   doom: Doom | null;
+  /** Words its tales keep once one has been drawn: its craft, and the beast its law is about. */
+  kept: Map<string, string>;
 }
 /** The life of a place that begins now, or begins again. */
 export const newLife = (year: number, r: Rng): TownLife => ({
   due: year + r.range(TOWN_TUNING.first[0], TOWN_TUNING.first[1]),
-  gap: 24,
+  gap: 30,
   told: new Map(),
   child: -1,
   doom: null,
+  kept: new Map(),
 });
 
 interface Wear {
@@ -165,20 +168,50 @@ function fits(x: Scene, a: Asks): boolean {
   return true;
 }
 
+/** Kinds of word that come of another. */
+const DERIVED = new Set(['maker', 'makers', 'rivals']);
 /** Whether a line can be told there: everything it names is there to be named. */
 const canSay = (x: Scene, line: string): boolean => {
-  for (const m of line.matchAll(/\{([a-z]+)\}/g)) if (x.words[m[1]] === undefined && !(m[1] in WORDS)) return false;
+  for (const m of line.matchAll(/\{([a-z]+)\}/g)) if (x.words[m[1]] === undefined && !(m[1] in WORDS) && !DERIVED.has(m[1])) return false;
   return true;
 };
 
-/** A line with one of each choice and the names of the place. */
-function say(x: Scene, r: Rng, line: string): string {
+/** Words a place keeps for its later tales, once a tale has been told with them. */
+const KEEPS: Readonly<Record<string, readonly string[]>> = {
+  'known for': ['goods'],
+  'known no more': ['goods'],
+  case: ['beast'],
+  'case told': ['beast'],
+};
+
+/** A line with one of each choice, the names of the place, and a word for each kind of thing. */
+function say(x: Scene, r: Rng, line: string, key = ''): string {
+  const { kept } = x.s.life;
   const chosen = line.replace(/\[([^\]]+)\]/g, (_, all: string) => {
     const can = all.split('|').filter((part) => canSay(x, part));
     return can.length > 0 ? r.pick(can) : '';
   });
+  const drawn = new Map<string, string>();
+  const word = (kind: string): string => {
+    let w = drawn.get(kind);
+    if (w === undefined && KEEPS[key]?.includes(kind)) w = kept.get(kind);
+    w ??= r.pick(WORDS[kind]);
+    if (KEEPS[key]?.includes(kind)) kept.set(kind, w);
+    drawn.set(kind, w);
+    return w;
+  };
   return chosen
-    .replace(/\{([a-z]+)\}/g, (_, key: string) => x.words[key] ?? r.pick(WORDS[key]))
+    .replace(/\{([a-z]+)\}/g, (_, kind: string) => {
+      if (x.words[kind] !== undefined) return x.words[kind];
+      // Who makes the goods of the place; another craft than the one already named.
+      if (kind === 'maker' || kind === 'makers') return word('goods').split(':')[kind === 'maker' ? 0 : 1]; // prettier-ignore
+      if (kind === 'goods') return word('goods').split(':')[2];
+      if (kind === 'rivals') {
+        const others = WORDS.trades.filter((t) => t !== word('trades'));
+        return r.pick(others);
+      }
+      return word(kind);
+    })
     .replace(/\b([Aa]) (?=[aeio])/g, '$1n ');
 }
 
@@ -298,7 +331,7 @@ function tell(
   wear.times += 1;
   wear.line = k;
   const facts = (t.because ?? []).filter((f) => tellable(x, f));
-  if (facts.length > 0 && because.length < 2) because.push({ fact: say(x, r, r.pick(facts)) });
+  if (facts.length > 0 && because.length < 2) because.push({ fact: say(x, r, r.pick(facts), t.key) });
   if (because.length === 0) because.push(foundingOf(s));
   const effects: Effect[] = [];
   if (t.harm) {
@@ -307,7 +340,7 @@ function tell(
     if (lost >= 5)
       effects.push({ what: 'lost', ref: `settlement/${s.rec.id}`, amount: Math.round(lost), text: 'people' }); // prettier-ignore
   }
-  const e = write(x, t.kind, say(x, r, line), because, effects, 0.03 + (t.matters ?? 0));
+  const e = write(x, t.kind, say(x, r, line, t.key), because, effects, 0.03 + (t.matters ?? 0));
   told.set(t.key, { event: e.id, year: sim.year });
   if (t.child === 'dies') {
     const p = sim.persons[s.life.child].rec;
@@ -421,7 +454,7 @@ export function liveTowns(sim: Sim): void {
       }
       if (sim.year < s.life.due || quiet.has(id) || s.people < 15) continue;
       if (tell(sim, s, null)) rest(sim, s);
-      else s.life.due = sim.year + 3 * TICK;
+      else s.life.due = sim.year + 15;
     }
 }
 

@@ -32,13 +32,18 @@ import {
 import type { Dwelling } from './land';
 import { lostWords } from './shards';
 import type { LiveRealm, LiveSettlement, Relation, Sim } from './state';
-import { STRAIT, TICK } from './state';
+import { draw, STRAIT, TICK } from './state';
+import { phrase } from './wording';
+import { stolenBy } from './treasures';
 
 export const WAR_TUNING = {
   /** Chance a tick of the strongest wish becoming a war. */
   chance: 0.05,
   /** Share of a people that can be called to arms. */
   levy: 0.05,
+  /** Chance that an army burns a place of a district it has won, and that nobody builds there again. */
+  burns: 0.62,
+  forGood: 0.75,
   /** Longest war (years). */
   longest: 18,
 } as const;
@@ -681,6 +686,7 @@ function declare(sim: Sim, a: LiveRealm, b: LiveRealm, w: Wish): void {
           ? broughtTogether(sim, a.id, b.id).filter((c) => 'how' in c && /neighbors/.test(c.how))
           : []),
         ...oaths,
+        ...stolenBy(sim, a, b),
       ],
       effects: [{ what: 'founded', ref: `war/${id}`, text: 'the war' }, ...broken],
       weight: 0.22 + Math.min(0.3, size / 200) + 0.03 * helpers.length,
@@ -904,6 +910,7 @@ function march(sim: Sim, w: LiveWar): void {
   if (won) {
     if (barred) breach(sim, barred, lead, e);
     if (siege) sack(sim, w, lead, foe, seat, e);
+    harry(sim, w, lead, foe, at, e, siege ? 'the army had lain in the country round it all that time' : 'the battle had been won, and the road was open');
     take(sim, w, us, them, lead, foe, at, e);
     w.turn = r.chance(0.75) ? w.turn : w.turn === 0 ? 1 : 0;
   } else w.turn = w.turn === 0 ? 1 : 0;
@@ -1292,6 +1299,7 @@ function walkIn(
   w.rec.events.push(e.id);
   us.spent += 0.05;
   them.spent += 0.1;
+  harry(sim, w, lead, foe, at, e, 'nobody had stood in the way');
   take(sim, w, us, them, lead, foe, at, e);
   if (!w.over) judge(sim, w);
 }
@@ -1343,6 +1351,68 @@ function takeFrom(sim: Sim, s: LiveSettlement, share: number): number {
     sim.minorityShare[region] = clamp01((sim.wayIn(region) === 'hall' ? all - within : within - lost) / (all - lost)); // prettier-ignore
   return lost;
 }
+
+/** How an army on the march leaves a small place, by how its people live. */
+const HARRIED: Readonly<Record<Exclude<Dwelling, 'hall'>, readonly string[]>> = {
+  above: [
+    'The army of {foe} burned {at} on its way through',
+    '{foe} had the [mill|granary|great barn] of {at} fired, and the wind did the rest',
+    'Riders of {foe} came to {at} [at first light|on a feast day|in the middle of the hay], and by evening there was no {at}',
+    '{at} shut its gate on the army of {foe}, which had no time for a siege and shot fire over the wall',
+    'Soldiers of {foe} wintered at {at}, ate the seed corn and burned the houses when they left',
+    '{at} was burned so that {own} should find no roof there; the soldiers of {foe} let the people take [what they could carry|their animals|nothing]',
+    'The people of {at} [hid in the reeds|stood in the woods|went up the hill] and counted their roofs as {foe} burned them',
+    '{foe} wanted oxen of {at}; it had none left to give, and was burned for a liar',
+  ],
+  bank: ['The army of {foe} set straw alight in the doors of {at}, and those who came out did not go back', 'Soldiers of {foe} dug {at} open for its silver, found turnips, and broke the roof in', 'The horses of {foe} went through the roofs of {at}, and what they left standing was burned'],
+}; // prettier-ignore
+const WHY_BURNED: readonly string[] = [
+  'an army eats a village a day', '{own} was to have nothing to come back to', 'the riders had not been paid', 'somebody there had shot at a messenger',
+  'its people had fed the other side', 'smoke is the cheapest way to say that an army is near', 'the captain had been told to hurry, and took hostages nowhere',
+]; // prettier-ignore
+
+/**
+ * An army that has come through burns a village or a small town of the district, though never the last
+ * of its kind there. Most are never built again: they are the black ruins of the countryside (WP-3.13).
+ */
+function harry(sim: Sim, w: LiveWar, lead: LiveRealm, foe: LiveRealm, at: number, e: HistoryEvent, how: string): void {
+  const r = sim.rng('harrying');
+  if (!r.chance(WAR_TUNING.burns)) return;
+  const seat = sim.seatOf(at);
+  const can = sim.standing[at].filter((id) => {
+    const { site, people } = sim.settlements[id];
+    if (id === seat || id === foe.capital || people < 20 || site.dwelling === 'hall') return false;
+    return sim.standing[at].filter((x) => sim.settlements[x].site.dwelling === site.dwelling).length > 1;
+  });
+  if (can.length === 0) return;
+  // The larger places have more to eat in them.
+  const id = can[draw(r, can.map((x) => Math.sqrt(sim.settlements[x].people)))];
+  const s = sim.settlements[id];
+  const { dwelling } = s.site;
+  const lost = Math.min(s.people, sim.people[at] * 0.5) * r.range(0.3, 0.8);
+  const words: Record<string, string> = { foe: `{realm/${lead.id}}`, own: `{realm/${foe.id}}`, at: `{settlement/${id}}` };
+  const put = (line: string): string => line.replace(/\{([a-z]+)\}/g, (_, key: string) => words[key]);
+  const said = put(phrase(sim, `harried ${dwelling}`, HARRIED[dwelling === 'bank' ? 'bank' : 'above']));
+  const x = sim.emit('settlement-sacked', at, `${said.charAt(0).toUpperCase()}${said.slice(1)}`, {
+    who: [
+      ['attacker', `realm/${lead.id}`],
+      ['defender', `realm/${foe.id}`],
+      ['place', `settlement/${id}`],
+    ],
+    because: [{ event: e.id, how }, { fact: put(phrase(sim, 'why burned', WHY_BURNED)) }],
+    effects: [{ what: 'ruined', ref: `settlement/${id}`, amount: Math.round(lost) }],
+    weight: 0.08 + Math.min(0.2, sim.toll(lost) / 30_000),
+    settlement: id,
+    war: w.rec.id,
+  });
+  w.rec.events.push(x.id);
+  w.rec.dead += Math.round(lost * 0.3);
+  sim.people[at] = Math.max(10, sim.people[at] - lost);
+  sim.waste[at] = Math.min(1, sim.waste[at] + 0.1);
+  sim.strike(at, x.id, `{settlement/${id}} had been burned by {realm/${lead.id}}`, 0.35);
+  if (r.chance(WAR_TUNING.forGood)) s.spent = 'burned';
+  ruin(sim, id, x.id);
+} // prettier-ignore
 
 function sack(
   sim: Sim,

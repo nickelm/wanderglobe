@@ -19,6 +19,7 @@ import type {
   TraceState,
 } from '../record/types';
 import { burialForm } from './burials';
+import { estatesOf } from './estates';
 import { floorsOf } from './halls';
 import { ordinal } from './peoples';
 import { outside } from './under';
@@ -295,6 +296,29 @@ export function leaveTraces(sim: Sim): Trace[] {
               ),
               state,
             },
+    });
+  }
+
+  for (const v of estatesOf(sim)) {
+    const { died, endEvent } = sim.realms[v.realm].rec;
+    const left = v.left ?? (died >= 0 ? { year: died, event: endEvent } : null);
+    add({
+      kind: 'villa',
+      region: v.region,
+      dir: v.dir,
+      made: v.year,
+      left: left?.year ?? -1,
+      culture: v.culture,
+      realm: v.realm,
+      person: v.person,
+      settlement: -1,
+      cause: left?.event ?? v.event,
+      origin: v.event,
+      stone: sim.cultures[v.culture].rec.stone,
+      template: 'the House of {0}',
+      base: sim.persons[v.person].rec.name,
+      text: `{person/${v.person}}, ${v.owner} of {realm/${v.realm}}, had this house, with ${v.with}`,
+      edit: (state) => ({ call: 'addVilla', width: v.size[0], depth: v.size[1], state }),
     });
   }
 

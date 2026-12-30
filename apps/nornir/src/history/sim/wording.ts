@@ -107,6 +107,10 @@ export const leftWords = (sim: Sim, dwelling: Dwelling, at: string, great: strin
     ? put(phrase(sim, 'left great', ['The last families left {at}, where {great} had once lived', '{at}, where {great} had once lived, had [nobody|a goatherd|nine people] in it that winter, and nobody the next', 'Grass grew in the streets of {at}, where {great} had once lived, and the last of them left']), { at, great }) // prettier-ignore
     : put(phrase(sim, `left ${dwelling}`, LEFT[dwelling]), { at });
 
+/** A place found empty, and nobody to ask. */
+export const goneWords = (sim: Sim, at: string): string =>
+  put(phrase(sim, 'gone', ['One morning there was nobody at {at}: [the bread was in the ovens|the cows had not been milked|the tables were laid], and every door was shut', 'A tinker came to {at} and found it swept, locked and empty', 'The people of {at} were not at {at} any more when the snow melted, and no tracks led away from it']), { at }); // prettier-ignore
+
 /** What is done to a place to live in it again: after generations, and after some years. */
 const AGAIN: Readonly<Record<Dwelling, readonly [long: readonly string[], short: readonly string[]]>> = {
   above: [
@@ -123,7 +127,7 @@ export const againWords = (sim: Sim, dwelling: Dwelling, long: boolean): string 
 
 const JOINED: readonly string[] = [
   '{land} came under {realm}', '{land} sent {realm} [a sheaf of grain|a white horse|the key of its granary] and asked to belong to it',
-  '{realm} set its boundary stones round {land}', 'A judge of {realm} held court in {land} for the first time',
+  '{realm} set its boundary stones in {land}', 'A judge of {realm} held court in {land} for the first time',
   '{land} paid its first dues to {realm}, [in wool|in grain|under protest]', '{realm} built a guardhouse in {land}, and nobody tore it down',
   'An oath to {realm} was sworn in {land} by [the elders|everybody over twelve|a show of hands]', '{land} promised {realm} [twenty|forty|sixty] spears when it called, and to be left alone when it did not',
   '{realm} settled a quarrel in {land}, and stayed', 'The coin of {realm} was taken in {land}, and then its law',

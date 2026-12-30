@@ -220,6 +220,7 @@ export class Chronicle {
       tribe: r.tribes.length,
       deed: r.deeds.length,
       work: r.works.length,
+      treasure: r.treasures.length,
     };
     if (kind === 'cave') return r.caves.some((c) => c.cave === id);
     if (kind === 'feature') return r.features.some((f) => f.feature === id);
