@@ -2864,7 +2864,8 @@
         "day": 75,
         "hour": 12
       },
-      "view": "slope-giant1"
+      "view": "slope-giant1",
+      "settled": "any"
     },
     {
       "seed": "7",
@@ -2883,7 +2884,8 @@
         "day": 0,
         "hour": 12
       },
-      "view": "coldconifer-erratic2"
+      "view": "coldconifer-erratic2",
+      "settled": "any"
     },
     {
       "seed": "7",
@@ -2902,7 +2904,8 @@
         "day": 75,
         "hour": 12
       },
-      "view": "cloud-stumps1"
+      "view": "cloud-stumps1",
+      "settled": "any"
     }
   ]
 }
