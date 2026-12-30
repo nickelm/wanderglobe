@@ -19,7 +19,7 @@ The history leaves ruins, mounds and old roads, and says where. How do they reac
 
 ## Options
 
-1. **All traces when the world opens** (P-059, step 3): one list of operators passed to `openWorld`. A site search reads the drawn ground for 1,176 places, and a ruin has about a hundred operators, so the build grows and the stack carries some hundred thousand records for places the player may never see.
+1. **All traces when the world opens** (P-059, step 3): one list of operators passed to `openWorld`. A site search reads the drawn ground for 1,176 places (ten of them great mounds, which wait for D-1142), and a ruin has about a hundred operators, so the build grows and the stack carries some hundred thousand records for places the player may never see.
 2. **Each trace when the player comes near**, as settlements do it. The build stays as it is, the cost follows the player, and no stored world changes.
 
 ## Recommendation
