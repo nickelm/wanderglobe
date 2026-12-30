@@ -467,6 +467,11 @@ export function partSolid(p: Placement, what: string, R: number, put: PutSolid):
   putPart(p, modelBox(p.model), what, 'step', R, put);
 }
 
+/** A stretched part's own boxes, each as `partSolid`'s one: a wall in steps is as low as it looks. */
+export function partSolids(p: Placement, what: string, R: number, put: PutSolid): void {
+  for (const b of modelShapes(p.model)) if (b.r === 0) putPart(p, b, what, 'step', R, put);
+}
+
 /** A retaining wall's stone and its coping (`placeRetainingWall`). */
 export function retainingSolids(parts: readonly Placement[], R: number, put: PutSolid): void {
   for (const p of parts) putPart(p, modelBox(p.model), 'wall', 'block', R, put);
