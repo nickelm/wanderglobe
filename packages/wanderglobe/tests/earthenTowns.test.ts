@@ -147,8 +147,8 @@ describe('the pack by style and climate', () => {
     expect(earthenAt(Style.Nordic, Biome.HotDesert, 0)).toBe(false);
   });
 
-  it('waits for sign-off', () => {
-    expect(EARTHEN_BY_DEFAULT).toBe(false);
+  it('is on (D-1438)', () => {
+    expect(EARTHEN_BY_DEFAULT).toBe(true);
   });
 });
 
