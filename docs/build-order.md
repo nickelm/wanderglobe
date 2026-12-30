@@ -4859,7 +4859,7 @@ World track (D-1440; Niklas, 2026-12-30: "too blocky and likely needs textures")
 
 ### WP-2.258 Shade between houses
 
-World track (P-081, D-1467; Niklas, 2026-12-30: "Maybe ambient occlusion is needed for all cities so houses look less brightly lit uniformly."). Corners, the feet of walls and the narrow places between houses darken near the eye. _Done when_ in the lanes of a town and at the foot of a ruin's wall the corners are visibly darker, nothing shimmers while the camera walks or turns, and the G14 spends at most 1 ms a frame on it at full screen, with a switch to leave it out. Built 2026-12-30, for sign-off; the time on the G14 is not measured.
+World track (P-081, D-1467; Niklas, 2026-12-30: "Maybe ambient occlusion is needed for all cities so houses look less brightly lit uniformly."). Corners, the feet of walls and the narrow places between houses darken near the eye. _Done when_ in the lanes of a town and at the foot of a ruin's wall the corners are visibly darker, nothing shimmers while the camera walks or turns, and the G14 spends at most 1 ms a frame on it at full screen, with a switch to leave it out. **Signed off** 2026-12-30; Niklas measures its time on the G14 later.
 
 - **How** (`render/world/post/occlusion.ts`). Two passes at half the resolution, from the depth of the finished frame: twelve taps within 2.2 m of a place, then a smoothing over 4 × 4 pixels of one surface. The final pass reads them at the frame's own depth and darkens the scene before the air is laid over it. No material changes, so houses, ruins, trees, bridges and characters all have it.
 - **Where.** Within 150 m of the eye, fading from 90 m; not at all once the eye is 300 m over the ground.
