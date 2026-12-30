@@ -9,14 +9,18 @@
  * each pixel, as the houses' levels do, and take the houses' material.
  *
  * The boats are one more mesh, which moves up and down with the tide that is drawn.
+ *
+ * A settlement's own bridges (WP-2.234, `grown/bridges.ts`) are drawn in the same three meshes.
  */
 import { BufferGeometry, Mesh, Sphere, Vector3, Vector4 } from 'three/webgpu';
 import type { Group, MeshBasicNodeMaterial } from 'three/webgpu';
 import { Vec3d } from '../../../core/vec3d';
 import type { SettlementFrame } from '../../../world/settlements/frame';
+import { bridgeParts } from '../../../world/settlements/grown/bridges';
+import type { BridgePart, TownBridge } from '../../../world/settlements/grown/bridges';
 import type { PileVillage } from '../../../world/settlements/grown/types';
 import { pileTimbers } from '../../../world/structures/piles';
-import type { PileLevel, Timber } from '../../../world/structures/piles';
+import type { PileLevel } from '../../../world/structures/piles';
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { dropMesh } from '../../common/dropMesh';
 import { CellWriter, hash01, planBasis } from '../../common/kit/cellMesh';
@@ -43,13 +47,15 @@ export const PILE_RANGES = {
 
 /** Weathered timber over salt water: gray planks, darker frames, and cords of tarred hemp. */
 const COLORS = slotColors({ board: '#9b8b76', post: '#77675a', cloth: '#6d6149' });
+/** The same over a river, browner, and an earthen town's mud brick. */
+const BRIDGES = slotColors({ board: '#8f7a5c', post: '#6b543c', plaster: '#a07a48' });
 /** Timbers written at a time: well under a millisecond. */
 const PIECE = 60;
 /** The levels, in the order they are built: what is seen from afar first. */
 const ORDER: readonly PileLevel[] = [2, 1, 0];
 
 /** A timber as a mesh in its own frame: x along it, y up, z to its right. */
-export function timberMesh(t: Timber, level: PileLevel): KitMesh {
+export function timberMesh(t: BridgePart, level: PileLevel): KitMesh {
   return t.look === 'pile' ? pileMesh(t.half, level === 0 ? 6 : 4) : plankBox(t, level);
 }
 
@@ -73,7 +79,7 @@ const finish = (o: Lists, slot: number): KitMesh => ({
  * A box with its grain laid as a carpenter would: the painted timber's boards run along u and lie
  * over each other in v, so a deck's top has u across it and a beam's faces u along them.
  */
-function plankBox(t: Timber, level: PileLevel): KitMesh {
+function plankBox(t: BridgePart, level: PileLevel): KitMesh {
   const o: Lists = { p: [], n: [], c: [], uv: [], index: [] };
   const deck = t.look === 'deck';
   const h = t.half;
@@ -112,7 +118,7 @@ function plankBox(t: Timber, level: PileLevel): KitMesh {
         o.index.push(base, base + 1, base + 2, base, base + 2, base + 3);
       else o.index.push(base, base + 2, base + 1, base, base + 3, base + 2);
     }
-  const slot = deck ? SLOT_INDEX.board : t.look === 'net' ? SLOT_INDEX.cloth : SLOT_INDEX.post;
+  const slot = SLOT_INDEX[SLOTS[t.look]];
   return finish(o, slot);
 }
 
@@ -138,12 +144,26 @@ function pileMesh(half: readonly [number, number, number], sides: number): KitMe
   return finish(o, SLOT_INDEX.post);
 }
 
-interface Job {
-  writer: CellWriter;
-  left: Iterator<Timber>;
+const SLOTS = {
+  deck: 'board',
+  net: 'cloth',
+  mud: 'plaster',
+  beam: 'post',
+  post: 'post',
+  pile: 'post',
+} as const satisfies Record<BridgePart['look'], string>;
+
+interface Piece {
+  part: BridgePart;
+  colors: Dress['colors'];
 }
 
-/** One village's decks and boats. */
+interface Job {
+  writer: CellWriter;
+  left: Iterator<Piece>;
+}
+
+/** One settlement's decks, bridges and boats. */
 export class PileWorks {
   private readonly meshes: (Mesh | null)[] = [null, null, null];
   private readonly bands = ORDER.map(() => new Vector4());
@@ -160,12 +180,13 @@ export class PileWorks {
   private readonly up: Vec3d;
 
   constructor(
-    private readonly work: PileVillage,
+    private readonly work: PileVillage | null,
     private readonly frame: SettlementFrame,
     private readonly origin: Vec3d,
     private readonly material: MeshBasicNodeMaterial,
     private readonly group: Group,
     private readonly kit: KitLibrary,
+    private readonly bridges: readonly TownBridge[] = [],
   ) {
     this.up = origin.clone().normalize();
   }
@@ -180,6 +201,12 @@ export class PileWorks {
     return this.meshes[2] !== null;
   }
 
+  private *parts(level: PileLevel): Generator<Piece> {
+    if (this.work) for (const part of pileTimbers(this.work, level)) yield { part, colors: COLORS };
+    for (const b of this.bridges)
+      for (const part of bridgeParts(b, level)) yield { part, colors: BRIDGES };
+  }
+
   /** Builds the next piece; false once nothing is left to build. */
   step(): boolean {
     const level = ORDER.find((l) => !this.meshes[l]);
@@ -188,14 +215,14 @@ export class PileWorks {
       this.moorBoats();
       return true;
     }
-    const job = (this.job ??= { writer: new CellWriter(), left: pileTimbers(this.work, level) });
+    const job = (this.job ??= { writer: new CellWriter(), left: this.parts(level) });
     const at = [this.origin.x, this.origin.y, this.origin.z] as const;
     for (let k = 0; k < PIECE; k++) {
       const next = job.left.next();
       if (!next.done) {
-        const t = next.value;
+        const { part: t, colors } = next.value;
         const seed = Math.floor(256 * hash01(Math.round(t.x * 4), Math.round(t.y * 4)));
-        const dress: Dress = { colors: COLORS, lit: 0, seed, moss: t.look === 'pile' ? 0.5 : 0.12 };
+        const dress: Dress = { colors, lit: 0, seed, moss: t.look === 'pile' ? 0.5 : 0.12 };
         const basis = planBasis(this.frame, t.x, t.y, t.z, t.angle, at);
         job.writer.add(timberMesh(t, level), basis, dress, [1, 1, 1], t.grade);
         continue;
@@ -243,7 +270,7 @@ export class PileWorks {
     this.boats = null;
     const w = new CellWriter();
     const at = [this.origin.x, this.origin.y, this.origin.z] as const;
-    for (const p of this.work.boats) {
+    for (const p of this.work?.boats ?? []) {
       const part = this.kit.mesh(p.part, 0);
       if (!part) continue;
       const dress: Dress = { colors: BOATS[p.seed % BOATS.length]!, lit: 0, seed: p.seed };
@@ -272,7 +299,7 @@ export class PileWorks {
       placeCameraRelative(mesh, this.origin, eye);
       mesh.visible = d < this.bands[level]!.w;
     });
-    if (!this.boats) return;
+    if (!this.boats || !this.work) return;
     const { highWater, lowWater, rest = lowWater } = this.work;
     const mean = (highWater + lowWater) / 2;
     const water = Math.max(rest, mean + tide * (highWater - mean));

@@ -163,8 +163,8 @@ export function waterside(l: Life, r: Rng): void {
     .map((p) => [p.x, p.y]);
   let left = 2 + Math.min(8, Math.floor(g.houses.length / 14));
   l.plan.streets.forEach((s, k) => {
-    const role = g.streets[k]!.role;
-    if (role === 'steps' || role === 'path') return;
+    const { role, bridge } = g.streets[k]!;
+    if (bridge || role === 'steps' || role === 'path') return;
     const own = r.fork(`${k}`);
     const arc = arcs(s.points);
     const length = arc[arc.length - 1]!;

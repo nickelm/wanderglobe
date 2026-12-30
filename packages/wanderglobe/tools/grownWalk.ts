@@ -5,6 +5,7 @@
  * court when it comes to any of its ground.
  */
 import { finishedGround } from '../src/world/settlements/grown';
+import { bridgeAt, bridgeSolids } from '../src/world/settlements/grown/bridges';
 import { patchWater } from '../src/world/settlements/grown/groundPatch';
 import { buildHouse, kitOf } from '../src/world/settlements/grown/packs';
 import { houseSolids } from '../src/world/settlements/grown/solids';
@@ -44,7 +45,14 @@ export function walkPlan(plan: GrownPlan, patch: GroundPatch, pack: StylePack): 
   const g = plan.grown;
   const kit = pack.kit ? kitOf(pack) : null;
   const builds = g.houses.map((h) => buildHouse(h, pack, g.past.stone));
-  const ground = finishedGround(plan, patch);
+  const land = finishedGround(plan, patch);
+  const bridges = g.bridges ?? [];
+  /** What feet stand on: the ground, or a bridge's deck over it (WP-2.234). */
+  const ground = (x: number, y: number): number => {
+    let z = land(x, y);
+    for (const b of bridges) z = Math.max(z, bridgeAt(b, x, y) ?? -Infinity);
+    return z;
+  };
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const h of g.houses) {
     x0 = Math.min(x0, h.x - 30);
@@ -105,9 +113,15 @@ export function walkPlan(plan: GrownPlan, patch: GroundPatch, pack: StylePack): 
       box(p.x + c * u + s * v, p.y + s * u - c * v, p.angle, hu, hv, z - top, z + top);
     }
   }
-  // A street carries over water: a bridge, a ford, a quay.
+  for (const b of bridges)
+    for (const q of bridgeSolids(b))
+      if (q.cls === 'block' && !q.radius)
+        box(q.x, q.y, q.angle, q.halfLength, q.halfWidth, q.base, q.top);
+  // A street carries over water: a bridge, a ford, a quay. A bridge does by its deck alone.
   const paved = new Uint8Array(nx * ny);
+  const onDeck = (x: number, y: number): boolean => bridges.some((b) => bridgeAt(b, x, y) !== null);
   plan.streets.forEach((s, k) => {
+    const deck = g.streets[k]!.bridge;
     const r = g.streets[k]!.halfWidth + 1;
     for (let i = 0; i < s.points.length; i += 2) {
       const [x, y] = [s.points[i]!, s.points[i + 1]!];
@@ -115,6 +129,7 @@ export function walkPlan(plan: GrownPlan, patch: GroundPatch, pack: StylePack): 
         for (let u = -r; u <= r; u += CELL) {
           const a = Math.round((x + u - x0) / CELL);
           const b = Math.round((y + v - y0) / CELL);
+          if (deck && !onDeck(x + u, y + v)) continue;
           if (a >= 0 && b >= 0 && a < nx && b < ny) paved[b * nx + a] = 1;
         }
     }

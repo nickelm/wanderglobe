@@ -9,6 +9,7 @@
  */
 import type { Poly } from '../geom';
 import type { RockKind } from '../../geology/rocks';
+import type { TownBridge } from './bridges';
 import type { Dressing } from './dressing';
 import type { PileWork } from '../../structures/piles';
 import type { SettlementPlan } from '../types';
@@ -116,6 +117,8 @@ export interface GrownStreet {
   era: number;
   /** Design height at each point of the street (m), after the edits. */
   z: number[];
+  /** It runs over a bridge (WP-2.234): its heights are the deck's, and no ground is laid under it. */
+  bridge?: true;
 }
 
 /** One level of a settlement on a slope: ground made flat for one plot row (an edit, `bench`). */
@@ -420,6 +423,8 @@ export interface GrownDetail {
   dressing?: Dressing;
   /** A port's harbor (WP-2.201): its wharf, jetties and boats; none where no shore is in reach. */
   harbor?: Harbor;
+  /** The bridges its streets cross water on (WP-2.234); none in a settlement on one bank. */
+  bridges?: TownBridge[];
 }
 
 /** Decks over the water, with boats that ride its tide. */

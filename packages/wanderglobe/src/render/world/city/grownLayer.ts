@@ -466,7 +466,9 @@ export class GrownLayer {
     const g = plan.grown;
     const box = [Infinity, Infinity, -Infinity, -Infinity];
     let z = 0;
-    const decks = g.piles ?? g.harbor;
+    const decks = g.piles ?? g.harbor ?? null;
+    const { bridges = [] } = g;
+    const works = decks || bridges.length > 0;
     const seen = (x: number, y: number) => {
       box[0] = Math.min(box[0]!, x);
       box[1] = Math.min(box[1]!, y);
@@ -520,8 +522,16 @@ export class GrownLayer {
       covered: false,
       rooms: g.houses.flatMap((h, k) => (!h.pack && pack?.houses[h.type]?.interior ? [k] : [])),
       hearths: hearthsOf(index, plan, frame),
-      piles: decks
-        ? new PileWorks(decks, frame, origin, this.shell, this.group, this.kitSet(BOATS).library)
+      piles: works
+        ? new PileWorks(
+            decks,
+            frame,
+            origin,
+            this.shell,
+            this.group,
+            this.kitSet(BOATS).library,
+            bridges,
+          )
         : null,
       decked: false,
       dust: new Vector3(...PLAIN_DUST),

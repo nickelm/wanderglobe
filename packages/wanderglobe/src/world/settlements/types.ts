@@ -218,8 +218,8 @@ export interface SettlementInput {
   landing?: [number, number];
   /** Bearings (rad, counterclockwise from east) of the tracks that leave it (D-140). */
   ways?: number[];
-  /** Rivers with their half-widths (m), and coasts as polylines. */
-  rivers: { points: number[]; halfWidth: number }[];
+  /** Rivers with their half-widths (m) and their water's level (m) where it is known, and coasts as polylines. */
+  rivers: { points: number[]; halfWidth: number; level?: number }[];
   /** Small streams: streets and plots run over them, but no building stands in one. */
   brooks?: { points: number[]; halfWidth: number }[];
   coasts: Polyline[];

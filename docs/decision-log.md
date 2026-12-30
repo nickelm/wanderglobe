@@ -8727,6 +8727,10 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 - _Narrow lots._ Some farmhouses come out 6 to 14 m long on narrow or steep lots. **Recommendation.** Cottages there, so that whatever looks like a longhouse is one.
 - _Turf ridges._ The grass tufts on turf ridges float about 9 cm, in the northern kit too. **Recommendation.** Mended in the shared part, for every turf house.
 
+### D-1440 · 2026-12-30 · open · Which bridges a settlement builds
+
+**Question** (WP-2.234). How long may a village's own bridge be, over how little water does it build one, and what does an earthen town build? **As built** (`grown/crossings.ts`, `grown/bridges.ts`). A street between houses on both banks crosses on a bridge over up to 260 m of river or 60 m of brook, the longest 228 m in the samples; a bridge that joins nothing new stands 130 m or more from the next. A brook of 1 to 3 m gets the same plank bridge as a river, smaller. Earthen towns build a walk of mud brick on square piers. **Recommendation.** Keep all of it; an arched and weathered earthen bridge can follow as a small package. **Limits.** Eight short bridges in three samples, 1,106 plans in all, are steeper than 20%, the worst 43% over about 1 m, and a few over brooks lie close to the water.
+
 ### D-1411 · 2026-12-29 · holds · A strait under 60 km joins two pieces of a realm
 
 **Question** (WP-3.10). P-073 asks that 80% of a realm's people live in one connected piece. Does water break a realm? **Recommendation.** A strait under 60 km does not, since people cross it by boat. By land alone only 12 of the 20 worlds judged have three such realms.

@@ -3,6 +3,106 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-2.234",
+      "date": "2026-12-29",
+      "name": "Wodanreg's bridge, from its street",
+      "look": "A village of 498 on both banks, as Snatael was: its street crosses the river on a timber bridge where it was a ford. Walk over it to the houses beyond: no step at either end, and the rails hold you.",
+      "eye": {
+        "lat": -35.475244,
+        "lon": 176.822402,
+        "height": 1.8,
+        "heading": 105.87,
+        "pitch": -1.31
+      },
+      "clock": {
+        "day": 172,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.234",
+      "date": "2026-12-29",
+      "name": "Wodanreg's bridge, from the bank",
+      "look": "The deck stands on rows of braced piles, higher over the middle for boats. Is it the right size for the village?",
+      "eye": {
+        "lat": -35.472963,
+        "lon": 176.8249,
+        "height": 2,
+        "heading": 163.07,
+        "pitch": -5.11
+      },
+      "clock": {
+        "day": 172,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.234",
+      "date": "2026-12-29",
+      "name": "the bridge of Corarog",
+      "look": "A second northern village, with a river some 22 m wide between its halves.",
+      "eye": {
+        "lat": 30.989898,
+        "lon": -57.306217,
+        "height": 2,
+        "heading": 60.14,
+        "pitch": 4.75
+      },
+      "clock": {
+        "day": 172,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.234",
+      "date": "2026-12-29",
+      "name": "an earthen village's bridge, Desplatem",
+      "look": "A walk of mud brick between low walls on piers of the same. An arch would be a next step.",
+      "eye": {
+        "lat": 6.511224,
+        "lon": 103.005703,
+        "height": 2,
+        "heading": 29.67,
+        "pitch": 0.75
+      },
+      "clock": {
+        "day": 172,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.234",
+      "date": "2026-12-29",
+      "name": "a bridge between houses on posts, Paelthryn",
+      "look": "The north's timber bridge in a wet land.",
+      "eye": {
+        "lat": -11.259447,
+        "lon": -42.536584,
+        "height": 2,
+        "heading": 185.88,
+        "pitch": -1.09
+      },
+      "clock": {
+        "day": 172,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.229",
       "date": "2026-12-30",
       "name": "a village in the wet tropics, Zhikvum",

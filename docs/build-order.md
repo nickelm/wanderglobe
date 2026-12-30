@@ -4652,7 +4652,7 @@ World track (Niklas's test in Kesveg, 2026-12-29). A plan's main street strays u
 
 ### WP-2.234 Bridges within a settlement
 
-World track, before WP-2.230 (Niklas in Snatael, 2026-12-29: "This village has a river but just a ford. There should be bridges from the bridge kit (or specific to the village) when you have parts of a village across the river."). A street between houses on both banks crosses on a bridge in the settlement's own style; a ford stays where nothing stands beyond it. _Done when_ Snatael and the other settlements on both banks of seeds 3 and 1983 are crossed dry, and a body walks over.
+World track, before WP-2.230 (Niklas in Snatael, 2026-12-29: "This village has a river but just a ford. There should be bridges from the bridge kit (or specific to the village) when you have parts of a village across the river."). A street between houses on both banks crosses on a bridge in the settlement's own style; a ford stays where nothing stands beyond it. _Done when_ Snatael and the other settlements on both banks of seeds 3 and 1983 are crossed dry, and a body walks over. **Built** (2026-12-30), waiting for Niklas (D-1440). Of 1,106 plans of settlements on or near water, a sample, 377 have houses on both banks. On history 12 another village, Taurfrek, stands on one bank where Snatael was; Wodanreg is the place to look.
 
 ### WP-2.235 Flags by realm, and palms for all
 
