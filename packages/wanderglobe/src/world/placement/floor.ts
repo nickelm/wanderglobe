@@ -404,7 +404,7 @@ export function* floorPlanter(
       grid[b * n + a] = h;
       lift += h / (n * n);
     }
-    if (b % 4 === 3) yield;
+    yield;
   }
   const gridAt = (U: number, V: number): number => {
     const x = Math.min(n - 1.001, Math.max(0, (U - U0) / step + 2));
