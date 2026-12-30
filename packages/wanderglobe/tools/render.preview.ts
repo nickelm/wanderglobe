@@ -6762,7 +6762,7 @@ it('renders preview views', { timeout }, async () => {
       if (grown) {
         const { stats: g, baker, bytes } = grown;
         console.log(
-          `  grown trees: ${g.trees} in ${g.draws} draws, ${g.near} near ones, ${(g.triangles / 1e6).toFixed(2)} M triangles, gathered in ${g.gatherMs.toFixed(2)} ms (${g.gathers} times); ` +
+          `  grown trees: ${g.trees} in ${g.draws} draws, ${g.near} near ones, ${(g.triangles / 1e6).toFixed(2)} M triangles, made in ${g.madeMs.toFixed(0)} ms, gathered in ${g.gatherMs.toFixed(2)} ms (${g.gathers} times); ` +
             `${grown.layers.length} impostor layers ${(bytes.atlas / 1e6).toFixed(1)} MB, forms ${(bytes.forms / 1e6).toFixed(1)} MB, baked in ${baker.stats.ms.toFixed(0)} ms, ${baker.stats.longest.toFixed(1)} ms at once at most`,
         );
       }

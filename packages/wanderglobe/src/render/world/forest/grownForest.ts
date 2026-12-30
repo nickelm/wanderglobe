@@ -176,8 +176,16 @@ export class GrownForest {
   /** Where the near form ends (m), and how wide the hand-over is. */
   readonly near = uniform(GROWN_TIERS.near);
   readonly fade = uniform(GROWN_TIERS.fade);
-  /** Mesh trees last gathered, their triangles and draws, and the last gathering's time (ms). */
-  readonly stats = { trees: 0, near: 0, triangles: 0, draws: 0, gatherMs: 0, gathers: 0 };
+  /** Mesh trees last gathered, their triangles and draws, the last gathering's time and the making's (ms). */
+  readonly stats = {
+    trees: 0,
+    near: 0,
+    triangles: 0,
+    draws: 0,
+    gatherMs: 0,
+    gathers: 0,
+    madeMs: 0,
+  };
   readonly baker: GrownBaker;
 
   private readonly species: Species[] = [];
@@ -199,6 +207,7 @@ export class GrownForest {
     old: ImpostorAtlas,
     keep: readonly { layer: number; of: ImpostorLayer }[],
   ) {
+    const t0 = performance.now();
     const { renderer, lighting, climate, land, exaggeration, tiers } = deps;
     this.shapes = grownShapes(kit.values());
     const wind = treeWind();
@@ -250,6 +259,8 @@ export class GrownForest {
           crownLuma: LUMA_OF(look.colors.mid),
           crownFill: GROWN_LOOK.fill,
           grown: true,
+          // The meshes' needles carry snow on their upper sides alone; a texel is all of a fan.
+          snow: look.evergreen ? 0.76 : 0.85,
         });
         jobs.push({ geometry: forms[1], material: bake, bounds, layer });
         const s: Species = {
@@ -270,6 +281,7 @@ export class GrownForest {
     }
     this.atlas = this.makeAtlas(old, keep);
     this.baker = new GrownBaker(renderer, this.atlas, frame, jobs);
+    this.stats.madeMs = performance.now() - t0;
   }
 
   /** The dither's share of each form at a distance: the near form's, or the middle one's. */

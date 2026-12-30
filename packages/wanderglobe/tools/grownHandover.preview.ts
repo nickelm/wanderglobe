@@ -121,14 +121,14 @@ it('compares the forms at their hand-overs', { timeout: 3_600_000 }, async () =>
     return await head.readRgb();
   };
 
-  for (const wood of env.WOOD?.split(',') ?? []) countWood(wood);
-  if (env.WALK) await walk();
   const ids = env.WOOD || env.WALK ? [] : (env.IDS?.split(',') ?? [...kit.keys()]);
   const angles = Number(env.ANGLES ?? 3);
   const lights = (env.LIGHTS ?? 'noon,low,against,fall').split(',');
   const tiers = layer.tiers;
   const origin = stage.point(0, 0, roll(0, 0));
   const up = origin.clone().normalize();
+  for (const wood of env.WOOD?.split(',') ?? []) countWood(wood);
+  if (env.WALK) await walk();
   /** Over 40 m and over 200 m toward a row of trees, with the hand-over and without. */
   async function walk(): Promise<void> {
     const [w0, d0] = [tiers.meshRange.value, grown.near.value];
