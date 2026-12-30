@@ -3703,6 +3703,45 @@ In work on the world track since 2026-12-30, before the trees (D-1449) and the s
 
 **Done when** frames at eye height from six forests of seeds 7 and 1983, before and after, show floors that differ from each other; a test walks each forest without being caught; a test finds no log or boulder on a path; Niklas has walked one on the G14.
 
+**Handover of WP-2.231a, the floors** (2026-12-30, `local/forest-floors`; no new ids; `GENERATOR_VERSION` and the contract's digests did not move; no tree was moved or changed; nothing under `apps/nornir` changed).
+
+**Built.**
+
+- **The rules** are `src/world/forestFloor.ts` (what a place gets) and `src/world/placement/floor.ts` (where it lies), from the seed's stream `forest-floor` and hashes of the place. `world-design.md`, "The forest floors", and `visual-style.md`, "What lies on it", describe them.
+- **Thin cover**: ferns, moss, branches, cones, logs, stones, bushes, saplings and mushrooms, by moisture, temperature, the stand, the slope and the lie of the land, in beds with bare litter between them. Over about 500 m a wet wood is known by its ferns or by its moss and shrubs.
+- **Set pieces**: a fallen giant, a boulder field, a ring of stumps, a nurse log, a hollow with ferns, a lone boulder and a snag. The site decides which. A hollow is chosen only where the ground already has one.
+- **One record.** The list of a chunk's items is drawn and is what the obstacles are made from. A lying trunk blocks as up to four boxes a stem that taper with it. Stumps are stepped on.
+- **The layer `forestFloor`** (D-814) switches at run time: 320 m on a computer, 240 m and half of the thin cover on a phone.
+- **For the banks (b)**: `GroundCoverLayer` takes a `CoverKit` (models, ranges, paint, planter), and `floorPlanter` places a piece from a list of parts with the room each needs.
+
+**Measured** (four shared cores, software Vulkan; nothing here is a G14).
+
+| Gate                                          | Result                                                                                                                                                                                                                                                                                                                                                          |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Graphics time, at most 0.5 ms more on the G14 | Not measured. In 11 frames of seven woods the floor adds 420 to 2,020 items, 12 to 16 draws and 0.08 to 0.29 M triangles; the trees there have 0.4 to 0.6 M                                                                                                                                                                                                     |
+| No step over 4 ms on the main thread          | Not shown to hold. A chunk (3.7 ha) takes 40 to 140 ms in several hundred steps. Most are far under 1 ms; the longest at a site were 1.8 to 9.3 ms here, at a different step each run. Filling the buffers takes 1.2 ms at the median with 4,400 items all round; the first ten or so fills of a session take 5 to 25 ms while the code is still being compiled |
+| Nothing appearing visibly within 60 m         | Ferns, bushes and all solids stand in full to over 60 m. Mushrooms end at 40 m and cones at 45 m, where they are a few pixels high; they shrink in. Not judged in motion                                                                                                                                                                                        |
+| Memory                                        | 2 to 2.4 MiB of item buffers and 1 MiB for the roots' colors on the graphics card, about 0.5 MiB a chunk on the CPU (30 to 36 chunks). With the layer off the item buffers are freed                                                                                                                                                                            |
+
+- **The pieces** at 13 sites lie 43 to 172 m from the next, 55 to 77 m at the median. In the seven woods the share of kinds differs by 19% to 82% between any two of a seed.
+- **The walk** (`tests/gpu/forestFloor.test.ts`, seven woods): eight ways a wood, at most 1.13 times the straight line, and a body put beside any piece leaves it. The test's walker was rewritten during the work: the first one turned in circles beside a log it could have left.
+- **Off the ways** (`tests/forestFloor.test.ts`): nothing solid on a road, a track, a footpath, a game trail or a peak trail, with its whole length.
+
+**What to look at.** Eight review places, five on seed 1983 and three on seed 7. The five hold in a world settled by its history too: the pieces round them came out the same. The three of seed 7 came out the same as well.
+
+**Not verified.**
+
+- The G14, a phone, and the floor in motion: arrivals, and the swap to the ferns' and bushes' far models at 22 m.
+- The long steps above on a machine that is not shared.
+- Woods beside aligned roads and planned settlements in frames; the keeping off is tested on made-up lines and plans.
+
+**Open questions.**
+
+- Should trees give way under a fallen giant, so that it tears a real gap? Today it lies where the trees leave room, so most giants lie in glades. Recommendation: with the trees (P-078), which move the lattice anyway.
+- Hollows with ferns are rare, since only natural ones count. Recommendation: leave them so; shaping ground moves `GENERATOR_VERSION`.
+- The grass of one glade in seed 7's cloud forest is teal, with the floor on or off. Recommendation: look at the grass's tint there apart from this package.
+- `CLAUDE.md`'s list of layers under Level of Detail does not name the forest floor yet. Recommendation: "the forest floor within 320 m".
+
 ### WP-2.232 Night light in the woods
 
 After WP-2.231 (Niklas, 2026-12-29: "fireflies in the evening, but maybe fluorescent moss and pale moonbeams and such"). Fireflies over meadows, banks and forest edges on warm evenings; moss and mushrooms that glow faintly in old and wet woods; pale beams where a high moon stands over a gap in the canopy. Each has its season, hour and weather, each switches off, and the night stays dark enough for lanterns and the player's light to matter.
