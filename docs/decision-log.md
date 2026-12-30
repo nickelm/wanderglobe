@@ -8954,3 +8954,15 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 ### D-1477 · 2026-12-30 · holds · A richer history comes before the finds
 
 **Decision** (on Niklas's "Let's make the history rich", 2026-12-30). Of seed 1983's 4,896 settlements 3,081 have two events or fewer in some 2,100 years, so a timeline of them would stay empty however much a player digs. WP-3.17 gives towns lives, sends things traveling and lengthens the trails of causes. It is built together with WP-3.13's burned towns: both change every history, and the worlds then change once.
+
+### D-1478 · 2026-12-30 · holds · Small remains are a lattice drawn near the player, not a list
+
+**Decision** (WP-3.12, P-080). Seed 1983 has about 1.2 million small remains, too many to name in the record or to keep. The history's counts of people become a small table by district (who lived there, from when to when, how many remains to a square kilometer; 130 KB), and a lattice of 800 m cells over the globe draws the places from it and the seed. The world view asks only for those within 2.2 km of the eye. A place is the same on every visit; it has a district, a people and a year, but no name and no event of its own.
+
+### D-1479 · 2026-12-30 · holds · One remain every kilometer and a half in old farmland
+
+**Decision** (WP-3.12, within P-080's approved 1 to 2 km). The number grows with the person-centuries a square kilometer has seen: none under 3, and it levels off at 1.4 to the square kilometer. A walk of 5 km through districts farmed for a thousand years comes within 300 m of 3.4 remains on average, and 84% of such walks pass two or more. The rest lie mostly in thinly peopled land, which the history's counts say left little.
+
+### D-1480 · 2026-12-30 · holds · Fifteen kinds: six for all, three to each base
+
+**Decision** (WP-3.12, P-080). Everybody left farm footings, wells, sheepfolds, wayside shrines, lone gables and burned halls. The English left field walls, watchtowers and forts, the Norse longhouse footings, stone ships and rune stones, the Celts ring forts, stone circles and passage graves. What stands tall (gables, towers, burned halls) is rare after a thousand years, and stones and banks last. Only forts, ring forts and passage graves move earth.

@@ -623,7 +623,8 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.11** the races of the three realms: signed off 2026-12-29 (`docs/history/races.md`).
 - [x] **WP-3.8a** ruins and mounds in the ground (P-079): signed off 2026-12-30 ([report](docs/history/ruins.md)).
 - [x] **WP-3.8b** old roads (P-079, D-1461 to D-1464) and the ruins' masonry, moss and soot (D-1465): signed off 2026-12-30 ([report](docs/history/old-roads.md)).
-- [ ] **WP-3.12** small remains: next. Then **WP-3.13** villas, tall ruins, burned towns and **WP-3.14** aqueducts (P-080, D-1466).
+- [ ] **WP-3.12** small remains (P-080, D-1478 to D-1480): built 2026-12-30, waits for sign-off ([report](docs/history/small-remains.md)).
+- [ ] Next **WP-3.17** a richer history with **WP-3.13** villas, tall ruins, burned towns and **WP-3.14** aqueducts (P-080, D-1466).
 - [ ] **WP-2.258** occlusion near the eye (P-081, D-1467): approved 2026-12-30, for the world track.
 - [x] **The Norse longhouses** (`GivenCulture.pack`, D-1468, D-1469): the history names the pack; `HISTORY_VERSION` 13, 2026-12-30.
 - [ ] **P-082** the explorer's path (D-1475 to D-1477): **WP-3.17** a richer history, with WP-3.13; **WP-3.15** facts and finds and **WP-3.16** the timeline and scholarship after levels 1 to 50.

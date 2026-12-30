@@ -55,6 +55,8 @@ interface Job {
 const PRIORITY = 0.5;
 /** How often the nearest sites are looked for (frames). */
 const LOOK = 20;
+/** An eye that is this far from where it last looked round looks again at once (m). */
+const JUMP = 200;
 /** A field's sites are forgotten this many times farther off than they are asked for. */
 const FORGET = 1.6;
 
@@ -75,6 +77,8 @@ export class SiteLayer {
 
   private held: Held[] = [];
   private field: SiteField | null = null;
+  /** Where the eye was when the layer last looked round. */
+  private readonly looked = new Vec3d();
   private towns: readonly SiteTown[] = [];
   private world: unknown = null;
   private job: Job | null = null;
@@ -199,7 +203,9 @@ export class SiteLayer {
     const radial = eye.clone().normalize();
     const away = (h: Held): number =>
       (h.laid ? new Vec3d(...h.laid.dir) : h.at).distanceTo(radial) * R;
-    if (this.frame % LOOK === 1 || (!this.near.length && !this.field)) {
+    const jumped = this.looked.distanceTo(radial) * R > JUMP;
+    if (this.frame % LOOK === 1 || jumped || (!this.near.length && !this.field)) {
+      this.looked.set(radial.x, radial.y, radial.z);
       if (this.field) this.passOn(radial, FORGET * this.field.range);
       this.near = this.held
         .filter((h) => away(h) < this.range + (h.laid ? 0 : h.site.reach))

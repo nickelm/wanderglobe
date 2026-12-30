@@ -15,7 +15,7 @@ import {
 import type { Rng } from '@nickelm/wanderglobe/core';
 import { bermOperator } from '@nickelm/wanderglobe/edits';
 import type { EditOperator } from '@nickelm/wanderglobe/edits';
-import { lerp, sine } from '../maths';
+import { clamp01, lerp, sine } from '../maths';
 import type { Base, TraceState } from '../record/types';
 import { MARK_TUNING } from './marks';
 import type { MarkLook } from './marks';
@@ -66,6 +66,8 @@ export const REMAINS_TUNING = {
   /** How far from its seat a place may move for good ground, and in what steps (m). */
   move: 160,
   step: 40,
+  /** The share of its district's moss a place has in open land; all of it in a wood. */
+  open: 0.3,
   /** The steepest fall of the ground under one (m per m). */
   steep: 0.25,
   /** What the years leave of the height of walls, and of their number. */
@@ -172,13 +174,14 @@ class Mason {
       points.set([d.x, d.y, d.z], q * 3);
       height[q] = Math.max(0.05, earth * Math.min(1, q, n - 1 - q) * this.r.range(0.85, 1.1));
     }
-    const tan = 0.6;
+    // Its crest is wider than the ground's facets of 3 m, or it would show as a row of humps.
+    const tan = 0.42;
     this.operators.push(
       bermOperator(
         {
           points,
           height,
-          top: new Float64Array(n).fill(0.9),
+          top: new Float64Array(n).fill(1.9),
           tan: new Float64Array(n).fill(tan),
           reach: (1.4 * tall) / tan,
         },
@@ -270,7 +273,7 @@ export const REMAINS: Record<RemainKind, Kind> = {
     build(m) {
       const run = (x: number, y: number, turn: number, n: number): void => {
         for (let k = 0; k < n; k++)
-          m.wall(x + sine(turn) * (6 * k + 3), y + cosine(turn) * (6 * k + 3), turn, 6.2, 0.7, 1.2);
+          m.wall(x + sine(turn) * (6 * k + 3), y + cosine(turn) * (6 * k + 3), turn, 6.2, 0.7, 1.5);
       };
       run(-25, -30, 0, 9);
       run(-25, -30, PI / 2, 8);
@@ -294,9 +297,9 @@ export const REMAINS: Record<RemainKind, Kind> = {
     base: 'english',
     weight: 0.8,
     lasts: 'long',
-    radius: 38,
+    radius: 42,
     build(m) {
-      m.bank(4, 25, 1.7, 7);
+      m.bank(4, 25, 2.2, 7);
       m.room(-10, -6, 7, 2.8, 1.1);
       m.room(9, -6, 7, 2.8, 1.1);
     },
@@ -315,9 +318,9 @@ export const REMAINS: Record<RemainKind, Kind> = {
         const y = -half + ((k + 0.5) * 2 * half) / n;
         const turn = (2.2 * y) / (half * half);
         for (const e of [-1, 1])
-          if (e < 0 || k !== 1) m.wall(e * wide(y), y, -e * turn, (2 * half) / n + 0.3, 1.1, 1);
+          if (e < 0 || k !== 1) m.wall(e * wide(y), y, -e * turn, (2 * half) / n + 0.3, 1.1, 1.4);
       }
-      for (const e of [-1, 1]) m.wall(0, e * half, PI / 2, 4.2, 1, 1);
+      for (const e of [-1, 1]) m.wall(0, e * half, PI / 2, 4.2, 1, 1.4);
     },
   },
   'stone ship': {
@@ -353,7 +356,7 @@ export const REMAINS: Record<RemainKind, Kind> = {
     lasts: 'long',
     radius: 26,
     build(m) {
-      m.bank(0, m.r.range(14, 18), 1.7, 5);
+      m.bank(0, m.r.range(14, 17.5), 2.1, 5);
       for (let k = 1; k < 9; k++) {
         const a = (k / 9) * 2 * PI;
         m.wall(4 * sine(a), 4 * cosine(a), a + PI / 2, 2.9, 0.8, 0.9);
@@ -567,7 +570,7 @@ export class RemainsField {
           !ground.taken(d, radius) &&
           taken.every((m) => m.at.distanceTo(d) * R > m.radius + radius + 25);
         const center = yield* spot(ground, x.seat, radius, free);
-        if (!center) return 'no dry, even ground';
+        if (typeof center === 'string') return center;
         const r = rng(seed, 'remains').fork(`${x.ref}/stones`);
         const m = new Mason(center, x.heading, x.state, R, x.ref, r);
         REMAINS[x.kind].build(m);
@@ -582,7 +585,10 @@ export class RemainsField {
             source: { kind: 'site', ref: x.ref, part },
           })),
           stones,
-          look: x.look,
+          look: {
+            ...x.look,
+            moss: x.look.moss * lerp(T.open, 1, clamp01(ground.forest(center) / 0.3)),
+          },
         };
       },
     };
@@ -598,14 +604,15 @@ export const remainsOn = (
   standing: Standing,
 ): RemainsField => new RemainsField(land, seed, radius, sites, standing);
 
-/** The best ground for a footprint near its seat: dry, even and open, the nearer the better. */
+/** The best ground for a footprint near its seat: dry, even and open, the nearer the better; or what is in the way at most places. */
 function* spot(
   ground: Required<Ground>,
   seat: Vec3d,
   size: number,
   free: (d: Vec3d) => boolean,
-): Generator<void, Vec3d | null> {
+): Generator<void, Vec3d | string> {
   const T = REMAINS_TUNING;
+  const no = { 'taken by the present': 0, 'under water': 0, 'too steep': 0 };
   let best: Vec3d | null = null;
   let least = Infinity;
   for (let far = 0; far <= T.move; far += T.step) {
@@ -613,7 +620,10 @@ function* spot(
     const cost = far / T.move;
     if (cost >= least) break;
     for (const at of ringAt(seat, far, n, ground.radius, sine)) {
-      if (!free(at)) continue;
+      if (!free(at)) {
+        no['taken by the present']++;
+        continue;
+      }
       yield* ground.prepare(at, size + 10);
       yield;
       const spots = [
@@ -621,14 +631,20 @@ function* spot(
         ...ringAt(at, 0.5 * size, 5, ground.radius, sine),
         ...ringAt(at, size, 8, ground.radius, sine),
       ];
-      if (spots.some((d) => ground.wet(d) || ground.height(d) < 1)) continue;
+      if (spots.some((d) => ground.wet(d) || ground.height(d) < 1)) {
+        no['under water']++;
+        continue;
+      }
       const heights = spots.map((d) => ground.height(d));
       const fall = (Math.max(...heights) - Math.min(...heights)) / (2 * size);
-      if (fall > T.steep) continue;
+      if (fall > T.steep) {
+        no['too steep']++;
+        continue;
+      }
       const trees = spots.reduce((sum, d) => sum + Math.min(1, ground.forest(d) / 0.3), 0);
       const all = cost + 2 * fall + trees / spots.length;
       if (all < least) [best, least] = [at, all];
     }
   }
-  return best;
+  return best ?? Object.entries(no).reduce((a, b) => (b[1] > a[1] ? b : a))[0];
 }

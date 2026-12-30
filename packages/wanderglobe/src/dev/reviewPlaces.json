@@ -2862,6 +2862,132 @@
       },
       "settled": "given",
       "view": "ruin-debrock"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.12",
+      "date": "2026-12-30",
+      "name": "a farm of the past, by the wood",
+      "look": "The footings of a house and its byre in a meadow, knee-high at most.",
+      "eye": {
+        "lat": 37.643916,
+        "lon": 86.293073,
+        "height": 3.2,
+        "heading": 230.1,
+        "pitch": -6.88
+      },
+      "clock": {
+        "day": 200,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-13",
+      "view": "remains-farm"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.12",
+      "date": "2026-12-30",
+      "name": "a hall that burned",
+      "look": "A hall of some 18 m on the heath, black with soot, walls waist to shoulder high.",
+      "eye": {
+        "lat": 33.687099,
+        "lon": -70.797782,
+        "height": 3.2,
+        "heading": 111.2,
+        "pitch": -6.88
+      },
+      "clock": {
+        "day": 200,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-13",
+      "view": "remains-burned-hall"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.12",
+      "date": "2026-12-30",
+      "name": "a lone gable",
+      "look": "One wall that still stands in a field, with its rubble. Such tall ones are rare among old remains.",
+      "eye": {
+        "lat": 4.061569,
+        "lon": -55.954677,
+        "height": 3.2,
+        "heading": 70.8,
+        "pitch": -6.88
+      },
+      "clock": {
+        "day": 200,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-13",
+      "view": "remains-gable"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.12",
+      "date": "2026-12-30",
+      "name": "the footings of a longhouse",
+      "look": "Norse: low walls whose long sides bow out like a ship.",
+      "eye": {
+        "lat": 37.441225,
+        "lon": 89.208798,
+        "height": 3.2,
+        "heading": 309.9,
+        "pitch": -6.88
+      },
+      "clock": {
+        "day": 200,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-13",
+      "view": "remains-longhouse"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.12",
+      "date": "2026-12-30",
+      "name": "a stone circle by the wood",
+      "look": "Celtic: a ring of standing stones, some gone.",
+      "eye": {
+        "lat": 33.471699,
+        "lon": -71.642486,
+        "height": 3.2,
+        "heading": 24.4,
+        "pitch": -6.88
+      },
+      "clock": {
+        "day": 200,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-13",
+      "view": "remains-stone-circle"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.12",
+      "date": "2026-12-30",
+      "name": "a watchtower in dry country",
+      "look": "English: four walls of a tower, open to the sky.",
+      "eye": {
+        "lat": -38.716344,
+        "lon": 125.808543,
+        "height": 2.4,
+        "heading": 34.4,
+        "pitch": -4.01
+      },
+      "clock": {
+        "day": 20,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-13",
+      "view": "remains-watchtower"
     }
   ]
 }

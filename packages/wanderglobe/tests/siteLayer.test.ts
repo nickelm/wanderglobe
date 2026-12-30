@@ -110,8 +110,10 @@ describe("the layer of a host's sites", () => {
     expect(sites.answer('f0')).toBeNull();
     expect(sites.answer('f1500')).not.toBeNull();
     expect(sites.answer('a')).not.toBeNull();
-    // Back again: laid anew, the same.
+    // Back again in one jump: it looks round in the same frame, and all is laid anew, the same.
     eye.set(at(0, 0).scale(R + 2).x, at(0, 0).scale(R + 2).y, at(0, 0).scale(R + 2).z);
+    frames(1);
+    expect(sites.stats.pending).toBeGreaterThan(0);
     frames(45);
     expect(order).toEqual(['f0', 'f1500', 'a', 'f3000', 'f0']);
     expect(sites.answer('f3000')).not.toBeNull();

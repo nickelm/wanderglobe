@@ -46,14 +46,22 @@ const districts = land.tenures.map((_, r) => r);
 
 describe('the small remains of the past', () => {
   it('lie along a walk through land that was farmed for a thousand years', () => {
+    const per = (r: number): number => land.tenures[r].reduce((sum, t) => sum + t.per, 0);
     const old = districts.filter((r) => yearsOf(r) >= 1000);
-    const walks = old.filter((r) => r % 5 === 0).flatMap((r) => [0, 2, 4].map((a) => passed(r, a)));
     expect(old.length).toBeGreaterThan(600);
-    const mean = walks.reduce((a, b) => a + b, 0) / walks.length;
-    // One remain every one to two kilometers.
-    expect(5 / mean).toBeGreaterThan(1);
-    expect(5 / mean).toBeLessThan(2);
-    if (process.env.SHOW) console.log(mean, walks.filter((n) => n >= 2).length / walks.length);
+    const walks = (of: number[]): number[] =>
+      of.filter((r) => r % 5 === 0).flatMap((r) => [0, 2, 4].map((a) => passed(r, a)));
+    const mean = (of: number[]): number => of.reduce((a, b) => a + b, 0) / of.length;
+    const enough = (of: number[]): number => of.filter((n) => n >= 2).length / of.length;
+    const all = walks(old);
+    const full = walks(old.filter((r) => per(r) > 0.9));
+    if (process.env.SHOW)
+      console.log(all.length, mean(all), enough(all), '|', full.length, mean(full), enough(full));
+    // One remain every one to two kilometers, and more where more people lived.
+    expect(5 / mean(all)).toBeGreaterThan(1);
+    expect(5 / mean(all)).toBeLessThan(2);
+    expect(enough(all)).toBeGreaterThan(0.8);
+    expect(enough(full)).toBeGreaterThan(0.9);
   });
 
   it('are none where nobody ever lived', () => {
