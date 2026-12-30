@@ -518,7 +518,7 @@ export class RoadShading {
     up: V3,
     eye: RoadEye,
     id: Node<'int'>,
-  ): { x: F; halfWidth: F; code: F; track: F; across: V3; from: V3 } {
+  ): { x: F; along: F; halfWidth: F; code: F; track: F; across: V3; from: V3 } {
     const f = this.frame(relative, up, eye, id);
     const end = (i: Node<'int'>, k: number) => this.segments.element(i.mul(2).add(k)).xyz as V3;
     const flat = (v: V3) => v.sub(up.mul(dot(v, up))) as V3;
@@ -558,13 +558,22 @@ export class RoadShading {
     });
     return {
       x,
+      along: f.along,
       halfWidth: f.halfWidth,
       code: f.code,
       // A path carries a step of fill where it is a track (`TRACK_CODE`).
       track: f.steps,
       across: normalize(cross(up, dir)).toVar(),
       from,
-    } as unknown as { x: F; halfWidth: F; code: F; track: F; across: V3; from: V3 };
+    } as unknown as {
+      x: F;
+      along: F;
+      halfWidth: F;
+      code: F;
+      track: F;
+      across: V3;
+      from: V3;
+    };
   }
 
   /**

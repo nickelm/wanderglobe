@@ -5,6 +5,7 @@
  */
 import { resolve } from 'node:path';
 import { Vec3d } from '../src/core/vec3d';
+import { setHostOldWays } from './hostOldWays';
 import type { WorldScene } from '../src/render/world/worldScene';
 import type { SettlementList } from '../src/world/graph/graph';
 import { builtUpRadius } from '../src/world/graph/urban';
@@ -29,4 +30,5 @@ export async function setHostSites(
   if (!process.env.SITES) return;
   scene.sites.setTowns(townsOf(settlements));
   scene.sites.setSites(await readSites(process.env.SITES));
+  await setHostOldWays(scene);
 }

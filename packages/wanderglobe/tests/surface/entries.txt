@@ -3,6 +3,7 @@
   type EngineFailure
   type EngineOpenOptions
   type EngineOptions
+  type OldWayHost
   assetBase
   setAssetBase
 @nickelm/wanderglobe/contract
@@ -152,6 +153,7 @@
   COARSE_RESOLUTION
   DEFAULT_GLOBAL_RESOLUTION
   DEFAULT_PLANET_PARAMS
+  type EndAt
   GENERATOR_VERSION
   GameStore
   type GameStoreSpec
@@ -162,6 +164,9 @@
   type LaidSite
   type LandformSite
   NO_WATER
+  type OldWay
+  type OldWayPiece
+  type OldWaysLaid
   type OpenWorldOptions
   type OpenedWorld
   type OrganicSwitches
@@ -172,6 +177,7 @@
   type SettleLand
   type Site
   type SiteGround
+  type SiteLook
   type SiteStone
   type SiteTown
   type StageTiming

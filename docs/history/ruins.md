@@ -26,6 +26,20 @@ About 300 people fell at Elmaed 493 years ago, and this mound lies over them.
 
 Six are not laid, because no dry, even ground of their size lies within reach: the Ruins of Dennog Terthon, Gelynnagy and Naumnase, the Field of the Alheck Sea, and both Fields of Aenheem.
 
+## How the stones look
+
+Added on 2026-12-30, after Niklas saw the ruins as gray boxes (D-1465). The walls had no masonry texture, because their models named bare colors where the texture asks for a named stone. They now have it, and three things from the history on top:
+
+- **Their stone.** Paenaruth is of sandstone and Enden of gray stone, as the history says of each.
+- **Moss** where the land is damp: on what is turned up and from the ground up the faces, in patches. 543 of the 1,035 ruins have much of it, and those in dry country none.
+- **Soot** where the town ended in fire, which is so for 61 ruins. It fades over two thousand years.
+
+Each wall is also darker toward its foot, where less of the sky reaches it. That holds for the wall alone: the ground beside it does not darken yet (P-081).
+
+![The Ruins of Enden, which burned down: soot on the walls, moss on their tops](images/ruin-enden.webp)
+
+![Paenaruth in its sandstone](images/ruin-paenaruth-stone.webp)
+
 ## Cost
 
 A frame spends 1.5 ms on laying and then finishes the step it is in. On this machine, which has no graphics card, that came to about 2.5 to 3 ms a frame along the walking benchmark, and only while a site is being laid. The first version could hold a frame for 40 ms; the longest step is now usually under 10 ms. The benchmark path passes no ruin near enough to be drawn, so the cost of drawing the stones is not measured. Paenaruth is one mesh of 11,352 triangles.
@@ -33,8 +47,8 @@ A frame spends 1.5 ms on laying and then finishes the step it is in. On this mac
 ## What is left out
 
 - **Ten great mounds** wait for D-1142, which decides on the great works.
-- **The kind of stone.** A ruin of granite and one of sandstone look alike.
-- **Old roads** are the next package, WP-3.8b.
+- **Old roads** came with WP-3.8b ([report](old-roads.md)).
+- **Smaller remains**, villas and aqueducts are proposed in P-080, and shade between houses in P-081.
 - Underground sites, mines, canals, walls and monuments wait for later packages (P-060, P-026).
 
 ![The Ruins of Codiem in the far south, under snow](images/ruin-codiem.webp)

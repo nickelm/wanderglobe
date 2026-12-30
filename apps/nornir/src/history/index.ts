@@ -27,6 +27,8 @@ export type {
 export * from './record/timeline';
 export { MARK_TUNING, markOf, marksOf, seatsOf } from './writer/marks';
 export type { Mark, SiteEdit } from './writer/marks';
+export { OLD_ROAD_TUNING, oldRoadsOf, roadHost, roadLeft, roadSites } from './writer/oldRoads';
+export type { OldRoad, RoadLeft, RoadSite } from './writer/oldRoads';
 export { sitesOf } from './writer/sites';
 export type { MarkSite } from './writer/sites';
 export { finish, writeMark, writeTrace, WRITER_TUNING } from './writer/writer';

@@ -19,9 +19,13 @@ import {
   clamp,
   dot,
   float,
+  floor,
+  fract,
   max,
+  min,
   mix,
   select,
+  sin,
   smoothstep,
   sqrt,
   step,
@@ -91,6 +95,8 @@ export interface TreadOutput {
   normal: V3;
   /** The share of a track that is grass whatever grows beside it: its middle and its edges. */
   grass: F;
+  /** How much of the tread is paving that still shows, in the stone's color and not the soil's. */
+  paving: F;
 }
 
 /**
@@ -191,7 +197,122 @@ export function cartTrack(i: Omit<TreadInput, 'goat'> & { canopy: F }): TreadOut
   });
   shade.mulAssign(mix(float(1), float(RUTS.damp), i.canopy));
   const none = float(0);
-  return { tread, bank: none, spill: none, shade, normal, grass } as unknown as TreadOutput;
+  return {
+    tread,
+    bank: none,
+    spill: none,
+    shade,
+    normal,
+    grass,
+    paving: none,
+  } as unknown as TreadOutput;
+}
+
+/**
+ * What the years have left of a paved road (WP-3.8b): a strip as wide as its bed, grown over with
+ * short grass, in which the paving still shows in patches. Lengths in m. Tuning values.
+ */
+export const OLD_ROAD = {
+  /** How far its line strays, over cells of 16 m, and how far its edge comes and goes, over 4 m. */
+  stray: 0.3,
+  edge: 0.35,
+  /** Its edge fades into the ground over this. */
+  soft: 0.7,
+  /** The paving shows where the noise of 8 m cells lies over the first, whole from the second. */
+  patches: [-0.1, 0.45],
+  /** A paving stone's size along the way and across it, the grass at its side, and how crooked it lies. */
+  stone: [0.55, 0.7],
+  joint: 0.075,
+  sway: 0.6,
+  /** Of the stones of a whole patch so many still lie there, and a pixel of many shows so much stone. */
+  most: 0.8,
+  mean: 0.52,
+  /** How much lighter and darker one stone is than the next. */
+  grain: 0.3,
+  /** Rain has washed it off a slope: whole up to the first (cosine, 37°), gone from the second (44°). */
+  steep: [0.8, 0.72],
+  /** Under the crowns of a forest: what is left of the grass. */
+  shaded: 0.35,
+} as const;
+
+/** A number from 0 to 1 for a stone, by its place in the paving. */
+const hash2 = (a: F, b: F): F => fract(sin(a.mul(12.9898).add(b.mul(78.233))).mul(43758.5453)) as F;
+
+/**
+ * The marks of an old road at a fragment, as `cartTrack` gives a track's. The segment's width says how
+ * much is left of it there, from none to all; the bed is as wide as it was. Declares variables; call
+ * it inside the shader function.
+ */
+export function oldRoad(i: Omit<TreadInput, 'goat'> & { along: F; canopy: F }): TreadOutput {
+  const rise = (v: V3) =>
+    dot(i.normal, v)
+      .div(max(dot(i.normal, i.up), 0.2))
+      .negate();
+  const line = i.wrapped
+    .sub(i.from)
+    .sub(i.up.mul(rise(i.from)))
+    .toVar();
+  const full = float(FORMATION_HALF_WIDTH.old);
+  const left = clamp(i.halfWidth.div(full), 0, 1).toVar();
+  const stray = periodicValueNoise(line, 16).mul(OLD_ROAD.stray);
+  const ragged = periodicValueNoise(i.wrapped, 4).mul(OLD_ROAD.edge);
+  const aside = abs(i.x.add(stray)).add(ragged).toVar();
+  const pixel = max(i.footprint, 0.02).mul(0.5).toVar();
+  const soft = max(float(OLD_ROAD.soft), pixel).toVar();
+  const bed = float(1)
+    .sub(smoothstep(full.sub(soft), full.add(soft.mul(0.4)), aside))
+    .mul(smoothstep(0.05, 0.3, left))
+    .mul(smoothstep(OLD_ROAD.steep[1], OLD_ROAD.steep[0], dot(i.normal, i.up)))
+    .toVar();
+  // The paving went patch by patch: the more of the road is gone, the fewer of them are left.
+  const patch = periodicValueNoise(i.wrapped, 8)
+    .mul(0.7)
+    .add(periodicValueNoise(i.wrapped, 2).mul(0.3));
+  const held = smoothstep(
+    OLD_ROAD.patches[0],
+    OLD_ROAD.patches[1],
+    patch.add(left.sub(0.6)),
+  ).toVar();
+  const close = float(1)
+    .sub(smoothstep(0.08, 0.35, i.footprint))
+    .toVar();
+  // Its stones lie in courses across the way, each course set off from the last. A stone is there or
+  // gone as a whole.
+  const [long, wide] = OLD_ROAD.stone;
+  const sway = periodicValueNoise(i.wrapped, 2).toVar();
+  const rows = i.along.div(long).add(sway.mul(OLD_ROAD.sway)).toVar();
+  const row = floor(rows).toVar();
+  const cols = i.x
+    .div(wide)
+    .add(hash2(row, float(7)))
+    .add(sway.mul(OLD_ROAD.sway))
+    .toVar();
+  const col = floor(cols).toVar();
+  const [fr, fc] = [fract(rows), fract(cols)];
+  const toSide = min(
+    min(fr, float(1).sub(fr)).mul(long),
+    min(fc, float(1).sub(fc)).mul(wide),
+  ).toVar();
+  const joint = smoothstep(OLD_ROAD.joint * 0.4, OLD_ROAD.joint, toSide);
+  const stands = step(hash2(col, row), held.mul(OLD_ROAD.most)).toVar();
+  const tread = bed.mul(mix(held.mul(OLD_ROAD.mean), stands.mul(joint), close)).toVar();
+  const shade = float(1).add(
+    hash2(row, col.add(3))
+      .sub(0.5)
+      .mul(2 * OLD_ROAD.grain)
+      .mul(close),
+  );
+  const grass = bed.mul(mix(float(1), float(OLD_ROAD.shaded), i.canopy));
+  const none = float(0);
+  return {
+    tread,
+    bank: none,
+    spill: none,
+    shade,
+    normal: vec3(i.normal),
+    grass,
+    paving: float(1),
+  } as unknown as TreadOutput;
 }
 
 /** The marks of a path at a fragment. Declares variables; call it inside the shader function. */
@@ -296,5 +417,13 @@ export function pathTread(i: TreadInput): TreadOutput {
     .div(max(tread.add(bank).add(spill), 1e-4));
   const normal = i.normal.sub(i.across.mul(tilt)).normalize();
   const shade = grain.mul(TREAD.grain).add(1);
-  return { tread, bank, spill, shade, normal, grass: float(0) } as unknown as TreadOutput;
+  return {
+    tread,
+    bank,
+    spill,
+    shade,
+    normal,
+    grass: float(0),
+    paving: float(0),
+  } as unknown as TreadOutput;
 }

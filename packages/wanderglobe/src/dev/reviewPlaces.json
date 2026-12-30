@@ -2666,6 +2666,86 @@
         "hour": 10
       },
       "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.8b",
+      "date": "2026-12-30",
+      "name": "the Old Buaugre Road at the Ruins of Roher Thaeth",
+      "look": "An old paved road comes up to the ruin's gate: patches of paving with grass between the stones, and kerbstones at its edge. Walk on into the ruin, or turn round and follow it back into the wood.",
+      "eye": {
+        "lat": 41.738317,
+        "lon": -67.978591,
+        "height": 2.5,
+        "heading": 37.68,
+        "pitch": -2.86
+      },
+      "settled": "given",
+      "view": "old-road-gate"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.8b",
+      "date": "2026-12-30",
+      "name": "the Old Buaugre Road in the wood",
+      "look": "The same road about 2 km from the ruin: a narrow lane between the firs. Follow it by eye either way; northward it leads to the ruin.",
+      "eye": {
+        "lat": 41.507667,
+        "lon": -68.073831,
+        "height": 1.8,
+        "heading": 359.8,
+        "pitch": -6.88
+      },
+      "settled": "given",
+      "view": "old-road-wood"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.8b",
+      "date": "2026-12-30",
+      "name": "the old road west of the Ruins of Laragnath",
+      "look": "From 30 m over dry grassland: the Old Cuarhenar Road on its way from the ruin, its paving in patches with grass between. It can be followed to the hills.",
+      "eye": {
+        "lat": 50.063163,
+        "lon": -60.847826,
+        "height": 30,
+        "heading": 294.97,
+        "pitch": -20.05
+      },
+      "settled": "given",
+      "view": "old-road-grass"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.8b",
+      "date": "2026-12-30",
+      "name": "a burned ruin: Enden",
+      "look": "A town that burned down, on sand: gray masonry, black with soot on the upper walls, moss on the tops. Walls are darker toward their foot. Walk up to one.",
+      "eye": {
+        "lat": 29.088799,
+        "lon": 131.757251,
+        "height": 7,
+        "heading": 0.0,
+        "pitch": -3.4
+      },
+      "settled": "given",
+      "view": "ruin-enden"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.8b",
+      "date": "2026-12-30",
+      "name": "a mossy ruin: Debrock",
+      "look": "A ruin in damp land: moss in ragged patches from the ground up the walls and on the fallen stones, clean masonry above.",
+      "eye": {
+        "lat": -56.493497,
+        "lon": 150.832825,
+        "height": 1.8,
+        "heading": 145.0,
+        "pitch": -3.4
+      },
+      "settled": "given",
+      "view": "ruin-debrock"
     }
   ]
 }

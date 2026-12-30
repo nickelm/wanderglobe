@@ -5,9 +5,10 @@
  */
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import type { HistoryRecord, ProposedEdit, Trace } from '../record/types';
-import type { PlaceKind } from '../snapshot/format';
+import type { HistorySnapshot, PlaceKind } from '../snapshot/format';
 import { headingTo, offsetBy } from './site';
-import { sine } from '../maths';
+import { clamp, lerp, sine } from '../maths';
+import { BURNED } from '../sim/peoples';
 
 /** The edits the writer lays as a player comes near. */
 export type SiteEdit = Extract<ProposedEdit, { call: 'addRuin' | 'addMound' }>;
@@ -24,16 +25,46 @@ export interface Mark {
   edit: SiteEdit;
   /** The headings in which the roads of the past left it (rad), the oldest first. */
   roads: number[];
+  look: MarkLook;
+}
+
+/** What its stones are, and what the years and a fire have done to them (`SiteLook` of the engine). */
+export interface MarkLook {
+  /** The stone's color, `#rrggbb`. */
+  color: string;
+  /** How much moss there is on them, and how much soot, 0 to 1. */
+  moss: number;
+  soot: number;
 }
 
 export const MARK_TUNING = {
   /** Traces recorded nearer to each other than this (m) are spread round their place, so far (m). */
   same: 300,
   spread: 900,
+  /** The colors of the stones its people built in; others are gray. */
+  colors: {
+    granite: '#928E89',
+    gneiss: '#8A8078',
+    shale: '#66666A',
+    sandstone: '#B4895C',
+    limestone: '#C2B89F',
+    dolomite: '#B9AE98',
+    basalt: '#55534F',
+  } as Record<string, string>,
+  gray: '#8C857A',
+  /** Moss by the state of the ruin where the land is damp enough, and from which moisture to which it comes. */
+  moss: { standing: 0.35, weathered: 0.6, broken: 0.8, overgrown: 1, buried: 0.9 },
+  damp: [0.22, 0.6],
+  /** What is left of a fire's soot after so many years. */
+  soot: { years: 2000, least: 0.55 },
 } as const;
 
-/** What `trace` leaves above the ground, or in words why nothing is laid there. */
-export function markOf(record: HistoryRecord, trace: Trace): Mark | string {
+/** What `trace` leaves above the ground, or in words why nothing is laid there; without its `land` it is damp. */
+export function markOf(
+  record: HistoryRecord,
+  trace: Trace,
+  land?: Pick<HistorySnapshot, 'regions'>,
+): Mark | string {
   const { edit } = trace;
   if (edit.call !== 'addRuin' && edit.call !== 'addMound')
     return `the writer has no hand for ${edit.call} yet`;
@@ -49,13 +80,36 @@ export function markOf(record: HistoryRecord, trace: Trace): Mark | string {
     place: ruin ? record.settlements[trace.settlement].kind : 'height',
     edit,
     roads: ruin ? roadsOf(record, trace) : [],
+    look: lookOf(record, trace, land?.regions.moisture[trace.region] ?? MARK_TUNING.damp[1]),
   };
 }
 
+/** What `trace`'s stones look like today, `damp` being the moisture of the land there (0 to 1). */
+function lookOf(record: HistoryRecord, trace: Trace, damp: number): MarkLook {
+  const T = MARK_TUNING;
+  const wet = clamp((damp - T.damp[0]) / (T.damp[1] - T.damp[0]), 0, 1);
+  return {
+    color: T.colors[trace.stone] ?? T.gray,
+    moss: T.moss[trace.state] * wet,
+    soot: burned(record, trace) ? lerp(1, T.soot.least, clamp(trace.age / T.soot.years, 0, 1)) : 0,
+  };
+}
+
+/** Whether a town ended in fire: it burned down, an enemy sacked it, or its hall fell. */
+function burned(record: HistoryRecord, { edit, cause }: Trace): boolean {
+  if (edit.call !== 'addRuin' || cause < 0) return false;
+  const end = record.events[cause];
+  return (
+    end.kind === 'settlement-sacked' ||
+    end.kind === 'hall-falls' ||
+    end.because.some((b) => 'fact' in b && b.fact === BURNED)
+  );
+}
+
 /** Every ruin and mound of the record that the writer lays. */
-export function marksOf(record: HistoryRecord): Mark[] {
+export function marksOf(record: HistoryRecord, land: Pick<HistorySnapshot, 'regions'>): Mark[] {
   const out = record.traces.flatMap((t) => {
-    const mark = markOf(record, t);
+    const mark = markOf(record, t, land);
     return typeof mark === 'string' ? [] : [mark];
   });
   return out;
