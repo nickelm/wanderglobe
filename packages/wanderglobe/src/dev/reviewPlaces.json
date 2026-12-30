@@ -2365,6 +2365,63 @@
       },
       "settled": "given",
       "view": "dinog-lynag"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.235",
+      "date": "2026-12-30",
+      "name": "the guild hall's banner, Grauvuth",
+      "look": "Banners on the hall's front, red here. The game does not say yet which realm a town belongs to; until then towns of the Nordic style fly blue and all others red, and green comes with the realms.",
+      "eye": {
+        "lat": 43.230528,
+        "lon": -88.952296,
+        "height": 1.7,
+        "heading": 127.47,
+        "pitch": 2.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "town": "guildhall door"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.235",
+      "date": "2026-12-30",
+      "name": "a smithy, Grauvuth",
+      "look": "The forge's chimney smokes at every hour while the smithy stands in use.",
+      "eye": {
+        "lat": 43.221754,
+        "lon": -88.96166,
+        "height": 1.7,
+        "heading": 84.01,
+        "pitch": 2.0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "town": "smithy"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.235",
+      "date": "2026-12-30",
+      "name": "palms on a warm shore",
+      "look": "Palms at the forest's edge and in groves toward the water, some leaning. Do they stand on dry land?",
+      "eye": {
+        "lat": -10.073,
+        "lon": 94.84864,
+        "height": 12,
+        "heading": 180,
+        "pitch": -3
+      },
+      "clock": {
+        "day": 17,
+        "hour": 10
+      },
+      "settled": "any"
     }
   ]
 }
