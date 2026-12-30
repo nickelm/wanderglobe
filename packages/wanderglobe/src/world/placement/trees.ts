@@ -50,6 +50,7 @@ import { MAX_BAKED_LEVEL, NO_LAKE } from '../gpu/tileSynth';
 import type { TileData } from '../gpu/tileSynth';
 import type { PlacementGround } from './ground';
 import type { RiverStretch } from './rivers';
+import type { ShapeSite } from './treeShapes';
 
 /** Level of the tiles trees are placed per (about 1.5 km on the planet)... */
 export const TREE_TILE_LEVEL = 9;
@@ -225,6 +226,8 @@ export interface TreeInstances {
   part: TreePart;
   origin: Vec3d;
   lists: Map<string, Float32Array>;
+  /** With `TreeContext.shape`: which of its kind's shapes each tree has, a byte an instance. */
+  shapes?: Map<string, Uint8Array>;
 }
 
 /**
@@ -248,6 +251,8 @@ export interface TreeContext {
   hedgeShare?: number;
   /** River stretches near a level-9 tile: woods along their banks. */
   rivers?: (tile: TileKey) => readonly RiverStretch[];
+  /** Which of its kind's shapes a tree has (`treeShaper`, treeShapes.ts); none are told apart without. */
+  shape?: (kind: TreeKind, at: Readonly<ShapeSite>) => number;
 }
 
 /** Bilinear raw height (m) at fractional sample coordinates of a data tile. */
@@ -360,6 +365,7 @@ export function* treePlanter(
     (t.y * TILE_TEXELS + y0 + span / 2) / size,
   ).scale(R);
   const out = new Map<string, number[]>();
+  const shapes = new Map<string, number[]>();
   const d = new Vec3d();
   const climate = new Float32Array(4);
   const reach = INTERIOR_REACH / sampleM;
@@ -472,6 +478,7 @@ export function* treePlanter(
     meanT = climate[0]! - earthElevation(h, climate[3]!, reliefScale) * LAPSE_RATE;
     warmestT = meanT + climate[1]!;
   };
+  /** `open` tells the shape's choice how far the tree stands from a closed stand's inside. */
   const push = (
     kind: TreeKind,
     variant: TreeVariant,
@@ -479,10 +486,17 @@ export function* treePlanter(
     scale: number,
     angle: number,
     shade: number,
+    open = 1,
+    lone = false,
   ) => {
     const key = `${kind}/${variant}`;
     let list = out.get(key);
     if (!list) out.set(key, (list = []));
+    if (ctx.shape) {
+      let own = shapes.get(key);
+      if (!own) shapes.set(key, (own = []));
+      own.push(ctx.shape(kind, { x: d.x * R, y: d.y * R, z: d.z * R, scale, open, lone }));
+    }
     list.push(
       d.x * R - origin.x,
       d.y * R - origin.y,
@@ -596,6 +610,7 @@ export function* treePlanter(
         angle,
         // Tropical trees keep their leaves: a negative shade marks them evergreen.
         stand.shade * tone * (tropical > 0.5 ? -1 : 1),
+        interior ? 1 - edgeRise(f) : 1,
       );
     }
     yield;
@@ -775,12 +790,16 @@ export function* treePlanter(
       regionalTerm(d.x * R, d.y * R, d.z * R, cSeed),
     );
   };
-  // A crest-only part ends here: hedges, woods along rivers and landmarks stand low.
-  if (crestOnly) {
+  const placed = (): TreeInstances => {
     const lists = new Map<string, Float32Array>();
     for (const [k, v] of out) lists.set(k, Float32Array.from(v));
-    return { tile: t, part, origin, lists };
-  }
+    if (!ctx.shape) return { tile: t, part, origin, lists };
+    const own = new Map<string, Uint8Array>();
+    for (const [k, v] of shapes) own.set(k, Uint8Array.from(v));
+    return { tile: t, part, origin, lists, shapes: own };
+  };
+  // A crest-only part ends here: hedges, woods along rivers and landmarks stand low.
+  if (crestOnly) return placed();
   const probes = [0.15, 0.5, 0.85].flatMap((u) =>
     [0.15, 0.5, 0.85].map((v) => hedgeIndex(x0 + u * span, y0 + v * span)),
   );
@@ -971,16 +990,15 @@ export function* treePlanter(
         const evergreen = tropical > 0.5 ? -1 : 1;
         if (biome === Biome.Savanna) push('tree-acacia', 'whole', h, big, angle, 1);
         else if (climate[2]! < 0.2) push('tree-dead', 'whole', h, big, angle, 1);
-        else if (coniferShare(meanT) > 0.7) push('tree-fir', 'whole', h, big * 0.9, angle, 1);
-        else if (tropical > 0.5) push('tree-broadleaf', 'whole', h, big, angle, evergreen);
-        else push('tree-oak', 'whole', h, big, angle, 1);
+        else if (coniferShare(meanT) > 0.7)
+          push('tree-fir', 'whole', h, big * 0.9, angle, 1, 1, true);
+        else if (tropical > 0.5) push('tree-broadleaf', 'whole', h, big, angle, evergreen, 1, true);
+        else push('tree-oak', 'whole', h, big, angle, 1, 1, true);
       }
     }
   }
 
-  const lists = new Map<string, Float32Array>();
-  for (const [k, v] of out) lists.set(k, Float32Array.from(v));
-  return { tile: t, part, origin, lists };
+  return placed();
 }
 
 function smooth(e0: number, e1: number, x: number): number {

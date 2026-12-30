@@ -14,6 +14,8 @@ import type { CoverKind } from '../groundCover';
 import type { TunnelRecord } from '../networks/tunnels';
 import { INSTANCE_FLOATS } from '../placement/trees';
 import type { TreeKind } from '../placement/trees';
+import { shapeScale } from '../placement/treeShapes';
+import type { GrownShape } from '../placement/treeShapes';
 import { corners, footprintGround } from '../settlements/footing';
 import type { GroundAt } from '../settlements/footing';
 import { SettlementFrame } from '../settlements/frame';
@@ -41,6 +43,8 @@ export const OBSTACLE = {
   /** A shrub (D-557: the step class): a tuft of stems this high and this wide a share of its scale. */
   shrubTop: 0.25,
   shrubRadius: 0.6,
+  /** How high a grown tree's trunk is met, as a share of its height: past any body's reach. */
+  grownTrunk: 0.4,
   /** How far under its own ground a solid's base reaches, so none stands off a slope; a town's further. */
   foot: 3,
   townFoot: 5,
@@ -123,7 +127,8 @@ export function trunkOf(kind: TreeKind): readonly ModelShape[] {
 
 /**
  * The trees of an instance list (`TreeInstances.lists`, about `origin`) whose feet `keep` takes:
- * every tall tree's trunk blocks, whatever its variant; a shrub is stepped through.
+ * every tall tree's trunk blocks, whatever its variant; a shrub is stepped through. With `shapes`,
+ * the grown trees' (WP-2.248c), a trunk is as thick as its tree's own: `own` holds each tree's.
  */
 export function treeSolids(
   key: string,
@@ -131,6 +136,8 @@ export function treeSolids(
   origin: Readonly<Vec3d>,
   keep: (d: Readonly<Vec3d>) => boolean,
   put: PutSolid,
+  shapes?: readonly GrownShape[],
+  own?: Uint8Array,
 ): void {
   const kind = key.slice(0, key.indexOf('/')) as TreeKind;
   const trunk = trunkOf(kind);
@@ -143,6 +150,13 @@ export function treeSolids(
     if (kind === 'tree-shrub') {
       const r = OBSTACLE.shrubRadius * scale;
       put(round('shrub', 'step', foot, r, h - OBSTACLE.foot, h + OBSTACLE.shrubTop, true));
+      continue;
+    }
+    const grown = shapes?.[own?.[o / INSTANCE_FLOATS] ?? 0];
+    if (grown) {
+      const s = shapeScale(kind, grown, scale);
+      const top = h + grown.height * OBSTACLE.grownTrunk * s;
+      put(round('tree', 'block', foot, grown.girth * s, h - OBSTACLE.foot, top));
       continue;
     }
     const [x, z] = instanceAxes(d.clone(), data[o + 8]!, true);
