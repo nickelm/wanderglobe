@@ -536,6 +536,7 @@ export class CloudLayer implements WeatherField {
   private material(): MeshBasicNodeMaterial {
     const L = this.lighting;
     const m = new MeshBasicNodeMaterial({ side: DoubleSide, transparent: true, depthWrite: false });
+    m.name = 'cloud shell';
     const apInscatter = varyingProperty('vec3', 'vCloudInscatter');
     const apTransmittance = varyingProperty('vec3', 'vCloudTransmittance');
     m.positionNode = Fn(() => {

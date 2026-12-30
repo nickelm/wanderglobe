@@ -185,7 +185,7 @@ export class WaterSurface {
   private readonly look: SheetMaterial;
   private readonly mirrorLook = mirrorUniforms();
   /** The figures' parts under water. */
-  private readonly wading = new Wading();
+  private readonly wading: Wading;
   /** The mirror's material, and the pipeline whose picture it reads. */
   private mirror: { material: MeshBasicNodeMaterial; of: PostPipeline } | null = null;
   private readonly entries = new Map<string, Entry>();
@@ -233,6 +233,8 @@ export class WaterSurface {
     this.group.name = 'water surface';
     this.mirrors.name = 'water mirror';
     view.scene.add(this.group);
+    this.wading = new Wading(view.lighting);
+    if (this.wading.group) view.scene.add(this.wading.group);
     view.waveAt = (d) => this.waveAt(d);
   }
 
@@ -297,7 +299,13 @@ export class WaterSurface {
     this.build(this.inTurn(wanted, eye, world.radius), now, away);
     this.place(wanted, eye);
     this.reflect(wanted, eye);
-    this.wading.update(view.entities, eye, (d, away) => this.placeAt(d, away));
+    this.wading.update(
+      view.entities,
+      eye,
+      (d, away) => this.placeAt(d, away),
+      u.clock.value,
+      view.paused ? 0 : passed,
+    );
     this.evict();
     this.standIn &&= wanted.some((t) => t.distance < STAND_IN.near && !this.entries.has(t.id));
   }
@@ -736,6 +744,7 @@ export class WaterSurface {
     this.workers?.dispose();
     this.workers = null;
     this.view.scene.remove(this.group);
+    if (this.wading.group) this.view.scene.remove(this.wading.group);
     this.view.waveAt = null;
     this.lower(null);
     this.look.dispose();

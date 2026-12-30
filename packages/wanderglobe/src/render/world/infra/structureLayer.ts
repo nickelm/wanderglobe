@@ -440,6 +440,7 @@ export class StructureLayer {
     // Double-sided like the other world-view layers; shading uses the builder's outward
     // face normals, so either side shades the same.
     const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+    m.name = 'structures';
     const base = attribute('iBase', 'vec3');
     const up = normalize(attribute('iUp', 'vec3'));
     const params = attribute('iParams', 'vec4'); // ground height, angle, scale x, scale y

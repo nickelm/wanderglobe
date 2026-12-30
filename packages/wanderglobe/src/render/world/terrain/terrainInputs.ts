@@ -37,7 +37,6 @@ import {
   modelWorldMatrix,
   positionLocal,
   step,
-  storage,
   uint,
   uintBitsToFloat,
   uniform,
@@ -50,6 +49,7 @@ import {
   vertexIndex,
   wgslFn,
 } from 'three/tsl';
+import { TableNodes } from '../../common/tableNodes';
 import {
   fanNode,
   fanParentNode,
@@ -321,6 +321,9 @@ export function cutInputs(
   low?: LowSea,
   rubble?: (code: F, unit: F, aridity: F) => V3,
   walls = false,
+  nodes = new TableNodes(),
+  /** Whose instances: the draws of the shared grid differ in nothing else. */
+  name = prefix,
 ): TerrainInputs {
   // A world of big forms has walls whose triangles are a pixel wide from the side: read outside
   // one, the strata and the normal run away and draw pale and dark specks along the rims.
@@ -331,9 +334,9 @@ export function cutInputs(
           InterpolationSamplingMode.CENTROID,
         ) as unknown as V4)
       : v;
-  const instances = storage(b.instances, 'vec4', b.instances.count).toReadOnly();
-  const frames = storage(b.frames, 'vec4', b.frames.count).toReadOnly();
-  const pool = storage(b.pool, 'uint', b.pool.count).toReadOnly();
+  const instances = nodes.table(`${name} instances`, b.instances, 'vec4');
+  const frames = nodes.table('tile frames', b.frames, 'vec4');
+  const pool = nodes.table('tile slots', b.pool, 'uint');
   const inst = (k: number) => instances.element(instanceIndex.mul(INSTANCE_VEC4S).add(k)) as V4;
   const key = inst(0);
   const meta = inst(1);

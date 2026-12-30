@@ -10,8 +10,11 @@
  * - **The probe.** Once a second one question goes to the process (an empty error scope) and one to
  *   the queue (`onSubmittedWorkDone`), never a second while the first is out. Which of them waits
  *   tells a process held by a compilation from a queue full of work.
- * - **The page's own thread** hears no answer while it is busy itself: such stretches are told apart
- *   by a timer that comes late, and count in no other time.
+ * - **The page's own thread** hears no answer while it stands still: a timer that comes late tells of
+ *   such stretches. It stands for one of two reasons. Its own work holds it: that counts in no other
+ *   time, and the browser's record of long frames names the script. Or a call to the device does not
+ *   return, because the process is held and takes no more uploads: every call that hands something
+ *   over is timed, and what it waited is the process's time, a compilation's most likely.
  *
  * `scoped` is for a browser: Dawn's Node bindings crash on error scopes and on `onSubmittedWorkDone`
  * (webgpu 0.6.2, Windows). There a synchronous creation holds the caller itself, and nothing is asked.
@@ -27,6 +30,14 @@ const STILL_OUT = 10_000;
 /** So long after the opening the summary goes to the console by itself (ms). */
 const SUMMARY = 120_000;
 
+/** A call to the device that takes this long has waited for the process (ms). */
+const WAITED = 50;
+/** The calls that hand something to the process and can wait for it. */
+const HANDS = {
+  device: ['createBuffer', 'createTexture', 'createBindGroup', 'createShaderModule'],
+  queue: ['writeBuffer', 'writeTexture', 'copyExternalImageToTexture', 'submit'],
+} as const;
+
 /** A pipeline the device was asked for. */
 export interface Creation {
   name: string;
@@ -37,6 +48,14 @@ export interface Creation {
   /** When it was asked for, and what it took (ms). */
   at: number;
   ms: number;
+}
+
+/** The page's thread stood still. */
+interface Stop {
+  from: number;
+  to: number;
+  /** The share of it that calls to the device waited. */
+  waited: number;
 }
 
 /** A question the GPU took over `WATCH_SLOW` to answer. */
@@ -83,8 +102,12 @@ export class GpuWatch {
   private openedAt: number | null = null;
   /** Until when the process has been at the synchronous creations before (ms). */
   private free = 0;
-  /** The stretches the page's own thread was busy (ms), the latest of them. */
-  private readonly busy: { from: number; to: number }[] = [];
+  /** The stretches the page's thread stood still, the latest of them. */
+  private readonly stops: Stop[] = [];
+  /** What calls to the device waited since the timer's last beat, and since the opening (ms), by name. */
+  private waits = new Map<string, number>();
+  private readonly waitsAll = new Map<string, { times: number; ms: number; most: number }>();
+  private frames: PerformanceObserver | null = null;
   private beat: number;
   private wasHidden = false;
   private asked = -Infinity;
@@ -106,6 +129,8 @@ export class GpuWatch {
     this.say = o.say ?? ((line) => console.info(line));
     this.hidden = o.hidden ?? (() => typeof document !== 'undefined' && document.hidden);
     this.beat = this.now();
+    for (const name of HANDS.device) this.time(device, name);
+    for (const name of HANDS.queue) this.time(device.queue, name);
     const compute = device.createComputePipeline.bind(device);
     device.createComputePipeline = (d) => this.held('kernel', d.label, () => compute(d));
     const render = device.createRenderPipeline.bind(device);
@@ -122,8 +147,12 @@ export class GpuWatch {
     this.openedAt = this.now();
     this.beat = this.now();
     this.silences.length = 0;
+    this.waits.clear();
+    this.waitsAll.clear();
     this.summed = false;
-    if (this.timer === null && this.scoped) this.timer = setInterval(() => this.tick(), BEAT);
+    if (this.timer !== null || !this.scoped) return;
+    this.timer = setInterval(() => this.tick(), BEAT);
+    this.frames = longFrames(this.say);
   }
 
   /** A new world is on its way: what is made for it is not after an opening. */
@@ -133,12 +162,44 @@ export class GpuWatch {
     this.out = null;
     if (this.timer !== null) clearInterval(this.timer);
     this.timer = null;
+    this.frames?.disconnect();
+    this.frames = null;
+  }
+
+  /** Times one of the calls that hand something to the process. */
+  private time(on: object, name: string): void {
+    const of = on as Record<string, unknown>;
+    const call = of[name];
+    if (typeof call !== 'function') return;
+    of[name] = (...args: unknown[]): unknown => {
+      const at = this.now();
+      const out: unknown = call.apply(on, args);
+      this.waitedIn(name, this.now() - at);
+      return out;
+    };
+  }
+
+  private waitedIn(name: string, ms: number): void {
+    if (ms < WAITED || this.openedAt === null) return;
+    this.waits.set(name, (this.waits.get(name) ?? 0) + ms);
+    const all = this.waitsAll.get(name) ?? { times: 0, ms: 0, most: 0 };
+    this.waitsAll.set(name, {
+      times: all.times + 1,
+      ms: all.ms + ms,
+      most: Math.max(all.most, ms),
+    });
   }
 
   private held<T>(kind: Creation['kind'], label: string | undefined, make: () => T): T {
     const at = this.now();
     const made = make();
-    if (!this.scoped) {
+    // Elsewhere than in a browser the call is the compilation itself.
+    if (this.scoped)
+      this.waitedIn(
+        kind === 'kernel' ? 'createComputePipeline' : 'createRenderPipeline',
+        this.now() - at,
+      );
+    else {
       this.record({ name: nameOf(label, kind), kind, sync: true, at, ms: this.now() - at });
       return made;
     }
@@ -197,10 +258,19 @@ export class GpuWatch {
   private own(from: number, to: number): number {
     let ms = to - from;
     const over = (a: number, b: number): number => Math.max(0, Math.min(to, b) - Math.max(from, a));
-    for (const b of this.busy) ms -= over(b.from, b.to);
+    // What the page waited in a call to the device is the process's time, and stays.
+    for (const b of this.stops) ms -= over(b.from, b.to) * (1 - b.waited);
     // A stretch that ends with this very call.
-    if (this.timer !== null && to - this.beat > LATE) ms -= over(this.beat + BEAT, to);
+    if (this.timer !== null && to - this.beat > LATE)
+      ms -= over(this.beat + BEAT, to) * (1 - this.waitedShare(to - this.beat - BEAT));
     return Math.max(0, ms);
+  }
+
+  /** The share of a stop of `ms` that calls to the device waited since the last beat. */
+  private waitedShare(ms: number): number {
+    let waited = 0;
+    for (const w of this.waits.values()) waited += w;
+    return ms > 0 ? Math.min(1, waited / ms) : 0;
   }
 
   /** The timer's beat (the tests call it). */
@@ -209,11 +279,23 @@ export class GpuWatch {
     const late = now - this.beat;
     const hidden = this.hidden();
     if (late > LATE) {
-      this.busy.push({ from: this.beat + BEAT, to: now });
-      if (this.busy.length > 200) this.busy.shift();
-      if (late - BEAT >= WATCH_SLOW && !hidden && !this.wasHidden)
-        this.say(`[gpu] the page's own thread was busy for ${s(late - BEAT)} (not the GPU)`);
+      const waited = this.waitedShare(late - BEAT);
+      this.stops.push({ from: this.beat + BEAT, to: now, waited });
+      if (this.stops.length > 200) this.stops.shift();
+      if (late - BEAT >= WATCH_SLOW && !hidden && !this.wasHidden) {
+        const calls = [...this.waits]
+          .sort((a, b) => b[1] - a[1])
+          .map(([name, ms]) => `${name} ${s(ms)}`)
+          .join(', ');
+        this.say(
+          waited >= 0.5
+            ? `[gpu] the page stood still for ${s(late - BEAT)}: its calls waited for the GPU process (${calls})`
+            : `[gpu] the page's own thread was busy for ${s(late - BEAT)} (not the GPU)` +
+                (calls ? `; its calls waited for the GPU process too (${calls})` : ''),
+        );
+      }
     }
+    this.waits.clear();
     this.beat = now;
     this.wasHidden = hidden;
     if (!this.summed && this.openedAt !== null && now - this.openedAt >= SUMMARY) {
@@ -281,6 +363,15 @@ export class GpuWatch {
           ? 'GPU answered within 1 s every time after the opening'
           : `GPU without an answer for over 1 s: ${silences.length} times, ${s(total((q) => q.ms))} in all, ` +
             `${s(Math.max(...silences.map((q) => q.ms)))} at most; of it ${s(total((q) => q.held))} its process was held`,
+      this.waitsAll.size === 0
+        ? 'No call to the GPU held the page'
+        : `Calls to the GPU that held the page for ${WAITED} ms or more: ` +
+            [...this.waitsAll]
+              .sort((a, b) => b[1].ms - a[1].ms)
+              .map(
+                ([name, w]) => `${name} ${w.times} times, ${s(w.ms)} in all, ${s(w.most)} at most`,
+              )
+              .join('; '),
     );
     return lines.join('\n');
   }
@@ -299,4 +390,38 @@ function tally(made: readonly Creation[]): string {
       .join(', ')}`;
   };
   return `${part(true)}; ${part(false)}`;
+}
+
+/** A frame over `WATCH_SLOW`, as the browser records it (Chromium's Long Animation Frames). */
+interface LongFrame extends PerformanceEntry {
+  scripts?: {
+    invoker: string;
+    duration: number;
+    sourceFunctionName: string;
+    sourceCharPosition: number;
+  }[];
+}
+
+/** Tells what script each long frame was spent in, where the browser keeps a record of it. */
+function longFrames(say: (line: string) => void): PerformanceObserver | null {
+  if (typeof PerformanceObserver === 'undefined') return null;
+  if (!PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame')) return null;
+  const seen = new PerformanceObserver((list) => {
+    for (const entry of list.getEntries() as LongFrame[]) {
+      if (entry.duration < WATCH_SLOW) continue;
+      const scripts = [...(entry.scripts ?? [])].sort((a, b) => b.duration - a.duration);
+      say(
+        `[page] a frame of ${s(entry.duration)}: ` +
+          (scripts
+            .slice(0, 3)
+            .map(
+              (x) =>
+                `${x.invoker} ${s(x.duration)} (${x.sourceFunctionName || 'unnamed'} at ${x.sourceCharPosition})`,
+            )
+            .join(', ') || 'no script'),
+      );
+    }
+  });
+  seen.observe({ type: 'long-animation-frame' });
+  return seen;
 }

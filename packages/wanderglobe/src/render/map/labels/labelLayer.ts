@@ -139,6 +139,7 @@ export class LabelLayer {
       depthWrite: false,
       side: DoubleSide,
     });
+    m.name = 'map labels';
     const corner = attribute('position', 'vec3');
     const rect = attribute('iRect', 'vec4'); // center x, y; width, height (px)
     const misc = attribute('iMisc', 'vec4'); // angle, opacity, halo threshold, halo opacity

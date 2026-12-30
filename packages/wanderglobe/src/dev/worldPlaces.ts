@@ -11,6 +11,8 @@ import { archSites } from '../world/networks/alignments';
 import { nameArches } from '../world/names';
 import { namedSummit } from '../world/geography/finalRelief';
 import { findLandformSites, landformsOnTiles, summitOnTiles } from '../world/geology/landformSites';
+import type { SightTiles } from '../world/geology/landformSites';
+import type { TileData } from '../world/gpu/tileSynth';
 import type { OpenedWorld } from '../world/open/openWorld';
 import { roadStations, wonderStations } from '../render/world/camera/observerStations';
 import type { ObserverStation } from '../render/world/camera/observerStations';
@@ -19,6 +21,9 @@ import type { Place, PlaceWorld } from './places';
 
 /** The streams built between two breaths of the main thread (ms). */
 const STREAMS_MS = 5;
+/** The search goes on for so long between two breaths (ms), and takes so many tiles at once. */
+const SEARCH_MS = 8;
+const TILES_AT_ONCE = 8;
 
 /** A world's places now, and once checked on the tiles. */
 export interface WorldPlaces {
@@ -39,8 +44,17 @@ export interface WorldPlaces {
   onPaths: Promise<Place[]> | null;
 }
 
-/** `turn` is awaited before each lot of tiles: a view says there when the ground it stands on is in. */
-export function worldPlaces(w: OpenedWorld, turn?: () => Promise<void>): WorldPlaces {
+const rest = () => new Promise<void>((r) => setTimeout(r, 0));
+
+/**
+ * `turn` is awaited before each lot of tiles: a view says there when the ground it stands on is in.
+ * `history` is the key of the history that settled the world, where one did.
+ */
+export function worldPlaces(
+  w: OpenedWorld,
+  turn?: () => Promise<void>,
+  history?: string,
+): WorldPlaces {
   const { params, global, alignments } = w;
   const gw = w.graphWorld;
   const stations = wonderStations(
@@ -74,6 +88,7 @@ export function worldPlaces(w: OpenedWorld, turn?: () => Promise<void>): WorldPl
   const placeWorld = {
     radius: params.radius,
     seed: params.seed,
+    history,
     alignments,
     bridges: alignments
       ? {
@@ -87,18 +102,29 @@ export function worldPlaces(w: OpenedWorld, turn?: () => Promise<void>): WorldPl
     summit,
     landforms,
   };
-  // A few milliseconds of streams at a time, and the tiles only then: a site's together took a
-  // frame of hundreds.
-  const synth: Pick<typeof w.synth, 'generate'> = {
+  // A few milliseconds of streams at a time, and the tiles only then, a few at once: a site's
+  // together took a frame of hundreds.
+  const synth: SightTiles = {
     generate: async (keys) => {
-      await turn?.();
-      for (const k of keys)
-        while (!w.synth.prepare(k, performance.now() + STREAMS_MS))
-          await new Promise((r) => setTimeout(r, 0));
-      await turn?.();
-      return w.synth.generate(keys);
+      const out: TileData[] = [];
+      for (let at = 0; at < keys.length; at += TILES_AT_ONCE) {
+        const some = keys.slice(at, at + TILES_AT_ONCE);
+        await turn?.();
+        for (const k of some)
+          while (!w.synth.prepare(k, performance.now() + STREAMS_MS)) await rest();
+        await turn?.();
+        out.push(...(await w.synth.generate(some)));
+      }
+      since = performance.now();
+      return out;
+    },
+    breathe: async () => {
+      if (performance.now() - since < SEARCH_MS) return;
+      await rest();
+      since = performance.now();
     },
   };
+  let since = 0;
   let checked: Partial<PlaceWorld> = {};
   let whole = alignments;
   /** The list as far as it is known now. */

@@ -90,6 +90,7 @@ export function throatMesh(g: ThroatGeometry, material: MeshBasicNodeMaterial): 
  */
 export function recessMaterial(L: PlanetLighting): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial({ side: FrontSide });
+  m.name = 'recess';
   const apIn = varyingProperty('vec3', 'vRecessInscatter');
   const apTr = varyingProperty('vec3', 'vRecessTransmittance');
   const local = attribute('position', 'vec3');
@@ -106,6 +107,7 @@ export function recessMaterial(L: PlanetLighting): MeshBasicNodeMaterial {
 /** A throat's rock: the world's light fading in over `fade` m, and the tunnels' floor of light. */
 function throatMaterial(L: PlanetLighting, fade: number): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+  m.name = 'throat';
   const apIn = varyingProperty('vec3', 'vThroatInscatter');
   const apTr = varyingProperty('vec3', 'vThroatTransmittance');
   const local = attribute('position', 'vec3');

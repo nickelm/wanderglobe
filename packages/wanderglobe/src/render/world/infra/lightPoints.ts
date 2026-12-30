@@ -89,6 +89,7 @@ export function lightPointMaterial(
     depthWrite: false,
     blending: AdditiveBlending,
   });
+  m.name = 'light points';
   const base = attribute('lBase', 'vec3');
   const up = normalize(attribute('lUp', 'vec3'));
   const offset = attribute('lOffset', 'vec4');

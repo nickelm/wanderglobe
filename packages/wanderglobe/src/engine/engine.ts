@@ -36,12 +36,14 @@ import {
   requestRendererDevice,
 } from '../render/common/webgpuSupport';
 import type { RequiredLimits } from '../render/common/webgpuSupport';
+import { DrawingPipelines } from '../render/common/drawingPipelines';
 import { settleBanks } from '../render/common/terrain/settleBanks';
 import { WorldScene } from '../render/world/worldScene';
 import { WorldMapScene } from '../render/map/mapScene';
 import type { ObserverCamera } from '../render/world/camera/observerCamera';
 import { showWorld } from '../render/showWorld';
 import type { ShownWorld } from '../render/showWorld';
+import { drawAhead, firstPicture } from '../render/firstPicture';
 import { TrailFollower } from '../render/trailFollower';
 import { GpuWatch } from '../world/gpu/gpuWatch';
 import { GROUND_PROFILE } from '../profiles/ground';
@@ -131,6 +133,8 @@ export class Engine {
       renderer.domElement.remove();
       return { problem: 'The renderer could not start a WebGPU device and fell back to WebGL 2.' };
     }
+    if (profile.budgets.memory.pipelinesBeside)
+      DrawingPipelines.on(renderer).first = ['ground', 'ground depth', 'canopy shell'];
     return new Engine(renderer, options.adapter, profile, watch);
   }
 
@@ -307,8 +311,14 @@ export class Engine {
     const { watch } = this;
     watch.closed();
     const { onTimings, switches, params } = options;
+    const ahead = drawAhead(this.view, {
+      radius: params.radius,
+      forms: switches?.bigForms ?? false,
+    });
+    let done: Parameters<NonNullable<typeof options.onDone>>[0] | null = null;
     const opening = openWorld({
       ...options,
+      onDone: (d) => (done = d),
       // What the GPU was asked for is told as it stands when the report is read.
       onTimings:
         onTimings &&
@@ -363,8 +373,21 @@ export class Engine {
         reliefScale: params.reliefScale,
         forms: switches?.bigForms ?? false,
       });
-    const opened = await opening;
-    if (opened) watch.opened();
+    let opened: OpenedWorld | null;
+    try {
+      opened = await opening;
+      if (opened) {
+        const t0 = performance.now();
+        await firstPicture(this.view, this.mapScene, options.cancelled);
+        if (done) {
+          const { fromCache, ms } = done as { fromCache: boolean; ms: number };
+          options.onDone?.({ fromCache, ms: ms + performance.now() - t0 });
+        }
+        watch.opened();
+      }
+    } finally {
+      ahead.end();
+    }
     // The trails of earlier visits are there with the first frame.
     await (this.trailFollower as TrailFollower | null)?.ready;
     return opened;

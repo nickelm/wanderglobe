@@ -326,9 +326,13 @@ function lightBuilt(
     outside = mixed as unknown as V3;
   }
   const inside = room?.shade(relative, s.normal);
-  const taken = inside
-    ? (outside.mul(inside.outdoors).add(albedo.mul(inside.warm)) as V3)
-    : outside;
+  let taken = outside;
+  if (inside) {
+    taken = outside.mul(inside.outdoors).add(albedo.mul(inside.warm)) as V3;
+    // The roof keeps the outdoors' light out, not what is carried in.
+    const carried = L.carriedDiffuse(albedo, s.normal, at);
+    if (carried) taken = taken.add(carried.mul(inside.outdoors.oneMinus())) as V3;
+  }
   return L.applyAerial(taken.add(glow).add(behind) as V3, s.inscatter, s.transmittance);
 }
 

@@ -2995,11 +2995,13 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 
 **Why.** The review: "we need a moving map and a compass, lat, long, altitude, and camera dir UI (togglable) for both free camera and the walking mode. Could help in orienting yourself. Would also allow me to read altitude when seeing where I find trees." The debug panel (`?dev`) already carried the numbers, but as disabled fields on a debugging surface, not something to walk with; the altitude above sea — the one to compare with a treeline — is now in view whenever a tree line is, with the ground's beside it.
 
-### D-525 · 2026-12-12 · holds · The view copied to the clipboard: a block, not only a link
+### D-525 · 2026-12-12 · superseded · The view copied to the clipboard: a block, not only a link
 
 **Decision** (WP-2.100). P copies the view in both the walk and the free camera (`copyView` joined the ground context, where before it was the free camera's): five lines — the seed and mode, latitude and longitude with the eye's and the ground's altitudes, the heading and pitch, the eye's planet-centered xyz in meters, and the view's URL (`viewQuery`, so a paste of the last line opens the view again) — `hudCopyBlock` in `src/app/hud.ts`, tested in `tests/hud.test.ts`. The outcome toasts. The free camera's old path copied the URL alone; the block carries it as its last line, so nothing is lost.
 
 **Why.** The review: "should be able to copy view lat, long, dir, alt, pos, world seed, etc into clipboard for debugging." A link reproduces the view but not the numbers; a debugging note pasted into a report wants the numbers first and the link last.
+
+**Superseded** 2026-12-29 by D-1404: five lines are too long to paste into a report.
 
 ### D-526 · 2026-12-12 · holds · The moving map: the map view's own scene as a north-up inset at its floor band
 
@@ -8728,6 +8730,18 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Decided** 2026-12-29 (Niklas: "Yes, accept all three."). Holds as recommended.
 
 **Superseded** 2026-12-29 by D-1418: the measure now counts speech, and races have one of their own.
+
+### D-1404 · 2026-12-29 · holds · The copied view is one line
+
+**Decision.** P copies the mode, the eye's height, the ground's height where it is known, and the view's address, in one line. The address holds the seed and the camera (`cam=` with latitude, longitude, height, heading, pitch and field of view), so the coordinates stand in it once; addresses with `lat` and `lon` still open. Supersedes D-525.
+
+**Why.** Niklas, 2026-12-29, after pasting one: "Maybe the copy view line should fit on a single line so that it is compact when I paste it."
+
+### D-1405 · 2026-12-30 · holds · The build's checks run for a developer alone
+
+**Question** (WP-2.175). The world's own checks (D-510, D-730) took 17 to 38 s of the main thread in slices of a few milliseconds after a first visit, beside the first walk. Should a player pay for them? **Recommendation.** No: run them with `?dev` or `?checks=1` alone. The tools and the tests run the same functions.
+
+**Decided** 2026-12-30 (Niklas: "Yes to turn off dev checks for the production build deployed on GitHub"). Holds as recommended.
 
 ### D-1415 · 2026-12-29 · holds · The races of the three realms
 

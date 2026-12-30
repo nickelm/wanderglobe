@@ -18,6 +18,9 @@
  *        or `window`,
  *        EYES=name:x,y,up,x,y,up;… (more views, named in SHOTS), OUT (tools/out/kit),
  *        SUN=elevation,azimuth and RUN=seconds for every shot in place of its own,
+ *        LIGHT=1 (each shot once more with the light a player carries, `kit-<shot>-light.png`;
+ *        CARRIED=ahead,right,up m from the eye, tools/carried.ts), INN=1 (the stage town's inn from
+ *        within, `innroom`),
  *        SNOW=1 (the cold: snow on whatever the sky can reach)
  *
  * Each shot prints the layer's draws and triangles, in view and in the shadow pass. On a software
@@ -47,6 +50,7 @@ import {
 } from './grownKit.scene';
 import { scarred } from './grownScars';
 import { loadSite, sitePack } from './grownSites';
+import { carryBefore } from './carried';
 import { encodePng } from './png';
 
 const W = Number(process.env.W ?? 960);
@@ -388,6 +392,24 @@ function siteShots(plan: GrownPlan, ground: (x: number, y: number) => number): t
   };
 }
 
+/** The stage town's inn from just inside its door, toward the hearth, at night. */
+function innRoom(h: GrownPlan['grown']['houses'][number]): Shot | null {
+  const inside = buildHouse(h, PACKS['medieval-north']!, 0).interior;
+  const entry = inside?.spots.find((q) => q.what === 'entry')?.at;
+  const fire = inside?.lights.find((l) => l.kind === 'hearth')?.at;
+  if (!entry || !fire) return null;
+  const see = (x: number, y: number, z: number): [number, number, number] => {
+    const [px, py] = planPoint(h, x, z);
+    return [px, py, h.floorZ + y - roll(px, py)];
+  };
+  return {
+    sun: [-25, 0],
+    from: see(entry[0], 1.75, entry[2]),
+    to: see(fire[0], 1.2, fire[2]),
+    fov: 66,
+  };
+}
+
 it('renders the kit', async () => {
   const gpu = await testGpu();
   if (!gpu) throw new Error('No WebGPU adapter (Dawn) available');
@@ -457,6 +479,13 @@ it('renders the kit', async () => {
     }
     const file = join(OUT, `kit-${name}.png`);
     writeFileSync(file, encodePng(W, H, await head.readRgb()));
+    if (process.env.LIGHT === '1') {
+      carryBefore(stage.carried, stage.eye, stage.forward);
+      stage.draw();
+      await gpu.finish();
+      writeFileSync(join(OUT, `kit-${name}-light.png`), encodePng(W, H, await head.readRgb()));
+      stage.carried.level = 0;
+    }
     const s = stage.layer.stats;
     console.log(
       `${name}: built in ${ms.toFixed(0)} ms (${frames} updates); view ${s.draws} draws, ` +
@@ -520,6 +549,8 @@ it('renders the kit', async () => {
   for (const [k, type] of (site || street ? [] : (['inn', 'smithy', 'hall'] as const)).entries()) {
     const h = town.grown.houses[k * 5 + 80];
     if (h) Object.assign(h, { ...record(k * 5 + 80, type, h.x, h.y, h.angle) });
+    const room = h && type === 'inn' && process.env.INN === '1' && innRoom(h);
+    if (room) shots.innroom = room;
   }
   if (process.env.TOWN !== '0') stage.layer.setPlan(0, stage.frame, town, site ? undefined : roll);
   if (process.env.BESIDE) {

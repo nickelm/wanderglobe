@@ -39,7 +39,6 @@ import {
   sin,
   smoothstep,
   step,
-  storage,
   vec3,
 } from 'three/tsl';
 import { CHANNEL_SECTION } from '../../../world/water/channelSection';
@@ -48,6 +47,7 @@ import { bankNoise } from './riverShading';
 import type { RiverStyle } from './riverShading';
 import { BELT_BRAID, SPEED_UNIT, WATER_VEC4S, WHITE_STEPS } from './waterTables';
 import type { WaterTables } from './waterTables';
+import { TableNodes } from '../tableNodes';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -192,7 +192,8 @@ export interface PlannedWater {
 export class PlannedShading {
   private readonly records;
   private readonly lists;
-  private readonly firstRecord: number;
+  /** Not a number in the shader's text: each world would compile its own. */
+  private readonly firstRecord;
 
   constructor(
     tables: WaterTables,
@@ -200,14 +201,11 @@ export class PlannedShading {
     private readonly style: RiverStyle,
     /** The eye from the planet's center: whole meters, and the rest. */
     private readonly eye: { high: V3; low: V3 },
+    nodes = new TableNodes(),
   ) {
-    this.records = storage(recordAttribute(tables), 'vec4', tables.records.length / 4).toReadOnly();
-    this.lists = storage(
-      new StorageBufferAttribute(tables.lists, 1),
-      'uint',
-      tables.lists.length,
-    ).toReadOnly();
-    this.firstRecord = tables.lists.length;
+    this.records = nodes.table('water records', recordAttribute(tables), 'vec4');
+    this.lists = nodes.table('water lists', new StorageBufferAttribute(tables.lists, 1), 'uint');
+    this.firstRecord = nodes.number('water lists end', tables.lists.length);
   }
 
   /** The water at a fragment. Call inside a shader function: the result's fields are variables. */

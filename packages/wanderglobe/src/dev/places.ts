@@ -76,7 +76,13 @@ import { alignedPoint } from '../world/networks/alignments';
 import type { Alignments, NetworkBridges } from '../world/networks/alignments';
 import type { WorldSeed } from '../core/rng';
 import reviewData from './reviewPlaces.json';
-import { reviewEntriesFor, reviewLabel, reviewPose, reviewsElsewhere } from './reviewPlaces';
+import {
+  reviewEntriesFor,
+  reviewLabel,
+  reviewLine,
+  reviewPose,
+  reviewsElsewhere,
+} from './reviewPlaces';
 import type { PlaceClock, ReviewFile } from './reviewPlaces';
 import type { TownSight } from './townStops';
 
@@ -189,6 +195,8 @@ export interface PlaceWorld {
   radius: number;
   /** The world's seed: the review places of other worlds are left out. */
   seed?: WorldSeed;
+  /** The key of the history that settled the world: review places of an older one say so. */
+  history?: string;
   /** The review places' file (`src/data/reviewPlaces.json` by default; tests give their own). */
   reviews?: ReviewFile;
   alignments: Alignments | null;
@@ -938,7 +946,7 @@ const reviewSource: PlaceSource = {
       if (pose) {
         place = {
           name: '',
-          description: e.look,
+          description: reviewLine(e, w.history),
           position: pose.spot.clone(),
           view: {
             spot: pose.spot.clone(),
@@ -952,7 +960,7 @@ const reviewSource: PlaceSource = {
       } else if (e.place) {
         others ??= placeRegistry({ ...w, reviews: { places: [] } });
         const p = resolveGoto(e.place, others);
-        if (p) place = { ...p, name: '', description: e.look };
+        if (p) place = { ...p, name: '', description: reviewLine(e, w.history) };
       }
       if (!place) continue;
       if (e.clock) place = { ...place, view: { ...place.view, clock: e.clock } };

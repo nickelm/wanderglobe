@@ -69,6 +69,8 @@ interface Opening {
   phases: string[];
   /** The exact kernels asked for, by the length of their text. */
   exact: number[];
+  /** The bare ground's kernels it began to compile, whether or not one was ready while it was watched. */
+  bare: string[];
   /** Methods of the ground's synthesizer that were called, and of the store that write. */
   tiles: string[];
   writes: string[];
@@ -127,8 +129,10 @@ describe.skipIf(!gpu)('a stored world', () => {
         known.set(p, code.length);
         return p;
       };
+      const bare = new Set<string>();
       const soon = page.kernelSoon.bind(page);
       page.kernelSoon = async (code, entry, name) => {
+        if (name?.includes('bare ground')) bare.add(name);
         const p = await soon(code, entry, name);
         known.set(p, code.length);
         return p;
@@ -148,7 +152,7 @@ describe.skipIf(!gpu)('a stored world', () => {
         store: new WorldStore(factory),
         worldgen: new WorldgenClient(),
         // Three workers: two or fewer is a phone, which goes without the shores.
-        switches: { ...worldSwitches(() => null), alignWorkers: 3 },
+        switches: { ...worldSwitches(() => null), checks: null, logChecks: true, alignWorkers: 3 },
         latePaths: true,
         history: { key: 'a-dozen-towns', settle: async (land) => settle(land) },
         onTimings: (t) => (timings = t),
@@ -170,6 +174,7 @@ describe.skipIf(!gpu)('a stored world', () => {
           .flatMap((p) => p.stages.map((s) => s.stage)),
         phases: phases.map((p) => p.phase),
         exact: bind.mock.calls.map(([p]) => known.get(p) ?? Infinity),
+        bare: [...bare],
         tiles: [...tiles],
         writes: [...writes],
         checks: report,
@@ -182,6 +187,7 @@ describe.skipIf(!gpu)('a stored world', () => {
     expect(first.world.fromCache).toBe(false);
     // The first had all of it to do, or the second proves nothing.
     expect(Math.max(...first.exact)).toBeGreaterThan(SMALL_KERNEL);
+    expect(first.bare.length).toBeGreaterThan(0);
     expect(first.tiles).toEqual(expect.arrayContaining(['bareParts', 'generate']));
     expect(first.stages).toContain('terraces (data tiles and plan)');
     expect(first.world.alignments!.count).toBeGreaterThan(0);
@@ -198,12 +204,14 @@ describe.skipIf(!gpu)('a stored world', () => {
       stages: second.stages.filter((s) => !EVERY_TIME.includes(s)),
       phases: second.phases,
       exact: second.exact.filter((length) => length > SMALL_KERNEL),
+      bare: second.bare,
       tiles: second.tiles,
       writes: second.writes,
     }).toEqual({
       stages: [],
       phases: ['Loading on the main thread', 'Scenes'],
       exact: [],
+      bare: [],
       tiles: [],
       writes: [],
     });

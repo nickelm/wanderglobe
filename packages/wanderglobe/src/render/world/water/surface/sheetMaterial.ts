@@ -62,6 +62,7 @@ import type { WaterShading } from '../waterShading';
 import { lowShare } from '../seaLevel';
 import {
   BREAKERS,
+  rowBendsNode,
   rowClimbNode,
   rowFoamNode,
   rowFrontNode,
@@ -106,6 +107,12 @@ export const SURFACE_LOOK = {
   before: 2.5,
   /** Light lost per meter of water: rivers and lakes are greener than the sea. */
   absorption: { fresh: [0.75, 0.2, 0.2] as const, sea: [0.35, 0.05, 0.035] as const },
+  /**
+   * What the sea takes besides near the eye, all of it at the first distance (m) and none past the
+   * second: a wader is to stand in water and not in air, while the shoals keep their colors from
+   * above and from afar.
+   */
+  close: { sea: [0.15, 0.19, 0.175] as const, within: [14, 55] as const },
   /** The share of the deep color that even shallow water has, so that it reads as water. */
   veil: 0.3,
   /** Depth added to fresh water's own for its color (m): running, standing. */
@@ -318,9 +325,10 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     const climbs = float(0).toVar();
     If(high.greaterThan(0.005).and(off.lessThan(BREAKERS.far[0])), () => {
       const at0 = placeAt.xy as V2;
-      const { row, u } = rowOf(rowPhaseNode(off as F, at0, clock as F).toVar() as F);
+      const bends = rowBendsNode(at0).toVar() as F;
+      const { row, u } = rowOf(rowPhaseNode(off as F, bends, clock as F).toVar() as F);
       const number = row.toVar() as F;
-      const tongue = rowOf(rowPhaseNode(float(0) as F, at0, clock as F).toVar() as F);
+      const tongue = rowOf(rowPhaseNode(float(0) as F, bends, clock as F).toVar() as F);
       const last = tongue.row.toVar() as F;
       const strength = rowStrengthNode(number, placeAt.xy as V2).toVar() as F;
       const here = rowInNode(high.mul(strength) as F, ground as F, off as F).height.toVar() as F;
@@ -495,7 +503,8 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       smoothstep(0.6 * SHEET_LOD.range, 0.95 * SHEET_LOD.range, length(relative)),
     );
     // The rows of waves: this place's part of one, and the sand a tongue has left wet.
-    const phase = rowPhaseNode(wave.x as F, st, clock as F).toVar() as F;
+    const bends = rowBendsNode(st).toVar() as F;
+    const phase = rowPhaseNode(wave.x as F, bends, clock as F).toVar() as F;
     const offX = dFdx(wave.x).toVar();
     const offY = dFdy(wave.x).toVar();
     const washed = float(0).toVar();
@@ -503,7 +512,7 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     const rowNumber = row.toVar() as F;
     const u = ofRow.toVar() as F;
     const strength = rowStrengthNode(rowNumber, st).toVar() as F;
-    const tongue = rowOf(rowPhaseNode(float(0) as F, st, clock as F).toVar() as F);
+    const tongue = rowOf(rowPhaseNode(float(0) as F, bends, clock as F).toVar() as F);
     const tongueNumber = tongue.row.toVar() as F;
     const ofTongue = tongue.u.toVar() as F;
     const tongueStrong = rowStrengthNode(tongueNumber, st).toVar() as F;
@@ -635,7 +644,8 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     const strokesLeft = float(1).toVar();
     If(swells.greaterThan(1e-3).and(footprint.lessThan(SWELL_SEEN)), () => {
       const swell = swellSlopeNode(st, clock as F, footprint as F).toVar();
-      const lean = swell.xy.mul(swells).toVar();
+      const group = smoothstep(...SWELL.group, swell.w);
+      const lean = swell.xy.mul(swells).mul(group).toVar();
       strokesLeft.assign(float(1).sub(smoothstep(0.4, 2.2, swells).mul(SWELL.covers)));
       slopes.assign(slopes.mul(strokesLeft).add(lean.mul(SWELL.leans)));
       const eyeward = vec2(dot(v, dualS), dot(v, dualT)).toVar();
@@ -654,6 +664,7 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       swellTone.assign(
         swell.z
           .mul(min(swells.mul(SWELL.tone[0]), SWELL.tone[1]))
+          .mul(group)
           .sub(side.mul(float(1).sub(crest)).mul(SWELL.shade)),
       );
     });
@@ -720,7 +731,12 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
     const path = max(shallowDepth(optical as F, water.reliefScale as unknown as F), 0)
       .mul(float(1).add(float(0.75).div(max(level, 0.35))))
       .toVar();
-    const lost = mix(vec3(...look.absorption.fresh), vec3(...look.absorption.sea), sea);
+    const close = float(1).sub(smoothstep(...look.close.within, length(relative)));
+    const lost = mix(
+      vec3(...look.absorption.fresh),
+      vec3(...look.absorption.sea).add(vec3(...look.close.sea).mul(close)),
+      sea,
+    );
     const deepSea = mix(
       water.coastalColor as unknown as V3,
       water.deepColor as unknown as V3,
@@ -858,7 +874,10 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
         rowFoamNode(u, front as F, spilling as F, broken as F, strength, tone).mul(rowSeen),
       );
       // The tongue's rim: whole while it climbs, lace as it drains.
-      const rim = float(1).sub(smoothstep(0.25, 1, shore.div(max(shorePixel.mul(2), 1.1))));
+      // (Midway between two shores the bed's own slope is 0 and would pass for the water's edge.)
+      const rim = float(1)
+        .sub(smoothstep(0.25, 1, shore.div(max(shorePixel.mul(2), 1.1))))
+        .mul(float(1).sub(smoothstep(10, 22, wave.x)));
       const drains = smoothstep(BREAKERS.up * 0.7, 1, ofTongue);
       const fresh = smoothstep(0, 0.14, ofTongue).mul(float(1).sub(smoothstep(0.7, 1, ofTongue)));
       const lace = smoothstep(drains.mul(0.4).add(0.12), drains.mul(0.4).add(0.42), tone);
@@ -873,7 +892,7 @@ export function sheetMaterial(scene: SheetScene): SheetMaterial {
       const edge = rim
         .mul(clamp(float(2.2).div(shorePixel.mul(2)), 0, 1))
         .mul(lace.mul(0.7).add(0.3))
-        .mul(tongueStrong.mul(0.75).add(0.25))
+        .mul(tongueStrong.mul(0.85).add(0.15))
         .mul(fresh);
       const water = thin
         .mul(passed)

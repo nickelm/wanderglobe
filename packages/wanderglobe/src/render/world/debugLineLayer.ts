@@ -32,8 +32,12 @@ export class DebugLineLayer {
   private lines: LineSegments | null = null;
   private ghost: LineSegments | null = null;
   private anchor = new Vec3d();
-  private readonly material = new LineBasicNodeMaterial({ vertexColors: true });
+  private readonly material = new LineBasicNodeMaterial({
+    name: 'debug lines',
+    vertexColors: true,
+  });
   private readonly ghostMaterial = new LineBasicNodeMaterial({
+    name: 'debug lines, hidden',
     vertexColors: true,
     depthTest: false,
     transparent: true,

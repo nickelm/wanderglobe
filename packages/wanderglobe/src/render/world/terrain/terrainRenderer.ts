@@ -116,7 +116,9 @@ import { PlanetLighting, RAMP } from '../lighting/planetLighting';
 import { RiverShading, RiverStyle } from '../../common/water/riverShading';
 import { RiverTables, SEGMENT_CODE_STRIDE } from '../../common/water/riverTables';
 import { FACE, PlannedShading, SEDIMENT } from '../../common/water/plannedShading';
-import { WaterTables } from '../../common/water/waterTables';
+import { WATER_WORDS, WaterTables } from '../../common/water/waterTables';
+import { TableNodes } from '../../common/tableNodes';
+import type { FarmlandContext } from '../../../world/farmland/furlongs';
 import type { WaterTableStats } from '../../common/water/waterTables';
 import { boundStep, LOW_SEA } from '../water/seaLevel';
 import { WAVE_PERIOD, WaterShading } from '../water/waterShading';
@@ -746,7 +748,12 @@ export class TerrainRenderer {
   /** The road tables with the tunnels' mouths after them, when the world has tunnels. */
   private tunnels: TunnelTables | null = null;
   private lights: LightTables | null = null;
-  private habitability = new HabitabilityTexture(null, 1);
+  /** What the materials read of the world, by name: a next world of the same shape brings its own. */
+  private readonly tables = new TableNodes();
+  /** The shape (`shape`) the materials were built for; they stay for a world like it once `foresee`n. */
+  private builtFor: string | null = null;
+  private lasting = false;
+  private readonly habitability = new HabitabilityTexture(null, 1);
   /** Road, pavement and night-light settings. */
   readonly roadStyle = new RoadStyle();
   /** The eye for the road profile's frame, split for precision (set by `update`). */
@@ -1219,8 +1226,37 @@ export class TerrainRenderer {
    * buffers), with its pre-pass; with `holes`, the ground of the tiles with a tunnel mouth,
    * whose fragments are discarded in the mouths (WP-2.14a), else the rest, and the canopy shell.
    */
+  /**
+   * The world's rivers, roads and lights as the materials read them. Under the same `tables` the
+   * nodes stay from world to world, so calling this for the next one is all its materials need.
+   */
+  private shadings(radius: number) {
+    const { tables, planned } = this;
+    return {
+      planned: planned
+        ? new PlannedShading(planned, radius, this.riverStyle, this.roadEye, tables)
+        : null,
+      // One shading over the road tables with the paths' marks appended (WP-2.6): the
+      // terrain's fragment stage has no storage-buffer pair to spare (eight is WebGPU's
+      // limit and the terrain sits on it), so the marks ride the roads' two buffers —
+      // the roads' and the openings' loops never reach them.
+      roads: new RoadShading(
+        this.pathAll ?? this.tunnels ?? this.exposed ?? this.roads,
+        radius,
+        this.roadStyle,
+        this.exposed?.layout ?? null,
+        tables,
+      ),
+      lights: new LightShading(this.lights, radius, tables),
+    };
+  }
+
   private buildMaterial(holes = false): MeshBasicNodeMaterial {
     const radius = this.world?.radius ?? 1e6;
+    // What the shaders are written from, taken now: they are written later, when the world may be
+    // another or, ahead of the first (`foresee`), none.
+    const { planned: waterTables, cityGround } = this;
+    const forms = !!this.world?.synth.bigForms;
     // What the materials read of a tile: per-mesh attributes, or the shared grid (WP-2.13c).
     // The snow's depth (WP-2.45, D-249): the drawn surface rises where snow lies near the
     // camera, in the position every pass shares (the ground, its pre-pass, the mouths and the
@@ -1275,7 +1311,9 @@ export class TerrainRenderer {
                     aridity,
                     this.land.rockColor as unknown as TslNode<'vec3'>,
                   ),
-            !!this.world?.synth.bigForms,
+            forms,
+            this.tables,
+            shell ? 'shell' : holes ? 'mouth' : 'ground',
           )
         : meshInputs(prefix, this.water.low);
     const inputs = inputsFor('vTerrain');
@@ -1295,7 +1333,7 @@ export class TerrainRenderer {
     // Dry ground counts as 2 cm over the water at most. Where the level beside a river is no longer
     // known the attribute drops by tens of meters within a triangle, and banks stand 10 cm over the
     // water there: a shoreline as wide as that change drew specks of water along it.
-    const lakeDepth = this.planned
+    const lakeDepth = waterTables
       ? (max(surfaceAttr.y, float(-0.02)) as typeof surfaceAttr.y)
       : surfaceAttr.y;
     // Aerial perspective per vertex, handed to the fragment stage.
@@ -1304,22 +1342,10 @@ export class TerrainRenderer {
     // Each mesh's origin modulo the wave period (float64 on the CPU): fragments
     // evaluate periodic surface detail on small, precise coordinates.
     // Rivers from vector data: each mesh's range in the segment lists.
-    const rivers = this.planned
-      ? new PlannedShading(this.planned, radius, this.riverStyle, this.roadEye)
-      : new RiverShading(this.rivers, radius, this.riverStyle);
+    const { planned: plannedRivers, roads, lights } = this.shadings(radius);
+    const rivers = plannedRivers ?? new RiverShading(this.rivers, radius, this.riverStyle);
     const riverStart = inputs.riverStart;
     const riverCount = inputs.riverCount;
-    // One shading over the road tables with the paths' marks appended (WP-2.6): the
-    // terrain's fragment stage has no storage-buffer pair to spare (eight is WebGPU's
-    // limit and the terrain sits on it), so the marks ride the roads' two buffers —
-    // the roads' and the openings' loops never reach them.
-    const roads = new RoadShading(
-      this.pathAll ?? this.tunnels ?? this.exposed ?? this.roads,
-      radius,
-      this.roadStyle,
-      this.exposed?.layout ?? null,
-    );
-    const lights = new LightShading(this.lights, radius);
     if (!holes)
       this.shellMaterial = canopyShellMaterial({
         style: this.canopy,
@@ -1331,7 +1357,7 @@ export class TerrainRenderer {
         land: this.land,
         roads,
         lights,
-        city: this.cityGround,
+        city: cityGround,
         // The shell draws its own instances, the forested leaves in its range.
         inputs: inputsFor('vShell', true),
       });
@@ -1395,7 +1421,7 @@ export class TerrainRenderer {
       // The pixel's smaller extent on the ground, for the snow's glints.
       const pixel = min(length(dFdx(positionWorld)), length(dFdy(positionWorld))).toVar();
       const heightWidth = max(fwidth(rawHeight), 1e-3).toVar();
-      const lakeWidth = this.planned ? max(fwidth(lakeDepth), 1e-3).toVar() : null;
+      const lakeWidth = waterTables ? max(fwidth(lakeDepth), 1e-3).toVar() : null;
       // The painted ground's coordinates' derivatives (WP-2.43b), for its mipmaps.
       const positionDx = dFdx(positionWorld).toVar();
       const positionDy = dFdy(positionWorld).toVar();
@@ -1414,7 +1440,7 @@ export class TerrainRenderer {
       // A big form's sharp rim is thinner than the mesh: a face toward the viewer has corners whose
       // normals lie down the far side, and would draw black toward the sun (WP-2.155). What a pixel
       // shows faces the viewer, so there its normal turns until it stands across the view.
-      if (this.world?.synth.bigForms) {
+      if (forms) {
         const view = normalize(positionWorld).toVar();
         const away = max(dot(normal, view), 0).mul(step(surfaceAttr.w, -1e-4));
         normal.assign(normalize(normal.sub(view.mul(away))));
@@ -1507,7 +1533,7 @@ export class TerrainRenderer {
       const distance = length(positionWorld).toVar();
       // Planned towns light themselves out to the prisms' range: their disk glows on the
       // ground only beyond it, so near the camera the ground stays dark.
-      const city = this.cityGround;
+      const city = cityGround;
       const planned = city
         ? {
             city,
@@ -1771,7 +1797,7 @@ export class TerrainRenderer {
             lightCount,
             footprint,
             distance,
-            this.cityGround,
+            cityGround,
             town as unknown as TownSurface,
           ),
         );
@@ -2671,19 +2697,13 @@ export class TerrainRenderer {
           (world.infra.lights.length + world.infra.hamlets.length) / 8,
           world.radius,
           world.farmland ? FURLONG_TABLE_VEC4S : 0,
+          this.tables,
         )
       : null;
-    const oldHabitability = this.habitability;
-    this.habitability = world?.infra
-      ? new HabitabilityTexture(world.infra.habitability, world.infra.habitabilityResolution)
-      : new HabitabilityTexture(null, 1);
-    const oldMaterials = [
-      this.material,
-      this.shellMaterial,
-      this.depthMaterial,
-      this.mouthMaterial,
-      this.mouthDepthMaterial,
-    ];
+    this.habitability.set(
+      world?.infra?.habitability ?? null,
+      world?.infra?.habitabilityResolution ?? 1,
+    );
     this.dropAllFresh();
     this.slots.clear();
     this.stale.clear();
@@ -2695,27 +2715,22 @@ export class TerrainRenderer {
     // their records take their slope from (the finest baked data, once resident). The table
     // lives in the town ground's buffer (the fragment stage has no binding to spare).
     const tail = this.cityGround?.tail ?? null;
-    this.furlongs = world?.farmland && tail ? new FurlongTable(world.farmland, tail) : null;
+    this.furlongs =
+      world?.farmland && tail
+        ? new FurlongTable(world.farmland, tail, this.tables.number('furlongs drawn', 1))
+        : null;
     if (world?.farmland) world.farmland.ground = (d) => this.bakedGround(d);
-    this.material = this.buildMaterial();
-    this.mouthMaterial = this.buildMaterial(true);
-    this.cutTerrain.material = this.material;
-    this.cutShell.material = this.shellMaterial;
-    this.cutDepth.material = this.depthMaterial;
-    this.cutMouth.material = this.mouthMaterial;
-    this.cutMouthDepth.material = this.mouthDepthMaterial;
+    this.useMaterials();
     for (const m of this.cutDraws()) {
       if (this.cut) this.group.add(m);
       else this.group.remove(m);
       m.visible = false;
     }
-    for (const m of oldMaterials) m.dispose();
     this.canopy.seed.value = world ? canopySeed(world.seed) : 0;
     this.micro.setSeed((this.canopy.seed.value ^ 0x6d1c_7a05) >>> 0);
     // Fields share the canopy's hash and seed, so hedgerows follow them.
     this.land.fieldSeed.value = this.canopy.seed.value;
     this.land.radius.value = world?.radius ?? 1e6;
-    oldHabitability.dispose();
     this.detail = new Noise3(rng(world?.seed ?? 0, 'render-detail'));
     this.data.clear();
     this.facets.clear();
@@ -2769,6 +2784,126 @@ export class TerrainRenderer {
     this.visible.clear();
     this.shellsShown.clear();
     this.twinsShown.clear();
+  }
+
+  /**
+   * What the ground's materials are built for: all that puts another text in their shaders or
+   * another state in their pipelines. Null where they cannot stay for the next world.
+   */
+  private shape(world: TerrainWorld | null): string | null {
+    if (!this.cut || !this.planned || !world) return null;
+    return [
+      world.radius,
+      !!world.synth.bigForms,
+      !!this.exposed,
+      !!this.cityGround,
+      !!this.furlongs,
+      this.sideFor(false),
+      this.sideFor(true),
+      this.mouthBacks,
+      this.prepassSlope,
+      this.prepassUnits,
+    ].join();
+  }
+
+  /** The materials for the world just set: those there are, reading its tables, or new ones. */
+  private useMaterials(): void {
+    const shape = this.shape(this.world);
+    if (this.lasting && shape !== null && shape === this.builtFor && this.cut) {
+      const { tables, cut } = this;
+      this.shadings(this.world!.radius);
+      tables.table('tile frames', cut.buffers.frames, 'vec4');
+      tables.table('tile slots', cut.buffers.pool, 'uint');
+      tables.table('ground instances', cut.buffers.instances, 'vec4');
+      tables.table('mouth instances', cut.mouthBuffers.instances, 'vec4');
+      tables.table('shell instances', cut.shellBuffers.instances, 'vec4');
+      return;
+    }
+    if (this.lasting && shape !== null && this.builtFor !== null)
+      console.info(
+        `The ground's shaders are made again: they were for a world of ${this.builtFor}, not ${shape}`,
+      );
+    const old = [
+      this.material,
+      this.shellMaterial,
+      this.depthMaterial,
+      this.mouthMaterial,
+      this.mouthDepthMaterial,
+    ];
+    this.builtFor = shape;
+    this.material = this.buildMaterial();
+    this.mouthMaterial = this.buildMaterial(true);
+    this.cutTerrain.material = this.material;
+    this.cutShell.material = this.shellMaterial;
+    this.cutDepth.material = this.depthMaterial;
+    this.cutMouth.material = this.mouthMaterial;
+    this.cutMouthDepth.material = this.mouthDepthMaterial;
+    for (const m of old) m.dispose();
+  }
+
+  /**
+   * Builds the ground's materials for a world like the one to come, on empty tables, so that their
+   * shaders are written and compiled while it is still being made (`WorldScene.drawAhead`): the
+   * ground's take 22 s on Direct3D. From then on they stay for every world of that shape. A wrong
+   * guess costs a compilation. The switches read as a material is built are set before.
+   */
+  foresee(world: { radius: number; forms: boolean }): void {
+    if (!this.useCut || !this.adoptBuffer || this.world) return;
+    const { radius } = world;
+    const empty = { segments: new Float32Array(8), lists: new Uint32Array(1) };
+    const instances = () => new StorageBufferAttribute(new Float32Array(INSTANCE_VEC4S * 4), 4);
+    const frames = new StorageBufferAttribute(new Float32Array(6 * FRAME_VEC4S * 4), 4);
+    const pool = new StorageBufferAttribute(new Uint32Array(CUT_VERTICES * CUT_VERTEX_WORDS), 1);
+    const buffers = () => ({ instances: instances(), frames, pool });
+    this.lasting = true;
+    this.world = {
+      radius,
+      synth: { bigForms: world.forms ? {} : null },
+    } as unknown as TerrainWorld;
+    this.cut = {
+      buffers: buffers(),
+      mouthBuffers: buffers(),
+      shellBuffers: buffers(),
+    } as unknown as CutState;
+    this.planned = {
+      records: new Float32Array(WATER_WORDS),
+      lists: empty.lists,
+    } as Partial<WaterTables> as WaterTables;
+    this.exposed = {
+      ...empty,
+      layout: { segAt: 0, recAt: 0, fine: 0 },
+    } as unknown as ExposedRoads;
+    this.cityGround = new CityGround(1, radius, FURLONG_TABLE_VEC4S, this.tables);
+    this.furlongs = new FurlongTable(
+      { radius } as Partial<FarmlandContext> as FarmlandContext,
+      this.cityGround.tail!,
+      this.tables.number('furlongs drawn', 1),
+    );
+    try {
+      this.useMaterials();
+    } finally {
+      this.world = this.cut = this.planned = this.exposed = this.cityGround = this.furlongs = null;
+    }
+  }
+
+  /** Has the shared grid's draws in the scene though there is nothing to draw; gives what ends it. */
+  showAhead(): () => void {
+    const { group } = this;
+    const was = group.visible;
+    const draws = this.cutDraws().map((mesh) => {
+      const { visible, parent } = mesh;
+      if (!parent) group.add(mesh);
+      mesh.visible = true;
+      return () => {
+        mesh.visible = visible;
+        if (!parent) group.remove(mesh);
+      };
+    });
+    group.visible = true;
+    return () => {
+      group.visible = was;
+      for (const undo of draws) undo();
+    };
   }
 
   /**

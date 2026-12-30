@@ -94,6 +94,7 @@ import {
   Vector3,
   ZeroFactor,
 } from 'three/webgpu';
+import { DrawingPipelines } from '../../common/drawingPipelines';
 import { InteriorAir } from '../infra/interiorAir';
 import type {
   Camera,
@@ -431,6 +432,8 @@ export class PostPipeline {
   private width = 0;
   private height = 0;
   private frame = 0;
+  /** The variant of the bloom and the final pass (`render`'s key) that was last drawn whole. */
+  private whole: string | null = null;
   private readonly clearColor = new Color();
   private readonly guard: boolean;
   private guardFrames = 0;
@@ -568,9 +571,14 @@ export class PostPipeline {
         scope?.pushErrorScope('validation');
       }
 
+      const pipelines = DrawingPipelines.of(renderer);
       if (volumetric) {
+        const before = pipelines?.skipped;
         this.drawVolumetrics();
-        if (this.sourceError === null) {
+        if (pipelines?.skipped !== before && this.sourceError === null) {
+          // Still compiling: the frame goes without the air rather than wait (or draw it black).
+          volumetric = false;
+        } else if (this.sourceError === null) {
           stats.passes += this.volumetricFilter ? 3 : 2;
           stats.targets += this.volumetricFilter ? 3 : 2;
         } else {
@@ -581,33 +589,34 @@ export class PostPipeline {
           volumetric = false;
         }
       }
-      if (overlay) {
+      // A variant that still draws an overlay gets an empty one.
+      if (overlay || (pipelines && this.whole?.endsWith('o'))) {
         this.drawOverlay(camera);
         stats.passes++;
         stats.targets++;
       }
       this.releaseIdle(volumetric, overlay);
       const key = `${volumetric ? this.divisor : '-'}|${overlay ? 'o' : '-'}`;
-      if (this.bloom) {
-        const bloom = (this.bloomChain ??= this.createBloom());
-        bloom.threshold.value = this.grade.bloom * this.bloomThresholdScale;
-        bloom.render(renderer, key, this.bloomSource);
-        stats.passes += 2 * BLOOM_LEVELS - 1;
-        stats.targets += BLOOM_LEVELS;
-      }
-      if (this.glow) {
-        const glow = (this.glowChain ??= this.createGlow());
-        glow.threshold.value = this.glowKnee.value;
-        glow.render(renderer, key, this.bloomSource);
-        stats.passes += 2 * glow.levels - 1;
-        stats.targets += glow.levels;
-      }
+      let before = pipelines?.skipped;
+      this.drawBloom(key);
+      const bright = pipelines?.skipped === before;
+      // The last whole variant goes on as long as this one's shaders are compiling: a final pass left
+      // out would leave the canvas black.
+      const last = pipelines && this.whole !== key ? this.whole : null;
+      if (last !== null && !bright) this.drawBloom(last);
 
       // The final pass applies the tone curve and the encoding itself.
       renderer.toneMapping = NoToneMapping;
       renderer.outputColorSpace = LinearSRGBColorSpace;
       renderer.setRenderTarget(target);
-      this.finalQuad(key, mapping, colorSpace).render(renderer);
+      if (last !== null) this.finalQuad(last, mapping, colorSpace).render(renderer);
+      if (last === null || bright) {
+        // Over the other, which stays where this one is left out.
+        renderer.autoClear = last === null;
+        before = pipelines?.skipped;
+        this.finalQuad(key, mapping, colorSpace).render(renderer);
+        if (bright && pipelines?.skipped === before) this.whole = key;
+      }
       stats.passes++;
       stats.fullResolutionPasses++;
     } finally {
@@ -621,6 +630,60 @@ export class PostPipeline {
         },
         () => {},
       );
+    }
+  }
+
+  private drawBloom(key: string): void {
+    const { renderer, stats } = this;
+    if (this.bloom) {
+      const bloom = (this.bloomChain ??= this.createBloom());
+      bloom.threshold.value = this.grade.bloom * this.bloomThresholdScale;
+      bloom.render(renderer, key, this.bloomSource);
+      stats.passes += 2 * BLOOM_LEVELS - 1;
+      stats.targets += BLOOM_LEVELS;
+    }
+    if (this.glow) {
+      const glow = (this.glowChain ??= this.createGlow());
+      glow.threshold.value = this.glowKnee.value;
+      glow.render(renderer, key, this.bloomSource);
+      stats.passes += 2 * glow.levels - 1;
+      stats.targets += glow.levels;
+    }
+  }
+
+  /**
+   * Draws a frame with every variant of the later passes there may be, with and without the air and
+   * the overlay, whatever the frame needs, so that their pipelines are there when it does
+   * (`WorldScene.drawAhead`). What reaches the canvas is of no use.
+   */
+  renderAhead(scene: Scene, camera: PerspectiveCamera): void {
+    const { overlay, source } = this;
+    const had = overlay.children.map((c) => c.visible);
+    for (const c of overlay.children) c.visible = true;
+    try {
+      this.whole = null;
+      this.render(scene, camera);
+      const { renderer } = this;
+      const target = renderer.getRenderTarget();
+      const mapping = renderer.toneMapping;
+      const colorSpace = renderer.outputColorSpace;
+      if (source && this.volumetricsEnabled) this.drawVolumetrics();
+      this.sourceError = null;
+      for (const air of source ? [this.divisor, '-'] : ['-'])
+        for (const over of ['o', '-']) {
+          const key = `${air}|${over}`;
+          this.drawBloom(key);
+          renderer.toneMapping = NoToneMapping;
+          renderer.outputColorSpace = LinearSRGBColorSpace;
+          renderer.setRenderTarget(target);
+          this.finalQuad(key, mapping, colorSpace).render(renderer);
+          renderer.toneMapping = mapping;
+          renderer.outputColorSpace = colorSpace;
+        }
+      renderer.setRenderTarget(target);
+    } finally {
+      overlay.children.forEach((c, i) => (c.visible = had[i]!));
+      this.whole = null;
     }
   }
 

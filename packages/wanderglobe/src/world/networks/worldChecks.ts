@@ -51,8 +51,6 @@ import { crownHeight, tunnelRecords } from './tunnels';
 
 /** The checks' figures (tuning values). */
 export const WORLD_CHECKS = {
-  /** Whether the build runs them (`?checks=0` and `CHECKS=0` turn them off). */
-  enabled: true,
   /** Berms whose balance the build checks, evenly through the list (the tools check every one). */
   bermSample: 200,
   /** A berm's balance within this share of its spoil (D-547). */

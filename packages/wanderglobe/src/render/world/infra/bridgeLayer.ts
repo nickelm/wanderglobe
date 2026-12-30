@@ -68,6 +68,7 @@ export function kitStoneMaterial(
   { bounce = false } = {},
 ): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+  m.name = 'kit stone';
   const apIn = varyingProperty('vec3', 'vBridgeInscatter');
   const apTr = varyingProperty('vec3', 'vBridgeTransmittance');
   const local = attribute('position', 'vec3');
