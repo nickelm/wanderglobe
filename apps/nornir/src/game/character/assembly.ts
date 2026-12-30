@@ -6,7 +6,7 @@ import type { BoneProportion, BoneRole as RigRole } from '../animation';
 import type { DyeChannel, Part } from '../items';
 import type { BoneProportions } from './appearance';
 import type { RigidMesh, SocketFrame } from './manifest';
-import type { BoneRole } from './peoples';
+import type { BoneRole, People } from './peoples';
 
 export interface PlacedMesh<M = RigidMesh> {
   mesh: M;
@@ -78,10 +78,19 @@ export const RIG_ROLES: Readonly<Record<BoneRole, readonly RigRole[]>> = {
 };
 
 /** An appearance's proportions as `createProportions` of the pose core takes them. */
-export function rigProportions(p: BoneProportions): Partial<Record<RigRole, BoneProportion>> {
+export function rigProportions(
+  p: BoneProportions,
+  people?: Pick<People, 'bones'> | null,
+): Partial<Record<RigRole, BoneProportion>> {
   const out: Partial<Record<RigRole, BoneProportion>> = {};
   for (const [role, bones] of Object.entries(RIG_ROLES))
-    for (const b of bones) out[b] = p[role as BoneRole];
+    for (const b of bones) {
+      const own = people?.bones?.[b];
+      const { length, thickness } = p[role as BoneRole];
+      out[b] = own
+        ? { length: length * own.length, thickness: thickness * own.thickness }
+        : p[role as BoneRole];
+    }
   return out;
 }
 

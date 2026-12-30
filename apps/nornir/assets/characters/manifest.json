@@ -61,6 +61,7 @@
     "wolf.masculine": "skins/wolf.masculine.f08c4344b5.glbz",
     "boar.masculine": "skins/boar.masculine.70c3e7063e.glbz",
     "stag.masculine": "skins/stag.masculine.ab96738455.glbz",
+    "firbolg.masculine": "skins/firbolg.masculine.c5106e43a3.glbz",
     "body.feminine": "skins/body.feminine.e31100dde1.glbz",
     "parted.feminine": "skins/parted.feminine.54d07881e9.glbz",
     "long.feminine": "skins/long.feminine.12af513cc7.glbz",
@@ -102,6 +103,7 @@
     "nornir.sabatons.feminine": "skins/nornir.sabatons.feminine.c68be530ea.glbz",
     "nornir.helm.feminine": "skins/nornir.helm.feminine.1bde266449.glbz",
     "greatbeard.feminine": "skins/greatbeard.feminine.8b73f5b9f2.glbz",
+    "firbolg.feminine": "skins/firbolg.feminine.df37cf4e17.glbz",
     "rigid.sword": "rigid/sword.3d1f90b154.glbz",
     "rigid.dagger": "rigid/dagger.8c19d3cd5f.glbz",
     "rigid.greatsword": "rigid/greatsword.78a42562df.glbz",
@@ -472,6 +474,11 @@
         "position": [0.04, -0.18454, -0.16325],
         "rotation": [0.04323, -0.69254, 0.14277, 0.70578]
       },
+      "back.spear": {
+        "bone": "spine_03",
+        "position": [0.04, -0.18454, -0.16325],
+        "rotation": [0.04323, -0.69254, 0.14277, 0.70578]
+      },
       "back.bow": {
         "bone": "spine_03",
         "position": [-0.05, -0.08484, -0.17247],
@@ -589,6 +596,11 @@
         "position": [0.04, -0.20921, -0.19416],
         "rotation": [0.04323, -0.69254, 0.14277, 0.70578]
       },
+      "back.spear": {
+        "bone": "spine_03",
+        "position": [0.04, -0.20921, -0.19416],
+        "rotation": [0.04323, -0.69254, 0.14277, 0.70578]
+      },
       "back.bow": {
         "bone": "spine_03",
         "position": [-0.05, -0.10951, -0.20338],
@@ -675,6 +687,13 @@
       },
       "mask": "textures/body.masculine.mask.e588071068.webp",
       "surface": "textures/body.masculine.surface.31494f24e7.webp"
+    },
+    {
+      "id": "firbolg",
+      "mask": "textures/firbolg.mask.7062e58301.webp",
+      "surface": "textures/firbolg.surface.2f1bcc8141.webp",
+      "colors": { "primary": "#c99a78", "accent": "#b86a55" },
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/firbolg/paint.ts" }
     },
     {
       "id": "head",
@@ -1871,6 +1890,42 @@
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beasts/stagCoat.ts" }
     },
     {
+      "id": "firbolg.head.masculine",
+      "frame": "masculine",
+      "file": "firbolg.masculine",
+      "kind": "extra",
+      "part": "firbolg.head",
+      "texture": "firbolg",
+      "build": false,
+      "triangles": [3703, 1285, 446],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/firbolg/head.ts" }
+    },
+    {
+      "id": "firbolg.eyes.masculine",
+      "frame": "masculine",
+      "file": "firbolg.masculine",
+      "kind": "extra",
+      "part": "firbolg.eyes",
+      "texture": "head",
+      "build": false,
+      "triangles": [360, 120, 40],
+      "doubleSided": false,
+      "source": { "pack": "bodies", "file": "Superhero_Male_FullBody.gltf" }
+    },
+    {
+      "id": "firbolg.brows.masculine",
+      "frame": "masculine",
+      "file": "firbolg.masculine",
+      "kind": "extra",
+      "part": "firbolg.brows",
+      "texture": "firbolg",
+      "build": false,
+      "triangles": [240, 96, 44],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/firbolg/head.ts" }
+    },
+    {
       "id": "body.feminine",
       "frame": "feminine",
       "file": "body.feminine",
@@ -2385,6 +2440,42 @@
       "triangles": [1188, 198, 30],
       "doubleSided": false,
       "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/beard.ts" }
+    },
+    {
+      "id": "firbolg.head.feminine",
+      "frame": "feminine",
+      "file": "firbolg.feminine",
+      "kind": "extra",
+      "part": "firbolg.head",
+      "texture": "firbolg",
+      "build": false,
+      "triangles": [3974, 1378, 486],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/firbolg/head.ts" }
+    },
+    {
+      "id": "firbolg.eyes.feminine",
+      "frame": "feminine",
+      "file": "firbolg.feminine",
+      "kind": "extra",
+      "part": "firbolg.eyes",
+      "texture": "head",
+      "build": false,
+      "triangles": [360, 120, 40],
+      "doubleSided": false,
+      "source": { "pack": "bodies", "file": "Superhero_Female_FullBody.gltf" }
+    },
+    {
+      "id": "firbolg.brows.feminine",
+      "frame": "feminine",
+      "file": "firbolg.feminine",
+      "kind": "extra",
+      "part": "firbolg.brows",
+      "texture": "firbolg",
+      "build": false,
+      "triangles": [240, 96, 44],
+      "doubleSided": false,
+      "source": { "pack": "nornir", "file": "apps/nornir/tools/characters/firbolg/head.ts" }
     }
   ],
   "rigid": [

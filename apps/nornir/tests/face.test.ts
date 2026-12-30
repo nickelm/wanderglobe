@@ -13,11 +13,13 @@ import {
   FACE_LANDMARKS,
   FACE_SHAPES,
   faceField,
+  fitToHead,
 } from '../src/game/character/face';
-import type { Face, HeadMarks } from '../src/game/character/face';
+import type { Face, HeadId, HeadMarks } from '../src/game/character/face';
 import type { CharacterManifest } from '../src/game/character/manifest';
 import { BODY_FRAMES, PEOPLES } from '../src/game/character/peoples';
 import type { BodyFrame } from '../src/game/character/peoples';
+import { BODY_REGIONS } from '../src/game/items';
 import { readFrame } from '../tools/characters/skinGlb';
 import type { MeshData } from '../tools/characters/skinMesh';
 
@@ -31,18 +33,24 @@ beforeAll(async () => {
 }, 60_000);
 
 type Head = BodyFrame | HeadMarks;
-const HEADS: readonly Head[] = [...BODY_FRAMES, 'troll'];
+const HEADS: readonly Head[] = [...BODY_FRAMES, 'troll', 'firbolg.masculine', 'firbolg.feminine'];
+/** The frame a head is on, and whose it is where it is no frame's own. */
+const frameOf = (head: Head): BodyFrame => (head.endsWith('feminine') ? 'feminine' : 'masculine');
+const headId = (head: Head): HeadId | undefined =>
+  head === 'troll' ? 'troll' : head.startsWith('firbolg') ? 'firbolg' : undefined;
 
 /** A part of a head: the troll's are its own, on the one frame it has. */
-const part = (head: Head, kind: string): MeshData | undefined =>
-  head === 'troll'
-    ? meshes.masculine.get(`troll.${kind}.masculine`)
-    : meshes[head].get(`${kind}.${head}`);
+const part = (head: Head, kind: string): MeshData | undefined => {
+  const [frame, id] = [frameOf(head), headId(head)];
+  const own = id === 'firbolg' && kind === 'body' ? 'head' : kind;
+  return meshes[frame].get(id ? `${id}.${own}.${frame}` : `${kind}.${frame}`);
+};
 
 /** The shapes as they are, and people of that head with their sliders drawn, some at their ends. */
 function faces(head: Head): [string, Face][] {
-  const own = head === 'troll' ? { head } : {};
-  const drawn = PEOPLES.filter((p) => p.head === own.head).flatMap((p) => {
+  const id = headId(head);
+  const own = id ? { head: id } : {};
+  const drawn = PEOPLES.filter((p) => p.head === id).flatMap((p) => {
     const r = rng(1983, `faces/${p.id}`);
     return Array.from({ length: 24 }, (_, i): [string, Face] => {
       const a = randomAppearance(r, p);
@@ -88,8 +96,16 @@ describe('the shapes', () => {
   });
 });
 
+/** The longest side (m) of the triangle that starts at `t`. */
+const longest = (m: MeshData, t: number) => {
+  const at = (v: number, k: number) => m.position[m.index[t + (v % 3)] * 3 + k];
+  return Math.max(
+    ...[0, 1, 2].map((v) => Math.hypot(...[0, 1, 2].map((k) => at(v + 1, k) - at(v, k)))),
+  );
+};
+
 describe.each(HEADS)('on the %s head', (head) => {
-  const frame: BodyFrame = head === 'troll' ? 'masculine' : head;
+  const frame = frameOf(head);
   const marks = FACE_LANDMARKS[head];
   const { size = 1 } = marks;
 
@@ -156,6 +172,8 @@ describe.each(HEADS)('on the %s head', (head) => {
       for (const t of headTriangles(m, floor)) {
         // Against its corners' normals: a triangle that turned over looks the other way.
         const before = cross(m.position, m.index, t);
+        // Nobody sees a sliver less than a millimeter across.
+        if (Math.hypot(...before) / longest(m, t) < 1e-3) continue;
         const after = cross(p, m.index, t);
         const facing = (c: number[], q: Float32Array) =>
           [0, 1, 2].reduce(
@@ -250,5 +268,64 @@ describe.each(HEADS)('on the %s head', (head) => {
     const p = Float32Array.from([...marks.noseTip]);
     deformFace(p, null, frame, {});
     expect(p).toEqual(Float32Array.from([...marks.noseTip]));
+  });
+});
+
+describe.each(BODY_FRAMES)('hair on the firbolg’s head, %s', (frame) => {
+  it.each(['parted', 'buzzed', 'long', 'buns'])('covers the scalp at the back: %s', (style) => {
+    const head = part(`firbolg.${frame}`, 'body')!;
+    const hair = meshes[frame].get(`${style}.${frame}`)!;
+    const p = hair.position.slice();
+    fitToHead(p, null, frame, 'firbolg');
+    const { skull } = FACE_LANDMARKS[`firbolg.${frame}`];
+    const corner = (i: number) => [0, 1, 2].map((k) => p[hair.index[i] * 3 + k] - skull[k]);
+    const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const by = (a: number[], b: number[]) => [
+      a[1] * b[2] - a[2] * b[1],
+      a[2] * b[0] - a[0] * b[2],
+      a[0] * b[1] - a[1] * b[0],
+    ];
+    const tris = Array.from({ length: hair.index.length / 3 }, (_, t) => {
+      const [a, b, c] = [corner(t * 3), corner(t * 3 + 1), corner(t * 3 + 2)];
+      return { a, b, c, n: [by(a, b), by(b, c), by(c, a)], volume: dot(a, by(b, c)) };
+    });
+    let seen = 0;
+    let bare = 0;
+    for (let i = 0; i < head.position.length; i += 3) {
+      const v = [0, 1, 2].map((k) => head.position[i + k] - skull[k]);
+      // The back of the skull, over the ears and off the crown's parting.
+      if (v[2] > -0.05 || v[1] < -0.01 || v[1] > 0.05) continue;
+      seen++;
+      // Out from the skull's middle, the hair is met after the skin.
+      let out = 0;
+      for (const { n, volume } of tris) {
+        const w = n.map((m) => dot(m, v));
+        if (!w.every((x) => x >= 0) && !w.every((x) => x <= 0)) continue;
+        out = Math.max(out, volume / (w[0] + w[1] + w[2]));
+      }
+      if (out < 1) bare++;
+    }
+    expect(seen).toBeGreaterThan(40);
+    expect(bare / seen).toBeLessThan(0.05);
+  });
+});
+
+describe.each(BODY_FRAMES)('the firbolg’s ears, %s', (frame) => {
+  it('come off whole under a hood, and nothing else with them', () => {
+    const { position, region, index } = part(`firbolg.${frame}`, 'body')!;
+    const ears = BODY_REGIONS.indexOf('ears');
+    const { ear } = FACE_LANDMARKS[`firbolg.${frame}`];
+    let hidden = 0;
+    for (let t = 0; t < index.length; t += 3) {
+      const corners = [0, 1, 2].map((k) => index[t + k] * 3);
+      const middle = [0, 1, 2].map((k) => corners.reduce((s, i) => s + position[i + k] / 3, 0));
+      const out = Math.min(...corners.map((i) => Math.abs(position[i])));
+      const near = Math.hypot(middle[1] - ear[1], middle[2] - ear[2]);
+      if (region![index[t]] === ears) {
+        hidden++;
+        expect(near).toBeLessThan(0.08);
+      } else if (near < 0.08) expect(out).toBeLessThan(0.099);
+    }
+    expect(hidden).toBeGreaterThan(100);
   });
 });

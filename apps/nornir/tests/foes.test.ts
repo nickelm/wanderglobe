@@ -1,6 +1,6 @@
 /**
  * The foes' base machine, by the människa and the troll who rob (WP-2.161, P-054; the rövare of
- * all five peoples are in `foesPeoples.test.ts`), on synthetic ground:
+ * all six peoples are in `foesPeoples.test.ts`), on synthetic ground:
  * proving grounds of each test's own pieces, beside the wolves' (`wolves.test.ts`). Rest and
  * patrol round the home; aggro by distance, day and night, and line of sight; the shout and the
  * group's assist; the chase's speed, a player who outruns it and Hamstring cut's slow; the blow,

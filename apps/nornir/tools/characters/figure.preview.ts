@@ -21,6 +21,7 @@ import { it } from 'vitest';
 import { CharacterFigure } from '../../src/app/character/figure';
 import { defaultAppearance } from '../../src/game/character/appearance';
 import { FACE_SHAPES } from '../../src/game/character/face';
+import type { BodyFrame } from '../../src/game/character/peoples';
 import { PEOPLES } from '../../src/game/character/peoples';
 import type { DriveEvent, GroundProbe } from '../../src/game/animation';
 import { cast, openAssets, openStage, plainHost, worldHost } from './figureStage';
@@ -35,6 +36,47 @@ const H = Number(env.H ?? 800);
 const NOON = [52, 215] as const;
 const LOW = [7, 250] as const;
 
+/** Heads of firbolgs at one height, in these styles and beards. */
+const firbolgs = (
+  list: readonly (readonly [BodyFrame, string, string])[],
+  more: (i: number) => Partial<Cast> = () => ({ bare: true }),
+): Cast[] =>
+  list.map(([frame, style, facialHair], i) => ({
+    people: 'firbolg',
+    frame,
+    key: `firbolg/${i}`,
+    ...more(i),
+    look: {
+      ...defaultAppearance(PEOPLES.find((p) => p.id === 'firbolg')!),
+      body: { frame },
+      height: 2.4,
+      skin: { index: [9, 7, 5, 10][i], light: 0, warm: 0 },
+      hair: { style, color: ['#8f3f1f', '#8f3f1f', '#3f6b46', '#6a4a86'][i] },
+      facialHair,
+      eyes: '#2f8a4a',
+    },
+  }));
+const FIRBOLG_HEADS = firbolgs([
+  ['feminine', 'buns', 'none'],
+  ['masculine', 'buzzed', 'none'],
+  ['feminine', 'long', 'none'],
+  ['masculine', 'long', 'beard'],
+]);
+const FIRBOLG_PLAIN = firbolgs([
+  ['feminine', 'none', 'none'],
+  ['masculine', 'none', 'greatbeard'],
+  ['feminine', 'parted', 'none'],
+  ['masculine', 'parted', 'none'],
+]);
+const FIRBOLG_HATS = firbolgs(
+  [
+    ['feminine', 'long', 'none'],
+    ['masculine', 'buzzed', 'beard'],
+    ['feminine', 'buns', 'none'],
+    ['masculine', 'long', 'none'],
+  ],
+  (i) => ({ weight: (['plate', 'mail', 'leather', 'cloth'] as const)[i] }),
+);
 const TOWN: Cast[] = [
   { people: 'dvarg', frame: 'masculine', weight: 'plate', weapon: 'oneHanded', drawn: true },
   { people: 'human', frame: 'feminine', weight: 'leather', weapon: 'bow', drawn: true },
@@ -303,6 +345,55 @@ const SHOTS: Record<string, Shot> = {
   low: { host: 'world', cast: TOWN, view: { ...front(1.6, 9, 27), sun: LOW } },
   shade: { host: 'world', cast: TOWN, view: { ...front(1.6, 9, 27), sun: [40, 20] } },
   back: { host: 'world', cast: TOWN, view: { ...front(1.6, 9, 27), sun: NOON }, facing: 20 },
+  'firbolg.dressed': {
+    host: 'world',
+    cast: [
+      { people: 'human', frame: 'feminine', start: { set: 'watch', arms: 'axe' } },
+      {
+        people: 'firbolg',
+        frame: 'feminine',
+        start: { set: 'watch', arms: 'axe' },
+        look: { hair: { style: 'buns', color: '#8f3f1f' } },
+      },
+      {
+        people: 'firbolg',
+        frame: 'masculine',
+        start: { set: 'road', arms: 'axe' },
+        look: { hair: { style: 'long', color: '#8f3f1f' }, facialHair: 'beard' },
+      },
+      { people: 'troll', frame: 'masculine', start: { set: 'vest', arms: 'axe' } },
+      { people: 'human', frame: 'masculine', start: { set: 'road', arms: 'axe' } },
+    ],
+    view: { ...front(1.5, 11, 24), sun: NOON },
+    step: 1.75,
+  },
+  ...Object.fromEntries(
+    [180, 215, 300].map((facing) => [
+      `firbolg.close.${facing}`,
+      {
+        host: 'world',
+        cast: [FIRBOLG_HEADS[0], FIRBOLG_PLAIN[1]],
+        view: { eye: [0, 2.2, -9], at: [0, 2.2, 0], fov: 4, sun: NOON },
+        step: 0.6,
+        facing,
+      } satisfies Shot,
+    ]),
+  ),
+  ...Object.fromEntries(
+    Object.entries({ faces: FIRBOLG_HEADS, plain: FIRBOLG_PLAIN, hats: FIRBOLG_HATS }).flatMap(
+      ([name, cast]) =>
+        [180, 225, 270].map((facing) => [
+          `firbolg.${name}.${facing}`,
+          {
+            host: 'world',
+            cast,
+            view: { eye: [0, 2.2, -9], at: [0, 2.2, 0], fov: 7.4, sun: NOON },
+            step: 0.72,
+            facing,
+          } satisfies Shot,
+        ]),
+    ),
+  ),
   bare: { host: 'world', cast: BARE, view: { ...front(1.6, 9, 29), sun: NOON }, step: 1.3 },
   face: {
     host: 'world',

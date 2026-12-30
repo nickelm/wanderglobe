@@ -38,6 +38,7 @@ import type { MeshData } from './skinMesh';
 import { HEAD_SET } from './texturesHead';
 import { BEAST_FRAME, BEAST_TEXTURES, makeBeasts, writeBeastImages } from './beasts/parts';
 import type { Beasts } from './beasts/parts';
+import { FIRBOLG_TEXTURE, makeFirbolg, writeFirbolgImages } from './firbolg/make';
 import type { Images } from './troll/bake';
 import { makeTroll, TROLL_FRAME, TROLL_TEXTURE, TROLL_GEAR, writeTrollImages } from './troll/parts';
 
@@ -245,7 +246,8 @@ async function writeFrame(packs: string, frame: BodyFrame, rig: ReturnType<typeo
     lines.push(`  dressed as ${name}: ${levels.join(', ')} triangles`);
   }
   lines.push(`  ${(bytes / 1024).toFixed(0)} KB`);
-  return { records, covers, lines, images, beasts };
+  const bare = { rig, body: meshes[0].levels[0], eyes: meshes[1].levels[0] };
+  return { records, covers, lines, images, beasts, bare, eyesSource: of('body') };
 }
 
 // Ten minutes and more with four beasts, on a machine that others use too.
@@ -257,6 +259,23 @@ it('writes the skinned meshes', async () => {
   const frames: Awaited<ReturnType<typeof writeFrame>>[] = [];
   for (const frame of BODY_FRAMES)
     frames.push(await writeFrame(packs, frame, createRig(rigs[frame])));
+  // The firbolg's heads: one image for both frames, a file for each.
+  const [masculine, feminine] = frames;
+  const heads = await makeFirbolg(
+    { masculine: masculine.bare, feminine: feminine.bare },
+    (frame) => (frame === 'masculine' ? masculine : feminine).eyesSource,
+    console.log,
+  );
+  await writeFirbolgImages(heads.images, WORK);
+  for (const [i, frame] of BODY_FRAMES.entries()) {
+    const own = heads.records.filter((r) => r.frame === frame);
+    const glb = await writeSkinnedGlb(
+      frames[i].bare.rig,
+      heads.meshes.filter((m) => own.some((r) => r.id === m.id)),
+    );
+    writeFileSync(workFile(`skins/${skinFile(own[0])}.glb`), glb);
+    frames[i].records.push(...own);
+  }
   // An item is worn by both frames: only what it hides on both is hidden.
   const covers = (id: string) =>
     frames[0].covers.get(id)!.filter((r) => frames.every((f) => f.covers.get(id)!.includes(r)));
@@ -287,8 +306,11 @@ it('writes the skinned meshes', async () => {
   const skinned = frames.flatMap((f) => f.records);
   writeFileSync(
     join(OUT, 'skinned.json'),
-    JSON.stringify({ skinned, parts, textures: [TROLL_TEXTURE, ...BEAST_TEXTURES] }, null, 2) +
-      '\n',
+    JSON.stringify(
+      { skinned, parts, textures: [TROLL_TEXTURE, FIRBOLG_TEXTURE, ...BEAST_TEXTURES] },
+      null,
+      2,
+    ) + '\n',
   );
   console.log(frames.flatMap((f) => f.lines).join('\n'));
 }, 2_400_000);

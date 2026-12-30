@@ -302,14 +302,16 @@ describe('the proving ground’s foes: the host', () => {
       ['dvarg', 2],
       ['alv', 2],
       ['vatte', 2],
+      ['firbolg', 1],
       ['troll', 1],
     ]);
-    expect(p.foes.entries.size).toBe(9);
+    expect(p.foes.entries.size).toBe(10);
     p.foes.put({ kind: 'rovare', people: 'vatte', count: 4 });
     expect(by()).toEqual([
       ['human', 2],
       ['dvarg', 2],
       ['alv', 2],
+      ['firbolg', 1],
       ['troll', 1],
       ['vatte', 4],
     ]);

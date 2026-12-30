@@ -6,7 +6,7 @@
  *
  * - `kinds`: one picture a kind, 1.5 m beside the människa: at rest, and roused; the rövare one
  *   a people.
- * - `peoples`: the rövare of the five peoples in a row beside the människa, twice, and their
+ * - `peoples`: the rövare of the six peoples in a row beside the människa, twice, and their
  *   bands at their numbers; `bands`: each other people's band at the människa.
  * - `many`: eight draws in a row, 10 m from the eye, of the vättar who rob, the draugar by day, the
  *   bärsärkar, the ulvhednar, the galtbärsärkar, the huskarlar, the människor who rob and, 20 m off, the trolls:
