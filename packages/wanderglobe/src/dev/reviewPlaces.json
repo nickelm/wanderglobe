@@ -2473,17 +2473,16 @@
       "name": "the guild hall's banner, Grauvuth",
       "look": "Banners on the hall's front, blue here. The game does not say yet which realm a town belongs to; until then towns of the Nordic style fly blue and all others red, and green comes with the realms.",
       "eye": {
-        "lat": 43.230528,
-        "lon": -88.952296,
+        "lat": 43.230464,
+        "lon": -88.953324,
         "height": 1.7,
-        "heading": 127.47,
-        "pitch": 2.0
+        "heading": 130.9,
+        "pitch": 9.0
       },
       "clock": {
         "day": 200,
         "hour": 10
-      },
-      "town": "guildhall door"
+      }
     },
     {
       "seed": "1983",
