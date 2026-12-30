@@ -9,7 +9,8 @@
  *        frames as PNGs), SHEET=0
  *
  * A pair's `cover` is the pixels that the tree changes over the empty plain, second form over first;
- * `luma` and `rgb` the mean of what it shows there, 0 to 255 as displayed.
+ * `luma` and `rgb` the mean over the pixels that either form changes, with the sky that shows through,
+ * 0 to 255 as displayed.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -138,7 +139,7 @@ it('compares the forms at their hand-overs', { timeout: 3_600_000 }, async () =>
         for (let k = 0; k < angles; k++) {
           const angle = (k / angles) * 2 * Math.PI + 0.4;
           const data = new Float32Array(INSTANCE_FLOATS);
-          data.set([0, 0, 0, up.x, up.y, up.z, 0, height / TREE_HEIGHT[kind], angle, 1, 20]);
+          data.set([0, 0, 0, up.x, up.y, up.z, 0, height / TREE_HEIGHT[kind], angle, 1, 12]);
           const key = `${kind}/whole`;
           const tile = inner.build({
             lists: new Map([[key, data]]),
@@ -164,7 +165,7 @@ it('compares the forms at their hand-overs', { timeout: 3_600_000 }, async () =>
               ? [await show('near'), await show('middle')]
               : [await show('middle'), await show('impostor')];
           if (k === 0) strip.push(...pair);
-          const m = pair.map((p) => measure(p, none));
+          const m = pair.map((p) => measure(p, pair, none));
           const line = [
             m[1]!.cover / m[0]!.cover,
             m[0]!.luma,
@@ -205,16 +206,18 @@ it('compares the forms at their hand-overs', { timeout: 3_600_000 }, async () =>
 const changed = (a: Uint8Array, b: Uint8Array, i: number) =>
   Math.abs(a[i]! - b[i]!) + Math.abs(a[i + 1]! - b[i + 1]!) + Math.abs(a[i + 2]! - b[i + 2]!) > 24;
 
-/** The pixels a tree changes above the ground's line, and what it shows there. */
-function measure(p: Uint8Array, none: Uint8Array) {
+/** The pixels a form changes, and the mean color over those that either of the two does. */
+function measure(p: Uint8Array, pair: readonly Uint8Array[], none: Uint8Array) {
   let cover = 0;
+  let any = 0;
   const rgb = [0, 0, 0];
   for (let i = 0; i < p.length; i += 3) {
-    if (!changed(p, none, i)) continue;
-    cover++;
+    if (changed(p, none, i)) cover++;
+    if (!pair.some((q) => changed(q, none, i))) continue;
+    any++;
     for (let c = 0; c < 3; c++) rgb[c]! += p[i + c]!;
   }
-  for (let c = 0; c < 3; c++) rgb[c]! /= Math.max(cover, 1);
+  for (let c = 0; c < 3; c++) rgb[c]! /= Math.max(any, 1);
   return { cover, rgb, luma: 0.2126 * rgb[0]! + 0.7152 * rgb[1]! + 0.0722 * rgb[2]! };
 }
 

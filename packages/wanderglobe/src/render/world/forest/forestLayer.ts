@@ -497,7 +497,9 @@ export class ForestLayer {
    */
   step(): boolean {
     if (!this.growing) return true;
-    if (!this.grown?.baker.step()) return false;
+    const baker = this.grown?.baker;
+    // Without its kernels the baker has said so, and the woods go without their impostors.
+    if (!baker || !(baker.step() || baker.failed)) return false;
     this.growing = false;
     return true;
   }

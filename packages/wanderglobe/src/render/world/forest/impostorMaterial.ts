@@ -157,6 +157,8 @@ export interface ImpostorLayer {
   crownFill: number;
   /** A grown tree (WP-2.248c), lit and turned as its mesh is (`GROWN_LOOK`); with `ImpostorDeps.grown`. */
   grown?: boolean;
+  /** The share of the snow's cover its crown takes, on the whole (all of it without). */
+  snow?: number;
 }
 
 export interface ImpostorDeps {
@@ -187,7 +189,7 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
     'vec4',
   );
   const fills = uniformArray(
-    d.layers.map((l) => new Vector4(l.crownFill, l.grown ? 1 : 0, 0, 0)),
+    d.layers.map((l) => new Vector4(l.crownFill, l.grown ? 1 : 0, l.snow ?? 1, 0)),
     'vec4',
   );
 
@@ -213,6 +215,7 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
   const vOffset = varyingProperty('vec3', 'vImpOffset');
   // 1 on a grown tree.
   const vGrown = varyingProperty('float', 'vImpGrown');
+  const vSnow = varyingProperty('float', 'vImpSnow');
   /** What a grown tree takes in place of an older one's `was`. */
   const own = (was: F, grown: (look: GrownImpostorLook) => F): F =>
     d.grown ? (mix(was, grown(d.grown), vGrown) as F) : was;
@@ -264,7 +267,10 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
         (fills.element(layer) as unknown as Node<'vec4'>).x,
       ),
     );
-    if (d.grown) vGrown.assign((fills.element(layer) as unknown as Node<'vec4'>).y);
+    if (d.grown) {
+      vGrown.assign((fills.element(layer) as unknown as Node<'vec4'>).y);
+      vSnow.assign((fills.element(layer) as unknown as Node<'vec4'>).z);
+    }
     const ap = lighting.atmosphere.aerialPerspective(rel as V3, 3, true);
     apInscatter.assign(ap.inscatter);
     apTransmittance.assign(ap.transmittance);
@@ -448,7 +454,11 @@ export function impostorMaterial(d: ImpostorDeps): MeshBasicNodeMaterial {
       .mul(crown)
       .mul(smoothstep(0.05, 0.4, dot(normal, tUp)));
     albedo = land.wet(albedo);
-    albedo = mix(albedo, land.snowColor, snow.mul(0.95)) as V3;
+    albedo = mix(
+      albedo,
+      land.snowColor,
+      d.grown ? snow.mul(vSnow).mul(0.95) : snow.mul(0.95),
+    ) as V3;
     // Lit from the sky's side as the far crowns are (D-255), with the forest's light.
     const skyward = smoothstep(250, 1200, length(C)).mul(0.8).mul(crown);
     const clustered = switched(
