@@ -31,7 +31,7 @@ import '@nickelm/wanderglobe/dev/style.css';
 import './app.css';
 import { Vector2, setConsoleFunction } from 'three/webgpu';
 import { Engine } from '@nickelm/wanderglobe';
-import { DEVICE_PROFILE, GROUND_PROFILE } from '@nickelm/wanderglobe/profiles';
+import { defineProfile, DEVICE_PROFILE, GROUND_PROFILE } from '@nickelm/wanderglobe/profiles';
 import {
   daysPerYear,
   defaultEpoch,
@@ -336,7 +336,12 @@ async function main(): Promise<void> {
   });
   // The device budget (WP-2.153): the engine's smaller profile on a phone or a tablet.
   const onDevice = deviceBudget(query.get('device'), thisDevice());
-  const profile = onDevice ? DEVICE_PROFILE : GROUND_PROFILE;
+  const budget = onDevice ? DEVICE_PROFILE : GROUND_PROFILE;
+  // `?beside=0` draws as before WP-2.175's follow-up: each material compiled where it is first drawn.
+  const profile =
+    query.get('beside') === '0'
+      ? defineProfile(budget, budget.id, { budgets: { memory: { pipelinesBeside: false } } })
+      : budget;
   if (onDevice) switches.alignWorkers ??= profile.budgets.memory.buildWorkers;
 
   const container = document.getElementById('app')!;

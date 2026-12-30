@@ -316,6 +316,7 @@ import { trailsAt } from './trailsNear';
 import { keptGround } from './keptGround';
 import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
+import { DrawingPipelines } from '../src/render/common/drawingPipelines';
 import { heightFogTestSource } from '../src/render/world/post/heightFog';
 import { AIR_LOOK, CLOUD_LIGHT } from '../src/render/world/clouds/volumetrics';
 import type { VolumetricQuality } from '../src/render/world/clouds/volumetrics';
@@ -3305,6 +3306,8 @@ it('renders preview views', { timeout }, async () => {
   if (process.env.TUNING_AIR) Object.assign(AIR_LOOK, JSON.parse(process.env.TUNING_AIR));
   // The app antialiases with four samples (`antialias: true`); the previews draw one unless asked.
   const head = await headlessRenderer(gpu.device, width, height, Number(process.env.MSAA ?? 0));
+  // BESIDE=1 compiles the drawing pipelines beside the frames, as the app does on a laptop.
+  const beside = process.env.BESIDE === '1' ? DrawingPipelines.on(head.renderer) : null;
   // The painterly study (WP-2.49): TREATMENTS=off,g1,g1d,g2,mix renders each view once per
   // treatment of the grass, as render-<seed>-<view>-<treatment>.png (the objects' treatments
   // went with the ink hull, WP-2.55b, D-381). The grass carpet is the mix by default
@@ -6406,6 +6409,15 @@ it('renders preview views', { timeout }, async () => {
           `  ${v.name} ${shot}: grass ${scene.grass.stats.clumps} clumps, ` +
             `${(scene.grass.stats.triangles / 1e6).toFixed(2)} M tris, field ${scene.grass.stats.fieldMs.toFixed(0)} ms`,
         );
+      }
+      // Whole once ten frames in a row left nothing out.
+      for (let whole = 0; beside && whole < 10;) {
+        const before = beside.skipped;
+        beside.begin();
+        scene.render(0);
+        await gpu.finish();
+        whole = beside.skipped === before ? whole + 1 : 0;
+        if (whole === 0) await new Promise((r) => setTimeout(r, 200));
       }
       const rgb = await head.readRgb();
       const unedited = process.env.EDITS === '0' ? '-unedited' : '';
