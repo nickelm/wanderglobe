@@ -3735,7 +3735,13 @@ Niklas at Othlay: "The hedges are not really working; they are not soft enough, 
 
 ### WP-2.248 and WP-2.249 Better trees
 
-Proposed in P-078 (`packages/wanderglobe/docs/proposals/P-078-trees-of-many-shapes.md`), open.
+Accepted 2026-12-30 (D-1450, P-078: `packages/wanderglobe/docs/proposals/P-078-trees-of-many-shapes.md`). A script in headless Blender grows the trees, and the engine keeps its bark, leaf paint, light, wind and seasons.
+
+**WP-2.248a, one oak.** Begun beside the forest floor. One grown oak from the script, near and middle form, drawn by the engine beside today's oak in the same light at 5, 20, 40 and 150 m, with its triangles and overdraw counted. Nothing changes in the world yet. _Done when_ Niklas likes it from pictures.
+
+**WP-2.248b, trees of many shapes.** After the forest floor and the oak's approval. Oak, birch, fir and pine in four shapes each (young, grown, broad, old), about 1,500 triangles within 40 m, today's budget to 200 m, impostors from the new shapes, mixed ages in a stand and low, wide crowns at a wood's edge. Trees stand where they stand today. _Done when_ a dense forest costs at most 1 ms more on the G14, measured before the second kind is made; the kit stays under 5 MB; the collision records take the new radii; the change from near to middle form does not show in a walk.
+
+**WP-2.249, near the eye and landmark trees.** Roots that grip the slope, broken limbs, ivy and moss on the wet side, the remaining kinds, and rare great trees at places a traveler remembers.
 
 ### WP-2.192 The path cell
 
