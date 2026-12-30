@@ -3,6 +3,90 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-3.14",
+      "date": "2026-12-30",
+      "name": "the Aqueduct of Dinog over its river",
+      "look": "Dry since the year 2193, when farmers had bored so many holes in it that nothing was left for the town. Two rows of arches, some of them fallen. Walk through under the arches: the piers stop you, the openings do not.",
+      "eye": {
+        "lat": 8.939369,
+        "lon": -59.414786,
+        "height": 17.0,
+        "heading": 105.05,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "aqueduct-dinog"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.14",
+      "date": "2026-12-30",
+      "name": "the Aqueduct of Meiga, in use",
+      "look": "Finished in 1888. Three rows of arches over a river, the tallest of the world's aqueducts. Follow it to either end: on one side the tower at the edge of Meiga, on the other the spring's house in the hill.",
+      "eye": {
+        "lat": 21.642218,
+        "lon": -70.906725,
+        "height": 24.8,
+        "heading": 218.65,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "aqueduct-meiga"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.14",
+      "date": "2026-12-30",
+      "name": "the Aqueduct of Akewodan from 3 km",
+      "look": "A ruin for nineteen centuries, on the hills straight ahead. Do you notice it, and would you walk there?",
+      "eye": {
+        "lat": -45.267508,
+        "lon": 160.565739,
+        "height": 2,
+        "heading": 320.42,
+        "pitch": 0.0
+      },
+      "clock": {
+        "day": 20,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "aqueduct-akewodan-3km"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.14",
+      "date": "2026-12-30",
+      "name": "the Aqueduct of Resolm over two roads",
+      "look": "Two wide arches let the roads through. No light should fall between the arches where they meet.",
+      "eye": {
+        "lat": 43.982044,
+        "lon": -108.076423,
+        "height": 3,
+        "heading": 345.76,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 15
+      },
+      "settled": "given",
+      "history": "nornir-14",
+      "view": "aqueduct-resolm-road"
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.258",
       "date": "2026-12-30",
       "name": "shade between houses: a street of Paelarthod",

@@ -9010,3 +9010,21 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 **Decision** (WP-3.17; it extends D-1411 and D-1419). A realm of the present grows from the largest land of its peoples. Where the other realms shut that land in, so that it could reach its share only by scattered islands, the realms are drawn again from its second, third or fourth land, and the drawing in which the worst realm does best is kept. World 20 needed it: its Celtic realm hung together by 59%, and by more than 80% from its second land. A drawing is judged by how much of a realm hangs together, by the share of its own peoples in it, and by its size. A world whose realms already meet the terms is not touched.
 
 World 25 stays short: 73.5% of its Norse realm speak a Norse language, against the 80% asked, in the best of its four drawings. That is the size of the one miss WP-3.11 was signed off with.
+
+### D-1493 · 2026-12-30 · holds · The history says why a town has an aqueduct, and the ground says where it runs
+
+**Decision** (WP-3.14, P-080). A town of 2,600 people or more with hills near it may have water brought in, more often away from a river and in the thirty years after a siege, a drought, a famine or a plague. The record names the town, whoever ordered it, the reason, the year and what ended it: age, an army, or the end of the town. It says neither where the spring is nor how long the channel runs, because the history knows the land only to a few kilometers. All its chance comes from a stream of its own, so the towns, realms and names of a world stay as they were and `HISTORY_VERSION` stays 14; `MARK_FORMAT` 5 has a kept world tell its marks again.
+
+### D-1494 · 2026-12-30 · holds · An aqueduct finds its line in the land, from the town outward
+
+**Decision** (WP-3.14). The search starts at the town's edge and climbs 2 m with every kilometer. It passes over a 200 m lattice of the land within 12 km, prefers ground that needs neither tall arches nor deep digging, keeps off water, other towns and ruins, and ends where the channel meets a hillside, 3 to 6.5 km out where it can. The line then loses the bends that save little. The search depends on the land alone, so the line is the same from whichever side the player comes. In the world view an aqueduct is one site that finds the line and names further sites, one for every 600 m of it; the engine's sites gained that and three other abilities for it (a height of their own, a cheap look at the land, ground kept free of trees), all of which know nothing of aqueducts.
+
+**Rationale.** Roman channels fell between a few decimeters and a few meters in a kilometer; two is within that range and keeps the arches near a town of a height that is seen from afar.
+
+### D-1495 · 2026-12-30 · holds · Arches in bays of 12 m, in up to three rows
+
+**Decision** (WP-3.14). Where the channel runs 5.6 m above the ground or more it stands on arches, below that on a wall, and in the ground it is a covered channel with a shaft about every 70 m. One bay is 12 m from pier to pier. Where the channel's floor is 21.5 m up it gets a second row, and at 37.5 m a third, each thicker than the one above. Over a road one arch spans two to four bays, so no pier stands on it. A wall that a road crosses is left open there. A tower stands at the town's end and a spring house at the other.
+
+### D-1496 · 2026-12-30 · holds · A dry aqueduct falls in stretches
+
+**Decision** (WP-3.14). The share of the bays that fell follows from the ruin's state, from an eighth of one that still stands to four fifths of a buried one. Bays fall 2 to 12 at a time and leave stumps, short piers and rubble. Where an army cut it, a gap of 6 to 14 bays lies near the town. Trees keep 9 m off an aqueduct in use and 4.5 m off a dry one.

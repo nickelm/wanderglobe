@@ -15,7 +15,7 @@ import type { Language, Lexicon, Name, NameId } from '../../naming/types';
 import type { PlaceKind } from '../snapshot/format';
 
 export const RECORD_FORMAT = 'nornir-history';
-export const RECORD_VERSION = 8;
+export const RECORD_VERSION = 9;
 
 export type EntityKind =
   | 'region'

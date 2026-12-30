@@ -133,6 +133,25 @@ describe('an aqueduct on its ground (WP-3.14)', () => {
     expect(longest).toBeGreaterThanOrEqual(AQUEDUCT.gap[0]);
   });
 
+  it('holds up every arch it still has', () => {
+    for (const state of ['weathered', 'overgrown', 'buried'] as const) {
+      const stones = stonesOf(one({ runs: false, state }));
+      const piers = stones.filter((s) => s.shape === 'block');
+      const arches = stones.filter((s) => s.shape === 'arch');
+      expect(arches.length).toBeGreaterThan(5);
+      for (const s of arches) {
+        const foot = s.stands!.top - s.size[2];
+        if (foot < s.stands!.ground + 2) continue; // its feet may stand in the ground
+        const under = piers.filter(
+          (p) =>
+            p.stands!.top > foot - 0.3 &&
+            Math.hypot(...p.dir.map((x, i) => x - s.dir[i]!)) * R < s.size[0] / 2 + 0.5,
+        );
+        expect(under.length, `${state} ${JSON.stringify(s)}`).toBeGreaterThanOrEqual(2);
+      }
+    }
+  });
+
   it('is refused where no hill stands high enough', () => {
     const plain: SiteLand = {
       ...ground,

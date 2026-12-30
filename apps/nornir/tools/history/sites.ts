@@ -25,12 +25,15 @@ export const marks: Mark[] = marksOf(record, snapshot);
 export const ruins = sitesOf(marks, record.seed, snapshot.source.radius);
 export const aqueducts = aqueductsIn(record, marks, snapshot);
 
-/** Its ruins, and its aqueducts (WP-3.14) once `towns` and the ruins' places are known. */
+/** Its ruins, and its aqueducts (WP-3.14) once `towns` and the ruins' places are known; `AQUEDUCTS=0` leaves them out. */
 export const sites = ruins;
 export const more = (
   towns: Parameters<typeof aqueductSites>[3],
   standing: Parameters<typeof aqueductSites>[5],
-) => aqueductSites(aqueducts, record.seed, snapshot.source.radius, towns, marks, standing);
+) =>
+  process.env.AQUEDUCTS === '0'
+    ? []
+    : aqueductSites(aqueducts, record.seed, snapshot.source.radius, towns, marks, standing);
 
 /** The small remains near a place (WP-3.12); `standing` tells where a ruin came to stand. */
 export const field = (standing: Parameters<typeof remainsOn>[4]) =>

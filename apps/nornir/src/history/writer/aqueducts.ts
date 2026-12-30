@@ -52,6 +52,8 @@ export const AQUEDUCT = {
   /** How long a pier is, and how thick the rows are from the top (m). */
   pier: 3.2,
   thick: [2.6, 3.4, 4.2],
+  /** How much longer than its bay an arch is, so no light falls through between two (m). */
+  join: 0.24,
   /** How far a pier goes into the ground (m). */
   foot: 2,
   /** Over a road one arch spans the bays whose piers would stand on it, so many at most, where it is so high (m). */
@@ -433,8 +435,15 @@ function* layStretch(
         ...bays.slice(...span).map((x, n) => x.top - under.get(k + n)!.ground),
       );
       const tall = clamp(least - A.channel - 1, A.arch, A.arch + 4 * (span[1] - span[0] - 1));
-      put(middleOf, heading, [long, A.thick[0], tall], 'arch', top - A.channel, m.ground);
-      put(middleOf, heading, [long, A.thick[0] - 0.3, A.channel], 'conduit', top, m.ground);
+      put(middleOf, heading, [long + A.join, A.thick[0], tall], 'arch', top - A.channel, m.ground);
+      put(
+        middleOf,
+        heading,
+        [long + A.join, A.thick[0] - 0.3, A.channel],
+        'conduit',
+        top,
+        m.ground,
+      );
       // Its feet are longer than half a pier: what stands under them besides.
       const more = BAY_PIER * long - A.pier / 2;
       for (const [at0, to0] of [
@@ -449,27 +458,50 @@ function* layStretch(
         block(d, heading, more, A.thick[0], top - A.channel - tall, ground.height(d));
       }
     }
+    // Where the line bends a square post fills the corner, up past the channel.
+    const bends = k > 0 && bays[k - 1].ex * b.ex + bays[k - 1].ey * b.ey < 0.9985;
+    const post = (n: number): [long: number, thick: number] =>
+      bends ? [A.thick[n] + 0.8, A.thick[n] + 0.8] : [A.pier, A.thick[n]];
     if (!p.road && (left === 'arch' || right === 'arch')) {
       const spring = joint - A.channel - A.arch;
       const rows = Math.max(k > 0 ? rowsAt(k - 1) : 0, rowsAt(k));
-      // Where both its arches fell it was left to the frost.
+      // Where both its arches fell it was left to the frost, down to the arches below that rest on it.
       const share = stood ? 1 : r.range(-0.2, 1);
-      const top = p.ground + (spring - p.ground) * share;
-      if (share > 0.1) block(foot, b.heading, A.pier, A.thick[0], top, p.ground);
-      for (let n = 1; n <= rows; n++)
-        block(foot, b.heading, A.pier, A.thick[n], Math.min(top, spring - n * A.row), p.ground);
-    }
+      const rest = rows > 0 ? spring - A.row : -Infinity;
+      const top = Math.max(p.ground + (spring - p.ground) * share, rest);
+      const whole = bends && bays[k - 1].whole && b.whole;
+      if (share > 0.1) block(foot, b.heading, ...post(0), whole ? joint + 0.2 : top, p.ground);
+      for (let n = 1; n <= rows; n++) {
+        const up = bends ? A.arch : 0;
+        block(foot, b.heading, ...post(n), Math.min(top, spring - n * A.row + up), p.ground);
+      }
+    } else if (bends && !p.road && left === 'wall' && right === 'wall' && bays[k - 1].whole && b.whole)
+      block(foot, b.heading, ...post(0), joint + 0.2, p.ground); // prettier-ignore
 
     if (built === 'under') {
       if (k % A.shaft === 0 && !m.road && (a.runs || r.chance(0.5)))
         put(middle, b.heading, [1.7, 1.7, 1.6], 'block', m.ground + 0.7, m.ground);
     } else if (built === 'arch' && !span) {
       for (let n = 1; n <= rowsAt(k); n++)
-        put(middle, b.heading, [b.long, A.thick[n], A.arch], 'arch', over - n * A.row, m.ground);
+        put(
+          middle,
+          b.heading,
+          [b.long + A.join, A.thick[n], A.arch],
+          'arch',
+          over - n * A.row,
+          m.ground,
+        );
       if (b.whole) {
-        put(middle, b.heading, [b.long, A.thick[0], A.arch], 'arch', over, m.ground);
+        put(middle, b.heading, [b.long + A.join, A.thick[0], A.arch], 'arch', over, m.ground);
         if (a.runs || r.chance(0.9 - 0.5 * A.fallen[a.state]))
-          put(middle, b.heading, [b.long, A.thick[0] - 0.3, A.channel], 'conduit', b.top, m.ground);
+          put(
+            middle,
+            b.heading,
+            [b.long + A.join, A.thick[0] - 0.3, A.channel],
+            'conduit',
+            b.top,
+            m.ground,
+          );
       } else {
         const size: [number, number, number] = [b.long, A.thick[0], A.arch];
         if (k > 0 && bays[k - 1].whole && left === 'arch')
@@ -481,8 +513,15 @@ function* layStretch(
     } else if (built === 'wall') {
       const low = Math.min(p.ground, m.ground, pier(k + 1)!.ground);
       if (b.whole) {
-        block(middle, b.heading, b.long, A.thick[0] - 0.5, over, low);
-        put(middle, b.heading, [b.long, A.thick[0] - 0.3, A.channel], 'conduit', b.top, m.ground);
+        block(middle, b.heading, b.long + A.join, A.thick[0] - 0.5, over, low);
+        put(
+          middle,
+          b.heading,
+          [b.long + A.join, A.thick[0] - 0.3, A.channel],
+          'conduit',
+          b.top,
+          m.ground,
+        );
       } else {
         const h = Math.max(0.4, (b.top - m.ground) * r.range(0.1, 0.7));
         put(middle, b.heading, [b.long, A.thick[0] - 0.7, (4 / 3) * h], 'wall', m.ground + h, m.ground); // prettier-ignore
