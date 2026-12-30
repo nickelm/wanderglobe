@@ -431,7 +431,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 ## Known Gaps
 
-- [ ] **Teal grass in a glade** (seen 2026-12-30, older than the forest floors): seed 7, cloud forest, the boulders behind the review place "a ring of old stumps". The grass's tint there, apart from WP-2.231.
+- [x] **Teal grass in a glade** (seed 7's cloud forest): the open ground of cloud forests was painted mint and that of mangroves nearly so; both are leaf greens since 2026-12-30 (`OPEN_GROUND`, `tileMesh.ts`).
 - **Clothes on a firbolg** (WP-2.243, 2026-12-30): layers show through each other more than on a human, on whom 7 cm² do in a mean pose, against 40 cm²: a cloak over shoulder plates, and a robe under a cloak in a sprint. A mending of the garments' weights at the shoulders would help every broad people.
 - **Pinned for the Shaman** (Niklas, 2026-12-30; D-1445): an endurance spell, resistances to heat, cold and matter (which need kinds of damage), and nearsight with its cure.
 - [ ] **Hamlets with no house** (seen 2026-12-30 with WP-2.237, older than it): three places by lakes grow none, Bonavylvar Arthin (72 people) and Chorkiem (51) on seed 1983, whose middle lies in the water, and Butsaitul (200) on seed 3. Next generator bump.
