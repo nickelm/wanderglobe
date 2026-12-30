@@ -8993,9 +8993,9 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 
 ### D-1489 · 2026-12-30 · holds · Armies burn villages, more where war has not been
 
-**Decision** (WP-3.13, D-1466). An army that wins a battle or walks into a district unopposed may burn a village or a small town of it, never the seat, a hall or the last of its kind there. The chance is 0.9 in country that war has not touched and falls to 0.4 where it lies waste already, since there is less left to burn. Four in five are not built again.
+**Decision** (WP-3.13, D-1466). An army that wins a battle or walks into a district unopposed may burn a village or a small town of it, never the seat, a hall or the last of its kind there. An army always does so in country that war has not touched. Where the land lies waste already the chance falls to 0.4, since there is less left to burn, and each village burned in a war makes the next less likely, since the others are warned. Seven in eight are not built again.
 
-**Rationale.** With one chance for all, the most peaceful of the 25 worlds had 14% of its ruins from war, under the sixth that P-080 asks for, and the bloodiest had 45%. The falling chance brings both ends toward the middle.
+**Rationale.** With one chance for all, the most peaceful of the 25 worlds had 14% of its ruins from war, under the sixth that P-080 asks for, and the bloodiest had 45%. A higher chance for all would have raised both. With the falling chance the most peaceful has 21% and the bloodiest still 45%.
 
 ### D-1490 · 2026-12-30 · holds · Villas belong to empires and end with them
 
@@ -9004,3 +9004,9 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 ### D-1491 · 2026-12-30 · holds · What a town's temple and guild hall were tall enough for
 
 **Decision** (WP-3.13; Niklas, 2026-12-30: "church or guild hall runs could be very tall"). The record gives the ruin of a town of 400 people a temple 10 m high, rising with the logarithm of its people to 30 m at 10,000, and one of 1,000 people a guild hall of seven tenths of that. The best masonry a town had outlasts the rest: a gable keeps nine tenths of its height for the first centuries and half of it when all else is buried. Most temples of large towns keep the corner of a tower as well.
+
+### D-1492 · 2026-12-30 · holds · A realm grows from another heartland where its largest is shut in
+
+**Decision** (WP-3.17; it extends D-1411 and D-1419). A realm of the present grows from the largest land of its peoples. Where the other realms shut that land in, so that it could reach its share only by scattered islands, the realms are drawn again from its second, third or fourth land, and the drawing in which the worst realm does best is kept. World 20 needed it: its Celtic realm hung together by 59%, and by more than 80% from its second land. A drawing is judged by how much of a realm hangs together, by the share of its own peoples in it, and by its size. A world whose realms already meet the terms is not touched.
+
+World 25 stays short: 73.5% of its Norse realm speak a Norse language, against the 80% asked, in the best of its four drawings. That is the size of the one miss WP-3.11 was signed off with.

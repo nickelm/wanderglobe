@@ -19,6 +19,7 @@ export const FACTION_TUNING = {
   most: 0.385,
   /** The least part of a realm that hangs together, a little within what is asked (0.8). */
   whole: 0.84,
+  /** What is asked, of a realm's wholeness and of the share of its own peoples in it. */
   asked: 0.8,
   /** How many of its peoples' other lands a realm may grow from, where its largest is shut in. */
   hearts: 3,
@@ -78,7 +79,7 @@ export function formFactions(sim: Sim, taught: readonly School[]): Faction[] {
   return name(sim, sides(sim, total), total, taught);
 }
 
-/** The sides, and how near each realm comes to what is asked of it: 1 where it hangs together. */
+/** The sides, and how near each realm comes to what is asked of it: 1 where it hangs together and is of its own peoples. */
 interface Sides {
   blocs: Bloc[];
   fits: Map<Base, number>;
@@ -284,7 +285,8 @@ function grow(
   neutral.sort((a, b) => b.people - a.people);
   const fits = realms.map((b): [Base, number] => {
     const holds = sizeOf(pieces(b.units)[0]) / b.people;
-    return [b.base!, Math.min(1, holds / T.asked, b.people / (T.least * total))];
+    const own = b.units.reduce((sum, u) => sum + u.of[b.base!], 0) / b.people;
+    return [b.base!, Math.min(1, holds / T.asked, own / T.asked, b.people / (T.least * total))];
   });
   return { blocs: [...realms, ...neutral], fits: new Map(fits) };
 }

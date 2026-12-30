@@ -10,7 +10,7 @@ import { apartKm } from './spots';
 import { makePerson } from './persons';
 import { draw } from './state';
 import type { LiveRealm, LiveSettlement, Sim } from './state';
-import { phrase } from './wording';
+import { choose, phrase } from './wording';
 
 export const TREASURE_TUNING = {
   /** Chance a year of one being made, and the most a world has. */
@@ -104,6 +104,9 @@ const HIDING: readonly (readonly [where: string, hint: string])[] = [
 const LOSING: readonly (readonly [where: string, hint: string])[] = [
   ['at the bottom of the ford below {at}', 'under the water that people walk through'], ['in a ditch by the road from {at}', 'beside the road and lower than the road'],
   ['under the burned beams of the temple at {at}', 'under black wood'], ['in a badger’s sett above {at}', 'in the house of a gray neighbor'], ['in a peat bog half a day from {at}', 'where nothing rots'],
+  ['in the rafters of a barn at {at}', 'where the swallows nest'], ['in the ash heap behind the smithy of {at}', 'where every fire of the town ends'],
+  ['under a stable floor at {at}, below a hundred winters of straw', 'under the feet of oxen'], ['in a fox hole under the boundary stone of {at}', 'on the line and below it'],
+  ['in the hollow of a dead elm on the common of {at}', 'in a trunk that nobody can carry'],
 ]; // prettier-ignore
 /** How the songs put it, for a thing that lies `where`. */
 export function hintOf(where: string): string {
@@ -117,6 +120,8 @@ interface Live {
   taken: { from: number; at: number; event: number; year: number } | null;
   /** The last change of lords it has lived through where it is kept. */
   lord: number;
+  /** The lines told of it so far: none is told of it twice while there is another. */
+  told: Set<string>;
 }
 const store = new WeakMap<
   Sim,
@@ -240,7 +245,12 @@ function make(sim: Sim, occasions: readonly { e: HistoryEvent }[]): void {
     licensed: kind.like.map((c) => [c, 1] as const),
   }).id;
   const t: Treasure = { id, kind: kind.kind, name, culture, maker: maker.rec.id, made: sim.year, event, places: [] }; // prettier-ignore
-  list.push({ rec: t, taken: null, lord: sim.lastOwnerEvent[sim.settlements[at].rec.region] });
+  list.push({
+    rec: t,
+    taken: null,
+    lord: sim.lastOwnerEvent[sim.settlements[at].rec.region],
+    told: new Set(),
+  });
   const line = phrase(sim, `made ${kind.kind}`, kind.made);
   tell(sim, 'treasure-made', t, at, fill(line, { it: treasureWords(t), maker: `{person/${maker.rec.id}}`, at: `{settlement/${at}}` }), [{ event: e.id, how: OCCASIONS[e.kind]![1] }], [['maker', `person/${maker.rec.id}`]]); // prettier-ignore
   put(sim, t, 'kept', at, event);
@@ -364,6 +374,31 @@ export function nearest(sim: Sim, s: LiveSettlement, most: number): number {
   return best;
 }
 
+/**
+ * What was drawn to be told of a treasure (`said`, of the list `lines`), or something else where the
+ * same has been told of it before: one of `more`, or of the list itself.
+ */
+function unheard(
+  sim: Sim,
+  l: Live,
+  said: string,
+  lines: readonly string[],
+  more: readonly string[] = [],
+): string {
+  const raw = lines.find((x) => said.startsWith(x.split('[')[0]))!;
+  if (!l.told.has(raw)) {
+    l.told.add(raw);
+    return said;
+  }
+  const left = [...lines, ...more].filter((x) => !l.told.has(x));
+  if (left.length === 0) return said;
+  // A stream of its own: what is told changes nothing else.
+  const r = sim.rng('treasure tales');
+  const line = r.pick(left);
+  l.told.add(line);
+  return choose(r, line);
+}
+
 /** It goes on in peace: given, lent, sold, stolen, or mislaid. */
 function goOn(sim: Sim, l: Live, s: LiveSettlement): void {
   const t = l.rec;
@@ -416,7 +451,12 @@ function goOn(sim: Sim, l: Live, s: LiveSettlement): void {
       'somebody had been drinking',
     ],
   ];
-  const line = phrase(sim, 'goes on', lines.map(([a, b]) => `${a}#${b}`)).split('#'); // prettier-ignore
+  const all = lines.map(([a, b]) => `${a}#${b}`);
+  const said = phrase(sim, 'goes on', all);
+  const debt = (x: string): boolean => OWED.has(x.split('#')[1]);
+  // What is told instead has to leave the same debt behind it.
+  const alike = (list: readonly string[]): string[] => list.filter((x) => debt(x) === debt(said));
+  const line = unheard(sim, l, said, alike(all), alike(ALSO)).split('#');
   const x = tell(sim, 'treasure-moved', t, to, fill(line[0], { it, from, to: `{settlement/${to}}` }), [before(t), { fact: line[1] }]); // prettier-ignore
   const was = sim.owner[s.rec.region];
   const is = sim.owner[sim.settlements[to].rec.region];
@@ -431,12 +471,34 @@ const OWED: ReadonlySet<string> = new Set([
   'nothing had been put in writing',
   'its keepers had been asked to a wedding',
   'somebody had been drinking',
+  'both had told the same story for too long',
+  'the one who should have watched it had fallen in love',
 ]);
+/** More ways to go, for one that has been through the others: what is told, and why, after `#`. */
+const ALSO: readonly string[] = [
+  '{to} took {it} from {from} as a pledge for a debt of [eleven sheep|a new roof], and would not take the sheep#nothing had been put in writing',
+  '{to} said that {it} had always been theirs, sent [twenty people|an old deed|a choir] to {from}, and came home with it#both had told the same story for too long',
+  'A novice of {from} ran away to {to} with a [glassblower|drummer] and {it}#the one who should have watched it had fallen in love',
+  '{from} gave {it} to {to} in thanks for [grain|firewood] in a bad winter#there had been nothing else left to give',
+  '{from} and {to} agreed to keep {it} for a year each; the cart has not been mended since#two families there had agreed at last',
+  'The keepers of {it} moved from {from} to {to} for the sake of [their lungs|a better kitchen], and took it along#the roof of its temple had let the rain in',
+]; // prettier-ignore
+/** Tales that can be told of any. */
+const TALES_OF_ANY: readonly string[] = [
+  '{it} was locked away at {at}, and [two|three] keys were made, and each keeper believed to have the only one',
+  'A child at {at} was found asleep with {it} in its arms, and nobody has explained the [locked door|muddy feet]',
+  'The town of {at} pays one old [man|woman] to look at {it} every evening and say that it is still there',
+  '{it} fell into the well at {at} and was fetched up by the thinnest person in town, who dined on it for years',
+  'It is bad luck at {at} to speak of {it} before noon, and [traders|children] have to be told',
+  'A learned visitor explained to {at} what {it} really was; the town thanked them and forgot it on purpose',
+  'Whoever is married at {at} touches {it} first, with the left hand, and some come from two days away for it',
+  'A lodger at {at} drew {it} from memory on a wall, and the drawing is better known by now',
+]; // prettier-ignore
 
 function story(sim: Sim, l: Live, s: LiveSettlement): void {
   const t = l.rec;
   const { tale } = KINDS.find((k) => k.kind === t.kind)!;
-  const line = phrase(sim, `tale ${t.kind}`, tale);
+  const line = unheard(sim, l, phrase(sim, `tale ${t.kind}`, tale), tale, TALES_OF_ANY);
   tell(sim, 'treasure-tale', t, s.rec.id, fill(line, { it: treasureWords(t), at: `{settlement/${s.rec.id}}` }), [before(t)]); // prettier-ignore
 }
 

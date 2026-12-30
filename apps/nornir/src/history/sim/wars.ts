@@ -43,11 +43,13 @@ export const WAR_TUNING = {
   levy: 0.05,
   /**
    * Chance that an army burns a place of a district it has won, in country that lies waste already
-   * and in country that war has not touched, where there is more to burn; and that nobody builds
+   * and in country that war has not touched, where there is more to burn; how much less each village
+   * burned makes it for the rest of the war, since the others are warned; and that nobody builds
    * there again.
    */
-  burns: [0.4, 0.9],
-  forGood: 0.8,
+  burns: [0.4, 1],
+  warned: 0.5,
+  forGood: 0.88,
   /** Longest war (years). */
   longest: 18,
 } as const;
@@ -76,6 +78,8 @@ interface LiveWar {
   hall: HallCamp | null;
   /** Fights won in it, by who led. */
   wins: Map<number, number>;
+  /** Villages burned in it. */
+  burned: number;
   over: boolean;
 }
 interface HallCamp {
@@ -745,6 +749,7 @@ function declare(sim: Sim, a: LiveRealm, b: LiveRealm, w: Wish): void {
     held: 0,
     hall: null,
     wins: new Map(),
+    burned: 0,
     over: false,
   });
 }
@@ -919,7 +924,8 @@ function march(sim: Sim, w: LiveWar): void {
   sim.fields.set(e.id, { place, from, culture: lead.rec.culture });
   sim.people[at] = Math.max(10, sim.people[at] - dead * 0.3);
   sim.people[lead.capitalRegion] = Math.max(10, sim.people[lead.capitalRegion] - dead * 0.2);
-  sim.waste[at] = Math.min(1, sim.waste[at] + 0.25);
+  const waste = sim.waste[at];
+  sim.waste[at] = Math.min(1, waste + 0.25);
   sim.strike(at, e.id, siege ? 'it had been besieged' : 'armies had fought over it', 0.4);
   us.spent += (won ? 0.09 : 0.2) + 0.3 * (dead / (sa + 1));
   them.spent += (won ? 0.2 : 0.09) + 0.3 * (dead / (sb + 1));
@@ -942,6 +948,7 @@ function march(sim: Sim, w: LiveWar): void {
       siege
         ? 'the army had lain in the country round it all that time'
         : 'the battle had been won, and the road was open',
+      waste,
     );
     take(sim, w, us, them, lead, foe, at, e);
     w.turn = r.chance(0.75) ? w.turn : w.turn === 0 ? 1 : 0;
@@ -1331,7 +1338,7 @@ function walkIn(
   w.rec.events.push(e.id);
   us.spent += 0.05;
   them.spent += 0.1;
-  harry(sim, w, lead, foe, at, e, 'nobody had stood in the way');
+  harry(sim, w, lead, foe, at, e, 'nobody had stood in the way', sim.waste[at]);
   take(sim, w, us, them, lead, foe, at, e);
   if (!w.over) judge(sim, w);
 }
@@ -1418,11 +1425,13 @@ const WHY_BURNED: readonly string[] = [
 /**
  * An army that has come through burns a village or a small town of the district, though never the last
  * of its kind there. Most are never built again: they are the black ruins of the countryside (WP-3.13).
+ * `before` is how waste the district lay when the army came.
  */
-function harry(sim: Sim, w: LiveWar, lead: LiveRealm, foe: LiveRealm, at: number, e: HistoryEvent, how: string): void {
+function harry(sim: Sim, w: LiveWar, lead: LiveRealm, foe: LiveRealm, at: number, e: HistoryEvent, how: string, before: number): void {
   const r = sim.rng('harrying');
   const [waste, whole] = WAR_TUNING.burns;
-  if (!r.chance(lerp(whole, waste, ramp(sim.waste[at], 0.15, 0.6)))) return;
+  const warned = 1 + WAR_TUNING.warned * w.burned;
+  if (!r.chance(lerp(whole, waste, ramp(before, 0.1, 0.45)) / warned)) return;
   const seat = sim.seatOf(at);
   const can = sim.standing[at].filter((id) => {
     const { site, people } = sim.settlements[id];
@@ -1430,6 +1439,7 @@ function harry(sim: Sim, w: LiveWar, lead: LiveRealm, foe: LiveRealm, at: number
     return sim.standing[at].filter((x) => sim.settlements[x].site.dwelling === site.dwelling).length > 1;
   });
   if (can.length === 0) return;
+  w.burned++;
   // The larger places have more to eat in them.
   const id = can[draw(r, can.map((x) => Math.sqrt(sim.settlements[x].people)))];
   const s = sim.settlements[id];

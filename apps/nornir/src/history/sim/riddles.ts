@@ -88,7 +88,7 @@ const CLUES: Readonly<Record<RiddleKind, readonly (readonly string[])[]>> = {
     ['When the {trade} of {at} was buried, they found [the arms of {realm} worked into the shirt|a crown no larger than a child’s head under the floor|a list of guests for a coronation that never was]', 'The grave of a {trade} at {at} has {realm} cut on the underside of the stone; those who turned it over laid it down again'],
   ],
   'empty town': [
-    ['A trader at {far} bought a [door|cradle|church chair] that a {trade} knew: it was from {gone}', 'Dogs came to {far} from the way of {gone}, well fed, and would not go back'],
+    ['A trader at {far} bought a [door|cradle|temple chair] that a {trade} knew: it was from {gone}', 'Dogs came to {far} from the way of {gone}, well fed, and would not go back'],
     ['It was noticed at {at} that [nine|a dozen|forty] people there did not say where they had been born', '{at} buried somebody who asked, last of all, whether anybody had fed the hens at {gone}'],
     ['A chest came open at {at}, and in it lay {proof}'],
   ],
