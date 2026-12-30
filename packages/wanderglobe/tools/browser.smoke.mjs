@@ -14,7 +14,8 @@
  * MODE (gpu, lavapipe; see tools/browser/launch.mjs), ALIGN (0 skips the road alignment;
  * the default on lavapipe, whose tab runs out of memory aligning), WALK (seconds, 6), TIMEOUT (minutes to
  * wait for the world, 40: a global pass on lavapipe takes a quarter of an hour), OUT
- * (tools/out/browser). A machine without a GPU wants MODE=lavapipe and a WORLD.
+ * (tools/out/browser), CONSOLE=1 (prints the page's console). A machine without a GPU wants
+ * MODE=lavapipe and a WORLD.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -41,6 +42,7 @@ page.on('pageerror', (e) => {
   pageErrors.push(e.message);
   log('page error:', e.message.slice(0, 200));
 });
+if (env.CONSOLE) page.on('console', (m) => log(m.text().slice(0, 600)));
 try {
   log(`Chromium with WebGPU from ${mode}`);
   if (env.WORLD) log(await importWorld(page, APP, env.WORLD));

@@ -21,6 +21,8 @@
  * `FLY=km` comes there in flight instead, from so far off at `SPEED` m/s (600) and 60 m up, with no cover,
  * and then stands still: what changes within `NEAR` m from then on, by its cause, and the parts of trees
  * and ground cover that were there and are not,
+ * `WGSL=dir` keeps every shader's text there and counts what is in it (`pipelineLog.ts`),
+ * `BESIDE=1` compiles as a page does (`DrawingPipelines`), the materials of every world while it opens,
  * `KERNELS=1` lists every pipeline the device was asked for, before the opening and at each place,
  * `OUT` a JSON of the counts, `PROFILE=1` the main thread's time by the engine's functions.
  */
@@ -46,6 +48,8 @@ import { Walker, WALKER_INSET, WALKER_RIG } from '../src/reference/walker';
 import { WorldMapScene } from '../src/render/map/mapScene';
 import { showWorld } from '../src/render/showWorld';
 import { TrailFollower } from '../src/render/trailFollower';
+import { DrawingPipelines } from '../src/render/common/drawingPipelines';
+import { drawAhead, firstPicture } from '../src/render/firstPicture';
 import { drawnGround } from '../src/render/world/terrain/drawnGround';
 import { WorldScene } from '../src/render/world/worldScene';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
@@ -67,6 +71,7 @@ import { testGpu } from '../tests/gpu/device';
 import { headlessRenderer } from '../tests/gpu/renderer';
 import { readKit } from './grownKit.scene';
 import { nodeWorkers } from './nodeWorkers';
+import { logBuilds, logPipelines, pipelineLines } from './pipelineLog';
 import { previewWorld } from './previewWorld';
 
 const env = process.env;
@@ -164,6 +169,7 @@ async function cached(gpu: NonNullable<Awaited<ReturnType<typeof testGpu>>>, sto
 it('walks here', async () => {
   const gpu = (await testGpu())!;
   const watch = new GpuWatch(gpu.device, { scoped: false });
+  const rows = env.WGSL ? logPipelines(gpu.device, env.WGSL) : [];
   let listed = 0;
   const pipelines = (when: string): void => {
     if (env.KERNELS !== '1') return;
@@ -178,13 +184,25 @@ it('walks here', async () => {
         ),
       ].join('\n'),
     );
+    if (env.WGSL) console.log(pipelineLines(rows.splice(0)).join('\n'));
+    if (builds.length > 0)
+      console.log(
+        `node builds (ms): ${builds
+          .splice(0)
+          .map((b) => `${b.name} ${b.ms.toFixed(0)}`)
+          .join(', ')}`,
+      );
   };
+  let builds: ReturnType<typeof logBuilds> = [];
   await nodeWorkers();
   const store = new WorldStore(new IDBFactory());
   const params = await cached(gpu, store);
   listed = watch.made.length;
   const R = params.radius;
-  const { renderer } = await headlessRenderer(gpu.device, 320, 192);
+  const { renderer } = await headlessRenderer(gpu.device, 320, 192, Number(env.SAMPLES ?? 0));
+  const beside = env.BESIDE === '1' ? DrawingPipelines.on(renderer) : null;
+  if (beside) beside.first = ['ground', 'ground depth', 'canopy shell'];
+  if (env.WGSL) builds = logBuilds(renderer);
   const grid = new CubeGrid(COARSE_RESOLUTION);
   const view = new WorldScene(renderer, { radius: R, grid, input: false });
   const map = new WorldMapScene(renderer, { radius: R, grid, input: false, weather: view.clouds });
@@ -203,6 +221,7 @@ it('walks here', async () => {
   let cover: string | null = null;
   const worldgen = new WorldgenClient();
   const switches = { alignWorkers: env.WORKERS ? Number(env.WORKERS) : null };
+  const ahead = drawAhead(view, { radius: R, forms: false });
   const opening = openWorld({
     params,
     resolution: COARSE_RESOLUTION,
@@ -233,6 +252,11 @@ it('walks here', async () => {
   view.terrain.warm(gpu, { n: DEFAULT_GLOBAL_RESOLUTION, radius, reliefScale, forms: false });
   const world = (await opening) as OpenedWorld;
   pipelines('before the opening');
+  if (beside) {
+    await firstPicture(view, map);
+    ahead.end();
+    pipelines('before the first picture');
+  }
   watch.opened();
   console.log(`opened; ${world.paths!.count - world.paths!.done} paths and tracks to lay`);
 
@@ -349,9 +373,11 @@ it('walks here', async () => {
   view.cameraMode = FLY ? 'observer' : 'chase';
   const t0 = performance.now();
   if (env.CHECKS !== '0')
-    void worldPlaces(world, () => view.quiet()).onTiles().then((r) =>
-      console.log(`${r.line}, done ${secs(performance.now() - t0)} after the opening`),
-    );
+    void worldPlaces(world, () => view.quiet())
+      .onTiles()
+      .then((r) =>
+        console.log(`${r.line}, done ${secs(performance.now() - t0)} after the opening`),
+      );
   const reports: Any[] = [];
   const field = view.obstacles as unknown as Any;
   /** The sources the obstacles round `d` wait for. */
