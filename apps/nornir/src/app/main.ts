@@ -523,6 +523,9 @@ async function main(): Promise<void> {
   // also logs what it does ([detail] lines); ?detailWork=n sets the most edit visits per
   // submission (D-564) and ?detailCull=0 walks every spline segment as before WP-2.92a.
   globe.terrain.useDetailKernel = query.get('detail') !== '0';
+  // While the kernel compiles (450.9 s on the G14 on 2026-12-30) its tiles wait under the cover
+  // and the CPU builds none of them; ?detailWait=0 has the CPU build them meanwhile, as before.
+  globe.terrain.detailWaits = query.get('detailWait') !== '0';
   if (query.has('detailWork')) globe.terrain.detailWork = Number(query.get('detailWork'));
   globe.terrain.detailCull = query.get('detailCull') !== '0';
   // D-565's ladder for the crash: ?detailWgsl=flat compiles the edits' flat walk, and

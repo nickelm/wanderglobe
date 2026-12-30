@@ -51,6 +51,8 @@ const REST = 60_000;
 /** The longest the cover waits for the ground round the player to stand still (ms). */
 const GROUND_PATIENCE = 45_000;
 const GROUND_LINE = 'Laying the ground…';
+/** The cover's line while the fine ground's kernel compiles: the wait has no limit, since it ends. */
+const COMPILING_LINE = 'Preparing the ground for this machine…';
 /** Frames the cover stays after a takeover, while its uploads and the first tiles are done. */
 const SETTLE = 3;
 
@@ -67,6 +69,8 @@ export interface TrailView {
   hurry?: boolean;
   /** Whether ground round the eye is missing. */
   readonly groundMissing?: boolean;
+  /** Whether the fine ground cannot be drawn yet: its kernel compiles. */
+  readonly groundCompiling?: boolean;
 }
 export interface TrailMap {
   /** Called on every frame of the map itself, not of the inset. */
@@ -102,6 +106,8 @@ interface Arrival {
   since: number;
   /** Frames since the takeover; −1 before it. */
   frames: number;
+  /** The cover says that the ground's kernel compiles. */
+  compiling?: boolean;
 }
 
 export class TrailFollower {
@@ -323,6 +329,17 @@ export class TrailFollower {
     const a = this.arrival!;
     if (a.frames >= 0) {
       if (++a.frames <= SETTLE) return;
+      if (a.cut && a.covered && this.view.groundCompiling && !this.grounded(at)) {
+        // No fine tile can be drawn before the kernel is there: the patience starts after it.
+        if (!a.compiling) this.o.cover?.(COMPILING_LINE);
+        a.compiling = true;
+        a.since = this.now();
+        return;
+      }
+      if (a.compiling) {
+        a.compiling = false;
+        this.o.cover?.(GROUND_LINE);
+      }
       const late = this.now() - a.since > GROUND_PATIENCE;
       if (a.cut && !this.grounded(at)) {
         if (!late) return;
