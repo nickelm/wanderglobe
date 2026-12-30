@@ -347,7 +347,8 @@ export type PlaceKind =
   | 'high seat'
   | 'sparring floor'
   | 'racks'
-  | 'practice post';
+  | 'practice post'
+  | 'kitchen';
 
 /** Something one comes to (WP-2.207): stood before at (x, y), looking at it. */
 export interface Place extends Stand {

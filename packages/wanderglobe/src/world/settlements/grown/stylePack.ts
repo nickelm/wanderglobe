@@ -175,6 +175,8 @@ export interface HouseRule {
   lowerDoor?: string;
   /** What a body finds inside; absent, nobody enters. */
   interior?: 'common room' | 'guild hall';
+  /** How deep the kitchen behind its bar or its racks is (m); absent, none (`interiorKitchen.ts`). */
+  kitchen?: number;
   /**
    * Its room is a longhouse's: boards for lime, open windows, and in place of the fireplace a
    * hearth in the middle of the floor, so many meters long (a guild hall's the least of them).

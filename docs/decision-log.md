@@ -8687,9 +8687,11 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decision** (Niklas, 2026-12-29: "The flags: blue for Midgard (equivalent), i.e. norse, green for Hibernia (Celtic), and red for Albion (English)."). The flags and banners of a settlement take the color of its realm: blue where the realm rests on Norse, green on Celtic, red on English (D-1339). It replaces the guild's red of D-1391 and D-1406 as the one color every guild hall wears; the rest of both holds. **Consequence.** The engine takes a color per settlement and knows no realm; the game says which (Rule 16). WP-2.235.
 
-### D-1432 · 2026-12-29 · open · Flags where no realm is given
+### D-1432 · 2026-12-29 · holds · Flags where no realm is given
 
 **Question** (WP-2.235, D-1431). What does a town fly whose people belong to none of the three realms? **As built.** Until the game gives a color (`CityLayer.setBanner`), the Nordic style flies blue and every other style red. On seed 1983 Snatael, Puradach and Othlay are all Nordic to the engine, so all three fly blue until the game sets green and red. A traveler would take an earthen or a raised town for an English one. **Recommendation.** Undyed linen with dark steps for the peoples of no realm, once the game says who they are; blue, green and red then always mean a realm.
+
+**Decided** 2026-12-30 (Niklas: "Agree with your recommendations. … And the flags."). As recommended.
 
 ### D-1433 · 2026-12-29 · holds · Where palms grow
 
@@ -8697,13 +8699,19 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-30 (Niklas, signing off the flags and palms: "Yes"). As built.
 
-### D-1434 · 2026-12-29 · open · A guild hall one sees from afar
+### D-1434 · 2026-12-29 · holds · A guild hall one sees from afar
 
 **Question** (Niklas in Puradach, 2026-12-29: "We may need to make guild halls more prominent with a clock tower or similar so you can see them from afar in a big town like Puradach."). **Today.** The hall is the longest house by the square, two stories high, and in a large town the roofs before it hide it. **Recommendation.** From 4,000 people on, the hall gets a tower at one end, about twice as high as its roof, with a bell and the realm's banner, in each kit's own way: timber on stone in the north, a stepped mud tower, a tall open lookout on posts. A bell and no clock, since the world is pre-industrial and a bell can be heard as well.
 
-### D-1435 · 2026-12-29 · open · A kitchen behind the bar
+**Decided** 2026-12-30 (Niklas: "Agree with your recommendations. … And the bell tower."). As recommended (WP-2.251).
+
+### D-1435 · 2026-12-29 · holds · A kitchen behind the bar
 
 **Question** (Niklas, 2026-12-29: "Behind the bar in a guild hall should likely be an opening into the kitchen where we can put a chef/cook. And let the player walk in there too."). **Today.** An inn and a guild hall of the north are one room with an upper floor; the bar stands against a closed wall. **Recommendation.** A doorway beside the bar into a room of about 4 by 5 m with a cooking hearth, a table, shelves and a back door, in the guild hall and the inn alike, with a place for the cook as plain data.
+
+**Decided** 2026-12-30 (Niklas: "Yes about smithy and kitchen."). As recommended.
+
+**As built** (WP-2.252; `interiorKitchen.ts`). The last 3.6 m of the house behind the bar, 9 m wide, are parted off by a wall with an open way 2 m wide, so that a troll walks through too. In it stand a cooking hearth, a table, shelves, stores and the cook's place (`kitchen` in the game's places). A guild hall has no bar: its kitchen lies behind the racks, under the gallery. The northern houses keep their size and lose a little of the room; a longhouse's guild hall is 2.4 m longer than before. The back door is drawn inside and out, with steps to the yard, and stays shut: to open it, the yard behind it would have to be kept free and joined to the walk net. Where the ground lies more than a meter below the floor, or the wall has no room, there is none. Earthen and raised-timber inns and halls have no rooms yet, and so no kitchens.
 
 ### D-1436 · 2026-12-29 · open · Streets on uneven and steep ground
 
@@ -8711,7 +8719,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Since WP-2.230** (built 2026-12-30). A town's main street is the laid road, so it is as straight as the road is: 1,009 houses of 71 towns on seed 1983 stood on that road's paving, now none, but a street that wound between the houses by up to 3.4 m no longer does. **Recommendation.** Keep the road's line now; let the roads themselves bend a little inside towns at the next generator bump, since that moves the laid roads.
 
-**Decided in part** 2026-12-30 (Niklas: "Yes, I suppose (winding was good, but you likely have a reason)"). The street keeps the road's line; the winding comes back by bending the road itself (WP-2.255, at the next generator bump). The question of uneven and steep ground stays open.
+**Decided in part** 2026-12-30 (Niklas: "Yes, I suppose (winding was good, but you likely have a reason)"). The street keeps the road's line; the winding comes back by bending the road itself (WP-2.255, at the next generator bump). The question of uneven and steep ground stays open; pictures of the steepest towns come first (Niklas, 2026-12-30: "Agree with your recommendations.").
 
 ### D-1437 · 2026-12-29 · holds · Longhouses for the Norse
 

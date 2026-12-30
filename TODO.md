@@ -267,7 +267,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
 - [ ] **P-074, the game's interface**: accepted 2026-12-30 (D-1448). Niklas gives the details later; the bars come first (WP-2.244), then the binds.
-- [ ] **D-1432, D-1434 to D-1436** flags of towns without a realm (recommended: undyed linen), a bell tower on large towns' guild halls, a kitchen behind the bar, streets on uneven ground (pictures first).
+- [ ] **D-1436** streets on uneven and steep ground: pictures of the steepest towns come first (WP-2.253).
 - [ ] **P-077** temples with healers: five questions (which settlements, the open roof as the common sign, signs by faith, which services first, whether a death takes constitution). Recommended: temples from 1,000 people, the shrine in villages, the cure and the bind point first, and no loss of constitution yet.
 - [x] **D-1442** foes against a group in full gear: a Berserker alone now beats three bärsärkar of its level. Decided 2026-12-30: as recommended.
 - [x] **D-1445** where our Shaman departs from the original's: no endurance spell and no resistances, one cure for disease and poison, a renewal in smaller steps in a fight. Decided 2026-12-30: as recommended.
@@ -426,14 +426,14 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.238, WP-2.239: `ccr-53dac411-bt2g4y`, temples (P-077) and what follows from it, 2026-12-29.
 - D-1451 to D-1456: `claude/vigilant-bohr-26kl2c`, rolling fields, the camera and the houses, hedges, trees (P-078), 2026-12-29.
 - D-1493 to D-1496: `claude/quirky-noether-jmjqxs`, aqueducts (WP-3.14, P-080), 2026-12-30.
-- WP-2.256, WP-2.257, D-1470 to D-1474: `ccr-53dac411-bt2g4y`, spares for what follows the longhouse villages, 2026-12-30.
+- WP-2.257, D-1470 to D-1474: `ccr-53dac411-bt2g4y`, spares for what follows the longhouse villages, 2026-12-30.
 - WP-2.259, WP-2.260, D-1483 to D-1486: `claude/dazzling-bohr-upjos0`, keys a player gives to things, frames that move and a layout as text (P-074), 2026-12-30.
 
 ## Known Gaps
 
 - **Clothes on a firbolg** (WP-2.243, 2026-12-30): layers show through each other more than on a human, on whom 7 cm² do in a mean pose, against 40 cm²: a cloak over shoulder plates, and a robe under a cloak in a sprint. A mending of the garments' weights at the shoulders would help every broad people.
 - **Pinned for the Shaman** (Niklas, 2026-12-30; D-1445): an endurance spell, resistances to heat, cold and matter (which need kinds of damage), and nearsight with its cure.
-- [ ] **Hamlets with no house** (seen 2026-12-30 with WP-2.237, older than it): three places by lakes grow none, Bonavylvar Arthin (72 people) and Chorkiem (51) on seed 1983, whose middle lies in the water, and Butsaitul (200) on seed 3. Next generator bump.
+- [ ] **Hamlets with no house** (seen 2026-12-30 with WP-2.237, older than it): three places by lakes grow none, Bonavylvar Arthin (72 people) and Chorkiem (51) on seed 1983, whose middle lies in the water, and Butsaitul (200) on seed 3. The same on slopes too steep for a house (WP-2.256): on seed 3 the starting village Zhingong (152) has three houses and Des Thofeworth (126) none. Next generator bump.
 - [ ] **A pale line on a lake** (seen 2026-12-30 off Olf Ael, 56.1914, 169.9280, seed 1983 history 12, older than its harbor): without the water's surface, as on a phone, a thin straight line lies on the lake along the edge of a level-12 terrain tile, some 15 m off the shore. The surface hides it.
 - [ ] **Back-yard sheds shut in by hedges** (WP-2.250, 2026-12-30), in towns of the northern kit and of the longhouses alike, about one door in a thousand: a body does not reach the shed. Seed 1983, history 12, grown in the longhouses: Tromoorlon (settlement 20) at -246, 132 m from its middle and Kneradond (46) at 291, 131.
 - [ ] **WP-2.210 on the G14** (signed off 2026-12-28; on by default since 2026-12-29, D-1438): `?seed=3`, the frame time in Kel's market and lanes, with and without `&earthen=0`. A package then fills a city's open ground (D-1357).
@@ -632,7 +632,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-2.258** occlusion near the eye (P-081, D-1467): signed off 2026-12-30. Unmeasured: its time on the G14, and shimmer in grass and leaves.
 - [x] **The Norse longhouses** (`GivenCulture.pack`, D-1468, D-1469): the history names the pack; `HISTORY_VERSION` 13, 2026-12-30.
 - [ ] **P-082** the explorer's path (D-1475 to D-1477): **WP-3.17** a richer history, with WP-3.13; **WP-3.15** facts and finds and **WP-3.16** the timeline and scholarship after levels 1 to 50.
-- [ ] Every starting village should have a smithy (Niklas, 2026-12-29). The settlement generator places buildings, so this is for the settlements' track.
+- [x] Every starting village should have a smithy (Niklas, 2026-12-29): all 30 of seeds 1983 and 3 have one (WP-2.256, looked at 2026-12-30).
 - [ ] A road in a cut meets a small stream with no bridge or ford: the stream's protected strip keeps its natural height and stands across the road as a bank 2.6 m high (seed 1983 with its history, 43.579574, −159.544081, between Kespre and Shrumunk; found by `roadWalk.preview.ts`). For the world track.
 - [ ] The headless ground (`tileGround`, read by workers and tools) differs from the drawn ground by 4 to 15 cm at 4 of 4,005 points on a steep slope of seed 1983 (tiles 3/12/1426/367 and 1427/367, −51.690, −162.102), against the centimeter of D-079; the renderer's own source agrees there. Found on lavapipe when the _walk_ path moved (WP-3.6). `worldQuery.test.ts` keeps the old route. For the world track.
 - [ ] **P-071** languages you know: the hero knows a language, in three steps (D-1420). Open: the English names of beings.

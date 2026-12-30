@@ -19,6 +19,7 @@ import { composeWalls, composeWindows, slotOf, standing, type MainDoor } from '.
 import { massesOf, rectOf, shapeOf, type Shape } from './grammarMasses';
 import { UNDER } from './grammarRaised';
 import { COURT_LINE, type Court } from './grammarCourts';
+import { backDoor } from './interiorKitchen';
 import { composeInterior } from './interior';
 import type { KitManifest } from './kitManifest';
 import type { StylePack } from './stylePack';
@@ -84,6 +85,7 @@ export function composeHouse(
 function build(d: Draft): { features: Features; door: MainDoor | null } {
   const roofs = planRoofs(d);
   const walls = composeWalls(d, roofs.hipClips);
+  backDoor(d, walls);
   const features = composeFeatures(d, walls, roofs);
   hallBanners(d, walls);
   composeWindows(d, walls);

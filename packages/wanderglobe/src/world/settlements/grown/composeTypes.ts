@@ -189,7 +189,9 @@ export interface InteriorSpot {
     | 'sparring floor'
     | 'racks'
     | 'practice post'
-    | 'notice board';
+    | 'notice board'
+    /** In the kitchen, between the table and the fire: the cook's place. */
+    | 'cook';
   at: V3;
   facing: V3;
 }

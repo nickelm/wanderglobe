@@ -345,7 +345,8 @@
       "lowerDoor": "undercroft-door-bay",
       "dormer": "dormer-eyebrow",
       "upperWindow": "window-shuttered",
-      "interior": "common room"
+      "interior": "common room",
+      "kitchen": 3.6
     },
     "smithy": {
       "length": [10.2, 11.4],
@@ -536,7 +537,8 @@
       ],
       "lowerDoor": "undercroft-door-bay",
       "upperWindow": "window-shuttered",
-      "interior": "guild hall"
+      "interior": "guild hall",
+      "kitchen": 3.6
     },
     "storehouse": {
       "length": [8.4, 14.4],
