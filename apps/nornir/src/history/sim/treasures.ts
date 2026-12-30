@@ -20,6 +20,8 @@ export const TREASURE_TUNING = {
   goes: 0.0021,
   tale: 0.0016,
   found: 0.0008,
+  /** Chance that whoever takes its town in war sends for it. */
+  conquered: 0.55,
   /** Years a realm goes on wanting what was carried off. */
   wanted: 160,
 } as const;
@@ -113,9 +115,16 @@ interface Live {
   rec: Treasure;
   /** It was taken from this realm, by an event that a war may name. */
   taken: { from: number; at: number; event: number; year: number } | null;
+  /** The last change of lords it has lived through where it is kept. */
+  lord: number;
 }
-const store = new WeakMap<Sim, { list: Live[]; seen: number; occasions: { e: HistoryEvent; at: number }[] }>();
-const of = (sim: Sim): { list: Live[]; seen: number; occasions: { e: HistoryEvent; at: number }[] } => {
+const store = new WeakMap<
+  Sim,
+  { list: Live[]; seen: number; occasions: { e: HistoryEvent; at: number }[] }
+>();
+const of = (
+  sim: Sim,
+): { list: Live[]; seen: number; occasions: { e: HistoryEvent; at: number }[] } => {
   let x = store.get(sim);
   if (!x) store.set(sim, (x = { list: [], seen: 0, occasions: [] }));
   return x;
@@ -145,7 +154,14 @@ function tell(
   return e;
 }
 
-function put(sim: Sim, t: Treasure, state: Place['state'], at: number, event: number, where?: string): void {
+function put(
+  sim: Sim,
+  t: Treasure,
+  state: Place['state'],
+  at: number,
+  event: number,
+  where?: string,
+): void {
   const { region } = sim.settlements[at].rec;
   t.places.push({ year: sim.year, event, state, settlement: at, region, realm: sim.owner[region], ...(where ? { where } : {}) }); // prettier-ignore
 }
@@ -183,8 +199,12 @@ export function passTreasures(sim: Sim): void {
     const p = now(l.rec);
     if (p.state === 'kept') {
       const s = sim.settlements[p.settlement];
+      const lord = sim.lastOwnerEvent[p.region];
       if (s.state === 'ruined') leftBehind(sim, l, s);
-      else if (r.chance(T.goes)) goOn(sim, l, s);
+      else if (lord !== l.lord) {
+        l.lord = lord;
+        if (lord > p.event && r.chance(T.conquered)) plunder(sim, l, sim.events[lord]);
+      } else if (r.chance(T.goes)) goOn(sim, l, s);
       else if (r.chance(T.tale)) story(sim, l, s);
     } else if (p.state !== 'gone' && sim.year - p.year > 25 && r.chance(T.found)) find(sim, l.rec);
   }
@@ -199,7 +219,9 @@ function make(sim: Sim, occasions: readonly { e: HistoryEvent }[]): void {
   if (k < 0) return;
   const { e } = occasions[k];
   // Where the realm that had cause sits, or the town it happened at.
-  const ref = e.who.find((w) => w.role === 'victor' || w.role === 'realm' || w.role === 'party')?.ref;
+  const ref = e.who.find(
+    (w) => w.role === 'victor' || w.role === 'realm' || w.role === 'party',
+  )?.ref;
   const live = ref?.startsWith('realm/') ? sim.realms[Number(ref.slice(6))] : null;
   const at = live && live.rec.died < 0 ? live.capital : sim.seatOf(e.region);
   if (at < 0 || sim.settlements[at].state === 'ruined' || sim.culture[sim.settlements[at].rec.region] < 0) return; // prettier-ignore
@@ -218,7 +240,7 @@ function make(sim: Sim, occasions: readonly { e: HistoryEvent }[]): void {
     licensed: kind.like.map((c) => [c, 1] as const),
   }).id;
   const t: Treasure = { id, kind: kind.kind, name, culture, maker: maker.rec.id, made: sim.year, event, places: [] }; // prettier-ignore
-  list.push({ rec: t, taken: null });
+  list.push({ rec: t, taken: null, lord: sim.lastOwnerEvent[sim.settlements[at].rec.region] });
   const line = phrase(sim, `made ${kind.kind}`, kind.made);
   tell(sim, 'treasure-made', t, at, fill(line, { it: treasureWords(t), maker: `{person/${maker.rec.id}}`, at: `{settlement/${at}}` }), [{ event: e.id, how: OCCASIONS[e.kind]![1] }], [['maker', `person/${maker.rec.id}`]]); // prettier-ignore
   put(sim, t, 'kept', at, event);
@@ -232,11 +254,11 @@ function plunder(sim: Sim, l: Live, e: HistoryEvent): void {
   const live = attacker ? sim.realms[Number(attacker.slice(6))] : null;
   const s = sim.settlements[now(t).settlement];
   // A siege that failed takes nothing.
-  if (!live || (e.kind === 'siege' && !e.effects.some((x) => x.text === 'districts' || x.what === 'gained'))) return; // prettier-ignore
+  if (!live || (e.kind !== 'settlement-sacked' && !e.effects.some((x) => x.what === 'gained'))) return; // prettier-ignore
   const r = sim.rng('treasures');
   const it = treasureWords(t);
   const from = `{settlement/${s.rec.id}}`;
-  const because: Cause[] = [{ event: e.id, how: e.kind === 'siege' ? `${from} had been taken` : `${from} had been sacked` }, before(t)]; // prettier-ignore
+  const because: Cause[] = [{ event: e.id, how: e.kind === 'settlement-sacked' ? `${from} had been sacked` : `${from} had been taken` }, before(t)]; // prettier-ignore
   const u = r.nextFloat();
   const to = live.capital;
   if (u < 0.5 && live.rec.died < 0 && sim.settlements[to].state !== 'ruined' && to !== s.rec.id) {
@@ -265,11 +287,31 @@ function plunder(sim: Sim, l: Live, e: HistoryEvent): void {
   put(sim, t, 'gone', s.rec.id, x.id);
 }
 
-function hide(sim: Sim, l: Live, s: LiveSettlement, because: readonly Cause[], lines: readonly string[]): void {
+function hide(
+  sim: Sim,
+  l: Live,
+  s: LiveSettlement,
+  because: readonly Cause[],
+  lines: readonly string[],
+): void {
   const t = l.rec;
   const from = `{settlement/${s.rec.id}}`;
   const x = tell(sim, 'treasure-lost', t, s.rec.id, fill(phrase(sim, `hid ${lines[0].slice(0, 20)}`, lines), { it: treasureWords(t), from }), because); // prettier-ignore
-  put(sim, t, 'hidden', s.rec.id, x.id, fill(phrase(sim, 'hiding', HIDING.map(([w]) => w)), { at: from }));
+  put(
+    sim,
+    t,
+    'hidden',
+    s.rec.id,
+    x.id,
+    fill(
+      phrase(
+        sim,
+        'hiding',
+        HIDING.map(([w]) => w),
+      ),
+      { at: from },
+    ),
+  );
   l.taken = null;
 }
 
@@ -334,21 +376,62 @@ function goOn(sim: Sim, l: Live, s: LiveSettlement): void {
       '{it} was sent from {from} to be mended, and neither it nor the one who carried it was seen again', 'It was noticed at {from} that {it} had gone, though nobody could say [in which year|who had seen it last]',
       '{it} was carried round the fields of {from} for rain; it rained, and in the mud they lost it',
     ]), { it, from }), [before(t)]); // prettier-ignore
-    put(sim, t, 'lost', s.rec.id, x.id, fill(phrase(sim, 'losing', LOSING.map(([w]) => w)), { at: from }));
+    put(
+      sim,
+      t,
+      'lost',
+      s.rec.id,
+      x.id,
+      fill(
+        phrase(
+          sim,
+          'losing',
+          LOSING.map(([w]) => w),
+        ),
+        { at: from },
+      ),
+    );
     l.taken = null;
     return;
   }
   const lines = [
-    ['{from} lent {it} to {to} for a feast, and {to} [has it still|never found the day to bring it back]', 'nothing had been put in writing'],
-    ['A thief from {to} took {it} from {from} [through the roof|dressed as a bride|in a barrel of herring]', 'its keepers had been asked to a wedding'],
-    ['{from} sold {it} to {to} and told its own people that it was being [cleaned|counted]', 'the roof of its temple had to be paid for'],
-    ['{it} went from {from} to {to} with a bride, who [had asked for nothing else|gave it to the first beggar she met, who sold it back to the town]', 'two families there had agreed at last'],
-    ['{to} won {it} from {from} at [dice|a horse race|a contest of riddles], and there are still people who call it cheating', 'somebody had been drinking'],
+    [
+      '{from} lent {it} to {to} for a feast, and {to} [has it still|never found the day to bring it back]',
+      'nothing had been put in writing',
+    ],
+    [
+      'A thief from {to} took {it} from {from} [through the roof|dressed as a bride|in a barrel of herring]',
+      'its keepers had been asked to a wedding',
+    ],
+    [
+      '{from} sold {it} to {to} and told its own people that it was being [cleaned|counted]',
+      'the roof of its temple had to be paid for',
+    ],
+    [
+      '{it} went from {from} to {to} with a bride, who [had asked for nothing else|gave it to the first beggar she met, who sold it back to the town]',
+      'two families there had agreed at last',
+    ],
+    [
+      '{to} won {it} from {from} at [dice|a horse race|a contest of riddles], and there are still people who call it cheating',
+      'somebody had been drinking',
+    ],
   ];
   const line = phrase(sim, 'goes on', lines.map(([a, b]) => `${a}#${b}`)).split('#'); // prettier-ignore
   const x = tell(sim, 'treasure-moved', t, to, fill(line[0], { it, from, to: `{settlement/${to}}` }), [before(t), { fact: line[1] }]); // prettier-ignore
+  const was = sim.owner[s.rec.region];
+  const is = sim.owner[sim.settlements[to].rec.region];
   put(sim, t, 'kept', to, x.id);
+  // A sale and a bride's gift are given away; a loan, a theft and a lost bet are owed.
+  const owed = OWED.has(line[1]) && was >= 0 && is >= 0 && was !== is;
+  l.taken = owed ? { from: was, at: s.rec.id, event: x.id, year: sim.year } : null;
+  if (owed) sim.relation(was, is).opinion -= 0.1;
 }
+/** Why it went, where its first keepers would have it back. */
+const OWED: ReadonlySet<string> = new Set([
+  'nothing had been put in writing',
+  'its keepers had been asked to a wedding',
+  'somebody had been drinking',
+]);
 
 function story(sim: Sim, l: Live, s: LiveSettlement): void {
   const t = l.rec;
@@ -381,10 +464,11 @@ function comeHome(sim: Sim, list: readonly Live[], e: HistoryEvent): void {
     if (l.taken?.from !== id || p.state !== 'kept' || live.rec.died >= 0 || p.settlement === live.capital) continue; // prettier-ignore
     if (!e.who.some((w) => w.role === 'party' && w.ref === `realm/${sim.owner[p.region]}`) && sim.owner[p.region] !== id) continue; // prettier-ignore
     const old = sim.settlements[l.taken.at];
-    const to = old.state !== 'ruined' && sim.owner[old.rec.region] === id ? l.taken.at : live.capital;
+    const to =
+      old.state !== 'ruined' && sim.owner[old.rec.region] === id ? l.taken.at : live.capital;
     const x = tell(sim, 'treasure-moved', l.rec, to, fill(phrase(sim, 'home', [
       '{it} came home to {to}, [and the town stood in the rain to see it|with a dent in it|and was smaller than people had said]', '{realm} had {it} brought back to {to}, [and three people claimed to have saved it|and would not say what it had cost]',
-    ]), { it: treasureWords(l.rec), to: `{settlement/${to}}`, realm: `{realm/${id}}` }), [{ event: e.id, how: 'it was in the terms of the peace' }, { event: l.taken.event, how: 'it had been carried off' }], [['realm', `realm/${id}`]]); // prettier-ignore
+    ]), { it: treasureWords(l.rec), to: `{settlement/${to}}`, realm: `{realm/${id}}` }), [{ event: e.id, how: 'it was in the terms of the peace' }, { event: l.taken.event, how: 'it had never been given back' }], [['realm', `realm/${id}`]]); // prettier-ignore
     put(sim, l.rec, 'kept', to, x.id);
     l.taken = null;
   }

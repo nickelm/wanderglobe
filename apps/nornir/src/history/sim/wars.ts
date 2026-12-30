@@ -238,7 +238,7 @@ function wish(sim: Sim, a: LiveRealm, b: LiveRealm, rel: Relation): Wish | null 
   for (const { because, what } of stolenBy(sim, a, b))
     wishes.push({
       kind: 'wealth',
-      want: 0.7,
+      want: 0.95,
       good: what.split(' {')[0],
       goal: b.capitalRegion,
       because: [because],
@@ -468,7 +468,8 @@ export function beginWars(sim: Sim): void {
       continue;
     }
     const mood = 0.7 + 0.6 * sim.cultures[a.rec.culture].rec.traits.martial;
-    const chance = WAR_TUNING.chance * sim.temper.strife * (conquering(sim, a) ? 7 : 1) * mood * TICK;
+    const chance =
+      WAR_TUNING.chance * sim.temper.strife * (conquering(sim, a) ? 7 : 1) * mood * TICK;
     // Most years nothing it could want would be reason enough, and nobody need ask what it wants.
     const roll = r.nextFloat();
     if (roll >= chance * MOST_WANTED) continue;
@@ -557,7 +558,10 @@ function nameWar(sim: Sim, id: number, w: Wish, a: LiveRealm, b: LiveRealm, even
   const pick = ((): [string, NamePart] => {
     switch (w.kind) {
       case 'wealth':
-        return [`the ${w.over === 'vein' ? 'Vein' : goods[w.good ?? 'ore'] ?? capital(w.good!.replace('the ', ''))} War of {0}`, place];
+        return [
+          `the ${w.over === 'vein' ? 'Vein' : (goods[w.good ?? 'ore'] ?? capital(w.good!.replace('the ', '')))} War of {0}`,
+          place,
+        ];
       case 'succession':
         return ['the War of the Throne of {0}', { name: b.country }];
       case 'holy':
@@ -883,8 +887,8 @@ function march(sim: Sim, w: LiveWar): void {
       ? `{person/${ca}} of ${A} took {settlement/${seat}} from ${B} after ${r.pick(['a month', 'three months', 'a winter', 'half a year'])}${slain ? `, and {person/${cb}}, who had held it, was slain` : ''}`
       : `{person/${cb}} held {settlement/${seat}} for ${B}${slain ? `; {person/${ca}} was slain ${BEFORE[sim.settlements[seat].site.dwelling]}, and ${camp}` : `, and ${camp}`}`
     : won
-      ? `${said}, {person/${ca}} of ${A} beat {person/${cb}} of ${B}${tail}`
-      : `${said}, {person/${cb}} of ${B} threw back {person/${ca}} of ${A}${tail}`;
+      ? `${said}, ${fought(sim, `{person/${ca}} of ${A}`, `{person/${cb}} of ${B}`, slain ? WON.slice(0, 1) : WON)}${tail}`
+      : `${said}, ${fought(sim, `{person/${cb}} of ${B}`, `{person/${ca}} of ${A}`, slain ? HELD_OFF.slice(0, 1) : HELD_OFF)}${tail}`;
   const e = sim.emit(kind, at, text, {
     who: [
       ['attacker', `realm/${lead.id}`],
@@ -924,7 +928,17 @@ function march(sim: Sim, w: LiveWar): void {
   if (won) {
     if (barred) breach(sim, barred, lead, e);
     if (siege) sack(sim, w, lead, foe, seat, e);
-    harry(sim, w, lead, foe, at, e, siege ? 'the army had lain in the country round it all that time' : 'the battle had been won, and the road was open');
+    harry(
+      sim,
+      w,
+      lead,
+      foe,
+      at,
+      e,
+      siege
+        ? 'the army had lain in the country round it all that time'
+        : 'the battle had been won, and the road was open',
+    );
     take(sim, w, us, them, lead, foe, at, e);
     w.turn = r.chance(0.75) ? w.turn : w.turn === 0 ? 1 : 0;
   } else w.turn = w.turn === 0 ? 1 : 0;
@@ -1365,6 +1379,18 @@ function takeFrom(sim: Sim, s: LiveSettlement, share: number): number {
     sim.minorityShare[region] = clamp01((sim.wayIn(region) === 'hall' ? all - within : within - lost) / (all - lost)); // prettier-ignore
   return lost;
 }
+
+/** How a battle went, for `{a}`, who had the better of `{b}`: for one who had come, and one who had waited. */
+const WON: readonly string[] = [
+  '{a} beat {b}', '{a} beat {b}', '{a} broke the line of {b} [before noon|in the rain|at the third try]', '{a} came out of the fog behind {b} and won the day',
+  '{a} caught {b} [at breakfast|crossing a stream|with the sun in the eyes] and won', '{a} drove {b} from the field [by evening|and slept in the tents]', '{a} feigned a flight and beat {b}, who had followed',
+]; // prettier-ignore
+const HELD_OFF: readonly string[] = [
+  '{a} threw back {b}', '{a} threw back {b}', '{a} held the ridge all day, and {b} went home [in the dark|with fewer]', '{a} let {b} come up the hill three times, and down it three times',
+  '{a} dug in behind stakes and stopped {b}', '{a} had the better ground and kept it against {b}', '{a} opened the sluices on {b} and stood dry to watch',
+]; // prettier-ignore
+const fought = (sim: Sim, a: string, b: string, how: readonly string[]): string =>
+  phrase(sim, how[0], how).replace('{a}', a).replace('{b}', b);
 
 /** How an army on the march leaves a small place, by how its people live. */
 const HARRIED: Readonly<Record<Exclude<Dwelling, 'hall'>, readonly string[]>> = {

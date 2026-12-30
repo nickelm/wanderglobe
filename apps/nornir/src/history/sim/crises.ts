@@ -13,6 +13,7 @@ import { succeed } from './realms';
 import { losses, lostWords } from './shards';
 import type { Sim } from './state';
 import { draw } from './state';
+import { phrase } from './wording';
 
 export const CRISIS_TUNING = {
   /** Chances a year over the whole world. */
@@ -253,6 +254,12 @@ function drought(sim: Sim): void {
   });
 }
 
+const FAMINE: readonly string[] = [
+  'There was hunger in {realm}, worst in {land}', 'The harvest failed in {realm}, and in {land} there was [no spring sowing|not a dog left]', 'Bread was [weighed like silver|baked with bark] in {realm}, and {land} had none',
+  'The granaries of {realm} were opened and were found empty, and {land} fared worst', 'People walked out of {land} looking for food, and met others of {realm} coming the other way',
+  'In {realm} they ate the [seed corn|horses|thatch] that year, in {land} first',
+]; // prettier-ignore
+
 /** Every few years: this year's harvest, and hunger where it does not feed the people. */
 export function harvests(sim: Sim): void {
   const s = state(sim);
@@ -281,7 +288,7 @@ export function harvests(sim: Sim): void {
       const e = sim.emit(
         'famine',
         worst,
-        `There was hunger in {realm/${live.id}}, worst in ${sim.place(worst)}; ${lostWords(lost)} died`,
+        `${phrase(sim, 'famine', FAMINE).replace('{realm}', `{realm/${live.id}}`).replace('{land}', sim.place(worst))}; ${lostWords(lost)} died`, // prettier-ignore
         {
           who: [['sufferer', `realm/${live.id}`]],
           because: [

@@ -34,7 +34,7 @@ import { inForce } from './realms';
 import { draw, TICK } from './state';
 import type { Blow, LiveCulture, LiveSettlement, Sim } from './state';
 import { customsOf } from './customs';
-import { againWords, crowdedWords, foundingWords, goneWords, leftWords } from './wording';
+import { againWords, crowdedWords, foundingWords, goneWords, leftWords, phrase } from './wording';
 import { beginEnd, newLife } from './towns';
 import type { Doom } from './towns';
 import { DWELLS, outside, roomsOf, UNDER_TUNING } from './under';
@@ -1724,15 +1724,16 @@ function markSize(sim: Sim, id: number): void {
   const thriving = s.state === 'thriving';
   const { length } = sim.blows[region];
   const struck = length > 0 && sim.year - sim.blows[region][length - 1].year <= PEOPLE_TUNING.told;
-  const hits: Blow[] = thriving && struck
-    ? sim
-        .blowsOn(region, s.site.dwelling)
-        .filter(
-          (b) =>
-            (b.year > s.best.year || b.event >= s.best.events) &&
-            sim.year - b.year <= PEOPLE_TUNING.told,
-        )
-    : [];
+  const hits: Blow[] =
+    thriving && struck
+      ? sim
+          .blowsOn(region, s.site.dwelling)
+          .filter(
+            (b) =>
+              (b.year > s.best.year || b.event >= s.best.events) &&
+              sim.year - b.year <= PEOPLE_TUNING.told,
+          )
+      : [];
   if (thriving && hits.length === 0) {
     s.best.people = s.people;
     s.best.year = sim.year;
@@ -1749,7 +1750,7 @@ function markSize(sim: Sim, id: number): void {
     const e = sim.emit(
       'settlement-declines',
       region,
-      `{settlement/${id}} had lost more than two in five of its people, and ${EMPTY[s.site.dwelling]}`,
+      `${phrase(sim, 'declines', ['{at} had lost more than two in five of its people', 'Not three in five of its people were left at {at}', '{at} had [grown quiet|shrunk inside its own walls|become too large for itself]']).replace('{at}', `{settlement/${id}}`)}, and ${phrase(sim, `empty ${s.site.dwelling}`, EMPTY[s.site.dwelling])}`, // prettier-ignore
       {
         who: [['place', `settlement/${id}`]],
         because: why,
@@ -1795,11 +1796,11 @@ function markSize(sim: Sim, id: number): void {
   }
 }
 
-const EMPTY: Readonly<Record<Dwelling, string>> = {
-  above: 'whole streets stood empty',
-  hall: 'whole halls lay dark',
-  bank: 'every other door under the hill was shut',
-};
+const EMPTY: Readonly<Record<Dwelling, readonly string[]>> = {
+  above: ['whole streets stood empty', 'goats were kept in the good houses', 'one could hear the bell from both ends at once', 'every third door was nailed up'],
+  hall: ['whole halls lay dark', 'the lamps burned on two levels only'],
+  bank: ['every other door under the hill was shut', 'foxes had moved in at the far end'],
+}; // prettier-ignore
 const FILLED: Readonly<Record<Dwelling, string>> = {
   above: 'The empty streets of {at} had filled again',
   hall: 'There was light again in the dark halls of {at}',

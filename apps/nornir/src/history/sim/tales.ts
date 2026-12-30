@@ -736,7 +736,7 @@ export const TALES: readonly Tale[] = [
   },
   {
     key: 'drought there', kind: 'town-struck', weight: 1, asks: { dry: true }, harm: 0.03, again: 240,
-    tells: ['No rain fell on {at} for {number} months, and [a cup of water cost a hen|the judge weighed the water himself]', '{at} walked {number} hours to the next water, and back, all summer'],
+    tells: ['No rain fell on {at} for {number} months, and [a cup of water cost a hen|the judge weighed the water himself]', '{at} walked [two|three|five] hours to the next water, and back, all summer'],
     because: ['the clouds had broken on the hills before it'],
   },
   {
@@ -837,7 +837,6 @@ export const SAVED: readonly string[] = [
   '{at} was given up by everybody but the people who lived there, and they stayed',
   'Those who had meant to leave {at} had packed their carts when [the news came that it was no better elsewhere|the first good year came]; they unpacked them',
 ];
-
 
 /** Words a sentence may draw one of: `{number}`, `{trade}`. */
 export const WORDS: Readonly<Record<string, readonly string[]>> = {

@@ -28,6 +28,8 @@ export const TOWN_TUNING = {
   /** At most so many places tell of one blow, and one in so many of those it struck. */
   echoes: 4,
   echo: 0.16,
+  /** The most places of the world that tell of blows in one year. */
+  atOnce: 8,
   /** How much likelier a tale is that follows from another. */
   follows: 3.5,
   /** Years over which a tale that was told somewhere becomes worth telling again. */
@@ -350,7 +352,8 @@ function tell(
   wear.times += 1;
   wear.line = k;
   const facts = (t.because ?? []).filter((f) => tellable(x, f));
-  if (facts.length > 0 && because.length < 2) because.push({ fact: say(x, r, r.pick(facts), t.key) });
+  if (facts.length > 0 && because.length < 2)
+    because.push({ fact: say(x, r, r.pick(facts), t.key) });
   if (because.length === 0) because.push(foundingOf(s));
   const effects: Effect[] = [];
   if (t.harm) {
@@ -457,7 +460,8 @@ export function liveTowns(sim: Sim): void {
     const p = Math.min(T.echo, T.echoes / Math.max(1, places.length));
     for (const { id, how } of places) {
       const s = sim.settlements[id];
-      if (!r.chance(p) || quiet.has(id) || s.life.doom || s.people < 20) continue;
+      if (!r.chance(p) || quiet.size >= T.atOnce || quiet.has(id) || s.life.doom || s.people < 20)
+        continue;
       if (tell(sim, s, { event, how })) {
         quiet.add(id);
         rest(sim, s);
