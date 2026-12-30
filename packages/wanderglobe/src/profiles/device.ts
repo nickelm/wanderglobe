@@ -31,6 +31,8 @@ export const DEVICE_PROFILE = defineProfile(GROUND_PROFILE, 'device', {
       plannerRest: 2,
       // The walk keeps the phone's cores and memory (P-058).
       trailWorkers: 0,
+      // The browser ends a page that compiles many pipelines at once.
+      pipelinesBeside: false,
     },
   },
 });
