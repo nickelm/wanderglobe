@@ -3745,9 +3745,13 @@ In work on the world track since 2026-12-30, before the trees (D-1449) and the s
 - The grass of one glade in seed 7's cloud forest is teal, with the floor on or off. Recommendation: look at the grass's tint there apart from this package.
 - `CLAUDE.md`'s list of layers under Level of Detail does not name the forest floor yet. Recommendation: "the forest floor within 320 m".
 
-### WP-2.232 Night light in the woods
+**Merged to `main` for the test** 2026-12-30 (Niklas: "Forest floor looks promising. I like the rocks, trunks fallen, and ferns. … I agree with your recommendations. Please proceed and merge to main."). The open questions hold as recommended (D-1425); the list in `CLAUDE.md` names the floor. The G14's 0.5 ms is still to be measured.
 
-After WP-2.231 (Niklas, 2026-12-29: "fireflies in the evening, but maybe fluorescent moss and pale moonbeams and such"). Fireflies over meadows, banks and forest edges on warm evenings; moss and mushrooms that glow faintly in old and wet woods; pale beams where a high moon stands over a gap in the canopy. Each has its season, hour and weather, each switches off, and the night stays dark enough for lanterns and the player's light to matter.
+### WP-2.232 Light in the woods
+
+**WP-2.232a, dappled light.** After WP-2.248 (D-1426; Niklas, 2026-12-30: "Dappled light moving would be nice if not too expensive in lefty forests."). Spots of sun on the floor, the trunks and the pieces of a leafy wood, large where the crown is high and slowly moving with the wind; none under an overcast sky, few under conifers, many under bare branches. One pattern read by the direct light where the canopy stands, so that near shadows and the pattern do not darken a spot twice. _Done when_ it costs at most 0.3 ms on the G14, it shows no edge where the trees' own shadows end, and it switches off.
+
+**WP-2.232b, night light.** After WP-2.231 (Niklas, 2026-12-29: "fireflies in the evening, but maybe fluorescent moss and pale moonbeams and such"). Fireflies over meadows, banks and forest edges on warm evenings; moss and mushrooms that glow faintly in old and wet woods; pale beams where a high moon stands over a gap in the canopy. Each has its season, hour and weather, each switches off, and the night stays dark enough for lanterns and the player's light to matter.
 
 ### WP-2.233 The title of an area
 
@@ -3817,7 +3821,11 @@ _Drawn_ counts every fragment; _run_ counts those whose shader runs, cut leaves 
 5. _Where is the leaf atlas painted?_ It takes about 1.1 s on this machine, on the calling thread. Recommendation: move it into the forest kit's worker in WP-2.248b.
 6. _Wind for grown trees beside still ones._ Recommendation: keep the sway off in mixed stands until all kinds have it.
 
-**WP-2.248b, trees of many shapes.** After the forest floor and the oak's approval. Oak, birch, fir and pine in four shapes each (young, grown, broad, old), about 1,500 triangles within 40 m, today's budget to 200 m, impostors from the new shapes, mixed ages in a stand and low, wide crowns at a wood's edge. Trees stand where they stand today. _Done when_ a dense forest costs at most 1 ms more on the G14, measured before the second kind is made; the kit stays under 5 MB; the collision records take the new radii; the change from near to middle form does not show in a walk.
+**The oak is approved** 2026-12-30 (Niklas: "The oaks look great. Please proceed with the other trees."), and its open questions hold as recommended (D-1451, D-1452). The rest of the package comes in two halves, built side by side:
+
+**WP-2.248b, the shapes.** The oak's flaws near the eye mended (hard edges on the trunk and forks from beneath, bare stakes, a patchy tint between clusters), then oak, birch, fir and pine in four shapes each (young, grown, broad, old), about 1,500 triangles within 40 m and today's budget to 200 m. The broadleaf kind follows if it is a habit alone, so that a leafy wood does not mix grown trees with lumps. _Done when_ Niklas likes them from pictures; the kit stays under 5 MB.
+
+**WP-2.248c, the woods.** The grown trees in the forest layer behind `?trees=grown`: the shape of each tree chosen in the world layer, for the picture and the obstacles alike; the near form, the middle form and impostors baked on the GPU from the middle form, with no visible change between them; mixed ages in a stand and low, wide crowns at a wood's edge; trees that give way under a fallen giant (D-1425). Trees stand where they stand today. _Done when_ a dense forest costs at most 1 ms more on the G14, which then makes them the default; the collision records take the new radii; the change from near to middle form does not show in a walk.
 
 **WP-2.249, near the eye and landmark trees.** Roots that grip the slope, broken limbs, ivy and moss on the wet side, the remaining kinds, and rare great trees at places a traveler remembers.
 
