@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { segDist } from '../src/world/settlements/geom';
 import { defaultPast, finishedGround, growSettlement } from '../src/world/settlements/grown';
 
 import { patchWater } from '../src/world/settlements/grown/groundPatch';
@@ -54,6 +55,24 @@ describe.each(sites.map((s) => [s[0]]))('%s', (name) => {
     const c = checkPlan(plan, site.patch);
     expect(c.homes).toBeGreaterThan(2);
     expect(c).toMatchObject({ overlaps: 0, onStreet: 0, wet: 0, unreached: 0, turned: 0 });
+  });
+
+  it('ends its steps where another street is paved', () => {
+    const { streets, stairs } = planOf(name).plan.grown;
+    const lines = planOf(name).plan.streets;
+    let over = 0;
+    for (const f of stairs)
+      for (const t of [0.05, 0.5, 0.95]) {
+        const x = f.x0 + (f.x1 - f.x0) * t;
+        const y = f.y0 + (f.y1 - f.y0) * t;
+        lines.forEach(({ points: p }, k) => {
+          if (streets[k]!.name === streets[f.street]!.name) return;
+          for (let i = 0; i + 3 < p.length; i += 2)
+            if (segDist(x, y, p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!).d < streets[k]!.halfWidth)
+              return void over++;
+        });
+      }
+    expect(over).toBe(0);
   });
 
   it('keeps streets within their grade, and steps within a stride', () => {
