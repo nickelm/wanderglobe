@@ -4,6 +4,7 @@
  * to `tools/out/figures/`.
  *
  * Env: VIEWS=noon,peoples,low,shade,back,face,close,far,bare,troll,walk,effects,run,runBack,plain
+ * and axes.ready, axes.readyRear, axes.front, axes.side and axes.rear for two axes on every people,
  * and armed.ready, armed.strike and armed.back (.1 and .2) for how large what is held is drawn,
  * and skins or faces at .noon, .dusk or .night for some of them (all by default); heads,
  * heads.back, heads.far and eyes are the ones to look at after a change to the textures of hair,
@@ -257,6 +258,40 @@ const ARMED_SHOTS: Record<string, Shot> = Object.fromEntries(
   ),
 );
 
+/** Two axes on every people (WP-2.241): at the ready, and at the hips from the front, the side and behind. */
+const AXES_SHOTS: Record<string, Shot> = Object.fromEntries(
+  (
+    [
+      ['ready', 180],
+      ['readyRear', 0],
+      ['front', 180],
+      ['side', 270],
+      ['rear', 20],
+    ] as const
+  ).map(([how, facing]): [string, Shot] => [
+    `axes.${how}`,
+    {
+      host: 'plain',
+      cast: ['vatte', 'dvarg', 'human', 'alv', 'troll'].map((people): Cast => ({
+        people,
+        frame: people === 'human' ? 'feminine' : 'masculine',
+        foe: { kind: 'barsark' },
+        drawn: how.startsWith('ready'),
+        key: 'axes',
+      })),
+      view: { eye: [0, 1.8, -13], at: [0, 1.3, 0], fov: 16, sun: NOON },
+      facing,
+      places: [
+        [2.9, 0],
+        [1.7, 0],
+        [0.35, 0],
+        [-1.05, 0],
+        [-2.8, 0],
+      ],
+    },
+  ]),
+);
+
 const SHOTS: Record<string, Shot> = {
   noon: { host: 'world', cast: TOWN, view: { ...front(1.6, 9, 27), sun: NOON } },
   peoples: {
@@ -342,6 +377,7 @@ const SHOTS: Record<string, Shot> = {
     speed: 9,
   },
   ...ARMED_SHOTS,
+  ...AXES_SHOTS,
   'armed.guard': {
     host: 'world',
     cast: ['human', 'dvarg', 'alv', 'troll'].map((people) => ({

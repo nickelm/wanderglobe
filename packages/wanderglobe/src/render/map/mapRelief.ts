@@ -317,6 +317,7 @@ export class MapRelief {
       ({ object }) => ((object as Mesh | undefined)?.userData.morph as number | undefined) ?? 1,
     );
     const material = new MeshBasicNodeMaterial();
+    material.name = 'map relief';
     const ex = this.exaggeration;
     const up = attribute('up', 'vec3');
     // Packed per-vertex scalars: raw height, signed lake depth, forest density, coast

@@ -111,6 +111,7 @@ export function lightMaterial(): MeshBasicNodeMaterial {
     side: DoubleSide,
     fog: false,
   });
+  m.name = 'fight light';
   m.blending = CustomBlending;
   m.blendSrc = OneFactor;
   m.blendDst = OneMinusSrcAlphaFactor;

@@ -3137,14 +3137,16 @@ World track, by Niklas's brief of 2026-12-23: rivers, streams, lakes and coasts 
 
 **Follow-up: higher waves** (2026-12-29; Niklas after a test on the G14: "The surf seems good but no real waves", then "higher waves and bigger swell please"). No change to the world, `GENERATOR_VERSION` or the contract's digests.
 
-- **Swell** (`swell.ts`): 1.9 m from trough to crest on the open sea in calm air and 5.2 m at 14 m/s (the greatest sets 7 m), where it was 0.4 m at most, in five waves of 44 to 101 m. The side turned to the eye is dark at its foot and green by its crest, and the crests nearer than the horizon break its line. The wind changes the height alone, over about 12 s, never the length or the clock.
+- **Swell** (`swell.ts`): 1.9 m from trough to crest on the open sea in calm air and 5.2 m at 14 m/s (the greatest sets nearly 8 m), where it was 0.4 m at most, in five waves of 57 to 105 m. The side turned to the eye is dark at its foot and green by its crest, and the crests nearer than the horizon break its line. The wind changes the height alone, over about 12 s, never the length or the clock.
 - **Surf**: rows of up to 1.5 m in calm air and 3 m at 14 m/s on the most open coasts (0.75 m before), every 8.5 s, from 235 m out. Each stands as a wall: a dark, smooth front, green light near the crest, white water that spills from it and foam behind. The tongues run up to 9 m.
 - **Calm water** round ports and villages on piles, whose quays and decks stand 1.1 to 2.1 m over the highest tide and whose boats ride the tide alone.
 - **A swimmer** is drawn on the waves, and the cameras keep over them (`waveLift.ts`). The physics stays flat.
 - **The missing reflections.** The mirror went off with the clouds' low quality, which is the governor's first step down on a computer that struggles. It now stays, and a light wind weakens it less. Under `?dev` the debug panel's _Water_ line and the console say whether the mirror is drawn, and why not.
 - **Legs in the water.** The part of a figure that stands in the water shows through it, tinted and fading with the depth as the bed does (`wading.ts`): one more draw per figure in the water within 60 m, nothing else. Piles, hulls and rocks are drawn in batches and do not have it yet.
 - **The white line on the sea's horizon** from a height was the sun's glint on the painted sea, which grew without bound at a flat angle.
-- Three review places stand in the list: the swell, the rows, and the legs in the water. `docs/water/water-surface.md` has the details.
+- **Short crests** (Niklas after the second test: "The waves look great … the waves are too long and thus look like long plowed rows on a field. They should die down lengthwise too"). At sea the five waves' headings now spread over 32°, so a crest dies down some two to three wavelengths on and others stand beside it, and the low ridges between the groups are no longer shaded. On the shore a row stands along stretches of 40 to 120 m with thin ends and gaps, elsewhere in the next row. The painted sea in the distance drew such lines too, seen from 2,700 m at Niklas's place by the glacier; its swell shows only where its waves agree. The heights are as they were. In sines it costs a little less: 12 in the vertex stage (14 before) and 16 to 20 in the fragment stage (18 to 22); the texture reads are the same.
+- **A wader reads as in the water** (Niklas: "probably should be a little less translucent; you can barely tell that you're in"). Close to the eye the sea now leaves 55% of the green light a meter down, where it left 88%, and fresh water leaves a figure 51% where it left 61%; a thin line of foam runs round the body at the surface and slow rings go out from it. From 55 m on the water is as it was.
+- Four review places stand in the list: the swell, the rows, the legs in the water, and the sea from high up. `docs/water/water-surface.md` has the details.
 
 **Open.** The frame time and the motion on a real GPU, and whether the governor was the only cause of the missing reflections there: at low quality, with and without multisampling, the headless renders of the lake with trees and the calm river had no reflections before and have them now. The app itself, in Chromium on a software GPU at reduced quality, shows them at the lake too, but only once the ground there is sharp: while its tiles are coarse the sheets are, and narrow water and its mirror are faint. A computer whose ground is slow to come in sees that for as long.
 
@@ -3482,6 +3484,18 @@ Of the roads' time 48.6 s went to data tiles, nearly all JavaScript on one threa
 3. **Room before saving.** Old versions go only after the new world is stored, so a full disk may refuse the new one while they lie there. Recommendation: on such a refusal delete them first and write again.
 4. **When the bare ground's kernels start.** Touching the seed's field is a sure sign of a new world, but gives them only the seconds it takes to type. Starting them whenever the page idles would cost every visitor of a stored world their compilation and its memory. Recommendation: leave it at the field.
 
+**The player's light** (2026-12-29, `claude/vigilant-bohr-26kl2c`; Niklas after his test: "enable and disable a torch (T) for the player; not equipped or an item at all, just a light"; both workspaces; no new ids; `GENERATOR_VERSION` and the contract's digests did not move). **Built.**
+
+- **T** turns a small wisp on and off that floats over the character's right shoulder, on the ground, in the air and in the water. In the free camera T still brings the character. A touch screen has a _Light_ button in the walk's bar. It is off at the start, stays as it was set from walk to walk and is not saved. The proving ground has it too, lit by a light of three's own, since that page has its own lighting.
+- **It moves with the drawn character** (`apps/nornir/src/app/playerLight.ts`): it trails by 0.16 s of the way, evenly however uneven the frames, bobs slowly, sinks under a low ceiling and fades over 0.3 s.
+- **The engine's part** is general (`lighting/carriedLight.ts`, `WorldScene.carriedLight`): one warm point light with a place, color, strength and reach, half as strong at about 4 m and gone at 18 m, without shadows. It enters `PlanetLighting.shadeDiffuse` by each face's normal, so every material that is lit there takes it. Rooms (after the roof has cut the outdoors' light), tunnels and the figures in them have a line of their own, since they hold that light back. In a tunnel it is turned down by the stops the view opens.
+- **Cost.** Off: one branch on a uniform for each lit fragment. On: a second branch that ends 18 m away, and within it one distance, one division, one square root and one dot product for each layer shaded, with no texture read; less than one of the 16 lanterns' loops at night. By reasoning, not measured.
+- **What does not take it:** fog, rain, snow and dust in the air, smoke and spray. The water's surface takes it in its body and foam, not as a glint. It casts no shadows, so it shines through walls onto what faces it.
+
+**To look at:** the review place _Dinog Lynag: your own light at night_. Frames without a GPU: `TREATMENTS=carried0,carried1` with `AT_HOUR=23` (`tools/render.preview.ts`), `LIGHT=1` (`tools/grownKit.preview.ts`, `tools/tunnels.preview.ts`).
+
+**Not verified.** Not seen in a browser or on a real GPU: the wisp's motion, the touch button and the proving ground's light above all.
+
 ### WP-2.191 The tracks on the ground
 
 World track, after WP-2.174b (P-067, D-1220). The 13,704 tracks of seed 1983 link hamlets and small villages to the roads but are only straight lines in the graph. They join WP-2.174b's queue as a class of their own and are drawn as two worn ruts that follow the ground without cutting it, with fords, footbridges and a way into the settlement. The map draws the laid line in place of the dash. WP-2.5 keeps the rest of the zone tier.
@@ -3634,6 +3648,90 @@ What is still synchronous belongs to three.js: small kernels for the grass, the 
 - **The places' check** (59.7 s on `main`) asks for no kernel of its own: it makes its tiles with the kernel that draws the ground, never an exact one. On `main` it went to the GPU at once and shared its queue with the kernels being compiled and the ground being made; that this is the 59.7 s is inferred. Since WP-2.175 it runs only when the places are asked for, and a stored world takes an earlier visit's result. What is left of the order made here: its tiles wait while ground near the eye is missing.
 - **Not solved:** the slow rise of a finer level into place is the morph of D-574, the next package. It is what is left of the ground's movement here.
 - **How to check it.** Fly a few kilometers to a village with the free camera and stand still. Tufts, rocks, trees and hedges may change once near a village or a new path, and never vanish first.
+
+**Follow-up: no freeze after the opening** (Niklas, 2026-12-29, his G14: 109 drawing pipelines compiled synchronously in the first two minutes, 56.2 s in all, and no answer for 37.2 s at most).
+
+- **What it was.** three.js compiles a material where it is first drawn and waits for it. The nameless material of 9.2 s is the forest's far shell; every material now has a name on the console (`tests/materialNames.test.ts`).
+- **The fix.** `DrawingPipelines` has every drawing pipeline compiled beside the page, and an object is drawn from the first frame its pipeline is ready in. The ground, its depth, the shell, trees, cover, grass, sky and the whole post chain are asked for as the world begins to open, on empty tables, and the world then brings its own. The one-off kernels (roots, grass, clouds' cover, sky, smoke) wait beside the page too. The character, houses, bridges, water, rain and shadows are asked for when they first come up, and are missing until then. How it works: `world-design.md`, "The first picture".
+- **A phone** compiles as before, one after the other (`budgets.memory.pipelinesBeside`), so its freezes stay too.
+
+| Synchronous after the opening                                    | Before                           | After                                             |
+| ---------------------------------------------------------------- | -------------------------------- | ------------------------------------------------- |
+| The walking tool at Stukost, seed 1983, software Vulkan          | 45, 13.4 s in all, 5.2 s at most | 0                                                 |
+| The app itself in Chromium, stored world, start screen to a walk | 62                               | 0                                                 |
+| In the app before the opening                                    | 14                               | 2, for textures' smaller sizes, some milliseconds |
+
+- **No pipeline is left synchronous in the app after the opening** on the way tried: map, "Walk here", a few steps on open ground with water, houses and a bridge in reach. Spells, foes, tunnels and the character creator (its own renderer, unchanged) were not tried.
+- **The same picture.** Three stills of seed 1983 (a walled town's road, open country at noon and in a low sun, 960 × 540), drawn the old way and beside the frames (`BESIDE=1` in the render tool), differ by 5 of 255 at most, evenly over the whole picture: the film's grain, which follows the frame's number. The shaders' new tables alone change no pixel.
+- **A crash found by those stills, and mended.** An object that went before it was ever drawn took one off the count of the uniforms its pass shares; at none, three freed them under the others, and the next frame threw. `DrawingPipelines` now lets such an object go without counting (`tests/gpu/drawingPipelines.test.ts`). A drawn flight of 3 km to Stukost ran through.
+- **The opening got longer here.** On the second visit the stored world loaded in 20.1 s before and 27.5 s after, and the loading screen then stayed 4.6 s more. The container's four cores also do the GPU's work and the compiling. The main thread's own share is 3.6 s of writing shaders. Whether the G14 stays under the 25 s of D-1402 is **not known**: the guess is 1 to 1.5 s more than its 23.2 s on a second visit.
+- **First and second visit.** On the first visit after an update nothing is in the browser's cache: the ground's 22 s run beside the loading, the loading screen waits at most 10 s for them, and the cover over the first place at most its usual 12 s. If the ground is still not there, it is missing until it is, but the picture moves. Later visits should find all of it in the cache: the shaders' texts were the same in two runs.
+- **The steps are longer than hoped.** One step of writing the ground's shader holds the main thread for 0.7 s here (the aim was 50 ms); three does it in one piece. It falls under the loading screen. Materials that come up later are small.
+- **Why the ground takes 22 s: not solved, nothing cut.** Its fragment shader is 1.06 MB of WGSL with 17 loops and 91 texture reads, its vertex shader 0.43 MB. Direct3D's older compiler inlines every function; here noise is already written out dozens of times, and no single block dominates. Size is a stand-in: no Direct3D compiler was at hand.
+- **`terrainShadowSoft` four times:** two grids with two passes each, of which two and two have the same text. The second of a pair now waits for the first, so the browser can reuse it.
+- **The places' check** gives the main thread back every 8 ms and takes 8 tiles at a time. On a synthetic world two of 103 steps were longer, 288 and 75 ms, the first of them mostly the test's own start; it was not timed in the app.
+- **A driver's own stops here.** In the walking tool single frames stood for 4 to 107 s, in `GPUTexture.createView`, while kernels compiled; the version before had 14 s. This is taken to be the software driver, which compiles in that call; the app in Chromium did not show it in that form. There the page does stand still while uploads wait for the GPU process (7.1 s at most, `writeTexture`), even with every pipeline asynchronous. On the G14 look for the same line.
+- **Not verified:** the G14 or any Direct3D machine; a phone. In Chromium over software Vulkan the near ground is not drawn, before and after this change alike, so the ground was judged from the headless stills.
+- **How to check it.** Open seed 1983, press "Walk here", wait two minutes, and send the lines "The first picture: ..." (how long the loading screen waited, for what, and the longest step) and all that start with `[gpu]`. "beside the page (async)" is harmless. "(sync)" with seconds, or "The ground's shaders are made again", means the fix did not take. Then reload and compare "loaded from the cache in" and "The first picture". `?beside=0` in the address compiles as before, to compare or to fall back on.
+
+**Merged for the test** 2026-12-30 (Niklas: "Now please merge to main so I can test"), not signed off: the follow-ups on the freezes, the reload, the waves and the player's light. His answers of that day:
+
+- The build's checks run with `?dev` or `?checks=1` alone (D-1405).
+- The time of the one-off generation is fine; what matters is the generation in the game. In mesa country he noticed "not a freeze so much as sluggishness", so the slices beside the walk count as much as the stops. The buttes "look very good".
+- The light is to float like a will-o'-the-wisp. It now wanders round its place, 20 cm across, 18 cm along and 11 cm up at most, on rounds that share no beat, and lags 0.26 s behind (`LIGHT_RULES`, `apps/nornir/src/app/playerLight.ts`; `drift` 0 holds it still). Its color for the player to choose: later. The motion was tested, not seen.
+- The water and the rings round a wader stay.
+
+### WP-2.231 Forest floors and river banks to remember
+
+Next on the world track after WP-2.175's sign-off, before the shiver (WP-2.228; Niklas, 2026-12-29: "Forest floor first"). From his walk at Snatael: "There should be more ground cover like rocks and big rocks and stumps and fallen logs also under the foliage (inside a forest). It is too uniform at the moment, and not memorable."
+
+**Today.** `coverMix` (`src/world/groundCover.ts`) returns nothing where the forest is denser than `CANOPY_THRESHOLD`, but for a strip of `UNDERSTORY_DEPTH` inside the edge. The kit has boulders, stumps, logs of 3, 6 and 10 m, ferns and mushrooms; the 10 m log is in no mix of the ground cover.
+
+**Scope.**
+
+- A thin cover everywhere under the canopy, by forest type, moisture and rock: ferns and moss in wet woods, needles and cones in conifers, stones where the rock is near.
+- Set pieces some 40 to 150 m apart, each with a reason a walker can read: a fallen giant with its root plate and the gap it tore, a field of mossy boulders below a slope, a ring of old stumps, a nurse log with young trees, a hollow with ferns, one very large lone boulder. A piece is a group placed by one record, the same for the picture and the obstacles.
+- Stretches between them stay open, so that the floors can be walked (P-041) and the pieces stand out.
+- Logs and boulders keep off roads, tracks, footpaths and peak trails with their whole length, and off settlements; they are solid, with stumps low enough to step on.
+- A layer of its own that switches on and off (D-814), with a smaller share on phones.
+
+**The banks (WP-2.231b).** From his walk to the lake: "As above with the forest floor, we may need more rocks and other life/ground cover along the river bank. It is too regular and boring." The bank's mix today is reeds and tufts at nearly an even chance. Its pieces: driftwood caught in a bend, half-sunk boulders, a bank cut under a tree's roots, reeds in beds with open shore between them, a trunk fallen into the water, flowers on wet meadows, lilies on still water. Each stands where the water would put it: driftwood at the outside of bends and at the heads of bars, boulders where the stream is steep, lilies out of the current.
+
+**Gates.** At most 0.5 ms more on the G14's graphics card in a forest, no step over 4 ms on the main thread, and no visible arrival within 60 m of the walker. The placement draws only; if a set piece shapes the ground, `GENERATOR_VERSION` moves.
+
+**Done when** frames at eye height from six forests of seeds 7 and 1983, before and after, show floors that differ from each other; a test walks each forest without being caught; a test finds no log or boulder on a path; Niklas has walked one on the G14.
+
+### WP-2.232 Night light in the woods
+
+After WP-2.231 (Niklas, 2026-12-29: "fireflies in the evening, but maybe fluorescent moss and pale moonbeams and such"). Fireflies over meadows, banks and forest edges on warm evenings; moss and mushrooms that glow faintly in old and wet woods; pale beams where a high moon stands over a gap in the canopy. Each has its season, hour and weather, each switches off, and the night stays dark enough for lanterns and the player's light to matter.
+
+### WP-2.233 The title of an area
+
+Niklas, 2026-12-29: on entering a zone, town, ruin, dungeon or other named area, its name stands in the middle of the screen above the character, with the greater region or realm. "And name should be translated if you know the language (maybe original in parentheses)." Two halves: the title and the moment it shows (once on entering, not again while crossing a border back and forth), and a stored table of names, languages, translations and realms, which the history session offers to supply. Knowledge of languages is D-1420, not built. Who builds which half is open.
+
+### WP-2.245 Fields that roll
+
+Niklas at Othlay, 2026-12-29: "I wish there was a little more height variation at low-level. I know I have said this before, but it's so flat. For example, the field outside Othlay could be rolling, at least a little."
+
+**Today.** Two finished packages leave the fields flat on purpose. The lowlands' hills of 1 to 6 km (WP-2.41, P-032) fade out round every settlement, over 350 m and 0.6 times its built-up radius (`settlementFold`), and near rivers, lakes and coasts. The fine relief of 6 to 50 m (WP-2.145) keeps 6% of its gentle kinds within 1,500 m of a village and 700 m of a hamlet (`FINE_RELIEF.field`). Between the two bands, from 50 m to 1 km, nothing is meant for fields.
+
+**Scope.** Swells of 80 to 400 m, some 2 to 6 m from trough to crest, in open farmland and meadows: long shallow backs and hollows that follow the drainage, so that water would run off them. They begin outside the reach of a settlement's ground operators, grow over 100 to 200 m, and end before floodplains, terraces, lakes and coasts. They belong to the tile kernel, below the roads: roads, tracks and paths are aligned on them and rise and fall with them. The slope stays under some 10%, so that fields stay fields and the walk is never blocked.
+
+**To settle first.** Measure the ground round Othlay and three other villages, by band, before anything is written. `GENERATOR_VERSION` moves. Whether the contract's sampled heights move is to be shown before the merge, since the digests need Niklas's approval. Streets that undulate are the settlements session's to judge.
+
+**Done when** frames at eye height in a low sun, before and after, show rolling fields at Othlay, Puradach and two villages of seed 7; roads and tracks lie on them without new cuttings over 1 m; the walk over the fields and the terraces' tests hold.
+
+### WP-2.246 The camera and the houses
+
+The chase camera tests the ground and the tunnels and nothing else (`chaseCamera.ts`), so it enters houses. The usual fix of third-person games: a thin sphere cast from the character's head to the camera against walls, roofs and large trunks, a quick pull in, a slow ease out, and a figure that fades when the camera is close. The obstacle field holds a house's walls up to the eaves and the rooms of the houses one can enter, but no roofs. The cast takes those from `HouseBuild.masses`, a prism per mass, outside the obstacle field, since no body needs them (the settlements session, 2026-12-29). **Done when** a walk round and through the inns and guild halls of Snatael and Puradach never shows a wall from within, and the camera does not twitch along a fence or a row of posts.
+
+### WP-2.247 Softer hedges
+
+Niklas at Othlay: "The hedges are not really working; they are not soft enough, they look faceted. Maybe they need texture too?" The fields' hedge is one long body of a few flat rows (`field-hedge.json`). Its leaves are painted and its light is rounded, but the edge against the sky stays a polygon. Scope: a leafy silhouette near the eye (clusters of leaf cards along the crest and flanks, or a displaced fine mesh, whichever is cheaper), uneven height, a few taller bushes and flowers. The silhouette is a shared function, which the settlements session takes for the gardens' hedges. **Done when** no straight edge shows from 2 m to 60 m in the frames, at no more than 0.3 ms on the G14.
+
+### WP-2.248 and WP-2.249 Better trees
+
+Proposed in P-078 (`packages/wanderglobe/docs/proposals/P-078-trees-of-many-shapes.md`), open.
 
 ### WP-2.192 The path cell
 
@@ -4476,6 +4574,42 @@ _P-072, the second of its order of work, its other half; P-066, part H; on the g
 - **The arena.** `proving.html` opens on a round field 240 m across with a wall and four hills of 3 to 7 m, the training dummies behind the player and the foes' spots 20 to 76 m from the middle. The obstacle course is at `?ground=course`; a button in the panel changes between the two. A save from the other ground puts the player at the start.
 - **Files.** `src/game/proving/arena.ts`, `src/game/classes/sheets.ts`, `lines.ts`, `src/game/foes/members.ts`, `src/game/group/script.ts`, `src/app/proving/`; `tests/arena.test.ts`.
 - **Look at.** `proving.html?class=healer&line=pacification&level=30&friend=warrior,runemaster&foes=barsark:6`.
+
+### WP-2.240 The fight at full speed
+
+**Built 2026-12-29; signed off 2026-12-30.** Niklas, that day: "the swing and cast speeds are slow ... Normally you nuke at 1.5 sec at cap speed." The formulas agreed with OpenDAoC's (`GameLiving.CalculateCastingTime`, `AttackComponent`) already; what went into them did not, since our characters wore items that gave nothing and stood without buffs.
+
+- **Gear.** `Build.geared`: 1.5 points a level to what the class grows by and to constitution, dexterity and quickness; 4 health a level; 10% off casts and swings. These are the original's caps (`StatCalculator`, `MaxHealthCalculator`).
+- **Buffs.** `Combat.strengthen` lays on one all that friends of its level could hold on it (`readiness`): the Healer's, and the Shaman's two, strength with constitution and dexterity with quickness, whose class comes later (D-1443). Quickness from a buff now hastens the swing. They end as one falls; a reset on the page brings them back.
+- **What it makes** of a människa at level 50: the strike of 2.6 s takes 1.5 in place of 2.5; two axes swing in under 2.2 s in place of 3.7, and at the floor of 1.5 under the group's haste; a caster has 1,614 health in place of 608, a Warrior 2,706 in place of 1,144.
+- **The page.** Everyone starts at level 50 with gear and buffs. The button _Ready_ and `?ready=full|gear|none` take them off again; `?level=` and `?foelevel=` as before.
+- **Files.** `src/game/classes/{build,levels,spells,strengths}.ts`, `src/game/combat/{arm,combat,charms,strengths}.ts`, `src/game/foes/foes.ts`, `src/app/proving/`; `tests/readiness.test.ts`.
+- **Look at.** `proving.html?class=runemaster&friend=warrior,healer&foes=barsark:4`.
+
+### WP-2.241 The creator: one scale, and how axes are worn
+
+**Built 2026-12-29; signed off 2026-12-30.** Niklas's notes of that day, after his test on the G14.
+
+- **One scale.** The camera frames 3.6 m for every people, so that a vätte is small and a troll large. Zoom is the player's and stays as one goes from people to people. A post beside the figure has a band for each half meter and the meters in figures. The face's view is as before.
+- **Straight ahead.** The character looks where its body faces, however one turns it.
+- **Colors.** Vättar may have blue and purple hair and eyes besides the natural ones; alver blue, green and purple, until the frost's and the wood's have a people each.
+- **At the hip.** An axe or a mace has its head at the waist, and the haft runs back along the thigh. Trolls wear theirs as before.
+- **Two weapons.** The right hand is held farther out at the ready, for all but trolls (`Dual_Ready`, and what begins and ends in it).
+- **Files.** `src/app/character/{creatorStage,stow,plan}.ts`, `src/game/character/peoples.ts`, `tools/characters/authoredDual.ts`, `assets/characters/clips/{dual,frenzy}`; views `axes.*` of `figure.preview.ts`.
+- **Look at.** The start page with `?creator=5`: go from _Troll_ to _Vätte_; _Clothes_, two axes, with _Weapon in hand_ on and off.
+
+### WP-2.242 The Shaman
+
+**Built 2026-12-29; signed off 2026-12-30.** Midgard's second healer (D-1443), the eighth class. Spells and figures are the original's as OpenDAoC has them, each one spell that grows (D-1282).
+
+- **Mending**, shared with the Healer: small heal, heal, group heal, resurrect (30% health at the most). Its own: _Renewal_ for a friend from rank 9 and for the group from 26. No great heal, no instant heal.
+- **Augmentation**, to 50: the Healer's four, and strength with constitution, dexterity with quickness, _Lend insight_ (a caster's attribute) and _Lend edge_ (damage with each blow).
+- **Subterranean**, a new line. By level: _Blight_ (six times, 4 s apart), _Disease_ (from 27 on all round the target), _Root_. By rank: _Stone bolt_ and _Stone strike_ (each every 20 s), _Lend thorns_, _Blight cloud_ from 17, _Crowd root_ from 22, _Disease cloud_ at once from 27.
+- **Ills** (`combat/ills.ts`). Of two blights the greater alone lies on one. A disease slows by 15%, takes 7.5% of strength, halves heals and stops health from coming back; damage does not end it (D-1386). _Cure_, also the Healer's, ends a disease from rank 6 and a blight from 7; so does breaking free.
+- **The page.** The keys F to U hold what a class has for them (`placedSecond`), no longer holds alone. Signs for blight, disease and renewal. The script knows `diseased` and `blighted`, and the Shaman has a list of its own.
+- **Mended on the way.** The buffs of WP-2.240 fell off whoever changed class or armor. They stay now, and the insight is among them.
+- **Files.** `src/game/classes/{ills,sheets,lines,heals,holds,strengths,spells}.ts`, `src/game/combat/ills.ts`, `src/game/group/`, `src/app/proving/`; `tests/shaman.test.ts`.
+- **Look at.** `proving.html?class=shaman&line=subterranean&friend=warrior,runemaster&foes=barsark:4`, and the same with `line=mending`.
 
 ### WP-2.190 Grown settlements
 

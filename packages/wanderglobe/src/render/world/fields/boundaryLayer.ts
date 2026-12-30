@@ -530,6 +530,7 @@ export class FieldBoundaryLayer {
    */
   private kitMaterial(lighting: PlanetLighting, family: Family): MeshBasicNodeMaterial {
     const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+    m.name = `field ${family}`;
     const slot = attribute('iSlot', 'float');
     const offset = (this.offsets.element(int(max(slot, 0))) as unknown as Node<'vec4'>)
       .xyz as unknown as V3;
@@ -757,6 +758,7 @@ export class FieldBoundaryLayer {
   /** The faces' material: the rock's paint on the riser, lit with the ground's smooth normal. */
   private facesMaterial(lighting: PlanetLighting): MeshBasicNodeMaterial {
     const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+    m.name = 'terrace faces';
     // Over the ground by a little; the depth offset keeps the face in front of its riser.
     m.polygonOffset = true;
     m.polygonOffsetFactor = -2;

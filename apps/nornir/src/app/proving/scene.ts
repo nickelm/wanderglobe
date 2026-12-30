@@ -38,6 +38,7 @@ import {
   MeshLambertNodeMaterial,
   PCFShadowMap,
   PerspectiveCamera,
+  PointLight,
   Scene,
   SphereGeometry,
   Sprite,
@@ -48,7 +49,13 @@ import {
 } from 'three/webgpu';
 import { DEG, Vec3d } from '@nickelm/wanderglobe/core';
 import { localFrame } from '@nickelm/wanderglobe/edits';
-import { libraryModel, modelGeometry, placeCameraRelative } from '@nickelm/wanderglobe/render';
+import {
+  CarriedGlow,
+  CarriedLight,
+  libraryModel,
+  modelGeometry,
+  placeCameraRelative,
+} from '@nickelm/wanderglobe/render';
 import type { ProvingGround, PoolPiece } from '../../game/proving';
 import { labelSpot, PALETTE, provingGeometry, waterSurface } from './meshes';
 
@@ -61,6 +68,8 @@ const FOG_NEAR = 80;
 const FOG_FAR = 600;
 /** The sun by day, and what stands in for the moon: its color and strength, and the exposure. */
 const DAY = { color: 0xfff1dc, light: 2.6, exposure: 1 };
+/** The player's light at an exposure of 1 (candela; it falls with the distance, not its square). */
+const LAMP = 4;
 const NIGHT = { color: 0xa9bfe6, light: 1.5, exposure: 0.42 };
 /** The page's two lights: the sun's color and strength, and the picture's exposure. */
 export const PROVING_LIGHT = { day: DAY, night: NIGHT } as const;
@@ -97,6 +106,10 @@ export class ProvingScene {
   private readonly sky: Mesh;
   readonly sun = new DirectionalLight(DAY.color, DAY.light);
   private dark = false;
+  /** The player's light (T), here a light of three's own, and the wisp it is seen by. */
+  readonly carried = new CarriedLight();
+  private readonly glow = new CarriedGlow(this.carried);
+  private readonly lamp = new PointLight(this.carried.color, 0, this.carried.end, 1);
   private readonly sunDir = new Vec3d();
   private readonly feet = new Vec3d();
   private readonly tmp = new Vec3d();
@@ -208,6 +221,7 @@ export class ProvingScene {
     const hemi = new HemisphereLight(PALETTE.sky, PALETTE.grassDark, 1.1);
     hemi.position.set(o.x, o.y, o.z);
     this.scene.add(hemi);
+    this.scene.add(this.lamp, this.glow.mesh);
   }
 
   /** Whether the scene is lit as at night. */
@@ -300,6 +314,11 @@ export class ProvingScene {
     // Leaning forward turns the head toward +x: about +z, negative.
     this.figureLean.rotation.z = -(pose.lean ?? 0);
     for (const x of this.extras) x.place(eye);
+
+    const open = this.renderer.toneMappingExposure;
+    placeCameraRelative(this.lamp, this.carried.at, eye);
+    this.lamp.intensity = (LAMP * this.carried.level) / open;
+    this.glow.update(eye, open);
 
     // The sun's light and shadow camera over the figure.
     const t = this.figure.position;

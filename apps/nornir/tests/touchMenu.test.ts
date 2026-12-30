@@ -37,7 +37,7 @@ const camera = () => {
 
 describe('the touch menu', () => {
   it('opens the places from the walk and the free camera, and gives the free camera its exits', () => {
-    expect(touchMenuActs('walk')).toEqual(['places', 'earlier', 'later']);
+    expect(touchMenuActs('walk')).toEqual(['places', 'light', 'earlier', 'later']);
     expect(touchMenuActs('fly')).toEqual([
       'places',
       'next',

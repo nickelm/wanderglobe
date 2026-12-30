@@ -1777,6 +1777,7 @@ export class CityLayer {
   private buildMaterial(): MeshBasicNodeMaterial {
     const L = this.lighting;
     const m = new MeshBasicNodeMaterial({ side: DoubleSide });
+    m.name = 'city';
     const ex = this.terrain.exaggerationUniform;
     const upU = uniform(new Vector3(0, 1, 0)).onObjectUpdate(
       ({ object }) => (object?.userData.up as Vector3 | undefined) ?? new Vector3(0, 1, 0),

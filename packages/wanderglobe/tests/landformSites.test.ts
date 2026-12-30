@@ -187,6 +187,11 @@ describe('the highest summit', () => {
     off.normalize();
     const tiles = analyticTiles((d) => Math.max(10, 7500 - arc(d, off) * 0.25));
     const s = await summitOnTiles(tiles, highestSummit(height, n, R)!, R);
+    // Whoever draws beside the search gets a turn in it, and it finds the same.
+    let turns = 0;
+    const breathing = { ...tiles, breathe: () => void turns++ };
+    expect(await summitOnTiles(breathing, highestSummit(height, n, R)!, R)).toEqual(s);
+    expect(turns).toBeGreaterThan(10);
     expect(s.tile!.height).toBeGreaterThan(7450);
     expect(arc(s.tile!.at, off)).toBeLessThan(SUMMIT_TILES.step);
     const eyeAlt = s.eyeGround + s.eyeHeight;

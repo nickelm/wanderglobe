@@ -13,18 +13,35 @@
  * three's output conversion, which encodes sRGB exactly as the map view's own
  * frames do.
  */
-import { NoBlending, NoToneMapping, NodeMaterial, QuadMesh, RenderTarget } from 'three/webgpu';
+import {
+  NoBlending,
+  NoToneMapping,
+  NodeMaterial,
+  QuadMesh,
+  RenderTarget,
+  Texture,
+} from 'three/webgpu';
 import type { WebGPURenderer } from 'three/webgpu';
 import { texture, uv } from 'three/tsl';
 import type { WorldMapScene } from './mapScene';
 
 export class MapInset {
   private target: RenderTarget | null = null;
-  private quad: QuadMesh | null = null;
+  /** What the blit draws; one material for every size, whose shader is compiled once. */
+  private readonly image = texture(new Texture(), uv());
+  private readonly quad: QuadMesh;
   /** The pixel ratio the target was sized for; a change sizes it again. */
   private ratio = 0;
 
-  constructor(private readonly map: WorldMapScene) {}
+  constructor(private readonly map: WorldMapScene) {
+    const m = new NodeMaterial();
+    m.name = 'map inset blit';
+    m.blending = NoBlending;
+    m.depthTest = false;
+    m.depthWrite = false;
+    m.fragmentNode = this.image;
+    this.quad = new QuadMesh(m);
+  }
 
   /** Renders the map scene into the square's target (`sizeCss` CSS px on a side). */
   render(renderer: WebGPURenderer, sizeCss: number, dt: number): void {
@@ -34,13 +51,7 @@ export class MapInset {
       const side = Math.max(1, Math.round(sizeCss * ratio));
       this.target = new RenderTarget(side, side, { samples: renderer.samples });
       this.target.texture.name = 'map inset';
-      const m = new NodeMaterial();
-      m.name = 'map inset blit';
-      m.blending = NoBlending;
-      m.depthTest = false;
-      m.depthWrite = false;
-      m.fragmentNode = texture(this.target.texture, uv());
-      this.quad = new QuadMesh(m);
+      this.image.value = this.target.texture;
       this.ratio = ratio;
     }
     const previous = renderer.getRenderTarget();
@@ -58,7 +69,7 @@ export class MapInset {
    * backend passes on unflipped (tools/scissor.preview.ts).
    */
   blit(renderer: WebGPURenderer, x: number, y: number, sizeCss: number): void {
-    if (!this.quad) return;
+    if (!this.target) return;
     const canvas = renderer.domElement;
     const mapping = renderer.toneMapping;
     renderer.toneMapping = NoToneMapping;
@@ -77,12 +88,11 @@ export class MapInset {
   /** Frees the target and the blit's material. */
   dispose(): void {
     this.release();
+    (this.quad.material as NodeMaterial).dispose();
   }
 
   private release(): void {
     this.target?.dispose();
-    (this.quad?.material as NodeMaterial | undefined)?.dispose();
     this.target = null;
-    this.quad = null;
   }
 }

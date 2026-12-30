@@ -2995,11 +2995,13 @@ Niklas's brief of 2026-12-11 (`docs/proposals/P-042-terrain-edits-and-stitching.
 
 **Why.** The review: "we need a moving map and a compass, lat, long, altitude, and camera dir UI (togglable) for both free camera and the walking mode. Could help in orienting yourself. Would also allow me to read altitude when seeing where I find trees." The debug panel (`?dev`) already carried the numbers, but as disabled fields on a debugging surface, not something to walk with; the altitude above sea — the one to compare with a treeline — is now in view whenever a tree line is, with the ground's beside it.
 
-### D-525 · 2026-12-12 · holds · The view copied to the clipboard: a block, not only a link
+### D-525 · 2026-12-12 · superseded · The view copied to the clipboard: a block, not only a link
 
 **Decision** (WP-2.100). P copies the view in both the walk and the free camera (`copyView` joined the ground context, where before it was the free camera's): five lines — the seed and mode, latitude and longitude with the eye's and the ground's altitudes, the heading and pitch, the eye's planet-centered xyz in meters, and the view's URL (`viewQuery`, so a paste of the last line opens the view again) — `hudCopyBlock` in `src/app/hud.ts`, tested in `tests/hud.test.ts`. The outcome toasts. The free camera's old path copied the URL alone; the block carries it as its last line, so nothing is lost.
 
 **Why.** The review: "should be able to copy view lat, long, dir, alt, pos, world seed, etc into clipboard for debugging." A link reproduces the view but not the numbers; a debugging note pasted into a report wants the numbers first and the link last.
+
+**Superseded** 2026-12-29 by D-1404: five lines are too long to paste into a report.
 
 ### D-526 · 2026-12-12 · holds · The moving map: the map view's own scene as a north-up inset at its floor band
 
@@ -8709,6 +8711,8 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decision** (WP-3.10). Beside P-073's conditions the check asks that 80% of a realm's people belong to the peoples of its base. 19 of 20 worlds meet it; in world 8 the Celtic realm has 78%. The condition goes with WP-3.11, where the races spread through the realms.
 
+**Superseded** 2026-12-29 by D-1418: the measure now counts speech, and races have one of their own.
+
 ### D-1401 · 2026-12-29 · holds · The landmarks are checked when they are needed
 
 **Question** (WP-2.175). The check of the summit and the landforms on the tiles ran at every opening and took 59.7 s on the G14 beside the ground round the player. **Recommendation.** Store its result with the world, and run it only when the places list opens or a `?goto=` names a summit or a landform.
@@ -8727,7 +8731,17 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-29 (Niklas: "Yes, accept all three."). Holds as recommended.
 
-**Superseded** 2026-12-29 by D-1418: the measure now counts speech, and races have one of their own.
+### D-1404 · 2026-12-29 · holds · The copied view is one line
+
+**Decision.** P copies the mode, the eye's height, the ground's height where it is known, and the view's address, in one line. The address holds the seed and the camera (`cam=` with latitude, longitude, height, heading, pitch and field of view), so the coordinates stand in it once; addresses with `lat` and `lon` still open. Supersedes D-525.
+
+**Why.** Niklas, 2026-12-29, after pasting one: "Maybe the copy view line should fit on a single line so that it is compact when I paste it."
+
+### D-1405 · 2026-12-30 · holds · The build's checks run for a developer alone
+
+**Question** (WP-2.175). The world's own checks (D-510, D-730) took 17 to 38 s of the main thread in slices of a few milliseconds after a first visit, beside the first walk. Should a player pay for them? **Recommendation.** No: run them with `?dev` or `?checks=1` alone. The tools and the tests run the same functions.
+
+**Decided** 2026-12-30 (Niklas: "Yes to turn off dev checks for the production build deployed on GitHub"). Holds as recommended.
 
 ### D-1415 · 2026-12-29 · holds · The races of the three realms
 
@@ -8770,6 +8784,38 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 ### D-1424 · 2026-12-29 · holds · A realm short of people grows round its main part
 
 **Decision** (WP-3.11). A realm with less than its share of the world takes in neighbors. It now takes those of its main part before those of its lands beyond the water, who left three of 30 worlds with a realm in two halves.
+
+### D-1441 · 2026-12-29 · holds · Gear and buffs on the proving ground
+
+**Question** (WP-2.240). What does one wear and have on it there? **As built.** The best a level allows, for the player and its group: items at the original's caps (1.5 points a level to an attribute, 4 health a level, 10% off casts and swings) and every buff that friends of the same level could hold, the Shaman's among them (since WP-2.242 also that of a caster's own attribute). Everyone is of level 50 unless the address says otherwise. One thing of the original's is left out: what later items add over the caps, some 26 points to an attribute at 50. Buffs that a Healer in the group casts do not add to these. **Recommendation.** Yes: it is the state in which the original is played at 50. Items that one finds take the place of `geared` when loot exists (phase 5).
+
+**Decided** 2026-12-30 (Niklas: "Accept as recommended, sign off on all three, merge and proceed."). As recommended: the best gear and all buffs, until items that one finds take their place.
+
+### D-1442 · 2026-12-29 · holds · Foes against a group in full gear
+
+**Question** (WP-2.240). Foes have no gear and no buffs, so they are now the weaker side. Measured over ten fights each at level 50: a Berserker alone beats three bärsärkar every time, in 15 s; with a Warrior and a Healer it beats four in 13 s, where it took 26 without gear and buffs; a group of four beats eight. **Recommendation.** Leave them until Niklas has played it; then give foes a share of the same gear by rank (common, leader, boss), rather than more health alone.
+
+**Decided** 2026-12-30 (Niklas: "Accept as recommended, sign off on all three, merge and proceed."). As recommended: foes stay as they are until Niklas has played against them.
+
+### D-1443 · 2026-12-29 · holds · Each realm has a second healer
+
+**Decision** (Niklas, 2026-12-29): "we will need a shaman for Midgard. It is the secondary healer of Mid. Albion will need both cleric and friar, and Hib will need druid and warden." The Shaman is the eighth class of the first realm; it amends D-1390's seven. Cleric, Friar, Druid and Warden come with their realms (P-072).
+
+### D-1444 · 2026-12-29 · holds · Scripts will command movement too
+
+**Decision** (Niklas, 2026-12-29): "We will need a rich language for controlling not just actions but also movement. We will consider this later: movement in 8v8 is an art form." It adds to P-072's script language; nothing is built until Niklas returns to it.
+
+### D-1445 · 2026-12-29 · holds · Where our Shaman departs from the original's
+
+**Question** (WP-2.242). Which departures hold? **As built.** (1) No endurance spell: our vigor comes back by itself. (2) No resistances to heat, cold and matter: our damage has no kinds. (3) No cure for nearsight, which nothing here causes. (4) One _Cure_ in place of two spells; the ranks are the original's, 6 for disease and 7 for poison. (5) A renewal gives its figure every 6 s; the original's comes every 14 s in a fight, and ours gives 6/14 of it every 6 s there, which is the same health in smaller steps. (6) _Lend insight_ adds as many points of mana as of the attribute. **Recommendation.** Keep all six; take up resistances for all classes at once, if damage gets kinds.
+
+**Decided** 2026-12-30 (Niklas: "Accept as recommended, sign off on all three, merge and proceed. ... For shamans, we will put a pin in some of these."). The six stand for now. Pinned, to be taken up again: the endurance spell (1), the resistances with kinds of damage (2), and nearsight with its cure (3).
+
+### D-1446 · 2026-12-29 · holds · How the firbolg is modeled
+
+**Question** (WP-2.243). Niklas asked for a newly modeled character "similar to the trolls", a woman and a man: "tall, not fat, broad-chested, narrow-waisted, big round heads." A troll has a body of its own and therefore wears only what was made for it. **(A)** A head of our own on the common body, whose bones are stretched to the firbolg's shape: 2.4 m tall, the chest 1.5 times as thick as the plain body's for its height, the waist 0.9 times, the head 1.5 times. Every garment, helmet and head of hair in the game fits it as it is. **(B)** Head and body both our own, as the troll's. The outline is free, but each garment has to be made again, for the woman and for the man. **As tried.** A draft of A without the new head, seen beside a human and a troll; nothing of it is in the game. **Recommendation.** A: a draft has the outline Niklas described, and what is new is the face, where a firbolg is told from a tall human.
+
+**Decided** 2026-12-30 (Niklas: "Accept as recommended, sign off on all three, merge and proceed."). As recommended: A, a head of our own on the common body.
 
 ### D-1457 · 2026-12-29 · holds · A starting village has at most 300 people
 

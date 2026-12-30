@@ -121,14 +121,41 @@ describe('rows of waves on a shore', () => {
     expect(rowIn(0.6, 5, BREAKERS.far[0] + 1).height).toBe(0);
   });
 
-  it('each have a strength of their own, that changes along the shore', () => {
-    const own = [0, 1, 2, 3, 4, 5].map((n) => rowStrength(n, 100, 200));
-    expect(Math.max(...own) - Math.min(...own)).toBeGreaterThan(0.1);
-    const along = Array.from({ length: 60 }, (_, i) => rowStrength(3, i * 5, 200));
-    expect(Math.max(...along) - Math.min(...along)).toBeGreaterThan(0.2);
-    for (const s of [...own, ...along]) {
-      expect(s).toBeGreaterThan(0.1);
-      expect(s).toBeLessThanOrEqual(1);
+  it('stand along stretches of the shore, taper to nothing and leave gaps', () => {
+    const whole = Array.from({ length: 12 }, (_, n) =>
+      Math.max(...Array.from({ length: 200 }, (_, i) => rowStrength(n, i * 5, 200))),
+    );
+    expect(Math.max(...whole) - Math.min(...whole)).toBeGreaterThan(0.1);
+    // Along shores of every heading, whichever way the texture coordinates run.
+    for (let turn = 0; turn < 180; turn += 15) {
+      const [cs, sn] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
+      const lengths: number[] = [];
+      let flat = 0;
+      let beside = 0;
+      for (let row = 0; row < 60; row++) {
+        let since = -1;
+        let before = 0;
+        for (let m = 0; m < 1500; m += 2) {
+          const [s, t] = [300 * row + m * cs, 170 * row + m * sn];
+          const h = rowStrength(row, s, t);
+          expect(h).toBeGreaterThanOrEqual(0);
+          expect(h).toBeLessThanOrEqual(1);
+          // It thins out over tens of meters.
+          if (m > 0) expect(Math.abs(h - before)).toBeLessThan(0.12);
+          if (h < 0.1) flat++;
+          if (h > 0.4 && rowStrength(row + 1, s, t) < 0.2) beside++;
+          if (h > 0.4 && !(before > 0.4)) since = m > 0 ? m : -1;
+          if (!(h > 0.4) && before > 0.4 && since >= 0) lengths.push(m - since);
+          before = h;
+        }
+      }
+      lengths.sort((p, q) => p - q);
+      const middle = lengths[lengths.length >> 1]!;
+      expect(middle, `${turn}°`).toBeGreaterThan(40);
+      expect(middle, `${turn}°`).toBeLessThan(120);
+      expect(flat / 45000, `${turn}°`).toBeGreaterThan(0.12);
+      expect(flat / 45000, `${turn}°`).toBeLessThan(0.45);
+      expect(beside / 45000, `${turn}°`).toBeGreaterThan(0.05);
     }
   });
 

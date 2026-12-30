@@ -43,6 +43,7 @@ import {
   vec2,
   vec3,
 } from 'three/tsl';
+import { kernelReady } from '../../common/drawingPipelines';
 import { CUBE_FACES } from '../../../core/coords';
 import { cubeFaceUv } from '../../common/climateTexture';
 
@@ -167,6 +168,7 @@ export class CoverageBake {
     nowMs: number,
     drift = 0,
   ): boolean {
+    if (!kernelReady(renderer, this.kernel)) return false;
     // Game seconds since the last call: how fast the clock runs per frame.
     const step = Math.abs(gameTime - this.seenAt);
     this.seenAt = gameTime;

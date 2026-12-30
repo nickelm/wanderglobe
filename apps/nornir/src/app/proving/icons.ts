@@ -20,6 +20,9 @@ export type SignId =
   | 'speed'
   | 'sick'
   | 'strong'
+  | 'diseased'
+  | 'blight'
+  | 'renewal'
   | 'haste';
 
 /** A sign: its name for who points at it, its color, and its strokes in a square of 24. */
@@ -67,6 +70,24 @@ const SIGNS: Readonly<Record<SignId, { name: string; color: string; path: string
     name: 'Resurrection sickness',
     color: '#c5d86d',
     path: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8.5 9.5h.01M15.5 9.5h.01M8 16.5c2-3 6-3 8 0',
+  },
+  // A flask with something in it.
+  diseased: {
+    name: 'Diseased',
+    color: '#d3d25a',
+    path: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8',
+  },
+  // A mushroom.
+  blight: {
+    name: 'Blighted',
+    color: '#a5da43',
+    path: 'M3 12a9 8 0 0 1 18 0zM10 12v7a2 2 0 0 0 4 0v-7',
+  },
+  // A cross that goes round.
+  renewal: {
+    name: 'Renewal',
+    color: '#8ff0a4',
+    path: 'M12 8v8M8 12h8M20 12a8 8 0 1 1-3-6.2M17 2v4h-4',
   },
   // An arrow up, on a line.
   strong: { name: 'Strengthened', color: '#f2c85a', path: 'M12 18V4M6 10l6-6 6 6M5 21h14' },
@@ -126,7 +147,9 @@ export const signOf = (does: Enchantment): Sign | null =>
     ? { id: does.attribute, text: `−${does.points}` }
     : does.kind === 'sloth'
       ? { id: 'sluggish', text: `−${Math.round(100 * does.share)}%` }
-      : null;
+      : does.kind === 'disease'
+        ? { id: 'diseased', text: '' }
+        : null;
 
 /** Seconds, or minutes where there are more than one and a half. */
 const left = (s: number): string => (s > 90 ? `${Math.ceil(s / 60)}m` : `${Math.ceil(s)}`);
@@ -150,10 +173,13 @@ export function signsOn(f: Fighter, now: number): Sign[] {
     ...until('root', f.holds.until.root),
     ...(f.slowed(now) ? until('slow', f.slowUntil) : []),
     ...until('bleed', f.wound?.until ?? 0),
+    ...until('blight', f.ails.blight?.until ?? 0),
+    ...until('diseased', f.ails.diseased),
     ...points('strength'),
     ...points('dexterity'),
     ...until('sluggish', f.sluggishUntil),
     ...until('sick', f.sickUntil),
+    ...until('renewal', f.ails.renewal?.until ?? 0),
     ...until('armor', charmed.armor?.until ?? 0),
     ...(charmed.ward > now ? [{ id: 'ward' as const, text: '' }] : []),
     ...(charmed.travel.until > now

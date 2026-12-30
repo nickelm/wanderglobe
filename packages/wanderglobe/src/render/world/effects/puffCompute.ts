@@ -40,6 +40,7 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
+import { kernelReady } from '../../common/drawingPipelines';
 import { CURVE_ROWS, CURVE_SAMPLES, curveTable } from './curves';
 import { LOOKS, lookMotion } from './presets';
 import { FAN, GROUND_WIND, MOTION_ROWS, SHEAR_HEIGHT, SINK } from './puffModel';
@@ -232,6 +233,9 @@ export class PuffBuffers {
   ): void {
     const u = this.u;
     const pool = this.pool;
+    // Both, before either runs: what was thrown meanwhile waits in the pool.
+    const updates = kernelReady(renderer, this.updateKernel);
+    if (!kernelReady(renderer, this.spawnKernel) || !updates) return;
     u.dt.value = o.dt;
     u.time.value = o.time;
     u.wind.value.set(...o.wind);

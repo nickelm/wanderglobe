@@ -46,4 +46,22 @@ healer:
   when in a fight: haste for all
   when at rest and a friend is under 95%: cast small heal on them
   when at rest: strengthen all
+
+shaman:
+  fight the main assist's target, the leader's target
+  when I am held: break free
+  when a friend is under 50%: cast heal or small heal on them
+  when a friend is diseased: cast cure on them
+  when a friend is blighted: cast cure on them
+  when in a fight: root a spare foe
+  when a friend has fallen: raise them
+  when 2 friends are under 75%: cast group renewal or group heal
+  when a friend is under 85%: cast renewal on them
+  when a friend is under 70%: cast heal or small heal on them
+  when in a fight and my mana is over 40%: cast disease
+  when 2 foes are near my target and my mana is over 40%: cast blight cloud
+  when in a fight and my mana is over 40%: cast blight
+  when in a fight and my mana is over 40%: strike
+  when at rest and a friend is under 95%: cast small heal on them
+  when at rest: strengthen all
 `).plan;

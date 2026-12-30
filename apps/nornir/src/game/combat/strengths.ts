@@ -4,9 +4,9 @@
  * One spell lies once on a fighter: the greater of two casters'. A held one is felt while its caster
  * lives and is within `CASTING.holds` m, and comes back as it draws near again; it ends with its
  * caster's fall. Gifts of one kind from several spells add up, but for haste, of which the greatest
- * counts, and what a blow adds, of which the second counts by half, the third by a quarter.
+ * counts, two of one kind (`ONE_OF`), of which the greater does, and what a blow adds, of which the second counts by half, the third by a quarter.
  */
-import { CASTING } from '../classes';
+import { CASTING, ONE_OF } from '../classes';
 import type { Gifts, Spell, Strengthening } from '../classes';
 import type { Fighter } from './combat';
 
@@ -19,6 +19,10 @@ export interface Held {
   /** Whether its caster is near enough, for one that is held. */
   felt: boolean;
 }
+
+/** Whether it is of what makes one ready (`Combat.strengthen`): held by nobody, and without an end. */
+export const isReadiness = (h: Held): boolean =>
+  h.does.holds === undefined && h.does.lasts === undefined;
 
 const size = (g: Gifts): number => Object.values(g).reduce((s: number, x: number) => s + x, 0);
 const EMPTY: Readonly<Gifts> = {};
@@ -82,8 +86,13 @@ export class Strengths {
   private add(): void {
     const sum: Gifts = {};
     const edges: number[] = [];
-    for (const { felt, does } of this.held.values()) {
-      if (!felt) continue;
+    const less = new Set<string>();
+    for (const [a, b] of ONE_OF) {
+      const [one, other] = [this.held.get(a), this.held.get(b)];
+      if (one?.felt && other?.felt) less.add(size(one.does.gives) < size(other.does.gives) ? a : b);
+    }
+    for (const { felt, does, spell } of this.held.values()) {
+      if (!felt || less.has(spell.id)) continue;
       for (const [k, x] of Object.entries(does.gives) as [keyof Gifts, number][])
         if (k === 'edge') edges.push(x);
         else sum[k] = k === 'haste' ? Math.max(sum[k] ?? 0, x) : (sum[k] ?? 0) + x;

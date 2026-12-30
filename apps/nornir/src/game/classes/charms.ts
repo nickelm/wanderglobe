@@ -20,6 +20,7 @@ import { checkLevel, LEVELS } from './levels';
 import type { LineId } from './lines';
 import type { ClassId } from './sheets';
 import type { Holding } from './holds';
+import type { Ailing } from './ills';
 import type { Strengthening } from './strengths';
 
 export type CharmId =
@@ -41,6 +42,8 @@ export type Enchantment =
   | { kind: 'burst'; speed: number; lasts: number }
   /** Asleep, rooted, stunned; or awake again (WP-2.222, `holds.ts`). */
   | Holding
+  /** Ill, or well again (WP-2.242, `ills.ts`). */
+  | Ailing
   /** One stronger, held or for a time (WP-2.219, `strengths.ts`). */
   | Strengthening;
 

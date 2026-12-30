@@ -252,14 +252,14 @@ describe('the strengthening spells', () => {
       }
   });
 
-  it('begin at the first version of each, and are a Healer’s and a Runemaster’s', () => {
+  it('begin at the first version of each, and are the healers’ and a Runemaster’s', () => {
     for (const [id, { of, rungs }] of Object.entries(LADDERS)) {
       const from = rungs[0]![0];
       if (from > 5) expect(at({ ...of, level: from - 1 }, id as StrengthId), id).toBeUndefined();
     }
     for (const id of CLASS_IDS)
       expect(strengthsOf({ class: id, level: 50, trains: 'strikes' }).length > 0).toBe(
-        id === 'priest' || id === 'mage',
+        id === 'priest' || id === 'shaman' || id === 'mage',
       );
     // One who trains to heal has the base ones, and none to hold is no list caster.
     expect(strengthsOf({ class: 'priest', level: 50, trains: 'healing' })).toHaveLength(4);

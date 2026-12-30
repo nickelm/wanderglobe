@@ -5,7 +5,7 @@
  * rules' own account (`Combat.styleAccount`, `Combat.check`), so that what is read is what is fought
  * by. No DOM here.
  */
-import { LINE_STYLES, spellName } from '../../game/classes';
+import { LINE_STYLES, spellName, DISEASE, RENEWAL } from '../../game/classes';
 import type { Enchantment, Healing, LineStyle, Spell, Strengthening } from '../../game/classes';
 import { isStyle, slotOf, STYLE_TRACES } from '../../game/combat';
 import type {
@@ -227,7 +227,19 @@ export function spellLook(
 ): AbilityLook {
   const { casting, next, spec } = combat.get(id);
   const reason = combat.checkSpell(id, spell.id, friend)?.reason;
-  const { damage, heals, raises, slows, drains, does: charm, shot, mana, vigor, area } = spell;
+  const {
+    damage,
+    heals,
+    raises,
+    slows,
+    drains,
+    does: charm,
+    shot,
+    mana,
+    vigor,
+    area,
+    over,
+  } = spell;
   // A shot is a blow of the bow besides.
   const [least, most] = (shot && spec.swing?.damage) || [0, 0];
   return {
@@ -239,6 +251,7 @@ export function spellLook(
     out: OUT.includes(reason),
     title: facts(spell.name, key, [
       damage && range(damage[0] + least, damage[1] + most),
+      over && `at once and every ${over.every} s for ${over.lasts} s`,
       heals && healWords(heals),
       raises &&
         `raises a friend with ${percent(raises.health)} health, ${percent(raises.mana)} mana`,
@@ -246,7 +259,7 @@ export function spellLook(
       area !== undefined && `all within ${area} m of ${spell.own ? 'you' : 'the target'}`,
       slows && `slow ${percent(1 - slows.factor)}, ${slows.lasts} s`,
       drains !== undefined && `heals ${percent(drains)}`,
-      spell.cast ? `${spell.cast.toFixed(1)} s` : 'at once',
+      spell.cast ? `${combat.castTime(id, spell).toFixed(1)} s` : 'at once',
       !spell.own && `${Math.round(spell.range)} m`,
       mana > 0 && `${mana} mana`,
       vigor !== undefined && vigor > 0 && `${vigor} vigor`,
@@ -256,8 +269,13 @@ export function spellLook(
 }
 
 /** What a heal gives, in figures (WP-2.218). */
-export function healWords({ to, points, share, own }: Healing): string {
+export function healWords({ to, points, share, own, over }: Healing): string {
   if (own) return `gives ${percent(share!)} of your health, costs ${percent(share! / 2)}`;
+  if (over) {
+    const each = Math.round(points![0]);
+    const less = Math.round(points![0] * RENEWAL.fighting);
+    return `+${each} every ${over.every} s (${less} in a fight), ${over.lasts} s${to === 'one' ? '' : ', group'}`;
+  }
   const much = points ? `+${range(points[0], points[1])}` : `+${percent(share!)} of your health`;
   return to === 'one'
     ? much
@@ -298,6 +316,10 @@ export function charmWords(does: Enchantment): string {
       return `${Math.round(does.lasts)} s${does.hold === 'stun' ? '' : ', until hurt'}`;
     case 'wake':
       return 'wakes a friend';
+    case 'disease':
+      return `slow ${percent(DISEASE.slower)}, −${100 * DISEASE.weaker}% strength, heals ${percent(DISEASE.heals)}, ${Math.round(does.lasts)} s`;
+    case 'cure':
+      return does.blights ? 'ends disease and blight' : 'ends disease';
     case 'burst':
       return `+${percent(does.speed - 1)} speed, ${Math.round(does.lasts)} s, out of combat`;
   }

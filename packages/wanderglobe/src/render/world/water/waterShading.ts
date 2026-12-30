@@ -142,6 +142,10 @@ export function waveSet(count = 32): Wave[] {
   return waves;
 }
 
+/** The peak slope of each wave of the swell, and the shares of three such that show and stand whole. */
+const SWELL_SLOPE = 0.012;
+const SWELL_AGREES = [0.3, 1] as const;
+
 /**
  * Swell: long waves raised by distant storms, in two systems whose
  * 3D directions are far apart, so one of them runs across the surface anywhere on
@@ -169,7 +173,7 @@ export function swellSet(): Wave[] {
       waves.push({
         n,
         wavelength: WAVE_PERIOD / Math.hypot(...n),
-        slope: 0.012,
+        slope: SWELL_SLOPE,
         phase: 2 * Math.PI * r.nextFloat(),
       });
     }
@@ -476,7 +480,14 @@ export class WaterShading {
           .mul(sea)
           .mul(smoothstep(3, 40, i.height.negate()))
           .mul(this.waveStrength);
+        const windWaves = grad;
+        grad = vec3(0);
         for (const w of this.swell) wave(w, swellAt.mul(w.slope) as F);
+        // Only where the three of a system agree: a few waves of nearly one heading alone draw
+        // lines over the whole sea, which from a height look like a plowed field.
+        const rolling = grad.toVar() as V3;
+        const agree = length(rolling).div(swellAt.mul(3 * SWELL_SLOPE).add(1e-6));
+        grad = windWaves.add(rolling.mul(smoothstep(...SWELL_AGREES, agree))) as V3;
         const tangentGrad = grad.sub(i.up.mul(dot(grad, i.up)));
         const waveNormal = normalize(i.up.sub(tangentGrad)) as V3;
         // Beckmann–GGX correspondence: α² ≈ 2σ².

@@ -90,6 +90,13 @@ export interface MemoryBudget {
    * map is drawn, by one.
    */
   readonly trailWorkers: number;
+  /**
+   * Whether drawing pipelines are compiled beside the page, several at once, and those of every
+   * world as the first one loads (`DrawingPipelines`). Without it each is compiled where it is first
+   * drawn, one after the other, and the picture waits: a phone's browser ended a page that asked for
+   * many at once.
+   */
+  readonly pipelinesBeside: boolean;
 }
 
 /** A profile's runtime budgets: how much the engine computes, and how far. */

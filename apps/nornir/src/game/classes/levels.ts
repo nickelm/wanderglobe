@@ -29,6 +29,12 @@ export const LEVELS = {
    */
   /** `plain`: the points a plain constitution stands for in health, by which one more is reckoned. */
   health: { base: 20, body: 150, per: 250, heavy: 40, plain: 210 },
+  /**
+   * The most that items may add for each level: to one attribute, and to health, as OpenDAoC has it
+   * (D-1441). At 50 that is 75 points and 200 health. And the
+   * share they take off a cast at the most.
+   */
+  items: { attribute: 1.5, health: 4, casting: 0.1 },
 } as const;
 
 export function checkLevel(level: number): number {

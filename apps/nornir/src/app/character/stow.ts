@@ -2,7 +2,7 @@
  * Where things hang on a dressed body (P-051). The sockets are measured on a lean outfit; here a
  * thing gives way to what is worn beneath it: long arms go to a pack's side, a shield over the
  * pack, a bow over the quiver, and all of it lies on the cloak, which stands off the back. A blade
- * at the hip leans out over a skirt. Worked out once, when the gear changes.
+ * at the hip leans out over a skirt, and an axe or a mace hangs so far down that its head is at the waist. Worked out once, when the gear changes.
  */
 import type { Rig } from '../../game/animation';
 import { quatMul, rotate } from '../../game/animation/math';
@@ -20,11 +20,20 @@ export const STOW_TUNING = {
   beside: { x: 0.19, z: 0.11 },
   /** How far a shield's hollow takes the pack in (m). */
   hollow: 0.05,
+  /**
+   * An axe or a mace at the hip: its head, so far up the haft from the grip (m, as large as it is
+   * drawn: `HELD_LARGE`, D-1219), is at the waist, so far over the pelvis and before it; the haft
+   * runs back along the thigh (rad), as a blade does, and so clears a small one's ground.
+   */
+  hafted: { types: ['axe', 'mace'], head: 0.6, over: -0.08, before: -0.02, back: 0.5 },
   /** How far a thing at the hip leans out over each skirt, below the waist (rad). */
   skirts: { robe: 0.24, hauberk: 0.08, cuirass: 0.08 } as Readonly<Record<string, number>>,
 } as const;
 
-/** What hangs from a socket on someone who wears `worn`. `depthOf` is how far a part stands out. */
+/**
+ * What hangs from a socket on someone who wears `worn`. `depthOf` is how far a part
+ * stands out; `own` says that the sockets are on a body of its own, a troll's, which is as tall as its axe.
+ */
 export function stowed(
   rig: Rig,
   socket: SocketFrame,
@@ -32,12 +41,23 @@ export function stowed(
   item: Item,
   worn: Equipment['items'],
   depthOf: (part: string) => number,
+  own = false,
 ): SocketFrame {
   const T = STOW_TUNING;
   if (place.startsWith('hip')) {
     const lean = T.skirts[worn.chest?.type ?? ''] ?? 0;
-    if (lean === 0) return socket;
+    const hafted = !own && T.hafted.types.some((t) => t === item.type);
+    if (lean === 0 && !hafted) return socket;
     const f = inModel(rig, socket);
+    if (hafted) {
+      const { head, over, before, back } = T.hafted;
+      turnAbout(f, f.t, [back, 0, 0]);
+      const up = [0, 0, 0];
+      rotate(up, 0, f.r, 0, 0, head, 0);
+      f.t[1] = rig.restModelT[rig.role.pelvis * 3 + 1] + over - up[1];
+      f.t[2] = before - up[2];
+    }
+    if (lean === 0) return inBone(rig, socket.bone, f);
     // About a line along the waist, to the side the thing hangs on.
     const waist = rig.restModelT[rig.role.pelvis * 3 + 1] + 0.12;
     turnAbout(f, [Math.sign(f.t[0]) * WAIST, waist, 0], [0, 0, Math.sign(f.t[0]) * lean]);

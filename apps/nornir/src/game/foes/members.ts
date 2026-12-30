@@ -35,6 +35,7 @@ export const MEMBER_GEAR: Readonly<Record<ClassId, FoeGear>> = {
   mage: { weapon: 'staff', type: 'staff', offHand: 'none', weight: 'cloth', wear: 0.1 },
   summoner: { weapon: 'staff', type: 'staff', offHand: 'none', weight: 'cloth', wear: 0.1 },
   priest: { weapon: 'oneHanded', type: 'mace', offHand: 'shield', weight: 'mail', wear: 0.1 },
+  shaman: { weapon: 'oneHanded', type: 'mace', offHand: 'shield', weight: 'mail', wear: 0.1 },
   archer: { weapon: 'bow', type: 'bow', offHand: 'none', weight: 'leather', wear: 0.1 },
   assassin: { weapon: 'oneHanded', offHand: 'none', weight: 'leather', wear: 0.1 },
 };

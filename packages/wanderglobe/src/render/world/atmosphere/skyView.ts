@@ -98,6 +98,7 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
+import { kernelReady } from '../../common/drawingPipelines';
 import { DEG, KM } from '../../../core/units';
 import { AtmosphereNodes } from './atmosphere';
 import { LUMA, SKY_STEP_LINEAR, SKY_VIEW_HEIGHT, SKY_VIEW_WIDTH, skyViewHorizon } from './model';
@@ -381,6 +382,12 @@ export class SkyView {
       air.inScatter.value !== b.inScatter ||
       Math.abs(air.vibrance.value - b.vibrance) > 1e-3;
     if (!stale) return false;
+    this.kernel ??= this.bakeKernel();
+    if (!kernelReady(renderer, this.kernel)) {
+      // Marched per pixel until the table can be baked.
+      if (Number.isNaN(b.r)) this.marchBlend.value = 1;
+      return false;
+    }
 
     this.bakeRadius.value = r;
     this.bakeChords.value.set(
@@ -393,7 +400,6 @@ export class SkyView {
     this.bakeSunLight.value = sunLight;
     this.bakeMoonLight.value = moonLight;
     this.bakeGlow.value = this.nightGlow.value;
-    this.kernel ??= this.bakeKernel();
     void renderer.compute(this.kernel);
     b.r = r;
     b.muS = muS;
