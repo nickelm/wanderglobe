@@ -3857,6 +3857,7 @@ The triangles fall because trees are now culled one by one; today a whole part i
 - **The switch off.** A frame of the leafy wood from this branch and from 196ceb38 has the same parts, trees, triangles, draws and floor items, and differs only by the dither's white noise (mean 0.00 of 255, 5 at most). A digest of 173,141 floor items and 15,531 trunks is the same.
 - **Near to middle form** (_merged_): a step of 1 m over the border changes the picture by at most 0.24 of 255 more than the same step with one form throughout, on a change of 4 to 6.5.
 - **Middle form to impostor** (_merged_, 20 shapes, five lights): with leaves on, 92% to 99% of the outline is kept. The mean brightness agrees within 10 of 255 in every case and within 5 in most; the largest differences are firs in snow (8 brighter) and pines against the light (10 darker). In winter the twigs keep 85% to 94% of theirs.
+- **Impostor to canopy shell** (_merged_, one high view at noon): the forest darkens there today too. With grown trees the step is smaller, about 13 of 255 in green against 20 today, but the forest before it is a little yellower: 5 to 11 of 255 less blue than today's.
 - **At load:** on this machine the forms are made in 0.9 s in one step and the impostors baked in 0.6 to 1.2 s, the first tree's step the longest (0.1 to 0.3 s). This happens before trees are shown, not as they come into view.
 - **The giants** (a made-up wood of 1.3 km²): 88 become 102, and 75 of 15,534 trees (0.5%) give way.
 
@@ -3877,7 +3878,7 @@ Each run prints the GPU and frame time of an 80 s walk and turn in a leafy and a
 **Not verified.**
 
 - Any real graphics card: the gate, the time the forms and impostors take at load, and steps on the main thread as trees come into view.
-- Motion, but for the two walks frame by frame; MSAA's shimmer on leaves; the shell's border at 2 km beyond a look at one vista.
+- Motion, but for the two walks frame by frame; MSAA's shimmer on leaves; the shell's border at 2 km in other light than noon.
 - A browser. In Chromium on this machine's software renderer the app started with the switch and without an error, but was still planning rivers after five minutes, before any tree is drawn.
 
 **What is weak.**
