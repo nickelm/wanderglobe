@@ -26,7 +26,7 @@
       "package": "WP-2.248c",
       "date": "2026-12-30",
       "name": "grown trees in a conifer wood",
-      "look": "With ?trees=grown: spires of several ages, and low sun between the trunks. Look for trees that are all alike.",
+      "look": "With ?trees=grown: firs and pines of several ages, boughs near the eye, spires on the slope behind. Look for trees that are all alike. Then turn the clock to 6: the spires should stand dark against the low sun.",
       "eye": {
         "lat": 53.693547,
         "lon": -132.07505,
@@ -36,9 +36,9 @@
       },
       "clock": {
         "day": 145,
-        "hour": 6.3
+        "hour": 11
       },
-      "view": "taiga-low",
+      "view": "taiga-noon",
       "settled": "any"
     },
     {
