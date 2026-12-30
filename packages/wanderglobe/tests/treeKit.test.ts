@@ -22,7 +22,7 @@ import type { TreeKind } from '../src/world/placement/trees';
  * The hash of `assets/kits/trees.glb`. A change of the grower changes it: build the file again with
  * tools/treeKit/build.py, look at the trees, and set the hash it prints.
  */
-const SHA = 'ed67ef397d6aaa89db230de6554ddac1dc6f00c9593c50507799118c5eb3723b';
+const SHA = '6d97964a6eed5c233897931de661c068cd9565aea7975986406120ac30f70ecc';
 /** Triangles: near (to 40 m) and middle (to 200 m, the class's budget in spec.ts). */
 const BUDGET = [1500, 420] as const;
 
@@ -177,6 +177,9 @@ const cross = (a: P, b: P): P => [
 
 const KINDS = ['oak', 'broadleaf', 'birch', 'poplar', 'fir', 'pine'];
 const SHAPES = ['young', 'grown', 'broad', 'old'];
+/** Wood without leaves. */
+const DEAD = ['oak-dead', 'fir-dead'];
+const isDead = (t: GrownTree) => DEAD.includes(t.id);
 
 describe.each([...trees.values()].map((t) => [t.id, t] as [string, GrownTree]))('%s', (_, tree) => {
   const [near, middle] = tree.forms;
@@ -235,7 +238,8 @@ describe.each([...trees.values()].map((t) => [t.id, t] as [string, GrownTree]))(
         both += v & b[i]!;
         any += v | b[i]!;
       });
-      expect(both / any, `at ${turn} rad`).toBeGreaterThan(0.86);
+      // Bare limbs are a cell or two wide here, and the middle form leaves their twigs out.
+      expect(both / any, `at ${turn} rad`).toBeGreaterThan(isDead(tree) ? 0.7 : 0.86);
     }
   });
 
@@ -247,9 +251,10 @@ describe.each([...trees.values()].map((t) => [t.id, t] as [string, GrownTree]))(
     tree.forms.forEach((m, k) => {
       const wood = about.wood![k]! * 3;
       expect(isCard(m, m.index[wood - 1]!)).toBe(false);
-      expect(isCard(m, m.index[wood]!)).toBe(true);
+      if (isDead(tree)) expect(m.index.length).toBe(wood);
+      else expect(isCard(m, m.index[wood]!)).toBe(true);
     });
-    expect(about.clear).toBeLessThan(0.6 * about.height);
+    if (!isDead(tree)) expect(about.clear).toBeLessThan(0.6 * about.height);
   });
 });
 
@@ -276,7 +281,7 @@ describe.each(KINDS)('the shapes of a %s', (kind) => {
 describe('the file', () => {
   it('holds every kind in every shape', () => {
     expect([...trees.keys()].sort()).toEqual(
-      KINDS.flatMap((k) => SHAPES.map((s) => `${k}-${s}`)).sort(),
+      [...KINDS.flatMap((k) => SHAPES.map((s) => `${k}-${s}`)), ...DEAD].sort(),
     );
   });
 

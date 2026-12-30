@@ -1,6 +1,6 @@
 # The tree kit
 
-A script that grows trees in headless Blender: a habit in, `assets/kits/trees.glb` out (P-078, D-1450). It grows six kinds in four shapes each (WP-2.248): oak, broadleaf (a linden's look), birch, poplar, fir and pine, each young, grown, broad and old. A tree's name is `<kind>-<shape>`. Every shape is our own, grown here from a few numbers and a seed. Nothing is downloaded and nothing imitates another work.
+A script that grows trees in headless Blender: a habit in, `assets/kits/trees.glb` out (P-078, D-1450). It grows six kinds in four shapes each (WP-2.248): oak, broadleaf (a linden's look), birch, poplar, fir and pine, each young, grown, broad and old. A tree's name is `<kind>-<shape>`. Two dead ones, `oak-dead` and `fir-dead`, are wood alone. Every shape is our own, grown here from a few numbers and a seed. Nothing is downloaded and nothing imitates another work.
 
 The look in one line: a trunk that grips the ground, limbs that grow out of it in one smooth body, and soft cushions of leaves on them with sky between.
 

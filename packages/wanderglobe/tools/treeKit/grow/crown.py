@@ -78,6 +78,8 @@ def sky(tree, points, normals, bvh=None):
 
 def cards(tree, key, form):
     """The cards of a form (0 near, 1 middle): corners in order, their centers and their tiles."""
+    if not tree.masses:
+        return []
     out = fans(tree, key) if tree.boughs else cushions(tree, key)
     if form == 1:
         out = gather(tree, out, key)

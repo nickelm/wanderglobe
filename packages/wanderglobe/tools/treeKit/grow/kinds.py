@@ -1,4 +1,5 @@
-"""The kinds of tree and their four shapes, as habits (habits.py): young, grown, broad and old."""
+"""The kinds of tree and their four shapes, as habits (habits.py): young, grown, broad and old; and a
+dead form of some."""
 
 from .habits import Habit, Kind, Tier, Whorls
 
@@ -344,6 +345,35 @@ POPLAR_OLD = Habit(
     crook=0.022, cushion=1.45, under=1.0, apart=0.66, skin=(820, 195), cards=4.1, card=1.9, gather=2.4, clear=3.0, voxel=0.05, seed=6,
 )
 
+# --- Dead ------------------------------------------------------------------------------------------
+# For ruins and haunted places: the wood alone, its limbs broken off, its crown gone.
+
+OAK_DEAD = Habit(
+    bark="furrowed", leaf="oak",
+    bole=((0.0, 1.45), (0.6, 1.22), (1.3, 1.06), (2.2, 1.02), (3.1, 1.06), (3.9, 0.92)),
+    leader=((-0.2, 3.9, 0.15, 0.70), (0.35, 5.8, -0.25, 0.52), (-0.1, 7.6, 0.3, 0.36), (0.1, 8.7, 0.5, 0.07)),
+    leader_mass=0,
+    snags=(
+        (3.0, 200, 5.6, 2.6, 0.46), (3.6, 20, 4.6, 3.4, 0.42), (3.4, 110, 3.6, 1.0, 0.34), (4.4, 290, 4.2, 3.8, 0.36),
+        (5.6, 60, 2.8, 3.4, 0.26), (6.2, 235, 2.6, 3.2, 0.25), (7.0, 140, 1.7, 2.4, 0.18),
+    ),
+    roots=((12, 1.5), (70, 1.1), (133, 1.45), (196, 1.2), (250, 1.55), (318, 1.2)), flare=0.75, knots=0.07,
+    skin=(1250, 410), voxel=0.05, seed=12,
+)
+#: A gray mast with the stubs of its storeys, its top snapped.
+FIR_DEAD = Habit(
+    bark="plated", leaf="fir",
+    bole=((0.0, 0.80), (0.7, 0.60), (2.0, 0.53), (4.5, 0.47), (7.5, 0.40)),
+    leader=((0.2, 7.5, 0.1, 0.40), (0.1, 10.0, 0.25, 0.32), (0.35, 12.6, 0.1, 0.22), (0.55, 13.8, 0.1, 0.04)),
+    leader_mass=0,
+    snags=tuple(
+        (2.6 + 0.42 * i, 137.5 * i % 360, (3.3 - 0.1 * i) * (1, 0.5, 0.8, 0.35)[i % 4], (-0.8 + 0.03 * i) * (1, 0.5, 0.8, 0.3)[i % 4], 0.15 - 0.003 * i)
+        for i in range(25)
+    ),
+    roots=((10, 0.55), (95, 0.45), (185, 0.58), (275, 0.48)), flare=0.5, knots=0.03,
+    skin=(1000, 410), voxel=0.042, seed=5,
+)
+
 SHAPES = ("young", "grown", "broad", "old")
 
 KINDS = {
@@ -357,3 +387,5 @@ KINDS = {
         "poplar": (POPLAR_YOUNG, POPLAR_GROWN, POPLAR_BROAD, POPLAR_OLD),
     }.items()
 }
+for _kind, _habit in (("oak", OAK_DEAD), ("fir", FIR_DEAD)):
+    KINDS[_kind].forms["dead"] = _habit
