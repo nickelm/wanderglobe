@@ -141,6 +141,8 @@ const REST_PATIENCE = 4000;
 
 /** The grass and its roots stand this near the eye at most (m). */
 const GRASS_NEAR = 100;
+/** How far beside a cleared line a tree's crown may stand in it (m). */
+const CROWN_REACH = 12;
 
 export class WorldScene {
   /** The engine profile the view was made with (`WorldSceneOptions.profile`). */
@@ -439,6 +441,24 @@ export class WorldScene {
       this.cities.enabled ? this.cities.grassTester(c, reach) : null;
     this.bridges = new BridgeLayer(this.terrain, this.lighting);
     this.sites = new SiteLayer(this.terrain, this.lighting);
+    // Trees and the shell over them leave the ground a site keeps clear.
+    this.sites.onClear = (lines) => {
+      this.terrain.currentWorld?.infra?.keepClear(lines);
+      const R = options.radius;
+      const round = lines.map(({ a, b, reach }) => {
+        const from = new Vec3d(...a);
+        const to = new Vec3d(...b);
+        const far = from.distanceTo(to) / 2 + (reach + CROWN_REACH) / R;
+        return { middle: from.add(to).scale(0.5), far };
+      });
+      const touched = (t: TileKey): boolean => {
+        const { c, angle } = tileCap(t);
+        return round.some(({ middle, far }) => c.distanceTo(middle) < angle + far);
+      };
+      this.forest.dropWhere(touched);
+      this.groundCover.dropWhere(touched);
+      this.terrain.lowerShell(touched);
+    };
     this.tunnels = new TunnelLayer(this.terrain, this.lighting);
     this.openings = new OpeningLayer(this.terrain, this.lighting);
     this.obstacleHost = new SceneObstacles(this, options.radius);

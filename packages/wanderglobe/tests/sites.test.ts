@@ -92,6 +92,53 @@ describe("a site's stones (P-079)", () => {
   });
 });
 
+describe('the parts of an arcade (WP-3.14)', () => {
+  const bay = (o: Partial<SiteStone> = {}): SiteStone =>
+    stone({ size: [12, 2, 6], shape: 'arch', stands: { top: 120, ground: 100 }, ...o });
+  const R0 = (p: Vec3d): number[] => [p.x, p.y, p.z - R];
+
+  it('are built to a height of their own, whatever ground is given', () => {
+    for (const ground of [0, 100]) {
+      const p = placeStone(bay(), ground, R);
+      expect(R0(p.at)[2]).toBeCloseTo(120, 4);
+      expect(p.y.length()).toBeCloseTo(6, 6);
+      // Their middle is the stone's own, not its near side.
+      expect(R0(p.at)[0]).toBeCloseTo(0, 4);
+    }
+  });
+
+  it('stop a body at the piers and let it through under the arch', () => {
+    const got: Solid[] = [];
+    stoneSolids([bay()], () => 0, R, (s) => got.push(s)); // prettier-ignore
+    // Along the heading is north: the piers lie 5.2 m from the middle.
+    const at = (y: number, h: number) =>
+      got.some((b) => {
+        const d = new Vec3d(0, y / R, 1).sub(b.at);
+        return (
+          Math.abs(d.dot(b.ax)) * R < b.halfLength &&
+          Math.abs(d.dot(b.side)) * R < b.halfWidth &&
+          h > b.base &&
+          h < b.top
+        );
+      });
+    expect(at(5.5, 116)).toBe(true);
+    expect(at(-5.5, 116)).toBe(true);
+    expect(at(0, 116)).toBe(false);
+    expect(at(0, 119)).toBe(true);
+  });
+
+  it('have a model each', () => {
+    for (const shape of ['arch', 'arch-broken', 'conduit', 'block'] as const) {
+      const { position } = buildModel(modelSpec(placeStone(bay({ shape }), 0, R).model));
+      const [x, y, z] = [0, 1, 2].map((k) => position.filter((_, i) => i % 3 === k));
+      expect(Math.max(...x!.map(Math.abs)), shape).toBeLessThan(0.52);
+      expect(Math.max(...y!), shape).toBeLessThan(0.03);
+      expect(Math.min(...y!), shape).toBeCloseTo(-1, 1);
+      expect(Math.max(...z!.map(Math.abs)), shape).toBeLessThan(0.55);
+    }
+  });
+});
+
 describe("a site's ground (P-079)", () => {
   const site = { at: [0, 0, 1] as [number, number, number], reach: 2000 };
   const dir = (x: number, y: number) => new Vec3d(x / R, y / R, 1).normalize();
@@ -104,6 +151,8 @@ describe("a site's ground (P-079)", () => {
     );
     expect(g.wet(dir(0, 0))).toBe(true);
     expect(g.taken(dir(0, 0), 60)).toBe(false);
+    expect(g.way(dir(0, 0), 60)).toBe(false);
+    expect(g.land(dir(0, 0))).toEqual({ height: -1, wet: true });
   });
 
   it('is taken round a settlement, as far as the site itself reaches', () => {

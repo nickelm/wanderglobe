@@ -1,0 +1,101 @@
+{
+  "name": "The stump of an arch at its left pier, the rest of the bay fallen (WP-3.14, P-080); unit size: x 1 along it centered, y from −1 at its foot to 0 at its top, z ±0.5 through it)",
+  "class": "building",
+  "ground": false,
+  "groups": {
+    "stone": "stone",
+    "course": "stone-dark",
+    "rubble": "#7F7A72"
+  },
+  "parts": [
+    {
+      "type": "loft",
+      "group": "stone",
+      "sides": 4,
+      "stations": [
+        {
+          "x": -0.5,
+          "y": -0.5,
+          "w": 0.5,
+          "h": 0.5,
+          "square": 1
+        },
+        {
+          "x": -0.3667,
+          "y": -0.525,
+          "w": 0.5,
+          "h": 0.475,
+          "square": 1
+        },
+        {
+          "x": -0.34,
+          "y": -0.3921,
+          "w": 0.5,
+          "h": 0.3421,
+          "square": 1
+        },
+        {
+          "x": -0.2638,
+          "y": -0.3135,
+          "w": 0.5,
+          "h": 0.1935,
+          "square": 1
+        },
+        {
+          "x": -0.1491,
+          "y": -0.2822,
+          "w": 0.5,
+          "h": 0.0695,
+          "square": 1
+        }
+      ]
+    },
+    {
+      "type": "loft",
+      "group": "course",
+      "sides": 4,
+      "stations": [
+        {
+          "x": -0.3667,
+          "y": -0.8205,
+          "w": 0.53,
+          "h": 0.1835,
+          "square": 1
+        },
+        {
+          "x": -0.34,
+          "y": -0.644,
+          "w": 0.53,
+          "h": 0.0942,
+          "square": 1
+        },
+        {
+          "x": -0.2638,
+          "y": -0.449,
+          "w": 0.53,
+          "h": 0.062,
+          "square": 1
+        },
+        {
+          "x": -0.1491,
+          "y": -0.3058,
+          "w": 0.53,
+          "h": 0.0499,
+          "square": 1
+        }
+      ]
+    },
+    {
+      "type": "box",
+      "group": "rubble",
+      "center": [-0.44, -0.03, 0.06],
+      "size": [0.1, 0.09, 0.7]
+    },
+    {
+      "type": "box",
+      "group": "rubble",
+      "center": [-0.13, -0.27, -0.12],
+      "size": [0.05, 0.1, 0.55]
+    }
+  ]
+}

@@ -193,6 +193,7 @@ import type { PlaceFilter } from './placesPanel';
 import { tellHistory } from './worldHistory';
 import { roadHost } from '../history/writer/oldRoads';
 import { remainsOn } from '../history/writer/remains';
+import { aqueductSites } from '../history/writer/aqueducts';
 import { sitesOf } from '../history/writer/sites';
 import { MARK_STORE, WorldMarks } from './worldMarks';
 import { historyKey } from '../history/version';
@@ -1768,11 +1769,17 @@ async function main(): Promise<void> {
       if (history)
         void marks
           .of(w, () => shown?.key !== w.key)
-          .then(({ marks: found, roads, land }) => {
+          .then(({ marks: found, roads, land, aqueducts }) => {
             if (shown?.key !== w.key) return;
             const told = String(params.seed);
             const sites = sitesOf(found, told, params.radius);
             globe.sites.setSites(sites);
+            // The water of its towns, from the hills round them (WP-3.14).
+            globe.sites.addSites(
+              aqueductSites(aqueducts, told, params.radius, globe.sites.settlements, found, (key) =>
+                globe.sites.answer(key),
+              ),
+            );
             // The farms and shrines of the past, only near the player (WP-3.12).
             globe.sites.setField(
               remainsOn(land, told, params.radius, sites, (key) => globe.sites.answer(key)),

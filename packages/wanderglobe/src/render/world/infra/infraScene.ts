@@ -25,6 +25,7 @@ import { Vec3d } from '../../../core/vec3d';
 import { chaikin } from '../../../world/riverIndex';
 import type { RiverSegments } from '../../../world/riverIndex';
 import { tileCap } from '../../../world/edits/stack';
+import type { SiteClearing } from '../../../world/sites/site';
 import { OpeningList, siteOpenings } from '../../../world/edits/openings';
 import type { Openings, OpeningSite } from '../../../world/edits/openings';
 import {
@@ -1080,6 +1081,11 @@ export class InfraScene {
         this.clear(line.points[i]!.clone(), line.points[i + 1]!.clone(), r, false, true);
       }
     }
+  }
+
+  /** Keeps trees off a host's sites (`LaidSite.clear`); the caller has them placed anew. */
+  keepClear(lines: readonly SiteClearing[]): void {
+    for (const { a, b, reach } of lines) this.clear(new Vec3d(...a), new Vec3d(...b), reach, true);
   }
 
   /** Adds a clearing that lies on no segment. */

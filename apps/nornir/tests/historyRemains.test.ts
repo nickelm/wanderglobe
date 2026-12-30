@@ -12,7 +12,7 @@ import {
 } from '../src/history';
 import type { Remain, RemainKind } from '../src/history';
 import { offsetBy } from '../src/history/writer/site';
-import type { Ground } from '../src/history/writer/site';
+import type { SiteLand } from '../src/history/writer/site';
 import { finish } from '../src/history/writer/writer';
 
 const snapshot = decodeSnapshot(
@@ -22,7 +22,7 @@ const R = snapshot.source.radius;
 const record = simulateHistory(snapshot);
 const land = oldLandOf(record, snapshot);
 const field = remainsOn(land, record.seed, R, [], () => null);
-const flat: Required<Ground> = {
+const flat: SiteLand = {
   radius: R,
   *prepare() {},
   height: () => 20,
