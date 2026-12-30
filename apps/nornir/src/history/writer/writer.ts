@@ -295,7 +295,7 @@ function ruin(
   return { operators, stones, gates: ways, notes: [] };
 }
 
-function mound(
+export function mound(
   center: Vec3d,
   edit: { height: number; radius: number; state: TraceState; kerb: boolean },
   R: number,

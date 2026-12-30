@@ -1,6 +1,7 @@
 /**
  * `SITES=<module>`: what a host puts on the world by its own rules (P-079), for the headless tools.
- * The module exports `sites` (`Site[]`); Nornir's ruins and mounds of seed 1983 are
+ * The module exports `sites` (`Site[]`) and may export `field`, which gives the sites without number
+ * (`SiteField`; FIELD=0 leaves them out); Nornir's ruins and mounds of seed 1983 are
  * `apps/nornir/tools/history/sites.ts`, which wants GIVEN, the world as that history settled it.
  */
 import { resolve } from 'node:path';
@@ -9,7 +10,18 @@ import { setHostOldWays } from './hostOldWays';
 import type { WorldScene } from '../src/render/world/worldScene';
 import type { SettlementList } from '../src/world/graph/graph';
 import { builtUpRadius } from '../src/world/graph/urban';
-import type { Site, SiteTown } from '../src/world/sites/site';
+import type { LaidSite, Site, SiteField, SiteTown } from '../src/world/sites/site';
+
+/** What became of a site by its key, as `SiteLayer.answer` tells it. */
+export type Answer = (key: string) => LaidSite | string | null;
+
+/** The host's field of sites, null where it has none or FIELD=0. */
+export async function readField(module: string, answer: Answer): Promise<SiteField | null> {
+  const { field } = (await import(/* @vite-ignore */ resolve(module))) as {
+    field?: (answer: Answer) => SiteField;
+  };
+  return process.env.FIELD === '0' || !field ? null : field(answer);
+}
 
 export async function readSites(module: string): Promise<Site[]> {
   return ((await import(/* @vite-ignore */ resolve(module))) as { sites: Site[] }).sites;
@@ -30,5 +42,6 @@ export async function setHostSites(
   if (!process.env.SITES) return;
   scene.sites.setTowns(townsOf(settlements));
   scene.sites.setSites(await readSites(process.env.SITES));
+  scene.sites.setField(await readField(process.env.SITES, (key) => scene.sites.answer(key)));
   await setHostOldWays(scene);
 }

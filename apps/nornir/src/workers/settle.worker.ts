@@ -1,6 +1,6 @@
 /**
  * Tells the history of a land off the page's thread, and answers with what stands there today and
- * with what lies there from before (`marks` and `roads`, P-079).
+ * with what lies there from before (`marks` and `roads`, P-079; `land`, P-080).
  *
  * For a world opened before, the land is built again from its seed: an open world's graph has moved
  * on since the history was told of it (peaks on the final ground, the water plan), and a history
@@ -8,13 +8,13 @@
  */
 import { buildWorld } from '@nickelm/wanderglobe/contract';
 import type { PhysicalWorld, PlanetParams, WorldGiven } from '@nickelm/wanderglobe/contract';
-import { marksOf, oldRoadsOf, simulateHistory, worldGiven } from '../history';
-import type { Mark, OldRoad } from '../history';
+import { marksOf, oldLandOf, oldRoadsOf, simulateHistory, worldGiven } from '../history';
+import type { Mark, OldLand, OldRoad } from '../history';
 import { buildSnapshot } from '../history/snapshot/build';
 
 export type SettleAnswer =
   | { kind: 'progress'; fraction: number; year: number }
-  | { kind: 'given'; given: WorldGiven; marks: Mark[]; roads: OldRoad[] }
+  | { kind: 'given'; given: WorldGiven; marks: Mark[]; roads: OldRoad[]; land: OldLand }
   | { kind: 'error'; message: string };
 
 const post = (answer: SettleAnswer): void => self.postMessage(answer);
@@ -32,7 +32,13 @@ const settle = (land: PhysicalWorld): WorldGiven => {
   });
   const given = worldGiven(record, snapshot);
   const marks = marksOf(record, snapshot);
-  post({ kind: 'given', given, marks, roads: oldRoadsOf(record, marks) });
+  post({
+    kind: 'given',
+    given,
+    marks,
+    roads: oldRoadsOf(record, marks),
+    land: oldLandOf(record, snapshot),
+  });
   return given;
 };
 
