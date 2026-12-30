@@ -160,6 +160,8 @@
  *          OFF=softForms; the ink hull stays retired); TREATMENTS=soft0,soft1 renders each view
  *          without and with the soft forms,
  *        LIGHT=lambert draws today's light, before WP-2.51's painted ramp (as TRY=lambert);
+ *          TREATMENTS=floor1,floor0 renders each view with what lies on the forests' floors and
+ *          without it (WP-2.231a),
  *          TREATMENTS=lambert,painted renders each view in both lights; SAGA_SUN=noon,low
  *          renders VIEWS=saga's stills at noon and with the sun 8° up to the side in place of
  *          their own times (-noon and -low in the names; the golden variants dropped),
@@ -867,14 +869,16 @@ function bermViews(seed: string): PreviewView[] {
     cam: [number, number, number, number, number, number];
     /** Over the finest bake's ground (m) instead of the cam's altitude (WP-2.64c's close views). */
     ground?: number;
+    /** The day of the world's year, for DAY's (WP-2.231a). */
+    day?: number;
   }[];
   const only = (process.env.BERM_ONLY ?? '').split(',').filter(Boolean);
   const base = { dLat: 0, dLon: 0, altitude: 0, tilt: 0, heading: 0, detail: true };
-  const day = Number(process.env.DAY ?? 0);
   const out: PreviewView[] = [];
   for (const v of all) {
     if (v.seed !== seed) continue;
     if (only.length > 0 && !only.some((w) => v.name.includes(w))) continue;
+    const day = v.day ?? Number(process.env.DAY ?? 0);
     const [lat, lon, altitude, heading, pitch, fov] = v.cam;
     const pose = {
       lat: lat * DEG,
@@ -3340,10 +3344,12 @@ it('renders preview views', { timeout }, async () => {
           part !== 'obj0' &&
           part !== 'obj1' &&
           part !== 'soft0' &&
-          part !== 'soft1'
+          part !== 'soft1' &&
+          part !== 'floor0' &&
+          part !== 'floor1'
         )
           throw new RangeError(
-            `TREATMENTS: ${part} is none of ${GRASS_MODES}, tips<n>, ${SAGA_SHOTS}, ${LIGHT_SHOTS}, veg0/1, cover0/1, water0/1, shadow0/1, obj0/1, soft0/1`,
+            `TREATMENTS: ${part} is none of ${GRASS_MODES}, tips<n>, ${SAGA_SHOTS}, ${LIGHT_SHOTS}, veg0/1, cover0/1, water0/1, shadow0/1, obj0/1, soft0/1, floor0/1`,
           );
       return t;
     });
@@ -6393,6 +6399,16 @@ it('renders preview views', { timeout }, async () => {
       // WP-2.78: `shadow0` without the objects' shadow map, `shadow1` with it.
       if (parts.includes('shadow0')) scene.objectShadows.enabled = false;
       else if (parts.includes('shadow1')) scene.objectShadows.enabled = true;
+      // WP-2.231a: `floor0` without what lies on the forests' floors, `floor1` with it.
+      if (parts.includes('floor0')) scene.settings.layers.off('forestFloor');
+      else if (parts.includes('floor1')) {
+        scene.settings.layers.apply({ forestFloor: { enabled: true } });
+        for (let f = 0; f < 3000; f++) {
+          scene.render(0);
+          await gpu.finish();
+          if (f > 2 && scene.forestFloor.stats.pending === 0) break;
+        }
+      }
       // `water0` the grass carpet in rivers and on beaches as before (D-357, D-358), `water1` not.
       if (parts.includes('water0') || parts.includes('water1')) {
         setCarpetWater(parts.includes('water1'));

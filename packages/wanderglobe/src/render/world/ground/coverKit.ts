@@ -31,7 +31,7 @@ import type {
 import { floorPlanter } from '../../../world/placement/floor';
 import type { CoverGround } from '../../../world/placement/ground';
 import { TrunkSites } from '../../../world/placement/trunkSites';
-import { BUSH_LOOK } from './coverPaint';
+import { BUSH_LOOK, UPRIGHT } from './coverPaint';
 
 /** Every kind a kit may draw. */
 export type ItemKind = CoverKind | FloorKind;
@@ -66,6 +66,8 @@ export interface CoverKit {
   far: Readonly<Partial<Record<ItemKind, { model: string; from: number }>>>;
   /** How far moss covers its rock and wood where it is wet (0..1; 0 the open land's few patches). */
   moss: number;
+  /** How far its plants' lighting normal leans to the ground's (D-352). */
+  upright: number;
   /** How far beyond its chunk a thing may lie (m), for what a new line or plan drops; none: a crown. */
   reach?: number;
   /** Whether the layer looks for what is near by runs of items: for thousands of small ones a chunk. */
@@ -142,6 +144,7 @@ export const GROUND_KIT: CoverKit = {
   logs: new Set(['cover-log-3', 'cover-log-6']),
   far: {},
   moss: 0,
+  upright: UPRIGHT,
   runs: false,
   rootCap: 32768,
   seed: coverSeed,
@@ -198,8 +201,13 @@ export const FLOOR_KIT: CoverKit = {
     'floor-giant-fir',
     'floor-giant-broad',
   ]),
-  far: { 'floor-fern': { model: 'floor-fern-far', from: 22 } },
+  far: {
+    'floor-fern': { model: 'floor-fern-far', from: 22 },
+    'floor-bush': { model: 'floor-bush-far', from: 22 },
+  },
   moss: 1,
+  // The light under a canopy comes from all over: a fern's shaded leaflets are not black.
+  upright: 0.7,
   runs: true,
   // A fallen giant's litter lies out to 25 m from its middle, and clearings have a width.
   reach: 34,

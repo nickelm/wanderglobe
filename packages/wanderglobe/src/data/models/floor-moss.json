@@ -8,22 +8,52 @@
     {
       "type": "blob",
       "group": "moss",
-      "center": [0, -0.06, 0],
-      "radius": [0.78, 0.26, 0.62],
-      "sides": 11,
-      "stacks": 6,
-      "waves": 0.22,
+      "center": [0, -0.05, 0],
+      "radius": [0.52, 0.27, 0.42],
+      "sides": 10,
+      "stacks": 4,
+      "waves": 0.3,
       "seed": 4
     },
     {
       "type": "blob",
       "group": "moss",
-      "center": [0.55, -0.05, 0.42],
-      "radius": [0.5, 0.2, 0.45],
-      "sides": 9,
-      "stacks": 5,
-      "waves": 0.2,
+      "center": [0.55, -0.06, 0.3],
+      "radius": [0.36, 0.21, 0.44],
+      "sides": 8,
+      "stacks": 4,
+      "waves": 0.3,
       "seed": 7
+    },
+    {
+      "type": "blob",
+      "group": "moss",
+      "center": [-0.52, -0.05, 0.34],
+      "radius": [0.3, 0.17, 0.26],
+      "sides": 7,
+      "stacks": 3,
+      "waves": 0.3,
+      "seed": 9
+    },
+    {
+      "type": "blob",
+      "group": "moss",
+      "center": [-0.3, -0.05, -0.55],
+      "radius": [0.38, 0.19, 0.24],
+      "sides": 7,
+      "stacks": 3,
+      "waves": 0.3,
+      "seed": 12
+    },
+    {
+      "type": "blob",
+      "group": "moss",
+      "center": [0.95, -0.04, -0.25],
+      "radius": [0.2, 0.13, 0.18],
+      "sides": 6,
+      "stacks": 3,
+      "waves": 0.3,
+      "seed": 15
     }
   ]
 }

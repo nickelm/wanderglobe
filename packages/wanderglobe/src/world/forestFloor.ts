@@ -45,7 +45,7 @@ export type FloorKind = (typeof FLOOR_KINDS)[number];
 /** Each kind's height at scale 1 (m): the top of its model (tests check them against the specs). */
 export const FLOOR_HEIGHT: Readonly<Record<FloorKind, number>> = {
   'floor-fern': 0.68,
-  'floor-moss': 0.21,
+  'floor-moss': 0.2,
   'floor-branch': 0.36,
   'floor-cones': 0.08,
   'floor-log': 0.9,

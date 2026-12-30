@@ -130,7 +130,6 @@ import {
   rockTone,
   ROOTS,
   TUFT_SWAY,
-  UPRIGHT,
   woodTone,
 } from './coverPaint';
 import { GROUND_KIT } from './coverKit';
@@ -867,7 +866,7 @@ export class GroundCoverLayer {
       const groundNormal = normalize(rootNormalV) as V3;
       const litNormal = switched(
         PAINT_COVER.up,
-        normalize(mix(bent, groundNormal, upOn.mul(UPRIGHT))) as V3,
+        normalize(mix(bent, groundNormal, upOn.mul(this.kit.upright))) as V3,
         bent,
       );
       const bounceNormal = switched(PAINT_COVER.up, mix(normal, litNormal, upright) as V3, normal);
@@ -878,7 +877,7 @@ export class GroundCoverLayer {
       const byUp = (k: 'wrap' | 'soft' | 'shadow') =>
         switched(
           PAINT_COVER.up,
-          mix(byKind(k), float(RAMP.ground[k]), upOn.mul(UPRIGHT)) as F,
+          mix(byKind(k), float(RAMP.ground[k]), upOn.mul(this.kit.upright)) as F,
           byKind(k),
         );
       const ramp = { wrap: byUp('wrap'), soft: byUp('soft'), shadow: byUp('shadow') };
