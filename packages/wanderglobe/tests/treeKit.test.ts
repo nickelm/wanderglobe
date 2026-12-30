@@ -22,7 +22,7 @@ import type { TreeKind } from '../src/world/placement/trees';
  * The hash of `assets/kits/trees.glb`. A change of the grower changes it: build the file again with
  * tools/treeKit/build.py, look at the trees, and set the hash it prints.
  */
-const SHA = '3fa548b538b97f872a4bd132c49062d9d131f10bf7b5e06a22beb6a83bbe3310';
+const SHA = 'ed67ef397d6aaa89db230de6554ddac1dc6f00c9593c50507799118c5eb3723b';
 /** Triangles: near (to 40 m) and middle (to 200 m, the class's budget in spec.ts). */
 const BUDGET = [1500, 420] as const;
 
