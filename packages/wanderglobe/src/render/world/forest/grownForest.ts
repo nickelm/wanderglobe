@@ -97,7 +97,6 @@ function conifer(): GrownColors {
 /** The light on the grown trees' impostors: the meshes', their leaves as thin as those are on the whole. */
 export const GROWN_IMPOSTORS: GrownImpostorLook = {
   clusters: GROWN_LOOK.clusters,
-  rim: GROWN_LOOK.rim,
   fall: GROWN_LOOK.fall,
   thin: 0.32,
 };
@@ -259,6 +258,7 @@ export class GrownForest {
           crownLuma: LUMA_OF(look.colors.mid),
           crownFill: GROWN_LOOK.fill,
           grown: true,
+          rim: GROWN_LOOK.rim,
           // The meshes' needles carry snow on their upper sides alone; a texel is all of a fan.
           snow: look.evergreen ? 0.76 : 0.85,
         });

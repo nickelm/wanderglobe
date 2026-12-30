@@ -211,6 +211,8 @@ it('compares the forms at their hand-overs', { timeout: 3_600_000 }, async () =>
       for (let a = -21; a <= 21; a++) {
         const x = (a + 0.25 + 0.5 * hash01(a, b)) * CROWN_SPACING;
         const y = (b + 0.25 + 0.5 * hash01(b, a + 99)) * CROWN_SPACING;
+        // Nobody stands against a trunk.
+        if (Math.hypot(x - 5.5, y - 5.5) < 5) continue;
         const pick = hash01(a + 7, b - 31);
         const kind = mix.find(([, to]) => pick < to)![0];
         const at = stage.point(x, y, roll(x, y));
@@ -225,8 +227,15 @@ it('compares the forms at their hand-overs', { timeout: 3_600_000 }, async () =>
           .push(e.x, e.y, e.z, up.x, up.y, up.z, 0, scale, 6.283 * hash01(a, b + 50), 1, 12, 0, 0);
       }
     stage.look([5.5, 5.5, 1.7], [60, 40, 4], 45);
+    const older = new ForestLayer(
+      { exaggerationUniform: float(1) } as unknown as TerrainRenderer,
+      stage.lighting,
+      stage.climate,
+      stage.land,
+    );
     for (const which of ['today', 'grown'] as const) {
-      const tile = inner.build({
+      const its = which === 'grown' ? inner : (older as unknown as typeof inner);
+      const tile = its.build({
         lists: new Map([...lists].map(([k, l]) => [k, Float32Array.from(l)])),
         shapes:
           which === 'grown'
@@ -236,13 +245,17 @@ it('compares the forms at their hand-overs', { timeout: 3_600_000 }, async () =>
         part: {},
       });
       tile.nearest = 0;
-      inner.compact(tile, stage.eye, 1, true);
+      its.compact(tile, stage.eye, 1, true);
       const close = (tile as unknown as { close: never[] }).close;
       grown.gather(which === 'grown' ? close : [], stage.eye, 1, 200);
       grown.place(stage.eye);
       for (const m of tile.meshes) relative(m, origin);
       const meshes = (which === 'grown' ? (grown.group.children as Mesh[]) : tile.meshes)
-        .filter((m) => m.visible && (m.geometry as InstancedBufferGeometry).instanceCount > 0)
+        .filter(
+          (m) =>
+            (which === 'today' || m.visible) &&
+            (m.geometry as InstancedBufferGeometry).instanceCount > 0,
+        )
         .sort((p, q) => p.renderOrder - q.renderOrder);
       let triangles = 0;
       for (const m of meshes) {
@@ -261,6 +274,7 @@ it('compares the forms at their hand-overs', { timeout: 3_600_000 }, async () =>
       for (const m of tile.meshes) m.removeFromParent();
     }
     stage.camera.aspect = W / H;
+    older.dispose();
   }
   const sums = new Map<string, number[]>();
   for (const at of (env.AT ?? 'near,far').split(',')) {
