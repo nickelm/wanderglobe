@@ -270,7 +270,7 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
 - [ ] **P-074, the game's interface**: accepted 2026-12-30 (D-1448). Niklas gives the details later; the bars come first (WP-2.244), then the binds.
-- [ ] **D-1436** streets on steep ground: the pictures are taken (WP-2.253). Recommended: mend the slabs where steps meet a street and the ground's edges now, bend the roads at the next generator bump (WP-2.255), and leave out the swell on flat streets.
+- [ ] **D-1436** streets on steep ground: the pictures are taken (WP-2.253). Recommended: mend the slabs where steps meet a street and the ground's edges now, bend the roads at the next generator bump (WP-2.255), and bring small-scale relief into towns as a package of its own.
 - [ ] **P-077** temples with healers: five questions (which settlements, the open roof as the common sign, signs by faith, which services first, whether a death takes constitution). Recommended: temples from 1,000 people, the shrine in villages, the cure and the bind point first, and no loss of constitution yet.
 - [x] **D-1442** foes against a group in full gear: a Berserker alone now beats three bärsärkar of its level. Decided 2026-12-30: as recommended.
 - [x] **D-1445** where our Shaman departs from the original's: no endurance spell and no resistances, one cure for disease and poison, a renewal in smaller steps in a fight. Decided 2026-12-30: as recommended.

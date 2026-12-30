@@ -8734,7 +8734,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 A fifth is mended: seen from above, worn stone steps showed ragged dark lines, since their fronts stood 1.2 cm over the hollow of the tread (`layStair`).
 
-**Recommendation.** (a) Mend the slabs, 2, and the two edges in the ground, 3 and 4, now: they are drawing and plan details that need no new world. (b) Let a road take its bends on steep ground inside a town with WP-2.255, at the next generator bump, with a limit of about 12% for a main street where the ground allows it. (c) Leave out the gentle swell along flat streets: the bends give more for the same risk.
+**Recommendation.** (a) Mend the slabs, 2, and the two edges in the ground, 3 and 4, now: they are drawing and plan details that need no new world. (b) Let a road take its bends on steep ground inside a town with WP-2.255, at the next generator bump, with a limit of about 12% for a main street where the ground allows it. (c) Keep small-scale relief on flat ground inside towns as a package of its own, after (a): the world track's session reports that Niklas likes the rolling ground in the ruins of Lienar Thraeth and wants it for the living cities too (2026-12-30). First measure how much a lane, a yard and a house's edge can bear before doors, steps and paving suffer.
 
 ### D-1437 · 2026-12-29 · holds · Longhouses for the Norse
 
