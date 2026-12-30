@@ -159,8 +159,11 @@ describe('the color of a town', () => {
     for (const pack of ['earthen-courts', 'raised-timber'])
       for (const style of [Style.Nordic, Style.Arid])
         expect(bannerOf(style, pack)).toBe(BANNERS.linen);
-    expect(bannerOf(Style.Nordic, 'norse-longhouses')).toBe(BANNERS.blue);
-    expect(bannerOf(Style.Western, 'medieval-north')).toBe(BANNERS.red);
+    // Who is Norse shows in the houses, not in the climate they stand in.
+    for (const style of [Style.Nordic, Style.Western]) {
+      expect(bannerOf(style, 'norse-longhouses')).toBe(BANNERS.blue);
+      expect(bannerOf(style, 'medieval-north')).toBe(BANNERS.red);
+    }
     const { linen, ...realms } = BANNERS;
     const pale = stepsOn(BANNERS.blue);
     for (const flag of Object.values(realms)) expect(stepsOn(flag)).toBe(pale);

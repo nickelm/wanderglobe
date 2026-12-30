@@ -15,17 +15,24 @@ export const BANNERS = {
   linen: '#D6C49C',
 } as const;
 
-/** The packs whose peoples belong to no realm until the game says otherwise. */
-const NO_REALM: ReadonlySet<string> = new Set(['earthen-courts', 'raised-timber']);
+/**
+ * What the peoples who build with a pack fly (D-1431, D-1432): blue the Norse, wherever they live;
+ * undyed linen those of no realm; red the north's others, of whom the engine cannot tell the
+ * English from the Celts.
+ */
+const FLOWN: Readonly<Record<string, string>> = {
+  'norse-longhouses': BANNERS.blue,
+  'medieval-north': BANNERS.red,
+  'earthen-courts': BANNERS.linen,
+  'raised-timber': BANNERS.linen,
+};
 
 /**
- * What a settlement flies until the game says otherwise: undyed linen where its houses are those
- * of a people of no realm, else blue in the Nordic style and red in the others.
+ * What a settlement flies until the game says otherwise: by its houses' pack, or by its style
+ * (blue the Nordic, red the others) where it has none.
  */
-export const bannerOf = (style: Style, pack?: string): string => {
-  if (pack && NO_REALM.has(pack)) return BANNERS.linen;
-  return style === Style.Nordic ? BANNERS.blue : BANNERS.red;
-};
+export const bannerOf = (style: Style, pack?: string): string =>
+  (pack && FLOWN[pack]) || (style === Style.Nordic ? BANNERS.blue : BANNERS.red);
 
 /** The steps sewn on a flag: dark on a pale one, pale on a strong color. */
 export function stepsOn(flag: string): string {

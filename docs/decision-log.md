@@ -8693,7 +8693,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-30 (Niklas: "Agree with your recommendations. … And the flags."). As recommended.
 
-**As built.** The engine does not know the realms, so it goes by the houses: earthen and raised-timber settlements fly undyed linen with dark steps until the game gives another color (`bannerOf`, `dyes.ts`); the Nordic style still flies blue and the others red. The steps on a blue, green or red flag are now pale in every town. In the north they took the color of the hall's own cloth, sometimes brick red on green.
+**As built.** The engine does not know the realms, so it goes by the houses: earthen and raised-timber settlements fly undyed linen with dark steps until the game gives another color (`bannerOf`, `dyes.ts`). Longhouses fly blue wherever they stand and the north's other houses red. Until now the climate's style chose, so on seed 1983 the longhouse city Rosmaet flew red and half-timbered Meiga blue. Green waits for the game, since the engine cannot tell a Celtic town from an English one. The steps on a blue, green or red flag are now pale in every town. In the north they took the color of the hall's own cloth, sometimes brick red on green.
 
 ### D-1433 · 2026-12-29 · holds · Where palms grow
 
