@@ -73,7 +73,7 @@ describe('the layers of a view that takes a walk', () => {
     };
     const add = () => WorldScene.prototype.addWalks.call(scene as unknown as WorldScene, [line]);
     expect(add()).toBe(false);
-    expect(infra.addWalks).toHaveBeenCalledWith([line], null);
+    expect(infra.addWalks).toHaveBeenCalledWith([line], null, []);
     expect(world.farmland.addPaths).toHaveBeenCalledWith(infra.pathSegments, 4);
     expect(terrain.addWalks).toHaveBeenCalledWith(4, near.forest![0]);
     expect(Object.keys(near).sort()).toEqual(['cover', 'fields', 'forest', 'grass']);

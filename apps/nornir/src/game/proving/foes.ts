@@ -47,6 +47,8 @@ export const PROVING_FOE_SPOTS = {
   grove: { x: 78, y: -62 },
   /** A lane in the south, the vättar's. */
   lane: { x: -36, y: -80 },
+  /** A stand of hazels south of the start, where firbolgs rob. */
+  hazels: { x: 0, y: -48 },
   /** The ulvhednar's, away from every road: birches in the northwest, a moor in the south, … */
   birches: { x: -84, y: 62 },
   moor: { x: 48, y: -84 },
@@ -89,6 +91,7 @@ export const PROVING_ROVARE: readonly ProvingFoeSpot[] = [
   { kind: 'rovare', people: 'dvarg', count: 2, ...S.quarry, label: 'quarry' },
   { kind: 'rovare', people: 'alv', count: 2, ...S.grove, label: 'grove' },
   { kind: 'rovare', people: 'vatte', count: 2, ...S.lane, label: 'lane' },
+  { kind: 'rovare', people: 'firbolg', count: 1, ...S.hazels, label: 'hazels' },
 ];
 
 /** The bärsärkar of the peoples that the dozen leaves out: whoever asks for just one gets the road. */

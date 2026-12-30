@@ -291,7 +291,7 @@ describe('bear and wolf', () => {
         expect(bear.every / wolf.every, what).toBeCloseTo(1.5, 9);
         floored++;
       }
-    expect(floored).toBe(5 * (10 + 16));
+    expect(floored).toBe(6 * (10 + 16));
     // Exactly from there on: faster, and the floor takes from the wolf.
     const at = (interval: number) => {
       const s = { interval, damage: [10, 10] as const, ...HOW };
@@ -437,7 +437,7 @@ describe('every fighter there is', () => {
           seen++;
         }
       }
-    expect(seen).toBe(60 * (5 + 5 + 5 + 5 + 5 + 1));
+    expect(seen).toBe(60 * (5 + 5 + 5 + 5 + 6 + 1));
   });
 
   it('is never under 1.5 s, in any mood', () => {

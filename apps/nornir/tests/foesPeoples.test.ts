@@ -1,8 +1,8 @@
 /**
- * The rövare of all five peoples (D-1013) on synthetic ground: each people's member who robs is
+ * The rövare of all six peoples (D-1013) on synthetic ground: each people's member who robs is
  * the same kind on the same rules, with a row, a body and gear of its people. Each spawns in its
  * people's numbers, chases and strikes by its row, flees or stands by its row, and wears only what
- * was made for its people; a fight of all five replays from its seed; the scripted fights show the
+ * was made for its people; a fight of all six replays from its seed; the scripted fights show the
  * characters the rows are for; the spots on the proving ground; and the cost of twelve.
  */
 import { readFileSync } from 'node:fs';
@@ -71,6 +71,7 @@ describe('the rövare of every people: who they are', () => {
       dvarg: [1, 2],
       alv: [2, 3],
       vatte: [2, 5],
+      firbolg: [1, 2],
       troll: [1, 2],
     });
   });
@@ -264,7 +265,7 @@ describe('the rövare of every people: the fight, by its row', () => {
 });
 
 describe('the rövare of every people: determinism and the characters', () => {
-  it('replay a fight of all five from its seed and attempt', () => {
+  it('replay a fight of all six from its seed and attempt', () => {
     const trace = (attempt: number, seed = SEED) => {
       const a = foesArena(testLayout(), { seed, attempt });
       a.place(0, 0, 0);
@@ -341,6 +342,7 @@ describe('the rövare of every people: the proving ground and the cost', () => {
       ['dvarg', 2],
       ['alv', 2],
       ['vatte', 2],
+      ['firbolg', 1],
     ]);
     for (const s of PROVING_ROVARE) {
       const n = row(s.people!);

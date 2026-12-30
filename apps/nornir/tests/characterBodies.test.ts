@@ -450,7 +450,7 @@ describe('who falls in the water', () => {
       const { actor, drive, run } = body(p);
       drive.swimming = true;
       drive.onGround = false;
-      drive.waterline = 1.3 * (p.id === 'troll' ? 1.6 : 1);
+      drive.waterline = 1.3 * (p.id === 'troll' ? 1.6 : p.id === 'firbolg' ? 1.3 : 1);
       run(1.5);
       drive.events.push({ type: 'death' });
       run(2.2);

@@ -36,7 +36,7 @@
  * - **Dead.** The combat rules' death: the foe stops, and after `gone` s (its fall and fade, the
  *   view's) it leaves the fight (`Combat.remove`), which clears it as anyone's target.
  *
- * **The kinds.** The rövare is the base machine as it is, on the bodies of all five peoples, told
+ * **The kinds.** The rövare is the base machine as it is, on the bodies of all six peoples, told
  * apart by their rows alone: the människa in twos and threes; the dvärg in mail, long to fell and
  * never fleeing; the alv fast, light and soon in flight and back; the vätte weak, four or five to
  * a band and all round its target; and the troll alone, never fleeing and slow to turn (2 rad/s).

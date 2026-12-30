@@ -51,10 +51,12 @@ describe('what is held', () => {
         for (const r of depths) {
           const what = `${who}, ${r.hand}, ${r.doing}: ${r.bone}`;
           // Nothing in the legs. Only a sword at the size it is drawn (D-1219) grazes the hip on its way
-          // out and back, for two frames: 66 mm on the dvärg, the shortest in the leg.
+          // out and back, for two frames: 66 mm on the dvärg, the shortest in the leg, and 78 mm on
+          // the firbolg, broad of hip.
           const passing = weapons === 'swords' && /draw|sheathe/.test(r.doing);
-          expect(r.depth, what).toBeLessThan(passing ? 0.075 : 0.045);
-          expect(r.legs, what).toBeLessThan(passing ? 0.075 : 0.025);
+          const graze = id === 'firbolg' ? 0.085 : 0.075;
+          expect(r.depth, what).toBeLessThan(passing ? graze : 0.045);
+          expect(r.legs, what).toBeLessThan(passing ? graze : 0.025);
           if (passing) expect(r.long, what).toBeLessThan(0.05);
           else expect(r.long, what).toBe(0);
         }
@@ -93,7 +95,7 @@ describe('what is held', () => {
     expect(human.radius[0]).toBeCloseTo(human.radius[4], 1);
     expect(bare('troll').radius[0]).toBeGreaterThan(human.radius[0]);
     const robed = wholeOutfits(48, assets.catalog, assets.available).filter(
-      (o) => o.appearance.people === 'human' && o.appearance.body.frame === 'masculine',
+      (o) => o.appearance.people !== 'troll' && o.appearance.body.frame === 'masculine',
     );
     const plans = robed
       .map((o) => assets.wardrobe.plan(o.appearance, peopleOf(o), o.equipment))

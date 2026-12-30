@@ -82,7 +82,7 @@ import { OpeningLayer } from './infra/openingLayer';
 import { InteriorClear } from './infra/portalCells';
 import type { MouthView } from './infra/portalCells';
 import type { Alignments } from '../../world/networks/alignments';
-import type { InfraScene, WalkedLine } from './infra/infraScene';
+import type { InfraScene, OldLine, WalkedLine } from './infra/infraScene';
 import { WalkTiles } from './infra/walkTiles';
 import { PostPipeline } from './post/postPipeline';
 import { WorldSceneSettings } from './sceneSettings';
@@ -603,6 +603,7 @@ export class WorldScene {
     this.builds.budgetMs = times(this.builds.budgetMs);
     this.obstacles.perFrame = times(this.obstacles.perFrame);
     this.cities.patchBudgetMs = times(this.cities.patchBudgetMs);
+    this.sites.budgetMs = times(this.sites.budgetMs);
   }
 
   /**
@@ -715,11 +716,15 @@ export class WorldScene {
    * footpaths and game trails laid since (WP-2.174b), which bring their footbridges and fords. True
    * where the tables had no room and the world was set again, which drops every tile.
    */
-  addWalks(lines: readonly WalkedLine[], paths: Alignments | null = null): boolean {
+  addWalks(
+    lines: readonly WalkedLine[],
+    paths: Alignments | null = null,
+    old: readonly OldLine[] = [],
+  ): boolean {
     const world = this.terrain.currentWorld;
     const infra = world?.infra;
-    if (!infra || (lines.length === 0 && !paths)) return false;
-    const first = infra.addWalks(lines, paths);
+    if (!infra || (lines.length === 0 && !paths && old.length === 0)) return false;
+    const first = infra.addWalks(lines, paths, old);
     if (paths) this.bridges.addPaths(paths);
     const near = new WalkTiles(infra.pathSegments, first, infra.radius);
     world.farmland?.addPaths(infra.pathSegments, first);

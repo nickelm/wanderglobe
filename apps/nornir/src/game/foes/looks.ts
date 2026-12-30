@@ -345,13 +345,15 @@ const KIND_DRESSES: Partial<Record<KindId, readonly FoeDress[]>> = {
     { cloth: ['pine', 'undyed', 'soot', 'chalk'], leather: ['umber', 'oxblood'], metal: 'iron' },
     { cloth: ['heather', 'undyed', 'soot', 'chalk'], leather: ['umber', 'oxblood'], metal: 'iron' },
   ],
-  // The road's muted colors, a leather of its own to each; the cold ones are the draug's.
+  // The road's muted colors, a cloth of its own to each and a leather that two share; the cold ones
+  // are the draug's.
   rovare: [
     { cloth: ['rust', 'undyed', 'soot', 'ochre'], leather: ['tan', 'umber'] },
     { cloth: ['ochre', 'chalk', 'soot', 'rust'], leather: ['chestnut', 'black'] },
     { cloth: ['moss', 'undyed', 'soot', 'ochre'], leather: ['umber', 'tan'] },
     { cloth: ['undyed', 'chalk', 'soot', 'rust'], leather: ['black', 'chestnut'] },
     { cloth: ['heather', 'chalk', 'soot', 'moss'], leather: ['oxblood', 'black'] },
+    { cloth: ['madder', 'undyed', 'soot', 'moss'], leather: ['umber', 'chestnut'] },
   ],
   // What the grave has left of a color: grays, a washed-out blue, a washed-out green; the legs
   // are gray, for blue ones look like a workman's of today.

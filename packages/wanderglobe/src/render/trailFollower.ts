@@ -19,6 +19,9 @@
  *   time; behind the walk as many workers as the profile has for it: one, and none on a phone. The
  *   footpaths go first there, since the trails' searches read them; a trail whose own are laid is
  *   laid when nothing is left of them.
+ * - **Old ways** (WP-3.8b, `setOldWays`): the roads nobody keeps up that a host lays, by a layer of their
+ *   own. Those round the player are laid as the player comes near and taken into the view with the
+ *   paths, under the same cover; nothing lays the rest of the world's, and the map does not show them.
  * - **On the map.** The lines of the paths laid since come every `REDRAW` while it is open. The
  *   straight dashes of the rest are made again more seldom (`DASHES`), since a world with its tracks
  *   has some 20,000 of them; till then a dash lies beside its path's line.
@@ -28,6 +31,7 @@ import { KM } from '../core/units';
 import type { Alignments } from '../world/networks/alignments';
 import type { LinkTask } from '../world/networks/link';
 import type { PathLayer } from '../world/networks/pathLayer';
+import type { OldLine } from './world/infra/infraScene';
 import { TRAIL_REACH, trailDrawn } from '../world/walk';
 import type { LaidTrail, PeakTrailLayer } from '../world/walk';
 
@@ -58,7 +62,11 @@ const SETTLE = 3;
 export interface TrailView {
   /** Called with the eye (planet-centered, m) on every frame, before anything is drawn. */
   onFrame: ((eye: Readonly<Vec3d>) => void) | null;
-  addWalks(lines: readonly LaidTrail[], paths?: Alignments | null): unknown;
+  addWalks(
+    lines: readonly LaidTrail[],
+    paths?: Alignments | null,
+    old?: readonly OldLine[],
+  ): unknown;
   /** The camera that draws: only one that follows a body on the ground is covered at the edge. */
   readonly cameraMode?: string;
   /** Whether the ground round `d` (unit) is what stays there. */
@@ -89,6 +97,13 @@ export interface FollowerOptions {
   /** Covers the view while its paths are laid, with a line to say so; null takes the cover off. */
   cover?: (line: string | null) => void;
   now?: () => number;
+}
+
+/** The old ways of a host. */
+export interface FollowedOldWays {
+  paths: PathLayer;
+  /** What is left of the ways of a part that the view takes. */
+  lines(part: Alignments): readonly OldLine[];
 }
 
 /** A place whose paths the view waits for. */
@@ -128,6 +143,9 @@ export class TrailFollower {
   /** How many paths were laid when the trails were last looked at again. */
   private trailsAt = 0;
   private readonly paths: PathLayer | null;
+  private old: FollowedOldWays | null = null;
+  /** The old ways came in the middle of a walk: they bring no cover before those near it are laid. */
+  private oldHeld = false;
   private readonly now: () => number;
   private wasLaying = false;
   private over = false;
@@ -157,6 +175,40 @@ export class TrailFollower {
     this.ready = (trails?.restore() ?? Promise.resolve()).then(() => this.cut());
   }
 
+  /**
+   * Follows the old ways of a host too; the ones before end. Where the player walks already, those
+   * near are laid behind the walk and come in once they are there.
+   */
+  setOldWays(old: FollowedOldWays | null): void {
+    this.old?.paths.dispose();
+    this.old = old;
+    this.oldHeld = false;
+    if (!old) return;
+    old.paths.hold = () => this.view.groundMissing ?? false;
+    const laying = this.eye && this.lookedAt && old.paths.near(this.eye.clone().normalize());
+    const shows = () => {
+      if (this.old !== old) return;
+      this.oldHeld = false;
+      this.lookedAt = null;
+    };
+    if (!laying) return shows();
+    this.oldHeld = true;
+    void laying.then(shows);
+  }
+
+  /** Asks for the paths and the old ways round `at`; null where all of them are laid. */
+  private layNear(at: Vec3d): Promise<boolean> | null {
+    const asked = [this.paths?.near(at), this.old?.paths.near(at)].filter((p) => !!p);
+    if (asked.length === 0) return null;
+    return Promise.all(asked).then((laid) => laid.every(Boolean));
+  }
+
+  /** How far off the nearest path or old way is that the view does not show (m). */
+  private edge(at: Vec3d): number {
+    const old = this.oldHeld ? Infinity : (this.old?.paths.edge(at) ?? Infinity);
+    return Math.min(this.paths?.edge(at) ?? Infinity, old);
+  }
+
   /** Whether the cover is on: the host holds the character where it stands. */
   get covered(): boolean {
     return this.arrival?.covered ?? false;
@@ -170,6 +222,7 @@ export class TrailFollower {
   /** Lays nothing until the view's or the map's next frame: they rest, and the GPU is another's. */
   rest(): void {
     if (this.trails) this.trails.pace = 0;
+    if (this.old) this.old.paths.yields = true;
     if (!this.paths) return;
     this.paths.pace = 0;
     this.paths.yields = true;
@@ -261,7 +314,7 @@ export class TrailFollower {
       else this.show(null);
     }
     if (this.arrival) this.goOn(at);
-    else if (paths && low && !cut) this.lookAhead(at);
+    else if ((paths || this.old) && low && !cut) this.lookAhead(at);
     // Under the cover only what is waited for is laid: the rest would take the tiles' turn.
     const pace = this.covered ? 0 : this.o.behindWalk;
     if (paths) paths.pace = pace;
@@ -273,6 +326,8 @@ export class TrailFollower {
     if (cut || !this.askedAt || this.askedAt.distanceTo(at) * this.radius > ASK_AGAIN) {
       this.ask(at);
       paths?.center(at);
+      // Laid ahead of the player, and shown at the edge.
+      if (!this.arrival) void this.old?.paths.near(at);
       // Paths that a trail near here waits for may be laid by now.
       if (paths && trails && trails.progress.blocked > 0 && paths.done > this.trailsAt)
         this.trailsAgain();
@@ -281,10 +336,10 @@ export class TrailFollower {
 
   /** The player is at a new place: the view takes its paths at once, or as soon as they are laid. */
   private arriveAt(at: Vec3d): void {
-    const near = this.paths?.near(at) ?? null;
+    const near = this.layNear(at);
     if (near) return this.wait(at, near, true, true);
     this.trailsAgain();
-    this.show(this.paths ? at : null);
+    this.show(this.paths || this.old ? at : null);
     this.tidy();
     if (this.grounded(at)) return;
     this.wait(at, null, true, true);
@@ -301,6 +356,7 @@ export class TrailFollower {
     const arrival: Arrival = { at, ready: !near, covered, cut, since: this.now(), frames: -1 };
     this.arrival = arrival;
     if (this.paths) this.paths.yields = !covered;
+    if (this.old) this.old.paths.yields = !covered;
     void near?.then(() => {
       arrival.ready = true;
       if (!this.over) this.trailsAgain();
@@ -314,8 +370,8 @@ export class TrailFollower {
   private lookAhead(at: Vec3d): void {
     if (this.lookedAt && this.lookedAt.distanceTo(at) * this.radius < LOOK) return;
     this.lookedAt = at;
-    if (this.now() < this.restUntil || this.paths!.edge(at) >= EDGE) return;
-    this.wait(at, this.paths!.near(at), this.view.cameraMode === 'chase');
+    if (this.now() < this.restUntil || this.edge(at) >= EDGE) return;
+    this.wait(at, this.layNear(at), this.view.cameraMode === 'chase');
   }
 
   /** A frame of an arrival: the takeover once the paths are laid, then the cover off. */
@@ -346,7 +402,7 @@ export class TrailFollower {
       this.restUntil = this.now() + REST;
     }
     a.frames = 0;
-    if (a.covered) this.paths!.seen.waits.push(this.now() - a.since);
+    if (a.covered) this.paths?.seen.waits.push(this.now() - a.since);
     // The free camera has flown on.
     this.show(at);
     if (!a.covered) return;
@@ -388,8 +444,10 @@ export class TrailFollower {
       (trail) => trailDrawn(trail) && !this.shown.has(trail),
     );
     const paths = at && this.paths ? this.paths.take(at, SHOWN) : null;
-    if (add.length === 0 && !paths) return;
-    this.view.addWalks(add, paths);
+    const part = at && this.old ? this.old.paths.take(at, SHOWN) : null;
+    const old = part ? this.old!.lines(part) : [];
+    if (add.length === 0 && !paths && old.length === 0) return;
+    this.view.addWalks(add, paths, old);
     for (const trail of add) this.shown.add(trail);
     this.lastCut.trails = add.length;
     this.lastCut.paths = paths?.count ?? 0;
@@ -407,5 +465,6 @@ export class TrailFollower {
     this.map.setUnlaid?.([]);
     this.trails?.dispose();
     this.paths?.dispose();
+    this.old?.paths.dispose();
   }
 }

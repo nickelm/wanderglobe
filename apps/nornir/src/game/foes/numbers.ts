@@ -209,6 +209,7 @@ export type FoeVariant =
   | 'rovare.dvarg'
   | 'rovare.alv'
   | 'rovare.vatte'
+  | 'rovare.firbolg'
   | 'rovare.troll'
   | 'barsark'
   | 'barsark.dvarg'
@@ -410,6 +411,26 @@ export const FOES = {
       body: { climb: 40 * DEG, step: 0.25, stepDown: 0.3, probe: 0.4, footprint: 0.3, wade: 0.55 },
       flee: { below: 0.4, for: 8, far: 20 },
       gear: { weapon: 'oneHanded', type: 'dagger', offHand: 'none', weight: 'leather', wear: 0.8 },
+    },
+    /**
+     * A firbolg who robs: one or two of them, 2.4 m tall, in leather with a two-handed sword. Its blow
+     * is slow to fall and reaches from farther off; badly hurt, it runs as a människa does.
+     */
+    'rovare.firbolg': {
+      ...TWO_LEGGED,
+      ...foeBuild(PLAIN.class, PLAIN.level, 'firbolg'),
+      swing: { windup: 0.7, arc: 120 * DEG, reach: REACH },
+      stand: 1.9,
+      group: { min: 1, max: 2, usual: 1, home: 8, assist: 20 },
+      turnRate: 5,
+      body: { climb: 40 * DEG, step: 0.45, stepDown: 0.4, probe: 0.7, footprint: 0.6, wade: 1.2 },
+      gear: {
+        weapon: 'twoHanded',
+        type: 'greatsword',
+        offHand: 'none',
+        weight: 'leather',
+        wear: 0.4,
+      },
     },
     /**
      * A troll who robs: alone, a two-handed club, 0.7 by 2.9 m. It never flees. It is slow to turn, slower than a player who runs

@@ -25,6 +25,8 @@ export const SURFACE_CODES = 5;
  * tables and the roads' shading are as they were and a fragment knows its two ruts by it.
  */
 export const TRACK_CODE = RoadSurface.Footpath + SURFACE_CODES;
+/** An old road's code (WP-3.8b): a game trail's with a step of fill, told from a track's by its surface. */
+export const OLD_CODE = RoadSurface.Trail + SURFACE_CODES;
 /** Meters of fill per step of a code. */
 export const FILL_STEP = 2;
 /** Most fill steps a code holds (30 m, beyond ARCH_FILL). */

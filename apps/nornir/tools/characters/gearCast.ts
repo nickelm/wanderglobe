@@ -46,7 +46,7 @@ export interface GearCast {
   level: number;
 }
 
-const PEOPLE = ['human', 'dvarg', 'alv', 'vatte', 'human', 'troll'] as const;
+const PEOPLE = ['human', 'dvarg', 'alv', 'vatte', 'firbolg', 'troll'] as const;
 const ARMS: readonly (readonly [WeaponClass, OffHandClass | 'none'])[] = [
   ['oneHanded', 'shield'],
   ['twoHanded', 'none'],

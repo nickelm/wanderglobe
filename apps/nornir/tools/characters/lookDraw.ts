@@ -43,7 +43,7 @@ import type {
   SkinnedMesh,
   TextureSet,
 } from '../../src/game/character/manifest';
-import { FACE_LANDMARKS } from '../../src/game/character/face';
+import { marksOf } from '../../src/game/character/face';
 import type { Face } from '../../src/game/character/face';
 import { bodyById } from '../../src/game/character/shapes';
 import type { BodyFrame } from '../../src/game/character/peoples';
@@ -379,7 +379,7 @@ export class Look {
     return {
       pieces,
       palette: Array.from(palette),
-      face: { marks: FACE_LANDMARKS[face.head ?? c.frame], features: face },
+      face: { marks: marksOf(c.frame, face.head), features: face },
       yaw: c.yaw ?? 0.4,
       pitch: c.pitch ?? 0,
       center: center.map((v, k) => v + (from < 0 ? 0 : matrices[from + k])),

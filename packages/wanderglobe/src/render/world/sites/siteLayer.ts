@@ -7,7 +7,7 @@
  * so that its ground is there before anybody stands on it. What is laid stays laid until another
  * world is opened; the same place gives the same site whatever came before it.
  */
-import { Group } from 'three/webgpu';
+import { BufferAttribute, Group } from 'three/webgpu';
 import type { Mesh, MeshBasicNodeMaterial } from 'three/webgpu';
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { dropMesh } from '../../common/dropMesh';
@@ -19,9 +19,10 @@ import type { StructureItem } from '../../../world/obstacles';
 import { siteGround, siteTiles } from '../../../world/sites/site';
 import type { LaidSite, Site, SiteTown } from '../../../world/sites/site';
 import { placeStone, stoneSolids } from '../../../world/sites/stones';
-import { mergeParts } from '../infra/bridgeKit';
+import { kitModel, mergeParts } from '../infra/bridgeKit';
 import { kitMesh, kitStoneMaterial } from '../infra/bridgeLayer';
 import type { PlanetLighting } from '../lighting/planetLighting';
+import { ageStones, agedStone } from './siteLook';
 import { finestGround } from '../terrain/finestGround';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
 
@@ -72,13 +73,15 @@ export class SiteLayer {
   private near: Held[] = [];
   private frame = 0;
   private items: StructureItem[] = [];
+  /** Sites somebody waits for, wherever the eye is: laid before the near ones. */
+  private readonly wanted = new Map<Held, ((got: LaidSite | string | null) => void)[]>();
   private readonly material: MeshBasicNodeMaterial;
 
   constructor(
     private readonly terrain: TerrainRenderer,
     lighting: PlanetLighting,
   ) {
-    this.material = kitStoneMaterial(lighting, { bounce: true });
+    this.material = kitStoneMaterial(lighting, { bounce: true, aged: agedStone });
   }
 
   /** The settlements of the world shown, which every site keeps clear of (`showWorld`). */
@@ -91,17 +94,44 @@ export class SiteLayer {
   setSites(sites: readonly Site[]): void {
     this.clear();
     this.world = this.terrain.currentWorld;
-    this.held = sites.map((site) => ({
-      site,
-      at: new Vec3d(...site.at).normalize(),
-      laid: null,
-      refused: null,
-      mesh: null,
-      origin: new Vec3d(),
-      version: -1,
-      item: null,
-    }));
+    this.addSites(sites);
+  }
+
+  /** More of the host's sites, beside those there are. */
+  addSites(sites: readonly Site[]): void {
+    for (const site of sites)
+      this.held.push({
+        site,
+        at: new Vec3d(...site.at).normalize(),
+        laid: null,
+        refused: null,
+        mesh: null,
+        origin: new Vec3d(),
+        version: -1,
+        item: null,
+      });
     this.stats.sites = this.held.length;
+    this.near = [];
+  }
+
+  /**
+   * Lays a site before all others, however far it is, and says what became of it, as `answer` does;
+   * null where the host has no such site, its world went or the layer is switched off.
+   */
+  want(key: string): Promise<LaidSite | string | null> {
+    const h = this.held.find((x) => x.site.key === key);
+    const got = h && (h.laid ?? h.refused);
+    if (!h || got !== null) return Promise.resolve(got ?? null);
+    return new Promise((done) => {
+      this.wanted.set(h, [...(this.wanted.get(h) ?? []), done]);
+    });
+  }
+
+  /** Nobody waits for a site any longer: it stands nowhere, as far as they know. */
+  private leaveWanted(): void {
+    const waited = [...this.wanted.values()].flat();
+    this.wanted.clear();
+    for (const done of waited) done(null);
   }
 
   /** What became of a site: laid, refused with the host's reason, or null while the eye was never near. */
@@ -120,6 +150,7 @@ export class SiteLayer {
     const world = this.terrain.currentWorld;
     this.group.visible = false;
     this.stats.drawn = this.stats.triangles = 0;
+    if (!this.enabled) this.leaveWanted();
     if (!this.enabled || !world || world !== this.world || this.held.length === 0) return;
     const R = world.radius;
     const radial = eye.clone().normalize();
@@ -139,7 +170,8 @@ export class SiteLayer {
   /** Goes on with the site being laid, or takes up the nearest that waits. */
   private lay(): void {
     const world = this.terrain.currentWorld!;
-    const waiting = this.near.filter((h) => !h.laid && h.refused === null);
+    const open = (h: Held) => !h.laid && h.refused === null;
+    const waiting = [...this.wanted.keys(), ...this.near].filter(open);
     this.stats.pending = waiting.length;
     if (!this.job && waiting.length > 0) {
       const held = waiting[0]!;
@@ -180,6 +212,13 @@ export class SiteLayer {
   }
 
   private take(h: Held, got: LaidSite | string): void {
+    const waited = this.wanted.get(h) ?? [];
+    this.wanted.delete(h);
+    this.put(h, got);
+    for (const done of waited) done(got);
+  }
+
+  private put(h: Held, got: LaidSite | string): void {
     if (typeof got === 'string') {
       h.refused = got;
       this.stats.refused++;
@@ -252,7 +291,17 @@ export class SiteLayer {
     this.drop(h);
     h.origin = new Vec3d(...dir).scale(R + ground(new Vec3d(...stones[0]!.dir)));
     const parts = stones.map((s) => placeStone(s, ground(new Vec3d(...s.dir)), R));
-    h.mesh = kitMesh(mergeParts(parts, h.origin), this.material);
+    const merged = mergeParts(parts, h.origin);
+    const age = ageStones(
+      merged,
+      h.laid!.look,
+      parts.map(({ model }, i) => ({
+        corners: 3 * kitModel(model).triangles,
+        ground: R + ground(new Vec3d(...stones[i]!.dir)),
+      })),
+    );
+    h.mesh = kitMesh(merged, this.material);
+    h.mesh.geometry.setAttribute('age', new BufferAttribute(age, 3));
     h.version = version;
     this.group.add(h.mesh);
   }
@@ -273,6 +322,7 @@ export class SiteLayer {
     this.near = [];
     this.items = [];
     this.job = null;
+    this.leaveWanted();
     Object.assign(this.stats, {
       sites: 0,
       laid: 0,

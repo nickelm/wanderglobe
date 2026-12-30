@@ -17,7 +17,12 @@ import type { MeshData } from './skinMesh';
 /** Where one frame's regions meet: heights and distances from the middle in the bind pose (m). */
 export interface RegionLines {
   /** A point of the plane between neck and trunk and the way up from it: low in front. */
-  neck: { point: readonly [number, number, number]; up: readonly [number, number, number] };
+  neck: {
+    point: readonly [number, number, number];
+    up: readonly [number, number, number];
+    /** Farther from the middle than this lie the shoulders: 0.105 m, more for a wider head. */
+    half?: number;
+  };
   /** The plane between head and neck: under the chin, over the nape. */
   chin: { point: readonly [number, number, number]; up: readonly [number, number, number] };
   /** Shoulders lie further out than this and above `armpit`. */
@@ -45,7 +50,7 @@ function fields(l: RegionLines): Record<string, Field> {
   const out = far(l.shoulder);
   const neck = plane(l.neck.point, l.neck.up);
   return {
-    neck: (x, y, z) => Math.min(neck(x, y, z), 0.105 - Math.abs(x)),
+    neck: (x, y, z) => Math.min(neck(x, y, z), (l.neck.half ?? 0.105) - Math.abs(x)),
     chin: plane(l.chin.point, l.chin.up),
     shoulder: (x, y, z) => Math.min(out(x, y, z), y - l.armpit),
     upperArm: far(l.upperArm),

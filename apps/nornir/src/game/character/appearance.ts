@@ -385,7 +385,8 @@ export function lookParts(a: Appearance, people: People): LookPart[] {
   if (own('brows')) add('brows', 'hair');
   if (own('hair') && a.hair.style !== NONE) add(a.hair.style, 'hair');
   if (own('facialHair') && a.facialHair !== NONE) add(a.facialHair, 'hair');
-  for (const e of extras) add(e.id, e.dye, e.replaces.includes('body'));
+  for (const e of extras)
+    add(e.id, e.dye, e.replaces.includes('body') || e.replaces.includes('head'));
   return out;
 }
 

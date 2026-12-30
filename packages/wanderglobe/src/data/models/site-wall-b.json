@@ -3,8 +3,8 @@
   "class": "building",
   "ground": false,
   "groups": {
-    "stone": "#938A7E",
-    "course": "#877F75",
+    "stone": "stone",
+    "course": "stone-dark",
     "rubble": "#7F7A72"
   },
   "parts": [

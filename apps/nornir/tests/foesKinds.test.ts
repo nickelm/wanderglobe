@@ -68,6 +68,8 @@ const shipped = partCatalog(
   ).parts,
 );
 const names = phonemeNameSource(SEED, 'foes');
+/** The peoples who rage or go in a hamn; firbolgs, the Celtic realm's, rob but do neither. */
+const RAGING = foeKind('barsark').peoples!;
 
 /** P-054's table of monsters: name, plural, where and role of each row. */
 function proposalTable(): Map<string, { plural: string; lands: string[]; role: string[] }> {
@@ -280,6 +282,7 @@ describe('foe numbers: one table', () => {
     );
     expect(Object.fromEntries(rows.map(([id, n]) => [id, line(n)]))).toEqual({
       ...Object.fromEntries(fighters),
+      'rovare.firbolg': at(595, 0.7, 1.9),
       huskarl: ['tank', 30, 606, 24.5, 0.5, 1.4, 120, 7.5],
       'huskarl.dvarg': ['tank', 30, 658, 24.5, 0.7, 1.3, 120, 7.5],
       'huskarl.alv': ['tank', 30, 553, 24.5, 0.4, 1.8, 120, 7.5],
@@ -577,7 +580,7 @@ describe('foe looks: a member of its people, armed by its kind', () => {
       expect(foeStyle(rovare, PEOPLES[0], world)).toEqual(styles[0]);
       expect(new Set(styles.map((s) => s.id)).size).toBe(PEOPLES.length);
       expect(new Set(styles.map((s) => s.palette.cloth[0])).size).toBe(PEOPLES.length);
-      expect(new Set(styles.map((s) => s.palette.leather[0])).size).toBe(PEOPLES.length);
+      expect(new Set(styles.map((s) => s.palette.leather[0])).size).toBe(PEOPLES.length - 1);
       // Not the draug's grays, blues and cold greens.
       for (const s of styles) {
         expect(['cloth.slate', 'cloth.woad', 'cloth.pine']).not.toContain(s.palette.cloth[0]);
@@ -596,7 +599,7 @@ describe('foe looks: a member of its people, armed by its kind', () => {
       });
     }
     // Which people wears which is the world's draw.
-    expect(wearsIn.size).toBe(5);
+    expect(wearsIn.size).toBe(6);
   });
 
   it('can make each kind’s weapon and off hand for each of its peoples', () => {
@@ -605,6 +608,7 @@ describe('foe looks: a member of its people, armed by its kind', () => {
       'rovare.dvarg': ['oneHanded', 'shield', 'mail'],
       'rovare.alv': ['oneHanded', 'none', 'leather'],
       'rovare.vatte': ['oneHanded', 'none', 'leather'],
+      'rovare.firbolg': ['twoHanded', 'none', 'leather'],
       'rovare.troll': ['twoHanded', 'none', 'leather'],
       barsark: ['oneHanded', 'oneHanded', 'leather'],
       'barsark.dvarg': ['oneHanded', 'oneHanded', 'leather'],
@@ -669,41 +673,38 @@ describe('foe looks: a member of its people, armed by its kind', () => {
     expect(foeGear(foeKind('draug'), peopleById('human')!)!.wear).toBe(1);
   });
 
-  it.each(PEOPLES.map((p) => p.id))(
-    'gives a bärsärk two axes, a hide and a bare head: %s',
-    (id) => {
-      const people = peopleById(id)!;
-      const count = new Map<string, number>();
-      const N = 600;
-      for (let k = 0; k < N; k++) {
-        const { items } = foeOutfit(
-          foeKind('barsark'),
-          people,
-          stream(`pair/${k}`),
-          k,
-          shipped,
-          names,
-        );
-        for (const slot of ['mainHand', 'offHand'] as const) {
-          const { type, weaponClass } = items[slot]!;
-          expect(weaponClass).toBe('oneHanded');
-          const key = `${slot} ${type}`;
-          count.set(key, (count.get(key) ?? 0) + 1);
-        }
-        expect(items.head).toBeUndefined();
-        // No cloak fits a troll: it has the vest of hide cut its size.
-        if (id === 'troll') {
-          expect(items.cloak).toBeUndefined();
-          expect(items.chest).toMatchObject({ type: 'jerkin', parts: ['troll.vest'] });
-        } else expect(items.cloak).toMatchObject({ type: 'hideCloak' });
+  it.each(RAGING)('gives a bärsärk two axes, a hide and a bare head: %s', (id) => {
+    const people = peopleById(id)!;
+    const count = new Map<string, number>();
+    const N = 600;
+    for (let k = 0; k < N; k++) {
+      const { items } = foeOutfit(
+        foeKind('barsark'),
+        people,
+        stream(`pair/${k}`),
+        k,
+        shipped,
+        names,
+      );
+      for (const slot of ['mainHand', 'offHand'] as const) {
+        const { type, weaponClass } = items[slot]!;
+        expect(weaponClass).toBe('oneHanded');
+        const key = `${slot} ${type}`;
+        count.set(key, (count.get(key) ?? 0) + 1);
       }
-      const of = (key: string) => (count.get(key) ?? 0) / N;
-      expect([...count.keys()].filter((k) => !/ (axe|sword|mace)$/.test(k))).toEqual([]);
-      expect(of('mainHand axe') + of('offHand axe')).toBeGreaterThan(1.5);
-      for (const odd of ['sword', 'mace'])
-        expect(of(`mainHand ${odd}`) + of(`offHand ${odd}`), odd).toBeGreaterThan(0.08);
-    },
-  );
+      expect(items.head).toBeUndefined();
+      // No cloak fits a troll: it has the vest of hide cut its size.
+      if (id === 'troll') {
+        expect(items.cloak).toBeUndefined();
+        expect(items.chest).toMatchObject({ type: 'jerkin', parts: ['troll.vest'] });
+      } else expect(items.cloak).toMatchObject({ type: 'hideCloak' });
+    }
+    const of = (key: string) => (count.get(key) ?? 0) / N;
+    expect([...count.keys()].filter((k) => !/ (axe|sword|mace)$/.test(k))).toEqual([]);
+    expect(of('mainHand axe') + of('offHand axe')).toBeGreaterThan(1.5);
+    for (const odd of ['sword', 'mace'])
+      expect(of(`mainHand ${odd}`) + of(`offHand ${odd}`), odd).toBeGreaterThan(0.08);
+  });
 
   it.each([
     ['human', 'cloak'],
@@ -726,123 +727,114 @@ describe('foe looks: a member of its people, armed by its kind', () => {
     expect(hides.size).toBe(4);
   });
 
-  it.each(PEOPLES.map((p) => p.id))(
-    'tells an ulvhedin from a bärsärk before either changes: %s',
-    (id) => {
-      const people = peopleById(id)!;
-      const kind = foeKind('ulvhedin');
-      const furs = new Map<string, number>();
-      const other = new Map<string, number>();
-      const N = 300;
-      for (let k = 0; k < N; k++) {
-        const shape = foeShape(kind, stream(`wolf/${k}`))!;
-        expect(shape.id).toBe('wolf');
-        const fur = shape.fur!;
-        furs.set(fur, (furs.get(fur) ?? 0) + 1);
-        const { items } = foeOutfit(kind, people, stream(`wolf/${k}`), k, shipped, names, shape);
-        // Two light blades and never an axe, where no bärsärk is without one; and never a shield.
-        const held = [items.mainHand!.type, items.offHand!.type];
-        expect(held).toContain('sword');
-        expect(['sword,sword', 'dagger,sword']).toContain([...held].sort().join());
-        const second = held.includes('dagger') ? 'dagger' : 'sword';
-        other.set(second, (other.get(second) ?? 0) + 1);
-        // Bareheaded, nothing on its back but the hide, which is gray or black after its coat.
-        expect(items.head ?? items.back).toBeUndefined();
-        const hide = id === 'troll' ? items.chest! : items.cloak!;
-        expect(hide.type).toBe(id === 'troll' ? 'jerkin' : 'hideCloak');
-        expect(hide.materials.primary).toBe(`leather.${shape.fur === 'gray' ? 'grey' : 'black'}`);
-        // No brown leather, a bear's, on the rest of it either.
-        for (const item of Object.values(items))
-          if (item.armorWeight === 'leather')
-            expect(['leather.grey', 'leather.black']).toContain(item.materials.primary);
-      }
-      expect([...furs.keys()].sort()).toEqual(['black', 'gray']);
-      expect(furs.get('gray')! / N).toBeGreaterThan(0.5);
-      expect(furs.get('black')! / N).toBeGreaterThan(0.2);
-      expect(other.get('dagger')! / N).toBeGreaterThan(0.6);
-      expect(other.get('sword')! / N).toBeGreaterThan(0.1);
-      // Its coats are two of the wolf's own.
-      const coats = shapeById('wolf')!.furs.map((f) => f.id);
-      for (const fur of furs.keys()) expect(coats).toContain(fur);
-    },
-  );
+  it.each(RAGING)('tells an ulvhedin from a bärsärk before either changes: %s', (id) => {
+    const people = peopleById(id)!;
+    const kind = foeKind('ulvhedin');
+    const furs = new Map<string, number>();
+    const other = new Map<string, number>();
+    const N = 300;
+    for (let k = 0; k < N; k++) {
+      const shape = foeShape(kind, stream(`wolf/${k}`))!;
+      expect(shape.id).toBe('wolf');
+      const fur = shape.fur!;
+      furs.set(fur, (furs.get(fur) ?? 0) + 1);
+      const { items } = foeOutfit(kind, people, stream(`wolf/${k}`), k, shipped, names, shape);
+      // Two light blades and never an axe, where no bärsärk is without one; and never a shield.
+      const held = [items.mainHand!.type, items.offHand!.type];
+      expect(held).toContain('sword');
+      expect(['sword,sword', 'dagger,sword']).toContain([...held].sort().join());
+      const second = held.includes('dagger') ? 'dagger' : 'sword';
+      other.set(second, (other.get(second) ?? 0) + 1);
+      // Bareheaded, nothing on its back but the hide, which is gray or black after its coat.
+      expect(items.head ?? items.back).toBeUndefined();
+      const hide = id === 'troll' ? items.chest! : items.cloak!;
+      expect(hide.type).toBe(id === 'troll' ? 'jerkin' : 'hideCloak');
+      expect(hide.materials.primary).toBe(`leather.${shape.fur === 'gray' ? 'grey' : 'black'}`);
+      // No brown leather, a bear's, on the rest of it either.
+      for (const item of Object.values(items))
+        if (item.armorWeight === 'leather')
+          expect(['leather.grey', 'leather.black']).toContain(item.materials.primary);
+    }
+    expect([...furs.keys()].sort()).toEqual(['black', 'gray']);
+    expect(furs.get('gray')! / N).toBeGreaterThan(0.5);
+    expect(furs.get('black')! / N).toBeGreaterThan(0.2);
+    expect(other.get('dagger')! / N).toBeGreaterThan(0.6);
+    expect(other.get('sword')! / N).toBeGreaterThan(0.1);
+    // Its coats are two of the wolf's own.
+    const coats = shapeById('wolf')!.furs.map((f) => f.id);
+    for (const fur of furs.keys()) expect(coats).toContain(fur);
+  });
 
-  it.each(PEOPLES.map((p) => p.id))(
-    'tells a galtbärsärk from both before any of them changes: %s',
-    (id) => {
-      const people = peopleById(id)!;
-      const kind = foeKind('galtbarsark');
-      const furs = new Map<string, number>();
-      const N = 300;
-      const hides = { rust: 'leather.chestnut', pale: 'leather.tan' } as Record<string, string>;
-      for (let k = 0; k < N; k++) {
-        const shape = foeShape(kind, stream(`boar/${k}`))!;
-        expect(shape.id).toBe('boar');
-        const fur = shape.fur!;
-        furs.set(fur, (furs.get(fur) ?? 0) + 1);
-        const { items } = foeOutfit(kind, people, stream(`boar/${k}`), k, shipped, names, shape);
-        // Two maces: no bärsärk is without an axe, and no ulvhedin without a sword.
-        expect([items.mainHand!.type, items.offHand!.type]).toEqual(['mace', 'mace']);
-        expect(items.head ?? items.back).toBeUndefined();
-        const hide = id === 'troll' ? items.chest! : items.cloak!;
-        expect(hide.type).toBe(id === 'troll' ? 'jerkin' : 'hideCloak');
-        expect(hide.materials.primary).toBe(hides[fur]);
-        expect(foeKilt(kind, shape)).toBe(hides[fur]);
-        for (const item of Object.values(items))
-          if (item.armorWeight === 'leather')
-            expect(Object.values(hides)).toContain(item.materials.primary);
-      }
-      expect([...furs.keys()].sort()).toEqual(['pale', 'rust']);
-      expect(furs.get('rust')! / N).toBeGreaterThan(0.6);
-      const coats = shapeById('boar')!.furs.map((f) => f.id);
-      for (const fur of furs.keys()) expect(coats).toContain(fur);
-    },
-  );
+  it.each(RAGING)('tells a galtbärsärk from both before any of them changes: %s', (id) => {
+    const people = peopleById(id)!;
+    const kind = foeKind('galtbarsark');
+    const furs = new Map<string, number>();
+    const N = 300;
+    const hides = { rust: 'leather.chestnut', pale: 'leather.tan' } as Record<string, string>;
+    for (let k = 0; k < N; k++) {
+      const shape = foeShape(kind, stream(`boar/${k}`))!;
+      expect(shape.id).toBe('boar');
+      const fur = shape.fur!;
+      furs.set(fur, (furs.get(fur) ?? 0) + 1);
+      const { items } = foeOutfit(kind, people, stream(`boar/${k}`), k, shipped, names, shape);
+      // Two maces: no bärsärk is without an axe, and no ulvhedin without a sword.
+      expect([items.mainHand!.type, items.offHand!.type]).toEqual(['mace', 'mace']);
+      expect(items.head ?? items.back).toBeUndefined();
+      const hide = id === 'troll' ? items.chest! : items.cloak!;
+      expect(hide.type).toBe(id === 'troll' ? 'jerkin' : 'hideCloak');
+      expect(hide.materials.primary).toBe(hides[fur]);
+      expect(foeKilt(kind, shape)).toBe(hides[fur]);
+      for (const item of Object.values(items))
+        if (item.armorWeight === 'leather')
+          expect(Object.values(hides)).toContain(item.materials.primary);
+    }
+    expect([...furs.keys()].sort()).toEqual(['pale', 'rust']);
+    expect(furs.get('rust')! / N).toBeGreaterThan(0.6);
+    const coats = shapeById('boar')!.furs.map((f) => f.id);
+    for (const fur of furs.keys()) expect(coats).toContain(fur);
+  });
 
-  it.each(PEOPLES.map((p) => p.id))(
-    'tells a huskarl from those who rage by what it bears and wears: %s',
-    (id) => {
-      const people = peopleById(id)!;
-      const kind = foeKind('huskarl');
-      const furs = new Map<string, number>();
-      const arms = new Map<string, number>();
-      const N = 300;
-      const hides = { red: 'leather.oxblood', brown: 'leather.umber' } as Record<string, string>;
-      for (let k = 0; k < N; k++) {
-        const shape = foeShape(kind, stream(`stag/${k}`))!;
-        expect(shape.id).toBe('stag');
-        const fur = shape.fur!;
-        furs.set(fur, (furs.get(fur) ?? 0) + 1);
-        const { items } = foeOutfit(kind, people, stream(`stag/${k}`), k, shipped, names, shape);
-        // A shield beside a one-handed weapon, and nothing beside one for both hands.
-        const { type, weaponClass } = items.mainHand!;
-        arms.set(type, (arms.get(type) ?? 0) + 1);
-        const shield = items.offHand && itemType(items.offHand.type)?.offHandClass;
-        expect(shield).toBe(weaponClass === 'oneHanded' ? 'shield' : undefined);
-        expect(items.back).toBeUndefined();
-        const hide = id === 'troll' ? items.chest! : items.cloak!;
-        expect(hide.type).toBe(id === 'troll' ? 'jerkin' : 'hideCloak');
-        expect(hide.materials.primary).toBe(hides[fur]);
-        expect(foeKilt(kind, shape)).toBe(hides[fur]);
-        if (id !== 'troll') expect(items.chest!.armorWeight).toBe('mail');
-      }
-      expect([...furs.keys()].sort()).toEqual(['brown', 'red']);
-      expect(furs.get('red')! / N).toBeGreaterThan(0.6);
-      const coats = shapeById('stag')!.furs.map((f) => f.id);
-      for (const fur of furs.keys()) expect(coats).toContain(fur);
-      expect([...arms.keys()].sort()).toEqual([
-        'axe',
-        'greataxe',
-        'greatsword',
-        'mace',
-        'maul',
-        'sword',
-      ]);
-      const oneHanded = (arms.get('axe')! + arms.get('sword')! + arms.get('mace')!) / N;
-      expect(oneHanded).toBeGreaterThan(0.45);
-      expect(oneHanded).toBeLessThan(0.65);
-    },
-  );
+  it.each(RAGING)('tells a huskarl from those who rage by what it bears and wears: %s', (id) => {
+    const people = peopleById(id)!;
+    const kind = foeKind('huskarl');
+    const furs = new Map<string, number>();
+    const arms = new Map<string, number>();
+    const N = 300;
+    const hides = { red: 'leather.oxblood', brown: 'leather.umber' } as Record<string, string>;
+    for (let k = 0; k < N; k++) {
+      const shape = foeShape(kind, stream(`stag/${k}`))!;
+      expect(shape.id).toBe('stag');
+      const fur = shape.fur!;
+      furs.set(fur, (furs.get(fur) ?? 0) + 1);
+      const { items } = foeOutfit(kind, people, stream(`stag/${k}`), k, shipped, names, shape);
+      // A shield beside a one-handed weapon, and nothing beside one for both hands.
+      const { type, weaponClass } = items.mainHand!;
+      arms.set(type, (arms.get(type) ?? 0) + 1);
+      const shield = items.offHand && itemType(items.offHand.type)?.offHandClass;
+      expect(shield).toBe(weaponClass === 'oneHanded' ? 'shield' : undefined);
+      expect(items.back).toBeUndefined();
+      const hide = id === 'troll' ? items.chest! : items.cloak!;
+      expect(hide.type).toBe(id === 'troll' ? 'jerkin' : 'hideCloak');
+      expect(hide.materials.primary).toBe(hides[fur]);
+      expect(foeKilt(kind, shape)).toBe(hides[fur]);
+      if (id !== 'troll') expect(items.chest!.armorWeight).toBe('mail');
+    }
+    expect([...furs.keys()].sort()).toEqual(['brown', 'red']);
+    expect(furs.get('red')! / N).toBeGreaterThan(0.6);
+    const coats = shapeById('stag')!.furs.map((f) => f.id);
+    for (const fur of furs.keys()) expect(coats).toContain(fur);
+    expect([...arms.keys()].sort()).toEqual([
+      'axe',
+      'greataxe',
+      'greatsword',
+      'mace',
+      'maul',
+      'sword',
+    ]);
+    const oneHanded = (arms.get('axe')! + arms.get('sword')! + arms.get('mace')!) / N;
+    expect(oneHanded).toBeGreaterThan(0.45);
+    expect(oneHanded).toBeLessThan(0.65);
+  });
 
   it('dyes a troll’s own kilt after the wolf’s coat, and leaves a bärsärk’s and a rövare’s', () => {
     const of = (kind: FoeKindId, id: string, fur: string) => foeKilt(foeKind(kind), { id, fur });
