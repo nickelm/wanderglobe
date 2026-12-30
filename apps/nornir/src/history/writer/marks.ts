@@ -99,7 +99,7 @@ export function dampOf(moisture: number): number {
 }
 
 /** What `trace`'s stones look like today, `damp` being the moisture of the land there (0 to 1). */
-function lookOf(record: HistoryRecord, trace: Trace, damp: number): MarkLook {
+export function lookOf(record: HistoryRecord, trace: Trace, damp: number): MarkLook {
   const T = MARK_TUNING;
   return {
     color: colorOf(trace.stone),

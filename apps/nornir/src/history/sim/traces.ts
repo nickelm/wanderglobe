@@ -19,6 +19,7 @@ import type {
   TraceKind,
   TraceState,
 } from '../record/types';
+import { aqueductsOf } from './aqueducts';
 import { burialForm } from './burials';
 import { estatesOf } from './estates';
 import { floorsOf } from './halls';
@@ -477,6 +478,37 @@ export function leaveTraces(sim: Sim): Trace[] {
           depth: Math.round(14 * power),
         }),
       });
+    });
+  }
+
+  // Last, so that every other trace has the number it had before there were any.
+  for (const a of aqueductsOf(sim)) {
+    const town = sim.settlements[a.settlement].rec;
+    add({
+      kind: 'aqueduct',
+      region: a.region,
+      dir: [...town.dir],
+      made: a.year,
+      left: a.left?.year ?? -1,
+      culture: a.culture,
+      realm: a.realm,
+      person: a.person,
+      settlement: a.settlement,
+      cause: a.left?.event ?? a.event,
+      origin: a.built,
+      stone: sim.cultures[a.culture].rec.stone,
+      template: 'the Aqueduct of {0}',
+      base: sim.settlementName(a.settlement),
+      text: `{person/${a.person}} of {realm/${a.realm}} had water brought to {settlement/${a.settlement}} from the hills${
+        !a.left
+          ? ', and it still runs'
+          : a.left.why === 'war'
+            ? ', until an army cut it'
+            : a.left.why === 'age'
+              ? ', until it failed and nobody mended it'
+              : ', and it ran until nobody lived there to drink it'
+      }`,
+      edit: (state) => ({ call: 'addAqueduct', to: a.settlement, state }),
     });
   }
   return out;
