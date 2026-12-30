@@ -203,9 +203,9 @@ export const COMBAT = {
   /**
    * Sleep, root and stun (WP-2.222; `holds.ts`), by the original's rules: a person is immune for a
    * minute (s), a monster under so much of its health does not fall asleep, and a hold of less than
-   * `least` s does not take.
+   * `least` s does not take, nor one more on a monster after so many `times` (D-1389).
    */
-  holds: { immune: 60, awake: 0.75, least: 1 },
+  holds: { immune: 60, awake: 0.75, least: 1, times: 3 },
   /** Breaking free: from one to the next (s), the original's first rank (D-1385). */
   free: { waits: 900 },
   /**

@@ -1,0 +1,59 @@
+# P-075: The races of the three realms
+
+Status: done
+Date: 2026-12-29
+Origin: Niklas, 2026-12-29, on WP-3.10
+Phase: 3
+
+## Question
+
+Which races live in each realm, and does a race belong to its realm for good? Niklas, 2026-12-29:
+
+> Celtic get Firbolgs, Lurikeen, Elves, and humans. Albs will have saracens, britons, Highlanders, and avalonians. Maybe we just let races spread freely through the factions. Midgard small people are kobolds (dark lurikeen/gnome).
+
+## What the code has today
+
+WP-3.10 gave each realm up to five kinds of people, one for each way of life, chosen from folklore. A kind belonged to one realm, and a conquered people could turn into another kind over the generations.
+
+## The races
+
+| Way of life           | Norse      | Celtic   | English     |
+| --------------------- | ---------- | -------- | ----------- |
+| Farms                 | människor  | celts    | britons     |
+| High and stony land   | trolls     | firbolgs | highlanders |
+| Woods                 | frostalver | elves    | avalonians  |
+| Banks and mounds      | kobolds    | lurikeen | inconnu     |
+| Halls in the mountain | dvärgar    | none     | none        |
+
+Kobolds take the place of vättar and frostalver that of alver. The table is Niklas's of 2026-12-29 (see the decision); where it is silent, the races of OpenDAoC decide.
+
+**Saracens are left out.** Niklas left it open. The other names on the list belong to folklore or to peoples of Britain. _Saracen_ was a medieval European word for Arabs and Muslims, and it would make living people one of the game's fantasy races. The English realm has four races without them. Bringing them back takes a row in the table and a way of life for dry country.
+
+## Options for how races and realms belong together
+
+- **A. A race belongs to its realm.** The three realms are easy to tell apart, and nobody ever meets a kobold among elves.
+- **B. Races are mixed from the start.** Every realm has every race, and the realms differ in name and speech only.
+- **C. A race begins at home and history spreads it.** A realm is an allegiance. Who lives in it has a reason that a player can find in the chronicle.
+
+## Recommendation
+
+**Option C**, by four rules:
+
+1. A race begins in the cradle of its own realm at year 0.
+2. People settle in other realms' countries more gladly than in WP-3.10. In the later ages, folk who dig also take ship to a realm that has few or none of their race.
+3. A clan that has lived for 240 years in another realm's country, and not under its own old rulers, takes up the speech of its neighbors and belongs to that realm. It is of its old race still.
+4. No rule and no conquest turns one race into another.
+
+A character may then be of any race with a real population in its realm. That choice belongs to the package on levels 1 to 50, and so does the character creator, which still has the peoples of D-916.
+
+_Done when:_ on worlds 1 to 25, everything WP-3.10 asked still holds; at least half of each realm's people are of its native races; and each realm has a guest race with at least 1% of its people.
+
+## Decision
+
+Niklas, 2026-12-29, first asked whether to rebuild with option C, without alver and with kobolds for vättar: "please go ahead." Later the same day, on the names and the empty places in the table:
+
+> And yes, language goes to the hero and your three levels of language proficiency sounds good. Norse elves are frostalves (frostande). Look at OpenDAoC when in doubt. English small people; hmm, inconnu then. Dwarves only in Mid. Kobolds replace vättar. Saracen should be fine? Or do we just drop it since we have svalonians and inconnu. We may as well go with the original names.
+
+I read "Dwarves only in Mid" as the table's: dvärgar are native to the north alone, and spread from there like any race by option C.
+
+Amended the same day: människor, celts and britons are one race, humans, under the name their realm gives them (D-1422). Any race of a realm may take any of its classes, and no class is shared between realms (D-1421).

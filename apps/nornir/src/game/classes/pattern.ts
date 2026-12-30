@@ -3,7 +3,7 @@
  * same sixteen ranks and hold much the same mix; where in a line each stands is what sets a weapon
  * apart. A line of ours fills the sixteen places, and `patternProblems` says where it departs.
  *
- * Here are the weapon lines of the kämpe's classes, by place and effect only. Their names, their
+ * Here are the weapon lines of the Viking's classes, by place and effect only. Their names, their
  * numbers and the rules behind them come with part C; the shield's line, which has ranks of its own,
  * comes with it too, and the hidden strikes with hiding (part J).
  */

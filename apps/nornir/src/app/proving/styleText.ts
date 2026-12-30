@@ -227,7 +227,7 @@ export function spellLook(
 ): AbilityLook {
   const { casting, next, spec } = combat.get(id);
   const reason = combat.checkSpell(id, spell.id, friend)?.reason;
-  const { damage, heals, raises, slows, drains, does: charm, shot, mana, vigor } = spell;
+  const { damage, heals, raises, slows, drains, does: charm, shot, mana, vigor, area } = spell;
   // A shot is a blow of the bow besides.
   const [least, most] = (shot && spec.swing?.damage) || [0, 0];
   return {
@@ -243,6 +243,7 @@ export function spellLook(
       raises &&
         `raises a friend with ${percent(raises.health)} health, ${percent(raises.mana)} mana`,
       charm && charmWords(charm),
+      area !== undefined && `all within ${area} m of ${spell.own ? 'you' : 'the target'}`,
       slows && `slow ${percent(1 - slows.factor)}, ${slows.lasts} s`,
       drains !== undefined && `heals ${percent(drains)}`,
       spell.cast ? `${spell.cast.toFixed(1)} s` : 'at once',

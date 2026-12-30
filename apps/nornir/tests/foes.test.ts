@@ -388,6 +388,8 @@ describe('foes: the chase and the blow', () => {
     a.run(DT);
     a.combat.select('player', f.id);
     expect(a.combat.use('player', 'hamstring')).toBe(true);
+    // A blow after it would end the slow (D-1386).
+    a.combat.clear('player');
     a.run(0.3);
     expect(a.events.some((e) => e.type === 'slow' && e.target === f.id)).toBe(true);
     let top = 0;

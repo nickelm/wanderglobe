@@ -196,41 +196,31 @@ describe('what a settlement takes from its region', () => {
 
   it('is the region’s pack, made once a world', () => {
     expect(regionPacks(w.graph, w.biome, w.moisture)).toBe(packs);
-    let earthen = 0;
+    const many = [0, 0, 0];
     for (const i of all(w)) {
-      if (i === pile || kit(i) === RAISED) continue;
-      const { pack } = packs.of(i);
-      if (kit(i) === EARTH) {
-        expect(pack).toBe('earthen-courts');
-        earthen++;
-      } else expect(pack ?? 'medieval-north').toBe('medieval-north');
+      if (i === pile) continue;
+      expect(packs.of(i).pack ?? 'medieval-north').toBe(REGION_KITS[kit(i)]!.pack);
+      many[kit(i)]!++;
     }
-    expect(earthen).toBeGreaterThan(1000);
+    expect(many[EARTH]).toBeGreaterThan(1000);
+    expect(many[RAISED]).toBeGreaterThan(300);
   });
 
   it('is nothing for a village on piles', () => {
     expect(packs.of(pile)).toEqual({});
   });
 
-  it('is what is drawn today where the region waits for its kit, and never a neighbor’s', () => {
-    const waiting = all(w).filter((i) => packs.waits(i));
-    expect(waiting.length).toBeGreaterThan(300);
-    for (const i of waiting) {
-      expect(packs.waits(i)).toBe('raised-timber');
-      expect(packs.of(i).guests).toBeUndefined();
-    }
+  it('waits for no kit: each is built', () => {
+    expect(all(w).some((i) => packs.waits(i))).toBe(false);
   });
 
   it('is a share of the neighbors’ houses near a border, none 15 km inside', () => {
     let near = 0;
     for (let i = 0; i < count(w); i += 7) {
-      if (i === pile || kit(i) === RAISED) continue;
+      if (i === pile) continue;
       const { guests } = packs.of(i);
       const others = all(w).filter(
-        (k) =>
-          kit(k) !== RAISED &&
-          kit(k) !== kit(i) &&
-          w.graph.settlements.node[k] === w.graph.settlements.node[i],
+        (k) => kit(k) !== kit(i) && w.graph.settlements.node[k] === w.graph.settlements.node[i],
       );
       // The border lies half the way to the nearest settlement over it.
       const d = 0.5 * Math.min(...others.map((k) => apart(i, k)));
@@ -239,7 +229,9 @@ describe('what a settlement takes from its region', () => {
         continue;
       }
       near++;
-      expect(guests!.pack).toBe(kit(i) === EARTH ? 'medieval-north' : 'earthen-courts');
+      // Of the kit over the border.
+      const nearest = others.reduce((a, k) => (apart(i, k) < apart(i, a) ? k : a));
+      expect(guests!.pack).toBe(REGION_KITS[kit(nearest)]!.pack);
       expect(guests!.share).toBeCloseTo(BORDER.share * (1 - d / BORDER.depth), 6);
       expect(Math.hypot(...guests!.toward)).toBeCloseTo(1, 9);
       const { neighbor } = packs.inside(i);

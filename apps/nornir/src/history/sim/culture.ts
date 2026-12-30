@@ -296,7 +296,11 @@ const MOTIF_OF_PEOPLE: Partial<Record<Way, string>> = {
   hall: 'hammers and tongs',
   wood: 'stars among branches',
   bank: 'small lanterns',
-  stone: 'knotted tails',
+  stone: 'standing stones',
+};
+const MOTIF_OF_RACE: Partial<Record<PeopleKind, string>> = {
+  trolls: 'knotted tails',
+  frostalver: 'stars of frost',
 };
 
 export function motifsOf(
@@ -312,7 +316,7 @@ export function motifsOf(
   if (s.regions.coast[home] > 0.3) pool.push('fish scales', 'ship prows');
   if (land.ruggedness(home) > 0.6) pool.push('mountain lines');
   const out: string[] = [];
-  const own = MOTIF_OF_PEOPLE[wayOf(people)];
+  const own = MOTIF_OF_RACE[people] ?? MOTIF_OF_PEOPLE[wayOf(people)];
   if (own) out.push(own);
   const handed = inherited.filter((m) => m !== own);
   if (handed.length > 0) out.push(r.pick(handed));

@@ -110,6 +110,8 @@ Eight places, one class for each, and the same eight in each realm: every class 
 
 The realms should differ in who holds the tools. In the original the Bard and not the Druid puts crowds to sleep, for example, so that a group of the second realm is played differently though it has the same eight places. The second realm draws its beings from Irish and Gaelic folklore, the third from British and French, each true to its own sources and apart (D-916). What the north has as hamnar, the others get as something of their own: the stag goes to the second realm's tank, as in the original.
 
+Any race of a realm may take any of its eight classes (D-1421, 2026-12-29).
+
 ### 4. The world, and the zones of realm war
 
 One globe from a seed, as now, with a homeland for each realm where levels 1 to 50 are played. That no two worlds are alike is our largest difference from the original, and what there is to discover.

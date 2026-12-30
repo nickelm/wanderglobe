@@ -20,7 +20,7 @@ export function trainable(id: ClassId): readonly LineId[] {
 /**
  * The ranks one has until a player spends points: those the sheet promises (`reaches`), in the
  * share its level is of the last, and what is left of the points in parrying where the class has it,
- * or else in its weapon where its sheet names none (the lönnmördare).
+ * or else in its weapon where its sheet names none (the Shadowblade).
  */
 export function ranksAt({ class: id, level, trains }: Build): Partial<Record<LineId, number>> {
   checkLevel(level);

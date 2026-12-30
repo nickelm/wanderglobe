@@ -252,7 +252,7 @@ describe('the strengthening spells', () => {
       }
   });
 
-  it('begin at the first version of each, and are a helare’s and a runristare’s', () => {
+  it('begin at the first version of each, and are a Healer’s and a Runemaster’s', () => {
     for (const [id, { of, rungs }] of Object.entries(LADDERS)) {
       const from = rungs[0]![0];
       if (from > 5) expect(at({ ...of, level: from - 1 }, id as StrengthId), id).toBeUndefined();
@@ -395,7 +395,7 @@ describe('the strengthening spells', () => {
       }
   });
 
-  it('and a besvärjare gives a friend its own health, twice what it loses', () => {
+  it('and a Spiritmaster gives a friend its own health, twice what it loses', () => {
     const of: Build = { class: 'summoner', level: 46, trains: 'binding' };
     expect(healsOf({ ...of, level: 10 })).toEqual([]);
     for (const [rank, percent, mana] of [

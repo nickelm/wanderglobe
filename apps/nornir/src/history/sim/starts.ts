@@ -15,9 +15,9 @@ import { apartKm } from './spots';
 import type { Sim } from './state';
 
 export const START_TUNING = {
-  /** People in a village one could begin in: fewer than most hamlets have, and as many as a small town. */
+  /** People in a village one could begin in: more than most hamlets have, and few enough to know (D-1457). */
   least: 80,
-  most: 1500,
+  most: 300,
   /** How many a faction gets to choose from, and how far they lie apart (km). */
   count: 3,
   apart: 40,
