@@ -36,6 +36,7 @@ import {
   TREE_SHAPES,
 } from '../src/world/placement/treeShapes';
 import type { TreeShape } from '../src/world/placement/treeShapes';
+import { readTrees } from '../tools/treeKitFile';
 
 const opts: MeshOptions = {
   radius: PLANET_RADIUS,
@@ -118,6 +119,18 @@ describe('the shapes of the grown trees', () => {
     ]);
     expect(Object.keys(s)).toEqual(['tree-oak']);
     expect(s['tree-oak']!.map((x) => x.shape)).toEqual(['grown', 'old']);
+  });
+
+  it('leaves the kit’s dead trees out of the woods', () => {
+    const trees = readTrees('grown');
+    const dead = [...trees.values()].filter((x) => x.id.endsWith('-dead'));
+    // They call themselves by their living kind.
+    expect(dead.map((x) => x.about.kind).sort()).toEqual(['fir', 'oak']);
+    const s = grownShapes(trees.values());
+    expect(Object.keys(s).sort()).toEqual(
+      ['birch', 'broadleaf', 'fir', 'oak', 'pine', 'poplar'].map((k) => `tree-${k}`),
+    );
+    for (const list of Object.values(s)) expect(list.map((x) => x.shape)).toEqual(TREE_SHAPES);
   });
 
   it('changes no tree: the lists are the same to the bit with shapes and without', () => {

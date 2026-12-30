@@ -1255,6 +1255,8 @@ function biomeShotViews(seed: string): PreviewView[] {
       day: number;
       localHours: number;
       weather: WeatherPreset;
+      /** °C warmer or colder than the day: a winter where none comes. */
+      tempOffset?: number;
       pose: {
         lat: number;
         lon: number;
@@ -1279,6 +1281,7 @@ function biomeShotViews(seed: string): PreviewView[] {
       detail: true,
       at: { lat: s.pose.lat, lon: s.pose.lon },
       day: s.day,
+      tempOffset: s.tempOffset,
       localTime: s.localHours,
       weather: s.weather,
       cirrus: 0.3,
