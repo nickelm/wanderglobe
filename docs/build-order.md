@@ -4857,6 +4857,17 @@ World track (D-1440; Niklas, 2026-12-30: "too blocky and likely needs textures")
 - **A body** meets the piers with their buttresses, the arches' haunches and the banks' solid ends.
 - **Cost.** In a draw of its own: 6,400 triangles for a bridge of 31 m near the eye, 2,700 and 1,000 farther off; 14,400 for the longest sampled, 82 m.
 
+### WP-2.258 Shade between houses
+
+World track (P-081, D-1467; Niklas, 2026-12-30: "Maybe ambient occlusion is needed for all cities so houses look less brightly lit uniformly."). Corners, the feet of walls and the narrow places between houses darken near the eye. _Done when_ in the lanes of a town and at the foot of a ruin's wall the corners are visibly darker, nothing shimmers while the camera walks or turns, and the G14 spends at most 1 ms a frame on it at full screen, with a switch to leave it out. **Signed off** 2026-12-30; Niklas measures its time on the G14 later.
+
+- **How** (`render/world/post/occlusion.ts`). Two passes at half the resolution, from the depth of the finished frame: twelve taps within 2.2 m of a place, then a smoothing over 4 × 4 pixels of one surface. The final pass reads them at the frame's own depth and darkens the scene before the air is laid over it. No material changes, so houses, ruins, trees, bridges and characters all have it.
+- **Where.** Within 150 m of the eye, fading from 90 m; not at all once the eye is 300 m over the ground.
+- **Still.** The pattern of the taps stays put on the screen and is evened out over its own size; a test follows four spots through 24 small steps of a walk and a turn.
+- **Switches.** `budgets.occlusionRange` of the profile (150 m; 0 on phones and tablets), _Shade in corners_ in the debug panel, `?benchOff=occlusion`, and `OCCLUSION=0` in the headless renders.
+- **Cost.** On the software renderer about what the clouds' pass costs without its clouds (`tools/post.preview.ts`); two targets at half the resolution, 8 MB at 2560 × 1600.
+- **Left out.** That a whole lane sees less sky than a field: shade planned with the town (P-081, option 2), if lanes still look too bright.
+
 ### WP-2.255 Roads that bend in towns
 
 World track, at the next generator bump (D-1436), since it moves the laid roads. A road bends gently between its gates in a settlement, and the street with it. _Done when_ main streets wind on seeds 3 and 1983 and no house stands on the paving.

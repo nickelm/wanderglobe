@@ -311,6 +311,10 @@ export const BENCH_LAYERS: Record<string, (s: WorldScene) => void> = {
   buildingShadows: (s) => (s.objectShadows.casters.buildings = false),
   coverShadows: (s) => (s.objectShadows.casters.cover = false),
   walkerShadows: (s) => (s.objectShadows.casters.walker = false),
+  // WP-2.258: the occlusion near the eye (both passes and what the final pass makes of them).
+  occlusion: (s) => {
+    if (s.pipeline) s.pipeline.occlusion.range = 0;
+  },
   // WP-2.80 (D-369): the pass draws the casters at their matrices of the frame before.
   shadowSync: (s) => (s.objectShadows.sync = false),
   // WP-2.80 (D-370, D-371): the snow line level as before (a uniform). The tree line's shape is

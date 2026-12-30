@@ -3,6 +3,126 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-2.258",
+      "date": "2026-12-30",
+      "name": "shade between houses: a street of Paelarthod",
+      "look": "Computers only. The walls darken under the eaves and round the shutters, the fence and the hedge stand on the ground. Switch it off and on in the debug panel: Post-processing, Shade in corners.",
+      "eye": {
+        "lat": 34.303496,
+        "lon": -78.740551,
+        "height": 1.7,
+        "heading": 146.84,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "settled": "given",
+      "history": "nornir-13"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.258",
+      "date": "2026-12-30",
+      "name": "shade between houses: a yard in Paelarthod",
+      "look": "Under the thatch, in the porch and at the bench's feet it is darker; the open ground and the sky stay as they are. Walk and turn: nothing may shimmer.",
+      "eye": {
+        "lat": 34.27922,
+        "lon": -78.707757,
+        "height": 1.7,
+        "heading": 232.32,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "settled": "given",
+      "history": "nornir-13"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.258",
+      "date": "2026-12-30",
+      "name": "shade at a ruin's foot: Debrock",
+      "look": "The grass beside the wall darkens with the moss at its foot, so the wall stands in the ground. Step back and it stays.",
+      "eye": {
+        "lat": -56.493497,
+        "lon": 150.832825,
+        "height": 1.8,
+        "heading": 145.0,
+        "pitch": -3.4
+      },
+      "clock": {
+        "day": 355,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-13"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.250",
+      "date": "2026-12-30",
+      "name": "a Norse town, Aserv: its square",
+      "look": "The market with its stalls among longhouses, 1,510 people. Smoke rises from the openings in the roofs' ridges.",
+      "eye": {
+        "lat": 42.424902,
+        "lon": 127.05482,
+        "height": 20,
+        "heading": 227.73,
+        "pitch": -22.92
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "settled": "given",
+      "history": "nornir-13"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.250",
+      "date": "2026-12-30",
+      "name": "a lane in Aserv",
+      "look": "Longhouses with their gables to the lane, thatched, hedges in front of them. Go into one: benches along the walls and a hearth in the middle.",
+      "eye": {
+        "lat": 42.411526,
+        "lon": 127.052051,
+        "height": 1.7,
+        "heading": 124.29,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "settled": "given",
+      "history": "nornir-13"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.250",
+      "date": "2026-12-30",
+      "name": "a lane in Deshe Brebarv",
+      "look": "The starting village of the Norse: turf roofs, leaning props along a wall, wattle and rail fences, the wood behind.",
+      "eye": {
+        "lat": 44.51206,
+        "lon": 103.866499,
+        "height": 1.7,
+        "heading": 322.58,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 12
+      },
+      "settled": "given",
+      "history": "nornir-13"
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.237",
       "date": "2026-12-30",
       "name": "Cuarhenar: the town on a lake, from the water",

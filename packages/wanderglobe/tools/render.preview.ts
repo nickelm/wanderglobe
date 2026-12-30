@@ -25,6 +25,7 @@
  *          observer forward at that speed through those frames (1/30 s each) and logs the field
  *          boundaries' main-thread time per frame (WP-2.64c),
  *        PROF=<file> also writes a V8 CPU profile of those frames (.cpuprofile),
+ *        OCCLUSION=0 leaves out the occlusion near the eye (WP-2.258), OCCLUSION=m sets its reach (150);
  *        POST=0 draws without the post-processing pipeline; BLOOM=0, GRAIN=0, GRADE_TOD=0 leave
  *          out its bloom, its grain and dither, its time-of-day grade; VOLTEST=1 adds a test
  *          height fog through its volumetric path (VOLSCALE, VOLDENSITY); PERF_POST=n times
@@ -3408,6 +3409,8 @@ it('renders preview views', { timeout }, async () => {
     pipeline.bloom = process.env.BLOOM !== '0';
     pipeline.grain = pipeline.dither = process.env.GRAIN !== '0';
     pipeline.grading = process.env.GRADE_TOD !== '0';
+    // OCCLUSION=0 leaves out the occlusion near the eye, OCCLUSION=m sets how far it reaches.
+    if (process.env.OCCLUSION) pipeline.occlusion.range = Number(process.env.OCCLUSION);
     // The volumetric clouds, fog, dust and rain shafts: QUALITY=low|medium|high
     // sets their steps and resolution, VOL=0 leaves them out (the cloud shell shows instead),
     // CIRRUS=x sets the amount of cirrus (0..1), CLOUDS_3D=0 and AIR=0 leave out the clouds
@@ -5746,6 +5749,14 @@ it('renders preview views', { timeout }, async () => {
             `towns ${scene.cities.stats.pending} (grown ${scene.grown.stats.pending}), cover ${scene.groundCover.stats.pending}`,
         );
     }
+    // The grass computed before a town was planned stands on its paving until the field has been
+    // taken again, 2 ms a frame: far too long over a software driver. Off and on takes it whole.
+    if (scene.grass.enabled && scene.grass.group.visible)
+      for (const on of [false, true, true, true]) {
+        scene.grass.enabled = on;
+        scene.render(0);
+        await gpu.finish();
+      }
     // STEP_ON=m (WP-2.225): once all stands, the observer walks on that far and a frame is drawn with
     // no time to build anything: what a walker sees while the finer cells are still under way.
     if (process.env.STEP_ON && station) {

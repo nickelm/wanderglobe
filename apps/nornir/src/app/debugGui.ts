@@ -596,6 +596,7 @@ export class DebugGui {
     const p = f.addFolder('Post-processing');
     p.add(a, 'post').name('Post-processing').onChange(apply);
     p.add(a, 'bloom').name('Bloom').onChange(apply);
+    p.add(a, 'occlusion').name('Shade in corners').onChange(apply);
     p.add(a, 'grade').name('Time-of-day grade').onChange(apply);
     p.add(a, 'grain').name('Film grain').onChange(apply);
     const sound = f.addFolder('Sound');

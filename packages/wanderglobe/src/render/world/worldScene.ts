@@ -521,6 +521,7 @@ export class WorldScene {
     this.terrain.prefetch.bubble = b.prefetch.bubble;
     this.terrain.prefetch.aheadSeconds = b.prefetch.aheadSeconds;
     this.builds.budgetMs = b.buildBudgetMs;
+    if (this.pipeline) this.pipeline.occlusion.range = b.occlusionRange;
     this.builds.weights.set('terrain', b.terrainShare);
     RENDER_DETAIL.finestLevel = b.renderDetailLevel;
     this.settings.attachLayers(sceneLayers(this, profile.layers));
@@ -892,6 +893,10 @@ export class WorldScene {
     this.camera.near = o.near;
     this.camera.far = o.far;
     this.camera.updateProjectionMatrix();
+
+    // Nothing stands near an eye this high; a tower or a cliff may stand beside a lower one.
+    if (this.pipeline)
+      this.pipeline.occlusion.idle = aboveGround > 2 * this.pipeline.occlusion.range;
 
     // The effects' clock: real seconds, none while the game is paused.
     const effectDt = this.paused ? 0 : dt;
