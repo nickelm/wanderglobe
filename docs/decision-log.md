@@ -8709,6 +8709,8 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **As built** (`composeTower.ts`; `tower` in a guild hall's rule, 4,000 in every pack). The tower stands on the hall's roof at the end nearer its door, clear of chimneys, vents and ladders, so a plan needs no more ground and the rooms under it stay as they are. In the north and among the Norse it is boarded between posts, with an open bell loft, a rail and a shingled spire; on earthen halls it is mud in three steps with a flat head on four piers; on raised ones four leaning posts carry a thatched lookout. Its top lies 15 to 23 m over the floor, against 8 to 11 m for the hall. A banner hangs on each side, none on an abandoned hall, and a ruined hall has no tower. It is drawn at every distance, as one more box among the farthest. On seed 1983 all 21 towns of 4,000 people and more have one. Nobody climbs it and the bell has no sound yet.
 
+**Signed off** 2026-12-30 (Niklas: "The bell towers look great.").
+
 ### D-1435 · 2026-12-29 · holds · A kitchen behind the bar
 
 **Question** (Niklas, 2026-12-29: "Behind the bar in a guild hall should likely be an opening into the kitchen where we can put a chef/cook. And let the player walk in there too."). **Today.** An inn and a guild hall of the north are one room with an upper floor; the bar stands against a closed wall. **Recommendation.** A doorway beside the bar into a room of about 4 by 5 m with a cooking hearth, a table, shelves and a back door, in the guild hall and the inn alike, with a place for the cook as plain data.
@@ -8717,7 +8719,9 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **As built** (WP-2.252; `interiorKitchen.ts`). The last 3.6 m of the house behind the bar, 9 m wide, are parted off by a wall with an open way 2 m wide, so that a troll walks through too. In it stand a cooking hearth, a table, shelves, stores and the cook's place (`kitchen` in the game's places). A guild hall has no bar: its kitchen lies behind the racks, under the gallery. The northern houses keep their size and lose a little of the room; a longhouse's guild hall is 2.4 m longer than before. The back door is drawn inside and out, with steps to the yard, and stays shut: to open it, the yard behind it would have to be kept free and joined to the walk net. Where the ground lies more than a meter below the floor, or the wall has no room, there is none. Earthen and raised-timber inns and halls have no rooms yet, and so no kitchens.
 
-### D-1436 · 2026-12-29 · open · Streets on uneven and steep ground
+**Signed off** 2026-12-30 (Niklas: "Look at those kitchens; later, we'll put an NPC in there who can sell food and teach you to cook."). The cook's place is in the plan's data as `kitchen`; who stands there and what they sell and teach is the game's.
+
+### D-1436 · 2026-12-29 · holds · Streets on uneven and steep ground
 
 **Question** (Niklas, 2026-12-29: "Even the street in the town could perhaps undulate a bit...? Or maybe that is asking for trouble." and "I am curious how streets work out in mountainous areas."). **Today.** Streets lie on graded beds; where the ground is steep the plots stand on benches with walls up to 2.5 m, and lanes climb by flights of steps. **Recommendation.** First pictures of the steepest towns of seeds 3 and 1983, to see what is wrong. A gentle swell along the streets, some 0.2 m over 30 to 50 m, is safe where houses stand clear of the bed; it comes with WP-2.230, which rebuilds the beds anyway, and stays out of squares and off doors that open on the street.
 
@@ -8735,6 +8739,8 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 A fifth is mended: seen from above, worn stone steps showed ragged dark lines, since their fronts stood 1.2 cm over the hollow of the tread (`layStair`).
 
 **Recommendation.** (a) Mend the slabs, 2, and the two edges in the ground, 3 and 4, now: they are drawing and plan details that need no new world. (b) Let a road take its bends on steep ground inside a town with WP-2.255, at the next generator bump, with a limit of about 12% for a main street where the ground allows it. (c) Keep small-scale relief on flat ground inside towns as a package of its own, after (a): the world track's session reports that Niklas likes the rolling ground in the ruins of Lienar Thraeth and wants it for the living cities too (2026-12-30), and likewise small hills under some villages, where the land has them, as under the Ruins of Inifoze. First measure how much a lane, a yard and a house's edge can bear before doors, steps and paving suffer.
+
+**Decided** 2026-12-30 (Niklas: "Yes to all four […] These stairs too. We do want villages that can be built in the mountains; lots of visual interest."). As recommended, in this order: the slabs and the ground's edges (WP-2.257), paths from the lanes to the doors, the roofs' shapes for a runner (D-1428), then natural ground inside settlements; the roads bend at the next generator bump (WP-2.255).
 
 ### D-1437 · 2026-12-29 · holds · Longhouses for the Norse
 

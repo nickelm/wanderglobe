@@ -4962,7 +4962,11 @@ World track, at the next generator bump (D-1436), since it moves the laid roads.
 
 World track, in the order smithies (WP-2.256), kitchens, towers, with D-1432's flags and the pictures of WP-2.253 along the way (Niklas, 2026-12-30). Each _done when_ its decision stands in pictures and a body walks it.
 
-**Built** 2026-12-30, waiting for sign-off. Kitchens (WP-2.252, D-1435) in the inns and guild halls of the northern and Norse houses; bell towers (WP-2.251, D-1434) on guild halls from 4,000 people on, in all four kits; flags by the people's houses (D-1431, D-1432). The pictures of the steepest towns (WP-2.253) are taken and D-1436 has what they show, with a recommendation; no street has changed.
+**Built** and **signed off** 2026-12-30. Kitchens (WP-2.252, D-1435) in the inns and guild halls of the northern and Norse houses; bell towers (WP-2.251, D-1434) on guild halls from 4,000 people on, in all four kits; flags by the people's houses (D-1431, D-1432). The pictures of the steepest towns (WP-2.253) are taken and D-1436 has what they show, with a recommendation; no street has changed.
+
+### WP-2.257 Steps that meet streets, and the edges of a town's ground
+
+World track (D-1436, decided 2026-12-30). Where a lane of steps meets a street or another flight, its slabs end at the paving instead of lying on it at a slant. The town's grass runs out into the wild ground without a hard edge, and no bare forest floor stays inside a wall where the trees are gone. _Done when_ Shawarsonn and Keshaw (seed 3) and Meiga (seed 1983) show none of the three in pictures. No new world.
 
 ### WP-2.256 A smithy in every starting village
 
