@@ -9011,6 +9011,26 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 
 World 25 stays short: 73.5% of its Norse realm speak a Norse language, against the 80% asked, in the best of its four drawings. That is the size of the one miss WP-3.11 was signed off with.
 
+### D-1425 · 2026-12-30 · holds · A fallen giant tears a gap, and hollows with ferns stay rare
+
+**Question** (WP-2.231a). Do trees give way under a fallen giant, which today lies only where the trees leave room, so that most giants lie in glades? And are hollows with ferns made more common by shaping the ground? **Recommendation.** Trees give way, together with the new trees (WP-2.248); hollows stay as nature gives them, since shaping ground moves `GENERATOR_VERSION`.
+
+**Decided** 2026-12-30 (Niklas: "I agree with your recommendations"). Holds as recommended. A tree whose trunk would stand in a giant is left out, of the picture and of the obstacles; no other tree moves.
+
+### D-1426 · 2026-12-30 · holds · Dappled light moves on the floor of leafy woods, if it is cheap
+
+**Question** (WP-2.231a; Niklas, 2026-12-30: "Dappled light moving would be nice if not too expensive in lefty forests."). How do sunlit spots come to lie and move on a forest's floor? **Decided** on his wish. Patches of sun lie on the floor, the trunks and whatever stands on them, where broad leaves let the light through, and move with the wind. They are WP-2.232a, after the trees, since the new crowns already cast shadows with holes in them. The gate is 0.3 ms on the G14, and the layer switches off (D-814).
+
+### D-1451 · 2026-12-30 · holds · Grown trees are cards everywhere, and carry on as impostors
+
+**Question** (WP-2.248a, its open questions 1, 2 and 4 to 6). How does a grown tree go from the eye to the horizon? **Recommendation.** Cards over the whole crown, with the tiles sorted near to far, and soft masses inside the middle form only if the G14's gate fails; the near form gives way to the middle one by a dither over 36 to 44 m; impostors are baked on the GPU at load from the middle form at rest, into the frames of today's impostors; the leaf atlas is painted in the forest kit's worker; the crown's sway stays off in stands that mix grown and older trees.
+
+**Decided** 2026-12-30 (Niklas: "The oaks look great. Please proceed with the other trees. … I agree with your recommendations. Please proceed and merge to main." and "Remember that we will have to use imposters for trees that are far away."). Holds as recommended.
+
+### D-1452 · 2026-12-30 · holds · The other trees are grown at once, and the G14 decides when they are the default
+
+**Question** (WP-2.248a, its open question 3; D-1450 asked for the oak's cost on the G14 before a second kind is made). In what order do the other trees come? **Recommendation.** The oak's other three ages, then birch, then fir and pine. **Decided** 2026-12-30 (Niklas: "The oaks look great. Please proceed with the other trees. … I agree with your recommendations. Please proceed and merge to main."). In that order, without waiting for the measurement. Until the G14 has shown at most 1 ms more in a dense forest, the grown trees stand behind a switch, `?trees=grown`.
+
 ### D-1493 · 2026-12-30 · holds · The history says why a town has an aqueduct, and the ground says where it runs
 
 **Decision** (WP-3.14, P-080). A town of 2,600 people or more with hills near it may have water brought in, more often away from a river and in the thirty years after a siege, a drought, a famine or a plague. The record names the town, whoever ordered it, the reason, the year and what ended it: age, an army, or the end of the town. It says neither where the spring is nor how long the channel runs, because the history knows the land only to a few kilometers. All its chance comes from a stream of its own, so the towns, realms and names of a world stay as they were and `HISTORY_VERSION` stays 14; `MARK_FORMAT` 5 has a kept world tell its marks again.

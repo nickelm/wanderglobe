@@ -104,7 +104,12 @@ export interface CoverCell {
 }
 
 /** Takes an item at unit direction `p` (reused) on ground `h` m high. */
-export type CoverPut = (it: CoverItem, p: Readonly<Vec3d>, h: number, cell: CoverCell) => void;
+export type CoverPut<K extends string = CoverKind> = (
+  it: CoverItem<K>,
+  p: Readonly<Vec3d>,
+  h: number,
+  cell: CoverCell,
+) => void;
 
 /** A chunk's middle on the sphere (planet frame, m). */
 export function coverOrigin(t: TileKey, part: CoverPart, radius: number): Vec3d {

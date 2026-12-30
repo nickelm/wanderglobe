@@ -21,6 +21,7 @@ export type { PutSolid } from './solids';
 export {
   coverSource,
   plantedCover,
+  plantedFloor,
   plantedTrees,
   structureSource,
   townSource,

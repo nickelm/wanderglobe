@@ -9,7 +9,7 @@
  *   npx vitest run --config vitest.tools.config.ts tools/layers.preview.ts
  *
  * Env: PATH (walk), AT (s into the path, 0), W and H (320 × 176), WEATHER (fair), HOUR (11),
- * LAYERS_OFF (the layers switched off: all, or a list; `settings.layers.off`), START_OFF=1
+ * PATH_FILE (a path's JSON elsewhere, for PATH_NAME's), LAYERS_OFF (the layers switched off: all, or a list; `settings.layers.off`), START_OFF=1
  * (the layers off from the scene's first frame instead: what never allocates), FRAMES (frames
  * timed per stage, 20), OUT (tools/out/wp2138), TAG (in the file names).
  */
@@ -35,9 +35,12 @@ it('switches the profile layers off and measures what they held', async () => {
   mkdirSync(out, { recursive: true });
   const name = env.PATH_NAME ?? env.BENCH_PATH ?? 'walk';
   const path = JSON.parse(
-    readFileSync(join(import.meta.dirname, 'bench', 'paths', `${name}.json`), 'utf8'),
+    readFileSync(
+      env.PATH_FILE ?? join(import.meta.dirname, 'bench', 'paths', `${name}.json`),
+      'utf8',
+    ),
   ) as BenchPath;
-  const at = Number(env.AT ?? 0);
+  let at = Number(env.AT ?? 0);
   const tag = env.TAG ? `-${env.TAG}` : '';
   const b = await benchScene(gpu, {
     seed: path.seed,
@@ -75,6 +78,7 @@ it('switches the profile layers off and measures what they held', async () => {
         s.structures.stats.pending +
         s.cities.stats.pending +
         s.groundCover.stats.pending +
+        s.forestFloor.stats.pending +
         (s.bridges.stats.pending ?? 0) +
         s.fieldBoundaries.stats.pending;
       const sig = `${st.drawn}/${st.deepest}/${st.meshes}`;
@@ -101,6 +105,7 @@ it('switches the profile layers off and measures what they held', async () => {
     const groups = {
       grass: s.grass.group.children.length,
       cover: s.groundCover.group.children.length,
+      forestFloor: s.forestFloor.group.children.length,
       trees: s.forest.group.children.length,
       buildings: s.structures.group.children.length,
       settlements: s.cities.group.children.length,
@@ -113,6 +118,7 @@ it('switches the profile layers off and measures what they held', async () => {
       Object.entries({
         grass: s.grass.group,
         cover: s.groundCover.group,
+        forestFloor: s.forestFloor.group,
         trees: s.forest.group,
         buildings: s.structures.group,
         settlements: s.cities.group,
@@ -150,6 +156,22 @@ it('switches the profile layers off and measures what they held', async () => {
   const stages = [];
   await settle();
   stages.push(await measure(env.START_OFF === '1' ? 'startoff' : 'on'));
+  // Walking on from there, 8 m at a time: what filling the cover's meshes takes (WP-2.231a).
+  const fills: Record<'cover' | 'forestFloor', number[]> = { cover: [], forestFloor: [] };
+  const start = at;
+  for (let f = 0; f < 16; f++) {
+    at = start + (f * 8) / 5.5;
+    place();
+    s.render(1 / 30);
+    await gpu.finish();
+    fills.cover.push(s.groundCover.stats.fillMs);
+    fills.forestFloor.push(s.forestFloor.stats.fillMs);
+  }
+  at = start;
+  for (const [k, v] of Object.entries(fills)) {
+    v.sort((a, b) => a - b);
+    console.log(`filling ${k}: median ${v[8]!.toFixed(2)} ms, longest ${v[15]!.toFixed(2)} ms`);
+  }
   if (env.START_OFF !== '1') {
     s.settings.layers.off(offList);
     await settle();

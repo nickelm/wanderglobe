@@ -107,16 +107,16 @@ export class WalkTiles {
    * The same for part (`i`, `j`) of a tile of `split` parts to a side (a power of two): the part is
    * a tile itself, so many levels down.
    */
-  touchesPart(t: TileKey, i: number, j: number, split: number): boolean {
+  touchesPart(t: TileKey, i: number, j: number, split: number, reach = REACH): boolean {
     const level = t.level + Math.log2(split);
-    return this.touches({ face: t.face, level, x: t.x * split + i, y: t.y * split + j });
+    return this.touches({ face: t.face, level, x: t.x * split + i, y: t.y * split + j }, reach);
   }
 
   /** The same for a part named by its key: the tile's, then a digit each for its column and row. */
-  touchesKey(key: string, split: number): boolean {
+  touchesKey(key: string, split: number, reach = REACH): boolean {
     const at = key.split('/');
     const [i, j] = at.splice(4).join('');
-    return this.touchesPart(parseTileKey(at.join('/')), Number(i), Number(j), split);
+    return this.touchesPart(parseTileKey(at.join('/')), Number(i), Number(j), split, reach);
   }
 
   /**
