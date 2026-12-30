@@ -91,6 +91,8 @@ export interface TreadOutput {
   normal: V3;
   /** The share of a track that is grass whatever grows beside it: its middle and its edges. */
   grass: F;
+  /** How much of the tread is paving that still shows, in the stone's color and not the soil's. */
+  paving: F;
 }
 
 /**
@@ -191,7 +193,93 @@ export function cartTrack(i: Omit<TreadInput, 'goat'> & { canopy: F }): TreadOut
   });
   shade.mulAssign(mix(float(1), float(RUTS.damp), i.canopy));
   const none = float(0);
-  return { tread, bank: none, spill: none, shade, normal, grass } as unknown as TreadOutput;
+  return {
+    tread,
+    bank: none,
+    spill: none,
+    shade,
+    normal,
+    grass,
+    paving: none,
+  } as unknown as TreadOutput;
+}
+
+/**
+ * What the years have left of a paved road (WP-3.8b): a strip as wide as its bed, grown over with
+ * short grass, in which the paving still shows in patches. Lengths in m. Tuning values.
+ */
+export const OLD_ROAD = {
+  /** How far its line strays, over cells of 16 m, and how far its edge comes and goes, over 4 m. */
+  stray: 0.3,
+  edge: 0.35,
+  /** Its edge fades into the ground over this. */
+  soft: 0.7,
+  /** The paving shows where the noise of 8 m cells lies over the first, whole from the second. */
+  patches: [-0.2, 0.35],
+  /** A paving stone's size, and how much of a patch the grass between them takes. */
+  stone: 0.75,
+  joints: 0.3,
+  /** How much of the paving shows in all, for a pixel that takes in many stones. */
+  mean: 0.3,
+  /** How much lighter and darker one stone is than the next. */
+  grain: 0.22,
+  /** Under the crowns of a forest: what is left of the grass. */
+  shaded: 0.35,
+} as const;
+
+/**
+ * The marks of an old road at a fragment, as `cartTrack` gives a track's. The segment's width says how
+ * much is left of it there, from none to all; the bed is as wide as it was. Declares variables; call
+ * it inside the shader function.
+ */
+export function oldRoad(i: Omit<TreadInput, 'goat'> & { canopy: F }): TreadOutput {
+  const rise = (v: V3) =>
+    dot(i.normal, v)
+      .div(max(dot(i.normal, i.up), 0.2))
+      .negate();
+  const line = i.wrapped
+    .sub(i.from)
+    .sub(i.up.mul(rise(i.from)))
+    .toVar();
+  const full = float(FORMATION_HALF_WIDTH.old);
+  const left = clamp(i.halfWidth.div(full), 0, 1).toVar();
+  const stray = periodicValueNoise(line, 16).mul(OLD_ROAD.stray);
+  const ragged = periodicValueNoise(i.wrapped, 4).mul(OLD_ROAD.edge);
+  const aside = abs(i.x.add(stray)).add(ragged).toVar();
+  const pixel = max(i.footprint, 0.02).mul(0.5).toVar();
+  const soft = max(float(OLD_ROAD.soft), pixel).toVar();
+  const bed = float(1)
+    .sub(smoothstep(full.sub(soft), full.add(soft.mul(0.4)), aside))
+    .mul(smoothstep(0.05, 0.3, left))
+    .toVar();
+  // The paving went patch by patch: the more of the road is gone, the fewer of them are left.
+  const patch = periodicValueNoise(i.wrapped, 8)
+    .mul(0.7)
+    .add(periodicValueNoise(i.wrapped, 2).mul(0.3));
+  const held = smoothstep(
+    OLD_ROAD.patches[0],
+    OLD_ROAD.patches[1],
+    patch.add(left.sub(0.6)),
+  ).toVar();
+  const close = float(1)
+    .sub(smoothstep(0.12, 0.45, i.footprint))
+    .toVar();
+  const cell = periodicValueNoise(i.wrapped, OLD_ROAD.stone).toVar();
+  const stones = smoothstep(-0.12, 0.1, cell.add(0.35 - OLD_ROAD.joints));
+  const shown = mix(float(OLD_ROAD.mean), stones, close);
+  const tread = bed.mul(held).mul(shown).toVar();
+  const shade = float(1).add(periodicValueNoise(i.wrapped, 0.5).mul(OLD_ROAD.grain).mul(close));
+  const grass = bed.mul(mix(float(1), float(OLD_ROAD.shaded), i.canopy));
+  const none = float(0);
+  return {
+    tread,
+    bank: none,
+    spill: none,
+    shade,
+    normal: vec3(i.normal),
+    grass,
+    paving: float(1),
+  } as unknown as TreadOutput;
 }
 
 /** The marks of a path at a fragment. Declares variables; call it inside the shader function. */
@@ -296,5 +384,13 @@ export function pathTread(i: TreadInput): TreadOutput {
     .div(max(tread.add(bank).add(spill), 1e-4));
   const normal = i.normal.sub(i.across.mul(tilt)).normalize();
   const shade = grain.mul(TREAD.grain).add(1);
-  return { tread, bank, spill, shade, normal, grass: float(0) } as unknown as TreadOutput;
+  return {
+    tread,
+    bank,
+    spill,
+    shade,
+    normal,
+    grass: float(0),
+    paving: float(0),
+  } as unknown as TreadOutput;
 }

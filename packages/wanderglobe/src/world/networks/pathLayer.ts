@@ -27,7 +27,7 @@ import { firstLinks, joinAlignments, packAlignments, pickLinks, withoutTracks } 
 import type { Alignments } from './alignments';
 import { isFirst, taskLength } from './build';
 import { PROFILE_GROUND_LEVEL } from './fineGround';
-import { bandForTask, NETWORK, pathLink, wantsDrawnGround } from './link';
+import { bandForTask, isCartWay, NETWORK, pathLink, wantsDrawnGround } from './link';
 import type { AlignedLink, LinkPlan, LinkTask } from './link';
 import type { TaskRivers } from './riverCrossings';
 import { Calls, tileCache } from './tileCache';
@@ -82,6 +82,13 @@ export interface PathLayerOptions {
   onLink?: (link: AlignedLink) => void;
   /** Nothing is being laid for now: what was laid may be stored. */
   onRest?: () => void;
+  /**
+   * A task as it is to be laid, asked for once its turn comes: an old way's end waits there for the
+   * ruin it leads to (`oldWays.ts`). It moves no anchor farther than a few kilometers.
+   */
+  placed?: (task: LinkTask) => Promise<LinkTask>;
+  /** What `near` lays first: the paths this near (m), and not those over the nine tiles. */
+  round?: number;
 }
 
 interface Gear {
@@ -323,6 +330,14 @@ export class PathLayer {
 
   /** The unlaid paths whose bands reach the nine tiles round `dir`, the nearest first. */
   private inNine(dir: Readonly<Vec3d>): number[] {
+    const { round } = this.o;
+    if (round !== undefined)
+      return this.paths
+        .filter((t, i) => this.open(t.id) && this.atLeast(i, dir) < round)
+        .map((t) => ({ t, off: taskOff(t, dir, this.o.radius) }))
+        .filter(({ off }) => off < round)
+        .sort((a, b) => a.off - b.off)
+        .map(({ t }) => t.id);
     const middle = tileForDirection(dir, ALIGN_LEVEL);
     const nine = new Set([tileKeyString(middle)]);
     for (let y = -1; y <= 1; y++)
@@ -523,11 +538,12 @@ export class PathLayer {
     if (this.lanes === 0) for (const done of this.idlers.splice(0)) done();
   }
 
-  private async layOne(task: LinkTask): Promise<AlignedLink> {
+  private async layOne(listed: LinkTask): Promise<AlignedLink> {
+    const task = this.o.placed ? await this.o.placed(listed) : listed;
     const plan = await this.plan(task, false);
     // A track over steep hills is routed again over the ground as drawn (WP-2.191a): the level-5
     // relief has no banks, and a track cuts none away.
-    const drawn = task.network === NETWORK.Track && wantsDrawnGround(plan);
+    const drawn = isCartWay(task.network) && wantsDrawnGround(plan);
     if (drawn) this.again++;
     const line = drawn ? await this.plan(task, true) : plan;
     const t0 = performance.now();

@@ -147,7 +147,7 @@ import {
   RoadStyle,
   ruralSpeckle,
 } from '../infra/roadShading';
-import { cartTrack, pathTread, TREAD_REACH } from '../infra/pathTread';
+import { cartTrack, oldRoad, pathTread, TREAD_REACH } from '../infra/pathTread';
 import type { TreadOutput } from '../infra/pathTread';
 import { PROFILE_RANGE, PROFILE_REACH } from '../infra/roadProfile';
 import { shareTables, takeOpenings, TunnelTables } from '../infra/tunnelTables';
@@ -270,6 +270,8 @@ const PATH_LIGHT = {
   bank: [0.78, 1.1] as const,
 };
 const PATH_PAINT_DUST = vec3(0.36, 0.3, 0.22);
+/** An old road's paving (linear): weathered stone, as the bridges' masonry. */
+const PATH_PAINT_PAVING = vec3(0.27, 0.26, 0.225);
 
 /** GGX roughness of puddles on roads: still water, nearly a mirror. */
 const PUDDLE_ROUGHNESS = 0.06;
@@ -1704,6 +1706,7 @@ export class TerrainRenderer {
         goat: float(0).toVar(),
         normal: vec3(normal).toVar(),
         grass: float(0).toVar(),
+        paving: float(0).toVar(),
       };
       If(
         isDry
@@ -1722,12 +1725,16 @@ export class TerrainRenderer {
             worn.shade.assign(t.shade);
             worn.normal.assign(t.normal);
             worn.grass.assign(t.grass.mul(fade));
+            worn.paving.assign(t.paving);
           };
           const at = { ...frame, up: radial, normal, wrapped, footprint };
-          // Wheels wear two ruts (WP-2.191a), feet and hooves one line.
-          If(frame.track.greaterThan(0.5), () => put(cartTrack({ ...at, canopy }))).Else(() =>
-            put(pathTread({ ...at, goat: worn.goat })),
-          );
+          // Wheels wear two ruts (WP-2.191a), feet and hooves one line; an old road is what is left of
+          // its bed (WP-3.8b), a goat path's code with a track's step.
+          If(frame.track.greaterThan(0.5), () => {
+            If(worn.goat.greaterThan(0.5), () => put(oldRoad({ ...at, canopy }))).Else(() =>
+              put(cartTrack({ ...at, canopy })),
+            );
+          }).Else(() => put(pathTread({ ...at, goat: worn.goat })));
         },
       );
       const faced = causeway.face.mul(float(1).sub(snow)).mul(float(1).sub(canopy)).toVar();
@@ -2090,7 +2097,8 @@ export class TerrainRenderer {
       const worked = reach
         ? mix(inland, reach.sedimentColor.mul(PATH_PAINT.gravel), clamp(reach.sediment, 0, 1))
         : inland;
-      const trodden = mix(worked, ground.albedo.mul(PATH_PAINT.snow), clamp(snow, 0, 1))
+      const beaten = mix(worked, PATH_PAINT_PAVING, worn.paving);
+      const trodden = mix(beaten, ground.albedo.mul(PATH_PAINT.snow), clamp(snow, 0, 1))
         .mul(worn.shade)
         .toVar();
       const pathShare = clamp(worn.tread.add(worn.bank).add(worn.spill), 0, 1).toVar();

@@ -3,6 +3,7 @@
  * lays, by the writer, when the eye comes near.
  */
 import type { Vec3d } from '@nickelm/wanderglobe/core';
+import { markKey } from './oldRoads';
 import { seatsOf } from './marks';
 import type { Mark } from './marks';
 import { SITE_TUNING } from './site';
@@ -32,7 +33,7 @@ export function sitesOf(marks: readonly Mark[], seed: string, radius: number): M
     const others = (d: Readonly<Vec3d>, size: number): boolean =>
       beside.some((s) => (s.distanceTo(d) - seat.distanceTo(d)) * radius < 2 * size);
     return {
-      key: `mark-${mark.id}`,
+      key: markKey(mark.id),
       at: [seat.x, seat.y, seat.z],
       reach,
       lay: (ground) =>

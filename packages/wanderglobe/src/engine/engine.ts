@@ -42,7 +42,10 @@ import { WorldMapScene } from '../render/map/mapScene';
 import type { ObserverCamera } from '../render/world/camera/observerCamera';
 import { showWorld } from '../render/showWorld';
 import type { ShownWorld } from '../render/showWorld';
+import { dressOldWays } from '../render/oldWays';
+import type { OldWayHost } from '../render/oldWays';
 import { TrailFollower } from '../render/trailFollower';
+import type { OldWay } from '../world/networks/oldWays';
 import { GpuWatch } from '../world/gpu/gpuWatch';
 import { GROUND_PROFILE } from '../profiles/ground';
 import type { EngineProfile } from '../profiles/profile';
@@ -368,6 +371,21 @@ export class Engine {
     // The trails of earlier visits are there with the first frame.
     await (this.trailFollower as TrailFollower | null)?.ready;
     return opened;
+  }
+
+  /**
+   * Lays old ways on the open world (P-079, WP-3.8b): roads nobody keeps up, by the places they led
+   * through. `host` says where what stands at their ends came to stand and what is left of each
+   * piece. They come into the view as the paths do, and what stands along them as the host's sites.
+   */
+  setOldWays(world: OpenedWorld, ways: readonly OldWay[], host: OldWayHost): void {
+    const laid = world.oldWays?.(ways, (key, toward) => host.endAt(key, toward)) ?? null;
+    if (!laid || !this.trailFollower) return;
+    this.trailFollower.setOldWays({
+      paths: laid.paths,
+      lines: (part) =>
+        dressOldWays(part, laid.pieces, host, (sites) => this.view.sites.addSites(sites)),
+    });
   }
 
   /** Runs `frame` every animation frame (the renderer's loop). */

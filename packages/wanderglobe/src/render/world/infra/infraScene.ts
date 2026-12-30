@@ -48,7 +48,14 @@ import { FORMATION_HALF_WIDTH } from '../../../world/networks/pieces';
 import { BRIDGE_KIT, STONE } from './bridgeKit';
 import { bridgeRecords } from './bridgeRecords';
 import type { PathRoom } from './pathTables';
-import { causewayFill, decodeRoadCode, roadCode, segmentFill, TRACK_CODE } from './causeways';
+import {
+  causewayFill,
+  decodeRoadCode,
+  OLD_CODE,
+  roadCode,
+  segmentFill,
+  TRACK_CODE,
+} from './causeways';
 import { profileKeepsOff, TRACK_PROFILE } from './roadProfile';
 import type { CoverClass } from '../../../world/groundCover';
 import { blockHash, foldGridAngle, urbanSpacing } from './urbanPattern';
@@ -279,6 +286,8 @@ export const PATH_CLEARING = {
   trail: { clear: 0.2, thin: { to: 1.2, share: 0.45 } },
   // A cart needs room for its load and its ox (WP-2.191a).
   track: { clear: 0.9, thin: { to: 3.6, share: 0.6 } },
+  // Nobody keeps an old road clear (WP-3.8b): the young wood stands up to its bed.
+  old: { clear: 0.5, thin: { to: 5, share: 0.6 } },
 } as const;
 
 /**
@@ -453,7 +462,7 @@ export function withTurningPlaces(chords: readonly WalkChord[], radius: number):
 }
 
 /** What a paint chord is worn by: hooves, feet or wheels. */
-type Wear = 'trail' | 'footpath' | 'track';
+type Wear = 'trail' | 'footpath' | 'track' | 'old';
 /** Paints a `WalkChord` by its parts. A world has some 600,000: none is an object that is kept. */
 type Paint = (
   a: Readonly<Vec3d>,
@@ -465,6 +474,7 @@ const WEAR_CODE: Record<Wear, number> = {
   trail: roadCode(RoadSurface.Trail),
   footpath: roadCode(RoadSurface.Footpath),
   track: TRACK_CODE,
+  old: OLD_CODE,
 };
 const PLAIN: WalkChord['wider'] = [0, 0];
 
@@ -474,6 +484,14 @@ export interface WalkedLine {
   points: Float64Array;
   /** Per point whether the way on to the next is a footpath (1) or a goat path (0). */
   soft: Uint8Array;
+}
+
+/** The line of a road nobody keeps up (WP-3.8b). */
+export interface OldLine {
+  /** Unit directions. */
+  points: Float64Array;
+  /** Per point how much is left of the road there, 0 (nothing: not drawn) to 1. */
+  left: Float32Array;
 }
 
 /** Clearings indexed by level-CLEARING_LEVEL tile, for tree placement. */
@@ -910,10 +928,15 @@ export class InfraScene {
    * (WP-2.174b, `PathLayer.take`), drawn as the record's own are. Gives the first segment added: the
    * layers that read the paths take them from there (`WorldScene.addWalks`).
    */
-  addWalks(lines: readonly WalkedLine[], paths: Alignments | null = null): number {
+  addWalks(
+    lines: readonly WalkedLine[],
+    paths: Alignments | null = null,
+    old: readonly OldLine[] = [],
+  ): number {
     if (paths) this.clearBridges(paths);
     return this.appendPaths((paint) => {
       if (paths) this.chordsOf(paths, paint);
+      for (const line of old) this.oldChords(line, paint);
       for (const { points, soft } of lines) {
         const chords: WalkChord[] = [];
         pathChords(
@@ -949,6 +972,16 @@ export class InfraScene {
       pathChords(o, e, drawn, at, this.radius, (a, b) => paint(a, b, wear, PLAIN));
     }
     for (const [line, k] of linksByLine(al, NETWORK.Track)) this.trackChords(al, k, line, paint);
+  }
+
+  /** An old road's marks: its line rounded as a track's is, each segment as wide as is left of it. */
+  private oldChords({ points, left }: OldLine, paint: Paint): void {
+    const half = FORMATION_HALF_WIDTH.old;
+    const at = (q: number) => new Vec3d(points[q * 3]!, points[q * 3 + 1]!, points[q * 3 + 2]!);
+    for (let q = 0; q + 1 < left.length; q++) {
+      const [a, b] = [left[q]!, left[q + 1]!];
+      if (a > 0 || b > 0) paint(at(q), at(q + 1), 'old', [half * (a - 1), half * (b - 1)]);
+    }
   }
 
   /** Track `line`'s marks, link `k` of `al`: a path's chords, their ruts fading out at a settlement. */
@@ -1300,6 +1333,7 @@ export class InfraScene {
   private pathTune(i: number) {
     const code = this.pathSegments.codes![i];
     if (code === TRACK_CODE) return PATH_CLEARING.track;
+    if (code === OLD_CODE) return PATH_CLEARING.old;
     return code === RoadSurface.Footpath ? PATH_CLEARING.footpath : PATH_CLEARING.trail;
   }
 
@@ -1343,7 +1377,9 @@ export class InfraScene {
     const road = kind === CLEARING_KIND.road;
     const code = (road ? this.segments : this.pathSegments).codes![i]!;
     const surface =
-      !road && code === TRACK_CODE ? TRACK_PROFILE : (decodeRoadCode(code).surface as RoadSurface);
+      !road && (code === TRACK_CODE || code === OLD_CODE)
+        ? TRACK_PROFILE
+        : (decodeRoadCode(code).surface as RoadSurface);
     const u = Math.sqrt(this.clearingDistance2(id, d));
     const half = road ? this.segments.data[i * 8 + 6]! / 2 : this.pathHalf(i);
     return profileKeepsOff(cover, u, half, surface, this.clearingRadius(id) + extra);

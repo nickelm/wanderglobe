@@ -72,6 +72,8 @@ export class SiteLayer {
   private near: Held[] = [];
   private frame = 0;
   private items: StructureItem[] = [];
+  /** Sites somebody waits for, wherever the eye is: laid before the near ones. */
+  private readonly wanted = new Map<Held, ((got: LaidSite | string | null) => void)[]>();
   private readonly material: MeshBasicNodeMaterial;
 
   constructor(
@@ -91,17 +93,37 @@ export class SiteLayer {
   setSites(sites: readonly Site[]): void {
     this.clear();
     this.world = this.terrain.currentWorld;
-    this.held = sites.map((site) => ({
-      site,
-      at: new Vec3d(...site.at).normalize(),
-      laid: null,
-      refused: null,
-      mesh: null,
-      origin: new Vec3d(),
-      version: -1,
-      item: null,
-    }));
+    this.addSites(sites);
+  }
+
+  /** More of the host's sites, beside those there are. */
+  addSites(sites: readonly Site[]): void {
+    for (const site of sites)
+      this.held.push({
+        site,
+        at: new Vec3d(...site.at).normalize(),
+        laid: null,
+        refused: null,
+        mesh: null,
+        origin: new Vec3d(),
+        version: -1,
+        item: null,
+      });
     this.stats.sites = this.held.length;
+    this.near = [];
+  }
+
+  /**
+   * Lays a site before all others, however far it is, and says what became of it, as `answer` does;
+   * null where the host has no such site or its world went.
+   */
+  want(key: string): Promise<LaidSite | string | null> {
+    const h = this.held.find((x) => x.site.key === key);
+    const got = h && (h.laid ?? h.refused);
+    if (!h || got !== null) return Promise.resolve(got ?? null);
+    return new Promise((done) => {
+      this.wanted.set(h, [...(this.wanted.get(h) ?? []), done]);
+    });
   }
 
   /** What became of a site: laid, refused with the host's reason, or null while the eye was never near. */
@@ -139,7 +161,8 @@ export class SiteLayer {
   /** Goes on with the site being laid, or takes up the nearest that waits. */
   private lay(): void {
     const world = this.terrain.currentWorld!;
-    const waiting = this.near.filter((h) => !h.laid && h.refused === null);
+    const open = (h: Held) => !h.laid && h.refused === null;
+    const waiting = [...this.wanted.keys(), ...this.near].filter(open);
     this.stats.pending = waiting.length;
     if (!this.job && waiting.length > 0) {
       const held = waiting[0]!;
@@ -180,6 +203,13 @@ export class SiteLayer {
   }
 
   private take(h: Held, got: LaidSite | string): void {
+    const waited = this.wanted.get(h) ?? [];
+    this.wanted.delete(h);
+    this.put(h, got);
+    for (const done of waited) done(got);
+  }
+
+  private put(h: Held, got: LaidSite | string): void {
     if (typeof got === 'string') {
       h.refused = got;
       this.stats.refused++;
@@ -273,6 +303,9 @@ export class SiteLayer {
     this.near = [];
     this.items = [];
     this.job = null;
+    const waited = [...this.wanted.values()].flat();
+    this.wanted.clear();
+    for (const done of waited) done(null);
     Object.assign(this.stats, {
       sites: 0,
       laid: 0,

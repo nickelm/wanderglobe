@@ -105,12 +105,19 @@ export const ROUTE_SPACING: Record<ClassKey, number> = {
   trail: 10,
 };
 
-/** Networks a link comes from: the roads, the paths (WP-2.6), and the tracks to the hamlets (WP-2.191a). */
-export const NETWORK = { Road: 0, Path: 1, Track: 2 } as const;
+/**
+ * Networks a link comes from: the roads, the paths (WP-2.6), the tracks to the hamlets (WP-2.191a),
+ * and the old ways a host lays (WP-3.8b, `oldWays.ts`), which are in no stored record.
+ */
+export const NETWORK = { Road: 0, Path: 1, Track: 2, Old: 3 } as const;
 export type Network = (typeof NETWORK)[keyof typeof NETWORK];
 
 /** Whether links of `network` lie on the ground as it is: every one but a road (D-066, D-1220). */
 export const onGround = (network: number): boolean => network !== NETWORK.Road;
+
+/** Whether links of `network` are laid out for carts on the ground as it is: the tracks and the old ways. */
+export const isCartWay = (network: number): boolean =>
+  network === NETWORK.Track || network === NETWORK.Old;
 
 export const LINK_TUNING = {
   /** Plan sample step (m). */
@@ -641,7 +648,7 @@ export function planLink(
   const dforced: boolean[] = [vforced[1]!];
   let used = 0;
   let violations = 0;
-  const isTrack = task.network === NETWORK.Track;
+  const isTrack = isCartWay(task.network);
   const step = isTrack ? LINK_TUNING.track.step : LINK_TUNING.step;
   for (let i = 1; i + 1 < verts.length; i++) {
     const frame = gnomonic(verts[i]!, radius);
@@ -749,10 +756,9 @@ export function planLink(
       });
     }
   // Every third sample (24 m) tells the hills of a line.
-  const hill =
-    task.network === NETWORK.Track
-      ? points.reduce((m, p, i) => (i % 3 ? m : Math.max(m, hillAt(p, height, radius))), 0)
-      : undefined;
+  const hill = isTrack
+    ? points.reduce((m, p, i) => (i % 3 ? m : Math.max(m, hillAt(p, height, radius))), 0)
+    : undefined;
   const flat = new Float64Array(points.length * 3);
   points.forEach((p, i) => flat.set([p.x, p.y, p.z], i * 3));
   return {
@@ -1041,8 +1047,9 @@ export function pathLink(plan: LinkPlan, radius: number): AlignedLink {
   // The first sample always carries the link's own class (unrouted pieces keep
   // it at their start anchor), so a footpath's bridges are told from a trail's fords.
   // A track's cart fords what a footpath wades and takes the same footbridge over wider water (D-1220).
-  const isTrack = plan.network === NETWORK.Track;
-  const bridged = isTrack || plan.cls[0] === CLASS_KEYS.indexOf('footpath');
+  // Nothing carries an old way over its rivers any more.
+  const isTrack = isCartWay(plan.network);
+  const bridged = plan.network === NETWORK.Track || plan.cls[0] === CLASS_KEYS.indexOf('footpath');
   const design = Array.from(plan.ground);
   const bridge = new Uint8Array(n);
   const crossings: number[] = [];

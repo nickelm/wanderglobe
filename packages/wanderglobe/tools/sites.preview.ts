@@ -12,16 +12,12 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deserialize } from 'node:v8';
 import { expect, it } from 'vitest';
-import { tileKeyString } from '../src/core/tiles';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
-import { fineReliefOf } from '../src/world/fineRelief';
-import type { TileData } from '../src/world/gpu/tileSynth';
 import type { Alignments } from '../src/world/networks/alignments';
-import { tunnelRecords } from '../src/world/networks/tunnels';
-import { siteGround, siteTiles } from '../src/world/sites/site';
-import type { LaidSite, Site } from '../src/world/sites/site';
-import { readSites, townsOf } from './hostSites';
+import type { LaidSite } from '../src/world/sites/site';
+import { siteLayerOf } from './hostOldWays';
+import { readSites } from './hostSites';
 import { walkabilityWorld } from './walkabilityWorld';
 
 const env = process.env;
@@ -31,21 +27,11 @@ const OUT = join(import.meta.dirname, 'out');
 it('lays the sites', async () => {
   const sites = await readSites(env.SITES!);
   const w = await walkabilityWorld(SEED, { kept: true });
-  const { params, built } = w;
-  const R = params.radius;
+  const R = w.params.radius;
   const al = deserialize(readFileSync(env.ALIGNMENTS!)) as Alignments;
-  const { edits, synth } = await w.whole(al);
-  const s = built.graph.settlements;
-  const towns = townsOf(s);
-  const fineRelief = fineReliefOf({
-    seed: params.seed,
-    radius: R,
-    geology: synth.geology,
-    maps: built.world.maps,
-    mapsN: built.world.info.resolution,
-    settlements: s,
-    tunnels: tunnelRecords(al),
-  });
+  const walked = await w.whole(al);
+  const { edits } = walked;
+  const lay = siteLayerOf(w, al, walked);
   const keys = env.KEYS?.split(',');
   const limit = Number(env.LIMIT ?? 24);
   const [part, parts] = (env.PART ?? '1/1').split('/').map(Number) as [number, number];
@@ -55,34 +41,6 @@ it('lays the sites', async () => {
       ? sites.filter((x) => keys.includes(x.key))
       : sites.filter((_, i) => Math.floor(i / step) !== Math.floor((i - 1) / step))
   ).filter((_, i) => i % parts === part - 1);
-
-  const lay = async (
-    site: Site,
-  ): Promise<{ got: LaidSite | string; ms: number; steps: number; worst: number }> => {
-    const data = new Map<string, TileData>();
-    for (const t of await w.tiles(siteTiles(site, R))) data.set(tileKeyString(t.key), t);
-    const t0 = performance.now();
-    const ground = siteGround(
-      {
-        radius: R,
-        seed: params.seed,
-        edits,
-        fineRelief,
-        tile: (k) => data.get(tileKeyString(k)),
-        towns: (at, reach) => towns.filter((t) => at.distanceTo(t.dir) * R < reach + t.radius),
-      },
-      site,
-    );
-    const run = site.lay(ground);
-    // The longest piece the world view would have to do in one frame, the reading of the roads included.
-    let worst = performance.now() - t0;
-    for (let steps = 1; ; steps++) {
-      const t = performance.now();
-      const n = run.next();
-      worst = Math.max(worst, performance.now() - t);
-      if (n.done) return { got: n.value, ms: performance.now() - t0, steps, worst };
-    }
-  };
 
   const rows = [];
   const first = new Map<string, LaidSite | string>();

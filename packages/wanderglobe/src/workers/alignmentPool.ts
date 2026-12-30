@@ -54,8 +54,8 @@ export class AlignmentPool {
   private nextId = 1;
   /** Height lookups that fell outside the tiles sent (should stay 0). */
   missing = 0;
-  /** Time the workers spent planning links, by network: roads, paths, tracks (ms). */
-  readonly planMs: [number, number, number] = [0, 0, 0];
+  /** Time the workers spent planning links, by network: roads, paths, tracks, old ways (ms). */
+  readonly planMs: [number, number, number, number] = [0, 0, 0, 0];
   /** Time the workers spent reading the profile's ground, and designing profiles (ms). */
   groundMs = 0;
   profileMs = 0;

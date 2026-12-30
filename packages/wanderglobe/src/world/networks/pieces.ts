@@ -30,6 +30,8 @@ export const FORMATION_HALF_WIDTH = {
   // WP-2.93: P-042's footpath (1.5 m wide) and game trail (0.6 m; it edits no ground).
   footpath: 0.75,
   trail: 0.3,
+  // An old road's bed (WP-3.8b): two carts abreast, its edges long gone.
+  old: 1.9,
 };
 
 export interface PieceOptions {
