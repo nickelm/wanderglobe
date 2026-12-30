@@ -425,6 +425,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.238, WP-2.239: `ccr-53dac411-bt2g4y`, temples (P-077) and what follows from it, 2026-12-29.
 - D-1450 to D-1456: `claude/vigilant-bohr-26kl2c`, rolling fields, the camera and the houses, hedges, trees (P-078), 2026-12-29.
 - D-1468: `claude/quirky-noether-jmjqxs`, spare, 2026-12-29.
+- D-1475 to D-1482, WP-3.17: `claude/quirky-noether-jmjqxs`, the explorer's path, a richer history, small remains, 2026-12-30.
 - WP-2.256, WP-2.257, D-1470 to D-1474: `ccr-53dac411-bt2g4y`, spares for what follows the longhouse villages, 2026-12-30.
 
 ## Known Gaps
