@@ -22,7 +22,7 @@ export interface Asks {
   people?: readonly [least: number, most?: number];
   river?: true;
   coast?: true;
-  port?: true;
+  quay?: true;
   dry?: true;
   cold?: true;
   warm?: true;
@@ -183,7 +183,7 @@ export const TALES: readonly Tale[] = [
     tells: ['The house of books at {at} burned; people carried out what they could, and [the cookery books|the tax rolls|a book on bees] are most of what is left', 'Damp got into the house of books at {at}, and nobody opened the lower shelves until it was too late'],
   },
   {
-    key: 'light', kind: 'town-raises', weight: 1.4, most: 60, asks: { port: true, people: [350] }, matters: 0.05,
+    key: 'light', kind: 'town-raises', weight: 1.4, most: 60, asks: { quay: true, people: [350] }, matters: 0.05,
     tells: ['{at} built a tower on the point and kept a fire in it for the ships', 'The widows of {at} paid for a light at the harbor mouth, and took turns to keep it'],
     because: ['two ships had gone down within sight of the quay in one winter', 'the rocks off the point had taken a boat every autumn'],
   },
@@ -192,7 +192,7 @@ export const TALES: readonly Tale[] = [
     tells: ['The light of {at} went out one night, and [three ships|a grain ship|the herring fleet] steered for a lamp in a window instead'],
   },
   {
-    key: 'mole', kind: 'town-raises', weight: 1, most: 24, asks: { port: true, people: [900] }, matters: 0.06,
+    key: 'mole', kind: 'town-raises', weight: 1, most: 24, asks: { quay: true, people: [900] }, matters: 0.06,
     tells: ['{at} sank [eleven|twenty|thirty] old ships full of stone to make itself a harbor wall'],
     because: ['the autumn storms came straight into the harbor'],
   },

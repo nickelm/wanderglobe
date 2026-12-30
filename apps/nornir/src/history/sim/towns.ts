@@ -150,7 +150,7 @@ function fits(x: Scene, a: Asks): boolean {
   if (a.dwelling && s.site.dwelling !== a.dwelling) return false;
   if (a.river && !s.site.river) return false;
   if (a.coast && !s.site.coast) return false;
-  if (a.port && !sim.ground.isPort(s.site)) return false;
+  if (a.quay && !sim.ground.isPort(s.site)) return false;
   if (a.dry && !sim.land.isDry(region)) return false;
   if (a.cold && regions.temperature[region] > 6) return false;
   if (a.warm && !(regions.temperature[region] > 12 && regions.temperature[region] < 21)) return false; // prettier-ignore

@@ -734,7 +734,12 @@ export class Naming implements NamingService {
 
   /** What a list of modifiers has for a head, looked up once for each list a request draws from. */
   private readonly fits = new WeakMap<Drawable, Map<string, Drawable>>();
-  private fitting(q: CoinRequest, all: Drawable, head: ConceptId, own: ReadonlySet<ConceptId>): Drawable {
+  private fitting(
+    q: CoinRequest,
+    all: Drawable,
+    head: ConceptId,
+    own: ReadonlySet<ConceptId>,
+  ): Drawable {
     const find = (): Drawable =>
       all.filter(([id]) => goTogether(id, head) && suits(id, head, q.type) && (mayWish(id, head) || own.has(id))); // prettier-ignore
     // The words any name of a type may have are shared by requests that license others.
