@@ -523,7 +523,7 @@
       "chimneys": [2, 2],
       "door": "door-great",
       "window": "window-shuttered",
-      "extras": ["sign", "ridge lamp"],
+      "extras": ["sign", "guild", "ridge lamp"],
       "hip": 0,
       "windows": 0.9,
       "lit": 0.7,

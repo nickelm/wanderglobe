@@ -9,6 +9,7 @@ import type { Rng } from '../../../core/rng';
 import { NEAR, skirtOf, type DoorAnchor, type SignAnchor, type V3 } from './composeTypes';
 import { baysOf, facing, onRun, OUT, runOf, UP, type Draft, type Run } from './composeDraft';
 import { onSlope, spansOf, type Roofs } from './composeRoof';
+import { byreDoor, entry, rakingPosts, vents } from './composeHearth';
 import { composeRuin } from './composeRuin';
 import { composeTerraces } from './composeTerraces';
 import { free, hole, porchId, standing, type MainDoor, type Walls } from './composeWalls';
@@ -525,7 +526,7 @@ function yardGear(d: Draft, w: Walls): void {
 }
 
 /** A stone ramp up to a wide door. */
-function ramp(d: Draft, run: Run, s: number, width: number, front: number): void {
+export function ramp(d: Draft, run: Run, s: number, width: number, front: number): void {
   if (front < 0.06) return;
   const w = width / 2 + 0.1;
   const long = Math.min(2, front * 3.2);
@@ -657,7 +658,8 @@ function under(d: Draft, door: MainDoor, out: number): number {
 
 /** A trade's sign and a lantern beside the door. */
 function hang(d: Draft, w: Walls, f: Features): void {
-  if (!standing(d) || !w.door || d.house.state === 'abandoned') return;
+  // An entry brings its own lantern, and fills the wall under the eaves.
+  if (!standing(d) || !w.door || d.house.state === 'abandoned' || d.rule.entry) return;
   const r = d.rng.fork('sign');
   const { door } = w;
   const { run } = door.piece;
@@ -803,13 +805,17 @@ function remains(d: Draft): void {
 export function composeFeatures(d: Draft, w: Walls, roofs: Roofs): Features {
   const f: Features = { smokes: [], lamps: [], signs: [], doors: [] };
   gear(d, w, f);
-  if (w.door) porch(d, w.door, f);
+  byreDoor(d, w, f);
+  if (w.door && d.rule.entry && standing(d)) entry(d, w.door, f);
+  else if (w.door) porch(d, w.door, f);
   // Leaves that stand open are walked round.
   if (w.door?.anchor.open && w.door.anchor.part >= 0) partSolids(d, w.door.anchor.part, 'door');
   roundBay(d);
   leanTo(d);
   dormers(d, roofs);
   chimneys(d, f);
+  vents(d, f);
+  rakingPosts(d, w);
   const gate = d.shape.roof.rule.terrace && standing(d) ? composeTerraces(d, w, f) : null;
   if (gate) f.gate = gate;
   hang(d, gate ? { ...w, door: gate } : w, f);

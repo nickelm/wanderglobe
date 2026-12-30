@@ -73,6 +73,16 @@ describe('the chimneys’ smoke', () => {
     expect(burning / n).toBeGreaterThan(0.6);
   });
 
+  it('never rests at a forge', () => {
+    for (let k = 0; k < 50; k++) {
+      const seed = 1 + ((k * 0.6180339) % 1);
+      for (const at of [0, 777, 1234, 6900]) expect(hearthStrength(seed, at)).toBe(1);
+      expect(sum({ seed, scale: 1 }, 500)).toBeGreaterThan(
+        sum({ seed: 0.3, scale: 1 }, 500) * 0.99,
+      );
+    }
+  });
+
   it('builds up from the mouth when a hearth is lit', () => {
     const { seed, at } = steady();
     const h = { seed, scale: 1, from: at };

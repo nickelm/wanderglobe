@@ -938,7 +938,7 @@ function streets(l: Life, r: Rng): void {
     const p = st.points;
     const arc = arcs(p);
     const length = arc[arc.length - 1]!;
-    if (s.role === 'steps' || s.role === 'path' || length < 12) return;
+    if (s.bridge || s.role === 'steps' || s.role === 'path' || length < 12) return;
     const share = s.role === 'main' ? 1 : s.role === 'street' ? 0.6 : 0.2;
     const lit = l.rate('lantern') * share * (s.surface === 'cobble' ? 1 : 0.35 + 0.4 * l.town);
     const post = (part: string, a: number, side: number, least: number): Prop | null => {

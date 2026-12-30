@@ -8687,11 +8687,61 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decision** (Niklas, 2026-12-29: "The flags: blue for Midgard (equivalent), i.e. norse, green for Hibernia (Celtic), and red for Albion (English)."). The flags and banners of a settlement take the color of its realm: blue where the realm rests on Norse, green on Celtic, red on English (D-1339). It replaces the guild's red of D-1391 and D-1406 as the one color every guild hall wears; the rest of both holds. **Consequence.** The engine takes a color per settlement and knows no realm; the game says which (Rule 16). WP-2.235.
 
+### D-1432 · 2026-12-29 · open · Flags where no realm is given
+
+**Question** (WP-2.235, D-1431). What does a town fly whose people belong to none of the three realms? **As built.** Until the game gives a color (`CityLayer.setBanner`), the Nordic style flies blue and every other style red. On seed 1983 Snatael, Puradach and Othlay are all Nordic to the engine, so all three fly blue until the game sets green and red. A traveler would take an earthen or a raised town for an English one. **Recommendation.** Undyed linen with dark steps for the peoples of no realm, once the game says who they are; blue, green and red then always mean a realm.
+
+### D-1433 · 2026-12-29 · holds · Where palms grow
+
+**Question** (WP-2.235). Where does the palm of the wet tropics' towns stand in the wild, and how many? **As built** (`placement/trees.ts`). By a warm sea, below 45 m and where the year's mean is over about 20 °C, up to three quarters of the trees in open land and at the forest's edge are palms. On other open ground of the wet tropics it is up to 30%, among the trees along rivers of hot country 25 to 60%, the drier the more. Savanna and dry shores have none, and the inside of a closed forest keeps its own crowns. On a warm beach itself, bare until now, palms stand in groves within about 250 m of the sea. No tree of today changes its place. **Recommendation.** Keep it and judge the amount in the browser.
+
+**Decided** 2026-12-30 (Niklas, signing off the flags and palms: "Yes"). As built.
+
+### D-1434 · 2026-12-29 · open · A guild hall one sees from afar
+
+**Question** (Niklas in Puradach, 2026-12-29: "We may need to make guild halls more prominent with a clock tower or similar so you can see them from afar in a big town like Puradach."). **Today.** The hall is the longest house by the square, two stories high, and in a large town the roofs before it hide it. **Recommendation.** From 4,000 people on, the hall gets a tower at one end, about twice as high as its roof, with a bell and the realm's banner, in each kit's own way: timber on stone in the north, a stepped mud tower, a tall open lookout on posts. A bell and no clock, since the world is pre-industrial and a bell can be heard as well.
+
+### D-1435 · 2026-12-29 · open · A kitchen behind the bar
+
+**Question** (Niklas, 2026-12-29: "Behind the bar in a guild hall should likely be an opening into the kitchen where we can put a chef/cook. And let the player walk in there too."). **Today.** An inn and a guild hall of the north are one room with an upper floor; the bar stands against a closed wall. **Recommendation.** A doorway beside the bar into a room of about 4 by 5 m with a cooking hearth, a table, shelves and a back door, in the guild hall and the inn alike, with a place for the cook as plain data.
+
+### D-1436 · 2026-12-29 · open · Streets on uneven and steep ground
+
+**Question** (Niklas, 2026-12-29: "Even the street in the town could perhaps undulate a bit...? Or maybe that is asking for trouble." and "I am curious how streets work out in mountainous areas."). **Today.** Streets lie on graded beds; where the ground is steep the plots stand on benches with walls up to 2.5 m, and lanes climb by flights of steps. **Recommendation.** First pictures of the steepest towns of seeds 3 and 1983, to see what is wrong. A gentle swell along the streets, some 0.2 m over 30 to 50 m, is safe where houses stand clear of the bed; it comes with WP-2.230, which rebuilds the beds anyway, and stays out of squares and off doors that open on the street.
+
+**Since WP-2.230** (built 2026-12-30). A town's main street is the laid road, so it is as straight as the road is: 1,009 houses of 71 towns on seed 1983 stood on that road's paving, now none, but a street that wound between the houses by up to 3.4 m no longer does. **Recommendation.** Keep the road's line now; let the roads themselves bend a little inside towns at the next generator bump, since that moves the laid roads.
+
+**Decided in part** 2026-12-30 (Niklas: "Yes, I suppose (winding was good, but you likely have a reason)"). The street keeps the road's line; the winding comes back by bending the road itself (WP-2.255, at the next generator bump). The question of uneven and steep ground stays open.
+
+### D-1437 · 2026-12-29 · holds · Longhouses for the Norse
+
+**Question** (Niklas, 2026-12-29: "should there not also be a northern village type, i.e. with longhouses? Maybe just an addition to something already existing."). **Today.** One kit, `medieval-north`, serves every people of the Nordic and the Western style, by one list of houses. It has log and board walls, turf and thatch, and a single long hall in some places; the dwellings are cottages and farmhouses of 7 to 17 m. On seed 1983 the starting villages of all three realms, Snatael, Puradach and Othlay, are Nordic to the engine and so are built alike, as are 14 of the 18 peoples. **Recommendation.** An addition, as Niklas suggests: a second pack, `norse-longhouses`, on the same kit, with its own list of houses and its own layout. The longhouse is 18 to 30 m by 6 to 7, its long walls slightly bowed, its turf or thatch roof coming down almost to the ground, smoke from an opening in the ridge, people at one end and cattle at the other, and crossed boards on the gables in a pattern of our own. A chieftain's hall stands on the highest ground, and small sheds stand round each longhouse. A village is loose farmsteads along a track or a shore with boathouses, without rows of townhouses. A Norse town keeps its streets and builds narrow plank houses, gable to the street. The game names the peoples that take it, as it may name a pack already (`packs.ts`), so the Norse realm has it and the other two keep today's houses. The style alone cannot decide, or longhouses would stand nearly everywhere. Pictures of the houses first, as with the other kits.
+
+**Decided** 2026-12-29 (Niklas: "Yes. [...] Go ahead with the longhouses in the meantime."). As recommended.
+
 ### D-1438 · 2026-12-29 · holds · Earthen and raised-timber towns by default
 
 **Question** (WP-2.210, WP-2.211, WP-2.229). Niklas after walking the earthen towns in the browser: "Earthen looks very good in general; should we not add it to the main branch turned on?" The switch had waited for a frame time from the G14, which nobody has taken yet.
 
 **Decided** 2026-12-29 (Niklas, asked whether to turn them on for everyone now or to wait for the frame time: "Yes. [...] I will look tomorrow to see."). Every settlement stands in the kit of its region; `?earthen=0` builds as before. The frame time at Kel's market (`?seed=3`) is still to be taken.
+
+### D-1439 · 2026-12-30 · holds · Choices in the longhouses
+
+**Question** (WP-2.250, D-1437). The houses stand in pictures; five choices are Niklas's. **As built, with recommendations.**
+
+- _Roofs._ The poorer the house, the likelier turf; thatch and shingle above it. **Recommendation.** As built.
+- _Color._ Red, yellow and green on doors and shutters alone. **Recommendation.** As built.
+- _Inside._ The inn and the guild hall have the northern kit's rooms: plaster, lattice windows, a stone fireplace. **Recommendation.** Board walls and a long hearth in the floor, before Norse towns stand in this pack.
+- _Narrow lots._ Some farmhouses come out 6 to 14 m long on narrow or steep lots. **Recommendation.** Cottages there, so that whatever looks like a longhouse is one.
+- _Turf ridges._ The grass tufts on turf ridges float about 9 cm, in the northern kit too. **Recommendation.** Mended in the shared part, for every turf house.
+
+**Decided** 2026-12-30 (Niklas: "Yes. They look great.", and "Yes" to the rooms, the narrow lots and the turf ridges). As recommended, all five. He also approved the optional field `pack` on the contract's `GivenCulture` ("Yes"), by which the game names a people's building style.
+
+### D-1440 · 2026-12-30 · holds · Which bridges a settlement builds
+
+**Question** (WP-2.234). How long may a village's own bridge be, over how little water does it build one, and what does an earthen town build? **As built** (`grown/crossings.ts`, `grown/bridges.ts`). A street between houses on both banks crosses on a bridge over up to 260 m of river or 60 m of brook, the longest 228 m in the samples; a bridge that joins nothing new stands 130 m or more from the next. A brook of 1 to 3 m gets the same plank bridge as a river, smaller. Earthen towns build a walk of mud brick on square piers. **Recommendation.** Keep all of it; an arched and weathered earthen bridge can follow as a small package. **Limits.** Eight short bridges in three samples, 1,106 plans in all, are steeper than 20%, the worst 43% over about 1 m, and a few over brooks lie close to the water.
+
+**Decided** 2026-12-30 (Niklas: "Yes, they look good, except the earthen bridge, which is too blocky and likely needs textures."). As built but for the earthen bridge, which WP-2.254 makes again: arches, softened edges and the walls' worn plaster.
 
 ### D-1411 · 2026-12-29 · holds · A strait under 60 km joins two pieces of a realm
 

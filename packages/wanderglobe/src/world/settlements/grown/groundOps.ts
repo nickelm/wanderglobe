@@ -130,6 +130,8 @@ export function groundOperators(
   });
 
   streets.forEach((s, i) => {
+    // A bridge stands on the banks as they are (D-124).
+    if (s.bridge) return;
     const points = plan.streets[i]?.points;
     if (!points || points.length < 4 || s.z.length !== points.length / 2) {
       opts.skipped?.push(`street ${i}: no heights`);

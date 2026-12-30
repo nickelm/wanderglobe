@@ -4,6 +4,7 @@
  * feet and carts can take, that stretch becomes steps.
  */
 import * as exact from '../../../core/exact';
+import type { Crossing } from './crossings';
 import { arcs, cut, onLine } from './lines';
 import { boxOf } from './net';
 import type { Way } from './net';
@@ -49,6 +50,8 @@ export interface Bed {
   grade: number;
   /** Laid with stone. */
   paved: boolean;
+  /** The crossing it bridges, where it is a bridge's deck (WP-2.234). */
+  over?: Crossing;
 }
 
 export interface Beds {
@@ -101,7 +104,7 @@ function tieJoints(t: Town): void {
   for (const w of ways) w.box = boxOf(w.points);
 }
 
-export function layBeds(t: Town, paved: Paving): Beds {
+export function layBeds(t: Town, paved: Paving, crossings: readonly Crossing[] = []): Beds {
   tieJoints(t);
   const g = t.ground;
   const { ways, joints } = t.net;
@@ -109,6 +112,7 @@ export function layBeds(t: Town, paved: Paving): Beds {
   let square: Plane | null = null;
   ways.forEach((w, i) => {
     const pins = new Map<number, number>();
+    const over = crossings.filter((c) => c.way === i);
     for (const j of joints) {
       const [me, it] =
         j.j === i && j.i < i
@@ -121,6 +125,11 @@ export function layBeds(t: Town, paved: Paving): Beds {
       const k = nearestVertex(w.arc, me);
       pins.set(k, heightOn(ways[other]!, heights[other]!, a));
     }
+    // A bridge's deck is laid already; where the street ends on it, the other street's bed holds.
+    for (const c of over) {
+      const from = nearestVertex(w.arc, c.a0);
+      c.z.forEach((z, k) => pins.has(from + k) || pins.set(from + k, z));
+    }
     if (w.kind === 'ring') {
       square = plane(g, w);
       const s = square;
@@ -131,7 +140,17 @@ export function layBeds(t: Town, paved: Paving): Beds {
   });
   const list: Bed[] = [];
   const stairs: StairFlight[] = [];
-  ways.forEach((w, i) => split(t, w, heights[i]!, paved, list, stairs));
+  ways.forEach((w, i) =>
+    split(
+      t,
+      w,
+      heights[i]!,
+      paved,
+      crossings.filter((c) => c.way === i),
+      list,
+      stairs,
+    ),
+  );
   const byWay = ways.map((_, i) => list.map((_b, k) => k).filter((k) => list[k]!.way === i));
   return {
     list,
@@ -245,12 +264,13 @@ function profile(t: Town, w: Way, pins: ReadonlyMap<number, number>): number[] {
   return z;
 }
 
-/** Cuts a way where its bed is too steep into streets and steps. */
+/** Cuts a way where its bed is too steep into streets and steps, and at its bridges. */
 function split(
   t: Town,
   w: Way,
   z: number[],
   paved: Paving,
+  over: readonly Crossing[],
   list: Bed[],
   stairs: StairFlight[],
 ): void {
@@ -262,24 +282,7 @@ function split(
     Math.abs(z[k + 1]! - z[k]!) / Math.max(0.3, s[k + 1]! - s[k]!);
   // Carts must reach the place: its roads never become steps.
   const walked = w.kind !== 'road' && w.role !== 'main';
-  const cuts: { a: number; b: number }[] = [];
-  if (walked && w.kind !== 'ring')
-    for (let k = 0; k + 1 < n; k++) {
-      if (grade(k) <= most * 1.02) continue;
-      const last = cuts[cuts.length - 1];
-      if (last && s[k]! - last.b < 9) last.b = s[k + 1]!;
-      else cuts.push({ a: s[k]!, b: s[k + 1]! });
-    }
-  for (const c of cuts) {
-    const more = BED.least - (c.b - c.a);
-    if (more > 0) {
-      c.a = Math.max(0, c.a - more / 2);
-      c.b = Math.min(L, c.b + more / 2);
-    }
-    if (c.a < 6) c.a = 0;
-    if (L - c.b < 6) c.b = L;
-  }
-  const push = (a0: number, a1: number, role: StreetRole): void => {
+  const push = (a0: number, a1: number, role: StreetRole, bridge?: Crossing): void => {
     if (a1 - a0 < 0.5) return;
     const points = a0 <= 0 && a1 >= L ? w.points.slice() : cut(w.points, s, a0, a1);
     const local = arcs(points);
@@ -294,7 +297,8 @@ function split(
         steep = Math.max(steep, Math.abs(zs[k + 1]! - zs[k]!) / (local[k + 1]! - local[k]!));
     if (role === 'steps') flights(t, points, local, zs, list.length, w.halfWidth, stairs);
     const mid = paved.at(w, 0.5 * (a0 + a1));
-    list.push({ way: w.index, a0, a1, role, points, z: zs, grade: steep, paved: mid });
+    const bed: Bed = { way: w.index, a0, a1, role, points, z: zs, grade: steep, paved: mid };
+    list.push(bridge ? { ...bed, paved: false, over: bridge } : bed);
   };
   /** A stretch between steps, in pieces of one surface. */
   const lay = (a0: number, a1: number): void => {
@@ -306,13 +310,41 @@ function split(
       }
     push(from, a1, w.role);
   };
+  /** A stretch of the way between its ends and its bridges. */
+  const ashore = (first: number, end: number): void => {
+    const cuts: { a: number; b: number }[] = [];
+    if (walked && w.kind !== 'ring')
+      for (let k = 0; k + 1 < n; k++) {
+        if (over.length && (s[k + 1]! <= first + 1e-6 || s[k]! >= end - 1e-6)) continue;
+        if (grade(k) <= most * 1.02) continue;
+        const last = cuts[cuts.length - 1];
+        if (last && s[k]! - last.b < 9) last.b = s[k + 1]!;
+        else cuts.push({ a: s[k]!, b: s[k + 1]! });
+      }
+    for (const c of cuts) {
+      const more = BED.least - (c.b - c.a);
+      if (more > 0) {
+        c.a = Math.max(first, c.a - more / 2);
+        c.b = Math.min(end, c.b + more / 2);
+      }
+      if (c.a - first < 6) c.a = first;
+      if (end - c.b < 6) c.b = end;
+    }
+    let at = first;
+    for (const c of cuts) {
+      lay(at, c.a);
+      push(Math.max(at, c.a), c.b, 'steps');
+      at = c.b;
+    }
+    lay(at, end);
+  };
   let at = 0;
-  for (const c of cuts) {
-    lay(at, c.a);
-    push(Math.max(at, c.a), c.b, 'steps');
-    at = c.b;
+  for (const c of over) {
+    ashore(at, c.a0);
+    push(c.a0, c.a1, w.role, c);
+    at = c.a1;
   }
-  lay(at, L);
+  ashore(at, L);
 }
 
 /** Flights with landings between them along a stretch of steps. */

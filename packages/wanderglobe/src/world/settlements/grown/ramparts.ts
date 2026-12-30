@@ -8,6 +8,7 @@ import { pointInPoly, polyArea, segDist, segIntersect } from '../geom';
 import type { Poly } from '../geom';
 import { TowerShape } from '../types';
 import type { TownWall, WallGate, WallSection, WallTower } from '../types';
+import type { Crossing } from './crossings';
 import { atHarbor } from './harbor/site';
 import { arcs, hull, nearestOn, onLine, relax, resample } from './lines';
 import type { OnLine } from './lines';
@@ -356,7 +357,11 @@ function ringStreet(t: Town, ring: Poly): void {
 }
 
 /** The standing wall as the settlement kit draws it: curtains, towers, gates (`TownWall`). */
-export function townWall(t: Town, marks: readonly WallMark[] = []): TownWall | null {
+export function townWall(
+  t: Town,
+  marks: readonly WallMark[] = [],
+  crossings: readonly Crossing[] = [],
+): TownWall | null {
   const wall = t.walls.find((w) => w.standing);
   if (!wall) return null;
   const rule = t.pack.defenses;
@@ -374,6 +379,9 @@ export function townWall(t: Town, marks: readonly WallMark[] = []): TownWall | n
       if (gates.some((g) => gapOn(g.a, x.a, L) < (web(t) ? 10.5 : 18))) continue;
       const o = onLine(w.points, w.arc, x.b);
       if (atHarbor(t.harbor, o.x, o.y)) continue;
+      // Where the wall comes to a bridge it leaves the water and its deck open.
+      if (crossings.some((c) => c.way === w.index && x.b > c.a0 - 1.6 && x.b < c.a1 + 1.6))
+        continue;
       const big = w.kind === 'road';
       const half = wall.stone ? (big ? 5.1 : 4.3) : big ? 3.1 : 2.5;
       const bearing = compass(exact.atan2(o.y - t.site.y, o.x - t.site.x));
@@ -395,6 +403,13 @@ export function townWall(t: Town, marks: readonly WallMark[] = []): TownWall | n
     }
   }
   gates.sort((p, q) => p.a - q.a);
+  /** Whether a bridge's deck runs by a place. */
+  const bridged = (x: number, y: number): boolean =>
+    crossings.some((c) => {
+      const w = t.net.ways[c.way]!;
+      const [p, q] = [onLine(w.points, w.arc, c.a0), onLine(w.points, w.arc, c.a1)];
+      return segDist(x, y, p.x, p.y, q.x, q.y).d < w.halfWidth + 3;
+    });
   // Dry, not too steep stretches between the gates, in pieces of a few meters.
   const step = 3;
   const n = Math.max(12, Math.round(L / step));
@@ -404,7 +419,8 @@ export function townWall(t: Town, marks: readonly WallMark[] = []): TownWall | n
     open.push(
       t.ground.shore(o.x, o.y) < 2 ||
         t.ground.slope(o.x, o.y) > 0.7 ||
-        atHarbor(t.harbor, o.x, o.y),
+        atHarbor(t.harbor, o.x, o.y) ||
+        bridged(o.x, o.y),
     );
   }
   // A scrap of bank between two waters is not worth a wall.

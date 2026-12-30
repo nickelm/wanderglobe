@@ -308,6 +308,10 @@ export function drawPlan(
     for (const b of works.boats) d.disk(b.x, b.y, 1.2 * b.scale, 0x3a2a1c);
     for (const c of works.cranes ?? []) d.disk(c.x, c.y, 1.4, 0xc02020);
   }
+  for (const b of g.bridges ?? []) {
+    d.line([b.x0, b.y0, b.x1, b.y1], 2 * b.halfWidth + 0.8, 0x3a2410);
+    d.line([b.x0, b.y0, b.x1, b.y1], 2 * b.halfWidth, 0xc89a5e);
+  }
   if (!o.eras) for (const p of g.props) drawProp(d, p);
   for (let i = 0; i < g.lanterns.length; i += 3)
     if (!o.eras) d.disk(g.lanterns[i]!, g.lanterns[i + 1]!, 0.3, 0xffd040);

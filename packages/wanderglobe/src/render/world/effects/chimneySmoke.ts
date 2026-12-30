@@ -121,10 +121,12 @@ export const since = (now: number, then: number): number =>
 const periodOf = (seed: number) => FIRE.periods[Math.floor(wrap(seed * 7.31, 1) * 4)]!;
 
 /** How large a fire the hearth of `seed` keeps, `least`..1. */
-const sizeOf = (seed: number) => SMOKE_LOOK.least + (1 - SMOKE_LOOK.least) * wrap(seed * 9.71, 1);
+const sizeOf = (seed: number) =>
+  seed >= 1 ? 1 : SMOKE_LOOK.least + (1 - SMOKE_LOOK.least) * wrap(seed * 9.71, 1);
 
 /** How strongly the hearth of `seed` burns at `time` (0..1). Continuous, also where the clock wraps. */
 export function hearthStrength(seed: number, time: number): number {
+  if (seed >= 1) return 1;
   const period = periodOf(seed);
   const at = wrap(time / period + seed * 3.77, 1);
   const { rise, fall, out } = FIRE;
@@ -135,7 +137,7 @@ export function hearthStrength(seed: number, time: number): number {
 export interface Hearth {
   /** Its mouth (m, planet-centered). */
   pos: Vec3d;
-  /** 0..1, its own. */
+  /** 0..1, its own; 1..2 for a forge, whose fire is large and never rests. */
   seed: number;
   scale: number;
   /** When it was lit, where that still shows, and when it went out (s, the smoke's clock). */
@@ -245,8 +247,8 @@ function smokeMaterial(
     );
     const at = fract(born.div(period).add(seed.mul(3.77)));
     const { rise, fall, out } = FIRE;
-    const strength = smoothstep(0, rise, at)
-      .mul(smoothstep(1 - out - fall, 1 - out, at).oneMinus())
+    const own = smoothstep(0, rise, at).mul(smoothstep(1 - out - fall, 1 - out, at).oneMinus());
+    const strength = select(seed.lessThan(1), own, float(1))
       .mul(select(fire.z.lessThan(0), float(1), smoothstep(0, FIRE.lit, after(fire.z as F))))
       .mul(
         select(
@@ -330,7 +332,13 @@ function smokeMaterial(
       .mul(smoothstep(radius.mul(0.6), radius.mul(1.8).add(0.3), dist))
       .mul(exp(dist.mul(u.murk).negate()));
     const cover = strength
-      .mul(mix(float(look.least), float(1), fract(seed.mul(9.71))).mul(look.cover))
+      .mul(
+        select(
+          seed.lessThan(1),
+          mix(float(look.least), float(1), fract(seed.mul(9.71))),
+          float(1),
+        ).mul(look.cover),
+      )
       .mul(smoothstep(0, 0.7, age))
       .mul(pow(t.oneMinus(), 1.15))
       .mul(seen)

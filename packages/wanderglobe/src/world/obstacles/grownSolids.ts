@@ -6,9 +6,11 @@
  *
  * A village on piles (P-068), and a port's harbor (WP-2.201), adds its decks, rails, piles, ramp and steps (`pileSolids`), and its
  * boats: a solid stands still, so a boat is met from its keel at low water to its side at high.
+ * The bridges of a settlement on two banks (WP-2.234) are met the same way (`bridgeSolids`).
  */
 import * as exact from '../../core/exact';
 import type { Vec3d } from '../../core/vec3d';
+import { bridgeSolids } from '../settlements/grown/bridges';
 import { buildHouse, kitOf, PACKS } from '../settlements/grown/packs';
 import { houseSolids } from '../settlements/grown/solids';
 import type { PlanSolid } from '../settlements/grown/solids';
@@ -39,14 +41,17 @@ function solidsOf(plan: GrownPlan, index: number): PlanSolid[] {
   return list;
 }
 
-/** The decks' solids, made once a plan. */
+/** The decks' and the bridges' solids, made once a plan. */
 const decked = new WeakMap<GrownPlan, PileSolid[]>();
 
 function deckSolids(plan: GrownPlan): readonly PileSolid[] {
-  const piles = plan.grown.piles ?? plan.grown.harbor;
-  if (!piles) return [];
+  const { piles = plan.grown.harbor, bridges = [] } = plan.grown;
+  if (!piles && !bridges.length) return [];
   let list = decked.get(plan);
-  if (!list) decked.set(plan, (list = pileSolids(piles)));
+  if (!list) {
+    list = [...(piles ? pileSolids(piles) : []), ...bridges.flatMap(bridgeSolids)];
+    decked.set(plan, list);
+  }
   return list;
 }
 

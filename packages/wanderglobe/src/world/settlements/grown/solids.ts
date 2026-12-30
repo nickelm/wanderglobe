@@ -7,6 +7,7 @@
 import { cos, sin } from '../../../core/exact';
 import { SKIRT, skirtOf, type HouseBuild, type HouseSolid } from './composeTypes';
 import type { House } from './types';
+import { bowAt, type WarpParams } from './warp';
 
 /** A solid in the settlement's plan frame: `box()`'s numbers, heights over the sphere (m). */
 export interface PlanSolid {
@@ -50,6 +51,10 @@ export function buildSolids(b: HouseBuild, skirt = SKIRT): HouseSolid[] {
       // A house on posts leaves the ground under its floor open.
       const low = b.raised ? b.raised.under : m.y0 - skirt;
       const open = (b.niches ?? []).filter((n) => n.mass === i).sort((p, q) => p.from - q.from);
+      if (!open.length && i === 0 && b.warp.bow) {
+        bowed(b.warp, [x0, x1, z0, z1], (ax, bx, az, bz) => block(ax, bx, az, bz, low, m.y1));
+        return;
+      }
       if (!open.length) {
         block(x0, x1, z0, z1, low, m.y1);
         return;
@@ -80,6 +85,25 @@ export function buildSolids(b: HouseBuild, skirt = SKIRT): HouseSolid[] {
     }
   });
   return out;
+}
+
+/** A house whose long walls run in a curve, as blocks end to end along its ridge. */
+function bowed(
+  w: WarpParams,
+  [x0, x1, z0, z1]: [number, number, number, number],
+  block: (ax: number, bx: number, az: number, bz: number) => void,
+): void {
+  const alongX = w.ridge === 'x';
+  const [from, to] = alongX ? [x0, x1] : [z0, z1];
+  const n = 2 * Math.ceil((to - from) / 8) + 1;
+  for (let k = 0; k < n; k++) {
+    const a = from + ((to - from) * k) / n;
+    const c = from + ((to - from) * (k + 1)) / n;
+    const keep = bowAt(w, (a + c) / 2);
+    const side = (v: number) => w.spanMid + (v - w.spanMid) * keep;
+    if (alongX) block(a, c, side(z0), side(z1));
+    else block(side(x0), side(x1), a, c);
+  }
 }
 
 /** The same in the settlement's plan, for `world/obstacles`. */

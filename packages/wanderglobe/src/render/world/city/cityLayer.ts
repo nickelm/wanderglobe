@@ -121,7 +121,9 @@ import {
   writeWallTower,
 } from './cityMesh';
 import type { GroundAt } from './cityMesh';
+import type { GroundHeight } from '../../common/kit/paving';
 import { screenDither } from '../forest/impostorMaterial';
+import { bannerOf } from './dyes';
 import type { GrownLayer } from './grownLayer';
 import { GROWN_RANGES } from './kitCells';
 import { bounceOn, fillOn } from './kitMaterial';
@@ -445,6 +447,8 @@ export class CityLayer {
   private planner: Planner | null = null;
   private readonly plans = new Map<number, PlanState>();
   private readonly levels = new Map<number, number>();
+  /** Colors of the settlements' flags where the game gave one (`setBanner`). */
+  private readonly banners = new Map<number, string>();
   private readonly fieldOwners: ({ plan: number; chunk: number } | null)[] = new Array(
     FIELD_SLOTS,
   ).fill(null);
@@ -720,6 +724,19 @@ export class CityLayer {
       p.lightKey = '';
       for (const c of p.chunks.values()) if (c.mesh) c.mesh.userData.level = this.levels.get(i);
     }
+  }
+
+  /**
+   * The color of settlement `i`'s flags and banners (sRGB, `BANNERS` or another), for a game whose
+   * realms have theirs; null for what its style flies (`bannerOf`). Best given before the eye comes
+   * near: a settlement in view is built again.
+   */
+  setBanner(i: number, color: string | null): void {
+    if ((this.banners.get(i) ?? null) === color) return;
+    if (color === null) this.banners.delete(i);
+    else this.banners.set(i, color);
+    const style = this.plans.get(i)?.plan?.style;
+    if (style !== undefined) this.grown?.setBanner(i, color ?? bannerOf(style));
   }
 
   /** Ruin state of building `b` of settlement `i` (Ruin.Intact, Damaged, Ruined). */
@@ -1195,11 +1212,13 @@ export class CityLayer {
     p.patch = null;
     const paved = { at: this.groundAt(p), missed: false, since: this.frame };
     p.paved = paved;
-    grown.setPlan(p.index, p.frame, plan.grown, (x, y) => {
+    const flag = this.banners.get(p.index) ?? bannerOf(plan.style);
+    const ground: GroundHeight = (x, y) => {
       const h = paved.at(x, y);
       if (h === null) paved.missed = true;
       return h;
-    });
+    };
+    grown.setPlan(p.index, p.frame, plan.grown, ground, undefined, flag);
     grown.setLighting(p.index, this.levels.get(p.index) ?? 1);
     if (p.dust) grown.setDust(p.index, p.dust.seen);
   }

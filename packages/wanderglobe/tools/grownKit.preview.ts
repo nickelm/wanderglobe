@@ -11,6 +11,7 @@
  *        people of 1.8 m; SHOTS=street,streetlow,roof,rooflow,above,abovelow,court,courtlow);
  *        PACK=raised-timber (houses on posts on trodden earth in grass, with trees round them;
  *        SHOTS=street2,above,vista,stairs,under,open,guild and each with `low`),
+ *        PACK=norse-longhouses (houses of the north under great roofs, and a farmstead; the same),
  *        BESIDE=earthen-courts (another pack's street 195 m south of the town; SHOTS=both,bothlow;
  *        TOWN=0 leaves the town out),
  *        SCARS=1 (a late fire, siege and decline), also `gate`, `breach`, `burnt`, `empty` and `inn`,
@@ -18,6 +19,7 @@
  *        or `window`,
  *        EYES=name:x,y,up,x,y,up;… (more views, named in SHOTS), OUT (tools/out/kit),
  *        SUN=elevation,azimuth and RUN=seconds for every shot in place of its own,
+ *        FLAG=blue, green or red (the settlement's banners),
  *        LIGHT=1 (each shot once more with the light a player carries, `kit-<shot>-light.png`;
  *        CARRIED=ahead,right,up m from the eye, tools/carried.ts), INN=1 (the stage town's inn from
  *        within, `innroom`),
@@ -29,6 +31,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { it } from 'vitest';
+import { BANNERS } from '../src/render/world/city/dyes';
 import { GROWN_RANGES } from '../src/render/world/city/kitCells';
 import { defaultPast, growSettlement } from '../src/world/settlements/grown';
 import { composeHouse } from '../src/world/settlements/grown/compose';
@@ -392,6 +395,8 @@ function siteShots(plan: GrownPlan, ground: (x: number, y: number) => number): t
   };
 }
 
+const FLAG = BANNERS[(process.env.FLAG ?? 'red') as keyof typeof BANNERS];
+
 /** The stage town's inn from just inside its door, toward the hearth, at night. */
 function innRoom(h: GrownPlan['grown']['houses'][number]): Shot | null {
   const inside = buildHouse(h, PACKS['medieval-north']!, 0).interior;
@@ -421,7 +426,7 @@ it('renders the kit', async () => {
     head.renderer,
     process.env.POST !== '0',
     site?.ground,
-    own && PACKS[PACK]!.damp
+    own && (PACKS[PACK]!.damp || PACKS[PACK]!.kit === 'medieval-north')
       ? 'damp'
       : own || (site && site.plan.grown.pack === 'earthen-courts')
         ? 'earth'
@@ -552,7 +557,8 @@ it('renders the kit', async () => {
     const room = h && type === 'inn' && process.env.INN === '1' && innRoom(h);
     if (room) shots.innroom = room;
   }
-  if (process.env.TOWN !== '0') stage.layer.setPlan(0, stage.frame, town, site ? undefined : roll);
+  if (process.env.TOWN !== '0')
+    stage.layer.setPlan(0, stage.frame, town, site ? undefined : roll, undefined, FLAG);
   if (process.env.BESIDE) {
     const other = readKit(process.env.BESIDE);
     if (other) stage.layer.setKit(other.kit, other.manifest);

@@ -49,9 +49,10 @@ class Gablet:
         return (side * (x + h * dy / k), y - h * dx / k + self.up(z), z)
 
 
-def gablet(b, g, nz, parts, wave=0.05, deep=0.2):
-    """The roof, its soffit, the carved boards over its front and the planks on its ridge."""
-    zs = span(-0.02, g.z1 + (0.09 if b.lod == 2 else 0), nz)
+def gablet(b, g, nz, parts, wave=0.05, deep=0.2, back=0.0):
+    """The roof, its soffit, the carved boards over its front and the planks on its ridge; `back` is
+    how far it runs on behind the wall line, into a roof."""
+    zs = span(-0.02 - back, g.z1 + (0.09 if b.lod == 2 else 0), nz)
     n = max(1, round(g.long / COURSE))
     st = span(0.0, g.long, n if b.lod == 0 else parts)
     step = g.long / n
@@ -89,7 +90,7 @@ def gablet(b, g, nz, parts, wave=0.05, deep=0.2):
         if b.lod == 2:
             continue
         # Boards under the shakes.
-        b.grid([[g.at(side, s, 0.0, z) for z in (0.0, g.z1)] for s in st], "board", lambda i, j, p: (p[2], st[i]), 0.72, 30, flip=side < 0)
+        b.grid([[g.at(side, s, 0.0, z) for z in (0.0 - back, g.z1)] for s in st], "board", lambda i, j, p: (p[2], st[i]), 0.72, 30, flip=side < 0)
         # The wave board: one long carved swell that ends in a blunt toe past the eave.
         m = b.pick(max(4, 2 * n - 3), parts, 1)
         ss = [mix(-0.13, g.long, i / m) for i in range(m + 1)]
@@ -114,7 +115,7 @@ def gablet(b, g, nz, parts, wave=0.05, deep=0.2):
         top = g.line[-1][1] + T / math.cos(math.radians(38))
         w, d = 0.17, 0.12
         sec = [(-w - 0.02, -d - 0.05), (-w, -d + 0.03), (0, 0.065), (w, -d + 0.03), (w + 0.02, -d - 0.05)] if b.lod == 0 else [(-w, -d + 0.02), (0, 0.06), (w, -d + 0.02)]
-        zc = span(0.0, g.z1 + 0.1, b.pick(nz - 1, 1, 1))
+        zc = span(0.0 - back, g.z1 + 0.1, b.pick(nz - 1, 1, 1))
         grain = b.plank("cap", g.z1)
         rows = [[(x, top + y + g.up(z), z) for x, y in sec] for z in zc]
         b.grid(rows, "post", lambda i, j, p: grain(p[2], j / (len(sec) - 1)), 1.0, 40, flip=True)

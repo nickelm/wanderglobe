@@ -3,6 +3,341 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-29",
+      "name": "higher waves: the swell on the open sea",
+      "look": "Smooth waves in groups, each crest dying down some 150 m along, about 2 m high in calm air and 5 m in a strong wind; crests break the horizon's line. Choose the weather Storm: they should grow in about ten seconds without a jump. Then swim: the figure and the camera ride them. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "cam": "29.416000,-155.240000,6.00,52.50,-4.00,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 145,
+        "hour": 15
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-29",
+      "name": "higher waves: rows on an open beach",
+      "look": "Rows of 1 to 3 m by the wind rise up to 235 m out as steep green walls and break white, in stretches of 40 to 120 m with thin ends and gaps, never one line round the bay. Look for a clipped edge where they run up the sand, and for whether the rhythm feels right. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "cam": "29.205998,-155.554338,6.00,52.50,-8.00,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 145,
+        "hour": 15
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-29",
+      "name": "higher waves: the sea from high up",
+      "look": "The sea by the glacier, from the place of Niklas's note, turned toward the water: single crests and patches, no long rows as on a plowed field. Fly down over the sound to 200 m and to 60 m: every crest should end within a few of its widths.",
+      "cam": "-53.488481,-132.980189,2674.99,295.69,-12.00,50.0",
+      "view": "cam",
+      "clock": {
+        "day": 145,
+        "hour": 12
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.162",
+      "date": "2026-12-29",
+      "name": "legs seen through the water",
+      "look": "Walk here, then wade into the shallows with the character: the legs should show through the water, tinted, and fade as it gets deeper. A thin line of foam should run round the body at the surface and slow rings go out from it; say whether you now feel in the water, and whether it is still clear enough. Look for a jump where they cross the surface, and for a hitch at the first step in. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
+      "cam": "29.205998,-155.554338,6.00,52.50,-8.00,60.0",
+      "view": "cam",
+      "clock": {
+        "day": 145,
+        "hour": 15
+      },
+      "settled": "any"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.11",
+      "date": "2026-12-29",
+      "name": "the Norse starting village of Deshe Brebarv",
+      "look": "The best of three places where a Norse character could begin: 221 people, most of them trolls, in a clearing of wide woods. The view is from 30 m over its edge.",
+      "eye": {
+        "lat": 44.53241,
+        "lon": 103.880571,
+        "height": 30,
+        "heading": 189.54,
+        "pitch": -11.46
+      },
+      "settled": "given",
+      "history": "nornir-12",
+      "view": "deshe-brebarv"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.11",
+      "date": "2026-12-29",
+      "name": "the English starting village of Bovwodan",
+      "look": "The best of three places where an English character could begin: 172 people on a heather moor, with snow on the mountains behind it.",
+      "eye": {
+        "lat": -44.562385,
+        "lon": -175.470815,
+        "height": 30,
+        "heading": 80,
+        "pitch": -11.46
+      },
+      "settled": "given",
+      "history": "nornir-12",
+      "view": "bovwodan"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.11",
+      "date": "2026-12-29",
+      "name": "the Celtic starting village of Dinog Lynag",
+      "look": "The best of three places where a Celtic character could begin: 285 people on a gentle slope between woods.",
+      "eye": {
+        "lat": 29.499817,
+        "lon": -56.577636,
+        "height": 30,
+        "heading": 224.36,
+        "pitch": -11.46
+      },
+      "settled": "given",
+      "history": "nornir-12",
+      "view": "dinog-lynag"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.175",
+      "date": "2026-12-29",
+      "name": "Dinog Lynag: your own light at night",
+      "look": "The camera hangs over the village by night. T brings the character here, F9 (or V) walks; then T turns your light on and off. Run, jump, turn and zoom in with it; go in at a house, and down a tunnel by day.",
+      "eye": {
+        "lat": 29.499817,
+        "lon": -56.577636,
+        "height": 30,
+        "heading": 224.36,
+        "pitch": -11.46
+      },
+      "settled": "given",
+      "history": "nornir-12",
+      "clock": {
+        "day": 100,
+        "hour": 23
+      }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.8a",
+      "date": "2026-12-30",
+      "name": "the Ruins of Paenaruth",
+      "look": "A town left 60 years ago when the harvests had failed: a ring bank with broken walls on it and the walls of houses inside. Walk up to a wall; it stops you, and a gap or a low stretch lets you through.",
+      "eye": {
+        "lat": 32.372404,
+        "lon": -74.179688,
+        "height": 14,
+        "heading": 0.0,
+        "pitch": -5.73
+      },
+      "settled": "given",
+      "history": "nornir-12",
+      "view": "ruin-paenaruth"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.8a",
+      "date": "2026-12-30",
+      "name": "the bank of the Ruins of Paenaruth",
+      "look": "The same ruin from the foot of its bank, near a walker's eye: the bank is part of the ground, and the stones stand on it with none in the air.",
+      "eye": {
+        "lat": 32.380999,
+        "lon": -74.179688,
+        "height": 2.5,
+        "heading": 42.97,
+        "pitch": -1.72
+      },
+      "settled": "given",
+      "history": "nornir-12",
+      "view": "ruin-paenaruth-bank"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.8a",
+      "date": "2026-12-30",
+      "name": "the mound on the Field of Elmaed",
+      "look": "A mound 2.7 m high over about 300 who fell here 493 years ago, with a stone on its top. It lies beside a plowed field.",
+      "eye": {
+        "lat": 48.60776,
+        "lon": 88.342089,
+        "height": 5,
+        "heading": 0.0,
+        "pitch": -4.58
+      },
+      "settled": "given",
+      "history": "nornir-12",
+      "view": "mound-elmaed"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.8a",
+      "date": "2026-12-30",
+      "name": "the Ruins of Codiem",
+      "look": "A town in the far south, left 50 years ago: the ring of its bank under snow.",
+      "eye": {
+        "lat": -52.693386,
+        "lon": 159.290849,
+        "height": 14,
+        "heading": 0.0,
+        "pitch": -5.73
+      },
+      "settled": "given",
+      "history": "nornir-12",
+      "view": "ruin-codiem"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.230",
+      "date": "2026-12-30",
+      "name": "the main street of Tepparv",
+      "look": "The street is the laid road itself, and no house stands on its paving. It runs straighter than the street that wound between the houses before: is it still a street you like to walk?",
+      "eye": {
+        "lat": 49.957194,
+        "lon": 177.304077,
+        "height": 1.8,
+        "heading": 175.64,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.230",
+      "date": "2026-12-30",
+      "name": "the road into Ellael",
+      "look": "A house with its porch stood in the middle of this road. Walk along it both ways: the paving is free.",
+      "eye": {
+        "lat": 54.199703,
+        "lon": -105.491018,
+        "height": 1.8,
+        "heading": 299.7,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.234",
+      "date": "2026-12-29",
+      "name": "Wodanreg's bridge, from its street",
+      "look": "A village of 498 on both banks, as Snatael was: its street crosses the river on a timber bridge where it was a ford. Walk over it to the houses beyond: no step at either end, and the rails hold you.",
+      "eye": {
+        "lat": -35.475244,
+        "lon": 176.822402,
+        "height": 1.8,
+        "heading": 105.87,
+        "pitch": -1.31
+      },
+      "clock": {
+        "day": 172,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.234",
+      "date": "2026-12-29",
+      "name": "Wodanreg's bridge, from the bank",
+      "look": "The deck stands on rows of braced piles, higher over the middle for boats. Is it the right size for the village?",
+      "eye": {
+        "lat": -35.472963,
+        "lon": 176.8249,
+        "height": 2,
+        "heading": 163.07,
+        "pitch": -5.11
+      },
+      "clock": {
+        "day": 172,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.234",
+      "date": "2026-12-29",
+      "name": "the bridge of Corarog",
+      "look": "A second northern village, with a river some 22 m wide between its halves.",
+      "eye": {
+        "lat": 30.989898,
+        "lon": -57.306217,
+        "height": 2,
+        "heading": 60.14,
+        "pitch": 4.75
+      },
+      "clock": {
+        "day": 172,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.234",
+      "date": "2026-12-29",
+      "name": "an earthen village's bridge, Desplatem",
+      "look": "A walk of mud brick between low walls on piers of the same. An arch would be a next step.",
+      "eye": {
+        "lat": 6.511224,
+        "lon": 103.005703,
+        "height": 2,
+        "heading": 29.67,
+        "pitch": 0.75
+      },
+      "clock": {
+        "day": 172,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.234",
+      "date": "2026-12-29",
+      "name": "a bridge between houses on posts, Paelthryn",
+      "look": "The north's timber bridge in a wet land.",
+      "eye": {
+        "lat": -11.259447,
+        "lon": -42.536584,
+        "height": 2,
+        "heading": 185.88,
+        "pitch": -1.09
+      },
+      "clock": {
+        "day": 172,
+        "hour": 14
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.229",
       "date": "2026-12-30",
       "name": "a village in the wet tropics, Zhikvum",
@@ -164,62 +499,6 @@
         "day": 200,
         "hour": 9
       }
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.162",
-      "date": "2026-12-29",
-      "name": "higher waves: the swell on the open sea",
-      "look": "Smooth waves in groups, each crest dying down some 150 m along, about 2 m high in calm air and 5 m in a strong wind; crests break the horizon's line. Choose the weather Storm: they should grow in about ten seconds without a jump. Then swim: the figure and the camera ride them. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
-      "cam": "29.416000,-155.240000,6.00,52.50,-4.00,60.0",
-      "view": "cam",
-      "clock": {
-        "day": 145,
-        "hour": 15
-      },
-      "settled": "any"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.162",
-      "date": "2026-12-29",
-      "name": "higher waves: rows on an open beach",
-      "look": "Rows of 1 to 3 m by the wind rise up to 235 m out as steep green walls and break white, in stretches of 40 to 120 m with thin ends and gaps, never one line round the bay. Look for a clipped edge where they run up the sand, and for whether the rhythm feels right. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
-      "cam": "29.205998,-155.554338,6.00,52.50,-8.00,60.0",
-      "view": "cam",
-      "clock": {
-        "day": 145,
-        "hour": 15
-      },
-      "settled": "any"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.162",
-      "date": "2026-12-29",
-      "name": "higher waves: the sea from high up",
-      "look": "The sea by the glacier, from the place of Niklas's note, turned toward the water: single crests and patches, no long rows as on a plowed field. Fly down over the sound to 200 m and to 60 m: every crest should end within a few of its widths.",
-      "cam": "-53.488481,-132.980189,2674.99,295.69,-12.00,50.0",
-      "view": "cam",
-      "clock": {
-        "day": 145,
-        "hour": 12
-      },
-      "settled": "any"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.162",
-      "date": "2026-12-29",
-      "name": "legs seen through the water",
-      "look": "Walk here, then wade into the shallows with the character: the legs should show through the water, tinted, and fade as it gets deeper. A thin line of foam should run round the body at the surface and slow rings go out from it; say whether you now feel in the water, and whether it is still clear enough. Look for a jump where they cross the surface, and for a hitch at the first step in. On computers; phones and tablets keep the painted water, and ?waterSurface=1 draws the new one there.",
-      "cam": "29.205998,-155.554338,6.00,52.50,-8.00,60.0",
-      "view": "cam",
-      "clock": {
-        "day": 145,
-        "hour": 15
-      },
-      "settled": "any"
     },
     {
       "seed": "2024",
@@ -2334,142 +2613,59 @@
     },
     {
       "seed": "1983",
-      "package": "WP-3.11",
-      "date": "2026-12-29",
-      "name": "the Norse starting village of Deshe Brebarv",
-      "look": "The best of three places where a Norse character could begin: 221 people, most of them trolls, in a clearing of wide woods. The view is from 30 m over its edge.",
+      "package": "WP-2.235",
+      "date": "2026-12-30",
+      "name": "the guild hall's banner, Grauvuth",
+      "look": "Banners on the hall's front, blue here. The game does not say yet which realm a town belongs to; until then towns of the Nordic style fly blue and all others red, and green comes with the realms.",
       "eye": {
-        "lat": 44.53241,
-        "lon": 103.880571,
-        "height": 30,
-        "heading": 189.54,
-        "pitch": -11.46
+        "lat": 43.230464,
+        "lon": -88.953324,
+        "height": 1.7,
+        "heading": 130.9,
+        "pitch": 9.0
       },
-      "settled": "given",
-      "history": "nornir-12",
-      "view": "deshe-brebarv"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.11",
-      "date": "2026-12-29",
-      "name": "the English starting village of Bovwodan",
-      "look": "The best of three places where an English character could begin: 172 people on a heather moor, with snow on the mountains behind it.",
-      "eye": {
-        "lat": -44.562385,
-        "lon": -175.470815,
-        "height": 30,
-        "heading": 80,
-        "pitch": -11.46
-      },
-      "settled": "given",
-      "history": "nornir-12",
-      "view": "bovwodan"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.11",
-      "date": "2026-12-29",
-      "name": "the Celtic starting village of Dinog Lynag",
-      "look": "The best of three places where a Celtic character could begin: 285 people on a gentle slope between woods.",
-      "eye": {
-        "lat": 29.499817,
-        "lon": -56.577636,
-        "height": 30,
-        "heading": 224.36,
-        "pitch": -11.46
-      },
-      "settled": "given",
-      "history": "nornir-12",
-      "view": "dinog-lynag"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-2.175",
-      "date": "2026-12-29",
-      "name": "Dinog Lynag: your own light at night",
-      "look": "The camera hangs over the village by night. T brings the character here, F9 (or V) walks; then T turns your light on and off. Run, jump, turn and zoom in with it; go in at a house, and down a tunnel by day.",
-      "eye": {
-        "lat": 29.499817,
-        "lon": -56.577636,
-        "height": 30,
-        "heading": 224.36,
-        "pitch": -11.46
-      },
-      "settled": "given",
-      "history": "nornir-12",
       "clock": {
-        "day": 100,
-        "hour": 23
+        "day": 200,
+        "hour": 10
       }
     },
     {
       "seed": "1983",
-      "package": "WP-3.8a",
+      "package": "WP-2.235",
       "date": "2026-12-30",
-      "name": "the Ruins of Paenaruth",
-      "look": "A town left 60 years ago when the harvests had failed: a ring bank with broken walls on it and the walls of houses inside. Walk up to a wall; it stops you, and a gap or a low stretch lets you through.",
+      "name": "a smithy, Grauvuth",
+      "look": "The forge's chimney smokes at every hour while the smithy stands in use.",
       "eye": {
-        "lat": 32.372404,
-        "lon": -74.179688,
-        "height": 14,
-        "heading": 0.0,
-        "pitch": -5.73
+        "lat": 43.221754,
+        "lon": -88.96166,
+        "height": 1.7,
+        "heading": 84.01,
+        "pitch": 2.0
       },
-      "settled": "given",
-      "history": "nornir-12",
-      "view": "ruin-paenaruth"
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "town": "smithy"
     },
     {
       "seed": "1983",
-      "package": "WP-3.8a",
+      "package": "WP-2.235",
       "date": "2026-12-30",
-      "name": "the bank of the Ruins of Paenaruth",
-      "look": "The same ruin from the foot of its bank, near a walker's eye: the bank is part of the ground, and the stones stand on it with none in the air.",
+      "name": "palms on a warm shore",
+      "look": "Palms at the forest's edge and in groves toward the water, some leaning. Do they stand on dry land?",
       "eye": {
-        "lat": 32.380999,
-        "lon": -74.179688,
-        "height": 2.5,
-        "heading": 42.97,
-        "pitch": -1.72
+        "lat": -10.073,
+        "lon": 94.84864,
+        "height": 12,
+        "heading": 180,
+        "pitch": -3
       },
-      "settled": "given",
-      "history": "nornir-12",
-      "view": "ruin-paenaruth-bank"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.8a",
-      "date": "2026-12-30",
-      "name": "the mound on the Field of Elmaed",
-      "look": "A mound 2.7 m high over about 300 who fell here 493 years ago, with a stone on its top. It lies beside a plowed field.",
-      "eye": {
-        "lat": 48.60776,
-        "lon": 88.342089,
-        "height": 5,
-        "heading": 0.0,
-        "pitch": -4.58
+      "clock": {
+        "day": 17,
+        "hour": 10
       },
-      "settled": "given",
-      "history": "nornir-12",
-      "view": "mound-elmaed"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.8a",
-      "date": "2026-12-30",
-      "name": "the Ruins of Codiem",
-      "look": "A town in the far south, left 50 years ago: the ring of its bank under snow.",
-      "eye": {
-        "lat": -52.693386,
-        "lon": 159.290849,
-        "height": 14,
-        "heading": 0.0,
-        "pitch": -5.73
-      },
-      "settled": "given",
-      "history": "nornir-12",
-      "view": "ruin-codiem"
+      "settled": "any"
     },
     {
       "seed": "1983",

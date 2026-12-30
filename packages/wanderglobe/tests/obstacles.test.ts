@@ -170,7 +170,8 @@ describe('trees and rocks', () => {
     for (const kind of TREE_KINDS) {
       if (kind === 'tree-shrub') continue;
       const f = fieldOf((put) => trees([[kind, 0, 0, 1]], put));
-      for (const off of [0, 0.02, -0.2, 0.6]) {
+      // A palm's trunk is thin and leans: 0.6 m to its side a body walks past.
+      for (const off of [0, 0.02, -0.2, kind === 'tree-palm-green' ? 0.3 : 0.6]) {
         const b = bodyOn(
           flat(() => 100),
           f,
