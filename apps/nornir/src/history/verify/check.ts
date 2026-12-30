@@ -167,6 +167,13 @@ export function checkRecord(record: HistoryRecord, most = 50): string[] {
     ruin: ['settlement-abandoned', 'settlement-sacked', 'hall-falls'],
     battlefield: ['battle'],
     villa: ['estate-built', 'estate-left', 'realm-falls'],
+    aqueduct: [
+      'aqueduct-built',
+      'aqueduct-lost',
+      'aqueduct-mended',
+      'settlement-abandoned',
+      'settlement-sacked',
+    ],
     scar: ['shard-fall', 'corruption'],
   };
   for (const t of record.traces) {
@@ -514,8 +521,11 @@ function checkLand(record: HistoryRecord, say: (text: string) => void): void {
       if (mound !== (edit.call === 'addMound')) say(`${at} asks for ${edit.call}: "${t.text}"`);
     }
     // Under the ground its halls are the place itself; above it, the ruin is.
+    // An aqueduct is named by the town it ends at.
     const itself =
-      t.settlement >= 0 && settlements[t.settlement].under ? ['hall', 'dwelling'] : ['ruin'];
+      t.settlement >= 0 && settlements[t.settlement].under
+        ? ['hall', 'dwelling', 'aqueduct']
+        : ['ruin', 'aqueduct'];
     if (t.settlement >= 0 && itself.includes(t.kind) !== same(t.dir, settlements[t.settlement].dir))
       say(
         `${at} lies ${itself.includes(t.kind) ? 'away from its settlement' : 'in the middle of its settlement'}`,

@@ -2527,6 +2527,15 @@ export class TerrainRenderer {
     return true;
   }
 
+  /** Lowers the canopy shell anew on the tiles `touched` names, where ground was cleared since they were built. */
+  lowerShell(touched: (t: TileKey) => boolean): void {
+    for (const cache of [this.slots, this.meshes])
+      for (const { key, tile } of cache.values())
+        if (this.lanesFor(tile) && touched(tile)) this.stale.add(key);
+    for (const [key, { tile }] of this.fresh)
+      if (this.lanesFor(tile) && touched(tile)) this.stale.add(key);
+  }
+
   /** The tiles whose shell a walk lowered since they were built (their keys). */
   private readonly stale = new Set<string>();
 

@@ -231,6 +231,18 @@ export class PatchFiller {
     return { height, wet: this.wet(local, d, height), forest: (m >>> 24) / 255 };
   }
 
+  /** The data tile's own height at a place and whether the sea or a lake covers it; null without a tile. */
+  land(at: Readonly<Vec3d>): { height: number; wet: boolean } | null {
+    const data = this.host.tile(tileForDirection(at, PROFILE_GROUND_LEVEL));
+    if (!data) return null;
+    const { u, v } = directionToCubeFace(at, this.uv);
+    const n = TILE_TEXELS << data.key.level;
+    const [x, y] = [u * n - data.key.x * TILE_TEXELS, v * n - data.key.y * TILE_TEXELS];
+    const height = dataHeight(data, x, y);
+    const lake = lakeAt(data, x, y);
+    return { height, wet: height <= 0 || (lake !== null && lake > height) };
+  }
+
   /** Readies the ground round one place for `read`, in steps; what is ready takes none. */
   *prepare(at: Readonly<Vec3d>): Generator<void> {
     const uv = directionToCubeFace(at, this.uv);
