@@ -84,13 +84,21 @@ export function markOf(
   };
 }
 
+/** The color of a stone by its name; gray for those without one of their own. */
+export const colorOf = (stone: string): string => MARK_TUNING.colors[stone] ?? MARK_TUNING.gray;
+
+/** How well moss grows in land of a moisture, 0 to 1. */
+export function dampOf(moisture: number): number {
+  const [from, to] = MARK_TUNING.damp;
+  return clamp((moisture - from) / (to - from), 0, 1);
+}
+
 /** What `trace`'s stones look like today, `damp` being the moisture of the land there (0 to 1). */
 function lookOf(record: HistoryRecord, trace: Trace, damp: number): MarkLook {
   const T = MARK_TUNING;
-  const wet = clamp((damp - T.damp[0]) / (T.damp[1] - T.damp[0]), 0, 1);
   return {
-    color: T.colors[trace.stone] ?? T.gray,
-    moss: T.moss[trace.state] * wet,
+    color: colorOf(trace.stone),
+    moss: T.moss[trace.state] * dampOf(damp),
     soot: burned(record, trace) ? lerp(1, T.soot.least, clamp(trace.age / T.soot.years, 0, 1)) : 0,
   };
 }

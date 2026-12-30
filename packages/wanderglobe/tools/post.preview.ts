@@ -83,12 +83,15 @@ it('times the post-processing pipeline', async () => {
     filter?: boolean;
     /** A source that returns a constant: the pipeline's own share of the volumetric stage. */
     empty?: boolean;
+    /** The occlusion near the eye, at a range no pixel but the sky's lies beyond: the most it costs. */
+    occlusion?: boolean;
   }
   const configs: [string, Config][] = [
     ['direct', { post: false }],
     ['bare pipeline', {}],
     ['grade, grain, dither', { final: true }],
     ['bloom', { bloom: true }],
+    ['occlusion', { occlusion: true }],
     ['overlay', { overlay: true }],
     ['volumetric, no march', { volumetric: true, empty: true }],
     ['volumetric', { volumetric: true }],
@@ -103,6 +106,7 @@ it('times the post-processing pipeline', async () => {
     pipeline.grading = pipeline.grain = pipeline.dither = c.final === true;
     pipeline.bloom = c.bloom === true;
     sheet.visible = c.overlay === true;
+    pipeline.occlusion.range = c.occlusion === true ? 1e5 : 0;
     pipeline.volumetricsEnabled = c.volumetric === true;
     pipeline.volumetricFilter = c.filter !== false;
     if (c.post === false) renderer.render(scene, camera);

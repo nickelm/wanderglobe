@@ -129,8 +129,13 @@ describe('the memory budget (WP-2.153)', () => {
   });
 
   it('is smaller in every part under the device profile, which changes nothing else', () => {
-    const { memory, tileMemoryMiB, ...rest } = DEVICE_PROFILE.budgets;
-    const { memory: ground, tileMemoryMiB: groundTiles, ...groundRest } = GROUND_PROFILE.budgets;
+    const { memory, tileMemoryMiB, occlusionRange, ...rest } = DEVICE_PROFILE.budgets;
+    const {
+      memory: ground,
+      tileMemoryMiB: groundTiles,
+      occlusionRange: groundOcclusion,
+      ...groundRest
+    } = GROUND_PROFILE.budgets;
     for (const k of Object.keys(ground) as (keyof typeof ground)[])
       if (k !== 'terrainYields' && k !== 'mapCitiesAhead' && k !== 'pipelinesBeside')
         expect(memory[k], k).toBeLessThan(ground[k]);
@@ -139,6 +144,8 @@ describe('the memory budget (WP-2.153)', () => {
     // A phone's page ended when it compiled many at once: it goes on one by one, as it draws.
     expect(memory.pipelinesBeside).toBe(false);
     expect(tileMemoryMiB).toBeLessThan(groundTiles);
+    // A phone leaves the shade between houses out (WP-2.258).
+    expect([occlusionRange, groundOcclusion]).toEqual([0, 150]);
     expect(rest).toEqual(groundRest);
     expect(DEVICE_PROFILE.layers).toEqual(GROUND_PROFILE.layers);
     expect(DEVICE_PROFILE.modules).toEqual(GROUND_PROFILE.modules);

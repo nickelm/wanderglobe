@@ -5,7 +5,6 @@
  * record proposes; the edit writer of P-047 is what will one day apply them.
  */
 import { counted, splitRef, thousands } from '../chronicle/prose';
-import { ramp } from '../maths';
 import type {
   CaveHistory,
   FallCause,
@@ -23,6 +22,7 @@ import { burialForm } from './burials';
 import { floorsOf } from './halls';
 import { ordinal } from './peoples';
 import { outside } from './under';
+import { isBuried, weathered, weatherSpeed } from './weathering';
 import type { LiveWork } from './greatWorks';
 import { beside, between } from './spots';
 import type { Dir } from './spots';
@@ -44,15 +44,8 @@ function weathering(
   lost = false,
 ): TraceState {
   if (kept) return 'standing';
-  const s = sim.land.s.regions;
-  // Wet warmth covers and frost breaks; dry cold land keeps things.
-  const speed = 0.7 + 0.7 * s.moisture[region] + 0.3 * ramp(s.temperature[region], 8, 24);
-  const felt = age * speed;
-  // What burst or slid was broken on the day it was lost.
-  if (!lost && felt < 120) return 'standing';
-  if (!lost && felt < 420) return 'weathered';
-  if (felt < 1000) return 'broken';
-  return sim.land.isDry(region) || s.forest[region] < 0.15 ? 'buried' : 'overgrown';
+  const { regions } = sim.land.s;
+  return weathered(age * weatherSpeed(regions, region), isBuried(regions, region), lost);
 }
 
 export function leaveTraces(sim: Sim): Trace[] {

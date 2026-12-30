@@ -34,7 +34,7 @@ Added on 2026-12-30, after Niklas saw the ruins as gray boxes (D-1465). The wall
 - **Moss** where the land is damp: on what is turned up and from the ground up the faces, in patches. 543 of the 1,035 ruins have much of it, and those in dry country none.
 - **Soot** where the town ended in fire, which is so for 61 ruins. It fades over two thousand years.
 
-Each wall is also darker toward its foot, where less of the sky reaches it. That holds for the wall alone: the ground beside it does not darken yet (P-081).
+Each wall is also darker toward its foot, where less of the sky reaches it. On a computer the ground beside it darkens too, near the eye (WP-2.258).
 
 ![The Ruins of Enden, which burned down: soot on the walls, moss on their tops](images/ruin-enden.webp)
 

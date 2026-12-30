@@ -3,7 +3,7 @@
  * worker runs the three millennia, and the towns, roads and names of today go back to be built.
  */
 import type { PhysicalWorld, WorldGiven } from '@nickelm/wanderglobe/contract';
-import type { Mark, OldRoad } from '../history';
+import type { Mark, OldLand, OldRoad } from '../history';
 import type { LandOf, SettleAnswer } from '../workers/settle.worker';
 
 /** How often a history that is under way looks whether it is still wanted (ms). */
@@ -14,6 +14,8 @@ export interface Told {
   given: WorldGiven;
   marks: Mark[];
   roads: OldRoad[];
+  /** How many lived where and when, for the small remains. */
+  land: OldLand;
 }
 
 /** `from` is the land as the engine hands it over, or the seed of a world opened before. */
@@ -29,8 +31,8 @@ export function tellHistory(
     worker.onmessage = ({ data }: MessageEvent<SettleAnswer>) => {
       if (data.kind === 'progress') on.progress(data.fraction, data.year);
       else if (data.kind === 'given') {
-        const { given, marks, roads } = data;
-        resolve({ given, marks, roads });
+        const { given, marks, roads, land } = data;
+        resolve({ given, marks, roads, land });
       } else reject(new Error(`The history: ${data.message}`));
     };
     worker.onerror = (e) => reject(new Error(`The history's worker: ${e.message}`));

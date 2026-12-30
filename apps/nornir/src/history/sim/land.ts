@@ -4,6 +4,7 @@
  * from the snapshot and never changes during a run; what its peoples make of it is `workedLand.ts`,
  * which is where the stages ask for ways, capacity, harbors and goods.
  */
+import { DRY } from './weathering';
 import type { ConceptId } from '../../naming/types';
 import { clamp01, lerp, log, ramp } from '../maths';
 import type { CaveKind, HistorySnapshot, PlaceKind } from '../snapshot/format';
@@ -35,13 +36,6 @@ const YIELD: Partial<Record<BiomeName, number>> = {
   'rocky desert': 0.03,
   'red rock desert': 0.03,
 };
-const DRY = new Set<BiomeName>([
-  'cold desert',
-  'hot desert',
-  'rocky desert',
-  'red rock desert',
-  'fog desert',
-]);
 
 export const LAND_TUNING = {
   /** People a square kilometer of the best land feeds in its best state. */

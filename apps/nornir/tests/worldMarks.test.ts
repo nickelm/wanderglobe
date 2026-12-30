@@ -2,7 +2,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { WorldStore } from '@nickelm/wanderglobe/world';
 import type { OpenedWorld } from '@nickelm/wanderglobe/world';
 import { describe, expect, it, vi } from 'vitest';
-import type { Mark, OldRoad } from '../src/history';
+import type { Mark, OldLand, OldRoad } from '../src/history';
 import { MARK_STORE, WorldMarks } from '../src/app/worldMarks';
 
 const mark: Mark = {
@@ -25,7 +25,17 @@ const road: OldRoad = {
   width: 5,
   state: 'weathered',
 };
-const remains = { marks: [mark], roads: [road] };
+const land: OldLand = {
+  seats: Float32Array.of(0, 0, 1),
+  tenures: [[{ base: 'norse', from: 100, to: 900, per: 0.5 }]],
+  speed: Float32Array.of(1),
+  covers: Uint8Array.of(0),
+  color: ['#928E89'],
+  damp: Float32Array.of(0.5),
+  reach: Float32Array.of(30),
+  now: 3000,
+};
+const remains = { marks: [mark], roads: [road], land };
 const told = vi.hoisted(() => ({ times: 0, from: null as unknown }));
 vi.mock('../src/app/worldHistory', () => ({
   tellHistory: (from: unknown) => {

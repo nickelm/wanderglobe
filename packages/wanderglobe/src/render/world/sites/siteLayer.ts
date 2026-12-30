@@ -5,7 +5,8 @@
  *
  * A site is laid when the eye comes within `range`, long before its stones are drawn (`stones`),
  * so that its ground is there before anybody stands on it. What is laid stays laid until another
- * world is opened; the same place gives the same site whatever came before it.
+ * world is opened; the same place gives the same site whatever came before it. The sites of a
+ * host's field (`setField`) are asked for near the eye and forgotten far from it; their earth stays.
  */
 import { BufferAttribute, Group } from 'three/webgpu';
 import type { Mesh, MeshBasicNodeMaterial } from 'three/webgpu';
@@ -17,7 +18,7 @@ import { Vec3d } from '../../../core/vec3d';
 import type { TileData } from '../../../world/gpu/tileSynth';
 import type { StructureItem } from '../../../world/obstacles';
 import { siteGround, siteTiles } from '../../../world/sites/site';
-import type { LaidSite, Site, SiteTown } from '../../../world/sites/site';
+import type { LaidSite, Site, SiteField, SiteTown } from '../../../world/sites/site';
 import { placeStone, stoneSolids } from '../../../world/sites/stones';
 import { kitModel, mergeParts } from '../infra/bridgeKit';
 import { kitMesh, kitStoneMaterial } from '../infra/bridgeLayer';
@@ -37,6 +38,10 @@ interface Held {
   /** The version of the edits its stones were set down on: other ground, other feet. */
   version: number;
   item: StructureItem | null;
+  /** The ground under its stones as they were set down (m). */
+  feet: readonly number[];
+  /** Of the host's field: forgotten once the eye is far. */
+  passing: boolean;
 }
 
 interface Job {
@@ -50,6 +55,10 @@ interface Job {
 const PRIORITY = 0.5;
 /** How often the nearest sites are looked for (frames). */
 const LOOK = 20;
+/** An eye that is this far from where it last looked round looks again at once (m). */
+const JUMP = 200;
+/** A field's sites are forgotten this many times farther off than they are asked for. */
+const FORGET = 1.6;
 
 export class SiteLayer {
   readonly group = new Group();
@@ -67,6 +76,9 @@ export class SiteLayer {
   onRefused: ((site: Site, why: string) => void) | null = null;
 
   private held: Held[] = [];
+  private field: SiteField | null = null;
+  /** Where the eye was when the layer last looked round. */
+  private readonly looked = new Vec3d();
   private towns: readonly SiteTown[] = [];
   private world: unknown = null;
   private job: Job | null = null;
@@ -99,19 +111,53 @@ export class SiteLayer {
 
   /** More of the host's sites, beside those there are. */
   addSites(sites: readonly Site[]): void {
-    for (const site of sites)
-      this.held.push({
-        site,
-        at: new Vec3d(...site.at).normalize(),
-        laid: null,
-        refused: null,
-        mesh: null,
-        origin: new Vec3d(),
-        version: -1,
-        item: null,
-      });
+    for (const site of sites) this.hold(site, false);
     this.stats.sites = this.held.length;
     this.near = [];
+  }
+
+  /** The host's sites without number on the world shown, beside those in its list; null for none. */
+  setField(field: SiteField | null): void {
+    this.world = this.terrain.currentWorld;
+    this.field = field;
+    this.passOn(new Vec3d(), 0);
+    this.near = [];
+  }
+
+  private hold(site: Site, passing: boolean): void {
+    this.held.push({
+      site,
+      at: new Vec3d(...site.at).normalize(),
+      laid: null,
+      refused: null,
+      mesh: null,
+      origin: new Vec3d(),
+      version: -1,
+      item: null,
+      feet: [],
+      passing,
+    });
+  }
+
+  /** Takes up the field's sites round a place, and forgets those farther off than `keep` m. */
+  private passOn(radial: Readonly<Vec3d>, keep: number): void {
+    const R = this.terrain.currentWorld?.radius ?? 0;
+    const gone = this.held.filter(
+      (h) => h.passing && h !== this.job?.held && h.at.distanceTo(radial) * R >= keep,
+    );
+    if (gone.length > 0) {
+      const items = new Set(gone.map((h) => h.item));
+      for (const h of gone) this.drop(h);
+      this.held = this.held.filter((h) => !gone.includes(h));
+      if (this.items.some((x) => items.has(x)))
+        this.items = this.items.filter((x) => !items.has(x));
+    }
+    if (this.field && keep > 0) {
+      const known = new Set(this.held.map((h) => h.site.key));
+      for (const site of this.field.near(radial, this.field.range))
+        if (!known.has(site.key)) this.hold(site, true);
+    }
+    this.stats.sites = this.held.length;
   }
 
   /**
@@ -151,15 +197,20 @@ export class SiteLayer {
     this.group.visible = false;
     this.stats.drawn = this.stats.triangles = 0;
     if (!this.enabled) this.leaveWanted();
-    if (!this.enabled || !world || world !== this.world || this.held.length === 0) return;
+    if (!this.enabled || !world || world !== this.world) return;
+    if (this.held.length === 0 && !this.field) return;
     const R = world.radius;
     const radial = eye.clone().normalize();
     const away = (h: Held): number =>
       (h.laid ? new Vec3d(...h.laid.dir) : h.at).distanceTo(radial) * R;
-    if (this.frame % LOOK === 1 || !this.near.length)
+    const jumped = this.looked.distanceTo(radial) * R > JUMP;
+    if (this.frame % LOOK === 1 || jumped || (!this.near.length && !this.field)) {
+      this.looked.set(radial.x, radial.y, radial.z);
+      if (this.field) this.passOn(radial, FORGET * this.field.range);
       this.near = this.held
         .filter((h) => away(h) < this.range + (h.laid ? 0 : h.site.reach))
         .sort((a, b) => away(a) - away(b));
+    }
     this.lay();
     if (heightAboveGround > this.maxAltitude || this.terrain.exaggerationUniform.value !== 1)
       return;
@@ -174,7 +225,9 @@ export class SiteLayer {
     const waiting = [...this.wanted.keys(), ...this.near].filter(open);
     this.stats.pending = waiting.length;
     if (!this.job && waiting.length > 0) {
-      const held = waiting[0]!;
+      const { after } = waiting[0]!.site;
+      const first = after && this.held.find((h) => open(h) && after.includes(h.site.key));
+      const held = first ?? waiting[0]!;
       this.job = { held, tiles: siteTiles(held.site, world.radius), data: new Map(), steps: null };
     }
     const { job } = this;
@@ -264,9 +317,10 @@ export class SiteLayer {
     let building = true;
     for (const h of this.held) {
       if (!h.laid || h.laid.stones.length === 0) continue;
-      const seen = away(h) < this.stones + h.laid.radius;
+      const far = h.site.seen ?? this.stones;
+      const seen = away(h) < far + h.laid.radius;
       if (!seen) {
-        if (h.mesh && away(h) > 1.2 * this.stones + h.laid.radius) this.drop(h);
+        if (h.mesh && away(h) > 1.2 * far + h.laid.radius) this.drop(h);
         if (h.mesh) h.mesh.visible = false;
         continue;
       }
@@ -288,16 +342,23 @@ export class SiteLayer {
     const { stones, dir } = h.laid!;
     const ground = this.groundUnder(h.laid!);
     if (!ground) return;
+    const feet = stones.map((s) => ground(new Vec3d(...s.dir)));
+    // Another site's earth moved other ground than this.
+    if (h.mesh && feet.every((y, i) => Math.abs(y - h.feet[i]!) < 0.01)) {
+      h.version = version;
+      return;
+    }
+    h.feet = feet;
     this.drop(h);
-    h.origin = new Vec3d(...dir).scale(R + ground(new Vec3d(...stones[0]!.dir)));
-    const parts = stones.map((s) => placeStone(s, ground(new Vec3d(...s.dir)), R));
+    h.origin = new Vec3d(...dir).scale(R + feet[0]!);
+    const parts = stones.map((s, i) => placeStone(s, feet[i]!, R));
     const merged = mergeParts(parts, h.origin);
     const age = ageStones(
       merged,
       h.laid!.look,
       parts.map(({ model }, i) => ({
         corners: 3 * kitModel(model).triangles,
-        ground: R + ground(new Vec3d(...stones[i]!.dir)),
+        ground: R + feet[i]!,
       })),
     );
     h.mesh = kitMesh(merged, this.material);
@@ -319,6 +380,7 @@ export class SiteLayer {
   clear(): void {
     this.dropStones();
     this.held = [];
+    this.field = null;
     this.near = [];
     this.items = [];
     this.job = null;

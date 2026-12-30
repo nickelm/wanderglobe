@@ -52,6 +52,8 @@ export const GROUND_PROFILE: EngineProfile = publishProfile({
     // One main-thread budget for every layer's builds (D-094).
     buildBudgetMs: 8,
     terrainShare: 1,
+    // At most 1 ms a frame on the G14 (D-1467).
+    occlusionRange: 150,
     prefetch: { bubble: 20_000, bubbleLevel: 6, aheadSeconds: 3 },
     governor: ['volumetrics', 'particles'],
   },

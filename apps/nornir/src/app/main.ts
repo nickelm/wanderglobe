@@ -192,6 +192,7 @@ import { PlacesPanel } from './placesPanel';
 import type { PlaceFilter } from './placesPanel';
 import { tellHistory } from './worldHistory';
 import { roadHost } from '../history/writer/oldRoads';
+import { remainsOn } from '../history/writer/remains';
 import { sitesOf } from '../history/writer/sites';
 import { MARK_STORE, WorldMarks } from './worldMarks';
 import { historyKey } from '../history/version';
@@ -1767,10 +1768,15 @@ async function main(): Promise<void> {
       if (history)
         void marks
           .of(w, () => shown?.key !== w.key)
-          .then(({ marks: found, roads }) => {
+          .then(({ marks: found, roads, land }) => {
             if (shown?.key !== w.key) return;
             const told = String(params.seed);
-            globe.sites.setSites(sitesOf(found, told, params.radius));
+            const sites = sitesOf(found, told, params.radius);
+            globe.sites.setSites(sites);
+            // The farms and shrines of the past, only near the player (WP-3.12).
+            globe.sites.setField(
+              remainsOn(land, told, params.radius, sites, (key) => globe.sites.answer(key)),
+            );
             // The roads nobody keeps up, from ruin to ruin and to the towns of today (WP-3.8b).
             return engine.setOldWays(
               w,

@@ -146,7 +146,7 @@ describe('the benchmark layer switch', () => {
       portalCulling: true,
       clouds: { enabled: u() },
       postEnabled: true,
-      pipeline: { volumetricsEnabled: true },
+      pipeline: { volumetricsEnabled: true, occlusion: { range: 150 } },
       lighting: { painted: u() },
       objectShadows: {
         enabled: true,
@@ -190,6 +190,8 @@ describe('the benchmark layer switch', () => {
     expect(s.terrain.paint.strength.value).toBe(0);
     // WP-2.51's painted light.
     expect(s.lighting.painted.value).toBe(0);
+    // WP-2.258's occlusion near the eye.
+    expect(s.pipeline.occlusion.range).toBe(0);
     // WP-2.78's objects' shadow map, and each kind of caster.
     expect(s.objectShadows.enabled).toBe(false);
     expect(Object.values(s.objectShadows.casters)).toEqual([false, false, false, false]);
