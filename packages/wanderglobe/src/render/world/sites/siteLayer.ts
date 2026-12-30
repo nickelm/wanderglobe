@@ -352,7 +352,7 @@ export class SiteLayer {
     this.drop(h);
     h.origin = new Vec3d(...dir).scale(R + feet[0]!);
     const parts = stones.map((s, i) => placeStone(s, feet[i]!, R));
-    const merged = mergeParts(parts, h.origin);
+    const merged = mergeParts(parts, h.origin, true);
     const age = ageStones(
       merged,
       h.laid!.look,

@@ -388,6 +388,20 @@ const SIZE: Partial<Record<FloorKind, readonly [number, number]>> = {
   'cover-mushrooms-red': [0.8, 1.7],
 };
 
+/** How a thing lies: what it rises per meter along its x and its z, and its middle's height (m). */
+interface Lie {
+  lean: number;
+  across: number;
+  h: number;
+}
+
+/** What lies flat on the ground and leans with it both ways, and how far it reaches at scale 1 (m). */
+const FLAT: Partial<Record<FloorKind, number>> = {
+  'floor-branch': 1,
+  'floor-moss': 0.7,
+  'floor-cones': 0.4,
+};
+
 /**
  * Places the forest floor of chunk `part` of the level-9 tile `at.tile` into `put`, a little at a
  * time (it yields after each piece and row of cells); returns the chunk's frame, as
@@ -659,10 +673,25 @@ export function* floorPlanter(
     }
     return true;
   };
+  /** How what is flat rests on the ground at (x, z), turned by `turn`: its lean both ways, its height. */
+  const rests = (x: number, z: number, turn: number, far: number): Lie => {
+    const ct = exact.cos(turn) * far;
+    const st = exact.sin(turn) * far;
+    const on = (u: number, v: number) =>
+      at.facet(spot(x + ct * u - st * v, z + st * u + ct * v, q));
+    const [w, e, n, s] = [on(-1, 0), on(1, 0), on(0, -1), on(0, 1)];
+    return {
+      lean: (e - w) / (2 * far),
+      across: (s - n) / (2 * far),
+      h: on(0, 0) / 2 + (w + e + n + s) / 8,
+    };
+  };
   /** How a thing of half length `long` lies at (x, z): its lean along its x, and its middle's height. */
-  const lies = (w: Want): { lean: number; h: number } | null => {
+  const lies = (w: Want): Lie | null => {
+    const flat = (FLAT[w.kind] ?? 0) * w.scale;
+    if (flat > 0) return rests(w.x, w.z, w.turn, flat);
     const h0 = at.facet(spot(w.x, w.z, q));
-    if (!w.long) return { lean: 0, h: h0 };
+    if (!w.long) return { lean: 0, across: 0, h: h0 };
     const ct = exact.cos(w.turn);
     const st = exact.sin(w.turn);
     const on = (u: number) => at.facet(spot(w.x + ct * u * w.long!, w.z + st * u * w.long!, q));
@@ -679,7 +708,7 @@ export function* floorPlanter(
       down = Math.min(down, over);
     }
     if (up > 1.1 || down < -0.9) return null;
-    return { lean, h: (a + b) / 2 + 0.55 * up + 0.35 * down };
+    return { lean, across: 0, h: (a + b) / 2 + 0.55 * up + 0.35 * down };
   };
 
   const edge = PIECE.edge / sampleM;
@@ -785,15 +814,13 @@ export function* floorPlanter(
           const lie = lies(main);
           if (!lie) continue;
           // All of it before any of it is put: a ring wants its stumps and a field its boulders.
-          const set: { w: Want; h: number; lean: number }[] = [
-            { w: main, h: lie.h + (main.lift ?? 0), lean: lie.lean },
-          ];
+          const set: (Lie & { w: Want })[] = [{ ...lie, w: main, h: lie.h + (main.lift ?? 0) }];
           let solids = 1;
           let asked = 0;
           for (const w of things.slice(1)) {
             if (++asked % 6 === 0) yield;
             if (w.on) {
-              set.push({ w, h: lie.h + lie.lean * w.x + w.lift!, lean: 0 });
+              set.push({ w, h: lie.h + lie.lean * w.x + w.lift!, lean: 0, across: 0 });
               continue;
             }
             const solid = feetOf(w.kind).length > 0;
@@ -808,11 +835,11 @@ export function* floorPlanter(
             const l = lies(w);
             if (!l) continue;
             if (solid) solids++;
-            set.push({ w, h: l.h + (w.lift ?? 0), lean: l.lean });
+            set.push({ ...l, w, h: l.h + (w.lift ?? 0) });
           }
           if (solids < (LEAST[kind] ?? 1)) continue;
           (cell.d as Vec3d).copy(c);
-          for (const { w, h: height, lean } of set) {
+          for (const { w, h: height, lean, across } of set) {
             // The host reads the water under the point its ground was last asked for.
             at.facet(spot(w.x, w.z, p));
             put(
@@ -824,7 +851,7 @@ export function* floorPlanter(
                 angle: angle - w.turn,
                 shade: 0.9 + 0.2 * r(),
                 height: 0,
-                ...(lean ? { lean: [lean, 0] as const } : {}),
+                ...(lean || across ? { lean: [lean, across] as const } : {}),
               },
               p,
               height,
@@ -886,7 +913,9 @@ export function* floorPlanter(
           const shade = 0.88 + 0.24 * r();
           dirAt(iu, iv, p);
           let lean = 0;
+          let across = 0;
           let hp = at.facet(p);
+          const flat = (FLAT[kind] ?? 0) * scale;
           if (feetOf(kind).length > 0) {
             if (middles.some((m) => exact.hypot(m.U - iu, m.V - iv) * metric < PIECE.room))
               continue;
@@ -915,6 +944,12 @@ export function* floorPlanter(
             }
             if (beside.some((o) => o.p.distanceTo(p) < o.r)) continue;
             if (nearClear || nearWater ? !open(p, hp, 0.3) : hp <= 0.3) continue;
+            if (flat > 0) {
+              frameAt(iu, iv);
+              turned(angle);
+              ({ lean, across, h: hp } = rests(0, 0, 0, flat));
+              at.facet(p);
+            }
           }
           put(
             {
@@ -925,7 +960,7 @@ export function* floorPlanter(
               angle,
               shade,
               height: 0,
-              ...(lean ? { lean: [lean, 0] } : {}),
+              ...(lean || across ? { lean: [lean, across] } : {}),
             },
             p,
             hp,

@@ -376,6 +376,48 @@ describe('the forest floor on the ground', () => {
     }
   });
 
+  it('lays branches, moss and cones along the ground, on every side of a slope', () => {
+    const ground = coverGround(t, wood, opts);
+    const AXIS = new Vec3d(0.0001, 1, 0.0002);
+    let steep = 0;
+    let level = 0;
+    let laid = 0;
+    let lying = 0;
+    for (const it of all.items) {
+      if (!['floor-branch', 'floor-moss', 'floor-cones'].includes(it.kind)) continue;
+      lying++;
+      if (Math.hypot(...it.lean) > 0.2) steep++;
+      // The model's frame at its place, as it is drawn.
+      const t0 = it.p.clone().cross(AXIS).normalize();
+      const t1 = it.p.clone().cross(t0);
+      const [ca, sa] = [Math.cos(it.angle), Math.sin(it.angle)];
+      const ax = t0.clone().scale(ca).addScaled(t1, sa);
+      const az = t0.clone().scale(sa).addScaled(t1, -ca);
+      const far = 0.6 * it.scale;
+      for (const [x, z] of [
+        [far, 0],
+        [-far, 0],
+        [0, far],
+        [0, -far],
+      ] as const) // prettier-ignore
+      {
+        const q = it.p
+          .clone()
+          .addScaled(ax, x / R)
+          .addScaled(az, z / R)
+          .normalize();
+        const h = ground.facet(q);
+        laid += Math.abs(it.h + it.lean[0] * x + it.lean[1] * z - h);
+        level += Math.abs(it.h - h);
+      }
+    }
+    expect(lying).toBeGreaterThan(500);
+    expect(steep).toBeGreaterThan(100);
+    // Within a finger's breadth on average, where they stood off a hand's when they lay level.
+    expect(laid / lying / 4).toBeLessThan(0.02);
+    expect(level).toBeGreaterThan(5 * laid);
+  });
+
   /** The records of the floor round the tile's middle, from the rules run headless. */
   function records(reach = 350): Solid[] {
     const field = new ObstacleField({ radius: R, sources: [headless()], reach: reach + 20 });

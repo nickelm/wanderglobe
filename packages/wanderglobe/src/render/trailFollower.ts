@@ -55,6 +55,8 @@ const REST = 60_000;
 /** The longest the cover waits for the ground round the player to stand still (ms). */
 const GROUND_PATIENCE = 45_000;
 const GROUND_LINE = 'Laying the ground…';
+/** The cover's line while the fine ground's kernel compiles: the wait has no limit, since it ends. */
+const COMPILING_LINE = 'Preparing the ground for this machine…';
 /** Frames the cover stays after a takeover, while its uploads and the first tiles are done. */
 const SETTLE = 3;
 
@@ -75,6 +77,8 @@ export interface TrailView {
   hurry?: boolean;
   /** Whether ground round the eye is missing. */
   readonly groundMissing?: boolean;
+  /** Whether the fine ground cannot be drawn yet: its kernel compiles. */
+  readonly groundCompiling?: boolean;
 }
 export interface TrailMap {
   /** Called on every frame of the map itself, not of the inset. */
@@ -117,6 +121,8 @@ interface Arrival {
   since: number;
   /** Frames since the takeover; −1 before it. */
   frames: number;
+  /** The cover says that the ground's kernel compiles: since when (ms), and the second it shows. */
+  compiling?: { from: number; shown: number };
 }
 
 export class TrailFollower {
@@ -379,6 +385,23 @@ export class TrailFollower {
     const a = this.arrival!;
     if (a.frames >= 0) {
       if (++a.frames <= SETTLE) return;
+      if (a.cut && a.covered && this.view.groundCompiling && !this.grounded(at)) {
+        // No fine tile can be drawn before the kernel is there: the patience starts after it.
+        // A compilation tells nothing of how far it is: the time it has taken says it goes on.
+        a.compiling ??= { from: this.now(), shown: -1 };
+        const s = Math.floor((this.now() - a.compiling.from) / 1000);
+        if (s !== a.compiling.shown) {
+          a.compiling.shown = s;
+          const clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+          this.o.cover?.(s < 3 ? COMPILING_LINE : `${COMPILING_LINE} ${clock}`);
+        }
+        a.since = this.now();
+        return;
+      }
+      if (a.compiling) {
+        a.compiling = undefined;
+        this.o.cover?.(GROUND_LINE);
+      }
       const late = this.now() - a.since > GROUND_PATIENCE;
       if (a.cut && !this.grounded(at)) {
         if (!late) return;
