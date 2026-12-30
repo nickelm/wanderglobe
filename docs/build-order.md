@@ -3711,6 +3711,8 @@ Niklas, 2026-12-29: on entering a zone, town, ruin, dungeon or other named area,
 
 ### WP-2.245 Fields that roll
 
+**Later, and smaller first** (D-1449, 2026-12-30). After the forest floor and the trees. The first step keeps more of the fine relief round settlements, by `FINE_RELIEF.field` (0.06 today) and the margin of `FINE_RELIEF.town`; the swells below follow only if that falls short. Measured on seed 1983, 24 villages of 150 to 1,500 people, 92 windows of 192 m each in the fields and 2.5 km off: the roughness under 50 m has a median of 0.09 m in the fields and 0.28 m on open land. With half of the relief kept the fields have 0.17 m, with all of it 0.25 m. Over 192 m the ground rises and falls by 7.4 m in the fields and 9.3 m outside. To settle: whether walls, terraces, tracks and the built-up edge still sit on such ground, and whether `GENERATOR_VERSION` or the contract's heights move.
+
 Niklas at Othlay, 2026-12-29: "I wish there was a little more height variation at low-level. I know I have said this before, but it's so flat. For example, the field outside Othlay could be rolling, at least a little."
 
 **Today.** Two finished packages leave the fields flat on purpose. The lowlands' hills of 1 to 6 km (WP-2.41, P-032) fade out round every settlement, over 350 m and 0.6 times its built-up radius (`settlementFold`), and near rivers, lakes and coasts. The fine relief of 6 to 50 m (WP-2.145) keeps 6% of its gentle kinds within 1,500 m of a village and 700 m of a hamlet (`FINE_RELIEF.field`). Between the two bands, from 50 m to 1 km, nothing is meant for fields.
