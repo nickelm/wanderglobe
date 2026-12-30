@@ -362,6 +362,12 @@ export function pierHalf(b: TownBridge, k: number): number {
   return Math.min(BRIDGE.pier, 0.2 * near);
 }
 
+/** Whether an earthen pier has a buttress on each side: not where the wall's end post stands by it. */
+export function buttressed(b: TownBridge, k: number): boolean {
+  const at = b.bents[k]!.at;
+  return Math.min(at - b.rails[0], b.rails[1] - at) >= 1.8;
+}
+
 /** The arches of an earthen bridge, as high as its deck lets them be, half round at the most. */
 export function openings(b: TownBridge): Opening[] {
   const out: Opening[] = [];
@@ -445,7 +451,7 @@ export function bridgeSolids(b: TownBridge): PileSolid[] {
         y: b.y0 + dy * row.at + dx * v,
         angle,
         halfLength: earth ? pierHalf(b, k) : 0,
-        halfWidth: earth ? b.halfWidth + BRIDGE.out : 0,
+        halfWidth: earth ? b.halfWidth + (buttressed(b, k) ? BRIDGE.out : 0) : 0,
         radius: earth ? 0 : r,
         base: row.foot,
         top,

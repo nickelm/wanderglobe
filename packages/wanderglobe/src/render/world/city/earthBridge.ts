@@ -19,6 +19,7 @@ import {
   lineOf,
   openings,
   pierHalf,
+  buttressed,
 } from '../../../world/settlements/grown/bridges';
 import type { Opening, TownBridge } from '../../../world/settlements/grown/bridges';
 import { RUN, WEAR } from '../../../world/settlements/grown/weathering';
@@ -333,7 +334,7 @@ export function* earthBridge(b: TownBridge, level: PileLevel): Generator<BridgeS
 
       // Buttresses against the piers.
       for (const [k, row] of b.bents.entries()) {
-        if (!mine(row.at)) continue;
+        if (!mine(row.at) || !buttressed(b, k)) continue;
         const foot = row.foot - z0;
         const crown = deck(row.at) + wall(row.at) + LOOK.over;
         const tall = crown - foot;
