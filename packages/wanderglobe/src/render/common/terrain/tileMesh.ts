@@ -906,8 +906,8 @@ const OPEN_GROUND: Partial<Record<number, Rgb>> = {
   [Biome.Taiga]: hexRgb(0x6b7c40),
   [Biome.TropicalSeasonalForest]: hexRgb(0x8a9a55),
   [Biome.TropicalRainforest]: hexRgb(0x6e8b3d),
-  [Biome.CloudForest]: hexRgb(0x5ba37a),
-  [Biome.Mangrove]: hexRgb(0x3e7f55),
+  [Biome.CloudForest]: hexRgb(0x66904a),
+  [Biome.Mangrove]: hexRgb(0x54783f),
 };
 
 /** Ground covers only tiles produce: sand from Part I's palette, marsh olive, gravel gray. */

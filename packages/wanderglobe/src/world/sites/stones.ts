@@ -1,10 +1,11 @@
 /**
  * A site's stones as placed parts of the building kit (P-079): one model each, turned, leaned and
- * stretched to its size. A body is stopped by the whole block the model stands in.
+ * stretched to its size. A body, a ray and a sight line meet a wall's and a gable's courses as they
+ * are drawn, of the rest the whole block the model stands in.
  */
 import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
-import { partSolid } from '../obstacles/solids';
+import { partSolid, partSolids } from '../obstacles/solids';
 import type { PutSolid } from '../obstacles/solids';
 import type { Placement } from '../structures/bridges';
 import type { SiteStone } from './site';
@@ -23,6 +24,9 @@ const modelOf = (s: SiteStone): string =>
     : s.shape === 'standing' || s.shape === 'boulder'
       ? `site-stone-${s.shape}`
       : `site-${s.shape}`;
+
+/** Shapes that step down along their length: what stops a body is as high as it looks there. */
+const STEPPED: readonly SiteStone['shape'][] = ['wall', 'gable'];
 
 /** How thick a tower's walls are, as a share of its sides. */
 const TOWER_WALL = 0.25;
@@ -76,7 +80,9 @@ export function stoneSolids(
 ): void {
   for (const s of stones) {
     const part = placeStone(s, ground(new Vec3d(...s.dir)), R);
-    for (const block of blocksOf(s, part))
-      partSolid({ ...block, model: SITE_BLOCK }, s.what, R, put);
+    if (STEPPED.includes(s.shape)) partSolids(part, s.what, R, put);
+    else
+      for (const block of blocksOf(s, part))
+        partSolid({ ...block, model: SITE_BLOCK }, s.what, R, put);
   }
 }

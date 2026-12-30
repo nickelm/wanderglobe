@@ -9053,3 +9053,9 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-1452 · 2026-12-30 · holds · The other trees are grown at once, and the G14 decides when they are the default
 
 **Question** (WP-2.248a, its open question 3; D-1450 asked for the oak's cost on the G14 before a second kind is made). In what order do the other trees come? **Recommendation.** The oak's other three ages, then birch, then fir and pine. **Decided** 2026-12-30 (Niklas: "The oaks look great. Please proceed with the other trees. … I agree with your recommendations. Please proceed and merge to main."). In that order, without waiting for the measurement. Until the G14 has shown at most 1 ms more in a dense forest, the grown trees stand behind a switch, `?trees=grown`.
+
+### D-1427 · 2026-12-30 · holds · The game starts with the world's own weather
+
+**Question.** The game opened with one fixed kind of weather, `fair`, whatever the climate and the season, though the weather model runs all the while and can be chosen as `live`. Which should a new game have? **Recommendation.** `live`: the pillar of a living world asks for weather that changes, and the choice of a fixed kind stays on the start screen, in the debug panel and in `?weather=`.
+
+**Decided** 2026-12-30 (Niklas: "Live weather by default"). Holds as recommended. A saved game keeps the weather it was saved with, and the benchmark in the browser keeps `fair`, so that its runs compare.

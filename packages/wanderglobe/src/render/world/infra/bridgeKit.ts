@@ -49,8 +49,19 @@ export function assembleBridge(line: BridgeLine, R: number): BridgeGeometry {
   return mergeParts(placeBridge(line, R), line.points[0]!.clone().scale(R));
 }
 
-/** Merges placed parts into one geometry about `origin`. */
-export function mergeParts(parts: readonly Placement[], origin: Vec3d): BridgeGeometry {
+/** A face this near to level (its normal along the up) takes the courses of its part's own top. */
+const OWN_TOP = 0.8;
+
+/**
+ * Merges placed parts into one geometry about `origin`. The paint on level faces runs along the
+ * origin's east and north, so that a deck of many parts has one pattern; with `own` it runs along
+ * each part's length from its near edge, as the courses of a wall's top do.
+ */
+export function mergeParts(
+  parts: readonly Placement[],
+  origin: Vec3d,
+  own = false,
+): BridgeGeometry {
   let tris = 0;
   for (const p of parts) tris += kitModel(p.model).triangles;
   const position = new Float32Array(tris * 9);
@@ -81,6 +92,8 @@ export function mergeParts(parts: readonly Placement[], origin: Vec3d): BridgeGe
     const ox = p.at.x - origin.x;
     const oy = p.at.y - origin.y;
     const oz = p.at.z - origin.z;
+    const along = X.clone().addScaled(up, -X.dot(up)).normalize();
+    const across = along.clone().cross(up);
     for (let k = 0; k < m.triangles * 3; k++, v++) {
       const x = m.position[k * 3]!;
       const y = m.position[k * 3 + 1]!;
@@ -133,6 +146,15 @@ export function mergeParts(parts: readonly Placement[], origin: Vec3d): BridgeGe
           uv,
           0,
         );
+        // The part's own top: from its middle along it, from its near edge across it.
+        const [fx, fy, fz] = normal.subarray(o, o + 3);
+        if (own && Math.abs(fx! * up.x + fy! * up.y + fz! * up.z) > OWN_TOP)
+          for (let c = 0; c < 3; c++) {
+            const [ax, ay, az] = position.subarray(o + c * 3, o + c * 3 + 3);
+            const [dx, dy, dz] = [ax! - ox, ay! - oy, az! - oz];
+            uv[c * 2] = dx * along.x + dy * along.y + dz * along.z;
+            uv[c * 2 + 1] = dx * across.x + dy * across.y + dz * across.z;
+          }
         for (let c = 0; c < 3; c++) {
           paint[o + c * 3] = uv[c * 2]!;
           paint[o + c * 3 + 1] = uv[c * 2 + 1]!;

@@ -174,6 +174,44 @@ describe('the trails as the player goes about', () => {
     expect(covers).toHaveLength(4);
   });
 
+  it('wait without a limit while the fine ground compiles, then as long as for any ground', () => {
+    let now = 0;
+    const view = { stands: false, compiling: true };
+    const covers: (string | null)[] = [];
+    const s = stage(2, [], { now: () => now, cover: (line) => covers.push(line) });
+    Object.assign(s.view, { cameraMode: 'chase', standsAt: () => view.stands });
+    Object.defineProperty(s.view, 'groundCompiling', { get: () => view.compiling });
+    s.stand(0);
+    // Ten minutes of compiling: far over the ground's patience, and the cover stays.
+    for (let i = 0; i < 60; i++) {
+      now += 10_000;
+      s.stand(0);
+    }
+    expect(covers.slice(0, 2)).toEqual([
+      'Laying the ground…',
+      'Preparing the ground for this machine…',
+    ]);
+    // The time it has taken, since a compilation tells nothing else.
+    expect(covers.at(-1)).toMatch(/^Preparing the ground for this machine… 9:\d\d$/);
+    expect(s.view.hurry).toBe(true);
+    // Compiled: the ground has its usual time from then on.
+    view.compiling = false;
+    now += 40_000;
+    s.stand(0);
+    expect(covers.at(-1)).toBe('Laying the ground…');
+    view.stands = true;
+    s.stand(0);
+    expect(covers.at(-1)).toBeNull();
+    expect(s.view.hurry).toBe(false);
+    // A free camera waits for no kernel: nobody stands on that ground.
+    view.compiling = true;
+    view.stands = false;
+    Object.assign(s.view, { cameraMode: 'free' });
+    const before = covers.length;
+    for (let i = 0; i < 8; i++) s.stand(20_000);
+    expect(covers.slice(before).some((c) => c?.startsWith('Preparing'))).toBe(false);
+  });
+
   it('let the ground go first in a flight, and are asked for again where it has got to', async () => {
     let now = 0;
     const asked: number[] = [];
