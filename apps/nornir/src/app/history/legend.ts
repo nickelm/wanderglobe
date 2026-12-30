@@ -1,5 +1,6 @@
 /** The map's key: what its colors mean, and its marks, each with a switch. */
 import { splitRef } from '../../history/chronicle/prose';
+import { BASES, kindsOf, raceName } from '../../history/record/kinds';
 import type { EntityRef } from '../../history/record/types';
 import { CAVE_KINDS } from '../../history/snapshot/format';
 import { about, cap, count, h } from './dom';
@@ -21,11 +22,14 @@ import {
   css,
   factionFill,
   peopleRamp,
+  raceFills,
   schoolColor,
   themeOf,
   tribeFill,
 } from './palette';
 import type { Ramp, Theme } from './palette';
+
+const BASE_WORDS = { norse: 'Norse', celtic: 'Celtic', english: 'English' } as const;
 
 export interface LegendHooks {
   toggle(mark: MarkKind, on: boolean): void;
@@ -242,6 +246,31 @@ export class Legend {
       );
       return;
     }
+    if (layer === 'races') {
+      const key = `${layer}/${dark}`;
+      if (this.last === key) return;
+      this.last = key;
+      const fill = raceFills(dark);
+      this.colors.replaceChildren(
+        h('p', { class: 'soft' }, 'The race most people of a district are of, by its homeland'),
+        ...[...BASES, null].flatMap((base) => [
+          h('p', {}, base ? BASE_WORDS[base] : 'Neutral lands'),
+          h(
+            'ul',
+            {},
+            kindsOf(base).map((race) =>
+              h(
+                'li',
+                {},
+                h('span', { class: 'swatch', style: `background:${css(fill(race, base))}` }),
+                cap(raceName(race, base)),
+              ),
+            ),
+          ),
+        ]),
+      );
+      return;
+    }
     const s = model.at(year);
     const kind = layer === 'cultures' ? 'culture' : layer === 'faiths' ? 'faith' : 'faction';
     const of = layer === 'cultures' ? s.culture : layer === 'faiths' ? s.faith : model.factionOf;
@@ -342,6 +371,10 @@ export class Legend {
         lines.push(cap(model.name(`region/${region}`, year)));
       const o = s.owner[region];
       if (kind !== 'realm' && o >= 0) lines.push(model.name(`realm/${o}`, year));
+      if (this.layer === 'races' && s.culture[region] >= 0) {
+        const c = record.cultures[s.culture[region]];
+        lines.push(`mostly ${raceName(c.people, c.base)}`);
+      }
       const density = s.people[region] / model.snapshot.regions.area[region];
       lines.push(
         this.layer === 'corruption'

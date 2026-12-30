@@ -36,6 +36,20 @@ class Past {
     });
     for (const log of [owner, culture, faith])
       log.region.forEach((r, i) => this.moved.add(`${log.event[i]} ${r}`));
+    // A clan beneath the fields of others that takes up a realm's speech changes its name in every
+    // district it has, by one event that says who they were and who they are (P-075).
+    const { below } = record.regions;
+    const was = new Map<number, number>();
+    below.culture.region.forEach((r, i) => {
+      const [old, now] = [was.get(r) ?? -1, below.culture.value[i]];
+      const { effects } = record.events[below.culture.event[i]];
+      if (
+        effects.some((x) => x.what === 'lost' && x.ref === `culture/${old}`) &&
+        effects.some((x) => x.what !== 'lost' && x.ref === `culture/${now}`)
+      )
+        this.moved.add(`${below.culture.event[i]} ${r}`);
+      was.set(r, now);
+    });
     for (const t of record.tenancies)
       for (const x of t.regions) {
         this.moved.add(`${t.event} ${x.region}`);

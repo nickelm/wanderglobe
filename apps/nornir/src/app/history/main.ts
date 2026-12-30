@@ -25,6 +25,7 @@ import { TimelineView } from './timelineView';
 
 const LAYER_NAMES: Record<Layer, string> = {
   realms: 'Realms',
+  races: 'Races',
   cultures: 'Peoples',
   faiths: 'Faiths',
   people: 'Population',
@@ -35,6 +36,7 @@ const LAYER_NAMES: Record<Layer, string> = {
 };
 const LAYER_HINTS: Record<Layer, string> = {
   realms: 'Who rules',
+  races: 'Which race most of a district are of',
   cultures: 'Who lives there',
   faiths: 'What they believe',
   people: 'How many live there',
@@ -393,6 +395,7 @@ function open(model: Model, params: URLSearchParams): void {
     switch (layer) {
       case 'realms':
         return of('realm', s.owner[region]);
+      case 'races':
       case 'cultures':
         return s.people[region] >= 1 ? of('culture', s.culture[region]) : null;
       case 'faiths':

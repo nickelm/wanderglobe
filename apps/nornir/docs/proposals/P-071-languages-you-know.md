@@ -1,6 +1,6 @@
 # P-071: Languages you know
 
-Status: open
+Status: prioritized
 Date: 2026-12-28
 Origin: Niklas, 2026-12-28
 Phase: 5 (speech, recruiting); the switch on the map with P-053.7
@@ -59,4 +59,4 @@ Combat calls, quests on offer and anything the player needs in order to stay ali
 
 ## Decision
 
-Waits for Niklas, on three questions: whether the hero or the player knows a language; whether learning goes in three steps; and what beings are called.
+Niklas, 2026-12-29: "language goes to the hero and your three levels of language proficiency sounds good" (D-1420). One question is left: what the kinds of beings are called in English. The recommendation above stands, one name for each kind.

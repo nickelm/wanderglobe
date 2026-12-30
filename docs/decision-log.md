@@ -8705,7 +8705,7 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decision** (WP-3.10, signed off by Niklas 2026-12-29). Supersedes D-1128: the three realms are hostile to each other in every world, and neutral lands fight for nobody. **Rationale.** Two realms allied against the third would be a different game from the one D-1339 describes.
 
-### D-1414 · 2026-12-29 · holds, until WP-3.11 · Four in five of a realm's people are its own
+### D-1414 · 2026-12-29 · superseded by D-1418 · Four in five of a realm's people are its own
 
 **Decision** (WP-3.10). Beside P-073's conditions the check asks that 80% of a realm's people belong to the peoples of its base. 19 of 20 worlds meet it; in world 8 the Celtic realm has 78%. The condition goes with WP-3.11, where the races spread through the realms.
 
@@ -8726,3 +8726,51 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (WP-2.175). The build's checks took 8.8 s at every opening. **Recommendation.** A stored world that has passed them under the same version of the checks skips them; they run on each new world and whenever the checks change.
 
 **Decided** 2026-12-29 (Niklas: "Yes, accept all three."). Holds as recommended.
+
+**Superseded** 2026-12-29 by D-1418: the measure now counts speech, and races have one of their own.
+
+### D-1415 · 2026-12-29 · holds · The races of the three realms
+
+**Decision** (Niklas, 2026-12-29; P-075). Norse: människor, trolls, kobolds, dvärgar, frostalver. Celtic: humans, firbolgs, elves, lurikeen. English: britons, highlanders, avalonians, inconnu. Dvärgar are native to the north alone. Kobolds take the place of vättar, which amends D-916 for the history. Where a question about a race is open, OpenDAoC is the reference. The foes of the proving ground and the character creator keep the older peoples until the game track takes this up.
+
+**Amended** 2026-12-29 by D-1422: människor, humans and britons are one race.
+
+### D-1416 · 2026-12-29 · holds · Races keep the original game's names, without Saracens
+
+**Decision** (Niklas, 2026-12-29). "We may as well go with the original names." It makes an exception to D-1378 for races. On Saracens Niklas left the choice open. They are left out, since the word named Arabs and Muslims in medieval Europe, and the project uses no real peoples of that kind; Niklas can bring them back.
+
+### D-1417 · 2026-12-29 · holds · A race begins at home and history spreads it
+
+**Decision** (Niklas, 2026-12-29; P-075, option C). A realm is an allegiance, and any race that lives in it belongs to it. A clan of 150 people or more that has lived for 240 years in another realm's country, and not under a state of its own base, takes up its neighbors' speech and keeps its race. Conquest no longer turns one race into another. In the last two thirds of a history, kobolds, lurikeen, inconnu and dvärgar also go by ship to a realm where fewer than five districts have any of them.
+
+### D-1418 · 2026-12-29 · holds · Native races stay the majority
+
+**Decision** (WP-3.11). The check asks that at least half of each realm's people are of its native races, and that it has a guest race with at least 1% of them. D-1414's measure stays with a new meaning: four in five of a realm's people speak a language of its base, whatever their race.
+
+### D-1419 · 2026-12-29 · holds · Peoples beyond a wide water join a realm short of people
+
+**Decision** (WP-3.11). Where a wide water parts a realm's own peoples and the realm has less than its share of the world, the nearest of those beyond join it, as many as leave four fifths of it in one piece. World 5 needed this: its English realm had 18% of the people, with 9% more across the sea.
+
+### D-1420 · 2026-12-29 · holds · The hero knows a language, in three steps
+
+**Decision** (Niklas, 2026-12-29; P-071). A language belongs to the hero who learned it, so taking over another hero changes what the player can read. Knowledge has three steps: none, some and fluent. What the kinds of beings are called in English is still open.
+
+### D-1421 · 2026-12-29 · holds · Any race of a realm may take any of its classes
+
+**Decision** (Niklas, 2026-12-29). "I meant class/race combos. Same classes for the entire realm, no cross-realm classes." Eight classes belong to each realm (D-1375), and every race that lives there may take all of them. A dvärg whose clan joined the Celtic realm chooses among the Celtic classes, not the Norse. Races still differ in their attributes, so some combinations suit a class better. The original ties each class to a few races; we do not.
+
+### D-1422 · 2026-12-29 · holds · Humans are one race with a name in each realm
+
+**Decision** (Niklas, 2026-12-29). "Can't we just have humans and call them differently depending on the realm?" They are människor in the Norse realm, celts in the Celtic, britons in the English and humans in neutral lands. The name follows the realm a clan belongs to: människor who settle in the Celtic country for 240 years (D-1417) become celts. Humans are native to all three realms and count as guests in none. This leaves eleven races, and amends D-1415.
+
+### D-1423 · 2026-12-29 · holds · Rulers teach their speech within their own realm's peoples only
+
+**Decision** (WP-3.11). Subjects take up the speech of a ruler of their own race. With one race of humans, a Celtic state could have made britons celts by ruling them. The rule now asks for the same realm of origin as well, so that living in a country, and not conquest, moves a clan from one realm to another. The humans of neutral lands belong to no realm, and any human ruler may teach them.
+
+### D-1424 · 2026-12-29 · holds · A realm short of people grows round its main part
+
+**Decision** (WP-3.11). A realm with less than its share of the world takes in neighbors. It now takes those of its main part before those of its lands beyond the water, who left three of 30 worlds with a realm in two halves.
+
+### D-1457 · 2026-12-29 · holds · A starting village has at most 300 people
+
+**Decision** (Niklas, 2026-12-29). After walking through Puradach, with 931 people, he found it "nice for a big town. Probably want a smaller village as a starter village though." The candidates now have 80 to 300 people; the limit was 1,500. Only the choice of villages changes, and nothing else in the history. He also asks whether every starting village should have a smithy; the settlement generator places buildings, so that is for the settlements' track.

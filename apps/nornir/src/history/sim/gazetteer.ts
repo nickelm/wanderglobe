@@ -9,7 +9,7 @@ import type { ConceptId } from '../../naming/types';
 import type { Sim } from './state';
 
 /**
- * Names in a culture's stock, for each region it lives in, and at least. A world has some 12,000
+ * Names in a culture's stock, for each region it lives or has a town in, and at least. A world has some 12,000
  * hamlets, which may share a name far apart, and 950 zones and 300 heights, which may not.
  */
 const STOCK = {
@@ -37,7 +37,12 @@ export const stockEntity = (what: keyof typeof STOCK, culture: number, k: number
 /** Coins every living culture's stock, in the present year. */
 export function stockNames(sim: Sim): void {
   const lands = new Map<number, number>();
-  for (const c of sim.culture) if (c >= 0) lands.set(c, (lands.get(c) ?? 0) + 1);
+  // A clan among others names the farms round its own towns, though the district is not its own.
+  sim.culture.forEach((most, i) => {
+    const here = new Set(sim.standing[i].map((id) => sim.settlements[id].rec.culture));
+    for (const c of here.add(most).add(sim.minority[i]))
+      if (c >= 0) lands.set(c, (lands.get(c) ?? 0) + 1);
+  });
   for (const { rec } of sim.cultures) {
     const regions = lands.get(rec.id) ?? 0;
     if (regions === 0) continue;

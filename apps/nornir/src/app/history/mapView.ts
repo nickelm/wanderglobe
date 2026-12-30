@@ -36,6 +36,7 @@ import {
   familyFills,
   lighten,
   peopleRamp,
+  raceFills,
   schoolFill,
   realmFill,
   tribeFill,
@@ -526,6 +527,15 @@ export class MapView {
         }
         break;
       }
+      case 'races': {
+        const fill = raceFills(dark);
+        for (let r = 0; r < n; r++) {
+          group[r] = s.owner[r];
+          const c = model.record.cultures[s.culture[r]];
+          fills[r] = s.people[r] < 1 || !c ? FILL_WILD : rgbFill(fill(c.people, c.base));
+        }
+        break;
+      }
       case 'cultures':
       case 'faiths': {
         const of = this.layer === 'cultures' ? s.culture : s.faith;
@@ -971,7 +981,7 @@ export class MapView {
     for (let r = 0; r < model.regions; r++)
       if (this.group[r] >= 0) count.set(this.group[r], (count.get(this.group[r]) ?? 0) + 1);
     const kind =
-      layer === 'realms' || layer === 'people' || layer === 'corruption'
+      layer === 'realms' || layer === 'races' || layer === 'people' || layer === 'corruption'
         ? 'realm'
         : layer === 'cultures'
           ? 'culture'
