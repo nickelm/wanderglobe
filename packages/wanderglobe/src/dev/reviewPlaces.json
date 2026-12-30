@@ -2276,51 +2276,51 @@
     },
     {
       "seed": "1983",
-      "package": "WP-3.10",
+      "package": "WP-3.11",
       "date": "2026-12-29",
-      "name": "the Norse starting village of Snatael",
-      "look": "One of three places where a Norse character could begin: 499 people, turf roofs, a track between the fields. Walk in, and open the history viewer to see its realm.",
+      "name": "the Norse starting village of Deshe Brebarv",
+      "look": "The best of three places where a Norse character could begin: 221 people, most of them trolls, in a clearing of wide woods. The view is from 30 m over its edge.",
       "eye": {
-        "lat": 41.262682,
-        "lon": -162.773611,
-        "height": 2,
-        "heading": 179.76,
-        "pitch": -0.57
+        "lat": 44.53241,
+        "lon": 103.880571,
+        "height": 30,
+        "heading": 189.54,
+        "pitch": -11.46
       },
       "settled": "given",
-      "view": "snatael"
+      "view": "deshe-brebarv"
     },
     {
       "seed": "1983",
-      "package": "WP-3.10",
+      "package": "WP-3.11",
       "date": "2026-12-29",
-      "name": "the English starting village of Othlay",
-      "look": "One of three places where an English character could begin: 146 people. It lies in the southern half of the world, so its woods are in autumn colors when Snatael's are green.",
+      "name": "the English starting village of Bovwodan",
+      "look": "The best of three places where an English character could begin: 172 people on a heather moor, with snow on the mountains behind it.",
       "eye": {
-        "lat": -45.426975,
-        "lon": 124.576428,
-        "height": 2,
-        "heading": 192.61,
-        "pitch": -0.57
+        "lat": -44.562385,
+        "lon": -175.470815,
+        "height": 30,
+        "heading": 80,
+        "pitch": -11.46
       },
       "settled": "given",
-      "view": "othlay"
+      "view": "bovwodan"
     },
     {
       "seed": "1983",
-      "package": "WP-3.10",
+      "package": "WP-3.11",
       "date": "2026-12-29",
-      "name": "the Celtic starting village of Puradach",
-      "look": "One of three places where a Celtic character could begin: 931 people. The road runs through a wood and the houses begin behind it; follow it in.",
+      "name": "the Celtic starting village of Dinog Lynag",
+      "look": "The best of three places where a Celtic character could begin: 285 people on a gentle slope between woods.",
       "eye": {
-        "lat": 29.817449,
-        "lon": -57.988179,
-        "height": 2,
-        "heading": 340.96,
-        "pitch": -0.57
+        "lat": 29.499817,
+        "lon": -56.577636,
+        "height": 30,
+        "heading": 224.36,
+        "pitch": -11.46
       },
       "settled": "given",
-      "view": "puradach"
+      "view": "dinog-lynag"
     }
   ]
 }

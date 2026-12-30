@@ -571,7 +571,7 @@ function checkUnder(record: HistoryRecord, say: (text: string) => void): void {
     const { people } = cultures[s.culture];
     const last = s.states[s.states.length - 1].state;
     if (s.under !== UNDER.has(s.kind)) say(`${at} is on a ${s.kind} and ${s.under ? '' : 'not '}under it`); // prettier-ignore
-    // Neither dvärgar nor vättar build a village of their own in the open, and nobody else digs one.
+    // Neither dvärgar nor folk of the banks build a village of their own in the open, and nobody else digs one.
     if (s.under !== wayOf(people) in DIGS || (s.under && !DIGS[wayOf(people)]!.includes(s.kind)))
       say(`${at} was built by ${people} on a ${s.kind}`);
     if (s.under !== s.levels > 0 || s.under !== s.depth > 0)

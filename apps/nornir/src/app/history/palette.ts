@@ -3,6 +3,8 @@
  * step in lightness looks the same in every hue, so the dark theme's fills are the light ones
  * lowered by a quarter and keep their distances from each other.
  */
+import { BASES, kindsOf, raceName } from '../../history/record/kinds';
+import type { Base, PeopleKind } from '../../history/record/kinds';
 import type { Aspect } from '../../history/record/types';
 
 export type Rgb = [r: number, g: number, b: number];
@@ -208,6 +210,31 @@ export function schoolFill(
   return fromLab(mix(wild, c, first[1]));
 }
 /** The land of the tribes, whom no faction has: one gray. */
+/** Steps of lightness of a realm's races, those who farm first. */
+const RACE_STEPS = {
+  light: [0.86, 0.72, 0.6, 0.47, 0.36],
+  dark: [0.72, 0.59, 0.47, 0.35, 0.26],
+} as const;
+const RACE_HUES: Record<Base, readonly [hue: number, turn: number]> = {
+  norse: [235, 14],
+  celtic: [145, 14],
+  english: [75, -16],
+};
+/**
+ * The race's color: its homeland's hue, whoever it lives with now; a step darker for each kind. Humans,
+ * at home in every realm, have that of the realm they belong to, and are gray in neutral lands.
+ */
+export function raceFills(dark: boolean): (race: PeopleKind, base: Base | null) => Rgb {
+  const fills = new Map<string, Rgb>([['humans', hex(dark ? '#77736a' : '#aba597')]]);
+  for (const base of BASES)
+    kindsOf(base).forEach((kind, k) => {
+      const [hue, turn] = RACE_HUES[base];
+      const a = ((hue + turn * k) * Math.PI) / 180;
+      const light = RACE_STEPS[dark ? 'dark' : 'light'][k];
+      fills.set(raceName(kind, base), fromLab([light, 0.095 * Math.cos(a), 0.095 * Math.sin(a)]));
+    });
+  return (race, base) => fills.get(raceName(race, base))!;
+}
 export const tribeFill = (dark: boolean): Rgb => hex(dark ? '#5d5a54' : '#c3bfb5');
 
 /**

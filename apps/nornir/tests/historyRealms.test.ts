@@ -1,8 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { decodeSnapshot, simulateHistory, Timeline } from '../src/history';
-import { BASES, KINDS, kindsOf, PALETTE_OF, PEOPLES, wayOf } from '../src/history/record/kinds';
+import { decodeSnapshot, simulateHistory, statsOf, Timeline } from '../src/history';
+import {
+  BASES,
+  KINDS,
+  kindsOf,
+  PALETTE_OF,
+  PEOPLES,
+  raceName,
+  wayOf,
+} from '../src/history/record/kinds';
 import { beingsAt, inTalesOf } from '../src/history/sim/beings';
 
 const snapshot = decodeSnapshot(
@@ -48,14 +56,52 @@ describe('the three realms (P-073)', () => {
     }
   });
 
-  it('have every way of life written down, and no name of a kind twice', () => {
+  it('have native races of their own, each with its way of life and one of them farmers', () => {
     for (const k of PEOPLES) expect(wayOf(k)).toBe(KINDS[k].way);
+    const others = BASES.flatMap((b) => kindsOf(b).filter((k) => k !== 'humans'));
+    expect(new Set(others).size).toBe(others.length);
+    expect([...others, 'humans'].sort()).toEqual([...PEOPLES].sort());
     for (const base of BASES) {
       const ways = kindsOf(base).map(wayOf);
-      expect(ways).toContain('field');
-      expect(ways).toContain('hall');
+      expect(ways).toHaveLength(base === 'norse' ? 5 : 4);
+      expect(ways[0]).toBe('field');
       expect(new Set(ways).size).toBe(ways.length);
     }
+  });
+
+  it('take in clans of other races, who learn the speech and keep their race (P-075)', () => {
+    const { races } = statsOf(record, snapshot);
+    for (const f of realms) {
+      expect(races[f.id].native, f.base!).toBeGreaterThan(0.5);
+      expect(Math.max(...Object.values(races[f.id].guests)), f.base!).toBeGreaterThan(0.01);
+    }
+    const rooted = record.cultures.filter((c) => c.base && !kindsOf(c.base).includes(c.people));
+    expect(rooted.length).toBeGreaterThan(0);
+    for (const c of rooted) {
+      const parent = record.cultures[c.parent];
+      expect(c.people).toBe(parent.people);
+      expect(record.languages[c.language].palette).toBe(PALETTE_OF[c.base!]);
+      expect(c.born).toBeGreaterThanOrEqual(240);
+    }
+  });
+
+  it('have humans under a name of their own in each', () => {
+    const names = [...BASES, null].map((b) => raceName('humans', b));
+    expect(names).toEqual(['människor', 'celts', 'britons', 'humans']);
+    for (const k of PEOPLES)
+      if (k !== 'humans') expect(new Set(BASES.map((b) => raceName(k, b)))).toEqual(new Set([k]));
+    // What a clan of them is called follows the realm it belongs to.
+    for (const e of record.events) {
+      const m = /^The \{culture\/(\d+)\}, a people of (\S+),/.exec(e.text);
+      if (!m) continue;
+      const c = record.cultures[+m[1]];
+      expect(m[2]).toBe(raceName(c.people, c.base));
+    }
+  });
+
+  it('never see a people turn into another race', () => {
+    for (const c of record.cultures)
+      if (c.parent >= 0) expect(c.people).toBe(record.cultures[c.parent].people);
   });
 
   it('meet beings of their own tales and of no other realm’s', () => {
@@ -74,11 +120,17 @@ describe('the three realms (P-073)', () => {
     expect(inTalesOf('english', 'gruvrå', 'she had kept it dry')).toBe(
       'the bluecap had kept it dry',
     );
+    let others = 0;
     const north = /draug|lindorm|jätt|rimturs|bergres|gruvrå/i;
     for (const e of record.events) {
-      if (!e.kind.startsWith('hall-') || e.settlement === undefined) continue;
-      const { base } = record.cultures[record.settlements[e.settlement].culture];
-      if (base === 'english' || base === 'celtic') expect(e.text).not.toMatch(north);
+      if (!e.kind.startsWith('hall-')) continue;
+      // Halls are told of as those who cut them tell it, whoever lives there since.
+      const named = [...e.text.matchAll(/{settlement\/(\d+)}/g)].map((m) => +m[1]);
+      const cut = named.map((id) => record.cultures[record.settlements[id].culture].base);
+      if (cut.length === 0 || !cut.every((b) => b === 'english' || b === 'celtic')) continue;
+      others++;
+      expect(e.text).not.toMatch(north);
     }
+    expect(others).toBeGreaterThan(0);
   });
 });

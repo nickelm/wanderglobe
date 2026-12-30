@@ -4,7 +4,7 @@
  * Dvärgar live in halls inside a mountain. Its slopes feed few, so a hall has a table of its own:
  * herds on the high pastures, fungus in the warm galleries, blind fish where a cave holds water. The
  * rest it buys, for metal, salt and stone, from the farmland a few days off, over ways that a war can
- * cut. Vättar live under low hills and banks and take their share of the harvest above them.
+ * cut. The folk of the banks live under low hills and banks and take their share of the harvest above them.
  */
 import { clamp01, ramp } from '../maths';
 import { PEOPLES, wayOf } from '../record/types';
@@ -42,7 +42,7 @@ export const UNDER_TUNING = {
   told: [120, 0.35],
   /** The share of a mixed district that shifts in a tick toward what each of its peoples can live on. */
   shift: 0.02,
-  /** What vättar are of a district of others, once they have a home there. */
+  /** What folk of the banks are of a district of others, once they have a home there. */
   lodgers: 0.24,
 } as const;
 
