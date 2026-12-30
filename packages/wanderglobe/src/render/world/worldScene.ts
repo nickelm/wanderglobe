@@ -74,6 +74,7 @@ import { StructureLayer } from './infra/structureLayer';
 import { SceneObstacles } from './sceneObstacles';
 import type { ObstacleField } from '../../world/obstacles';
 import { BridgeLayer } from './infra/bridgeLayer';
+import { SiteLayer } from './sites/siteLayer';
 import { IndoorLight, TunnelLayer } from './infra/tunnelLayer';
 import { EntityLayer } from './entities';
 import { INDOOR, shelter } from './infra/tunnelLight';
@@ -211,6 +212,8 @@ export class WorldScene {
   citiesOn = true;
   /** Bridges of the aligned roads. */
   readonly bridges: BridgeLayer;
+  /** What the host puts on the world near the eye (P-079). */
+  readonly sites: SiteLayer;
   /** The fields' walls, hedges, gates, stiles and cairns, and the terraces' stone faces (WP-2.64c). */
   readonly fieldBoundaries: FieldBoundaryLayer;
   /**
@@ -435,6 +438,7 @@ export class WorldScene {
     this.grass.townGrass = (c, reach) =>
       this.cities.enabled ? this.cities.grassTester(c, reach) : null;
     this.bridges = new BridgeLayer(this.terrain, this.lighting);
+    this.sites = new SiteLayer(this.terrain, this.lighting);
     this.tunnels = new TunnelLayer(this.terrain, this.lighting);
     this.openings = new OpeningLayer(this.terrain, this.lighting);
     this.obstacleHost = new SceneObstacles(this, options.radius);
@@ -453,6 +457,7 @@ export class WorldScene {
       this.cities.group,
       this.fieldBoundaries.group,
       this.bridges.group,
+      this.sites.group,
       this.tunnels.group,
       this.openings.group,
       this.clouds.group,
@@ -1038,6 +1043,7 @@ export class WorldScene {
         this.pipeline.bloomThresholdScale = this.grown.indoors ? ROOM_LOOK.glare : 1;
       this.cities.update(o.eye, aboveGround, cull);
       this.bridges.update(o.eye, aboveGround);
+      this.sites.update(o.eye, aboveGround);
       this.obstacleHost.update();
       this.fieldBoundaries.update(o.eye, aboveGround);
       // Last: the cells and portals hide what the camera cannot see from inside a bore.
@@ -1059,6 +1065,7 @@ export class WorldScene {
       this.entities.eachLight((l) => l.clear());
       this.tunnels.enclosure = this.tunnels.inward = 0;
       this.bridges.group.visible = false;
+      this.sites.group.visible = false;
       this.fieldBoundaries.group.visible = false;
       this.tunnels.group.visible = false;
       this.openings.group.visible = false;
@@ -1099,6 +1106,7 @@ export class WorldScene {
             this.cities.group,
             this.fieldBoundaries.group,
             this.bridges.group,
+            this.sites.group,
             this.actors,
             this.entities.group,
           ]
@@ -1178,6 +1186,7 @@ export class WorldScene {
       this.cities.group,
       this.fieldBoundaries.group,
       this.bridges.group,
+      this.sites.group,
       this.openings.group,
       this.clouds.group,
       this.precipitation?.group,
@@ -1242,6 +1251,7 @@ export class WorldScene {
     this.cities.dispose();
     this.grown.dispose();
     this.bridges.dispose();
+    this.sites.dispose();
     this.fieldBoundaries.dispose();
     this.tunnels.dispose();
     this.openings.dispose();

@@ -2402,6 +2402,74 @@
         "day": 100,
         "hour": 23
       }
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.8a",
+      "date": "2026-12-30",
+      "name": "the Ruins of Paenaruth",
+      "look": "A town left 60 years ago when the harvests had failed: a ring bank with broken walls on it and the walls of houses inside. Walk up to a wall; it stops you, and a gap or a low stretch lets you through.",
+      "eye": {
+        "lat": 32.372404,
+        "lon": -74.179688,
+        "height": 14,
+        "heading": 0.0,
+        "pitch": -5.73
+      },
+      "settled": "given",
+      "history": "nornir-12",
+      "view": "ruin-paenaruth"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.8a",
+      "date": "2026-12-30",
+      "name": "the bank of the Ruins of Paenaruth",
+      "look": "The same ruin from the foot of its bank, near a walker's eye: the bank is part of the ground, and the stones stand on it with none in the air.",
+      "eye": {
+        "lat": 32.380999,
+        "lon": -74.179688,
+        "height": 2.5,
+        "heading": 42.97,
+        "pitch": -1.72
+      },
+      "settled": "given",
+      "history": "nornir-12",
+      "view": "ruin-paenaruth-bank"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.8a",
+      "date": "2026-12-30",
+      "name": "the mound on the Field of Elmaed",
+      "look": "A mound 2.7 m high over about 300 who fell here 493 years ago, with a stone on its top. It lies beside a plowed field.",
+      "eye": {
+        "lat": 48.60776,
+        "lon": 88.342089,
+        "height": 5,
+        "heading": 0.0,
+        "pitch": -4.58
+      },
+      "settled": "given",
+      "history": "nornir-12",
+      "view": "mound-elmaed"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.8a",
+      "date": "2026-12-30",
+      "name": "the Ruins of Codiem",
+      "look": "A town in the far south, left 50 years ago: the ring of its bank under snow.",
+      "eye": {
+        "lat": -52.693386,
+        "lon": 159.290849,
+        "height": 14,
+        "heading": 0.0,
+        "pitch": -5.73
+      },
+      "settled": "given",
+      "history": "nornir-12",
+      "view": "ruin-codiem"
     }
   ]
 }

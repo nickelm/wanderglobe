@@ -124,6 +124,65 @@ const samples = (() => {
 })();
 const heights = (e: TerrainEdits) => samples.map((s) => e.apply(s.d, s.h));
 
+/** An old bank and a mound a host puts beside and under town `A`, numbered operators of a site. */
+function site(ref: number): EditOperator[] {
+  const points = [];
+  for (let e = -300; e <= 300; e += 60) points.push(at(-250, e));
+  return [
+    {
+      layer: LAYER.landform,
+      priority: 0,
+      source: { kind: 'site', ref, part: 0 },
+      footprint: { kind: 'disc', center: at(80, 30), radius: 20 },
+      target: { kind: 'offset', delta: 6 },
+      blend: 'add',
+      falloff: { inner: 0, outer: 40, curve: 'smoother' },
+    },
+    {
+      layer: LAYER.formation,
+      priority: 9,
+      source: { kind: 'site', ref, part: 1 },
+      footprint: line(points, 3),
+      target: { kind: 'profile', z: new Float64Array(points.length).fill(96) },
+      blend: 'set',
+      falloff: { inner: 0, outer: 8 },
+    },
+  ];
+}
+
+describe('TerrainEdits.adoptSite (P-079)', () => {
+  it('gives one ground whether a site or a settlement comes first', () => {
+    const S = site(3);
+    const first = base();
+    first.adoptSite('s', S);
+    first.adoptSettlement('a', A);
+    const last = base();
+    last.adoptSettlement('a', A);
+    expect(last.adoptSite('s', [...S].reverse())!.length).toBeGreaterThan(0);
+    const h = heights(first);
+    expect(heights(last)).toEqual(h);
+    expect(heights(new TerrainEdits({ radius: R, operators: [...A, ...S, ...roadOps()] }))).toEqual(
+      h,
+    );
+    // It moves ground, and the ground without it can still be read.
+    const town = base();
+    town.adoptSettlement('a', A);
+    expect(heights(town)).not.toEqual(h);
+    const plain = base();
+    for (const s of samples) expect(first.applyBase(s.d, s.h)).toBe(plain.apply(s.d, s.h));
+    expect(last.adoptSite('s', S)).toBeNull();
+  });
+
+  it('takes no operator without a number of its own', () => {
+    const [op] = site(3);
+    const { part: _, ...source } = op!.source;
+    expect(() => base().adoptSite('s', [{ ...op!, source }])).toThrow(/numbered/);
+    expect(() =>
+      base().adoptSite('s', [{ ...op!, source: { kind: 'terraform', ref: 0, part: 0 } }]),
+    ).toThrow(/numbered/);
+  });
+});
+
 describe('EditStack.adopt', () => {
   const ab = base();
   ab.adoptSettlement('a', A);

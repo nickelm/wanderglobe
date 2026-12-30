@@ -277,15 +277,7 @@ export class FineStamps {
   near(data: FineData, t: TileKey, spacing: number): StampList {
     if (t.level < FINE_STAMPS.minLevel || t.level < data.key.level) return NONE;
     const F = FINE_STAMPS;
-    const size = TILE_TEXELS / exact.pow(2, t.level - data.key.level);
-    const ox = t.x * size - data.key.x * TILE_TEXELS;
-    const oy = t.y * size - data.key.y * TILE_TEXELS;
-    const m = this.metric(data);
-    const pad = DEFORM.maxMove / m;
-    const box = [ox - pad, oy - pad, ox + size + pad, oy + size + pad] as const;
-    const far = (F.gully.length.max + 2 * F.gully.half[1] + 70) / m;
-    const side = TILE_TEXELS / F.blocks;
-    const at = (x: number) => Math.min(F.blocks - 1, Math.max(0, Math.floor(x / side)));
+    const { box, m, i0, i1, j0, j1 } = this.reached(data, t);
     const gullies: Gully[] = [];
     const fans: Fan[] = [];
     const hits = (b: Placed['box'], room = 0) =>
@@ -295,8 +287,8 @@ export class FineStamps {
       F.gully.lip,
       F.gully.carried * spacing * (t.level > F.minLevel ? 2 : 1),
     );
-    for (let j = at(box[1] - far); j <= at(box[3] + far); j++)
-      for (let i = at(box[0] - far); i <= at(box[2] + far); i++) {
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
         const b = this.block(data, i, j);
         for (const g of b.gullies)
           if (hits(g.box, (exact.hypot(g.half, carried) - g.half) / m)) gullies.push(g);
@@ -304,6 +296,47 @@ export class FineStamps {
         for (const g of b.fans) if (hits(g.box)) fans.push(g);
       }
     return gullies.length + fans.length > 0 ? { gullies, fans } : NONE;
+  }
+
+  /** Decides the blocks that `near` asks for tile `t`, a step each: what is kept takes none. */
+  *prepare(data: FineData, t: TileKey): Generator<void> {
+    if (t.level < FINE_STAMPS.minLevel || t.level < data.key.level) return;
+    const { blocks } = FINE_STAMPS;
+    const { i0, i1, j0, j1 } = this.reached(data, t);
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        if (this.kept.get(data.height)?.has(j * blocks + i)) continue;
+        for (let q = Math.max(0, j - 1); q <= Math.min(blocks - 1, j + 1); q++)
+          for (let p = Math.max(0, i - 1); p <= Math.min(blocks - 1, i + 1); p++) {
+            if (this.drafts.get(data.height)?.has(q * blocks + p)) continue;
+            this.draft(data, p, q);
+            yield;
+          }
+        this.block(data, i, j);
+        yield;
+      }
+  }
+
+  /** Tile `t` in the data tile's samples, `m` meters each, and the blocks whose stamps can reach it. */
+  private reached(data: FineData, t: TileKey) {
+    const F = FINE_STAMPS;
+    const size = TILE_TEXELS / exact.pow(2, t.level - data.key.level);
+    const ox = t.x * size - data.key.x * TILE_TEXELS;
+    const oy = t.y * size - data.key.y * TILE_TEXELS;
+    const m = this.metric(data);
+    const pad = DEFORM.maxMove / m;
+    const box = [ox - pad, oy - pad, ox + size + pad, oy + size + pad] as const;
+    const far = (F.gully.length.max + 2 * F.gully.half[1] + 70) / m;
+    const side = TILE_TEXELS / F.blocks;
+    const at = (x: number) => Math.min(F.blocks - 1, Math.max(0, Math.floor(x / side)));
+    return {
+      box,
+      m,
+      i0: at(box[0] - far),
+      i1: at(box[2] + far),
+      j0: at(box[1] - far),
+      j1: at(box[3] + far),
+    };
   }
 
   /**

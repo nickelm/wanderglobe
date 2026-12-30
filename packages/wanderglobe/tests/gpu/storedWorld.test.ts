@@ -152,7 +152,7 @@ describe.skipIf(!gpu)('a stored world', () => {
         store: new WorldStore(factory),
         worldgen: new WorldgenClient(),
         // Three workers: two or fewer is a phone, which goes without the shores.
-        switches: { ...worldSwitches(() => null), alignWorkers: 3 },
+        switches: { ...worldSwitches(() => null), checks: null, logChecks: true, alignWorkers: 3 },
         latePaths: true,
         history: { key: 'a-dozen-towns', settle: async (land) => settle(land) },
         onTimings: (t) => (timings = t),

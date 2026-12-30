@@ -232,6 +232,7 @@ function fakeHost() {
     },
     citiesOn: true,
     bridges: { enabled: true, range: 12_000, maxAltitude: 15_000, clear: mark('bridges') },
+    sites: { enabled: true, stones: 2500, maxAltitude: 4000, dropStones: mark('sites') },
     builds: new BuildScheduler(),
   };
   return { host, released };
@@ -272,6 +273,7 @@ describe("the scene's layers", () => {
         'openings',
         'cities',
         'bridges',
+        'sites',
         // The fine relief off moves the drawn ground: everything placed on it places again.
         'grass',
         'cover-clear',
@@ -280,6 +282,7 @@ describe("the scene's layers", () => {
         'boundaries-clear',
         'cities',
         'bridges',
+        'sites',
       ].sort(),
     );
     expect(host.terrain.drawFineRelief).toBe(false);

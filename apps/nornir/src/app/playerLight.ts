@@ -3,8 +3,9 @@
  * shoulder and lights the ground, the woods and the rock round them. No item and nothing in the
  * hand: it is turned on and off, and stays as it was set until the page closes.
  *
- * It follows the drawn character, trailing it by `LIGHT_RULES.trail` seconds of its way, with a
- * slow bob. The trail is worked out as if the character had walked evenly through the frame, so it
+ * It floats as a will-o'-the-wisp does (Niklas, 2026-12-30): it wanders round its place in slow
+ * loops that never close, and lags behind the drawn character by `LIGHT_RULES.trail` seconds of its
+ * way, to drift up again when they stand. The trail is worked out as if the character had walked evenly through the frame, so it
  * is as long after a short frame as after a long one and the wisp does not judder. Under a low
  * ceiling it sinks to stay beneath it; after a jump to another place it is simply there.
  *
@@ -22,13 +23,16 @@ export const LIGHT_RULES = {
   room: 0.22,
   least: 0.55,
   /** Its trail (s of the character's way), and the longest it falls behind (m). */
-  trail: 0.16,
-  farthest: 1.4,
+  trail: 0.26,
+  farthest: 1.6,
   /** A move in one frame that is a jump to another place (m). */
   jump: 6,
-  /** The bob: its height (m) and its round (s). */
-  bob: 0.045,
-  round: 3.4,
+  /**
+   * How far it wanders from its place, at most: across, along and up (m). Each way swings with two
+   * rounds (s) that share no beat, so it never flies the same loop.
+   */
+  wander: { across: 0.2, along: 0.18, up: 0.11 },
+  rounds: { across: [6.1, 3.3], along: [7.3, 2.9], up: [4.3, 2.3] },
   /** Fading in or out (s). */
   fade: 0.3,
 } as const;
@@ -55,6 +59,8 @@ export interface LitPlace {
 
 export class PlayerLight {
   on = false;
+  /** How much of its wandering it does, 0 (it stands still over the shoulder) to 1. */
+  drift = 1;
   /** How far it has faded in, 0..1 over `LIGHT_RULES.fade`. */
   private shown = 0;
   private time = 0;
@@ -83,15 +89,25 @@ export class PlayerLight {
     }
     this.time += dt;
     this.follow(dt, bearer);
-    const bob = Math.sin((this.time * 2 * Math.PI) / LIGHT_RULES.round);
-    out.at.copy(this.at).addScaled(bearer.spot, LIGHT_RULES.bob * bob);
+    const { east, north } = localFrame(bearer.spot);
+    const { wander, rounds } = LIGHT_RULES;
+    out.at
+      .copy(this.at)
+      .addScaled(east, this.sway(wander.across, rounds.across))
+      .addScaled(north, this.sway(wander.along, rounds.along))
+      .addScaled(bearer.spot, this.sway(wander.up, rounds.up));
+  }
+
+  private sway(most: number, [long, short]: readonly [number, number]): number {
+    const at = (round: number) => Math.sin((this.time * 2 * Math.PI) / round);
+    return this.drift * most * (0.65 * at(long) + 0.35 * at(short));
   }
 
   private follow(dt: number, b: LightBearer): void {
     const R = LIGHT_RULES;
     const { east, north } = localFrame(b.spot);
     const [s, c] = [Math.sin(b.heading), Math.cos(b.heading)];
-    const under = b.ceiling - R.room - R.bob;
+    const under = b.ceiling - R.room - R.wander.up;
     const up = Math.min(b.height + b.eye + R.over, Math.max(under, b.height + b.eye * R.least));
     this.goal
       .copy(b.spot)

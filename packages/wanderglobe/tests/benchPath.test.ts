@@ -126,6 +126,7 @@ describe('the benchmark layer switch', () => {
       },
       structures: { enabled: true, range: u(), maxAltitude: 0, clear: () => {} },
       bridges: { enabled: true, range: 0, maxAltitude: 0, clear: () => {} },
+      sites: { enabled: true, stones: 0, maxAltitude: 0, dropStones: () => {} },
       tunnels: { enabled: true, range: 0, maxAltitude: 0, clear: () => {} },
       openings: { enabled: true, range: 0, maxAltitude: 0, clear: () => {} },
       fieldBoundaries: {

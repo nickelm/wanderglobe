@@ -9,6 +9,8 @@ import { describe, expect, it } from 'vitest';
 import { rng } from '../src/core/rng';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
+import { stoneSolids } from '../src/world/sites/stones';
+import type { SiteStone } from '../src/world/sites/site';
 import { KinematicBody } from '../src/world/body';
 import type { BodyGround, BodySpec } from '../src/world/body';
 import { archCount } from '../src/world/graph/bridges';
@@ -971,5 +973,53 @@ describe('the field’s upkeep', () => {
     expect(built).toBeGreaterThan(all);
     expect(f.ready(body.spot)).toBe(true);
     expect(look()).toBe(2);
+  });
+});
+
+describe("a site's stones (P-079)", () => {
+  const dir = (x: number, y: number) => {
+    const d = at(x, y);
+    return [d.x, d.y, d.z] as const;
+  };
+  /** A broken wall across the way to the north, 1.2 m high, with a gap at x = 9; a sill beside it. */
+  const stones: SiteStone[] = [-6, -2, 2, 6, 12].map((x) => ({
+    dir: dir(x, 5),
+    heading: Math.PI / 2,
+    size: [4.2, 0.9, 1.2],
+    lean: x === 2 ? 0.15 : 0,
+    shape: 'wall',
+    what: 'old wall',
+  }));
+  stones.push({
+    dir: dir(30, 5),
+    heading: Math.PI / 2,
+    size: [4, 0.6, 0.25],
+    lean: 0,
+    shape: 'wall',
+    what: 'sill',
+  });
+  const field = () => fieldOf((put) => stoneSolids(stones, () => 0, R, put));
+
+  it('stop a body at a wall, let it through the gap and over a low sill', () => {
+    for (const [x, through] of [
+      [0, false],
+      [-4, false],
+      [9, true],
+      [30, true],
+    ] as const) {
+      const f = field();
+      const b = bodyOn(
+        flat(() => 0),
+        f,
+        x,
+        0,
+      );
+      let deep = -Infinity;
+      walkTo(b, x, 10, 400, (o) => (deep = Math.max(deep, inside(o, f))));
+      const y = xy(b.spot)[1]!;
+      if (through) expect(y, `at ${x}`).toBeGreaterThan(9.5);
+      else expect(y, `at ${x}`).toBeLessThan(5);
+      expect(deep, `at ${x}`).toBeLessThan(0.02);
+    }
   });
 });

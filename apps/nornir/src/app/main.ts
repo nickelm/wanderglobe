@@ -190,7 +190,9 @@ import { OrientationHud, headingOf, hudModes, pitchOf } from './hud';
 import type { HudSnapshot } from './hud';
 import { PlacesPanel } from './placesPanel';
 import type { PlaceFilter } from './placesPanel';
-import { settleLand } from './worldHistory';
+import { tellHistory } from './worldHistory';
+import { sitesOf } from '../history/writer/sites';
+import { MARK_STORE, WorldMarks } from './worldMarks';
 import { historyKey } from '../history/version';
 import { StartScreen } from './startScreen';
 import type { SaveSummary } from './startScreen';
@@ -1535,7 +1537,11 @@ async function main(): Promise<void> {
     teleported = true;
   };
   // The world cache, which creates the saves' store with it in a new database (WP-2.116).
-  const store = new WorldStore(indexedDB, [SAVE_STORE]);
+  const store = new WorldStore(indexedDB, [SAVE_STORE, MARK_STORE]);
+  /** The ruins and mounds of the worlds' histories (P-079). */
+  const marks = new WorldMarks();
+  globe.sites.onRefused = (site, why) =>
+    console.info(`[history] nothing is left of ${site.key} above the ground: ${why}`);
   const buildScreen = new BuildScreen();
   /** The start screen's word on the last visit, until a world is built. */
   let lastVisit: HTMLElement | null = null;
@@ -1756,6 +1762,17 @@ async function main(): Promise<void> {
       start.setStatus(`World ${worldParams.seed} is ready${mark}. Click the map, then Walk here.`);
       shown = { key: w.key, params, tectonicN: w.tectonicN, globalN: w.globalN, history };
       challenge.open(w, params.seed);
+      // The history's ruins and mounds, laid as the player comes near (P-079).
+      if (history)
+        void marks
+          .of(w, () => shown?.key !== w.key)
+          .then((found) => {
+            if (shown?.key === w.key)
+              globe.sites.setSites(sitesOf(found, String(params.seed), params.radius));
+          })
+          .catch((err: unknown) => {
+            if (shown?.key === w.key) console.warn('The ruins of this world are missing', err);
+          });
       void saves
         .load(slotOf(w.key))
         .then((read) => {
@@ -1796,13 +1813,18 @@ async function main(): Promise<void> {
         history: history
           ? {
               key: history,
-              settle: (land) =>
-                settleLand(land, {
+              settle: async (land) => {
+                const told = await tellHistory(land, {
                   // The coarse pass has reached 0.85 of its bar when the land is known.
                   progress: (f, year) =>
                     status(`its history: year ${year}`, 0.85 + 0.15 * f, 0, 'its history'),
                   cancelled: () => token !== generation,
-                }),
+                });
+                await marks
+                  .keep(key, told.marks)
+                  .catch((err: unknown) => console.warn('Could not keep the ruins', err));
+                return told.given;
+              },
             }
           : undefined,
         cancelled: () => token !== generation,

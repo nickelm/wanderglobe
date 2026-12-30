@@ -86,7 +86,7 @@ import { ORGANIC_SWITCHES, organicSwitches } from '../networks/organicRoads';
 import type { OrganicSwitches } from '../networks/organicRoads';
 import { alignmentBerms, bermLine, bermsWanted } from '../networks/berms';
 import type { BermEdit } from '../networks/berms';
-import { checkLines, editsChecksBeside, WORLD_CHECKS } from '../networks/worldChecks';
+import { checkLines, editsChecksBeside } from '../networks/worldChecks';
 import type { CheckRow } from '../networks/worldChecks';
 import { AlignmentCancelled, buildAlignments, isFirst } from '../networks/build';
 import { NETWORK } from '../networks/link';
@@ -190,7 +190,7 @@ export interface WorldSwitches {
   deform: { kind: DeformSample; at: Vec3d; heading: number } | null;
   /** `?settle=1`: the settle pass over the banks (D-580; off by default). */
   settle: boolean;
-  /** `?checks=0` off, any other value on; null `WORLD_CHECKS.enabled` (WP-2.99). */
+  /** `?checks=0` off, any other value on; null with `logChecks` alone, for a developer (WP-2.99, D-1405). */
   checks: boolean | null;
   /** `?dev`: the checks' report to the console as well. */
   logChecks: boolean;
@@ -1028,8 +1028,8 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
    * The build's cheap checks (WP-2.99, P-042's stage 8, D-501), its last stage: the record's
    * (grades, the seams) in a worker of their own while the main thread runs the edits' (the
    * channels, the bores' cover, layer 0, a sample of the berms' balance). A failure never stops
-   * the build (D-510): the report goes to the console with `?dev` and to `onChecks`.
-   * `?checks=0` leaves them out.
+   * the build (D-510): the report goes to the console with `?dev` and to `onChecks`. They run
+   * with `?dev` or `?checks=1` alone (D-1405): a player's frames have better things to do.
    */
   const checkWorld = async (
     params: PlanetParams,
@@ -1041,7 +1041,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
     n: number,
   ): Promise<void> => {
     options.onChecks?.(null);
-    if (!alignments || (sw.checks === null ? !WORLD_CHECKS.enabled : !sw.checks)) return;
+    if (!alignments || !(sw.checks ?? sw.logChecks)) return;
     step('checks');
     // An earlier visit's report is this one's: the same record and the same edits (`?checks=1` asks
     // for them again).

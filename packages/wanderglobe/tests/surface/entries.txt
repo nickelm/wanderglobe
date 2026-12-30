@@ -159,6 +159,7 @@
   GenerationCancelled
   type GlobalWorld
   type GraphWorld
+  type LaidSite
   type LandformSite
   NO_WATER
   type OpenWorldOptions
@@ -169,6 +170,10 @@
   RiverIndex
   type SettleInput
   type SettleLand
+  type Site
+  type SiteGround
+  type SiteStone
+  type SiteTown
   type StageTiming
   type StoredWorld
   type Summit

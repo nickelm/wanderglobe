@@ -23,6 +23,7 @@ const lit = () => ({ at: new Vec3d(), level: 0 });
 /** Walks north at `speed` for `seconds` in frames of `dts`, in turn; the light's way behind (m). */
 function walk(speed: number, seconds: number, dts: number[]): number[] {
   const light = new PlayerLight();
+  light.drift = 0;
   light.toggle();
   const out = lit();
   const { north, east } = localFrame(spot);
@@ -72,6 +73,7 @@ describe("the player's light", () => {
 
   it('floats over the right shoulder, and under a low ceiling', () => {
     const light = new PlayerLight();
+    light.drift = 0;
     light.toggle();
     const out = lit();
     const { north, east } = localFrame(spot);
@@ -83,12 +85,42 @@ describe("the player's light", () => {
     const open = look(bearer());
     expect(open.right).toBeCloseTo(LIGHT_RULES.right, 2);
     expect(open.ahead).toBeCloseTo(-LIGHT_RULES.back, 2);
-    expect(Math.abs(open.up - 1.7 - LIGHT_RULES.over)).toBeLessThan(LIGHT_RULES.bob + 1e-3);
+    expect(open.up - 1.7).toBeCloseTo(LIGHT_RULES.over, 2);
     // Facing east its right is south.
     expect(look(bearer({ heading: 90 * DEG })).ahead).toBeCloseTo(-LIGHT_RULES.right, 2);
     const low = look(bearer({ ceiling: 102 }));
     expect(low.up).toBeLessThan(2 - LIGHT_RULES.room + 1e-3);
     expect(low.up).toBeGreaterThan(1);
+  });
+
+  it('wanders round its place like a wisp, softly, and never up into a ceiling', () => {
+    const { wander, room } = LIGHT_RULES;
+    const { north, east } = localFrame(spot);
+    for (const ceiling of [Infinity, 102]) {
+      const [light, still] = [new PlayerLight(), new PlayerLight()];
+      still.drift = 0;
+      const [out, place] = [lit(), lit()];
+      light.toggle();
+      still.toggle();
+      const most = { across: 0, along: 0, up: 0 };
+      let before: Vec3d | null = null;
+      for (let k = 0; k < 60 * 60; k++) {
+        light.update(1 / 60, bearer({ ceiling }), out);
+        still.update(1 / 60, bearer({ ceiling }), place);
+        const d = out.at.clone().sub(place.at);
+        most.across = Math.max(most.across, Math.abs(d.dot(east)));
+        most.along = Math.max(most.along, Math.abs(d.dot(north)));
+        most.up = Math.max(most.up, Math.abs(d.dot(spot)));
+        expect(out.at.clone().dot(spot) - R).toBeLessThan(ceiling - room + 1e-3);
+        // Never faster than a slow walk's half.
+        if (before) expect(out.at.distanceTo(before) * 60).toBeLessThan(0.7);
+        before = out.at.clone();
+      }
+      for (const way of ['across', 'along', 'up'] as const) {
+        expect(most[way]).toBeGreaterThan(0.7 * wander[way]);
+        expect(most[way]).toBeLessThanOrEqual(wander[way] + 1e-6);
+      }
+    }
   });
 
   it('trails evenly, however uneven the frames', () => {

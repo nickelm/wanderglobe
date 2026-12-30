@@ -408,13 +408,13 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1227 to D-1231: `claude/vigilant-bohr-26kl2c`, spares for the dense footpaths (P-067), 2026-12-25.
 - D-1364 to D-1366: `claude/dazzling-bohr-upjos0`, the group (P-070), 2026-12-28.
 - P-074: `claude/dazzling-bohr-upjos0`, the game's interface: quickbars and quickbinds, 2026-12-29.
-- WP-2.227, WP-2.228, D-1405: `claude/vigilant-bohr-26kl2c`, the character creator on an opening screen, the shiver of edited ground, and a spare for WP-2.175, 2026-12-29.
+- WP-2.227, WP-2.228: `claude/vigilant-bohr-26kl2c`, the character creator on an opening screen, the shiver of edited ground, 2026-12-29.
 - D-1425 to D-1430: `claude/vigilant-bohr-26kl2c`, forest floors, night light in the woods, titles of areas, 2026-12-29.
 - WP-2.238, WP-2.239, P-077, D-1432 to D-1437, D-1439, D-1440: `ccr-53dac411-bt2g4y`, bridges in villages, flags by realm and palms, pile villages and lake jetties, temples (P-077), 2026-12-29.
 - WP-2.250 to WP-2.253: `ccr-53dac411-bt2g4y`, longhouses for the Norse villages, guild hall towers, kitchens, streets on uneven ground, 2026-12-29.
 - WP-2.240 to WP-2.244, D-1441 to D-1448: `claude/dazzling-bohr-upjos0`, the fight at full speed, the creator, the shaman, the firbolg, 2026-12-29.
 - D-1449 to D-1456: `claude/vigilant-bohr-26kl2c`, rolling fields, the camera and the houses, hedges, trees (P-078), 2026-12-29.
-- D-1458 to D-1468, P-079: `claude/quirky-noether-jmjqxs`, traces in the ground (WP-3.8), 2026-12-29.
+- D-1461 to D-1468: `claude/quirky-noether-jmjqxs`, traces in the ground (WP-3.8), 2026-12-29.
 
 ## Known Gaps
 
@@ -430,6 +430,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
   - **Earthen towns**: no street texture seen, no guild hall found (flags), more color; more visible textures on the northern kit too.
   - **Mesas** with ladders, ramps, rope bridges or tunnels up, at least where mobs live.
   - **Open**: how fast the day runs (D-159; Niklas suggests about 10×), with grass, clouds and movement at normal speed.
+- [ ] **Merged 2026-12-30 for the test, not signed off** (Niklas: "Now please merge to main so I can test"): WP-2.175's follow-ups. Shaders compiled beside the page, the reload, shorter waves and less translucent water near the eye, rings round a wader, the player's light on T that drifts like a will-o'-the-wisp, and the build's checks for a developer alone (D-1405). To see on the G14: whether mesa country (`?bigForms=1`) is still sluggish, and how long a second visit takes; `?beside=0` compiles as before. Later: the light's color as the player's choice.
 - [ ] **Mesa country is slow** (Niklas on the G14, 2026-12-29, `?bigForms=1`: "still slow … It looks good though"). The first visit with the forms took 112.9 s: 88 s of it lays what is then stored (the forms 13.6 s, roads 44.7 s, seams 17.8 s, terraces 12.2 s), so a later one should take some 25 s; to be shown. After the opening the page's own thread stood still for 41.5 s and 14.0 s at once, and for 1 to 3 s many times; not explained yet. Measured by `tools/walkHere.preview.ts` with `BIG_FORMS=file PROFILE=1`. Before the forms go on by default (WP-2.155).
 - [ ] **Niklas's border walk with `?earthen=1`, 2026-12-29.** The earthen houses look very good, and he asks whether they should be on by default on `main`. The walk's places do not hold: Marmawunnu and Thehuchral show no earthen houses, Zerpamma and Irshirzu are not there. WP-2.211's entries were written under `HISTORY_VERSION` 9, and version 10 settled the world anew the same day. With the settlements session: new places for the walk, and the switch (`EARTHEN_BY_DEFAULT`). A review place in a settled world should name the history it was written for, so that a stale one can be told.
 - [ ] **Niklas's walk, 2026-12-29: Othlay and Puradach.** Both look good; he praises the high street, the practice field, the reflections and the rainbow. For the world track: fields too flat (WP-2.245), faceted hedges (WP-2.247), simple trees (P-078), river banks as regular as the forest's floor (WP-2.231b), the camera in houses (WP-2.246), water a little too clear for a wader to feel in it (with the waves, under WP-2.175's follow-ups). With the settlements session: a road that does not meet the village's lane at Puradach (WP-2.230), a guild hall seen from afar, its kitchen behind the bar, a smithy that always smokes, garden hedges, streets that undulate. With the history session: a smaller Celtic starting village, a smithy in each. He could not find places named to him: 67 review places of seed 1983 hold only in the world without its history (`?history=0`), so every handover names places in the world with it.
@@ -602,7 +603,8 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.5** the names finished: signed off 2026-12-28 (`docs/history/names.md`; D-1333 to D-1336 hold). The game's credits have to name the CC BY list of offensive words (`src/naming/PROVENANCE.md`).
 - [x] **WP-3.6** the history on by default: signed off 2026-12-28 (`docs/history/on-by-default.md`; D-1337 and D-1338 hold). Not yet measured: frame time on a real GPU, and building a history on a phone.
 - [x] **WP-3.10** three realms in the history (P-073): signed off 2026-12-29, with D-1411 to D-1414 (`docs/history/three-realms.md`). Unmeasured: frame time on the G14 and building a history on a phone.
-- [x] **WP-3.11** the races of the three realms: signed off 2026-12-29 (`docs/history/races.md`). Next: WP-3.8.
+- [x] **WP-3.11** the races of the three realms: signed off 2026-12-29 (`docs/history/races.md`).
+- [x] **WP-3.8a** ruins and mounds in the ground (P-079): signed off 2026-12-30 ([report](docs/history/ruins.md)). WP-3.8b, old roads, is in work.
 - [ ] Every starting village should have a smithy (Niklas, 2026-12-29). The settlement generator places buildings, so this is for the settlements' track.
 - [ ] A road in a cut meets a small stream with no bridge or ford: the stream's protected strip keeps its natural height and stands across the road as a bank 2.6 m high (seed 1983 with its history, 43.579574, −159.544081, between Kespre and Shrumunk; found by `roadWalk.preview.ts`). For the world track.
 - [ ] The headless ground (`tileGround`, read by workers and tools) differs from the drawn ground by 4 to 15 cm at 4 of 4,005 points on a steep slope of seed 1983 (tiles 3/12/1426/367 and 1427/367, −51.690, −162.102), against the centimeter of D-079; the renderer's own source agrees there. Found on lavapipe when the _walk_ path moved (WP-3.6). `worldQuery.test.ts` keeps the old route. For the world track.

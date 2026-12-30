@@ -237,9 +237,10 @@ export interface EditOperator {
       | 'wall'
       | 'dam'
       | 'terrace'
-      | 'settlement';
+      | 'settlement'
+      | 'site';
     ref: number;
-    /** A settlement's operators (`ref` its index): its own number for each, which with `ref`
+    /** A settlement's operators (`ref` its index), and a host's site's: its own number for each, which with `ref`
      * orders those of one priority (`EditStack.adopt`), so no order of arrival is ever read. */
     part?: number;
   };
@@ -698,15 +699,15 @@ export class EditStack {
    * Adds operators to the built stack (P-065): their records at the tables' ends, their pieces
    * merged into the lists of the level-6 tiles they reach. The ground is then what a stack built
    * with all of them gives, bit for bit, whatever the order of the adoptions, as long as each
-   * settlement operator's (`ref`, `part`) is its own: ties of layer and priority are settled by
+   * settlement's or site's operator's (`ref`, `part`) is its own: ties of layer and priority are settled by
    * those. Returns the level-6 tiles whose lists changed; every other tile keeps its list.
    */
   adopt(operators: readonly EditOperator[]): TileKey[] {
     if (operators.length === 0) return [];
     for (const op of operators) {
       validateOperator(op);
-      if (op.source.kind !== 'settlement' || op.source.part === undefined)
-        throw new Error('edit stack: only numbered settlement operators are adopted');
+      if (lateRank(op.source.kind) === 0 || op.source.part === undefined)
+        throw new Error('edit stack: only numbered operators of settlements and sites are adopted');
     }
     const order = [...operators].sort(
       (a, b) => a.layer - b.layer || a.priority - b.priority || compareSources(a.source, b.source),
@@ -749,9 +750,9 @@ export class EditStack {
     return this.buildIndex(piece0);
   }
 
-  /** Whether operator `op` is a settlement's: the ground a settlement is planned on leaves it out. */
+  /** Whether operator `op` is a settlement's or a site's: the ground those are planned on leaves it out. */
   private settled(op: number): boolean {
-    return this.opSource[op]!.kind === 'settlement';
+    return lateRank(this.opSource[op]!.kind) > 0;
   }
 
   /** Stack order between two pieces: their operators' order, then along the operator. */
@@ -767,7 +768,7 @@ export class EditStack {
     );
   };
 
-  /** A list without the settlements' pieces; the list itself where it holds none. */
+  /** A list without the settlements' and sites' pieces; the list itself where it holds none. */
   baseOf(pieces: Int32Array): Int32Array {
     let base = this.bases.get(pieces);
     if (!base) {
@@ -1782,11 +1783,15 @@ export class EditStack {
 
 const EMPTY = new Int32Array(0);
 
-/** Ties of layer and priority: a settlement's operator after every other, by its own numbers. */
+/** The kinds adopted after the stack is built, in the order they paint in: sites, then settlements; 0 for the rest. */
+const lateRank = (kind: EditOperator['source']['kind']): number =>
+  kind === 'settlement' ? 2 : kind === 'site' ? 1 : 0;
+
+/** Ties of layer and priority: a site's operator and then a settlement's after every other, by their own numbers. */
 function compareSources(a: EditOperator['source'], b: EditOperator['source']): number {
-  const sa = a.kind === 'settlement';
-  if (sa !== (b.kind === 'settlement')) return sa ? 1 : -1;
-  return sa ? a.ref - b.ref || (a.part ?? 0) - (b.part ?? 0) : 0;
+  const late = lateRank(a.kind);
+  if (late !== lateRank(b.kind)) return late - lateRank(b.kind);
+  return late > 0 ? a.ref - b.ref || (a.part ?? 0) - (b.part ?? 0) : 0;
 }
 
 /** `old` followed by `more`, in the room behind `old` where its buffer has it, else in a larger one. */
