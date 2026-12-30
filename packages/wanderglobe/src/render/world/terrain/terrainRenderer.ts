@@ -577,8 +577,8 @@ export class TerrainRenderer {
   detailWork: number | null = null;
   /** False: the detail kernel walks every spline segment (WP-2.92a's check). */
   detailCull = true;
-  /** The detail kernel's edit WGSL (`?detailWgsl=flat`, D-565). */
-  detailWgsl: DetailWgsl = 'current';
+  /** The detail kernel's edit WGSL (D-565): the flat walk; `?detailWgsl=current` the other. */
+  detailWgsl: DetailWgsl = 'flat';
   /** The detail kernel's probes (`?detailProbe=`, D-565); none by default. */
   detailProbes: DetailProbe[] = [];
   /**
@@ -586,6 +586,17 @@ export class TerrainRenderer {
    * the tiles stay on the CPU until they are ready; null: created at once, silently.
    */
   detailLog: ((line: string) => void) | null = null;
+  /**
+   * Whether the tiles the detail kernel draws wait for it while it compiles, their coarser parents
+   * drawn meanwhile. On Direct3D the kernel took 450.9 s to compile (the G14, 2026-12-30), and
+   * the CPU built every fine tile for that long, at one to three frames a second. Off: the CPU
+   * builds them until the kernel is ready, as since D-565 and as the tools and tests have it. A
+   * kernel that fails falls to the CPU either way, as do the levels over the edits' first, which
+   * have no parent to draw, and a kernel made again for a world already shown (`rebuildMeshes`).
+   */
+  detailWaits = false;
+  /** Whether the detail kernel is asked for and not yet compiled. */
+  private detailPending = false;
   /** Counts the worlds the detail kernel was asked for, so a late pipeline is dropped. */
   private detailGeneration = 0;
   private samplePool: TileSamplePool | null = null;
@@ -1161,7 +1172,8 @@ export class TerrainRenderer {
    * finest bake and the tiles with edits, in the biome view, on the shared grid.
    */
   private detailed(t: TileKey): boolean {
-    if (!this.detailKernel || !this.cut || this.mode !== 'biome') return false;
+    const waits = this.detailPending && this.detailWaits && t.level >= EDIT_MIN_LEVEL;
+    if (!(this.detailKernel || waits) || !this.cut || this.mode !== 'biome') return false;
     // The probe `deep` (D-565): only the levels below the bake, as with ?align=0.
     if (this.detailProbes.includes('deep')) return t.level > MAX_BAKED_LEVEL;
     return t.level > MAX_BAKED_LEVEL || this.edited(t);
@@ -1219,7 +1231,8 @@ export class TerrainRenderer {
 
   /** Whether tile t's mesh can be built now (marks what it reads used). */
   private canBuild(t: TileKey): boolean {
-    if (this.detailed(t)) return this.detailSources(t) !== null;
+    // A kernel still compiling builds nothing yet: the tile waits for it (`detailWaits`).
+    if (this.detailed(t)) return this.detailKernel !== null && this.detailSources(t) !== null;
     return this.paged(t) ? this.pageSources(t) !== null : this.sources(t) !== null;
   }
 
@@ -2589,7 +2602,8 @@ export class TerrainRenderer {
     this.detailKernel?.dispose();
     this.detailKernel = null;
     this.detailGeneration++;
-    this.createDetailKernel();
+    this.detailPending = false;
+    this.createDetailKernel(false);
   }
 
   /**
@@ -2759,6 +2773,7 @@ export class TerrainRenderer {
     this.pool?.dispose();
     this.detailKernel?.dispose();
     this.detailGeneration++;
+    this.detailPending = false;
     this.samplePool?.dispose();
     this.kernel = null;
     this.pool = null;
@@ -2939,16 +2954,21 @@ export class TerrainRenderer {
     const fine = this.bandDrawn
       ? fineHeights({ ...FINE_SCALE_ONE, ...this.scalesAsked } as FineScales)
       : null;
-    gpu.ahead([
-      ...pageKernelsAhead(gpu, radius),
-      meshKernelAhead(gpu, { radius, reliefScale, zones, cut }),
-      ...(cut && this.useDetailKernel
+    const detail =
+      cut && this.useDetailKernel
         ? detailKernelsAhead(
             gpu,
             { radius, reliefScale, wgsl, probes },
             { zones, bed: true, fine, forms },
           )
-        : []),
+        : [];
+    // The fine tiles' kernel takes the longest by far on Direct3D (minutes), and no fine ground is
+    // drawn before it: begun at once, beside the queue, not behind the build's own kernels.
+    void detail[0]?.().catch(() => undefined);
+    gpu.ahead([
+      ...pageKernelsAhead(gpu, radius),
+      meshKernelAhead(gpu, { radius, reliefScale, zones, cut }),
+      ...detail.slice(1),
     ]);
   }
 
@@ -2956,7 +2976,7 @@ export class TerrainRenderer {
    * Creates the detail kernel for the world shown (null until its pipelines are ready), with the
    * fine relief if it is drawn.
    */
-  private createDetailKernel(): void {
+  private createDetailKernel(first = true): void {
     const { world, samplePool, pool } = this;
     if (!world || !samplePool || !pool) return;
     const zoneTable = world.zoneShift ? (world.zoneShift.table ?? null) : null;
@@ -2978,17 +2998,20 @@ export class TerrainRenderer {
       probes: this.detailProbes,
       log: this.detailLog,
     };
-    // The pipelines are created asynchronously and the CPU builds the tiles until they are
-    // ready: a blocking compile of the kernel (about 1.5 s on D3D12) during loading stalled
-    // Chrome's GPU process on Windows until its watchdog killed it (D-565, 2026-12-13).
+    // The pipelines are created asynchronously: a blocking compile of the kernel (about 1.5 s
+    // on D3D12 then) during loading stalled Chrome's GPU process on Windows until its watchdog
+    // killed it (D-565, 2026-12-13). A world's first kernel has its tiles wait for it
+    // (`detailWaits`); one made again finds the CPU building them, with a walker on the ground.
     const log = this.detailLog ?? (() => {});
     const generation = this.detailGeneration;
+    this.detailPending = first;
     TileDetailKernel.create(world.synth.gpu, samplePool, pool, opts).then(
       (kernel) => {
         if (this.detailGeneration !== generation || this.samplePool !== samplePool) {
           kernel.dispose();
           return;
         }
+        this.detailPending = false;
         if (this.detailProbes.includes('compile')) {
           log(
             'probe compile: the pipelines are created; the kernel is never dispatched, the CPU builds every tile',
@@ -2999,7 +3022,11 @@ export class TerrainRenderer {
         this.detailKernel = kernel;
         log('the kernel is on: the next tiles below the bake and with edits go to it');
       },
-      () => log('the kernel stays off: the CPU builds every tile'),
+      () => {
+        if (this.detailGeneration !== generation) return;
+        this.detailPending = false;
+        log('the kernel stays off: the CPU builds every tile');
+      },
     );
   }
 
@@ -4232,6 +4259,14 @@ export class TerrainRenderer {
       .map((w) => ({ w, off: off(w.tile) }))
       .sort((a, b) => a.off - b.off || b.w.priority - a.w.priority)
       .map(({ w }) => w);
+  }
+
+  /**
+   * Whether the kernel of the fine tiles is still compiling, and they wait for it (`detailWaits`):
+   * the ground is coarse until then, however long that takes.
+   */
+  get compiling(): boolean {
+    return this.detailPending && this.detailWaits && this.cut !== null && this.mode === 'biome';
   }
 
   /** Notes how the ground within `NEAR` of the eye stands after the frame's cut. */

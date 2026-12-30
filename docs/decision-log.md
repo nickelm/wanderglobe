@@ -9031,6 +9031,12 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Question** (WP-2.248a, its open question 3; D-1450 asked for the oak's cost on the G14 before a second kind is made). In what order do the other trees come? **Recommendation.** The oak's other three ages, then birch, then fir and pine. **Decided** 2026-12-30 (Niklas: "The oaks look great. Please proceed with the other trees. … I agree with your recommendations. Please proceed and merge to main."). In that order, without waiting for the measurement. Until the G14 has shown at most 1 ms more in a dense forest, the grown trees stand behind a switch, `?trees=grown`.
 
+### D-1427 · 2026-12-30 · holds · The game starts with the world's own weather
+
+**Question.** The game opened with one fixed kind of weather, `fair`, whatever the climate and the season, though the weather model runs all the while and can be chosen as `live`. Which should a new game have? **Recommendation.** `live`: the pillar of a living world asks for weather that changes, and the choice of a fixed kind stays on the start screen, in the debug panel and in `?weather=`.
+
+**Decided** 2026-12-30 (Niklas: "Live weather by default"). Holds as recommended. A saved game keeps the weather it was saved with, and the benchmark in the browser keeps `fair`, so that its runs compare.
+
 ### D-1493 · 2026-12-30 · holds · The history says why a town has an aqueduct, and the ground says where it runs
 
 **Decision** (WP-3.14, P-080). A town of 2,600 people or more with hills near it may have water brought in, more often away from a river and in the thirty years after a siege, a drought, a famine or a plague. The record names the town, whoever ordered it, the reason, the year and what ended it: age, an army, or the end of the town. It says neither where the spring is nor how long the channel runs, because the history knows the land only to a few kilometers. All its chance comes from a stream of its own, so the towns, realms and names of a world stay as they were and `HISTORY_VERSION` stays 14; `MARK_FORMAT` 5 has a kept world tell its marks again.
