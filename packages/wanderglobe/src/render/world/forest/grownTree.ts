@@ -139,6 +139,9 @@ export const GROWN_LOOK = {
    * it is): cards have so many edges that the full rim turns a whole crown to sand.
    */
   rim: 0.45,
+  /** The snow on leaves in the shade of others, and on bare twigs, as shares of the full cover. */
+  snow: 0.35,
+  bareSnow: 0.45,
   /** Fall colors over the painted leaves, which are lighter than today's crowns: their value, and its most. */
   fall: [0.68, 1.3],
 } as const;
@@ -447,8 +450,8 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
     // Read where the control flow is still uniform: the level comes from the screen's derivatives.
     const leaf = texture(atlas, uv).toVar() as V4;
     const crown = step(0.5, isCard).toVar();
-    // A card of twigs: the frayed end of a branch, or any card in winter.
-    const twigs = crown.mul(max(step(tint.w, 0.02), step(0.5, bare))).toVar();
+    // In winter a card is of twigs.
+    const twigs = crown.mul(step(0.5, bare)).toVar();
     const soft = max(fwidth(leaf.a), 1e-3);
     const edge = smoothstep(CARD_EASE.fade[0], CARD_EASE.fade[1], facing);
     // Seen from the side, a card's leaves shrink away before it is a line.
@@ -544,7 +547,10 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
         fract(params.z.mul(5.71)).sub(0.5).mul(0.35),
       )
       .mul(crown)
-      .mul(smoothstep(0.05, 0.4, dot(lightNormal, up)));
+      // It lies on what faces up, and the needles and twigs under the uppermost show through it.
+      .mul(smoothstep(0.05, 0.4, dot(lightNormal, up)))
+      .mul(mix(float(1), GROWN_LOOK.bareSnow, twigs))
+      .mul(mix(float(GROWN_LOOK.snow), 1, smoothstep(0.22, 0.46, leaf.x)));
     color = mix(land.wet(color), land.snowColor, snow.mul(0.95)) as V3;
     const n = leanedNormal(lightNormal as V3, lean as V3, ax as V3, up as V3, az as V3);
     const at = lighting.at(positionWorld as V3, n, mix(float(1), CROWN_RECEIVE, crown));

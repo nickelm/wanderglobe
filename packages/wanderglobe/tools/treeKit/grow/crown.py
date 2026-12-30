@@ -12,8 +12,6 @@ from .curves import rng, smooth, unit
 
 #: Each leaf's tiles in the engine's atlas (leafKit.ts LEAF_SHEET).
 TILES = {"oak": (0, 1), "broad": (2, 3), "birch": (4, 5), "fir": (6,), "pine": (7,)}
-#: The tile of bare twigs, which the ends of the branches wear.
-TWIGS = 8
 #: The largest side of a card (m): its corner must fit in a byte (export.py REACH).
 WIDEST = 3.5
 UP = np.array([0, 1.0, 0])
@@ -124,10 +122,10 @@ def cushions(tree, key):
             c = end + way * on + r.normal(0, 0.1, 3) - UP * 0.24 * small
             face = unit(r.normal(0, 1, 3) - UP * 0.9)
             out.append(card(r, habit, c, face, habit.card * r.uniform(0.7, 0.9) * small, bone.mass))
-        # The end itself frays into twigs.
-        end, way, _ = bone.curve.at(0.93)
-        q = rng(key, habit.seed, "twigs", i)
-        out.append(card(q, habit, end, unit(q.normal(0, 1, 3) - UP * 0.6), habit.card * 0.95 * small, bone.mass, twig=True))
+        # And one that hides the end itself from below.
+        end, way, _ = bone.curve.at(0.95)
+        q = rng(key, habit.seed, "end", i)
+        out.append(card(q, habit, end - UP * 0.1, unit(q.normal(0, 0.6, 3) - UP), habit.card * 0.85 * small, bone.mass, end=True))
     return out
 
 
@@ -168,7 +166,7 @@ def gather(tree, near, key):
     that the middle form has the same outline."""
     habit = tree.habit
     out = []
-    near = [c for c in near if not c["twig"]]
+    near = [c for c in near if not c["end"]]
     # A storey of boughs is thin: a few of them together are gathered as one.
     of = [c["mass"] for c in near]
     if tree.boughs:
@@ -210,14 +208,14 @@ def gather(tree, near, key):
     return out
 
 
-def card(r, habit, center, face, side, mass, along=None, hue=None, value=None, phase=None, tip=0.5, loose=False, twig=False):
+def card(r, habit, center, face, side, mass, along=None, hue=None, value=None, phase=None, tip=0.5, loose=False, end=False):
     """A square of leaves about `center`, facing about `face`. Its leaves lie any way in its plane;
     a bough's point `along` it, and hanging twigs down."""
     if along is not None:
         b = unit(along)
         n = unit(face - b * float(face @ b))
         t = np.cross(b, n)
-    elif habit.hang and not twig:
+    elif habit.hang:
         n = unit((face + r.normal(0, 0.5, 3)) * (1, 0.25, 1) + 1e-6)
         b = unit(UP + r.normal(0, 0.13, 3))
         b = unit(b - n * float(b @ n))
@@ -228,11 +226,11 @@ def card(r, habit, center, face, side, mass, along=None, hue=None, value=None, p
         b = np.cross(n, t)
     half = side / 2
     corner = [(-half, -half), (half, -half), (half, half), (-half, half)]
-    tiles = (TWIGS,) if twig else TILES[habit.leaf]
+    tiles = TILES[habit.leaf]
     own = r.uniform(-1, 1, 2)
     return {
         "center": center, "normal": n, "mass": mass, "side": side, "tile": int(tiles[int(r.integers(len(tiles)))]),
-        "at": np.array([center + t * x + b * y for x, y in corner]), "along": along, "tip": tip, "loose": loose, "twig": twig,
+        "at": np.array([center + t * x + b * y for x, y in corner]), "along": along, "tip": tip, "loose": loose, "end": end,
         "hue": float(own[0] if hue is None else hue), "value": float(own[1] if value is None else value),
         "phase": float(r.random() if phase is None else phase),
     }

@@ -5,7 +5,7 @@ Every vertex has, beside its place and its shading normal:
 
 - `COLOR_0`: the ramp from the kind's dark to its light color; the sky it sees; on a card a shift of
   hue (0.5 none), on wood how much of the bark's paint it shows (less where two limbs' barks meet);
-  on a card how thin the leaves are (0 a card of bare twigs), on wood the limb's radius over `GIRTH`.
+  on a card how thin the leaves are, on wood the limb's radius over `GIRTH`.
 - `TEXCOORD_0`: on wood the turns round the limb and the meters along it, on a card the leaf atlas.
 - `_CARD`: a card's own plane, xyz; w tells the corner (`CORNER`); zero on wood.
 - `_OFFSET`: from the card's middle to the corner, over `REACH` meters; w is 1 on a card, 0 on wood.
@@ -45,6 +45,7 @@ def form(tree, key, ob, seen, k):
     skin = wood.skin(tree, ob, k, min(habit.skin[k], left))
     see = wood.lit(seen, skin["pos"], skin["nrm"])
     if thin:
+        thin = [wood.branches(tree, body=skin["pos"])]
         see = np.concatenate([see, crown.sky(tree, thin[0]["pos"], thin[0]["nrm"])])
     w = wood.join(skin, *thin)
     height = max(m.center[1] + m.tall for m in tree.masses)
@@ -80,7 +81,7 @@ def form(tree, key, ob, seen, k):
         pos = at.reshape(-1, 3)
         rows.append(dict(
             pos=pos, nrm=nrm.reshape(-1, 3),
-            color=np.stack([ramp.ravel(), see.ravel(), hue, np.repeat([0.0 if c["twig"] else 0.6 for c in cs], 4)], 1),
+            color=np.stack([ramp.ravel(), see.ravel(), hue, np.full(q, 0.3 if habit.leaf in ("fir", "pine") else 0.6)], 1),
             uv=np.array(uv), card=np.concatenate([plane, np.tile(CORNER, len(cs))[:, None]], 1),
             offset=np.concatenate([((at - mid) / REACH).reshape(-1, 3), np.ones((q, 1))], 1),
             wind=np.stack([np.clip(np.repeat(mid[:, 0, 1], 4) / height, 0, 1) ** 1.6, np.full(q, 0.7), 0.6 + 0.4 * np.repeat(own, 4), np.repeat(limb, 4)], 1),

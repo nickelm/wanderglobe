@@ -20,7 +20,7 @@ export interface TreeMesh {
   normal: Int8Array;
   /**
    * Bytes: the place on the kind's ramp from dark to light, the sky seen, the hue (128 none), and on
-   * a card how thin the leaves are (0 a card of bare twigs), on wood the limb's radius (`WOOD_GIRTH`).
+   * a card how thin the leaves are, on wood the limb's radius (`WOOD_GIRTH`).
    */
   color: Uint8Array;
   /** On wood the turns round the limb and the meters along it; on a card the leaf atlas. */

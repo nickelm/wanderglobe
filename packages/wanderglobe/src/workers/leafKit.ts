@@ -276,40 +276,53 @@ function hanging(t: Tile, r: () => number) {
   }
 }
 
-/** A fir's bough seen from over it: a stem, side twigs that reach forward, all in needles. */
+/**
+ * A fir's bough seen from over it: a stem and side twigs that reach forward, each a feather of
+ * needles with sky between it and the next, so that a far bough is ragged and no leaf.
+ */
 function bough(t: Tile, r: () => number) {
   const brush = (x: number, y: number, turn: number, len: number, own: number) =>
-    t.leaf(x, y, turn, len, PROFILE.needle, 0.034 / len, own, (r() - 0.5) * 0.3, 0.4, 5.4);
-  const rows = 14;
+    t.leaf(x, y, turn, len, PROFILE.needle, 0.032 / len, own, (r() - 0.5) * 0.3, 0.4, 5.4);
   const up = Math.PI / 2;
-  const sway = (y: number) => 0.5 + 0.02 * sin(y * 5.1 + 0.7);
-  // The needles in the bough's shade close the gaps along its stem.
-  for (let i = 0; i < 26; i++)
-    brush(sway(0.03 * i), 0.03 * i + 0.02, up + (i % 2 ? 1 : -1) * 0.75, 0.13, 0.55 + 0.012 * i);
+  const sway = (y: number) => 0.5 + 0.022 * sin(y * 5.1 + 0.7);
+  // Old needles in the bough's shade, close along its stem.
+  for (let i = 0; i < 24; i++)
+    brush(sway(0.032 * i), 0.032 * i + 0.02, up + (i % 2 ? 1 : -1) * 0.7, 0.12, 0.42 + 0.012 * i);
+  const rows = 10;
   for (let i = 0; i < rows; i++) {
     const at = i / (rows - 1);
     // Widest a third of the way out, pointed at the tip.
-    const reach = 0.38 * pow(Math.max(0, sin(Math.PI * pow(0.1 + 0.88 * at, 0.66))), 0.9) + 0.05;
+    const reach = 0.42 * pow(Math.max(0, sin(Math.PI * pow(0.12 + 0.84 * at, 0.62))), 0.8) + 0.05;
     for (const side of [-1, 1]) {
-      const y0 = 0.05 + 0.79 * at + side * 0.014 + (r() - 0.5) * 0.02;
+      const y0 = 0.05 + 0.75 * at + side * 0.018 + (r() - 0.5) * 0.02;
       const x0 = sway(y0);
-      const turn = up - side * (1.0 - 0.4 * at + (r() - 0.5) * 0.22);
-      const len = reach * (0.74 + 0.36 * r());
-      const own = (0.6 + 0.26 * at) * (0.9 + 0.2 * r());
-      const small = Math.max(2, Math.round(len / 0.062));
-      for (let j = 1; j < small; j++) {
+      let turn = up - side * (1.02 - 0.36 * at + (r() - 0.5) * 0.2);
+      const len = reach * (0.7 + 0.42 * r());
+      const own = (0.5 + 0.22 * at) * (0.86 + 0.28 * r());
+      const small = Math.max(3, Math.round(len / 0.048));
+      let [px, py] = [x0, y0];
+      for (let j = 0; j < small; j++) {
         const s = j / small;
-        const px = x0 + cos(turn) * len * s;
-        const py = y0 + sin(turn) * len * s;
-        const l = (0.105 - 0.06 * s) * (0.75 + 0.5 * r());
-        for (const q of [-1, 1]) brush(px, py, turn + q * 0.68, l, own * (0.84 + 0.46 * s));
+        const step = len / small;
+        // It bends forward on its way out, its feather narrowing, its tips fresh and light.
+        turn += side * 0.035;
+        const l = (0.092 - 0.05 * s) * (0.75 + 0.5 * r());
+        const light = own * (0.8 + 0.85 * s);
+        for (const q of [-1, 1]) if (j > 0) brush(px, py, turn + q * 0.62, l, light);
+        brush(px, py, turn, step * 1.9, light * 1.12);
+        px += cos(turn) * step;
+        py += sin(turn) * step;
       }
-      brush(x0, y0, turn, len, own * 1.16);
     }
   }
-  brush(sway(0.5), 0.42, up, 0.54, 1.02);
+  // Needles over the stem itself, short and close, or it would be a bare rib.
+  for (let i = 0; i < 26; i++) {
+    const y = 0.1 + 0.031 * i;
+    brush(sway(y), y, up + (i % 2 ? 1 : -1) * (0.36 + 0.2 * r()), 0.085, 0.55 + 0.016 * i);
+  }
+  brush(sway(0.85), 0.86, up, 0.1, 1);
   // The stem, where the needles are old.
-  t.leaf(sway(0.01), 0.01, up, 0.55, PROFILE.needle, 0.017, 0.42, 0, 0);
+  t.leaf(sway(0.01), 0.01, up, 0.6, PROFILE.needle, 0.016, 0.4, 0, 0);
 }
 
 /** Tufts of long needles on a cushion: a pine's. */
@@ -349,7 +362,17 @@ function twigs(t: Tile, r: () => number) {
     for (let i = 0; i < parts; i++) {
       const l = len / parts;
       const w = wide * (1 - (0.75 * i) / parts);
-      t.leaf(x, y, turn, l * 1.2, PROFILE.needle, (w * 1.6) / l, 0.8 + 0.3 * r(), 0, 0);
+      t.leaf(
+        x,
+        y,
+        turn,
+        l * 1.2,
+        PROFILE.needle,
+        Math.max(w * 1.6, 0.0062) / l,
+        0.7 + 0.35 * r(),
+        0,
+        0,
+      );
       x += cos(turn) * l;
       y += sin(turn) * l;
       if (x < 0.03 || x > 0.97 || y < 0.03 || y > 0.97) return;
@@ -366,9 +389,9 @@ function twigs(t: Tile, r: () => number) {
         );
     }
   };
-  const stems = 11;
+  const stems = 12;
   for (let i = 0; i < stems; i++)
-    grow(0.5, 0.5, ((i + 0.7 * r()) / stems) * TURN, 0.44 * (0.8 + 0.3 * r()), 0.0095, 0);
+    grow(0.5, 0.5, ((i + 0.7 * r()) / stems) * TURN, 0.45 * (0.8 + 0.3 * r()), 0.0135, 0);
 }
 
 const PAINT: Record<LeafKind | 'twig', (t: Tile, r: () => number) => void> = {

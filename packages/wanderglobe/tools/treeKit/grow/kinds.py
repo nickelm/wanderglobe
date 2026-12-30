@@ -15,9 +15,10 @@ OAK_YOUNG = Habit(
     tiers=(
         Tier(5, 25, (1.9, 2.6), (2.0, 2.6), (3.3, 4.0), (0.095, 0.115), (0.0, 0.06), (1.25, 1.5), 1, (0.95, 1.2), (0.9, 1.3)),
         Tier(4, 70, (3.1, 4.0), (1.4, 1.9), (5.2, 6.1), (0.075, 0.09), (-0.03, 0.04), (1.25, 1.5), 1, (0.95, 1.2), (0.9, 1.2)),
+        Tier(3, 30, (4.6, 5.2), (0.7, 1.0), (6.6, 7.0), (0.05, 0.06), (0.0, 0.03), (1.1, 1.3)),
     ),
     roots=((20, 0.22), (140, 0.18), (255, 0.24)), flare=0.3, knots=0.008,
-    crook=0.03, cushion=0.85, under=0.7, skin=(420, 110), cards=3.7, card=1.5, gather=2.2, clear=1.9, voxel=0.032, seed=3,
+    crook=0.03, cushion=0.9, under=0.75, skin=(420, 165), cards=3.7, card=1.5, gather=1.95, clear=1.9, voxel=0.032, seed=3,
 )
 OAK_GROWN = Habit(
     bark="furrowed", leaf="oak",
@@ -59,7 +60,7 @@ OAK_OLD = Habit(
     ),
     snags=((9.6, 15, 2.2, 7.2, 0.34), (3.5, 262, 4.4, 2.2, 0.36), (10.4, 200, 2.7, 5.6, 0.28)),
     roots=((12, 1.7), (70, 1.2), (133, 1.6), (196, 1.3), (250, 1.75), (318, 1.3)), flare=0.8, knots=0.075,
-    crook=0.06, cards=1.7, card=2.0, gather=2.2, seed=5,
+    crook=0.06, cards=1.7, card=2.0, gather=1.85, seed=5,
 )
 
 # --- Birch -----------------------------------------------------------------------------------------
@@ -76,7 +77,7 @@ BIRCH_YOUNG = Habit(
         Tier(3, 25, (4.8, 5.8), (0.6, 0.9), (6.5, 7.4), (0.032, 0.04), (0.0, 0.05), (0.7, 0.9)),
     ),
     roots=((40, 0.08), (170, 0.1), (290, 0.07)), flare=0.22, knots=0.004,
-    crook=0.02, cushion=1.25, under=1.0, dense=0.25, hang=True, skin=(260, 100), cards=6.8, card=1.75, gather=2.3, clear=1.7, voxel=0.026, seed=2,
+    crook=0.02, cushion=1.25, under=1.0, dense=0.25, hang=True, skin=(260, 150), cards=6.8, card=1.75, gather=1.6, clear=1.7, voxel=0.026, seed=2,
 )
 BIRCH_GROWN = Habit(
     bark="birch", leaf="birch",
@@ -89,7 +90,7 @@ BIRCH_GROWN = Habit(
         Tier(4, 30, (8.8, 10.4), (1.2, 1.8), (11.2, 12.8), (0.055, 0.07), (0.02, 0.07), (1.05, 1.3)),
     ),
     roots=((20, 0.2), (130, 0.16), (245, 0.22)), flare=0.32, knots=0.008,
-    crook=0.022, cushion=1.2, under=1.0, dense=0.25, hang=True, skin=(420, 110), cards=4.1, card=2.2, gather=2.4, clear=2.6, voxel=0.036, seed=4,
+    crook=0.022, cushion=1.2, under=1.0, dense=0.25, hang=True, skin=(420, 165), cards=4.1, card=2.2, gather=2.1, clear=2.6, voxel=0.036, seed=4,
 )
 #: Two stems from one foot, leaning apart under a wide veil.
 BIRCH_BROAD = Habit(
@@ -103,7 +104,7 @@ BIRCH_BROAD = Habit(
         Tier(6, 35, (5.6, 7.0), (1.7, 2.4), (7.9, 9.4), (0.07, 0.085), (0.04, 0.09), (1.25, 1.5)),
     ),
     roots=((20, 0.2), (95, 0.16), (200, 0.24), (300, 0.18)), flare=0.3, knots=0.01,
-    crook=0.026, cushion=1.15, under=1.0, dense=0.25, hang=True, skin=(520, 124), cards=3.0, card=2.4, gather=2.35, clear=2.2, voxel=0.036, seed=6,
+    crook=0.026, cushion=1.15, under=1.0, dense=0.25, hang=True, skin=(520, 186), cards=3.0, card=2.4, gather=2.0, clear=2.2, voxel=0.036, seed=6,
 )
 #: Tall and bent, its foot black and thick, long curtains from few high limbs, a dead top.
 BIRCH_OLD = Habit(
@@ -117,7 +118,7 @@ BIRCH_OLD = Habit(
     ),
     snags=((14.6, 200, 0.5, 2.9, 0.075), (4.4, 250, 1.7, 0.9, 0.09)),
     roots=((15, 0.34), (90, 0.26), (170, 0.36), (262, 0.3)), flare=0.42, knots=0.022,
-    crook=0.036, cushion=1.4, under=1.1, dense=0.25, hang=True, skin=(480, 120), cards=3.1, card=2.7, gather=2.3, clear=3.2, voxel=0.04, seed=8,
+    crook=0.036, cushion=1.4, under=1.1, dense=0.25, hang=True, skin=(480, 180), cards=3.1, card=2.7, gather=2.0, clear=3.2, voxel=0.04, seed=8,
 )
 
 # --- Fir -------------------------------------------------------------------------------------------
@@ -137,7 +138,7 @@ FIR_GROWN = Habit(
     leader=((0.05, 7.0, 0.0, 0.30), (0.12, 11.0, 0.08, 0.21), (0.02, 15.0, 0.05, 0.12), (0.06, 18.3, 0.0, 0.03)),
     leader_mass=0.5,
     whorls=Whorls(2.3, 18.0, (0.84, 0.54), (10, 6), ((0.0, 2.2), (0.08, 3.5), (0.3, 3.1), (0.6, 2.05), (0.85, 1.05), (1.0, 0.42)), (-6, 30), (0.34, 0.16), 0.17, 0.03, 0.4),
-    roots=((20, 0.3), (110, 0.26), (200, 0.3), (290, 0.24)), flare=0.36, knots=0.012, dense=0.5, skin=(230, 84), gather=3.0, voxel=0.045, seed=3,
+    roots=((20, 0.3), (110, 0.26), (200, 0.3), (290, 0.24)), flare=0.36, knots=0.012, dense=0.5, skin=(230, 126), gather=2.7, voxel=0.045, seed=3,
 )
 #: Grown in the open: a wide skirt down to the grass.
 FIR_BROAD = Habit(
@@ -146,7 +147,7 @@ FIR_BROAD = Habit(
     leader=((0.0, 6.0, 0.05, 0.34), (0.1, 9.0, 0.0, 0.23), (0.0, 12.0, 0.08, 0.13), (0.05, 14.6, 0.0, 0.03)),
     leader_mass=0.5,
     whorls=Whorls(1.0, 14.3, (0.9, 0.55), (13, 6), ((0.0, 4.6), (0.08, 5.4), (0.3, 4.3), (0.6, 2.6), (0.85, 1.25), (1.0, 0.45)), (-2, 30), (0.24, 0.14), 0.16, 0.0, 0.35),
-    roots=((20, 0.3), (110, 0.26), (200, 0.3), (290, 0.24)), flare=0.36, knots=0.012, dense=0.5, skin=(200, 70), gather=3.0, clear=0.5, voxel=0.045, seed=5,
+    roots=((20, 0.3), (110, 0.26), (200, 0.3), (290, 0.24)), flare=0.36, knots=0.012, dense=0.5, skin=(200, 70), gather=2.9, clear=0.5, voxel=0.045, seed=5,
 )
 #: Tall and thin of needles: a long bole with dead stubs, storeys missing, boughs that hang, a broken top.
 FIR_OLD = Habit(
@@ -156,7 +157,7 @@ FIR_OLD = Habit(
     leader_mass=0.5,
     whorls=Whorls(5.4, 22.2, (1.05, 0.66), (9, 6), ((0.0, 2.6), (0.1, 3.7), (0.35, 3.5), (0.65, 2.5), (0.88, 1.5), (1.0, 0.7)), (-14, 16), (0.46, 0.3), 0.3, 0.2, 0.7),
     snags=((3.2, 40, 1.6, -0.2, 0.08), (4.3, 170, 1.9, -0.3, 0.09), (3.8, 285, 1.3, 0.1, 0.07), (21.0, 120, 0.9, 1.9, 0.09)),
-    roots=((10, 0.6), (95, 0.5), (185, 0.62), (275, 0.52)), flare=0.5, knots=0.03, dense=0.45, skin=(300, 100), gather=2.7, voxel=0.05, seed=9,
+    roots=((10, 0.6), (95, 0.5), (185, 0.62), (275, 0.52)), flare=0.5, knots=0.03, dense=0.45, skin=(300, 150), gather=2.7, voxel=0.05, seed=9,
 )
 
 # --- Pine ------------------------------------------------------------------------------------------
@@ -173,7 +174,7 @@ PINE_YOUNG = Habit(
         Tier(4, 20, (4.1, 4.6), (1.0, 1.4), (5.5, 6.1), (0.045, 0.055), (0.0, 0.04), (0.8, 1.0)),
     ),
     roots=((40, 0.08), (170, 0.09), (290, 0.07)), flare=0.22, knots=0.004,
-    crook=0.02, cushion=0.72, under=0.6, dense=0.4, skin=(330, 110), cards=5.6, card=1.4, gather=2.2, clear=1.5, voxel=0.03, seed=2,
+    crook=0.02, cushion=0.72, under=0.6, dense=0.4, skin=(330, 165), cards=5.6, card=1.4, gather=1.5, clear=1.5, voxel=0.03, seed=2,
 )
 PINE_GROWN = Habit(
     bark="plated", leaf="pine",
@@ -186,7 +187,7 @@ PINE_GROWN = Habit(
     ),
     snags=((7.2, 150, 1.3, 0.1, 0.07), (6.0, 320, 0.9, 0.15, 0.06)),
     roots=((20, 0.34), (120, 0.3), (225, 0.36), (310, 0.26)), flare=0.4, knots=0.014,
-    crook=0.045, cushion=0.42, under=0.5, apart=0.8, dense=0.5, skin=(480, 124), cards=3.0, card=1.95, gather=2.3, clear=5.0, voxel=0.045, seed=4,
+    crook=0.045, cushion=0.42, under=0.5, apart=0.8, dense=0.5, skin=(480, 186), cards=3.0, card=1.95, gather=2.0, clear=5.0, voxel=0.045, seed=4,
 )
 #: Forked low under a wide, flat roof.
 PINE_BROAD = Habit(
@@ -200,7 +201,7 @@ PINE_BROAD = Habit(
         Tier(4, 60, (6.4, 7.8), (3.0, 4.2), (9.2, 10.2), (0.14, 0.17), (0.0, 0.06), (1.7, 2.1)),
     ),
     roots=((10, 0.5), (80, 0.4), (160, 0.5), (235, 0.42), (310, 0.46)), flare=0.45, knots=0.02,
-    crook=0.045, cushion=0.40, under=0.5, apart=0.82, dense=0.5, skin=(620, 130), cards=2.4, card=2.05, gather=2.3, clear=3.4, voxel=0.045, seed=3,
+    crook=0.045, cushion=0.40, under=0.5, apart=0.82, dense=0.5, skin=(620, 195), cards=2.4, card=2.05, gather=2.1, clear=3.4, voxel=0.045, seed=3,
 )
 #: Bent by the wind of a lifetime: the bole leans, the crown streams out to one side in flat layers.
 PINE_OLD = Habit(
@@ -215,7 +216,7 @@ PINE_OLD = Habit(
     snags=((4.2, 185, 2.4, 0.7, 0.14), (6.6, 160, 1.8, 1.6, 0.11)),
     wind=(5, 0.62),
     roots=((160, 0.95), (215, 0.8), (285, 0.6), (20, 0.5), (90, 0.6)), flare=0.55, knots=0.035,
-    crook=0.07, cushion=0.36, under=0.5, apart=0.82, dense=0.5, skin=(620, 130), cards=3.0, card=1.95, gather=2.3, clear=3.2, voxel=0.045, seed=6,
+    crook=0.07, cushion=0.36, under=0.5, apart=0.82, dense=0.5, skin=(620, 195), cards=3.0, card=1.95, gather=2.1, clear=3.2, voxel=0.045, seed=6,
 )
 
 # --- Broadleaf -------------------------------------------------------------------------------------
@@ -232,7 +233,7 @@ BROADLEAF_YOUNG = Habit(
         Tier(3, 20, (4.8, 5.6), (0.8, 1.0), (7.0, 7.5), (0.05, 0.06), (0.0, 0.04), (0.95, 1.1)),
     ),
     roots=((20, 0.14), (140, 0.12), (255, 0.15)), flare=0.26, knots=0.006,
-    crook=0.014, cushion=0.95, under=0.8, apart=0.7, skin=(380, 110), cards=5.0, card=1.4, gather=2.2, clear=2.0, voxel=0.03, seed=2,
+    crook=0.014, cushion=0.95, under=0.8, apart=0.7, skin=(380, 165), cards=5.0, card=1.4, gather=1.75, clear=2.0, voxel=0.03, seed=2,
 )
 BROADLEAF_GROWN = Habit(
     bark="furrowed", leaf="broad",

@@ -89,7 +89,7 @@ class Habit:
     #: Whether the cards hang: a birch's twigs.
     hang: bool = False
     #: How the wood may be drawn: the most triangles of the skin near and middle.
-    skin: tuple = (900, 140)
+    skin: tuple = (900, 200)
     #: Cards per square meter of a mass's radius squared and their side (m), and how many of them
     #: one card of the middle form stands for.
     cards: float = 2.0

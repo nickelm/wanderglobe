@@ -129,7 +129,7 @@ def limb(bones, masses, habit, key, k, tier, i):
     for s in (0.22, 0.48, 0.75, 1.0):
         p = root + (tip - root) * s
         # A heavy limb leaves steeply, bows under its load and turns up into its leaves at the tip.
-        p[1] += arch * np.sin(np.pi * s) * 2 + chord * 0.05 * np.sin(2 * np.pi * s)
+        p[1] += arch * np.sin(np.pi * s) * 2.2 * (1 - 0.8 * s**3) + chord * 0.05 * np.sin(2 * np.pi * s)
         if s < 1:
             kink = habit.crook * chord * (0.6 + 0.8 * r.random()) * (0.55 if s < 0.3 else 1)
             p = p + side * hand * kink
@@ -269,7 +269,9 @@ def part(bones, masses, habit):
         m, c = masses[i], bones[masses[i].limb].curve
         if bones[m.limb].kind != "limb":
             continue
-        c.p[-1] = c.p[-1] + (m.center - np.array([0, m.tall * 0.1, 0]) - c.p[-1]) * 0.7
+        # The whole outer half follows, so that no elbow is left at the last joint.
+        go = (m.center - np.array([0, m.tall * 0.1, 0]) - c.p[-1]) * 0.7
+        c.p = c.p + go * (np.linspace(0, 1, len(c.p)) ** 1.6)[:, None]
         bones[m.limb].curve = Curve(c.p, c.r)
 
 

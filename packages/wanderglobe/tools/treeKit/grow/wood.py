@@ -12,7 +12,10 @@ BELOW = 0.9
 #: How much more an error on the bole counts than one on the limbs when the body is thinned: near, middle.
 EYE_KEEPS = (0.5, 0.45)
 #: The least of the bark's paint where two limbs' barks meet.
-SEAM = 0.45
+SEAM = 0.15
+#: How much nearer a limb's bark must be to take a face from the bole, as a share of the limb's girth:
+#: the bole's bark runs up into the crotch, and the limb's begins where it is a limb.
+COLLAR = 0.35
 #: What a corner of the wood carries; `grain` is how much of the bark's paint it shows.
 PARTS = ("pos", "nrm", "uv", "bone", "share", "rad", "grain")
 
@@ -193,11 +196,11 @@ def gaps(lines, points):
     return np.array(d).T
 
 
-def between(lines, points, soft=0.3):
+def between(lines, points, away=0.0, soft=0.3):
     """How far points are from where two limbs' barks meet: 0 there, 1 from `soft` meters on."""
     if len(lines) < 2:
         return np.ones(len(points))
-    d = np.sort(gaps(lines, points), 1)
+    d = np.sort(gaps(lines, points) + away, 1)
     return smooth(0, soft, d[:, 1] - d[:, 0])
 
 
@@ -248,9 +251,10 @@ def skin(tree, ob, form, triangles):
     lines.update({i: b.curve for i, b in enumerate(tree.bones) if b.kind == "limb" or (i > 1 and b.kind == "leader")})
     out = {k: [] for k in PARTS}
     curves = {}
-    clear = SEAM + (1 - SEAM) * between(lines, tv)
     keys = list(lines)
-    of = np.argmin(gaps(lines, tv[tt].mean(1)), 1)
+    away = np.array([0.0 if i == 0 else COLLAR * c.r[0] for i, c in lines.items()])
+    clear = SEAM + (1 - SEAM) * between(lines, tv, away)
+    of = np.argmin(gaps(lines, tv[tt].mean(1)) + away, 1)
     for i, c in lines.items():
         p, d, _ = c.sample(60)
         curves[i] = (p, d, *frame(d))
@@ -280,14 +284,43 @@ def skin(tree, ob, form, triangles):
     return {k: np.array(x) for k, x in out.items()}
 
 
-def branches(tree, sides=3):
-    """The thin branches as tubes that end in a point, in the skin's form."""
+def within(bvh, p):
+    """Whether a point lies in a closed mesh: how often a ray out of it crosses the skin."""
+    from mathutils import Vector
+
+    way, at, hits = Vector((0.8123, 0.0417, 0.5817)).normalized(), Vector(p), 0
+    while (hit := bvh.ray_cast(at, way)[0]) is not None:
+        hits, at = hits + 1, hit + way * 1e-4
+    return hits % 2 == 1
+
+
+def set_in(bvh, p):
+    """The point itself if it lies in the mesh, or one just under the skin nearest to it."""
+    if within(bvh, p):
+        return p
+    on = np.array(bvh.find_nearest(tuple(p))[0])
+    n = unit(np.sum([np.array(q[1]) for q in bvh.find_nearest_range(tuple(on), 0.01)], 0) + 1e-9)
+    for deep in (0.04, 0.025, 0.015, 0.008, 0.004):
+        if within(bvh, on - n * deep):
+            return on - n * deep
+    return on
+
+
+def branches(tree, sides=3, body=None):
+    """The thin branches as tubes that end in a point, in the skin's form. Each foot is set into the
+    thinned `body` (corners, three a triangle), for that has moved a little from the limb's curve."""
+    from mathutils.bvhtree import BVHTree
+
     out = {k: [] for k in PARTS}
+    if body is not None:
+        bvh = BVHTree.FromPolygons([tuple(p) for p in body], [(i, i + 1, i + 2) for i in range(0, len(body), 3)], epsilon=0.0)
     for i, bone in enumerate(tree.bones):
         if bone.kind != "branch":
             continue
         segs = 3 if bone.curve.length > 1.5 else 2
         p, d, r = bone.curve.sample(segs + 1)
+        if body is not None:
+            p = np.concatenate([[set_in(bvh, p[0])], p[1:]])
         a, b = frame(d)
         for k in range(segs):
             for j in range(sides):
