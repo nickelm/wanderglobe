@@ -32,6 +32,7 @@ import { LandShading } from '../src/render/world/terrain/landShading';
 import { MATERIAL } from '../src/workers/materialKit';
 import { RockKind } from '../src/world/geology/rocks';
 import { SettlementFrame } from '../src/world/settlements/frame';
+import { composeHouse } from '../src/world/settlements/grown/compose';
 import { PACKS } from '../src/world/settlements/grown/packs';
 import type {
   GrownPlan,
@@ -246,7 +247,9 @@ export function stageStreet(id: string, surface: GrownStreet['surface'] = 'dirt'
   const HALF = 2.6;
   const wind = STREET_WIND;
   // A house on posts keeps room for the stair before it, and has air between it and the next.
-  const [back, gap] = pack.damp ? [2.7, 1.9] : [0.5, 0.5];
+  // So does one whose entry stands out from under low eaves.
+  const low = 'barge' in (Object.values(pack.roofs)[0] ?? {});
+  const [back, gap] = pack.damp ? [2.7, 1.9] : low ? [1, 1.3] : [0.5, 0.5];
   rows.forEach((row, k) => {
     const side = k ? -1 : 1;
     let x = -86;
@@ -254,7 +257,8 @@ export function stageStreet(id: string, surface: GrownStreet['surface'] = 'dirt'
       const i = houses.length;
       const h = sampleHouse(pack, type, 11 + i, { wealth: 0.2 + 0.75 * hash01(i, 3) });
       x += h.halfLength;
-      const y = wind(x) + side * (HALF + back + h.halfWidth);
+      const deep = pack.houses[type]!.entry ? 1.6 : 0;
+      const y = wind(x) + side * (HALF + back + deep + h.halfWidth);
       const front = roll(x, y - side * h.halfWidth);
       const plinth = pack.houses[type]!.plinth;
       Object.assign(h, { id: `stage/building/${i}`, plot: i, x, y, angle: side > 0 ? 0 : Math.PI });
@@ -281,11 +285,27 @@ export function stageStreet(id: string, surface: GrownStreet['surface'] = 'dirt'
     houses.push({ ...h, ...own, floorZ: z + up, frontZ: z, lowZ: Math.min(z, roll(x, y)) });
     return x + 2 * h.halfLength;
   };
-  let next = apart('farmhouse', 20, 5, { state: 'ruined' }) + 4;
-  next = apart('cottage', next, 3, { state: 'burnt' }) + 5;
-  next = apart('farmhouse', next, 9, { wealth: 0.12 }) + 5;
-  for (const [k, type] of (['townhouse', 'cottage', 'townhouse'] as const).entries())
-    next = apart(type, next, 31 + k, { partyLeft: k > 0, partyRight: k < 2 });
+  const yard: Prop[] = [];
+  if (low) {
+    // A farmstead by itself instead: its longhouse, a store house, a barn and a shed.
+    const end = apart('farmhouse', 20, 6, { wealth: 0.6 });
+    apart('storehouse', end + 7, 4, { wealth: 0.5 });
+    apart('shed', end + 18, 5, { wealth: 0.4 });
+    apart('barn', 5, 7, { wealth: 0.4 });
+    const put = (part: string, x: number, y: number, angle = 0) =>
+      yard.push(prop(part, x, y, angle, yard.length + 1));
+    put('woodpile', end - 5, BEHIND - 0.9);
+    put('haystack', 13, BEHIND - 5);
+    put('trough', end + 3, BEHIND - 2, 0.3);
+    for (let x = 4; x < end + 24; x += 2.4)
+      if (Math.abs(x - end + 9) > 3) put('fence-rail', x, BEHIND - 13);
+  } else {
+    let next = apart('farmhouse', 20, 5, { state: 'ruined' }) + 4;
+    next = apart('cottage', next, 3, { state: 'burnt' }) + 5;
+    next = apart('farmhouse', next, 9, { wealth: 0.12 }) + 5;
+    for (const [k, type] of (['townhouse', 'cottage', 'townhouse'] as const).entries())
+      next = apart(type, next, 31 + k, { partyLeft: k > 0, partyRight: k < 2 });
+  }
   // The layer hides a far cell that lies wholly before its band, and with it the shadows its shells
   // cast; a shed in each quarter, out of the pictures, keeps the cells wide enough.
   for (const [x, y] of [
@@ -301,21 +321,37 @@ export function stageStreet(id: string, surface: GrownStreet['surface'] = 'dirt'
   }
   const points: number[] = [];
   for (let x = -96; x <= 96; x += 6) points.push(x, wind(x));
-  if (pack.damp) return planOfParts({ houses, lanterns, props: palms(houses), streets: [] }, id);
-  return planOfParts({ houses, lanterns, streets: [{ points, halfWidth: HALF, surface }] }, id);
+  if (pack.damp)
+    return planOfParts(
+      { houses, lanterns, props: trees(houses, 'palm-green', 'broadleaf'), streets: [] },
+      id,
+    );
+  const hearths: number[] = [];
+  if (low) {
+    // None on the side the pictures look from.
+    yard.push(...trees(houses, 'birch', 'fir', 80).filter((t) => t.y > 0 || t.x > 5));
+    const manifest = readKit(id)?.manifest ?? null;
+    for (const h of houses)
+      for (const [x, y, z] of composeHouse(h, pack, manifest, RockKind.Granite).smokes)
+        hearths.push(...planPoint(h, x, z), h.floorZ + y);
+  }
+  return planOfParts(
+    { houses, lanterns, hearths, props: yard, streets: [{ points, halfWidth: HALF, surface }] },
+    id,
+  );
 }
 
-/** The trees that stand round a village in the wet tropics: behind its houses and between them. */
-function palms(houses: readonly House[]): Prop[] {
+/** The trees that stand round a village: behind its houses and between them. */
+function trees(houses: readonly House[], most: string, some: string, count = 150): Prop[] {
   const out: Prop[] = [];
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < count; i++) {
     const x = -115 + 230 * hash01(i, 101);
     const y = -62 + 124 * hash01(i, 103);
     const clear = houses.every(
       (h) => Math.abs(h.x - x) > h.halfLength + 2.2 || Math.abs(h.y - y) > h.halfWidth + 2.6,
     );
     if (!clear || Math.abs(y - STREET_WIND(x)) < 9) continue;
-    const kind = hash01(i, 107) < 0.62 ? 'tree:palm-green' : 'tree:broadleaf';
+    const kind = `tree:${hash01(i, 107) < 0.62 ? most : some}`;
     out.push(prop(kind, x, y, i, i, 0.75 + 0.5 * hash01(i, 109)));
   }
   return out;
@@ -333,8 +369,9 @@ export function planPoint(h: House, x: number, z: number): [number, number] {
   return [h.x + c * x + s * z, h.y + s * x - c * z];
 }
 
-/** A kit and its manifest from the disk, or null where the package has none by that name. */
-export function readKit(id: string): { kit: Kit; manifest: KitManifest } | null {
+/** The kit of a pack, or of its own name, and its manifest from the disk, or null without one. */
+export function readKit(pack: string): { kit: Kit; manifest: KitManifest } | null {
+  const id = PACKS[pack]?.kit ?? pack;
   const url = kitUrl(id);
   const json = join(import.meta.dirname, `../src/data/settlements/${id}.kit.json`);
   if (!url || !existsSync(fileURLToPath(url)) || !existsSync(json)) return null;

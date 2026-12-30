@@ -196,6 +196,7 @@ it('tree kit lineup', () => {
     'tree-broadleaf',
     'tree-poplar',
     'tree-acacia',
+    'tree-palm-green',
     'tree-dead',
     'tree-shrub',
   ];

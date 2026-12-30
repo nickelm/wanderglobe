@@ -10,13 +10,16 @@ import type { SettlementInput } from '../types';
 import { District, Ground, Tier } from '../types';
 import { blocksOf, buildingOf, landmarksOf, measure, placesOf, streetsOf } from './base';
 import { layBeds } from './beds';
+import { BRIDGE, raiseBridge } from './bridges';
+import type { TownBridge } from './bridges';
+import { layCrossings } from './crossings';
 import type { Beds } from './beds';
 import { layDefenses } from './defenses';
 import { erasOf } from './eras';
 import type { Era } from './eras';
 import { gameData } from './gameData';
 import { kitId } from './grammarParts';
-import { housed, housesFor, settle } from './growth';
+import { boathouses, housed, housesFor, settle } from './growth';
 import { markBacks } from './backs';
 import { buildHouses, buildYards } from './houses';
 import { dressGreen, dressGround } from './dressing';
@@ -27,7 +30,7 @@ import { linkUp } from './links';
 import { nameInns, nameStreets } from './naming';
 import { StreetNet } from './net';
 import { commonsOf } from './commons';
-import { patchWater } from './groundPatch';
+import { patchHeight, patchWater } from './groundPatch';
 import { buildHouse, kitOf } from './packs';
 import { defaultPast } from './past';
 import { settleGuests } from './guests';
@@ -40,11 +43,12 @@ import { claimServices, growGardens } from './services';
 import { siteFor, SiteGround } from './site';
 import { firstStreets, web } from './streets';
 import type { StylePack } from './stylePack';
-import { TOWNLY } from './town';
+import { farmsteads, TOWNLY } from './town';
 import type { Lot, Town } from './town';
 import { paving } from './surfaces';
 import { tidyStreets } from './tidy';
 import { leaveTraces } from './traces';
+import type { HeightAt } from './levels';
 import type { GroundPatch, GrownPlan, GrownStreet, House, Plot, SettlementPast } from './types';
 
 /** The most houses a plan holds: a larger city is planned as its old core and first suburbs. */
@@ -64,6 +68,7 @@ export function growTown(
   pack: StylePack,
   past: SettlementPast,
   boats: boolean,
+  tight = false,
 ): { town: Town; eras: Era[] } {
   const ground = new SiteGround(patch, input, seed, pack.layout.steep);
   const cell = input.tier === Tier.City ? 3 : input.tier === Tier.Town ? 2 : 1.5;
@@ -94,6 +99,7 @@ export function growTown(
     high: null,
     axis: 0,
     harbor: null,
+    tight,
     guests: null,
     rng: {
       lanes: stream('lanes'),
@@ -106,6 +112,8 @@ export function growTown(
   };
   firstStreets(t, boats);
   quarters(t);
+  const loose = farmsteads(t) !== null;
+  if (loose) boathouses(t);
   const most = Math.min(MOST_HOUSES, housesFor(t, peak));
   const share = most / housesFor(t, peak);
   eras.forEach((e, k) => {
@@ -122,7 +130,9 @@ export function growTown(
     }
     t.homes = Math.round(housesFor(t, e.most) * share);
     settle(t, t.homes - housed(t));
-    if (k) linkUp(t, Math.ceil((web(t)?.links ?? 1) * (3 + Math.round(t.net.ways.length / 5))));
+    // Farmsteads have their own tracks, and nobody treads a round behind them.
+    if (k && !loose)
+      linkUp(t, Math.ceil((web(t)?.links ?? 1) * (3 + Math.round(t.net.ways.length / 5))));
     walls(t, eras, k, share);
   });
   return { town: t, eras };
@@ -232,12 +242,19 @@ export function growSettlement(
   // A harbor without a town is none: its middle lies in the water, and next to nobody settled.
   if (grown.town.harbor && housed(grown.town) < Math.max(4, input.population / 40))
     grown = growTown(input, patch, seed, pack, past, false);
+  // Between a cliff and the water there is no room for farmsteads: people live closer there.
+  if (farmsteads(grown.town) && housed(grown.town) < 0.55 * grown.town.homes) {
+    const boats = grown.town.harbor !== null;
+    const close = growTown(input, patch, seed, pack, past, boats, true);
+    if (housed(close.town) > housed(grown.town)) grown = close;
+  }
   const { town: t, eras } = grown;
   tidyStreets(t);
   claimServices(t, past);
   const wallMarks = leaveTraces(t, past);
   growGardens(t);
-  const beds = layBeds(t, paving(t, past.wealth));
+  const crossings = layCrossings(t);
+  const beds = layBeds(t, paving(t, past.wealth), crossings);
   settleGuests(t);
   const built = buildHouses(t, past);
   const levels = cutTerraces(t, beds, built.drafts);
@@ -249,7 +266,7 @@ export function growSettlement(
     (a, b) =>
       a.house.era - b.house.era || Number(a.yard) - Number(b.yard) || a.lot.index - b.lot.index,
   );
-  const wall = townWall(t, wallMarks);
+  const wall = townWall(t, wallMarks, crossings);
   nameInns(t, drafts, past);
   const quarters = layQuarters(t, drafts, wall);
   const names = nameStreets(t, drafts, beds, wall, past);
@@ -339,6 +356,7 @@ export function growSettlement(
           surface: b.role === 'steps' ? 'steps' : b.paved ? 'cobble' : rule.surface,
           era: w.era,
           z: b.z,
+          ...(b.over ? { bridge: true } : {}),
         };
       }),
       plots,
@@ -360,6 +378,7 @@ export function growSettlement(
       oldWalls: t.walls.filter((w) => !w.standing).map((w) => ({ ring: w.ring, year: w.year })),
     },
   };
+  if (crossings.length) plan.grown.bridges = bridgesOf(plan, beds, patch, pack);
   const kit = kitOf(pack);
   const ground = finishedGround(plan, patch);
   if (t.harbor) {
@@ -402,6 +421,24 @@ export function growSettlement(
     plan.grown.dressing = dressGreen(plan, life.room, green);
   }
   return plan;
+}
+
+/** The bridges of the streets' beds that run over water, in the pack's way of building. */
+function bridgesOf(plan: GrownPlan, beds: Beds, patch: GroundPatch, pack: StylePack): TownBridge[] {
+  const style = pack.massive ? 'earth' : 'timber';
+  const bed: HeightAt = (x, y) => patchHeight(patch, x, y);
+  return beds.list.flatMap((b, street) => {
+    const c = b.over;
+    if (!c) return [];
+    const p = plan.streets[street]!.points;
+    const n = p.length;
+    const [x0, y0, x1, y1] = [p[0]!, p[1]!, p[n - 2]!, p[n - 1]!];
+    const share = exact.hypot(x1 - x0, y1 - y0) / (c.a1 - c.a0);
+    const wet: [number, number] = [(c.w0 - c.a0) * share, (c.w1 - c.a0) * share];
+    const halfWidth = Math.min(BRIDGE.half[style], plan.grown.streets[street]!.halfWidth);
+    const line = { street, style, x0, y0, x1, y1, halfWidth, z: b.z.slice() } as const;
+    return [raiseBridge(line, { wet, water: c.level }, bed)];
+  });
 }
 
 function meanRadius(ring: readonly number[]): number {

@@ -8687,11 +8687,67 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decision** (Niklas, 2026-12-29: "The flags: blue for Midgard (equivalent), i.e. norse, green for Hibernia (Celtic), and red for Albion (English)."). The flags and banners of a settlement take the color of its realm: blue where the realm rests on Norse, green on Celtic, red on English (D-1339). It replaces the guild's red of D-1391 and D-1406 as the one color every guild hall wears; the rest of both holds. **Consequence.** The engine takes a color per settlement and knows no realm; the game says which (Rule 16). WP-2.235.
 
+### D-1432 · 2026-12-29 · open · Flags where no realm is given
+
+**Question** (WP-2.235, D-1431). What does a town fly whose people belong to none of the three realms? **As built.** Until the game gives a color (`CityLayer.setBanner`), the Nordic style flies blue and every other style red. On seed 1983 Snatael, Puradach and Othlay are all Nordic to the engine, so all three fly blue until the game sets green and red. A traveler would take an earthen or a raised town for an English one. **Recommendation.** Undyed linen with dark steps for the peoples of no realm, once the game says who they are; blue, green and red then always mean a realm.
+
+### D-1433 · 2026-12-29 · holds · Where palms grow
+
+**Question** (WP-2.235). Where does the palm of the wet tropics' towns stand in the wild, and how many? **As built** (`placement/trees.ts`). By a warm sea, below 45 m and where the year's mean is over about 20 °C, up to three quarters of the trees in open land and at the forest's edge are palms. On other open ground of the wet tropics it is up to 30%, among the trees along rivers of hot country 25 to 60%, the drier the more. Savanna and dry shores have none, and the inside of a closed forest keeps its own crowns. On a warm beach itself, bare until now, palms stand in groves within about 250 m of the sea. No tree of today changes its place. **Recommendation.** Keep it and judge the amount in the browser.
+
+**Decided** 2026-12-30 (Niklas, signing off the flags and palms: "Yes"). As built.
+
+### D-1434 · 2026-12-29 · open · A guild hall one sees from afar
+
+**Question** (Niklas in Puradach, 2026-12-29: "We may need to make guild halls more prominent with a clock tower or similar so you can see them from afar in a big town like Puradach."). **Today.** The hall is the longest house by the square, two stories high, and in a large town the roofs before it hide it. **Recommendation.** From 4,000 people on, the hall gets a tower at one end, about twice as high as its roof, with a bell and the realm's banner, in each kit's own way: timber on stone in the north, a stepped mud tower, a tall open lookout on posts. A bell and no clock, since the world is pre-industrial and a bell can be heard as well.
+
+### D-1435 · 2026-12-29 · open · A kitchen behind the bar
+
+**Question** (Niklas, 2026-12-29: "Behind the bar in a guild hall should likely be an opening into the kitchen where we can put a chef/cook. And let the player walk in there too."). **Today.** An inn and a guild hall of the north are one room with an upper floor; the bar stands against a closed wall. **Recommendation.** A doorway beside the bar into a room of about 4 by 5 m with a cooking hearth, a table, shelves and a back door, in the guild hall and the inn alike, with a place for the cook as plain data.
+
+### D-1436 · 2026-12-29 · open · Streets on uneven and steep ground
+
+**Question** (Niklas, 2026-12-29: "Even the street in the town could perhaps undulate a bit...? Or maybe that is asking for trouble." and "I am curious how streets work out in mountainous areas."). **Today.** Streets lie on graded beds; where the ground is steep the plots stand on benches with walls up to 2.5 m, and lanes climb by flights of steps. **Recommendation.** First pictures of the steepest towns of seeds 3 and 1983, to see what is wrong. A gentle swell along the streets, some 0.2 m over 30 to 50 m, is safe where houses stand clear of the bed; it comes with WP-2.230, which rebuilds the beds anyway, and stays out of squares and off doors that open on the street.
+
+**Since WP-2.230** (built 2026-12-30). A town's main street is the laid road, so it is as straight as the road is: 1,009 houses of 71 towns on seed 1983 stood on that road's paving, now none, but a street that wound between the houses by up to 3.4 m no longer does. **Recommendation.** Keep the road's line now; let the roads themselves bend a little inside towns at the next generator bump, since that moves the laid roads.
+
+**Decided in part** 2026-12-30 (Niklas: "Yes, I suppose (winding was good, but you likely have a reason)"). The street keeps the road's line; the winding comes back by bending the road itself (WP-2.255, at the next generator bump). The question of uneven and steep ground stays open.
+
+### D-1437 · 2026-12-29 · holds · Longhouses for the Norse
+
+**Question** (Niklas, 2026-12-29: "should there not also be a northern village type, i.e. with longhouses? Maybe just an addition to something already existing."). **Today.** One kit, `medieval-north`, serves every people of the Nordic and the Western style, by one list of houses. It has log and board walls, turf and thatch, and a single long hall in some places; the dwellings are cottages and farmhouses of 7 to 17 m. On seed 1983 the starting villages of all three realms, Snatael, Puradach and Othlay, are Nordic to the engine and so are built alike, as are 14 of the 18 peoples. **Recommendation.** An addition, as Niklas suggests: a second pack, `norse-longhouses`, on the same kit, with its own list of houses and its own layout. The longhouse is 18 to 30 m by 6 to 7, its long walls slightly bowed, its turf or thatch roof coming down almost to the ground, smoke from an opening in the ridge, people at one end and cattle at the other, and crossed boards on the gables in a pattern of our own. A chieftain's hall stands on the highest ground, and small sheds stand round each longhouse. A village is loose farmsteads along a track or a shore with boathouses, without rows of townhouses. A Norse town keeps its streets and builds narrow plank houses, gable to the street. The game names the peoples that take it, as it may name a pack already (`packs.ts`), so the Norse realm has it and the other two keep today's houses. The style alone cannot decide, or longhouses would stand nearly everywhere. Pictures of the houses first, as with the other kits.
+
+**Decided** 2026-12-29 (Niklas: "Yes. [...] Go ahead with the longhouses in the meantime."). As recommended.
+
 ### D-1438 · 2026-12-29 · holds · Earthen and raised-timber towns by default
 
 **Question** (WP-2.210, WP-2.211, WP-2.229). Niklas after walking the earthen towns in the browser: "Earthen looks very good in general; should we not add it to the main branch turned on?" The switch had waited for a frame time from the G14, which nobody has taken yet.
 
 **Decided** 2026-12-29 (Niklas, asked whether to turn them on for everyone now or to wait for the frame time: "Yes. [...] I will look tomorrow to see."). Every settlement stands in the kit of its region; `?earthen=0` builds as before. The frame time at Kel's market (`?seed=3`) is still to be taken.
+
+### D-1439 · 2026-12-30 · holds · Choices in the longhouses
+
+**Question** (WP-2.250, D-1437). The houses stand in pictures; five choices are Niklas's. **As built, with recommendations.**
+
+- _Roofs._ The poorer the house, the likelier turf; thatch and shingle above it. **Recommendation.** As built.
+- _Color._ Red, yellow and green on doors and shutters alone. **Recommendation.** As built.
+- _Inside._ The inn and the guild hall have the northern kit's rooms: plaster, lattice windows, a stone fireplace. **Recommendation.** Board walls and a long hearth in the floor, before Norse towns stand in this pack.
+- _Narrow lots._ Some farmhouses come out 6 to 14 m long on narrow or steep lots. **Recommendation.** Cottages there, so that whatever looks like a longhouse is one.
+- _Turf ridges._ The grass tufts on turf ridges float about 9 cm, in the northern kit too. **Recommendation.** Mended in the shared part, for every turf house.
+
+**Decided** 2026-12-30 (Niklas: "Yes. They look great.", and "Yes" to the rooms, the narrow lots and the turf ridges). As recommended, all five. He also approved the optional field `pack` on the contract's `GivenCulture` ("Yes"), by which the game names a people's building style.
+
+### D-1469 · 2026-12-30 · holds · Neighbors' houses in the villages of a people with its own pack
+
+**Question** (WP-2.250). Near the border of a style region up to half of a settlement's houses are of the neighbors' kit (D-1267). A people that names its own pack lies across several regions, so nearly all its places are near a border: on seed 1983, history 12, that would put houses of a neighbor's kit into 1,199 of the Norse people's 1,284 settlements, 43% flat-roofed earthen ones into their starting village, Deshe Brebarv, and longhouses into 1,206 settlements of others. **As built.** The settlements of such a people hold its own houses alone, and everyone else's are what they were without the field. **Recommendation.** Keep it: a people that names its style is then known by it at first sight, and the English and the Celtic villages do not change. Longhouses among the neighbors' houses can follow if the borders look too sharp in play.
+
+**Decided** 2026-12-30 (Niklas: "Yes", to: should Norse settlements near a border keep only their own houses?). As recommended.
+
+### D-1440 · 2026-12-30 · holds · Which bridges a settlement builds
+
+**Question** (WP-2.234). How long may a village's own bridge be, over how little water does it build one, and what does an earthen town build? **As built** (`grown/crossings.ts`, `grown/bridges.ts`). A street between houses on both banks crosses on a bridge over up to 260 m of river or 60 m of brook, the longest 228 m in the samples; a bridge that joins nothing new stands 130 m or more from the next. A brook of 1 to 3 m gets the same plank bridge as a river, smaller. Earthen towns build a walk of mud brick on square piers. **Recommendation.** Keep all of it; an arched and weathered earthen bridge can follow as a small package. **Limits.** Eight short bridges in three samples, 1,106 plans in all, are steeper than 20%, the worst 43% over about 1 m, and a few over brooks lie close to the water.
+
+**Decided** 2026-12-30 (Niklas: "Yes, they look good, except the earthen bridge, which is too blocky and likely needs textures."). As built but for the earthen bridge, which WP-2.254 makes again: arches, softened edges and the walls' worn plaster.
 
 ### D-1411 · 2026-12-29 · holds · A strait under 60 km joins two pieces of a realm
 
@@ -8711,6 +8767,8 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decision** (WP-3.10). Beside P-073's conditions the check asks that 80% of a realm's people belong to the peoples of its base. 19 of 20 worlds meet it; in world 8 the Celtic realm has 78%. The condition goes with WP-3.11, where the races spread through the realms.
 
+**Superseded** 2026-12-29 by D-1418: the measure now counts speech, and races have one of their own.
+
 ### D-1401 · 2026-12-29 · holds · The landmarks are checked when they are needed
 
 **Question** (WP-2.175). The check of the summit and the landforms on the tiles ran at every opening and took 59.7 s on the G14 beside the ground round the player. **Recommendation.** Store its result with the world, and run it only when the places list opens or a `?goto=` names a summit or a landform.
@@ -8728,8 +8786,6 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 **Question** (WP-2.175). The build's checks took 8.8 s at every opening. **Recommendation.** A stored world that has passed them under the same version of the checks skips them; they run on each new world and whenever the checks change.
 
 **Decided** 2026-12-29 (Niklas: "Yes, accept all three."). Holds as recommended.
-
-**Superseded** 2026-12-29 by D-1418: the measure now counts speech, and races have one of their own.
 
 ### D-1404 · 2026-12-29 · holds · The copied view is one line
 
@@ -8784,6 +8840,38 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 ### D-1424 · 2026-12-29 · holds · A realm short of people grows round its main part
 
 **Decision** (WP-3.11). A realm with less than its share of the world takes in neighbors. It now takes those of its main part before those of its lands beyond the water, who left three of 30 worlds with a realm in two halves.
+
+### D-1441 · 2026-12-29 · holds · Gear and buffs on the proving ground
+
+**Question** (WP-2.240). What does one wear and have on it there? **As built.** The best a level allows, for the player and its group: items at the original's caps (1.5 points a level to an attribute, 4 health a level, 10% off casts and swings) and every buff that friends of the same level could hold, the Shaman's among them (since WP-2.242 also that of a caster's own attribute). Everyone is of level 50 unless the address says otherwise. One thing of the original's is left out: what later items add over the caps, some 26 points to an attribute at 50. Buffs that a Healer in the group casts do not add to these. **Recommendation.** Yes: it is the state in which the original is played at 50. Items that one finds take the place of `geared` when loot exists (phase 5).
+
+**Decided** 2026-12-30 (Niklas: "Accept as recommended, sign off on all three, merge and proceed."). As recommended: the best gear and all buffs, until items that one finds take their place.
+
+### D-1442 · 2026-12-29 · holds · Foes against a group in full gear
+
+**Question** (WP-2.240). Foes have no gear and no buffs, so they are now the weaker side. Measured over ten fights each at level 50: a Berserker alone beats three bärsärkar every time, in 15 s; with a Warrior and a Healer it beats four in 13 s, where it took 26 without gear and buffs; a group of four beats eight. **Recommendation.** Leave them until Niklas has played it; then give foes a share of the same gear by rank (common, leader, boss), rather than more health alone.
+
+**Decided** 2026-12-30 (Niklas: "Accept as recommended, sign off on all three, merge and proceed."). As recommended: foes stay as they are until Niklas has played against them.
+
+### D-1443 · 2026-12-29 · holds · Each realm has a second healer
+
+**Decision** (Niklas, 2026-12-29): "we will need a shaman for Midgard. It is the secondary healer of Mid. Albion will need both cleric and friar, and Hib will need druid and warden." The Shaman is the eighth class of the first realm; it amends D-1390's seven. Cleric, Friar, Druid and Warden come with their realms (P-072).
+
+### D-1444 · 2026-12-29 · holds · Scripts will command movement too
+
+**Decision** (Niklas, 2026-12-29): "We will need a rich language for controlling not just actions but also movement. We will consider this later: movement in 8v8 is an art form." It adds to P-072's script language; nothing is built until Niklas returns to it.
+
+### D-1445 · 2026-12-29 · holds · Where our Shaman departs from the original's
+
+**Question** (WP-2.242). Which departures hold? **As built.** (1) No endurance spell: our vigor comes back by itself. (2) No resistances to heat, cold and matter: our damage has no kinds. (3) No cure for nearsight, which nothing here causes. (4) One _Cure_ in place of two spells; the ranks are the original's, 6 for disease and 7 for poison. (5) A renewal gives its figure every 6 s; the original's comes every 14 s in a fight, and ours gives 6/14 of it every 6 s there, which is the same health in smaller steps. (6) _Lend insight_ adds as many points of mana as of the attribute. **Recommendation.** Keep all six; take up resistances for all classes at once, if damage gets kinds.
+
+**Decided** 2026-12-30 (Niklas: "Accept as recommended, sign off on all three, merge and proceed. ... For shamans, we will put a pin in some of these."). The six stand for now. Pinned, to be taken up again: the endurance spell (1), the resistances with kinds of damage (2), and nearsight with its cure (3).
+
+### D-1446 · 2026-12-29 · holds · How the firbolg is modeled
+
+**Question** (WP-2.243). Niklas asked for a newly modeled character "similar to the trolls", a woman and a man: "tall, not fat, broad-chested, narrow-waisted, big round heads." A troll has a body of its own and therefore wears only what was made for it. **(A)** A head of our own on the common body, whose bones are stretched to the firbolg's shape: 2.4 m tall, the chest 1.5 times as thick as the plain body's for its height, the waist 0.9 times, the head 1.5 times. Every garment, helmet and head of hair in the game fits it as it is. **(B)** Head and body both our own, as the troll's. The outline is free, but each garment has to be made again, for the woman and for the man. **As tried.** A draft of A without the new head, seen beside a human and a troll; nothing of it is in the game. **Recommendation.** A: a draft has the outline Niklas described, and what is new is the face, where a firbolg is told from a tall human.
+
+**Decided** 2026-12-30 (Niklas: "Accept as recommended, sign off on all three, merge and proceed."). As recommended: A, a head of our own on the common body.
 
 ### D-1457 · 2026-12-29 · holds · A starting village has at most 300 people
 

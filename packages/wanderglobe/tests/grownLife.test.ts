@@ -180,7 +180,7 @@ describe('the middle of a place', () => {
   });
 });
 
-describe('a laid road that leaves the plan’s street by a few meters', () => {
+describe('a laid road that leaves its simplified line by a few meters', () => {
   // Wider than the street and beside it, as the simplified line and the wear of carts leave it.
   const line: number[] = [];
   for (let x = -900; x <= 900; x += 12) line.push(x, 3 * Math.sin(x / 40));
@@ -192,12 +192,13 @@ describe('a laid road that leaves the plan’s street by a few meters', () => {
     const { input, patch } = place('road', 1500, plain(), laid ? more : { ...more, laid: [] });
     return growSettlement(input, patch, SEED, NORTH);
   };
-  const off = (p: Prop): number => {
+  const away = (x: number, y: number): number => {
     let d = Infinity;
     for (let i = 0; i + 3 < line.length; i += 2)
-      d = Math.min(d, segDist(p.x, p.y, line[i]!, line[i + 1]!, line[i + 2]!, line[i + 3]!).d);
+      d = Math.min(d, segDist(x, y, line[i]!, line[i + 1]!, line[i + 2]!, line[i + 3]!).d);
     return d;
   };
+  const off = (p: Prop): number => away(p.x, p.y);
   const stands = (p: Prop): boolean => p.part.startsWith('tree:') || p.part === 'lantern-post';
 
   it('has no tree and no lantern on its paving, and keeps its avenue', () => {
@@ -208,9 +209,30 @@ describe('a laid road that leaves the plan’s street by a few meters', () => {
     expect(along(after!)).toBeGreaterThan(0.8 * along(before!));
   });
 
-  it('moves no house and no street', () => {
-    const [a, b] = [grow(false), grow(true)];
-    expect(b.grown.houses).toEqual(a.grown.houses);
-    expect(b.streets).toEqual(a.streets);
+  it('has the street on its line and as wide as its paving', () => {
+    const plan = grow(true);
+    const roads = plan.grown.streets.flatMap((g, k) => (g.role === 'main' ? [k] : []));
+    expect(roads.length).toBeGreaterThan(1);
+    for (const k of roads) {
+      expect(plan.grown.streets[k]!.halfWidth).toBeGreaterThanOrEqual(4);
+      const p = plan.streets[k]!.points;
+      // The first meters swing out of the square.
+      for (let i = 6; i < p.length; i += 2) expect(away(p[i]!, p[i + 1]!)).toBeLessThan(0.5);
+    }
+  });
+
+  it('has no house on its paving, where the simplified line had some', () => {
+    const over = (plan: GrownPlan): number =>
+      plan.grown.houses.filter((h) => {
+        const [c, q] = [Math.cos(h.angle), Math.sin(h.angle)];
+        for (const u of [-1, -0.5, 0, 0.5, 1])
+          for (const v of [-1, 0, 1]) {
+            const [a, b] = [u * h.halfLength, v * h.halfWidth];
+            if (away(h.x + a * c - b * q, h.y + a * q + b * c) < 3.95) return true;
+          }
+        return false;
+      }).length;
+    expect(over(grow(false))).toBeGreaterThan(3);
+    expect(over(grow(true))).toBe(0);
   });
 });

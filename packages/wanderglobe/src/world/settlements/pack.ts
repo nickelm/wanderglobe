@@ -356,6 +356,8 @@ export class FieldIndex {
     // would show there as a notch: fewer, longer stretches leave none out.
     const { damp } = plan;
     for (let s = 0; s < sk.length; s++) {
+      // Nobody has trodden the river's rocks under a bridge.
+      if (plan.grown?.grown.streets[s]?.bridge) continue;
       const hw = STREET_HALF_WIDTH[sk[s]!] ?? 4;
       const own = streetPoints.subarray(so[s]!, so[s + 1]!);
       const sp = damp ? simplify([...own], 0.35) : own;

@@ -13,6 +13,8 @@ LAP = 0.045
 TAIL = 0.09
 DROP = 0.66
 APEX = T / math.cos(PITCH)
+# How deep in the sod a clump on the ridge is rooted (m).
+ROOT = 0.02
 
 
 def uv(i, j, p):
@@ -143,9 +145,21 @@ def turf_ridge(b):
             b.poly((ring + [mid]) if e else (ring + [mid])[::-1], "turf", lambda p: (p[2], p[1]), 0.7, 40)
     if b.lod == 0:
         r = b.rng("tufts")
+        # The hump's own height at (x, z), so that the grass stands in the sod it grows from.
+        def sod(x, z):
+            i = max(0, min(len(xs) - 2, int((x - xs[0]) / (xs[1] - xs[0]))))
+            f = (x - xs[i]) / (xs[i + 1] - xs[i])
+            line = sorted((r[i][2] + (r[i + 1][2] - r[i][2]) * f, r[i][1] + (r[i + 1][1] - r[i][1]) * f) for r in rows)
+            for (z0, y0), (z1, y1) in zip(line, line[1:]):
+                if z0 <= z <= z1:
+                    return y0 + (y1 - y0) * (z - z0) / (z1 - z0)
+            raise ValueError("beside the ridge")
+
         for k in range(7):
             way = 1 if k % 2 else -1
-            blades(b, -1.0 + 0.32 * k + r.uniform(-0.05, 0.05), APEX + 0.06, way * 0.1, r, 2, 0.12, 0.08, way)
+            x, z = -1.0 + 0.32 * k + r.uniform(-0.05, 0.05), way * 0.1
+            low = min(sod(x + e, z) for e in (-0.11, 0.0, 0.11))
+            blades(b, x, low - ROOT, z, r, 2, 0.12, 0.08, way)
 
 
 def edge(b, stations, nose):

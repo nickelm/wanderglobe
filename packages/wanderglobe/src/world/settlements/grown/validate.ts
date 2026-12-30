@@ -38,6 +38,8 @@ const EXTRAS = new Set([
   'lamp',
   'guild',
   'bowl',
+  'raking posts',
+  'byre door',
 ]);
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 
@@ -71,7 +73,11 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
     range(`${type}.stories`, h.stories, 1);
     range(`${type}.dormers`, h.dormers, 0);
     range(`${type}.chimneys`, h.chimneys, 0);
-    number(`${type}.ground`, h.ground, 1.9, 6);
+    // Low walls want a door that breaks the eaves, or one in the gable.
+    const low = h.entry !== undefined || h.ridge === 'across';
+    number(`${type}.ground`, h.ground, low ? 1 : 1.9, 6);
+    if (h.vents) range(`${type}.vents`, h.vents, 0);
+    part(`${type}.entry`, h.entry);
     number(`${type}.upper`, h.upper, 1.9, 6);
     number(`${type}.plinth`, h.plinth, 0, 3);
     number(`${type}.jetty`, h.jetty, 0, 1);
@@ -138,6 +144,14 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
     const flat = (h.roof ?? []).every(([m]) => pack.roofs[m]?.terrace);
     if ((h.court || h.setback || h.stair || h.domes) && !(flat && pack.massive))
       say(`${type}.roof`, 'courts, terraces and domes need massive walls under flat roofs');
+    if (h.short) {
+      const least = pack.houses[h.short]?.length[0] ?? Infinity;
+      if (!(least < h.length[0])) say(`${type}.short`, `${h.short} is no shorter`);
+    }
+    if (h.longFire) {
+      range(`${type}.longFire`, h.longFire, 2);
+      if (!h.interior || !h.vents) say(`${type}.longFire`, 'wants a room, and vents over it');
+    }
     if (h.interior && (h.ground < 3.4 || h.length[0] < 14))
       say(`${type}.interior`, 'too small to enter');
   };
@@ -155,6 +169,7 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
     }
     if (q.skirt !== undefined) number(`${m}.skirt`, q.skirt, 0.1, 0.8);
     if (q.parts) for (const id of Object.values(q.parts)) part(`${m}.parts`, id);
+    if (q.barge) for (const id of Object.values(q.barge)) part(`${m}.barge`, id);
     if (q.slot && !SLOTS.includes(q.slot)) say(`${m}.slot`, 'no such slot');
     for (const c of q.tints ?? []) if (!HEX.test(c)) say(`${m}.tints`, c);
   };
@@ -165,6 +180,18 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
     for (const c of set) if (!HEX.test(c)) say('dyes', c);
   }
 
+  if (pack.layout?.millRoom !== undefined) number('layout.millRoom', pack.layout.millRoom, 0, 60);
+  const lie = pack.layout?.farmsteads;
+  if (lie) {
+    number('farmsteads.household', lie.household, 1, 40);
+    number('farmsteads.turn', lie.turn, 0, 0.8);
+    number('farmsteads.wait', lie.wait, 0, 1000);
+    range('farmsteads.apart', lie.apart, 0);
+    range('farmsteads.sheds', lie.sheds, 0);
+    for (const k of ['frontage', 'depth', 'setback', 'gap'] as const)
+      range(`farmsteads.close.${k}`, lie.close[k], k === 'frontage' || k === 'depth' ? 4 : 0);
+  }
+
   if (!pack.warp) say('warp', 'none');
   else {
     range('warp.sag', pack.warp.sag, 0);
@@ -172,6 +199,8 @@ export function validatePack(pack: StylePack, kit: KitManifest | null = null): s
     number('warp.sagMax', pack.warp.sagMax, 0, 1);
     number('warp.bulge', pack.warp.bulge, 0, 0.3);
     number('warp.wobble', pack.warp.wobble, 0, 0.3);
+    if (pack.warp.bow) number('warp.bow', pack.warp.bow[1], pack.warp.bow[0], 0.7);
+    if (pack.warp.rise) number('warp.rise', pack.warp.rise[1], pack.warp.rise[0], 1);
   }
   for (const [slot, colors] of Object.entries(pack.palette ?? {})) {
     if (!(SLOTS as readonly string[]).includes(slot)) say(`palette.${slot}`, 'no such slot');

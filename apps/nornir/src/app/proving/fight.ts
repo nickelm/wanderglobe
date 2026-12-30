@@ -23,8 +23,8 @@ import { Vector3 } from 'three/webgpu';
 import type { PerspectiveCamera } from 'three/webgpu';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import type { ObstacleField } from '@nickelm/wanderglobe/query';
-import { armorWorn, CARES, HOLD_IDS, placed, PLAIN, tending } from '../../game/classes';
-import type { Build, HoldId } from '../../game/classes';
+import { armorWorn, CARES, LEVELS, placed, placedSecond, PLAIN, tending } from '../../game/classes';
+import type { Build } from '../../game/classes';
 import { arm, CHARM_SLOTS, charmOffered, Combat } from '../../game/combat';
 import { slotLook } from './styleText';
 import type { AbilityId, CharmSlot, CombatEvent, StyleMode, StyleSlot } from '../../game/combat';
@@ -45,7 +45,12 @@ export const PLAYER = 'player';
 /** What the player is unless the page says otherwise: the equal of the foes that wear a hamn. */
 /** What the page chooses of the player's build; its people come with the character. */
 export type Trained = Pick<Build, 'class' | 'level' | 'trains'>;
-export const PLAIN_CLASS: Trained = PLAIN;
+/** Who one is here without asking: of the last level, where the original is played (D-1441). */
+export const PLAIN_CLASS: Trained = { ...PLAIN, level: LEVELS.most };
+
+/** How ready the player and its group are (D-1441): the best gear and all that strengthens, the gear, or nothing. */
+export const READY = ['full', 'gear', 'none'] as const;
+export type Ready = (typeof READY)[number];
 
 /** Pressing a click or a tap counts within this of a dummy's drawn axis (px), or its width if wider. */
 export const PICK_MARGIN = 28;
@@ -146,7 +151,7 @@ export class ProvingFight {
         surge: () => this.asked.push(() => this.combat.surge(PLAYER)),
         strengthen: () => this.asked.push(() => (this.hud.giving = !this.hud.giving)),
         rally: () => this.asked.push(() => this.rally()),
-        hold: (id) => this.asked.push(() => this.hold(id)),
+        hold: (place) => this.asked.push(() => this.hold(place)),
         breakFree: () => this.asked.push(() => this.combat.breakFree(PLAYER)),
         care: (c) => this.asked.push(() => this.combat.care(PLAYER, c, this.hud.caredFor)),
         choose: (id) => this.asked.push(() => this.hud.choose(id)),
@@ -164,6 +169,22 @@ export class ProvingFight {
   /** Of what class and level the player is (WP-2.195), until a character has its own. */
   private of: Trained = PLAIN_CLASS;
   private character: PlayerCharacter | null = null;
+  private readiness: Ready = 'full';
+
+  get ready(): Ready {
+    return this.readiness;
+  }
+
+  set ready(how: Ready) {
+    this.readiness = how;
+    if (this.character) this.arm(this.character);
+    this.prepare();
+  }
+
+  /** Lays on the player what makes it ready, or takes it off. */
+  private prepare(): void {
+    this.combat.strengthen(PLAYER, this.readiness === 'full');
+  }
 
   /**
    * The player swings what this character holds, by its people's quickness and strength (WP-2.172),
@@ -174,7 +195,7 @@ export class ProvingFight {
     this.character = character;
     const { appearance, equipment } = character;
     const held = heldWeapons(equipment);
-    const of = { ...this.of, people: appearance.people };
+    const of = { ...this.of, people: appearance.people, geared: this.readiness !== 'none' };
     const { offHand, chest } = equipment.items;
     arm(
       this.combat,
@@ -205,10 +226,10 @@ export class ProvingFight {
     if (spell) this.combat.cast(PLAYER, spell.id, this.hud.mended(spell));
   }
 
-  /** Puts the target to sleep, roots or stuns it, or wakes a friend. */
-  private hold(id: HoldId): void {
-    if (this.combat.get(PLAYER).spec.spells?.some((s) => s.id === id))
-      this.combat.cast(PLAYER, id, id === 'wake' ? this.hud.sleeper() : null);
+  /** Casts what stands at a place of the second bar: what holds or harms the target, or helps a friend. */
+  private hold(i: number): void {
+    const spell = placedSecond(this.combat.get(PLAYER).spec.spells)[i];
+    if (spell) this.combat.cast(PLAYER, spell.id, this.hud.helped(spell));
   }
 
   /** Takes what a member of the group fights as the player's own target. */
@@ -256,6 +277,7 @@ export class ProvingFight {
   train(of: Trained): void {
     this.of = of;
     if (this.character) this.arm(this.character);
+    this.prepare();
   }
 
   get playerDead(): boolean {
@@ -265,6 +287,7 @@ export class ProvingFight {
   /** Stands the player up again, its target cleared (the page's reset). */
   revive(): void {
     this.combat.revive(PLAYER);
+    this.prepare();
     this.combat.clear(PLAYER);
   }
 
@@ -314,7 +337,7 @@ export class ProvingFight {
       CARE_KEYS.forEach((key, i) => pressed.has(key) && this.charm(CHARM_SLOTS[i]));
     if (pressed.has('ability10')) this.hud.giving = !this.hud.giving;
     if (pressed.has('ability11')) this.rally();
-    HOLD_KEYS.forEach((key, i) => pressed.has(key) && this.hold(HOLD_IDS[i]));
+    HOLD_KEYS.forEach((key, i) => pressed.has(key) && this.hold(i));
     if (pressed.has('ability16')) this.combat.breakFree(PLAYER);
     if (this.hud.other && pressed.has('ability6')) this.onSwap?.();
     if (this.hud.caredFor !== null)

@@ -4575,6 +4575,42 @@ _P-072, the second of its order of work, its other half; P-066, part H; on the g
 - **Files.** `src/game/proving/arena.ts`, `src/game/classes/sheets.ts`, `lines.ts`, `src/game/foes/members.ts`, `src/game/group/script.ts`, `src/app/proving/`; `tests/arena.test.ts`.
 - **Look at.** `proving.html?class=healer&line=pacification&level=30&friend=warrior,runemaster&foes=barsark:6`.
 
+### WP-2.240 The fight at full speed
+
+**Built 2026-12-29; signed off 2026-12-30.** Niklas, that day: "the swing and cast speeds are slow ... Normally you nuke at 1.5 sec at cap speed." The formulas agreed with OpenDAoC's (`GameLiving.CalculateCastingTime`, `AttackComponent`) already; what went into them did not, since our characters wore items that gave nothing and stood without buffs.
+
+- **Gear.** `Build.geared`: 1.5 points a level to what the class grows by and to constitution, dexterity and quickness; 4 health a level; 10% off casts and swings. These are the original's caps (`StatCalculator`, `MaxHealthCalculator`).
+- **Buffs.** `Combat.strengthen` lays on one all that friends of its level could hold on it (`readiness`): the Healer's, and the Shaman's two, strength with constitution and dexterity with quickness, whose class comes later (D-1443). Quickness from a buff now hastens the swing. They end as one falls; a reset on the page brings them back.
+- **What it makes** of a människa at level 50: the strike of 2.6 s takes 1.5 in place of 2.5; two axes swing in under 2.2 s in place of 3.7, and at the floor of 1.5 under the group's haste; a caster has 1,614 health in place of 608, a Warrior 2,706 in place of 1,144.
+- **The page.** Everyone starts at level 50 with gear and buffs. The button _Ready_ and `?ready=full|gear|none` take them off again; `?level=` and `?foelevel=` as before.
+- **Files.** `src/game/classes/{build,levels,spells,strengths}.ts`, `src/game/combat/{arm,combat,charms,strengths}.ts`, `src/game/foes/foes.ts`, `src/app/proving/`; `tests/readiness.test.ts`.
+- **Look at.** `proving.html?class=runemaster&friend=warrior,healer&foes=barsark:4`.
+
+### WP-2.241 The creator: one scale, and how axes are worn
+
+**Built 2026-12-29; signed off 2026-12-30.** Niklas's notes of that day, after his test on the G14.
+
+- **One scale.** The camera frames 3.6 m for every people, so that a vätte is small and a troll large. Zoom is the player's and stays as one goes from people to people. A post beside the figure has a band for each half meter and the meters in figures. The face's view is as before.
+- **Straight ahead.** The character looks where its body faces, however one turns it.
+- **Colors.** Vättar may have blue and purple hair and eyes besides the natural ones; alver blue, green and purple, until the frost's and the wood's have a people each.
+- **At the hip.** An axe or a mace has its head at the waist, and the haft runs back along the thigh. Trolls wear theirs as before.
+- **Two weapons.** The right hand is held farther out at the ready, for all but trolls (`Dual_Ready`, and what begins and ends in it).
+- **Files.** `src/app/character/{creatorStage,stow,plan}.ts`, `src/game/character/peoples.ts`, `tools/characters/authoredDual.ts`, `assets/characters/clips/{dual,frenzy}`; views `axes.*` of `figure.preview.ts`.
+- **Look at.** The start page with `?creator=5`: go from _Troll_ to _Vätte_; _Clothes_, two axes, with _Weapon in hand_ on and off.
+
+### WP-2.242 The Shaman
+
+**Built 2026-12-29; signed off 2026-12-30.** Midgard's second healer (D-1443), the eighth class. Spells and figures are the original's as OpenDAoC has them, each one spell that grows (D-1282).
+
+- **Mending**, shared with the Healer: small heal, heal, group heal, resurrect (30% health at the most). Its own: _Renewal_ for a friend from rank 9 and for the group from 26. No great heal, no instant heal.
+- **Augmentation**, to 50: the Healer's four, and strength with constitution, dexterity with quickness, _Lend insight_ (a caster's attribute) and _Lend edge_ (damage with each blow).
+- **Subterranean**, a new line. By level: _Blight_ (six times, 4 s apart), _Disease_ (from 27 on all round the target), _Root_. By rank: _Stone bolt_ and _Stone strike_ (each every 20 s), _Lend thorns_, _Blight cloud_ from 17, _Crowd root_ from 22, _Disease cloud_ at once from 27.
+- **Ills** (`combat/ills.ts`). Of two blights the greater alone lies on one. A disease slows by 15%, takes 7.5% of strength, halves heals and stops health from coming back; damage does not end it (D-1386). _Cure_, also the Healer's, ends a disease from rank 6 and a blight from 7; so does breaking free.
+- **The page.** The keys F to U hold what a class has for them (`placedSecond`), no longer holds alone. Signs for blight, disease and renewal. The script knows `diseased` and `blighted`, and the Shaman has a list of its own.
+- **Mended on the way.** The buffs of WP-2.240 fell off whoever changed class or armor. They stay now, and the insight is among them.
+- **Files.** `src/game/classes/{ills,sheets,lines,heals,holds,strengths,spells}.ts`, `src/game/combat/ills.ts`, `src/game/group/`, `src/app/proving/`; `tests/shaman.test.ts`.
+- **Look at.** `proving.html?class=shaman&line=subterranean&friend=warrior,runemaster&foes=barsark:4`, and the same with `line=mending`.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.
@@ -4746,15 +4782,15 @@ World track, after WP-2.212 (P-069). Layouts, ground, fields' edges and trees fo
 
 ### WP-2.230 Streets that follow the laid road
 
-World track (Niklas's test in Kesveg, 2026-12-29). A plan's main street strays up to 5 m from the laid road, and 48 of Kesveg's houses reach over the road's edge. The street takes the road's own line and width where it runs along one. _Done when_ no house stands on a laid road's paving in the towns of seeds 3 and 1983.
+World track (Niklas's test in Kesveg, 2026-12-29). A plan's main street strays up to 5 m from the laid road, and 48 of Kesveg's houses reach over the road's edge. The street takes the road's own line and width where it runs along one. _Done when_ no house stands on a laid road's paving in the towns of seeds 3 and 1983. **Signed off** 2026-12-30 (Niklas: "Yes, I suppose (winding was good, but you likely have a reason)"): the street is the laid road, and paving without a street takes no plot. WP-2.255 brings the winding back.
 
 ### WP-2.234 Bridges within a settlement
 
-World track, before WP-2.230 (Niklas in Snatael, 2026-12-29: "This village has a river but just a ford. There should be bridges from the bridge kit (or specific to the village) when you have parts of a village across the river."). A street between houses on both banks crosses on a bridge in the settlement's own style; a ford stays where nothing stands beyond it. _Done when_ Snatael and the other settlements on both banks of seeds 3 and 1983 are crossed dry, and a body walks over.
+World track, before WP-2.230 (Niklas in Snatael, 2026-12-29: "This village has a river but just a ford. There should be bridges from the bridge kit (or specific to the village) when you have parts of a village across the river."). A street between houses on both banks crosses on a bridge in the settlement's own style; a ford stays where nothing stands beyond it. _Done when_ Snatael and the other settlements on both banks of seeds 3 and 1983 are crossed dry, and a body walks over. **Signed off** 2026-12-30 but for the earthen bridge (D-1440, WP-2.254). Of 1,106 plans of settlements on or near water, a sample, 377 have houses on both banks. On history 12 another village, Taurfrek, stands on one bank where Snatael was; Wodanreg is the place to look.
 
 ### WP-2.235 Flags by realm, and palms for all
 
-World track, small (D-1431; Niklas, 2026-12-29: "The palm trees should be exported to the main forest kit so we can use it elsewhere."). A color per settlement for its flags and banners, given by the game; the green palm in the forest's kit, with its far forms, planted where the climate allows. _Done when_ a blue, a green and a red town stand in pictures and palms grow along warm shores.
+World track, small (D-1431; Niklas, 2026-12-29: "The palm trees should be exported to the main forest kit so we can use it elsewhere."). A color per settlement for its flags and banners, given by the game (`CityLayer.setBanner`); banners on the front of the northern guild halls, which had none; the green palm in the forest's kit, with its far forms, planted where the climate allows (D-1433). A forge's fire never rests and smokes at full strength (Niklas in Othlay, 2026-12-29: "the chimney does not seem to be smoking here"). _Done when_ a blue, a green and a red town stand in pictures and palms grow along warm shores. **Signed off** 2026-12-30.
 
 ### WP-2.236 Pile villages in raised timber
 
@@ -4763,6 +4799,27 @@ World track (D-1410). A village on piles in the regions of the wet tropics takes
 ### WP-2.237 Jetties for the towns on lakes
 
 World track, after WP-2.236 (Niklas, 2026-12-29: "We have jetties to use for the lake towns maybe?"). A settlement on a lake gets the harbors' quay and jetties at its size. _Done when_ the lake towns of seeds 3 and 1983 have them, on water deep enough for a boat.
+
+### WP-2.250 Longhouses for the Norse villages
+
+World track (D-1437; "should there not also be a northern village type, i.e. with longhouses?"). A second pack on the northern kit: the longhouse, the chieftain's hall, the boathouse and the sheds round them, and a layout of loose farmsteads. The houses are signed off (2026-12-30, Niklas: "They look great.", D-1439). Built since: the rooms of the inn and the guild hall with board walls and a long hearth (2026-12-30, Niklas, on the pictures: "Norse rooms are great"). Signed off with them on 2026-12-30: cottages on lots too short for a longhouse, the grass of the turf ridges in its sod, the hamlets, villages and towns, and `GivenCulture.pack`, by which the game names a people's pack (a type of the contract, by Niklas's approval, D-1439). The game does not name it yet: until the game track sets it for the Norse realm, every world stands as before. Such a people's villages hold its own houses alone, near a border too (D-1469). _Done when_ the Norse starting village of seed 1983, Deshe Brebarv since history 12, stands in longhouses, the English and the Celtic one are unchanged, and every door is within reach on foot.
+
+### WP-2.254 The earthen bridge, made again
+
+World track (D-1440; Niklas, 2026-12-30: "too blocky and likely needs textures"). Arches between the piers, rounded and slumped edges, and the earthen houses' worn plaster and brick on it. _Done when_ Niklas approves it from pictures, a body walks it as before, and it costs no more than one more draw. **Built** (2026-12-30); Niklas on the pictures the same day: "Earthen bridge looks much better." **Signed off** 2026-12-30.
+
+- **Shape** (`city/earthBridge.ts`, `openings` in `grown/bridges.ts`). One molded body: arches of up to 5 m between piers 6.4 m apart, a wall with a rounded top that rises over the piers, buttresses with blunt heads, round posts at the ends, spouts. Piers grow slimmer over a brook, so that no water is dammed.
+- **Surface.** The earthen houses' worn plaster and dust, bare brick round the arches and at the piers' feet, dark clay at the water.
+- **A body** meets the piers with their buttresses, the arches' haunches and the banks' solid ends.
+- **Cost.** In a draw of its own: 6,400 triangles for a bridge of 31 m near the eye, 2,700 and 1,000 farther off; 14,400 for the longest sampled, 82 m.
+
+### WP-2.255 Roads that bend in towns
+
+World track, at the next generator bump (D-1436), since it moves the laid roads. A road bends gently between its gates in a settlement, and the street with it. _Done when_ main streets wind on seeds 3 and 1983 and no house stands on the paving.
+
+### WP-2.251 Towers on the guild halls, WP-2.252 Kitchens, WP-2.253 Streets on uneven ground
+
+World track, once D-1434, D-1435 and D-1436 are decided. Each _done when_ its decision stands in pictures and a body walks it.
 
 ## Phase 2 polish — later
 

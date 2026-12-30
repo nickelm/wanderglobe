@@ -39,7 +39,11 @@ export const nextClass = (id: ClassId): ClassId =>
  * its companion has nothing to train until it is there (part I).
  */
 export const firstLine = (id: ClassId): LineId | undefined =>
-  id === 'summoner' ? 'strikes' : id === 'priest' ? 'healing' : trainable(id).at(-1);
+  id === 'summoner'
+    ? 'strikes'
+    : id === 'priest' || id === 'shaman'
+      ? 'healing'
+      : trainable(id).at(-1);
 
 export function nextLine({ class: id, trains }: Trained): LineId | undefined {
   const lines = trainable(id);

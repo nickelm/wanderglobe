@@ -100,7 +100,7 @@ import {
   shellMaterial,
 } from './kitMaterial';
 import { driftsByHouse } from './drifts';
-import { dyedPack } from './dyes';
+import { BANNERS, dyedPack, flaggedPack } from './dyes';
 import { PLAIN_DUST } from './dustTone';
 import { setEarthDetail, type SkinName } from './earthMaterial';
 import type { KitMeshState, KitWeather } from './kitMaterial';
@@ -162,6 +162,9 @@ const HELD = 0.6;
 
 interface PlanState {
   index: number;
+  /** The pack as it was given, and the color of its banners. */
+  pack: StylePack | null;
+  flag: string;
   plan: GrownPlan;
   /** The kit of its pack. */
   kit: KitSet;
@@ -188,8 +191,8 @@ interface PlanState {
   rooms: number[];
   /** The chimneys, which house each stands on, and whether its fire is out. */
   hearths: { house: number; hearth: Hearth; cold: boolean }[];
-  /** The decks of a village on piles or of a harbor, and whether they are in reach. */
-  piles: PileWorks | null;
+  /** The decks of a village on piles or of a harbor and the bridges, and whether they are in reach. */
+  piles: PileWorks[];
   decked: boolean;
   /** An earthen plan's dust (`setDust`). */
   dust: Vector3;
@@ -247,7 +250,7 @@ function* shellPieces(
 
 /** The grammar as the layer's composer, by the kit's manifest (null: every part a box). */
 export function grammarModeler(manifest: KitManifest | null): HouseModeler {
-  return (house, { pack, stone, year, kit, ground }) => {
+  return (house, { pack, stone, year, kit, ground, flag }) => {
     if (!pack?.houses[house.type]) throw new Error(`grown: the pack builds no ${house.type}`);
     const build = composeHouse(house, pack, manifest, stone);
     const age = Math.min(1, Math.max(0, year - house.built) / 300);
@@ -271,7 +274,8 @@ export function grammarModeler(manifest: KitManifest | null): HouseModeler {
       details: build.parts
         .filter((p) => p.cls !== 'shell')
         .map((p) => ({ ...p, ...placeDetail(build, p) })),
-      colors: build.colors,
+      // The banners of a guild hall: their slot is nothing else's on such a house.
+      colors: house.type === 'guildhall' ? { ...build.colors, leaf: flag } : build.colors,
       lit: build.lit,
       late: build.late,
       soot: house.state === 'burnt' ? 0.5 : house.state === 'scorched' ? 0.25 : 0,
@@ -455,12 +459,18 @@ export class GrownLayer {
     plan: GrownPlan,
     groundAt: GroundHeight = () => null,
     pack: StylePack | null = PACKS[plan.grown.pack] ?? null,
+    /** The color of its flags (sRGB). */
+    flag: string = BANNERS.red,
   ): void {
     this.removePlan(index);
     const g = plan.grown;
     const box = [Infinity, Infinity, -Infinity, -Infinity];
     let z = 0;
-    const decks = g.piles ?? g.harbor;
+    const decks = g.piles ?? g.harbor ?? null;
+    const { bridges = [] } = g;
+    const earthen = bridges.filter((b) => b.style === 'earth');
+    const timber = bridges.filter((b) => b.style !== 'earth');
+    const dust = new Vector3(...PLAIN_DUST);
     const seen = (x: number, y: number) => {
       box[0] = Math.min(box[0]!, x);
       box[1] = Math.min(box[1]!, y);
@@ -481,18 +491,22 @@ export class GrownLayer {
     const reach = Math.sqrt((box[2]! - cx) ** 2 + (box[3]! - cy) ** 2) + 30;
     const [ox, oy, oz] = planPoint(frame, cx, cy, z);
     const kit = this.kitSet(pack?.kit ?? '');
-    const dyed = dyedPack(plan, pack);
+    const dyed = flaggedPack(dyedPack(plan, pack), flag);
     const context: HouseContext = {
       pack: dyed,
       stone: g.past.stone,
       year: g.past.presentYear,
       kit: kit.library,
       ground: groundAt,
+      flag,
     };
     const origin = new Vec3d(ox, oy, oz);
+    const boats = this.kitSet(BOATS).library;
     const state: PlanState = {
       index,
       plan,
+      pack,
+      flag,
       kit,
       frame,
       cx,
@@ -511,11 +525,27 @@ export class GrownLayer {
       covered: false,
       rooms: g.houses.flatMap((h, k) => (!h.pack && pack?.houses[h.type]?.interior ? [k] : [])),
       hearths: hearthsOf(index, plan, frame),
-      piles: decks
-        ? new PileWorks(decks, frame, origin, this.shell, this.group, this.kitSet(BOATS).library)
-        : null,
+      piles: [
+        ...(decks || timber.length > 0
+          ? [new PileWorks(decks, frame, origin, this.shell, this.group, boats, timber)]
+          : []),
+        ...(earthen.length > 0
+          ? [
+              new PileWorks(
+                null,
+                frame,
+                origin,
+                this.skin('earth').shell,
+                this.group,
+                boats,
+                earthen,
+                dust,
+              ),
+            ]
+          : []),
+      ],
       decked: false,
-      dust: new Vector3(...PLAIN_DUST),
+      dust,
       // Boxes would close the air under houses on posts: their shells stay, as on a deck.
       far: g.piles || pack?.houses.cottage?.raised ? PILE_RANGES.far : null,
       guests: null,
@@ -545,7 +575,7 @@ export class GrownLayer {
   private guestsOf(s: PlanState, own: HouseContext): PlanState | null {
     const first = s.plan.grown.houses.find((h) => h.pack);
     if (!first) return null;
-    const pack = dyedPack(s.plan, packOf(own.pack, first));
+    const pack = flaggedPack(dyedPack(s.plan, packOf(own.pack, first)), own.flag);
     const kit = this.kitSet(pack?.kit ?? '');
     const context: HouseContext = { ...own, pack, kit: kit.library };
     const { drifts: _, ...source } = s.source;
@@ -559,7 +589,7 @@ export class GrownLayer {
       rooms: [],
       // Smoke, decks and lanterns are the whole plan's.
       hearths: [],
-      piles: null,
+      piles: [],
       source: {
         ...source,
         pack,
@@ -584,7 +614,7 @@ export class GrownLayer {
     if (!s) return;
     this.release(s);
     if (s.guests) this.release(s.guests);
-    s.piles?.dispose();
+    for (const w of s.piles) w.dispose();
     this.impostors?.remove(index);
     this.plans.delete(index);
     this.smokeEye.x = Infinity;
@@ -604,6 +634,20 @@ export class GrownLayer {
       for (const cells of levels.values())
         for (const c of cells.values()) if (c.mesh) c.mesh.userData.kit.level = s.level;
     this.dropLanterns(s);
+  }
+
+  /**
+   * The color of a settlement's banners from now on (sRGB): the plan is drawn again with it, its
+   * light and its ruins as they were.
+   */
+  setBanner(index: number, flag: string): void {
+    const s = this.plans.get(index);
+    if (!s || s.flag === flag) return;
+    const { level, ruins, dust } = s;
+    this.setPlan(index, s.frame, s.plan, s.source.ground, s.pack, flag);
+    this.setLighting(index, level);
+    for (const [building, state] of ruins) this.setRuin(index, building, state);
+    this.setDust(index, [dust.x, dust.y, dust.z]);
   }
 
   /** Shows a building in another state than its record's (null: its own again). */
@@ -667,6 +711,11 @@ export class GrownLayer {
     const { pack } = s.source;
     const name: SkinName | null = pack?.massive ? 'earth' : pack?.damp ? 'damp' : null;
     if (!name) return { shell: this.shell, paving, parts: this.parts, plants };
+    return { ...this.skin(name), paving, plants };
+  }
+
+  /** The materials of a skin, made on the first call. */
+  private skin(name: SkinName): { shell: MeshBasicNodeMaterial; parts: KitPools } {
     let skin = this.skins.get(name);
     if (!skin) {
       const { lighting, weather, room } = this;
@@ -679,7 +728,7 @@ export class GrownLayer {
       this.skins.set(name, skin);
       this.group.add(skin.parts.group);
     }
-    return { ...skin, paving, plants };
+    return skin;
   }
 
   private dropLanterns(s: PlanState): void {
@@ -747,10 +796,10 @@ export class GrownLayer {
     const r = this.ranges_;
     const far = s.far ?? r.far;
     const most = Math.max(far, r.plants + r.plantFade);
-    if (s.piles) {
+    if (s.piles.length > 0) {
       // A harbor's decks are drawn on where the city layer's boxes have taken the houses over.
       const decked = Math.max(above, eye.distanceTo(s.origin) - s.reach) < PILE_RANGES.far;
-      if (!decked && s.decked) s.piles.dispose();
+      if (!decked && s.decked) for (const w of s.piles) w.dispose();
       s.decked = decked;
     }
     if (above > most + 200 || eye.distanceTo(s.origin) > s.reach + most + CELL[Level.Far]) {
@@ -789,7 +838,7 @@ export class GrownLayer {
       }
       if (wanted.size !== cells.size) this.dropCells(s, level, (key) => wanted.has(key));
     }
-    if (s.piles && !s.piles.stands) s.covered = false;
+    if (s.piles.some((w) => !w.stands)) s.covered = false;
     if (!s.source.guests && !s.lanterns && s.plan.grown.lanterns.length)
       s.lanterns = this.makeLanterns(s);
     this.setBands(s, ex, ey, ez);
@@ -855,8 +904,8 @@ export class GrownLayer {
 
   /** Builds the decks of villages on piles, a few timbers at a time. */
   private raise(): void {
-    const waiting = [...this.plans.values()].filter((s) => s.decked && !s.piles?.built);
-    const works = waiting.flatMap((s) => (s.piles ? [s.piles] : []));
+    const decked = [...this.plans.values()].filter((s) => s.decked);
+    const works = decked.flatMap((s) => s.piles.filter((w) => !w.built));
     if (works.length === 0) return;
     const lease = layerLease(this.builds, this.ownBuilds, this.buildBudgetMs, 'grown');
     for (const w of works) while (!w.built && lease.next()) w.step();
@@ -886,8 +935,9 @@ export class GrownLayer {
           );
       }
     if (s.lanterns) placeCameraRelative(s.lanterns, s.origin, eye);
-    if (s.piles && s.decked)
-      s.piles.place(eye, Math.max(0, eye.distanceTo(s.origin) - s.reach), this.tide);
+    if (s.decked)
+      for (const w of s.piles)
+        w.place(eye, Math.max(0, eye.distanceTo(s.origin) - s.reach), this.tide);
   }
 
   /** The lighting level of a settlement's windows at its own hour; lanterns burn at any over 0. */
@@ -1110,8 +1160,8 @@ export class GrownLayer {
             stats.shadowTriangles += triangles;
           }
         }
-      if (s.piles && s.decked) {
-        const n = s.piles.count(eye, view);
+      for (const w of s.decked ? s.piles : []) {
+        const n = w.count(eye, view);
         stats.deckDraws += n.draws;
         stats.deckTriangles += n.triangles;
         stats.draws += n.draws;
@@ -1175,13 +1225,31 @@ const NOTHING = {
 
 const smokeless = new Vec3d();
 
-/** Where the fire of a room's hearth burns: on the logs, behind and under the light it throws. */
+/**
+ * Where the fire of a room's hearth burns: on the logs, behind and under the light it throws, or
+ * where the room says that its long hearth lies.
+ */
 function fireOf(
   room: LitRoom,
   house: House,
   frame: SettlementFrame,
   eye: Readonly<Vec3d>,
 ): FirePlace | null {
+  if (room.fire) {
+    const { at: spot, along: dir, count, apart } = room.fire;
+    const place = placeIn(house, frame, eye);
+    const o = place(...spot);
+    const unit = (p: V3) => new Vector3(p[0] - o[0], p[1] - o[1], p[2] - o[2]).normalize();
+    const [x, y, z] = spot;
+    return {
+      at: new Vec3d(o[0] + eye.x, o[1] + eye.y, o[2] + eye.z),
+      // `along` × `out` points up here too.
+      along: unit(place(x + dir[0], y, z + dir[2])),
+      out: unit(place(x + dir[2], y, z - dir[0])),
+      count,
+      apart,
+    };
+  }
   const light = room.lights.find((l) => l.kind === 'hearth');
   const box = room.rooms[0];
   if (!light || !box) return null;
@@ -1219,8 +1287,10 @@ function hearthsOf(index: number, plan: GrownPlan, frame: SettlementFrame): Plan
       if (past < least) [least, house] = [past, k];
     }
     const [px, py, pz] = planPoint(frame, x, y, hearths[i + 2]!);
-    const seed = hash01(index, i, 29);
-    const scale = 0.7 + 0.5 * hash01(index, i, 31);
+    // A smith's fire never rests, and shows from down the street.
+    const forge = houses[house]?.type === 'smithy' ? 1 : 0;
+    const seed = hash01(index, i, 29) + forge;
+    const scale = (forge ? 0.95 : 0.7) + 0.5 * hash01(index, i, 31);
     out.push({ house, cold: false, hearth: { pos: new Vec3d(px, py, pz), seed, scale } });
   }
   return out;

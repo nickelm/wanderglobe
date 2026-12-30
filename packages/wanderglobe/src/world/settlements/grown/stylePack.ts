@@ -117,6 +117,8 @@ export interface CourtRule {
 export interface HouseRule {
   /** Footprint (m), ridge along the length. */
   length: Range;
+  /** What stands in its place where a lot leaves it no room for its least length. */
+  short?: HouseType;
   width: Range;
   stories: Range;
   /** Wall height (m) of the ground floor and of each upper one. */
@@ -140,6 +142,13 @@ export interface HouseRule {
   /** Length (m) of an open work bay on the street under a lean-to roof; absent, none. */
   workBay?: number;
   chimneys: Range;
+  /** Openings in the ridge for the smoke of a hearth without a chimney: how many. */
+  vents?: Range;
+  /**
+   * The part that stands round the main door and breaks low eaves for it; with one, the walls may
+   * be lower than a door.
+   */
+  entry?: string;
   /** Part ids. */
   door: string;
   window: string;
@@ -166,6 +175,11 @@ export interface HouseRule {
   lowerDoor?: string;
   /** What a body finds inside; absent, nobody enters. */
   interior?: 'common room' | 'guild hall';
+  /**
+   * Its room is a longhouse's: boards for lime, open windows, and in place of the fireplace a
+   * hearth in the middle of the floor, so many meters long (a guild hall's the least of them).
+   */
+  longFire?: Range;
   /** Rooms round a court; absent, one block. */
   court?: CourtRule;
   /** Chance that upper stories cover only a part of the ground floor, and the share left open. */
@@ -191,6 +205,8 @@ export interface RoofRule {
   gable: number;
   /** Kit parts: the eave strip, the field, the ridge and the verge; null draws plain planes. */
   parts: { eave: string; field: string; ridge: string; verge: string } | null;
+  /** Boards up a free gable's edges, and the ends by which they cross over the ridge. */
+  barge?: { board: string; horn: string };
   /** The slot its faces are made of, and its colors where they differ from the slot's palette. */
   slot?: Slot;
   tints?: string[];
@@ -211,6 +227,13 @@ export interface WarpRule {
   lean: Range;
   bulge: number;
   wobble: number;
+  /**
+   * The long walls' bow of a house that nobody enters and that stands free: how far each draws in
+   * at the house's ends, as a share of its length, and at most (m).
+   */
+  bow?: Range;
+  /** How much higher the ridge is in its middle, as a share of its length, and at most (m). */
+  rise?: Range;
 }
 
 /** How lanes run where houses stand wall to wall (WP-2.210); without it, as in the north. */
@@ -235,6 +258,25 @@ export interface WebRule {
   near: number;
   /** What a meter of a main road weighs as walking: the lower, the more a town strings out. */
   road: number;
+}
+
+/**
+ * How the villages and hamlets of loose farmsteads lie (WP-2.250): each house stands on ground of
+ * its own beside a track, with its small houses round it, and the hall has the highest ground.
+ */
+export interface FarmsteadRule {
+  /** People on a farmstead. */
+  household: number;
+  /** Open ground between one lot and the next along a track (m). */
+  apart: Range;
+  /** How far a house may stand turned from the track's line (rad). */
+  turn: number;
+  /** How much farther people walk along the tracks there are before another opens (m). */
+  wait: number;
+  /** Small houses round a farmhouse; about half as many round a cottage. */
+  sheds: Range;
+  /** The lots where the ground has no room for farmsteads: under a cliff, on a spit. */
+  close: PlotRule;
 }
 
 export interface StylePack {
@@ -264,12 +306,19 @@ export interface StylePack {
       plots?: Partial<Record<QuarterKind, PlotRule>>;
       mix?: Partial<Record<QuarterKind, Partial<Record<HouseType, number>>>>;
     };
+    /** Its villages and hamlets are loose farmsteads; absent, they stand close as in the north. */
+    farmsteads?: FarmsteadRule;
     web?: WebRule;
     /**
      * Its villages and hamlets lie along the water where there is any: how far a lane follows the
      * shore each way, by the root of the people (m).
      */
     shore?: number;
+    /**
+     * How far a mill stands from the town's wall (m), and then its lane never runs through the wall;
+     * absent, wherever its lot is free.
+     */
+    millRoom?: number;
     /** The steepest ground its houses stand on, where that is not the usual (rise over run). */
     steep?: number;
     /** In a town the houses round courts fill their lots, and lots keep no gardens behind. */

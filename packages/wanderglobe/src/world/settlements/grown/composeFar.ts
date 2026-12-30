@@ -45,7 +45,7 @@ function walls(d: Draft): void {
           onRun(ground, 0, 0),
         ),
         'stone',
-        { cut: 0, lods: FAR, shade: 0.88 },
+        { cut: d.bowed ? CUT : 0, lods: FAR, shade: 0.88 },
       );
       // One face per run of stories made alike.
       const levels = up ? m.levels : [m.levels[0]!];

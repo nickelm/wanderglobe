@@ -7,13 +7,19 @@
  */
 import {
   AgXToneMapping,
+  CanvasTexture,
   CircleGeometry,
+  CylinderGeometry,
   DirectionalLight,
+  Group,
   HemisphereLight,
   Mesh,
   MeshLambertNodeMaterial,
   PerspectiveCamera,
   Scene,
+  Sprite,
+  SpriteNodeMaterial,
+  SRGBColorSpace,
   Vector3,
   WebGPURenderer,
 } from 'three/webgpu';
@@ -36,8 +42,13 @@ export type StageFocus = 'body' | 'face';
 export const STAGE_TUNING = {
   /** Vertical field of view (degrees). */
   fov: 26,
-  /** The framed height and the place looked at, in shares of the stature. */
-  body: { span: 1.36, at: 0.54 },
+  /**
+   * The framed height (m), one for every people, so that one sees how large each is, and where in it
+   * the ground lies; one taller than what is framed is looked at in its middle, `at` of its stature.
+   */
+  body: { span: 3.6, low: 0.43, at: 0.54 },
+  /** The post beside the figure: its height, where it stands and how near a narrow picture's edge (m, a share). */
+  post: { height: 3, x: 1.5, z: -0.35, edge: 0.84 },
   /** The same in heights of the face, from the chin to the brow's top. */
   face: { span: 2.7, at: 0.62 },
   /** How far the camera stands over what it looks at, a share of its distance: 0 for a face. */
@@ -47,8 +58,6 @@ export const STAGE_TUNING = {
   zoom: { min: 0.35, max: 1.5, step: 0.88 },
   /** Radians a pixel of drag; the spin left over when it is let go fades at `drag` (1/s). */
   turn: { perPixel: 0.0085, drag: 4 },
-  /** The character meets the eye while it is turned less than this from it (rad). */
-  meets: 0.75,
   /** Seconds between two small gestures of the character. */
   gestures: { first: 6, every: 13 },
   /** The most pixels a CSS pixel gets. */
@@ -79,15 +88,15 @@ export class CreatorStage {
   private zoom = 1;
   private focus: StageFocus = 'body';
   /** What the camera has come to: the height it looks at, the height it frames. */
-  private at = 0.9;
-  private span = 2.2;
+  private at = 1.55;
+  private span: number = STAGE_TUNING.body.span;
   private over: number = STAGE_TUNING.over;
   private settled = false;
   private drawn = false;
   private gestureIn: number = STAGE_TUNING.gestures.first;
   private gestures = 0;
-  /** The clips look down a little; this lifts the eyes to the camera. */
-  private readonly toEye = { x: 0, y: 0.16, z: 1 };
+  /** The clips look down a little; this lifts the eyes to the horizon, straight ahead of the body. */
+  private readonly ahead = { x: 0, y: 0.16, z: 1 };
   private wanted: PlayerCharacter | null = null;
   private shown: PlayerCharacter | null = null;
   private waits = false;
@@ -159,13 +168,14 @@ export class CreatorStage {
     const floor = new Mesh(new CircleGeometry(1, 48).rotateX(-Math.PI / 2), ground);
     floor.receiveShadow = true;
     this.floor = floor;
-    scene.add(floor);
+    scene.add(floor, this.post);
     this.sizes = new ResizeObserver(() => this.resize());
     this.sizes.observe(canvas);
     this.listen();
   }
 
   private readonly floor: Mesh;
+  private readonly post = measuringPost();
 
   // ---- What is shown
 
@@ -406,7 +416,7 @@ export class CreatorStage {
       cam.far = 7 * height;
       cam.updateProjectionMatrix();
     }
-    this.floor.scale.setScalar(0.95 * height);
+    this.floor.scale.setScalar(Math.max(2.4, 0.95 * height));
   }
 
   private draw(dt: number): void {
@@ -435,12 +445,8 @@ export class CreatorStage {
       if (Math.abs(this.spin) < 0.02) this.spin = 0;
     }
     figure.object.rotation.y = this.angle;
-    // It looks at who looks at it, but holds still for a look from the side.
-    const eyes = figure.drive;
-    const away = Math.abs(Math.atan2(Math.sin(this.angle), Math.cos(this.angle)));
-    this.toEye.x = -Math.sin(this.angle);
-    this.toEye.z = Math.cos(this.angle);
-    eyes.lookAt = away < STAGE_TUNING.meets ? this.toEye : null;
+    // Straight ahead, however it is turned: so its profile is one.
+    figure.drive.lookAt = this.ahead;
     this.gesture(dt);
     figure.update(dt, FINEST);
     if (figure.waits !== this.waits && this.ready) this.onWaiting((this.waits = figure.waits));
@@ -467,8 +473,8 @@ export class CreatorStage {
     const T = STAGE_TUNING;
     const { figure, camera } = this;
     const { height } = figure!.bounds;
-    let at = T.body.at * height;
-    let span = T.body.span * height;
+    let { span } = T.body;
+    let at = Math.max(T.body.low * span * this.zoom, T.body.at * height);
     let ahead = 0;
     if (this.focus === 'face') {
       // The middle of the face as the head carries it now: a troll's lies under its brow.
@@ -487,16 +493,51 @@ export class CreatorStage {
     const k = this.settled && !this.calm ? 1 - Math.exp(-T.follow * dt) : 1;
     this.at += (at - this.at) * k;
     this.span += (span * this.zoom - this.span) * k;
+    this.post.visible = this.focus !== 'face';
     this.settled = true;
     // A tall narrow view must hold the shoulders too.
     const wide = Math.max(1, 0.62 / camera.aspect);
     const away = (0.5 * this.span * wide) / Math.tan((0.5 * T.fov * Math.PI) / 180);
+    const half = 0.5 * this.span * wide * camera.aspect;
+    this.post.position.set(Math.min(T.post.x, T.post.edge * half), 0, T.post.z);
     const over = this.focus === 'face' ? 0 : T.over;
     this.over += (over - this.over) * k;
     camera.position.set(0, this.at + this.over * away, away + ahead * Math.cos(this.angle));
     look.set(0, this.at, 0);
     camera.lookAt(look);
   }
+}
+
+/** A post of 3 m with a band for each half meter and the meters in figures. */
+function measuringPost(): Group {
+  const { height } = STAGE_TUNING.post;
+  const post = new Group();
+  const band = new CylinderGeometry(0.035, 0.035, 0.5, 12);
+  const woods = ['#cdbb94', '#7a5a3c'].map((c) => new MeshLambertNodeMaterial({ color: c }));
+  for (let i = 0; i < 2 * height; i++) {
+    const m = new Mesh(band, woods[i % 2]);
+    m.position.y = 0.25 + 0.5 * i;
+    m.receiveShadow = true;
+    post.add(m);
+  }
+  for (let meters = 1; meters <= height; meters++) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 64;
+    const g = canvas.getContext('2d')!;
+    g.font = '600 46px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = '#efe6d2';
+    g.fillText(`${meters} m`, 64, 34);
+    const map = new CanvasTexture(canvas);
+    map.colorSpace = SRGBColorSpace;
+    const label = new Sprite(new SpriteNodeMaterial({ map, transparent: true, depthWrite: false }));
+    label.scale.set(0.36, 0.18, 1);
+    label.position.set(-0.2, meters, 0.05);
+    post.add(label);
+  }
+  return post;
 }
 
 const FINEST = { distance: 0, visible: true };

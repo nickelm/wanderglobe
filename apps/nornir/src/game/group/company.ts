@@ -79,6 +79,10 @@ export function shows(f: Fighter, state: State, now: number): boolean {
       return f.slowed(now);
     case 'cursed':
       return now < f.sluggishUntil || Object.values(f.charmed.curses).some((c) => now < c.until);
+    case 'diseased':
+      return f.ails.ill(now);
+    case 'blighted':
+      return f.ails.blight !== null;
     case 'casting':
       return f.casting !== null;
   }
@@ -415,7 +419,7 @@ export class Company {
           break;
         }
         case 'mana':
-          if (!f.spec.mana || !than(f.mana / f.spec.mana, c.under, c.share)) return undefined;
+          if (!f.spec.mana || !than(f.mana / f.fullMana, c.under, c.share)) return undefined;
           break;
         case 'away':
           if (!t || !than(this.combat.distance(f, t), c.under, c.m)) return undefined;
@@ -478,8 +482,13 @@ export class Company {
         if (act.on && !to) return false;
         return act.spells.some((id) => {
           const s = own(id);
-          const atFoe = s && (s.damage || s.does?.kind === 'hold' || (isCharm(s.does) && !s.own));
-          if (!s || (atFoe && !t)) return false;
+          const atFoe =
+            s &&
+            (s.damage ||
+              s.does?.kind === 'hold' ||
+              s.does?.kind === 'disease' ||
+              (isCharm(s.does) && !s.own));
+          if (!s || (atFoe && !t) || this.lies(f, s, atFoe ? t : to)) return false;
           return this.casts(f, s, s.own || atFoe ? null : to, mind);
         });
       }
@@ -571,7 +580,7 @@ export class Company {
       }
       case 'strike': {
         const strikes = spells
-          .filter((s) => s.damage && !s.area)
+          .filter((s) => s.damage && !s.area && !s.over)
           .map((s) => ({ s, worth: (s.damage![0] + s.damage![1]) / s.cast }))
           .sort((a, b) => b.worth - a.worth);
         return !!t && strikes.some(({ s }) => this.casts(f, s, null, mind));
@@ -586,7 +595,7 @@ export class Company {
             .inArea(f, at, s)
             .some(({ f: o }) => soon.has(o.id) || shows(o, 'asleep', combat.time));
         return spells
-          .filter((s) => s.damage && s.area && !!s.own === round)
+          .filter((s) => s.damage && s.area && !s.over && !!s.own === round)
           .some((s) => !wakes(s) && this.casts(f, s, null, mind));
       }
       case 'ward': {
@@ -606,6 +615,25 @@ export class Company {
         return !!next && this.casts(f, next.spell, to, mind);
       }
     }
+  }
+
+  /**
+   * Whether what goes on by itself lies there already, on all it would come to, or would wake a foe that
+   * sleeps: then it is not cast.
+   */
+  private lies(f: Fighter, s: Spell, on: Fighter | null): boolean {
+    const { combat } = this;
+    const { time } = combat;
+    if (f.casting?.spell === s) return false;
+    if (s.heals?.over) {
+      const all = s.heals.to === 'one' ? [on ?? f] : this.all.filter((g) => !g.dead);
+      return all.every((g) => g.ails.renewal !== null || g.health >= g.full);
+    }
+    const disease = s.does?.kind === 'disease';
+    if (!s.over && !disease) return false;
+    const reached = combat.inArea(f, s.own ? f : on!, s).map((x) => x.f);
+    const has = (g: Fighter) => (disease ? g.ails.ill(time) : g.ails.blight !== null);
+    return reached.every(has) || (!!s.area && reached.some((g) => shows(g, 'asleep', time)));
   }
 
   private holds(f: Fighter, id: LineStyleId): boolean {

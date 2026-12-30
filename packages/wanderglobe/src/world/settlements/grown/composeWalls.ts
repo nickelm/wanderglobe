@@ -17,6 +17,7 @@ import {
   type Draft,
   type Run,
 } from './composeDraft';
+import { byreSide, entryDepth, headroom } from './composeHearth';
 import { bareCorner, bareStretches } from './grammarCourts';
 import { massesOf, rectOf, SIDES, type Level, type Mass, type Side } from './grammarMasses';
 import { layMassive } from './composeMassive';
@@ -498,7 +499,7 @@ export function skirt(d: Draft, run: Run, off: number): void {
   const a = onRun(run, -off * 0.5, 0, off * 0.5);
   const b = onRun(run, run.length + off * 0.5, 0, off * 0.5);
   d.face([a[0], y0, a[2], b[0], y0, b[2], b[0], y1, b[2], a[0], y1, a[2]], 'stone', {
-    cut: 0,
+    cut: d.bowed ? 1.2 : 0,
     shade: 0.75,
   });
 }
@@ -539,7 +540,9 @@ function mainDoor(d: Draft, pieces: WallPiece[]): MainDoor | null {
   const p =
     fronts.find((q) => q.mass.role === 'main' && q.run.length > info.size[0] + 0.8) ?? fronts[0];
   if (!p) return null;
-  const half = Math.min(p.run.length / 2, Math.max(info.size[0], porch) / 2 + 0.3);
+  const deep = entryDepth(d);
+  const box = deep > 0 ? d.part(d.rule.entry!).info.size[0] : 0;
+  const half = Math.min(p.run.length / 2, Math.max(info.size[0], porch, box) / 2 + 0.3);
   const grand = d.rule.porch === 'wide' || d.house.gableFront;
   const share = grand ? 0.42 + 0.16 * u : u < 0.5 ? 0.18 + 0.3 * u * 2 : 0.52 + 0.3 * (u - 0.5) * 2;
   // The middle of a bay, so that posts stand clear of it.
@@ -578,8 +581,10 @@ function mainDoor(d: Draft, pieces: WallPiece[]): MainDoor | null {
     };
     return { piece: p, s: at, width: ow, height: oh * k, anchor };
   }
-  const fit = Math.min(1, (p.level.h - 0.02) / info.size[1], (p.run.length - 0.2) / info.size[0]);
-  const w = info.size[0] * fit;
+  // An entry breaks the eaves, however low the wall.
+  const tall = deep > 0 ? info.size[1] : headroom(d, p, info.size[0]);
+  const fit = Math.min(1, tall / info.size[1], (p.run.length - 0.2) / info.size[0]);
+  const w = Math.max(box, info.size[0] * fit);
   p.taken.push([s - w / 2 - 0.12, s + w / 2 + 0.12]);
   const burnt = d.house.state === 'burnt' || d.house.state === 'ruined';
   const open = d.rule.interior !== undefined && !burnt;
@@ -589,7 +594,7 @@ function mainDoor(d: Draft, pieces: WallPiece[]): MainDoor | null {
   if (!burnt && (!open || d.part(id).real))
     part = d.put(
       id,
-      onRun(p.run, s, 0, open ? 0 : clearOf(d, wallPart(d, p.level, 0, false))),
+      onRun(p.run, s, 0, open ? 0 : deep || clearOf(d, wallPart(d, p.level, 0, false))),
       facing(p.run.out),
       [fit, fit, 1],
       r,
@@ -603,7 +608,7 @@ function mainDoor(d: Draft, pieces: WallPiece[]): MainDoor | null {
     width: ow * fit,
     height: oh * fit,
     anchor: {
-      at: onRun(p.run, s, 0),
+      at: onRun(p.run, s, 0, deep),
       out: p.run.out,
       width: ow * fit,
       height: oh * fit,
@@ -678,11 +683,12 @@ function window(d: Draft, p: WallPiece, wanted: string, b: Bay, r: Rng): boolean
 }
 
 /** The boarded triangles under the roof, with a window where the attic is lived in. */
-function gables(d: Draft, hipClips: Map<string, number>): void {
+function gables(d: Draft, hipClips: Map<string, number>, door: MainDoor | null): void {
   if (!standing(d)) return;
   const r = d.rng.fork('gables');
   const { main, wing, bay } = d.shape;
   const size = d.part('gable-field').info.size;
+  const byre = byreSide(d, door);
   for (const mass of wing ? [main, wing] : [main]) {
     const rise = mass.top - mass.eaves;
     if (rise < 0.2) continue;
@@ -703,7 +709,11 @@ function gables(d: Draft, hipClips: Map<string, number>): void {
       );
       const want = r.chance(0.35 + 0.6 * (d.rule.windows ?? 0.5)) || side === 'front';
       if (!want || mass.sides[side] === 'party' || size[1] <= 0) return;
-      gableWindow(d, mass, run, i, bay?.side === side && mass === main ? bay.height + 4.4 : 0, r);
+      let over = bay?.side === side && mass === main ? bay.height + 4.4 : 0;
+      // Over a door that reaches up into the gable of a low house.
+      if (d.rule.ground < 1.9 && mass === main && (side === byre || side === door?.piece.run.side))
+        over = d.part(side === byre ? 'door-barn' : d.rule.door).info.size[1] + 0.2;
+      gableWindow(d, mass, run, i, over, r);
     });
   }
 }
@@ -778,7 +788,7 @@ export function composeWalls(
   wallBays(d, pieces, door);
   corners(d);
   jetties(d);
-  gables(d, hipClips);
+  gables(d, hipClips, door);
   return { pieces, door, doors };
 }
 
@@ -790,7 +800,7 @@ export function composeWindows(d: Draft, w: Walls): void {
 
 /** A porch keeps the wall it covers clear of windows. */
 function reservePorch(d: Draft, door: MainDoor | null): void {
-  if (!door || d.rule.porch === 'none' || !standing(d)) return;
+  if (!door || d.rule.porch === 'none' || d.rule.entry || !standing(d)) return;
   const w = d.part(porchId(d)).info.size[0];
   door.piece.taken.push([door.s - w / 2, door.s + w / 2]);
 }

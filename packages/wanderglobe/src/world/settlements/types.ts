@@ -201,11 +201,11 @@ export interface SettlementInput {
   /** Regional roads through it, with their class (0 main road, 1 local road). */
   arterials: { points: number[]; roadClass: number }[];
   /**
-   * The same roads as they are laid and drawn, unsimplified, with half their paving (m). A plan's
-   * street winds a little beside them, so whatever stands by a road is measured from these.
+   * The same roads as they are laid and drawn, unsimplified, with half their paving (m), in the
+   * same order. A grown plan's street has this line and this width (WP-2.230).
    */
   laid?: { points: number[]; half: number }[];
-  /** The id of the pack it is grown with, in place of its style's (a debug and tool switch). */
+  /** The id of the pack it is grown with, in place of its style's: its region's or its people's. */
   pack?: string;
   /**
    * Houses of a neighboring region's among its own (WP-2.211): their pack's id, their share of its
@@ -218,8 +218,8 @@ export interface SettlementInput {
   landing?: [number, number];
   /** Bearings (rad, counterclockwise from east) of the tracks that leave it (D-140). */
   ways?: number[];
-  /** Rivers with their half-widths (m), and coasts as polylines. */
-  rivers: { points: number[]; halfWidth: number }[];
+  /** Rivers with their half-widths (m) and their water's level (m) where it is known, and coasts as polylines. */
+  rivers: { points: number[]; halfWidth: number; level?: number }[];
   /** Small streams: streets and plots run over them, but no building stands in one. */
   brooks?: { points: number[]; halfWidth: number }[];
   coasts: Polyline[];

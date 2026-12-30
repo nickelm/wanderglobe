@@ -5,6 +5,7 @@
  */
 import * as exact from '../../core/exact';
 import { Vec3d } from '../../core/vec3d';
+import { NO_SURFACE } from '../riverIndex';
 import type { RiverSegments } from '../riverIndex';
 import { ROAD_WIDTH, SETTLEMENT_PILES, SETTLEMENT_PORT, URBAN_VERTICES } from '../graph/graph';
 import { builtUpRadius } from '../graph/urban';
@@ -300,9 +301,11 @@ export function settlementInput(
       if (ax * frame.cx + ay * frame.cy + az * frame.cz < cos) continue;
       const a = frame.toPlane(ax, ay, az);
       const b = frame.toPlane(seg.data[o + 3]!, seg.data[o + 4]!, seg.data[o + 5]!);
+      const level = F > 11 ? Math.max(seg.data[o + 10]!, seg.data[o + 11]!) : NO_SURFACE;
       rivers.push({
         points: [a[0], a[1], b[0], b[1]],
         halfWidth: Math.max(seg.data[o + 6]!, seg.data[o + 7]!),
+        ...(level < NO_SURFACE * 0.5 ? { level } : {}),
       });
     }
   }

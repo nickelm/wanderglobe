@@ -1,6 +1,8 @@
 /**
  * What each settlement is built with by its style region (WP-2.211, D-1265, D-1267): the region's
- * pack, and near a border a share of the neighbors' houses.
+ * pack, and near a border a share of the neighbors' houses. A people that names its own pack
+ * (`GivenCulture.pack`, D-1439) builds in that alone, wherever it lives; the regions and everyone
+ * else's settlements stay as they are without it.
  */
 import { SETTLEMENT_PILES } from '../graph/graph';
 import type { WorldGraph } from '../graph/graph';
@@ -21,7 +23,7 @@ export const BORDER = {
 
 export interface RegionPacks {
   regions: StyleRegions;
-  /** What settlement `i`'s input takes from its region; nothing where its style says the same. */
+  /** What settlement `i`'s input takes from its people or its region; nothing where its style says the same. */
   of(i: number): Pick<SettlementInput, 'pack' | 'guests'>;
   /** The kit its region waits for, or null. */
   waits(i: number): string | null;
@@ -83,12 +85,16 @@ function makePacks(
     of: (i) => {
       // A village on piles is the northern kit's everywhere (P-068).
       if (s.flags[i]! & SETTLEMENT_PILES) return {};
-      const { pack } = kitOf(i);
       const style = styles[i]!;
+      const taken = (pack: string) =>
+        packForStyle(style as SettlementInput['style'])?.id === pack ? {} : { pack };
+      const named = s.packs?.[s.culture![i]!];
+      if (named) return taken(named);
+      const { pack } = kitOf(i);
       // Until its region's kit is built, a settlement is what its style and climate make it.
       if (!pack)
         return earthenAt(style, biomeOf(i), moistureOf(i)) ? { pack: 'earthen-courts' } : {};
-      const own = packForStyle(style as SettlementInput['style'])?.id === pack ? {} : { pack };
+      const own = taken(pack);
       const { distance, neighbor } = inside(i);
       if (neighbor < 0) return own;
       return {

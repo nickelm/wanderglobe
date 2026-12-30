@@ -158,6 +158,13 @@ export interface Interior {
   parts: PartPlacement[];
   /** Warm lights: hearth, candles, lanterns (bent). */
   lights: { at: V3; kind: 'hearth' | 'lamp'; strength: number }[];
+  /**
+   * Fires in the open floor (bent), where the hearth is no fireplace at an end wall: the middle of
+   * the bed, the unit direction it is long in, how many burn on it and how far apart (m).
+   */
+  fire?: { at: V3; along: V3; count: number; apart: number };
+  /** Its windows are open holes: nothing of a pane is seen from inside. */
+  unglazed?: true;
   /** The rooms' boxes, for indoor light and dry air: min, max in the straight frame. */
   rooms: { min: V3; max: V3 }[];
   /** What a body meets inside, in the straight frame (y is up). */

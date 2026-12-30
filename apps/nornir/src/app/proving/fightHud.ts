@@ -30,8 +30,8 @@
  * - **A fall.** _You have fallen_ and a _Rise_ button.
  */
 import type { Vec3d } from '@nickelm/wanderglobe/core';
-import { CARES, HOLD_IDS, HOLD_SPELLS, placed, tending } from '../../game/classes';
-import type { Care, HoldId } from '../../game/classes';
+import { CARES, placed, placedSecond, SECOND_PLACES, tending } from '../../game/classes';
+import type { Care } from '../../game/classes';
 import {
   ABILITY_IDS,
   CHARM_SLOTS,
@@ -91,7 +91,7 @@ export interface HudActions extends GroupActions {
   /** Casts what a place for charms offers (WP-2.213). */
   charm(slot: CharmSlot): void;
   /** Casts what holds the target, or wakes a friend; and breaks free oneself (WP-2.222). */
-  hold(id: HoldId): void;
+  hold(place: number): void;
   breakFree(): void;
   /** Begins the bärsärk's _Charge_. */
   surge(): void;
@@ -219,7 +219,7 @@ export class FightHud {
   private readonly mySigns = new SignRow();
   private readonly targetSigns = new SignRow();
   private readonly charms = new Map<CharmSlot, AbilityButton>();
-  private readonly holds = new Map<HoldId, AbilityButton>();
+  private readonly holds: AbilityButton[] = [];
   private readonly free: AbilityButton;
   /** The signs over whoever is held, by its id. */
   private readonly heads = new Map<string, SignRow>();
@@ -327,12 +327,11 @@ export class FightHud {
     bar.append(this.strength.el, this.rally.el);
     this.surge = new AbilityButton('9', 'Charge', () => actions.surge());
     bar.appendChild(this.surge.el);
-    HOLD_IDS.forEach((id, i) => {
-      const b = new AbilityButton(HOLD_LETTERS[i], HOLD_SPELLS[id].name, () => actions.hold(id));
-      b.el.style.setProperty('--pg-style', SPELL_COLORS[id].body);
-      this.holds.set(id, b);
+    for (let i = 0; i < SECOND_PLACES; i++) {
+      const b = new AbilityButton(HOLD_LETTERS[i], '', () => actions.hold(i));
+      this.holds.push(b);
       bar.appendChild(b.el);
-    });
+    }
     this.free = new AbilityButton('=', 'Break free', () => actions.breakFree());
     bar.appendChild(this.free.el);
     const tab = new AbilityButton('Tab', 'Target', () => actions.tab());
@@ -673,19 +672,42 @@ export class FightHud {
     return (sleeps(picked) ? picked : this.friends.find(sleeps))?.id ?? null;
   }
 
-  /** The buttons of what holds a foe, and of breaking free (WP-2.222). */
+  /** The friend that a cure goes to: the chosen or the first that has what it ends, else the player. */
+  private ailing(blights: boolean): string | null {
+    const ails = (f: Fighter | null) =>
+      f !== null && !f.dead && (f.ails.ill(this.combat.time) || (blights && !!f.ails.blight));
+    const { picked } = this;
+    if (ails(picked)) return picked!.id;
+    if (ails(this.combat.get(this.playerId))) return this.playerId;
+    return this.friends.find(ails)?.id ?? null;
+  }
+
+  /** The friend a spell of the second bar goes to; null for one that goes to the target, or for none. */
+  helped({ does }: Spell): string | null {
+    if (does?.kind === 'wake') return this.sleeper();
+    return does?.kind === 'cure' ? this.ailing(does.blights) : null;
+  }
+
+  /** The buttons of the second bar (`placedSecond`), and of breaking free (WP-2.222). */
   private showHolds(me: Fighter): void {
     const { combat: c, playerId } = this;
-    for (const [id, b] of this.holds) {
-      const spell = me.spec.spells?.find((s) => s.id === id);
-      const friend = id === 'wake' ? this.sleeper() : null;
+    const places = placedSecond(me.spec.spells);
+    for (const [i, b] of this.holds.entries()) {
+      const spell = places[i];
+      const kind = spell?.does?.kind;
       // Nobody has a use for _Wake_ alone.
-      b.el.hidden = !spell || (id === 'wake' && this.friends.length === 0);
+      b.el.hidden = !spell || (kind === 'wake' && this.friends.length === 0);
       if (b.el.hidden || !spell) continue;
+      b.name = spell.name;
+      b.el.style.setProperty('--pg-style', SPELL_COLORS[spell.id].body);
+      const helps = kind === 'wake' || kind === 'cure';
+      const friend = this.helped(spell);
       const look = spellLook(c, playerId, spell, b.key, friend);
       const on = me.target === null ? null : c.get(me.target);
-      const immune = on !== null && !on.dead && c.hostile(me, on) && c.wouldHold(on.id, spell) <= 0;
-      if (id === 'wake') b.show({ ...look, short: look.short || friend === null });
+      const holds = kind === 'hold' && on !== null && !on.dead && c.hostile(me, on);
+      const immune = holds && c.wouldHold(on.id, spell) <= 0;
+      b.cooldown((me.spellAt.get(spell.id) ?? 0) - c.time, spell.waits ?? 1);
+      if (helps) b.show({ ...look, short: look.short || friend === null });
       else b.show({ ...look, short: look.short || immune, badge: immune ? 'immune' : look.badge });
     }
     this.free.el.hidden = !me.spec.breaksFree;
@@ -697,7 +719,7 @@ export class FightHud {
       badge: '',
       short: c.checkFree(playerId) !== null,
       out: false,
-      title: `Break free (=): ends sleep, stun, root, slows, curses and wounds · every ${waits / 60} min`,
+      title: `Break free (=): ends sleep, stun, root, slows, curses, wounds and illness · every ${waits / 60} min`,
     });
     this.free.cooldown(me.freeAt - c.time, waits);
   }
@@ -771,7 +793,7 @@ export class FightHud {
     const { combat: c, playerId } = this;
     this.playerMana.el.hidden = !me.spec.mana;
     this.el.classList.toggle('pg-casts', me.spec.mana !== undefined && me.spec.mana > 0);
-    if (me.spec.mana) this.playerMana.set(me.mana, me.spec.mana);
+    if (me.spec.mana) this.playerMana.set(me.mana, me.fullMana);
     this.spells.forEach((b, i) => {
       const spell = known[i];
       b.el.hidden = !spell;

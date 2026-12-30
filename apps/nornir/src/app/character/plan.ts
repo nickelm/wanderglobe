@@ -446,7 +446,9 @@ export class Wardrobe {
       const p = itemPalette(item);
       const at = [socket, ends[1][i].socket].map((place) => {
         const s = socketFor(sockets, place, item.type);
-        return s && stowed(rig, s, place, item, equipment.items, this.depthOf);
+        return (
+          s && stowed(rig, s, place, item, equipment.items, this.depthOf, people.held.size !== 1)
+        );
       });
       const [drawn, sheathed] = at;
       if (!drawn || !sheathed) return;

@@ -1,5 +1,5 @@
 /**
- * The spells of the two casters (WP-2.206; P-066, part E). There is one of each, which grows with its
+ * The spells of the casters (WP-2.206; P-066, part E). There is one of each, which grows with its
  * caster (Niklas, 2026-12-27): a base spell with the level, a line's with how far that line is
  * trained. The original has ten or so of each in its place, each a little stronger than the last; what
  * they do and cost lies on a straight line, which these figures are (`tests/casting.test.ts` holds
@@ -29,6 +29,8 @@ import {
 import type { Healing, HealId, Raising } from './heals';
 import { HOLD_SPELLS, holdsAt } from './holds';
 import type { HoldId } from './holds';
+import { ILLS, illsAt } from './ills';
+import type { IllId } from './ills';
 import { concentrationOf, STRENGTHS, strengthsAt } from './strengths';
 import type { StrengthId } from './strengths';
 import { checkLevel, LEVELS } from './levels';
@@ -39,12 +41,22 @@ import type { ClassId } from './sheets';
 
 /** The spells that do damage. */
 export type StrikeId =
-  'shardStrike' | 'shardBolt' | 'heavyStrike' | 'greatBolt' | 'slowingStrike' | 'drain' | AreaId;
+  | 'shardStrike'
+  | 'shardBolt'
+  | 'heavyStrike'
+  | 'greatBolt'
+  | 'slowingStrike'
+  | 'drain'
+  | 'stoneStrike'
+  | 'stoneBolt'
+  | 'blight'
+  | AreaId;
 /** Those that strike every foe in an area (WP-2.223). */
-export type AreaId = 'shardBurst' | 'heavyBurst' | 'slowingBurst' | 'ringBurst';
+export type AreaId = 'shardBurst' | 'heavyBurst' | 'slowingBurst' | 'ringBurst' | 'blightCloud';
 /** And the archer's shots (`shots.ts`). */
 export type ShotId = 'shot' | 'closeShot' | 'powerShot' | 'longShot';
-export type SpellId = StrikeId | CharmId | ShotId | HealId | StrengthId | HoldId | 'giveHealth';
+export type SpellId =
+  StrikeId | CharmId | ShotId | HealId | StrengthId | HoldId | IllId | 'giveHealth';
 interface SpellRule {
   name: string;
   /** Seconds to cast it before dexterity. */
@@ -70,6 +82,8 @@ interface SpellRule {
   costs?: number;
   /** What it leaves on its target: this share of its speed, for so long (s). */
   slows?: { factor: number; lasts: number };
+  /** It does its damage every so often, for so long (s), and the first of it at once. */
+  over?: { every: number; lasts: number };
   /** The share of the damage that comes back to the caster as health, at the first rank and the last. */
   drains?: readonly [first: number, last: number];
 }
@@ -94,6 +108,9 @@ export const CASTING = {
   /** What every spell costs for each level or rank it has, however hard it hits. */
   costs: 0.64,
 } as const;
+
+/** Six times in all: at once, and five times more. */
+const BLIGHT = { every: 4, lasts: 20 } as const;
 
 export const SPELLS: Readonly<Record<StrikeId, SpellRule>> = {
   shardStrike: {
@@ -166,6 +183,27 @@ export const SPELLS: Readonly<Record<StrikeId, SpellRule>> = {
     area: 6,
     round: true,
   },
+  // The Shaman's (WP-2.242). Of two blights on one the greater alone is felt.
+  stoneStrike: { name: 'Stone strike', line: 'caverns', cast: 3, damage: [1.5, 3.58], waits: 20 },
+  stoneBolt: {
+    name: 'Stone bolt',
+    line: 'caverns',
+    cast: 2.5,
+    damage: [2, 5.6],
+    farther: 1.25,
+    waits: 20,
+  },
+  blight: { name: 'Blight', schools: ['caverns'], cast: 3, damage: [0, 1.8], over: BLIGHT },
+  blightCloud: {
+    name: 'Blight cloud',
+    line: 'caverns',
+    from: 17,
+    cast: 3,
+    damage: [0, 1.8],
+    over: BLIGHT,
+    area: 7,
+    costs: 1.02,
+  },
 };
 
 /** The spells of a class, the base ones first, in the order an interface shows them. */
@@ -181,9 +219,10 @@ const OF: Readonly<Partial<Record<ClassId, readonly StrikeId[]>>> = {
     'slowingBurst',
   ],
   summoner: ['shardStrike', 'drain', 'ringBurst'],
+  shaman: ['stoneBolt', 'stoneStrike', 'blight', 'blightCloud'],
 };
 /** What only a class has, and its base class has not (P-066). */
-const OF_THE_CLASS: readonly StrikeId[] = ['shardBolt'];
+const OF_THE_CLASS: readonly StrikeId[] = ['shardBolt', 'blight'];
 
 /** A spell as one of a class, level and people casts it. */
 export interface Spell {
@@ -201,6 +240,10 @@ export interface Spell {
   waits?: number;
   slows?: { factor: number; lasts: number };
   drains?: number;
+  /** Its damage comes every so often, for so long (s), the first at once. */
+  over?: { every: number; lasts: number };
+  /** The points of the attribute its damage was reckoned with. */
+  by?: number;
   /**
    * One shot with a bow (WP-2.214): its mean points, which go on top of the bow's own blow. `damage`
    * is theirs alone. It costs vigor in place of mana.
@@ -232,13 +275,17 @@ export const spellName = (id: SpellId): string =>
           ? STRENGTHS[id as StrengthId].name
           : id in HOLD_SPELLS
             ? HOLD_SPELLS[id as HoldId].name
-            : id === GIVING.id
-              ? GIVING.name
-              : CHARMS[id as CharmId].name;
+            : id in ILLS
+              ? ILLS[id as IllId].name
+              : id === GIVING.id
+                ? GIVING.name
+                : CHARMS[id as CharmId].name;
 /** Whether an id is a spell's. */
 export const isSpell = (id: string): id is SpellId =>
   id === GIVING.id ||
-  [SPELLS, CHARMS, SHOTS, HEALS, STRENGTHS, HOLD_SPELLS].some((all) => Object.hasOwn(all, id));
+  [SPELLS, CHARMS, SHOTS, HEALS, STRENGTHS, HOLD_SPELLS, ILLS].some((all) =>
+    Object.hasOwn(all, id),
+  );
 
 /** The share of its time a cast takes with that much dexterity. */
 export function dexterityFactor(dexterity: number): number {
@@ -246,17 +293,21 @@ export function dexterityFactor(dexterity: number): number {
   return 1 - (Math.min(dexterity, most) - plain) / per;
 }
 
+/** The share of its time a cast takes for one of a class: by its dexterity, and by what it wears. */
+export const castFactor = (of: Build): number =>
+  dexterityFactor(build(of).attributes.dexterity) * (of.geared ? 1 - LEVELS.items.casting : 1);
+
 /** The strikes one of a class has by its level and by the line it trains. */
 export function spellsOf(of: Build): Strike[] {
   const level = checkLevel(of.level);
-  const { intelligence, dexterity } = build(of).attributes;
-  const strong = attributeFactor(intelligence);
+  const by = build(of).attributes[isHealer(of.class) ? 'piety' : 'intelligence'];
+  const strong = attributeFactor(by);
   const all = ranksAt(of);
   // The first rank of every line is a gift and gives nothing: one has the spells one trains.
   const trained = (line: LineId) => ((all[line] ?? 0) > 1 ? all[line]! : 0);
   return (OF[of.class] ?? []).flatMap((id): Strike[] => {
     const { name, line, schools, cast, damage, slows, drains, farther = 1, waits } = SPELLS[id];
-    const { from = 1, area, round, costs = CASTING.costs } = SPELLS[id];
+    const { from = 1, area, round, over, costs = CASTING.costs } = SPELLS[id];
     if ((line || OF_THE_CLASS.includes(id)) && level < LEVELS.classAt) return [];
     const reached = line ? trained(line) : level;
     if (reached < from) return [];
@@ -268,10 +319,12 @@ export function spellsOf(of: Build): Strike[] {
       {
         id,
         name,
-        cast: cast * dexterityFactor(dexterity),
+        cast: cast * castFactor(of),
         range: CASTING.range * farther,
         damage: [mean * least, mean * most],
         mana: Math.max(1, Math.round(costs * reached)),
+        by,
+        ...(over ? { over } : {}),
         ...(area ? { area } : {}),
         ...(round ? { own: true } : {}),
         ...(waits ? { waits } : {}),
@@ -284,7 +337,7 @@ export function spellsOf(of: Build): Strike[] {
 
 /** And its curses, its armor, its wards and its chant, or an archer's burst of running. */
 export function charmsOf(of: Build): Spell[] {
-  const quick = dexterityFactor(build(of).attributes.dexterity);
+  const quick = castFactor(of);
   return charmsAt(of, manaOf(of)).map((charm) => {
     const foe = charm.does.kind === 'curse' || charm.does.kind === 'sloth';
     return {
@@ -298,13 +351,19 @@ export function charmsOf(of: Build): Spell[] {
 
 /** And what holds a foe, or wakes a friend (WP-2.222). */
 export function holdsOf(of: Build): Spell[] {
-  const quick = dexterityFactor(build(of).attributes.dexterity);
+  const quick = castFactor(of);
   return holdsAt(of, manaOf(of)).map((s) => ({ ...s, cast: s.cast * quick, range: CASTING.range }));
+}
+
+/** And what makes a foe ill, or a friend well again (WP-2.242). */
+export function illsOf(of: Build): Spell[] {
+  const quick = castFactor(of);
+  return illsAt(of, manaOf(of)).map((s) => ({ ...s, cast: s.cast * quick, range: CASTING.range }));
 }
 
 /** And what makes a friend stronger (WP-2.219). */
 export function strengthsOf(of: Build): Spell[] {
-  const quick = dexterityFactor(build(of).attributes.dexterity);
+  const quick = castFactor(of);
   return strengthsAt(of, manaOf(of)).map(({ self, ...spell }) => ({
     ...spell,
     cast: spell.cast * quick,
@@ -325,7 +384,7 @@ export const tending = (spells: readonly Spell[] = []): boolean =>
 
 /** And a Healer's heals (WP-2.218), or what a Spiritmaster has of a healer's: the gift of its own health, or raising. */
 export function healsOf(of: Build): Spell[] {
-  const quick = dexterityFactor(build(of).attributes.dexterity);
+  const quick = castFactor(of);
   const gift = givingAt(of);
   if (gift) return [{ ...gift, cast: gift.cast * quick, range: CASTING.heals }];
   const mana = manaOf(of);
@@ -349,18 +408,64 @@ export function healsOf(of: Build): Spell[] {
   }));
 }
 
+/** Whether they are a Shaman's. */
+const blighting = (spells: readonly Spell[]): boolean => spells.some((s) => s.id === 'blight');
+const HEALER_BAR: readonly SpellId[] = HEAL_IDS.filter((id) => !HEALS[id].over);
+const SHAMAN_BAR: readonly SpellId[] = [
+  'smallHeal',
+  'heal',
+  'renewal',
+  'groupHeal',
+  'groupRenewal',
+  'stoneBolt',
+  'stoneStrike',
+  'raise',
+];
+/** The second bar: what holds, wakes, cures, and what the Shaman lays on a foe. */
+const SECOND_BAR: readonly SpellId[] = [
+  'sleep',
+  'root',
+  'stun',
+  'wake',
+  'sleepCrowd',
+  'sleepRound',
+  'stunCrowd',
+];
+const HEALER_SECOND: readonly SpellId[] = SECOND_BAR.map((id) =>
+  id === 'sleepRound' ? 'cure' : id,
+);
+const SHAMAN_SECOND: readonly SpellId[] = [
+  'blight',
+  'root',
+  'disease',
+  'cure',
+  'blightCloud',
+  'rootCrowd',
+  'diseaseCloud',
+];
+/** How many places it has. */
+export const SECOND_PLACES = SECOND_BAR.length;
+
+/** What stands at each place of the second bar, a hole where one has nothing. */
+export function placedSecond(spells: readonly Spell[] = []): (Spell | undefined)[] {
+  const ids = blighting(spells) ? SHAMAN_SECOND : tending(spells) ? HEALER_SECOND : SECOND_BAR;
+  return ids.map((id) => spells.find((s) => s.id === id));
+}
+
 /**
  * What stands at each place of a bar, a hole where one has nothing yet: the strikes or the shots as
  * they come, and each heal in its own place.
  */
 export function placed(spells: readonly Spell[] = []): (Spell | undefined)[] {
-  if (tending(spells)) return HEAL_IDS.map((id) => spells.find((s) => s.id === id));
+  const of = (ids: readonly SpellId[]) => ids.map((id) => spells.find((s) => s.id === id));
+  if (blighting(spells)) return of(SHAMAN_BAR);
+  if (tending(spells)) return of(HEALER_BAR);
   return spells.filter((s) => s.damage || s.heals || s.raises);
 }
 
 /** The most mana one has: none for who has no spell. */
 export function manaOf(of: Build): number {
-  const by = OF[of.class] ? 'intelligence' : isHealer(of.class) ? 'piety' : null;
+  const by = isHealer(of.class) ? 'piety' : OF[of.class] ? 'intelligence' : null;
   if (!by) return 0;
   const { level, plain } = CASTING.mana;
   return of.level * level + Math.max(0, build(of).attributes[by] - plain);
