@@ -330,7 +330,7 @@ function addCulture(
       stoneBecause,
       motifs: motifsOf(sim, r, o.home, parent?.motifs ?? [], o.people),
       burial: burialOf(sim, r, o.home, o.people),
-      building: buildingOf(sim, r, o.home, o.people),
+      building: buildingOf(sim, r, o.home, o.people, o.base),
       school: null,
       crafts: [...(parent?.crafts ?? [])],
       bornEvent: 0,

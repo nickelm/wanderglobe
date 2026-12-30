@@ -9,7 +9,7 @@ import type { Rng } from '@nickelm/wanderglobe/core';
 import type { ConceptId } from '../../naming/types';
 import { counted } from '../chronicle/prose';
 import { clamp, ramp } from '../maths';
-import type { Aspect, Cause, Craft, PeopleKind, Traits } from '../record/types';
+import type { Aspect, Base, Cause, Craft, PeopleKind, Traits } from '../record/types';
 import { CRAFTS } from '../record/types';
 import type { BiomeName, RockName } from '../snapshot/tables';
 import type { Land, Site } from './land';
@@ -365,7 +365,13 @@ export function burialOf(sim: Sim, r: Rng, home: number, people: PeopleKind): st
   return words[draw(r, weights)];
 }
 
-export function buildingOf(sim: Sim, r: Rng, home: number, people: PeopleKind): string {
+export function buildingOf(
+  sim: Sim,
+  r: Rng,
+  home: number,
+  people: PeopleKind,
+  base: Base | null,
+): string {
   const own = (way: Way): number => (wayOf(people) === way ? OWN_WAY : 0);
   const { land } = sim;
   const s = land.s.regions;
@@ -382,12 +388,15 @@ export function buildingOf(sim: Sim, r: Rng, home: number, people: PeopleKind): 
     ['low houses dug under the hill, with the farm above', own('bank')],
     ['great rooms of unhewn stone, dark by day', own('stone')],
   ];
-  return words[
-    draw(
-      r,
-      words.map((w) => w[1]),
-    )
-  ][0];
+  const drawn =
+    words[
+      draw(
+        r,
+        words.map((w) => w[1]),
+      )
+    ][0];
+  // The Norse build longhouses, but for the peoples with a way of their own.
+  return base === 'norse' && wayOf(people) === 'field' ? 'longhouses under turf' : drawn;
 }
 
 /** Words that are true of a people: where they live and what they are like. */

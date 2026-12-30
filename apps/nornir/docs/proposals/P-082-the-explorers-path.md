@@ -1,8 +1,8 @@
 # P-082: The explorer's path
 
-Status: open
+Status: in build order (WP-3.15 to WP-3.17)
 Date: 2026-12-30
-Origin: Niklas, 2026-12-30: "We will want ways to get the history into the game as well. Maybe a special path is to be an archeologist or historian who can uncover facts as part of their experience. Remember that Bartle said there are four types of MUD players: explorers is one. We should support this."
+Origin: Niklas, 2026-12-30: "We will want ways to get the history into the game as well. Maybe a special path is to be an archeologist or historian who can uncover facts as part of their experience. Remember that Bartle said there are four types of MUD players: explorers is one. We should support this." The same day: "Let's make the history rich so that you have an in-game timeline of different civilizations and entities and towns that you can uncover to fill in the blanks. Make it immersive and interesting in its own right."
 Phase: 3 (the facts and the first finds), 6 (scholars' quests, chronicles)
 Side: Nornir
 
@@ -21,6 +21,9 @@ Measured on seed 1983.
 Paenaruth shows what is there to find. The town was left in 2940 because the harvests had failed. There was hunger in the Bualarog Empire from 2930, because the summers had been cold for seven years. They were cold because Yavokh, a volcano, broke out in 2928. A player who stands in the ruin and asks why can follow that trail to a mountain far away.
 
 The trail is not always there. In half of all ruins it is one step long: Enden burned down one dry night, and that is all the record knows.
+
+- **Most towns have no story.** A settlement is about 2,100 years old in the median. 3,081 of 4,896 have two events or fewer: people founded it, and perhaps they left it.
+- **The great lines are there.** 28 cultures, 841 realms, 65 empires, 452 wars, 14 faiths, 58 halls and 34 great works.
 
 ## Proposal
 
@@ -45,29 +48,49 @@ I recommend a skill over a class of its own. The realms keep the classes of the 
 
 A find gives experience as a kill does. The first of a kind gives most, and a trail followed to its end gives a large sum. The amount depends on how much the event mattered, which the record already weighs. A player who only explores should reach level 50, at about the pace of one who fights. The road there still leads through dangerous country, so the scholar needs courage, company or stealth.
 
-### 4. A book that fills up
+### 4. A timeline that fills up
 
-The hero's journal shows what they know as a map and a line of time, with gaps where something is missing: "A town stood here. Someone burned it in the ninth century. Who?" The gaps are the explorer's list of things to do. The chronicle's prose serves as the text once a fact is known.
+The hero's journal opens on three thousand years as a long scroll. Each civilization is a band across it that widens and narrows with its lands. At first nearly all of it is blank: the hero knows their own realm, its last wars and the names their village tells. Every find paints something in.
+
+- **Unknown things show as gaps, never as lists.** Between two known events the scroll shows how long the silence is. A ruin whose builders are unknown hangs in the margin beside its likely centuries until something ties it to a band.
+- **Everything has a page:** a civilization, a realm, a town, a ruler, a war, a faith, a great work. A page holds what the hero knows of it, with its open questions: "Someone burned it in the ninth century. Who?" The open questions are the explorer's list of things to do.
+- **Time and land are one view.** A century picked on the scroll shows the map as the hero believes it was then: borders where they are known, blank where they are not.
+- **Sources differ in voice, and agree in fact.** The victor's stone boasts, the grave mourns, the village tale has the ruler's name and not the year. A tale may leave out or not know; it does not lie.
+- **Finds are kept as they were found:** the inscription in its own script, with the words the hero can read, and the place it stands in.
+
+The history viewer we have already draws realms over time and the map of any year, so its parts can serve here.
 
 ### 5. Others want to know
 
 Scholars in the cities buy finds and ask for others. A realm honors whoever proves an old claim to a border. A shard's resting place may be known only from its trail, so the main story needs a scholar at some point: the player, or one of the heroes they recruit.
 
+### 6. A history worth finding
+
+A timeline of towns with two events each would be dull once uncovered. The simulation therefore tells more about each place, as cheaply as it tells the rest: events drawn from what it already knows of the district's people, harvests, rulers and neighbors.
+
+- **Towns get lives:** a founder with a reason, a charter, a market, a temple and its feast, a flood or a fire and who rebuilt, a feud with the next town, a siege withstood, a famous child.
+- **Things travel.** A crown, a bell or a book is made in one place, stolen in a war and buried in another. To follow it is to cross the borders of civilizations.
+- **Mysteries on purpose.** Some ends stay open in every source but one, far away: a town left in one night, a ruler who vanished.
+- **Civilizations have a character** that shows over centuries, in what they build, how they bury and what they fear, so that a hero can tell whose wall it is by looking.
+
+Every event keeps its cause and its place. Nothing is added that the land and the rest of the record cannot bear.
+
 ## Packages
 
+- **WP-3.17 A richer history.** The lives of towns, things that travel, longer trails of causes. It comes together with the burned towns of WP-3.13, so that the histories of all worlds change once. _Done when:_ on worlds 1 to 25 the median settlement has six events or more and nine of ten have four, half of all ruins offer a trail of at least three steps, 100 events read in a row by Niklas do not feel alike, a history still takes under 15 s, and everything WP-3.10 and WP-3.11 asked still holds.
 - **WP-3.15 Facts and finds.** Which event leaves which part at which trace; inscriptions, graves and layers at the ruins, mounds and remains in the ground; the hero's knowledge kept in the save. _Done when:_ from Paenaruth a player can find their way to Yavokh by what the finds say alone, and no find contradicts the record on worlds 1 to 25.
-- **WP-3.16 The journal and scholarship.** The book with its gaps, experience for finds, digging, dating and following a cause. _Done when:_ a hero gains three levels in a homeland without a fight, and half of all ruins offer a trail of at least three steps.
+- **WP-3.16 The timeline and scholarship.** The scroll with its gaps, the pages and the map of a year; experience for finds, digging, dating and following a cause. _Done when:_ a hero gains three levels in a homeland without a fight, and what they found can be read on the scroll as a story with its gaps.
 - Scholars' quests and claims to borders wait for phase 6, with the other quests.
 
-The last _done when_ asks something of the simulation: today half of the ruins have a trail of one step. P-080 lets more towns end in war, which gives them longer trails; the rest needs events that say more often what they came from.
+## Answered
 
-## Open questions
+Niklas approved the recommendations on 2026-12-30 (D-1475, D-1476).
 
-1. **A skill for every class, or a class of its own?** I recommend the skill.
-2. **Does knowledge belong to the hero or to the player?** Languages belong to the hero (D-1420). I recommend the same here, with one addition: a hero can write a book that another may read.
-3. **Can one reach level 50 by exploring alone?** I recommend yes.
-4. **Order.** I recommend it after P-080, whose remains are places to find things, and after levels 1 to 50, which decide what experience is worth.
+1. **A skill for every class, or a class of its own?** A skill.
+2. **Does knowledge belong to the hero or to the player?** To the hero, as languages do (D-1420). A hero can write a book that another may read.
+3. **Can one reach level 50 by exploring alone?** Yes.
+4. **Order.** WP-3.15 and WP-3.16 come after P-080, whose remains are places to find things, and after levels 1 to 50, which decide what experience is worth. WP-3.17 comes before them, with WP-3.13 (D-1477).
 
 ## Decision
 
-Open.
+Accepted 2026-12-30: "I approve your recommendations."
