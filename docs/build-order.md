@@ -4625,7 +4625,7 @@ _P-072, the second of its order of work, its other half; P-066, part H; on the g
 
 ### WP-2.244 Bars one fills oneself
 
-**Status 2026-12-30: built, for review.** P-074's first package (D-1448). Scope: three bars of ten places as data, on 1 to 0 alone, with Ctrl and with Alt; a book of all the character has, from which one drags to a place; a lock; the bars kept with the character; one bar at a time on a phone, in two rows of five. First, a measurement of which of Ctrl and Alt with a number the browser lets through. Binds and frames that move are the next two packages.
+**Status 2026-12-30: signed off** (Niklas: "Sign off on WP-2.244, merge to main and proceed"). P-074's first package (D-1448). Scope: three bars of ten places as data, on 1 to 0 alone, with Ctrl and with Alt; a book of all the character has, from which one drags to a place; a lock; the bars kept with the character; one bar at a time on a phone, in two rows of five. First, a measurement of which of Ctrl and Alt with a number the browser lets through. Binds and frames that move are the next two packages.
 
 As built:
 
