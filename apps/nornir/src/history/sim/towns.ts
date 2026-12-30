@@ -20,13 +20,13 @@ import type { Asks, Tale } from './tales';
 
 export const TOWN_TUNING = {
   /** Years from a founding to the first tale, and how the gap to the next grows. */
-  first: [20, 80],
-  grows: 2.6,
+  first: [25, 90],
+  grows: 3,
   /** The longest gap between two tales of a small place, and how much shorter a large town's is. */
   most: 900,
   large: 0.45,
   /** At most so many places tell of one blow, and one in so many of those it struck. */
-  echoes: 5,
+  echoes: 4,
   echo: 0.16,
   /** How much likelier a tale is that follows from another. */
   follows: 3.5,
@@ -47,11 +47,10 @@ export interface Doom {
   how: string;
   event: number;
   stood: boolean;
-  next: number;
   people: number;
 }
 export interface TownLife {
-  due: number;
+  /** Years between its last two tales. */
   gap: number;
   told: Map<string, Told>;
   /** Whoever its tale of a child is about. */
@@ -61,14 +60,10 @@ export interface TownLife {
   kept: Map<string, string>;
 }
 /** The life of a place that begins now, or begins again. */
-export const newLife = (year: number, r: Rng): TownLife => ({
-  due: year + r.range(TOWN_TUNING.first[0], TOWN_TUNING.first[1]),
-  gap: 30,
-  told: new Map(),
-  child: -1,
-  doom: null,
-  kept: new Map(),
-});
+export function newLife(sim: Sim, id: number, r: Rng): TownLife {
+  sim.wakes[id] = sim.year + r.range(TOWN_TUNING.first[0], TOWN_TUNING.first[1]);
+  return { gap: 30, told: new Map(), child: -1, doom: null, kept: new Map() };
+}
 
 interface Wear {
   heat: number;
@@ -170,10 +165,36 @@ function fits(x: Scene, a: Asks): boolean {
 
 /** Kinds of word that come of another. */
 const DERIVED = new Set(['maker', 'makers', 'rivals']);
-/** Whether a line can be told there: everything it names is there to be named. */
-const canSay = (x: Scene, line: string): boolean => {
-  for (const m of line.matchAll(/\{([a-z]+)\}/g)) if (x.words[m[1]] === undefined && !(m[1] in WORDS) && !DERIVED.has(m[1])) return false;
+/** What a line names outside its choices, and each choice with what that names. */
+interface Parsed {
+  needs: readonly string[];
+  choices: readonly (readonly string[])[][];
+}
+const parsed = new Map<string, Parsed>();
+const namesIn = (text: string): string[] =>
+  [...text.matchAll(/\{([a-z]+)\}/g)].map((m) => m[1]).filter((k) => !(k in WORDS) && !DERIVED.has(k)); // prettier-ignore
+function parse(line: string): Parsed {
+  let p = parsed.get(line);
+  if (!p) {
+    const choices: string[][][] = [];
+    const rest = line.replace(/\[([^\]]+)\]/g, (_, all: string) => {
+      choices.push(all.split('|').map(namesIn));
+      return '';
+    });
+    parsed.set(line, (p = { needs: namesIn(rest), choices }));
+  }
+  return p;
+}
+const has = (x: Scene, names: readonly string[]): boolean => {
+  for (const k of names) if (x.words[k] === undefined) return false;
   return true;
+};
+/** Whether everything a line without choices names is there to be named. */
+const canSay = (x: Scene, line: string): boolean => has(x, parse(line).needs);
+/** Whether a line can be told there, with one at least of each of its choices. */
+const tellable = (x: Scene, line: string): boolean => {
+  const { needs, choices } = parse(line);
+  return has(x, needs) && choices.every((c) => c.some((names) => has(x, names)));
 };
 
 /** Words a place keeps for its later tales, once a tale has been told with them. */
@@ -214,10 +235,6 @@ function say(x: Scene, r: Rng, line: string, key = ''): string {
     })
     .replace(/\b([Aa]) (?=[aeio])/g, '$1n ');
 }
-
-/** Choices whose words are not there do not count against a line. */
-const tellable = (x: Scene, line: string): boolean =>
-  canSay(x, line.replace(/\[([^\]]+)\]/g, (_, all: string) => (all.split('|').some((p) => canSay(x, p)) ? '' : '{nothing}'))); // prettier-ignore
 
 /** What a tale follows from there now: its causes, or null where it follows from nothing yet. */
 function causesFor(
@@ -297,11 +314,13 @@ function tell(
   const x = sceneOf(sim, s);
   const { told } = s.life;
   const child = s.life.child >= 0 && lives(sim, s.life.child) ? s.life.child : -1;
+  const struck = sim.blows[x.region].some((b) => sim.year - b.year <= 20);
   const can: { t: Tale; because: Cause[]; weight: number }[] = [];
   for (const t of TALES) {
     const before = told.get(t.key);
     if (before && (t.again === undefined || sim.year - before.year < t.again)) continue;
-    if (heard ? !t.echo : false) continue;
+    if (heard ? !t.echo : t.echo && !struck) continue;
+    if (t.after && !Object.keys(t.after).some((key) => told.has(key))) continue;
     if (t.child === 'goes' ? child >= 0 : t.child !== undefined && child < 0) continue;
     if (t.asks && !fits(x, t.asks)) continue;
     const realm = x.words.realm;
@@ -419,7 +438,7 @@ function rest(sim: Sim, s: LiveSettlement): void {
   life.gap = Math.min(T.most, life.gap * T.grows);
   // A tale whose next step is due is told on within living memory.
   const open = [...life.told.values()].some((x) => sim.year - x.year < 5) && r.chance(0.3);
-  life.due = sim.year + (open ? r.range(5, 25) : life.gap * large * r.range(0.6, 1.4));
+  sim.wakes[s.rec.id] = sim.year + (open ? r.range(5, 25) : life.gap * large * r.range(0.6, 1.4));
 }
 
 export function liveTowns(sim: Sim): void {
@@ -445,17 +464,14 @@ export function liveTowns(sim: Sim): void {
       }
     }
   }
-  for (const list of sim.standing)
-    for (const id of [...list]) {
-      const s = sim.settlements[id];
-      if (s.life.doom) {
-        if (sim.year >= s.life.doom.next) goOn(sim, s, s.life.doom);
-        continue;
-      }
-      if (sim.year < s.life.due || quiet.has(id) || s.people < 15) continue;
-      if (tell(sim, s, null)) rest(sim, s);
-      else s.life.due = sim.year + 15;
-    }
+  const { wakes } = sim;
+  for (let id = 0; id < wakes.length; id++) {
+    if (sim.year < wakes[id] || quiet.has(id)) continue;
+    const s = sim.settlements[id];
+    if (s.life.doom) goOn(sim, s, s.life.doom);
+    else if (s.people >= 15 && tell(sim, s, null)) rest(sim, s);
+    else wakes[id] = sim.year + 15;
+  }
 }
 
 // ---- The end of a place ----
@@ -483,9 +499,9 @@ export function beginEnd(sim: Sim, id: number, key: string, why: Cause): void {
     how: 'event' in why ? why.how : why.fact,
     event: e.id,
     stood: false,
-    next: sim.year + r.range(TOWN_TUNING.sign[0], TOWN_TUNING.sign[1]),
     people: s.people,
   };
+  sim.wakes[id] = sim.year + r.range(TOWN_TUNING.sign[0], TOWN_TUNING.sign[1]);
 }
 
 function goOn(sim: Sim, s: LiveSettlement, doom: Doom): void {
@@ -499,7 +515,7 @@ function goOn(sim: Sim, s: LiveSettlement, doom: Doom): void {
       doom.event = e.id;
     }
     doom.stood = true;
-    doom.next = sim.year + r.range(TOWN_TUNING.stand[0], TOWN_TUNING.stand[1]);
+    sim.wakes[s.rec.id] = sim.year + r.range(TOWN_TUNING.stand[0], TOWN_TUNING.stand[1]);
     return;
   }
   if (leave(sim, s.rec.id, doom)) return;

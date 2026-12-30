@@ -131,6 +131,8 @@ const AFFIXED: Partial<Record<NameType, AffixRole>> = {
   realm: 'place', river: 'water', lake: 'water', sea: 'water', people: 'people', dynasty: 'dynasty',
 }; // prettier-ignore
 
+const NOTHING: ReadonlySet<ConceptId> = new Set();
+
 export class Naming implements NamingService {
   readonly names: Mutable<Name>[] = [];
   readonly languages: Mutable<Language>[] = [];
@@ -628,12 +630,14 @@ export class Naming implements NamingService {
     words: readonly string[],
     morphemes: readonly Morpheme[] = [],
   ): string | null {
+    let known = this.sounded.get(t.palette.id);
+    if (!known) this.sounded.set(t.palette.id, (known = new Map()));
     for (const w of words) {
-      const s = t.spell(w);
-      if (s.length < MIN_LETTERS || s.length > MAX_LETTERS || syllables(w) > MAX_SYLLABLES)
-        return 'length';
-      if (/([a-z])\1\1/.test(s) || !sayable(w, t.palette.seams.stops) || knotted(w)) return 'sound';
-      const why = nativeRefusal(s, t.palette.id);
+      let why = known.get(w);
+      if (why === undefined) {
+        if (known.size > 100_000) known.clear();
+        known.set(w, (why = this.wordRefusal(t, w)));
+      }
       if (why !== null) return why;
     }
     for (const m of morphemes) {
@@ -641,6 +645,16 @@ export class Naming implements NamingService {
       if (why !== null) return why;
     }
     return null;
+  }
+
+  /** What has been found of words of each kind of tongue, which has nothing to do with the year. */
+  private readonly sounded = new Map<string, Map<string, string | null>>();
+  private wordRefusal(t: Tongue, w: string): string | null {
+    const s = t.spell(w);
+    if (s.length < MIN_LETTERS || s.length > MAX_LETTERS || syllables(w) > MAX_SYLLABLES)
+      return 'length';
+    if (/([a-z])\1\1/.test(s) || !sayable(w, t.palette.seams.stops) || knotted(w)) return 'sound';
+    return nativeRefusal(s, t.palette.id);
   }
 
   private nativeOf(t: Tongue, words: readonly string[]): string {
@@ -653,7 +667,7 @@ export class Naming implements NamingService {
     if (q.after !== undefined && n < 40 && this.solid(q.after).words.length > 0)
       return this.after(t, q, r, n);
     if (q.type === 'person') return this.person(t, q, r);
-    const heads = this.headsOf(q);
+    const heads = this.kept(q, `heads/${q.type}`, () => this.headsOf(q));
     const modifiers = this.modifiersOf(q, n);
     if (q.type === 'god') return this.god(t, q, r, heads, modifiers, n);
     const role = AFFIXED[q.type];
@@ -693,7 +707,21 @@ export class Naming implements NamingService {
     return [...own, ...neutral.map(([id, w]) => [id, (w / sum) * total * 0.45] as const)];
   }
 
+  private readonly drawables = new WeakMap<object, Map<string, Drawable>>();
+  private kept(q: CoinRequest, key: string, make: () => Drawable): Drawable {
+    if (!q.licensed) return make();
+    let known = this.drawables.get(q.licensed);
+    if (!known) this.drawables.set(q.licensed, (known = new Map()));
+    let list = known.get(key);
+    if (!list) known.set(key, (list = make()));
+    return list;
+  }
+
   private modifiersOf(q: CoinRequest, n: number): Drawable {
+    return this.kept(q, `${q.type}/${n < PATIENCE}`, () => this.makeModifiers(q, n));
+  }
+
+  private makeModifiers(q: CoinRequest, n: number): Drawable {
     const own = (q.licensed ?? []).filter(([id, w]) => w > 0 && canModify(id));
     const total = own.reduce((s, [, w]) => s + w, 0);
     const neutral = NEUTRAL_MODIFIERS[q.type];
@@ -702,6 +730,30 @@ export class Naming implements NamingService {
     const share = n < PATIENCE ? 0.12 : 0.5;
     const sum = neutral.reduce((s, [, w]) => s + w, 0);
     return [...own, ...neutral.map(([id, w]) => [id, (w / sum) * total * share] as const)];
+  }
+
+  /** What a list of modifiers has for a head, looked up once for each list a request draws from. */
+  private readonly fits = new WeakMap<Drawable, Map<string, Drawable>>();
+  private fitting(q: CoinRequest, all: Drawable, head: ConceptId, own: ReadonlySet<ConceptId>): Drawable {
+    const find = (): Drawable =>
+      all.filter(([id]) => goTogether(id, head) && suits(id, head, q.type) && (mayWish(id, head) || own.has(id))); // prettier-ignore
+    // The words any name of a type may have are shared by requests that license others.
+    if (all === NEUTRAL_MODIFIERS[q.type] && own.size > 0) return find();
+    let known = this.fits.get(all);
+    if (!known) this.fits.set(all, (known = new Map()));
+    const key = `${q.type}/${head}`;
+    let fit = known.get(key);
+    if (!fit) known.set(key, (fit = find()));
+    return fit;
+  }
+
+  /** What a request licenses, by the list it gives: a stock of names gives the same one each time. */
+  private readonly licenses = new WeakMap<object, ReadonlySet<ConceptId>>();
+  private licensedBy(q: CoinRequest): ReadonlySet<ConceptId> {
+    if (!q.licensed) return NOTHING;
+    let own = this.licenses.get(q.licensed);
+    if (!own) this.licenses.set(q.licensed, (own = new Set(q.licensed.map(([id]) => id))));
+    return own;
   }
 
   private compound(
@@ -713,16 +765,12 @@ export class Naming implements NamingService {
     count: number,
   ): Draft | null {
     const head = weighted(r, heads);
-    const own = new Set((q.licensed ?? []).map(([id]) => id));
+    const own = this.licensedBy(q);
     const chosen: ConceptId[] = [];
     for (let i = 0; i < count; i++) {
-      const fit = modifiers.filter(
-        ([id]) =>
-          goTogether(id, head) &&
-          suits(id, head, q.type) &&
-          (mayWish(id, head) || own.has(id)) &&
-          // Two things in a row, "the Ford Oak Home", are no English.
-          chosen.every((c) => goTogether(id, c) && rank(c) + rank(id) < 2),
+      // Two things in a row, "the Ford Oak Home", are no English.
+      const fit = this.fitting(q, modifiers, head, own).filter(([id]) =>
+        chosen.every((c) => goTogether(id, c) && rank(c) + rank(id) < 2),
       );
       if (fit.length === 0) break;
       chosen.push(weighted(r, fit));

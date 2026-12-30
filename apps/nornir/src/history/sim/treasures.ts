@@ -300,14 +300,25 @@ function leftBehind(sim: Sim, l: Live, s: LiveSettlement): void {
 export function nearest(sim: Sim, s: LiveSettlement, most: number): number {
   let best = -1;
   let score = 0;
-  for (const list of sim.standing)
-    for (const id of list) {
-      const x = sim.settlements[id];
-      if (x === s || x.people < 100) continue;
-      const km = apartKm(x.rec.dir, s.rec.dir, sim.land.s.source.radius);
-      const v = km > most ? 0 : Math.sqrt(x.people) / (20 + km);
-      if (v > score) [best, score] = [id, v];
-    }
+  const { radius } = sim.land.s.source;
+  const [x0, y0, z0] = s.rec.dir;
+  // Nearly all of the world is too far, which the straight line through the planet shows at once.
+  const chord = (most * 1000) / radius;
+  const { spots } = sim;
+  for (let id = 0, k = 0; k < spots.length; id++, k += 3) {
+    const a = spots[k] - x0;
+    const b = spots[k + 1] - y0;
+    const c = spots[k + 2] - z0;
+    const off = a * a + b * b + c * c;
+    if (off > chord * chord) continue;
+    const x = sim.settlements[id];
+    if (x === s || x.state === 'ruined' || x.people < 100) continue;
+    // The straight line is the shorter: what is not near enough by it is not near enough.
+    if (Math.sqrt(x.people) / (20 + (Math.sqrt(off) * radius) / 1000) <= score) continue;
+    const km = apartKm(x.rec.dir, s.rec.dir, radius);
+    const v = km > most ? 0 : Math.sqrt(x.people) / (20 + km);
+    if (v > score) [best, score] = [id, v];
+  }
   return best;
 }
 
@@ -380,12 +391,17 @@ function comeHome(sim: Sim, list: readonly Live[], e: HistoryEvent): void {
 }
 
 /** What one realm still has that was carried off from another, as a cause of a war for it. */
-export function stolenBy(sim: Sim, wants: LiveRealm, has: LiveRealm): Cause[] {
+export function stolenBy(
+  sim: Sim,
+  wants: LiveRealm,
+  has: LiveRealm,
+): { because: Cause; what: string }[] {
   for (const { rec, taken } of of(sim).list) {
     const p = now(rec);
     if (taken?.from !== wants.id || p.state !== 'kept' || sim.owner[p.region] !== has.id) continue;
     if (sim.year - taken.year > TREASURE_TUNING.wanted) continue;
-    return [{ event: taken.event, how: `{realm/${has.id}} still had ${treasureWords(rec)}` }];
+    const what = treasureWords(rec);
+    return [{ because: { event: taken.event, how: `{realm/${has.id}} still had ${what}` }, what }];
   }
   return [];
 }

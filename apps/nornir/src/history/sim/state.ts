@@ -305,6 +305,9 @@ export class Sim {
   readonly cultures: LiveCulture[] = [];
   readonly faiths: LiveFaith[] = [];
   readonly settlements: LiveSettlement[] = [];
+  /** Where each settlement is, xyz after xyz, and the year something is due to be told of it: read for all of them every year. */
+  readonly spots: number[] = [];
+  readonly wakes: number[] = [];
   readonly realms: LiveRealm[] = [];
   readonly dynasties: Dynasty[] = [];
   readonly persons: LivePerson[] = [];

@@ -11,7 +11,7 @@ import { fieldsLost, hallTaken } from './below';
 import { roadsOf } from './deepRoads';
 import { burnOut, hallOf, setGate } from './halls';
 import { lodges, ordinal, ruin } from './peoples';
-import { counted } from '../chronicle/prose';
+import { capital, counted } from '../chronicle/prose';
 import { bentBy } from './culture';
 import { breach, broughtTogether, cameBy, heldBehind, tollsOf, wallBefore } from './greatWorks';
 import { die, earn, GROWN, lives, makePerson } from './persons';
@@ -235,6 +235,15 @@ function wish(sim: Sim, a: LiveRealm, b: LiveRealm, rel: Relation): Wish | null 
     break;
   }
   wishes.push(...hallWishes(sim, a, b));
+  for (const { because, what } of stolenBy(sim, a, b))
+    wishes.push({
+      kind: 'wealth',
+      want: 0.7,
+      good: what.split(' {')[0],
+      goal: b.capitalRegion,
+      because: [because],
+      text: `${A} went to war with ${B} to bring home ${what}`,
+    });
   const toll = tollsOf(sim, a, b);
   if (toll)
     wishes.push({
@@ -458,6 +467,11 @@ export function beginWars(sim: Sim): void {
       rebel(sim, a);
       continue;
     }
+    const mood = 0.7 + 0.6 * sim.cultures[a.rec.culture].rec.traits.martial;
+    const chance = WAR_TUNING.chance * sim.temper.strife * (conquering(sim, a) ? 7 : 1) * mood * TICK;
+    // Most years nothing it could want would be reason enough, and nobody need ask what it wants.
+    const roll = r.nextFloat();
+    if (roll >= chance * MOST_WANTED) continue;
     const sa = strength(sim, a);
     let best: { b: LiveRealm; w: Wish; score: number } | null = null;
     for (const [id] of a.neighbors) {
@@ -473,11 +487,11 @@ export function beginWars(sim: Sim): void {
       const score = w.want * ramp(odds, 0.3, 0.62) * (0.65 - 0.75 * rel.opinion);
       if (!best || score > best.score) best = { b, w, score };
     }
-    const chance = WAR_TUNING.chance * sim.temper.strife * (conquering(sim, a) ? 7 : 1);
-    const mood = 0.7 + 0.6 * sim.cultures[a.rec.culture].rec.traits.martial;
-    if (best && r.chance(chance * best.score * mood * TICK)) declare(sim, a, best.b, best.w);
+    if (best && roll < chance * best.score) declare(sim, a, best.b, best.w);
   }
 }
+/** No wish weighs more than this, with the odds and the anger that go with it. */
+const MOST_WANTED = 2;
 
 /** A realm under homage throws it off when its lord is weak. */
 function rebel(sim: Sim, v: LiveRealm): void {
@@ -543,7 +557,7 @@ function nameWar(sim: Sim, id: number, w: Wish, a: LiveRealm, b: LiveRealm, even
   const pick = ((): [string, NamePart] => {
     switch (w.kind) {
       case 'wealth':
-        return [`the ${w.over === 'vein' ? 'Vein' : goods[w.good ?? 'ore']} War of {0}`, place];
+        return [`the ${w.over === 'vein' ? 'Vein' : goods[w.good ?? 'ore'] ?? capital(w.good!.replace('the ', ''))} War of {0}`, place];
       case 'succession':
         return ['the War of the Throne of {0}', { name: b.country }];
       case 'holy':
@@ -686,7 +700,7 @@ function declare(sim: Sim, a: LiveRealm, b: LiveRealm, w: Wish): void {
           ? broughtTogether(sim, a.id, b.id).filter((c) => 'how' in c && /neighbors/.test(c.how))
           : []),
         ...oaths,
-        ...stolenBy(sim, a, b),
+        ...stolenBy(sim, a, b).map((x) => x.because),
       ],
       effects: [{ what: 'founded', ref: `war/${id}`, text: 'the war' }, ...broken],
       weight: 0.22 + Math.min(0.3, size / 200) + 0.03 * helpers.length,

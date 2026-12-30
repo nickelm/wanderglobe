@@ -32,7 +32,7 @@ import { leaveHome, makeHome, openCave } from './caves';
 import { atMouth, atMouths, fedBy, tolls } from './greatWorks';
 import { inForce } from './realms';
 import { draw, TICK } from './state';
-import type { LiveCulture, LiveSettlement, Sim } from './state';
+import type { Blow, LiveCulture, LiveSettlement, Sim } from './state';
 import { customsOf } from './customs';
 import { againWords, crowdedWords, foundingWords, goneWords, leftWords } from './wording';
 import { beginEnd, newLife } from './towns';
@@ -1156,6 +1156,7 @@ export function settle(
     reason: { event: e.id },
     licensed: sim.ground.concepts(region, site),
   });
+  sim.spots.push(...site.dir);
   sim.settlements.push({
     rec: {
       id,
@@ -1188,7 +1189,7 @@ export function settle(
     leftBy: -1,
     dug: 0,
     spent: '',
-    life: newLife(sim.year, r),
+    life: newLife(sim, id, r),
   });
   dig(sim, sim.settlements[id], 0);
   makeHome(sim, sim.settlements[id], settlers, e);
@@ -1227,7 +1228,7 @@ export function refound(sim: Sim, id: number, settlers: number, because: Cause[]
     },
   );
   setState(sim, s, 'thriving', e.id);
-  s.life = newLife(sim.year, sim.rng('towns'));
+  s.life = newLife(sim, id, sim.rng('towns'));
   hallAgain(sim, id, e.id);
   makeHome(sim, s, settlers, e);
   sim.ruined[region].splice(sim.ruined[region].indexOf(id), 1);
@@ -1275,7 +1276,8 @@ export function ruin(sim: Sim, id: number, event: number): void {
   s.people = 0;
   leaveHome(sim, s, event);
   // Whoever comes back to it knows nothing of what it was.
-  s.life = newLife(sim.year, sim.rng('towns'));
+  s.life = newLife(sim, id, sim.rng('towns'));
+  sim.wakes[id] = Infinity;
   s.leftBy = sim.owner[region];
   s.rec.above = 0;
   note(sim, s);
@@ -1375,13 +1377,25 @@ function townOf(sim: Sim, region: number): Dwelling {
  * folk of the banks under a bank. A hall holds nearly all the dvärgar there are. Whoever eats the bread of other
  * regions lives in the town it comes to, but no town holds more than there are of its own kind.
  */
-function housed(sim: Sim, region: number, dwelling: Dwelling, share: number): number {
-  const { near, crowd, warren, burrows } = PEOPLE_TUNING;
+const housed = (sim: Sim, region: number, dwelling: Dwelling, share: number): number =>
+  lodged(household(sim, region, dwelling), share);
+
+/** Those of a region who live in one way: the townsfolk, who eat the bread of others, and the rest. */
+interface Household {
+  dwelling: Dwelling;
+  townsfolk: number;
+  rest: number;
+}
+function household(sim: Sim, region: number, dwelling: Dwelling): Household {
   const all = sim.people[region];
   const part = sim.shareOf(region, dwelling);
   const town = townOf(sim, region);
   const townsfolk = town === dwelling ? Math.min(sim.fed[region], all * 0.85 * part) : 0;
-  const rest = (all * part - townsfolk) * share;
+  return { dwelling, townsfolk, rest: all * part - townsfolk };
+}
+function lodged({ dwelling, townsfolk, rest: others }: Household, share: number): number {
+  const { near, crowd, warren, burrows } = PEOPLE_TUNING;
+  const rest = others * share;
   if (dwelling === 'hall') return townsfolk * share + rest * 0.97;
   // Nobody packs a town under a farm: the court's people have rooms in every hill round it.
   if (dwelling === 'bank') {
@@ -1394,13 +1408,20 @@ function housed(sim: Sim, region: number, dwelling: Dwelling, share: number): nu
 
 /** Shares a region's people out over its settlements; the rest live in hamlets and farms. */
 function share(sim: Sim, region: number): void {
+  const all = sim.standing[region];
+  if (all.length === 0) return;
   for (const dwelling of DWELLINGS) {
-    const list = sim.standingOf(region, dwelling);
     let sum = 0;
-    for (const id of list) sum += sim.settlements[id].pull;
-    for (const id of list) {
+    for (const id of all) {
       const s = sim.settlements[id];
-      s.people = housed(sim, region, dwelling, s.pull / sum);
+      if (s.site.dwelling === dwelling) sum += s.pull;
+    }
+    if (sum === 0) continue;
+    const of = household(sim, region, dwelling);
+    for (const id of all) {
+      const s = sim.settlements[id];
+      if (s.site.dwelling !== dwelling) continue;
+      s.people = lodged(of, s.pull / sum);
       if (s.people > s.rec.peak) s.rec.peak = Math.round(s.people);
       if (s.people > s.best.people) measure(sim, s);
       if (s.noted < 0 || s.people > s.noted * 1.4 || s.people < s.noted * 0.68) note(sim, s);
@@ -1538,7 +1559,8 @@ function feedTowns(sim: Sim): void {
   // Within a region, the seat and the port draw the people, and a road brings them.
   const onRoad = new Set(sim.roads.flatMap((x) => x.ends));
   const mouths = atMouths(sim);
-  for (let i = 0; i < due.length; i++)
+  const turn = (sim.year / TICK) % 2;
+  for (let i = turn; i < due.length; i += 2)
     for (const id of sim.standing[i]) {
       const s = sim.settlements[id];
       const want =
@@ -1547,9 +1569,9 @@ function feedTowns(sim: Sim): void {
         (sim.ground.isPort(s.site) ? 1.5 : 1) *
         (onRoad.has(id) ? 1.4 : 1) *
         (mouths.has(id) ? 3 : 1);
-      if (want > s.pull) s.pull += (want - s.pull) * 0.06;
+      if (want > s.pull) s.pull += (want - s.pull) * 0.116;
       // A town outlives its court by some generations, and then it is a town like others.
-      else if (s.pull > T.faded * want) s.pull += (T.faded * want - s.pull) * 0.05;
+      else if (s.pull > T.faded * want) s.pull += (T.faded * want - s.pull) * 0.098;
     }
 }
 
@@ -1559,11 +1581,12 @@ function spread(sim: Sim, i: number, dwelling: Dwelling, r: Rng): void {
   const part = sim.shareOf(i, dwelling);
   if (part <= 0 && sim.standing[i].length === 0) return;
   const list = sim.standingOf(i, dwelling);
+  if (part <= 0 && list.length === 0) return;
   const p = sim.people[i];
   if (part <= 0) {
     // Their kind is gone from the district, and the last of them leave.
     for (const id of [...list])
-      if (!isCapital(sim, id) && r.chance(0.3)) {
+      if (!isCapital(sim, id) && r.chance(0.5)) {
         const why = sim.causesOf(sim.blowsOn(i, dwelling), 1, 0.3);
         const how = `nobody was left there but the {culture/${sim.culture[i]}}, who live otherwise`;
         const came = sim.lastCultureEvent[i];
@@ -1585,7 +1608,7 @@ function spread(sim: Sim, i: number, dwelling: Dwelling, r: Rng): void {
   } else if (
     list.length < wanted &&
     p * part > (dwelling === 'hall' ? 500 : 90) * (list.length + 1) &&
-    r.chance(0.3)
+    r.chance(0.5)
   ) {
     const from = list.reduce((a, b) =>
       sim.settlements[b].people > sim.settlements[a].people ? b : a,
@@ -1597,7 +1620,7 @@ function spread(sim: Sim, i: number, dwelling: Dwelling, r: Rng): void {
     const { year, event, state } = lastState(full);
     const why = state === 'thriving' && sim.year - year <= T.told ? { event, how } : { fact: how };
     settle(sim, i, [...fedBy(sim, i), why], settlers);
-  } else if (list.length > wanted + 1 && r.chance(0.04)) {
+  } else if (list.length > wanted + 1 && r.chance(0.08)) {
     const least = list
       .filter((id) => !isCapital(sim, id))
       .reduce((a, b) => (sim.settlements[b].people < sim.settlements[a].people ? b : a));
@@ -1617,17 +1640,23 @@ const FIRST: Readonly<Record<Dwelling, string>> = {
 };
 
 /** Settlements founded where the people have room to spread, and left where they have not. */
+/** What there is to ask of the only settlement of a district: it stays. */
+const ALONE: readonly number[] = [];
+
 export function growSettlements(sim: Sim): void {
   const { land } = sim;
   const T = PEOPLE_TUNING;
   const r = sim.rng('settlements');
   const late = sim.year / sim.end;
   feedTowns(sim);
+  // A district is looked at every other time, one half of them now and the other in the next.
+  const turn = (sim.year / TICK) % 2;
   for (let i = 0; i < land.count; i++) {
+    if (i % 2 !== turn && sim.year < sim.end) continue;
     const p = sim.people[i];
     if (p <= 0 || sim.culture[i] < 0) continue;
     for (const dwelling of DWELLINGS) spread(sim, i, dwelling, r);
-    for (const id of [...sim.standing[i]]) {
+    for (const id of sim.standing[i].length > 1 ? [...sim.standing[i]] : ALONE) {
       const s = sim.settlements[id];
       // Nobody gives up a place they have just built, a seat, or the only one there is.
       if (s.life.doom || sim.year - lastState(s).year < 40 || isCapital(sim, id) || isDeep(s)) continue; // prettier-ignore
@@ -1638,7 +1667,7 @@ export function growSettlements(sim: Sim): void {
         (0.5 + 2 * land.quality(s.site)) *
         (s.site.dwelling === 'hall' ? 2 : 1);
       const [first, last] = FASHION[s.site.kind] ?? [1, 1];
-      const rate = TICK / (T.lasts * firm * lerp(first, last, late));
+      const rate = (2 * TICK) / (T.lasts * firm * lerp(first, last, late));
       // What has struck it is looked up only where it could decide.
       const roll = r.nextFloat();
       if (roll >= rate * T.struck) continue;
@@ -1658,7 +1687,7 @@ export function growSettlements(sim: Sim): void {
     }
     share(sim, i);
     for (const id of sim.standing[i]) {
-      dig(sim, sim.settlements[id], TICK);
+      dig(sim, sim.settlements[id], 2 * TICK);
       markSize(sim, id);
     }
   }
@@ -1693,7 +1722,9 @@ function markSize(sim: Sim, id: number): void {
   // Only what has struck it since it was as large as that can have made it smaller. Where nothing
   // has in a lifetime, its people have moved about as people do, and its size is what it is now.
   const thriving = s.state === 'thriving';
-  const hits = thriving
+  const { length } = sim.blows[region];
+  const struck = length > 0 && sim.year - sim.blows[region][length - 1].year <= PEOPLE_TUNING.told;
+  const hits: Blow[] = thriving && struck
     ? sim
         .blowsOn(region, s.site.dwelling)
         .filter(
@@ -1702,7 +1733,11 @@ function markSize(sim: Sim, id: number): void {
             sim.year - b.year <= PEOPLE_TUNING.told,
         )
     : [];
-  if (thriving && hits.length === 0) measure(sim, s);
+  if (thriving && hits.length === 0) {
+    s.best.people = s.people;
+    s.best.year = sim.year;
+    s.best.events = sim.events.length;
+  }
   if (s.state === 'declining' && s.people < 0.97 * s.least.people)
     s.least = { people: s.people, year: sim.year };
   const over = s.state === 'declining' ? recovery(sim, s) : null;
