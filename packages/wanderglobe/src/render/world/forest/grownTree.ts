@@ -1,7 +1,10 @@
 /**
- * A grown tree in the world view (P-078, WP-2.248a): the trees of `tools/treeKit/` with the forest's
- * own paint and light. Nothing in the world draws it yet; `tools/grownOak.preview.ts` does.
+ * A grown tree in the world view (P-078, WP-2.248): the trees of `tools/treeKit/` with the forest's
+ * own paint and light. Nothing in the world draws it yet; `tools/grownTrees.preview.ts` does.
  *
+ * - **One shader for every kind.** What differs is a few numbers (`GROWN_KINDS`: the ramp of greens,
+ *   the bark, the fall's hue), held in uniforms, so the kinds' materials share one pipeline and the
+ *   one leaf atlas.
  * - **The same instance** as the forest layer's trees (`iBase`, `iUp`, `iParams`), so a list of them
  *   can take either.
  * - **Wood** wears the baked bark (`barkToneOn`), laid along each limb.
@@ -13,12 +16,15 @@
  *   levels keep their cover, so a crown stays as full from afar.
  * - **Light** as on the near crowns: normals out of the leaf masses, the baked clusters' lean and
  *   tone over them, `canopyLight` with the low sun through the leaves, the seasons and the snow.
+ * - **Winter.** Where a leafy tree has lost its leaves, by the same temperature and the same draw as
+ *   today's trees, its cards show the atlas's tile of bare twigs: the same geometry, no other model.
  * - **Shadows** come from the cards at rest, cut out too, so they do not move with the eye.
  * - **Wind**: the crown sways, the limbs swing each in its own time, the leaves flutter
  *   (`TreeWind`).
  */
 import {
   BufferGeometry,
+  Color,
   DataTexture,
   DoubleSide,
   InstancedBufferAttribute,
@@ -63,12 +69,20 @@ import {
   step,
   texture,
   uniform,
+  varying,
   varyingProperty,
+  vec2,
   vec3,
   vec4,
 } from 'three/tsl';
-import { BARK_MEANS } from '../../../workers/forestKit';
-import { leafAtlas, LEAF_CUT, LEAF_SPRAY_TONE } from '../../../workers/leafKit';
+import { BARK, BARK_MEANS } from '../../../workers/forestKit';
+import {
+  leafAtlas,
+  LEAF_CUT,
+  LEAF_GRID,
+  LEAF_SPRAY_TONE,
+  TWIG_TILE,
+} from '../../../workers/leafKit';
 import type { LeafAtlas } from '../../../workers/leafKit';
 import type { ClimateTexture } from '../../common/climateTexture';
 import { hexToLinear, MODEL_COLORS } from '../../common/models/palettes';
@@ -79,7 +93,7 @@ import type { PlanetLighting } from '../lighting/planetLighting';
 import { castShadows, CROWN_RECEIVE } from '../lighting/objectShadow';
 import type { LandShading } from '../terrain/landShading';
 import { canopyLight, rampColor } from './canopyPaint';
-import { foliage } from './foliage';
+import { FALL, foliage, LEAFLESS_JITTER, LEAFLESS_T } from './foliage';
 import {
   BARK_LOOK,
   barkToneOn,
@@ -108,6 +122,8 @@ export const GROWN_LOOK = {
   barkShade: 0.8,
   /** Bark over today's trunks': it stands under a wide crown, where those are dark. */
   barkLight: 1.25,
+  /** The radii (m) between which a limb goes from its twigs' color to its bark's. */
+  stout: [0.03, 0.09],
   /** The least share of the sun's light on leaves turned from it: it comes through them. */
   fill: 0.26,
   /** How much of the forest's baked leaf clusters lies over the painted leaves. */
@@ -123,6 +139,16 @@ export const GROWN_LOOK = {
    * it is): cards have so many edges that the full rim turns a whole crown to sand.
    */
   rim: 0.45,
+  /** The same on needles, which are dark against a low sun but for a thin edge. */
+  needleRim: 1.1,
+  /** The snow on leaves in the shade of others, and on bare twigs, as shares of the full cover. */
+  snow: 0.35,
+  /**
+   * The least and the most of it on needles. The least is small: they are dark, and a third of
+   * white over them is a pale gray already.
+   */
+  needleSnow: [0.06, 0.75],
+  bareSnow: 0.45,
   /** Fall colors over the painted leaves, which are lighter than today's crowns: their value, and its most. */
   fall: [0.68, 1.3],
 } as const;
@@ -136,15 +162,63 @@ export interface TreeWind {
 /** What a kind's crown and bark are painted with (MODEL_COLORS' names). */
 export interface GrownColors {
   bark: string;
+  /** Wood too thin for the bark's color, and bare twigs. */
+  twig: string;
   dark: string;
   mid: string;
   light: string;
 }
 export const OAK_COLORS: GrownColors = {
   bark: 'bark-dark',
+  twig: 'bark-dark',
   dark: 'leaf-dark',
   mid: 'leaf',
   light: 'leaf-light',
+};
+const NEEDLES: GrownColors = {
+  bark: 'bark',
+  twig: 'bark',
+  dark: 'leaf-conifer-dark',
+  mid: 'leaf-conifer',
+  light: 'leaf-conifer-light',
+};
+
+/** What a kind of the trees' file is drawn with: `grownTreeMaterial` takes it as it is. */
+export interface GrownKind {
+  colors: GrownColors;
+  bark: number;
+  fall: readonly [number, number];
+  /** Keeps its leaves: no fall, no winter. */
+  evergreen: boolean;
+}
+export const GROWN_KINDS: Readonly<Record<string, GrownKind>> = {
+  oak: { colors: OAK_COLORS, bark: BARK.furrowed, fall: [0.7, 0.6], evergreen: false },
+  broadleaf: {
+    colors: { ...OAK_COLORS, bark: 'bark', twig: 'bark' },
+    bark: BARK.furrowed,
+    fall: [0.5, 1],
+    evergreen: false,
+  },
+  birch: {
+    colors: {
+      bark: 'bark-pale',
+      twig: 'bark',
+      dark: 'leaf-birch-dark',
+      mid: 'leaf-birch',
+      light: 'leaf-birch-light',
+    },
+    bark: BARK.birch,
+    fall: [0.05, 0.1],
+    evergreen: false,
+  },
+  poplar: {
+    colors: { ...OAK_COLORS, bark: 'bark', twig: 'bark' },
+    bark: BARK.furrowed,
+    fall: [0.08, 0.15],
+    evergreen: false,
+  },
+  fir: { colors: NEEDLES, bark: BARK.plated, fall: [0, 0], evergreen: true },
+  pine: { colors: NEEDLES, bark: BARK.plated, fall: [0, 0], evergreen: true },
 };
 
 let atlasTexture: DataTexture | null = null;
@@ -229,11 +303,15 @@ export interface GrownTreeOptions {
   bark: number;
   /** Fall hue: base and spread across trees (0 yellow, 0.5 orange, 1 red). */
   fall: readonly [number, number];
+  /** Keeps its leaves through the year (none if left out). */
+  evergreen?: boolean;
   /** Whether the scene is drawn with several samples a pixel. */
   multisampled: boolean;
 }
 
-const linear = (name: string) => vec3(...hexToLinear(MODEL_COLORS[name]!)) as V3;
+/** A palette color as a uniform, so that every kind's shader is the same text. */
+const linear = (name: string) =>
+  vec3(uniform(new Color(...hexToLinear(MODEL_COLORS[name]!))) as unknown as V3) as V3;
 
 /** The material of a kind's grown trees, both forms, wood and leaves in one draw. */
 export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
@@ -343,7 +421,27 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
   m.positionNode = place(true);
   m.castShadowPositionNode = place(false);
 
-  const uv = attribute('leafUv', 'vec2') as V2;
+  // The climate is the tree's, so it is read once a vertex; its temperature decides the leaves.
+  const climateHere = varying(climate.sample(up as V3) as V4) as V4;
+  const temperature = land.surfaceTemperature(climateHere, params.x, up as V3);
+  const evergreen = uniform(o.evergreen ? 1 : 0) as unknown as F;
+  const fell = float(LEAFLESS_T).add(
+    fract(params.z.mul(3.17))
+      .sub(0.5)
+      .mul(2 * LEAFLESS_JITTER),
+  );
+  const bare = varying(
+    isCard
+      .mul(step(land.surfaceTemperature(climate.sample(up as V3), params.x, up as V3), fell))
+      .mul(step(0, params.w))
+      .mul(evergreen.oneMinus()),
+  ) as F;
+  // Bare, a card shows the twigs' tile in place of its own; its corner is in the sign of `card.w`.
+  const own = attribute('leafUv', 'vec2') as V2;
+  const twig = vec2(TWIG_TILE % LEAF_GRID, Math.floor(TWIG_TILE / LEAF_GRID))
+    .add(vec2(step(0, card.w), step(0.7, abs(card.w))))
+    .div(LEAF_GRID);
+  const uv = varying(mix(own, twig, step(0.5, bare))) as V2;
   const atlas = leafTexture();
   const cut = texture(atlas, uv).a;
   m.maskShadowNode = isCard.lessThan(0.5).or(cut.greaterThan(LEAF_CUT)) as Node<'bool'>;
@@ -354,14 +452,19 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
   const mid = linear(o.colors.mid);
   const light = linear(o.colors.light);
   const bark = linear(o.colors.bark);
-  const crownLuma = hexToLinear(MODEL_COLORS[o.colors.mid]!).reduce(
-    (s, c, i) => s + c * LUMA[i]!,
-    0,
-  );
+  const thinWood = linear(o.colors.twig);
+  const crownLuma = uniform(
+    hexToLinear(MODEL_COLORS[o.colors.mid]!).reduce((s, c, i) => s + c * LUMA[i]!, 0),
+  ) as unknown as F;
+  const barkKind = uniform(o.bark) as unknown as F;
+  const barkMean = vec3(uniform(new Vector3(...BARK_MEANS[o.bark]!)) as unknown as V3);
+  const fall = uniform(new Vector3(o.fall[0], o.fall[1], 0)) as unknown as V3;
   m.colorNode = Fn(() => {
     // Read where the control flow is still uniform: the level comes from the screen's derivatives.
     const leaf = texture(atlas, uv).toVar() as V4;
     const crown = step(0.5, isCard).toVar();
+    // In winter a card is of twigs.
+    const twigs = crown.mul(step(0.5, bare)).toVar();
     const soft = max(fwidth(leaf.a), 1e-3);
     const edge = smoothstep(CARD_EASE.fade[0], CARD_EASE.fade[1], facing);
     // Seen from the side, a card's leaves shrink away before it is a line.
@@ -397,13 +500,23 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
         normalize(normal.add(across.mul(lx).add(over.mul(ly)).mul(GROWN_LOOK.lean))),
       );
       thin.assign(tint.w.mul(0.25).add(leaf.a.oneMinus().mul(0.5)));
+      albedo.assign(
+        mix(
+          albedo,
+          mix(thinWood, FALL.twigs as unknown as V3, 0.4).mul(leaf.x.mul(LEAF_SPRAY_TONE)),
+          twigs,
+        ),
+      );
       If(FOREST_PAINT.leaves.greaterThan(0.5).and(footprint.lessThan(LEAF_FOOTPRINT_MAX)), () => {
         const cluster = leafTone(treePoint as V3, footprint as F, params.z as F);
         paint.assign(vec3(mix(float(1), cluster.tone, GROWN_LOOK.clusters)));
         lean.assign(cluster.lean.mul(GROWN_LOOK.clusters));
       });
     }).Else(() => {
-      albedo.assign(bark.mul(tint.x.mul(0.6).add(0.75)).mul(GROWN_LOOK.barkLight));
+      const stout = smoothstep(...GROWN_LOOK.stout, tint.w.mul(WOOD_GIRTH));
+      albedo.assign(
+        mix(thinWood, bark, stout).mul(tint.x.mul(0.6).add(0.75)).mul(GROWN_LOOK.barkLight),
+      );
       If(FOREST_PAINT.bark.greaterThan(0.5).and(footprint.lessThan(BARK_LOOK.patchFade[1])), () => {
         const tone = barkToneOn(
           {
@@ -412,20 +525,20 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
             radius: max(tint.w.mul(WOOD_GIRTH), 0.05) as F,
             over: treePoint.y as F,
           },
-          float(o.bark) as F,
+          barkKind,
           footprint as F,
           params.z as F,
         );
         // Where two limbs' barks meet, the paint fades instead of breaking off.
-        paint.assign(mix(vec3(...BARK_MEANS[o.bark]!), tone, tint.z));
+        paint.assign(mix(barkMean, tone, tint.z));
       });
     });
     // A negative shade marks an evergreen tree of a deciduous kind (tropical forest).
     const toned = albedo.mul(paint).mul(seen).mul(abs(params.w)).toVar();
-    const sample = climate.sample(up as V3);
-    const t = land.surfaceTemperature(sample, params.x, up as V3);
-    const hue = float(o.fall[0])
-      .add(fract(params.z.mul(7.31)).sub(0.5).mul(o.fall[1]))
+    const sample = climateHere;
+    const t = temperature.toVar() as F;
+    const hue = fall.x
+      .add(fract(params.z.mul(7.31)).sub(0.5).mul(fall.y))
       .add(tint.z.sub(0.5).mul(0.25));
     const value = clamp(
       dot(toned, vec3(...LUMA))
@@ -437,7 +550,7 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
     let color: V3 = mix(
       toned,
       foliage(toned as V3, t, hue as F, value as F),
-      crown.mul(step(0, params.w)),
+      crown.mul(step(0, params.w)).mul(evergreen.oneMinus()).mul(twigs.oneMinus()),
     ) as V3;
     const snow = land
       .snowCover(
@@ -447,7 +560,16 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
         fract(params.z.mul(5.71)).sub(0.5).mul(0.35),
       )
       .mul(crown)
-      .mul(smoothstep(0.05, 0.4, dot(lightNormal, up)));
+      // It lies on what faces up, and the needles and twigs under the uppermost show through it.
+      .mul(smoothstep(0.05, 0.4, dot(lightNormal, up)))
+      .mul(mix(float(1), GROWN_LOOK.bareSnow, twigs))
+      .mul(
+        mix(
+          mix(float(GROWN_LOOK.snow), GROWN_LOOK.needleSnow[0], evergreen),
+          mix(float(1), GROWN_LOOK.needleSnow[1], evergreen),
+          smoothstep(mix(float(0.22), 0.34, evergreen), mix(float(0.46), 0.52, evergreen), leaf.x),
+        ),
+      );
     color = mix(land.wet(color), land.snowColor, snow.mul(0.95)) as V3;
     const n = leanedNormal(lightNormal as V3, lean as V3, ax as V3, up as V3, az as V3);
     const at = lighting.at(positionWorld as V3, n, mix(float(1), CROWN_RECEIVE, crown));
@@ -457,7 +579,11 @@ export function grownTreeMaterial(o: GrownTreeOptions): GrownTreeMaterial {
       n,
       positionWorld as V3,
       at,
-      normalize(normalize(positionWorld.negate()).add(n.mul(crown).mul(GROWN_LOOK.rim))) as V3,
+      normalize(
+        normalize(positionWorld.negate()).add(
+          n.mul(crown).mul(mix(float(GROWN_LOOK.rim), GROWN_LOOK.needleRim, evergreen)),
+        ),
+      ) as V3,
       crown.mul(GROWN_LOOK.fill) as F,
       thin as F,
       crown as F,

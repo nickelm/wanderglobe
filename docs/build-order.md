@@ -3833,6 +3833,77 @@ _Drawn_ counts every fragment; _run_ counts those whose shader runs, cut leaves 
 
 **WP-2.248b, the shapes.** The oak's flaws near the eye mended (hard edges on the trunk and forks from beneath, bare stakes, a patchy tint between clusters), then oak, birch, fir and pine in four shapes each (young, grown, broad, old), about 1,500 triangles within 40 m and today's budget to 200 m. The broadleaf kind follows if it is a habit alone, so that a leafy wood does not mix grown trees with lumps. _Done when_ Niklas likes them from pictures; the kit stays under 5 MB.
 
+**Handover of WP-2.248b** (2026-12-30, `local/tree-shapes`, from 196ceb38; world track; no new decision ids; no change to the generator, the contract or any default path of the renderer). **Built.**
+
+- **Six kinds in four shapes** in `assets/kits/trees.glb` (2.3 MB with the two dead trees below, near and middle form each): oak, broadleaf (a linden's look), birch, fir and pine as planned, and the poplar, which was a habit alone. The names are `<kind>-young`, `-grown`, `-broad`, `-old`.
+- **Two dead trees** for ruins and haunted places, `oak-dead` and `fir-dead`: the wood alone, limbs broken off, 1,407 and 1,302 triangles near, 383 and 396 in the middle form. Their `kind` is the living one's, so whoever chooses a tree by kind must leave out the ids that end in `-dead`.
+- **The oak mended.** Its bark runs up into the fork and fades where two barks meet, the light on the wood is a mean over the bark round a corner, limbs bend without the last elbow, branches end in points under leaves, and the hue drifts through the crown instead of jumping from spray to spray. The grown oak keeps its habit and seed.
+- **The grower** (`tools/treeKit/`, its README). `kinds.py` holds the habits. New are forked stems, dead wood, a wind that bends a crown, hanging cards, and whorls of boughs for firs. `build.py --jobs 4` builds everything in about a minute.
+- **One atlas and one shader for all kinds.** `leafKit.ts` paints nine tiles; `GROWN_KINDS` in `grownTree.ts` holds each kind's colors, bark and fall as uniforms, so the kinds share a shader's text. In winter a leafy kind's cards show a tile of bare twigs: no bare models. Snow lies on what faces up and leaves needles in the shade green.
+- **`TreeAbout`** has two new fields, `clear` (the height of the lowest leaves) and `wood` (the triangles of wood in each form).
+- **The tool** `tools/grownTrees.preview.ts` was `tools/grownOak.preview.ts`: rows, stands and mixed woods, seasons, single views.
+
+**Numbers per tree** (the radius is at breast height, as the habit has it without the roots):
+
+| Tree            | Tall, m | Across, m | Trunk radius, m | Near  | Middle |
+| --------------- | ------- | --------- | --------------- | ----- | ------ |
+| oak-young       | 9.2     | 8.5       | 0.23            | 1,002 | 375    |
+| oak-grown       | 13.3    | 19.0      | 0.86            | 1,470 | 405    |
+| oak-broad       | 10.5    | 24.7      | 0.95            | 1,473 | 408    |
+| oak-old         | 14.6    | 21.2      | 1.38            | 1,438 | 388    |
+| broadleaf-young | 9.5     | 6.2       | 0.18            | 692   | 329    |
+| broadleaf-grown | 16.6    | 14.5      | 0.62            | 1,439 | 389    |
+| broadleaf-broad | 13.5    | 20.7      | 0.84            | 1,470 | 407    |
+| broadleaf-old   | 16.7    | 18.0      | 1.22            | 1,460 | 396    |
+| birch-young     | 10.0    | 4.3       | 0.12            | 449   | 252    |
+| birch-grown     | 16.2    | 8.7       | 0.27            | 1,006 | 367    |
+| birch-broad     | 12.2    | 11.3      | 0.36            | 990   | 365    |
+| birch-old       | 18.1    | 11.5      | 0.45            | 912   | 323    |
+| poplar-young    | 12.0    | 3.8       | 0.16            | 661   | 315    |
+| poplar-grown    | 20.2    | 7.6       | 0.48            | 1,266 | 362    |
+| poplar-broad    | 15.5    | 10.8      | 0.62            | 1,432 | 405    |
+| poplar-old      | 22.3    | 9.2       | 0.90            | 1,336 | 358    |
+| fir-young       | 8.2     | 4.0       | 0.14            | 482   | 194    |
+| fir-grown       | 18.9    | 8.1       | 0.39            | 992   | 405    |
+| fir-broad       | 15.2    | 11.8      | 0.47            | 1,112 | 382    |
+| fir-old         | 23.2    | 9.7       | 0.66            | 959   | 387    |
+| pine-young      | 7.9     | 5.9       | 0.15            | 625   | 342    |
+| pine-grown      | 17.6    | 12.2      | 0.47            | 995   | 353    |
+| pine-broad      | 12.0    | 17.9      | 0.58            | 1,051 | 362    |
+| pine-old        | 11.6    | 22.2      | 0.69            | 1,107 | 344    |
+
+**Cost**, 640 × 448 on lavapipe, counted on the CPU at one sample a pixel. _Drawn_ counts every fragment on a covered pixel, _run_ those whose shader runs. The stand is 60 trees of one kind in all four shapes, seen from its edge:
+
+| Kind      | One grown tree at 20 m: drawn, run | Today's tree | The stand: drawn, run near to far (far to near) |
+| --------- | ---------------------------------- | ------------ | ----------------------------------------------- |
+| oak       | 6.5, 2.5                           | 3.4, 2.3     | 15.4, 3.4 (4.5)                                 |
+| broadleaf | 5.8, 2.5                           | 3.2, 2.1     | 15.2, 3.6 (4.5)                                 |
+| birch     | 8.1, 3.0                           | 2.9, 1.8     | 13.0, 3.7 (5.3)                                 |
+| poplar    | 6.3, 3.0                           | 2.5, 1.6     | 10.2, 3.1 (3.6)                                 |
+| fir       | 10.5, 4.6                          | 2.8, 1.6     | 15.0, 5.7 (6.4)                                 |
+| pine      | 6.1, 2.9                           | 2.9, 1.8     | 9.4, 3.8 (3.9)                                  |
+
+The counts are from the build before the last small changes to the poplar, the broad birch and the young pine. The leaf atlas takes 0.7 to 1.0 s for nine tiles, about 0.1 s a tile (1.1 s for four before), on the calling thread, and 12.6 MB of texture memory (5.6 MB before).
+
+**Tests.** `tests/treeKit.test.ts` runs over every tree: the budgets, one body with every branch's foot in it (or within 2 cm of its bark), every spray in a mass or on the wood, near and middle outlines that overlap by at least 86% (the oak's limit was 90%; the slim young trees are the lowest), the grown shape between 0.8 and 1.15 of today's height, the four shapes apart in height, width and girth, the atlas's cover per tile and level, and the file's hash. With `TREE_KIT_PYTHON` the script gave the same bytes again.
+
+**Not verified.** Any real GPU or browser, so the 1 ms gate on the G14 is open. Motion: the wind on hanging birch cards and long boughs, and the change from near to middle form. The whole test suite was not run, only the tests that touch these files.
+
+**What is weak.**
+
+- The fir costs the most. Its boughs are cards that are two thirds empty, and one tree at 20 m runs nearly three times today's shader calls a pixel.
+- Under the fork of the stoutest trees the bole still shows large soft shapes and little bark, and a trunk's outline is a visible polygon near the eye. A few thin branches still end as visible stakes from right beneath.
+- With the eye in or right under a crown, a card seen from its edge can show as a thin dotted line.
+- One twig tip of the dead fir looks loose from five meters. The dead trees have the living bark's brown, not a weathered gray.
+- Four shapes a kind repeat in a stand; turning and scaling them hides it only in part.
+
+**Open questions.**
+
+1. _The fir's empty cards._ Recommendation: cut its cards to the bough's own width, which needs the corner code to hold a card that is not square; by the tile's width about a quarter of its fragments would go. Do it if the fir misses the gate on the G14.
+2. _The atlas on the calling thread._ Recommendation: move `leafAtlas` into the forest kit's worker in WP-2.248c, as the oak's handover said; it is pure and needs nothing else.
+3. _Bushes from the same grower_ (Niklas asked, 2026-12-30). One round bush was tried and is not in the file: 2 m tall, 2.9 m across, 199 triangles near and 75 in the middle form, a habit alone with the broadleaf's leaves and no new tile. A low spreading one would cost the same. A dry thorny one needs a tile of its own, and the atlas is full at nine: it would take the place of the second oak or broadleaf tile, for a tenth tile would grow the atlas to 2048² and 22 MB. Recommendation: a small package after WP-2.248c with the three of them, at most 250 triangles near and 90 beyond, since bushes stand far denser than trees.
+4. _The rest of the kinds_ (acacia, palm, shrub, dead and bare trees). Recommendation: acacia next, as a flat-topped habit with the broadleaf's leaves; the bare trees fall away with the twigs' tile; palms need a grower of fronds in WP-2.249.
+
 **WP-2.248c, the woods.** The grown trees in the forest layer behind `?trees=grown`: the shape of each tree chosen in the world layer, for the picture and the obstacles alike; the near form, the middle form and impostors baked on the GPU from the middle form, with no visible change between them; mixed ages in a stand and low, wide crowns at a wood's edge; trees that give way under a fallen giant (D-1425). Trees stand where they stand today. _Done when_ a dense forest costs at most 1 ms more on the G14, which then makes them the default; the collision records take the new radii; the change from near to middle form does not show in a walk.
 
 **WP-2.249, near the eye and landmark trees.** Roots that grip the slope, broken limbs, ivy and moss on the wet side, the remaining kinds, and rare great trees at places a traveler remembers.
