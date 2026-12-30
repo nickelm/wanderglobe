@@ -426,6 +426,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.240 to WP-2.244, D-1441 to D-1448: `claude/dazzling-bohr-upjos0`, the fight at full speed, the creator, the shaman, the firbolg, 2026-12-29.
 - D-1449 to D-1456: `claude/vigilant-bohr-26kl2c`, rolling fields, the camera and the houses, hedges, trees (P-078), 2026-12-29.
 - D-1461 to D-1468: `claude/quirky-noether-jmjqxs`, traces in the ground (WP-3.8), 2026-12-29.
+- P-080, P-081, WP-3.12 to WP-3.14, WP-2.258: `claude/quirky-noether-jmjqxs`, an old world (small remains, villas, aqueducts), occlusion between houses, 2026-12-30.
 - WP-2.256, WP-2.257, D-1469 to D-1474: `ccr-53dac411-bt2g4y`, spares for the longhouse villages and what follows, 2026-12-30.
 
 ## Known Gaps
