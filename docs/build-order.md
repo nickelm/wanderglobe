@@ -4806,7 +4806,7 @@ World track (D-1437; "should there not also be a northern village type, i.e. wit
 
 ### WP-2.254 The earthen bridge, made again
 
-World track (D-1440; Niklas, 2026-12-30: "too blocky and likely needs textures"). Arches between the piers, rounded and slumped edges, and the earthen houses' worn plaster and brick on it. _Done when_ Niklas approves it from pictures, a body walks it as before, and it costs no more than one more draw. **Built** (2026-12-30), waiting for Niklas.
+World track (D-1440; Niklas, 2026-12-30: "too blocky and likely needs textures"). Arches between the piers, rounded and slumped edges, and the earthen houses' worn plaster and brick on it. _Done when_ Niklas approves it from pictures, a body walks it as before, and it costs no more than one more draw. **Built** (2026-12-30); Niklas on the pictures the same day: "Earthen bridge looks much better." Not merged yet.
 
 - **Shape** (`city/earthBridge.ts`, `openings` in `grown/bridges.ts`). One molded body: arches of up to 5 m between piers 6.4 m apart, a wall with a rounded top that rises over the piers, buttresses with blunt heads, round posts at the ends, spouts. Piers grow slimmer over a brook, so that no water is dammed.
 - **Surface.** The earthen houses' worn plaster and dust, bare brick round the arches and at the piers' feet, dark clay at the water.
