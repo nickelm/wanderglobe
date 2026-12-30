@@ -3,63 +3,212 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-2.251",
+      "date": "2026-12-30",
+      "name": "the bell tower of Meiga",
+      "look": "A town of 8,600 people on a slope. The tower stands on the guild hall: boards between posts, an open loft with the bell, a shingled spire, a banner on each side. Walk away and see how long you keep it in view.",
+      "eye": {
+        "lat": 21.685231,
+        "lon": -70.664062,
+        "height": 1.7,
+        "heading": 0.0,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "town": "bell tower",
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.251",
+      "date": "2026-12-30",
+      "name": "the bell tower of Rosmaet, a Norse city",
+      "look": "The same tower on a longhouse, with blue banners.",
+      "eye": {
+        "lat": 41.51005,
+        "lon": 116.367188,
+        "height": 1.7,
+        "heading": 0.0,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "town": "bell tower",
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.251",
+      "date": "2026-12-30",
+      "name": "the bell tower of Grenkeng, an earthen town",
+      "look": "Three steps of mud with an open head on four piers. The banners are undyed linen with dark steps (D-1432), here and on the masts.",
+      "eye": {
+        "lat": -2.359427,
+        "lon": 106.523438,
+        "height": 1.7,
+        "heading": 0.0,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "town": "bell tower",
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.251",
+      "date": "2026-12-30",
+      "name": "the bell tower of Goyeng, on posts",
+      "look": "A thatched lookout on four posts over the hall, with linen banners.",
+      "eye": {
+        "lat": 1.628177,
+        "lon": 67.851562,
+        "height": 1.7,
+        "heading": 0.0,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 11
+      },
+      "town": "bell tower",
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.252",
+      "date": "2026-12-30",
+      "name": "the kitchen of an inn in Dinoyiel",
+      "look": "Behind the bar: a cooking hearth, a table, shelves, stores and the cook’s place. Walk out through the open way into the room. The back door stays shut.",
+      "eye": {
+        "lat": 34.323637,
+        "lon": -78.664843,
+        "height": 1.7,
+        "heading": 0.0,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 19
+      },
+      "town": "inn kitchen",
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.252",
+      "date": "2026-12-30",
+      "name": "the kitchen of the guild hall in Dinoyiel",
+      "look": "Behind the racks, under the gallery.",
+      "eye": {
+        "lat": 34.323637,
+        "lon": -78.664843,
+        "height": 1.7,
+        "heading": 0.0,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 19
+      },
+      "town": "guildhall kitchen",
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.252",
+      "date": "2026-12-30",
+      "name": "the kitchen of a Norse guild hall, Rosmaet",
+      "look": "The hall is 2.4 m longer than before; the kitchen lies at its end.",
+      "eye": {
+        "lat": 41.51005,
+        "lon": 116.367188,
+        "height": 1.7,
+        "heading": 0.0,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 19
+      },
+      "town": "guildhall kitchen",
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.258",
       "date": "2026-12-30",
-      "name": "shade between houses: a street of Paelarthod",
+      "name": "shade between houses: a street of Dinoyiel",
       "look": "Computers only. The walls darken under the eaves and round the shutters, the fence and the hedge stand on the ground. Switch it off and on in the debug panel: Post-processing, Shade in corners.",
       "eye": {
-        "lat": 34.303496,
-        "lon": -78.740551,
+        "lat": 34.323637,
+        "lon": -78.664843,
         "height": 1.7,
-        "heading": 146.84,
+        "heading": 0.0,
         "pitch": 1.15
       },
       "clock": {
         "day": 200,
         "hour": 12
       },
+      "town": "street",
       "settled": "given",
-      "history": "nornir-13"
+      "history": "nornir-14"
     },
     {
       "seed": "1983",
       "package": "WP-2.258",
       "date": "2026-12-30",
-      "name": "shade between houses: a yard in Paelarthod",
-      "look": "Under the thatch, in the porch and at the bench's feet it is darker; the open ground and the sky stay as they are. Walk and turn: nothing may shimmer.",
+      "name": "shade between houses: a smithy in Dinoyiel",
+      "look": "Under the eaves and in the forge’s bay it is darker; the open ground and the sky stay as they are. Walk and turn: nothing may shimmer.",
       "eye": {
-        "lat": 34.27922,
-        "lon": -78.707757,
+        "lat": 34.323637,
+        "lon": -78.664843,
         "height": 1.7,
-        "heading": 232.32,
+        "heading": 0.0,
         "pitch": 1.15
       },
       "clock": {
         "day": 200,
         "hour": 12
       },
+      "town": "smithy",
       "settled": "given",
-      "history": "nornir-13"
+      "history": "nornir-14"
     },
     {
       "seed": "1983",
       "package": "WP-2.258",
       "date": "2026-12-30",
-      "name": "shade at a ruin's foot: Debrock",
+      "name": "shade at a ruin’s foot: Halacar",
       "look": "The grass beside the wall darkens with the moss at its foot, so the wall stands in the ground. Step back and it stays.",
       "eye": {
-        "lat": -56.493497,
-        "lon": 150.832825,
-        "height": 1.8,
-        "heading": 145.0,
-        "pitch": -3.4
+        "lat": -32.205254,
+        "lon": 140.976563,
+        "height": 7,
+        "heading": 0.0,
+        "pitch": -3.44
       },
       "clock": {
-        "day": 355,
-        "hour": 10
+        "day": 20,
+        "hour": 15
       },
       "settled": "given",
-      "history": "nornir-13"
+      "history": "nornir-14"
     },
     {
       "seed": "1983",
