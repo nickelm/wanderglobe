@@ -13,7 +13,8 @@ const mark: Mark = {
   place: 'height',
   edit: { call: 'addMound', radius: 12, height: 3 } as unknown as Mark['edit'],
   roads: [],
-  look: { color: '#928E89', moss: 0.5, soot: 0 },
+  years: 400,
+  look: { color: '#928E89', moss: 0.5, soot: 0, dust: 0.5 },
 };
 const road: OldRoad = {
   id: 9,
@@ -43,7 +44,7 @@ const aqueduct: Aqueduct = {
   runs: false,
   state: 'broken',
   cut: true,
-  look: { color: '#928E89', moss: 0.5, soot: 0 },
+  look: { color: '#928E89', moss: 0.5, soot: 0, dust: 0.5 },
 };
 const remains = { marks: [mark], roads: [road], land, aqueducts: [aqueduct] };
 const told = vi.hoisted(() => ({ times: 0, from: null as unknown }));

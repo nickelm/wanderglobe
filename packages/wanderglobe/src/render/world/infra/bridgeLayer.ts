@@ -93,7 +93,9 @@ export function kitStoneMaterial(
   const normal = normalize(soften(attribute('normal', 'vec3') as V3, soft.xyz as V3)) as V3;
   // The painted kit's stone and timber (WP-2.55a).
   const paint = attribute('paint', 'vec3');
-  const flat = attribute('color', 'vec3').mul(attribute('ao', 'float')) as V3;
+  // Aged stone has its occlusion in its color, and the attribute's place for what aged it.
+  const bare = attribute('color', 'vec3') as V3;
+  const flat = aged ? bare : (bare.mul(attribute('ao', 'float')) as V3);
   const round = attribute('tint', 'vec3').mul(soft.w) as V3;
   const painted = soften(flat, round).mul(
     materialTone(paint.z as Node<'float'>, paint.xy as Node<'vec2'>),

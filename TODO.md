@@ -634,6 +634,7 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.12** small remains (P-080, D-1478 to D-1480): signed off 2026-12-30 ([report](docs/history/small-remains.md)).
 - [x] **WP-3.17** a richer history, with **WP-3.13** villas, tall ruins and burned towns: signed off 2026-12-30 ([report](docs/history/lives-of-towns.md); D-1482, D-1487 to D-1492). `HISTORY_VERSION` 14 moves and renames seed 1983's towns, so the settlements' review places of nornir-13 are to be laid out again on their track.
 - [x] **WP-3.14** aqueducts (P-080, D-1493 to D-1496): signed off 2026-12-30 ([report](docs/history/aqueducts.md)). Known gaps: a low stretch is left open where a road crosses it, no fountain in the town shows its water, and a small remain or a villa may stand in the line.
+- [ ] **WP-3.18** the ruins, a second pass (P-083, D-1497 to D-1500): masonry built stone by stone, soot in patches, dust in the land's color, floors, a lined pool, walls to hide behind. In work. The fields do not read `LaidSite.wild` yet (world track).
 - [ ] Villas have no road of their own (WP-3.13), and trees grow inside ruins in a wood.
 - [ ] **Points of interest** for the historian, later: castles, dungeons, magical domes, mage towers (P-026's note, D-1481, open).
 - [x] **WP-2.258** occlusion near the eye (P-081, D-1467): signed off 2026-12-30. Unmeasured: its time on the G14, and shimmer in grass and leaves.

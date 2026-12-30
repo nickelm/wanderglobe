@@ -8,8 +8,9 @@
  * SITES is a module that exports `sites` (`Site[]`). Env: SEED (1983), KEYS (sites by key), or LIMIT (24) of
  * them evenly out of the list, PART=k/n a share of those, or AT=lat,lon;… (degrees) with RANGE (50 m)
  * the sites of the module's `field` near those places, after the ruins they keep clear of. Writes `tools/out/sites-<seed>.json`, and
- * with SHOTS=<file> two views of each for the render preview (`BIOME_SHOTS=`): from outside, and
- * from 8 m before its tallest wall.
+ * with SHOTS=<file> views of each for the render preview (`BIOME_SHOTS=`): from outside, from its
+ * middle, from 8 m before its tallest wall, and of its largest floor, its pool and a wall that kept
+ * its height, where it has them.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,7 +19,7 @@ import { expect, it } from 'vitest';
 import { DEG } from '../src/core/units';
 import { Vec3d } from '../src/core/vec3d';
 import type { Alignments } from '../src/world/networks/alignments';
-import type { LaidSite, Site } from '../src/world/sites/site';
+import type { LaidSite, Site, SiteStone } from '../src/world/sites/site';
 import { siteLayerOf } from './hostOldWays';
 import { readField, readMore, readSites, townsOf } from './hostSites';
 import { walkabilityWorld } from './walkabilityWorld';
@@ -29,15 +30,31 @@ const OUT = join(import.meta.dirname, 'out');
 
 /** Two views of a laid site, in its hemisphere's summer. */
 function viewsOf(key: string, { dir, radius, stones }: LaidSite, R: number): object[] {
-  const view = (name: string, at: Vec3d, back: number, heading: number, ground: number) => {
+  const view = (
+    name: string,
+    at: Vec3d,
+    back: number,
+    heading: number,
+    ground: number,
+    pitch = -0.06,
+  ) => {
     const lat = Math.asin(at.y) - (back * Math.cos(heading)) / R;
     const lon = Math.atan2(at.x, at.z) - (back * Math.sin(heading)) / (R * Math.cos(lat));
-    const pose = { lat, lon, ground, heading, pitch: -0.06, fov: 0.87 };
+    const pose = { lat, lon, ground, heading, pitch, fov: 0.87 };
     const day = lat > 0 ? 200 : 20;
     return { id: `${key}-${name}`, day, localHours: 15, weather: 'fair', pose };
   };
   const tall = stones.reduce((a, b) => (b.size[2] > a.size[2] ? b : a));
+  const at = (s: SiteStone): Vec3d => new Vec3d(...s.dir);
+  const floors = stones.filter((s) => s.shape === 'floor');
+  const floor = floors.sort((a, b) => b.size[0] * b.size[1] - a.size[0] * a.size[1]).slice(0, 1);
+  const pool = stones.filter((s) => s.shape === 'basin');
+  const even = stones.filter((s) => s.even).slice(1, 2);
   return [
+    ...floor.map((s) => view('floor', at(s), 0.5 * s.size[0] + 3, s.heading, 2.4, -0.08)),
+    ...pool.map((s) => view('pool', at(s), 8, s.heading + 0.6, 2.8, -0.3)),
+    ...even.map((s) => view('cover', at(s), 9, s.heading + Math.PI / 2 - 0.4, 1.8)),
+    view('middle', new Vec3d(...dir), 0.55 * radius, 0.8, 1.8),
     view('whole', new Vec3d(...dir), 1.25 * radius, 0, 7),
     view('wall', new Vec3d(...tall.dir), 8, tall.heading + Math.PI / 2 - 0.5, 1.8),
   ];
