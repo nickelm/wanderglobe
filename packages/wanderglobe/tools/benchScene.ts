@@ -54,6 +54,7 @@ import { setHostSites } from './hostSites';
 import { previewGiven, previewWorld } from './previewWorld';
 import { tileTuningFromEnv } from './tileTuning';
 import { keptGround } from './keptGround';
+import { readTrees } from './treeKitFile';
 
 export interface BenchScene {
   scene: WorldScene;
@@ -113,6 +114,9 @@ export async function benchScene(gpu: GpuContext, o: BenchSceneOptions): Promise
     input: false,
     profile: o.profile,
   });
+  // TREES=grown (or standins, or a kit's file): the grown trees, as `?trees=grown` (WP-2.248c).
+  if (process.env.TREES)
+    scene.forest.grow(Promise.resolve(readTrees(process.env.TREES)), head.renderer);
   scene.resize(o.width, o.height);
   scene.globe.setWorld(world);
   scene.climate.setWorld(world);

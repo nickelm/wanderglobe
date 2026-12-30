@@ -32,6 +32,8 @@
  *          the frame drawn directly, through the bare pipeline, with its stages and with the
  *          test fog, interleaved over n rounds; MSAA=4 draws the world view with four
  *          samples per pixel, as the app does (default none),
+ *        TREES=grown draws the grown trees in the woods (WP-2.248c), TREES=<file.glb> another build of
+ *          them, TREES=standins every kind and shape, made from the oak where the kit has none,
  *        LATE_PATHS=km opens the world of ALIGNMENTS with its roads alone and lays the paths within km
  *          of CAM (or of MAP_AT) after it (WP-2.174b): the view takes them as at a jump, the map draws
  *          their lines and a straight dash for every other one;
@@ -323,6 +325,7 @@ import { DrawingPipelines } from '../src/render/common/drawingPipelines';
 import { heightFogTestSource } from '../src/render/world/post/heightFog';
 import { AIR_LOOK, CLOUD_LIGHT } from '../src/render/world/clouds/volumetrics';
 import type { VolumetricQuality } from '../src/render/world/clouds/volumetrics';
+import { readTrees } from './treeKitFile';
 import { encodePng } from './png';
 import { ImageChecks } from './bench/imageChecks';
 import { composeSheet } from './sheet';
@@ -3364,6 +3367,9 @@ it('renders preview views', { timeout }, async () => {
     profile: BUDGET,
   });
   scene.resize(width, height);
+  // TREES=grown as the app's ?trees=grown (WP-2.248c); a .glb or `standins`: treeKitFile.ts.
+  if (process.env.TREES && !process.env.TREES.endsWith('.json'))
+    scene.forest.grow(Promise.resolve(readTrees(process.env.TREES)), head.renderer);
   // WATER_SURFACE=1 as the app's ?waterSurface=1; WATER_TIDE as a share of half the range. Without
   // the surface it moves the painted sea, as a phone draws it.
   const waterSurface =
@@ -6752,6 +6758,14 @@ it('renders preview views', { timeout }, async () => {
       console.log(
         `  trees: ${scene.forest.stats.tiles} parts, ${scene.forest.stats.instances} trees, ${(scene.forest.stats.triangles / 1e6).toFixed(2)} M triangles, ${scene.forest.stats.impostors} impostors (atlas baked in ${scene.forest.stats.bakeMs.toFixed(0)} ms), trees ready to ${scene.forest.stats.ready.toFixed(0)} m; ${scene.terrain.stats.shells} canopy shells`,
       );
+      const { grown } = scene.forest;
+      if (grown) {
+        const { stats: g, baker, bytes } = grown;
+        console.log(
+          `  grown trees: ${g.trees} in ${g.draws} draws, ${g.near} near ones, ${(g.triangles / 1e6).toFixed(2)} M triangles, gathered in ${g.gatherMs.toFixed(2)} ms (${g.gathers} times); ` +
+            `${grown.layers.length} impostor layers ${(bytes.atlas / 1e6).toFixed(1)} MB, forms ${(bytes.forms / 1e6).toFixed(1)} MB, baked in ${baker.stats.ms.toFixed(0)} ms, ${baker.stats.longest.toFixed(1)} ms at once at most`,
+        );
+      }
     }
     for (const [name, gc] of [
       ['ground cover', scene.groundCover.stats],
