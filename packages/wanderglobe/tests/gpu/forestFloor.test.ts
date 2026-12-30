@@ -140,6 +140,7 @@ describe.skipIf(!gpu)('the forest floors on the ground (GPU)', () => {
           const kinds = new Set([...p.keys(), ...q.keys()]) as Set<FloorKind>;
           let apart = 0;
           for (const k of kinds) apart += Math.abs((p.get(k) ?? 0) - (q.get(k) ?? 0)) / 2;
+          console.log(`  ${names[a]} against ${names[b]}: ${(100 * apart).toFixed(0)}% apart`);
           expect(apart, `${names[a]} against ${names[b]}`).toBeGreaterThan(0.08);
         }
     });

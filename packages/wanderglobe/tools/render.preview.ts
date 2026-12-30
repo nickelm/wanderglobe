@@ -6735,6 +6735,16 @@ it('renders preview views', { timeout }, async () => {
         `  ${name}: ${gc.chunks} chunks, ${gc.instances} items in ${gc.draws} draws, ${(gc.triangles / 1e6).toFixed(3)} M triangles`,
       );
     }
+    if (scene.forestFloor.stats.instances) {
+      // What lies within 30 m of the eye, by kind: what a frame should show.
+      const near = new Map<string, number>();
+      const { x, y, z } = scene.lighting.eye.value;
+      const eyeAt = new Vec3d(x, y, z);
+      scene.forestFloor.forEachItemNear(eyeAt, 30, (_, kind) =>
+        near.set(kind, (near.get(kind) ?? 0) + 1),
+      );
+      console.log(`  on the floor: ${[...near].map(([k, n]) => `${n} ${k}`).join(', ')}`);
+    }
     {
       // What the volumetric marches ran over, and the camera's height: for reproducing a view
       // in tools/clouds.preview.ts.

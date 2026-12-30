@@ -189,12 +189,16 @@ describe('the forest floor on its own', () => {
   it('gives different woods different floors', () => {
     const p = floorPattern(R, 0, 0, 5);
     const site = { moisture: 0.9, meanT: 8, conifer: 0, tropical: 0, steep: 0, hollow: 0 };
-    const beds = { ...p, bed: 0.4, spot: 0.4, drift: 0 };
+    const beds = { ...p, bed: 0.4, spot: 0.4, drift: 0, kin: -0.4 };
     const wet = floorMix(site, beds);
     const dry = floorMix({ ...site, moisture: 0.3, conifer: 1 }, beds);
     expect(wet['floor-fern']!).toBeGreaterThan(2);
     expect(dry['floor-fern']!).toBeLessThan(0.2);
     expect(dry['floor-moss']!).toBeLessThan(0.1);
+    // And one wet wood is not the next.
+    const moss = floorMix(site, { ...beds, kin: 0.4 });
+    expect(moss['floor-fern']!).toBeLessThan(0.4 * wet['floor-fern']!);
+    expect(moss['floor-moss']!).toBeGreaterThan(2 * wet['floor-moss']!);
     // Boulders where the ground rises over the place, ferns in a hollow, neither on a level.
     const flat = { ...site, above: 0, bowl: 0 };
     const plain = { ...p, rock: -1, old: 0 };

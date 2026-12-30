@@ -13,6 +13,7 @@ import { habitabilityAt } from '../src/render/common/habitabilityTexture';
 import type { MeshOptions } from '../src/render/common/terrain/tileMesh';
 import { InfraScene } from '../src/render/world/infra/infraScene';
 import { COARSE_RESOLUTION } from '../src/world/coarsePass';
+import { terrainEditsFor } from '../src/world/edits';
 import { fineReliefOf } from '../src/world/fineRelief';
 import type { GpuContext } from '../src/world/gpu/gpuContext';
 import { TileSynthesizer, tileSettlements } from '../src/world/gpu/tileSynth';
@@ -73,7 +74,8 @@ export async function forestWorld(gpu: GpuContext, seedName: string) {
     mode: 'biome',
     detail: new Noise3(rng(params.seed, 'render-detail')),
     lakeShore: true,
-    edits: null,
+    // The rivers' channels, as the view's ground has them; no road is aligned here.
+    edits: terrainEditsFor({ radius: R, channels: rivers }),
     fineRelief: fineReliefOf({
       seed: params.seed,
       radius: R,

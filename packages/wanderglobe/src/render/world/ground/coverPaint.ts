@@ -40,6 +40,7 @@ import {
   max,
   mix,
   mx_cell_noise_float,
+  mx_noise_float,
   sin,
   smoothstep,
   uniform,
@@ -370,14 +371,31 @@ export function rockTone(
 /** Moss under a forest (WP-2.231a): its darkest and lightest green (linear RGB). */
 export const MOSS_LOOK = { dark: [0.045, 0.085, 0.018], light: [0.16, 0.25, 0.05] } as const;
 
-/** A cushion's green at point `p` (m, the object's frame), mottled by the painted kit. */
-export function mossTone(p: V3, n: V3, footprint: F): V3 {
-  const v = float(0.45).toVar();
+/**
+ * Moss at point `p` (m, the object's frame): its green, in soft cushions of about 0.4 and 0.1 m
+ * with the painted kit's grain over them near the eye, and the broad wave they ride on (−1..1).
+ */
+function mossAt(p: V3, n: V3, footprint: F): { color: V3; wave: F } {
+  const near = smoothstep(0.04, 0.012, footprint);
+  const wave = mx_noise_float(p.mul(2.6)) as F;
+  const v = wave
+    .mul(0.55)
+    .add((mx_noise_float(p.mul(10)) as F).mul(near).mul(0.4))
+    .add(0.45)
+    .toVar();
   If(MATERIAL_KIT_READY.greaterThan(0.5), () => {
     const k = kitRock(p, n, footprint, float(1) as F);
-    v.assign(clamp(k.mottle.mul(0.9).add(0.42), 0, 1));
+    v.addAssign(k.mottle.mul(0.35).add(k.value.sub(1).mul(0.9)));
   });
-  return mix(vec3(...MOSS_LOOK.dark), vec3(...MOSS_LOOK.light), v) as V3;
+  return {
+    color: mix(vec3(...MOSS_LOOK.dark), vec3(...MOSS_LOOK.light), clamp(v, 0, 1)) as V3,
+    wave,
+  };
+}
+
+/** A cushion's green. */
+export function mossTone(p: V3, n: V3, footprint: F): V3 {
+  return mossAt(p, n, footprint).color;
 }
 
 /**
@@ -392,14 +410,14 @@ export function mossOver(
   warm: F,
   upness: F,
 ): { color: V3; share: F } {
-  const v = float(0.45).toVar();
-  If(MATERIAL_KIT_READY.greaterThan(0.5), () => {
-    const k = kitRock(p, n, footprint, float(1) as F);
-    v.assign(clamp(k.mottle.mul(0.9).add(0.42), 0, 1));
-  });
-  const lies = smoothstep(0.05, 0.6, upness.add(v.sub(0.42).mul(0.6)).add(wet.sub(0.75).mul(0.5)));
+  const { color, wave } = mossAt(p, n, footprint);
+  const damp = wet.sub(0.75).mul(0.5);
+  // In tongues where it hangs over the side, and worn through in places on top.
+  const lies = smoothstep(0.1, 0.55, upness.add(wave.mul(0.75)).add(damp)).mul(
+    smoothstep(-0.5, -0.2, wave.add(damp)),
+  );
   return {
-    color: mix(vec3(...MOSS_LOOK.dark), vec3(...MOSS_LOOK.light), v) as V3,
+    color,
     share: lies
       .mul(smoothstep(0.35, 0.65, wet))
       .mul(smoothstep(-2, 5, warm))

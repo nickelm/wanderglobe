@@ -113,6 +113,8 @@ export interface FloorPattern {
   rock: number;
   /** How much old wood lies, about 260 m across. */
   old: number;
+  /** What the wet floor is made of, about 500 m across: ferns below 0, moss and shrubs over it. */
+  kin: number;
 }
 
 const SEED = {
@@ -121,6 +123,7 @@ const SEED = {
   drift: 0x3c6ef372,
   rock: 0x5bd1e995,
   old: 0x71374491,
+  kin: 0x59f111f1,
 };
 
 /** The world's seed for its floors. */
@@ -137,6 +140,7 @@ export function floorPattern(x: number, y: number, z: number, seed: number): Flo
     drift: at(90, SEED.drift),
     rock: at(300, SEED.rock),
     old: at(260, SEED.old),
+    kin: at(500, SEED.kin),
   };
 }
 
@@ -178,17 +182,19 @@ export function floorMix(s: FloorSite, p: FloorPattern): FloorMix {
   // Young trees come up together where light once fell.
   const young = smooth(0.35, 0.65, p.bed - 0.6 * p.drift);
   const wood = smooth(-0.3, 0.6, p.old);
+  // One wet wood is known by its ferns, the next by its moss and shrubs, and the tropics' by shrubs.
+  const mossy = smooth(-0.3, 0.3, p.kin + 0.35 * s.tropical);
   return {
-    'floor-fern': 9 * ferns * (1 + 0.5 * s.tropical),
-    'floor-moss': 1.6 * moss * frost,
+    'floor-fern': 9 * ferns * (1 - 0.8 * mossy) * (1 - 0.25 * s.tropical),
+    'floor-moss': 1.6 * moss * frost * (1 + 1.6 * mossy),
     'floor-branch': (0.35 + 0.75 * s.conifer) * litter + 0.12,
     'floor-cones': 1.5 * s.conifer * smooth(-0.35, 0.35, p.drift - 0.5 * p.bed),
     'floor-log': 0.03 + 0.06 * wood,
     'floor-boulder-low': 0.9 * stones,
     'floor-boulder': 0.35 * stones,
-    'floor-bush': (0.7 + 0.9 * s.tropical) * shrubs * smooth(0.15, 0.45, wet),
+    'floor-bush': (0.6 + 1.3 * s.tropical) * (1 + mossy) * shrubs * smooth(0.15, 0.45, wet),
     'floor-sapling-fir': 1.1 * young * s.conifer * smooth(0.25, 0.5, wet),
-    'floor-sapling-leaf': 0.8 * young * leafy * smooth(0.25, 0.5, wet),
+    'floor-sapling-leaf': 0.8 * young * leafy * smooth(0.25, 0.5, wet) * (1 + 0.6 * mossy),
     'cover-mushrooms-brown': 0.5 * smooth(0.2, 0.6, p.spot - p.bed) * wet * frost,
     'cover-mushrooms-red': 0.3 * smooth(0.3, 0.6, p.bed - p.spot) * s.conifer * wet * frost,
   };
