@@ -20,7 +20,7 @@
  * plain events.
  */
 import { actionsFor, CONTEXT_ACTIONS, DEFAULT_BINDINGS } from './actions';
-import type { Action, Binding, InputContext } from './actions';
+import type { Action, Binding, Chord, InputContext } from './actions';
 
 /** A press that moves less than this (px, summed) before its release is a click. */
 export const CLICK_SLOP = 4;
@@ -104,6 +104,17 @@ const typing = (target: unknown): boolean => {
   if (t.tagName === 'INPUT') return TEXT_INPUTS.has(t.type ?? 'text');
   return t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable === true;
 };
+
+/** What moves or turns the character. */
+const STEPS: ReadonlySet<Action> = new Set<Action>([
+  'moveForward',
+  'moveBack',
+  'sidestepLeft',
+  'sidestepRight',
+  'turnLeft',
+  'turnRight',
+  'jump',
+]);
 
 export class InputManager {
   /** Bindings in force (the keybinding dialog replaces them, WP-2.25). */
@@ -287,15 +298,34 @@ export class InputManager {
   }
 
   private keyDown(e: KeyLike): void {
-    if (typing(e.target) || e.ctrlKey || e.altKey || e.metaKey) return;
-    const actions = actionsFor(this.bindings, { key: e.code });
+    if (typing(e.target) || e.metaKey) return;
+    // Alt alone would open the browser's menu as it is let go.
+    if (this.on && (e.code === 'AltLeft' || e.code === 'AltRight')) e.preventDefault();
+    const chord = e.altKey ? 'alt' : e.ctrlKey ? 'ctrl' : undefined;
+    const actions = chord
+      ? this.chorded(e.code, chord)
+      : actionsFor(this.bindings, { key: e.code });
     if (actions.length === 0) return;
-    // Space and the arrows would scroll the page, Tab would move the focus off the view.
-    if (this.on && (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')))
+    // Space and the arrows would scroll the page, Tab would move the focus off the view, and what
+    // goes with Ctrl or Alt is the browser's.
+    if (this.on && (chord || e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')))
       e.preventDefault();
     if (e.repeat || this.keys.has(e.code)) return;
     this.keys.set(e.code, actions);
     this.trigger(actions, true);
+  }
+
+  /**
+   * What a key does with Ctrl or Alt held: what is bound to the two together, or else its step or
+   * turn, so that one may set off while a hand is still on Ctrl. The rest is the browser's, and
+   * Ctrl S the page's own.
+   */
+  private chorded(key: string, chord: Chord): Action[] {
+    if (!this.on) return [];
+    const live = CONTEXT_ACTIONS[this.context];
+    const bound = actionsFor(this.bindings, { key, with: chord }).filter((a) => live.includes(a));
+    if (bound.length || (chord === 'ctrl' && key === 'KeyS')) return bound;
+    return actionsFor(this.bindings, { key }).filter((a) => STEPS.has(a) && live.includes(a));
   }
 
   private keyUp(e: KeyLike): void {

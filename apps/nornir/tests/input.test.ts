@@ -34,24 +34,12 @@ const SLICE_BINDINGS: readonly [Binding, Action][] = [
   [{ key: 'F9' }, 'freeCamera'],
   [{ key: 'Tab' }, 'targetNext'],
   [{ key: 'Escape' }, 'clearTarget'],
-  [{ key: 'Digit1' }, 'ability1'],
-  [{ key: 'Numpad1' }, 'ability1'],
-  [{ key: 'Digit2' }, 'ability2'],
-  [{ key: 'Numpad2' }, 'ability2'],
-  [{ key: 'Digit3' }, 'ability3'],
-  [{ key: 'Numpad3' }, 'ability3'],
-  [{ key: 'Digit4' }, 'ability4'],
-  [{ key: 'Numpad4' }, 'ability4'],
-  [{ key: 'Digit5' }, 'ability5'],
-  [{ key: 'Numpad5' }, 'ability5'],
-  [{ key: 'Digit6' }, 'ability6'],
-  [{ key: 'Numpad6' }, 'ability6'],
-  [{ key: 'Digit7' }, 'ability7'],
-  [{ key: 'Numpad7' }, 'ability7'],
-  [{ key: 'Digit8' }, 'ability8'],
-  [{ key: 'Numpad8' }, 'ability8'],
-  [{ key: 'Digit9' }, 'ability9'],
-  [{ key: 'Numpad9' }, 'ability9'],
+  ...Array.from({ length: 10 }, (_, i): [Binding, Action][] => [
+    [{ key: `Digit${(i + 1) % 10}` }, `place${i + 1}`],
+    [{ key: `Numpad${(i + 1) % 10}` }, `place${i + 1}`],
+    [{ key: `Digit${(i + 1) % 10}`, with: 'ctrl' }, `place${i + 11}`],
+    [{ key: `Digit${(i + 1) % 10}`, with: 'alt' }, `place${i + 21}`],
+  ]).flat(),
 ];
 
 class FakeDocument extends EventTarget {
@@ -207,8 +195,10 @@ describe('the input layer', () => {
     expect(blurred).toBe(1);
   });
 
-  it('leaves keys pressed with Ctrl to the shell', () => {
-    key('keydown', 'KeyW', { ctrlKey: true });
+  it('leaves keys pressed with Ctrl to the shell, but for the steps', () => {
+    key('keydown', 'KeyF', { ctrlKey: true });
+    expect([...input.sample('ground').pressed]).toEqual([]);
+    key('keydown', 'KeyW', { metaKey: true });
     expect(input.sample('ground').forward).toBe(0);
   });
 
@@ -290,15 +280,42 @@ describe('the input layer', () => {
       key('keyup', code);
     }
     expect([...input.sample('ground').pressed].sort()).toEqual([
-      'ability1',
-      'ability2',
-      'ability3',
       'clearTarget',
+      'place1',
+      'place2',
+      'place3',
       'targetNext',
     ]);
     // In the free camera the number keys are the bookmarks', not the abilities'.
     key('keydown', 'Digit1');
     expect([...input.sample('freeCamera').pressed]).toEqual(['bookmark1']);
+  });
+
+  it('tells the three bars apart by what is held with a number', () => {
+    const at = (code: string, held: object = {}) => {
+      const e = event('keydown', { code, ctrlKey: false, altKey: false, ...held });
+      win.dispatchEvent(e);
+      key('keyup', code);
+      return [e.defaultPrevented, ...input.sample('ground').pressed];
+    };
+    expect(at('Digit2')).toEqual([false, 'place2']);
+    expect(at('Digit2', { ctrlKey: true })).toEqual([true, 'place12']);
+    expect(at('Digit0', { altKey: true })).toEqual([true, 'place30']);
+    // AltGr.
+    expect(at('Digit2', { altKey: true, ctrlKey: true })).toEqual([true, 'place22']);
+    // What the browser and the page have with Ctrl stays theirs.
+    for (const code of ['KeyF', 'KeyR', 'KeyC', 'Tab', 'KeyS'])
+      expect(at(code, { ctrlKey: true }), code).toEqual([false]);
+    // Alt let go would open the browser's menu.
+    expect(at('AltLeft', { altKey: true })).toEqual([true]);
+    expect(at('Digit2', { metaKey: true })).toEqual([false]);
+  });
+
+  it('steps and turns with a hand on Ctrl', () => {
+    key('keydown', 'KeyD', { ctrlKey: true });
+    expect(input.sample('ground').sidestep).toBe(1);
+    key('keyup', 'KeyD', { ctrlKey: true });
+    expect(input.sample('ground').sidestep).toBe(0);
   });
 
   it('binds every key and button of the slice, live on the ground', () => {

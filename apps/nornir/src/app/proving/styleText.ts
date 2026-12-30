@@ -52,14 +52,7 @@ export const STYLE_RULES: readonly { mode: StyleMode; name: string; title: strin
 ];
 
 /** The keys' part of the help line. */
-export const abilityHelp = (mode: StyleMode, casts = false): string =>
-  casts
-    ? '1–4 cast · 5 second wind · 6–8 curse, ward, travel'
-    : mode === 'lines'
-      ? '1–4 styles · 5 second wind'
-      : mode === 'swing'
-        ? '1 2 styles · 3 second wind'
-        : '1 2 3 abilities';
+export const BARS_HELP = '1–0, with Ctrl and with Alt: the three bars · the book fills them';
 
 /** What a thumb is told of the abilities' buttons. */
 export const abilityHelpTouch = (mode: StyleMode, casts = false): string =>
@@ -114,7 +107,7 @@ export function slotLook(
   slot: StyleSlot,
   key: string,
 ): AbilityLook & { name: string; style: LineStyle | null } {
-  const { held, dead, spec } = combat.get(id);
+  const { held, spec } = combat.get(id);
   const own = spec.styles?.find((s) => s.id === held);
   const style = own && slotOf(own) === slot ? own : combat.offered(id, slot);
   if (!style)
@@ -128,19 +121,27 @@ export function slotLook(
       out: false,
       title: facts(SLOT_NAMES[slot], key, ['not open']),
     };
+  return { ...styleLook(combat, id, style, key), name: style.name, style };
+}
+
+/** One style's button. */
+export function styleLook(combat: Combat, id: string, style: LineStyle, key: string): AbilityLook {
   const a = combat.styleAccount(id, style.id);
   const does = effectWords(style);
   const adds = [...(a.adds[1] > 0 ? [`+${a.adds[0]}–${a.adds[1]}`] : []), ...(does ? [does] : [])];
   const badge = !a.enough ? 'short' : a.state === 'swinging' ? 'next' : 'waits';
+  const reason = combat.checkStyle(id, style.id)?.reason;
   return {
-    name: style.name,
-    style,
     cost: `${a.vigor}`,
     held: a.held,
     badge: a.held ? badge : style.does?.kind === 'stun' ? 'stun' : does,
-    short: !a.enough || dead,
+    short: !a.enough || combat.get(id).dead || reason === 'opening',
     out: false,
-    title: facts(style.name, key, [...adds, `${a.vigor} vigor`]),
+    title: facts(style.name, key, [
+      ...adds,
+      `${a.vigor} vigor`,
+      reason === 'opening' && 'not open',
+    ]),
   };
 }
 
@@ -213,7 +214,7 @@ export function abilityLook(
 
 /** What a button says when it is pointed at: its facts, and no sentence. */
 const facts = (name: string, key: string, all: readonly (string | false | undefined)[]): string =>
-  `${name} (${key}): ${all.filter(Boolean).join(' · ')}`;
+  `${name}${key && ` (${key})`}: ${all.filter(Boolean).join(' · ')}`;
 const percent = (x: number): string => `${Math.round(100 * x)}%`;
 const range = (least: number, most: number): string => `${Math.round(least)}–${Math.round(most)}`;
 

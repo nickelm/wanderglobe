@@ -1,0 +1,409 @@
+/**
+ * What a place of the bars does and how it looks (WP-2.244): for each thing one can do, its name, its
+ * color, its state as the rules have it now, its wait, and the doing itself. It also holds whom the
+ * player has chosen among friends, for that is who a heal or a care goes to.
+ */
+import { spellName, tending } from '../../game/classes';
+import type { Care, LineStyleId, Spell, SpellId } from '../../game/classes';
+import { has } from '../../game/bars';
+import type { Deed, Having } from '../../game/bars';
+import { charmOffered, SPELL_COLORS, wanting, isStyle } from '../../game/combat';
+import type { AbilityId, CharmSlot, Combat, Fighter, StyleSlot, Wanting } from '../../game/combat';
+import type { Company } from '../../game/group';
+import {
+  abilityLook,
+  heldColor,
+  lineStyle,
+  SLOT_NAMES,
+  slotLook,
+  spellLook,
+  styleColor,
+  styleLook,
+} from './styleText';
+import type { AbilityLook } from './styleText';
+
+const CARE_NAMES: Readonly<Record<Care, string>> = {
+  guard: 'Guard',
+  protect: 'Protect',
+  intercept: 'Intercept',
+};
+const CARE_TITLES: Readonly<Record<Care, string>> = {
+  guard: 'Your shield blocks for your friend',
+  protect: 'You take a share of your friend’s threat',
+  intercept: 'You take your friend’s next blow',
+};
+const CHARM_NAMES: Readonly<Record<CharmSlot, string>> = {
+  curse: 'Curse',
+  ward: 'Ward',
+  travel: 'Travel',
+};
+
+/** What the book calls what chooses for itself, whatever it would choose now. */
+const CHOOSES: Readonly<Partial<Record<Deed, string>>> = {
+  'charm:curse': 'Any curse',
+  'charm:ward': 'Any ward',
+  'charm:travel': 'For the road',
+  rally: 'For the group',
+  buffs: 'All buffs',
+  'slot:plain': SLOT_NAMES.plain,
+  'slot:place': SLOT_NAMES.place,
+  'slot:answer': SLOT_NAMES.answer,
+  'slot:follow': SLOT_NAMES.follow,
+};
+
+/** How a thing one can do looks now. */
+export interface DeedView {
+  name: string;
+  /** Its color; null for the plain one. */
+  color: string | null;
+  look: AbilityLook;
+  /** The seconds left of its wait, and the whole of it. */
+  left: number;
+  of: number;
+}
+
+const PLAIN: AbilityLook = {
+  cost: '',
+  held: false,
+  badge: '',
+  short: false,
+  out: false,
+  title: '',
+};
+
+/** The name of a spell or a style that one has no more. */
+const nameOf = (kind: string, id: string): string =>
+  kind === 'spell' ? spellName(id as SpellId) : (lineStyle(id)?.name ?? id);
+
+export class Deeds {
+  /** The player's group (WP-2.220). */
+  group: Company | null = null;
+  /** Who was chosen for the player's heals and cares: a member, or the player; null for none. */
+  chosen: string | null = null;
+  /** Whether the player gives the strengthenings that are wanting, one after another. */
+  giving = false;
+  /** The weapon the player may change to, for who has two; null for who has not. */
+  other: string | null = null;
+
+  constructor(
+    private readonly combat: Combat,
+    private readonly playerId: string,
+    /** Takes the other weapon in hand; says a refusal that no rule told. */
+    private readonly host: { swap(): void; refuse(text: string, action: string): void },
+  ) {}
+
+  private get me(): Fighter {
+    return this.combat.get(this.playerId);
+  }
+
+  private get target(): Fighter | null {
+    const { target } = this.me;
+    return target === null ? null : this.combat.get(target);
+  }
+
+  /** The members of the group, without the player. */
+  get friends(): Fighter[] {
+    return this.group?.members.map((m) => m.fighter) ?? [];
+  }
+
+  /** The member that was chosen, if one was. */
+  get picked(): Fighter | null {
+    return this.friends.find((f) => f.id === this.chosen) ?? null;
+  }
+
+  /** Chooses who the player's heals and cares go to; the same again leaves it to the rule. */
+  choose(id: string): void {
+    this.chosen = this.chosen === id ? null : id;
+  }
+
+  /** Whom the player guards, protects and steps in for: the chosen, or whoever is struck most easily. */
+  get caredFor(): string | null {
+    const { friends, picked, me } = this;
+    if (picked) return picked.id;
+    return (
+      (this.group?.byWeakness(me)[0] ?? friends.find((f) => !f.dead) ?? friends[0])?.id ?? null
+    );
+  }
+
+  /** What the player has, for the bars and the book. */
+  get having(): Having {
+    return {
+      spec: this.me.spec,
+      lines: this.combat.styles === 'lines',
+      swap: this.other !== null,
+    };
+  }
+
+  /**
+   * Whom a heal for one goes to: who was chosen, or without a choice the most hurt of the group, null
+   * for the player (D-1347); one that raises to who has fallen.
+   */
+  private mended({ raises, heals }: Spell): string | null {
+    const { friends, picked } = this;
+    if (raises)
+      return (picked?.dead ? picked : (friends.find((f) => f.dead) ?? friends[0]))?.id ?? null;
+    if (picked && !picked.dead) return picked.id;
+    if (this.chosen === this.playerId && !heals?.own) return null;
+    const share = (f: Fighter) => f.health / f.full;
+    const [most] = friends.filter((f) => !f.dead).sort((a, b) => share(a) - share(b));
+    if (!most) return null;
+    return heals?.own || share(most) < share(this.me) ? most.id : null;
+  }
+
+  /** The friend that _Wake_ goes to: the chosen, or the first that sleeps; null for none. */
+  private sleeper(): string | null {
+    const sleeps = (f: Fighter | null) => f?.holds.on('sleep', this.combat.time) === true;
+    const { picked } = this;
+    return (sleeps(picked) ? picked : this.friends.find(sleeps))?.id ?? null;
+  }
+
+  /** The friend that a cure goes to: the chosen or the first that has what it ends, else the player. */
+  private ailing(blights: boolean): string | null {
+    const ails = (f: Fighter | null) =>
+      f !== null && !f.dead && (f.ails.ill(this.combat.time) || (blights && !!f.ails.blight));
+    const { picked, me } = this;
+    if (ails(picked)) return picked!.id;
+    if (ails(me)) return this.playerId;
+    return this.friends.find(ails)?.id ?? null;
+  }
+
+  /** The friend a spell goes to; null for one that goes to the target or the player, or for none. */
+  private friendFor(spell: Spell): string | null {
+    const { does } = spell;
+    if (spell.heals || spell.raises) return this.mended(spell);
+    if (does?.kind === 'wake') return this.sleeper();
+    if (does?.kind === 'cure') return this.ailing(does.blights);
+    // One strengthening goes to who was chosen, or to oneself.
+    if (does?.kind === 'strengthen' && !spell.own && !this.picked?.dead)
+      return this.picked?.id ?? null;
+    return null;
+  }
+
+  /** What is cast for the whole group now, null for who has none. */
+  private rallying(): Spell | null {
+    const { me, target } = this;
+    const { spells = [] } = me.spec;
+    if (!tending(spells)) return null;
+    const fights = me.inCombat || (target !== null && !target.dead);
+    const haste = spells.find((s) => s.id === 'groupHaste');
+    return (fights ? haste : undefined) ?? spells.find((s) => s.id === 'travel') ?? haste ?? null;
+  }
+
+  /** The strengthening that is wanting next, null for none. */
+  private wanting(): Wanting | null {
+    return wanting(this.me, this.friends, this.combat.time);
+  }
+
+  private spellOf(id: SpellId): Spell | undefined {
+    return this.me.spec.spells?.find((s) => s.id === id);
+  }
+
+  /** Does what stands on a place, or says why not. */
+  act(deed: Deed): void {
+    const { combat: c, playerId: id } = this;
+    const [kind, what] = deed.split(':');
+    const cast = (s: Spell | null | undefined) => {
+      if (s) c.cast(id, s.id, this.friendFor(s));
+    };
+    if (!has(this.having, deed)) return this.host.refuse('You cannot do that now', deed);
+    switch (kind) {
+      case 'spell':
+        return cast(this.spellOf(what as SpellId));
+      case 'charm':
+        return cast(charmOffered(this.me, this.target, what as CharmSlot, c.time));
+      case 'rally':
+        return cast(this.rallying());
+      case 'style':
+        return void c.useStyle(id, what as LineStyleId);
+      case 'slot': {
+        const { style } = slotLook(c, id, what as StyleSlot, '');
+        if (style) c.useStyle(id, style.id);
+        else this.host.refuse('No opening for that now', what);
+        return;
+      }
+      case 'ability':
+        return void c.use(id, what as AbilityId);
+      case 'care': {
+        const friend = this.caredFor;
+        if (friend !== null) c.care(id, what as Care, friend);
+        else this.host.refuse('Nobody to care for', what);
+        return;
+      }
+      case 'quick':
+        return void c.quicken(id);
+      case 'surge':
+        return void c.surge(id);
+      case 'free':
+        return void c.breakFree(id);
+      case 'target':
+        return void c.tab(id);
+      case 'buffs':
+        this.giving = !this.giving;
+        return;
+      case 'swap':
+        return this.host.swap();
+    }
+  }
+
+  /** The next strengthening that is wanting, until none is, or something ends the round. */
+  give(): void {
+    const { combat: c, me, playerId } = this;
+    if (!this.giving || me.casting) return;
+    const next = this.wanting();
+    const waits = next && c.checkSpell(playerId, next.spell.id, next.friend)?.reason;
+    // Between two casts it stands still for a moment.
+    if (waits === 'moving' && me.velocity.length() < 0.1) return;
+    this.giving = next !== null && c.cast(playerId, next.spell.id, next.friend);
+  }
+
+  /** Its name in the book, where nothing else is called the same. */
+  title(deed: Deed): string {
+    return CHOOSES[deed] ?? this.view(deed, '').name;
+  }
+
+  /** How it looks now, with the key it is on; dim with its name where one cannot do it any more. */
+  view(deed: Deed, key: string): DeedView {
+    const { combat: c, playerId: id, me } = this;
+    const [kind, what] = deed.split(':');
+    const plain = (name: string, look: Partial<AbilityLook>, left = 0, of = 1): DeedView => ({
+      name,
+      color: null,
+      look: { ...PLAIN, title: key ? `${name} (${key})` : name, ...look },
+      left,
+      of,
+    });
+    const said = (name: string, text: string) => `${name}${key && ` (${key})`}: ${text}`;
+    switch (kind) {
+      case 'spell': {
+        const spell = this.spellOf(what as SpellId);
+        return spell ? this.spellView(spell, key) : plain(nameOf(kind, what), { short: true });
+      }
+      case 'charm': {
+        const spell = charmOffered(me, this.target, what as CharmSlot, c.time);
+        const name = CHARM_NAMES[what as CharmSlot];
+        return spell ? this.spellView(spell, key) : plain(name, { short: true });
+      }
+      case 'rally': {
+        const spell = this.rallying();
+        return spell ? this.spellView(spell, key) : plain('Rally', { short: true });
+      }
+      case 'style': {
+        const style = me.spec.styles?.find((s) => s.id === what);
+        if (!style) return plain(nameOf(kind, what), { short: true });
+        const look = styleLook(c, id, style, key);
+        return { ...plain(style.name, look), color: heldColor(style.id) };
+      }
+      case 'slot': {
+        const { name, style, ...look } = slotLook(c, id, what as StyleSlot, key);
+        return { ...plain(name, look), color: style && heldColor(style.id) };
+      }
+      case 'ability': {
+        const a = what as AbilityId;
+        const left = c.cooldown(id, a);
+        const { name, cooldown } = c.n.abilities[a];
+        const of = left > c.n.globalCooldown ? cooldown : Math.max(c.n.globalCooldown, cooldown);
+        const view = plain(name, abilityLook(c, id, a, key), left, of);
+        return { ...view, color: isStyle(a) ? styleColor(a) : null };
+      }
+      case 'care': {
+        const care = what as Care;
+        const friend = this.caredFor;
+        const on = me.cares[care] !== null;
+        const no = on || friend === null ? null : c.checkCare(id, care, friend);
+        const look = {
+          held: on,
+          short: !on && (friend === null || no !== null || !me.spec.cares?.[care]),
+          out: no?.reason === 'friendFar',
+          title: said(CARE_NAMES[care], CARE_TITLES[care]),
+        };
+        return care === 'intercept'
+          ? plain(CARE_NAMES[care], look, me.interceptAt - c.time, c.n.care.intercept.wait)
+          : plain(CARE_NAMES[care], look);
+      }
+      case 'quick': {
+        const { lasts, waits } = c.n.casting.quick;
+        const look = {
+          held: me.quick || me.casting?.quick === true,
+          badge: me.quick ? 'next' : '',
+          short: !me.spec.quickCast || c.checkQuick(id) !== null,
+          title: said('Quick Cast', `next spell in ${lasts} s, not interrupted · every ${waits} s`),
+        };
+        return plain('Quick Cast', look, me.quickAt - c.time, waits);
+      }
+      case 'surge': {
+        const { lasts, speed } = c.n.surge;
+        const run = me.surging === null ? 0 : me.surging - c.time;
+        const look = {
+          held: run > 0,
+          short: !me.spec.surge || (run <= 0 && c.checkSurge(id) !== null),
+          title: said(
+            'Charge',
+            `+${Math.round(100 * (speed - 1))}% speed · ${lasts} s · no slow, no stun`,
+          ),
+        };
+        // What is left of the run first, then the wait.
+        return run > 0
+          ? plain('Charge', look, run, lasts)
+          : plain('Charge', look, me.surgeAt - c.time, c.surgeWait(id));
+      }
+      case 'free': {
+        const { waits } = c.n.free;
+        const look = {
+          short: !me.spec.breaksFree || c.checkFree(id) !== null,
+          title: said(
+            'Break free',
+            `ends sleep, stun, root, slows, curses, wounds and illness · every ${waits / 60} min`,
+          ),
+        };
+        return plain('Break free', look, me.freeAt - c.time, waits);
+      }
+      case 'buffs':
+        return this.buffsView(key);
+      case 'swap':
+        return plain(this.other ?? 'Other weapon', { short: !this.other });
+      default:
+        return plain('Target', {});
+    }
+  }
+
+  private spellView(spell: Spell, key: string): DeedView {
+    const { combat: c, me, playerId } = this;
+    const friend = this.friendFor(spell);
+    const look = spellLook(c, playerId, spell, key, friend);
+    const kind = spell.does?.kind;
+    if (me.charmed.chant?.spell.id === spell.id) Object.assign(look, { held: true, badge: 'on' });
+    // Nobody needs it.
+    if ((kind === 'wake' || kind === 'cure') && friend === null) look.short = true;
+    const on = this.target;
+    if (kind === 'hold' && on && !on.dead && c.hostile(me, on) && c.wouldHold(on.id, spell) <= 0)
+      Object.assign(look, { short: true, badge: 'immune' });
+    // The wait after an interruption, which Quick Cast passes over, or the spell's own.
+    const broken = spell.does || me.quick ? 0 : me.castAt - c.time;
+    const own = (me.spellAt.get(spell.id) ?? 0) - c.time;
+    const [left, of] =
+      own > broken ? [own, spell.waits ?? 1] : [broken, c.n.casting.interrupted.waits];
+    return { name: spell.name, color: SPELL_COLORS[spell.id].body, look, left, of };
+  }
+
+  private buffsView(key: string): DeedView {
+    const { combat: c, me, playerId } = this;
+    const next = this.wanting();
+    const most = me.spec.concentration ?? 0;
+    const look = next ? spellLook(c, playerId, next.spell, key, next.friend) : null;
+    const to = next?.friend ? c.get(next.friend).name : 'yourself';
+    return {
+      name: 'Buffs',
+      color: SPELL_COLORS.haste.body,
+      look: {
+        cost: most > 0 ? `${c.holding(playerId)}/${most}` : (look?.cost ?? ''),
+        held: this.giving,
+        badge: this.giving ? 'on' : next ? '' : 'all',
+        short: !next || look!.short,
+        out: look?.out ?? false,
+        title: look ? `${look.title} · on ${to}` : `Nothing is wanting${key && ` (${key})`}`,
+      },
+      left: 0,
+      of: 1,
+    };
+  }
+}
