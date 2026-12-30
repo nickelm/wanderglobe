@@ -8885,6 +8885,12 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 
 **Decided** 2026-12-30 (Niklas: "Yes to both. Proceed. Merge to main. The bolgs look great. I will turn to game UI later for details."). As recommended: ten places, a bind may choose whoever is hurt worst, one press is one act, Shift with a number stays free for binds. He gives details of the interface later, so what is built keeps to data that is easy to change.
 
+### D-1449 · 2026-12-30 · holds · The forest floor and the trees before the fields
+
+**Question** (WP-2.231, WP-2.245, WP-2.248). What follows the forest floor on the world track: rolling fields and then the trees, as recommended, or the trees first?
+
+**Decided** 2026-12-30 (Niklas: "Trees and forest floor first. The rolling hills was a spur of the moment thing. If we can retain some of the fine detail even for settlements, then that might help."). The forest floor (WP-2.231) and the trees (WP-2.248, WP-2.249) come first; how the trees are made is still P-078's open question. WP-2.245 waits and becomes smaller: the fields and the edge of a settlement keep more of the fine relief that the land has anyway. The swells of 80 to 400 m are built only if that falls short.
+
 ### D-1457 · 2026-12-29 · holds · A starting village has at most 300 people
 
 **Decision** (Niklas, 2026-12-29). After walking through Puradach, with 931 people, he found it "nice for a big town. Probably want a smaller village as a starter village though." The candidates now have 80 to 300 people; the limit was 1,500. Only the choice of villages changes, and nothing else in the history. He also asks whether every starting village should have a smithy; the settlement generator places buildings, so that is for the settlements' track.

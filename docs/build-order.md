@@ -3681,9 +3681,11 @@ What is still synchronous belongs to three.js: small kernels for the grass, the 
 - The light is to float like a will-o'-the-wisp. It now wanders round its place, 20 cm across, 18 cm along and 11 cm up at most, on rounds that share no beat, and lags 0.26 s behind (`LIGHT_RULES`, `apps/nornir/src/app/playerLight.ts`; `drift` 0 holds it still). Its color for the player to choose: later. The motion was tested, not seen.
 - The water and the rings round a wader stay.
 
+**Signed off** 2026-12-30 (Niklas: "Sign off WP-2.175"), both rounds and all follow-ups. Where he did not decide an open question above, the code stays as it is. The sluggishness he saw in mesa country is hunted apart from the package (`TODO.md`, Known Gaps).
+
 ### WP-2.231 Forest floors and river banks to remember
 
-Next on the world track after WP-2.175's sign-off, before the shiver (WP-2.228; Niklas, 2026-12-29: "Forest floor first"). From his walk at Snatael: "There should be more ground cover like rocks and big rocks and stumps and fallen logs also under the foliage (inside a forest). It is too uniform at the moment, and not memorable."
+In work on the world track since 2026-12-30, before the trees (D-1449) and the shiver (WP-2.228; Niklas, 2026-12-29: "Forest floor first"). From his walk at Snatael: "There should be more ground cover like rocks and big rocks and stumps and fallen logs also under the foliage (inside a forest). It is too uniform at the moment, and not memorable."
 
 **Today.** `coverMix` (`src/world/groundCover.ts`) returns nothing where the forest is denser than `CANOPY_THRESHOLD`, but for a strip of `UNDERSTORY_DEPTH` inside the edge. The kit has boulders, stumps, logs of 3, 6 and 10 m, ferns and mushrooms; the 10 m log is in no mix of the ground cover.
 
@@ -3710,6 +3712,8 @@ After WP-2.231 (Niklas, 2026-12-29: "fireflies in the evening, but maybe fluores
 Niklas, 2026-12-29: on entering a zone, town, ruin, dungeon or other named area, its name stands in the middle of the screen above the character, with the greater region or realm. "And name should be translated if you know the language (maybe original in parentheses)." Two halves: the title and the moment it shows (once on entering, not again while crossing a border back and forth), and a stored table of names, languages, translations and realms, which the history session offers to supply. Knowledge of languages is D-1420, not built. Who builds which half is open.
 
 ### WP-2.245 Fields that roll
+
+**Later, and smaller first** (D-1449, 2026-12-30). After the forest floor and the trees. The first step keeps more of the fine relief round settlements, by `FINE_RELIEF.field` (0.06 today) and the margin of `FINE_RELIEF.town`; the swells below follow only if that falls short. Measured on seed 1983, 24 villages of 150 to 1,500 people, 92 windows of 192 m each in the fields and 2.5 km off: the roughness under 50 m has a median of 0.09 m in the fields and 0.28 m on open land. With half of the relief kept the fields have 0.17 m, with all of it 0.25 m. Over 192 m the ground rises and falls by 7.4 m in the fields and 9.3 m outside. Two frames of one open field in the shade of a hill (1983, 11.6693, −50.3239, from about 12 m up), with 6% kept and with all of it, look almost the same: on gentle ground the relief's own swells are too low to be seen from there. The step therefore needs taller swells for fields as well, judged from frames in a low sun. To settle: whether walls, terraces, tracks and the built-up edge still sit on such ground, and whether `GENERATOR_VERSION` or the contract's heights move.
 
 Niklas at Othlay, 2026-12-29: "I wish there was a little more height variation at low-level. I know I have said this before, but it's so flat. For example, the field outside Othlay could be rolling, at least a little."
 
