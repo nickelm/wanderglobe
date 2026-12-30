@@ -58,7 +58,7 @@ it('lays the sites', async () => {
 
   const lay = async (
     site: Site,
-  ): Promise<{ got: LaidSite | string; ms: number; steps: number }> => {
+  ): Promise<{ got: LaidSite | string; ms: number; steps: number; worst: number }> => {
     const data = new Map<string, TileData>();
     for (const t of await w.tiles(siteTiles(site, R))) data.set(tileKeyString(t.key), t);
     const t0 = performance.now();
@@ -74,16 +74,20 @@ it('lays the sites', async () => {
       site,
     );
     const run = site.lay(ground);
+    // The longest piece the world view would have to do in one frame, the reading of the roads included.
+    let worst = performance.now() - t0;
     for (let steps = 1; ; steps++) {
+      const t = performance.now();
       const n = run.next();
-      if (n.done) return { got: n.value, ms: performance.now() - t0, steps };
+      worst = Math.max(worst, performance.now() - t);
+      if (n.done) return { got: n.value, ms: performance.now() - t0, steps, worst };
     }
   };
 
   const rows = [];
   const first = new Map<string, LaidSite | string>();
   for (const site of chosen) {
-    const { got, ms, steps } = await lay(site);
+    const { got, ms, steps, worst } = await lay(site);
     first.set(site.key, got);
     if (typeof got !== 'string' && got.operators.length > 0)
       edits!.adoptSite(site.key, got.operators);
@@ -100,6 +104,7 @@ it('lays the sites', async () => {
         : { radius: got.radius, operators: got.operators.length, stones: got.stones.length }),
       ms: Math.round(ms),
       steps,
+      worst: Number(worst.toFixed(1)),
     });
     console.log(JSON.stringify(rows.at(-1)));
   }

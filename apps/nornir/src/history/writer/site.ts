@@ -12,6 +12,8 @@ import type { PlaceKind } from '../snapshot/format';
 export interface Ground {
   /** The planet's radius (m). */
   radius: number;
+  /** Readies the ground within `size` meters, in steps; what is ready takes none. */
+  prepare?(dir: Readonly<Vec3d>, size: number): Generator<void>;
   /** Height above the sea (m) at a unit direction. */
   height(dir: Readonly<Vec3d>): number;
   /** Whether water stands or flows there. */
@@ -91,6 +93,22 @@ export function ringAt(
   });
 }
 
+let around: { i: number; j: number; moved: number }[] | null = null;
+/** The spots of a search, in steps east and north, the nearest first. */
+function spotsAround(): { i: number; j: number; moved: number }[] {
+  if (around) return around;
+  const T = SITE_TUNING;
+  const n = Math.floor(T.reach / T.step);
+  around = [];
+  for (let j = -n; j <= n; j++)
+    for (let i = -n; i <= n; i++) {
+      const moved = T.step * Math.sqrt(i * i + j * j);
+      if (moved <= T.reach) around.push({ i, j, moved });
+    }
+  // Equals stay in the order of the rows: sorting is stable.
+  return around.sort((a, b) => a.moved - b.moved);
+}
+
 /**
  * The best spot for a footprint of `size` meters round `dir`, or null where none is dry, even and
  * free. It yields after every spot it has weighed.
@@ -106,12 +124,14 @@ export function* findSite(
   const { radius } = ground;
   const wet = (d: Readonly<Vec3d>): boolean => ground.wet(d) || ground.height(d) < 0.5;
   // The spots above find slopes and lakes; a stream slips between them.
-  const allDry = (at: Readonly<Vec3d>): boolean => {
+  const allDry = function* (at: Readonly<Vec3d>): Generator<void, boolean> {
     const n = Math.ceil((size * 1.15) / T.stream);
-    for (let j = -n; j <= n; j++)
+    for (let j = -n; j <= n; j++) {
       for (let i = -n; i <= n; i++)
         if (i * i + j * j <= n * n && ground.wet(offsetBy(at, i * T.stream, j * T.stream, radius)))
           return false;
+      yield;
+    }
     return true;
   };
   const wantsWater =
@@ -119,40 +139,37 @@ export function* findSite(
   const wantsHeight = kind === 'hilltop' || kind === 'height';
   let best: Site | null = null;
   let least = Infinity;
-  const steps = Math.floor(T.reach / T.step);
-  for (let j = -steps; j <= steps; j++)
-    for (let i = -steps; i <= steps; i++) {
-      const moved = T.step * Math.sqrt(i * i + j * j);
-      if (moved > T.reach) continue;
-      // Nothing under this cost can be left once a spot is nearer than its wishes are worth.
-      const far = (T.near * moved) / T.reach;
-      if (far - (wantsHeight ? T.rise : 0) >= least) continue;
-      const at = offsetBy(dir, i * T.step, j * T.step, radius);
-      if (ground.taken?.(at, size * 1.15)) continue;
-      yield;
-      if (wet(at)) continue;
-      const spots = [
-        at,
-        ...ringAt(at, size * 0.5, 6, radius, sin),
-        ...ringAt(at, size * 1.15, 12, radius, sin),
-      ];
-      if (spots.some(wet)) continue;
-      const heights = spots.map((d) => ground.height(d));
-      const uneven = Math.max(...heights) - Math.min(...heights);
-      if (uneven > 2 * size * T.steep) continue;
-      let cost = far + (T.even * uneven) / (2 * size);
-      if (wantsWater && !ringAt(at, size + 90, 12, radius, sin).some(wet)) cost += T.water;
-      if (ground.forest) {
-        // People built in the open, and what they built is seen only there.
-        const trees = spots.reduce((sum, d) => sum + Math.min(1, ground.forest!(d) / 0.3), 0);
-        cost += (T.open * trees) / spots.length;
-      }
-      if (wantsHeight) {
-        const round = ringAt(at, size + 200, 8, radius, sin).map((d) => ground.height(d));
-        const mean = round.reduce((a, b) => a + b, 0) / round.length;
-        cost -= T.rise * Math.max(0, Math.min(1, (heights[0] - mean) / 15));
-      }
-      if (cost < least && allDry(at)) [best, least] = [{ dir: at, moved, uneven }, cost];
+  for (const { i, j, moved } of spotsAround()) {
+    // The nearest first: once nearness alone costs more than the best spot, no other can win.
+    const far = (T.near * moved) / T.reach;
+    if (far - (wantsHeight ? T.rise : 0) >= least) break;
+    const at = offsetBy(dir, i * T.step, j * T.step, radius);
+    if (ground.taken?.(at, size * 1.15)) continue;
+    if (ground.prepare) yield* ground.prepare(at, size + 210);
+    yield;
+    if (wet(at)) continue;
+    const spots = [
+      at,
+      ...ringAt(at, size * 0.5, 6, radius, sin),
+      ...ringAt(at, size * 1.15, 12, radius, sin),
+    ];
+    if (spots.some(wet)) continue;
+    const heights = spots.map((d) => ground.height(d));
+    const uneven = Math.max(...heights) - Math.min(...heights);
+    if (uneven > 2 * size * T.steep) continue;
+    let cost = far + (T.even * uneven) / (2 * size);
+    if (wantsWater && !ringAt(at, size + 90, 12, radius, sin).some(wet)) cost += T.water;
+    if (ground.forest) {
+      // People built in the open, and what they built is seen only there.
+      const trees = spots.reduce((sum, d) => sum + Math.min(1, ground.forest!(d) / 0.3), 0);
+      cost += (T.open * trees) / spots.length;
     }
+    if (wantsHeight) {
+      const round = ringAt(at, size + 200, 8, radius, sin).map((d) => ground.height(d));
+      const mean = round.reduce((a, b) => a + b, 0) / round.length;
+      cost -= T.rise * Math.max(0, Math.min(1, (heights[0] - mean) / 15));
+    }
+    if (cost < least && (yield* allDry(at))) [best, least] = [{ dir: at, moved, uneven }, cost];
+  }
   return best;
 }

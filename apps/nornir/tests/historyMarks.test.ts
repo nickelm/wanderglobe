@@ -18,6 +18,7 @@ const open = {
   height: (d: Readonly<Vec3d>) => 60 + 4 * Math.sin(d.x * 900) + 3 * Math.cos(d.y * 700),
   wet: () => false,
   forest: () => 0,
+  prepare: function* () {},
   taken: () => false,
 };
 const lay = (site: MarkSite, ground = open) => {

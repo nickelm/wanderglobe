@@ -227,6 +227,21 @@ export class PatchFiller {
     return { height, wet: this.wet(local, d, height), forest: (m >>> 24) / 255 };
   }
 
+  /** Readies the ground round one place for `read`, in steps; what is ready takes none. */
+  *prepare(at: Readonly<Vec3d>): Generator<void> {
+    const uv = directionToCubeFace(at, this.uv);
+    const size = 1 << PATCH.editLevel;
+    const cell = (x: number): number => Math.min(size - 1, Math.max(0, Math.floor(x * size)));
+    const t = tileKey(uv.face, PATCH.editLevel, cell(uv.u), cell(uv.v));
+    const key = tileKeyString(t);
+    if (this.locals.has(key)) return;
+    const shift = t.level - PROFILE_GROUND_LEVEL;
+    const data = this.host.tile(tileKey(t.face, PROFILE_GROUND_LEVEL, t.x >> shift, t.y >> shift));
+    if (data && this.host.fineRelief) yield* this.host.fineRelief.prepare(data, t);
+    this.locals.set(key, this.makeLocal(t));
+    yield;
+  }
+
   private node(k: number, x: number, y: number): void {
     this.frame.toSphere(x, y, this.out);
     const d = this.dir.set(this.out[0], this.out[1], this.out[2]);

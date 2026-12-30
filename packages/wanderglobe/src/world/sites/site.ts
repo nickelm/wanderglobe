@@ -39,6 +39,11 @@ export interface SiteStone {
 export interface SiteGround {
   /** The planet's radius (m). */
   radius: number;
+  /**
+   * Readies the ground within `size` m of a place, in steps. A host that does this before it reads
+   * there keeps each of its own steps short; what it reads is the same without.
+   */
+  prepare(dir: Readonly<Vec3d>, size: number): Generator<void>;
   /** Height above the sea (m). */
   height(dir: Readonly<Vec3d>): number;
   /** Whether water stands or flows there. */
@@ -138,6 +143,16 @@ export function siteGround(host: SiteHost, site: Pick<Site, 'at' | 'reach'>): Si
   };
   return {
     radius,
+    *prepare(d, size) {
+      const [x, y] = frame.toPlane(d.x, d.y, d.z);
+      // The tiles read are about 400 m wide.
+      const n = Math.max(1, Math.ceil(size / 150));
+      for (let j = -n; j <= n; j++)
+        for (let i = -n; i <= n; i++)
+          yield* reader.prepare(
+            new Vec3d(...frame.toSphere(x + (i * size) / n, y + (j * size) / n)),
+          );
+    },
     height: (d) => read(d).height,
     wet: (d) => read(d).wet,
     forest: (d) => read(d).forest,
