@@ -40,6 +40,7 @@ import {
   max,
   mix,
   mx_cell_noise_float,
+  mx_noise_float,
   sin,
   smoothstep,
   uniform,
@@ -138,6 +139,8 @@ export const COVER_PART = {
   stem: 5,
   /** A plant's own color (petals, reed heads): no roots. */
   bloom: 6,
+  /** A cushion of moss (WP-2.231a). */
+  moss: 7,
 } as const;
 
 /** The part of a group of the kit, by its name (`rock` for every group of a rock kind). */
@@ -159,6 +162,8 @@ export function coverPartOf(group: string, rock: boolean): number {
       return COVER_PART.cap;
     case 'stem':
       return COVER_PART.stem;
+    case 'moss':
+      return COVER_PART.moss;
     default:
       return COVER_PART.bloom;
   }
@@ -291,7 +296,8 @@ function hash3(v: V3): F {
  * is one value; with the soft forms the smooth normal), at `footprint` m per pixel. `wet` 0..1 is the climate's moisture, `warm` the
  * surface temperature (°C), `upness` the face's facing up (world N·up), `facets` how much each
  * face takes its own tone (1; 0 with the soft forms, WP-2.55b, where the faces shade as one
- * surface and a tone per face would draw them again). Inlined: call it in a `Fn`.
+ * surface and a tone per face would draw them again), `mossy` how far moss closes over it under a
+ * forest (`mossOver`; 0 in the open). Inlined: call it in a `Fn`.
  */
 export function rockTone(
   p: V3,
@@ -301,6 +307,7 @@ export function rockTone(
   warm: F,
   upness: F,
   facets: F = float(1) as F,
+  mossy: F = float(0) as F,
 ): RockTone {
   const L = ROCK_LOOK;
   const mottleK = smoothstep(L.mottleFade[1], L.mottleFade[0], footprint);
@@ -346,13 +353,76 @@ export function rockTone(
   const tone = vec3(1)
     .add(vec3(1.0, 0.85, 0.7).mul(m))
     .mul(value.mul(dark)) as V3;
-  const share = max(lichen, moss);
+  const share = max(lichen, moss).toVar();
   const over = mix(
     lichenColor,
     vec3(...L.moss),
     clamp(moss.div(max(lichen.add(moss), 1e-4)), 0, 1),
-  );
+  ).toVar();
+  If(mossy.greaterThan(0), () => {
+    const grown = mossOver(p, n, footprint, wet, warm, upness);
+    const s = grown.share.mul(mossy).toVar();
+    over.assign(mix(over, grown.color, s));
+    share.assign(max(share, s));
+  });
   return { tone, over: over as V3, share: share as F };
+}
+
+/** Moss under a forest (WP-2.231a): its darkest and lightest green (linear RGB). */
+export const MOSS_LOOK = { dark: [0.045, 0.085, 0.018], light: [0.16, 0.25, 0.05] } as const;
+
+/**
+ * Moss at point `p` (m, the object's frame): its green, in soft cushions of about 0.4 and 0.1 m
+ * with the painted kit's grain over them near the eye, and the broad wave they ride on (−1..1).
+ */
+function mossAt(p: V3, n: V3, footprint: F): { color: V3; wave: F } {
+  const near = smoothstep(0.04, 0.012, footprint);
+  const wave = mx_noise_float(p.mul(2.6)) as F;
+  const v = wave
+    .mul(0.55)
+    .add((mx_noise_float(p.mul(10)) as F).mul(near).mul(0.4))
+    .add(0.45)
+    .toVar();
+  If(MATERIAL_KIT_READY.greaterThan(0.5), () => {
+    const k = kitRock(p, n, footprint, float(1) as F);
+    v.addAssign(k.mottle.mul(0.35).add(k.value.sub(1).mul(0.9)));
+  });
+  return {
+    color: mix(vec3(...MOSS_LOOK.dark), vec3(...MOSS_LOOK.light), clamp(v, 0, 1)) as V3,
+    wave,
+  };
+}
+
+/** A cushion's green. */
+export function mossTone(p: V3, n: V3, footprint: F): V3 {
+  return mossAt(p, n, footprint).color;
+}
+
+/**
+ * Moss closing over rock and wood where a forest keeps them wet: whole on what faces up, in
+ * tongues down the sides, none underneath, in the dry or in the frost. Arguments as `rockTone`'s.
+ */
+export function mossOver(
+  p: V3,
+  n: V3,
+  footprint: F,
+  wet: F,
+  warm: F,
+  upness: F,
+): { color: V3; share: F } {
+  const { color, wave } = mossAt(p, n, footprint);
+  const damp = wet.sub(0.75).mul(0.5);
+  // In tongues where it hangs over the side, and worn through in places on top.
+  const lies = smoothstep(0.1, 0.55, upness.add(wave.mul(0.75)).add(damp)).mul(
+    smoothstep(-0.5, -0.2, wave.add(damp)),
+  );
+  return {
+    color,
+    share: lies
+      .mul(smoothstep(0.35, 0.65, wet))
+      .mul(smoothstep(-2, 5, warm))
+      .mul(0.94) as F,
+  };
 }
 
 /**

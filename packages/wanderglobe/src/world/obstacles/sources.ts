@@ -9,9 +9,12 @@ import { tileKeyString } from '../../core/tiles';
 import type { TileKey } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import type { WorldSeed } from '../../core/rng';
+import type { FloorKind } from '../forestFloor';
 import type { CoverKind } from '../groundCover';
 import { coverPlanter, COVER_SPLIT, COVER_TILE_LEVEL } from '../placement/cover';
-import type { CoverContext } from '../placement/cover';
+import type { CoverContext, CoverPart, CoverPut } from '../placement/cover';
+import { floorPlanter } from '../placement/floor';
+import type { FloorContext } from '../placement/floor';
 import type { CoverGround, PlacementGround } from '../placement/ground';
 import { plantTrees, TREE_SPLIT, TREE_TILE_LEVEL } from '../placement/trees';
 import type { TreeContext, TreeInstances, TreeSpacing } from '../placement/trees';
@@ -119,7 +122,7 @@ export function plantedTrees(
 export interface PlacedItems {
   origin: Readonly<Vec3d>;
   /** The items of a kind: base (3, about `origin`), its rise to the ground (3), up (3), scale, angle, …. */
-  lists: { get(kind: CoverKind): Float32Array | undefined };
+  lists: { get(kind: CoverKind | FloorKind): Float32Array | undefined };
 }
 
 /** The cover placed for a block, null while it is not. */
@@ -146,9 +149,38 @@ export function coverSource(
           foot.set(origin.x + d[o]!, origin.y + d[o + 1]!, origin.z + d[o + 2]!);
           up.set(d[o + 6]!, d[o + 7]!, d[o + 8]!);
           const h = d[o + 3]! * up.x + d[o + 4]! * up.y + d[o + 5]! * up.z;
-          coverSolid(kind, foot, up, h, d[o + 9]!, d[o + 10]!, put);
+          coverSolid(kind, foot, up, h, d[o + 9]!, d[o + 10]!, put, [d[o + 17]!, d[o + 18]!]);
         }
       }
+      return true;
+    },
+  };
+}
+
+/** A planter of the cover's chunks: `coverPlanter`, or a forest's `floorPlanter`. */
+type Plant<K extends CoverKind | FloorKind> = (
+  at: CoverGround,
+  part: CoverPart,
+  put: CoverPut<K>,
+) => Generator<void, unknown, void>;
+
+function planted<K extends CoverKind | FloorKind>(
+  ground: (tile: TileKey) => CoverGround | null,
+  plant: Plant<K>,
+): ObstacleSource {
+  const done = {};
+  return {
+    version: (b) => (ground(partOf(b, COVER_TILE_LEVEL, COVER_SPLIT).tile) ? done : null),
+    build(b, put) {
+      const { tile, i, j } = partOf(b, COVER_TILE_LEVEL, COVER_SPLIT);
+      const at = ground(tile);
+      if (!at) return false;
+      const foot = new Vec3d();
+      const it = plant(at, { i, j }, (item, p, h) => {
+        foot.copy(p).scale(at.radius);
+        coverSolid(item.kind, foot, p, h, item.scale, item.angle, put, item.lean);
+      });
+      while (!it.next().done);
       return true;
     },
   };
@@ -160,22 +192,16 @@ export function plantedCover(
   seed: number,
   ctx: CoverContext,
 ): ObstacleSource {
-  const done = {};
-  return {
-    version: (b) => (ground(partOf(b, COVER_TILE_LEVEL, COVER_SPLIT).tile) ? done : null),
-    build(b, put) {
-      const { tile, i, j } = partOf(b, COVER_TILE_LEVEL, COVER_SPLIT);
-      const at = ground(tile);
-      if (!at) return false;
-      const foot = new Vec3d();
-      const it = coverPlanter(at, { i, j }, seed, ctx, (item, p, h) => {
-        foot.copy(p).scale(at.radius);
-        coverSolid(item.kind, foot, p, h, item.scale, item.angle, put);
-      });
-      while (!it.next().done);
-      return true;
-    },
-  };
+  return planted(ground, (at, part, put) => coverPlanter(at, part, seed, ctx, put));
+}
+
+/** The same for the forest's floor (WP-2.231a): `seed` its `floorSeed`. */
+export function plantedFloor(
+  ground: (tile: TileKey) => CoverGround | null,
+  seed: number,
+  ctx: FloorContext,
+): ObstacleSource {
+  return planted(ground, (at, part, put) => floorPlanter(at, part, seed, ctx, put));
 }
 
 /** One structure: where it stands, how far it reaches (m), and its solids; false while its ground is not known. */

@@ -422,6 +422,56 @@ function latLongSphere(sides: number, stacks: number): [V, V, V][] {
   return out;
 }
 
+/**
+ * Broad waves over a unit sphere's points (WP-2.231a): 1 ± `amount`, the sum of five plane waves
+ * of one to two and a half crests across it, their ways and phases by `seed`.
+ */
+function wavesOf(amount: number, seed: number): (q: V) => number {
+  const waves = Array.from({ length: 5 }, (_, i) => {
+    const h = (k: number) => hash(i, k, 23, seed);
+    const way = norm([h(0) * 2 - 1, h(1) * 2 - 1, h(2) * 2 - 1]);
+    return { way: scale(way, 1.6 + 2.4 * h(3)), phase: 2 * Math.PI * h(4), share: 1 / (1 + i / 3) };
+  });
+  const whole = waves.reduce((a, w) => a + w.share, 0) * 0.62;
+  return (q) => {
+    let v = 0;
+    for (const w of waves) v += w.share * Math.sin(dot(q, w.way) + w.phase);
+    return 1 + amount * Math.max(-1, Math.min(1, v / whole));
+  };
+}
+
+/** A fern's leaf, both faces of each leaflet (`frond`). */
+function frond(s: Sink, p: Extract<PartSpec, { type: 'frond' }>): void {
+  const yaw = (p.yaw ?? 0) * DEG;
+  const out: V = [Math.cos(yaw), 0, -Math.sin(yaw)];
+  const side: V = [Math.sin(yaw), 0, Math.cos(yaw)];
+  const droop = p.droop ?? 0.3 * p.rise;
+  // The midrib: a quadratic curve up over the crest and down to the tip.
+  const rib = (t: number): V => {
+    const u = 1 - t;
+    const x = p.length * (2 * u * t * 0.38 + t * t);
+    const y = 2 * u * t * (p.rise * 1.45) + t * t * (p.rise - droop);
+    return add(add(p.from, scale(out, x)), [0, y, 0]);
+  };
+  const wide = (t: number) => p.width * Math.sin(Math.PI * Math.min(1, 0.12 + 0.88 * t) ** 0.75);
+  for (let i = 0; i < p.segments; i++) {
+    const t0 = 0.12 + (0.88 * i) / p.segments;
+    const t1 = 0.12 + (0.88 * (i + 1)) / p.segments;
+    const a = rib(t0);
+    const b = rib(t1);
+    const reach = rib(Math.min(1, t1 + 0.35 / Math.min(p.segments, 6)));
+    for (const k of [-1, 1]) {
+      const w = i === p.segments - 1 ? 0.25 * p.width : wide((t0 + t1) / 2);
+      // The leaflets hang a little under the midrib, so a frond has a ridge.
+      const tip = add(add(reach, scale(side, k * w)), [0, -0.3 * w, 0]);
+      const n = norm(cross(sub(b, a), sub(tip, a)));
+      const mid = scale(add(add(a, b), tip), 1 / 3);
+      s.tri(a, b, tip, p.group, sub(mid, n));
+      s.tri(a, b, tip, p.group, add(mid, n));
+    }
+  }
+}
+
 function blob(s: Sink, p: Extract<PartSpec, { type: 'blob' }>): void {
   let tris = p.sides ? latLongSphere(p.sides, p.stacks ?? 4) : ICO;
   for (let d = 0; d < (p.sides ? 0 : Math.min(2, p.detail ?? 0)); d++) {
@@ -442,7 +492,9 @@ function blob(s: Sink, p: Extract<PartSpec, { type: 'blob' }>): void {
   // is, so faces sharing a vertex stay welded and the blob stays closed.
   const j = p.jitter ?? 0;
   const seed = p.seed ?? 0;
+  const swell = p.waves ? wavesOf(p.waves, seed) : null;
   const lump = (q: V): V => {
+    if (swell) q = scale(q, swell(q));
     if (!j) return q;
     const k = (x: number) => Math.round(x * 1e4);
     const f = 1 + j * (2 * hash(k(q[0]), k(q[1]), k(q[2]), seed) - 1);
@@ -555,6 +607,7 @@ function trunk(s: Sink, p: Extract<PartSpec, { type: 'trunk' }>): void {
   const segments = p.segments ?? 4;
   const r2 = p.radius2 ?? p.radius;
   const flare = p.flare ?? 0;
+  const swell = p.waves ? wavesOf(p.waves, p.seed ?? 0) : null;
   const centers: V[] = [];
   const rings: V[][] = [];
   for (let i = 0; i <= segments; i++) {
@@ -564,11 +617,16 @@ function trunk(s: Sink, p: Extract<PartSpec, { type: 'trunk' }>): void {
     const c = add(add(p.from, scale(axis, t)), scale(side, (p.bend ?? 0) * Math.sin(Math.PI * t)));
     const f = flare > 0 ? 1 + flare * (1 - smooth01(d / 2.6)) : 1;
     const r = (p.radius + (r2 - p.radius) * t) * f;
+    // Its two ends stay round, so a cut face closes one and the next piece carries on from it.
+    const still = smooth01(5 * Math.min(t, 1 - t));
     centers.push(c);
     rings.push(
       Array.from({ length: p.sides }, (_, k) => {
         const th = ((k + 0.5) / p.sides) * Math.PI * 2;
-        return add(c, add(scale(u, r * Math.cos(th)), scale(v, r * Math.sin(th))));
+        const w = swell
+          ? r * (1 + still * (swell([Math.cos(th), Math.sin(th), d / (3 * p.radius)]) - 1))
+          : r;
+        return add(c, add(scale(u, w * Math.cos(th)), scale(v, w * Math.sin(th))));
       }),
     );
   }
@@ -696,6 +754,8 @@ function emitPart(s: Sink, p: PartSpec, groups: Record<string, string>): void {
       return skirt(s, p);
     case 'trunk':
       return trunk(s, p);
+    case 'frond':
+      return frond(s, p);
     case 'arch':
       return arch(s, p, 'door' in groups ? 'door' : 'opening');
     case 'house':
@@ -1243,18 +1303,28 @@ function finish(spec: ModelSpec, tris: Tri[], options: BuildOptions): BuiltModel
   });
   const size = count ? len(sub(max, min)) : 1;
   const ground =
-    spec.ground ?? (spec.class === 'building' || spec.class === 'tree' || spec.class === 'cover');
+    spec.ground ??
+    (spec.class === 'building' ||
+      spec.class === 'tree' ||
+      spec.class === 'cover' ||
+      spec.class === 'floor');
   // Ground cover darkens over most of its own height, so a tuft is dark at its base and
   // light at its tips; everything else over the lowest 2.5 m.
-  const groundReach = spec.class === 'cover' ? Math.max(0.05, 0.8 * max[1]) : 2.5;
-  const ao = options.noAo
+  const groundReach =
+    spec.class === 'cover' || spec.class === 'floor'
+      ? Math.min(2.5, Math.max(0.05, 0.8 * max[1]))
+      : 2.5;
+  // The forest floor's pieces take the ground's term alone (WP-2.231a): their lumps shade round
+  // under the objects' shadow, and rays over a thousand triangles would hold a frame up.
+  const plain = options.noAo || spec.class === 'floor';
+  const ao = plain
     ? new Float32Array(count * 3).fill(1)
     : bakeAo(tris, normals, size / 4, ground, groundReach);
   // Soft parts and trunks shade round: occlusion from the ground alone, the same at a shared
   // vertex, so no facet shows (their value carries the crown's depth).
   if (!options.noAo)
     tris.forEach((t, i) => {
-      if (!t.na) return;
+      if (!t.na && spec.class !== 'floor') return;
       [t.a, t.b, t.c].forEach((v, k) => {
         const g = smooth01(Math.max(0, v[1]) / groundReach);
         ao[i * 3 + k] = ground ? 0.7 + 0.3 * g : 1;

@@ -1,0 +1,53 @@
+{
+  "name": "Young fir",
+  "class": "floor",
+  "groups": {
+    "mid": "leaf-conifer-light",
+    "bark": "bark"
+  },
+  "parts": [
+    {
+      "type": "cylinder",
+      "group": "bark",
+      "from": [0, -0.1, 0],
+      "to": [0, 1.5, 0],
+      "radius": 0.035,
+      "radius2": 0.0,
+      "sides": 5,
+      "caps": false
+    },
+    {
+      "type": "skirt",
+      "group": "mid",
+      "center": [0, 1.75, 0],
+      "radius": 0.24,
+      "height": 0.5,
+      "sides": 8,
+      "droop": 0.12,
+      "scallop": 0.2,
+      "seed": 0
+    },
+    {
+      "type": "skirt",
+      "group": "mid",
+      "center": [0, 1.4, 0],
+      "radius": 0.4,
+      "height": 0.55,
+      "sides": 8,
+      "droop": 0.12,
+      "scallop": 0.2,
+      "seed": 1
+    },
+    {
+      "type": "skirt",
+      "group": "mid",
+      "center": [0, 1.0, 0],
+      "radius": 0.55,
+      "height": 0.62,
+      "sides": 8,
+      "droop": 0.12,
+      "scallop": 0.2,
+      "seed": 2
+    }
+  ]
+}

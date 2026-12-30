@@ -24,6 +24,8 @@
  * - `blob`: an icosphere (detail 0 or 1) at `center` with radii [x, y, z]; `half` keeps
  *   the upper half (a dome). With `sides` and `stacks` it is a latitude-longitude sphere
  *   instead, alternate rings staggered by half a step: 2 × sides × (stacks − 1) triangles.
+ *   `waves` swells and hollows it by up to ± this fraction in a few broad waves (picked by
+ *   `seed`), so a boulder is lumpy and still smooth; `jitter` moves each vertex on its own.
  * - `skirt`: a conifer's tier (WP-2.46), a drooping, rounded skirt about the vertical
  *   through `center` (its top, where it meets the trunk): `radius` at the rim, `height` from
  *   the top to the rim, a rim that curls under by `droop` of the height and wavers by
@@ -31,7 +33,12 @@
  * - `trunk`: a trunk or limb from `from` to `to`, `radius` to `radius2`, `sides` around and
  *   `segments` along (denser toward the base), flaring by `flare` (a share of the radius) over
  *   its first 2.6 m, bending sideways by up to `bend` m toward `bendYaw` (deg about the
- *   axis); its normals point out from its axis, so it shades round.
+ *   axis); its normals point out from its axis, so it shades round. `waves` swells and
+ *   hollows it as a blob's do: burls and old scars.
+ * - `frond`: a fern's leaf (WP-2.231a), arching from `from` out along `yaw` (deg, from +x
+ *   toward -z) over `length` m: up `rise` m and down again, its tip `droop` m under its crest,
+ *   with `segments` pointed leaflets a side, the widest `width` m out from the midrib. Both of
+ *   its faces are drawn: 4 × segments triangles.
  * - `arch`: an arched shell along x (barns, vaults): `length`, `width`, `height`,
  *   `sides` around the arch; a closed back wall and a front wall in group `door`.
  * - `house`: a box with a gable roof (`roof` m high, ridge along x), walls in `group`
@@ -82,6 +89,11 @@ export const MODEL_BUDGETS = {
   tree: [12, 420],
   /** Ground cover: tufts, reeds, bushes, boulders, slabs, pebbles; ferns, stumps, logs, mushrooms, stones. */
   cover: [8, 40],
+  /**
+   * The forest floor's kit (WP-2.231a): ferns and branches of the near floor, and the set
+   * pieces' fallen giants, boulders, old stumps, snags and saplings.
+   */
+  floor: [8, 1500],
 } as const satisfies Record<string, readonly [number, number]>;
 export type ModelClass = keyof typeof MODEL_BUDGETS;
 
@@ -161,7 +173,9 @@ export type PartSpec =
       half?: boolean;
       /** Moves each vertex along its radius by up to ± this fraction, for lumpy crowns. */
       jitter?: number;
-      /** Picks the jitter pattern (default 0). */
+      /** Swells and hollows it in a few broad waves by up to ± this fraction. */
+      waves?: number;
+      /** Picks the jitter's pattern and the waves' (default 0). */
       seed?: number;
       /** A latitude-longitude sphere of `sides` around and `stacks` bands, not an icosphere. */
       sides?: number;
@@ -188,6 +202,18 @@ export type PartSpec =
       flare?: number;
       bend?: number;
       bendYaw?: number;
+      waves?: number;
+      seed?: number;
+    })
+  | (PartBase & {
+      type: 'frond';
+      from: Vec3;
+      yaw?: number;
+      length: number;
+      rise: number;
+      droop?: number;
+      width: number;
+      segments: number;
     })
   | (PartBase & {
       type: 'arch';
@@ -310,6 +336,7 @@ const FIELDS: Record<
   blob: { center: 'vec3', radius: 'vec3' },
   skirt: { center: 'vec3', radius: 'number', height: 'number', sides: 'number' },
   trunk: { from: 'vec3', to: 'vec3', radius: 'number', sides: 'number' },
+  frond: { from: 'vec3', length: 'number', rise: 'number', width: 'number', segments: 'number' },
   arch: { center: 'vec3', length: 'number', width: 'number', height: 'number', sides: 'number' },
   house: { center: 'vec3', size: 'vec3', roof: 'number', roofGroup: 'string' },
   mast: { center: 'vec3', height: 'number', base: 'number', top: 'number' },
@@ -411,15 +438,15 @@ export function validateSpec(raw: unknown, id = '?'): ModelSpec {
     )
       fail(`${path}.stacks`, 'must be a whole number 2–8 with sides');
     if (
-      type === 'trunk' &&
+      (type === 'trunk' || type === 'frond') &&
       part.segments !== undefined &&
       !(
         Number.isInteger(part.segments) &&
         (part.segments as number) >= 1 &&
-        (part.segments as number) <= 8
+        (part.segments as number) <= (type === 'frond' ? 14 : 8)
       )
     )
-      fail(`${path}.segments`, 'must be a whole number 1–8');
+      fail(`${path}.segments`, `must be a whole number 1–${type === 'frond' ? 14 : 8}`);
     if (
       part.soft !== undefined &&
       !(part.soft === true && (type === 'blob' || type === 'skirt' || type === 'cylinder'))
@@ -428,6 +455,7 @@ export function validateSpec(raw: unknown, id = '?'): ModelSpec {
     for (const k of ['droop', 'scallop', 'flare'] as const) {
       if (
         part[k] !== undefined &&
+        type !== 'frond' &&
         !(isNum(part[k]) && (part[k] as number) >= 0 && (part[k] as number) <= 1)
       )
         fail(`${path}.${k}`, 'must be 0–1');
@@ -466,6 +494,11 @@ export function validateSpec(raw: unknown, id = '?'): ModelSpec {
         fail(`${path}.anim.hinge`, 'must be two points [[x, y, z], [x, y, z]]');
       if (!isNum(a.angle)) fail(`${path}.anim.angle`, 'must be a number (degrees)');
     }
+    if (
+      part.waves !== undefined &&
+      !(isNum(part.waves) && (part.waves as number) >= 0 && (part.waves as number) <= 0.6)
+    )
+      fail(`${path}.waves`, 'must be 0–0.6');
     if (
       part.jitter !== undefined &&
       !(isNum(part.jitter) && (part.jitter as number) >= 0 && (part.jitter as number) <= 0.5)

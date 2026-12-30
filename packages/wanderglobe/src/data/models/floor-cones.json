@@ -1,0 +1,60 @@
+{
+  "name": "Fallen cones",
+  "class": "floor",
+  "groups": {
+    "bark": "#7A5A3C",
+    "root": "#5F452E"
+  },
+  "parts": [
+    {
+      "type": "blob",
+      "group": "root",
+      "center": [0.0, 0.035, -0.0],
+      "radius": [0.093, 0.045, 0.05],
+      "sides": 7,
+      "stacks": 5,
+      "waves": 0.12,
+      "seed": 1
+    },
+    {
+      "type": "blob",
+      "group": "bark",
+      "center": [-0.152, 0.035, 0.304],
+      "radius": [0.117, 0.045, 0.05],
+      "sides": 7,
+      "stacks": 5,
+      "waves": 0.12,
+      "seed": 2
+    },
+    {
+      "type": "blob",
+      "group": "root",
+      "center": [-0.025, 0.035, -0.499],
+      "radius": [0.109, 0.045, 0.05],
+      "sides": 7,
+      "stacks": 5,
+      "waves": 0.12,
+      "seed": 3
+    },
+    {
+      "type": "blob",
+      "group": "bark",
+      "center": [0.332, 0.035, 0.257],
+      "radius": [0.098, 0.045, 0.05],
+      "sides": 7,
+      "stacks": 5,
+      "waves": 0.12,
+      "seed": 4
+    },
+    {
+      "type": "blob",
+      "group": "root",
+      "center": [-0.62, 0.035, 0.024],
+      "radius": [0.105, 0.045, 0.05],
+      "sides": 7,
+      "stacks": 5,
+      "waves": 0.12,
+      "seed": 5
+    }
+  ]
+}

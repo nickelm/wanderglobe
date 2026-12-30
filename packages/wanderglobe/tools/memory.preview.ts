@@ -100,6 +100,7 @@ it('lists the memory of a standing view and of a walk', async () => {
         s.structures.stats.pending +
         s.cities.stats.pending +
         s.groundCover.stats.pending +
+        s.forestFloor.stats.pending +
         s.fieldBoundaries.stats.pending;
       still = pending === 0 ? still + 1 : 0;
     }

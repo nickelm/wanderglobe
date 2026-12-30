@@ -1,0 +1,79 @@
+{
+  "name": "Fallen log",
+  "class": "floor",
+  "scheme": "bark",
+  "groups": {
+    "bark": "patch",
+    "wood": "#93764F",
+    "root": "#5C4B39"
+  },
+  "parts": [
+    {
+      "type": "trunk",
+      "group": "bark",
+      "from": [-2.2, 0.25, 0],
+      "to": [2.2, 0.2, 0.05],
+      "radius": 0.32,
+      "radius2": 0.23,
+      "sides": 9,
+      "segments": 5,
+      "waves": 0.2,
+      "seed": 61,
+      "bend": 0.12,
+      "bendYaw": 90
+    },
+    {
+      "type": "cylinder",
+      "group": "wood",
+      "from": [-2.2, 0.25, 0],
+      "to": [-2.32, 0.27, 0],
+      "radius": 0.32,
+      "radius2": 0.0,
+      "sides": 9,
+      "caps": false
+    },
+    {
+      "type": "cylinder",
+      "group": "wood",
+      "from": [2.2, 0.2, 0.05],
+      "to": [2.34, 0.2, 0.05],
+      "radius": 0.23,
+      "radius2": 0.0,
+      "sides": 9,
+      "caps": false
+    },
+    {
+      "type": "trunk",
+      "group": "bark",
+      "from": [-0.913, 0.382, -0.075],
+      "to": [-0.713, 0.882, -0.358],
+      "radius": 0.107,
+      "radius2": 0.025,
+      "sides": 5,
+      "segments": 2,
+      "bend": 0.06
+    },
+    {
+      "type": "trunk",
+      "group": "bark",
+      "from": [0.187, 0.304, -0.121],
+      "to": [0.341, 0.531, -0.501],
+      "radius": 0.09,
+      "radius2": 0.025,
+      "sides": 5,
+      "segments": 2,
+      "bend": 0.04
+    },
+    {
+      "type": "trunk",
+      "group": "bark",
+      "from": [0.904, 0.319, -0.091],
+      "to": [0.988, 0.494, -0.252],
+      "radius": 0.08,
+      "radius2": 0.025,
+      "sides": 5,
+      "segments": 2,
+      "bend": 0.02
+    }
+  ]
+}

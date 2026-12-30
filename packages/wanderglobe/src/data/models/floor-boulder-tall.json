@@ -1,0 +1,30 @@
+{
+  "name": "Tall mossy boulder",
+  "class": "floor",
+  "scheme": "rock",
+  "groups": {
+    "rock": "patch"
+  },
+  "parts": [
+    {
+      "type": "blob",
+      "group": "rock",
+      "center": [0, 0.72, 0],
+      "radius": [0.86, 1.15, 0.74],
+      "sides": 13,
+      "stacks": 8,
+      "waves": 0.27,
+      "seed": 29
+    },
+    {
+      "type": "blob",
+      "group": "rock",
+      "center": [0.62, 0.18, 0.45],
+      "radius": [0.55, 0.42, 0.5],
+      "sides": 10,
+      "stacks": 6,
+      "waves": 0.2,
+      "seed": 31
+    }
+  ]
+}

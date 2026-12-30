@@ -13,6 +13,7 @@ import { WalkTiles } from '../src/render/world/infra/walkTiles';
 import { FieldBoundaryLayer } from '../src/render/world/fields/boundaryLayer';
 import { ForestLayer } from '../src/render/world/forest/forestLayer';
 import { GrassLayer } from '../src/render/world/ground/grassLayer';
+import { GROUND_KIT } from '../src/render/world/ground/coverKit';
 import { GroundCoverLayer } from '../src/render/world/ground/groundCoverLayer';
 import { TerrainRenderer } from '../src/render/world/terrain/terrainRenderer';
 import { WorldScene } from '../src/render/world/worldScene';
@@ -68,6 +69,7 @@ describe('the layers of a view that takes a walk', () => {
       terrain,
       forest: layer('forest'),
       groundCover: layer('cover'),
+      forestFloor: layer('floor'),
       grass: layer('grass'),
       fieldBoundaries: layer('fields'),
     };
@@ -76,7 +78,7 @@ describe('the layers of a view that takes a walk', () => {
     expect(infra.addWalks).toHaveBeenCalledWith([line], null, []);
     expect(world.farmland.addPaths).toHaveBeenCalledWith(infra.pathSegments, 4);
     expect(terrain.addWalks).toHaveBeenCalledWith(4, near.forest![0]);
-    expect(Object.keys(near).sort()).toEqual(['cover', 'fields', 'forest', 'grass']);
+    expect(Object.keys(near).sort()).toEqual(['cover', 'fields', 'floor', 'forest', 'grass']);
     expect(terrain.setWorld).not.toHaveBeenCalled();
     // No room in the tables: the world is set again.
     terrain.addWalks.mockReturnValue(false);
@@ -116,6 +118,7 @@ describe('the layers of a view that takes a walk', () => {
     };
     const [on, far] = [chunk(100, 0), chunk(100, 500)];
     const cover = Object.assign(Object.create(GroundCoverLayer.prototype) as object, {
+      kit: GROUND_KIT,
       building: new Map([
         [on, 0],
         [far, 0],

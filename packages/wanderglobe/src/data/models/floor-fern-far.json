@@ -1,0 +1,77 @@
+{
+  "name": "Forest fern, far",
+  "class": "floor",
+  "groups": {
+    "dark": "fern-dark",
+    "mid": "fern",
+    "light": "fern-light"
+  },
+  "parts": [
+    {
+      "type": "frond",
+      "group": "mid",
+      "from": [0.03, 0, 0.004],
+      "yaw": -7,
+      "length": 0.934,
+      "rise": 0.584,
+      "droop": 0.42,
+      "width": 0.216,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "light",
+      "from": [0.014, 0, -0.027],
+      "yaw": 63,
+      "length": 0.957,
+      "rise": 0.537,
+      "droop": 0.42,
+      "width": 0.222,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "dark",
+      "from": [-0.008, 0, -0.029],
+      "yaw": 106,
+      "length": 1.018,
+      "rise": 0.567,
+      "droop": 0.42,
+      "width": 0.236,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "mid",
+      "from": [-0.03, 0, -0.004],
+      "yaw": 173,
+      "length": 1.063,
+      "rise": 0.6,
+      "droop": 0.42,
+      "width": 0.246,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "light",
+      "from": [-0.011, 0, 0.028],
+      "yaw": 249,
+      "length": 0.915,
+      "rise": 0.626,
+      "droop": 0.42,
+      "width": 0.212,
+      "segments": 3
+    },
+    {
+      "type": "frond",
+      "group": "dark",
+      "from": [0.01, 0, 0.028],
+      "yaw": 290,
+      "length": 0.96,
+      "rise": 0.662,
+      "droop": 0.42,
+      "width": 0.222,
+      "segments": 3
+    }
+  ]
+}

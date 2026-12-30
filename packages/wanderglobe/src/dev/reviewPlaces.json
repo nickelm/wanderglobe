@@ -3108,6 +3108,166 @@
       "settled": "given",
       "history": "nornir-13",
       "view": "remains-watchtower"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.231a",
+      "date": "2026-12-30",
+      "name": "a fallen giant in a wet wood",
+      "look": "A great tree lies across a glade with its root plate up, moss along its back and ferns in the pit. Walk along it: it blocks the whole way. Then on into the wood: moss cushions, dark bushes, a nurse log every 60 m or so.",
+      "eye": {
+        "lat": 47.991425,
+        "lon": 110.500131,
+        "height": 1.7,
+        "heading": 253,
+        "pitch": -1.7
+      },
+      "clock": {
+        "day": 150,
+        "hour": 12
+      },
+      "settled": "any",
+      "view": "wetconifer-giant1"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.231a",
+      "date": "2026-12-30",
+      "name": "boulders under the pines",
+      "look": "A dry conifer wood: gray boulders up to 4 m under low branches, cones and fallen branches between them, few ferns. Compare it with the wet wood.",
+      "eye": {
+        "lat": 50.870574,
+        "lon": 115.39561,
+        "height": 1.7,
+        "heading": 7.5,
+        "pitch": -5.2
+      },
+      "clock": {
+        "day": 150,
+        "hour": 12
+      },
+      "settled": "any",
+      "view": "dryconifer-boulders2"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.231a",
+      "date": "2026-12-30",
+      "name": "mossy boulders in a broadleaf wood",
+      "look": "A group of rounded, mossy boulders in brown litter, with ferns round their feet. Walk between them. The next pieces stand 50 to 100 m on.",
+      "eye": {
+        "lat": -30.789884,
+        "lon": 160.568594,
+        "height": 1.7,
+        "heading": 60.0,
+        "pitch": -6.3
+      },
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "settled": "any",
+      "view": "broadleaf-boulders1"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.231a",
+      "date": "2026-12-30",
+      "name": "boulders in the rain forest",
+      "look": "Mossy boulders between very large trunks on a slope, with dark leafy bushes and large ferns. It is the darkest of the floors.",
+      "eye": {
+        "lat": -1.301829,
+        "lon": -39.836031,
+        "height": 1.7,
+        "heading": 97.5,
+        "pitch": 2.3
+      },
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "settled": "any",
+      "view": "tropic-boulders1"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.231a",
+      "date": "2026-12-30",
+      "name": "a giant and its broken top",
+      "look": "A fallen broadleaf seen past a log in the foreground, young trees coming up in its light. Step over the thin end, walk round the root plate.",
+      "eye": {
+        "lat": -30.734024,
+        "lon": 160.593554,
+        "height": 1.7,
+        "heading": 60.0,
+        "pitch": -3.1
+      },
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "settled": "any",
+      "view": "broadleaf-giant2"
+    },
+    {
+      "seed": "7",
+      "package": "WP-2.231a",
+      "date": "2026-12-30",
+      "name": "a fallen giant on an open slope",
+      "look": "A root plate against the sky on a grassy slope at the forest’s edge. It should read as a landmark from 100 m.",
+      "eye": {
+        "lat": 42.17882,
+        "lon": 162.818897,
+        "height": 1.7,
+        "heading": 345,
+        "pitch": 0.3
+      },
+      "clock": {
+        "day": 75,
+        "hour": 12
+      },
+      "view": "slope-giant1",
+      "settled": "any"
+    },
+    {
+      "seed": "7",
+      "package": "WP-2.231a",
+      "date": "2026-12-30",
+      "name": "a lone boulder in a cold wood",
+      "look": "One boulder of about 5 m with ferns on its top and splinters round it, under spruces. The floor round it is bare litter.",
+      "eye": {
+        "lat": -54.62766,
+        "lon": 127.351853,
+        "height": 1.7,
+        "heading": 142.5,
+        "pitch": -0.1
+      },
+      "clock": {
+        "day": 0,
+        "hour": 12
+      },
+      "view": "coldconifer-erratic2",
+      "settled": "any"
+    },
+    {
+      "seed": "7",
+      "package": "WP-2.231a",
+      "date": "2026-12-30",
+      "name": "a ring of old stumps",
+      "look": "Low mossy stumps round mushrooms among ferns. A body steps onto the stumps.",
+      "eye": {
+        "lat": 8.033072,
+        "lon": 168.132715,
+        "height": 1.7,
+        "heading": 15.0,
+        "pitch": -0.0
+      },
+      "clock": {
+        "day": 75,
+        "hour": 12
+      },
+      "view": "cloud-stumps1",
+      "settled": "any"
     }
   ]
 }
