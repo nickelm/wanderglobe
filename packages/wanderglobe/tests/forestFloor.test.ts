@@ -196,7 +196,10 @@ describe('the forest floor on its own', () => {
       const wide = stem.map((s) => s.halfWidth);
       if (wide[0]! < wide.at(-1)!) wide.reverse();
       for (let i = 1; i < wide.length; i++)
-        expect(wide[i]!, `${kind} ${i}`).toBeLessThan(wide[i - 1]!);
+        // The broadleaf's stem forks into two limbs: each box is thinner than the stem's foot.
+        expect(wide[i]!, `${kind} ${i}`).toBeLessThan(
+          kind === 'floor-giant-fir' ? wide[i - 1]! : wide[0]!,
+        );
       expect(wide.at(-1)!).toBeLessThan(0.75 * wide[0]!);
     }
   });
