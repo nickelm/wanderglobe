@@ -426,6 +426,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1450 to D-1456: `claude/vigilant-bohr-26kl2c`, rolling fields, the camera and the houses, hedges, trees (P-078), 2026-12-29.
 - D-1478 to D-1482: `claude/quirky-noether-jmjqxs`, a richer history, small remains, 2026-12-30.
 - WP-2.256, WP-2.257, D-1470 to D-1474: `ccr-53dac411-bt2g4y`, spares for what follows the longhouse villages, 2026-12-30.
+- WP-2.259, WP-2.260, D-1483 to D-1486: `claude/dazzling-bohr-upjos0`, keys a player gives to things, frames that move and a layout as text (P-074), 2026-12-30.
 
 ## Known Gaps
 
