@@ -181,8 +181,9 @@ describe('a fighter', () => {
   it('is what its class, level and people make it, player and foe alike', () => {
     for (const people of PEOPLES) {
       const of = { class: 'lightTank', level: 30, people } as const;
-      const foe =
-        FOES.variants[people === 'human' ? 'barsark' : (`barsark.${people}` as 'barsark')];
+      // Firbolgs have no bärsärk; their rövare is of the same class and level.
+      const kind = people === 'firbolg' ? 'rovare' : 'barsark';
+      const foe = FOES.variants[people === 'human' ? kind : (`${kind}.${people}` as 'barsark')];
       if (people !== 'vatte') expect(foe.health, people).toBe(build(of).health);
       expect(classSwing(['axe'], of).made?.perSecond).toBe(
         foeBuild('lightTank', 30, people).blow.perSecond,

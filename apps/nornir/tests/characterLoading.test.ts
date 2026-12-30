@@ -704,16 +704,16 @@ describe('what is kept', () => {
     open = await loadForChecks();
   }, 60_000);
 
-  it('of textures: a layer for each set in use, 56 MB for one and 90 for 31', () => {
+  it('of textures: a layer for each set in use, 56 MB for one and 101 for 31', () => {
     const { wardrobe, catalog, available } = open.assets;
     const setsOf = (o: Parameters<typeof peopleOf>[0]) =>
       wardrobe.plan(o.appearance, peopleOf(o), o.equipment).sets;
     const own = setsOf({ appearance, equipment } as never);
-    // Five sets for one and eight for all, since eyes, brows and hair lie on one: six and ten
-    // before. A desktop's set is 11.2 MB with its surface at the mask's size, 7.0 at half of it.
+    // Five sets for one and nine for all, the firbolg's among them; eyes, brows and hair lie on one. A
+    // desktop's set is 11.2 MB with its surface at the mask's size, 7.0 at half of it.
     for (const [size, one, many] of [
-      ['full', 56 * MB, 90 * MB],
-      ['touch', 14 * MB, 23 * MB],
+      ['full', 56 * MB, 101 * MB],
+      ['touch', 14 * MB, 26 * MB],
     ] as const) {
       const t = books(size);
       t.hold(own);
@@ -741,8 +741,10 @@ describe('what is kept', () => {
       expect(own).toContain('head');
       expect(own.filter((s) => s === 'eyes' || s.startsWith('hair.'))).toEqual([]);
     }
-    // A body, the head, and the four that clothes and things held are painted on.
-    expect(Math.max(...sets.map((own) => own.length))).toBe(6);
+    // A body, the head, and the four that clothes and things held are painted on; a firbolg's head
+    // is on one of its own, and the great beard on the troll's.
+    const common = sets.map((own) => own.filter((s) => s !== 'firbolg' && s !== 'troll').length);
+    expect(Math.max(...common)).toBe(6);
   });
 
   it('of textures: the place of a set nobody wears goes to the next one', async () => {

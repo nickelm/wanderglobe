@@ -11,7 +11,7 @@
  *
  * **Rövare.** Trolls are a people, so no monster is called a troll (P-054, section 2). No people
  * is hostile by birth, and any of them has members who rob (Niklas, 2026-12-24: "All races should
- * be able to have wild/evil individuals"): one kind, rövare, over all five peoples (D-1013), each
+ * be able to have wild/evil individuals"): one kind, rövare, over all six peoples (D-1013), each
  * with numbers of its own (`numbers.ts`).
  */
 import type { ClassId } from '../classes';
@@ -272,7 +272,7 @@ export const FOE_KINDS: readonly FoeKind[] = [
     id: 'rovare',
     name: utrum('rövare', 'rövare', 'rövaren', 'rövarna'),
     being: 'people',
-    peoples: ['human', 'dvarg', 'alv', 'vatte', 'troll'],
+    peoples: ['human', 'dvarg', 'alv', 'vatte', 'firbolg', 'troll'],
     body: 'humanoid',
     lands: ['roads', 'camps', 'forest'],
     role: ['ordinary', 'elite'],
@@ -301,6 +301,10 @@ export const FOE_KINDS: readonly FoeKind[] = [
       {
         id: 'vatte',
         text: 'A vätte is weak alone, so vättar rob four or five to a band, and stand all round you.',
+      },
+      {
+        id: 'firbolg',
+        text: 'A firbolg robs with a long sword in both hands: its blows are heavy, and slow to fall.',
       },
       {
         id: 'troll',

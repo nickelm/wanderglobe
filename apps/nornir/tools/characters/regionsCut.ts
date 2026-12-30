@@ -110,6 +110,8 @@ function addBetween(m: MeshData, ends: readonly [number, number, number][]): Mes
     joints,
     weights,
     index: m.index,
+    // The two ends of an edge are of one region: a border between two has vertices for each.
+    ...(m.region && { region: Uint8Array.from([...m.region, ...ends.map(([p]) => m.region![p])]) }),
     ...(m.buildPosition && {
       buildPosition: blend(m.buildPosition, 3),
       buildNormal: blend(m.buildNormal!, 3),

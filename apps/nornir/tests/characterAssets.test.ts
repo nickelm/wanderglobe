@@ -114,6 +114,8 @@ const OWN_TRIANGLES: Record<string, readonly number[]> = {
   'troll.body': [7500, 2600, 900],
   'troll.hair': [5500, 1000, 200],
   'troll.garden': [2300, 900, 300],
+  'firbolg.head': [4100, 1450, 500],
+  'firbolg.eyes': [360, 120, 40],
   'beast.body': [4000, 1750, 620],
   'bear.head': [3900, 1250, 400],
   // Flat cards cut by the mask: what the body and the ruff have less is the coat's from afar.
@@ -391,6 +393,7 @@ describe('the head', () => {
       'boar',
       'body.feminine',
       'body.masculine',
+      'firbolg',
       HEAD_SET,
       'nornir',
       'peasant',
@@ -400,11 +403,12 @@ describe('the head', () => {
       'troll',
       'wolf',
     ]);
-    // The troll's eyes are the pack's; what is modeled in code is painted with its body.
+    // The troll's and the firbolg's eyes are the pack's; what is modeled in code is painted with its body.
     const ofHead = manifest.skinned.filter((m) => m.kind !== 'body' && m.source.pack === 'bodies');
     expect(ofHead.map((m) => m.part).sort()).toEqual(
       [
         ...BODY_FRAMES.flatMap(() => ['eyes', 'brows', ...HAIR.map((h) => h.id)]),
+        ...BODY_FRAMES.map(() => 'firbolg.eyes'),
         'troll.eyes',
       ].sort(),
     );
