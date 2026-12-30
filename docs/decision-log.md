@@ -8898,3 +8898,11 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 ### D-1464 · 2026-12-30 · holds · An old road crosses a river at a ford
 
 **Decision** (WP-3.8b). The bridges of an old road are gone: the line fords every river it meets, and no footbridge of today serves it. Broken bridges would be a kit of their own and wait for a package that asks for them.
+
+### D-1465 · 2026-12-30 · holds · A ruin's stones show its rock, its climate and its end
+
+**Question.** Niklas: "The ruins look cool but more like gray boxes with no shading (ambient occlusion?) or textures. They should likely be scorched by fire or mossy."
+
+**Decision** (WP-3.8b). The wall models take the kit's masonry; they had bare colors, which carry no texture. A site may tell the engine how its stones look (`SiteLook`: a color, moss and soot, each 0 to 1), and Nornir fills it from the record: the color from the stone the town was built in, the moss from the district's moisture and the state of the ruin, the soot from an end by fire, sack or the fall of a hall, fading over 2,000 years. Every wall darkens toward its own foot.
+
+**Rationale.** Soot on every ruin would look good and say nothing. Read from the record, a black wall means that this town burned, and the chronicle can say when (pillar 1). It is rare so far, 61 of 1,035 ruins, because few towns of the history end by violence; P-080 proposes to change that. Occlusion between houses and on the ground touches every town and the frame's budget, so it is a proposal of its own (P-081).

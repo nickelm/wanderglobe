@@ -6,7 +6,9 @@
  *   GIVEN=<file> ALIGNMENTS=<record> SITES=<module> npx vitest run --config vitest.tools.config.ts tools/sites.preview.ts
  *
  * SITES is a module that exports `sites` (`Site[]`). Env: SEED (1983), KEYS (sites by key), or LIMIT (24) of
- * them evenly out of the list, PART=k/n a share of those. Writes `tools/out/sites-<seed>.json`.
+ * them evenly out of the list, PART=k/n a share of those. Writes `tools/out/sites-<seed>.json`, and
+ * with SHOTS=<file> two views of each for the render preview (`BIOME_SHOTS=`): from outside, and
+ * from 8 m before its tallest wall.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,6 +25,22 @@ import { walkabilityWorld } from './walkabilityWorld';
 const env = process.env;
 const SEED = env.SEED ?? '1983';
 const OUT = join(import.meta.dirname, 'out');
+
+/** Two views of a laid site, in its hemisphere's summer. */
+function viewsOf(key: string, { dir, radius, stones }: LaidSite, R: number): object[] {
+  const view = (name: string, at: Vec3d, back: number, heading: number, ground: number) => {
+    const lat = Math.asin(at.y) - (back * Math.cos(heading)) / R;
+    const lon = Math.atan2(at.x, at.z) - (back * Math.sin(heading)) / (R * Math.cos(lat));
+    const pose = { lat, lon, ground, heading, pitch: -0.06, fov: 0.87 };
+    const day = lat > 0 ? 200 : 20;
+    return { id: `${key}-${name}`, day, localHours: 15, weather: 'fair', pose };
+  };
+  const tall = stones.reduce((a, b) => (b.size[2] > a.size[2] ? b : a));
+  return [
+    view('whole', new Vec3d(...dir), 1.25 * radius, 0, 7),
+    view('wall', new Vec3d(...tall.dir), 8, tall.heading + Math.PI / 2 - 0.5, 1.8),
+  ];
+}
 
 it('lays the sites', async () => {
   const sites = await readSites(env.SITES!);
@@ -43,6 +61,7 @@ it('lays the sites', async () => {
   ).filter((_, i) => i % parts === part - 1);
 
   const rows = [];
+  const shots: object[] = [];
   const first = new Map<string, LaidSite | string>();
   for (const site of chosen) {
     const { got, ms, steps, worst } = await lay(site);
@@ -65,6 +84,7 @@ it('lays the sites', async () => {
       worst: Number(worst.toFixed(1)),
     });
     console.log(JSON.stringify(rows.at(-1)));
+    if (typeof got !== 'string' && got.stones.length > 0) shots.push(...viewsOf(site.key, got, R));
   }
   // Again, from the last to the first, on the ground that now holds them all.
   for (const site of [...chosen].reverse().slice(0, 8))
@@ -74,6 +94,7 @@ it('lays the sites', async () => {
     join(OUT, `sites-${SEED}${env.PART ? `-${part}` : ''}.json`),
     JSON.stringify(rows, null, 1),
   );
+  if (env.SHOTS) writeFileSync(env.SHOTS, JSON.stringify({ seed: SEED, shots }));
   const laid = rows.filter((r) => !('refused' in r));
   console.log(
     `${laid.length} of ${rows.length} laid; moved ${Math.max(...laid.map((r) => r.moved))} m at most; ` +

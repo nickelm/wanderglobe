@@ -99,6 +99,9 @@ export const PEOPLE_TUNING = {
   told: 100,
 } as const;
 
+/** Why a town that burned was left, in the record's words: its ruin is black with soot. */
+export const BURNED = 'it had burned down one dry night, and nobody built it up again';
+
 /** The rings of strangeness (D-981): shares of the land's people, by travel from the home seat. */
 const RING_SHARES = [0.3, 0.6, 0.85, 1];
 
@@ -1005,7 +1008,7 @@ const ENDINGS: readonly Ending[] = [
     key: 'fire',
     sky: true,
     when: ({ sim, region }) => sim.land.s.regions.moisture[region] < 0.7,
-    why: fact('it had burned down one dry night, and nobody built it up again'),
+    why: fact(BURNED),
   },
   {
     key: 'wood',

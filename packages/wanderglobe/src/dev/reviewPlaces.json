@@ -2714,6 +2714,38 @@
       },
       "settled": "given",
       "view": "old-road-grass"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.8b",
+      "date": "2026-12-30",
+      "name": "a burned ruin: Enden",
+      "look": "A town that burned down, on sand: gray masonry, black with soot on the upper walls, moss on the tops. Walls are darker toward their foot. Walk up to one.",
+      "eye": {
+        "lat": 29.088799,
+        "lon": 131.757251,
+        "height": 7,
+        "heading": 0.0,
+        "pitch": -3.4
+      },
+      "settled": "given",
+      "view": "ruin-enden"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-3.8b",
+      "date": "2026-12-30",
+      "name": "a mossy ruin: Debrock",
+      "look": "A ruin in damp land: moss in ragged patches from the ground up the walls and on the fallen stones, clean masonry above.",
+      "eye": {
+        "lat": -56.493497,
+        "lon": 150.832825,
+        "height": 1.8,
+        "heading": 145.0,
+        "pitch": -3.4
+      },
+      "settled": "given",
+      "view": "ruin-debrock"
     }
   ]
 }

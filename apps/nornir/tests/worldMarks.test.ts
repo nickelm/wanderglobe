@@ -13,6 +13,7 @@ const mark: Mark = {
   place: 'height',
   edit: { call: 'addMound', radius: 12, height: 3 } as unknown as Mark['edit'],
   roads: [],
+  look: { color: '#928E89', moss: 0.5, soot: 0 },
 };
 const road: OldRoad = {
   id: 9,

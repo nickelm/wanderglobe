@@ -7,7 +7,7 @@
  * so that its ground is there before anybody stands on it. What is laid stays laid until another
  * world is opened; the same place gives the same site whatever came before it.
  */
-import { Group } from 'three/webgpu';
+import { BufferAttribute, Group } from 'three/webgpu';
 import type { Mesh, MeshBasicNodeMaterial } from 'three/webgpu';
 import { placeCameraRelative } from '../../common/cameraRelative';
 import { dropMesh } from '../../common/dropMesh';
@@ -19,9 +19,10 @@ import type { StructureItem } from '../../../world/obstacles';
 import { siteGround, siteTiles } from '../../../world/sites/site';
 import type { LaidSite, Site, SiteTown } from '../../../world/sites/site';
 import { placeStone, stoneSolids } from '../../../world/sites/stones';
-import { mergeParts } from '../infra/bridgeKit';
+import { kitModel, mergeParts } from '../infra/bridgeKit';
 import { kitMesh, kitStoneMaterial } from '../infra/bridgeLayer';
 import type { PlanetLighting } from '../lighting/planetLighting';
+import { ageStones, agedStone } from './siteLook';
 import { finestGround } from '../terrain/finestGround';
 import type { TerrainRenderer } from '../terrain/terrainRenderer';
 
@@ -80,7 +81,7 @@ export class SiteLayer {
     private readonly terrain: TerrainRenderer,
     lighting: PlanetLighting,
   ) {
-    this.material = kitStoneMaterial(lighting, { bounce: true });
+    this.material = kitStoneMaterial(lighting, { bounce: true, aged: agedStone });
   }
 
   /** The settlements of the world shown, which every site keeps clear of (`showWorld`). */
@@ -290,7 +291,17 @@ export class SiteLayer {
     this.drop(h);
     h.origin = new Vec3d(...dir).scale(R + ground(new Vec3d(...stones[0]!.dir)));
     const parts = stones.map((s) => placeStone(s, ground(new Vec3d(...s.dir)), R));
-    h.mesh = kitMesh(mergeParts(parts, h.origin), this.material);
+    const merged = mergeParts(parts, h.origin);
+    const age = ageStones(
+      merged,
+      h.laid!.look,
+      parts.map(({ model }, i) => ({
+        corners: 3 * kitModel(model).triangles,
+        ground: R + ground(new Vec3d(...stones[i]!.dir)),
+      })),
+    );
+    h.mesh = kitMesh(merged, this.material);
+    h.mesh.geometry.setAttribute('age', new BufferAttribute(age, 3));
     h.version = version;
     this.group.add(h.mesh);
   }

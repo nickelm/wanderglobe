@@ -177,6 +177,7 @@
   type SettleLand
   type Site
   type SiteGround
+  type SiteLook
   type SiteStone
   type SiteTown
   type StageTiming

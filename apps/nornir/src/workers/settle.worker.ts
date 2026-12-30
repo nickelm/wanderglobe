@@ -31,7 +31,7 @@ const settle = (land: PhysicalWorld): WorldGiven => {
     onProgress: (fraction, year) => post({ kind: 'progress', fraction, year }),
   });
   const given = worldGiven(record, snapshot);
-  const marks = marksOf(record);
+  const marks = marksOf(record, snapshot);
   post({ kind: 'given', given, marks, roads: oldRoadsOf(record, marks) });
   return given;
 };

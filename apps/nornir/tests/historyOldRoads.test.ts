@@ -26,7 +26,7 @@ describe('the old roads of a history', () => {
     );
     radius = snapshot.source.radius;
     record = simulateHistory(snapshot);
-    marks = marksOf(record);
+    marks = marksOf(record, snapshot);
     roads = oldRoadsOf(record, marks);
   }, 60_000);
 

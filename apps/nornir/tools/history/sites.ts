@@ -17,7 +17,7 @@ const snapshot = decodeSnapshot(
   readFileSync(new URL('../../assets/history/snapshot-1983.json', import.meta.url), 'utf8'),
 );
 const record = simulateHistory(snapshot);
-export const marks: Mark[] = marksOf(record);
+export const marks: Mark[] = marksOf(record, snapshot);
 export const sites = sitesOf(marks, record.seed, snapshot.source.radius);
 
 /** The stretches of its old roads (WP-3.8b), as the engine's ways. */

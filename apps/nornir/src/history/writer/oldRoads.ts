@@ -86,6 +86,8 @@ export const OLD_ROAD_TUNING = {
   kerb: 9,
   /** In a stretch that is gone a stone still stands about every so often (m). */
   lone: 70,
+  /** Moss on the stones, by the state of the road. */
+  moss: { standing: 0.1, weathered: 0.3, broken: 0.45, overgrown: 0.7, buried: 0.7 },
   /** The stones of so long a stretch are laid together (m). */
   site: 800,
 } as const;
@@ -234,16 +236,26 @@ export interface RoadSite {
   key: string;
   at: [number, number, number];
   reach: number;
-  lay(
-    ground: Required<Ground>,
-  ): Generator<
+  lay(ground: Required<Ground>): Generator<
     void,
-    { dir: [number, number, number]; radius: number; operators: []; stones: Stone[] } | string
+    | {
+        dir: [number, number, number];
+        radius: number;
+        operators: [];
+        stones: Stone[];
+        look: { moss: number };
+      }
+    | string
   >;
 }
 
 /** The stones of a piece as sites, each a stretch of the road: none stands in water or in a town. */
-export function roadSites(key: string, stones: readonly Stone[], radius: number): RoadSite[] {
+export function roadSites(
+  key: string,
+  stones: readonly Stone[],
+  radius: number,
+  moss = 0,
+): RoadSite[] {
   const lots = new Map<string, Stone[]>();
   // In the order of the way: a lot ends once it is `site` m from its first.
   let lot: Stone[] = [];
@@ -275,7 +287,7 @@ export function roadSites(key: string, stones: readonly Stone[], radius: number)
           yield;
         }
         if (left.length === 0) return 'water, a town or a road of today has all of its ground';
-        return { dir: at, radius: reach, operators: [], stones: left };
+        return { dir: at, radius: reach, operators: [], stones: left, look: { moss } };
       },
     };
   });
@@ -313,7 +325,15 @@ export function roadHost(
     dress: ({ way, piece }, points) => {
       const road = roads[way];
       const { line, stones } = roadLeft(seed, road, piece, points, radius);
-      return { line, sites: roadSites(`road-${road.id}-${road.part}-${piece}`, stones, radius) };
+      return {
+        line,
+        sites: roadSites(
+          `road-${road.id}-${road.part}-${piece}`,
+          stones,
+          radius,
+          OLD_ROAD_TUNING.moss[road.state],
+        ),
+      };
     },
   };
 }
