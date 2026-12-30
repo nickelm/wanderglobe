@@ -50,7 +50,7 @@ function disc({ x, y, R, thick, rt, seed, roots, inner, forks, strands, stones }
       thickness: thick,
       sides: 36,
       rings: 5,
-      ragged: 0.2,
+      ragged: 0.15,
       waves: 0.38,
       seed,
     },
@@ -243,8 +243,8 @@ function write(id, name, parts) {
   const groups = {
     bark: 'patch',
     wood: '#93764F',
-    root: '#5F4A38',
-    earth: '#46372C',
+    root: '#5C4C3B',
+    earth: '#40372E',
     stone: '#6C685F',
     cap: 'cap-tan',
   };
@@ -261,10 +261,10 @@ function write(id, name, parts) {
 
 {
   const stem = [
-    [-9.3, 1.3, 0, 1.12],
-    [-8.5, 1.18, 0, 0.86],
-    [-7.4, 1.02, 0.02, 0.71],
-    [-5, 0.72, 0.08, 0.66],
+    [-9.3, 1.24, 0, 1.12],
+    [-8.75, 1.14, 0, 0.8],
+    [-7.8, 0.98, 0.02, 0.68],
+    [-5, 0.68, 0.08, 0.65],
     [-2, 0.56, 0.05, 0.63],
     [1.5, 0.52, -0.05, 0.59],
     [5, 0.48, 0, 0.53],
@@ -281,7 +281,7 @@ function write(id, name, parts) {
       x: -9.3,
       y: 1.3,
       R: 2.05,
-      thick: 0.62,
+      thick: 0.54,
       rt: 0.8,
       seed: 71,
       roots: 14,
@@ -318,10 +318,10 @@ function write(id, name, parts) {
 }
 {
   const stem = [
-    [-7.3, 1.62, 0, 1.55],
-    [-6.4, 1.5, 0, 1.2],
-    [-5.1, 1.24, 0.04, 0.99],
-    [-3, 0.92, 0.1, 0.92],
+    [-7.3, 1.56, 0, 1.55],
+    [-6.65, 1.44, 0, 1.12],
+    [-5.6, 1.2, 0.04, 0.95],
+    [-3, 0.9, 0.1, 0.91],
     [-0.5, 0.82, 0.05, 0.87],
     [1.6, 0.8, 0, 0.83],
     [2.1, 0.82, 0, 0.62],
@@ -343,7 +343,7 @@ function write(id, name, parts) {
       x: -7.3,
       y: 1.62,
       R: 2.6,
-      thick: 0.8,
+      thick: 0.68,
       rt: 1.1,
       seed: 83,
       roots: 14,
