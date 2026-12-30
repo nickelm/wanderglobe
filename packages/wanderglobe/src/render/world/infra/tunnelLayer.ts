@@ -176,7 +176,8 @@ export const MAX_BOXES = INTERIOR_BOXES;
  * emitted there, WP-2.82).
  */
 export function mouthLight(L: PlanetLighting, rel: V3, vertex = false): { opening: V3; sun: V3 } {
-  const at = vertex ? L.atVertex(rel) : L.at(rel);
+  // The carried light at the mouth is not the opening's: a face inside takes it where it stands.
+  const at = { ...(vertex ? L.atVertex(rel) : L.at(rel)), carried: undefined };
   return {
     opening: L.shadeDiffuse(vec3(1) as V3, at.up, rel, at).mul(INDOOR.aperture) as V3,
     sun: at.sunlight,
@@ -235,7 +236,8 @@ export function indoorDiffuse(
           .add(m1.mul(p.y.add(p.w.mul(INDOOR.bounce))))
           .add(indoor.torches),
       );
-      lit.assign(mix(outdoor, inside, indoor.shelter));
+      const carried = L.carriedDiffuse(albedo, world, L.carriedAt(positionWorld as V3));
+      lit.assign(mix(outdoor, carried ? inside.add(carried) : inside, indoor.shelter));
     });
     return lit;
   })() as V3;
@@ -545,7 +547,9 @@ export class TunnelLayer {
         .mul(through(sunAt[0]!, mouth.x as F, 1, sight.x as F))
         .add((mouthSun[1] as V3).mul(through(sunAt[1]!, mouth.y as F, -1, sight.y as F)))
         .mul(facing);
-      const indoor = albedo.mul(fromMouths.add(sunlit));
+      const carried = L.carriedDiffuse(albedo, normal, L.carriedAt(positionWorld as V3));
+      const daylit = albedo.mul(fromMouths.add(sunlit));
+      const indoor = carried ? daylit.add(carried) : daylit;
       const daylight = select(open.greaterThanEqual(1), outdoor, mix(indoor, outdoor, open));
       const reach2 = this.torchReach.mul(this.torchReach);
       /** One torch's light at the fragment: its falloff, the face's facing and a flicker. */

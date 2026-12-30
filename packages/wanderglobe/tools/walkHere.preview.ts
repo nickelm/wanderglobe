@@ -22,12 +22,16 @@
  * and then stands still: what changes within `NEAR` m from then on, by its cause, and the parts of trees
  * and ground cover that were there and are not,
  * `KERNELS=1` lists every pipeline the device was asked for, before the opening and at each place,
+ * `BIG_FORMS=file` opens it with the big forms (`?bigForms=1`) and keeps the roads round them in that
+ * file: the first run lays them, as a first visit does, and the next opens with them stored,
+ * `STALLS=ms` profiles from the start and tells what each stop of the main thread longer than that was
+ * spent on, up to the last place's end or `STALLS_FOR` seconds after the opening (120), whichever is later,
  * `OUT` a JSON of the counts, `PROFILE=1` the main thread's time by the engine's functions.
  */
 import { IDBFactory } from 'fake-indexeddb';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { Session } from 'node:inspector/promises';
-import { deserialize } from 'node:v8';
+import { deserialize, serialize } from 'node:v8';
 import { it } from 'vitest';
 import { CubeGrid } from '../src/core/cubeGrid';
 import { latLonToDirection } from '../src/core/coords';
@@ -55,10 +59,13 @@ import { firstLinks } from '../src/world/networks/alignments';
 import type { Alignments } from '../src/world/networks/alignments';
 import { NETWORK } from '../src/world/networks/link';
 import { openWorld } from '../src/world/open/openWorld';
+import { formRoadsKey } from '../src/world/open/storedParts';
+import type { StoredRoads } from '../src/world/open/storedParts';
 import type { OpenedWorld } from '../src/world/open/openWorld';
 import { GpuWatch } from '../src/world/gpu/gpuWatch';
 import { DEFAULT_GLOBAL_RESOLUTION, DEFAULT_PLANET_PARAMS } from '../src/world/params';
 import { WorldQuery } from '../src/world/query';
+import { waterVersion } from '../src/world/water/worldRivers';
 import { WeatherGrid } from '../src/world/weather/grid';
 import { buildWorld, graphWorld } from '../src/world/worldBuild';
 import { GENERATOR_VERSION, WorldStore, worldKey } from '../src/world/worldStore';
@@ -139,6 +146,50 @@ function profiled(profile: Any): Tally {
   return out;
 }
 
+/** The main thread's stops, by a timer that comes late, and what the profile has in each. */
+async function stalls(least: number): Promise<() => Promise<void>> {
+  const session = new Session();
+  session.connect();
+  await session.post('Profiler.enable');
+  await session.post('Profiler.setSamplingInterval', { interval: 5000 });
+  await session.post('Profiler.start');
+  // The profile's clock is the process's monotonic one (us).
+  const now = () => Number(process.hrtime.bigint() / 1000n);
+  const begun = now();
+  const found: [number, number][] = [];
+  let last = begun;
+  const beat = setInterval(() => {
+    const at = now();
+    if ((at - last) / 1000 - 50 > least) found.push([last, at]);
+    last = at;
+  }, 50);
+  return async () => {
+    clearInterval(beat);
+    const { profile } = (await session.post('Profiler.stop')) as Any;
+    session.disconnect();
+    const ends: number[] = [];
+    let at = profile.startTime;
+    for (const d of profile.timeDeltas) ends.push((at += d));
+    console.log(`stops of the main thread over ${least} ms: ${found.length}`);
+    for (const [from, to] of found) {
+      const inside = ends.flatMap((e, i) => (e > from && e <= to ? [i] : []));
+      const top = Object.entries(
+        profiled({
+          nodes: profile.nodes,
+          samples: inside.map((i) => profile.samples[i]),
+          timeDeltas: inside.map((i) => profile.timeDeltas[i]),
+        }),
+      )
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 14);
+      console.log(
+        `  at ${secs((from - begun) / 1000)}: ${((to - from) / 1000).toFixed(0)} ms: ` +
+          top.map(([k, ms]) => `${k} ${ms.toFixed(0)}`).join(', '),
+      );
+    }
+  };
+}
+
 /** The world's cache as a visit leaves it that has its roads and none of its paths. */
 async function cached(gpu: NonNullable<Awaited<ReturnType<typeof testGpu>>>, store: WorldStore) {
   const params = { ...DEFAULT_PLANET_PARAMS, seed: SEED };
@@ -202,7 +253,15 @@ it('walks here', async () => {
   let clock = 0;
   let cover: string | null = null;
   const worldgen = new WorldgenClient();
-  const switches = { alignWorkers: env.WORKERS ? Number(env.WORKERS) : null };
+  const roadsFile = env.BIG_FORMS;
+  const switches = {
+    alignWorkers: env.WORKERS ? Number(env.WORKERS) : null,
+    bigForms: roadsFile !== undefined,
+  };
+  if (roadsFile && existsSync(roadsFile))
+    await store.saveRoads(deserialize(readFileSync(roadsFile)) as StoredRoads);
+  const began = performance.now();
+  const stalled = env.STALLS ? await stalls(Number(env.STALLS)) : null;
   const opening = openWorld({
     params,
     resolution: COARSE_RESOLUTION,
@@ -212,6 +271,7 @@ it('walks here', async () => {
     worldgen,
     switches,
     latePaths: true,
+    onChecks: (r) => r && console.log(`${r.title}\n${r.text}`),
     show: (w, part) => {
       view.climate.setWorld(w.tectonic);
       // The settlements' planner is a worker, as in a page.
@@ -230,10 +290,27 @@ it('walks here', async () => {
     },
   });
   const { radius, reliefScale } = params;
-  view.terrain.warm(gpu, { n: DEFAULT_GLOBAL_RESOLUTION, radius, reliefScale, forms: false });
+  view.terrain.warm(gpu, {
+    n: DEFAULT_GLOBAL_RESOLUTION,
+    radius,
+    reliefScale,
+    forms: switches.bigForms,
+  });
   const world = (await opening) as OpenedWorld;
+  if (roadsFile && !existsSync(roadsFile)) {
+    const key = worldKey(params, COARSE_RESOLUTION, DEFAULT_GLOBAL_RESOLUTION);
+    let roads: StoredRoads | null = null;
+    for (let i = 0; i < 120 && !roads; i++) {
+      roads = await store.loadRoads(formRoadsKey(key, waterVersion(undefined)));
+      if (!roads) await new Promise((r) => setTimeout(r, 500));
+    }
+    console.log(roads ? 'the roads round the forms are stored' : 'NO roads stored round the forms');
+    if (roads) writeFileSync(roadsFile, serialize(roads));
+  }
   pipelines('before the opening');
   watch.opened();
+  const openedAt = performance.now();
+  if (stalled) console.log(`opened ${secs(openedAt - began)} after the start`);
   console.log(`opened; ${world.paths!.count - world.paths!.done} paths and tracks to lay`);
 
   // ---- Who asks for what
@@ -349,9 +426,11 @@ it('walks here', async () => {
   view.cameraMode = FLY ? 'observer' : 'chase';
   const t0 = performance.now();
   if (env.CHECKS !== '0')
-    void worldPlaces(world, () => view.quiet()).onTiles().then((r) =>
-      console.log(`${r.line}, done ${secs(performance.now() - t0)} after the opening`),
-    );
+    void worldPlaces(world, () => view.quiet())
+      .onTiles()
+      .then((r) =>
+        console.log(`${r.line}, done ${secs(performance.now() - t0)} after the opening`),
+      );
   const reports: Any[] = [];
   const field = view.obstacles as unknown as Any;
   /** The sources the obstacles round `d` wait for. */
@@ -581,6 +660,14 @@ it('walks here', async () => {
     );
     pipelines(`at ${place.name}`);
     if (env.OUT) writeFileSync(env.OUT, JSON.stringify(reports, null, 1));
+  }
+  if (stalled) {
+    while (performance.now() - openedAt < 1000 * Number(env.STALLS_FOR ?? 120)) {
+      view.render(FRAME_MS / 1000);
+      await gpu.finish();
+      await new Promise((r) => setTimeout(r, FRAME_MS));
+    }
+    await stalled();
   }
   world.paths!.dispose();
   world.trails?.dispose();
