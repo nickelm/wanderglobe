@@ -1784,6 +1784,8 @@ export class TerrainRenderer {
         grass: float(0).toVar(),
         street: vec4(NO_STREET, 0, 0, 0).toVar(),
         away: vec3(0).toVar(),
+        bare: vec3(0).toVar(),
+        own: float(0).toVar(),
       };
       // An earthen settlement's dust goes as far as its plan, past the built-up disc.
       const townCover = planned ? max(builtCover, planned.dusty.mul(dry)) : builtCover;
@@ -2049,7 +2051,9 @@ export class TerrainRenderer {
       const setts = vec3(0.292, 0.258, 0.202);
       const gravel = mix(soil, vec3(0.456, 0.402, 0.305), 0.5);
       // On an earthen settlement's ground the road wears that dust, and fades out of it.
-      const dirt = planned ? mix(soil, urban.xyz, planned.dusty.mul(town.dirt).mul(0.8)) : soil;
+      const dirt = planned
+        ? mix(mix(soil, urban.xyz, planned.dusty.mul(town.dirt).mul(0.8)), town.bare, town.own)
+        : soil;
       // Its roads are earth to their very edge, where the profile is wider than the record's code.
       const surfaceCode = planned ? max(paved.w, planned.dusty.mul(2)) : paved.w;
       const roadSurface = mix(

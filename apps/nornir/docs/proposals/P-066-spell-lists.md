@@ -26,11 +26,11 @@ An appendix to [P-066](P-066-seven-class-sheets.md), part E, begun 2026-12-27 fo
 | --------------------- | ---- | ---------------------------------------- | ----------------------------------- | ------------------------------------- | ------------------------------ |
 | Darkness (Strikes)    | Line | Strike, 2.8 s, cold                      | 1, 3, 6, 10, 13, 17, 23, 30, 37, 47 | 5 to 219 damage                       | _Heavy strike_                 |
 |                       | Line | Strike that opens a foe to cold, 3 s     | 4, 8, 12, 16, 22, 29, 38, 48        | 16 to 175 damage, 10% less resistance | Until there are resistances    |
-|                       | Line | The same over an area                    | 9, 14, 19, 25, 32, 40, 50           | 28 to 140 damage                      | Part H                         |
+|                       | Line | The same over an area                    | 9, 14, 19, 25, 32, 40, 50           | 28 to 140 damage                      | _Heavy burst_                  |
 |                       | Line | A friend's weapon strikes harder         | 5, 11, 18, 24, 31, 39, 49           | 1.8 to 11.1 a second, 10 min          | _Keen edge_                    |
 |                       | Line | The same for the group                   | 33, 41                              | 7.9 and 10 a second                   | _Keen edge_                    |
 | Suppression (Binding) | Line | Strike that slows by 35%, 2.8 s          | 1, 5, 9, 13, 17, 23, 33, 41, 50     | 5 to 179 damage, 30 s                 | _Slowing strike_               |
-|                       | Line | The same over an area                    | 7, 14, 20, 27, 36, 46               | 22 to 130 damage                      | Part H                         |
+|                       | Line | The same over an area                    | 7, 14, 20, 27, 36, 46               | 22 to 130 damage                      | _Slowing burst_                |
 |                       | Line | Wards that turn a blow                   | 2, 10, 16; 26, 34, 44               | Self, friend, group; every 10 to 6 s  | _Ward_                         |
 |                       | Line | Dulls a foe's sight                      | 11, 19, 25, 32, 40                  | 25 to 65% shorter reach, 2 min        | Part G                         |
 |                       | Line | Confusion                                | 8, 12, 18, 24, 28, 35, 45           | 70% to another target, later allies   | Part G                         |
@@ -38,7 +38,7 @@ An appendix to [P-066](P-066-seven-class-sheets.md), part E, begun 2026-12-27 fo
 |                       | Base | Strike, 2.6 s, energy                    | 6, 8, 11, 14, 18, 23, 30, 38, 48    | 25 to 176 damage                      | Until there are resistances    |
 |                       | Base | The group travels faster                 | 5, 15, 25, 35, 45                   | 126 to 156%                           | _Travel chant_                 |
 |                       | Line | Bolt, the same reach and wait            | 1, 3, 6, 10, 13, 17, 23, 30, 37, 47 | 7 to 317 damage                       | _Great bolt_                   |
-|                       | Line | A burst at the target                    | 2, 5, 7, 12, 18, 24, 32, 44         | 8 to 158 damage                       | Part H                         |
+|                       | Line | A burst at the target                    | 2, 5, 7, 12, 18, 24, 32, 44         | 8 to 158 damage                       | _Shard burst_                  |
 |                       | Line | A burst on a place on the ground         | 19, 26, 35, 43                      | 73 to 155 damage                      | Part H                         |
 |                       | Line | Less resistance to cold, matter, heat    | 22 to 48                            | 15, 30, 50%                           | Until there are resistances    |
 
@@ -47,13 +47,13 @@ An appendix to [P-066](P-066-seven-class-sheets.md), part E, begun 2026-12-27 fo
 | School (ours)         | List | Spell                                                 | From                                | At its first and last                     | Ours, or the part it waits for |
 | --------------------- | ---- | ----------------------------------------------------- | ----------------------------------- | ----------------------------------------- | ------------------------------ |
 | Darkness (Strikes)    | Line | Draining strike, 2.5 s, cold                          | 1, 3, 6, 10, 13, 17, 23, 30, 37, 47 | 4 to 183 damage, 70 to 90% back as health | _Draining strike_              |
-|                       | Line | Sleep for a crowd at a distance                       | 21, 31, 40, 50                      | 18 to 33 s                                | Part G                         |
-|                       | Line | Sleep round itself, at once                           | 2, 4, 7, 9, 14, 18, 24, 32, 42      | 9 to 29 s                                 | Part G                         |
+|                       | Line | Sleep for a crowd at a distance                       | 21, 31, 40, 50                      | 18 to 33 s                                | _Crowd sleep_                  |
+|                       | Line | Sleep round itself, at once                           | 2, 4, 7, 9, 14, 18, 24, 32, 42      | 9 to 29 s                                 | _Sleep ring_                   |
 |                       | Line | Less dexterity and quickness over an area             | 5, 9, 15, 20, 28, 36, 46            | 21 to 69 points                           | Part H                         |
 |                       | Line | Less resistance to body, spirit, energy               | 22 to 49                            | 15, 30, 50%                               | Until there are resistances    |
 |                       | Line | Charms a monster                                      | From 12, three ranks                | Up to its own level, at most 26, 40, 50   | Open                           |
 | Suppression (Binding) | Line | A slower swing for a foe, at once                     | 7, 9, 12, 16, 23, 30, 38, 48        | 14 to 38%, 42 to 114 s                    | _Curse of sloth_               |
-|                       | Line | A burst round itself, 2.5 s                           | 8, 14, 20, 26, 34, 41, 49           | 59 to 331 damage                          | Part H                         |
+|                       | Line | A burst round itself, 2.5 s                           | 8, 14, 20, 26, 34, 41, 49           | 59 to 331 damage                          | _Ring burst_                   |
 |                       | Line | Sleep for one foe, 3 s                                | 1, 4, 10, 15, 24, 31, 40, 50        | 16 to 80 s                                | _Sleep_                        |
 |                       | Line | Less strength and constitution over an area           | Seven ranks to 43                   | 16 to 66 points                           | Part H                         |
 |                       | Line | Gives a friend its own health                         | 11, 17, 21, 27, 32, 37, 46          | 50 to 193 points                          | _Give health_                  |

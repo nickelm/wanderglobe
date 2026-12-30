@@ -12,7 +12,7 @@
  *   mana lasts.
  * - **The travel chant** makes its singer and the friends near faster until they fight.
  *
- * And the bågskytt's burst of running (WP-2.214), which is laid as they are and costs it nothing.
+ * And the Hunter's burst of running (WP-2.214), which is laid as they are and costs it nothing.
  */
 import type { Build } from './build';
 import { ranksAt } from './guard';
@@ -199,7 +199,7 @@ export function charmsAt(of: Build, mana: number): Charm[] {
     const { name, line, from, of: make } = CHARMS[id];
     const first = from[of.class];
     if (first === undefined) return [];
-    // The besvärjare's ward is its _Companion_'s base one, which comes with the level and stays its own.
+    // The Spiritmaster's ward is its _Companion_'s base one, which comes with the level and stays its own.
     const byLine = line && !(id === 'ward' && of.class === 'summoner');
     if (byLine && level < LEVELS.classAt) return [];
     const reached = byLine ? (all[line] ?? 0) : level;

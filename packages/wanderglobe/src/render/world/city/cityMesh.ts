@@ -201,6 +201,8 @@ export class GeometryWriter {
    * shrines and halls stand as their houses' boxes, without the landmark kit's spires. Null elsewhere.
    */
   earth: readonly [number, number, number] | null = null;
+  /** Whether what lies in the shade takes the ground's light, as an earthen or a wet land's does. */
+  filled = false;
   /**
    * Whether the settlement is a grown one, whose shrines and halls stand as their houses' boxes:
    * the landmark kit's towers and spires are not on the houses one meets near by (WP-2.225).

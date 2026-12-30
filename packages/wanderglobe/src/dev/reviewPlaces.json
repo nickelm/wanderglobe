@@ -3,6 +3,138 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-2.229",
+      "date": "2026-12-29",
+      "name": "a village by a river, Kappi Mauvuvurtu",
+      "look": "The switch ?earthen is needed. Pale thatch over brown walls, houses loose along a lane by the water, steps with a rail, boats drawn up. Look at the ground: trodden damp earth, grass up to its edge, no line where the village ends.",
+      "eye": {
+        "lat": 5.791581,
+        "lon": 75.579838,
+        "height": 1.7,
+        "heading": 21.51,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 9
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.229",
+      "date": "2026-12-29",
+      "name": "the same village from across the river",
+      "look": "The switch ?earthen is needed. About 300 m from the village's middle: do the roofs read apart from the walls, and is no house a box?",
+      "eye": {
+        "lat": 5.820775,
+        "lon": 75.592819,
+        "height": 6,
+        "heading": 180.0,
+        "pitch": -1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 9
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.229",
+      "date": "2026-12-29",
+      "name": "the market of a town, Thol Tho",
+      "look": "The switch ?earthen is needed. The largest town of these regions, 8,900 people: mat-roofed stalls, the guild hall with the only red, the open meeting hall. Nothing is paved.",
+      "eye": {
+        "lat": -0.299493,
+        "lon": 127.592093,
+        "height": 1.7,
+        "heading": 222.34,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 17,
+        "hour": 9
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.229",
+      "date": "2026-12-29",
+      "name": "a hamlet in the rainforest, Thihoth Calag",
+      "look": "The switch ?earthen is needed. The way into a clearing. One soft ground from the lane to the forest's edge.",
+      "eye": {
+        "lat": 22.268988,
+        "lon": 136.757813,
+        "height": 1.7,
+        "heading": 303.44,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 9
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.229",
+      "date": "2026-12-29",
+      "name": "a hamlet on a hillside, Thalsath Chilvi",
+      "look": "The switch ?earthen is needed. Posts of different length take the slope, with no pad cut under a house; steps where the lane is steep. Climb a ladder to a veranda.",
+      "eye": {
+        "lat": 4.958371,
+        "lon": 130.688271,
+        "height": 1.7,
+        "heading": 56.68,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 9
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.229",
+      "date": "2026-12-29",
+      "name": "a village on the border with the north, Balvitha",
+      "look": "The switch ?earthen is needed. Northern houses with their stone feet and chimneys among houses on posts, whole houses of each, on the village's own ground.",
+      "eye": {
+        "lat": -23.666149,
+        "lon": 114.257659,
+        "height": 1.7,
+        "heading": 2.78,
+        "pitch": 2.29
+      },
+      "clock": {
+        "day": 17,
+        "hour": 9
+      },
+      "settled": "given"
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.229",
+      "date": "2026-12-29",
+      "name": "the market of a town, Ziqzuy",
+      "look": "The switch ?earthen is needed. The largest of these towns on seed 3, 4,800 people. Walk out by a gate of the palisade.",
+      "eye": {
+        "lat": 3.114102,
+        "lon": -79.800089,
+        "height": 1.7,
+        "heading": 269.51,
+        "pitch": 1.15
+      },
+      "clock": {
+        "day": 200,
+        "hour": 9
+      }
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.162",
       "date": "2026-12-29",
       "name": "higher waves: the swell on the open sea",
@@ -2144,51 +2276,51 @@
     },
     {
       "seed": "1983",
-      "package": "WP-3.10",
+      "package": "WP-3.11",
       "date": "2026-12-29",
-      "name": "the Norse starting village of Snatael",
-      "look": "One of three places where a Norse character could begin: 499 people, turf roofs, a track between the fields. Walk in, and open the history viewer to see its realm.",
+      "name": "the Norse starting village of Deshe Brebarv",
+      "look": "The best of three places where a Norse character could begin: 221 people, most of them trolls, in a clearing of wide woods. The view is from 30 m over its edge.",
       "eye": {
-        "lat": 41.262682,
-        "lon": -162.773611,
-        "height": 2,
-        "heading": 179.76,
-        "pitch": -0.57
+        "lat": 44.53241,
+        "lon": 103.880571,
+        "height": 30,
+        "heading": 189.54,
+        "pitch": -11.46
       },
       "settled": "given",
-      "view": "snatael"
+      "view": "deshe-brebarv"
     },
     {
       "seed": "1983",
-      "package": "WP-3.10",
+      "package": "WP-3.11",
       "date": "2026-12-29",
-      "name": "the English starting village of Othlay",
-      "look": "One of three places where an English character could begin: 146 people. It lies in the southern half of the world, so its woods are in autumn colors when Snatael's are green.",
+      "name": "the English starting village of Bovwodan",
+      "look": "The best of three places where an English character could begin: 172 people on a heather moor, with snow on the mountains behind it.",
       "eye": {
-        "lat": -45.426975,
-        "lon": 124.576428,
-        "height": 2,
-        "heading": 192.61,
-        "pitch": -0.57
+        "lat": -44.562385,
+        "lon": -175.470815,
+        "height": 30,
+        "heading": 80,
+        "pitch": -11.46
       },
       "settled": "given",
-      "view": "othlay"
+      "view": "bovwodan"
     },
     {
       "seed": "1983",
-      "package": "WP-3.10",
+      "package": "WP-3.11",
       "date": "2026-12-29",
-      "name": "the Celtic starting village of Puradach",
-      "look": "One of three places where a Celtic character could begin: 931 people. The road runs through a wood and the houses begin behind it; follow it in.",
+      "name": "the Celtic starting village of Dinog Lynag",
+      "look": "The best of three places where a Celtic character could begin: 285 people on a gentle slope between woods.",
       "eye": {
-        "lat": 29.817449,
-        "lon": -57.988179,
-        "height": 2,
-        "heading": 340.96,
-        "pitch": -0.57
+        "lat": 29.499817,
+        "lon": -56.577636,
+        "height": 30,
+        "heading": 224.36,
+        "pitch": -11.46
       },
       "settled": "given",
-      "view": "puradach"
+      "view": "dinog-lynag"
     }
   ]
 }

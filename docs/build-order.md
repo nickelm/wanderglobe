@@ -4449,8 +4449,33 @@ _P-072, the second of its order of work, without the areas, which are WP-2.223; 
 - **Nobody wakes a foe unawares** (D-1387): whoever put its target to sleep swings at it no more until it asks to, and a group leaves its leader's target alone while that sleeps.
 - **On the screen**: F, G, B and N, `=` to break free; the seconds left over the head of whoever is held; _immune_ on the button where a spell would not take.
 - **Files.** `src/game/classes/holds.ts`, `src/game/combat/holds.ts`, `combat.ts`, `casting.ts`, `events.ts`; `src/game/group/`; `src/app/proving/fightHud.ts`, `icons.ts`; `tests/holds.test.ts`, `tests/group.test.ts`, `tests/script.test.ts`.
-- **Look at.** `proving.html?class=helare&line=frid&friend=huskarl,runristare&foes=barsark:3`: put one to sleep with F and fight the others.
+- **Look at.** `proving.html?class=priest&line=frid&level=30&friend=huskarl,runristare&foes=barsark:3`: put one to sleep with F and fight the others.
 - **Left out.** Sleep for a crowd (WP-2.223); confusion, dulled sight and a foe that forgets whom it hated; the chance to resist a spell by level, which goes for every spell and not for these alone; a figure's own pose for sleep, which has the stun's; a blow that ends a slow (D-1386).
+
+### WP-2.223 Areas, and how holds wear off
+
+_P-072, the second of its order of work, its other half; P-066, part H; on the game track, after WP-2.222._
+
+- **a. How holds wear off** (Niklas, 2026-12-29). **Built 2026-12-29.** Damage of any kind ends a slow, a style's too (D-1386). On a monster a second sleep, root or stun lasts half as long, a third a quarter, and a fourth does not take until a minute has passed; each kind has a count of its own, and a style's stun shares the stun spell's (D-1389). Disease, a slow of about 15% that damage does not end, comes with poisons and diseases. No group in our test fights casts _Slowing strike_, so they show nothing of what D-1386 costs the runristare.
+- **b. Areas.** **Built 2026-12-29; signed off 2026-12-29.** A spell with an area comes to every foe within 5 to 7 m of its target, or of its caster. As in the original, the damage falls to nothing toward the edge, and a person at the edge is held half as long; a monster is held in full.
+  - _Shard burst_, _Heavy burst_ (every 20 s) and _Slowing burst_, one for each line of the runristare; _Ring burst_, the besvärjare's round itself (_Binding_).
+  - _Crowd sleep_ (helare by _Frid_, besvärjare by _Strikes_ from rank 21), _Sleep ring_ round the besvärjare, _Crowd stun_ (helare by _Frid_). Keys J, K and U. Each counts with the spell for one of the same kind.
+  - The bursts lie within 5% of the original's versions, and the holds within 10%.
+- **c. Scripts** may ask whether _3 foes are near my target_ or _near me_, and say _burst_, _burst around me_, _sleep the crowd_ and _stun the crowd_. A member lets no burst go where somebody sleeps, and _the crowd_ is two or more that nobody fights.
+- **The first plan** sleeps the crowd. In 64 fights against seven to ten bärsärkar at level 30 it wins 55 in place of 27. A burst at three foes made it slightly worse, so it has none.
+- **Files.** `src/game/classes/spells.ts`, `holds.ts`; `src/game/combat/combat.ts`, `holds.ts`; `src/game/group/`; `tests/areas.test.ts`, `tests/holds.test.ts`, `tests/group.test.ts`.
+- **Look at.** `proving.html?class=priest&line=frid&level=30&friend=huskarl,runristare&foes=barsark:6`: J puts the crowd to sleep.
+- **Found on the way.** The proving ground held every number in its address to a kind's own largest group, two for bärsärkar, so the links of WP-2.219 to WP-2.222 gave smaller fights than they said. A number now gives that many, up to ten.
+- **Left out.** The burst and the volley on a place on the ground, which need a way to point at the ground; curses over an area; confusion, dulled sight and forgetting; the instant holds every ten minutes of the helare's; a circle that shows an area before it is cast; a member that walks into the crowd for a burst round itself.
+
+### WP-2.224 The original's class names, and an arena
+
+**Built 2026-12-29; signed off 2026-12-29.** Niklas's words of that day: the original's names, and "a large field? Arena-like area with a few hills and bounded in size."
+
+- **Names.** The classes, their bases and their lines as D-1390 has them. Links and scripts with the old names still work, and `?class=` and `?line=` take names as well as ids.
+- **The arena.** `proving.html` opens on a round field 240 m across with a wall and four hills of 3 to 7 m, the training dummies behind the player and the foes' spots 20 to 76 m from the middle. The obstacle course is at `?ground=course`; a button in the panel changes between the two. A save from the other ground puts the player at the start.
+- **Files.** `src/game/proving/arena.ts`, `src/game/classes/sheets.ts`, `lines.ts`, `src/game/foes/members.ts`, `src/game/group/script.ts`, `src/app/proving/`; `tests/arena.test.ts`.
+- **Look at.** `proving.html?class=healer&line=pacification&level=30&friend=warrior,runemaster&foes=barsark:6`.
 
 ### WP-2.190 Grown settlements
 
@@ -4587,6 +4612,7 @@ World track (the same test: smoke dissolves into dots, snow lies indoors, the he
 - **Smoke** (`effects/chimneySmoke.ts`): a soft thread from every inhabited house within 650 m, in one draw; each hearth is fed, burns and rests in its own time.
 - **Rooms.** No snow or rain lies or falls in a room or an open niche. The hearth burns day and night (`effects/hearthFire.ts`), the room is darker by day so that the fire reads, and the windows show the world outside behind thin leading (D-1392). Figures take the room's light. The bloom is weaker while the eye is indoors.
 - **The stair** of the guild hall and the inn is boarded up under its high end, with a low door, inside the solids that were there.
+- **Dark at night** (2026-12-29, after Niklas's test on the G14: "it should be the light sources making the light inside"). By night a room is lit by its flames alone, in pools with dark between them; by day it is as it was. Signed off 2026-12-29 (Niklas: "Guild hall now looks great").
 - **Left.** No frame time on a GPU. Pale smoke hardly shows against snow at noon. Water in low sun still glares a little through a window. Glass in a door leaf is opaque. Only the nearest room has its fire and light.
 
 ### WP-2.212 Raised timber: the houses
@@ -4608,9 +4634,37 @@ World track, after WP-2.211 (P-069, D-1397). The kit for the wet tropics: houses
 
 World track, after WP-2.212 (P-069). Layouts, ground, fields' edges and trees for the wet tropics, and the pack named in `REGION_KITS`, so that its regions take it behind the earthen switch. _Done when_ a hamlet, a village, a town and a city of it stand on seeds 3 and 1983, every door can be reached, and the other packs' plans are unchanged.
 
+**Signed off** 2026-12-29 (Niklas: "I approve of the look"), behind the earthen switch (`?earthen`), still off.
+
+- **Layouts.** Houses stand loosely along a lane, a river or a shore, closer in a town, with palms and broadleaf trees behind them. The market has mat-roofed stalls, the open hall and the guild hall. A town of 1,000 people or more has a palisade with plain timber gates.
+- **Slopes.** The posts take the slope, up to 2.4 m down, before any ground is cut.
+- **Life.** Sheds where rice is pounded; by the water landing steps, boats, nets and fish racks.
+- **Ground.** One soft tone of the climate over the plots, trodden damp earth on the ways, no paving.
+- **Regions.** `REGION_KITS` names the pack; borders place whole houses in both directions with both other packs.
+- **Roofs** a shade grayer than the walls (D-1406).
+- **Checked.** 23 settlements walked: no door shut, no stair out of reach. Northern and earthen plans, houses and solids keep their fingerprints.
+- **Cost.** A village lane 44 draws and 191,000 triangles; town markets 56 to 67 draws and 463,000 to 682,000, Thol Tho's the most (D-1407: to be measured on the G14).
+- **Left.** No city of it stands on seeds 3 or 1983, whose largest is Thol Tho with 8,857 people; a test plans and walks one of 12,000. Two outbuildings are cut off from the ways (Kinhethar's barn, Ziqzuy's shed). A field hedge runs along the edge of Thol Tho (D-1409). Villages on piles keep the northern kit (D-1410).
+
 ### WP-2.230 Streets that follow the laid road
 
 World track (Niklas's test in Kesveg, 2026-12-29). A plan's main street strays up to 5 m from the laid road, and 48 of Kesveg's houses reach over the road's edge. The street takes the road's own line and width where it runs along one. _Done when_ no house stands on a laid road's paving in the towns of seeds 3 and 1983.
+
+### WP-2.234 Bridges within a settlement
+
+World track, before WP-2.230 (Niklas in Snatael, 2026-12-29: "This village has a river but just a ford. There should be bridges from the bridge kit (or specific to the village) when you have parts of a village across the river."). A street between houses on both banks crosses on a bridge in the settlement's own style; a ford stays where nothing stands beyond it. _Done when_ Snatael and the other settlements on both banks of seeds 3 and 1983 are crossed dry, and a body walks over.
+
+### WP-2.235 Flags by realm, and palms for all
+
+World track, small (D-1431; Niklas, 2026-12-29: "The palm trees should be exported to the main forest kit so we can use it elsewhere."). A color per settlement for its flags and banners, given by the game; the green palm in the forest's kit, with its far forms, planted where the climate allows. _Done when_ a blue, a green and a red town stand in pictures and palms grow along warm shores.
+
+### WP-2.236 Pile villages in raised timber
+
+World track (D-1410). A village on piles in the regions of the wet tropics takes the raised-timber houses. _Done when_ one stands on each of seeds 3 and 1983 that has such a village, and the northern ones are unchanged.
+
+### WP-2.237 Jetties for the towns on lakes
+
+World track, after WP-2.236 (Niklas, 2026-12-29: "We have jetties to use for the lake towns maybe?"). A settlement on a lake gets the harbors' quay and jetties at its size. _Done when_ the lake towns of seeds 3 and 1983 have them, on water deep enough for a boat.
 
 ## Phase 2 polish — later
 
@@ -4663,6 +4717,7 @@ Niklas approved this order on 2026-12-26, after the gap check (`docs/history/pha
 - **WP-3.5 The names finished.** Signed off 2026-12-28; report in `docs/history/names.md`, names to read aloud in `docs/history/names-samples.md`. The rest of P-053.1 to P-053.6. _Done when:_ a million names pass an independent matcher, and Niklas has read the samples.
 - **WP-3.6 The history on by default.** Signed off 2026-12-28; report in `docs/history/on-by-default.md`. Benchmark paths and review places laid out again. _Done when:_ a player walks from a village to a town of the history without an error, within today's frame time.
 - **WP-3.10 Three realms** (P-073, D-1411 to D-1414). Signed off 2026-12-29; report in `docs/history/three-realms.md`. _Done when:_ on worlds 1 to 10, and on five that nobody tuned on, three realms hold 20% to 40% of the people each, 80% of them in one connected piece, with three candidate starts and names on a Norse, a Celtic and an English base; whoever is left over is neutral. By P-073 the order after it is WP-3.8, levels 1 to 50 over the homelands (no number yet), WP-3.7, WP-3.9.
+- **WP-3.11 The races of the three realms** (P-075). Signed off 2026-12-29, with starting villages of at most 300 people (D-1457). Four or five races begin in each realm's homeland and spread through the realms; a clan takes up the speech of the realm it lives in and keeps its race. _Done when:_ on worlds 1 to 25 everything WP-3.10 asked still holds, at least half of each realm's people are of its native races, and each realm has a guest race with at least 1% of its people. 39 of 40 worlds meet all of it (`docs/history/races.md`).
 - **WP-3.7 The live record** (P-027.3). _Done when:_ a scripted fall of a fortress changes the world, survives a reload and can be claimed.
 - **WP-3.8 Traces in the ground.** Ruins, mounds and old roads as operators when a world opens (P-059, step 3). _Done when:_ every trace within 10 km of the player stands where the record says, or the chronicle says that nothing is left.
 - **WP-3.9 The field at world scale** (P-027.4). It begins with the slower pace of D-1168. _Done when:_ a simulated year passes the prototype's checks within the budgets.

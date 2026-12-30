@@ -5,6 +5,7 @@
  * The page's address is the view: `seed` (the history's), `language`, `word` (a concept), `type` and
  * `name` (a name's number). `<html data-ready="true">` says that everything is drawn.
  */
+import { raceName } from '../../history/record/kinds';
 import type { HistoryRecord } from '../../history/record/types';
 import type { ConceptId, Language, Name, NameType } from '../../naming/types';
 import { cap, count, h, svg } from '../history/dom';
@@ -133,7 +134,7 @@ function open(record: HistoryRecord, params: URLSearchParams): void {
     const laws = ownLaws(l);
     const facts: [string, Child][] = [
       ['Spoken', span(l)],
-      ['By', speakers.map((c) => `${record.names[c.name].text} (${c.people})`).join(', ')],
+      ['By', speakers.map((c) => `${record.names[c.name].text} (${raceName(c.people, c.base)})`).join(', ')],
       ['Parted from', l.parent >= 0 && `${label(record.languages[l.parent])} in ${l.born}`],
       ['Sound', x.note],
       ['Leaves out', x.exclusions],

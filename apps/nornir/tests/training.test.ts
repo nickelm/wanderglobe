@@ -63,7 +63,7 @@ describe('a class’s training with its weapons', () => {
     }
   });
 
-  it('is what points are left for the lönnmördare’s one weapon, and none for the helare', () => {
+  it('is what points are left for the Shadowblade’s one weapon, and none for the Healer', () => {
     expect(ranksAt({ class: 'assassin', level: 50 }).sword).toBe(13);
     expect(trainingWith({ class: 'assassin', level: 50 }, ['sword'])).toBeCloseTo(13 / 50);
     expect(trainingWith({ class: 'priest', level: 50 }, ['mace'])).toBe(0);

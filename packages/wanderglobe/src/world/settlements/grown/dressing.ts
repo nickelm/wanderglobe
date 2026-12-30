@@ -24,11 +24,16 @@ export const DRESS_KINDS: readonly CoverKind[] = [
   'cover-bush-dry',
   'cover-pebbles',
   'cover-boulder-small',
+  'cover-fern',
+  'cover-fern-tall',
+  'cover-bush',
+  'cover-tuft',
 ];
 const TUFT = 0;
 const BUSH = 1;
 const PEBBLES = 2;
 const STONE = 3;
+const GREEN = { fern: 4, tall: 5, bush: 6, tuft: 7 } as const;
 
 /** Numbers per plant or stone: kind, x, y, angle, scale. */
 export const PLANT_FIELDS = 5;
@@ -42,6 +47,8 @@ export const DRIFT_FIELDS = 11;
 export const DRIFT_OPEN = -1e6;
 
 export interface Dressing {
+  /** The ground is a wet land's: trodden about the houses and on the ways alone (WP-2.229). */
+  damp?: true;
   plants: Float32Array;
   drifts: Float32Array;
 }
@@ -265,4 +272,62 @@ export function dressGround(
     }
   });
   return { plants: Float32Array.from(plants), drifts: Float32Array.from(drifts) };
+}
+
+/**
+ * What grows by itself in a settlement of a wet land (WP-2.229): ferns and tufts at the posts'
+ * feet and along the fences, taller ferns and bushes behind the houses and at the edge.
+ */
+export function dressGreen(plan: GrownPlan, room: Room, r: Rng): Dressing {
+  const plants: number[] = [];
+  const put = (kind: number, x: number, y: number, scale: number, own: Rng): void => {
+    const f = footprint(x, y, 0, 0.25 * scale, 0.25 * scale);
+    if (!room.free(f, 0.1, Taken.All & ~Taken.Soft)) return;
+    plants.push(kind, x, y, own.range(0, 2 * Math.PI), scale);
+  };
+  for (const h of plan.grown.houses) {
+    const own = r.fork(h.id);
+    const [c, s] = [exact.cos(h.angle), exact.sin(h.angle)];
+    const at = (u: number, v: number): [number, number] => [
+      h.x + c * u - s * v,
+      h.y + s * u + c * v,
+    ];
+    // Along its sides and its back, where nobody treads: -v is the front.
+    for (let k = 3 + own.int(5); k > 0; k--) {
+      const t = own.range(-1, 1);
+      const out = own.range(0.3, 1.3);
+      const side = own.int(3);
+      const [x, y] =
+        side === 0
+          ? at(t * h.halfLength, h.halfWidth + out)
+          : at((side === 1 ? 1 : -1) * (h.halfLength + out), t * h.halfWidth);
+      const u = own.nextFloat();
+      put(u < 0.45 ? GREEN.fern : u < 0.75 ? GREEN.tuft : GREEN.tall, x, y, own.range(0.5, 1), own);
+    }
+    // Clumps in the ground behind it.
+    for (let k = own.int(3); k > 0; k--) {
+      const [x, y] = at(own.range(-1.4, 1.4) * h.halfLength, h.halfWidth + own.range(3, 15));
+      for (let i = 2 + own.int(3); i > 0; i--) {
+        const u = own.nextFloat();
+        put(
+          u < 0.4 ? GREEN.bush : u < 0.8 ? GREEN.tall : GREEN.fern,
+          x + own.range(-1.6, 1.6),
+          y + own.range(-1.6, 1.6),
+          own.range(0.6, 1.15),
+          own,
+        );
+      }
+    }
+  }
+  for (const p of plan.grown.props) {
+    if (p.part !== 'fence-slat') continue;
+    const own = r.fork(`${Math.round(p.x * 8)}/${Math.round(p.y * 8)}`);
+    if (own.nextFloat() > 0.4) continue;
+    const side = own.nextFloat() < 0.5 ? 0.45 : -0.45;
+    const t = own.range(-1, 1);
+    const [c, s] = [exact.cos(p.angle), exact.sin(p.angle)];
+    const kind = own.nextFloat() < 0.6 ? GREEN.fern : GREEN.tuft;
+    put(kind, p.x + c * t - s * side, p.y + s * t + c * side, own.range(0.5, 0.95), own);
+  }
+  return { damp: true, plants: Float32Array.from(plants), drifts: new Float32Array(0) };
 }

@@ -155,7 +155,14 @@ export function walkPlan(plan: GrownPlan, patch: GroundPatch, pack: StylePack): 
       enter(m);
     }
   }
+  /** Doors on a floor on posts, come to by the stair, whose foot is judged below. */
+  const over = (d: Door): boolean => {
+    const b = builds[d.house]!;
+    const q = b.stair ?? b.ladders?.[0];
+    return !!q && q.foot[1] < -1.2 && q.landing[1] > -0.5;
+  };
   const shut = g.doors.filter((d) => {
+    if (over(d)) return false;
     for (const out of [0.6, 0.9, 1.2, 1.5, 1.8, 2.2])
       for (const side of [0, 0.35, -0.35]) {
         const k = cell(d.x + d.outX * out - d.outY * side, d.y + d.outY * out + d.outX * side);
@@ -230,6 +237,9 @@ export function walkPlan(plan: GrownPlan, patch: GroundPatch, pack: StylePack): 
     next[b]!.push(a);
     const [ax, ay] = [nodes[3 * a]!, nodes[3 * a + 1]!];
     const [dx, dy] = [nodes[3 * b]! - ax, nodes[3 * b + 1]! - ay];
+    // Up a stair to a floor on posts, over what stands on the ground.
+    if (nodes[3 * a + 2]! - ground(ax, ay) > 1 || nodes[3 * b + 2]! - ground(ax + dx, ay + dy) > 1)
+      continue;
     const m = Math.ceil(Math.hypot(dx, dy) / 0.3);
     // The body's middle; its breadth is the flood's to judge.
     let hit = 0;
