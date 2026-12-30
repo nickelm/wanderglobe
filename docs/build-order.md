@@ -3875,7 +3875,7 @@ _Drawn_ counts every fragment; _run_ counts those whose shader runs, cut leaves 
 | fir       | 10.5, 4.6                          | 2.8, 1.6     | 15.0, 5.7 (6.4)                                 |
 | pine      | 6.1, 2.9                           | 2.9, 1.8     | 9.4, 3.8 (3.9)                                  |
 
-The leaf atlas takes 0.7 to 0.95 s for nine tiles, about 0.1 s a tile (1.1 s for four before), on the calling thread, and 12.6 MB of texture memory (5.6 MB before).
+The counts are from the build before the last small changes to the poplar, the broad birch and the young pine. The leaf atlas takes 0.7 to 1.0 s for nine tiles, about 0.1 s a tile (1.1 s for four before), on the calling thread, and 12.6 MB of texture memory (5.6 MB before).
 
 **Tests.** `tests/treeKit.test.ts` runs over every tree: the budgets, one body with every branch's foot in it (or within 2 cm of its bark), every spray in a mass or on the wood, near and middle outlines that overlap by at least 86% (the oak's limit was 90%; the slim young trees are the lowest), the grown shape between 0.8 and 1.15 of today's height, the four shapes apart in height, width and girth, the atlas's cover per tile and level, and the file's hash. With `TREE_KIT_PYTHON` the script gave the same bytes again.
 
@@ -3886,6 +3886,7 @@ The leaf atlas takes 0.7 to 0.95 s for nine tiles, about 0.1 s a tile (1.1 s for
 - The fir costs the most. Its boughs are cards that are two thirds empty, and one tree at 20 m runs nearly three times today's shader calls a pixel.
 - Under the fork of the stoutest trees the bole still shows large soft shapes and little bark, and a trunk's outline is a visible polygon near the eye. A few thin branches still end as visible stakes from right beneath.
 - With the eye in or right under a crown, a card seen from its edge can show as a thin dotted line.
+- One twig tip of the dead fir looks loose from five meters. The dead trees have the living bark's brown, not a weathered gray.
 - Four shapes a kind repeat in a stand; turning and scaling them hides it only in part.
 
 **Open questions.**
