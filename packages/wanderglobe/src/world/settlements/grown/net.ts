@@ -17,7 +17,7 @@ export const Land = {
   Steep: 2,
   /** Beyond the built-up outline: streets may run on, plots may not. */
   Out: 3,
-  /** A brook's bed: streets cross it, nothing stands in it. */
+  /** A brook's bed, or a laid road's paving without a street: streets cross it, nothing stands in it. */
   Brook: 4,
   Street: 5,
   Plot: 6,

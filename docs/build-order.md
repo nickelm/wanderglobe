@@ -4648,7 +4648,7 @@ World track, after WP-2.212 (P-069). Layouts, ground, fields' edges and trees fo
 
 ### WP-2.230 Streets that follow the laid road
 
-World track (Niklas's test in Kesveg, 2026-12-29). A plan's main street strays up to 5 m from the laid road, and 48 of Kesveg's houses reach over the road's edge. The street takes the road's own line and width where it runs along one. _Done when_ no house stands on a laid road's paving in the towns of seeds 3 and 1983.
+World track (Niklas's test in Kesveg, 2026-12-29). A plan's main street strays up to 5 m from the laid road, and 48 of Kesveg's houses reach over the road's edge. The street takes the road's own line and width where it runs along one. _Done when_ no house stands on a laid road's paving in the towns of seeds 3 and 1983. **Built** (2026-12-30), waiting for Niklas: the street is the laid road, and paving without a street takes no plot.
 
 ### WP-2.234 Bridges within a settlement
 

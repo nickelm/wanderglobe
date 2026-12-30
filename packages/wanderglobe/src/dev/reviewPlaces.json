@@ -3,6 +3,46 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-2.230",
+      "date": "2026-12-30",
+      "name": "the main street of Tepparv",
+      "look": "The street is the laid road itself, and no house stands on its paving. It runs straighter than the street that wound between the houses before: is it still a street you like to walk?",
+      "eye": {
+        "lat": 49.957194,
+        "lon": 177.304077,
+        "height": 1.8,
+        "heading": 175.64,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.230",
+      "date": "2026-12-30",
+      "name": "the road into Ellael",
+      "look": "A house with its porch stood in the middle of this road. Walk along it both ways: the paving is free.",
+      "eye": {
+        "lat": 54.199703,
+        "lon": -105.491018,
+        "height": 1.8,
+        "heading": 299.7,
+        "pitch": 0
+      },
+      "clock": {
+        "day": 200,
+        "hour": 10
+      },
+      "settled": "given",
+      "history": "nornir-12"
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.234",
       "date": "2026-12-29",
       "name": "Wodanreg's bridge, from its street",

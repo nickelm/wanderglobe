@@ -77,6 +77,7 @@ export class Waters {
   private readonly rivers: LineSet;
   private readonly brooks: LineSet;
   private readonly wide: number;
+  private readonly paved: { line: LineSet; half: number }[];
 
   constructor(private readonly t: Town) {
     const { rivers, brooks = [] } = t.input;
@@ -89,6 +90,7 @@ export class Waters {
       );
     this.rivers = set(rivers, 0.5);
     this.brooks = set(brooks, 1);
+    this.paved = (t.input.laid ?? []).map((r) => ({ line: new LineSet([r], 40), half: r.half }));
   }
 
   private over(s: LineSet, x: number, y: number): boolean {
@@ -101,8 +103,14 @@ export class Waters {
     return this.over(this.rivers, x, y);
   }
 
+  /** A laid road goes over a brook on its own bank, dry: no bridge stands on its paving. */
+  private bank(x: number, y: number): boolean {
+    return this.paved.some((r) => r.line.nearest(x, y, r.half).d <= r.half);
+  }
+
   at(x: number, y: number): boolean {
-    return this.t.ground.water(x, y) || this.river(x, y) || this.over(this.brooks, x, y);
+    if (this.t.ground.water(x, y) || this.river(x, y)) return true;
+    return this.over(this.brooks, x, y) && !this.bank(x, y);
   }
 
   /** The level of the river at a point, by its nearest reach, or of a lake there; null where unknown. */

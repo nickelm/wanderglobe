@@ -67,6 +67,17 @@ describe('who builds a bridge', () => {
     expect(plan.grown.streets[plan.grown.bridges![0]!.street]!.role).toBe('street');
   });
 
+  it('none where a laid road goes over a brook on its own bank', () => {
+    const brooks = [{ points: [60, -900, 60, 900], halfWidth: 1.5 }];
+    const laid = [{ points: [-900, 0, 900, 0], half: 4 }];
+    const onRoad = (more: Partial<Site['input']>): number => {
+      const s = place('brook', 1500, plain(), { arterials: straight, brooks, ...more });
+      return (grow(s).grown.bridges ?? []).filter((b) => Math.abs(b.y0 + b.y1) / 2 < 4).length;
+    };
+    expect(onRoad({})).toBeGreaterThan(0);
+    expect(onRoad({ laid })).toBe(0);
+  });
+
   it('none on dry ground or on one bank, whose streets stay as they were laid', () => {
     // The river 70 m east of the heart, and a road that keeps to the near bank.
     const near = [{ points: [-300, -900, 0, 0, -300, 900], roadClass: 0 }];

@@ -26,13 +26,15 @@ export function layWay(
     closed?: 0 | 1 | -1;
     joinTo?: { way: Way; a: number };
     endTo?: { way: Way; a: number };
+    /** Half the paving of the laid road it is (m). */
+    paved?: number;
   } = {},
 ): Way {
   const w = t.net.add({
     points,
     role,
     kind,
-    halfWidth: t.pack.layout.streets[role].halfWidth,
+    halfWidth: Math.max(t.pack.layout.streets[role].halfWidth, o.paved ?? 0),
     era: t.era,
     regular: t.regular,
     closed: o.closed,
@@ -269,23 +271,42 @@ export function heading(p: readonly number[], d = 30): number {
   return exact.atan2(o.y - p[1]!, o.x - p[0]!);
 }
 
+/** A road of the land in the town's plane, with half its paving (m) where it is laid. */
+interface Road {
+  points: number[];
+  roadClass: number;
+  paved?: number;
+}
+
+/** A road as it leaves the founding point or passes it. */
+interface Arm {
+  points: number[];
+  main: boolean;
+  passes: boolean;
+  paved?: number;
+}
+
+/** The input's roads, each on the line it is laid on where that is known (WP-2.230). */
+function landRoads(t: Town): Road[] {
+  const { arterials, laid } = t.input;
+  if (laid?.length !== arterials.length) return arterials;
+  return arterials.map((r, k) => ({ ...r, points: laid[k]!.points, paved: laid[k]!.half }));
+}
+
 /**
  * A road's parts on dry land with their bridges. The input leads roads to the settlement's middle
  * even where that lies in a river or a bay: what runs out over the water and does not cross it to
  * another bank is left out.
  */
-function dryRoads(
-  t: Town,
-  road: { points: number[]; roadClass: number },
-): { points: number[]; roadClass: number }[] {
+function dryRoads(t: Town, road: Road): Road[] {
   if (road.points.length < 4) return [];
   const p = resample(road.points, 8);
   const n = p.length / 2;
   const wet = (k: number): boolean => t.ground.shore(p[k * 2]!, p[k * 2 + 1]!) < 5;
-  const out: { points: number[]; roadClass: number }[] = [];
+  const out: Road[] = [];
   let part: number[] = [];
   const close = (): void => {
-    if (part.length >= 8) out.push({ points: part, roadClass: road.roadClass });
+    if (part.length >= 8) out.push({ ...road, points: part });
     part = [];
   };
   for (let k = 0; k < n; k++) {
@@ -316,12 +337,12 @@ function dryTail(t: Town, p: number[]): number[] {
 }
 
 /** The roads of the input as arms that leave the founding point, nearest first. */
-export function roadArms(t: Town): { points: number[]; main: boolean; passes: boolean }[] {
-  const out: { points: number[]; main: boolean; passes: boolean }[] = [];
+export function roadArms(t: Town): Arm[] {
+  const out: Arm[] = [];
   const far = farOut(t);
   const main0 = t.input.arterials.length < 3;
-  for (const road of t.input.arterials.flatMap((r) => dryRoads(t, r))) {
-    const p = road.points;
+  for (const road of landRoads(t).flatMap((r) => dryRoads(t, r))) {
+    const { points: p, paved } = road;
     const s = arcs(p);
     const n = nearestOn(p, s, t.site.x, t.site.y);
     const L = s[s.length - 1]!;
@@ -341,13 +362,13 @@ export function roadArms(t: Town): { points: number[]; main: boolean; passes: bo
     if (passes) {
       const a0 = upTo(n.a, -1);
       const a1 = upTo(n.a, 1);
-      if (a1 - a0 > 40) out.push({ points: cut(p, s, a0, a1), main, passes });
+      if (a1 - a0 > 40) out.push({ points: cut(p, s, a0, a1), main, passes, paved });
       continue;
     }
     const a1 = upTo(n.a, 1);
     const a0 = upTo(n.a, -1);
-    if (a1 - n.a > 30) out.push({ points: cut(p, s, n.a, a1), main, passes });
-    if (n.a - a0 > 30) out.push({ points: reversed(cut(p, s, a0, n.a)), main, passes });
+    if (a1 - n.a > 30) out.push({ points: cut(p, s, n.a, a1), main, passes, paved });
+    if (n.a - a0 > 30) out.push({ points: reversed(cut(p, s, a0, n.a)), main, passes, paved });
   }
   for (const arm of out) {
     arm.points = dryTail(t, arm.points);
@@ -430,14 +451,15 @@ export function firstStreets(t: Town, boats = false): void {
   }
   const angles: number[] = [];
   for (const arm of near) {
-    // Within the town a road that carts have worn bends from house to house.
-    arm.points = wander(g, arm.points, grid ? 0 : (web(t)?.wander ?? 3.4));
-    if (addArm(t, arm.points, arm.main ? 'main' : 'street', 'road'))
+    // Within the town a road that carts have worn bends from house to house; a laid one keeps its line.
+    const bends = grid || arm.paved ? 0 : (web(t)?.wander ?? 3.4);
+    arm.points = wander(g, arm.points, bends);
+    if (addArm(t, arm.points, arm.main ? 'main' : 'street', 'road', arm.paved))
       angles.push(heading(arm.points));
   }
   // Roads that pass by, and a way from the heart to each.
   for (const arm of arms.filter((a) => a.passes)) {
-    const joined = layRoadPast(t, arm.points, arm.main ? 'main' : 'street');
+    const joined = layRoadPast(t, arm.points, arm.main ? 'main' : 'street', arm.paved);
     if (!joined) continue;
     const from: [number, number] = [t.site.x, t.site.y];
     const p = leastWay(
@@ -449,6 +471,9 @@ export function firstStreets(t: Town, boats = false): void {
     );
     if (p) link(t, worn(p, g.cell), joined, 'street');
   }
+  // Whatever else of a laid road is paved here is crossed as a brook is: nothing stands on it.
+  for (const r of t.input.laid ?? [])
+    t.net.paintLine(r.points, r.half + 0.5 + 0.35 * t.net.cell, Land.Brook, -1, true);
   const ways = (t.input.ways ?? []).slice();
   if (!ways.length && !t.net.ways.some((w) => w.kind === 'road')) ways.push(...gentleWays(t, axis));
   for (const b of ways) {
@@ -545,7 +570,13 @@ function squareSize(
 }
 
 /** Adds an arm that starts inside the square (or at the heart) and runs out. */
-function addArm(t: Town, points: number[], role: StreetRole, kind: WayKind): Way | null {
+function addArm(
+  t: Town,
+  points: number[],
+  role: StreetRole,
+  kind: WayKind,
+  paved?: number,
+): Way | null {
   const ring = t.square ? t.net.ways[t.square.way]! : null;
   let p = points;
   if (ring && pointInPoly(p[0]!, p[1]!, t.square!.ring)) {
@@ -556,25 +587,25 @@ function addArm(t: Town, points: number[], role: StreetRole, kind: WayKind): Way
     const others = apart(t, rest);
     if (others && others.from.way.index !== ring.index && !nearStart(others.points, rest)) {
       p = others.points;
-      return layWay(t, resample(p, 6), role, kind, { joinTo: others.from });
+      return layWay(t, resample(p, 6), role, kind, { joinTo: others.from, paved });
     }
     if (arcs(rest)[arcs(rest).length - 1]! < 20) return null;
-    return layWay(t, resample(rest, 6), role, kind, { joinTo: { way: ring, a: x.b } });
+    return layWay(t, resample(rest, 6), role, kind, { joinTo: { way: ring, a: x.b }, paved });
   }
   if (!t.net.ways.length) {
-    const w = layWay(t, resample(p, 6), role, kind);
+    const w = layWay(t, resample(p, 6), role, kind, { paved });
     t.net.source(w);
     return w;
   }
   const o = apart(t, p);
-  return o ? layWay(t, resample(o.points, 6), role, kind, { joinTo: o.from }) : null;
+  return o ? layWay(t, resample(o.points, 6), role, kind, { joinTo: o.from, paved }) : null;
 }
 
 const nearStart = (a: readonly number[], b: readonly number[]): boolean =>
   exact.hypot(a[0]! - b[0]!, a[1]! - b[1]!) < 12;
 
 /** A road that passes the place by: laid whole, its part near other streets left out. */
-function layRoadPast(t: Town, points: number[], role: StreetRole): Way | null {
+function layRoadPast(t: Town, points: number[], role: StreetRole, paved?: number): Way | null {
   const s = arcs(points);
   const L = s[s.length - 1]!;
   // Where it runs along a street that is there already it is that street.
@@ -585,7 +616,7 @@ function layRoadPast(t: Town, points: number[], role: StreetRole): Way | null {
     a0 += 6;
   }
   if (L - a0 < 40) return null;
-  return layWay(t, resample(cut(points, s, a0, L), 6), role, 'road');
+  return layWay(t, resample(cut(points, s, a0, L), 6), role, 'road', { paved });
 }
 
 /** Joins the heart to a street already laid by a worn way between them. */
