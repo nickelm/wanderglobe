@@ -3827,6 +3827,73 @@ _Drawn_ counts every fragment; _run_ counts those whose shader runs, cut leaves 
 
 **WP-2.248c, the woods.** The grown trees in the forest layer behind `?trees=grown`: the shape of each tree chosen in the world layer, for the picture and the obstacles alike; the near form, the middle form and impostors baked on the GPU from the middle form, with no visible change between them; mixed ages in a stand and low, wide crowns at a wood's edge; trees that give way under a fallen giant (D-1425). Trees stand where they stand today. _Done when_ a dense forest costs at most 1 ms more on the G14, which then makes them the default; the collision records take the new radii; the change from near to middle form does not show in a walk.
 
+**Handover of WP-2.248c, the woods** (2026-12-30, `local/tree-woods`, from 196ceb38; world track; no new decision ids; `GENERATOR_VERSION` and the contract's digests did not move; nothing under `apps/nornir` changed). All of it stands behind `?trees=grown`, which is off by default and never on with the device profile. This branch's kit holds one tree, `oak-grown`. The numbers marked _merged_ come from a trial merge with the twenty trees of WP-2.248b, which is where the package should be judged.
+
+**Built.**
+
+- **The shape of each tree** (`src/world/placement/treeShapes.ts`): from a hash of its place and the lie of the wood. Inside a wood 76% are grown, 14% young, 4% broad and 5% old; at its edge and in the open 15%, 29%, 46% and 10%. Places, kinds and tops stay. The list of shapes lies beside the trees' instances, and the picture and the obstacles both read it. A grown trunk blocks as a round solid of the shape's girth.
+- **The chain** (`grownForest.ts`, `grownBake.ts`): near form to 40 m, dithered over 36 to 44 m into the middle form, which goes to 200 m; then an impostor for every shape, baked on the GPU at load; then the canopy shell as before. A kind the kit does not hold keeps today's model in every tier.
+- **One departure from the plan.** The impostors are not baked with the cards at rest (D-1452) but turned toward each frame's eye, as the mesh turns them toward the player. At rest a fir keeps 21% to 63% of its outline, a pine 72% to 82% and a leafy tree 81% to 90%; turned, all of them 92% to 99%.
+- **Near to far.** The trees near the eye are gathered into one draw a shape and band, sorted by distance, and culled one by one. Leaves are cut by MSAA's coverage. The sway is off.
+- **Beside the page.** The leaf atlas is painted in the forest kit's worker. The materials compile through `DrawingPipelines`, and no tree is placed before the kit, the leaves and the impostors are there.
+- **The giants among the trees** (`giants.ts`, D-1425), with the switch only: a giant takes a place in the wood by a hash of its cell, and trees that would stand in it are left out of the picture and the obstacles. No other tree moves. The default floor did not change, so WP-2.231a's eight review places stay valid.
+- **Tools.** `TREES=grown` (or `standins`, or a kit's file) in the render preview and the terrain benchmark; `tools/grownHandover.preview.ts` measures the borders, walks over them (`WALK=1`) and counts a wood's layers (`WOOD=leafy,fir`); two bench paths, `woods-leafy` and `woods-fir`.
+
+**Measured** (four shared cores, software Vulkan). **None of it proves the 1 ms gate**, which only the G14 can.
+
+| Measure                                                           | Today              | Grown, merged                  |
+| ----------------------------------------------------------------- | ------------------ | ------------------------------ |
+| A leafy wood (seed 1983, eye height): mesh trees' triangles       | 0.60 M             | 0.35 M, in 33 draws            |
+| The same, a conifer wood                                          | 0.65 M             | 0.24 M, in 12 draws            |
+| Draws into the near shadow map: leafy, conifers                   | 18, 17             | 33, 23                         |
+| Layers a covered pixel in a made-up leafy wood: drawn, run, lit   | 11.5, 2.63, 2.63   | 34.5, 3.71, 2.65               |
+| The same, conifers                                                | 10.1, 1.80, 1.80   | 25.7, 4.70, 1.63               |
+| Impostors' atlas                                                  | 12 layers, 33.4 MB | 39 layers, 111.4 MB            |
+| Placing a part of a wood on the CPU, spread over many steps       | 141 ms             | 145 ms; 151 ms with the giants |
+| Gathering the near trees, each time the eye moves or turns enough | none               | 1.7 to 2.1 ms on this machine  |
+
+The triangles fall because trees are now culled one by one; today a whole part is drawn. The layers are counted on the CPU at one sample a pixel (`tools/grownOakCount.ts`).
+
+- **The switch off.** A frame of the leafy wood from this branch and from 196ceb38 has the same parts, trees, triangles, draws and floor items, and differs only by the dither's white noise (mean 0.00 of 255, 5 at most). A digest of 173,141 floor items and 15,531 trunks is the same.
+- **Near to middle form** (_merged_): a step of 1 m over the border changes the picture by at most 0.24 of 255 more than the same step with one form throughout, on a change of 4 to 6.5.
+- **Middle form to impostor** (_merged_, 20 shapes, five lights): with leaves on, 92% to 99% of the outline is kept. The mean brightness agrees within 10 of 255 in every case and within 5 in most; the largest differences are firs in snow (8 brighter) and pines against the light (10 darker). In winter the twigs keep 85% to 94% of theirs.
+- **At load:** on this machine the forms are made in 0.9 s in one step and the impostors baked in 0.6 to 1.2 s, the first tree's step the longest (0.1 to 0.3 s). This happens before trees are shown, not as they come into view.
+- **The giants** (a made-up wood of 1.3 km²): 88 become 102, and 75 of 15,534 trees (0.5%) give way.
+
+**What to look at.** Three review places on seed 1983: a leafy wood, a conifer wood and a view over the forest, each with and without `?trees=grown`. Look at the trees 40 m off while walking, and for a line at 200 m and at 2 km.
+
+**The gate, on the G14.** In PowerShell, from the repository's root: `npm run build`, then `npm run preview` in a second window. Then:
+
+```powershell
+$env:PATHS = "woods-leafy,woods-fir"
+npm run bench
+$env:QUERY = "trees=grown"
+npm run bench
+Remove-Item Env:PATHS, Env:QUERY
+```
+
+Each run prints the GPU and frame time of an 80 s walk and turn in a leafy and a conifer wood, in full screen; keep the window in front, and check that the table names the NVIDIA adapter. By hand in Chrome: `http://localhost:4173/wanderglobe/?bench=woods-leafy,woods-fir`, then the same with `&trees=grown`, and _Save results_. The gate holds if the GPU's median with the switch is at most 1 ms above the one without.
+
+**Not verified.**
+
+- Any real graphics card: the gate, the time the forms and impostors take at load, and steps on the main thread as trees come into view.
+- Motion, but for the two walks frame by frame; MSAA's shimmer on leaves; the shell's border at 2 km beyond a look at one vista.
+- A browser. In Chromium on this machine's software renderer the app started with the switch and without an error, but was still planning rivers after five minutes, before any tree is drawn.
+
+**What is weak.**
+
+- The impostors' memory: 2.8 MB a shape. The merged set takes 78 MB more than today, 34 MB of it for the bare trees of twelve deciduous shapes.
+- More fragments run than today, 1.4 times in a leafy wood and 2.6 in a conifer one, though no more are lit: cut leaves run and are thrown away. If the gate fails, it fails here.
+- In winter this branch falls back to today's bare models; the merge has bare twigs in every tier instead.
+- The saplings of the forest floor are still today's lumps and stand out beside grown firs.
+
+**Open questions.**
+
+1. _Is 111 MB for impostors acceptable?_ Recommendation: yes on a computer until the G14 is measured; then bake the bare layers in winter only (34 MB less), and share `old` with `grown` far off if more is needed.
+2. _What could a phone draw?_ The switch stays off there. Recommendation: the middle forms alone to 80 m, two shapes a kind and frames of 32 px, about 7 MB of impostors, as a package of its own once the G14 has measured the full setting.
+3. _Should the default floor's giants tear gaps too?_ They do only with the switch. Recommendation: with the grown trees, when they become the default.
+4. _When does the crown sway return?_ Recommendation: once every kind of the layer is grown; the hedges and the shell stand still beside it, so judge it in motion.
+
 **WP-2.249, near the eye and landmark trees.** Roots that grip the slope, broken limbs, ivy and moss on the wet side, the remaining kinds, and rare great trees at places a traveler remembers.
 
 ### WP-2.192 The path cell
