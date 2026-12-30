@@ -6,6 +6,10 @@ import { describe, expect, it } from 'vitest';
 import earth from '../src/data/settlements/earthen-courts.kit.json';
 import north from '../src/data/settlements/medieval-north.kit.json';
 import raised from '../src/data/settlements/raised-timber.kit.json';
+import { SLOT_INDEX } from '../src/render/common/kit/kitGlb';
+import { BANNERS } from '../src/render/world/city/dyes';
+import { grammarModeler } from '../src/render/world/city/grownLayer';
+import type { KitLibrary } from '../src/render/world/city/kitProps';
 import { RockKind } from '../src/world/geology/rocks';
 import { composeHouse } from '../src/world/settlements/grown/compose';
 import { houseBoxes } from '../src/world/settlements/grown/composeMesh';
@@ -60,6 +64,35 @@ describe.each(Object.keys(KITS) as (keyof typeof KITS)[])('the bell tower of %s'
           expect(Math.max(Math.abs(p.at[0] - t.x), Math.abs(p.at[2] - t.z))).toBeGreaterThan(
             t.half + 0.5,
           );
+    }
+  });
+
+  it('flies the settlement’s color at every distance', () => {
+    const { house } = hall(id, 3);
+    const library = {
+      boxes: () => undefined,
+      geometryOf: () => undefined,
+    } as unknown as KitLibrary;
+    for (const flag of [BANNERS.blue, BANNERS.linen]) {
+      const shape = grammarModeler(KITS[id] as unknown as KitManifest)(house, {
+        pack: PACKS[id]!,
+        stone: RockKind.Granite,
+        year: 1000,
+        kit: library,
+        flag,
+      });
+      const want = [1, 3, 5].map((k) => parseInt(flag.slice(k, k + 2), 16));
+      for (const level of [0, 1, 2] as const) {
+        let seen = 0;
+        for (const m of shape.shell(level))
+          m.slot.forEach((s, i) => {
+            if (s !== SLOT_INDEX.leaf || !m.tint) return;
+            seen++;
+            expect([...m.tint.slice(i * 3, i * 3 + 3)]).toEqual(want);
+          });
+        if (level === 2) expect(seen).toBeGreaterThan(0);
+      }
+      expect(shape.colors.leaf).toBe(flag);
     }
   });
 

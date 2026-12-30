@@ -255,6 +255,9 @@ export function grammarModeler(manifest: KitManifest | null): HouseModeler {
     const build = composeHouse(house, pack, manifest, stone);
     // The steps on its banners are of a color that shows on them.
     const canvas = stepsOn(flag);
+    // The banners of a guild hall: their slot is nothing else's on such a house. The shell has its
+    // colors from the build itself, so they go there and not into the shape alone.
+    if (house.type === 'guildhall') build.colors = { ...build.colors, leaf: flag };
     build.parts = build.parts.map((p) =>
       isFlag(p.part) ? { ...p, tint: { ...p.tint, canvas } } : p,
     );
@@ -279,8 +282,7 @@ export function grammarModeler(manifest: KitManifest | null): HouseModeler {
       details: build.parts
         .filter((p) => p.cls !== 'shell')
         .map((p) => ({ ...p, ...placeDetail(build, p) })),
-      // The banners of a guild hall: their slot is nothing else's on such a house.
-      colors: house.type === 'guildhall' ? { ...build.colors, leaf: flag } : build.colors,
+      colors: build.colors,
       lit: build.lit,
       late: build.late,
       soot: house.state === 'burnt' ? 0.5 : house.state === 'scorched' ? 0.25 : 0,
