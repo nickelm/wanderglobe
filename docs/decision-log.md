@@ -8711,6 +8711,12 @@ Choices made while building WP-2.190 from Niklas's brief of 2026-12-25 (P-065). 
 
 **Decided** 2026-12-29 (Niklas: "Yes. [...] Go ahead with the longhouses in the meantime."). As recommended.
 
+### D-1438 · 2026-12-29 · holds · Earthen and raised-timber towns by default
+
+**Question** (WP-2.210, WP-2.211, WP-2.229). Niklas after walking the earthen towns in the browser: "Earthen looks very good in general; should we not add it to the main branch turned on?" The switch had waited for a frame time from the G14, which nobody has taken yet.
+
+**Decided** 2026-12-29 (Niklas, asked whether to turn them on for everyone now or to wait for the frame time: "Yes. [...] I will look tomorrow to see."). Every settlement stands in the kit of its region; `?earthen=0` builds as before. The frame time at Kel's market (`?seed=3`) is still to be taken.
+
 ### D-1411 · 2026-12-29 · holds · A strait under 60 km joins two pieces of a realm
 
 **Question** (WP-3.10). P-073 asks that 80% of a realm's people live in one connected piece. Does water break a realm? **Recommendation.** A strait under 60 km does not, since people cross it by boat. By land alone only 12 of the 20 worlds judged have three such realms.

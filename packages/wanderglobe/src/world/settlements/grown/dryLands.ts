@@ -2,8 +2,11 @@
 import { Biome } from '../../biomes';
 import { Style } from '../types';
 
-/** Whether the rule holds where no `?earthen` says otherwise. Off until the towns are signed off. */
-export const EARTHEN_BY_DEFAULT = false;
+/**
+ * Whether settlements stand in their region's kit, earthen courts and raised timber included, where
+ * no `?earthen` says otherwise; `?earthen=0` builds as before them (D-1438).
+ */
+export const EARTHEN_BY_DEFAULT = true;
 
 /** Grass and scrub are dry land under this moisture (0..1, the coarse world's). */
 const DRY = 0.25;

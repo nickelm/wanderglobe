@@ -6,7 +6,7 @@
  *   npx vitest run --config vitest.tools.config.ts tools/grownSites.preview.ts --disable-console-intercept
  *
  * `SITES=towns` keeps every city and town, `SITES=towns/0/4` the first of four parts of them.
- * `EARTHEN=1` keeps them in the kit of their region, with their neighbors' houses (WP-2.211),
+ * `EARTHEN=0` keeps them out of the kit of their region, without their neighbors' houses (WP-2.211),
  * `GIVEN` a world its history settled (`previewWorld.ts`), `SEED` (1983), `TERRACES=0` leaves the terraced fields out, `DRAW=1` also draws each patch
  * hillshaded, its water blue and its outline red (`<index>.png`).
  */
@@ -85,7 +85,7 @@ it('keeps the sites', async () => {
   lap(`${sites.length} sites, ${goods.length} cities`);
   for (const i of sites) {
     const t = performance.now();
-    const s = await readSite(w, i, process.env.EARTHEN === '1');
+    const s = await readSite(w, i, process.env.EARTHEN !== '0');
     writeSite(s);
     if (process.env.DRAW === '1') writeFileSync(join(sitesDir(), `${i}.png`), drawSite(s));
     const p = s.patch;
