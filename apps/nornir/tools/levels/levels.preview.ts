@@ -4,7 +4,7 @@
  *
  *   STEP=ask SEED=4      tells the history: what the world is given, where the starts are, the homes
  *   (the engine's tool)  the zones and the starts' slopes
- *   STEP=map SEED=4      the level map, its check and its picture
+ *   STEP=map SEED=4      the level map, its check, its picture and its wash for the world map
  *
  * Output: apps/nornir/tools/out/levels/<seed>.*
  */
@@ -13,7 +13,8 @@ import { join } from 'node:path';
 import { deserialize, serialize } from 'node:v8';
 import { buildWorld, DEFAULT_PLANET_PARAMS } from '@nickelm/wanderglobe/contract';
 import { it } from 'vitest';
-import { checkLevels, levelMap } from '../../src/game/director';
+import { levelWash, lineOf } from '../../src/app/levels/levelWash';
+import { areaCells, checkLevels, levelMap } from '../../src/game/director';
 import type { DirectorWorld } from '../../src/game/director';
 import { homesOf, marksOf, simulateHistory, worldGiven } from '../../src/history';
 import { buildSnapshot } from '../../src/history/snapshot/build';
@@ -78,10 +79,20 @@ it.runIf(STEP === 'map')(
     const map = levelMap(world);
     const ms = performance.now() - t0;
     const report = checkLevels(world, map);
-    writeFileSync(file('levels.json'), JSON.stringify({ ms, report, ways: map.ways, areas: map.areas }));
+    writeFileSync(
+      file('levels.json'),
+      JSON.stringify({ ms, report, ways: map.ways, areas: map.areas }),
+    );
     console.log(
       `${SEED}: ${map.areas.length} areas in ${ms.toFixed(0)} ms\n${report.lines.join('\n')}`,
     );
+    // The world map's wash and lines, for the engine's preview: `SCENE=map GAME=<file>`.
+    const t1 = performance.now();
+    const cells = areaCells(world, map);
+    const wash = levelWash(map.areas, cells);
+    const lines = map.ways.map(lineOf);
+    writeFileSync(file('wash.v8'), serialize({ wash, lines }));
+    console.log(`${SEED}: ${wash.n} cells an edge in ${(performance.now() - t1).toFixed(0)} ms`);
     if (process.env.DRAW !== '0') drawLevels(world, map, file('png'));
   },
   300_000,

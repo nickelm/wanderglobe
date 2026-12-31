@@ -8,8 +8,8 @@ import { Noise3, rng } from '@nickelm/wanderglobe/core';
 import { cellCenter } from './cells';
 import { Danger } from './ground';
 import { Near } from './near';
-import { along, LEVELS } from './numbers';
-import type { Area, DirectorWorld, Way } from './types';
+import { along, LEVELS, NO_AREA } from './numbers';
+import type { Area, DirectorWorld, LevelMap, Way } from './types';
 import { cellAt, pointAt, wayLevel } from './way';
 
 /** How much of a full width apart two middles lie at least. */
@@ -77,6 +77,47 @@ export class AreaIndex {
     });
     return best;
   }
+}
+
+/** Cells per face edge where the areas are told by cell, about 1.5 km each, and how many of them the land runs on over the sea. */
+const CELLS = 1024;
+const SHORE = 3;
+
+/**
+ * The area of each cell of a cube grid, for a map: `NO_AREA` at sea, but for a strip along the coast,
+ * which the coarse zones draw otherwise than the ground.
+ */
+export function areaCells(
+  world: Pick<DirectorWorld, 'seed' | 'radius' | 'zones'>,
+  map: Pick<LevelMap, 'areas'>,
+  n = CELLS,
+): Uint16Array<ArrayBuffer> {
+  const index = new AreaIndex(map.areas, world);
+  const { zone } = world.zones;
+  const coarse = Math.round(Math.sqrt(zone.length / 6));
+  let cells = new Uint16Array(6 * n * n).fill(NO_AREA);
+  for (let c = 0; c < cells.length; c++) {
+    const d = cellCenter(n, c);
+    if (zone[cellAt(coarse, ...d)] === NO_ZONE) continue;
+    const at = index.at(...d);
+    if (at >= 0) cells[c] = at;
+  }
+  for (let k = 0; k < SHORE; k++) {
+    const wider = cells.slice();
+    for (let c = 0; c < cells.length; c++) {
+      if (cells[c] !== NO_AREA) continue;
+      const i = c % n;
+      const j = Math.floor(c / n) % n;
+      let land = NO_AREA;
+      if (i > 0) land = cells[c - 1]!;
+      if (land === NO_AREA && i + 1 < n) land = cells[c + 1]!;
+      if (land === NO_AREA && j > 0) land = cells[c - n]!;
+      if (land === NO_AREA && j + 1 < n) land = cells[c + n]!;
+      wider[c] = land;
+    }
+    cells = wider;
+  }
+  return cells;
 }
 
 /** The areas along a way, from its start on, each as wide as its level asks. */

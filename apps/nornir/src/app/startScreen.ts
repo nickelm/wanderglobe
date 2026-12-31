@@ -4,7 +4,8 @@
  * "Walk here" button that lights once a spot on the map has been clicked, the world's places
  * (the sightseeing registry, `places.ts`) to start the walk at instead, and the saves: a list
  * to load or delete from, and a name and a Save button for the walk in progress.
- * The screen only reports choices; the app acts.
+ * Above them stand the realms a hero can begin in (`levels/`, P-089). The screen only reports choices;
+ * the app acts.
  */
 import './app.css';
 import { presetName, WEATHER_PRESETS } from '@nickelm/wanderglobe/weather';
@@ -61,6 +62,8 @@ export class StartScreen {
   readonly el: HTMLDivElement;
   /** The challenge's box: its lines and its button are its own (`challenge/`). */
   readonly offer: HTMLDivElement;
+  /** The realms to begin in (`levels/`). */
+  readonly realms: HTMLDivElement;
   readonly options: StartOptions = { timeOfDay: 10, weather: 'live', history: true };
   private readonly seedInput: HTMLInputElement;
   private readonly status: HTMLDivElement;
@@ -93,6 +96,8 @@ export class StartScreen {
       </div>
       <div class="wg-row"><label><input type="checkbox" class="wg-history" checked> Towns, roads and names from the world's own history</label></div>
       <div class="wg-status wg-note"></div>
+      <h2>Begin here</h2>
+      <div class="wg-begin"></div>
       <h2>Challenge</h2>
       <div class="wg-offer"></div>
       <h2>Character</h2>
@@ -100,7 +105,7 @@ export class StartScreen {
         <div class="wg-character wg-save-text"></div>
         <button class="wg-character-change"></button>
       </div>
-      <h2>Walk</h2>
+      <h2>Walk elsewhere</h2>
       <div class="wg-row">
         <label>Time of day <input type="range" class="wg-tod" min="0" max="24" step="0.25"> <span class="wg-tod-label"></span></label>
       </div>
@@ -120,6 +125,7 @@ export class StartScreen {
       <b>V</b> toggles the free camera (R/F climb and descend, Q/E turn), <b>C</b> changes your character, <b>M</b> returns to the map.</div>`;
     const q = <T extends Element>(s: string) => el.querySelector(s) as T;
     this.offer = q<HTMLDivElement>('.wg-offer');
+    this.realms = q<HTMLDivElement>('.wg-begin');
     this.seedInput = q<HTMLInputElement>('.wg-seed');
     this.seedInput.value = seed;
     this.status = q<HTMLDivElement>('.wg-status');

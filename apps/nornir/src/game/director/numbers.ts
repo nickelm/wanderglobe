@@ -1,5 +1,11 @@
 /** The numbers of the level map (P-089): tuning values, all lengths in meters. */
 
+/** Bump when the same world would get another level map: kept ones are made anew. */
+export const DIRECTOR_VERSION = 1;
+
+/** Marks a cell without an area where the areas are told by cell: the sea. */
+export const NO_AREA = 0xffff;
+
 /** A line through points, level beyond both ends: `[x, y]` with x rising. */
 export type Line = readonly (readonly [x: number, y: number])[];
 
@@ -88,6 +94,8 @@ export const START = {
   within: 500,
   /** People above the ground that make it a village rather than a few houses. */
   people: 120,
+  /** Below this the engine gives a village no inn (D-1554). */
+  inn: 90,
   /** The country round it (m) that should be land. */
   room: 7_000,
 } satisfies Record<string, unknown>;
