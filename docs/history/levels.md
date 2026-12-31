@@ -1,6 +1,6 @@
 # The level map
 
-Package WP-3.20 (P-089, D-1550 to D-1552), 2026-12-31. The director's first piece: it reads the world and its history and says where each realm begins, which way leads from level 1 to 50, and which levels every named area is for. Nothing in the game shows it yet; that is WP-3.21.
+Package WP-3.20 (P-089, D-1550 to D-1552), 2026-12-31. The director's first piece: it reads the world and its history and says where each realm begins, which way leads from level 1 to 50, and which levels every named area is for. WP-3.21 (D-1554 to D-1557, the same day) brings it into the game; the last section but one says how.
 
 ![Seed 1983: the three ways with their areas](images/levels-1983-ways.webp)
 
@@ -56,10 +56,20 @@ Every realm of every seed has its start and its way, and the check of the packag
 - **Seed 99 could not be built.** A village whose last people had left was still handed to the engine, which refused it. Such a village is no longer handed over.
 - **Few traces of the past lie on the ways.** Of the 17 to 18 areas of a way, 1 to 9 hold a ruin or another large trace. WP-3.15 has to add small ones or send the player beside the way.
 
+## In the game (WP-3.21)
+
+- **Begin here.** The start screen offers the three realms with their villages. One click asks for a character where there is none, then puts the hero in the village, turned toward the way.
+- **Titles.** An area's name and levels stand over the world for five seconds, after three seconds in the area and no sooner than 20 seconds after the last. The check walks the first 10 km of every way at a run and finds a title at each border.
+- **Levels on the map.** The areas take the colors of their levels over the land's own, with the three ways as dashed lines. A switch on the start screen turns them off.
+- **Made once.** A worker makes the map in about two seconds and the area of each cell in six more, and both are kept with the world.
+- **Amenities.** Every village a hero can begin in has 100 people or more over the ground, and the engine builds an inn, a smithy and a shrine there (D-1554).
+
+![The levels on the world map: Taureem's way from Freksolm](images/levels-world-map.webp)
+
 ## What it leaves open
 
-- The map takes about two seconds a world here. The worker that makes it, and the measuring of the starts' slopes in the browser, come with WP-3.21.
-- A start may be a dwelling under the ground with fewer than 60 people above it, where the history offers nothing better on good ground.
+- All areas show on the map. The hero's own knowledge decides from WP-3.16 on.
+- The hero's realm is not kept in the save yet; WP-3.22 or WP-3.23 will need it.
 - The straight lines on the maps are the graph's, from settlement to settlement; the roads that are drawn bend with the land.
 
 `node apps/nornir/tools/levels/levels.mjs 1983 4` makes the maps again.

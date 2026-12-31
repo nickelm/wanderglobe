@@ -18,6 +18,10 @@
   color: #ffb347;
 }
 
+.wg-begin .wg-row[hidden] {
+  display: none;
+}
+
 .wg-levels-ramp {
   flex: 1;
   max-width: 9rem;

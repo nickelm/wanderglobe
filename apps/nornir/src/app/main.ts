@@ -902,10 +902,7 @@ async function main(): Promise<void> {
     history.replaceState(null, '', url);
   };
 
-  /**
-   * Starts the walk at `dir`: the clock set to the chosen local hour there, or to a save's
-   * world time and heading (`at`), the weather ready.
-   */
+  /** The hour chosen on the start screen, at a place. */
   const chosenTime = (dir: Readonly<Vec3d>): WorldTime =>
     withLocalTime(
       2 * orbitParams.solarDay,
@@ -914,6 +911,10 @@ async function main(): Promise<void> {
       orbitParams,
       calendar,
     );
+  /**
+   * Starts the walk at `dir`: the clock set to the chosen local hour there, or to a save's
+   * world time and heading (`at`), the weather ready.
+   */
   const startWalk = (dir: Readonly<Vec3d>, at?: SavedPlace, heading?: number, feet?: number) => {
     gameTime = at?.time ?? chosenTime(dir);
     weatherFeed.preset = start.options.weather;
@@ -1790,7 +1791,9 @@ async function main(): Promise<void> {
         ? ` · rivers ${rivers.print.slice(0, 8)}, generator ${rivers.generator}` +
           (rivers.kernels === 'guarded' ? '' : `, ${rivers.kernels} kernels`)
         : '';
-      start.setStatus(`World ${worldParams.seed} is ready${mark}. Click the map, then Walk here.`);
+      start.setStatus(
+        `World ${worldParams.seed} is ready${mark}. Choose a realm, or click the map and Walk here.`,
+      );
       shown = { key: w.key, params, tectonicN: w.tectonicN, globalN: w.globalN, history };
       challenge.open(w, params.seed);
       // The history's ruins, mounds and old roads, laid as the player comes near (P-079).
@@ -2519,6 +2522,8 @@ async function main(): Promise<void> {
       freeLine.textContent = touch ? free.briefStatus() : free.status();
     }
     walkedTime = Math.min(dt, walkSteps.dt * walkSteps.maxSteps);
+    /** Whether the hero waits for the ground, under the cover or before the first tiles. */
+    let standing = false;
     if (viewParams.mode === 'walk') {
       const w = walker.input;
       // The camera's follow is the debug panel's and F8's (D-097), kept in the browser.
@@ -2552,7 +2557,8 @@ async function main(): Promise<void> {
       }
       // Under the cover, while the paths of the place are laid, the character stands (WP-2.174b).
       const covered = engine.trailFollower?.covered ?? false;
-      if (walk.waiting(walker, now / 1000, covered) || covered) {
+      standing = walk.waiting(walker, now / 1000, covered) || covered;
+      if (standing) {
         walkSteps.reset();
         walkedTime = 0;
         hero.snap();
@@ -2576,7 +2582,7 @@ async function main(): Promise<void> {
     // The challenge has its own words over the world.
     levels.frame(
       dt,
-      viewParams.mode === 'walk' && walked && !challenge.play.attempt ? walker.spot : null,
+      viewParams.mode === 'walk' && !standing && !challenge.play.attempt ? walker.spot : null,
     );
     if (viewParams.mode !== 'map') {
       globe.beforeDraw = (eye) => {

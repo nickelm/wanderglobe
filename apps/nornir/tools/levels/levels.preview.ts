@@ -28,7 +28,8 @@ const file = (kind: string) => join(out, `${SEED}.${kind}`);
 it.runIf(STEP === 'ask')(
   'tells the history of a land',
   () => {
-    buildWorld(
+    let starts: readonly { given: number }[] = [];
+    const { graph } = buildWorld(
       { ...DEFAULT_PLANET_PARAMS, seed: SEED },
       {
         given: (land) => {
@@ -43,8 +44,9 @@ it.runIf(STEP === 'ask')(
           }));
           writeFileSync(file('given.v8'), serialize(given));
           writeFileSync(file('homes.v8'), serialize({ homes, sights }));
-          const starts = homes.homes.flatMap((h) => h.starts);
-          writeFileSync(file('starts.json'), JSON.stringify(starts.map((s) => s.dir)));
+          const all = homes.homes.flatMap((h) => h.starts);
+          starts = all;
+          writeFileSync(file('starts.json'), JSON.stringify(all.map((s) => s.dir)));
           console.log(
             SEED,
             homes.homes.map((h) => `${h.name} (${h.base}) ${h.starts.length}`).join(', '),
@@ -53,6 +55,10 @@ it.runIf(STEP === 'ask')(
         },
       },
     );
+    // Where they stand in the world's graph: `SITES` for the engine's `grownSites.preview.ts`.
+    const { given, names } = graph.settlements;
+    const nodes = starts.map((x) => given!.indexOf(x.given));
+    console.log(`SITES=${nodes.join(',')} (${nodes.map((n) => names[n]).join(', ')})`);
   },
   300_000,
 );

@@ -1,0 +1,93 @@
+/**
+ * WP-3.21 in the browser: the realms on the start screen, the levels on the map, one click on a realm
+ * to the walk, and the area's title over it.
+ *
+ *   npm run build && npm run preview        (in another shell)
+ *   WORLD=packages/wanderglobe/tools/out/browser/world-1983 MODE=lavapipe node apps/nornir/tools/levels/levels.shots.mjs
+ *
+ * The world is one `browser.world.preview.ts` wrote with GIVEN (this folder's `levels.preview.ts`,
+ * STEP=ask) and GIVEN_KEY (`historyKey`). Env: SEED (1983), REALM (0), APP, WALK=0 stops at the map.
+ * Output: apps/nornir/tools/out/levels/browser-*.png; on lavapipe the page's picture and the canvas's
+ * are two files.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { launch } from '../../../../packages/wanderglobe/tools/browser/launch.mjs';
+import {
+  capture,
+  importWorld,
+  probe,
+} from '../../../../packages/wanderglobe/tools/browser/page.mjs';
+
+const { env } = process;
+const APP = env.APP ?? 'http://localhost:4173/wanderglobe/';
+const SEED = env.SEED ?? '1983';
+const OUT = join(import.meta.dirname, '../out/levels');
+mkdirSync(OUT, { recursive: true });
+const t0 = Date.now();
+const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0).padStart(4)} s]`, ...a);
+const long = { timeout: 1_800_000, polling: 1000 };
+
+const { context, page, mode } = await launch({ mode: env.MODE, width: 1440, height: 900 });
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => {
+  if (m.type() === 'error' || m.type() === 'warning' || env.CONSOLE) log(m.text().slice(0, 300));
+});
+const shot = async (name) => {
+  await page.screenshot({ path: join(OUT, `browser-${name}-page.png`), timeout: 300_000 });
+  const frame = await capture(page, 1_800_000);
+  writeFileSync(join(OUT, `browser-${name}.png`), frame.png);
+  log('shot', name);
+};
+try {
+  if (env.WORLD) log(await importWorld(page, APP, env.WORLD));
+  await page.addInitScript(probe);
+  const query = new URLSearchParams({ seed: SEED, dev: '' });
+  if (mode !== 'gpu') {
+    query.set('software', '');
+    query.set('align', '0');
+  }
+  await page.goto(`${APP}?${query}`);
+  await page.waitForFunction(() => Boolean(window.wanderglobe), null, long);
+  await page.waitForTimeout(3000);
+  await page.evaluate(() =>
+    [...document.querySelectorAll('button')]
+      .find((b) => /Build the world again|Load the saved world/.test(b.textContent))
+      ?.click(),
+  );
+  await page.waitForFunction(() => window.wanderglobe.globe.terrainReady === true, null, long);
+  log('world ready');
+  await page.waitForSelector('.wg-realm', { timeout: long.timeout, state: 'attached' });
+  log(
+    'realms:',
+    await page.$$eval('.wg-realm', (all) => all.map((b) => b.innerText.replace(/\n/g, ' | '))),
+  );
+  // The cells for the map come a few seconds after the realms.
+  await page.waitForTimeout(20_000);
+  await shot('map');
+  if (env.WALK !== '0') {
+    await page.evaluate(
+      (k) => document.querySelectorAll('.wg-realm')[k].click(),
+      Number(env.REALM ?? 0),
+    );
+    await page.waitForFunction(() => window.wanderglobe.mode() === 'walk', null, long);
+    log('walking');
+    await page.waitForSelector('.wg-area-on', { timeout: long.timeout, state: 'attached' });
+    log('title:', await page.$eval('.wg-area', (e) => e.innerText.replace(/\n/g, ' | ')));
+    await page.waitForTimeout(1500);
+    await shot('walk');
+  }
+  const p = await page.evaluate(() => ({ e: window.__probe.gpuErrors, lost: window.__probe.lost }));
+  log(
+    'page errors',
+    errors.length,
+    errors.slice(0, 3),
+    'GPU errors',
+    p.e.length,
+    p.e.slice(0, 2),
+    p.lost ?? '',
+  );
+} finally {
+  await context.close();
+}

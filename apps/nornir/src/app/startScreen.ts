@@ -89,7 +89,7 @@ export class StartScreen {
     el.className = 'wg-panel wg-start';
     el.innerHTML = `
       <h1>Nornir</h1>
-      <div class="wg-note">A procedural globe. Generate a world, click a spot on the map, and walk.</div>
+      <div class="wg-note">A world made from a seed. Generate one, choose a realm, and walk.</div>
       <div class="wg-row">
         <label>Seed <input type="text" class="wg-seed" size="14" spellcheck="false"></label>
         <button class="wg-generate">Generate</button>
@@ -98,18 +98,19 @@ export class StartScreen {
       <div class="wg-status wg-note"></div>
       <h2>Begin here</h2>
       <div class="wg-begin"></div>
-      <h2>Challenge</h2>
-      <div class="wg-offer"></div>
       <h2>Character</h2>
       <div class="wg-row">
         <div class="wg-character wg-save-text"></div>
         <button class="wg-character-change"></button>
       </div>
-      <h2>Walk elsewhere</h2>
+      <h2>Hour and weather</h2>
       <div class="wg-row">
         <label>Time of day <input type="range" class="wg-tod" min="0" max="24" step="0.25"> <span class="wg-tod-label"></span></label>
       </div>
       <div class="wg-row"><label>Weather <select class="wg-weather"></select></label></div>
+      <h2>Challenge</h2>
+      <div class="wg-offer"></div>
+      <h2>Walk elsewhere</h2>
       <div class="wg-spot wg-note">Click the map to choose where to start.</div>
       <div class="wg-row"><button class="wg-primary wg-walk" disabled>Walk here</button></div>
       <div class="wg-note">Or start at a place: the walk begins in front of it, facing it.</div>

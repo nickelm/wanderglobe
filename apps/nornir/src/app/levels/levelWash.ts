@@ -5,8 +5,8 @@ import type { Area, Way } from '../../game/director';
 import { levelColor } from './palette';
 
 /** How much of the land's own color the wash covers, 0 to 255, and at an area's border. */
-const COVER = 150;
-const BORDER = 215;
+const COVER = 105;
+const BORDER = 180;
 const DARK = 0.72;
 
 /** `cells` as the levels' worker answers them: the area of each, `NO_AREA` at sea. */
