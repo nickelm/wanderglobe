@@ -30,3 +30,11 @@ Every file under `apps/nornir/assets/` that Nornir loads at run time, with where
 - **Our own.** The source `nornir`: the meshes from the specs in `tools/characters/specs/` and `tools/characters/garments/`, the texture set `nornir`, the clips of `tools/characters/authored.ts`, `authoredDual.ts`, `authoredTroll.ts`, `authoredTrollDual.ts` and `authoredFoes.ts`, and the troll with its clothes and the great beard, modeled and painted by `tools/characters/troll/` and `beard.ts` (texture set `troll`; the troll's gear besides kilt and vest, from `troll/wardrobe.ts`, on the set `nornir`). The troll's eyes are those of the pack `bodies`, set into its head. The firbolg's two heads and its brows are ours too, modeled and painted by `tools/characters/firbolg/` (meshes `firbolg.`, texture set `firbolg`), with that pack's eyes, on that pack's bodies. The shapes a bärsärk goes into (P-056) are our own as well, down to the eyes and teeth: the common body, the bear, the wolf, the boar and the stag, modeled and painted by `tools/characters/beasts/` (meshes `beast.`, `bear.`, `wolf.`, `boar.` and `stag.`, texture sets `beast`, `wolf`, `boar` and `stag`).
 - **Changed.** Told pack by pack in `THIRD_PARTY.md` at the repository's root.
 - **Used by.** The characters of the proving ground and the game, once the page draws them.
+
+## `fonts/`
+
+- **What.** The fonts of the game's interface (P-084): Alegreya Sans for its text and Alegreya for the names of places, as eight WOFF2 files.
+- **Author.** Juan Pablo del Peral.
+- **License.** SIL Open Font License 1.1, https://openfontlicense.org, with its text beside the files (`OFL-Alegreya.txt`, `OFL-AlegreyaSans.txt`). Not CC0: the exception to D-698 is D-1509, open.
+- **Source.** The npm packages `@fontsource/alegreya` and `@fontsource/alegreya-sans`, 6.0.2; the bytes are theirs. `THIRD_PARTY.md` lists each file with its sha256.
+- **Used by.** `src/app/interface/fonts.ts`. Without them a font of the system stands in.

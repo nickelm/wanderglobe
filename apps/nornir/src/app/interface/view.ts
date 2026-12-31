@@ -1,0 +1,110 @@
+/**
+ * All that the interface knows of the game (P-084, D-1507): plain figures and words, read and never
+ * written. A host fills one each frame, today the proving ground's fight (`proving/gameInterface.ts`); no
+ * part of the interface imports the rules. What a player does goes back as a named action of the input
+ * layer (`InputManager.ask`).
+ */
+import type { IconId } from './icons';
+
+/** Something that lies on a fighter: its sign, its few words (seconds, points), and whether it harms. */
+export interface EffectView {
+  readonly id: IconId;
+  readonly text: string;
+  readonly harms: boolean;
+}
+
+export interface UnitView {
+  readonly id: string;
+  readonly name: string;
+  readonly level: number | null;
+  /** 0 to 1. */
+  readonly health: number;
+  /** 0 to 1, null for who has none. */
+  readonly mana: number | null;
+  readonly fallen: boolean;
+  readonly effects: readonly EffectView[];
+}
+
+export interface SelfView extends UnitView {
+  /** In points. */
+  readonly points: number;
+  readonly full: number;
+  readonly endurance: number;
+  readonly fighting: boolean;
+  /** What is being cast, and how much of it is done (0 to 1). */
+  readonly cast: { readonly text: string; readonly done: number; readonly color: string } | null;
+  /** How far it is to the next blow (0 to 1), and whether that blow will go. */
+  readonly swing: { readonly done: number; readonly goes: boolean; readonly color: string | null };
+}
+
+export interface TargetView extends UnitView {
+  /** A word or two over its frame: how far, whom it fights, what keeps a blow from it. */
+  readonly line: string;
+}
+
+export interface MemberView extends UnitView {
+  /** The main assist. */
+  readonly leads: boolean;
+  /** What the player does for it: a guard, a share of its threat, its next blow. */
+  readonly cares: string;
+}
+
+/** A name over a head. */
+export interface PlateView {
+  readonly id: string;
+  readonly name: string;
+  readonly side: 'enemy' | 'friend';
+  /** Larger: one that leads others. */
+  readonly chief: boolean;
+  readonly health: number;
+  /** How far from the player (m). */
+  readonly away: number;
+  readonly target: boolean;
+  /** What holds it, for as long as it does. */
+  readonly holds: readonly EffectView[];
+  /** Where its head is on the screen (CSS px); null where it is not. */
+  readonly at: { readonly x: number; readonly y: number } | null;
+}
+
+export interface QuestView {
+  readonly name: string;
+  readonly line: string;
+}
+
+/** Something on the ribbon or the round map: where it lies, clockwise from north (rad), and how far (m). */
+export interface MarkView {
+  readonly kind: 'goal' | 'enemy' | 'friend';
+  readonly bearing: number;
+  readonly away: number;
+  /** One of the two targets: on the ribbon too, where the others are on the map alone. */
+  readonly target?: boolean;
+}
+
+export interface MapView {
+  /** The ground from above, north up, `across` m from edge to edge. */
+  readonly picture: CanvasImageSource;
+  readonly across: number;
+  /** Where the player is on it, 0 to 1 from the west and from the north. */
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface GameView {
+  readonly self: SelfView;
+  /** The two targets stand apart: choosing one never lets the other go. */
+  readonly friend: TargetView | null;
+  readonly enemy: TargetView | null;
+  /** Up to eight, oneself among them. */
+  readonly group: readonly MemberView[];
+  readonly plates: readonly PlateView[];
+  /** Where the camera looks, clockwise from north (rad). */
+  readonly heading: number;
+  readonly zone: string;
+  readonly marks: readonly MarkView[];
+  readonly quests: readonly QuestView[];
+  /** Whether the quests stand for some that the game has not yet. */
+  readonly sample: boolean;
+  /** The newest last; the seconds since each was said. */
+  readonly messages: readonly { readonly text: string; readonly age: number }[];
+  readonly map: MapView | null;
+}
