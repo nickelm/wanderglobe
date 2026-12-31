@@ -190,8 +190,8 @@ const TAB_KEYS = ['KeyP', 'KeyI', 'KeyK', 'KeyL', 'KeyB', 'KeyN', 'KeyG'];
 
 /**
  * The keys where the interface is on (D-1510): the seven letters of its tabs, taken from whatever had
- * them on the ground, and its switches with Alt. Copying the place moves from P to Alt with P. In the
- * free camera, which has no interface, the letters stay as they were.
+ * them on the ground, and its switches with Alt. Copying the place moves from P to Alt with P, the
+ * list of places from L to Alt with O. In the free camera, which has no interface, the letters stay as they were.
  */
 export function withInterface(bindings: Keymap): Keymap {
   const out = { ...bindings };
@@ -205,6 +205,7 @@ export function withInterface(bindings: Keymap): Keymap {
   return {
     ...out,
     copyView: alt('KeyP'),
+    places: alt('KeyO'),
     enemyNames: alt('KeyN'),
     friendNames: alt('KeyF'),
     roundMap: alt('KeyM'),

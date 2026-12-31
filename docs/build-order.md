@@ -5004,6 +5004,18 @@ Not verified: the G14's frame rate; a browser other than Chromium, where a diamo
 
 _Done when_: healing and striking by turns changes no target; keys are given and swap; a layout is moved, locked, reloaded and restored; the skin changes in the middle of the game with nothing else moved; every view stands in screenshots in _Vellum_ and _Night_ over grassland, snow and night; the cost with eight in the group and thirty bars is under 1 ms on average.
 
+### WP-2.275 The interface in the world
+
+**Status: waits for sign-off** (P-084, section 10; D-1513; open: D-1566 to D-1569). In the walk on a computer. Scope:
+
+- **One interface, two hosts** (`proving/playerInterface.ts`): what both pages need, stores, keys, bars and the main window, apart from the proving ground's fight (`proving/gameInterface.ts`) and the walk (`world/worldInterface.ts`).
+- **Where one is** (`world/placeNames.ts`): the name of the place from the world graph, a message on entering another, the settlements round it on the ribbon and the name of the one ahead.
+- **The round map** (`world/roundMapView.ts`): the world map's own picture, drawn over the player and read back.
+- **The challenge** as a quest with a mark; notices as messages; the main window with the player's own gear, and the class last played (`proving/classStore.ts`).
+- Without: fights, targets and working bars in the world, which come with its foes.
+
+**Done when** the walk of a real world shows its places by name, a town ahead is named on the ribbon, the main window opens and closes over it, and the frame's cost is measured.
+
 ### WP-2.190 Grown settlements
 
 **Status 2026-12-26: signed off** (`docs/settlements/report.md`). P-065, by Niklas's brief of 2026-12-25, out of the order above and on its own branch. Scope: a layout generator that grows a settlement era by era on the drawn ground, a style pack as data (`medieval-north`, with `modern` as a gray-box stub), and a kit of parts made by Blender scripts.

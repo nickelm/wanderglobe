@@ -354,3 +354,21 @@
   max-width: 36rem;
   font-size: 15px;
 }
+
+/* Under the game's interface (P-084): the notice below the compass, the coordinates at the left. */
+.wg-ui .wg-toast {
+  top: 108px;
+}
+
+.wg-ui .wg-hud {
+  inset: 50% auto auto 14px;
+  text-align: left;
+}
+
+.wg-ui .wg-hud-compass {
+  display: none;
+}
+
+.wg-ui .wg-help {
+  z-index: 21;
+}

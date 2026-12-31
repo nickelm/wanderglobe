@@ -177,7 +177,8 @@ apps/nornir/   Nornir, the game, and the site at /wanderglobe/: index.html, view
                weatherLine.ts, hud.ts (the orientation HUD: compass, coordinates, the moving map inset), touchControls.ts,
                freeCamera.ts, touchMenu.ts (a phone's buttons for the places, the free camera and the clock), placesPanel.ts, saves.ts (the saves, in the world database's `saves` store), input/ (the
                input layer: actions, the intent, the fixed step), character/ (the drawn character, its worker, the player's figure
-               and the creator, P-051), proving/ (the proving ground's page), interface/ (the game's interface, P-084: it reads a
+               and the creator, P-051), proving/ (the proving ground's page), world/ (the interface over the walk: the
+               place's name, the round map's picture, WP-2.275), interface/ (the game's interface, P-084: it reads a
                `GameView` and never the rules; skins, layouts and the bars are kept apart)
   src/pages/   the entries of the engine's dev pages
   src/history/ the history simulation (phase 3; the first historian, D-1100 to D-1130): snapshot/ (the world's geography on

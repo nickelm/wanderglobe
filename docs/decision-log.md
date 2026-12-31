@@ -9070,6 +9070,22 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 
 **Decided** 2026-12-31 (Niklas: "Accept as recommended, sign off on WP-2.265, merge and proceed"). Holds as recommended.
 
+### D-1566 · 2026-12-31 · open · The world's interface has no targets and no bars over the ground
+
+**Question.** The world has no fights yet: nothing to target, nobody in the group, no use for a slot. **Recommended**, and so in the code: the walk shows the compass, the name of the land, the round map where one wants it, messages, quests and oneself; the main window opens with its seven tabs and fills the same bars as on the proving ground, which stay hidden over the ground until there is something to use them on. No sample quests or targets stand in the world. The map and the free camera show no interface. `?ui=interim` has the explorer's lines back.
+
+### D-1567 · 2026-12-31 · open · The class last played is kept in the browser
+
+**Question.** A character has a people, a look and gear, but no class: on the proving ground the address or the panel says it. The main window in the world needs one. **Recommended**, and so in the code: the class, level and line that one was last, on either page, kept in the browser; an address goes before it, and who was nothing yet is the plain Berserker of level 50. It moves into the character's record once a character begins at level 1.
+
+### D-1568 · 2026-12-31 · open · A place is called by the smallest thing with a name
+
+**Question.** Several named things hold one spot: a town, a wood, a range, a land. **Recommended**, and so in the code: the settlement within its fields, else the smaller of the wood or moor and the range or plain, else the land; for a swimmer the water first. A new name counts after a second, so that a border does not flicker, and a message says _You enter …_. The ribbon has the three nearest settlements of 100 people or more within 8 km, and the words of the one that one looks at stand under the zone's name.
+
+### D-1569 · 2026-12-31 · open · Alt with O lists the places, F1 the keys
+
+**Question.** The seven tabs take L, the list of places, in the world too (D-1510). **Recommended**, and so in the code: the list is on Alt with O, copying the view on Alt with P, the keys' help is hidden until F1, and H shows the coordinates alone, since the interface has a compass and a map.
+
 ### D-1521 · 2026-12-31 · holds · No phone, tablet or controller for now
 
 **Decision** (Niklas, 2026-12-31: "We can maybe forget the phone and tablet. Not sure this will even run on them", and "forget the phone for now (and also the controller) support. It is too complex"). Nornir is made for a computer with a keyboard and a mouse. What works by touch today stays where it is, and nobody extends, tests or designs for it. New parts may leave it out.

@@ -13,8 +13,10 @@ import { panelButton } from './rows';
 /** The levels the button goes through. */
 const STEPS = [10, 20, 30, 40, 50] as const;
 
-/** The class and level an address asks for; the plain ones for what it does not name or misspells. */
-export function classOf(query: URLSearchParams): Trained {
+/** The class and level an address asks for; the plain ones for what it does not name or misspells. Where it asks for none, what the player was last. */
+export function classOf(query: URLSearchParams, kept: Trained | null = null): Trained {
+  if (kept && !['class', 'level', 'line'].some((k) => query.has(k)))
+    return { ...kept, trains: kept.trains ?? firstLine(kept.class) };
   const id = classNamed(query.get('class') ?? '') ?? PLAIN_CLASS.class;
   const word = (query.get('line') ?? '').toLowerCase();
   const line = trainable(id).find((l) => l === word || LINES[l].name.toLowerCase() === word);
