@@ -28,8 +28,13 @@ export interface SiteGeometry extends BridgeGeometry {
 
 const onGround = (s: SiteStone): boolean => s.shape === 'floor' || s.shape === 'basin';
 
-/** The kit's paint on each kind of masonry. */
-const PAINT = [MATERIAL.stone, MATERIAL.rock, MATERIAL.earth, MATERIAL.rock];
+/**
+ * The kit's paint on each kind of masonry. Rock takes none here: its layer holds masks, which read as
+ * a tone turn it yellow, and `agedStone` gives every stone its grain.
+ */
+const PAINT = [MATERIAL.stone, MATERIAL.none, MATERIAL.earth, MATERIAL.none];
+/** The share of a wall's soot that a floor keeps: feet and rain have worn it off. */
+const SOOT_UNDERFOOT = 0.4;
 
 /** `siteGeometry` in steps of a stone or a few thousand corners: a town's ruin takes tens of milliseconds. */
 export function* siteGeometrySteps(
@@ -81,6 +86,8 @@ export function* siteGeometrySteps(
   };
   const own = look?.color ? hexToLinear(look.color) : null;
   const base = hexToLinear(SITE_LOOK.base);
+  // The land's dust has worked into every stone, in dry country most.
+  if (own) for (let c = 0; c < 3; c++) own[c]! += (dust[c]! - own[c]!) * SITE_LOOK.patina * (look?.dust ?? 0); // prettier-ignore
   const [moss, soot, much] = [look?.moss ?? 0, look?.soot ?? 0, look?.dust ?? 0];
   // One wall burned longer than the next, and some hardly at all.
   const burned = (s: SiteStone): number => {
@@ -102,6 +109,7 @@ export function* siteGeometrySteps(
         g.color[v * 3 + c]! *= kit.ao[v]! * to;
         g.tint[v * 3 + c]! *= to;
       }
+      if (g.paint[v * 3 + 2] === MATERIAL.rock) g.paint[v * 3 + 2] = MATERIAL.none;
     }
   }
   g.position.set(built.position, k * 3);
@@ -113,7 +121,7 @@ export function* siteGeometrySteps(
   const uv = new Float32Array(6);
   let from = 0;
   for (const { s, end } of ends) {
-    const smoke = burned(s);
+    const smoke = burned(s) * (onGround(s) ? SOOT_UNDERFOOT : 1);
     for (let q = from; q < end; q++, v++) {
       const kind = built.kind[q]!;
       const earth = kind === MASON_KIND.earth;
@@ -136,7 +144,9 @@ export function* siteGeometrySteps(
       if (q % 3 !== 2) continue;
       const o = (v - 2) * 3;
       const corner = (c: number) => g.position.subarray(o + 3 * c, o + 3 * c + 3);
-      faceUv(corner(0), corner(1), corner(2), U!, E!, N!, uv, 0);
+      if (built.uv[q * 2]! === built.uv[q * 2]!)
+        for (let c = 0; c < 6; c++) uv[c] = built.uv[(q - 2) * 2 + c]!;
+      else faceUv(corner(0), corner(1), corner(2), U!, E!, N!, uv, 0);
       for (let c = 0; c < 3; c++)
         g.paint.set([uv[c * 2]!, uv[c * 2 + 1]!, PAINT[kind]!], o + c * 3);
     }

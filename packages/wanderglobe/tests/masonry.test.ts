@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Vec3d } from '../src/core/vec3d';
 import { buildMasonry, Corners } from '../src/render/world/sites/masonryMesh';
 import type { Solid } from '../src/world/obstacles';
-import { slabsOf } from '../src/world/sites/masonry';
+import { MASONRY, slabsOf } from '../src/world/sites/masonry';
 import type { SiteStone } from '../src/world/sites/site';
 import { frameOf, stoneSolids } from '../src/world/sites/stones';
 import { at, R } from './madeWorld';
@@ -157,8 +157,28 @@ describe('broken masonry', () => {
       const a = (k * Math.PI) / 12;
       const p = (r: number, y: number) => [r * Math.cos(a), y, r * Math.sin(a)];
       expect(met(s, solids, p(2.95, 1.2), 0.05), `${k}`).toBe(true);
-      expect(met(s, solids, p(2.2, 0.5), 0.2)).toBe(false);
+      expect(met(s, solids, p(2.2, MASONRY.bed + 0.3), 0.2)).toBe(false);
+      expect(met(s, solids, p(2.2, MASONRY.bed - 0.1), 0)).toBe(true);
     }
+  });
+
+  it('leaves no stone at an arch that only one other holds', () => {
+    let arches = 0;
+    for (const s of many({ shape: 'gable', size: [12, 1.4, 14] }, 30))
+      for (const b of slabsOf(s)) {
+        if (!b.dressed) continue;
+        const n = b.rows.length - 1;
+        const at = (i: number, j: number): number =>
+          i < 0 || i >= b.cols || j >= n ? 0 : b.stands[j * b.cols + i]!;
+        for (let j = 2; j < n; j++)
+          for (let i = 0; i < b.cols; i++) {
+            if (!at(i, j) || !b.dressed((i + 0.5) * b.dx, (b.rows[j]! + b.rows[j + 1]!) / 2))
+              continue;
+            arches++;
+            expect(at(i - 1, j) + at(i + 1, j) + at(i, j - 1) + at(i, j + 1)).toBeGreaterThan(1);
+          }
+      }
+    expect(arches).toBeGreaterThan(100);
   });
 
   it('gives full cover where a wall kept its height', () => {

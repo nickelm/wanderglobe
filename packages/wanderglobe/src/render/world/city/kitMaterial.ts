@@ -240,7 +240,7 @@ interface Painted {
   soil?: { share: F; normal: V3 };
 }
 
-/** The light the ground below throws back up on a wall, more on eaves than on walls. */
+/** The light the ground below throws back up on a wall, more on eaves than on walls, and more where the `land` is bright. */
 export function bounceOn(
   L: PlanetLighting,
   albedo: V3,
@@ -248,8 +248,10 @@ export function bounceOn(
   up: V3,
   relative: V3,
   at: LightAt,
+  land?: V3,
 ): V3 {
-  const tone = vec3(...KIT_LOOK.bounceAlbedo) as V3;
+  const least = vec3(...KIT_LOOK.bounceAlbedo) as V3;
+  const tone = land ? (max(land, least) as V3) : least;
   const ground = L.shadeDiffuse(tone, up, relative, at, RAMP.ground);
   return albedo.mul(ground).mul(float(0.5).sub(facing.mul(0.5)).mul(KIT_LOOK.bounce)) as V3;
 }

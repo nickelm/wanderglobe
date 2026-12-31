@@ -106,7 +106,7 @@ function masonrySolids(s: SiteStone, ground: number, R: number, put: PutSolid): 
     }
 }
 
-/** The kerb round a pool, one box a side. */
+/** The kerb round a pool, one box a side, and its bottom. */
 function kerbSolids(s: SiteStone, ground: number, R: number, put: PutSolid): void {
   const f = frameOf(s, ground, R);
   const { kerb, sides } = MASONRY;
@@ -121,6 +121,11 @@ function kerbSolids(s: SiteStone, ground: number, R: number, put: PutSolid): voi
     const part = { x: along.scale(long), y: f.y.clone().scale(high + 0.5), z: out.scale(kerb) };
     partSolid({ model: SITE_BLOCK, at, ...part }, s.what, R, put);
   }
+  const wide = 2 * (far - kerb);
+  const at = f.at.clone().addScaled(f.y, MASONRY.bed);
+  const bed = { x: f.x.scale(wide), y: f.y.scale(0.5), z: f.z.scale(wide) };
+  at.addScaled(new Vec3d(bed.z.x, bed.z.y, bed.z.z), -0.5);
+  partSolid({ model: SITE_BLOCK, at, ...bed }, s.what, R, put);
 }
 
 /** The stones as solids: a body steps onto the low ones and is stopped by the rest. */

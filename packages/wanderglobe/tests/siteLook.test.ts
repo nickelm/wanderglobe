@@ -96,6 +96,6 @@ describe("a site's stones", () => {
     expect(kitModel('site-pier').material).toContain(MATERIAL.stone);
     const { paint } = made(undefined, [stone(0, 3, { shape: 'wall' })]);
     const kinds = new Set(Array.from({ length: paint.length / 3 }, (_, v) => paint[v * 3 + 2]));
-    expect(kinds).toEqual(new Set([MATERIAL.stone, MATERIAL.rock, MATERIAL.earth]));
+    expect(kinds).toEqual(new Set([MATERIAL.stone, MATERIAL.none, MATERIAL.earth]));
   });
 });

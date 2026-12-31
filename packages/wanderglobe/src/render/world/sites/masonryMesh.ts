@@ -36,6 +36,8 @@ export class Corners {
   readonly tone: number[] = [];
   readonly over: number[] = [];
   readonly kind: number[] = [];
+  /** Per corner of an even face, where it lies on the wall (m): along it and up. NaN for the rest. */
+  readonly uv: number[] = [];
   get count(): number {
     return this.tone.length;
   }
@@ -56,7 +58,7 @@ class Setter {
     this.o = f.at.clone().sub(origin);
   }
 
-  private corner(p: P, n: P): void {
+  private corner(p: P, n: P, u = NaN): void {
     const { x, y, z } = this.f;
     const { o, out } = this;
     out.position.push(
@@ -73,6 +75,7 @@ class Setter {
     out.tone.push(this.tone);
     out.over.push(p[1]);
     out.kind.push(this.kind);
+    out.uv.push(u, p[1]);
   }
 
   /** A triangle that looks the way of `facing`; its corners' normals lean toward `na`, `nb` and `nc`. */
@@ -95,9 +98,10 @@ class Setter {
     }
   }
 
-  /** A triangle of a face that is even, however its worn corners lie: its light has no creases. */
+  /** A triangle of a face that is even, however its worn corners lie: neither its light nor its courses have creases. */
   flat(a: P, b: P, c: P, facing: P): void {
-    for (const p of [a, b, c]) this.corner(p, facing);
+    const along = Math.abs(facing[2]) > 0.5 ? 0 : 2;
+    for (const p of [a, b, c]) this.corner(p, facing, p[along]);
   }
 
   quad(a: P, b: P, c: P, d: P, facing: P): void {
@@ -233,7 +237,8 @@ function slabMesh(b: Slab, set: Setter): void {
         const [a, c] = [place(u0, y, t1), place(u1, y, t1)];
         const [a1, c1] = [place(u0, y + high, t1), place(u1, y + high, t1)];
         set.quad(a, c, c1, a1, wayOf(0, 0, s));
-        set.quad(a1, c1, place(u1, y + high + 0.05, t0), place(u0, y + high + 0.05, t0), [0, 1, 0]);
+        // Level: a top that sloped would be seen from below, sunlit over a wall in the shade.
+        set.quad(a1, c1, place(u1, y + high, t0), place(u0, y + high, t0), [0, 1, 0]);
         set.quad(a, c, place(u1, y, t0), place(u0, y, t0), [0, -1, 0]);
         set.quad(a, a1, place(u0, y + high, t0), place(u0, y, t0), wayOf(-1, 0, 0));
         set.quad(c, c1, place(u1, y + high, t0), place(u1, y, t0), wayOf(1, 0, 0));
@@ -383,8 +388,8 @@ const D = Math.SQRT1_2;
 const TURN = [[1, 0], [D, D], [0, 1], [-D, D], [-1, 0], [-D, -D], [0, -1], [D, -D]] as const; // prettier-ignore
 
 /** A pool's lining: a round kerb, some of it gone, the sides under it and a tiled bottom with silt on it. */
-function basin(s: SiteStone, set: Setter): void {
-  const { kerb, sides } = MASONRY;
+function basin(s: SiteStone, set: Setter, fall: (x: number, z: number) => number): void {
+  const { kerb, sides, bed } = MASONRY;
   const [far, high] = [s.size[0] / 2, s.size[2]];
   const seed = seedOf(s);
   const inner = far - kerb;
@@ -428,11 +433,23 @@ function basin(s: SiteStone, set: Setter): void {
     ] as const) {
       set.tone = 1.05 + 0.2 * die(d, 10 + 2 * r0);
       const [p, q] = [r0 * inner, r1 * inner];
-      set.quad(at(k, p, 0.14), at(k + 1, p, 0.14), at(k + 1, q, 0.14), at(k, q, 0.14), [0, 1, 0]);
+      set.quad(at(k, p, bed), at(k + 1, p, bed), at(k + 1, q, bed), at(k, q, bed), [0, 1, 0]);
     }
   }
-  // Silt has washed to one side of it.
+  // Earth fills the pit round the lining, up to the yard.
   set.kind = MASON_KIND.earth;
+  const yard = (k: number): P[] => {
+    const a = at(k, far + 1.9, 0);
+    const y = fall(a[0], a[2]);
+    const up = Math.min(high - 0.15, y + 0.12 + 0.1 * die(seed, 70 + (k % sides)));
+    return [at(k, far - 0.05, up), at(k, far + 1, (up + y) / 2 + 0.05), [a[0], y - 0.05, a[2]]];
+  };
+  for (let k = 0; k < sides; k++) {
+    const [p, q] = [yard(k), yard(k + 1)];
+    set.tone = 0.9 + 0.2 * die(seed, 90 + k);
+    for (const r of [0, 1]) set.quad(p[r]!, q[r]!, q[r + 1]!, p[r + 1]!, [0, 1, 0]);
+  }
+  // Silt has washed to one side of it.
   const from = Math.floor(sides * die(seed, 50));
   const rim = (k: number, r: number, y: number): P => at(from + k, r, y);
   for (let k = 0; k < sides / 2; k++) {
@@ -440,8 +457,8 @@ function basin(s: SiteStone, set: Setter): void {
     const near = (q: number): number =>
       inner * (1 - 2.6 * much(q) * (0.8 + 0.4 * die(seed, 60 + q)));
     set.tone = 0.8;
-    const [a, b] = [rim(k, inner, 0.14 + 0.9 * much(k)), rim(k + 1, inner, 0.14 + 0.9 * much(k + 1))]; // prettier-ignore
-    set.quad(a, b, rim(k + 1, near(k + 1), 0.13), rim(k, near(k), 0.13), [0, 1, 0]);
+    const [a, b] = [rim(k, inner, bed + 0.9 * much(k)), rim(k + 1, inner, bed + 0.9 * much(k + 1))]; // prettier-ignore
+    set.quad(a, b, rim(k + 1, near(k + 1), bed + 0.01), rim(k, near(k), bed + 0.01), [0, 1, 0]);
   }
   set.tone = 1;
 }
@@ -460,7 +477,7 @@ export function buildMasonry(
 ): void {
   const frame = frameOf(s, at, R);
   if (s.shape === 'floor') return floor(s, new Setter(out, frame, origin), fall);
-  if (s.shape === 'basin') return basin(s, new Setter(out, frame, origin));
+  if (s.shape === 'basin') return basin(s, new Setter(out, frame, origin), fall);
   // A slab's own plan begins at the wall's near side.
   const middle = s.size[1] / 2;
   frame.at.addScaled(frame.z, -middle);

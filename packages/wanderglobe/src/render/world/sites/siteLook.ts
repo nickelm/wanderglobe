@@ -41,13 +41,15 @@ export const SITE_LOOK = {
   fray: 0.22,
   tongue: 0.8,
   /** Soot's color, linear, what smoke leaves of a stone's brightness, and the most that soot hides. */
-  soot: [0.03, 0.027, 0.025],
-  smoke: 0.42,
-  most: 0.9,
+  soot: [0.05, 0.046, 0.043],
+  smoke: 0.45,
+  most: 0.86,
   /** The height to which dust climbs a face (m), its patches (m), and the most of the stone it hides. */
   settle: 2.2,
   drift: 1.7,
   hides: 0.82,
+  /** The share of the land's color that a stone under all the dust there can be has taken on. */
+  patina: 0.45,
 } as const;
 
 /**
@@ -80,7 +82,7 @@ export const agedStone = (albedo: V3, normal: V3, facing: F, up: V3): V3 =>
     const gray = dot(stone, vec3(0.3, 0.55, 0.15)).mul(L.smoke);
     stone.assign(mix(stone, vec3(1.03, 1, 0.96).mul(gray), smoothstep(0.02, 0.6, black)) as V3);
     const sooty = vec3(...L.soot).mul(mix(float(1), grain, 0.5));
-    stone.assign(mix(stone, sooty, smoothstep(0.38, 1, black).mul(L.most)) as V3);
+    stone.assign(mix(stone, sooty, smoothstep(0.45, 1.05, black).mul(L.most)) as V3);
 
     // Dust and earth lie on what is turned up and at the foot, thinner up the faces.
     const cloud = mx_noise_float(local.mul(1 / L.drift)).add(fray.mul(0.25));

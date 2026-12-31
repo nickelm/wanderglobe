@@ -9063,7 +9063,7 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 ### D-1498 · 2026-12-30 · holds · Soot in patches, dust in the color of the land
 
-**Decision** (WP-3.18, P-083). Smoke grays a stone before soot blackens it, the soot hides the stone's grain, and each wall has its own share, a fifth of them hardly any. Dust and earth in the color of the ground settle on what faces up and at the foot, more with age (all of it after 1,200 years) and more in dry land. The stone itself keeps the color of its bedrock.
+**Decision** (WP-3.18, P-083). Smoke grays a stone before soot blackens it, the soot hides the stone's grain, and each wall has its own share, a fifth of them hardly any. Dust and earth in the color of the ground settle on what faces up and at the foot, more with age (all of it after 1,200 years) and more in dry land. The stone keeps the color of its bedrock, up to 45% of the land's color mixed in by the same dust. Its shaded side takes the least light a house's wall takes, and more light from the ground where the ground is bright, as sand is.
 
 **Rationale.** Niklas wants Halacar sooty where it was black, accepts the bedrock's color in the desert, and asks that the stones be weathered "so they are not so stark against the surroundings".
 

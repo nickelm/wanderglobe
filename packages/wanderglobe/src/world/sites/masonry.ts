@@ -39,6 +39,8 @@ export const MASONRY = {
   /** A pool's kerb: its width (m) and the sides of its ring. */
   kerb: 0.55,
   sides: 12,
+  /** How far a pool's bottom lies over the pit that was dug for it (m): the drawn ground's facets are 3 m wide and would come through it. */
+  bed: 0.75,
 } as const;
 
 /** Shapes built of cells rather than drawn from a model. */
@@ -112,6 +114,17 @@ function slab(p: Plan): Slab {
     if (p.toothed?.[e])
       for (let j = 2; j <= n; j++)
         if (wander(mix2(p.seed, 60 + e), j / 1.7) > 0.15) stands[j * cols + e * (cols - 1)] = 0;
+  // A stone that only one other holds has fallen: always at an arch, elsewhere more often than not.
+  const at = (i: number, j: number): number =>
+    i >= 0 && i < cols && j >= 0 && j <= n ? stands[j * cols + i]! : 0;
+  for (let again = 0; again < 4; again++)
+    for (let j = 2; j <= n; j++)
+      for (let i = 0; i < cols; i++) {
+        if (!at(i, j) || at(i - 1, j) + at(i + 1, j) + at(i, j - 1) + at(i, j + 1) > 1) continue;
+        const arch = p.dressed?.((i + 0.5) * dx, (j - 0.5) * dy);
+        if (arch || !at(i, j - 1) || die(p.seed, 900 + j * cols + i) < 0.6)
+          stands[j * cols + i] = 0;
+      }
   return {
     x: p.x,
     z: p.z,

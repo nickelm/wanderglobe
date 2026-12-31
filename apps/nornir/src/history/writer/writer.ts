@@ -514,8 +514,8 @@ function villa(
   m.room(e * (w - 5), 2, long, 2.8, 2.6, 0.6);
   const pool = m.at(-e * (w - 6), 1);
   // Dug deeper than its bottom lies: the ground's facets of 3 m would else come through the lining.
-  const deep = 1.1;
-  m.operators.push(raise(pool, { radius: 2.4 }, -deep, 1.1, ref));
+  const deep = 1.6;
+  m.operators.push(raise(pool, { radius: 2.9 }, -deep, 1.2, ref));
   m.put(-e * (w - 6), 1, 0, { size: [6.4, 6.4, deep + 0.35], lean: 0, shape: 'basin', kept: 0.5 + 0.5 * m.tall, what: 'floor' }); // prettier-ignore
   const clear: Clearing[] = [{ a: plain(pool), b: plain(pool), reach: 3.6 }];
   // The hall in the middle is paved, and what is left of it in two rooms beside it.

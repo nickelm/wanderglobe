@@ -160,7 +160,7 @@ describe("the historian's writer", () => {
     const [w, ground] = write(first('addVilla'));
     const pool = w.stones.find((s) => s.shape === 'basin')!;
     const deep = raised(w, ground)(new Vec3d(...pool.dir));
-    expect(deep).toBeLessThan(-1);
+    expect(deep).toBeLessThan(-1.4);
     // Its kerb stands a hand or two over the yard.
     expect(deep + pool.size[2]).toBeGreaterThan(0.1);
     expect(deep + pool.size[2]).toBeLessThan(0.6);
