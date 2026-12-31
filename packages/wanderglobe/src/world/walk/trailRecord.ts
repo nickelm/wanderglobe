@@ -6,8 +6,8 @@
 import type { PeakTrails, WorldGraph } from '../graph/graph';
 import type { LaidTrail } from './trails';
 
-/** Bump when the search or its record changes, so that stored trails are laid anew. */
-export const TRAIL_VERSION = 2;
+/** Bump when the search, its record or the ground under trails changes, so that stored trails are laid anew. */
+export const TRAIL_VERSION = 3;
 
 /** What a trail is laid on, beside its pair: another of these, and it is another trail. */
 export interface TrailGroundKey {

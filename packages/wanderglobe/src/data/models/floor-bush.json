@@ -2,28 +2,18 @@
   "name": "Undergrowth bush",
   "class": "floor",
   "groups": {
-    "mid": "leaf",
-    "light": "leaf-light",
-    "dark": "leaf-shade"
+    "mid": "leaf-light",
+    "light": "leaf-birch",
+    "dark": "leaf"
   },
   "parts": [
     {
-      "type": "blob",
-      "group": "dark",
-      "center": [0.02, 0.2, 0],
-      "radius": [0.27, 0.24, 0.25],
-      "sides": 8,
-      "stacks": 4,
-      "waves": 0.2,
-      "seed": 3
-    },
-    {
       "type": "frond",
       "group": "mid",
-      "from": [0.24, 0.08, -0.007],
+      "from": [0.036, 0.032, -0.001],
       "yaw": 2,
-      "length": 0.596,
-      "rise": 0.16,
+      "length": 0.8,
+      "rise": 0.208,
       "droop": 0.25,
       "width": 0.212,
       "segments": 4
@@ -31,10 +21,10 @@
     {
       "type": "frond",
       "group": "light",
-      "from": [-0.149, 0.103, -0.178],
+      "from": [-0.022, 0.041, -0.027],
       "yaw": 130,
-      "length": 0.624,
-      "rise": 0.17,
+      "length": 0.821,
+      "rise": 0.232,
       "droop": 0.241,
       "width": 0.187,
       "segments": 4
@@ -42,10 +32,10 @@
     {
       "type": "frond",
       "group": "dark",
-      "from": [0.008, 0.125, 0.223],
+      "from": [0.001, 0.05, 0.033],
       "yaw": 272,
-      "length": 0.715,
-      "rise": 0.181,
+      "length": 0.905,
+      "rise": 0.256,
       "droop": 0.233,
       "width": 0.175,
       "segments": 4
@@ -53,10 +43,10 @@
     {
       "type": "frond",
       "group": "mid",
-      "from": [0.137, 0.148, -0.166],
+      "from": [0.021, 0.059, -0.025],
       "yaw": 51,
-      "length": 0.547,
-      "rise": 0.191,
+      "length": 0.73,
+      "rise": 0.28,
       "droop": 0.224,
       "width": 0.187,
       "segments": 4
@@ -64,10 +54,10 @@
     {
       "type": "frond",
       "group": "light",
-      "from": [-0.183, 0.17, 0.097],
+      "from": [-0.027, 0.068, 0.015],
       "yaw": 208,
-      "length": 0.562,
-      "rise": 0.202,
+      "length": 0.738,
+      "rise": 0.304,
       "droop": 0.215,
       "width": 0.2,
       "segments": 4
@@ -75,10 +65,10 @@
     {
       "type": "frond",
       "group": "dark",
-      "from": [0.162, 0.193, 0.115],
+      "from": [0.024, 0.077, 0.017],
       "yaw": 325,
-      "length": 0.636,
-      "rise": 0.212,
+      "length": 0.805,
+      "rise": 0.328,
       "droop": 0.207,
       "width": 0.192,
       "segments": 4
@@ -86,10 +76,10 @@
     {
       "type": "frond",
       "group": "mid",
-      "from": [-0.01, 0.216, -0.19],
+      "from": [-0.002, 0.086, -0.028],
       "yaw": 93,
-      "length": 0.567,
-      "rise": 0.223,
+      "length": 0.729,
+      "rise": 0.353,
       "droop": 0.198,
       "width": 0.19,
       "segments": 4
@@ -97,10 +87,10 @@
     {
       "type": "frond",
       "group": "light",
-      "from": [-0.053, 0.238, 0.174],
+      "from": [-0.008, 0.095, 0.026],
       "yaw": 253,
-      "length": 0.585,
-      "rise": 0.233,
+      "length": 0.74,
+      "rise": 0.376,
       "droop": 0.189,
       "width": 0.18,
       "segments": 4
@@ -108,10 +98,10 @@
     {
       "type": "frond",
       "group": "dark",
-      "from": [0.155, 0.261, -0.077],
+      "from": [0.023, 0.104, -0.012],
       "yaw": 26,
-      "length": 0.525,
-      "rise": 0.243,
+      "length": 0.672,
+      "rise": 0.4,
       "droop": 0.18,
       "width": 0.196,
       "segments": 4
@@ -119,10 +109,10 @@
     {
       "type": "frond",
       "group": "mid",
-      "from": [-0.139, 0.283, -0.089],
+      "from": [-0.021, 0.113, -0.013],
       "yaw": 147,
-      "length": 0.539,
-      "rise": 0.254,
+      "length": 0.679,
+      "rise": 0.424,
       "droop": 0.172,
       "width": 0.209,
       "segments": 4
@@ -130,10 +120,10 @@
     {
       "type": "frond",
       "group": "light",
-      "from": [0.068, 0.306, 0.141],
+      "from": [0.01, 0.122, 0.021],
       "yaw": 296,
-      "length": 0.596,
-      "rise": 0.264,
+      "length": 0.729,
+      "rise": 0.448,
       "droop": 0.163,
       "width": 0.208,
       "segments": 4
@@ -141,10 +131,10 @@
     {
       "type": "frond",
       "group": "dark",
-      "from": [0.037, 0.329, -0.144],
+      "from": [0.006, 0.132, -0.022],
       "yaw": 76,
-      "length": 0.567,
-      "rise": 0.275,
+      "length": 0.693,
+      "rise": 0.472,
       "droop": 0.154,
       "width": 0.19,
       "segments": 4
@@ -152,10 +142,10 @@
     {
       "type": "frond",
       "group": "mid",
-      "from": [-0.116, 0.351, 0.079],
+      "from": [-0.017, 0.14, 0.012],
       "yaw": 214,
-      "length": 0.583,
-      "rise": 0.285,
+      "length": 0.702,
+      "rise": 0.496,
       "droop": 0.146,
       "width": 0.175,
       "segments": 4
@@ -163,10 +153,10 @@
     {
       "type": "frond",
       "group": "light",
-      "from": [0.131, 0.374, -0.007],
+      "from": [0.02, 0.15, -0.001],
       "yaw": 3,
-      "length": 0.499,
-      "rise": 0.296,
+      "length": 0.611,
+      "rise": 0.52,
       "droop": 0.137,
       "width": 0.177,
       "segments": 4
@@ -174,10 +164,10 @@
     {
       "type": "frond",
       "group": "dark",
-      "from": [-0.047, 0.397, -0.114],
+      "from": [-0.007, 0.159, -0.017],
       "yaw": 112,
-      "length": 0.486,
-      "rise": 0.306,
+      "length": 0.591,
+      "rise": 0.544,
       "droop": 0.128,
       "width": 0.173,
       "segments": 4
@@ -185,10 +175,10 @@
     {
       "type": "frond",
       "group": "mid",
-      "from": [-0.022, 0.419, 0.113],
+      "from": [-0.003, 0.168, 0.017],
       "yaw": 259,
-      "length": 0.492,
-      "rise": 0.317,
+      "length": 0.59,
+      "rise": 0.568,
       "droop": 0.12,
       "width": 0.203,
       "segments": 4
@@ -196,10 +186,10 @@
     {
       "type": "frond",
       "group": "light",
-      "from": [0.083, 0.442, -0.067],
+      "from": [0.012, 0.177, -0.01],
       "yaw": 39,
-      "length": 0.574,
-      "rise": 0.327,
+      "length": 0.665,
+      "rise": 0.592,
       "droop": 0.111,
       "width": 0.203,
       "segments": 4
@@ -207,10 +197,10 @@
     {
       "type": "frond",
       "group": "dark",
-      "from": [-0.097, 0.464, -0.015],
+      "from": [-0.015, 0.186, -0.002],
       "yaw": 171,
-      "length": 0.554,
-      "rise": 0.337,
+      "length": 0.637,
+      "rise": 0.615,
       "droop": 0.102,
       "width": 0.205,
       "segments": 4
@@ -218,10 +208,10 @@
     {
       "type": "frond",
       "group": "mid",
-      "from": [0.079, 0.487, 0.042],
+      "from": [0.012, 0.195, 0.006],
       "yaw": 332,
-      "length": 0.522,
-      "rise": 0.348,
+      "length": 0.598,
+      "rise": 0.64,
       "droop": 0.093,
       "width": 0.218,
       "segments": 4
@@ -229,10 +219,10 @@
     {
       "type": "frond",
       "group": "light",
-      "from": [0.011, 0.51, -0.081],
+      "from": [0.002, 0.204, -0.012],
       "yaw": 82,
-      "length": 0.437,
-      "rise": 0.358,
+      "length": 0.506,
+      "rise": 0.664,
       "droop": 0.085,
       "width": 0.219,
       "segments": 4
@@ -240,10 +230,10 @@
     {
       "type": "frond",
       "group": "dark",
-      "from": [-0.061, 0.532, 0.04],
+      "from": [-0.009, 0.213, 0.006],
       "yaw": 213,
-      "length": 0.535,
-      "rise": 0.369,
+      "length": 0.597,
+      "rise": 0.688,
       "droop": 0.076,
       "width": 0.216,
       "segments": 4
@@ -251,10 +241,10 @@
     {
       "type": "frond",
       "group": "mid",
-      "from": [0.064, 0.555, 0.006],
+      "from": [0.01, 0.222, 0.001],
       "yaw": 354,
-      "length": 0.402,
-      "rise": 0.379,
+      "length": 0.457,
+      "rise": 0.712,
       "droop": 0.067,
       "width": 0.216,
       "segments": 4
@@ -262,10 +252,10 @@
     {
       "type": "frond",
       "group": "light",
-      "from": [-0.053, 0.577, -0.018],
+      "from": [-0.008, 0.231, -0.003],
       "yaw": 162,
-      "length": 0.507,
-      "rise": 0.39,
+      "length": 0.555,
+      "rise": 0.736,
       "droop": 0.059,
       "width": 0.206,
       "segments": 4
@@ -273,10 +263,10 @@
     {
       "type": "frond",
       "group": "dark",
-      "from": [0.018, 0.6, 0.045],
+      "from": [0.003, 0.24, 0.007],
       "yaw": 292,
-      "length": 0.411,
-      "rise": 0.4,
+      "length": 0.452,
+      "rise": 0.76,
       "droop": 0.05,
       "width": 0.17,
       "segments": 4
