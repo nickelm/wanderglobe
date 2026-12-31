@@ -78,7 +78,7 @@ it.runIf(STEP === 'map')(
     const map = levelMap(world);
     const ms = performance.now() - t0;
     const report = checkLevels(world, map);
-    writeFileSync(file('levels.json'), JSON.stringify({ ms, report, areas: map.areas }));
+    writeFileSync(file('levels.json'), JSON.stringify({ ms, report, ways: map.ways, areas: map.areas }));
     console.log(
       `${SEED}: ${map.areas.length} areas in ${ms.toFixed(0)} ms\n${report.lines.join('\n')}`,
     );
