@@ -2,17 +2,17 @@
   "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). town names what it shows in a grown settlement, found in its plan (townStops.ts). An entry may set the clock: day (whole days since the world began) and local hour. See src/dev/reviewPlaces.ts. settled: which towns the world must have: absent, the engine's own (the app's ?history=0); given, those its history gave (the app's default); any, for the land alone.",
   "places": [
     {
-      "seed": "3",
-      "package": "WP-2.257",
-      "date": "2026-12-30",
-      "name": "the main street of Shawarsonn",
-      "look": "It runs straight down the mountainside, about 320 m in 844 m (it bends with WP-2.255). On the left the lane's steps end at the street's edge; their slabs used to lie across its paving.",
+      "seed": "1983",
+      "package": "WP-2.268",
+      "date": "2026-12-31",
+      "name": "the paths of Freksolm from above",
+      "look": "A trodden path leads from each front door to the lane, and the grass keeps off it.",
       "eye": {
-        "lat": 13.823292,
-        "lon": -136.781412,
-        "height": 2,
-        "heading": 315.71,
-        "pitch": -11.46
+        "lat": 51.315046,
+        "lon": 113.828589,
+        "height": 55,
+        "heading": 45.0,
+        "pitch": -34.38
       },
       "clock": {
         "day": 172,
@@ -22,17 +22,17 @@
       "history": "nornir-14"
     },
     {
-      "seed": "3",
-      "package": "WP-2.257",
-      "date": "2026-12-30",
-      "name": "the pasture inside the wall of Shawarsonn",
-      "look": "From 60 m up. The pasture along the wall and on the steep ground was bare forest floor, and the town's grass ended in a polygon; now it fades out.",
+      "seed": "1983",
+      "package": "WP-2.268",
+      "date": "2026-12-31",
+      "name": "a garden gate in Freksolm",
+      "look": "The path runs from the red door through the gate to the lane; the grass beside it still stands tall.",
       "eye": {
-        "lat": 13.813552,
-        "lon": -136.787312,
-        "height": 60,
-        "heading": 331.26,
-        "pitch": -25.78
+        "lat": 51.321079,
+        "lon": 113.838608,
+        "height": 2.6,
+        "heading": 139.94,
+        "pitch": -8.02
       },
       "clock": {
         "day": 172,
@@ -42,20 +42,20 @@
       "history": "nornir-14"
     },
     {
-      "seed": "3",
-      "package": "WP-2.257",
-      "date": "2026-12-30",
-      "name": "where flights of steps meet in Keshaw",
-      "look": "Where the lanes meet, the steps leave a landing free, and the side lane's paving reaches it.",
+      "seed": "1983",
+      "package": "WP-2.268",
+      "date": "2026-12-31",
+      "name": "a path up the slope in Garonualt",
+      "look": "It winds up the hillside to a small log house; its edges wear out unevenly.",
       "eye": {
-        "lat": -1.762632,
-        "lon": -92.476884,
-        "height": 1.8,
-        "heading": 340.18,
-        "pitch": -8.62
+        "lat": 8.668341,
+        "lon": -58.00996,
+        "height": 2.6,
+        "heading": 299.73,
+        "pitch": -8.02
       },
       "clock": {
-        "day": 355,
+        "day": 172,
         "hour": 11
       },
       "settled": "given",
