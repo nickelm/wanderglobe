@@ -37,8 +37,8 @@ const shot = async (name) => {
   await page.evaluate(
     (src) => {
       const under = Object.assign(new Image(), { id: 'under', src });
-      under.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:-1';
-      document.body.append(under);
+      under.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:0';
+      document.body.prepend(under);
       const style = Object.assign(document.createElement('style'), { id: 'under-style' });
       style.textContent = 'canvas{opacity:0!important}.lil-gui{display:none!important}';
       document.head.append(style);
