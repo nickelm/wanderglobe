@@ -108,7 +108,7 @@ The design is set in Alegreya Sans and Alegreya, by Juan Pablo del Peral, under 
 
 Only what moves (names, compass, cast, the next blow) is drawn on every frame; the rest 15 times a second, and at once after a key. Three things were costly and are gone: a layer for each name (2.5 ms a frame), a clip on each name's bar, and a hidden sweep in each slot.
 
-With stage 3 the same tool measured 0.98 and 0.94 ms on the same kind of server, after two runs; with stage 4, 0.82 ms after one, the main window shut. The window's own cost is not measured: it is for use out of combat.
+With stage 3 the same tool measured 0.98 and 0.94 ms on the same kind of server, after two runs; with stage 4, 0.82 and 0.68 ms, the main window shut. The window's own cost is not measured: it is for use out of combat.
 
 ## Questions for Niklas
 
