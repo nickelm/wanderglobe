@@ -8956,6 +8956,26 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 
 **Decision** (WP-2.261, for the brief's "text stays readable over snow, night and bright grass at every opacity setting"). Where a window's background alone gives its text less than 4.5 to 1 over the worst of the three grounds, the text has an outline of the background's color, and reads against that. A test checks each skin at each opacity.
 
+### D-1516 · 2026-12-31 · open · When a horse comes, and how fast it is
+
+**Question** (P-085). The original gives everyone a horse at level 35, at 135% of a run, and a better one at 150%. Niklas wants one soon after the start area. **Recommended**: the first at about level 10, at 135% (12 m/s), the better one at level 35, at 150% (13.5 m/s). The early date departs from the original, because our distances are longer.
+
+### D-1517 · 2026-12-31 · open · A horse is called, and a hit ends the ride
+
+**Question** (P-085). Is a horse a call or an animal that stands in the world? **Recommended**: the original's call. Five seconds standing still, then in the saddle; a hit, an attack or a harmful spell puts the rider on the ground; it does not add to a speed song.
+
+### D-1518 · 2026-12-31 · open · Which horse
+
+**Question** (P-085). Niklas chose a model on poly.pizza whose license could not be read from here. **Recommended**: the horse of Quaternius's CC0 animal pack, where our wolf comes from, until Niklas confirms the other's license.
+
+### D-1519 · 2026-12-31 · open · The field glass is an item, eight times
+
+**Question** (P-086). The original has none. **Recommended**: an item raised while standing still, 8 times the magnification, which also names the places it shows.
+
+### D-1520 · 2026-12-31 · open · What a tag tells
+
+**Question** (P-086). **Recommended**: one enemy at a time, by pointing at it for a second; the group sees its kind and level while one of them has it in sight and for 30 seconds more, 8 at the most. The hidden cannot be tagged, and between groups a tag gives no more than a name.
+
 ### D-1484 · 2026-12-31 · open · One speed on every slope, and a dead stop at ground too steep
 
 **Question.** Niklas wants one speed on all slopes and an immediate stop where the ground is too steep; D-700 slowed a run uphill to 40% at the least and let a refused body go on along the slope. **Recommended**, and so in the code (WP-2.260): a run, a walk and the attempt's clock (D-696) take no notice of the grade. A climb over 40° stops the character dead. So does a step up or across onto ground over 46°, which it used to climb by a hand's breadth and slide off, again and again. One allowance: whoever runs at under 20° to the foot of a steep slope goes on along it, or every bank beside a path would be a snare. Rock walls in a tunnel, trunks, walls and ledges still let one pass. The slide (over 46°) stays.

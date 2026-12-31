@@ -285,7 +285,7 @@ Phase 3 needs none of the slice to start, and none of its packages depends on it
 6. **Desire paths.** Should phase 3's population wear paths into the world (option C2), so the network follows traffic?
 7. **Knowledge after a jump.** The memory belongs to the character for now; Section 17 asks whether it belongs to the adventurer, the faction or the player.
 8. **The trouble log in play.** Should players of a released build be able to send their trouble log, as a bug report with a place?
-9. **Mounts.** A horse as the first mount (Niklas, 2026-12-18: `https://poly.pizza/m/qvTrSG9pZF`, its license to be read from the source); not in the slice.
+9. **Mounts.** A horse as the first mount (Niklas, 2026-12-18: `https://poly.pizza/m/qvTrSG9pZF`, its license to be read from the source); not in the slice. Now P-085.
 
 ## Decision
 

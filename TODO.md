@@ -274,6 +274,10 @@ Phase 2's packages in the run order of D-091 (the later ones in the polish block
 
 Open entries in `docs/decision-log.md`, each with what the code does today and a recommendation.
 
+- [ ] **D-1484 to D-1486** movement (WP-2.260): one speed on every slope with a dead stop at too steep ground, softer landings, every people alike. To choose: whether a small people still swims where a tall one wades.
+- [ ] **D-1509, D-1510, D-1513** the interface: fonts under the Open Font License; P, I, K, L, B, N and G for the tabs; the world gets it after stage 4. Recommended: yes to all three.
+- [ ] **P-085** (D-1516 to D-1518) a first mount: a horse one calls, from about level 10, 35% faster than a run.
+- [ ] **P-086** (D-1519, D-1520) a field glass: an item, 8 times, with tags one by one.
 - [ ] **P-074, the game's interface**: accepted 2026-12-30 (D-1448). Niklas gives the details later; the bars come first (WP-2.244), then the binds.
 - [x] **D-1436** streets on steep ground. Decided 2026-12-30: as recommended; WP-2.257 first, then paths to the doors, the roofs' shapes, natural ground in settlements; roads bend with WP-2.255.
 - [ ] **P-077** temples with healers: five questions (which settlements, the open roof as the common sign, signs by faith, which services first, whether a death takes constitution). Recommended: temples from 1,000 people, the shrine in villages, the cure and the bind point first, and no loss of constitution yet.
