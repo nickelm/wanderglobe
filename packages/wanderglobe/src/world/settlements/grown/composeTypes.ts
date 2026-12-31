@@ -77,6 +77,25 @@ export interface Clip {
   d: number;
 }
 
+/** One slope of a roof as it was laid, straight: its wall line, and how the covering lies on it. */
+export interface RoofPlane {
+  /** A point on the wall line, the direction along it and the level one out of the house. */
+  o: V3;
+  along: V3;
+  out: V3;
+  /** (rad) */
+  pitch: number;
+  /** The covering's extent along `along`, below the wall line and up the slope from it (m). */
+  from: number;
+  to: number;
+  drop: number;
+  length: number;
+  /** How far the covering's top stands out of the plane (m). */
+  top: number;
+  /** The cuts it is laid with: indices into `HouseBuild.clips`. */
+  clip: number[];
+}
+
 /** A flat convex face the kit cannot give, counterclockwise seen from its front. */
 export interface Face {
   /** xyz per corner. */
@@ -256,6 +275,8 @@ export interface HouseBuild {
   faces: Face[];
   boxes: BoxPiece[];
   clips: Clip[];
+  /** The slopes of its roofs, for `roofs.ts`. */
+  roofs: RoofPlane[];
   warp: WarpParams;
   /** The house's color per slot (sRGB hex). */
   colors: Record<Slot, string>;
