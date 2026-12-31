@@ -296,6 +296,9 @@ const TREE_MARGIN = 50;
 /** The atlas's species: the kit's kinds, then the leafless models. */
 export const IMPOSTOR_IDS: string[] = [...TREE_KINDS, ...new Set(Object.values(BARE))];
 
+/** How long the woods wait for their impostors before they stand without (ms). */
+const BAKE_PATIENCE_MS = 60_000;
+
 export class ForestLayer {
   readonly group = new Group();
   /** Trees on (world view's forests). */
@@ -346,6 +349,8 @@ export class ForestLayer {
   grown: GrownForest | null = null;
   /** The grown trees are on their way: no tree is placed before they are there, or given up. */
   private growing = false;
+  /** When the woods stand without waiting any longer for the impostors (`performance.now`, ms). */
+  private patience = 0;
   /** Whether the grown trees were asked for: the wood's giants then lie among the trees. */
   private asked = false;
   private fallen: { world: object; giants: FallenGiants } | null = null;
@@ -488,6 +493,7 @@ export class ForestLayer {
       grown: GROWN_IMPOSTORS,
     });
     this.grown = grown;
+    this.patience = performance.now() + BAKE_PATIENCE_MS;
     this.group.add(grown.group);
   }
 
@@ -496,12 +502,15 @@ export class ForestLayer {
    * at once with the grown trees off). Once a frame, before `update`.
    */
   step(): boolean {
-    if (!this.growing) return true;
     const baker = this.grown?.baker;
+    if (!baker) return !this.growing;
     // Without its kernels the baker has said so, and the woods go without their impostors.
-    if (!baker || !(baker.step() || baker.failed)) return false;
-    this.growing = false;
-    return true;
+    const done = baker.step() || baker.failed;
+    if (this.growing && (done || performance.now() > this.patience)) {
+      if (!done) console.warn(`The woods stand with ${baker.left} trees' impostors still to bake.`);
+      this.growing = false;
+    }
+    return done;
   }
 
   /** Near trees within this distance (m); the mesh band's edge (D-277). */

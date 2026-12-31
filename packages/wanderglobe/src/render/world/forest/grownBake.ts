@@ -308,14 +308,34 @@ export class GrownBaker {
     if (this.jobs.length === 0) return true;
     if (!this.kernels || this.failed) return false;
     const t0 = performance.now();
-    if (this.draw(this.jobs[0]!)) {
-      this.write(this.jobs.shift()!.layer);
+    const job = this.jobs.shift()!;
+    if (this.draw(job)) {
+      this.write(job.layer);
       if (this.jobs.length === 0) this.dispose();
-    }
+    } else this.jobs.push(job); // The next one: every kind's pipeline is then asked for at once.
     const ms = performance.now() - t0;
     this.stats.ms += ms;
     this.stats.longest = Math.max(this.stats.longest, ms);
     return this.jobs.length === 0;
+  }
+
+  /** The meshes of trees drawn in vain so far, kept while their pipelines are made: these go with them. */
+  private readonly meshes = new Map<BakeJob, Mesh>();
+  private meshOf(job: BakeJob): Mesh {
+    const g = new InstancedBufferGeometry();
+    for (const [name, a] of Object.entries(job.geometry.attributes)) g.setAttribute(name, a);
+    g.setIndex(job.geometry.getIndex());
+    g.instanceCount = IMPOSTOR_FRAMES ** 2;
+    const mesh = new Mesh(g, job.material);
+    mesh.frustumCulled = false;
+    return mesh;
+  }
+  /** Lets the mesh go. The form's buffers are the forest's: only the renderer's record of it goes. */
+  private drop(job: BakeJob): void {
+    (
+      this.meshes.get(job) as unknown as { dispatchEvent(e: { type: string }): void } | undefined
+    )?.dispatchEvent({ type: 'dispose' });
+    this.meshes.delete(job);
   }
 
   /** The 64 frames into the target; false where the material's pipeline is still being made. */
@@ -324,12 +344,8 @@ export class GrownBaker {
     this.frame.center.value.set(...job.bounds.center);
     this.frame.radius.value = job.bounds.radius;
     this.frame.bare.value = job.bare ? 1 : 0;
-    const g = new InstancedBufferGeometry();
-    for (const [name, a] of Object.entries(job.geometry.attributes)) g.setAttribute(name, a);
-    g.setIndex(job.geometry.getIndex());
-    g.instanceCount = IMPOSTOR_FRAMES ** 2;
-    const mesh = new Mesh(g, job.material);
-    mesh.frustumCulled = false;
+    const mesh = this.meshes.get(job) ?? this.meshOf(job);
+    this.meshes.set(job, mesh);
     scene.add(mesh);
     const pipelines = DrawingPipelines.of(renderer);
     const skipped = pipelines?.skipped;
@@ -353,11 +369,9 @@ export class GrownBaker {
       renderer.autoClear = was.auto;
       scene.remove(mesh);
     }
-    // The form's buffers are the forest's: only the renderer's record of this mesh goes.
-    (mesh as unknown as { dispatchEvent(e: { type: string }): void }).dispatchEvent({
-      type: 'dispose',
-    });
-    return pipelines === null || pipelines.skipped === skipped;
+    const drawn = pipelines === null || pipelines.skipped === skipped;
+    if (drawn) this.drop(job);
+    return drawn;
   }
 
   /** The target's frames, reduced and filled level by level, into the atlas's layer. */
@@ -442,6 +456,7 @@ export class GrownBaker {
   }
 
   dispose(): void {
+    for (const job of [...this.meshes.keys()]) this.drop(job);
     this.target.dispose();
     this.texels?.destroy();
     this.outs?.forEach((t) => t.destroy());

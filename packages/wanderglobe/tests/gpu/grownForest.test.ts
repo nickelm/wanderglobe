@@ -14,6 +14,7 @@ import {
   IMPOSTOR_MAX_LOD,
 } from '../../src/render/world/forest/impostors';
 import type { ImpostorAtlas } from '../../src/render/world/forest/impostors';
+import { DrawingPipelines } from '../../src/render/common/drawingPipelines';
 import type { TerrainRenderer } from '../../src/render/world/terrain/terrainRenderer';
 import { KitStage } from '../../tools/grownKit.scene';
 import { readTrees } from '../../tools/treeKitFile';
@@ -115,6 +116,35 @@ describe.skipIf(!gpu)('the grown trees’ impostors (GPU)', () => {
     expect(layerOf('tree-fir', 1, true)).toBe(layerOf('tree-fir', 1, false));
     const bare = cover(await read(layerOf('tree-oak', 1, true), 0));
     expect(bare).toBeLessThan(cover(await read(oak, 0)));
+    layer.dispose?.();
+    stage.dispose();
+    head.dispose();
+  });
+
+  it('are baked where the pipelines compile beside the page', { timeout: 120_000 }, async () => {
+    const head = await headlessRenderer(gpu!.device, 64, 64, 4);
+    const pipelines = DrawingPipelines.on(head.renderer);
+    const stage = new KitStage(head.renderer, true);
+    const layer = new ForestLayer(
+      { exaggerationUniform: float(1) } as unknown as TerrainRenderer,
+      stage.lighting,
+      stage.climate,
+      stage.land,
+    );
+    // Two kinds are enough: each has a material of its own to wait for.
+    const kit = [...readTrees('grown')!].filter(([id]) => /^(oak|fir)-(grown|young)$/.test(id));
+    layer.grow(Promise.resolve(new Map(kit)), head.renderer);
+    const until = performance.now() + 60_000;
+    let there = false;
+    while (!there && performance.now() < until) {
+      there = layer.step();
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    expect(pipelines.skipped).toBeGreaterThan(0);
+    expect(layer.grown!.baker.left).toBe(0);
+    expect(there).toBe(true);
+    await gpu!.finish();
+    expect(gpu!.errors).toEqual([]);
     layer.dispose?.();
     stage.dispose();
     head.dispose();

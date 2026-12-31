@@ -3940,6 +3940,12 @@ The triangles fall because trees are now culled one by one; today a whole part i
 - **At load:** 40 impostor layers are baked, 24 in leaf and 16 of bare twigs, beside six kept from the older kinds. On this machine the forms are made in 0.8 to 1.1 s in one step and the impostors baked in 0.6 to 0.9 s, the longest step 0.14 to 0.2 s. This happens before trees are shown, not as they come into view.
 - **The giants** (a made-up wood of 1.3 km²): 88 become 102, and 75 of 15,534 trees (0.5%) give way.
 
+**Mended 2026-12-31, after Niklas's first look on the G14** ("I see only the canopy shells, not the real trees").
+
+- **No tree was ever placed where the pipelines compile beside the page.** The baker drew each tree with a mesh of its own and let it go at once. With the mesh went the pipeline that was still being made, and the next frame asked for it anew. The meshes now stay until they are drawn, all kinds' pipelines are asked for at once, and after 60 s the woods stand even with impostors still to bake. `tests/gpu/grownForest.test.ts` now also bakes with `DrawingPipelines` on, which nothing here did before.
+- **A fallen giant left the picture while part of it was still in view.** The floor's pieces were judged by their foot alone. One larger than 2 m is now kept until all of it is out of view.
+- **Review places** of signed-off packages are gone from the list: 179 of 231.
+
 **What to look at.** Three review places on seed 1983: a leafy wood, a conifer wood and a view over the forest, each with and without `?trees=grown`. Look at the trees 40 m off while walking, and for a line at 200 m and at 2 km.
 
 **The gate, on the G14.** In PowerShell, from the repository's root: `npm run build`, then `npm run preview` in a second window. Then:
