@@ -171,7 +171,7 @@ export class ProvingFight {
     this.hud.bare = held.length === 0;
     this.hud.setClass(of);
     // Whoever changes weapons has bars for each: a bow's shots and a spear's styles share no place.
-    this.hud.bars.take(of.class + (this.hud.deeds.other === 'Bow' ? '.spear' : ''));
+    this.hud.bars.take(of.class + (this.hud.deeds.other === 'Bow' ? '.spear' : ''), of.class);
   }
 
   /** Takes what a member of the group fights as the player's own target. */
@@ -223,6 +223,7 @@ export class ProvingFight {
     player: ProvingPlayer,
     pressed: ReadonlySet<Action>,
     picks: readonly { x: number; y: number }[],
+    binds: readonly string[] = [],
   ): void {
     this.now += dt;
     this.obstacles.update();
@@ -241,6 +242,7 @@ export class ProvingFight {
     const keys = PLACE_ACTIONS.flatMap((a, at) => (pressed.has(a) ? [at] : []));
     const quick = (at: number) => Number(this.hud.bars.on(at) === 'quick');
     for (const at of keys.sort((a, b) => quick(b) - quick(a))) this.hud.bars.key(at);
+    for (const keys of binds) this.hud.bars.bound(keys);
     for (const ask of this.asked.splice(0)) ask();
     this.hud.deeds.give();
     this.combat.step(dt);

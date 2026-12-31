@@ -63,7 +63,7 @@ export type Binding = { key: string; with?: Chord } | { button: number };
 
 /**
  * The keys that worked the second bar's places before there were bars. They still do, until a player
- * can bind them (P-074's second package).
+ * binds them to something else (P-074).
  */
 const SECOND_KEYS: Readonly<Record<number, string>> = {
   11: 'KeyF',
@@ -210,6 +210,25 @@ export const CONTEXT_ACTIONS: Readonly<Record<InputContext, readonly Action[]>> 
   ],
   ui: [],
 };
+
+/** The action that a player would lose who gives `keys` (`Ctrl+KeyF`) to something else, null for none. */
+export function actionAt(
+  bindings: Readonly<Record<Action, readonly Binding[]>>,
+  keys: string,
+): Action | null {
+  const parts = keys.split('+');
+  if (parts.includes('Shift')) return null;
+  const held = parts.length > 1 ? (parts[0].toLowerCase() as Chord) : undefined;
+  const all = actionsFor(bindings, { key: parts.at(-1)!, ...(held && { with: held }) });
+  return all.find((a) => CONTEXT_ACTIONS.ground.includes(a)) ?? null;
+}
+
+/** What an action is called where a player is told that a key has it. */
+export function actionName(a: Action): string {
+  const at = /^place(\d+)$/.exec(a);
+  if (at) return `${['1st', '2nd', '3rd'][Math.floor((+at[1] - 1) / 10)]} bar, ${+at[1] % 10}`;
+  return a.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
+}
 
 /** The actions a key or button triggers under `bindings`. */
 export function actionsFor(

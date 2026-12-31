@@ -8914,6 +8914,10 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 
 **Decided** 2026-12-30 (Niklas: "Yes to both. Proceed. Merge to main. The bolgs look great. I will turn to game UI later for details."). As recommended: ten places, a bind may choose whoever is hurt worst, one press is one act, Shift with a number stays free for binds. He gives details of the interface later, so what is built keeps to data that is easy to change.
 
+### D-1483 · 2026-12-30 · open · A main window with tabs, whose signs go to the bars
+
+**Question** (Niklas, 2026-12-30: "DAoC UI had a tabbed main window where almost every item and ability could be turned into a button to place on a quickbar"). Today the book (WP-2.244) is one long list of what a character can do; attributes, equipment and the group stand in other panels of the proving ground, and nothing of them goes to a bar. **Recommended** (P-074, section 6): the book grows into one window with the original's six tabs (Attributes, Inventory, Skills, Spells, Styles, Group), and whatever has a sign in it can go to a place on a bar or have a key. It comes before the frames that move.
+
 ### D-1449 · 2026-12-30 · holds · The forest floor and the trees before the fields
 
 **Question** (WP-2.231, WP-2.245, WP-2.248). What follows the forest floor on the world track: rolling fields and then the trees, as recommended, or the trees first?
