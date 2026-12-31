@@ -63,6 +63,11 @@ export interface PackedPlan {
    * `buildings`, `blocks` and `parcels` are empty.
    */
   grown?: GrownPlan;
+  /**
+   * What the ground's fields need of a grown plan, which they are made without (`groundOnly`): the
+   * streets that are bridges.
+   */
+  grew?: { bridges: number[] };
   /** Set where grass comes up to the ways of a wet land's settlement; kept by the ground's fields. */
   damp?: true;
 }
@@ -308,6 +313,7 @@ export function packPlan(p: SettlementPlan): PackedPlan {
         }
       : {}),
     ...(grown ? { grown: { ...p, grown, buildings: [], blocks: [], parcels: [] } } : {}),
+    ...(grown ? { grew: { bridges: grown.streets.flatMap((s, k) => (s.bridge ? [k] : [])) } } : {}),
     ...(grown?.dressing?.damp ? { damp: true as const } : {}),
   };
 }
@@ -357,10 +363,10 @@ export class FieldIndex {
     const { damp } = plan;
     for (let s = 0; s < sk.length; s++) {
       // Nobody has trodden the river's rocks under a bridge.
-      if (plan.grown?.grown.streets[s]?.bridge) continue;
+      if (plan.grew?.bridges.includes(s)) continue;
       const hw = STREET_HALF_WIDTH[sk[s]!] ?? 4;
       const own = streetPoints.subarray(so[s]!, so[s + 1]!);
-      const sp = damp || plan.grown ? simplify([...own], damp ? 0.35 : 0.2) : own;
+      const sp = damp || plan.grew ? simplify([...own], damp ? 0.35 : 0.2) : own;
       for (let i = 0; i + 3 < sp.length; i += 2) {
         const k = this.seg.length / 6;
         this.seg.push(sp[i]!, sp[i + 1]!, sp[i + 2]!, sp[i + 3]!, hw, sk[s]!);
@@ -536,7 +542,7 @@ export function chunkField(index: FieldIndex, ci: number, cj: number): Uint32Arr
   const M = Math.ceil(EDGE_FADE / step);
   const W = T + 2 * M;
   const under = new Uint8Array(W * W);
-  const grown = !!index.plan.grown;
+  const grown = !!index.plan.grew;
   for (let j = grown ? 0 : M; j < (grown ? W : W - M); j++)
     for (let i = grown ? 0 : M; i < (grown ? W : W - M); i++) {
       const b = index.blockAt(x0 + (i - M + 0.5) * step, y0 + (j - M + 0.5) * step);

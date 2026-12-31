@@ -11,6 +11,7 @@ import {
   packPlan,
 } from '../src/world/settlements/pack';
 import { segDist } from '../src/world/settlements/geom';
+import { groundOnly } from '../src/workers/cityCore';
 import { growSettlement } from '../src/world/settlements/grown';
 import { PACKS } from '../src/world/settlements/grown/packs';
 import { planSettlement } from '../src/world/settlements/plan';
@@ -91,7 +92,7 @@ describe('city rendering data', () => {
       expect(inside).toBe(ground === NO_BLOCK ? 0 : 255);
     const site = place('town', 3000, plain());
     const grown = growSettlement(site.input, site.patch, 1983, PACKS['medieval-north']!);
-    const index = new FieldIndex(packPlan(grown));
+    const index = new FieldIndex(groundOnly(packPlan(grown)));
     const [west, east] = [-1, 0].map((i) => bytes(chunkField(index, i, 0)));
     const seen = new Set<number>();
     for (const field of [west!, east!])
@@ -114,7 +115,7 @@ describe('city rendering data', () => {
   it("paints a grown town's lanes to where they meet others", () => {
     const site = place('valley', 1500, valley());
     const grown = growSettlement(site.input, site.patch, 1983, PACKS['medieval-north']!);
-    const index = new FieldIndex(packPlan(grown));
+    const index = new FieldIndex(groundOnly(packPlan(grown)));
     const fields = new Map<string, Uint32Array>();
     const T = 128;
     const step = CHUNK / T;
