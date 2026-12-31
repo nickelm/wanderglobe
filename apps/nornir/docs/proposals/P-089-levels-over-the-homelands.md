@@ -1,6 +1,6 @@
 # P-089: Levels 1 to 50 over the homelands
 
-Status: open
+Status: in build order
 Date: 2026-12-31
 Origin: `docs/design.md`, Sections 7 to 9; P-073's order, item 3; P-002's open curve
 Phase: 3, the first piece of the director
@@ -74,4 +74,4 @@ WP-3.20 needs one addition to the frozen contract between engine and game (D-680
 
 ## Decision
 
-Open.
+Approved by Niklas on 2026-12-31 with all four recommendations: a way with tame and wild ground beside it, about 40 hours from level 1 to 50, foes in the land (WP-3.22) before facts and finds (WP-3.15), and the zones in the contract, read-only (D-1550 to D-1552).

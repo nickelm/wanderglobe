@@ -9335,3 +9335,25 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-1549 · 2026-12-31 · holds · Peoples with Celtic roots build with the greens
 
 **Decision** (P-087, D-1527). The history names the pack `celtic-greens` for every culture on a Celtic base, wherever it lives, as it names `norse-longhouses` for the Norse (D-1469). `HISTORY_VERSION` rises to 15, so that a world kept from before is settled anew; its towns, names and past stay the same, and only the Celtic ones are built differently.
+
+### D-1550 · 2026-12-31 · holds · The zones join the contract, read-only
+
+**Decision** (P-089; approved by Niklas on 2026-12-31, as D-680 asks). `@nickelm/wanderglobe/contract` exports `Zones`, `ZoneRecord` and `NO_ZONE`: a zone id for each global cell and the list of records with name, area, anchor, commonest biome and province. The boundary distance and a zone's look stay the renderer's and are not frozen. No digest changes.
+
+**Rationale.** D-044 foresaw this for the time when the director begins. Until now only the renderer and the map read zones, and nothing that plans did.
+
+### D-1551 · 2026-12-31 · holds · Levels rise along a way, and the country beside it by how peopled it is
+
+**Decision** (P-089, option B; Niklas, 2026-12-31). Each realm has a way of about 150 km by road from its start, along which the levels rise from 1 to 50 (level 5 at 2.5 km, 10 at 8, 20 at 25, 30 at 55, 40 at 95), meant for about 40 hours of play. The land is cut into named areas, 3 km wide at level 1 and 17 km at level 50, each with a band of three to seven levels. Beside the ways a place has its level from how peopled the country is for 45 km around, ranked over the homelands: the most peopled tenth is for levels up to 20 and the emptiest eighth for 46 and up. Round a shard it is always near 50, and near a start never higher than the way at that distance.
+
+**Rationale.** The proposal asked for the distance to towns and roads. On seed 1983 that gave a homeland that was nearly all level 50 (it has 67 towns in the whole world), and with villages counted it gave a speckled map where neighbors differed by twenty levels. The peopled country varies slowly, so a player can read it, and the ranking gives every world land for all levels.
+
+### D-1552 · 2026-12-31 · holds · How a start and its way are chosen
+
+**Decision** (WP-3.20). Of the three villages the history offers a realm, the director takes one with a whole way before it and a mean slope of at most 15% within 500 m, and among those the best by the history's judgment, its slope and the land round it. The host measures the slope, since the graph does not know it (Rule 9). The way is the road, of some hundreds, that passes the most sights and zones, goes farthest and ends in wild land; it is marked down for foreign land, for the sea and for coming back near itself. It passes through the capital where that costs little.
+
+### D-1553 · 2026-12-31 · holds · A settlement that nobody lives in is not handed to the engine
+
+**Decision** (WP-3.20). `worldGiven` leaves out a settlement with nobody in it above the ground; one under the ground needs its least number of people above, as before. No `HISTORY_VERSION` changes, since a world with such a settlement could not be built.
+
+**Rationale.** The engine refuses a settlement of no people, and seed 99 has one: the whole world failed to build because of a single empty village.
