@@ -2,6 +2,66 @@
   "description": "The review places (D-643): sites a package's handover asks to look at, listed in the Places panel (L) as `Review: <package> — <name>` for the world of their seed, newest package first, and reached by ?goto=review:n. One entry per site: seed, package, date, name, look (what to look at) and one pose: eye (lat, lon, height over the drawn ground, heading, pitch; degrees and m), cam (the free camera's cam=: lat,lon,altitude,heading,pitch,fov) or place (another place as ?goto= names it). town names what it shows in a grown settlement, found in its plan (townStops.ts). An entry may set the clock: day (whole days since the world began) and local hour. See src/dev/reviewPlaces.ts. settled: which towns the world must have: absent, the engine's own (the app's ?history=0); given, those its history gave (the app's default); any, for the land alone.",
   "places": [
     {
+      "seed": "3",
+      "package": "WP-2.257",
+      "date": "2026-12-30",
+      "name": "the main street of Shawarsonn",
+      "look": "It runs straight down the mountainside, about 320 m in 844 m (it bends with WP-2.255). On the left the lane's steps end at the street's edge; their slabs used to lie across its paving.",
+      "eye": {
+        "lat": 13.823292,
+        "lon": -136.781412,
+        "height": 2,
+        "heading": 315.71,
+        "pitch": -11.46
+      },
+      "clock": {
+        "day": 172,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.257",
+      "date": "2026-12-30",
+      "name": "the pasture inside the wall of Shawarsonn",
+      "look": "From 60 m up. The pasture along the wall and on the steep ground was bare forest floor, and the town's grass ended in a polygon; now it fades out.",
+      "eye": {
+        "lat": 13.813552,
+        "lon": -136.787312,
+        "height": 60,
+        "heading": 331.26,
+        "pitch": -25.78
+      },
+      "clock": {
+        "day": 172,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "3",
+      "package": "WP-2.257",
+      "date": "2026-12-30",
+      "name": "where flights of steps meet in Keshaw",
+      "look": "Where the lanes meet, the steps leave a landing free, and the side lane's paving reaches it.",
+      "eye": {
+        "lat": -1.762632,
+        "lon": -92.476884,
+        "height": 1.8,
+        "heading": 340.18,
+        "pitch": -8.62
+      },
+      "clock": {
+        "day": 355,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
       "seed": "1983",
       "package": "WP-3.18",
       "date": "2026-12-31",
@@ -149,66 +209,6 @@
       "view": "mark-3770-floor"
     },
     {
-      "seed": "3",
-      "package": "WP-2.257",
-      "date": "2026-12-30",
-      "name": "the main street of Shawarsonn",
-      "look": "It runs straight down the mountainside, about 320 m in 844 m (it bends with WP-2.255). On the left the lane's steps end at the street's edge; their slabs used to lie across its paving.",
-      "eye": {
-        "lat": 13.823292,
-        "lon": -136.781412,
-        "height": 2,
-        "heading": 315.71,
-        "pitch": -11.46
-      },
-      "clock": {
-        "day": 172,
-        "hour": 11
-      },
-      "settled": "given",
-      "history": "nornir-14"
-    },
-    {
-      "seed": "3",
-      "package": "WP-2.257",
-      "date": "2026-12-30",
-      "name": "the pasture inside the wall of Shawarsonn",
-      "look": "From 60 m up. The pasture along the wall and on the steep ground was bare forest floor, and the town's grass ended in a polygon; now it fades out.",
-      "eye": {
-        "lat": 13.813552,
-        "lon": -136.787312,
-        "height": 60,
-        "heading": 331.26,
-        "pitch": -25.78
-      },
-      "clock": {
-        "day": 172,
-        "hour": 11
-      },
-      "settled": "given",
-      "history": "nornir-14"
-    },
-    {
-      "seed": "3",
-      "package": "WP-2.257",
-      "date": "2026-12-30",
-      "name": "where flights of steps meet in Keshaw",
-      "look": "Where the lanes meet, the steps leave a landing free, and the side lane's paving reaches it.",
-      "eye": {
-        "lat": -1.762632,
-        "lon": -92.476884,
-        "height": 1.8,
-        "heading": 340.18,
-        "pitch": -8.62
-      },
-      "clock": {
-        "day": 355,
-        "hour": 11
-      },
-      "settled": "given",
-      "history": "nornir-14"
-    },
-    {
       "seed": "1983",
       "package": "WP-2.248c",
       "date": "2026-12-31",
@@ -267,90 +267,6 @@
       },
       "view": "leafyvista-noon",
       "settled": "any"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.14",
-      "date": "2026-12-30",
-      "name": "the Aqueduct of Dinog over its river",
-      "look": "Dry since the year 2193, when farmers had bored so many holes in it that nothing was left for the town. Two rows of arches, some of them fallen. Walk through under the arches: the piers stop you, the openings do not.",
-      "eye": {
-        "lat": 8.939369,
-        "lon": -59.414786,
-        "height": 17.0,
-        "heading": 105.05,
-        "pitch": 1.15
-      },
-      "clock": {
-        "day": 200,
-        "hour": 15
-      },
-      "settled": "given",
-      "history": "nornir-14",
-      "view": "aqueduct-dinog"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.14",
-      "date": "2026-12-30",
-      "name": "the Aqueduct of Meiga, in use",
-      "look": "Finished in 1888. Three rows of arches over a river, the tallest of the world's aqueducts. Follow it to either end: on one side the tower at the edge of Meiga, on the other the spring's house in the hill.",
-      "eye": {
-        "lat": 21.642218,
-        "lon": -70.906725,
-        "height": 24.8,
-        "heading": 218.65,
-        "pitch": 1.15
-      },
-      "clock": {
-        "day": 200,
-        "hour": 15
-      },
-      "settled": "given",
-      "history": "nornir-14",
-      "view": "aqueduct-meiga"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.14",
-      "date": "2026-12-30",
-      "name": "the Aqueduct of Akewodan from 3 km",
-      "look": "A ruin for nineteen centuries, on the hills straight ahead. Do you notice it, and would you walk there?",
-      "eye": {
-        "lat": -45.267508,
-        "lon": 160.565739,
-        "height": 2,
-        "heading": 320.42,
-        "pitch": 0.0
-      },
-      "clock": {
-        "day": 20,
-        "hour": 15
-      },
-      "settled": "given",
-      "history": "nornir-14",
-      "view": "aqueduct-akewodan-3km"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.14",
-      "date": "2026-12-30",
-      "name": "the Aqueduct of Resolm over two roads",
-      "look": "Two wide arches let the roads through. No light should fall between the arches where they meet.",
-      "eye": {
-        "lat": 43.982044,
-        "lon": -108.076423,
-        "height": 3,
-        "heading": 345.76,
-        "pitch": 1.15
-      },
-      "clock": {
-        "day": 200,
-        "hour": 15
-      },
-      "settled": "given",
-      "history": "nornir-14",
-      "view": "aqueduct-resolm-road"
     },
     {
       "seed": "2024",
@@ -648,384 +564,6 @@
       },
       "view": "cam",
       "settled": "any"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.13",
-      "date": "2026-12-30",
-      "name": "the Ruins of Haelmaed: a temple's gable",
-      "look": "In 1399 the town built a temple \"whose roof could be seen from Duvmaed\"; in 2490 the Kingdom of Tulun burned the town. The gable still stands, black on its upper stones. Walk up to it and through its doorway.",
-      "eye": {
-        "lat": 45.47961,
-        "lon": 98.605741,
-        "height": 7,
-        "heading": 0,
-        "pitch": -3.44
-      },
-      "clock": {
-        "day": 200,
-        "hour": 15
-      },
-      "settled": "given",
-      "history": "nornir-14",
-      "view": "ruin-haelmaed"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.13",
-      "date": "2026-12-30",
-      "name": "the Ruins of Lienar Thraeth: temple, tower and guild hall",
-      "look": "A town of 2,700 people in dry country. On the left the temple's gable beside the corner of its tower, on the right the guild hall. Are they tall enough?",
-      "eye": {
-        "lat": -31.939101,
-        "lon": -60.901318,
-        "height": 7,
-        "heading": 0,
-        "pitch": -3.44
-      },
-      "clock": {
-        "day": 20,
-        "hour": 15
-      },
-      "settled": "given",
-      "history": "nornir-14",
-      "view": "ruin-lienar-thraeth"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.13",
-      "date": "2026-12-30",
-      "name": "Lienar Thraeth from 1 km",
-      "look": "The same ruin from 1 km to the north: temple and guild hall stand on the skyline. Walk toward them.",
-      "eye": {
-        "lat": -31.806318,
-        "lon": -60.901318,
-        "height": 1.8,
-        "heading": 180,
-        "pitch": 0.57
-      },
-      "clock": {
-        "day": 20,
-        "hour": 15
-      },
-      "settled": "given",
-      "history": "nornir-14",
-      "view": "ruin-lienar-thraeth-km"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.13",
-      "date": "2026-12-30",
-      "name": "the Ruins of Inifoze from 1 km",
-      "look": "A town of 1,283 people, seen from 1 km to the south over open land: look for the doorway, the gable and the tower of its temple on the skyline, straight ahead. Do you notice it, and would you walk there?",
-      "eye": {
-        "lat": 20.618666,
-        "lon": 91.757812,
-        "height": 1.8,
-        "heading": 0,
-        "pitch": 0.57
-      },
-      "clock": {
-        "day": 200,
-        "hour": 15
-      },
-      "settled": "given",
-      "history": "nornir-14",
-      "view": "ruin-inifoze-km"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.13",
-      "date": "2026-12-30",
-      "name": "a burned town: Halacar",
-      "look": "Burned by the Hold of Laral Woda in 2944. The whole ruin is black, and most walls still stand.",
-      "eye": {
-        "lat": -32.205254,
-        "lon": 140.976563,
-        "height": 7,
-        "heading": 0,
-        "pitch": -3.44
-      },
-      "clock": {
-        "day": 20,
-        "hour": 15
-      },
-      "settled": "given",
-      "history": "nornir-14",
-      "view": "ruin-halacar"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.13",
-      "date": "2026-12-30",
-      "name": "a village burned three years ago: Farv",
-      "look": "126 people lived here. A village has no temple of stone, only its houses.",
-      "eye": {
-        "lat": 33.610051,
-        "lon": 86.732736,
-        "height": 7,
-        "heading": 0,
-        "pitch": -3.44
-      },
-      "clock": {
-        "day": 200,
-        "hour": 15
-      },
-      "settled": "given",
-      "history": "nornir-14",
-      "view": "ruin-farv"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.13",
-      "date": "2026-12-30",
-      "name": "a villa: the house of Gogrith",
-      "look": "Built in 2070 for a physician to the throne, left in 2215 when the empire fell: two gateposts, a yard, a colonnade, the gable of the hall, and a bath house whose round pool is sunk into the ground. Climb down into the pool and out again.",
-      "eye": {
-        "lat": -4.880764,
-        "lon": 136.248299,
-        "height": 7,
-        "heading": 0,
-        "pitch": -3.44
-      },
-      "clock": {
-        "day": 20,
-        "hour": 15
-      },
-      "settled": "given",
-      "history": "nornir-14",
-      "view": "villa-gogrith"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.13",
-      "date": "2026-12-30",
-      "name": "a villa in dry country: the house of Kaltraene",
-      "look": "Left 150 years ago. The largest villa of the three empires round it, its yard wall nearly whole.",
-      "eye": {
-        "lat": 40.347913,
-        "lon": -158.174769,
-        "height": 7,
-        "heading": 0,
-        "pitch": -3.44
-      },
-      "clock": {
-        "day": 200,
-        "hour": 15
-      },
-      "settled": "given",
-      "history": "nornir-14",
-      "view": "villa-kaltraene"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.11",
-      "date": "2026-12-30",
-      "name": "the Norse starting village of Freksolm",
-      "look": "The best of three places where a Norse character could begin in this history: 212 people on a river bank. The view is from 30 m over its edge.",
-      "eye": {
-        "lat": 51.303589,
-        "lon": 113.841422,
-        "height": 30,
-        "heading": 0,
-        "pitch": -11.46
-      },
-      "clock": {
-        "day": 200,
-        "hour": 14
-      },
-      "settled": "given",
-      "history": "nornir-14",
-      "view": "start-freksolm"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.11",
-      "date": "2026-12-30",
-      "name": "the Celtic starting village of Pael Kych",
-      "look": "The best of three places where a Celtic character could begin: 251 people below a heather moor.",
-      "eye": {
-        "lat": 35.753832,
-        "lon": -60.117187,
-        "height": 30,
-        "heading": 0,
-        "pitch": -11.46
-      },
-      "clock": {
-        "day": 200,
-        "hour": 14
-      },
-      "settled": "given",
-      "history": "nornir-14",
-      "view": "start-pael-kych"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.11",
-      "date": "2026-12-30",
-      "name": "the English starting village of Solbolcrof",
-      "look": "The best of three places where an English character could begin: 238 people in a clearing of broad woods.",
-      "eye": {
-        "lat": -13.929964,
-        "lon": 146.601564,
-        "height": 48,
-        "heading": 0,
-        "pitch": -17.19
-      },
-      "clock": {
-        "day": 20,
-        "hour": 14
-      },
-      "settled": "given",
-      "history": "nornir-14",
-      "view": "start-solbolcrof"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.12",
-      "date": "2026-12-30",
-      "name": "a farm of the past, on the steppe",
-      "look": "The footings of a house and its byre in dry grassland, knee-high at most.",
-      "eye": {
-        "lat": -34.860214,
-        "lon": 133.486826,
-        "height": 3.2,
-        "heading": 159.46,
-        "pitch": -6.88
-      },
-      "clock": {
-        "day": 20,
-        "hour": 14
-      },
-      "settled": "given",
-      "history": "nornir-14",
-      "view": "remains-farm"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.12",
-      "date": "2026-12-30",
-      "name": "a hall that burned",
-      "look": "A hall in a meadow, black with soot, walls waist to shoulder high.",
-      "eye": {
-        "lat": 29.448499,
-        "lon": 103.162083,
-        "height": 3.2,
-        "heading": 210.79,
-        "pitch": -6.88
-      },
-      "clock": {
-        "day": 200,
-        "hour": 14
-      },
-      "settled": "given",
-      "history": "nornir-14",
-      "view": "remains-burned-hall"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.12",
-      "date": "2026-12-30",
-      "name": "a lone gable",
-      "look": "One wall that still stands on the plain, with its rubble.",
-      "eye": {
-        "lat": -36.68064,
-        "lon": 122.025672,
-        "height": 3.2,
-        "heading": 241.46,
-        "pitch": -6.88
-      },
-      "clock": {
-        "day": 20,
-        "hour": 14
-      },
-      "settled": "given",
-      "history": "nornir-14",
-      "view": "remains-gable"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.12",
-      "date": "2026-12-30",
-      "name": "the footings of a longhouse",
-      "look": "Norse: low walls whose long sides bow out like a ship.",
-      "eye": {
-        "lat": 23.689785,
-        "lon": 100.410573,
-        "height": 3.2,
-        "heading": 10.55,
-        "pitch": -6.88
-      },
-      "clock": {
-        "day": 200,
-        "hour": 14
-      },
-      "settled": "given",
-      "history": "nornir-14",
-      "view": "remains-longhouse"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.12",
-      "date": "2026-12-30",
-      "name": "a stone circle in the desert",
-      "look": "Celtic: a ring of standing stones, some gone.",
-      "eye": {
-        "lat": -24.850904,
-        "lon": -62.186854,
-        "height": 3.2,
-        "heading": 219.39,
-        "pitch": -6.88
-      },
-      "clock": {
-        "day": 20,
-        "hour": 14
-      },
-      "settled": "given",
-      "history": "nornir-14",
-      "view": "remains-stone-circle"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.8b",
-      "date": "2026-12-30",
-      "name": "the Old Bualarog Road and the Ruins of Roher Carthin",
-      "look": "An overgrown road crosses a sandy hollow, a few paving stones still showing, toward a ruin whose temple stands on the skyline. Follow it into the ruin.",
-      "eye": {
-        "lat": 33.320116,
-        "lon": -75.838201,
-        "height": 2.5,
-        "heading": 242.56,
-        "pitch": -2.86
-      },
-      "clock": {
-        "day": 200,
-        "hour": 15
-      },
-      "settled": "given",
-      "history": "nornir-14",
-      "view": "old-road-gate"
-    },
-    {
-      "seed": "1983",
-      "package": "WP-3.8b",
-      "date": "2026-12-30",
-      "name": "the Old Bualarog Road, 1.5 km from the ruin",
-      "look": "The same road in a wood: old paving in patches between the trunks. Follow it by eye either way; one way leads to the ruin.",
-      "eye": {
-        "lat": 33.443315,
-        "lon": -75.586877,
-        "height": 1.8,
-        "heading": 51.54,
-        "pitch": -6.88
-      },
-      "clock": {
-        "day": 200,
-        "hour": 15
-      },
-      "settled": "given",
-      "history": "nornir-14",
-      "view": "old-road-far"
     },
     {
       "seed": "1983",

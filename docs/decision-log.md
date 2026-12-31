@@ -9088,6 +9088,12 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 
 **Decision** (WP-3.14). The share of the bays that fell follows from the ruin's state, from an eighth of one that still stands to four fifths of a buried one. Bays fall 2 to 12 at a time and leave stumps, short piers and rubble. Where an army cut it, a gap of 6 to 14 bays lies near the town. Trees keep 9 m off an aqueduct in use and 4.5 m off a dry one.
 
+### D-1428 · 2026-12-30 · holds · Roofs hold a body by the ground's own rule
+
+**Question** (WP-2.246 (a)). Longhouses' roofs fall at 42° to 49° and the northern houses' at 36° to 50°, while Nornir's body slides on more than 46°. Do roofs get a limit of their own, so that every low one bears a runner? **Recommendation.** Yes, 52° for roofs; the ground's limit stays.
+
+**Decided** 2026-12-30 (Niklas: "It's okay to slide off a steep roof; that should be the same regardless of whether it is terrain or roof. I just want the right shape for the collision."). One limit for ground and roofs: a body stands on a turf roof and slides off steep thatch. The collision follows the drawn shape of the roof.
+
 ### D-1497 · 2026-12-30 · holds · A ruin's walls are built stone by stone in code
 
 **Decision** (WP-3.18, P-083). Walls, gables and towers of a host's sites no longer come from stretched models. Each is a grid of cells the size of a stone, 0.62 by 0.42 m, and every cell stands or has fallen. The mesh follows the edge between the two and breaks it; the arches of doors and windows keep a dressed edge. The boxes a body meets cover the same cells, merged where their tops lie within half a meter.
@@ -9115,9 +9121,3 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 **Decision** (P-087; Niklas, 2026-12-31). Settlements of the Celtic realm get a style pack of their own in two stages. First the village on the northern houses: open pavilions, one slender tower with a pointed cap in a village and up to three in a town, wattle and hedges, pale lamps, and on the green either a great old tree or a ring of plain standing stones, one of the two per settlement (WP-2.266). Then oval houses, two half-round ends on a short middle under one thatch (WP-2.267). True round houses wait for P-069's round homesteads. Towns keep a wall, as a turf bank with a hedge and timber gates. All peoples of the realm share the one look first; variations by people may follow.
 
 **Rationale.** Celtic and English cultures build with the same pack today, so only names and flags tell them apart. An oval house reads as round from a hill at about a third of the cost, and its rooms, doors and walking keep their rules.
-
-### D-1428 · 2026-12-30 · holds · Roofs hold a body by the ground's own rule
-
-**Question** (WP-2.246 (a)). Longhouses' roofs fall at 42° to 49° and the northern houses' at 36° to 50°, while Nornir's body slides on more than 46°. Do roofs get a limit of their own, so that every low one bears a runner? **Recommendation.** Yes, 52° for roofs; the ground's limit stays.
-
-**Decided** 2026-12-30 (Niklas: "It's okay to slide off a steep roof; that should be the same regardless of whether it is terrain or roof. I just want the right shape for the collision."). One limit for ground and roofs: a body stands on a turf roof and slides off steep thatch. The collision follows the drawn shape of the roof.
