@@ -667,6 +667,9 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.19** graves and small remains (P-083, D-1501 to D-1503): a walled graveyard by every temple of a ruin, dead trees by age, more small remains round the starting villages. Signed off 2026-12-31 ([report](docs/history/graves-and-small-remains.md)). For the world track: draw `LaidSite.trees` and give them solids.
 - [ ] Villas have no road of their own (WP-3.13), and trees grow inside ruins in a wood.
 - [ ] **Points of interest** for the historian, later: castles, dungeons, magical domes, mage towers (P-026's note, D-1481, open).
+- [ ] **Camp sites** for the historian (Niklas, 2026-12-31, passed on by the world track): a good place for a camp as a kind of small site, such as the one he found on seed 1983 (`cam=-30.605235,160.645303,117.51,-168.55,-11.98,50.0`). Goes with foes in the land (WP-3.22, P-089, proposed) and with his idea of a simple shelter and a campfire that speeds recovery.
+- [ ] **Giants asleep in the land** for the historian (Niklas, 2026-12-31, the same way): huge trolls who fell asleep and became boulders and hills. A legend tells of them and a place is named after them; a candidate for facts and finds (WP-3.15).
+- [ ] Look at a ruin in a wood once the woods have their swells and humps (WP-2.158, world track).
 - [x] **WP-2.258** occlusion near the eye (P-081, D-1467): signed off 2026-12-30. Unmeasured: its time on the G14, and shimmer in grass and leaves.
 - [x] **The Norse longhouses** (`GivenCulture.pack`, D-1468, D-1469): the history names the pack; `HISTORY_VERSION` 13, 2026-12-30.
 - [ ] **P-082** the explorer's path (D-1475 to D-1477): **WP-3.17** a richer history, with WP-3.13; **WP-3.15** facts and finds and **WP-3.16** the timeline and scholarship after levels 1 to 50.
