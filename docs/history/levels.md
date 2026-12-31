@@ -17,36 +17,36 @@ Every realm of every seed has its start and its way, and the check of the packag
 
 | Seed | Realm           | Start            | People | Slope | Way    | Areas | Longest step | With a settlement | With a trace of the past |
 | ---- | --------------- | ---------------- | ------ | ----- | ------ | ----- | ------------ | ----------------- | ------------------------ |
-| 1983 | Taureem         | Freksolm         | 212    | 3.6%  | 169 km | 18    | 39 min       | 16                | 4                        |
-| 1983 | Meigaruan       | Luanenaeth       | 46     | 2.8%  | 167 km | 18    | 39 min       | 10                | 1                        |
-| 1983 | Traleth         | Solbolcrof       | 238    | 11.6% | 155 km | 17    | 39 min       | 15                | 2                        |
-| 1    | Beheem          | Dunutanne        | 184    | 6.1%  | 167 km | 18    | 35 min       | 17                | 5                        |
-| 1    | Cranath Rendo   | Cuyath Laethar   | 263    | 12.9% | 153 km | 17    | 39 min       | 15                | 6                        |
-| 1    | Enkene          | Lensnenk         | 237    | 4.8%  | 160 km | 17    | 40 min       | 9                 | 3                        |
-| 2    | Enyoth          | Nasnest          | 98     | 4.9%  | 170 km | 18    | 37 min       | 16                | 5                        |
-| 2    | Thrale Thare    | Giefynt          | 51     | 4.4%  | 164 km | 17    | 35 min       | 15                | 7                        |
-| 2    | Meerbomp        | Tadeth           | 49     | 12.3% | 166 km | 18    | 36 min       | 14                | 6                        |
-| 3    | Forvod          | Stokhall         | 225    | 8.4%  | 172 km | 18    | 39 min       | 17                | 3                        |
-| 3    | Corthy          | Nirennad         | 219    | 2.3%  | 158 km | 17    | 39 min       | 14                | 6                        |
-| 3    | Shrame Wolde    | Graleward        | 36     | 6.3%  | 160 km | 17    | 33 min       | 14                | 9                        |
-| 4    | Ekesh           | Maur Dresoem     | 287    | 2.1%  | 171 km | 18    | 40 min       | 18                | 4                        |
-| 4    | Threve Nael     | Gievolinneg      | 193    | 6.4%  | 163 km | 17    | 41 min       | 15                | 8                        |
-| 4    | Hutheth         | Wushwif          | 198    | 13.1% | 158 km | 17    | 40 min       | 16                | 3                        |
-| 5    | Bolhalm         | Drombrek         | 231    | 2.6%  | 171 km | 18    | 40 min       | 14                | 4                        |
-| 5    | Bualafed        | Brenn Monun      | 142    | 13.7% | 155 km | 17    | 37 min       | 11                | 1                        |
-| 5    | Arhiem          | Heeshmeer        | 159    | 13.3% | 158 km | 17    | 38 min       | 10                | 6                        |
-| 7    | Kiedark         | Folidennor       | 34     | 7.9%  | 160 km | 17    | 40 min       | 15                | 4                        |
-| 7    | Nolglin         | Coluchoth Glich  | 181    | 2.6%  | 170 km | 18    | 38 min       | 16                | 4                        |
-| 7    | Plongall        | Thutharp         | 202    | 4.9%  | 151 km | 17    | 37 min       | 17                | 5                        |
-| 11   | Raelborv        | Wethwolt         | 223    | 8.0%  | 165 km | 18    | 36 min       | 14                | 3                        |
-| 11   | Cronithrin      | Brath Nireth     | 286    | 2.1%  | 166 km | 18    | 38 min       | 18                | 7                        |
-| 11   | Awollin         | Sheap Shimborin  | 159    | 5.1%  | 161 km | 17    | 41 min       | 15                | 4                        |
-| 42   | Haelont         | Marn Rautonn     | 42     | 9.8%  | 169 km | 18    | 39 min       | 18                | 5                        |
-| 42   | Brolwyl         | Modoth Lareg     | 168    | 4.7%  | 160 km | 17    | 38 min       | 15                | 4                        |
-| 42   | Naserfroth      | Trelm Aishercrof | 116    | 4.5%  | 159 km | 17    | 40 min       | 13                | 5                        |
-| 99   | Krefark         | Ner Lunheem      | 40     | 0.8%  | 155 km | 17    | 36 min       | 15                | 4                        |
-| 99   | Thuarthi Lieril | Gualvonal Mierig | 206    | 11.6% | 169 km | 18    | 39 min       | 17                | 6                        |
-| 99   | Brinnow         | Nalmow           | 34     | 1.8%  | 156 km | 17    | 38 min       | 15                | 8                        |
+| 1983 | Taureem         | Freksolm         | 212    | 7%    | 169 km | 18    | 39 min       | 16                | 4                        |
+| 1983 | Meigaruan       | Carthe Narrol    | 293    | 13%   | 161 km | 17    | 33 min       | 17                | 3                        |
+| 1983 | Traleth         | Solbolcrof       | 238    | 12%   | 155 km | 17    | 39 min       | 15                | 2                        |
+| 1    | Beheem          | Dunutanne        | 184    | 7%    | 167 km | 18    | 35 min       | 17                | 4                        |
+| 1    | Cranath Rendo   | Cuyath Laethar   | 263    | 12%   | 153 km | 17    | 39 min       | 15                | 6                        |
+| 1    | Enkene          | Lensnenk         | 237    | 12%   | 160 km | 17    | 40 min       | 9                 | 3                        |
+| 2    | Enyoth          | Yethork          | 100    | 2%    | 158 km | 17    | 40 min       | 11                | 8                        |
+| 2    | Thrale Thare    | Gvae Ginath      | 100    | 8%    | 161 km | 17    | 40 min       | 12                | 7                        |
+| 2    | Meerbomp        | Tadeth           | 100    | 4%    | 166 km | 18    | 36 min       | 14                | 6                        |
+| 3    | Forvod          | Stokhall         | 225    | 8%    | 172 km | 18    | 39 min       | 17                | 3                        |
+| 3    | Corthy          | Nirennad         | 219    | 1%    | 158 km | 17    | 39 min       | 14                | 6                        |
+| 3    | Shrame Wolde    | Graleward        | 100    | 5%    | 160 km | 17    | 33 min       | 14                | 8                        |
+| 4    | Ekesh           | Maur Dresoem     | 287    | 2%    | 171 km | 18    | 40 min       | 18                | 4                        |
+| 4    | Threve Nael     | Gievolinneg      | 193    | 6%    | 171 km | 18    | 40 min       | 15                | 6                        |
+| 4    | Hutheth         | Wushwif          | 198    | 12%   | 158 km | 17    | 40 min       | 16                | 3                        |
+| 5    | Bolhalm         | Drombrek         | 231    | 3%    | 171 km | 18    | 40 min       | 14                | 4                        |
+| 5    | Bualafed        | Brenn Monun      | 142    | 14%   | 155 km | 17    | 37 min       | 11                | 1                        |
+| 5    | Arhiem          | Heeshmeer        | 159    | 13%   | 158 km | 17    | 38 min       | 10                | 6                        |
+| 7    | Kiedark         | Folidennor       | 100    | 8%    | 160 km | 17    | 40 min       | 15                | 5                        |
+| 7    | Nolglin         | Coluchoth Glich  | 181    | 3%    | 170 km | 18    | 38 min       | 16                | 4                        |
+| 7    | Plongall        | Ferth Kych       | 100    | 4%    | 154 km | 17    | 35 min       | 15                | 3                        |
+| 11   | Raelborv        | Wethwolt         | 223    | 8%    | 165 km | 18    | 36 min       | 14                | 3                        |
+| 11   | Cronithrin      | Brath Nireth     | 286    | 2%    | 166 km | 18    | 38 min       | 18                | 8                        |
+| 11   | Awollin         | Chasteth         | 100    | 4%    | 159 km | 17    | 36 min       | 15                | 6                        |
+| 42   | Haelont         | Marn Rautonn     | 100    | 3%    | 169 km | 18    | 39 min       | 18                | 5                        |
+| 42   | Brolwyl         | Modoth Lareg     | 168    | 5%    | 160 km | 17    | 38 min       | 15                | 5                        |
+| 42   | Naserfroth      | Trelm Aishercrof | 116    | 5%    | 159 km | 17    | 40 min       | 13                | 5                        |
+| 99   | Krefark         | Ner Lunheem      | 100    | 1%    | 155 km | 17    | 36 min       | 15                | 4                        |
+| 99   | Thuarthi Lieril | Gualvonal Mierig | 206    | 12%   | 169 km | 18    | 39 min       | 17                | 6                        |
+| 99   | Brinnow         | Weapow           | 100    | 12%   | 168 km | 18    | 38 min       | 10                | 7                        |
 
 ![The ways of the ten seeds](images/levels-ten-seeds.webp)
 

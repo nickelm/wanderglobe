@@ -8,8 +8,7 @@
  * The world is one `browser.world.preview.ts` wrote with GIVEN (Nornir's `levels.preview.ts`,
  * STEP=ask) and GIVEN_KEY (`historyKey`). Env: SEED (1983), REALM (0), APP, WALK=0 stops at the map, WAIT (0) seconds
  * between the title and its picture, SHOTS=walk leaves out the map's.
- * Output: tools/out/levels-*.png; on lavapipe the page's picture and the canvas's
- * are two files.
+ * Output: tools/out/levels-*.png; `-page` is the page over the frame, the other the frame alone.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -31,10 +30,26 @@ page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => {
   if (m.type() === 'error' || m.type() === 'warning' || env.CONSOLE) log(m.text().slice(0, 300));
 });
+/** The canvas's frame, and the page over it as a player sees it: lavapipe's canvas is empty in a screenshot. */
 const shot = async (name) => {
+  const { png } = await capture(page, 1_800_000);
+  writeFileSync(join(OUT, `levels-${name}.png`), png);
+  await page.evaluate(
+    (src) => {
+      const under = Object.assign(new Image(), { id: 'under', src });
+      under.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:-1';
+      document.body.append(under);
+      const style = Object.assign(document.createElement('style'), { id: 'under-style' });
+      style.textContent = 'canvas{opacity:0!important}.lil-gui{display:none!important}';
+      document.head.append(style);
+      return under.decode();
+    },
+    `data:image/png;base64,${Buffer.from(png).toString('base64')}`,
+  );
   await page.screenshot({ path: join(OUT, `levels-${name}-page.png`), timeout: 300_000 });
-  const frame = await capture(page, 1_800_000);
-  writeFileSync(join(OUT, `levels-${name}.png`), frame.png);
+  await page.evaluate(() => {
+    for (const id of ['under', 'under-style']) document.getElementById(id)?.remove();
+  });
   log('shot', name);
 };
 try {
@@ -85,16 +100,12 @@ try {
     await shot('title');
     if (env.WAIT) {
       await page.waitForTimeout(1000 * Number(env.WAIT));
+      // The title once more, over the ground that has come by now.
+      await page.$eval('.wg-area', (e) => e.classList.add('wg-area-on'));
+      await page.waitForTimeout(3000);
       await shot('walk');
     }
   }
-  if (env.DUMP)
-    writeFileSync(
-      env.DUMP,
-      await page.evaluate(() =>
-        JSON.stringify(window.__dw, (k, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v)),
-      ),
-    );
   const p = await page.evaluate(() => ({ e: window.__probe.gpuErrors, lost: window.__probe.lost }));
   log(
     'page errors',
