@@ -56,6 +56,18 @@ body {
   }
 }
 
+/* With the game's interface: under the group's window, and folded only its title (P-084). */
+.pg-panel:has(> .pg-title):where(.pg-panel-under) {
+  top: 204px;
+  left: 22px;
+  max-height: calc(100dvh - 420px);
+  min-width: 170px;
+}
+
+.pg-panel-tucked > :not(.pg-title) {
+  display: none;
+}
+
 /* So it does on a touch screen held upright. */
 .pg-panel.pg-panel-touch {
   max-height: calc(100dvh - 342px - env(safe-area-inset-top) - env(safe-area-inset-bottom));

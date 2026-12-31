@@ -6,16 +6,11 @@
  */
 import type { WorldTime } from '@nickelm/wanderglobe/core';
 import type { EventPlace, WorldEvents } from '@nickelm/wanderglobe/query';
-import { CHARACTER_TUNING, uphillShare } from '../character/movement';
+import { CHARACTER_TUNING } from '../character/movement';
 import { CHALLENGE } from './numbers';
 
-/** The time a run takes over heights `step` m apart (s), slowed uphill as the character is. */
-export function runTime(heights: readonly number[], step: number): number {
-  let t = 0;
-  for (let i = 1; i < heights.length; i++)
-    t += step / (CHARACTER_TUNING.run * uphillShare((heights[i]! - heights[i - 1]!) / step));
-  return t;
-}
+/** The time a run of `length` m takes (s): as long uphill as on flat ground (D-1484). */
+export const runTime = (length: number): number => length / CHARACTER_TUNING.run;
 
 /** The time an attempt has (s) for a way estimated at `estimate` s. */
 export function budgetOf(estimate: number): number {

@@ -20,7 +20,6 @@ const { wadeDepth, ...reference } = REFERENCE_TUNING;
 const AS_REFERENCE: CharacterTuning = {
   ...CHARACTER_TUNING,
   ...reference,
-  uphillMin: 1,
   maxStand: Infinity,
   swimDepth: Infinity,
   deflect: false,

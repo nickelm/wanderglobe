@@ -8,17 +8,19 @@
  *
  * - **Moving.** The feet move along great circles; the heading is carried along (parallel
  *   transport), so the walk is the same over a pole. Speed eases toward the wanted speed;
- *   backpedaling runs at `backpedal` of it, and a run slows uphill (`uphillShare`). What a slope
- *   or a wall refuses goes on along it (`deflect`), as the body does along a trunk by itself.
- * - **Slopes** (D-700). A climb over 40° along the move is refused. Ground over 46° in full does
- *   not hold the character: it slides down the fall line, gaining g (sin θ − μ cos θ) to 8 m/s,
- *   steered a little across it, until the ground is under 43°.
+ *   backpedaling runs at `backpedal` of it, and slopes change nothing (D-1484). What a rock wall
+ *   or a ledge refuses goes on along it (`deflect`), as the body does along a trunk by itself.
+ * - **Slopes** (D-700). A climb over 40° along the move is refused, and so is a step up onto ground
+ *   that would not hold it; the character stops dead, unless it only brushes the slope (`glance`,
+ *   D-1484). Ground over 46° in full does not hold the character: it slides down the fall line,
+ *   gaining g (sin θ − μ cos θ) to 8 m/s, steered a little across it, until the ground is under 43°.
  * - **Steps and jumps** start from and end on ground that can be climbed: a stone on a slope too
  *   steep is no stair, and nothing is hopped up a face.
  * - **Water** (D-702). Water over 1.1 m deep is swum at its surface (`swimGround`); the banks are
  *   left by the slope rule, and where an edge stands close over the water, Jump lifts the
  *   swimmer onto it.
- * - **Falls** (D-701). A landing is kept (`lastFall`); `fallHarm` gives what it costs.
+ * - **Falls** (D-701). A landing is kept (`lastFall`) with the speed square into the
+ *   ground (`into`), so a run down a slope lands softly; `fallHarm` gives what it costs.
  *
  * What it is doing reads from `state` (or `sliding`, `swimming`, `airborne`), `velocity`, `climb`,
  * `landed` and `lastFall`.
@@ -26,7 +28,6 @@
 import { KinematicBody } from '@nickelm/wanderglobe/body';
 import type {
   BodyColumn,
-  BodyFall,
   BodyGate,
   BodyGround,
   BodyObstacles,
@@ -37,12 +38,12 @@ import type {
 } from '@nickelm/wanderglobe/body';
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { localFrame } from '@nickelm/wanderglobe/edits';
-import { CHARACTER_TUNING, slideGain, uphillShare } from './movement';
-import type { CharacterTuning } from './movement';
+import { CHARACTER_TUNING, slideGain, speedInto } from './movement';
+import type { CharacterTuning, Landing } from './movement';
 import { swimGround } from './swimGround';
 
-export { CHARACTER_TUNING, fallHarm, slideGain, uphillShare } from './movement';
-export type { CharacterTuning } from './movement';
+export { CHARACTER_TUNING, fallHarm, slideGain, speedInto } from './movement';
+export type { CharacterTuning, Landing } from './movement';
 
 /** The body's spec from the tuning. */
 export function characterSpec(t: CharacterTuning): BodySpec {
@@ -97,13 +98,15 @@ interface Solids {
 const FOOTING_REACH = 3;
 /** A footprint one half of which falls less than this share of the whole is an edge, not a slope. */
 const EDGE_SHARE = 0.5;
-/** How long the grade under a run is averaged (s). */
-const GRADE_TIME = 0.15;
 /** A slide that gets nowhere for this long is wedged, and the character may walk (s). */
 const WEDGED_AFTER = 0.4;
 /** Directions looked at round a body that is refused, and the least share of its move kept. */
 const RING = 12;
 const DEFLECT_LEAST = 0.25;
+/** A move that falls by less than this (rise over run) does not go down the slope, but up or across. */
+const ACROSS = 0.35;
+/** How far aside of its foot a move along a slope is tried, as shares of it: the foot may bend. */
+const ASIDE = [0, 0.1, 0.25, 0.5];
 
 const north = new Vec3d();
 const east = new Vec3d();
@@ -127,10 +130,18 @@ export class CharacterController {
   /** What it did in the last step. */
   state: MovementState = 'airborne';
   /** The landing of the last step, null if it did not land; the last one of all, null before it. */
-  landed: BodyFall | null = null;
-  lastFall: BodyFall | null = null;
+  landed: Landing | null = null;
+  lastFall: Landing | null = null;
   /** Whether the last step was refused as a stair onto ground too steep to climb, or too high. */
   stepRefused = false;
+  /** Whether it was refused as a step up onto ground that would not hold the character. */
+  private steep = false;
+  /** The slope under the feet before the step, as the body reads it (rise over run). */
+  private slopeWas = 0;
+  /** How far the step's move goes (m). */
+  private long = 0;
+  /** The velocity asked for (m/s), forward and to the right. */
+  private readonly want = { forward: 0, right: 0 };
   /** A host's own rule for entering a column (a wolf's dread of water), null for none. */
   gate: BodyGate | null = null;
   readonly input: CharacterInput = { forward: 0, sidestep: 0, turn: 0, run: true, jump: false };
@@ -138,8 +149,6 @@ export class CharacterController {
   pace = 1;
   private tune: CharacterTuning = CHARACTER_TUNING;
   private readonly foot: Footing = { slope: 0, down: new Vec3d() };
-  /** The grade along the way, averaged (rise over run, up positive). */
-  private grade = 0;
   /** The slide's speed down the fall line and across it, to its right (m/s, along the ground's plan). */
   private readonly slide = { down: 0, across: 0, still: 0, wedged: false };
 
@@ -235,7 +244,6 @@ export class CharacterController {
   place(dir: Readonly<Vec3d>, heading: number, feet = Infinity): void {
     this.heading = wrap(heading);
     this.velocity.forward = this.velocity.right = 0;
-    this.grade = 0;
     this.landed = null;
     this.endSlide();
     this.body.place(dir, feet);
@@ -255,7 +263,8 @@ export class CharacterController {
     const jump = inp.jump;
     inp.jump = false;
     this.landed = null;
-    this.stepRefused = false;
+    this.stepRefused = this.steep = false;
+    this.slopeWas = body.last.slope;
     if (inp.turn !== 0) this.turn(inp.turn * t.turnRate * dt);
     // Put down where the ground was unknown: wait for it, turning on the spot.
     if (body.waiting) {
@@ -271,12 +280,13 @@ export class CharacterController {
     let wantR = 0;
     if (len > 0) {
       let top = swims ? t.swim : inp.run ? t.run : t.walk;
-      if (!swims && inp.run) top *= uphillShare(this.grade, t.uphillMin);
       top *= this.pace;
       if (inp.forward < 0) top *= t.backpedal;
       wantF = (top * inp.forward) / Math.max(1, len);
       wantR = (top * inp.sidestep) / Math.max(1, len);
     }
+    this.want.forward = wantF;
+    this.want.right = wantR;
     const v = this.velocity;
     if (this.sliding) this.slideOn(dt, len > 0 ? inp.sidestep / Math.max(1, len) : 0, inp.forward);
     else {
@@ -292,12 +302,12 @@ export class CharacterController {
     const df = v.forward * dt;
     const dr = v.right * dt;
     const dist = Math.hypot(df, dr);
-    const feet = body.height;
     const walks = body.onGround;
     move.set(0, 0, 0);
     if (dist > 0) move.addScaled(fwd, df).addScaled(right, dr);
+    this.long = dist;
     const r = body.step(move, dt, dist);
-    if (r.landed) this.lastFall = this.landed = { ...r.landed };
+    if (r.landed) this.lastFall = this.landed = { ...r.landed, into: this.into(r.landed.speed) };
     if (r.blocked !== null && r.blocked !== 'unknown') {
       if (!(walks && t.deflect && this.alongWall(dist, dt))) v.forward = v.right = 0;
     } else if (r.blocked !== null) v.forward = v.right = 0;
@@ -315,13 +325,18 @@ export class CharacterController {
       this.carryHeading(body.spot);
       this.walked += r.moved;
     }
-    if (t.uphillMin < 1) {
-      // Clamped to what can be climbed, so a stair does not read as a cliff.
-      const rise = walks && body.onGround && !r.lifted && r.moved > 0 ? body.height - feet : 0;
-      const g = rise === 0 ? 0 : Math.max(-t.maxSlope, Math.min(t.maxSlope, rise / r.moved));
-      this.grade += (g - this.grade) * Math.min(1, dt / GRADE_TIME);
-    }
     this.readState(dt);
+  }
+
+  /** The part of a landing's `speed` that goes square into the ground it came down on (m/s). */
+  private into(speed: number): number {
+    const { body, foot, velocity: v } = this;
+    // A deck, a roof or a stone has a slope of its own and no fall line to read: the whole speed.
+    const c = body.ground.layers!(body.spot, body.height, this.tune.stepHeight);
+    if (!c || c.floor < body.height - 1e-3) return speed;
+    this.footing(body.spot, body.height);
+    const down = v.forward * foot.down.dot(fwd) + v.right * foot.down.dot(right);
+    return speedInto(speed, foot.slope, down);
   }
 
   /** What the body does after its step: in the air, afloat, on a slope that does not hold it, or on its feet. */
@@ -467,12 +482,22 @@ export class CharacterController {
     const { body } = this;
     if (t.maxStand === Infinity || !body.onGround) return true;
     const rise = floor - body.height;
+    // The body's own reading of the slope settles most steps; at a foot it has half of what comes.
+    if (this.onFeet && !(this.slopeWas <= t.maxStand / 2) && rise > -ACROSS * this.long) {
+      this.steep = this.footing(to, floor).slope > t.maxStand && !this.onDeck(to, floor);
+      if (this.steep) return false;
+    }
     if (rise <= 0.02 || rise <= to.distanceTo(body.spot) * this.radius * t.maxSlope + 0.01)
       return true;
     let ok = rise <= t.stepHeight + 1e-6;
     if (ok && !this.onDeck(to, floor)) ok = this.footing(to, floor).slope <= t.maxSlope;
     this.stepRefused = !ok;
     return ok;
+  }
+
+  /** Whether it goes on its feet: not afloat, in a slide, or wedged where a slide ended. */
+  private get onFeet(): boolean {
+    return this.state === 'grounded' && !this.slide.wedged;
   }
 
   /** Whether the floor at `to` is the top of a built thing (a deck, a landing, a ramp), not a stone's. */
@@ -534,48 +559,97 @@ export class CharacterController {
   }
 
   /**
-   * A refused move of `dist` m goes on along what refused it: the columns round the body that it
-   * could not enter tell which way the wall or the slope lies. False if there is no way along.
+   * A refused move of `dist` m goes on along what refused it. False if there is no way along, and
+   * the character stops. Ground too steep, under the open sky, is only brushed past: at under 20°
+   * to its foot, by the way the keys ask for (D-1484).
    */
   private alongWall(dist: number, dt: number): boolean {
     const t = this.tune;
     const { body, velocity: v } = this;
     if (dist <= 0) return false;
-    const reach = t.slopeProbe;
-    const most = this.stepRefused ? t.stepHeight : Math.max(t.stepHeight, reach * t.maxSlope);
+    const { blocked, ceiling } = body.last;
+    const slope =
+      this.steep || ((blocked === 'slope' || blocked === 'wall') && ceiling === Infinity);
+    const foot = slope && this.onFeet;
+    if (foot) {
+      this.footWay();
+      const { forward, right: across } = this.want;
+      const asked = Math.hypot(forward, across);
+      const at = forward * wall.dot(fwd) + across * wall.dot(right);
+      if (at > Math.sqrt(1 - t.glance ** 2) * asked) return false;
+    } else if (!this.wallRound()) return false;
+    const nf = wall.dot(fwd);
+    const nr = wall.dot(right);
+    // Along a foot that bends, the speed is along it already.
+    const into = Math.max(0, v.forward * nf + v.right * nr);
+    if (into === 0 && !foot) return false;
+    const f = v.forward - into * nf;
+    const g = v.right - into * nr;
+    const along = Math.hypot(f, g);
+    if (along < DEFLECT_LEAST * Math.hypot(v.forward, v.right)) return false;
+    for (const aside of ASIDE) {
+      move
+        .set(0, 0, 0)
+        .addScaled(fwd, f * dt)
+        .addScaled(right, g * dt)
+        .addScaled(wall, -aside * along * dt);
+      // The fall and the floor had their share of the step's time.
+      this.long = Math.hypot(1, aside) * along * dt;
+      if (body.step(move, 0, this.long).moved > 0) {
+        v.forward = f;
+        v.right = g;
+        return true;
+      }
+      if (!foot) return false;
+    }
+    return false;
+  }
+
+  /** Which way (`wall`) a slope at whose foot the body stands goes up: by the rise all round it. */
+  private footWay(): void {
+    const { body } = this;
     wall.set(0, 0, 0);
+    this.ring(1.5 * this.tune.slopeProbe, (f, s) => {
+      const c = body.ground.layers!(side, body.height, FOOTING_REACH);
+      if (!c) return;
+      // A floor out of reach is a face as high as one looks.
+      const rise = c.floor === -Infinity ? FOOTING_REACH : c.floor - body.height;
+      const up = Math.max(0, Math.min(FOOTING_REACH, rise));
+      wall.addScaled(fwd, f * up).addScaled(right, s * up);
+    });
+    if (wall.length() > 0) wall.normalize();
+  }
+
+  /** Goes round the body at `reach` m: puts `side` there, `f` of it forward and `s` to the right. */
+  private ring(reach: number, look: (f: number, s: number) => void): void {
     for (let k = 0; k < RING; k++) {
       const a = (2 * Math.PI * k) / RING;
       const f = Math.cos(a);
       const s = Math.sin(a);
       side
-        .copy(body.spot)
+        .copy(this.body.spot)
         .addScaled(fwd, (f * reach) / this.radius)
         .addScaled(right, (s * reach) / this.radius)
         .normalize();
+      look(f, s);
+    }
+  }
+
+  /** Which way (`wall`) the columns round the body lie that it cannot enter; false if none does. */
+  private wallRound(): boolean {
+    const t = this.tune;
+    const { body } = this;
+    const reach = t.slopeProbe;
+    const most = this.stepRefused ? t.stepHeight : Math.max(t.stepHeight, reach * t.maxSlope);
+    wall.set(0, 0, 0);
+    this.ring(reach, (f, s) => {
       const c = body.column(side, body.height, t.stepHeight + reach * t.maxSlope);
       const rise = c ? c.floor - body.height : -Infinity;
       if (rise === -Infinity || rise > most) wall.addScaled(fwd, f).addScaled(right, s);
-    }
+    });
     const n = wall.length();
     if (n < 1e-6) return false;
     wall.scale(1 / n);
-    const nf = wall.dot(fwd);
-    const nr = wall.dot(right);
-    const into = v.forward * nf + v.right * nr;
-    if (into <= 0) return false;
-    const f = v.forward - into * nf;
-    const g = v.right - into * nr;
-    const along = Math.hypot(f, g);
-    if (along < DEFLECT_LEAST * Math.hypot(v.forward, v.right)) return false;
-    move
-      .set(0, 0, 0)
-      .addScaled(fwd, f * dt)
-      .addScaled(right, g * dt);
-    // The fall and the floor had their share of the step's time.
-    if (body.step(move, 0, along * dt).moved <= 0) return false;
-    v.forward = f;
-    v.right = g;
     return true;
   }
 

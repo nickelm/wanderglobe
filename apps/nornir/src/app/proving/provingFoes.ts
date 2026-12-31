@@ -401,6 +401,11 @@ export class ProvingFoes implements SceneExtra {
   /** Where a foe's feet are drawn, planet-centered (m). */
   readonly feetOf = (id: string): Readonly<Vec3d> | undefined => this.entries.get(id)?.drawn.feet;
 
+  /** Whether a foe is there and not to be seen: a draug that lies in its ground. */
+  hides(id: string): boolean {
+    return this.entries.get(id)?.foe.state === 'dormant';
+  }
+
   /** What the fight's interface says of a foe beside its health: the mood of one that rages. */
   moodOf(id: string): string | null {
     const e = this.entries.get(id);
