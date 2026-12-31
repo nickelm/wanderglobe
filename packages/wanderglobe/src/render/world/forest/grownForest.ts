@@ -5,8 +5,8 @@
  *
  * - **The chain.** The near form to `GROWN_TIERS.near` m, the middle form to the mesh trees' range,
  *   then the impostor baked from the middle form (`grownBake.ts`) in the layer's own quads, then the
- *   canopy shell. Each hands over to the next by the screen's dither: of a pixel's trees one form is
- *   drawn, never both and never neither.
+ *   canopy shell. Each hands over to the next by the screen's dither: the middle form comes in over
+ *   the near one before that goes, and of the mesh and the impostor a pixel has one.
  * - **One mesh a shape and band**, over all parts round the eye, its trees sorted from near to far,
  *   and the meshes drawn nearest first: a crown is many leaves deep, and what stands in front must be
  *   in the depth buffer before what stands behind is shaded. They are gathered anew when the eye has
@@ -286,8 +286,11 @@ export class GrownForest {
     const form = uniform(0).onObjectUpdate(
       ({ object }) => ((object as Mesh | null)?.userData.form as number | undefined) ?? 0,
     ) as unknown as F;
+    // First the middle form comes in over the near one, then the near one goes: at every point one of
+    // them is whole. Exchanged pixel for pixel, they let the sky through where their outlines differ.
     const half = this.fade.mul(0.5);
-    const middle = smoothstep(this.near.sub(half), this.near.add(half), d) as F;
+    const middle = smoothstep(this.near.sub(half), this.near, d) as F;
+    const gone = smoothstep(this.near, this.near.add(half), d) as F;
     // With the impostors off, the trees end at the range's edge.
     const far = select(
       tiers.enabled.greaterThan(0.5),
@@ -295,9 +298,9 @@ export class GrownForest {
       select(d.greaterThan(tiers.meshRange), float(1), float(0)),
     ) as F;
     const isNear = form.lessThan(0.5);
-    // The near form keeps what the middle one leaves, the middle one what the impostor leaves.
+    // The middle form keeps what the impostor leaves.
     return {
-      from: select(isNear, middle, min(far, middle)) as F,
+      from: select(isNear, gone, min(far, middle)) as F,
       to: select(isNear, float(1), middle) as F,
     };
   }
