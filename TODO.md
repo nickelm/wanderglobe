@@ -448,6 +448,13 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 
 ## Known Gaps
 
+- **Niklas's walk on the G14, 2026-12-31** (branch at 78bf78e0, `?trees=grown`). The grown trees, their hand-over to impostors and canopy, the fallen giants and the boulders are good; 20 to 28 fps, no stutter. To do:
+  - [ ] _Snow._ The forest's floor shows through as dirty snow, and its edge against a clearing's white snow is a hard line. Later: tracks in the snow, and sinking in by its depth.
+  - [ ] _Rain forest._ It does not read as one. Fewer trunks, more undergrowth to slow a walker, hanging vines, more bushes. Fallen giants that suit the forest they lie in.
+  - [ ] _Plants give way_ to one who passes: fronds, branches, bushes and grass (with WP-2.228).
+  - [ ] _Trees at the water's edge_: an old oak's roots stick out over the lake; they should bend down into it (with WP-2.231b).
+  - [ ] _Big forms on by default_ (WP-2.155): he expected the mesas without the switch. Needs a generator version and the contract's types, its digests shown before and after.
+  - Ideas for the game, passed on: a camp and a simple shelter from gathered materials; giant trolls that fell asleep and became boulders and hills.
 - **The way finder still slows uphill** (2026-12-31). WP-2.260 gave Nornir's bodies one speed on every slope; `packages/wanderglobe/src/world/walk/way.ts` still reckons with Tobler's falloff and a least share of 0.4, so its times uphill are too long. A small change on the world track.
 - [x] **Teal grass in a glade** (seed 7's cloud forest): the open ground of cloud forests was painted mint and that of mangroves nearly so; both are leaf greens since 2026-12-30 (`OPEN_GROUND`, `tileMesh.ts`).
 - **Clothes on a firbolg** (WP-2.243, 2026-12-30): layers show through each other more than on a human, on whom 7 cm² do in a mean pose, against 40 cm²: a cloak over shoulder plates, and a robe under a cloak in a sprint. A mending of the garments' weights at the shoulders would help every broad people.

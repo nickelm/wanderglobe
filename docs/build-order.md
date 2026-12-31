@@ -3799,14 +3799,16 @@ Niklas at Othlay: "The hedges are not really working; they are not soft enough, 
 - **No fields in a wood.** The fields' calm ends where the trees stand.
 - **The cost.** The three noises were already read at each vertex; the kind adds a few multiplications and no vertex, tile or pass.
 - **Trails stored in a browser** are laid anew (`TRAIL_VERSION` 3), since they were graded on the older ground.
-- **Flashing leaves** (Niklas: "some weird flashing on their leaves"). Not reproduced here as he saw it. Four causes that could make it are gone:
+- **Flashing leaves** (Niklas: "some weird flashing on their leaves"). The flash as he saw it could not be reproduced here. Four causes that could make it are gone:
   1. Saplings and bushes cast into the objects' shadow map and read it back. Their leaves are thinner than its texels and sway through their own shadow. A bush now looks its shadow up past itself, toward the sun.
   2. The lookup took each leaf's direction from neighboring pixels and shifted itself by up to 2 m to match. Plants now use one steady direction (`steady` in `ObjectShadow.visibility`).
   3. The grown trees' leaves fluttered in the shadow map and opened and shut its holes, so spots of sun blinked on the floor. The crowns' shadow now only leans with the wind. Filmed over four views in a wind of 9 m/s, the pixels that belong to a blinking spot (a mean over 7 × 7 pixels that jumps by more than 3 of 255 between frames) fall from 81 to 46, all four changes together.
   4. The table with the ground's color under each plant held a kind whole or not at all, and counted plants near but unseen. A turn of the eye in a dense wood could drop all far ferns from it at once. It now fills plant by plant, and only with those drawn.
-- **Bushes** were near black, like pots. They take the lighter leaf greens.
+- **Bushes** were near black and grew out of a dark ball (Niklas: "Maybe drop the ball?"). The ball is gone, the fronds rise from one root, and they take the lighter leaf greens.
 
 **Measured.** On made-up level ground under trees the relief's RMS height rises from 0.11 m to 1.4 m, 4.5 m at most, and its steepest slope is 27° (a walker climbs 40°). A wood in a village's fields has the same relief as one far away, and the open field beside it stays level. The CPU's ground and the GPU's agree as before (`tests/gpu/fineRelief.test.ts`, `detailKernel.test.ts`).
+
+**The trees' feet.** Trees stand on the smooth ground, while the drawn ground is cut into 3 m triangles. On the new humps a tree is 2 cm off on average and 34 cm at most. Every trunk reaches 0.9 m down, so nothing shows. Setting the feet on the triangles would make placing a dense wood 80% slower in play; the GPU test on obstacles now holds rocks and logs to 5 cm and trees to half their buried depth.
 
 **What to look at.** Two review places on seed 1983: a wood that rolls, and saplings on a bank. Then any wood by a village. In the debug panel's _Fine relief_ folder the slider _woods_ goes from 0 to 3.
 
