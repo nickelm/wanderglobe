@@ -45,6 +45,9 @@ import { BANNERS, isFlag, stepsOn } from './dyes';
 import type { KitMeshState } from './kitMaterial';
 import {
   boxMesh,
+  isPale,
+  PALE_PANE,
+  paleColors,
   paletteColors,
   plantModel,
   setPacked,
@@ -462,7 +465,12 @@ export class CellJob {
     this.writer.add(
       m,
       b,
-      { ...dress, seed, lantern: this.src.kit.lantern(part) },
+      {
+        ...dress,
+        ...(isPale(part) ? { colors: paleColors(dress.colors) } : {}),
+        seed,
+        lantern: this.src.kit.lantern(part),
+      },
       scale,
       grade,
       sink,
@@ -527,6 +535,7 @@ export class CellJob {
         src.stone,
         mudOf(src.plan, src.pack),
         isFlag(p.part) ? stepsOn(src.pack?.palette.leaf?.[0] ?? BANNERS.red) : undefined,
+        isPale(p.part) ? PALE_PANE : undefined,
       ),
       lit: 1,
       seed: p.seed,

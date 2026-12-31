@@ -5188,9 +5188,13 @@ World track (Niklas, 2026-12-31: "anything else missing"). Today a settlement's 
 
 World track (P-087, D-1527), after the paths to the doors, the roofs' shapes and the natural ground inside settlements. A pack `celtic-greens` on the northern kit: pavilions, slender towers with pointed caps, a great tree or a ring of plain stones on the green, wattle, hedges and turf banks, pale lamps; class trainers stand in a pavilion or a grove. The history names the pack for cultures of the realm, one line in `given.ts`, which the history track adds. _Done when_ the same village in both packs, seen from the same hill without labels, tells its realm, no new part copies a known site or work, and a village's frame time stays within a tenth of today's.
 
+**Built** 2026-12-31; the pictures await Niklas. Nineteen parts join the northern kit (two of them for WP-2.267), which grows from 3.1 to 4.4 MB, and `grown/greens.ts` places them. The class trainers' places lie in the small pavilions and are reached on foot. Lamps burn in a color of the pack's own. No plan of another pack changes.
+
 ### WP-2.267 Oval houses
 
 World track (P-087, D-1527), after WP-2.266. Two half-round ends on a short middle under one steep thatch, for cottages, farmhouses and workshops; the middle keeps its rooms, doors and walking rules. _Done when_ a village reads as round houses from the next hill, and every door and room can be walked.
+
+**Built** 2026-12-31 with WP-2.266; the pictures await Niklas. Cottages, farmhouses, workshops and barns of the `celtic-greens` pack end in half a round where a gable is free; the roofs' slabs follow. No house of another pack changes.
 
 ### WP-2.256 A smithy in every starting village
 

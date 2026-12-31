@@ -53,6 +53,7 @@ export class LanternLights {
   private readonly data = uniformArray(this.values, 'vec4');
   private readonly up = uniform(new Vector3(0, 1, 0));
   private readonly lit = uniform(0, 'int');
+  private readonly color = uniform(new Vector3(...LANTERN_LOOK.color));
   private readonly found: Candidate[] = [];
 
   get count(): number {
@@ -69,8 +70,13 @@ export class LanternLights {
     if (d < LANTERN_LOOK.reach) this.found.push({ x, y, z, d });
   }
 
-  /** Lights the nearest of those added; `night` 0..1 is the hour's share, `eye` tells what is up. */
-  finish(night: number, eye?: Readonly<Vec3d>): void {
+  /** Lights the nearest of those added, in the color of the nearest settlement's lamps; `night` 0..1 is the hour's share, `eye` tells what is up. */
+  finish(
+    night: number,
+    eye?: Readonly<Vec3d>,
+    color: readonly [number, number, number] = LANTERN_LOOK.color,
+  ): void {
+    this.color.value.set(...color);
     if (eye) this.up.value.set(eye.x, eye.y, eye.z).normalize();
     const { found, values } = this;
     found.sort((a, b) => a.d - b.d);
@@ -98,7 +104,7 @@ export class LanternLights {
           const fall = end.mul(end).div(q.div(LANTERN_LOOK.half ** 2).add(1));
           const over = dot(to, this.up).negate();
           const hood = mix(1, LANTERN_LOOK.above, smoothstep(0, LANTERN_LOOK.hood, over));
-          sum.addAssign(vec3(...LANTERN_LOOK.color).mul(l.w.mul(fall).mul(hood)));
+          sum.addAssign(this.color.mul(l.w.mul(fall).mul(hood)));
         });
       });
       return sum;

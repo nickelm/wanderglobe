@@ -7,6 +7,7 @@ export const PACK_IDS = [
   'earthen-courts',
   'raised-timber',
   'norse-longhouses',
+  'celtic-greens',
   'modern',
 ] as const;
 

@@ -3,6 +3,8 @@
  * `<id>.layout.json` (how it lies: layout, levels, defenses, life, names) and
  * `<id>.houses.json` (how it is built: houses, roofs, warp, palette, kit).
  */
+import celticHouses from '../../../data/settlements/celtic-greens.houses.json';
+import celticLayout from '../../../data/settlements/celtic-greens.layout.json';
 import earthHouses from '../../../data/settlements/earthen-courts.houses.json';
 import earthKit from '../../../data/settlements/earthen-courts.kit.json';
 import earthLayout from '../../../data/settlements/earthen-courts.layout.json';
@@ -32,14 +34,15 @@ const join = (layout: object, houses: object): StylePack =>
 /**
  * Every pack a caller may name. `modern` is a test fixture that no style chooses (D-1177), and
  * `earthen-courts` and `raised-timber` stand where the region rule sets them (`regionKits.ts`).
- * `norse-longhouses` is built of the northern kit (WP-2.250); it stands where a people names it
- * (`GivenCulture.pack`), and no region chooses it. `packIds.ts` has the names without the data.
+ * `norse-longhouses` (WP-2.250) and `celtic-greens` (WP-2.266) are built of the northern kit; they
+ * stand where a people names them (`GivenCulture.pack`), and no region chooses them. `packIds.ts` has the names without the data.
  */
 export const PACKS: Readonly<Record<string, StylePack>> = {
   'medieval-north': join(northLayout, northHouses),
   'earthen-courts': join(earthLayout, earthHouses),
   'raised-timber': join(raisedLayout, raisedHouses),
   'norse-longhouses': join(norseLayout, norseHouses),
+  'celtic-greens': join(celticLayout, celticHouses),
   modern: join(modernLayout, modernHouses),
 } satisfies Record<PackId, StylePack>;
 

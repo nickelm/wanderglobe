@@ -3,6 +3,126 @@
   "places": [
     {
       "seed": "1983",
+      "package": "WP-2.266",
+      "date": "2026-12-31",
+      "name": "Pael Kych from the hill",
+      "look": "Round houses under steep straw, hedges and woven fences, pavilions, one old tree and one slender tower: a Celtic village, known without a label.",
+      "eye": {
+        "lat": 35.760716,
+        "lon": -60.138347,
+        "height": 42,
+        "heading": 53.75,
+        "pitch": -11.46
+      },
+      "clock": {
+        "day": 172,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.266",
+      "date": "2026-12-31",
+      "name": "the green of Pael Kych",
+      "look": "One old tree with glass lamps in its crown and benches round it; a trodden way leads to the long pavilion, and no grass grows on its floor.",
+      "eye": {
+        "lat": 35.773712,
+        "lon": -60.113524,
+        "height": 2.6,
+        "heading": 262.5,
+        "pitch": 2.29
+      },
+      "clock": {
+        "day": 172,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.266",
+      "date": "2026-12-31",
+      "name": "the green of Pael Kych at dusk",
+      "look": "Lamps burn pale green and light the ground so; windows stay warm.",
+      "eye": {
+        "lat": 35.773712,
+        "lon": -60.113524,
+        "height": 2.6,
+        "heading": 262.5,
+        "pitch": 2.29
+      },
+      "clock": {
+        "day": 172,
+        "hour": 21.6
+      },
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.266",
+      "date": "2026-12-31",
+      "name": "a round pavilion in Pael Kych",
+      "look": "Walk onto its floor: a trainer has a place there.",
+      "eye": {
+        "lat": 35.771435,
+        "lon": -60.110595,
+        "height": 2.2,
+        "heading": 77.79,
+        "pitch": 0.0
+      },
+      "clock": {
+        "day": 172,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.266",
+      "date": "2026-12-31",
+      "name": "a gate of Lienarnaral Bylvar",
+      "look": "A turf bank with a hedge on it, wooden towers and a timber gate in place of masonry.",
+      "eye": {
+        "lat": 35.628788,
+        "lon": -34.750798,
+        "height": 3,
+        "heading": 246.33,
+        "pitch": 2.29
+      },
+      "clock": {
+        "day": 172,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
+      "package": "WP-2.267",
+      "date": "2026-12-31",
+      "name": "an oval house in Pael Kych",
+      "look": "Two half-round ends on a straight middle under one thatch; behind the slender tower with its winding band.",
+      "eye": {
+        "lat": 35.775942,
+        "lon": -60.109667,
+        "height": 2.2,
+        "heading": 255.0,
+        "pitch": 9.74
+      },
+      "clock": {
+        "day": 172,
+        "hour": 11
+      },
+      "settled": "given",
+      "history": "nornir-14"
+    },
+    {
+      "seed": "1983",
       "package": "WP-2.270",
       "date": "2026-12-31",
       "name": "Freksolm from above",

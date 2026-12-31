@@ -11,7 +11,7 @@ import { onSlope, spansOf, type Roofs, type Slope } from './composeRoof';
 import { FAR, skirtOf, type V3 } from './composeTypes';
 import { farTerraces } from './composeTerraces';
 import { slotOf, standing } from './composeWalls';
-import { HIP_PITCH, rectOf, SIDES, type Side } from './grammarMasses';
+import { HIP_PITCH, rectOf, SIDES, type RoundBay, type Side } from './grammarMasses';
 import type { Slot } from './stylePack';
 import { cross } from './warp';
 
@@ -23,7 +23,8 @@ export function composeFar(d: Draft, roofs: Roofs): void {
   walls(d);
   if (!standing(d)) return;
   if (d.shape.main.pitch >= 0.05) for (const s of roofs.slopes) slope(d, s, roofs);
-  bay(d);
+  if (d.shape.bay) bay(d, d.shape.bay, false);
+  for (const e of d.shape.ends ?? []) bay(d, e, true);
 }
 
 const quad = (a: V3, b: V3, c: V3, e: V3): number[] => [...a, ...b, ...c, ...e];
@@ -192,22 +193,22 @@ function slope(d: Draft, s: Slope, roofs: Roofs): void {
 }
 
 /** The round end as five flats and its cone. */
-function bay(d: Draft): void {
-  const { bay: b, drop } = d.shape;
-  if (!b) return;
+function bay(d: Draft, b: RoundBay, oval: boolean): void {
+  const { drop, main } = d.shape;
   const out = OUT[b.side];
   const ax = cross(UP, out);
   const n = 5;
   const at = (i: number, y: number, rad: number): V3 => {
     const a = (Math.PI * i) / n - Math.PI / 2;
     const s = exact.sin(a) * rad;
-    const c = exact.cos(a) * rad;
+    const c = exact.cos(a) * rad * ((b.depth ?? b.radius) / b.radius);
     return [b.x + ax[0] * s + out[0] * c, y, b.z + ax[2] * s + out[2] * c];
   };
   const slot = d.shape.roof.rule.slot ?? 'thatch';
   const cone = d.part('thatch-hip-cone').info.size;
   const over = (b.radius * cone[0]) / 7.2;
-  const tip: V3 = [b.x, b.height + cone[1] * Math.min(1.1, b.radius / 3.6), b.z];
+  const rise = oval ? main.top - main.eaves + 0.3 : cone[1] * Math.min(1.1, b.radius / 3.6);
+  const tip: V3 = [b.x, b.height + rise, b.z];
   for (let i = 0; i < n; i++) {
     const o = { cut: 0, lods: FAR };
     d.face(
@@ -227,7 +228,7 @@ function bay(d: Draft): void {
         at(i + 1, b.height, b.radius),
         at(i, b.height, b.radius),
       ),
-      'plaster',
+      oval && main.levels[0]!.kind === 'stone' ? 'stone' : 'plaster',
       d.kit ? { ...o, tint: toward(d.colors.plaster, d.colors.post, 0.24) } : o,
     );
     d.face([...at(i, b.height - 0.35, over), ...at(i + 1, b.height - 0.35, over), ...tip], slot, o);

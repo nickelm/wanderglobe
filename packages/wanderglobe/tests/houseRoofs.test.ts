@@ -65,7 +65,12 @@ function slabTops(slabs: readonly RoofSlab[]): Tops {
 const ROOFING = /eave|field|ridge$|lean-to-bay|porch-|dormer|hip-cone|chimney|smoke-hood/;
 
 describe('the roofs of grown houses as slabs', () => {
-  for (const id of ['norse-longhouses', 'medieval-north', 'raised-timber'] as const) {
+  for (const id of [
+    'norse-longhouses',
+    'medieval-north',
+    'celtic-greens',
+    'raised-timber',
+  ] as const) {
     const pack = PACKS[id]!;
     const kit = kitOf(pack)!;
     const bytes = readFileSync(fileURLToPath(kitUrl(pack.kit!)!));

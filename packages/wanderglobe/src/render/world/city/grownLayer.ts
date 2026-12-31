@@ -957,11 +957,16 @@ export class GrownLayer {
     const lights = this.lanternLights;
     if (!lights) return;
     lights.begin();
+    let [least, color] = [Infinity, LANTERN_LOOK.color as readonly [number, number, number]];
     const night = nightShare(eye, this.lighting.sunDirection.value);
     if (night > 0)
       for (const s of this.plans.values()) {
         if (!s.contents.size) continue;
         const [ex, ey] = s.frame.toPlane(eye.x, eye.y, eye.z);
+        if (Math.hypot(ex, ey) < least) {
+          least = Math.hypot(ex, ey);
+          color = s.pack?.lamp ?? LANTERN_LOOK.color;
+        }
         const all = s.plan.grown.lanterns;
         for (let i = 0; i + 2 < all.length; i += 3) {
           const [x, y] = [all[i]!, all[i + 1]!];
@@ -972,7 +977,7 @@ export class GrownLayer {
           lights.add(p[0] - eye.x, p[1] - eye.y, p[2] - eye.z);
         }
       }
-    lights.finish(night, eye);
+    lights.finish(night, eye, color);
   }
 
   /** Lights the nearest room a body can enter, its house once near enough to show its inside. */
@@ -1044,7 +1049,7 @@ export class GrownLayer {
   private makeLanterns(s: PlanState): Mesh | null {
     const all = s.plan.grown.lanterns;
     const { size } = LIGHT_KINDS.lamp!;
-    const color = KIT_LOOK.glow;
+    const color = s.pack?.lamp ?? KIT_LOOK.glow;
     const base: number[] = [];
     const up: number[] = [];
     const offset: number[] = [];

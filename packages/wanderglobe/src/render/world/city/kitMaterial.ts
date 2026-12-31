@@ -89,6 +89,8 @@ export const KIT_LOOK = {
   glow: [1, 0.4, 0.1] as const,
   window: 0.7,
   lantern: 2,
+  /** A pale lamp's strength beside a warm one's. */
+  pale: 0.8,
   /** A flame's light in a room, day and night, and the day in a window seen from there. */
   flame: 0.8,
   /** What is lit so, and the leading of a pane one looks out through (linear). */
@@ -291,10 +293,14 @@ function lightBuilt(
   // Brighter in the pane's middle, where the hearth shows through.
   // In a room a flame burns at every hour, and a window lets the day in, not the hearth out.
   const flame = step(s.pane, -0.75);
+  // A pale lamp's pane is blue enough to tell it from horn and glass, and burns in its own color.
+  const pale = lantern.mul(smoothstep(0.3, 0.5, s.color.z));
   const glow = mix(
-    vec3(...KIT_LOOK.glow)
-      .mul(s.color.mul(0.6).add(0.4))
-      .mul(after.mul(open)),
+    mix(
+      vec3(...KIT_LOOK.glow).mul(s.color.mul(0.6).add(0.4)),
+      s.color.mul(KIT_LOOK.pale),
+      pale,
+    ).mul(after.mul(open)),
     vec3(...KIT_LOOK.fire).mul(KIT_LOOK.flame),
     flame,
   )

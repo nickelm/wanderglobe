@@ -14,7 +14,7 @@ import { composeRuin } from './composeRuin';
 import { composeTerraces } from './composeTerraces';
 import { free, hole, porchId, standing, type MainDoor, type Walls } from './composeWalls';
 import { PORCH_ROOM } from './stylePack';
-import { massesOf, SIDES, type LeanTo } from './grammarMasses';
+import { massesOf, SIDES, type LeanTo, type RoundBay } from './grammarMasses';
 import { cross, quatMul, quatOfAxes, rotate, turn, type Quat } from './warp';
 
 /** Points on parts that later follow the bend: a placement and a point in its frame. */
@@ -169,23 +169,33 @@ function porch(d: Draft, door: MainDoor, f: Features): void {
 }
 
 /** A half-round end: its wall, its stone foot and its cone of thatch. */
-function roundBay(d: Draft): void {
-  const { bay, drop } = d.shape;
-  if (!bay || !standing(d)) return;
-  const r = d.rng.fork('round bay');
+/** The radius of the kit's round walls, and the rise of its cone from their top to the point (m). */
+const ROUND = { radius: 3.6, rise: 4.29 };
+
+function roundBay(d: Draft, bay: RoundBay, oval: boolean): void {
+  const { drop, main } = d.shape;
+  if (!standing(d)) return;
+  const r = d.rng.fork(oval ? `round end ${bay.side}` : 'round bay');
   const out = OUT[bay.side];
-  const drum = d.part('bay-drum').info.size;
+  const stone = main.levels[0]!.kind === 'stone';
+  const wall = oval ? (stone ? 'end-stone' : 'end-wattle') : 'bay-drum';
+  const drum = d.part(wall).info.size;
   const at: V3 = [bay.x, 0, bay.z];
-  const k = bay.radius / (drum[0] / 2);
-  d.put('bay-drum', at, facing(out), [k, bay.height / drum[1], k], r);
+  const k = bay.radius / ROUND.radius;
+  const deep = (bay.depth ?? bay.radius) / bay.radius;
+  d.put(wall, at, facing(out), [k, bay.height / drum[1], k * deep], r);
   const cone = `${d.shape.roof.material}-hip-cone`;
   const id = d.part(cone).real ? cone : 'thatch-hip-cone';
   const slot = d.shape.roof.rule.slot ?? 'thatch';
+  // An oval house's cone runs up to the ridge's end, as steep at its sides as the slopes it meets.
+  const up = oval ? (main.top - main.eaves + 0.16) / ROUND.rise : Math.min(1.1, k);
+  // The straw is as thick there as on a cone of the kit's own width.
+  const wide = oval ? k * (1 + 0.06 / bay.radius) : k;
   d.put(
     id,
     [bay.x, bay.height, bay.z],
     facing(out),
-    [k, Math.min(1.1, k), k],
+    [wide, up, wide * deep],
     r,
     slot === 'thatch' ? {} : { tint: { thatch: d.colors[slot] } },
   );
@@ -193,10 +203,11 @@ function roundBay(d: Draft): void {
   const n = 10;
   const ax = cross(UP, out);
   const rad = bay.radius + 0.1;
+  const reach = rad * deep;
   const p = (i: number, y: number): V3 => {
     const a = (Math.PI * i) / n - Math.PI / 2;
     const s = exact.sin(a) * rad;
-    const c = exact.cos(a) * rad;
+    const c = exact.cos(a) * reach;
     return [bay.x + ax[0] * s + out[0] * c, y, bay.z + ax[2] * s + out[2] * c];
   };
   for (let i = 0; i < n; i++) {
@@ -211,14 +222,20 @@ function roundBay(d: Draft): void {
       shade: 0.95,
     });
   }
+  if (oval && r.chance((d.rule.windows ?? 0.5) * 1.2)) {
+    const q = bay.radius * deep + 0.03;
+    const { size } = d.part('window-small').info;
+    const y = Math.max(0.9, bay.height - size[1] - 0.45);
+    d.put('window-small', [bay.x + out[0] * q, y, bay.z + out[2] * q], facing(out), [1, 1, 1], r);
+  }
   // Two boxes a body meets: a broad one by the wall and a narrower one before it.
   const w = Math.abs(ax[0]) > 0.5;
   for (const [half, from, to] of [
     [0.94, 0, 0.45],
     [0.7, 0.45, 0.85],
   ] as const) {
-    const [s, o] = [half * rad, (to - from) * 0.5 * rad];
-    const c = (from + to) * 0.5 * rad;
+    const [s, o] = [half * rad, (to - from) * 0.5 * reach];
+    const c = (from + to) * 0.5 * reach;
     d.outside.push({
       what: 'building',
       cls: 'block',
@@ -643,8 +660,9 @@ function ridgeLamp(d: Draft, r: Rng, f: Features): void {
   const { a0, a1, mid } = spansOf(main);
   const a = (a0 + a1) / 2;
   const at: V3 = main.ridge === 'x' ? [a, main.top, mid] : [mid, main.top, a];
-  const k = d.put('ridge-lantern', at, facing(OUT.front), [1, 1, 1], r);
-  f.lamps.push({ part: k, at: d.part('ridge-lantern').info.anchors.lamp ?? [0, 0.5, 0] });
+  const id = d.pack.props?.['ridge-lantern'] ?? 'ridge-lantern';
+  const k = d.put(id, at, facing(OUT.front), [1, 1, 1], r);
+  f.lamps.push({ part: k, at: d.part(id).info.anchors.lamp ?? [0, 0.5, 0] });
 }
 
 /** The height that stays clear under eaves or a story's end, `out` m before the door's wall. */
@@ -731,7 +749,7 @@ function hang(d: Draft, w: Walls, f: Features): void {
       out,
     });
   }
-  const lampId = 'lantern-bracket';
+  const lampId = d.pack.props?.['lantern-bracket'] ?? 'lantern-bracket';
   if (d.pack.massive && door.piece.level.h < 1.9) return;
   if (d.house.wealth > 0.35 || d.rule.interior || d.rule.extras.length > 0) {
     const { info } = d.part(lampId);
@@ -746,6 +764,34 @@ function hang(d: Draft, w: Walls, f: Features): void {
       { lods: NEAR | 2 },
     );
     f.lamps.push({ part: k, at: info.anchors.lamp ?? [0, info.size[1] * 0.4, info.size[2] * 0.7] });
+  }
+}
+
+/** Ivy up a bay or two of a wall with neither door nor window; half the houses have some. */
+function ivy(d: Draft, w: Walls): void {
+  const r = d.rng.fork('ivy');
+  const many = r.int(4) - 1;
+  const { size } = d.part('ivy-wall').info;
+  for (let i = 0; i < many; i++) {
+    const at = place(
+      w,
+      size[0],
+      r.range(-6, 6),
+      r.chance(0.5) ? ['left', 'back'] : ['right', 'front'],
+    );
+    if (!at) return;
+    at.piece.taken.push([at.s - size[0] / 2, at.s + size[0] / 2]);
+    const tall = r.range(0.75, 1.05) * Math.min(1, d.rule.ground / size[1]);
+    d.put(
+      'ivy-wall',
+      onRun(at.piece.run, at.s, 0, 0.02),
+      facing(at.piece.run.out),
+      [1, tall, 1],
+      r,
+      {
+        lods: NEAR | 2,
+      },
+    );
   }
 }
 
@@ -810,7 +856,8 @@ export function composeFeatures(d: Draft, w: Walls, roofs: Roofs): Features {
   else if (w.door) porch(d, w.door, f);
   // Leaves that stand open are walked round.
   if (w.door?.anchor.open && w.door.anchor.part >= 0) partSolids(d, w.door.anchor.part, 'door');
-  roundBay(d);
+  if (d.shape.bay) roundBay(d, d.shape.bay, false);
+  for (const e of d.shape.ends ?? []) roundBay(d, e, true);
   leanTo(d);
   dormers(d, roofs);
   chimneys(d, f);
@@ -819,6 +866,7 @@ export function composeFeatures(d: Draft, w: Walls, roofs: Roofs): Features {
   const gate = d.shape.roof.rule.terrace && standing(d) ? composeTerraces(d, w, f) : null;
   if (gate) f.gate = gate;
   hang(d, gate ? { ...w, door: gate } : w, f);
+  if (d.rule.extras.includes('ivy') && standing(d)) ivy(d, w);
   if (d.pack.massive && !standing(d)) {
     const way = composeRuin(d, w);
     if (way) f.doors.push(way.anchor);
