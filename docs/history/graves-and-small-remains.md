@@ -41,7 +41,7 @@ The numbers say how far one walks from one remain to the next, counting those wi
 
 - The graves of every town with a temple lie round their open middle, and no wall stands on them (`tests/historyWriter.test.ts`).
 - Round all 15 villages no two remains touch, and each is the same from wherever one looks (`tests/historyRemains.test.ts`).
-- All 2,182 tests of the game and 3,187 of the engine passed, before the steep towns (WP-2.257) were merged in. The GPU tests were not run.
+- All 2,182 tests of the game and 3,202 of the engine pass, with the steep towns (WP-2.257) merged in. The GPU tests were not run.
 
 ## What is left out
 
