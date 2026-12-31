@@ -44,3 +44,26 @@ A sixth of the ruins and villas of seed 1983, 239 of them, before and after:
 | Time to build the mesh, the largest |        | 111 ms |
 
 The mesh is built for at most 1.5 ms a frame, one ruin at a time, so a large ruin takes about 75 frames to appear.
+
+The benchmark ride along the old road, on a machine without a graphics card, with forest and grass switched off:
+
+| Per frame                 | Before   | After, two runs     |
+| ------------------------- | -------- | ------------------- |
+| Time to draw, median      | 885 ms   | 906 and 863 ms      |
+| Time to draw, mean        | 1,017 ms | 1,096 and 971 ms    |
+| Triangles, median         | 832,000  | 910,000 and 893,000 |
+| Game code for sites, mean | 1.1 ms   | 0.8 and 1.2 ms      |
+
+The two equal runs differ by more than the change does, so this ride shows no slowdown, and it cannot confirm the goal of less than one millisecond either. `?bench=oldroad` on a real graphics card can.
+
+## Checks
+
+- Every one of the 143 ruins with more than 20 houses, counted at four stretches of wall a house, has a wall of 2.3 m or more at an even height.
+- The boxes that stop a body lie within half a meter of the drawn crest and leave the drawn openings free (`tests/masonry.test.ts`).
+- All 2,169 tests of the game and 3,011 of the engine pass. The GPU tests were not run.
+
+## What is left out
+
+- **Fields around ruins.** Each ruin now says how far the land round it has gone wild (D-1500). Farmland keeps clear of it once the world track reads that.
+- **Graveyards, dead trees and more small remains near the starting villages** are WP-3.19.
+- **The kerb of a pool** is up to 1.2 m above its bottom. A jump clears 1.5 m; nobody has tried it in play.
