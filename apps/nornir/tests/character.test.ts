@@ -577,6 +577,37 @@ describe('water (D-702)', () => {
     expect(d.height).toBeCloseTo(100 - 1.1, 9);
   });
 
+  it('takes every people through water at the same speed', () => {
+    // From a kobold of one meter to a giant of three, in a man's shares.
+    const sizes = [0.57, 0.8, 1, 1.4, 1.7];
+    const over = (width: number, depth: number, size: number) => {
+      const c = character(river(width, depth), 0, 4);
+      c.tuning = { ...CHARACTER_TUNING, swimDepth: CHARACTER_TUNING.swimDepth * size };
+      c.input.forward = 1;
+      let [least, swam] = [Infinity, false];
+      const t = run(c, 60, () => {
+        swam ||= c.swimming;
+        if (yOf(c.spot) > 8) least = Math.min(least, c.speed);
+        return yOf(c.spot) > 10 + width + 2;
+      });
+      return { t, least, swam };
+    };
+    // A ford up to a man's chest: a small body swims it as fast as a man runs it.
+    const fords = sizes.map((size) => over(12, 1, size));
+    expect(fords.map((f) => f.swam)).toEqual([true, true, false, false, false]);
+    for (const f of fords) {
+      expect(f.least).toBeGreaterThan(8.9);
+      expect(f.t).toBeCloseTo(fords[2].t, 1);
+    }
+    // A river: all go at a swimmer's speed where it is deep, those too who still stand.
+    const rivers = sizes.map((size) => over(30, 1.7, size));
+    expect(rivers.map((f) => f.swam)).toEqual([true, true, true, true, false]);
+    for (const f of rivers) {
+      expect(f.least).toBeCloseTo(4, 1);
+      expect(Math.abs(f.t / rivers[2].t - 1)).toBeLessThan(0.03);
+    }
+  });
+
   it('crosses rivers of 5 to 60 m and climbs out on the far bank without sticking', () => {
     // The engine's channels: 1 m and 2% of the width.
     for (const [width, depth] of [6, 8, 12, 25, 60].map((w) => [w, 1 + 0.02 * w] as const))

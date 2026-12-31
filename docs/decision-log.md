@@ -8976,6 +8976,10 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 
 **Question** (P-086). **Recommended**: one enemy at a time, by pointing at it for a second; the group sees its kind and level while one of them has it in sight and for 30 seconds more, 8 at the most. The hidden cannot be tagged, and between groups a tag gives no more than a name.
 
+### D-1522 · 2026-12-31 · open · The water's depth sets the speed, not the body's height
+
+**Question.** Niklas, 2026-12-31: kobolds and lurikeen should move as fast as people, also when they swim. A body of one meter swims in water of 0.63 m, and did so at 4 m/s where a man runs at 9. **Recommended**, and so in the code: in water up to 1.1 m deep, a man's wading depth, everybody moves at the speed of the land, whether it wades or swims; in deeper water everybody moves at a swimmer's 4 m/s, also a troll or a firbolg who can still stand there. So all cross the same river in the same time, and only the pose tells them apart. This replaces the open half of D-1486.
+
 ### D-1523 · 2026-12-31 · open · A key presses a slot, and there is one set of keys
 
 **Question.** In WP-2.259 a key did a thing on a chosen person, for each class apart (D-1448). Niklas's brief has keys that press slots. **Recommended**, and so in the code (WP-2.263): a key presses a slot, whatever stands in it; whom it is for is kept with the slot; and the player has one set of keys for all classes, since a hand learns the place and not the spell. Taken keys swap. The keys made with WP-2.259 are not carried over. The second bar's old letters (F, J, U, minus and equals) are free.

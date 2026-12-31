@@ -4,7 +4,7 @@
  *
  * The controls, the speeds, the jump, the step and the gap one fits through are a man's for every
  * people (D-1486). A people of its own size only has its own height, which a low roof asks for,
- * and its own depth to swim in; one with a gait of its own (`People.gait.speed`) its own speeds.
+ * and its own depth to swim in, which changes how it looks in water and not how fast it is (D-1522); one with a gait of its own (`People.gait.speed`) its own speeds.
  */
 import type { ChaseRig } from '@nickelm/wanderglobe/render';
 import { CHARACTER_TUNING } from '../../game/character/controller';
