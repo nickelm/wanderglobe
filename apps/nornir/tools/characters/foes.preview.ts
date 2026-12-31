@@ -8,7 +8,7 @@
  *   a people.
  * - `peoples`: the rövare of the six peoples in a row beside the människa, twice, and their
  *   bands at their numbers; `bands`: each other people's band at the människa.
- * - `many`: eight draws in a row, 10 m from the eye, of the vättar who rob, the draugar by day, the
+ * - `many`: eight draws in a row, 10 m from the eye, of the kobolds who rob, the draugar by day, the
  *   bärsärkar, the ulvhednar, the galtbärsärkar, the huskarlar, the människor who rob and, 20 m off, the trolls:
  *   what a kind has in common shows.
  * - `dozen`: the mixed dozen drawn up round the människa, in two halves, and `spots`: the dozen

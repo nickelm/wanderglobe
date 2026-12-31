@@ -1064,7 +1064,7 @@ describe('the animator', () => {
       expect(struck > 40).toBe(blow);
       return worst;
     };
-    // The troll's and the dvärg's run, the människa's, the alv's.
+    // The troll's and the dvärg's run, the människa's, the frostalv's.
     for (const speed of [6, 7.5, 8.6])
       expect(slides(speed, true), `${speed}`).toBeLessThan(slides(speed, false) + 0.002);
   });

@@ -51,10 +51,10 @@
  * the heath by the stairs, which turns into a stag when it is badly hurt (WP-2.171), two draugar in the ruin
  * in the east, a bjära in the field in the southwest; and, after the word _Rövare_, those
  * of each people who rob: two människor at the camp in the north and a troll at its edge, two
- * dvärgar at the quarry in the northeast, two alver at the grove in the southeast, five vättar at
+ * dvärgar at the quarry in the northeast, two frostalver at the grove in the southeast, five kobolds at
  * the lane in the south; the bärsärkar, the ulvhednar, the galtbärsärkar and the
  * huskarlar have a word and a button a people too. 12 puts the mixed dozen (the dvärgar,
- * alver, vättar, ulvhednar, galtbärsärkar and huskarlar are not in it), × takes all away.
+ * frostalver, kobolds, ulvhednar, galtbärsärkar and huskarlar are not in it), × takes all away.
  * _Night_ is the rules' sunset: everybody sees farther, and the draugar leave their ruin. On a
  * phone this row, _Fight_ and _Do_ are folded under their labels. Tab, a click or a tap and the abilities work on them as
  * on wolves; R puts every group back at its home. They are not saved: a load takes them away, and

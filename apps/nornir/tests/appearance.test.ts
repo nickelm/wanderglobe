@@ -242,8 +242,8 @@ describe('the clamp and the validation', () => {
     for (const [before, now, name, plural] of [
       ['lowland', 'human', 'Människa', 'Människor'],
       ['hill', 'dvarg', 'Dvärg', 'Dvärgar'],
-      ['forest', 'alv', 'Alv', 'Alver'],
-      ['river', 'vatte', 'Vätte', 'Vättar'],
+      ['forest', 'alv', 'Frostalv', 'Frostalver'],
+      ['river', 'vatte', 'Kobold', 'Kobolds'],
     ] as const) {
       const p = people(now);
       expect(p).toMatchObject({ name, plural });

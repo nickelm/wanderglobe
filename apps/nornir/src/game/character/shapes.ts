@@ -6,7 +6,7 @@
  * clips and the skeleton of the masculine body as a people does.
  *
  * **It has no size of its own** (D-1029). A beast stands as tall as whoever takes it, with that
- * one's build: a vätte is a small bear and a troll a huge one. The record's lengths are those of a
+ * one's build: a kobold is a small bear and a troll a huge one. The record's lengths are those of a
  * beast of `made` m, the stature its meshes were modeled at; all of them grow and shrink with the
  * bearer (`inShape`, `capsuleInShape`, `eyesInShape`), and the proportions between them stay the
  * beast's. What it holds stays as large as it was in the bearer's own hands.

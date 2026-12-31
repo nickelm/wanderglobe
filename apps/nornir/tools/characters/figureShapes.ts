@@ -13,7 +13,7 @@ const MAN: Cast = {
   key: 'shape/man',
 };
 const TROLL: Cast = { people: 'troll', frame: 'masculine', weight: 'leather', key: 'shape/troll' };
-/** The five of them, from the smallest vätte to the largest troll, with where a pair stands (m). */
+/** The five of them, from the smallest kobold to the largest troll, with where a pair stands (m). */
 const FIVE = [
   ['vatte', 0.95, -6.6, 0.9],
   ['dvarg', undefined, -4.4, 1.1],

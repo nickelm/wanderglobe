@@ -4913,7 +4913,7 @@ _Done when_: Shift-E can heal the frame under the mouse without a turn or a chan
 
 _Done when_: a run keeps 9 m/s up, down and across a slope of 39°; it stops in one step at 50° and more; a jump at a run down any slope one can climb costs nothing; a test holds all peoples to the same figures.
 
-**After the review** (D-1522): all peoples cross water at the same speed, small ones too, since the water's depth sets it and not the body's height.
+**After the review** (D-1522): all peoples cross water at the same speed, small ones too, since the water's depth sets it and not the body's height. The creator and the foes call the Norse peoples by the names of P-075: kobolds in place of vättar, frostalver in place of alver.
 
 ### WP-2.261 The interface, stage 1: foundation
 
