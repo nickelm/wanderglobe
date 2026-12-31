@@ -65,5 +65,5 @@ The two equal runs differ by more than the change does, so this ride shows no sl
 ## What is left out
 
 - **Fields around ruins.** Each ruin now says how far the land round it has gone wild (D-1500). Farmland keeps clear of it once the world track reads that.
-- **Graveyards, dead trees and more small remains near the starting villages** are WP-3.19.
+- **Graveyards, dead trees and more small remains near the starting villages** followed in WP-3.19 ([report](graves-and-small-remains.md)).
 - **The kerb of a pool** is up to 1.2 m above its bottom. A jump clears 1.5 m; nobody has tried it in play.

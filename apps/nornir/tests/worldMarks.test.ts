@@ -14,6 +14,8 @@ const mark: Mark = {
   edit: { call: 'addMound', radius: 12, height: 3 } as unknown as Mark['edit'],
   roads: [],
   years: 400,
+  base: 'norse',
+  tree: 'oak-dead',
   look: { color: '#928E89', moss: 0.5, soot: 0, dust: 0.5 },
 };
 const road: OldRoad = {
@@ -34,6 +36,7 @@ const land: OldLand = {
   color: ['#928E89'],
   damp: Float32Array.of(0.5),
   reach: Float32Array.of(30),
+  starts: Float32Array.of(0, 0, 1),
   now: 3000,
 };
 const aqueduct: Aqueduct = {

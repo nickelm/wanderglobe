@@ -4,12 +4,17 @@
  * Plain data, for the world database.
  */
 import { Vec3d } from '@nickelm/wanderglobe/core';
-import type { HistoryRecord, ProposedEdit, Trace } from '../record/types';
+import type { Base, HistoryRecord, ProposedEdit, Trace } from '../record/types';
 import type { HistorySnapshot, PlaceKind } from '../snapshot/format';
+import { BIOMES } from '../snapshot/tables';
+import type { BiomeName } from '../snapshot/tables';
 import { headingTo, offsetBy } from './site';
 import { clamp, lerp, sine } from '../maths';
 import { ARMY } from '../sim/estates';
 import { BURNED } from '../sim/peoples';
+
+/** The engine's kit has these two (`SiteTree`). */
+export type DeadTree = 'oak-dead' | 'fir-dead';
 
 /** The edits the writer lays as a player comes near. */
 export type SiteEdit = Extract<ProposedEdit, { call: 'addRuin' | 'addMound' | 'addVilla' }>;
@@ -28,6 +33,10 @@ export interface Mark {
   roads: number[];
   /** How long it has lain there (years). */
   years: number;
+  /** What its people came from, which shows in how they buried their dead. */
+  base: Base | null;
+  /** The dead trees of the land round it, null where hardly any grow. */
+  tree: DeadTree | null;
   look: MarkLook;
 }
 
@@ -97,8 +106,27 @@ export function markOf(
     edit,
     roads: ruin ? roadsOf(record, trace) : [],
     years: trace.age,
+    base: ruin ? record.cultures[record.settlements[trace.settlement].culture].base : null,
+    tree: land ? treeOf(land, trace.region) : 'oak-dead',
     look: lookOf(record, trace, land?.regions.moisture[trace.region] ?? MARK_TUNING.damp[1]),
   };
+}
+
+/** Land where hardly a tree grows, so that none has died there either. */
+const BARE: readonly BiomeName[] = [
+  ...(['ice sheet', 'tundra', 'cold desert', 'hot desert', 'rocky desert'] as const),
+  ...(['red rock desert', 'fog desert', 'mangrove'] as const),
+];
+const FIRS: readonly BiomeName[] = ['taiga', 'alpine meadow'];
+
+/** Which tree stands dead in a district. */
+export function treeOf(
+  { regions }: Pick<HistorySnapshot, 'regions'>,
+  region: number,
+): DeadTree | null {
+  const biome = BIOMES[regions.biome[region]];
+  if (BARE.includes(biome)) return null;
+  return FIRS.includes(biome) || regions.temperature[region] < 4 ? 'fir-dead' : 'oak-dead';
 }
 
 /** The color of a stone by its name; gray for those without one of their own. */

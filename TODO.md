@@ -441,7 +441,7 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - WP-2.238, WP-2.239: `ccr-53dac411-bt2g4y`, temples (P-077) and what follows from it, 2026-12-29.
 - D-1453 to D-1456: `claude/vigilant-bohr-26kl2c`, rolling fields, the camera and the houses, hedges, trees (P-078), 2026-12-29.
 - D-1470 to D-1474: `ccr-53dac411-bt2g4y`, spares for what follows the longhouse villages, 2026-12-30.
-- D-1501 to D-1506: `claude/quirky-noether-jmjqxs`, WP-3.19 (graveyards, dead trees and more small remains near the starts), 2026-12-30.
+- D-1504 to D-1506: `claude/quirky-noether-jmjqxs`, spare, from WP-3.19, 2026-12-30.
 - WP-2.270 to WP-2.274, D-1528 to D-1540: `ccr-53dac411-bt2g4y`, the Celtic villages (P-087), softer boundaries and natural ground in settlements, 2026-12-31.
 - P-089, WP-3.20 to WP-3.24, D-1549 to D-1562: `claude/quirky-noether-jmjqxs`, levels 1 to 50 over the homelands, 2026-12-31.
 
@@ -659,8 +659,13 @@ Carried from the extraction (`docs/archive/extraction-notes.md`) and still open.
 - [x] **WP-3.17** a richer history, with **WP-3.13** villas, tall ruins and burned towns: signed off 2026-12-30 ([report](docs/history/lives-of-towns.md); D-1482, D-1487 to D-1492). `HISTORY_VERSION` 14 moves and renames seed 1983's towns, so the settlements' review places of nornir-13 are to be laid out again on their track.
 - [x] **WP-3.14** aqueducts (P-080, D-1493 to D-1496): signed off 2026-12-30 ([report](docs/history/aqueducts.md)). Known gaps: a low stretch is left open where a road crosses it, no fountain in the town shows its water, and a small remain or a villa may stand in the line.
 - [x] **WP-3.18** the ruins, a second pass (P-083, D-1497 to D-1500): masonry built stone by stone, soot in patches, dust in the land's color, floors, a lined pool, walls to hide behind. Signed off 2026-12-31 ([report](docs/history/ruins-second-pass.md)). Unmeasured: frame time on the G14. The fields do not read `LaidSite.wild` yet (world track).
+- [x] **WP-3.19** graves and small remains (P-083, D-1501 to D-1503): a walled graveyard by every temple of a ruin, dead trees by age, more small remains round the starting villages. Signed off 2026-12-31 ([report](docs/history/graves-and-small-remains.md)). For the world track: draw `LaidSite.trees` and give them solids.
 - [ ] Villas have no road of their own (WP-3.13), and trees grow inside ruins in a wood.
 - [ ] **Points of interest** for the historian, later: castles, dungeons, magical domes, mage towers (P-026's note, D-1481, open).
+- [ ] **Simple building and tracks in snow** for the game (Niklas, 2026-12-31, passed on by the world track): gathering materials for a simple shelter, and a campfire that speeds recovery or adds to experience as an inn's rest does; and, once snow keeps tracks, a skill for leaving none. Each needs a proposal before it is built.
+- [ ] **Camp sites** for the historian (Niklas, 2026-12-31, passed on by the world track): a good place for a camp as a kind of small site, such as the one he found on seed 1983 (`cam=-30.605235,160.645303,117.51,-168.55,-11.98,50.0`). Goes with foes in the land (WP-3.22, P-089, proposed) and with his idea of a simple shelter and a campfire that speeds recovery.
+- [ ] **Giants asleep in the land** for the historian (Niklas, 2026-12-31, the same way): huge trolls who fell asleep and became boulders and hills. A legend tells of them and a place is named after them; a candidate for facts and finds (WP-3.15).
+- [ ] Look at a ruin in a wood once the woods have their swells and humps (WP-2.158, world track).
 - [x] **WP-2.258** occlusion near the eye (P-081, D-1467): signed off 2026-12-30. Unmeasured: its time on the G14, and shimmer in grass and leaves.
 - [x] **The Norse longhouses** (`GivenCulture.pack`, D-1468, D-1469): the history names the pack; `HISTORY_VERSION` 13, 2026-12-30.
 - [ ] **P-082** the explorer's path (D-1475 to D-1477): **WP-3.17** a richer history, with WP-3.13; **WP-3.15** facts and finds and **WP-3.16** the timeline and scholarship after levels 1 to 50.
