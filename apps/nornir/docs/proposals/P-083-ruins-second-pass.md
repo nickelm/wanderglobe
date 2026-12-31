@@ -1,6 +1,6 @@
 # P-083: The ruins, a second pass
 
-- Status: in build order (WP-3.18, WP-3.19)
+- Status: in build order (WP-3.18 done, WP-3.19)
 - Date: 2026-12-30
 - Origin: Niklas's walk through WP-3.13 on his own machine, 2026-12-30
 - Decision log: D-1497 onward
