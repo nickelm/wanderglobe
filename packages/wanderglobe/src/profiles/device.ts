@@ -35,6 +35,7 @@ export const DEVICE_PROFILE = defineProfile(GROUND_PROFILE, 'device', {
       trailWorkers: 0,
       // The browser ends a page that compiles many pipelines at once.
       pipelinesBeside: false,
+      grownTrees: false,
     },
   },
   layers: {

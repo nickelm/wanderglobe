@@ -14,7 +14,7 @@
  */
 import * as exact from '../../core/exact';
 import { cubeFaceUvToDirection, directionToCubeFace } from '../../core/coords';
-import type { CubeFaceUv } from '../../core/coords';
+import type { CubeFace, CubeFaceUv } from '../../core/coords';
 import { TILE_TEXELS } from '../../core/tiles';
 import { Vec3d } from '../../core/vec3d';
 import { CANOPY_THRESHOLD, cellHash, coniferShare, standAt, tropicalShare } from '../canopy';
@@ -31,9 +31,10 @@ import {
 import type { FloorKind, FloorPattern, FloorPieceKind, PieceSite } from '../forestFloor';
 import { NO_LAKE } from '../gpu/tileSynth';
 import { modelShapes } from '../obstacles/shapes';
-import { COVER_SPLIT, coverOrigin } from './cover';
+import { COVER_SPLIT, COVER_TILE_LEVEL, coverOrigin } from './cover';
 import type { CoverCell, CoverContext, CoverPart, CoverPut, PlacedCover } from './cover';
 import type { CoverGround } from './ground';
+import type { FallenGiant } from './giants';
 import { riverGap } from './rivers';
 import { forestCoverOf } from './trees';
 import type { TrunkSites } from './trunkSites';
@@ -151,7 +152,7 @@ interface Want {
 const LEAST: Partial<Record<FloorPieceKind, number>> = { stumps: 5, boulders: 5, snag: 2 };
 
 /** Numbers 0..1 from a hash, one after another. */
-function draws(seed: number): () => number {
+export function draws(seed: number): () => number {
   let s = seed >>> 0;
   return () => {
     s = (s + 0x6d2b79f5) >>> 0;
@@ -168,12 +169,46 @@ function smooth(e0: number, e1: number, x: number): number {
 
 const TURN = 2 * Math.PI;
 const SEED_PIECE = 0x3f84d5b5;
+
+/** A place of the set pieces' lattice: its face samples, its rank among its neighbors and its hash. */
+export interface PieceSpot {
+  U: number;
+  V: number;
+  rank: number;
+  hash: number;
+}
+
+/** The place in cell (cu, cv) of a cube face's lattice, from its hash alone; `seed` as `floorPlanter`'s. */
+export function pieceSpot(face: number, cu: number, cv: number, seed: number): PieceSpot | null {
+  const wide = TILE_TEXELS / COVER_SPLIT / PIECE.cells;
+  const last = (TILE_TEXELS * (1 << COVER_TILE_LEVEL)) / wide;
+  if (cu < 0 || cv < 0 || cu >= last || cv >= last) return null;
+  const hash = cellHash(cu, cv, face, (seed ^ SEED_PIECE) | 0);
+  const r = draws(hash);
+  return {
+    U: (cu + 0.08 + 0.84 * r()) * wide,
+    V: (cv + 0.08 + 0.84 * r()) * wide,
+    rank: r(),
+    hash,
+  };
+}
+
+/** Meters per sample in chunk (i, j) of a cube face: its warp makes it less than nominal off its middle. */
+export function pieceMetric(face: CubeFace, i: number, j: number, radius: number): number {
+  const size = TILE_TEXELS * (1 << COVER_TILE_LEVEL);
+  const span = TILE_TEXELS / COVER_SPLIT;
+  const at = (a: number, b: number) =>
+    cubeFaceUvToDirection(face, ((i + a) * span) / size, ((j + b) * span) / size);
+  return (
+    (Math.min(at(1, 0.5).distanceTo(at(0, 0.5)), at(0.5, 1).distanceTo(at(0.5, 0))) * radius) / span
+  );
+}
 const SEED_CELL = 0x1f123bb5;
 
 const ROCKS: readonly FloorKind[] = ['floor-boulder', 'floor-boulder-tall', 'floor-boulder-low'];
 
-/** A piece's things, its main one first; `r` draws, `s` is its place. */
-function layout(kind: FloorPieceKind, s: PieceSite, r: () => number): Want[] {
+/** A piece's things, its main one first; `r` draws, `s` is its place, `size` a giant's where it is given. */
+function layout(kind: FloorPieceKind, s: PieceSite, r: () => number, size?: number): Want[] {
   const out: Want[] = [];
   const wet = floorWet(s);
   const between = (a: number, b: number) => a + (b - a) * r();
@@ -195,7 +230,8 @@ function layout(kind: FloorPieceKind, s: PieceSite, r: () => number): Want[] {
   const ferns = Math.round(smooth(0.2, 0.7, wet) * 10);
   switch (kind) {
     case 'giant': {
-      const S = between(1.15, 1.5) * (1 + 0.2 * s.tropical);
+      const own = between(1.15, 1.5) * (1 + 0.2 * s.tropical);
+      const S = size ?? own;
       const fir = r() < s.conifer;
       add(fir ? 'floor-giant-fir' : 'floor-giant-broad', 0, 0, S, { turn: 0, long: 8 * S });
       // The pit the roots left: ferns and stones behind the plate.
@@ -447,13 +483,7 @@ export function* floorPlanter(
     return uv.face === t.face ? [uv.u * size, uv.v * size] : null;
   };
   /** Meters per sample here: the face's warp makes it less than `sampleM` off its middle. */
-  const metric =
-    (Math.min(
-      dirAt(U0 + span, V0 + span / 2, new Vec3d()).distanceTo(dirAt(U0, V0 + span / 2, d)),
-      dirAt(U0 + span / 2, V0 + span, new Vec3d()).distanceTo(dirAt(U0 + span / 2, V0, d)),
-    ) *
-      R) /
-    span;
+  const metric = pieceMetric(t.face, U0 / span, V0 / span, R);
   const coverAt = forestCoverOf(at, ctx.fieldSeed ?? 0);
   const dataSpan = TILE_TEXELS * (1 << (t.level - at.data.key.level));
   /** Whether face sample `x` lies `edge` samples inside the data under the tile. */
@@ -478,12 +508,18 @@ export function* floorPlanter(
     }
     return h;
   };
+  /** Whether the tree of a site is left out for a giant among the trees. */
+  const gaveWay = (u: number, v: number): boolean =>
+    ctx.giants !== undefined &&
+    forestAt(u, v) >= CANOPY_THRESHOLD &&
+    ctx.giants.over(dirAt(u, v, wayDir));
+  const wayDir = new Vec3d();
   /** The distance (m) from face sample (U, V) to the nearest place a trunk may stand, up to `most`. */
   const trunkGap = (U: number, V: number, most: number): number => {
     let gap = most;
     trunks.forEachNear(t.face, U, V, most / metric, (u, v, crown) => {
       const g = metric * exact.hypot(u - U, v - V);
-      if (g < gap && holds(u, v, crown)) gap = g;
+      if (g < gap && holds(u, v, crown) && !gaveWay(u, v)) gap = g;
     });
     return gap;
   };
@@ -561,37 +597,16 @@ export function* floorPlanter(
   const wide = span / PIECE.cells;
   const cu0 = Math.round(U0 / wide);
   const cv0 = Math.round(V0 / wide);
-  const lastCell = size / wide;
-  interface Spot {
-    U: number;
-    V: number;
-    rank: number;
-    hash: number;
-  }
-  const spots = new Map<number, Spot | null>();
+  const spots = new Map<number, PieceSpot | null>();
   /** Lattice cell (a, b) of the chunk (its neighbors' too): its place, from its hash alone. */
-  const spotAt = (a: number, b: number): Spot | null => {
+  const spotAt = (a: number, b: number): PieceSpot | null => {
     const key = (b + 8) * 64 + a + 8;
     let s = spots.get(key);
-    if (s !== undefined) return s;
-    const cu = cu0 + a;
-    const cv = cv0 + b;
-    const hash = cellHash(cu, cv, t.face, (seed ^ SEED_PIECE) | 0);
-    const r = draws(hash);
-    s =
-      cu < 0 || cv < 0 || cu >= lastCell || cv >= lastCell
-        ? null
-        : {
-            U: (cu + 0.08 + 0.84 * r()) * wide,
-            V: (cv + 0.08 + 0.84 * r()) * wide,
-            rank: r(),
-            hash,
-          };
-    spots.set(key, s);
+    if (s === undefined) spots.set(key, (s = pieceSpot(t.face, cu0 + a, cv0 + b, seed)));
     return s;
   };
   /** Whether the place of cell (a, b) is kept: no better one within `PIECE.apart` of it. */
-  const kept = (a: number, b: number): Spot | null => {
+  const kept = (a: number, b: number): PieceSpot | null => {
     const s = spotAt(a, b);
     if (!s) return null;
     for (let y = -2; y <= 2; y++)
@@ -629,8 +644,11 @@ export function* floorPlanter(
       .addScaled(ax, x / R)
       .addScaled(az, z / R)
       .normalize();
-  /** Whether a thing's solid feet find room at (x, z) of the frame, turned by `turn` in it. */
-  const fits = (w: Want): boolean => {
+  /**
+   * Whether a thing's solid feet find room at (x, z) of the frame, turned by `turn` in it; a `given`
+   * one has no trunks to ask for, only that it lies in the wood where they gave way.
+   */
+  const fits = (w: Want, given = false): boolean => {
     const ct = exact.cos(w.turn);
     const st = exact.sin(w.turn);
     const list = feetOf(w.kind);
@@ -640,6 +658,10 @@ export function* floorPlanter(
       const z = w.z + (f.x * st + f.z * ct) * w.scale;
       const s = sample(spot(x, z, q));
       if (!s) return false;
+      if (given) {
+        if (forestAt(s[0], s[1]) < CANOPY_THRESHOLD + 0.03) return false;
+        continue;
+      }
       const need = f.r * w.scale + PIECE.trunk + PIECE.lane;
       if (trunkGap(s[0], s[1], need + 0.01) < need) return false;
     }
@@ -706,7 +728,7 @@ export function* floorPlanter(
       });
   };
   /** The pieces' middles near the chunk, which the thin cover's solids keep off. */
-  const middles: Spot[] = [];
+  const middles: PieceSpot[] = [];
   for (let b = -1; b <= PIECE.cells; b++)
     for (let a = -1; a <= PIECE.cells; a++) {
       const s = kept(a, b);
@@ -719,7 +741,9 @@ export function* floorPlanter(
       const s = kept(a, b);
       if (!s || !inData(s.U, edge) || !inData(s.V, edge)) continue;
       const r = draws(s.hash ^ 0x5f356495);
-      if (r() < PIECE.empty || forestAt(s.U, s.V) < FLOOR_FULL) continue;
+      // A giant the trees gave way for lies there before the place's own choice.
+      const giant = ctx.giants?.of(t.face, cu0 + a, cv0 + b) ?? null;
+      if ((r() < PIECE.empty && !giant) || forestAt(s.U, s.V) < FLOOR_FULL) continue;
       frameAt(s.U, s.V);
       const h = at.facet(c);
       if (h <= 0.5) continue;
@@ -763,16 +787,19 @@ export function* floorPlanter(
         .slice(0, 3);
       yield;
       let done = false;
-      for (const { kind } of order) {
+      const picks: { kind: FloorPieceKind; given?: FallenGiant }[] = order;
+      if (giant) picks.unshift({ kind: 'giant', given: giant });
+      for (const { kind, given } of picks) {
         const things = layout(
           kind,
           site,
           draws(s.hash ^ (FLOOR_PIECES.indexOf(kind) * 0x9e3779b1)),
+          given?.scale,
         );
         const main = things[0]!;
         const down = exact.atan2(-gz, -gx);
-        const from = r() * TURN;
-        for (let k = 0; k < 28 && !done; k++) {
+        const from = given?.angle ?? r() * TURN;
+        for (let k = 0; k < (given ? 1 : 28) && !done; k++) {
           if (k % 5 === 4) yield;
           // Boulders spread downhill; the rest turn until they fit, moving a little.
           const angle = kind === 'boulders' ? -down : from + (k * TURN) / 9.3;
@@ -783,7 +810,7 @@ export function* floorPlanter(
           if (!mu) continue;
           frameAt(mu[0], mu[1]);
           turned(angle);
-          if (!fits(main)) continue;
+          if (!fits(main, given !== undefined)) continue;
           const lie = lies(main);
           if (!lie) continue;
           // All of it before any of it is put: a ring wants its stumps and a field its boulders.

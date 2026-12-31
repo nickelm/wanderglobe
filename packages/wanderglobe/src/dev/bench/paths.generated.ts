@@ -14,4 +14,6 @@ export const BENCH_PATH_FILES: Readonly<Record<string, () => Promise<unknown>>> 
   tunnel: () => import('../../../tools/bench/paths/tunnel.json').then((m) => m.default),
   walk: () => import('../../../tools/bench/paths/walk.json').then((m) => m.default),
   'walk-g12': () => import('../../../tools/bench/paths/walk-g12.json').then((m) => m.default),
+  'woods-fir': () => import('../../../tools/bench/paths/woods-fir.json').then((m) => m.default),
+  'woods-leafy': () => import('../../../tools/bench/paths/woods-leafy.json').then((m) => m.default),
 };
