@@ -21,6 +21,8 @@ const POST = {
   crown: 4.2,
   /** Later trees keep this far off it with their crowns, so that one sees it from the way. */
   open: 11,
+  /** And off the line from it to the way this far out: how far along it, and to each side. */
+  sight: { to: 38, at: [13, 20, 27, 34], half: 6 },
   /** Kept free of the crown to a house and to a wall; of the roots to a street and the rest. */
   house: 3,
   wall: 2.2,
@@ -119,6 +121,10 @@ function post(
       });
       if (!p) continue;
       l.trees.push([x, y, POST.open]);
+      const [sx, sy] = [w.x + (a + POST.sight.to) * w.ox - x, w.y + (a + POST.sight.to) * w.oy - y];
+      const far = exact.hypot(sx, sy);
+      for (const d of POST.sight.at)
+        l.trees.push([x + (d * sx) / far, y + (d * sy) / far, POST.sight.half]);
       // Whoever comes to it finds the grass before it free.
       const [cx, cy] = [exact.cos(facing), exact.sin(facing)];
       l.room.take(Taken.Soft, between(x + 1.8 * cx, y + 1.8 * cy, x + 3.4 * cx, y + 3.4 * cy, 0.8));

@@ -69,6 +69,17 @@ describe.each([...villages, ['a walled town', town] as [string, GrownPlan]])('%s
     }
   });
 
+  it('is seen from the way: no tree stands before it', () => {
+    for (const g of posts(plan))
+      for (const t of plan.grown.props.filter((p) => p.part.startsWith('tree:'))) {
+        const [dx, dy] = [t.x - g.x, t.y - g.y];
+        const d = Math.hypot(dx, dy);
+        expect(d).toBeGreaterThan(9);
+        const before = (dx * Math.cos(g.facing) + dy * Math.sin(g.facing)) / d;
+        if (d < 14) expect(before).toBeLessThan(0.97);
+      }
+  });
+
   it('tells the game where they rest', () => {
     const told = settlementGame(plan, 1e6).guardians;
     expect(told.map((g) => g.id)).toEqual(posts(plan).map((g) => g.id));
