@@ -1,11 +1,11 @@
 # P-090: Guardians of the villages
 
-Status: open
+Status: in build order (the look and a guardian for each realm accepted 2026-12-31; two questions open)
 Date: 2026-12-31
 Origin: Niklas, 2026-12-31, on the pictures of the Celtic village: "I also love how WoW villages have these ancient guardians (Night Elves); the huge tree like guardians that protect the village from incursions."
 Phase: 2 for the guardian at rest, 5 for the one that walks
 
-Code paths are under `packages/wanderglobe/src/`. Nothing is built; three sketches made with the settlement kit's own tools went to Niklas with this text.
+Code paths are under `packages/wanderglobe/src/`. The Celtic guardian at rest is built (WP-2.272) and waits for sign-off. Sketches of the Norse and the English one, at rest and awake, went to Niklas on 2026-12-31.
 
 ## Question
 
@@ -70,6 +70,11 @@ Each realm could have a guardian of its own. The stock of P-054 and P-055 alread
 | English       | A great black hound by the church, the _church grim_                               | English folklore; new to our stock           |
 | Desert        | A scorpion-man at the gate, who asks before anyone passes                          | Mesopotamian, P-055: "a guard: stop, answer" |
 
+The two sketched so far rest in plain sight too, as things that belong at a village's edge:
+
+- **The bergrese** sits bowed with its arms on its knees and is a heap of boulders with turf and two small pines on its back; its mason's maul lies before it. Awake it stands about 9 m tall, with a beard of moss and pale eyes, and fights with the maul: a squared block of stone on a pole.
+- **The hound** lies on a rough slab of rock and is a worn carving with moss on it. Awake it is black and shaggy, about 5 m tall, with amber eyes. Its ears hang: an upright-eared black hound on a plinth would be Egypt's.
+
 The Norse farm also keeps its vårdträd, as a tree that stands. A walking one there would blend two sources.
 
 ### Later
@@ -93,4 +98,4 @@ The first is useful alone: until the second comes, a player sees a strange old t
 
 ## Decision
 
-Open.
+In part, 2026-12-31 (D-1528). Niklas: "I like the look." and "The other realms also need a guardian." Questions 1 and 3 are yes. Questions 2 and 4 are open; the guardian at rest does not depend on them. The looks of the Norse and the English one await his word.

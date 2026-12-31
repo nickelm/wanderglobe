@@ -381,6 +381,7 @@
     "stones": ["stone-tall", "stone-broad", "stone-low"],
     "ring": 0.45
   },
+  "guardian": { "part": "guardian-tree" },
   "lamp": [0.12, 0.42, 0.33],
   "festoon": {
     "colors": [

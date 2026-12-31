@@ -10,6 +10,7 @@ import { hangColors } from './accents';
 import { landing, poundingSheds, waterside, wetTrees } from './wetLife';
 import { closeRows, commons, dryTrees, waterPart } from './closeLife';
 import { aboutGreen, heartOfGreen } from './greens';
+import { postGuardians } from './guardians';
 import { claimWharf, furnishHarbor } from './harbor/goods';
 import type { Rng } from '../../../core/rng';
 import { pointInPoly, polyArea, polyCentroid } from '../geom';
@@ -26,7 +27,7 @@ import { practiceYards } from './practiceYards';
 import type { Yard } from './practiceYards';
 import type { StylePack } from './stylePack';
 import type { SettlementInput } from '../types';
-import type { GrownPlan, Harbor, House, Plot, Prop } from './types';
+import type { GrownPlan, Guardian, Harbor, House, Plot, Prop } from './types';
 
 /** Lengths (m) that hold for every pack: they are a body's, not a style's. */
 const LIFE = {
@@ -220,12 +221,16 @@ export class Life {
       tilt?: number;
       /** It has a floor, which lies this far over the highest ground under it. */
       floor?: number;
+      /** It stands on a square of this half width, less than its crown covers. */
+      half?: number;
     } = {},
   ): Prop | null {
     if (!this.has(id)) return null;
     const part = this.own(id);
     const scale = o.scale ?? 1;
-    const f = this.footOf(part, x, y, angle, scale);
+    const f = o.half
+      ? footprint(x, y, angle, o.half, o.half)
+      : this.footOf(part, x, y, angle, scale);
     if (!this.room.free(f, o.gap ?? 0.12, o.mask)) return null;
     const c = [
       [-1, -1],
@@ -1107,6 +1112,7 @@ export interface LifeOutput {
   worn: number[][];
   hearths: number[];
   yards: Yard[];
+  guardians: Guardian[];
   /** What stands where, for the ways on foot. */
   room: Room;
 }
@@ -1128,6 +1134,8 @@ export function bringLife(o: LifeInput): LifeOutput {
   if (l.lush) poundingSheds(l, homes, o.rng.fork('sheds'));
   const { greens } = o.pack;
   const taught = greens ? aboutGreen(l, greens, o.rng.fork('greens')) : [];
+  const { guardian } = o.pack;
+  const guardians = guardian ? postGuardians(l, guardian, o.rng.fork('guardians')) : [];
   const yards = practiceYards(
     { plan: o.plan, room: l.room, ground: o.ground, put: l.put.bind(l) },
     o.rng.fork('yards'),
@@ -1185,6 +1193,7 @@ export function bringLife(o: LifeInput): LifeOutput {
     worn: l.worn,
     hearths,
     yards: [...taught, ...yards],
+    guardians,
     room: l.room,
   };
 }

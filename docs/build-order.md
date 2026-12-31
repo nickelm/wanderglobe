@@ -5264,6 +5264,12 @@ World track (P-087, D-1527), after WP-2.266. Two half-round ends on a short midd
 
 **Built** 2026-12-31 with WP-2.266, signed off the same day. Cottages, farmhouses, workshops and barns of the `celtic-greens` pack end in half a round where a gable is free; the roofs' slabs follow. No house of another pack changes.
 
+### WP-2.272 The Celtic guardian at rest
+
+World track (P-090, D-1528). The tree that wakes, as it stands while it rests: a part of the northern kit beside the way in of a Celtic village, and at up to four gates of a town. _Done when_ every Celtic village and town of the recorded sites has its guardians, no door or street is blocked by one, a game can read where each rests, and Niklas approves the look in the world. No new world.
+
+**Built** 2026-12-31, waits for sign-off. `guardian-tree` (12 m with its roots in the ground, 11.3 m over it) joins the kit, which grows from 4.4 to 4.9 MB; `grown/guardians.ts` places it. Over the 48 recorded Celtic settlements of seed 1983 each of the 17 villages has one, the town Paelchy has one at both its gates and the city Gevrone at four of its seven; the 29 hamlets have none, and no front door is shut. `settlementGame` lists them (`guardians`). **Left:** the hollow burns as bright as a lamp, since the kit has one light for its lamps, though P-090 wants it dim at rest; the crown keeps its leaves in winter; the engine has no switch yet that hides the part while the game draws the living one, which comes with phase 5.
+
 ### WP-2.256 A smithy in every starting village
 
 World track (Niklas, 2026-12-29). Looked at 2026-12-30, with the history's settlements (`HISTORY_VERSION` 14): all 30 starting villages of seeds 1983 and 3 have a standing smithy with its forge open to the street, as every pack asks for from 60 people on. Of 176 other villages of 60 to 400 people, two have none: Snelfarv (1983), which stands on piles (D-1258), and Des Thofeworth (3), which has no house at all. **Left:** a village set on a mountainside steeper than a house can stand on grows almost none: Zhingong (3, 152 people, a starting village) has three houses, Danin Marthernalm (3, 67) two. The settling stage has to move such places to gentler ground, as it moves those in water; at the next generator bump, since roads move with them.

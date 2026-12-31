@@ -9317,3 +9317,7 @@ World 25 stays short: 73.5% of its Norse realm speak a Norse language, against t
 ### D-1549 · 2026-12-31 · holds · Peoples with Celtic roots build with the greens
 
 **Decision** (P-087, D-1527). The history names the pack `celtic-greens` for every culture on a Celtic base, wherever it lives, as it names `norse-longhouses` for the Norse (D-1469). `HISTORY_VERSION` rises to 15, so that a world kept from before is settled anew; its towns, names and past stay the same, and only the Celtic ones are built differently.
+
+### D-1528 · 2026-12-31 · holds · Every realm's villages have a guardian of their own
+
+**Decision** (P-090). Niklas, on the sketches of the tree that wakes: "I like the look." And: "The other realms also need a guardian." The Celtic guardian is the tree of P-090: three roots, no face, a light in the hollow, two unequal boughs. The Norse realm gets a bergrese and the English a church grim, as the proposal's table has them; their looks are settled on pictures of their own. **Open:** whether a guardian rests until something comes, and whether its kills give the player nothing (both recommended). The part that rests is built first (WP-2.272) and depends on neither.
