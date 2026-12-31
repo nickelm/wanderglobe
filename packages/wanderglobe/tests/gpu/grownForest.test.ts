@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { Texture } from 'three/webgpu';
 import { float } from 'three/tsl';
 import { ForestLayer, IMPOSTOR_IDS } from '../../src/render/world/forest/forestLayer';
+import type { TreeKind } from '../../src/render/world/forest/forestLayer';
 import {
   IMPOSTOR_CELL,
   IMPOSTOR_FRAMES,
@@ -48,7 +49,18 @@ describe.skipIf(!gpu)('the grown trees’ impostors (GPU)', () => {
     await gpu!.finish();
     expect(gpu!.errors).toEqual([]);
     const { atlas, layers, shapes } = layer.grown!;
-    expect(layers.length).toBe(IMPOSTOR_IDS.length - 1 + shapes['tree-oak']!.length);
+    // The older kinds left, then a layer a shape, and one of its bare twigs if it drops its leaves.
+    const { layerIds } = layer as unknown as { layerIds: string[] };
+    const kept = IMPOSTOR_IDS.filter((x) => layerIds.includes(x));
+    expect(kept.some((x) => x in shapes)).toBe(false);
+    expect(kept.length).toBeGreaterThan(0);
+    const count = Object.entries(shapes).reduce(
+      (n, [kind, list]) => n + list.length * (/fir|pine/.test(kind) ? 1 : 2),
+      0,
+    );
+    expect(layers.length).toBe(kept.length + count);
+    const layerOf = (kind: TreeKind, own: number, bare: boolean) =>
+      layer.grown!.impostorOf(kind, own, 1, bare).layer;
 
     const backend = head.renderer.backend as unknown as {
       get(t: Texture): { texture: GPUTexture };
@@ -71,9 +83,10 @@ describe.skipIf(!gpu)('the grown trees’ impostors (GPU)', () => {
       await buffer.mapAsync(GPUMapMode.READ);
       return new Uint8Array(buffer.getMappedRange().slice(0));
     };
-    // An older kind after the oak, which moved up a place.
-    const id = IMPOSTOR_IDS.findIndex((x) => x === 'tree-birch');
-    const moved = await read(id - 1, 0);
+    // The last of the older kinds, which moved up.
+    const id = IMPOSTOR_IDS.indexOf(kept.at(-1)!);
+    expect(id).toBeGreaterThan(kept.length - 1);
+    const moved = await read(kept.length - 1, 0);
     let differs = 0;
     for (let y = 0; y < SIDE; y += 7)
       for (let x = 0; x < SIDE; x += 7) {
@@ -88,12 +101,20 @@ describe.skipIf(!gpu)('the grown trees’ impostors (GPU)', () => {
       for (let i = 3; i < px.length; i += 4) sum += px[i]! / 255;
       return sum / (px.length / 4);
     };
-    const first = cover(await read(IMPOSTOR_IDS.length - 1, 0));
-    expect(first).toBeGreaterThan(0.15);
-    expect(first).toBeLessThan(0.75);
-    // The levels keep the tree as full as it is.
-    for (let l = 1; l <= IMPOSTOR_MAX_LOD; l++)
-      expect(cover(await read(IMPOSTOR_IDS.length - 1, l)) / first, `level ${l}`).toBeCloseTo(1, 1);
+    // A leafy tree, one that drops nothing, and the last layer of the atlas, which is of twigs.
+    const oak = layerOf('tree-oak', 1, false);
+    for (const at of [oak, layerOf('tree-fir', 1, false), layers.length - 1]) {
+      const first = cover(await read(at, 0));
+      expect(first, `layer ${at}`).toBeGreaterThan(0.05);
+      expect(first, `layer ${at}`).toBeLessThan(0.75);
+      // The levels keep the tree as full as it is.
+      for (let l = 1; l <= IMPOSTOR_MAX_LOD; l++)
+        expect(cover(await read(at, l)) / first, `layer ${at}, level ${l}`).toBeCloseTo(1, 1);
+    }
+    // A fir is as it is all year; an oak in winter is thinner than in leaf.
+    expect(layerOf('tree-fir', 1, true)).toBe(layerOf('tree-fir', 1, false));
+    const bare = cover(await read(layerOf('tree-oak', 1, true), 0));
+    expect(bare).toBeLessThan(cover(await read(oak, 0)));
     layer.dispose?.();
     stage.dispose();
     head.dispose();
