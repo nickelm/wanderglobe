@@ -443,6 +443,8 @@ Ids taken for work not yet on `main` (D-133; `CLAUDE.md`, Development Process): 
 - D-1501 to D-1506: `claude/quirky-noether-jmjqxs`, WP-3.19 (graveyards, dead trees and more small remains near the starts), 2026-12-30.
 - P-084 to P-086, WP-2.261 to WP-2.265, D-1507 to D-1526: `claude/dazzling-bohr-upjos0`, the game interface after Niklas’s design of 2026-12-31 (five stages), a first mount, the field glass, 2026-12-31.
 - WP-2.270 to WP-2.274, D-1528 to D-1540: `ccr-53dac411-bt2g4y`, the Celtic villages (P-087), softer boundaries and natural ground in settlements, 2026-12-31.
+- D-1541 to D-1548: `claude/dazzling-bohr-upjos0`, the main window of the interface (WP-2.264), 2026-12-31.
+- P-089, WP-3.20 to WP-3.24, D-1549 to D-1562: `claude/quirky-noether-jmjqxs`, levels 1 to 50 over the homelands, 2026-12-31.
 
 ## Known Gaps
 
