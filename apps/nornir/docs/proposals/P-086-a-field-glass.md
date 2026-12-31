@@ -1,6 +1,6 @@
 # P-086: A field glass
 
-Status: open
+Status: prioritized
 Date: 2026-12-31
 Origin: Niklas, by way of the world track: a field glass, "perhaps" with tagging of enemies
 Phase: 2
@@ -41,4 +41,4 @@ Eight times the magnification, for one still eye. Whatever chooses its detail by
 
 ## Decision
 
-Open (D-1519, D-1520).
+Accepted as recommended (Niklas, 2026-12-31; D-1519, D-1520). It has a place in the build order after the interface.
