@@ -1,5 +1,6 @@
 /** What a level map must keep (WP-3.20's done-when), for its test and its tool. */
 import { AreaIndex } from './areas';
+import { span } from './near';
 import { LEVELS, RUN, START, WAY } from './numbers';
 import type { DirectorWorld, LevelMap } from './types';
 import { pointAt } from './way';
@@ -42,7 +43,7 @@ export function checkLevels(world: DirectorWorld, map: LevelMap): LevelReport {
       const [a, b] = [areas[i - 1]!, areas[i]!];
       if (b.low - a.high > 3) fault(`a jump from level ${a.high} to ${b.low}`);
       if (b.low < a.low) fault(`the levels fall from ${a.name} to ${b.name}`);
-      const minutes = (a.size / 2 + b.size / 2) / RUN / 60;
+      const minutes = (span(...a.dir, ...b.dir) * world.radius * LEVELS.winding) / RUN / 60;
       if (minutes > (b.low <= 20 ? 15 : 45))
         fault(`${Math.round(minutes)} minutes from ${a.name} to ${b.name}, level ${b.low}`);
       run = Math.max(run, minutes);
@@ -60,7 +61,7 @@ export function checkLevels(world: DirectorWorld, map: LevelMap): LevelReport {
     lines.push(
       `  ${name}: from ${s.names[way.start]} (${s.population[way.start]!.toFixed(0)} people, slope ${
         slope === undefined ? '?' : `${(100 * slope).toFixed(1)}%`
-      }), ${(way.length / 1000).toFixed(0)} km${way.capital ? ' by the capital' : ''}, ${areas.length} areas, ${count(rest)} with a settlement, ${count(find)} with something of the past: ` +
+      }), ${(way.length / 1000).toFixed(0)} km${way.capital ? ' by the capital' : ''}, ${areas.length} areas at most ${run.toFixed(0)} minutes apart, ${count(rest)} with a settlement, ${count(find)} with something of the past: ` +
         areas.map((a) => `${a.name} ${a.low}–${a.high}`).join(' · '),
     );
   }

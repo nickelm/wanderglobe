@@ -221,7 +221,7 @@ export class WayFinder {
       (2 * bins.size * 10_000) / line.length +
       0.5 * Math.min(1, (seen.size * 30_000) / line.length) +
       0.8 * (crow / line.length) +
-      0.5 * (this.wild(...pts[n - 1]!) / LEVELS.top) +
+      1.5 * (this.wild(...pts[n - 1]!) / LEVELS.top) +
       (line.capital ? 0.5 : 0) -
       (3 * foreign) / n -
       (3 * wet) / n -

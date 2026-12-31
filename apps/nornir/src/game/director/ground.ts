@@ -1,4 +1,4 @@
-/** How dangerous a place is: tame by the towns and roads, wild away from them, low round the starts. */
+/** How dangerous a place is: tame where many people live, wild where few do, low round the starts. */
 import { NO_HOME } from '../../history/homes';
 import { cellCenter } from './cells';
 import { along, LEVELS } from './numbers';

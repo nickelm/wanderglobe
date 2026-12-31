@@ -81,28 +81,30 @@ export class AreaIndex {
 
 /** The areas along a way, from its start on, each as wide as its level asks. */
 export function areasOn(way: Way, index: number, zoneOf: ZoneOf, first: number): Draft[] {
-  const out: Draft[] = [];
-  let from = 0;
-  while (from < way.length) {
-    const size = along(LEVELS.size, wayLevel(way, from)) / way.scale;
-    // The start's village lies in the middle of the first; what little is left at the end joins the last.
-    let to = from + (out.length === 0 ? size / 2 : size);
-    if (way.length - to < size / 2) to = way.length;
-    const dir = pointAt(way, out.length === 0 ? 0 : (from + to) / 2);
+  const ends = borders(way);
+  return ends.map((to, step) => {
+    // The start's village lies in the middle of the first area.
+    const from = step === 0 ? 0 : ends[step - 1]!;
+    const dir = pointAt(way, step === 0 ? 0 : (from + to) / 2);
     const [low, high] = bandOf(wayLevel(way, from), wayLevel(way, to));
-    out.push({
-      id: first + out.length,
-      dir,
-      size: out.length === 0 ? size : to - from,
-      low,
-      high,
-      zone: zoneOf(dir),
-      way: index,
-      step: out.length,
-    });
-    from = to;
+    const size = step === 0 ? 2 * to : to - from;
+    return { id: first + step, dir, size, low, high, zone: zoneOf(dir), way: index, step };
+  });
+}
+
+/** Where the areas of a way end (m along it), stretched or pressed a little so that the last ends with it. */
+function borders(way: Way): number[] {
+  const ends: number[] = [];
+  let at = 0;
+  while (at < way.length) {
+    const size = along(LEVELS.size, wayLevel(way, at)) / way.scale;
+    at += ends.length === 0 ? size / 2 : size;
+    ends.push(at);
   }
-  return out;
+  const over = at - way.length;
+  if (ends.length > 1 && over > way.length - ends[ends.length - 2]!) ends.pop();
+  const fit = way.length / ends[ends.length - 1]!;
+  return ends.map((e, i) => (i === ends.length - 1 ? way.length : e * fit));
 }
 
 /** Two unit directions square to `d` and to each other. */
