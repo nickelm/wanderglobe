@@ -92,6 +92,8 @@ export interface GameData {
   spawns: Spawn[];
   places: Place[];
   walk: WalkNet;
+  /** The ways feet have worn from front doors to their street: x, y per point. */
+  trodden: number[][];
 }
 
 export interface GameDataInput {
@@ -461,6 +463,7 @@ export function gameData(o: GameDataInput): GameData {
   streetNodes(plan, net);
   if (g.harbor) harborNodes(g.harbor, net);
   const grid = new Grid();
+  const trodden: number[][] = [];
   const doors: Door[] = [];
   const shops: Shop[] = [];
   const spawns: Spawn[] = [];
@@ -545,6 +548,16 @@ export function gameData(o: GameDataInput): GameData {
         net.link(last, n);
         last = n;
       }
+      const foot = net.nearest(net.nodes[3 * last]!, net.nodes[3 * last + 1]!, 24);
+      if (d.main && sound && foot)
+        trodden.push([
+          x + ox * 0.4,
+          y + oy * 0.4,
+          x + ox * 0.75,
+          y + oy * 0.75,
+          ...way.points,
+          ...foot,
+        ]);
       net.join(last, 24);
     });
     for (const way of inner.values()) {
@@ -598,6 +611,7 @@ export function gameData(o: GameDataInput): GameData {
     shops,
     spawns,
     places,
+    trodden,
     walk: { nodes: new Float32Array(net.nodes), links: new Uint32Array(net.links), areas },
   };
 }

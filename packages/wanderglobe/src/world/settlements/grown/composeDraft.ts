@@ -18,6 +18,7 @@ import {
   type Clip,
   type Face,
   type HouseSolid,
+  type RoofPlane,
   type PartPlacement,
   type Tints,
 } from './composeTypes';
@@ -117,6 +118,7 @@ export class Draft {
   readonly faces: Face[] = [];
   readonly boxes: BoxPiece[] = [];
   readonly clips: Clip[] = [];
+  readonly roofs: RoofPlane[] = [];
   readonly outside: HouseSolid[] = [];
   readonly stands: HouseStand[] = [];
   stair: HouseStair | null = null;

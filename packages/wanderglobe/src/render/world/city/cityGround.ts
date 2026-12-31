@@ -482,7 +482,16 @@ export class CityGround {
                 lin(0x7a7062),
               );
               const fp = max(footprint, 0.05);
-              const cover = clamp(float(0.5).sub(d.div(fp)), 0, 1);
+              // A trodden path has no edge: it thins out, wider here and narrower there.
+              const worn = sin(x.mul(1.9).add(sin(y.mul(1.3)).mul(1.6)))
+                .add(sin(y.mul(2.3).sub(sin(x.mul(1.1)).mul(1.9))))
+                .mul(0.11);
+              const path = kind.equal(uint(StreetKind.Path));
+              const cover = select(
+                path,
+                clamp(float(0.5).sub(d.add(worn).div(max(fp, 0.55))), 0, 1),
+                clamp(float(0.5).sub(d.div(fp)), 0, 1),
+              );
               // Off the blocks and away from the streets: the natural ground (verges, fields).
               const verge = ground.equal(uint(NO_BLOCK)).and(d.greaterThan(4));
               out.assign(select(verge, vec4(0, 0, 0, 0.25), vec4(mix(block, street, cover), 1)));
