@@ -41,6 +41,7 @@ const intent = (over: Partial<Intent> = {}, pressed: Action[] = []): Intent => (
   zoom: 0,
   clicks: [],
   pressed: new Set(pressed),
+  binds: [],
   ...over,
 });
 
