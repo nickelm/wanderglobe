@@ -5174,6 +5174,16 @@ World track (D-1436, D-1428; asked for by WP-2.246). `houseRoofs(build)` gives t
 
 **Built** 2026-12-31, signed off the same day. The roofs keep their slopes as laid (`HouseBuild.roofs`), and `roofs.ts` bends them with the house and cuts them until each slab keeps within 4 cm of the covering's plane. Porches, lean-tos, dormers, ridges, half-round ends, chimneys and smoke hoods come from a table of their parts' tops. Against the meshed houses seen from above, the middle error is under 6 cm for every type, four fifths of a roof lie within 15 cm, and less than 5% stays bare or stands out beside it. A house takes 10 to 200 slabs and at most about 2 ms. Bell towers stay blocks; flat roofs are walked already. Nothing changes in play until WP-2.246 reads them.
 
+### WP-2.270 Soft borders in settlements
+
+World track (Niklas, 2026-12-31: "There are boundaries in the villages between fields and roads and such that could use similar smoothing/meandering"). The borders between lanes, yards, crofts, greens and paving wander as the trodden paths do. _Done when_ no border on the ground of a village runs as a ruled line, seen from the lane and from above, no paving lacks stones where it meets other paving, and the grass still keeps off the lanes. No new world.
+
+**Built** 2026-12-31. The ground bends the point it asks about by a noise of the place, so the plan's outlines, which walkers and plots use, do not move. Paving knows how far each vertex lies from its border with earth, and whole setts are missing by that share: over the outer 2 m along a street or a square, over the last 5 m where a street's paving ends in earth. Quays and flights of steps stay whole.
+
+### WP-2.271 Natural ground in settlements
+
+World track (Niklas, 2026-12-31: "anything else missing"). Today a settlement's ground takes one color and one cover per class of ground. _Done when_ the ground inside a living settlement varies as the land around it does, measured first on lanes, yards and house edges. No new world.
+
 ### WP-2.266 The village of the Celtic realm
 
 World track (P-087, D-1527), after the paths to the doors, the roofs' shapes and the natural ground inside settlements. A pack `celtic-greens` on the northern kit: pavilions, slender towers with pointed caps, a great tree or a ring of plain stones on the green, wattle, hedges and turf banks, pale lamps; class trainers stand in a pavilion or a grove. The history names the pack for cultures of the realm, one line in `given.ts`, which the history track adds. _Done when_ the same village in both packs, seen from the same hill without labels, tells its realm, no new part copies a known site or work, and a village's frame time stays within a tenth of today's.

@@ -3,10 +3,10 @@
   "places": [
     {
       "seed": "1983",
-      "package": "WP-2.268",
+      "package": "WP-2.270",
       "date": "2026-12-31",
-      "name": "the paths of Freksolm from above",
-      "look": "A trodden path leads from each front door to the lane, and the grass keeps off it.",
+      "name": "Freksolm from above",
+      "look": "Lanes, yards and the green wander into each other; no border runs as a ruled line.",
       "eye": {
         "lat": 51.315046,
         "lon": 113.828589,
@@ -23,16 +23,16 @@
     },
     {
       "seed": "1983",
-      "package": "WP-2.268",
+      "package": "WP-2.270",
       "date": "2026-12-31",
-      "name": "a garden gate in Freksolm",
-      "look": "The path runs from the red door through the gate to the lane; the grass beside it still stands tall.",
+      "name": "where the paving of Pael Kych ends",
+      "look": "The paving loses single stones toward its rim and its end, and earth shows between them.",
       "eye": {
-        "lat": 51.321079,
-        "lon": 113.838608,
+        "lat": 35.77268,
+        "lon": -60.116513,
         "height": 2.6,
-        "heading": 139.94,
-        "pitch": -8.02
+        "heading": 120.79,
+        "pitch": -11.46
       },
       "clock": {
         "day": 172,
@@ -43,16 +43,16 @@
     },
     {
       "seed": "1983",
-      "package": "WP-2.268",
+      "package": "WP-2.270",
       "date": "2026-12-31",
-      "name": "a path up the slope in Garonualt",
-      "look": "It winds up the hillside to a small log house; its edges wear out unevenly.",
+      "name": "the market of Lienarnaral Bylvar",
+      "look": "The paving is whole where street and market meet, and frayed where it meets earth.",
       "eye": {
-        "lat": 8.668341,
-        "lon": -58.00996,
+        "lat": 35.647,
+        "lon": -34.802759,
         "height": 2.6,
-        "heading": 299.73,
-        "pitch": -8.02
+        "heading": 251.15,
+        "pitch": -11.46
       },
       "clock": {
         "day": 172,

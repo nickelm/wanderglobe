@@ -166,6 +166,8 @@ export interface TintedMesh extends KitMesh {
   wear?: Float32Array;
   /** Which vertices are inside a house (`INSIDE`, composeMesh.ts). */
   inside?: Uint8Array;
+  /** How far in from its border paving lies (paving.ts), 255 where it is whole. */
+  whole?: Uint8Array;
 }
 
 /** Colors per slot, linear rgb in `KIT_SLOTS` order: a factor's tint. */
@@ -334,7 +336,7 @@ export class CellWriter {
         const tint = mesh.tint ? LINEAR[mesh.tint[i * 3 + c]!]! : dress.colors[slot * 3 + c]!;
         this.color[o + c] = byte(Math.sqrt(Math.max(0, mesh.color[i * 3 + c]! * tint)));
       }
-      this.color[o + 3] = 255;
+      this.color[o + 3] = mesh.whole?.[i] ?? 255;
       this.uv[o / 2] = packUv(mesh.uv[i * 2]!);
       this.uv[o / 2 + 1] = packUv(mesh.uv[i * 2 + 1]!);
       this.id[o] = dress.material ?? MATERIALS[slot]!;
