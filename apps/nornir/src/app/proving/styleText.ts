@@ -54,7 +54,7 @@ export const STYLE_RULES: readonly { mode: StyleMode; name: string; title: strin
 
 /** The keys' part of the help line. */
 export const BARS_HELP =
-  '1–0, with Ctrl and with Alt: the three bars · 1 first: stick to the enemy, or face it · the book fills them';
+  '1–0, with Ctrl and with Alt: the three bars · 1 first: stick to the enemy, or face it · filled in the main window (K, L, B)';
 
 /** What a thumb is told of the abilities' buttons. */
 export const abilityHelpTouch = (mode: StyleMode, casts = false): string =>
@@ -148,7 +148,7 @@ export function styleLook(combat: Combat, id: string, style: LineStyle, key: str
     open: reason === undefined && !a.held && answers(style),
     title: facts(style.name, key, [
       ...adds,
-      `${a.vigor} vigor`,
+      `${a.vigor} endurance`,
       reason === 'opening' && 'not open',
     ]),
   };
@@ -226,7 +226,7 @@ export function abilityLook(
       title: facts(name, key, [
         a.adds[1] > 0 && `+${a.adds[0]}–${a.adds[1]}`,
         ability === 'hamstring' && 'slows',
-        `${a.vigor} vigor`,
+        `${a.vigor} endurance`,
       ]),
     };
   }
@@ -242,7 +242,7 @@ export function abilityLook(
     title:
       ability === 'secondWind'
         ? facts(name, key, [`heals ${percent(s.heal)} in ${s.duration} s`, `every ${s.cooldown} s`])
-        : facts(name, key, ['at once', `${vigor} vigor`]),
+        : facts(name, key, ['at once', `${vigor} endurance`]),
   };
 }
 
@@ -298,7 +298,7 @@ export function spellLook(
       spell.cast ? `${combat.castTime(id, spell).toFixed(1)} s` : 'at once',
       !spell.own && `${Math.round(spell.range)} m`,
       mana > 0 && `${mana} mana`,
-      vigor !== undefined && vigor > 0 && `${vigor} vigor`,
+      vigor !== undefined && vigor > 0 && `${vigor} endurance`,
       spell.waits !== undefined && `every ${spell.waits} s`,
     ]),
   };

@@ -21,9 +21,9 @@ import {
   stylesOf,
   surgeAt,
 } from '../classes';
-import type { Build, Worn } from '../classes';
+import type { Build, Spell, Worn } from '../classes';
 import { RULES } from '../rules';
-import type { SwingMade } from '../rules';
+import type { SwingMade, WeaponTypeId } from '../rules';
 import type { Combat } from './combat';
 import { classSwing } from './weapon';
 
@@ -45,14 +45,16 @@ export function arm(
   combat.endow(id, build(of).health);
   combat.protect(id, guardOf(of, worn), of.level);
   combat.teach(id, stylesOf(of, worn), caresAt(of), surgeAt(of));
-  const spells = [
-    ...spellsOf(of),
-    ...shotsOf(of, weapons),
-    ...charmsOf(of),
-    ...healsOf(of),
-    ...holdsOf(of),
-    ...illsOf(of),
-    ...strengthsOf(of),
-  ];
-  combat.learn(id, spells, manaOf(of), quickCastAt(of), concentrationFor(of));
+  combat.learn(id, allSpells(of, weapons), manaOf(of), quickCastAt(of), concentrationFor(of));
 }
+
+/** All the spells and shots one of a class has by its level with these weapons in hand. */
+export const allSpells = (of: Build, weapons: readonly WeaponTypeId[]): Spell[] => [
+  ...spellsOf(of),
+  ...shotsOf(of, weapons),
+  ...charmsOf(of),
+  ...healsOf(of),
+  ...holdsOf(of),
+  ...illsOf(of),
+  ...strengthsOf(of),
+];

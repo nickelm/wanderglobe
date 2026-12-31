@@ -1,28 +1,35 @@
 /**
  * The interface's workbench (P-084), `/interface.html`: the interface over a plain ground with a made-up
  * group of eight and thirty names over heads, and nothing of the game behind it. It needs no WebGPU. The
- * screenshots and the cost are taken here (`tools/interface/`), and a change to a skin is judged here.
+ * screenshots and the cost are taken here (`tools/interface/`), and a change to a skin is judged here. The
+ * bars and the main window are the game's own, for a Healer (`workbenchGame.ts`).
  *
  * `?ground=grass|snow|night`, `?skin=`, `?back=0..1` thins every window, `?still` holds all in place,
- * `?plates=30`, `?bare` leaves the switches out. The keys are the game's.
+ * `?plates=30`, `?bare` leaves the switches out, `?class=tank` is another class. The keys are the game's.
  */
 import './workbench.css';
-import { PLACE_ACTIONS, TAB_ACTIONS, withInterface } from '../input/actions';
+import { PLACE_ACTIONS, withInterface } from '../input/actions';
 import type { Action, Keymap } from '../input/actions';
 import { toggleFullScreen } from '../input/fullScreen';
 import { InputManager } from '../input/inputManager';
 import { keysAt } from '../input/keymap';
 import { comboName } from '../input/keyNames';
+import { itemOf } from '../../game/bars';
 import type { Deed } from '../../game/bars';
+import { classOf } from '../proving/classRow';
 import { lookOf } from '../proving/deedLook';
+import { itemLook } from '../proving/itemLook';
+import { mainHost } from '../proving/mainPages';
 import { el } from './dom';
 import { loadFonts } from './fonts';
 import { Interface, WHOLE } from './interface';
 import { WINDOW_IDS, withWindow } from './layout';
+import { tileOf } from './mainWindow';
 import { MESSAGES } from './notes';
-import { barNames, capOf, Quickbinds } from './quickbinds';
+import { barNames, capOf, firstKeys, Quickbinds } from './quickbinds';
 import { isSkin, SKIN_IDS, SKINS } from './skin';
 import { SlotButton } from './slot';
+import type { SlotLook } from './slot';
 import { browserStorage, KeyStore, LayoutStore, SkinStore } from './stores';
 import type {
   CastView,
@@ -33,6 +40,7 @@ import type {
   PlateView,
   TargetView,
 } from './view';
+import { workbenchGame } from './workbenchGame';
 
 const query = new URLSearchParams(location.search);
 const GROUND_IDS = ['grass', 'snow', 'night'] as const;
@@ -74,30 +82,30 @@ const GROUP: readonly MemberView[] = [
 ];
 const SELF = { points: 1728, full: 2101 };
 
-/** What stands in the slots: a Healer's things and a few of others', so that each kind is seen. */
+/** What stands in the slots: a Healer's things. */
 const DEEDS: readonly (Deed | null)[] = [
-  'slot:plain',
-  'spell:shardStrike',
-  'spell:heavyStrike',
-  'spell:root',
-  'spell:sleep',
+  'engage',
   'spell:smallHeal',
-  'spell:greatHeal',
-  'spell:ward',
+  'spell:sleep',
   'spell:stun',
-  'spell:groupHeal',
-  'care:guard',
-  'charm:travel',
-  'spell:drain',
-  'spell:rootCrowd',
-  'spell:sleepCrowd',
-  ...Array<null>(5).fill(null),
   'spell:instantHeal',
-  'spell:disease',
-  'spell:groupHaste',
+  'spell:heal',
+  'spell:greatHeal',
+  'spell:groupHeal',
+  'spell:raise',
+  'spell:spreadHeal',
+  'spell:cure',
+  'spell:travel',
+  'spell:wake',
+  'spell:lendArmor',
+  'spell:lendStrength',
+  ...Array<null>(5).fill(null),
+  'spell:instantGroupHeal',
+  'buffs',
+  'face',
   'ability:secondWind',
   ...Array<null>(6).fill(null),
-] as (Deed | null)[];
+];
 
 const count = Math.max(0, Math.min(60, Number(query.get('plates') ?? 6)));
 const PLATE_AT = [
@@ -231,27 +239,56 @@ const keys = new KeyStore(browserStorage, withInterface(input.bindings));
 input.bindings = keys.map;
 void loadFonts();
 
-/** One of each state that a slot can be in. */
+/** One of each state that a slot can be in, shown in the main view whatever the rules say. */
 const OFF: Readonly<Record<number, 'far' | 'turn' | 'hidden'>> = { 2: 'far', 3: 'turn', 21: 'far' };
-let picks: ((at: number) => void) | null = null;
-const slots = PLACE_ACTIONS.map((a, at) => {
-  const slot = new SlotButton('', '', () => (picks ? picks(at) : input.ask(a)));
-  slot.dress(DEEDS[at] ? lookOf(DEEDS[at]) : null);
-  slot.show({
-    held: at === 0,
-    badge: at === 0 ? 'on' : '',
-    short: at === 9 || at === 7,
-    off: OFF[at],
-    lacks: at === 7 || at === 13 ? 'mana' : at === 23 ? 'endurance' : undefined,
-    open: at === 1,
-    title: DEEDS[at] ?? '',
-  });
-  return slot;
-});
-const rows = [0, 1, 2].map((b) =>
-  el('pg-row', 'div', ...slots.slice(10 * b, 10 * b + 10).map((s) => s.el)),
-);
+const slots: SlotButton[] = [];
+let rows: readonly HTMLElement[] = [];
+let keyWords: string[] = [];
+const game = workbenchGame(
+  {
+    button: (at, act) => (slots[at] = new SlotButton('', '', act)),
+    dress: (button, deed) => (button as SlotButton).dress(deed && look(deed)),
+    picture: (deed) => tileOf(look(deed)),
+    follows: (at) => at.closest('.ni-main-foot') !== null,
+    keys: (at) => keyWords[at],
+    lay: (all) => (rows = all),
+    ask: (at) => input.ask(PLACE_ACTIONS[at]),
+    shows: (bar) => bar === 0 || layouts.layout.bars[bar === 1 ? 'ctrl' : 'alt'],
+  },
+  browserStorage,
+  classOf(new URLSearchParams({ class: 'priest', ...Object.fromEntries(query) })),
+  query.has('class') ? [] : DEEDS,
+  (deed) =>
+    game.bars
+      .placesOf(deed)
 
+      .map((at) => firstKeys(keys.map, at))
+      .join(', '),
+  { act: () => undefined, say },
+);
+function look(deed: Deed): SlotLook {
+  const item = itemOf(deed);
+  const own = item && game.deeds.bag?.find(item);
+  return own ? itemLook(own) : lookOf(deed);
+}
+function showSlots(): void {
+  game.bars.update();
+  if (ui.tab) return;
+  slots.forEach((slot, at) => {
+    const deed = game.bars.on(at);
+    slot.show({
+      held: at === 0,
+      badge: at === 0 ? 'on' : '',
+      short: at === 9 || at === 7,
+      off: OFF[at],
+      lacks: at === 7 || at === 13 ? 'mana' : at === 23 ? 'endurance' : undefined,
+      open: at === 1,
+      title: deed ? game.deeds.title(deed) : '',
+    });
+  });
+}
+
+let drawn = -Infinity;
 const skins = new SkinStore(browserStorage);
 const skin = query.get('skin');
 if (isSkin(skin)) skins.skin = skin;
@@ -273,7 +310,16 @@ const ui = new Interface(
     },
     say,
     rows,
-    ready: new Set(),
+    main: mainHost(
+      game.pages,
+      { deeds: game.deeds, bars: game.bars },
+      () => {
+        const last = said.at(-1);
+        return last && !still && performance.now() - last.at < 4000 ? last.text : '';
+      },
+      () => (drawn = -Infinity),
+    ),
+    shut: () => null,
   },
   skins,
   layouts,
@@ -281,12 +327,14 @@ const ui = new Interface(
 
 const showKeys = (map: Keymap): void => {
   slots.forEach((slot, at) => (slot.cap = capOf(map, at)));
+  keyWords = PLACE_ACTIONS.map((a) => keysAt(map, a).map(comboName).join(', '));
   ui.nameBars(barNames(map));
 };
 showKeys(keys.map);
+showSlots();
 const nameOf = (at: number): string | null => {
-  const words = DEEDS[at]?.split(':')[1].replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
-  return words ? words[0].toUpperCase() + words.slice(1) : null;
+  const deed = game.bars.on(at);
+  return deed && game.deeds.title(deed);
 };
 const quick = new Quickbinds({
   input,
@@ -296,11 +344,11 @@ const quick = new Quickbinds({
   nameAt: nameOf,
   whomAt: () => ({ on: 'usual', of: [] }),
   aim: () => undefined,
-  picks: (take) => (picks = take),
+  picks: (take) => (game.bars.picks = take),
   others: {},
   changed: () => showKeys(keys.map),
 });
-ui.el.append(quick.el);
+ui.el.append(quick.el, game.bars.ghost);
 
 const choice = (names: readonly (readonly [string, string])[], pick: (id: string) => void) => {
   const select = document.createElement('select');
@@ -330,7 +378,14 @@ for (const text of ['You face the Raider Chief.', 'Root holds Raider.', 'Orm: I 
 
 function press(pressed: ReadonlySet<Action>): void {
   if (pressed.size === 0) return;
+  const was = ui.tab;
   ui.act(pressed);
+  if (was || ui.tab) {
+    const at = PLACE_ACTIONS.findIndex((a) => pressed.has(a));
+    if (at >= 0 && game.bars.held) game.bars.placeHeld(at);
+    if (pressed.has('quickbinds')) quick.open = !quick.open;
+    return showSlots();
+  }
   GROUP.forEach((m, i) => {
     if (pressed.has(`friend${i + 1}` as Action)) friend = m.id;
   });
@@ -344,17 +399,23 @@ function press(pressed: ReadonlySet<Action>): void {
   }
   if (pressed.has('clearFriend')) friend = null;
   PLACE_ACTIONS.forEach((a, i) => {
-    if (pressed.has(a) && DEEDS[i]) say(`${nameOf(i)}.`);
+    if (pressed.has(a) && nameOf(i)) say(`${nameOf(i)}.`);
   });
   if (pressed.has('quickbinds')) quick.open = !quick.open;
   if (pressed.has('fullScreen')) void toggleFullScreen();
-  if (TAB_ACTIONS.some((t) => pressed.has(t))) say('This tab comes with the main window.');
 }
 
-let drawn = -Infinity;
 function frame(now: number): void {
   const intent = input.sample('ground');
   press(intent.pressed);
+  if (ui.tab) {
+    if (now - drawn >= WHOLE || intent.pressed.size > 0) {
+      drawn = now;
+      showSlots();
+      ui.showMain();
+    }
+    return void requestAnimationFrame(frame);
+  }
   if (!still) {
     slots[4].cooldown(9 - ((now / 1000) % 9), 9);
     slots[13].cooldown(30 - ((now / 1000) % 30), 30);
@@ -376,4 +437,4 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-Object.assign(window, { ui, layouts, keys, quick });
+Object.assign(window, { ui, layouts, keys, quick, game });

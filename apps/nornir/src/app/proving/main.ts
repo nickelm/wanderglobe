@@ -145,6 +145,7 @@ import { Pursuing } from './pursuing';
 import { ProvingScene } from './scene';
 import { ScriptPanel } from './scriptPanel';
 import { ProvingTouch } from './touch';
+import { Bag } from './bag';
 import { BlockyWolf } from './blockyWolf';
 import type { WolfModel } from './gltfWolf';
 import { dozenAsks, foesOf, friendsOf, ProvingFoes, spotOf, startFoes } from './provingFoes';
@@ -180,7 +181,7 @@ const ARMS_OF: Readonly<Record<ClassId, string>> = {
 const HELP_KEYS = `${BARS_HELP} · Y emotes, sit · Z draw weapon · T light · W S move · A D sidestep · Q E turn · Space jump, and out of the water at an edge · Shift walk/run · Num Lock or Mouse 4 autorun · left drag orbits · right drag turns · both buttons run · wheel zoom · Backspace camera back · F8 snapback · F9 free camera · Alt P copy place · R reset · Tab target, click select, Esc clear`;
 /** What the interface adds (P-084). */
 const HELP_UI =
-  ' · K L B the book · Alt N names of enemies · Alt F of friends · Alt M map · Alt B quickbinds · Alt Enter full screen · Alt K unlock the windows · Alt L next layout';
+  ' · P the main window, I K L B N G its tabs · Alt N names of enemies · Alt F of friends · Alt M map · Alt B quickbinds · Alt Enter full screen · Alt K unlock the windows · Alt L next layout';
 const HELP_FREE =
   'Free camera: W A S D move · Space X up, down · Q E turn · right drag looks · wheel speed · Shift ×10 · T bring the character · G collision · 1–9 bookmarks, Shift stores · F9 back';
 const HELP_TOUCH = (mode: StyleMode, casts: boolean) =>
@@ -369,6 +370,12 @@ async function start(): Promise<void> {
   fight.view.rootOf = (id) => wolves.rootOf(id) ?? foes.rootOf(id);
   fight.hud.moodOf = (id) => foes.moodOf(id);
   scene.scene.add(wolves.group, foes.group);
+  const bag = new Bag({ character: currentCharacter, change: setCurrentCharacter });
+  if (ui)
+    void loadCharacterAssets().then(
+      ({ catalog }) => bag.fill(catalog),
+      (e: unknown) => console.warn('An empty bag:', e),
+    );
   ui?.open(
     fight,
     {
@@ -378,6 +385,7 @@ async function start(): Promise<void> {
     },
     ground,
     course ? 'The Proving Course' : 'The Proving Ground',
+    { bag, train: (of) => fight?.train(of), script: () => script.toggle() },
     { KeyR: 'reset', 'Ctrl+KeyS': 'save' },
   );
   const pursuing = new Pursuing(fight, player, input, controls, chase, (text) =>
@@ -872,8 +880,14 @@ async function start(): Promise<void> {
     }
     const rpp = chase.fov / Math.max(1, window.innerHeight);
     if (ui) ui.shown = !cameras.detached;
-    if (!cameras.detached) {
-      ui?.act(intent.pressed);
+    if (!cameras.detached) ui?.act(intent.pressed);
+    // Nobody walks or fights while the main window is read.
+    const reads = ui?.reading === true;
+    if (reads) {
+      input.halt();
+      pursuing.end();
+    }
+    if (!cameras.detached && !reads) {
       // The character's controls, as the shell's walk; fallen, it lies still until it rises.
       const led = pursuing.now !== null;
       const s = controls.frame(
@@ -913,7 +927,7 @@ async function start(): Promise<void> {
       fight.frame(dt, player, intent.pressed, s.picks);
       pursuing.frame(dt);
     } else {
-      // The character stands where the free camera left it.
+      // The character stands where the free camera left it, or the main window.
       c.input.forward = c.input.sidestep = c.input.turn = 0;
       c.input.jump = false;
       fight.frame(dt, player, new Set(), []);

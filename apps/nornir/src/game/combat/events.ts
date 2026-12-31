@@ -322,8 +322,8 @@ export function refusalText(r: Refusal, action: CombatAction): string {
     case 'cooldown':
       return `${actionName(action)} is not ready (${Math.ceil(v)} s)`;
     case 'vigor':
-      if (r.bySwing) return 'Not enough vigor by the next swing';
-      return `Not enough vigor (needs ${Math.ceil(v)})`;
+      if (r.bySwing) return 'Not enough endurance by the next swing';
+      return `Not enough endurance (needs ${Math.ceil(v)})`;
     case 'noTarget':
       return 'No target';
     case 'noTargetAhead':

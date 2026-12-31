@@ -24,7 +24,7 @@
   "friend": "#5cf07a",
   "names": { "enemy": "#ffe600", "chief": "#ffb14d", "friend": "#8dff9f" },
   "tiles": {
-    "plain": "#000000",
+    "plain": "#757575",
     "blue": "#7fdcff",
     "violet": "#e0a6ff",
     "green": "#8dff9f",

@@ -7,7 +7,8 @@
  * - **The book** lists all one can do by kind. While it is open the bars are unlocked: drag from it to
  *   a place, from place to place, or off the bars to clear one; or press to pick up and press again to
  *   put down, which is all a thumb needs. The padlock unlocks them without the book. The keys work
- *   throughout.
+ *   throughout. In the game's interface the main window takes the book's place (WP-2.264): the bars
+ *   are filled there (`editing`) and nowhere else, and are calm meanwhile, whatever waits or is short.
  * - **Keys** are the game's interface's (`interface/quickbinds.ts`): while its list is open, a press on a
  *   place asks for a key for it (`picks`).
  * - **A phone** shows one bar in two rows; a swipe over it, or the dots, change to another. There a
@@ -17,6 +18,7 @@ import {
   BAR_PLACES,
   BARS,
   bookOf,
+  has,
   homesOf,
   learn,
   move,
@@ -29,6 +31,7 @@ import type { Bars, Deed, Placed, Whom } from '../../game/bars';
 import { AbilityButton } from './abilityButton';
 import type { AbilityLook } from './styleText';
 import type { BarsStore } from './barsStore';
+import { PLAIN } from './deedView';
 import type { Deeds } from './deedView';
 import { div, setText } from './dom';
 
@@ -75,17 +78,18 @@ export interface PlaceButton {
 export interface BarsHost {
   button(at: number, act: (e: PointerEvent) => void): PlaceButton;
   dress(button: PlaceButton, deed: Deed | null): void;
+  /** What a thing looks like as it is dragged. */
+  picture(deed: Deed): HTMLElement;
+  /** Whether what lies in the hand follows the pointer over `at`, though no button is held down. */
+  follows(at: Element): boolean;
   /** The names of the keys that press a place. */
   keys(at: number): string;
-  /** Opens the list of the quickbinds, or closes it. */
-  quickbinds(): void;
   /** Puts the three rows, the first bar's first, into their window. */
   lay(rows: readonly HTMLElement[]): void;
   /** Asks the input layer for what the key of a place asks. */
   ask(at: number): void;
-  /** Whether a bar shows (0 the first), and how that is changed. */
+  /** Whether a bar shows (0 the first). */
   shows(bar: number): boolean;
-  toggle(bar: number): void;
 }
 
 /** What is held between the book and a place; `from` the place it was taken off. */
@@ -194,26 +198,20 @@ export class BarsView {
     const head = div('pg-book-head');
     const title = div('');
     title.textContent = 'Your bars';
-    const reset = this.button('pg-book-word', 'The bars of a new character of your class', () => {
-      this.store.set(this.of, null);
-      this.drop();
-      this.bars = this.first();
-    });
+    const reset = this.button('pg-book-word', 'The bars of a new character of your class', () =>
+      this.startOver(),
+    );
     reset.textContent = 'Start over';
     for (const b of [1, 2]) {
       const show = this.button('pg-book-word', `Show the ${ORDINAL[b]} bar`, () =>
-        host ? host.toggle(b) : this.store.toggle(b),
+        this.store.toggle(b),
       );
       show.textContent = PREFIX[b].trim();
       this.shown.push(show);
     }
     const close = this.button('pg-close', 'Close the book', () => this.open(false));
     close.textContent = '×';
-    const keys = this.button('pg-book-word', 'Which keys press the slots', () =>
-      host?.quickbinds(),
-    );
-    keys.textContent = 'Quickbinds';
-    head.append(title, ...(touch ? [] : this.shown), ...(host ? [keys] : []), reset, close);
+    head.append(title, ...(touch ? [] : this.shown), reset, close);
     this.foot.append(this.footText);
     this.book.append(head, this.list, this.foot);
     this.book.hidden = true;
@@ -261,7 +259,10 @@ export class BarsView {
     const [[deed, at]] = added;
     const { name } = this.deeds.view(deed, '');
     if (added.length > 1) this.actions.say(`${added.length} new for your bars`);
-    else this.actions.say(`${name}: ${at === null ? 'in the book' : placeWords(at)}`);
+    else {
+      const nowhere = this.host ? 'no free slot' : 'in the book';
+      this.actions.say(`${name}: ${at === null ? nowhere : placeWords(at)}`);
+    }
   }
 
   /** What stands on a place. */
@@ -295,13 +296,45 @@ export class BarsView {
     else this.key(at);
   }
 
-  /** Opens the book, or closes it. */
-  toggleBook(): void {
-    this.open(this.book.hidden === true);
+  // ---- What the main window does with them (WP-2.264).
+
+  /** Whether the bars are being filled: a press on a place then does nothing that stands there. */
+  set editing(on: boolean) {
+    this.setLocked(!on);
   }
 
-  closeBook(): void {
-    if (!this.book.hidden) this.open(false);
+  /** What is in the hand, and the place it came from; null for nothing. */
+  get held(): { readonly deed: Deed; readonly from: number | null } | null {
+    const { hand } = this;
+    return hand && { deed: partsOf(hand.deed).deed, from: hand.from };
+  }
+
+  /** A press on something that is not on the bars: it may be dragged to a place, or stay in the hand. */
+  pick(e: PointerEvent, deed: Deed): void {
+    this.down(e, null, deed);
+  }
+
+  /** Puts what is in the hand on a place; null leaves the place it came from empty. */
+  placeHeld(at: number | null): void {
+    if (this.hand) this.lay(this.hand, at);
+    this.drop();
+  }
+
+  letGo(): void {
+    this.press = null;
+    this.drop();
+  }
+
+  /** The bars of a new character of the class. */
+  startOver(): void {
+    this.store.set(this.of, null);
+    this.drop();
+    this.bars = this.first();
+  }
+
+  /** The places where a thing stands. */
+  placesOf(deed: Deed): number[] {
+    return this.bars.places.flatMap((p, at) => (p && partsOf(p).deed === deed ? [at] : []));
   }
 
   private hides(bar: number): boolean {
@@ -371,12 +404,17 @@ export class BarsView {
         this.follow();
       }
     }
-    if (this.hand) this.ghost.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+    if (!this.hand) return;
+    this.ghost.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+    if (this.host)
+      this.ghost.hidden =
+        !press?.drags && !(e.target instanceof Element && this.host.follows(e.target));
   }
 
   private follow(): void {
     if (!this.hand) return;
-    this.ghost.textContent = this.deeds.title(partsOf(this.hand.deed).deed);
+    const { deed } = partsOf(this.hand.deed);
+    this.ghost.replaceChildren(this.host?.picture(deed) ?? this.deeds.title(deed));
     this.ghost.hidden = false;
   }
 
@@ -409,7 +447,8 @@ export class BarsView {
       this.hand = press.hand;
       this.follow();
       this.ghost.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
-      if (press.touch) this.ghost.hidden = true;
+      // Taken off a card, it shows once the pointer comes to the bars.
+      if (press.touch || (this.host && press.at === null)) this.ghost.hidden = true;
     }
   }
 
@@ -443,7 +482,7 @@ export class BarsView {
     el.classList.toggle('pg-taken', this.hand !== null && this.hand.deed === placed);
     if (!deed) {
       button.name = '';
-      button.show({ cost: '', held: false, badge: '', short: false, out: false, title: '' });
+      button.show(PLAIN);
       button.cooldown(0, 1);
       return;
     }
@@ -454,6 +493,12 @@ export class BarsView {
     button.name = name;
     button.color = color;
     if (on !== 'usual') look.title += ` · for ${WHOM_NAMES[on]}`;
+    if (this.host && !this.locked) {
+      const short = !has(this.deeds.having, deed);
+      button.show({ ...PLAIN, short, title: look.title });
+      button.cooldown(0, 1);
+      return;
+    }
     button.show(look);
     button.cooldown(left, of);
   }

@@ -84,6 +84,14 @@ Our own strokes in a square of 24, in one data file (`icons.json`). An entry may
 
 The design is set in Alegreya Sans and Alegreya, by Juan Pablo del Peral, under the SIL Open Font License. See D-1509.
 
+### 8. The main window (stage 4)
+
+- **Seven pages of one form** (`interface/mainWindow.ts`): sections of cards at the left, all about the chosen card at the right, the three bars at the foot. P, I, K, L, B, N and G open them; the same key, Escape or the cross shuts the window. It scales to the screen, and nothing else of the interface is drawn meanwhile.
+- **What the pages say** comes from the rules' own data (`proving/mainPages.ts`): the class's sheet, lines, styles and spells at every level, the gear, the group and its script. Samples are the bag's fifteen things alone, and the bag says so.
+- **Filling the bars.** Whatever can stand in a slot is a button: drag it to a slot, click it and then a slot, or click it and press the slot's key. Slots change places by the same means; a slot dropped beside the bars is cleared; Escape lets go. What is not learned yet is pale, with a dashed tile, and is no button.
+- **The lock.** Bars change in this window and nowhere else, and it does not open in a fight (D-1541).
+- **Items** are buttons too: a slot puts its item on, or takes it in hand (D-1542).
+
 ## Stages
 
 | Stage | Package  | Scope                                                                                                                                                               |
@@ -100,15 +108,16 @@ The design is set in Alegreya Sans and Alegreya, by Juan Pablo del Peral, under 
 
 Only what moves (names, compass, cast, the next blow) is drawn on every frame; the rest 15 times a second, and at once after a key. Three things were costly and are gone: a layer for each name (2.5 ms a frame), a clip on each name's bar, and a hidden sweep in each slot.
 
-With stage 3 the same tool measured 0.98 and 0.94 ms on the same kind of server, after two runs.
+With stage 3 the same tool measured 0.98 and 0.94 ms on the same kind of server, after two runs; with stage 4, 0.82 and 0.68 ms, the main window shut. The window's own cost is not measured: it is for use out of combat.
 
-## Questions for Niklas
+## Questions for Niklas (answered)
 
 1. **Fonts under the OFL** (D-1509). D-698 allows CC0 assets alone. Recommended: allow fonts under the OFL as well; the engine ships three already.
 2. **The tabs' letters** (D-1510). P copied the place, and K, B, N and G were slots of the second bar. Recommended: the tabs have them; copying is Alt with P.
 3. **Where else** (D-1513). Recommended: the world gets the interface once stage 4 stands, and the phone a design of its own.
 4. **Stage 3's choices** (D-1523 to D-1526): one set of keys for all classes, where a new character's things stand, for whom slot 1 is _Face_, and how _Stick_ and _Follow_ end. Recommended: as built.
+5. **Stage 4's choices** (D-1541 to D-1545): when the window opens, what an item's slot does, the sample bag, how points are shown, and the end of the book. Recommended: as built.
 
 ## Decision
 
-Niklas's brief of 2026-12-31 accepts the design and its stages (D-1507). The questions are open; the code follows the recommendations meanwhile.
+Niklas's brief of 2026-12-31 accepts the design and its stages (D-1507). On the same day he accepted every recommendation, stage by stage, and the look ("Yes, I really like it"), and set the phone aside (D-1521).

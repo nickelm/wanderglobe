@@ -7,6 +7,7 @@
  */
 import { rng } from '@nickelm/wanderglobe/core';
 import { peopleById } from '../../game/character/peoples';
+import type { People } from '../../game/character/peoples';
 import type { PlayerCharacter } from '../../game/character/player';
 import {
   deriveStyle,
@@ -17,7 +18,7 @@ import {
   phonemeNameSource,
   startingArms,
 } from '../../game/items';
-import type { PartCatalog } from '../../game/items';
+import type { Item, PartCatalog } from '../../game/items';
 import { changed } from '../character/wardrobe';
 
 /** Item types in the main hand, or in the other one beside a sword, or in each hand. */
@@ -47,6 +48,26 @@ function pairOf(what: string): [string, string] | null {
   return single(main) && single(off) && more.length === 0 ? [main, off] : null;
 }
 
+/** An item of a type from the item generator, the same one for the same `path`. */
+export const madeItem = (
+  type: string,
+  path: string,
+  catalog: PartCatalog,
+  people: People,
+  level: number,
+): Item | null =>
+  generateItem(
+    {
+      stream: rng(SEED, 'nornir-proving').fork(path),
+      style: deriveStyle(SEED, 'proving'),
+      level,
+      type,
+      people,
+    },
+    catalog,
+    phonemeNameSource(SEED, 'proving'),
+  );
+
 /** The character with `what` in its hands; null where its people cannot hold it. */
 export function armedWith(
   c: PlayerCharacter,
@@ -57,18 +78,7 @@ export function armedWith(
   if (what === NOTHING || startingArms(people).some((a) => a.id === what))
     return changed(c, { weapon: what });
   if (!inArmory(what)) return null;
-  const make = (type: string, path: string) =>
-    generateItem(
-      {
-        stream: rng(SEED, 'nornir-proving').fork(path),
-        style: deriveStyle(SEED, 'proving'),
-        level: 10,
-        type,
-        people,
-      },
-      catalog,
-      phonemeNameSource(SEED, 'proving'),
-    );
+  const make = (type: string, path: string) => madeItem(type, path, catalog, people, 10);
   const pair = pairOf(what) ?? (what === 'mace.shield' ? ['mace', 'shield'] : null);
   if (pair) {
     const [main, off] = pair.map((type, i) => make(type, `${what}/${i}`));

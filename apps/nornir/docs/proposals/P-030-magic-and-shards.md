@@ -7,6 +7,8 @@ Phase: 3 (the sundering places the shards; the schools' fields; resonance in the
 
 > **Changed 2026-12-27** (D-1330 to D-1332). Resonance, generated spells and the field's factor on a spell's power are retired: classes have the lines of Dark Age of Camelot (P-066). Sections 4 and 5, the factor in section 2, open questions 2 and 7, and packages 1, 3 (but for mana) and 4 no longer apply. The schools' fields, hybrids, the race and the ending stand. A shard held works like a relic.
 
+> **Retired in part 2026-12-31** (P-088): the race for the shards, the ending and the new age go; shards as relics wait for frontier zones.
+
 ## Question
 
 How does magic work in a world of living adventurers, and how do the shards, the race for them and the ending fit together? The brainstorm of 2026-12-02 answered the frame: one mana bar per hero and no corruption of characters; schools of magic defined by the shards, with fields round them and hybrids where fields meet; spells generated from schools; a spell's strength that rises when few use it and falls when many do; a race paced to the player in which a claimed shard is never lost for good; an ending that only the player's faction can reach; and a new age on the same world afterward. This proposal fills in the mechanics and the work packages.

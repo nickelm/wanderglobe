@@ -3,6 +3,7 @@
  * (`view.ts`) and answering with the input layer's named actions. How it looks (`skin.ts`), where its
  * windows are (`layout.ts`) and what the slots hold (`game/bars`) are kept apart.
  */
+import { TAB_ACTIONS } from '../input/actions';
 import type { Action, TabAction } from '../input/actions';
 import { Bank } from './bank';
 import { Compass } from './compass';
@@ -11,6 +12,8 @@ import { GroupWindow } from './group';
 import './interface.css';
 import type { Layout } from './layout';
 import { withWindow } from './layout';
+import { MainWindow } from './mainWindow';
+import type { MainHost } from './mainWindow';
 import { Messages, Quests } from './notes';
 import { Plates } from './plates';
 import { RoundMap } from './roundMap';
@@ -36,8 +39,10 @@ export interface InterfaceHost {
   say(text: string): void;
   /** The three bars of ten, the first bar's row first: what is in them is the bindings'. */
   rows: readonly HTMLElement[];
-  /** The tabs that open something already. */
-  ready: ReadonlySet<TabAction>;
+  /** What the main window asks (WP-2.264). */
+  main: MainHost;
+  /** Why the main window cannot open now; null where it can. */
+  shut(): string | null;
 }
 
 export class Interface {
@@ -52,6 +57,7 @@ export class Interface {
   private readonly map = new RoundMap();
   private readonly bank: Bank;
   private readonly slots: ReturnType<typeof slotsWindow>;
+  private readonly main: MainWindow;
 
   constructor(
     root: HTMLElement,
@@ -62,7 +68,7 @@ export class Interface {
     const ask = (a: Action) => host.ask(a);
     this.targets = new Targets(ask);
     this.group = new GroupWindow(ask);
-    this.bank = new Bank(ask, (a) => host.keyOf(a), host.ready);
+    this.bank = new Bank(ask, (a) => host.keyOf(a));
     this.windows = new Windows(
       layouts,
       () => ask('lockWindows'),
@@ -81,7 +87,14 @@ export class Interface {
     w.toolbar.append(
       button('ni-button', 'Which keys press the slots', () => ask('quickbinds'), 'Quickbinds'),
     );
-    this.el.append(this.plates.el, w.el, w.toolbar);
+    this.main = new MainWindow(host.main, host.rows, {
+      keyOf: (a) => host.keyOf(a),
+      ask,
+      quickbinds: () => ask('quickbinds'),
+      toggleBar: (bar) => this.toggleBar(bar === 1 ? 'ctrl' : 'alt'),
+      close: () => (this.tab = null),
+    });
+    this.el.append(this.plates.el, w.el, w.toolbar, this.main.el);
     root.append(this.el);
     this.wear();
   }
@@ -125,6 +138,35 @@ export class Interface {
   /** Says what goes with the numbers of the three bars. */
   nameBars(names: readonly string[]): void {
     this.slots.name(names);
+    this.main.nameBars(names);
+  }
+
+  /** The tab that the main window shows, null while it is shut. */
+  get tab(): TabAction | null {
+    return this.main.open;
+  }
+
+  /** Opens the main window at a tab, or shuts it. Nothing else of the interface is drawn meanwhile. */
+  set tab(tab: TabAction | null) {
+    const { main } = this;
+    if (tab === main.open) return;
+    const no = tab === null || main.open ? null : this.host.shut();
+    if (no) {
+      this.host.say(no);
+      return;
+    }
+    if (tab !== null && !main.open) this.windows.locked = true;
+    main.open = tab;
+    this.el.classList.toggle('ni-main-open', tab !== null);
+    if (tab === null) this.slots.back();
+    else this.showMain();
+  }
+
+  /** Draws the main window's page. */
+  showMain(): void {
+    const { ctrl, alt } = this.layout.bars;
+    this.main.showBars([true, ctrl, alt]);
+    this.main.show();
   }
 
   /** Shows or hides the second bar or the third. */
@@ -136,6 +178,14 @@ export class Interface {
   /** Does what the interface itself is asked for, by key or click. */
   act(pressed: ReadonlySet<Action>): void {
     const { layout: l } = this;
+    for (const t of TAB_ACTIONS) if (pressed.has(t)) this.tab = this.tab === t ? null : t;
+    if (this.tab) {
+      // Escape lets go of what is in the hand first, and then shuts the window.
+      if (pressed.has('clearTarget'))
+        if (this.host.main.held) this.host.main.letGo();
+        else this.tab = null;
+      return;
+    }
     if (pressed.has('lockWindows')) this.windows.locked = !this.windows.locked;
     if (pressed.has('nextLayout')) {
       this.host.say(`Layout: ${this.layouts.next()}`);

@@ -4,6 +4,8 @@ export {
   BARS,
   DEEDS,
   isDeed,
+  itemDeed,
+  itemOf,
   learn,
   move,
   NO_BARS,

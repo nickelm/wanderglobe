@@ -150,7 +150,7 @@ describe('a style’s button with the swing', () => {
   it('is lit while it is held, says whether it goes or waits, and goes out again', () => {
     const a = duel('swing', 30);
     expect(a.look('strike')).toMatchObject({ held: false, badge: '', short: false, out: false });
-    expect(a.look('strike').title).toBe('Strike (1): +110–165 · 35 vigor');
+    expect(a.look('strike').title).toBe('Strike (1): +110–165 · 35 endurance');
     a.combat.use('player', 'strike');
     // Nobody to strike, and then one too far off: it waits, and nothing is red.
     expect(a.look('strike')).toMatchObject({ held: true, badge: 'waits', out: false });
@@ -163,7 +163,7 @@ describe('a style’s button with the swing', () => {
     expect([a.look('strike').held, a.look('hamstring').held]).toEqual([false, true]);
     a.combat.use('player', 'hamstring');
     expect(a.look('hamstring')).toMatchObject({ held: false, badge: '' });
-    expect(a.look('hamstring').title).toMatch(/: slows · 25 vigor$/);
+    expect(a.look('hamstring').title).toMatch(/: slows · 25 endurance$/);
   });
 
   it('is dim only where the vigor will not suffice by the swing, whatever Second wind started', () => {
@@ -182,7 +182,7 @@ describe('a style’s button with the swing', () => {
     a.combat.use('player', 'strike');
     a.run(0);
     expect(a.events.findLast((e) => e.type === 'refused')).toMatchObject({
-      text: 'Not enough vigor by the next swing',
+      text: 'Not enough endurance by the next swing',
     });
     a.combat.hurt('player', 1e6);
     expect(a.look('hamstring').short).toBe(true);
@@ -198,7 +198,7 @@ describe('a style’s button with the swing', () => {
     expect(costs()).toEqual(['35', '25', '']);
     a.combat.wield('player', playerSwing(['maul'], 'human'));
     expect(costs()).toEqual(['53', '38', '']);
-    expect(a.look('strike').title).toMatch(/ · 53 vigor$/);
+    expect(a.look('strike').title).toMatch(/ · 53 endurance$/);
     new ShapeClock(SHAPE_RULE, a.player).take(0, 'wolf');
     expect(costs()).toEqual(['35', '25', '']);
     a.combat.wield('player', playerSwing(['dagger'], 'human'));
@@ -226,7 +226,7 @@ describe('a style’s button with the swing', () => {
     expect(a.look('strike').out).toBe(true);
     a.stand(1.4);
     expect(a.look('strike').out).toBe(false);
-    expect(a.look('strike').title).toBe('Strike (1): at once · 35 vigor');
+    expect(a.look('strike').title).toBe('Strike (1): at once · 35 endurance');
     a.player.vigor = 20;
     expect(a.look('strike').short).toBe(true);
     expect(a.look('secondWind')).toMatchObject({ short: false, out: false });

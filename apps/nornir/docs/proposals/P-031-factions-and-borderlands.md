@@ -5,6 +5,8 @@ Date: 2026-12-02 (accepted the same day, D-219)
 Origin: Niklas, 2026-12-02, a brainstorm (`docs/design.md`, Sections 5 and 20)
 Phase: 3 (factions round the shards, cultural drift, empires and technology), 4 (scarred lands as zones, borderlands, border keeps), 6 (conflicting quests), 9 (shard forts)
 
+> **Retired in part 2026-12-31** (P-088): three realms stand in place of factions round the shards; borderlands, keeps and shard forts wait for frontier zones (D-1382).
+
 ## Question
 
 Where do a world's factions come from, how does the god's corruption shape them over history, and what does the player meet where two factions touch? The brainstorm of 2026-12-02 answered the frame: factions form round the shards; corruption drifts cultures, not characters, and scars the land; the history may run long and ends in a world of empires, dynasties, ruins and modest technology; every faction border has borderlands at its connecting points, guarded by border keeps; shards near borders sit in forts that change hands; conflicting quests bring hostile heroes together. Whether enemy heroes may ever slip into a heartland is pinned as open. This proposal fills in the mechanics and the work packages.

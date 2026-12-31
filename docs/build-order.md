@@ -4974,9 +4974,24 @@ Not verified: a browser that changes tabs with Ctrl and a number (tried by a tes
 
 _Done when_: healing and striking by turns needs no change of target; keys are given, swapped, told and there after a reload, with neither skin nor layout touched; a cast begins in the moment after _Face_ on the run; _Stick_ stays in reach of one who runs, circles or turns back.
 
-### WP-2.264 and WP-2.265 The interface, stages 4 and 5
+### WP-2.264 The interface, stage 4: the main window
 
-The main window; quality (P-084, _Stages_). Next.
+**Status: signed off 2026-12-31** (P-084, section 8; D-1541 to D-1545). On the proving ground on a computer. Scope:
+
+- **The window** (`interface/mainWindow.ts`, `interface/tabs.ts`): Character, Inventory, Abilities, Styles, Magic, Specialization and Group fill the screen, with the three quickbars at the foot.
+- **The pages** (`proving/mainPages.ts`) read the rules' data. _Train this line_ sends a caster's points to another line; a member of the group becomes the friendly target or the main assist; the script opens from there.
+- **The bars** are filled in the window by a drag, by two clicks or by a slot's key, and nowhere else. The book of WP-2.244 stays only with the interim interface.
+- **Items** (`game/items/bag.ts`, `proving/bag.ts`): a bag of fifteen samples; what is put on shows on the figure and counts in the fight; an item may stand in a slot (`item:` in `game/bars/`).
+- Slots and refusals say _endurance_, no longer _vigor_.
+- The workbench (`/interface.html`, `?class=tank`) has the real bars and pages, with six of the rules' fighters behind them.
+
+Not verified: the G14, and a class's items beyond the fifteen samples. Known gap: the test panel's _Class_ row does not show a line that was trained in the window.
+
+_Done when_: every class has its seven pages at levels 1, 20 and 50; a thing goes into a slot by all three ways, changes places, is cleared and is there after a reload; a fight shuts the window; each tab stands in screenshots in _Vellum_ and _Night_.
+
+### WP-2.265 The interface, stage 5: quality
+
+The skins' screen with _Fjord_, the scale setting, every measurement and screenshot of the brief (P-084, _Stages_). Next.
 
 ### WP-2.190 Grown settlements
 
