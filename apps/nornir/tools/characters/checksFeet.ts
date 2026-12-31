@@ -6,7 +6,7 @@ import type { CharacterAssets } from '../../src/app/character/assets';
 import { bodyProportions, carriageOf } from '../../src/app/character/carriage';
 import { CharacterAnimator, createDrive, GAITS, measureFootSlide } from '../../src/game/animation';
 import type { AnimSet, AttackVariant, GroundProbe } from '../../src/game/animation';
-import { CHARACTER_TUNING, uphillShare } from '../../src/game/character/movement';
+import { CHARACTER_TUNING } from '../../src/game/character/movement';
 import { BODY_FRAMES } from '../../src/game/character/peoples';
 import type { BodyFrame } from '../../src/game/character/peoples';
 import { clipsInShape, shapeById } from '../../src/game/character/shapes';
@@ -171,8 +171,8 @@ const SLOPE_MOVES: readonly (readonly [string, 'walk' | 'run', number, number, n
   ];
 
 /**
- * Each people at the game's speeds on slopes, up to the steepest it climbs: a run slows uphill
- * as the controller has it. The speeds are over the ground's plan; the slide is along the slope.
+ * Each people at the game's speeds on slopes, up to the steepest it climbs, as fast as on
+ * flat ground. The speeds are over the ground's plan; the slide is along the slope.
  */
 export function slopeSlides(
   assets: CharacterAssets,
@@ -184,9 +184,7 @@ export function slopeSlides(
     peoples.flatMap((body) =>
       SLOPE_MOVES.map(([move, gait, forward, right, toX, toZ]): SlopeSlide => {
         const grade = Math.tan(slope * DEG);
-        // The grade along the way: the body's right is the model's −x.
-        const climbs = grade * (forward * toZ - right * toX);
-        const speed = gait === 'run' ? run * uphillShare(climbs) : walk;
+        const speed = gait === 'run' ? run : walk;
         const on = [grade, toX, toZ] as const;
         return {
           people: body.id,

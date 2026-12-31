@@ -4753,6 +4753,12 @@ As built:
 
 _Done when_: Shift-E can heal the frame under the mouse without a turn or a change of pace; a key in use is not taken unasked; and the keys are there after a reload.
 
+### WP-2.260 Movement: slopes, falls, every people alike
+
+**Status 2026-12-31: built; waits for Niklas's review** (D-1484 to D-1486). Scope: one speed on every slope; a dead stop at ground too steep, with what brushes past it; landings counted square into the ground; the same step and gap for every people. On 88 to 320 straight runs per kind of ground over seed 1983's drawn relief, the mean speed on ordinary ground rose from 6.5 to 8.3 m/s to 8.9, with 3 stops in 2,328 runs; on bare rock it rose from 5 to between 7 and 8 m/s, 16 to 22% of the runs stopped, and at each stop at least 3 of 16 ways led on.
+
+_Done when_: a run keeps 9 m/s up, down and across a slope of 39°; it stops in one step at 50° and more; a jump at a run down any slope one can climb costs nothing; a test holds all peoples to the same figures.
+
 ### WP-2.261 The interface, stage 1: foundation
 
 **Status 2026-12-31: built; waits for Niklas's review with WP-2.262.** P-084, by Niklas's brief and design of 2026-12-31 (D-1507). Scope, all in `apps/nornir/src/app/interface/`: a read-only view of the game's state; clicks that go through the input layer's named actions; three stores apart from each other (skin, layout, bindings); the skins _Vellum_, _Night_ and _Contrast_, one JSON file each; an icon registry as data; windows that are locked, dragged when unlocked, each with its own background and size, with a reset, and named layouts that a key switches.

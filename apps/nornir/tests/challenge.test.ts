@@ -258,10 +258,8 @@ const challengeAt = (village: Vec3d, estimate = 20 * MIN): Challenge => {
 };
 
 describe('the clock (D-696)', () => {
-  it('estimates a run by the character’s own speed, slower uphill', () => {
-    expect(runTime([0, 0, 0], 90)).toBeCloseTo(20, 6);
-    expect(runTime([20, 10, 0], 90)).toBeCloseTo(20, 6);
-    expect(runTime([0, 30, 60], 90)).toBeGreaterThan(40);
+  it('estimates a run by the character’s own speed', () => {
+    expect(runTime(180)).toBeCloseTo(20, 6);
   });
 
   it('gives 1.6 times the estimate and five minutes, from 25 to 60', () => {

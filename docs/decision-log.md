@@ -4776,13 +4776,13 @@ Niklas's brief of 2026-12-17 and the proposal written from it (`docs/proposals/g
 
 **Question.** The controller refuses climbs over 50° on a 0.6 m probe and never slides; the challenge needs steep ground to be a readable "no". **Recommendation.** D-090's speeds (walk 2.5, run 9, swim 4 m/s) applied in Nornir ahead of WP-2.24; the slope over the capsule's footprint (three samples across 1 m); climb to 40°, stand to 46°, slide above it down the fall line at `g (sin θ − μ cos θ)`, capped at 8 m/s with 20% steering; a 0.35 m step only onto climbable ground; a 1.2 m jump only from climbable ground. The walkability field (D-704) takes the same limits as parameters. The figures are tuning values that WP-2.132 checks against seed 1983's upland.
 
-**Decided** 2026-12-18 (Niklas, 2026-12-18, on the review of the open entries against the code (`claude/intelligent-goodall-b0221n`)), with the review's amendment, before WP-2.115, whose `KinematicBody` takes the limits and a footprint as parameters. The climb limit (40°) applies to the grade along the move and the stand and slide limit (46°) to the full gradient, so a path across a steep slope, which edits no ground (D-066), stays walkable along its line. A slide starts above 46° and stops below 43° (hysteresis against the 3 m facets' creases). The slope is read on the surface the feet stand on, snow included (D-251). The jump stays at today's 1.5 m. Uphill, the run speed scales by Tobler's factor normalized to flat ground, never under 40%, so the clock's estimate (D-696) and the controller share one speed model and steep ground costs time as well as being a "no".
+**Decided** 2026-12-18 (Niklas, 2026-12-18, on the review of the open entries against the code (`claude/intelligent-goodall-b0221n`)), with the review's amendment, before WP-2.115, whose `KinematicBody` takes the limits and a footprint as parameters. The climb limit (40°) applies to the grade along the move and the stand and slide limit (46°) to the full gradient, so a path across a steep slope, which edits no ground (D-066), stays walkable along its line. A slide starts above 46° and stops below 43° (hysteresis against the 3 m facets' creases). The slope is read on the surface the feet stand on, snow included (D-251). The jump stays at today's 1.5 m. Uphill, the run speed scales by Tobler's factor normalized to flat ground, never under 40%, so the clock's estimate (D-696) and the controller share one speed model and steep ground costs time as well as being a "no". (D-1484 proposes one speed on every slope and a dead stop, and D-1486 the same step for every people; both are in the code since WP-2.260.)
 
 ### D-701 · 2026-12-17 · holds · Fall damage: the engine reports, the game rules
 
 **Recommendation.** `KinematicBody` reports the height of a fall when it lands (P-047, WP-2.115), with its impact speed; Nornir deals no damage under 5 m and all of the health at 22 m, linear between; water deeper than 1.5 m catches a fall; a slide that goes airborne counts from where it left the ground.
 
-**Decided** 2026-12-18 (Niklas, 2026-12-18, on the review of the open entries against the code (`claude/intelligent-goodall-b0221n`)), with the review's amendment. `KinematicBody` reports the vertical speed at impact as the primary figure, with the height it equals (v²/2g); it covers jumps, landings on slopes and slides that leave the ground. No damage under 9.9 m/s (5 m), all the health at 20.8 m/s (22 m), linear in v² between. Water catches a fall at the swim depth (D-702), since a channel reaches 1.5 m only where a river is 25 m wide (`riverIndex.ts`).
+**Decided** 2026-12-18 (Niklas, 2026-12-18, on the review of the open entries against the code (`claude/intelligent-goodall-b0221n`)), with the review's amendment. `KinematicBody` reports the vertical speed at impact as the primary figure, with the height it equals (v²/2g); it covers jumps, landings on slopes and slides that leave the ground. No damage under 9.9 m/s (5 m), all the health at 20.8 m/s (22 m), linear in v² between. Water catches a fall at the swim depth (D-702), since a channel reaches 1.5 m only where a river is 25 m wide (`riverIndex.ts`). (D-1485 proposes the speed square into the ground in place of the vertical one; in the code since WP-2.260.)
 
 ### D-702 · 2026-12-17 · holds · Swimming at a basic level
 
@@ -8955,6 +8955,18 @@ P-074, by Niklas's wish of 2026-12-29. Today each of nineteen abilities has a fi
 ### D-1515 · 2026-12-31 · holds · Ink gets an outline when its background is thin
 
 **Decision** (WP-2.261, for the brief's "text stays readable over snow, night and bright grass at every opacity setting"). Where a window's background alone gives its text less than 4.5 to 1 over the worst of the three grounds, the text has an outline of the background's color, and reads against that. A test checks each skin at each opacity.
+
+### D-1484 · 2026-12-31 · open · One speed on every slope, and a dead stop at ground too steep
+
+**Question.** Niklas wants one speed on all slopes and an immediate stop where the ground is too steep; D-700 slowed a run uphill to 40% at the least and let a refused body go on along the slope. **Recommended**, and so in the code (WP-2.260): a run, a walk and the attempt's clock (D-696) take no notice of the grade. A climb over 40° stops the character dead. So does a step up or across onto ground over 46°, which it used to climb by a hand's breadth and slide off, again and again. One allowance: whoever runs at under 20° to the foot of a steep slope goes on along it, or every bank beside a path would be a snare. Rock walls in a tunnel, trunks, walls and ledges still let one pass. The slide (over 46°) stays.
+
+### D-1485 · 2026-12-31 · open · A landing counts by the speed square into the ground
+
+**Question.** Niklas wants less harm from running downhill. D-701 counts the speed straight down, so a jump at a run down a 39° slope cost most of one's health. **Recommended**, and so in the code (WP-2.260): the speed square into the ground counts, by D-701's figures. That jump costs nothing on any slope one can climb. Uphill a landing never costs more than on flat ground. On a deck, a roof or a stone the whole speed counts, as before.
+
+### D-1486 · 2026-12-31 · open · Every people moves alike
+
+**Question.** Niklas wants the same jump for every people; the speeds are the same already. A troll still stepped higher, and needed a wider gap. **Recommended**, and so in the code (WP-2.260): speeds, jump, step, gap, climb and falls are a man's for all. Two things still go by a body's height: how low a roof it fits under, and how deep it wades before it swims. The second makes a vätte swim, at 4 m/s, where a troll runs. **To decide**: whether that stays, or whoever wades deeper than a vätte does slows down to a swimmer's speed.
 
 ### D-1449 · 2026-12-30 · holds · The forest floor and the trees before the fields
 

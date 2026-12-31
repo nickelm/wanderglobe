@@ -30,8 +30,8 @@ import { arm, Combat } from '../../game/combat';
 import type { CombatEvent, StyleMode } from '../../game/combat';
 import { addProvingDummies, provingObstacles, provingSight } from '../../game/proving';
 import type { ProvingDummy, ProvingGround } from '../../game/proving';
-import type { BodyFall } from '@nickelm/wanderglobe/body';
 import { fallHarm } from '../../game/character/controller';
+import type { Landing } from '../../game/character/controller';
 import type { PlayerCharacter } from '../../game/character/player';
 import { gearSwiftness, heldSpeeds, heldWeapons } from '../../game/items';
 import { PLACE_ACTIONS } from '../input/actions';
@@ -265,8 +265,8 @@ export class ProvingFight {
     this.view.update(dt, PLAYER);
   }
 
-  /** The player came down: what the fall costs, by its speed and the water (D-701). */
-  land(fall: BodyFall): void {
+  /** The player came down: what the fall costs, by its speed into the ground and the water (D-701, D-1485). */
+  land(fall: Landing): void {
     this.combat.fall(PLAYER, fallHarm(fall));
   }
 

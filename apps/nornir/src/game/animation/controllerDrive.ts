@@ -86,7 +86,7 @@ export class ControllerDrive {
       // The ground is left upward by a jump, and downward or level by a ledge.
       if (this.onGround && !c.onGround && v.up > T.leap) drive.events.push(JUMP);
       if (c.lastFall && c.lastFall !== this.fall)
-        drive.events.push({ type: 'land', speed: c.lastFall.speed });
+        drive.events.push({ type: 'land', speed: c.lastFall.into });
     }
     // The ground left between two frames may show its climb only in the next one.
     this.onGround = c.onGround || (this.onGround && known && v.up <= T.leap && v.up > -T.leap);

@@ -8,7 +8,7 @@
 import { Vec3d } from '@nickelm/wanderglobe/core';
 import { localFrame } from '@nickelm/wanderglobe/edits';
 import type { ChaseTarget } from '@nickelm/wanderglobe/render';
-import type { BodyFall } from '@nickelm/wanderglobe/body';
+import type { Landing } from '../../game/character/movement';
 import { CharacterController } from '../../game/character/controller';
 import type { ProvingGround } from '../../game/proving';
 import { FixedStep } from '../input/fixedStep';
@@ -30,7 +30,7 @@ export class ProvingPlayer {
   private prevHeight = 0;
 
   /** Told of each landing, with its speed and the water it fell into. */
-  onLand: ((fall: BodyFall) => void) | null = null;
+  onLand: ((fall: Landing) => void) | null = null;
 
   constructor(readonly ground: ProvingGround) {
     this.controller = new CharacterController(ground.radius, ground);

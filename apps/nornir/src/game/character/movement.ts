@@ -19,8 +19,6 @@ export const CHARACTER_TUNING = {
   accel: 10,
   /** Turning speed on the keys (rad/s). */
   turnRate: 180 * DEG,
-  /** Uphill a run slows with the grade, to no less than this share; 1: not at all. */
-  uphillMin: 0.4,
   /** Steepest climb (rise over run) along the move, over `slopeProbe` meters ahead. */
   maxSlope: grade(40),
   slopeProbe: 0.6,
@@ -53,24 +51,30 @@ export const CHARACTER_TUNING = {
   /** The body's height and radius (m). */
   bodyHeight: 1.8,
   radius: 0.35,
-  /** Whether a move that rock or a slope refuses goes on along it, as it does along a trunk. */
+  /** Whether a move that is refused may go on along what refused it, as it does along a trunk. */
   deflect: true,
-  /** No harm from a landing under this speed, all of the health from `fallLethal` on (m/s). */
+  /** Ground too steep to climb is passed along only where this much of the move is left (D-1484). */
+  glance: Math.cos(20 * DEG),
+  /** No harm from a landing under this speed into the ground, all of the health from `fallLethal` on (m/s). */
   fallSafe: 9.9,
   fallLethal: 20.8,
 };
 
 export type CharacterTuning = typeof CHARACTER_TUNING;
 
-/** Tobler's walking function falls off by this per unit of grade. */
-const TOBLER = 3.5;
+/** A landing as the controller tells it: the body's own, and the speed that counts. */
+export interface Landing extends BodyFall {
+  /** The speed square into the ground (m/s): under `speed` on a slope that falls away (D-1485). */
+  into: number;
+}
 
 /**
- * The share of its speed a run keeps on a grade (rise over run along the way): Tobler's hiking
- * function over its value on flat ground, no less than `least`; downhill the full speed.
+ * The speed square into ground of `slope` (rise over run) for a body that falls at `speed` and
+ * moves down the fall line at `down` (m/s, in plan). A run uphill makes no landing harder than
+ * the fall alone.
  */
-export function uphillShare(grade: number, least: number = CHARACTER_TUNING.uphillMin): number {
-  return grade > 0 ? Math.max(least, Math.exp(-TOBLER * grade)) : 1;
+export function speedInto(speed: number, slope: number, down: number): number {
+  return Math.max(0, Math.min(speed, (speed - down * slope) / Math.hypot(1, slope)));
 }
 
 /** What a slide gains down a slope of `slope` (rise over run), along it (m/s²); never negative. */
@@ -80,12 +84,12 @@ export function slideGain(slope: number, t: CharacterTuning = CHARACTER_TUNING):
 }
 
 /**
- * The share of its full health a body loses in a landing (D-701): none under `fallSafe` or into
- * water of the swim depth, all of it from `fallLethal`, linear in v² (the height fallen) between.
+ * The share of its full health a body loses in a landing (D-701, D-1485): none under `fallSafe` or
+ * into water of the swim depth, all of it from `fallLethal`, linear in v² (the height fallen) between.
  */
-export function fallHarm(fall: BodyFall, t: CharacterTuning = CHARACTER_TUNING): number {
+export function fallHarm(fall: Landing, t: CharacterTuning = CHARACTER_TUNING): number {
   if (fall.depth >= t.swimDepth - 1e-6) return 0;
   const lo = t.fallSafe * t.fallSafe;
   const hi = t.fallLethal * t.fallLethal;
-  return Math.min(1, Math.max(0, (fall.speed * fall.speed - lo) / (hi - lo)));
+  return Math.min(1, Math.max(0, (fall.into * fall.into - lo) / (hi - lo)));
 }
