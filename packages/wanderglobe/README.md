@@ -38,6 +38,7 @@ engine.renderer, engine.adapter, engine.radius, engine.weatherGrid, engine.grid
 engine.createView({ resolution?, input?, profile? }): WorldScene  // engine.view, engine.camera (its observer);
                                      // the profile's budgets and layers, GROUND_PROFILE by default
 engine.createMap({ input? }): WorldMapScene                   // engine.map
+                                     // setWash({ n, rgba }), setGameLines(lines), showGame: a game's colors and lines on it
 engine.gpu: GpuContext                                         // the world kernels' context on the renderer's device
 engine.showCoarse(world: World, seed: WorldSeed, resolution: number): void
 engine.warmKernels(world, fresh?: boolean): Promise<void>       // compiles a world's largest kernels before one is opened

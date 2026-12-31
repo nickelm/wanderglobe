@@ -62,6 +62,9 @@ import type { Alignments } from '../../world/networks/alignments';
 import { NETWORK } from '../../world/networks/link';
 import type { LinkTask } from '../../world/networks/link';
 import { SETTLEMENT_GLYPHS } from './glyphLayout';
+import type { MapWash } from './mapWash';
+import { buildGameLines } from './overlays/gameLines';
+import type { GameLine } from './overlays/gameLines';
 
 export interface WorldMapSceneOptions {
   radius: number;
@@ -98,6 +101,8 @@ export class WorldMapScene {
   readonly trails: MapOverlayLayer<PathLayer>;
   /** The paths not laid yet (WP-2.174b). */
   readonly dashes: MapOverlayLayer<PathLayer>;
+  /** Lines a game lays over the map (P-089), over the roads and under the marks. */
+  readonly gameLines: MapOverlayLayer<'game'>;
   /** The view's mark (WP-2.88): where the free camera, the walker or the chase camera is. */
   readonly here: MapOverlayLayer<'here'>;
   /** The view's place and heading as last set (`setHere`), for redrawing on a new world. */
@@ -107,6 +112,8 @@ export class WorldMapScene {
   readonly cpu = new SectionTimer();
   /** Urban fills and settlement glyphs (GUI toggle). */
   showTowns = true;
+  /** Whether a game's wash and its lines are drawn (`setWash`, `setGameLines`); the inset leaves the wash out. */
+  showGame = true;
   /** Settlement lights on the night side. */
   readonly lights: MapLights;
   /** Mountains, hills, forest tokens and dunes. */
@@ -213,6 +220,11 @@ export class WorldMapScene {
       renderOrder: 12,
       occluded: true,
     });
+    this.gameLines = new MapOverlayLayer<'game'>(options.radius, infraUniforms, {
+      layers: ['game'],
+      renderOrder: 14,
+      occluded: true,
+    });
     // Over everything the map draws but its names.
     this.here = new MapOverlayLayer<'here'>(options.radius, infraUniforms, {
       layers: ['here'],
@@ -246,6 +258,7 @@ export class WorldMapScene {
       this.dashes.group,
       this.infraLines.group,
       this.infraSites.group,
+      this.gameLines.group,
       this.here.group,
     );
     this.overlayScene.add(this.labels.group);
@@ -357,6 +370,26 @@ export class WorldMapScene {
   }
 
   private zones: readonly ZoneRecord[] | null = null;
+
+  /**
+   * Colors a game lays over the land (P-089), null for none. Let the colors of the land run a cell or two
+   * out to sea, for the map blends from cell to cell.
+   */
+  setWash(wash: MapWash | null): void {
+    this.relief.wash.set(wash);
+    this.washed = wash !== null;
+  }
+
+  private washed = false;
+
+  /** Lines a game lays over the map, in every band, in place of those before. */
+  setGameLines(lines: readonly GameLine[]): void {
+    this.pendingLines = lines;
+    this.linesDirty = true;
+  }
+
+  private pendingLines: readonly GameLine[] = [];
+  private linesDirty = false;
 
   /** The world graph: habitability for the farmland, urban extents, lights, glyphs and labels. */
   setGraph(graph: WorldGraph | null): void {
@@ -537,7 +570,7 @@ export class WorldMapScene {
       this.pendingWorld = null;
       this.hereDirty = true;
       // The paths drape on the world's heights; a new world re-drapes them.
-      this.pathsDirty = this.trailsDirty = this.unlaidDirty = true;
+      this.pathsDirty = this.trailsDirty = this.unlaidDirty = this.linesDirty = true;
     }
     if (this.pendingFloor) {
       this.relief.climate.setValleyFloor(this.pendingFloor.floor);
@@ -612,6 +645,13 @@ export class WorldMapScene {
       this.trailsDirty = false;
       this.trails.setOverlays(
         buildTrailOverlays(this.pendingTrails, this.orbit.radius),
+        this.dryGround(world),
+      );
+    }
+    if (this.linesDirty && draped) {
+      this.linesDirty = false;
+      this.gameLines.setOverlays(
+        this.pendingLines.length > 0 ? buildGameLines(this.pendingLines) : null,
         this.dryGround(world),
       );
     }
@@ -701,6 +741,9 @@ export class WorldMapScene {
     cpu.lap('infra lines');
     this.infraSites.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
     cpu.lap('infra sites');
+    this.gameLines.visible.game = this.showGame;
+    this.gameLines.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
+    this.relief.washOn.value = this.washed && this.showGame && !inset ? 1 : 0;
     this.drawHere();
     this.here.update(o.eye, cssPixelAngle, o.range * cssPixelAngle, fades, o.up);
     this.relief.urbanOn.value = this.showTowns ? 1 : 0;
@@ -815,6 +858,7 @@ export class WorldMapScene {
     this.dashes.dispose();
     this.infraLines.dispose();
     this.infraSites.dispose();
+    this.gameLines.dispose();
     this.here.dispose();
     this.lights.dispose();
     this.glyphs.dispose();

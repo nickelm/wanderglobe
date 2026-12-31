@@ -54,6 +54,7 @@ import {
   positionWorld,
   select,
   smoothstep,
+  sRGBTransferEOTF,
   uniform,
   vec2,
   vec3,
@@ -70,6 +71,7 @@ import { MAX_BAKED_LEVEL } from '../../world/gpu/tileSynth';
 import { placeCameraRelative } from '../common/cameraRelative';
 import { HabitabilityTexture } from '../common/habitabilityTexture';
 import { UrbanTexture } from './infra/urbanTexture';
+import { MapWashTexture } from './mapWash';
 
 /** The urban fill over industry and ports of planned cities. */
 const URBAN_INDUSTRY_FILL = 0xa8a49c;
@@ -239,6 +241,9 @@ export class MapRelief {
   /** Urban extents for the urban fill, and its toggle. */
   readonly urban = new UrbanTexture();
   readonly urbanOn = uniform(1);
+  /** A game's wash of color over the land, and how much of it shows (P-089). */
+  readonly wash = new MapWashTexture();
+  readonly washOn = uniform(0);
   /** Camera eye, planet-centered (set by the scene each frame): patterns are anchored to the ground. */
   readonly eye = uniform(new Vector3());
   /**
@@ -426,6 +431,13 @@ export class MapRelief {
       // Steep rock with its hatching.
       const hatch = masked(steep.mul(this.patterns), () => hatchNode(plane, footprint));
       const mapLand = mix(mix(marked, rock, steep), rgb(HATCH_MARK), hatch);
+      // What a game shows by region, over the fills and patterns and under all that is built.
+      const wash = this.wash.sample(radial);
+      const washed = mix(
+        mapLand,
+        sRGBTransferEOTF(wash.xyz) as Node<'vec3'>,
+        wash.w.mul(this.washOn),
+      );
       // Urban extents over the land fills and patterns, under snow and the hillshade
       //
       // A crisp edge at half coverage and a thin darker outline, where
@@ -441,7 +453,7 @@ export class MapRelief {
       ).mul(float(1).sub(smoothstep(0.25, 0.5, coverageWidth)));
       const builtLand = mix(
         mix(
-          mapLand,
+          washed,
           // Planned cities' industry and ports tint the fill.
           mix(
             rgb(hexToLinear(URBAN_FILL)),
@@ -787,6 +799,7 @@ export class MapRelief {
     this.biomeFill.dispose();
     this.habitability.dispose();
     this.urban.dispose();
+    this.wash.dispose();
     this.coastDistance.dispose();
     this.climate.texture.dispose();
   }
