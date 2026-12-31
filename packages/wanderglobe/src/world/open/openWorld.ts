@@ -454,7 +454,8 @@ export function warmWorldKernels(
   const { radius, reliefScale } = world.params;
   const size = { n: world.globalResolution, radius, reliefScale, geologyN: world.resolution };
   const off = tileTuningOff(switches.tileOff ?? []);
-  const drawing = warmTileKernels(gpu, size, { bare: [], drawing: true, after: null }, off);
+  const forms = switches.bigForms ?? true;
+  const drawing = warmTileKernels(gpu, size, { bare: [], drawing: true, forms, after: null }, off);
   if (!fresh) return drawing;
   const bare = [MAX_BAKED_LEVEL, DRAWN_GROUND.level];
   return warmTileKernels(gpu, size, { bare, drawing: false, after: drawing }, off);
@@ -1510,7 +1511,7 @@ export async function openWorld(options: OpenWorldOptions): Promise<OpenedWorld 
       warmed = warmTileKernels(
         gpu,
         size,
-        { bare, drawing, after: inTurn ? warmed : null },
+        { bare, drawing, forms: sw.bigForms, after: inTurn ? warmed : null },
         tileTuningOff(sw.tileOff),
       );
   };

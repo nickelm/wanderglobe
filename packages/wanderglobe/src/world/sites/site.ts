@@ -13,6 +13,7 @@ import { Vec3d } from '../../core/vec3d';
 import type { WorldSeed } from '../../core/rng';
 import type { EditOperator, TerrainEdits } from '../edits';
 import type { FineRelief } from '../fineRelief';
+import type { BigForm } from '../forms/bigForms';
 import type { TileData } from '../gpu/tileSynth';
 import { SettlementFrame } from '../settlements/frame';
 import { groundContext, GROUND } from '../settlements/grown/groundOps';
@@ -97,7 +98,7 @@ export interface SiteGround {
   wet(dir: Readonly<Vec3d>): boolean;
   /** How densely trees stand there, 0 to 1. */
   forest(dir: Readonly<Vec3d>): number;
-  /** Whether a settlement, a road or a tunnel's mouth comes within `size` m. */
+  /** Whether a settlement, a road, a tunnel's mouth or a big form comes within `size` m. */
   taken(dir: Readonly<Vec3d>, size: number): boolean;
   /** Whether a road or a tunnel's mouth itself comes within `size` m, with no room left beside it. */
   way(dir: Readonly<Vec3d>, size: number): boolean;
@@ -191,6 +192,8 @@ export interface SiteHost {
   tile(key: TileKey): TileData | null | undefined;
   /** The settlements within `reach` m of a place. */
   towns(at: Readonly<Vec3d>, reach: number): readonly SiteTown[];
+  /** The world's big forms: nothing is laid on one or on its skirt. */
+  forms?: readonly BigForm[];
 }
 
 /** The level-6 data tiles a site's ground needs. */
@@ -224,6 +227,12 @@ export function siteGround(host: SiteHost, site: Pick<Site, 'at' | 'reach'>): Si
     const [x, y] = frame.toPlane(t.dir.x, t.dir.y, t.dir.z);
     return { ax: x, ay: y, bx: x, by: y, half: t.radius };
   });
+  const forms = (host.forms ?? [])
+    .filter((f) => at.distanceTo(f.at) * radius < 2 * site.reach + f.shape.reach)
+    .map((f) => {
+      const [x, y] = frame.toPlane(f.at.x, f.at.y, f.at.z);
+      return { ax: x, ay: y, bx: x, by: y, half: f.shape.reach };
+    });
   const lasts = new Vec3d(2, 0, 0);
   let last = { height: -1, wet: true, forest: 0 };
   // The height, the water and the trees of a place are asked one after another.
@@ -252,6 +261,7 @@ export function siteGround(host: SiteHost, site: Pick<Site, 'at' | 'reach'>): Si
       const [x, y] = frame.toPlane(d.x, d.y, d.z);
       return (
         towns.some((t) => far(t, x, y) < size + SITE.town) ||
+        forms.some((f) => far(f, x, y) < size) ||
         context.roads.some((r) => far(r, x, y) < size + SITE.road) ||
         context.mouths.some((r) => far(r, x, y) < size + GROUND.mouthClear)
       );

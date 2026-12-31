@@ -160,8 +160,8 @@ export async function walkabilityWorld(
     },
   );
   const { index, water, version, synth, drawn } = rivers;
-  await raiseForms({ params, global, graph: built.graph, ...rivers });
   if (water && !finished) early?.keepWater(water.finished());
+  await raiseForms({ params, global, graph: built.graph, ...rivers });
   waterOnGraph(built.graph, water, world.maps.discharge);
   if (!early?.peaks(built.graph.features)) {
     await peaksOnTiles(built.graph, synth, R);
