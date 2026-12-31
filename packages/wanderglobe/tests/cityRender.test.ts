@@ -16,7 +16,7 @@ import { growSettlement } from '../src/world/settlements/grown';
 import { PACKS } from '../src/world/settlements/grown/packs';
 import { planSettlement } from '../src/world/settlements/plan';
 import { Ground, Style, Tier } from '../src/world/settlements/types';
-import type { SettlementInput } from '../src/world/settlements/types';
+import type { SettlementInput, SettlementPlan } from '../src/world/settlements/types';
 import { place, plain, river, valley } from './grownSites';
 import {
   Ruin,
@@ -45,6 +45,42 @@ const input: SettlementInput = {
 };
 const plan = packPlan(planSettlement(input, 11, { radius: RADIUS }));
 const flat = () => 50;
+
+/** How many of a grown plan's lines, taken a meter at a time, the shader paints and leaves bare. */
+function painted(plan: SettlementPlan, lines: ArrayLike<number>[]): { all: number; lost: number } {
+  const index = new FieldIndex(groundOnly(packPlan(plan)));
+  const fields = new Map<string, Uint32Array>();
+  const T = 128;
+  const step = CHUNK / T;
+  const un = (v: number) => v / 32 - 512;
+  let lost = 0;
+  let all = 0;
+  for (const p of lines)
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const n = Math.ceil(Math.hypot(p[i + 2]! - p[i]!, p[i + 3]! - p[i + 1]!));
+      for (let q = 0; q < n; q++) {
+        const x = p[i]! + ((p[i + 2]! - p[i]!) * (q + 0.5)) / n;
+        const y = p[i + 1]! + ((p[i + 3]! - p[i + 1]!) * (q + 0.5)) / n;
+        const [ci, cj] = [Math.floor(x / CHUNK), Math.floor(y / CHUNK)];
+        const f = fields.get(`${ci},${cj}`) ?? chunkField(index, ci, cj);
+        fields.set(`${ci},${cj}`, f);
+        // As the shader reads it: the nearest of the streets the four texels round it name.
+        const [lx, ly] = [x - ci * CHUNK, y - cj * CHUNK];
+        const at = (v: number) => Math.floor(Math.max(0, Math.min(T - 1.001, v / step - 0.5)));
+        const o = at(ly) * T + at(lx);
+        const shown = [o, o + 1, o + T, o + T + 1].some((t) => {
+          const seg = f[t]! & 0xffff;
+          if (seg === 0xffff) return false;
+          const [a, b, c] = f.subarray(T * T + seg * 3) as unknown as [number, number, number];
+          const { d } = segDist(lx, ly, un(a & 0xffff), un(a >>> 16), un(b & 0xffff), un(b >>> 16));
+          return d < (c & 255) / 16;
+        });
+        all++;
+        if (!shown) lost++;
+      }
+    }
+  return { all, lost };
+}
 
 describe('city rendering data', () => {
   it('packs a plan and rasterizes a chunk field with streets and blocks', () => {
@@ -175,48 +211,38 @@ describe('city rendering data', () => {
   it("paints a grown town's lanes to where they meet others", () => {
     const site = place('valley', 1500, valley());
     const grown = growSettlement(site.input, site.patch, 1983, PACKS['medieval-north']!);
-    const index = new FieldIndex(groundOnly(packPlan(grown)));
-    const fields = new Map<string, Uint32Array>();
-    const T = 128;
-    const step = CHUNK / T;
-    const un = (v: number) => v / 32 - 512;
-    let lost = 0;
-    let all = 0;
-    grown.streets.forEach(({ points: p }, k) => {
-      if (grown.grown.streets[k]!.bridge) return;
-      for (let i = 0; i + 3 < p.length; i += 2) {
-        const n = Math.ceil(Math.hypot(p[i + 2]! - p[i]!, p[i + 3]! - p[i + 1]!));
-        for (let q = 0; q < n; q++) {
-          const x = p[i]! + ((p[i + 2]! - p[i]!) * (q + 0.5)) / n;
-          const y = p[i + 1]! + ((p[i + 3]! - p[i + 1]!) * (q + 0.5)) / n;
-          const [ci, cj] = [Math.floor(x / CHUNK), Math.floor(y / CHUNK)];
-          const f = fields.get(`${ci},${cj}`) ?? chunkField(index, ci, cj);
-          fields.set(`${ci},${cj}`, f);
-          // As the shader reads it: the nearest of the streets the four texels round it name.
-          const [lx, ly] = [x - ci * CHUNK, y - cj * CHUNK];
-          const at = (v: number) => Math.floor(Math.max(0, Math.min(T - 1.001, v / step - 0.5)));
-          const o = at(ly) * T + at(lx);
-          const painted = [o, o + 1, o + T, o + T + 1].some((t) => {
-            const seg = f[t]! & 0xffff;
-            if (seg === 0xffff) return false;
-            const [a, b, c] = f.subarray(T * T + seg * 3) as unknown as [number, number, number];
-            const { d } = segDist(
-              lx,
-              ly,
-              un(a & 0xffff),
-              un(a >>> 16),
-              un(b & 0xffff),
-              un(b >>> 16),
-            );
-            return d < (c & 255) / 16;
-          });
-          all++;
-          if (!painted) lost++;
-        }
-      }
-    });
+    const lanes = grown.streets.filter((_, k) => !grown.grown.streets[k]!.bridge);
+    const { all, lost } = painted(
+      grown,
+      lanes.map((s) => s.points),
+    );
     expect(all).toBeGreaterThan(1000);
     expect(lost / all).toBeLessThan(0.002);
+  });
+
+  it('paints the ways feet have trodden to the doors', () => {
+    const site = place('long', 250, plain());
+    const grown = growSettlement(site.input, site.patch, 7, PACKS['norse-longhouses']!);
+    const ways = grown.grown.trodden!;
+    // Nearly every house has one, and each runs from the door to a street.
+    expect(ways.length).toBeGreaterThan(grown.grown.houses.length * 0.6);
+    for (const w of ways) {
+      const [x, y] = [w[w.length - 2]!, w[w.length - 1]!];
+      const off = Math.min(
+        ...grown.streets.flatMap(({ points: p }, k) =>
+          Array.from(
+            { length: p.length / 2 - 1 },
+            (_, i) =>
+              segDist(x, y, p[2 * i]!, p[2 * i + 1]!, p[2 * i + 2]!, p[2 * i + 3]!).d -
+              grown.grown.streets[k]!.halfWidth,
+          ),
+        ),
+      );
+      expect(off).toBeLessThan(0.5);
+    }
+    const { all, lost } = painted(grown, ways);
+    expect(all).toBeGreaterThan(100);
+    expect(lost / all).toBeLessThan(0.06);
   });
 
   it('builds boxes and kits within the building budget, and prisms at about 10 triangles a block', () => {

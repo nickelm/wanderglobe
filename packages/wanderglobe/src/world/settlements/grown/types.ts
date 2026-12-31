@@ -411,6 +411,8 @@ export interface GrownDetail {
   spawns: Spawn[];
   places: Place[];
   walk: WalkNet;
+  /** The ways feet have worn from front doors to their street: x, y per point. */
+  trodden?: number[][];
   /** Hearths that smoke: x, y, z of each chimney's mouth. */
   hearths: number[];
   /** Lit lanterns after dark: x, y, z each. */
