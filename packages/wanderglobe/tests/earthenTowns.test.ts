@@ -6,7 +6,14 @@
  * (WP-2.225).
  */
 import { describe, expect, it } from 'vitest';
-import { bannerOf, BANNERS, dyedPack, flaggedPack } from '../src/render/world/city/dyes';
+import {
+  bannerOf,
+  BANNERS,
+  dyedPack,
+  flaggedPack,
+  isFlag,
+  stepsOn,
+} from '../src/render/world/city/dyes';
 import { MODEL_SPECS } from '../src/render/common/models/library';
 import { Biome } from '../src/world/biomes';
 import { polyCentroid, segDist } from '../src/world/settlements/geom';
@@ -146,6 +153,23 @@ describe('the color of a town', () => {
     expect(flaggedPack(north, BANNERS.green)).toBe(north);
     expect(bannerOf(Style.Nordic)).toBe(BANNERS.blue);
     expect(bannerOf(Style.Arid)).toBe(BANNERS.red);
+  });
+
+  it('flies undyed linen with dark steps where its people have no realm (D-1432)', () => {
+    for (const pack of ['earthen-courts', 'raised-timber'])
+      for (const style of [Style.Nordic, Style.Arid])
+        expect(bannerOf(style, pack)).toBe(BANNERS.linen);
+    // Who is Norse shows in the houses, not in the climate they stand in.
+    for (const style of [Style.Nordic, Style.Western]) {
+      expect(bannerOf(style, 'norse-longhouses')).toBe(BANNERS.blue);
+      expect(bannerOf(style, 'medieval-north')).toBe(BANNERS.red);
+    }
+    const { linen, ...realms } = BANNERS;
+    const pale = stepsOn(BANNERS.blue);
+    for (const flag of Object.values(realms)) expect(stepsOn(flag)).toBe(pale);
+    expect(stepsOn(linen)).not.toBe(pale);
+    expect(['guild-banner', 'guild-mast', 'guild-portal'].every(isFlag)).toBe(true);
+    expect(isFlag('market-stall')).toBe(false);
   });
 });
 

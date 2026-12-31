@@ -4992,7 +4992,17 @@ World track, at the next generator bump (D-1436), since it moves the laid roads.
 
 ### WP-2.251 Towers on the guild halls, WP-2.252 Kitchens, WP-2.253 Streets on uneven ground
 
-World track, once D-1434, D-1435 and D-1436 are decided. Each _done when_ its decision stands in pictures and a body walks it.
+World track, in the order smithies (WP-2.256), kitchens, towers, with D-1432's flags and the pictures of WP-2.253 along the way (Niklas, 2026-12-30). Each _done when_ its decision stands in pictures and a body walks it.
+
+**Built** and **signed off** 2026-12-30. Kitchens (WP-2.252, D-1435) in the inns and guild halls of the northern and Norse houses; bell towers (WP-2.251, D-1434) on guild halls from 4,000 people on, in all four kits; flags by the people's houses (D-1431, D-1432). The pictures of the steepest towns (WP-2.253) are taken and D-1436 has what they show, with a recommendation; no street has changed.
+
+### WP-2.257 Steps that meet streets, and the edges of a town's ground
+
+World track (D-1436, decided 2026-12-30). Where a lane of steps meets a street or another flight, its slabs end at the paving instead of lying on it at a slant. The town's grass runs out into the wild ground without a hard edge, and no bare forest floor stays inside a wall where the trees are gone. _Done when_ Shawarsonn and Keshaw (seed 3) and Meiga (seed 1983) show none of the three in pictures. No new world.
+
+### WP-2.256 A smithy in every starting village
+
+World track (Niklas, 2026-12-29). Looked at 2026-12-30, with the history's settlements (`HISTORY_VERSION` 14): all 30 starting villages of seeds 1983 and 3 have a standing smithy with its forge open to the street, as every pack asks for from 60 people on. Of 176 other villages of 60 to 400 people, two have none: Snelfarv (1983), which stands on piles (D-1258), and Des Thofeworth (3), which has no house at all. **Left:** a village set on a mountainside steeper than a house can stand on grows almost none: Zhingong (3, 152 people, a starting village) has three houses, Danin Marthernalm (3, 67) two. The settling stage has to move such places to gentler ground, as it moves those in water; at the next generator bump, since roads move with them.
 
 ## Phase 2 polish — later
 
