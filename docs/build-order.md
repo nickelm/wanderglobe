@@ -3929,12 +3929,12 @@ The counts are from the build before the last small changes to the poplar, the b
 | The same, conifers                                                | 10.1, 1.80, 1.80   | 25.7, 4.70, 1.63               |
 | Impostors' atlas                                                  | 12 layers, 33.4 MB | 46 layers, 133.7 MB            |
 | Placing a part of a wood on the CPU, spread over many steps       | 141 ms             | 145 ms; 151 ms with the giants |
-| Gathering the near trees, each time the eye moves or turns enough | none               | 1.7 to 2.1 ms on this machine  |
+| Gathering the near trees, each time the eye moves or turns enough | none               | 1.3 to 2.0 ms, once 7.2 ms     |
 
 The triangles fall because trees are now culled one by one; today a whole part is drawn. The layers are counted on the CPU at one sample a pixel (`tools/grownOakCount.ts`).
 
 - **The switch off.** A frame of the leafy wood from this branch and from 196ceb38 has the same parts, trees, triangles, draws and floor items, and differs only by the dither's white noise (mean 0.00 of 255, 5 at most). A digest of 173,141 floor items and 15,531 trunks is the same.
-- **Near to middle form** (20 of the shapes): a step of 1 m over the border changes the picture by at most 0.24 of 255 more than the same step with one form throughout, on a change of 4 to 6.5.
+- **Near to middle form**: a step of 1 m over the border changes the picture by at most 0.25 of 255 more than the same step with one form throughout, on a change of 4 to 7. Over the 200 m border (236 to 164 m) a step changes it by at most 0.05 more, and mostly less.
 - **Middle form to impostor** (24 shapes; noon, against the light and snow, and the conifers under a low sun): with leaves on, 93% to 99% of the outline is kept. The mean brightness agrees within 10 of 255 in every case and within 5 in most; the pines against the light differ most (up to 10 darker). Winter twigs keep 85% to 94% of theirs, within 6 in brightness. The finished kit had changed the snow on needles, which left the conifers' impostors up to 66 too bright in snow; they are now measured per kind and agree within 3.
 - **Impostor to canopy shell** (one high view at noon, 20 of the shapes): the forest darkens there today too. With grown trees the step is smaller, about 13 of 255 in green against 20 today, but the forest before it is a little yellower: 5 to 11 of 255 less blue than today's.
 - **At load:** 40 impostor layers are baked, 24 in leaf and 16 of bare twigs, beside six kept from the older kinds. On this machine the forms are made in 0.8 to 1.1 s in one step and the impostors baked in 0.6 to 0.9 s, the longest step 0.14 to 0.2 s. This happens before trees are shown, not as they come into view.
