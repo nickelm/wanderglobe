@@ -17,6 +17,7 @@ import type {
   WorkKind,
 } from './record/types';
 import { DWELLS } from './sim/under';
+import { START_TUNING } from './sim/starts';
 import type { HistorySnapshot, PlaceKind } from './snapshot/format';
 import { PLACE_COAST, PLACE_PORT, PLACE_RIVER } from './snapshot/tables';
 
@@ -149,6 +150,11 @@ export function settlementPlan(
     if (c.what === 'port' && c.place >= 0)
       if (c.open) landings.add(c.place);
       else landings.delete(c.place);
+  // Where heroes set out from a hall, enough of its people live by the gate to keep its inn, smithy and
+  // shrine, whom they need on the first morning (D-1554).
+  const starts = new Set(record.factions.flatMap((f) => f.starts.map((s) => s.settlement)));
+  const over = (s: HistoryRecord['settlements'][number], people: number): number =>
+    s.under && starts.has(s.id) ? Math.max(s.above, Math.min(people, START_TUNING.least)) : s.above;
   const settlements = record.settlements
     .filter((s) => s.states[s.states.length - 1].state !== 'ruined')
     .map((s): PlannedSettlement => {
@@ -170,7 +176,7 @@ export function settlementPlan(
         levels: s.levels,
         depth: s.depth,
         cave: s.cave,
-        above: s.above,
+        above: over(s, settlementPeopleAt(s, endYear)),
       };
     })
     .sort((a, b) => b.people - a.people || a.id - b.id);

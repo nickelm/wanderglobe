@@ -5,7 +5,7 @@
 import { buildWorld, DEFAULT_PLANET_PARAMS } from '@nickelm/wanderglobe/contract';
 import type { PhysicalWorld } from '@nickelm/wanderglobe/contract';
 import { describe, expect, it } from 'vitest';
-import { historyKey, settlementPlan, simulateHistory, worldGiven } from '../src/history';
+import { historyKey, homesOf, settlementPlan, simulateHistory, worldGiven } from '../src/history';
 import type { HistoryRecord, HistorySnapshot } from '../src/history';
 import { peopleAbove, styleOf } from '../src/history/given';
 import { buildSnapshot } from '../src/history/snapshot/build';
@@ -91,6 +91,17 @@ describe('a world settled by its history', () => {
     }
   });
 
+  it('gives every realm starts with people enough over the ground for an inn (D-1554)', () => {
+    const { homes } = homesOf(record, snapshot);
+    const { population, names } = worldGiven(record, snapshot).settlements;
+    expect(homes).toHaveLength(3);
+    for (const h of homes) {
+      expect(h.starts.length).toBeGreaterThan(0);
+      for (const s of h.starts)
+        expect(population![s.given], names![s.given]).toBeGreaterThanOrEqual(90);
+    }
+  });
+
   it('builds nothing of a village whose last people have left (seed 99)', () => {
     const { settlements } = settlementPlan(record, snapshot);
     const gone = settlements.find((s) => !s.under && s.people < 200)!;
@@ -127,7 +138,7 @@ describe('a world settled by its history', () => {
     const again = buildSnapshot(structuredClone(land));
     expect(again.digest).toBe(snapshot.digest);
     expect(worldGiven(simulateHistory(again), again)).toEqual(worldGiven(record, snapshot));
-    expect(historyKey()).toBe('nornir-15');
-    expect(historyKey('x')).toBe('nornir-15-x');
+    expect(historyKey()).toBe('nornir-16');
+    expect(historyKey('x')).toBe('nornir-16-x');
   });
 });
