@@ -130,8 +130,8 @@ export function walkRoom(
   );
   const kinds = new Set(ways.places.map((q) => q.kind));
   for (const kind of house.type === 'inn'
-    ? ['bar']
-    : ['high seat', 'sparring floor', 'racks', 'notice board'])
+    ? ['bar', 'kitchen']
+    : ['high seat', 'sparring floor', 'racks', 'notice board', 'kitchen'])
     must(kinds.has(kind as PlaceKind), `no way to the ${kind}`);
   for (const q of ways.places) {
     body.place(spot(ways.entry[0], ways.entry[2]), house.floorZ + 0.05);

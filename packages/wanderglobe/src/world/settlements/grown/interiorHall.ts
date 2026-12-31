@@ -15,6 +15,8 @@ import { turn } from './warp';
 
 /** Between a wall's outer face and the room (m). */
 export const WALL = 0.32;
+/** The thickness of the wall that parts the kitchen off (m). */
+export const PARTING = 0.16;
 /** The dais's height: one step a body takes (m), and how far it reaches from the end wall. */
 export const DAIS = 0.3;
 export const DAIS_DEPTH = 4.5;
@@ -44,7 +46,12 @@ export function roomOf(d: Draft, doorX: number) {
   // hall before one.
   const guild = d.rule.interior === 'guild hall';
   const way: 1 | -1 = inner.x1 - doorX >= doorX - inner.x0 !== guild ? 1 : -1;
-  return { inner, guild, way, from: way > 0 ? inner.x0 : inner.x1, long: inner.x1 - inner.x0 };
+  const full = inner.x1 - inner.x0;
+  /** The hall's length up to its kitchen, if the door leaves room for one, and the whole house's. */
+  const left = full - (d.rule.kitchen ?? 0) - PARTING;
+  const doorAt = way > 0 ? doorX - inner.x0 : inner.x1 - doorX;
+  const long = d.rule.kitchen && doorAt + 1.4 <= left ? left : full;
+  return { inner, guild, way, from: way > 0 ? inner.x0 : inner.x1, long, full };
 }
 
 /** The long hearth's two ends along the room, from the end where the fire of others stands (m). */

@@ -7,6 +7,8 @@ import type { StylePack } from '../src/world/settlements/grown/stylePack';
 import type { House, HouseState, HouseType } from '../src/world/settlements/grown/types';
 
 export interface SampleOptions {
+  /** Its bell tower on it. */
+  tower?: boolean;
   /** The lowest ground's depth under the floor beyond the plinth (m). */
   slope?: number;
   state?: HouseState;
@@ -50,6 +52,7 @@ export function sampleHouse(
     frontZ: floorZ - rule.plinth,
     lowSide: 'back',
     stories,
+    ...(o.tower ? { tower: true as const } : {}),
     wing:
       wing && !gableFront
         ? {

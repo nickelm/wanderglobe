@@ -334,19 +334,20 @@ export function layStair(out: PlanMesh, f: StairFlight, slot = SLOT_INDEX.stone)
     const z1 = z0 + rise;
     // Worn hollow in the middle by a finger's breadth at the most used steps.
     const low = z1 - 0.012;
-    out.quad(
-      at(s0, w, z0 - 0.02),
-      at(s0, -w, z0 - 0.02),
-      at(s0, -w, z1),
-      at(s0, w, z1),
-      [0, z0 - f.z0, 2 * w, z1 - f.z0],
-      slot,
-      [0.66, 0.9],
-    );
     for (const [a, b] of [
       [w, 0],
       [0, -w],
-    ] as const)
+    ] as const) {
+      // The riser ends where its tread begins: over the hollow it would show from above.
+      out.quad(
+        at(s0, a, z0 - 0.02),
+        at(s0, b, z0 - 0.02),
+        at(s0, b, b === 0 ? low : z1),
+        at(s0, a, a === 0 ? low : z1),
+        [w - a, z0 - f.z0, w - b, z1 - f.z0],
+        slot,
+        [0.66, 0.9],
+      );
       out.quad(
         at(s0, a, a === 0 ? low : z1),
         at(s0, b, b === 0 ? low : z1),
@@ -356,6 +357,7 @@ export function layStair(out: PlanMesh, f: StairFlight, slot = SLOT_INDEX.stone)
         slot,
         [1.04, 0.84],
       );
+    }
     const base = Math.min(z0, z1) - MASONRY.cheek;
     out.quad(
       at(s1, w, base),

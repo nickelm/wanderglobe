@@ -15,10 +15,12 @@ import { composeFeatures, type Anchored, type Features } from './composeFeatures
 import { composeRaised } from './composeRaised';
 import { composeRoofs, planRoofs, spansOf } from './composeRoof';
 import type { HouseBuild, HouseSolid, MassBox, PartPlacement, V3 } from './composeTypes';
+import { composeTower } from './composeTower';
 import { composeWalls, composeWindows, slotOf, standing, type MainDoor } from './composeWalls';
 import { massesOf, rectOf, shapeOf, type Shape } from './grammarMasses';
 import { UNDER } from './grammarRaised';
 import { COURT_LINE, type Court } from './grammarCourts';
+import { backDoor } from './interiorKitchen';
 import { composeInterior } from './interior';
 import type { KitManifest } from './kitManifest';
 import type { StylePack } from './stylePack';
@@ -39,6 +41,7 @@ export function composeHouse(
   const colors = houseColors(house, pack, stone, shape.roof.rule, r.fork('colors'));
   const d = new Draft(house, rule, pack, kit, shape, r, colors);
   const { features, door } = shape.raised ? { features: composeRaised(d), door: null } : build(d);
+  const tower = composeTower(d);
   const warp = warpOf(d, r.fork('warp'), rule.interior !== undefined);
   const bent = (a: Anchored): V3 => bentPoint(warp, d.parts[a.part]!, a.at);
   const out: HouseBuild = {
@@ -69,6 +72,7 @@ export function composeHouse(
     ...((pack.massive || shape.raised) && !standing(d) ? { fallen: true as const } : {}),
     ...(d.niches.length ? { niches: d.niches } : {}),
     ...(shape.raised ? { raised: { under: -UNDER, open: !!shape.raised.rule.open } } : {}),
+    ...(tower ? { tower } : {}),
     bay: shape.leanTo?.side === 'front',
     soot: sootOf(house),
     drop: shape.drop,
@@ -84,6 +88,7 @@ export function composeHouse(
 function build(d: Draft): { features: Features; door: MainDoor | null } {
   const roofs = planRoofs(d);
   const walls = composeWalls(d, roofs.hipClips);
+  backDoor(d, walls);
   const features = composeFeatures(d, walls, roofs);
   hallBanners(d, walls);
   composeWindows(d, walls);
