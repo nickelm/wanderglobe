@@ -65,9 +65,9 @@ export interface PackedPlan {
   grown?: GrownPlan;
   /**
    * What the ground's fields need of a grown plan, which they are made without (`groundOnly`): the
-   * streets that are bridges, and the water its commons lie along (boxes x0, y0, x1, y1, m).
+   * streets that are bridges, and what its pasture runs whole up to (boxes x0, y0, x1, y1, m).
    */
-  grew?: { bridges: number[]; wet: number[] };
+  grew?: { bridges: number[]; ends: number[] };
   /** Set where grass comes up to the ways of a wet land's settlement; kept by the ground's fields. */
   damp?: true;
 }
@@ -317,7 +317,7 @@ export function packPlan(p: SettlementPlan): PackedPlan {
       ? {
           grew: {
             bridges: grown.streets.flatMap((s, k) => (s.bridge ? [k] : [])),
-            wet: grown.wet ?? [],
+            ends: grown.ends ?? [],
           },
         }
       : {}),
@@ -555,13 +555,13 @@ export function chunkField(index: FieldIndex, ci: number, cj: number): Uint32Arr
       const b = index.blockAt(x0 + (i - M + 0.5) * step, y0 + (j - M + 0.5) * step);
       under[j * W + i] = b >= 0 ? info[b * 4 + 1]! : NO_BLOCK;
     }
-  // Pasture runs up to the water, whose own banks end it: only open land counts as outside.
+  // Pasture runs whole up to water and to a standing wall: only open land counts as outside.
   const open = Uint8Array.from(under, (g) => Number(g === NO_BLOCK));
-  const wet = index.plan.grew?.wet ?? [];
-  for (let k = 0; k < wet.length; k += 4) {
+  const ends = index.plan.grew?.ends ?? [];
+  for (let k = 0; k < ends.length; k += 4) {
     const at = (v: number, v0: number) => Math.max(0, Math.min(W, Math.round((v - v0) / step + M)));
-    const [i0, i1] = [at(wet[k]! - step, x0), at(wet[k + 2]! + step, x0)];
-    const [j0, j1] = [at(wet[k + 1]! - step, y0), at(wet[k + 3]! + step, y0)];
+    const [i0, i1] = [at(ends[k]! - step, x0), at(ends[k + 2]! + step, x0)];
+    const [j0, j1] = [at(ends[k + 1]! - step, y0), at(ends[k + 3]! + step, y0)];
     for (let j = j0; j < j1; j++) open.fill(0, j * W + i0, j * W + i1);
   }
   const inside = (i: number, j: number): number => {

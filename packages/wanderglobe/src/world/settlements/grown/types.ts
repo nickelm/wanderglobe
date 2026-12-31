@@ -415,8 +415,8 @@ export interface GrownDetail {
   hearths: number[];
   /** Lit lanterns after dark: x, y, z each. */
   lanterns: number[];
-  /** The water its commons lie along: boxes x0, y0, x1, y1 (m) each (`commons.ts`). */
-  wet?: number[];
+  /** What its pasture runs whole up to: boxes x0, y0, x1, y1 (m) each (`commons.ts`). */
+  ends?: number[];
   /** The standing wall (`SettlementPlan.wall`) is of timber: a palisade on a bank. */
   palisade?: boolean;
   wallMarks?: WallMark[];

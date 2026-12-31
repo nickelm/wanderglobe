@@ -90,8 +90,10 @@ describe('city rendering data', () => {
     // The ward planner's grounds end as they are.
     for (const [ground, inside] of bytes(chunkField(new FieldIndex(plan), 0, 0)))
       expect(inside).toBe(ground === NO_BLOCK ? 0 : 255);
-    const site = place('town', 3000, plain());
+    // A village without a wall, all round it open land.
+    const site = place('village', 500, plain());
     const grown = growSettlement(site.input, site.patch, 1983, PACKS['medieval-north']!);
+    expect(grown.wall).toBeNull();
     const index = new FieldIndex(groundOnly(packPlan(grown)));
     const [west, east] = [-1, 0].map((i) => bytes(chunkField(index, i, 0)));
     const seen = new Set<number>();
@@ -112,11 +114,33 @@ describe('city rendering data', () => {
     }
   });
 
+  it('keeps the pasture whole up to a standing wall', () => {
+    const site = place('town', 3000, plain());
+    const grown = growSettlement(site.input, site.patch, 1983, PACKS['medieval-north']!);
+    const index = new FieldIndex(groundOnly(packPlan(grown)));
+    const step = CHUNK / 128;
+    let seen = 0;
+    let faded = 0;
+    for (const { points: p } of grown.wall!.sections)
+      for (let i = 0; i + 1 < p.length; i += 2) {
+        const r = Math.hypot(p[i]!, p[i + 1]!);
+        const [x, y] = [p[i]! * (1 - 12 / r), p[i + 1]! * (1 - 12 / r)];
+        const [ci, cj] = [Math.floor(x / CHUNK), Math.floor(y / CHUNK)];
+        const at = (v: number, c: number) => Math.floor((v - c * CHUNK) / step);
+        const texel = chunkField(index, ci, cj)[at(y, cj) * 128 + at(x, ci)]!;
+        if (((texel >>> 16) & 255) !== Ground.Croft) continue;
+        seen++;
+        if (texel >>> 24 < 255) faded++;
+      }
+    expect(seen).toBeGreaterThan(20);
+    expect(faded).toBe(0);
+  }, 60_000);
+
   it('keeps the pasture whole up to the water that runs through it', () => {
     const site = place('town', 3000, river());
     const grown = growSettlement(site.input, site.patch, 1983, PACKS['medieval-north']!);
-    const wet = grown.grown.wet!;
-    expect(wet.length / 4).toBeGreaterThan(20);
+    const ends = grown.grown.ends!;
+    expect(ends.length / 4).toBeGreaterThan(20);
     const index = new FieldIndex(groundOnly(packPlan(grown)));
     const step = CHUNK / 128;
     let banks = 0;
@@ -133,12 +157,12 @@ describe('city rendering data', () => {
           if (((f[j * 128 + i]! >>> 16) & 255) !== Ground.Croft) continue;
           const [x, y] = [ci * CHUNK + (i + 0.5) * step, cj * CHUNK + (j + 0.5) * step];
           let near = false;
-          for (let k = 0; k < wet.length && !near; k += 4)
+          for (let k = 0; k < ends.length && !near; k += 4)
             near =
-              x > wet[k]! - step &&
-              x < wet[k + 2]! + step &&
-              y > wet[k + 1]! - step &&
-              y < wet[k + 3]! + step;
+              x > ends[k]! - step &&
+              x < ends[k + 2]! + step &&
+              y > ends[k + 1]! - step &&
+              y < ends[k + 3]! + step;
           if (!near) continue;
           banks++;
           if (f[j * 128 + i]! >>> 24 === 255) whole++;

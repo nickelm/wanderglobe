@@ -303,7 +303,7 @@ export function growSettlement(
   const { blocks, parcels } = blocksOf(t, lots, plots, (k) => Math.max(0, ...(tall.get(k) ?? [])));
   for (const b of buildings) b.block = parcels[b.parcel]!.block;
   const streets = streetsOf(t, beds);
-  const { pasture, wet } = commonsOf(
+  const { pasture, ends } = commonsOf(
     blocks,
     streets,
     (k) => t.net.ways[beds.list[k]!.way]!.halfWidth,
@@ -340,7 +340,7 @@ export function growSettlement(
     pads: [],
     metrics: measure(t, streets, drafts, 0),
     grown: {
-      wet,
+      ends,
       pack: pack.id,
       past,
       specialty: input.specialty ?? null,

@@ -19,8 +19,8 @@ export const COMMONS = {
   cell: 8,
   gap: 88,
   steep: 0.7,
-  /** Along a wall's inside (m); where trees give way (m/m, over `span` m), and the steepest there. */
-  wall: { along: 40, woods: 0.45, span: 24, steep: 1.1 },
+  /** Along a wall's inside, and the ground `before` it (m); where trees give way (m/m, over `span` m), and the steepest there. */
+  wall: { along: 40, before: 36, woods: 0.45, span: 24, steep: 1.1 },
 } as const;
 
 function boundsOf(p: Poly): [number, number, number, number] {
@@ -35,8 +35,8 @@ function boundsOf(p: Poly): [number, number, number, number] {
 }
 
 /**
- * The commons as rows of cells, x0, y0, x1, y1 (m) each: the `pasture`, and the `wet` ones it leaves
- * to the water that runs through it.
+ * The commons as rows of cells, x0, y0, x1, y1 (m) each: the `pasture`, and the `ends` it runs whole
+ * up to, the water between its parts and the ground before a standing wall.
  */
 export function commonsOf(
   blocks: readonly { polygon: Poly }[],
@@ -44,7 +44,7 @@ export function commonsOf(
   halfWidth: (street: number) => number,
   patch: GroundPatch,
   wall: Poly | null = null,
-): { pasture: number[]; wet: number[] } {
+): { pasture: number[]; ends: number[] } {
   const c = COMMONS.cell;
   const r = Math.round(COMMONS.gap / 2 / c);
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -55,7 +55,7 @@ export function commonsOf(
     x1 = Math.max(x1, b[2]);
     y1 = Math.max(y1, b[3]);
   }
-  if (!(x1 > x0)) return { pasture: [], wet: [] };
+  if (!(x1 > x0)) return { pasture: [], ends: [] };
   const i0 = Math.floor(x0 / c) - r - 1;
   const j0 = Math.floor(y0 / c) - r - 1;
   const nx = Math.ceil(x1 / c) + r + 2 - i0;
@@ -63,12 +63,16 @@ export function commonsOf(
   const built = new Uint8Array(nx * ny);
   const mid = (i: number, j: number) => [(i0 + i + 0.5) * c, (j0 + j + 0.5) * c] as const;
   /** Marks the cells of a box whose middle passes a test. */
-  const mark = (box: readonly number[], test: (x: number, y: number) => boolean): void => {
+  const mark = (
+    box: readonly number[],
+    test: (x: number, y: number) => boolean,
+    on: Uint8Array = built,
+  ): void => {
     for (let j = Math.floor(box[1]! / c) - j0; j <= Math.floor(box[3]! / c) - j0; j++)
       for (let i = Math.floor(box[0]! / c) - i0; i <= Math.floor(box[2]! / c) - i0; i++) {
-        if (i < 0 || j < 0 || i >= nx || j >= ny || built[j * nx + i]) continue;
+        if (i < 0 || j < 0 || i >= nx || j >= ny || on[j * nx + i]) continue;
         const [x, y] = mid(i, j);
-        if (test(x, y)) built[j * nx + i] = 1;
+        if (test(x, y)) on[j * nx + i] = 1;
       }
   };
   blocks.forEach((p, k) => mark(boxes[k]!, (x, y) => pointInPoly(x, y, p.polygon)));
@@ -85,6 +89,21 @@ export function commonsOf(
       mark(box, (x, y) => segDist(x, y, ax, ay, bx, by).d < w);
     }
   });
+  const before = new Uint8Array(nx * ny);
+  const { before: w } = COMMONS.wall;
+  for (let q = 0; wall && q < wall.length; q += 2) {
+    const e = (q + 2) % wall.length;
+    const [ax, ay, bx, by] = [wall[q]!, wall[q + 1]!, wall[e]!, wall[e + 1]!];
+    const box = [
+      Math.min(ax, bx) - w,
+      Math.min(ay, by) - w,
+      Math.max(ax, bx) + w,
+      Math.max(ay, by) + w,
+    ];
+    const outside = (x: number, y: number) =>
+      segDist(x, y, ax, ay, bx, by).d < w && !pointInPoly(x, y, wall);
+    mark(box, outside, before);
+  }
   const disc: [number, number][] = [];
   for (let b = -r; b <= r; b++)
     for (let a = -r; a <= r; a++) if (a * a + b * b <= r * r) disc.push([a, b]);
@@ -99,7 +118,7 @@ export function commonsOf(
   for (let j = 0; j < ny; j++)
     for (let i = 0; i < nx; i++) wide[j * nx + i] = Number(near(built, 1, i, j));
   const pasture: number[] = [];
-  const wet: number[] = [];
+  const ends: number[] = [];
   /** The steepest rise from (x, y) over `span` m. */
   const rise = (x: number, y: number, span: number): number => {
     const h = patchHeight(patch, x, y);
@@ -130,9 +149,8 @@ export function commonsOf(
         const [x, y] = mid(i, j);
         const between = wide[j * nx + i] === 1 && !near(wide, 0, i, j);
         const water = patchWater(patch, x, y);
-        if (between && water) now = wet;
-        else if (!water && ((between && rise(x, y, c) < COMMONS.steep) || kept(x, y)))
-          now = pasture;
+        if (!water && ((between && rise(x, y, c) < COMMONS.steep) || kept(x, y))) now = pasture;
+        else if (before[j * nx + i] || (between && water)) now = ends;
       }
       if (now === was) continue;
       was?.push((i0 + from) * c, (j0 + j) * c, (i0 + i) * c, (j0 + j + 1) * c);
@@ -140,5 +158,5 @@ export function commonsOf(
       was = now;
     }
   }
-  return { pasture, wet };
+  return { pasture, ends };
 }
